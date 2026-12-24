@@ -5,6 +5,7 @@
 // object caches, shaders, input layout validation, capabilities and the creation part of vk_api.h.
 #include <intrin.h>
 #include "vk_layer.h"
+#include "state_words.h"
 
 #include <algorithm>
 #include <array>
@@ -142,61 +143,12 @@ bool SemanticEquals(const char* a, const char* b, u32 bLength)
 }
 
 // ---- state object keys and conversions --------------------------------------------------------
-// Keys field by field: the descs have padding, and GetDesc must return exactly what the engine passed.
 
 constexpr u64 kSeedBlend = 0x9e3779b97f4a7c15ull;
 constexpr u64 kSeedDepth = 0xc2b2ae3d27d4eb4full;
 constexpr u64 kSeedRaster = 0x165667b19e3779f9ull;
 constexpr u64 kSeedSampler = 0x27d4eb2f165667c5ull;
 constexpr u64 kSeedInputLayout = 0x85ebca77c2b2ae63ull;
-
-u32 Bits(float value)
-{
-    return std::bit_cast<u32>(value);
-}
-
-std::array<u32, 2 + 8 * 8> KeyOf(const gvk::BlendDesc& d)
-{
-    std::array<u32, 2 + 8 * 8> k{};
-    k[0] = d.AlphaToCoverageEnable;
-    k[1] = d.IndependentBlendEnable;
-    for (u32 i = 0; i < 8; ++i)
-    {
-        const gvk::RenderTargetBlendDesc& r = d.RenderTarget[i];
-        u32* p = &k[2 + i * 8];
-        p[0] = r.BlendEnable;
-        p[1] = r.SrcBlend;
-        p[2] = r.DestBlend;
-        p[3] = r.BlendOp;
-        p[4] = r.SrcBlendAlpha;
-        p[5] = r.DestBlendAlpha;
-        p[6] = r.BlendOpAlpha;
-        p[7] = r.RenderTargetWriteMask;
-    }
-    return k;
-}
-
-std::array<u32, 14> KeyOf(const gvk::DepthStencilDesc& d)
-{
-    return {u32(d.DepthEnable), u32(d.DepthWriteMask), u32(d.DepthFunc), u32(d.StencilEnable), d.StencilReadMask,
-        d.StencilWriteMask, u32(d.FrontFace.StencilFailOp), u32(d.FrontFace.StencilDepthFailOp),
-        u32(d.FrontFace.StencilPassOp), u32(d.FrontFace.StencilFunc), u32(d.BackFace.StencilFailOp),
-        u32(d.BackFace.StencilDepthFailOp), u32(d.BackFace.StencilPassOp), u32(d.BackFace.StencilFunc)};
-}
-
-std::array<u32, 10> KeyOf(const gvk::RasterizerDesc& d)
-{
-    return {u32(d.FillMode), u32(d.CullMode), u32(d.FrontCounterClockwise), u32(d.DepthBias), Bits(d.DepthBiasClamp),
-        Bits(d.SlopeScaledDepthBias), u32(d.DepthClipEnable), u32(d.ScissorEnable), u32(d.MultisampleEnable),
-        u32(d.AntialiasedLineEnable)};
-}
-
-std::array<u32, 13> KeyOf(const gvk::SamplerDesc& d)
-{
-    return {u32(d.Filter), u32(d.AddressU), u32(d.AddressV), u32(d.AddressW), Bits(d.MipLODBias), d.MaxAnisotropy,
-        u32(d.ComparisonFunc), Bits(d.BorderColor[0]), Bits(d.BorderColor[1]), Bits(d.BorderColor[2]),
-        Bits(d.BorderColor[3]), Bits(d.MinLOD), Bits(d.MaxLOD)};
-}
 
 VkBlendFactor BlendFactor(gvk::Blend blend, bool alpha)
 {
@@ -794,13 +746,9 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
             }
             shader->hash = Hash64(shader->spirv.data(), shader->spirv.size() * 4, 0x5badu + u64(stage));
             shader->setLayout = device->layouts.Set(stage, shader->iface.bindings, stage == Stage::PS && shader->iface.bindless);
-            VkShaderModuleCreateInfo info{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
-            info.codeSize = shader->spirv.size() * 4;
-            info.pCode = shader->spirv.data();
-            const VkResult result = g_vk.vkCreateShaderModule(device->vk, &info, nullptr, &shader->module);
-            if (!shader->setLayout || result != VK_SUCCESS)
+            if (!shader->setLayout)
             {
-                Log("! vkCreateShaderModule failed: %s", ResultText(result));
+                Log("! a shader was refused: its descriptor set layout could not be made");
                 shader->Release();
                 return E_INVALIDARG;
             }
@@ -1049,7 +997,7 @@ HRESULT Device::CreateBlendState(const gvk::BlendDesc* desc, gvk::BlendState** s
         *state = nullptr;
     if (!desc)
         return E_INVALIDARG;
-    return CachedState(stateLock, blendStates, KeyOf(*desc), kSeedBlend,
+    return CachedState(stateLock, blendStates, WordsOf(*desc), kSeedBlend,
         [&](BlendState*& out) -> HRESULT {
             BlendState* object = new BlendState(this);
             object->desc11 = *desc;
@@ -1087,7 +1035,7 @@ HRESULT Device::CreateDepthStencilState(const gvk::DepthStencilDesc* desc, gvk::
         *state = nullptr;
     if (!desc)
         return E_INVALIDARG;
-    return CachedState(stateLock, depthStates, KeyOf(*desc), kSeedDepth,
+    return CachedState(stateLock, depthStates, WordsOf(*desc), kSeedDepth,
         [&](DepthStencilState*& out) -> HRESULT {
             DepthStencilState* object = new DepthStencilState(this);
             object->desc11 = *desc;
@@ -1106,8 +1054,6 @@ HRESULT Device::CreateDepthStencilState(const gvk::DepthStencilDesc* desc, gvk::
             };
             face(desc->FrontFace, object->front);
             face(desc->BackFace, object->back);
-            const auto key = KeyOf(*desc);
-            object->hash = Hash64(key.data(), key.size() * sizeof(u32), kSeedDepth);
             out = object;
             return S_OK;
         },
@@ -1120,7 +1066,7 @@ HRESULT Device::CreateRasterizerState(const gvk::RasterizerDesc* desc, gvk::Rast
         *state = nullptr;
     if (!desc)
         return E_INVALIDARG;
-    return CachedState(stateLock, rasterStates, KeyOf(*desc), kSeedRaster,
+    return CachedState(stateLock, rasterStates, WordsOf(*desc), kSeedRaster,
         [&](RasterizerState*& out) -> HRESULT {
             RasterizerState* object = new RasterizerState(this);
             object->desc11 = *desc;
@@ -1147,7 +1093,7 @@ HRESULT Device::CreateSamplerState(const gvk::SamplerDesc* desc, gvk::SamplerSta
         *state = nullptr;
     if (!desc || desc->MaxAnisotropy > u32(gvk::REQ_MAXANISOTROPY))
         return E_INVALIDARG;
-    return CachedState(stateLock, samplerStates, KeyOf(*desc), kSeedSampler,
+    return CachedState(stateLock, samplerStates, WordsOf(*desc), kSeedSampler,
         [&](SamplerState*& out) -> HRESULT {
             const u32 filter = u32(desc->Filter);
             const bool anisotropic = (filter & 0x40) != 0;
@@ -1220,8 +1166,7 @@ void SamplerState::Destroy()
 {
     Device* device = m_device;
     const VkSampler handle = sampler;
-    device->DescriptorTargetGone();
-    device->releaser.Defer([device, handle] { g_vk.vkDestroySampler(device->vk, handle, nullptr); });
+    device->releaser.Defer([device, handle] { device->DestroyLate(handle); });
     delete this;
 }
 
@@ -1391,41 +1336,8 @@ HRESULT Device::CheckFeatureSupport(gvk::Feature feature, void* data, UINT size)
 }
 
 // ============================================================================================
-// Private data, loss
+// Debug names
 // ============================================================================================
-
-HRESULT Device::GetDeviceRemovedReason()
-{
-    return lost ? gvk::ERR_DEVICE_REMOVED : S_OK;
-}
-
-void Device::ReportLost(VkResult result)
-{
-    if (result == VK_SUCCESS)
-        return;
-    if (result == VK_ERROR_DEVICE_LOST)
-    {
-        if (!lost)
-            Log("! the Vulkan device was lost (GPU hang or driver reset)");
-        lost = true;
-        return;
-    }
-    LogOnce(reinterpret_cast<const void*>(uintptr_t(0x1000 + int(result))), "! a Vulkan call failed: %s", ResultText(result));
-}
-
-bool Device::WaitFor(Timeline& line, u64 value)
-{
-    constexpr u64 kHangNs = 10ull * 1000 * 1000 * 1000;
-    const VkResult result = line.Wait(vk, value, kHangNs);
-    if (result == VK_TIMEOUT)
-    {
-        static constexpr char kFormat[] = "! timeline wait for %llu timed out (GPU hang?)";
-        LogOnce(kFormat, kFormat, static_cast<unsigned long long>(value));
-    }
-    else
-        ReportLost(result);
-    return result == VK_SUCCESS;
-}
 
 void Device::Name(VkObjectType type, u64 handle, const char* name)
 {
@@ -1637,10 +1549,12 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     VkPhysicalDevicePresentIdFeaturesKHR fPresentId{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR};
     VkPhysicalDevicePresentWaitFeaturesKHR fPresentWait{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR};
     VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT fInterlock{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT};
+    VkPhysicalDeviceMaintenance5FeaturesKHR fMaintenance5{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR};
     VkPhysicalDeviceMultiDrawFeaturesEXT fMultiDraw{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTI_DRAW_FEATURES_EXT};
     VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR fDerivatives{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR};
     VkPhysicalDeviceAntiLagFeaturesAMD fAntiLag{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ANTI_LAG_FEATURES_AMD};
     VkPhysicalDeviceSwapchainMaintenance1FeaturesEXT fSwapMaint{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_EXT};
+    VkPhysicalDeviceFaultFeaturesEXT fFault{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT};
     VkPhysicalDeviceFeatures2 features2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &f13};
 
     const bool hasEds2 = ext.Has(VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME);
@@ -1655,6 +1569,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     const bool hasPresentWait = ext.Has(VK_KHR_PRESENT_ID_EXTENSION_NAME) && ext.Has(VK_KHR_PRESENT_WAIT_EXTENSION_NAME);
     const bool hasInterlock = ext.Has(VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME);
     const bool hasMultiDraw = ext.Has(VK_EXT_MULTI_DRAW_EXTENSION_NAME);
+    const bool hasMaintenance5 = ext.Has(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
     // A compute shader that samples with implicit derivatives (Shader Model 6.6) declares them; NVIDIA's older name
     // carries the same structure.
     const char* derivativesExt = ext.Has(VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME) ? VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME :
@@ -1664,6 +1579,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     const bool hasPushDescriptor = ext.Has(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
     const bool hasSwapMaint = surfaceMaintenance && ext.Has(VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME);
     const bool hasAntiLag = ext.Has(VK_AMD_ANTI_LAG_EXTENSION_NAME);
+    const bool hasFault = ext.Has(VK_EXT_DEVICE_FAULT_EXTENSION_NAME);
     const bool hasMutableSwapchain = ext.Has(VK_KHR_SWAPCHAIN_MUTABLE_FORMAT_EXTENSION_NAME);
     const bool hasExecutables = ext.Has(VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME);
 
@@ -1690,9 +1606,11 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     chain(hasPresentWait, fPresentWait);
     chain(hasInterlock, fInterlock);
     chain(hasMultiDraw, fMultiDraw);
+    chain(hasMaintenance5, fMaintenance5);
     chain(derivativesExt != nullptr, fDerivatives);
     chain(hasSwapMaint, fSwapMaint);
     chain(hasAntiLag, fAntiLag);
+    chain(hasFault, fFault);
     g_vk.vkGetPhysicalDeviceFeatures2(physical, &features2);
 
     const VkPhysicalDeviceFeatures have = features2.features;
@@ -1970,6 +1888,9 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         dext.push_back(VK_EXT_MULTI_DRAW_EXTENSION_NAME);
     else
         fMultiDraw.multiDraw = VK_FALSE;
+    codeInStages = hasMaintenance5 && fMaintenance5.maintenance5;
+    if (codeInStages)
+        dext.push_back(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
     swapchainMaintenance = hasSwapMaint && fSwapMaint.swapchainMaintenance1;
     if (swapchainMaintenance)
         dext.push_back(VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME);
@@ -1978,6 +1899,14 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     caps.antiLag = hasAntiLag && fAntiLag.antiLag;
     if (caps.antiLag)
         dext.push_back(VK_AMD_ANTI_LAG_EXTENSION_NAME);
+    // The driver's own dump is not asked for: the log takes its description, addresses and codes.
+    deviceFault = hasFault && fFault.deviceFault;
+    fFault.deviceFaultVendorBinary = VK_FALSE;
+    if (deviceFault)
+        dext.push_back(VK_EXT_DEVICE_FAULT_EXTENSION_NAME);
+    bufferMarkers = ext.Has(VK_AMD_BUFFER_MARKER_EXTENSION_NAME);
+    if (bufferMarkers)
+        dext.push_back(VK_AMD_BUFFER_MARKER_EXTENSION_NAME);
     if (hasStencilExport)
         dext.push_back(VK_EXT_SHADER_STENCIL_EXPORT_EXTENSION_NAME);
     pushDescriptors = hasPushDescriptor;
@@ -2230,8 +2159,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     releaser.Init(this, &timeline);
     if (!memory.Init(this))
         return E_FAIL;
-    uploadPages.Init(this, MemoryClass::Upload);
-    readbackPages.Init(this, MemoryClass::Readback);
+    frameMemory.Init(this);
     {
         const bool transfer = transferQueue != VK_NULL_HANDLE;
         if (!init.Init(this, transfer ? transferFamily : graphicsFamily, transfer ? transferQueue : graphicsQueue,
@@ -2291,6 +2219,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         if (g_vk.vkCreateQueryPool(vk, &qi, nullptr, &probes.pool) != VK_SUCCESS)
             probes.pool = VK_NULL_HANDLE;
     }
+    OpenTrail();
     try
     {
         immediate = new Context(this, false, kImmediateContextIndex);
@@ -2343,11 +2272,12 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         vertexInputDynamic ? "yes" : "no", gpl ? "libraries with fast linking" : "monolithic");
     Log("* commands: %s", stream ? "recorded on a thread of their own" : "recorded on the game thread");
     Log("* features: null descriptors %s, push descriptors %s, VRS %s, ray query %s, present wait %s, "
-        "multi draw %s, anti-lag %s, D24S8 %s",
+        "multi draw %s, anti-lag %s, shaders without modules %s, D24S8 %s, account of a fault %s, marks of the passes %s",
         nullDescriptor ? "yes" : "no", pushDescriptors ? "yes" : "no", vrs ? "yes" : "no",
         rayQuery ? "yes" : "no", caps.presentWait ? "yes" : "no", caps.multiDraw ? "yes" : "no",
-        caps.antiLag ? "yes" : "no",
-        Format(gvk::FORMAT_D24_UNORM_S8_UINT).format == VK_FORMAT_D24_UNORM_S8_UINT ? "native" : "as D32S8");
+        caps.antiLag ? "yes" : "no", codeInStages ? "yes" : "no",
+        Format(gvk::FORMAT_D24_UNORM_S8_UINT).format == VK_FORMAT_D24_UNORM_S8_UINT ? "native" : "as D32S8",
+        deviceFault ? "yes" : "no", trail.On() ? "yes" : "no");
     return S_OK;
 }
 
@@ -2404,6 +2334,7 @@ void Device::Shutdown()
         if (creationHeap && creationHeap->Orphan())
             delete creationHeap;
         creationHeap = nullptr;
+        CloseTrail();
         releaser.Collect(true);
         queryPools.Shutdown();
         if (probes.pool)
@@ -2416,9 +2347,9 @@ void Device::Shutdown()
         emptyPool = VK_NULL_HANDLE;
         emptySet = VK_NULL_HANDLE;
         layouts.Shutdown();
-        uploadPages.Shutdown();
-        readbackPages.Shutdown();
+        frameMemory.Shutdown();
         releaser.Collect(true);
+        lateHandles.Collect(vk, 0, true);
         memory.Shutdown();
         timeline.Shutdown(vk);
         g_vk.vkDestroyDevice(vk, nullptr);
@@ -2445,11 +2376,11 @@ void Device::Shutdown()
 // Frames
 // ============================================================================================
 
-void Device::EndFrame(u64 lastValue)
+void Device::EndFrame(u64 lastValue, bool early)
 {
     const u64 current = frame.load(std::memory_order_relaxed);
-    uploadPages.EndFrame(current, lastValue);
-    readbackPages.EndFrame(current, lastValue);
+    // The value stands for the newest frame whose memory nobody reads once it passed.
+    frameMemory.EndFrame(early ? current - 1 : current, lastValue);
     frameValues[current % kFramesInFlight] = lastValue;
     const u64 next = current + 1;
     frame.store(next, std::memory_order_release);
@@ -2464,11 +2395,11 @@ void Device::EndFrame(u64 lastValue)
             Count(StatFrameWaitUs, u64(std::chrono::duration_cast<std::chrono::microseconds>(
                 std::chrono::steady_clock::now() - waitStart).count()));
     }
-    uploadPages.Recycle();
-    readbackPages.Recycle();
+    frameMemory.Recycle();
     init.Recycle();
     initGraphics.Recycle();
     releaser.Collect(false);
+    lateHandles.Collect(vk, next, false);
     if (stats && next % kStatsFrames == 0)
     {
         u64 s[StatCount];
@@ -2477,11 +2408,11 @@ void Device::EndFrame(u64 lastValue)
         Log("* stats per frame: %llu draws, %llu dispatches, %llu pipeline binds (%llu new per %u frames), %llu sets, "
             "%llu offset-only rebinds, %llu barriers in %llu batches, %llu renderings, %llu clears outside a load operation, "
             "%llu maps, %llu submissions, "
-            "%llu creation-time upload flushes (%llu KB), %llu submissions waiting for them, %llu set cache restarts per %u frames",
+            "%llu creation-time upload flushes (%llu KB), %llu submissions waiting for them",
             s[StatDraws], s[StatDispatches], s[StatPipelineBinds], s[StatPipelines] * kStatsFrames, kStatsFrames, s[StatSets],
             s[StatOffsetsOnly], s[StatBarriers], s[StatBarrierBatches], s[StatRenderings], s[StatOwnClears], s[StatMaps],
             s[StatSubmits],
-            s[StatInitFlushes], s[StatInitKB], s[StatInitWaits], s[StatSetFlushes] * kStatsFrames, kStatsFrames);
+            s[StatInitFlushes], s[StatInitKB], s[StatInitWaits]);
         Log("* sync per frame: %llu query polls not ready, %llu submissions for queries, %llu for staging maps, "
             "%llu staging map waits, %.2f ms waiting for the GPU at the frame limit",
             s[StatQueryNotReady], s[StatQuerySubmits], s[StatMapSubmits], s[StatMapWaits], s[StatFrameWaitUs] / 1000.0);
@@ -2505,7 +2436,7 @@ void Device::EndFrame(u64 lastValue)
         // Per engine scope, the most barriers first.
         {
             std::lock_guard lock(scopeLock);
-            std::vector<std::pair<std::string, std::array<u64, StatCount>>> scopes(scopeStats.begin(), scopeStats.end());
+            std::vector<std::pair<std::string_view, std::array<u64, StatCount>>> scopes(scopeStats.begin(), scopeStats.end());
             scopeStats.clear();
             std::sort(scopes.begin(), scopes.end(), [](const auto& a, const auto& b) {
                 return a.second[StatBarrierBatches] + a.second[StatRenderings] > b.second[StatBarrierBatches] + b.second[StatRenderings];
@@ -2515,7 +2446,7 @@ void Device::EndFrame(u64 lastValue)
                 const auto& v = scopes[i].second;
                 Log("*   scope %s: %llu draws, %llu dispatches, %llu barriers in %llu batches (%llu layout changes, %llu of depth), "
                     "%llu renderings, %llu pipeline binds, %llu sets, %llu submissions, %llu query polls not ready",
-                    scopes[i].first.c_str(), v[StatDraws] / kStatsFrames,
+                    scopes[i].first.data(), v[StatDraws] / kStatsFrames,
                     v[StatDispatches] / kStatsFrames, v[StatBarriers] / kStatsFrames, v[StatBarrierBatches] / kStatsFrames,
                     v[StatLayoutChanges] / kStatsFrames, v[StatDepthLayoutChanges] / kStatsFrames, v[StatRenderings] / kStatsFrames,
                     v[StatPipelineBinds] / kStatsFrames, v[StatSets] / kStatsFrames, v[StatSubmits] / kStatsFrames,

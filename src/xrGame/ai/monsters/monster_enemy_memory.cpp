@@ -55,7 +55,7 @@ void CMonsterEnemyMemory::update()
         bool dangerous;
         monster->SoundMemory.GetSound(sound, dangerous);
         const CEntityAlive* enemy =
-            dangerous && now < sound.time + fresh_sound_ms ? smart_cast<const CEntityAlive*>(sound.who) : nullptr;
+            dangerous && now < sound.time + fresh_sound_ms ? smart_cast<const CEntityAlive*>(sound.who.get()) : nullptr;
         const CVisualMemoryManager* const enemy_sight = enemy ? enemy->visual_memory() : nullptr;
         if (enemy_sight && monster->CCustomMonster::useful(&enemies, enemy) &&
             _abs(own.y - enemy->Position().y) < feel_height &&
@@ -97,11 +97,9 @@ void CMonsterEnemyMemory::learn(const CEntityAlive& enemy, Source source)
     learn(enemy, MonsterBeliefs::present(enemy, source));
 }
 
-void CMonsterEnemyMemory::learn(const CEntityAlive& enemy, Perception::Estimate estimate)
+void CMonsterEnemyMemory::learn(const CEntityAlive& enemy, const Perception::Estimate& estimate)
 {
-    estimate.target = enemy.ID();
-    const Belief* held = m_beliefs.find(estimate.target);
-    m_beliefs.take(estimate, held && held->enemy, Device.dwTimeGlobal, Device.dwFrame, MonsterBeliefs::newest_wins);
+    MonsterBeliefs::learn(m_beliefs, enemy, estimate);
 }
 
 float CMonsterEnemyMemory::danger(const Belief& belief) const
@@ -136,8 +134,6 @@ const Belief* CMonsterEnemyMemory::best() const
 
 Fvector CMonsterEnemyMemory::place(const CEntityAlive& enemy) const
 {
-    const Belief* belief = monster->knows_place_of(enemy) ? nullptr : m_beliefs.find(enemy.ID());
-    return belief ? Perception::place_at(*belief, Device.dwTimeGlobal, MonsterBeliefs::foresight_ms) : enemy.Position();
+    const Belief* held = monster->knows_place_of(enemy) ? nullptr : belief(enemy.ID());
+    return held ? Perception::place_at(*held, Device.dwTimeGlobal, MonsterBeliefs::foresight_ms) : enemy.Position();
 }
-
-void CMonsterEnemyMemory::remove_links(const IGameObject* object) { m_beliefs.forget(object->ID()); }

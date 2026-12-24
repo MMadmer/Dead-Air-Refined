@@ -62,7 +62,7 @@ void da_velocity_quad(CBackend& cmd_list, ref_geom& geom)
 // translation left out (da_sky_velocity.ps). The cloud deck is on those pixels too.
 void CRenderTarget::phase_sky_velocity()
 {
-    if (!velocity_ready() || !rt_Velocity->pRT || RImplementation.o.msaa)
+    if (!velocity_ready() || !rt_Velocity->pRT)
         return;
     if (!s_sky_velocity)
         s_sky_velocity.create("da_sky_velocity");
@@ -88,7 +88,7 @@ void CRenderTarget::phase_water_velocity_collect()
         return;
     g_da_water_collect_frame = Device.dwFrame;
     g_da_water_velocity_items.clear();
-    const bool velocity = velocity_ready() && rt_Velocity->pRT && !RImplementation.o.msaa;
+    const bool velocity = velocity_ready() && rt_Velocity->pRT;
     if (!velocity && !da_rt_live(RtEffect::Reflections))
         return;
 
@@ -113,7 +113,7 @@ void CRenderTarget::phase_water_velocity()
 {
     if (g_da_water_velocity_items.empty())
         return;
-    if (!velocity_ready() || !rt_Velocity->pRT || RImplementation.o.msaa)
+    if (!velocity_ready() || !rt_Velocity->pRT)
     {
         g_da_water_velocity_items.clear();
         return;
@@ -128,7 +128,7 @@ void CRenderTarget::phase_water_velocity()
 
     PIX_EVENT(DA_phase_water_velocity);
 
-    u_setrt(RCache, rt_Velocity, nullptr, nullptr, rt_MSAADepth);
+    u_setrt(RCache, rt_Velocity, nullptr, nullptr, rt_Render_Depth);
     RCache.SetViewport({ 0.f, 0.f, float(rt_Velocity->dwWidth), float(rt_Velocity->dwHeight), 0.f, 1.f });
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);

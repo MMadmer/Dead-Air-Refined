@@ -15,10 +15,7 @@
 #include "Weapon.h"
 #include "WeaponMagazinedWGrenade.h"
 #include "WeaponAmmo.h"
-#include "Silencer.h"
-#include "Scope.h"
-#include "GrenadeLauncher.h"
-#include "trade_parameters.h"
+#include "item_kinds.h"
 #include "ActorHelmet.h"
 #include "ActorBackpack.h"
 #include "CustomOutfit.h"
@@ -37,34 +34,35 @@
 #include "UIMessageBoxEx.h"
 #include "xrUICore/PropertiesBox/UIPropertiesBox.h"
 #include "UIMainIngameWnd.h"
-#include "trade.h"
+#include "trade_session.h"
 
 void CUIActorMenu::SetActor(CInventoryOwner* io)
 {
     R_ASSERT(!IsShown());
     m_last_time = Device.dwTimeGlobal;
-    m_pActorInvOwner = io;
+    m_pActorInvOwner = {io, io ? io->cast_game_object() : nullptr};
 }
 
 void CUIActorMenu::SetPartner(CInventoryOwner* io)
 {
     R_ASSERT(!IsShown());
     m_pPartnerInvOwner = io;
+    if (io)
+        m_partner.set(io->cast_game_object(), MakeDelegate<&CUIActorMenu::PartnerGone>(this));
+    else
+        m_partner.clear();
 }
 
-void CUIActorMenu::net_Relcase(IGameObject* object)
+void CUIActorMenu::PartnerGone(IGameObject*)
 {
-    const bool partner = m_pPartnerInvOwner && smart_cast<CInventoryOwner*>(object) == m_pPartnerInvOwner;
-    const bool box = m_pInvBox && smart_cast<CInventoryBox*>(object) == m_pInvBox;
-    if (!partner && !box)
-        return;
+    HideDialog();
+    m_pPartnerInvOwner = nullptr;
+}
 
-    if (IsShown())
-        HideDialog();
-    if (partner)
-        m_pPartnerInvOwner = nullptr;
-    if (box)
-        m_pInvBox = nullptr;
+void CUIActorMenu::BoxGone(IGameObject*)
+{
+    HideDialog();
+    m_pInvBox = nullptr;
 }
 
 void CUIActorMenu::InitActorInfo()
@@ -109,9 +107,12 @@ void CUIActorMenu::SetInvBox(CInventoryBox* box)
     m_pInvBox = box;
     if (box)
     {
+        m_box.set(box, MakeDelegate<&CUIActorMenu::BoxGone>(this));
         m_pInvBox->set_in_use(true);
         SetPartner(nullptr);
     }
+    else
+        m_box.clear();
 }
 
 IInventoryHolder* CUIActorMenu::Searched() const
@@ -348,7 +349,7 @@ bool CUIActorMenu::NeedCenterCursor() const
 
 void CUIActorMenu::CheckDistance()
 {
-    CGameObject* pActorGO = smart_cast<CGameObject*>(m_pActorInvOwner);
+    CGameObject* pActorGO = smart_cast<CGameObject*>(m_pActorInvOwner.get());
     CGameObject* pPartnerGO = smart_cast<CGameObject*>(m_pPartnerInvOwner);
     CGameObject* pBoxGO = smart_cast<CGameObject*>(m_pInvBox);
 
@@ -458,7 +459,7 @@ CUIDragDropListEx* CUIActorMenu::GetListByType(EDDListType t)
 }
 
 CUICellItem* CUIActorMenu::CurrentItem() { return m_pCurrentCellItem; }
-PIItem CUIActorMenu::CurrentIItem() { return (m_pCurrentCellItem) ? (PIItem)m_pCurrentCellItem->m_pData : nullptr; }
+PIItem CUIActorMenu::CurrentIItem() { return (m_pCurrentCellItem) ? m_pCurrentCellItem->item() : nullptr; }
 void CUIActorMenu::SetCurrentItem(CUICellItem* itm)
 {
     m_repair_mode = false;
@@ -474,7 +475,7 @@ void CUIActorMenu::SetCurrentItem(CUICellItem* itm)
         u32 item_price = u32(-1);
         PIItem compare_item = nullptr;
         pcstr trade_tip = nullptr;
-        if (PIItem current_item = itm ? (PIItem)itm->m_pData : nullptr)
+        if (PIItem current_item = itm ? itm->item() : nullptr)
         {
             u16 compare_slot = current_item->BaseSlot();
             if (compare_slot != NO_ACTIVE_SLOT)
@@ -485,43 +486,7 @@ void CUIActorMenu::SetCurrentItem(CUICellItem* itm)
             if (GetMenuMode() != mmTrade)
                 item_price = current_item->Cost();
             else
-            {
-                CInventoryOwner* item_owner = smart_cast<CInventoryOwner*>(current_item->m_pInventory->GetOwner());
-
-                if (item_owner && item_owner == m_pActorInvOwner)
-                    item_price = m_partner_trade->GetItemPrice(current_item, true);
-                else
-                    item_price = m_partner_trade->GetItemPrice(current_item, false);
-
-                CWeaponAmmo* ammo = smart_cast<CWeaponAmmo*>(current_item);
-                if (ammo)
-                {
-                    for (u32 j = 0; j < itm->ChildsCount(); ++j)
-                    {
-                        u32 tmp_price = 0;
-                        PIItem jitem = (PIItem)itm->Child(j)->m_pData;
-                        CInventoryOwner* ammo_owner = smart_cast<CInventoryOwner*>(jitem->m_pInventory->GetOwner());
-                        if (ammo_owner && ammo_owner == m_pActorInvOwner)
-                            tmp_price = m_partner_trade->GetItemPrice(jitem, true);
-                        else
-                            tmp_price = m_partner_trade->GetItemPrice(jitem, false);
-
-                        item_price += tmp_price;
-                    }
-                }
-                if (!current_item->CanTrade() || (!m_pPartnerInvOwner->trade_parameters().enabled(
-                    CTradeParameters::action_buy(nullptr), current_item->object().cNameSect()) &&
-                    item_owner && item_owner == m_pActorInvOwner))
-                {
-                    item_price = u32(-1);
-                    trade_tip = "st_no_trade_tip_1";
-                }
-                else if (current_item->GetCondition() < m_pPartnerInvOwner->trade_parameters().buy_item_condition_factor)
-                {
-                    item_price = u32(-1);
-                    trade_tip = "st_no_trade_tip_2";
-                }
-            }
+                item_price = TradePriceOf(*itm, trade_tip);
         }
         info->InitItem(itm, compare_item, item_price, trade_tip);
     }
@@ -542,7 +507,7 @@ void CUIActorMenu::InfoCurItem(CUICellItem* cell_item)
         m_pristine_shown = false;
         return;
     }
-    PIItem current_item = (PIItem)cell_item->m_pData;
+    PIItem current_item = cell_item->item();
 
     PIItem compare_item = nullptr;
     u16 compare_slot = current_item->BaseSlot();
@@ -553,38 +518,9 @@ void CUIActorMenu::InfoCurItem(CUICellItem* cell_item)
 
     if (GetMenuMode() == mmTrade)
     {
-        CInventoryOwner* item_owner = smart_cast<CInventoryOwner*>(current_item->m_pInventory->GetOwner());
-        u32 item_price = u32(-1);
-        if (item_owner && item_owner == m_pActorInvOwner)
-            item_price = m_partner_trade->GetItemPrice(current_item, true);
-        else
-            item_price = m_partner_trade->GetItemPrice(current_item, false);
-
-        CWeaponAmmo* ammo = smart_cast<CWeaponAmmo*>(current_item);
-        if (ammo)
-        {
-            for (u32 j = 0; j < cell_item->ChildsCount(); ++j)
-            {
-                u32 tmp_price = 0;
-                PIItem jitem = (PIItem)cell_item->Child(j)->m_pData;
-                CInventoryOwner* ammo_owner = smart_cast<CInventoryOwner*>(jitem->m_pInventory->GetOwner());
-                if (ammo_owner && ammo_owner == m_pActorInvOwner)
-                    tmp_price = m_partner_trade->GetItemPrice(jitem, true);
-                else
-                    tmp_price = m_partner_trade->GetItemPrice(jitem, false);
-
-                item_price += tmp_price;
-            }
-        }
-
-        if (!current_item->CanTrade() || (!m_pPartnerInvOwner->trade_parameters().enabled(
-                                              CTradeParameters::action_buy(nullptr), current_item->object().cNameSect()) &&
-                                             item_owner && item_owner == m_pActorInvOwner))
-            m_ItemInfo->InitItem(cell_item, compare_item, u32(-1), "st_no_trade_tip_1");
-        else if (current_item->GetCondition() < m_pPartnerInvOwner->trade_parameters().buy_item_condition_factor)
-            m_ItemInfo->InitItem(cell_item, compare_item, u32(-1), "st_no_trade_tip_2");
-        else
-            m_ItemInfo->InitItem(cell_item, compare_item, item_price);
+        pcstr refusal = nullptr;
+        const u32 item_price = TradePriceOf(*cell_item, refusal);
+        m_ItemInfo->InitItem(cell_item, compare_item, item_price, refusal);
     }
     else
         m_ItemInfo->InitItem(cell_item, compare_item, u32(-1));
@@ -710,7 +646,7 @@ void CUIActorMenu::clear_highlight_lists()
 }
 void CUIActorMenu::highlight_item_slot(CUICellItem* cell_item)
 {
-    PIItem item = (PIItem)cell_item->m_pData;
+    PIItem item = cell_item->item();
     if (!item)
         return;
 
@@ -783,7 +719,7 @@ void CUIActorMenu::highlight_item_slot(CUICellItem* cell_item)
 }
 void CUIActorMenu::set_highlight_item(CUICellItem* cell_item)
 {
-    PIItem item = (PIItem)cell_item->m_pData;
+    PIItem item = cell_item->item();
     if (!item)
     {
         return;
@@ -834,7 +770,7 @@ void CUIActorMenu::highlight_ammo_for_weapon(PIItem weapon_item, CUIDragDropList
     for (u32 i = 0; i < cnt; ++i)
     {
         CUICellItem* ci = ddlist->GetItemIdx(i);
-        PIItem item = (PIItem)ci->m_pData;
+        PIItem item = ci->item();
         if (!item)
         {
             continue;
@@ -875,7 +811,7 @@ void CUIActorMenu::highlight_weapons_for_ammo(PIItem ammo_item, CUIDragDropListE
     for (u32 i = 0; i < cnt; ++i)
     {
         CUICellItem* ci = ddlist->GetItemIdx(i);
-        PIItem item = (PIItem)ci->m_pData;
+        PIItem item = ci->item();
         if (!item)
         {
             continue;
@@ -917,7 +853,7 @@ void CUIActorMenu::highlight_weapons_for_ammo(PIItem ammo_item, CUIDragDropListE
 
 bool CUIActorMenu::highlight_addons_for_weapon(PIItem weapon_item, CUICellItem* ci)
 {
-    PIItem item = (PIItem)ci->m_pData;
+    PIItem item = ci->item();
     CWeapon* weapon = smart_cast<CWeapon*>(weapon_item);
     if (!item || !weapon || !weapon->AddonFits(item))
         return false;
@@ -937,7 +873,7 @@ void CUIActorMenu::highlight_weapons_for_addon(PIItem addon_item, CUIDragDropLis
     for (u32 i = 0; i < cnt; ++i)
     {
         CUICellItem* ci = ddlist->GetItemIdx(i);
-        const auto item = static_cast<PIItem>(ci->m_pData);
+        const auto item = ci->item();
         CWeapon* weapon = item ? smart_cast<CWeapon*>(item) : nullptr;
         if (weapon && weapon->AddonFits(addon_item))
             ci->m_select_armament = true;
@@ -952,7 +888,7 @@ void CUIActorMenu::highlight_equipped() const
     for (u32 i = 0; i < cnt; ++i)
     {
         CUICellItem* ci = slot_list->GetItemIdx(i);
-        const auto item = static_cast<PIItem>(ci->m_pData);
+        const auto item = ci->item();
         if (!item)
             continue;
 
@@ -1073,7 +1009,7 @@ void CUIActorMenu::HighlightSectionInSlot(pcstr section, EDDListType type, u16 s
     for (u32 i = 0; i < cnt; ++i)
     {
         CUICellItem* ci = slot_list->GetItemIdx(i);
-        const PIItem item = static_cast<PIItem>(ci->m_pData);
+        const PIItem item = ci->item();
         if (!item)
             continue;
 
@@ -1101,7 +1037,7 @@ void CUIActorMenu::HighlightForEachInSlot(const luabind::functor<bool>& functor,
     for (u32 i = 0; i < cnt; ++i)
     {
         CUICellItem* ci = slot_list->GetItemIdx(i);
-        PIItem item = (PIItem)ci->m_pData;
+        PIItem item = ci->item();
         if (!item)
             continue;
 

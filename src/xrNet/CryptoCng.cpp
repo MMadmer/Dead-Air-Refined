@@ -112,3 +112,5 @@ bool Net::RandomBytes(std::span<std::uint8_t> bytes)
     return BCRYPT_SUCCESS(BCryptGenRandom(
         nullptr, bytes.data(), static_cast<ULONG>(bytes.size()), BCRYPT_USE_SYSTEM_PREFERRED_RNG));
 }
+
+void Net::Wipe(std::span<std::uint8_t> secret) { SecureZeroMemory(secret.data(), secret.size()); }

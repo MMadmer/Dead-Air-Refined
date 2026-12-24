@@ -40,14 +40,14 @@ float4 main (v2p_splash I) : SV_Target
 
 	const float dist = distance(I.wpos, eye_position);
 
-	// Both light terms are HDR and this pass writes an LDR target after the tonemap, so they
-	// fold through x/(1+x) and modulate rather than scale - the same rule the streaks follow.
-	float3 col = t.rgb * I.Color.rgb;
+	// The authored colour is a display's, the scene is linear light (da_tone.h).
+	float3 col = da_scene_from_display(t.rgb * I.Color.rgb);
 	// Lit like the particles (da_rain_splash.vs), so the crowns of a night's rain are dark but under a light.
 	[branch] if (da_particle_light.x > 0.5)
 		col *= da_drop_day_floor(I.light);
 	else
 	{
+		// The light terms only modulate the authored colour here, the same rule the streaks follow.
 		const float3 skyc = L_hemi_color.rgb / (1.0 + L_hemi_color.rgb);
 		const float3 sunc = L_sun_color / (1.0 + L_sun_color);
 		const float  sun_up = saturate(-L_sun_dir_w.y);
@@ -60,8 +60,8 @@ float4 main (v2p_splash I) : SV_Target
 	[branch] if (da_fog_extras_on())
 		fogd = da_fog_height(fogd, I.wpos, eye_position, dist);
 	fogd = da_fog_ceiling(fogd);
-	col = lerp(col, fog_color.rgb, fogd);
+	col = lerp(col, da_scene_from_display(fog_color.rgb), fogd);
 	a  *= 1.0 - fogd;
 
-	return float4(col, a);
+	return float4(col, saturate(a));
 }

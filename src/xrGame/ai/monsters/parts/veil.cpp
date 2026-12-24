@@ -144,8 +144,9 @@ void Veil::put_on()
     if (m_order == Order::Show || (m_order == Order::None && m_worn))
         return;
 
+    const float moment = body.control().animation().moment();
     body.cNameVisual_set(m_veiled_look);
-    changed();
+    changed(moment);
     m_worn = true;
 }
 
@@ -154,16 +155,17 @@ void Veil::take_off()
     if (m_order == Order::Hide || (m_order == Order::None && !m_worn))
         return;
 
+    const float moment = body.control().animation().moment();
     body.cNameVisual_set(m_own_look);
     body.character_physics_support()->in_ChangeVisual();
-    changed();
+    changed(moment);
     m_worn = false;
 }
 
-void Veil::changed()
+void Veil::changed(const float moment)
 {
     body.CDamageManager::reload(body.cNameSect().c_str(), "damage", pSettings);
-    body.control().animation().restart();
+    body.control().animation().restart(moment);
     body.CParticlesPlayer::StartParticles(m_particles, Fvector().set(0.f, 0.1f, 0.f), body.ID());
     body.sound().play(sound_of_change);
 }

@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "Weapon.h"
+#include "frame_systems.h"
 #include "game_cl_base.h"
 #include "ParticlesObject.h"
 #include "entity_alive.h"
@@ -22,9 +23,7 @@
 #include "clsid_game.h"
 #include "WeaponKnife.h"
 #include "WeaponBinocularsVision.h"
-#include "Scope.h"
-#include "Silencer.h"
-#include "GrenadeLauncher.h"
+#include "item_kinds.h"
 #include "xrUICore/Windows/UIWindow.h"
 #include "Torch.h"
 #include "xrCore/xr_token.h"
@@ -149,7 +148,6 @@ CWeapon::CWeapon()
     m_zoom_params.m_pVision = nullptr;
     m_zoom_params.m_pNight_vision = nullptr;
 
-    m_pCurrentAmmo = nullptr;
 
     m_pFlameParticles2 = nullptr;
 
@@ -160,7 +158,6 @@ CWeapon::CWeapon()
     m_ef_weapon_type = u32(-1);
     m_UIScope = nullptr;
     m_set_next_ammoType_on_reload = undefined_ammo_type;
-    m_activation_speed_is_overriden = false;
     m_cur_scope = 0;
     m_bRememberActorNVisnStatus = false;
 }
@@ -188,7 +185,24 @@ void CWeapon::UpdateXForm()
         return;
 
     dwXF_Frame = Device.dwFrame;
+    put_in_hands(true);
+}
 
+void CWeapon::follow_hands()
+{
+    if (Device.dwFrame != dwXF_Frame)
+        put_in_hands(false);
+    GameFrame::carried.add<&CWeapon::settle_in_hands>(this);
+}
+
+void CWeapon::settle_in_hands()
+{
+    UpdateXForm();
+    m_sounds.SetPosition(get_LastFP());
+}
+
+void CWeapon::put_in_hands(const bool pose_now)
+{
     if (!H_Parent())
         return;
 
@@ -219,7 +233,10 @@ void CWeapon::UpdateXForm()
     if ((HandDependence() == hd1Hand) || (GetState() == eReload) || (!E->g_Alive()))
         boneL = boneR2;
 
-    V->CalculateBones();
+    if (pose_now)
+        V->CalculateBones();
+    else
+        V->AskPose();
     Fmatrix& mL = V->LL_GetTransform(u16(boneL));
     Fmatrix& mR = V->LL_GetTransform(u16(boneR));
     // Calculate
@@ -253,8 +270,6 @@ void CWeapon::UpdateFireDependencies_internal()
     {
         dwFP_Frame = Device.dwFrame;
 
-        UpdateXForm();
-
         if (GetHUDmode())
         {
             HudItemData()->setup_firedeps(m_current_firedeps);
@@ -263,6 +278,7 @@ void CWeapon::UpdateFireDependencies_internal()
         else
         {
             // 3rd person or no parent
+            UpdateXForm();
             Fmatrix& parent = XFORM();
 
             parent.transform_tiny(m_current_firedeps.vLastFP, m_weapon_def->fire_point);
@@ -400,6 +416,7 @@ bool CWeapon::net_Spawn(CSE_Abstract* DC)
 
 void CWeapon::net_Destroy()
 {
+    GameFrame::carried.cancel<&CWeapon::settle_in_hands>(this);
     ResetScopeDofRadius();
 
     ParkFoulingState();
@@ -976,6 +993,12 @@ void CWeapon::UpdatePosition(const Fmatrix& trans)
     XFORM().mul(trans, m_strapped_mode ? m_weapon_def->strapped_place : m_weapon_def->place);
     VERIFY(!fis_zero(DET(renderable.xform)));
 }
+
+// A busy weapon can still be lowered from the eye.
+bool CWeapon::Listens(u16 cmd) const { return inherited::Listens(cmd) || (cmd == kWPN_ZOOM && IsZoomed()); }
+
+// Aim that lasts as long as its key is held is over with it.
+bool CWeapon::TapCounts(u16 cmd) const { return cmd != kWPN_ZOOM || !IsZoomEnabled() || b_toggle_weapon_aim; }
 
 bool CWeapon::Action(u16 cmd, u32 flags)
 {
@@ -1632,41 +1655,12 @@ void CWeapon::reinit()
 
 void CWeapon::reload(LPCSTR section)
 {
-    CShootingObject::reload(section);
     CHudItemObject::reload(section);
 
     m_strapped_mode = false;
 }
 
 void CWeapon::create_physic_shell() { CPhysicsShellHolder::create_physic_shell(); }
-bool CWeapon::ActivationSpeedOverriden(Fvector& dest, bool clear_override)
-{
-    if (m_activation_speed_is_overriden)
-    {
-        dest = m_overriden_activation_speed;
-        if (clear_override)
-        {
-            m_activation_speed_is_overriden = false;
-            Fvector unused;
-            inherited::ActivationSpeedOverriden(unused, true);
-        }
-
-        return true;
-    }
-
-    return inherited::ActivationSpeedOverriden(dest, clear_override);
-}
-
-void CWeapon::SetActivationSpeedOverride(Fvector const& speed)
-{
-    m_overriden_activation_speed = speed;
-    m_activation_speed_is_overriden = true;
-}
-
-bool CWeapon::HasActivationSpeedOverride() const
-{
-    return m_activation_speed_is_overriden || inherited::HasActivationSpeedOverride();
-}
 
 void CWeapon::activate_physic_shell()
 {
@@ -1714,16 +1708,14 @@ CInventoryItem* CWeapon::can_kill(CInventory* inventory) const
     return (nullptr);
 }
 
-const CInventoryItem* CWeapon::can_kill(const xr_vector<const CGameObject*>& items) const
+const CInventoryItem* CWeapon::can_kill(const xr_vector<ObjectRef<const CGameObject>>& items) const
 {
     if (m_ammoTypes.empty())
         return (this);
 
-    xr_vector<const CGameObject*>::const_iterator I = items.begin();
-    xr_vector<const CGameObject*>::const_iterator E = items.end();
-    for (; I != E; ++I)
+    for (const CGameObject* item : items)
     {
-        const CInventoryItem* inventory_item = smart_cast<const CInventoryItem*>(*I);
+        const CInventoryItem* inventory_item = smart_cast<const CInventoryItem*>(item);
         if (!inventory_item)
             continue;
 

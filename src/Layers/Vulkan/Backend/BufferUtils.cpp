@@ -49,20 +49,6 @@ static inline HRESULT CreateIndexBuffer(IndexBufferHandle* ppBuffer, const void*
     return CreateBuffer(ppBuffer, pData, dataSize, bDynamic, gvk::BIND_INDEX_BUFFER);
 }
 
-static inline HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 dataSize)
-{
-    return CreateBuffer(ppBuffer, nullptr, dataSize, true, gvk::BIND_CONSTANT_BUFFER);
-}
-
-namespace BufferUtils
-{
-// TODO: replace by streaming buffer instance in `CConstantBuffer`
-HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 DataSize)
-{
-    return xray::render::CreateConstantBuffer(ppBuffer, DataSize);
-}
-};
-
 struct VertexFormatPairs
 {
     gvk::DeclType m_dx9FMT;
@@ -160,7 +146,7 @@ void ConvertVertexDeclaration(const xr_vector<gvk::VertexElement>& declIn, xr_ve
     }
 
     if (iDeclSize >= 0)
-        ZeroMemory(&declOut[iDeclSize], sizeof(declOut[iDeclSize]));
+        memset(&declOut[iDeclSize], 0, sizeof(declOut[iDeclSize]));
 }
 
 //-----------------------------------------------------------------------------
@@ -296,7 +282,7 @@ void IndexStagingBuffer::CreateInPool(GeometryPool& pool, const u16* indices, u3
     if (allowReadBack)
     {
         m_HostBuffer = xr_alloc<u8>(m_Size);
-        CopyMemory(m_HostBuffer, indices, m_Size);
+        memcpy(m_HostBuffer, indices, m_Size);
     }
     m_Place = pool.take_indices(indices, count);
     m_DeviceBuffer = GeometryPool::buffer(m_Place);

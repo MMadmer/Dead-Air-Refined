@@ -1,13 +1,20 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The file system: archives and loose files are found as the released engine found them, a file that is written is whole or
+// the one of before, and what is read ahead of the loaders is followed from file to file and forgotten when names change.
+
 #include "xrCore/xrCore.h"
 #include "xrCore/FS_internal.h"
 #include "xrCore/Platform/System.h"
+#include "xrCore/ReadAhead.h"
 #include "xrCore/SettingsFile.h"
 #include "xrCore/Compression/rt_compressor.h"
 
 #include "check.h"
 
+#include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -137,6 +144,56 @@ TEST(files, a_file_is_there_whatever_it_lies_in)
     CHECK(FS.exist(packed.c_str(), FSType::Any) && FS.exist(later.c_str(), FSType::Any) && !FS.exist(absent.c_str(), FSType::Any));
     CHECK(FS.exist(packed.c_str(), FSType::Virtual) && !FS.exist(later.c_str(), FSType::Virtual));
     CHECK(!FS.exist(packed.c_str(), FSType::External) && FS.exist(later.c_str(), FSType::External));
+}
+
+TEST(files, what_will_be_read_is_followed_from_file_to_file)
+{
+    const Disk disk;
+    const std::string root = disk.root + "\\packs\\", base = disk.root + "\\packed\\";
+    const std::string repeated(3000, 'x');
+    write_archive(root + "one.xdb0", "packed\\", {{"list.txt", "loose.txt and more", false}, {"squeezed.txt", repeated, true}});
+    write_file(root + "loose.txt", "loose", 5);
+    FS.append_path("$packs$", root.c_str(), nullptr, true);
+    const auto text = [](Platform::Bytes bytes) { return std::string(bytes.begin(), bytes.end()); };
+
+    const std::string list = base + "List.txt", squeezed = base + "squeezed.txt", loose = root + "loose.txt";
+    const CLocatorAPI::Place plain = FS.place_of(list.c_str()), packed = FS.place_of(squeezed.c_str());
+    const CLocatorAPI::Place own = FS.place_of(loose.c_str());
+    CHECK(text(plain.archived) == "loose.txt and more" && !plain.packed && !plain.on_disk);
+    CHECK(!packed.archived.empty() && packed.archived.size() < repeated.size() && packed.packed && !packed.on_disk);
+    CHECK(own.archived.empty() && own.on_disk && !xr_strcmp(own.on_disk, loose.c_str()));
+
+    std::string seen;
+    ReadAhead::Batch batch;
+    batch.file(list.c_str(), 9, [&](ReadAhead::Batch& more, Platform::Bytes file) {
+        more.file((root + text(file.first(9))).c_str(), ReadAhead::Batch::WHOLE,
+            [&](ReadAhead::Batch&, Platform::Bytes named) { seen += text(named); });
+    });
+    batch.file(squeezed.c_str(), 1, [&](ReadAhead::Batch&, Platform::Bytes) { seen += "packed bytes"; });
+    batch.file((root + "absent.txt").c_str(), 1, [&](ReadAhead::Batch&, Platform::Bytes) { seen += "nothing"; });
+    batch.bring();
+    CHECK(seen == "loose");
+}
+
+TEST(files, nothing_is_read_ahead_while_the_names_change)
+{
+    std::atomic<int> met{0};
+    const auto wish = [&met](ReadAhead::Batch&) { ++met; };
+    for (int i = 0; i < 2000; ++i)
+        ReadAhead::add(wish);
+    int before;
+    {
+        const ReadAhead::Pause pause;
+        before = met;
+        ReadAhead::add(wish);
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        CHECK(met == before);
+    }
+    // What was wished for before the pause is forgotten, what was during it is met after it.
+    for (int i = 0; i < 1000 && met == before; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    const ReadAhead::Pause end;
+    CHECK(met == before + 1);
 }
 
 TEST(files, a_file_is_replaced_whole)

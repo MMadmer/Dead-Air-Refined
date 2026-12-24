@@ -181,10 +181,9 @@ void CActorCondition::UpdateCondition()
     float base_weight = object().MaxCarryWeight();
     float cur_weight = object().inventory().TotalWeight();
 
-    if ((object().mstate_real & mcAnyMove))
+    if (const u32 state = object().MovingState(); state & mcAnyMove)
     {
-        ConditionWalk(cur_weight / base_weight, isActorAccelerated(object().mstate_real, object().IsZoomAimingMode()),
-            (object().mstate_real & mcSprint) != 0);
+        ConditionWalk(cur_weight / base_weight, isActorAccelerated(state, object().IsZoomAimingMode()), state & mcSprint);
     }
     else
     {

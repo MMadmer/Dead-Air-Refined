@@ -191,8 +191,7 @@ void da_update_render_size()
         quality = int(ps_r__xess);
     }
 
-    // MSAA is a different deferred path (per-sample G-buffer): nothing temporal runs under it.
-    if (kind == UpscalerKind::None || g_da_upscaler.failed || RImplementation.o.msaa)
+    if (kind == UpscalerKind::None || g_da_upscaler.failed)
         return;
 
     IUpscaler* backend = nullptr;
@@ -246,7 +245,7 @@ bool da_upscaler_create()
         why = "its targets or shaders are missing (a content archive older than the binaries?)";
     else if ((up.kind == UpscalerKind::DLSS || up.kind == UpscalerKind::XeSS) && !up.identity &&
         !RImplementation.Target->rt_Velocity)
-        why = "DLSS and XeSS need motion vectors, which only the packed G-buffer draws (r3_gbuffer_opt on)";
+        why = "DLSS and XeSS need motion vectors, whose target could not be made";
     else if (!up.backend->Init(Device.dwWidth, Device.dwHeight, up.quality))
         why = "the backend did not initialise";
 

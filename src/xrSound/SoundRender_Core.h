@@ -11,6 +11,9 @@
 #include "xrCommon/xr_smart_pointers.h"
 #include "xrCore/FTimer.h"
 
+#include <condition_variable>
+#include <mutex>
+
 // The game's side of the sound engine: the sounds by name, everything that plays, what of it the listener hears and in
 // which room. Once a frame it leaves the mixer (SoundMixer.h) what is to sound and never waits for it.
 class CSoundRender_Core final : public ISoundManager
@@ -29,6 +32,7 @@ public:
 private:
     SoundMixer m_mixer;
     SoundCatalog m_catalog;
+    SoundOwners m_owners;
     u32 m_device_choice{};
     u32 m_headphones{};
 
@@ -36,7 +40,9 @@ private:
     // the update runs beside it.
     Lock m_update_lock;
     xr_vector<CSoundRender_Scene*> m_scenes;
-    Lock m_sources_lock;
+    // One whose place is empty is being read by somebody: the next who asks for it waits for him.
+    std::mutex m_sources_lock;
+    std::condition_variable m_source_read;
     xr_flat_hash_map<xr_string, xr_unique_ptr<CSoundRender_Source>, xr_string_hash, std::equal_to<>> m_sources;
     std::atomic<u32> m_starts{};
 
@@ -44,6 +50,13 @@ private:
     std::array<CSoundRender_Emitter*, SoundMixer::VOICES> m_voices{};
     xr_vector<u32> m_free_places;
     xr_vector<SoundFrame::Parting> m_parting; // since the last frame was given out
+    // What was stopped in this update: the row of its voice in the list above.
+    struct Stopped
+    {
+        xr_unique_ptr<CSoundRender_Emitter> emitter;
+        size_t parting{};
+    };
+    xr_vector<Stopped> m_stopped;
     xr_vector<SoundSelection::Claim> m_claims;
     struct Look
     {
@@ -53,7 +66,10 @@ private:
     xr_vector<Look> m_looks;
     u32 m_last_voice{};
 
+    SoundMixTable::Gains m_volumes{}; // of the buses, in this update
+
     double m_now{}; // by the mixer's clock, or the time the offline steps have made
+    double m_events_at{}; // when the sound events were told of the time last
 
     Listener m_listener;
     std::atomic<float> m_world_volume{ 1.f };
@@ -79,6 +95,8 @@ private:
     void follow_choice();
     void look_for_ways();
     void update_rooms(float dt);
+    void part_with(CSoundRender_Emitter* emitter);
+    [[nodiscard]] float take_over(const CSoundRender_Emitter& emitter);
     void select_voices();
     void publish();
     void give_music();
@@ -95,6 +113,14 @@ public:
 
     [[nodiscard]] SoundMixer::Counters counters() const { return m_mixer.report().counters; }
 
+    void set_owners(const SoundOwners& owners) override { m_owners = owners; }
+    [[nodiscard]] ObjectHandle owner(const IGameObject* object) const
+    {
+        return m_owners.handle ? m_owners.handle(object) : ObjectHandle{};
+    }
+    // Whether the object that makes the sound is there still.
+    [[nodiscard]] bool owned(const CSound& sound) const { return sound.g_object && m_owners.there(sound.g_object); }
+
     ISoundScene* create_scene() override;
     void destroy_scene(ISoundScene*&) override;
 
@@ -106,6 +132,7 @@ public:
             i_create_source(name);
     }
     CSound* create(pcstr fName, esound_type sound_type, u32 game_type) override;
+    [[nodiscard]] u8 bus(pcstr name) const override;
     void attach_tail(CSound& S, pcstr fName) override;
     void destroy(CSound& S) override;
 
@@ -125,6 +152,10 @@ public:
 
     [[nodiscard]] Lock& update_lock() { return m_update_lock; }
     const Fvector& listener_position() override { return m_listener.position; }
+    // Where a place on the player is.
+    [[nodiscard]] Fvector on_listener(const SoundPlace& place) const;
+    [[nodiscard]] const SoundMixTable& mix() const { return Parent.Mix(); }
+    [[nodiscard]] float volume(u8 bus) const { return m_volumes[bus]; }
     [[nodiscard]] const SoundAir& air() const { return m_air; }
     [[nodiscard]] const SoundSky& sky() const { return m_sky; }
     // Of the scene the listener is in; none of any other.
@@ -138,8 +169,8 @@ public:
 
     // Of a sound that starts: the older ones have the lower numbers.
     [[nodiscard]] u32 number_start() { return m_starts.fetch_add(1, std::memory_order_relaxed); }
-    // The voice is free for another sound; what it plays fades out after so many seconds, or is still heard to its end.
-    void take_voice(CSoundRender_Emitter& emitter, float lag = 0.f);
+    // The voice is free for another sound; what it plays fades out.
+    void take_voice(CSoundRender_Emitter& emitter);
 
     CSoundRender_Source* i_create_source(pcstr name);
 

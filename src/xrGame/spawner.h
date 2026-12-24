@@ -11,7 +11,8 @@ class CLevel;
 
 // Makes the level's objects of the entities the server announces (docs/dead-air/ENGINE_ARCHITECTURE.md, section 3): in
 // the order of their announcement what somebody has asked for and what a level begins with, in its turn what comes online
-// by itself, a little every frame. An object's model and sounds are asked of the asset lane when it is announced.
+// by itself, a little every frame. The model and the sounds of whoever has others to wait for are asked of the asset
+// lane when he is announced.
 class Spawner
 {
 public:

@@ -106,7 +106,7 @@ void CCameraLook2::Update(const Fvector& point, Fvector&)
             for (; v_it != vVisibles.end(); ++v_it)
             {
                 const IGameObject* _object_ = (*v_it).m_object;
-                if (!Actor()->memory().visual().visible_now(smart_cast<const CGameObject*>(_object_)))
+                if (!_object_ || !Actor()->memory().visual().visible_now(smart_cast<const CGameObject*>(_object_)))
                     continue;
 
                 IGameObject* object_ = const_cast<IGameObject*>(_object_);

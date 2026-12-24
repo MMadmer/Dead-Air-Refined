@@ -71,7 +71,6 @@ public:
         C.r_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x00, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP);
         C.r_StencilRef(0x01);
         C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_normal", r2_RT_N);
         C.r_dx11Texture("s_diffuse", r2_RT_albedo);
         C.r_dx11Texture("s_material", r2_material);
         C.r_dx11Texture("s_smap", r2_RT_smap_depth);
@@ -340,15 +339,11 @@ void da_lv_set_axes(CBackend& cmd_list)
     }
 }
 
-void da_lv_bind_compute(CBackend& cmd_list, bool bound)
+void da_lv_bind_compute(CBackend& cmd_list)
 {
-    gvk::ShaderResourceView* views[2 + kProjectorSlots]{};
-    if (bound)
-    {
-        views[0] = g.srv;
-        projector_views(views + 2);
-    }
-    HW.get_context(cmd_list.context_id)->CSSetShaderResources(kFirstSlot, 2 + kProjectorSlots, views);
+    gvk::ShaderResourceView* views[2 + kProjectorSlots]{ g.srv, nullptr };
+    projector_views(views + 2);
+    cmd_list.set_Resources(gvk::Stage::CS, kFirstSlot, 2 + kProjectorSlots, views);
 }
 
 DaLvAir da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const xr_vector<light*>* unshadowed)
@@ -451,8 +446,8 @@ DaLvAir da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const 
     gvk::ShaderResourceView* views[2 + kProjectorSlots + kRtMasks]{ g.srv, nullptr };
     views[2 + kProjectorSlots] = da_rt_lamp_view();
     projector_views(views + 2);
-    ctx->PSSetShaderResources(kFirstSlot, 2 + kProjectorSlots + kRtMasks, views);
-    ctx->VSSetShaderResources(kFirstSlot, 1, &g.srv);
+    cmd_list.set_Resources(gvk::Stage::PS, kFirstSlot, 2 + kProjectorSlots + kRtMasks, views);
+    cmd_list.set_Resource(gvk::Stage::VS, kFirstSlot, g.srv);
 
     {
         const CRenderTarget& T = *RImplementation.Target;
@@ -481,10 +476,6 @@ DaLvAir da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const 
         }
         GpuTimers.End(CGpuTimers::LightVolumes);
     }
-
-    gvk::ShaderResourceView* none[2 + kProjectorSlots + kRtMasks]{};
-    ctx->PSSetShaderResources(kFirstSlot, 2 + kProjectorSlots + kRtMasks, none);
-    ctx->VSSetShaderResources(kFirstSlot, 1, none);
     return air;
 }
 

@@ -16,7 +16,7 @@ quality presets:
 |---|---|---|
 | RT reflections | water and rain puddle SSR (`ogse_reflections.h`); the sky's cube on glossy surfaces (3.9) | whole level |
 | RT sun shadows | the static and moving casters of the near and middle sun cascades; the shadows of the nearest lamps (3.12) | the static world, moving objects, characters, the player's shadow model - never vegetation |
-| RTAO | GTAO / HDAO / SSAO in the combine AO slot | static world, rigid props and characters, tree trunks near the ground |
+| RTAO | GTAO in the combine's AO slot | static world, rigid props and characters, tree trunks near the ground |
 | RT global illumination | adds the bounced light over the stock ambient (3.15) | the world without the crowns' cards |
 
 Plus a quality row (Low / Medium / High / Ultra, 3.14). Requirements: a Vulkan device with ray queries over
@@ -50,7 +50,7 @@ not in `_preset`/`rspec_*.ltx`; no names of other mods anywhere (material classe
   that see crowns and fences.
 
 ### 3.2 Modules (`src/Layers/Vulkan/Deferred`)
-- `da_rt.h/.cpp` - availability (`da_rt_available`: device ready, no MSAA), the frame latch (`da_rt_frame_begin`,
+- `da_rt.h/.cpp` - availability (`da_rt_available`: the device is ready), the frame latch (`da_rt_frame_begin`,
   `da_rt_live(RtEffect)`), the `da_rt` / GI constant values.
 - `da_rt_device.h/.cpp` - availability checks, the samplers, the constant buffer and the empty scene, the pass
   pipelines (`da_rt_pipeline`), `DaRtSection` (a compute section on the immediate context: the frame's render targets
@@ -134,7 +134,7 @@ layer's texture-write generation changed (`gvk::TextureWriteGeneration`).
 - HUD self-shadow, actor shadow map, rain map: unchanged; the moving casters and the nearest lamps: 3.10, 3.12.
 
 ### 3.6 RTAO
-- AO slot of `phase_combine`: when `da_rt_live(AO)`, `da_rt_ao_pass()` replaces GTAO/HDAO/SSAO.
+- AO slot of `phase_combine`: when `da_rt_live(AO)`, `da_rt_ao_pass()` replaces GTAO.
 - Trace (`rt/rt_ao.hlsl`): Low and Medium at half render size (per 2x2 the closest-depth pixel), then the shared
   temporal pass and a depth-aware upsample (`rt/rt_ao_upsample.hlsl`) into `rt_gtao` (x = view z, y = AO) and the
   existing guided filter `s_gtao->E[1]` -> `rt_ssao_temp`. One cosine-weighted ray around the G-buffer normal, TMax
@@ -148,8 +148,8 @@ layer's texture-write generation changed (`gvk::TextureWriteGeneration`).
   trace texels a group reads are loaded once into group memory. The guided filter then runs as one compute pass
   (`rt/rt_ao_filter.hlsl`): the same 8x8 window and sums as `gtao_filter_pixel`, every 2x2 quad's moments formed once
   for the group in the pixel shader's order.
-- `combine_1.ps`: outside `USE_GTAO`, `occ = da_rt.z > 0.5 ? s_occ.Sample(...).x : <inline AO>` (a uniform branch;
-  `s_occ` is always bound), so presets keep their `r2_ssao_mode`.
+- `combine_1.ps` reads `s_occ` whichever pass wrote it: the traced AO, GTAO's, or a lit texel when `r2_ssao_mode` is
+  `disabled` and nothing is traced. Foliage takes three tenths of the screen-space AO and its own share of the traced one.
 - Grass is an AO receiver, not an occluder (not in the TLAS); crowns neither (they sway).
 
 ### 3.7 RT reflections (water and puddles)
@@ -167,12 +167,12 @@ Order inside `phase_combine`: combine_1 -> scene grab (condition extended by `da
    request depth, offset along the reflection; TMax = min(fog end, the tier's reach: 250 / 400 / 1000 / 1500 m);
    mask `RT_RAYS_REFLECTION`; the candidate loop alpha-tests `FOLIAGE` (from Medium) and `STATIC_ALPHA` against the
    albedo alpha (mip from a ray cone). Hit resolve, shared with the glossy rays (`rt/rt_reflect.hlsli`):
-   - **On-screen reuse**: a screen-space march short of the traced hit; a hit the frame shows (8-pixel edge margin,
-     depth within max(0.05, 0.01 z)) takes its colour from `rt_SSR` (the lit, fogged, tonemapped frame).
+   - **On-screen reuse**: a screen-space march short of the traced hit (`da_march.h`, SSR.md 3; the looks of a ray by
+     tier, 3.14); a hit the frame shows (8-pixel edge margin, depth within max(0.05, 0.01 z)) takes its colour from `rt_SSR` (the lit, fogged frame, linear light).
    - **Off-screen shading**: albedo, vertex normal, sun = `L_sun_color * DA_LIGHT_DIFFUSE * N.L *` its own shadow ray (from Medium) and
      the clouds' shadow (3.13), the lamps of 3.15, ambient = hemi x `L_hemi_color` + `L_ambient`, emissive materials
-     added; then the combine_1 fog (camera to hit) and tonemap with the current exposure, so both paths are in the
-     same LDR space.
+     added; then the combine_1 fog (camera to hit) and the current exposure, so both paths are the scene's linear light
+     (`OUTPUT_TRANSFORM.md`).
    - Miss: alpha 0.
    Output `rt_rt_refl` RGBA16F (rgb, confidence: 1 hit, edge-faded for reuse, 0 miss).
 3. **Consumers** (runtime branch on `da_rt.x`, no permutation, not under `USE_REFLECTIONS`, so RT reflections work on
@@ -205,7 +205,7 @@ the result in place of the probes in the specular term. Here the opaque surfaces
   the water's rays (`rt/rt_reflect.hlsli`): a screen-space march short of the traced hit, the hit from the screen where
   the frame shows it, else shaded off screen - but linear: the frame's colour is the previous frame's linear
   `combine_1` output (its third target, `$user$rt_gloss_scene`, bound only while the pass runs), reprojected, and the
-  off-screen shading skips the tonemap but takes the camera's haze. Output premultiplied by the confidence, with the
+  off-screen shading skips the exposure but takes the camera's haze. Output premultiplied by the confidence, with the
   hit distance. The alpha test goes by the ray's footprint (`gl_trace`, `GL_FOOTPRINT`): up to where the footprint -
   the pixel's share and the roughness's cone - is a leaf (0.08 m) wide, every candidate's texel is tested; past it the
   closest card is found as if opaque and its texel tested at the footprint's level, an open texel giving way to the
@@ -287,7 +287,7 @@ atlas packing; the mask target exists while `r__rt_shadows` is on and the tier t
   it in (`RF_CLOUDS`), as the sun accumulation does for the screen.
 - Fog: the frame copy is fogged from the camera, as the screen-space reflections expect it; the glossy pass fogs its
   off-screen hits the same way (`rt_fog_apply`, camera to hit) so both blend without a seam. The water's reflections
-  stay in the tonemapped, fogged space of `rt_SSR` (3.7).
+  stay in the exposed, fogged space of `rt_SSR` (3.7).
 
 ### 3.14 Quality tiers (`kTiers`, `da_rt_passes.cpp`; latched per frame)
 | | Low | Medium | High | Ultra |
@@ -295,6 +295,7 @@ atlas packing; the mask target exists while `r__rt_shadows` is on and the tier t
 | Sun: jitter, denoise, rays a pixel | no, no, 1 hard | yes, yes, 1 | yes, yes, 1 | yes, yes, 2 in a penumbra |
 | AO: resolution, reach, history | half, 1 m, 16 | half, 1.5 m, 32 | interleaved full, 2 m, 32 | interleaved full, 2.5 m, 48 |
 | Reflections: reach, crowns, sun rays | 250 m, no, no | 400 m, yes, yes | 1000 m, yes, yes | 1500 m, yes, yes |
+| Screen-space march of a mirror ray, looks at most: water, glossy | 48, off | 56, 48 | 64, 48 | 96, 48 |
 | Glossy surfaces | off | half resolution | half resolution | half resolution, the crowns too |
 | Moving objects: rigid / characters | 40 m / 20 m, 6 | 60 m / 30 m, 12 | 80 m / 40 m, 16 | 120 m / 60 m, 24 |
 | GI: resolution, rays, reach, history, filter, canopy | half, 1, 25 m, 24, 2, no | half, 1, 35 m, 32, 2, yes | half, 1, 50 m, 32, 3, yes | half, 2, 60 m, 48, 3, yes |
@@ -385,7 +386,7 @@ traced shadows, the occlusion and the global illumination are not ready without 
 
 Every random number of the averaging passes comes from `da_sampling.h` (the screen-space reflections' too). A pixel walks
 one low-discrepancy sequence: R2 (the plastic number) for a direction or a point of a light, the golden ratio for a third
-number - a lamp picked, the steps of a march. It advances by one a ray, `visit * rays + ray`, where a visit is a frame that
+number - a lamp picked, a depth inside a slice of the air. It advances by one a ray, `visit * rays + ray`, where a visit is a frame that
 traces the pixel: `frame` where every pixel is traced, `frame >> 2` where the four pixels of a 2x2 block take turns
 (the interleaved occlusion, the global illumination and the glossy reflections at half resolution). A sequence stepped by
 the frame number in such a pass, or by the ray in a pass of two rays, repeats itself: four R2 steps move the first number
@@ -456,7 +457,7 @@ unavailable, saved values are switched off at start with one log line.
 | build scratch / uncompacted | at most 64 MB scratch per batch | first frame of the level |
 | moving-object scratch | 32 MB | level |
 | geometry / instance / material tables | raw buffers by device address | level |
-| frame data (instances, per-frame tables, bone palettes) | the context's upload pages by address | frame |
+| frame data (instances, per-frame tables, bone palettes) | the context's frame memory by address | frame |
 | `rt_rt_sun_raw`, `rt_rt_sun_hist[2]`, `rt_rt_sun` | RG16F, RGBA16F x2, R8; render size | renderer |
 | `rt_rt_ao_half`, `rt_rt_ao_hist[2]`, `rt_gtao`, `rt_ssao_temp` | RG16F, RGBA16F x2 at the AO resolution; existing | renderer |
 | `rt_rt_refl_req`, `rt_rt_refl` | RGBA16F x2, render size | renderer |
@@ -475,7 +476,7 @@ like any dispatch; what the passes read by address or through the bindless set i
 
 DXC (`cs_6_5`, HLSL 2021) to SPIR-V, in `gamedata/shaders/r3/rt/`: `rt_common.hlsli` (constants, bindings,
 reconstruction, octahedral, streams, guide), `da_sampling.h` (3.17), `rt_geometry.hlsli` (vertex/texcoord decode, alpha test),
-`rt_material.hlsli` (albedo, hemi, off-screen lighting, lamps, clouds, fog, tonemap copies of combine_1),
+`rt_material.hlsli` (albedo, hemi, off-screen lighting, lamps, clouds, fog copies of combine_1),
 `rt_reflect.hlsli`, `rt_cache.hlsli`, `rt_guide.hlsl`, `rt_sun_shadow.hlsl`, `rt_temporal.hlsl`, `rt_atrous.hlsl`,
 `rt_ao.hlsl`, `rt_ao_temporal.hlsl`, `rt_ao_upsample.hlsl`, `rt_ao_filter.hlsl`, `rt_reflections.hlsl`,
 `rt_gloss.hlsl`, `rt_gloss_temporal.hlsl`, `rt_gi.hlsl`, `rt_gi_temporal.hlsl`, `rt_gi_cache.hlsl`,
@@ -498,7 +499,6 @@ Presets: `rspec_*.ltx` and `xrRender_sync_preset_derived` never name `r__rt_*`.
 | Situation | Behaviour |
 |---|---|
 | No ray queries (`raytracingTier < 11`), no DXC or shader model below 6.5, the bindless set missing, a failed probe, `-vk_no_rt` | `rt=0`, `* [rt] unavailable: <reason>` (`!` when a chain that should have worked failed), saved values switched off, rows greyed |
-| MSAA on | effects inactive (the passes read single-sampled depth/G-buffer), `* [rt] inactive with MSAA ...` |
 | Scene over the video memory budget | foliage dropped first, else no effect until the memory allows (3.15); cascades, SSR and the preset AO take over the same frame through the latch |
 | Build failure | `! [rt] no ray traced effects on this level` |
 | A pass that does not compile | that effect off |
@@ -547,7 +547,7 @@ Scenarios (`tools\qa\Run-WaterQa.ps1 -Scenario <name>`, `-ExtraArgs '-always_act
    shadow ray's mask.
 2. **Texcoord/format decode** in hit shading (quantized SHORT2/SHORT4, lmap secondary bits) - `r__rt_debug 4` compares
    against the G-buffer.
-3. **LDR seam** between on-screen reuse and off-screen shading - same fog and tonemap code, edge fade.
+3. **The seam** between on-screen reuse and off-screen shading - same fog and exposure, edge fade.
 4. **fp16 G-buffer depth** - origins come from the hardware depth; bias scales with distance.
 5. **Synchronization the layer cannot see** - builds and compacting copies are read by
    address or through the bindless set; `gvk::AccelBarrier` orders them, validation covers it.

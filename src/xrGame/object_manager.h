@@ -8,15 +8,17 @@
 
 #pragma once
 
+#include "xrEngine/ObjectRef.h"
+
 template <typename T>
 class CObjectManager
 {
 public:
-    using OBJECTS = xr_vector<T*>;
+    using OBJECTS = xr_vector<ObjectRef<T>>;
 
 protected:
     OBJECTS m_objects;
-    T* m_selected;
+    ObjectRef<T> m_selected;
 
 public:
     CObjectManager();

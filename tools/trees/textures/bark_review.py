@@ -23,12 +23,13 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(HERE, '..', '..')]
 import bark_table as T  # noqa: E402
+from places import find  # noqa: E402
 
 WORK = T.WORK
-BLENDER = r'C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe'
-HERE = os.path.dirname(os.path.abspath(__file__))
+BLENDER = str(find('blender'))
 H = 420
 ORDER = ['pin_syl', 'pic_abi', 'bet_pen', 'bet_pub', 'pop_tre', 'que_rob', 'car_bet', 'ace_pla', 'til_cor', 'fra_exc',
          'ulm_lae', 'ulm_min', 'sor_auc', 'aln_glu', 'sal_alb', 'sal_fra', 'pop_nig', 'pop_alb', 'pop_can', 'rob_pse',

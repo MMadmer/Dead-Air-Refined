@@ -14,14 +14,13 @@
 #include "Inventory.h"
 #include "PDA.h"
 #include "eatable_item.h"
-#include "medkit.h"
 #include "Weapon.h"
 #include "Grenade.h"
 #include "CustomDetector.h"
 #include "ef_storage.h"
 #include "ef_primary.h"
 #include "ef_pattern.h"
-#include "trade_parameters.h"
+#include "trade_terms.h"
 #include "clsid_game.h"
 #include "xrCommon/xr_hash_map.h"
 
@@ -86,7 +85,7 @@ bool CAI_Stalker::tradable_item(CInventoryItem* inventory_item, const u16& curre
             return (false);
     }
 
-    return (trade_parameters().enabled(CTradeParameters::action_sell(nullptr), inventory_item->object().cNameSect()));
+    return trade_terms().find(false, inventory_item->object().cNameSect());
 }
 
 u32 CAI_Stalker::fill_items(CInventory& inventory, CGameObject* old_owner, ALife::_OBJECT_ID new_owner_id)
@@ -114,8 +113,6 @@ IC void CAI_Stalker::buy_item_virtual(CTradeItem& item)
 {
     item.m_new_owner_id = ID();
     m_total_money -= item.m_item->Cost();
-    if (m_current_trader)
-        m_current_trader->set_money(m_current_trader->get_money() + item.m_item->Cost(), true);
 }
 
 void CAI_Stalker::choose_food()
@@ -279,10 +276,6 @@ void CAI_Stalker::select_items()
 
 void CAI_Stalker::update_sell_info()
 {
-
-    m_sell_info_actuality = true;
-    m_temp_items.clear();
-    m_current_trader = nullptr;
     m_total_money = get_money();
     u32 money_delta = fill_items(inventory(), this, ALife::_OBJECT_ID(-1));
     m_total_money += money_delta;
@@ -304,13 +297,15 @@ bool CAI_Stalker::can_sell(CInventoryItem* item)
     update_sell_info();
     xr_vector<CTradeItem>::const_iterator I = std::find(m_temp_items.begin(), m_temp_items.end(), item->object().ID());
     VERIFY(I != m_temp_items.end());
-    return ((*I).m_new_owner_id != ID());
+    const bool sells = (*I).m_new_owner_id != ID();
+    m_temp_items.clear();
+    return (sells);
 }
 
 bool CAI_Stalker::AllowItemToTrade(CInventoryItem const* item, const SInvItemPlace& place) const
 {
     if (!g_Alive())
-        return (trade_parameters().enabled(CTradeParameters::action_show(nullptr), item->object().cNameSect()));
+        return trade_terms().shows_item(item->object().cNameSect());
 
     return (const_cast<CAI_Stalker*>(this)->can_sell(const_cast<CInventoryItem*>(item)));
 }

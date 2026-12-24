@@ -25,8 +25,9 @@ struct Component
 
 inline constexpr Component Vehicle{1, 1};
 inline constexpr Component ShownBones{2, 1};
+inline constexpr Component Seats{3, 1};
 
-inline constexpr std::array registered{Vehicle, ShownBones};
+inline constexpr std::array registered{Vehicle, ShownBones, Seats};
 
 class Writer
 {

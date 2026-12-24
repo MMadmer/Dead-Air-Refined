@@ -189,6 +189,8 @@ target_sources_grouped(
     FILES
     cf_dynamic_mesh.cpp
     cf_dynamic_mesh.h
+    SkeletonCollider.cpp
+    SkeletonCollider.h
     xr_collide_form.cpp
     xr_collide_form.h
 )
@@ -220,10 +222,16 @@ target_sources_grouped(
     Environment_editor.cpp
     env/EnvironmentFrame.cpp
     env/EnvironmentFrame.h
+    env/Lightning.cpp
+    env/Lightning.h
     env/Openness.cpp
     env/Openness.h
     env/Sky.cpp
     env/Sky.h
+    env/SunLight.cpp
+    env/SunLight.h
+    env/Timeline.cpp
+    env/Timeline.h
     env/Visor.h
     env/Water.cpp
     env/Water.h
@@ -313,6 +321,7 @@ target_sources_grouped(
     IGame_ObjectPool.h
     IGame_Persistent.cpp
     IGame_Persistent.h
+    FrameShare.h
     IdMarks.h
     ObjectRef.cpp
     ObjectRef.h

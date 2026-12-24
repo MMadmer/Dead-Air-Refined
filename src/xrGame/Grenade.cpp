@@ -66,12 +66,6 @@ bool CGrenade::net_Spawn(CSE_Abstract* DC)
 
 void CGrenade::net_Destroy()
 {
-    if (m_destroy_callback)
-    {
-        m_destroy_callback(this);
-        m_destroy_callback = destroy_callback(nullptr);
-    }
-
     inherited::net_Destroy();
     CExplosive::net_Destroy();
 }
@@ -189,7 +183,7 @@ void CGrenade::Throw()
     if (!m_fake_missile)
         return;
 
-    CGrenade* pGrenade = smart_cast<CGrenade*>(m_fake_missile);
+    CGrenade* pGrenade = smart_cast<CGrenade*>(m_fake_missile.get());
     VERIFY(pGrenade);
 
     u32 destroyTime = m_dwDestroyTimeMax;
@@ -212,11 +206,9 @@ void CGrenade::Destroy()
     // Generate Expode event
     Fvector normal;
 
-    if (m_destroy_callback)
-    {
+    if (m_destroy_callback && g_objects.holds(m_destroy_callback_of))
         m_destroy_callback(this);
-        m_destroy_callback = destroy_callback(nullptr);
-    }
+    m_destroy_callback.clear();
 
     FindNormal(normal);
     CExplosive::GenExplodeEvent(Position(), normal);
@@ -272,12 +264,6 @@ void CGrenade::OnAnimationEnd(u32 state)
 {
     switch (state)
     {
-    case eThrow:
-        // A long frame can step over the mark that releases the grenade.
-        if (m_motion_marks_available && !m_throw && H_Parent())
-            Throw();
-        inherited::OnAnimationEnd(state);
-        break;
     case eThrowEnd: SwitchState(eHidden); break;
     default: inherited::OnAnimationEnd(state);
     }
@@ -340,7 +326,7 @@ void CGrenade::DeactivateItem()
     {
         if (m_fake_missile)
         {
-            CGrenade* pGrenade = smart_cast<CGrenade*>(m_fake_missile);
+            CGrenade* pGrenade = smart_cast<CGrenade*>(m_fake_missile.get());
             if (pGrenade)
             {
                 if (m_pInventory->GetOwner())

@@ -7,6 +7,8 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include <algorithm>
+#include <climits>
 #include <type_traits>
 #include "xrCore/xrstring.h"
 #include "xrCommon/xr_string.h"
@@ -14,6 +16,17 @@
 template <class M, typename P>
 struct CLoader
 {
+    // How many elements follow, no more than `in_a_byte` of them in a byte: a damaged count claims no more than the stream
+    // has left.
+    static u32 count_of(M& stream, const u64 in_a_byte = 1)
+    {
+        const u32 count = stream.r_u32();
+        if constexpr (requires { stream.r_elapsed(); })
+            return u32(std::min<u64>(count, stream.r_elapsed() * in_a_byte));
+        else
+            return u32(std::min<u64>(count, stream.elapsed() * in_a_byte));
+    }
+
     template <typename T>
     struct CHelper1
     {
@@ -102,7 +115,7 @@ struct CLoader
         {
             if (p.can_clear())
                 data.clear();
-            const u32 count = stream.r_u32();
+            const u32 count = count_of(stream);
             for (u32 i = 0; i < count; ++i)
             {
                 typename T::value_type temp;
@@ -164,7 +177,7 @@ struct CLoader
         if (p.can_clear())
             data.clear();
         const size_t prev_count = data.size();
-        data.resize(prev_count + stream.r_u32());
+        data.resize(prev_count + count_of(stream, CHAR_BIT));
         xr_vector<bool>::iterator I = data.begin() + prev_count;
         xr_vector<bool>::iterator E = data.end();
         u32 mask = 0;
@@ -184,7 +197,7 @@ struct CLoader
     {
         if (p.can_clear())
             data.clear();
-        const u32 count = stream.r_u32();
+        const u32 count = count_of(stream);
         for (u32 i = 0; i < count; ++i)
         {
             typename svector<T, size>::value_type temp;
@@ -203,7 +216,7 @@ struct CLoader
                 data.pop();
         }
         std::queue<T1, T2> temp;
-        const u32 count = stream.r_u32();
+        const u32 count = count_of(stream);
         for (u32 i = 0; i < count; ++i)
         {
             typename std::queue<T1, T2>::value_type t;
@@ -224,7 +237,7 @@ struct CLoader
                 data.pop();
         }
         T1<T2, T3> temp;
-        const u32 count = stream.r_u32();
+        const u32 count = count_of(stream);
         for (u32 i = 0; i < count; ++i)
         {
             typename  T1<T2, T3>::value_type t;
@@ -245,7 +258,7 @@ struct CLoader
                 data.pop();
         }
         T1<T2, T3, T4> temp;
-        u32 count = stream.r_u32();
+        const u32 count = count_of(stream);
         for (u32 i = 0; i < count; ++i)
         {
             typename T1<T2, T3, T4>::value_type t;

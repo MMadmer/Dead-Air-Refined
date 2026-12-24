@@ -11,9 +11,9 @@
 #include "Weapon.h"
 #include "ai/stalker/ai_stalker.h"
 #include "character_info.h"
+#include "da_ai.h"
 #include "da_snow_deformers.h"
 #include "xrEngine/Environment.h"
-#include "mt_config.h"
 
 #include "xrUICore/UIQuads.h"
 
@@ -29,6 +29,9 @@ namespace
 constexpr float slowest_bullet = 1.f;
 // How many things one bullet may meet within a frame.
 constexpr u32 contacts_per_frame = 32;
+// So many bullets one thread flies as fast as many would. More are shared out in blocks.
+constexpr size_t bullets_alone = 64;
+constexpr size_t bullets_of_block = 16;
 } // namespace
 
 CBulletManager::CBulletManager()
@@ -40,11 +43,10 @@ CBulletManager::CBulletManager()
     m_Impacts.reserve(128);
     m_tracer_pieces.reserve(128);
     m_next_tracer_pieces.reserve(128);
-    m_faces.reserve(64);
     m_seed = Random.next();
 }
 
-CBulletManager::~CBulletManager() = default;
+CBulletManager::~CBulletManager() { GameFrame::bullets.cancel<&CBulletManager::UpdateWorkload>(this); }
 
 void CBulletManager::Load()
 {
@@ -151,18 +153,18 @@ CBulletManager::SLaunch CBulletManager::Prepare(const SVolley& volley)
     {
         const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>(Level().Objects.net_Find(volley.parent_id));
         const CWeapon* weapon = smart_cast<const CWeapon*>(Level().Objects.net_Find(volley.weapon_id));
-        const float skill = stalker ? stalker->SpecificCharacter().hit_probability_factor() : 1.f;
+        const float skill = stalker ? stalker->Character().hit_probability_factor : 1.f;
         bullet.far_chance = skill * (weapon ? weapon->hit_probability() : g_actor->HitProbability());
         bullet.near_chance = weapon ? skill : bullet.far_chance;
     }
 
-    // Every shot shivers the plants along its trace. Near the camera alone: the trace is a detail of metres.
+    // Near the camera alone: it is a detail of metres.
     if (volley.position.distance_to_sqr(Device.vCameraPosition) < 50.f * 50.f)
-        launch.shiver = std::min(volley.max_dist, 25.f);
+        launch.shiver = std::min(volley.max_dist, volley.shiver);
     return launch;
 }
 
-void CBulletManager::Launch(const SLaunch& launch, const Fvector& direction, bool aimed)
+Fvector CBulletManager::Launch(const SLaunch& launch, const Fvector& direction, bool aimed)
 {
     VERIFY(direction.magnitude() > 0.f);
     SBullet& bullet = m_Bullets.emplace_back(launch.bullet);
@@ -171,9 +173,14 @@ void CBulletManager::Launch(const SLaunch& launch, const Fvector& direction, boo
     bullet.random = RandomStream(m_seed, bullet.shot.id);
     bullet.luck = bullet.random.unit();
     Restart(bullet, bullet.position, Fvector().normalize(direction), bullet.max_speed);
+    return bullet.direction;
+}
 
-    if (launch.shiver > 0.f)
-        g_pGamePersistent->Environment().wind.Shot(bullet.position, direction, launch.shiver, 0.5f);
+void CBulletManager::ShiverPlants(const SLaunch& launch, const Fvector& ways)
+{
+    if (launch.shiver > 0.f && ways.magnitude() > EPS)
+        g_pGamePersistent->Environment().wind.Shot(
+            launch.bullet.position, Fvector().normalize(ways), launch.shiver, 0.5f);
 }
 
 void CBulletManager::Restart(SBullet& bullet, const Fvector& position, const Fvector& direction, float speed)
@@ -186,7 +193,7 @@ void CBulletManager::Restart(SBullet& bullet, const Fvector& position, const Fve
     bullet.speed = speed;
 }
 
-bool CBulletManager::Fly(SBullet& bullet, float dt)
+bool CBulletManager::Fly(SLane& lane, SBullet& bullet, float dt) const
 {
     const Fbox& box = Level().ObjectSpace.GetBoundingVolume();
     bullet.tracer_start = bullet.position;
@@ -205,7 +212,7 @@ bool CBulletManager::Fly(SBullet& bullet, float dt)
         bullet.direction = chord.direction;
 
         SContact contact;
-        if (FirstContact(bullet, chord, contact))
+        if (FirstContact(lane, bullet, chord, contact))
         {
             ++contacts;
             const float moment = chord.time_at(contact.distance);
@@ -216,7 +223,8 @@ bool CBulletManager::Fly(SBullet& bullet, float dt)
             bullet.water_from = bullet.fly_dist;
             if (bullet.speed < slowest_bullet)
                 return false;
-            if (!(contact.object ? StrikeObject(bullet, chord, contact) : StrikeLevel(bullet, chord, contact, left)))
+            if (!(contact.object ? StrikeObject(lane, bullet, chord, contact) :
+                                   StrikeLevel(lane, bullet, chord, contact, left)))
                 return false;
             continue;
         }
@@ -239,24 +247,52 @@ bool CBulletManager::Fly(SBullet& bullet, float dt)
 
 void CBulletManager::UpdateWorkload()
 {
-    VERIFY(g_mt_config.test(mtBullets) || m_thread_id == std::this_thread::get_id());
-
     const float dt = Device.fTimeDelta * g_bullet_time_factor;
     if (dt <= 0.f)
         return;
 
+    const size_t count = m_Bullets.size();
+    const size_t in_lane = count > bullets_alone ? bullets_of_block : bullets_alone;
+    const size_t lanes = (count + in_lane - 1) / in_lane;
+    while (m_lanes.size() < lanes)
+        m_lanes.emplace_back();
+    xray::frame::WorkQueue::ForEachPart("bullets", lanes, [&](const size_t index) {
+        SLane& lane = m_lanes[index];
+        for (size_t i = index * in_lane, end = std::min(count, i + in_lane); i < end; ++i)
+        {
+            SBullet& bullet = m_Bullets[i];
+            bullet.ended = !Fly(lane, bullet, dt);
+            if (!bullet.ended && bullet.shot.tracer)
+                lane.tracers.push_back(
+                    { bullet.position, bullet.tracer_start, bullet.speed, bullet.shot.parent_id, bullet.shot.color_id });
+        }
+    });
+
+    const auto take = [](auto& to, auto& from) {
+        to.insert(to.end(), from.begin(), from.end());
+        from.clear();
+    };
     m_next_tracer_pieces.clear();
 #ifdef DEBUG
     m_next_bullet_points.clear();
 #endif
-    std::erase_if(m_Bullets, [&](SBullet& bullet) {
-        if (!Fly(bullet, dt))
-            return true;
-        if (bullet.shot.tracer)
-            m_next_tracer_pieces.push_back(
-                { bullet.position, bullet.tracer_start, bullet.speed, bullet.shot.parent_id, bullet.shot.color_id });
-        return false;
-    });
+    for (size_t index = 0; index < lanes; ++index)
+    {
+        SLane& lane = m_lanes[index];
+        take(m_Impacts, lane.impacts);
+        take(m_next_tracer_pieces, lane.tracers);
+#ifdef DEBUG
+        take(m_next_bullet_points, lane.points);
+#endif
+        for (const SMiss& miss : lane.misses)
+        {
+            if (miss.whines)
+                m_Whines.push_back(miss.whine);
+            da_ai_sense_queue_near_miss(miss.whine.parent_id, miss.whine.person_id, miss.whine.point, miss.direction);
+        }
+        lane.misses.clear();
+    }
+    std::erase_if(m_Bullets, [](const SBullet& bullet) { return bullet.ended; });
     m_tracers_ready = true;
 }
 
@@ -393,14 +429,7 @@ void CBulletManager::CommitRenderSet() // @ the end of frame
 #endif
     }
 
-    if (g_mt_config.test(mtBullets))
-    {
-        GameFrame::bullets.add<&CBulletManager::UpdateWorkload>(this);
-    }
-    else
-    {
-        UpdateWorkload();
-    }
+    GameFrame::bullets.add<&CBulletManager::UpdateWorkload>(this);
 }
 
 void CBulletManager::CommitEvents() // @ the start of frame
@@ -416,7 +445,8 @@ void CBulletManager::CommitEvents() // @ the start of frame
     {
         const float loudness = show++->loudness;
         if (loudness > 0.f && !m_WhineSounds.empty() && whine.hit_type == ALife::eHitTypeFireWound)
-            PlaySoundAt(m_WhineSounds[::Random.randI(0, m_WhineSounds.size())], whine.parent_id, whine.point, loudness);
+            PlaySoundAt(m_WhineSounds[m_whine_takes.next(u32(m_WhineSounds.size()))], whine.parent_id, whine.point,
+                loudness);
     }
     m_Whines.clear();
 

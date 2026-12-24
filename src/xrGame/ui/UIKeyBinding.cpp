@@ -209,6 +209,7 @@ luabind::object key_binding_actions(lua_State* L)
         { "kb_grp_driving", "kb_vehicle_gear_down", "vehicle_gear_down", true },
         { "kb_grp_driving", "kb_vehicle_engine", "vehicle_engine", true },
         { "kb_grp_driving", "kb_vehicle_camera", "vehicle_camera", true },
+        { "kb_grp_driving", "kb_vehicle_next_seat", "vehicle_next_seat", false },
     };
     if (const auto weapons = std::find_if(groups.begin(), groups.end(), [](const key_group& g) { return g.name == "kb_grp_weapons"; });
         weapons != groups.end())

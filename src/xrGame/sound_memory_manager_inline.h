@@ -32,7 +32,10 @@ IC void CSoundMemoryManager::priority(const ESoundTypes& sound_type, u32 priorit
     m_priorities.emplace(sound_type, priority);
 }
 
-IC const MemorySpace::CSoundObject* CSoundMemoryManager::sound() const { return (m_selected_sound); }
+IC const MemorySpace::CSoundObject* CSoundMemoryManager::sound() const
+{
+    return m_selected_sound && !m_selected_sound->m_object.lost() ? m_selected_sound : nullptr;
+}
 
 IC void CSoundMemoryManager::set_squad_objects(SOUNDS* squad_objects) { m_sounds = squad_objects; }
 IC void CSoundMemoryManager::set_threshold(float threshold)

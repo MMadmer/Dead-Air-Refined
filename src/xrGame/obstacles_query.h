@@ -11,16 +11,20 @@
 #define OBSTACLES_QUERY_H
 
 #include "Common/object_broker.h"
-#include "xrCommon/xr_flat_map.h"
+#include "xrEngine/ObjectRef.h"
 
 class CGameObject;
-class IGameObject;
 
 class obstacles_query
 {
 public:
     using AREA = xr_vector<u32>;
-    using OBSTACLES = xr_flat_map<const CGameObject*, u32>;
+    struct OBSTACLE
+    {
+        ObjectRef<const CGameObject> object;
+        u32 crc;
+    };
+    using OBSTACLES = xr_vector<OBSTACLE>;
 
 private:
     AREA m_area;
@@ -30,6 +34,8 @@ private:
 
 private:
     IC void init();
+    const OBSTACLE* find(ObjectHandle object) const;
+    void forget_lost();
     void merge(const AREA& object_area);
     void compute_area();
     obstacles_query(const obstacles_query&);
@@ -40,7 +46,7 @@ public:
     IC void clear();
     IC void swap(obstacles_query& object);
     IC void copy(const obstacles_query& object);
-    IC void add(const CGameObject* object);
+    void add(const CGameObject* object);
     IC bool refresh_objects();
     void set_intersection(const obstacles_query& query);
     void merge(const obstacles_query& query);
@@ -48,7 +54,6 @@ public:
     bool objects_changed(const Fvector& position, const float& radius) const;
     bool remove_objects(const Fvector& position, const float& radius);
     IC bool update_objects(const Fvector& position, const float& radius);
-    void remove_links(IGameObject* object);
 
 public:
     IC bool operator==(const obstacles_query& object) const;

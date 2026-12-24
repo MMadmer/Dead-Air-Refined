@@ -25,8 +25,7 @@ class cl_da_particle_light : public R_constant_setup
     void setup(CBackend& cmd_list, R_constant* C) override
     {
         g_seen = Device.dwFrame;
-        cmd_list.set_c(C, ps_r__particle_light ? 1.f : 0.f, da_froxel_frame().frame == Device.dwFrame ? 1.f : 0.f, 0.f,
-            ps_r__tonemap_white > 0.01f ? ps_r__tonemap_white : 1.7f);
+        cmd_list.set_c(C, ps_r__particle_light ? 1.f : 0.f, da_froxel_frame().frame == Device.dwFrame ? 1.f : 0.f, 0.f, 0.f);
     }
 } binder_da_particle_light;
 
@@ -36,18 +35,19 @@ class cl_da_particle_qa : public R_constant_setup
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, float(ps_r__particle_light), 0.f, 0.f, 0.f); }
 } binder_da_particle_qa;
 
-// The scene's own light terms as combine_1 takes them (r4_rendertarget_phase_combine.cpp): the sun light's colour,
-// the sky's tint (2 x env_color x the hemi scale, w the weathers' blend) and the ambient (2 x ambient x its scale).
+// The scene's own light terms as combine_1 takes them (r4_rendertarget_phase_combine.cpp): the sun light's colour with a
+// lightning flash in it, the sky's tint (2 x env_color x the hemi scale, w the weathers' blend) and the ambient (2 x
+// ambient x its scale).
 class cl_da_particle_sun : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
         const light* sun = (light*)RImplementation.Lights.sun._get();
         const float clouds = RImplementation.Target->cloud_sun_visibility;
+        Fvector color = Fvector().mul(env::frame().lightning.sun, ps_r2_sun_lumscale);
         if (sun)
-            cmd_list.set_c(C, sun->color.r, sun->color.g, sun->color.b, clouds);
-        else
-            cmd_list.set_c(C, 0.f, 0.f, 0.f, clouds);
+            color.add({sun->color.r, sun->color.g, sun->color.b});
+        cmd_list.set_c(C, color.x, color.y, color.z, clouds);
     }
 } binder_da_particle_sun;
 

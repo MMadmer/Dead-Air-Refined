@@ -126,7 +126,7 @@ void finish()
         return;
     }
     collect_names(*g_trace);
-    TaskScheduler->AddTask([trace = std::shared_ptr<Trace>(std::move(g_trace))] { save(*trace); });
+    TaskScheduler->AddJob(JobPriority::Normal, "ai trace", [trace = std::move(g_trace)] { save(*trace); });
 }
 
 void set_replay(bool on)

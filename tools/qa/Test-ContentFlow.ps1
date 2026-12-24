@@ -6,10 +6,10 @@
 # server that ignores Range leaves behind for the next stage to find.
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$Updater,
-    # Directory of bundle files to serve, and the manifest that declares them.
-    [Parameter(Mandatory)][string]$AssetRoot,
-    [Parameter(Mandatory)][string]$Manifest,
+    [string]$Updater = (Join-Path $PSScriptRoot "..\..\build\installer\DeadAirUpdater.exe"),
+    # Directory of bundle files to serve, and the manifest that declares them. Left out, New-SyntheticContent.ps1 makes them.
+    [string]$AssetRoot,
+    [string]$Manifest,
     [string]$WorkRoot,
     [int]$Port = 8788
 )
@@ -31,6 +31,14 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "the release mock did not build" }
 }
 finally { Pop-Location }
+
+if (-not $AssetRoot -or -not $Manifest) {
+    $synthetic = "$WorkRoot-synthetic"
+    & (Join-Path $PSScriptRoot "New-SyntheticContent.ps1") -WorkRoot $synthetic | Out-Host
+    $AssetRoot = Join-Path $synthetic "cache"
+    $Manifest = Join-Path $synthetic "content-manifest.txt"
+}
+$Updater = (Resolve-Path -LiteralPath $Updater).Path
 
 function New-Installation {
     Remove-Item -LiteralPath $WorkRoot -Recurse -Force -ErrorAction SilentlyContinue

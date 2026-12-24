@@ -11,22 +11,6 @@ namespace detail_manager
 extern const int quant;
 }
 
-void CDetailManager::hw_Load_Shaders()
-{
-    // Create shader to access constant storage
-    ref_shader S;
-    S.create("details\\set");
-    R_constant_table& T0 = *(S->E[0]->passes[0]->constants);
-    R_constant_table& T1 = *(S->E[1]->passes[0]->constants);
-    hwc_consts = T0.get("consts");
-    hwc_wave = T0.get("wave");
-    hwc_wind = T0.get("dir2D");
-    hwc_array = T0.get("array");
-    hwc_s_consts = T1.get("consts");
-    hwc_s_xform = T1.get("xform");
-    hwc_s_array = T1.get("array");
-}
-
 CDetailManager::DumpInputs CDetailManager::hw_DumpInputs(const u32 dump) const
 {
     using namespace detail_manager;
@@ -89,21 +73,6 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
     const Fvector4& consts, const Fvector4& wave, const Fvector4& wind, const Fvector4& wave_prev,
     const Fvector4& wind_prev, u32 var_id, u32 lod_id, const bool collectStats, const CFrustum* frustum)
 {
-    static shared_str strConsts("consts");
-    static shared_str strWave("wave");
-    static shared_str strDir2D("dir2D");
-    static shared_str strArray("array");
-    static shared_str strXForm("xform");
-    static shared_str strSFade("grass_sfade");
-    static shared_str strSFadeEye("grass_sfade_eye");
-    static shared_str strGrassTint("grass_tint");
-    static shared_str strWavePrev("wave_prev");
-    static shared_str strDir2DPrev("dir2D_prev");
-    static shared_str strWindPrevInfo("da_wm_info_prev");
-    static shared_str strStockSeason("stock_season");
-    static shared_str strStockSeasonPrev("stock_season_prev");
-    static shared_str strStockObj("stock_obj");
-
     // Every frustum-culled detail pass today is a shadow pass (see hw_Render).
     const bool shadow_pass = frustum != nullptr;
 
@@ -143,12 +112,6 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
     // 256 and 512 both measured slower than 61 on l01_escape.
     const u32 batch_limit = static_cast<u32>(hw_BatchSize);
 
-    const R_constant_table* resolved_table = nullptr;
-    R_constant *cConsts = nullptr, *cWave = nullptr, *cDir2D = nullptr, *cXForm = nullptr;
-    R_constant *cSFade = nullptr, *cSFadeEye = nullptr, *cGrassTint = nullptr;
-    R_constant *cWavePrev = nullptr, *cDir2DPrev = nullptr, *cWindPrevInfo = nullptr;
-    R_constant *cStockSeason = nullptr, *cStockSeasonPrev = nullptr, *cStockObj = nullptr;
-
     vis_list& list = m_visibles[var_id];
 
     // Iterate
@@ -168,51 +131,28 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
             cmd_list.set_Element(Object.shader->E[lod_id], iPass);
             cmd_list.apply_lmaterial();
 
-            //	This could be cached in the corresponding consatant buffer
-            //	as it is done for DX9
-            // Seven names resolved per object per pass per dump, for constants that
-            // belong to the element's table and move only when the element does. Detail
-            // objects share shaders, so one remembered table answers for most of them.
-            if (cmd_list.get_ctable() != resolved_table)
-            {
-                resolved_table = cmd_list.get_ctable();
-                cConsts = cmd_list.get_c(strConsts)._get();
-                cWave = cmd_list.get_c(strWave)._get();
-                cDir2D = cmd_list.get_c(strDir2D)._get();
-                cXForm = cmd_list.get_c(strXForm)._get();
-                cSFade = cmd_list.get_c(strSFade)._get();
-                cSFadeEye = cmd_list.get_c(strSFadeEye)._get();
-                cGrassTint = cmd_list.get_c(strGrassTint)._get();
-                cWavePrev = cmd_list.get_c(strWavePrev)._get();
-                cDir2DPrev = cmd_list.get_c(strDir2DPrev)._get();
-                cWindPrevInfo = cmd_list.get_c(strWindPrevInfo)._get();
-                cStockSeason = cmd_list.get_c(strStockSeason)._get();
-                cStockSeasonPrev = cmd_list.get_c(strStockSeasonPrev)._get();
-                cStockObj = cmd_list.get_c(strStockObj)._get();
-            }
-
-            cmd_list.set_c(cConsts, consts);
-            cmd_list.set_c(cWave, wave);
-            cmd_list.set_c(cDir2D, wind);
-            cmd_list.set_c(cXForm, cmd_list.xforms.m_wvp);
-            cmd_list.set_c(cSFade, sfade);
-            cmd_list.set_c(cSFadeEye, eye);
-            cmd_list.set_c(cGrassTint, tint);
-            cmd_list.set_c(cWavePrev, wave_prev);
-            cmd_list.set_c(cDir2DPrev, wind_prev);
-            cmd_list.set_c(cStockSeason, season);
-            cmd_list.set_c(cStockSeasonPrev, season_prev);
-            cmd_list.set_c(cStockObj, season_obj);
+            cmd_list.set_c("consts", consts);
+            cmd_list.set_c("wave", wave);
+            cmd_list.set_c("dir2D", wind);
+            cmd_list.set_c("xform", cmd_list.xforms.m_wvp);
+            cmd_list.set_c("grass_sfade", sfade);
+            cmd_list.set_c("grass_sfade_eye", eye);
+            cmd_list.set_c("grass_tint", tint);
+            cmd_list.set_c("wave_prev", wave_prev);
+            cmd_list.set_c("dir2D_prev", wind_prev);
+            cmd_list.set_c("stock_season", season);
+            cmd_list.set_c("stock_season_prev", season_prev);
+            cmd_list.set_c("stock_obj", season_obj);
             // A shadow map has no motion vectors: its grass skips the second, previous-frame bend.
             // Set here rather than left to the binder, which runs only when the table changes.
-            if (cWindPrevInfo)
+            if (R_constant* wind_prev_info = cmd_list.get_c("da_wm_info_prev"))
             {
                 const bool prev_bend = !shadow_pass && (da_motion_vectors_active() || ps_r__motion_vectors);
-                cmd_list.set_c(cWindPrevInfo, float(da_environment_prev().wind.motors), prev_bend ? 1.f : 0.f, 0.f, 0.f);
+                cmd_list.set_c(wind_prev_info, float(da_environment_prev().wind.motors), prev_bend ? 1.f : 0.f, 0.f, 0.f);
             }
 
             void* pVData = nullptr;
-            cmd_list.get_ConstantDirect(strArray, batch_limit * sizeof(Fvector4) * 4, &pVData, nullptr, nullptr);
+            cmd_list.get_ConstantDirect("array", batch_limit * sizeof(Fvector4) * 4, &pVData, nullptr, nullptr);
             // A detail shader whose instance array is smaller than the batch draws nothing
             // rather than writing through a null pointer, which is what release used to do.
             if (!pVData)
@@ -263,7 +203,7 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
                         //	Remap constants to memory directly (just in case anything goes wrong)
                         {
                             void* pNext = nullptr;
-                            cmd_list.get_ConstantDirect(strArray, batch_limit * sizeof(Fvector4) * 4, &pNext, nullptr, nullptr);
+                            cmd_list.get_ConstantDirect("array", batch_limit * sizeof(Fvector4) * 4, &pNext, nullptr, nullptr);
                             c_storage = (Fvector4*)pNext;
                         }
                         VERIFY(c_storage);

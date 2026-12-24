@@ -2,12 +2,12 @@
 // Released under the MIT licence, see License.txt
 //
 // The level's static geometry by clusters (docs/dead-air/CLUSTERS.md): every level visual's triangles in a cluster
-// hierarchy (da_cluster_dag.h), built once on worker threads after the level loads and kept on disk; each view - the
-// main one, the sun's cascades, the lamps' faces - culls the clusters of the visuals its portal walk found on the GPU
-// (da_cluster_cull.cs: the cut by the error on the screen, the frustum, in the main view the depth pyramid in two passes)
-// and draws each shader pass's kept clusters with one indirect draw a vertex buffer over the level's own vertices
-// (da_cluster_args.cs, da_cluster_expand.cs). The visuals the view leaves on its lists - a fading one, a translucent or
-// decal pass, a level without its hierarchy yet - draw as they always did.
+// hierarchy (da_cluster_dag.h), built once on the loaders' threads after the level loads and kept in the store of cooked
+// data (docs/dead-air/ASSETS.md); each view - the main one, the sun's cascades, the lamps' faces - culls the clusters of
+// the visuals its portal walk found on the GPU (da_cluster_cull.cs: the cut by the error on the screen, the frustum, in the
+// main view the depth pyramid in two passes) and draws each shader pass's kept clusters with one indirect draw a vertex
+// buffer over the level's own vertices (da_cluster_args.cs, da_cluster_expand.cs). The visuals the view leaves on its lists
+// - a fading one, a translucent or decal pass, a level without its hierarchy yet - draw as they always did.
 #pragma once
 
 namespace xray::render
@@ -31,7 +31,8 @@ struct DaClusterView
     u32 kind{1};
 };
 
-// The level's visuals are loaded (r2_loader.cpp): their hierarchy from the disk cache or built on worker threads.
+// The level's visuals are loaded (r2_loader.cpp): their hierarchy goes to the lane, which takes it out of the
+// store of cooked data or builds it.
 void da_clusters_level_load();
 void da_clusters_level_unload();
 // The frame's start before any view walks (CRender::Calculate: the sun's cascades may cull on workers from there): a

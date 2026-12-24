@@ -42,20 +42,19 @@ float time_to_next_mark(const CBlend& b, const motion_marks& marks)
 }
 
 bool blend_in(const CBlend& b, const motion_marks& marks) { return nullptr != marks.pick_mark(blend_time(b)); }
-IC bool b_is_blending(const CBlend* current_blend, const CBlend* b)
+IC bool b_is_blending(const BlendRef& current_blend, const BlendRef& b)
 {
-    return current_blend && current_blend->blend_state() != CBlend::eFREE_SLOT && current_blend != b &&
-        b->blendAmount < b->blendPower - EPS_L;
+    return current_blend && !(current_blend == b) && b->blendAmount < b->blendPower - EPS_L;
 }
 
-void ik_anim_state::update(IKinematicsAnimated* K, const CBlend* b, u16 i)
+void ik_anim_state::update(IKinematicsAnimated* K, const BlendRef& b, u16 i)
 {
     VERIFY(K);
     is_step = false;
     do_glue = false;
     if (!b)
     {
-        current_blend = nullptr;
+        current_blend = {};
         return;
     }
     CMotionDef& m_def_new = *K->LL_GetMotionDef(b->motionID);

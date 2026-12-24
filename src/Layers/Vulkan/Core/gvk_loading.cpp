@@ -12,6 +12,7 @@
 #include "Common/Common.hpp"
 #include "xrCore/xrCore.h"
 #include "xrCore/Platform/File.h"
+#include "xrCore/Platform/WideText.h"
 #include "xrEngine/Engine.h"
 #include "xrEngine/da_loading_presenter.h"
 #include "xrEngine/da_watchdog.h"
@@ -54,15 +55,6 @@ void release(T*& p)
     if (p)
         p->Release();
     p = nullptr;
-}
-
-std::wstring widen(pcstr s)
-{
-    const int n = MultiByteToWideChar(CP_ACP, 0, s, -1, nullptr, 0);
-    std::wstring w(n > 0 ? size_t(n - 1) : 0, L'\0');
-    if (n > 1)
-        MultiByteToWideChar(CP_ACP, 0, s, -1, w.data(), n);
-    return w;
 }
 
 // The format a frame is drawn in: a 32-bit GDI bitmap's own layout.
@@ -575,7 +567,7 @@ public:
         const VkCommandBuffer cmd = setup();
         if (!alloc(setupArena, VkDeviceSize(rowBytes) * rows, 16, s))
             return false;
-        CopyMemory(s.data, pixels, size_t(rowBytes) * rows);
+        memcpy(s.data, pixels, size_t(rowBytes) * rows);
         VkBufferImageCopy region{};
         region.bufferOffset = s.offset;
         region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
@@ -701,7 +693,7 @@ public:
                 if (levels && make_texture(width, height, format, levels, out, opaque) &&
                     alloc(setupArena, offset - first, 16, s))
                 {
-                    CopyMemory(s.data, data + first, offset - first);
+                    memcpy(s.data, data + first, offset - first);
                     for (u32 i = 0; i < levels; ++i)
                         regions[i].bufferOffset += s.offset;
                     record_upload(cmd, out, s.buffer, regions, levels);
@@ -820,7 +812,7 @@ class VideoSource final : public Source, public IMFMediaEngineNotify
                 std::lock_guard guard(m_lock);
                 m_pixels.resize(size_t(w) * h * 4);
                 for (u32 y = 0; y < h; ++y)
-                    CopyMemory(m_pixels.data() + size_t(y) * w * 4, pixels + size_t(y) * stride, size_t(w) * 4);
+                    memcpy(m_pixels.data() + size_t(y) * w * 4, pixels + size_t(y) * stride, size_t(w) * 4);
                 m_w = w;
                 m_h = h;
                 m_fresh = true;
@@ -883,7 +875,7 @@ public:
             return false;
 
         // A loose file plays from its path; one of an archive through a stream over the archive's bytes.
-        const std::wstring name = widen(fn);
+        const std::wstring name = Platform::WidenAnsi(fn);
         BSTR url = SysAllocString(name.c_str());
         const CLocatorAPI::file* desc = FS.GetFileDesc(fn);
         if (desc && desc->vfs == std::numeric_limits<size_t>::max())
@@ -922,7 +914,7 @@ public:
                 !m_gpu.make_texture(m_w, m_h, VK_FORMAT_B8G8R8A8_UNORM, 1, m_frame, true))
                 return nullptr;
             if (u8* to = m_gpu.stream(m_frame, m_w, m_h, m_w))
-                CopyMemory(to, m_pixels.data(), m_pixels.size());
+                memcpy(to, m_pixels.data(), m_pixels.size());
         }
         return m_frame ? &m_frame : nullptr;
     }
@@ -952,7 +944,7 @@ public:
     {
         if (m_frame.view && m_gif->Update(time))
             if (u8* to = m_gpu.stream(m_frame, m_gif->Width(), m_gif->Height(), m_gif->Width()))
-                CopyMemory(to, m_gif->Pixels(), size_t(m_gif->Width()) * m_gif->Height() * 4);
+                memcpy(to, m_gif->Pixels(), size_t(m_gif->Width()) * m_gif->Height() * 4);
         return m_frame ? &m_frame : nullptr;
     }
 };
@@ -1030,7 +1022,7 @@ struct Program
     {
         for (const Var& var : vars)
             if (var.name == name && var.offset < globalsData.size())
-                CopyMemory(&globalsData[var.offset], &v, std::min<size_t>({ size_t(var.size), sizeof(v), globalsData.size() - var.offset }));
+                memcpy(&globalsData[var.offset], &v, std::min<size_t>({ size_t(var.size), sizeof(v), globalsData.size() - var.offset }));
     }
 };
 
@@ -1867,9 +1859,9 @@ private:
                 if (!m_gpu.alloc(*m_gpu.frameArena, slot.size, m_gpu.uniformAlign, s))
                     return;
                 if (slot.role == Program::Role::Globals)
-                    CopyMemory(s.data, p->globalsData.data(), std::min<size_t>(slot.size, p->globalsData.size()));
+                    memcpy(s.data, p->globalsData.data(), std::min<size_t>(slot.size, p->globalsData.size()));
                 else
-                    ZeroMemory(s.data, slot.size);
+                    memset(s.data, 0, slot.size);
                 buffers[n] = { s.buffer, s.offset, slot.size };
                 w.pBufferInfo = &buffers[n];
                 break;
@@ -2209,7 +2201,6 @@ private:
         Msg("* [loading] the loading screen's presenter is ready in %lld ms",
             static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count()));
 
-        da_watchdog_watch("loading screen presenter");
         while (true)
         {
             m_gpu.park_if_abandoned();
@@ -2292,7 +2283,6 @@ private:
                 die();
             }
         }
-        da_watchdog_unwatch();
         {
             std::lock_guard guard(lock);
             if (abandoned)

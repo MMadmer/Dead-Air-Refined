@@ -105,7 +105,7 @@ void CHOM::Load()
     // Create RASTER-triangles
     m_pTris = xr_alloc<occTri>(CL.getTS());
 
-    xr_parallel_for(TaskRange<size_t>(0, CL.getTS()), [&](const TaskRange<size_t>& range)
+    xr_parallel_for("occlusion: load", TaskRange<size_t>(0, CL.getTS()), [&](const TaskRange<size_t>& range)
     {
         for (size_t it = range.begin(); it != range.end(); ++it)
         {
@@ -246,11 +246,10 @@ void CHOM::Render(CFrustum& base)
     stats.Total.End();
 }
 
-Task& CHOM::DispatchMTRender()
+TaskHandle CHOM::DispatchMTRender()
 {
-    return TaskScheduler->AddTask([this]
+    return TaskScheduler->AddTask("occlusion", [this]
     {
-        const Prof::Zone zone("occlusion");
         CFrustum ViewBase;
         ViewBase.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
         Enable();

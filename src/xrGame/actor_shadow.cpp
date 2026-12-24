@@ -83,7 +83,7 @@ void CActor::bind_shadow_caster(IKinematics* body)
 void CActor::update_shadow_caster(bool enabled)
 {
     const bool needed =
-        enabled && g_Alive() && !m_holder && Level().CurrentViewEntity() == this && HUDview();
+        enabled && g_Alive() && !sitting() && Level().CurrentViewEntity() == this && HUDview();
     if (!needed)
     {
         drop_shadow_caster();

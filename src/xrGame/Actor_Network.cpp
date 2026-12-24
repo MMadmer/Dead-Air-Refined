@@ -15,7 +15,6 @@
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
 #include "game_cl_base.h"
-#include "InfoPortion.h"
 #include "alife_registry_wrappers.h"
 #include "Include/xrRender/Kinematics.h"
 #include "client_spawn_manager.h"
@@ -42,7 +41,7 @@
 #include "game_object_space.h"
 #include "GametaskManager.h"
 #include "game_base_kill_type.h"
-#include "holder_custom.h"
+#include "seats/Seat.h"
 #include "actor_memory.h"
 #include "actor_statistic_mgr.h"
 #include "CharacterPhysicsSupport.h"
@@ -90,7 +89,7 @@ void CActor::ConvState(u32 mstate_rl, string128* buf)
         xr_strcat(*buf, "LLookout ");
     if (mstate_rl & mcRLookout)
         xr_strcat(*buf, "RLookout ");
-    if (m_bJumpKeyPressed)
+    if (m_movement.JumpKeySpent())
         xr_strcat(*buf, "+Jumping ");
 };
 //--------------------------------------------------------------------
@@ -114,7 +113,7 @@ void CActor::net_Export(NET_Packet& P) // export to server
 
     // CSE_ALifeCreatureActor
 
-    u16 ms = (u16)(mstate_real & 0x0000ffff);
+    u16 ms = (u16)(MovingState() & 0x0000ffff);
     P.w_u16(u16(ms));
     P.w_sdir(NET_SavedAccel);
     Fvector v = character_physics_support()->movement()->GetVelocity();
@@ -128,7 +127,7 @@ void CActor::net_Export(NET_Packet& P) // export to server
 
 bool CActor::net_Spawn(CSE_Abstract* DC)
 {
-    m_holder_id = ALife::_OBJECT_ID(-1);
+    m_saved_vehicle = ALife::_OBJECT_ID(-1);
     m_feel_touch_characters = 0;
     m_snd_noise = 0.0f;
     m_sndShockEffector = nullptr;
@@ -160,8 +159,7 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
 
     // motions
     m_bAnimTorsoPlayed = false;
-    m_current_legs_blend = nullptr;
-    m_current_jump_blend = nullptr;
+    m_current_legs_blend = {};
     m_current_legs.invalidate();
     m_current_torso.invalidate();
     m_current_head.invalidate();
@@ -185,16 +183,12 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
 
     ROS()->force_mode(IRender_ObjectSpecific::TRACE_ALL);
 
-    mstate_wishful = 0;
-    mstate_wishful = E->mstate & (mcCrouch | mcAccel);
-    mstate_old = mstate_real = mstate_wishful;
-    set_state_box(mstate_real);
+    const bool slow = E->mstate & mcAccel;
+    const Stance stance = !(E->mstate & mcCrouch) ? Stance::Upright : slow ? Stance::Low : Stance::Crouched;
+    m_movement.Reset(stance, slow, psActorFlags.test(AF_CROUCH_TOGGLE));
+    character_physics_support()->movement()->ActivateBox(u32(stance), true);
     m_pPhysics_support->in_NetSpawn(e);
 
-    if (E->m_holderID != u16(-1))
-    {
-        character_physics_support()->movement()->DestroyCharacter();
-    }
     if (m_bOutBorder)
         character_physics_support()->movement()->setOutBorder();
     r_torso_tgt_roll = 0;
@@ -215,15 +209,12 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
 
     cam_Active()->Set(-E->o_torso.yaw, E->o_torso.pitch, 0); // E->o_Angle.z);
 
-    m_bJumpKeyPressed = FALSE;
     NET_SavedAccel.set(0, 0, 0);
 
     setEnabled(E->s_flags.is(M_SPAWN_OBJECT_LOCAL));
 
     // In real time, before everybody else: scripts of others read what only the first update of the actor's binder makes.
     Engine.Sheduler.Register(this, TRUE);
-
-    m_hit_slowmo = 0.f;
 
     OnChangeVisual();
     //----------------------------------
@@ -242,20 +233,15 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
     //-------------------------------------
     if (!g_Alive())
     {
-        mstate_wishful &= ~mcAnyMove;
-        mstate_real &= ~mcAnyMove;
         IKinematicsAnimated* K = smart_cast<IKinematicsAnimated*>(Visual());
         K->PlayCycle("death_init");
 
         m_HeavyBreathSnd.stop();
     }
 
-    using CALLBACK_TYPE = CClientSpawnManager::CALLBACK_TYPE;
-    CALLBACK_TYPE callback;
-    callback = MakeDelegate<&CActor::on_requested_spawn>(this);
-    m_holder_id = E->m_holderID;
-    if (E->m_holderID != ALife::_OBJECT_ID(-1))
-        Level().client_spawn_manager().add(E->m_holderID, ID(), callback);
+    m_saved_vehicle = E->m_holderID;
+    if (m_saved_vehicle != ALife::_OBJECT_ID(-1))
+        Level().client_spawn_manager().add(m_saved_vehicle, ID(), MakeDelegate<&CActor::SitOnSaved>(this));
     // F
     //-------------------------------------------------------------
 
@@ -277,8 +263,8 @@ void CActor::net_Destroy()
 
     inherited::net_Destroy();
 
-    if (m_holder_id != ALife::_OBJECT_ID(-1))
-        Level().client_spawn_manager().remove(m_holder_id, ID());
+    if (m_saved_vehicle != ALife::_OBJECT_ID(-1))
+        Level().client_spawn_manager().remove(m_saved_vehicle, ID());
 
     delete_data(m_statistic_manager);
 
@@ -299,8 +285,6 @@ void CActor::net_Destroy()
     Cameras().drop_effects();
 
     processing_deactivate();
-    m_holder = nullptr;
-    m_holderID = u16(-1);
 
     m_ArtefactsOnBelt.clear();
     if (Level().CurrentViewEntity() == this && CurrentGameUI()->UIMainIngameWnd->UIArtefactPanel)
@@ -312,35 +296,6 @@ void CActor::net_Destroy()
         g_actor = nullptr;
 
     Engine.Sheduler.Unregister(this);
-}
-
-void CActor::net_Relcase(IGameObject* O)
-{
-    VERIFY(O);
-    CGameObject* GO = smart_cast<CGameObject*>(O);
-    // Everything the crosshair rested on is one object seen under several types, and all of them go with it: the
-    // Use key may be handled before the next frame looks again.
-    if (GO && (m_pObjectWeLookingAt == GO || m_pUsableObject == GO))
-    {
-        m_pObjectWeLookingAt = nullptr;
-        m_pUsableObject = nullptr;
-        m_pPersonWeLookingAt = nullptr;
-        m_pInvBoxWeLookingAt = nullptr;
-    }
-    CHolderCustom* HC = smart_cast<CHolderCustom*>(GO);
-    if (HC && HC == m_pVehicleWeLookingAt)
-    {
-        m_pVehicleWeLookingAt = nullptr;
-    }
-    if (HC && HC == m_holder)
-        lose_holder();
-    inherited::net_Relcase(O);
-
-    memory().remove_links(O);
-
-    m_pPhysics_support->in_NetRelcase(O);
-
-    HUD().net_Relcase(O);
 }
 
 void CActor::OnChangeVisual()
@@ -362,7 +317,6 @@ void CActor::OnChangeVisual()
         CStepManager::reload(cNameSect().c_str());
         DeclareLookTurns(LookTurns::Torso);
         m_anims->Create(V);
-        m_vehicle_anims->Create(V);
         CDamageManager::reload(cNameSect().c_str(), "damage", pSettings);
         //-------------------------------------------------------------------------------
         m_head = smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head");
@@ -388,10 +342,14 @@ void CActor::OnChangeVisual()
         m_current_head.invalidate();
         m_current_legs.invalidate();
         m_current_torso.invalidate();
-        m_current_legs_blend = nullptr;
-        m_current_torso_blend = nullptr;
-        m_current_jump_blend = nullptr;
+        m_current_legs_blend = {};
+        m_current_torso_blend = {};
 
+        if (Seat* const seat = sitting().seat())
+        {
+            DeclareLookTurns(seat->def().placed ? LookTurns::Head : LookTurns::Torso);
+            seat_pose_changed(*seat);
+        }
     }
 };
 
@@ -407,7 +365,7 @@ void CActor::ChangeVisual(shared_str NewVisual)
 
     cNameVisual_set(NewVisual);
 
-    g_SetAnimation(mstate_real);
+    g_SetAnimation(MovingState());
     Visual()->dcast_PKinematics()->CalculateBones_Invalidate();
     Visual()->dcast_PKinematics()->CalculateBones(TRUE);
 };
@@ -536,30 +494,24 @@ void CActor::OnRender_Network()
                 CCF_Skeleton* Skeleton = smart_cast<CCF_Skeleton*>(CForm);
                 if (Skeleton)
                 {
-                    Skeleton->_dbg_refresh();
-
-                    const CCF_Skeleton::ElementVec& Elements = Skeleton->_GetElements();
-                    for (CCF_Skeleton::ElementVec::const_iterator I = Elements.begin(); I != Elements.end(); ++I)
+                    for (const SkeletonCollider::Shape& shape : Skeleton->shapes())
                     {
-                        if (!I->valid())
+                        if (!shape.valid())
                             continue;
-                        switch (I->type)
+                        switch (shape.type)
                         {
                         case SBoneShape::stBox:
                         {
-                            Fmatrix M;
-                            M.invert(I->b_IM);
-                            Fvector h_size = I->b_hsize;
-                            Level().debug_renderer().draw_obb(M, h_size, color_rgba(0, 255, 0, 255));
+                            Level().debug_renderer().draw_obb(shape.b_frame, shape.b_hsize, color_rgba(0, 255, 0, 255));
                         }
                         break;
                         case SBoneShape::stCylinder:
                         {
                             Fmatrix M;
-                            M.c.set(I->c_cylinder.m_center);
-                            M.k.set(I->c_cylinder.m_direction);
+                            M.c.set(shape.c_cylinder.m_center);
+                            M.k.set(shape.c_cylinder.m_direction);
                             Fvector h_size;
-                            h_size.set(I->c_cylinder.m_radius, I->c_cylinder.m_radius, I->c_cylinder.m_height * 0.5f);
+                            h_size.set(shape.c_cylinder.m_radius, shape.c_cylinder.m_radius, shape.c_cylinder.m_height * 0.5f);
                             Fvector::generate_orthonormal_basis(M.k, M.j, M.i);
                             Level().debug_renderer().draw_obb(M, h_size, color_rgba(0, 127, 255, 255));
                         }
@@ -567,8 +519,8 @@ void CActor::OnRender_Network()
                         case SBoneShape::stSphere:
                         {
                             Fmatrix l_ball;
-                            l_ball.scale(I->s_sphere.R, I->s_sphere.R, I->s_sphere.R);
-                            l_ball.translate_add(I->s_sphere.P);
+                            l_ball.scale(shape.s_sphere.R, shape.s_sphere.R, shape.s_sphere.R);
+                            l_ball.translate_add(shape.s_sphere.P);
                             Level().debug_renderer().draw_ellipse(l_ball, color_rgba(0, 255, 0, 255));
                         }
                         break;
@@ -636,12 +588,12 @@ void CActor::net_Save(NET_Packet& P)
 
     pos = P.w_tell();
     m_pPhysics_support->in_NetSave(P);
-    P.w_u16(m_holderID);
+    P.w_u16(SavedVehicle());
     Msg("m_pPhysics_support->in_NetSave() : %d", P.w_tell() - pos);
 #else
     inherited::net_Save(P);
     m_pPhysics_support->in_NetSave(P);
-    P.w_u16(m_holderID);
+    P.w_u16(SavedVehicle());
 #endif
 }
 

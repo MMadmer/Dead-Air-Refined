@@ -17,7 +17,8 @@ protected:
     void switch2_Attacking(u32 state);
 
     void OnAnimationEnd(u32 state) override;
-    void OnMotionMark(u32 state, const motion_marks&) override;
+    void OnStateAct(u32 state) override;
+    bool EveryMarkActs(u32 state) const override { return state == eFire || state == eFire2; }
     // a swing is its cycle, not a held trigger
     bool StateOutlivesMotion(u32 state) const override { return CHudItem::StateOutlivesMotion(state); }
     void OnKnifeStrike(u32 state);
@@ -36,8 +37,8 @@ protected:
     bool AsHeavy() const { return m_blow->type == m_knife->heavy.type; }
 
 protected:
-    bool attackStarted;
-    bool attackMotionMarksAvailable;
+    // The swing goes on, not the motion that brings the hand back.
+    bool attackStarted{};
 
 public:
     SCompareStats CompareStats() const override;
@@ -85,16 +86,13 @@ private:
         Fvector const& f_pos, Fmatrix& parent_xform_dest, Fvector& fendpos_dest, Fsphere& query_sphere);
     IGameObject* TryPick(Fvector const& start_pos, Fvector const& dir, float const dist);
 
-    static bool RayQueryCallback(collide::rq_result& result, LPVOID this_ptr);
     collide::rq_results m_ray_query_results;
-    u16 m_except_id;
-    IGameObject* m_last_picked_obj;
 
     using spartial_base_t = xr_vector<ISpatial*>;
     using victims_list_t = buffer_vector<CEntityAlive*>;
     struct victim_bone_data
     {
-        CCF_Skeleton::SElement const* m_bone_element;
+        SkeletonCollider::Shape const* m_bone_element;
         u16 m_victim_id;
         u16 m_shots_count;
     }; // struct	victim_bone_data

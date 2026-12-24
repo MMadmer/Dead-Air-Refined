@@ -79,9 +79,6 @@ private:
 
     bool m_allow_jump{};
 
-    Fvector m_predicted_target{};
-    Fvector m_prepare_target{};
-    u32 m_prepare_vertex{};
     bool m_attack_jump{};
 
     float m_min_run_distance{};

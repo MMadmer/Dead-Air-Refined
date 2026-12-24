@@ -284,9 +284,9 @@ complete(node, pin):
   `on_enter`/`on_exit` actions of a node, by contrast, run synchronously and in
   order.
   This is not decoration: changing quest state inside `CPhraseDialog::SayPhrase`
-  can filter away every continuation of the phrase the engine is about to offer
-  and trip its `R_ASSERT2("No available phrase to say")`. The queue moves that
-  work to the next frame.
+  can filter away every continuation of the phrase the engine is about to offer,
+  and the talk ends there (`No available phrase to say` in the log). The queue
+  moves that work to the next frame.
 - Polls run at most every 250 ms, over the list of waiting tokens and armed
   triggers that asked for polling.
 - Iteration order is deterministic everywhere: quests by uid, nodes by their
@@ -710,10 +710,10 @@ phrase children>`, so the engine's "highest goodwill first" ordering degrades to
 condition holds is the one spoken; for the player it is the order the replies
 appear in.
 
-**The automatic fallback leaf.** If a non-leaf phrase has children that can all
-be filtered away, the two sides of the engine fail differently: the player's turn
-asserts (`No available phrase to say`), the NPC's turn used to read past the end
-of its empty candidate list. The runtime therefore appends a hidden unconditional
+**The automatic fallback leaf.** When every child of a non-leaf phrase is
+filtered away, the engine ends the talk after that phrase, whoever's turn it is,
+and says so in the log (`No available phrase to say`). The player would be left
+without a farewell, so the runtime appends a hidden unconditional
 leaf — `Пока.` when it is the player's turn, `...` when it is the NPC's — with the
 lowest goodwill so it is picked last. It is added whenever **any** child carries a
 condition, not only when they all do: an unconditional sibling is not proof the
@@ -730,17 +730,16 @@ silently skipped. The authoring tool's `W011` follows that split: for player opt
 fires on exactly the runtime condition (not all of them unconditional), for NPC
 replies only when none of them is.
 
-**Two engine fixes this feature required** (both in `AI_PhraseDialogManager::AnswerPhrase`,
-both crash fixes that leave stock dialogs behaving exactly as before):
+**What the engine promises** (`CAI_PhraseDialogManager::ReceivePhrase`,
+`CPhraseDialog::SayPhrase`):
 
-* the NPC's reply selection walked its candidate list with a frozen index — it
-  read `PhraseList()[phrase_num]` inside both loops instead of `[i]`, so the
-  goodwill under test never changed. Every stock dialog gives all of its phrases
-  the same goodwill (`-10000`), which hides the bug; a dialog with distinct
-  goodwill levels — exactly what NQ builds to make the choice deterministic —
-  ended up with an empty candidate list and the pick read past its end;
-* an empty candidate list is now reported and finishes the dialog instead of
-  crashing, so no addon can take the game down through this path again.
+* the NPC says the phrase with the highest goodwill that his attitude to the
+  player allows, or the one with the lowest when it allows none; among phrases of
+  equal goodwill, which is what every stock dialog has (`-10000`), he picks by
+  chance. Distinct goodwill levels, which NQ builds, make the choice deterministic;
+* a phrase after which nothing can be said ends the talk, it never stops the game.
+  A function of a phrase that is missing or fails is reported, and the talk goes
+  on: a failed precondition keeps its phrase closed.
 
 **Once.** `dialog.topic` defaults to `once = true`: after a leaf phrase is said,
 the topic is gone. `once = false` makes it repeatable — and repeatable topics run
@@ -992,6 +991,12 @@ encoded for the one before it.
   change is taken after it.
 - `core.save_now()` encodes and hands over at once. Nothing in the runtime needs
   it; it is there for a script that wants to look at the encoded state.
+- The quests are encoded all together every time, the finished and the untouched
+  ones too. The blob is one table to every build that reads it, and `marshal`
+  counts the tables of the whole blob to say where one is met again: what was
+  encoded of a quest for one save cannot be put into the next. The cost grows
+  with the number of records, and the log of every save says what it was: `quests
+  of modules` in the line `* Game ... is taken in ...`.
 
 ### 11.3 Schema
 
@@ -1084,7 +1089,7 @@ mounted none of it runs.
 | `xms.module_applies` | `(id) → bool` | The engine's own `mode=` gate, so Lua and C++ agree on which modules apply. |
 | `xms.dialog_register` | `(dialog_id, init_func) → bool` | Registers a virtual dialog: an id the engine builds through the named Lua function instead of an XML file. |
 | `xms.dialog_unregister` | `(dialog_id)` | Removes it. |
-| `xms.dialog_invalidate` | `(dialog_id) → bool` | Drops the cached phrase graph so the next conversation rebuilds it. **Returns false while a talk window is open** (the open dialog holds pointers into that graph); the runtime retries on `actor_on_leave_dialog`. |
+| `xms.dialog_invalidate` | `(dialog_id) → bool` | Drops the cached phrase graph so the next conversation rebuilds it: of a registered dialog and of one of the game's XML files that has an `init_func`; a dialog with a `phrase_list` has nothing to rebuild. **Returns false while a talk window is open** (the open dialog holds pointers into that graph); the runtime retries on `actor_on_leave_dialog`. |
 | `xms.save_data` / `xms.load_data` | `("xms.nq", blob)` | The core pseudo-namespace, resolved before any module id. |
 | `xms.own_object` | `(id, module_id)` | Called for every NPC, squad (and each of its members), world object, anchor and laid-out item a quest or behaviour graph creates - not for what `item.give` hands the player - so it is saved with the module's data (SAVE_SCRIPTS.md). Feature-tested; absent, nothing is declared. |
 | `xms.patrol_point` | `(name, x, y, z) → bool` | **Grizzly.** Registers the one-point runtime patrol path `name` at the navmesh cell nearest to the position, or moves it there when it exists already. `name` must start with `xms_rt_`; a path the level shipped is never touched. `false` without a level graph, or when no walkable cell lies within 15 m. See section 15.4. |

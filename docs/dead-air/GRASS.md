@@ -221,7 +221,7 @@ Per frame:
 5. **Occlusion** (1.6.2, compute, in the G-buffer stage): the HOM is the level's coarse occluder mesh - the
    terrain and the big buildings; walls, fences, barrels and the like are not in it. So the blades grow there, once
    the opaque world, the LODs, the trees, the shrubs and the first-person view are in the depth and before the
-   blades draw (`r2_R_render.cpp` render_details), against the stage's depth pyramid (`da_hzb.cpp`, `r3/da_hzb.cs`,
+   blades draw (`r2_R_render.cpp` render_details), against the stage's depth pyramid (`da_hzb.cpp`, `r3/da_hzb_spd.cs`,
    the test in `r3/da_hzb.h`): `da_hzb_build_stage` builds it once a frame - in the clusters' second pass, or at the
    first reader where that pass did not build one - and the plants' cut reads the same one (TREES.md "Occlusion"); an
    older pyramid hides less, never more. It holds the depth's farthest depths (level 0 at half the render size, 2 x 2
@@ -649,8 +649,8 @@ heading, sheltering by the baked hemi), the 8 wind motors (boots, bullets) and t
 (blasts, anomalies, rotors, scripts: MODDING.md), plus the push field of every creature and settled object, plus a
 lean downhill. Trails of NPCs, mutants and the player press the grass through the push field. An anomaly whose
 section blows air (`blowout_wind`: the springboard, the gravitational ones) draws the air in while it winds up
-(`CBaseGraviZone::MoveAir`) and throws it out from its discharge like a blast, at three times its radius (3..12 m) and
-twice its `blowout_wind_power` (`CCustomZone::UpdateBlowout`): stock only nudged the global wind factor, which the wind
+(`Whirl::move_air`) and throws it out from its discharge like a blast, at three times its radius (3..12 m) and
+twice its `blowout_wind_power` (`anomaly::BlastEmitter`): stock only nudged the global wind factor, which the wind
 field overwrites every frame.
 
 The wave is the gusts and lulls of the moment, not a harmonic: the tuft's lean is its mean (0.42 + 0.38 x the wind)

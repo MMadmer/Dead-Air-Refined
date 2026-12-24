@@ -24,7 +24,6 @@ enum BindFlag
 {
     BIND_VERTEX_BUFFER = 0x1L,
     BIND_INDEX_BUFFER = 0x2L,
-    BIND_CONSTANT_BUFFER = 0x4L,
     BIND_SHADER_RESOURCE = 0x8L,
     BIND_STREAM_OUTPUT = 0x10L,
     BIND_RENDER_TARGET = 0x20L,
@@ -657,9 +656,7 @@ inline constexpr int COMMONSHADER_SAMPLER_SLOT_COUNT = 16;
 inline constexpr int COMPILE_DEBUG = 1;
 inline constexpr int COMPILE_OPTIMIZATION_LEVEL3 = 32768;
 inline constexpr int COMPILE_PACK_MATRIX_ROW_MAJOR = 8;
-inline constexpr HRESULT ERR_DEVICE_HUNG = static_cast<HRESULT>(0x887A0006);
 inline constexpr HRESULT ERR_DEVICE_REMOVED = static_cast<HRESULT>(0x887A0005);
-inline constexpr HRESULT ERR_DEVICE_RESET = static_cast<HRESULT>(0x887A0007);
 inline constexpr HRESULT ERR_DRIVER_INTERNAL_ERROR = static_cast<HRESULT>(0x887A0020);
 inline constexpr HRESULT ERR_FRAME_STATISTICS_DISJOINT = static_cast<HRESULT>(0x887A000B);
 inline constexpr HRESULT ERR_INVALID_CALL = static_cast<HRESULT>(0x887A0001);
@@ -680,7 +677,6 @@ inline constexpr long PRASTERCAPS_FOGTABLE = 0x00000100L;
 inline constexpr unsigned long PRESENT_ALLOW_TEARING = 0x00000200UL;
 inline constexpr unsigned long PRESENT_TEST = 0x00000001UL;
 inline constexpr int RAYTRACING_INSTANCE_DESCS_BYTE_ALIGNMENT = 16;
-inline constexpr int REQ_CONSTANT_BUFFER_ELEMENT_COUNT = 4096;
 inline constexpr int REQ_MAXANISOTROPY = 16;
 inline constexpr int REQ_TEXTURE2D_U_OR_V_DIMENSION = 16384;
 inline constexpr int SIMULTANEOUS_RENDER_TARGET_COUNT = 8;

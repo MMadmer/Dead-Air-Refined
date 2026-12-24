@@ -2,6 +2,7 @@
 
 #include "HUDCrosshair.h"
 #include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/ObjectRef.h"
 
 class CHUDManager;
 
@@ -18,6 +19,7 @@ private:
     ui_shader hShader;
     float fuzzyShowInfo;
     SPickParam PP;
+    ObjectRef<IGameObject> m_pointed; // the object of PP.RQ
 
     bool m_bShowCrosshair;
     CHUDCrosshair HUDCrosshair;
@@ -31,9 +33,14 @@ public:
     void CursorOnFrame();
     void Render();
     void Load();
-    collide::rq_result& GetRQ() { return PP.RQ; };
+    // What the crosshair points at, without an object that is gone since the look.
+    collide::rq_result GetRQ() const
+    {
+        collide::rq_result result = PP.RQ;
+        result.O = m_pointed;
+        return result;
+    }
     float GetRQVis() { return PP.power; };
     CHUDCrosshair& GetHUDCrosshair() { return HUDCrosshair; }
     void ShowCrosshair(bool b);
-    void net_Relcase(IGameObject* O);
 };

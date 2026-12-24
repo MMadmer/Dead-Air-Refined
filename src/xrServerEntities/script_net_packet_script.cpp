@@ -12,8 +12,7 @@
 
 namespace
 {
-// A script may ask for more than there is, which the game's own reading of a record never may: the answer is zero, and
-// the packet is at its end.
+// A script that asks for more than there is gets a zero, is told by its own stack, and leaves the packet at its end.
 bool packet_holds(NET_Packet& packet, u32 size)
 {
     if (size <= packet.r_elapsed())
@@ -26,7 +25,7 @@ bool packet_holds(NET_Packet& packet, u32 size)
         Msg("! A script reads %u bytes of a packet that has %u left", size, packet.r_elapsed());
         GEnv.ScriptEngine->print_stack();
     }
-    packet.r_seek(packet.w_tell());
+    packet.r_advance(size);
     return false;
 }
 
@@ -86,8 +85,7 @@ void CScriptNetPacket::script_register(lua_State* luaState)
             // the time of receiving, which there is none of, then the type
             .def("r_begin", +[](NET_Packet* self, u16& type) -> u32
             {
-                self->r_seek(0);
-                type = read_packet<u16>(self);
+                self->r_begin(type);
                 return 0;
             }, out_value<2>())
             .def("r_seek", +[](NET_Packet* self, u32 position)

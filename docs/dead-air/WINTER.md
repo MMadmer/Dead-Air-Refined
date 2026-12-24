@@ -12,8 +12,12 @@ Code: `src/xrEngine/da_snow_field.{h,cpp}` (storage, frame, precipitation, CPU r
 
 ## The level bake
 
-Once per level load, right after the water field (`Level_load.cpp`), `da_snow_bake_level()` rasterises the
-collision mesh at 1 m over the level's box and hands the result to `da_snow_field_set()`:
+Once per level load, right after the water field (`Level_load.cpp`), `da_snow_bake_level()` hands the level's field to
+`da_snow_field_set()`. It comes out of the store of cooked data (`ASSETS.md`, "Cooked data"), or `bake_snow` rasterises
+the collision mesh at 1 m over the level's box and the store keeps what came out. The key is over the collision, the
+classes of its materials, `level.details`, the AI's nodes, the places of the trees, `[snow_bake]` and the season's keys
+of every day; a change of the bake raises `snow_bake_version`. A level on a voxel terrain is baked at every load: its
+ground is the save's.
 
 | Field | What it is |
 |---|---|
@@ -62,7 +66,7 @@ brown discs round every trunk of a deciduous wood).
 The log says what came out:
 
 ```
-* [snow] <level>: <nx> x <nz> texels of 1.0 m, classes open <share> trees <share> road <share> drift <share>, <ms> ms
+* [snow] <level>: <nx> x <nz> texels of 1.0 m, classes open <share> trees <share> road <share> drift <share>, <ms> ms[ out of the store]
 * [snow]   15 jan: S <open> <trees> <road> <drift>, Mc <open> <trees> <road> <drift>
 ```
 

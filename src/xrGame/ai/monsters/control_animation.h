@@ -7,14 +7,14 @@
 
 struct SAnimationPart
 {
-    CBlend* blend;
+    BlendRef blend;
     bool actual;
     u32 time_started;
 
     void init()
     {
         motion.invalidate();
-        blend = 0;
+        blend = {};
         actual = true;
         time_started = 0;
     }
@@ -75,8 +75,11 @@ public:
 
     void add_anim_event(MotionID, float, u32);
 
-    CBlend* current_blend() { return m_data.global.blend; }
-    void restart();
+    BlendRef current_blend() const { return m_data.global.blend; }
+
+    // How far the motion has come. Another model goes on from there.
+    float moment() const;
+    void restart(float from);
 
     // Services
     float motion_time(MotionID motion_id, IRenderVisual* visual);
@@ -87,7 +90,7 @@ private:
     void check_events(SAnimationPart& part);
     void check_callbacks();
 
-    void restart(SAnimationPart& part, PlayCallback callback);
+    void restart(SAnimationPart& part, float from, PlayCallback callback);
 
 public:
     enum EAnimationEventType

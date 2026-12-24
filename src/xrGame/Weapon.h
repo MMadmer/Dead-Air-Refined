@@ -194,7 +194,7 @@ public:
 public:
     virtual bool can_kill() const;
     virtual CInventoryItem* can_kill(CInventory* inventory) const;
-    virtual const CInventoryItem* can_kill(const xr_vector<const CGameObject*>& items) const;
+    virtual const CInventoryItem* can_kill(const xr_vector<ObjectRef<const CGameObject>>& items) const;
     virtual bool ready_to_kill() const;
     virtual bool NeedToDestroyObject() const;
     virtual ALife::_TIME_ID TimePassedAfterIndependant() const;
@@ -433,10 +433,15 @@ protected:
 private:
     firedeps m_current_firedeps;
 
+    void put_in_hands(bool pose_now);
+    void settle_in_hands();
+
 protected:
     virtual void UpdateFireDependencies_internal();
     virtual void UpdatePosition(const Fmatrix& transform); //.
     virtual void UpdateXForm();
+    // In its turn it goes along with the hands of the last pose; it settles in them once the jobs have made the next one.
+    void follow_hands();
     virtual void UpdateHudAdditonal(Fmatrix&);
     IC void UpdateFireDependencies()
     {
@@ -482,6 +487,8 @@ protected:
     virtual bool MovingAnimAllowedNow();
     virtual void OnStateSwitch(u32 S, u32 oldState);
     virtual void OnAnimationEnd(u32 state);
+    bool Listens(u16 cmd) const override;
+    bool TapCounts(u16 cmd) const override;
     bool StateOutlivesMotion(u32 state) const override
     {
         return state == eFire || state == eFire2 || CHudItem::StateOutlivesMotion(state);
@@ -604,7 +611,6 @@ public:
     void ShowScopeBones();
     void SetScopeBoneVisible(const shared_str& bone_name, BOOL visible);
 
-    CWeaponAmmo* m_pCurrentAmmo;
     u8 m_ammoType;
     u8 m_set_next_ammoType_on_reload;
     // Multitype ammo support
@@ -653,15 +659,9 @@ public:
     float hit_probability() const { return m_weapon_def->far_hit_chance; }
 
 private:
-    Fvector m_overriden_activation_speed;
-    bool m_activation_speed_is_overriden;
-    virtual bool ActivationSpeedOverriden(Fvector& dest, bool clear_override);
-
     bool m_bRememberActorNVisnStatus;
 
 public:
-    virtual void SetActivationSpeedOverride(Fvector const& speed);
-    bool HasActivationSpeedOverride() const;
     bool GetRememberActorNVisnStatus() { return m_bRememberActorNVisnStatus; };
     virtual void EnableActorNVisnAfterZoom();
 

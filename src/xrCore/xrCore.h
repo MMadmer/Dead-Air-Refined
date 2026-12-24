@@ -21,7 +21,7 @@
 #endif // frequently in release code due to large amount of VERIFY
 
 
-#include "xrDebug.h"
+#include "xrDebug_macros.h"
 
 #include "clsid.h"
 #include "xrMemory.h"

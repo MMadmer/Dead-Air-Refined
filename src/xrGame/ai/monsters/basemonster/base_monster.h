@@ -98,13 +98,13 @@ public:
     void net_Save(NET_Packet& P) override;
     bool net_SaveRelevant() override;
     void net_Export(NET_Packet& P) override;
-    void net_Relcase(IGameObject* O) override;
 
     // save/load server serialization
     void save(NET_Packet& output_packet) override { inherited::save(output_packet); }
     void load(IReader& input_packet) override { inherited::load(input_packet); }
     void UpdateCL() override;
     void shedule_Update(u32 dt) override;
+    void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity) override;
 
     void Think() override;
     void reinit() override;
@@ -274,7 +274,7 @@ public:
     CMonsterEnemyManager EnemyMan;
     CMonsterCorpseManager CorpseMan;
 
-    const CEntityAlive* EatedCorpse;
+    ObjectRef<const CEntityAlive> EatedCorpse;
     // Lain: added
     bool check_eated_corpse_draggable();
     bool is_base_monster_with_enemy() const override { return EnemyMan.get_enemy() != nullptr; }

@@ -88,7 +88,8 @@ public:
         IGameObject* who, int eType, CSound_UserDataPtr user_data, const Fvector& Position, float power);
     virtual void update();
     void remove(const MemorySpace::CSoundObject* sound_object);
-    void remove_links(IGameObject* object);
+    // Takes out the sounds of objects that are gone; a sound of the world was nobody's and stays.
+    void forget_lost();
 
 public:
     void enable(const IGameObject* object, bool enable);

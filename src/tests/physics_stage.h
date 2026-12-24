@@ -100,7 +100,7 @@ private:
     Fbox m_box{};
 
 public:
-    void PlaceBones() override {}
+    void PlaceBones(float) override {}
     void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8, bool, std::span<const poses::Layer>, float) override
     {
         pos = instances[id].mTransform;
@@ -131,15 +131,17 @@ public:
     void LL_SetBoneVisible(u16 id, BOOL visible, BOOL recursive) override;
     const BoneSet& LL_GetBonesVisible() const override { return m_visible; }
     void LL_SetBonesVisible(const BoneSet& shown) override { m_visible = shown, ++m_visible_stamp; }
-    void LL_LoadBonesVisible(u64) override {}
+    void LL_LoadBonesVisible(u64 saved) override { m_visible.set_word(0, saved), ++m_visible_stamp; }
     u32 LL_GetBonesVisibleStamp() const override { return m_visible_stamp; }
     void CalculateBones(BOOL) override {}
     void CalculateBones_Invalidate() override {}
+    void AskPose() override {}
     void FollowPose(IKinematics*) override {}
     void HoldPose(bool) override {}
+    // No motion plays here, so nothing stands over the motions.
     poses::LayerId AddLayer(const poses::Layer&) override { return {}; }
     void SetLayer(poses::LayerId, const Fmatrix&) override {}
-    void WeighLayer(poses::LayerId, poses::LayerWeight, const CBlend*) override {}
+    void WeighLayer(poses::LayerId, poses::LayerWeight, const BlendRef&) override {}
     void RemoveLayer(poses::LayerId& id) override { id = {}; }
     void ClearLayers() override {}
     void Callback(UpdateCallback, void*) override {}

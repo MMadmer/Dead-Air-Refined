@@ -37,6 +37,9 @@ struct MemoryUse
 };
 [[nodiscard]] MemoryUse memory_use();
 
+// Of the physical memory: what may be taken without putting anything out on the disk. 0 when the system does not say.
+[[nodiscard]] size_t available_memory();
+
 // Lets go of the physical memory of what the process has not touched lately.
 void trim_memory();
 } // namespace Platform

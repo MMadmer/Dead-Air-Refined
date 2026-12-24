@@ -3,12 +3,14 @@
 param(
     [Parameter(Mandatory)][string]$OutFile,
     [int]$MaxSeconds = 600,
-    [string]$Rig = 'D:\Games\Dead Air\_qa\lightdiag'
+    [string]$Rig = (& "$PSScriptRoot\..\..\place.ps1" rig)
 )
 $deadline = (Get-Date).AddSeconds($MaxSeconds)
 $proc = $null
 while (-not $proc -and (Get-Date) -lt $deadline) {
-    $proc = Get-Process xrEngine -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Rig\*" } | Select-Object -First 1
+    # The game's reporter is the same program: the game is the large one.
+    $proc = Get-Process xrEngine -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Rig\*" } |
+        Sort-Object PrivateMemorySize64 -Descending | Select-Object -First 1
     if (-not $proc) { Start-Sleep -Seconds 2 }
 }
 if (-not $proc) { 'no stand engine' | Set-Content -LiteralPath $OutFile; return }

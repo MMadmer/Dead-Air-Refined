@@ -65,7 +65,7 @@ void CStateGroupDrag::initialize()
     } cb(K, vbones, bone_number);
 
     object->character_physics_support()->movement()->PHCaptureObject(
-        const_cast<CEntityAlive*>(object->EatedCorpse), &cb);
+        const_cast<CEntityAlive*>(object->EatedCorpse.get()), &cb);
 
     m_failed = false;
 

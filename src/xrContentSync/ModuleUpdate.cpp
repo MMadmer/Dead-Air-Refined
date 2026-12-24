@@ -4,8 +4,6 @@
 #include "ModuleUpdate.h"
 #include "xrNet/Hash.h"
 
-#include <windows.h>
-
 #include <unordered_map>
 #include <unordered_set>
 
@@ -100,12 +98,16 @@ bool ModuleUpdate::Link(const std::filesystem::path& source, const std::string& 
     const std::filesystem::path target = m_payload / path_of(path);
     std::error_code error;
     std::filesystem::create_directories(target.parent_path(), error);
-    if (m_links && CreateHardLinkW(target.c_str(), source.c_str(), nullptr))
-        return true;
-    if (m_links && GetLastError() == ERROR_ALREADY_EXISTS)
-        return false;
-    m_links = false;
-    return CopyFileW(source.c_str(), target.c_str(), TRUE) != FALSE;
+    if (m_links)
+    {
+        std::filesystem::create_hard_link(source, target, error);
+        if (!error)
+            return true;
+        if (error == std::errc::file_exists)
+            return false;
+        m_links = false;
+    }
+    return std::filesystem::copy_file(source, target, error);
 }
 
 bool ModuleUpdate::Prepare(UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error)

@@ -23,8 +23,7 @@ Texture2D<float>	gt_dist		: register( t1 );
 Texture2D<float4>	gt_history	: register( t2 );
 Texture2D<float>	gt_depth	: register( t3 );
 Texture2D<float4>	gt_position	: register( t4 );
-Texture2D<float4>	gt_normal	: register( t5 );
-Texture2D<float4>	gt_albedo	: register( t6 );
+Texture2D<float4>	gt_albedo	: register( t5 );
 
 RWTexture2D<float4>	gt_out		: register( u0 );
 RWTexture2D<float4>	gt_result	: register( u1 );
@@ -57,14 +56,14 @@ void main( uint3 id : SV_DispatchThreadID )
 	const float depth = gt_depth.Load( int3( id.xy, 0 ) );
 	const float g = gt_albedo.Load( int3( id.xy, 0 ) ).w;
 	const float pw = gt_position.Load( int3( id.xy, 0 ) ).w;
-	const float mtl = ( view.scene.z & RT_VIEW_GBUFFER_PACKED ) ? gbuf_unpack_mtl( pw ) : abs( pw );
+	const float mtl = gbuf_unpack_mtl( pw );
 	[branch] if ( rt_is_sky( depth ) || g < temporal.z || da_is_foliage( mtl ) || da_is_snowy( mtl ) )
 	{
 		gt_write( id.xy, 0.0f );
 		return;
 	}
 	const float z = rt_linear_z( depth, view );
-	const RtSurface s = rt_surface( gt_position, gt_normal, int2( id.xy ), view );
+	const RtSurface s = rt_surface( gt_position, int2( id.xy ) );
 	// The first-person hands take samples of the hands only, the world of the world.
 	const bool hud = rt_is_hud( depth, view );
 
@@ -85,7 +84,7 @@ void main( uint3 id : SV_DispatchThreadID )
 			float w = exp( -0.5f * dot( d, d ) );
 			const float ds = gt_depth.Load( int3( sp, 0 ) );
 			const float zs = rt_is_sky( ds ) ? 1e6f : rt_linear_z( ds, view );
-			const RtSurface ss = rt_surface( gt_position, gt_normal, int2( sp ), view );
+			const RtSurface ss = rt_surface( gt_position, int2( sp ) );
 			const float facing = saturate( dot( ss.n_view, s.n_view ) );
 			coplanar = coplanar && facing > 0.98f;
 			w *= saturate( 1.0f - abs( zs - z ) / ( 0.02f * z + 0.05f ) ) * pow( facing, 16.0f );

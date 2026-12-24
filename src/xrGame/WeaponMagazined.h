@@ -2,7 +2,7 @@
 
 #include "Weapon.h"
 #include "HudSound.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 
 #include <span>
 
@@ -60,6 +60,8 @@ protected:
     virtual void OnEmptyClick();
 
     virtual void OnAnimationEnd(u32 state);
+    void OnStateAct(u32 state) override;
+    bool Listens(u16 cmd) const override;
     virtual void OnStateSwitch(u32 S, u32 oldState);
 
     bool TryReload();

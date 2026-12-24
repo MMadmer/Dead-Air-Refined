@@ -8,22 +8,17 @@
 
 #pragma once
 
-#include "Common/object_interfaces.h"
-
 class CSE_Abstract;
 
-class CServerEntityWrapper : public ISerializable
+// The owner of a spawn point's entity.
+class CServerEntityWrapper
 {
 private:
     CSE_Abstract* m_object;
 
 public:
-    IC CServerEntityWrapper(CSE_Abstract* object = nullptr);
-    ~CServerEntityWrapper() override;
-    void save(IWriter& stream) override;
-    void load(IReader& stream) override;
-    void save_update(IWriter& stream);
-    void load_update(IReader& stream);
+    IC explicit CServerEntityWrapper(CSE_Abstract* object);
+    ~CServerEntityWrapper();
     IC CSE_Abstract& object() const;
 };
 

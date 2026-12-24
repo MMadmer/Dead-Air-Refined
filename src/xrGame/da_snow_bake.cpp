@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The level's snow fields at 1 m (docs/dead-air/WINTER.md), baked once per level load from the
-// collision mesh and level.details:
+// The level's snow fields at 1 m (docs/dead-air/WINTER.md), baked from the collision mesh and
+// level.details and kept in the store of cooked data (docs/dead-air/ASSETS.md):
 //   ground  - the terrain, hole-filled (roofs and decks do not count as ground);
 //   top     - the topmost non-passable surface, where snow lies (roofs and decks get snow, nothing
 //             under them); passable things - tree crowns, bushes, water, occluders - are skipped;
@@ -22,21 +22,29 @@
 #include "GamePersistent.h"
 #include "xrEngine/da_snow_field.h"
 #include "xrEngine/Environment.h"
+#include "xrAssets/Cooked.h"
+#include "xrAssets/Lane.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 
+#include <memory>
+#include <optional>
+#include <span>
+
 namespace
 {
 constexpr float none_y = -1e30f;
 constexpr u32 max_dim = 4096;     // texels per axis; the largest shipped level is 1.6 km
+// Rises with every change of what the bake makes of the same data and of how the store keeps it (cooked_snow).
+constexpr u32 snow_bake_version = 1;
 
 // ---- Data ---------------------------------------------------------------------------------------------
 
 // [snow_bake] of dead_air_x64_seasons.ltx (docs/dead-air/SEASON_DATA.md has every field); the defaults
 // below are the same values, so a missing file or line bakes the shipped level.
-struct SBakeParams
+struct SBakeNumbers
 {
     float texel = 1.f;
     float ground_band = 1.f;                  // ground_dy
@@ -67,6 +75,9 @@ struct SBakeParams
     float cover_eps = 0.01f;
     u32 lut_bins = 256;
     float rail_dilation = 8.f, wide_paved = 25.f;
+};
+struct SBakeParams : SBakeNumbers
+{
     xr_string road{"materials\\asphalt, materials\\gravel, materials\\concrete"};
     xr_string ballast{"materials\\gravel"};
     xr_string rail{"materials\\metal, materials\\metal_pipe"};
@@ -317,7 +328,7 @@ struct SGrid
 template <typename F>
 void parallel_rows(int nz, const F& fn)
 {
-    xr_parallel_for(TaskRange<size_t>(0, size_t(nz)), [&](const TaskRange<size_t>& r) {
+    xr_parallel_for("snow: bake", TaskRange<size_t>(0, size_t(nz)), [&](const TaskRange<size_t>& r) {
         for (size_t z = r.begin(); z != r.end(); ++z)
             fn(int(z));
     });
@@ -415,7 +426,7 @@ xr_vector<float> box_blur(const SGrid& g, const xr_vector<float>& src, int r)
             acc += s[std::min(x + r + 1, g.nx - 1)] - s[std::max(x - r, 0)];
         }
     });
-    xr_parallel_for(TaskRange<size_t>(0, size_t(g.nx)), [&](const TaskRange<size_t>& rng) {
+    xr_parallel_for("snow: bake", TaskRange<size_t>(0, size_t(g.nx)), [&](const TaskRange<size_t>& rng) {
         for (int x = int(rng.begin()); x != int(rng.end()); ++x)
         {
             double acc = 0.0;
@@ -807,53 +818,68 @@ void solve_class(const SClassSamples& c, float cover, float depth, float cap, SS
     S_out = hi;
     Mc_out = Mc;
 }
-} // namespace
+// ---- The bake -------------------------------------------------------------------------------------------
 
-void da_snow_bake_level()
+// All that a bake is made of, but level.details.
+struct SBakeSource
 {
-    // A new level: nothing of the old one's deformer memory survives.
-    da_snow_deform_reset();
+    const CDB::MODEL& model;
+    const CVoxelTerrain& terrain;
+    SBakeParams P;
+    xr_vector<u16> mtl; // the classes of the game's materials
+    SGrid g;
+    xr_vector<float> walk; // SSnowField::walk
+    std::span<const Fvector> trees; // the places of the tree visuals
+};
+// What a bake says of itself in the log.
+struct SBakeFigures
+{
+    u32 classes[da_snow_classes]{}; // the texels that receive snow
+    u32 small_objects{}, overhangs{}, solid_objects{};
+};
 
-    //  The world the renderer draws: a level of the game, or the level under the main menu.
-    IGame_Level* world = g_pWorld;
-    if (!world)
-        return;
-    CTimer timer;
-    timer.Start();
-
-    CObjectSpace& space = world->ObjectSpace;
-    const CDB::TRI* tris = space.GetStaticTris();
-    const Fvector* verts = space.GetStaticVerts();
-    const CDB::MODEL* model = space.GetStaticModel();
-    const CVoxelTerrain& terrain = world->Terrain;
-    if (!model || !tris || !verts || !(model->get_tris_count() || terrain.Exists()))
-        return;
-
-    // Underground and interior levels carry no level.details: no snow there. A level that stands on a voxel terrain
-    // is out in the open whatever it carries, and its terrain is the ground the slots would say.
-    SDetailSlots details;
-    const bool slots = details.open();
-    if (!slots)
-    {
-        details.close();
-        if (!terrain.Exists())
-        {
-            Msg("* [snow] %s: no level.details - no snow on this level", world->name().c_str());
-            return;
-        }
-    }
-
-    const SBakeParams P = read_params();
-    const xr_vector<u16> mtl = material_classes(P);
-    const auto mclass = [&](u32 idx) { return idx < mtl.size() ? mtl[idx] : u16(0); };
+SBakeSource bake_source(CObjectSpace& space, const CVoxelTerrain& terrain)
+{
+    SBakeSource source{.model = *space.GetStaticModel(), .terrain = terrain, .P = read_params()};
+    source.mtl = material_classes(source.P);
 
     const Fbox& bb = space.GetBoundingVolume();
-    SGrid g;
-    g.texel = P.texel;
+    SGrid& g = source.g;
+    g.texel = source.P.texel;
     g.x0 = std::floor(bb.vMin.x);
     g.z0 = std::floor(bb.vMin.z);
     g.nx = clampr(iCeil((bb.vMax.x - g.x0) / g.texel) + 1, 1, int(max_dim));
     g.nz = clampr(iCeil((bb.vMax.z - g.z0) / g.texel) + 1, 1, int(max_dim));
+
+    xr_vector<float>& walk = source.walk;
+    walk.assign(g.size(), -flt_max);
+    if (ai().get_level_graph())
+    {
+        const CLevelGraph& graph = ai().level_graph();
+        for (u32 v = 0, nv = graph.header().vertex_count(); v < nv; ++v)
+        {
+            const Fvector p = graph.vertex_position(v);
+            const int x = iFloor((p.x - g.x0) / g.texel), z = iFloor((p.z - g.z0) / g.texel);
+            if (x >= 0 && z >= 0 && x < g.nx && z < g.nz)
+                walk[g.at(x, z)] = std::max(walk[g.at(x, z)], p.y);
+        }
+    }
+    if (g_pGamePersistent)
+        source.trees = g_pGamePersistent->Environment().level_trees;
+    return source;
+}
+
+// The field without its place and `walk`, which are the source's. Without `slots` the voxel terrain says the ground.
+SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBakeFigures& figures)
+{
+    const CDB::MODEL* model = &source.model;
+    const CDB::TRI* tris = model->get_tris();
+    const Fvector* verts = model->get_verts();
+    const CVoxelTerrain& terrain = source.terrain;
+    const SBakeParams& P = source.P;
+    const SGrid& g = source.g;
+    const xr_vector<float>& walk = source.walk;
+    const auto mclass = [&](u32 idx) { return idx < source.mtl.size() ? source.mtl[idx] : u16(0); };
     const size_t n = g.size();
 
     // ---- Collision raster: top, walls, crowns, water sheets --------------------------------------------
@@ -991,7 +1017,7 @@ void da_snow_bake_level()
             {
                 const size_t i = g.at(x, z);
                 float lo, hi;
-                if (slots ? !details.span(g.cx(x), g.cz(z), lo, hi) : !terrain.Height(g.cx(x), g.cz(z), lo))
+                if (slots ? !slots->span(g.cx(x), g.cz(z), lo, hi) : !terrain.Height(g.cx(x), g.cz(z), lo))
                     continue;
                 if (!slots)
                     hi = lo;
@@ -1001,7 +1027,6 @@ void da_snow_bake_level()
                 // 2 m slot. A roof or a pit takes the span's middle.
                 g0[i] = (top[i] > none_y && top[i] >= lo - 0.5f && top[i] <= hi + 0.5f) ? top[i] : 0.5f * (lo + hi);
             }
-        details.close();
         xr_vector<float> filled = g0;
         fill_holes(g.nx, g.nz, filled, g0_ok);
         for (size_t i = 0; i < n; ++i)
@@ -1010,20 +1035,6 @@ void da_snow_bake_level()
                 ground[i] = g0[i];
             else
                 ground[i] = (top[i] > none_y && _abs(top[i] - filled[i]) < 1.5f) ? top[i] : filled[i];
-        }
-    }
-
-    // The highest node of the level's AI in each texel: the surfaces it walks on.
-    xr_vector<float> walk(n, -flt_max);
-    if (ai().get_level_graph())
-    {
-        const CLevelGraph& graph = ai().level_graph();
-        for (u32 v = 0, nv = graph.header().vertex_count(); v < nv; ++v)
-        {
-            const Fvector p = graph.vertex_position(v);
-            const int x = iFloor((p.x - g.x0) / g.texel), z = iFloor((p.z - g.z0) / g.texel);
-            if (x >= 0 && z >= 0 && x < g.nx && z < g.nz)
-                walk[g.at(x, z)] = std::max(walk[g.at(x, z)], p.y);
         }
     }
 
@@ -1051,14 +1062,12 @@ void da_snow_bake_level()
         };
         pass(ground, ero, true);
         pass(ero, open, false);
-        u32 dropped = 0;
         for (size_t i = 0; i < n; ++i)
             if (ground[i] - open[i] > 0.25f && !da_snow_walkable(ground[i], walk[i]))
             {
                 ground[i] = open[i];
-                ++dropped;
+                ++figures.small_objects;
             }
-        Msg("* [snow] ground: %u texels of small objects off the terrain", dropped);
     }
 
     // ---- Masks -----------------------------------------------------------------------------------------
@@ -1078,11 +1087,10 @@ void da_snow_bake_level()
     for (size_t i = 0; i < n; ++i)
         if (crown[i] > none_y && crown[i] - ground[i] >= P.canopy_height)
             canopy[i] = 1.f;
-    if (g_pGamePersistent)
     {
         const int r = std::max(iCeil(P.tree_disc_radius / g.texel), 1);
         const float r2 = _sqr(P.tree_disc_radius / g.texel);
-        for (const Fvector& t : g_pGamePersistent->Environment().level_trees)
+        for (const Fvector& t : source.trees)
         {
             const int cx = iFloor(g.fx(t.x) + 0.5f), cz = iFloor(g.fz(t.z) + 0.5f);
             for (int dz = -r; dz <= r; ++dz)
@@ -1258,7 +1266,6 @@ void da_snow_bake_level()
     // ---- Classes: road over drift over trees over open; water carries none ----------------------------
     constexpr u8 cls_none = 255;
     xr_vector<u8> cls(n, da_snow_open);
-    u32 cls_count[da_snow_classes]{};
     for (size_t i = 0; i < n; ++i)
     {
         if (is_water[i])
@@ -1273,14 +1280,10 @@ void da_snow_bake_level()
                 cls[i] = da_snow_trees;
         }
         if (cls[i] != cls_none && recv[i])
-            ++cls_count[cls[i]];
+            ++figures.classes[cls[i]];
     }
 
     SSnowField field;
-    field.dim_x = u32(g.nx);
-    field.dim_z = u32(g.nz);
-    field.origin.set(g.x0, g.z0);
-    field.texel = g.texel;
     field.ground = ground;
     field.top.resize(n);
     field.solid.resize(n);
@@ -1289,7 +1292,6 @@ void da_snow_bake_level()
         field.solid[i] = top[i] > none_y ? 1 : 0;
         field.top[i] = top[i] > none_y ? top[i] : ground[i];
     }
-    field.walk = std::move(walk);
     // A cover's kind, along a ray down from over its top: the top entered, the next solid face met either leaves the
     // solid (faces down) or is a floor (faces up). A slab left well over the ground under it (a roof's or a deck's
     // underside, a ceiling) or a floor more than 1.2 m under a roof of one sheet with nothing between is an overhang;
@@ -1366,8 +1368,8 @@ void da_snow_bake_level()
                 for (int dx = -1; dx <= 1 && !walked; ++dx)
                 {
                     const int sx = x + dx, sz = z + dz;
-                    walked = sx >= 0 && sz >= 0 && sx < g.nx && sz < g.nz && da_snow_walkable(tm, field.walk[g.at(sx, sz)]) &&
-                        da_snow_deck_node(field.walk[g.at(sx, sz)], field.ground[g.at(sx, sz)]);
+                    walked = sx >= 0 && sz >= 0 && sx < g.nx && sz < g.nz && da_snow_walkable(tm, walk[g.at(sx, sz)]) &&
+                        da_snow_deck_node(walk[g.at(sx, sz)], field.ground[g.at(sx, sz)]);
                 }
             if (walked)
                 continue;
@@ -1428,11 +1430,10 @@ void da_snow_bake_level()
             field.shelter[g.at(x, z)] = all ? 255 : 0;
         }
     });
+    for (const u8 c : field.cover)
     {
-        u32 kinds[3]{};
-        for (const u8 c : field.cover)
-            ++kinds[std::min<u32>(c, 2u)];
-        Msg("* [snow] covers: %u texels of overhangs, %u of solid objects", kinds[2], kinds[1]);
+        figures.overhangs += c == 2 ? 1u : 0u;
+        figures.solid_objects += c == 1 ? 1u : 0u;
     }
 
     // Soft weights: one-hot classes over the class_blur neighbourhood, normalised; water stays at zero.
@@ -1575,7 +1576,7 @@ void da_snow_bake_level()
     const SSnowTargets& targets = da_snow_targets();
     field.lut_S.assign(365, Fvector4().set(0.f, 0.f, 0.f, 0.f));
     field.lut_Mc.assign(365, Fvector4().set(0.f, 0.f, 0.f, 0.f));
-    xr_parallel_for(TaskRange<size_t>(0, 365, 8), [&](const TaskRange<size_t>& r) {
+    xr_parallel_for("snow: bake", TaskRange<size_t>(0, 365, 8), [&](const TaskRange<size_t>& r) {
         SSolveScratch scratch;
         for (int day = int(r.begin()); day != int(r.end()); ++day)
         {
@@ -1587,12 +1588,105 @@ void da_snow_bake_level()
             field.lut_Mc[day].set(Mc[0], Mc[1], Mc[2], Mc[3]);
         }
     });
+    return field;
+}
 
-    const u32 receivers = cls_count[0] + cls_count[1] + cls_count[2] + cls_count[3];
+// ---- The store of cooked data ----------------------------------------------------------------------------
+
+Assets::Recipe snow_recipe(const SBakeSource& source)
+{
+    Assets::Recipe recipe("snow", snow_bake_version);
+    const auto add_all = [&recipe](const auto& values) {
+        recipe.add_bytes(std::data(values), std::size(values) * sizeof(*std::data(values)));
+    };
+    const SBakeNumbers& numbers = source.P;
+    recipe.add_bytes(&numbers, sizeof(numbers));
+    add_all(source.mtl);
+    for (const float corner : {source.g.x0, source.g.z0})
+        recipe.add(corner);
+    for (const int side : {source.g.nx, source.g.nz})
+        recipe.add(side);
+    add_all(std::span(source.model.get_tris(), source.model.get_tris_count()));
+    add_all(std::span(source.model.get_verts(), source.model.get_verts_count()));
+    string_path details;
+    FS.update_path(details, "$level$", "level.details");
+    recipe.add_file(details);
+    add_all(source.walk);
+    add_all(source.trees);
+    const SSnowTargets& targets = da_snow_targets();
+    recipe.add(targets.cap);
+    for (u32 c = 0; c < da_snow_classes; ++c)
+        for (int day = 0; day < 365; ++day)
+        {
+            recipe.add(targets.cover_at(c, float(day)));
+            recipe.add(targets.depth_at(c, float(day)));
+        }
+    return recipe;
+}
+
+// The parts of a piece after the figures.
+void cooked_snow(auto& field, const auto& part)
+{
+    part(field.ground);
+    part(field.top);
+    part(field.solid);
+    part(field.cover);
+    part(field.shelter);
+    part(field.weights);
+    part(field.factors);
+    part(field.lut_S);
+    part(field.lut_Mc);
+}
+
+bool take_cooked_snow(const Assets::Recipe& recipe, SSnowField& field, SBakeFigures& figures)
+{
+    const Assets::Cooked piece = Assets::cooked().find(recipe);
+    const SBakeFigures* known = piece.one<SBakeFigures>(0);
+    if (!known)
+        return false;
+    figures = *known;
+    size_t index = 0;
+    cooked_snow(field, [&](auto& values) {
+        const auto from = piece.all<typename std::remove_reference_t<decltype(values)>::value_type>(++index);
+        values.assign(from.begin(), from.end());
+    });
+    return true;
+}
+
+// The field of the level is written into the store beside the game, unless the level ends before.
+class KeepSnow final : public Assets::Work
+{
+public:
+    KeepSnow(const Assets::Recipe& recipe, const SBakeFigures& figures)
+        : m_recipe(recipe), m_figures(figures), m_stamp(da_snow_field_stamp())
+    {
+    }
+    void load() override
+    {
+        if (!da_snow_field_read_begin(m_stamp))
+            return;
+        xr_vector<Platform::Bytes> parts{Platform::bytes_of(&m_figures, sizeof(m_figures))};
+        cooked_snow(*da_snow_field(), [&](const auto& values) { parts.push_back(Platform::bytes_of(values)); });
+        Assets::cooked().keep(m_recipe, parts);
+        da_snow_field_read_end();
+    }
+
+private:
+    Assets::Recipe m_recipe;
+    SBakeFigures m_figures;
+    u32 m_stamp;
+};
+
+void report_snow(pcstr level, const SSnowField& field, const SBakeFigures& figures, float ms, bool cooked)
+{
+    Msg("* [snow] ground: %u texels of small objects off the terrain", figures.small_objects);
+    Msg("* [snow] covers: %u texels of overhangs, %u of solid objects", figures.overhangs, figures.solid_objects);
+    const u32* classes = figures.classes;
+    const u32 receivers = classes[0] + classes[1] + classes[2] + classes[3];
     const float inv_r = receivers ? 1.f / float(receivers) : 0.f;
-    Msg("* [snow] %s: %d x %d texels of %.1f m, classes open %.3f trees %.3f road %.3f drift %.3f, %.0f ms",
-        world->name().c_str(), g.nx, g.nz, g.texel, cls_count[0] * inv_r, cls_count[1] * inv_r, cls_count[2] * inv_r,
-        cls_count[3] * inv_r, timer.GetElapsed_sec() * 1000.f);
+    Msg("* [snow] %s: %u x %u texels of %.1f m, classes open %.3f trees %.3f road %.3f drift %.3f, %.0f ms%s", level,
+        field.dim_x, field.dim_z, field.texel, classes[0] * inv_r, classes[1] * inv_r, classes[2] * inv_r,
+        classes[3] * inv_r, ms, cooked ? " out of the store" : "");
     static constexpr pcstr months[12] = {"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"};
     for (int m = 0; m < 12; ++m)
     {
@@ -1604,6 +1698,64 @@ void da_snow_bake_level()
             Msg("* [snow]   15 %s: S %.3f %.3f %.3f %.3f, Mc %.3f %.3f %.3f %.3f", months[m], S.x, S.y, S.z, S.w, Mc.x,
                 Mc.y, Mc.z, Mc.w);
     }
+}
+} // namespace
 
+void da_snow_bake_level()
+{
+    // A new level: nothing of the old one's deformer memory survives.
+    da_snow_deform_reset();
+
+    //  The world the renderer draws: a level of the game, or the level under the main menu.
+    IGame_Level* world = g_pWorld;
+    if (!world)
+        return;
+    CTimer timer;
+    timer.Start();
+
+    CObjectSpace& space = world->ObjectSpace;
+    const CDB::MODEL* model = space.GetStaticModel();
+    const CVoxelTerrain& terrain = world->Terrain;
+    if (!model || !model->get_tris() || !model->get_verts() || !(model->get_tris_count() || terrain.Exists()))
+        return;
+
+    // Underground and interior levels carry no level.details: no snow there. A level that stands on a voxel terrain
+    // is out in the open whatever it carries, and its terrain is the ground the slots would say.
+    const auto no_snow = [world] { Msg("* [snow] %s: no level.details - no snow on this level", world->name().c_str()); };
+    if (!terrain.Exists() && !FS.exist("$level$", "level.details"))
+    {
+        no_snow();
+        return;
+    }
+
+    SBakeSource source = bake_source(space, terrain);
+    SSnowField field;
+    SBakeFigures figures;
+    // (A voxel terrain is as the save dug it: a bake of it is seldom asked for twice.)
+    std::optional<Assets::Recipe> recipe;
+    if (!terrain.Exists())
+        recipe = snow_recipe(source);
+    const bool cooked = recipe && take_cooked_snow(*recipe, field, figures);
+    if (!cooked)
+    {
+        SDetailSlots details;
+        const bool slots = details.open();
+        if (slots || terrain.Exists())
+            field = bake_snow(source, slots ? &details : nullptr, figures);
+        details.close();
+        if (field.ground.empty())
+        {
+            no_snow();
+            return;
+        }
+    }
+    field.dim_x = u32(source.g.nx);
+    field.dim_z = u32(source.g.nz);
+    field.origin.set(source.g.x0, source.g.z0);
+    field.texel = source.g.texel;
+    field.walk = std::move(source.walk);
+    report_snow(world->name().c_str(), field, figures, timer.GetElapsed_sec() * 1000.f, cooked);
     da_snow_field_set(std::move(field));
+    if (recipe && !cooked && da_snow_field())
+        Assets::lane().add(std::make_unique<KeepSnow>(*recipe, figures), {.priority = Assets::Priority::Derived, .of_level = true});
 }

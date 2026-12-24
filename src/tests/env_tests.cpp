@@ -1,14 +1,20 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The weather: the mix of two cycles, sources of wind, the air under a roof and the water are held to their goldens; the sky
+// waits for its pictures.
+
 #include "xrEngine/stdafx.h"
 
 #include "Include/xrRender/EnvironmentRender.h"
 #include "Include/xrRender/LensFlareRender.h"
 #include "Include/xrRender/RenderFactory.h"
-#include "Include/xrRender/ThunderboltDescRender.h"
 #include "Include/xrRender/ThunderboltRender.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/LightAnimLibrary.h"
+#include "xrEngine/env/Lightning.h"
+#include "xrEngine/env/SunLight.h"
 
 #include "check.h"
 
@@ -53,7 +59,6 @@ struct NoRenderFactory final : IRenderFactory
     NO_CLASS(LensFlareRender)
     NO_CLASS(ImGuiRender)
     NO_CLASS(ThunderboltRender)
-    NO_CLASS(ThunderboltDescRender)
     NO_CLASS(FlareRender)
 };
 #undef NO_CLASS
@@ -136,6 +141,8 @@ struct Weather
         keys.push_back(key("06:30:00", 6.5f, base + 1.f));
         keys.push_back(key("13:00:00", 13.f, base + 3.f));
         keys.push_back(key("21:00:00", 21.f, base + 2.f));
+        for (CEnvDescriptor* drawn : keys)
+            drawn->sky_time = drawn->exec_time_loaded;
     }
 };
 } // namespace
@@ -183,6 +190,177 @@ TEST(env, weather_mix)
     tests::golden("env/weather_mix.txt", text);
 }
 
+namespace
+{
+// A storm that comes from the west at 100 m/s: half an hour of the game's clock, its tracks in each of their forms.
+void write_storm(CInifile& config)
+{
+    config.w_string("timeline", "length", "00:30:00");
+    config.w_string("timeline", "from", "270");
+    config.w_string("timeline", "speed", "100");
+    config.w_string("phases", "blow", "00:20:00");
+    config.w_string("phases", "approach", "00:00:00");
+    config.w_string("phases", "decay", "00:25:00");
+    config.w_string("track_wind", "approach", "0, 12");
+    config.w_string("track_wind", "blow", "20");
+    config.w_string("track_wind", "decay", "20, 5, 0");
+    config.w_string("track_clouds", "approach", "0:0, 0.5:1");
+    config.w_string("track_rain", "blow", "0.9");
+    config.w_string("track_dose", "blow", "3");
+    config.w_string("track_dose", "nowhere", "7");
+}
+} // namespace
+
+// A timeline is read whatever the order of its phases is, holds, spreads and places the values of its tracks, and comes to
+// a place down its way so much later.
+TEST(env, timeline)
+{
+    Weather w;
+    CInifile config(static_cast<pcstr>(nullptr), false, false, false);
+    write_storm(config);
+    env::Timeline storm;
+    CHECK(!storm);
+    storm.Load(config, w.env->weather, "storm", 0.f);
+    CHECK(bool(storm));
+    CHECK_NEAR(storm.Length(), 1800.f, 1e-3f);
+
+    CHECK(!storm.At(-1.f));
+    CHECK(storm.At(0.f) && storm.At(0.f)->name == "approach");
+    CHECK(storm.At(1199.f) && storm.At(1199.f)->name == "approach");
+    CHECK(storm.At(1200.f) && storm.At(1200.f)->name == "blow");
+    CHECK(storm.At(1799.f) && storm.At(1799.f)->name == "decay");
+    CHECK(!storm.At(1800.f));
+    CHECK(storm.Find("blow") && storm.Find("blow")->end == 1500.f);
+    CHECK(!storm.Find("nowhere"));
+
+    const struct
+    {
+        float time, wind, clouds, rain, dose;
+    } moments[] = {{-60.f, 0.f, 0.f, 0.f, 0.f}, {300.f, 3.f, 0.5f, 0.f, 0.f}, {600.f, 6.f, 1.f, 0.f, 0.f}, {1100.f, 11.f, 1.f, 0.f, 0.f},
+        {1200.f, 20.f, 0.f, 0.9f, 3.f}, {1400.f, 20.f, 0.f, 0.9f, 3.f}, {1575.f, 12.5f, 0.f, 0.f, 0.f}, {1650.f, 5.f, 0.f, 0.f, 0.f},
+        {3600.f, 0.f, 0.f, 0.f, 0.f}};
+    for (const auto& at : moments)
+    {
+        CHECK_NEAR(storm.Value(env::Timeline::wind, at.time), at.wind, 1e-3f, "at %.0f", at.time);
+        CHECK_NEAR(storm.Value("wind", at.time), at.wind, 1e-3f, "at %.0f", at.time);
+        CHECK_NEAR(storm.Value(env::Timeline::clouds, at.time), at.clouds, 1e-3f, "at %.0f", at.time);
+        CHECK_NEAR(storm.Value(env::Timeline::rain, at.time), at.rain, 1e-3f, "at %.0f", at.time);
+        CHECK_NEAR(storm.Value("dose", at.time), at.dose, 1e-3f, "at %.0f", at.time);
+    }
+    CHECK(storm.Value(env::Timeline::haze, 1300.f) == 0.f);
+    CHECK(storm.Value("fear", 1300.f) == 0.f);
+
+    CHECK_NEAR(storm.Way().x, 1.f, 1e-4f);
+    CHECK_NEAR(storm.Delay({300.f, 5.f, 900.f}), 3.f, 1e-3f);
+
+    // What the editor's window writes is what was read.
+    CInifile written(static_cast<pcstr>(nullptr), false, false, false);
+    storm.Save(written);
+    env::Timeline again;
+    again.Load(written, w.env->weather, "storm", 0.f);
+    CHECK(again.Length() == storm.Length() && again.Delay({300.f, 5.f, 900.f}) == storm.Delay({300.f, 5.f, 900.f}));
+    CHECK(again.Value("wind", 1575.f) == storm.Value("wind", 1575.f) && again.Value("dose", 1300.f) == storm.Value("dose", 1300.f));
+}
+
+// An effect of a timeline alone goes over the cycle: the sky's keys stay the cycle's, a cycle set meanwhile takes over
+// under it, it ends by itself, and one that a loaded game goes on with stands where it stood.
+TEST(env, timeline_over_a_cycle)
+{
+    Weather w;
+    CEnvironment& env = *w.env;
+    env::Weather& weather = env.weather;
+    CInifile config(static_cast<pcstr>(nullptr), false, false, false);
+    write_storm(config);
+    weather.effects["storm_from_the_west"].timeline.Load(config, weather, "storm_from_the_west", 0.f);
+    Device.vCameraPosition.set(0.f, 0.f, 0.f);
+
+    float clock = 10.f * 3600.f;
+    const auto step = [&](float seconds)
+    {
+        clock += seconds;
+        weather.SetClock(clock, 10.f);
+        env.Mix();
+    };
+    step(0.f);
+    CHECK(weather.now.front.wind_ms == 0.f && !weather.Storm());
+
+    CHECK(weather.PlayEffect("storm_from_the_west"));
+    CHECK(!weather.PlayEffect("storm_from_the_west"));
+    CHECK(weather.EffectPlays() && !weather.EffectRules() && weather.Storm());
+    CHECK(weather.Name() == "storm_from_the_west" && weather.CycleName() == "day");
+    CHECK_NEAR(weather.EffectTimeLeft(), 1900.f, 0.1f);
+    CHECK_NEAR(weather.StormTime(Device.vCameraPosition), -50.f, 0.1f);
+
+    // It comes from the west: the deck closes there first.
+    step(350.f);
+    CHECK_NEAR(weather.StormTime(Device.vCameraPosition), 300.f, 0.1f);
+    const env::FrontFrame& front = weather.now.front;
+    CHECK_NEAR(front.wind_ms, 3.f, 0.01f);
+    CHECK_NEAR(front.way.x, 1.f, 1e-4f);
+    const float deck[] = {1.f, 0.8333f, 0.1667f, 0.f};
+    for (size_t i = 0; i < front.clouds.size(); ++i)
+        CHECK_NEAR(front.clouds[i], deck[i], 1e-3f, "place %u of the front", u32(i));
+    CHECK(weather.pair[0]->exec_time == 6.5f * 3600.f && weather.pair[1]->exec_time == 13.f * 3600.f);
+    CHECK(weather.now.rain_density < 0.5f);
+
+    step(1000.f);
+    CHECK_NEAR(front.wind_ms, 20.f, 0.01f);
+    CHECK(weather.now.rain_density == 0.9f && weather.now.wetness >= 0.9f);
+
+    weather.SetCycle("storm");
+    CHECK(weather.EffectPlays() && weather.Name() == "storm_from_the_west" && weather.CycleName() == "storm");
+
+    const float left = weather.EffectTimeLeft(), wind = front.wind_ms;
+    weather.StopEffect();
+    CHECK(!weather.EffectPlays() && weather.Name() == "storm");
+    step(0.f);
+    CHECK(front.wind_ms == 0.f);
+    CHECK(weather.PlayEffectFrom("storm_from_the_west", left));
+    step(0.f);
+    CHECK_NEAR(front.wind_ms, wind, 1e-3f);
+
+    for (int i = 0; i < 40; ++i)
+        step(20.f);
+    CHECK(!weather.EffectPlays() && weather.Name() == "storm" && front.wind_ms == 0.f);
+}
+
+// The phases of an effect that has a sky of its own change nothing of what its keys say.
+TEST(env, phases_change_no_weather)
+{
+    const auto run = [](bool phases)
+    {
+        Weather w;
+        env::Weather& weather = w.env->weather;
+        auto& keys = weather.effects["blowout"];
+        for (const float minutes : {0.f, 0.f, 10.f, 20.f})
+            keys.push_back(Weather::key("sky", minutes / 60.f, 4.f + 0.1f * minutes));
+        keys.push_back(Weather::key("sky", 24.f, 1.f));
+        if (phases)
+        {
+            CInifile config(static_cast<pcstr>(nullptr), false, false, false);
+            config.w_string("phases", "approach", "00:00:00");
+            config.w_string("phases", "impact", "00:07:00");
+            keys.timeline.Load(config, weather, "blowout", 1200.f);
+        }
+        std::string text;
+        float clock = 10.f * 3600.f;
+        weather.SetClock(clock, 10.f);
+        w.env->Mix();
+        weather.PlayEffect("blowout");
+        for (int i = 0; i < 70; ++i, clock += 20.f)
+        {
+            weather.SetClock(clock, 10.f);
+            w.env->Mix();
+            const CEnvDescriptorMixer& e = weather.now;
+            print(text, "%s %.1f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f\n", weather.Name().c_str(), weather.EffectTimeLeft(), e.sky_color.y,
+                e.fog_color.y, e.fog_distance, e.rain_density, e.wetness, e.wind_velocity, e.bolt_period, e.sun_color.y);
+        }
+        CHECK(!weather.EffectPlays());
+        return text;
+    };
+    CHECK(run(false) == run(true));
+}
+
 // The sky's pictures: the next ones are announced shortly before their hour, and while new ones are on their way the sky
 // stands where it stood.
 TEST(env, sky_waits_for_its_pictures)
@@ -211,6 +389,75 @@ TEST(env, sky_waits_for_its_pictures)
     Render::loaded = true;
     env.Mix();
     CHECK(env.sky.Weight() == env.weather.now.weight);
+}
+
+// What a cycle's sky was painted for goes with its key: an effect goes into its own skies and out of them over a copy of the
+// cycle's, and only its own are no hour's.
+TEST(env, the_hour_a_sky_was_painted_for)
+{
+    Weather w;
+    env::Weather& weather = w.env->weather;
+    auto& effect = weather.effects["blowout"];
+    for (const float minutes : {0.f, 0.f, 10.f, 20.f})
+        effect.push_back(Weather::key("sky", minutes / 60.f, 4.f));
+    effect.push_back(Weather::key("sky", 24.f, 1.f));
+
+    float clock = 10.f * 3600.f;
+    weather.SetClock(clock, 10.f);
+    w.env->Mix();
+    CHECK(weather.pair[0]->sky_time == 6.5f * 3600.f && weather.pair[1]->sky_time == 13.f * 3600.f);
+    CHECK(weather.PlayEffect("blowout"));
+    bool own = false;
+    for (int i = 0; i < 70; ++i, clock += 20.f)
+    {
+        weather.SetClock(clock, 10.f);
+        w.env->Mix();
+        for (const CEnvDescriptor* key : weather.pair)
+        {
+            const bool of_effect = key->sky_texture_name == shared_str("sky");
+            own |= of_effect;
+            CHECK(of_effect == (key->sky_time < 0.f), "at %d", i);
+        }
+    }
+    CHECK(own && !weather.EffectPlays());
+}
+
+// The day the cycles were drawn for, and what the air takes of a sun's light on it.
+TEST(env, painted_sun)
+{
+    const auto height = [](float hour) { return rad2deg(da_sky_painted_height(hour * 3600.f).value_or(-PI)); };
+    CHECK(!da_sky_painted_height(-1.f) && !da_sky_painted_height(4.f * 3600.f) && !da_sky_painted_height(22.f * 3600.f));
+    CHECK_NEAR(height(6.25f), -0.83f, 0.1f);
+    CHECK_NEAR(height(19.92f), -0.83f, 0.1f);
+    CHECK_NEAR(height(13.085f), 47.56f, 0.01f);
+    CHECK_NEAR(height(9.f), height(17.17f), 0.1f);
+
+    // The stock sun is highest on its summer day soon after two, and its light is out a degree over the horizon.
+    const SDaSun noon = env::stock_sun(14.1f * 3600.f, 0.f);
+    CHECK(noon.elevation > deg2rad(60.f) && noon.elevation < deg2rad(64.f));
+    CHECK(env::held_over_horizon(noon).second == 1.f);
+    const auto [low, light] = env::held_over_horizon({1.f, deg2rad(-10.f)});
+    CHECK_NEAR(std::asin(-low.y), deg2rad(1.f), 1e-4f);
+    CHECK(light == 0.f);
+
+    const Fvector3 written{0.8f, 0.7f, 0.6f};
+    const auto brightness = [](const Fvector3& color) { return 0.2126f * color.x + 0.7152f * color.y + 0.0722f * color.z; };
+    const Fvector3 none = env::through_air(written, std::nullopt, 0.1f);
+    CHECK(none.x == written.x && none.y == written.y && none.z == written.z);
+    const float painted = deg2rad(48.f);
+    const Fvector3 same = env::through_air(written, painted, painted);
+    CHECK_NEAR(same.z, written.z, 1e-5f);
+    float blue = 1.f;
+    for (const float degrees : {48.f, 30.f, 15.f, 8.f})
+    {
+        const Fvector3 seen = env::through_air(written, painted, deg2rad(degrees));
+        CHECK_NEAR(brightness(seen), brightness(written), 1e-4f, "%.0f degrees", degrees);
+        CHECK(seen.z / seen.x <= blue, "%.0f degrees", degrees);
+        blue = seen.z / seen.x;
+    }
+    CHECK(blue < 0.6f);
+    const Fvector3 dark = env::through_air({0.f, 0.f, 0.f}, painted, 0.f);
+    CHECK(dark.x == 0.f && dark.y == 0.f && dark.z == 0.f);
 }
 
 // The wind, its sources and the water it moves over two minutes of a pinned seed.
@@ -675,4 +922,78 @@ TEST(env_bench, local_sources)
                " stir %.0f ns, air %.0f ns, whether an effect is reached %.0f ns\n",
             count, hold * 1000. / frames, pack * 1000. / frames, sky * 1000. / frames, push, stir, air, reaches);
     }
+}
+
+// A storm of discharges: each is whole and sound, its light is the authored curve's over its life, its channel goes from
+// the cloud where it is seen to the ground, its thunder comes at the pace of sound - and the same dice give the same storm.
+TEST(env, discharges)
+{
+    CLAItem curve;
+    curve.Bake(15.f, 50, {{0, 0u}, {27, 0xffffffffu}, {31, 0u}, {42, 0xffffffffu}, {48, 0xffffffffu}, {49, 0u}});
+    env::Storm storm;
+    storm.eye.set(100.f, 12.f, -40.f);
+    storm.far_plane = 450.f;
+    storm.heading = 1.f;
+    storm.altitude.set(deg2rad(20.f), deg2rad(60.f));
+    storm.tilt = deg2rad(17.f);
+    const env::GroundRay flat = [](const Fvector& from, const Fvector& dir, float& range)
+    {
+        if (dir.y > -EPS_L)
+            return false;
+        range = from.y / -dir.y;
+        return true;
+    };
+
+    RandomStream dice(7), again(7);
+    u32 hidden = 0;
+    for (u32 i = 0; i < 400; ++i)
+    {
+        const env::Discharge now = env::RollDischarge(dice, storm, curve, flat);
+        const env::Discharge twin = env::RollDischarge(again, storm, curve, flat);
+        CHECK(now.hidden == twin.hidden && now.life == twin.life && now.direction.similar(twin.direction) && now.ground.similar(twin.ground));
+        CHECK(now.life > 0.f && now.stroke_count >= 2 && now.stroke_count <= env::Discharge::max_strokes);
+        CHECK_NEAR(now.direction.magnitude(), 1.f, 1e-4f, "of discharge %u", i);
+        Fvector to_top;
+        to_top.sub(now.deck[0], storm.eye).normalize();
+        CHECK_NEAR(to_top.dotproduct(now.direction), 1.f, 1e-4f, "the deck of discharge %u", i);
+
+        CHECK(now.thunder_count == (now.hidden ? 1u : 3u));
+        CHECK(now.thunder[0].delay == 0.f);
+        for (u32 k = 1; k < now.thunder_count; ++k)
+            CHECK(now.thunder[k].delay > now.thunder[k - 1].delay && now.thunder[k].volume < now.thunder[k - 1].volume);
+
+        if (now.hidden)
+        {
+            ++hidden;
+            for (float share = 0.f; share <= 1.f; share += 0.01f)
+                CHECK(now.Light(share) >= 0.f && now.Light(share) <= 1.f);
+            CHECK(now.branch_count == 0);
+            continue;
+        }
+
+        float authored = 0.f, light = 0.f, peak = 0.f;
+        for (u32 k = 0; k < 640; ++k)
+        {
+            const float share = (float(k) + 0.5f) / 640.f;
+            const float color = float(color_get_G(curve.CalculateShare(share))) / 255.f;
+            const float of_discharge = color * now.Light(share);
+            CHECK(of_discharge >= 0.f);
+            authored += color;
+            light += of_discharge;
+            peak = std::max(peak, of_discharge);
+        }
+        CHECK_NEAR(light / authored, 1.f, 0.1f, "the light of discharge %u", i);
+        CHECK(peak < 1.8f);
+
+        CHECK(now.grounded);
+        CHECK_NEAR(now.ground.y, 0.f, 0.01f, "under discharge %u", i);
+        CHECK(now.channel[0].pos.distance_to(now.deck[0]) < 1.f);
+        CHECK(now.channel[env::Discharge::trunk_vertices - 1].pos.distance_to(now.ground) < 0.1f);
+        for (u32 k = 1; k < env::Discharge::trunk_vertices; ++k)
+            CHECK(_valid(now.channel[k].pos) && now.channel[k].way > now.channel[k - 1].way);
+        CHECK(now.branch_count >= 2 && now.branch_count <= env::Discharge::max_branches);
+        CHECK(now.Reach(0.f) < 0.01f || now.strokes[0].at == 0.f);
+        CHECK_NEAR(now.Reach(1.f), 1.f, 1e-6f, "of discharge %u", i);
+    }
+    CHECK(hidden > 120 && hidden < 200);
 }

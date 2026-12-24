@@ -72,5 +72,5 @@ private:
     void show();
     void put_on();
     void take_off();
-    void changed();
+    void changed(float moment); // the motion goes on from that moment
 };

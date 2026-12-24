@@ -1999,8 +1999,3 @@ void CPHSimpleCharacter::Collide()
     }
 }
 void CPHSimpleCharacter::OnStartCollidePhase() { injuriousMaterialIDX = GAMEMTL_NONE_IDX; }
-void CPHSimpleCharacter::NetRelcase(IPhysicsShellHolder* O)
-{
-    inherited::NetRelcase(O);
-    m_elevator_state.NetRelcase(O);
-}

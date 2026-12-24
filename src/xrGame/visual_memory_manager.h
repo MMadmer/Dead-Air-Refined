@@ -55,8 +55,8 @@ private:
     NOT_YET_VISIBLES m_not_yet_visible_objects;
 
     // next allowed full visibility recalculation per dead object id; transient throttle
-    // state only - never saved, erased with the object (see add_visible_object)
-    xr_flat_hash_map<u16, u32> m_dead_object_check_times;
+    // state only - never saved, forgotten with the object (see add_visible_object)
+    xr_flat_hash_map<ObjectHandle, u32> m_dead_object_check_times;
 
 private:
     DELAYED_VISIBLE_OBJECTS m_delayed_objects;
@@ -103,7 +103,8 @@ public:
     virtual void reload(LPCSTR section);
     virtual void update(float time_delta);
     void remove(const MemorySpace::CVisibleObject* visible_object);
-    void remove_links(IGameObject* object);
+    // Takes out what was about objects that are gone.
+    void forget_lost();
 
 public:
     bool visible(const CGameObject* game_object, float time_delta);

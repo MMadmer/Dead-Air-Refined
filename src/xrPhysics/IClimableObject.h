@@ -1,10 +1,13 @@
 #pragma once
 
-class IPhysicsShellHolder;
 class CPHCharacter;
+class CElevatorState;
 
 class XR_NOVTABLE IClimableObject
 {
+    friend class CElevatorState;
+    CElevatorState* m_climbers{}; // those who have it for their ladder; none of them has it any more once it is gone
+
 public:
     virtual float DDAxis(Fvector& dir) const = 0;
     virtual float DDSide(Fvector& dir) const = 0;
@@ -22,10 +25,6 @@ public:
     virtual bool InTouch(CPHCharacter* actor) const = 0;
     virtual u16 Material() const = 0;
 
-    virtual IPhysicsShellHolder* cast_IPhysicsShellHolder() = 0;
-
 protected:
     virtual ~IClimableObject() = 0;
 };
-
-inline IClimableObject::~IClimableObject() = default;

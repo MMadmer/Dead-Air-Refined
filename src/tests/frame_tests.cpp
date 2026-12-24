@@ -1,16 +1,23 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The frame's schedule (xrEngine/Frame): the systems run by phase in the order of their table, the queues and the call lists hold
+// when what they run changes them.
+
 #include "xrCore/xrCore.h"
 
 #include "xrEngine/EngineAPI.h"
 #include "xrEngine/Frame/CallList.h"
 #include "xrEngine/Frame/FrameSystems.h"
 #include "xrEngine/Frame/WorkQueue.h"
+#include "xrEngine/FrameShare.h"
 #include "xrEngine/IdMarks.h"
 
 #include "check.h"
 
+#include <algorithm>
 #include <array>
+#include <mutex>
 #include <thread>
 #include <utility>
 
@@ -51,6 +58,34 @@ TEST(frame, id_marks_are_taken_once_and_in_order)
     CHECK(taken == xr_vector<size_t>({5}));
 }
 
+TEST(frame, id_marks_are_followed_round_and_round)
+{
+    IdMarks<0xffff> marks;
+    for (const size_t id : {size_t(3), size_t(5), size_t(63), size_t(64), size_t(65534)})
+        marks.mark(id);
+
+    xr_vector<size_t> met;
+    const auto meet = [&](const size_t id) { met.push_back(id); };
+    size_t last = marks.follow(3, 2, meet);
+    CHECK(met == xr_vector<size_t>({5, 63}) && last == 63);
+
+    // one that comes or goes shifts nobody's turn
+    marks.unmark(63);
+    marks.mark(4);
+    met.clear();
+    last = marks.follow(last, 3, meet);
+    CHECK(met == xr_vector<size_t>({64, 65534, 3}) && last == 3);
+
+    // none is met twice, however many are asked for
+    met.clear();
+    last = marks.follow(last, 100, meet);
+    CHECK(met == xr_vector<size_t>({4, 5, 64, 65534, 3}) && last == 3);
+
+    CHECK(marks.follow(last, 0, meet) == 3 && met.size() == 5);
+    const IdMarks<0xffff> none;
+    CHECK(none.follow(700, 5, meet) == 700 && met.size() == 5);
+}
+
 TEST(frame, id_marks_of_many_threads_are_all_there)
 {
     IdMarks<4096> marks;
@@ -68,6 +103,26 @@ TEST(frame, id_marks_of_many_threads_are_all_there)
     bool ordered = true;
     marks.take([&](const size_t id) { ordered &= id == expected++; });
     CHECK(ordered && expected == 4096);
+}
+
+TEST(frame, a_share_holds_as_many_as_the_last_ones_let_it)
+{
+    FrameShare share{ 1.f };
+    share.took(0.5f, 2);
+    CHECK(share.of(100) == 4 && share.of(3) == 3 && share.of(0) == 0);
+
+    // a dear one is believed at once, and one goes whatever it costs
+    share.took(8.f, 1);
+    CHECK(share.of(100) == 1);
+
+    // cheap ones have the share filled again step by step
+    xr_vector<size_t> counts;
+    for (int frame = 0; frame < 6; ++frame)
+    {
+        share.took(0.25f, 1);
+        counts.push_back(share.of(100));
+    }
+    CHECK(counts == xr_vector<size_t>({1, 1, 1, 2, 4, 4}));
 }
 
 TEST(frame, systems_run_by_phase_then_by_table)
@@ -152,11 +207,11 @@ TEST(frame, the_frame_of_the_game_is_in_order)
         "Camera: last look", "Camera: player", "Camera: surface contacts", "Camera: light fixtures", "Camera: listener",
         "Interface: level", "Interface: main menu", "Interface: game interface", "Interface: windows", "Interface: loading screen",
         "Interface: editor", "Interface: view", "Interface: particles",
-        "Pose: poses",
+        "Pose: hands", "Pose: poses",
         "Render: picture",
         "Beside: sight", "Beside: creatures", "Beside: bullets", "Beside: level sounds",
         "Beside: network", "Beside: sound",
-        "End: scripts' memory", "End: frame bench", "End: late motion ends",
+        "End: paths", "End: air", "End: scripts' memory", "End: frame bench", "End: late motion ends",
     };
     const std::span<const Schedule::Entry> entries = schedule.entries();
     CHECK(entries.size() == std::size(expected), "%zu", entries.size());
@@ -275,4 +330,47 @@ TEST(frame, a_queue_by_key_keeps_the_order_of_a_key)
     for (const Worker& worker : workers)
         whole += worker.done == xr_vector<int>({0, 1, 2, 3, -1, 4, 5, 6});
     CHECK(whole == workers.size(), "%zu", whole);
+}
+
+namespace
+{
+struct Sharer
+{
+    std::array<std::thread::id, 64> threads;
+    xr_vector<size_t> order;
+    std::mutex lock;
+
+    void work()
+    {
+        WorkQueue::ForEachPart("test", threads.size(), [this](const size_t index) {
+            threads[index] = std::this_thread::get_id();
+            std::lock_guard guard(lock);
+            order.push_back(index);
+        });
+    }
+};
+} // namespace
+
+TEST(frame, a_queue_that_runs_alone_shares_nothing)
+{
+    for (const WorkQueue::Order kind : {WorkQueue::Order::OneByOne, WorkQueue::Order::ByKey})
+    {
+        WorkQueue queue{kind};
+        Sharer one, two;
+        queue.add<&Sharer::work>(&one, &one);
+        queue.add<&Sharer::work>(&two, &two);
+        queue.run(true);
+        for (const Sharer* sharer : {&one, &two})
+        {
+            CHECK(std::ranges::all_of(sharer->threads, [](const std::thread::id id) { return id == std::this_thread::get_id(); }));
+            CHECK(sharer->order.size() == sharer->threads.size() && std::ranges::is_sorted(sharer->order));
+        }
+
+        // The next run may share again: every part is done, once.
+        one.order.clear();
+        queue.add<&Sharer::work>(&one, &one);
+        queue.run();
+        std::ranges::sort(one.order);
+        CHECK(one.order.size() == one.threads.size() && std::ranges::adjacent_find(one.order) == one.order.end());
+    }
 }

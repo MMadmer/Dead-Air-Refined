@@ -20,6 +20,8 @@
 // deferred pass and from the fog plane in the forward ones. Both binders derive it from the
 // same bounds (Blender_Recorder_StandartBinding.cpp, fog_bounds).
 
+#include "da_flash.h"
+
 uniform float4 da_fog;      // x sky share, y sky mip, z height density, w height falloff
 uniform float4 da_fog2;     // x density ceiling, y layer base altitude, z horizon flattening
 uniform float4 da_sky_tint; // rgb the weather's own sky colour
@@ -106,6 +108,19 @@ float3 da_fog_mix_sky(float3 base_rgb, float3 sky_sample)
 {
 	const float3 sky = da_sky_tint.rgb * sky_sample * 0.66h;
 	return lerp(base_rgb, sky, saturate(da_fog.x));
+}
+
+// The dome's colour in a direction, the glow of a lightning flash in it: what a sample of the sky's cubes is
+// multiplied by. The overcast that darkens the sky darkens the glow behind it.
+float3 da_sky_color(float3 dir)
+{
+	return da_sky_tint.rgb + da_flash_glow(dir) * (1.0f - da_sky_tint.w);
+}
+
+// The same mix for a sample taken in a direction.
+float3 da_fog_mix_sky(float3 base_rgb, float3 sky_sample, float3 dir)
+{
+	return lerp(base_rgb, da_sky_color(dir) * sky_sample * 0.66h, saturate(da_fog.x));
 }
 
 // True when any extra term is worth the branch. Every caller gates on this, which is why the

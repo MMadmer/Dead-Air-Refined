@@ -88,7 +88,7 @@ void CDogBrain::chosen(u32 state)
     else if (state == eStateEat && !object->EatedCorpse)
     {
         object->EatedCorpse = object->CorpseMan.get_corpse();
-        const_cast<CEntityAlive*>(object->EatedCorpse)->set_lock_corpse(true);
+        const_cast<CEntityAlive*>(object->EatedCorpse.get())->set_lock_corpse(true);
     }
 }
 

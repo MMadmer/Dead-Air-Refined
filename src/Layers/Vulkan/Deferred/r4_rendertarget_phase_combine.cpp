@@ -3,12 +3,13 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/NightVision.h"
 #include "Layers/Vulkan/Render/dxEnvironmentRender.h"
-#include "Layers/Vulkan/Render/dxUIRender.h"
+#include "Layers/Vulkan/Render/SceneOutput.h"
 #include "Layers/Vulkan/Render/xms_glows.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
-#include "da_async.h"
 #include "da_vrs.h"
 #include "da_rt.h"
+
+#include <optional>
 
 #define STENCIL_CULL 0
 
@@ -42,7 +43,7 @@ void CRenderTarget::phase_fxaa()
     RCache.set_Element(s_fxaa->E[0]);
     RCache.set_Geometry(g_fxaa);
     RCache.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
-    HW.get_context(RCache.context_id)->CopyResource(rt_Generic_0->pSurface, rt_Generic->pSurface);
+    rt_Generic_0->swap_surface(RCache, *rt_Generic);
 }
 
 void CRenderTarget::phase_sunshafts()
@@ -68,7 +69,7 @@ void CRenderTarget::phase_sunshafts()
     const Fvector2 p0 = { .5f * inverseWidth, .5f * inverseHeight };
     const Fvector2 p1 = { (width + .5f) * inverseWidth, (height + .5f) * inverseHeight };
 
-    const auto renderPass = [&](const ref_rt& target, ref_selement element, pcstr constant = nullptr,
+    const auto renderPass = [&](const ref_rt& target, ref_selement element, ConstantName constant = {},
                                 float x = 0.f, float y = 0.f, float z = 0.f)
     {
         u_setrt(RCache, target, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
@@ -131,7 +132,7 @@ void CRenderTarget::phase_sunshafts()
         renderPass(rt_SunShaftsMaskSmoothed, s_sunshafts->E[3], "SSParams", ps_r2_sss_phase2, ps_r2_sss_radius);
     }
     renderPass(rt_Generic, s_sunshafts->E[4], "SSParamsDISPLAY", ps_r2_sss_intensity, ps_r2_sss_blend);
-    HW.get_context(RCache.context_id)->CopyResource(rt_Generic_0->pSurface, rt_Generic->pSurface);
+    rt_Generic_0->swap_surface(RCache, *rt_Generic);
 }
 
 void CRenderTarget::phase_combine()
@@ -139,8 +140,6 @@ void CRenderTarget::phase_combine()
     PIX_EVENT(phase_combine);
 
     //	TODO: Remove half pixel offset
-    bool _menu_pp = g_pGamePersistent ? g_pGamePersistent->OnRenderPPUI_query() : false;
-
     u32 Offset = 0;
     Fvector2 p0, p1;
 
@@ -150,44 +149,17 @@ void CRenderTarget::phase_combine()
         t_LUM_dest->surface_set(rt_LUM_pool[1]->pSurface);
     }
 
-    // The compute jobs of this frame end here: the ripple step they made is published, and the
-    // GTAO job's result is what the AO slot below finds.
-    da_async_join(RCache);
-
-    // The AO slot: ray traced AO, else GTAO already done as a job, else today's techniques.
+    // The ambient occlusion: ray traced, else the screen's, else none.
     GpuTimers.Begin(CGpuTimers::CombineAO);
-    const bool rt_ao = da_rt_ao_pass(RCache);
-    // The job's GTAO left its filtered AO for the temporal pass, as the inline one does.
-    const bool async_ao = !rt_ao && da_async_ao_done();
-    if (async_ao)
-        phase_gtao_temporal(RCache);
-    if (!rt_ao && !async_ao)
+    bool occlusion = da_rt_ao_pass(RCache);
+    if (!occlusion && ps_r_ssao_mode != ssao_mode_off)
     {
-        if (ps_r_ssao_mode == ssao_mode_gtao && s_gtao)
-        {
-            // GTAO: pre-render + guided filter into rt_gtao_cur, the temporal pass below into
-            // rt_ssao_temp; combine_1 samples it as s_occ (USE_GTAO). s_gtao exists only when the
-            // mode was active at renderer start and MSAA is off - otherwise fall through to the
-            // inline paths.
-            phase_gtao(RCache);
-            phase_gtao_temporal(RCache);
-        }
-        else if (s_hdao_cs)
-        {
-            phase_hdao();
-        }
-        else
-        {
-            if (RImplementation.o.ssao_opt_data)
-            {
-                phase_downsamp();
-            }
-            else if (RImplementation.o.ssao_blur_on)
-            {
-                phase_ssao();
-            }
-        }
+        ao_create();
+        phase_gtao(RCache);
+        phase_gtao_temporal(RCache);
+        occlusion = true;
     }
+    t_ao->surface_set(occlusion ? static_cast<gvk::Resource*>(rt_ssao_temp->pSurface) : m_ao_none);
     GpuTimers.End(CGpuTimers::CombineAO);
 
     // The ray traced light of the surroundings, which combine_1 reads in place of the sky's cube times the hemisphere.
@@ -202,13 +174,13 @@ void CRenderTarget::phase_combine()
         CGpuTimerScope gpu_clear(CGpuTimers::CombineClear);
         static const ref_rt none;
         // One copy of the frame, read next frame: the traced glossy reflections', else the screen-space reflections'.
-        const ref_rt* gloss_scene = _menu_pp ? nullptr : da_rt_gloss_scene_target();
-        if (!gloss_scene && !_menu_pp)
+        const ref_rt* gloss_scene = da_rt_gloss_scene_target();
+        if (!gloss_scene)
             gloss_scene = ssr_scene_target();
-        u_setrt(RCache, rt_Generic_0_r, rt_Generic_r, gloss_scene ? *gloss_scene : none, rt_MSAADepth);
+        u_setrt(RCache, rt_Generic_0, rt_Generic, gloss_scene ? *gloss_scene : none, rt_Render_Depth);
         // Clear to zero
-        RCache.ClearRT(rt_Generic_0_r, {});
-        RCache.ClearRT(rt_Generic_r, {});
+        RCache.ClearRT(rt_Generic_0, {});
+        RCache.ClearRT(rt_Generic, {});
         if (gloss_scene)
             RCache.ClearRT((*gloss_scene)->pRT, {});
     }
@@ -218,6 +190,9 @@ void CRenderTarget::phase_combine()
     BOOL split_the_scene_to_minimize_wait = FALSE;
     if (ps_r2_ls_flags.test(R2FLAG_EXP_SPLIT_SCENE))
         split_the_scene_to_minimize_wait = TRUE;
+
+    // From the sky to the volumetric light, what is drawn is the scene's linear light.
+    std::optional<scene_output::Stage> linear_scene(RCache);
 
     // draw skybox
     if (true)
@@ -252,7 +227,6 @@ void CRenderTarget::phase_combine()
     }
 
     // Draw full-screen quad textured with our scene image
-    if (!_menu_pp)
     {
         PIX_EVENT(combine_1);
         CGpuTimerScope gpu_combine1(CGpuTimers::Combine1);
@@ -273,16 +247,9 @@ void CRenderTarget::phase_combine()
         envclr.y *= 2 * ps_r2_sun_lumscale_hemi;
         envclr.z *= 2 * ps_r2_sun_lumscale_hemi;
 
-        Fvector4 fogclr = {weather.fog_color.x, weather.fog_color.y, weather.fog_color.z, 0};
+        const Fvector fog = env::frame().FogColor();
+        Fvector4 fogclr = {fog.x, fog.y, fog.z, 0};
         Fvector4 sunclr, sundir;
-
-        float fSSAONoise = 2.0f;
-        fSSAONoise *= tan(deg2rad(67.5f / 2.0f));
-        fSSAONoise /= tan(deg2rad(Device.fFOV / 2.0f));
-
-        float fSSAOKernelSize = 150.0f;
-        fSSAOKernelSize *= tan(deg2rad(67.5f / 2.0f));
-        fSSAOKernelSize /= tan(deg2rad(Device.fFOV / 2.0f));
 
         // sun-params
         {
@@ -328,20 +295,7 @@ void CRenderTarget::phase_combine()
         RCache.set_c("env_color", envclr);
         RCache.set_c("fog_color", fogclr);
 
-        RCache.set_c("ssao_noise_tile_factor", fSSAONoise);
-        RCache.set_c("ssao_kernel_size", fSSAOKernelSize);
-
-        if (!RImplementation.o.msaa)
-            RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-        else
-        {
-            RCache.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x81, 0);
-            RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-            RCache.set_Element(s_combine_msaa[0]->E[0]);
-            RCache.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
-            RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-            RCache.set_Stencil(FALSE, gvk::CMP_EQUAL, 0x01, 0xff, 0);
-        }
+        RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
 
     // Scene-grab for water screen-space reflections. The water shader ray-marches the lit
@@ -362,7 +316,7 @@ void CRenderTarget::phase_combine()
     // The upscaler's reactive mask is this grab against the finished scene, water or not. Native TAA
     // weighs its history by the same mask (smoke, fire, glass and rain carry no motion vectors).
     const bool upscaling = da_upscaler_active();
-    const bool taa_reactive = !upscaling && ps_r__taa && s_taa && s_upscale && rt_Reactive && !_menu_pp;
+    const bool taa_reactive = !upscaling && ps_r__taa && s_taa && s_upscale && rt_Reactive;
     // The bloom takes what the forward passes add to the scene from the same grab.
     const bool opaque_grab = rt_SSR && (env::frame().water.map->HasWater() || ps_r_water_reflection > 0 || puddles_read_grab ||
         upscaling || taa_reactive || da_rt_wants_scene_grab() || da_bloom_wanted());
@@ -370,23 +324,11 @@ void CRenderTarget::phase_combine()
     {
         PIX_EVENT(scene_grab_for_SSLR);
         CGpuTimerScope gpu_grab(CGpuTimers::CombineGrab);
-        // rt_Generic_0(_r) is still bound from the combine above; the layer will not copy from a
+        // rt_Generic_0 is still bound from the combine above; the layer will not copy from a
         // bound RT, so park the output on another RT first (re-bound right after).
-        u_setrt(RCache, rt_Generic_1_r, nullptr, nullptr, rt_MSAADepth);
+        u_setrt(RCache, rt_Generic_1, nullptr, nullptr, rt_Render_Depth);
 
-        if (RImplementation.o.msaa)
-        {
-            rt_Generic_0_r->resolve_into(*rt_SSR); // MSAA -> single-sampled copy
-        }
-        else
-        {
-            gvk::Resource* src = rt_Generic_0->pTexture->surface_get();
-            gvk::Resource* dst = rt_SSR->pTexture->surface_get();
-            if (src && dst)
-                HW.get_context(CHW::IMM_CTX_ID)->CopyResource(dst, src);
-            _RELEASE(src);
-            _RELEASE(dst);
-        }
+        HW.get_context(CHW::IMM_CTX_ID)->CopyResource(rt_SSR->pSurface, rt_Generic_0->pSurface);
     }
 
     // Ray traced reflections, from the same frame copy, before anything reads them.
@@ -405,7 +347,7 @@ void CRenderTarget::phase_combine()
     GpuTimers.Begin(CGpuTimers::CombineForward);
     {
         PIX_EVENT(Forward_rendering);
-        u_setrt(RCache, rt_Generic_0_r, nullptr, nullptr, rt_MSAADepth); // LDR RT
+        u_setrt(RCache, rt_Generic_0, nullptr, nullptr, rt_Render_Depth);
         RCache.set_CullMode(CULL_CCW);
         RCache.set_Stencil(FALSE);
         RCache.set_ColorWriteEnable();
@@ -417,12 +359,6 @@ void CRenderTarget::phase_combine()
             da_vrs_scope vrs(RCache, VrsPass::Forward);
             RImplementation.render_forward();
         }
-        if (g_pGamePersistent)
-        {
-            CGpuTimerScope gpu_ppui(CGpuTimers::FwdPPUI);
-            g_pGamePersistent->OnRenderPPUI_main(); // PP-UI
-            UIRenderImpl.Flush();
-        }
     }
 
     //	Igor: for volumetric lights
@@ -433,6 +369,7 @@ void CRenderTarget::phase_combine()
         CGpuTimerScope gpu_volumetric(CGpuTimers::FwdVolumetric);
         phase_combine_volumetric();
     }
+    linear_scene.reset();
     GpuTimers.End(CGpuTimers::CombineForward);
 
     // The motion vectors the G-buffer does not carry: the sky, then the water surface over it.
@@ -449,12 +386,6 @@ void CRenderTarget::phase_combine()
 
     RCache.set_Stencil(FALSE);
 
-    if (RImplementation.o.msaa)
-    {
-        rt_Generic_0_r->resolve_into(*rt_Generic_0);
-        rt_Generic_r->resolve_into(*rt_Generic);
-    }
-
     GpuTimers.Begin(CGpuTimers::CombineBloom);
     phase_exposure();
     phase_da_bloom(opaque_grab);
@@ -465,14 +396,14 @@ void CRenderTarget::phase_combine()
     auto& dsgraph = RImplementation.get_imm_context();
     BOOL bDistort = RImplementation.o.distortion_enabled; // This can be modified
     {
-        if (dsgraph.mapDistort.empty() && dsgraph.mapHUDDistort.empty() && !_menu_pp)
+        if (dsgraph.mapDistort.empty() && dsgraph.mapHUDDistort.empty())
             bDistort = FALSE;
         if (bDistort)
         {
             PIX_EVENT(render_distort_objects);
             CGpuTimerScope gpu_distort(CGpuTimers::CombineDistort);
-            u_setrt(RCache, rt_Generic_1_r, nullptr, nullptr, rt_MSAADepth); // Now RT is a distortion mask
-            RCache.ClearRT(rt_Generic_1_r, color_rgba(127, 127, 0, 127));
+            u_setrt(RCache, rt_Generic_1, nullptr, nullptr, rt_Render_Depth); // Now RT is a distortion mask
+            RCache.ClearRT(rt_Generic_1, color_rgba(127, 127, 0, 127));
             RCache.set_CullMode(CULL_CCW);
             RCache.set_Stencil(FALSE);
             RCache.set_ColorWriteEnable();
@@ -489,22 +420,19 @@ void CRenderTarget::phase_combine()
     if (!upscaling)
     {
         // TAA stacks on top of the spatial pass: SMAA removes staircases, this resolves the
-        // jittered frames. Needs the single-sampled G-buffer position (s_taa is only created
-        // without MSAA) and skips menus - the paused background has no valid history. The
-        // history pair is checked as well: CRT::create leaves the surface empty on a format the
-        // device rejects, and the pass then simply does not run.
-        const bool taa = ps_r__taa && s_taa && !_menu_pp && rt_taa_history && rt_taa_history->pRT &&
+        // jittered frames. The history pair is checked: CRT::create leaves the surface empty on a
+        // format the device rejects, and the pass then simply does not run.
+        const bool taa = ps_r__taa && s_taa && rt_taa_history && rt_taa_history->pRT &&
             rt_taa_resolve && rt_taa_resolve->pRT;
 
-        // SMAA supersedes FXAA when both are enabled - one AA pass per frame. Before TAA its
-        // frame stays in rt_Generic for the resolve (no copy back).
+        // SMAA supersedes FXAA when both are enabled - one AA pass per frame.
         if (ps_r__smaa)
-            phase_smaa(!taa);
+            phase_smaa();
         else if (ps_r2_fxaa)
             phase_fxaa();
 
         if (taa)
-            phase_taa(m_previous, ps_r__smaa != 0);
+            phase_taa(m_previous);
         taa_ran = taa;
     }
     GpuTimers.End(CGpuTimers::CombineAA);
@@ -512,7 +440,7 @@ void CRenderTarget::phase_combine()
 
     // Off, the five passes still ran with shaders compiled down to a copy of the scene - a full
     // frame of fill paid for nothing. The copy they ended in is what rt_Generic_0 already holds.
-    if (!_menu_pp && RImplementation.o.advancedpp && ps_r2_sss_enable)
+    if (RImplementation.o.advancedpp && ps_r2_sss_enable)
     {
         CGpuTimerScope gpu(CGpuTimers::PostShafts);
         phase_sunshafts();
@@ -544,37 +472,16 @@ void CRenderTarget::phase_combine()
     }
     GpuTimers.Begin(CGpuTimers::PostFinal);
 
-    // PP enabled ?
-    //	Render to RT texture to be able to copy RT even in windowed mode.
-    BOOL PP_Complex = u_need_PP();
-    if (_menu_pp)
-        PP_Complex = FALSE;
-
-    // HOLGER - HACK
-    PP_Complex = TRUE;
-
-    // Combine everything + perform AA
-    if (upscaling)
-    {
-        // At the display size, over the upscaler's output; the G-buffer, the bloom and the
-        // distortion mask are read by uv. The viewport has to follow the size.
-        u_setrt(RCache, rt_PostDisplay, nullptr, nullptr, rt_Base_Depth);
-        RImplementation.rmNormal(RCache);
-    }
-    else if (RImplementation.o.msaa)
-    {
-        if (PP_Complex)
-            u_setrt(RCache, rt_Generic, nullptr, nullptr, rt_Base_Depth); // LDR RT
-        else
-            u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
-    }
+    // Combine everything + perform AA: into the back buffer itself, or into the image phase_pp reads while an effector
+    // has something to change in it. At the display size either way: over an upscaler's output the G-buffer, the bloom
+    // and the distortion mask are read by uv, and the viewport has to follow the size.
+    const bool post_process = u_need_PP();
+    if (post_process)
+        u_setrt(RCache, rt_PostDisplay ? rt_PostDisplay : rt_Color, nullptr, nullptr, rt_Base_Depth);
     else
-    {
-        if (PP_Complex)
-            u_setrt(RCache, rt_Color, nullptr, nullptr, rt_Base_Depth); // LDR RT
-        else
-            u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
-    }
+        u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
+    if (upscaling)
+        RImplementation.rmNormal(RCache);
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);
 
@@ -647,22 +554,12 @@ void CRenderTarget::phase_combine()
         vDofKernel.mul(ps_r2_dof_kernel_size);
 
         // Draw COLOR
-        if (!RImplementation.o.msaa)
-        {
-            // The same elements over rt_Upscaled while an upscaler runs.
-            const ref_shader& combine = upscaling ? s_combine_display : s_combine;
-            if (ps_r2_ls_flags.test(R2FLAG_AA))
-                RCache.set_Element(combine->E[bDistort ? 3 : 1]); // look at blender_combine.cpp
-            else
-                RCache.set_Element(combine->E[bDistort ? 4 : 2]); // look at blender_combine.cpp
-        }
+        // The same elements over rt_Upscaled while an upscaler runs (blender_combine.cpp).
+        const ref_shader& combine = upscaling ? s_combine_display : s_combine;
+        if (ps_r2_ls_flags.test(R2FLAG_AA))
+            RCache.set_Element(combine->E[bDistort ? 3 : 1]);
         else
-        {
-            if (ps_r2_ls_flags.test(R2FLAG_AA))
-                RCache.set_Element(s_combine_msaa[0]->E[bDistort ? 3 : 1]); // look at blender_combine.cpp
-            else
-                RCache.set_Element(s_combine_msaa[0]->E[bDistort ? 4 : 2]); // look at blender_combine.cpp
-        }
+            RCache.set_Element(combine->E[bDistort ? 4 : 2]);
         RCache.set_c("e_barrier", ps_r2_aa_barier.x, ps_r2_aa_barier.y, ps_r2_aa_barier.z, 0.f);
         RCache.set_c("e_weights", ps_r2_aa_weight.x, ps_r2_aa_weight.y, ps_r2_aa_weight.z, 0.f);
         RCache.set_c("e_kernel", ps_r2_aa_kernel, ps_r2_aa_kernel, ps_r2_aa_kernel, 0.f);
@@ -731,8 +628,7 @@ void CRenderTarget::phase_combine()
     }
     GpuTimers.End(CGpuTimers::PostFinal);
 
-    //	PP-if required
-    if (PP_Complex)
+    if (post_process)
     {
         PIX_EVENT(phase_pp);
         CGpuTimerScope gpu(CGpuTimers::PostPP);
@@ -743,7 +639,7 @@ void CRenderTarget::phase_combine()
     GpuTimers.End(CGpuTimers::CombinePost);
 
     // QA: the motion vectors over the finished frame (r__motion_vectors).
-    if (ps_r__motion_vectors && !_menu_pp)
+    if (ps_r__motion_vectors)
         phase_velocity_debug();
 
     //	Re-adapt luminance
@@ -812,27 +708,25 @@ void CRenderTarget::phase_wallmarks()
     // Targets
     RCache.set_RT(nullptr, 2);
     RCache.set_RT(nullptr, 1);
-    u_setrt(RCache, rt_Color, nullptr, nullptr, rt_MSAADepth);
+    u_setrt(RCache, rt_Color, nullptr, nullptr, rt_Render_Depth);
     // Stencil	- draw only where stencil >= 0x1
     RCache.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00);
     RCache.set_CullMode(CULL_CCW);
     RCache.set_ColorWriteEnable(gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN | gvk::COLORWRITEENABLE_BLUE);
 }
 
-// The gloss lies in the albedo's alpha, the normal in channels of its own (the position target's xy in the optimised
-// layout): every other channel is kept by the masks. phase_wallmarks undoes them.
+// The gloss lies in the albedo's alpha, the normal in the position target's xy: every other channel is kept by the
+// masks. phase_wallmarks undoes them.
 void CRenderTarget::phase_decals(CBackend& cmd_list, bool surface)
 {
-    u_setrt(cmd_list, rt_Color, surface ? (RImplementation.o.gbuffer_opt ? rt_Position : rt_Normal) : ref_rt{}, nullptr, rt_MSAADepth);
+    u_setrt(cmd_list, rt_Color, surface ? rt_Position : ref_rt{}, nullptr, rt_Render_Depth);
 }
 
 // After the pass is set: its blend state discards any mask set before it (CStateManager::SetBlendState).
 void CRenderTarget::phase_decals_masks(CBackend& cmd_list)
 {
-    const bool opt = RImplementation.o.gbuffer_opt;
     cmd_list.set_ColorWriteEnable(0, ps_r__wmark_gbuf > 1 ? gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_ALPHA : gvk::COLORWRITEENABLE_ALPHA);
-    cmd_list.set_ColorWriteEnable(1, opt ? gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN :
-                                           gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN | gvk::COLORWRITEENABLE_BLUE);
+    cmd_list.set_ColorWriteEnable(1, gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN);
 }
 
 void CRenderTarget::phase_combine_volumetric()
@@ -841,7 +735,7 @@ void CRenderTarget::phase_combine_volumetric()
     u32 Offset = 0;
 
     //	TODO: Remove half pixel offset here
-    u_setrt(RCache, rt_Generic_0_r, rt_Generic_r, nullptr, rt_MSAADepth);
+    u_setrt(RCache, rt_Generic_0, rt_Generic, nullptr, rt_Render_Depth);
 
     //	Sets limits to both render targets
     RCache.set_ColorWriteEnable(gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN | gvk::COLORWRITEENABLE_BLUE);

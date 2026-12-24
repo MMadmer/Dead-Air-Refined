@@ -18,6 +18,13 @@ u32 filled{};
 Feedback renderer_feedback;
 } // namespace
 
+EnvironmentFrame::DirectLight EnvironmentFrame::KeyLight() const
+{
+    if (!lightning.active)
+        return {weather.sun_dir, weather.sun_color};
+    return {Fvector3().invert(lightning.direction), Fvector3().add(weather.sun_color, lightning.sun)};
+}
+
 Fvector EnvironmentFrame::AirAt(const Fvector& pos, float height_above_ground) const
 {
     const float sky = openness.Sky(pos);

@@ -6,7 +6,6 @@ namespace xray::render
 {
 class light;
 // The state of a feature lane behind one pointer, defined in the lane's own file so that this header does not change with the lane's work.
-struct DaAsyncTargets;
 struct DaVrsTargets;
 struct DaRtTargets;
 
@@ -30,31 +29,28 @@ public:
     xr_vector<Fplane> dbg_planes;
 #endif
 
-    // Base targets
+    // Base targets: the finished picture and the interface, in a display's codes. The swap chain's own buffer, but with an
+    // HDR output half floats that go above 1, and the swap chain's buffer is rt_Output (phase_output).
     xr_vector<ref_rt> rt_Base;
     ref_rt rt_Base_Depth;
+    ref_rt rt_Output;
+    ref_rt rt_OutputSdr; // made by the first capture
 
     // MRT-path
     ref_rt rt_Depth; // Z-buffer like - initial depth
-    ref_rt rt_MSAADepth; // z-buffer for MSAA deferred shading. If MSAA is disabled, points to rt_Base_Depth so we can reduce branching
-    ref_rt rt_Generic_0_r; // MRT generic 0, if MSAA is disabled, just an alias of rt_Generic_0
-    ref_rt rt_Generic_1_r; // MRT generic 1, if MSAA is disabled, just an alias of rt_Generic_1
     // The frame of the spatial and temporal passes; before them, from the sky to the exposure meter, the exposed light
     // (the second output of tonemap(), a seventh of it).
     ref_rt rt_Generic;
-    ref_rt rt_Generic_r; // MRT generic, if MSAA is disabled, just an alias of rt_Generic
-    ref_rt rt_Position; // 64bit,	fat	(x,y,z,?)				(eye-space)
-    ref_rt rt_Normal; // 64bit,	fat	(x,y,z,hemi)			(eye-space)
+    ref_rt rt_Position; // 64bit: the normal's xy, the view depth, the material and the hemisphere
     ref_rt rt_Color; // 64/32bit,fat	(r,g,b,specular-gloss)	(or decompressed MET-8-8-8-8)
 
     //
     ref_rt rt_Accumulator; // 64bit		(r,g,b,specular)
     ref_rt rt_ui;        // 32bit		(r,g,b,a)				// 3D PDA: UI rasterized to texture ($user$ui)
-    // The scene between combine_1's tone curve and the display's (da_display.h): rt_Generic_0, rt_Generic, rt_SSR. Ten
-    // bits a channel, because the curve after them is up to 1.8 steep and eight reached two thirds of the display's
-    // codes. A normalised format, because it holds every blended source to 1 as the content's effects expect.
-    static constexpr gvk::LegacyFormat kSceneFormat = gvk::FMT_A2B10G10R10;
-    ref_rt rt_Generic_0; // 32bit		(r,g,b)					// post-process, intermidiate results, etc.
+    // The scene from the sky to the output transform (da_display.h), linear light at the frame's exposure: rt_Generic_0,
+    // rt_Generic, rt_SSR (docs/dead-air/OUTPUT_TRANSFORM.md).
+    static constexpr gvk::LegacyFormat kSceneFormat = gvk::FMT_A16B16G16R16F;
+    ref_rt rt_Generic_0; // 64bit		(r,g,b)					// post-process, intermidiate results, etc.
     ref_rt rt_Generic_1; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
     //	Igor: for volumetric lights
     ref_rt rt_Generic_2; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
@@ -77,35 +73,36 @@ public:
     // Shared by the step (cell size, and from it the step length) and the optics (slope per mm).
     static constexpr float visor_width_m = 0.12f;
     ref_rt rt_VisorDrops; // the water on the visor: the finished step, under the name readers bind
-    ref_rt rt_VisorDropsTmp; // what a step is written into before it is copied to the one above
+    ref_rt rt_VisorDropsTmp; // what a step is drawn into; the two then exchange their images
     ref_rt rt_SunShaftsMask;
     ref_rt rt_SunShaftsMaskSmoothed;
     ref_rt rt_SunShaftsPass0;
-    // SMAA working targets (edge mask / blend weights), always single-sampled
+    // SMAA working targets (edge mask / blend weights)
     ref_rt rt_smaa_edges;
     ref_rt rt_smaa_blend;
-    // Camera-TAA history: the previous resolved LDR frame, 10-bit. rt_taa_resolve is the
+    // Camera-TAA history: the previous resolved frame, folded under 1 (da_scene_fold), 16-bit. rt_taa_resolve is the
     // second target of the resolve pass (the history cannot be read and written at once)
     // and is copied into rt_taa_history right after it - same format, so CopyResource works.
     ref_rt rt_taa_history;
     ref_rt rt_taa_resolve;
-    // Upscaling (da_upscaler.h). rt_Render_Depth is the single-sampled scene depth at render size:
-    // the base depth itself unless an upscaler runs, then rt_MSAADepth, which is separate from
-    // the display-size base depth the back buffer, the flares, the tracers and the UI use.
+    // Upscaling (da_upscaler.h). rt_Render_Depth is the scene depth at render size: the base depth itself unless an
+    // upscaler runs, then a target of its own, apart from the display-size base depth the back buffer, the flares, the
+    // tracers and the UI use.
     ref_rt rt_Render_Depth;
     ref_rt rt_Reactive; // R8, render size: how much the transparent passes changed each pixel
     ref_rt rt_Upscaled; // RGBA16F + UAV, display size: the upscaler's output
     ref_rt rt_PostDisplay; // RGBA8, display size: combine_2 and the flares, phase_pp's input
     ref_texture t_velocity; // "$user$velocity": the motion vectors, when the velocity pass made them
     // The motion vectors (shaders/r3/da_velocity.h): NDC(current) - NDC(previous), unjittered,
-    // y up, RG16F at render size. MRT 2 of the packed G-buffer on the frames that want them;
-    // exists only with the packed layout and without MSAA.
+    // y up, RG16F at render size. MRT 2 of the G-buffer on the frames that want them.
     ref_rt rt_Velocity;
     // The exposure meter (r4_rendertarget_phase_exposure.cpp): the exposed light at 256x256, blurred for the distortions
     // that blur, the blur's second target, and the mean luminance of the picture's blocks.
     ref_rt rt_Bloom_1;
     ref_rt rt_Bloom_2;
     ref_rt rt_da_meter;
+    // The picture of a save, 128x128 (r4_rendertarget_phase_save_picture.cpp).
+    ref_rt rt_Save_Picture;
     // The bloom pyramid (r4_rendertarget_phase_da_bloom.cpp, blender_da_bloom.h): RGBA16F levels from half the
     // render size down to 1/64, the horizontal blur's targets, the bright pass's history pair.
     ref_rt rt_da_bloom[6];
@@ -138,19 +135,21 @@ public:
     void phase_smap_cache_quad(CBackend& cmd_list, float x, float y, float size, float clear);
     ref_rt rt_smap_rain;
     ref_rt rt_smap_rain_static, rt_smap_rain_cover;
+    ref_rt rt_smap_flash;
     // The sun's exact early-out (r4_rendertarget_accum_direct.cpp, render_phase_sun.cpp): the 8x8
     // blocks' depth range of a cascade, the ranges over 3x3 blocks of the three cascades one under the other, and the
     // accumulation's elements.
     ref_rt rt_gvk_sun_tile;
     ref_rt rt_gvk_sun_mm;
+    // The elements of s_gvk_sun: the light of a near or middle cascade, its seam alone, the far cascade's light, the
+    // blocks' ranges and the ranges over 3x3 of them.
+    enum SunElement : u32 { SunLight, SunSeam, SunFar, SunBlocks, SunBlocksSpread };
     ref_shader s_gvk_sun;
-    ref_shader s_gvk_sun_split;
-    bool gvk_sun_early() const;
     void gvk_sun_minmax(CBackend& cmd_list, u32 cascade);
     // Whether a cascade's ranges are to be built: the filter that reads them is compiled in from the sun quality the
     // shaders were made with (shadow.h, SUN_QUALITY > 2), and a cascade kept from an earlier frame keeps the rows
     // built with it.
-    bool gvk_sun_ranges_due(u32 cascade, bool map_drawn) const { return gvk_sun_early() && m_gvk_sun_read && (map_drawn || !m_gvk_sun_built[cascade]); }
+    bool gvk_sun_ranges_due(u32 cascade, bool map_drawn) const { return m_gvk_sun_read && (map_drawn || !m_gvk_sun_built[cascade]); }
     bool m_gvk_sun_read{};
     bool m_gvk_sun_built[R__NUM_SUN_CASCADES]{};
     ref_rt rt_smap_hud; // first-person hands and item, for self-shadowing only
@@ -171,14 +170,11 @@ private:
 
     // Accum
     ref_shader s_accum_mask;
-    ref_shader s_accum_mask_msaa[8];
-    ref_shader s_accum_direct;
-    ref_shader s_accum_direct_msaa[8];
     ref_shader s_accum_reflected;
-    ref_shader s_accum_reflected_msaa[8];
 
     //	first-person self-shadow
     ref_shader s_hud_shadow;
+    ref_shader s_flash;
     // HUD eye space -> self-shadow texel space, rebuilt every frame the pass runs.
     Fmatrix m_hud_shadow_xform{ Fidentity };
     // Reconstruction parameters of the narrow HUD projection, in the layout the deferred
@@ -187,10 +183,6 @@ private:
 
     //	Rain
     ref_shader s_rain;
-    ref_shader s_rain_msaa[8]; // one per MSAA sample
-
-    // Mark MSAA-edge pixels
-    ref_shader s_mark_msaa_edges;
 
     ref_geom g_accum_point;
     ref_geom g_accum_spot;
@@ -205,16 +197,15 @@ private:
     VertexStagingBuffer g_accum_spot_vb;
     IndexStagingBuffer g_accum_spot_ib;
 
-    // SSAO
+    // The ambient occlusion combine_1 reads, the screen's (r2_ssao_mode) or the ray traced one.
     ref_rt rt_ssao_temp;
-    ref_rt rt_half_depth;
-    ref_shader s_ssao;
-    ref_shader s_ssao_msaa[8];
-    ref_shader s_hdao_cs;      // HDAO compute shader
-    // GTAO (r2_ssao_mode gtao): raw AO + view-z at full res, guided-filtered into
-    // rt_ssao_temp. Created only when the mode is active at renderer start.
+    // The name combine_1 reads it by, and the one lit texel that stands there on a frame without occlusion.
+    ref_texture t_ao;
+    gvk::Texture2D* m_ao_none{};
+    // GTAO: view-z and the raw occlusion at the render size. Made with the first of the two that runs.
     ref_rt rt_gtao;
     ref_shader s_gtao;
+    void ao_create();
     // The temporal pass (gtao_temporal.ps): the filtered AO of the frame, the history pair, which one was written last,
     // and the view-projection it was written under.
     ref_rt rt_gtao_cur;
@@ -225,6 +216,7 @@ private:
     void phase_gtao_temporal(CBackend& cmd_list);
 
     ref_shader s_da_exposure;
+    ref_shader s_da_save_picture;
 
     // Combine
     ref_geom g_combine;
@@ -233,10 +225,7 @@ private:
     ref_geom g_combine_cuboid;
     ref_geom g_aa_blur;
     ref_geom g_aa_AA;
-    ref_shader s_combine_dbg_0;
-    ref_shader s_combine_dbg_Accumulator;
     ref_shader s_combine;
-    ref_shader s_combine_msaa[8];
     ref_shader s_combine_volumetric;
     ref_shader s_fxaa;
     ref_shader s_smaa;
@@ -274,9 +263,9 @@ private:
 
 public:
     ref_shader s_postprocess;
-    ref_shader s_postprocess_msaa; // if MSAA is disabled, just an alias of s_postprocess
-    ref_shader s_postprocess_display; // phase_pp reading rt_PostDisplay (upscaling)
+    ref_shader s_postprocess_display; // phase_pp reading rt_PostDisplay
     ref_geom g_postprocess;
+    ref_shader s_output; // da_output.s, with an HDR output
     ref_shader s_menu;
     ref_shader s_menu_display; // the menu over the display-size targets (upscaling)
     ref_geom g_menu;
@@ -382,10 +371,7 @@ public:
     // (its list executes inside phase_scene_begin/phase_scene_end of the immediate context).
     void phase_scene_begin_parallel(CBackend& cmd_list, bool velocity);
     void phase_scene_end();
-    void phase_ssao();
     void phase_gtao(CBackend& cmd_list);
-    void phase_hdao();
-    void phase_downsamp();
     void phase_wallmarks();
     // The targets of the marks (da_decals.cpp): the albedo, or the gloss and the normal, whose masks are set after each
     // draw's element.
@@ -394,7 +380,7 @@ public:
 
     void phase_smap_direct(CBackend& cmd_list, light *L, u32 sub_phase);
     // A map of the rain's square (r3_R_rain.cpp) to draw into, seen by `combine`.
-    void phase_smap_rain(CBackend& cmd_list, const ref_rt& map, const Fmatrix& combine);
+    void phase_smap_ortho(CBackend& cmd_list, const ref_rt& map, const Fmatrix& combine);
     void phase_smap_direct_tsh(CBackend& cmd_list, light *L, u32 sub_phase);
     void phase_smap_spot_clear(CBackend& cmd_list);
     void phase_smap_spot(CBackend& cmd_list, light* L);
@@ -404,6 +390,8 @@ public:
     //	First-person self-shadow: the caster map, and its application to the HUD pixels
     void phase_smap_hud(CBackend& cmd_list);
     void phase_hud_shadow(CBackend& cmd_list);
+    // The light of a lightning discharge into the accumulator (da_flash.cpp).
+    void phase_flash(CBackend& cmd_list);
     bool hud_shadow_available() const { return !!s_hud_shadow && !!rt_smap_hud; }
     u32 hud_smap_size() const { return rt_smap_hud ? rt_smap_hud->dwWidth : 0; }
     void set_hud_shadow_params(const Fmatrix& xform, const Fvector4& decompress)
@@ -414,8 +402,6 @@ public:
 
     void phase_rain(CBackend& cmd_list);
     void draw_rain(CBackend& cmd_list, light& RainSetup);
-
-    void mark_msaa_edges();
 
     bool enable_scissor(light* L); // true if intersects near plane
 
@@ -446,6 +432,9 @@ public:
 
     void da_exposure_create();
     void phase_exposure();
+    void da_save_picture_create();
+    // The finished frame reduced to the picture of a save; the target keeps the texture.
+    gvk::Resource* phase_save_picture();
     void da_bloom_create();
     bool da_bloom_wanted() const; // the pyramid runs this frame (it wants the opaque scene grab)
     void phase_da_bloom(bool opaque_grab);
@@ -456,11 +445,8 @@ public:
     void phase_da_mblur(const Fmatrix& previous);
     void set_da_mblur_constants(bool on);
     void phase_fxaa();
-    // copy_back: the result into generic0; false leaves it in rt_Generic for the TAA after it.
-    void phase_smaa(bool copy_back = true);
-    // smaa_in_generic: the frame to resolve is SMAA's output in rt_Generic, and the resolve goes
-    // straight into generic0.
-    void phase_taa(const Fmatrix& reproject, bool smaa_in_generic);
+    void phase_smaa();
+    void phase_taa(const Fmatrix& reproject);
     void phase_sunshafts();
     void phase_da_puddle_refl(); // world reflections in rain puddles
     void phase_water_ripple(); // fixed steps of the interaction ripple field
@@ -469,11 +455,17 @@ public:
     void dump_cloud_map();
     void phase_clouds_march();
     void phase_clouds_composite();
-    // The depth the G-buffer left, copied into $user$depth_copy; false under MSAA (no copy target).
-    bool copy_depth(CBackend& cmd_list);
+    // The depth the G-buffer left, copied into $user$depth_copy.
+    void copy_depth(CBackend& cmd_list);
     void phase_combine();
     void phase_combine_volumetric();
     void phase_pp();
+    // The picture as the display takes it (r4_rendertarget_phase_output.cpp): into the swap chain's buffer at the frame's
+    // end, into a target of that buffer's size and format, and with 8 bits a channel in sRGB for whatever keeps it.
+    void phase_output();
+    void copy_output(const ref_rt& target);
+    const ref_rt& sdr_picture();
+    void output_pass(const ref_rt& target, u32 element);
     // The upscale slot (r4_rendertarget_phase_upscale.cpp).
     bool upscale_ready() const; // the targets and shaders it needs exist
     void phase_reactive(); // rt_Reactive from the opaque scene grab against the finished scene
@@ -491,26 +483,8 @@ public:
     // its depth - or the scene depth alone while an upscaler runs (the sizes differ then).
     void u_setrt_scene_base(CBackend& cmd_list);
 
-    // Async compute
-    // The compute versions of GTAO and the ripple step (async.md 3.4). false (the ripple: -1, else
-    // its step count) = the compute pass is not available here, the caller runs the pixel pass.
-    // verify = a r__async_verify stage runs: first the pixel pass (port) or this compute pass inline
-    // on the immediate context (schedule) from the same inputs, and the two results are compared
-    // (schedule: after the join).
-    bool phase_gtao_cs(CBackend& cmd_list, bool verify);
-    int phase_water_ripple_cs(CBackend& cmd_list, bool verify);
-    void phase_water_ripple_publish();
-    // GTAO is the AO technique of the frame (the test of phase_combine's AO slot).
-    bool gtao_is_frame_ao() const;
-    // One ripple step: the real-space pass as a pixel (compute = false) or a compute pass, then the
-    // spectral dispatches. A pixel step copies its result into the state as it always did; a
-    // compute step leaves it in scratch b for the next step and phase_water_ripple_publish.
-    void phase_water_ripple_step(CBackend& cmd_list, const struct DaRippleStep& step, int index, bool compute);
-    ref_shader s_gtao_cs;
-    ref_shader s_water_ripple_cs;
-    ref_shader s_async_compare;
-    bool m_ripple_publish{};
-    DaAsyncTargets* m_da_async{};
+    // One ripple step: the real-space pass, then the spectral dispatches.
+    void phase_water_ripple_step(CBackend& cmd_list, const struct DaRippleStep& step, int index);
     // Variable rate shading
     DaVrsTargets* m_da_vrs{};
     // Ray tracing

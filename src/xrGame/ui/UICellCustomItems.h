@@ -32,7 +32,7 @@ public:
     void SetIsHelper(bool is_helper) override;
     bool IsHelperOrHasHelperChild();
     void Update() override;
-    CInventoryItem* object() { return (CInventoryItem*)m_pData; }
+    CInventoryItem* object() { return item(); }
 
     //Alundaio
     void OnAfterChild(CUIDragDropListEx* parent_list) override;
@@ -59,7 +59,7 @@ public:
     u32 CalculateAmmoCount();
     bool EqualTo(CUICellItem* itm) override;
     CUIDragItem* CreateDragItem() override;
-    CWeaponAmmo* object() { return (CWeaponAmmo*)m_pData; }
+    CWeaponAmmo* object() { return static_cast<CWeaponAmmo*>(item()); }
 
     pcstr GetDebugType() override { return "CUIAmmoCellItem"; }
 };
@@ -97,7 +97,7 @@ public:
     void Draw() override;
     void SetTextureColor(u32 color) override;
 
-    CWeapon* object() { return (CWeapon*)m_pData; }
+    CWeapon* object() { return static_cast<CWeapon*>(item()); }
     void OnAfterChild(CUIDragDropListEx* parent_list) override;
     CUIDragItem* CreateDragItem() override;
     bool EqualTo(CUICellItem* itm) override;

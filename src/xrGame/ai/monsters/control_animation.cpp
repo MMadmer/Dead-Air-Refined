@@ -167,32 +167,28 @@ void CControlAnimation::check_callbacks()
     }
 }
 
-void CControlAnimation::restart(SAnimationPart& part, PlayCallback callback)
+void CControlAnimation::restart(SAnimationPart& part, const float from, PlayCallback callback)
 {
-    VERIFY(part.get_motion().valid());
-    VERIFY(part.blend);
+    if (!part.get_motion().valid() || !part.actual)
+        return;
 
     CMotionDef* motion_def = m_skeleton_animated->LL_GetMotionDef(part.get_motion());
     u16 bone_or_part = motion_def ? motion_def->bone_or_part : u16(-1);
     if (bone_or_part == u16(-1))
         bone_or_part = m_skeleton_animated->LL_PartID("default");
 
-    // save
-    float time_saved = part.blend->timeCurrent;
-
-    // start
     part.blend = m_skeleton_animated->LL_PlayCycle(bone_or_part, part.get_motion(), TRUE, callback, this);
-
-    // restore
-    part.blend->timeCurrent = time_saved;
+    if (part.blend)
+        part.blend->timeCurrent = from;
 }
 
-void CControlAnimation::restart()
+float CControlAnimation::moment() const { return m_data.global.blend ? m_data.global.blend->timeCurrent : 0.f; }
+
+void CControlAnimation::restart(const float from)
 {
     m_skeleton_animated = smart_cast<IKinematicsAnimated*>(m_object->Visual());
 
-    if (m_data.global.blend)
-        restart(m_data.global, global_animation_end_callback);
+    restart(m_data.global, from, global_animation_end_callback);
 }
 
 // get motion time, when just MotionID available

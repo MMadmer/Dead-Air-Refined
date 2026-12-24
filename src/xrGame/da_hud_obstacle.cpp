@@ -121,7 +121,7 @@ void hud_obstacle::apply(const attachable_hud_item& item, const Fmatrix& view, f
 
     const float share = 1.f - clampr(aim, 0.f, 1.f);
     float target = 0.f;
-    if (measured && share > 0.f && !actor->Holder() && !item.m_parent->scene_active())
+    if (measured && share > 0.f && !actor->sitting() && !item.m_parent->scene_active())
     {
         target = overhang(view, actor);
         if (m_shot_hold > 0.f)

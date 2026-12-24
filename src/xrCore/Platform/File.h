@@ -61,6 +61,9 @@ struct FolderEntry
 // the text page cannot say is left out: nothing could open the file by it.
 [[nodiscard]] std::vector<FolderEntry> folder_entries(pcstr folder);
 
+// Marked by the system as hidden or as its own, or a link to another place.
+[[nodiscard]] bool set_apart(const std::filesystem::path& path);
+
 // True when the folder is there afterwards; the one it lies in has to exist.
 bool make_folder(pcstr path);
 bool remove_file(pcstr path);
@@ -142,6 +145,11 @@ using Bytes = std::span<const u8>;
 {
     return replace_file(native_path(path), bytes, durable);
 }
+
+// Asks for these parts of mapped files, all of them at once: they are read from the disk into the system's file cache, and
+// who touches them then waits for no disk. What is there already costs next to nothing, what has no room is left out. The
+// caller may wait for the disk.
+void fetch_mapped_pages(std::span<const Bytes> parts);
 
 // Lets the pages of a mapped file go out of the process; they stay in the system's file cache. A tenth of a second for every
 // gigabyte that was read. Addresses nothing lies at any more are passed over.

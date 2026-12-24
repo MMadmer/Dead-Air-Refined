@@ -1,64 +1,36 @@
-////////////////////////////////////////////////////////////////////////////////
-//	Module		:	artefact_activation.h
-//	Created		:	19.12.2007
-//	Modified	:	19.12.2007
-//	Autor		:	Alexander Maniluk
-//	Description	:	artefact activation class
-////////////////////////////////////////////////////////////////////////////////
-#ifndef ARTEFACT_ACTIVATION
-#define ARTEFACT_ACTIVATION
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#pragma once
 
-#include "Artefact.h"
+#include "artefact_def.h"
+#include "light_fixture.h"
+#include "xrPhysics/PHUpdateObject.h"
+#include "xrSound/Sound.h"
 
-class SArtefactActivation
+class CArtefact;
+
+// The way of an artefact to an anomaly: it leaves its owner, rises, hangs for a while and gives its place to the anomaly.
+// What is seen and heard of each stage is said by its section.
+class ArtefactActivation final : private CPHUpdateObject
 {
 public:
-    enum EActivationStates
-    {
-        eNone = 0,
-        eStarting,
-        eFlying,
-        eBeforeSpawn,
-        eSpawnZone,
-        eMax
-    };
+    ArtefactActivation(CArtefact& artefact, const ArtefactDef& def, u16 owner);
 
-    struct SStateDef
-    {
-        float m_time;
-        shared_str m_snd;
-        Fcolor m_light_color;
-        float m_light_range;
-        shared_str m_particle;
-        shared_str m_animation;
-
-        SStateDef() : m_time(0.0f){};
-        void Load(LPCSTR section, LPCSTR name);
-    };
-
-    SArtefactActivation(CArtefact* af, u32 owner_id);
-    virtual ~SArtefactActivation();
-    CArtefact* m_af;
-    svector<SStateDef, eMax> m_activation_states;
-    EActivationStates m_cur_activation_state;
-    float m_cur_state_time;
-
-    LightFixture m_light;
-    ref_sound m_snd;
-
-    u32 m_owner_id;
-
-    virtual void UpdateActivation();
-    virtual void Load();
-    virtual void Start();
-    virtual void Stop();
-    virtual void ChangeEffects();
-    virtual void SpawnAnomaly();
-    virtual void PhDataUpdate(float step);
-    bool IsInProgress();
+    void frame();
 
 private:
-    bool m_in_process;
-}; // class SArtefactActivation
+    void begin_stage(u32 stage);
+    void end();
+    void spawn_anomaly() const;
 
-#endif // ARTEFACT_ACTIVATION
+    void PhDataUpdate(float step) override;
+    void PhTune(float) override {}
+
+    CArtefact& m_artefact;
+    const ArtefactDef& m_def;
+    const u16 m_owner;
+    u32 m_stage{ArtefactDef::StageCount}; // this many: it is over
+    float m_since{}; // s: when the stage began
+    LightFixture m_light;
+    ref_sound m_sound;
+};

@@ -558,7 +558,7 @@ bool CUIPdaLayout::Build(const XMS::Module& owner, CUIWindow* host, const Frect&
     m_module = owner.id;
     if (g_pGameLevel)
     {
-        Level().MapManager().SetSpotPatch(get_str(result, "spot_patch").c_str(), owner.id.c_str());
+        Level().MapSpots().SetPatch(get_str(result, "spot_patch").c_str(), owner.id.c_str());
         if (!get_str(result, "spot_patch").empty())
             Msg("* XMS PDA: [%s] the layout restyles the map spots", owner.id.c_str());
     }

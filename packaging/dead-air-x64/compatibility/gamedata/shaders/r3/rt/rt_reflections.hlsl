@@ -2,10 +2,10 @@
 // Ray traced reflections of water and rain puddles (raytracing.md 3.7). The water and puddle passes wrote
 // a request per pixel (octahedral world reflection direction, view z of the reflecting surface,
 // kind); one mirror ray per request against the whole scene. The frame copy (rt_SSR: lit, fogged,
-// tonemapped, every local light included) answers first: a march along the ray in screen space finds
+// exposed, every local light included) answers first: a march along the ray in screen space finds
 // what the frame shows in the ray's way before the traced hit - the grass, which is not in the scene,
 // and crowns and reeds as they sway, which the scene holds in their rest pose. A traced hit the frame
-// shows is taken from it too; one it does not show is shaded here into the same LDR space
+// shows is taken from it too; one it does not show is shaded here into the same light
 // (rt_material.hlsli). A miss leaves alpha 0 and the consumers keep their sky. The result is
 // premultiplied by its confidence. No denoiser: one deterministic ray per pixel.
 
@@ -16,7 +16,7 @@ cbuffer rt_reflection_constants : register( b0 )
 	RtView	view;
 	RtShade	shade;
 	float4	refl;		// x TMax, y cone spread per metre, z screen-edge margin in pixels, w off-screen sun rays (0/1)
-	uint4	refl_mask;	// x instance mask of the rays, y most screen-space steps of a ray
+	uint4	refl_mask;	// x instance mask of the rays, y most looks of a screen-space march
 	RtClouds clouds;
 	RtLights lights;
 };
@@ -30,11 +30,13 @@ TextureCube			rf_env1		: register( t5 );
 TextureCube			rf_sky0		: register( t6 );
 TextureCube			rf_sky1		: register( t7 );
 Texture2D<float4>	rf_clouds	: register( t8 );
+Texture2D<float2>	rf_range	: register( t9 );
 
 RWTexture2D<float4>	rf_out		: register( u0 );
 
 #define RF_CLOUDS
 #define RF_LIGHTS
+#define RF_MARCH
 #include "rt_reflect.hlsli"
 
 [numthreads( 8, 8, 1 )]
@@ -78,7 +80,7 @@ void main( uint3 id : SV_DispatchThreadID )
 	const float t = traced ? skipped + h.t : refl.x;
 
 	// What the frame shows in the ray's way, up to just short of the traced hit (judged below).
-	const float3 seen_at = rf_march( origin, dir, traced ? t - max( 0.05f, 0.01f * t ) : t, da_ign( float2( id.xy ) ) );
+	const float3 seen_at = rf_march( origin, dir, traced ? t - max( 0.05f, 0.01f * t ) : t );
 
 	float3 color = 0.0f;
 	float alpha = 0.0f;
@@ -115,7 +117,7 @@ void main( uint3 id : SV_DispatchThreadID )
 			float3 lit = rt_hit_light( hs, sun, lamps, around, shade, rf_env0, rf_env1, view );
 			lit = rt_fog_apply( lit, hit, view.camera.xyz, shade, rf_sky0, rf_sky1 );
 			const float exposure = rf_tonemap.Load( int3( 0, 0, 0 ) );
-			lit = rt_tonemap( lit, exposure, shade );
+			lit = rt_expose( lit, exposure );
 			color = lerp( lit, reused, reuse );
 		}
 		alpha = 1.0f;

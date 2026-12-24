@@ -250,9 +250,9 @@ tools\build\build_x64.ps1
 ```
 
 That is the whole procedure for a fresh clone. The wrapper initializes any
-missing Git submodule, applies the required dependency patches from `patches`,
-enters the MSVC x64 developer environment, and runs the canonical `windows-x64`
-CMake preset with Ninja Multi-Config. Binaries land in `bin\x64\<configuration>`.
+missing Git submodule, enters the environment of the MSVC toolset that
+`tools\build\toolset.txt` names, and runs the canonical `windows-x64` CMake preset
+with Ninja Multi-Config. Binaries land in `bin\x64\<configuration>`.
 
 `-Configuration` selects `Debug`, `Dev` or `Release` (the default).
 `-Clean` discards the build and output directories first; it
@@ -262,6 +262,8 @@ an ordinary rebuild is incremental and a repeated run does no work.
 A Release build uses the profile of the game at work when the tree has one (`build\profile\xrEngine.pgd`, made by
 `tools\build\train_profile.ps1` on a machine with the game installed). Without it the program is the same, only laid
 out as the compiler guesses.
+
+`python tools/check.py` proves a change: every check of the repository, of which it runs those whose files changed.
 
 A release is built in two steps, content first, because the installer refuses to
 be built without a content manifest:
@@ -291,7 +293,8 @@ versions and compatibility pins are recorded in
 ## Project documentation
 
 [`PROJECT_RULES.md`](PROJECT_RULES.md) holds the rules of development, testing, commits and releases;
-[`TEST_MATRIX.md`](docs/dead-air/TEST_MATRIX.md) how a change is proved. What was planned, tried and refused is in
+[`TESTING.md`](docs/dead-air/TESTING.md) how a change is proved, and [`TEST_MATRIX.md`](docs/dead-air/TEST_MATRIX.md) by which
+checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person judges. What was planned, tried and refused is in
 [`history`](docs/dead-air/history/README.md). `tools/check/docs.py` holds every document to the repository.
 
 **Contracts**
@@ -347,7 +350,6 @@ versions and compatibility pins are recorded in
   what was refused.
 - [`DOOM_STUDY.md`](docs/dead-air/vulkan-native/DOOM_STUDY.md) — a frame of DOOM Eternal, read.
 - [`raytracing.md`](docs/dead-air/render-features/raytracing.md) — ray tracing.
-- [`async.md`](docs/dead-air/render-features/async.md) — asynchronous compute.
 - [`vrs.md`](docs/dead-air/render-features/vrs.md) — variable rate shading.
 - [`CLUSTERS.md`](docs/dead-air/CLUSTERS.md) — clusters and automatic levels of detail.
 - [`LIGHT_VOLUMES.md`](docs/dead-air/LIGHT_VOLUMES.md) — local lamps and their shadows.
@@ -356,6 +358,7 @@ versions and compatibility pins are recorded in
   and the lamps'.
 - [`SPECULAR.md`](docs/dead-air/SPECULAR.md) — the specular model of the stock materials.
 - [`SSR.md`](docs/dead-air/SSR.md) — screen-space reflections.
+- [`OUTPUT_TRANSFORM.md`](docs/dead-air/OUTPUT_TRANSFORM.md) — the scene's linear light and the picture made of it.
 - [`LIT_PARTICLES.md`](docs/dead-air/LIT_PARTICLES.md) — lit smoke, dust and steam.
 - [`BLOOM_MOTION_BLUR.md`](docs/dead-air/BLOOM_MOTION_BLUR.md) — bloom and motion blur.
 

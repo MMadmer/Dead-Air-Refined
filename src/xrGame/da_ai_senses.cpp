@@ -8,6 +8,8 @@
 
 #include "Actor.h"
 #include "actor_defs.h"
+#include "ai/perception/sight.h"
+#include "ai/perception/transparency.h"
 #include "ai/stalker/ai_stalker.h"
 #include "danger_object.h"
 #include "enemy_manager.h"
@@ -17,7 +19,6 @@
 #include "stalker_movement_manager_smart_cover.h"
 #include "visual_memory_manager.h"
 #include "xrEngine/Environment.h"
-#include "xrMaterialSystem/GameMtlLib.h"
 #include "GamePersistent.h"
 
 #include <atomic>
@@ -57,8 +58,9 @@ xr_flat_hash_map<u16, Lit> g_lit;
 float environment_light()
 {
     const env::WeatherFrame& weather = env::frame().weather;
-    return _max(weather.ambient.x + weather.hemi_color.x + weather.sun_color.x,
-        _max(weather.ambient.y + weather.hemi_color.y + weather.sun_color.y, weather.ambient.z + weather.hemi_color.z + weather.sun_color.z));
+    const Fvector sun = env::frame().KeyLight().color;
+    return std::max({weather.ambient.x + weather.hemi_color.x + sun.x, weather.ambient.y + weather.hemi_color.y + sun.y,
+        weather.ambient.z + weather.hemi_color.z + sun.z});
 }
 
 void read(pcstr section, pcstr key, float& value) { value = READ_IF_EXISTS(pSettings, r_float, section, key, value); }
@@ -319,32 +321,12 @@ void transitions(CAI_Stalker& npc, const CGameObject& object, SenseState::Target
     Know::suspect(npc, estimate, CDangerObject::eDangerTypeEnemySound, CDangerObject::eDangerPerceiveTypeVisual);
 }
 
-struct LosParam
+// What an eye would get of the light through the level.
+float share_of_light(const Fvector& from, const Fvector& dir, float range)
 {
-    float vis;
-    float threshold;
-};
-
-bool los_callback(collide::rq_result& result, LPVOID params)
-{
-    LosParam& param = *static_cast<LosParam*>(params);
-    float transparency = 0.f;
-    if (!result.O)
-    {
-        const CDB::TRI* tri = Level().ObjectSpace.GetStaticTris() + result.element;
-        transparency = GMLib.GetMaterialByIdx(tri->material)->fVisTransparencyFactor;
-    }
-    param.vis *= transparency;
-    return param.vis > param.threshold;
-}
-
-// The transparency product along the static ray, stopped once the line counts as blocked.
-float trace_vis(const Fvector& from, const Fvector& dir, float range, const IGameObject* ignore)
-{
-    LosParam param{1.f, config().opaque_below};
-    const collide::ray_defs ray(from, dir, range, ray_flags(), collide::rqtStatic);
-    Level().ObjectSpace.RayQuery(g_ray_storage, ray, los_callback, &param, nullptr, const_cast<IGameObject*>(ignore));
-    return param.vis;
+    Perception::Eye::Wall wall{};
+    return Perception::through_level(*Level().ObjectSpace.GetStaticModel(), from, dir, range,
+        {config().opaque_below, ray_flags()}, &Perception::material_transparency, wall);
 }
 
 float current_suppression(const SenseState& state)
@@ -639,28 +621,14 @@ bool ray_pick(const Fvector& start, const Fvector& dir, float range, collide::rq
     return result.element >= 0;
 }
 
-bool los(const Fvector& from, const Fvector& to, const IGameObject* ignore, float* vis)
+bool los(const Fvector& from, const Fvector& to)
 {
-    if (vis)
-        *vis = 0.f;
-
     Fvector dir;
     dir.sub(to, from);
     const float range = dir.magnitude();
     if (range < EPS_L)
-    {
-        if (vis)
-            *vis = 1.f;
         return true;
-    }
-    if (!RayBudget::take(1))
-        return false;
-
-    dir.div(range);
-    const float result = trace_vis(from, dir, range, ignore);
-    if (vis)
-        *vis = result;
-    return result > config().opaque_below;
+    return RayBudget::take(1) && share_of_light(from, dir.div(range), range) > 0.f;
 }
 
 float line_vis(const Fvector& from, const Fvector& to)
@@ -668,7 +636,7 @@ float line_vis(const Fvector& from, const Fvector& to)
     Fvector dir;
     dir.sub(to, from);
     const float range = dir.magnitude();
-    return range < EPS_L ? 1.f : trace_vis(from, dir.div(range), range, nullptr);
+    return range < EPS_L ? 1.f : share_of_light(from, dir.div(range), range);
 }
 
 bool metered(const CAI_Stalker& npc) { return feature(Feature::awareness) && state_of(npc); }

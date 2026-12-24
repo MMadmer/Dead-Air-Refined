@@ -1,5 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The clock shaders and animations read (xrCore/FrameClock.h): waves and milliseconds stay exact after a day of play.
+
 #include "xrCore/xrCore.h"
 #include "xrCore/FrameClock.h"
 

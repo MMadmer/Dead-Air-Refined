@@ -26,12 +26,13 @@
 #include "xrEngine/da_snow_field.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
+#include "xrCore/Memory/Scratch.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "blenders/uber_deffer.h"
-#include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <bit>
 #include <cmath>
@@ -981,7 +982,7 @@ bool make_buffer(GpuBuffer& b, u32 bytes, UINT bind, UINT misc, const void* init
     if (init)
     {
         padded.assign(desc.ByteWidth, 0);
-        CopyMemory(padded.data(), init, bytes);
+        memcpy(padded.data(), init, bytes);
         data.pSysMem = padded.data();
     }
     if (FAILED(HW.pDevice->CreateBuffer(&desc, init ? &data : nullptr, &b.buf)))
@@ -1057,7 +1058,7 @@ constexpr pcstr kShaderFiles[] = {"da_grass_gen.cs", "da_grass_select.cs", "da_g
 bool shaders_present()
 {
     for (pcstr file : kShaderFiles)
-        if (!da_async_shader_exists(file))
+        if (!shader_file_exists(file))
             return false;
     return true;
 }
@@ -1131,10 +1132,10 @@ bool create_geometry()
     const u32 verts = 32 * 43;
     const xr_vector<float> zero(verts, 0.f);
     g.vb.Create(verts * sizeof(float));
-    CopyMemory(g.vb.Map(), zero.data(), verts * sizeof(float));
+    memcpy(g.vb.Map(), zero.data(), verts * sizeof(float));
     g.vb.Unmap(true);
     g.ib.Create(indices.size() * sizeof(u16));
-    CopyMemory(g.ib.Map(), indices.data(), indices.size() * sizeof(u16));
+    memcpy(g.ib.Map(), indices.data(), indices.size() * sizeof(u16));
     g.ib.Unmap(true);
     g.geom.create(decl, g.vb, g.ib);
     return bool(g.geom);
@@ -1553,11 +1554,11 @@ void fill_community(u32 c, Fvector4* r)
     for (u32 i = 0; i < C.count; ++i)
         words[i >> 2] |= u32(C.species[i]) << ((i & 3) * 8);
     words[2] = C.forbs;
-    CopyMemory(&words[3], &dense_max, sizeof(float));
-    CopyMemory(&r[3], words, sizeof(words));
+    memcpy(&words[3], &dense_max, sizeof(float));
+    memcpy(&r[3], words, sizeof(words));
     r[4].set(C.litter, C.litter_h[0], C.litter_h[1], C.litter_w);
     r[5].set(C.forb_patch, std::clamp(C.cover, 0.f, 1.f), sum_s, sum_a);
-    CopyMemory(&r[6], forb_ids, sizeof(forb_ids));
+    memcpy(&r[6], forb_ids, sizeof(forb_ids));
     for (u32 i = 0; i < 4; ++i)
     {
         r[7 + i].set(scattered[4 * i], scattered[4 * i + 1], scattered[4 * i + 2], scattered[4 * i + 3]);
@@ -1579,7 +1580,7 @@ void fill_tables(float day, float day_prev, float height, float grass_visible)
     u32 ids[dm_max_objects]{};
     for (u32 i = 0; i < dm_max_objects; ++i)
         ids[i] = g.id_profile[i];
-    CopyMemory(&g.tables[kTabIds], ids, sizeof(ids));
+    memcpy(&g.tables[kTabIds], ids, sizeof(ids));
 }
 
 // The canopy colour of species p at the day (linear): its live, thatch and dead shares.
@@ -1886,26 +1887,24 @@ void build_tiles()
     const u32 level_near = shadow_level(2.f * L.near_texel), level_mid = shadow_level(3.f * L.mid_texel);
 
     xr_vector<Tile>& tiles = g.tiles_build;
-    thread_local xr_vector<std::pair<int, int>> stack_xz;
-    thread_local xr_vector<u32> stack_k;
+    struct Square
+    {
+        int x, z;
+        u32 k;
+    };
+    const ScratchScope scratch;
+    ScratchVector<Square> squares(scratch); // to look at yet, the last first
     tiles.clear();
-    stack_xz.clear();
-    stack_k.clear();
     const int top = 32 << k_max;
     const int x_lo = floor_div(iFloor((L.lod.x - reach) / s0), top) * top, x_hi = iFloor((L.lod.x + reach) / s0);
     const int z_lo = floor_div(iFloor((L.lod.z - reach) / s0), top) * top, z_hi = iFloor((L.lod.z + reach) / s0);
     for (int z = z_lo; z <= z_hi; z += top)
         for (int x = x_lo; x <= x_hi; x += top)
-        {
-            stack_xz.emplace_back(x, z);
-            stack_k.push_back(k_max);
-        }
-    while (!stack_k.empty())
+            squares.push_back({x, z, k_max});
+    while (!squares.empty())
     {
-        const auto [x, z] = stack_xz.back();
-        const u32 k = stack_k.back();
-        stack_xz.pop_back();
-        stack_k.pop_back();
+        const auto [x, z, k] = squares.back();
+        squares.pop_back();
         const int T = 32 << k;
         const float x0 = float(x) * s0, z0 = float(z) * s0, x1 = float(x + T) * s0, z1 = float(z + T) * s0;
         const float dn = box_distance_2d(L.lod, x0, z0, x1, z1);
@@ -1916,10 +1915,7 @@ void build_tiles()
         {
             const int h = T / 2;
             for (int c = 0; c < 4; ++c)
-            {
-                stack_xz.emplace_back(x + (c & 1) * h, z + (c >> 1) * h);
-                stack_k.push_back(k - 1);
-            }
+                squares.push_back({x + (c & 1) * h, z + (c >> 1) * h, k - 1});
             continue;
         }
         // The densest blade grass the tile's slots can grow now, and their height range.
@@ -2041,7 +2037,7 @@ void build_tiles()
 }
 
 // da_grass_frame_ensure_latch's worker turning the tiles into groups; da_grass_frame_prepare joins it.
-Task* g_expand_task = nullptr;
+TaskHandle g_expand_task;
 
 // The frame's tiles as compute groups, once the main view's occlusion (HOM) is drawn, after DOOM Eternal's culling of
 // its GPU-driven geometry by the occlusion buffer: a meadow behind a house or a hill grows only the shadow it casts,
@@ -2089,7 +2085,7 @@ void dispatch(CBackend& cmd, const ref_shader& shader, u32 gx, u32 gy, std::init
         cmd.set_Textures(P.T);
     constants();
     for (const auto& [slot, srv] : srvs)
-        cmd.SRVSManager.SetCSResource(slot, srv);
+        cmd.set_Resource(gvk::Stage::CS, slot, srv);
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     gvk::UnorderedAccessView* bound[8]{};
     const UINT initial[8] = {~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u};
@@ -2103,13 +2099,9 @@ void dispatch(CBackend& cmd, const ref_shader& shader, u32 gx, u32 gy, std::init
         cmd.Compute(gx, gy, 1);
     gvk::UnorderedAccessView* none[8]{};
     ctx->CSSetUnorderedAccessViews(0, count, none, initial);
-    for (const auto& [slot, srv] : srvs)
-        cmd.SRVSManager.SetCSResource(slot, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
-    cmd.clear_CS_resources();
 }
 
-void set_bins(CBackend& cmd, pcstr name, const u32 (&values)[kBins])
+void set_bins(CBackend& cmd, ConstantName name, const u32 (&values)[kBins])
 {
     for (u32 i = 0; i < (kBins + 3) / 4; ++i)
     {
@@ -2139,10 +2131,10 @@ void draw_bins(CBackend& cmd, const ref_shader& shader, u32 first, u32 last, flo
     // (A cascade's draw: the casters' copies.)
     cmd.set_c("da_grass_vcopy", texel > 0.f ? L.copy_sh : L.copy);
     cmd.set_c("da_grass_veye", L.lod.x, L.lod.y, L.lod.z, 0.f);
-    cmd.SRVSManager.SetVSResource(0, g.blades_b.srv);
-    cmd.SRVSManager.SetVSResource(1, g.tables_b.srv);
-    cmd.SRVSManager.SetVSResource(2, g.counts_b.srv);
-    cmd.SRVSManager.SetVSResource(3, g.heads_b.srv);
+    cmd.set_Resource(gvk::Stage::VS, 0, g.blades_b.srv);
+    cmd.set_Resource(gvk::Stage::VS, 1, g.tables_b.srv);
+    cmd.set_Resource(gvk::Stage::VS, 2, g.counts_b.srv);
+    cmd.set_Resource(gvk::Stage::VS, 3, g.heads_b.srv);
     // Past d2 a blade's previous shape differs from this one by the bob alone (da_grass_gen.cs takes this frame's forces
     // for both past halfway to d2), whose tip moves at most kBobAmp x kBobRate x its height a second (the wind saturates
     // at 1). From the distance where that is under a quarter of the output's pixel in this frame's time, the far bins
@@ -2170,9 +2162,6 @@ void draw_bins(CBackend& cmd, const ref_shader& shader, u32 first, u32 last, flo
         cmd.set_c("da_grass_vshade", L.caster_reach, L.sun_share, still ? 1.f : 0.f, 0.f);
         cmd.RenderIndirect(g.args_b.buf, b * 20, 1);
     }
-    for (u32 slot = 0; slot < 4; ++slot)
-        cmd.SRVSManager.SetVSResource(slot, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
 }
 
 // ---- The ground window and the push field -----------------------------------------------------------
@@ -2329,19 +2318,20 @@ void update_push(CBackend& cmd)
     g.pz[cur] = iFloor(L.cam.z / kPushTexel) - int(kPushSize / 2);
     const float half = 0.5f * float(kPushSize) * kPushTexel;
     // This frame's deformers: feet push the grass around the legs, bodies and settled objects flatten it.
-    thread_local xr_vector<float> rows;
-    rows.clear();
+    using Stamp = std::array<float, kStampBytes / sizeof(float)>;
+    const ScratchScope scratch;
+    ScratchVector<Stamp> rows(scratch);
     for (const SSnowStamp& s : da_snow_stamps())
     {
-        if (s.kind == 3 || rows.size() / 8 >= kMaxStamps)
+        if (s.kind == 3 || rows.size() >= kMaxStamps)
             continue;
         if (std::abs(s.xz.x - L.cam.x) > half + 2.f || std::abs(s.xz.y - L.cam.z) > half + 2.f)
             continue;
         const float radius = s.kind == 0 ? std::max(s.radius * 2.2f, 0.35f) : std::max(s.radius, 0.1f);
         const float strength = s.kind == 1 ? 0.85f : 1.f;
-        rows.insert(rows.end(), {s.xz.x, s.xz.y, s.foot_y, radius, s.push.x, s.push.y, strength, 0.f});
+        rows.push_back({s.xz.x, s.xz.y, s.foot_y, radius, s.push.x, s.push.y, strength, 0.f});
     }
-    const u32 stamps = u32(rows.size() / 8);
+    const u32 stamps = u32(rows.size());
     g.pquiet = stamps ? 0.f : g.pquiet + Device.fTimeDelta;
     if (g.pquiet > kPushRest)
     {
@@ -2996,19 +2986,14 @@ void da_grass_frame_ensure_latch()
     }
     // Calculate has joined the occlusion raster by now: the groups are built beside the views' walks.
     if (g.active && !g_expand_task)
-        g_expand_task = &TaskScheduler->AddTask([dm] {
-            const Prof::Zone zone("grass: groups");
-            dm->WaitForCalc();
-            expand_tiles();
-        });
+        g_expand_task = TaskScheduler->AddTask("grass: groups", After{dm->m_calc}, [] { expand_tiles(); });
 }
 
 void da_grass_frame_prepare(CBackend& cmd)
 {
-    // Joined before any way out: a task slot left for a later frame would be recycled under it.
-    Task* expanding = std::exchange(g_expand_task, nullptr);
-    if (expanding)
-        TaskScheduler->Wait(*expanding);
+    // Before any way out: the task belongs to this frame.
+    const TaskHandle expanding = std::exchange(g_expand_task, {});
+    TaskScheduler->Wait(expanding);
     if (!da_grass_active())
         return;
     CDetailManager* dm = RImplementation.Details;
@@ -3113,7 +3098,6 @@ void da_grass_generate(CBackend& cmd)
                 {5, g.push[g.pcur ^ 1u].srv}, {7, g.list_b.srv}},
             {g.blades_b.uav, g.counts_b.uav, g.heads_b.uav}, [&] { set_gen_constants(cmd, occlusion); }, g.split_args_b.buf);
     }
-    da_hzb_unbind(cmd, 6);
     dispatch(cmd, g.s_args, 1, 1, {}, {g.counts_b.uav, g.args_b.uav}, [&] {
         set_bins(cmd, "da_grass_bin_cap", L.cap);
         u32 per_instance[kBins]{}, first_index[kBins]{};

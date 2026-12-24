@@ -12,7 +12,6 @@
 #include "Actor.h"
 #include "GameUI.h"
 #include "xrUICore/Buttons/UI3tButton.h"
-#include "inventory_upgrade.h"
 #include "UITalkWnd.h"
 
 void CUIActorMenu::InitUpgradeMode()
@@ -97,7 +96,7 @@ void CUIActorMenu::TrySetCurUpgrade()
 {
     if (!m_upgrade_info || !m_pUpgradeWnd)
         return;
-    Upgrade_type const* upgr = m_upgrade_info->get_upgrade();
+    Upgrade_type* upgr = m_upgrade_info->get_upgrade();
     if (!upgr)
         return;
     m_pUpgradeWnd->DBClickOnUIUpgrade(upgr);
@@ -118,11 +117,11 @@ bool CUIActorMenu::SetInfoCurUpgrade(Upgrade_type* upgrade_type, CInventoryItem*
     return res;
 }
 
-PIItem CUIActorMenu::get_upgrade_item() { return (m_upgrade_selected) ? (PIItem)m_upgrade_selected->m_pData : nullptr; }
+PIItem CUIActorMenu::get_upgrade_item() { return (m_upgrade_selected) ? m_upgrade_selected->item() : nullptr; }
 void CUIActorMenu::SeparateUpgradeItem()
 {
     VERIFY(m_upgrade_selected);
-    if (!m_upgrade_selected || !m_upgrade_selected->m_pData)
+    if (!m_upgrade_selected || !m_upgrade_selected->item())
     {
         return;
     }

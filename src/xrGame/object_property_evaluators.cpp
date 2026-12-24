@@ -12,7 +12,6 @@
 #include "ai/stalker/ai_stalker.h"
 #include "Inventory.h"
 #include "Missile.h"
-#include "FoodItem.h"
 #include "WeaponMagazined.h"
 
 //////////////////////////////////////////////////////////////////////////

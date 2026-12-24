@@ -4,6 +4,7 @@
 
 #include "Blender.h"
 #include "ResourceManager.h"
+#include "da_sky.h"
 
 #include "xrEngine/env/WeatherFrame.h"
 #include "xrEngine/xrHemisphere.h"
@@ -96,6 +97,8 @@ public:
         C.r_Pass("sky2", "sky2", FALSE, TRUE, FALSE);
         C.r_dx11Texture("s_sky0", "$null");
         C.r_dx11Texture("s_sky1", "$null");
+        C.r_dx11Texture("s_sky_model", da_sky_model_rt);
+        C.r_dx11Texture("s_sky_fit", da_sky_fit_rt);
         C.r_dx11Sampler("smp_rtlinear");
         // C.r_Sampler_rtf		("s_tonemap",	"$user$tonemap"	);	//. hack
         C.r_dx11Texture("s_tonemap", "$user$tonemap"); //. hack
@@ -145,10 +148,6 @@ bool dxEnvironmentRender::Pictures::Load(bool now)
 
 dxEnvironmentRender::dxEnvironmentRender()
 {
-    tsky0.create(r2_T_sky0);
-    tsky1.create(r2_T_sky1);
-    t_envmap_0.create(r2_T_envs0);
-    t_envmap_1.create(r2_T_envs1);
     tonemap.create(r2_RT_luminance_cur);
 
     CBlender_skybox b_skybox;
@@ -178,6 +177,14 @@ dxEnvironmentRender::dxEnvironmentRender()
             tclouds1_tstage = C->samp.index;
     }
 
+    for (pcstr name : {da_sky_model_rt, da_sky_fit_rt})
+        if (const u32 stage = sh_2sky->E[0]->passes[0]->T->find_texture_stage(name, false); stage != u32(-1))
+        {
+            ref_texture table;
+            table.create(name);
+            sky_tables.emplace_back(stage, table);
+        }
+
     tonemap_tstage_2sky = sh_2sky->E[0]->passes[0]->T->find_texture_stage(r2_RT_luminance_cur, true);
     tonemap_tstage_clouds = clouds_sh->E[0]->passes[0]->T->find_texture_stage(r2_RT_luminance_cur, true);
 }
@@ -188,8 +195,7 @@ void dxEnvironmentRender::Clear()
         *pictures = {};
     sky_r_textures.clear();
     clouds_r_textures.clear();
-    for (const ref_texture& t : {tsky0, tsky1, t_envmap_0, t_envmap_1})
-        t->surface_set(nullptr);
+    da_sky_clear();
 }
 
 bool dxEnvironmentRender::Show(const env::SkyPictures& first, const env::SkyPictures& second, const env::SkyPictures* next)
@@ -209,6 +215,7 @@ bool dxEnvironmentRender::Show(const env::SkyPictures& first, const env::SkyPict
     else
         ahead = {};
 
+    bool anew = false;
     if (!up())
     {
         const bool now = !shown[0].sky;
@@ -217,16 +224,18 @@ bool dxEnvironmentRender::Show(const env::SkyPictures& first, const env::SkyPict
         {
             shown[0] = wanted[0];
             shown[1] = wanted[1];
+            anew = true;
         }
     }
     if (shown[0].sky)
-        Bind();
+        Bind(anew);
     return up();
 }
 
-void dxEnvironmentRender::Bind()
+void dxEnvironmentRender::Bind(bool anew)
 {
     sky_r_textures.clear();
+    sky_r_textures.insert(sky_r_textures.end(), sky_tables.begin(), sky_tables.end());
     sky_r_textures.emplace_back(tsky0_tstage, shown[0].sky);
     sky_r_textures.emplace_back(tsky1_tstage, shown[1].sky);
     if (tonemap_tstage_2sky != u32(-1))
@@ -238,17 +247,8 @@ void dxEnvironmentRender::Bind()
     if (tonemap_tstage_clouds != u32(-1))
         clouds_r_textures.emplace_back(tonemap_tstage_clouds, tonemap);
 
-    const auto set = [](ref_texture& target, const ref_texture& picture)
-    {
-        gvk::Resource* surface = picture ? picture->surface_get() : nullptr;
-        target->surface_set(surface);
-        _RELEASE(surface);
-    };
-    set(tsky0, shown[0].sky);
-    set(tsky1, shown[1].sky);
-    const bool menu_pp = g_pGamePersistent->OnRenderPPUI_query();
-    set(t_envmap_0, menu_pp ? ref_texture{} : shown[0].sky_env);
-    set(t_envmap_1, menu_pp ? ref_texture{} : shown[1].sky_env);
+    da_sky_show({shown[0].sky, shown[1].sky}, {shown[0].sky_env, shown[1].sky_env}, anew,
+        !g_pGamePersistent->OnRenderPPUI_query());
 }
 
 void dxEnvironmentRender::RenderSky(const env::WeatherFrame& weather, CLensFlare& sun)
@@ -269,7 +269,7 @@ void dxEnvironmentRender::RenderSky(const env::WeatherFrame& weather, CLensFlare
 
     // Fill index buffer
     u16* pib = RImplementation.Index.Lock(20 * 3, i_offset);
-    CopyMemory(pib, hbox_faces, 20 * 3 * 2);
+    memcpy(pib, hbox_faces, 20 * 3 * 2);
     RImplementation.Index.Unlock(20 * 3);
 
     // Fill vertex buffer
@@ -331,7 +331,7 @@ void dxEnvironmentRender::RenderClouds(const env::WeatherFrame& weather)
 
     // Fill index buffer
     u16* pib = RImplementation.Index.Lock(index_count, i_offset);
-    CopyMemory(pib, faces, index_count * sizeof(u16));
+    memcpy(pib, faces, index_count * sizeof(u16));
     RImplementation.Index.Unlock(index_count);
 
     // Fill vertex buffer

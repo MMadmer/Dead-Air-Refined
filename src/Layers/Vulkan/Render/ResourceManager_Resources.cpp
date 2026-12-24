@@ -87,7 +87,9 @@ R_constant_table* CResourceManager::_CreateConstantTable(R_constant_table& C)
         if (table->equal(C))
             return table;
 
+    static u32 last_id{};
     R_constant_table* table = v_constant_tables.emplace_back(xr_new<R_constant_table>(C));
+    table->id = ++last_id;
     table->dwFlags |= xr_resource_flagged::RF_REGISTERED;
 
     return table;
@@ -245,6 +247,16 @@ CTexture* CResourceManager::_CreateTexture(LPCSTR _Name, bool load)
     if (wanted)
         ahead ? void(T->LoadAhead(Assets::Priority::Visible)) : T->Load();
     return T;
+}
+
+void CResourceManager::AskForTextures(const Shader& shader)
+{
+    const bool wanted = Device.b_is_Ready && !bDeferredLoad;
+    each_texture(shader, [wanted](CTexture& texture) {
+        texture_residency::mark_requested(&texture);
+        if (wanted)
+            texture.LoadAhead(Assets::Priority::Visible);
+    });
 }
 
 void CResourceManager::_DeleteTexture(const CTexture* T)

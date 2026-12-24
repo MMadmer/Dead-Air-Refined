@@ -211,6 +211,7 @@ enum EGameActions : u32
     kVEHICLE_GEAR_DOWN,
     kVEHICLE_ENGINE,
     kVEHICLE_CAMERA, // the next view of the vehicle
+    kVEHICLE_NEXT_SEAT, // over to the next empty seat of the vehicle
     kLASTACTION,
     kNOTBINDED
 };
@@ -226,7 +227,7 @@ enum class EKeyContext
     PDA,
     Talk,
     Aim, // a gamepad's while the player looks down the sights
-    Vehicle, // a gamepad's while the player drives
+    Vehicle, // while the player sits in a seat; most of it is a gamepad's, for the driver
     Count
 };
 

@@ -1,5 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The story of a slow frame (xrCore/Hitches.h): what it did, what it waited for, and only for a frame unlike the others.
+
 #include "xrCore/xrCore.h"
 #include "xrCore/Hitches.h"
 

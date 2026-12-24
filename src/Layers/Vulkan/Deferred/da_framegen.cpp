@@ -200,12 +200,6 @@ void da_framegen_switch()
         }
         else if (token == fg.failed_token)
             wanted = nullptr;
-        else if (RImplementation.o.msaa)
-        {
-            // The scene depth is multisampled: nothing can read it.
-            Msg("! [framegen] %s does not run with MSAA", da_fg_token_name(token));
-            wanted = nullptr;
-        }
     }
     fg.token = token;
     fg.generated = generated;
@@ -316,14 +310,12 @@ void da_framegen_frame()
 
     PIX_EVENT(da_framegen_prepare);
 
-    // The hudless frame: the back buffer before the UI goes on it. The back buffer may not stay
-    // bound while it is the source of the copy.
-    target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, nullptr, nullptr, nullptr,
-        static_cast<gvk::DepthStencilView*>(nullptr));
     // FSR resets its history on any step other than exactly one.
     ++fg.frame_index;
-    gvk::Resource* hudless = fg.hudless[fg.frame_index % std::size(da_rt_hudless)]->pSurface;
-    HW.get_context(CHW::IMM_CTX_ID)->CopyResource(hudless, target->rt_Base[HW.CurrentBackBuffer]->pSurface);
+    // The hudless frame: the back buffer before the UI goes on it.
+    const ref_rt& picture = fg.hudless[fg.frame_index % std::size(da_rt_hudless)];
+    target->copy_output(picture);
+    gvk::Resource* hudless = picture->pSurface;
 
     FrameGenFrame frame;
     frame.depth = target->rt_Render_Depth->pSurface;

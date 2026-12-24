@@ -321,6 +321,15 @@
     <string id="kb_vehicle_camera_hint">
         <text>Switches to the next view of the vehicle.</text>
     </string>
+    <string id="kb_vehicle_next_seat">
+        <text>Next seat</text>
+    </string>
+    <string id="kb_vehicle_next_seat_hint">
+        <text>Moves to the next empty seat of the vehicle.</text>
+    </string>
+    <string id="st_seat_no_room">
+        <text>There is no room to get out here</text>
+    </string>
     <!-- The buttons as the gamepad in use names them: Xbox, PlayStation (ps), Nintendo (nx). -->
     <string id="st_key_gpA">
         <text>A</text>

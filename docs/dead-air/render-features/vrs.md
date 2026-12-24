@@ -62,7 +62,6 @@ scope, the previous rate after it.
   multiplies the coarse light in combine_1, so texture detail survives.
 - **Shadow maps, rain map, HUD shadow: no** (depth-only, alpha-tested casters, other sizes).
 - **Stencil maskers: never**: coarse maskers would make the light masks blocky.
-- **MSAA: VRS off** (`o.msaa`): per-sample shaders ignore coarse rates and the inputs assume one sample.
 - **Display-size passes: never** (combine_2, post, flares, UI, velocity and reactive mask, AA, upscale).
 - **combine_1, the GTAO integral, the sky and the cloud deck: never** (13.3, 13.7).
 - **HUD (first-person) pixels: always 1x1** (depth < `r2_hud_depth_limit`).
@@ -78,7 +77,7 @@ does nothing there; `da_vrs_luma_upscaled_pass` runs after the upscale instead a
 at the render pixels' centres (the upscaler's input is jittered and aliased). Output: `rt_vrs_contrast`,
 one RGBA16F texel per 8x8 render pixels:
 
-- `L = dot(rgb, (0.299, 0.587, 0.114))` (gamma-encoded: roughly perceptual);
+- `L = dot(toned rgb, (0.299, 0.587, 0.114))`: the tone curve's result (`da_tone_channels`), roughly perceptual;
 - `x = Ex = sqrt(mean over the block of (L(x+1,y) - L(x,y))^2)`, `y = Ey` likewise vertically,
   `z = mean L`, `w = 1` (valid).
 
@@ -192,8 +191,7 @@ scene stage. `r__vrs_passes` masks passes for QA (bit n = `VrsPass` n).
 - **Jitter**: the image is jitter-agnostic at tile scale; the G-buffer, depth, velocity and reactive
   mask stay full rate, so nothing the upscalers read changes.
 - **Frame generation**: reads depth, velocity and the hudless copy after `phase_pp` - unaffected.
-- **MSAA**: off (3.1). **UI, menu, PDA canvas**: after the stage's reset. **Pause menu post-process**:
-  no rate pass.
+- **UI, menu, PDA canvas**: after the stage's reset. **Pause menu post-process**: no rate pass.
 - **Screenshots and save thumbnails**: read the finished frame - unaffected.
 - **Plant shadows**: shadow maps never get VRS.
 
@@ -204,7 +202,7 @@ scene stage. `r__vrs_passes` masks passes for QA (bit n = `VrsPass` n).
 ```cpp
 enum class VrsPass : u8 { SunLight, Volumetric, Lights, PuddleRefl,
     Forward, VolumetricCombine, SunshaftsBlur, Count };
-bool da_vrs_supported();            // tier 2, a tile of 8/16/32, no MSAA, shaders present, targets made
+bool da_vrs_supported();            // tier 2, a tile of 8/16/32, shaders present, targets made
 int  da_vrs_preset_mode();          // the preset's mode (ps_r__vrs)
 void da_vrs_rate_pass(CBackend&);   // before the sun: the frame's mode and image
 void da_vrs_luma_pass(CBackend&);   // before the upscale (no upscaler)
@@ -280,7 +278,7 @@ The blenders live file-local in `r4_rendertarget_phase_vrs.cpp`; a missing `da_v
 - `r__caps`: `vrs_tier` (2 or 0), `vrs_tile` (the tile at tier 2, else 0), `vrs` (`da_vrs_supported()`).
 - Video tab: no row - the preset owns it.
 - Log at renderer start: `* [vrs] tier 2, tile 16, additional rates 1: mode 1 (preset 1, override -1)`
-  or `* [vrs] off: tier 0 | tile size | MSAA | no scene depth | shaders missing | target creation
+  or `* [vrs] off: tier 0 | tile size | no scene depth | shaders missing | target creation
   failed`; `* [vrs] mode M (preset P, override O, force F)` on every change.
 - `r__gpu_log`: `vrs=` is the rate pass plus the luma pass.
 
@@ -291,7 +289,6 @@ The blenders live file-local in `r4_rendertarget_phase_vrs.cpp`; a missing `da_v
 | no `VK_KHR_fragment_shading_rate`, no attachment rates, `-vk_no_vrs` | off (`tier 0`), one log line, no targets |
 | a tile other than 8, 16, 32 | off (`tile size`) |
 | no large rates | the rate pass clamps to 2x2 |
-| MSAA | off for the session |
 | shader files missing, target creation failure | off, one log line |
 | no history (first frame, reset, the mode switched on, recreated targets) | no image this frame: 1x1 |
 | the render size differs from the targets' | the frame shades 1x1 until the targets are recreated |

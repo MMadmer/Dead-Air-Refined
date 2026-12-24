@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Include/xrAPI/xrAPI.h"
 #include "RenderFactory.h"
 
 // XXX: should be revisited.
@@ -84,7 +85,6 @@ FACTORY_PTR_INSTANCIATE(WallMarkArray)
 
 FACTORY_PTR_INSTANCIATE(FlareRender)
 FACTORY_PTR_INSTANCIATE(ThunderboltRender)
-FACTORY_PTR_INSTANCIATE(ThunderboltDescRender)
 FACTORY_PTR_INSTANCIATE(LensFlareRender)
 FACTORY_PTR_INSTANCIATE(ImGuiRender)
 FACTORY_PTR_INSTANCIATE(EnvironmentRender)

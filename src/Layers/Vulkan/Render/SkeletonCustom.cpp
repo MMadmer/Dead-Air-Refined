@@ -104,10 +104,6 @@ void CKinematics::DebugRender(Fmatrix& XFORM)
 
 CKinematics::CKinematics()
 {
-#ifdef DEBUG
-    dbg_single_use_marker = FALSE;
-#endif
-
     m_is_original_lod = false;
 }
 
@@ -510,6 +506,7 @@ void CKinematics::Spawn()
     CalculateBones_Invalidate();
     da_decals_remove(*this);
     shown_frame = u32(-1);
+    m_shown = {};
     Visibility_Invalidate();
     iRoot = m_tree->root();
     // A pooled instance starts a new life: whatever it drew last is not its previous frame.

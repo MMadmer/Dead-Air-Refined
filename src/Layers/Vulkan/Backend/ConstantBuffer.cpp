@@ -2,27 +2,20 @@
 #include "ConstantBuffer.h"
 #include "gvk_shader.h"
 
-#include "Layers/Vulkan/Render/BufferUtils.h"
-
 namespace xray::render
 {
 CConstantBuffer::~CConstantBuffer()
 {
-    RImplementation.Resources->_DeleteConstantBuffer(m_contextId, this);
-    _RELEASE(m_pBuffer);
-    xr_free(m_pBufferData);
-    xr_free(m_pCommittedData);
+    RImplementation.Resources->_DeleteConstantBuffer(this);
+    for (ConstantValues*& values : m_values)
+        xr_delete(values);
 }
 
-CConstantBuffer::CConstantBuffer(u32 contextId, const gvk::shader::ConstantBuffer& table, u32 kind)
-    : m_contextId(contextId), m_pBuffer(nullptr), m_uiBufferSize(0), m_pBufferData(nullptr), m_pCommittedData(nullptr),
-      m_bChanged(true), m_hasCommittedData(false), m_queuedForFlush(false), m_knownDifferent(false),
-      m_dirtyBegin(0), m_dirtyEnd(0)
+CConstantBuffer::CConstantBuffer(const gvk::shader::ConstantBuffer& table, u32 kind)
 {
     m_strBufferName._set(table.name.c_str());
     m_eBufferType = kind;
     m_uiBufferSize = table.size;
-    const u32 size = table.size;
 
     //	Fill member list with variable descriptions
     // Layout fields of the top-level members only (a structure's own members follow it in the list): buffers with
@@ -37,25 +30,17 @@ CConstantBuffer::CConstantBuffer(u32 contextId, const gvk::shader::ConstantBuffe
     }
 
     m_uiMembersCRC = crc32(m_MembersList.data(), u32(m_MembersList.size() * sizeof(Member)));
-    R_CHK(BufferUtils::CreateConstantBuffer(&m_pBuffer, size));
-    VERIFY(m_pBuffer);
-    m_pBufferData = xr_malloc(size);
-    VERIFY(m_pBufferData);
-    m_pCommittedData = xr_malloc(size);
-    VERIFY(m_pCommittedData);
-    ZeroMemory(m_pBufferData, size);
-    ZeroMemory(m_pCommittedData, size);
-    m_dirtyEnd = size;
-
-#ifdef DEBUG
-    if (m_pBuffer)
-    {
-        m_pBuffer->SetDebugName(table.name.c_str());
-    }
-#endif
 }
 
-bool CConstantBuffer::Similar(CConstantBuffer& _in)
+ConstantValues& CConstantBuffer::CreateValues(u32 contextId)
+{
+    // -cb_nocache tells wrong values from a change that was taken for none: every value set is written again.
+    static const bool compare = !strstr(Core.Params, "-cb_nocache");
+    m_values[contextId] = xr_new<ConstantValues>(m_uiBufferSize, compare);
+    return *m_values[contextId];
+}
+
+bool CConstantBuffer::Similar(const CConstantBuffer& _in) const
 {
     if (m_strBufferName._get() != _in.m_strBufferName._get())
         return false;
@@ -84,94 +69,5 @@ bool CConstantBuffer::Similar(CConstantBuffer& _in)
     }
 
     return true;
-}
-
-bool CConstantBuffer::QueueForFlush()
-{
-    if (m_queuedForFlush)
-        return false;
-
-    m_queuedForFlush = true;
-    return true;
-}
-
-void CConstantBuffer::MarkDirty(u16 offset, size_t size)
-{
-    const u32 end = offset + static_cast<u32>(size);
-    if (!m_bChanged)
-    {
-        m_dirtyBegin = offset;
-        m_dirtyEnd = end;
-        m_bChanged = true;
-        return;
-    }
-
-    m_dirtyBegin = std::min(m_dirtyBegin, static_cast<u32>(offset));
-    m_dirtyEnd = std::max(m_dirtyEnd, end);
-}
-
-void CConstantBuffer::ResetDirtyRange()
-{
-    m_dirtyBegin = m_uiBufferSize;
-    m_dirtyEnd = 0;
-}
-
-void CConstantBuffer::Update(u16 offset, const void* data, size_t size)
-{
-    VERIFY(static_cast<size_t>(offset) + size <= m_uiBufferSize);
-    // QA fork for the stale-constants bug class (blacked-out lamps, stale WVP): with -cb_nocache
-    // every Update dirties unconditionally, splitting "the code is wrong" from "the cache skipped
-    // an upload" in one relaunch. Zero cost on the normal path after the first frame.
-    static const bool cb_nocache = !!strstr(Core.Params, "-cb_nocache");
-    auto* destination = static_cast<u8*>(m_pBufferData) + offset;
-    if (!m_bChanged && !cb_nocache)
-    {
-        if (!memcmp(destination, data, size))
-            return;
-        m_knownDifferent = true;
-    }
-
-    CopyMemory(destination, data, size);
-    MarkDirty(offset, size);
-}
-
-void CConstantBuffer::Flush(u32 context_id)
-{
-    if (!m_bChanged)
-    {
-        m_queuedForFlush = false;
-        return;
-    }
-
-    const size_t dirtySize = m_dirtyEnd - m_dirtyBegin;
-    const auto* currentDirtyData = static_cast<const u8*>(m_pBufferData) + m_dirtyBegin;
-    const auto* committedDirtyData = static_cast<const u8*>(m_pCommittedData) + m_dirtyBegin;
-    if (m_hasCommittedData && !m_knownDifferent && !memcmp(currentDirtyData, committedDirtyData, dirtySize))
-    {
-        m_bChanged = false;
-        m_queuedForFlush = false;
-        m_knownDifferent = false;
-        ResetDirtyRange();
-        return;
-    }
-
-    void* pData;
-    gvk::MappedSubresource pSubRes;
-    const auto context = HW.get_context(context_id);
-    CHK_DX(context->Map(m_pBuffer, 0, gvk::MAP_WRITE_DISCARD, 0, &pSubRes));
-    pData = pSubRes.pData;
-    VERIFY(pData);
-    VERIFY(m_pBufferData);
-    CopyMemory(pData, m_pBufferData, m_uiBufferSize);
-    context->Unmap(m_pBuffer, 0);
-    if (m_hasCommittedData)
-        CopyMemory(static_cast<u8*>(m_pCommittedData) + m_dirtyBegin, currentDirtyData, dirtySize);
-    else
-        CopyMemory(m_pCommittedData, m_pBufferData, m_uiBufferSize);
-    m_hasCommittedData = true;
-    m_bChanged = false;
-    m_queuedForFlush = false;
-    m_knownDifferent = false;
-    ResetDirtyRange();
 }
 } // namespace xray::render

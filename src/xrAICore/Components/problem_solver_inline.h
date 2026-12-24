@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "Include/xrAPI/xrAPI.h"
 #include "xrAICore/Navigation/graph_engine.h"
 #include "xrAICore/Navigation/graph_engine_space.h"
 

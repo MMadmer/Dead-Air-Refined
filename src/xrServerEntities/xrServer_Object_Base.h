@@ -66,6 +66,8 @@ class CSE_Abstract : public IServerEntity, public CPureServerObject, public CScr
 
     void write_spawn_head(NET_Packet& packet, BOOL local);
     void close_spawn_state(NET_Packet& packet, u32 position);
+    // False when the record ends here: one without a version holds no state.
+    bool read_spawn_head(NET_Packet& packet, u16& state_size);
 
 public:
     enum ESpawnFlags
@@ -135,6 +137,11 @@ public:
     [[nodiscard]] bool spawn_write_native(NET_Packet& packet, BOOL local);
     [[nodiscard]] virtual bool state_write_native(NET_Packet& packet);
     virtual BOOL Spawn_Read(NET_Packet& tNetPacket);
+    // Whether nothing but the object's C++ class has a part in STATE_Read. Asked on the thread of the virtual machine.
+    [[nodiscard]] virtual bool state_is_read_natively() const { return true; }
+    // Spawn_Read and STATE_Read of such an object, on any thread.
+    void spawn_read_native(NET_Packet& packet);
+    virtual void state_read_native(NET_Packet& packet, u16 size);
     // Whether the pointer names a server entity that still exists. Lua keeps raw pointers
     // to server objects, and the script-facing accessors ask before dispatching through one.
     static bool is_live_object(const CSE_Abstract* object);

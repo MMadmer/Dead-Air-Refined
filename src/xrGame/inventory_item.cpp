@@ -27,17 +27,8 @@
 
 #define ITEM_REMOVE_TIME 30000
 
-namespace
-{
-// Every item made and not yet destroyed (made and destroyed on the main thread).
-phmap::flat_hash_set<const CInventoryItem*> liveItems;
-}
-
-bool CInventoryItem::IsAlive(const CInventoryItem* item) { return liveItems.contains(item); }
-
 CInventoryItem::CInventoryItem()
 {
-    liveItems.insert(this);
     m_flags.assign(FRuckDefault | FCanTake | FCanTrade | FAllowSprint);
 
     m_ItemCurrPlace.value = 0;
@@ -51,8 +42,6 @@ CInventoryItem::~CInventoryItem()
 #ifdef DEBUG
     Device.overlays.Remove(this);
 #endif
-    liveItems.erase(this);
-
     const bool B_GOOD = !m_pInventory || !m_pInventory->m_all.contains(this);
     if (!B_GOOD)
     {
@@ -112,7 +101,11 @@ void CInventoryItem::Hit(SHit* pHDS)
     ChangeCondition(-hit_power);
 }
 
-bool CInventoryItem::Useful() const { return CanTake(); }
+bool CInventoryItem::Useful() const
+{
+    const ObjectParts* const parts = object().parts();
+    return CanTake() && (!parts || parts->can_be_taken());
+}
 bool CInventoryItem::ActivateItem() { return false; }
 void CInventoryItem::DeactivateItem() {}
 void CInventoryItem::OnH_B_Independent(bool just_before_destroy)
@@ -241,7 +234,7 @@ bool CInventoryItem::net_Spawn(CSE_Abstract* DC)
 void CInventoryItem::net_Destroy()
 {
     if (m_pInventory)
-        m_pInventory->net_Relcase(&object());
+        m_pInventory->Forget(this);
 }
 
 void CInventoryItem::save(NET_Packet& packet)
@@ -343,7 +336,10 @@ void CInventoryItem::reinit()
 
 bool CInventoryItem::can_kill() const { return false; }
 CInventoryItem* CInventoryItem::can_kill(CInventory* inventory) const { return (nullptr); }
-const CInventoryItem* CInventoryItem::can_kill(const xr_vector<const CGameObject*>& items) const { return (nullptr); }
+const CInventoryItem* CInventoryItem::can_kill(const xr_vector<ObjectRef<const CGameObject>>& items) const
+{
+    return (nullptr);
+}
 CInventoryItem* CInventoryItem::can_make_killing(const CInventory* inventory) const { return (nullptr); }
 bool CInventoryItem::ready_to_kill() const { return false; }
 void CInventoryItem::activate_physic_shell()

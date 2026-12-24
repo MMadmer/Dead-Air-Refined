@@ -1,52 +1,14 @@
 #include "StdAfx.h"
 #include "CustomDetector.h"
 #include "ui/ArtefactDetectorUI.h"
-#include "HUDManager.h"
+#include "Actor.h"
+#include "Include/xrRender/Kinematics.h"
 #include "Inventory.h"
 #include "Level.h"
-#include "map_manager.h"
-#include "ActorEffector.h"
-#include "Actor.h"
-#include "xrUICore/Windows/UIWindow.h"
-#include "player_hud.h"
-#include "Weapon.h"
-#include "Torch.h"
 #include "ParticlesObject.h"
-#include "Include/xrRender/Kinematics.h"
-#include "xrCommon/xr_hash_map.h"
-
-namespace
-{
-struct DetectorExtendedConfig
-{
-    bool lightEnableFromIdle{};
-    bool lightDisableFromIdle{};
-    bool lightHudOnly{};
-    bool lightStateControlled{};
-    bool idleZoom{};
-};
-
-xr_flat_hash_map<const CCustomDetector*, DetectorExtendedConfig> detectorExtendedConfigs;
-
-const DetectorExtendedConfig& detector_extended_config(const CCustomDetector* detector)
-{
-    static const DetectorExtendedConfig defaults;
-    const auto config = detectorExtendedConfigs.find(detector);
-    return config != detectorExtendedConfigs.end() ? config->second : defaults;
-}
-}
-
-ITEM_INFO::ITEM_INFO() : snd_time(0), cur_period(0)
-{
-    pParticle = nullptr;
-    curr_ref = nullptr;
-}
-
-ITEM_INFO::~ITEM_INFO()
-{
-    if (pParticle)
-        CParticlesObject::Destroy(pParticle);
-}
+#include "Torch.h"
+#include "Weapon.h"
+#include "player_hud.h"
 
 // The part of the compatibility rule that does not depend on the moment: a one-handed item
 // from a slot the detector may share. Reused once the show cycle is over (see OnAnimationEnd).
@@ -157,31 +119,17 @@ void CCustomDetector::ToggleDetector(bool bFastMode)
 void CCustomDetector::OnStateSwitch(u32 S, u32 oldState)
 {
     inherited::OnStateSwitch(S, oldState);
-    UpdateHudParticles(S == eIdle);
-
-    const DetectorExtendedConfig& config = detector_extended_config(this);
-    const auto enableLight = [this]()
-    {
-        if (!m_light_enabled || m_light.burns() || UsesActorTorchLightProxy())
-            return;
-
-        m_light.set(true);
-        if (m_sounds.FindSoundItem("sndSwitch", false))
-            m_sounds.PlaySound("sndSwitch", Fvector().set(0.f, 0.f, 0.f), this, true, false);
-    };
+    ShowHudParticles(S == eIdle);
 
     switch (S)
     {
     case eShowing:
     {
-        // A detector in the hands works, whichever path raised it. Only ToggleDetector set the
-        // flag; a script show (switch_state(eShowing), the item scenes bringing a glowstick
-        // back) left it clear, so IsWorking() stayed false: active_detector() answered nil and
-        // UpdateDeviceEffects put the light out every frame.
+        // A detector in the hands works, whichever path raised it: a script shows one by its state alone.
         if (!m_bWorking)
             TurnDetectorInternal(true);
-        if (config.lightStateControlled && !config.lightEnableFromIdle)
-            enableLight();
+        if (!m_detector_def->lamp.lit_once_up)
+            SwitchLampOn();
         g_player_hud->attach_item(this);
         m_sounds.PlaySound("sndShow", Fvector().set(0, 0, 0), this, true, false);
         PlayHUDMotion(m_bFastAnimMode ? "anm_show_fast" : "anm_show", "anim_show", FALSE /*TRUE*/, this, GetState());
@@ -190,7 +138,7 @@ void CCustomDetector::OnStateSwitch(u32 S, u32 oldState)
     break;
     case eHiding:
     {
-        if (config.lightStateControlled && config.lightDisableFromIdle)
+        if (m_detector_def->lamp.out_on_the_way_down)
             m_light.set(false);
         if (oldState != eHiding)
         {
@@ -208,10 +156,10 @@ void CCustomDetector::OnStateSwitch(u32 S, u32 oldState)
     break;
     case eIdleZoom:
     {
-        if (config.idleZoom)
+        if (m_detector_def->aims)
         {
-            if (config.lightStateControlled && config.lightEnableFromIdle)
-                enableLight();
+            if (m_detector_def->lamp.lit_once_up)
+                SwitchLampOn();
             PlayHUDMotion("anm_zoom", "anim_idle", TRUE, nullptr, GetState());
             SetPending(FALSE);
         }
@@ -231,14 +179,8 @@ void CCustomDetector::OnAnimationEnd(u32 state)
     {
     case eShowing:
     {
-        const DetectorExtendedConfig& config = detector_extended_config(this);
-        if (config.lightStateControlled && config.lightEnableFromIdle && m_light_enabled && !UsesActorTorchLightProxy())
-        {
-            const bool wasActive = m_light.burns();
-            m_light.set(true);
-            if (!wasActive && m_sounds.FindSoundItem("sndSwitch", false))
-                m_sounds.PlaySound("sndSwitch", Fvector().set(0.f, 0.f, 0.f), this, true, false);
-        }
+        if (m_detector_def->lamp.lit_once_up)
+            SwitchLampOn();
         // A two-handed weapon drawn while this show cycle was still playing found
         // HideDetector in a non-idle state and left both in the hands (the weapon's draw
         // passes allow_activation before the detector is attached). Judge the pair again
@@ -252,8 +194,8 @@ void CCustomDetector::OnAnimationEnd(u32 state)
         }
         else
             SwitchState(eIdle);
-        if (IsUsingCondition() && m_fDecayRate > 0.f)
-            ChangeCondition(-m_fDecayRate);
+        if (IsUsingCondition() && m_detector_def->wear > 0.f)
+            ChangeCondition(-m_detector_def->wear);
     }
     break;
     case eHiding:
@@ -268,28 +210,10 @@ void CCustomDetector::OnAnimationEnd(u32 state)
 }
 
 void CCustomDetector::UpdateXForm() { CInventoryItem::UpdateXForm(); }
-void CCustomDetector::OnActiveItem() { return; }
-void CCustomDetector::OnHiddenItem() {}
-CCustomDetector::CCustomDetector()
-{
-    m_ui = nullptr;
-    m_bFastAnimMode = false;
-    m_bNeedActivation = false;
-    m_light_enabled = false;
-    m_particles_enabled = false;
-    m_hud_particles_enabled = false;
-    m_particles_bone = BI_NONE;
-    m_hud_particles = nullptr;
-}
 
-CCustomDetector::~CCustomDetector()
-{
-    detectorExtendedConfigs.erase(this);
-    m_artefacts.destroy();
-    TurnDetectorInternal(false);
-    CParticlesObject::Destroy(m_hud_particles);
-    xr_delete(m_ui);
-}
+CCustomDetector::CCustomDetector(const u8 rank) : m_artefacts(rank) {}
+
+CCustomDetector::~CCustomDetector() { CParticlesObject::Destroy(m_hud_particles); }
 
 bool CCustomDetector::net_Spawn(CSE_Abstract* DC)
 {
@@ -299,27 +223,24 @@ bool CCustomDetector::net_Spawn(CSE_Abstract* DC)
     IKinematics* visual = smart_cast<IKinematics*>(Visual());
     R_ASSERT(visual);
 
-    const DetectorExtendedConfig& config = detector_extended_config(this);
-    if (m_light_enabled)
+    if (m_detector_def->lamp.on)
     {
-        const bool spot = pSettings->r_bool(cNameSect(), "light_spot");
-        m_light.create(spot ? IRender_Light::SPOT : IRender_Light::POINT, cNameSect_str());
-        m_light_bone = visual->LL_BoneID(pSettings->r_string(cNameSect(), "light_bone"));
-        m_light.follow(LightFixture::Stand::Of<&CCustomDetector::LightPlace>(this));
-        m_light.set(!H_Parent() && !config.lightHudOnly);
+        m_light.create(m_detector_def->lamp.spot ? IRender_Light::SPOT : IRender_Light::POINT, cNameSect_str());
+        m_light_bone = visual->LL_BoneID(m_detector_def->lamp.bone);
+        m_light.follow(LightFixture::Stand::Of<&CCustomDetector::LampPlace>(this));
+        m_light.set(!H_Parent() && !m_detector_def->lamp.in_hands_only);
     }
 
-    if (m_particles_enabled)
+    if (m_detector_def->world_particles)
     {
         CParticlesPlayer::LoadParticles(visual);
-        m_particles_bone = visual->LL_BoneID(m_particles_bone_name);
+        m_particles_bone = visual->LL_BoneID(m_detector_def->particles_bone);
         if (m_particles_bone == BI_NONE)
-            Msg("! Detector '%s' has no particle bone '%s'", cNameSect().c_str(), m_particles_bone_name.c_str());
-        else if (m_particles_name.size() && xr_strcmp(m_particles_name.c_str(), "none"))
-            StartParticles(m_particles_name, m_particles_bone, Fvector().set(0.0f, 1.0f, 0.0f), ID(), -1, false);
+            Msg("! Detector '%s' has no particle bone '%s'", cNameSect().c_str(), m_detector_def->particles_bone.c_str());
+        StartWorldParticles();
     }
 
-    TurnDetectorInternal(false);
+    m_bWorking = false;
     return true;
 }
 
@@ -335,30 +256,13 @@ void CCustomDetector::Load(LPCSTR section)
     m_animation_slot = 7;
     inherited::Load(section);
 
-    m_fAfDetectRadius = pSettings->r_float(section, "af_radius");
-    m_fAfVisRadius = pSettings->r_float(section, "af_vis_radius");
-    m_fDecayRate = READ_IF_EXISTS(pSettings, r_float, section, "decay_rate", 0.f); //Alundaio
+    m_detector_def = &def_of<DetectorDef>(section);
     m_artefacts.load(section, "af");
 
     m_sounds.LoadSound(section, "snd_draw", "sndShow");
     m_sounds.LoadSound(section, "snd_holster", "sndHide");
     if (pSettings->line_exist(section, "snd_switch"))
         m_sounds.LoadSound(section, "snd_switch", "sndSwitch");
-
-    const bool lightEnabled = pSettings->r_bool(section, "light_enabled");
-    DetectorExtendedConfig& config = detectorExtendedConfigs[this];
-    config.lightEnableFromIdle = pSettings->read_if_exists<bool>(section, "light_enable_from_idle", lightEnabled);
-    config.lightDisableFromIdle = pSettings->read_if_exists<bool>(section, "light_disable_from_idle", lightEnabled);
-    config.lightHudOnly = pSettings->read_if_exists<bool>(section, "light_hud_only", false);
-    config.lightStateControlled = lightEnabled || pSettings->line_exist(section, "light_enable_from_idle") ||
-        pSettings->line_exist(section, "light_disable_from_idle");
-    config.idleZoom = HudSection().size() && pSettings->line_exist(HudSection().c_str(), "anm_zoom");
-
-    m_light_enabled = lightEnabled;
-    m_particles_enabled = pSettings->r_bool(section, "particles_enabled");
-    m_hud_particles_enabled = pSettings->r_bool(section, "hud_particles_enabled");
-    m_particles_name = pSettings->r_string(section, "particles");
-    m_particles_bone_name = pSettings->r_string(section, "particles_bone");
 }
 
 void CCustomDetector::shedule_Update(u32 dt)
@@ -368,21 +272,42 @@ void CCustomDetector::shedule_Update(u32 dt)
     if (!IsWorking())
         return;
 
-    Position().set(H_Parent()->Position());
+    const Fvector& place = H_Parent()->Position();
+    Position().set(place);
 
-    Fvector P;
-    P.set(H_Parent()->Position());
-
-    const float detection_radius = IsUsingCondition() && GetCondition() <= 0.01f ? 0.f : m_fAfDetectRadius;
-    m_artefacts.feel_touch_update(P, detection_radius);
+    const bool worn_out = IsUsingCondition() && GetCondition() <= 0.01f;
+    m_artefacts.look_around(place, worn_out ? 0.f : m_detector_def->reach);
 }
 
 bool CCustomDetector::IsWorking() { return m_bWorking && H_Parent() && H_Parent() == Level().CurrentViewEntity(); }
-void CCustomDetector::UpfateWork()
+
+CCustomDetector::NearestArtefact CCustomDetector::ListenForArtefacts()
 {
-    UpdateAf();
-    if (m_ui)
-        m_ui->update();
+    ArtefactsInReach::Found* nearest = nullptr;
+    float nearest_distance = flt_max;
+    EachArtefact([&](ArtefactsInReach::Found& found, const float distance)
+    {
+        if (distance >= nearest_distance)
+            return;
+        nearest = &found;
+        nearest_distance = distance;
+    });
+    if (!nearest)
+        return {};
+
+    NearestArtefact result{nearest->thing, clampr(nearest_distance / m_detector_def->reach, 0.f, 1.f)};
+    const Fvector2& periods = nearest->kind->periods;
+    const detector::Tone tone = detector::tone_at(periods.x, periods.y, result.share);
+    nearest->signal.period = tone.period;
+    result.signalled = nearest->signal.due(Device.fTimeDelta);
+    if (result.signalled)
+    {
+        HUD_SOUND_ITEM& sound = nearest->kind->sound;
+        HUD_SOUND_ITEM::PlaySound(sound, Fvector{}, this, true);
+        if (sound.m_activeSnd)
+            sound.m_activeSnd->snd.set_frequency(tone.pitch);
+    }
+    return result;
 }
 
 void CCustomDetector::UpdateVisibility()
@@ -403,18 +328,16 @@ void CCustomDetector::UpdateVisibility()
             if (wpn)
             {
                 const u32 weaponState = wpn->GetState();
-                const DetectorExtendedConfig& config = detector_extended_config(this);
                 if (weaponState == CWeapon::eReload || weaponState == CWeapon::eSwitch)
                 {
                     HideDetector(true);
                     m_bNeedActivation = true;
                 }
                 // Aiming keeps the item in the left hand: one without an aim pose of its own holds its idle
-                // while the weapon aims in the right (the shots pay for it, CActor::GetWeaponAccuracy). It was put
-                // away for the left hand to steady the pistol, and a lamp went dark at every shot.
+                // while the weapon aims in the right (the shots pay for it, CActor::GetWeaponAccuracy).
                 else if (wpn->IsZoomed())
                 {
-                    if (config.idleZoom && GetState() != eIdleZoom)
+                    if (m_detector_def->aims && GetState() != eIdleZoom)
                         SwitchState(eIdleZoom);
                 }
                 else if (GetState() == eIdleZoom)
@@ -442,14 +365,10 @@ void CCustomDetector::UpdateVisibility()
 void CCustomDetector::UpdateCL()
 {
     inherited::UpdateCL();
-    UpdateDeviceEffects();
 
-    // Same rule as the torch: a light the actor holds bypasses the local shadow budget.
-    // Otherwise the single budgeted slot goes to whatever world lamp scores nearer and the
-    // glowstick in hand stops casting shadows entirely. Refreshed every frame because
-    // ownership changes on pickup and drop.
-    if (m_light_enabled)
-        m_light.main.render->set_never_demote(!!smart_cast<CActor*>(H_Parent()));
+    if (H_Parent() && (!IsWorking() || TorchShinesInstead()))
+        m_light.set(false);
+    MoveHudParticles();
 
     if (H_Parent() != Level().CurrentEntity())
         return;
@@ -459,15 +378,20 @@ void CCustomDetector::UpdateCL()
         return;
 
     DrainCondition(Device.fTimeDelta);
-    UpfateWork();
+    UpdateAf();
+    if (m_ui)
+        m_ui->update();
 }
 
 void CCustomDetector::OnH_A_Chield()
 {
     inherited::OnH_A_Chield();
     m_light.set(false);
-    if (m_particles_enabled && m_particles_name.size())
-        StopParticles(m_particles_name, BI_NONE, true);
+    // As the torch's: a light the actor holds keeps its shadows whatever the lamps around cost.
+    if (m_light.main.render)
+        m_light.main.render->set_never_demote(!!smart_cast<CActor*>(H_Parent()));
+    if (m_detector_def->world_particles && m_detector_def->particles.size())
+        StopParticles(m_detector_def->particles, BI_NONE, true);
 }
 
 void CCustomDetector::OnH_B_Independent(bool just_before_destroy)
@@ -475,18 +399,18 @@ void CCustomDetector::OnH_B_Independent(bool just_before_destroy)
     inherited::OnH_B_Independent(just_before_destroy);
 
     m_artefacts.clear();
-    m_light.set(!detector_extended_config(this).lightHudOnly);
-    if (m_particles_enabled && m_particles_bone != BI_NONE && m_particles_name.size() &&
-        xr_strcmp(m_particles_name.c_str(), "none"))
-        StartParticles(m_particles_name, m_particles_bone, Fvector().set(0.0f, 1.0f, 0.0f), ID(), -1, false);
+    m_light.set(m_detector_def->lamp.on && !m_detector_def->lamp.in_hands_only);
+    if (m_light.main.render)
+        m_light.main.render->set_never_demote(false);
+    StartWorldParticles();
     CParticlesObject::Destroy(m_hud_particles);
 
-	if (GetState() != eHidden)
-	{
-		// Detaching hud item and animation stop in OnH_A_Independent
-		TurnDetectorInternal(false);
-		SwitchState(eHidden);
-	}
+    if (GetState() != eHidden)
+    {
+        // Detaching hud item and animation stop in OnH_A_Independent
+        TurnDetectorInternal(false);
+        SwitchState(eHidden);
+    }
 }
 
 void CCustomDetector::OnMoveToRuck(const SInvItemPlace& prev)
@@ -502,46 +426,57 @@ void CCustomDetector::OnMoveToRuck(const SInvItemPlace& prev)
     StopCurrentAnimWithoutCallback();
 }
 
-void CCustomDetector::OnMoveToSlot(const SInvItemPlace& prev) { inherited::OnMoveToSlot(prev); }
 void CCustomDetector::TurnDetectorInternal(bool b)
 {
     m_bWorking = b;
     if (b && !m_ui)
-    {
         CreateUI();
-    }
-    else
-    {
-        //.		xr_delete			(m_ui);
-    }
-
-    UpdateNightVisionMode(b);
 }
 
-#include "game_base_space.h"
-void CCustomDetector::UpdateNightVisionMode(bool b_on) {}
-
-void CCustomDetector::UpdateHudParticles(bool active)
+void CCustomDetector::StartWorldParticles()
 {
-    if (!m_hud_particles_enabled)
+    if (m_detector_def->world_particles && m_detector_def->particles.size() && m_particles_bone != BI_NONE)
+        StartParticles(m_detector_def->particles, m_particles_bone, Fvector{0.f, 1.f, 0.f}, ID(), -1, false);
+}
+
+void CCustomDetector::ShowHudParticles(const bool on)
+{
+    if (!m_detector_def->hud_particles || !m_detector_def->particles.size())
         return;
 
-    if (!active || !m_particles_name.size() || !xr_strcmp(m_particles_name.c_str(), "none"))
-    {
+    if (!on)
         CParticlesObject::Destroy(m_hud_particles);
-        return;
-    }
-
-    if (!m_hud_particles)
+    else if (!m_hud_particles)
     {
-        m_hud_particles = CParticlesObject::Create(m_particles_name.c_str(), FALSE);
+        m_hud_particles = CParticlesObject::Create(m_detector_def->particles.c_str(), FALSE);
         if (m_hud_particles)
             m_hud_particles->Play(true);
     }
 }
 
+void CCustomDetector::MoveHudParticles()
+{
+    attachable_hud_item* const item = m_hud_particles ? HudItemData() : nullptr;
+    if (!item)
+        return;
+    firedeps deps;
+    item->setup_firedeps(deps);
+    Fmatrix place = deps.m_FireParticlesXForm;
+    place.c.set(deps.vLastFP);
+    m_hud_particles->UpdateParent(place, Fvector{});
+}
+
+void CCustomDetector::SwitchLampOn()
+{
+    if (!m_detector_def->lamp.on || m_light.burns() || TorchShinesInstead())
+        return;
+    m_light.set(true);
+    if (m_sounds.FindSoundItem("sndSwitch", false))
+        m_sounds.PlaySound("sndSwitch", Fvector{}, this, true, false);
+}
+
 // In the hands, or at the bone of its model in the world.
-Fmatrix CCustomDetector::LightPlace()
+Fmatrix CCustomDetector::LampPlace()
 {
     if (attachable_hud_item* item = HudItemData())
     {
@@ -558,65 +493,9 @@ Fmatrix CCustomDetector::LightPlace()
     return Fmatrix().mul_43(XFORM(), visual->LL_GetTransform(m_light_bone));
 }
 
-void CCustomDetector::UpdateDeviceEffects()
+bool CCustomDetector::TorchShinesInstead()
 {
-    if (H_Parent() && (!IsWorking() || UsesActorTorchLightProxy()))
-        m_light.set(false);
-
-    if (m_hud_particles)
-    {
-        attachable_hud_item* hud_item = HudItemData();
-        if (hud_item)
-        {
-            firedeps deps;
-            hud_item->setup_firedeps(deps);
-            Fmatrix transform = deps.m_FireParticlesXForm;
-            transform.c.set(deps.vLastFP);
-            m_hud_particles->UpdateParent(transform, Fvector().set(0.0f, 0.0f, 0.0f));
-        }
-    }
-}
-
-bool CCustomDetector::UsesActorTorchLightProxy()
-{
-    // Dead Air mirrors these detector lights through the actor's torch.
-    const std::string_view section = cNameSect().c_str();
-    if (section != "device_flashlight" && !section.starts_with("device_glowstick"))
-        return false;
-
-    CActor* actor = smart_cast<CActor*>(H_Parent());
-    if (!actor)
-        return false;
-
-    CTorch* torch = smart_cast<CTorch*>(actor->inventory().ItemFromSlot(TORCH_SLOT));
+    CActor* const actor = m_detector_def->lamp.by_torch ? smart_cast<CActor*>(H_Parent()) : nullptr;
+    CTorch* const torch = actor ? smart_cast<CTorch*>(actor->inventory().ItemFromSlot(TORCH_SLOT)) : nullptr;
     return torch && torch->torch_active();
-}
-
-CZoneList::~CZoneList()
-{
-    clear();
-    destroy();
-}
-
-bool CZoneList::feel_touch_contact(IGameObject* O)
-{
-    if (!m_TypesMap.contains(O->cNameSect()))
-        return false;
-    CCustomZone* zone = smart_cast<CCustomZone*>(O);
-    return zone && zone->IsEnabled();
-}
-
-bool CAfList::feel_touch_contact(IGameObject* O)
-{
-    TypesMapIt it = m_TypesMap.find(O->cNameSect());
-
-    bool res = (it != m_TypesMap.end());
-    if (res)
-    {
-        CArtefact* pAf = smart_cast<CArtefact*>(O);
-
-        if (pAf->GetAfRank() > m_af_rank)
-            res = false;
-    }
-    return res;
 }

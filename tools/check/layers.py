@@ -27,7 +27,7 @@ VULKAN = "src/Layers/Vulkan/"
 
 # A module: its folders and files, the first that fits taken.
 MODULES = [
-    ("animation", ["src/xrCore/Animation/*"]),
+    ("animation", ["src/xrCore/Animation/*", "src/Include/xrRender/Kinematic*", "src/Include/xrRender/animation_*"]),
     ("world", ["src/Common/world/*"]),
     ("weather", ["src/xrEngine/" + name for name in (
         "env/*", "Environment*", "Rain.*", "thunderbolt.*", "xr_efflensflare.*", "da_climate.*", "da_ice.*", "da_media.*", "da_season*",
@@ -48,9 +48,9 @@ MODULES = [
 # From the module all stand on to the ones nothing stands on.
 ORDER = [
     "xrNet", "xrContentSync",                                                                  # platform: without the engine
-    "xrCore", "Include",                                                                       # base and platform
+    "xrCore", "Include", "world",                                                              # base and platform
     "xrAssets", "xrMaterialSystem", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices",      # services
-    "xrCDB", "world",                                                                          # scene
+    "xrCDB",                                                                                   # scene
     "animation", "xrParticles", "xrNav", "xrAICore", "xrPhysics",                              # simulation
     "xrEngine",                                                                                # kernel
     "weather",                                                                                 # world
@@ -99,7 +99,7 @@ NOT_DIRECTX = [VULKAN + name for name in ("Shader/gvk_shader_compile.cpp", "Core
 HEADERS = [
     Rule("windows", "windows.h winsock2.h ws2tcpip.h shellapi.h shlobj.h dbghelp.h psapi.h tlhelp32.h mmsystem.h objbase.h winhttp.h "
          "bcrypt.h wincrypt.h intrin.h io.h direct.h process.h share.h new.h malloc.h",
-         ["src/*"], PLATFORM + OWN_PROGRAMS + ["src/xrNet/WinHttpTransport.cpp", "src/xrNet/CryptoCng.cpp"],
+         ["src/*"], PLATFORM + OWN_PROGRAMS + ["src/xrNet/WinHttpTransport.cpp", "src/xrNet/CryptoCng.cpp", "src/xrServices/KeyStore.cpp"],
          "what the system does is asked of src/xrCore/Platform"),
     Rule("directx", "d3d* dxgi* directx* wincodec* nvapi* amd_ags* dstorage* dxcapi*", ["src/*"], NOT_DIRECTX, "DirectX, COM and NvAPI stand in the files of NOT_DIRECTX alone"),
 ]
@@ -117,8 +117,8 @@ WORDS = [
     Rule("compiler", "__try __except __forceinline _alloca", ["src/*"], PLATFORM + OWN_PROGRAMS,
          "the compiler's own words stand behind the names of src/Common/Compiler.inl"),
 ]
-MACHINE = re.compile(r"(?i)\b[A-Z]:[\\/]{1,2}(?:Games|Users|Work|Projects)\b")
-MACHINE_WHY = "a tool is told where things are, or finds them from its own place"
+MACHINE = re.compile(r"(?i)\b[A-Z]:[\\/]{1,2}(?:Games|Users|Work|Projects|Tools|Program Files)\b")
+MACHINE_WHY = "where a thing lies on this machine is asked of tools/places.py"
 SCRIPTS = (".py", ".ps1", ".psm1", ".cmake", ".txt", ".yml", ".bat", ".cmd", ".sh")
 
 COMMENT = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])\'', re.S)

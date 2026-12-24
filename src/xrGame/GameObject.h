@@ -14,6 +14,7 @@
 #include "script_binder.h"
 #include "Hit.h"
 #include "object_callbacks.h"
+#include "parts/object_parts.h"
 
 #include "xrScriptEngine/script_space_forward.hpp"
 
@@ -37,13 +38,12 @@ class CScriptEntity;
 class CAI_ObjectLocation;
 class CWeapon;
 class CExplosive;
-class CHolderCustom;
 class CAttachmentOwner;
 class CBaseMonster;
 class CSpaceRestrictor;
 class CAttachableItem;
 class animation_movement_controller;
-class CBlend;
+class BlendRef;
 class ai_obstacle;
 
 class IKinematics;
@@ -78,6 +78,7 @@ protected:
 private:
     shared_str m_sTipText;
     bool m_bNonscriptUsable;
+    bool m_ghost{};
     bool m_spawned;
     Flags32 m_server_flags;
     CAI_ObjectLocation* m_ai_location;
@@ -87,6 +88,7 @@ private:
     int m_script_clsid;
     u32 m_spawn_time;
     ObjectCallbacks m_callbacks;
+    xr_unique_ptr<ObjectParts> m_parts; // none for most objects
     ai_obstacle* m_ai_obstacle;
     Fmatrix m_previous_matrix;
     CALLBACK_VECTOR m_visual_callback;
@@ -182,6 +184,13 @@ public:
     virtual CEntityAlive* cast_entity_alive() override { return nullptr; }
     virtual CActor* cast_actor() override { return nullptr; }
     CGameObject* cast_game_object() { return this; }
+    // What the object can do beside what its class is (parts/object_parts.h): nullptr when it cannot.
+    template <typename Part>
+    [[nodiscard]] Part* part() const
+    {
+        return m_parts ? static_cast<Part*>(m_parts->find(object_part_kind<Part>)) : nullptr;
+    }
+    [[nodiscard]] ObjectParts* parts() const { return m_parts.get(); }
     virtual CCustomZone* cast_custom_zone() override { return nullptr; }
     virtual CPhysicsShellHolder* cast_physics_shell_holder() override { return nullptr; }
     virtual IInputReceiver* cast_input_receiver() override { return nullptr; }
@@ -194,14 +203,9 @@ public:
     virtual CExplosive* cast_explosive() override { return nullptr; }
     virtual CSpaceRestrictor* cast_restrictor() override { return nullptr; }
     virtual CAttachableItem* cast_attachable_item() override { return nullptr; }
-    virtual CHolderCustom* cast_holder_custom() override { return nullptr; }
     virtual CBaseMonster* cast_base_monster() override { return nullptr; }
     CShellLauncher* cast_shell_launcher() override { return nullptr; }
     virtual bool feel_touch_on_contact(IGameObject*) override { return TRUE; }
-    // Utilities
-    // XXX: move out
-    static void u_EventGen(NET_Packet& P, u32 type, u32 dest);
-    static void u_EventSend(NET_Packet& P);
     // Methods
     virtual void Load(LPCSTR section) override;
     void PostLoad(LPCSTR section) override; //--#SM+#--
@@ -214,8 +218,6 @@ public:
     virtual void net_Export(NET_Packet& packet) override {} // export to server
     virtual bool net_Spawn(CSE_Abstract* entity) override;
     virtual void net_Destroy() override;
-    virtual void net_Relcase(IGameObject* O) override;
-    bool hears_farewells() override { return scriptBinder.hears_farewells(); }
     virtual void save(NET_Packet& output_packet) override;
     virtual void load(IReader& input_packet);
     // Position stack
@@ -233,7 +235,9 @@ public:
     virtual void OnEvent(const GameEvent& event);
     virtual void Hit(SHit* pHDS) override {}
     virtual bool BonePassBullet(int boneID) override { return FALSE; }
-    bool IsGhost() const;
+    // A hit from the outside: the object's parts have it first.
+    void TakeHit(SHit& hit);
+    bool IsGhost() const { return m_ghost; }
     //игровое имя объекта
     virtual LPCSTR Name() const override;
     // Active/non active
@@ -248,7 +252,7 @@ public:
     virtual bool NeedToDestroyObject() const override;
     virtual void DestroyObject() override;
     // animation_movement_controller
-    virtual void create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation) override;
+    virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation) override;
     virtual void destroy_anim_mov_ctrl() override;
     virtual void update_animation_movement_controller();
     virtual bool animation_movement_controlled() const override;
@@ -344,12 +348,23 @@ public:
     virtual void set_nonscript_usable(bool usable) override;
     virtual CScriptBinderObject* GetScriptBinderObject() override { return scriptBinder.object(); }
     virtual void SetScriptBinderObject(CScriptBinderObject* object) override { scriptBinder.set_object(object); }
+    [[nodiscard]] CScriptBinder& script_binder() { return scriptBinder; }
 
 protected:
     virtual void spawn_supplies();
+    // For the constructor of a class whose objects always have the part.
+    template <typename Part>
+    void add_part()
+    {
+        AddPart(object_part_kind<Part>);
+    }
+    // The parts' turn of a frame.
+    virtual void UpdateParts();
 
 private: // XXX: move to GameObjectBase
     void init();
+    void AddPart(const ObjectPartKind& kind);
+    void LoadParts(pcstr section);
     void setup_parent_ai_locations(bool assign_position = true);
     void validate_ai_locations(bool decrement_reference = true);
     u32 new_level_vertex_id() const;

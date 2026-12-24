@@ -82,8 +82,7 @@ void CRenderTarget::phase_da_bloom(bool opaque_grab)
     const float src_w = float(Device.dwRenderWidth), src_h = float(Device.dwRenderHeight);
     pass(rt_da_bloom[0], rt_da_bloom_hist[m_da_bloom_hist], da_bloom_e_prefilter + m_da_bloom_hist, [&]
     {
-        RCache.set_c("da_bloom_src", 1.f / src_w, 1.f / src_h, opaque_grab ? 1.f : 0.f,
-            ps_r__tonemap_white > 0.01f ? ps_r__tonemap_white : 1.7f);
+        RCache.set_c("da_bloom_src", 1.f / src_w, 1.f / src_h, opaque_grab ? 1.f : 0.f, 0.f);
         RCache.set_c("da_bloom_knee", ps_r__bloom_threshold, ps_r__bloom_knee, history ? 1.f : 0.f, src_w);
     });
 

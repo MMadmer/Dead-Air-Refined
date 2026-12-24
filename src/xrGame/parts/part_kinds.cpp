@@ -1,0 +1,28 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
+#include "StdAfx.h"
+#include "parts/object_parts.h"
+
+#include "parts/artefact_parts.h"
+#include "parts/fragile_part.h"
+#include "seats/Seat.h"
+
+namespace
+{
+// Every part a section can name in `object_parts` (docs/dead-air/MODDING.md, "Parts of an object").
+constexpr const ObjectPartKind* named_parts[] = {
+    &object_part_kind<Parts::Rolling>,
+    &object_part_kind<Parts::Levitation>,
+    &object_part_kind<Parts::Discharge>,
+    &object_part_kind<Parts::Leaping>,
+    &object_part_kind<Parts::Fragile>,
+    &object_part_kind<Parts::Seats>,
+};
+} // namespace
+
+const ObjectPartKind* find_object_part(const std::string_view name)
+{
+    const auto found = std::ranges::find(named_parts, name, [](const ObjectPartKind* kind) { return std::string_view(kind->name); });
+    return found != std::end(named_parts) ? *found : nullptr;
+}

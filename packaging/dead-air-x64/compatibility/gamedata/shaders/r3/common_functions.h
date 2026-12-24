@@ -3,7 +3,7 @@
 #define	common_functions_h_included
 
 
-#include "da_light_units.h"
+#include "da_tone.h"
 #include "da_velocity.h"
 
 //	contrast function
@@ -17,67 +17,15 @@ float Contrast(float Input, float ContrastPower)
      return Output;
 }
 
-// Tonemap tinting arrives in da_tonemap_params (bound in r2.cpp). The SIGNATURE of tonemap()
-// must not change: archive shaders call it too, and a mismatch dies silently with a stub.
-// A zero constant (a shader where it is not bound) reproduces the old behaviour exactly: the
-// white point falls back to 1.7 and the luminance share stays zero.
-// y = white point, z = luminance-tonemap share, w = late-desaturation power.
-uniform float4 da_tonemap_params;
-
-// Colour grade (da_grade_params, bound in r2.cpp), applied to the tonemapped value, so it sees
-// display-range colour and never touches the HDR bloom source. x = saturation, y = an extra
-// saturation factor for green-dominant colour, z = the pull of green toward olive (a share of
-// the green channel handed to red), w = contrast around linear middle grey. A zero constant
-// leaves the frame as it was.
-uniform float4 da_grade_params;
-
-float3 da_grade( float3 c )
-{
-	[branch] if ( da_grade_params.x < 0.001f ) return c;
-	// how green the colour is: green above both other channels, as a share of green
-	const float g = saturate((c.g - max(c.r, c.b)) / max(c.g, 1e-4f));
-	// olive: foliage under a real camera sits toward yellow, not at the texture's pure green
-	c.r = lerp(c.r, c.g, da_grade_params.z * g);
-	const float l = dot(c, DA_LUMINANCE);
-	const float s = da_grade_params.x * lerp(1.0f, da_grade_params.y, g);
-	c = lerp(l.xxx, c, s);
-	// contrast around 0.18 linear, never below black
-	return max(0.0f, (c - 0.18f) * da_grade_params.w + 0.18f);
-}
-
+// The combine's two outputs of the lit colour: low - the scene's linear light at the frame's exposure, high - the same
+// over def_hdr and no more than 1, as the exposure meter and the bloom read it. The curves of the picture come at its end
+// (da_display.h). The signature must not change: shaders of the archive and of mods call it too. The clamp also takes
+// out what is no number, which a floating point target would keep and every filter after it would spread.
 void tonemap( out float4 low, out float4 high, float3 rgb, float scale)
 {
 	rgb		=	rgb*scale;
-
-	const float fWhiteIntensity = (da_tonemap_params.y > 0.01f) ? da_tonemap_params.y : 1.7;
-
-	const float fWhiteIntensitySQR = fWhiteIntensity*fWhiteIntensity;
-
-//	low		=	(rgb/(rgb + 1)).xyzz;
-	float3 tm	=	(rgb*(1+rgb/fWhiteIntensitySQR)) / (rgb+1);
-
-	// Luminance-preserving tonemap (r__tonemap_hue). Zero keeps the per-channel path.
-	// The per-channel curve pulls channels toward each other, so everything bright bleaches -
-	// sunlit foliage goes white. Here the curve is computed ONCE on luminance and the channels
-	// are rescaled by the new-to-old luminance ratio, so proportions survive any brightness.
-	[branch] if ( da_tonemap_params.z > 0.001f )
-	{
-		const float  l   = dot(rgb, DA_LUMINANCE);
-		const float  lt  = (l*(1+l/fWhiteIntensitySQR)) / (l+1);
-		float3 hue = rgb * (lt / max(l, 1e-4f));
-
-		// True overexposure still goes to white: without this the sun disc and speculars come
-		// out coloured and acid. The power (r__tonemap_desat) decides how late that starts.
-		hue = lerp(hue, lt.xxx, pow(saturate(lt), max(da_tonemap_params.w, 1.0f)));
-
-		tm = lerp(tm, hue, saturate(da_tonemap_params.z));
-	}
-
-	tm = da_grade(tm);
-
-	low		=	tm.xyzz;
-
-	high	=	rgb.xyzz/def_hdr;	// 8x dynamic range
+	low		=	clamp(rgb, 0.0f, DA_SCENE_PEAK).xyzz;
+	high	=	saturate(rgb/def_hdr).xyzz;
 }
 
 // Foliage albedo knobs (bound in r2.cpp): .x gloss multiplier shifted by one (0 = constant
@@ -211,35 +159,18 @@ float is_in_range(float3 args)
 // The view depth of the render pixel at tc, whose stored one is z.
 float gbuffer_view_z( float2 tc, float z ) { return da_view_z( int2( tc * pos_decompression_params2.xy ), z ); }
 
-#ifndef EXTEND_F_DEFFER
 f_deffer pack_gbuffer( float4 norm, float4 pos, float4 col )
-#else
-f_deffer pack_gbuffer( float4 norm, float4 pos, float4 col, uint imask )
-#endif
 {
 	f_deffer res;
 
-#ifndef GBUFFER_OPTIMIZATION
-	// This layout stores the material as a plain float: its sign carries the ground flag.
-	res.position	= float4( pos.xyz, da_gbuf_ground != 0u ? -abs( pos.w ) - 0.001 : pos.w );
-	res.Ne			= norm;
-	res.C			   = col;
-#else
 	res.position	= float4( gbuf_pack_normal( norm.xyz ), pos.z, gbuf_pack_hemi_mtl( norm.w, pos.w ) );
 	res.C			   = col;
-#endif
 	// No motion until the shader writes its own (da_velocity.h).
 	res.velocity	= float2( 0, 0 );
-
-#ifdef EXTEND_F_DEFFER
-   res.mask = imask;
-#endif
 
 	return res;
 }
 
-#ifdef GBUFFER_OPTIMIZATION
-#ifndef USE_MSAA
 // gbuffer_load_data in its two reads, for a pass that tests where the pixel is before it needs the surface
 // (da_light_volume.ps): the position's target first (P, N, the material), the albedo's (C, the gloss) after. The albedo
 // target has one level, so the explicit one reads what Sample reads, in flow control too.
@@ -267,7 +198,6 @@ void gbuffer_load_surface( inout gbuffer_data gbd, float2 tc )
 	gbd.C = C.xyz;
 	gbd.gloss = C.w;
 }
-#endif
 
 gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD, float2 pos2d, int iSample )
 {
@@ -279,11 +209,7 @@ gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD, float2 pos2d, int iSample 
 	gbd.C = 0;
 	gbd.N = float3(0,0,0);
 
-#ifndef USE_MSAA
 	float4 P	= s_position.Sample( smp_nofilter, tc );
-#else
-	float4 P	= s_position.Load( int2( pos2d ), iSample );
-#endif
 	P.z = gbuffer_view_z( tc, P.z );
 
 	// 3d view space pos reconstruction math
@@ -309,11 +235,7 @@ gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD, float2 pos2d, int iSample 
    gbd.set = gbuf_unpack_set( P.w );
    gbd.metal = gbuf_unpack_metal( P.w );
 
-#ifndef USE_MSAA
    float4	C	= s_diffuse.Sample( smp_nofilter, tc );
-#else
-   float4	C	= s_diffuse.Load( int2( pos2d ), iSample );
-#endif
 
 	gbd.C		= C.xyz;
 	gbd.gloss	= C.w;
@@ -340,250 +262,21 @@ gbuffer_data gbuffer_load_data_offset( float2 tc : TEXCOORD, float2 OffsetTC : T
    return gbuffer_load_data( OffsetTC, pos2d + delta, iSample );
 }
 
-#else // GBUFFER_OPTIMIZATION
-gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD, uint iSample )
-{
-	gbuffer_data gbd;
-
-#ifndef USE_MSAA
-	float4 P	= s_position.Sample( smp_nofilter, tc );
-#else
-    float4 P	= s_position.Load( int2( tc * pos_decompression_params2.xy ), iSample );
-#endif
-
-	gbd.P		= P.xyz * ( gbuffer_view_z( tc, P.z ) / max( P.z, 1e-6f ) );
-	gbd.pixel	= tc * pos_decompression_params2.xy;
-	// the sign of the material carries the ground flag in this layout (see pack_gbuffer)
-	gbd.mtl		= abs( P.w );
-	gbd.ground	= P.w < 0.0 ? 1.0 : 0.0;
-	// This layout has no bit left for a material set: such a pixel is lit as a stock material of its gloss.
-	gbd.set		= 0.0;
-	gbd.metal	= 0.0;
-
-#ifndef USE_MSAA
-	float4 N	= s_normal.Sample( smp_nofilter, tc );
-#else
-	float4 N	= s_normal.Load( int2( tc * pos_decompression_params2.xy ), iSample );
-#endif
-
-	gbd.N		= N.xyz;
-	gbd.hemi	= N.w;
-
-#ifndef USE_MSAA
-	float4	C	= s_diffuse.Sample(  smp_nofilter, tc );
-#else
-	float4	C	= s_diffuse.Load( int2( tc * pos_decompression_params2.xy ), iSample );
-#endif
-
-
-	gbd.C		= C.xyz;
-	gbd.gloss	= C.w;
-
-	return gbd;
-}
-
-gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD  )
-{
-   return gbuffer_load_data( tc, 0 );
-}
-
-gbuffer_data gbuffer_load_data_offset( float2 tc : TEXCOORD, float2 OffsetTC : TEXCOORD, uint iSample )
-{
-   return gbuffer_load_data( OffsetTC, iSample );
-}
-
-#endif // GBUFFER_OPTIMIZATION
-
-#ifdef GBUFFER_OPTIMIZATION
 float3 gbuffer_load_position(float2 tc, float2 pos2d, uint iSample)
 {
-#ifndef USE_MSAA
 	float depth = s_position.Sample(smp_nofilter, tc).z;
-#else
-	float depth = s_position.Load(int2(pos2d), iSample).z;
-#endif
 	depth = gbuffer_view_z(tc, depth);
 	return float3(depth * (pos2d * pos_decompression_params.zw - pos_decompression_params.xy), depth);
 }
 
 float gbuffer_load_depth(float2 tc, float2 pos2d, uint iSample)
 {
-#ifndef USE_MSAA
 	return gbuffer_view_z(tc, s_position.Sample(smp_nofilter, tc).z);
-#else
-	return s_position.Load(int2(pos2d), iSample).z;
-#endif
 }
 
 float gbuffer_load_depth_offset(float2 tc, float2 offsetTC, float2 pos2d, uint iSample)
 {
-#ifndef USE_MSAA
 	return gbuffer_view_z(offsetTC, s_position.Sample(smp_nofilter, offsetTC).z);
-#else
-	float2 delta = (offsetTC - tc) * pos_decompression_params2.xy;
-	return s_position.Load(int2(pos2d + delta), iSample).z;
-#endif
 }
-#else
-float3 gbuffer_load_position(float2 tc, uint iSample)
-{
-#ifndef USE_MSAA
-	const float3 P = s_position.Sample(smp_nofilter, tc).xyz;
-	return P * (gbuffer_view_z(tc, P.z) / max(P.z, 1e-6f));
-#else
-	return s_position.Load(int2(tc * pos_decompression_params2.xy), iSample).xyz;
-#endif
-}
-
-float gbuffer_load_depth(float2 tc, uint iSample)
-{
-#ifndef USE_MSAA
-	return gbuffer_view_z(tc, s_position.Sample(smp_nofilter, tc).z);
-#else
-	return s_position.Load(int2(tc * pos_decompression_params2.xy), iSample).z;
-#endif
-}
-
-float gbuffer_load_depth_offset(float2 offsetTC, uint iSample)
-{
-	return gbuffer_load_depth(offsetTC, iSample);
-}
-#endif
-
-//////////////////////////////////////////////////////////////////////////
-//	Aplha to coverage code
-#if ( defined( MSAA_ALPHATEST_DX10_1_ATOC ) || defined( MSAA_ALPHATEST_DX10_1 ) )
-
-#if MSAA_SAMPLES == 2
-uint alpha_to_coverage ( float alpha, float2 pos2d )
-{
-	uint mask;
-	uint pos = uint(pos2d.x) | uint( pos2d.y);
-	if( alpha < 0.3333 )
-		mask = 0;
-	else if( alpha < 0.6666 )
-		mask = 1 << ( pos & 1 );
-	else
-		mask = 3;
-
-	return mask;
-}
-#endif
-
-#if MSAA_SAMPLES == 4
-uint alpha_to_coverage ( float alpha, float2 pos2d )
-{
-	uint mask;
-
-	float off = float( ( uint(pos2d.x) | uint( pos2d.y) ) & 3 );
-	alpha = saturate( alpha - off * ( ( 0.2 / 4.0 ) / 3.0 ) );
-	if( alpha < 0.40 )
-	{
-		if( alpha < 0.20 )
-			mask = 0;
-		else if( alpha < 0.40 ) // only one bit set
-			mask = 1;
-	}
-  else
-  {
-	if( alpha < 0.60 ) // 2 bits set => 1100 0110 0011 1001 1010 0101
-	{
-		mask = 3;
-	}
-	else if( alpha < 0.8 ) // 3 bits set => 1110 0111 1011 1101
-	  mask = 7;
-	else
-	  mask = 0xf;
- }
-
-	return mask;
-}
-#endif
-
-#if MSAA_SAMPLES == 8
-uint alpha_to_coverage ( float alpha, float2 pos2d )
-{
-	uint mask;
-
-	float off = float( ( uint(pos2d.x) | uint( pos2d.y) ) & 3 );
-	alpha = saturate( alpha - off * ( ( 0.1111 / 8.0 ) / 3.0 ) );
-  if( alpha < 0.4444 )
-  {
-	if( alpha < 0.2222 )
-	{
-		if( alpha < 0.1111 )
-			mask = 0;
-		else // only one bit set 0.2222
-			mask = 1;
-	}
-	else
-	{
-		if( alpha < 0.3333 ) // 2 bits set0=> 10000001 + 11000000 .. 00000011 : 8 // 0.2222
-		  				   //        set1=> 10100000 .. 00000101 + 10000010 + 01000001 : 8
-						   //		set2=> 10010000 .. 00001001 + 10000100 + 01000010 + 00100001 : 8
-						   //		set3=> 10001000 .. 00010001 + 10001000 + 01000100 + 00100010 + 00010001 : 8
-		{
-			mask = 3;
-		}
-	    else // 3 bits set0 => 11100000 .. 00000111 + 10000011 + 11000001 : 8 ? 0.4444 // 0.3333
-			 //        set1 => 10110000 .. 00001011 + 10000101 + 11000010 + 01100001: 8
-			 //        set2 => 11010000 .. 00001101 + 10000110 + 01000011 + 10100001: 8
-			 //        set3 => 10011000 .. 00010011 + 10001001 + 11000100 + 01100010 + 00110001 : 8
-			 //        set4 => 11001000 .. 00011001 + 10001100 + 01000110 + 00100011 + 10010001 : 8
-		{
-			mask = 0x7;
-		}
-	}
-  }
-  else
-  {
-	  if( alpha < 0.6666 )
-	  {
-		if( alpha < 0.5555 ) // 4 bits set0 => 11110000 .. 00001111 + 10000111 + 11000011 + 11100001 : 8 // 0.5555
-		 				   //        set1 => 11011000 .. 00011011 + 10001101 + 11000110 + 01100011 + 10110001 : 8
-						   //        set2 => 11001100 .. 00110011 + 10011001 : 4 make 8
-						   //        set3 => 11000110 + 01100011 + 10110001 + 11011000 + 01101100 + 00110110 + 00011011 + 10001101 : 8
-						   //        set4 => 10111000 .. 00010111 + 10001011 + 11000101 + 11100010 + 01110001 : 8
-						   //        set5 => 10011100 .. 00100111 + 10010011 + 11001001 + 11100100 + 01110010 + 00111001 : 8
-						   //        set6 => 10101010 .. 01010101 : 2 make 8
-						   //        set7 => 10110100 +  01011010 + 00101101 + 10010110 + 01001011 + 10100101 + 11010010 + 01101001 : 8
-						   //        set8 => 10011010 +  01001101 + 10100110 + 01010011 + 10101001 + 11010100 + 01101010 + 00110101 : 8
-		{
-			mask = 0xf;
-		}
-		else // 5 bits set0 => 11111000 01111100 00111110 00011111 10001111 11000111 11100011 11110001 : 8  // 0.6666
-		     //        set1 => 10111100 : 8
-		     //        set2 => 10011110 : 8
-		     //        set3 => 11011100 : 8
-		     //        set4 => 11001110 : 8
-		     //        set5 => 11011010 : 8
-		     //        set6 => 10110110 : 8
-		{
-			mask = 0x1F;
-		}
-	  }
-	  else
-	  {
-		if( alpha < 0.7777 ) // 6 bits set0 => 11111100 01111110 00111111 10011111 11001111 11100111 11110011 11111001 : 8
-						  //        set1 => 10111110 : 8
-						  //        set2 => 11011110 : 8
-		{
-			mask = 0x3F;
-		}
-		else if( alpha < 0.8888 ) // 7 bits set0 => 11111110 :8
-		{
-			mask = 0x7F;
-		}
-		else // all 8 bits set
-			mask = 0xFF;
-	 }
-  }
-
-	return mask;
-}
-#endif
-#endif
-
-
 
 #endif	//	common_functions_h_included

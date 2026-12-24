@@ -1,0 +1,154 @@
+; The mix: which sounds are turned up and down together, what steps back for what, how loud and how quiet the whole may
+; get, and where on the player his own sounds are heard. docs/dead-air/SOUND.md, "The mix". Read once, when the game starts.
+
+[mix]
+; A bus after the one it belongs to. "effects" and "music" are always there: the player's volume of sounds and of music.
+buses   = voices, radio, interface, weapons, body, inner, creatures, surfaces, ambience, score, vehicles, world
+rest    = world
+ducking = speech, shots
+places  = head, hands, feet
+
+; A bus says:
+;   parent     = the bus it belongs to (left out: effects)
+;   names      = the sounds on it, * is any run of characters; of several the closest counts
+;   types      = or their types, for what no bus names
+;   volume     = decibels
+;   slider     = a volume of the player's own: voices, ambience, interface, radio
+;   room       = how much of the room there is on what sounds in the world, 0 to 1 (left out: 1)
+;   flat_room  = the same for what somebody plays without a place in the world (left out: 0)
+;   crossfade  = seconds in which one sound of an owner takes over from another of his
+;   fade_out   = seconds in which what is stopped goes out
+;   vary_pitch = how far a playing may be from the recording's pitch, as a share of it
+;   vary_level = how much quieter than the recording it may be, in decibels
+; A sound asset of a module may name its bus itself: bus = "<name>".
+
+[bus_music]
+crossfade = 0.8
+fade_out  = 0.8
+
+[bus_voices]
+names  = characters_voice\*, dar2_quest_record\*, das_record\*, dar2_quest_das\*
+types  = monster_talking
+slider = voices
+
+[bus_radio]
+names     = radio\*, music\radio\*
+slider    = radio
+crossfade = 0.8
+fade_out  = 0.3
+
+[bus_interface]
+names  = interface\*, device\pda\*
+slider = interface
+
+[bus_weapons]
+names     = weapons\*, darius\*
+types     = weapon, world_object_exploding
+flat_room = 1
+
+[bus_body]
+names     = actor\*, detectors\*
+types     = item
+flat_room = 1
+
+; What is in his head is in no room.
+[bus_inner]
+names = affects\*, heart\*
+
+[bus_creatures]
+names = monsters\*
+types = monster
+
+[bus_surfaces]
+names      = material\*
+types      = monster_step, weapon_bullet_hit, world_object_colliding, world_object_breaking
+flat_room  = 1
+vary_pitch = 0.03
+vary_level = 1
+
+[bus_ambience]
+names  = ambient\*, nature\*
+types  = world_ambient
+slider = ambience
+
+; Music the scripts of the game play as a sound.
+[bus_score]
+names     = music\*, soundtrack\*
+crossfade = 0.8
+fade_out  = 0.8
+
+[bus_vehicles]
+names = car\*, vehicles\*
+
+; What somebody plays by the fire is of the world, wherever its recording lies.
+[bus_world]
+names     = music\guitar_*, music\harmonica_*
+types     = world, anomaly
+flat_room = 1
+
+; While the buses of "by" are heard, those of "of" step back: from the loudness "from" on (LUFS), all the way at "full",
+; by "amount" decibels; "attack" and "release" are the seconds to about two thirds of the way.
+
+[duck_speech]
+by      = voices
+of      = music, score, radio, ambience
+from    = -45
+full    = -30
+amount  = 4
+attack  = 0.15
+release = 0.8
+
+[duck_shots]
+by      = weapons
+of      = ambience, radio
+from    = -30
+full    = -18
+amount  = 6
+attack  = 0.02
+release = 1.2
+
+; How far apart the loudest and the quietest may be (Options, Sound, Dynamic range). A sound louder than "loud" (LUFS) is
+; brought nearer to it "loud_ratio" times, one quieter than "quiet" likewise by "quiet_ratio", but raised by no more than
+; "raise" decibels. "ceiling" is the highest the wave of the whole mix may go, in decibels of the full scale. Music has its
+; range from its makers and is held by the ceiling alone.
+
+[range_headphones]
+ceiling = -1
+
+[range_speakers]
+ceiling     = -1
+loud        = -18
+loud_ratio  = 1.2
+quiet       = -40
+quiet_ratio = 1.1
+raise       = 2
+
+[range_night]
+ceiling     = -9
+loud        = -28
+loud_ratio  = 3
+quiet       = -42
+quiet_ratio = 1.6
+raise       = 8
+
+; Where the player's own sounds are heard, for those of one channel that name no side themselves:
+;   names, types = as of a bus
+;   at           = metres to the right, up and ahead of his head (left out: in his head, as the recording is)
+;   size         = the radius of what it comes from, in metres
+;   turns_with   = body, view: what he holds goes where he looks
+
+[place_head]
+names = interface\*, device\pda\*, actor\*, affects\*, heart\*, monsters\*, music\*, ambient\*
+
+[place_hands]
+names      = detectors\*
+types      = weapon, item
+at         = 0, -0.2, 0.45
+size       = 0.3
+turns_with = view
+
+[place_feet]
+types      = monster_step
+at         = 0, -1.6, 0.2
+size       = 0.4
+turns_with = body

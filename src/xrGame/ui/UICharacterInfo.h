@@ -8,7 +8,6 @@
 #include "character_info_defs.h"
 
 class CUIStatic;
-class CCharacterInfo;
 class CUIXml;
 class CUIScrollView;
 

@@ -12,13 +12,10 @@ enum Estate
     clbNoState
 };
 
-class IPhysicsShellHolder;
-
 class XR_NOVTABLE IElevatorState
 {
 public:
     virtual Estate State() = 0;
-    virtual void NetRelcase(IPhysicsShellHolder* O) = 0;
 
 protected:
     virtual ~IElevatorState() = 0;

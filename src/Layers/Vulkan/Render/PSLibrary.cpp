@@ -319,6 +319,13 @@ void CPSLibrary::LoadLooseOverrides()
             action_crc);
 }
 
+void CPSLibrary::OnLevelLoad() const
+{
+    for (const PS::CPEDef* effect : m_PEDs)
+        if (effect->m_CachedShader)
+            RImplementation.Resources->AskForTextures(*effect->m_CachedShader);
+}
+
 void CPSLibrary::OnDestroy()
 {
     for (PS::PEDIt e_it = m_PEDs.begin(); e_it != m_PEDs.end(); ++e_it)

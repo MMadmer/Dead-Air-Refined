@@ -66,8 +66,6 @@ void Defer(Device* device, F&& action)
     // After the commands written so far ran (a command the recording thread has not reached may name the object),
     // then after the GPU.
     auto* job = new (std::nothrow) std::function<void()>([device, a = std::forward<F>(action)]() mutable {
-        // Acceleration structures and their buffers: a set may name them.
-        device->DescriptorTargetGone();
         device->releaser.Defer(std::function<void()>(std::move(a)));
     });
     if (!job)
@@ -394,7 +392,7 @@ UploadSpan AllocateUpload(gvk::Context* context, UINT64 size, UINT64 alignment)
     // Memory of the frame the caller writes: the writer's frame when it writes ahead.
     const VkDeviceSize align = (std::max)(alignment, UINT64(16));
     const UploadAlloc alloc = ref.front ? ref.front->AllocateFrame(size, align) :
-                                          ref.direct->upload.Allocate(size, align, d->RecordFrame());
+                                          ref.direct->upload.Allocate(size, align, ref.direct->Frame());
     if (!alloc.cpu)
         return out;
     VkBufferDeviceAddressInfo info{VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO};
@@ -502,8 +500,11 @@ Accel* CreateAccel(gvk::Device* device, bool top, UINT64 size, const char* name)
     VkAccelerationStructureDeviceAddressInfoKHR addr{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR};
     addr.accelerationStructure = handle;
     accel->address = g_vk.vkGetAccelerationStructureDeviceAddressKHR(d->vk, &addr);
-    if (name && d->debugUtils)
+    if (name)
+    {
+        storage->SetDebugName(name);
         d->Name(VK_OBJECT_TYPE_ACCELERATION_STRUCTURE_KHR, u64(handle), name);
+    }
     return accel;
 }
 
@@ -514,7 +515,7 @@ void ReleaseAccel(Accel* accel)
     Device* d = accel->device;
     const VkAccelerationStructureKHR handle = accel->handle;
     if (handle)
-        Defer(d, [d, handle] { g_vk.vkDestroyAccelerationStructureKHR(d->vk, handle, nullptr); });
+        Defer(d, [d, handle] { d->DestroyLate(handle); });
     // The buffer defers its own memory.
     if (accel->storage)
         accel->storage->Release();

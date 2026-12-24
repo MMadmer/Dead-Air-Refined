@@ -71,41 +71,7 @@ void CResourceManager::_DeleteVS(const SVS* vs)
 }
 
 //--------------------------------------------------------------------------------------------------------------
-SPS* CResourceManager::_CreatePS(LPCSTR _name, u32 flags /*= 0*/)
-{
-    string_path name;
-    xr_strcpy(name, _name);
-    switch (RImplementation.m_MSAASample)
-    {
-    case 0:
-        xr_strcat(name, "_0");
-        break;
-    case 1:
-        xr_strcat(name, "_1");
-        break;
-    case 2:
-        xr_strcat(name, "_2");
-        break;
-    case 3:
-        xr_strcat(name, "_3");
-        break;
-    case 4:
-        xr_strcat(name, "_4");
-        break;
-    case 5:
-        xr_strcat(name, "_5");
-        break;
-    case 6:
-        xr_strcat(name, "_6");
-        break;
-    case 7:
-        xr_strcat(name, "_7");
-        break;
-    }
-
-    return CreateShader<SPS>(name, _name, flags);
-}
-
+SPS* CResourceManager::_CreatePS(LPCSTR Name, u32 flags /*= 0*/) { return CreateShader<SPS>(Name, nullptr, flags); }
 void CResourceManager::_DeletePS(const SPS* ps) { DestroyShader(ps); }
 
 //--------------------------------------------------------------------------------------------------------------
@@ -143,11 +109,11 @@ SDeclaration* CResourceManager::_CreateDecl(const gvk::VertexElement* dcl)
 }
 
 //--------------------------------------------------------------------------------------------------------------
-CConstantBuffer* CResourceManager::_CreateConstantBuffer(u32 context_id, const gvk::shader::ConstantBuffer& table, u32 kind)
+CConstantBuffer* CResourceManager::_CreateConstantBuffer(const gvk::shader::ConstantBuffer& table, u32 kind)
 {
-    CConstantBuffer* pTempBuffer = xr_new<CConstantBuffer>(context_id, table, kind);
+    CConstantBuffer* pTempBuffer = xr_new<CConstantBuffer>(table, kind);
 
-    for (CConstantBuffer* buf : v_constant_buffer[context_id])
+    for (CConstantBuffer* buf : v_constant_buffer)
     {
         if (pTempBuffer->Similar(*buf))
         {
@@ -157,15 +123,15 @@ CConstantBuffer* CResourceManager::_CreateConstantBuffer(u32 context_id, const g
     }
 
     pTempBuffer->dwFlags |= xr_resource_flagged::RF_REGISTERED;
-    v_constant_buffer[context_id].emplace_back(pTempBuffer);
+    v_constant_buffer.emplace_back(pTempBuffer);
     return pTempBuffer;
 }
 
-void CResourceManager::_DeleteConstantBuffer(u32 context_id, const CConstantBuffer* pBuffer)
+void CResourceManager::_DeleteConstantBuffer(const CConstantBuffer* pBuffer)
 {
     if (0 == (pBuffer->dwFlags & xr_resource_flagged::RF_REGISTERED))
         return;
-    if (reclaim(v_constant_buffer[context_id], pBuffer))
+    if (reclaim(v_constant_buffer, pBuffer))
         return;
     Msg("! ERROR: Failed to find compiled constant buffer");
 }

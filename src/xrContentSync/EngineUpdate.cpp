@@ -3,13 +3,13 @@
 
 #include "EngineUpdate.h"
 
-#include "AssetClient.h"
 #include "Inflater.h"
 #include "xrNet/Hash.h"
 
 #include <algorithm>
 #include <charconv>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace
 {
@@ -269,8 +269,7 @@ EngineUpdate::~EngineUpdate() = default;
 
 bool EngineUpdate::Take(ByteRange range, std::vector<std::uint8_t>& bytes, const std::stop_token& cancel, std::string& error)
 {
-    Net::Client client = AssetClient();
-    switch (m_archive->Fetch(client, range, nullptr, cancel, error))
+    switch (m_archive->Fetch(m_files.Client(), range, nullptr, cancel, error))
     {
     case Outcome::Done:
         if (m_archive->Read(range, bytes))
@@ -431,6 +430,12 @@ bool EngineUpdate::ReadArchive(const std::stop_token& cancel, std::string& error
         return false;
     m_declared = rows.size();
 
+    // A file of a size the release does not name can only be what a patch starts from.
+    std::unordered_set<std::uint64_t> sizes;
+    for (const Row& row : rows)
+        sizes.insert(row.size);
+    const bool patches = !m_release.pack.name.empty();
+
     // What the installation already holds is what it hashes to; nothing is taken on trust.
     std::vector<std::pair<const Entry*, const Row*>> differing;
     for (const Row& row : rows)
@@ -448,8 +453,9 @@ bool EngineUpdate::ReadArchive(const std::stop_token& cancel, std::string& error
         }
         const std::filesystem::path local = m_root / path_of(row.path);
         std::error_code missing;
-        const std::string hash =
-            std::filesystem::is_regular_file(local, missing) ? Net::HashFile(local, cancel) : std::string{};
+        const std::uint64_t held = std::filesystem::is_regular_file(local, missing) ? std::filesystem::file_size(local, missing) : 0;
+        const bool useful = !missing && (sizes.contains(held) || (held && patches && held <= UpdatePack::MaximumFile));
+        const std::string hash = useful ? Net::HashFile(local, cancel) : std::string{};
         if (cancel.stop_requested())
         {
             error = "cancelled";
@@ -483,6 +489,14 @@ bool EngineUpdate::Prepare(const std::stop_token& cancel, std::string& error)
         return false;
     }
     return true;
+}
+
+std::uint64_t EngineUpdate::SpaceNeeded() const
+{
+    std::uint64_t bytes = DownloadBytes();
+    for (std::size_t index = 0; index != m_entries.size(); ++index)
+        bytes += m_files.Files()[index].how == UpdateFiles::File::How::Record ? m_entries[index].packed : m_entries[index].size;
+    return bytes;
 }
 
 bool EngineUpdate::WriteRecord(const Entry& entry, const std::string& sha256, Archive& archive, std::string& error) const
@@ -612,7 +626,10 @@ bool EngineUpdate::FetchWhole(const std::filesystem::path& archive, std::atomic<
         });
         file.close();
         if (copied && !file.fail() && digest.Finish() == m_release.archive.sha256)
+        {
+            m_archive->Remove();
             return true;
+        }
         std::filesystem::remove(archive, ignored);
         if (cancel.stop_requested())
         {

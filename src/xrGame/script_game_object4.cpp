@@ -31,10 +31,8 @@
 #include "CustomOutfit.h"
 //#include "CustomZone.h"
 #include "ai/monsters/basemonster/base_monster.h"
-#include "Scope.h"
-#include "Silencer.h"
+#include "item_kinds.h"
 #include "Torch.h"
-#include "GrenadeLauncher.h"
 #include "searchlight.h"
 #include "WeaponMagazinedWGrenade.h"
 
@@ -236,6 +234,7 @@ CSightParams CScriptGameObject::sight_params()
         return (result);
     }
 
+    stalker->sight().forget_lost();
     const CSightControlAction& action = stalker->sight().current_action();
     CSightParams result;
     result.m_sight_type = action.sight_type();

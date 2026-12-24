@@ -167,6 +167,6 @@ which lamps show, and a lamp that does not is out of the frame before any of it 
   lamp and it is back.
 - **The order of a frame.** The hidden lamps leave the package first, so the shadow budget (`r__light_shadow_budget`)
   goes to lamps that show; what is left is lit in one pass over one set of atlases.
-- `r2_exp_donttest_shad` keeps the shadowed lamps out of the test. A multisampled depth has no pyramid: every lamp
+- `r2_exp_donttest_shad` keeps the shadowed lamps out of the test. Without a pyramid (its texture failed) every lamp
   shows.
 - The statistics overlay (`rs_stats`) counts the lamps tested and hidden; the test's time is the `occlusion` GPU timer.

@@ -22,17 +22,21 @@
   /                          Main code                          /
   '-----------------------------------------------------------*/
 
+// The colours are the scene's linear light: the sharpening runs on them folded (da_tone.h), as on a toned picture.
+float3 lumasharpen_tap(float2 uv) { return da_scene_fold(s_image.SampleLevel(smp_nofilter, uv, 0).rgb); }
+
 float3 LumaSharpenPass(float3 inputcolor, float3 originalColor, float2 tex, float sharp_strength)
 {
-  float3 ori = originalColor;
+  inputcolor = da_scene_fold(inputcolor);
+  float3 ori = da_scene_fold(originalColor);
 
   // -- Combining the strength and luma multipliers --
 	float3 sharp_strength_luma = (CoefLuma * sharp_strength); //I'll be combining even more multipliers with it later on
 
-    float3 blur_ori = s_image.SampleLevel(smp_nofilter, float3(tex + float2(px,-py) * 0.5 * offset_bias,0),0).rgb; // South East
-    blur_ori += s_image.SampleLevel(smp_nofilter, float3(tex + float2(-px,-py) * 0.5 * offset_bias,0),0).rgb;  // South West
-    blur_ori += s_image.SampleLevel(smp_nofilter, float3(tex + float2(px,py) * 0.5 * offset_bias,0),0).rgb; // North East
-    blur_ori += s_image.SampleLevel(smp_nofilter, float3(tex + float2(-px,py) * 0.5 * offset_bias,0),0).rgb; // North West
+    float3 blur_ori = lumasharpen_tap(tex + float2(px,-py) * 0.5 * offset_bias); // South East
+    blur_ori += lumasharpen_tap(tex + float2(-px,-py) * 0.5 * offset_bias);  // South West
+    blur_ori += lumasharpen_tap(tex + float2(px,py) * 0.5 * offset_bias); // North East
+    blur_ori += lumasharpen_tap(tex + float2(-px,py) * 0.5 * offset_bias); // North West
 
     blur_ori *= 0.25;  // ( /= 4) Divide by the number of texture fetches
 
@@ -43,25 +47,12 @@ float3 LumaSharpenPass(float3 inputcolor, float3 originalColor, float2 tex, floa
   // -- Calculate the sharpening --
   float3 sharp = ori - blur_ori;  //Subtracting the blurred image from the original image
 
-  #if 0 //New experimental limiter .. not yet finished
-    float sharp_luma = dot(sharp, sharp_strength_luma); //Calculate the luma
-    sharp_luma = (abs(sharp_luma)*8.0) * exp(1.0-(abs(sharp_luma)*8.0)) * sign(sharp_luma) / 16.0; //I should probably move the strength modifier here
-
-  #elif 0 //SweetFX 1.4 code
-    // -- Adjust strength of the sharpening --
-    float sharp_luma = dot(sharp, sharp_strength_luma); //Calculate the luma and adjust the strength
-
-    // -- Clamping the maximum amount of sharpening to prevent halo artifacts --
-    sharp_luma = clamp(sharp_luma, -sharp_clamp, sharp_clamp);  //TODO Try a curve function instead of a clamp
-
-  #else //SweetFX 1.5.1 code
     // -- Adjust strength of the sharpening and clamp it--
     float4 sharp_strength_luma_clamp = float4(sharp_strength_luma * (0.5 / sharp_clamp),0.5); //Roll part of the clamp into the dot
 
     //sharp_luma = saturate((0.5 / sharp_clamp) * sharp_luma + 0.5); //scale up and clamp
     float sharp_luma = saturate(dot(float4(sharp,1.0), sharp_strength_luma_clamp)); //Calculate the luma, adjust the strength, scale up and clamp
     sharp_luma = (sharp_clamp * 2.0) * sharp_luma - sharp_clamp; //scale down
-  #endif
 
   // -- Combining the values to get the final sharpened pixel	--
   //float4 done = ori + sharp_luma;    // Add the sharpening to the original.
@@ -75,6 +66,6 @@ float3 LumaSharpenPass(float3 inputcolor, float3 originalColor, float2 tex, floa
     inputcolor.rgb = saturate(0.5 + (sharp_luma * 4)).rrr;
   #endif
 
-  return saturate(inputcolor);
+  return da_scene_unfold(saturate(inputcolor));
 
 }

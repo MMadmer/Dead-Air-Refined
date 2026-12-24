@@ -28,7 +28,7 @@ Flags32 ph_dbg_draw_mask1;
 bool draw_frame = false;
 
 string64 s_dbg_trace_obj_name = "none";
-IGameObject* trace_object = nullptr;
+static ObjectRef<IGameObject> trace_object;
 u32 dbg_bodies_num = 0;
 u32 dbg_joints_num = 0;
 u32 dbg_islands_num = 0;
@@ -668,8 +668,7 @@ static LPCSTR name_bool(BOOL v)
 
 static LPCSTR name_blend_type(CBlend::ECurvature blend)
 {
-    static xr_token token_blend[] = {{"eFREE_SLOT", int(CBlend::eFREE_SLOT)}, {"eAccrue", int(CBlend::eAccrue)},
-        {"eFalloff", int(CBlend::eFalloff)}};
+    static xr_token token_blend[] = {{"eAccrue", int(CBlend::eAccrue)}, {"eFalloff", int(CBlend::eFalloff)}};
     return get_token_name(token_blend, blend);
 }
 /*
@@ -699,7 +698,7 @@ void DBG_AnimBlend(IKinematicsAnimated& ka, const CBlend& B)
         DBG_OutText("motion : name %s, set: %s ", motion.first, motion.second);
     }
     if (dbg_track_obj_flags.test(dbg_track_obj_blends_time))
-        DBG_OutText("time current: %f, time total: %f, frame %d ", B.timeCurrent, B.timeTotal, B.dwFrame);
+        DBG_OutText("time current: %f, time total: %f ", B.timeCurrent, B.timeTotal);
 
     if (dbg_track_obj_flags.test(dbg_track_obj_blends_ammount))
         DBG_OutText("ammount: %f, power: %f  ", B.blendAmount, B.blendPower);
@@ -858,15 +857,10 @@ public:
     cphdebug_impl() { ph_debug_render = this; }
 } ph_debug_render_impl;
 
-void DBG_PH_NetRelcase(IGameObject* obj)
-{
-    if (trace_object == obj)
-        trace_object = nullptr;
-}
 
 static bool is_trace_obj(IPhysicsShellHolder* obj)
 {
-    return trace_object && smart_cast<IGameObject*>(obj) == trace_object;
+    return trace_object && trace_object == smart_cast<IGameObject*>(obj);
 }
 
 void DBG_ObjBeforeCollision(IPhysicsShellHolder* obj)

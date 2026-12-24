@@ -153,7 +153,7 @@ public:
     void reset_ui();
 
 protected:
-    CInventoryItem* m_pPickUpItem{};
+    ObjectRef<CInventoryItem> m_pPickUpItem;
     CUIStatic* UIPickUpItemIcon{};
 
     float m_iPickUpItemIconX;

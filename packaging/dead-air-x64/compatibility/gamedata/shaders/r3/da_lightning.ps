@@ -1,0 +1,19 @@
+#pragma hlsl 2021
+#include "common.h"
+
+// A piece of a discharge's channel: tc.x goes from -1 to 1 across it, tc.y is its light. The channel itself is a white
+// thread in a glow of the light's colour.
+struct v2p
+{
+	float3 c	: COLOR0;
+	float2 tc	: TEXCOORD0;
+};
+
+float4 main (v2p I) : SV_Target
+{
+	const float x = abs(I.tc.x);
+	const float thread = exp(-x * x * 90.0f);
+	const float glow = 0.3f * exp(-x * 5.0f) * saturate(4.0f - 4.0f * x);
+	// As bright as a display shows it, whatever the exposure makes of the night around it.
+	return float4(da_scene_from_display((thread.xxx + I.c * glow) * I.tc.y), 0.0f);
+}

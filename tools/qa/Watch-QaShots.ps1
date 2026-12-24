@@ -6,7 +6,7 @@
 # probe's done marker or at the ceiling.
 [CmdletBinding()]
 param(
-    [string]$Rig = "D:\Games\Dead Air\_qa\lightdiag",
+    [string]$Rig = (& "$PSScriptRoot\..\place.ps1" rig),
     [Parameter(Mandatory)][string]$Out,
     [int]$Seconds = 180,
     [string]$DoneMarker = "DA_WATER_PROBE_DONE",
@@ -14,7 +14,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$log = Join-Path $Rig "appdata\logs\grizzly_admin.log"
+$log = Join-Path $Rig 'appdata\logs' (& "$PSScriptRoot\..\place.ps1" log_name)
 $idFile = Join-Path ([IO.Path]::GetTempPath()) "dar-probe-engine.pid"
 $capture = Join-Path $PSScriptRoot "Capture-HiddenDesktopWindow.ps1"
 New-Item -ItemType Directory -Force -Path $Out | Out-Null

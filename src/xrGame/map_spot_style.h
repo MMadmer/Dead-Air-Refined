@@ -2,7 +2,12 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-#include "xrUICore/XML/xrUIXmlParser.h"
+#include "xrCommon/xr_vector.h"
+#include "xrCore/_flags.h"
+#include "xrCore/_vector2.h"
+#include "xrCore/xrstring.h"
+
+class XMLDocument;
 
 // What a node of map_spots.xml makes a window of.
 enum class MapSpotKind : u8
@@ -52,32 +57,26 @@ struct MapSpotStyle
 class MapSpotStyles
 {
 public:
-    MapSpotStyles();
+    // map_spots.xml for this screen, which stays where it is until another one is given; `width_scale` is what a width
+    // is multiplied by there. The types that are known are read again and keep their numbers.
+    void Read(const XMLDocument& map_spots, float width_scale);
 
-    // The number of a type; it stays the same when the file is read again.
+    // The number of a type.
     u16 Find(const shared_str& type);
     const MapSpotStyle& operator[](u16 style) const { return m_styles[style]; }
     const MapSpotNode& Node(u16 node) const { return m_nodes[node]; }
-    CUIXml& Xml() { return m_xml; }
 
     // Another number after every reading of the file: a window made before it is of the past.
     u32 Revision() const { return m_revision; }
-    void Reread();
-
-    // An <xms-patch> of map_spots.xml, laid over the file at every reading; empty leaves the file alone. Answers
-    // whether it is another one.
-    bool SetPatch(pcstr patch, pcstr owner_id);
 
 private:
-    void Load();
-    MapSpotStyle Read(const shared_str& type);
+    MapSpotStyle StyleOf(const shared_str& type);
     MapSpotLook ReadLook(pcstr path, MapSpotKind kind, pcstr default_border);
     u16 FindNode(const shared_str& path, MapSpotKind kind);
 
-    CUIXml m_xml;
+    const XMLDocument* m_xml{};
     xr_vector<MapSpotStyle> m_styles;
     xr_vector<MapSpotNode> m_nodes;
-    xr_string m_patch;
-    xr_string m_patch_owner;
+    float m_width_scale{1.f};
     u32 m_revision{};
 };

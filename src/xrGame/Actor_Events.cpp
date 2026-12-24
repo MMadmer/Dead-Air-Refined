@@ -3,19 +3,15 @@
 #include "CustomDetector.h"
 #include "Weapon.h"
 #include "Artefact.h"
-#include "Scope.h"
-#include "Silencer.h"
-#include "GrenadeLauncher.h"
 #include "Inventory.h"
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
-#include "FoodItem.h"
 #include "ActorCondition.h"
 #include "Grenade.h"
 
 #include "CameraLook.h"
 #include "CameraFirstEye.h"
-#include "holder_custom.h"
+#include "seats/Seat.h"
 //.#include "ui/uiinventoryWnd.h"
 #include "game_base_space.h"
 #ifdef DEBUG
@@ -203,9 +199,7 @@ void CActor::OnEvent(const GameEvent& event)
         m_block_sprint_counter = m_block_sprint_counter + event.as<GameEvent::SprintBlock>().change;
         Msg("m_block_sprint_counter=%d", m_block_sprint_counter);
         if (m_block_sprint_counter > 0)
-        {
-            mstate_wishful &= ~mcSprint;
-        }
+            m_movement.StopSprint();
     }
     break;
 
@@ -224,18 +218,17 @@ void CActor::OnEvent(const GameEvent& event)
             Msg("! Error: No object to attach holder [%d]", id);
             break;
         }
-        VERIFY(!m_holder);
-        CHolderCustom* holder = smart_cast<CHolderCustom*>(O);
-        if (!holder->Engaged())
-            use_Holder(holder);
+        const CGameObject* const object = smart_cast<CGameObject*>(O);
+        if (Parts::Seats* const seats = object ? object->part<Parts::Seats>() : nullptr; seats && !sitting())
+            UseSeats(*seats);
     }
     break;
     case GEG_PLAYER_DETACH_HOLDER:
     {
-        if (!m_holder)
-            break;
-        VERIFY(event.as<GameEvent::Object>().id == smart_cast<CGameObject*>(m_holder)->ID());
-        use_Holder(nullptr);
+        // He may have left it, or gone over to another, since he asked.
+        const Seat* const seat = sitting().seat();
+        if (seat && seat->object().ID() == event.as<GameEvent::Object>().id)
+            LeaveSeat();
     }
     break;
     }

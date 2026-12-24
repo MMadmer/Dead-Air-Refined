@@ -1,14 +1,11 @@
 #pragma once
-#include "xrUICore/Windows/UIFrameLineWnd.h"
+#include "xrUICore/Windows/UIWindow.h"
 #include "light_fixture.h"
 
 class CUIStatic;
-class CUIFrameLineWnd;
-class CUIDetectorWave;
 class CSimpleDetector;
 class CAdvancedDetector;
 class CEliteDetector;
-class CUIXml;
 
 class XR_NOVTABLE CUIArtefactDetectorBase
 {
@@ -18,24 +15,6 @@ public:
 };
 
 inline CUIArtefactDetectorBase::~CUIArtefactDetectorBase() = default;
-
-class CUIDetectorWave final : public CUIFrameLineWnd
-{
-    using inherited = CUIFrameLineWnd;
-
-protected:
-    float m_curr_v{};
-    float m_step{};
-
-public:
-    CUIDetectorWave() : CUIFrameLineWnd(CUIDetectorWave::GetDebugType()) {}
-
-    void InitFromXML(CUIXml& xml, LPCSTR path);
-    void SetVelocity(float v);
-    void Update() override;
-
-    pcstr GetDebugType() override { return "CUIDetectorWave"; }
-};
 
 class CUIArtefactDetectorSimple final : public CUIArtefactDetectorBase
 {
@@ -104,14 +83,14 @@ class CUIArtefactDetectorAdv final : public CUIArtefactDetectorBase
     CAdvancedDetector* m_parent{};
     Fvector m_target_dir;
     float m_cur_y_rot;
-    float m_curr_ang_speed;
     u16 m_bid;
     poses::LayerId m_needle{};
 
 public:
     void update() override;
     void construct(CAdvancedDetector* p);
-    void SetValue(const float v1, const Fvector& v2);
+    // A direction in the world, or none: the needle is hidden then.
+    void PointAt(const Fvector& direction) { m_target_dir = direction; }
     float CurrentYRotation() const;
     void DeclareNeedle();
     void TurnNeedle();

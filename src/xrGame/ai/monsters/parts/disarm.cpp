@@ -41,7 +41,7 @@ void Disarm::strike()
 
     Fvector away = actor.Direction();
     away.y = _abs(away.y);
-    weapon->SetActivationSpeedOverride(away.normalize().mul(m_drop_speed));
+    weapon->LaunchWith(away.normalize().mul(m_drop_speed));
     if (!actor.inventory().Action(u16(kDROP), CMD_STOP))
         actor.g_PerformDrop();
 }

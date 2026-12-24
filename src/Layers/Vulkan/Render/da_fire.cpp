@@ -682,13 +682,13 @@ void CDaFireEffect::fluid_params(float h, float carry)
     //  One step toward the sun, in the grid's texture space: the box is an axis-aligned
     //  scale, so a world direction is just divided by the box's size on each axis, and the
     //  texture's y runs the other way from the world's.
-    const env::WeatherFrame& weather = env::frame().weather;
-    Fvector sun = weather.sun_dir;
+    const auto [light_dir, light_color] = env::frame().KeyLight();
+    Fvector sun = light_dir;
     sun.invert();
     sun.normalize_safe();
     f.m_vSunStep.set(sun.x * P.fl_shadow_step / (cell * float(W)),
         -sun.y * P.fl_shadow_step / (cell * float(H)), sun.z * P.fl_shadow_step / (cell * float(D)));
-    f.m_vSunColor.set(weather.sun_color.x, weather.sun_color.y, weather.sun_color.z);
+    f.m_vSunColor.set(light_color.x, light_color.y, light_color.z);
     f.m_fShadow = P.fl_shadow;
     //  The same while a fire goes out: the plume over a flame draws the air up through it, and a lift that changed
     //  with the fire's state let the flame stand up as a ball the moment it was doused.
@@ -1086,7 +1086,7 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
     //  As far as an effect is drawn at all (r__particle_dist), and a fifth further for a fire that holds a grid:
     //  building one means voxelising the level, and a player standing on the boundary should not pay for that
     //  twice a second.
-    const float reach = (ps_r__particle_dist > 0 ? float(ps_r__particle_dist) : 1000.f) * (m_fluid ? 1.2f : 1.f);
+    const float reach = (ps_r__particle_dist > 0 ? float(ps_r__particle_dist) : 1000.f) * (m_fluid ? farthest_reach : 1.f);
     //  A fire that is going out keeps the grid it already has - that is where the flame it
     //  still has to burn out lives - but it never claims a new one.
     //  Only a fire drawn in the last few seconds: one behind a wall or out of the view would hold a grid that is never
@@ -1250,8 +1250,7 @@ void CDaFireEffect::render_smoke(CBackend& cmd_list, float fade)
     const Fvector4& hemi = weather.hemi_color;
     const Fvector3& amb = weather.ambient;
     const Fvector3 sky{(hemi.x * 0.55f + amb.x) * albedo, (hemi.y * 0.55f + amb.y) * albedo, (hemi.z * 0.55f + amb.z) * albedo};
-    const Fvector3& sun = weather.sun_color;
-    Fvector to_sun = weather.sun_dir;
+    auto [to_sun, sun] = env::frame().KeyLight();
     to_sun.invert();
     to_sun.normalize_safe();
     const float sun_r = to_sun.dotproduct(Device.vCameraRight);
@@ -1328,7 +1327,7 @@ void CDaFireEffect::Render(CBackend& cmd_list, float, bool)
         return;
     // As far as the sprite effects (r__particle_dist), a fifth further for a fire that holds a grid: as far as it keeps
     // the grid (OnFrame).
-    const float fade = distance_fade(origin(), m_fluid ? 1.2f : 1.f);
+    const float fade = distance_fade(origin(), m_fluid ? farthest_reach : 1.f);
     if (fade <= 0.f)
         return;
     m_seen = Device.fTimeGlobal;

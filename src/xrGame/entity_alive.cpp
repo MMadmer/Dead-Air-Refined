@@ -10,7 +10,7 @@
 #include "Level.h"
 #include "Include/xrRender/Kinematics.h"
 #include "relation_registry.h"
-#include "monster_community.h"
+#include "factions.h"
 #include "EntityCondition.h"
 #include "script_game_object.h"
 #include "Hit.h"
@@ -20,6 +20,7 @@
 #include "game_object_space.h"
 #include "material_manager.h"
 #include "game_base_space.h"
+#include "seats/Seat.h"
 
 #define SMALL_ENTITY_RADIUS 0.6f
 #define BLOOD_MARKS_SECT "bloody_marks"
@@ -54,8 +55,6 @@ CEntityAlive::CEntityAlive()
     : m_bMobility(false), m_fAccuracy(0), m_fIntelligence(0),
       m_entity_condition(nullptr), m_ef_creature_type(0)
 {
-    monster_community = xr_new<MONSTER_COMMUNITY>();
-
     m_ef_weapon_type = u32(-1);
     m_ef_detector_type = u32(-1);
     b_eating = false;
@@ -69,7 +68,6 @@ CEntityAlive::CEntityAlive()
 
 CEntityAlive::~CEntityAlive()
 {
-    xr_delete(monster_community);
     xr_delete(m_material_manager);
 }
 
@@ -89,7 +87,7 @@ void CEntityAlive::Load(LPCSTR section)
         LoadFireParticles("entity_fire_particles");
 
     //биолог. вид к торому принадлежит монстр или персонаж
-    monster_community->set(pSettings->r_string(section, "species"));
+    m_monster_community = monster_community(pSettings->r_string(section, "species"));
 }
 
 void CEntityAlive::LoadBloodyWallmarks(LPCSTR section)
@@ -245,7 +243,15 @@ bool CEntityAlive::net_Spawn(CSE_Abstract* DC)
     return (TRUE);
 }
 
-void CEntityAlive::net_Destroy() { inherited::net_Destroy(); }
+void CEntityAlive::net_Destroy()
+{
+    const Seat* const seat = m_sitting.seat();
+    m_sitting.drop();
+    inherited::net_Destroy();
+    // Once the level finds him by his id no more: he is awaited like anybody who is not there yet.
+    if (seat)
+        seat->seats().await(*seat, ID());
+}
 void CEntityAlive::HitImpulse(float /**amount**/, Fvector& /**vWorldDir**/, Fvector& /**vLocalDir**/)
 {
 }
@@ -290,14 +296,34 @@ void CEntityAlive::Hit(SHit* pHDS)
         CEntityAlive* EA = smart_cast<CEntityAlive*>(HDS.who);
         if (EA && EA->g_Alive() && EA->ID() != ID())
         {
-            RELATION_REGISTRY().FightRegister(EA->ID(), ID(), this->tfGetRelationType(EA), HDS.damage());
+            RELATION_REGISTRY::FightRegister(EA->ID(), ID());
             RELATION_REGISTRY().Action(EA, this, RELATION_REGISTRY::ATTACK);
         }
     }
 }
 
+bool CEntityAlive::can_sit() const { return character_physics_support() && g_Alive() && !m_pPhysicsShell; }
+
+void CEntityAlive::sat_down(Seat& /*seat*/)
+{
+    if (CPHMovementControl* const body = character_physics_support()->movement(); body->CharacterExist())
+        body->DestroyCharacter();
+}
+
+void CEntityAlive::got_up(Seat& /*seat*/, const Fvector& feet, const Fvector& velocity)
+{
+    XFORM().rotateY(-XFORM().k.getH());
+    XFORM().c = feet;
+
+    character_physics_support()->CreateCharacter();
+    CPHMovementControl& body = *character_physics_support()->movement();
+    body.ActivateBox(0);
+    body.SetVelocity(velocity);
+}
+
 void CEntityAlive::Die(IGameObject* who)
 {
+    m_sitting.leave(SeatManner::Forced);
     RELATION_REGISTRY().Action(smart_cast<CEntityAlive*>(who), this, RELATION_REGISTRY::KILL);
     inherited::Die(who);
 
@@ -461,8 +487,7 @@ void CEntityAlive::UpdateFireParticles()
 
 ALife::ERelationType CEntityAlive::tfGetRelationType(const CEntityAlive* tpEntityAlive) const
 {
-    int relation =
-        MONSTER_COMMUNITY::relation(this->monster_community->index(), tpEntityAlive->monster_community->index());
+    const int relation = factions().monsters.relation(m_monster_community, tpEntityAlive->m_monster_community);
 
     switch (relation)
     {
@@ -655,15 +680,9 @@ void CEntityAlive::set_collision_hit_callback(ICollisionHitCallback* cc)
         cs->set_collision_hit_callback(cc);
 }
 
-void CEntityAlive::net_Relcase(IGameObject* object)
-{
-    inherited::net_Relcase(object);
-    conditions().remove_links(object);
-}
-
 Fvector CEntityAlive::predict_position(const float& time_to_check) const { return (Position()); }
 Fvector CEntityAlive::target_position() const { return (Position()); }
-void CEntityAlive::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
+void CEntityAlive::create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation)
 {
     bool b_animation_movement_controlled = animation_movement_controlled();
     inherited::create_anim_mov_ctrl(b, start_pose, local_animation);

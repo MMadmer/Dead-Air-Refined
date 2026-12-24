@@ -143,6 +143,8 @@ What a script pays for a call into the engine is luabind's glue around the C++ f
   function at any time - in the object, in a class of its own or in the C++ class - is called as before, and so is every
   function that does anything else than hand its arguments on. The question may be asked on any thread while the virtual
   machine rests, which is how a save writes the world on all of them (`SAVE_COMPATIBILITY.md`, "Capture and commit").
+  What it has learned of a machine - the names as that machine keeps them, its classes, the ones a script has written
+  into - lives in the registry of the machine and ends with it: the renderer runs a machine of its own beside the game's.
   (The suite `script_method` of `src/tests` holds the cases.)
 
 ## Calls into the scripts
@@ -229,7 +231,9 @@ thread's saving is the Lua line.
   does not save them when the object is collected (the refusal is logged, as `save_as` and `save_at_end` are).
 - `system_ini()`, `game_ini()` and `grizzly_ini()` made writable keep the engine's config as it is instead of reading
   it again unpatched under the engine; `save_as` on one of them writes the file as written, without what modules
-  patch of it.
+  patch of it. What a script writes into `system_ini()` holds for whoever asks the engine for that section next: an
+  object made afterwards, the ammunition and the attachments of a weapon in use. The numbers a weapon shoots by are taken
+  when it is loaded or upgraded.
 - `collectgarbage("count")` reports a heap that grows and falls back in a saw instead of a flat line; the live part
   (the heap right after a cycle) is what it was.
 - Userdata die in a slightly different order within a cycle once some were set aside. Finalizers of luabind objects do

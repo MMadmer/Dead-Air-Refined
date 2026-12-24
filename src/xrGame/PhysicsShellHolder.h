@@ -3,9 +3,11 @@
 #include "GameObject.h"
 #include "ParticlesPlayer.h"
 #include "save_components.h"
-#include "xrCore/Animation/BoneSet.h"
+#include "xrCore/BoneSet.h"
 #include "xrEngine/IObjectPhysicsCollision.h"
 #include "xrPhysics/IPhysicsShellHolder.h"
+
+#include <optional>
 
 class CPHDestroyable;
 class CPHCollisionDamageReceiver;
@@ -42,6 +44,8 @@ class CPhysicsShellHolder : public CGameObject,
 
     void attach_long_skeleton();
 
+    std::optional<Fvector> m_launch_velocity;
+
 public:
     void SheduleRegister()
     {
@@ -65,7 +69,9 @@ public:
     CPhysicsShellHolder();
     virtual ~CPhysicsShellHolder();
 
-    virtual bool ActivationSpeedOverriden(Fvector& dest, bool clear_override) { return false; }
+    // The velocity the body sets off with when it is made next, in place of the one along the object's front.
+    void LaunchWith(const Fvector& velocity) { m_launch_velocity = velocity; }
+    bool HasLaunchVelocity() const { return m_launch_velocity.has_value(); }
     IC CPhysicsShell*& PPhysicsShell() { return m_pPhysicsShell; }
     IC CPhysicsShellHolder* PhysicsShellHolder() { return this; }
     virtual const IObjectPhysicsCollision* physics_collision();

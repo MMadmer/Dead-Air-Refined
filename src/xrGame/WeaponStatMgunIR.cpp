@@ -2,8 +2,14 @@
 #include "WeaponStatMgun.h"
 #include "Common/world/ControlIntent.h"
 
-void CWeaponStatMgun::Control(const ControlIntent& intent)
+void CWeaponStatMgun::operate(Seat& seat, const ControlIntent& intent)
 {
+    if (seat.def().role != SeatRole::Gunner)
+    {
+        SeatHost::operate(seat, intent);
+        return;
+    }
+
     if (!fis_zero(intent.look.x) || !fis_zero(intent.look.y))
     {
         float heading, pitch;

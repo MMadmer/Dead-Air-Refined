@@ -347,10 +347,9 @@ public:
         string64 what{}, state{};
         sscanf(args, "%63s %63s", what, state);
 
-        UpdateService::Snapshot snapshot;
-        snapshot.version = "1.6.1";
-        snapshot.message = "";
-        snapshot.themeEn = snapshot.themeRu = snapshot.majorThemeEn = snapshot.majorThemeRu = "%c[ui_clr_1]Seasons";
+        const auto texts = std::make_shared<UpdateService::Texts>();
+        texts->version = "1.6.1";
+        texts->themeEn = texts->themeRu = texts->majorThemeEn = texts->majorThemeRu = "%c[ui_clr_1]Seasons";
         xr_string changes;
         for (int i = 1; i <= 24; ++i)
         {
@@ -358,10 +357,12 @@ public:
             xr_sprintf(line, "- Change %d of the release, a line long enough to wrap in the list of the window.\\n", i);
             changes += line;
         }
-        snapshot.changesEn = snapshot.changesRu = snapshot.majorChangesEn = snapshot.majorChangesRu = changes;
+        texts->changesEn = texts->changesRu = texts->majorChangesEn = texts->majorChangesRu = changes;
+        texts->majorVersion = "2.0.0";
+        UpdateService::Snapshot snapshot;
+        snapshot.texts = texts;
         snapshot.totalBytes = 734003200;
         snapshot.downloadedBytes = 293601280;
-        snapshot.majorVersion = "2.0.0";
 
         if (0 == xr_stricmp(what, "update"))
         {

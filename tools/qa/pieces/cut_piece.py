@@ -17,6 +17,9 @@ import os
 import struct
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from places import find  # noqa: E402
+
 BS = chr(92)
 MT_NORMAL, MT_HIERRARHY, MT_PROGRESSIVE, MT_LOD, MT_TREE_ST, MT_TREE_PM = 0, 1, 2, 6, 7, 11
 STATIC_TYPES = {MT_NORMAL, MT_HIERRARHY, MT_PROGRESSIVE, MT_LOD, MT_TREE_ST, MT_TREE_PM}
@@ -428,7 +431,7 @@ def subtree(level, index, out):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--game', default=r'D:\Games\Dead Air')
+    ap.add_argument('--game', default=str(find('game')))
     ap.add_argument('--level', required=True)
     ap.add_argument('--box', help='minx,miny,minz,maxx,maxy,maxz')
     ap.add_argument('--module', help='the test module folder to write')

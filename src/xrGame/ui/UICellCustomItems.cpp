@@ -20,7 +20,7 @@ struct is_helper_pred
 
 CUIInventoryCellItem::CUIInventoryCellItem(CInventoryItem* itm)
 {
-    m_pData = (void*)itm;
+    m_item = {itm, &itm->object()};
     m_select_mode = std::min<u32>(pSettings->read_if_exists<u32>(itm->m_section_id, "select_mode", 0), 3);
 
     inherited::SetShader(InventoryUtilities::GetItemIconsShader(itm->m_section_id));
@@ -71,7 +71,8 @@ void CUIInventoryCellItem::OnAfterChild(CUIDragDropListEx* parent_list)
 
 void CUIInventoryCellItem::DrawTexture()
 {
-    const std::optional<UIModelPicture> model = ItemPicture::Of(*object());
+    CInventoryItem* item = object();
+    const std::optional<UIModelPicture> model = item ? ItemPicture::Of(*item) : std::nullopt;
     m_pictured = m_bTextureEnable && model && ItemPicture::Draw(*this, *model);
     if (!m_pictured)
         inherited::DrawTexture();
@@ -80,7 +81,7 @@ void CUIInventoryCellItem::DrawTexture()
 bool CUIInventoryCellItem::EqualTo(CUICellItem* itm)
 {
     CUIInventoryCellItem* ci = smart_cast<CUIInventoryCellItem*>(itm);
-    if (!itm)
+    if (!ci || !object() || !ci->object())
     {
         return false;
     }
@@ -106,7 +107,7 @@ bool CUIInventoryCellItem::IsHelperOrHasHelperChild()
 
 CUIDragItem* CUIInventoryCellItem::CreateDragItem()
 {
-    if (IsHelperOrHasHelperChild())
+    if (!object() || IsHelperOrHasHelperChild())
         return nullptr;
 
     CUIDragItem* i = inherited::CreateDragItem();
@@ -134,8 +135,12 @@ void CUIInventoryCellItem::SetTextureColor(u32 color)
     }
 }
 
-bool CUIInventoryCellItem::IsHelper() { return object()->is_helper_item(); }
-void CUIInventoryCellItem::SetIsHelper(bool is_helper) { object()->set_is_helper(is_helper); }
+bool CUIInventoryCellItem::IsHelper() { return object() && object()->is_helper_item(); }
+void CUIInventoryCellItem::SetIsHelper(bool is_helper)
+{
+    if (CInventoryItem* item = object())
+        item->set_is_helper(is_helper);
+}
 
 //Alundaio
 void CUIInventoryCellItem::RemoveLayer(const SIconLayer* layer)
@@ -292,19 +297,15 @@ bool CUIAmmoCellItem::EqualTo(CUICellItem* itm)
 CUIDragItem* CUIAmmoCellItem::CreateDragItem() { return IsHelper() ? nullptr : inherited::CreateDragItem(); }
 u32 CUIAmmoCellItem::CalculateAmmoCount()
 {
-    xr_vector<CUICellItem*>::iterator it = m_childs.begin();
-    xr_vector<CUICellItem*>::iterator it_e = m_childs.end();
-
-    u32 total = IsHelper() ? 0 : object()->m_boxCurr;
-    for (; it != it_e; ++it)
+    const auto rounds = [](CUIAmmoCellItem& cell) -> u32
     {
-        CUICellItem* child = *it;
+        const CWeaponAmmo* box = cell.object();
+        return box && !cell.IsHelper() ? box->m_boxCurr : 0;
+    };
 
-        if (!child->IsHelper())
-        {
-            total += ((CUIAmmoCellItem*)(*it))->object()->m_boxCurr;
-        }
-    }
+    u32 total = rounds(*this);
+    for (CUICellItem* child : m_childs)
+        total += rounds(*static_cast<CUIAmmoCellItem*>(child));
 
     return total;
 }
@@ -348,11 +349,11 @@ CUIWeaponCellItem::CUIWeaponCellItem(CWeapon* itm) : inherited(itm)
 
 #include "Common/object_broker.h"
 CUIWeaponCellItem::~CUIWeaponCellItem() {}
-bool CUIWeaponCellItem::is_scope() { return object()->ScopeAttachable() && object()->IsScopeAttached(); }
-bool CUIWeaponCellItem::is_silencer() { return object()->SilencerAttachable() && object()->IsSilencerAttached(); }
+bool CUIWeaponCellItem::is_scope() { return object() && object()->ScopeAttachable() && object()->IsScopeAttached(); }
+bool CUIWeaponCellItem::is_silencer() { return object() && object()->SilencerAttachable() && object()->IsSilencerAttached(); }
 bool CUIWeaponCellItem::is_launcher()
 {
-    return object()->GrenadeLauncherAttachable() && object()->IsGrenadeLauncherAttached();
+    return object() && object()->GrenadeLauncherAttachable() && object()->IsGrenadeLauncherAttached();
 }
 
 void CUIWeaponCellItem::CreateIcon(eAddonType t)
@@ -398,6 +399,8 @@ void CUIWeaponCellItem::Update()
 {
     bool b = Heading();
     inherited::Update();
+    if (!object())
+        return;
 
     const Fvector2 size = GetWndSize();
     const bool bForceReInitAddons = b != Heading() || !size.similar(m_addons_size);
@@ -548,6 +551,8 @@ void CUIWeaponCellItem::InitAddon(CUIStatic* s, LPCSTR section, Fvector2 addon_o
 CUIDragItem* CUIWeaponCellItem::CreateDragItem()
 {
     CUIDragItem* i = inherited::CreateDragItem();
+    if (!i)
+        return nullptr;
     CUIStatic* s = nullptr;
 
     if (GetIcon(eSilencer))

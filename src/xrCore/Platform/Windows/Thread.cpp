@@ -2,9 +2,9 @@
 // Released under the MIT licence, see License.txt
 
 #include "xrCore/Platform/Thread.h"
+#include "xrCore/Platform/WideText.h"
 
 #include <windows.h>
-
 #include <algorithm>
 #include <memory>
 
@@ -25,11 +25,7 @@ std::string thread_name()
     wchar_t* wide = nullptr;
     if (FAILED(GetThreadDescription(GetCurrentThread(), &wide)))
         return name;
-    if (const int size = WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr); size > 1)
-    {
-        name.resize(size - 1);
-        WideCharToMultiByte(CP_UTF8, 0, wide, -1, name.data(), size, nullptr, nullptr);
-    }
+    name = Narrow(wide);
     LocalFree(wide);
     return name;
 }
@@ -41,11 +37,12 @@ void set_thread_priority(const ThreadPriority priority)
     SetThreadPriority(GetCurrentThread(), levels[static_cast<int>(priority)]);
 }
 
-void keep_thread_fast()
+void set_thread_pace(const ThreadPace pace)
 {
     THREAD_POWER_THROTTLING_STATE throttling{};
     throttling.Version = THREAD_POWER_THROTTLING_CURRENT_VERSION;
     throttling.ControlMask = THREAD_POWER_THROTTLING_EXECUTION_SPEED;
+    throttling.StateMask = pace == ThreadPace::economical ? THREAD_POWER_THROTTLING_EXECUTION_SPEED : 0;
     SetThreadInformation(GetCurrentThread(), ThreadPowerThrottling, &throttling, sizeof(throttling));
 }
 

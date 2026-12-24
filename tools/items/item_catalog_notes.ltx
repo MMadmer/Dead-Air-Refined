@@ -141,7 +141,7 @@ like = bolt
 help = The bolt, rockets and the projectiles of grenade launchers, and the multiplayer bag.
 
 [groups]
-order = general, icon, inventory, economy, use, protection, weapon, recoil, aim, addons, ammo, condition, explosive, throw, artefact, detector, light, sound, effects, hud, motion, upgrades, tools, ai, other
+order = general, icon, inventory, economy, use, protection, weapon, recoil, aim, addons, ammo, condition, explosive, throw, artefact, parts, detector, light, sound, effects, hud, motion, upgrades, tools, ai, other
 
 [group.general]
 title = General
@@ -201,7 +201,11 @@ match = force_*, destroy_time, throw_*, grenade_remove_time, engine_*, third_per
 
 [group.artefact]
 title = Artefact
-match = af_rank, af_actor_properties, can_be_controlled, lights_enabled, idle_light_shadow, det_*, artefact_activation_seq, jump_height, impulse_*, energy_*, strike_impulse, time_to_update, hit_absorbation_sect, particle, radius
+match = af_rank, af_actor_properties, can_be_controlled, lights_enabled, idle_light_shadow, det_*, artefact_activation_seq, hit_absorbation_sect
+
+[group.parts]
+title = Behaviour on the Ground
+match = object_parts, jump_height, impulse_*, energy_*, strike_impulse, time_to_update, particle, spawn_particle, radius, break_particles, break_sound
 
 [group.detector]
 title = Detector
@@ -225,7 +229,7 @@ match = hands_*, item_position, item_orientation, aim_hud_offset_*, gl_hud_offse
 
 [group.motion]
 title = Motions
-match = anm_*, anim_*
+match = anm_*, anim_*, marks_<motion>
 
 [group.upgrades]
 title = Upgrades
@@ -1399,10 +1403,66 @@ help = The section with what the artefact takes off each kind of hit to its wear
 title = Idle Effect
 help = The particle effect the artefact or detector shows while it lies or works.
 
+; ---- parts
+[item.object_parts]
+title = Parts
+values = rolling, levitation, discharge, leaping, fragile
+help = What the item does by itself beside what its class does: rolls about, hangs over the ground, answers a strong hit with an effect, leaps at the living, breaks to pieces. Some classes have their parts without the key.
+
 [item.jump_height]
-title = Jump Height
+title = Levitation Height
 unit = m
-help = How high the gravity artefact jumps.
+help = levitation: the item is pushed up while something is closer under it than this.
+
+[item.impulse_threshold]
+title = Hit Threshold
+help = discharge, leaping: the impulse of a hit that sets the part off. The item itself is not pushed by such a hit.
+
+[item.impulse_min]
+title = Least Roll
+help = rolling: the weakest push along the ground.
+
+[item.impulse_max]
+title = Strongest Roll
+help = rolling: the strongest push along the ground.
+
+[item.time_to_update]
+title = Time Between Rolls
+unit = ms
+help = rolling: how often the item may start to roll.
+
+[item.strike_impulse]
+title = Leap
+help = leaping: the push of one leap, which is also the energy it spends.
+
+[item.energy_max]
+title = Largest Energy
+help = leaping: the most energy hits can give. Nobody picks the item up while any is left.
+
+[item.energy_decrease_speed]
+title = Energy Loss
+help = leaping: the energy that goes by itself in a second.
+
+[item.radius]
+title = Radius
+unit = m
+help = leaping: how far a victim is looked for. For a PDA: how far it finds others.
+
+[item.particle]
+title = Effect
+help = discharge, leaping: the effect of a discharge or of a leap.
+
+[item.spawn_particle]
+title = Glow
+help = discharge: the effect at the place the item appeared at, until somebody takes it.
+
+[item.break_particles]
+title = Breaking Effect
+help = fragile: the effect of the breaking.
+
+[item.break_sound]
+title = Breaking Sound
+help = fragile: the sound of the breaking.
 
 ; ---- detector
 [item.af_radius]
@@ -1440,6 +1500,10 @@ help = The kind of detector, for the game's evaluation of what NPCs carry.
 [item.light_disabled]
 title = No Muzzle Flash Light
 help = The weapon's shots light nothing up.
+
+[item.light_by_torch]
+title = Torch Shines Instead
+help = While the torch its owner wears burns, the lamp of the item in the hands stays dark: the torch shines in its place. Left out, it is so for device_flashlight and the glowsticks (device_glowstick...) alone.
 
 [item.light_color]
 title = Light Colour
@@ -1789,6 +1853,10 @@ title = Holster Motion
 common = true
 help = The motion of putting the item away.
 
+[hud.marks_motion]
+title = Moments of a Motion
+help = What happens within the motion anm_<motion> and when, in parts of its length: act 0.62 is the moment the rounds are in, the blade strikes or the grenade leaves the hand, fire, aim, reload and sprint are the moments from which on that action of the player ends the motion. Left out, the act is at the end and nothing ends the motion early.
+
 [hud.anm_reload]
 title = Reload Motion
 common = true
@@ -2021,19 +2089,3 @@ help = The game-wide base of the rounds to a deformed part.
 [global.fault_break_rounds]
 title = Breakage Rounds
 help = The game-wide base of the rounds a deformed part lasts.
-
-; read by a revolver class of the engine that no `class =` value makes
-[hud.anm_reload_3]
-families = weapon
-required = false
-help = Read by the engine's revolver class, which no item class value makes.
-
-[hud.anm_reload_4]
-families = weapon
-required = false
-help = Read by the engine's revolver class, which no item class value makes.
-
-[hud.anm_reload_5]
-families = weapon
-required = false
-help = Read by the engine's revolver class, which no item class value makes.

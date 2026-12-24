@@ -157,11 +157,11 @@ void CUICharacterInfo::InitCharacter(u16 id)
     if (pUIBio && pUIBio->IsEnabled())
     {
         pUIBio->Clear();
-        if (!chInfo.Bio().empty())
+        if (const shared_str bio = chInfo.Bio(); bio.size())
         {
             auto* pItem = xr_new<CUIStatic>("Biography");
             pItem->SetWidth(pUIBio->GetDesiredChildWidth());
-            pItem->SetText(chInfo.Bio().c_str());
+            pItem->SetText(bio.c_str());
             pItem->AdjustHeightToText();
             pUIBio->AddWindow(pItem, true);
         }

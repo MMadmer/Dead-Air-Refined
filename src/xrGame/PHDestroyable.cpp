@@ -390,4 +390,9 @@ void CPHDestroyable::ReleaseParts()
     m_flags.set(fl_released, true);
 }
 
-void CPHDestroyable::SetFatalHit(const SHit& hit) { m_fatal_hit = hit; }
+// Where it struck and how hard is what the parts fly by; whoever struck may be gone before the parts are.
+void CPHDestroyable::SetFatalHit(const SHit& hit)
+{
+    m_fatal_hit = hit;
+    m_fatal_hit.who = nullptr;
+}

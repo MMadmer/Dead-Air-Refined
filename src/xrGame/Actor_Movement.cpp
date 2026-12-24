@@ -21,14 +21,25 @@
 #include "PHMovementControl.h"
 #include "da_water_actor.h"
 
-#ifdef DEBUG
-#include "PHDebug.h"
-#endif
-static const float s_fLandingTime1 = 0.1f; // через сколько снять флаг Landing1 (т.е. включить следующую анимацию)
-static const float s_fLandingTime2 = 0.3f; // через сколько снять флаг Landing2 (т.е. включить следующую анимацию)
-static const float s_fJumpTime = 0.3f;
-static const float s_fJumpGroundTime = 0.1f; // для снятия флажка Jump если на земле
-const float s_fFallTime = 0.2f;
+namespace
+{
+// The boxes of the character.
+class CharacterBoxes final : public StanceBody
+{
+public:
+    explicit CharacterBoxes(CPHMovementControl& control) : m_control(control) {}
+
+    bool Take(Stance stance) override
+    {
+        if (stance != Stance::Upright)
+            m_control.EnableCharacter();
+        return m_control.ActivateBoxDynamic(u32(stance));
+    }
+
+private:
+    CPHMovementControl& m_control;
+};
+} // namespace
 
 IC static void generate_orthonormal_basis1(const Fvector& dir, Fvector& updir, Fvector& right)
 {
@@ -37,416 +48,182 @@ IC static void generate_orthonormal_basis1(const Fvector& dir, Fvector& updir, F
     updir.crossproduct(right, dir);
 }
 
-void CActor::g_cl_ValidateMState(float dt, u32 mstate_wf)
+MoveSense CActor::SenseMovement(u32 wish)
 {
-    // The validation runs on the player's keys, and a key set without crouch stands the body
-    // back up every frame - which is why the roll's crouch never held. Mid-roll the wish is
-    // the roll's: crouched, no jump, no sprint. The stand-up at the end goes through the same
-    // box switch and camera lerp a released crouch key does.
-    if (m_fall_roll.active)
-        mstate_wf = (mstate_wf & ~(mcJump | mcSprint)) | mcCrouch;
-    // Lookout
-    if ((mstate_wf & mcLLookout) && (mstate_wf & mcRLookout))
-    {
-        // It's impossible to perform right and left lookouts in the same time
-        mstate_real &= ~mcLookout;
-    }
-    else if (mstate_wf & mcLookout)
-    {
-        // Activate one of lookouts
-        mstate_real |= mstate_wf & mcLookout;
-    }
-    else
-    {
-        // No lookouts needed
-        mstate_real &= ~mcLookout;
-    }
+    CPHMovementControl& control = *character_physics_support()->movement();
+    const SDaWaterActorCfg& water = da_water_actor_cfg();
+    const float depth = control.WaterDepth();
+    const bool drags = control.PHCapture();
 
-    if (mstate_real & (mcJump | mcFall | mcLanding | mcLanding2))
-        mstate_real &= ~mcLookout;
-
-    // закончить приземление
-    if (mstate_real & (mcLanding | mcLanding2))
+    MoveSense sense;
+    switch (control.Environment())
     {
-        m_fLandingTime -= dt;
-        if (m_fLandingTime <= 0.f)
-        {
-            mstate_real &= ~(mcLanding | mcLanding2);
-            mstate_real &= ~(mcFall | mcJump);
-        }
+    case CPHMovementControl::peOnGround: sense.support = SupportKind::Ground; break;
+    case CPHMovementControl::peAtWall: sense.support = SupportKind::Surface; break;
+    case CPHMovementControl::peInAir: sense.support = SupportKind::None; break;
     }
-    // закончить падение
-    if (character_physics_support()->movement()->gcontact_Was)
-    {
-        if (mstate_real & mcFall)
-        {
-            if (character_physics_support()->movement()->GetContactSpeed() > 4.f)
-            {
-                GamepadFeel::Landing(character_physics_support()->movement()->GetContactSpeed());
-                if (fis_zero(character_physics_support()->movement()->gcontact_HealthLost))
-                {
-                    m_fLandingTime = s_fLandingTime1;
-                    mstate_real |= mcLanding;
-                    if (const auto& listener = callback(GameObject::eActorLand1))
-                        listener(lua_game_object());
-                }
-                else
-                {
-                    m_fLandingTime = s_fLandingTime2;
-                    mstate_real |= mcLanding2;
-                    if (const auto& listener = callback(GameObject::eActorLand2))
-                        listener(lua_game_object());
-                }
-            }
-        }
-        m_bJumpKeyPressed = TRUE;
-        m_fJumpTime = s_fJumpTime;
-        mstate_real &= ~(mcFall | mcJump);
-    }
-    if ((mstate_wf & mcJump) == 0)
-        m_bJumpKeyPressed = FALSE;
+    sense.alive = g_Alive();
+    sense.seated = bool(sitting());
+    sense.bodiless = psActorFlags.test(AF_NO_CLIP);
+    sense.wades = depth > water.ankle;
+    sense.aims = IsZoomAimingMode();
+    sense.may_walk = !conditions().IsCantWalk() && !IsTalking();
+    sense.may_run = !conditions().IsLimping() && !drags && m_time_lock_accel < Device.dwTimeGlobal;
+    // The breath for a sprint is judged when one is asked for: the answer remembers the last one.
+    sense.may_sprint = (wish & mcSprint) && !conditions().IsCantSprint() && InventoryAllowSprint() &&
+        depth <= water.sprint_depth && m_block_sprint_counter <= 0;
+    sense.may_jump = !drags && depth <= water.jump_depth;
+    return sense;
+}
 
-    // Зажало-ли меня/уперся - не двигаюсь
-    if (((character_physics_support()->movement()->GetVelocityActual() < 0.2f) &&
-            !(mstate_real & (mcFall | mcJump))) ||
-        character_physics_support()->movement()->bSleep)
-    {
-        mstate_real &= ~mcAnyMove;
-    }
-    if (character_physics_support()->movement()->Environment() == CPHMovementControl::peOnGround ||
-        character_physics_support()->movement()->Environment() == CPHMovementControl::peAtWall)
-    {
-        // если на земле гарантированно снимать флажок Jump
-        if (((s_fJumpTime - m_fJumpTime) > s_fJumpGroundTime) && (mstate_real & mcJump))
-        {
-            mstate_real &= ~mcJump;
-            m_fJumpTime = s_fJumpTime;
-        }
-    }
-    if (character_physics_support()->movement()->Environment() == CPHMovementControl::peAtWall)
-    {
-        if (!(mstate_real & mcClimb))
-        {
-            mstate_real |= mcClimb;
-            mstate_real &= ~mcSprint;
-            cam_SetLadder();
-        }
-    }
-    else
-    {
-        if (mstate_real & mcClimb)
-        {
-            cam_UnsetLadder();
-        }
-        mstate_real &= ~mcClimb;
-    };
-
-    if (mstate_wf != mstate_real)
-    {
-        if ((mstate_real & mcCrouch) && ((0 == (mstate_wf & mcCrouch)) || mstate_real & mcClimb))
-        {
-            if (character_physics_support()->movement()->ActivateBoxDynamic(0))
-            {
-                mstate_real &= ~mcCrouch;
-            }
-        }
-    }
-
-    if (!CanAccelerate() && isActorAccelerated(mstate_real, IsZoomAimingMode()))
-    {
-        mstate_real ^= mcAccel;
-    };
-
-    if (this == Level().CurrentEntity())
-    {
-        bool bOnClimbNow = !!(mstate_real & mcClimb);
-        bool bOnClimbOld = !!(mstate_old & mcClimb);
-
-        if (bOnClimbNow != bOnClimbOld)
-        {
-            SetWeaponHideState(INV_STATE_LADDER, bOnClimbNow);
-        };
-    };
-};
-
-void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Jump, float dt)
+GaitLoad CActor::Burden(u32 state) const
 {
-    float cam_eff_factor = 0.0f;
-    mstate_old = mstate_real;
-    vControlAccel.set(0, 0, 0);
-
-    // A rolling player is crouched and moving forward and wants nothing else; the keys still
-    // land in mstate_wishful and take over the moment the roll ends.
-    UpdateFallRoll(dt);
-    if (m_fall_roll.active)
-        mstate_wf = mcCrouch | mcFwd;
-
-    if (!(mstate_real & mcFall) &&
-        (character_physics_support()->movement()->Environment() == CPHMovementControl::peInAir))
+    GaitLoad load;
+    load.carried = inventory().TotalWeight();
+    load.carried_freely = MaxWalkWeight();
+    if (state & mcSprint)
     {
-        m_fFallTime -= dt;
-        if (m_fFallTime <= 0.f)
+        if (const PIItem item = inventory().ActiveItem())
         {
-            m_fFallTime = s_fFallTime;
-            mstate_real |= mcFall;
-            mstate_real &= ~mcJump;
+            load.in_hands = item->Weight();
+            if (smart_cast<const CWeaponMagazined*>(item))
+                load.weapon = load.in_hands;
         }
+        if (const CCustomOutfit* outfit = GetOutfit())
+            load.outfit = outfit->Weight();
     }
 
-    // Wading. The depth comes from the movement control, which took it off the baked water
-    // field this frame; mcWade is a report, not a wish, so it is written straight into
-    // mstate_real and never masked out of mstate_wishful below.
-    const SDaWaterActorCfg& wcfg = da_water_actor_cfg();
-    const float water_depth = character_physics_support()->movement()->WaterDepth();
-    if (water_depth > wcfg.ankle)
-        mstate_real |= mcWade;
-    else
-        mstate_real &= ~mcWade;
+    const SDaWaterActorCfg& water = da_water_actor_cfg();
+    const float depth = character_physics_support()->movement()->WaterDepth();
+    load.water = clampr((depth - water.ankle) / _max(water.wade_full - water.ankle, EPS_S), 0.f, 1.f);
+    load.water_pace = water.wade_speed_min;
 
-    if (!CanMove())
+    if (const CBackpack* backpack = GetBackpack())
     {
-        if (mstate_wf & mcAnyMove)
-        {
-            StopAnyMove();
-            mstate_wf &= ~mcAnyMove;
-            mstate_wf &= ~mcJump;
-        }
+        load.backpack = backpack->m_fWalkAccel;
+        if (load.carried > MaxCarryWeight())
+            load.backpack *= backpack->m_fOverweightWalkK;
     }
-    // update player accel
-    if (mstate_wf & mcFwd)
-        vControlAccel.z += 1;
-    if (mstate_wf & mcBack)
-        vControlAccel.z += -1;
-    if (mstate_wf & mcLStrafe)
-        vControlAccel.x += -1;
-    if (mstate_wf & mcRStrafe)
-        vControlAccel.x += 1;
-    if (const ControllerAxisState& stick = m_command.Stick();
-        (mstate_wf & mcAnyMove) && stick.magnitude > EPS && !m_fall_roll.active)
-        vControlAccel.set(stick.x, 0.f, -stick.y);
+    return load;
+}
 
-    CPHMovementControl::EEnvironment curr_env = character_physics_support()->movement()->Environment();
-    if (curr_env == CPHMovementControl::peOnGround || curr_env == CPHMovementControl::peAtWall)
+// Headed where the player looks in this frame: his model turns after the view, and only once he moves.
+BodyFrame CActor::WalkFrame()
+{
+    BodyFrame frame;
+    frame.position.set(Position());
+    frame.forward.setHP(LookCamera().GetWorldYaw(), 0.f);
+    return frame;
+}
+
+void CActor::PlanMovement(u32 wish, Fvector& accel, float& jump, float dt)
+{
+    DrawStowed();
+
+    CPHMovementControl& control = *character_physics_support()->movement();
+    CharacterBoxes boxes(control);
+    const PlayerMovement::Request request =
+        m_movement.Plan(wish, m_command.Stick(), SenseMovement(wish), boxes, dt);
+    AnswerMovement(request.news);
+
+    accel.set(request.way);
+    if (request.jumps)
     {
-        // crouch
-        if ((0 == (mstate_real & mcCrouch)) && (mstate_wf & mcCrouch))
-        {
-            if (mstate_real & mcClimb)
-            {
-                mstate_wf &= ~mcCrouch;
-            }
-            else
-            {
-                character_physics_support()->movement()->EnableCharacter();
-                bool Crouched = false;
-                if (isActorAccelerated(mstate_wf, IsZoomAimingMode()))
-                    Crouched = character_physics_support()->movement()->ActivateBoxDynamic(1);
-                else
-                    Crouched = character_physics_support()->movement()->ActivateBoxDynamic(2);
-
-                if (Crouched)
-                    mstate_real |= mcCrouch;
-            }
-        }
-        // jump
-        m_fJumpTime -= dt;
-
-        if (CanJump() && (mstate_wf & mcJump))
-        {
-            const CBackpack* backpack = GetBackpack();
-            Jump = backpack ? m_fJumpSpeed * backpack->m_fJumpSpeed : m_fJumpSpeed;
-            character_physics_support()->movement()->SetJumpUpVelocity(Jump);
-
-            mstate_real |= mcJump;
-            m_bJumpKeyPressed = TRUE;
-            m_fJumpTime = s_fJumpTime;
-
-            //уменьшить силу игрока из-за выполненого прыжка
-            if (!GodMode())
-                conditions().ConditionJump(inventory().TotalWeight() / MaxCarryWeight());
-        }
-
-        // mask input into "real" state
-        u32 move = mcAnyMove | mcAccel;
-
-        if (mstate_real & mcCrouch)
-        {
-            if (!isActorAccelerated(mstate_real, IsZoomAimingMode()) &&
-                isActorAccelerated(mstate_wf, IsZoomAimingMode()))
-            {
-                character_physics_support()->movement()->EnableCharacter();
-                if (!character_physics_support()->movement()->ActivateBoxDynamic(1))
-                    move &= ~mcAccel;
-            }
-
-            if (isActorAccelerated(mstate_real, IsZoomAimingMode()) &&
-                !isActorAccelerated(mstate_wf, IsZoomAimingMode()))
-            {
-                character_physics_support()->movement()->EnableCharacter();
-                if (character_physics_support()->movement()->ActivateBoxDynamic(2))
-                    mstate_real &= ~mcAccel;
-            }
-        }
-
-        if ((mstate_wf & mcSprint) && !CanSprint())
-            mstate_wf &= ~mcSprint;
-
-        mstate_real &= (~move);
-        mstate_real |= (mstate_wf & move);
-
-        if (mstate_wf & mcSprint)
-            mstate_real |= mcSprint;
-        else
-            mstate_real &= ~mcSprint;
-        if (!(mstate_real & (mcFwd | mcLStrafe | mcRStrafe)) || mstate_real & (mcCrouch | mcClimb) ||
-            !isActorAccelerated(mstate_wf, IsZoomAimingMode()))
-        {
-            mstate_real &= ~mcSprint;
-            mstate_wishful &= ~mcSprint;
-        }
-
-        // check player move state
-        if (mstate_real & mcAnyMove)
-        {
-            BOOL bAccelerated = isActorAccelerated(mstate_real, IsZoomAimingMode()) && CanAccelerate();
-
-            // correct "mstate_real" if opposite keys pressed
-            if (_abs(vControlAccel.z) < EPS)
-                mstate_real &= ~(mcFwd + mcBack + mcSprint);
-            if (_abs(vControlAccel.x) < EPS)
-                mstate_real &= ~(mcLStrafe + mcRStrafe);
-
-            // normalize and analyze crouch and run
-            float scale = vControlAccel.magnitude();
-            if (scale > EPS)
-            {
-                scale = m_fWalkAccel / scale;
-
-                const MovementTuning tuning = GetMovementTuning();
-                const float maxWalkWeight = MaxWalkWeight();
-                float overweight =
-                    (inventory().TotalWeight() - maxWalkWeight) * (maxWalkWeight * tuning.overweight_rate);
-                clamp(overweight, 0.0f, tuning.overweight_cap);
-
-                float movementFactor = 1.0f;
-                if (mstate_real & mcSprint)
-                {
-                    const PIItem activeItem = inventory().ActiveItem();
-                    const float activeItemWeight = activeItem ? activeItem->Weight() : 0.f;
-                    float weaponWeight = 0.0f;
-                    const auto activeWeapon = smart_cast<const CWeaponMagazined*>(activeItem);
-                    if (activeWeapon)
-                        weaponWeight = activeWeapon->Weight();
-
-                    const CCustomOutfit* outfit = GetOutfit();
-                    const float outfitWeight = outfit ? outfit->Weight() : 0.f;
-                    const float runFactor = std::lerp(mstate_real & mcBack ? m_fRunBackFactor : m_fRunFactor,
-                        tuning.overweight_speed_floor, overweight);
-                    movementFactor =
-                        SprintMovementFactor(activeItemWeight, weaponWeight, outfitWeight, runFactor);
-                }
-                else if (bAccelerated)
-                {
-                    movementFactor = mstate_real & mcBack ? m_fRunBackFactor : m_fRunFactor;
-                    movementFactor = std::lerp(movementFactor, tuning.overweight_speed_floor, overweight);
-                }
-                else
-                {
-                    if (mstate_real & mcBack)
-                        movementFactor = m_fWalkBackFactor;
-                    else if (mstate_real & (mcLStrafe | mcRStrafe) && !(mstate_real & mcCrouch))
-                        movementFactor = m_fWalk_StrafeFactor;
-                    movementFactor *= std::lerp(1.0f, tuning.overweight_speed_floor, overweight);
-                }
-
-                scale *= movementFactor * GamepadPace();
-
-                if (mstate_real & mcCrouch)
-                    scale *= m_fCrouchFactor;
-                if (mstate_real & mcClimb)
-                    scale *= m_fClimbFactor;
-
-                // Drag rises with the column you are pushing through: linear from the ankle to
-                // wade_full, flat past it. Deep water is meant to be slow, not a wall - the
-                // barrier is the level geometry, and this must not become a second one.
-                if (mstate_real & mcWade)
-                {
-                    const float wade =
-                        clampr((water_depth - wcfg.ankle) / _max(wcfg.wade_full - wcfg.ankle, EPS_S), 0.f, 1.f);
-                    scale *= 1.f - (1.f - wcfg.wade_speed_min) * wade;
-                }
-
-                CBackpack* backpack = GetBackpack();
-                if (backpack)
-                {
-                    scale *= backpack->m_fWalkAccel;
-                    if (inventory().TotalWeight() > MaxCarryWeight())
-                        scale *= backpack->m_fOverweightWalkK;
-                }
-
-                vControlAccel.mul(scale);
-                cam_eff_factor = scale;
-            } // scale>EPS
-        } //(mstate_real&mcAnyMove)
-    } // peOnGround || peAtWall
-
-    if (cam_eff_factor > EPS)
-    {
-        pcstr stateAnimation{};
-
-        // Effector names are part of the content contract: the original engine asks for
-        // sprint/move_fwd/move_back and the shipped anim set has none of them, so only the
-        // two strafe effectors ever play. Renaming them to the files that do exist
-        // (go_front/go_back) revived a camera and HUD lurch on every forward/back step.
-        if (mstate_real & mcSprint && !(mstate_old & mcSprint))
-            stateAnimation = "sprint";
-        else if (mstate_real & mcLStrafe && !(mstate_old & mcLStrafe))
-            stateAnimation = "strafe_left";
-        else if (mstate_real & mcRStrafe && !(mstate_old & mcRStrafe))
-            stateAnimation = "strafe_right";
-        else if (mstate_real & mcFwd && !(mstate_old & mcFwd))
-            stateAnimation = "move_fwd";
-        else if (mstate_real & mcBack && !(mstate_old & mcBack))
-            stateAnimation = "move_back";
-
-        if (stateAnimation)
-        { // play moving cam effect
-            CEffectorCam* ec = Cameras().GetCamEffector(eCEActorMoving);
-            if (!ec)
-            {
-                string_path eff_name;
-                xr_sprintf(eff_name, sizeof(eff_name), "%s.anm", stateAnimation);
-                string_path ce_path;
-                string_path anm_name;
-                strconcat(sizeof(anm_name), anm_name, "camera_effects" DELIMITER "actor_move" DELIMITER, eff_name);
-                if (FS.exist(ce_path, "$game_anims$", anm_name))
-                {
-                    CAnimatorCamLerpEffectorConst* e = xr_new<CAnimatorCamLerpEffectorConst>();
-                    float max_scale = 70.0f;
-                    float factor = cam_eff_factor / max_scale;
-                    e->SetFactor(factor);
-                    e->SetType(eCEActorMoving);
-                    e->SetHudAffect(false);
-                    e->SetCyclic(false);
-                    e->Start(anm_name);
-                    Cameras().AddCamEffector(e);
-                }
-            }
-        }
+        const CBackpack* backpack = GetBackpack();
+        jump = backpack ? m_gait.jump * backpack->m_fJumpSpeed : m_gait.jump;
+        control.SetJumpUpVelocity(jump);
+        if (!GodMode())
+            conditions().ConditionJump(inventory().TotalWeight() / MaxCarryWeight());
     }
-    if (m_fall_roll.active)
+    if (request.paced)
     {
-        // The state reads as a forward crouch walk for the animations; the speed itself is
-        // set in g_Physics, past the hit slow-down and the stamina checks that scale this
-        // vector.
-        mstate_real |= mcFwd;
-        mstate_real &= ~(mcSprint | mcBack | mcLStrafe | mcRStrafe | mcLookout);
+        const u32 state = MovingState();
+        const float scale = m_gait.walk * m_gait.Share(state, request.runs, Burden(state)) *
+            m_gait.StickShare(m_command.Stick().magnitude, state, IsZoomAimingMode()) / accel.magnitude();
+        accel.mul(scale);
+        ShakeStep(state & ~m_movement.LastBits(), scale);
     }
+    WalkFrame().matrix().transform_dir(accel);
+}
 
-    // The body goes where the player looks in this frame: its model turns after the view, and only once it moves.
-    Fmatrix mOrient;
-    mOrient.rotateY(-(eacFreeLook == cam_active ? cam_FirstEye() : cam_Active())->GetWorldYaw());
-    mOrient.transform_dir(vControlAccel);
+void CActor::SettleMovement(u32 wish, float dt)
+{
+    CPHMovementControl& control = *character_physics_support()->movement();
+    CharacterBoxes boxes(control);
+    MoveContact contact;
+    contact.landed = control.gcontact_Was;
+    contact.speed = control.GetContactSpeed();
+    contact.hurts = !fis_zero(control.gcontact_HealthLost);
+    contact.pace = control.GetVelocityActual();
+    AnswerMovement(m_movement.Settle(wish, SenseMovement(wish), contact, boxes, dt));
+}
+
+// What else happens when the movement changes.
+void CActor::AnswerMovement(u32 news)
+{
+    if (!news)
+        return;
+
+    if (news & PlayerMovement::Stopped)
+    {
+        if (conditions().IsCantWalk())
+            CurrentGameUI()->AddCustomStatic("cant_walk", true);
+        StopAnyMove();
+    }
+    if (news & PlayerMovement::LadderLeft)
+    {
+        cam_UnsetLadder();
+        if (g_Alive())
+            SetWeaponHideState(INV_STATE_LADDER, false);
+    }
+    if (news & PlayerMovement::LadderTaken)
+    {
+        cam_SetLadder();
+        SetWeaponHideState(INV_STATE_LADDER, true);
+    }
+    if (news & PlayerMovement::RollEnded)
+        ReturnHands();
+    if (news & (PlayerMovement::LandedSoft | PlayerMovement::LandedHard))
+    {
+        GamepadFeel::Landing(character_physics_support()->movement()->GetContactSpeed());
+        if (const auto& listener =
+                callback(news & PlayerMovement::LandedSoft ? GameObject::eActorLand1 : GameObject::eActorLand2))
+            listener(lua_game_object());
+    }
+}
+
+void CActor::ShakeStep(u32 begun, float scale)
+{
+    // Effector names are part of the content contract: the original engine asks for
+    // sprint/move_fwd/move_back and the shipped anim set has none of them, so only the
+    // two strafe effectors ever play. Renaming them to the files that do exist
+    // (go_front/go_back) revived a camera and HUD lurch on every forward/back step.
+    struct Step
+    {
+        u32 bit;
+        pcstr effect;
+    };
+    constexpr Step steps[]{
+        {mcSprint, "camera_effects" DELIMITER "actor_move" DELIMITER "sprint.anm"},
+        {mcLStrafe, "camera_effects" DELIMITER "actor_move" DELIMITER "strafe_left.anm"},
+        {mcRStrafe, "camera_effects" DELIMITER "actor_move" DELIMITER "strafe_right.anm"},
+        {mcFwd, "camera_effects" DELIMITER "actor_move" DELIMITER "move_fwd.anm"},
+        {mcBack, "camera_effects" DELIMITER "actor_move" DELIMITER "move_back.anm"},
+    };
+    const auto step = std::ranges::find_if(steps, [begun](const Step& it) { return begun & it.bit; });
+    if (scale <= EPS || step == std::end(steps) || Cameras().GetCamEffector(eCEActorMoving))
+        return;
+
+    string_path path;
+    if (!FS.exist(path, "$game_anims$", step->effect))
+        return;
+    CAnimatorCamLerpEffectorConst* shake = xr_new<CAnimatorCamLerpEffectorConst>();
+    shake->SetFactor(scale / 70.f);
+    shake->SetType(eCEActorMoving);
+    shake->SetHudAffect(false);
+    shake->SetCyclic(false);
+    shake->Start(step->effect);
+    Cameras().AddCamEffector(shake);
 }
 
 #define ACTOR_ANIM_SECT "actor_animation"
@@ -463,7 +240,7 @@ void CActor::g_Orientate(u32 mstate_rl, float dt)
         return;
     // visual effect of "fwd+strafe" like motion
     float calc_yaw = 0;
-    if (mstate_real & mcClimb)
+    if (mstate_rl & mcClimb)
     {
         if (g_LadderOrient())
             return;
@@ -512,7 +289,8 @@ bool CActor::g_LadderOrient()
 {
     Fvector leader_norm;
     character_physics_support()->movement()->GroundNormal(leader_norm);
-    if (_abs(leader_norm.y) > M_SQRT1_2)
+    const BodyFrame frame = WalkFrame();
+    if (_abs(frame.height(leader_norm)) > M_SQRT1_2)
         return false;
     float mag = leader_norm.magnitude();
     if (mag < EPS_L)
@@ -522,7 +300,7 @@ bool CActor::g_LadderOrient()
     Fmatrix M;
     M.set(Fidentity);
     M.k.set(leader_norm);
-    M.j.set(0.f, 1.f, 0.f);
+    M.j.set(frame.up);
     generate_orthonormal_basis1(M.k, M.j, M.i);
     M.i.invert();
 
@@ -540,17 +318,8 @@ bool CActor::g_LadderOrient()
 // ****************************** Update actor orientation according to camera orientation
 void CActor::LookWithCamera()
 {
-    // capture camera into torso (only for FirstEye & LookAt cameras)
-    if (eacFreeLook != cam_active)
-    {
-        r_torso.yaw = cam_Active()->GetWorldYaw();
-        r_torso.pitch = cam_Active()->GetWorldPitch();
-    }
-    else
-    {
-        r_torso.yaw = cam_FirstEye()->GetWorldYaw();
-        r_torso.pitch = cam_FirstEye()->GetWorldPitch();
-    }
+    r_torso.yaw = LookCamera().GetWorldYaw();
+    r_torso.pitch = LookCamera().GetWorldPitch();
 
     unaffected_r_torso.yaw = r_torso.yaw;
     unaffected_r_torso.pitch = r_torso.pitch;
@@ -574,22 +343,22 @@ void CActor::g_cl_Orientate(u32 mstate_rl, float dt)
     if (mstate_rl & mcAnyMove)
     {
         r_model_yaw = angle_normalize(r_torso.yaw);
-        mstate_real &= ~mcTurn;
+        m_movement.Turn(false);
     }
     else
     {
         const float ty = angle_normalize(r_torso.yaw);
         const float yaw_delta = angle_difference_signed(r_model_yaw, ty);
+        bool turns = mstate_rl & mcTurn;
         if (_abs(yaw_delta) > PI_DIV_6)
         {
             r_model_yaw = angle_normalize(ty + (yaw_delta > 0.f ? PI_DIV_6 : -PI_DIV_6));
             r_model_yaw_dest = ty;
-            mstate_real |= mcTurn;
+            turns = true;
         }
         if (angle_difference(r_model_yaw, r_model_yaw_dest) < EPS_L)
-        {
-            mstate_real &= ~mcTurn;
-        }
+            turns = false;
+        m_movement.Turn(turns);
         if (mstate_rl & mcTurn)
         {
             angle_lerp(r_model_yaw, r_model_yaw_dest, PI_MUL_2, dt);
@@ -597,87 +366,15 @@ void CActor::g_cl_Orientate(u32 mstate_rl, float dt)
     }
 }
 
-bool isActorAccelerated(u32 mstate, bool ZoomMode)
-{
-    bool res = false;
-    if (mstate & mcAccel)
-        res = false;
-    else
-        res = true;
-
-    if (mstate & (mcCrouch | mcClimb | mcJump | mcLanding | mcLanding2))
-        return res;
-    if (mstate & mcLookout || ZoomMode)
-        return false;
-    return res;
-}
-
-bool CActor::CanAccelerate()
-{
-    bool can_accel = !conditions().IsLimping() && !character_physics_support()->movement()->PHCapture() &&
-        (m_time_lock_accel < Device.dwTimeGlobal);
-
-    return can_accel;
-}
-
-bool CActor::CanRun()
-{
-    bool can_run = !IsZoomAimingMode() && !(mstate_real & mcLookout);
-    return can_run;
-}
-
-bool CActor::CanSprint()
-{
-    bool can_Sprint = CanAccelerate() && !conditions().IsCantSprint() && CanRun() &&
-        !(mstate_real & mcLStrafe || mstate_real & mcRStrafe) && InventoryAllowSprint();
-
-    // Nobody sprints through half a metre of water.
-    if (character_physics_support()->movement()->WaterDepth() > da_water_actor_cfg().sprint_depth)
-        return false;
-
-    return can_Sprint && (m_block_sprint_counter <= 0);
-}
-
-bool CActor::CanJump()
-{
-    bool can_Jump = !character_physics_support()->movement()->PHCapture() && ((mstate_real & mcJump) == 0) &&
-        (m_fJumpTime <= 0.f) && !m_bJumpKeyPressed && !IsZoomAimingMode();
-
-    // ...and nobody jumps out of it either, once it is up past the thighs.
-    if (character_physics_support()->movement()->WaterDepth() > da_water_actor_cfg().jump_depth)
-        return false;
-
-    return can_Jump;
-}
-
-bool CActor::CanMove()
-{
-    if (conditions().IsCantWalk())
-    {
-        if (mstate_wishful & mcAnyMove)
-        {
-            CurrentGameUI()->AddCustomStatic("cant_walk", true);
-        }
-        return false;
-    }
-    if (IsTalking())
-        return false;
-    else
-        return true;
-}
-
 void CActor::StopAnyMove()
 {
-    mstate_wishful &= ~mcAnyMove;
-    mstate_real &= ~mcAnyMove;
-
+    m_movement.StopWalking();
     if (this == Level().CurrentViewEntity())
-    {
-        g_player_hud->OnMovementChanged((EMoveCommand)0);
-    }
+        g_player_hud->OnMovementChanged(EMoveCommand(0));
 }
 
-bool CActor::is_jump() { return ((mstate_real & (mcJump | mcFall | mcLanding | mcLanding2)) != 0); }
+bool CActor::is_jump() const { return MovingState() & (mcJump | mcFall | mcLanding | mcLanding2); }
+
 //максимальный переносимы вес
 float CActor::MaxCarryWeight() const
 {

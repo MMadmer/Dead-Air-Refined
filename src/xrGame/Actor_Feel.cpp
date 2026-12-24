@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "Actor.h"
 #include "Weapon.h"
-#include "MercuryBall.h"
 #include "Inventory.h"
 #include "character_info.h"
 #include "xrEngine/xr_level_controller.h"

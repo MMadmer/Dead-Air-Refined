@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 #include "xrCore/Platform/File.h"
+#include "xrCore/Platform/WideText.h"
 
 #include <windows.h>
 #include <io.h>
@@ -47,14 +48,6 @@ s64 seconds_of(const FILETIME& time)
 }
 
 u64 size_of(const auto& entry) { return static_cast<u64>(entry.nFileSizeHigh) << 32 | entry.nFileSizeLow; }
-
-std::wstring wide(const std::string_view text)
-{
-    const int length = static_cast<int>(text.size());
-    std::wstring said(text.size(), L'\0');
-    said.resize(MultiByteToWideChar(CP_ACP, 0, text.data(), length, said.data(), length));
-    return said;
-}
 
 // Empty when the page lacks one of the characters.
 std::string narrow(const std::wstring_view text)
@@ -212,14 +205,14 @@ std::optional<FileInfo> file_info(pcstr path)
     return file && GetFileInformationByHandle(file, &target) ? std::optional(told(target)) : std::nullopt;
 }
 
-std::filesystem::path native_path(pcstr path) { return wide(path); }
+std::filesystem::path native_path(pcstr path) { return WidenAnsi(path); }
 
 std::vector<FolderEntry> folder_entries(pcstr folder)
 {
     std::vector<FolderEntry> entries;
     const std::string_view path = folder;
     const std::string base = path.empty() || path.ends_with('\\') || path.ends_with('/') ? folder : std::string(path) + '\\';
-    visit(wide(path), [&](const WIN32_FIND_DATAW& entry) {
+    visit(WidenAnsi(path), [&](const WIN32_FIND_DATAW& entry) {
         std::string name = narrow(entry.cFileName);
         if (name.empty())
             return;
@@ -240,6 +233,12 @@ std::vector<FolderEntry> folder_entries(pcstr folder)
     return entries;
 }
 
+bool set_apart(const std::filesystem::path& path)
+{
+    const DWORD marks = GetFileAttributesW(path.c_str());
+    return marks != INVALID_FILE_ATTRIBUTES && (marks & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_REPARSE_POINT));
+}
+
 bool make_folder(pcstr path)
 {
     if (CreateDirectoryA(path, nullptr))
@@ -251,7 +250,7 @@ bool make_folder(pcstr path)
 bool remove_file(pcstr path) { return DeleteFileA(path) != FALSE; }
 bool remove_empty_folder(pcstr path) { return RemoveDirectoryA(path) != FALSE; }
 
-void remove_folder(pcstr path) { remove_tree(wide(path)); }
+void remove_folder(pcstr path) { remove_tree(WidenAnsi(path)); }
 
 std::error_code rename(pcstr from, pcstr to, const bool replace)
 {
@@ -376,6 +375,15 @@ std::error_code replace_file(const std::filesystem::path& path, const std::span<
     FILE_DISPOSITION_INFO gone{TRUE};
     SetFileInformationByHandle(file, FileDispositionInfo, &gone, sizeof(gone));
     return error;
+}
+
+void fetch_mapped_pages(const std::span<const Bytes> parts)
+{
+    std::vector<WIN32_MEMORY_RANGE_ENTRY> ranges;
+    ranges.reserve(parts.size());
+    for (const Bytes part : parts)
+        ranges.push_back({const_cast<u8*>(part.data()), part.size()});
+    PrefetchVirtualMemory(GetCurrentProcess(), ranges.size(), ranges.data(), 0);
 }
 
 void forget_mapped_pages(const u8* data, const size_t size)

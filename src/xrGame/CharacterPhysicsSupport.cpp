@@ -120,7 +120,7 @@ void CCharacterPhysicsSupport::in_Load(LPCSTR section)
     CPHDestroyable::Load(section);
 }
 
-void CCharacterPhysicsSupport::run_interactive(CBlend* B)
+void CCharacterPhysicsSupport::run_interactive(const BlendRef& B)
 {
     VERIFY(!m_interactive_animation);
     m_interactive_animation = xr_new<interactive_animation>(&m_EntityAlife, B);
@@ -132,7 +132,7 @@ void CCharacterPhysicsSupport::update_interactive_anims()
         return;
     VERIFY(m_EntityAlife.cast_stalker());
     CAI_Stalker* stalker = m_EntityAlife.cast_stalker();
-    CBlend* b = stalker->animation().global().blend();
+    const BlendRef b = stalker->animation().global().blend();
     if (b && !m_interactive_animation && stalker->animation().global().callback_on_collision())
         run_interactive(b);
     if (m_interactive_animation && !m_interactive_animation->update(m_EntityAlife.XFORM()))
@@ -406,6 +406,7 @@ const u32 hit_valide_time = 1000;
 void CCharacterPhysicsSupport::in_Hit(SHit& H, bool is_killing)
 {
     m_sv_hit = H;
+    m_sv_hit_by = H.who;
     m_hit_valide_time = Device.dwTimeGlobal + hit_valide_time;
     if (esRemoved == m_eState)
         return;
@@ -509,7 +510,6 @@ void CCharacterPhysicsSupport::in_UpdateCL()
         m_pPhysicsShell->dbg_draw_geometry(0.2f, color_argb(100, 255, 0, 0));
 #endif
     update_animation_collision();
-    m_character_shell_control.CalculateTimeDelta();
     if (m_pPhysicsShell)
     {
         VERIFY(m_pPhysicsShell->isFullActive());
@@ -522,18 +522,18 @@ void CCharacterPhysicsSupport::in_UpdateCL()
 
         UpdateDeathAnims();
 
-        m_character_shell_control.UpdateFrictionAndJointResistanse(m_pPhysicsShell);
+        m_character_shell_control.Stiffen(*m_pPhysicsShell);
     }
     else if (ik_controller())
     {
         update_interactive_anims();
 
         // Nobody sees the feet of a creature farther than ph_ik_dist metres. The actor's are near whatever the
-        // camera does.
+        // camera does. Who sits in a seat stands on nothing.
         extern float g_ph_ik_dist;
         const bool near_enough = m_eType == etActor || g_ph_ik_dist <= 0.f ||
             Device.vCameraPosition.distance_to_sqr(m_EntityAlife.Position()) <= g_ph_ik_dist * g_ph_ik_dist;
-        ik_controller()->Update(near_enough);
+        ik_controller()->Update(near_enough && !m_EntityAlife.sitting());
     }
 
 #ifdef DEBUG
@@ -692,7 +692,7 @@ void CCharacterPhysicsSupport::ActivateShell(IGameObject* who)
 }
 bool CCharacterPhysicsSupport::has_shell_collision_place(const CPhysicsShellHolder* obj) const
 {
-    return m_active_item_obj && obj == m_active_item_obj;
+    return obj && m_active_item_obj == obj;
 }
 void CCharacterPhysicsSupport::on_child_shell_activate(CPhysicsShellHolder* obj)
 {
@@ -848,15 +848,8 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     if (!m_physics_skeleton)
         CreateSkeleton(m_physics_skeleton);
 
-    if (m_eType == etActor)
-    {
-        CActor* A = smart_cast<CActor*>(&m_EntityAlife);
-        R_ASSERT2(A, "not an actor has actor type");
-        if (A->Holder())
-            return;
-        if (m_eState == esRemoved)
-            return;
-    }
+    if (m_eType == etActor && m_eState == esRemoved)
+        return;
 
     //////////////////////this needs to evaluate object box//////////////////////////////////////////////////////
     if (m_eType != etBitting)
@@ -888,6 +881,7 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     R_ASSERT2(m_physics_skeleton, "No skeleton created!!");
     m_pPhysicsShell = m_physics_skeleton;
     m_physics_skeleton = nullptr;
+    m_character_shell_control.BodyFalls();
     m_pPhysicsShell->set_Kinematics(K);
     m_pPhysicsShell->RunSimulation();
     m_pPhysicsShell->mXFORM.set(mXFORM);
@@ -1051,14 +1045,6 @@ void CCharacterPhysicsSupport::DestroyIKController()
     xr_delete(m_ik_controller);
 }
 
-void CCharacterPhysicsSupport::in_NetRelcase(IGameObject* O)
-{
-    m_PhysicMovementControl->NetRelcase(O);
-
-    if (m_sv_hit.is_valide() && m_sv_hit.initiator() == O)
-        m_sv_hit = SHit();
-}
-
 void CCharacterPhysicsSupport::set_collision_hit_callback(ICollisionHitCallback* cc)
 {
     xr_delete(m_collision_hit_callback);
@@ -1114,7 +1100,7 @@ bool CCharacterPhysicsSupport::can_drop_active_weapon()
 
 void CCharacterPhysicsSupport::in_Die()
 {
-    if (m_hit_valide_time < Device.dwTimeGlobal || !m_sv_hit.is_valide())
+    if (m_hit_valide_time < Device.dwTimeGlobal || !m_sv_hit.is_valide() || m_sv_hit_by != m_sv_hit.who)
     {
         ActivateShell(nullptr);
         m_PhysicMovementControl->DestroyCharacter();

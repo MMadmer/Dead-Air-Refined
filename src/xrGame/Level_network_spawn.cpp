@@ -106,6 +106,10 @@ void CLevel::MakeObject(CSE_Abstract& entity)
 
     if (entity.ID_Parent != 0xffff)
         cl_Process_Event({ GE_OWNERSHIP_TAKE, entity.ID_Parent, GameEvent::Object{ O->ID() } });
+
+    // What was heard so far may have been the end of the object.
+    if (const CGameObject* const made = smart_cast<CGameObject*>(O); made && !made->getDestroy() && made->parts())
+        made->parts()->spawned();
 }
 
 CSE_Abstract* CLevel::spawn_item(

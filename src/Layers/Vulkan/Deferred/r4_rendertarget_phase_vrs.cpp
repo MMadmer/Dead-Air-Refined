@@ -10,15 +10,15 @@
 #include <atomic>
 
 #include "da_vrs.h"
+#include "Layers/Vulkan/Render/ResourceManager.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "xrEngine/IGame_Persistent.h"
 
 namespace xray::render
 {
-IReader* open_shader(pcstr shader); // ResourceManager.cpp
 
-// The scene depth under its own name: rt_Render_Depth is the base depth or the MSAA/upscale one.
+// The scene depth under its own name: rt_Render_Depth is the base depth or, while an upscaler runs, its own.
 static constexpr pcstr da_vrs_depth_name = "$user$vrs_depth";
 
 // Everything VRS keeps per render-target set. Recreated with the targets, which also discards the
@@ -111,23 +111,14 @@ constexpr float vrs_k_jump[2] = {0.08f, 0.20f};
 // gvk::ShadingRate values in the order of the stats bins (da_vrs_rate.cs).
 constexpr const char* vrs_bin_names[7] = {"1x1", "1x2", "2x1", "2x2", "2x4", "4x2", "4x4"};
 
-bool da_vrs_shader_exists(pcstr name)
-{
-    IReader* file = open_shader(name);
-    const bool exists = !!file;
-    FS.r_close(file);
-    return exists;
-}
-
 DaVrsTargets* da_vrs_state()
 {
     CRenderTarget* target = RImplementation.Target;
     return target ? target->m_da_vrs : nullptr;
 }
 
-// Neither the depth nor the frame may stay bound for output while a compute pass reads it. The
-// backend's cache records the unbinding, the context's pass ends now (a pending change would only
-// reach it at the next draw).
+// The pass before ends here: what follows is compute work. The backend's cache records it, the
+// context's pass ends now (a pending change would only reach it at the next draw).
 void da_vrs_unbind_targets(CBackend& cmd_list)
 {
     for (u32 i = 0; i < 4; ++i)
@@ -160,7 +151,6 @@ void da_vrs_compute(CBackend& cmd_list, ref_shader& shader, gvk::UnorderedAccess
     cmd_list.Compute(groups_x, groups_y, 1);
     gvk::UnorderedAccessView* none[2] = {};
     ctx->CSSetUnorderedAccessViews(0, 2, none, initial);
-    cmd_list.clear_CS_resources();
 }
 
 // The mode this frame runs at, before the history check: r__vrs_force as aggressive, an aggressive
@@ -175,8 +165,6 @@ int da_vrs_effective_mode()
         mode = 1;
     return mode;
 }
-
-bool da_vrs_menu_pp() { return g_pGamePersistent && g_pGamePersistent->OnRenderPPUI_query(); }
 
 void da_vrs_print_stats(DaVrsTargets& s, gvk::Context* ctx, u32 slot)
 {
@@ -243,11 +231,9 @@ void da_vrs_targets_create(CRenderTarget& target)
         reason = "tier";
     else if (caps.vrsTileSize != 8 && caps.vrsTileSize != 16 && caps.vrsTileSize != 32)
         reason = "tile size";
-    else if (RImplementation.o.msaa)
-        reason = "MSAA";
     else if (!target.rt_Render_Depth || !target.rt_Render_Depth->pSurface)
         reason = "no scene depth";
-    else if (!da_vrs_shader_exists("da_vrs_luma.cs") || !da_vrs_shader_exists("da_vrs_rate.cs"))
+    else if (!shader_file_exists("da_vrs_luma.cs") || !shader_file_exists("da_vrs_rate.cs"))
         reason = "shaders missing";
     if (reason)
     {
@@ -310,7 +296,7 @@ void da_vrs_targets_create(CRenderTarget& target)
         s->s_rate.create(&b_rate, "r2" DELIMITER "da_vrs_rate");
         ok = s->s_luma && s->s_luma_upscaled && s->s_rate && s->s_luma->E[0] && s->s_luma_upscaled->E[0] &&
             s->s_rate->E[0];
-        if (ok && da_vrs_shader_exists("da_vrs_debug.s") && da_vrs_shader_exists("da_vrs_debug.ps"))
+        if (ok && shader_file_exists("da_vrs_debug.s") && shader_file_exists("da_vrs_debug.ps"))
         {
             s->s_debug.create("da_vrs_debug");
             s->g_quad.create(FVF::F_TL, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
@@ -411,31 +397,25 @@ void da_vrs_rate_pass(CBackend& cmd_list)
     DaVrsTargets* s = da_vrs_state();
     if (!s)
         return;
-    int mode = 0;
-    gvk::Texture2D* image = nullptr;
-    if (!da_vrs_menu_pp())
+    int mode = da_vrs_effective_mode();
+    if (mode != s->logged_mode)
     {
-        mode = da_vrs_effective_mode();
-        if (mode != s->logged_mode)
-        {
-            Msg("* [vrs] mode %d (preset %d, override %d, force %d)", mode, ps_r__vrs, ps_r__vrs_override, ps_r__vrs_force);
-            s->logged_mode = mode;
-        }
-        // Targets of another render size than the frame's (a size change the targets have not
-        // followed yet) must not reach a pass: the frame shades 1x1 until they are recreated.
-        if (mode && (s->width != Device.dwRenderWidth || s->height != Device.dwRenderHeight))
-        {
-            if (!s->size_logged)
-            {
-                Msg("~ [vrs] render size %ux%u, targets %ux%u: off until they are recreated", Device.dwRenderWidth,
-                    Device.dwRenderHeight, s->width, s->height);
-                s->size_logged = true;
-            }
-            mode = 0;
-        }
-        if (mode)
-            image = da_vrs_build_image(*s, cmd_list, mode);
+        Msg("* [vrs] mode %d (preset %d, override %d, force %d)", mode, ps_r__vrs, ps_r__vrs_override, ps_r__vrs_force);
+        s->logged_mode = mode;
     }
+    // Targets of another render size than the frame's (a size change the targets have not
+    // followed yet) must not reach a pass: the frame shades 1x1 until they are recreated.
+    if (mode && (s->width != Device.dwRenderWidth || s->height != Device.dwRenderHeight))
+    {
+        if (!s->size_logged)
+        {
+            Msg("~ [vrs] render size %ux%u, targets %ux%u: off until they are recreated", Device.dwRenderWidth,
+                Device.dwRenderHeight, s->width, s->height);
+            s->size_logged = true;
+        }
+        mode = 0;
+    }
+    gvk::Texture2D* image = mode ? da_vrs_build_image(*s, cmd_list, mode) : nullptr;
     s->frame_mode = mode;
     s->frame_image = image;
     s->state_frame.store(Device.dwFrame, std::memory_order_release);
@@ -446,7 +426,7 @@ namespace
 void da_vrs_luma(CBackend& cmd_list, bool upscaled)
 {
     DaVrsTargets* s = da_vrs_state();
-    if (!s || da_upscaler_active() != upscaled || da_vrs_menu_pp() || !da_vrs_effective_mode())
+    if (!s || da_upscaler_active() != upscaled || !da_vrs_effective_mode())
         return;
     if (s->width != Device.dwRenderWidth || s->height != Device.dwRenderHeight)
         return;
@@ -477,7 +457,7 @@ void da_vrs_debug_pass(CBackend& cmd_list)
         return;
     DaVrsTargets* s = da_vrs_state();
     gvk::Texture2D* image = da_vrs_frame_image();
-    if (!s || !s->s_debug || !image || da_vrs_menu_pp())
+    if (!s || !s->s_debug || !image)
         return;
     PIX_EVENT(phase_vrs_debug);
     // The frame's rates; the next rate pass reads the same image as its previous one.

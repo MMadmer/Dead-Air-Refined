@@ -19,18 +19,11 @@ extern int ps_r2_fxaa;
 extern u32 ps_r2_smapsize;
 extern const xr_token qsmapsize_token[];
 
-extern u32 ps_r_ssao; //	=	0;
-extern const xr_token qssao_token[];
-
 extern u32 ps_r_ssao_mode;
-extern const xr_token qssao_mode_token[];
 
 enum
 {
     ssao_mode_off,
-    ssao_mode_default,
-    ssao_mode_hdao,
-    ssao_mode_hbao,
     ssao_mode_gtao,
 };
 
@@ -49,13 +42,6 @@ enum DetailShadowQuality : u32
     detail_shadow_medium,
     detail_shadow_high,
 };
-
-extern u32 ps_r3_msaa; //	=	0;
-extern const xr_token qmsaa_token[];
-
-extern u32 ps_r3_msaa_atest; //=	0;
-extern const xr_token qmsaa__atest_token[];
-
 
 enum GeometryOptimizationQuality : u32
 {
@@ -169,6 +155,10 @@ extern u32 ps_r__dlss;
 extern u32 ps_r__dlss_model; // r__dlss_model: 0 auto, 1 K, 2 L, 3 M
 extern u32 ps_r__xess;
 extern u32 ps_r__framegen;
+// The display's output (Backend/DisplayOutput.h); the levels in nits, 0 the display's own.
+extern u32 ps_r__hdr_output;
+extern float ps_r__hdr_paper_white;
+extern float ps_r__hdr_peak;
 extern u32 ps_r__low_latency; // r__low_latency: 0 off, 1 on, 2 on with boost (da_low_latency.h)
 extern float ps_r__upscale_sharpness;
 
@@ -401,22 +391,15 @@ enum
     R2FLAG_SUN = (1 << 0),
     R2FLAG_SUN_FOCUS = (1 << 1),
     R2FLAG_SUN_TSM = (1 << 2),
-    R2FLAG_SUN_DETAILS = (1 << 3),
     R2FLAG_TONEMAP = (1 << 4),
     R2FLAG_AA = (1 << 5),
     R2FLAG_GI = (1 << 6),
     R2FLAG_FASTBLOOM = (1 << 7),
     R2FLAG_GLOBALMATERIAL = (1 << 8),
     R2FLAG_R1LIGHTS = (1 << 10),
-    R2FLAG_SUN_IGNORE_PORTALS = (1 << 11),
-
-    //	R2FLAG_SUN_STATIC			= (1<<12),
 
     R2FLAG_EXP_SPLIT_SCENE = (1 << 13),
     R2FLAG_EXP_DONT_TEST_SHADOWED = (1 << 15),
-
-    R2FLAG_USE_NVDBT = (1 << 16),
-    R2FLAG_USE_NVSTENCIL = (1 << 17),
 
     R2FLAG_EXP_MT_CALC = (1 << 18),
 
@@ -432,23 +415,14 @@ enum
 
     R3FLAG_DYN_WET_SURF = (1 << 26),
     R3FLAG_VOLUMETRIC_SMOKE = (1 << 27),
-
-    R3FLAG_GBUFFER_OPT = (1 << 30),
-    R3FLAG_USE_DX10_1 = (1 << 31),
 };
 
 enum
 {
-    R2FLAGEXT_SSAO_BLUR = (1 << 0),
-    R2FLAGEXT_SSAO_OPT_DATA = (1 << 1),
-    R2FLAGEXT_SSAO_HALF_DATA = (1 << 2),
-    R2FLAGEXT_SSAO_HBAO = (1 << 3),
-    R2FLAGEXT_SSAO_HDAO = (1 << 4),
     R2FLAGEXT_ENABLE_TESSELLATION = (1 << 5),
     R2FLAGEXT_WIREFRAME = (1 << 6),
     R_FLAGEXT_HOM_DEPTH_DRAW = (1 << 7),
     R2FLAGEXT_SUN_ZCULLING = (1 << 8),
-    R2FLAGEXT_SUN_OLD = (1 << 9),
     R3FLAGEXT_SSR_HALF_DEPTH = (1 << 10),
     R3FLAGEXT_SSR_JITTER = (1 << 11),
 };

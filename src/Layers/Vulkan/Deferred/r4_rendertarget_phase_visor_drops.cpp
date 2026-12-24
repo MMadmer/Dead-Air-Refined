@@ -15,7 +15,7 @@ namespace xray::render
 // to nothing else.
 static float g_visor_acc = 0.f; // fixed-step accumulator
 static u32 g_visor_step = 0; // steps since the target was primed; the spawn hash's clock
-static gvk::Texture2D* g_visor_primed = nullptr; // the surface the clear below was applied to
+static gvk::Texture2D* g_visor_primed = nullptr; // the surface that holds the state
 // Where the eye was last frame, so the air the visor is travelling through can be worked out.
 // Differenced here rather than asked of the game: the camera is what the glass is attached to,
 // and the renderer already has it.
@@ -227,7 +227,6 @@ void CRenderTarget::phase_visor_drops()
 
     const float rt_w = float(rt_VisorDrops->dwWidth);
     const float rt_h = float(rt_VisorDrops->dwHeight);
-    auto* ctx = HW.get_context(RCache.context_id);
 
     for (int s = 0; s < steps; ++s)
     {
@@ -262,9 +261,9 @@ void CRenderTarget::phase_visor_drops()
         RCache.set_c("da_visor_dim", 1.f / rt_w, 1.f / rt_h, rt_w, rt_h);
         RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
-        RCache.set_RT(nullptr, 0);
         // The step just drawn becomes the state every reader binds, under the one name.
-        ctx->CopyResource(rt_VisorDrops->pSurface, rt_VisorDropsTmp->pSurface);
+        rt_VisorDrops->swap_surface(RCache, *rt_VisorDropsTmp);
+        g_visor_primed = rt_VisorDrops->pSurface;
         ++g_visor_step;
     }
 

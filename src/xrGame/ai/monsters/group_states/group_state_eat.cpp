@@ -46,8 +46,8 @@ void CStateGroupEat::finalize()
 
     if (corpse && corpse == object->EatedCorpse)
     {
-        const_cast<CEntityAlive*>(object->EatedCorpse)->m_use_timeout = scenes.corpse_use_timeout;
-        const_cast<CEntityAlive*>(object->EatedCorpse)->set_lock_corpse(false);
+        const_cast<CEntityAlive*>(object->EatedCorpse.get())->m_use_timeout = scenes.corpse_use_timeout;
+        const_cast<CEntityAlive*>(object->EatedCorpse.get())->set_lock_corpse(false);
     }
     if (object->character_physics_support()->movement()->PHCapture())
         object->character_physics_support()->movement()->PHReleaseObject();
@@ -62,8 +62,8 @@ void CStateGroupEat::critical_finalize()
     {
         if (object->character_physics_support()->movement()->PHCapture())
             object->character_physics_support()->movement()->PHReleaseObject();
-        const_cast<CEntityAlive*>(object->EatedCorpse)->m_use_timeout = scenes.corpse_use_timeout;
-        const_cast<CEntityAlive*>(object->EatedCorpse)->set_lock_corpse(false);
+        const_cast<CEntityAlive*>(object->EatedCorpse.get())->m_use_timeout = scenes.corpse_use_timeout;
+        const_cast<CEntityAlive*>(object->EatedCorpse.get())->set_lock_corpse(false);
         object->EatedCorpse = nullptr;
         scenes.fed = true;
     }

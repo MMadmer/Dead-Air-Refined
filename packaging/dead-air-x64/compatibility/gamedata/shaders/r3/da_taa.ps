@@ -5,7 +5,9 @@
 // Temporal AA (Dead Air x64). The scene is rendered through a projection jittered by a
 // sub-pixel Halton offset every frame (da_temporal.h), and this pass accumulates those
 // samples: the current frame is blended with the reprojected previous result under a
-// neighbourhood clamp. Runs on the tonemapped LDR frame after SMAA, so the history is LDR too.
+// neighbourhood clamp. Runs on the scene's linear light after SMAA; the samples are taken and the
+// history is kept folded under 1 (da_tone.h da_scene_fold), so one glint cannot outweigh its
+// neighbourhood and flicker with the jitter, and the history is as fine in the dark as in the light.
 //
 // Reprojection: through the motion vectors of the velocity pass when they were made this
 // frame (they carry the camera, moving models, the HUD and the wind); otherwise through
@@ -15,8 +17,8 @@
 // out (pos_decompression_params), so the jitter is added back to land on the history's grid.
 //
 // Two outputs: the frame the rest of the chain reads (rt_Generic) and the history for the next
-// frame (rt_taa_resolve), which holds more bits: with an update gain of 0.06 the frame's ten round
-// away every correction under 8/1023, and a softness picked up while the camera moved would stay.
+// frame (rt_taa_resolve), folded, in sixteen even bits: with an update gain of 0.06 a coarser one rounds
+// away every small correction, and a softness picked up while the camera moved would stay.
 
 Texture2D s_taa_history;
 // NDC(current) - NDC(previous), unjittered, y up (the velocity pass's target).
@@ -40,11 +42,7 @@ uniform float4 da_taa_reactive;
 // View depth for the motion vector dilation; the sky (cleared to 0) is the farthest of all.
 float taa_depth(float2 uv)
 {
-#ifdef USE_MSAA
-    const float z = s_position.Load(int2(uv * screen_res.xy), 0).z;
-#else
     const float z = s_position.SampleLevel(smp_nofilter, uv, 0).z;
-#endif
     return z > 0.0 ? z : 1e9;
 }
 
@@ -54,13 +52,16 @@ struct taa_out
     float4 history : SV_Target1;
 };
 
+// c is folded.
 taa_out taa_write(float3 c)
 {
     taa_out O;
-    O.frame = float4(c, 1.0);
+    O.frame = float4(da_scene_unfold(c), 1.0);
     O.history = float4(c, 1.0);
     return O;
 }
+
+float3 taa_sample(float2 uv) { return da_scene_fold(s_image.SampleLevel(smp_nofilter, uv, 0).rgb); }
 
 // Catmull-Rom history fetch, 9 taps folded into 5 bilinear ones (Jimenez, "Filmic SMAA").
 // A plain bilinear fetch at the fractional reprojected offset is a 2x2 box filter applied to
@@ -103,9 +104,9 @@ float3 taa_history(float2 uv)
 void taa_moments(float2 tc, float2 pos2d, float3 current, out float3 m1, out float3 m2)
 {
     const float2 o = float2((uint2(pos2d) & 1u) * 2u) - 1.0;
-    const float3 a = s_image.Sample(smp_nofilter, tc + float2(o.x, 0.0) * screen_res.zw).rgb;
-    const float3 b = s_image.Sample(smp_nofilter, tc + float2(0.0, o.y) * screen_res.zw).rgb;
-    const float3 d = s_image.Sample(smp_nofilter, tc + o * screen_res.zw).rgb;
+    const float3 a = taa_sample(tc + float2(o.x, 0.0) * screen_res.zw);
+    const float3 b = taa_sample(tc + float2(0.0, o.y) * screen_res.zw);
+    const float3 d = taa_sample(tc + o * screen_res.zw);
     const float3 n0 = QuadReadAcrossX(current), n1 = QuadReadAcrossX(b), n2 = QuadReadAcrossY(current),
                  n3 = QuadReadAcrossY(a), n4 = QuadReadAcrossDiagonal(current);
     m1 = current + a + b + d + n0 + n1 + n2 + n3 + n4;
@@ -128,12 +129,12 @@ taa_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position)
 {
     gbuffer_data gbd = gbuffer_load_data(tc, pos2d.xy);
 
-    float3 current = s_image.Sample(smp_nofilter, tc).rgb;
+    const float3 current = taa_sample(tc);
 
     // What passes through untouched is taken back to the pixel's own centre: a jittered sample
     // left as it is would shake the passed-through pixels by up to half a pixel every frame.
     // Without jitter (zw = 0) this is the texel itself.
-    const float3 still = s_image.SampleLevel(smp_rtlinear, tc + da_taa_params.zw, 0).rgb;
+    const float3 still = da_scene_fold(s_image.SampleLevel(smp_rtlinear, tc + da_taa_params.zw, 0).rgb);
 
 #ifdef GRIZZLY_WAVE_LANES
     // The pass-through cases below, decided for the whole quad first: a quad with any pixel that
@@ -221,7 +222,7 @@ taa_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position)
         {
             if (dx == 0 && dy == 0)
                 continue;
-            float3 n = s_image.Sample(smp_nofilter, tc + float2(dx, dy) * screen_res.zw).rgb;
+            const float3 n = taa_sample(tc + float2(dx, dy) * screen_res.zw);
             m1 += n;
             m2 += n * n;
         }

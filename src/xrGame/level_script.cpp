@@ -42,6 +42,7 @@
 #include "player_hud.h"
 #include "da_script_cam.h"
 #include "da_gamepad_feedback.h"
+#include "player/LedgeSearch.h"
 #include "xrPhysics/console_vars.h"
 #include "xrUICore/ui_defs.h"
 #include "ui/UIMainIngameWnd.h"
@@ -77,6 +78,12 @@ CScriptGameObject* tpfGetActor()
         return (nullptr);
 }
 
+// Scripts find nobody who is told to go: the object may stand on the level for some frames yet, its entity is gone.
+static CScriptGameObject* found_by_scripts(IGameObject* object)
+{
+    return object && !object->getDestroy() ? object->lua_game_object() : nullptr;
+}
+
 CScriptGameObject* get_object_by_name(LPCSTR caObjectName)
 {
     static bool first_time = true;
@@ -84,21 +91,10 @@ CScriptGameObject* get_object_by_name(LPCSTR caObjectName)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "Do not use level.object function!");
     first_time = false;
 
-    CGameObject* l_tpGameObject = smart_cast<CGameObject*>(Level().Objects.FindObjectByName(caObjectName));
-    if (l_tpGameObject)
-        return (l_tpGameObject->lua_game_object());
-    else
-        return (nullptr);
+    return found_by_scripts(Level().Objects.FindObjectByName(caObjectName));
 }
 
-CScriptGameObject* get_object_by_id(u16 id)
-{
-    CGameObject* pGameObject = smart_cast<CGameObject*>(Level().Objects.net_Find(id));
-    if (!pGameObject)
-        return nullptr;
-
-    return pGameObject->lua_game_object();
-}
+CScriptGameObject* get_object_by_id(u16 id) { return found_by_scripts(Level().Objects.net_Find(id)); }
 
 LPCSTR get_weather() { return g_pGamePersistent->Environment().weather.Name().c_str(); }
 void set_weather(pcstr const weather_name, const bool forced)
@@ -126,6 +122,32 @@ bool start_weather_fx_from_time(pcstr const weather_name, const float time)
 bool is_wfx_playing() { return g_pGamePersistent->Environment().weather.EffectPlays(); }
 float get_wfx_time() { return g_pGamePersistent->Environment().weather.EffectTimeLeft(); }
 void stop_weather_fx() { g_pGamePersistent->Environment().weather.StopEffect(); }
+// The timeline of the weather effect that plays (docs/dead-air/WEATHER.md, "Timelines") at a place of the level, or where the
+// eye is.
+pcstr timeline_phase_at(Fvector place)
+{
+    const env::Weather& weather = g_pGamePersistent->Environment().weather;
+    const env::Timeline* storm = weather.Storm();
+    const env::Timeline::Phase* phase = storm ? storm->At(weather.StormTime(place)) : nullptr;
+    return phase ? phase->name.c_str() : "";
+}
+pcstr timeline_phase() { return timeline_phase_at(Device.vCameraPosition); }
+// The seconds until a phase begins there, negative since it has; math.huge while nothing that has the phase plays.
+float timeline_time_to_at(pcstr phase, Fvector place)
+{
+    const env::Weather& weather = g_pGamePersistent->Environment().weather;
+    const env::Timeline* storm = weather.Storm();
+    const env::Timeline::Phase* wanted = storm ? storm->Find(phase) : nullptr;
+    return wanted ? (wanted->begin - weather.StormTime(place)) / std::max(weather.Factor(), EPS_L) : std::numeric_limits<float>::infinity();
+}
+float timeline_time_to(pcstr phase) { return timeline_time_to_at(phase, Device.vCameraPosition); }
+float timeline_value_at(pcstr track, Fvector place)
+{
+    const env::Weather& weather = g_pGamePersistent->Environment().weather;
+    const env::Timeline* storm = weather.Storm();
+    return storm ? storm->Value(track, weather.StormTime(place)) : 0.f;
+}
+float timeline_value(pcstr track) { return timeline_value_at(track, Device.vCameraPosition); }
 void set_time_factor(const float time_factor)
 {
     if (Device.editor_mode())
@@ -768,10 +790,13 @@ void g_send(NET_Packet& P, bool bReliable = false, bool bSequential = true, bool
 
 void u_event_gen(NET_Packet& packet, u32 event, u32 destination)
 {
-    CGameObject::u_EventGen(packet, event, destination);
+    packet.w_begin(M_EVENT);
+    packet.w_u32(Level().timeServer());
+    packet.w_u16(u16(event));
+    packet.w_u16(u16(destination));
 }
 
-void u_event_send(NET_Packet& packet) { CGameObject::u_EventSend(packet); }
+void u_event_send(NET_Packet& packet) { Level().Send(packet); }
 
 //can spawn entities like bolts, phantoms, ammo, etc. which normally crash when using alife():create()
 void spawn_section(pcstr sSection, Fvector3 vPosition, u32 LevelVertexID, u16 ParentID, bool bReturnItem = false)
@@ -782,7 +807,7 @@ void spawn_section(pcstr sSection, Fvector3 vPosition, u32 LevelVertexID, u16 Pa
 //ability to get the target game_object at crosshair
 CScriptGameObject* g_get_target_obj()
 {
-    collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+    const collide::rq_result RQ = HUD().GetCurrentRayQuery();
     if (RQ.O)
     {
         CGameObject* game_object = smart_cast<CGameObject*>(RQ.O);
@@ -794,13 +819,13 @@ CScriptGameObject* g_get_target_obj()
 
 float g_get_target_dist()
 {
-    collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+    const collide::rq_result RQ = HUD().GetCurrentRayQuery();
     return RQ.range;
 }
 
 u32 g_get_target_element()
 {
-	collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+	const collide::rq_result RQ = HUD().GetCurrentRayQuery();
 	if (RQ.element)
 		return RQ.element;
 
@@ -828,8 +853,8 @@ void iterate_online_objects(luabind::functor<bool> functor)
 {
     for (u16 i = 0; i < 0xffff; ++i)
     {
-        CGameObject* pGameObject = smart_cast<CGameObject*>(Level().Objects.net_Find(i));
-        if (pGameObject && functor(pGameObject->lua_game_object()))
+        CScriptGameObject* const object = found_by_scripts(Level().Objects.net_Find(i));
+        if (object && functor(object))
             return;
     }
 }
@@ -845,7 +870,7 @@ static void iterate_objects(xr_vector<ISpatial*>& found, const luabind::functor<
             ids.push_back(object->ID());
     // By id: the functor may do anything to the world.
     for (const u16 id : ids)
-        if (IGameObject* object = Level().Objects.net_Find(id); object && functor(object->lua_game_object()))
+        if (CScriptGameObject* object = found_by_scripts(Level().Objects.net_Find(id)); object && functor(object))
             return;
 }
 
@@ -1056,6 +1081,26 @@ void CLevel::script_register(lua_State* luaState)
             .def_readonly("material_flags", &script_rq_result::material_flags)
             .def_readonly("material_shoot_factor", &script_rq_result::material_shoot_factor)
             .def(constructor<>()),
+        class_<LedgeSearch>("ledge_search")
+            .def(constructor<>())
+            .def_readwrite("lowest", &LedgeSearch::lowest)
+            .def_readwrite("highest", &LedgeSearch::highest)
+            .def_readwrite("depth", &LedgeSearch::depth)
+            .def_readwrite("steps", &LedgeSearch::steps)
+            .def_readwrite("headroom", &LedgeSearch::headroom)
+            .def_readwrite("by_gaze", &LedgeSearch::by_gaze)
+            .def_readwrite("wide", &LedgeSearch::wide)
+            .def("find", +[](LedgeSearch* self, CScriptGameObject* who)
+            {
+                CActor* actor = who ? smart_cast<CActor*>(&who->object()) : nullptr;
+                return actor && actor->FindLedge(*self);
+            })
+            .def_readonly("top", &LedgeSearch::top)
+            .def_readonly("normal", &LedgeSearch::normal)
+            .def_readonly("wall", &LedgeSearch::wall)
+            .def_readonly("pass", &LedgeSearch::pass)
+            .def_readonly("height", &LedgeSearch::height)
+            .def_readonly("miss", &LedgeSearch::miss),
         class_<EnumCallbackType<collide::rq_target>>("rq_target")
             .enum_("targets")
             [
@@ -1087,7 +1132,7 @@ void CLevel::script_register(lua_State* luaState)
         {
             if (!g_actor)
                 return 0;
-            return g_actor->GetBodyState();
+            return g_actor->MovingState();
         }),
         def("get_actor_body_state_wishful", +[]() -> u32
         {
@@ -1157,6 +1202,12 @@ void CLevel::script_register(lua_State* luaState)
         def("is_wfx_playing", is_wfx_playing),
         def("get_wfx_time", get_wfx_time),
         def("stop_weather_fx", stop_weather_fx),
+        def("timeline_phase", timeline_phase),
+        def("timeline_phase", timeline_phase_at),
+        def("timeline_time_to", timeline_time_to),
+        def("timeline_time_to", timeline_time_to_at),
+        def("timeline_value", timeline_value),
+        def("timeline_value", timeline_value_at),
 
         def("environment", environment),
         def("get_season_k", get_season_k),

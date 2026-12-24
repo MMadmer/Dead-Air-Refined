@@ -115,7 +115,7 @@ CSE_Abstract::CSE_Abstract(LPCSTR caSection)
         {
             const size_t size = config->length() * sizeof(char);
             pstr temp = (pstr)xr_alloca(size + 1);
-            CopyMemory(temp, config->pointer(), size);
+            memcpy(temp, config->pointer(), size);
             temp[size] = 0;
             m_ini_string = temp;
 
@@ -258,7 +258,25 @@ enum EGameTypes {
     GAME_DUMMY = 255 // temporary game type
 };
 
-BOOL CSE_Abstract::Spawn_Read(NET_Packet& tNetPacket)
+BOOL CSE_Abstract::Spawn_Read(NET_Packet& packet)
+{
+    u16 size;
+    if (!read_spawn_head(packet, size))
+        return FALSE;
+    STATE_Read(packet, size);
+    return TRUE;
+}
+
+void CSE_Abstract::spawn_read_native(NET_Packet& packet)
+{
+    u16 size;
+    if (read_spawn_head(packet, size))
+        state_read_native(packet, size);
+}
+
+void CSE_Abstract::state_read_native(NET_Packet& packet, u16 size) { STATE_Read(packet, size); }
+
+bool CSE_Abstract::read_spawn_head(NET_Packet& tNetPacket, u16& state_size)
 {
     u16 dummy16;
     // generic
@@ -266,7 +284,7 @@ BOOL CSE_Abstract::Spawn_Read(NET_Packet& tNetPacket)
     R_ASSERT(M_SPAWN == dummy16);
     tNetPacket.r_stringZ(s_name);
 
-    shared_str temp;
+    xr_string temp;
     tNetPacket.r_stringZ(temp);
     set_name_replace(temp.c_str());
     u8 temp_gt;
@@ -298,7 +316,7 @@ BOOL CSE_Abstract::Spawn_Read(NET_Packet& tNetPacket)
     {
         tNetPacket.r_pos -= sizeof(u16);
         m_wVersion = 0;
-        return FALSE;
+        return false;
     }
 
     if (m_wVersion > 69)
@@ -350,13 +368,15 @@ BOOL CSE_Abstract::Spawn_Read(NET_Packet& tNetPacket)
         }
     }
 
-    u16 size;
-    tNetPacket.r_u16(size); // size
-    bool b1 = (m_tClassID == CLSID_SPECTATOR);
-    bool b2 = size > sizeof(size);
-    R_ASSERT3((b1 || b2), "cannot read object, which is not successfully saved :(", name_replace());
-    STATE_Read(tNetPacket, size);
-    return TRUE;
+    tNetPacket.r_u16(state_size);
+    if (m_tClassID != CLSID_SPECTATOR && state_size <= sizeof(state_size))
+    {
+        // The record is one its class cannot read (NET_Packet::r_good).
+        Msg("! The record of object [%s] holds no state", name_replace());
+        tNetPacket.r_advance(tNetPacket.r_elapsed() + 1);
+        return false;
+    }
+    return true;
 }
 
 void CSE_Abstract::load(NET_Packet& tNetPacket)

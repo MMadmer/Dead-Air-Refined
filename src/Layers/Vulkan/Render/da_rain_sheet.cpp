@@ -156,7 +156,6 @@ public:
         // (The soft fade reads the depth through gbuffer_load_data, which names the whole G-buffer.)
         C.r_dx11Texture("s_position", r2_RT_P);
         C.r_dx11Texture("s_diffuse", r2_RT_albedo);
-        C.r_dx11Texture("s_normal", r2_RT_N);
         C.r_dx11Sampler("smp_nofilter");
         // The light of the vertex shaders (r3\da_particle_light.h).
         C.r_dx11Texture("s_froxel_cur", "$user$da_froxel_cur");
@@ -314,10 +313,10 @@ void da_rain_sheet_create()
     static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
     constexpr u32 stub_bytes = kSheetQuads * 4 * sizeof(float);
     s.stub_vb.Create(stub_bytes);
-    ZeroMemory(s.stub_vb.Map(), stub_bytes);
+    memset(s.stub_vb.Map(), 0, stub_bytes);
     s.stub_vb.Unmap(true);
     s.stub_ib.Create(16);
-    ZeroMemory(s.stub_ib.Map(), 16);
+    memset(s.stub_ib.Map(), 0, 16);
     s.stub_ib.Unmap(true);
     s.geom.create(decl, s.stub_vb, s.stub_ib);
     s.made = s.compute->E[0] && s.draws->E[drawStreaks] && s.draws->E[drawFlakes] && s.draws->E[drawCrowns] && make_sheet_buffers(s);
@@ -419,15 +418,12 @@ void da_rain_sheet_run(CBackend& cmd)
     const float texels = float(RImplementation.o.rain_smapsize);
     cmd.set_c("da_rs_map", square.middle.x, square.middle.z, 0.5f / square.half, square.middle.y + render_rain::above);
     cmd.set_c("da_rs_map2", texels, render_rain::depth, 2.f * square.half / texels, 0.f);
-    cmd.SRVSManager.SetCSResource(0, s.buckets.srv);
+    cmd.set_Resource(gvk::Stage::CS, 0, s.buckets.srv);
     gvk::UnorderedAccessView *uavs[2]{s.args.uav, s.rows.uav}, *none[2]{};
     const UINT initial[2]{~0u, ~0u};
     ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
     cmd.Compute((amount.first[fallCrown] + 63) / 64, 1, 1);
     ctx->CSSetUnorderedAccessViews(0, 2, none, initial);
-    cmd.SRVSManager.SetCSResource(0, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
-    cmd.clear_CS_resources();
     s.frame = Device.dwFrame;
 }
 
@@ -452,15 +448,12 @@ void da_rain_sheet_draw(CBackend& cmd)
             cmd.set_c("da_rs_right", Device.vCameraRight.x, Device.vCameraRight.y, Device.vCameraRight.z, 0.f);
             cmd.set_c("da_rs_top", Device.vCameraTop.x, Device.vCameraTop.y, Device.vCameraTop.z, 0.f);
         }
-        cmd.SRVSManager.SetVSResource(0, s.rows.srv);
+        cmd.set_Resource(gvk::Stage::VS, 0, s.rows.srv);
         if (d == drawCrowns)
-            cmd.SRVSManager.SetVSResource(1, s.mesh.srv);
+            cmd.set_Resource(gvk::Stage::VS, 1, s.mesh.srv);
         cmd.set_Geometry(s.geom);
         ctx->IASetIndexBuffer(s.indices, gvk::FORMAT_R32_UINT, 0);
         cmd.RenderIndirect(s.args.buf, d * 20, 1);
     }
-    for (const u32 slot : {0u, 1u})
-        cmd.SRVSManager.SetVSResource(slot, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
 }
 } // namespace xray::render

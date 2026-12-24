@@ -22,7 +22,10 @@ IC const CHitMemoryManager::HITS& CHitMemoryManager::objects() const
     return (*m_hits);
 }
 
-IC const CHitMemoryManager::CHitObject* CHitMemoryManager::hit() const { return (m_selected_hit); }
+IC const CHitMemoryManager::CHitObject* CHitMemoryManager::hit() const
+{
+    return m_selected_hit && !m_selected_hit->m_object.lost() ? m_selected_hit : nullptr;
+}
 
 IC void CHitMemoryManager::set_squad_objects(xr_vector<CHitObject>* squad_objects) { m_hits = squad_objects; }
 IC CCustomMonster& CHitMemoryManager::object() const
@@ -30,6 +33,3 @@ IC CCustomMonster& CHitMemoryManager::object() const
     VERIFY(m_object);
     return (*m_object);
 }
-
-IC const ALife::_OBJECT_ID& CHitMemoryManager::last_hit_object_id() const { return (m_last_hit_object_id); }
-IC u32 const& CHitMemoryManager::last_hit_time() const { return (m_last_hit_time); }

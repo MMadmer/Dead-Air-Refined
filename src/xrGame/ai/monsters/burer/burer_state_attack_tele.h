@@ -15,7 +15,7 @@ private:
     // Nothing for a creature without it: it never comes to this state.
     TelekinesisPart* const m_tele;
 
-    xr_vector<CPhysicsShellHolder*> tele_objects;
+    xr_vector<ObjectRef<CPhysicsShellHolder>> tele_objects;
     ObjectRef<CPhysicsShellHolder> selected_object;
     xr_vector<IGameObject*> m_nearest;
 

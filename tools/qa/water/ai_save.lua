@@ -16,10 +16,10 @@
 -- print their belief on T and their radio right after the load (P8).
 --
 --   tools\qa\Run-WaterQa.ps1 -Name ai-save-a -Scenario ai_save -Save fogqa -Seconds 150 `
---       -ExtraArgs "-force_flushlog -always_active" -Out "D:\Games\Dead Air\_work\ai-npc\qa"
+--       -ExtraArgs "-force_flushlog -always_active" -Out (tools\place.ps1 runs 'ai-npc\qa')
 --   tools\qa\Run-WaterQa.ps1 -Name ai-save-b -Scenario ai_save -Save qa_ai_mid -Seconds 60 `
 --       -Globals 'qa_ai_phase = "b"' -ExtraArgs "-force_flushlog -always_active" `
---       -Out "D:\Games\Dead Air\_work\ai-npc\qa"
+--       -Out (tools\place.ps1 runs 'ai-npc\qa')
 --
 -- Lines "[qa-ai] t=<s> <event> key=value ..." feed tools\qa\ai\Parse-AiLog.py.
 

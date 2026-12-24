@@ -7,8 +7,9 @@
 #include "xrEngine/Render.h"
 #include "xrEngine/Feel_Touch.h"
 #include "xrEngine/ObjectRef.h"
+#include "Cartridge.h"
 #include "inventory_item.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "xrPhysics/DamageSource.h"
 #include "BlastWave.h"
 #include "ParticlesObject.h"
@@ -120,13 +121,11 @@ protected:
     //////////////////////////////////////////////
     //для разлета осколков
     float m_fFragmentSpeed;
+    CCartridge m_fragment;
 
     //звуки
     ref_sound sndExplode;
     ESoundTypes m_eSoundExplode;
-
-    //размер отметки на стенах
-    float fWallmarkSize;
 
     //эффекты и подсветка
     shared_str m_sExplodeParticles;

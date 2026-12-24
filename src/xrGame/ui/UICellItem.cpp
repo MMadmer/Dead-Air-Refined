@@ -22,7 +22,6 @@ CUICellItem::CUICellItem()
     : CUIStatic("Cell Item")
 {
     m_pParentList = nullptr;
-    m_pData = nullptr;
     m_custom_draw = nullptr;
     m_text = nullptr;
     m_upgrade = nullptr;
@@ -141,7 +140,7 @@ void CUICellItem::Update()
             GetMessageTarget()->SendMessage(this, DRAG_DROP_ITEM_FOCUSED_UPDATE, nullptr);
     }
 
-    PIItem item = (PIItem)m_pData;
+    PIItem item = this->item();
     m_has_upgrade = item ? item->has_any_upgrades() : false;
     if (m_upgrade)
     {
@@ -264,7 +263,7 @@ void CUICellItem::UpdateConditionProgressBar()
 
     if (m_pParentList && m_pParentList->GetConditionProgBarVisibility())
     {
-        PIItem itm = static_cast<PIItem>(m_pData);
+        PIItem itm = item();
 
         if (itm && itm->IsUsingCondition())
         {
@@ -344,11 +343,11 @@ CUICellItem* CUICellItem::PopChild(CUICellItem* needed)
     if (needed)
     {
         if (itm != needed)
-            std::swap(itm->m_pData, needed->m_pData);
+            std::swap(itm->m_item, needed->m_item);
     }
     else
     {
-        std::swap(itm->m_pData, m_pData);
+        std::swap(itm->m_item, m_item);
     }
     UpdateItemText();
     R_ASSERT(itm->ChildsCount() == 0);

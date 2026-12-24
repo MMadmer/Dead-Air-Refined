@@ -16,7 +16,6 @@
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Deferred/da_upscaler.h"
 #include "Layers/Vulkan/Core/vk_api.h"
-#include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_vrs.h"
 #include "Layers/Vulkan/Deferred/da_texload.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
@@ -28,6 +27,7 @@
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_autolod.h"
 #include "Layers/Vulkan/Render/MotionSets.h"
+#include "xrAssets/Cooked.h"
 
 // How many of the eight wave rows the water shader evaluates - a quality tier, set from the
 // preset ladder below and overridable for the session from the console. Declared here rather
@@ -113,16 +113,8 @@ const xr_token qsmapsize_token[] =
     { nullptr, 0 }
 };
 
-u32 ps_r_ssao_mode = ssao_mode_default;
-const xr_token qssao_mode_token[] =
-{
-    { "disabled", ssao_mode_off },
-    { "default",  ssao_mode_default },
-    { "hdao",     ssao_mode_hdao },
-    { "hbao",     ssao_mode_hbao },
-    { "gtao",     ssao_mode_gtao },
-    { nullptr,    0 }
-};
+u32 ps_r_ssao_mode = ssao_mode_gtao;
+static constexpr xr_token qssao_mode_token[] = {{"disabled", ssao_mode_off}, {"gtao", ssao_mode_gtao}, {nullptr, 0}};
 
 u32 ps_r_sun_shafts = 2;
 const xr_token qsun_shafts_token[] = {{"st_opt_off", 0}, {"st_opt_low", 1}, {"st_opt_medium", 2}, {"st_opt_high", 3}, {nullptr, 0}};
@@ -135,8 +127,7 @@ float ps_r2_sss_phase2 = 0.03f;
 float ps_r2_sss_radius = 1.56f;
 int ps_r2_fxaa = 0;
 
-u32 ps_r_ssao = 3;
-const xr_token qssao_token[] = {{"st_opt_off", 0}, {"st_opt_low", 1}, {"st_opt_medium", 2}, {"st_opt_high", 3},
+static constexpr xr_token qssao_token[] = {{"st_opt_off", 0}, {"st_opt_low", 1}, {"st_opt_medium", 2}, {"st_opt_high", 3},
     {"st_opt_ultra", 4},
 {nullptr, 0}};
 
@@ -180,12 +171,10 @@ const xr_token qwater_reflection_quality_token[] =
     { nullptr, -1 }
 };
 
-u32 ps_r3_msaa = 0; // = 0;
-const xr_token qmsaa_token[] = {{"st_opt_off", 0}, {"2x", 1}, {"4x", 2}, {"8x", 3},
+static constexpr xr_token qmsaa_token[] = {{"st_opt_off", 0}, {"2x", 1}, {"4x", 2}, {"8x", 3},
     {nullptr, 0}};
 
-u32 ps_r3_msaa_atest = 0; // = 0;
-const xr_token qmsaa__atest_token[] = {
+static constexpr xr_token qmsaa_atest_token[] = {
     {"st_opt_off", 0}, {"st_opt_atest_msaa_dx10_0", 1}, {"st_opt_atest_msaa_dx10_1", 2}, {nullptr, 0}};
 
 u32 ps_r_optimize_static = geometry_optimization_medium;
@@ -402,7 +391,7 @@ int ps_r__grass_shadow_dist = 40;
 // raises it on low tiers (fewer shaded foliage pixels).
 int ps_r__aref_quality = 128;
 // SMAA 1x in the FXAA slot of phase_combine (see phase_smaa): morphological AA over the
-// tonemapped LDR frame, three fullscreen passes + two RGBA8 targets. Follows r__aa; the
+// scene's linear frame, three fullscreen passes + two RGBA8 targets. Follows r__aa; the
 // console command overrides for the session only and supersedes r2_fxaa while on.
 int ps_r__smaa = 0;
 // Temporal AA on top of SMAA (phase_taa): a jittered projection resolved against the history,
@@ -500,6 +489,17 @@ const xr_token qframegen_token[] =
     { "st_fg_dlss_x6", 6 },
     { nullptr, 0 }
 };
+// The display's output (Backend/DisplayOutput.h).
+u32 ps_r__hdr_output = 0;
+const xr_token qhdr_output_token[] =
+{
+    { "st_hdr_off", 0 },
+    { "st_hdr_hdr10", 1 },
+    { "st_hdr_scrgb", 2 },
+    { nullptr, 0 }
+};
+float ps_r__hdr_paper_white = 0.f;
+float ps_r__hdr_peak = 0.f;
 // The low latency mode (da_low_latency.cpp).
 u32 ps_r__low_latency = 1;
 const xr_token qlow_latency_token[] =
@@ -706,9 +706,6 @@ float ps_r__ssaHZBvsTEX = 96.f; // RO
 int ps_r__tf_Anisotropic = 16;
 float ps_r__tf_Mipbias = 0.0f;
 
-// Read by nothing: a level's own models always go with it (ModelPool.h). The command stays for the configs that have it.
-int ps_r__clear_models_on_unload = 1;
-
 // The r1_ settings. r1_dlights_clip, r1_glows_per_frame and r1_dynamic_lights are written by the presets and read by
 // nothing.
 Flags32 ps_r1_flags = {R1FLAG_DLIGHTS};
@@ -727,15 +724,13 @@ bool ps_r2_advanced_pp = true; // advanced post process and effects
 float ps_r2_ssaLOD_A = 64.f;
 float ps_r2_ssaLOD_B = 48.f;
 
-Flags32 ps_r2_ls_flags = {R2FLAG_SUN
-    //| R2FLAG_SUN_IGNORE_PORTALS
-    | R2FLAG_USE_NVSTENCIL | R2FLAG_EXP_SPLIT_SCENE | R2FLAG_EXP_MT_CALC |
+Flags32 ps_r2_ls_flags = {R2FLAG_SUN | R2FLAG_EXP_SPLIT_SCENE | R2FLAG_EXP_MT_CALC |
     R3FLAG_DYN_WET_SURF | R3FLAG_VOLUMETRIC_SMOKE
-    | R3FLAG_GBUFFER_OPT | R2FLAG_DETAIL_BUMP | R2FLAG_DOF | R2FLAG_SOFT_PARTICLES | R2FLAG_SOFT_WATER |
+    | R2FLAG_DETAIL_BUMP | R2FLAG_DOF | R2FLAG_SOFT_PARTICLES | R2FLAG_SOFT_WATER |
     R2FLAG_STEEP_PARALLAX | R2FLAG_SUN_FOCUS | R2FLAG_SUN_TSM | R2FLAG_TONEMAP | R2FLAG_VOLUMETRIC_LIGHTS};
 
 Flags32 ps_r2_ls_flags_ext = {
-    /*R2FLAGEXT_SSAO_OPT_DATA |*/ R2FLAGEXT_SSAO_HALF_DATA | R2FLAGEXT_ENABLE_TESSELLATION | R3FLAGEXT_SSR_HALF_DEPTH |
+    R2FLAGEXT_ENABLE_TESSELLATION | R3FLAGEXT_SSR_HALF_DEPTH |
     R3FLAGEXT_SSR_JITTER};
 
 float ps_r2_df_parallax_h = 0.02f;
@@ -916,21 +911,6 @@ public:
 };
 #endif
 
-class CCC_ClearModelsOnUnload final : public CCC_Integer
-{
-public:
-    CCC_ClearModelsOnUnload(pcstr name, int* target, int minimum, int maximum)
-        : CCC_Integer(name, target, minimum, maximum)
-    {
-    }
-
-    void Execute(pcstr args) override
-    {
-        CCC_Integer::Execute(args);
-        *value = 1;
-    }
-};
-
 // Runtime-only experiment control: never persisted, so the parity default survives restarts.
 class CCC_RuntimeInteger final : public CCC_Integer
 {
@@ -1042,13 +1022,13 @@ public:
         // snprintf: a status that grew past TStatus is cut and reported once, never a crash.
         const int length = std::snprintf(S, sizeof(TStatus),
             "dlss=%d;dlssg=%d;dlssg_max=%u;dlssg_next=%d;fsr=%d;fsrfg=%d;xess=%d;hags=%d;lowlat=%u;rt=%d;rt_tier=%u;"
-            "vrs_tier=%u;vrs_tile=%u;vrs=%d;sm=%u;wave=%u;fp16=%d;acq=%d;dxc=%d",
+            "vrs_tier=%u;vrs_tile=%u;vrs=%d;sm=%u;wave=%u;fp16=%d;acq=%d;dxc=%d;hdr=%d",
             caps.dlss ? 1 : 0, caps.dlssg ? 1 : 0, caps.dlssg_max,
             caps.dlssg_next ? 1 : 0, caps.fsr ? 1 : 0,
             caps.fsrfg ? 1 : 0, caps.xess ? 1 : 0, caps.hags ? 1 : 0, caps.lowlat,
             caps.rt ? 1 : 0, caps.rt_tier, caps.vrs_tier, caps.vrs_tile,
             caps.vrs ? 1 : 0, caps.sm, caps.wave, caps.fp16 ? 1 : 0,
-            caps.acq ? 1 : 0, caps.dxc ? 1 : 0);
+            caps.acq ? 1 : 0, caps.dxc ? 1 : 0, HW.WindowDisplay().hdr ? 1 : 0);
         static bool reported = false;
         if (length >= int(sizeof(TStatus)) && !reported)
         {
@@ -1083,6 +1063,14 @@ public:
     void Execute(pcstr args) override { m_call(args); }
     void Save(IWriter*) override {}
 };
+
+// What the store of cooked data holds and what it did in this run (docs/dead-air/ASSETS.md, "Cooked data").
+static void report_cooked()
+{
+    const Assets::CookedStore::Figures now = Assets::cooked().figures();
+    Msg("* [cooked] %zu pieces, %.1f MB of %.0f MB; this run: %u found, %u made, %u spoilt, %u let go of", now.pieces,
+        double(now.bytes) / (1 << 20), double(now.room) / (1 << 20), now.found, now.made, now.spoilt, now.removed);
+}
 
 // What holds the video memory, into the log (gvk::LogMemoryCensus).
 static void da_vram_census(pcstr)
@@ -1240,74 +1228,19 @@ public:
     void Info(TInfo& info) override { xr_strcpy(info, "record a frame sequence: <seconds> [fps]"); }
 };
 
-class CCC_SSAO_Mode : public CCC_Token
+class CCC_SSAO_Mode final : public CCC_Token
 {
 public:
-    CCC_SSAO_Mode(LPCSTR N, u32* V, const xr_token* T) : CCC_Token(N, V, T){};
-
-    void Execute(LPCSTR args) override
+    CCC_SSAO_Mode(pcstr name, u32* value, const xr_token* tokens) : CCC_Token(name, value, tokens) {}
+    void Execute(pcstr args) override
     {
+        // The techniques of older configurations select the one there is.
+        for (pcstr technique : {"default", "hdao", "hbao"})
+        {
+            if (!xr_stricmp(args, technique))
+                return CCC_Token::Execute("gtao");
+        }
         CCC_Token::Execute(args);
-
-        switch (*value)
-        {
-        case ssao_mode_off:
-        {
-            ps_r_ssao = 0;
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HBAO, false);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HDAO, false);
-            break;
-        }
-        case ssao_mode_default:
-        {
-            if (ps_r_ssao == 0)
-            {
-                ps_r_ssao = 1;
-            }
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HBAO, false);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HDAO, false);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HALF_DATA, false);
-            break;
-        }
-        case ssao_mode_hdao:
-        {
-            if (ps_r_ssao == 0)
-            {
-                ps_r_ssao = 1;
-            }
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HBAO, false);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HDAO, true);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_OPT_DATA, false);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HALF_DATA, false);
-            break;
-        }
-        case ssao_mode_hbao:
-        {
-            if (ps_r_ssao == 0)
-            {
-                ps_r_ssao = 1;
-            }
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HBAO, true);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HDAO, false);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_OPT_DATA, true);
-            break;
-        }
-        case ssao_mode_gtao:
-        {
-            // GTAO is a separate pre-pass: every inline combine_1 technique goes off.
-            // ps_r_ssao stays nonzero - it is also the master AO switch (position-target
-            // clear in phase_scene_prepare, SSAO_QUALITY define).
-            if (ps_r_ssao == 0)
-            {
-                ps_r_ssao = 1;
-            }
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HBAO, false);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HDAO, false);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_OPT_DATA, false);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HALF_DATA, false);
-            break;
-        }
-        }
     }
 };
 
@@ -1486,9 +1419,8 @@ void xrRender_sync_preset_derived()
     static constexpr float voxel_detail_by_preset[] = {1.f, 1.f, 1.25f, 1.5f, 2.f};
     // AO technique ladder. GTAO (ported from IX-Ray: the horizon integral plus a guided filter, gathered
     // over the frames by its temporal pass) from Low up, its slices by the preset - Low the cheap tier of
-    // one, which the temporal pass turns into the donor's three; Minimum keeps AO off as before. Applied
-    // through the console command so the R2FLAGEXT_SSAO_* side effects stay in CCC_SSAO_Mode.
-    static constexpr pcstr ssao_mode_by_preset[] = {"disabled", "gtao", "gtao", "gtao", "gtao"};
+    // one, which the temporal pass turns into the donor's three; Minimum keeps AO off.
+    ps_r_ssao_mode = ps_Preset ? ssao_mode_gtao : ssao_mode_off;
     static constexpr int gtao_slices_by_preset[] = {1, 1, 2, 3, 3};
     ps_r__gtao_slices = gtao_slices_by_preset[ps_Preset];
     ps_r__gtao_temporal = 1;
@@ -1617,9 +1549,6 @@ void xrRender_sync_preset_derived()
         ps_Preset, ps_r__sun_shadow_fade, ps_r__sun_cascade_mid, ps_r__sun_cascade_far, ps_r2_smapsize,
         ps_r__grass_shadow_dist, detail_radius, ps_r__grass_distance, ps_r_water_reflection,
         ps_r__puddles_dist, ps_r3_dyn_wet_surf_far, vrs_mode);
-    string_path ssao_cmd;
-    strconcat(sizeof(ssao_cmd), ssao_cmd, "r2_ssao_mode ", ssao_mode_by_preset[ps_Preset]);
-    Console->Execute(ssao_cmd);
     // Radius goes through the console command so dm_current_size/dm_fade recompute exactly
     // the way a manual r__detail_radius change does.
     string32 radius_cmd;
@@ -2032,7 +1961,7 @@ void xrRender_initconsole()
     CMD2(CCC_tf_MipBias, "r1_tf_mipbias", &ps_r__tf_Mipbias); // {-3 +3}
     CMD2(CCC_tf_MipBias, "r2_tf_mipbias", &ps_r__tf_Mipbias); // {-3 +3}
 
-    CMD4(CCC_ClearModelsOnUnload, "r__clear_models_on_unload", &ps_r__clear_models_on_unload, 0, 1);
+    CMD1(CCC_Retired, "r__clear_models_on_unload");
     CMD4(CCC_RuntimeInteger, "r__light_shadow_budget", &ps_r__light_shadow_budget, 0, 64);
     CMD4(CCC_RuntimeInteger, "r__light_shadow_cache", &ps_r__light_shadow_cache, 0, 2); // QA: 2 logs the faces' modes
     CMD4(CCC_RuntimeInteger, "r__gtao_slices", &ps_r__gtao_slices, 1, 4);
@@ -2143,7 +2072,6 @@ void xrRender_initconsole()
 //- Mad Max
 
 #ifdef DEBUG
-    CMD3(CCC_Mask, "r2_use_nvdbt", &ps_r2_ls_flags, R2FLAG_USE_NVDBT);
     CMD3(CCC_Mask, "r2_mt", &ps_r2_ls_flags, R2FLAG_EXP_MT_CALC);
 #endif // DEBUG
 
@@ -2186,7 +2114,7 @@ void xrRender_initconsole()
     CMD4(CCC_Float, "r2_dhemi_smooth", &ps_r2_lt_smooth, 0.f, 10.f);
     CMD3(CCC_Mask, "rs_hom_depth_draw", &ps_r2_ls_flags_ext, R_FLAGEXT_HOM_DEPTH_DRAW);
     CMD3(CCC_Mask, "r2_shadow_cascede_zcul", &ps_r2_ls_flags_ext, R2FLAGEXT_SUN_ZCULLING);
-    CMD3(CCC_Mask, "r2_shadow_cascede_old", &ps_r2_ls_flags_ext, R2FLAGEXT_SUN_OLD);
+    CMD1(CCC_Retired, "r2_shadow_cascede_old");
 
     CMD4(CCC_Float, "r2_ls_depth_scale", &ps_r2_ls_depth_scale, 0.5, 1.5);
     CMD4(CCC_Float, "r2_ls_depth_bias", &ps_r2_ls_depth_bias, -0.5, +0.5);
@@ -2279,6 +2207,9 @@ void xrRender_initconsole()
     }
     CMD3(CCC_Token, "r__dlss_model", &ps_r__dlss_model, qdlss_model_token);
     CMD3(CCC_Token, "r__framegen", &ps_r__framegen, qframegen_token);
+    CMD3(CCC_Token, "r__hdr_output", &ps_r__hdr_output, qhdr_output_token);
+    CMD4(CCC_Float, "r__hdr_paper_white", &ps_r__hdr_paper_white, 0.f, 500.f);
+    CMD4(CCC_Float, "r__hdr_peak", &ps_r__hdr_peak, 0.f, 4000.f);
     CMD3(CCC_Token, "r__low_latency", &ps_r__low_latency, qlow_latency_token);
     CMD4(CCC_Float, "r__upscale_sharpness", &ps_r__upscale_sharpness, 0.f, 1.f);
     CMD1(CCC_RenderCaps, "r__caps");
@@ -2286,7 +2217,7 @@ void xrRender_initconsole()
 
     // Async compute, variable rate shading and ray tracing. Nothing here is written by a preset except r__vrs's ladder (xrRender_sync_preset_derived).
     CMD4(CCC_RuntimeInteger, "r__submit_thread", &ps_r__submit_thread, 0, 1);
-    CMD2(CCC_DaCall, "r__async_verify", &da_async_verify_request);
+    CMD1(CCC_Retired, "r__async_verify");
     CMD4(CCC_RuntimeInteger, "r__vrs", &ps_r__vrs_override, -1, 2);
     CMD4(CCC_RuntimeFloat, "r__vrs_threshold", &ps_r__vrs_threshold, 0.25f, 4.f);
     CMD4(CCC_RuntimeInteger, "r__vrs_force", &ps_r__vrs_force, 0, 2);
@@ -2337,6 +2268,7 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeFloat, "r__autolod_px", &ps_r__autolod_px, 0.25f, 32.f);
     CMD4(CCC_RuntimeFloat, "r__autolod_scale", &ps_r__autolod_scale, 0.05f, 20.f);
     CMD2(CCC_DaCall, "r__autolod_stats", &da_autolod_stats);
+    CMD2(CCC_DaCall, "dar_cooked", &report_cooked);
     {
         // QA: the vegetation's frame walked by the workers or by its task alone
         extern int ps_r__veg_mt;
@@ -2440,12 +2372,12 @@ void xrRender_initconsole()
     // Runtime, like r__smaa: the saved choice is r__aa, which these follow at every start.
     CMD4(CCC_RuntimeInteger, "r2_fxaa", &ps_r2_fxaa, 0, 1);
     CMD3(CCC_SSAO_Mode, "r2_ssao_mode", &ps_r_ssao_mode, qssao_mode_token);
-    CMD3(CCC_Token, "r2_ssao", &ps_r_ssao, qssao_token);
-    CMD3(CCC_Mask, "r2_ssao_blur", &ps_r2_ls_flags_ext, R2FLAGEXT_SSAO_BLUR); // Need restart
-    CMD3(CCC_Mask, "r2_ssao_opt_data", &ps_r2_ls_flags_ext, R2FLAGEXT_SSAO_OPT_DATA); // Need restart
-    CMD3(CCC_Mask, "r2_ssao_half_data", &ps_r2_ls_flags_ext, R2FLAGEXT_SSAO_HALF_DATA); // Need restart
-    CMD3(CCC_Mask, "r2_ssao_hbao", &ps_r2_ls_flags_ext, R2FLAGEXT_SSAO_HBAO); // Need restart
-    CMD3(CCC_Mask, "r2_ssao_hdao", &ps_r2_ls_flags_ext, R2FLAGEXT_SSAO_HDAO); // Need restart
+    CMD3(CCC_RetiredToken, "r2_ssao", qssao_token, 3);
+    CMD1(CCC_Retired, "r2_ssao_blur");
+    CMD1(CCC_Retired, "r2_ssao_opt_data");
+    CMD1(CCC_Retired, "r2_ssao_half_data");
+    CMD1(CCC_Retired, "r2_ssao_hbao");
+    CMD1(CCC_Retired, "r2_ssao_hdao");
     CMD3(CCC_Mask, "r4_enable_tessellation", &ps_r2_ls_flags_ext, R2FLAGEXT_ENABLE_TESSELLATION); // Need restart
     CMD3(CCC_Mask, "r4_wireframe", &ps_r2_ls_flags_ext, R2FLAGEXT_WIREFRAME); // Need restart
     CMD3(CCC_Mask, "r2_steep_parallax", &ps_r2_ls_flags, R2FLAG_STEEP_PARALLAX);
@@ -2462,10 +2394,10 @@ void xrRender_initconsole()
     CMD3(CCC_Mask, "r3_water_refl_half_depth", &ps_r2_ls_flags_ext, R3FLAGEXT_SSR_HALF_DEPTH);
     CMD3(CCC_Mask, "r3_water_refl_jitter", &ps_r2_ls_flags_ext, R3FLAGEXT_SSR_JITTER);
 
-    CMD3(CCC_Token, "r3_msaa", &ps_r3_msaa, qmsaa_token);
-    CMD3(CCC_Mask, "r3_gbuffer_opt", &ps_r2_ls_flags, R3FLAG_GBUFFER_OPT);
-    CMD3(CCC_Mask, "r3_use_dx10_1", &ps_r2_ls_flags, (u32)R3FLAG_USE_DX10_1);
-    CMD3(CCC_Token, "r3_msaa_alphatest", &ps_r3_msaa_atest, qmsaa__atest_token);
+    CMD3(CCC_RetiredToken, "r3_msaa", qmsaa_token, 0);
+    CMD3(CCC_RetiredToken, "r3_msaa_alphatest", qmsaa_atest_token, 0);
+    CMD1(CCC_Retired, "r3_gbuffer_opt");
+    CMD1(CCC_Retired, "r3_use_dx10_1");
 
 //  Allow real-time fog config reload
     CMD1(CCC_Fog_Reload, "r3_fog_reload");

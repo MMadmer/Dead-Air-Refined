@@ -2,42 +2,15 @@
 
 #include "HolderEntityObject.h"
 
-#include "Actor.h"
-#include "ActorEffector.h"
-#include "CameraFirstEye.h"
-#include "Level.h"
-
 #include "Include/xrRender/Kinematics.h"
 
 #include "xrPhysics/PhysicsShell.h"
 
-CHolderEntityObject::CHolderEntityObject()
-    : camera(xr_new<CCameraFirstEye>(this, CCameraBase::flRelativeLink | CCameraBase::flPositionRigid | CCameraBase::flDirectionRigid))
-{
-    camera->Load("holder_entity_object_cam");
-}
-
-CHolderEntityObject::~CHolderEntityObject()
-{
-    xr_delete(camera);
-}
-
-void CHolderEntityObject::Load(LPCSTR section)
-{
-    inheritedPH::Load(section);
-    m_bAllowWeapon = pSettings->r_bool(section, "allow_weapon");
-    m_bExitLocked = pSettings->r_bool(section, "lock_exit");
-    m_bEnterLocked = pSettings->r_bool(section, "lock_enter");
-
-    m_exit_position = READ_IF_EXISTS(pSettings, r_fvector3, section, "exit_pos", Fvector().set(0.0f, 0.0f, 0.0f));
-    m_camera_position = READ_IF_EXISTS(pSettings, r_fvector3, section, "camera_pos", Fvector().set(0.0f, 0.0f, 0.0f));
-    m_camera_angle = READ_IF_EXISTS(pSettings, r_fvector3, section, "camera_angle", Fvector().set(0.0f, 0.0f, 0.0f));
-    m_sUseAction = READ_IF_EXISTS(pSettings, r_string, section, "use_action_hint", nullptr);
-}
+CHolderEntityObject::CHolderEntityObject() : SeatHost(*part<Parts::Seats>()) {}
 
 bool CHolderEntityObject::net_Spawn(CSE_Abstract* DC)
 {
-    if (!inheritedPH::net_Spawn(DC))
+    if (!inherited::net_Spawn(DC))
         return false;
 
     IKinematics* K = smart_cast<IKinematics*>(Visual());
@@ -53,77 +26,25 @@ bool CHolderEntityObject::net_Spawn(CSE_Abstract* DC)
 
 void CHolderEntityObject::net_Destroy()
 {
-    inheritedPH::net_Destroy();
+    inherited::net_Destroy();
     processing_deactivate();
-}
-
-void CHolderEntityObject::net_Export(NET_Packet& P) // export to server
-{
-    inheritedPH::net_Export(P);
-}
-
-void CHolderEntityObject::attach_actor_script(bool bForce)
-{
-    Actor()->use_HolderEx(this, bForce);
-}
-
-void CHolderEntityObject::detach_actor_script(bool bForce)
-{
-    Actor()->use_HolderEx(nullptr, bForce);
-}
-
-void CHolderEntityObject::UpdateCL()
-{
-    inheritedPH::UpdateCL();
-
-    if (OwnerActor() && OwnerActor()->IsMyCamera())
-    {
-        cam_Update(Device.fTimeDelta, g_fov);
-        OwnerActor()->see_through(*Camera());
-    }
 }
 
 void CHolderEntityObject::Hit(SHit* pHDS)
 {
-    if (!Owner())
-        inheritedPH::Hit(pHDS);
+    if (!engaged())
+        inherited::Hit(pHDS);
 }
 
-void CHolderEntityObject::cam_Update(float dt, float fov)
+void CHolderEntityObject::describe_seat(SeatDef& seat, u16 /*index*/) const
 {
-    Fvector P;
-
-    XFORM().transform_tiny(P, m_camera_position);
-
-    if (OwnerActor())
-    {
-        // rotate head
-        OwnerActor()->LookFromHolder(-Camera()->yaw, -Camera()->pitch);
-    }
-
-    Camera()->pose.fov = fov;
-    Camera()->Update(P, m_camera_angle);
+    seat.cameras[SeatDef::First] = "holder_entity_object_cam";
 }
 
-void CHolderEntityObject::Action(u16 id, u32 flags)
-{
-    inheritedHolder::Action(id, flags);
-}
+void CHolderEntityObject::seat_taken(Seat& /*seat*/) { m_pPhysicsShell->EnabledCallbacks(false); }
 
-void CHolderEntityObject::SetParam(int id, Fvector2 val)
+void CHolderEntityObject::seat_left(Seat& /*seat*/, CEntityAlive& /*who*/)
 {
-    inheritedHolder::SetParam(id, val);
-}
-
-bool CHolderEntityObject::attach_Actor(CGameObject* actor)
-{
-    inheritedHolder::attach_Actor(actor);
-    m_pPhysicsShell->EnabledCallbacks(false);
-    return true;
-}
-
-void CHolderEntityObject::detach_Actor()
-{
-    inheritedHolder::detach_Actor();
-    m_pPhysicsShell->EnabledCallbacks(true);
+    if (!engaged())
+        m_pPhysicsShell->EnabledCallbacks(true);
 }

@@ -21,5 +21,3 @@ IC CAgentManager& CAgentEnemyManager::object() const
     VERIFY(m_object);
     return (*m_object);
 }
-
-IC CAgentEnemyManager::ENEMIES& CAgentEnemyManager::enemies() { return (m_enemies); }

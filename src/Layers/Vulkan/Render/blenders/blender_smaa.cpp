@@ -6,7 +6,7 @@
 namespace xray::render
 {
 // SMAA 1x (github.com/iryoku/smaa), ported from IX-Ray 1.6 stcop. Three fullscreen
-// passes over the tonemapped LDR frame: edge detect -> blend weights -> neighbour blend.
+// passes over the scene's linear frame: edge detect -> blend weights -> neighbour blend.
 // da_fullscreen VS on every pass: the stock stubs declare vertex layouts that do not match
 // g_combine, and mismatched draws are dropped silently.
 void CBlender_smaa::Compile(CBlender_Compile& C)
@@ -46,14 +46,13 @@ void CBlender_taa::Compile(CBlender_Compile& C)
 {
     IBlender::Compile(C);
 
-    // The resolve: current frame + reprojected history. Element = the frame (+2: SMAA's output in
-    // rt_Generic instead of generic0) + where the history is (+1: taa_resolve instead of
-    // taa_history): the two history targets take turns, the resolve writes the one not read.
-    if (C.iElement < 4)
+    // The resolve: current frame + reprojected history. Element = where the history is (taa_history,
+    // taa_resolve): the two history targets take turns, the resolve writes the one not read.
+    if (C.iElement < 2)
     {
         C.r_Pass("da_fullscreen", "da_taa", FALSE, FALSE, FALSE);
-        C.r_dx11Texture("s_image", (C.iElement & 2) ? r2_RT_generic : r2_RT_generic0);
-        C.r_dx11Texture("s_taa_history", (C.iElement & 1) ? r2_RT_taa_resolve : r2_RT_taa_history);
+        C.r_dx11Texture("s_image", r2_RT_generic0);
+        C.r_dx11Texture("s_taa_history", C.iElement ? r2_RT_taa_resolve : r2_RT_taa_history);
         C.r_dx11Texture("s_position", r2_RT_P);
         // The motion vectors of the velocity pass (read only when they were made this frame).
         C.r_dx11Texture("s_da_taa_velocity", "$user$velocity");

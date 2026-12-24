@@ -8,7 +8,7 @@ void CRenderTarget::phase_accumulator(CBackend& cmd_list)
     if (dwAccumulatorClearMark == Device.dwFrame)
     {
         // normal operation - setup
-        u_setrt(cmd_list, rt_Accumulator, nullptr, nullptr, rt_MSAADepth);
+        u_setrt(cmd_list, rt_Accumulator, nullptr, nullptr, rt_Render_Depth);
     }
     else
     {
@@ -16,18 +16,9 @@ void CRenderTarget::phase_accumulator(CBackend& cmd_list)
         dwAccumulatorClearMark = Device.dwFrame;
 
         // clear
-        u_setrt(cmd_list, rt_Accumulator, nullptr, nullptr, rt_MSAADepth);
+        u_setrt(cmd_list, rt_Accumulator, nullptr, nullptr, rt_Render_Depth);
         reset_light_marker(cmd_list);
 
-        //	Igor: AMD bug workaround. Should be fixed in 8.7 catalyst
-        //	Need for MSAA to work correctly.
-        if (RImplementation.o.msaa)
-        {
-            gvk::PassDesc accumulator;
-            accumulator.colorCount = 1;
-            accumulator.color[0].view = rt_Accumulator->pRT;
-            HW.get_context(CHW::IMM_CTX_ID)->BeginPass(accumulator); // TODO: id
-        }
         cmd_list.ClearRT(rt_Accumulator, {}); // black
 
         //	render this after sun to avoid troubles with sun
@@ -43,7 +34,7 @@ void CRenderTarget::phase_accumulator(CBackend& cmd_list)
 
 void CRenderTarget::phase_vol_accumulator(CBackend& cmd_list)
 {
-    u_setrt(cmd_list, rt_Generic_2, nullptr, nullptr, rt_MSAADepth);
+    u_setrt(cmd_list, rt_Generic_2, nullptr, nullptr, rt_Render_Depth);
 
     if (!m_bHasActiveVolumetric)
     {

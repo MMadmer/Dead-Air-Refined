@@ -11,41 +11,26 @@
 
 #include "xrUICore/Static/UIStatic.h"
 #include "inventory_item.h"
-#include "inventory_upgrade_property.h"
-
-namespace inventory
-{
-namespace upgrade
-{
-class Upgrade;
-class Property;
-}
-} // namespace upgrade, inventory
+#include "upgrade_graph.h"
 
 class UIProperty final : public CUIWindow
 {
 private:
     using inherited = CUIWindow;
-    using Property_type = inventory::upgrade::Property;
-    using Upgrade_type = inventory::upgrade::Upgrade;
     using ItemUpgrades_type = CInventoryItem::Upgrades_type;
-    using PropertyFunctorParams_type = Property_type::FunctorParams_type;
 
 protected:
     shared_str m_property_id;
 
     CUIStatic* m_ui_icon{};
     CUIStatic* m_ui_text{};
-    string256 m_text;
 
 public:
     UIProperty();
 
-    void init_from_xml(CUIXml& ui_xml);
-    bool init_property(shared_str const& property_id);
-    Property_type* get_property();
+    void init_from_xml(CUIXml& ui_xml, const UpgradeGraph::Property& property);
+    const UpgradeGraph::Property* get_property() const;
 
-    bool read_value_from_section(LPCSTR section, LPCSTR param, float& result);
     bool compute_value(ItemUpgrades_type const& item_upgrades);
     bool show_result(LPCSTR values);
 
@@ -58,7 +43,7 @@ class UIInvUpgPropertiesWnd final : public CUIWindow
 {
 private:
     using inherited = CUIWindow;
-    using Upgrade_type = inventory::upgrade::Upgrade;
+    using Upgrade_type = const UpgradeGraph::Upgrade;
     using Properties_type = xr_vector<UIProperty*>;
     using ItemUpgrades_type = CInventoryItem::Upgrades_type;
 

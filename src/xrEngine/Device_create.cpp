@@ -4,6 +4,7 @@
 #include "Start/StartupProfile.h"
 #include "xrAssets/Lane.h"
 #include "xrCDB/xrXRC.h"
+#include "xrCore/Threading/TaskManager.hpp"
 
 void CRenderDevice::SetupStates()
 {
@@ -28,7 +29,9 @@ void CRenderDevice::Create()
     fFOV = 90.f;
     fASPECT = 1.f;
 
-    Assets::lane().start(std::clamp(std::thread::hardware_concurrency() / 2, 2u, 6u));
+    // Reading more files at once than that is no faster; what is derived from them takes the cores.
+    const u32 half = std::max(1u, u32(TaskScheduler->GetWorkersCount() / 2));
+    Assets::lane().start(std::clamp(half, 2u, 6u), half);
 
     UpdateWindowProps();
     StartupProfileCheckpoint("the window's mode");

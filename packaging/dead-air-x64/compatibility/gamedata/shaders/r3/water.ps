@@ -136,11 +136,7 @@ float da_w_bend_in_frame( float2 uv, float2 off )
 float4 main( vf I ) : SV_Target
 {
 	const float2 PosTc = I.tctexgen.xy / I.tctexgen.z;
-#ifdef GBUFFER_OPTIMIZATION
 	const gbuffer_data gbd = gbuffer_load_data( PosTc, I.hpos );
-#else
-	const gbuffer_data gbd = gbuffer_load_data( PosTc );
-#endif
 #ifndef DA_WATER_RT_REQUEST
 	// How far this surface's depth moves across the pixel, for the ray traced reflection's request
 	// test below: under variable rate shading this pass interpolates at the coarse pixel's centre,
@@ -395,7 +391,7 @@ float4 main( vf I ) : SV_Target
 			// full strength whatever the hour - which is why a marsh at night in the rain had the
 			// water glowing brighter than anything around it while the sky above it was dim. Same
 			// conversion as the fog, so the water reflects the sky that is actually drawn.
-			env = da_sky_tint.rgb * lerp( e0, e1, L_ambient.w ) * 0.66f;
+			env = da_sky_color( d ) * lerp( e0, e1, L_ambient.w ) * 0.66f;
 		}
 
 		reflection = env;
@@ -427,7 +423,7 @@ float4 main( vf I ) : SV_Target
 					const float4 b = s_rt_refl.Load( int3( I.hpos.xy - blur_dir, 0 ) );
 					rt = ( rt * 2.0f + a + b ) * 0.25f;
 				}
-				reflection = lerp( env, rt.rgb / max( rt.a, 1e-4f ), saturate( rt.a ) );
+				reflection = lerp( env, da_scene_to_display( rt.rgb / max( rt.a, 1e-4f ) ), saturate( rt.a ) );
 				rt_refl = true;
 			}
 		}
@@ -465,8 +461,10 @@ float4 main( vf I ) : SV_Target
 
 	// Whatever is behind the water, bent. The offset comes from the surface slope in SCREEN
 	// space and shrinks with distance and with how little water there is: a boot-deep film
-	// cannot displace the ground under it by half a metre.
-	float3 Bs = s_image.SampleLevel( smp_rtlinear, PosTc, 0 ).xyz;
+	// cannot displace the ground under it by half a metre. The light of this file is a display's,
+	// as the weather's colours it is made of are; the frame comes in through the output transform's
+	// first curves (da_tone.h) and the finished surface leaves back through them.
+	float3 Bs = da_scene_to_display( s_image.SampleLevel( smp_rtlinear, PosTc, 0 ).xyz );
 	float3 Br = Bs;
 #ifdef USE_SOFT_WATER
 	{
@@ -497,7 +495,7 @@ float4 main( vf I ) : SV_Target
 		const float2 uv = PosTc + off * da_w_bend_in_frame( PosTc, off );
 		// A refracted tap that lands on something IN FRONT of the surface is a piece of dry
 		// shore being smeared across the water; fall back to the straight tap there.
-		Br = ( get_depth_fast( uv ) > I.tctexgen.z ) ? s_image.SampleLevel( smp_rtlinear, uv, 0 ).xyz : Bs;
+		Br = ( get_depth_fast( uv ) > I.tctexgen.z ) ? da_scene_to_display( s_image.SampleLevel( smp_rtlinear, uv, 0 ).xyz ) : Bs;
 	}
 #endif
 
@@ -655,7 +653,7 @@ float4 main( vf I ) : SV_Target
 				const float3 vd = da_fog_sky_dir( Pw, eye_position );
 				const float3 e0 = s_env0.SampleLevel( smp_base, vd, da_fog.y ).xyz;
 				const float3 e1 = s_env1.SampleLevel( smp_base, vd, da_fog.y ).xyz;
-				fogrgb = da_fog_mix_sky( fogrgb, lerp( e0, e1, L_ambient.w ) );
+				fogrgb = da_fog_mix_sky( fogrgb, lerp( e0, e1, L_ambient.w ), vd );
 			}
 		}
 		fogd = da_fog_ceiling( fogd );
@@ -665,6 +663,6 @@ float4 main( vf I ) : SV_Target
 		final = lerp( final, fogrgb, fogd );
 	}
 
-	return float4( final, 1.0f );
+	return float4( da_scene_from_display( final ), 1.0f );
 #endif	// DA_WATER_RT_REQUEST
 }

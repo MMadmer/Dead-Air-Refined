@@ -37,7 +37,8 @@ public:
     virtual void OnEvent(const GameEvent& event);
 
     virtual void OnAnimationEnd(u32 state);
-    virtual void OnMotionMark(u32 state, const motion_marks&);
+    void OnStateAct(u32 state) override;
+    bool EveryMarkActs(u32 state) const override { return state == eThrow; }
 
     virtual void Throw();
     virtual void Destroy();
@@ -48,6 +49,7 @@ public:
     virtual void OnStateSwitch(u32 S, u32 oldState);
 
 protected:
+    bool Listens(u16 cmd) const override;
     virtual void UpdateFireDependencies_internal();
     virtual void UpdateXForm();
     void UpdatePosition(const Fmatrix& trans);
@@ -60,7 +62,6 @@ protected:
     //время нахождения в текущем состоянии
     u32 m_dwStateTime;
     bool m_throw;
-    bool m_motion_marks_available{ true };
 
     //время уничтожения
     u32 m_dwDestroyTime;
@@ -69,7 +70,7 @@ protected:
     Fvector m_throw_direction;
     Fmatrix m_throw_matrix;
 
-    CMissile* m_fake_missile;
+    ObjectRef<CMissile> m_fake_missile;
 
     //параметры броска
 

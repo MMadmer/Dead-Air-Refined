@@ -3490,6 +3490,7 @@ game_object.attachable_item_enabled	bool()
 game_object.attachable_item_load_attach	(string)
 game_object.base_in_restrictions	string()
 game_object.base_out_restrictions	string()
+game_object.begin_climb	bool()
 game_object.belt_count	number()
 game_object.belt_object_count	number()
 game_object.berserk	()
@@ -3550,6 +3551,7 @@ game_object.clear_animations	()
 game_object.clear_callbacks	()
 game_object.clear_game_news	()
 game_object.clear_override_animation	()
+game_object.climb_to	bool(vector)
 game_object.clsid	number()
 game_object.command	(entity_action, bool)
 game_object.community_goodwill	number(string)
@@ -3592,6 +3594,7 @@ game_object.enable_torch	(bool)
 game_object.enable_torch2	(bool)
 game_object.enable_trade	()
 game_object.enable_vision	(bool)
+game_object.end_climb	bool() | bool(vector)
 game_object.enemy	= 2
 game_object.explode	(number)
 game_object.external_sound_start	(string)
@@ -3747,6 +3750,7 @@ game_object.is_ammo_suitable	bool(string)
 game_object.is_anomaly	bool()
 game_object.is_artefact	bool()
 game_object.is_body_turning	bool()
+game_object.is_climbing	bool()
 game_object.is_custom_monster	bool()
 game_object.is_door_blocked_by_npc	bool()
 game_object.is_door_locked_for_npc	bool()
@@ -4421,6 +4425,22 @@ key_bindings_context.pda	= 2
 key_bindings_context.talk	= 3
 key_bindings_context.ui	= 1
 key_bindings_context.undefined	= 0
+ledge_search	class
+ledge_search.__init	()
+ledge_search.by_gaze	bool
+ledge_search.depth	number
+ledge_search.find	bool(game_object)
+ledge_search.headroom	number
+ledge_search.height	readonly number
+ledge_search.highest	number
+ledge_search.lowest	number
+ledge_search.miss	readonly string
+ledge_search.normal	readonly vector
+ledge_search.pass	readonly vector
+ledge_search.steps	number
+ledge_search.top	readonly vector
+ledge_search.wall	readonly vector
+ledge_search.wide	bool
 level.action_id	number(string)
 level.add_call	(any, function, function) | (any, string, string) | (function, function)
 level.add_cam_effector	number(string, number, bool, string)
@@ -4534,6 +4554,9 @@ level.spawn_phantom	(vector)
 level.start_stop_menu	(CUIDialogWnd, bool)
 level.start_weather_fx_from_time	bool(string, number)
 level.stop_weather_fx	()
+level.timeline_phase	string() | string(vector)
+level.timeline_time_to	number(string) | number(string, vector)
+level.timeline_value	number(string) | number(string, vector)
 level.u_event_gen	(net_packet, number, number)
 level.u_event_send	(net_packet)
 level.valid_vertex	bool(number)

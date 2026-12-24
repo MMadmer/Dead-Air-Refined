@@ -300,7 +300,6 @@ void CRender::render_lights(light_Package& LP)
         }
         const auto record_context = [&](const TaskRange<u32>& range)
         {
-            const Prof::Zone zone("lamps: shadow maps");
             for (u32 k = range.begin(); k != range.end(); ++k)
             {
                 auto& dsgraph = get_context(contexts[k]);
@@ -324,10 +323,7 @@ void CRender::render_lights(light_Package& LP)
                 }
             }
         };
-        if (parallel && lists > 1)
-            xr_parallel_for(TaskRange<u32>(0, lists), record_context);
-        else
-            record_context(TaskRange<u32>(0, lists));
+        xr_parallel_for("lamps: shadow maps", TaskRange<u32>(0, lists, parallel ? 1 : lists), record_context);
         for (u32 k = 0; k < lists; ++k)
             release_context(contexts[k]);
 

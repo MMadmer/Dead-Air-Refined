@@ -8,7 +8,6 @@
 #include "date_time.h"
 #include "Inventory.h"
 #include "InventoryOwner.h"
-#include "InfoPortion.h"
 #include "game_base_space.h"
 #include "Actor.h"
 #include "ai_space.h"
@@ -276,7 +275,7 @@ shared_str InventoryUtilities::GetTimeAsString(
 {
     string32 bufTime;
 
-    ZeroMemory(bufTime, sizeof(bufTime));
+    memset(bufTime, 0, sizeof(bufTime));
 
     u32 year = 0, month = 0, day = 0, hours = 0, mins = 0, secs = 0, milisecs = 0;
 
@@ -328,7 +327,7 @@ shared_str InventoryUtilities::GetDateAsString(ALife::_TIME_ID time, EDatePrecis
 {
     string64 bufDate;
 
-    ZeroMemory(bufDate, sizeof(bufDate));
+    memset(bufDate, 0, sizeof(bufDate));
 
     u32 year = 0, month = 0, day = 0, hours = 0, mins = 0, secs = 0, milisecs = 0;
 
@@ -453,7 +452,7 @@ void LoadStrings(CharInfoStrings* container, LPCSTR section, LPCSTR field)
     u32 count = _GetItemCount(cfgRecord);
     R_ASSERT3(count % 2, "there're must be an odd number of elements", field);
     string64 singleThreshold;
-    ZeroMemory(singleThreshold, sizeof(singleThreshold));
+    memset(singleThreshold, 0, sizeof(singleThreshold));
     int upBoundThreshold = 0;
     CharInfoStringID id;
 

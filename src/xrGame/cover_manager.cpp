@@ -123,7 +123,7 @@ void CCoverManager::compute_static_cover()
     m_covers.reset(graph.header().box(), graph.header().cell_size() * .5f);
     m_temp.resize(levelVertexCount);
 
-    xr_parallel_for(TaskRange<u32>(0, levelVertexCount), [&](const TaskRange<u32>& range)
+    xr_parallel_for("ai: covers", TaskRange<u32>(0, levelVertexCount), [&](const TaskRange<u32>& range)
     {
         for (u32 i = range.begin(); i != range.end(); ++i)
         {
@@ -164,15 +164,8 @@ CCoverManager::Cover const* CCoverManager::add_smart_cover(LPCSTR table_name, sm
     Cover* smart_cover =
         xr_new<Cover>(object, m_smart_covers_storage->description(table_name), is_combat_cover, can_fire, loopholes);
 
-    // The nodes' covers inside of it are its own business.
-    xr_vector<CCoverPoint*> inside;
-    for (const smart_cover::loophole* loophole : smart_cover->loopholes())
-        m_covers.nearest(smart_cover->fov_position(*loophole), object.Radius() + 1.f, [&](const CCoverTree::Cover& cover) {
-            if (!cover.point->m_is_smart_cover && object.inside(cover.position))
-                inside.push_back(cover.point);
-        });
     CCoverPoint* const added = smart_cover;
-    m_covers.change(inside, {&added, 1});
+    m_covers.change({}, {&added, 1});
 
     const shared_str name = object.cName();
     m_smart_covers.insert(std::lower_bound(m_smart_covers.begin(), m_smart_covers.end(), name, name_less), smart_cover);

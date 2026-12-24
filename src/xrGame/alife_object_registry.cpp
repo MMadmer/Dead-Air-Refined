@@ -9,10 +9,9 @@
 #include "StdAfx.h"
 #include "alife_object_registry.h"
 #include "alife_object_snapshot.h"
+#include "server_entity_loading.h"
 #include "xms_game.h"
 #include "xrCore/XMS/xms_core.h"
-#include "ai_debug.h"
-#include "xrServerEntities/xrMessages.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 
@@ -84,126 +83,73 @@ CSE_ALifeDynamicObject* CALifeObjectRegistry::next_save_extension_object(
     return nullptr;
 }
 
-CSE_ALifeDynamicObject* CALifeObjectRegistry::get_object(IReader& file_stream)
-{
-    NET_Packet packet;
-    return get_object(file_stream, packet);
-}
-
 namespace
 {
-// Zeros past a record's end, so a reader that runs past it reads zeros there instead of ending the game; the record's
-// own size tells whether it did (the spawn file's records are read so too, server_entity_wrapper.cpp).
-constexpr u32 SavedRecordPadding = 256;
-
-u32 pad_saved_record(NET_Packet& packet)
-{
-    const u32 size = packet.B.count;
-    const u32 padding = std::min(SavedRecordPadding, NET_PacketSizeLimit - size);
-    std::fill_n(packet.B.data + size, padding, u8{});
-    packet.B.count = size + padding;
-    return size;
-}
-
 // Why an object's record reads past its end, for its line: a module changed its section's class, so the save (made
 // without the module) wrote it by the class the game gives the section.
-void why_unread(pcstr section, xr_string& why)
+xr_string why_another_class(const shared_str& section)
 {
-    const shared_str before = XMS::ClassBeforeModules(shared_str(section));
+    const shared_str before = XMS::ClassBeforeModules(section);
     if (!before)
-    {
-        why = "the class its section has now is not the one it was saved by";
-        return;
-    }
-    const XMS::Module* m = XMS::ModuleOfSection(shared_str(section));
-    why = make_string("it was saved as %s, the class the game gives [%s]; module [%s] makes it %s", before.c_str(), section,
-        m ? m->id.c_str() : "?", pSettings->r_string(section, "class"));
+        return "the class its section has now is not the one it was saved by";
+    const XMS::Module* m = XMS::ModuleOfSection(section);
+    return make_string("it was saved as %s, the class the game gives [%s]; module [%s] makes it %s", before.c_str(),
+        section.c_str(), m ? m->id.c_str() : "?", pSettings->r_string(section, "class")).c_str();
 }
 } // namespace
 
-CSE_ALifeDynamicObject* CALifeObjectRegistry::get_object(IReader& file_stream, NET_Packet& packet)
+CSE_ALifeDynamicObject* CALifeObjectRegistry::take_object(ServerEntityLoading& loading, const u32 index)
 {
-    u16 u_id;
-    // Spawn
-    packet.B.count = file_stream.r_u16();
-    CHECK_OR_EXIT(packet.B.count < NET_PacketSizeLimit,
-        make_string("Invalid spawn packet size: %u", packet.B.count));
-    file_stream.r(packet.B.data, packet.B.count);
-    // (Kept for a second reading below: the update comes into the same packet.)
-    static thread_local xr_vector<u8> spawn_bytes;
-    spawn_bytes.assign(packet.B.data, packet.B.data + packet.B.count);
-    const u32 spawn_size = pad_saved_record(packet);
-    packet.r_begin(u_id);
-    R_ASSERT2(M_SPAWN == u_id, "Invalid packet ID (!= M_SPAWN)");
-
-    shared_str section;
-    packet.r_stringZ(section);
-    const pcstr s_name = section.c_str();
-#ifdef DEBUG
-    if (psAI_Flags.test(aiALife))
+    using Fit = ServerEntityLoading::Fit;
+    CSE_Abstract* entity = loading.take(index);
+    const shared_str& section = loading.section(index);
+    if (!entity)
     {
-        Msg("Loading object %s [%d]b", s_name, packet.B.count);
-    }
-#endif
-    // XMS: an object whose section vanished (its module was removed) is
-    // skipped instead of killing the load; the u16 length prefixes keep the
-    // stream framing intact
-    const bool known_section = pSettings->section_exist(s_name) && pSettings->line_exist(s_name, "class");
-    CSE_Abstract* tpSE_Abstract = known_section ? F_entity_Create(s_name, true) : nullptr;
-    if (!tpSE_Abstract)
-    {
-        XmsGame::NoteSkippedObject(s_name);
-        const u32 update_size = file_stream.r_u16();
-        CHECK_OR_EXIT(update_size < NET_PacketSizeLimit,
-            make_string("Invalid update packet size: %u", update_size));
-        file_stream.advance(update_size);
+        // XMS: an object whose section vanished (its module was removed) is skipped instead of killing the load.
+        // (A record without a section is damaged, which has been said.)
+        if (section.size())
+            XmsGame::NoteSkippedObject(section.c_str());
         return nullptr;
     }
-    CSE_ALifeDynamicObject* tpALifeDynamicObject = smart_cast<CSE_ALifeDynamicObject*>(tpSE_Abstract);
-    R_ASSERT2(tpALifeDynamicObject, "Non-ALife object in the saved game!");
-    tpALifeDynamicObject->Spawn_Read(packet);
-    const bool spawn_unread = packet.r_tell() > spawn_size;
-
-    // Update
-    const u32 update_size = file_stream.r_u16();
-    CHECK_OR_EXIT(update_size < NET_PacketSizeLimit, make_string("Invalid update packet size: %u", update_size));
-    packet.B.count = update_size;
-    file_stream.r(packet.B.data, update_size);
-    pad_saved_record(packet);
 
     // A record its class reads past the end of was written by another class: the save was made while the section had
     // another class (a module that changes the class of a section of the game, enabled after the save; a mod's config).
     // Its spawn data is the object as the game describes it - place, owner, condition, a weapon's ammo, addons and
     // state, the STATE every class of a kind shares -, so the object is made from that alone, its live state (a
-    // physics pose, a weapon's zoom and fire mode, a shotgun's cartridge list) at its class's defaults. (Unpadded, the
-    // reader ran past the record and ended the game: "NET_Packet read overflow".)
-    packet.r_begin(u_id);
-    R_ASSERT2(M_UPDATE == u_id, "Invalid packet ID (!= M_UPDATE)");
-    tpALifeDynamicObject->UPDATE_Read(packet);
-    if (!spawn_unread && packet.r_tell() <= update_size)
-        return tpALifeDynamicObject;
-
-    xr_string why;
-    why_unread(s_name, why);
-    const u16 id = tpALifeDynamicObject->ID;
-    F_entity_Destroy(tpSE_Abstract);
-    if (spawn_unread)
+    // physics pose, a weapon's zoom and fire mode, a shotgun's cartridge list) at its class's defaults.
+    if (const Fit fit = loading.fit(index); fit != Fit::Whole)
     {
-        // Not even its spawn data is the class's: nothing of it can be told, it stays out of the world.
-        Msg("! Saved object [%u] of [%s] is left out: its spawn data is not its class's (%s)", id, s_name, why.c_str());
-        return nullptr;
+        const xr_string why = why_another_class(section);
+        const u16 id = entity->ID;
+        F_entity_Destroy(entity);
+        if (fit == Fit::Nothing)
+        {
+            // Not even its spawn data is the class's: nothing of it can be told, it stays out of the world.
+            Msg("! Saved object [%u] of [%s] is left out: its spawn data is not its class's (%s)", id, section.c_str(),
+                why.c_str());
+            return nullptr;
+        }
+        Msg("! Saved object [%u] of [%s]: its saved state is not its class's (%s); it is made from its spawn data", id,
+            section.c_str(), why.c_str());
+        entity = loading.make_from_spawn_data(index);
     }
-    Msg("! Saved object [%u] of [%s]: its saved state is not its class's (%s); it is made from its spawn data", id,
-        s_name, why.c_str());
-    tpSE_Abstract = F_entity_Create(s_name, true);
-    tpALifeDynamicObject = smart_cast<CSE_ALifeDynamicObject*>(tpSE_Abstract);
-    R_ASSERT2(tpALifeDynamicObject, "Non-ALife object in the saved game!");
-    std::copy(spawn_bytes.begin(), spawn_bytes.end(), packet.B.data);
-    packet.B.count = u32(spawn_bytes.size());
-    pad_saved_record(packet);
-    packet.r_begin(u_id);
-    tpALifeDynamicObject->Spawn_Read(packet);
-    return tpALifeDynamicObject;
+
+    CSE_ALifeDynamicObject* object = smart_cast<CSE_ALifeDynamicObject*>(entity);
+    if (!object)
+    {
+        Msg("! Saved object [%u] of [%s] is left out: the world keeps no objects of that class", entity->ID,
+            section.c_str());
+        F_entity_Destroy(entity);
+    }
+    return object;
+}
+
+CSE_ALifeDynamicObject* CALifeObjectRegistry::get_object(IReader& file_stream)
+{
+    ServerEntityLoading loading;
+    loading.add(file_stream, file_stream);
+    loading.run();
+    return take_object(loading, 0);
 }
 
 u32 CALifeObjectRegistry::load(IReader& file_stream)
@@ -216,14 +162,27 @@ u32 CALifeObjectRegistry::load(IReader& file_stream)
     for (auto& typeWords : m_saveExtensionObjectTypes)
         typeWords.fill(0);
 
-    const u32 count = file_stream.r_u32();
-    u32 left_out = 0;
-    // Reuse one packet to avoid clearing 16 KiB for every loaded object.
-    NET_Packet loadPacket;
+    // An object is two packets, and a packet a size at the least.
+    const u32 count = file_stream.whole(file_stream.r_u32(), 2 * sizeof(u16));
     XmsGame::ResetSkippedObjects();
+    ServerEntityLoading loading;
+    for (u32 index = 0; index < count; ++index)
+        loading.add(file_stream, file_stream);
+    loading.run();
+    CTimer timer;
+    timer.Start();
+    u32 left_out = 0;
     for (u32 index = 0; index < count; ++index)
     {
-        CSE_ALifeDynamicObject* object = get_object(file_stream, loadPacket);
+        CSE_ALifeDynamicObject* object = take_object(loading, index);
+        if (object && (object->ID == ALife::_OBJECT_ID(-1) || m_objectIndex[object->ID]))
+        {
+            Msg("! Saved object [%u] of [%s] is left out: its number is none or another object's", object->ID,
+                object->s_name.c_str());
+            CSE_Abstract* entity = object;
+            F_entity_Destroy(entity);
+            object = nullptr;
+        }
         if (object)
             add(object);
         else
@@ -232,7 +191,8 @@ u32 CALifeObjectRegistry::load(IReader& file_stream)
 
     if (const u32 skipped = XmsGame::SkippedObjectCount())
         Msg("! XMS: %u of %u saved object(s) skipped (their modules are not installed)", skipped, count);
-    Msg("* %u objects are successfully loaded", count - left_out);
+    Msg("* %u objects are successfully loaded: made in %.1f ms, read in %.1f ms, %u of them in turn in %.1f ms",
+        count - left_out, loading.made_ms(), loading.read_ms(), loading.read_in_turn(), timer.GetElapsed_sec() * 1000.f);
     return left_out;
 }
 

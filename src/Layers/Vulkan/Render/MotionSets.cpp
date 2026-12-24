@@ -6,6 +6,7 @@
 #include "MotionSets.h"
 
 #include "xrAssets/Store.h"
+#include "xrCore/FMesh.hpp"
 
 namespace xray::render::motion_sets
 {
@@ -49,6 +50,48 @@ shared_motions of_file(const shared_str& name, pcstr file, const vecBones& bones
 shared_motions of_model(const shared_str& name, IReader& model, const vecBones& bones)
 {
     return shared_motions(sets().take(name, [&] { return read(name, model, bones); }));
+}
+
+bool here(const shared_str& name) { return bool(shared_motions(sets().find(name))); }
+
+bool each_named(IReader& model, const std::function<void(pcstr name)>& visit)
+{
+    // A file, or all the files of a folder.
+    string_path named;
+    const auto visit_named = [&] {
+        if (!strstr(named, "\\*.omf"))
+        {
+            xr_strcat(named, ".omf");
+            visit(named);
+            return;
+        }
+        FS_FileSet files;
+        FS.file_list(files, "$game_meshes$", FS_ListFiles, named);
+        FS.file_list(files, "$level$", FS_ListFiles, named);
+        for (const FS_File& file : files)
+            visit(file.name.c_str());
+    };
+    if (model.find_chunk(OGF_S_MOTION_REFS))
+    {
+        string_path items;
+        model.r_stringZ(items, sizeof(items));
+        const int count = _GetItemCount(items);
+        for (int i = 0; i < count; ++i)
+        {
+            _GetItem(items, i, named);
+            visit_named();
+        }
+        return true;
+    }
+    if (!model.find_chunk(OGF_S_MOTION_REFS2))
+        return false;
+    const u32 count = model.r_u32();
+    for (u32 i = 0; i < count && model.elapsed() > 0; ++i)
+    {
+        model.r_stringZ(named, sizeof(named));
+        visit_named();
+    }
+    return true;
 }
 
 void sweep(u32 now_ms, size_t room, u32 keep_ms)

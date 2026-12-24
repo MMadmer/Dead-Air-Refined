@@ -23,6 +23,7 @@
 #include "Layers/Vulkan/Render/r_sun_cascades.h"
 
 #include "xrEngine/IRenderable.h"
+#include "xrCore/Prof.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrCore/FMesh.hpp"
 
@@ -57,47 +58,29 @@ struct i_render_phase
         if (!o.active)
             return;
 
-        main_task = &TaskScheduler->CreateTask([this]
-        {
-            const Prof::Zone zone("choose", name.c_str());
-            calculate();
-
-            if (o.mt_draw_enabled)
-            {
-                draw_task = &TaskScheduler->AddTask(*main_task, [this]
-                {
-                    const Prof::Zone zone("draw", name.c_str());
-                    render();
-                });
-            }
-        });
-
         if (o.mt_calc_enabled)
         {
-            TaskScheduler->PushTask(*main_task);
+            task = TaskScheduler->AddTask("view", [this]
+            {
+                choose();
+                if (o.mt_draw_enabled)
+                    draw();
+            });
         }
         else
         {
-            TaskScheduler->RunTask(*main_task);
+            choose();
+            if (o.mt_draw_enabled)
+                task = TaskScheduler->AddTask("view", [this] { draw(); });
         }
     }
 
     ICF void sync()
     {
-        if (main_task)
-            TaskScheduler->Wait(*main_task);
-        main_task = nullptr;
-
-        if (o.mt_draw_enabled && draw_task)
-        {
-            // draw task should be finished as sub task of main
-            VERIFY(draw_task->IsFinished());
-            draw_task = nullptr;
-        }
-        else
-        {
+        const bool drawn = task && o.mt_draw_enabled;
+        TaskScheduler->Wait(std::exchange(task, {}));
+        if (!drawn)
             render();
-        }
 
         flush();
 
@@ -115,9 +98,20 @@ struct i_render_phase
         u32 mt_calc_enabled : 1;
         u32 mt_draw_enabled : 1;
     } o;
-    Task* main_task{ nullptr };
-    Task* draw_task{ nullptr };
+    TaskHandle task;
     xr_string name{ "<UNKNOWN>" };
+
+private:
+    void choose()
+    {
+        const Prof::Zone zone("choose", name.c_str());
+        calculate();
+    }
+    void draw()
+    {
+        const Prof::Zone zone("draw", name.c_str());
+        render();
+    }
 };
 
 struct render_main : public i_render_phase
@@ -161,6 +155,34 @@ struct render_rain : public i_render_phase
 private:
     xr_vector<dxRender_Visual*> trees; // the square's trees, which sway and are drawn with what moves
     u32 drawn_at{};
+};
+
+// What stands round the camera seen from a lightning discharge (env/Lightning.h). A discharge stands still for its short
+// life: its map is drawn once, as it begins, and read until its light is gone.
+struct render_flash : public i_render_phase
+{
+    // Half the side of the square the map covers, how far toward the discharge a thing casts and how far past the camera
+    // a shadow falls, metres.
+    static constexpr float half = 80.f, before = 400.f, behind = 200.f;
+
+    render_flash() : i_render_phase("flash_render") {}
+
+    void init() override;
+    void calculate() override;
+    void render() override;
+    void flush() override;
+    // Main thread: the target is another now.
+    void forget() { drawn = 0; }
+
+    // The world into the map of the discharge that lasts; null while it has none.
+    const Fmatrix* map() const;
+
+private:
+    u32 context_id{ R_dsgraph_structure::INVALID_CONTEXT_ID };
+    u32 drawn{}; // the number of the discharge the map is of
+    Fvector middle{};
+    Fvector direction{}; // the light's
+    Fmatrix combine{ Fidentity };
 };
 
 struct render_sun : public i_render_phase
@@ -230,24 +252,9 @@ public:
         PHASE_SMAP = 1, // E[1]
     };
 
-    enum
-    {
-        MSAA_ATEST_NONE = 0x0,
-        MSAA_ATEST_DX10_1_NATIVE = 0x2,
-        MSAA_ATEST_DX10_1_ATOC = 0x3,
-    };
-
 public:
     struct _options
     {
-        u32 ssao_blur_on : 1;
-        u32 ssao_opt_data : 1;
-        u32 ssao_half_data : 1;
-        u32 ssao_hbao : 1;
-        u32 ssao_hdao : 1;
-        u32 ssao_ultra : 1;
-        u32 hbao_vectorized : 1;
-
         u32 rain_smapsize : 16;
         u32 smapsize : 16;
         u32 depth16 : 1;
@@ -261,12 +268,6 @@ public:
         u32 disasm : 1;
         u32 advancedpp : 1; //	advanced post process (DOF, SSAO, volumetrics, etc.)
         u32 volumetricfog : 1;
-
-        u32 msaa : 1;
-        u32 gbuffer_opt : 1;
-        u32 dx11_sm4_1 : 1; // the SM_4_1 shader option
-        u32 msaa_alphatest : 2; //	A-test mode
-        u32 msaa_samples : 4;
 
         u32 tessellation : 1;
 
@@ -316,7 +317,7 @@ public:
     CDB::MODEL* rmPortals;
     CHOM HOM;
     StaticScene Statics;
-    Task* ProcessHOMTask;
+    TaskHandle ProcessHOMTask;
 
     // Headlamp projector warmup. After a clean start the FIRST torch press lit nothing:
     // light::set_texture creates the projector shader for the texture name (light.cpp:86)
@@ -458,6 +459,7 @@ public:
 
     render_main r_main;
     render_rain r_rain;
+    render_flash r_flash;
 
     render_sun r_sun;
 
@@ -488,7 +490,7 @@ public:
         cmd_list.o_hemi = 0.75f * LT.get_hemi();
         cmd_list.o_sun = 0.75f * LT.get_sun();
         cmd_list.o_wet = LT.get_wet();
-        CopyMemory(cmd_list.o_hemi_cube, LT.get_hemi_cube(), CROS_impl::NUM_FACES * sizeof(float));
+        memcpy(cmd_list.o_hemi_cube, LT.get_hemi_cube(), CROS_impl::NUM_FACES * sizeof(float));
     }
 
 public:
@@ -545,13 +547,12 @@ public:
 
     // Models
     IRenderVisual* model_CreateParticles(LPCSTR name) override;
-    IRender_DetailModel* model_CreateDM(IReader* F);
     IRenderVisual* model_Create(pcstr name, ModelUse use = ModelUse::World) override;
     Assets::Ticket model_Announce(pcstr name, const Assets::Order& order, ModelUse use = ModelUse::World) override;
     void model_Delete(IRenderVisual*& V, bool bDiscard) override;
-    void model_Delete(IRender_DetailModel*& F);
     void models_Prefetch() override;
     void models_Clear(bool b_complete) override;
+    void OnAssetsChanged() override;
     // Before the renderer is created (a session_report from user.ltx) there are no models.
     size_t models_GetMemoryUsage() override { return Models ? Models->memory_usage() : 0; }
 
@@ -560,6 +561,7 @@ public:
     // Main
     void OnCameraUpdated() override;
     void OnParticlesUpdated() override { Quads.Write(); }
+    float ParticlesReach() const override;
 
     void Calculate() override;
     void Render() override;

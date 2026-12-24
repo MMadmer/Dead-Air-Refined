@@ -5,7 +5,7 @@
 --   qa_storm_hour = 14
 --   qa_storm_settle = 6000   ms of the storm before the shots (the puddles fill over a minute or two)
 --   qa_storm_boot = "wind_seed 1833.7|wind_freeze 1"   commands once the weather is set ("|")
---   qa_storm_shots = ";hud_weapon 0;hud_weapon 1|r2_ssao st_opt_off;hud_weapon 0"
+--   qa_storm_shots = ";hud_weapon 0;hud_weapon 1|r2_ssao_mode disabled;hud_weapon 0"
 --                    one entry per shot (";"), the commands run before it ("|"); default: four plain shots
 --   qa_storm_walk = 0        m/s the actor walks ahead before the shots (moved frame by frame), the rain's wind reported
 --                            while he walks: the sheet must not follow him

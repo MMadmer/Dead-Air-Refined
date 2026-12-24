@@ -4,15 +4,16 @@
 #include "MountedGun.h"
 #include "GameObject.h"
 #include "Level.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 
 void CMountedGun::LoadGun(LPCSTR section, CBoneMount& mount)
 {
     m_gun_mount = &mount;
-    CShootingObject::Load(def_of<GunDef>(section));
+    const MountedGunDef& def = def_of<MountedGunDef>(section);
+    CShootingObject::Load(def);
     m_sounds.LoadSound(section, "snd_shoot", "sndShot", false, SOUND_TYPE_WEAPON_SHOOTING);
     m_sounds.LoadAround(pSettings, section, "snd_shoot", "sndShot", "shot");
-    m_cartridge.Load(pSettings->r_string(section, "ammo_class"), 0);
+    m_cartridge.Load(def.ammo, 0);
 }
 
 void CMountedGun::UpdateGun(const float dt, const bool held)

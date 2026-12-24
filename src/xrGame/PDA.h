@@ -5,8 +5,6 @@
 
 #include "character_info_defs.h"
 
-#include "PdaMsg.h"
-
 class CInventoryOwner;
 class CPda;
 
@@ -42,9 +40,7 @@ public:
     bool IsActive() { return IsOn(); }
     bool IsOn() { return !m_bTurnedOff; }
     bool IsOff() { return m_bTurnedOff; }
-    void ActivePDAContacts(xr_vector<CPda*>& res);
-    CPda* GetPdaFromOwner(IGameObject* owner);
-    u32 ActiveContactsNum() { return m_active_contacts.size(); }
+    u32 ActiveContactsNum() const { return m_active_contacts; }
     void PlayScriptFunction();
     bool CanPlayScriptFunction()
     {
@@ -61,7 +57,7 @@ public:
 protected:
     void UpdateActiveContacts();
 
-    xr_vector<IGameObject*> m_active_contacts;
+    u32 m_active_contacts{};
     float m_fRadius;
 
     u16 m_idOriginalOwner;

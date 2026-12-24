@@ -34,7 +34,10 @@
 #include "xrEngine/Environment.h"
 #include "xrCDB/xr_area.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "xrCore/Memory/Scratch.h"
 #include "xrCore/Threading/ParallelFor.hpp"
+#include "xrAssets/Cooked.h"
+#include "xrAssets/Lane.h"
 #include "xrCommon/xr_hash_map.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Core/vk_api.h"
@@ -46,6 +49,7 @@
 #include <map>
 #include <span>
 #include <numeric>
+#include <optional>
 #include <unordered_map>
 
 namespace xray::render
@@ -580,17 +584,21 @@ Hull bush_rim(const xr_vector<Fvector>& feet)
     return out;
 }
 
-// Whether two species make one mesh of a model: what of a species goes into its vertices, its leaves' season order and
-// the sites of its flowers, fruits and catkins (Trees::pack).
-bool same_look(u32 a, u32 b)
+// All of a species that goes into its mesh of a model: its vertices, its leaves' season order and the sites of its flowers,
+// fruits and catkins (Trees::pack).
+auto look_of(u32 species)
 {
-    const auto look = [](u32 species) {
-        const Species& s = g_data.species[species];
-        return std::make_tuple(species < kShrubSpecies, s.autumn_order[0], s.autumn_order[1], s.bloom_tip, s.bloom_share, s.bloom_m2,
-            s.bloom_size, s.bloom_from, s.bloom_droop, s.fruit_size, s.catkin_share, s.catkin_m2, s.catkin_len, s.catkin_droop);
-    };
-    return a == b || look(a) == look(b);
+    const Species& s = g_data.species[species];
+    return std::make_tuple(species < kShrubSpecies, s.autumn_order[0], s.autumn_order[1], s.bloom_tip, s.bloom_share, s.bloom_m2,
+        s.bloom_size, s.bloom_from, s.bloom_droop, s.fruit_size, s.catkin_share, s.catkin_m2, s.catkin_len, s.catkin_droop);
 }
+// Whether two species make one mesh of a model.
+bool same_look(u32 a, u32 b) { return a == b || look_of(a) == look_of(b); }
+
+// The version of a plant's mesh and measures in the store of cooked data (docs/dead-air/ASSETS.md): it rises with every
+// change of what they are made by - da_st9.cpp, make_hull, Trees::shape and Trees::pack with their constants - and of
+// their layout.
+constexpr u32 kPlantVersion = 1;
 
 // A view of a template's billboard, one of eight round the tree: its rect in the module's atlas (u0 v0 u1 v1, its cell
 // inset by the gutter), its quad in the template's space over the model's outline (round from the top left as it is
@@ -854,26 +862,36 @@ public:
     xr_vector<Mesh> meshes;
     // A SpeedTree model as its GPU mesh holds it, for a species' look: the vertices, the leaves' records and the indices
     // from the mesh's own first ones.
-    struct Packed
+    struct PackedNumbers
     {
-        u32 species{};
-        xr_vector<u32> verts, lverts, leaves, indices, leaf_idx, sites[2], axes;
         u32 axes_upto[Template::kAxisLevels]{};
         MeshLevel lv[kStLevels];
         u32 levels{}, tris[kStLevels]{}, leaf_n{}, max_v{}, quad_first{}, tri_first{};
-        float ms{}, leaf_len{}, card_quad{1.f}, card_tri{1.f};
+        float leaf_len{}, card_quad{1.f}, card_tri{1.f};
     };
-    // A species' SpeedTree model (meshes\da\<name>), read at its first use: its measures, its collision, the rim of its
-    // wood's base and its billboards' outline, which stay, and its meshes, which go once they are on the GPU.
-    struct StModel
+    struct Packed : PackedNumbers
     {
-        bool tried{}, ok{};
+        u32 species{};
+        xr_vector<u32> verts, lverts, leaves, indices, leaf_idx, sites[2], axes;
+        float ms{}; // it was built in; 0 for one out of the store of cooked data
+        std::optional<Assets::Recipe> to_keep; // of one the store lacks
+
+        std::array<xr_vector<u32>*, 8> streams() { return {&verts, &lverts, &leaves, &indices, &leaf_idx, &sites[0], &sites[1], &axes}; }
+    };
+    struct StMeasures
+    {
         Fvector lo{}, hi{};
         float height{}, crown_base{}, crown_r{};
         u32 bones{};
-        float read_ms{};
-        Hull hull;
         Fvector2 outline[8]{};
+    };
+    // A species' SpeedTree model (meshes\da\<name>), read at its first use: its measures, its collision, the rim of its
+    // wood's base and its billboards' outline, which stay, and its meshes, which go once they are on the GPU.
+    struct StModel : StMeasures
+    {
+        bool tried{}, ok{};
+        float read_ms{}; // its file, or its pieces of the store
+        Hull hull;
         xr_vector<Packed> packed;
 
         Packed* as(u32 species)
@@ -1084,18 +1102,93 @@ public:
                 }
         if (files.empty())
             return;
-        xr_parallel_for(TaskRange<size_t>(0, files.size(), 1), [this, &files](const TaskRange<size_t>& range) {
+        xr_parallel_for("trees: models", TaskRange<size_t>(0, files.size(), 1), [this, &files](const TaskRange<size_t>& range) {
             for (size_t i = range.begin(); i != range.end(); ++i)
                 read_model(files[i].name, files[i].species, *files[i].model);
         });
     }
-    // Reads a model and makes its mesh for each of the species, one at a time in a thread: a model as the file has it is
-    // several times its meshes in memory.
+    // A model's piece of the store for a species' look: its measures, the mesh's numbers, the hull's three lists and the
+    // mesh's streams.
+    static Assets::Recipe recipe_of(const Assets::Recipe& file, u32 species)
+    {
+        Assets::Recipe recipe = file;
+        std::apply([&recipe](auto... part) { (recipe.add(part), ...); }, look_of(species));
+        return recipe;
+    }
+    static bool take_cooked(const Assets::Recipe& recipe, u32 species, StModel& e)
+    {
+        const Assets::Cooked piece = Assets::cooked().find(recipe);
+        const StMeasures* measures = piece.one<StMeasures>(0);
+        const PackedNumbers* numbers = piece.one<PackedNumbers>(1);
+        if (!measures || !numbers)
+            return false;
+        static_cast<StMeasures&>(e) = *measures;
+        const auto take = [&piece](auto& out, size_t part) {
+            const auto from = piece.all<typename std::remove_reference_t<decltype(out)>::value_type>(part);
+            out.assign(from.begin(), from.end());
+        };
+        take(e.hull.rings, 2);
+        take(e.hull.chains, 3);
+        take(e.hull.foot, 4);
+        Packed& p = e.packed.emplace_back();
+        static_cast<PackedNumbers&>(p) = *numbers;
+        p.species = species;
+        size_t part = 5;
+        for (xr_vector<u32>* stream : p.streams())
+            take(*stream, part++);
+        return true;
+    }
+    // A mesh the store lacks is written beside the game, out of the memory it was given to the GPU from.
+    class Keeping final : public Assets::Work
+    {
+    public:
+        // `leaves_before`: of the meshes before it, which its foliage counts from the GPU's first one.
+        Keeping(const StModel& model, Packed& mesh, u32 leaves_before)
+            : m_measures(model), m_hull(model.hull), m_mesh(std::move(mesh)), m_leaves_before(leaves_before)
+        {
+            mesh.to_keep.reset();
+        }
+        void load() override
+        {
+            for (size_t w = kLeafRecordWord; w < m_mesh.lverts.size(); w += kLeafVertexWords)
+                m_mesh.lverts[w] -= m_leaves_before;
+            const PackedNumbers& numbers = m_mesh;
+            xr_vector<Platform::Bytes> parts{Platform::bytes_of(&m_measures, sizeof(m_measures)),
+                Platform::bytes_of(&numbers, sizeof(numbers)), Platform::bytes_of(m_hull.rings), Platform::bytes_of(m_hull.chains),
+                Platform::bytes_of(m_hull.foot)};
+            for (const xr_vector<u32>* stream : m_mesh.streams())
+                parts.push_back(Platform::bytes_of(*stream));
+            Assets::cooked().keep(*m_mesh.to_keep, parts);
+            for (xr_vector<u32>* stream : m_mesh.streams())
+                xr_release(*stream);
+        }
+
+    private:
+        StMeasures m_measures;
+        Hull m_hull;
+        Packed m_mesh;
+        u32 m_leaves_before;
+    };
+    // Makes a model's mesh for each of the species: out of the store of cooked data, or from the model's file, one look at
+    // a time in a thread - a model as the file has it is several times its meshes in memory.
     void read_model(const shared_str& name, std::span<const u32> species, StModel& e)
     {
-        string_path file;
+        string_path file, path;
         xr_sprintf(file, "da" DELIMITER "%s", name.c_str());
         const u64 t_read = CPU::QPC();
+        FS.update_path(path, "$game_meshes$", file);
+        Assets::Recipe source("plant", kPlantVersion);
+        source.add_file(path);
+        xr_vector<u32> missing;
+        for (const u32 s : species)
+            if (!take_cooked(recipe_of(source, s), s, e))
+                missing.push_back(s);
+        if (missing.empty())
+        {
+            e.ok = true;
+            e.read_ms = float(CPU::QPC() - t_read) * 1000.f / float(CPU::qpc_freq);
+            return;
+        }
         IReader* r = FS.r_open("$game_meshes$", file);
         if (!r)
         {
@@ -1123,17 +1216,19 @@ public:
         e.crown_base = M.crown_base;
         e.crown_r = 0.5f * M.crown_width;
         e.bones = u32(M.bones.size());
-        shape(M, std::any_of(species.begin(), species.end(), [](u32 s) { return s >= kShrubSpecies; }), e);
-        for (const u32 s : species)
-            pack(M, s, e.packed.emplace_back());
+        shape(M, e);
+        for (const u32 s : missing)
+        {
+            Packed& p = e.packed.emplace_back();
+            pack(M, s, p);
+            p.to_keep = recipe_of(source, s);
+        }
     }
-    // A model's collision (a tree's: a bush has none, the stock one is passable and stays), the vertices of its wood's lowest
-    // ring and its outline in the eight views.
-    static void shape(const da_st9::Model& M, bool tree, StModel& e)
+    // A model's collision (a tree's: a bush keeps the stock one, which is passable), the vertices of its wood's lowest ring
+    // and its outline in the eight views.
+    static void shape(const da_st9::Model& M, StModel& e)
     {
-        if (tree)
-            make_hull(M, e.hull);
-        e.hull.foot.clear();
+        make_hull(M, e.hull);
         const da_st9::Lod& L = M.lods[0];
         float base = flt_max;
         for (const da_st9::Vertex& v : L.wood_v)
@@ -1584,7 +1679,7 @@ public:
             I.placement = pi;
             const Fmatrix& m = P.xf;
             const float rows[3][4] = {{m.i.x, m.j.x, m.k.x, m.c.x}, {m.i.y, m.j.y, m.k.y, m.c.y}, {m.i.z, m.j.z, m.k.z, m.c.z}};
-            CopyMemory(I.row, rows, sizeof(rows));
+            memcpy(I.row, rows, sizeof(rows));
             const float sc = std::cbrt(std::abs(det3(m)));
             I.scale = sc;
             I.hemi = P.hemi;
@@ -2196,7 +2291,10 @@ public:
             M.leaf_len = p.leaf_len;
             M.card_quad = p.card_quad;
             M.card_tri = p.card_tri;
-            M.leaf_idx = std::move(p.leaf_idx);
+            if (p.to_keep)
+                M.leaf_idx = p.leaf_idx;
+            else
+                M.leaf_idx = std::move(p.leaf_idx);
             M.quad_first = p.quad_first + i0;
             M.tri_first = p.tri_first + i0;
             const Species& A = g_data.species[M.species];
@@ -2222,10 +2320,15 @@ public:
                 xr_sprintf(one, "%s%u / %u x%.2f", l ? ", " : "", p.tris[l], M.lv[l].leaves, M.lv[l].scale);
                 xr_strcat(per, one);
             }
+            string64 made;
+            if (p.ms > 0.f)
+                xr_sprintf(made, "read in %.1f ms, its mesh built in %.1f ms", S.read_ms, p.ms);
+            else
+                xr_sprintf(made, "its mesh out of the store in %.1f ms", S.read_ms);
             Msg("* [trees] st9 %s: %u levels (wood triangles / the leaves a tree wears where the level begins, their scale: %s), "
-                "%u vertices, %u leaves of %.2f m, %u flower and %u catkin sites, %u bones, %u KB; read in %.1f ms, its mesh built in %.1f ms",
+                "%u vertices, %u leaves of %.2f m, %u flower and %u catkin sites, %u bones, %u KB; %s",
                 M.name.c_str(), p.levels, per, u32(p.verts.size() / 9 + p.lverts.size() / kLeafVertexWords), p.leaf_n, M.leaf_len,
-                M.bloom_n, M.catkin_n, D.bones, bytes >> 10, S.read_ms, p.ms);
+                M.bloom_n, M.catkin_n, D.bones, bytes >> 10, made);
             verts += p.verts.size();
             lverts += p.lverts.size();
             leaves += p.leaves.size();
@@ -2236,7 +2339,11 @@ public:
         for (auto& [name, S] : st_models)
             for (Packed& p : S.packed)
                 if (std::find(packed.begin(), packed.end(), &p) == packed.end())
+                {
+                    if (p.to_keep)
+                        Assets::lane().add(std::make_unique<Keeping>(S, p, 0), {Assets::Priority::Derived});
                     xr_release(p.verts, p.lverts, p.leaves, p.indices);
+                }
         if (!verts || !indices)
             return false;
         const auto stream = [&packed](da_veg::GpuBuffer& b, size_t words, xr_vector<u32> Packed::*part, pcstr name) {
@@ -2248,7 +2355,8 @@ public:
                 xr_vector<u32>& from = p->*part;
                 gvk::FillNewBuffer(b.buf, at, from.data(), from.size() * sizeof(u32));
                 at += from.size() * sizeof(u32);
-                xr_release(from);
+                if (!p->to_keep)
+                    xr_release(from);
             }
             return true;
         };
@@ -2265,14 +2373,18 @@ public:
         // long as the longest run (the vertex shaders read the vertex buffer by the vertex's index).
         static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
         mesh_vb.Create(max_v * sizeof(float));
-        ZeroMemory(mesh_vb.Map(), max_v * sizeof(float));
+        memset(mesh_vb.Map(), 0, max_v * sizeof(float));
         mesh_vb.Unmap(true);
         mesh_ib.Create((indices + size_t(max_sites) * 6) * sizeof(u32));
         u32* index = static_cast<u32*>(static_cast<void*>(mesh_ib.Map()));
-        for (Packed* p : packed)
+        for (u32 m = 0; m < meshes.size(); ++m)
         {
-            index = std::copy(p->indices.begin(), p->indices.end(), index);
-            xr_release(p->indices);
+            Packed& p = *packed[m];
+            index = std::copy(p.indices.begin(), p.indices.end(), index);
+            if (p.to_keep)
+                Assets::lane().add(std::make_unique<Keeping>(st_models.find(meshes[m].name)->second, p, meshes[m].leaf0),
+                    {Assets::Priority::Derived});
+            xr_release(p.indices);
         }
         for (u32 site = 0; site < max_sites; ++site)
             for (const u32 c : {0u, 1u, 2u, 2u, 1u, 3u})
@@ -2742,7 +2854,7 @@ public:
             if (tris[t].material < tree_mtl.size() && tree_mtl[tris[t].material])
                 candidates.push_back(t);
         xr_vector<s32> goes(candidates.size(), -1);
-        xr_parallel_for(TaskRange<size_t>(0, candidates.size(), 4096), [&](const TaskRange<size_t>& range) {
+        xr_parallel_for("trees: collision", TaskRange<size_t>(0, candidates.size(), 4096), [&](const TaskRange<size_t>& range) {
             for (size_t i = range.begin(); i != range.end(); ++i)
             {
                 const CDB::TRI& T = tris[candidates[i]];
@@ -3281,8 +3393,8 @@ public:
         const u32 far_leaf = u32(std::max(ps_r__trees_st_far, 0));
         // (The slot's runs by their nearest item: each group runs near to far as a whole, so the depth test turns away
         // what a nearer run hides.)
-        static thread_local xr_vector<u32> runs;
-        runs.clear();
+        const ScratchScope scratch;
+        ScratchVector<u32> runs(scratch);
         for (u32 k = from; k < to; ++k)
             if (list_slot(ranges[k].list) == slot)
                 runs.push_back(k);
@@ -3503,10 +3615,10 @@ public:
                 continue;
             CGpuTimerScope gpu(slot == CGpuTimers::Count ? CGpuTimers::VegCut : slot, view && slot != CGpuTimers::Count);
             mesh_begin(cmd, *s, pass, sun, texel);
-            cmd.SRVSManager.SetVSResource(7, kind == 1 ? mesh_lv_b.srv : mesh_v_b.srv);
-            cmd.SRVSManager.SetVSResource(8, kind == 2 ? mesh_bloom_b.srv : mesh_leaf_b.srv);
-            cmd.SRVSManager.SetVSResource(9, items.srv);
-            cmd.SRVSManager.SetVSResource(10, recs.srv);
+            cmd.set_Resource(gvk::Stage::VS, 7, kind == 1 ? mesh_lv_b.srv : mesh_v_b.srv);
+            cmd.set_Resource(gvk::Stage::VS, 8, kind == 2 ? mesh_bloom_b.srv : mesh_leaf_b.srv);
+            cmd.set_Resource(gvk::Stage::VS, 9, items.srv);
+            cmd.set_Resource(gvk::Stage::VS, 10, recs.srv);
             cmd.set_CullMode(view && kind == 0 ? (g.cw ? CULL_CW : CULL_CCW) : CULL_NONE);
             // (w: the group's first record + 1 - the vertex shaders read each draw's own: r3\da_tree_mesh_vs.h.)
             cmd.set_c("da_tree_mesh", 0.f, 0.f, 0.f, std::bit_cast<float>(plan.rec0 + g.first + 1));
@@ -3514,7 +3626,6 @@ public:
             HW.get_context(cmd.context_id)->IASetIndexBuffer(mesh_ib, gvk::FORMAT_R32_UINT, 0);
             cmd.RenderIndirect(args.buf, g.first * kArgWords * 4, g.count);
             ++calls;
-            mesh_end(cmd);
         }
         cmd.set_CullMode(CULL_CCW);
     }
@@ -4048,7 +4159,7 @@ bool da_trees_bb_mesh_draw(CBackend& cmd, const DaTreeBbTemplate& tb, u32 row, u
         const Plants::IndexRun sites = tb.dead ? Plants::IndexRun{0, 0} : M.bloom_sites();
         if (!sites.count || !P.mesh_bloom_b.srv)
             return false;
-        cmd.SRVSManager.SetVSResource(8, P.mesh_bloom_b.srv);
+        cmd.set_Resource(gvk::Stage::VS, 8, P.mesh_bloom_b.srv);
         M.bloom_constants(cmd, row);
         cmd.set_Geometry(P.mesh_geom);
         HW.get_context(cmd.context_id)->IASetIndexBuffer(P.mesh_ib, gvk::FORMAT_R32_UINT, 0);
@@ -4060,8 +4171,8 @@ bool da_trees_bb_mesh_draw(CBackend& cmd, const DaTreeBbTemplate& tb, u32 row, u
     const Plants::IndexRun ir = leaf ? M.leaf_run(0, 0, true) : Plants::IndexRun{lv.ifirst, lv.icount};
     if (!ir.count)
         return false;
-    cmd.SRVSManager.SetVSResource(7, leaf ? P.mesh_lv_b.srv : P.mesh_v_b.srv);
-    cmd.SRVSManager.SetVSResource(8, P.mesh_leaf_b.srv);
+    cmd.set_Resource(gvk::Stage::VS, 7, leaf ? P.mesh_lv_b.srv : P.mesh_v_b.srv);
+    cmd.set_Resource(gvk::Stage::VS, 8, P.mesh_leaf_b.srv);
     M.constants(cmd, level, kind, row);
     cmd.set_Geometry(P.mesh_geom);
     HW.get_context(cmd.context_id)->IASetIndexBuffer(P.mesh_ib, gvk::FORMAT_R32_UINT, 0);

@@ -69,7 +69,6 @@ public:
         std::erase_if(m_items, [name](const Item& item) { return name == item.name.c_str(); });
     }
 
-    std::span<Item> items() { return m_items; }
     std::span<const Item> items() const { return m_items; }
 };
 } // namespace RowText

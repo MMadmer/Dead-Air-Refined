@@ -145,7 +145,6 @@ void CMonsterEnemyManager::update()
     if (enemy && see_enemy_now())
     {
         my_vertex_enemy_last_seen = monster->ai_location().level_vertex_id();
-        enemy_vertex_enemy_last_seen = enemy->ai_location().level_vertex_id();
 
         if (m_time_start_see_enemy == 0)
             m_time_start_see_enemy = time();
@@ -240,7 +239,6 @@ void CMonsterEnemyManager::reinit()
     danger_type = eNone;
 
     my_vertex_enemy_last_seen = monster->ai_location().level_vertex_id();
-    enemy_vertex_enemy_last_seen = u32(-1);
 
     m_time_updated = 0;
     m_time_start_see_enemy = 0;
@@ -275,7 +273,7 @@ bool CMonsterEnemyManager::enemy_see_me_now() const
         return Actor()->memory().visual().visible_right_now(monster);
     }
 
-    if (const CCustomMonster* cm = const_cast<CEntityAlive*>(enemy)->cast_custom_monster())
+    if (const CCustomMonster* cm = const_cast<CEntityAlive*>(enemy.get())->cast_custom_monster())
     {
         return cm->memory().visual().visible_right_now(monster);
     }
@@ -336,16 +334,4 @@ void CMonsterEnemyManager::script_enemy()
 void CMonsterEnemyManager::script_enemy(const CEntityAlive& enemy)
 {
     m_script_enemy = &enemy;
-}
-
-void CMonsterEnemyManager::remove_links(const IGameObject* O)
-{
-    if (enemy == O)
-        enemy = nullptr;
-
-    if (prev_enemy == O)
-        prev_enemy = nullptr;
-
-    if (m_script_enemy == O)
-        m_script_enemy = nullptr;
 }

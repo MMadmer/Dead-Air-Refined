@@ -62,11 +62,7 @@ static const float2 inv_resolution = screen_res.zw;
 
 float	get_depth_fast			(float2 tc)
 {
-#ifndef USE_MSAA
 	return gbuffer_view_z( tc, s_position.Sample( smp_nofilter, tc).z );
-#else
-	return s_position.Load( int3( tc * pos_decompression_params2.xy ,0),0 ).z;
-#endif
 }
 
 half is_sky(float depth)		{return step(depth, SKY_EPS);}
@@ -201,8 +197,9 @@ float4 get_reflection (float3 screen_pixel_pos, float3 next_screen_pixel_pos, fl
 
 	if (hit.z > 0.5)
 	{
-		// s_image = rt_SSR, the frame grabbed before water is drawn (see effects_water.s)
-		final_color.xyz = s_image.SampleLevel( smp_rtlinear, hit.xy, 0 ).xyz;
+		// s_image = rt_SSR, the frame grabbed before water is drawn (see effects_water.s): the scene's
+		// light, given to the water as the display's colour the rest of its light is in
+		final_color.xyz = da_scene_to_display( s_image.SampleLevel( smp_rtlinear, hit.xy, 0 ).xyz );
 		// screen-edge fade kept byte-for-byte from the old march: fold the lower half so
 		// only the top and the sides fade, then distance-to-centre^6 is the envmap weight
 		float2 tmp = hit.xy;

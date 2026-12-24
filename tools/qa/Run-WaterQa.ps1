@@ -13,8 +13,8 @@ param(
     [string]$Scenario = "surface",
     [string]$Save = "fogqa",
     [string]$Weather = "af3_bright_clear_4",
-    [string]$Rig = "D:\Games\Dead Air\_qa\lightdiag",
-    [string]$Out = "D:\Games\Dead Air\_work\water-rework-20260909\shots",
+    [string]$Rig = (& "$PSScriptRoot\..\place.ps1" rig),
+    [string]$Out = (& "$PSScriptRoot\..\place.ps1" runs 'water\shots'),
     [int]$Seconds = 120,
     # Console commands issued BEFORE the save loads - a pinned wind seed (`wind_seed 1833.7`), a
     # renderer knob. Whatever must already be in force at the level's first tick goes here.
@@ -79,7 +79,7 @@ foreach ($ext in ".jpg", ".tga") {
 # r__capture sequences keep their folders.
 $captures = @(Get-ChildItem $shots -Directory -Filter "capture_*" -ErrorAction SilentlyContinue)
 $captures | ForEach-Object { Copy-Item $_.FullName (Join-Path $dest $_.Name) -Recurse -Force }
-Copy-Item (Join-Path $Rig "appdata\logs\grizzly_admin.log") (Join-Path $dest "log.txt") -Force
+Copy-Item (Join-Path $Rig 'appdata\logs' (& "$PSScriptRoot\..\place.ps1" log_name)) (Join-Path $dest "log.txt") -Force
 
 Write-Output "$Name : $i frame(s), $tga lossless, $($captures.Count) capture(s) -> $dest"
 $log = Join-Path $dest "log.txt"

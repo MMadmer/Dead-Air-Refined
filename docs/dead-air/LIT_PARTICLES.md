@@ -27,7 +27,7 @@ the blend.
 - **Local lights:** every lamp that reaches the vertex and whose light the camera sees, from the world light grid
   (`LIGHT_VOLUMES.md`, section 8): the light volumes' attenuation, a torch with its beam, other spots with their cone.
   They come without their shadows.
-- Through the scene's exposure (`s_tonemap`) and the tone curve's shoulder at its white point, relative to a white
+- Through the scene's exposure (`s_tonemap`), relative to a white
   surface at the exposure's white - the light the effects were authored for - and capped at 1.5.
 
 ## 3. Rain, snow and splashes

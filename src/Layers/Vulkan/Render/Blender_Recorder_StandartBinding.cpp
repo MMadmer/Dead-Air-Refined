@@ -13,6 +13,7 @@
 #include "xrEngine/da_ice.h"
 #include "xrEngine/da_media.h"
 #include "Layers/Vulkan/Render/da_snow.h"
+#include "Layers/Vulkan/Render/da_sky.h"
 #include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
@@ -238,18 +239,38 @@ class cl_fog_params : public R_constant_setup
 };
 static cl_fog_params binder_fog_params;
 
-// fog-color
-class cl_fog_color : public R_constant_setup
+// A constant that the environment's frame says whole.
+template <auto value>
+class cl_environment final : public R_constant_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        const env::WeatherFrame& desc = env::frame().weather;
-        Fvector4 result;
-        result.set(desc.fog_color.x, desc.fog_color.y, desc.fog_color.z, 0);
-        cmd_list.set_c(C, result);
-    }
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, value(env::frame())); }
 };
-static cl_fog_color binder_fog_color;
+
+static Fvector4 of_color(const Fvector& color, float w = 0.f) { return {color.x, color.y, color.z, w}; }
+
+// The fog and the light of the sky's strongest source, the flash of a discharge among them.
+static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.FogColor()); }> binder_fog_color;
+static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.KeyLight().color); }> binder_sun0_color;
+static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.KeyLight().dir); }> binder_sun0_dir_w;
+
+// The same without the flash (da_flash.h).
+static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.weather.fog_color); }> binder_da_fog_color;
+static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.weather.sun_color); }> binder_da_sun_color;
+static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.weather.sun_dir); }> binder_da_sun_dir;
+
+// The flash: where it is and whether there is one, its colour, its share of the sky's colour, and the bent line of its
+// channel in the cloud.
+static cl_environment<[](const env::EnvironmentFrame& e)
+    { return of_color(e.lightning.direction, e.lightning.active ? 1.f : 0.f); }> binder_da_flash_dir;
+static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.color); }> binder_da_flash_color;
+static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.sky); }> binder_da_flash_sky;
+static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.deck[0]); }> binder_da_flash_a;
+static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.deck[1]); }> binder_da_flash_m;
+static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.deck[2]); }> binder_da_flash_b;
+
+// The sun over the sky's pictures (da_sky_relight.h).
+static cl_environment<[](const env::EnvironmentFrame& e) { return da_sky_sun(e.weather); }> binder_da_sky_sun;
+static cl_environment<[](const env::EnvironmentFrame& e) { return da_sky_drawn(e.weather); }> binder_da_sky_drawn;
 
 // times
 class cl_times : public R_constant_setup
@@ -338,35 +359,12 @@ class cl_inv_v : public R_constant_setup
 static cl_inv_v binder_inv_v;
 
 // D-Light0
-class cl_sun0_color : public R_constant_setup
-{
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        const env::WeatherFrame& desc = env::frame().weather;
-        Fvector4 result;
-        result.set(desc.sun_color.x, desc.sun_color.y, desc.sun_color.z, 0);
-        cmd_list.set_c(C, result);
-    }
-};
-static cl_sun0_color binder_sun0_color;
-class cl_sun0_dir_w : public R_constant_setup
-{
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        const env::WeatherFrame& desc = env::frame().weather;
-        Fvector4 result;
-        result.set(desc.sun_dir.x, desc.sun_dir.y, desc.sun_dir.z, 0);
-        cmd_list.set_c(C, result);
-    }
-};
-static cl_sun0_dir_w binder_sun0_dir_w;
 class cl_sun0_dir_e : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
         Fvector D;
-        const env::WeatherFrame& desc = env::frame().weather;
-        cmd_list.xforms.m_v.transform_dir(D, desc.sun_dir);
+        cmd_list.xforms.m_v.transform_dir(D, env::frame().KeyLight().dir);
         D.normalize();
         Fvector4 result;
         result.set(D.x, D.y, D.z, 0);
@@ -486,6 +484,7 @@ static class cl_da_wind_field_prev : public R_constant_setup
 // layer drew an overcast cycle's clouds as a black sheet over 86 % of the sky, and the deck of 0.67
 // it became left a third of a storm's sky its bright texture - a storm read as a dull grey day.
 // The weather's rain closes it (a storm's to 0.93). r__clouds_cover pins the raw value.
+constexpr float closed_deck = 0.97f;
 static float da_cloud_cover_from_weather()
 {
     const env::WeatherFrame& e = env::frame().weather;
@@ -493,7 +492,7 @@ static float da_cloud_cover_from_weather()
         return ps_r__clouds_cover;
     const float alpha = clampr(e.clouds_color.w, 0.f, 1.f);
     const float cover = 0.2f + 0.55f * alpha;
-    return clampr(cover + (0.97f - cover) * clampr(e.rain_density * 1.5f, 0.f, 1.f) * alpha, 0.f, 1.f);
+    return clampr(cover + (closed_deck - cover) * clampr(e.rain_density * 1.5f, 0.f, 1.f) * alpha, 0.f, 1.f);
 }
 
 // How far an overcast darkens the sky where the fog hides the deck (da_clouds.ps): none in fair weather, 70 % under
@@ -501,7 +500,10 @@ static float da_cloud_cover_from_weather()
 // converged to the undarkened sky stood out white against the storm's.
 float da_sky_overcast()
 {
-    const float cover = da_cloud_cover_from_weather();
+    float cover = da_cloud_cover_from_weather();
+    // (A front's deck over the eye: between the two inner places it is told at.)
+    const std::array<float, 4>& deck = env::frame().weather.front.clouds;
+    cover += (closed_deck - cover) * 0.5f * (deck[1] + deck[2]);
     const float t = clampr((cover - 0.4f) / (0.95f - 0.4f), 0.f, 1.f);
     return 0.7f * t * t * (3.f - 2.f * t);
 }
@@ -516,6 +518,29 @@ static class cl_da_cloud_params : public R_constant_setup
         cmd_list.set_c(C, cover, air.cloud_altitude, _sin(air.dir_aloft) * air.cloud_run, _cos(air.dir_aloft) * air.cloud_run);
     }
 } binder_da_cloud_params;
+
+// The deck a front of the weather brings (da_clouds.h): which of the four places along its way a point of the world is
+// at, and how far the deck is closed at each.
+static class cl_da_cloud_front : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        constexpr float step = env::FrontFrame::reach / 1.5f;
+        const Fvector2& way = env::frame().weather.front.way;
+        const Fvector& eye = Device.vCameraPosition;
+        cmd_list.set_c(C, way.x / step, way.y / step, 1.5f - (eye.x * way.x + eye.z * way.y) / step, 0.f);
+    }
+} binder_da_cloud_front;
+
+static class cl_da_cloud_front_deck : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const std::array<float, 4>& deck = env::frame().weather.front.clouds;
+        cmd_list.set_c(C, deck[0], deck[1], deck[2], deck[3]);
+    }
+} binder_da_cloud_front_deck;
+
 // Where this frame's cloud map sits: centre XZ, edge length, 1/edge (phase_cloud_map).
 extern float g_da_cloud_map_center_x;
 extern float g_da_cloud_map_center_z;
@@ -551,13 +576,12 @@ static class cl_da_hud_light : public R_constant_setup
 } binder_da_hud_light;
 
 // x = the depth-range slice the HUD is rasterized into, y = on/off (the sun self-shadow
-// switch, and never under MSAA where the depth copy does not exist), z = normal offset (m).
+// switch), z = normal offset (m).
 static class cl_da_hud_light2 : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const bool on = ps_r__hud_shadow && !RImplementation.o.msaa;
-        cmd_list.set_c(C, r2_hud_depth_limit, on ? 1.f : 0.f, ps_r__hud_shadow_normal_offset, 0.f);
+        cmd_list.set_c(C, r2_hud_depth_limit, ps_r__hud_shadow ? 1.f : 0.f, ps_r__hud_shadow_normal_offset, 0.f);
     }
 } binder_da_hud_light2;
 
@@ -576,112 +600,6 @@ static class cl_da_cloud_debug : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, float(ps_r__clouds_debug), 0.f, 0.f, 0.f); }
 } binder_da_cloud_debug;
-
-// Lightning as the clouds see it. The channel inside the deck is a bent line: A where the
-// bolt's direction meets the slab, B a few kilometres along a rolled heading, M the midpoint
-// pushed sideways by the bend. da_lightning_a/b/m: xyz = the points, w = intensity (in a).
-// da_lightning2: rgb = the flash's colour. da_lightning_fog / da_lightning_sun: what the
-// flash added to the fog and sun colours this frame, so the deck lights locally instead of
-// everywhere. da_sun_dir_real: the sun's own direction while the bolt borrows sun_dir.
-static bool da_lightning_points(Fvector& a, Fvector& m, Fvector& b)
-{
-    const env::LightningFrame& bolt = env::frame().lightning;
-    if (!bolt.active)
-        return false;
-    // The channel starts where the line of sight through the bolt enters the deck: just
-    // inside the base for a visible bolt (the glow sits on the channel's top), in the body
-    // of the slab for sheet lightning.
-    const Fvector& dir = bolt.direction;
-    const Fvector& eye = Device.vCameraPosition;
-    const env::WindFrame& air = env::frame().wind;
-    const float y = air.cloud_altitude + air.cloud_thickness * (bolt.hidden ? 0.4f : 0.12f);
-    const float t = std::min((y - eye.y) / std::max(dir.y, 0.08f), 12000.f);
-    a.set(eye.x + dir.x * t, y, eye.z + dir.z * t);
-    const float h = bolt.channel_heading;
-    const float len = bolt.channel_length;
-    const Fvector along{_sin(h), 0.f, _cos(h)};
-    const Fvector side{_cos(h), 0.f, -_sin(h)};
-    b.mad(a, along, len);
-    m.mad(a, along, len * 0.5f);
-    m.mad(side, len * bolt.channel_bend);
-    m.y += air.cloud_thickness * 0.12f;
-    return true;
-}
-
-static class cl_da_lightning_a : public R_constant_setup
-{
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        Fvector a, m, b;
-        if (da_lightning_points(a, m, b)) cmd_list.set_c(C, a.x, a.y, a.z, 1.f);
-        else cmd_list.set_c(C, 0.f, 0.f, 0.f, 0.f);
-    }
-} binder_da_lightning_a;
-
-static class cl_da_lightning_m : public R_constant_setup
-{
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        Fvector a, m, b;
-        if (da_lightning_points(a, m, b)) cmd_list.set_c(C, m.x, m.y, m.z, 0.f);
-        else cmd_list.set_c(C, 0.f, 0.f, 0.f, 0.f);
-    }
-} binder_da_lightning_m;
-
-static class cl_da_lightning_b : public R_constant_setup
-{
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        Fvector a, m, b;
-        if (da_lightning_points(a, m, b)) cmd_list.set_c(C, b.x, b.y, b.z, 0.f);
-        else cmd_list.set_c(C, 0.f, 0.f, 0.f, 0.f);
-    }
-} binder_da_lightning_b;
-
-static class cl_da_lightning2 : public R_constant_setup
-{
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        const Fvector& c = env::frame().lightning.color;
-        cmd_list.set_c(C, c.x, c.y, c.z, 0.f);
-    }
-} binder_da_lightning2;
-
-static class cl_da_lightning_fog : public R_constant_setup
-{
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        const Fvector& f = env::frame().lightning.fog_add;
-        cmd_list.set_c(C, f.x, f.y, f.z, 0.f);
-    }
-} binder_da_lightning_fog;
-
-static class cl_da_lightning_sun : public R_constant_setup
-{
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        const Fvector& f = env::frame().lightning.sun_add;
-        cmd_list.set_c(C, f.x, f.y, f.z, 0.f);
-    }
-} binder_da_lightning_sun;
-
-static class cl_da_lightning_sky : public R_constant_setup
-{
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        const Fvector& f = env::frame().lightning.sky_add;
-        cmd_list.set_c(C, f.x, f.y, f.z, 0.f);
-    }
-} binder_da_lightning_sky;
-
-static class cl_da_sun_dir_real : public R_constant_setup
-{
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        const Fvector& d = env::frame().lightning.sun_dir;
-        cmd_list.set_c(C, d.x, d.y, d.z, 0.f);
-    }
-} binder_da_sun_dir_real;
 
 static class cl_da_cloud_map : public R_constant_setup
 {
@@ -1294,16 +1212,21 @@ void CBlender_Compile::SetMapping()
     r_Constant("da_wind_field", &binder_da_wind_field);
     r_Constant("da_wind_state", &binder_da_wind_state);
     r_Constant("da_cloud_params", &binder_da_cloud_params);
+    r_Constant("da_cloud_front", &binder_da_cloud_front);
+    r_Constant("da_cloud_front_deck", &binder_da_cloud_front_deck);
     r_Constant("da_cloud_params2", &binder_da_cloud_params2);
     r_Constant("da_cloud_map", &binder_da_cloud_map);
-    r_Constant("da_lightning_a", &binder_da_lightning_a);
-    r_Constant("da_lightning_m", &binder_da_lightning_m);
-    r_Constant("da_lightning_b", &binder_da_lightning_b);
-    r_Constant("da_lightning2", &binder_da_lightning2);
-    r_Constant("da_lightning_fog", &binder_da_lightning_fog);
-    r_Constant("da_lightning_sun", &binder_da_lightning_sun);
-    r_Constant("da_lightning_sky", &binder_da_lightning_sky);
-    r_Constant("da_sun_dir_real", &binder_da_sun_dir_real);
+    r_Constant("da_fog_color", &binder_da_fog_color);
+    r_Constant("da_sun_color", &binder_da_sun_color);
+    r_Constant("da_sun_dir", &binder_da_sun_dir);
+    r_Constant("da_flash_dir", &binder_da_flash_dir);
+    r_Constant("da_flash_color", &binder_da_flash_color);
+    r_Constant("da_flash_sky", &binder_da_flash_sky);
+    r_Constant("da_flash_a", &binder_da_flash_a);
+    r_Constant("da_flash_m", &binder_da_flash_m);
+    r_Constant("da_flash_b", &binder_da_flash_b);
+    r_Constant("da_sky_sun", &binder_da_sky_sun);
+    r_Constant("da_sky_drawn", &binder_da_sky_drawn);
     r_Constant("da_cloud_debug", &binder_da_cloud_debug);
     r_Constant("da_hud_light", &binder_da_hud_light);
     r_Constant("da_hud_light2", &binder_da_hud_light2);

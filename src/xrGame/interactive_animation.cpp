@@ -12,7 +12,7 @@ namespace detail::interactive_animation
 static float depth = 0;
 }
 
-interactive_animation::interactive_animation(CPhysicsShellHolder* O, CBlend* b)
+interactive_animation::interactive_animation(CPhysicsShellHolder* O, const BlendRef& b)
     : physics_shell_animated(O, false), blend(b)
 {
 }
@@ -38,16 +38,15 @@ bool interactive_animation::update(const Fmatrix& xrorm)
     if (blend->playing && collide())
     {
         if (blend->Callback)
-            blend->Callback(blend);
-        blend->blendPower *= 0.5f;
-        blend->playing = false;
+            blend->Callback(blend.get());
+        // Whoever heard of it may have ended the motion.
+        if (blend)
+        {
+            blend->blendPower *= 0.5f;
+            blend->playing = false;
+        }
     }
-    if (!blend->playing)
-    {
-        blend = nullptr;
-        return false;
-    }
-    return true;
+    return blend && blend->playing;
 }
 
 void interactive_animation::contact_callback(bool& /**do_collide**/, SPHContact& contact)

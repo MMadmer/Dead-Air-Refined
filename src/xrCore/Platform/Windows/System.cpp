@@ -7,8 +7,11 @@
 #include <mmsystem.h>
 #include <objbase.h>
 
+#include <algorithm>
 #include <cstdlib>
+#include <cstring>
 #include <iterator>
+#include <vector>
 
 #pragma comment(lib, "winmm.lib")
 #pragma comment(lib, "ole32.lib")
@@ -63,6 +66,55 @@ std::string computer_name()
 }
 
 pcstr system_name() noexcept { return "Windows 64-bit"; }
+
+bool reads_russian() noexcept
+{
+    const LANGID language = PRIMARYLANGID(GetUserDefaultUILanguage());
+    return language == LANG_RUSSIAN || language == LANG_UKRAINIAN || language == LANG_BELARUSIAN;
+}
+
+Machine this_machine()
+{
+    Machine machine;
+
+    // The tables of SMBIOS: a head of eight bytes with their size, then structures, each a formatted part of the length it says
+    // and strings that end with two zeros. The one of type 1 is the system, its number the sixteen bytes at 8.
+    constexpr DWORD tables = 'RSMB';
+    std::vector<u8> firmware(GetSystemFirmwareTable(tables, 0, nullptr, 0));
+    if (firmware.size() > 8 && GetSystemFirmwareTable(tables, 0, firmware.data(), static_cast<DWORD>(firmware.size())) == firmware.size())
+    {
+        u32 length = 0;
+        std::memcpy(&length, firmware.data() + 4, sizeof(length));
+        const u8* at = firmware.data() + 8;
+        const u8* const end = at + std::min<size_t>(length, firmware.size() - 8);
+        while (end - at >= 4)
+        {
+            const u8 type = at[0], formatted = at[1];
+            if (formatted < 4 || formatted > end - at)
+                break;
+            if (type == 1 && formatted >= 0x19)
+            {
+                for (const u8 byte : std::span(at + 8, 16))
+                {
+                    machine.board += "0123456789abcdef"[byte >> 4];
+                    machine.board += "0123456789abcdef"[byte & 15];
+                }
+                break;
+            }
+            at += formatted;
+            while (end - at > 1 && (at[0] || at[1]))
+                ++at;
+            at += std::min<ptrdiff_t>(2, end - at);
+        }
+    }
+
+    char number[128]{};
+    DWORD size = static_cast<DWORD>(sizeof(number));
+    if (RegGetValueA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Cryptography", "MachineGuid", RRF_RT_REG_SZ, nullptr, number, &size) ==
+        ERROR_SUCCESS)
+        machine.system = number;
+    return machine;
+}
 
 std::tm local_time(const std::time_t time)
 {

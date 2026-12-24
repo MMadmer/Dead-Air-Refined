@@ -4,6 +4,7 @@
 #pragma once
 
 #include "SoundFile.h"
+#include "SoundLevels.h"
 #include "SoundRender_Source.h"
 
 #include <AL/al.h>
@@ -34,12 +35,19 @@ public:
     [[nodiscard]] bool over() const { return m_over; }
     // Seconds in the queue, the block that is heard at the moment whole.
     [[nodiscard]] double queued_seconds() const;
+    // The loudest of the next so many seconds of the sound.
+    [[nodiscard]] SoundLevel next_level(float seconds) const;
+    // The energy of the loudest block in the queue.
+    [[nodiscard]] float loudest() const;
 
 private:
+    static constexpr u32 SLICES = 5; // of a block, for its levels
+
     ALuint m_source{};
     // A ring: the queue of the source is `m_queued` of them from `m_first` on.
     std::array<ALuint, BLOCKS> m_buffers{};
     std::array<u32, BLOCKS> m_frames{};
+    std::array<std::array<SoundLevel, SLICES>, BLOCKS> m_levels{};
     u32 m_first{}, m_queued{};
 
     SoundChain m_chain;
@@ -49,6 +57,7 @@ private:
     u32 m_part{};     // of the chain
     double m_frame{}; // of the part, at its own rate
     SoundFile m_file;
+    SoundLevels m_meter;
     u32 m_file_part{};
     xr_vector<float> m_block, m_decoded;
 

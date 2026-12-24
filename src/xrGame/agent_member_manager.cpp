@@ -12,10 +12,8 @@
 #include "Common/object_broker.h"
 #include "agent_manager.h"
 #include "agent_memory_manager.h"
-#include "Explosive.h"
 #include "sound_player.h"
 #include "cover_point.h"
-#include "Grenade.h"
 #include "da_ai_comms.h" // [ai:comms] hook
 #include "da_ai_tactics.h"
 
@@ -65,34 +63,20 @@ void CAgentMemberManager::remove(CEntity* member)
 }
 
 void CAgentMemberManager::update() {}
-void CAgentMemberManager::remove_links(IGameObject* object)
+
+CMemberOrder::CMemberDeathReaction& CMemberOrder::member_death_reaction()
 {
-    MEMBER_STORAGE::iterator I = m_members.begin();
-    MEMBER_STORAGE::iterator E = m_members.end();
-    for (; I != E; ++I)
-    {
-        if ((*I)->grenade_reaction().m_grenade)
-        {
-            const CGameObject* explosive = smart_cast<const CGameObject*>((*I)->grenade_reaction().m_grenade);
-            VERIFY(explosive);
-            if (explosive->ID() == object->ID())
-                (*I)->grenade_reaction().clear();
-            else
-            {
-                CGrenade const* grenade = smart_cast<CGrenade const*>(explosive);
-                if (grenade && grenade->CurrentParentID() == object->ID())
-                    (*I)->grenade_reaction().clear();
-            }
-        }
-
-        if ((*I)->grenade_reaction().m_game_object && ((*I)->grenade_reaction().m_game_object->ID() == object->ID()))
-            (*I)->grenade_reaction().clear();
-
-        if ((*I)->member_death_reaction().m_member && ((*I)->member_death_reaction().m_member->ID() == object->ID()))
-            (*I)->member_death_reaction().clear();
-    }
+    if (m_member_death_reaction.m_member.lost())
+        m_member_death_reaction.clear();
+    return m_member_death_reaction;
 }
 
+CMemberOrder::CGrenadeReaction& CMemberOrder::grenade_reaction()
+{
+    if (m_grenade_reaction.m_game_object.lost() || m_grenade_reaction.m_thrower.lost())
+        m_grenade_reaction.clear();
+    return m_grenade_reaction;
+}
 void CAgentMemberManager::register_in_combat(const CAI_Stalker* object)
 {
 

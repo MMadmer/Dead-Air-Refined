@@ -2,6 +2,7 @@
 
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrEngine/camera/CameraRig.h"
+#include "xrEngine/ObjectRef.h"
 
 using TTime = u32;
 
@@ -10,7 +11,6 @@ using TTime = u32;
 #define COLOR_GREEN COLOR(0, 255, 0)
 #define COLOR_BLUE COLOR(0, 0, 255)
 
-class CBlend;
 
 // специальные параметры анимаций (animation spec params)
 #define ASP_MOVE_BKWD (1 << 0)
@@ -347,7 +347,6 @@ private:
 
 public:
     shared_str name;
-    CBlend* blend;
 
     struct
     {
@@ -444,7 +443,7 @@ enum EAccelValue : u8
 
 struct SMonsterHit
 {
-    IGameObject* object;
+    ObjectRef<IGameObject> object;
     Fvector position;
     TTime time;
     EHitSide side;

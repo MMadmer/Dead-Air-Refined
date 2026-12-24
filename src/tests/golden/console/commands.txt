@@ -306,7 +306,7 @@ r2_postprocess_var_x	0.	float value in range [-1.000,1.000]
 r2_postprocess_var_y	-1.	float value in range [-1.000,1.000]
 r2_postprocess_var_z	-1.	float value in range [-1.000,1.000]
 r2_reflections	0	integer value in range [0,2]
-r2_shadow_cascede_old	off	'on/off' or '1/0'
+r2_shadow_cascede_old		has no effect
 r2_shadow_cascede_zcul	off	'on/off' or '1/0'
 r2_shadow_map_size	2048	256/512/1024/1032/1536/2048/2560/3072/3584/4096/5120/6144/7168/8192/9216/10240/11264/12288/13312/14336/15360/16384
 r2_slight_fade	0.5	float value in range [0.200,1.000]
@@ -315,13 +315,13 @@ r2_soft_particles	on	'on/off' or '1/0'
 r2_soft_water	on	'on/off' or '1/0'
 r2_ssa_lod_a	64.	float value in range [16.000,96.000]
 r2_ssa_lod_b	48.	float value in range [32.000,64.000]
-r2_ssao	st_opt_high	st_opt_off/st_opt_low/st_opt_medium/st_opt_high/st_opt_ultra
-r2_ssao_blur	off	'on/off' or '1/0'
-r2_ssao_half_data	on	'on/off' or '1/0'
-r2_ssao_hbao	off	'on/off' or '1/0'
-r2_ssao_hdao	off	'on/off' or '1/0'
-r2_ssao_mode	default	disabled/default/hdao/hbao/gtao
-r2_ssao_opt_data	off	'on/off' or '1/0'
+r2_ssao	st_opt_high	has no effect
+r2_ssao_blur		has no effect
+r2_ssao_half_data		has no effect
+r2_ssao_hbao		has no effect
+r2_ssao_hdao		has no effect
+r2_ssao_mode	gtao	disabled/gtao
+r2_ssao_opt_data		has no effect
 r2_sss_blend	0.066	float value in range [0.010,1.000]
 r2_sss_enable	0	integer value in range [0,1]
 r2_sss_intensity	1.	float value in range [0.000,2.000]
@@ -372,10 +372,10 @@ r3_dynamic_wet_surfaces_far	20.	float value in range [20.000,100.000]
 r3_dynamic_wet_surfaces_near	5.	float value in range [5.000,70.000]
 r3_dynamic_wet_surfaces_sm_res	256	integer value in range [64,2048]
 r3_fog_reload		(no arguments)
-r3_gbuffer_opt	on	'on/off' or '1/0'
-r3_msaa	st_opt_off	st_opt_off/2x/4x/8x
-r3_msaa_alphatest	st_opt_off	st_opt_off/st_opt_atest_msaa_dx10_0/st_opt_atest_msaa_dx10_1
-r3_use_dx10_1	off	'on/off' or '1/0'
+r3_gbuffer_opt		has no effect
+r3_msaa	st_opt_off	has no effect
+r3_msaa_alphatest	st_opt_off	has no effect
+r3_use_dx10_1		has no effect
 r3_volumetric_smoke	on	'on/off' or '1/0'
 r3_water_refl	st_opt_high	st_opt_off/st_opt_low/st_opt_medium/st_opt_high/st_opt_ultra
 r3_water_refl_half_depth	on	'on/off' or '1/0'
@@ -385,7 +385,7 @@ r4_wireframe	off	'on/off' or '1/0'
 r__aa	?	st_aa_off/st_aa_fxaa/st_aa_smaa/st_aa_taa
 r__actor_shadow	0	integer value in range [0,1]
 r__aref_quality	128	integer value in range [64,255]
-r__async_verify		(no arguments)
+r__async_verify		has no effect
 r__autolod	1	integer value in range [0,1]
 r__autolod_min_tris	400	integer value in range [64,65535]
 r__autolod_px	2.	float value in range [0.250,32.000]
@@ -394,9 +394,9 @@ r__autolod_stats		(no arguments)
 r__bloom	0.3	float value in range [0.000,4.000]
 r__bloom_knee	0.5	float value in range [0.050,8.000]
 r__bloom_threshold	0.5	float value in range [0.000,8.000]
-r__caps	dlss=0;dlssg=0;dlssg_max=0;dlssg_next=0;fsr=1;fsrfg=0;xess=0;hags=0;lowlat=0;rt=0;rt_tier=0;vrs_tier=0;vrs_tile=0;vrs=0;sm=50;wave=0;fp16=0;acq=0;dxc=0	(no arguments)
+r__caps	dlss=0;dlssg=0;dlssg_max=0;dlssg_next=0;fsr=1;fsrfg=0;xess=0;hags=0;lowlat=0;rt=0;rt_tier=0;vrs_tier=0;vrs_tile=0;vrs=0;sm=50;wave=0;fp16=0;acq=0;dxc=0;hdr=0	(no arguments)
 r__capture		record a frame sequence: <seconds> [fps]
-r__clear_models_on_unload	1	integer value in range [0,1]
+r__clear_models_on_unload		has no effect
 r__cloud_map_dump		(no arguments)
 r__clouds_cover	-1.	float value in range [-1.000,1.000]
 r__clouds_debug	0	integer value in range [0,3]
@@ -473,6 +473,9 @@ r__grass_tint_scale	12.	float value in range [1.000,64.000]
 r__gtao_blend	0.12	float value in range [0.020,1.000]
 r__gtao_slices	3	integer value in range [1,4]
 r__gtao_temporal	1	integer value in range [0,1]
+r__hdr_output	st_hdr_off	st_hdr_off/st_hdr_hdr10/st_hdr_scrgb
+r__hdr_paper_white	0.	float value in range [0.000,500.000]
+r__hdr_peak	0.	float value in range [0.000,4000.000]
 r__hud_shadow	0	integer value in range [0,1]
 r__hud_shadow_normal_offset	0.01	float value in range [0.000,0.300]
 r__hud_shadow_slope_bias	0.003	float value in range [0.000,0.050]
