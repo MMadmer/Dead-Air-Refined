@@ -10,15 +10,16 @@
 #define DA_TONE_H
 
 #include "da_light_units.h"
+#include "shared\frame_constants.h"
 
 // The tone curve (bound in r2.cpp): x = the toned luminance that has turned white, y = the white point, z = the share of
 // the curve that runs on the luminance and keeps the hue, w = the power at which the brightest colours turn white.
-uniform float4 da_tonemap_params;
+static const float4 da_tonemap_params = da_frame.da_tonemap_params;
 
 // The grade of the toned colour (bound in r2.cpp): x = saturation, y = an extra saturation factor for green-dominant
 // colour, z = the pull of green toward olive (a share of the green channel handed to red), w = contrast around linear
 // middle grey. A zero constant leaves the colour as it is.
-uniform float4 da_grade_params;
+static const float4 da_grade_params = da_frame.da_grade_params;
 
 // The brightest light the scene's targets keep (CRenderTarget::kSceneFormat holds more): past it the display's shoulder
 // is flat whatever the display, and a stray highlight would outweigh every filter that crosses it.

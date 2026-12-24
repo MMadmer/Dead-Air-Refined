@@ -13,15 +13,17 @@
 #ifndef DA_SNOW_ICE_H
 #define DA_SNOW_ICE_H
 
+#include "shared\frame_constants.h"
+
 // x ice on standing water, y ice on running water, z snow cover on the ice, w snow depth on it (m): the
 // season's ice keys at this day (da_snow_frame().ice), all zero outside the ice months.
-uniform float4 da_snow_ice;
+static const float4 da_snow_ice = da_frame.da_snow_ice;
 // The climate's ice (docs/dead-air/WEATHER.md): x the number of holes in da_ice_holes, y standing water's ice (m),
 // z running water's (m), w how rotten the standing water's spring ice is (0..1).
-uniform float4 da_ice_state;
+static const float4 da_ice_state = da_frame.da_ice_state;
 // The holes broken into the ice, nearest the camera first (xrEngine da_ice.h, all of them): x, z, radius, kind * 1000 +
 // seed (kind 0 a hole of open water, 1 a bullet the ice stopped).
-uniform float4 da_ice_holes[96];
+#define da_ice_holes da_frame.da_ice_holes
 
 // The integer hash and fade of env::WaterMap::IceAt (env/Water.cpp).
 float da_ice_hash(int2 c)

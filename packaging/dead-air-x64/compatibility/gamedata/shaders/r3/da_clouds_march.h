@@ -16,7 +16,7 @@ Texture2D s_clouds_hist;
 
 // da_cloud_temporal: x = history blend (0 = none), y = frame index, z = history valid, w = steps.
 uniform float4 da_cloud_temporal;
-uniform float4 da_cloud_debug; // x: 3 = show the reprojection offset
+static const float4 da_cloud_debug = da_frame.da_cloud_debug; // x: 3 = show the reprojection offset
 // The previous frame's camera basis, the same layout as da_cloud_cam_*.
 uniform float4 da_cloud_prev_r;
 uniform float4 da_cloud_prev_u;

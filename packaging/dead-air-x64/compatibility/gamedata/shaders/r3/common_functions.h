@@ -5,6 +5,7 @@
 
 #include "da_tone.h"
 #include "da_velocity.h"
+#include "shared\frame_constants.h"
 
 //	contrast function
 float Contrast(float Input, float ContrastPower)
@@ -30,7 +31,7 @@ void tonemap( out float4 low, out float4 high, float3 rgb, float scale)
 
 // Foliage albedo knobs (bound in r2.cpp): .x gloss multiplier shifted by one (0 = constant
 // not bound, keep stock), .z vibrance, .w debleach strength. Used by deffer_base_aref_*.
-uniform float4 da_foliage;
+static const float4 da_foliage = da_frame.da_foliage;
 
 // Kills BRIGHT AND COLOURLESS: a bleached branch has high luminance at near-zero saturation,
 // green needles have saturation and stay untouched - unlike a flat darkening that would

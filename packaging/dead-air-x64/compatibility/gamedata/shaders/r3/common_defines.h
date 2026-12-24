@@ -2,6 +2,8 @@
 #ifndef	common_defines_h_included
 #define	common_defines_h_included
 
+#include "shared\frame_constants.h"
+
 //////////////////////////////////////////////////////////////////////////////////////////
 // Defines                                		//
 
@@ -18,7 +20,7 @@
 // Alpha-ref rides the quality presets now: the engine binds da_aref_u every frame (see
 // cl_da_aref in Blender_Recorder_StandartBinding.cpp), ladder 180/160/128/110/100 by preset.
 // Default preset keeps the historical 128/255 look exactly.
-uniform float           da_aref_u;
+static const float da_aref_u = da_frame.da_aref_u;
 #define def_aref        (da_aref_u)
 #define def_dbumph      float(0.333f)
 #define def_virtualh    float(0.05f)              // 5cm

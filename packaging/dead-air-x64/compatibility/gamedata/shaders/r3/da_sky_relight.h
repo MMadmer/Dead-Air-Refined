@@ -8,12 +8,13 @@
 // weather effect's and a night's stay as they are at any hour.
 
 #include "da_sky_model.h"
+#include "shared\frame_constants.h"
 
 Texture3D s_sky_model;
 Texture2D s_sky_fit; // a texel a picture: xy the side of the sun in it (x, z), z how it follows the model, w 1 for one that does
 
-uniform float4 da_sky_sun; // xy the side the sun stands at (x, z), z its height's layer of the model, w the second picture's share
-uniform float4 da_sky_drawn; // xy the layers of the heights the pictures were painted for, below zero for none; zw cosine and sine of the sky's rotation
+static const float4 da_sky_sun = da_frame.da_sky_sun; // xy the side the sun stands at (x, z), z its height's layer of the model, w the second picture's share
+static const float4 da_sky_drawn = da_frame.da_sky_drawn; // xy the layers of the heights the pictures were painted for, below zero for none; zw cosine and sine of the sky's rotation
 
 // The look into picture `i` for a direction of the world, and what its colour there is multiplied by.
 float3 da_sky_picture(uint i, float3 dir, out float3 light)

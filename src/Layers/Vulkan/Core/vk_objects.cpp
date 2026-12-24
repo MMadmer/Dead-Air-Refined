@@ -1603,18 +1603,10 @@ void UnorderedAccessView::Destroy()
 
 Shader::~Shader() = default;
 
-void Shader::ReleaseObjects(Device* device)
-{
-    // Pipelines built from this shader stay in the pipeline cache until the device goes: other shader objects with the
-    // same code reuse them.
-    device->pipelines.Forget(this);
-}
-
 template <class Iface, Stage S>
 void ShaderObject<Iface, S>::Destroy()
 {
     WithdrawShader(this);
-    ReleaseObjects(DeviceChild<Iface>::m_device);
     delete this;
 }
 
@@ -1625,20 +1617,40 @@ template class ShaderObject<gvk::GeometryShader, Stage::GS>;
 template class ShaderObject<gvk::PixelShader, Stage::PS>;
 template class ShaderObject<gvk::ComputeShader, Stage::CS>;
 
-Shader* Shader::From(gvk::DeviceChild* shader, Stage stage)
+bool Program::Make(const gvk::ProgramDesc& desc)
 {
-    if (!shader)
-        return nullptr;
-    switch (stage)
-    {
-    case Stage::VS: return static_cast<VertexShader*>(static_cast<gvk::VertexShader*>(shader));
-    case Stage::HS: return static_cast<HullShader*>(static_cast<gvk::HullShader*>(shader));
-    case Stage::DS: return static_cast<DomainShader*>(static_cast<gvk::DomainShader*>(shader));
-    case Stage::GS: return static_cast<GeometryShader*>(static_cast<gvk::GeometryShader*>(shader));
-    case Stage::PS: return static_cast<PixelShader*>(static_cast<gvk::PixelShader*>(shader));
-    case Stage::CS: return static_cast<ComputeShader*>(static_cast<gvk::ComputeShader*>(shader));
-    default: return nullptr;
-    }
+    if (!desc.vs)
+        return false;
+    m_desc = desc;
+    const auto hold = [](gvk::DeviceChild* shader) {
+        if (shader)
+            shader->AddRef();
+    };
+    hold(desc.vs);
+    hold(desc.ps);
+    hold(desc.gs);
+    hold(desc.hs);
+    hold(desc.ds);
+    m_stages.vs = static_cast<VertexShader*>(desc.vs);
+    m_stages.ps = static_cast<PixelShader*>(desc.ps);
+    m_stages.gs = static_cast<GeometryShader*>(desc.gs);
+    m_stages.hs = static_cast<HullShader*>(desc.hs);
+    m_stages.ds = static_cast<DomainShader*>(desc.ds);
+    return m_stages.Resolve(m_device->layouts);
+}
+
+void Program::Destroy()
+{
+    const auto release = [](gvk::DeviceChild* shader) {
+        if (shader)
+            shader->Release();
+    };
+    release(m_desc.vs);
+    release(m_desc.ps);
+    release(m_desc.gs);
+    release(m_desc.hs);
+    release(m_desc.ds);
+    delete this;
 }
 
 VkShaderStageFlagBits VkStageOf(Stage stage)

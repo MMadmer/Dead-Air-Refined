@@ -10,6 +10,7 @@
 #include "Layers/Vulkan/Backend/ConstantNames.h"
 #include "Layers/Vulkan/Backend/SlotBindings.h"
 #include "Layers/Vulkan/Backend/StateManager/EditedState.h"
+#include "Layers/Vulkan/Core/constant_sets.h"
 #include "Layers/Vulkan/Core/descriptor_sets.h"
 #include "Layers/Vulkan/Core/memory_ranges.h"
 #include "Layers/Vulkan/Core/state_words.h"
@@ -663,6 +664,55 @@ TEST(render, a_draw_reads_the_constants_set_last)
     CHECK(context.read(Stage::VS, 0) == 10 && context.read(Stage::VS, 1) == 21, "the context was cleared by another hand");
 }
 
+TEST(render, a_setup_runs_once_in_its_epoch)
+{
+    using namespace xray::render;
+    using gvk::Stage;
+    constexpr ConstantRate kFrame = ConstantRate::Frame, kView = ConstantRate::View;
+
+    // Two tables read `shared`: the first its member 3, the second that one and member 70.
+    ConstantValues shared(2048, 100), empty(64), light(64, 2);
+    CHECK(shared.member_words() == 2 && !empty.member_words() && light.member_words() == 1);
+    ConstantLayout layout;
+    ConstantValues* bound[ConstantLayout::kStages][ConstantLayout::kSlots]{};
+    bound[u32(Stage::VS)][0] = bound[u32(Stage::PS)][0] = &shared;
+    bound[u32(Stage::VS)][1] = &empty;
+    bound[u32(Stage::PS)][1] = &light;
+    const xr_vector<ConstantValues*> values = layout.build(bound);
+    ConstantCache cache;
+    cache.use(&layout, [&](u32 i) { return values[i]; });
+    // Buffer after buffer in the order of the layout: `shared`, `empty` without a word, `light`.
+    CHECK(values.size() == 3 && values[0] == &shared && values[1] == &empty && values[2] == &light);
+    const u64 first[]{1u << 3, 0, 0}, second[]{1u << 3, 1u << (70 - 64), 1u << 1};
+
+    CHECK(!cache.keeps_all(kFrame, 5, first), "nothing is filled");
+    shared.keep(kFrame, 5, 3);
+    CHECK(cache.keeps_all(kFrame, 5, first) && !cache.keeps_all(kView, 5, first), "each rate has marks of its own");
+    CHECK(!cache.keeps_all(kFrame, 5, second) && shared.keeps(kFrame, 5, 3) && !shared.keeps(kFrame, 5, 70),
+        "the other table finds what the first has filled");
+    shared.keep(kFrame, 5, 70);
+    light.keep(kFrame, 5, 1);
+    CHECK(cache.keeps_all(kFrame, 5, second));
+
+    shared.overwrite(3);
+    CHECK(!cache.keeps_all(kFrame, 5, first) && shared.keeps(kFrame, 5, 70), "a value set by hand");
+    shared.keep(kFrame, 5, 3);
+    CHECK(!cache.keeps_all(kFrame, 6, first), "another epoch");
+    shared.keep(kFrame, 6, 70);
+    CHECK(!shared.keeps(kFrame, 6, 3) && shared.keeps(kFrame, 6, 70), "the marks of the epoch before are gone");
+
+    ConstantEpoch::frame_end();
+    ConstantEpoch::frame_changed();
+    const u64 outside = ConstantEpoch::frame();
+    CHECK(outside && ConstantEpoch::frame() != outside, "nothing is settled outside of a frame");
+    ConstantEpoch::frame_begin();
+    const u64 frame = ConstantEpoch::frame();
+    CHECK(frame > outside && ConstantEpoch::frame() == frame && ConstantEpoch::next() != frame);
+    ConstantEpoch::frame_changed();
+    CHECK(ConstantEpoch::frame() > frame, "a change within the frame");
+    ConstantEpoch::frame_end();
+}
+
 TEST(render, a_constant_is_found_by_its_name)
 {
     using namespace xray::render;
@@ -771,6 +821,43 @@ TEST(render, a_stage_reads_what_its_slot_was_given_last)
             continue;
         flush();
         CHECK(!memcmp(context, wanted, sizeof(context)), "round %u", round);
+    }
+}
+
+TEST(render, a_block_is_shared_by_the_shaders_that_agree_on_it)
+{
+    using namespace gvk::impl;
+    for (u32 i = 0; i < kSharedBlockCount; ++i)
+        CHECK(SharedBlock(kSharedBlocks[i]) == i, "block %u", i);
+    CHECK(SharedBlock("$Globals") == kSharedBlockCount, "the buffer of a shader is its own");
+    CHECK(SharedBlock("") == kSharedBlockCount, "a buffer without a name is of its shader");
+
+    SharedLayouts layouts;
+    CHECK(layouts.Take(0, 11), "the first shader says how the block lies");
+    CHECK(layouts.Take(0, 11), "one that agrees shares it");
+    CHECK(!layouts.Take(0, 13), "one that does not has a block of its own");
+    CHECK(layouts.Take(1, 13), "the blocks are told apart");
+}
+
+TEST(render, offsets_given_with_the_sets_stay_within_the_device)
+{
+    using namespace gvk::impl;
+    constexpr u32 stages = u32(gvk::Stage::CS);
+    constexpr u32 slots = 14;
+    for (u32 limit = 0; limit < 100; ++limit)
+    {
+        const DynamicShares shares = ShareDynamic(limit, slots);
+        u32 sum = 0, most = 0;
+        for (u32 s = 0; s < stages; ++s)
+        {
+            sum += shares[s];
+            most = std::max<u32>(most, shares[s]);
+        }
+        const u32 room = limit > kSharedBlockCount ? limit - kSharedBlockCount : 0;
+        CHECK(sum == std::min(room, stages * slots), "limit %u: %u of %u are given", limit, sum, room);
+        CHECK(most <= slots, "limit %u: a stage has %u", limit, most);
+        CHECK(shares[stages] == std::min(limit, slots), "limit %u: a dispatch has %u", limit, shares[stages]);
+        CHECK(shares[u32(gvk::Stage::VS)] == most, "limit %u: no stage has more than the vertices", limit);
     }
 }
 

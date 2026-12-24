@@ -31,9 +31,9 @@ u32 g_da_water_collect_frame = u32(-1);
 // siblings). The distortion element (waterd*) never reaches the normal lists.
 bool da_is_water_pass(const SPass* pass)
 {
-    if (!pass || !pass->vs)
+    if (!pass || !pass->program->vs)
         return false;
-    pcstr name = pass->vs->cName.c_str();
+    pcstr name = pass->program->vs->cName.c_str();
     return name && !strncmp(name, "water", 5) && strncmp(name, "waterd", 6);
 }
 
@@ -154,9 +154,9 @@ void da_water_forward_draw(CBackend& cmd_list, ShaderElement* element, ShaderEle
     {
         ShaderElement* wanted = element;
         const Shader* shader = item.pVisual->shader._get();
-        if (element_b && shader && shader->E[0] && !shader->E[0]->passes.empty() && shader->E[0]->passes[0]->ps)
+        if (element_b && shader && shader->E[0] && !shader->E[0]->passes.empty() && shader->E[0]->passes[0]->program->ps)
         {
-            pcstr ps = shader->E[0]->passes[0]->ps->cName.c_str();
+            pcstr ps = shader->E[0]->passes[0]->program->ps->cName.c_str();
             if (ps && strstr(ps, "water_green"))
                 wanted = element_b;
         }

@@ -1,12 +1,13 @@
 #pragma hlsl 2021
 #include "common.h"
+#include "shared\frame_constants.h"
 
 // Motion vectors of the sky (docs/dead-air/VULKAN_RENDERER.md, 5.4). Written only where the
 // G-buffer holds nothing (position z == 0): the dome and the cloud deck laid over it. Both are
 // far enough that the camera's travel between two frames does not move them and only its turn
 // does, so the pixel's view direction pushed through the unjittered view-projections of both
 // frames without their translation (w = 0) is the whole vector.
-uniform float3x4 m_v2w;
+static const float3x4 m_v2w = da_view.m_v2w;
 
 float2 main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position) : SV_Target
 {

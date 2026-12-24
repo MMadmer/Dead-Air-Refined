@@ -625,6 +625,7 @@ INTERFACES = [
     ("GeometryShader", "DeviceChild", [], [], []),
     ("PixelShader", "DeviceChild", [], [], []),
     ("ComputeShader", "DeviceChild", [], [], []),
+    ("Program", "DeviceChild", [], [], []),
     ("Asynchronous", "DeviceChild", [], [], []),
     ("Query", "Asynchronous", ["ID3D11Query"], ["GetDesc"], []),
     ("CommandList", "DeviceChild", [], [], []),
@@ -633,12 +634,12 @@ INTERFACES = [
       "// passes the account of a hanging card names. A name lives as long as the program.",
       "virtual void BeginEvent(const char* name) = 0;", "virtual void EndEvent() = 0;"]),
     ("Context", "DeviceChild", ["ID3D11DeviceContext", "ID3D11DeviceContext1"],
-     ["PSSetShader", "VSSetShader", "DrawIndexed", "Draw", "Map", "Unmap",
-      "IASetInputLayout", "IASetVertexBuffers", "IASetIndexBuffer", "DrawIndexedInstanced", "GSSetShader",
+     ["DrawIndexed", "Draw", "Map", "Unmap",
+      "IASetInputLayout", "IASetVertexBuffers", "IASetIndexBuffer", "DrawIndexedInstanced",
       "IASetPrimitiveTopology", "Begin", "End", "GetData", "OMSetBlendState", "OMSetDepthStencilState", "Dispatch",
       "DispatchIndirect", "RSSetState", "RSSetViewports", "RSSetScissorRects", "CopySubresourceRegion", "CopyResource",
       "UpdateSubresource", "ClearUnorderedAccessViewUint", "ClearUnorderedAccessViewFloat", "ResolveSubresource",
-      "ExecuteCommandList", "HSSetShader", "DSSetShader", "CSSetUnorderedAccessViews", "CSSetShader", "ClearState",
+      "ExecuteCommandList", "CSSetUnorderedAccessViews", "ClearState",
       "Flush", "GetType", "FinishCommandList"],
      ["// The frame whose memory the work recorded from here on uses. It moves at a present; in a long run without one, in this",
       "// call and in the ones that upload data (WriteConstants does not move it).",
@@ -649,6 +650,9 @@ INTERFACES = [
       "// A view stays in its slot until another takes it. A draw or a dispatch that writes the resource itself reads it as null.",
       "virtual void SetShaderResources(gvk::Stage stage, UINT start, UINT num, gvk::ShaderResourceView* const* views) = 0;",
       "virtual void SetSamplers(gvk::Stage stage, UINT start, UINT num, gvk::SamplerState* const* samplers) = 0;",
+      "// The shaders of the draws that follow; null takes them away.",
+      "virtual void SetProgram(gvk::Program* program) = 0;",
+      "virtual void CSSetShader(gvk::ComputeShader* pComputeShader) = 0;",
       "// Ends the open pass and makes `desc` the attachments of the draws that follow.",
       "virtual void BeginPass(const gvk::PassDesc& desc) = 0;",
       "// Ends the open pass: its clears are carried out and its attachments unbound, so they can be read.",
@@ -664,7 +668,9 @@ INTERFACES = [
       "CreateVertexShader", "CreateGeometryShader", "CreatePixelShader", "CreateHullShader", "CreateDomainShader",
       "CreateComputeShader", "CreateBlendState", "CreateDepthStencilState", "CreateRasterizerState",
       "CreateSamplerState", "CreateQuery", "CreateDeferredContext", "CheckFormatSupport", "CheckFeatureSupport",
-      "GetDeviceRemovedReason"], []),
+      "GetDeviceRemovedReason"],
+     ["// The program holds its shaders. Refused without a vertex shader.",
+      "virtual HRESULT CreateProgram(const gvk::ProgramDesc& desc, gvk::Program** program) = 0;"]),
     ("SwapChain", "Object", ["IDXGISwapChain", "IDXGISwapChain1"],
      ["Present", "GetDesc", "ResizeBuffers", "ResizeTarget",
       "GetDesc1"],
@@ -672,9 +678,8 @@ INTERFACES = [
       "virtual HRESULT GetBuffer(UINT Buffer, gvk::Texture2D** ppSurface) = 0;"]),
 ]
 # Interfaces the renderer names in signatures without calling a method of theirs.
-OPAQUE = ["ClassLinkage", "ClassInstance", "Output"]
-SDK_INTERFACE_NAMES = {"ID3D11ClassLinkage": "ClassLinkage", "ID3D11ClassInstance": "ClassInstance",
-                       "IDXGIOutput": "Output", "IDXGISurface": "Texture2D"}
+OPAQUE = ["ClassLinkage", "Output"]
+SDK_INTERFACE_NAMES = {"ID3D11ClassLinkage": "ClassLinkage", "IDXGIOutput": "Output", "IDXGISurface": "Texture2D"}
 
 
 def interface_name(sdk_name):

@@ -3,6 +3,7 @@
 #define DA_WIND_FIELD_H
 
 #include "da_wind_core.h"
+#include "shared\frame_constants.h"
 
 // Shader-side view of the wind service. The maths lives in da_wind_core.h, which the engine
 // compiles too; this file only binds it to the constants and gives the vertex shaders their
@@ -10,14 +11,14 @@
 //
 // da_wind_field (cl_da_wind_field): xy = wrapped world-space scroll offset of the gust field
 // (accumulated downwind on the CPU), z = strength envelope 0..1.25, w = gustiness 0..1.
-uniform float4 da_wind_field;
+static const float4 da_wind_field = da_frame.da_wind_field;
 // da_wind_state (cl_da_wind_state): xy = unit heading (world XZ), z = speed in m/s at 10 m,
 // w = the wind-tick time in seconds (for consumers that animate on the service clock).
-uniform float4 da_wind_state;
+static const float4 da_wind_state = da_frame.da_wind_state;
 // da_wind_field as the previous frame drew with it (cl_da_wind_field_prev): the vegetation
 // G-buffer shaders bend a second time with it for the motion vectors. Equal to da_wind_field
 // on a history reset.
-uniform float4 da_wind_field_prev;
+static const float4 da_wind_field_prev = da_frame.da_wind_field_prev;
 
 // Vector-typed conveniences over the scalar core for the shaders that hash positions.
 float da_wf_hash(float2 i) { return da_wf_hash(i.x, i.y); }

@@ -32,6 +32,7 @@ class DomainShader;
 class GeometryShader;
 class PixelShader;
 class ComputeShader;
+class Program;
 class Asynchronous;
 class Query;
 class CommandList;
@@ -40,7 +41,6 @@ class Context;
 class Device;
 class SwapChain;
 class ClassLinkage;
-class ClassInstance;
 class Output;
 
 // A pass said outright (Context::BeginPass): its attachments, what each holds when the pass begins and whether
@@ -309,6 +309,24 @@ protected:
     ~ComputeShader() = default;
 };
 
+// The shaders of a draw, set as one: what they bind is worked out when the program is made and not at the draw.
+class Program : public DeviceChild
+{
+public:
+
+protected:
+    ~Program() = default;
+};
+
+struct ProgramDesc
+{
+    gvk::VertexShader* vs = nullptr;
+    gvk::PixelShader* ps = nullptr;
+    gvk::GeometryShader* gs = nullptr;
+    gvk::HullShader* hs = nullptr;
+    gvk::DomainShader* ds = nullptr;
+};
+
 class Asynchronous : public DeviceChild
 {
 public:
@@ -358,8 +376,8 @@ public:
     // A view stays in its slot until another takes it. A draw or a dispatch that writes the resource itself reads it as null.
     virtual void SetShaderResources(gvk::Stage stage, UINT start, UINT num, gvk::ShaderResourceView* const* views) = 0;
     virtual void SetSamplers(gvk::Stage stage, UINT start, UINT num, gvk::SamplerState* const* samplers) = 0;
-    virtual void PSSetShader(gvk::PixelShader* pPixelShader, gvk::ClassInstance* const* ppClassInstances, UINT NumClassInstances) = 0;
-    virtual void VSSetShader(gvk::VertexShader* pVertexShader, gvk::ClassInstance* const* ppClassInstances, UINT NumClassInstances) = 0;
+    // The shaders of the draws that follow; null takes them away.
+    virtual void SetProgram(gvk::Program* program) = 0;
     virtual void DrawIndexed(UINT IndexCount, UINT StartIndexLocation, INT BaseVertexLocation) = 0;
     virtual void Draw(UINT VertexCount, UINT StartVertexLocation) = 0;
     virtual HRESULT Map(gvk::Resource* pResource, UINT Subresource, gvk::Map MapType, UINT MapFlags, gvk::MappedSubresource* pMappedResource) = 0;
@@ -368,7 +386,6 @@ public:
     virtual void IASetVertexBuffers(UINT StartSlot, UINT NumBuffers, gvk::Buffer* const* ppVertexBuffers, const UINT* pStrides, const UINT* pOffsets) = 0;
     virtual void IASetIndexBuffer(gvk::Buffer* pIndexBuffer, gvk::Format Format, UINT Offset) = 0;
     virtual void DrawIndexedInstanced(UINT IndexCountPerInstance, UINT InstanceCount, UINT StartIndexLocation, INT BaseVertexLocation, UINT StartInstanceLocation) = 0;
-    virtual void GSSetShader(gvk::GeometryShader* pShader, gvk::ClassInstance* const* ppClassInstances, UINT NumClassInstances) = 0;
     virtual void IASetPrimitiveTopology(gvk::PrimitiveTopology Topology) = 0;
     virtual void Begin(gvk::Asynchronous* pAsync) = 0;
     virtual void End(gvk::Asynchronous* pAsync) = 0;
@@ -394,10 +411,8 @@ public:
     virtual void ClearView(gvk::DepthStencilView* pDepthStencilView, UINT ClearFlags, FLOAT Depth, UINT8 Stencil) = 0;
     virtual void ResolveSubresource(gvk::Resource* pDstResource, UINT DstSubresource, gvk::Resource* pSrcResource, UINT SrcSubresource, gvk::Format Format) = 0;
     virtual void ExecuteCommandList(gvk::CommandList* pCommandList, BOOL RestoreContextState) = 0;
-    virtual void HSSetShader(gvk::HullShader* pHullShader, gvk::ClassInstance* const* ppClassInstances, UINT NumClassInstances) = 0;
-    virtual void DSSetShader(gvk::DomainShader* pDomainShader, gvk::ClassInstance* const* ppClassInstances, UINT NumClassInstances) = 0;
     virtual void CSSetUnorderedAccessViews(UINT StartSlot, UINT NumUAVs, gvk::UnorderedAccessView* const* ppUnorderedAccessViews, const UINT* pUAVInitialCounts) = 0;
-    virtual void CSSetShader(gvk::ComputeShader* pComputeShader, gvk::ClassInstance* const* ppClassInstances, UINT NumClassInstances) = 0;
+    virtual void CSSetShader(gvk::ComputeShader* pComputeShader) = 0;
     virtual void ClearState() = 0;
     virtual void Flush() = 0;
     virtual gvk::DeviceContextType GetType() = 0;
@@ -427,6 +442,8 @@ public:
     virtual HRESULT CreateHullShader(const void* pShaderBytecode, SIZE_T BytecodeLength, gvk::ClassLinkage* pClassLinkage, gvk::HullShader** ppHullShader) = 0;
     virtual HRESULT CreateDomainShader(const void* pShaderBytecode, SIZE_T BytecodeLength, gvk::ClassLinkage* pClassLinkage, gvk::DomainShader** ppDomainShader) = 0;
     virtual HRESULT CreateComputeShader(const void* pShaderBytecode, SIZE_T BytecodeLength, gvk::ClassLinkage* pClassLinkage, gvk::ComputeShader** ppComputeShader) = 0;
+    // The program holds its shaders. Refused without a vertex shader.
+    virtual HRESULT CreateProgram(const gvk::ProgramDesc& desc, gvk::Program** program) = 0;
     virtual HRESULT CreateBlendState(const gvk::BlendDesc* pBlendStateDesc, gvk::BlendState** ppBlendState) = 0;
     virtual HRESULT CreateDepthStencilState(const gvk::DepthStencilDesc* pDepthStencilDesc, gvk::DepthStencilState** ppDepthStencilState) = 0;
     virtual HRESULT CreateRasterizerState(const gvk::RasterizerDesc* pRasterizerDesc, gvk::RasterizerState** ppRasterizerState) = 0;

@@ -9,8 +9,10 @@
 #ifndef DA_WET_WALLS_H
 #define DA_WET_WALLS_H
 
+#include "shared\frame_constants.h"
+
 // x = the water at the walls on (r__wet_detail 2, cl_da_wet_look).
-uniform float4 da_wet_look;
+static const float4 da_wet_look = da_frame.da_wet_look;
 
 // A direction of the ground plane from the geometric normal, in steps of a sixteenth of a turn. A coordinate along a
 // wall is a product with positions hundreds of metres long: off the axis of every bump of the normal map it was a

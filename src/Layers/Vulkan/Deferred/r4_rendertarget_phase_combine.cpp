@@ -286,7 +286,6 @@ void CRenderTarget::phase_combine()
         // RCache.set_Geometry			(g_combine_VP		);
         RCache.set_Geometry(g_combine);
 
-        RCache.set_c("m_v2w", RCache.xforms.get_inv_V());
         RCache.set_c("L_ambient", ambclr);
 
         RCache.set_c("Ldynamic_color", sunclr);
@@ -605,7 +604,6 @@ void CRenderTarget::phase_combine()
         // frame, at the frame's scale.
         const bool menu_blur = g_pGamePersistent && g_pGamePersistent->BackdropBlurAsked(Device.dwFrame);
         RCache.set_c("da_menu_blur", menu_blur ? 1.f : 0.f, 7.f * float(Device.dwRenderHeight) / 1080.f, 0.f, 0.f);
-        RCache.set_c("temp", ps_r2_temp);
         Fvector3 dof;
         g_pGamePersistent->GetCurrentDof(dof);
         RCache.set_c("dof_params", dof.x, dof.y, dof.z, ps_r2_dof_sky);

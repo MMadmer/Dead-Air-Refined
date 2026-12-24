@@ -1,6 +1,9 @@
 #pragma hlsl 2021
 Texture2D 			s_distort;
-uniform float4		screen_res;
+
+#include "shared\frame_constants.h"
+
+static const float4 screen_res = da_frame.screen_res;
 
 #define MAXCOF		7.h
 #define EPSDEPTH	0.001h

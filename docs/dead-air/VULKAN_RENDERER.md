@@ -129,13 +129,16 @@ renderers are removed. The documents of its features are in `render-features/`.
   pipeline cache it was in is neither used nor saved any more. A failure is never journalled, a pipeline is stamped
   at a context's first draw with it, and one no context drew for 48 sessions is left out of the next save; the
   release's journal `gamedata/shaders_cache_pack/r6/` is merged in once per device. QA (the meadow without
-  `pipelines.bin`): 175 pipelines built by the contexts during the load, 41 with the journal. A context looks its
-  layouts and pipelines up in small direct-mapped tables of its own (the device's caches take a lock), and a
-  description equal to the bound pipeline's - shaders, state objects and their contents - needs no lookup.
+  `pipelines.bin`): 175 pipelines built by the contexts during the load, 41 with the journal. The layout of a draw and
+  the shaders' part of its pipeline's hash come with the program (`gvk::Program`), which a pass has since it was made. A
+  context looks its pipelines up in a small direct-mapped table of its own (the device's cache takes a lock), and a
+  description equal to the bound pipeline's - program, state objects and their contents - needs no lookup.
   A rate image going away keeps the rendering (it stays attached, the combiner ignores it): a lamp's
   stencil mask and its light pass used to end and begin one twice per lamp.
-- **Bindings.** One descriptor set per shader stage, written through an update template; constant
-  buffers are dynamic uniform buffers over the frame's memory, so constants written again only move an offset. Sets with the
+- **Bindings.** One descriptor set per shader stage, written through an update template, and one for the constants of
+  the frame and of the view, which every stage reads and which stays bound from pipeline to pipeline
+  (`constant_sets.h`, `vulkan-native/SHADERS.md` section 2); constant buffers are dynamic uniform buffers over the
+  frame's memory, as many as the device has room for, so constants written again only move an offset. Sets with the
   same contents are reused across frames: a context finds them by content (`descriptor_sets.h`), and what is released
   meanwhile costs the other sets nothing. The handle of a dead view, sampler, buffer or acceleration structure is
   destroyed 62 frames after the card was done with it (`Device::DestroyLate`; its memory goes back at once), and a set
@@ -145,7 +148,7 @@ renderers are removed. The documents of its features are in `render-features/`.
   What a stage reads stays in its slots from work to work and nothing has to be let go of before it is written: a view
   whose resource the same draw or dispatch writes reads as null there, and the next work reads it again. The backend
   keeps one record of the slots of a list (`SlotBindings.h`), whoever filled them - a pass's texture list, a view set by
-  hand (`CBackend::set_Resource`), the samplers of a state object - and tells the context right before a draw or a
+  hand (`CBackend::set_Resource`), the samplers of the pass's states - and tells the context right before a draw or a
   dispatch what changed since the last one. A texture list lets go of the slots of the list before it that it does not name;
   a view set by hand stays until its slot is set again. A texture whose view changes (streaming, a slice, a season) moves
   `CTexture::view_epoch`, by which a list bound again knows to look.

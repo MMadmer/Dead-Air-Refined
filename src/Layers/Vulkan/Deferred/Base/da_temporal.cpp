@@ -219,7 +219,12 @@ Fvector4 da_pos_decompress(float fov_deg)
     return params;
 }
 
-void da_stage_scene(bool scene) { g_da_stage_scene = scene; }
+void da_stage_scene(bool scene)
+{
+    // screen_res follows the stage.
+    if (std::exchange(g_da_stage_scene, scene) != scene)
+        ConstantEpoch::frame_changed();
+}
 
 u32 da_stage_width() { return g_da_stage_scene ? Device.dwRenderWidth : Device.dwWidth; }
 

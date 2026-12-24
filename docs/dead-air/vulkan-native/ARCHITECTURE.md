@@ -104,6 +104,17 @@ The parts of the layer that are already native and proven:
 - A state-keyed pipeline cache with a persisted `VkPipelineCache`, a recorded pipeline list
   replayed at load by jobs of the background, fast-linked pipelines replaced by optimised ones.
 - Dynamic buffers out of per-context heaps, constants out of the frame's memory, uploads through a staging ring.
+- Every setup of a constant (`R_constant_setup`) states its rate: the frame's, the view's or the draw's. A buffer of a
+  context takes the frame's and the view's values once in their epoch (`ConstantEpoch`), whatever number of tables name
+  it; a value set by hand over such a constant is given back by the setup at the next table. What the frame's constants
+  are made from is settled before the frame begins, and `ConstantEpoch::frame_changed()` follows a change within it.
+- The constants of the shaders lie by that rate (SHADERS.md, 1.1): one block of the frame and one of the view for all of
+  the game's shaders, the blocks of a draw, and a shader's own uniforms for what its pass sets.
+- A pass is its plan, made when its shader is made (`SPass`): the state objects, the program (`SProgram` over
+  `gvk::Program`: the shaders of the draw with the layout of their sets and the hash their pipelines are looked up by),
+  the blocks and slots of its constants, the slots of its textures. What a shader declares is met by name there and
+  nowhere else, so the shaders of a mod bind as the game's do. `CBackend::set_Pass` compares and binds what is ready; a
+  compute pass (`SPass::compute`) goes the same way and leaves the program and the states of the draws alone.
 
 ### 5.2 Step A: the interface under its own names (done)
 
@@ -142,12 +153,13 @@ Zero change of behaviour; the proof was frame parity.
 ### 5.3 Step B: the parts that become Vulkan-shaped
 
 Each is a task of its own with a measurement before and after; none is taken on faith. The passes and the
-rate image are done (B1); the pipeline states were not taken, their premise did not hold (B2, `docs/dead-air/history/VULKAN_PROGRAM.md`).
+rate image are done (B1); whole pipeline states were not taken, their premise did not hold (B2,
+`docs/dead-air/history/VULKAN_PROGRAM.md`): what a pass fixes is its program, and the state objects stay apart.
 
 | Part | Direct3D 11 form before | Form after | Why |
 |---|---|---|---|
 | Passes | `OMSetRenderTargets` + `Clear*`, the core guesses load and store operations and queues clears | `Context::BeginPass(desc)` / `EndPass()` with the attachments, load, store and clear values said by the caller | the guess is the source of the pending-clear and hazard code; a pass said outright is a rendering begun once |
-| Pipelines | four state objects, shaders and a layout hashed at every draw | a pipeline state made once per shader pass (`gvk::PipelineState`), the cache keyed by it, the pass's formats and the topology | the per-draw hash and the state diff go |
+| Pipelines | four state objects, shaders and a layout hashed at every draw | a program made once per set of shaders (`gvk::Program`) that has the layout and the hash of its stages; the state objects, the formats and the topology are hashed over it when one of them changes | a change of the pass works out neither a layout nor what the shaders are |
 | Textures of a pass | slot by slot, diffed per draw | a binding table made once per shader pass, dynamic slots apart | fewer descriptor writes |
 | Rate image | a renderer-wide state that must be reset by hand | an attachment of the pass, like colour and depth | the fire defect of 2026-12-08 cannot recur |
 

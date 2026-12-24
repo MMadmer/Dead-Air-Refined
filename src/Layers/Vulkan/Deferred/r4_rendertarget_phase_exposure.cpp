@@ -71,11 +71,7 @@ void CRenderTarget::phase_exposure()
 
     auto* context = HW.get_context(RCache.context_id);
     const auto dispatch = [&](u32 element, const ref_rt& first, const ref_rt& second, u32 groups, const auto& constants) {
-        SPass& pass = *s_da_exposure->E[element]->passes[0];
-        RCache.set_States(pass.state);
-        RCache.set_CS(pass.cs);
-        RCache.set_Constants(pass.constants);
-        RCache.set_Textures(pass.T);
+        RCache.set_Element(s_da_exposure->E[element]);
         constants();
         gvk::UnorderedAccessView* targets[2] = {first->pUAView, second ? second->pUAView : nullptr};
         const UINT counts[2] = {~0u, ~0u};

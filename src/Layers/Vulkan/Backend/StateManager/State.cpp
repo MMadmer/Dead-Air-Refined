@@ -38,7 +38,7 @@ CRenderState* CRenderState::Create(SimulatorStates& state_code)
     return pState;
 }
 
-HRESULT CRenderState::Apply(CBackend& cmd_list)
+void CRenderState::Apply(CBackend& cmd_list)
 {
     VERIFY(m_pRasterizerState);
     cmd_list.StateManager.SetRasterizerState(m_pRasterizerState);
@@ -50,10 +50,13 @@ HRESULT CRenderState::Apply(CBackend& cmd_list)
     cmd_list.StateManager.SetBlendState(m_pBlendState);
     cmd_list.StateManager.SetAlphaRef(m_uiAlphaRef);
 
-    for (u32 stage = 0; stage < u32(gvk::Stage::Count); ++stage)
-        cmd_list.set_Samplers(gvk::Stage(stage), m_samplers[stage]);
+    for (const gvk::Stage stage : {gvk::Stage::VS, gvk::Stage::PS, gvk::Stage::GS, gvk::Stage::HS, gvk::Stage::DS})
+        cmd_list.set_Samplers(stage, m_samplers[u32(stage)]);
+}
 
-    return S_OK;
+void CRenderState::ApplyCompute(CBackend& cmd_list)
+{
+    cmd_list.set_Samplers(gvk::Stage::CS, m_samplers[u32(gvk::Stage::CS)]);
 }
 
 void CRenderState::Release()

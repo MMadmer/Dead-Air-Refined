@@ -60,6 +60,15 @@ void CResourceManager::_DeleteState(const SState* state)
     Msg("! ERROR: Failed to find compiled stateblock");
 }
 
+void CResourceManager::_DeleteProgram(const SProgram* program)
+{
+    if (0 == (program->dwFlags & xr_resource_flagged::RF_REGISTERED))
+        return;
+    if (v_programs.remove(program))
+        return;
+    Msg("! ERROR: Failed to find compiled program");
+}
+
 void CResourceManager::_DeletePass(const SPass* P)
 {
     if (0 == (P->dwFlags & xr_resource_flagged::RF_REGISTERED))
@@ -89,6 +98,7 @@ R_constant_table* CResourceManager::_CreateConstantTable(R_constant_table& C)
 
     static u32 last_id{};
     R_constant_table* table = v_constant_tables.emplace_back(xr_new<R_constant_table>(C));
+    table->collect_setups();
     table->id = ++last_id;
     table->dwFlags |= xr_resource_flagged::RF_REGISTERED;
 

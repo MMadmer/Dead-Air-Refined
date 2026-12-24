@@ -4,6 +4,7 @@
 add_library(xrVulkanCore STATIC)
 
 target_sources(xrVulkanCore PRIVATE
+    constant_sets.h
     descriptor_sets.h
     gvk.h
     gvk_format.h

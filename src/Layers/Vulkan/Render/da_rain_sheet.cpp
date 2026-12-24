@@ -392,12 +392,7 @@ void da_rain_sheet_run(CBackend& cmd)
     ctx->UpdateSubresource(s.args.buf, 0, &abox, args, 0, 0);
     ctx->UpdateSubresource(s.buckets.buf, 0, &bbox, buckets, 0, 0);
 
-    SPass& S = *s.compute->E[0]->passes[0];
-    cmd.set_States(S.state);
-    cmd.set_CS(S.cs);
-    cmd.set_Constants(S.constants);
-    if (S.T)
-        cmd.set_Textures(S.T);
+    cmd.set_Shader(s.compute);
     cmd.set_c("da_rs_eye", eye.x, eye.y, eye.z, R);
     cmd.set_c("da_rs_first", float(amount.first[0]), float(amount.first[1]), float(amount.first[2]), float(amount.first[3]));
     for (u32 c = 0; c < fallClasses; ++c)

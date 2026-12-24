@@ -1542,8 +1542,12 @@ void da_snow_frame_publish()
 
 void da_snow_frame_prepare(CBackend& cmd_list)
 {
-    // A frame the camera update did not reach publishes here (a no-op otherwise).
-    da_snow_frame_publish();
+    // A frame the camera update did not reach publishes here.
+    if (g.publish_frame != Device.dwFrame)
+    {
+        da_snow_frame_publish();
+        ConstantEpoch::frame_changed();
+    }
     if (!g.depth_on || !g.frame)
         return;
     const SSnowFrame& fr = *g.frame;

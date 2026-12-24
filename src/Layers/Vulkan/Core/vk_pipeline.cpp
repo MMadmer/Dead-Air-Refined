@@ -303,9 +303,27 @@ u64 SignatureHash(const Shader* producer)
 }
 } // namespace
 
+bool GraphicsStages::Resolve(LayoutCache& layouts)
+{
+    const Shader* const shaders[] = {vs, hs, ds, gs, ps};
+    const SetLayout* sets[kGraphicsStages]{};
+    hash = 0x9a7e11u;
+    for (const Shader* s : shaders)
+    {
+        if (s)
+            sets[u32(s->stage)] = s->setLayout;
+        hash = HashCombine(hash, s ? s->hash : 0);
+    }
+    layout = layouts.Graphics(sets);
+    if (!layout)
+        return false;
+    hash = HashCombine(hash, layout->hash);
+    return true;
+}
+
 bool GraphicsPipelineDesc::operator==(const GraphicsPipelineDesc& o) const
 {
-    return vs == o.vs && hs == o.hs && ds == o.ds && gs == o.gs && ps == o.ps && inputLayout == o.inputLayout &&
+    return hash == o.hash && inputLayout == o.inputLayout &&
         !std::memcmp(vbStrides, o.vbStrides, sizeof(vbStrides)) && blend == o.blend && raster == o.raster &&
         sampleMask == o.sampleMask && topologyClass == o.topologyClass && patchPoints == o.patchPoints &&
         numRTVs == o.numRTVs && !std::memcmp(rtvFormats, o.rtvFormats, sizeof(rtvFormats)) &&
@@ -315,23 +333,14 @@ bool GraphicsPipelineDesc::operator==(const GraphicsPipelineDesc& o) const
 
 u64 GraphicsPipelineDesc::Content() const
 {
-    u64 h = 0x5c0e7u;
-    const Shader* shaders[5] = {vs, hs, ds, gs, ps};
-    for (const Shader* s : shaders)
-        h = HashCombine(h, s ? s->hash : 0);
-    h = HashCombine(h, inputLayout ? inputLayout->hash : 0);
+    u64 h = HashCombine(0x5c0e7u, inputLayout ? inputLayout->hash : 0);
     h = HashCombine(h, blend ? blend->hash : 0);
     return HashCombine(h, raster ? raster->hash : 0);
 }
 
 u64 GraphicsPipelineDesc::Hash() const
 {
-    // Content only: shader objects created again from the same code reuse the pipeline.
-    u64 h = 0x9a7e11u;
-    const Shader* shaders[5] = {vs, hs, ds, gs, ps};
-    for (const Shader* s : shaders)
-        h = HashCombine(h, s ? s->hash : 0);
-    h = HashCombine(h, inputLayout ? inputLayout->hash : 0);
+    u64 h = HashCombine(hash, inputLayout ? inputLayout->hash : 0);
     h = HashCombine(h, blend ? blend->hash : 0);
     h = HashCombine(h, raster ? raster->hash : 0);
     const u32 fields[] = {sampleMask, u32(topologyClass), patchPoints, numRTVs, u32(depthFormat), u32(stencilFormat),
@@ -497,12 +506,7 @@ void PipelineCache::Save()
             static_cast<unsigned long long>(size >> 10), m_count.load(), double(m_compileNs.load()) / 1e6);
 }
 
-void PipelineCache::Forget(Shader*)
-{
-    // Pipelines are keyed by content: nothing refers to the shader object.
-}
-
-VkPipeline PipelineCache::Graphics(const GraphicsPipelineDesc& desc, u64 hash, const PipelineLayout* layout)
+VkPipeline PipelineCache::Graphics(const GraphicsPipelineDesc& desc, u64 hash)
 {
     const bool prewarm = OnPrewarmThread();
     {
@@ -533,11 +537,11 @@ VkPipeline PipelineCache::Graphics(const GraphicsPipelineDesc& desc, u64 hash, c
     bool linked = false;
     if (m_device->caps.pipelineLibrary)
     {
-        pipeline = LinkGraphics(desc, hash, layout);
+        pipeline = LinkGraphics(desc, hash);
         linked = pipeline != VK_NULL_HANDLE;
     }
     if (!pipeline)
-        pipeline = CreateGraphics(desc, layout);
+        pipeline = CreateGraphics(desc);
     const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count();
     m_compileNs.fetch_add(u64(ns), std::memory_order_relaxed);
     m_device->Count(Device::StatPipelines);
@@ -579,7 +583,7 @@ VkPipeline PipelineCache::Graphics(const GraphicsPipelineDesc& desc, u64 hash, c
     return pipeline;
 }
 
-VkPipeline PipelineCache::CreateGraphics(const GraphicsPipelineDesc& d, const PipelineLayout* layout)
+VkPipeline PipelineCache::CreateGraphics(const GraphicsPipelineDesc& d)
 {
     Device* dev = m_device;
     StageSet stages(dev);
@@ -659,7 +663,7 @@ VkPipeline PipelineCache::CreateGraphics(const GraphicsPipelineDesc& d, const Pi
     info.pDepthStencilState = &ds;
     info.pColorBlendState = &cb;
     info.pDynamicState = &dynamic;
-    info.layout = layout->layout;
+    info.layout = d.layout->layout;
     VkPipeline pipeline = VK_NULL_HANDLE;
     const VkResult result = g_vk.vkCreateGraphicsPipelines(dev->vk, Handle(), 1, &info, nullptr, &pipeline);
     if (result != VK_SUCCESS)
@@ -689,7 +693,7 @@ VkPipeline PipelineCache::Library(ByHash<VkPipeline>& map, u64 key,
     return it->second;
 }
 
-VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash, const PipelineLayout* layout)
+VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash)
 {
     Device* dev = m_device;
     const VkPipelineCreateFlags libraryFlags = VK_PIPELINE_CREATE_LIBRARY_BIT_KHR |
@@ -752,7 +756,7 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash, 
             if (s && !stages.Add(const_cast<Shader*>(s), ProducerOf(d, s)))
                 return VK_NULL_HANDLE;
         }
-        const PipelineLayout* partial = PartialLayout(layout, true);
+        const PipelineLayout* partial = PartialLayout(d.layout, true);
         VkPipelineTessellationStateCreateInfo tess{VK_STRUCTURE_TYPE_PIPELINE_TESSELLATION_STATE_CREATE_INFO};
         tess.patchControlPoints = (std::max)(1u, d.patchPoints);
         VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
@@ -800,7 +804,7 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash, 
         StageSet stages(dev);
         if (d.ps && !stages.Add(d.ps, fragmentProducer))
             return VK_NULL_HANDLE;
-        const PipelineLayout* partial = PartialLayout(layout, false);
+        const PipelineLayout* partial = PartialLayout(d.layout, false);
         VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
         ms.rasterizationSamples = dev->eds3Samples ? VK_SAMPLE_COUNT_1_BIT : VkSampleCountFlagBits((std::max)(1u, d.samples));
         ms.sampleShadingEnable = d.ps && d.ps->iface.sampleShading && dev->shaderFeatures.sampleRate ? VK_TRUE : VK_FALSE;
@@ -892,7 +896,7 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash, 
     link.pLibraries = libraries;
     VkGraphicsPipelineCreateInfo info{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &link};
     info.flags = d.shadingRate ? VK_PIPELINE_CREATE_RENDERING_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR : 0;
-    info.layout = layout->layout;
+    info.layout = d.layout->layout;
     VkPipeline pipeline = VK_NULL_HANDLE;
     if (g_vk.vkCreateGraphicsPipelines(dev->vk, Handle(), 1, &info, nullptr, &pipeline) != VK_SUCCESS)
         return VK_NULL_HANDLE;
@@ -902,7 +906,7 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash, 
         std::lock_guard lock(m_optimizer->lock);
         if (!m_optimizer->stop)
         {
-            m_optimizer->links.push_back({hash, {vertexInput, preRaster, fragment, output}, layout, d.shadingRate});
+            m_optimizer->links.push_back({hash, {vertexInput, preRaster, fragment, output}, d.layout, d.shadingRate});
             SendLink();
         }
     }
@@ -992,7 +996,7 @@ const PipelineLayout* PipelineCache::PartialLayout(const PipelineLayout* full, b
     const SetLayout* sets[kGraphicsStages]{};
     for (u32 i = 0; i < kGraphicsStages; ++i)
     {
-        const bool fragmentSet = i == SetOf(Stage::PS);
+        const bool fragmentSet = i == u32(Stage::PS);
         if (fragmentSet != !preRaster)
             continue;
         sets[i] = full->sets[i];

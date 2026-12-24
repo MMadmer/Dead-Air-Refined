@@ -17,11 +17,33 @@ public:
     void forget() { m_cache.forget(); }
     ICF void flush(gvk::Context& context) { m_cache.flush(context); }
 
+    // run(C) for every constant of the table in use whose setup has to give it the value of the epoch: a buffer is filled
+    // once in an epoch, whatever tables name it.
+    template <typename Run>
+    ICF void fill(const R_constant_table& table, ConstantRate rate, u64 epoch, Run&& run)
+    {
+        const R_constant_table::Setups& setups = table.get_setups(rate);
+        if (m_cache.keeps_all(rate, epoch, setups.members.data()))
+            return;
+        for (R_constant* C : setups.constants)
+        {
+            bool kept = true;
+            each_stage(*C, [&](ConstantValues& values, R_constant_load& L) { kept &= values.keeps(rate, epoch, L.member); });
+            if (kept)
+                continue;
+            run(C);
+            each_stage(*C, [&](ConstantValues& values, R_constant_load& L) { values.keep(rate, epoch, L.member); });
+        }
+    }
+
     // fp, non-array versions
     template <typename... Args>
     ICF void set(R_constant* C, const Args&... args)
     {
-        each_stage(*C, [&](ConstantValues& values, R_constant_load& L) { CConstantBuffer::set(values, C, L, args...); });
+        each_stage(*C, [&](ConstantValues& values, R_constant_load& L) {
+            values.overwrite(L.member);
+            CConstantBuffer::set(values, C, L, args...);
+        });
     }
 
     // scalars, non-array versions
@@ -36,7 +58,10 @@ public:
     template <typename... Args>
     ICF void seta(R_constant* C, u32 e, const Args&... args)
     {
-        each_stage(*C, [&](ConstantValues& values, R_constant_load& L) { CConstantBuffer::seta(values, C, L, e, args...); });
+        each_stage(*C, [&](ConstantValues& values, R_constant_load& L) {
+            values.overwrite(L.member);
+            CConstantBuffer::seta(values, C, L, e, args...);
+        });
     }
 
     // scalars, array versions
@@ -55,8 +80,10 @@ public:
                 return;
             *data = nullptr;
             if (C->destination & destination)
-                m_cache.change(stage, C->destination >> shift & 0xF,
-                    [&](ConstantValues& values) { *data = values.access(L.index, DataSize); });
+                m_cache.change(stage, C->destination >> shift & 0xF, [&](ConstantValues& values) {
+                    values.overwrite(L.member);
+                    *data = values.access(L.index, DataSize);
+                });
         };
         access(ppPData, RC_dest_pixel, gvk::Stage::PS, RC_dest_pixel_cb_index_shift, C->ps);
         access(ppVData, RC_dest_vertex, gvk::Stage::VS, RC_dest_vertex_cb_index_shift, C->vs);
@@ -68,17 +95,9 @@ private:
     template <typename Fn>
     ICF void each_stage(R_constant& C, Fn&& fn)
     {
-        const u32 destination = C.destination;
-        const auto apply = [&](u32 bit, gvk::Stage stage, u32 shift, R_constant_load& L) {
-            if (destination & bit)
-                m_cache.change(stage, destination >> shift & 0xF, [&](ConstantValues& values) { fn(values, L); });
-        };
-        apply(RC_dest_pixel, gvk::Stage::PS, RC_dest_pixel_cb_index_shift, C.ps);
-        apply(RC_dest_vertex, gvk::Stage::VS, RC_dest_vertex_cb_index_shift, C.vs);
-        apply(RC_dest_geometry, gvk::Stage::GS, RC_dest_geometry_cb_index_shift, C.gs);
-        apply(RC_dest_hull, gvk::Stage::HS, RC_dest_hull_cb_index_shift, C.hs);
-        apply(RC_dest_domain, gvk::Stage::DS, RC_dest_domain_cb_index_shift, C.ds);
-        apply(RC_dest_compute, gvk::Stage::CS, RC_dest_compute_cb_index_shift, C.cs);
+        C.each_place([&](gvk::Stage stage, u32 slot, R_constant_load& L) {
+            m_cache.change(stage, slot, [&](ConstantValues& values) { fn(values, L); });
+        });
     }
 };
 } // namespace xray::render

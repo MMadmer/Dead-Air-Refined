@@ -8,8 +8,10 @@
 #ifndef DA_OUTPUT_H
 #define DA_OUTPUT_H
 
+#include "shared\frame_constants.h"
+
 // Bound in r2.cpp: x = 1 with an HDR output, y = the paper white and z = the brightest light in nits, w = 1 for scRGB.
-uniform float4 da_output;
+static const float4 da_output = da_frame.da_output;
 
 #define DA_DISPLAY_GAMMA 2.2f
 

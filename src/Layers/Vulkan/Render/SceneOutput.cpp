@@ -14,7 +14,7 @@ constexpr pcstr kEntry = "da_display_main";
 
 bool g_stage = false;
 
-class SceneOutSetup : public R_constant_setup
+class SceneOutSetup : public R_draw_setup
 {
 public:
     explicit SceneOutSetup(bool light) : m_light(light ? 1.f : 0.f) {}

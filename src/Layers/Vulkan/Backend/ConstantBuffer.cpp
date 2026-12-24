@@ -36,7 +36,7 @@ ConstantValues& CConstantBuffer::CreateValues(u32 contextId)
 {
     // -cb_nocache tells wrong values from a change that was taken for none: every value set is written again.
     static const bool compare = !strstr(Core.Params, "-cb_nocache");
-    m_values[contextId] = xr_new<ConstantValues>(m_uiBufferSize, compare);
+    m_values[contextId] = xr_new<ConstantValues>(m_uiBufferSize, Members(), compare);
     return *m_values[contextId];
 }
 

@@ -29,9 +29,32 @@ Two facts read differently on purpose, and the render code takes them as they ar
   `parseConstants` treats BOOL and INT alike (4 bytes, set with an integer).
 - **`min16float` reads as `float`** with `RelaxedPrecision`; the layout is a float's in both.
 
+### 1.1 Where a constant lies
+
+The render code binds every constant by its name, in whichever buffer the reflection finds it. The game's shaders put
+them where their rate is:
+
+| Rate | Buffer | Set by |
+|---|---|---|
+| frame | `da_frame` (`shared\frame_constants.h`) | setups of the frame's rate, once an epoch in a context |
+| view | `da_view` (the same file) | the view and the projection of the context, setups of the view's rate |
+| pass | the shader's own uniforms (`$Globals`), `dynamic_light` | the pass, by hand |
+| draw | `dynamic_transforms`, `shader_params`, the arrays of instances | the draw |
+
+- `da_frame` and `da_view` have one layout in every shader, so they are one buffer of a context each: a pass that reads
+  a member nobody has read this epoch adds it, every other pass finds it there. A member no code reads costs nothing.
+- A header gives a member the name shaders know: `static const float4 da_fog = da_frame.da_fog;`, for an array or a
+  matrix `#define da_ice_holes da_frame.da_ice_holes`.
+- A new constant of the frame that several shaders read is a member of the block, a name in the header it belongs to and
+  a setup (`R_frame_setup`) under that name. One that a single shader reads stays a uniform of the shader.
+- A value a pass sets by hand is no member. The combine pass is the exception (`L_ambient`, `fog_color`): the setups give
+  the members back at the next table.
+- A mod's shader declares what it reads as a uniform or in a buffer of its own, under any of these names, and gets it.
+
 ## 2. Registers and bindings
 
-One descriptor set per stage; inside it a binding range per register class (`gvk_shader.h`):
+One descriptor set per stage and one more that all the stages of a draw share; inside a stage's set a binding range per
+register class (`gvk_shader.h`):
 
 | Class | Base | Registers |
 |---|---|---|
@@ -60,6 +83,22 @@ is the one the Direct3D compiler gives the resource under the engine's arguments
 The descriptor set of space 0 in a module is 0 as compiled; the renderer patches it to the stage's set when it
 creates the module (`Resource::setWord`). `bindingWord` and `Signature::locationWord` give the word of the literal
 for such patches.
+
+The sets of a graphics pipeline layout (`vk_layer.h`, `constant_sets.h`), seven at most:
+
+| Set | Holds |
+|---|---|
+| 0 | the shared blocks: `da_view` at 0, `da_frame` at 1 |
+| 1 to 5 | what the vertex, pixel, geometry, hull and domain shader binds; sets of absent stages past the last one are left out |
+| 6 | the bindless arrays, for a pixel shader that reads them |
+
+- Every graphics layout begins with the same set 0, so it stays bound from pipeline to pipeline and is bound again only
+  when a block moves. A block is told by its name and by its layout: the first shader that names it says how it lies,
+  and a shader with another layout of it (a mod's copy of the header) has it in the set of its stage.
+- The shared blocks and as many buffers of the stages as the device allows
+  (`maxDescriptorSetUniformBuffersDynamic`, 8 at least, `ShareDynamic`) take their offsets as the set is bound. The
+  others of a stage, the last by register, have the offset in the descriptor: a new range is a new set.
+- A dispatch has the set of its shader at 0, with all its buffers, and the bindless arrays at 1.
 
 **How the compile gets there** (`gvk_shader_compile.cpp`, `spirv::AssignRegisters` in `gvk_spirv_reflect.cpp`). DXC's
 own choice for a resource without a register follows no class order (`-fvk-auto-shift-bindings` gives `$Globals`

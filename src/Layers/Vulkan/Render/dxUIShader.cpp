@@ -8,11 +8,12 @@ namespace
 // The vertex shaders of the interface that put a corner where it is given and nowhere else.
 bool keeps_corners(const SPass& pass)
 {
-    if ((pass.gs && pass.gs->sh) || (pass.hs && pass.hs->sh) || (pass.ds && pass.ds->sh) || !pass.vs || !pass.vs->source)
+    const SProgram& program = *pass.program;
+    if ((program.gs && program.gs->sh) || program.tessellated || !program.vs || !program.vs->source)
         return false;
     for (const pcstr name : {"stub_notransform_t", "stub_notransform_t_m2", "stub_notransform_t_m4", "hud_crosshair",
              "xms_ui_shape"})
-        if (!xr_strcmp(pass.vs->source, name))
+        if (!xr_strcmp(program.vs->source, name))
             return true;
     return false;
 }

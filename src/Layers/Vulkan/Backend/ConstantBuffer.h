@@ -25,6 +25,9 @@ public:
 
     bool Similar(const CConstantBuffer& other) const;
 
+    // The top-level members: what R_constant_load::member counts.
+    u32 Members() const { return u32(m_MembersList.size()); }
+
     // Only the thread that records the context asks for its values.
     ConstantValues& Values(u32 contextId)
     {

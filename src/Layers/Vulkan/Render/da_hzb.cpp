@@ -180,15 +180,11 @@ bool build(CBackend& cmd, Pyramid& p, pcstr cs)
         xr_sprintf(name, "r2" DELIMITER "%s", cs);
         p.shader.create(&blender, name);
     }
-    SPass& pass = *p.shader->E[0]->passes[0];
     const u32 gx = (u32(p.lv[0].z) + 63) / 64, gy = (u32(p.lv[0].w) + 63) / 64;
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     const UINT initial[2] = {~0u, ~0u};
     gvk::UnorderedAccessView* none[2]{};
-    cmd.set_States(pass.state);
-    cmd.set_CS(pass.cs);
-    cmd.set_Constants(pass.constants);
-    cmd.set_Textures(pass.T);
+    cmd.set_Shader(p.shader);
     cmd.set_c("da_hzb_spd", float(p.levels), float(gx * gy), float(p.w), float(p.h));
     for (u32 k = 0; k < kLevels; ++k)
         cmd.set_ca("da_hzb_spd_lv", k, p.lv[k]);

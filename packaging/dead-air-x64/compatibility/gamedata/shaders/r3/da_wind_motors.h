@@ -3,6 +3,7 @@
 #define DA_WIND_MOTORS_H
 
 #include "da_wind_local.h"
+#include "shared\frame_constants.h"
 
 // What bends the plants besides the wind of the weather, per instance root.
 //  * The sources of a place - blasts, anomalies, rotors, fans -, any number of them, from the field round the camera
@@ -13,20 +14,20 @@
 // Rows: pos = (world xyz, radius-or-length),
 //       par = (signed amplitude, 0 | dir.x, width | dir.z, kind: 0 press / 1+slope line).
 // da_wm_info.x = number of live rows: the loop costs nothing while nobody is near.
-uniform float4x4 da_wm_pos0;
-uniform float4x4 da_wm_pos1;
-uniform float4x4 da_wm_par0;
-uniform float4x4 da_wm_par1;
-uniform float4 da_wm_info;
+#define da_wm_pos0 da_frame.da_wm_pos0
+#define da_wm_pos1 da_frame.da_wm_pos1
+#define da_wm_par0 da_frame.da_wm_par0
+#define da_wm_par1 da_frame.da_wm_par1
+static const float4 da_wm_info = da_frame.da_wm_info;
 // The same rows as the previous frame drew with them, for the motion vectors (the vegetation
 // G-buffer shaders bend a second time with the previous wind). da_wm_info_prev: x = the
 // previous frame's live motor count, y = 1 while motion vectors are rendered - the second
 // evaluation is skipped otherwise.
-uniform float4x4 da_wm_pos0_prev;
-uniform float4x4 da_wm_pos1_prev;
-uniform float4x4 da_wm_par0_prev;
-uniform float4x4 da_wm_par1_prev;
-uniform float4 da_wm_info_prev;
+#define da_wm_pos0_prev da_frame.da_wm_pos0_prev
+#define da_wm_pos1_prev da_frame.da_wm_pos1_prev
+#define da_wm_par0_prev da_frame.da_wm_par0_prev
+#define da_wm_par1_prev da_frame.da_wm_par1_prev
+static const float4 da_wm_info_prev = da_frame.da_wm_info_prev;
 
 bool da_wind_prev_on() { return da_wm_info_prev.y > 0.5f; }
 
