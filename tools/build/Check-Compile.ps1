@@ -22,18 +22,12 @@ param(
     [ValidateSet("Release", "Debug", "Dev")][string]$Configuration = "Dev",
     [int]$MaxUsers = 60,
     [int]$Jobs = 3,
-    [switch]$Analyze,
-    [switch]$Final
+    [switch]$Analyze
 )
-
-# While many trees are worked on at once, compilers wait for the end of a lane's work. (These lines, -Final and the first of
-# $branches go away with the lanes.)
-$closed = Join-Path $PSScriptRoot "..\..\..\checks.closed"
-if (Test-Path -LiteralPath $closed) { Get-Content -LiteralPath $closed; exit 77 }
 
 $ErrorActionPreference = "Stop"
 # What a change is held against: the first of these there is that is not the branch at work itself.
-$branches = "engine-overhaul", "origin/main", "main"
+$branches = "origin/main", "main"
 # The compiler names what it includes in the console's code page, and ninja knows those notes by their bytes: a tree is configured and
 # built under one code page. (chcp, because a program without a console has none to set until it starts another.)
 chcp.com 65001 | Out-Null
