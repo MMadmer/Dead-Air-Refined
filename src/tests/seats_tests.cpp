@@ -196,6 +196,34 @@ exit_pos = 0, 0, 0
     }
 }
 
+TEST(seats, a_weapon_is_put_away_where_nobody_allows_it)
+{
+    std::string text = R"([test_silent]
+[test_armed]
+allow_weapon = on
+)";
+    IReader reader(text.data(), text.size());
+    const CInifile ini(&reader);
+
+    SeatDef turret;
+    turret.read(ini, "test_silent");
+    CHECK(!turret.allow_weapon && !turret.shows_hands());
+
+    // A car says that the hands are before his eyes, and that is no leave to carry a weapon in them.
+    SeatDef car;
+    car.hands_in_view = true;
+    car.read(ini, "test_silent");
+    CHECK(!car.allow_weapon && car.shows_hands());
+
+    for (const bool in_view : {false, true})
+    {
+        SeatDef armed;
+        armed.hands_in_view = in_view;
+        armed.read(ini, "test_armed");
+        CHECK(armed.allow_weapon && armed.shows_hands());
+    }
+}
+
 TEST(seats, def_reads_what_the_hands_hold)
 {
     std::string text = R"([test_driver]
