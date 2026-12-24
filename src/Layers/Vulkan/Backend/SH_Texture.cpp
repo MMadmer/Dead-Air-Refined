@@ -445,7 +445,7 @@ bool CTexture::LoadAhead(Assets::Priority priority)
     return false;
 }
 
-void CTexture::stream_ask(u32 top) const
+void CTexture::stream_ask(u32 top, Assets::Priority priority) const
 {
     u32 asked = m_askedTop.load(std::memory_order_relaxed);
     do
@@ -453,7 +453,7 @@ void CTexture::stream_ask(u32 top) const
         if (top <= asked)
             return;
     } while (!m_askedTop.compare_exchange_weak(asked, top, std::memory_order_relaxed));
-    da_texture_stream_ask(const_cast<CTexture*>(this));
+    da_texture_stream_ask(const_cast<CTexture*>(this), priority);
 }
 
 void CTexture::stream_floor(u32 top) const
@@ -842,6 +842,7 @@ void CTexture::Unload()
 #endif // DEBUG
 
     flags.bLoaded = FALSE;
+    da_texture_stream_unloaded();
     m_askedTop.store(0, std::memory_order_relaxed);
     if (m_stream.load(std::memory_order_relaxed) || m_tail || m_filePending.load(std::memory_order_relaxed))
     {

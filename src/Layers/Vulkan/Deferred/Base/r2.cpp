@@ -921,6 +921,12 @@ IRenderVisual* CRender::model_CreateParticles(LPCSTR name)
 }
 void CRender::models_Prefetch() { Models->Prefetch(); }
 void CRender::models_Clear(bool b_complete) { Models->ClearPool(b_complete); }
+void CRender::OnAssetsChanged()
+{
+    CRenderBase::OnAssetsChanged();
+    if (Models)
+        Models->ForgetNames();
+}
 // A level piece's visuals name the piece's own tables (r2_loader.cpp checks every id before they load).
 ref_shader CRender::getShader(int id)
 {
