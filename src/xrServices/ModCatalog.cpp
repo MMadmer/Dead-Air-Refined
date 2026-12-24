@@ -379,7 +379,7 @@ Net::Fetch fetch_from_mirrors(Net::Client& client, std::string_view name, size_t
     for (const xr_string& mirror : mirrors())
     {
         last = Net::FetchText(client, {.url = std::string(mirror).append(name)}, limit, body, error, service().stop.get_token());
-        if (last != Net::Fetch::Failed)
+        if (last == Net::Fetch::Ok || last == Net::Fetch::NotFound)
             return last;
     }
     return last;
@@ -743,7 +743,7 @@ void run_reviews(Net::Client& client, const xr_string& id)
     reviews->id = id;
     std::string body, error;
     const Net::Fetch fetched = fetch_from_mirrors(client, "reviews/" + id + ".txt", SmallFileLimit, body, error);
-    if (fetched == Net::Fetch::Failed)
+    if (fetched != Net::Fetch::Ok && fetched != Net::Fetch::NotFound)
     {
         reviews->status = Status::Failed;
         reviews->error = error;

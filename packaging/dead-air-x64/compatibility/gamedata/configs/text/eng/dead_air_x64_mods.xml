@@ -235,7 +235,7 @@
         <text>A newer game version is required to update</text>
     </string>
     <string id="st_mods_status_refused">
-        <text>The Mod Browser refused this release: %s</text>
+        <text>The Mod Browser refused this release. %s</text>
     </string>
     <string id="st_mods_status_check_failed">
         <text>Update check failed</text>
@@ -256,7 +256,43 @@
         <text>Version %s will be installed at the next game start</text>
     </string>
     <string id="st_mods_status_failed">
-        <text>Download failed: %s</text>
+        <text>Download failed. %s</text>
+    </string>
+    <string id="st_mods_fail_network">
+        <text>No connection to the server. Check the internet connection and try again.</text>
+    </string>
+    <string id="st_mods_fail_server">
+        <text>The server does not provide this release now. Try again later.</text>
+    </string>
+    <string id="st_mods_fail_space">
+        <text>Not enough free disk space. Free some up and try again.</text>
+    </string>
+    <string id="st_mods_fail_disk">
+        <text>The game folder cannot be written to. Check access to it and try again.</text>
+    </string>
+    <string id="st_mods_fail_damaged">
+        <text>The release is damaged. Try again later or wait for a new version.</text>
+    </string>
+    <string id="st_mods_fail_rules">
+        <text>Wait for a new version from the author.</text>
+    </string>
+    <string id="st_mods_fail_unlisted">
+        <text>The browser does not offer the mod. See its author's page.</text>
+    </string>
+    <string id="st_mods_fail_moved">
+        <text>The mod has a new address. Remove it and install it from the browser again.</text>
+    </string>
+    <string id="st_mods_fail_flagged">
+        <text>Antivirus engines flagged its files. Wait for a new version.</text>
+    </string>
+    <string id="st_mods_fail_present">
+        <text>It is already installed or being installed.</text>
+    </string>
+    <string id="st_mods_fail_taken">
+        <text>Another mod with the same id is installed. Remove it first.</text>
+    </string>
+    <string id="st_mods_fail_unexpected">
+        <text>An unexpected error occurred. Try again or send a bug report.</text>
     </string>
     <string id="st_mods_status_removal">
         <text>Will be removed at the next game start</text>
@@ -376,7 +412,7 @@
         <text>Version %s, about %s to download. The mod is installed at the next game start.</text>
     </string>
     <string id="st_mods_install_refused">
-        <text>The mod cannot be installed: %s</text>
+        <text>The mod cannot be installed. %s</text>
     </string>
     <string id="st_mods_update_caption">
         <text>Update %s?</text>

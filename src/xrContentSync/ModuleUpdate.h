@@ -45,9 +45,20 @@ public:
     // installed module do: it is the caller's to keep. Nothing is estimated when it was cancelled.
     std::uint64_t Estimate(const std::stop_token& cancel);
 
+    // How far it came; `error` says in words why no further.
+    enum class Result
+    {
+        Done,
+        Network, // the connection brings nothing
+        Server,  // the server answers, and not with the release
+        Disk,
+        Damaged, // a file is not what the index says, however often it is fetched
+        Cancelled
+    };
+
     // Hashes the installed module, links what the release still wants into the payload folder, which
     // is there and empty, and chooses the ways of the rest. `progress` counts the bytes hashed.
-    bool Prepare(UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error);
+    Result Prepare(UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error);
 
     std::size_t Reused() const { return m_reused; }
     std::uint64_t DownloadBytes() const { return m_files.DownloadBytes(); }
@@ -57,14 +68,14 @@ public:
     std::uint64_t SpaceNeeded() const { return m_writeBytes + DownloadBytes(); }
 
     // Fetches and writes the rest of the payload.
-    bool Build(UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error);
+    Result Build(UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error);
 
 private:
     std::filesystem::path Installed(const File& file) const;
     void Want(const File& file);
     bool HashInstalled(UpdateFiles::Progress progress, const std::stop_token& cancel);
     bool Link(const std::filesystem::path& source, const std::string& path);
-    bool Write(std::size_t index, std::string& error);
+    Result Write(std::size_t index, std::string& error);
 
     Release m_release;
     std::filesystem::path m_installed;

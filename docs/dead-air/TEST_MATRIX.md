@@ -232,7 +232,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `script_method` | Which calls of a script class's virtual functions end in the C++ class's own: what ScriptMethod says of a class, and that what it says is what a call through the scripts does; and which function such a call finds. | unit | 8 | - |
 | `script_method_bench` | the times of `script_method` | bench | 1 | - |
 | `seats` | Seats: how a section says one, where a person gets out, how a wheel and a pedal follow a key, and how a gunner turns a mounted weapon and fires it. | unit | 16 | - |
-| `services` | What the services make of the files a release publishes. The files come from outside: whatever they hold, nothing of them reaches a path or a package that the author did not name. | unit | 4 | - |
+| `services` | What the services make of the files a release publishes, and what they tell the player of a failure. The files come from outside: whatever they hold, nothing of them reaches a path or a package that the author did not name. | unit | 5 | - |
 | `shaders` | The permutations of the renderer's shaders (gvk_shader_permutation.h, gvk_shader_options.h): what a shader is known by in the caches, the pack a release brings and the list of what goes into it. | unit | 12 | - |
 | `smart_cover` | The description of a smart cover is a table of a script, a mod's among them: what is wrong in it is named in the log and left out, and the rest of the cover stands. | unit | 2 | - |
 | `solver` | The solver of rigid bodies (src/xrPhysics/Solver, docs/dead-air/ENGINE_ARCHITECTURE.md, section 5), without the game's objects: bodies over a ground of triangles. | unit | 30 | - |
@@ -254,7 +254,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `trigger_bench` | the times of `trigger` | bench | 1 | - |
 | `ui` | The texts of the interface (xrUICore/Lines) with the engine's fonts: where they break and where their letters stand on screens of different sizes. Up to 1440 lines a font is the picture of its letters, above that their outlines. The drawing list of the interface (Render/ui_draw_list.h) and the texts it shows: runs join only where the picture stays the same, a text is read in its encoding, a key has its sign. | unit | 10 | - |
 | `ui_bench` | the times of `ui` | bench | 1 | - |
-| `updates` | What an update is made of: the bytes of a release kept between two starts of the game, the pack that says the cheapest way to a file, the patch between two builds of a program, and the journal that makes an update one step. | unit | 23 | - |
+| `updates` | What an update is made of: the bytes of a release kept between two starts of the game, the pack that says the cheapest way to a file, the patch between two builds of a program, and the journal that makes an update one step. | unit | 24 | - |
 | `upgrades` | The upgrades of items as the configs describe them: what an item can have, in which order, and what is said of a config that is wrong. The golden is what the upgrade manager of version 1.7.0 made of the configs Dead Air itself shipped. | golden, gamedata | 3 | `upgrades/original.txt` |
 | `vehicles` | Vehicles: what a section makes of one, what the pedals mean, and how the engine and the gearbox answer them. How a vehicle goes over the ground by them is a matter of the physics suite. | unit | 7 | - |
 | `video` | The texels of a video's frame (xrEngine/VideoTexels.h): each is made of the samples over it, and nothing past the picture is written or read. | unit | 3 | - |

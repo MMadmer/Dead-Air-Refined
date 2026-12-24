@@ -1,13 +1,19 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// What the services make of the files a release publishes. The files come from outside: whatever they hold, nothing of them
-// reaches a path or a package that the author did not name.
+// What the services make of the files a release publishes, and what they tell the player of a failure. The files come from outside:
+// whatever they hold, nothing of them reaches a path or a package that the author did not name.
 
 #include "xrCore/xrCore.h"
 #include "xrServices/ModRelease.h"
+#include "xrServices/ModUpdateService.h"
 
 #include "rule_cases.h"
+
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <set>
 
 namespace
 {
@@ -34,6 +40,25 @@ bool index_read(std::string_view records, xr_string& error)
 xr_string file(std::string_view numbers, std::string_view path)
 {
     return "file " + xr_string(Digest) + " " + xr_string(numbers) + " " + xr_string(path) + "\n";
+}
+
+// Every kind of failure up to `last` has a string of its own in both languages.
+template <class Failure>
+void check_advice(pcstr (*advice)(Failure), Failure last, pcstr table)
+{
+    for (pcstr language : {"eng", "rus"})
+    {
+        std::ifstream file(std::filesystem::path(GRIZZLY_TESTS_FOLDER) / "../../packaging/dead-air-x64/compatibility/gamedata/configs/text" /
+            language / table, std::ios::binary);
+        const std::string text{std::istreambuf_iterator<char>(file), {}};
+        std::set<std::string> ids;
+        for (int kind = 1; kind <= static_cast<int>(last); ++kind)
+        {
+            const std::string id = advice(static_cast<Failure>(kind));
+            CHECK(!id.empty() && ids.insert(id).second, "%s: kind %d", table, kind);
+            CHECK(text.find("<string id=\"" + id + "\">") != std::string::npos, "%s/%s: %s", language, table, id.c_str());
+        }
+    }
 }
 } // namespace
 
@@ -87,4 +112,9 @@ TEST(services, a_path_of_a_release_is_a_plain_one)
     xr_string why;
     for (const Net::Json& row : tests::rule_cases("catalog_paths"))
         CHECK(ModRelease::CatalogPathAllowed(row.Text("path"), why) == row.Bool("allowed"), "%s", row.Text("path").c_str());
+}
+
+TEST(services, a_failure_tells_the_player_what_to_do)
+{
+    check_advice(ModUpdateService::Advice, ModUpdateService::Failure::Unexpected, "dead_air_x64_mods.xml");
 }

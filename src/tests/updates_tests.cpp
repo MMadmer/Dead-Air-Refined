@@ -11,6 +11,7 @@
 #include "xrContentSync/ContentPaths.h"
 #include "xrContentSync/ContentResolver.h"
 #include "xrContentSync/ImagePatch.h"
+#include "xrContentSync/ModuleUpdate.h"
 #include "xrContentSync/RangeStore.h"
 #include "xrContentSync/UpdateFiles.h"
 #include "xrContentSync/UpdateJournal.h"
@@ -691,6 +692,37 @@ TEST(updates, the_files_of_the_game_are_beside_the_bundles)
 
     // A game of the player's own has no such list.
     CHECK(ContentManifest::AddGameFile(tests::scratch_path() / "updates" / "no-such-list.txt", manifest, error) && manifest.bundles.size() == 2);
+}
+
+// Nothing is fetched here: the installed module has every file of the release, one of them under another path.
+TEST(updates, a_module_says_what_stopped_it)
+{
+    using Result = ModuleUpdate::Result;
+    const std::filesystem::path root = tests::scratch_path() / "updates" / "module";
+    std::filesystem::remove_all(root);
+    const std::string manifest = "[module]", texture = made_bytes(2000);
+    put(root / "installed" / "mod.ltx", manifest);
+    put(root / "installed" / "old" / "a.dds", texture);
+    std::filesystem::create_directories(root / "payload");
+    put(root / "taken", "a file where the folder should be");
+    const auto update = [&](const char* payload) {
+        ModuleUpdate::Release release;
+        for (const auto& [path, bytes] : {std::pair{"mod.ltx", &manifest}, std::pair{"gamedata/textures/a.dds", &texture}})
+            release.files.push_back({.path = path, .sha256 = hash_of(*bytes), .size = bytes->size()});
+        return ModuleUpdate(std::move(release), root / "installed", root / payload, root / "fetched");
+    };
+    std::atomic<std::uint64_t> done{}, total{};
+    std::string error;
+
+    ModuleUpdate whole = update("payload");
+    CHECK(whole.Prepare({done, total}, {}, error) == Result::Done && whole.Reused() == 2 && !whole.DownloadBytes(), "%s", error.c_str());
+    CHECK(whole.Build({done, total}, {}, error) == Result::Done && error.empty());
+    CHECK(content_of(root / "payload" / "gamedata" / "textures" / "a.dds") == texture);
+
+    CHECK(update("taken").Prepare({done, total}, {}, error) == Result::Disk && !error.empty());
+    std::stop_source closed;
+    closed.request_stop();
+    CHECK(update("payload").Prepare({done, total}, closed.get_token(), error) == Result::Cancelled);
 }
 
 TEST(updates, a_file_of_the_game_is_put_where_there_is_none)

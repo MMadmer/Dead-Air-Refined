@@ -1509,10 +1509,7 @@ public:
     CCC_XmsInstall(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
     void Execute(LPCSTR args) override
     {
-        xr_string error;
-        if (!ModUpdateService::StartInstall(args, error))
-            Msg("! [catalog] %s cannot be installed: %s", args, error.c_str());
-        else
+        if (ModUpdateService::StartInstall(args) == ModUpdateService::Failure::None)
             Msg("* [catalog] installation of %s requested - progress in xms_update_status, applied on the next start", args);
     }
     void Info(TInfo& I) override { xr_strcpy(I, "install a module the mod catalog lists (next start)"); }

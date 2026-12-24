@@ -332,7 +332,7 @@ bool UpdateFiles::Avoid(Outcome outcome, const RangeStore* failed)
     return false;
 }
 
-bool UpdateFiles::Fetch(std::span<File> files, Progress progress, const std::stop_token& cancel, std::string& error)
+Outcome UpdateFiles::Fetch(std::span<File> files, Progress progress, const std::stop_token& cancel, std::string& error)
 {
     while (true)
     {
@@ -340,16 +340,16 @@ bool UpdateFiles::Fetch(std::span<File> files, Progress progress, const std::sto
         const bool again = std::exchange(m_again, false);
         const Outcome outcome = again ? Outcome::Refused : Load(Needs(files), progress.done, cancel, failed, error);
         if (outcome == Outcome::Done)
-            return true;
+            return outcome;
         const std::uint64_t before = Missing(files);
         if (!again && !Avoid(outcome, failed))
-            return false;
+            return outcome;
         Choose(files, cancel);
         progress.total.fetch_add(Missing(files) - before, std::memory_order_acq_rel);
     }
 }
 
-bool UpdateFiles::FetchAgain(File& file, bool archive, Progress progress, const std::stop_token& cancel, std::string& error)
+Outcome UpdateFiles::FetchAgain(File& file, bool archive, Progress progress, const std::stop_token& cancel, std::string& error)
 {
     for (const Need& need : Needs(file))
         need.store->Forget(need.range);
@@ -365,7 +365,7 @@ bool UpdateFiles::FetchAgain(File& file, bool archive, Progress progress, const 
     return Fetch({&file, 1}, progress, cancel, error);
 }
 
-bool UpdateFiles::FetchWhole(RangeStore& archive, std::atomic<std::uint64_t>& done, const std::stop_token& cancel,
+Outcome UpdateFiles::FetchWhole(RangeStore& archive, std::atomic<std::uint64_t>& done, const std::stop_token& cancel,
     std::string& error)
 {
     while (true)
@@ -373,7 +373,7 @@ bool UpdateFiles::FetchWhole(RangeStore& archive, std::atomic<std::uint64_t>& do
         RangeStore* failed = nullptr;
         const Outcome outcome = Load({{&archive, {0, archive.Size()}}}, done, cancel, failed, error);
         if (outcome != Outcome::NoRanges || !m_ranged)
-            return outcome == Outcome::Done;
+            return outcome;
         m_ranged = false;
     }
 }

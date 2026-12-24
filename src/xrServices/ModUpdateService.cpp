@@ -52,6 +52,7 @@ void ModUpdateService::SetAnyGameVersion(bool on)
 
 namespace
 {
+using ModUpdateService::Failure;
 using ModUpdateService::ModuleStatus;
 using ModUpdateService::State;
 
@@ -179,12 +180,22 @@ void mod_set_status(size_t index, const Change& change)
             change(status);
 }
 
-void mod_set_state(size_t index, State state, xr_string message = {})
+// What stopped a step: its kind for the player, the words for the log.
+struct ModReason
+{
+    Failure failure{Failure::None};
+    xr_string text;
+
+    explicit operator bool() const { return failure != Failure::None; }
+};
+
+void mod_set_state(size_t index, State state, ModReason reason = {})
 {
     mod_set_status(index, [&](ModuleStatus& status)
     {
         status.state = state;
-        status.message = std::move(message);
+        status.failure = reason.failure;
+        status.message = std::move(reason.text);
     });
 }
 
@@ -230,31 +241,34 @@ std::string mod_tagged_asset_url(const xr_string& repository, const xr_string& t
 }
 
 // a small text asset, whole, into memory
-Net::Fetch mod_fetch_text(Net::Client& client, std::string url, size_t limit, std::string& body, xr_string& error)
+Net::Fetch mod_fetch_text(Net::Client& client, std::string url, size_t limit, std::string& body, ModReason& reason)
 {
-    std::string reason;
-    const Net::Fetch fetched = Net::FetchText(client, {.url = std::move(url)}, limit, body, reason, mod_service().stop.get_token());
-    if (fetched == Net::Fetch::Failed)
-        error = reason;
+    std::string error;
+    const Net::Fetch fetched = Net::FetchText(client, {.url = std::move(url)}, limit, body, error, mod_service().stop.get_token());
+    if (fetched == Net::Fetch::Refused || fetched == Net::Fetch::Failed)
+        reason = {fetched == Net::Fetch::Refused ? Failure::Server : Failure::Network, xr_string(error)};
     return fetched;
 }
 
 Net::Fetch mod_fetch_descriptor(Net::Client& client, const XMS::Module& module, ModRelease::Descriptor& descriptor,
-    xr_string& error, std::string* text = nullptr)
+    ModReason& reason, std::string* text = nullptr)
 {
     std::string body;
     const Net::Fetch fetched = mod_fetch_text(client, mod_asset_url(module.update_github, module.id + ".update.ltx"),
-        ModRelease::MaximumDescriptorBytes, body, error);
+        ModRelease::MaximumDescriptorBytes, body, reason);
     if (fetched != Net::Fetch::Ok)
         return fetched;
     if (text)
         *text = body;
-    if (!ModRelease::ParseDescriptor(body, descriptor, error))
-        return Net::Fetch::Failed;
+    if (!ModRelease::ParseDescriptor(body, descriptor, reason.text))
+    {
+        reason.failure = Failure::Damaged;
+        return Net::Fetch::Refused;
+    }
     if (descriptor.id != module.id)
     {
-        error = "descriptor belongs to another module";
-        return Net::Fetch::Failed;
+        reason = {Failure::Damaged, "descriptor belongs to another module"};
+        return Net::Fetch::Refused;
     }
     return Net::Fetch::Ok;
 }
@@ -262,7 +276,7 @@ Net::Fetch mod_fetch_descriptor(Net::Client& client, const XMS::Module& module, 
 // The index the descriptor names: the one the check already fetched when it is still the same
 // file, a fresh download otherwise.
 std::shared_ptr<const ModRelease::FileIndex> mod_fetch_index(Net::Client& client, size_t moduleIndex,
-    const XMS::Module& module, const ModRelease::Descriptor& descriptor, xr_string& error)
+    const XMS::Module& module, const ModRelease::Descriptor& descriptor, ModReason& reason)
 {
     ModKnownIndex scratch;
     ModKnownIndex& known = moduleIndex == ModInstallSlot ? scratch : mod_service().indexes[moduleIndex];
@@ -271,21 +285,24 @@ std::shared_ptr<const ModRelease::FileIndex> mod_fetch_index(Net::Client& client
 
     std::string body;
     if (mod_fetch_text(client, mod_asset_url(module.update_github, descriptor.index.name),
-            static_cast<size_t>(descriptor.index.size), body, error) != Net::Fetch::Ok)
+            static_cast<size_t>(descriptor.index.size), body, reason) != Net::Fetch::Ok)
     {
-        if (error.empty())
-            error = "release has no file index";
+        if (!reason)
+            reason = {Failure::Damaged, "release has no file index"};
         return nullptr;
     }
     if (body.size() != descriptor.index.size || Net::HashText(body.data(), body.size()) != std::string_view(descriptor.index.sha256))
     {
-        error = "file index does not match the descriptor";
+        reason = {Failure::Damaged, "file index does not match the descriptor"};
         return nullptr;
     }
 
     auto index = std::make_shared<ModRelease::FileIndex>();
-    if (!ModRelease::ParseFileIndex(body, descriptor, *index, error))
+    if (!ModRelease::ParseFileIndex(body, descriptor, *index, reason.text))
+    {
+        reason.failure = Failure::Damaged;
         return nullptr;
+    }
     known.sha256 = descriptor.index.sha256;
     known.index = index;
     return index;
@@ -548,12 +565,12 @@ bool mod_reissued(Net::Client& client, size_t moduleIndex, const XMS::Module& mo
         return !known->same;
     }
 
-    xr_string error;
-    const auto files = mod_fetch_index(client, moduleIndex, module, descriptor, error);
+    ModReason reason;
+    const auto files = mod_fetch_index(client, moduleIndex, module, descriptor, reason);
     if (!files)
     {
         Msg("* [mods] %s: the release of the installed version could not be compared - %s", module.id.c_str(),
-            error.c_str());
+            reason.text.c_str());
         return false;
     }
     mod_set_state(moduleIndex, State::Preparing);
@@ -597,8 +614,8 @@ void mod_run_estimate(Net::Client& client, const ModOffer& offer)
     }
     const XMS::Module& module = XMS::Modules()[offer.module];
     const xr_string stamp = mod_manifest_stamp(module);
-    xr_string error;
-    const auto files = mod_fetch_index(client, offer.module, module, offer.descriptor, error);
+    ModReason reason;
+    const auto files = mod_fetch_index(client, offer.module, module, offer.descriptor, reason);
     if (!files)
         return;
     ModuleUpdate work(mod_module_release(module, offer.descriptor, *files), std::filesystem::path(module.root.c_str()), {},
@@ -639,6 +656,7 @@ bool mod_evaluate(size_t index, const xr_string& installedVersion, const ModRele
 
     mod_set_status(index, [&](ModuleStatus& status)
     {
+        status.failure = Failure::None;
         status.message.clear();
         status.version = newer ? descriptor.version : xr_string();
         status.reissue = reissue;
@@ -656,25 +674,27 @@ bool mod_evaluate(size_t index, const xr_string& installedVersion, const ModRele
 bool mod_is_catalog(const XMS::Module& module) { return XMS::Catalog::IsCatalogModule(module); }
 
 // The catalog's word on a release of a catalog module: listed under this repository, not revoked,
-// not below the lowest listed version, signed by the author key the catalog names. Empty = taken.
-xr_string mod_catalog_refusal(const XMS::Module& module, std::string_view text, const ModRelease::Descriptor& descriptor)
+// not below the lowest listed version, signed by the author key the catalog names. Without a reason it is taken.
+ModReason mod_catalog_refusal(const XMS::Module& module, std::string_view text, const ModRelease::Descriptor& descriptor)
 {
     const std::shared_ptr<const XMS::Catalog::Index> index = XMS::Catalog::Current();
     const XMS::Catalog::Listing* listing = index ? index->Find(module.id) : nullptr;
     // the catalog checks no release of a withdrawn module, so none is taken
     if (!listing && XMS::Catalog::Withdrawn(module))
-        return ModWithdrawnByAuthor;
+        return {Failure::Unlisted, ModWithdrawnByAuthor};
+    if (!index)
+        return {Failure::Network, "the mod catalog has not been loaded yet"};
     if (!listing)
-        return index ? "the mod catalog no longer lists this module" : "the mod catalog has not been loaded yet";
+        return {Failure::Unlisted, "the mod catalog no longer lists this module"};
     if (0 != xr_stricmp(listing->github.c_str(), module.update_github.c_str()))
-        return "the catalog names another repository for this module";
+        return {Failure::Moved, "the catalog names another repository for this module"};
     if (const XMS::Catalog::Revocation* revoked = index->Revoked(module.id, descriptor.version, listing->key.id))
-        return "withdrawn from the mod catalog: " + (revoked->reason.empty() ? xr_string("no reason given") : revoked->reason);
+        return {Failure::Unlisted, "withdrawn from the mod catalog: " + (revoked->reason.empty() ? xr_string("no reason given") : revoked->reason)};
     if (ModRelease::ParseVersion(descriptor.version) < ModRelease::ParseVersion(listing->minVersion))
-        return "below the lowest version the catalog lists (" + listing->minVersion + ")";
+        return {Failure::Rules, "below the lowest version the catalog lists (" + listing->minVersion + ")"};
     xr_string error;
     if (!XMS::Catalog::VerifySigned(text, listing->key, error))
-        return "not signed by the author's key the catalog names (" + error + ")";
+        return {Failure::Rules, "not signed by the author's key the catalog names (" + error + ")"};
     return {};
 }
 
@@ -700,18 +720,30 @@ void mod_log_disclaimer()
         "them: the safety measures of the mod catalog are taken, but there is no absolute guarantee.");
 }
 
+Failure mod_failure(ModuleUpdate::Result stopped)
+{
+    switch (stopped)
+    {
+    case ModuleUpdate::Result::Network: return Failure::Network;
+    case ModuleUpdate::Result::Server: return Failure::Server;
+    case ModuleUpdate::Result::Disk: return Failure::Disk;
+    case ModuleUpdate::Result::Damaged: return Failure::Damaged;
+    case ModuleUpdate::Result::Done:
+    case ModuleUpdate::Result::Cancelled: break; // the game closes: nobody is told
+    }
+    return Failure::None;
+}
+
+// False with Failure::Rules when it is the catalog that does not take the release.
 bool mod_stage(size_t moduleIndex, const XMS::Module& module,
-    const ModRelease::Descriptor& descriptor, const ModRelease::FileIndex& index, xr_string& error, bool catalog,
-    bool install, bool& refused)
+    const ModRelease::Descriptor& descriptor, const ModRelease::FileIndex& index, ModReason& reason, bool catalog, bool install)
 {
     ModService& service = mod_service();
-    refused = false;
     if (catalog)
     {
-        error = mod_catalog_index_refusal(descriptor, index);
-        if (!error.empty())
+        if (xr_string refusal = mod_catalog_index_refusal(descriptor, index); !refusal.empty())
         {
-            refused = true;
+            reason = {Failure::Rules, std::move(refusal)};
             return false;
         }
     }
@@ -723,7 +755,7 @@ bool mod_stage(size_t moduleIndex, const XMS::Module& module,
     std::filesystem::create_directories(payload, fileError);
     if (fileError)
     {
-        error = "could not create the staging folder";
+        reason = {Failure::Disk, "could not create the staging folder"};
         return false;
     }
 
@@ -735,16 +767,16 @@ bool mod_stage(size_t moduleIndex, const XMS::Module& module,
 
     ModuleUpdate work(mod_module_release(module, descriptor, index), std::filesystem::path(module.root.c_str()), payload, cache);
     const UpdateFiles::Progress progress{service.progressDone, service.progressTotal};
-    std::string reason;
-    if (!work.Prepare(progress, service.stop.get_token(), reason))
+    std::string error;
+    if (const ModuleUpdate::Result made = work.Prepare(progress, service.stop.get_token(), error); made != ModuleUpdate::Result::Done)
     {
-        error = reason.c_str();
+        reason = {mod_failure(made), xr_string(error)};
         return false;
     }
 
     if (std::filesystem::space(staging, fileError).available < work.SpaceNeeded())
     {
-        error = "not enough free disk space";
+        reason = {Failure::Space, "not enough free disk space"};
         return false;
     }
 
@@ -753,9 +785,9 @@ bool mod_stage(size_t moduleIndex, const XMS::Module& module,
     service.progressDone.store(0, std::memory_order_release);
     service.progressTotal.store(work.DownloadBytes(), std::memory_order_release);
     mod_set_state(moduleIndex, State::Downloading);
-    if (!work.Build(progress, service.stop.get_token(), reason))
+    if (const ModuleUpdate::Result made = work.Build(progress, service.stop.get_token(), error); made != ModuleUpdate::Result::Done)
     {
-        error = reason.c_str();
+        reason = {mod_failure(made), xr_string(error)};
         return false;
     }
 
@@ -763,7 +795,7 @@ bool mod_stage(size_t moduleIndex, const XMS::Module& module,
     if (!ModRelease::ReadManifestIdentity(payload / L"mod.ltx", id, version) || id != module.id ||
         ModRelease::ParseVersion(version) != ModRelease::ParseVersion(descriptor.version))
     {
-        error = "release does not hold the module and version its descriptor names";
+        reason = {Failure::Damaged, "release does not hold the module and version its descriptor names"};
         return false;
     }
     // every byte is the author's now; what they are is the catalog's question (MOD_CATALOG 8)
@@ -774,15 +806,17 @@ bool mod_stage(size_t moduleIndex, const XMS::Module& module,
             xr_string why;
             if (!ModRelease::CatalogFileAllowed(payload / mod_utf8_path(entry.path), why))
             {
-                error = entry.path + ": " + why;
-                refused = true;
+                reason = {Failure::Rules, entry.path + ": " + why};
                 return false;
             }
         }
     }
-    if (!(install ? XMS::MarkStagedInstall(module.id.c_str(), descriptor.version.c_str(), error) :
-                    XMS::MarkStagedReady(module.id.c_str(), descriptor.version.c_str(), error)))
+    if (!(install ? XMS::MarkStagedInstall(module.id.c_str(), descriptor.version.c_str(), reason.text) :
+                    XMS::MarkStagedReady(module.id.c_str(), descriptor.version.c_str(), reason.text)))
+    {
+        reason.failure = Failure::Disk;
         return false;
+    }
     std::filesystem::remove_all(fetched, fileError);
     return true;
 }
@@ -798,13 +832,13 @@ void mod_run_update(Net::Client& client, size_t index)
     // Fetched again rather than kept from the check: the assets are addressed through
     // "latest", and a release published in between would answer with another version's files.
     ModRelease::Descriptor descriptor;
-    xr_string error;
+    ModReason reason;
     std::string text;
-    const Net::Fetch fetched = mod_fetch_descriptor(client, module, descriptor, error, &text);
+    const Net::Fetch fetched = mod_fetch_descriptor(client, module, descriptor, reason, &text);
     if (fetched != Net::Fetch::Ok)
     {
-        Msg("! [mods] %s: update failed - %s", module.id.c_str(), error.c_str());
-        mod_set_state(index, fetched == Net::Fetch::NotFound ? State::NoRelease : State::Failed, std::move(error));
+        Msg("! [mods] %s: update failed - %s", module.id.c_str(), reason.text.c_str());
+        mod_set_state(index, fetched == Net::Fetch::NotFound ? State::NoRelease : State::Failed, std::move(reason));
         return;
     }
     const bool catalog = mod_is_catalog(module);
@@ -816,19 +850,17 @@ void mod_run_update(Net::Client& client, size_t index)
         return;
     if (catalog)
     {
-        xr_string refusal = mod_catalog_refusal(module, text, descriptor);
-        if (!refusal.empty())
+        if (ModReason refusal = mod_catalog_refusal(module, text, descriptor))
         {
-            Msg("! [mods] %s: update %s refused - %s", module.id.c_str(), descriptor.version.c_str(), refusal.c_str());
+            Msg("! [mods] %s: update %s refused - %s", module.id.c_str(), descriptor.version.c_str(), refusal.text.c_str());
             mod_set_state(index, State::Refused, std::move(refusal));
             return;
         }
     }
 
     mod_set_state(index, State::Preparing);
-    bool refused = false;
-    const auto files = mod_fetch_index(client, index, module, descriptor, error);
-    if (files && mod_stage(index, module, descriptor, *files, error, catalog, false, refused))
+    const auto files = mod_fetch_index(client, index, module, descriptor, reason);
+    if (files && mod_stage(index, module, descriptor, *files, reason, catalog, false))
     {
         Msg("* [mods] %s: %s staged, applied by the next start", module.id.c_str(), descriptor.version.c_str());
         mod_forget_verdict(service, module.id);
@@ -839,8 +871,17 @@ void mod_run_update(Net::Client& client, size_t index)
     }
 
     XMS::DiscardStaged(module.id.c_str());
-    Msg("! [mods] %s: update %s - %s", module.id.c_str(), refused ? "refused" : "failed", error.c_str());
-    mod_set_state(index, refused ? State::Refused : State::Failed, std::move(error));
+    const bool refused = reason.failure == Failure::Rules;
+    Msg("! [mods] %s: update %s - %s", module.id.c_str(), refused ? "refused" : "failed", reason.text.c_str());
+    mod_set_state(index, refused ? State::Refused : State::Failed, std::move(reason));
+}
+
+// Why a module the catalog does not list is not installed; `catalog` is null while there is none.
+ModReason mod_unlisted(const XMS::Catalog::Index* catalog, pcstr id)
+{
+    if (!catalog)
+        return {Failure::Network, "the mod catalog has not been loaded yet"};
+    return {Failure::Unlisted, catalog->FindWithdrawn(id) ? ModWithdrawnByAuthor : "the mod catalog does not list this module"};
 }
 
 // A module the catalog lists, installed from nothing: its live release, the catalog's rules,
@@ -854,14 +895,15 @@ void mod_run_install(Net::Client& client, const xr_string& id)
 
     const std::shared_ptr<const XMS::Catalog::Index> catalog = XMS::Catalog::Current();
     const XMS::Catalog::Listing* listing = catalog ? catalog->Find(id) : nullptr;
-    xr_string error;
+    ModReason reason;
     if (!listing || XMS::FindModule(id.c_str()))
     {
-        error = listing                           ? "the module is installed already" :
-            catalog && catalog->FindWithdrawn(id) ? ModWithdrawnByAuthor :
-                                                    "the mod catalog does not list this module";
-        Msg("! [mods] %s: installation failed - %s", id.c_str(), error.c_str());
-        mod_set_state(ModInstallSlot, State::Failed, std::move(error));
+        if (listing)
+            reason = {Failure::Present, "the module is installed already"};
+        else
+            reason = mod_unlisted(catalog.get(), id.c_str());
+        Msg("! [mods] %s: installation failed - %s", id.c_str(), reason.text.c_str());
+        mod_set_state(ModInstallSlot, State::Failed, std::move(reason));
         return;
     }
     XMS::Module module;
@@ -870,13 +912,13 @@ void mod_run_install(Net::Client& client, const xr_string& id)
 
     ModRelease::Descriptor descriptor;
     std::string text;
-    const Net::Fetch fetched = mod_fetch_descriptor(client, module, descriptor, error, &text);
+    const Net::Fetch fetched = mod_fetch_descriptor(client, module, descriptor, reason, &text);
     if (fetched != Net::Fetch::Ok)
     {
         if (fetched == Net::Fetch::NotFound)
-            error = "the module's repository publishes no release";
-        Msg("! [mods] %s: installation failed - %s", id.c_str(), error.c_str());
-        mod_set_state(ModInstallSlot, State::Failed, std::move(error));
+            reason = {Failure::Server, "the module's repository publishes no release"};
+        Msg("! [mods] %s: installation failed - %s", id.c_str(), reason.text.c_str());
+        mod_set_state(ModInstallSlot, State::Failed, std::move(reason));
         return;
     }
     const bool unreadable = descriptor.schema > ModRelease::SupportedSchema;
@@ -893,18 +935,16 @@ void mod_run_install(Net::Client& client, const xr_string& id)
         });
         return;
     }
-    xr_string refusal = mod_catalog_refusal(module, text, descriptor);
-    if (!refusal.empty())
+    if (ModReason refusal = mod_catalog_refusal(module, text, descriptor))
     {
-        Msg("! [mods] %s: installation of %s refused - %s", id.c_str(), descriptor.version.c_str(), refusal.c_str());
+        Msg("! [mods] %s: installation of %s refused - %s", id.c_str(), descriptor.version.c_str(), refusal.text.c_str());
         mod_set_state(ModInstallSlot, State::Refused, std::move(refusal));
         return;
     }
     mod_set_status(ModInstallSlot, [&](ModuleStatus& status) { status.version = descriptor.version; });
 
-    bool refused = false;
-    const auto files = mod_fetch_index(client, ModInstallSlot, module, descriptor, error);
-    if (files && mod_stage(ModInstallSlot, module, descriptor, *files, error, true, true, refused))
+    const auto files = mod_fetch_index(client, ModInstallSlot, module, descriptor, reason);
+    if (files && mod_stage(ModInstallSlot, module, descriptor, *files, reason, true, true))
     {
         Msg("* [mods] %s: %s staged for installation by the next start", id.c_str(), descriptor.version.c_str());
         mod_set_state(ModInstallSlot, State::Staged);
@@ -913,8 +953,9 @@ void mod_run_install(Net::Client& client, const xr_string& id)
         return;
     }
     XMS::DiscardStaged(id.c_str());
-    Msg("! [mods] %s: installation %s - %s", id.c_str(), refused ? "refused" : "failed", error.c_str());
-    mod_set_state(ModInstallSlot, refused ? State::Refused : State::Failed, std::move(error));
+    const bool refused = reason.failure == Failure::Rules;
+    Msg("! [mods] %s: installation %s - %s", id.c_str(), refused ? "refused" : "failed", reason.text.c_str());
+    mod_set_state(ModInstallSlot, refused ? State::Refused : State::Failed, std::move(reason));
 }
 
 // ---- modules installed by hand (docs/dead-air/MOD_CATALOG.md 14.1) --------------------------------
@@ -1150,17 +1191,18 @@ bool mod_tagged_candidates(Net::Client& client, const XMS::Module& module, xr_ve
         if (attempt > 1)
             tag += "-r" + xr_string(std::to_string(attempt).c_str());
         ModCandidate candidate;
-        xr_string error;
+        ModReason reason;
         switch (mod_fetch_text(client, mod_tagged_asset_url(module.update_github, tag, module.id + ".update.ltx"),
-            ModRelease::MaximumDescriptorBytes, candidate.text, error))
+            ModRelease::MaximumDescriptorBytes, candidate.text, reason))
         {
         case Net::Fetch::NotFound: continue;
+        case Net::Fetch::Refused:
         case Net::Fetch::Failed:
-            Msg("~ [mods] %s: release %s could not be read - %s", module.id.c_str(), tag.c_str(), error.c_str());
+            Msg("~ [mods] %s: release %s could not be read - %s", module.id.c_str(), tag.c_str(), reason.text.c_str());
             return false;
         case Net::Fetch::Ok: break;
         }
-        if (!ModRelease::ParseDescriptor(candidate.text, candidate.descriptor, error) || candidate.descriptor.id != module.id ||
+        if (!ModRelease::ParseDescriptor(candidate.text, candidate.descriptor, reason.text) || candidate.descriptor.id != module.id ||
             ModRelease::ParseVersion(candidate.descriptor.version) != ModRelease::ParseVersion(module.version))
             continue;
         candidate.tag = std::move(tag);
@@ -1172,27 +1214,30 @@ bool mod_tagged_candidates(Net::Client& client, const XMS::Module& module, xr_ve
 
 // The index a candidate names, checked against the descriptor's size and SHA-256.
 std::shared_ptr<const ModRelease::FileIndex> mod_candidate_index(Net::Client& client, size_t moduleIndex,
-    const XMS::Module& module, const ModCandidate& candidate, xr_string& error)
+    const XMS::Module& module, const ModCandidate& candidate, ModReason& reason)
 {
     if (candidate.tag.empty())
-        return mod_fetch_index(client, moduleIndex, module, candidate.descriptor, error);
+        return mod_fetch_index(client, moduleIndex, module, candidate.descriptor, reason);
     const ModRelease::Descriptor& descriptor = candidate.descriptor;
     std::string body;
     if (mod_fetch_text(client, mod_tagged_asset_url(module.update_github, candidate.tag, descriptor.index.name),
-            static_cast<size_t>(descriptor.index.size), body, error) != Net::Fetch::Ok)
+            static_cast<size_t>(descriptor.index.size), body, reason) != Net::Fetch::Ok)
     {
-        if (error.empty())
-            error = "release has no file index";
+        if (!reason)
+            reason = {Failure::Damaged, "release has no file index"};
         return nullptr;
     }
     if (body.size() != descriptor.index.size || Net::HashText(body.data(), body.size()) != std::string_view(descriptor.index.sha256))
     {
-        error = "file index does not match the descriptor";
+        reason = {Failure::Damaged, "file index does not match the descriptor"};
         return nullptr;
     }
     auto index = std::make_shared<ModRelease::FileIndex>();
-    if (!ModRelease::ParseFileIndex(body, descriptor, *index, error))
+    if (!ModRelease::ParseFileIndex(body, descriptor, *index, reason.text))
+    {
+        reason.failure = Failure::Damaged;
         return nullptr;
+    }
     return index;
 }
 
@@ -1281,11 +1326,12 @@ ModAdopt mod_probe_adoption(Net::Client& client, size_t moduleIndex, const XMS::
             reason = "release " + candidate.descriptor.version + " is not signed by the author's key the catalog names";
             continue;
         }
-        const auto index = mod_candidate_index(client, moduleIndex, module, candidate, error);
+        ModReason unread;
+        const auto index = mod_candidate_index(client, moduleIndex, module, candidate, unread);
         if (!index)
         {
             Msg("~ [mods] %s: the index of release %s could not be read - %s", module.id.c_str(),
-                candidate.descriptor.version.c_str(), error.c_str());
+                candidate.descriptor.version.c_str(), unread.text.c_str());
             return ModAdopt::Unknown;
         }
         if (mod_index_digest(*index) != digest)
@@ -1396,9 +1442,9 @@ void mod_run_check(Net::Client& client)
 
         const XMS::Module& module = modules[index];
         ModRelease::Descriptor descriptor;
-        xr_string error;
+        ModReason reason;
         std::string text;
-        const Net::Fetch fetched = mod_fetch_descriptor(client, module, descriptor, error, &text);
+        const Net::Fetch fetched = mod_fetch_descriptor(client, module, descriptor, reason, &text);
         switch (fetched)
         {
         case Net::Fetch::Ok:
@@ -1446,9 +1492,10 @@ void mod_run_check(Net::Client& client)
             Msg("* [mods] %s: %s publishes no release for it", module.id.c_str(), module.update_github.c_str());
             mod_set_state(index, State::NoRelease);
             break;
+        case Net::Fetch::Refused:
         case Net::Fetch::Failed:
-            Msg("* [mods] %s: update check failed - %s", module.id.c_str(), error.c_str());
-            mod_set_state(index, State::CheckFailed, std::move(error));
+            Msg("* [mods] %s: update check failed - %s", module.id.c_str(), reason.text.c_str());
+            mod_set_state(index, State::CheckFailed, std::move(reason));
             break;
         }
 
@@ -1460,10 +1507,9 @@ void mod_run_check(Net::Client& client)
         }
         if (fetched == Net::Fetch::Ok && offered && mod_is_catalog(module))
         {
-            xr_string refusal = mod_catalog_refusal(module, text, descriptor);
-            if (!refusal.empty())
+            if (ModReason refusal = mod_catalog_refusal(module, text, descriptor))
             {
-                Msg("! [mods] %s: update %s refused - %s", module.id.c_str(), descriptor.version.c_str(), refusal.c_str());
+                Msg("! [mods] %s: update %s refused - %s", module.id.c_str(), descriptor.version.c_str(), refusal.text.c_str());
                 mod_set_state(index, State::Refused, std::move(refusal));
             }
         }
@@ -1567,13 +1613,16 @@ void mod_check_official()
         if (believed)
         {
             State state;
+            ModReason reason;
             {
                 std::lock_guard lock(mod_service().mutex);
-                state = mod_service().modules[index].state;
+                const ModuleStatus& status = mod_service().modules[index];
+                state = status.state;
+                reason = {status.failure, status.message};
             }
             ModLocalSnapshot local;
             const bool whole = mod_local_snapshot(index, module, local);
-            mod_set_state(index, state);
+            mod_set_state(index, state, std::move(reason));
             if (!whole)
                 return;
             hashed = true;
@@ -1590,7 +1639,7 @@ void mod_check_official()
 }
 
 // What the check was at is told as failed, and the next check asks again.
-void mod_give_up_check(pcstr reason)
+void mod_give_up_check(const ModReason& reason)
 {
     ModService& service = mod_service();
     std::lock_guard lock(service.mutex);
@@ -1598,7 +1647,8 @@ void mod_give_up_check(pcstr reason)
         if (status.state == State::Checking || status.state == State::Preparing)
         {
             status.state = State::CheckFailed;
-            status.message = reason;
+            status.failure = reason.failure;
+            status.message = reason.text;
         }
 }
 
@@ -1666,14 +1716,16 @@ void mod_worker()
             else
                 mod_run_update(client, update);
         }
-        catch (const std::exception& reason)
+        catch (const std::exception& thrown)
         {
             Msg("! [mods] the %s was given up: %s", check ? "check" : offer ? "size of an update" : install.empty() ? "update" : "installation",
-                reason.what());
+                thrown.what());
+            const bool disk = dynamic_cast<const std::filesystem::filesystem_error*>(&thrown);
+            ModReason reason{disk ? Failure::Disk : Failure::Unexpected, thrown.what()};
             if (check)
-                mod_give_up_check(reason.what());
+                mod_give_up_check(reason);
             else if (!offer)
-                mod_set_state(install.empty() ? update : ModInstallSlot, State::Failed, reason.what());
+                mod_set_state(install.empty() ? update : ModInstallSlot, State::Failed, std::move(reason));
         }
     }
 }
@@ -1710,6 +1762,35 @@ void mod_wake_worker(ModService& service)
     service.worker = std::jthread(mod_worker);
 }
 
+// Why an installation cannot even start; with the mutex held.
+ModReason mod_install_refusal(const ModService& service, pcstr moduleId)
+{
+    const std::shared_ptr<const XMS::Catalog::Index> catalog = XMS::Catalog::Current();
+    if (!catalog || !catalog->Find(moduleId))
+        return mod_unlisted(catalog.get(), moduleId);
+    if (const XMS::Module* installed = XMS::FindModule(moduleId))
+    {
+        if (XMS::Catalog::IsCatalogModule(*installed))
+            return {Failure::Present, "the module is installed already"};
+        return {Failure::Taken, "another module with this id is installed"};
+    }
+    // VirusTotal's block is final for an installation (MOD_CATALOG 11)
+    if (const auto snapshot = ModCatalog::Current(); const ModCatalog::Entry* entry = snapshot->Find(moduleId))
+    {
+        if (entry->vt.verdict == ModCatalog::Verdict::Block)
+            return {Failure::Flagged, "VirusTotal: flagged by " + (entry->vt.flaggedBy.empty() ? xr_string("antivirus engines") : entry->vt.flaggedBy)};
+        if (!entry->revoked.empty())
+            return {Failure::Unlisted, "withdrawn from the mod catalog: " + entry->revoked};
+    }
+    const bool underWay = std::ranges::any_of(service.installs, [moduleId](const ModuleStatus& status)
+    {
+        return status.id == moduleId && status.state != State::Failed && status.state != State::Refused && status.state != State::Blocked;
+    });
+    if (underWay)
+        return {Failure::Present, "the module is being installed already"};
+    return {};
+}
+
 void mod_initialize(ModService& service)
 {
     if (service.initialized)
@@ -1732,6 +1813,27 @@ void mod_initialize(ModService& service)
     service.indexes.resize(service.modules.size());
     service.adoptSerials.assign(service.modules.size(), ModNotHeld);
 }
+}
+
+pcstr ModUpdateService::Advice(Failure failure)
+{
+    switch (failure)
+    {
+    case Failure::None: break;
+    case Failure::Network: return "st_mods_fail_network";
+    case Failure::Server: return "st_mods_fail_server";
+    case Failure::Space: return "st_mods_fail_space";
+    case Failure::Disk: return "st_mods_fail_disk";
+    case Failure::Damaged: return "st_mods_fail_damaged";
+    case Failure::Rules: return "st_mods_fail_rules";
+    case Failure::Unlisted: return "st_mods_fail_unlisted";
+    case Failure::Moved: return "st_mods_fail_moved";
+    case Failure::Flagged: return "st_mods_fail_flagged";
+    case Failure::Present: return "st_mods_fail_present";
+    case Failure::Taken: return "st_mods_fail_taken";
+    case Failure::Unexpected: return "st_mods_fail_unexpected";
+    }
+    return "";
 }
 
 void ModUpdateService::CatalogRefreshed()
@@ -1902,56 +2004,24 @@ bool ModUpdateService::OpenWebsite(pcstr moduleId)
     return module && XMS::ValidWebsite(module->website.c_str()) && Platform::open_address(module->website);
 }
 
-bool ModUpdateService::StartInstall(pcstr moduleId, xr_string& error)
+ModUpdateService::Failure ModUpdateService::StartInstall(pcstr moduleId)
 {
     ModService& service = mod_service();
     std::lock_guard lock(service.mutex);
     mod_initialize(service);
-    const std::shared_ptr<const XMS::Catalog::Index> catalog = XMS::Catalog::Current();
-    if (!moduleId || !catalog || !catalog->Find(moduleId))
+    if (const ModReason refusal = mod_install_refusal(service, moduleId))
     {
-        error = moduleId && catalog && catalog->FindWithdrawn(moduleId) ? ModWithdrawnByAuthor :
-                                                                          "the mod catalog does not list this module";
-        return false;
+        Msg("! [catalog] %s cannot be installed: %s", moduleId, refusal.text.c_str());
+        return refusal.failure;
     }
-    if (const XMS::Module* installed = XMS::FindModule(moduleId))
-    {
-        error = XMS::Catalog::IsCatalogModule(*installed) ? "the module is installed already" :
-                                                            "another module with this id is installed";
-        return false;
-    }
-    // VirusTotal's block is final for an installation (MOD_CATALOG 11)
-    if (const auto snapshot = ModCatalog::Current(); const ModCatalog::Entry* entry = snapshot->Find(moduleId))
-    {
-        if (entry->vt.verdict == ModCatalog::Verdict::Block)
-        {
-            error = "VirusTotal: flagged by " + (entry->vt.flaggedBy.empty() ? xr_string("antivirus engines") : entry->vt.flaggedBy);
-            return false;
-        }
-        if (!entry->revoked.empty())
-        {
-            error = "withdrawn from the mod catalog: " + entry->revoked;
-            return false;
-        }
-    }
-    const auto existing = std::ranges::find(service.installs, xr_string(moduleId), &ModuleStatus::id);
-    if (existing != service.installs.end())
-    {
-        const State state = existing->state;
-        if (state != State::Failed && state != State::Refused && state != State::Blocked)
-        {
-            error = "the module is being installed already";
-            return false;
-        }
-        service.installs.erase(existing);
-    }
+    std::erase_if(service.installs, [moduleId](const ModuleStatus& status) { return status.id == moduleId; });
     ModuleStatus& status = service.installs.emplace_back();
     status.id = moduleId;
     status.state = State::Queued;
     service.installQueue.emplace_back(moduleId);
     mod_log_disclaimer();
     mod_wake_worker(service);
-    return true;
+    return Failure::None;
 }
 
 bool ModUpdateService::StageRemoval(pcstr moduleId, xr_string& error)
