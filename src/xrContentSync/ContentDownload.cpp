@@ -172,7 +172,7 @@ std::vector<std::filesystem::path> bases_of(const ContentPaths::Layout& paths, c
     while (!scanError && entry != last)
     {
         std::error_code entryError;
-        const std::string name = entry->path().filename().string();
+        const std::string name = ContentManifest::PlainName(entry->path());
         ContentManifest::BundleName parts;
         if (entry->is_regular_file(entryError) && !entryError && ContentManifest::SplitBundleName(name, parts) &&
             parts.group == wanted.group && parts.shard == wanted.shard)
