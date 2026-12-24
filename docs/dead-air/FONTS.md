@@ -65,7 +65,18 @@ say in what a text reads as.
   Red, green and blue hold distances to different edges, so that the middle one of the three keeps a corner sharp
   (V. Chlumsky's multi-channel field); alpha holds the plain distance. One picture serves every size.
 - `Text/FontFaces.h` keeps the pictures. A letter is asked for when a font is made (the whole code page of the language) or
-  when it is met in a text; the scheduler's workers draw it, and the thread of the interface lays it on a page of
-  1024x1024 before the next text. A letter that is not ready is not drawn; nothing waits for it.
+  when it is met in a text. One thread of a priority below normal draws them one after the other, those a text on the
+  screen lacks first, and the thread of the interface lays what is drawn on a page before the next text. A letter that is
+  not ready is not drawn: neither a frame nor a task of the scheduler waits for it.
+- **A letter takes a millisecond**: 1.1 ms on average and 3.8 ms at most over the 1343 letters of the game's five faces
+  (Core i7-11800H, the other cores busy). The code page of a language in the faces the interface uses is some six hundred
+  letters, so it is there within a second of the loading screen; another size of a face costs nothing. The distance of a
+  texel is looked for among the edges near its tile of 4x4 texels, and a tile farther from the outline than the range
+  needs no search at all.
+- **Pages** are the layers of one texture, `$user$ui_text`, of 512x512 texels, a megabyte each. All texts of all faces are
+  drawn with one shader: the whole part of a corner's `u` is the page. The texture begins with 8 layers; the letters of one
+  language in all the game's faces take five at most. When they are full it grows twice as large, up to 64 (some three
+  thousand ideographs), and keeps what the layers hold. After that the page no text has drawn from for longest is filled
+  anew, never one that the frame has drawn from; its letters are drawn again when a text meets them.
 - `shaders\r3\xms_ui_text.ps` turns distances into coverage by the size a texel has on the screen. Below two pixels of
   range, where corners are finer than a pixel, it goes over to the plain distance.

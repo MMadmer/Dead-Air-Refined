@@ -216,6 +216,9 @@
     <string id="kb_grp_aiming">
         <text>При прицеливании</text>
     </string>
+    <string id="kb_grp_driving">
+        <text>Вождение</text>
+    </string>
     <string id="kb_crouch_toggle">
         <text>Присесть / встать</text>
     </string>
@@ -281,6 +284,42 @@
     </string>
     <string id="kb_aim_wpn_next_hint">
         <text>Смена типа боеприпасов при прицеливании.</text>
+    </string>
+    <string id="kb_vehicle_throttle">
+        <text>Газ</text>
+    </string>
+    <string id="kb_vehicle_throttle_hint">
+        <text>Разгоняет транспорт вперёд.</text>
+    </string>
+    <string id="kb_vehicle_brake">
+        <text>Тормоз и задний ход</text>
+    </string>
+    <string id="kb_vehicle_brake_hint">
+        <text>Тормозит, а после остановки включает задний ход.</text>
+    </string>
+    <string id="kb_vehicle_gear_up">
+        <text>Передача выше</text>
+    </string>
+    <string id="kb_vehicle_gear_up_hint">
+        <text>Включает следующую, более высокую передачу.</text>
+    </string>
+    <string id="kb_vehicle_gear_down">
+        <text>Передача ниже</text>
+    </string>
+    <string id="kb_vehicle_gear_down_hint">
+        <text>Включает следующую, более низкую передачу.</text>
+    </string>
+    <string id="kb_vehicle_engine">
+        <text>Двигатель</text>
+    </string>
+    <string id="kb_vehicle_engine_hint">
+        <text>Запускает и останавливает двигатель.</text>
+    </string>
+    <string id="kb_vehicle_camera">
+        <text>Камера транспорта</text>
+    </string>
+    <string id="kb_vehicle_camera_hint">
+        <text>Переключает вид на транспорт.</text>
     </string>
     <!-- The buttons as the gamepad in use names them: Xbox, PlayStation (ps), Nintendo (nx). -->
     <string id="st_key_gpA">

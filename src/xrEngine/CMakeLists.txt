@@ -249,6 +249,8 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "Engine\\Game API\\Level Controller"
     FILES
+    ActionMap.cpp
+    ActionMap.h
     xr_level_controller.cpp
     xr_level_controller.h
 )

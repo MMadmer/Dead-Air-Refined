@@ -8,8 +8,9 @@
 #include "IGame_Level.h"
 #include "perlin.h"
 
-// The field of gusts, one text for the shaders and for the engine.
+// The field of gusts and the shapes of the local sources, one text for the shaders and for the engine.
 #include "../../../packaging/dead-air-x64/compatibility/gamedata/shaders/r3/da_wind_core.h"
+#include "../../../packaging/dead-air-x64/compatibility/gamedata/shaders/r3/da_wind_source.h"
 
 int ps_e_wind_dbg = 0;
 
@@ -20,8 +21,6 @@ WindSettings wind_settings;
 namespace
 {
 constexpr float wind_tick = 1.f / 60.f;
-// Metres per second of air by one unit of a source's amplitude: a grenade that flattens the grass sends a can rolling.
-constexpr float motor_push = 6.f;
 // The walkers may hold this many of the slots: the rest is always there for the shots.
 constexpr u32 max_presses = 6;
 
@@ -79,7 +78,7 @@ Fvector WindFrame::TouchPushAt(const Fvector& p) const
             if (dist3 > 0.45f)
                 continue;
             const float t = dist3 * (1.f / 0.16f);
-            const float w = expf(-t * t) * m.par[0] * motor_push;
+            const float w = expf(-t * t) * m.par[0] * DA_WS_SPEED;
             out.x += m.par[1] * w;
             out.z += m.par[2] * w;
             continue;
@@ -88,7 +87,7 @@ Fvector WindFrame::TouchPushAt(const Fvector& p) const
         if (dist > m.pos[3] + m.par[2] * 2.f || dist < 0.001f)
             continue;
         const float t = dist / m.par[2];
-        const float k = expf(-t * t) * m.par[0] * motor_push / dist;
+        const float k = expf(-t * t) * m.par[0] * DA_WS_SPEED / dist;
         out.x += dx * k;
         out.z += dz * k;
     }
@@ -126,17 +125,21 @@ float WindFrame::ShakeAt(const Fvector& p) const
     return total;
 }
 
-Fvector WindFrame::At(const Fvector& pos, float height_above_ground, bool touch) const
+Fvector WindFrame::BreezeAt(const Fvector& pos, float height_above_ground) const
 {
     const float heading = dir + da_wind_dev_angle(DeviationAt(pos.x, pos.z), norm);
     const float speed = SpeedMs() * FieldAt(pos.x, pos.z) * da_wind_profile(height_above_ground, roughness);
     Fvector v;
     v.set(_sin(heading) * speed, 0.f, _cos(heading) * speed);
-    v.mad(surge, motor_push);
-    v.mad(sources.PushAt(pos), motor_push);
-    if (touch)
-        v.add(TouchPushAt(pos));
+    v.mad(surge, DA_WS_SPEED);
     return v;
+}
+
+Fvector WindFrame::StirAt(const Fvector& pos, float sky) const { return sources.PushAt(pos, sky).mul(DA_WS_SPEED); }
+
+Fvector WindFrame::At(const Fvector& pos, float height_above_ground) const
+{
+    return BreezeAt(pos, height_above_ground).add(StirAt(pos)).add(TouchPushAt(pos));
 }
 
 //--------------------------------------------------------------------------------------------------------------------

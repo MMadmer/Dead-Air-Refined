@@ -22,6 +22,7 @@
 #include "xrServer.h"
 #include "Level.h"
 #include "ai_debug.h"
+#include "alife_registry_container.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "game_cl_base.h"
@@ -468,12 +469,7 @@ public:
             if (id1 < 2.0f)
                 Msg("Invalid online distance! (%.4f)", id1);
             else
-            {
-                NET_Packet P;
-                P.w_begin(M_SWITCH_DISTANCE);
-                P.w_float(id1);
-                Level().Send(P);
-            }
+                Level().Server->GetGameState()->alife().set_switch_distance(id1);
         }
         else
             Log("! ALife simulator has not been started yet");
@@ -796,13 +792,8 @@ public:
             updateName = true;
         }
 
-        NET_Packet net_packet;
-        net_packet.w_begin(M_SAVE_GAME);
-        net_packet.w_stringZ(S);
-        net_packet.w_u8(u8(updateName));
-        // Legacy packets end after updateName; the reader defaults a missing presentation byte to true.
-        net_packet.w_u8(u8(m_showStatus));
-        Level().Send(net_packet);
+        if (ai().get_alife())
+            Level().Server->GetGameState()->alife().request_save(S, updateName, m_showStatus);
 #ifdef DEBUG
         Msg("Game save overhead  : %f milliseconds", timer.GetElapsed_sec() * 1000.f);
 #endif
@@ -874,10 +865,7 @@ public:
         if (Device.Paused())
             Device.Pause(FALSE, TRUE, TRUE, "CCC_ALifeLoadFrom");
 
-        NET_Packet net_packet;
-        net_packet.w_begin(M_LOAD_GAME);
-        net_packet.w_stringZ(saved_game);
-        Level().Send(net_packet);
+        Level().Server->LoadGame(saved_game);
     }
 
     void fill_tips(vecTips& tips, u32 mode) override
@@ -1144,6 +1132,27 @@ public:
     CCC_ContentRepair(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
     void Execute(LPCSTR) override { ContentService::StartRepair(); }
     void Info(TInfo& I) override { xr_strcpy(I, "download and install whatever content is missing"); }
+};
+
+class CCC_StoryState : public IConsole_Command
+{
+public:
+    CCC_StoryState(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+    void Execute(pcstr) override
+    {
+        if (!g_pGameLevel || !ai().get_alife())
+        {
+            Msg("! No game is running");
+            return;
+        }
+        ai().alife().registry().report();
+        Level().GameTaskManager().DumpCounts();
+        Msg("- ids: %u of %u are free", ai().alife().server().Ids().FreeCount(), u32(ObjectIds::Invalid));
+    }
+    void Info(TInfo& info) override
+    {
+        xr_strcpy(info, "writes to the log what the simulation remembers, its size in a save and how often the tasks are asked");
+    }
 };
 
 class CCC_ContentState : public IConsole_Command
@@ -3878,6 +3887,7 @@ void CCC_RegisterCommands()
     CMD1(CCC_ContentVerify, "dar_content_verify");
     CMD1(CCC_ContentRepair, "dar_content_repair");
     CMD1(CCC_ContentState, "dar_content_state");
+    CMD1(CCC_StoryState, "dar_story_state");
     CMD1(CCC_Update, "dar_update");
 
     CMD1(CCC_FlushLog, "flush"); // flush log

@@ -124,6 +124,10 @@ The manifest records:
   and a half at most: the game stands still meanwhile);
 - the state of the installed content set.
 
+A process the system ends by itself (a corrupted heap, a stack without room for a handler) leaves no report: the filter of
+unhandled exceptions is never asked. A vectored handler is not taken for it: it sees every exception of the process, the
+handled ones too, and has to do without the heap and the log's locks in a process that has just lost one of them.
+
 The developer must retain the matching PDB files for public builds. The report
 contains enough `build + module + RVA` information to symbolize a stack without
 shipping PDB files to players.

@@ -1,0 +1,22 @@
+; every operator
+[wpn_ak]
++ammo_class = ammo_c
+cost = 1500
+!snd_shoot
+
+[wpn_ak_short]
+-ammo_class = ammo_a
++ammo_class = ammo_b
+
+![item_ea_vodka_hud]
+
+[first_new]:vodka, bread
+note = made by a patch
+
+#file misc\trade\trade_military.ltx
+[supplies_1]
+first_section = 1
+
+#file
+[bread]
+cost = 6

@@ -2,6 +2,9 @@
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
 #include "Layers/Vulkan/Render/BoneSet.h"
+#include "Layers/Vulkan/Render/LampSight.h"
+#include "Layers/Vulkan/Render/LeafGroup.h"
+#include "Layers/Vulkan/Render/SectorVolume.h"
 #include "Layers/Vulkan/Render/SkinVertex.h"
 
 #include "check.h"
@@ -71,4 +74,289 @@ TEST(render, skin_frame_keeps_its_directions)
         wanted.div(1.6f);
         CHECK(got.distance_to(wanted) < 3e-3f, "%u: %.4f %.4f %.4f", i, got.x, got.y, got.z);
     }
+}
+
+namespace
+{
+// Rooms four metres long in a row along x, the walls between them at x = 4, 8, 12..., each with a door a metre wide and
+// two high at z = 0.
+struct RoomRow
+{
+    u16 rooms;
+
+    template <typename Visit>
+    void operator()(u16 room, Visit&& visit) const
+    {
+        for (const bool ahead : {false, true})
+        {
+            if (ahead ? room + 1 >= rooms : !room)
+                continue;
+            const float x = 4.f * (ahead ? room + 1 : room);
+            const Fvector door[4]{{x, 0.f, -0.5f}, {x, 2.f, -0.5f}, {x, 2.f, 0.5f}, {x, 0.f, 0.5f}};
+            visit(xray::render::PortalSide{door, Fvector{1.f, 0.f, 0.f}, Fsphere{Fvector{x, 1.f, 0.f}, 1.2f},
+                u16(ahead ? room + 1 : room - 1)});
+        }
+    }
+};
+
+SectorSet sectors_of(const RoomRow& row, u16 seed, const Fvector& p, float r)
+{
+    SectorSet set;
+    set.add(seed);
+    xray::render::flood_sectors(set, Fsphere{p, r}, row);
+    return set;
+}
+} // namespace
+
+TEST(render, a_thing_is_in_the_rooms_it_reaches_into)
+{
+    const RoomRow row{4};
+    const SectorSet inside = sectors_of(row, 0, {2.f, 1.f, 0.f}, 1.f);
+    CHECK(inside.holds(0) && inside.size() == 1, "in the middle of a room: %u rooms", inside.size());
+    const SectorSet doorway = sectors_of(row, 0, {3.8f, 1.f, 0.f}, 0.5f);
+    CHECK(doorway.holds(0) && doorway.holds(1) && doorway.size() == 2, "in a doorway: %u rooms", doorway.size());
+    const SectorSet wall = sectors_of(row, 0, {3.8f, 1.f, 3.f}, 0.5f);
+    CHECK(wall.size() == 1, "at the wall beside the door: %u rooms", wall.size());
+    const SectorSet corner = sectors_of(row, 0, {3.8f, 1.f, 0.9f}, 0.5f);
+    CHECK(corner.holds(1), "by the door's side, an elbow in it");
+    const SectorSet beam = sectors_of(row, 1, {6.f, 1.f, 0.f}, 2.5f);
+    CHECK(beam.holds(0) && beam.holds(1) && beam.holds(2) && !beam.holds(3), "through two doors: %u rooms", beam.size());
+}
+
+TEST(render, a_thing_in_too_many_rooms_is_in_all)
+{
+    const SectorSet set = sectors_of(RoomRow{30}, 15, {62.f, 1.f, 0.f}, 40.f);
+    CHECK(set.everywhere() && set.holds(29), "%u rooms", set.size());
+    SectorSet none;
+    none.add(IRender_Sector::INVALID_SECTOR_ID);
+    CHECK(!none.size() && !none.everywhere(), "no sector is not one");
+}
+
+TEST(render, a_way_leads_through_the_doors_it_passes)
+{
+    using xray::render::sector_after;
+    const RoomRow row{4};
+    CHECK(sector_after(0, {3.f, 1.f, 0.f}, {5.f, 1.f, 0.f}, row) == 1, "through a door");
+    CHECK(sector_after(1, {5.f, 1.f, 0.f}, {3.f, 1.f, 0.f}, row) == 0, "and back");
+    CHECK(sector_after(0, {3.f, 1.f, 3.f}, {5.f, 1.f, 3.f}, row) == 0, "not through the wall");
+    CHECK(sector_after(0, {1.f, 1.f, 0.f}, {14.f, 1.f, 0.2f}, row) == 3, "through three doors at once");
+    CHECK(sector_after(3, {13.f, 1.f, 0.f}, {13.f, 1.f, 0.f}, row) == 3, "standing still");
+}
+
+TEST(render, what_a_thing_reaches_in_a_straight_line_is_in_its_set)
+{
+    tests::Random random{0x5EC7};
+    const RoomRow row{6};
+    for (u32 i = 0; i < 4000; ++i)
+    {
+        const Fvector p{random(0.1f, 23.9f), random(0.f, 3.f), random(-2.f, 2.f)};
+        const float r = random(0.1f, 6.f);
+        const u16 room = u16(p.x / 4.f);
+        const SectorSet set = sectors_of(row, room, p, r);
+        const float turn = random(0.f, PI_MUL_2), rise = random(-1.f, 1.f), reach = r - 0.06f;
+        const Fvector to = Fvector().mad(p, Fvector{_cos(turn), rise, _sin(turn)}.normalize(), reach);
+        const u16 there = xray::render::sector_after(room, p, to, row);
+        CHECK(set.holds(there), "from room %u at %.2f %.2f %.2f, reach %.2f: room %u is missing", room, VPUSH(p), r, there);
+    }
+}
+
+namespace
+{
+xray::render::LeafGroup leaves_around(tests::Random& random, const Fvector& middle, u32 count)
+{
+    xray::render::LeafGroup group;
+    for (u32 i = 0; i < count; ++i)
+    {
+        const Fvector at{middle.x + random(-20.f, 20.f), middle.y + random(-5.f, 5.f), middle.z + random(-20.f, 20.f)};
+        const Fvector half{random(0.05f, 4.f), random(0.05f, 4.f), random(0.05f, 4.f)};
+        group.hold(i, {at, half.magnitude()}, Fbox().setb(at, half));
+        group.reach[i] = random.below(4) ? _sqr(random(10.f, 90.f)) : flt_max;
+        group.bulk[i] = random.below(8) ? group.radius[i] : flt_max;
+    }
+    return group;
+}
+} // namespace
+
+TEST(render, leaves_are_seen_as_one_by_one)
+{
+    using namespace xray::render;
+    tests::Random random{0x1EAF};
+    for (u32 round = 0; round < 400; ++round)
+    {
+        const u32 count = 1 + random.below(LeafGroup::Size);
+        const LeafGroup group = leaves_around(random, {random(-40.f, 40.f), 0.f, random(-40.f, 40.f)}, count);
+
+        Fplane planes[6];
+        const u32 sides = 3 + random.below(4);
+        for (u32 i = 0; i < sides; ++i)
+        {
+            planes[i].n = Fvector{random(-1.f, 1.f), random(-1.f, 1.f), random(-1.f, 1.f)}.normalize();
+            planes[i].d = random(-60.f, 5.f);
+        }
+        CFrustum view;
+        view.CreateFromPlanes(planes, sides);
+        const u64 wanted = group.held & ~(u64(random.below(~0u)) << random.below(32));
+        const u64 seen = group.seen_through(LeafOpening{view}, wanted);
+        CHECK(!(seen & ~wanted), "round %u: only the wanted are answered", round);
+        for (u32 i = 0; i < count; ++i)
+        {
+            if (!(wanted >> i & 1))
+                continue;
+            float outside = -flt_max; // by the plane it is furthest past
+            for (u32 k = 0; k < sides; ++k)
+            {
+                const Fplane& plane = view.planes[k];
+                const Fvector half{group.box_half[0][i], group.box_half[1][i], group.box_half[2][i]};
+                const float size = _abs(plane.n.x) * half.x + _abs(plane.n.y) * half.y + _abs(plane.n.z) * half.z;
+                outside = std::max(outside, plane.classify({group.x[i], group.y[i], group.z[i]}) - size);
+            }
+            if (_abs(outside) > 0.001f)
+                CHECK((seen >> i & 1) == (outside < 0.f), "round %u, leaf %u of %u: %.4f outside", round, i, count, outside);
+        }
+    }
+}
+
+TEST(render, a_leaf_is_drawn_within_its_distance)
+{
+    using namespace xray::render;
+    tests::Random random{0xD157};
+    for (u32 round = 0; round < 400; ++round)
+    {
+        LeafGroup group = leaves_around(random, {}, LeafGroup::Size);
+        group.drawn = u64(random.below(~0u)) << 32 | random.below(~0u);
+        const LeafDistance distance{{random(-80.f, 80.f), 0.f, random(-80.f, 80.f)}, random(0.5f, 1.5f), random(0.0001f, 0.002f)};
+        const u64 verdict = group.measure(distance);
+        for (u32 i = 0; i < LeafGroup::Size; ++i)
+        {
+            const float band = group.drawn >> i & 1 ? _sqr(LeafGroup::Sticky) : 1.f;
+            const float away = distance.camera.distance_to_sqr({group.x[i], group.y[i], group.z[i]});
+            const float worth = away * distance.zoom / band / group.reach[i];
+            const float large = away * distance.least / band / group.bulk[i];
+            if (_abs(worth - 1.f) > 0.001f && _abs(large - 1.f) > 0.001f)
+                CHECK((verdict >> i & 1) == (worth < 1.f && large < 1.f), "round %u, leaf %u: %.4f of its reach, %.4f of its size",
+                    round, i, worth, large);
+        }
+    }
+}
+
+TEST(render, a_leaf_passes_its_distance_over_time)
+{
+    using xray::render::LeafGroup;
+    LeafGroup group;
+    for (u32 i = 0; i < 3; ++i)
+        group.hold(i, {{float(i), 0.f, 0.f}, 1.f}, Fbox().setb({float(i), 0.f, 0.f}, {0.5f, 0.5f, 0.5f}));
+    const auto near_to = [](float a, float b) { return _abs(a - b) < 0.0001f; };
+
+    group.take(0b001, 10.f, 1.f);
+    CHECK(group.drawn == 0b001 && !group.fading, "the first verdict holds at once");
+    group.take(0b011, 11.f, 1.f);
+    CHECK(group.fading == 0b010 && near_to(group.cover[1], 0.f), "the second comes in from nothing");
+    group.take(0b011, 11.25f, 1.f);
+    CHECK(near_to(group.cover[1], 0.25f), "a quarter of the way: %.3f", group.cover[1]);
+    group.take(0b001, 11.25f, 1.f);
+    CHECK(group.drawn == 0b001 && near_to(group.cover[1], 0.25f), "turned back it goes from where it stands: %.3f", group.cover[1]);
+    group.take(0b001, 11.4f, 1.f);
+    CHECK(near_to(group.cover[1], 0.1f), "and out: %.3f", group.cover[1]);
+    group.take(0b001, 11.6f, 1.f);
+    CHECK(!group.fading, "until it is gone");
+    group.take(0b111, 12.f, 0.f);
+    CHECK(group.drawn == 0b111 && !group.fading, "without a span it is there at once");
+}
+
+TEST(render, a_lamps_place_on_the_screen_holds_all_it_lights)
+{
+    using namespace xray::render;
+    tests::Random random{0x1A3B};
+    constexpr u32 width = 1920, height = 1080;
+    constexpr float grow = 0.25f;
+    u32 placed = 0;
+    for (u32 round = 0; round < 4000; ++round)
+    {
+        const Fvector eye{ random(-50.f, 50.f), random(-10.f, 10.f), random(-50.f, 50.f) };
+        const Fvector ahead = Fvector{ random(-1.f, 1.f), random(-.6f, .6f), random(-1.f, 1.f) }.normalize();
+        Fmatrix view, project;
+        view.build_camera_dir(eye, ahead, { 0.f, 1.f, 0.f });
+        project.build_projection(deg2rad(random(20.f, 90.f)), float(height) / float(width), 0.2f, 500.f);
+
+        const float range = random(0.5f, 20.f);
+        const Fvector position = Fvector{ random(-20.f, 20.f), random(-15.f, 15.f), random(-20.f, 20.f) }
+            .mad(eye, 1.f).mad(ahead, random(0.f, 60.f));
+        LampVolume volume;
+        volume.ball = { position, range };
+        volume.pyramid = !!random.below(3);
+        Fvector depth{}, side{}, up{};
+        if (volume.pyramid)
+        {
+            depth = Fvector{ random(-1.f, 1.f), random(-1.f, 1.f), random(-1.f, 1.f) }.normalize();
+            side.crossproduct(depth, Fvector{ .3f, .5f, .1f }).normalize();
+            up.crossproduct(side, depth);
+            const float half = range * tanf(deg2rad(random(10.f, 90.f)) / 2.f);
+            depth.mul(range);
+            side.mul(half);
+            up.mul(half);
+            volume.corners[0] = position;
+            for (u32 i = 0; i < 4; ++i)
+                volume.corners[i + 1].add(position, depth).mad(side, i & 1 ? 1.f : -1.f).mad(up, i & 2 ? 1.f : -1.f);
+        }
+        LampOutline outline;
+        if (!lamp_outline(volume, view, project, width, height, grow, outline))
+            continue;
+        ++placed;
+        CHECK(outline.x0 <= outline.x1 && outline.x1 < width && outline.y0 <= outline.y1 && outline.y1 < height,
+            "round %u: %u..%u, %u..%u", round, outline.x0, outline.x1, outline.y0, outline.y1);
+        for (u32 k = 0; k < 64; ++k)
+        {
+            // A point the lamp lights, and as far off it as the volume is grown.
+            Fvector point = Fvector{ random(-1.f, 1.f), random(-1.f, 1.f), random(-1.f, 1.f) }.normalize();
+            if (volume.pyramid)
+            {
+                const float deep = random(0.f, 1.f);
+                point.mul(depth, deep).mad(side, deep * random(-1.f, 1.f)).mad(up, deep * random(-1.f, 1.f));
+                if (point.magnitude() > range)
+                    continue;
+            }
+            else
+                point.mul(random(0.f, range));
+            point.add(position);
+            point.mad(Fvector{ random(-1.f, 1.f), random(-1.f, 1.f), random(-1.f, 1.f) }.normalize(), random(0.f, grow));
+            Fvector seen;
+            view.transform_tiny(seen, point);
+            CHECK(seen.z >= outline.nearest - 0.001f, "round %u: %.3f before %.3f", round, seen.z, outline.nearest);
+            const float x = (.5f + .5f * seen.x / seen.z * project._11) * float(width);
+            const float y = (.5f - .5f * seen.y / seen.z * project._22) * float(height);
+            CHECK(x >= float(outline.x0) && x <= float(outline.x1 + 1) && y >= float(outline.y0) && y <= float(outline.y1 + 1),
+                "round %u: %.1f %.1f outside %u..%u, %u..%u", round, x, y, outline.x0, outline.x1, outline.y0, outline.y1);
+        }
+    }
+    CHECK(placed > 400, "%u lamps lay on the screen whole", placed);
+}
+
+TEST(render, a_lamp_goes_out_of_sight_by_three_answers)
+{
+    using namespace xray::render;
+    const Fvector eye{ 1.f, 2.f, 3.f };
+    const Fsphere ball{ { 10.f, 0.f, 0.f }, 4.f };
+    LampSight sight;
+    CHECK(!sight.hidden(eye, ball, 100), "nothing was asked");
+    for (u32 frame = 100; frame < 103; ++frame)
+    {
+        CHECK(!sight.hidden(eye, ball, frame + 1), "frame %u", frame);
+        sight.answer(false, eye, ball, frame);
+    }
+    CHECK(sight.hidden(eye, ball, 104), "three misses in a row");
+    CHECK(!sight.hidden(eye, ball, 102 + LampSight::Frames + 1), "an old answer says nothing");
+    CHECK(!sight.hidden({ 1.f, 2.2f, 3.f }, ball, 104), "the eye has moved");
+    CHECK(!sight.hidden(eye, { { 10.2f, 0.f, 0.f }, 4.f }, 104), "the lamp has moved");
+    CHECK(!sight.hidden(eye, { { 10.f, 0.f, 0.f }, 4.2f }, 104), "the lamp has grown");
+
+    sight.answer(true, eye, ball, 103);
+    CHECK(!sight.hidden(eye, ball, 104), "one sight of it is enough");
+    sight.answer(false, eye, ball, 104);
+    CHECK(!sight.hidden(eye, ball, 105), "the count begins anew");
+
+    sight.answer(false, eye, ball, 105);
+    sight.answer(false, eye, ball, 106);
+    CHECK(sight.hidden(eye, ball, 107), "three misses in a row");
+    sight.answer(false, eye, ball, 106 + LampSight::Frames + 1);
+    CHECK(!sight.hidden(eye, ball, 106 + LampSight::Frames + 2), "a lamp that was off the screen begins anew");
 }

@@ -21,8 +21,12 @@ stale instead of changing the original payloads.
 The registries of `.scop` keep their layout and hold no more than the world does.
 An object that leaves the simulation takes its infos and its relations with it,
 others' feelings about its id included, because the id is given out again. A load
-drops what an older save still keeps about ids that no object has, and of the
-actor's log all but the newest 1,000 entries.
+drops what an older save still keeps about ids that no object has, the marks on
+the maps over them included. The actor's log keeps its newest 1,000 entries, at a
+load and while the game runs. A task given again under its id leaves a finished
+one behind every time; a load keeps the last of them. The console command
+`dar_story_state` writes to the log how much every registry holds and what it
+takes in a save.
 
 ## Frozen container format
 
@@ -121,6 +125,7 @@ ID can be reused; ordinary online/offline transitions keep the record alive.
 | `0x584DFF03` | 1 | Run-time vars of a module PDA layout (`XmsPda`, MODDING.md "PDA layouts"): `u8 version`, `u32 count`, `count` pairs of zero-terminated name and value (cp1251). Absent when no script set a var. |
 | `AIK1` | 1 | NPC beliefs (`NPC_AI.md` "Knowledge"), 32-byte records: `u16 npcId`, `u16 targetId`, `u32 npcSectionCRC`, `f32 x, y, z`, `f32 err`, `u32 ageMs`, `u8 source`, `u8 confidence` (0..255), `u16 flags` (bit 0 enemy, bit 1 own sighting). Absent when no online stalker holds a belief. |
 | `AIT1` | 1 | NPC radio traits (`NPC_AI.md` "Communication"): `u16 npcId`, `u32 npcSectionCRC`, `u8 flags` (bit 0 rolled, bit 1 carries a radio), sorted by id. |
+| `IDS1` | 1 | The object ids that were given back last and are free, no more than 4,096, `u16` each, in the order they were given back. After a load every other free id is handed out before them, so an id does not become somebody else's while something may still name its old owner. Absent when none was given back. |
 | `XMK1` | 1 | The absent modules this save keeps content of (below, "What a module brings"): `u32 count`, then per module `stringZ id`, `stringZ version`, `u16 ns`, `u32 spawnBase`, `u32 spawnSize`. Absent when no module is kept. |
 | `0x584F0000\|ns` | 1 | A module's ALife objects: `u32 count`, `stringZ module id`, `stringZ module version`, then `count` records `u16 objectId`, `u16 parentId` (`0xFFFF` none), `u8 flags` (bit 0: owned by declaration), `stringZ section`, `u64 classId` (the section's `class` the record was written by), `stringZ parentSection` (empty without a parent), `u32 size`, then `size` bytes: `u16 spawnSize`, the spawn packet, `u16 updateSize`, the update packet - exactly what the object registry writes into `.scop` for an object. Parents come before their children. Absent when the module has no object. |
 | `0x58450000\|ns` | 1 | What the game's own objects carry of a module's data: `u32 count`, `stringZ module id`, `stringZ module version`, then records `u16 objectId`, `u32 sectionCRC`, `u8 kind` and the kind's fields: 1 loaded ammo type and 2 grenade type (`u8 value`, `u8 written`), 3 a shotgun's cartridges (`u32 writtenCRC`, `u8 n`, `n` × (`u8 place`, `u8 value`)), 4 an installed upgrade (`u32 writtenCRC`, `u8 place`, `stringZ upgrade`), 5 the actor's model (`stringZ worn`, `stringZ written`), 6 a quest task of the module in the actor's task registry (`u16 registryKey`, `u16 place`, `u32 size`, then the task as the registry writes it: id and `CGameTask`). `written` is the value `.scop` was given, `writtenCRC` the CRC-32 of the list as `.scop` holds it - the game's own entries, the module entries left out or set to the first type. A kind this build does not know ends the reading of the chunk. Absent when nothing names the module's data. |
@@ -388,7 +393,7 @@ save made by a stranger is trusted no further than the original game trusts one.
 A save is one moment of the world. It is taken at the start of a frame, whole, and no frame passes between two of its
 parts: the online objects write themselves into their server objects, the scripts answer for `.scoc`, the objects of
 the simulation and its registries are written, and the extension's records are collected. What asks for a save out of
-the middle of a frame (`M_SAVE_GAME`) gets it at the start of the next one.
+the middle of a frame (the console, a script) gets it at the start of the next one.
 
 - **The objects** (`ALifeObjectSnapshot`) are written by all threads at once, each object by its own C++ class, while
   the Lua machine rests. An object whose `STATE_Write` or `can_save` a script really overrides, and one that is a

@@ -75,10 +75,10 @@ void CExplosiveRocket::UpdateCL()
         inherited::UpdateCL();
 }
 
-void CExplosiveRocket::OnEvent(NET_Packet& P, u16 type)
+void CExplosiveRocket::OnEvent(const GameEvent& event)
 {
-    CExplosive::OnEvent(P, type);
-    inherited::OnEvent(P, type);
+    CExplosive::OnEvent(event);
+    inherited::OnEvent(event);
 }
 
 #ifdef DEBUG

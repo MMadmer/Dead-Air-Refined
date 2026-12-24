@@ -65,7 +65,7 @@ public:
     ~CDemoRecord() override;
 
     void OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX, bool invertY);
-    void IR_OnMouseMove(int dx, int dy) override;
+    void IR_OnMouseMove(float dx, float dy) override;
     void IR_OnMouseHold(int btn) override;
 
     void IR_OnKeyboardPress(int dik) override;

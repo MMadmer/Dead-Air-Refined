@@ -1,4 +1,4 @@
--- 3D PDA activation glue (docs/dead-air/pda-3d-port-plan.md, docs/dead-air/pda-1to1-plan.md).
+-- 3D PDA activation glue (docs/dead-air/PDA_3D.md).
 -- WINDOW-LED: the engine's da_pda3d::update() watches the PDA window each frame and calls
 -- _G.da_pda3d_activate/_G.da_pda3d_deactivate to make the in-hands item match it. This
 -- script only owns the alife side (create / activate_slot / release) - the proven

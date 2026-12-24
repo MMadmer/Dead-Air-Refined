@@ -560,10 +560,6 @@ bool CCustomMonster::net_Spawn(CSE_Abstract* DC)
     return true;
 }
 
-#ifdef DEBUG
-void CCustomMonster::OnHUDDraw(u32 context_id, CCustomHUD* /*hud*/, IRenderable* /*root*/) {}
-#endif
-
 void CCustomMonster::Exec_Action(float /**dt**/) {}
 // void CCustomMonster::Hit(float P, Fvector &dir,IGameObject* who, s16 element,Fvector position_in_object_space, float
 // impulse, ALife::EHitType hit_type)
@@ -573,7 +569,6 @@ void CCustomMonster::Hit(SHit* pHDS)
         inherited::Hit(pHDS);
 }
 
-void CCustomMonster::OnEvent(NET_Packet& P, u16 type) { inherited::OnEvent(P, type); }
 void CCustomMonster::net_Destroy()
 {
     inherited::net_Destroy();

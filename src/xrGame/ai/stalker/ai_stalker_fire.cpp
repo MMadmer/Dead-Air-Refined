@@ -297,8 +297,7 @@ void CAI_Stalker::Hit(SHit* pHDS)
         lua_hit.m_fImpulse = HDS.impulse;
         lua_hit.m_tDirection = HDS.direction();
         lua_hit.m_tHitType = HDS.hit_type;
-        const CGameObject* draftsman = smart_cast<const CGameObject*>(HDS.who);
-        lua_hit.m_tpDraftsman = draftsman ? draftsman->lua_game_object() : nullptr;
+        lua_hit.m_tpDraftsman = CGameObject::lua_game_object(HDS.who);
 
         static CScriptFunction<bool> before_hit("_G.CAI_Stalker__BeforeHitCallback");
         if (before_hit.find() && !before_hit(lua_game_object(), &lua_hit, HDS.boneID))

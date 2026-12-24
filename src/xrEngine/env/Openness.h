@@ -46,10 +46,12 @@ struct OpennessMap
     int width{}, depth{}; // texels, z by rows
     xr_vector<Height> roof; // the topmost solid surface at a texel's centre
 
-    // Over two by two of those texels: the span of what stands there and holds the wind, and the top of the leaves.
+    // Over two by two of those texels: the span of what stands there and holds the wind, the ground when that hangs clear
+    // of it - the edge of a bridge, a fence on legs -, and the top of the leaves.
     struct Block
     {
         Height low, high;
+        Height ground;
         Height crown;
     };
     int block_width{}, block_depth{};

@@ -44,15 +44,19 @@ public:
     void IR_OnMousePress(int btn) override;
     void IR_OnMouseRelease(int btn) override;
     void IR_OnMouseHold(int btn) override;
-    void IR_OnMouseMove(int x, int y) override;
+    void IR_OnMouseMove(float x, float y) override;
 
     void IR_OnKeyboardPress(int dik) override;
     void IR_OnKeyboardRelease(int dik) override;
     void IR_OnKeyboardHold(int dik) override;
+    void IR_OnTextInput(pcstr text) override;
 
     void IR_OnControllerPress(int key, const ControllerAxisState& state) override;
     void IR_OnControllerRelease(int key, const ControllerAxisState& state) override;
     void IR_OnControllerHold(int key, const ControllerAxisState& state) override;
+    void IR_OnControllerAttitudeChange(Fvector change) override;
+    void IR_OnControllerTouch(Fvector2 move) override;
+    void IR_OnControllerLost() override;
 
     void IR_OnMouseWheel(float x, float y) override;
     void IR_OnActivate() override;

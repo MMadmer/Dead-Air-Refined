@@ -30,7 +30,8 @@ public:
     virtual void reload(LPCSTR section);
     IC u16 last_material_idx() const;
     IC u16 self_material_idx() const;
-    IC SGameMtlPair* get_current_pair();
+    // The surface under the whole body, looked for anew.
+    IC u16 ground_material_idx();
 };
 
 #include "material_manager_inline.h"

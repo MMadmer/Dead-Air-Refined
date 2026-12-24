@@ -36,20 +36,13 @@ CEntityConditionSimple* CEntity::create_entity_condition(CEntityConditionSimple*
     return m_entity_condition;
 }
 
-void CEntity::OnEvent(NET_Packet& P, u16 type)
+void CEntity::OnEvent(const GameEvent& event)
 {
-    inherited::OnEvent(P, type);
+    inherited::OnEvent(event);
 
-    switch (type)
+    switch (event.type)
     {
-    case GE_DIE:
-    {
-        u16 id;
-        P.r_u16(id);
-        IGameObject* who = Level().Objects.net_Find(id);
-        Die(who);
-    }
-    break;
+    case GE_DIE: Die(Level().Objects.net_Find(event.as<GameEvent::Object>().id)); break;
     }
 }
 
@@ -282,10 +275,7 @@ void CEntity::KillEntity(u16 whoID, bool bypass_actor_check)
 
     if (!getDestroy())
     {
-        NET_Packet P;
-        u_EventGen(P, GE_DIE, ID());
-        P.w_u16(u16(whoID));
-        u_EventSend(P);
+        Level().Post({ GE_DIE, ID(), GameEvent::Object{ whoID } });
     }
 };
 
@@ -322,10 +312,7 @@ void CEntity::shedule_Update(u32 dt)
         if (Device.dwTimeGlobal > m_level_death_time + FORGET_KILLER_TIME)
         {
             m_killer_id = u16(-1);
-            NET_Packet P;
-            u_EventGen(P, GE_ASSIGN_KILLER, ID());
-            P.w_u16(u16(-1));
-            u_EventSend(P);
+            Level().Post({ GE_ASSIGN_KILLER, ID(), GameEvent::Object{ u16(-1) } });
         }
     }
 }

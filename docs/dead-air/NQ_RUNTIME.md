@@ -446,7 +446,7 @@ trigger, `run` for extra, `test` for cond).
 | `on_event(ctx, evt)` | main, trigger | Called for every event the node is subscribed to. Same return contract as `poll`. |
 | `finish(ctx, pin, external)` | main | Called on **every** completion, before `on_exit` runs. `external` is true when the completion was queued from outside the kind — a console `nq fire`, or a `once` `dialog.topic` passed by its leaf phrase. Only called if `begin` returned `"wait"`. |
 | `cancel(ctx)` | main | Called when the token is removed without completing (quest finished/reset, `nq jump`). Only called if `begin` returned `"wait"`. |
-| `save(ctx)` | main | Return a plain-data table to persist alongside the token. Called for every waiting token right before the blob is staged. |
+| `save(ctx)` | main | Return a plain-data table to persist alongside the token. Called for every waiting token when a save is taken (11.2), and at no other time. |
 | `load(ctx, w)` | main | Called after a load for every waiting token, with the table `save` returned. Re-create anything the engine does not persist (map spots, subscriptions). |
 | `events` | main, trigger | Array of event names to subscribe to unconditionally, e.g. `{ "npc_killed", "squad_dead" }`. |
 | `subscribe(ctx)` | main, trigger | Return an array of extra event names, computed from the node's parameters. |
@@ -974,13 +974,24 @@ decodes on any build; an `"M"` blob needs `marshal` present, and a build without
 it reports the blob as unreadable and starts from empty state. An untagged blob
 from an older revision is tried both ways.
 
-### 11.2 The restage rule
+### 11.2 The state is encoded when a save is taken
 
-A blob that was loaded does **not** ride along into the next save by itself —
-`GetLoadedBlob` does not stage it. The runtime therefore saves the state
-immediately at the end of `init`, and again at the end of any tick where
-something changed. Real-time accumulators alone force a restage no more often
-than every 5 seconds.
+The engine asks for it: every save it takes — by the player, by a script, at a
+level change — calls `xms_nq.on_save()` once, after the scripts' own
+`save_state` handlers and before the world is taken, on the game's thread. Only
+then is the state encoded and handed to `xms.save_data`, whole and as it is at
+that moment, real-time accumulators included. A change during play only marks
+the state (`core.mark_dirty()`); a save the mark is not set for carries what was
+encoded for the one before it.
+
+- `init` and `reload` mark the state, so the first save after a load carries it
+  whether or not anything has changed since.
+- A save taken before `init` — it runs one update after the first — leaves the
+  chunk of the loaded save as it is.
+- `on_level_changing` only records the level in the state: the save of the level
+  change is taken after it.
+- `core.save_now()` encodes and hands over at once. Nothing in the runtime needs
+  it; it is there for a script that wants to look at the encoded state.
 
 ### 11.3 Schema
 

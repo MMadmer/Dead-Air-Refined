@@ -20,6 +20,8 @@ public:
 
 private:
     xr_vector<CPHDestroyableNotificate*> m_notificate_objects;
+    xr_vector<shared_str> m_debris; // the parts that are only seen and heard: thrown with the others
+    float m_debris_time{};
     u16 m_depended_objects;
     Flags8 m_flags;
     SHit m_fatal_hit;
@@ -63,7 +65,8 @@ public:
 private:
     void NotificatePart(CPHDestroyableNotificate* dn);
     void PhysicallyRemovePart(CPHDestroyableNotificate* dn);
-    ;
+    void ThrowDebris();
+    void ReleaseParts();
 };
 
 #endif

@@ -5,7 +5,6 @@
 
 struct game_action;
 struct keyboard_key;
-class CUIColorAnimatorWrapper;
 
 class CUIEditKeyBind final : public CUIStatic, public CUIOptionsItem, public pureKeyMapChanged
 {

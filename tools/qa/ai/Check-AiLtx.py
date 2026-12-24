@@ -1,4 +1,4 @@
-"""Check configs/dead_air_x64_ai.ltx, the data of the human NPC AI (docs/dead-air/ai/PLAN.md 2.3-2.4).
+"""Check configs/dead_air_x64_ai.ltx, the data of the human NPC AI (docs/dead-air/NPC_AI.md, "The data file").
 
 The engine never crashes on bad AI data: a key it cannot parse keeps the value of the next section of the chain and
 logs one line, a missing section falls back to the default profile. This catches those mistakes before a run:

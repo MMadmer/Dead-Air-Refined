@@ -342,10 +342,7 @@ void CActor::net_Relcase(IGameObject* O)
         m_pVehicleWeLookingAt = nullptr;
     }
     if (HC && HC == m_holder)
-    {
-        m_holder->detach_Actor();
-        m_holder = nullptr;
-    }
+        lose_holder();
     inherited::net_Relcase(O);
 
     memory().remove_links(O);

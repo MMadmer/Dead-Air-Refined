@@ -16,6 +16,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Nobody sees this desktop: a fatal error goes into the log and ends the program instead of asking in a window.
+$env:GRIZZLY_UNATTENDED = '1'
 
 $nativeSource = @'
 using System;

@@ -496,8 +496,6 @@ void CActorCondition::AffectDamage_InjuriousMaterialAndMonstersInfluence()
         {ALife::eHitTypeBurn, fire_influence * one, BI_NONE},
         {ALife::eHitTypeRadiation, material_radiation * one, u16(Actor()->m_spine)}};
 
-    NET_Packet np;
-
     while (m_f_time_affected + one < tg)
     {
         m_f_time_affected += one;
@@ -513,9 +511,7 @@ void CActorCondition::AffectDamage_InjuriousMaterialAndMonstersInfluence()
                     //.								0.0f,
                     Fvector().set(0, 1, 0), nullptr, hits[i].bone, Fvector().set(0, 0, 0), 0.0f, type, 0.0f, false);
 
-                HDS.GenHeader(GE_HIT, m_object->ID());
-                HDS.Write_Packet(np);
-                CGameObject::u_EventSend(np);
+                Level().Post(GameEvent::Hit(m_object->ID(), HDS));
             }
 
         } // for
