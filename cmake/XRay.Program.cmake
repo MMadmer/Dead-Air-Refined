@@ -2,6 +2,7 @@
 # statics are built: what a module's constructors use stands before it.
 set(XRAY_PROGRAM_MODULES
     xrCore
+    xrAssets
     xrCDB
     xrMaterialSystem
     xrSound

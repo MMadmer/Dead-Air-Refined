@@ -1057,7 +1057,7 @@ try {
     Assert-That 'and is not offered a second time' ($log -match '\[mods\] qa\.reissue: the installed files are release 1\.0\.0' -and
         $log -notmatch 'qa\.reissue: 1\.0\.0 was published again')
     Assert-That 'staging folder is gone' (-not (Test-Path -LiteralPath $qaStaged))
-    $stage = [regex]::Match($log, 'Startup checkpoint:\s*([\d.]+) ms stage,[^\r\n]*Filesystem initialized')
+    $stage = [regex]::Match($log, 'Startup:\s*([\d.]+) ms,[^\r\n]* - core')
     $waited = if ($stage.Success) { [double]$stage.Groups[1].Value } else { 0 }
     Assert-That 'start waited for the relaunching process' ($waited -gt 5000) ("filesystem stage {0:N0} ms" -f $waited)
 

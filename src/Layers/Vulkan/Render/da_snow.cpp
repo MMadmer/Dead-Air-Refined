@@ -205,8 +205,6 @@ public:
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE3, 0u);
             C.r_dx11Texture("s_da_sn_factors", k_name_factors);
             C.r_dx11Texture("s_da_sn_roof", k_name_roof);
-            if (!RImplementation.o.msaa)
-                C.r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
             C.r_End();
             break;
         case 3:
@@ -266,9 +264,6 @@ public:
             C.r_dx11Texture("s_da_sn_stains", k_name_stains);
             C.r_dx11Texture("s_water_field", r2_RT_water_field);
             C.r_dx11Texture("s_water_class", k_name_water_class);
-            // The hardware depth tells first-person pixels apart (no single-sampled copy under MSAA).
-            if (!RImplementation.o.msaa)
-                C.r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
             C.r_End();
             break;
         case 1:

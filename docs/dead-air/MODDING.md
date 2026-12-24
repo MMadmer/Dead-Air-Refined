@@ -1991,19 +1991,25 @@ window, between them a blend), `r__light_falloff_core` (k, 4), `r__light_falloff
 
 ## Decals with normal and gloss
 
-The wallmarks - bullet holes, blood, scorch - only tinted the albedo, so a hole was a flat dark spot
-in any light. After the albedo pass each batch of marks is drawn again into the G-buffer's normal
-and gloss (`da_wmark_gbuf.vs/.ps`, a shader per mark texture made by `WallmarksEngine.cpp`), after
-DOOM Eternal's decals with normal and gloss. No mark has a normal map, so the mark's coverage - its
-alpha times how far it moves the surface off neutral grey, which a multiply mark's 0.5 leaves at
-zero - is a height whose slope bends the face normal (taken from the screen-space derivatives of the
-view position, the tangent frame from the texture coordinates'): the rim of a hole catches the lamp.
+The wallmarks - bullet holes, blood, scorch - are boxes that project their pictures onto the level
+and onto things and creatures (VULKAN_RENDERER.md 20). A mark is made as ever: a `wallmarks` list of
+a config or a material pair names textures, `effects\wallmark` draws them. Of a mark's shader the
+renderer takes the first texture and the blend: a mod that gives `effects_wallmark.s` another blend
+has it, a pixel shader of its own in it is not run. The marks lie on what is drawn, so a mark needs
+no bias; a model shader of a mod's own (`.s`) takes a body's marks when it states the stencil
+reference 3, as the game's do.
+
+After the albedo each picture is drawn again into the G-buffer's normal and gloss
+(`da_decal_surface.ps`), after DOOM Eternal's decals with normal and gloss. No mark has a normal map,
+so the mark's coverage - its alpha times how far it moves the surface off the colour that changes
+nothing, the 0.5 of a multiply mark - is a height whose slope bends the face normal (taken from the
+depth buffer, the tangent frame from the box's axes): the rim of a hole catches the lamp.
 Blood (a red mark) is wet, everything else matte. A packed normal cannot blend and the gloss is its
 target's alpha, so the coverage is a dither turning with the frame that TAA resolves - without a
 temporal filter a cut at half the coverage, which leaves no dots (Vulkan, `da_dither.h`); the write
 masks keep every other channel (the per-target mask needs independent blending, which
 `CStateManager::SetColorWriteEnable(rt, mask)` turns on). Look constants: `r__wmark_gbuf` (1; 0
-the stock marks, QA: 2 paints every mark's quad), `r__wmark_bump` (3), `r__wmark_gloss_blood`
+the albedo alone, QA: 2 paints every mark whole), `r__wmark_bump` (3), `r__wmark_gloss_blood`
 (0.2), `r__wmark_gloss` (0).
 
 ## Ambient occlusion over the frames

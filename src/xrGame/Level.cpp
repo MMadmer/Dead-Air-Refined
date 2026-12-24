@@ -216,27 +216,46 @@ void CLevel::OnFrame()
     m_feel_deny.feel_touch_update(temp_vector, 0.f);
     psDeviceFlags.set(rsDisableObjectsAsCrows, false);
     // commit events from bullet manager from prev-frame
-    stats.BulletManagerCommit.Begin();
-    BulletManager().CommitEvents();
-    stats.BulletManagerCommit.End();
-    stats.ClientRecv.Begin();
-    ClientReceive();
-    stats.ClientRecv.End();
-    MapManager().Update();
+    {
+        const Prof::Zone zone("bullets: hits");
+        stats.BulletManagerCommit.Begin();
+        BulletManager().CommitEvents();
+        stats.BulletManagerCommit.End();
+    }
+    {
+        const Prof::Zone zone("server messages");
+        stats.ClientRecv.Begin();
+        ClientReceive();
+        stats.ClientRecv.End();
+    }
+    {
+        const Prof::Zone zone("map");
+        MapManager().Update();
+    }
     if (Device.dwPrecacheFrame == 0)
     {
+        const Prof::Zone zone("tasks of the player");
         GameTaskManager().UpdateTasks();
     }
     // Inherited update
     inherited::OnFrame();
     VoxelGame::OnFrame();
     g_pGamePersistent->Environment().weather.SetClock(GetEnvironmentGameDayTimeSec(), game->GetGameTimeFactor());
-    GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
-    m_ph_commander->update();
-    m_ph_commander_scripts->update();
-    stats.BulletManagerCommit.Begin();
-    BulletManager().CommitRenderSet();
-    stats.BulletManagerCommit.End();
+    {
+        const Prof::Zone zone("level scripts");
+        GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
+    }
+    {
+        const Prof::Zone zone("physics commands");
+        m_ph_commander->update();
+        m_ph_commander_scripts->update();
+    }
+    {
+        const Prof::Zone zone("bullets: tracers");
+        stats.BulletManagerCommit.Begin();
+        BulletManager().CommitRenderSet();
+        stats.BulletManagerCommit.End();
+    }
     // after the objects: the shots of this frame are in, and the camera is where this frame draws it
     da_shells::update();
     // update static sounds
@@ -270,6 +289,7 @@ u32 ps_lua_gc_method = 1;
 
 void CLevel::script_gc()
 {
+    const Prof::Zone zone("scripts' memory");
     AIStats.LuaGC.Begin();
 
     switch (ps_lua_gc_method)

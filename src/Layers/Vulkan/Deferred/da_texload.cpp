@@ -51,14 +51,12 @@ struct TexloadState
     TexloadGroup batch;
     string32 batch_label{};
     size_t batch_textures{};
-    size_t batch_workers{};
     u64 batch_start{};
     u64 batch_end{};
-    bool batch_running{};
     bool batch_unreported{};
     xr_vector<xr_string> batch_lines;
 
-    // Synchronous loads (outside the pool) while a level loads and once it is in play; level_open from
+    // Synchronous loads (outside the batches) while a level loads and once it is in play; level_open from
     // the level's final upload to its unload.
     TexloadGroup load;
     TexloadGroup game;
@@ -71,9 +69,7 @@ TexloadState& texload()
     return state;
 }
 
-thread_local bool t_batch_worker = false;
-// A texture stream worker (da_texture_stream.cpp): its loads block no frame.
-thread_local bool t_stream_worker = false;
+thread_local DaTexloadOf t_of = DaTexloadOf::Frame;
 
 double qpc_ticks_per_ms()
 {
@@ -122,9 +118,9 @@ void report_batch(TexloadState& s, float wait_ms)
     string512 line;
     xr_sprintf(line,
         "batch %s: %zu textures queued, %u loads, %.0f MB, wall %.0f ms, "
-        "wait %.0f ms, create %.0f ms, read %.0f ms, codec %.0f ms cpu, %zu workers%s",
+        "wait %.0f ms, create %.0f ms, read %.0f ms, codec %.0f ms cpu%s",
         s.batch_label, s.batch_textures, g.count, double(g.bytes) / 1048576.0, ticks_to_ms(s.batch_end - s.batch_start),
-        wait_ms, g.create_ms, g.read_ms, g.codec_ms, s.batch_workers, errors);
+        wait_ms, g.create_ms, g.read_ms, g.codec_ms, errors);
     Msg("* [texload] %s", line);
     if (s.batch_lines.size() == kKeptBatchLines)
         s.batch_lines.erase(s.batch_lines.begin());
@@ -141,14 +137,6 @@ void report_sync(const TexloadGroup& g, pcstr when)
 // The level is in play: loaded, and its precache frames are over.
 bool level_in_play() { return g_pWorld && g_pWorld->bReady && !Device.dwPrecacheFrame; }
 
-// CPU the codec threads spent on the running batch.
-void texload_add_codec(double ms)
-{
-    TexloadState& s = texload();
-    std::lock_guard guard(s.lock);
-    if (s.batch_running)
-        s.batch.codec_ms += ms;
-}
 } // namespace
 
 
@@ -188,52 +176,42 @@ float da_texload_ms_since(u64 ticks) { return ticks_to_ms(da_texload_ticks() - t
 
 void da_texload_note(const DaTexloadSample& sample)
 {
-    if (t_stream_worker)
+    if (t_of == DaTexloadOf::Stream)
         return;
     TexloadState& s = texload();
     std::lock_guard guard(s.lock);
-    if (t_batch_worker)
+    if (t_of == DaTexloadOf::Batch)
+    {
         s.batch.add(sample, false);
+        s.batch_end = da_texload_ticks();
+    }
     else if (s.level_open && level_in_play())
         s.game.add(sample, true);
     else
         s.load.add(sample, true);
 }
 
-void da_texload_batch_worker() { t_batch_worker = true; }
+DaTexloadScope::DaTexloadScope(DaTexloadOf of) : m_before(std::exchange(t_of, of)) {}
 
-void da_texload_stream_worker() { t_stream_worker = true; }
+DaTexloadScope::~DaTexloadScope() { t_of = m_before; }
 
-void da_texload_batch_begin(pcstr label, size_t textures, size_t workers)
+void da_texload_batch_begin(pcstr label, size_t textures)
 {
     TexloadState& s = texload();
     std::lock_guard guard(s.lock);
-    // A batch that finished while nobody joined it.
-    if (s.batch_unreported && !s.batch_running)
-        report_batch(s, 0.f);
     s.batch = {};
     xr_strcpy(s.batch_label, label);
     s.batch_textures = textures;
-    s.batch_workers = workers;
     s.batch_start = da_texload_ticks();
     s.batch_end = s.batch_start;
-    s.batch_running = true;
     s.batch_unreported = true;
-}
-
-void da_texload_batch_end()
-{
-    TexloadState& s = texload();
-    std::lock_guard guard(s.lock);
-    s.batch_end = da_texload_ticks();
-    s.batch_running = false;
 }
 
 void da_texload_batch_joined(float wait_ms)
 {
     TexloadState& s = texload();
     std::lock_guard guard(s.lock);
-    if (s.batch_unreported && !s.batch_running)
+    if (s.batch_unreported)
         report_batch(s, wait_ms);
 }
 
