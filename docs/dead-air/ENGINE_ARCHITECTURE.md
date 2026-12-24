@@ -283,22 +283,28 @@ are two parts.
 - **A wait** runs what it waits for if nobody has begun it, then what belongs to it, and nothing else: it lasts no longer
   than its own work. A task of the frame waits for no job.
 - **The background gives way.** `High` is what somebody waits for: it begins at once, whatever else is at work. `Normal`
-  and `Low` never take the last thread, and while the player plays (`SetInPlay`) they share a quarter of the processor, on
-  its economical cores where it has them. A `Low` job nobody has begun when the game ends is left undone. A loop in a job
-  is done by the threads of the background.
+  and `Low` never take the last thread, and while the player plays (`SetInPlay`) they share a quarter of the processor's
+  threads, two at least, on its economical cores where it has them. `Low` never takes the last of these places either: it
+  may go on for minutes, and `Normal` begins beside it. A `Low` job nobody has begun when the game ends is left undone. A
+  loop in a job is done by the threads of the background.
 - **Per thread.** What is kept once for a thread - a mask, a solver - has `GetThreadsCount()` places and is found by
   `GetCurrentWorkerID()`, for both lanes.
-- **The end.** `Stop()` finishes the jobs before the file system and the memory go; what is added later is done on the spot.
+- **The end.** `Stop()` finishes the jobs before the file system and the memory go; what is added later is done on the spot,
+  so nobody adds a job under a lock the job takes. A service that sends itself the next job under its own lock does it by
+  `AddServiceJob`: after `Stop()` such a job is over without having run.
 
 A subsystem makes a thread of its own only when it waits on a device, the network or the operating system. Lua runs on the
-thread that owns it. `src/tests/jobs_tests.cpp` holds the rules.
+thread that owns it. `src/tests/jobs_tests.cpp` holds the rules; its suite `jobs_bench` measures how long a job somebody waits
+for takes to begin and a loop of the frame to end, alone and beside a background that is full.
 
 **Scratch memory.** A list that is built, read and forgotten within one call is a `ScratchVector` in a `ScratchScope`
 (`src/xrCore/Memory/Scratch.h`): room in an arena of the calling thread, given back when the scope ends, so what runs per
 frame and on several threads at once asks the heap for nothing. A list kept in a `static` or `thread_local` variable is no
-substitute: a thread that waits may run the same function again before the first call returns. The scopes of a thread end in
-the opposite order to that in which they opened, only the last one opened takes room, and no pointer into it is kept. What is
-handed from one part of the frame to another belongs to the part that made it. `src/tests/scratch_tests.cpp` holds the rules.
+substitute: a thread that waits may run the same function again before the first call returns. Only a step the frame takes
+once, on one thread, may keep one - the package of the lamps, the light grid, the plan of the plants -; what a view, an
+object or a turn of a loop calls has none. The scopes of a thread end in the opposite order to that in which they opened,
+only the last one opened takes room, and no pointer into it is kept. What is handed from one part of the frame to another
+belongs to the part that made it. `src/tests/scratch_tests.cpp` holds the rules.
 
 `Random` is a stream of numbers of its own on every thread (`src/xrCore/_random.h`), grown from one seed of the process,
 which `-random_seed <number>` sets; the main thread's is stream zero, so its numbers can be repeated. What has to come

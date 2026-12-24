@@ -7,6 +7,8 @@
 
 #include "check.h"
 
+#include <immintrin.h>
+
 #include <algorithm>
 #include <map>
 #include <memory>
@@ -319,6 +321,30 @@ TEST(jobs, in_play_the_background_keeps_to_its_part)
     CHECK(seen <= most, "%zu at once, %zu are allowed", seen.load(), most);
 }
 
+TEST(jobs, what_is_in_no_hurry_leaves_a_place_in_play)
+{
+    const size_t most = std::max<size_t>(TaskScheduler->GetWorkersCount() / 4, 2);
+    std::atomic<bool> open{};
+    std::atomic<size_t> begun{};
+    TaskScheduler->SetInPlay(true);
+    std::vector<TaskHandle> slow;
+    for (size_t i = 0; i < most; ++i)
+    {
+        slow.push_back(TaskScheduler->AddJob(JobPriority::Low, "slow", [&open, &begun] {
+            ++begun;
+            while (!open)
+                std::this_thread::yield();
+        }));
+    }
+    CHECK(comes_true([&] { return begun == most - 1; }));
+    CHECK(ended(*TaskScheduler, TaskScheduler->AddJob(JobPriority::Normal, "normal", [] {})));
+    CHECK(begun == most - 1, "%zu of %zu places", begun.load(), most);
+    open = true;
+    for (const TaskHandle job : slow)
+        CHECK(ended(*TaskScheduler, job));
+    TaskScheduler->SetInPlay(false);
+}
+
 TEST(jobs, a_loop_of_a_job_stays_in_the_background)
 {
     for (const JobPriority priority : { JobPriority::High, JobPriority::Normal, JobPriority::Low })
@@ -399,5 +425,93 @@ TEST(jobs, a_scheduler_that_stops_finishes_all_but_the_least)
         own.Wait(own.AddTask("late", [&late] { ++late; }));
         own.ForEachIndex("late", 10, [&late](size_t) { ++late; });
         CHECK(late == 12, "%u", late);
+
+        // A service that still sends a job to itself under the lock the job takes does not stand still.
+        std::mutex of_service;
+        {
+            const std::lock_guard guard(of_service);
+            CHECK(own.IsFinished(own.AddServiceJob(JobPriority::High, "late", [&late, &of_service] {
+                const std::lock_guard again(of_service);
+                ++late;
+            })));
+        }
+        CHECK(late == 12, "%u", late);
     }).join();
+}
+
+// How long a job somebody waits for takes to begin, and a loop of the frame to end, with the background idle and with every
+// place in it taken by jobs that go on. What it gives way to is not to tell the difference.
+TEST(jobs_bench, beside_long_jobs)
+{
+    constexpr u32 ROUNDS = 400;
+    const auto median = [](std::vector<double>& times) {
+        std::ranges::nth_element(times, times.begin() + times.size() / 2);
+        return times[times.size() / 2];
+    };
+    for (const bool in_play : {false, true})
+    {
+        TaskScheduler->SetInPlay(in_play);
+        for (const bool busy : {false, true})
+        {
+            std::atomic<bool> enough{};
+            std::vector<TaskHandle> fillers;
+            for (size_t i = 0; busy && i < TaskScheduler->GetWorkersCount(); ++i)
+            {
+                fillers.push_back(TaskScheduler->AddJob(JobPriority::Normal, "filler", [&enough] {
+                    while (!enough)
+                        _mm_pause();
+                }));
+            }
+            std::vector<double> begins, loops;
+            for (u32 round = 0; round < ROUNDS; ++round)
+            {
+                std::atomic<double> after{-1.};
+                const tests::Stopwatch watch;
+                const TaskHandle job = TaskScheduler->AddJob(JobPriority::High, "wanted", [&] { after = watch.ms(); });
+                ended(*TaskScheduler, job);
+                begins.push_back(after);
+
+                const tests::Stopwatch frame;
+                TaskScheduler->ForEachIndex("frame", 256, [](size_t) {
+                    for (u32 i = 0; i < 500; ++i)
+                        _mm_pause();
+                });
+                loops.push_back(frame.ms());
+            }
+            enough = true;
+            for (const TaskHandle job : fillers)
+                TaskScheduler->Wait(job);
+            const double slowest = std::ranges::max(begins);
+            printf("    %s, %s: a wanted job begins after %.3f ms (at worst %.3f), a loop of the frame takes %.3f ms\n",
+                in_play ? "in play" : "loading", busy ? "beside long jobs" : "alone", median(begins), slowest, median(loops));
+        }
+    }
+    TaskScheduler->SetInPlay(false);
+}
+
+// What it costs to give work away, without the work.
+TEST(jobs_bench, empty_work)
+{
+    constexpr u32 COUNT = 200000;
+    const auto of_one = [](const tests::Stopwatch& watch) { return watch.ms() * 1e6 / COUNT; };
+    {
+        const tests::Stopwatch watch;
+        for (u32 i = 0; i < COUNT; ++i)
+            TaskScheduler->Wait(TaskScheduler->AddTask("empty", [] {}));
+        printf("    a task, added and waited for: %.0f ns\n", of_one(watch));
+    }
+    {
+        TaskHandle last;
+        const tests::Stopwatch watch;
+        for (u32 i = 0; i < COUNT; ++i)
+            last = TaskScheduler->AddJob(JobPriority::Normal, "empty", After{last}, [] {});
+        TaskScheduler->Wait(last);
+        printf("    a job of a queue: %.0f ns\n", of_one(watch));
+    }
+    {
+        const tests::Stopwatch watch;
+        for (u32 i = 0; i < COUNT / 100; ++i)
+            TaskScheduler->ForEachIndex("empty", 256, [](size_t) {});
+        printf("    a loop of 256 indices: %.0f ns\n", of_one(watch) * 100);
+    }
 }

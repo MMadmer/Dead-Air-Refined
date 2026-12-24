@@ -87,8 +87,9 @@ void Lane::send(Kind kind)
         return;
     std::erase_if(m_jobs, [](const TaskHandle job) { return TaskScheduler->IsFinished(job); });
     // Whatever is loaded may be waited for before it has come, so its thread gives way to nobody.
-    m_jobs.push_back(kind == Loaders ? TaskScheduler->AddJob(JobPriority::High, "loader", [this] { run(Loaders); }) :
-                                       TaskScheduler->AddJob(JobPriority::Low, "maker", [this] { run(Makers); }));
+    m_jobs.push_back(kind == Loaders ?
+            TaskScheduler->AddServiceJob(JobPriority::High, "loader", [this] { run(Loaders); }) :
+            TaskScheduler->AddServiceJob(JobPriority::Low, "maker", [this] { run(Makers); }));
 }
 
 void Lane::run(Kind kind)
