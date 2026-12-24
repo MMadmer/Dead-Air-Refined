@@ -98,7 +98,6 @@ public:
     //-------------------------------------------------------------------
     // Controller ability
     bool HasUnderControl() { return (!m_controlled_objects.empty()); }
-    void TakeUnderControl(CEntity*);
     void UpdateControlled();
     void FreeFromControl();
     void OnFreedFromControl(const CEntity*); // если монстр сам себя освободил (destroyed || die)

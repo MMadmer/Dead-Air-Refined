@@ -185,7 +185,6 @@ private:
 public:
     float get_full_visibility_radius();
     float get_partial_visibility_radius();
-    float get_no_visibility_radius();
     TTime get_visibility_state_change_min_delay();
     bool can_be_seen() const override { return get_visibility_state() == full_visibility; }
     visibility_t get_visibility_state() const;

@@ -330,21 +330,6 @@ public:
     IC bool bfCheckIfSoundFrightful();
     IC bool bfCheckIfOutsideAIMap(Fvector& tTemp1);
 
-    //////////////////////////
-    // FSM STATES
-    //////////////////////////
-    void Death();
-    void FreeHuntingActive();
-    void FreeHuntingPassive();
-    void AttackFire();
-    void AttackRun();
-    void UnderFire();
-    void Retreat();
-    void Pursuit();
-    void FreeRecoil();
-    void ReturnHome();
-    void EatCorpse();
-    void test_movement();
     void init();
 
 public:

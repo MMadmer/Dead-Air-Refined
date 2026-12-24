@@ -47,7 +47,6 @@ public:
 
 private:
     bool spawn_phantom();
-    void delete_phantom(CPsyDogPhantom*);
     void register_phantom(CPsyDogPhantom*);
     void unregister_phantom(CPsyDogPhantom*);
 
