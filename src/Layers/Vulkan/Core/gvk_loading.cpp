@@ -1869,7 +1869,7 @@ private:
                 if (slot.role == Program::Role::Globals)
                     CopyMemory(s.data, p->globalsData.data(), std::min<size_t>(slot.size, p->globalsData.size()));
                 else
-                    ZeroMemory(s.data, slot.size);
+                    memset(s.data, 0, slot.size);
                 buffers[n] = { s.buffer, s.offset, slot.size };
                 w.pBufferInfo = &buffers[n];
                 break;

@@ -385,7 +385,7 @@ bool gpu()
                 indices.push_back(u16(e * 4 + i));
         static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
         g_sh.vb.Create(256 * sizeof(float));
-        ZeroMemory(g_sh.vb.Map(), 256 * sizeof(float));
+        memset(g_sh.vb.Map(), 0, 256 * sizeof(float));
         g_sh.vb.Unmap(true);
         g_sh.ib.Create(indices.size() * sizeof(u16));
         CopyMemory(g_sh.ib.Map(), indices.data(), indices.size() * sizeof(u16));

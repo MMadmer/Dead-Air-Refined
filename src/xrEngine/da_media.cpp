@@ -290,7 +290,7 @@ public:
     {
         if (!stat)
             return E_POINTER;
-        ZeroMemory(stat, sizeof(*stat));
+        memset(stat, 0, sizeof(*stat));
         stat->type = STGTY_STREAM;
         stat->cbSize.QuadPart = m_size;
         stat->grfMode = STGM_READ;
@@ -408,7 +408,7 @@ class GifSource final : public CDaMediaSource
         const u32 rw = std::min(f.width, m_width > f.left ? m_width - f.left : 0);
         const u32 rh = std::min(f.height, m_height > f.top ? m_height - f.top : 0);
         for (u32 y = 0; y < rh; ++y)
-            ZeroMemory(&m_canvas[(size_t(f.top + y) * m_width + f.left) * 4], size_t(rw) * 4);
+            memset(&m_canvas[(size_t(f.top + y) * m_width + f.left) * 4], 0, size_t(rw) * 4);
     }
 
 public:

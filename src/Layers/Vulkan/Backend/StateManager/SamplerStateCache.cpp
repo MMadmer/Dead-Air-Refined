@@ -87,7 +87,7 @@ void CSamplerStateCache::UseSceneBias(u32 contextId, bool use)
 
     m_bSceneBias[contextId] = use;
     // Only this context's bindings: the others may be recording on their own threads.
-    ZeroMemory(m_boundSamplerArrays[contextId], sizeof(m_boundSamplerArrays[contextId]));
+    memset(m_boundSamplerArrays[contextId], 0, sizeof(m_boundSamplerArrays[contextId]));
 }
 
 CSamplerStateCache::SHandle CSamplerStateCache::FindState(const StateDecs& desc, u32 StateCRC)
@@ -121,15 +121,15 @@ void CSamplerStateCache::ClearStateArray()
     }
 
     m_StateArray.clear();
-    ZeroMemory(m_boundSamplerCounts, sizeof(m_boundSamplerCounts));
+    memset(m_boundSamplerCounts, 0, sizeof(m_boundSamplerCounts));
     InvalidateBoundArrays();
 }
 
 void CSamplerStateCache::ResetContext(u32 contextId)
 {
     VERIFY(contextId < R__NUM_CONTEXTS);
-    ZeroMemory(m_boundSamplerCounts[contextId], sizeof(m_boundSamplerCounts[contextId]));
-    ZeroMemory(m_boundSamplerArrays[contextId], sizeof(m_boundSamplerArrays[contextId]));
+    memset(m_boundSamplerCounts[contextId], 0, sizeof(m_boundSamplerCounts[contextId]));
+    memset(m_boundSamplerArrays[contextId], 0, sizeof(m_boundSamplerArrays[contextId]));
 }
 
 bool CSamplerStateCache::IsAlreadyBound(
@@ -145,7 +145,7 @@ void CSamplerStateCache::MarkBound(u32 contextId, ShaderStage stage, const HArra
 
 void CSamplerStateCache::InvalidateBoundArrays()
 {
-    ZeroMemory(m_boundSamplerArrays, sizeof(m_boundSamplerArrays));
+    memset(m_boundSamplerArrays, 0, sizeof(m_boundSamplerArrays));
 }
 
 u32 CSamplerStateCache::PrepareSamplerStates(

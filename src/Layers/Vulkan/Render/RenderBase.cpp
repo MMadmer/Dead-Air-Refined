@@ -269,7 +269,7 @@ u32 CRenderBase::GetCacheStatPolys()
 void CRenderBase::Begin()
 {
     for (u32 id = 0; id < R__NUM_PARALLEL_CONTEXTS; ++id)
-        ZeroMemory(&contexts_pool[id].cmd_list.stat, sizeof(contexts_pool[id].cmd_list.stat));
+        memset(&contexts_pool[id].cmd_list.stat, 0, sizeof(contexts_pool[id].cmd_list.stat));
     auto& immediate = get_imm_context().cmd_list;
     immediate.OnFrameBegin();
     immediate.set_CullMode(CULL_CW);

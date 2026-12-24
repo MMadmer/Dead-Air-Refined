@@ -160,7 +160,7 @@ void ConvertVertexDeclaration(const xr_vector<gvk::VertexElement>& declIn, xr_ve
     }
 
     if (iDeclSize >= 0)
-        ZeroMemory(&declOut[iDeclSize], sizeof(declOut[iDeclSize]));
+        memset(&declOut[iDeclSize], 0, sizeof(declOut[iDeclSize]));
 }
 
 //-----------------------------------------------------------------------------

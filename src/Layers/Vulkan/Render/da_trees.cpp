@@ -2340,7 +2340,7 @@ public:
         // long as the longest run (the vertex shaders read the vertex buffer by the vertex's index).
         static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
         mesh_vb.Create(max_v * sizeof(float));
-        ZeroMemory(mesh_vb.Map(), max_v * sizeof(float));
+        memset(mesh_vb.Map(), 0, max_v * sizeof(float));
         mesh_vb.Unmap(true);
         mesh_ib.Create((indices + size_t(max_sites) * 6) * sizeof(u32));
         u32* index = static_cast<u32*>(static_cast<void*>(mesh_ib.Map()));
