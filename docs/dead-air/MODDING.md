@@ -2077,6 +2077,30 @@ A prop, a car or a helicopter whose model has a `[destroyed]` section falls into
 - What a whirlwind tears apart and what is left of a creature are objects whatever their models say.
 - A pane (`breakable_object`) leaves the level in the moment it breaks; its shards are debris for `remove_time` seconds.
 
+## Doors, gates, lifts and platforms
+
+The game knows a physics object (`O_PHYS_S` and what derives from it) as a thing that moves by the object's own model; no
+key declares it.
+
+- **A leaf on a joint**: the model has a bone `door` with a joint of the type Joint (a hinge) or Slider and limits. The
+  end the lower limit gives is the open one, as for the stock `ph_door`. The size is the bone's box, whatever it measures;
+  only a bone without one counts as a leaf of 1.1 m.
+- **A shell led by an animation**: the user data has `[animated_object]`. Every bone the animation moves is a part of its own.
+
+What follows from it:
+
+- **People open and shut a door on their way** once its script has told of it: `register_door_for_npc()`, or the first
+  `on_door_is_open()` / `on_door_is_closed()` - so a sliding door of the stock `ph_door` counts as well. They ask for it
+  1.4 seconds before they reach it, for a door that takes longer as much sooner as it takes, up to 4 seconds. Who goes
+  through the doorway asks for the door to be opened, who only passes where the open leaf would stand for it to be shut.
+  The door itself is moved by its script in `use_callback`, as before.
+- **People wait** for a leaf, a gate or a platform on its way that would meet them within a second and a half.
+- **Whoever stands on a platform goes along with it**, turns with it, walks and jumps relative to it and keeps its speed
+  when jumping off: the player, people, creatures. So does whoever stands on a thing at least four times as heavy, the
+  roof of a car included.
+- An object whose door has been torn off its hinge is a door no longer.
+- `is_door_locked_for_npc()` and `is_door_blocked_by_npc()` of an object nobody has registered answer `false`.
+
 ## Weapons and bullets: what the numbers mean
 
 - `rpm`, `rpm_mode_2`, `rpm_actor` of a weapon are the rounds a minute it fires, at any frame rate. Several rounds of one
@@ -2568,7 +2592,7 @@ own: every explosion; an anomaly of a section with `blowout_wind`, which draws t
 
 There may be hundreds: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
 air of a place (`EnvironmentFrame::AirAt`: bodies, bullets, flames and their smoke) gets the weather's wind as
-far as it reaches there and the local sources from an index of the ground by cells of 8 m. A source moves the
+far as it reaches there and the local sources from an index of the ground by cells of 16 m. A source moves the
 air on its own side of a roof: a grenade in a house blows about what is in the house. The sprites of an effect
 with a wind share (`[particle_wind]`) drift in one wind, asked a few times a second; near a source each of
 them asks for the air at its own place, and is lifted and pressed down besides. On the graphics card a compute
@@ -3780,6 +3804,36 @@ hands stay empty the one thing nobody could see was WHICH gate was holding; now 
 `tools\qa\water\hands.lua` is the acceptance probe - it claims the hands the way a scene does,
 never starts one, and asserts that everything comes back.
 
+
+## Legs on the ground
+
+A creature whose model says `[ik]` in its user data (`userdata` of its description, above) puts its feet on what is
+under them: any number of limbs, along whatever the creature calls up. A stalker and the actor do it with their two legs
+and need no section.
+
+```ini
+[ik]
+num_limbs = 4
+step_height = 0.05
+
+[ik_limb0]
+bones = bip01_l_thigh, bip01_l_calf, bip01_l_foot, bip01_l_toe0
+foot_normal = 1, 0, 0
+foot_direction = 0, 0, 1
+align_toe = off
+```
+
+- `bones` - the hip, the knee, the ankle and the toe. A model without the toe's bone leaves the last name out, and the
+  ankle's bone stands for it. How far the knee bends is told by the limits of its joint.
+- `foot_normal` leads out of the sole, `foot_direction` to the toe, in the axes of the ankle's bone, or of the toe's
+  with `align_toe = on`. The values above are the defaults.
+- A limb whose bones the model has not is left out, and the log says so.
+
+When a foot stands is the motion's to say: a motion with step marks has one list of intervals per limb, in the order of
+the sections. While an interval runs, the foot stays where it came down and lies on the ground's slope (30 degrees at
+most); between them it goes to where the next one begins, and the body sinks or rises by up to half a metre for the
+feet to reach. In a motion without marks a foot stands while its sole is no higher than `step_height` (metres) over the
+floor of the model; without the key such a motion is played as it is.
 
 ## A motion id belongs to a rig
 

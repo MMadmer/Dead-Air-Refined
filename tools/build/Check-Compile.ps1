@@ -80,8 +80,8 @@ function Invoke-Locked([scriptblock]$what) {
     try { & $what } finally { $lock.ReleaseMutex() }
 }
 
-# The compilers of every tree together leave the machine room to breathe: each takes one of these places first.
-$places = [Math]::Max(2, [int]([Environment]::ProcessorCount * 0.7))
+# The compilers of every tree together are as many as the processor has threads: each takes one of these places first.
+$places = [Environment]::ProcessorCount
 $takePlace = {
     param([int]$count)
     $seats = [Threading.Mutex[]](1..$count | ForEach-Object { [Threading.Mutex]::new($false, "Global\grizzly_compiler_$_") })
@@ -143,7 +143,7 @@ try {
                 if ($line -match '^(.+): #deps 0,') { Remove-Item -LiteralPath (Join-Path $buildDir $Matches[1]) -ErrorAction SilentlyContinue }
             }
             $place = & $takePlace $places
-            try { $said = ninja -C $buildDir -f "build-$Configuration.ninja" -j 2 @headers 2>&1; $broken = $LASTEXITCODE } finally { $place.ReleaseMutex() }
+            try { $said = ninja -C $buildDir -f "build-$Configuration.ninja" -j $Jobs @headers 2>&1; $broken = $LASTEXITCODE } finally { $place.ReleaseMutex() }
             if ($broken) {
                 Write-Output "FAIL what the files need first"
                 $said | Where-Object { $_ -match ': (fatal )?error|ninja: error' } | Select-Object -First 30 | ForEach-Object { Write-Output "  $_" }

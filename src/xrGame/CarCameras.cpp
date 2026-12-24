@@ -29,9 +29,7 @@ void CCar::cam_Update(float dt, float fov)
     case ectFirst:
         // rotate head
         if (OwnerActor())
-            OwnerActor()->Orientation().yaw = -active_camera->yaw;
-        if (OwnerActor())
-            OwnerActor()->Orientation().pitch = -active_camera->pitch;
+            OwnerActor()->LookFromHolder(-active_camera->yaw, -active_camera->pitch);
         break;
     case ectChase: break;
     case ectFree: break;

@@ -92,6 +92,16 @@ protected:
     dVector3 m_jump_depart_position;
     dVector3 m_death_position;
     Fvector m_jump_accel;
+    // What bears the character and moves by itself: a lift, a platform, the deck of a vehicle. Its own movement is
+    // reckoned against it, and in the air against what it has left.
+    struct SSupport
+    {
+        dBodyID body{}; // to be compared alone, it may be gone
+        Fvector velocity{};
+        float turn{}; // radians a second, as the heading grows
+    };
+    SSupport m_support;
+    SSupport m_ground; // of the step in progress, by its ground contact
 
     Fvector m_last_environment_update;
     u16 m_last_picked_material;
@@ -209,6 +219,8 @@ public:
     void SetPosition(const Fvector& pos) override;
     void GetVelocity(Fvector& vvel) const override;
     void GetSmothedVelocity(Fvector& vvel) override;
+    const Fvector& SupportVelocity() const override { return m_support.velocity; }
+    float SupportTurn() const override { return m_support.turn; }
     void SetVelocity(Fvector vel) override;
     void SetAirControlFactor(float factor) override { m_air_control_factor = factor; }
     void SetElevator(IClimableObject* climable) override { m_elevator_state.SetElevator(climable); };
@@ -268,6 +280,8 @@ public:
 private:
     void CheckCaptureJoint();
     void ApplyAcceleration();
+    SSupport GroundOf(dBodyID body, CPHObject* object, const dReal* point) const;
+    void UpdateSupport(dReal step);
 
     u16 RetriveContactBone();
     void SafeAndLimitVelocity();

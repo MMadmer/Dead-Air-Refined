@@ -29,15 +29,19 @@ float told(const std::string& line, const std::string& what)
     return at == std::string::npos ? -1.f : float(std::atof(line.c_str() + at + what.size()));
 }
 
-// Frames of a millisecond, so that the usual one is known.
-void quiet_frames(u32 count)
+// Frames of a millisecond, so that the usual one is known. Answers the longest: a busy machine makes some of them longer.
+float quiet_frames(u32 count)
 {
+    float longest = 0.f;
     for (u32 i = 0; i < count; ++i)
     {
+        const tests::Stopwatch watch;
         Hitches::frame_begins(i);
         work(1.);
         Hitches::frame_ends(true);
+        longest = std::max(longest, float(watch.ms()));
     }
+    return longest;
 }
 } // namespace
 
@@ -45,7 +49,7 @@ TEST(hitches, a_slow_frame_tells_what_it_did)
 {
     Hitches::reset();
     Hitches::slower_than_ms = 25;
-    quiet_frames(5);
+    const float longest = quiet_frames(5);
 
     float spawned, modelled, waited, alone;
     Hitches::frame_begins(77);
@@ -73,7 +77,8 @@ TEST(hitches, a_slow_frame_tells_what_it_did)
     const std::string line = said;
     CHECK(line.starts_with("frame 77 took "), "%s", line.c_str());
     CHECK_NEAR(told(line, "took "), spawned + modelled + waited + alone + unnamed, 2.f);
-    CHECK_NEAR(told(line, "usually "), 1.f, 1.f);
+    const float usual = told(line, "usually ");
+    CHECK(usual > .9f && usual < longest + .1f, "%s", line.c_str());
     CHECK_NEAR(told(line, "spawn wolf "), spawned, 1.5f, "without what lay within: %s", line.c_str());
     CHECK_NEAR(told(line, "model monsters\\wolf "), modelled, 1.5f);
     CHECK_NEAR(told(line, "file alone.ltx "), alone, 1.5f);

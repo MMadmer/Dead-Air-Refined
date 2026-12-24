@@ -118,56 +118,48 @@ void CUIArtefactDetectorAdv::update()
     float dest_y_rot = -dest.getH();
 
     m_cur_y_rot = angle_inertion_var(m_cur_y_rot, dest_y_rot, PI_DIV_4, PI_MUL_4, PI_MUL_2, Device.fTimeDelta);
+    TurnNeedle();
 }
 void CAdvancedDetector::on_a_hud_attach()
 {
     inherited::on_a_hud_attach();
-    ui().SetBoneCallbacks();
+    ui().DeclareNeedle();
 }
 
 void CAdvancedDetector::on_b_hud_detach()
 {
     inherited::on_b_hud_detach();
-    ui().ResetBoneCallbacks();
+    ui().ReleaseNeedle();
 }
 
-void CUIArtefactDetectorAdv::BoneCallback(CBoneInstance* B)
-{
-    CUIArtefactDetectorAdv* P = static_cast<CUIArtefactDetectorAdv*>(B->callback_param());
-    Fmatrix rY;
-    rY.rotateY(P->CurrentYRotation());
-    B->mTransform.mulB_43(rY);
-}
-
-void CUIArtefactDetectorAdv::SetBoneCallbacks()
+void CUIArtefactDetectorAdv::DeclareNeedle()
 {
     attachable_hud_item* itm = m_parent->HudItemData();
     R_ASSERT(itm);
     m_bid = itm->m_model->LL_BoneID("screen_bone");
-    // a mod model without the bone: BI_NONE would index far past the bone array (a write)
-    if (m_bid == BI_NONE || m_bid >= itm->m_model->LL_BoneCount())
+    m_needle = itm->m_model->AddLayer({.bone = m_bid, .kind = poses::LayerKind::BoneTurn});
+    if (!m_needle)
     {
+        m_bid = BI_NONE;
         Msg("! Detector: no 'screen_bone' in the model, the needle will not work");
         return;
     }
 
-    CBoneInstance& bi = itm->m_model->LL_GetBoneInstance(m_bid);
-    bi.set_callback(bctCustom, BoneCallback, this);
-
     float p, b;
-    bi.mTransform.getHPB(m_cur_y_rot, p, b);
+    itm->m_model->LL_GetTransform(m_bid).getHPB(m_cur_y_rot, p, b);
+    TurnNeedle();
 }
 
-void CUIArtefactDetectorAdv::ResetBoneCallbacks()
+void CUIArtefactDetectorAdv::TurnNeedle()
+{
+    m_parent->HudItemData()->m_model->SetLayer(m_needle, Fmatrix().rotateY(CurrentYRotation()));
+}
+
+void CUIArtefactDetectorAdv::ReleaseNeedle()
 {
     attachable_hud_item* itm = m_parent->HudItemData();
     R_ASSERT(itm);
-    u16 bid = itm->m_model->LL_BoneID("screen_bone");
-    if (bid == BI_NONE || bid >= itm->m_model->LL_BoneCount()) // see SetBoneCallbacks
-        return;
-
-    CBoneInstance& bi = itm->m_model->LL_GetBoneInstance(bid);
-    bi.reset_callback();
+    itm->m_model->RemoveLayer(m_needle);
 }
 
 float CUIArtefactDetectorAdv::CurrentYRotation() const

@@ -177,7 +177,8 @@ bool xrServer::MayActivate(u16 id_parent, u16 id_entity) const
     return false;
 }
 
-// True when the parent holds the entity now, and did not before.
+// True when the parent holds the entity now and did not before, and the parent's object is to hear of it: one that is
+// still to be made is given to it as it is made.
 bool xrServer::Take(u16 id_parent, u16 id_entity)
 {
     CSE_Abstract* e_parent = ID_to_entity(id_parent);
@@ -191,12 +192,12 @@ bool xrServer::Take(u16 id_parent, u16 id_entity)
     if (!e_entity)
         return false;
 
-    for (const u16 id : { id_parent, id_entity })
+    for (const CSE_Abstract* entity : { e_parent, e_entity })
     {
-        if (lives_in_level(id))
+        if (entity->spawn_ticket || lives_in_level(entity->ID))
             continue;
         Msg("! ERROR on ownership: %s object is not valid on sv client. parent_id = [%d], entity_id = [%d], frame = [%d]",
-            id == id_parent ? "parent" : "entity", id_parent, id_entity, Device.dwFrame);
+            entity == e_parent ? "parent" : "entity", id_parent, id_entity, Device.dwFrame);
         return false;
     }
 
@@ -206,10 +207,10 @@ bool xrServer::Take(u16 id_parent, u16 id_entity)
     game->OnTouch(id_parent, id_entity);
     e_entity->ID_Parent = id_parent;
     e_parent->children.push_back(id_entity);
-    return true;
+    return !e_entity->spawn_ticket;
 }
 
-// True when the parent held the entity and holds it no more.
+// True when the parent held the entity and holds it no more, and their objects are to hear of it.
 bool xrServer::Reject(u16 id_parent, u16 id_entity)
 {
     CSE_Abstract* e_parent = ID_to_entity(id_parent);
@@ -247,7 +248,13 @@ bool xrServer::Reject(u16 id_parent, u16 id_entity)
     game->OnDetach(id_parent, id_entity);
     e_entity->ID_Parent = 0xffff;
     children.erase(child);
-    return true;
+    if (!e_entity->spawn_ticket)
+        return true;
+
+    // Its object is still to be made: by itself then, where the holder stands.
+    const IGameObject* const holder = Level().Objects.net_Find(id_parent);
+    e_entity->o_Position = holder ? holder->Position() : e_parent->o_Position;
+    return false;
 }
 
 // What an entity holds goes with it, the children first.
@@ -275,12 +282,25 @@ void xrServer::Destroy(u16 id)
     const u16 parent_id = e_dest->ID_Parent;
     if (parent_id != 0xffff && Reject(parent_id, id))
         Tell(GameEvent{ GE_OWNERSHIP_REJECT, parent_id, GameEvent::Release{ id, true } });
-    Tell(GameEvent{ GE_DESTROY, id });
+    if (!e_dest->spawn_ticket)
+        Tell(GameEvent{ GE_DESTROY, id });
 
     if (e_dest->m_bALifeControl && ai().get_alife() && ai().alife().objects().object(id, true))
         game->alife().release(e_dest, false);
 
     entity_Destroy(e_dest);
+}
+
+void xrServer::ReadState(CSE_Abstract& entity, NET_Packet& P, const u32 size)
+{
+    const u32 start = P.r_tell();
+    entity.UPDATE_Read(P);
+    if (P.r_tell() - start == size)
+        return;
+    string16 clsid;
+    CLSID2TEXT(entity.m_tClassID, clsid);
+    xrDebug::Fatal(DEBUG_INFO, "UPDATE_Read of '%s' [%s][%u] reads %u bytes of a state of %u", clsid,
+        entity.name_replace(), entity.ID, P.r_tell() - start, size);
 }
 
 void xrServer::Process_update(NET_Packet& P)
@@ -289,25 +309,11 @@ void xrServer::Process_update(NET_Packet& P)
     {
         const u16 ID = P.r_u16();
         const u8 size = P.r_u8();
-        const u32 start = P.r_tell();
 
-        CSE_Abstract* E = ID_to_entity(ID);
-        if (!E)
-        {
+        if (CSE_Abstract* const entity = ID_to_entity(ID))
+            ReadState(*entity, P, size);
+        else
             P.r_advance(size);
-            continue;
-        }
-
-        E->UPDATE_Read(P);
-        if (P.r_tell() - start != size)
-        {
-            string16 clsid;
-            CLSID2TEXT(E->m_tClassID, clsid);
-            xrDebug::Fatal(DEBUG_INFO,
-                "Size from '%s' CSE_* UPDATE_Read does not match its net_Export: "
-                "r_tell() = %d, pos = %d, objectID = %d, expected = %u, actual = %u",
-                clsid, P.r_tell(), start, E->ID, size, P.r_tell() - start);
-        }
     }
 }
 

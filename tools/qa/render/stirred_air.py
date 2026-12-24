@@ -6,7 +6,8 @@
 Runs the injection of the froxel volume (da_froxel_inject.cs) and the sheet of the rain (da_rain_sheet.cs) on the
 graphics card, over still air and over air a source moves, and says what the pictures cannot be asked for: whether the
 haze goes with the air at its speed and keeps its density, whether a drop past the source is left alone, how the ones in
-it lean, and what both cost. No game is needed; exit code 1 when something is off.
+it lean, and what both cost; and whether the map of the sky keeps the drops and their splashes out from under a roof, on
+the side of the world the roof is on. No game is needed; exit code 1 when something is off.
 
     python tools\\qa\\render\\stirred_air.py
     python tools\\qa\\render\\stirred_air.py --out haze.png    # and the haze of a vortex, five moments of it from above
@@ -20,6 +21,7 @@ from gpu_compute import Gpu
 from wind_volume import AIR, PUSH, SHAPES, VORTEX, Pass, places, row
 
 WALK = 2.5  # r4_rendertarget_phase_froxels.cpp kStirWalk
+STREAKS, FLAKES, CROWNS = range(3)  # the sections of the sheet
 
 
 class Haze:
@@ -61,38 +63,55 @@ class Haze:
 
 
 class Rain:
-    """The sheet with one class of what falls, straight down, round an eye at (0, 2, 0) over open ground at 0."""
+    """The sheet with one class of what falls round an eye at (0, 2, 0) over open ground at 0."""
 
     COUNT = 32768
+    HALF, SIDE, ABOVE = 64, 256, 60  # the rain's map: half its side and its depth in metres, its texels
 
     def __init__(self, gpu):
         self.gpu, self.shader = gpu, gpu.shader("da_rain_sheet")
         self.args = gpu.buffer(np.zeros(15, np.uint32))
-        self.rows = gpu.buffer(np.zeros((2, self.COUNT, 8), np.float32))
+        self.rows = gpu.buffer(np.zeros((3, self.COUNT, 8), np.float32))
         flat = gpu.image((8, 8, 4))
         self.given = {name: flat for name, (_, kind) in self.shader.resources.items() if kind == 2}  # sampled pictures
         self.given |= {name: gpu.sampler() for name, (_, kind) in self.shader.resources.items() if kind == 0}
-        cover = gpu.image((256, 256, 1), "f4").write(1.0)  # nothing over the ground, as deep as the map goes
-        self.given |= {"s_rain_cover": cover, "u_rain_args": self.args, "u_rain_rows": self.rows}
+        self.cover = gpu.image((self.SIDE, self.SIDE, 1), "f4")
+        self.roof(None)
+        self.given |= {"s_rain_cover": self.cover, "u_rain_args": self.args, "u_rain_rows": self.rows}
 
-    def fall(self, air, moves, flakes=False, time=0.0):
-        """Place and alpha, then a streak's way and length or a flake's half width, of all that is drawn; the milliseconds."""
+    def roof(self, box):
+        """The map with one roof, ((from x, z), (to x, z), its height), as the renderer lays it (r3_R_rain.cpp, rain_view):
+        x to the right of the picture, z to its top, the depth down from the map's height."""
+        ndc = (np.arange(self.SIDE) + 0.5) / self.SIDE * 2 - 1
+        x, z = np.meshgrid(ndc * self.HALF, -ndc * self.HALF)
+        height = np.zeros_like(x)
+        if box:
+            (x0, z0), (x1, z1), top = box
+            height[(x > x0) & (x < x1) & (z > z0) & (z < z1)] = top
+        self.cover.write(((self.ABOVE - height) / self.ABOVE)[..., None])
+
+    def fall(self, air, moves, what=STREAKS, time=0.0, wind=0.0):
+        """Place and alpha, then a streak's way and length, a flake's half width or a crown's slant and size, of all that
+        is drawn; the milliseconds. wind: the drops' way along x for a metre of their fall."""
+        flakes = what == FLAKES
         speed = np.linspace(0.6, 1.5, 32) if flakes else np.linspace(40, 80, 32)
         buckets = np.zeros((4, 32, 8), np.float32)
         buckets[..., 5] = -speed
+        buckets[..., 4] = wind * speed
         buckets[..., 2] = np.linspace(0, 1, 32, endpoint=False)
         self.args.array[:] = 0
         self.rows.array[:] = 0
-        ends = (0, self.COUNT) if flakes else (self.COUNT, self.COUNT)
+        ends = [self.COUNT if of >= what else 0 for of in (STREAKS, FLAKES, FLAKES, CROWNS)]
         ms = self.shader.run((self.COUNT // 64, 1, 1), {
-            "da_rs_eye": (0, 2, 0, 25), "da_rs_first": (*ends, self.COUNT, self.COUNT),
-            "da_rs_class": ((-20, 50, 50, 30), (-10, 24, 30, 14), (-1.2, 5, 50, 3), (0, 1, 50, 1)),
-            "da_rs_look": (0.012, 0.9, 0.9, 0.9), "da_rs_room": (self.COUNT, 0, time, 1 / 8),
-            "da_rs_planes": ((0, 0, 0, -1),) * 6, "da_rs_map": (0, 0, 0.5 / 64, 60), "da_rs_map2": (256, 60, 0.5, 0),
+            "da_rs_eye": (0, 2, 0, 25), "da_rs_first": ends,
+            "da_rs_class": ((-20, 50, 50, 30), (-10, 24, 30, 14), (-1.2, 5, 50, 3), (-20, 1, 30, 14)),
+            "da_rs_look": (0.012, 0.9, 0.9, 0.9), "da_rs_room": (self.COUNT, self.COUNT, time, 1 / 8),
+            "da_rs_planes": ((0, 0, 0, -1),) * 6, "da_rs_map": (0, 0, 0.5 / self.HALF, self.ABOVE),
+            "da_rs_map2": (self.SIDE, self.ABOVE, 2 * self.HALF / self.SIDE, 0),
             "da_wind_air": (0, 0, 0, float(moves))},
             {**self.given, "da_rs_buckets": self.gpu.buffer(buckets), "s_wind_air": air})
-        drawn = int(self.args.array[5 if flakes else 0]) // 6
-        return self.rows.array[int(flakes), :drawn].copy(), ms
+        drawn = int(self.args.array[11]) if what == CROWNS else int(self.args.array[5 * what]) // 6
+        return self.rows.array[what, :drawn].copy(), ms
 
 
 def main():
@@ -146,21 +165,20 @@ def main():
     rain = Rain(gpu)
     source = row(PUSH, (6, 2, 0), 1.6 * 6, size=0.55 * 6)
     order = lambda rows: rows[np.lexsort(rows.T)]
-    for flakes in (False, True):
-        what = "flakes" if flakes else "streaks"
+    for of, what in ((STREAKS, "streaks"), (FLAKES, "flakes")):
         wind.air.write(0)
-        calm, calm_ms = rain.fall(wind.air, True, flakes)
-        idle, idle_ms = rain.fall(wind.air, False, flakes)
+        calm, calm_ms = rain.fall(wind.air, True, of)
+        idle, idle_ms = rain.fall(wind.air, False, of)
         check(len(calm) > 500 and np.array_equal(order(calm), order(idle)), f"{len(calm)} {what}: still air leaves them alone")
         wind.run([source], (AIR,))
-        blown, blown_ms = rain.fall(wind.air, True, flakes)
+        blown, blown_ms = rain.fall(wind.air, True, of)
         # (Past the source's reach and the way of one walk nothing may change.)
         past = lambda rows: order(rows[np.linalg.norm(rows[:, :3] - source[:3], axis=1) > source[3] + 9.0])
         check(np.array_equal(past(calm), past(blown)), f"{len(past(calm))} of them past the source's reach fall as they did")
         away = blown[:, :3] - source[:3]
         far = np.linalg.norm(away, axis=1)
         core = far < 4.0
-        if flakes:
+        if of == FLAKES:
             before = np.linalg.norm(calm[:, :3] - source[:3], axis=1)
             print(f"       within 3 m of the source {np.sum(before < 3.0)} flakes were, {np.sum((far < 3.0) & (blown[:, 3] > 0.05))} are")
             check(np.sum(far < 3.0) < 0.7 * np.sum(before < 3.0), "it clears them away")
@@ -170,6 +188,33 @@ def main():
             print(f"       {core.sum()} near it lean by {np.median(slant):.0f} degrees, the most {slant.max():.0f}")
             check((lean > 0).mean() > 0.95 and slant.max() < 50.0, "they lean away from it, none to the level")
         print(f"       {idle_ms:.3f} ms without a source, {blown_ms:.3f} ms with one")
+
+    print("\nthe roof")
+    (x0, z0), (x1, z1), top = box = (4, 3), (14, 9), 6.0
+    for slant in (0.0, 0.5):
+        print(f"       what falls goes {slant} m along x for a metre down")
+        for of, what in ((STREAKS, "streaks"), (FLAKES, "flakes"), (CROWNS, "crowns")):
+            rain.roof(None)
+            free, _ = rain.fall(wind.air, False, of, wind=slant)
+            rain.roof(box)
+            kept, _ = rain.fall(wind.air, False, of, wind=slant)
+
+            def inside(rows, turn=1, along=0.0):
+                # (A step in from the edge, where a flake swings and a texel ends.)
+                x, y, z = rows[:, 0] - along * (top - rows[:, 1]), rows[:, 1], rows[:, 2] * turn
+                return (x > x0 + 0.5) & (x < x1 - 0.5) & (z > z0 + 0.5) & (z < z1 - 0.5) & (y < top - 0.1)
+
+            across = np.sum(inside(free, -1)), np.sum(inside(kept, -1))
+            check(np.sum(inside(free)) > 20 and not np.any(inside(kept)),
+                  f"{np.sum(inside(free))} {what} under the roof's place without it, {np.sum(inside(kept))} with it")
+            check(across[0] > 20 and across[0] == across[1], f"across the eye from it {across[0]} and {across[1]}")
+            if of == CROWNS:
+                over = (kept[:, 0] > x0 + 0.5) & (kept[:, 0] < x1 - 0.5) & (kept[:, 2] > z0 + 0.5) & (kept[:, 2] < z1 - 0.5)
+                check(over.sum() > 20 and np.allclose(kept[over, 1], top, atol=0.05), f"{over.sum()} crowns stand on it")
+            elif slant:
+                lee = lambda rows: np.sum(inside(rows, along=slant) & (rows[:, 0] > x1))
+                print(f"       past its edge down the wind {lee(free)} fell without it, {lee(kept)} do")
+    rain.roof(None)
 
     if args.out:
         from PIL import Image as Picture

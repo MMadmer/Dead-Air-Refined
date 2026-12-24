@@ -143,7 +143,8 @@ IC void Dequantize(CKey& K, const CBlend& BD, const CMotion& M)
     }
 }
 
-IC void MixInterlerp(CKey& Result, const CKey* R, const CBlend* const BA[MAX_BLENDED], u32 b_count)
+IC void MixInterlerp(
+    CKey& Result, const CKey* R, const CBlend* const BA[MAX_BLENDED], const float* amounts, u32 b_count)
 {
     VERIFY(MAX_BLENDED >= b_count);
     switch (b_count)
@@ -157,8 +158,8 @@ IC void MixInterlerp(CKey& Result, const CKey* R, const CBlend* const BA[MAX_BLE
         break;
     case 2:
     {
-        const float w0 = AnimationBlend::ApplyCurve(BA[0]->blendAmount, BA[0]->blendPower);
-        const float w1 = AnimationBlend::ApplyCurve(BA[1]->blendAmount, BA[1]->blendPower);
+        const float w0 = AnimationBlend::ApplyCurve(amounts[0], BA[0]->blendPower);
+        const float w1 = AnimationBlend::ApplyCurve(amounts[1], BA[1]->blendPower);
         float ws = w0 + w1;
         float w;
         if (fis_zero(ws))
@@ -173,7 +174,7 @@ IC void MixInterlerp(CKey& Result, const CKey* R, const CBlend* const BA[MAX_BLE
         float total = 0;
         ConsistantKey S[MAX_BLENDED];
         for (u32 i = 0; i < b_count; i++)
-            S[i].set(R + i, AnimationBlend::ApplyCurve(BA[i]->blendAmount, BA[i]->blendPower));
+            S[i].set(R + i, AnimationBlend::ApplyCurve(amounts[i], BA[i]->blendPower));
 
         std::sort(S, S + b_count);
         CKey tmp;
@@ -255,9 +256,10 @@ IC bool check_scale(const Fmatrix& m)
 }
 
 IC void process_single_channel(
-    CKey& Result, const animation::channel_def& /*ch*/, const CKey* R, const CBlend* const BA[MAX_BLENDED], int b_count)
+    CKey& Result, const animation::channel_def& /*ch*/, const CKey* R, const CBlend* const BA[MAX_BLENDED],
+    const float* amounts, int b_count)
 {
-    MixInterlerp(Result, R, BA, b_count);
+    MixInterlerp(Result, R, BA, amounts, b_count);
     VERIFY(_valid(Result.T));
     VERIFY(_valid(Result.Q));
 }

@@ -25,8 +25,6 @@ public:
     Model* parent{};
     u16 bone{BI_NONE};
     float radius{1.f};
-    // the bones' matrices of the bind pose, for an animated model that plays no motion
-    xr_vector<Fmatrix> bind;
 
     explicit Model(const XMS::LevelModel& d) : SpatialBase(g_pGamePersistent->SpatialSpace), decl(d)
     {
@@ -38,20 +36,16 @@ public:
     {
         if (spatial.type)
             spatial_unregister();
-        if (!bind.empty())
-            if (IKinematics* k = renderable.visual->dcast_PKinematics())
-                for (u16 i = 0; i < k->LL_BoneCount(); ++i)
-                    k->LL_GetBoneInstance(i).reset_callback();
     }
 
     // An animated model that plays no motion stands in its bind pose: without a motion its bones
     // have no keys at all, and every bone would fall into the model's root.
     void HoldBindPose(IKinematics& k)
     {
+        xr_vector<Fmatrix> bind;
         k.LL_GetBindTransform(bind);
         for (u16 i = 0; i < k.LL_BoneCount(); ++i)
-            k.LL_GetBoneInstance(i).set_callback(bctCustom,
-                [](CBoneInstance* b) { b->mTransform = *static_cast<const Fmatrix*>(b->callback_param()); }, &bind[i], TRUE);
+            k.AddLayer({.bone = i, .kind = poses::LayerKind::ModelPlace, .value = bind[i]});
     }
 
     IRenderable* dcast_Renderable() override { return this; }

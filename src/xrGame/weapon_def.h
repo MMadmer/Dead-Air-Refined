@@ -121,6 +121,8 @@ struct WeaponFit
 
     ALife::EWeaponAddonStatus scope{ALife::eAddonDisabled};
     xr_vector<const ScopeMount*> scopes;
+    // The place in use: the chosen one, or that of the scope an upgrade builds in. Null for none.
+    const ScopeMount* scope_place(size_t chosen) const;
     AddonMount silencer;
     AddonMount launcher;
 

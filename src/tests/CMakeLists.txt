@@ -25,8 +25,11 @@ else()
         image_tests.cpp
         ini_tests.cpp
         kernel_tests.cpp
+        layers_tests.cpp
+        limbs_tests.cpp
         luadata_tests.cpp
         modules_tests.cpp
+        mover_tests.cpp
         net_tests.cpp
         packet_tests.cpp
         random_tests.cpp

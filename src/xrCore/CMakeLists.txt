@@ -14,8 +14,12 @@ target_sources_grouped(
     Animation/Motion.hpp
     Animation/AnimationBlendSettings.hpp
     Animation/SkeletonMotionDefs.hpp
+    Animation/Limbs.cpp
+    Animation/Limbs.h
     Animation/LoopSeam.cpp
     Animation/LoopSeam.h
+    Animation/PoseLayers.cpp
+    Animation/PoseLayers.h
     Animation/PosePhase.cpp
     Animation/PosePhase.h
     Animation/SkeletonMotions.cpp

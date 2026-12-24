@@ -488,6 +488,8 @@ void CKinematics::Spawn()
         bone_instances[i].construct();
     std::fill(m_palette.begin(), m_palette.end(), Fidentity);
     Update_Callback = nullptr;
+    m_layers.clear();
+    m_pose_held = false;
     m_pose_source = nullptr;
     m_pose_reading = 0;
     CalculateBones_Invalidate();
