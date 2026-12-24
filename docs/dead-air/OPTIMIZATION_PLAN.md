@@ -277,6 +277,12 @@ Kept here so the next person does not spend the same day on them.
   issuing `_mm_prefetch` on both index arrays, by analogy with the BVH win. Measured **+13%** on
   the path bench: a search's working set is already resident, so the extra `get_value` pass cost
   more than the misses it hid. Reverted along with the `prefetch_vertex` hook it needed.
+- **Freeing the plain searches of the range of their buckets.** A search spreads its buckets to
+  twice its first estimate, so a goal farther than about 1000 m no longer puts every node into the
+  last bucket: 26-28% less time for ways of 1000-2000 m on Zaton, the same answers and visited
+  nodes. The price is one test per opened node. Shorter ways take 0-3% more than before the change,
+  within what the layout of the code moves; the test placed in the branch that only the first node
+  takes, and the search called from one place instead of two, measured no better.
 
 ## What is left
 

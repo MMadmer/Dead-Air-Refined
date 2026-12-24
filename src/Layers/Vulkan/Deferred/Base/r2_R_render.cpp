@@ -12,6 +12,8 @@
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "Layers/Vulkan/Render/da_rain_sheet.h"
+#include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/Skinning.h"
@@ -284,6 +286,12 @@ void CRender::Render()
         CGpuTimerScope gpu_prep(CGpuTimers::Prep);
         da_gpu_trees_frame_begin(RCache);
         Quads.Expand(RCache);
+    }
+
+    // What the blasts, anomalies and rotors do to the plants, ahead of everything that bends one.
+    {
+        CGpuTimerScope gpu_prep(CGpuTimers::Prep);
+        da_wind_local_run(RCache);
     }
 
     // The grass rows the calc task produced go to the GPU.
@@ -592,6 +600,7 @@ void CRender::Render()
     }
 
     r_rain.sync();
+    da_rain_sheet_run(RCache);
 
     // The snow layer rewrites the G-buffer over every opaque surface, the rain's wet look included.
     {
@@ -758,7 +767,8 @@ void CRender::render_forward()
             dsgraph.render_sorted(); // strict-sorted geoms
         }
         CGpuTimerScope gpu_rain(CGpuTimers::FwdRain);
-        g_pGamePersistent->Environment().RenderLast(); // rain/thunder-bolts
+        da_rain_sheet_draw(RCache);
+        g_pGamePersistent->Environment().RenderLast(); // thunder-bolts
     }
 }
 

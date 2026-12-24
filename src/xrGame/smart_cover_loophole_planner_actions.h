@@ -56,7 +56,6 @@ public:
 protected:
     shared_str m_action_id;
     shared_str m_animation;
-    CRandom m_random;
 
 public:
     loophole_action(CAI_Stalker* object, LPCSTR action_name);
@@ -128,7 +127,6 @@ private:
 private:
     shared_str m_action_from;
     shared_str m_action_to;
-    CRandom m_random;
     StalkerDecisionSpace::EWorldProperties m_state_from;
     StalkerDecisionSpace::EWorldProperties m_state_to;
     animation_planner* m_planner;

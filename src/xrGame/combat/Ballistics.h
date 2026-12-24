@@ -9,23 +9,6 @@
 
 namespace combat
 {
-// A repeatable sequence of random numbers (PCG32). Every bullet has its own, so what becomes of it depends neither on the
-// thread that flies it nor on the bullets beside it.
-class RandomStream
-{
-    u64 m_state{};
-    u64 m_step{1};
-
-public:
-    RandomStream() = default;
-    RandomStream(u64 seed, u64 stream);
-
-    u32 next();
-    // [0, 1)
-    float unit() { return float(next() >> 8) * (1.f / 16777216.f); }
-    float range(float low, float high) { return low + (high - low) * unit(); }
-};
-
 // A direction around `ahead`: the angle is normally distributed, its deviation is 0.418 of `dispersion`, and never exceeds
 // `dispersion` (radians). `ahead` is a unit vector.
 Fvector scatter(const Fvector& ahead, float dispersion, RandomStream& random);

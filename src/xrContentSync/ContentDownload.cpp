@@ -6,9 +6,11 @@
 #include "ContentChunks.h"
 #include "ContentHash.h"
 #include "ContentState.h"
+#include "HttpClient.h"
+#include "UpdatePack.h"
 
 #include <algorithm>
-#include <charconv>
+#include <fstream>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -34,51 +36,15 @@ constexpr DWORD TransferBuffer = 1024 * 1024;
 // at the end of a 300 MB download that the hash does not match.
 constexpr std::uint64_t ResumeRewind = 1024 * 1024;
 
-constexpr unsigned MaximumAttempts = 5;
+// How often the progress is told.
+constexpr DWORD ProgressPollMs = 400;
 
-// Silence, not total time. A 300 MB bundle on a slow line legitimately takes an hour; two
-// minutes without a single byte is a dead connection.
-constexpr DWORD IdleTimeoutMs = 120 * 1000;
-
-// Cancellation has to feel immediate, so every wait is chopped into slices this long.
-constexpr DWORD CancelPollMs = 200;
-
-// A rebuild from chunks is taken only when it saves a real share of the bundle. Past this the
-// one streaming request is simpler and barely larger.
+// A rebuild from chunks fetched as they lie in the bundle is taken only when it saves a real share
+// of it. Past this the one streaming request is simpler and barely larger.
 constexpr double ChunkWorthRatio = 0.8;
 
-bool sleep_cancellable(unsigned milliseconds, const std::atomic_bool& cancel)
-{
-    for (unsigned elapsed = 0; elapsed < milliseconds; elapsed += CancelPollMs)
-    {
-        if (cancel.load(std::memory_order_acquire))
-            return false;
-        Sleep(std::min<DWORD>(CancelPollMs, milliseconds - elapsed));
-    }
-    return !cancel.load(std::memory_order_acquire);
-}
-
-std::wstring widen(const std::string& value)
-{
-    if (value.empty())
-        return {};
-    const int size = MultiByteToWideChar(CP_UTF8, 0, value.c_str(), static_cast<int>(value.size()), nullptr, 0);
-    std::wstring result(static_cast<std::size_t>(size), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, value.c_str(), static_cast<int>(value.size()), result.data(), size);
-    return result;
-}
-
-std::string narrow(const std::wstring& value)
-{
-    if (value.empty())
-        return {};
-    const int size = WideCharToMultiByte(CP_UTF8, 0, value.c_str(), static_cast<int>(value.size()),
-        nullptr, 0, nullptr, nullptr);
-    std::string result(static_cast<std::size_t>(size), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, value.c_str(), static_cast<int>(value.size()), result.data(), size,
-        nullptr, nullptr);
-    return result;
-}
+// How much of a pack is asked for first: its index, and the chunk table of a bundle that is not large.
+constexpr std::uint64_t FirstPackBytes = 64 * 1024;
 
 // "Could not be written" alone has already cost a field diagnosis: it covers a full disk, a part
 // file another process holds open and a directory that is not there alike, and only the OS
@@ -90,178 +56,6 @@ std::string with_last_error(const char* message)
     if (code)
         result += " (Windows error " + std::to_string(code) + ")";
     return result;
-}
-
-// One per worker. WinHTTP pools connections per session, so the dozens of ranged requests a
-// rebuild makes against one host reuse a connection instead of shaking hands for each.
-class HttpSession
-{
-public:
-    ~HttpSession()
-    {
-        if (m_session)
-            WinHttpCloseHandle(m_session);
-    }
-
-    HINTERNET Handle(std::string& error)
-    {
-        if (m_session)
-            return m_session;
-        m_session = WinHttpOpen(L"DeadAirRefined/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-            WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-        if (!m_session)
-        {
-            error = "the HTTP client could not start";
-            return nullptr;
-        }
-        // Resolve/connect/send stay short; only the receive-data timeout is long, because that
-        // is the one measuring silence during a legitimately slow transfer.
-        WinHttpSetTimeouts(m_session, 10000, 15000, 30000, IdleTimeoutMs);
-        return m_session;
-    }
-
-private:
-    HINTERNET m_session{};
-};
-
-// A single GET, with the request built and sent in two steps so a caller can attach a Range
-// header. UpdateService's equivalent sends inside its constructor, which is exactly why it
-// cannot be reused here.
-class HttpGet
-{
-public:
-    ~HttpGet()
-    {
-        if (m_request)
-            WinHttpCloseHandle(m_request);
-        if (m_connection)
-            WinHttpCloseHandle(m_connection);
-    }
-
-    bool Send(HttpSession& session, const std::wstring& url, const std::wstring& headers, std::string& error)
-    {
-        URL_COMPONENTS parts{};
-        parts.dwStructSize = sizeof(parts);
-        parts.dwHostNameLength = static_cast<DWORD>(-1);
-        parts.dwUrlPathLength = static_cast<DWORD>(-1);
-        parts.dwExtraInfoLength = static_cast<DWORD>(-1);
-        if (!WinHttpCrackUrl(url.c_str(), static_cast<DWORD>(url.size()), 0, &parts))
-        {
-            error = "the download URL could not be parsed";
-            return false;
-        }
-        const std::wstring host(parts.lpszHostName, parts.dwHostNameLength);
-        // The storage URL a release download redirects to carries a long signed query, so the
-        // path and the query travel together.
-        std::wstring path(parts.lpszUrlPath, parts.dwUrlPathLength);
-        if (parts.dwExtraInfoLength)
-            path.append(parts.lpszExtraInfo, parts.dwExtraInfoLength);
-
-        const HINTERNET handle = session.Handle(error);
-        if (!handle)
-            return false;
-
-        m_connection = WinHttpConnect(handle, host.c_str(), parts.nPort, 0);
-        if (!m_connection)
-        {
-            error = "the download host could not be reached";
-            return false;
-        }
-
-        const DWORD flags = parts.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0;
-        m_request = WinHttpOpenRequest(m_connection, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER,
-            WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
-        if (!m_request)
-        {
-            error = "the download request could not be created";
-            return false;
-        }
-
-        if (!headers.empty())
-            WinHttpAddRequestHeaders(m_request, headers.c_str(), static_cast<DWORD>(headers.size()),
-                WINHTTP_ADDREQ_FLAG_ADD);
-
-        if (!WinHttpSendRequest(m_request, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
-            !WinHttpReceiveResponse(m_request, nullptr))
-        {
-            error = "the download did not start";
-            return false;
-        }
-
-        DWORD status = 0;
-        DWORD size = sizeof(status);
-        if (!WinHttpQueryHeaders(m_request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX))
-        {
-            error = "the download response could not be read";
-            return false;
-        }
-        m_status = status;
-        return true;
-    }
-
-    DWORD Status() const { return m_status; }
-
-    std::wstring Header(DWORD query) const
-    {
-        DWORD size = 0;
-        WinHttpQueryHeaders(m_request, query, WINHTTP_HEADER_NAME_BY_INDEX, nullptr, &size,
-            WINHTTP_NO_HEADER_INDEX);
-        if (!size || GetLastError() != ERROR_INSUFFICIENT_BUFFER)
-            return {};
-        std::wstring value(size / sizeof(wchar_t), L'\0');
-        if (!WinHttpQueryHeaders(m_request, query, WINHTTP_HEADER_NAME_BY_INDEX, value.data(), &size,
-                WINHTTP_NO_HEADER_INDEX))
-            return {};
-        value.resize(wcslen(value.c_str()));
-        return value;
-    }
-
-    // Where the redirects ended. The storage URL answers ranged requests directly, which saves
-    // the redirect on every request after the first; it is signed and expires, so a refusal from
-    // it just sends the next request the long way round again.
-    std::wstring FinalUrl() const
-    {
-        DWORD size = 0;
-        WinHttpQueryOption(m_request, WINHTTP_OPTION_URL, nullptr, &size);
-        if (!size)
-            return {};
-        std::wstring value(size / sizeof(wchar_t), L'\0');
-        if (!WinHttpQueryOption(m_request, WINHTTP_OPTION_URL, value.data(), &size))
-            return {};
-        value.resize(wcslen(value.c_str()));
-        return value;
-    }
-
-    bool Read(void* buffer, DWORD capacity, DWORD& read) { return WinHttpReadData(m_request, buffer, capacity, &read) != FALSE; }
-
-private:
-    HINTERNET m_connection{};
-    HINTERNET m_request{};
-    DWORD m_status{};
-};
-
-// `Content-Range: bytes <start>-<end>/<total>`. Both ends are checked by the caller: a server
-// that answers 206 from the wrong offset, or for a resource of a different length, is
-// answering about a different file.
-bool parse_content_range(const std::wstring& header, std::uint64_t& start, std::uint64_t& total)
-{
-    const std::string value = narrow(header);
-    const std::size_t bytes = value.find("bytes ");
-    if (bytes == std::string::npos)
-        return false;
-    const std::size_t dash = value.find('-', bytes);
-    const std::size_t slash = value.find('/', bytes);
-    if (dash == std::string::npos || slash == std::string::npos || dash > slash)
-        return false;
-
-    const auto to_u64 = [](std::string_view text, std::uint64_t& out)
-    {
-        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), out);
-        return error == std::errc{} && end == text.data() + text.size();
-    };
-    return to_u64(std::string_view(value).substr(bytes + 6, dash - bytes - 6), start) &&
-        to_u64(std::string_view(value).substr(slash + 1), total);
 }
 
 struct Shared
@@ -302,12 +96,14 @@ struct Asset
     std::uint64_t size{};
 };
 
-// One job: a bundle, and what it needs to be rebuilt from chunks when that pays - the published
-// map and the revisions of its slot this installation already holds.
+// One job: a bundle, and what it needs to be made from chunks when that pays - the published table
+// of them and the revisions of its slot this installation already holds.
 struct Work
 {
     Asset bundle;
-    std::shared_ptr<const ContentChunks::Map> map;
+    // Without places the chunks are fetched as they lie in the bundle itself.
+    std::shared_ptr<const UpdatePack::Chunks> chunks;
+    std::uint64_t packSize{};
     std::vector<std::filesystem::path> bases;
     // What this job is expected to move over the network, for the progress total.
     std::uint64_t expected{};
@@ -320,82 +116,24 @@ std::wstring asset_url(const Options& options, const std::string& releaseTag, co
         : options.qaBaseUrl;
     if (!base.empty() && base.back() == '/')
         base.pop_back();
-    return widen(base + "/" + releaseTag + "/" + name);
+    return HttpClient::Widen(base + "/" + releaseTag + "/" + name);
 }
 
-enum class Small
-{
-    Ok,
-    NotFound,
-    Failed
-};
-
-// A small asset, whole, into memory. A dropped transfer resumes by range from what arrived.
-Small fetch_small(HttpSession& session, const std::wstring& url, std::size_t limit, std::vector<std::uint8_t>& body,
-    const std::atomic_bool& cancel, std::string& error)
+// A small asset, whole, into memory.
+HttpClient::Outcome fetch_small(HttpClient::Session& session, const std::wstring& url, std::size_t limit,
+    std::vector<std::uint8_t>& body, const std::atomic_bool& cancel, std::string& error)
 {
     body.clear();
-    for (unsigned failures = 0; failures < MaximumAttempts;)
+    HttpClient::Asset asset{url};
+    const HttpClient::Outcome outcome = HttpClient::FetchRange(session, asset, 0, limit, [&](const std::uint8_t* data, std::size_t size)
     {
-        if (failures && !sleep_cancellable(1000u << (failures - 1), cancel))
-            break;
-        HttpGet request;
-        const std::wstring headers = body.empty() ? std::wstring() : L"Range: bytes=" + std::to_wstring(body.size()) + L"-";
-        if (!request.Send(session, url, headers, error))
-        {
-            ++failures;
-            continue;
-        }
-        if (request.Status() == 404)
-            return Small::NotFound;
-        // The full size, when the server names it: a connection that closes early ends the body
-        // like a finished one, and only the size tells the two apart.
-        std::uint64_t expected = 0;
-        std::uint64_t start = 0;
-        if (request.Status() == 200)
-        {
-            // A server that ignores the range sends the whole asset again.
-            body.clear();
-            expected = std::wcstoull(request.Header(WINHTTP_QUERY_CONTENT_LENGTH).c_str(), nullptr, 10);
-        }
-        else if (request.Status() != 206 || body.empty() ||
-            !parse_content_range(request.Header(WINHTTP_QUERY_CONTENT_RANGE), start, expected) || start != body.size())
-        {
-            error = "HTTP " + std::to_string(request.Status());
-            ++failures;
-            continue;
-        }
-        std::vector<std::uint8_t> buffer(64 * 1024);
-        const std::size_t before = body.size();
-        bool ok = true;
-        while (ok)
-        {
-            DWORD read = 0;
-            if (cancel.load(std::memory_order_acquire) || !request.Read(buffer.data(), static_cast<DWORD>(buffer.size()), read))
-            {
-                ok = false;
-                break;
-            }
-            if (!read)
-                break;
-            if (body.size() + read > limit)
-            {
-                error = "the asset is larger than expected";
-                return Small::Failed;
-            }
-            body.insert(body.end(), buffer.begin(), buffer.begin() + read);
-        }
-        if (ok && (!expected || body.size() == expected))
-            return Small::Ok;
-        error = "the transfer was interrupted";
-        // bytes that arrived are progress: only attempts that bring nothing count
-        failures = body.size() > before ? 0 : failures + 1;
-        if (cancel.load(std::memory_order_acquire))
-            break;
-    }
-    if (cancel.load(std::memory_order_acquire))
-        error = "cancelled";
-    return Small::Failed;
+        body.insert(body.end(), data, data + size);
+        return true;
+    }, cancel, error);
+    if (outcome != HttpClient::Outcome::Done || asset.size <= limit)
+        return outcome;
+    error = "the asset is larger than expected";
+    return HttpClient::Outcome::Rejected;
 }
 
 // The revisions of a bundle's slot this installation holds: every bundle-shaped file in
@@ -458,51 +196,135 @@ std::uint64_t resume_offset(const ContentPaths::Layout& paths, const Asset& asse
     return size > ResumeRewind ? size - ResumeRewind : 0;
 }
 
-// Fetches the chunk map of a bundle that has a local revision to rebuild from, and works out
-// what the job is expected to download. A missing or unusable map is not an error: the bundle
-// is then fetched whole, as it always was.
-void prepare(Work& item, HttpSession& session, const ContentPaths::Layout& paths, const Options& options,
+// What the plan fetches: the frames of the chunks it lacks, or the chunks as they lie in the bundle.
+std::uint64_t remote_bytes(const UpdatePack::Chunks& chunks, const ContentChunks::Plan& plan)
+{
+    if (chunks.places.empty())
+        return plan.remoteBytes;
+    std::uint64_t bytes = 0;
+    for (const ContentChunks::Segment& segment : plan.segments)
+    {
+        if (!segment.Remote())
+            continue;
+        const ByteRange frames = UpdatePack::FramesOf(chunks, segment);
+        bytes += frames.end - frames.begin;
+    }
+    return bytes;
+}
+
+bool worth(const UpdatePack::Chunks& chunks, const ContentChunks::Plan& plan, std::uint64_t rest)
+{
+    const std::uint64_t bytes = remote_bytes(chunks, plan);
+    return chunks.places.empty() ? bytes < ChunkWorthRatio * static_cast<double>(rest) : bytes < rest;
+}
+
+// The chunk table of the pack published beside a bundle (UpdatePack.h). NotFound is the answer of a
+// bundle published before there were packs.
+HttpClient::Outcome read_pack(HttpClient::Session& session, const Asset& bundle, const Options& options,
+    UpdatePack::Chunks& chunks, std::uint64_t& packSize, const std::atomic_bool& cancel, std::string& error)
+{
+    using HttpClient::Outcome;
+    HttpClient::Asset asset{asset_url(options, bundle.releaseTag, UpdatePack::Name(bundle.name))};
+    std::vector<std::uint8_t> bytes;
+    // The pack from its beginning to `end`, as far as it is not here yet.
+    const auto read_to = [&](std::uint64_t end)
+    {
+        if (bytes.size() >= end)
+            return Outcome::Done;
+        return HttpClient::FetchRange(session, asset, bytes.size(), end, [&](const std::uint8_t* data, std::size_t size)
+        {
+            bytes.insert(bytes.end(), data, data + size);
+            return true;
+        }, cancel, error);
+    };
+
+    if (const Outcome outcome = read_to(FirstPackBytes); outcome != Outcome::Done)
+        return outcome;
+    packSize = asset.size;
+    error = "the pack is damaged";
+    std::uint32_t packed = 0;
+    std::uint32_t unpacked = 0;
+    if (!UpdatePack::ParseHead(bytes, packed, unpacked) || packed > packSize - UpdatePack::HeadBytes)
+        return Outcome::Rejected;
+    if (const Outcome outcome = read_to(UpdatePack::HeadBytes + static_cast<std::uint64_t>(packed)); outcome != Outcome::Done)
+        return outcome;
+    UpdatePack::Index index;
+    if (!UpdatePack::ParseIndex(UpdatePack::Bytes(bytes).subspan(UpdatePack::HeadBytes, packed), unpacked, packSize, index, error))
+        return Outcome::Rejected;
+    const auto record = std::ranges::find_if(index.records, [&](const UpdatePack::Record& candidate)
+    {
+        return candidate.way == UpdatePack::Way::Chunks && !candidate.source && candidate.target == bundle.hash &&
+            candidate.size == bundle.size && candidate.packed <= ContentChunks::MaximumMapBytes &&
+            candidate.offset <= ContentChunks::MaximumMapBytes;
+    });
+    if (record == index.records.end())
+    {
+        error = "the pack describes another file";
+        return Outcome::Rejected;
+    }
+    if (const Outcome outcome = read_to(record->offset + record->packed); outcome != Outcome::Done)
+        return outcome;
+    const auto table = UpdatePack::Bytes(bytes).subspan(static_cast<std::size_t>(record->offset), static_cast<std::size_t>(record->packed));
+    return UpdatePack::ParseChunks(*record, table, packSize, chunks, error) ? Outcome::Done : Outcome::Rejected;
+}
+
+// The chunk map every release publishes, for a bundle that has no pack.
+bool read_map(HttpClient::Session& session, const Asset& bundle, const Options& options, ContentChunks::Map& map,
+    const std::atomic_bool& cancel, std::string& error)
+{
+    std::vector<std::uint8_t> bytes;
+    const std::wstring url = asset_url(options, bundle.releaseTag, ContentChunks::MapName(bundle.name));
+    if (fetch_small(session, url, static_cast<std::size_t>(ContentChunks::MaximumMapBytes), bytes, cancel, error) !=
+            HttpClient::Outcome::Done ||
+        !ContentChunks::ParseMap(bytes.data(), bytes.size(), map, error))
+        return false;
+    if (map.targetHash == bundle.hash && map.targetSize == bundle.size)
+        return true;
+    error = "it describes another file";
+    return false;
+}
+
+// Works out how the bundle is made and what that is expected to download. A missing or unusable
+// table is not an error: the bundle is then fetched as it is.
+void prepare(Work& item, HttpClient::Session& session, const ContentPaths::Layout& paths, const Options& options,
     const std::atomic_bool& cancel)
 {
     const Asset& bundle = item.bundle;
-    item.expected = bundle.size - resume_offset(paths, bundle);
-    item.bases = slot_bases(paths, bundle.name);
-    if (item.bases.empty())
-        return;
-
-    std::vector<std::uint8_t> bytes;
-    std::string error;
-    const Small fetched = fetch_small(session, asset_url(options, bundle.releaseTag, ContentChunks::MapName(bundle.name)),
-        static_cast<std::size_t>(ContentChunks::MaximumMapBytes), bytes, cancel, error);
-    if (fetched != Small::Ok)
+    const auto log = [&](const std::string& line)
     {
-        if (options.onLog && fetched == Small::Failed && !cancel.load(std::memory_order_acquire))
-            options.onLog(bundle.name + ": no chunk map (" + error + "), fetching it whole");
-        return;
-    }
-
-    auto map = std::make_shared<ContentChunks::Map>();
-    if (!ContentChunks::ParseMap(bytes.data(), bytes.size(), *map, error) || map->targetHash != bundle.hash ||
-        map->targetSize != bundle.size)
-    {
-        if (options.onLog)
-            options.onLog(bundle.name + ": the chunk map is not usable (" +
-                (error.empty() ? std::string("it describes another file") : error) + "), fetching it whole");
-        return;
-    }
-
+        if (options.onLog && !cancel.load(std::memory_order_acquire))
+            options.onLog(bundle.name + ": " + line);
+    };
     const std::uint64_t from = resume_offset(paths, bundle);
-    ContentChunks::Plan plan;
-    if (!ContentChunks::PlanTarget(*map, item.bases, from, plan, cancel, error))
-        return;
-    if (plan.remoteBytes < ChunkWorthRatio * static_cast<double>(bundle.size - from))
+    item.expected = bundle.size - from;
+    item.bases = slot_bases(paths, bundle.name);
+
+    std::string error;
+    auto chunks = std::make_shared<UpdatePack::Chunks>();
+    const HttpClient::Outcome pack = read_pack(session, bundle, options, *chunks, item.packSize, cancel, error);
+    if (pack != HttpClient::Outcome::Done)
     {
-        item.map = std::move(map);
-        item.expected = plan.remoteBytes;
-        if (options.onLog)
-            options.onLog(bundle.name + ": " + std::to_string(plan.localBytes) + " byte(s) already here, " +
-                std::to_string(plan.remoteBytes) + " to fetch in " + std::to_string(plan.ranges) + " range(s)");
+        if (pack != HttpClient::Outcome::NotFound)
+            log("no pack (" + error + ")");
+        *chunks = {};
+        // Nothing here to save by it.
+        if (item.bases.empty())
+            return;
+        if (!read_map(session, bundle, options, chunks->map, cancel, error))
+        {
+            log("no chunk map (" + error + "), fetching it whole");
+            return;
+        }
     }
+
+    ContentChunks::Plan plan;
+    if (!ContentChunks::PlanTarget(chunks->map, item.bases, from, plan, cancel, error) ||
+        !worth(*chunks, plan, bundle.size - from))
+        return;
+    item.expected = remote_bytes(*chunks, plan);
+    item.chunks = std::move(chunks);
+    log(std::to_string(plan.localBytes) + " byte(s) already here, " + std::to_string(item.expected) + " to fetch in " +
+        std::to_string(plan.ranges) + " range(s)");
 }
 
 enum class Rebuild
@@ -512,29 +334,44 @@ enum class Rebuild
     Failed    // keep the part for a resume, report the error
 };
 
-// Writes the target from `offset` to its end: runs the installation already has are copied out
-// of the base files, the rest is fetched by range from the published bundle. Bytes go into the
-// part file and the running digest in target order, so a part left by an interrupted rebuild is
-// a prefix like any other and resumes either way.
-Rebuild rebuild(const ContentChunks::Plan& plan, const std::wstring& url, const Asset& bundle, HANDLE output,
-    std::uint64_t& offset, ContentHash::Stream& digest, HttpSession& session, Shared& shared,
-    std::uint64_t& credited, const std::atomic_bool& cancel, std::string& error)
+// The part file as it grows: every byte goes into the running digest as well, in target order, so a
+// part left by an interrupted transfer is a prefix like any other and any way goes on from it.
+struct Part
 {
-    std::vector<unsigned char> buffer(TransferBuffer);
-    std::wstring direct;
+    HANDLE file{INVALID_HANDLE_VALUE};
+    ContentHash::Stream digest;
+    std::uint64_t offset{};
 
-    const auto write = [&](const unsigned char* data, DWORD size)
+    bool Write(const std::uint8_t* data, std::size_t size, std::string& error)
     {
         DWORD written = 0;
-        if (!WriteFile(output, data, size, &written, nullptr) || written != size || !digest.Append(data, size))
+        if (!WriteFile(file, data, static_cast<DWORD>(size), &written, nullptr) || written != size || !digest.Append(data, size))
         {
             error = with_last_error("the content cache could not be written");
             return false;
         }
         offset += size;
         return true;
-    };
+    }
 
+    // Cuts the file at `offset`, where the next byte goes.
+    void Settle() const
+    {
+        LARGE_INTEGER seek{};
+        seek.QuadPart = static_cast<LONGLONG>(offset);
+        SetFilePointerEx(file, seek, nullptr, FILE_BEGIN);
+        SetEndOfFile(file);
+    }
+};
+
+// Writes the target from the part's end to its own: runs the installation already has are copied
+// out of the base files, the rest is fetched by range, out of the pack or the bundle itself.
+Rebuild rebuild(const ContentChunks::Plan& plan, const Work& item, HttpClient::Asset& bundle, HttpClient::Asset& pack,
+    Part& part, HttpClient::Session& session, const std::function<void(std::size_t)>& arrived,
+    const std::atomic_bool& cancel, std::string& error)
+{
+    std::vector<std::uint8_t> buffer;
+    const UpdatePack::Chunks& chunks = *item.chunks;
     for (const ContentChunks::Segment& segment : plan.segments)
     {
         if (cancel.load(std::memory_order_acquire))
@@ -542,7 +379,7 @@ Rebuild rebuild(const ContentChunks::Plan& plan, const std::wstring& url, const 
             error = "cancelled";
             return Rebuild::Failed;
         }
-        if (segment.targetOffset != offset)
+        if (segment.targetOffset != part.offset)
         {
             error = "the rebuild plan does not continue where the part ends";
             return Rebuild::Fallback;
@@ -557,12 +394,13 @@ Rebuild rebuild(const ContentChunks::Plan& plan, const std::wstring& url, const 
             LARGE_INTEGER seek{};
             seek.QuadPart = static_cast<LONGLONG>(segment.baseOffset);
             bool ok = SetFilePointerEx(base, seek, nullptr, FILE_BEGIN) != FALSE;
+            buffer.resize(TransferBuffer);
             for (std::uint64_t left = segment.length; ok && left;)
             {
                 DWORD read = 0;
                 const DWORD want = static_cast<DWORD>(std::min<std::uint64_t>(left, TransferBuffer));
                 ok = ReadFile(base, buffer.data(), want, &read, nullptr) && read == want;
-                if (ok && !write(buffer.data(), read))
+                if (ok && !part.Write(buffer.data(), read, error))
                 {
                     CloseHandle(base);
                     return Rebuild::Failed;
@@ -577,84 +415,76 @@ Rebuild rebuild(const ContentChunks::Plan& plan, const std::wstring& url, const 
             continue;
         }
 
-        const std::uint64_t end = segment.targetOffset + segment.length;
-        for (unsigned failures = 0; offset < end;)
+        bool written = true;
+        HttpClient::Outcome outcome{};
+        if (chunks.places.empty())
         {
-            if (failures == MaximumAttempts)
-                return Rebuild::Failed;
-            if (failures && !sleep_cancellable(1000u << (failures - 1), cancel))
+            outcome = HttpClient::FetchRange(session, bundle, part.offset, segment.targetOffset + segment.length,
+                [&](const std::uint8_t* data, std::size_t size)
             {
-                error = "cancelled";
-                return Rebuild::Failed;
-            }
-
-            HttpGet request;
-            const bool viaDirect = !direct.empty();
-            const std::wstring headers = L"Range: bytes=" + std::to_wstring(offset) + L"-" + std::to_wstring(end - 1);
-            if (!request.Send(session, viaDirect ? direct : url, headers, error))
+                written = part.Write(data, size, error);
+                if (written)
+                    arrived(size);
+                return written;
+            }, cancel, error);
+        }
+        else
+        {
+            const ByteRange frames = UpdatePack::FramesOf(chunks, segment);
+            std::size_t chunk = static_cast<std::size_t>(std::ranges::lower_bound(chunks.places, frames.begin) - chunks.places.begin());
+            std::vector<std::uint8_t> frame;
+            buffer.resize(ContentChunks::MaximumChunk);
+            outcome = HttpClient::FetchRange(session, pack, frames.begin, frames.end, [&](const std::uint8_t* data, std::size_t size)
             {
-                direct.clear();
-                ++failures;
-                continue;
-            }
-            if (request.Status() == 200)
-            {
-                // The server ignores ranges. Streaming the rest from here is the one way left,
-                // and the streaming path knows how to deal with such a server.
-                return Rebuild::Fallback;
-            }
-            std::uint64_t start = 0;
-            std::uint64_t total = 0;
-            if (request.Status() != 206 || !parse_content_range(request.Header(WINHTTP_QUERY_CONTENT_RANGE), start, total) ||
-                start != offset || total != bundle.size)
-            {
-                error = "the download returned HTTP " + std::to_string(request.Status());
-                if (viaDirect)
-                    direct.clear();
-                else if (request.Status() == 404)
-                    return Rebuild::Failed;
-                else
-                    ++failures;
-                continue;
-            }
-            if (!viaDirect)
-                direct = request.FinalUrl();
-
-            while (offset < end)
-            {
-                if (cancel.load(std::memory_order_acquire))
+                arrived(size);
+                while (size)
                 {
-                    error = "cancelled";
-                    return Rebuild::Failed;
+                    const std::size_t length = static_cast<std::size_t>(chunks.places[chunk + 1] - chunks.places[chunk]);
+                    const std::size_t take = std::min(size, length - frame.size());
+                    frame.insert(frame.end(), data, data + take);
+                    data += take;
+                    size -= take;
+                    if (frame.size() != length)
+                        break;
+                    const ContentChunks::Chunk& target = chunks.map.chunks[chunk++];
+                    const std::span out(buffer.data(), target.length);
+                    if (!UpdatePack::Unpack(frame, out))
+                    {
+                        error = "a chunk of the pack is damaged";
+                        return false;
+                    }
+                    frame.clear();
+                    // Of the chunk the part ends in, what the part has is here already.
+                    const std::size_t skip = static_cast<std::size_t>(part.offset - target.offset);
+                    written = part.Write(out.data() + skip, out.size() - skip, error);
+                    if (!written)
+                        return false;
                 }
-                DWORD read = 0;
-                const DWORD want = static_cast<DWORD>(std::min<std::uint64_t>(end - offset, TransferBuffer));
-                if (!request.Read(buffer.data(), want, read) || !read)
-                {
-                    error = "the transfer was interrupted";
-                    ++failures;
-                    break;
-                }
-                if (!write(buffer.data(), read))
-                    return Rebuild::Failed;
-                credited += read;
-                credit(shared, read);
-                // bytes that arrived are progress: a long range on a bad line is not a failing one
-                failures = 0;
-            }
+                return true;
+            }, cancel, error);
+        }
+        switch (outcome)
+        {
+        case HttpClient::Outcome::Done: break;
+        case HttpClient::Outcome::Cancelled:
+        case HttpClient::Outcome::Failed: return Rebuild::Failed;
+        // The server has no ranges or no pack, or the pack is wrong: the bundle itself is left.
+        default: return written ? Rebuild::Fallback : Rebuild::Failed;
         }
     }
     return Rebuild::Done;
 }
 
-// One asset, start to finish: resume if there is a usable part, otherwise from zero; rebuild
-// from chunks where that pays, stream the rest; verify; publish into the cache under its hash.
-bool fetch_one(const Asset& bundle, const Work& item, HttpSession& session, const ContentPaths::Layout& paths,
+// One bundle, start to finish: resume if there is a usable part, otherwise from zero; make it from
+// chunks where that pays, stream the rest; verify; publish into the cache under its hash.
+bool fetch_one(const Work& item, HttpClient::Session& session, const ContentPaths::Layout& paths,
     const Options& options, const std::atomic_bool& cancel, Shared& shared, std::string& error)
 {
-    const std::filesystem::path part = paths.Cache() / (bundle.hash + ".part");
+    const Asset& bundle = item.bundle;
+    const std::filesystem::path partPath = paths.Cache() / (bundle.hash + ".part");
     const std::filesystem::path finished = paths.Cache() / bundle.hash;
-    const std::wstring url = asset_url(options, bundle.releaseTag, bundle.name);
+    HttpClient::Asset source{asset_url(options, bundle.releaseTag, bundle.name), bundle.size};
+    HttpClient::Asset pack{asset_url(options, bundle.releaseTag, UpdatePack::Name(bundle.name)), item.packSize};
 
     // A mismatch after a complete transfer is worth exactly one retry from scratch: a truncated
     // proxy response is plausible, the same wrong bytes twice is not, and looping on it would
@@ -662,17 +492,16 @@ bool fetch_one(const Asset& bundle, const Work& item, HttpSession& session, cons
     // produced the wrong bytes, a second rebuild would only produce them again.
     for (unsigned restart = 0; restart < 2; ++restart)
     {
-        std::uint64_t offset = 0;
-        ContentHash::Stream digest;
-        if (!digest.Open())
+        Part part;
+        if (!part.digest.Open())
         {
             error = "the hashing provider could not start";
             return false;
         }
 
         std::error_code fsError;
-        const std::uint64_t partSize = std::filesystem::exists(part, fsError)
-            ? std::filesystem::file_size(part, fsError)
+        const std::uint64_t partSize = std::filesystem::exists(partPath, fsError)
+            ? std::filesystem::file_size(partPath, fsError)
             : 0;
 
         if (!fsError && partSize >= bundle.size)
@@ -680,17 +509,12 @@ bool fetch_one(const Asset& bundle, const Work& item, HttpSession& session, cons
             // A part that is already long enough is usually the finished file from a run that
             // died between the last write and the rename. One local hash is far cheaper than
             // re-fetching hundreds of megabytes to discover the same thing.
-            if (ContentHash::File(part.wstring(), cancel) == bundle.hash)
+            if (ContentHash::File(partPath.wstring(), cancel) == bundle.hash)
             {
                 std::error_code renameError;
-                std::filesystem::rename(part, finished, renameError);
+                std::filesystem::rename(partPath, finished, renameError);
                 if (!renameError)
                     return true;
-            }
-            if (cancel.load(std::memory_order_acquire))
-            {
-                error = "cancelled";
-                return false;
             }
         }
         else if (!fsError && partSize > ResumeRewind)
@@ -699,40 +523,21 @@ bool fetch_one(const Asset& bundle, const Work& item, HttpSession& session, cons
             // and re-feed what is kept so the running digest covers the whole file. That read
             // is the proof: bytes that cannot be read back are not bytes to resume from.
             const std::uint64_t keep = partSize - ResumeRewind;
-            std::filesystem::resize_file(part, keep, fsError);
-            if (!fsError)
+            std::filesystem::resize_file(partPath, keep, fsError);
+            ContentHash::Stream resumed;
+            if (!fsError && resumed.Open())
             {
-                ContentHash::Stream resumed;
-                if (resumed.Open())
+                std::vector<char> buffer(TransferBuffer);
+                std::ifstream kept(partPath, std::ios::binary);
+                std::uint64_t fed = 0;
+                while (fed != keep && !cancel.load(std::memory_order_acquire) &&
+                    (kept.read(buffer.data(), static_cast<std::streamsize>(buffer.size())), kept.gcount()) &&
+                    resumed.Append(buffer.data(), static_cast<std::size_t>(kept.gcount())))
+                    fed += static_cast<std::uint64_t>(kept.gcount());
+                if (fed == keep)
                 {
-                    std::vector<unsigned char> buffer(TransferBuffer);
-                    HANDLE handle = CreateFileW(part.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
-                        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-                    bool ok = handle != INVALID_HANDLE_VALUE;
-                    while (ok)
-                    {
-                        if (cancel.load(std::memory_order_acquire))
-                        {
-                            ok = false;
-                            break;
-                        }
-                        DWORD read = 0;
-                        if (!ReadFile(handle, buffer.data(), TransferBuffer, &read, nullptr))
-                        {
-                            ok = false;
-                            break;
-                        }
-                        if (!read)
-                            break;
-                        ok = resumed.Append(buffer.data(), read);
-                    }
-                    if (handle != INVALID_HANDLE_VALUE)
-                        CloseHandle(handle);
-                    if (ok)
-                    {
-                        digest = std::move(resumed);
-                        offset = keep;
-                    }
+                    part.digest = std::move(resumed);
+                    part.offset = keep;
                 }
             }
         }
@@ -744,190 +549,61 @@ bool fetch_one(const Asset& bundle, const Work& item, HttpSession& session, cons
             error = "cancelled";
             return false;
         }
-        if (!offset)
-            std::filesystem::remove(part, fsError);
 
         std::error_code createError;
         std::filesystem::create_directories(paths.Cache(), createError);
-
-        HANDLE output = CreateFileW(part.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
-            offset ? OPEN_EXISTING : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (output == INVALID_HANDLE_VALUE)
+        part.file = CreateFileW(partPath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+            part.offset ? OPEN_EXISTING : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (part.file == INVALID_HANDLE_VALUE)
         {
             error = with_last_error("the content cache could not be written");
             return false;
         }
-        LARGE_INTEGER seek{};
-        seek.QuadPart = static_cast<LONGLONG>(offset);
-        SetFilePointerEx(output, seek, nullptr, FILE_BEGIN);
-        SetEndOfFile(output);
+        part.Settle();
 
         // Bytes this pass has already reported as progress. A restart gives them back, so the
         // bar cannot climb past the total on a retry.
         std::uint64_t credited = 0;
-        bool transferred = false;
-        bool restartFromZero = false;
-
-        if (!restart && item.map && offset < bundle.size)
+        const auto arrived = [&](std::size_t size)
         {
-            ContentChunks::Plan plan;
-            std::string planError;
-            if (ContentChunks::PlanTarget(*item.map, item.bases, offset, plan, cancel, planError) &&
-                plan.remoteBytes < ChunkWorthRatio * static_cast<double>(bundle.size - offset))
+            credited += size;
+            credit(shared, size);
+        };
+
+        Rebuild made = Rebuild::Fallback;
+        ContentChunks::Plan plan;
+        std::string planError;
+        if (!restart && item.chunks &&
+            ContentChunks::PlanTarget(item.chunks->map, item.bases, part.offset, plan, cancel, planError) &&
+            worth(*item.chunks, plan, bundle.size - part.offset))
+        {
+            made = rebuild(plan, item, source, pack, part, session, arrived, cancel, error);
+            if (made == Rebuild::Fallback && options.onLog)
+                options.onLog(bundle.name + ": the rebuild from chunks stopped (" + error + "), streaming the rest");
+        }
+        bool restarted = false;
+        if (made == Rebuild::Fallback)
+        {
+            const HttpClient::Outcome outcome = HttpClient::FetchRange(session, source, part.offset, bundle.size,
+                [&](const std::uint8_t* data, std::size_t size)
             {
-                switch (rebuild(plan, url, bundle, output, offset, digest, session, shared, credited, cancel, error))
-                {
-                case Rebuild::Done: transferred = offset >= bundle.size; break;
-                case Rebuild::Fallback:
-                    if (options.onLog)
-                        options.onLog(bundle.name + ": the rebuild from chunks stopped, streaming the rest");
-                    break;
-                case Rebuild::Failed:
-                    CloseHandle(output);
+                if (!part.Write(data, size, error))
                     return false;
-                }
-            }
+                arrived(size);
+                return true;
+            }, cancel, error);
+            made = outcome == HttpClient::Outcome::Done ? Rebuild::Done : Rebuild::Failed;
+            // A server that knows only whole assets has nothing to add to a part.
+            restarted = outcome == HttpClient::Outcome::NoRanges;
         }
 
-        // Counts attempts in a row that brought nothing; one that brought bytes starts it over.
-        for (unsigned attempt = 0; attempt < MaximumAttempts && !transferred;)
-        {
-            if (attempt)
-            {
-                const unsigned backoff = 1000u << (attempt - 1); // 1, 2, 4, 8 s
-                if (!sleep_cancellable(backoff, cancel))
-                    break;
-            }
-            if (cancel.load(std::memory_order_acquire))
-                break;
-
-            // The write position is re-established from `offset` on every attempt. A previous
-            // attempt that died on a short write left the OS file pointer past `offset`, and
-            // resuming from there would splice the incoming bytes at the wrong place while the
-            // digest - which was never fed the failed chunk - still hashed the correct stream.
-            // The file would then verify against a hash it does not contain.
-            seek.QuadPart = static_cast<LONGLONG>(offset);
-            SetFilePointerEx(output, seek, nullptr, FILE_BEGIN);
-            SetEndOfFile(output);
-
-            HttpGet request;
-            std::wstring headers;
-            if (offset)
-                headers = L"Range: bytes=" + std::to_wstring(offset) + L"-";
-
-            std::string sendError;
-            if (!request.Send(session, url, headers, sendError))
-            {
-                error = sendError;
-                ++attempt;
-                continue;
-            }
-
-            if (offset && request.Status() == 206)
-            {
-                std::uint64_t start = 0;
-                std::uint64_t total = 0;
-                if (!parse_content_range(request.Header(WINHTTP_QUERY_CONTENT_RANGE), start, total) ||
-                    start != offset || total != bundle.size)
-                {
-                    // The server is answering about something else. Discard what we have and
-                    // let the outer loop start the bundle from zero - keeping the part and
-                    // giving up would make the state permanently unresumable.
-                    error = "the server answered a partial request about a different file";
-                    restartFromZero = true;
-                    break;
-                }
-            }
-            else if (request.Status() == 200)
-            {
-                if (offset)
-                {
-                    // The server ignored the range and is sending the whole thing. Start over
-                    // rather than appending a second copy of the head.
-                    seek.QuadPart = 0;
-                    SetFilePointerEx(output, seek, nullptr, FILE_BEGIN);
-                    SetEndOfFile(output);
-                    offset = 0;
-                    ContentHash::Stream fresh;
-                    if (!fresh.Open())
-                    {
-                        error = "the hashing provider could not restart";
-                        break;
-                    }
-                    digest = std::move(fresh);
-                    debit(shared, credited);
-                    credited = 0;
-                }
-            }
-            else
-            {
-                error = "the download returned HTTP " + std::to_string(request.Status());
-                ++attempt;
-                continue;
-            }
-
-            std::vector<unsigned char> buffer(TransferBuffer);
-            bool broke = false;
-            bool progressed = false;
-            while (true)
-            {
-                if (cancel.load(std::memory_order_acquire))
-                {
-                    broke = true;
-                    break;
-                }
-                DWORD read = 0;
-                if (!request.Read(buffer.data(), TransferBuffer, read))
-                {
-                    error = "the transfer was interrupted";
-                    broke = true;
-                    break;
-                }
-                if (!read)
-                    break;
-
-                DWORD written = 0;
-                if (!WriteFile(output, buffer.data(), read, &written, nullptr) || written != read ||
-                    !digest.Append(buffer.data(), read))
-                {
-                    error = with_last_error("the content cache could not be written");
-                    broke = true;
-                    break;
-                }
-                offset += read;
-                credited += read;
-                credit(shared, read);
-                progressed = true;
-            }
-            if (restartFromZero)
-                break;
-            if (!broke)
-                transferred = offset >= bundle.size;
-            if (!transferred && !cancel.load(std::memory_order_acquire))
-            {
-                // Whatever landed is kept: the next attempt resumes from it rather than
-                // starting the whole bundle again.
-                attempt = progressed ? 0 : attempt + 1;
-                continue;
-            }
-            break;
-        }
-
-        CloseHandle(output);
+        CloseHandle(part.file);
         if (cancel.load(std::memory_order_acquire))
         {
             error = "cancelled";
             return false;
         }
-        if (restartFromZero)
-        {
-            // Drop the part so the next pass of the outer loop starts clean.
-            std::error_code discardError;
-            std::filesystem::remove(part, discardError);
-            debit(shared, credited);
-            continue;
-        }
-        if (!transferred)
+        if (made != Rebuild::Done && !restarted)
             return false;
 
         // The logical counter says the transfer is complete; the file on disk is the thing
@@ -935,34 +611,23 @@ bool fetch_one(const Asset& bundle, const Work& item, HttpSession& session, cons
         // digest did not follow, and the hash below would then vouch for bytes the file does
         // not contain.
         std::error_code lengthError;
-        if (std::filesystem::file_size(part, lengthError) != bundle.size || lengthError)
-        {
-            std::error_code discardError;
-            std::filesystem::remove(part, discardError);
-            debit(shared, credited);
-            error = "the downloaded bundle is the wrong length";
-            continue;
-        }
-
-        const std::string actual = digest.Finish();
-        if (actual == bundle.hash)
+        if (!restarted && std::filesystem::file_size(partPath, lengthError) == bundle.size && !lengthError &&
+            part.digest.Finish() == bundle.hash)
         {
             std::error_code moveError;
-            std::filesystem::rename(part, finished, moveError);
+            std::filesystem::rename(partPath, finished, moveError);
             if (moveError)
-            {
                 error = "the downloaded bundle could not be published into the cache";
-                return false;
-            }
-            return true;
+            return !moveError;
         }
 
         std::error_code removeError;
-        std::filesystem::remove(part, removeError);
+        std::filesystem::remove(partPath, removeError);
         debit(shared, credited);
-        error = "the downloaded bundle did not match its hash";
+        if (!restarted)
+            error = "the downloaded bundle did not match its hash";
         if (options.onLog)
-            options.onLog(bundle.name + ": hash mismatch, restarting once");
+            options.onLog(bundle.name + ": " + error + ", starting over");
     }
     return false;
 }
@@ -996,7 +661,7 @@ bool prepare_all(std::vector<Work>& work, const ContentPaths::Layout& paths, con
     {
         workers.emplace_back([&]
         {
-            HttpSession session;
+            HttpClient::Session session;
             for (std::size_t item = next++; item < work.size() && !cancel.load(std::memory_order_acquire); item = next++)
                 prepare(work[item], session, paths, options, cancel);
             --running;
@@ -1014,7 +679,7 @@ bool prepare_all(std::vector<Work>& work, const ContentPaths::Layout& paths, con
         }
         if (!running.load())
             break;
-        Sleep(CancelPollMs * 2);
+        Sleep(ProgressPollMs);
     }
     for (std::thread& worker : workers)
         worker.join();
@@ -1048,7 +713,7 @@ std::string QaBaseUrl()
 
     // Rebuilt from what was parsed rather than echoed back, so nothing the parser ignored can
     // ride along into the URL the downloader builds.
-    return "http://" + narrow(host) + ":" + std::to_string(parts.nPort);
+    return "http://" + HttpClient::Narrow(host) + ":" + std::to_string(parts.nPort);
 }
 
 std::uint64_t Estimate(const ContentResolver::Plan& plan, const ContentPaths::Layout& paths, const Options& options)
@@ -1094,7 +759,7 @@ Result Fetch(const ContentResolver::Plan& plan, const ContentPaths::Layout& path
     {
         workers.emplace_back([&]
         {
-            HttpSession session;
+            HttpClient::Session session;
             while (true)
             {
                 const Work* item = nullptr;
@@ -1117,7 +782,7 @@ Result Fetch(const ContentResolver::Plan& plan, const ContentPaths::Layout& path
                 std::string error;
                 if (options.onLog)
                     options.onLog("fetching " + item->bundle.name);
-                const bool ok = fetch_one(item->bundle, *item, session, paths, options, cancel, shared, error);
+                const bool ok = fetch_one(*item, session, paths, options, cancel, shared, error);
                 if (!ok)
                     error = item->bundle.name + ": " + (error.empty() ? "download failed" : error);
 
@@ -1157,7 +822,7 @@ Result Fetch(const ContentResolver::Plan& plan, const ContentPaths::Layout& path
             options.onProgress(progress);
         if (!running)
             break;
-        Sleep(CancelPollMs * 2);
+        Sleep(ProgressPollMs);
     }
 
     for (std::thread& worker : workers)

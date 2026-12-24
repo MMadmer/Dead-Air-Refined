@@ -151,7 +151,6 @@
 #include "xrGame/Inventory.h" // ~120
 #include "xrGame/MainMenu.h"
 #include "xrGame/map_location.h"
-#include "xrGame/map_location_defs.h"
 #include "xrGame/member_order.h"
 #include "xrGame/memory_manager.h"
 #include "xrGame/Missile.h"
@@ -164,7 +163,6 @@
 #include "xrGame/property_evaluator.h"
 #include "xrGame/property_evaluator_const.h"
 #include "xrGame/quadtree.h"
-#include "xrGame/Random.hpp" // ~150
 #include "xrScriptEngine/script_callback_ex.h" // ~120, VERY heavy to compile
 #include "xrGame/seniority_hierarchy_holder.h"
 #include "xrGame/setup_manager.h"

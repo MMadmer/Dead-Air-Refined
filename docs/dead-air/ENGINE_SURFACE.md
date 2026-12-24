@@ -49,7 +49,7 @@ Of the 4557 upstream source files that are still here:
 
 Plus 112 files added under `src/` that did not exist upstream at all - 104 of
 them code - including four subsystems that are entirely this project's:
-`xrContentSync` (the update and content-bundle client, 16 files),
+`xrContentSync` (the update and content-bundle client, 32 files),
 `xrCore/XMS` (the mod-module system), `xrCore/Content` (content pinning) and
 the render phases this project added to the renderer (water field,
 ripples, clouds, cloud map, puddle reflections, HUD shadow, visor drops, TAA,

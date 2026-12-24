@@ -14,6 +14,7 @@
 #include <direct.h>
 
 #include <algorithm>
+#include <format>
 #include <ranges>
 #include <string_view>
 
@@ -292,28 +293,29 @@ void save_registry()
     State& s = st();
     if (!s.registry_dirty || !s.registry_path[0])
         return;
-    FILE* f = fopen(s.registry_path, "wb");
-    if (!f)
-    {
-        Msg("! XMS: cannot write registry [%s]", s.registry_path);
-        return;
-    }
-    fprintf(f, "; XMS persistent id registry. Machine-written, do not edit.\n[ns]\n");
+    std::string text = "; XMS persistent id registry. Machine-written, do not edit.\n[ns]\n";
+    const auto add = [out = std::back_inserter(text)]<typename... Args>(const std::format_string<Args...> line, Args&&... args) {
+        std::format_to(out, line, std::forward<Args>(args)...);
+    };
     for (const auto& [id, ns] : s.ns_by_id)
-        fprintf(f, "%s = %u\n", id.c_str(), u32(ns));
-    fprintf(f, "\n[spawn_range]\n");
+        add("{} = {}\n", id.c_str(), u32(ns));
+    add("\n[spawn_range]\n");
     for (const auto& [id, rec] : s.range_by_id)
-        fprintf(f, "%s = %u,%u,%u\n", id.c_str(), rec.base, rec.size, rec.next);
-    fprintf(f, "\n[level_ids]\n");
+        add("{} = {},{},{}\n", id.c_str(), rec.base, rec.size, rec.next);
+    add("\n[level_ids]\n");
     for (const auto& [name, id] : s.level_id_by_name)
-        fprintf(f, "%s = %u\n", name.c_str(), u32(id));
+        add("{} = {}\n", name.c_str(), u32(id));
     for (const auto& [id, keys] : s.keys_by_id)
     {
-        fprintf(f, "\n[spawn_keys.%s]\n", id.c_str());
+        add("\n[spawn_keys.{}]\n", id.c_str());
         for (const auto& [key, value] : keys)
-            fprintf(f, "%s = %u\n", key.c_str(), value);
+            add("{} = {}\n", key.c_str(), value);
     }
-    fclose(f);
+    if (const std::error_code error = Platform::replace_file(s.registry_path, Platform::bytes_of(text), true))
+    {
+        Msg("! XMS: cannot write registry [%s]: %s", s.registry_path, xrDebug::ErrorToString(error.value()));
+        return;
+    }
     s.registry_dirty = false;
 }
 
@@ -1953,23 +1955,15 @@ bool MarkStagedReady(pcstr module_id, pcstr version, xr_string& err)
     }
 
     const xr_string path = st().staged_root + m->id + DELIMITER + kStagedReady;
-    FILE* f = fopen(path.c_str(), "wb");
-    if (!f)
+    const std::string text = std::format("; XMS staged module update. Machine-written, applied by the next start.\n[staged]\n"
+                                         "id = {}\nversion = {}\nroot = {}\nfolder = {}\n",
+        m->id.c_str(), version, m->legacy_root ? "mods" : "modules", folder.c_str());
+    if (Platform::replace_file(path.c_str(), Platform::bytes_of(text), true))
     {
         err = "cannot write ready.ltx";
         return false;
     }
-    fprintf(f, "; XMS staged module update. Machine-written, applied by the next start.\n[staged]\n");
-    fprintf(f, "id = %s\nversion = %s\nroot = %s\nfolder = %s\n", m->id.c_str(), version,
-        m->legacy_root ? "mods" : "modules", folder.c_str());
-    const bool ok = 0 == ferror(f);
-    fclose(f);
-    if (!ok)
-    {
-        DeleteFileA(path.c_str());
-        err = "cannot write ready.ltx";
-    }
-    return ok;
+    return true;
 }
 
 namespace
@@ -1977,25 +1971,15 @@ namespace
 bool write_ready(const xr_string& id, pcstr version, pcstr root, const xr_string& folder, pcstr action, xr_string& err)
 {
     const xr_string path = st().staged_root + id + DELIMITER + kStagedReady;
-    CreateDirectoryA(st().staged_root.substr(0, st().staged_root.size() - 1).c_str(), nullptr);
-    CreateDirectoryA((st().staged_root + id).c_str(), nullptr);
-    FILE* f = fopen(path.c_str(), "wb");
-    if (!f)
+    const std::string text = std::format("; XMS staged module change. Machine-written, applied by the next start.\n[staged]\n"
+                                         "id = {}\nversion = {}\nroot = {}\nfolder = {}\naction = {}\n",
+        id.c_str(), version, root, folder.c_str(), action);
+    if (Platform::replace_file(path.c_str(), Platform::bytes_of(text), true))
     {
         err = "cannot write ready.ltx";
         return false;
     }
-    fprintf(f, "; XMS staged module change. Machine-written, applied by the next start.\n[staged]\n");
-    fprintf(f, "id = %s\nversion = %s\nroot = %s\nfolder = %s\naction = %s\n", id.c_str(), version, root,
-        folder.c_str(), action);
-    const bool ok = 0 == ferror(f);
-    fclose(f);
-    if (!ok)
-    {
-        DeleteFileA(path.c_str());
-        err = "cannot write ready.ltx";
-    }
-    return ok;
+    return true;
 }
 } // namespace
 
@@ -2275,18 +2259,17 @@ bool SetModuleEnabled(pcstr id, bool enabled, xr_string& err)
     if (!changed)
         return true;
 
-    IWriter* w = FS.w_open(list_path);
-    if (!w)
+    CMemoryWriter list;
+    list.w_string("; XMS: modules switched off by the player, one id per line.");
+    list.w_string("; Written by xms_disable / xms_enable. Nothing is copied anywhere -");
+    list.w_string("; a module stays where it is and is simply not mounted next start.");
+    for (const xr_string& s : off)
+        list.w_string(s.c_str());
+    if (!FS.replace_file(list_path, list.pointer(), list.size(), true))
     {
         err = xr_string("cannot write ") + list_path;
         return false;
     }
-    w->w_string("; XMS: modules switched off by the player, one id per line.");
-    w->w_string("; Written by xms_disable / xms_enable. Nothing is copied anywhere -");
-    w->w_string("; a module stays where it is and is simply not mounted next start.");
-    for (const xr_string& s : off)
-        w->w_string(s.c_str());
-    FS.w_close(w);
     return true;
 }
 
@@ -2347,20 +2330,20 @@ void FindOwnedFiles(pcstr needle, xr_vector<OwnedFile>& out, size_t limit)
 
 namespace
 {
-void json_escape(FILE* f, pcstr text)
+void json_escape(std::string& out, pcstr text)
 {
     for (pcstr c = text; *c; ++c)
     {
         switch (*c)
         {
-        case '"': fputs("\\\"", f); break;
-        case '\\': fputs("\\\\", f); break;
-        case '\n': fputs("\\n", f); break;
+        case '"': out += "\\\""; break;
+        case '\\': out += "\\\\"; break;
+        case '\n': out += "\\n"; break;
         case '\r': break;
-        case '\t': fputs("\\t", f); break;
+        case '\t': out += "\\t"; break;
         default:
             if (u8(*c) >= 0x20)
-                fputc(*c, f);
+                out += *c;
         }
     }
 }
@@ -2385,41 +2368,42 @@ void WriteReport()
     State& s = st();
     if (!s.report_path[0])
         return;
-    FILE* f = fopen(s.report_path, "wb");
-    if (!f)
-        return;
-    fprintf(f, "{\n  \"composition_hash\": %u,\n  \"modules\": [\n", s.composition_hash);
+    std::string text;
+    const auto add = [out = std::back_inserter(text)]<typename... Args>(const std::format_string<Args...> line, Args&&... args) {
+        std::format_to(out, line, std::forward<Args>(args)...);
+    };
+    add("{{\n  \"composition_hash\": {},\n  \"modules\": [\n", s.composition_hash);
     for (size_t i = 0; i < s.modules.size(); ++i)
     {
         const Module& m = s.modules[i];
-        fprintf(f, "    {\"id\": \"");
-        json_escape(f, m.id.c_str());
-        fprintf(f, "\", \"version\": \"");
-        json_escape(f, m.version.c_str());
-        fprintf(f, "\", \"layer\": %u, \"ns\": %u, \"enabled\": %s", u32(m.layer), u32(m.ns),
+        text += "    {\"id\": \"";
+        json_escape(text, m.id.c_str());
+        text += "\", \"version\": \"";
+        json_escape(text, m.version.c_str());
+        add("\", \"layer\": {}, \"ns\": {}, \"enabled\": {}", u32(m.layer), u32(m.ns),
             m.disabled ? "false" : "true");
         if (m.disabled)
         {
-            fprintf(f, ", \"reason\": \"");
-            json_escape(f, m.disable_reason.c_str());
-            fprintf(f, "\"");
+            text += ", \"reason\": \"";
+            json_escape(text, m.disable_reason.c_str());
+            text += "\"";
         }
-        fprintf(f, "}%s\n", i + 1 < s.modules.size() ? "," : "");
+        add("}}{}\n", i + 1 < s.modules.size() ? "," : "");
     }
-    fprintf(f, "  ],\n  \"conflicts\": [\n");
+    text += "  ],\n  \"conflicts\": [\n";
     for (size_t i = 0; i < s.conflicts.size(); ++i)
     {
         const ConflictRow& row = s.conflicts[i];
-        fprintf(f, "    {\"kind\": \"%s\", \"subject\": \"", kind_name(row.kind));
-        json_escape(f, row.subject.c_str());
-        fprintf(f, "\", \"loser\": \"");
-        json_escape(f, row.loser.c_str());
-        fprintf(f, "\", \"winner\": \"");
-        json_escape(f, row.winner.c_str());
-        fprintf(f, "\"}%s\n", i + 1 < s.conflicts.size() ? "," : "");
+        add("    {{\"kind\": \"{}\", \"subject\": \"", kind_name(row.kind));
+        json_escape(text, row.subject.c_str());
+        text += "\", \"loser\": \"";
+        json_escape(text, row.loser.c_str());
+        text += "\", \"winner\": \"";
+        json_escape(text, row.winner.c_str());
+        add("\"}}{}\n", i + 1 < s.conflicts.size() ? "," : "");
     }
-    fprintf(f, "  ]\n}\n");
-    fclose(f);
+    text += "  ]\n}\n";
+    (void)Platform::replace_file(s.report_path, Platform::bytes_of(text), false);
 }
 
 bool SpawnRange(pcstr module_id, u32 size, u32& base)

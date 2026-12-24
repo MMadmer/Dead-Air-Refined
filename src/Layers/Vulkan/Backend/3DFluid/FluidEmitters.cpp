@@ -79,7 +79,7 @@ void CFluidEmitters::ApplyDensity(const CEmitter& Emitter)
     // Draw gaussian ball of color
     RCache.set_Element(m_EmitterTechnique[ET_SimpleGausian]);
 
-    float t = Device.fTimeGlobal;
+    const float t = Device.clock.waves[0];
 
     float fRadius = Emitter.m_fRadius;
 
@@ -111,7 +111,7 @@ void CFluidEmitters::ApplyDensity(const CEmitter& Emitter)
 }
 
 //  TODO: Remove this hack
-static float lilrand() { return (rand() / float(RAND_MAX) - 0.5f) * 5.0f; }
+static float lilrand() { return Random.randFs(2.5f); }
 void CFluidEmitters::ApplyVelocity(const CEmitter& Emitter)
 {
     static shared_str strImpulseSize{ "size" };
@@ -124,8 +124,6 @@ void CFluidEmitters::ApplyVelocity(const CEmitter& Emitter)
     float fRadius = Emitter.m_fRadius;
     Fvector FlowVelocity = Emitter.m_vFlowVelocity;
 
-    float t = Device.fTimeGlobal;
-
     switch (Emitter.m_eType)
     {
     case ET_SimpleDraught:
@@ -134,7 +132,7 @@ void CFluidEmitters::ApplyVelocity(const CEmitter& Emitter)
             fPeriod = 0.0001f;
         float fFactor = 1.0f +
             Emitter.m_DraughtParams.m_fAmp *
-            _sin((t + Emitter.m_DraughtParams.m_fPhase) * (2.0f * float(PI)) / fPeriod);
+            _sin(float(std::fmod(Device.clock.simSeconds + Emitter.m_DraughtParams.m_fPhase, fPeriod)) * (2.0f * float(PI)) / fPeriod);
         FlowVelocity.mul(fFactor);
         break;
     }

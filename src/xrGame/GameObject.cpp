@@ -1320,10 +1320,6 @@ void CGameObject::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool loca
         if (m_anim_mov_ctrl)
             destroy_anim_mov_ctrl();
 
-        VERIFY2(start_pose, make_string("start pose hasn't been specified for animation [%s][%s]",
-                                smart_cast<IKinematicsAnimated&>(*Visual()).LL_MotionDefName_dbg(b->motionID).first,
-                                smart_cast<IKinematicsAnimated&>(*Visual()).LL_MotionDefName_dbg(b->motionID).second));
-
         VERIFY2(!animation_movement(),
             make_string("start pose hasn't been specified for animation [%s][%s]",
                 smart_cast<IKinematicsAnimated&>(*Visual()).LL_MotionDefName_dbg(b->motionID).first,
@@ -1333,7 +1329,7 @@ void CGameObject::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool loca
         IKinematics* K = Visual()->dcast_PKinematics();
         VERIFY(K);
 
-        m_anim_mov_ctrl = xr_new<animation_movement_controller>(&XFORM(), *start_pose, K, b);
+        m_anim_mov_ctrl = xr_new<animation_movement_controller>(&XFORM(), start_pose ? *start_pose : XFORM(), K, b);
     }
 }
 

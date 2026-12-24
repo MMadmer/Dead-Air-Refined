@@ -274,6 +274,12 @@ protected:
 
     void UpdateState();
 
+    // The air under the rotor: its radius, the height over the ground and when that was measured.
+    float m_rotor_radius{};
+    float m_rotor_height{};
+    float m_rotor_stamp{-1.f};
+    void UpdateRotorWash();
+
 public:
     void ExplodeHelicopter();
     void PlayExplosionSound();

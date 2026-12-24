@@ -15,12 +15,17 @@ Version in `MAJOR.MINOR.PATCH` form. The release contains these assets:
   asset every client since 1.0 looks for, and a release without it is
   invisible to every installation in the field (a rename to `Setup_Manual.zip`
   was tried and reverted for exactly that reason);
+- `Dead-Air-Refined-MAJOR.MINOR.PATCH-Update.pack` — from 1.7.0 on: the same
+  files compressed for an update - patches from the releases before, chunks,
+  files packed whole (*The update pack* below). An addition: a client before
+  1.7.0 does not know the name, a release without the pack is updated to out of
+  its archive, and a release may lose it without breaking anybody;
 - `Dead-Air-Refined-MAJOR.MINOR.PATCH-Update_Patch.zip` — **1.6.0 only**. The
   files that differ from the previous release, for the clients 1.4.0-1.5.0:
   they cannot read the full archive by range and take a patch only when it was
   cut against the version they run. From 1.6.1 on no patch is published - the
   clients that would need one no longer exist on the 1.6 line, and every newer
-  client builds its own from the full archive;
+  client builds its own;
 - `Dead-Air-Refined-MAJOR.MINOR.PATCH-content-manifest.txt` — the content
   manifest of that version: the same file the payload installs as
   `.dead-air-x64\content-manifest.txt`. It is published on its own so a player
@@ -95,16 +100,14 @@ Only that notice can be switched off, by the checkbox inside it or by
 other. With it off the check still runs and still offers updates within the
 installed major line.
 
-The client downloads a delta of the full archive (below) whenever it can: the
-files of the release this installation does not hold as the release wants them.
-It takes the whole archive instead when the delta cannot be read, when it would
-be most of the archive anyway (90 % or more), or when the applier refused a
-patch for this version before. A published `Update_Patch.zip` cut against the
-installed version is taken when it is smaller than the delta or when the delta
-cannot be read - which, from 1.6.0, only the 1.6.0 release itself publishes. The applier verifies the result either way (see below); a patch that
-does not fit is refused without touching the installation, and the refusal is
-recorded in `.dead-air-x64/patch-rejected.txt` so the client falls back to the
-full archive rather than offering the same patch again.
+The client fetches what differs (below) whenever it can: the changes of the
+files this installation does not hold as the release wants them. It takes the
+whole archive instead when the archive cannot be read by range, when the delta
+would be most of it anyway (90 % or more), or when the applier refused a patch
+for this version before. The applier verifies the result either way; a patch
+that does not fit is refused without touching the installation, and the refusal
+is recorded in `.dead-air-x64/patch-rejected.txt` so the client falls back to
+the full archive rather than offering the same patch again.
 
 When a newer version is available, the native C++ dialog displays the installed
 version, available version, download size and the release changes in a scroll
@@ -120,41 +123,101 @@ the full archive its size and SHA-256 digest, a delta every file it carries.
 
 ## Delta updates
 
-A release is one complete archive, and the distance between the installed
-version and the released one does not matter: one version behind or ten, the
-download is what actually differs, and nobody publishes a patch per pair of
-versions. `UpdateDelta` (`src/xrGame/ui/UpdateDelta.cpp`) does it in two steps.
+The distance between the installed version and the released one does not matter:
+one version behind or ten, a download is what really differs, inside the files
+and not whole files. `EngineUpdate` (`src/xrContentSync/EngineUpdate.h`) does it
+over `UpdateFiles`, which chooses, fetches and makes the files of a module's update too
+([MOD_UPDATES.md](MOD_UPDATES.md) 3.2), in two steps, and everything it is told on the way is checked against one thing,
+the manifest inside the release's archive.
 
 **Prepare**, during the update check. The end of `Update.zip` - the end of
 central directory record, then the central directory, ZIP64 included - is read
 with HTTP `Range` requests; so is the record of `update-manifest.txt`, which is
 unpacked and checked against its archive CRC. Every row of that manifest is
 compared with the installation by size and SHA-256 - nothing installed is taken
-on trust - and what differs or is missing becomes the delta: the local records
-of those files, merged into one request wherever two lie less than 256 KiB
-apart. Their total is the size the dialog shows. The archive has to describe
-itself the way the applier needs it to: every manifest row present in the
-directory at its declared size, no encrypted entry, nothing packed other than
-stored or deflated, nothing past 4 GiB. Anything else, and the client takes
-the whole archive.
+on trust - and what differs or is missing is to be made. The archive has to
+describe itself the way the applier needs it to: every manifest row present in
+the directory at its declared size, no encrypted entry, nothing packed other than
+stored or deflated, nothing past 4 GiB. Anything else, and the client takes the
+whole archive. Then the index of the update pack is read, and for each file the
+cheapest way is taken:
 
-**Build**, when the player accepts. The records are downloaded and each file is
-unpacked as it arrives and checked against the manifest - size, CRC and
-SHA-256 - while its stored bytes are copied untouched into a patch archive of
-schema `/2` (see *Archive manifest*): the release's own records with new
-offsets, the directory entries, and a manifest that declares the release's full
-file set with `base=` the installed version. A dropped connection resumes at the
-byte it stopped at, inside a record if need be; five failed attempts in a row
-end the delta. The storage URL the first request was redirected to is reused for
-the next ones, saving a redirect per request, and dropped when it refuses. The
-SHA-256 of the archive written is handed to the updater as its `--digest`.
+| Way | Taken from | When |
+| --- | --- | --- |
+| A patch, or a chain of them | the pack, and the packs of older releases it names | the installed file is a revision some release shipped |
+| Chunks | the pack | a large file nobody published in this state: a damaged or changed one |
+| The file packed whole | the pack | anything else; Zstandard at its strongest |
+| The archive's record | `Update.zip` | no pack, or a pack without the file |
 
-The installed updater applies that archive exactly as it would a published
-patch, which is the point: the applier, its verification, its rollback and its
-refusal marker are the ones every release since 1.4.0 has exercised. A delta
-that cannot be built - a server that answers a ranged request with `200`, a
-record that does not unpack to its manifest hash, a release folder deleted
-mid-download - falls back to the whole archive in the same download.
+A way costs its bytes and 16 KiB for every request of its own, so a file in one
+piece wins over a chain of crumbs. Bytes that are in the cache already cost
+nothing. The total is the size the dialog shows.
+
+**Build**, when the player accepts. The ranges are fetched, several connections at
+a time, those less than 16 KiB apart in one request, and each file is made and
+checked against the manifest's SHA-256. A file that does not come out of the pack
+is taken from the archive's record; an older pack that is gone has its files
+planned again without it. The files are written into a patch archive of schema
+`/2` (see *Archive manifest*) with `base=` the installed version, whose SHA-256 is
+handed to the updater as its `--digest`. The installed updater applies it exactly
+as it would a published patch, which is the point: the applier, its verification,
+its rollback and its refusal marker are the ones every release since 1.4.0 has
+exercised.
+
+**Nothing is fetched twice.** Every byte that arrives is kept in
+`.dead-air-x64\update-cache\<version>\` (`RangeStore`): beside each asset's
+`.data`, a `.ranges` list says which bytes of it these are, written down once a
+megabyte. A dropped connection goes on at the byte it stopped at; a game that was
+closed, killed or lost its power goes on from there at the next check, whose
+dialog then shows what is left. The storage URL a request was redirected to is
+reused for the next ones and dropped when it refuses. Five attempts in a row that
+bring nothing end the download and keep what is there. The whole archive resumes
+the same way. The check that finds another version, or none, empties the folder.
+
+### The update pack
+
+A binary file read by range (`src/xrContentSync/UpdatePack.h` holds the exact
+layout): a head, an index of lines packed with Zstandard, and records.
+
+- `file <sha256> <size>` names a file by its content, and the lines after it say
+  how it is made: `whole`, `image` (a patch between two builds of a program),
+  `bytes` (a frame made with the older file as its dictionary) and `chunks` (a
+  table in the terms of `CONTENT_BUNDLES.md`, *Packs and chunk maps*, with a frame per
+  chunk).
+- `source <tag> <asset> <size>` says that the lines after it lie in the pack of
+  another release of the same repository. That is how a pack stays small and any
+  version still finds its way: it holds patches from the last few releases
+  (`-PackBases`, 3) and names what older packs hold.
+- A line that starts with any other word is skipped, so a later pack may know more
+  ways. The first line is `pack 1`; the number rises only for a pack that a client
+  of today must not read, and that client then takes the archive.
+
+**A patch between programs** (`ImagePatch.h`) is made of what a linker does. The
+new build's machine code is compared with the old one's with the addresses taken
+out of both, instruction by instruction; what is sent is the instructions that
+changed, and of the addresses only those that a table of moved places does not
+foretell. The relocation table is not sent at all: it follows from the rest. A
+rebuilt library whose every address moved costs a few per cent of its size, where
+a general patch costs a fifth.
+
+The pack is never trusted. It is not signed and needs no signature: what comes out
+of it is the file the release's own manifest names, or it is thrown away. It is
+checked before it is published: `GrizzlyDelta --check-pack` makes every file with
+the client's own code.
+
+What an update fetches, measured on 24.12.2026 with builds of the game (the
+archives of 1.6.7, 1.6.8, 1.7.0 are 247 to 256 MB; *before* is what a client of
+1.6 fetches):
+
+| Update | Before | Now |
+| --- | --- | --- |
+| A small fix: one rebuilt `xrGame.dll` | 6 563 342 | 141 464 |
+| A release's worth of changes in it | 6 562 854 | 2 648 666 |
+| Both at once, by a chain of two patches | 6 563 342 | 2 790 130 |
+| 1.6.x to 1.7.0: the engine as one program, new graphics libraries, 15 of 54 files | about 69 300 000 | 18 860 033 |
+
+The check itself reads some 33 KB more: the ends of the two files. The packs were
+7.6, 5.1 and 63.9 MB.
 
 Two other dialogs outrank the update offer, in this order. The main menu tries
 the content repair dialog first, the unhandled-crash report prompt second, and
@@ -192,15 +255,21 @@ content, and a mod must not be able to grant itself a content opt-out.
 The game copies the external updater into the version-specific cache and exits.
 The updater then:
 
-1. waits for the game process to finish;
+1. waits for the game process to finish, and puts back what an update before
+   this one left half done (*One step or none* below);
 2. validates the downloaded archive and every entry in `update-manifest.txt`;
 3. rejects absolute paths, parent traversal, duplicate paths, more than 1024
    files and more than 1 GiB of expanded size;
-4. takes a `refined-version` snapshot of the managed file set;
+4. takes a `refined-version` snapshot of the managed file set - hard links, as
+   files are only ever replaced by a rename; copies on a volume without them and
+   for the service folder, whose files the maintenance program writes in place -
+   and writes the journal that names it;
 5. applies the payload with atomic file replacement, then deletes the files in
-   the snapshot scope that the incoming manifest does not name;
+   the snapshot scope that the incoming manifest does not name, and the folders
+   they were the last ones in;
 6. refreshes the installed maintenance program and uninstaller metadata;
-7. commits content, when the command line carried `--content-commit`;
+7. deletes the journal: the update is done; commits content, when the command
+   line carried `--content-commit`;
 8. deletes the snapshot;
 9. starts a cleanup instance, removes the downloaded cache and restarts the
    original game command line. The cache holds programs that ran a moment
@@ -219,6 +288,25 @@ fails, the saved snapshot is restored. On success the snapshot is deleted. It
 is the transaction rollback for this one update — not a retained version and
 not a rollback target. Nothing read it afterwards and nothing pruned it, so
 `backups\` used to grow by the whole managed set on every single update.
+
+### One step or none
+
+An installation is of one version at any moment a program may start from it, a
+crash and a power cut included. Before the first file changes, the updater writes
+`.dead-air-x64\update-journal.txt` through to the disk: the name of the snapshot
+under `backups\`. It removes the journal when the last file is in place. The game
+looks for it before it reads anything else (`UpdateJournal`, called first in
+`entry_point`): a journal means the files are of two versions, so it starts
+the updater out of `update-cache\recovery` with `--recover` and leaves. The updater
+puts the snapshot back, one rename a file, removes the files the new version had
+added, deletes the journal and starts the game again; a recovery that is cut off
+as well is simply done again. While an updater works it holds the mutex
+`Local\DeadAirRefined.Update`, and a game started meanwhile leaves without a word.
+`Setup.exe` puts every managed file in place itself and deletes the journal with
+its snapshot.
+
+An update applied by the updater of an older version has no journal and behaves as
+that version did.
 
 Content bundles are never inside that snapshot. `create_backup` strips every
 bundle-shaped name out of the managed list before it copies anything, because
@@ -260,7 +348,7 @@ repair the player already ran, or the update's prefetch, which stages the new
 version's content in the cache right after the update itself and fills the same
 progress bar - or after it, through the download dialog on the next launch. A
 bundle whose slot the installation holds in another revision is rebuilt from it
-rather than downloaded whole (`CONTENT_BUNDLES.md`, *Chunk maps*), so a release
+rather than downloaded whole (`CONTENT_BUNDLES.md`, *Packs and chunk maps*), so a release
 that touched a few files of a large bundle costs those files. (The prefetch of
 the 1.4.x-1.5.0 clients never ran: it asked for the manifest with a declared size
 of zero and refused the first byte. On those clients the new content arrives
@@ -374,16 +462,25 @@ points at the manifest produced for this release; it is mandatory and has no
 default at all, and a manifest that is missing or declares no bundles is a hard
 failure rather than a Setup that installs no content. The declared bundle sizes
 plus a tenth become the installer's disk-space requirement, so the wizard cannot
-ask for 200 MB and then die an hour into a multi-gigabyte fetch. Pass
-`-PreviousFullArchive <path to the previous Update.zip>` to cut the patch - for
-the 1.6.0 release and no later one, see the release contract - and `-PatchOnly`
-to re-cut a patch against a different base without rebuilding the release. `-ArtifactDirectory` sends the installer, the archives and the payload
+ask for 200 MB and then die an hour into a multi-gigabyte fetch.
+
+`-PreviousReleases` names a folder with the `Update.zip` files of the releases
+before this one and the `Update.pack` files published beside them; from the newest
+`-PackBases` of them (3) the update pack gets its patches, and it names what the
+older packs hold. Without the switch the pack holds whole files alone. The pack is
+made by `tools/package/update_pack.py engine`, which needs Python with the
+`zstandard` package and takes some minutes, and can be run again on its own over
+an archive that exists.
+
+`-ArtifactDirectory` sends the installer, the archives and the payload
 trees somewhere other than `artifacts\`, which is how a QA build against a
 synthetic manifest avoids overwriting a release build of the same version. The
-native-helpers step compiles the updater against the static CRT, with the zlib
-and minizip pieces it uses compiled into it — the fetcher runs out of Setup's
-temporary directory, where the app-local runtime is not present — and fails
-the build if the result imports `vcruntime` or `msvcp`.
+native-helpers step compiles the updater with `tools/package/build_updater.ps1`,
+which a test may run alone: against the static CRT, with the shared core of the
+content system, the zlib and minizip pieces and the Zstandard decoder compiled
+into it — the fetcher runs out of Setup's temporary directory, where the app-local
+runtime is not present — and it fails if the result imports `vcruntime` or
+`msvcp`.
 
 `tools/package/dead_air_x64_content_bundles.ps1` builds the bundles and the
 content manifest. `-SourceRoot`, `-BundleCache`, `-OutputManifest`,
@@ -396,8 +493,9 @@ bundle free across releases — it is not build output and must never be deleted
 
 The same script cuts every bundle's chunk map, `<bundle>.chunks`, and keeps it
 in the cache beside the bundle; that map is what a client rebuilds a bundle
-from (`CONTENT_BUNDLES.md`, *Chunk maps*), so there is no switch that skips it,
-and nothing is cut per pair of releases. It shells out to `GrizzlyDelta.exe`, which
+from (`CONTENT_BUNDLES.md`, *Packs and chunk maps*), so there is no switch that skips it,
+and nothing is cut per pair of releases. `update_pack.py bundle` then makes the
+bundle's pack, `<bundle>.pack`, the same chunks compressed. It shells out to `GrizzlyDelta.exe`, which
 it expects at
 `bin\x64\Release\GrizzlyDelta.exe` and which `-DeltaTool` points elsewhere for any
 other configuration. `GrizzlyDelta` is a CMake target at `src/utils/GrizzlyDelta`, so
@@ -411,9 +509,9 @@ and the compatibility archive, comes from the same build (`src/utils/GrizzlyPack
 names. `-Manifest` and `-BundleCache` are mandatory; `-AssetsRepo` defaults to
 `MMadmer/Dead-Air-Refined_Assets`, `-AssetsClone` to
 `D:\Games\Dead-Air-Refined_Assets`, and `-DryRun` reports what would be uploaded
-and touches nothing. Every bundle goes up with its chunk map under the same tag;
-the manifest does not name maps, so the script checks each one describes its
-bundle - hash and size in its header - before anything is uploaded. Every check
+and touches nothing. Every bundle goes up with its chunk map and its pack under the same tag; the
+manifest names neither, so the script checks before anything is uploaded that a
+map describes its bundle - hash and size in its header - and that a pack makes it. Every check
 it makes exists because a published content asset can never be taken back: it
 recomputes the content-id from the bundle rows and refuses a manifest whose id
 does not match, hashes every named asset in the cache against the manifest
@@ -432,6 +530,13 @@ QA scripts, all under `tools/qa`:
   healthy connection never reaches; every request is logged with its range and
   the bytes sent, which is how a test measures a delta. The tests build it from
   source;
+- `test_update_pack.py` takes made-up releases with their packs, of the game and of a
+  module (`MOD_UPDATES.md` 5), through the client's own code (`GrizzlyDelta --update`), the release mock and the real
+  updater, without the game: a patch, a chain, chunks, a pack that is missing,
+  damaged or gone, a line that drops, an address that expires, a server without
+  ranges, a client killed in the middle; then the update applied, cut off and
+  recovered, and rolled back over a file in use. It measures the bytes the mock
+  sent and runs in two minutes;
 - `Test-UpdateDelta.ps1` takes the real game and the real updater through an
   update delta on a rig built from the worktree: a release whose full archive
   differs from the rig by three files, found with `-qa_update`, taken with
@@ -447,9 +552,9 @@ QA scripts, all under `tools/qa`:
   completes, proof that it resumed rather than restarted (the mock saw `Range`
   requests from a non-zero offset), a clean restart when the server answers a
   ranged request with `200`, a commit that refuses a tampered cache file, and
-  the rebuilds from chunk maps: from the revision in `database\`, from one
+  the rebuilds from chunks: from the revision in `database\`, from one
   retired into the cache, through dropped connections, against a server that
-  ignores ranges, and without a map;
+  ignores ranges, by the map alone, out of a damaged pack, and with neither;
 - `Test-ContentGate.ps1` boots the real engine on the QA rig once per case and
   checks that the mount gate, the verifier, the latch and the play gate agree:
   a healthy install, a second launch served from the state cache, a missing
@@ -478,7 +583,7 @@ purpose.
 1. Clean build, with `src/xrCore/ProductVersion.h` bumped. The installer build
    refuses to run when `-PortVersion` disagrees with it. The same build produces
    `bin\x64\Release\GrizzlyPack.exe` and `GrizzlyDelta.exe`, which the next step needs.
-2. `dead_air_x64_content_bundles.ps1` — new bundles, their chunk maps and the new
+2. `dead_air_x64_content_bundles.ps1` — new bundles, their chunk maps, their packs and the new
    `content-manifest.txt`. Review the `groups.ltx` diff before anything else:
    the builder appends an `[assign]` line for every new content directory, and
    such a line is a permanent commitment. Editing one later moves files between
@@ -486,15 +591,15 @@ purpose.
    every installed player re-download both. A client rebuilds a changed bundle
    from whatever revision of its slot it holds, so nothing is cut per pair of
    releases.
-3. `build_dead_air_x64_installer.ps1`, with `-ContentManifest` from step 2. This
-   produces Setup, `Update.zip` and `SHA256SUMS.txt`. **For 1.6.0 only** also
-   `-PreviousFullArchive` pointing at the previous `Update.zip`, which adds the
-   patch the clients up to 1.5.0 take.
+3. `build_dead_air_x64_installer.ps1`, with `-ContentManifest` from step 2 and
+   `-PreviousReleases`. This produces Setup, `Update.zip`, `Update.pack` and
+   `SHA256SUMS.txt`. Keep every `Update.zip` and `Update.pack` that was published:
+   the next release's pack is made from them.
    `SHA256SUMS.txt` covers the distribution files only —
    bundles are covered by the per-bundle SHA-256 in the content manifest and by
    the hash check step 5 runs before it uploads anything, and structurally
    cannot be in it.
-4. QA: `Test-ContentFlow.ps1`, `Test-ContentGate.ps1`,
+4. QA: `test_update_pack.py`, `Test-ContentFlow.ps1`, `Test-ContentGate.ps1`,
    `Test-UpdatePatchFlow.ps1`, `Test-InstallerContentFetch.ps1`, a probe
    against the real host if the downloader changed, and - for every release -
    a silent `Setup.exe` over a pristine copy of the original game against the
@@ -506,8 +611,10 @@ purpose.
    `publish_dead_air_x64_content.ps1 -Manifest <the manifest from step 2>
    -BundleCache <the cache step 2 packed into>`. It creates the
    `content-MAJOR.MINOR.PATCH` tag in the assets repository when it is missing
-   and uploads one asset per bundle and per chunk map, so there is nothing to do
-   by hand. Before it opens a connection it recomputes the content-id from the
+   and uploads one asset per bundle, per chunk map and per pack, so there is nothing
+   to do by hand. A pack made for a bundle of an earlier release goes to that
+   release's tag: it is a new name there and changes nothing that is. Before it
+   opens a connection it recomputes the content-id from the
    bundle rows and refuses a manifest whose id does not match — a manifest every
    client would reject as tampered is better caught here than after its assets
    exist — and it hashes every named asset in the cache against the manifest.
@@ -523,7 +630,8 @@ purpose.
    `gh api repos/<assets-repo>/releases/tags/<tag> --jq '.assets[] |
    [.name,.digest] | @tsv'`, because `gh release view --json assets` does not
    expose `digest`.
-6. Ask for permission, then publish the game release and verify it per
+6. Ask for permission, then publish the game release, `Update.pack` among its
+   assets, and verify it per
    `PROJECT_RULES.md` §11, including
    `repos/MMadmer/Dead-Air-Refined/releases?per_page=30` — that page, not the
    "Latest" badge, is what the client actually reads.

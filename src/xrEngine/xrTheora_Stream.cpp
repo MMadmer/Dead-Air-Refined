@@ -240,7 +240,7 @@ bool CTheoraStream::Decode(u32 in_tm_play)
 bool CTheoraStream::Load(const char* fname)
 {
     VERIFY(!source);
-    source = FS.rs_open(nullptr, fname);
+    source = FS.r_open(fname);
     VERIFY(source);
 
     // parse headers

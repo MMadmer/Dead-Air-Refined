@@ -34,7 +34,7 @@ float shot_interval(const float roundsPerMinute, LPCSTR section, LPCSTR key)
 CShootingObject::CShootingObject()
 {
     m_fStartBulletSpeed = 1000.f;
-    m_spread = combat::RandomStream(u32(::Random.randI()), reinterpret_cast<uintptr_t>(this) >> 4);
+    m_spread = RandomStream(Random.next(), reinterpret_cast<uintptr_t>(this) >> 4);
 
     reinit();
 }

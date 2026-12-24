@@ -127,18 +127,38 @@ struct render_main : public i_render_phase
     void render() override;
 };
 
+// What stands between the sky and the ground round the camera, seen from straight above. What stands still is drawn
+// when the square is laid and kept while the camera walks inside it; what moves and the crowns go over a copy of it.
 struct render_rain : public i_render_phase
 {
+    // The square is seen from this high over the eye, and this far down, metres.
+    static constexpr float above = 500.f, depth = 1000.f;
+
     render_rain() : i_render_phase("rain_render") {}
 
     void init() override;
     void calculate() override;
     void render() override;
     void flush() override;
+    // Main thread: what stands still is another now - a level, a piece of it, the targets themselves.
+    void forget();
 
     light RainLight;
     u32 context_id{ R_dsgraph_structure::INVALID_CONTEXT_ID };
     float rain_factor{ 0.0f };
+    // The world's square the map covers: its middle at the height the eye had, half its side, metres.
+    struct
+    {
+        Fvector middle{};
+        float half{};
+        bool laid{};
+    } square;
+    bool wet{}; // the wet look is on this frame
+    bool lay{}; // this frame draws what stands still
+
+private:
+    xr_vector<dxRender_Visual*> trees; // the square's trees, which sway and are drawn with what moves
+    u32 drawn_at{};
 };
 
 struct render_sun : public i_render_phase
@@ -339,11 +359,11 @@ public:
 
 private:
     // Loading / Unloading
-    void LoadBuffers(CStreamReader* fs, bool alternative);
+    void LoadBuffers(IReader* fs, bool alternative);
     void LoadVisuals(IReader* fs);
     void LoadLights(IReader* fs);
     void LoadSectors(IReader* fs);
-    void LoadSWIs(CStreamReader* fs);
+    void LoadSWIs(IReader* fs);
     void Load3DFluid();
 
     void LoadOverlayVisuals();
@@ -441,8 +461,9 @@ public:
     // so the shrubs, trees and blades ask it before the sun's phase is set up and prepare nothing for a sun that is not
     // there (night, the static sun).
     bool sun_cascades_this_frame() const;
-    // Whether this frame draws the rain map: known once Calculate has set the rain's phase up (da_veg.cpp asks after).
-    bool rain_map_this_frame() const { return r_rain.o.active; }
+    // The rain's map if this frame draws the crowns into it: known once Calculate has set the rain's phase up
+    // (da_veg.cpp asks after).
+    const render_rain* rain_map_this_frame() const { return r_rain.o.active && r_rain.wet ? &r_rain : nullptr; }
     ShaderElement* rimp_select_sh_static(dxRender_Visual* pVisual, float cdist_sq, u32 phase);
     ShaderElement* rimp_select_sh_dynamic(dxRender_Visual* pVisual, float cdist_sq, u32 phase);
     VertexElement* getVB_Format(int id, bool alternative = false);

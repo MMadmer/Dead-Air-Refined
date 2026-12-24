@@ -135,8 +135,7 @@ private:
             {
                 // Old nodes were constructed and copied, not moved: destroy them
                 // only after every left/right link is rebased to the new storage.
-                for (value_type* cur = nodes; cur != nodes + limit; ++cur)
-                    cur->~value_type();
+                std::destroy_n(nodes, limit);
             }
             allocator::deallocate(nodes, limit);
         }
@@ -238,8 +237,8 @@ public:
     {
         if (nodes)
         {
-            for (value_type* cur = begin(); cur != last(); ++cur)
-                cur->~value_type();
+            if constexpr (!plain)
+                std::destroy_n(nodes, limit);
             allocator::deallocate(nodes, limit);
         }
         nodes = 0;
