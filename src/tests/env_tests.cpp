@@ -258,6 +258,8 @@ TEST(env, openness)
     level.box({10.f, 0.f, 40.f}, {50.f, 4.f, 40.2f});
     level.box({30.f, 4.f, 10.f}, {50.f, 4.4f, 14.f});
     level.box({3.f, 4.f, 48.f}, {11.f, 9.f, 56.f}, 1);
+    level.box({54.f, 0.5f, 30.f}, {59.f, 2.5f, 30.1f});
+    level.box({54.f, 2.5f, 20.f}, {59.f, 4.5f, 20.1f});
 
     env::OpennessMap map;
     CHECK(!map.Valid());
@@ -288,7 +290,10 @@ TEST(env, openness)
     CHECK_NEAR(open.Wind({30.f, 0.f, 37.f}, 0.f), 1.f, 1e-3f, "in front of the wall");
     CHECK_NEAR(open.Wind({30.f, 0.f, 37.f}, PI), 0.35f, 1e-3f, "in front of it with the wind turned");
     CHECK_NEAR(open.Wind({40.f, 0.f, 17.f}, 0.f), 1.f, 1e-3f, "behind the bridge");
+    CHECK_NEAR(open.Wind({40.f, 0.f, 15.f}, 0.f), 1.f, 1e-3f, "beside the bridge");
     CHECK_NEAR(open.Wind({7.f, 0.f, 52.f}, 0.f), 0.45f, 1e-3f, "under the tree");
+    CHECK_NEAR(open.Wind({57.f, 0.f, 33.f}, 0.f), 0.35f, 1e-3f, "behind a fence on legs");
+    CHECK_NEAR(open.Wind({57.f, 0.f, 23.f}, 0.f), 1.f, 1e-3f, "behind a sign over the head");
 }
 
 // What each source does to the air: out, in, round, down and along; a held one comes and goes with its owner; past the

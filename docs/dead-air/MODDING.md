@@ -2560,12 +2560,14 @@ bricks a source reaches are worked, and with no source about nothing is.
 How open a place is to the sky and to the wind is a lookup (`env/Openness.h`), as cheap for a hundred
 askers a frame as for one: maps made of the level's static collision as it loads - the topmost solid
 surface at every half metre (a metre and more on a level wider than a kilometre), and per block of
-two by two what stands there and holds the wind - with the voxel terrain as it stands now beside them.
+two by two what stands there and holds the wind, with the ground kept apart from what hangs clear of it - with
+the voxel terrain as it stands now beside them.
 `env::frame().UnderSky(pos)` says whether the rain falls on a place, `env::frame().WindExposure(pos)`
 how much of the wind reaches it: nothing under a roof, a part at an eave, 0.35 close behind a wall or a
 bank and more of it with the distance (from five heights of the obstacle to fifteen), 0.45 under a tree. A crown of
 leaves - any passable material that is no water - is no roof: the rain falls through it. The deck of a
-bridge upwind shelters nobody at the ground. The bodies, the grenades, the bullets, the particles, the
+bridge upwind shelters nobody at the ground. `src/tests/openness_tests.cpp` holds the maps to rays cast into the
+levels of a game (`GrizzlyTests --game <folder> openness`). The bodies, the grenades, the bullets, the particles, the
 flames, the campfires under the rain and the puddles all ask it; moving objects shelter nobody.
 
 Diagnostics: `weather_list` logs every weather cycle and effect the environment loaded (the
