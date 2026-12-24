@@ -50,7 +50,7 @@ JPH::JobSystem::Job* Jobs::make(const char* name, JPH::ColorArg color, const Job
 
 void Jobs::QueueJob(Job* job)
 {
-    if (m_step == TaskHandle{})
+    if (!m_step)
         return;
     job->AddRef();
     TaskScheduler->AddTask("physics: job", m_step, [job] {
