@@ -84,6 +84,20 @@ bool xrDebug::ShowStack = true;
 
 Lock xrDebug::failLock;
 
+void xrDebug::LogStackTraceOnce(const char* header)
+{
+    constexpr size_t most = 16;
+    static Lock lock;
+    static xr_set<size_t> told;
+    const size_t place = StackTraceHash();
+    {
+        ScopeLock guard(&lock);
+        if (told.size() >= most || !told.insert(place).second)
+            return;
+    }
+    LogStackTrace(header);
+}
+
 void xrDebug::LogStackTrace(const char* header)
 {
     xr_vector<xr_string> stackTrace = BuildStackTrace();

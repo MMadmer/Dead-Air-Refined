@@ -61,26 +61,8 @@ void CRenderTarget::accum_reflected(CBackend& cmd_list, light* L)
         cmd_list.set_c("direction", L_dir.x, L_dir.y, L_dir.z, 0.f);
         cmd_list.set_c("m_texgen", m_Texgen);
 
-        if (!RImplementation.o.msaa)
-        {
-            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00);
-            draw_volume(cmd_list, L);
-        }
-        else // checked Holger
-        {
-            // per pixel
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x81, 0x00);
-            draw_volume(cmd_list, L);
-
-            // per sample
-            cmd_list.set_Shader(s_accum_reflected_msaa[0]);
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0x00);
-            if (bIntersect)
-                cmd_list.set_CullMode(CULL_CW); // back
-            else
-                cmd_list.set_CullMode(CULL_CCW); // front
-            draw_volume(cmd_list, L);
-        }
+        cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00);
+        draw_volume(cmd_list, L);
     }
 }
 } // namespace xray::render

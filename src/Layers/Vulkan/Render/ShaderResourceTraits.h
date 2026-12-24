@@ -336,7 +336,7 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
         {
             pcstr pchr = strchr(filename, '(');
             const size_t size = std::min(pchr ? size_t(pchr - filename) : size_t(xr_strlen(filename)), sizeof(shName) - 1);
-            CopyMemory(shName, filename, size);
+            memcpy(shName, filename, size);
             shName[size] = 0;
         }
 
@@ -376,7 +376,7 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
         // Duplicate and zero-terminate
         const auto size = file->length();
         char* const data = (pstr)xr_alloca(size + 1);
-        CopyMemory(data, file->pointer(), size);
+        memcpy(data, file->pointer(), size);
         data[size] = 0;
 
         // Select target

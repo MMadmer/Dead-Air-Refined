@@ -31,7 +31,7 @@ void CRenderTarget::phase_da_mblur(const Fmatrix& previous)
 {
     m_da_mblur_ran = false;
     m_da_mblur_prev = previous;
-    if (!ps_r__mblur || ps_r__mblur_shutter <= 0.f || RImplementation.o.msaa || !s_da_mblur ||
+    if (!ps_r__mblur || ps_r__mblur_shutter <= 0.f || !s_da_mblur ||
         (g_pGamePersistent && g_pGamePersistent->OnRenderPPUI_query()))
         return;
     if (!rt_da_mblur_vz || rt_da_mblur_vz->dwWidth != Device.dwRenderWidth || rt_da_mblur_vz->dwHeight != Device.dwRenderHeight)

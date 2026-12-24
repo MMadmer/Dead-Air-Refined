@@ -130,6 +130,22 @@ void CRenderTarget::build_textures()
         _RELEASE(t_material_surf);
     }
 
+    // The occlusion of a frame that computes none (phase_combine)
+    {
+        gvk::Texture2DDesc desc{};
+        desc.Width = desc.Height = desc.MipLevels = desc.ArraySize = 1;
+        desc.SampleDesc.Count = 1;
+        desc.Format = gvk::FORMAT_R8_UNORM;
+        desc.Usage = gvk::USAGE_IMMUTABLE;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+        const u8 lit = 255;
+        gvk::SubresourceData subData{};
+        subData.pSysMem = &lit;
+        subData.SysMemPitch = 1;
+        R_CHK(HW.pDevice->CreateTexture2D(&desc, &subData, &m_ao_none));
+        t_ao = RImplementation.Resources->_CreateTexture(r2_RT_ssao_temp);
+    }
+
     // Build noise table
     {
         // Surfaces
@@ -153,7 +169,7 @@ void CRenderTarget::build_textures()
 
         gvk::SubresourceData subData[TEX_jitter_count];
 
-        for (int it = 0; it < TEX_jitter_count - 1; it++)
+        for (int it = 0; it < TEX_jitter_count; it++)
         {
             subData[it].pSysMem = tempData[it];
             subData[it].SysMemPitch = desc.Width * sampleSize;
@@ -164,9 +180,9 @@ void CRenderTarget::build_textures()
         {
             for (u32 x = 0; x < TEX_jitter; x++)
             {
-                u32 data[TEX_jitter_count - 1];
-                generate_jitter(data, TEX_jitter_count - 1);
-                for (u32 it = 0; it < TEX_jitter_count - 1; it++)
+                u32 data[TEX_jitter_count];
+                generate_jitter(data, TEX_jitter_count);
+                for (u32 it = 0; it < TEX_jitter_count; it++)
                 {
                     u32* p = (u32*)((u8*)(subData[it].pSysMem) + y * subData[it].SysMemPitch + x * 4);
 
@@ -177,7 +193,7 @@ void CRenderTarget::build_textures()
 
         gvk::Texture2D* t_noise_surf[TEX_jitter_count]{};
 
-        for (int it = 0; it < TEX_jitter_count - 1; it++)
+        for (int it = 0; it < TEX_jitter_count; it++)
         {
             string_path name;
             xr_sprintf(name, "%s%d", r2_jitter, it);
@@ -185,57 +201,6 @@ void CRenderTarget::build_textures()
             t_noise[it] = RImplementation.Resources->_CreateTexture(name);
             t_noise[it]->surface_set(t_noise_surf[it]);
         }
-
-        float tempDataHBAO[TEX_jitter * TEX_jitter * 4];
-
-        // generate HBAO jitter texture (last)
-        gvk::Texture2DDesc descHBAO;
-        descHBAO.Width = TEX_jitter;
-        descHBAO.Height = TEX_jitter;
-        descHBAO.MipLevels = 1;
-        descHBAO.ArraySize = 1;
-        descHBAO.SampleDesc.Count = 1;
-        descHBAO.SampleDesc.Quality = 0;
-        descHBAO.Format = gvk::FORMAT_R32G32B32A32_FLOAT;
-        descHBAO.Usage = gvk::USAGE_DEFAULT;
-        descHBAO.BindFlags = gvk::BIND_SHADER_RESOURCE;
-        descHBAO.CPUAccessFlags = 0;
-        descHBAO.MiscFlags = 0;
-
-        int it = TEX_jitter_count - 1;
-        subData[it].pSysMem = tempDataHBAO;
-        subData[it].SysMemPitch = descHBAO.Width * sampleSize * sizeof(float);
-
-        // Fill it,
-        for (u32 y = 0; y < TEX_jitter; y++)
-        {
-            for (u32 x = 0; x < TEX_jitter; x++)
-            {
-                float numDir = 1.0f;
-                switch (ps_r_ssao)
-                {
-                case 1: numDir = 4.0f; break;
-                case 2: numDir = 6.0f; break;
-                case 3: numDir = 8.0f; break;
-                case 4: numDir = 8.0f; break;
-                }
-                float angle = 2 * PI * ::Random.randF(0.0f, 1.0f) / numDir;
-                float dist = ::Random.randF(0.0f, 1.0f);
-
-                float* p =
-                    (float*)((u8*)(subData[it].pSysMem) + y * subData[it].SysMemPitch + x * 4 * sizeof(float));
-                *p = (float)(_cos(angle));
-                *(p + 1) = (float)(_sin(angle));
-                *(p + 2) = (float)(dist);
-                *(p + 3) = 0;
-            }
-        }
-
-        string_path name;
-        xr_sprintf(name, "%s%d", r2_jitter, it);
-        R_CHK(HW.pDevice->CreateTexture2D(&descHBAO, &subData[it], &t_noise_surf[it]));
-        t_noise[it] = RImplementation.Resources->_CreateTexture(name);
-        t_noise[it]->surface_set(t_noise_surf[it]);
 
         //	Create noise mipped
         {

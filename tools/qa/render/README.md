@@ -65,6 +65,9 @@ is off:
   `--out` draws the shapes from above;
 - `stirred_air.py` - what flies in that air: that the haze goes with it and keeps its density, that rain and snow lean
   and are carried only where a source reaches, and what both cost; and that a roof in the rain's map of the sky keeps
-  the drops and their splashes out from under it; `--out` draws the haze round a vortex.
+  the drops and their splashes out from under it; `--out` draws the haze round a vortex;
+- `sky_model.py` - the sky of the moment (`da_sky_*.cs`): that every sun's sky keeps one mean light, that the sun of a
+  painted sky is found where it was painted and an even deck is left alone, that at its own hour a picture is itself,
+  turned, and what each pass costs.
 
 The times are those of the card's own timestamps; run them while nothing else uses the card.

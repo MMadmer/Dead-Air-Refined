@@ -1,10 +1,10 @@
 #pragma hlsl 2021
 #include "common.h"
+#include "da_flash.h"
 #include "MrProperCommon.h" // [FX to mrmnwar] Cheking includes, please
 // Dead Air x64: the stock shaft generation with the sun's own direction. The engine lends
 // sun_dir to a lightning bolt while it flashes; shafts radiating from the bolt's screen
 // position swept the whole frame with every discharge.
-uniform float4 da_sun_dir_real;
 
 
 uniform float4		screen_res;
@@ -17,11 +17,11 @@ float4		main		(	AntiAliasingStruct	INStruct	)		:		SV_Target
 	
 #ifdef USE_SSHAFTS
 	
-	float sunFar = MrProperDepthConstant/sqrt(1-da_sun_dir_real.xyz.y*da_sun_dir_real.xyz.y);
-	float4 sunProj = mul(m_VP,float4(sunFar*da_sun_dir_real.xyz+eye_position,1));
+	float sunFar = MrProperDepthConstant/sqrt(1-da_sun_dir.xyz.y*da_sun_dir.xyz.y);
+	float4 sunProj = mul(m_VP,float4(sunFar*da_sun_dir.xyz+eye_position,1));
 	float4 sunScreen = proj2screen(sunProj)/sunProj.w;//projective 2 screen and normalize
 	
-	float fSign = dot(-eye_direction,normalize(da_sun_dir_real.xyz));
+	float fSign = dot(-eye_direction,normalize(da_sun_dir.xyz));
 	
 	float2 sunVector =(sunScreen.xy-INStruct.texCoord0.xy);
 	

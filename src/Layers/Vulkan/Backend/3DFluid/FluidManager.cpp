@@ -67,7 +67,7 @@ CFluidManager::CFluidManager()
       m_fSaturation(0.78f), m_bAddDensity(true), m_fImpulseSize(0.15f), m_fConfinementScale(0.0f), m_fDecay(1.0f),
       m_pGrid(nullptr), m_pRenderer(nullptr), m_pObstaclesHandler(nullptr)
 {
-    ZeroMemory(pRenderTargetViews, sizeof(pRenderTargetViews));
+    memset(pRenderTargetViews, 0, sizeof(pRenderTargetViews));
 
     RenderTargetFormats[RENDER_TARGET_VELOCITY1] = gvk::FORMAT_R16G16B16A16_FLOAT;
     // RenderTargetFormats [RENDER_TARGET_PRESSURE] = gvk::FORMAT_R16_FLOAT;
@@ -110,7 +110,7 @@ void CFluidManager::Initialize(int width, int height, int depth)
     desc.Depth = depth;
 
     gvk::ShaderResourceViewDesc SRVDesc;
-    ZeroMemory(&SRVDesc, sizeof(SRVDesc));
+    memset(&SRVDesc, 0, sizeof(SRVDesc));
     SRVDesc.ViewDimension = gvk::SRV_DIMENSION_TEXTURE3D;
     SRVDesc.Texture3D.MipLevels = 1;
     SRVDesc.Texture3D.MostDetailedMip = 0;
@@ -472,7 +472,7 @@ void CFluidManager::Update(CFluidData& FluidData, float timestep)
 
     //  Restore render state
     CRenderTarget* pTarget = RImplementation.Target;
-    pTarget->u_setrt(RCache, pTarget->rt_Generic_0_r, nullptr, nullptr, pTarget->rt_MSAADepth->pZRT[RCache.context_id]); // LDR RT
+    pTarget->u_setrt(RCache, pTarget->rt_Generic_0, nullptr, nullptr, pTarget->rt_Render_Depth->pZRT[RCache.context_id]); // LDR RT
 
     RImplementation.rmNormal(RCache);
 }
@@ -992,7 +992,7 @@ void CFluidManager::RenderFluid(CFluidData& FluidData)
 
     //  Restore render state
     CRenderTarget* pTarget = RImplementation.Target;
-    pTarget->u_setrt(RCache, pTarget->rt_Generic_0_r, nullptr, nullptr, pTarget->rt_MSAADepth->pZRT[RCache.context_id]); // LDR RT
+    pTarget->u_setrt(RCache, pTarget->rt_Generic_0, nullptr, nullptr, pTarget->rt_Render_Depth->pZRT[RCache.context_id]); // LDR RT
 
     RImplementation.rmNormal(RCache);
 }

@@ -6,151 +6,155 @@
 //	Description : Inventory item object implementation
 ////////////////////////////////////////////////////////////////////////////
 
-#include "pch_script.h"
-#include "xrCommon/xr_hash_map.h"
+#include "StdAfx.h"
 #include "inventory_item_object.h"
 
-namespace
+template <typename Item>
+IFactoryObject* ItemObject<Item>::_construct()
 {
-xr_flat_hash_map<const CInventoryItemObject*, Fvector> activationSpeedOverrides;
-}
-
-CInventoryItemObject::CInventoryItemObject() {}
-CInventoryItemObject::~CInventoryItemObject()
-{
-    activationSpeedOverrides.erase(this);
-}
-IFactoryObject* CInventoryItemObject::_construct()
-{
-    CInventoryItem::_construct();
+    Item::_construct();
     CPhysicItem::_construct();
-    return (this);
+    return this;
 }
 
-void CInventoryItemObject::Load(LPCSTR section)
+template <typename Item>
+void ItemObject<Item>::Load(LPCSTR section)
 {
     CPhysicItem::Load(section);
-    CInventoryItem::Load(section);
+    Item::Load(section);
 }
 
-bool CInventoryItemObject::ActivationSpeedOverriden(Fvector& dest, bool clear_override)
-{
-    const auto override = activationSpeedOverrides.find(this);
-    if (override == activationSpeedOverrides.end())
-        return false;
-
-    dest = override->second;
-    if (clear_override)
-        activationSpeedOverrides.erase(override);
-
-    return true;
-}
-
-void CInventoryItemObject::SetActivationSpeedOverride(const Fvector& speed)
-{
-    activationSpeedOverrides[this] = speed;
-}
-
-bool CInventoryItemObject::HasActivationSpeedOverride() const
-{
-    return activationSpeedOverrides.contains(this);
-}
-
-void CInventoryItemObject::Hit(SHit* pHDS)
-{
-    CPhysicItem::Hit(pHDS);
-    CInventoryItem::Hit(pHDS);
-}
-
-void CInventoryItemObject::OnH_B_Independent(bool just_before_destroy)
-{
-    CInventoryItem::OnH_B_Independent(just_before_destroy);
-    CPhysicItem::OnH_B_Independent(just_before_destroy);
-}
-
-void CInventoryItemObject::OnH_A_Independent()
-{
-    CInventoryItem::OnH_A_Independent();
-    CPhysicItem::OnH_A_Independent();
-}
-
-void CInventoryItemObject::OnH_B_Chield()
-{
-    CPhysicItem::OnH_B_Chield();
-    CInventoryItem::OnH_B_Chield();
-}
-
-void CInventoryItemObject::OnH_A_Chield()
-{
-    CPhysicItem::OnH_A_Chield();
-    CInventoryItem::OnH_A_Chield();
-}
-
-void CInventoryItemObject::UpdateCL()
-{
-    CPhysicItem::UpdateCL();
-    CInventoryItem::UpdateCL();
-}
-
-void CInventoryItemObject::OnEvent(const GameEvent& event)
-{
-    CPhysicItem::OnEvent(event);
-    CInventoryItem::OnEvent(event);
-}
-
-bool CInventoryItemObject::net_Spawn(CSE_Abstract* DC)
-{
-    CInventoryItem::net_Spawn_install_upgrades(DC);
-    BOOL res = CPhysicItem::net_Spawn(DC);
-    CInventoryItem::net_Spawn(DC);
-    return (res);
-}
-
-void CInventoryItemObject::net_Destroy()
-{
-    CInventoryItem::net_Destroy();
-    CPhysicItem::net_Destroy();
-}
-
-void CInventoryItemObject::net_Export(NET_Packet& P) { CInventoryItem::net_Export(P); }
-void CInventoryItemObject::save(NET_Packet& packet)
-{
-    CPhysicItem::save(packet);
-    CInventoryItem::save(packet);
-}
-
-void CInventoryItemObject::load(IReader& packet)
-{
-    CPhysicItem::load(packet);
-    CInventoryItem::load(packet);
-}
-
-void CInventoryItemObject::reload(LPCSTR section)
+template <typename Item>
+void ItemObject<Item>::reload(LPCSTR section)
 {
     CPhysicItem::reload(section);
-    CInventoryItem::reload(section);
+    Item::reload(section);
 }
 
-void CInventoryItemObject::reinit()
+template <typename Item>
+void ItemObject<Item>::reinit()
 {
-    CInventoryItem::reinit();
+    Item::reinit();
     CPhysicItem::reinit();
 }
 
-void CInventoryItemObject::activate_physic_shell() { CInventoryItem::activate_physic_shell(); }
-void CInventoryItemObject::on_activate_physic_shell() { CPhysicItem::activate_physic_shell(); }
-#ifdef DEBUG
-#endif
-
-#ifdef DEBUG
-void CInventoryItemObject::OnRender() { CInventoryItem::OnRender(); }
-#endif
-
-void CInventoryItemObject::modify_holder_params(float& range, float& fov) const
+template <typename Item>
+bool ItemObject<Item>::net_Spawn(CSE_Abstract* DC)
 {
-    CInventoryItem::modify_holder_params(range, fov);
+    Item::net_Spawn_install_upgrades(DC);
+    const bool spawned = CPhysicItem::net_Spawn(DC);
+    Item::net_Spawn(DC);
+    return spawned;
 }
 
-u32 CInventoryItemObject::ef_weapon_type() const { return (0); }
-bool CInventoryItemObject::NeedToDestroyObject() const { return CInventoryItem::NeedToDestroyObject(); }
-bool CInventoryItemObject::Useful() const { return (CInventoryItem::Useful()); }
+template <typename Item>
+void ItemObject<Item>::net_Destroy()
+{
+    Item::net_Destroy();
+    CPhysicItem::net_Destroy();
+}
+
+template <typename Item>
+void ItemObject<Item>::net_Export(NET_Packet& P)
+{
+    Item::net_Export(P);
+}
+
+template <typename Item>
+void ItemObject<Item>::save(NET_Packet& output_packet)
+{
+    CPhysicItem::save(output_packet);
+    Item::save(output_packet);
+}
+
+template <typename Item>
+void ItemObject<Item>::load(IReader& input_packet)
+{
+    CPhysicItem::load(input_packet);
+    Item::load(input_packet);
+}
+
+template <typename Item>
+void ItemObject<Item>::OnH_B_Independent(bool just_before_destroy)
+{
+    Item::OnH_B_Independent(just_before_destroy);
+    CPhysicItem::OnH_B_Independent(just_before_destroy);
+}
+
+// The body shows itself, and an item that is used up hides it again.
+template <typename Item>
+void ItemObject<Item>::OnH_A_Independent()
+{
+    CPhysicItem::OnH_A_Independent();
+    Item::OnH_A_Independent();
+}
+
+template <typename Item>
+void ItemObject<Item>::OnH_B_Chield()
+{
+    CPhysicItem::OnH_B_Chield();
+    Item::OnH_B_Chield();
+}
+
+template <typename Item>
+void ItemObject<Item>::OnH_A_Chield()
+{
+    CPhysicItem::OnH_A_Chield();
+    Item::OnH_A_Chield();
+}
+
+template <typename Item>
+void ItemObject<Item>::OnEvent(const GameEvent& event)
+{
+    CPhysicItem::OnEvent(event);
+    Item::OnEvent(event);
+}
+
+template <typename Item>
+void ItemObject<Item>::UpdateCL()
+{
+    CPhysicItem::UpdateCL();
+    Item::UpdateCL();
+}
+
+template <typename Item>
+void ItemObject<Item>::Hit(SHit* pHDS)
+{
+    CPhysicItem::Hit(pHDS);
+    Item::Hit(pHDS);
+}
+
+template <typename Item>
+void ItemObject<Item>::activate_physic_shell()
+{
+    Item::activate_physic_shell();
+}
+
+template <typename Item>
+void ItemObject<Item>::on_activate_physic_shell()
+{
+    CPhysicItem::activate_physic_shell();
+}
+
+template <typename Item>
+bool ItemObject<Item>::NeedToDestroyObject() const
+{
+    return Item::NeedToDestroyObject();
+}
+
+template <typename Item>
+bool ItemObject<Item>::Useful() const
+{
+    return Item::Useful();
+}
+
+#ifdef DEBUG
+template <typename Item>
+void ItemObject<Item>::OnRender()
+{
+    Item::OnRender();
+}
+#endif
+
+template class ItemObject<CInventoryItem>;
+template class ItemObject<CEatableItem>;

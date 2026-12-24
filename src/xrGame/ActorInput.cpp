@@ -2,7 +2,6 @@
 #include "da_gamepad_feedback.h"
 #include "Actor.h"
 #include "Torch.h"
-#include "trade.h"
 #include "xrEngine/CameraBase.h"
 
 #ifdef DEBUG
@@ -447,7 +446,7 @@ bool CActor::use_Holder(CHolderCustom* holder)
     }
 
     if (CHudItem* item = smart_cast<CHudItem*>(inventory().ActiveItem()))
-        item->OnAnimationEnd(item->GetState());
+        item->FinishState();
 
     return used;
 }

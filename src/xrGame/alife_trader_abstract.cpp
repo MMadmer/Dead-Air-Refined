@@ -9,7 +9,7 @@
 #include "StdAfx.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "alife_simulator.h"
-#include "specific_character.h"
+#include "character_definitions.h"
 #include "ai_space.h"
 #include "alife_object_registry.h"
 #include "ai_debug.h"
@@ -49,7 +49,7 @@ void CSE_ALifeTraderAbstract::spawn_supplies()
     {
         //если в custom data объекта есть
         //секция [dont_spawn_character_supplies]
-        //то не вызывать spawn из selected_char.SupplySpawn()
+        //то не давать персонажу его вещей
         bool specific_character_supply = true;
 
         if (xr_strlen(dynamic_object->m_ini_string))
@@ -65,11 +65,7 @@ void CSE_ALifeTraderAbstract::spawn_supplies()
         }
 
         if (specific_character_supply)
-        {
-            CSpecificCharacter selected_char;
-            selected_char.Load(m_SpecificCharacter);
-            dynamic_object->spawn_supplies(selected_char.SupplySpawn());
-        }
+            dynamic_object->spawn_supplies(character_of(m_SpecificCharacter).supplies.c_str());
     }
 }
 

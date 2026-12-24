@@ -1,26 +1,22 @@
 #pragma once
+#include "ai/monsters/dog/dog_state.h"
 
-template <typename _Object>
-class CStateGroupDrag : public CState<_Object>
+class CStateGroupDrag : public CDogState
 {
-    using inherited = CState<_Object>;
+    using inherited = CDogState;
 
-    Fvector m_cover_position;
-    u32 m_cover_vertex_id;
+    Fvector m_cover_position{};
+    u32 m_cover_vertex_id{};
 
-    bool m_failed;
-    Fvector m_corpse_start_position;
+    bool m_failed{};
+    Fvector m_corpse_start_position{};
 
 public:
-    CStateGroupDrag(_Object* obj);
-    ~CStateGroupDrag() override;
+    using inherited::inherited;
 
     void initialize() override;
     void execute() override;
     void finalize() override;
     void critical_finalize() override;
-    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
     bool check_completion() override;
 };
-
-#include "group_state_eat_drag_inline.h"

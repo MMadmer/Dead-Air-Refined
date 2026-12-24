@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "controller.h"
-#include "controller_state_manager.h"
+#include "controller_brain.h"
 #include "ai/monsters/controlled_entity.h"
 #include "Actor.h"
 #include "ActorEffector.h"
@@ -27,8 +27,6 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "Inventory.h"
-#include "monster_community.h"
-#include "character_community.h"
 #include "InventoryOwner.h"
 #include "xrServerEntities/character_info.h"
 #include "ai/monsters/controller/controller_psy_hit.h"
@@ -48,7 +46,7 @@ const float default_stamina_hit = 0.2f;
 
 CController::CController()
 {
-    StateMan = xr_new<CStateManagerController>(this);
+    Brain.reset(xr_new<CControllerBrain>(this));
     time_control_hit_started = 0;
 
     m_psy_hit = xr_new<CControllerPsyHit>();
@@ -63,7 +61,6 @@ CController::CController()
 
 CController::~CController()
 {
-    xr_delete(StateMan);
     xr_delete(m_psy_hit);
 }
 
@@ -328,7 +325,6 @@ void CController::reinit()
     inherited::reinit();
 
     m_psy_fire_start_time = 0;
-    m_psy_fire_delay = _pmt_psy_attack_delay;
 
     control().path_builder().detail().add_velocity(MonsterMovement::eControllerVelocityParameterMoveFwd,
         CDetailPathManager::STravelParams(m_velocity_move_fwd.velocity.linear,
@@ -502,7 +498,7 @@ void CController::psy_fire()
 
 bool CController::can_psy_fire()
 {
-    if (m_psy_fire_start_time + m_psy_fire_delay > time())
+    if (m_psy_fire_start_time + _pmt_psy_attack_delay > time())
     {
         return false;
     }
@@ -530,8 +526,6 @@ bool CController::can_psy_fire()
     return true;
 }
 
-void CController::set_psy_fire_delay_zero() { m_psy_fire_delay = 0; }
-void CController::set_psy_fire_delay_default() { m_psy_fire_delay = _pmt_psy_attack_delay; }
 //////////////////////////////////////////////////////////////////////////
 // TUBE
 //////////////////////////////////////////////////////////////////////////

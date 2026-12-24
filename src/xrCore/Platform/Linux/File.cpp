@@ -162,6 +162,12 @@ std::vector<FolderEntry> folder_entries(pcstr folder)
     return entries;
 }
 
+bool set_apart(const std::filesystem::path& path)
+{
+    std::error_code error;
+    return path.filename().native().starts_with('.') || std::filesystem::is_symlink(path, error);
+}
+
 bool make_folder(pcstr path)
 {
     const std::string name = name_on_disk(path);

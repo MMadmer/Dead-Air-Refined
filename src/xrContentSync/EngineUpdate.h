@@ -39,6 +39,8 @@ public:
     std::size_t Declared() const { return m_declared; }
     // How the differing files are made, for the log.
     std::string Describe() const { return m_files.Describe(); }
+    // Room the bytes still to be fetched and the patch archive will take.
+    std::uint64_t SpaceNeeded() const;
 
     enum class Result
     {
@@ -52,8 +54,10 @@ public:
     Result Build(const std::string& installed, const std::filesystem::path& archive, std::string& digest,
         UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error);
 
-    // The other way: the release's archive as it is, going on from whatever of it is here.
+    // The other way: the release's archive as it is, going on from whatever of it is here. What was
+    // fetched is removed once the archive is written and checked, so both take room for a moment.
     std::uint64_t WholeBytes() const;
+    std::uint64_t WholeSpaceNeeded() const { return WholeBytes() + m_release.archive.size; }
     bool FetchWhole(const std::filesystem::path& archive, std::atomic<std::uint64_t>& progress,
         const std::stop_token& cancel, std::string& error);
 

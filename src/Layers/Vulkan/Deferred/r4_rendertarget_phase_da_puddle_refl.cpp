@@ -16,7 +16,7 @@ extern float g_da_rain_wetness;
 //   * before water - otherwise puddles would reflect water that then gets drawn on top,
 //     giving a reflection of a reflection on every lake shore.
 //
-// Reads the copy (rt_SSR), writes into the scene (rt_Generic_0_r). Reading and writing one
+// Reads the copy (rt_SSR), writes into the scene (rt_Generic_0). Reading and writing one
 // target is not allowed - it returns garbage at best, silently; here source and
 // destination differ by construction.
 void CRenderTarget::phase_da_puddle_refl()
@@ -32,7 +32,7 @@ void CRenderTarget::phase_da_puddle_refl()
 
     PIX_EVENT(DA_phase_puddle_reflections);
 
-    u_setrt(RCache, rt_Generic_0_r, nullptr, nullptr, rt_MSAADepth);
+    u_setrt(RCache, rt_Generic_0, nullptr, nullptr, rt_Render_Depth);
     RCache.set_Stencil(FALSE);
     RCache.set_Z(FALSE);
     RCache.set_CullMode(CULL_NONE);

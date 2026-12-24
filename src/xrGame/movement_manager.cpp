@@ -10,7 +10,6 @@
 #include "movement_manager.h"
 #include "movement_manager_space.h"
 #include "game_location_selector.h"
-#include "level_location_selector.h"
 #include "game_path_manager.h"
 #include "level_path_manager.h"
 #include "detail_path_manager.h"
@@ -19,9 +18,9 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "CustomMonster.h"
 #include "location_manager.h"
-#include "level_path_builder.h"
-#include "detail_path_builder.h"
+#include "ground_route.h"
 #include "mt_config.h"
+#include "doors_actor.h"
 
 // Lain: added
 #include "steering_behaviour.h"
@@ -37,8 +36,10 @@ CMovementManager::CMovementManager(CCustomMonster* object)
 
 CMovementManager::~CMovementManager()
 {
+    // It lets its doors go while there is all of it to ask.
+    m_doors_actor.reset();
+
     xr_delete(m_base_game_selector);
-    xr_delete(m_base_level_selector);
 
     xr_delete(m_restricted_object);
     xr_delete(m_location_manager);
@@ -49,8 +50,7 @@ CMovementManager::~CMovementManager()
     xr_delete(m_detail_path_manager);
     xr_delete(m_patrol_path_manager);
 
-    xr_delete(m_level_path_builder);
-    xr_delete(m_detail_path_builder);
+    xr_delete(m_route);
 }
 
 void CMovementManager::Load(LPCSTR section)
@@ -59,22 +59,22 @@ void CMovementManager::Load(LPCSTR section)
     m_location_manager = xr_new<CLocationManager>(m_object);
 
     m_base_game_selector = xr_new<CGameVertexParams>(locations().vertex_types());
-    m_base_level_selector = xr_new<CBaseParameters>();
 
     m_game_location_selector = xr_new<CGameLocationSelector>(m_restricted_object, m_location_manager);
     m_game_path_manager = xr_new<CGamePathManager>(m_restricted_object);
-    m_level_path_manager = xr_new<CLevelPathManager>(m_restricted_object);
+    m_level_path_manager = xr_new<CLevelPathManager>();
     m_detail_path_manager = xr_new<CDetailPathManager>(m_restricted_object);
     m_patrol_path_manager = xr_new<CPatrolPathManager>(m_restricted_object, m_object);
 
-    m_level_path_builder = xr_new<CLevelPathBuilder>(this);
-    m_detail_path_builder = xr_new<CDetailPathBuilder>(this);
+    m_profile = {&ai().ground(), LevelGraph::link_mask(*pSettings, section, "nav_links")};
+    m_route = xr_new<CGroundRoute>(*this, patience());
 
     extrapolate_path(false);
 
-    m_wait_for_distributed_computation = false;
-
     locations().Load(section);
+
+    if (pSettings->read_if_exists<bool>(section, "can_open_doors", false))
+        open_doors();
 }
 
 void CMovementManager::reinit()
@@ -85,13 +85,18 @@ void CMovementManager::reinit()
     m_path_actuality = true;
     m_speed = 0.f;
     m_old_desirable_speed = 0.f;
+    m_patience = {};
+    m_waits = false;
     m_build_at_once = false;
 
     enable_movement(true);
     game_selector().reinit(&ai().game_graph());
     detail().reinit();
     game_path().reinit(&ai().game_graph());
-    level_path().reinit(ai().get_level_graph());
+    level_path().reinit();
+    route().drop();
+    route().forget_unreachable();
+    m_crossing.reset();
     patrol().reinit();
 
     game_selector().set_dest_path(game_path().m_path);
@@ -101,8 +106,8 @@ void CMovementManager::reload(LPCSTR section) { locations().reload(section); }
 BOOL CMovementManager::net_Spawn(CSE_Abstract* data) { return (restrictions().net_Spawn(data)); }
 void CMovementManager::net_Destroy()
 {
-    level_path_builder().remove();
-    detail_path_builder().remove();
+    route().drop();
+    m_crossing.reset();
     restrictions().net_Destroy();
 }
 
@@ -131,17 +136,14 @@ void CMovementManager::set_level_dest_vertex(u32 const& level_vertex_id)
 }
 
 u32 CMovementManager::level_dest_vertex_id() const { return (level_path().dest_vertex_id()); }
-const xr_vector<DetailPathManager::STravelPathPoint>& CMovementManager::path() const { return (detail().path()); }
+const xr_vector<Nav::PathPoint>& CMovementManager::path() const { return (detail().path()); }
 void CMovementManager::update_path()
 {
-    if (!enabled() || wait_for_distributed_computation())
+    if (!enabled() || m_crossing || route().waits())
         return;
 
     if (!game_path().evaluator())
         game_path().set_evaluator(base_game_params());
-
-    if (!level_path().evaluator())
-        level_path().set_evaluator(base_level_params());
 
 #pragma todo("Optimize this in case of slowdown or not intended behaviour")
     if (!restrictions().actual())
@@ -251,12 +253,14 @@ void CMovementManager::teleport(u32 game_vertex_id)
 void CMovementManager::clear_path()
 {
     m_detail_path_manager->m_path.clear();
-    detail_path_builder().remove();
+    route().drop_line();
 }
+
+bool CMovementManager::link_ahead() const { return m_profile.links && level_path().actual() && !level_path().completed(); }
 
 bool CMovementManager::distance_to_destination_greater(const float& distance_to_check) const
 {
-    if (path().size() < 2)
+    if (path().size() < 2 || link_ahead())
         return (true);
 
     if (path_completed())
@@ -276,9 +280,8 @@ bool CMovementManager::distance_to_destination_greater(const float& distance_to_
 void CMovementManager::on_restrictions_change()
 {
     m_path_actuality = false;
-    level_path_builder().remove();
-    detail_path_builder().remove();
-    level_path().on_restrictions_change();
+    route().drop();
+    route().forget_unreachable();
 }
 
 bool CMovementManager::can_use_distributed_computations(u32 option) const
@@ -291,6 +294,7 @@ void CMovementManager::on_frame(CPHMovementControl* movement_control, Fvector& d
     if (enabled() && (m_path_state != ePathStatePathVerification) && (m_path_state != ePathStatePathCompleted))
         update_path();
 
+    m_waits = false;
     move_along_path(movement_control, dest_position, object().client_update_fdelta());
 }
 
@@ -313,80 +317,13 @@ void CMovementManager::enable_movement(bool enabled)
 }
 
 CRestrictedObject* CMovementManager::create_restricted_object() { return (xr_new<CRestrictedObject>(m_object)); }
-CMovementManager::CLevelPathManager::PATH& CMovementManager::level_path_path() { return (level_path().m_path); }
-void CMovementManager::build_level_path()
-{
-    level_path_builder().process_impl();
-}
-
-Fvector CMovementManager::predict_position(
-    const float& time_delta, const Fvector& start_position, u32& current_travel_point, const float& velocity) const
-{
-    using PATH = xr_vector<DetailPathManager::STravelPathPoint>;
-    const PATH& path = detail().path();
-    if (path.empty())
-        return (start_position);
-
-    float distance_to_check = velocity * time_delta;
-
-    const u32& path_size = path.size();
-    if (current_travel_point == path_size - 1)
-        return (path.back().position);
-
-    {
-        const Fvector& next = path[current_travel_point + 1].position;
-        float distance = start_position.distance_to(next);
-        if (distance >= distance_to_check)
-        {
-            if (next.similar(start_position))
-                return (next);
-
-            Fvector result;
-            result.sub(next, start_position);
-            result.normalize();
-            result.mul(distance_to_check);
-            result.add(start_position);
-            return (result);
-        }
-
-        distance_to_check -= distance;
-        ++current_travel_point;
-    }
-
-    while (current_travel_point < (path_size - 1))
-    {
-        const Fvector& current = path[current_travel_point].position;
-        const Fvector& next = path[current_travel_point + 1].position;
-        float distance = current.distance_to(next);
-        if (distance > distance_to_check)
-            break;
-
-        distance_to_check -= distance;
-        ++current_travel_point;
-    }
-
-    if (current_travel_point == path_size - 1)
-        return (path.back().position);
-
-    const Fvector& current = path[current_travel_point].position;
-    const Fvector& next = path[current_travel_point + 1].position;
-
-    VERIFY(current.distance_to(next) > distance_to_check);
-
-    if (next.similar(current))
-        return (next);
-
-    Fvector direction = Fvector().sub(next, current);
-    direction.normalize();
-    direction.mul(distance_to_check);
-    direction.add(current);
-    return (direction);
-}
+Nav::Patience CMovementManager::patience() const { return {.failures = 1, .rest = 2000}; }
+void CMovementManager::find_way(CGroundRoute& route) { route.search(); }
 
 Fvector CMovementManager::predict_position(const float& time_delta) const
 {
     u32 travel_point = detail().m_current_travel_point;
-    return (predict_position(time_delta, object().Position(), travel_point, prediction_speed()));
+    return Nav::ahead(detail().path(), object().Position(), travel_point, prediction_speed() * time_delta);
 }
 
 const float& CMovementManager::prediction_speed() const { return (old_desirable_speed()); }

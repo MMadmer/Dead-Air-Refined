@@ -39,7 +39,6 @@
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "Bolt.h"
-#include "trade.h"
 #include "Inventory.h"
 
 #include "Level.h"
@@ -74,7 +73,7 @@
 #include "da_script_cam.h"
 #include "da_water_actor.h"
 #include "PHMovementControl.h"
-#include "xrEngine/xr_ioconsole.h"
+#include "xrEngine/XR_IOConsole.h"
 #include "ai/monsters/basemonster/base_monster.h"
 
 
@@ -2074,15 +2073,13 @@ void CActor::OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy
         MoveArtefactBelt(artefact, false);
 
     // What the actor lets go of is thrown before his feet.
-    if (auto* object = smart_cast<CInventoryItemObject*>(inventory_item); object && !just_before_destroy)
+    if (auto* object = smart_cast<CInventoryItemObject*>(inventory_item);
+        object && !just_before_destroy && !object->HasLaunchVelocity())
     {
-        if (!(weapon ? weapon->HasActivationSpeedOverride() : object->HasActivationSpeedOverride()))
-        {
-            Fvector direction = Direction();
-            direction.y = -M_SQRT1_2;
-            direction.normalize_safe();
-            object->SetActivationSpeedOverride(direction * 7.0f);
-        }
+        Fvector direction = Direction();
+        direction.y = -M_SQRT1_2;
+        direction.normalize_safe();
+        object->LaunchWith(direction * 7.0f);
     }
 }
 

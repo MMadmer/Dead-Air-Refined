@@ -25,6 +25,17 @@ void stop();
 [[nodiscard]] std::string computer_name();
 // What the program runs on, in words for the log.
 [[nodiscard]] pcstr system_name() noexcept;
+// The user's system speaks Russian, Ukrainian or Belarusian: what is said before the game knows its own language is said in
+// Russian, and in English to everybody else.
+[[nodiscard]] bool reads_russian() noexcept;
+
+// What tells this computer from every other: the number of its board and the one of its installed system, empty where the system
+// says none.
+struct Machine
+{
+    std::string board, system;
+};
+[[nodiscard]] Machine this_machine();
 
 // The time of the user's clock.
 [[nodiscard]] std::tm local_time(std::time_t time);

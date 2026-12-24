@@ -50,11 +50,10 @@ struct DaDxcSetup
     u32 engine_model{};    // 0x60..0x66
     u32 native_model{};    // min(device, DXC), 0 = no compiler
     u32 wave_lanes{};      // GRIZZLY_WAVE_LANES, 0 without wave ops
-    bool min16{};          // GRIZZLY_MIN16
-    bool plain{};          // -dxc_plain: engine shaders without GRIZZLY_WAVE_LANES / GRIZZLY_MIN16
+    bool plain{};          // -dxc_plain: engine shaders without GRIZZLY_WAVE_LANES
     bool fp16{};           // native 16-bit types
     u32 flags{};           // gvk::shader::CompileFlags of every compile
-    string32 tag{};        // sm66-w32-m16-<crc>
+    string32 tag{};        // sm66-w32-<crc>
     string64 cache_dir{};  // "r6_v2\<tag>[-plain]\"
     string64 pack_dir{};   // "r6_spirv\<the pack's tag>\", "" without one
     string16 engine_sm{};  // GRIZZLY_SM of engine shaders ("66")
@@ -346,8 +345,8 @@ void da_dxc_remove_old_cache()
         Msg("* [dxc] the old shader cache %s was removed (%u entries)", folder, u32(removed));
 }
 
-// The release's pack keeps the folder it was built in: the one of this device class (shader model, wave lanes,
-// min16 and -dxc_plain), whatever compiler tag it was built with. Its files are checked by their source CRC.
+// The release's pack keeps the folder it was built in: the one of this device class (shader model, wave lanes
+// and -dxc_plain), whatever compiler tag it was built with. Its files are checked by their source CRC.
 void da_dxc_find_pack()
 {
     g_dxc.pack_dir[0] = 0;
@@ -358,7 +357,7 @@ void da_dxc_find_pack()
     FS.update_path(root, "$game_data$", relative);
     xr_strlwr(root);
     string64 prefix;
-    xr_sprintf(prefix, "sm%x-w%u-m%u-", g_dxc.engine_model, g_dxc.wave_lanes, g_dxc.min16 ? 16 : 32);
+    xr_sprintf(prefix, "sm%x-w%u-", g_dxc.engine_model, g_dxc.wave_lanes);
     xr_vector<pstr>* folders = FS.file_list_open(root, FS_ListFolders | FS_RootOnly);
     if (!folders)
         return;
@@ -460,8 +459,6 @@ void da_dxc_init(gvk::Device* device)
 
     g_dxc.engine_model = std::min(g_dxc.native_model, k_engine_model_cap);
     g_dxc.wave_lanes = native.waveOps ? native.waveLanesMin : 0;
-    // min16float is RelaxedPrecision in SPIR-V: drivers keep full precision where 16 bits do not pay.
-    g_dxc.min16 = true;
     g_dxc.fp16 = native.native16Bit;
 #ifdef DEBUG
     g_dxc.flags |= gs::CompileSkipOptimization | gs::CompileDebugInfo;
@@ -473,8 +470,8 @@ void da_dxc_init(gvk::Device* device)
         g_dxc.flags |= gs::CompileDebugInfo;
     if (strstr(Core.Params, "-shader_warnings_as_errors"))
         g_dxc.flags |= gs::CompileWarningsAsErrors;
-    // The wave, quad and min16 paths of the engine shaders off: their A/B inside one
-    // binary, and the way around a driver that mishandles them. Native passes keep the macros.
+    // The wave and quad paths of the engine shaders off: their A/B inside one binary, and the
+    // way around a driver that mishandles them. Native passes keep the macro.
     if (strstr(Core.Params, "-dxc_plain"))
         g_dxc.plain = true;
     xr_sprintf(g_dxc.engine_sm, "%X", g_dxc.engine_model);
@@ -497,7 +494,7 @@ void da_dxc_init(gvk::Device* device)
     const u32 container = gs::kContainerVersion;
     crc = crc32(&container, sizeof(container), crc);
     crc = crc32(&g_dxc.flags, sizeof(g_dxc.flags), crc);
-    xr_sprintf(g_dxc.tag, "sm%X-w%u-m%u-%08x", g_dxc.engine_model, g_dxc.wave_lanes, g_dxc.min16 ? 16 : 32, crc);
+    xr_sprintf(g_dxc.tag, "sm%X-w%u-%08x", g_dxc.engine_model, g_dxc.wave_lanes, crc);
 
     g_dxc.engine = true;
     xr_sprintf(g_dxc.cache_dir, "%s" DELIMITER "%s%s" DELIMITER, k_cache_root, g_dxc.tag, g_dxc.plain ? "-plain" : "");
@@ -507,19 +504,18 @@ void da_dxc_init(gvk::Device* device)
     const u32 device_model = g_dxc.native_model;
     if (g_dxc.wave_lanes)
     {
-        Msg("* [dxc] dxcompiler %s, engine shaders SM %u.%u (device %u.%u), waves %u-%u, min16 %s", version,
+        Msg("* [dxc] dxcompiler %s, engine shaders SM %u.%u (device %u.%u), waves %u-%u", version,
             g_dxc.engine_model >> 4, g_dxc.engine_model & 0xF, device_model >> 4, device_model & 0xF,
-            native.waveLanesMin, native.waveLanesMax, g_dxc.min16 ? "yes" : "no");
+            native.waveLanesMin, native.waveLanesMax);
     }
     else
     {
-        Msg("* [dxc] dxcompiler %s, engine shaders SM %u.%u (device %u.%u), no wave ops, min16 %s", version,
-            g_dxc.engine_model >> 4, g_dxc.engine_model & 0xF, device_model >> 4, device_model & 0xF,
-            g_dxc.min16 ? "yes" : "no");
+        Msg("* [dxc] dxcompiler %s, engine shaders SM %u.%u (device %u.%u), no wave ops", version,
+            g_dxc.engine_model >> 4, g_dxc.engine_model & 0xF, device_model >> 4, device_model & 0xF);
     }
     Msg("* [dxc] shader cache %s, pack %s", g_dxc.cache_dir, g_dxc.pack_dir[0] ? g_dxc.pack_dir : "none");
     if (g_dxc.plain)
-        Msg("* [dxc] -dxc_plain: engine shaders without the wave, quad and min16 paths");
+        Msg("* [dxc] -dxc_plain: engine shaders without the wave and quad paths");
     da_dxc_selftest();
 }
 
@@ -641,7 +637,7 @@ bool da_dxc_compile_native(const DaDxcNative& request, xr_vector<u8>& bytecode)
     string16 sm;
     xr_sprintf(sm, "%X", model);
     xr_vector<gs::Define> defines;
-    defines.reserve(request.define_count + 6);
+    defines.reserve(request.define_count + 5);
     for (u32 i = 0; i < request.define_count; ++i)
     {
         if (request.defines[i].name)
@@ -652,8 +648,6 @@ bool da_dxc_compile_native(const DaDxcNative& request, xr_vector<u8>& bytecode)
     defines.push_back({"GRIZZLY_SM", sm});
     if (g_dxc.wave_lanes)
         defines.push_back({"GRIZZLY_WAVE_LANES", g_dxc.wave});
-    if (g_dxc.min16)
-        defines.push_back({"GRIZZLY_MIN16", "1"});
     defines.push_back({"SMAP_ARRAY", "1"});
 
     gs::CompileRequest compile;
@@ -709,8 +703,6 @@ bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const gv
     defines.push_back({"GRIZZLY_SM", g_dxc.engine_sm});
     if (g_dxc.wave_lanes && !g_dxc.plain)
         defines.push_back({"GRIZZLY_WAVE_LANES", g_dxc.wave});
-    if (g_dxc.min16 && !g_dxc.plain)
-        defines.push_back({"GRIZZLY_MIN16", "1"});
 
     // Stage letters of the engine's target, the session's model (vs_5_0 -> vs_6_6).
     string16 dxc_target;

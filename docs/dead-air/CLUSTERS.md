@@ -74,15 +74,16 @@ upper bound of the true one), in metres.
 
 ## The level
 
-At the level's load (`da_clusters_level_load`, after every level visual is known) the candidates are gathered on the main
-thread: the level's own normal and progressive visuals over its vertex and index buffers (a progressive visual by its
-first sliding window: the full detail), each with its fast geometry where it has one (`level.geomX`: the positions alone,
-welded - the shadow maps' opaque casters, as the stock draws take them). A job of the background reads
-`level.geom` and `level.geomX` back (the GPU buffers keep no copy) and builds both hierarchies of every visual, the
-biggest first; the result is kept in `$app_data_root$\cache\clusters\<level>_<key>_<version>.bin` (the key over the
-visuals' ranges and the file's size; `kVersion` in `da_clusters.cpp`). Until the hierarchy is on the GPU the stock draws
-draw the level. Cordon: 3634 visuals, 1.11 million triangles, 38071 clusters, built in 14 s with both geometries, read
-back in 10 ms.
+At the level's load (`da_clusters_level_load`, after every level visual is known) the candidates are gathered on the
+main thread: the level's own normal and progressive visuals over its vertex and index buffers (a progressive visual by
+its first sliding window: the full detail), each with its fast geometry where it has one (`level.geomX`: the positions
+alone, welded - the shadow maps' opaque casters, as the stock draws take them). They go to the lane (ASSETS.md) in
+shares of 32 thousand triangles or more, 32 shares at most. A share comes out of the store of cooked data (ASSETS.md,
+"Cooked data": its key is over the two files and the visuals' ranges, `kVersion` in `da_clusters.cpp`), or a loader
+reads `level.geom` and `level.geomX` back (the GPU buffers keep no copy), builds both hierarchies of its visuals and
+keeps them there, so what is done of a level that is left early stays done. The last share joins them all. Until the
+hierarchy is on the GPU the stock draws draw the level. Cordon: 3634 visuals, 1.11 million triangles, 38071 clusters,
+built in 14 s by fourteen threads with both geometries when nothing is in the store.
 
 ## The views
 
@@ -135,8 +136,8 @@ full one, not from the last, to a half, a quarter and an eighth of its triangles
 the last ends the chain) by the reducer's weights - a normal 16, the tangent and binormal 0.1, the texture set 0.5 over
 its range - in centimetres, the border lines 512 times their length, the degree penalty 100 past 24, the bones' regions
 kept apart (a triangle's seam id its first corner's strongest bone); every level the mesh's own vertices, bones and
-weights. The levels' indices become the chain's index buffer over the mesh's vertex buffer; the chain is kept in
-`$app_data_root$\cache\autolod\<hash>_<version>.bin` and shared by every copy of the model.
+weights. The levels' indices become the chain's index buffer over the mesh's vertex buffer; the chain is kept in the store
+of cooked data (ASSETS.md) and shared by every copy of the model.
 
 **Screen sizes.** The full level's is 2; a level's is where its deviation covers `r__autolod_px` pixels of a 1920 x 1080
 view of 90 degrees: 1.7778 R / max(0.01 m, 960 deviation / pixels + R), R the bounding sphere's radius, never over half
@@ -195,9 +196,9 @@ depth buffer, and a mask from the depth alone would take their casters away.
   stock path - and a readback of the GPU's counters (the clusters kept and hidden, the index pool's use, `FULL` past it).
 - `r__autolod 0|1` (default 1), `r__autolod_min_tris <64..65535>` (default 400, from the next model load),
   `r__autolod_px <0.25..32>` (default 2), `r__autolod_scale <0.05..20>` (QA, default 1: the screen sizes scaled),
-  `r__autolod_stats`: the chains built, read from the cache, on the GPU, the meshes left whole, the triangles.
+  `r__autolod_stats`: the chains built, found in the store, on the GPU, the meshes left whole, the triangles.
 - `r__gpu_log` adds a `[tris]` line: the pipeline statistics of the G-buffer, the sun and the local lights (primitives into
   the input assembler, to the rasterizer and drawn, vertex and pixel shader runs), per frame.
 
 The level log prints `* [clusters] <level>: V visuals, T triangles -> C clusters (T' triangles over L levels, S stuck
-groups), M MB, built in / from the disk cache in X ms`.
+groups), M MB, B of N shares built, the rest out of the store, in X ms`.

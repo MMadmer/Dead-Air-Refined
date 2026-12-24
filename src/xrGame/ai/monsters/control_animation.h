@@ -65,10 +65,7 @@ class CControlAnimation : public CControl_ComPure<SControlAnimationData>
     using ANIMATION_EVENT_MAP = xr_map<MotionID, ANIMATION_EVENT_VEC>;
     ANIMATION_EVENT_MAP m_anim_events;
 
-    bool m_freeze;
     float m_saved_global_speed;
-    float m_saved_legs_speed;
-    float m_saved_torso_speed;
 
 public:
     bool m_global_animation_end;
@@ -84,9 +81,6 @@ public:
 
     CBlend* current_blend() { return m_data.global.blend; }
     void restart();
-
-    void freeze();
-    void unfreeze();
 
     // Services
     float motion_time(MotionID motion_id, IRenderVisual* visual);

@@ -94,14 +94,17 @@ public:
 
 private:
     std::unique_ptr<CInifile> m_user_data;
-    u64 m_visible{};
+    BoneSet m_visible;
     u32 m_visible_stamp{1};
     u16 m_root{};
     Fbox m_box{};
 
 public:
-    void Bone_Calculate(CBoneData*, Fmatrix*) override {}
-    void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8, bool) override { pos = instances[id].mTransform; }
+    void PlaceBones() override {}
+    void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8, bool, std::span<const poses::Layer>, float) override
+    {
+        pos = instances[id].mTransform;
+    }
     bool PickBone(const Fmatrix&, pick_result&, float, const Fvector&, const Fvector&, u16) override { return false; }
     void EnumBoneVertices(SEnumVerticesCallback&, u16) override {}
     u16 LL_BoneID(LPCSTR name) override;
@@ -124,16 +127,21 @@ public:
     int LL_GetBoneGroups(xr_vector<xr_vector<u16>>&) override { return 0; }
     u16 LL_GetBoneRoot() override { return m_root; }
     void LL_SetBoneRoot(u16 id) override { m_root = id; }
-    BOOL LL_GetBoneVisible(u16 id) override { return m_visible >> id & 1; }
+    BOOL LL_GetBoneVisible(u16 id) override { return m_visible.test(id); }
     void LL_SetBoneVisible(u16 id, BOOL visible, BOOL recursive) override;
-    u64 LL_GetBonesVisible() override { return m_visible; }
-    void LL_SetBonesVisible(u64 mask) override { m_visible = mask, ++m_visible_stamp; }
+    const BoneSet& LL_GetBonesVisible() const override { return m_visible; }
+    void LL_SetBonesVisible(const BoneSet& shown) override { m_visible = shown, ++m_visible_stamp; }
+    void LL_LoadBonesVisible(u64) override {}
     u32 LL_GetBonesVisibleStamp() const override { return m_visible_stamp; }
-    void LL_AddTransformToBone(KinematicsABT::additional_bone_transform&) override {}
-    void LL_ClearAdditionalTransform(u16) override {}
     void CalculateBones(BOOL) override {}
     void CalculateBones_Invalidate() override {}
     void FollowPose(IKinematics*) override {}
+    void HoldPose(bool) override {}
+    poses::LayerId AddLayer(const poses::Layer&) override { return {}; }
+    void SetLayer(poses::LayerId, const Fmatrix&) override {}
+    void WeighLayer(poses::LayerId, poses::LayerWeight, const CBlend*) override {}
+    void RemoveLayer(poses::LayerId& id) override { id = {}; }
+    void ClearLayers() override {}
     void Callback(UpdateCallback, void*) override {}
     void SetUpdateCallback(UpdateCallback) override {}
     void SetUpdateCallbackParam(void*) override {}

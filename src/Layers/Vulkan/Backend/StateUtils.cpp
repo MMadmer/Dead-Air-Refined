@@ -111,7 +111,7 @@ gvk::TextureAddressMode ConvertTextureAddressMode(gvk::TextureAddress Mode)
 
 void ResetDescription(gvk::RasterizerDesc& desc)
 {
-    ZeroMemory(&desc, sizeof(desc));
+    memset(&desc, 0, sizeof(desc));
     desc.FillMode = gvk::FILL_SOLID;
     desc.CullMode = gvk::CULL_BACK;
     desc.FrontCounterClockwise = FALSE;
@@ -120,30 +120,19 @@ void ResetDescription(gvk::RasterizerDesc& desc)
     desc.SlopeScaledDepthBias = 0.0f;
     desc.DepthClipEnable = TRUE;
     desc.ScissorEnable = FALSE;
-    if (RImplementation.o.msaa)
-        desc.MultisampleEnable = TRUE;
-    else
-        desc.MultisampleEnable = FALSE;
+    desc.MultisampleEnable = FALSE;
     desc.AntialiasedLineEnable = FALSE;
 }
 
 void ResetDescription(gvk::DepthStencilDesc& desc)
 {
-    ZeroMemory(&desc, sizeof(desc));
+    memset(&desc, 0, sizeof(desc));
     desc.DepthEnable = TRUE;
     desc.DepthWriteMask = gvk::DEPTH_WRITE_MASK_ALL;
     desc.DepthFunc = gvk::COMPARISON_LESS;
     desc.StencilEnable = TRUE;
-    if (!RImplementation.o.msaa)
-    {
-        desc.StencilReadMask = 0xFF;
-        desc.StencilWriteMask = 0xFF;
-    }
-    else
-    {
-        desc.StencilReadMask = 0x7F;
-        desc.StencilWriteMask = 0x7F;
-    }
+    desc.StencilReadMask = 0xFF;
+    desc.StencilWriteMask = 0xFF;
 
     desc.FrontFace.StencilFailOp = gvk::STENCIL_OP_KEEP;
     desc.FrontFace.StencilDepthFailOp = gvk::STENCIL_OP_KEEP;
@@ -158,7 +147,7 @@ void ResetDescription(gvk::DepthStencilDesc& desc)
 
 void ResetDescription(gvk::BlendDesc& desc)
 {
-    ZeroMemory(&desc, sizeof(desc));
+    memset(&desc, 0, sizeof(desc));
 
     desc.AlphaToCoverageEnable = FALSE;
     desc.IndependentBlendEnable = FALSE;
@@ -178,7 +167,7 @@ void ResetDescription(gvk::BlendDesc& desc)
 
 void ResetDescription(gvk::SamplerDesc& desc)
 {
-    ZeroMemory(&desc, sizeof(desc));
+    memset(&desc, 0, sizeof(desc));
 
     desc.Filter = gvk::FILTER_MIN_MAG_MIP_LINEAR;
     desc.AddressU = gvk::TEXTURE_ADDRESS_CLAMP;

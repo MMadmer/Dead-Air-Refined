@@ -94,10 +94,17 @@ TEMPLATE_SPEZIALIZATION
 template <typename _update_predicate>
 IC u32 CSSafeMapIterator::update(const _update_predicate& predicate, bool const iterate_as_first_time_next_time)
 {
+    start_timer();
+    return (go_on(predicate, iterate_as_first_time_next_time));
+}
+
+TEMPLATE_SPEZIALIZATION
+template <typename _update_predicate>
+IC u32 CSSafeMapIterator::go_on(const _update_predicate& predicate, bool const iterate_as_first_time_next_time)
+{
     if (empty())
         return (0);
 
-    start_timer();
     ++m_cycle_count;
     _iterator I = next();
     VERIFY(I != m_objects.end());

@@ -150,7 +150,6 @@ public:
     void Compile(CBlender_Compile& C) override
     {
         IBlender::Compile(C);
-        const bool packed = RImplementation.o.gbuffer_opt;
         constexpr u32 all = gvk::COLOR_WRITE_ENABLE_ALL;
         switch (C.iElement)
         {
@@ -159,13 +158,13 @@ public:
             C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
             C.r_StencilRef(0x01);
             C.r_CullMode(gvk::LEGACY_CULL_NONE);
-            // Targets: packed = position, albedo, velocity; plain = position, normal, albedo. The albedo
+            // Targets: position, albedo, velocity. The albedo
             // under the grid stays for the layer's thin-snow see-through. Per-target masks need independent
             // blend: without it every target takes target 0's mask.
             C.RS.SetRS(XRDX11RS_INDEPENDENTBLEND, TRUE);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE, all);
-            C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, packed ? 0u : all);
-            C.RS.SetRS(gvk::RS_COLORWRITEENABLE2, packed ? all : 0u);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, 0u);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE2, all);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE3, 0u);
             C.r_dx11Texture("s_da_snow_fine", k_name_fine);
             C.r_dx11Texture("s_da_snow_level", k_name_level);
@@ -186,8 +185,8 @@ public:
             C.r_CullMode(gvk::LEGACY_CULL_NONE);
             C.RS.SetRS(XRDX11RS_INDEPENDENTBLEND, TRUE);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE, 0u);
-            C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, packed ? all : 0u);
-            C.RS.SetRS(gvk::RS_COLORWRITEENABLE2, packed ? 0u : all);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, all);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE2, 0u);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE3, 0u);
             C.r_End();
             break;
@@ -199,8 +198,8 @@ public:
             C.r_CullMode(gvk::LEGACY_CULL_NONE);
             C.RS.SetRS(XRDX11RS_INDEPENDENTBLEND, TRUE);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE, all);
-            C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, packed ? 0u : all);
-            C.RS.SetRS(gvk::RS_COLORWRITEENABLE2, packed ? all : 0u);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, 0u);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE2, all);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE3, 0u);
             C.r_dx11Texture("s_da_sn_factors", k_name_factors);
             C.r_dx11Texture("s_da_sn_roof", k_name_roof);
@@ -233,7 +232,6 @@ public:
     void Compile(CBlender_Compile& C) override
     {
         IBlender::Compile(C);
-        const bool packed = RImplementation.o.gbuffer_opt;
         constexpr u32 all = gvk::COLOR_WRITE_ENABLE_ALL;
         constexpr u32 r = gvk::COLORWRITEENABLE_RED, g = gvk::COLORWRITEENABLE_GREEN, a = gvk::COLORWRITEENABLE_ALPHA;
         switch (C.iElement)
@@ -245,7 +243,6 @@ public:
             C.r_CullMode(gvk::LEGACY_CULL_NONE);
             C.r_ColorWriteEnable(true, true, true, true);
             C.r_dx11Texture("s_position", r2_RT_P);
-            C.r_dx11Texture("s_normal", r2_RT_N);
             C.r_dx11Texture("s_diffuse", r2_RT_albedo);
             C.r_dx11Texture("s_da_snow_fine", k_name_fine);
             C.r_dx11Texture("s_da_snow_level", k_name_level);
@@ -270,16 +267,15 @@ public:
             C.r_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x00, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP);
             C.r_StencilRef(0x01);
             C.r_CullMode(gvk::LEGACY_CULL_NONE);
-            // packed: position (normal xy and the material word; the depth stays), albedo
-            // plain: position (the material only), normal and the sky term, albedo
+            // The position (the normal's xy and the material word; the depth stays) and the albedo.
             // (independent blend: else the albedo would take the position's mask and keep its old blue)
             C.RS.SetRS(XRDX11RS_INDEPENDENTBLEND, TRUE);
-            C.RS.SetRS(gvk::RS_COLORWRITEENABLE, packed ? (r | g | a) : a);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE, r | g | a);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, all);
-            C.RS.SetRS(gvk::RS_COLORWRITEENABLE2, packed ? 0u : all);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE2, 0u);
             C.RS.SetRS(gvk::RS_COLORWRITEENABLE3, 0u);
             C.r_dx11Texture("s_da_sn_tmp0", r2_RT_accum);
-            C.r_dx11Texture("s_da_sn_tmp1", RImplementation.o.msaa ? r2_RT_generic1_r : r2_RT_generic1);
+            C.r_dx11Texture("s_da_sn_tmp1", r2_RT_generic1);
             C.r_End();
             break;
         default: break;
@@ -1618,11 +1614,11 @@ void da_snow_render_grid(CBackend& cmd_list)
     if (!ps_r__snow_shells)
         return;
     // the scene so far, for the shells' test of what lies under them
-    const bool depth = RImplementation.Target && RImplementation.Target->copy_depth(cmd_list);
+    RImplementation.Target->copy_depth(cmd_list);
     cmd_list.set_Element(g.s_grid->E[2]);
     set_common(cmd_list);
     cmd_list.set_c("da_sn_shell", k_shell_reach[g.preset], 0.f, k_grid_bias, 0.f);
-    cmd_list.set_c("da_sn_shell2", depth ? 1.f : 0.f, 0.f, Device.mProject._33, Device.mProject._43);
+    cmd_list.set_c("da_sn_shell2", 0.f, 0.f, Device.mProject._33, Device.mProject._43);
     g.stat_shell_chunks = da_ground_shells_render(cmd_list, k_shell_reach[g.preset]);
 }
 
@@ -1714,17 +1710,14 @@ void da_snow_apply_layer(CBackend& cmd_list)
     };
 
     // pass A: the G-buffer -> scratch (accumulator, generic 1), at the render size whatever the rain left
-    T->u_setrt(cmd_list, T->rt_Accumulator, T->rt_Generic_1_r, T->rt_MSAADepth);
+    T->u_setrt(cmd_list, T->rt_Accumulator, T->rt_Generic_1, T->rt_Render_Depth);
     RImplementation.rmNormal(cmd_list);
     cmd_list.set_Element(g.s_layer->E[0]);
     constants();
     quad(cmd_list);
 
     // pass B: the scratch -> the G-buffer, where pass A changed a pixel
-    if (RImplementation.o.gbuffer_opt)
-        T->u_setrt(cmd_list, T->rt_Position, T->rt_Color, T->rt_MSAADepth);
-    else
-        T->u_setrt(cmd_list, T->rt_Position, T->rt_Normal, T->rt_Color, T->rt_MSAADepth);
+    T->u_setrt(cmd_list, T->rt_Position, T->rt_Color, T->rt_Render_Depth);
     cmd_list.set_Element(g.s_layer->E[1]);
     quad(cmd_list);
 }

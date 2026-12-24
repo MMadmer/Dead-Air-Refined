@@ -3,6 +3,7 @@
 set(XRAY_PROGRAM_MODULES xrCore xrAssets xrCDB xrMaterialSystem)
 if (WIN32)
     list(APPEND XRAY_PROGRAM_MODULES
+        xrNav
         xrServices
         xrSound
         xrScriptEngine

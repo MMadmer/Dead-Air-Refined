@@ -10,7 +10,9 @@
 
 #include "check.h"
 
+#include <algorithm>
 #include <array>
+#include <mutex>
 #include <thread>
 #include <utility>
 
@@ -275,4 +277,47 @@ TEST(frame, a_queue_by_key_keeps_the_order_of_a_key)
     for (const Worker& worker : workers)
         whole += worker.done == xr_vector<int>({0, 1, 2, 3, -1, 4, 5, 6});
     CHECK(whole == workers.size(), "%zu", whole);
+}
+
+namespace
+{
+struct Sharer
+{
+    std::array<std::thread::id, 64> threads;
+    xr_vector<size_t> order;
+    std::mutex lock;
+
+    void work()
+    {
+        WorkQueue::ForEachPart("test", threads.size(), [this](const size_t index) {
+            threads[index] = std::this_thread::get_id();
+            std::lock_guard guard(lock);
+            order.push_back(index);
+        });
+    }
+};
+} // namespace
+
+TEST(frame, a_queue_that_runs_alone_shares_nothing)
+{
+    for (const WorkQueue::Order kind : {WorkQueue::Order::OneByOne, WorkQueue::Order::ByKey})
+    {
+        WorkQueue queue{kind};
+        Sharer one, two;
+        queue.add<&Sharer::work>(&one, &one);
+        queue.add<&Sharer::work>(&two, &two);
+        queue.run(true);
+        for (const Sharer* sharer : {&one, &two})
+        {
+            CHECK(std::ranges::all_of(sharer->threads, [](const std::thread::id id) { return id == std::this_thread::get_id(); }));
+            CHECK(sharer->order.size() == sharer->threads.size() && std::ranges::is_sorted(sharer->order));
+        }
+
+        // The next run may share again: every part is done, once.
+        one.order.clear();
+        queue.add<&Sharer::work>(&one, &one);
+        queue.run();
+        std::ranges::sort(one.order);
+        CHECK(one.order.size() == one.threads.size() && std::ranges::adjacent_find(one.order) == one.order.end());
+    }
 }

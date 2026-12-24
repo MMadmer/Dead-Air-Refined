@@ -88,6 +88,8 @@ void CEatableItem::OnH_A_Independent()
     inherited::OnH_A_Independent();
     if (!Useful())
     {
+        object().setVisible(false);
+        object().setEnabled(false);
         object().DestroyObject();
     }
 }

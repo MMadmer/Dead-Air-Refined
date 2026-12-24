@@ -283,15 +283,14 @@ FidelityFX and XeSS stay: each is used through its Vulkan interface.
 
 ## 10. Gates
 
-Run by `tools/vulkan_native/gates.py`; a wave is done when its gates pass.
+Gate 1 is run by `tools/check/layers.py` with every test run, gates 2 and 3 by `tools/vulkan_native/gates.py`; a wave is done
+when its gates pass.
 
-1. **Names.** No DirectX identifier in `src/Layers/Vulkan`: `ID3D*`, `IDXGI*`, `D3D11_*`,
-   `D3D10_*`, `D3D12_*`, `D3D_*`, `DXGI_*`, `D3DX*`, `D3DFMT_*`, `D3DDECL*`, `DirectX::`, `XM*`
-   functions and types, `NvAPI_*`, `IWIC*`, `ComPtr`, `__uuidof`, `IID_*`, `USE_DX11`,
-   `XR_VULKAN`, `XR_NATIVE`. The allow-list (`tools/vulkan_native/gate_allow.txt`) holds only
-   what stays for good: the translation unit that names `dxcapi.h` (the shader compiler's COM
-   interface), the file formats' numbers named by the SDK that defined them (in comments), and
-   `da_streamline.cpp`, which names NvAPI for DLSS frame generation's GPU check.
+1. **Names.** No DirectX identifier in the code of `src`, comments apart: `ID3D*`, `IDXGI*`, `D3D11_*`, `D3D10_*`,
+   `D3D12_*`, `D3D_*`, `DXGI_*`, `D3DX*`, `D3DFMT_*`, `D3DDECL*`, `DirectX*`, `NvAPI_*`, `IWIC*`, `ComPtr`, `__uuidof`,
+   `IID_*`, `USE_DX11`, `XR_VULKAN`, `XR_NATIVE`. `NOT_DIRECTX` of the check names the files that may: the shader compiler's
+   COM interface (`dxcapi.h`), the first picture and the films, which the system decodes, and `da_streamline.cpp`, which asks
+   NvAPI which card DLSS frame generation has.
 2. **Headers.** No translation unit of `xrVulkanCore`, `xrVulkanShader`, `xrVulkanImage` or
    `xrRender` depends on a DirectX header (the dependency list ninja keeps): `d3d*.h`,
    `dxgi*.h`, `D3DX*`, `DirectX*`, `wincodec.h`, `nvapi*.h` (but in `da_streamline.cpp`),

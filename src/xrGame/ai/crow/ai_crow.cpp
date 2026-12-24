@@ -199,6 +199,7 @@ bool CAI_Crow::net_Spawn(CSE_Abstract* DC)
 void CAI_Crow::net_Destroy()
 {
     inherited::net_Destroy();
+    m_route.land();
 
     m_Anims.m_death.m_Animations.clear();
     m_Anims.m_death_dead.m_Animations.clear();
@@ -226,6 +227,14 @@ void CAI_Crow::switch2_DeathFall()
     smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(m_Anims.m_death.GetRandom(), TRUE, cb_OnHitEndPlaying, this);
 }
 
+CFlightRoute::Place CAI_Crow::FlightPlace() const
+{
+    return {Position(), Fvector().mul(XFORM().k, (fSpeedMin + fSpeedMax) / 2.f)};
+}
+
+// By the turn state_Flying makes for a goal abeam.
+float CAI_Crow::TurnRadius() const { return fASpeedMax > EPS ? fSpeedMax / (5.f * fASpeedMax) : 0.f; }
+
 void CAI_Crow::state_Flying(float fdt)
 {
     // Update position and orientation of the planes
@@ -234,7 +243,7 @@ void CAI_Crow::state_Flying(float fdt)
 
     // Tweak orientation based on last position and goal
     Fvector vOffset;
-    vOffset.sub(vGoalDir, Position());
+    vOffset.sub(m_route.aim(FlightPlace(), vGoalDir, TurnRadius()).place, Position());
 
     // First, tweak the pitch
     if (vOffset.y > 1.0)
@@ -304,6 +313,7 @@ void CAI_Crow::state_DeathFall()
 void CAI_Crow::Die(IGameObject* who)
 {
     inherited::Die(who);
+    m_route.land();
     processing_activate(); // enable UpdateCL for dead crows - especially for physics support
     // and do it especially before Creating physics shell or it definitely throws processing enable/disable calls:
     // underflow
@@ -389,6 +399,7 @@ void CAI_Crow::shedule_Update(u32 DT)
             vGoalDir.z = vP.z + vVarGoal.z * Random.randF(vVarGoalMin.z, vVarGoalMax.z);
         }
         fGoalChangeTime -= fDT;
+        m_route.fly(*this, {Radius(), Radius() / 2.f}, FlightPlace(), &vGoalDir, TurnRadius());
         // sounds
         if (fIdleSoundTime <= 0)
         {

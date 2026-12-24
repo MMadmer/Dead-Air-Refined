@@ -21,8 +21,6 @@ void CControlAnimation::reinit()
     m_global_animation_end = false;
     m_legs_animation_end = false;
     m_torso_animation_end = false;
-
-    m_freeze = false;
 }
 
 void CControlAnimation::reset_data()
@@ -35,9 +33,6 @@ void CControlAnimation::reset_data()
 
 void CControlAnimation::update_frame()
 {
-    if (m_freeze)
-        return;
-
     // move to schedule update
     m_skeleton_animated->UpdateTracks();
 
@@ -237,58 +232,11 @@ void CControlAnimation::restart()
     if (m_data.torso.blend)
         restart(m_data.torso, torso_animation_end_callback);
 }
-void CControlAnimation::freeze()
-{
-    if (m_freeze)
-        return;
-    m_freeze = true;
-
-    if (m_data.global.blend)
-    {
-        m_saved_global_speed = m_data.global.blend->speed;
-        m_data.global.blend->speed = 0.f;
-    }
-    if (m_data.legs.blend)
-    {
-        m_saved_legs_speed = m_data.legs.blend->speed;
-        m_data.legs.blend->speed = 0.f;
-    }
-    if (m_data.torso.blend)
-    {
-        m_saved_torso_speed = m_data.torso.blend->speed;
-        m_data.torso.blend->speed = 0.f;
-    }
-}
-
-void CControlAnimation::unfreeze()
-{
-    if (!m_freeze)
-        return;
-    m_freeze = false;
-
-    if (m_data.global.blend)
-    {
-        m_data.global.blend->speed = m_saved_global_speed;
-    }
-    if (m_data.legs.blend)
-    {
-        m_data.legs.blend->speed = m_saved_legs_speed;
-    }
-    if (m_data.torso.blend)
-    {
-        m_data.torso.blend->speed = m_saved_torso_speed;
-    }
-}
 
 // get motion time, when just MotionID available
 float CControlAnimation::motion_time(MotionID motion_id, IRenderVisual* visual)
 {
     IKinematicsAnimated* skeleton_animated = smart_cast<IKinematicsAnimated*>(visual);
     VERIFY(skeleton_animated);
-    CMotionDef* motion_def = skeleton_animated->LL_GetMotionDef(motion_id);
-    if (!motion_def)
-        return 0.f;
-    CMotion* motion = skeleton_animated->LL_GetRootMotion(motion_id);
-    VERIFY(motion);
-    return (motion->GetLength() / motion_def->Speed());
+    return skeleton_animated->get_animation_length(motion_id);
 }

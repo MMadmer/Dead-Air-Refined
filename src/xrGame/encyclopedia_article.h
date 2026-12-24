@@ -1,65 +1,22 @@
-///////////////////////////////////////////////////////////////
-// encyclopedia_article.h
-// структура, хранящая и загружающая статьи в энциклопедию
-///////////////////////////////////////////////////////////////
-
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #pragma once
 
+#include "definitions.h"
 #include "encyclopedia_article_defs.h"
-#include "xml_str_id_loader.h"
-#include "shared_data.h"
 
-#include "xrUICore/Static/UIStatic.h"
-
-//////////////////////////////////////////////////////////////////////////
-// SInfoPortionData: данные для InfoProtion
-//////////////////////////////////////////////////////////////////////////
-struct SArticleData : CSharedResource
+// An article of the encyclopedia. The engine tells the scripts of the ones the actor learns; what they say is theirs.
+struct ArticleDefinition
 {
-    shared_str name;
+    shared_str id;
     shared_str group;
-
-    //картинка
-    CUIStatic image{ "Image" };
-
-    //текст статьи
-    xr_string text;
-
-    //секция ltx, откуда читать данные
-    //	shared_str ltx;
-
-    // Тип статьи
-    ARTICLE_DATA::EArticleType articleType;
-    shared_str ui_template_name;
+    shared_str name;
+    ARTICLE_DATA::EArticleType type{ARTICLE_DATA::eEncyclopediaArticle};
 };
 
-class CEncyclopediaArticle;
+const Definitions<ArticleDefinition>& article_definitions();
+void read_articles();
+void forget_articles();
 
-class CEncyclopediaArticle : public CSharedClass<SArticleData, shared_str, false>,
-                             public CXML_IdToIndex<CEncyclopediaArticle>
-{
-private:
-    using inherited_shared = CSharedClass<SArticleData, shared_str, false>;
-    using id_to_index = CXML_IdToIndex<CEncyclopediaArticle>;
-
-    friend id_to_index;
-
-public:
-    CEncyclopediaArticle();
-    ~CEncyclopediaArticle() override;
-
-    virtual void Load(shared_str str_id);
-
-protected:
-    shared_str m_ArticleId;
-    void load_shared(LPCSTR) override;
-    static void InitXmlIdToIndex();
-
-public:
-    const shared_str Id() { return m_ArticleId; }
-    SArticleData* data()
-    {
-        VERIFY(inherited_shared::get_sd());
-        return inherited_shared::get_sd();
-    }
-};
+// Adds the article to the ones the actor knows. Null when he knows it already or no file describes it.
+const ArticleDefinition* learn_article(ARTICLE_VECTOR& known, const shared_str& id);

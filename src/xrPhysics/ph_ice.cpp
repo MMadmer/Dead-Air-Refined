@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "ph_ice.h"
 #include "xrEngine/da_ice.h"
 #include "xrEngine/IGame_Persistent.h"

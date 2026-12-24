@@ -105,7 +105,7 @@ void CControlAnimationBase::SelectAnimation()
 
     if (m_object->control().path_builder().is_moving_on_path() && m_object->path().enabled())
     {
-        action = GetActionFromPath();
+        action = m_object->control().path_builder().waits() ? ACT_STAND_IDLE : GetActionFromPath();
     }
 
     cur_anim_info().set_motion(m_tMotions[action].anim);

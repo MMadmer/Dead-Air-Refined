@@ -9,9 +9,10 @@ class CMotionDef;
 #include "actor_defs.h"
 #include "inventory_space.h"
 #include "HudSound.h"
+#include "combat/InputBuffer.h"
+#include "combat/StateTimeline.h"
 
 struct attachable_hud_item;
-class motion_marks;
 class CUIHudUI;
 class CUIWindow;
 
@@ -78,12 +79,10 @@ protected:
     // Motion data
     const CMotionDef* m_current_motion_def;
     shared_str m_current_motion;
-    u32 m_dwMotionCurrTm;
-    u32 m_dwMotionStartTm;
-    u32 m_dwMotionEndTm;
+    // Of the state its motion ends; it does not run while a cycle plays.
+    combat::StateTimeline m_timeline;
     u32 m_startedMotionState;
     u8 m_started_rnd_anim_idx;
-    bool m_bStopAtEndAnimIsRunning;
     // A movement change is picking the idle cycle again: the cycle already playing is kept.
     bool m_movement_reselect{};
     // Sprint transitions, for content that has them: anm_idle_sprint_start / anm_idle_sprint_end
@@ -107,10 +106,11 @@ public:
 
     virtual void PlaySound(LPCSTR alias, const Fvector& position);
     virtual void PlaySound(pcstr alias, const Fvector& position, u8 index); //Alundaio: Play at index
-    virtual bool Action(u16 cmd, u32 flags) { return false; }
+    // A busy item keeps the press for a moment.
+    virtual bool Action(u16 cmd, u32 flags);
     void OnMovementChanged(ACTOR_DEFS::EMoveCommand cmd);
     bool TransitionRunning() const { return m_transition_running; }
-    bool HudCycleRunsToEnd() const { return m_bStopAtEndAnimIsRunning; }
+    bool HudCycleRunsToEnd() const { return m_timeline.running(); }
 
     virtual void TransformPosFromWorldToHud(Fvector& worldPos);
     virtual void TransformDirFromWorldToHud(Fvector& worldDir);
@@ -133,7 +133,13 @@ public:
     virtual void OnStateSwitch(u32 S, u32 oldState);
 
     virtual void OnAnimationEnd(u32 state);
-    virtual void OnMotionMark(u32 state, const motion_marks&){};
+    // What the state is for happens now: the rounds are in, the blade strikes. Once in every motion that stops at its
+    // end, before that end, unless its marks name the moment more than once.
+    virtual void OnStateAct(u32 state) {}
+    // Every mark of a motion of this state is its act, whatever the name of the mark.
+    virtual bool EveryMarkActs(u32 state) const { return false; }
+    // The state is over now; what was to happen in it happens.
+    void FinishState();
     // A state that goes on until something else ends it (idle, a gun's fire held by the trigger).
     // Every other one ends with its cycle, or after a moment when its cycle is not in the hands.
     virtual bool StateOutlivesMotion(u32 state) const { return state == eIdle; }
@@ -160,6 +166,25 @@ public:
     u32 PlayHUDMotion_noCB(const shared_str& M, BOOL bMixIn);
     void StopCurrentAnimWithoutCallback();
 
+protected:
+    // The item acts on this command now. The press of fire, aim or reload that it does not act on is kept for a moment
+    // and given again.
+    virtual bool Listens(u16 cmd) const { return !IsPending(); }
+    // The command means something when its key is let go of before the item listens.
+    virtual bool TapCounts(u16 cmd) const { return true; }
+
+private:
+    u32 SaidLength(const shared_str& motion) const;
+    void MarkTimeline();
+    void UpdateTimeline();
+    void Act();
+    void EndMotion();
+    bool CutByPlayer() const;
+    void GiveKeptPress();
+
+    combat::InputBuffer m_input;
+
+public:
     attachable_hud_item* HudItemData() const;
     virtual void on_a_hud_attach();
     virtual void on_b_hud_detach();

@@ -1,4 +1,4 @@
-# The decoder of Zstandard and nothing else: what the updates and the content are unpacked with (README.md).
+# The decoder of Zstandard: what the updates and the content are unpacked with, and the hash it brings with it (README.md).
 add_library(zstd_decoder STATIC EXCLUDE_FROM_ALL
     common/debug.c
     common/entropy_common.c

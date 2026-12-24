@@ -31,10 +31,8 @@
 #include "CustomOutfit.h"
 //#include "CustomZone.h"
 #include "ai/monsters/basemonster/base_monster.h"
-#include "Scope.h"
-#include "Silencer.h"
+#include "item_kinds.h"
 #include "Torch.h"
-#include "GrenadeLauncher.h"
 #include "searchlight.h"
 #include "WeaponMagazinedWGrenade.h"
 

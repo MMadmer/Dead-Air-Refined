@@ -8,14 +8,13 @@ class dxThunderboltRender : public IThunderboltRender
 {
 public:
     dxThunderboltRender();
-    ~dxThunderboltRender() override;
 
     void Copy(IThunderboltRender& _in) override;
 
     void Render(CEffect_Thunderbolt& owner) override;
 
 private:
-    ref_geom hGeom_model;
-    ref_geom hGeom_gradient;
+    ref_geom geom;
+    ref_shader channel;
 };
 } // namespace xray::render

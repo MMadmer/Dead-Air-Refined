@@ -137,46 +137,12 @@ void animation_movement_controller::InitalPositionBlending(const Fmatrix& to)
 #endif
 }
 // False when the blend no longer moves the root: a bone holds a few blends and lets the weakest go.
-static bool get_animation_root_position(Fmatrix& pos, IKinematics* K, IKinematicsAnimated* KA, CBlend* control_blend)
-{
-    VERIFY(KA);
-    VERIFY(K);
-    VERIFY(smart_cast<IKinematics*>(KA) == K);
-
-    SKeyTable keys;
-    KA->LL_BuldBoneMatrixDequatize(&K->LL_GetData(0), u8(1 << 0), keys);
-
-    // find
-    CKey* key = nullptr;
-    for (int i = 0; i < keys.chanel_blend_conts[0]; ++i)
-    {
-        if (keys.blends[0][i] == control_blend)
-            key = &keys.keys[0][i];
-    }
-    if (!key)
-    {
-        pos.identity();
-        return false;
-    }
-
-    // A motion that is alone is taken whole.
-    keys.blends[0][0] = control_blend;
-    keys.amounts[0][0] = 1.f;
-    keys.chanel_blend_conts[0] = 1;
-    keys.keys[0][0] = *key;
-
-    for (u32 j = 1; j < MAX_CHANNELS; ++j)
-        keys.chanel_blend_conts[j] = 0;
-
-    CBoneInstance BI = K->LL_GetBoneInstance(0);
-
-    KA->LL_BoneMatrixBuild(BI, &Fidentity, keys);
-    pos.set(BI.mTransform);
-    return true;
-}
 bool animation_movement_controller::animation_root_position(Fmatrix& pos)
 {
-    return get_animation_root_position(pos, m_pKinematicsC, m_pKinematicsA, m_control_blend);
+    if (m_pKinematicsA->LL_MotionPlace(*m_control_blend, 0, pos))
+        return true;
+    pos.identity();
+    return false;
 }
 
 void animation_movement_controller::OnFrame()

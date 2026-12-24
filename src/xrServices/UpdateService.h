@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <memory>
+
 namespace UpdateService
 {
 enum class State : u8
@@ -28,22 +30,18 @@ enum class Payload : u8
     Delta
 };
 
-struct Snapshot
+// What a release says of itself. A set of texts is never changed: the service puts another one in its place, and a window reads
+// the one it was given for as long as it likes.
+struct Texts
 {
-    State state{State::Idle};
     xr_string version;
-    xr_string message;
+    xr_string message; // why the last step failed, for the log
     // Optional headline of the release, shown above the change list. Empty when the release
     // notes carry no theme section.
     xr_string themeEn;
     xr_string themeRu;
     xr_string changesEn;
     xr_string changesRu;
-    // The whole download: the update itself and the content its version adds, which is fetched
-    // before the update is armed.
-    u64 downloadedBytes{};
-    u64 totalBytes{};
-    Payload payload{Payload::Full};
 
     // A release with a HIGHER MAJOR than the installed one. It is not an update: a new major
     // breaks compatibility with saves and mods, so it is announced separately and installed
@@ -55,6 +53,21 @@ struct Snapshot
     xr_string majorThemeRu;
     xr_string majorChangesEn;
     xr_string majorChangesRu;
+};
+
+// Cheap enough for every frame.
+struct Snapshot
+{
+    State state{State::Idle};
+    std::shared_ptr<const Texts> texts; // never null
+    // The whole download: the update itself and the content its version adds, which is fetched
+    // before the update is armed.
+    u64 downloadedBytes{};
+    u64 totalBytes{};
+    Payload payload{Payload::Full};
+    // Of a download the disk had no room for, zero otherwise.
+    u64 spaceRequired{};
+    u64 spaceFree{};
     bool majorDismissed{};
 };
 
@@ -64,7 +77,7 @@ bool StartDownload();
 bool RestartAndApply();
 void Dismiss();
 // Hides the major-release notice for this session only; the checkbox inside it is what turns
-// checking off for good (SetChecksEnabled).
+// it off for good (SetMajorNoticeEnabled).
 void DismissMajor();
 void OpenMajorReleasePage();
 Snapshot GetSnapshot();

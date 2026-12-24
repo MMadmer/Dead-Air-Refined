@@ -28,7 +28,6 @@ CWeaponKnife::CWeaponKnife()
     SetState(eHidden);
     SetNextState(eHidden);
     knife_material_idx = (u16)-1;
-    attackMotionMarksAvailable = true;
 }
 
 CWeaponKnife::~CWeaponKnife() {}
@@ -159,10 +158,11 @@ void CWeaponKnife::OnKnifeStrike(u32 state)
     }
 }
 
-void CWeaponKnife::OnMotionMark(u32 state, const motion_marks& M)
+void CWeaponKnife::OnStateAct(u32 state)
 {
-    inherited::OnMotionMark(state, M);
-    OnKnifeStrike(state);
+    inherited::OnStateAct(state);
+    if (attackStarted || m_timeline.act_named())
+        OnKnifeStrike(state);
 }
 
 void CWeaponKnife::OnAnimationEnd(u32 state)
@@ -183,9 +183,6 @@ void CWeaponKnife::OnAnimationEnd(u32 state)
                 time = PlayHUDMotion("anm_attack_end", "anim_shoot1_end", FALSE, this, state);
             else // eFire2
                 time = PlayHUDMotion("anm_attack2_end", "anim_shoot2_end", FALSE, this, state);
-
-            if (time != 0 && !attackMotionMarksAvailable)
-                OnKnifeStrike(state);
         }
         if (time == 0)
         {
@@ -214,8 +211,6 @@ void CWeaponKnife::switch2_Attacking(u32 state)
     else // eFire2
         PlayHUDMotion("anm_attack2", "anim_shoot2_start", FALSE, this, state);
 
-    // XXX: could check it once at initialization stage (could use something like CHudItem::isHUDAnimationExist())
-    attackMotionMarksAvailable = m_current_motion_def && !m_current_motion_def->marks.empty();
     attackStarted = true;
     SetPending(TRUE);
 }
@@ -263,7 +258,7 @@ bool CWeaponKnife::Action(u16 cmd, u32 flags)
     switch (cmd)
     {
     case kWPN_ZOOM:
-        if (flags & CMD_START)
+        if (flags & CMD_START && !IsPending())
         {
             Fire2Start();
         }
@@ -404,17 +399,17 @@ void CWeaponKnife::fill_shapes_list(
     Fvector camendpos2;
     camendpos2.set(camera_endpos).mul(basis_vector);
 
-    CCF_Skeleton::ElementVec const& elems_vec = tmp_skeleton->_GetElements();
-    for (CCF_Skeleton::ElementVec::const_iterator i = elems_vec.begin(), ie = elems_vec.end(); i != ie; ++i)
+    for (const SkeletonCollider::Shape& shape : tmp_skeleton->shapes())
     {
-        Fvector tmp_pos;
-        i->center(tmp_pos);
+        if (!shape.valid())
+            continue;
+        Fvector tmp_pos = shape.center();
         tmp_pos.mul(basis_vector);
         float bone_dist = tmp_pos.distance_to_sqr(camendpos2);
         if (bone_dist < max_dist)
         {
             victim_bone_data tmp_bone_data;
-            tmp_bone_data.m_bone_element = &(*i);
+            tmp_bone_data.m_bone_element = &shape;
             tmp_bone_data.m_victim_id = entity->ID();
             tmp_bone_data.m_shots_count = 0;
             dest_shapes.push_back(std::make_pair(tmp_bone_data, bone_dist));
@@ -442,13 +437,7 @@ void CWeaponKnife::fill_shots_list(
         case SBoneShape::stBox:
         {
             Fobb tmp_obb;
-            Fmatrix tmp_xform;
-            if (!tmp_xform.invert_b(curr_bone.m_bone_element->b_IM))
-            {
-                VERIFY2(false, "invalid bone xform");
-                break;
-            }
-            tmp_obb.xform_set(tmp_xform);
+            tmp_obb.xform_set(curr_bone.m_bone_element->b_frame);
             tmp_obb.m_halfsize = curr_bone.m_bone_element->b_hsize;
 #ifdef DEBUG
             m_dbg_data.m_target_boxes.push_back(tmp_obb);
@@ -484,7 +473,7 @@ void CWeaponKnife::fill_shots_list(
             {
                 continue;
             }
-            curr_bone.m_bone_element->center(target_pos);
+            target_pos = curr_bone.m_bone_element->center();
             dest_shots.push_back(target_pos);
         }
     }
@@ -511,12 +500,12 @@ void CWeaponKnife::make_hit_sort_vectors(Fvector& basis_hit_specific, float& max
     if (AsLight())
     {
         basis_hit_specific.set(0.f, 1.f, 0.f);
-        max_dist = 0.2;
+        max_dist = 0.2f;
     }
     else
     {
         basis_hit_specific.set(1.f, 0.f, 0.f);
-        max_dist = 0.1;
+        max_dist = 0.1f;
     }
 }
 

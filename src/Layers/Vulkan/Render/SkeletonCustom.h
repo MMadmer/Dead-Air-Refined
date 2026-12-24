@@ -1,11 +1,11 @@
 #pragma once
 
 #include "FHierrarhyVisual.h"
-#include "BoneSet.h"
 #include "da_decal_marks.h"
 #include "SkinVertex.h"
 #include "Skinning.h"
 #include "xrCore/Animation/Bone.hpp"
+#include "xrCore/Animation/BoneTree.h"
 #include "xrCore/Animation/PosePhase.h"
 #include "xrCore/Threading/Lock.hpp"
 #include "Include/xrRender/Kinematics.h"
@@ -52,12 +52,10 @@ public:
 #ifdef DEBUG
     BOOL dbg_single_use_marker;
 #endif
-    void Bone_Calculate(CBoneData* bd, Fmatrix* parent) override;
+    void PlaceBones() override;
     void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool bare, std::span<const poses::Layer> over = {},
         float ahead = 0.f) override;
 
-    virtual void BuildBoneMatrix(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel,
-        std::span<const poses::Layer> layers, float ahead);
     virtual void OnCalculateBones() {}
 
 public:
@@ -70,6 +68,7 @@ protected:
     CInifile* pUserData;
     CBoneInstance* bone_instances; // bone instances
     vecBones* bones; // all bones (shared)
+    BoneTree* m_tree{}; // the order they are placed in (shared)
     u16 iRoot; // Root bone index
 
     // Fast search
@@ -110,7 +109,6 @@ protected:
 
     void LL_Validate();
 
-private:
     // What a bone is made of: the motions of these channels and what is declared over them, or the bare motions under a
     // list of layers. The motions are taken so many seconds ahead of where they are.
     struct BoneSources
@@ -120,11 +118,17 @@ private:
         std::span<const poses::Layer> over;
         float ahead{};
     };
+    // Where the motions have these bones about their parents.
+    virtual void motion_places(const BoneSet& moved, const BoneSources& sources, Fmatrix* places);
+
+private:
+    bool read_bones(pcstr model, IReader& data);
 
     bool pose_is_current() const;
     bool renew_pose();
-    void place_bone(const CBoneData& data, CBoneInstance& bone, const Fmatrix& parent, const BoneSources& sources);
-    void place_chain(const CBoneData& data, CBoneInstance& bone, const BoneSources& sources);
+    bool moved_by_motions(u16 id, const BoneSources& sources) const;
+    void place_from(u16 root);
+    void place_bone(u16 id, CBoneInstance& bone, const Fmatrix& parent, const Fmatrix* by_motions, const BoneSources& sources);
     void build_palette();
     void build_bounds();
     void take_bounds();
@@ -204,7 +208,7 @@ public:
         return bd;
     }
     u16 LL_BoneCount() const override { return u16(bones->size()); }
-    u16 LL_VisibleBoneCount() override { return u16(m_visible_bones.count(LL_BoneCount())); }
+    u16 LL_VisibleBoneCount() override { return u16(m_visible_bones.count()); }
     ICF Fmatrix& LL_GetTransform(u16 bone_id) override { return LL_GetBoneInstance(bone_id).mTransform; }
     ICF const Fmatrix& LL_GetTransform(u16 bone_id) const override { return LL_GetBoneInstance(bone_id).mTransform; }
     ICF const Fmatrix& LL_GetTransform_R(u16 bone_id) const override { return m_palette[bone_id]; }
@@ -230,9 +234,10 @@ public:
         return m_visible_bones.test(bone_id);
     }
     void LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive) override;
-    u64 LL_GetBonesVisible() override { return m_visible_bones.low(); }
+    const BoneSet& LL_GetBonesVisible() const override { return m_visible_bones; }
     u32 LL_GetBonesVisibleStamp() const override { return m_visible_stamp; }
-    void LL_SetBonesVisible(u64 mask) override;
+    void LL_SetBonesVisible(const BoneSet& shown) override;
+    void LL_LoadBonesVisible(u64 saved) override;
 
     // Main functionality
     void CalculateBones(BOOL bForceExact = FALSE) override; // Recalculate skeleton

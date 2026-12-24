@@ -602,19 +602,42 @@ std::vector<std::filesystem::path> read_paths(const std::filesystem::path& path)
     return result;
 }
 
-bool write_lines(const std::filesystem::path& path, const std::vector<std::filesystem::path>& values)
-{
-    std::ofstream output(path, std::ios::binary | std::ios::trunc);
-    for (const auto& value : values)
-        output << wide_to_utf8(value.generic_wstring()) << "\r\n";
-    return output.good();
-}
-
 bool write_text(const std::filesystem::path& path, std::string_view value)
 {
     std::ofstream output(path, std::ios::binary | std::ios::trunc);
     output.write(value.data(), static_cast<std::streamsize>(value.size()));
+    output.close();
     return output.good();
+}
+
+bool flush_file(const std::filesystem::path& path)
+{
+    const HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+        return false;
+    const bool flushed = FlushFileBuffers(file);
+    CloseHandle(file);
+    return flushed;
+}
+
+// Both end on the disk, so that nothing written later stands there without them.
+bool write_through(const std::filesystem::path& path, std::string_view value)
+{
+    return write_text(path, value) && flush_file(path);
+}
+
+bool copy_through(const std::filesystem::path& source, const std::filesystem::path& destination)
+{
+    return CopyFileW(source.c_str(), destination.c_str(), FALSE) &&
+        SetFileAttributesW(destination.c_str(), FILE_ATTRIBUTE_NORMAL) && flush_file(destination);
+}
+
+bool write_paths(const std::filesystem::path& path, const std::vector<std::filesystem::path>& values)
+{
+    std::string text;
+    for (const auto& value : values)
+        text += wide_to_utf8(value.generic_wstring()) + "\r\n";
+    return write_through(path, text);
 }
 
 std::filesystem::path next_backup_directory(const std::filesystem::path& gameDirectory, std::wstring_view version)
@@ -651,6 +674,30 @@ void append_unique(std::vector<std::filesystem::path>& values, const std::filesy
     const std::wstring key = lower_key(value);
     if (std::ranges::none_of(values, [&](const auto& existing) { return lower_key(existing) == key; }))
         values.push_back(value);
+}
+
+// Written into a snapshot when everything else of it is on the disk: how many names its lists hold.
+std::string snapshot_mark(size_t present, size_t scope)
+{
+    return "present " + std::to_string(present) + ", scope " + std::to_string(scope);
+}
+
+bool gone(const std::filesystem::path& path)
+{
+    std::error_code ignored;
+    return std::filesystem::status(path, ignored).type() == std::filesystem::file_type::not_found;
+}
+
+// False when a part of the snapshot is missing: no later attempt will put the files back from it.
+bool snapshot_whole(const std::filesystem::path& backup)
+{
+    const std::vector<std::filesystem::path> present = read_paths(backup / L"present-files.txt");
+    std::ifstream input(backup / L"complete.txt", std::ios::binary);
+    std::string mark;
+    std::getline(input, mark);
+    return mark == snapshot_mark(present.size(), read_paths(backup / L"restore-scope.txt").size()) &&
+        !gone(backup / L"managed-files.txt") && !gone(backup / L"port-version.txt") &&
+        std::ranges::none_of(present, [&](const auto& relative) { return gone(backup / L"files" / relative); });
 }
 
 std::optional<std::filesystem::path> create_backup(const std::filesystem::path& gameDirectory,
@@ -698,32 +745,22 @@ std::optional<std::filesystem::path> create_backup(const std::filesystem::path& 
         // folder is copied: the maintenance installer writes into its files where they lie.
         const bool service = lower_key(relative).starts_with(L".dead-air-x64");
         if (error || ((service || !CreateHardLinkW(destination.c_str(), source.c_str(), nullptr)) &&
-                !CopyFileW(source.c_str(), destination.c_str(), FALSE)))
+                !copy_through(source, destination)))
         {
             return std::nullopt;
         }
         present.push_back(relative);
     }
 
-    if (!write_lines(backup / L"present-files.txt", present) ||
-        !write_lines(backup / L"restore-scope.txt", scope) ||
-        !write_lines(backup / L"managed-files.txt", current) ||
-        !write_text(backup / L"port-version.txt", wide_to_utf8(version)) ||
-        !write_text(backup / L"snapshot-kind.txt", "refined-version"))
+    if (!write_paths(backup / L"present-files.txt", present) ||
+        !write_paths(backup / L"restore-scope.txt", scope) ||
+        !write_paths(backup / L"managed-files.txt", current) ||
+        !write_through(backup / L"port-version.txt", wide_to_utf8(version)) ||
+        !write_through(backup / L"complete.txt", snapshot_mark(present.size(), scope.size())))
     {
         return std::nullopt;
     }
     return backup;
-}
-
-bool flush_file(const std::filesystem::path& path)
-{
-    const HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-        return false;
-    const bool flushed = FlushFileBuffers(file);
-    CloseHandle(file);
-    return flushed;
 }
 
 bool copy_atomically(const std::filesystem::path& source, const std::filesystem::path& destination)
@@ -734,7 +771,7 @@ bool copy_atomically(const std::filesystem::path& source, const std::filesystem:
         return false;
     const std::filesystem::path temporary = destination.wstring() + L".dar-update";
     DeleteFileW(temporary.c_str());
-    if (!CopyFileW(source.c_str(), temporary.c_str(), FALSE) || !flush_file(temporary))
+    if (!copy_through(source, temporary))
     {
         DeleteFileW(temporary.c_str());
         return false;
@@ -789,18 +826,16 @@ bool restore_backup(const std::filesystem::path& gameDirectory, const std::files
     return true;
 }
 
-// Puts back what an update that was cut off had changed. True when nothing is left to put back.
+// Puts back what an update that was cut off had changed. True when nothing is left to put back. A
+// snapshot that lacks a part is not touched and keeps its journal: half of the old files over half of
+// the new ones would pass for an installation.
 bool recover_update(const std::filesystem::path& gameDirectory)
 {
     if (!UpdateJournal::Unfinished(gameDirectory))
         return true;
     const std::filesystem::path backup = UpdateJournal::Backup(gameDirectory);
-    if (backup.empty())
-    {
-        UpdateJournal::End(gameDirectory);
-        return true;
-    }
-    if (!restore_backup(gameDirectory, backup, read_paths(backup / L"restore-scope.txt")))
+    if (backup.empty() || !snapshot_whole(backup) ||
+        !restore_backup(gameDirectory, backup, read_paths(backup / L"restore-scope.txt")))
         return false;
     std::error_code ignored;
     std::filesystem::remove_all(backup, ignored);
@@ -1347,7 +1382,7 @@ int apply_update(const Arguments& arguments)
 
     std::vector<std::filesystem::path> scope;
     const auto backup = create_backup(arguments.gameDirectory, incoming, scope);
-    if (!backup || !UpdateJournal::Begin(arguments.gameDirectory, *backup))
+    if (!backup || !UpdateJournal::Begin(arguments.gameDirectory, *backup, write_through))
         return 15;
     // A file that would not go back keeps the snapshot and the journal: the next start tries again.
     const auto roll_back = [&](int code)
@@ -1416,6 +1451,40 @@ int apply_update(const Arguments& arguments)
         return 19;
     return 0;
 }
+
+// What the player reads when a run that changes the installation has failed. Files that could not be
+// put back now may go back at the next start; a snapshot that lacks a part never will, and only Setup
+// puts such an installation right.
+std::wstring failure_text(const Arguments& arguments, int code)
+{
+    const LANGID language = PRIMARYLANGID(GetUserDefaultUILanguage());
+    const bool russian = language == LANG_RUSSIAN || language == LANG_UKRAINIAN || language == LANG_BELARUSIAN;
+    const std::wstring number = (russian ? L"Код ошибки: " : L"Error code: ") + std::to_wstring(code) + L".";
+    if (arguments.mode == Mode::Finish || !UpdateJournal::Unfinished(arguments.gameDirectory))
+        return (russian ? L"Не удалось завершить обновление. " : L"The update could not be finished. ") + number;
+
+    const std::filesystem::path backup = UpdateJournal::Backup(arguments.gameDirectory);
+    const wchar_t* text = nullptr;
+    if (!backup.empty() && snapshot_whole(backup))
+    {
+        text = russian ?
+            L"Обновление было прервано, и часть прежних файлов игры пока не удаётся вернуть: вероятно, они заняты "
+            L"другой программой.\n\nЗакройте программы, которые могут использовать файлы игры, и запустите игру снова. "
+            L"Если это не поможет, установите Dead Air: Refined в ту же папку поверх имеющихся файлов:\n" :
+            L"The update was interrupted, and some of the previous files of the game cannot be put back yet: another "
+            L"program is probably using them.\n\nClose the programs that may be using the game's files and start the "
+            L"game again. If this does not help, install Dead Air: Refined into the same folder over the existing files:\n";
+    }
+    else
+    {
+        text = russian ?
+            L"Обновление было прервано, а резервная копия прежних файлов игры неполна, поэтому вернуть их нельзя.\n\n"
+            L"Установите Dead Air: Refined в ту же папку поверх имеющихся файлов:\n" :
+            L"The update was interrupted, and the backup of the previous files of the game is incomplete, so they "
+            L"cannot be put back.\n\nInstall Dead Air: Refined into the same folder over the existing files:\n";
+    }
+    return text + utf8_to_wide(UpdateJournal::SetupPage) + L"\n\n" + number;
+}
 }
 
 int APIENTRY wWinMain(HINSTANCE, HINSTANCE, wchar_t*, int)
@@ -1436,9 +1505,9 @@ int APIENTRY wWinMain(HINSTANCE, HINSTANCE, wchar_t*, int)
         return 1;
     }
 
-    // The game asks for this name before it starts an updater of its own.
+    // The game that started this program holds the name for it already; Setup and older games do not.
     const bool changes = arguments->mode == Mode::Apply || arguments->mode == Mode::Recover;
-    const HANDLE working = changes ? CreateMutexW(nullptr, FALSE, UpdateJournal::MutexName) : nullptr;
+    const HANDLE working = changes ? CreateMutexA(nullptr, FALSE, UpdateJournal::MutexName) : nullptr;
 
     int result = 0;
     switch (arguments->mode)
@@ -1456,9 +1525,8 @@ int APIENTRY wWinMain(HINSTANCE, HINSTANCE, wchar_t*, int)
     // modes report through their result file and their exit code alone.
     if (result && (changes || arguments->mode == Mode::Finish))
     {
-        wchar_t message[256]{};
-        swprintf_s(message, L"Не удалось завершить обновление. Код ошибки: %d.", result);
-        MessageBoxW(nullptr, message, L"Dead Air: Refined", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, failure_text(*arguments, result).c_str(), L"Dead Air: Refined",
+            MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
     }
     if (working)
         CloseHandle(working);
