@@ -150,9 +150,9 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `env` | The weather: the mix of two cycles, sources of wind, the air under a roof and the water are held to their goldens; the sky waits for its pictures. | golden | 12 | `env/weather_mix.txt`, `env/wind_and_water.txt` |
 | `env_bench` | the times of `env` | bench | 1 | - |
 | `events` | The events of the level's objects: what a script writes into an M_EVENT packet is the event the engine posts itself, and what is said is heard in the order it was said. | unit | 7 | - |
-| `files` | The file system: archives and loose files are found as the released engine found them, a file that is written is whole or the one of before, and what is read ahead of the loaders is followed from file to file and forgotten when names change. | golden | 12 | `files/list.txt` |
+| `files` | The file system: archives and loose files are found as the released engine found them, a file that is written is whole or the one of before, and what is read ahead of the loaders is followed from file to file and forgotten when names change. | golden | 13 | `files/list.txt` |
 | `files_bench` | the times of `files` | bench | 1 | - |
-| `film` | The videos the system decodes (xrCore/Platform/VideoFile.h, xrEngine/da_media.h): the picture and the sound of data/video/film.mp4, a second long - red over blue for its first half, green for the other, a tone on the left. | unit | 4 | - |
+| `film` | The videos the system decodes (xrCore/Platform/VideoFile.h, xrEngine/da_media.h): the picture and the sound of data/video/film.mp4, a second long - red over blue for its first half, green for the other, a tone on the left. The Theora films the engine decodes itself (xrEngine/xrTheora_Surface.h): a sound one of any key frames, a damaged one. | unit | 6 | - |
 | `focus_score` | Which of the items lying about the player means (xrGame/player/FocusScore.h): the one nearest to the line of his look within reach, the same one for as long as nothing is clearly nearer, and the next one when something hides it. | unit | 4 | - |
 | `frame` | The frame's schedule (xrEngine/Frame): the systems run by phase in the order of their table, the queues and the call lists hold when what they run changes them. | unit | 11 | - |
 | `fx` | Lights the objects carry: colour tracks keep the author's colours on every frame and are smooth between them, and a fixture shows what it was last told, whatever it was before. Contacts with surfaces: who gets a sound, dust, a mark. Debris: a body comes to rest on its side, stays out of what stands, and gives way to a man by its weight. | unit, gamedata | 18 | - |
@@ -206,13 +206,14 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `perception` | What an eye finds (src/xrGame/ai/perception): how much of the light gets through a level, and where on a body it looks. | unit | 6 | - |
 | `perception_bench` | the times of `perception` | bench | 1 | - |
 | `physics` | The scenes the physics is held to (physics_stage.h): what a body, a ragdoll, a door, a car and a character do, in numbers. A speed is held to 2 %, the height of a jump to 2 cm, a place where something comes to rest to what the eye tells apart. | unit | 53 | 67 of `physics/` |
-| `pieces` | How near the camera comes while something loads: the pieces of a level (docs/dead-air/XMS_ARCHITECTURE.md 8.3, "Streaming") and the levels of the textures (docs/dead-air/VULKAN_RENDERER.md, "Texture streaming"). | unit | 5 | - |
+| `pieces` | How near the camera comes while something loads: the pieces of a level (docs/dead-air/XMS_ARCHITECTURE.md 8.3, "Streaming") and the levels of the textures (docs/dead-air/VULKAN_RENDERER.md, "Texture streaming"). What a visual of a piece, or one a module hangs into a level, may name of the tables it is loaded against, and what the grass of a level (level.details) has to have. | unit | 9 | - |
 | `planner` | The action planner over evaluators of both kinds: which evaluators an update asks and in what order, what it makes of no answer, of an answer that is no boolean and of an error, and what it decides. | golden | 1 | `planner/decisions.txt` |
 | `planner_bench` | the times of `planner` | bench | 1 | - |
 | `planner_errors` | The action planner over evaluators of both kinds: which evaluators an update asks and in what order, what it makes of no answer, of an answer that is no boolean and of an error, and what it decides. | golden | 1 | `planner/decisions.txt` |
 | `player` | The command of a player (xrGame/player/PlayerCommand.h): what held and tapped keys, a stick and the settings make of it, the same for every device. | unit | 33 | - |
 | `presence` | Bodies in the world (xrGame/presence.h): how fast one goes from two places of it, and what the wind does to it. And what the hands on the gamepad feel of the hits it takes (xrGame/player/HitRumble.h). | unit | 4 | - |
 | `prof` | The profiler's ring, its bars, sums and traces (xrEngine/Profile/Timeline.h): whole events alone, whatever is cut off. | unit | 8 | - |
+| `protect` | Protected mode (docs/dead-air/MOD_CATALOG.md, 9.3): where a script may write while a module of the mod catalog is enabled. | unit | 3 | - |
 | `random` | Random numbers and the tables of noise: sequences by a seed are those of the released engine, ranges are even, and every thread has a stream of its own. | golden | 6 | `random/noise.txt`, `random/sequences.txt` |
 | `readers` | The readers of packed data, of lines and of chunks: the same bytes in, the same out as of the released engine, for a file that was cut off as well. | golden | 3 | `readers/chunks.txt`, `readers/lines.txt`, `readers/lzh.txt` |
 | `relations` | Who is whose friend: the lists of the original game's configs, what they make of two people, what is remembered of deeds and how a save holds it. | golden, gamedata | 5 | `relations/original.txt`, `relations/save.txt` |
@@ -232,7 +233,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `script_method` | Which calls of a script class's virtual functions end in the C++ class's own: what ScriptMethod says of a class, and that what it says is what a call through the scripts does; and which function such a call finds. | unit | 8 | - |
 | `script_method_bench` | the times of `script_method` | bench | 1 | - |
 | `seats` | Seats: how a section says one, where a person gets out, how a wheel and a pedal follow a key, and how a gunner turns a mounted weapon and fires it. | unit | 16 | - |
-| `services` | What the services make of the files a release publishes. The files come from outside: whatever they hold, nothing of them reaches a path or a package that the author did not name. | unit | 4 | - |
+| `services` | What the services make of the files a release publishes. The files come from outside: whatever they hold, nothing of them reaches a path or a package that the author did not name. | unit | 5 | - |
 | `shaders` | The permutations of the renderer's shaders (gvk_shader_permutation.h, gvk_shader_options.h): what a shader is known by in the caches, the pack a release brings and the list of what goes into it. | unit | 12 | - |
 | `smart_cover` | The description of a smart cover is a table of a script, a mod's among them: what is wrong in it is named in the log and left out, and the rest of the cover stands. | unit | 2 | - |
 | `solver` | The solver of rigid bodies (src/xrPhysics/Solver, docs/dead-air/ENGINE_ARCHITECTURE.md, section 5), without the game's objects: bodies over a ground of triangles. | unit | 30 | - |
@@ -243,6 +244,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `spatial` | The octree of the level's objects (xrCDB/ISpatial.h): its answers are those of the released engine, in one order, while other threads ask and things move. | golden | 7 | `spatial_answers.txt` |
 | `spatial_bench` | the times of `spatial` | bench | 1 | - |
 | `spawn_queue` | Whose turn it is to become an object of the level: the nearest first, whole, and not without its assets for a while. | unit | 6 | - |
+| `staging` | Which name a module may go by (docs/dead-air/XMS_ARCHITECTURE.md) and what the next start does with the staged ones: a removal or an update touches the folders of its own module alone. | unit | 4 | - |
 | `start` | The start of the engine's services (xrEngine/Start/EngineServices.h): each after what it needs, ended before it, and the engine's own table can be started. | unit | 4 | - |
 | `story` | What the simulation remembers of a story: the infos somebody knows, the news the player got, whose an id is, and how often a task is asked whether it is over. | unit | 9 | - |
 | `story_bench` | the times of `story` | bench | 2 | - |
@@ -254,7 +256,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `trigger_bench` | the times of `trigger` | bench | 1 | - |
 | `ui` | The texts of the interface (xrUICore/Lines) with the engine's fonts: where they break and where their letters stand on screens of different sizes. Up to 1440 lines a font is the picture of its letters, above that their outlines. The drawing list of the interface (Render/ui_draw_list.h) and the texts it shows: runs join only where the picture stays the same, a text is read in its encoding, a key has its sign. | unit | 10 | - |
 | `ui_bench` | the times of `ui` | bench | 1 | - |
-| `updates` | What an update is made of: the bytes of a release kept between two starts of the game, the pack that says the cheapest way to a file, the patch between two builds of a program, and the journal that makes an update one step. | unit | 23 | - |
+| `updates` | What an update is made of: the bytes of a release kept between two starts of the game, the pack that says the cheapest way to a file, the patch between two builds of a program, and the journal that makes an update one step. | unit | 24 | - |
 | `upgrades` | The upgrades of items as the configs describe them: what an item can have, in which order, and what is said of a config that is wrong. The golden is what the upgrade manager of version 1.7.0 made of the configs Dead Air itself shipped. | golden, gamedata | 3 | `upgrades/original.txt` |
 | `vehicles` | Vehicles: what a section makes of one, what the pedals mean, and how the engine and the gearbox answer them. How a vehicle goes over the ground by them is a matter of the physics suite. | unit | 7 | - |
 | `video` | The texels of a video's frame (xrEngine/VideoTexels.h): each is made of the samples over it, and nothing past the picture is written or read. | unit | 3 | - |
