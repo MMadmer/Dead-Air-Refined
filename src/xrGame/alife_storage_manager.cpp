@@ -1237,6 +1237,7 @@ bool CALifeStorageManager::capture_world(AsyncSaveJob& job)
         Msg("! Script save capture failed for '%s'; the previous save set was preserved", job.saveName.c_str());
         return false;
     }
+    XmsGame::AskScriptsForState();
     const float scripts = stage();
 
     job.head = std::make_unique<CMemoryWriter>();

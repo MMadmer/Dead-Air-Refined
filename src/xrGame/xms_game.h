@@ -47,6 +47,10 @@ inline constexpr bool IsModuleFamily(u32 type)
 void SetPendingBlob(u16 ns, const void* data, size_t size);
 const xr_vector<u8>* GetLoadedBlob(u16 ns);
 
+// Asks the quest runtime for its state, which it encodes for a save and not in between (NQ_RUNTIME.md 11.2). Of every
+// save once, before the world is taken.
+void AskScriptsForState();
+
 // Appends the manifest chunk + pending module blobs to the capture mutations.
 void CollectSaveMutations(xr_vector<SaveExtensionGameplay::ChunkMutation>& mutations);
 
