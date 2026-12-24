@@ -84,6 +84,12 @@ float3 da_uw_medium(float3 c, float3 scatter, float dist, float amt)
 	return lerp(c, c * da_w_transmit(dist) + scatter, amt);
 }
 
+//	Of a display's colour, the form the final passes that mods carry call.
+float3 da_uw_medium(float3 c, float dist, float amt, int tier)
+{
+	return da_uw_medium(c, da_uw_scatter(dist, tier), dist, amt);
+}
+
 //	Refraction of the frame by the surface above. Two crossed trains, and the displacement falls
 //	off as the eye sinks because the lens gets further away - at three metres down the ceiling
 //	is too far to bend the image much, which is exactly how deep water reads.

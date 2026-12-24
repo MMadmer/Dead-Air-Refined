@@ -20,8 +20,9 @@
 // point, and past that an sRGB picture is white and an HDR one has its highlights.
 #define DA_TONED_CEILING	1.0f
 
+// The older final passes that mods carry declare da_gamma themselves, so the name here is another.
 // x = 1/gamma, y = brightness/2, z = contrast/2, w = 1 when no hardware ramp applies them (windowed, borderless).
-static const float4 da_gamma = da_frame.da_gamma;
+static const float4 da_gamma_curve = da_frame.da_gamma;
 
 // 128x128, two independent tiles of blue noise (gtao_noise.h).
 Texture2D<float2> s_blue_noise;
@@ -65,10 +66,10 @@ float3 da_display(float3 scene, inout float3 glow, float2 uv, float2 screen_uv)
 // The curve CGammaControl::GenLUT builds for the hardware ramp; at 1/1/1 the identity.
 float3 da_display_gamma(float3 c)
 {
-	[branch] if (da_gamma.w < 0.5f)
+	[branch] if (da_gamma_curve.w < 0.5f)
 		return c;
-	const float brightness = da_gamma.y, contrast = da_gamma.z;
-	return (contrast + 0.5f) * pow(max(c, 0.0f), da_gamma.x) + (brightness - 0.5f) * 0.5f - contrast * 0.5f + 0.25f;
+	const float brightness = da_gamma_curve.y, contrast = da_gamma_curve.z;
+	return (contrast + 0.5f) * pow(max(c, 0.0f), da_gamma_curve.x) + (brightness - 0.5f) * 0.5f - contrast * 0.5f + 0.25f;
 }
 
 // For the 8-bit target of an sRGB output; an HDR one is dithered in the display's codes (da_output.ps).
