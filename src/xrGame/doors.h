@@ -23,6 +23,9 @@ constexpr float g_door_length = 1.1f;
 constexpr float g_door_open_time = 1.4f;
 // Nobody asks for a slow gate sooner than this: who comes earlier than it is open waits for it.
 constexpr float g_door_longest_open_time = 4.f;
+// What almost every door keeps within. A wider or a slower one is looked for on its own.
+constexpr float g_door_common_length = 2.f;
+constexpr float g_door_common_open_time = 2.f;
 
 } // namespace doors
 

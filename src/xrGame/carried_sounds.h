@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "xrCore/Animation/Bone.hpp"
 #include "xrSound/Sound.h"
 
 class IGameObject;

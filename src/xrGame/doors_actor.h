@@ -11,7 +11,7 @@
 #include "xrCore/buffer_vector.h"
 #include "doors.h"
 
-class CAI_Stalker;
+class CCustomMonster;
 class CScriptGameObject; //Alundaio: Needed for return type
 
 namespace doors
@@ -19,7 +19,7 @@ namespace doors
 class actor : private Noncopyable
 {
 public:
-    actor(CAI_Stalker const& object);
+    actor(CCustomMonster const& object);
     virtual ~actor();
     Fvector const& get_position() const;
     bool need_update() const;
@@ -40,7 +40,7 @@ private:
     void process_doors(float average_speed, doors_type& processed_doors, temp_doors_type const& new_doors,
         door_state start_state, door_state stop_state);
     void revert_states(doors_type& doors, door_state const state);
-    // Whether the way of the stalker leads its body into a leaf of the door that stands open, shut or between the two.
+    // Whether the way of the creature leads its body into a leaf of the door that stands open, shut or between the two.
     bool goes_into(door const& door, float phase, float max_distance, float body) const;
 
 private:
@@ -49,11 +49,11 @@ private:
 #ifdef DEBUG
     doors_type m_detected_doors;
 #endif // #ifdef DEBUG
-    CAI_Stalker const& m_object;
+    CCustomMonster const& m_object;
 
 public:
     // Raised first thing in the destructor. A door looks at it before raising the use callback:
-    // the stalker's game object is already half torn down and must not reach Lua.
+    // the creature's game object is already half torn down and must not reach Lua.
     bool destroying() const { return m_destroying; }
 
 private:

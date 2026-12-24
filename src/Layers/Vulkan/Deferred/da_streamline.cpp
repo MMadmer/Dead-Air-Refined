@@ -18,13 +18,8 @@
 #include <vulkan/vulkan.h>
 #include <sl_helpers_vk.h>
 
-// Defines functions and globals: exactly one translation unit per module may include it. Its
-// secondary-signature check uses the Windows 8.1 WinTrust structures, above the engine's SDK level.
-#pragma push_macro("NTDDI_VERSION")
-#undef NTDDI_VERSION
-#define NTDDI_VERSION NTDDI_WINBLUE
+// Defines functions and globals: exactly one translation unit per module may include it.
 #include <sl_security.h>
-#pragma pop_macro("NTDDI_VERSION")
 
 namespace xray::render
 {
