@@ -56,7 +56,6 @@ public:
 
     Task& DispatchMTRender();
 
-    BOOL visible(vis_data& vis) const;
     BOOL visible(const Fbox& box, u32& next_test) const;
     BOOL visible(const Fbox3& B) const;
     BOOL visible(const sPoly& P) const;

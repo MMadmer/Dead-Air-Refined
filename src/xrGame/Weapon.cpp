@@ -1211,38 +1211,19 @@ void CWeapon::ParkFoulingState()
             record.foulingStage, record.stress, record.wear);
 }
 
-void CWeapon::OnEvent(NET_Packet& P, u16 type)
+void CWeapon::OnEvent(const GameEvent& event)
 {
-    switch (type)
+    switch (event.type)
     {
-    case GE_ADDON_CHANGE:
-    {
-        P.r_u8(m_flagsAddOnState);
-        InitAddons();
-        UpdateAddonsVisibility();
-    }
-    break;
-
     case GE_WPN_STATE_CHANGE:
     {
-        u8 state;
-        P.r_u8(state);
-        P.r_u8(m_sub_state);
-        //			u8 NewAmmoType =
-        P.r_u8();
-        u8 AmmoElapsed = P.r_u8();
-        u8 NextAmmo = P.r_u8();
-        if (NextAmmo == undefined_ammo_type)
-            m_set_next_ammoType_on_reload = undefined_ammo_type;
-        else
-            m_set_next_ammoType_on_reload = NextAmmo;
-
-        OnStateSwitch(u32(state), GetState());
+        const auto& change = event.as<GameEvent::ItemState>();
+        m_sub_state = change.sub_state;
+        m_set_next_ammoType_on_reload = change.next_ammo;
+        OnStateSwitch(change.state, GetState());
     }
     break;
-    default: { inherited::OnEvent(P, type);
-    }
-    break;
+    default: inherited::OnEvent(event); break;
     }
 };
 
@@ -1310,14 +1291,8 @@ void CWeapon::SendHiddenItem()
     if (!CHudItem::object().getDestroy() && m_pInventory)
     {
         // !!! Just single entry for given state !!!
-        NET_Packet P;
-        CHudItem::object().u_EventGen(P, GE_WPN_STATE_CHANGE, CHudItem::object().ID());
-        P.w_u8(u8(eHiding));
-        P.w_u8(u8(m_sub_state));
-        P.w_u8(m_ammoType);
-        P.w_u8(u8(iAmmoElapsed & 0xff));
-        P.w_u8(m_set_next_ammoType_on_reload);
-        CHudItem::object().u_EventSend(P);
+        Level().Post({ GE_WPN_STATE_CHANGE, CHudItem::object().ID(),
+            GameEvent::ItemState{ u8(eHiding), m_sub_state, m_set_next_ammoType_on_reload } });
         SetPending(TRUE);
     }
 }
@@ -1394,23 +1369,10 @@ void CWeapon::EnableActorNVisnAfterZoom()
 }
 
 bool CWeapon::need_renderable() { return !(IsZoomed() && ZoomTexture() && !IsRotatingToZoom()); }
-void CWeapon::renderable_Render(u32 context_id, IRenderable* root)
+void CWeapon::renderable_Drawn()
 {
-    ScopeLock lock{ &render_lock };
-
-    UpdateXForm();
-
-    //нарисовать подсветку
-
+    inherited::renderable_Drawn();
     RenderLight();
-
-    //если мы в режиме снайперки, то сам HUD рисовать не надо
-    if (IsZoomed() && !IsRotatingToZoom() && ZoomTexture())
-        RenderHud(FALSE);
-    else
-        RenderHud(TRUE);
-
-    inherited::renderable_Render(context_id, root);
 }
 
 void CWeapon::signal_HideComplete()
@@ -2176,14 +2138,8 @@ void CWeapon::SwitchState(u32 S)
     if (!CHudItem::object().getDestroy() && m_pInventory)
     {
         // !!! Just single entry for given state !!!
-        NET_Packet P;
-        CHudItem::object().u_EventGen(P, GE_WPN_STATE_CHANGE, CHudItem::object().ID());
-        P.w_u8(u8(S));
-        P.w_u8(u8(m_sub_state));
-        P.w_u8(m_ammoType);
-        P.w_u8(u8(iAmmoElapsed & 0xff));
-        P.w_u8(m_set_next_ammoType_on_reload);
-        CHudItem::object().u_EventSend(P);
+        Level().Post({ GE_WPN_STATE_CHANGE, CHudItem::object().ID(),
+            GameEvent::ItemState{ u8(S), m_sub_state, m_set_next_ammoType_on_reload } });
     }
 }
 
@@ -2586,8 +2542,6 @@ u8 CWeapon::GetCurrentHudOffsetIdx()
     else
         return 1;
 }
-
-void CWeapon::render_hud_mode() { RenderLight(); }
 
 float CWeapon::GetHudFov()
 {

@@ -35,11 +35,8 @@ void CStateBloodsuckerVampireExecuteAbstract::initialize()
     HUD().SetRenderable(false);
     if (Actor())
     {
-        NET_Packet P;
-        Actor()->u_EventGen(P, GEG_PLAYER_WEAPON_HIDE_STATE, Actor()->ID());
-        P.w_u16(INV_STATE_BLOCK_ALL);
-        P.w_u8(u8(true));
-        Actor()->u_EventSend(P);
+        Level().Post(
+            { GEG_PLAYER_WEAPON_HIDE_STATE, Actor()->ID(), GameEvent::SlotsBlock{ INV_STATE_BLOCK_ALL, true } });
 
         Actor()->set_inventory_disabled(true);
     }
@@ -115,12 +112,7 @@ void CStateBloodsuckerVampireExecuteAbstract::show_hud()
     // state cleanup still has to run.
     if (!Actor())
         return;
-    NET_Packet P;
-
-    Actor()->u_EventGen(P, GEG_PLAYER_WEAPON_HIDE_STATE, Actor()->ID());
-    P.w_u16(INV_STATE_BLOCK_ALL);
-    P.w_u8(u8(false));
-    Actor()->u_EventSend(P);
+    Level().Post({ GEG_PLAYER_WEAPON_HIDE_STATE, Actor()->ID(), GameEvent::SlotsBlock{ INV_STATE_BLOCK_ALL, false } });
 }
 
 TEMPLATE_SPECIALIZATION

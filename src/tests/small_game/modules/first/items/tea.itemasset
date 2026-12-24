@@ -1,0 +1,12 @@
+return {
+  item = 1,
+  id = "tea",
+  base = { "vodka" },
+  name = { rus = "Tea (rus)", eng = "Tea" },
+  description = "A cup",
+  icon = { texture = [[ui\icon]], x = 1, y = 2, w = 1, h = 1 },
+  set = { cost = 12, inv_weight = 0.25, quest_item = false, hands_position = { 0.5, -1, 2 } },
+  sections = { { name = "tea_sounds", set = { snd_drink = [[items\tea]] } } },
+  scene = { like = "vodka", sound = [[items\tea]], time = 3000, helmet = false,
+            hud = { base = "item_ea_vodka_hud", set = { item_visual = [[dynamics\tea_hud]] } } },
+}

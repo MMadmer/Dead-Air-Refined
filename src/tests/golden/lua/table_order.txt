@@ -1,0 +1,7 @@
+game keys: =0 01=2 community=9 health=6 rank=4 b=1 smart_terrain=13 stage=5 psy_health=10 section=7 state=5 h=1 sleep=5 x=1 thirst=6 id=2 y=1 story_id=8 squad_id=8 z=1 satiety=7 one=3 _=1 1=1 power=5 game_vertex_id=14 money=5 timer=5 bleeding=8 name=4 radiation=9 reputation=10 level_vertex_id=15 position=8 task=4 a=1 p=1
+generated: 4096 entries, adler 45ec28ac
+mixed: 91 entries, adler 70f88126
+churn: 370 entries, adler 24173fde
+growth: 3 entries, adler 460e055f 17 entries, adler 125a1fd5 129 entries, adler b073028f 1025 entries, adler 972baba1 2000 entries, adler de24b5db
+constructors: pos=table,flags=table,alive=true,name=n1,id=1|y=-1,x=1,z=0 pos=table,flags=table,alive=true,name=n2,id=2|y=-2,x=2,z=0 pos=table,flags=table,alive=true,name=n3,id=3|y=-3,x=3,z=0
+next:  01 community health rank

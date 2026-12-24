@@ -1579,14 +1579,12 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
     return true;
 }
 
-// The save is taken at the start of the next frame: the packet may come out of the middle of a script.
-void CALifeStorageManager::save(NET_Packet& net_packet)
+// The save is taken at the start of the next frame: the request may come out of the middle of a script.
+void CALifeStorageManager::request_save(pcstr name, bool update_name, bool show_status)
 {
-    shared_str game_name;
-    net_packet.r_stringZ(game_name);
     SaveRequest& request = m_save_requests.emplace_back();
-    request.name = game_name.c_str();
-    request.update_name = !!net_packet.r_u8();
-    request.show_status = net_packet.r_eof() || !!net_packet.r_u8();
+    request.name = name;
+    request.update_name = update_name;
+    request.show_status = show_status;
     activeStorageManager = this;
 }

@@ -1579,7 +1579,7 @@ Rules and limits:
 - Visibility affects the first-person model only. The world model is untouched, which
   matches the reference implementation.
 - Bones are returned to the model default when the weapon leaves the player's hands,
-  so a weapon that shares its `hud_section` with another one never inherits its state.
+  so a weapon that shares its HUD section with another one never inherits its state.
 
 ## Weapon misfire ceiling
 
@@ -1924,13 +1924,12 @@ Whatever still crosses a draw distance in the main view - that cut, the screen-s
 statics and of characters - appears and vanishes over `r__fade_time` (0.35 s; 0 is the old pop) as
 a dithered share of its pixels: interleaved gradient noise turning with the frame, which TAA and
 the upscalers resolve into a partial coverage (DOOM's stochastic alpha test of its hair; its LODs
-switch outright). The verdict has the cut's dead band (15 % of the distance), and an object that
-enters the view - turning round, out from behind a hill - is drawn at once: only a crossing seen
-happening fades. The static G-buffer shaders take the share from `da_fade` (`da_fade.h`); shadows
-keep the plain verdict. QA: `r__fade_qa 0.5` forces half on every object, `r__fade_stats <frames>`
-logs the verdicts. The old depth prefill (`r2_zfill`, off by default) is gone: it drew the scene
-through the shadow-map shaders ahead of the G-buffer and left the world white as snow, and its
-depth would have shown the dither's dropped pixels as holes.
+switch outright). The verdict has the cut's dead band (15 % of the distance). A static crosses its
+distance by where the camera stands, looked at or not, and one met half way through is drawn half way
+through; a moving object that enters the view - turning round, out from behind a hill - is drawn at
+once. The static G-buffer shaders take the share from `da_fade` (`da_fade.h`); shadows
+keep the plain verdict, the same one in every view. QA: `r__fade_qa 0.5` forces half on every object, `r__fade_stats <frames>`
+logs how many are drawn whole and how many fading.
 
 ## Lamp shadow cache
 
@@ -4198,8 +4197,11 @@ A gamepad works in the whole game without a word from a module. What a module ma
 
 **Actions.** Every action has a key, an alternative and a button of the gamepad (`bind`, `bind_sec`, `bind_gpad <action>
 <button>`; Options -> Controls lists all three). A button may have another action in another context: `key_bindings_context`
-holds `ui`, `pda`, `talk` and `aim` (while the player aims; its actions are `kAIM_*`). Scripts get the plain action's
-keyboard key in `on_key_press` when a button does the same thing, so what listens to keys hears a gamepad as well.
+holds `ui`, `pda`, `talk`, `aim` (while the player aims; its actions are `kAIM_*`) and `vehicle` (while he drives;
+`kVEHICLE_THROTTLE`, `_BRAKE`, `_GEAR_UP`, `_GEAR_DOWN`, `_ENGINE`, `_CAMERA`). Scripts get the plain action's keyboard key
+in `on_key_press` when a button does the same thing, so what listens to keys hears a gamepad as well. A button is down for
+the action it was pressed for until it is released, whatever the player does meanwhile. In a vehicle the left stick
+steers, and the triggers are the pedals.
 `bind_to_dik(action, 2)` is the button bound to an action, `dik_to_bind(key, context)` the action of a button.
 
 **Windows.** The left stick and the touchpad move the cursor, the directional pad steps to the nearest thing that can be

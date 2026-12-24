@@ -12,36 +12,64 @@
 #include "CameraLook.h"
 #include "CameraFirstEye.h"
 #include "script_entity_action.h"
+#include "Common/world/ControlIntent.h"
 #include "xrEngine/xr_level_controller.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
 #include "CarWeapon.h"
 
-void CCar::OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX, bool invertY)
+EKeyContext CCar::KeyContext() const { return EKeyContext::Vehicle; }
+
+void CCar::Control(const ControlIntent& intent)
 {
-    CCameraBase* C = active_camera;
-    if (!fis_zero(x))
-    {
-        const float d = (invertX ? -1.f : 1.f) * x * scaleX;
-        C->Move((d < 0) ? kLEFT : kRIGHT, _abs(d));
-    }
-    if (!fis_zero(y))
-    {
-        const float d = (invertY ? -1.f : 1.f) * y * scaleY;
-        C->Move((d > 0) ? kUP : kDOWN, _abs(d));
-    }
+    if (intent.view && intent.view <= std::size(camera))
+        OnCameraChange(intent.view - 1);
+    else if (intent.is_pressed(ControlIntent::Camera))
+        OnCameraChange((active_camera->tag + 1) % int(std::size(camera)));
+    TurnCamera(intent);
+
+    if (intent.is_pressed(ControlIntent::Engine))
+        SwitchEngine();
+    if (intent.is_pressed(ControlIntent::Lights))
+        m_lights.SwitchHeadLights();
+    Operate(intent);
 }
 
-void CCar::GamepadTurn(const ControllerAxisState& stick)
+void CCar::Operate(const ControlIntent& intent)
 {
-    const Fvector2 turn = m_gamepad_look.Turn(stick, false, active_camera->f_fov / g_fov);
-    OnAxisMove(turn.x, turn.y, 1.f, 1.f, false, false);
-}
+    if (intent.is_pressed(ControlIntent::GearUp))
+        TransmissionUp();
+    if (intent.is_pressed(ControlIntent::GearDown))
+        TransmissionDown();
 
-void CCar::OnMouseMove(int dx, int dy)
-{
-    const float scale = (active_camera->f_fov / g_fov) * psMouseSens * psMouseSensScale / 50.f;
-    OnAxisMove(float(dx), float(dy), scale, scale * 3.f / 4.f, false, psMouseInvert.test(1));
+    // The gearbox knows a pedal as up or down, and one is let go of before the other is pressed.
+    const bool forward = intent.throttle > 0.f, back = intent.brake > 0.f;
+    const bool hand_brake = intent.is_held(ControlIntent::Handbrake);
+    if (fwp && !forward)
+        ReleaseForward();
+    if (bkp && !back)
+        ReleaseBack();
+    if (brp && !hand_brake)
+        ReleaseBreaks();
+    if (forward && !fwp)
+        PressForward();
+    if (back && !bkp)
+        PressBack();
+    if (hand_brake && !brp)
+        PressBreaks();
+
+    // An engine started after the pedal was pressed takes the car on.
+    if (b_engine_on && e_state_drive == neutral && !b_breaks && fwp != bkp)
+        fwp ? DriveForward() : DriveBack();
+
+    if (!fsimilar(m_wheel, intent.steer))
+    {
+        m_wheel = intent.steer;
+        const eStateSteer side = e_state_steer;
+        Steer(m_wheel);
+        if (side != e_state_steer && OwnerActor())
+            OwnerActor()->steer_Vehicle(m_wheel);
+    }
 }
 
 bool CCar::bfAssignMovement(CScriptEntityAction* tpEntityAction)
@@ -49,19 +77,26 @@ bool CCar::bfAssignMovement(CScriptEntityAction* tpEntityAction)
     if (tpEntityAction->m_tMovementAction.m_bCompleted)
         return false;
 
-    u32 l_tInput = tpEntityAction->m_tMovementAction.m_tInputKeys;
+    using Keys = CScriptMovementAction;
+    const u32 keys = tpEntityAction->m_tMovementAction.m_tInputKeys;
+    const auto down = [keys](u32 key) { return (keys & key) != 0; };
 
-    vfProcessInputKey(kFWD, !!(l_tInput & CScriptMovementAction::eInputKeyForward));
-    vfProcessInputKey(kBACK, !!(l_tInput & CScriptMovementAction::eInputKeyBack));
-    vfProcessInputKey(kL_STRAFE, !!(l_tInput & CScriptMovementAction::eInputKeyLeft));
-    vfProcessInputKey(kR_STRAFE, !!(l_tInput & CScriptMovementAction::eInputKeyRight));
-    vfProcessInputKey(kACCEL, !!(l_tInput & CScriptMovementAction::eInputKeyShiftUp));
-    vfProcessInputKey(kCROUCH, !!(l_tInput & CScriptMovementAction::eInputKeyShiftDown));
-    vfProcessInputKey(kJUMP, !!(l_tInput & CScriptMovementAction::eInputKeyBreaks));
-    if (!!(l_tInput & CScriptMovementAction::eInputKeyEngineOn))
+    if (down(Keys::eInputKeyEngineOn))
         StartEngine();
-    if (!!(l_tInput & CScriptMovementAction::eInputKeyEngineOff))
+    if (down(Keys::eInputKeyEngineOff))
         StopEngine();
+
+    ControlIntent intent;
+    intent.throttle = down(Keys::eInputKeyForward) ? 1.f : 0.f;
+    intent.brake = down(Keys::eInputKeyBack) ? 1.f : 0.f;
+    intent.steer = float(down(Keys::eInputKeyRight)) - float(down(Keys::eInputKeyLeft));
+    if (down(Keys::eInputKeyShiftUp))
+        intent.pressed |= ControlIntent::GearUp;
+    if (down(Keys::eInputKeyShiftDown))
+        intent.pressed |= ControlIntent::GearDown;
+    if (down(Keys::eInputKeyBreaks))
+        intent.held |= ControlIntent::Handbrake;
+    Operate(intent);
 
     return true;
 }
@@ -123,185 +158,6 @@ bool CCar::bfAssignObject(CScriptEntityAction* tpEntityAction)
     }
 
     return false;
-}
-
-void CCar::vfProcessInputKey(int iCommand, bool bPressed)
-{
-    if (bPressed)
-        OnKeyboardPress(iCommand);
-    else
-        OnKeyboardRelease(iCommand);
-}
-
-void CCar::OnKeyboardPress(int cmd)
-{
-    switch (cmd)
-    {
-    case kCAM_1: OnCameraChange(ectFirst); break;
-    case kCAM_2: OnCameraChange(ectChase); break;
-    case kCAM_3: OnCameraChange(ectFree); break;
-    case kACCEL: TransmissionUp(); break;
-    case kCROUCH: TransmissionDown(); break;
-    case kFWD: PressForward(); break;
-    case kBACK: PressBack(); break;
-    case kR_STRAFE:
-        PressRight();
-        if (OwnerActor())
-            OwnerActor()->steer_Vehicle(1);
-        break;
-    case kL_STRAFE:
-        PressLeft();
-        if (OwnerActor())
-            OwnerActor()->steer_Vehicle(-1);
-        break;
-    case kJUMP: PressBreaks(); break;
-    case kENGINE: [[fallthrough]];
-    case kDETECTOR: SwitchEngine(); break;
-    case kTORCH: m_lights.SwitchHeadLights(); break;
-    case kUSE: break;
-    };
-}
-
-void CCar::OnKeyboardRelease(int cmd)
-{
-    switch (cmd)
-    {
-    case kACCEL: break;
-    case kFWD: ReleaseForward(); break;
-    case kBACK: ReleaseBack(); break;
-    case kL_STRAFE:
-        ReleaseLeft();
-        if (OwnerActor())
-            OwnerActor()->steer_Vehicle(0);
-        break;
-    case kR_STRAFE:
-        ReleaseRight();
-        if (OwnerActor())
-            OwnerActor()->steer_Vehicle(0);
-        break;
-    case kJUMP: ReleaseBreaks(); break;
-    };
-}
-
-void CCar::OnKeyboardHold(int cmd)
-{
-    switch (cmd)
-    {
-    case kCAM_ZOOM_IN:
-    case kCAM_ZOOM_OUT:
-    case kUP:
-    case kDOWN:
-    case kLEFT:
-    case kRIGHT:
-        active_camera->Move(cmd);
-        break;
-    }
-}
-
-void CCar::OnControllerPress(int cmd, const ControllerAxisState& state)
-{
-    switch (cmd)
-    {
-    case kLOOK_AROUND:
-        GamepadTurn(state);
-        break;
-
-    case kMOVE_AROUND:
-    {
-        if (std::abs(state.x) > 0.35f)
-        {
-            Steer(state.x);
-            if (OwnerActor())
-                OwnerActor()->steer_Vehicle(state.x);
-        }
-        if (!fis_zero(state.y))
-        {
-            if (state.y > 0.35f)
-                OnKeyboardPress(kBACK);
-            else if (state.y < -0.35f)
-                OnKeyboardPress(kFWD);
-        }
-        break;
-    }
-
-    default:
-        OnKeyboardPress(cmd);
-        break;
-    }
-}
-
-void CCar::OnControllerRelease(int cmd, const ControllerAxisState& state)
-{
-    switch (cmd)
-    {
-    case kLOOK_AROUND:
-        break;
-
-    case kMOVE_AROUND:
-        Steer(0.0f);
-        if (fwp)
-            OnKeyboardRelease(kFWD);
-        if (bkp)
-            OnKeyboardRelease(kBACK);
-        break;
-
-    default:
-        OnKeyboardRelease(cmd);
-        break;
-    }
-}
-
-void CCar::OnControllerHold(int cmd, const ControllerAxisState& state)
-{
-    switch (cmd)
-    {
-    case kLOOK_AROUND:
-        GamepadTurn(state);
-        break;
-
-    case kMOVE_AROUND:
-    {
-        const float angle = std::abs(state.x) > 0.35f ? state.x : 0.0f;
-
-        Steer(angle);
-        if (OwnerActor())
-            OwnerActor()->steer_Vehicle(angle);
-
-        if (std::abs(state.y) > 0.35f)
-        {
-            if (state.y < 0.f) // forward
-            {
-                if (bkp)
-                    OnKeyboardRelease(kBACK);
-                OnKeyboardPress(kFWD);
-            }
-            else // state.y > 0.f backward
-            {
-                if (fwp)
-                    OnKeyboardRelease(kFWD);
-                OnKeyboardPress(kBACK);
-            }
-        }
-        else
-        {
-            if (fwp)
-                OnKeyboardRelease(kFWD);
-            if (bkp)
-                OnKeyboardRelease(kBACK);
-        }
-        break;
-    }
-
-    default:
-        OnKeyboardPress(cmd);
-        break;
-    }
-}
-
-void CCar::OnControllerAttitudeChange(Fvector change)
-{
-    const Fvector2 turn = GamepadGyroTurn(change, active_camera->f_fov / g_fov);
-    OnAxisMove(turn.x, turn.y, 1.f, 1.f, false, false);
 }
 
 void CCar::Action(u16 id, u32 flags)

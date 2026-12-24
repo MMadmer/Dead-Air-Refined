@@ -1,6 +1,7 @@
 #pragma once
 #include "xrEngine/EngineAPI.h"
 #include "xrEngine/EventAPI.h"
+#include "xrEngine/IRenderable.h"
 #include "xrEngine/pure.h"
 
 extern Flags32 psHUD_Flags;
@@ -25,27 +26,23 @@ extern Flags32 psHUD_Flags;
 #define HUD_CROSSHAIR_DOT (1 << 19)
 
 class IGameObject;
-class IRenderVisual;
 
 class XR_NOVTABLE CCustomHUD
     : public IEventReceiver,
       public CUIResetNotifier
 {
 public:
-    virtual void Render_First(u32 context_id) = 0;
-    virtual void Render_Last(u32 context_id) = 0;
-    // The first-person hands and item as shadow casters. Separate from Render_Last because a
-    // caster must not be marked as HUD geometry: mapHUD belongs to the main pass alone.
-    virtual void Render_Shadow(u32 context_id) = 0;
-
-    // The first-person actor's world shadow. Prepared once per frame on the main thread, then
-    // handed to every shadow map by hand - the hidden actor is not in the spatial database.
-    virtual void Update_Actor_Shadow(bool enabled) = 0;
-    // carried_light: the lamp is one the actor carries (torch, glowstick, lighter, detector)
-    virtual void Render_Actor_Shadow(u32 context_id, const Fvector& source, bool carried_light) = 0;
-    // The same casters for the ray traced sun shadow: the shadow model and the items it carries, with
-    // their world matrices; nothing while there is no first-person shadow.
-    virtual void Actor_Shadow_Casters(xr_vector<std::pair<IRenderVisual*, Fmatrix>>& out) { out.clear(); }
+    // What the scene has of the first person: the viewer is not in the spatial database, and the views take these by hand.
+    // Told once a frame, on the main thread, before any view is walked.
+    virtual void Tell_Scene(bool actor_shadow) = 0;
+    // The body under his own eyes, and the hands with what they hold.
+    virtual std::span<const ScenePart> Body_Parts() const = 0;
+    virtual std::span<const ScenePart> Hands_Parts() const = 0;
+    // The casters of his shadow in the world: the model first, then what it carries.
+    virtual std::span<const ScenePart> Actor_Shadow_Parts() const = 0;
+    // Those that cast in the light standing at `source`. carried_light: the lamp is one he carries (torch, glowstick,
+    // lighter, detector).
+    virtual std::span<const ScenePart> Actor_Shadow_Parts(const Fvector& source, bool carried_light) const = 0;
 
     virtual void OnFrame() = 0;
     virtual void Load() = 0;

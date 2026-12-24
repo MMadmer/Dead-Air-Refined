@@ -492,9 +492,7 @@ void CAI_Stalker::Die(IGameObject* who)
                 weapon->m_ammoTypes.end())
                 continue;
 
-            NET_Packet packet;
-            u_EventGen(packet, GE_DESTROY, (*I)->object().ID());
-            u_EventSend(packet);
+            Level().Post({ GE_DESTROY, (*I)->object().ID() });
         }
     }
 }

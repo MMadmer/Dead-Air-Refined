@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Frame parity for the stand's lossless shots (PLAN.md 0.6, vrs.md 9.3).
+"""Frame parity for the stand's lossless shots (docs/dead-air/render-features/vrs.md, section 9.3).
 
 Two or more reference frames of one configuration (ref_a, ref_b, --ref ...) give the noise floor:
 whatever differs between any two of them (NPCs, particles, water, the HUD's idle motion) is motion,

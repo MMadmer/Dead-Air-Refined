@@ -170,10 +170,9 @@ public:
         return m_shown > 0.5f && spatial.sphere.P.distance_to_sqr(Device.vCameraPosition) < _sqr(shadow_distance);
     }
     bool renderable_ShadowReceive() override { return true; }
-    void renderable_Render(u32 context_id, IRenderable* root) override
+    void renderable_Parts(SceneParts& parts) override
     {
-        if (root || renderable_ShadowGenerate())
-            GEnv.Render->add_Visual(context_id, root, renderable.visual, renderable.xform);
+        parts.add(*this, renderable.visual, renderable.xform, renderable_ShadowGenerate() ? 0 : ScenePart::Unshadowed);
     }
 
     bool fading() const { return Device.fTimeGlobal >= gone_at - fade_time; }

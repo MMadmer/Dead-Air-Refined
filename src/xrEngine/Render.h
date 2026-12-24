@@ -137,9 +137,8 @@ public:
 
     struct RenderStatistics
     {
-        CStatTimer Culling; // portal traversal, frustum culling, entities "renderable_Render"
+        CStatTimer Culling; // portal traversal, frustum culling, the objects telling what they show
         CStatTimer Primitives; // actual primitive rendering
-        CStatTimer Wait; // ...waiting something back (queries results, etc.)
         CStatTimer WaitS; // ...frame-limit sync
         CStatTimer RenderTargets; // ...render-targets
         CStatTimer DetailVisibility; // ...details visibility detection
@@ -156,14 +155,13 @@ public:
         CStatTimer Projectors; // ...projectors building
         CStatTimer ShadowsCalc; // ...shadows building
         CStatTimer ShadowsRender; // ...shadows render
-        u32 OcclusionQueries;
-        u32 OcclusionCulled;
+        u32 LampsTested; // against the depth of the frames before
+        u32 LampsHidden;
 
         void FrameStart()
         {
             Culling.FrameStart();
             Primitives.FrameStart();
-            Wait.FrameStart();
             WaitS.FrameStart();
             RenderTargets.FrameStart();
             DetailVisibility.FrameStart();
@@ -180,15 +178,14 @@ public:
             Projectors.FrameStart();
             ShadowsCalc.FrameStart();
             ShadowsRender.FrameStart();
-            OcclusionQueries = 0;
-            OcclusionCulled = 0;
+            LampsTested = 0;
+            LampsHidden = 0;
         }
 
         void FrameEnd()
         {
             Culling.FrameEnd();
             Primitives.FrameEnd();
-            Wait.FrameEnd();
             WaitS.FrameEnd();
             RenderTargets.FrameEnd();
             DetailVisibility.FrameEnd();
@@ -239,7 +236,6 @@ public:
     virtual xrImTextureData GetImGuiTextureId(pcstr texture_name) = 0;
 
     // Main
-    virtual void add_Visual(u32 context_id, IRenderable* root, IRenderVisual* V, Fmatrix& m) = 0; // add visual leaf (no culling performed at all)
     virtual void add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V) = 0;
     // Prefer this function when possible
     virtual void add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float s, CDB::TRI* T, Fvector* V) = 0;
@@ -266,9 +262,6 @@ public:
     virtual size_t models_GetMemoryUsage() = 0;
 
     // Occlusion culling
-    virtual bool occ_visible(vis_data& V) = 0;
-    virtual bool occ_visible(Fbox& B) = 0;
-    virtual bool occ_visible(sPoly& P) = 0;
 
     // Main
     virtual void Calculate() = 0;

@@ -9,7 +9,6 @@
 #include "xrEngine/xr_ioc_cmd.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
-#include "r__pixel_calculator.h"
 
 #include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 
@@ -745,7 +744,7 @@ float ps_r2_ssaLOD_B = 48.f;
 
 Flags32 ps_r2_ls_flags = {R2FLAG_SUN
     //| R2FLAG_SUN_IGNORE_PORTALS
-    | R2FLAG_EXP_DONT_TEST_UNSHADOWED | R2FLAG_USE_NVSTENCIL | R2FLAG_EXP_SPLIT_SCENE | R2FLAG_EXP_MT_CALC |
+    | R2FLAG_USE_NVSTENCIL | R2FLAG_EXP_SPLIT_SCENE | R2FLAG_EXP_MT_CALC |
     R3FLAG_DYN_WET_SURF | R3FLAG_VOLUMETRIC_SMOKE
     | R3FLAG_GBUFFER_OPT | R2FLAG_DETAIL_BUMP | R2FLAG_DOF | R2FLAG_SOFT_PARTICLES | R2FLAG_SOFT_WATER |
     R2FLAG_STEEP_PARALLAX | R2FLAG_SUN_FOCUS | R2FLAG_SUN_TSM | R2FLAG_TONEMAP | R2FLAG_VOLUMETRIC_LIGHTS};
@@ -1865,17 +1864,6 @@ public:
     }
 };
 
-class CCC_BuildSSA : public IConsole_Command
-{
-public:
-    CCC_BuildSSA(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
-    void Execute(LPCSTR /*args*/) override
-    {
-        r_pixel_calculator c;
-        c.run();
-    }
-};
-
 class CCC_DofFar : public CCC_Float
 {
 public:
@@ -2026,7 +2014,6 @@ void xrRender_initconsole()
     CMD1(CCC_VideoCapture, "r__capture");
 
 #ifdef DEBUG
-    CMD1(CCC_BuildSSA, "build_ssa");
     CMD4(CCC_Integer, "r__lsleep_frames", &ps_r__LightSleepFrames, 4, 30);
     CMD4(CCC_Float, "r__ssa_glod_start", &ps_r__GLOD_ssa_start, 128, 512);
     CMD4(CCC_Float, "r__ssa_glod_end", &ps_r__GLOD_ssa_end, 16, 96);

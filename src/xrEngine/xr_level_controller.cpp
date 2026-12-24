@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "xr_level_controller.h"
+#include "ActionMap.h"
 #include "xr_input.h"
 
 #include "StringTable/StringTable.h"
@@ -10,7 +11,8 @@
 
 constexpr size_t bindings_count = kLASTACTION;
 
-key_binding g_key_bindings[bindings_count];
+static key_binding g_key_bindings[bindings_count];
+static ActionMap g_action_map; // of the bindings above: whoever changes one builds it again
 
 struct action_binding_desc
 {
@@ -129,8 +131,8 @@ game_action actions[] =
     { "pda_tab5",               kPDA_TAB5 },
     { "pda_tab6",               kPDA_TAB6 },
 
-    { "look_around",            kLOOK_AROUND }, // gamepad
-    { "move_around",            kMOVE_AROUND }, // gamepad
+    { "look_around",            kLOOK_AROUND, EKeyContext::Undefined, false, EActionKind::Stick }, // gamepad
+    { "move_around",            kMOVE_AROUND, EKeyContext::Undefined, false, EActionKind::Stick }, // gamepad
     { "crouch_toggle",          kCROUCH_TOGGLE },
     { "turn_engine",            kENGINE },
     { "cam_4",                  kCAM_4 },
@@ -158,13 +160,13 @@ game_action actions[] =
 
     // Contextual actions:
     // UI
-    { "ui_move",                kUI_MOVE, EKeyContext::UI },
+    { "ui_move",                kUI_MOVE, EKeyContext::UI, false, EActionKind::Stick },
     { "ui_move_left",           kUI_MOVE_LEFT, EKeyContext::UI },
     { "ui_move_right",          kUI_MOVE_RIGHT, EKeyContext::UI },
     { "ui_move_up",             kUI_MOVE_UP, EKeyContext::UI },
     { "ui_move_down",           kUI_MOVE_DOWN, EKeyContext::UI },
 
-    { "ui_move_secondary",      kUI_MOVE_SECONDARY, EKeyContext::UI },
+    { "ui_move_secondary",      kUI_MOVE_SECONDARY, EKeyContext::UI, false, EActionKind::Stick },
 
     { "ui_click_1",             kUI_CLICK_1, EKeyContext::UI },
     { "ui_click_2",             kUI_CLICK_2, EKeyContext::UI },
@@ -189,7 +191,7 @@ game_action actions[] =
     { "ui_button_0",            kUI_BUTTON_0, EKeyContext::UI },
 
     // PDA:
-    { "pda_map_move",           kPDA_MAP_MOVE, EKeyContext::PDA },
+    { "pda_map_move",           kPDA_MAP_MOVE, EKeyContext::PDA, false, EActionKind::Stick },
     { "pda_map_move_left",      kPDA_MAP_MOVE_LEFT, EKeyContext::PDA },
     { "pda_map_move_right",     kPDA_MAP_MOVE_RIGHT, EKeyContext::PDA },
     { "pda_map_move_up",        kPDA_MAP_MOVE_UP, EKeyContext::PDA },
@@ -206,7 +208,7 @@ game_action actions[] =
 
     // Talk:
     { "talk_switch_to_trade",   kTALK_SWITCH_TO_TRADE, EKeyContext::Talk },
-    { "talk_log_scroll",        kTALK_LOG_SCROLL, EKeyContext::Talk },
+    { "talk_log_scroll",        kTALK_LOG_SCROLL, EKeyContext::Talk, false, EActionKind::Stick },
     { "talk_log_scroll_up",     kTALK_LOG_SCROLL_UP, EKeyContext::Talk },
     { "talk_log_scroll_down",   kTALK_LOG_SCROLL_DOWN, EKeyContext::Talk },
 
@@ -222,6 +224,14 @@ game_action actions[] =
     { "aim_firemode",           kAIM_FIREMODE, EKeyContext::Aim },
     { "aim_wpn_func",           kAIM_WPN_FUNC, EKeyContext::Aim },
     { "aim_wpn_next",           kAIM_WPN_NEXT, EKeyContext::Aim },
+
+    // Driving:
+    { "vehicle_throttle",       kVEHICLE_THROTTLE, EKeyContext::Vehicle },
+    { "vehicle_brake",          kVEHICLE_BRAKE, EKeyContext::Vehicle },
+    { "vehicle_gear_up",        kVEHICLE_GEAR_UP, EKeyContext::Vehicle },
+    { "vehicle_gear_down",      kVEHICLE_GEAR_DOWN, EKeyContext::Vehicle },
+    { "vehicle_engine",         kVEHICLE_ENGINE, EKeyContext::Vehicle },
+    { "vehicle_camera",         kVEHICLE_CAMERA, EKeyContext::Vehicle },
 
     { nullptr,                  kLASTACTION }
 };
@@ -701,36 +711,28 @@ game_action* ActionNameToPtr(pcstr name, [[maybe_unused]] bool silent /*= false*
 
 bool IsBinded(EGameActions action_id, int dik, EKeyContext context /*= EKeyContext::Undefined*/)
 {
-    if (action_id >= kNOTBINDED)
+    if (action_id >= kLASTACTION || g_key_bindings[action_id].m_action->key_context != context)
         return false;
 
-    key_binding* binding = &g_key_bindings[action_id];
-    for (u8 i = 0; i < bindtypes_count; ++i)
-    {
-        if (binding->m_keyboard[i] && binding->m_keyboard[i]->dik == dik)
-            if (binding->m_action->key_context == context)
-                return true;
-    }
-    return false;
+    return std::ranges::any_of(g_key_bindings[action_id].m_keyboard,
+        [dik](const keyboard_key* key) { return key && key->dik == dik; });
+}
+
+keyboard_key* GetActionKey(EGameActions action_id, int idx)
+{
+    if (action_id >= kLASTACTION || idx < 0 || idx >= bindtypes_count)
+        return nullptr;
+    return g_key_bindings[action_id].m_keyboard[idx];
 }
 
 int GetActionDik(EGameActions action_id, int idx)
 {
-    if (action_id >= kNOTBINDED)
-        return SDL_SCANCODE_UNKNOWN;
-
-    key_binding* binding = &g_key_bindings[action_id];
-
-    if (idx == -1)
+    for (int i = idx == -1 ? 0 : idx; i < bindtypes_count; ++i)
     {
-        for (u8 i = 0; i < bindtypes_count; ++i)
-            if (binding->m_keyboard[i])
-                return binding->m_keyboard[i]->dik;
-    }
-    else
-    {
-        if (binding->m_keyboard[idx])
-            return binding->m_keyboard[idx]->dik;
+        if (const keyboard_key* key = GetActionKey(action_id, i))
+            return key->dik;
+        if (idx != -1)
+            break;
     }
     return SDL_SCANCODE_UNKNOWN;
 }
@@ -791,29 +793,9 @@ bool CanShareKey(const game_action& a, const game_action& b)
     return a.retired || b.retired || a.key_context != b.key_context;
 }
 
-bool IsContextMatching(EKeyContext c1, EKeyContext c2)
-{
-    return c1 == c2 || (c1 == EKeyContext::Undefined && c2 == EKeyContext::Undefined);
-}
-
 EGameActions GetBindedAction(int dik, EKeyContext context /*= EKeyContext::Undefined*/)
 {
-    for (int idx = 0; idx < static_cast<int>(bindings_count); ++idx)
-    {
-        key_binding* binding = &g_key_bindings[idx];
-
-        if (binding->m_action->retired)
-            continue;
-
-        const bool isContextMatching = IsContextMatching(binding->m_action->key_context, context);
-        if (!isContextMatching)
-            continue;
-
-        for (u8 i = 0; i < bindtypes_count; ++i)
-            if (binding->m_keyboard[i] && binding->m_keyboard[i]->dik == dik)
-                return binding->m_action->id;
-    }
-    return kNOTBINDED;
+    return g_action_map.Of(dik, context);
 }
 
 pcstr GetActionBinding(EGameActions action)
@@ -846,6 +828,11 @@ EGameActions PlainAction(EGameActions action)
     case kAIM_FIREMODE: return kWPN_FIREMODE_NEXT;
     case kAIM_WPN_FUNC: return kWPN_FUNC;
     case kAIM_WPN_NEXT: return kWPN_NEXT;
+    case kVEHICLE_THROTTLE: return kFWD;
+    case kVEHICLE_BRAKE: return kBACK;
+    case kVEHICLE_GEAR_UP: return kACCEL;
+    case kVEHICLE_GEAR_DOWN: return kCROUCH;
+    case kVEHICLE_ENGINE: return kENGINE;
     default: return action;
     }
 }
@@ -967,6 +954,7 @@ public:
         {
             currBinding->m_keyboard[m_workIdx] = nullptr;
             TranslateBinding(*currBinding, g_action_bindings[actionId]);
+            g_action_map.Build(g_key_bindings);
             return;
         }
 
@@ -994,6 +982,7 @@ public:
         }
 
         TranslateBinding(g_key_bindings[actionId], g_action_bindings[actionId]);
+        g_action_map.Build(g_key_bindings);
     }
 
     void Save(IWriter* f) override
@@ -1021,10 +1010,12 @@ public:
 
     void Execute(LPCSTR args) override
     {
-        int actionId = ActionNameToId(args);
-        key_binding* binding = &g_key_bindings[actionId];
-        binding->m_keyboard[m_workIdx] = nullptr;
-        TranslateBinding(g_key_bindings[actionId], g_action_bindings[actionId]);
+        const EGameActions action = ActionNameToId(args);
+        if (action == kNOTBINDED)
+            return;
+        g_key_bindings[action].m_keyboard[m_workIdx] = nullptr;
+        TranslateBinding(g_key_bindings[action], g_action_bindings[action]);
+        g_action_map.Build(g_key_bindings);
     }
 };
 
@@ -1060,6 +1051,7 @@ public:
 
             TranslateBinding(g_key_bindings[idx], g_action_bindings[idx]);
         }
+        g_action_map.Build(g_key_bindings);
         g_consoleBindCmds.clear();
     }
 };
@@ -1112,6 +1104,14 @@ class CCC_DefControls : public CCC_UnBindAll
         { kQUICK_USE_2,             { SDL_SCANCODE_F2,      SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_DPAD_LEFT } },
         { kQUICK_USE_3,             { SDL_SCANCODE_F3,      SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_DPAD_RIGHT } },
         { kQUICK_USE_4,             { SDL_SCANCODE_F4,      SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_DPAD_DOWN } },
+
+        // While driving:
+        { kVEHICLE_THROTTLE,        { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_AXIS_TRIGGER_RIGHT } },
+        { kVEHICLE_BRAKE,           { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_AXIS_TRIGGER_LEFT } },
+        { kVEHICLE_GEAR_UP,         { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_DPAD_UP } },
+        { kVEHICLE_GEAR_DOWN,       { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_DPAD_DOWN } },
+        { kVEHICLE_ENGINE,          { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_X } },
+        { kVEHICLE_CAMERA,          { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_B } },
 
         // Contextual actions:
         // UI
@@ -1192,6 +1192,7 @@ public:
 
             TranslateBinding(binding, g_action_bindings[action]);
         }
+        g_action_map.Build(g_key_bindings);
 
         string_path cfg, cmd;
         FS.update_path(cfg, "$game_config$", "default_controls.ltx");
@@ -1239,8 +1240,8 @@ public:
         _GetItems(args, 0, cnt - 1, consoleCmd, ' ');
         _GetItem(args, cnt - 1, key, ' ');
 
-        int dik = KeynameToDik(key);
-        g_consoleBindCmds.bind(dik, consoleCmd);
+        if (const int dik = KeynameToDik(key))
+            g_consoleBindCmds.bind(dik, consoleCmd);
     }
 
     void Save(IWriter* f) override { g_consoleBindCmds.save(f); }
