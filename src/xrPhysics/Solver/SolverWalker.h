@@ -40,7 +40,10 @@ public:
     };
     // One step. True when it climbed: the way then goes on as if nothing stood in it.
     bool walk(const Way& way);
-    // What it stands among after the last step, what lets it through too. The first side is the walker.
+    // For one that has not come here by a step: it stays, and meets the free bodies too, of which the world tells in its
+    // own step alone.
+    void look();
+    // What it stands among since it last went or looked, what lets it through too. The first side is the walker.
     std::span<const Touch> touches() const;
 
     // The nearest thing that would hold a ball on its way, of those the walker is held by.

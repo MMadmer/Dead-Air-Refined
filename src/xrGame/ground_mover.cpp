@@ -10,6 +10,8 @@
 
 #include "xrPhysics/IColisiondamageInfo.h"
 
+#include <utility>
+
 #ifdef DEBUG
 #include "PHDebug.h"
 
@@ -20,15 +22,17 @@
 
 void CGroundMover::take_collision_hit()
 {
-    if (m_object.g_Alive() && !fsimilar(0.f, m_control.gcontact_HealthLost))
+    // A blow hurts once, however long the body then stays out of the physics.
+    const float lost = std::exchange(m_control.gcontact_HealthLost, 0.f);
+    if (m_object.g_Alive() && !fsimilar(0.f, lost))
     {
         const ICollisionDamageInfo* di = m_control.CollisionDamageInfo();
         VERIFY(di);
         Fvector dir;
         di->HitDir(dir);
 
-        SHit HDS = SHit(m_control.gcontact_HealthLost, dir, di->DamageInitiator(), m_control.ContactBone(), di->HitPos(),
-            0.f, di->HitType(), 0.0f, false);
+        SHit HDS = SHit(lost, dir, di->DamageInitiator(), m_control.ContactBone(), di->HitPos(), 0.f, di->HitType(),
+            0.0f, false);
         m_object.TakeHit(HDS);
     }
 }

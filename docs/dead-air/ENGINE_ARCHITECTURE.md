@@ -833,14 +833,19 @@ the up of that frame, and no component y is read.
   of a step it does not go through the level by.
 - **A step** goes in three parts. In `Tune` it reads what it stands at, what bears it, what its owner wants of it, and makes
   a force of that; in `Go` the force, its weight and its contacts make its velocity; the bodies move; in `Arrive` it goes
-  its way, and finds what it stands at now. A character that no longer goes anywhere rests, and wakes by a will, a push
-  or a change of what it stands on.
+  its way, and finds what it stands at now. A character that no longer goes anywhere rests, and wakes by a will, a push,
+  a blow or a change of what it stands on. One that stands at free bodies rests as one of them: the solver lets them all
+  sleep in the same step, or none.
+- **Free bodies it meets** are told to it by the solver in its part of the step (`Meet`), whether it goes, rests or is
+  led; they are ground, wall and blow to it like anything else. The solver holds the two apart, and the friction between
+  them is the character's. One of four times its mass or more bears it: it goes along with that.
 - **Whether it holds on** to walls and ceilings is the word of its locomotion: a `MotionTarget` with `Locomotion::Surface`
   says so (`CPHMovementControl::SetLocomotion`). Then its up is that of the surface: it turns onto a wall that stands in
   its way, round an edge and along a ceiling, about the middle of its foot, and its weight presses it to where it goes. What
   has had nothing to hold on to for 0.2 s falls, and falls on its feet.
 - **Led from place to place** by its path it does not go by steps at all (`TryPosition`): the bodies in the way are asked,
-  the level is the path's care, and its up is the path's.
+  the level is the path's care, and its up is the path's. The place is refused, and it goes by the steps, while a blow
+  waits for its owner to ask about it and while a free body touches it.
 - **A change of its box** - crouching, standing up - is a question (`TryBox`): the new box is taken where it stands or a
   little aside, or not at all. Things that take a shape of their own for the first time ask in the same way
   (`IActivationShape.h`).

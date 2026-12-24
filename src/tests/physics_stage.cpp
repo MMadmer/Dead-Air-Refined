@@ -352,6 +352,18 @@ void Walker::ask(const Fvector& velocity, bool jump)
     character->Reinit();
 }
 
+bool Walker::lead(const Fvector& velocity)
+{
+    character->SetVelocity(velocity);
+    if (place(Fvector().mad(position(), velocity, frame_time)))
+    {
+        m_contact_speed = 0.f;
+        return true;
+    }
+    ask(velocity);
+    return false;
+}
+
 Fvector Walker::position() const
 {
     Fvector p;

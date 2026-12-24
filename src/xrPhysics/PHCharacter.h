@@ -79,7 +79,8 @@ public:
     void GetFootCenter(Fvector& vpos) const { vpos = m_center; }
     void DeathPosition(Fvector& deathPos) const;
     // Goes straight there at once, if no body is in the way; as far as it gets otherwise. What leads a character so has
-    // its own ideas of the level, and the level is not asked.
+    // its own ideas of the level, and the level is not asked. One that has been struck or that touches a free body
+    // goes by the steps of the world, until its owner has asked about the blow and it stands free.
     bool TryPosition(const Fvector& pos);
     // Where it would get by a way; it stays where it is.
     Fvector FreeWay(const Fvector& way);
@@ -153,7 +154,7 @@ public:
     // A step of the world: its will and what holds it, before the bodies move; its way, once they have.
     void Tune();
     void Go();
-    void Meet(const Solver::Touch& touch); // in the solver's part of the step
+    void Meet(const Solver::Touch& touch); // in the solver's part of the step; one that rests or is led too
     void Arrive();
 
     // Of an active character: the box the character is in.
@@ -293,6 +294,7 @@ private:
     bool m_active{};
     bool m_falls{true};
     bool m_look{}; // it does not know what it stands at
+    bool m_may_sleep{}; // with the free bodies it stands at, once the solver finds them all at rest
 
     // Control.
     Fvector m_acceleration{};

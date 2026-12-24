@@ -238,6 +238,9 @@ public:
     // A frame of a stalker who follows its path without the solver: the character is put to a place and pushed out of what
     // is there. False when the place could not be taken.
     bool place(const Fvector& at) { return character->TryPosition(at); }
+    // A frame of one who is led along its path with somebody near: from place to place, and by the steps of the world
+    // where the place is refused. False then.
+    bool lead(const Fvector& velocity);
 
     Body body;
     CPHCharacter* character;

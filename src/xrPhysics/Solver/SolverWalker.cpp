@@ -274,6 +274,16 @@ bool Walker::walk(const Way& way)
     return climbed;
 }
 
+void Walker::look()
+{
+    Inside& in = *m_inside;
+    in.character.SetLinearVelocity(JPH::Vec3::sZero());
+    in.ask(true, [&](const auto& tree, const auto& layers, const auto& others, const auto& ground) {
+        in.character.RefreshContacts(tree, layers, others, ground, in.world.scratch);
+    });
+    in.tell(JPH::Vec3::sZero());
+}
+
 std::span<const Touch> Walker::touches() const { return m_inside->touches; }
 
 bool Walker::feel(const Fvector& from, const Fvector& way, float radius, Touch& met) const

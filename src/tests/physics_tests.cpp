@@ -1721,6 +1721,195 @@ TEST(physics, actor_finds_a_ladder)
 }
 
 //
+// What is free to move under a character or on its way
+//
+static pcstr name_of(Walker::Kind kind) { return kind == Walker::actor ? "actor" : "creature"; }
+
+// Nobody asks it to go anywhere. The seconds until it is at rest, or `limit`.
+static float comes_to_rest(Stage& stage, Walker& walker, float limit)
+{
+    float seconds = 0.f;
+    for (; seconds < limit && walker.character->IsEnabled(); seconds += frame_time)
+    {
+        walker.ask({});
+        stage.frame();
+    }
+    return seconds;
+}
+
+// A light box and one that bears him, as a floor: he stands, walks, stops and jumps on it.
+TEST(physics, stands_on_a_free_body)
+{
+    for (const Walker::Kind kind : {Walker::actor, Walker::ai})
+    {
+        for (const float mass : {30.f, 500.f})
+        {
+            const std::string scene = named((std::string(name_of(kind)) + "_on_a_box").c_str(), mass);
+            Stage stage(scene.c_str(), plain());
+            Body box;
+            one_box(box, vec(1.5f, 0.25f, 1.5f), mass);
+            box.build(vec(0.f, 0.25f, 0.f));
+            stage.run(1.f);
+            constexpr float top = 0.5f;
+            Walker walker(kind, vec(0.f, top, -0.5f));
+            stage.watch(*box.shell);
+            stage.watch(walker);
+            const auto on_top = [&] { return walker.on_ground() && _abs(walker.position().y - top) < 0.03f; };
+
+            const float slept_after = comes_to_rest(stage, walker, 5.f);
+            stage.run(0.1f);
+            CHECK(slept_after < 5.f && !walker.character->IsEnabled() && !box.shell->isEnabled(),
+                "%s: awake after %.1f s", scene.c_str(), slept_after);
+            CHECK(on_top() && walker.character->LastMaterialIDX() == mWoodBox, "%s: at %.3f, on %u", scene.c_str(),
+                walker.position().y, walker.character->LastMaterialIDX());
+            CHECK(flat_distance(walker.position(), vec(0.f, 0.f, -0.5f)) < 0.05f, "%s", scene.c_str());
+
+            bool kept = true;
+            for (int i = 0; i < 40; ++i)
+            {
+                walker.ask(vec(0.f, 0.f, 1.2f));
+                stage.frame();
+                kept = kept && on_top();
+            }
+            CHECK(kept, "%s: it lost the box as it walked", scene.c_str());
+            const float speed = walker.velocity().z;
+            stage.value("walks_at", speed, 0.05f);
+            const Fvector from = walker.position();
+            comes_to_rest(stage, walker, 5.f);
+            CHECK(!walker.character->IsEnabled() && on_top(), "%s: it did not stop", scene.c_str());
+            stage.value("stops_in", flat_distance(walker.position(), from), 0.1f);
+            stage.value("box_moved", flat_distance(box.position(), {}), 0.1f);
+
+            // A creature takes the velocity of its jump.
+            walker.ask(kind == Walker::actor ? Fvector{} : vec(0.f, 4.f, 0.f), true);
+            float highest = 0.f;
+            for (int i = 0; i < 60; ++i)
+            {
+                stage.frame();
+                walker.ask({});
+                highest = _max(highest, walker.position().y - top);
+            }
+            CHECK(highest > 0.6f, "%s: it jumped %.2f m", scene.c_str(), highest);
+            stage.value("jumped", highest, 0.03f);
+            comes_to_rest(stage, walker, 8.f);
+            CHECK(!walker.character->IsEnabled() && on_top(), "%s: it did not land", scene.c_str());
+        }
+    }
+}
+
+// It moves by itself all the while, and takes along who stands on it.
+TEST(physics, stands_on_a_free_body_that_moves)
+{
+    for (const Walker::Kind kind : {Walker::actor, Walker::ai})
+    {
+        for (const float mass : {30.f, 500.f})
+        {
+            const std::string scene = named((std::string(name_of(kind)) + "_borne_by").c_str(), mass);
+            Stage stage(scene.c_str(), plain());
+            Body box;
+            one_box(box, vec(1.5f, 0.25f, 1.5f), mass, mCarBody); // it slides well
+            box.build(vec(0.f, 0.25f, 0.f));
+            stage.run(1.f);
+            Walker walker(kind, vec(0.f, 0.5f, 0.f));
+            stage.watch(*box.shell);
+            stage.watch(walker);
+            bool kept = true;
+            for (int i = 0; i < 180; ++i)
+            {
+                box.throw_at(vec(0.f, 0.f, 1.f));
+                walker.ask({});
+                stage.frame();
+                kept = kept && walker.on_ground();
+            }
+            const float went = box.position().z, behind = flat_distance(walker.position(), box.position());
+            CHECK(went > 2.f && behind < 0.5f && kept, "%s: it went %.2f m, he is %.2f m behind", scene.c_str(), went,
+                behind);
+            stage.value("box_went", went, 0.2f);
+            stage.value("left_behind", behind, 0.1f);
+        }
+    }
+}
+
+// The same blow finds the same body, whether it walks, stands or is led along its path.
+TEST(physics, thrown_box_strikes)
+{
+    enum class Does
+    {
+        walks,
+        stands,
+        is_led
+    };
+    struct Case
+    {
+        pcstr name;
+        Walker::Kind kind;
+        Does does;
+    };
+    float speed = 0.f, pushed = 0.f; // of the one that walks
+    for (const Case& one : {Case{"strikes_walking_actor", Walker::actor, Does::walks},
+             Case{"strikes_standing_actor", Walker::actor, Does::stands},
+             Case{"strikes_walking_creature", Walker::ai, Does::walks},
+             Case{"strikes_standing_creature", Walker::ai, Does::stands},
+             Case{"strikes_led_creature", Walker::ai, Does::is_led}})
+    {
+        Stage stage(one.name, plain());
+        Walker walker(one.kind, {});
+        stage.watch(walker);
+        const Fvector way = one.does == Does::stands ? Fvector{} : vec(1.2f, 0.f, 0.f);
+        u32 refused = 0;
+        const auto goes = [&] {
+            if (one.does == Does::is_led)
+                refused += !walker.lead(way);
+            else
+                walker.ask(way);
+        };
+        for (int i = 0; i < 180; ++i)
+        {
+            goes();
+            stage.frame();
+        }
+        if (one.does != Does::walks)
+            CHECK(!walker.character->IsEnabled(), "%s: it does not rest", one.name);
+
+        constexpr float flies = 0.15f; // s, until it is there
+        Body box;
+        one_box(box, vec(0.2f, 0.2f, 0.2f), 20.f);
+        box.build(Fvector().mad(walker.position(), way, flies).add(vec(0.f, 1.2f, 2.f)));
+        stage.watch(*box.shell);
+        box.throw_at(vec(0.f, 0.f, -10.f));
+        refused = 0;
+        u32 blows = 0;
+        float hardest = 0.f, fastest = 0.f;
+        for (int i = 0; i < 60; ++i)
+        {
+            goes();
+            hardest = _max(hardest, walker.contact_speed());
+            blows += walker.contact_speed() > 1.f;
+            stage.frame();
+            fastest = _max(fastest, -walker.velocity().z);
+        }
+        CHECK(blows > 0 && blows < 4, "%s: struck %u times", one.name, blows);
+        stage.value("contact_speed", hardest, _max(0.05f, hardest * 0.05f));
+        stage.value("pushed_at", fastest, _max(0.05f, fastest * 0.1f));
+        if (one.does == Does::walks)
+        {
+            speed = hardest;
+            pushed = fastest;
+            CHECK(speed > 1.f && pushed > 0.2f, "%s: %.2f m/s, pushed at %.2f", one.name, speed, pushed);
+        }
+        CHECK_NEAR(hardest, speed, 0.15f * speed, "%s", one.name);
+        // One that goes by its own will is held to the speed of its walk; the others keep what the box gave them.
+        CHECK(fastest > 0.9f * pushed, "%s: pushed at %.2f, not %.2f", one.name, fastest, pushed);
+        // It is led on once it has told of the blow and stands free.
+        if (one.does == Does::is_led)
+        {
+            CHECK(refused > 0 && refused < 60, "refused %u times", refused);
+            CHECK(walker.lead(way));
+        }
+    }
+}
+
+//
 // Stalkers
 //
 TEST(physics, stalker_walks_by_places)
