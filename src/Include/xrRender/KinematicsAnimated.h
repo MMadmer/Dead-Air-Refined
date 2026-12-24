@@ -60,9 +60,10 @@ public:
         u16 partition, MotionID motion, BOOL bMixIn, PlayCallback Callback, void* CallbackParam, u8 channel = 0) = 0;
     virtual void LL_CloseCycle(u16 partition, u8 mask_channel = (1 << 0)) = 0;
     virtual void LL_SetChannelFactor(u16 channel, float factor) = 0;
-    // The global minimum blend time (animation_blend_min_time) smooths world rigs; a first-person
-    // rig is authored with its own timing (a shot cycle snaps in) and opts out through this.
-    virtual void LL_SetBlendMinTimeEnabled(bool enabled) = 0;
+    // The cycles give way to one another as long as their file says and both go on meanwhile: so it is with the hands of
+    // the player, whose cycles are timed by it (a shot snaps in). Everywhere else the least time of the settings holds
+    // (animation_blend_min_time), and what was shown goes on by itself for a moment while the next cycle comes in.
+    virtual void LL_KeepAuthoredBlends() = 0;
 
     // Main functionality
     virtual void UpdateTracks() = 0; // the motions come to the moment of this frame

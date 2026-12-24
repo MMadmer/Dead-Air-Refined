@@ -314,6 +314,14 @@ reference to it is null. A `CBlend*` lives within one function, or for the time 
 first all come to the moment of the frame, then the game hears of what ended, in the order the motions began, on its own
 thread and never while poses are read. Whoever hears of it may start and stop motions at once.
 
+**A cycle of a creature comes in over what is shown, not over the cycles before it** (`src/xrCore/Animation/CarriedPose.h`).
+As it begins, the pose of its part and the speed of every joint are taken down, and nothing reads the old cycles any more.
+The joints go on the way they went and come to rest within a few tenths of a second, while the pose gives way to the cycle
+in the time the files and `[animation_blend]` give. When that is interrupted, the pose shown then is taken down again: a
+part is one pose and one cycle, however often it changes its mind. The old cycles are kept with their clocks until they
+would have faded away, for those who wait for it. The hands of the player are the exception (`LL_KeepAuthoredBlends`):
+their cycles are made to go on together.
+
 **A limb reaches for a place, whoever it belongs to** (`limbs`, `src/xrCore/Animation/Limbs.h`): two bones and a foot,
 solved in closed form, along whatever the body calls up. A creature stands by as many of them as its model names, on a
 floor, a slope or a wall. What lies under the feet is asked with the first pose of a frame, by whoever makes it - in a

@@ -5,6 +5,7 @@
 #include "Layers/Vulkan/Module/stdafx.h"
 
 #include "Layers/Vulkan/Render/SkeletonAnimated.h"
+#include "xrCore/Animation/AnimationBlendSettings.hpp"
 #include "xrCore/Animation/PosePhase.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "xrCore/FMesh.hpp"
@@ -208,7 +209,22 @@ void near_golden(const char* name, const std::string& text, double tolerance)
 } // namespace
 
 // Every pose here is what the released engine shows: one motion alone, two motions while one gives way to the other, and
-// a motion with an effect over it.
+// a motion with an effect over it. Two cycles go on together as those of the hands do, at the rates of the world.
+void play_together(Skeleton& model, const MotionID id, const BOOL mix)
+{
+    CMotionDef& motion = *model.LL_GetMotionDef(id);
+    float least = AnimationBlend::g_min_time;
+    if (motion.StopAtEnd() && motion.Speed() > EPS_S)
+    {
+        const float length = float(model.LL_MotionFrames(id)) * SAMPLE_SPF - (SAMPLE_SPF + EPS);
+        if (const float plays = length / motion.Speed(); plays > EPS_S)
+            least = std::min(least, plays);
+    }
+    model.LL_KeepAuthoredBlends();
+    model.LL_PlayCycle(motion.bone_or_part, id, mix, AnimationBlend::ApplyMinimumTime(motion.Accrue(), least),
+        AnimationBlend::ApplyMinimumTime(motion.Falloff(), least), motion.Speed(), motion.StopAtEnd(), nullptr, nullptr);
+}
+
 namespace
 {
 // What a file says of itself, right or not.
@@ -402,12 +418,12 @@ TEST(animation, poses_of_the_game)
             model->Spawn();
             step_frame(1000);
             model->UpdateTracks();
-            model->PlayCycle(cycles[i].second, FALSE);
+            play_together(*model.instance, cycles[i].second, FALSE);
             for (u32 frame = 1; frame <= 60; ++frame)
             {
                 step_frame();
                 if (frame == 30)
-                    model->PlayCycle(cycles[(i + 1) % cycles.size()].second, TRUE);
+                    play_together(*model.instance, cycles[(i + 1) % cycles.size()].second, TRUE);
                 if (frame == 45 && !effects.empty())
                     model->PlayFX(effects[i % effects.size()].second, 1.f);
                 model->UpdateTracks();
@@ -1022,6 +1038,70 @@ TEST(animation, who_holds_a_motion_sees_its_end)
     model.Depart();
     CHECK(!next.plays && !model.LL_PartBlendsCount(0));
     model.Spawn();
+}
+
+// A cycle takes a person over from what is shown, whatever that is, and the pose does not jump. Once it is in, it alone is
+// seen.
+TEST(animation, a_cycle_comes_in_over_what_is_shown)
+{
+    if (!mount())
+        return;
+    Posed posed;
+    CHECK(posed);
+    if (!posed)
+        return;
+    Skeleton& model = *posed.model.instance;
+    const auto cycles = pick(posed.model.motions(false), 12);
+    const auto play = [&](const size_t which, const BOOL mix) {
+        model.LL_PlayCycle(BI_NONE, cycles[which % cycles.size()].second, mix, 4.f, 4.f, 1.f, FALSE, nullptr, nullptr);
+    };
+    const auto step = [&](const int frames) {
+        for (int frame = 0; frame < frames; ++frame)
+        {
+            step_frame();
+            model.UpdateTracks();
+        }
+    };
+    const auto fastest = [](const std::vector<Fmatrix>& from, const std::vector<Fmatrix>& to) {
+        float most = 0.f;
+        for (size_t bone = 0; bone < from.size(); ++bone)
+            most = std::max(most, apart(from[bone], to[bone]));
+        return most;
+    };
+    for (size_t i = 0; i < cycles.size(); ++i)
+    {
+        play(i, FALSE);
+        step(30);
+        const std::vector<Fmatrix> before = places(model);
+        step(1);
+        const std::vector<Fmatrix> shown = places(model);
+        play(i + 1, TRUE);
+        check_places(places(model), shown, "the moment another cycle begins");
+        step(1);
+        const float goes = fastest(shown, places(model)), went = fastest(before, shown);
+        CHECK(goes < 2.f * went + 0.08f, "%s: a joint goes %g in a frame after %g", cycles[i].first.c_str(), goes, went);
+
+        // Again and again before any of them is in.
+        for (size_t next = 0; next < 20; ++next)
+        {
+            step(1 + int(next % 5));
+            const std::vector<Fmatrix> then = places(model);
+            play(i + 2 + next, TRUE);
+            check_places(places(model), then, "the moment a cycle is interrupted");
+        }
+        play(i + 1, TRUE);
+        step(40);
+        CHECK(model.LL_PartBlendsCount(0) == 1);
+        const std::vector<Fmatrix> after = places(model);
+        const float at = model.LL_PartBlend(0, 0)->timeCurrent;
+        play(i + 1, FALSE);
+        for (u16 part = 0; part < MAX_PARTS; ++part)
+        {
+            if (const BlendRef motion = model.LL_PartBlend(part, 0))
+                motion->timeCurrent = at;
+        }
+        check_places(after, places(model), "a cycle that is in");
+    }
 }
 
 // What a motion is at a moment of its own time is asked of the motion, and whatever plays stays as it is.

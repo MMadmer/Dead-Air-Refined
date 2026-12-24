@@ -41,7 +41,7 @@ private:
         void add(shared_motions&& motions, const vecBones& bones);
     };
     Rig* m_rig{};
-    bool m_blend_min_time{true};
+    bool m_authored_blends{};
     bool m_tracks_held{};
 
     IBlendDestroyCallback* m_blend_destroy_callback{};
@@ -66,6 +66,11 @@ private:
     };
     xr_vector<Area> m_areas;
 
+    // What a part was shown in when the cycle that plays on it now took it over, see CarriedPose.h. The cycles from before
+    // are kept until they would have faded away, for whoever waits for that, and are read no more.
+    poses::GivingWay m_giving_way[MAX_PARTS];
+    xr_vector<BoneKey> m_carried, m_rests; // of every bone, from the first such pose on
+
 protected:
     // internal functions
     void motion_places(const BoneSet& moved, const BoneSources& sources, Fmatrix* places) override;
@@ -74,8 +79,10 @@ protected:
 
 private:
     void begin_on(const BoneSet& bones, const BlendRef& motion);
+    void leave(const BlendRef& motion);
     void end(const BlendRef& motion);
     void join_areas();
+    void carry(u16 part, float falloff);
     void fade(u16 part, float falloff);
     void close(u16 part, u8 channels);
     void catch_up();
@@ -86,6 +93,8 @@ private:
     // waits for the end of the reading.
     void tell();
     poses::PlayedMotion played(MotionID id, float seconds) const;
+    poses::PlayedMotion played(const BlendRef& motion, float ahead) const;
+    poses::CarriedPose carried(u16 part, float ahead) const;
     void motion_alone(MotionID id, float seconds, const BoneSet& bones, Fmatrix* places) const;
 
     void IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID motion_ID, BOOL bMixing, float blendAccrue,
@@ -131,7 +140,7 @@ public:
         u16 partition, MotionID motion, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam, u8 channel = 0) override;
     void LL_CloseCycle(u16 partition, u8 mask_channel = (1 << 0)) override;
     void LL_SetChannelFactor(u16 channel, float factor) override;
-    void LL_SetBlendMinTimeEnabled(bool enabled) override { m_blend_min_time = enabled; }
+    void LL_KeepAuthoredBlends() override { m_authored_blends = true; }
     // Main functionality
     void UpdateTracks() override;
     void LL_HoldTracks(bool hold) override;
@@ -174,7 +183,8 @@ public:
         for (const xr_vector<BlendRef>& cycles : m_cycles)
             motions += cycles.capacity();
         return CKinematics::mem_usage(bInstance) + sizeof(*this) +
-            u32(m_areas.capacity() * sizeof(Area) + motions * sizeof(BlendRef));
+            u32(m_areas.capacity() * sizeof(Area) + motions * sizeof(BlendRef) +
+                (m_carried.capacity() + m_rests.capacity()) * sizeof(BoneKey));
     }
 
     float get_animation_length(MotionID motion_ID) override;

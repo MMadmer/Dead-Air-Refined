@@ -2778,10 +2778,15 @@ This prevents a missing/fast blend from outliving a short animation without chan
 deliberately slow authored transition. Later dynamic speed changes do not retime a blend
 that is already running.
 
+On every other rig the outgoing cycle does not play on while the next one comes in: the joints
+go on from the pose shown at that moment with the speed they had and come to rest, and that
+pose gives way in the falloff time. The times and the curve are those of this section.
+
 First-person rigs - the hands, the attached weapon and the scene items of the animation
-module - are exempt from `min_time`: their cycles are authored with their own timing (a shot
-cycle snaps in at once, as in the original), and the floor turned every shot into a crossfade
-shorter than itself, with the bolt barely moving. The curve still applies to them.
+module - are exempt from this and from `min_time`: their cycles go on together, authored with
+their own timing (a shot cycle snaps in at once, as in the original), and the floor turned
+every shot into a crossfade shorter than itself, with the bolt barely moving. The curve still
+applies to them.
 
 `animation_blend_min_time` and `animation_blend_curve` are persistent console commands.
 The minimum applies when the next cycle starts or begins fading; the curve changes current

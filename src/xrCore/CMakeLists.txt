@@ -17,6 +17,8 @@ target_sources_grouped(
     Animation/Envelope.cpp
     Animation/Envelope.hpp
     Animation/interp.cpp
+    Animation/CarriedPose.cpp
+    Animation/CarriedPose.h
     Animation/KeyLanes.h
     Animation/Motion.cpp
     Animation/Motion.hpp

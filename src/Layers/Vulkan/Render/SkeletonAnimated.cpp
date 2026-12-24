@@ -52,13 +52,19 @@ void CKinematicsAnimated::begin_on(const BoneSet& bones, const BlendRef& motion)
     join_areas();
 }
 
-void CKinematicsAnimated::end(const BlendRef& motion)
+// Nothing reads the motion any more.
+void CKinematicsAnimated::leave(const BlendRef& motion)
 {
     for (Area& area : m_areas)
     {
         if (BlendRef* const at = std::find(area.motions.begin(), area.motions.end(), motion); at != area.motions.end())
             area.motions.erase(at);
     }
+}
+
+void CKinematicsAnimated::end(const BlendRef& motion)
+{
+    leave(motion);
     join_areas();
     if (m_blend_destroy_callback)
         m_events.push_back({motion, true});
@@ -226,6 +232,44 @@ MotionID CKinematicsAnimated::ID_Cycle(LPCSTR N)
     R_ASSERT3(motion_ID.valid(), "! MODEL: can't find cycle: ", N);
     return motion_ID;
 }
+
+// The part is carried on from what its cycles show, and the one that comes finds that pose in its way instead of them.
+// The effects go on over either.
+void CKinematicsAnimated::carry(const u16 part, const float falloff)
+{
+    const auto shown = std::ranges::find_if(m_cycles[part], [](const BlendRef& cycle) {
+        return cycle->channel == 0 && cycle->blend_state() == CBlend::eAccrue;
+    });
+    const bool plays = shown != m_cycles[part].end();
+    const poses::GivingWay before = m_giving_way[part];
+    // Nobody saw a cycle yet that began at this very moment.
+    const bool seen = plays && (*shown)->blendAmount > EPS_S;
+    if (seen || before)
+    {
+        const BoneSet& bones = m_rig->part_bones[part];
+        const auto pose = [&](const float ahead, BoneKey* keys) {
+            const poses::PlayedMotion motion = plays ? played(*shown, ahead) : poses::PlayedMotion{};
+            poses::mix_first({.motions = {&motion, size_t(plays)}, .channel_shares = m_channel_shares,
+                .bound = m_rig->bound.data(), .layers = m_layers.all(), .carried = carried(part, ahead)}, bones, keys);
+        };
+        constexpr float soon = 1.f / 60.f;
+        BoneKey now[BoneSet::capacity], then[BoneSet::capacity];
+        pose(0.f, now);
+        pose(soon, then);
+        m_carried.resize(LL_BoneCount());
+        m_rests.resize(LL_BoneCount());
+        bones.for_each([&](const u16 bone) { m_carried[bone] = now[bone]; });
+        poses::come_to_rest(bones, now, then, soon, m_rests.data());
+
+        // Interrupted half way in, a cycle gives way in half the time. One that is alone on the part is all of the pose.
+        const float weight = seen ? AnimationBlend::ApplyCurve((*shown)->blendAmount, (*shown)->blendPower) : 0.f;
+        const float whole = weight + before.weight();
+        m_giving_way[part] = {std::max(before.amount(), fis_zero(whole) ? 1.f : weight / whole), falloff};
+    }
+    if (plays)
+        leave(*shown);
+}
+
 // What gives way to another motion comes to no end of its own.
 void CKinematicsAnimated::fade(const u16 part, const float falloff)
 {
@@ -242,6 +286,8 @@ void CKinematicsAnimated::fade(const u16 part, const float falloff)
 }
 void CKinematicsAnimated::close(const u16 part, const u8 channels)
 {
+    if (channels & 1 << 0)
+        m_giving_way[part] = {};
     std::erase_if(m_cycles[part], [&](const BlendRef& motion) {
         if (!(channels & 1 << motion->channel))
             return false;
@@ -359,7 +405,7 @@ BlendRef CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bM
     if (!motion_id_usable(motion_ID, "LL_PlayCycle"))
         return {};
 
-    float effective_minimum_time = m_blend_min_time ? AnimationBlend::g_min_time : 0.f;
+    float effective_minimum_time = m_authored_blends ? 0.f : AnimationBlend::g_min_time;
     const float absolute_speed = _abs(Speed);
     if (effective_minimum_time > 0.f && noloop && absolute_speed > EPS_S)
     {
@@ -378,10 +424,14 @@ BlendRef CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bM
     // Process old cycles and create _new_
     if (channel == 0)
     {
-        if (bMixing)
-            fade(part, blendFalloff);
-        else
+        if (!bMixing)
             close(part, 1 << 0);
+        else
+        {
+            if (!m_authored_blends)
+                carry(part, blendFalloff);
+            fade(part, blendFalloff);
+        }
     }
     catch_up();
     const BlendRef motion = BlendRef::take();
@@ -537,6 +587,8 @@ void CKinematicsAnimated::advance(const float seconds)
     for (xr_vector<BlendRef>& cycles : m_cycles)
         advance(cycles, seconds);
     advance(m_effects, seconds);
+    for (poses::GivingWay& pose : m_giving_way)
+        pose = pose.after(seconds);
 }
 
 // The motions come to the moment of this frame.
@@ -618,6 +670,7 @@ void CKinematicsAnimated::Spawn()
 
     IBlend_Startup();
     m_tracks_held = false;
+    m_authored_blends = false;
 }
 
 // Whoever still holds a motion of it is to see that it is over, though the model may wait to be used again.
@@ -639,6 +692,7 @@ void CKinematicsAnimated::IBlend_Startup()
     for (u16 bone = 0; bone < LL_BoneCount(); ++bone)
         all.set(bone);
     m_areas.assign(1, Area{all, {}});
+    std::ranges::fill(m_giving_way, poses::GivingWay{});
     std::ranges::fill(m_channel_shares, 1.f);
 }
 
@@ -859,29 +913,54 @@ poses::PlayedMotion CKinematicsAnimated::played(const MotionID id, const float s
     return {.clips = &slot.motions.clips(), .bones = slot.bones.data(), .clip = id.idx, .whole = slot.whole, .seconds = seconds};
 }
 
+poses::PlayedMotion CKinematicsAnimated::played(const BlendRef& motion, const float ahead) const
+{
+    CBlend then = *motion;
+    if (ahead > 0.f)
+        then.advance(ahead);
+    poses::PlayedMotion plays = played(then.motionID, then.timeCurrent);
+    plays.blend = motion;
+    plays.channel = then.channel;
+    plays.weight = AnimationBlend::ApplyCurve(then.blendAmount, then.blendPower);
+    return plays;
+}
+
+poses::CarriedPose CKinematicsAnimated::carried(const u16 part, const float ahead) const
+{
+    const poses::GivingWay pose = m_giving_way[part].after(ahead);
+    if (!pose)
+        return {};
+    return {m_carried.data(), m_rests.data(), pose.way(), pose.weight()};
+}
+
 void CKinematicsAnimated::motion_places(const BoneSet& moved, const BoneSources& sources, Fmatrix* places)
 {
     for (const Area& area : m_areas)
     {
-        const BoneSet asked = area.bones & moved;
+        BoneSet asked = area.bones & moved;
         if (asked.empty())
             continue;
         poses::PlayedMotion motions[MAX_BLENDED];
         u32 count = 0;
         for (const BlendRef& blend : area.motions)
         {
-            if (!(sources.channels & 1 << blend->channel))
-                continue;
-            CBlend then = *blend;
-            if (sources.ahead > 0.f)
-                then.advance(sources.ahead);
-            poses::PlayedMotion& motion = motions[count++] = played(then.motionID, then.timeCurrent);
-            motion.blend = blend;
-            motion.channel = then.channel;
-            motion.weight = AnimationBlend::ApplyCurve(then.blendAmount, then.blendPower);
+            if (sources.channels & 1 << blend->channel)
+                motions[count++] = played(blend, sources.ahead);
         }
-        poses::mix({.motions = {motions, count}, .channel_shares = m_channel_shares, .bound = m_rig->bound.data(),
-            .layers = sources.bare ? sources.over : m_layers.all()}, asked, places);
+        poses::MotionMix mix{.motions = {motions, count}, .channel_shares = m_channel_shares, .bound = m_rig->bound.data(),
+            .layers = sources.bare ? sources.over : m_layers.all()};
+        for (u16 part = 0; part < MAX_PARTS && sources.channels & 1 << 0; ++part)
+        {
+            mix.carried = carried(part, sources.ahead);
+            if (!mix.carried.from)
+                continue;
+            if (const BoneSet of_part = asked & m_rig->part_bones[part]; !of_part.empty())
+                poses::mix(mix, of_part, places);
+            asked = asked - m_rig->part_bones[part];
+        }
+        mix.carried = {};
+        if (!asked.empty())
+            poses::mix(mix, asked, places);
     }
 }
 
