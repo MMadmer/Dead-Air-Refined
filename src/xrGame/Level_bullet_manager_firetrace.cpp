@@ -405,7 +405,7 @@ void CBulletManager::FireShotmark(
                 da_ice_bullet_hit(vEnd, on_ice);
             // Water is water: the liquid material of a lake or a river as much as the rain
             // puddle - the same ring, the same splash pair.
-            if (!on_ice && (tgt->Flags.test(SGameMtl::flLiquid) || water.PuddleAt(vEnd, impact.normal.y) > wcfg.mask_threshold))
+            if (!on_ice && (tgt->Flags.test(SGameMtl::flLiquid) || env::frame().PuddleAt(vEnd, impact.normal.y) > wcfg.mask_threshold))
             {
                 static const u16 water_idx = GMLib.GetMaterialIdx(wcfg.material.c_str());
                 if (water_idx != u16(GAMEMTL_NONE_IDX))
@@ -516,12 +516,7 @@ void CBulletManager::ObjectHit(const SImpact& impact, IGameObject& object, const
     Fvector direction = impact.direction;
     SHit Hit = SHit(impact.power, direction, nullptr, u16(impact.element), point, impact.impulse,
         impact.shot.hit_type, impact.armor_piercing, impact.shot.aimed);
-    Hit.GenHeader(GE_HIT, object.ID());
     Hit.whoID = impact.shot.parent_id;
     Hit.weaponID = impact.shot.weapon_id;
-    Hit.BulletID = impact.shot.id;
-
-    NET_Packet np;
-    Hit.Write_Packet(np);
-    CGameObject::u_EventSend(np);
+    Level().Post(GameEvent::Hit(object.ID(), Hit));
 }

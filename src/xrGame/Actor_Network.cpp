@@ -287,7 +287,7 @@ void CActor::net_Destroy()
 
     delete_data(m_statistic_manager);
 
-    Level().MapManager().OnObjectDestroyNotify(ID());
+    Level().MapManager().RemoveMapLocationByObjectID(ID());
 
 #pragma todo("Dima to MadMax : do not comment inventory owner net_Destroy!!!")
     CInventoryOwner::net_Destroy();
@@ -342,11 +342,7 @@ void CActor::net_Relcase(IGameObject* O)
         m_pVehicleWeLookingAt = nullptr;
     }
     if (HC && HC == m_holder)
-    {
-        m_holder->detach_Actor();
-        m_holder = nullptr;
-        ForgetMovement();
-    }
+        lose_holder();
     inherited::net_Relcase(O);
 
     memory().remove_links(O);

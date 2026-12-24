@@ -1230,21 +1230,14 @@ void CCustomZone::OnMove()
     }
 }
 
-void CCustomZone::OnEvent(NET_Packet& P, u16 type)
+void CCustomZone::OnEvent(const GameEvent& event)
 {
-    switch (type)
+    switch (event.type)
     {
-    case GE_ZONE_STATE_CHANGE:
-    {
-        u8 S;
-        P.r_u8(S);
-        OnStateSwitch(EZoneState(S));
-        break;
-    }
+    case GE_ZONE_STATE_CHANGE: OnStateSwitch(EZoneState(event.as<GameEvent::ZoneState>().state)); break;
     case GE_OWNERSHIP_TAKE:
     {
-        u16 id;
-        P.r_u16(id);
+        const u16 id = event.as<GameEvent::Object>().id;
         CArtefact* artefact = smart_cast<CArtefact*>(Level().Objects.net_Find(id));
         VERIFY(artefact);
         if (!artefact)
@@ -1266,20 +1259,18 @@ void CCustomZone::OnEvent(NET_Packet& P, u16 type)
     }
     case GE_OWNERSHIP_REJECT:
     {
-        u16 id;
-        P.r_u16(id);
+        const auto& [id, just_before_destroy, position] = event.as<GameEvent::Release>();
         CArtefact* artefact = smart_cast<CArtefact*>(Level().Objects.net_Find(id));
         if (artefact)
         {
-            const bool just_before_destroy = !P.r_eof() && P.r_u8();
             artefact->H_SetParent(nullptr, just_before_destroy);
             if (!just_before_destroy)
                 ThrowOutArtefact(artefact);
         }
         break;
     }
-    } // switch (type)
-    inherited::OnEvent(P, type);
+    }
+    inherited::OnEvent(event);
 };
 
 void CCustomZone::OnStateSwitch(EZoneState new_state)
@@ -1302,10 +1293,7 @@ void CCustomZone::OnStateSwitch(EZoneState new_state)
 void CCustomZone::SwitchZoneState(EZoneState new_state)
 {
     // !!! Just single entry for given state !!!
-    NET_Packet P;
-    u_EventGen(P, GE_ZONE_STATE_CHANGE, ID());
-    P.w_u8(u8(new_state));
-    u_EventSend(P);;
+    Level().Post({ GE_ZONE_STATE_CHANGE, ID(), GameEvent::ZoneState{ u8(new_state) } });
 
     m_iPreviousStateTime = m_iStateTime = 0;
 }
@@ -1368,10 +1356,7 @@ void CCustomZone::BornArtefact()
 
     if (pArtefact->H_Parent() && pArtefact->H_Parent()->ID() == this->ID()) //. todo: need to remove on actual message parsing
     {
-        NET_Packet P;
-        u_EventGen(P, GE_OWNERSHIP_REJECT, ID());
-        P.w_u16(pArtefact->ID());
-        u_EventSend(P);
+        Level().Post({ GE_OWNERSHIP_REJECT, ID(), GameEvent::Release{ pArtefact->ID() } });
     }
 }
 
@@ -1438,14 +1423,11 @@ void CCustomZone::CreateHit(u16 id_to, u16 id_from, const Fvector& hit_dir, floa
     if (m_owner_id != u32(-1))
         id_from = (u16)m_owner_id;
 
-    NET_Packet l_P;
     Fvector hdir = hit_dir;
     SHit Hit = SHit(hit_power, hdir, this, bone_id, pos_in_bone, hit_impulse, hit_type, 0.0f, false);
-    Hit.GenHeader(GE_HIT, id_to);
     Hit.whoID = id_from;
     Hit.weaponID = this->ID();
-    Hit.Write_Packet(l_P);
-    u_EventSend(l_P);;
+    Level().Post(GameEvent::Hit(id_to, Hit));
 }
 
 void CCustomZone::net_Relcase(IGameObject* O)
@@ -1548,10 +1530,7 @@ void CCustomZone::UpdateOnOffState()
 void CCustomZone::GoDisabledState()
 {
     // switch to disable
-    NET_Packet P;
-    u_EventGen(P, GE_ZONE_STATE_CHANGE, ID());
-    P.w_u8(u8(eZoneStateDisabled));
-    u_EventSend(P);
+    Level().Post({ GE_ZONE_STATE_CHANGE, ID(), GameEvent::ZoneState{ u8(eZoneStateDisabled) } });
 
     auto it = m_ObjectInfoMap.begin();
     auto it_e = m_ObjectInfoMap.end();
@@ -1566,10 +1545,7 @@ void CCustomZone::GoDisabledState()
 void CCustomZone::GoEnabledState()
 {
     // switch to idle
-    NET_Packet P;
-    u_EventGen(P, GE_ZONE_STATE_CHANGE, ID());
-    P.w_u8(u8(eZoneStateIdle));
-    u_EventSend(P);
+    Level().Post({ GE_ZONE_STATE_CHANGE, ID(), GameEvent::ZoneState{ u8(eZoneStateIdle) } });
 }
 
 bool CCustomZone::feel_touch_on_contact(IGameObject* O)

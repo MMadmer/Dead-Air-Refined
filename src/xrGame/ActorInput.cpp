@@ -457,10 +457,7 @@ void CActor::ActorUse()
     if (m_holder)
     {
         CGameObject* GO = smart_cast<CGameObject*>(m_holder);
-        NET_Packet P;
-        CGameObject::u_EventGen(P, GEG_PLAYER_DETACH_HOLDER, ID());
-        P.w_u16(GO->ID());
-        CGameObject::u_EventSend(P);
+        Level().Post({ GEG_PLAYER_DETACH_HOLDER, ID(), GameEvent::Object{ GO->ID() } });
         return;
     }
 
@@ -554,10 +551,7 @@ void CActor::ActorUse()
             CPhysicsShellHolder* object = smart_cast<CPhysicsShellHolder*>(rayQuery.O);
             if (object && smart_cast<CHolderCustom*>(object))
             {
-                NET_Packet P;
-                CGameObject::u_EventGen(P, GEG_PLAYER_ATTACH_HOLDER, ID());
-                P.w_u16(object->ID());
-                CGameObject::u_EventSend(P);
+                Level().Post({ GEG_PLAYER_ATTACH_HOLDER, ID(), GameEvent::Object{ object->ID() } });
                 return;
             }
         }

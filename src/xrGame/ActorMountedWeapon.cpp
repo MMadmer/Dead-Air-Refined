@@ -8,6 +8,19 @@
 #include "holder_custom.h"
 #include "Car.h"
 
+void CActor::leave_holder()
+{
+    m_holder->detach_Actor();
+
+    if (const CGameObject* go = smart_cast<CGameObject*>(m_holder))
+        callback(GameObject::eDetachVehicle)(go->lua_game_object());
+
+    if (!PPhysicsShell())
+        character_physics_support()->movement()->CreateCharacter();
+    m_holder = nullptr;
+    ForgetMovement();
+}
+
 bool CActor::use_HolderEx(CHolderCustom* object, bool bForce)
 {
     if (m_holder)
@@ -20,16 +33,7 @@ bool CActor::use_HolderEx(CHolderCustom* object, bool bForce)
         if (!m_holder->ExitLocked())
         {
             if (!object || (m_holder == object))
-            {
-                m_holder->detach_Actor();
-
-                if (const CGameObject* go = smart_cast<CGameObject*>(m_holder))
-                    callback(GameObject::eDetachVehicle)(go->lua_game_object());
-
-                character_physics_support()->movement()->CreateCharacter();
-                m_holder = nullptr;
-                ForgetMovement();
-            }
+                leave_holder();
         }
         return true;
     }

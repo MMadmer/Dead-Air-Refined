@@ -1,0 +1,5 @@
+return {
+  npc = 1, id = "guard", abstract = true, community = "army",
+  supplies = { { section = "bread", count = 3 }, "vodka" },
+  money = { min = 10, max = 20 },
+}

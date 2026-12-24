@@ -18,7 +18,6 @@
 #include "Level.h"
 #include "script_game_object.h"
 #include "ai_space.h"
-#include "xrEngine/profiler.h"
 #include "Actor.h"
 #include "ai/stalker/ai_stalker.h"
 #include "ai/stalker/ai_stalker_impl.h"
@@ -384,8 +383,6 @@ void CEnemyManager::try_change_enemy()
 
 void CEnemyManager::update()
 {
-    START_PROFILE("Memory Manager/enemies::update")
-
     try_change_enemy();
 
     if (selected())
@@ -393,6 +390,4 @@ void CEnemyManager::update()
         m_last_enemy_time = Device.dwTimeGlobal;
         m_last_enemy = selected();
     }
-
-    STOP_PROFILE
 }

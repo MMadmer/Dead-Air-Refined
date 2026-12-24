@@ -2,78 +2,43 @@
 #ifndef xrsharedmemH
 #define xrsharedmemH
 
-#include "xrCommon/xr_vector.h"
 #include "Common/Noncopyable.hpp"
 
-// fwd. decl.
-class Lock;
+#include <atomic>
+#include <utility>
 
 #pragma pack(push, 4)
 //////////////////////////////////////////////////////////////////////////
 #pragma warning(push)
 #pragma warning(disable : 4200)
-struct smem_value
+struct alignas(16) smem_value
 {
-    u32 dwReference;
-    u32 dwCRC;
-    u32 dwLength; // XXX: make size_t
-    u32 _align_16;
-    u8 value[];
-};
-// generic predicate for "less"
-IC bool smem_sort(const smem_value* A, const smem_value* B)
-{
-    if (A->dwCRC < B->dwCRC)
-        return true;
-    if (A->dwCRC > B->dwCRC)
-        return false;
-    if (A->dwLength < B->dwLength)
-        return true;
-    if (A->dwLength > B->dwLength)
-        return false;
-    return memcmp(A->value, B->value, A->dwLength) < 0;
-};
-
-// predicate for insertion - just a quick estimate
-IC bool smem_search(const smem_value* A, const smem_value* B)
-{
-    if (A->dwCRC < B->dwCRC)
-        return true;
-    if (A->dwCRC > B->dwCRC)
-        return false;
-    return A->dwLength < B->dwLength;
-};
-
-// predicate for exact (byte level) comparition
-IC bool smem_equal(const smem_value* A, u32 dwCRC, u32 dwLength, u8* ptr)
-{
-    if (A->dwCRC != dwCRC)
-        return false;
-    if (A->dwLength != dwLength)
-        return false;
-    return 0 == memcmp(A->value, ptr, dwLength);
+    std::atomic<u32> dwReference;
+    u32 dwHash;
+    u32 dwLength; // of the bytes
+    smem_value* next;
+    alignas(16) u8 value[];
 };
 #pragma warning(pop)
 
+struct smem_container_impl;
 //////////////////////////////////////////////////////////////////////////
 class smem_container : Noncopyable
 {
-
 public:
     smem_container();
     ~smem_container();
 
-    smem_value* dock(u32 dwCRC, u32 dwLength, void* ptr);
+    // The block with a reference taken for the caller.
+    smem_value* dock(u32 hash, u32 length, const void* bytes);
     void clean();
-    void dump();
 
+    // Kilobytes that sharing saves, the pool's own cost taken off.
     [[nodiscard]]
     size_t stat_economy() const;
 
 private:
-    using cdb = xr_vector<smem_value*>;
-    mutable Lock lock;
-    cdb container;
+    smem_container_impl* impl;
 };
 extern smem_container* g_pSharedMemoryContainer;
 
@@ -82,25 +47,20 @@ template <class T>
 class ref_smem
 {
 private:
-    smem_value* p_;
+    smem_value* p_{};
 
-protected:
-    // ref-counting
-    void _dec()
+    void _dec() noexcept
     {
-        if (!p_)
-            return;
-        p_->dwReference--;
-        if (0 == p_->dwReference)
-            p_ = nullptr;
+        if (smem_value* const v = std::exchange(p_, nullptr))
+            v->dwReference.fetch_sub(1, std::memory_order_acq_rel);
     }
 
 public:
-    void _set(ref_smem const& rhs)
+    void _set(ref_smem const& rhs) noexcept
     {
         smem_value* v = rhs.p_;
         if (v)
-            ++v->dwReference;
+            v->dwReference.fetch_add(1, std::memory_order_relaxed);
         _dec();
         p_ = v;
     }
@@ -109,27 +69,29 @@ public:
     const smem_value* _get() const { return p_; }
 public:
     // construction
-    ref_smem() { p_ = nullptr; }
-    ref_smem(ref_smem<T> const& rhs)
-    {
-        p_ = nullptr;
-        _set(rhs);
-    }
+    ref_smem() = default;
+    ref_smem(ref_smem const& rhs) noexcept { _set(rhs); }
+    ref_smem(ref_smem&& rhs) noexcept : p_(std::exchange(rhs.p_, nullptr)) {}
     ~ref_smem() { _dec(); }
-    void create(u32 dwCRC, u32 dwLength, T* ptr)
+    void create(u32 dwCRC, u32 dwLength, const T* ptr)
     {
         smem_value* v = g_pSharedMemoryContainer->dock(dwCRC, dwLength * sizeof(T), ptr);
-        if (v)
-            ++v->dwReference;
         _dec();
         p_ = v;
     }
 
     // assignment & accessors
-    ref_smem<T>& operator=(ref_smem<T> const& rhs)
+    ref_smem& operator=(ref_smem const& rhs) noexcept
     {
         _set(rhs);
-        return (ref_smem<T>&)*this;
+        return *this;
+    }
+    ref_smem& operator=(ref_smem&& rhs) noexcept
+    {
+        smem_value* const taken = std::exchange(rhs.p_, nullptr);
+        _dec();
+        p_ = taken;
+        return *this;
     }
     T* operator*() const { return p_ ? (T*)p_->value : 0; }
     bool operator!() const { return p_ == nullptr; }
@@ -146,22 +108,11 @@ public:
         return p_->dwLength / sizeof(T);
     }
 
-    void swap(ref_smem<T>& rhs)
-    {
-        smem_value* tmp = p_;
-        p_ = rhs.p_;
-        rhs.p_ = tmp;
-    }
+    void swap(ref_smem<T>& rhs) noexcept { std::swap(p_, rhs.p_); }
     bool equal(ref_smem<T>& rhs) { return p_ == rhs.p_; }
 
     [[nodiscard]]
-    u32 ref_count() const
-    {
-        if (!p_)
-            return 0;
-
-        return p_->dwReference;
-    }
+    u32 ref_count() const { return p_ ? p_->dwReference.load(std::memory_order_relaxed) : 0; }
 };
 
 // res_ptr == res_ptr

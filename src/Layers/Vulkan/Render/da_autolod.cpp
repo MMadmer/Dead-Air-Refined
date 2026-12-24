@@ -129,11 +129,8 @@ bool cache_read(DaAutoLod& L)
 
 void cache_write(const DaAutoLod& L)
 {
-    string_path dir, path, tmp;
-    FS.update_path(dir, "$app_data_root$", "cache" DELIMITER "autolod" DELIMITER);
-    VerifyPath(dir);
+    string_path path;
     cache_path(path, L.hash);
-    xr_sprintf(tmp, "%s.%u.tmp", path, GetCurrentThreadId());
     CacheHeader h;
     h.hash = L.hash;
     h.lods = L.lods;
@@ -144,13 +141,9 @@ void cache_write(const DaAutoLod& L)
         h.tris[i] = L.tris[i];
         h.deviation[i] = L.deviation[i];
     }
-    FILE* f = nullptr;
-    if (fopen_s(&f, tmp, "wb") || !f)
-        return;
-    bool ok = fwrite(&h, sizeof(h), 1, f) == 1 && fwrite(L.indices.data(), 2, L.indices.size(), f) == L.indices.size();
-    ok = fclose(f) == 0 && ok;
-    if (!ok || !MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING))
-        DeleteFileA(tmp);
+    const Platform::Bytes parts[] = {Platform::bytes_of(&h, sizeof(h)), Platform::bytes_of(L.indices)};
+    if (const std::error_code error = Platform::replace_file(path, parts, false))
+        Msg("! '%s' is not written: %s", path, xrDebug::ErrorToString(error.value()));
 }
 
 // The chain: each level from the full one at half the last one's target, until a level stops gaining.

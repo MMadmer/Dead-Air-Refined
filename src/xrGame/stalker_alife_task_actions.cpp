@@ -58,7 +58,7 @@ void CStalkerActionSolveZonePuzzle::initialize()
     m_stop_weapon_handling_time = Device.dwTimeGlobal;
     if (object().inventory().ActiveItem() && object().best_weapon() &&
         (object().inventory().ActiveItem()->object().ID() == object().best_weapon()->object().ID()))
-        m_stop_weapon_handling_time += ::Random32.random(30000) + 30000;
+        m_stop_weapon_handling_time += Random.randI(30000) + 30000;
 
     object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeGamePath);

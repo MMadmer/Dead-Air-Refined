@@ -40,6 +40,7 @@ public:
     bool stop_at_end_callback;
     bool stop_at_end;
     bool fall_at_end;
+    bool end_untold; // it came to its end while poses were read, and the callback waits for the end of that
 
     u32 dwFrame;
 
@@ -62,7 +63,7 @@ public:
 
           blendAmount(0),
           timeCurrent(0), timeTotal(0), motionID(), bone_or_part(0), channel(0), blend(eFREE_SLOT), blendAccrue(0),
-          blendFalloff(0), blendPower(0), speed(0), playing(false), stop_at_end_callback(false), stop_at_end(false), fall_at_end(false),
+          blendFalloff(0), blendPower(0), speed(0), playing(false), stop_at_end_callback(false), stop_at_end(false), fall_at_end(false), end_untold(false),
           Callback(nullptr), CallbackParam(nullptr), dwFrame(0)
     {
     }
@@ -86,6 +87,7 @@ public:
         stop_at_end_callback = r.stop_at_end_callback;
         stop_at_end = r.stop_at_end;
         fall_at_end = r.fall_at_end;
+        end_untold = r.end_untold;
         Callback = r.Callback;
         CallbackParam = r.CallbackParam;
         dwFrame = r.dwFrame;

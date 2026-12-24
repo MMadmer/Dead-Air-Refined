@@ -230,24 +230,21 @@ bool CGrenade::Useful() const
     return res;
 }
 
-void CGrenade::OnEvent(NET_Packet& P, u16 type)
+void CGrenade::OnEvent(const GameEvent& event)
 {
-    inherited::OnEvent(P, type);
-    CExplosive::OnEvent(P, type);
+    inherited::OnEvent(event);
+    CExplosive::OnEvent(event);
 }
 
 void CGrenade::PutNextToSlot()
 {
     VERIFY(!getDestroy());
     //выкинуть гранату из инвентаря
-    NET_Packet P;
     if (m_pInventory)
     {
         m_pInventory->Ruck(this);
 
-        this->u_EventGen(P, GEG_PLAYER_ITEM2RUCK, this->H_Parent()->ID());
-        P.w_u16(this->ID());
-        this->u_EventSend(P);
+        Level().Post({ GEG_PLAYER_ITEM2RUCK, H_Parent()->ID(), GameEvent::Object{ ID() } });
     }
     else
         Msg("! PutNextToSlot : m_pInventory = NULL [%d][%d]", ID(), Device.dwFrame);
@@ -263,10 +260,8 @@ void CGrenade::PutNextToSlot()
         CActor* actor = smart_cast<CActor*>(m_pInventory->GetOwner());
         if (!actor && pNext && m_pInventory->Slot(pNext->BaseSlot(), pNext))
         {
-            pNext->u_EventGen(P, GEG_PLAYER_ITEM2SLOT, pNext->H_Parent()->ID());
-            P.w_u16(pNext->ID());
-            P.w_u16(pNext->BaseSlot());
-            pNext->u_EventSend(P);
+            const GameEvent::ItemToSlot to_slot{ pNext->ID(), pNext->BaseSlot() };
+            Level().Post({ GEG_PLAYER_ITEM2SLOT, pNext->H_Parent()->ID(), to_slot });
             m_pInventory->SetActiveSlot(pNext->BaseSlot());
         }
         m_thrown = false;
@@ -374,18 +369,11 @@ void CGrenade::DeactivateItem()
     inherited::DeactivateItem();
 }
 
-bool CGrenade::GetBriefInfo(II_BriefInfo& info)
+ItemBrief CGrenade::Brief() const
 {
     VERIFY(m_pInventory);
-    info.clear();
-
-    info.name = m_def->name_short();
-    info.icon._set(cNameSect());
-
-    u32 ThisGrenadeCount = m_pInventory->dwfGetSameItemCount(cNameSect(), true);
-
-    string16 stmp;
-    xr_sprintf(stmp, "%d", ThisGrenadeCount);
-    info.cur_ammo._set(stmp);
-    return true;
+    ItemBrief brief;
+    brief.icon = cNameSect();
+    brief.rounds = m_pInventory->dwfGetSameItemCount(cNameSect(), true);
+    return brief;
 }

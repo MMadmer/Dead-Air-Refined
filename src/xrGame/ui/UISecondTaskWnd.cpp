@@ -21,6 +21,7 @@
 #include "GameTaskDefs.h"
 #include "GameTask.h"
 #include "map_location.h"
+#include "map_manager.h"
 #include "UIInventoryUtilities.h"
 #include "Level.h"
 #include "GametaskManager.h"
@@ -359,7 +360,7 @@ float UITaskListWndItem::layout_objectives(float top)
         row.text->Show(true);
 
         // the step marks a place on the map only when it names a target of its own
-        CMapLocation* ml = objective.LinkedMapLocation();
+        const CMapLocation* ml = Level().MapManager().Find(objective.LinkedMapLocation());
         row.marker->Show(ml && ml->SpotEnabled());
         row.marker->SetWndPos(Fvector2().set(mark_x, y + (row_h - OBJECTIVE_MARK_SIZE) * 0.5f));
 
@@ -435,7 +436,7 @@ void UITaskListWndItem::Update()
 void UITaskListWndItem::update_view()
 {
     VERIFY(m_task);
-    CMapLocation* ml = m_task->LinkedMapLocation();
+    const CMapLocation* ml = Level().MapManager().Find(m_task->LinkedMapLocation());
 
     if (ml && ml->SpotEnabled())
     {

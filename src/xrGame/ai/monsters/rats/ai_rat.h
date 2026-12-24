@@ -380,7 +380,7 @@ public:
         const Fvector& Position, float power) override;
     void feel_touch_new(IGameObject* O) override;
     bool feel_touch_on_contact(IGameObject* O) override;
-    bool feel_vision_isRelevant(IGameObject*) override;
+    Perception::Notice eye_notices(IGameObject& object) override;
     void shedule_Update(u32 dt) override;
     void UpdateCL() override;
     void Hit(SHit* pHDS) override;
@@ -394,7 +394,6 @@ public:
     void OnH_B_Chield() override;
     virtual void OnH_B_Independent();
     void OnH_A_Independent() override;
-    void OnEvent(NET_Packet& P, u16 type) override { inherited::OnEvent(P, type); }
     bool Useful() const override;
     bool UsedAI_Locations() override;
     ///////////////////////////////////////////////////////////////////////

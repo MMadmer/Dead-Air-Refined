@@ -15,7 +15,6 @@
 #include "restricted_object.h"
 #include "movement_manager.h"
 #include "ai_space.h"
-#include "xrEngine/profiler.h"
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "restricted_object.h"
@@ -87,8 +86,6 @@ float CItemManager::evaluate(const CGameObject* object) const
 
 void CItemManager::update()
 {
-    START_PROFILE("Memory Manager/items::update")
-
 #ifdef DEBUG
     OBJECTS::const_iterator I = m_objects.begin();
     OBJECTS::const_iterator E = m_objects.end();
@@ -101,8 +98,6 @@ void CItemManager::update()
 
     VERIFY3(!selected() || m_object->movement().restrictions().accessible(selected()->ai_location().level_vertex_id()),
         m_object->cName().c_str(), selected() ? selected()->cName().c_str() : "<no selected item>");
-
-    STOP_PROFILE
 }
 
 void CItemManager::remove_links(IGameObject* object)

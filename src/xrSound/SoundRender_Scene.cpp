@@ -2,6 +2,7 @@
 
 #include "Common/LevelStructure.hpp"
 #include "xrCDB/Intersect.hpp"
+#include "xrCore/Threading/ScopeLock.hpp"
 #include "xrMaterialSystem/GameMtlLib.h"
 
 #include "SoundRender_Core.h"
@@ -39,7 +40,10 @@ CSoundRender_Scene::~CSoundRender_Scene()
 
     // remove emitters
     for (auto& emit : s_emitters)
+    {
+        SoundRender->take_voice(*emit);
         xr_delete(emit);
+    }
     s_emitters.clear();
 
     xr_delete(geom_ENV);
@@ -112,7 +116,7 @@ void CSoundRender_Scene::set_geometry_som(IReader* I)
 
     // Create AABB-tree
     geom_SOM = xr_new<CDB::MODEL>();
-    geom_SOM->build(CL.getV(), CL.getVS(), CL.getT(), CL.getTS());
+    geom_SOM->build(CL.getV(), u32(CL.getVS()), CL.getT(), u32(CL.getTS()));
 }
 
 void CSoundRender_Scene::set_geometry_env(IReader* I)
@@ -183,6 +187,7 @@ void CSoundRender_Scene::play_at(ref_sound& S, IGameObject* O, const Fvector* po
 {
     if (!SoundRender->bPresent || !S._handle())
         return;
+    ScopeLock lock(&SoundRender->update_lock());
     bool flat = flags & sm_2D || S._handle()->channels_num() == 2;
     if (psSoundStreamerMode && !SoundRender->streamer_admits(S, flat))
         return;
@@ -204,6 +209,7 @@ void CSoundRender_Scene::play_no_feedback(ref_sound& S, IGameObject* O, u32 flag
 {
     if (!SoundRender->bPresent || !S._handle())
         return;
+    ScopeLock lock(&SoundRender->update_lock());
     const ref_sound orig = S;
     CSound_source* handle = orig->handle;
     if (psSoundStreamerMode)
@@ -238,20 +244,19 @@ void CSoundRender_Scene::play_no_feedback(ref_sound& S, IGameObject* O, u32 flag
 CSoundRender_Emitter* CSoundRender_Scene::i_play(ref_sound& S, u32 flags, float delay)
 {
     VERIFY(!S->feedback);
-    CSoundRender_Emitter* E = xr_new<CSoundRender_Emitter>(this);
+    CSoundRender_Emitter* E = xr_new<CSoundRender_Emitter>(this, SoundRender->number_start());
     S->feedback = E;
     E->start(S, flags, delay);
-    std::lock_guard lock(s_emitters_lock);
     return s_emitters.emplace_back(E);
 }
 
-void CSoundRender_Scene::update()
+size_t CSoundRender_Scene::update()
 {
-    s_events_prev_count = s_events.size();
-    s_events_told.swap(s_events);
-    for (auto& [sound, range] : s_events_told)
-        sound_event_handler(sound, range);
-    s_events_told.clear();
+    for (size_t i = 0; i < s_events.size(); ++i)
+        sound_event_handler(s_events[i].first, s_events[i].second);
+    const size_t told = s_events.size();
+    s_events.clear();
+    return told;
 }
 
 void CSoundRender_Scene::object_relcase(IGameObject* obj)

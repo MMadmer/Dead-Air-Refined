@@ -170,12 +170,13 @@ the process described here.
   them — a mod overriding content is a mod working. Do not give the content
   system a privileged mount position to protect its own assets.
 - A delta is an optimisation and never a requirement - a bundle rebuilt from
-  its chunk map and the local revision of its slot, an update built from the
-  records of the full archive the installation lacks alike. A missing map, a
-  server without ranges or a local file that changed under the plan falls back
-  to the whole file silently, and the result is committed only after it hashes
-  to what the manifest declares. Nothing is published per pair of releases: the
-  client works out its own delta from the release, whatever version it is on. A
+  its chunks and the local revision of its slot, an update made out of the
+  release's pack from the files the installation holds alike. A missing pack or
+  map, a server without ranges or a local file that changed under the plan falls
+  back to the whole file silently, and the result is committed only after it
+  hashes to what the manifest declares. The client works out its own way from
+  whatever version it is on: the pack's patches from the last releases, chains of
+  them, chunks, whole files, whichever costs the fewest bytes. A
   patch the applier refused, published or written by the client, is remembered
   for that version and the full archive is taken instead.
 - Add before delete. A commit installs everything the manifest declares and only
@@ -438,8 +439,9 @@ The full binary contract and evolution rules are described in
   exactly one of them: `Dead-Air-Refined-VERSION-Setup.exe` is the recommended
   path and the only one that installs content on a machine that has none, and
   `Dead-Air-Refined-VERSION-Update.zip` is the same runtime payload for a
-  manual installation - and the archive the in-game update reads its delta
-  from. 1.6.0 also carries `Dead-Air-Refined-VERSION-Update_Patch.zip`, only
+  manual installation - and the archive the in-game update takes its manifest,
+  and whatever the pack lacks, from. `Dead-Air-Refined-VERSION-Update.pack`
+  beside it is for the in-game update alone. 1.6.0 also carries `Dead-Air-Refined-VERSION-Update_Patch.zip`, only
   what changed since 1.5.0, for the clients that cannot read a delta out of the
   full archive; no release after it does. None of them contains content
   bundles, so a manual archive upgrades an installation that already has its
@@ -448,8 +450,11 @@ The full binary contract and evolution rules are described in
   it is missing and repair itself instead of landing in recovery.
 - The full archive keeps the `Update.zip` name for the whole 1.x line: it is
   the asset every client since 1.0 looks for, and a release without it is
-  invisible to every installation in the field. Beyond those, a release carries
-  the content manifest `Dead-Air-Refined-VERSION-content-manifest.txt` as the
+  invisible to every installation in the field. From 1.7.0 a release carries the
+  update pack `Dead-Air-Refined-VERSION-Update.pack` too, made against the
+  releases before it: every published `Update.zip` and `Update.pack` is kept, and
+  none is deleted from GitHub, since later packs name what older ones hold. Beyond
+  those, a release carries the content manifest `Dead-Air-Refined-VERSION-content-manifest.txt` as the
   published record of which bundles that version pins.
 - The Update ZIP must contain an empty `appdata/savedgames`, and the manifest
   must not contain a single save file. The installer and uninstaller do not
@@ -577,34 +582,14 @@ drive. Do not install both. Existing saves are preserved.
   Forbidding manual archive installation is not allowed; saying what the manual
   archive does not carry — content bundles and the content manifest — and what
   that means for a first-time installation is required.
-- `docs/dead-air` holds only active technical specifications, currently open
-  problems, and the release validation matrix.
+- `docs/dead-air` holds contracts (what a module, a save, a script or a player
+  may rely on), how each subsystem is built (one document per subsystem, with
+  what was refused for it and why) and the release validation matrix.
 - Finished plans, temporary iteration reports, local absolute paths, old
   binary hashes, and already closed task lists do not remain working
-  documentation. The needed shared conclusion is moved here or into the
-  current specification, after which the temporary document is deleted.
+  documentation. What was refused, and why, goes into the subsystem's document
+  or into `docs/dead-air/history`; the rest is deleted.
 - When a contract changes, update the corresponding specification and the
-  README references in the same batch.
-
-## 13. Active technical specifications
-
-- `docs/dead-air/AUTO_UPDATE.md` — release/update protocol.
-- `docs/dead-air/CONTENT_BUNDLES.md` — the content bundle, manifest, delta and
-  repair contract.
-- `docs/dead-air/DEPENDENCIES.md` — pinned dependencies and build policy.
-- `docs/dead-air/DIAGNOSTIC_REPORTS.md` — report schema and privacy contract.
-- `docs/dead-air/FONTS.md` — the fonts of the interface: bitmaps, outlines, encodings, a
-  module's own font.
-- `docs/dead-air/MODDING.md` — compatibility contract for addons.
-- `docs/dead-air/MOD_UPDATES.md` — module metadata, the Mods menu and the frozen
-  module release contract.
-- `docs/dead-air/NPC_AI.md` — the human NPC AI: fairness rules, senses, knowledge,
-  communication, tactics, morale, the `dead_air_x64_ai.ltx` data, Lua API, save chunks.
-- `docs/dead-air/NQ_RUNTIME.md` — the `.nqasset` format and NQ runtime contract.
-- `docs/dead-air/SAVE_COMPATIBILITY.md` — the binary save-group contract.
-- `docs/dead-air/SOUND.md` — the sound engine: what mixes and places a sound, the device,
-  the samples, the catalog, its check without a device.
-- `docs/dead-air/TEMPORAL_UPSCALER_RFC.md` — an open proposal, not implemented.
-- `docs/dead-air/TEST_MATRIX.md` — mandatory release gates.
-- `docs/dead-air/UPSTREAM.md` — provenance and attribution.
-- `docs/dead-air/x64-parity-open-issues.md` — genuinely open problems only.
+  README references in the same batch. The README lists every document.
+- `python tools/check/docs.py` holds the documents to the repository: every
+  path, link, console command and pinned revision they name exists.

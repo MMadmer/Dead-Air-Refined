@@ -13,6 +13,7 @@
 #include <fstream>
 #include <numbers>
 #include <sstream>
+#include <thread>
 
 namespace sound_check
 {
@@ -53,7 +54,7 @@ xr_vector<shared_str> sections(const CInifile& ini, pcstr kind)
 struct Playing
 {
     ref_sound sound;
-    float from{}, to{ flt_max }, volume{ 1.f }, speed{ 1.f }, seek{ -1.f };
+    float from{}, to{ flt_max }, delay{}, volume{ 1.f }, speed{ 1.f }, seek{ -1.f };
     Fvector position{}, velocity{};
     u32 flags{};
     bool deferred{}, started{}, stopped{};
@@ -68,6 +69,7 @@ xr_vector<Playing> sounds(const CInifile& ini)
         Playing one;
         one.from = number(ini, s, "start", 0.f);
         one.to = number(ini, s, "stop", flt_max);
+        one.delay = number(ini, s, "delay", 0.f);
         one.volume = number(ini, s, "volume", 1.f);
         one.speed = number(ini, s, "speed", 1.f);
         one.seek = number(ini, s, "from", -1.f);
@@ -102,7 +104,7 @@ void follow(Playing& one, float now)
     if (!one.started && now >= one.from)
     {
         one.started = true;
-        one.sound.play_at_pos(nullptr, at, one.flags);
+        one.sound.play_at_pos(nullptr, at, one.flags, one.delay);
         one.sound.set_volume(one.volume);
         one.sound.set_frequency(one.speed);
         if (one.seek >= 0.f)
@@ -117,6 +119,38 @@ void follow(Playing& one, float now)
         one.deferred ? one.sound.stop_deferred() : one.sound.stop();
     }
 }
+
+// The music of the menu and of the loading screens.
+struct Music
+{
+    SoundMusicList list;
+    float from{}, to{ flt_max };
+    bool started{}, stopped{};
+
+    explicit Music(const CInifile& ini)
+    {
+        if (!ini.section_exist("music"))
+            return;
+        pcstr tracks = ini.r_string("music", "tracks");
+        for (int i = 0, count = _GetItemCount(tracks); i < count; ++i)
+        {
+            string_path name;
+            list.tracks.push_back({ _GetItem(tracks, i, name) });
+        }
+        list.next_track = READ_IF_EXISTS(&ini, r_bool, "music", "next_track", false);
+        list.in_order = true;
+        from = number(ini, "music", "start", 0.f);
+        to = number(ini, "music", "stop", flt_max);
+    }
+
+    void follow(float now)
+    {
+        if (!list.tracks.empty() && now >= from && !std::exchange(started, true))
+            GEnv.Sound->play_music(this, list);
+        if (now >= to && !std::exchange(stopped, true))
+            GEnv.Sound->stop_music(this);
+    }
+};
 
 // Boxes of solid matter.
 xr_unique_ptr<CDB::MODEL> walls(const CInifile& ini)
@@ -142,6 +176,82 @@ xr_unique_ptr<CDB::MODEL> walls(const CInifile& ini)
     model->build(faces.getV(), u32(faces.getVS()), faces.getT(), u32(faces.getTS()));
     return model;
 }
+
+// What happens in a scene, frame by frame, whatever makes the time go by.
+class Performance
+{
+    Flags32 m_flags{ psSoundFlags };
+    int m_voices{ psSoundTargets };
+    xr_unique_ptr<CDB::MODEL> m_walls;
+    xr_vector<Playing> m_sounds;
+    Music m_music;
+    Fvector m_from{}, m_velocity{}, m_ahead{};
+    float m_turn{}, m_step{};
+    Fvector2 m_hitch{ flt_max, 0.f }, m_pause{ flt_max, flt_max };
+    bool m_stalled{}, m_paused{};
+
+public:
+    float seconds{}, now{}, took{}; // the last frame
+    Fvector listener{}, facing{};
+
+    explicit Performance(const CInifile& ini) : m_walls(walls(ini)), m_music(ini)
+    {
+        ::Random.seed(1);
+        psSoundFlags.set(ss_EFX, READ_IF_EXISTS(&ini, r_bool, "scene", "room", false));
+        psSoundTargets = int(number(ini, "scene", "voices", float(psSoundTargets)));
+        DefaultSoundScene = GEnv.Sound->create_scene();
+        if (m_walls)
+        {
+            Fbox bounds;
+            bounds.set(Fvector{ -1000.f, -1000.f, -1000.f }, Fvector{ 1000.f, 1000.f, 1000.f });
+            DefaultSoundScene->set_geometry_occ(m_walls.get(), bounds);
+        }
+        m_from = vector(ini, "listener", "position", {});
+        m_velocity = vector(ini, "listener", "velocity", {});
+        m_ahead = vector(ini, "listener", "direction", { 0.f, 0.f, 1.f });
+        m_ahead.normalize();
+        m_turn = number(ini, "listener", "turn", 0.f);
+        seconds = number(ini, "scene", "seconds", 2.f);
+        took = m_step = number(ini, "scene", "step", 1.f / 60.f);
+        if (ini.line_exist("scene", "hitch"))
+            m_hitch = ini.r_fvector2("scene", "hitch");
+        if (ini.line_exist("scene", "pause"))
+            m_pause = ini.r_fvector2("scene", "pause");
+        m_sounds = sounds(ini);
+    }
+
+    ~Performance()
+    {
+        m_sounds.clear();
+        GEnv.Sound->destroy_scene(DefaultSoundScene);
+        psSoundFlags = m_flags;
+        psSoundTargets = m_voices;
+    }
+
+    void act()
+    {
+        for (Playing& one : m_sounds)
+            follow(one, now);
+        m_music.follow(now);
+        if (const bool still = now >= m_pause.x && now < m_pause.y; still != m_paused)
+            GEnv.Sound->pause_emitters(m_paused = still);
+        Fmatrix heading;
+        heading.rotateY(deg2rad(m_turn * now));
+        heading.transform_dir(facing, m_ahead);
+        listener = Fvector(m_velocity).mul(now).add(m_from);
+    }
+
+    void advance()
+    {
+        took = m_step;
+        if (!m_stalled && now >= m_hitch.x)
+        {
+            m_stalled = true;
+            took = m_hitch.y;
+        }
+        now += took;
+    }
+};
 
 u32 output_channels(const std::string& name)
 {
@@ -195,8 +305,6 @@ bool play(const char* scene, Recording& recording, Cost& cost, const std::string
     const auto ini = read(scene);
     if (!ini)
         return false;
-    ::Random.seed(1);
-
     SoundOffline to;
     to.rate = u32(number(*ini, "scene", "rate", 48000.f));
     to.speakers = output_channels(
@@ -204,77 +312,65 @@ bool play(const char* scene, Recording& recording, Cost& cost, const std::string
     recording = { to.rate, to.speakers ? to.speakers : 2u };
     cost = {};
 
-    const Flags32 flags = psSoundFlags;
-    psSoundFlags.set(ss_EFX, READ_IF_EXISTS(ini, r_bool, "scene", "room", false));
-
     CSoundManager manager;
     manager.CreateOffline(to);
     const bool ready = manager.IsSoundEnabled();
     if (ready)
     {
-        const auto geometry = walls(*ini);
-        DefaultSoundScene = GEnv.Sound->create_scene();
-        if (geometry)
-        {
-            Fbox bounds;
-            bounds.set(Fvector{ -1000.f, -1000.f, -1000.f }, Fvector{ 1000.f, 1000.f, 1000.f });
-            DefaultSoundScene->set_geometry_occ(geometry.get(), bounds);
-        }
-
-        const Fvector position = vector(*ini, "listener", "position", {}),
-                      velocity = vector(*ini, "listener", "velocity", {});
-        Fvector ahead = vector(*ini, "listener", "direction", { 0.f, 0.f, 1.f });
-        ahead.normalize();
-        const Fvector up{ 0.f, 1.f, 0.f };
-        const float turn = number(*ini, "listener", "turn", 0.f);
-
-        const float seconds = number(*ini, "scene", "seconds", 2.f), step = number(*ini, "scene", "step", 1.f / 60.f);
-        const Fvector2 hitch =
-            ini->line_exist("scene", "hitch") ? ini->r_fvector2("scene", "hitch") : Fvector2{ flt_max, 0.f };
-        const size_t frames = size_t(double(seconds) * to.rate);
+        Performance performance(*ini);
+        const size_t frames = size_t(double(performance.seconds) * to.rate);
         recording.samples.resize(frames * recording.channels);
+        CTimer timer;
+        for (size_t mixed = 0; mixed < frames;)
         {
-            xr_vector<Playing> playing = sounds(*ini);
-            CTimer timer;
-            float now = 0.f, dt = step;
-            bool stalled = false;
-            for (size_t mixed = 0; mixed < frames;)
-            {
-                for (Playing& one : playing)
-                    follow(one, now);
-                Fmatrix heading;
-                heading.rotateY(deg2rad(turn * now));
-                Fvector facing;
-                heading.transform_dir(facing, ahead);
+            performance.act();
+            timer.Start();
+            manager.StepOffline(performance.listener, performance.facing, { 0.f, 1.f, 0.f }, performance.took);
+            cost.engine_ms += timer.GetElapsed_sec() * 1000.;
 
-                timer.Start();
-                manager.StepOffline(Fvector(velocity).mul(now).add(position), facing, up, dt);
-                cost.engine_ms += timer.GetElapsed_sec() * 1000.;
+            performance.advance();
+            const size_t next = std::min(size_t(double(performance.now) * to.rate), frames);
+            timer.Start();
+            manager.MixOffline(recording.samples.data() + mixed * recording.channels, u32(next - mixed));
+            cost.mixer_ms += timer.GetElapsed_sec() * 1000.;
+            mixed = next;
 
-                dt = step;
-                if (!stalled && now >= hitch.x)
-                {
-                    stalled = true;
-                    dt = hitch.y;
-                }
-                now += dt;
-                const size_t next = std::min(size_t(double(now) * to.rate), frames);
-                timer.Start();
-                manager.MixOffline(recording.samples.data() + mixed * recording.channels, u32(next - mixed));
-                cost.mixer_ms += timer.GetElapsed_sec() * 1000.;
-                mixed = next;
-
-                CSound_stats stats;
-                GEnv.Sound->statistic(&stats, nullptr);
-                cost.voices = std::max(cost.voices, stats._rendered);
-            }
+            CSound_stats stats;
+            GEnv.Sound->statistic(&stats, nullptr);
+            cost.voices = std::max(cost.voices, stats._rendered);
         }
-        GEnv.Sound->destroy_scene(DefaultSoundScene);
-        cost.engine_ms /= seconds;
-        cost.mixer_ms /= seconds;
+        cost.engine_ms /= performance.seconds;
+        cost.mixer_ms /= performance.seconds;
     }
     manager.Destroy();
-    psSoundFlags = flags;
+    return ready;
+}
+
+bool listen(const char* scene, CSound_stats& stats)
+{
+    const auto ini = read(scene);
+    if (!ini)
+        return false;
+    CSoundManager manager;
+    manager.CreateAloud();
+    const bool ready = manager.IsSoundEnabled();
+    if (ready)
+    {
+        Performance performance(*ini);
+        CTimer timer;
+        timer.Start();
+        while (performance.now < performance.seconds)
+        {
+            performance.act();
+            GEnv.Sound->listen(performance.listener, performance.facing, { 0.f, 1.f, 0.f });
+            GEnv.Sound->update();
+            performance.advance();
+            if (const float early = performance.now - timer.GetElapsed_sec(); early > 0.f)
+                std::this_thread::sleep_for(std::chrono::duration<float>(early));
+        }
+        GEnv.Sound->statistic(&stats, nullptr);
+    }
+    manager.Destroy();
     return ready;
 }
 

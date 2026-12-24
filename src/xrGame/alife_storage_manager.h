@@ -59,5 +59,5 @@ public:
     bool load(LPCSTR save_name = 0);
     // Takes the world as it is now; a thread of its own writes it.
     bool save(LPCSTR save_name = 0, bool update_name = true, bool show_status = true);
-    void save(NET_Packet& net_packet);
+    void request_save(pcstr name, bool update_name, bool show_status);
 };

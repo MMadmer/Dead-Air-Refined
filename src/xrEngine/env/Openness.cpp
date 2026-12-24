@@ -1,0 +1,329 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
+#include "stdafx.h"
+
+#include "env/Openness.h"
+
+#include "VoxelTerrain.h"
+
+#include "xrCore/Threading/ParallelFor.hpp"
+#include "xrMaterialSystem/GameMtlLib.h"
+
+#include <atomic>
+
+namespace env
+{
+namespace
+{
+// A question is asked over the asker's own capsule and the roughness of the ground.
+constexpr float sky_above = 0.6f;
+constexpr float wind_above = 0.8f;
+// A roof covers a point from this far above it on, metres; less far, in part.
+constexpr float cover_softness = 0.5f;
+// The lee of an obstacle is whole for five of its heights downwind and gone after fifteen; it is looked for this far, m.
+constexpr float lee_whole = 5.f, lee_gone = 15.f;
+constexpr float lee_range = 12.f;
+constexpr float lee_wind = 0.35f;
+constexpr float leaves_wind = 0.45f;
+
+// Texel centres stand at whole numbers of a grid.
+struct RasterGrid
+{
+    float x0, z0, per_metre;
+    int width, depth;
+    float X(float x) const { return (x - x0) * per_metre; }
+    float Z(float z) const { return (z - z0) * per_metre; }
+    size_t At(int x, int z) const { return size_t(z) * size_t(width) + size_t(x); }
+};
+
+struct Corners
+{
+    float x[3], y[3], z[3];
+    Corners(const RasterGrid& grid, const Fvector& a, const Fvector& b, const Fvector& c)
+        : x{grid.X(a.x), grid.X(b.x), grid.X(c.x)}, y{a.y, b.y, c.y}, z{grid.Z(a.z), grid.Z(b.z), grid.Z(c.z)}
+    {
+    }
+};
+
+// Every texel centre under or over the triangle: write(index, the height of its plane there).
+template <typename Write>
+void raster_inside(const RasterGrid& grid, const Corners& t, const Write& write)
+{
+    const float area = (t.x[1] - t.x[0]) * (t.z[2] - t.z[0]) - (t.x[2] - t.x[0]) * (t.z[1] - t.z[0]);
+    if (_abs(area) < 1e-6f)
+        return;
+    const auto [x_min, x_max] = std::minmax({t.x[0], t.x[1], t.x[2]});
+    const auto [z_min, z_max] = std::minmax({t.z[0], t.z[1], t.z[2]});
+    const auto [y_min, y_max] = std::minmax({t.y[0], t.y[1], t.y[2]});
+    const int x0 = std::max(iCeil(x_min), 0), x1 = std::min(iFloor(x_max), grid.width - 1);
+    const int z0 = std::max(iCeil(z_min), 0), z1 = std::min(iFloor(z_max), grid.depth - 1);
+    const float inverse = 1.f / area;
+    for (int z = z0; z <= z1; ++z)
+        for (int x = x0; x <= x1; ++x)
+        {
+            float share[3];
+            for (int k = 0; k < 3; ++k)
+            {
+                const int p = (k + 1) % 3, q = (k + 2) % 3;
+                share[k] = ((t.x[q] - t.x[p]) * (float(z) - t.z[p]) - (float(x) - t.x[p]) * (t.z[q] - t.z[p])) * inverse;
+            }
+            if (share[0] < 0.f || share[1] < 0.f || share[2] < 0.f)
+                continue;
+            write(grid.At(x, z), std::clamp(share[0] * t.y[0] + share[1] * t.y[1] + share[2] * t.y[2], y_min, y_max));
+        }
+}
+
+// Every texel whose square the triangle touches as seen from above, a wall's line of them included: write(index).
+template <typename Write>
+void raster_touched(const RasterGrid& grid, const Corners& t, const Write& write)
+{
+    const auto [x_min, x_max] = std::minmax({t.x[0], t.x[1], t.x[2]});
+    const auto [z_min, z_max] = std::minmax({t.z[0], t.z[1], t.z[2]});
+    const int x0 = std::max(iFloor(x_min + 0.5f), 0), x1 = std::min(iFloor(x_max + 0.5f), grid.width - 1);
+    const int z0 = std::max(iFloor(z_min + 0.5f), 0), z1 = std::min(iFloor(z_max + 0.5f), grid.depth - 1);
+    float nx[3], nz[3], low[3], high[3];
+    for (int e = 0; e < 3; ++e)
+    {
+        const int f = (e + 1) % 3;
+        nx[e] = t.z[e] - t.z[f];
+        nz[e] = t.x[f] - t.x[e];
+        const auto [least, most] =
+            std::minmax({nx[e] * t.x[0] + nz[e] * t.z[0], nx[e] * t.x[1] + nz[e] * t.z[1], nx[e] * t.x[2] + nz[e] * t.z[2]});
+        const float reach = 0.5f * (_abs(nx[e]) + _abs(nz[e]));
+        low[e] = least - reach;
+        high[e] = most + reach;
+    }
+    for (int z = z0; z <= z1; ++z)
+        for (int x = x0; x <= x1; ++x)
+        {
+            bool touched = true;
+            for (int e = 0; e < 3 && touched; ++e)
+            {
+                const float at = nx[e] * float(x) + nz[e] * float(z);
+                touched = at >= low[e] && at <= high[e];
+            }
+            if (touched)
+                write(grid.At(x, z));
+        }
+}
+
+using Height = OpennessMap::Height;
+
+void raise(Height& cell, Height value)
+{
+    std::atomic_ref<Height> shared(cell);
+    Height held = shared.load(std::memory_order_relaxed);
+    while (held < value && !shared.compare_exchange_weak(held, value, std::memory_order_relaxed)) {}
+}
+// (0 stands for nothing yet.)
+void lower(Height& cell, Height value)
+{
+    std::atomic_ref<Height> shared(cell);
+    Height held = shared.load(std::memory_order_relaxed);
+    while ((!held || held > value) && !shared.compare_exchange_weak(held, value, std::memory_order_relaxed)) {}
+}
+
+float share(float value) { return std::clamp(value, 0.f, 1.f); }
+
+// The terrain's surface at a place; far below everything beside it.
+float terrain_height(const OpennessFrame& frame, float x, float z)
+{
+    const Fbox& box = frame.terrain_box;
+    const bool inside = frame.terrain && x >= box.vMin.x && x <= box.vMax.x && z >= box.vMin.z && z <= box.vMax.z;
+    return inside ? vox_height_at(frame.terrain.get(), x, z) : -flt_max;
+}
+
+xr_vector<OpennessSource::Kind> kinds_of_materials()
+{
+    xr_vector<OpennessSource::Kind> kinds(GMLib.CountMaterial(), OpennessSource::solid);
+    for (u32 i = 0; i < kinds.size(); ++i)
+        if (const SGameMtl* material = GMLib.GetMaterialByIdx(u16(i)); material && material->Flags.test(SGameMtl::flPassable))
+            kinds[i] = material->Flags.test(SGameMtl::flLiquid) ? OpennessSource::nothing : OpennessSource::crown;
+    return kinds;
+}
+} // namespace
+
+void OpennessMap::Bake(const OpennessSource& source)
+{
+    *this = {};
+    if (!source.count || !source.bounds.is_valid())
+        return;
+    const Fbox& box = source.bounds;
+    const float side_x = box.vMax.x - box.vMin.x, side_z = box.vMax.z - box.vMin.z;
+    texel = std::max(min_texel, std::max(side_x, side_z) / float(max_side - 2));
+    corner.set(box.vMin.x, box.vMin.z);
+    // (Even, so that every block is whole.)
+    width = (iCeil(side_x / texel) + 2) & ~1;
+    depth = (iCeil(side_z / texel) + 2) & ~1;
+    base = box.vMin.y;
+    step = std::max(0.01f, (box.vMax.y - box.vMin.y) / 65000.f);
+    block_width = width / 2;
+    block_depth = depth / 2;
+
+    const RasterGrid fine{corner.x, corner.y, 1.f / texel, width, depth};
+    const RasterGrid coarse{corner.x + 0.5f * texel, corner.y + 0.5f * texel, 0.5f / texel, block_width, block_depth};
+    const auto pack = [&](float y) { return Height(std::clamp(iFloor((y - base) / step + 0.5f), 0, 65533) + 1); };
+
+    roof.assign(size_t(width) * size_t(depth), 0);
+    // What a block is made of: the highest underside, the foot and the top of the walls, the top of the leaves.
+    struct Parts
+    {
+        Height ceiling, foot, wall, crown;
+    };
+    xr_vector<Parts> parts(size_t(block_width) * size_t(block_depth), Parts{});
+    xr_parallel_for(TaskRange<u32>(0, source.count), [&](const TaskRange<u32>& range) {
+        for (u32 i = range.begin(); i != range.end(); ++i)
+        {
+            const CDB::TRI& triangle = source.triangles[i];
+            const auto kind = triangle.material < source.kinds.size() ? source.kinds[triangle.material] : OpennessSource::solid;
+            if (kind == OpennessSource::nothing)
+                continue;
+            const Fvector &a = source.vertices[triangle.verts[0]], &b = source.vertices[triangle.verts[1]],
+                          &c = source.vertices[triangle.verts[2]];
+            if (kind == OpennessSource::crown)
+            {
+                raster_inside(coarse, {coarse, a, b, c}, [&](size_t at, float y) { raise(parts[at].crown, pack(y)); });
+                continue;
+            }
+            Fvector normal;
+            normal.mknormal_non_normalized(a, b, c);
+            const float length = normal.magnitude();
+            if (length < 1e-8f)
+                continue;
+            raster_inside(fine, {fine, a, b, c}, [&](size_t at, float y) { raise(roof[at], pack(y)); });
+            const float up = normal.y / length;
+            if (up < -0.3f)
+                raster_inside(coarse, {coarse, a, b, c}, [&](size_t at, float y) { raise(parts[at].ceiling, pack(y)); });
+            else if (up < 0.3f)
+            {
+                const Height foot = pack(std::min({a.y, b.y, c.y})), top = pack(std::max({a.y, b.y, c.y}));
+                raster_touched(coarse, {coarse, a, b, c}, [&](size_t at) {
+                    lower(parts[at].foot, foot);
+                    raise(parts[at].wall, top);
+                });
+            }
+        }
+    });
+
+    // The wind is held by the walls and by all matter between the topmost surface and the highest hollow under it: the
+    // whole ground, or no more than the deck of a bridge. Two spans apart are the lower one, where people live.
+    blocks.resize(parts.size());
+    xr_parallel_for(TaskRange<int>(0, block_depth), [&](const TaskRange<int>& rows) {
+        for (int z = rows.begin(); z != rows.end(); ++z)
+            for (int x = 0; x < block_width; ++x)
+            {
+                const Parts& p = parts[coarse.At(x, z)];
+                const size_t at = fine.At(x * 2, z * 2);
+                Height low = p.ceiling;
+                Height high = std::max({roof[at], roof[at + 1], roof[at + width], roof[at + width + 1]});
+                if (p.wall)
+                {
+                    const bool apart = !high || p.foot > high || low > p.wall;
+                    const bool wall_first = apart && (!high || p.foot <= low);
+                    if (wall_first)
+                    {
+                        low = p.foot;
+                        high = p.wall;
+                    }
+                    else if (!apart)
+                    {
+                        low = std::min(low, p.foot);
+                        high = std::max(high, p.wall);
+                    }
+                }
+                blocks[coarse.At(x, z)] = {low, high, p.crown};
+            }
+    });
+}
+
+float OpennessMap::CoverAt(float x, float y, float z) const
+{
+    const float fx = (x - corner.x) / texel, fz = (z - corner.y) / texel;
+    const float ix = floorf(fx), iz = floorf(fz);
+    if (!(ix >= -1.f && iz >= -1.f && ix < float(width) && iz < float(depth)))
+        return 0.f;
+    const float tx = fx - ix, tz = fz - iz;
+    const auto covered = [&](int cx, int cz) {
+        if (cx < 0 || cz < 0 || cx >= width || cz >= depth)
+            return 0.f;
+        const Height value = roof[size_t(cz) * size_t(width) + size_t(cx)];
+        return value ? share((Unpack(value) - y) / cover_softness) : 0.f;
+    };
+    const int cx = int(ix), cz = int(iz);
+    return (covered(cx, cz) * (1.f - tx) + covered(cx + 1, cz) * tx) * (1.f - tz) +
+        (covered(cx, cz + 1) * (1.f - tx) + covered(cx + 1, cz + 1) * tx) * tz;
+}
+
+const OpennessMap::Block* OpennessMap::BlockAt(float x, float z) const
+{
+    const float fx = floorf((x - corner.x) / (2.f * texel) + 0.25f), fz = floorf((z - corner.y) / (2.f * texel) + 0.25f);
+    if (!(fx >= 0.f && fz >= 0.f && fx < float(block_width) && fz < float(block_depth)))
+        return nullptr;
+    return &blocks[size_t(fz) * size_t(block_width) + size_t(fx)];
+}
+
+float OpennessFrame::Sky(const Fvector& pos) const
+{
+    if (!map)
+        return 0.f;
+    const float y = pos.y + sky_above;
+    return 1.f - std::max(map->CoverAt(pos.x, y, pos.z), share((terrain_height(*this, pos.x, pos.z) - y) / cover_softness));
+}
+
+float OpennessFrame::Wind(const Fvector& pos, float heading) const
+{
+    const float sky = Sky(pos);
+    if (sky <= 0.f)
+        return 0.f;
+
+    // Upwind from the point: whatever holds the wind at its height.
+    const float y = pos.y + wind_above;
+    const float dx = -_sin(heading), dz = -_cos(heading);
+    const float stride = 2.f * map->texel;
+    float shelter = 0.f;
+    const auto stand = [&](float top, float distance) {
+        shelter = std::max(shelter, share((lee_gone - distance / std::max(top - y, 1e-3f)) / (lee_gone - lee_whole)));
+    };
+    for (float distance = 0.5f * stride; distance < lee_range && shelter < 1.f; distance += stride)
+    {
+        const float x = pos.x + dx * distance, z = pos.z + dz * distance;
+        if (const OpennessMap::Block* block = map->BlockAt(x, z); block && block->high)
+            if (const float top = map->Unpack(block->high); top > y && map->Unpack(block->low) < y)
+                stand(top, distance);
+        if (const float top = terrain_height(*this, x, z); top > y)
+            stand(top, distance);
+    }
+
+    const OpennessMap::Block* over = map->BlockAt(pos.x, pos.z);
+    const bool leaves = over && over->crown && map->Unpack(over->crown) > y + 1.f;
+    return sky * (1.f + (lee_wind - 1.f) * shelter) * (leaves ? leaves_wind : 1.f);
+}
+
+void Openness::Load(const CDB::MODEL& model, const Fbox& bounds)
+{
+    OpennessMap map;
+    map.Bake({model.get_verts(), model.get_tris(), u32(model.get_tris_count()), bounds, kinds_of_materials()});
+    m_map = std::move(map);
+    m_now.map = m_map.Valid() ? &m_map : nullptr;
+}
+
+void Openness::Reset()
+{
+    m_now = {};
+    m_map = {};
+    m_serial = 0;
+}
+
+void Openness::Follow(const CVoxelTerrain& ground)
+{
+    if (ground.Serial() == m_serial && ground.Exists() == bool(m_now.terrain))
+        return;
+    m_serial = ground.Serial();
+    m_now.terrain = {ground.Acquire(), [](const vox_field* field) {
+                         if (field)
+                             vox_release(field);
+                     }};
+    m_now.terrain_box = ground.Box();
+}
+} // namespace env

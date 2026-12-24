@@ -3,7 +3,7 @@
 
 #pragma once
 
-// 3D PDA feature core (docs/dead-air/pda-3d-port-plan.md, docs/dead-air/pda-1to1-plan.md).
+// 3D PDA feature core (docs/dead-air/PDA_3D.md).
 // Holds the session state (is the hand presenter up, is the UI focused), reads the data side
 // (dead_air_x64_pda3d.ltx) and publishes the screen-shader constants each frame.
 // Mechanism here, bindings in data: no item sections, level names or foreign-mod script

@@ -5,7 +5,6 @@
 #include "xrCore/FMesh.hpp"
 #include "Common/LevelStructure.hpp"
 #include "xrEngine/IGame_Persistent.h"
-#include "xrCore/stream_reader.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_level_edits.h"
 #include "xrCore/XMS/xms_level_things.h"
@@ -36,7 +35,9 @@
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
+#include "Layers/Vulkan/Render/da_rain_sheet.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_reeds.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
@@ -58,6 +59,7 @@ void CRender::level_Load(IReader* fs)
     da_rain_wetness_on_level_load();
     // The previous level's lamp slots (da_smap_cache.h).
     da_smap_cache_reset();
+    r_rain.forget();
     da_lv_reset();
     da_light_grid_reset();
     // Nothing the previous level left in TAA or the upscaler belongs to this one.
@@ -112,7 +114,7 @@ void CRender::level_Load(IReader* fs)
     // VB,IB,SWI
     g_pGamePersistent->LoadTitle("st_loading_geometry");
     {
-        CStreamReader* geom = FS.rs_open("$level$", "level.geom");
+        IReader* geom = FS.r_open("$level$", "level.geom");
         R_ASSERT2(geom, "level.geom");
         LoadBuffers(geom, false);
         LoadSWIs(geom);
@@ -120,7 +122,7 @@ void CRender::level_Load(IReader* fs)
     }
 
     //...and alternate/fast geometry
-    if (CStreamReader* geom = FS.rs_open("$level$", "level.geomX"))
+    if (IReader* geom = FS.r_open("$level$", "level.geomX"))
     {
         LoadBuffers(geom, true);
         FS.r_close(geom);
@@ -161,6 +163,8 @@ void CRender::level_Load(IReader* fs)
     g_pGamePersistent->LoadPump();
     // The voxel terrain's maps, which the ground window, the snow and the blades read beside the collision mesh.
     da_voxel_level_load();
+    da_rain_sheet_create();
+    da_wind_local_level_load();
     // The collision mesh on the GPU, then the snow fields on it, then the blades over both: after the trees, whose
     // collision changes the level's (da_trees.cpp collide; every triangle index moves). (Between these long steps the
     // loading screen gets a frame: LoadPump.)
@@ -411,7 +415,7 @@ void CRender::level_Unload()
     Memory.mem_compact();
 }
 
-void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
+void CRender::LoadBuffers(IReader* base_fs, bool alternative)
 {
     R_ASSERT2(base_fs, "Could not load geometry. File not found.");
     const DaGeometryTimer da_geometry_timer(alternative);
@@ -421,7 +425,7 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
         xr_vector<VertexStagingBuffer>& vbuffers = alternative ? xVB : nVB;
 
         // Use DX9-style declarators
-        CStreamReader* fs = base_fs->open_chunk(fsL_VB);
+        IReader* fs = base_fs->open_chunk(fsL_VB);
         R_ASSERT2(fs, "Could not load geometry. File 'level.geom?' corrupted.");
 
         const u32 count = fs->r_u32();
@@ -448,9 +452,9 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
             //  TODO: Check fragmentation.
             //  Check if buffer is less then 2048 kb
             const size_t dataSize = size_t(vCount) * vSize;
-            const void* data = fs->pointer_contiguous(dataSize);
+            const void* data = fs->r_view(dataSize);
+            R_ASSERT2(data, "Could not load geometry. File 'level.geom?' corrupted.");
             vbuffers[i].CreateFromData(data, dataSize);
-            fs->advance(static_cast<int>(dataSize));
         }
         fs->close();
     }
@@ -459,7 +463,7 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
     {
         xr_vector<IndexStagingBuffer>& ibuffers = alternative ? xIB : nIB;
 
-        CStreamReader* fs = base_fs->open_chunk(fsL_IB);
+        IReader* fs = base_fs->open_chunk(fsL_IB);
         const u32 count = fs->r_u32();
         ibuffers.resize(count);
         for (u32 i = 0; i < count; i++)
@@ -471,9 +475,9 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
             //  TODO: Check fragmentation.
             //  Check if buffer is less then 2048 kb
             const size_t dataSize = size_t(iCount) * 2;
-            const void* data = fs->pointer_contiguous(dataSize);
+            const void* data = fs->r_view(dataSize);
+            R_ASSERT2(data, "Could not load geometry. File 'level.geom?' corrupted.");
             ibuffers[i].CreateFromData(data, dataSize);
-            fs->advance(static_cast<int>(dataSize));
         }
         fs->close();
     }
@@ -604,12 +608,12 @@ void CRender::LoadSectors(IReader* fs)
     last_sector_id = IRender_Sector::INVALID_SECTOR_ID;
 }
 
-void CRender::LoadSWIs(CStreamReader* base_fs)
+void CRender::LoadSWIs(IReader* base_fs)
 {
     // allocate memory for portals
     if (base_fs->find_chunk(fsL_SWIS))
     {
-        CStreamReader* fs = base_fs->open_chunk(fsL_SWIS);
+        IReader* fs = base_fs->open_chunk(fsL_SWIS);
         u32 item_count = fs->r_u32();
 
         for (auto& SWI : SWIs)
@@ -1868,9 +1872,10 @@ void CRender::NotifyPieces(bool before, bool visible)
     }
     da_gpu_trees_level_load();
     da_rt_level_load();
-    // The lamps' cached static slices hold the casters they drew, and their lists of a piece's trees by pointer:
-    // every one is drawn again.
+    // The lamps' cached static slices and the rain's map hold the casters they drew, and their lists of a piece's
+    // trees by pointer: every one is drawn again.
     da_smap_cache_reset();
+    r_rain.forget();
     // A change the camera can see: the temporal history starts over.
     if (!before && visible)
         da_history_request_reset("level pieces");
@@ -2298,13 +2303,13 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
         xr_vector<u8> want_vb(nVB.size()), want_ib(nIB.size());
         for (const Candidate& c : candidates)
             want_vb[c.vb] = want_ib[c.ib] = 1;
-        CStreamReader* geom = FS.rs_open("$level$", "level.geom");
+        IReader* geom = FS.r_open("$level$", "level.geom");
         if (!geom)
         {
             Msg("! [cuts] %s: level.geom cannot be read again, no visual is cut", level_name);
             return 0;
         }
-        if (CStreamReader* fs = geom->open_chunk(fsL_VB))
+        if (IReader* fs = geom->open_chunk(fsL_VB))
         {
             const u32 count = std::min<u32>(fs->r_u32(), u32(nVB.size()));
             constexpr size_t decl_bytes = (gvk::MAX_DECL_LENGTH + 1) * sizeof(VertexElement);
@@ -2314,27 +2319,25 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
                 fs->peek(dcl, decl_bytes);
                 fs->advance(int((GetDeclLength(dcl) + 1) * sizeof(VertexElement)));
                 const size_t bytes = size_t(fs->r_u32()) * GetDeclVertexSize(dcl, 0);
+                const u8* data = static_cast<const u8*>(fs->r_view(bytes));
+                if (!data)
+                    break;
                 if (want_vb[b])
-                {
-                    const u8* data = static_cast<const u8*>(fs->pointer_contiguous(bytes));
                     vb_bytes[b].assign(data, data + bytes);
-                }
-                fs->advance(int(bytes));
             }
             fs->close();
         }
-        if (CStreamReader* fs = geom->open_chunk(fsL_IB))
+        if (IReader* fs = geom->open_chunk(fsL_IB))
         {
             const u32 count = std::min<u32>(fs->r_u32(), u32(nIB.size()));
             for (u32 b = 0; b < count; ++b)
             {
                 const size_t bytes = size_t(fs->r_u32()) * 2;
+                const u8* data = static_cast<const u8*>(fs->r_view(bytes));
+                if (!data)
+                    break;
                 if (want_ib[b])
-                {
-                    const u8* data = static_cast<const u8*>(fs->pointer_contiguous(bytes));
                     ib_bytes[b].assign(data, data + bytes);
-                }
-                fs->advance(int(bytes));
             }
             fs->close();
         }

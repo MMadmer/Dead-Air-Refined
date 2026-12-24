@@ -44,6 +44,7 @@ class CWeaponList;
 class CEffectorBobbing;
 class CDaScriptCamEffector;
 class CHolderCustom;
+class CCar;
 struct SShootingEffector;
 
 struct SActorAdrenalineSaveState
@@ -72,6 +73,7 @@ class CActorInputHandler;
 
 class CActorMemory;
 class CActorStatisticMgr;
+class HazardSense;
 
 class CLocationManager;
 
@@ -113,7 +115,7 @@ public:
     virtual void shedule_Update(u32 T);
     virtual void UpdateCL();
 
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    virtual void OnEvent(const GameEvent& event);
 
     // Render
     void renderable_RenderBody(u32 context_id, IRenderable* root);
@@ -290,6 +292,7 @@ public:
     void ConsumeAdrenalineSaveState(u16 objectId);
 public:
     void detach_Vehicle();
+    void lose_holder();
     void steer_Vehicle(float angle);
     void attach_Vehicle(CHolderCustom* vehicle);
     bool use_HolderEx(CHolderCustom* object, bool bForce);
@@ -301,6 +304,8 @@ protected:
     bool use_Holder(CHolderCustom* holder);
 
     bool use_Vehicle(CHolderCustom* object);
+    void leave_vehicle(CCar* car);
+    void leave_holder();
     void ActorUse();
     void ActorCarry();
 
@@ -773,12 +778,14 @@ public:
 
 private:
     CActorCondition* m_entity_condition;
+    std::unique_ptr<HazardSense> m_hazards;
 
 protected:
     virtual CEntityConditionSimple* create_entity_condition(CEntityConditionSimple* ec);
 
 public:
     IC CActorCondition& conditions() const;
+    HazardSense& hazards() const { return *m_hazards; }
     virtual IFactoryObject* _construct();
     virtual bool natural_weapon() const { return false; }
     virtual bool natural_detector() const { return false; }

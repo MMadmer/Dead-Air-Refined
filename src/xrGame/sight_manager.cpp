@@ -10,7 +10,6 @@
 #include "sight_manager.h"
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_movement_manager_smart_cover.h"
-#include "xrEngine/profiler.h"
 #include "aimers_weapon.h"
 #include "aimers_bone.h"
 #include "stalker_animation_manager.h"
@@ -93,8 +92,6 @@ static inline float select_speed(
 
 void CSightManager::Exec_Look(float time_delta)
 {
-    START_PROFILE("Sight Manager")
-
     SBoneRotation& body = object().movement().m_body;
     SBoneRotation& head = object().movement().m_head;
 
@@ -181,8 +178,6 @@ void CSightManager::Exec_Look(float time_delta)
     m._24_ = 0.f;
     m.k.set(-_sh, 0.f, _ch);
     m._34_ = 0.f;
-
-    STOP_PROFILE
 }
 
 void CSightManager::setup(const CSightAction& sight_action)
@@ -199,8 +194,6 @@ void CSightManager::setup(const CSightAction& sight_action)
 
 void CSightManager::update()
 {
-    START_PROFILE("Sight Manager")
-
     if (!enabled())
         return;
 
@@ -241,8 +234,6 @@ void CSightManager::update()
     }
 
     inherited::update();
-
-    STOP_PROFILE
 }
 
 void CSightManager::remove_links(IGameObject* object)

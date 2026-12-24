@@ -142,6 +142,7 @@ public:
     bool wallmarks_gbuf_ready() const { return m_wmark_gbuf_ok; }
     bool m_wmark_gbuf_ok = false;
     ref_rt rt_smap_rain;
+    ref_rt rt_smap_rain_static, rt_smap_rain_cover;
     // The sun's exact early-out (r4_rendertarget_accum_direct.cpp, render_phase_sun.cpp): the 8x8
     // blocks' depth range of a cascade, the ranges over 3x3 blocks of the three cascades one under the other, and the
     // accumulation's elements.
@@ -158,9 +159,6 @@ public:
     bool m_gvk_sun_read{};
     bool m_gvk_sun_built[R__NUM_SUN_CASCADES]{};
     ref_rt rt_smap_hud; // first-person hands and item, for self-shadowing only
-
-    //	Igor: for async screenshots
-    gvk::Texture2D* t_ss_async; // 32bit		(r,g,b,a) is situated in the system memory
 
     // Textures
     ref_texture t_material;
@@ -397,6 +395,8 @@ public:
     void phase_wallmarks();
 
     void phase_smap_direct(CBackend& cmd_list, light *L, u32 sub_phase);
+    // A map of the rain's square (r3_R_rain.cpp) to draw into, seen by `combine`.
+    void phase_smap_rain(CBackend& cmd_list, const ref_rt& map, const Fmatrix& combine);
     void phase_smap_direct_tsh(CBackend& cmd_list, light *L, u32 sub_phase);
     void phase_smap_spot_clear(CBackend& cmd_list);
     void phase_smap_spot(CBackend& cmd_list, light* L);

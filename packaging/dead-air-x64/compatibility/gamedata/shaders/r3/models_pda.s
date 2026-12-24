@@ -1,4 +1,4 @@
--- 3D PDA screen material (the Gunslinger original, adapted; docs/dead-air/pda-3d-port-plan.md).
+-- 3D PDA screen material (the Gunslinger original, adapted; docs/dead-air/PDA_3D.md).
 -- The model's screen subset names this engine shader in its OGF; the body subset keeps an
 -- ordinary model shader and goes deferred (sun, dynamic lights, hud shadow, rain).
 -- The screen itself is a forward, sorted, self-lit overlay on top of the lit frame:

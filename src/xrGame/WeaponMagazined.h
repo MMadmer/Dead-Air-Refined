@@ -100,7 +100,8 @@ public:
     [[nodiscard]] bool HaveAmmoInMagazine() const;
     virtual void UnloadMagazine(bool spawn_ammo = true);
 
-    virtual bool GetBriefInfo(II_BriefInfo& info);
+    ItemBrief Brief() const override;
+    ItemBrief::Kinds CarriedOf(const xr_vector<shared_str>& ammunition) const;
 
 public:
     virtual bool SwitchMode();
@@ -148,7 +149,7 @@ public:
     virtual void OnZoomOut();
     void OnNextFireMode();
     void OnPrevFireMode();
-    bool HasFireModes() { return m_bHasDifferentFireModes; }
+    bool HasFireModes() const { return m_bHasDifferentFireModes; }
 
     int GetCurrentFireMode() override
     {

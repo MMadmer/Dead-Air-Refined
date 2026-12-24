@@ -179,24 +179,15 @@ void CHudItem::SwitchState(u32 S)
     if (!object().getDestroy())
     {
         // !!! Just single entry for given state !!!
-        NET_Packet P;
-        object().u_EventGen(P, GE_WPN_STATE_CHANGE, object().ID());
-        P.w_u8(u8(S));
-        object().u_EventSend(P);
+        Level().Post({ GE_WPN_STATE_CHANGE, object().ID(), GameEvent::ItemState{ u8(S) } });
     }
 }
 
-void CHudItem::OnEvent(NET_Packet& P, u16 type)
+void CHudItem::OnEvent(const GameEvent& event)
 {
-    switch (type)
+    switch (event.type)
     {
-    case GE_WPN_STATE_CHANGE:
-    {
-        u8 S;
-        P.r_u8(S);
-        OnStateSwitch(u32(S), GetState());
-    }
-    break;
+    case GE_WPN_STATE_CHANGE: OnStateSwitch(event.as<GameEvent::ItemState>().state, GetState()); break;
     }
 }
 
@@ -253,10 +244,7 @@ void CHudItem::SendHiddenItem()
 {
     if (!object().getDestroy())
     {
-        NET_Packet P;
-        object().u_EventGen(P, GE_WPN_STATE_CHANGE, object().ID());
-        P.w_u8(u8(eHiding));
-        object().u_EventSend(P);
+        Level().Post({ GE_WPN_STATE_CHANGE, object().ID(), GameEvent::ItemState{ u8(eHiding) } });
     }
 }
 

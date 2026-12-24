@@ -190,7 +190,7 @@ public:
     virtual void HitSignal(float P, Fvector& vLocalDir, IGameObject* who, s16 element);
     virtual void Die(IGameObject* who);
 
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    virtual void OnEvent(const GameEvent& event);
     virtual void feel_touch_new(IGameObject* O);
     virtual void feel_touch_delete(IGameObject* O);
     void on_ownership_reject(IGameObject* O, bool just_before_destroy);
@@ -198,7 +198,11 @@ public:
     virtual void Exec_Look(float dt);
     virtual void Hit(SHit* pHDS);
     virtual void PHHit(SHit& H);
-    virtual bool feel_vision_isRelevant(IGameObject* who);
+    Rays eye_rays() override;
+    Perception::Notice eye_notices(IGameObject& object) override;
+    const IGameObject* eye_keeps_on() override;
+    const Perception::Belief* belief(u16 id) const override;
+    void learn(const CEntityAlive& creature, const Perception::Estimate& word) override;
     virtual float Radius() const;
 #ifdef DEBUG
     void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) override;

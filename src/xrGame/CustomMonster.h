@@ -7,12 +7,18 @@
 #include "entity_alive.h"
 #include "creature_pose.h"
 #include "script_entity.h"
-#include "xrEngine/Feel_Vision.h"
+#include "ai/perception/eye.h"
 #include "xrEngine/Feel_Sound.h"
 #include "xrEngine/Feel_Touch.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrCommon/xr_flat_map.h"
 #include "trajectories.h"
+
+namespace Perception
+{
+struct Belief;
+struct Estimate;
+} // namespace Perception
 
 namespace MonsterSpace
 {
@@ -33,7 +39,7 @@ class moving_object;
 
 class CCustomMonster : public CEntityAlive,
                        public CScriptEntity,
-                       public Feel::Vision,
+                       public Perception::Watcher,
                        public Feel::Sound,
                        public Feel::Touch
 {
@@ -70,10 +76,15 @@ public:
     float eye_fov;
     float eye_range;
 
+private:
+    Perception::Eye m_eye;
+
+public:
+    Perception::Eye& eye() { return m_eye; }
+    const Perception::Eye& eye() const { return m_eye; }
+
     float m_fCurSpeed;
 
-    u32 eye_pp_stage;
-    u32 eye_pp_timestamp;
     Fvector m_tEyeShift;
     float m_fEyeShiftYaw;
 
@@ -102,10 +113,13 @@ public:
     // stream executors
     virtual void Exec_Action(float dt);
     virtual void Exec_Look(float dt);
-    void Exec_Visibility();
-    virtual void eye_pp_s0();
-    void eye_pp_s1();
-    void eye_pp_s2();
+    void ask_sight();
+
+    // Perception::Watcher
+    bool eye_open() const override;
+    Fvector eye_place() override;
+    Fmatrix eye_view() override;
+    Rays eye_rays() override;
 
     virtual void UpdateCamera();
 
@@ -149,11 +163,9 @@ public:
     virtual float ffGetRange() const { return eye_range; }
     void set_fov(float new_fov);
     void set_range(float new_range);
-    virtual BOOL feel_visible_isRelevant(IGameObject* O);
     virtual Feel::Sound* dcast_FeelSound() { return this; }
     virtual void Hit(SHit* pHDS);
 
-    virtual void OnEvent(NET_Packet& P, u16 type);
     virtual void net_Destroy();
     virtual bool UsedAI_Locations();
     ///////////////////////////////////////////////////////////////////////
@@ -186,9 +198,13 @@ public:
     bool is_special_killer(IGameObject* obj);
 
     IC CMemoryManager& memory() const;
-    virtual float feel_vision_mtl_transp(IGameObject* O, u32 element);
     void feel_sound_new(IGameObject* who, int type, const CSound_UserDataPtr& user_data,
         const Fvector& position, float power) override;
+
+    // What it takes to be so of another creature: null when it knows nothing of it.
+    virtual const Perception::Belief* belief(u16 id) const { return nullptr; }
+    // A word of where another creature is.
+    virtual void learn(const CEntityAlive& creature, const Perception::Estimate& word) {}
 
     virtual bool useful(const CItemManager* manager, const CGameObject* object) const;
     virtual float evaluate(const CItemManager* manager, const CGameObject* object) const;

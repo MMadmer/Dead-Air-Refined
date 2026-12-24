@@ -43,7 +43,7 @@ public:
 
 private:
     void GetInitalPositionBlenSpeed();
-    void animation_root_position(Fmatrix& pos);
+    bool animation_root_position(Fmatrix& pos);
     void InitalPositionBlending(const Fmatrix& to);
     void SetPosesBlending();
 

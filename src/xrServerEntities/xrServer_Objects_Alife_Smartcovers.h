@@ -23,7 +23,7 @@ class CSE_SmartCover : public CSE_ALifeDynamicObject, public CSE_Shape
 
 public:
     shared_str m_description;
-    float m_hold_position_time;
+    float m_hold_position_time{};
     float m_enter_min_enemy_distance;
     float m_exit_min_enemy_distance;
     BOOL m_is_combat_cover;

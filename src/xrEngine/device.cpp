@@ -3,7 +3,6 @@
 
 #include "Render.h"
 
-#include "xrCore/FS_impl.h"
 #include "xrCore/Hitches.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
@@ -91,7 +90,6 @@ void CRenderDevice::RenderEnd()
     bool precacheOver = false;
     if (dwPrecacheFrame)
     {
-        GEnv.Sound->set_master_volume(0.f);
         dwPrecacheFrame--;
         if (!dwPrecacheFrame)
         {
@@ -103,7 +101,6 @@ void CRenderDevice::RenderEnd()
             FS.forget_archive_pages();
             Msg("* MEMORY USAGE: %d K", Memory.mem_usage() / 1024);
             Msg("* End of synchronization A[%d] R[%d]", b_is_Active, b_is_Ready);
-            FIND_CHUNK_COUNTER_FLUSH();
             if (g_pGamePersistent->GameType() == eGameIDSingle && !psDeviceFlags.test(rsAlwaysActive))
             {
                 if (!(SDL_GetWindowFlags(m_sdlWnd) & SDL_WINDOW_INPUT_FOCUS))
@@ -146,6 +143,7 @@ void CRenderDevice::RenderEnd()
 void CRenderDevice::PreCache(u32 amount, bool wait_user_input)
 {
     dwPrecacheFrame = dwPrecacheTotal = amount;
+    GEnv.Sound->set_master_volume(amount ? 0.f : 1.f);
     if (!amount)
     {
         destroy_precache_light();
@@ -311,7 +309,7 @@ void CRenderDevice::ProcessFrame()
     frame_marker(IRender::FrameMarker::SimulationStart);
     stats.EngineTotal.FrameStart();
     stats.EngineTotal.Begin();
-    Engine.Frame.run(Phase::Input, Phase::Interface);
+    Engine.Frame.run(Phase::Input, Phase::Pose);
     g_bLoaded = true;
     stats.EngineTotal.End();
     stats.EngineTotal.FrameEnd();
@@ -597,13 +595,12 @@ void CRenderDevice::AdvanceClock()
         CTimerBase::FrameClockStop();
 
     {
-        static u32 continual_prev = TimerMM.GetElapsed_ms() - app_inactive_time;
-        const u32 continual_now = TimerMM.GetElapsed_ms() - app_inactive_time;
-        fTimeDeltaUnscaled = std::clamp(float(continual_now - continual_prev) * 0.001f, EPS_S + EPS_S, 0.25f);
+        const s64 real_before = clock.realUs;
+        clock.realUs = TimerMM.GetElapsed_us() - s64(app_inactive_time) * 1000;
+        fTimeDeltaUnscaled = std::clamp(float(clock.realUs - real_before) * 1e-6f, EPS_S + EPS_S, 0.25f);
         if (frame_clock)
             fTimeDeltaUnscaled = g_frame_clock_dt;
-        continual_prev = continual_now;
-        dwTimeContinual = continual_now;
+        dwTimeContinual = u32(clock.realUs / 1000);
     }
 
     fTimeDeltaReal = Timer.GetElapsed_sec();
@@ -614,9 +611,7 @@ void CRenderDevice::AdvanceClock()
     if (psDeviceFlags.test(rsConstantFPS))
     {
         fTimeDelta = 0.033f;
-        fTimeGlobal += 0.033f;
-        dwTimeDelta = 33;
-        dwTimeGlobal += 33;
+        clock.simulate(clock.simUs + 33'000);
     }
     else
     {
@@ -628,11 +623,12 @@ void CRenderDevice::AdvanceClock()
             fTimeDelta = frame_clock ? fTimeDeltaReal : 0.1f * fTimeDelta + 0.9f * fTimeDeltaReal; // smooth random system activity - worst case ~7% error
             clamp(fTimeDelta, EPS_S + EPS_S, .1f); // limit to 10fps minimum
         }
-        fTimeGlobal = TimerGlobal.GetElapsed_sec();
-        const u32 _old_global = dwTimeGlobal;
-        dwTimeGlobal = TimerGlobal.GetElapsed_ms();
-        dwTimeDelta = dwTimeGlobal - _old_global;
+        clock.simulate(TimerGlobal.GetElapsed_us());
     }
+    const u32 time_before = dwTimeGlobal;
+    fTimeGlobal = float(clock.simSeconds);
+    dwTimeGlobal = u32(clock.simUs / 1000);
+    dwTimeDelta = dwTimeGlobal - time_before;
     // Wall clock: with time_factor 20 the console's key repeat used to type twenty characters
     // per press, because ImGui paces repeats on this delta.
     ImGui::GetIO().DeltaTime = fTimeDeltaUnscaled;

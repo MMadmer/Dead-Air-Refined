@@ -1,9 +1,5 @@
 #include "stdafx.h"
 #include "EventAPI.h"
-#include "XR_IOConsole.h"
-
-extern void msRead();
-extern void msCreate(pcstr name);
 
 //---------------------------------------------------------------------
 class CEvent
@@ -141,26 +137,8 @@ void CEventAPI::Defer(pcstr N, u64 P1, u64 P2)
     CS.Leave();
 }
 
-#ifdef DEBUG
-void msParse(pcstr c)
-{
-    if (0 == xr_stricmp(c, "exit"))
-    {
-        Console->Execute("quit");
-    }
-    if (0 == xr_stricmp(c, "quit"))
-    {
-        TerminateProcess(GetCurrentProcess(), 0);
-        Console->Execute("quit");
-    }
-}
-#endif
-
 void CEventAPI::OnFrame()
 {
-#ifdef DEBUG
-    msRead();
-#endif
     CS.Enter();
     if (Events_Deferred.empty())
     {

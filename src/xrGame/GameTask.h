@@ -2,12 +2,12 @@
 
 #include "encyclopedia_article_defs.h"
 #include "GameTaskDefs.h"
+#include "map_location.h"
 
 // XXX: include "xrScriptEngine/script_space_forward.hpp" into Functor.hpp, define functor
 #include "xrScriptEngine/Functor.hpp"
 
 class CGameTaskManager;
-class CMapLocation;
 class CGameTask;
 
 using task_state_functors = xr_vector<luabind::functor<bool>>;
@@ -69,7 +69,7 @@ public:
     shared_str m_map_location;
     u16 m_map_object_id{};
     bool m_def_location_enabled{};
-    CMapLocation* m_linked_map_location{};
+    MapLocationId m_linked_map_location;
 
     // timing
     ALife::_TIME_ID m_ReceiveTime{};
@@ -101,7 +101,7 @@ public:
     auto GetTaskState() const { return m_task_state; }
 
     auto GetTaskType() const { return m_task_type; }
-    virtual CMapLocation* LinkedMapLocation() { return m_linked_map_location; }
+    virtual MapLocationId LinkedMapLocation() { return m_linked_map_location; }
 
     ETaskState UpdateState();
 
@@ -204,7 +204,7 @@ public:
 
     // map
     void OnArrived();
-    CMapLocation* LinkedMapLocation() override;
+    MapLocationId LinkedMapLocation() override;
 
     void FillEncyclopedia() const;
 

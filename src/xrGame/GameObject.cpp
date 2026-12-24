@@ -311,25 +311,20 @@ void CGameObject::net_Destroy()
     m_spawned = false;
 }
 
-void CGameObject::OnEvent(NET_Packet& P, u16 type)
+void CGameObject::OnEvent(const GameEvent& event)
 {
-    switch (type)
+    switch (event.type)
     {
     case GE_HIT:
-    case GE_HIT_STATISTIC:
     {
-        SHit HDS;
-        HDS.PACKET_TYPE = type;
-        HDS.Read_Packet_Cont(P);
-        IGameObject* Hitter = Level().Objects.net_Find(HDS.whoID);
-        HDS.who = Hitter;
-        if (!HDS.who)
-        {
-            Msg("! ERROR: hitter object [%d] is NULL on client.", HDS.whoID);
-        }
-        Hit(&HDS);
-        //---------------------------------------------------------------------------
-        //---------------------------------------------------------------------------
+        // The hit of one who is gone meanwhile is dropped.
+        SHit hit = event.as<SHit>();
+        if (!Level().Server->ID_to_entity(hit.whoID))
+            break;
+        hit.who = Level().Objects.net_Find(hit.whoID);
+        if (!hit.who)
+            Msg("! ERROR: hitter object [%d] is NULL on client.", hit.whoID);
+        Hit(&hit);
     }
     break;
     case GE_DESTROY:
@@ -790,6 +785,7 @@ void CGameObject::update_ai_locations(bool decrement_reference)
             ++reported;
             Msg("! Cross table yields an invalid game vertex %u for [%s]", u32(game_vertex_id), cName().c_str());
         }
+        return;
     }
     ai_location().game_vertex(game_vertex_id);
 }
@@ -995,37 +991,6 @@ void CGameObject::setDestroy(bool _destroy)
         VERIFY(!g_pGameLevel->Objects.registered_object_to_destroy(this));
 }
 
-Fvector CGameObject::get_new_local_point_on_mesh(u16& bone_id) const
-{
-    bone_id = u16(-1);
-    return Fvector().random_dir().mul(.7f);
-}
-
-Fvector CGameObject::get_last_local_point_on_mesh(Fvector const& local_point, u16 const bone_id) const
-{
-    VERIFY(bone_id == u16(-1));
-    Fvector result;
-    // an object without a collision form (pure visual mod data) crashed here; the local
-    // point itself is the honest fallback
-    if (!CForm)
-        return local_point;
-    // Fetch data
-    Fmatrix mE;
-    const Fmatrix& M = XFORM();
-    const Fbox& B = CForm->getBBox();
-    // Build OBB + Ellipse and X-form point
-    Fvector c, r;
-    Fmatrix T, mR, mS;
-    B.getcenter(c);
-    B.getradius(r);
-    T.translate(c);
-    mR.mul_43(M, T);
-    mS.scale(r);
-    mE.mul_43(mR, mS);
-    mE.transform_tiny(result, local_point);
-    return result;
-}
-
 // What CInventoryOwner::renderable_Render draws for a carrier besides itself: the item in its hands unless hidden
 // (CHudItem::renderable_Render), then every attached item where it hangs (CAttachmentOwner::renderable_Render). Their
 // transforms are brought up to this frame first, as renderable_Render does (an NPC behind the camera is drawn by no
@@ -1165,9 +1130,7 @@ void CGameObject::DestroyObject()
     if (getDestroy())
         return;
 
-    NET_Packet P;
-    u_EventGen(P, GE_DESTROY, ID());
-    u_EventSend(P);
+    Level().Post({ GE_DESTROY, ID() });
 }
 
 void CGameObject::shedule_Update(u32 dt)
@@ -1245,9 +1208,16 @@ void CGameObject::net_Relcase(IGameObject* O)
     scriptBinder.net_Relcase(O);
 }
 
-CGameObject::CScriptCallbackExVoid& CGameObject::callback(GameObject::ECallbackType type) const
+const CGameObject::CScriptCallbackExVoid& CGameObject::callback(GameObject::ECallbackType type) const
 {
-    return ((*m_callbacks)[type]);
+    static const CScriptCallbackExVoid nobody;
+    const auto callback = m_callbacks->find(type);
+    return callback == m_callbacks->end() ? nobody : callback->second;
+}
+
+CGameObject::CScriptCallbackExVoid& CGameObject::callback_slot(GameObject::ECallbackType type)
+{
+    return (*m_callbacks)[type];
 }
 
 void CGameObject::clear_callbacks() const
@@ -1314,10 +1284,6 @@ void CGameObject::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool loca
         if (m_anim_mov_ctrl)
             destroy_anim_mov_ctrl();
 
-        VERIFY2(start_pose, make_string("start pose hasn't been specified for animation [%s][%s]",
-                                smart_cast<IKinematicsAnimated&>(*Visual()).LL_MotionDefName_dbg(b->motionID).first,
-                                smart_cast<IKinematicsAnimated&>(*Visual()).LL_MotionDefName_dbg(b->motionID).second));
-
         VERIFY2(!animation_movement(),
             make_string("start pose hasn't been specified for animation [%s][%s]",
                 smart_cast<IKinematicsAnimated&>(*Visual()).LL_MotionDefName_dbg(b->motionID).first,
@@ -1327,7 +1293,7 @@ void CGameObject::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool loca
         IKinematics* K = Visual()->dcast_PKinematics();
         VERIFY(K);
 
-        m_anim_mov_ctrl = xr_new<animation_movement_controller>(&XFORM(), *start_pose, K, b);
+        m_anim_mov_ctrl = xr_new<animation_movement_controller>(&XFORM(), start_pose ? *start_pose : XFORM(), K, b);
     }
 }
 

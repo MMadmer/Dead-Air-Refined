@@ -10,6 +10,8 @@
 //  - a ray that reaches the sky counts toward the share of the sky the surface sees (the combine's sky specular takes it
 //    in place of the baked hemisphere; a crown's card in the way lets 30 % through) and brings no light (the stock
 //    ambient has the sky).
+// Now and then a pixel's last hit, where the screen does not show it, sends one ray of its own the same way, and what that ray
+// brings goes into the world cache at the hit (rt_cache.hlsli).
 // The mean over the rays is the bounced light in the combine's units (D * light, as the accumulator's). The first-person
 // hands and what they hold trace from where they are in the world, as the world's pixels do. Half resolution traces one
 // pixel of each 2x2 block a frame, the four in turn (rt_gi_temporal.hlsl rebuilds the full resolution); full resolution
@@ -26,7 +28,8 @@ cbuffer rt_gi_constants : register( b0 )
 	uint4	refl_mask;	// x instance mask of the rays, y rays a traced pixel, zw trace size
 	float4	gi;			// x half resolution (1) or full (0), y the accumulated lights are bound (0/1), z -, w the glow of
 						// emissive hits
-	float4	gi2;		// x the light a crown lets through (1: the crowns are not tested), y their test's reach
+	float4	gi2;		// x the light a crown lets through (1: the crowns are not tested), y their test's reach, z the hits
+						// feed the world cache (0/1)
 	RtClouds clouds;
 	RtLights lights;
 };
@@ -47,7 +50,19 @@ RWTexture2D<float>	gi_z		: register( u1 );
 
 #define RF_CLOUDS
 #define RF_LIGHTS
+#define RT_CACHE_OUTPUT u2
 #include "rt_reflect.hlsli"
+
+// The visits of a traced pixel to one that feeds the cache.
+#define GI_FEED_VISITS	8u
+
+// Where a ray of its own may leave a hit: its place, normal and the cone there.
+struct GiFrom
+{
+	float3	p, n;
+	float	cone;
+	bool	unseen;		// a hit of the world the screen does not show
+};
 
 // The pixel of a 2x2 block this frame traces (rt_gi_temporal.hlsl takes the same); every pixel at full resolution.
 uint2 gi_trace_pixel( uint2 id )
@@ -75,11 +90,15 @@ float gi_canopy( float3 origin, float3 dir, float tmax )
 	return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? gi2.x : 1.0f;
 }
 
-// The light a ray brings back: (bounced light, reached the sky). A blade, a leaf or a twig sits inside its own plant's
-// stand-in (the scene holds the stock model where the procedural one is drawn): its rays pass the stand-ins' trunks and
-// crowns.
-float4 gi_ray( float3 origin, float3 dir, float cone0, bool foliage, float u )
+// The light a ray brings back: (bounced light, reached the sky), and where it met the world. A blade, a leaf or a twig sits
+// inside its own plant's stand-in (the scene holds the stock model where the procedural one is drawn): its rays pass the
+// stand-ins' trunks and crowns.
+float4 gi_ray( float3 origin, float3 dir, float cone0, bool foliage, float u, out GiFrom at )
 {
+	at.p = origin;
+	at.n = dir;
+	at.cone = cone0;
+	at.unseen = false;
 	RayDesc ray;
 	ray.Origin = origin;
 	ray.Direction = dir;
@@ -128,6 +147,11 @@ float4 gi_ray( float3 origin, float3 dir, float cone0, bool foliage, float u )
 				return float4( seen_lit, 0.0f );
 		}
 	}
+
+	at.p = hit;
+	at.n = hs.normal;
+	at.cone = cone;
+	at.unseen = seen_w <= 0.0f;
 
 	// Off the screen: the sun by its own ray (as the sun's accumulation lights: the cosine, DA_LIGHT_DIFFUSE) and the lamps.
 	rt_hit_albedo( hs, geo, inst, tri, h.bary, h.o2w, cone, view );
@@ -178,11 +202,31 @@ void main( uint3 id : SV_DispatchThreadID )
 	const float cone0 = rt_pixel_size( z_ray, view );
 	const uint rays = max( refl_mask.y, 1u );
 	const uint visit = gi.x < 0.5f ? view.scene.w : view.scene.w >> 2;
+	// The pixels feed the cache in turn; the ray that does is one more, from where the last one ended.
+	const uint turn = visit + id.x + id.y * 3u;
+	const bool feeds = gi2.z > 0.5f && ( turn % GI_FEED_VISITS ) == 0u;
 	float4 sum = 0.0f;
-	[loop] for ( uint i = 0u; i < rays; ++i )
+	GiFrom from;
+	from.p = origin;
+	from.n = n;
+	from.cone = cone0;
+	from.unseen = false;
+	[loop] for ( uint i = 0u; i <= rays; ++i )
 	{
-		const float2 u = da_sample2( pixel, visit, i, rays, RT_STREAM_GI );
-		sum += gi_ray( origin, rt_cosine_dir( n, u ), cone0, foliage, da_sample1( pixel, visit, i, rays, RT_STREAM_GI ) );
+		const bool feed = i == rays;
+		[branch] if ( feed && !( feeds && from.unseen ) )
+			break;
+		const uint2 at = uint2( feed ? turn / GI_FEED_VISITS : visit, feed ? RT_STREAM_FEED : RT_STREAM_GI );
+		const uint ray = feed ? 0u : i, of = feed ? 1u : rays;
+		const float3 dir = rt_cosine_dir( feed ? from.n : n, da_sample2( pixel, at.x, ray, of, at.y ) );
+		GiFrom met;
+		const float4 light = gi_ray( feed ? from.p + from.n * 0.03f : origin, dir, feed ? from.cone : cone0, foliage && !feed,
+			da_sample1( pixel, at.x, ray, of, at.y ), met );
+		[branch] if ( feed )
+			rt_cache_add( from.p, from.n, view.camera.xyz, light.rgb, 1u );
+		else
+			sum += light;
+		from = met;
 	}
 	sum /= float( rays );
 	// The sky seen, as the baked hemisphere means it: 1 in the open (where a wall sees half the sky).

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Publishes content bundles and their chunk maps to the assets repository.
+Publishes content bundles with their chunk maps and packs to the assets repository.
 
 .DESCRIPTION
 Every asset this uploads is permanent. A bundle's name carries the hash of its bytes, so a name
@@ -25,6 +25,8 @@ param(
     # Local clone of the assets repository. The ledger is written here; commits are the
     # operator's to make.
     [string]$AssetsClone = "D:\Games\Dead-Air-Refined_Assets",
+    # Proves the packs; built by the ordinary engine build.
+    [string]$DeltaTool = (Join-Path $PSScriptRoot "..\..\bin\x64\Release\GrizzlyDelta.exe"),
     # Report what would happen and change nothing.
     [switch]$DryRun
 )
@@ -103,6 +105,15 @@ foreach ($bundle in @($assets | Where-Object Kind -eq "bundle")) {
     $assets.Add([pscustomobject]@{ Hash = (Get-Sha256 -Path $mapPath); Size = $mapInfo.Length; Name = $mapName; Tag = $bundle.Tag; Kind = "chunks" })
 }
 
+# And with its pack, proven to make exactly that bundle.
+$bundles = @($assets | Where-Object Kind -eq "bundle")
+& python (Join-Path $PSScriptRoot "update_pack.py") --tool $DeltaTool bundle @($bundles | ForEach-Object Name) --cache $BundleCache --check
+if ($LASTEXITCODE -ne 0) { throw "The packs of the bundles are not right. Make them with dead_air_x64_content_bundles.ps1." }
+foreach ($bundle in $bundles) {
+    $pack = Get-Item -LiteralPath (Join-Path $BundleCache ($bundle.Name + ".pack"))
+    $assets.Add([pscustomobject]@{ Hash = (Get-Sha256 -Path $pack.FullName); Size = $pack.Length; Name = $pack.Name; Tag = $bundle.Tag; Kind = "pack" })
+}
+
 # The digest the engine recomputes at every launch. Verifying it here means a manifest that
 # would be rejected as tampered is caught before its assets are uploaded, not after.
 $sorted = [Linq.Enumerable]::ToArray(
@@ -117,7 +128,7 @@ if ($computed -ne $contentId) {
 }
 
 Write-Host "content $version, id $contentId"
-Write-Host "$($sorted.Count) bundle(s) with chunk maps"
+Write-Host "$($sorted.Count) bundle(s) with chunk maps and packs"
 
 # ---- verify every asset locally before touching the network --------------------------------
 foreach ($asset in $assets) {

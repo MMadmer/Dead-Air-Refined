@@ -2,10 +2,10 @@
 
 #include "GameTaskDefs.h"
 #include "Common/object_interfaces.h"
+#include "map_location.h"
 
 class CGameTaskWrapper;
 class CGameTask;
-class CMapLocation;
 
 class CGameTaskManager
 {
@@ -36,7 +36,7 @@ public:
     }
 
     vGameTasks& GetGameTasks();
-    CGameTask* HasGameTask(const CMapLocation* ml, bool only_inprocess);
+    CGameTask* HasGameTask(MapLocationId location, bool only_inprocess);
     CGameTask* HasGameTask(const TASK_ID& id, bool only_inprocess);
     CGameTask* GiveGameTaskToActor(const TASK_ID& id, u32 timeToComplete, bool bCheckExisting = true, u32 timer_ttl = 0);
     CGameTask* GiveGameTaskToActor(CGameTask* t, u32 timeToComplete, bool bCheckExisting, u32 timer_ttl);
@@ -52,7 +52,7 @@ public:
     CGameTask* IterateGet(CGameTask* t, ETaskState state, ETaskType type, bool bForward);
     u32 GetTaskIndex(CGameTask* t, ETaskState state, ETaskType type = eTaskTypeStoryline);
     u32 GetTaskCount(ETaskState state, ETaskType type = eTaskTypeStoryline);
-    void MapLocationRelcase(CMapLocation* ml);
+    void MapLocationRelcase(MapLocationId location);
 
     // The simulator was unloaded or loaded again: the tasks every open view points at are gone
     void ResetStorage()
