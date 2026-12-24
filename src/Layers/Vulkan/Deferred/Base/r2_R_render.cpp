@@ -29,6 +29,7 @@
 #include "Layers/Vulkan/Deferred/da_frame_pace.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
+#include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 
 namespace xray::render
@@ -158,6 +159,8 @@ void CRender::RenderMenu()
 {
     PIX_EVENT(render_menu);
     UIRenderImpl.Flush();
+    enter_frame_pass(FramePass::Menu);
+    Target->restore_scene();
 
     //	Globals
     RCache.set_CullMode(CULL_CCW);
@@ -213,6 +216,7 @@ void CRender::RenderMenu()
     pv++;
     RImplementation.Vertex.Unlock(4, Target->g_menu->vb_stride);
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    enter_frame_pass(FramePass::Count);
 }
 
 // The marks the level was built with are faces lying on its surface: a nearer depth and an eye moved forward lift them off
@@ -291,6 +295,7 @@ void CRender::Render()
     q_sync_point.End();
 
     GpuTimers.FrameBegin();
+    enter_frame_pass(FramePass::GBuffer);
     // The particles' sprites of this frame, before any view draws them.
     {
         CGpuTimerScope gpu_prep(CGpuTimers::Prep);
@@ -545,10 +550,12 @@ void CRender::Render()
         Lamps.test(RCache);
     }
 
+    enter_frame_pass(FramePass::Rain);
     r_rain.sync();
     da_rain_sheet_run(RCache);
 
     // The snow layer rewrites the G-buffer over every opaque surface, the rain's wet look included.
+    enter_frame_pass(FramePass::Snow);
     {
         CGpuTimerScope gpu_snow(CGpuTimers::SnowLayer);
         da_snow_apply_layer(RCache);
@@ -582,8 +589,10 @@ void CRender::Render()
     }
 
     // Before the sun accumulation: the traced sun shadow it reads, then the frame's shading rates.
+    enter_frame_pass(FramePass::RtSun);
     da_rt_sun_pass(RCache);
     da_vrs_rate_pass(RCache);
+    enter_frame_pass(FramePass::Lights);
 
     // Directional light - fucking sun
     {

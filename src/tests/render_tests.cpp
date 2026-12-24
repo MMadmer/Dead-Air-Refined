@@ -1336,6 +1336,23 @@ TEST(render, targets_needed_together_share_no_memory)
     }
 }
 
+TEST(render, the_scene_lies_in_either_of_its_targets_once_they_exchange)
+{
+    using namespace xray::render;
+    for (const u32 options : { u32(FrameAdvanced), u32(FrameAdvanced | FrameUpscale) })
+    {
+        const u32 scene = frame_target_life(FrameTarget::Generic0, options);
+        const u32 other = frame_target_life(FrameTarget::Generic, options);
+        const FramePass last = options & FrameUpscale ? FramePass::Upscale : FramePass::Display;
+        for (u32 pass = u32(FramePass::Combine); pass <= u32(last); ++pass)
+        {
+            CHECK(scene >> pass & 1u, "options %x: the scene is gone in %s", options, frame_pass_name(FramePass(pass)));
+            CHECK((other >> pass & 1u) == (pass >= u32(FramePass::AntiAliasing)), "options %x: the other in %s", options,
+                frame_pass_name(FramePass(pass)));
+        }
+    }
+}
+
 TEST(render, a_target_lies_where_the_device_lets_it)
 {
     using namespace frame_memory_tests;

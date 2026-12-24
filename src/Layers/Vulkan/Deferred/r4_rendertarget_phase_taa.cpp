@@ -7,6 +7,27 @@ namespace xray::render
 {
 IReader* open_shader(pcstr shader); // ResourceManager.cpp
 
+bool CRenderTarget::taa_follow(bool wanted)
+{
+    if (!wanted || !s_taa)
+    {
+        rt_taa_history.destroy();
+        rt_taa_resolve.destroy();
+        return false;
+    }
+    if (!rt_taa_history)
+    {
+        // 16-bit: the resolve takes 0.06 of a new frame, and a history of ten bits rounds away every correction under
+        // 8/1023, so it never converges back to the sharp frame once the camera stops.
+        const u32 w = Device.dwRenderWidth, h = Device.dwRenderHeight;
+        rt_taa_history.create(r2_RT_taa_history, w, h, gvk::FMT_A16B16G16R16, 1);
+        rt_taa_resolve.create(r2_RT_taa_resolve, w, h, gvk::FMT_A16B16G16R16, 1);
+        m_taa_history_in_resolve = false;
+        da_history_request_reset("the antialiasing begins");
+    }
+    return taa_ready();
+}
+
 // Temporal AA. One resolve pass: the current frame, rendered through the jittered projection
 // (da_temporal.h), is blended with the previous resolved frame reprojected through the motion
 // vectors when the velocity pass made them this frame, through the unjittered camera matrices of
@@ -49,7 +70,7 @@ void CRenderTarget::phase_taa(const Fmatrix& reproject)
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     m_taa_history_in_resolve = !m_taa_history_in_resolve;
 
-    rt_Generic_0->swap_surface(RCache, *rt_Generic);
+    exchange_scene();
 }
 
 // r__motion_vectors 1: the G-buffer's motion vectors laid over the finished frame at display

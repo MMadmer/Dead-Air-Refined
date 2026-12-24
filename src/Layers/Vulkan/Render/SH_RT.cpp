@@ -129,7 +129,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num 
         }
 
         if (place.heap)
-            CHK_DX(gvk::CreateTransientTexture(place.heap, place.offset, desc, &pSurface));
+            CHK_DX(gvk::CreateTransientTexture(place.heap, place.offset, place.passes, desc, &pSurface));
         else
             CHK_DX(HW.pDevice->CreateTexture2D(&desc, nullptr, &pSurface));
     }

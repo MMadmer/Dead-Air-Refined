@@ -388,6 +388,9 @@ UINT64 ResourceBytes(gvk::Resource* resource);
 // undefined: its first use is a clear or a write of every pixel that is read later. From then to the first use of another
 // one over it, it is a texture like any other; before and after that a shader reads zeros from it. A texture read after
 // it lost its memory in the same frame is named in the log once.
+// The plan counts by the passes of the frame, up to 32 of them: SetFramePass says which one the commands that follow on the
+// immediate context belong to, and `passes` of a texture has a bit for each that the plan lets it be used in. A use in
+// another pass, where the plan may have given its memory away, is named in the log once.
 class TransientHeap;
 struct TransientNeeds
 {
@@ -398,7 +401,10 @@ struct TransientNeeds
 bool QueryTransientNeeds(gvk::Device* device, const gvk::Texture2DDesc& desc, TransientNeeds& needs);
 TransientHeap* CreateTransientHeap(gvk::Device* device, UINT64 size, UINT typeBits);
 void ReleaseTransientHeap(TransientHeap* heap); // the memory stays until its last texture is gone and the card is done
-gvk::Result CreateTransientTexture(TransientHeap* heap, UINT64 offset, const gvk::Texture2DDesc& desc, gvk::Texture2D** texture);
+gvk::Result CreateTransientTexture(TransientHeap* heap, UINT64 offset, UINT passes, const gvk::Texture2DDesc& desc,
+    gvk::Texture2D** texture);
+// `name` lives as long as the program. Null: no pass, the time between two frames.
+void SetFramePass(gvk::Context* context, UINT pass, const char* name);
 // The figures of all heaps kept for a crash report: NoteVideoMemory reads them (at most once a second; the swap chain's
 // present calls it), NotedVideoMemory hands the last ones over - local budget and usage, non-local budget and usage -
 // with no lock and no Vulkan call, false before the first reading or for another adapter's ids (0: any).
@@ -628,6 +634,7 @@ using impl::QueryTransientNeeds;
 using impl::CreateTransientHeap;
 using impl::ReleaseTransientHeap;
 using impl::CreateTransientTexture;
+using impl::SetFramePass;
 using impl::StartStreamedEvacuation;
 using impl::ResourceBlock;
 using impl::LogMemoryCensus;

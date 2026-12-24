@@ -339,10 +339,6 @@ CRenderTarget::CRenderTarget()
         rt_SunShaftsPass0.create(*frame_memory, FrameTarget::SunShaftsPass0);
         rt_smaa_edges.create(*frame_memory, FrameTarget::SmaaEdges);
         rt_smaa_blend.create(*frame_memory, FrameTarget::SmaaBlend);
-        // The TAA's history pair, 16-bit: the resolve takes 0.06 of a new frame, and a history of ten bits rounds away
-        // every correction under 8/1023, so it never converges back to the sharp frame once the camera stops.
-        rt_taa_history.create(r2_RT_taa_history, w, h, gvk::FMT_A16B16G16R16, 1);
-        rt_taa_resolve.create(r2_RT_taa_resolve, w, h, gvk::FMT_A16B16G16R16, 1);
         // The reactive mask at render size: the upscalers read it, and native TAA too (the pixels the
         // forward passes painted over the opaque scene take the current frame's weight).
         rt_Reactive.create(*frame_memory, FrameTarget::Reactive);

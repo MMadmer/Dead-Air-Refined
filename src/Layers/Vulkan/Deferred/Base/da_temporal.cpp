@@ -119,6 +119,11 @@ void da_temporal_frame_begin()
         da_history_request_reset("hud mirror");
     g_da_prev_hud_mirror = g_hud_mirror;
 
+    // Exactly one temporal filter: an upscaler replaces TAA; the identity stretch reconstructs nothing.
+    const IUpscaler* upscaler = da_upscaler_current();
+    const bool upscale = upscaler && upscaler->Temporal();
+    const bool taa = RImplementation.Target && RImplementation.Target->taa_follow(!upscaler && ps_r__taa && g_pWorld);
+
     g_da_frame.reset = g_da_reset_pending;
     g_da_reset_pending = false;
 
@@ -126,12 +131,6 @@ void da_temporal_frame_begin()
     g_da_views.vp_nojit = Device.mFullTransform;
     g_da_views.vp_prev = g_da_views.vp_last_valid && !g_da_frame.reset ? g_da_views.vp_last : Device.mFullTransform;
 
-    // Exactly one temporal filter: an upscaler replaces TAA; the identity stretch reconstructs nothing.
-    const IUpscaler* upscaler = da_upscaler_current();
-    const bool upscale = upscaler && upscaler->Temporal();
-    const CRenderTarget* target = RImplementation.Target;
-    const bool taa = !upscaler && ps_r__taa && target && target->rt_taa_history &&
-        target->rt_taa_history->pRT && target->rt_taa_resolve && target->rt_taa_resolve->pRT;
     g_da_frame.active = !menu && (upscale || taa);
     // Native TAA blends ~16 jittered frames: textures take half a mip sharper (with at least 8x
     // anisotropy, as under the upscalers, so the ground does not shimmer). The upscalers set their own.

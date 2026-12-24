@@ -501,6 +501,13 @@ bool Context::Homeless(Resource* r) const
     return true;
 }
 
+void Context::TellUnplanned(Resource* r) const
+{
+    r->told = true;
+    Log("! [vulkan] '%s' is used in the pass '%s', which its place in memory was not planned for", r->censusName,
+        framePassName ? framePassName : "between two frames");
+}
+
 void Context::TakeMemory(Resource* r, VkAccessFlags2 access)
 {
     if (!IsWriteAccess(access) && !r->told)

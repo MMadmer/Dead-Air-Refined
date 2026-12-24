@@ -57,6 +57,6 @@ void CRenderTarget::phase_smaa()
     RCache.set_Element(s_smaa->E[2]);
     RCache.set_Geometry(g_combine);
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-    rt_Generic_0->swap_surface(RCache, *rt_Generic);
+    exchange_scene();
 }
 } // namespace xray::render

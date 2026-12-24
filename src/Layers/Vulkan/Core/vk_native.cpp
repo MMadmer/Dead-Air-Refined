@@ -131,6 +131,14 @@ UINT64 FrameTail(gvk::Device* device)
     return dev && dev->stream ? UINT64(dev->stream->FrameTail().count()) : 0;
 }
 
+void SetFramePass(gvk::Context* context, UINT pass, const char* name)
+{
+    Record(context, [bit = name ? 1u << pass : 0u, name](Context* c) {
+        c->framePass = bit;
+        c->framePassName = name;
+    });
+}
+
 void SaveComputeSection(gvk::Context* context, UINT srvs, UINT uavs)
 {
     Record(context, [srvs, uavs](Context* c) { c->SaveSection(srvs, uavs); });

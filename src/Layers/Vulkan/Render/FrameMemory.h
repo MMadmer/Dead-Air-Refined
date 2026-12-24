@@ -32,4 +32,8 @@ private:
     // The plan's heaps. Null for one the card had no room for: its targets take memory of their own.
     xr_vector<gvk::TransientHeap*> m_heaps;
 };
+
+// What the immediate context is given from here on is the work of this pass, and of the targets it uses those the table has
+// for it (FrameTargets.cpp): the log names any other. Count: the frame is over.
+void enter_frame_pass(FramePass pass);
 } // namespace xray::render

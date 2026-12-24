@@ -19,6 +19,7 @@ struct TargetPlace
 {
     gvk::TransientHeap* heap = nullptr;
     u64 offset = 0;
+    u32 passes = 0; // of the frame, that the share is its own in (frame_target_life)
 };
 
 //////////////////////////////////////////////////////////////////////////

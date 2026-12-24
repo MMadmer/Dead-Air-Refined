@@ -82,9 +82,8 @@ public:
     // SMAA working targets (edge mask / blend weights)
     ref_rt rt_smaa_edges;
     ref_rt rt_smaa_blend;
-    // Camera-TAA history: the previous resolved frame, folded under 1 (da_scene_fold), 16-bit. rt_taa_resolve is the
-    // second target of the resolve pass (the history cannot be read and written at once)
-    // and is copied into rt_taa_history right after it - same format, so CopyResource works.
+    // The native TAA's history: the previous resolved frame, folded under 1 (da_scene_fold), 16-bit. The resolve reads
+    // one of the two and writes the other. They are there while it runs (taa_follow).
     ref_rt rt_taa_history;
     ref_rt rt_taa_resolve;
     // Upscaling (da_upscaler.h). rt_Render_Depth is the scene depth at render size: the base depth itself unless an
@@ -315,6 +314,7 @@ private:
     // The TAA history targets take turns: true = the last resolve wrote rt_taa_resolve, which is
     // this frame's history, and this frame writes rt_taa_history.
     bool m_taa_history_in_resolve{};
+    bool m_scene_exchanged{}; // rt_Generic_0 has rt_Generic's image, and the other way round
 
 public:
     CRenderTarget();
@@ -441,6 +441,9 @@ public:
     void phase_fxaa();
     void phase_smaa();
     void phase_taa(const Fmatrix& reproject);
+    // Whether the native TAA runs this frame: its history comes and goes with it.
+    bool taa_follow(bool wanted);
+    bool taa_ready() const { return rt_taa_history && rt_taa_history->pRT && rt_taa_resolve && rt_taa_resolve->pRT; }
     void phase_sunshafts();
     void phase_da_puddle_refl(); // world reflections in rain puddles
     void phase_water_ripple(); // fixed steps of the interaction ripple field
@@ -451,7 +454,27 @@ public:
     void phase_clouds_composite();
     // The depth the G-buffer left, copied into $user$depth_copy.
     void copy_depth(CBackend& cmd_list);
+    // The frame after the lamps: its passes in the order of FramePass, and what they hand on to one another.
     void phase_combine();
+    struct FrameEnd;
+    void pass_occlusion();
+    void pass_combine(FrameEnd& end);
+    void pass_grab();
+    void pass_reflections();
+    void pass_forward(FrameEnd& end);
+    void pass_reactive(FrameEnd& end);
+    void pass_exposure(FrameEnd& end);
+    void pass_distortion(const FrameEnd& end);
+    void pass_antialiasing(FrameEnd& end);
+    void pass_sunshafts();
+    void pass_upscale(const FrameEnd& end);
+    void pass_motion_blur(const FrameEnd& end);
+    void pass_display(FrameEnd& end);
+    void pass_post_process(const FrameEnd& end);
+    // A pass has drawn the scene anew into rt_Generic: the two targets of the scene exchange their images.
+    void exchange_scene();
+    // Each has its own image again, whose place in memory is planned for what is drawn into it first (FrameTargets.cpp).
+    void restore_scene();
     void phase_combine_volumetric();
     void phase_pp();
     // The picture as the display takes it (r4_rendertarget_phase_output.cpp): into the swap chain's buffer at the frame's

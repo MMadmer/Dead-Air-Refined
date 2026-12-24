@@ -11,7 +11,8 @@
 
 namespace xray::render
 {
-// The parts of a frame in the order the renderer runs them (CRender::Render, CRenderTarget::phase_combine).
+// The parts of a frame in the order the renderer runs them (CRender::Render, CRenderTarget::phase_combine), each begun by
+// enter_frame_pass (FrameMemory.h).
 enum class FramePass : u8
 {
     GBuffer,

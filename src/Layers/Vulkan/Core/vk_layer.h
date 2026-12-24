@@ -879,8 +879,9 @@ public:
     // immediate context's, as `states` is.
     TransientHeap* heap = nullptr;
     u64 heldSince = 0;
+    u32 passes = 0; // of the frame, in which it may be used (SetFramePass)
     bool held = false;
-    bool told = false; // the log heard that it was read out of its turn
+    bool told = false; // the log heard that it was used out of its turn
 
     // Dynamic buffers (USAGE_DYNAMIC): current version; `current.version` changes on every DISCARD.
     DynamicVersion current;
@@ -1681,6 +1682,11 @@ public:
     void TakeMemory(Resource* resource, VkAccessFlags2 access);
     // An image whose bytes another one holds: nothing of it can be read.
     bool Homeless(Resource* resource) const;
+    // An image of a TransientHeap is used in a pass that the plan of its memory does not know of.
+    void TellUnplanned(Resource* resource) const;
+    // SetFramePass (vk_api.h): a bit, none between two frames.
+    u32 framePass = 0;
+    const char* framePassName = nullptr;
     void IndirectCount(bool indexed, gvk::Buffer* args, UINT offset, UINT maxCount, gvk::Buffer* count, UINT countOffset);
     void IndexedRanges(const DrawRange* ranges, UINT count);
     void ReleaseBindings();
