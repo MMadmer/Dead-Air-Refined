@@ -14,11 +14,10 @@
 #include "ai/monsters/ai_monster_effector.h"
 #include "ActorEffector.h"
 #include "ai/monsters/pseudodog/psy_dog_aura.h"
-#include "psy_dog_brain.h"
 #include "alife_object_registry.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 
-CPsyDog::CPsyDog()
+CPsyDog::CPsyDog() : inherited("psy_dog")
 {
     m_aura = xr_new<CPsyDogAura>(this);
     m_max_phantoms_count = 0;
@@ -61,7 +60,6 @@ void CPsyDog::reinit()
     inherited::reinit();
     m_aura->reinit();
 }
-void CPsyDog::reload(LPCSTR section) { inherited::reload(section); }
 //////////////////////////////////////////////////////////////////////////
 // Register/Unregister
 //////////////////////////////////////////////////////////////////////////
@@ -163,11 +161,6 @@ void CPsyDog::Die(IGameObject* who)
     inherited::Die(who);
     m_aura->on_death();
     delete_all_phantoms();
-}
-
-xr_unique_ptr<CMonsterBrain> CPsyDog::make_brain()
-{
-    return xr_unique_ptr<CMonsterBrain>(xr_new<CPsyDogBrain>(this));
 }
 
 u8 CPsyDog::get_phantoms_count() { return u8(m_storage.size()); }

@@ -27,6 +27,7 @@
 #include "Level.h"
 #include "ai/monsters/monster_brain.h"
 #include "ai/monsters/controlled_entity.h"
+#include "ai/monsters/creature_kind.h"
 #include "ai/monsters/control_animation_base.h"
 #include "ai/monsters/control_direction_base.h"
 #include "ai/monsters/control_movement_base.h"
@@ -55,8 +56,9 @@
 #pragma warning(disable : 4355)
 #pragma warning(push)
 
-CBaseMonster::CBaseMonster()
-    : m_psy_aura(this, "psy"), m_radiation_aura(this, "radiation"), m_fire_aura(this, "fire"), m_base_aura(this, "base")
+CBaseMonster::CBaseMonster(pcstr species)
+    : m_species(species), m_psy_aura(this, "psy"), m_radiation_aura(this, "radiation"), m_fire_aura(this, "fire"),
+      m_base_aura(this, "base")
 {
     m_pPhysics_support = xr_new<CCharacterPhysicsSupport>(CCharacterPhysicsSupport::etBitting, this);
 
@@ -78,8 +80,6 @@ CBaseMonster::CBaseMonster()
 
     MeleeChecker.init_external(this);
     Morale.init_external(this);
-
-    m_controlled = nullptr;
 
     control().add(&m_com_manager, ControlCom::eControlCustom);
 
@@ -345,6 +345,9 @@ void CBaseMonster::UpdateCL()
     control().update_frame();
 
     m_pPhysics_support->in_UpdateCL();
+
+    for (const auto& part : m_parts)
+        part->update_frame();
 }
 
 void CBaseMonster::shedule_Update(u32 dt)
@@ -379,6 +382,9 @@ void CBaseMonster::shedule_Update(u32 dt)
     m_anomaly_detector->update_schedule();
 
     m_pPhysics_support->in_shedule_Update(dt);
+
+    for (const auto& part : m_parts)
+        part->update();
 
 #ifdef DEBUG
     show_debug_info();
@@ -418,6 +424,13 @@ void CBaseMonster::Die(IGameObject* who)
 }
 
 void CBaseMonster::Hit(SHit* pHDS)
+{
+    take_hit(pHDS);
+    for (const auto& part : m_parts)
+        part->on_hit(*pHDS);
+}
+
+void CBaseMonster::take_hit(SHit* pHDS)
 {
     if (ignore_collision_hit && (pHDS->hit_type == ALife::eHitTypeStrike))
         return;
@@ -582,6 +595,8 @@ void CBaseMonster::TranslateActionToPathParams()
     u32 des_mask = 0;
 
     EAction action = anim().m_tAction;
+    if (action == ACT_RUN && kind().traits.walks_only)
+        action = ACT_WALK_FWD;
     switch (action)
     {
     case ACT_STAND_IDLE:
@@ -679,12 +694,6 @@ void CBaseMonster::TranslateActionToPathParams()
     {
         path().disable_path();
     }
-}
-
-u32 CBaseMonster::get_attack_rebuild_time()
-{
-    float dist = EnemyMan.known_position().distance_to(Position());
-    return (100 + u32(20.f * dist));
 }
 
 void CBaseMonster::on_kill_enemy(const CEntity* obj)
@@ -815,36 +824,6 @@ void CBaseMonster::load_effector(LPCSTR section, LPCSTR line, SAttackEffector& e
     effector.ce_amplitude = pSettings->r_float(ppi_section, "ce_amplitude");
     effector.ce_period_number = pSettings->r_float(ppi_section, "ce_period_number");
     effector.ce_power = pSettings->r_float(ppi_section, "ce_power");
-}
-
-bool CBaseMonster::check_start_conditions(ControlCom::EControlType type)
-{
-    if (!Brain->check_control_start_conditions(type))
-    {
-        return false;
-    }
-
-    if (type == ControlCom::eControlRotationJump)
-    {
-        EMonsterState state = Brain->get_state_type();
-
-        if (!is_state(state, eStateAttack_Run) && !is_state(state, eStateAttack_RunAttack))
-        {
-            return false;
-        }
-    }
-    if (type == ControlCom::eControlMeleeJump)
-    {
-        EMonsterState state = Brain->get_state_type();
-
-        if (!is_state(state, eStateAttack_Run) && !is_state(state, eStateAttack_Melee) &&
-            !is_state(state, eStateAttack_RunAttack))
-        {
-            return false;
-        }
-    }
-
-    return true;
 }
 
 void CBaseMonster::OnEvent(const GameEvent& event)

@@ -1,5 +1,5 @@
 #pragma once
-#include "pseudodog.h"
+#include "ai/monsters/species.h"
 
 class CPsyDogPhantom;
 class CPsyDogAura;
@@ -34,14 +34,10 @@ public:
     void Load(LPCSTR section) override;
     bool net_Spawn(CSE_Abstract* dc) override;
     void reinit() override;
-    void reload(LPCSTR section) override;
     void net_Destroy() override;
     void Die(IGameObject* who) override;
 
     void Think() override;
-    xr_unique_ptr<CMonsterBrain> make_brain() override;
-
-    pcstr get_monster_class_name() override { return "psy_dog"; }
     u8 get_phantoms_count();
     bool must_hide() { return get_phantoms_count() < m_min_phantoms_count; }
 

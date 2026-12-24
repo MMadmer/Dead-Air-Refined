@@ -3,7 +3,6 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "CharacterPhysicsSupport.h"
 #include "Actor.h"
-#include "burer_brain.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "sound_player.h"
 #include "Level.h"
@@ -24,10 +23,8 @@
 
 bool CBurer::can_scan = true;
 
-CBurer::CBurer()
+CBurer::CBurer() : inherited("burer")
 {
-    Brain.reset(xr_new<CBurerBrain>(this));
-
     m_fast_gravi = xr_new<CBurerFastGravi>();
 
     control().add(m_fast_gravi, ControlCom::eComCustom1);
@@ -120,14 +117,13 @@ void CBurer::Load(LPCSTR section)
     m_use_three_gravi_anims = !xr_strcmp(anim().prefix(eAnimGraviFire), "stand_gravi_");
 
     m_force_gravi_attack = false;
-
-    PostLoad(section);
 }
 
 void CBurer::PostLoad(LPCSTR section)
 {
     inherited::PostLoad(section);
-    m_anti_aim->set_callback(MakeDelegate<&CBurer::StaminaHit>(this));
+    if (m_anti_aim)
+        m_anti_aim->set_callback(MakeDelegate<&CBurer::StaminaHit>(this));
 }
 
 void CBurer::shedule_Update(u32 dt)
@@ -137,7 +133,6 @@ void CBurer::shedule_Update(u32 dt)
     CTelekinesis::schedule_update();
 }
 
-void CBurer::CheckSpecParams(u32 spec_params) {}
 void CBurer::StaminaHit()
 {
     if (GodMode())

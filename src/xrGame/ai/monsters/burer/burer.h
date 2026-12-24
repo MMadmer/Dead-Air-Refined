@@ -137,7 +137,6 @@ public:
     void Hit(SHit* pHDS) override;
     void Die(IGameObject* who) override;
     void ProcessTurn();
-    void CheckSpecParams(u32 spec_params) override;
 
     void UpdateGraviObject();
 
@@ -154,8 +153,6 @@ public:
     bool CanDeactivateShieldEarly() const;
 
     bool need_shotmark() const override { return !m_shield_active; }
-    bool ability_distant_feel() override { return true; }
-    pcstr get_monster_class_name() override { return "burer"; }
 #ifdef DEBUG
     CBaseMonster::SDebugInfo show_debug_info() override;
 #endif

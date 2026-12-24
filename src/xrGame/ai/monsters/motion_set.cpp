@@ -73,8 +73,6 @@ constexpr Gait gaits[] = {
 };
 constexpr std::string_view own_gaits = "Velocity_";
 
-constexpr std::string_view no_row = "off";
-
 template <class Word, size_t Count>
 bool word_of(const std::string_view (&names)[Count], std::string_view name, Word& word)
 {
@@ -113,11 +111,9 @@ bool read_motion(std::string_view words, MotionSet::Motion& motion, xr_string& m
     while (!words.empty())
     {
         const std::string_view word = RowText::next(words, ',');
-        if (const auto gait = std::ranges::find(gaits, word, &Gait::name); gait != std::end(gaits))
-            motion.gait = gait->speeds;
-        else if (word.starts_with(own_gaits))
-            motion.own_gait._set(word);
-        else if (word == "fx"sv)
+        if (MotionSet::gait_of(word, motion.gait, motion.own_gait))
+            continue;
+        if (word == "fx"sv)
             motion.effects = true;
         else if (word == "optional"sv)
             motion.optional = true;
@@ -140,6 +136,21 @@ int exactness(const MotionSet::Pass& pass)
 } // namespace
 
 MotionSet::MotionSet() { m_actions.fill(eAnimUndefined); }
+
+bool MotionSet::gait_of(std::string_view word, u32& speeds, shared_str& own)
+{
+    const auto known = std::ranges::find(gaits, word, &Gait::name);
+    if (known == std::end(gaits) && !word.starts_with(own_gaits))
+        return false;
+    if (known != std::end(gaits))
+    {
+        speeds = known->speeds;
+        own = nullptr;
+    }
+    else
+        own._set(word);
+    return true;
+}
 
 EMotionAnim MotionSet::place(std::string_view name)
 {
@@ -181,7 +192,7 @@ RowText::Reading MotionSet::read(const RowText::Row& row, xr_string& mistake)
 bool MotionSet::read_motions(EMotionAnim place, std::string_view words, xr_string& mistake)
 {
     xr_vector<Motion> motions;
-    if (words != no_row)
+    if (words != RowText::off)
     {
         do
         {
@@ -196,7 +207,7 @@ bool MotionSet::read_motions(EMotionAnim place, std::string_view words, xr_strin
 bool MotionSet::read_effects(std::string_view words, xr_string& mistake)
 {
     SAnimItem::Effects effects;
-    if (words != no_row)
+    if (words != RowText::off)
     {
         for (shared_str* side : {&effects.front, &effects.back, &effects.left, &effects.right})
             side->_set(RowText::next(words, ','));
@@ -220,7 +231,7 @@ bool MotionSet::read_action(std::string_view action, std::string_view words, xr_
     }
 
     EMotionAnim motion = eAnimUndefined;
-    if (words != no_row && !place_of(words, motion, mistake))
+    if (words != RowText::off && !place_of(words, motion, mistake))
         return false;
     m_actions[done] = motion;
     return true;
@@ -237,13 +248,13 @@ bool MotionSet::read_replacement(std::string_view what, std::string_view words, 
     }
     if (!place_of(what, replacement.from, mistake))
         return false;
-    if (words != no_row && !place_of(words, replacement.to, mistake))
+    if (words != RowText::off && !place_of(words, replacement.to, mistake))
         return false;
 
     std::erase_if(m_replacements, [&replacement](const Replacement& other) {
         return other.when == replacement.when && other.from == replacement.from;
     });
-    if (words != no_row)
+    if (words != RowText::off)
         m_replacements.insert(
             std::ranges::upper_bound(m_replacements, replacement.when, {}, &Replacement::when), replacement);
     return true;
@@ -255,7 +266,7 @@ bool MotionSet::read_pass(std::string_view what, std::string_view words, xr_stri
     if (!moment_of(RowText::next(what, '.'), pass.from, mistake) || !moment_of(what, pass.to, mistake))
         return false;
 
-    const bool off = words == no_row;
+    const bool off = words == RowText::off;
     if (!off)
     {
         if (!place_of(RowText::next(words, ','), pass.by, mistake))
@@ -279,7 +290,7 @@ bool MotionSet::read_speed_up(std::string_view to, std::string_view words, xr_st
     SpeedUp speed_up;
     if (!place_of(to, speed_up.to, mistake))
         return false;
-    if (words == no_row)
+    if (words == RowText::off)
     {
         std::erase_if(m_speed_ups, [&speed_up](const SpeedUp& other) { return other.to == speed_up.to; });
         return true;

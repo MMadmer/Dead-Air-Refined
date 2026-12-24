@@ -70,7 +70,6 @@ public:
     void on_activate() override;
     void on_deactivate() override;
     void Hit(SHit* pHDS) override;
-    pcstr get_monster_class_name() override { return "poltergeist"; }
     bool detected_enemy();
     float get_fly_around_distance() const { return m_fly_around_distance; }
     float get_fly_around_change_direction_time() const { return m_fly_around_change_direction_time; }
@@ -96,9 +95,6 @@ public:
 
     void EnableHide() { m_disable_hide = false; }
     void DisableHide() { m_disable_hide = true; }
-
-public:
-    bool run_home_point_when_enemy_inaccessible() const override { return false; }
 
 private:
     void Hide();

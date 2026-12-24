@@ -86,7 +86,6 @@ public:
     float m_fCurSpeed;
 
     Fvector m_tEyeShift;
-    float m_fEyeShiftYaw;
 
     Fvector tWatchDirection;
 

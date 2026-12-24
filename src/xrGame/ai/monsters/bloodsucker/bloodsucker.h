@@ -1,6 +1,5 @@
 #pragma once
 #include "ai/monsters/basemonster/base_monster.h"
-#include "ai/monsters/controlled_entity.h"
 #include "ai/monsters/controlled_actor.h"
 #include "ai/monsters/anim_triple.h"
 
@@ -24,13 +23,8 @@ public:
     void Load(LPCSTR section) override;
     void Hit(SHit* pHDS) override;
 
-    void CheckSpecParams(u32 spec_params) override;
-    bool ability_invisibility() override { return true; }
-    bool ability_pitch_correction() override { return false; }
-    bool ability_can_drag() override { return true; }
     void post_fsm_update() override;
 
-    bool use_center_to_aim() const override { return true; }
     bool check_start_conditions(ControlCom::EControlType) override;
     void HitEntity(const CEntity* pEntity, float fDamage, float impulse, Fvector& dir, ALife::EHitType hit_type,
         bool draw_hit_marks) override;
@@ -145,7 +139,6 @@ public:
     void manual_deactivate();
 
     float get_vampire_distance() const { return m_vampire_distance; }
-    pcstr get_monster_class_name() override { return "bloodsucker"; }
     void renderable_Parts(SceneParts& parts) override;
 
 #ifdef DEBUG

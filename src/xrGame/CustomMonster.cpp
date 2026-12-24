@@ -38,7 +38,6 @@
 #include "PHMovementControl.h"
 #include "date_time.h"
 #include "CharacterPhysicsSupport.h"
-#include "ai/monsters/snork/snork.h"
 #include "ai/monsters/burer/burer.h"
 #include "GamePersistent.h"
 #include "Actor.h"
@@ -158,7 +157,6 @@ void CCustomMonster::reinit()
 
     m_dwLastUpdateTime = 0xffffffff;
     m_tEyeShift.set(0, 0, 0);
-    m_fEyeShiftYaw = 0.f;
 
     //////////////////////////////////////////////////////////////////////////
     // Critical Wounds
@@ -420,10 +418,9 @@ Fvector CCustomMonster::eye_place()
     const MonsterSpace::SBoneRotation& rotation = head_orientation();
 
     VERIFY(_valid(rotation.current.yaw));
-    VERIFY(_valid(m_fEyeShiftYaw));
     VERIFY(_valid(rotation.current.pitch));
 
-    eye_matrix.setHPB(-rotation.current.yaw + m_fEyeShiftYaw, -rotation.current.pitch, 0);
+    eye_matrix.setHPB(-rotation.current.yaw, -rotation.current.pitch, 0);
     eye_matrix.c.add(X.c, m_tEyeShift);
 
     VERIFY(_valid(eye_matrix));

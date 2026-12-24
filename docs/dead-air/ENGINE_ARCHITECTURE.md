@@ -270,6 +270,14 @@ navigation space, senses, a brain and abilities. The navigation spaces - the lev
 flight, a graph of surfaces for crawlers, clearances for vehicles - answer the same queries with the same tickets and
 hand out `MotionTarget`s. **A flyer, a crawler and a driver are combinations of these parts**, described by a section.
 
+What a creature is made of is its `CreatureKind` (`src/xrGame/ai/monsters/creature_kind.h`): rows of words with its
+motions (`motion_set.h`), its leaps and its answers to events (`creature_moves.h`), its senses, habits, mind and parts
+(`creature_traits.h`). A species is a preset, the engine's rows of it (`creature_rows.cpp`), and a config lays its own
+over them; the class of a species is what the factory and the scripts name, with no behaviour of its own unless it is
+the only one that needs it. A new thing a creature can do is a `CreaturePart` (`creature_part.h`): a class of its own
+that takes its numbers from the section, listed in `creature_part.cpp` and given to any creature by a row
+`part.<name>`. Whoever asks a creature about itself reads its kind or `part<Part>()`, never its class.
+
 **A way** is asked for and answered (`src/xrNav`, a module that knows no game):
 
 - `Nav::Space` answers a `Nav::Query` - from a node to a node, the kinds of links it may go by, how many nodes it may

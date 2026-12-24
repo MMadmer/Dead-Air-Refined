@@ -12,6 +12,7 @@
 #include "ai/monsters/corpse_cover.h"
 #include "cover_evaluators.h"
 #include "sound_player.h"
+#include "ai/monsters/brains.h"
 #include "ai/monsters/monster_brain.h"
 #include "ai/monsters/controlled_entity.h"
 #include "ai/monsters/anomaly_detector.h"
@@ -49,6 +50,7 @@ const float aom_prediction_factor = 1.3f;
 void CBaseMonster::Load(LPCSTR section)
 {
     m_section = section;
+    m_kind = &creature_kind(m_species, m_section);
     // load parameters from ".ltx" file
     inherited::Load(section);
 
@@ -67,14 +69,20 @@ void CBaseMonster::Load(LPCSTR section)
 
     SetfHealth((float)pSettings->r_u32(section, "Health"));
 
-    m_controlled = smart_cast<CControlledEntityBase*>(this);
+    if (kind().traits.controllable)
+        m_controlled = xr_make_unique<CControlledEntity>(*this);
 
     settings_load(section);
+
+    for (const CreatureParts::Kind* const part : kind().traits.parts)
+        m_parts.push_back(part->make(*this));
+
+    Brain = Brains::make(kind().traits.mind, *this);
     Brain->load(section);
 
+    com_man().take(kind().moves, section);
     control().load(section);
-    anim().take(creature_kind(get_monster_class_name(), m_section).motions, section,
-        !pSettings->line_exist(section, "is_no_fx"));
+    anim().take(kind().motions, section, !pSettings->line_exist(section, "is_no_fx"));
 
     m_anomaly_detector->load(section);
     CoverMan->load();
@@ -138,6 +146,9 @@ void CBaseMonster::Load(LPCSTR section)
     }
 
     m_force_anti_aim = false;
+
+    for (const auto& part : m_parts)
+        part->load(section);
 }
 
 void CBaseMonster::PostLoad(LPCSTR section)
@@ -251,6 +262,9 @@ void CBaseMonster::reload(LPCSTR section)
 
     // save panic_threshold
     m_default_panic_threshold = m_panic_threshold;
+
+    for (const auto& part : m_parts)
+        part->reload();
 }
 
 void CBaseMonster::reinit()
@@ -288,6 +302,7 @@ void CBaseMonster::reinit()
     ignore_collision_hit = false;
 
     control().reinit();
+    com_man().load_moves(cNameSect());
 
     m_anomaly_detector->reinit();
 
@@ -313,6 +328,9 @@ void CBaseMonster::reinit()
     m_first_tick_object_not_at_home = 0;
 
     anim().clear_override_animation();
+
+    for (const auto& part : m_parts)
+        part->reinit();
 }
 
 bool CBaseMonster::net_Spawn(CSE_Abstract* DC)
@@ -374,7 +392,7 @@ void CBaseMonster::settings_read(CInifile const* ini, LPCSTR section, SMonsterSe
 {
     READ_SETTINGS(data.m_fSoundThreshold, "SoundThreshold", r_float, ini, section);
 
-    if (ability_run_attack())
+    if (kind().traits.charges)
     {
         READ_SETTINGS(data.m_run_attack_path_dist, "RunAttack_PathDistance", r_float, ini, section);
         READ_SETTINGS(data.m_run_attack_start_dist, "RunAttack_StartDistance", r_float, ini, section);

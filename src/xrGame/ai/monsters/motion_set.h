@@ -90,6 +90,8 @@ public:
 
     static EMotionAnim place(std::string_view name); // eAnimUndefined: there is none of the name
     static std::string_view name(EMotionAnim place);
+    // A gait by its word: the speeds of a common one or, of a key of the creature's section, the key.
+    static bool gait_of(std::string_view word, u32& speeds, shared_str& own);
 
 private:
     std::array<xr_vector<Motion>, eAnimCount> m_motions;

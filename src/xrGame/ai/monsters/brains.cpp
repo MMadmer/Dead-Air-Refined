@@ -4,15 +4,37 @@
 
 #include "ai/monsters/brains.h"
 #include "ai/monsters/brain_rows.h"
+#include "ai/monsters/bloodsucker/bloodsucker.h"
+#include "ai/monsters/bloodsucker/bloodsucker_brain.h"
+#include "ai/monsters/burer/burer.h"
+#include "ai/monsters/burer/burer_brain.h"
 #include "ai/monsters/chimera/chimera_attack_state.h"
+#include "ai/monsters/controller/controller.h"
+#include "ai/monsters/controller/controller_brain.h"
+#include "ai/monsters/creature_kind.h"
+#include "ai/monsters/dog/dog_brain.h"
+#include "ai/monsters/parts/pack_scenes.h"
+#include "ai/monsters/poltergeist/poltergeist.h"
+#include "ai/monsters/poltergeist/poltergeist_brain.h"
+#include "ai/monsters/pseudodog/psy_dog.h"
+#include "ai/monsters/pseudodog/psy_dog_brain.h"
 #include "ai/monsters/states/monster_state_attack.h"
+#include "ai/monsters/states/monster_state_attack_camp.h"
+#include "ai/monsters/states/monster_state_attack_melee.h"
+#include "ai/monsters/states/monster_state_attack_on_run.h"
+#include "ai/monsters/states/monster_state_attack_run_attack.h"
 #include "ai/monsters/states/monster_state_controlled.h"
 #include "ai/monsters/states/monster_state_eat.h"
+#include "ai/monsters/states/monster_state_find_enemy.h"
 #include "ai/monsters/states/monster_state_hear_danger_sound.h"
 #include "ai/monsters/states/monster_state_hear_int_sound.h"
 #include "ai/monsters/states/monster_state_hitted.h"
+#include "ai/monsters/states/monster_state_home_point_attack.h"
 #include "ai/monsters/states/monster_state_panic.h"
 #include "ai/monsters/states/monster_state_rest.h"
+#include "ai/monsters/states/monster_state_steal.h"
+#include "ai/monsters/states/state_hide_from_point.h"
+#include "ai/monsters/zombie/zombie_state_attack_run.h"
 
 namespace Brains
 {
@@ -51,14 +73,103 @@ std::span<const StateNode> chimera_states()
     };
     return nodes;
 }
+
+std::span<const StateNode> zombie_attack_states()
+{
+    static constexpr StateNode nodes[] = {
+        state_node<CStateZombieAttackRun>(eStateAttack_Run),
+        state_node<CStateMonsterAttackMelee>(eStateAttack_Melee),
+        state_node<CStateMonsterAttackRunAttack>(eStateAttack_RunAttack),
+        state_node<CStateMonsterAttackOnRun>(eStateAttack_Attack_On_Run),
+        state_node<CStateMonsterHideFromPoint>(eStateAttack_RunAway),
+        state_node<CStateMonsterFindEnemy>(eStateAttack_FindEnemy),
+        state_node<CStateMonsterSteal>(eStateAttack_Steal),
+        state_node<CStateMonsterAttackCamp>(eStateAttackCamp),
+        state_node<CStateMonsterAttackMoveToHomePoint>(eStateAttack_MoveToHomePoint),
+    };
+    return nodes;
+}
+
+std::span<const StateNode> zombie_states()
+{
+    static constexpr StateNode nodes[] = {
+        state_node<CStateMonsterRest>(eStateRest),
+        state_node<CStateMonsterAttack>(eStateAttack, zombie_attack_states),
+        state_node<CStateMonsterEat>(eStateEat),
+        state_node<CStateMonsterHearInterestingSound>(eStateHearInterestingSound),
+        state_node<CStateMonsterControlled>(eStateControlled),
+    };
+    return nodes;
+}
+
+const BrainKind plain_minds[] = {
+    {"boar", controlled_states, BrainRows::boar},
+    {"cat", common_states, BrainRows::cat},
+    {"chimera", chimera_states, BrainRows::chimera, true},
+    {"flesh", controlled_states, BrainRows::flesh},
+    {"fracture", common_states, BrainRows::fracture},
+    {"pseudodog", common_states, BrainRows::pseudodog},
+    {"pseudogigant", controlled_states, BrainRows::boar},
+    {"snork", common_states, BrainRows::cat},
+    {"tushkano", controlled_states, BrainRows::tushkano},
+    {"zombie", zombie_states, BrainRows::zombie},
+};
+constexpr std::string_view plainest = "cat";
+
+struct OwnMind
+{
+    std::string_view name;
+    // Nothing for a creature that cannot have it.
+    CMonsterBrain* (*make)(CBaseMonster& monster);
+};
+
+template <class Brain, class Creature>
+CMonsterBrain* own_brain(CBaseMonster& monster)
+{
+    Creature* const creature = smart_cast<Creature*>(&monster);
+    return creature ? xr_new<Brain>(creature) : nullptr;
+}
+
+CMonsterBrain* dog_brain(CBaseMonster& monster)
+{
+    PackScenes* const scenes = monster.part<PackScenes>();
+    return scenes ? xr_new<CDogBrain>(&monster, *scenes) : nullptr;
+}
+
+constexpr OwnMind own_minds[] = {
+    {"bloodsucker", own_brain<CBloodsuckerBrain, CAI_Bloodsucker>},
+    {"burer", own_brain<CBurerBrain, CBurer>},
+    {"controller", own_brain<CControllerBrain, CController>},
+    {"dog", dog_brain},
+    {"poltergeist", own_brain<CPoltergeistBrain, CPoltergeist>},
+    {"psy_dog", own_brain<CPsyDogBrain, CPsyDog>},
+};
 } // namespace
 
-const BrainKind boar{"boar", controlled_states, BrainRows::boar};
-const BrainKind cat{"cat", common_states, BrainRows::cat};
-const BrainKind chimera{"chimera", chimera_states, BrainRows::chimera};
-const BrainKind flesh{"flesh", controlled_states, BrainRows::flesh};
-const BrainKind fracture{"fracture", common_states, BrainRows::fracture};
-const BrainKind pseudodog{"pseudodog", common_states, BrainRows::pseudodog};
-const BrainKind pseudogigant{"pseudogigant", controlled_states, BrainRows::boar};
-const BrainKind tushkano{"tushkano", controlled_states, BrainRows::tushkano};
+bool known(std::string_view mind)
+{
+    return std::ranges::find(plain_minds, mind, &BrainKind::name) != std::end(plain_minds) ||
+        std::ranges::find(own_minds, mind, &OwnMind::name) != std::end(own_minds);
+}
+
+xr_unique_ptr<CMonsterBrain> make(const shared_str& mind, CBaseMonster& monster)
+{
+    const pcstr name = mind.empty() ? "" : mind.c_str();
+    const auto named = [name](const auto& some) { return some.name == std::string_view(name); };
+
+    const auto own = std::ranges::find_if(own_minds, named);
+    if (own != std::end(own_minds))
+    {
+        if (CMonsterBrain* const brain = own->make(monster))
+            return xr_unique_ptr<CMonsterBrain>(brain);
+    }
+
+    auto plain = std::ranges::find_if(plain_minds, named);
+    if (plain == std::end(plain_minds) || (plain->jumps && monster.kind().moves.jump.fly.empty()))
+    {
+        Msg("! [%s] mind = %s: the creature cannot have it", monster.cNameSect().c_str(), name);
+        plain = std::ranges::find(plain_minds, plainest, &BrainKind::name);
+    }
+    return xr_make_unique<CMonsterBrain>(&monster, *plain);
+}
 } // namespace Brains

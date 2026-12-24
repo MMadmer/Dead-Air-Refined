@@ -1,6 +1,5 @@
 #include "StdAfx.h"
 #include "poltergeist.h"
-#include "poltergeist_brain.h"
 #include "CharacterPhysicsSupport.h"
 #include "PHMovementControl.h"
 #include "PhysicsShellHolder.h"
@@ -22,10 +21,8 @@
 
 void SetActorVisibility(u16 who, float value);
 
-CPoltergeist::CPoltergeist()
+CPoltergeist::CPoltergeist() : inherited("poltergeist")
 {
-    Brain.reset(xr_new<CPoltergeistBrain>(this));
-
     invisible_vel.set(0.1f, 0.1f);
 
     m_flame = nullptr;
@@ -88,7 +85,6 @@ void CPoltergeist::Load(LPCSTR section)
     m_last_detection_time = 0;
     m_detection_pp_type_index = 0;
 
-    PostLoad(section);
 }
 
 float CPoltergeist::get_post_process_factor() const

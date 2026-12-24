@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "ai/monsters/group_states/group_state_eat.h"
 #include "ai/monsters/state_monster.h"
-#include "ai/monsters/dog/dog.h"
 #include "ai/monsters/states/state_data.h"
 #include "ai/monsters/states/state_move_to_point.h"
 #include "ai/monsters/states/state_hide_from_point.h"
@@ -47,13 +46,13 @@ void CStateGroupEat::finalize()
 
     if (corpse && corpse == object->EatedCorpse)
     {
-        const_cast<CEntityAlive*>(object->EatedCorpse)->m_use_timeout = object->m_corpse_use_timeout;
+        const_cast<CEntityAlive*>(object->EatedCorpse)->m_use_timeout = scenes.corpse_use_timeout;
         const_cast<CEntityAlive*>(object->EatedCorpse)->set_lock_corpse(false);
     }
     if (object->character_physics_support()->movement()->PHCapture())
         object->character_physics_support()->movement()->PHReleaseObject();
     object->EatedCorpse = nullptr;
-    object->b_end_state_eat = true;
+    scenes.fed = true;
 }
 
 void CStateGroupEat::critical_finalize()
@@ -63,31 +62,31 @@ void CStateGroupEat::critical_finalize()
     {
         if (object->character_physics_support()->movement()->PHCapture())
             object->character_physics_support()->movement()->PHReleaseObject();
-        const_cast<CEntityAlive*>(object->EatedCorpse)->m_use_timeout = object->m_corpse_use_timeout;
+        const_cast<CEntityAlive*>(object->EatedCorpse)->m_use_timeout = scenes.corpse_use_timeout;
         const_cast<CEntityAlive*>(object->EatedCorpse)->set_lock_corpse(false);
         object->EatedCorpse = nullptr;
-        object->b_end_state_eat = true;
+        scenes.fed = true;
     }
     if (object->EnemyMan.get_enemy())
         if (object->character_physics_support()->movement()->PHCapture())
             object->character_physics_support()->movement()->PHReleaseObject();
     object->EatedCorpse = nullptr;
-    object->b_end_state_eat = true;
+    scenes.fed = true;
 }
 
 void CStateGroupEat::reselect_state()
 {
-    if (object->b_state_check)
+    if (scenes.chosen())
     {
         select_state(eStateCustom);
-        object->b_state_check = false;
+        scenes.take_up();
         m_time_last_eat = time() + TIME_NOT_HUNGRY;
         return;
     }
 
-    if (object->saved_state == eStateEat_Eat)
+    if (scenes.state_to_resume == eStateEat_Eat)
     {
-        object->saved_state = u32(-1);
+        scenes.state_to_resume = u32(-1);
         if (object->character_physics_support()->movement()->PHCapture())
             object->character_physics_support()->movement()->PHReleaseObject();
         select_state(eStateEat_Eat);
@@ -108,7 +107,7 @@ void CStateGroupEat::reselect_state()
             return;
         }
         // Lain: added
-        if (object->ability_can_drag() && object->check_eated_corpse_draggable())
+        if (object->kind().traits.drags_corpses && object->check_eated_corpse_draggable())
         {
             select_state(eStateEat_Drag);
         }
@@ -132,10 +131,10 @@ void CStateGroupEat::reselect_state()
 
         if (get_state(eStateEat_Eat)->check_start_conditions())
         {
-            object->set_current_animation(15);
-            object->saved_state = eStateEat_Eat;
+            scenes.choose(PackScenes::Eat);
+            scenes.state_to_resume = eStateEat_Eat;
             select_state(eStateCustom);
-            object->b_state_check = false;
+            scenes.take_up();
         }
         else
         {

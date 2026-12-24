@@ -63,11 +63,12 @@ protected:
     void init_anim_storage();
     void free_anim_storage();
 
-    [[nodiscard]] bool has(EMotionAnim motion) const { return motion < eAnimCount && m_anim_storage[motion]; }
     [[nodiscard]] EMotionAnim motion_of(EAction action) const;
     [[nodiscard]] bool replaces(MotionSet::When when) const;
 
 public:
+    [[nodiscard]] bool has(EMotionAnim motion) const { return motion < eAnimCount && m_anim_storage[motion]; }
+
     CControlAnimationBase();
     virtual ~CControlAnimationBase();
 

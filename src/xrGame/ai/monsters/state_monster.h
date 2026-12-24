@@ -10,6 +10,7 @@
 #include "ai/monsters/ai_monster_squad.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
 #include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/creature_kind.h"
 #include "ai/monsters/control_direction_base.h"
 #include "ai/monsters/control_movement_base.h"
 #include "ai/monsters/control_path_builder_base.h"

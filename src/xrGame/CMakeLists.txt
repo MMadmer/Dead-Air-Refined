@@ -1520,13 +1520,10 @@ target_sources(xrGame PRIVATE
     ai/monsters/controlled_actor.cpp
     ai/monsters/controlled_actor.h
     ai/monsters/controlled_entity.h
-    ai/monsters/controlled_entity_inline.h
     ai/monsters/control_manager.cpp
     ai/monsters/control_manager_custom.cpp
     ai/monsters/control_manager_custom.h
     ai/monsters/control_manager.h
-    ai/monsters/control_melee_jump.cpp
-    ai/monsters/control_melee_jump.h
     ai/monsters/control_movement_base.cpp
     ai/monsters/control_movement_base.h
     ai/monsters/control_movement.cpp
@@ -1547,12 +1544,19 @@ target_sources(xrGame PRIVATE
     ai/monsters/control_sequencer.h
     ai/monsters/control_threaten.cpp
     ai/monsters/control_threaten.h
+    ai/monsters/controlled_entity.cpp
     ai/monsters/corpse_cover.cpp
     ai/monsters/corpse_cover.h
     ai/monsters/creature_kind.cpp
     ai/monsters/creature_kind.h
+    ai/monsters/creature_moves.cpp
+    ai/monsters/creature_moves.h
+    ai/monsters/creature_part.cpp
+    ai/monsters/creature_part.h
     ai/monsters/creature_rows.cpp
     ai/monsters/creature_rows.h
+    ai/monsters/creature_traits.cpp
+    ai/monsters/creature_traits.h
     ai/monsters/energy_holder.cpp
     ai/monsters/energy_holder.h
     ai/monsters/invisibility.cpp
@@ -1602,6 +1606,8 @@ target_sources(xrGame PRIVATE
     ai/monsters/scanning_ability_inline.h
     ai/monsters/skills.cpp
     ai/monsters/skills.h
+    ai/monsters/species.h
+    ai/monsters/species_script.cpp
     ai/monsters/state.cpp
     ai/monsters/state_choice.cpp
     ai/monsters/state_choice.h
@@ -1620,6 +1626,7 @@ target_sources(xrGame PRIVATE
     ai/monsters/basemonster/base_monster_feel.cpp
     ai/monsters/basemonster/base_monster.h
     ai/monsters/basemonster/base_monster_inline.h
+    ai/monsters/basemonster/base_monster_kind.cpp
     ai/monsters/basemonster/base_monster_misc.cpp
     ai/monsters/basemonster/base_monster_net.cpp
     ai/monsters/basemonster/base_monster_path.cpp
@@ -1639,9 +1646,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/bloodsucker/bloodsucker_vampire_effector.h
     ai/monsters/bloodsucker/bloodsucker_vampire_execute.cpp
     ai/monsters/bloodsucker/bloodsucker_vampire_execute.h
-    ai/monsters/boar/boar.cpp
-    ai/monsters/boar/boar.h
-    ai/monsters/boar/boar_script.cpp
     ai/monsters/burer/burer.cpp
     ai/monsters/burer/burer_brain.cpp
     ai/monsters/burer/burer_brain.h
@@ -1664,14 +1668,8 @@ target_sources(xrGame PRIVATE
     ai/monsters/burer/burer_state_attack_shield.h
     ai/monsters/burer/burer_state_attack_tele.cpp
     ai/monsters/burer/burer_state_attack_tele.h
-    ai/monsters/cat/cat.cpp
-    ai/monsters/cat/cat.h
-    ai/monsters/cat/cat_script.cpp
     ai/monsters/chimera/chimera_attack_state.cpp
     ai/monsters/chimera/chimera_attack_state.h
-    ai/monsters/chimera/chimera.cpp
-    ai/monsters/chimera/chimera.h
-    ai/monsters/chimera/chimera_script.cpp
     ai/monsters/controller/controller_animation.cpp
     ai/monsters/controller/controller_animation.h
     ai/monsters/controller/controller.cpp
@@ -1686,18 +1684,9 @@ target_sources(xrGame PRIVATE
     ai/monsters/controller/controller_script.cpp
     ai/monsters/controller/controller_state_attack.cpp
     ai/monsters/controller/controller_state_attack.h
-    ai/monsters/dog/dog.cpp
-    ai/monsters/dog/dog.h
     ai/monsters/dog/dog_brain.cpp
     ai/monsters/dog/dog_brain.h
-    ai/monsters/dog/dog_script.cpp
     ai/monsters/dog/dog_state.h
-    ai/monsters/flesh/flesh.cpp
-    ai/monsters/flesh/flesh.h
-    ai/monsters/flesh/flesh_script.cpp
-    ai/monsters/fracture/fracture.cpp
-    ai/monsters/fracture/fracture.h
-    ai/monsters/fracture/fracture_script.cpp
     ai/monsters/group_states/group_state_attack.cpp
     ai/monsters/group_states/group_state_attack.h
     ai/monsters/group_states/group_state_attack_run.cpp
@@ -1724,6 +1713,14 @@ target_sources(xrGame PRIVATE
     ai/monsters/group_states/group_state_rest_idle.h
     ai/monsters/group_states/group_state_squad_move_to_radius.cpp
     ai/monsters/group_states/group_state_squad_move_to_radius.h
+    ai/monsters/parts/fake_death.cpp
+    ai/monsters/parts/fake_death.h
+    ai/monsters/parts/heavy_step.cpp
+    ai/monsters/parts/heavy_step.h
+    ai/monsters/parts/pack_scenes.cpp
+    ai/monsters/parts/pack_scenes.h
+    ai/monsters/parts/stomp.cpp
+    ai/monsters/parts/stomp.h
     ai/monsters/poltergeist/poltergeist_ability.cpp
     ai/monsters/poltergeist/poltergeist.cpp
     ai/monsters/poltergeist/poltergeist_brain.cpp
@@ -1737,24 +1734,17 @@ target_sources(xrGame PRIVATE
     ai/monsters/poltergeist/poltergeist_state_attack_hidden.h
     ai/monsters/poltergeist/poltergeist_state_rest.h
     ai/monsters/poltergeist/poltergeist_telekinesis.cpp
-    ai/monsters/pseudodog/pseudodog.cpp
-    ai/monsters/pseudodog/pseudodog.h
-    ai/monsters/pseudodog/pseudodog_script.cpp
     ai/monsters/pseudodog/psy_dog_aura.cpp
     ai/monsters/pseudodog/psy_dog_aura.h
     ai/monsters/pseudodog/psy_dog.cpp
     ai/monsters/pseudodog/psy_dog.h
     ai/monsters/pseudodog/psy_dog_brain.cpp
     ai/monsters/pseudodog/psy_dog_brain.h
+    ai/monsters/pseudodog/psy_dog_script.cpp
     ai/monsters/pseudodog/psy_dog_state_psy_attack.cpp
     ai/monsters/pseudodog/psy_dog_state_psy_attack.h
     ai/monsters/pseudodog/psy_dog_state_psy_attack_hide.cpp
     ai/monsters/pseudodog/psy_dog_state_psy_attack_hide.h
-    ai/monsters/pseudogigant/pseudo_gigant.cpp
-    ai/monsters/pseudogigant/pseudo_gigant.h
-    ai/monsters/pseudogigant/pseudogigant_script.cpp
-    ai/monsters/pseudogigant/pseudo_gigant_step_effector.cpp
-    ai/monsters/pseudogigant/pseudo_gigant_step_effector.h
     ai/monsters/rats/ai_rat_animations.cpp
     ai/monsters/rats/ai_rat_behaviour.cpp
     ai/monsters/rats/ai_rat.cpp
@@ -1768,12 +1758,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/rats/rat_state_activation.cpp
     ai/monsters/rats/rat_state_initialize.cpp
     ai/monsters/rats/rat_state_switch.cpp
-    ai/monsters/snork/snork.cpp
-    ai/monsters/snork/snork.h
-    ai/monsters/snork/snork_brain.cpp
-    ai/monsters/snork/snork_brain.h
-    ai/monsters/snork/snork_jump.h
-    ai/monsters/snork/snork_script.cpp
     ai/monsters/states/monster_state_attack.cpp
     ai/monsters/states/monster_state_attack_camp.cpp
     ai/monsters/states/monster_state_attack_camp.h
@@ -1865,14 +1849,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/states/state_move_to_point.h
     ai/monsters/states/state_move_to_restrictor.cpp
     ai/monsters/states/state_move_to_restrictor.h
-    ai/monsters/tushkano/tushkano.cpp
-    ai/monsters/tushkano/tushkano.h
-    ai/monsters/tushkano/tushkano_script.cpp
-    ai/monsters/zombie/zombie.cpp
-    ai/monsters/zombie/zombie.h
-    ai/monsters/zombie/zombie_brain.cpp
-    ai/monsters/zombie/zombie_brain.h
-    ai/monsters/zombie/zombie_script.cpp
     ai/monsters/zombie/zombie_state_attack_run.cpp
     ai/monsters/zombie/zombie_state_attack_run.h
     ai/perception/beliefs.cpp

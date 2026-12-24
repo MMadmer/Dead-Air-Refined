@@ -13,6 +13,7 @@ struct BrainKind
     pcstr name;
     StateNode::Tree tree;
     std::span<const Skills::Row> rows;
+    bool jumps{}; // its states send the body to jump
 };
 
 class CMonsterBrain : public CStateChoice
@@ -48,4 +49,5 @@ public:
 protected:
     std::string_view name() const override { return {}; }
     std::span<const Skills::Row> rows() const override { return m_kind.rows; }
+    void entered() override;
 };

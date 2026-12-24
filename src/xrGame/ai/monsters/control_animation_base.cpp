@@ -450,8 +450,6 @@ EAction CControlAnimationBase::VelocityIndex2Action(u32 velocity_index)
     case MonsterMovement::eVelocityParameterWalkSmelling: return ACT_HOME_WALK_SMELLING;
     case MonsterMovement::eVelocityParameterWalkGrowl:
         return ACT_HOME_WALK_GROWL;
-    // jump
-    // case MonsterMovement::eBloodsuckerVelocityParameterJumpGround:	return ACT_JUMP;
     case MonsterMovement::eVelocityParameterInvisible: return ACT_RUN;
     }
 

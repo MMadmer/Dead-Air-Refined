@@ -20,7 +20,6 @@ enum EControlType : u8
     eControlRotationJump, // capture: path, movement, sequencer, dir
     eControlRunAttack, // capture: path, movement, sequencer
     eControlThreaten,
-    eControlMeleeJump, // capture: path, movement, sequencer, dir
 
     eControlAnimationBase,
     eControlMovementBase,
@@ -64,7 +63,6 @@ enum EEventType : u8
     eventPathBuilt,
     eventJumpEnd,
     eventRotationJumpEnd,
-    eventMeleeJumpEnd,
     eventRunAttackEnd,
     eventPathUpdated,
     eventPathSelectorFailed,

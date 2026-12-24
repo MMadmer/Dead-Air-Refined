@@ -1,6 +1,5 @@
 #include "StdAfx.h"
 #include "controller.h"
-#include "controller_brain.h"
 #include "ai/monsters/controlled_entity.h"
 #include "Actor.h"
 #include "ActorEffector.h"
@@ -46,9 +45,8 @@ const float default_tube_condition_min_distance = 10;
 const float default_stamina_hit = 0.2f;
 } // namespace detail::controller
 
-CController::CController()
+CController::CController() : inherited("controller")
 {
-    Brain.reset(xr_new<CControllerBrain>(this));
     time_control_hit_started = 0;
 
     m_psy_hit = xr_new<CControllerPsyHit>();
@@ -146,8 +144,6 @@ void CController::Load(LPCSTR section)
         default_tube_condition_min_distance;
 
     m_stamina_hit = READ_IF_EXISTS(pSettings, r_float, section, "stamina_hit", default_stamina_hit);
-
-    PostLoad(section);
 }
 
 void CController::load_friend_community_overrides(LPCSTR section)
@@ -190,8 +186,8 @@ void CController::UpdateControlled()
     // если есть враг, проверить может ли быть враг взят под контроль
     if (EnemyMan.get_enemy())
     {
-        CControlledEntityBase* entity =
-            smart_cast<CControlledEntityBase*>(const_cast<CEntityAlive*>(EnemyMan.get_enemy()));
+        CBaseMonster* const monster = smart_cast<CBaseMonster*>(const_cast<CEntityAlive*>(EnemyMan.get_enemy()));
+        CControlledEntity* const entity = monster ? monster->m_controlled.get() : nullptr;
         if (entity)
         {
             if (!entity->is_under_control() && (m_controlled_objects.size() < m_max_controlled_number))
@@ -199,7 +195,7 @@ void CController::UpdateControlled()
                 // взять под контроль
                 entity->set_under_control(this);
                 entity->set_task_follow(this);
-                m_controlled_objects.push_back(const_cast<CEntityAlive*>(EnemyMan.get_enemy()));
+                m_controlled_objects.push_back(monster);
             }
         }
     }
@@ -213,31 +209,20 @@ void CController::set_controlled_task(u32 task)
     const CEntity* object =
         ((((ETask)task) == eTaskNone) ? nullptr : ((((ETask)task) == eTaskFollow) ? this : EnemyMan.get_enemy()));
 
-    for (u32 i = 0; i < m_controlled_objects.size(); i++)
+    for (CBaseMonster* const monster : m_controlled_objects)
     {
-        CControlledEntityBase* entity = smart_cast<CControlledEntityBase*>(m_controlled_objects[i]);
-        entity->get_data().m_object = object;
-        entity->get_data().m_task = (ETask)task;
-    }
-}
-
-void CController::CheckSpecParams(u32 spec_params)
-{
-    if ((spec_params & ASP_CHECK_CORPSE) == ASP_CHECK_CORPSE)
-    {
-        com_man().seq_run(anim().get_motion_id(eAnimCheckCorpse));
+        SControlledInfo& order = monster->m_controlled->get_data();
+        order.m_object = object;
+        order.m_task = (ETask)task;
     }
 }
 
 void CController::InitThink()
 {
-    for (u32 i = 0; i < m_controlled_objects.size(); i++)
+    for (CBaseMonster* const monster : m_controlled_objects)
     {
-        CBaseMonster* base = smart_cast<CBaseMonster*>(m_controlled_objects[i]);
-        if (!base)
-            continue;
-        if (base->EnemyMan.get_enemy())
-            EnemyMemory.learn(*base->EnemyMan.get_enemy(), base->EnemyMan.word());
+        if (monster->EnemyMan.get_enemy())
+            EnemyMemory.learn(*monster->EnemyMan.get_enemy(), monster->EnemyMan.word());
     }
 }
 
@@ -391,8 +376,8 @@ void CController::net_Destroy()
 void CController::net_Relcase(IGameObject* O) { inherited::net_Relcase(O); }
 void CController::FreeFromControl()
 {
-    for (u32 i = 0; i < m_controlled_objects.size(); i++)
-        smart_cast<CControlledEntityBase*>(m_controlled_objects[i])->free_from_control();
+    for (CBaseMonster* const monster : m_controlled_objects)
+        monster->m_controlled->free_from_control();
     m_controlled_objects.clear();
 }
 
@@ -536,27 +521,6 @@ void CController::create_base_controls()
 
     m_move_base = xr_new<CControlMovementBase>();
     m_path_base = xr_new<CControlPathBuilderBase>();
-}
-
-void CController::TranslateActionToPathParams()
-{
-
-    if ((anim().m_tAction != ACT_RUN) && (anim().m_tAction != ACT_WALK_FWD))
-    {
-        inherited::TranslateActionToPathParams();
-        return;
-    }
-
-    u32 vel_mask = (m_bDamaged ? MonsterMovement::eVelocityParamsWalkDamaged : MonsterMovement::eVelocityParamsWalk);
-    u32 des_mask =
-        (m_bDamaged ? MonsterMovement::eVelocityParameterWalkDamaged : MonsterMovement::eVelocityParameterWalkNormal);
-
-    if (m_force_real_speed)
-        vel_mask = des_mask;
-
-    path().set_velocity_mask(vel_mask);
-    path().set_desirable_mask(des_mask);
-    path().enable_path();
 }
 
 bool CController::is_relation_enemy(const CEntityAlive* tpEntityAlive) const

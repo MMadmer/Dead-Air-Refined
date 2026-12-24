@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "bloodsucker.h"
-#include "bloodsucker_brain.h"
+#include "ai/monsters/creature_kind.h"
 #include "Actor.h"
 #include "ActorEffector.h"
 #include "Include/xrRender/KinematicsAnimated.h"
@@ -37,9 +37,8 @@ char const* const partial_visibility_radius_string = "partial_visibility_radius"
 char const* const visibility_state_change_min_delay_string = "visibility_state_change_min_delay";
 } // namespace detail::bloodsucker
 
-CAI_Bloodsucker::CAI_Bloodsucker()
+CAI_Bloodsucker::CAI_Bloodsucker() : inherited("bloodsucker")
 {
-    Brain.reset(xr_new<CBloodsuckerBrain>(this));
     m_alien_control.init_external(this);
     m_drag_anim_jump = false;
     m_animated = false;
@@ -61,10 +60,9 @@ void CAI_Bloodsucker::Load(LPCSTR section)
     }
     else
         collision_hit_off = false;
-    if (!pSettings->line_exist(section, "is_friendly"))
-        com_man().add_ability(ControlCom::eControlRunAttack);
-    com_man().add_ability(ControlCom::eControlRotationJump);
-    com_man().add_ability(ControlCom::eControlJump);
+    // Only scripts and its own states send it to jump, by their own numbers.
+    if (kind().moves.jump.fly.empty())
+        com_man().add_ability(ControlCom::eControlJump);
 
     invisible_vel.set(0.1f, 0.1f);
 
@@ -107,8 +105,6 @@ void CAI_Bloodsucker::Load(LPCSTR section)
         pSettings, r_float, section, partial_visibility_radius_string, default_partial_visibility_radius);
     m_visibility_state = unset;
     m_visibility_state_last_changed_time = 0;
-
-    PostLoad(section);
 }
 
 void CAI_Bloodsucker::reinit()
@@ -126,10 +122,9 @@ void CAI_Bloodsucker::reinit()
 
     state_invisible = false;
 
-    com_man().add_rotation_jump_data("run_turn_l_0", "run_turn_l_1", "run_turn_r_0", "run_turn_r_1", PI_DIV_2);
-
-    com_man().load_jump_data("boloto_jump_prepare", nullptr, "boloto_jump_fly", "boloto_jump_end", u32(-1),
-        MonsterMovement::eBloodsuckerVelocityParameterJumpGround, 0);
+    if (kind().moves.jump.fly.empty())
+        com_man().load_jump_data("boloto_jump_prepare", nullptr, "boloto_jump_fly", "boloto_jump_end", u32(-1),
+            MonsterMovement::eVelocityParameterJumpGround, 0);
 
     // save visual
     m_visual_default = cNameVisual();
@@ -199,26 +194,6 @@ void CAI_Bloodsucker::SatisfyVampire()
 
     health = std::min(health, conditions().GetMaxHealth());
     conditions().SetHealth(health);
-}
-
-void CAI_Bloodsucker::CheckSpecParams(u32 spec_params)
-{
-    if ((spec_params & ASP_CHECK_CORPSE) == ASP_CHECK_CORPSE)
-    {
-        com_man().seq_run(anim().get_motion_id(eAnimCheckCorpse));
-    }
-
-    if ((spec_params & ASP_THREATEN) == ASP_THREATEN)
-    {
-        anim().SetCurAnim(eAnimThreaten);
-        return;
-    }
-
-    if ((spec_params & ASP_STAND_SCARED) == ASP_STAND_SCARED)
-    {
-        anim().SetCurAnim(eAnimLookAround);
-        return;
-    }
 }
 
 bool CAI_Bloodsucker::net_Spawn(CSE_Abstract* DC)

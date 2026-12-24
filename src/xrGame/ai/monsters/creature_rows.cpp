@@ -64,6 +64,15 @@ constexpr Row bloodsucker_rows[] = {
     {"action.attack", "attack"},
     {"action.steal", "steal"},
     {"action.look_around", "look_around"},
+    {"run_attack", "unless is_friendly"},
+    {"turn_jump.quarter", "run_turn_l_0 > run_turn_l_1, run_turn_r_0 > run_turn_r_1, 90"},
+    {"on.check_corpse", "once check_corpse"},
+    {"on.threaten", "hold threaten, last"},
+    {"on.scared", "hold look_around, last"},
+    {"drags_corpses", "on"},
+    {"keeps_level", "on"},
+    {"aimed_at_centre", "on"},
+    {"mind", "bloodsucker"},
 };
 
 constexpr Row boar_rows[] = {
@@ -116,6 +125,11 @@ constexpr Row boar_rows[] = {
     {"action.attack", "attack"},
     {"action.steal", "steal"},
     {"action.look_around", "look_around"},
+    {"run_attack", "unless is_friendly"},
+    {"turn_jump.back", "stand_jump_left_0, stand_jump_right_0, 150, stops_at_once, once"},
+    {"mind", "boar"},
+    {"drags_corpses", "on"},
+    {"controllable", "on"},
 };
 
 constexpr Row burer_rows[] = {
@@ -164,6 +178,8 @@ constexpr Row burer_rows[] = {
     {"action.sleep", "sit_idle"},
     {"action.rest", "sit_idle"},
     {"action.eat", "eat"},
+    {"lies_in_wait", "on"},
+    {"mind", "burer"},
 };
 
 constexpr Row cat_rows[] = {
@@ -206,6 +222,8 @@ constexpr Row cat_rows[] = {
     {"action.attack", "attack"},
     {"action.steal", "steal"},
     {"action.look_around", "look_around"},
+    {"on.check_corpse", "once check_corpse"},
+    {"mind", "cat"},
 };
 
 constexpr Row chimera_rows[] = {
@@ -250,6 +268,11 @@ constexpr Row chimera_rows[] = {
     {"action.attack", "attack"},
     {"action.steal", "steal"},
     {"action.look_around", "look_around"},
+    {"jump.fly", "jump_attack_1"},
+    {"jump.land", "jump_attack_2, Velocity_JumpGround"},
+    {"jump.on_order", "on"},
+    {"jump.runs_on", "on"},
+    {"mind", "chimera"},
 };
 
 constexpr Row controller_rows[] = {
@@ -288,6 +311,12 @@ constexpr Row controller_rows[] = {
     {"action.attack", "attack"},
     {"action.steal", "steal"},
     {"action.look_around", "stand_idle"},
+    {"on.check_corpse", "once check_corpse"},
+    {"keeps_level", "on"},
+    {"aimed_at_centre", "on"},
+    {"stands_ground", "on"},
+    {"walks_only", "on"},
+    {"mind", "controller"},
 };
 
 constexpr Row dog_rows[] = {
@@ -344,6 +373,22 @@ constexpr Row dog_rows[] = {
     {"action.look_around", "stand_idle"},
     {"action.home_walk_smelling", "home_walk_smelling"},
     {"action.home_walk_growl", "home_walk_growl"},
+    {"jump.prepare_running", "jump_ataka_01, run"},
+    {"jump.fly", "jump_ataka_02"},
+    {"jump.land", "jump_ataka_03, run"},
+    {"jump.led", "on"},
+    {"jump.up_at", "0.8"},
+    {"turn_jump.quarter", "1 > 2, 3 > 4, 90"},
+    {"turn_jump.back", "5 > 6, 7 > 8, 179"},
+    {"on.check_corpse", "once check_corpse"},
+    {"on.threaten", "hold threaten"},
+    {"on.smelling", "hold home_walk_growl"},
+    {"mind", "dog"},
+    {"part.pack_scenes", "on"},
+    {"drags_corpses", "on"},
+    {"controllable", "on"},
+    {"guards_home", "on"},
+    {"repath", "25"},
 };
 
 constexpr Row flesh_rows[] = {
@@ -385,6 +430,13 @@ constexpr Row flesh_rows[] = {
     {"action.attack", "attack"},
     {"action.steal", "steal"},
     {"action.look_around", "scared"},
+    {"on.drag_corpse", "hold drag_corpse"},
+    {"on.check_corpse", "once check_corpse"},
+    {"on.back_attack", "once attack_from_back"},
+    {"on.threaten", "hold threaten"},
+    {"mind", "flesh"},
+    {"drags_corpses", "on"},
+    {"controllable", "on"},
 };
 
 constexpr Row fracture_rows[] = {
@@ -424,6 +476,9 @@ constexpr Row fracture_rows[] = {
     {"action.attack", "attack"},
     {"action.steal", "steal"},
     {"action.look_around", "look_around"},
+    {"on.check_corpse", "once check_corpse"},
+    {"on.scared", "hold look_around"},
+    {"mind", "fracture"},
 };
 
 constexpr Row poltergeist_rows[] = {
@@ -458,6 +513,8 @@ constexpr Row poltergeist_rows[] = {
     {"action.attack", "attack"},
     {"action.steal", "walk_fwd"},
     {"action.look_around", "look_around"},
+    {"stands_ground", "on"},
+    {"mind", "poltergeist"},
 };
 
 constexpr Row pseudodog_rows[] = {
@@ -512,6 +569,14 @@ constexpr Row pseudodog_rows[] = {
     {"action.attack", "attack"},
     {"action.steal", "walk_fwd"},
     {"action.look_around", "sniff"},
+    {"jump.prepare_running", "run_jamp_0, run"},
+    {"jump.fly", "run_jamp_1"},
+    {"jump.land", "run_jamp_2, run"},
+    {"turn_jump.quarter", "1 > 2, 3 > 4, 90"},
+    {"on.psi_attack", "once attack_psi"},
+    {"on.threaten", "hold threaten"},
+    {"mind", "pseudodog"},
+    {"drags_corpses", "on"},
 };
 
 constexpr Row pseudogigant_rows[] = {
@@ -551,6 +616,18 @@ constexpr Row pseudogigant_rows[] = {
     {"action.attack", "attack"},
     {"action.steal", "steal"},
     {"action.look_around", "stand_idle"},
+    {"turn_jump.quarter", "1 > 2, 3 > 4, 90"},
+    {"run_attack", "on"},
+    {"threaten", "stand_kick_0, 0.43"},
+    {"mind", "pseudogigant"},
+    {"part.stomp", "on"},
+    {"part.heavy_step", "on"},
+    {"controllable", "on"},
+    {"walks_only", "on"},
+};
+
+constexpr Row psy_dog_rows[] = {
+    {"mind", "psy_dog"},
 };
 
 constexpr Row snork_rows[] = {
@@ -599,6 +676,17 @@ constexpr Row snork_rows[] = {
     {"action.attack", "attack"},
     {"action.steal", "steal"},
     {"action.look_around", "look_around"},
+    {"jump.prepare", "stand_attack_2_0"},
+    {"jump.fly", "stand_attack_2_1"},
+    {"jump.land", "stand_somersault_0, Velocity_JumpGround"},
+    {"jump.on_order", "on"},
+    {"threaten", "stand_threaten_0, 0.63, 50"},
+    {"on.check_corpse", "once check_corpse"},
+    {"on.scared", "hold look_around"},
+    {"mind", "snork"},
+    {"drags_corpses", "on"},
+    {"lies_in_wait", "on"},
+    {"stands_ground", "on"},
 };
 
 constexpr Row tushkano_rows[] = {
@@ -622,6 +710,8 @@ constexpr Row tushkano_rows[] = {
     {"action.attack", "attack"},
     {"action.steal", "stand_idle"},
     {"action.look_around", "stand_idle"},
+    {"mind", "tushkano"},
+    {"controllable", "on"},
 };
 
 constexpr Row zombie_rows[] = {
@@ -647,6 +737,11 @@ constexpr Row zombie_rows[] = {
     {"action.attack", "attack"},
     {"action.steal", "walk_fwd"},
     {"action.look_around", "stand_idle"},
+    {"mind", "zombie"},
+    {"part.fake_death", "on"},
+    {"keeps_level", "on"},
+    {"aimed_at_centre", "on"},
+    {"controllable", "on"},
 };
 
 constexpr Species species[] = {
@@ -662,7 +757,7 @@ constexpr Species species[] = {
     {"poltergeist", poltergeist_rows},
     {"pseudodog", pseudodog_rows},
     {"pseudogigant", pseudogigant_rows},
-    {"psy_dog", pseudodog_rows},
+    {"psy_dog", psy_dog_rows, "pseudodog"},
     {"snork", snork_rows},
     {"tushkano", tushkano_rows},
     {"zombie", zombie_rows},

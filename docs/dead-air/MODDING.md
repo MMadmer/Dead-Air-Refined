@@ -5104,6 +5104,76 @@ side). The engine has `lead = 900, front, nearest, 1`, `rear = 800, behind, fart
 What scripts do to a mutant stands above its brain: a scripted action, a captured body and a global action (rest, eat,
 attack, panic) work as they did, and the skills are asked again when the script lets go.
 
+## What a mutant is made of
+
+What a mutant plays, how it leaps, what it senses, which mind it has and what else it can do are rows of data as well.
+The engine has the rows of every species built in (`src/xrGame/ai/monsters/creature_rows.cpp`); a config changes, adds
+or takes out single rows by name, for a species or for one monster section:
+
+```ini
+[creature_boar]                           ; every boar; [creature_<species>]
+run_attack     = off                      ; does not charge
+
+[my_howler]:pseudodog_weak
+creature       = my_howler_kind           ; this section alone, over the rows of its species
+FakeDeathCount = 2                        ; a part takes its numbers from the section of the mutant
+StartFakeDeathHealthThreshold = 0.4
+
+[my_howler_kind]
+like           = snork                    ; begins with the rows of another species, or of another such section
+mind           = pseudodog
+motion.run     = gallop_, run
+jump.fly       = howler_fly_1
+part.fake_death = on
+```
+
+`off` takes a row out. A row that cannot be read is named in the log (`! [section] row = ...`) with what is wrong and
+left out; the rest works. A motion the model lacks is passed over where it would be played.
+
+**Motions.** A place is what the mutant does (`stand_idle`, `walk_fwd`, `run`, `attack`, `eat`, `sleep`, `die`,
+`threaten`...; the rows of the engine use every one of them).
+
+| Row | Says |
+|---|---|
+| `motion.<place>` = `<name>[, <gait>][, <pose>][, <number>][, fx][, optional]` | the motions of the model that begin with the name, or the one of that number; how fast it goes meanwhile: `still`, `turn`, `walk`, `run`, `steal`, `drag`, `walk_damaged`, `run_damaged`, `walk_smelling`, `walk_growl`, `run_attack` or a key `Velocity_...` of the section; in what pose: `standing` (when not said), `sitting`, `lying`, `upright`; whether a hit shakes it. Several are parted by `\|` |
+| `effects` = `<front>, <back>, <left>, <right>` | what a hit from that side plays on such a motion |
+| `action.<action>` = `<place>` | what is played for an action of the mind |
+| `replace.<damaged\|turn_left\|turn_right>.<place>` = `<place>` | what is played instead when it is hurt, or turns as it goes |
+| `pass.<from>.<to>` = `<place>[, chain]` | what is played in between; from and to are places or poses |
+| `speed_up.<place>` = `<place>` | the motion it speeds up from |
+
+**Moves.**
+
+| Row | Says |
+|---|---|
+| `jump.fly` = `<motion>` | leaps at its enemy; there is no jump without it. Its reach and its times are the keys `jump_...` of the section |
+| `jump.prepare`, `jump.prepare_running`, `jump.land` = `<motion>[, <gait>]` | gathers itself where it stands or on the run; comes down |
+| `jump.on_order`, `jump.runs_on`, `jump.led` = `on` | a script may send it where to jump; the speeds of its jump are played as a run; of a pack only the leader jumps |
+| `jump.up_at` = `<metres>` | an enemy that stands higher by so much is jumped at by any of the pack |
+| `turn_jump.<name>` = `<left>[ > <then>], <right>[ > <then>], <degrees>[, stops_at_once][, once]` | turns round with a leap as it runs |
+| `run_attack` = `on` or `unless <key>` | charges and strikes as it runs, by `Run_Attack_Dist` and `Run_Attack_Delay` of the section; not where the section has the key |
+| `threaten` = `<motion>, <seconds until it tells>[, <percent>]` | threatens its enemy; with a chance, once in an attack |
+| `on.<event>` = `once <place>` or `hold <place>[, last]` | its answer to `drag_corpse`, `check_corpse`, `back_attack`, `psi_attack`, `threaten`, `scared`, `smelling` |
+
+**Senses, habits, mind and parts.** All of them are `on` or `off` but the first and the last.
+
+| Row | Says |
+|---|---|
+| `mind` = `<species>` | the states it has and the skills it chooses between (above). A mind that needs what the mutant lacks - `dog` the part `pack_scenes`, `chimera` a jump; `bloodsucker`, `burer`, `controller`, `poltergeist` and `psy_dog` the class of that species - gives way to `cat`, the plainest, and the log says so |
+| `sense.sight`, `sense.hearing`, `sense.scent` | the last one tells it an enemy near by; all are `on` |
+| `drags_corpses` | takes a corpse to a quiet place before it eats |
+| `lies_in_wait` | may wait for an enemy in cover |
+| `stands_ground` | does not go home from an enemy it cannot reach |
+| `guards_home` | an enemy at hand rouses its pack to defend the home |
+| `charges` | may choose the skill `lunge` (`RunAttack_PathDistance`, `RunAttack_StartDistance` of the section) |
+| `walks_only`, `keeps_level`, `aimed_at_centre` | walks where others run; does not lean with the slope; others aim at its middle, not at its head |
+| `controllable` | a controller may take it |
+| `part.fake_death` | falls as if dead when shot, and gets up again: `FakeDeathCount`, `StartFakeDeathHealthThreshold`, the motions `fake_death_<0..3>_<0..2>` |
+| `part.heavy_step` | the ground shakes as it walks: `step_effector_time`, `step_effector_amplitude`, `step_effector_period_number` |
+| `part.stomp` | its threat is a blow at the ground: `HugeKick_...`, `sound_threaten_hit`, `sound_threaten_start`, `threaten_effector` |
+| `part.pack_scenes` | sits, sniffs, digs and howls as a dog does; the section may name the motions: `scene_howl = <motion>` |
+| `repath` = `<ms>` | for each metre to its enemy it goes by a found way so much longer |
+
 ## Night vision
 
 The night vision devices are drawn by the renderer as image intensifiers (1.7.0): the light of the scene is amplified

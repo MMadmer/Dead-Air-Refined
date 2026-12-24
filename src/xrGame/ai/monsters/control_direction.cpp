@@ -2,6 +2,7 @@
 #include "control_direction.h"
 #include "basemonster/base_monster.h"
 #include "control_manager.h"
+#include "creature_kind.h"
 #include "detail_path_manager.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "ai_space.h"
@@ -112,7 +113,7 @@ void CControlDirection::update_frame()
 
 void CControlDirection::pitch_correction()
 {
-    if (!m_object->ability_pitch_correction())
+    if (m_object->kind().traits.keeps_level)
         return;
 
     // extended feature to pitch by path (wall climbing)

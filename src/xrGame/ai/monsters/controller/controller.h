@@ -62,7 +62,7 @@ public:
 public:
     CControllerDirection& custom_dir() { return (*m_custom_dir_base); }
 public:
-    xr_vector<CEntity*> m_controlled_objects;
+    xr_vector<CBaseMonster*> m_controlled_objects;
 
 public:
     CController();
@@ -79,16 +79,12 @@ public:
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Relcase(IGameObject* O) override;
 
-    void CheckSpecParams(u32 spec_params) override;
     void InitThink() override;
 
     void create_base_controls() override;
 
     const MonsterSpace::SBoneRotation& head_orientation() const override;
 
-    void TranslateActionToPathParams() override;
-
-    bool ability_pitch_correction() override { return false; }
     //-------------------------------------------------------------------
 
     bool is_relation_enemy(const CEntityAlive* tpEntityAlive) const override;
@@ -142,10 +138,8 @@ public:
         bool draw_hit_marks) override;
 
 public:
-    bool use_center_to_aim() const override { return true; }
     SAnimationTripleData anim_triple_control;
 
-    pcstr get_monster_class_name() override { return "controller"; }
 private:
     float m_stamina_hit;
 
@@ -160,9 +154,6 @@ private:
 
     Fvector P1, P2;
 #endif
-
-public:
-    bool run_home_point_when_enemy_inaccessible() const override { return false; }
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);

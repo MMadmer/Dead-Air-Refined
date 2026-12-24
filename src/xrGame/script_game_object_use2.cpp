@@ -4,7 +4,7 @@
 #include "ai/monsters/bloodsucker/bloodsucker.h"
 #include "ai/monsters/poltergeist/poltergeist.h"
 #include "ai/monsters/burer/burer.h"
-#include "ai/monsters/zombie/zombie.h"
+#include "ai/monsters/parts/fake_death.h"
 #include "script_sound_info.h"
 #include "script_monster_hit_info.h"
 #include "ai/monsters/monster_home.h"
@@ -348,27 +348,29 @@ void CScriptGameObject::remove_home()
 
 bool CScriptGameObject::fake_death_fall_down()
 {
-    CZombie* monster = smart_cast<CZombie*>(&object());
-    if (!monster)
+    const CBaseMonster* const monster = smart_cast<CBaseMonster*>(&object());
+    FakeDeath* const fake_death = monster ? monster->part<FakeDeath>() : nullptr;
+    if (!fake_death)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CZombie : cannot access class member fake_death_fall_down!");
         return false;
     }
 
-    return monster->fake_death_fall_down();
+    return fake_death->fall_down();
 }
 void CScriptGameObject::fake_death_stand_up()
 {
-    CZombie* monster = smart_cast<CZombie*>(&object());
-    if (!monster)
+    const CBaseMonster* const monster = smart_cast<CBaseMonster*>(&object());
+    FakeDeath* const fake_death = monster ? monster->part<FakeDeath>() : nullptr;
+    if (!fake_death)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CZombie : cannot access class member fake_death_fall_down!");
         return;
     }
 
-    monster->fake_death_stand_up();
+    fake_death->stand_up();
 }
 
 void CScriptGameObject::berserk()

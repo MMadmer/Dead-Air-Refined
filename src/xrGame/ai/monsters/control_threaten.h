@@ -3,7 +3,7 @@
 
 struct SControlThreatenData : public ControlCom::IComData
 {
-    LPCSTR animation;
+    shared_str animation;
     float time;
 };
 

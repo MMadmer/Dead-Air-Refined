@@ -7,15 +7,20 @@
 //
 //   like = <a species, or a section of rows>
 //
-// The rows themselves: motion_set.h.
+// The rows themselves: motion_set.h, creature_moves.h and creature_traits.h.
 #pragma once
 
+#include "creature_moves.h"
+#include "creature_traits.h"
 #include "motion_set.h"
 
 struct CreatureKind
 {
     MotionSet motions;
+    CreatureMoves moves;
+    CreatureTraits traits;
 
+    // Of no species, "", it is all in the section that `section` names.
     CreatureKind(std::string_view species, const shared_str& section);
 
 private:

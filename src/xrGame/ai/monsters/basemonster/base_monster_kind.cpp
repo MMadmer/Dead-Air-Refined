@@ -1,0 +1,134 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// What a monster does by its kind: its moves, its answers to events, its habits and its parts.
+#include "StdAfx.h"
+
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/ai_monster_squad.h"
+#include "ai/monsters/ai_monster_squad_manager.h"
+#include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/creature_kind.h"
+#include "ai/monsters/monster_brain.h"
+#include "ai/monsters/monster_velocity_space.h"
+#include "Actor.h"
+#include "sound_player.h"
+
+namespace
+{
+constexpr float jump_of_actor = 0.8f; // m, a jumping player is higher by so much
+constexpr float shortest_repath = 100.f; // ms
+} // namespace
+
+bool CBaseMonster::use_center_to_aim() const { return kind().traits.aimed_at_centre; }
+
+EAction CBaseMonster::CustomVelocityIndex2Action(u32 velocity_index) const
+{
+    const bool of_jump = velocity_index == MonsterMovement::eVelocityParameterJumpPrepare ||
+        velocity_index == MonsterMovement::eVelocityParameterJumpGround;
+    return of_jump && kind().moves.jump.runs_on ? ACT_RUN : ACT_STAND_IDLE;
+}
+
+u32 CBaseMonster::get_attack_rebuild_time()
+{
+    const float dist = EnemyMan.known_position().distance_to(Position());
+    return u32(shortest_repath) + u32(kind().traits.repath * dist);
+}
+
+void CBaseMonster::on_enemy_at_hand()
+{
+    CMonsterSquad* const squad = kind().traits.guards_home ? monster_squad().get_squad(this) : nullptr;
+    if (squad)
+        squad->set_home_in_danger();
+}
+
+bool CBaseMonster::can_use_agressive_jump(const IGameObject* enemy) const
+{
+    float higher = kind().moves.jump.up_at;
+    if (higher == flt_max)
+        return false;
+    if (enemy == Actor() && Actor()->is_jump())
+        higher += jump_of_actor;
+    return enemy->Position().y - Position().y > higher;
+}
+
+bool CBaseMonster::check_start_conditions(ControlCom::EControlType type)
+{
+    if (type == ControlCom::eControlJump && kind().moves.jump.led)
+    {
+        const CEntityAlive* const enemy = EnemyMan.get_enemy();
+        if (!enemy || !can_use_agressive_jump(enemy))
+        {
+            const CMonsterSquad* const squad = monster_squad().get_squad(this);
+            if (squad && squad->GetLeader() != this)
+                return false;
+        }
+    }
+
+    if (!Brain->check_control_start_conditions(type))
+        return false;
+
+    if (type == ControlCom::eControlRotationJump)
+    {
+        const EMonsterState state = Brain->get_state_type();
+        if (!is_state(state, eStateAttack_Run) && !is_state(state, eStateAttack_RunAttack))
+            return false;
+    }
+
+    return std::ranges::all_of(m_parts, [type](const auto& part) { return part->may_start(type); });
+}
+
+void CBaseMonster::on_activate_control(ControlCom::EControlType type)
+{
+    if (type == ControlCom::eControlThreaten && kind().moves.threat.chance >= 0)
+        sound().play(MonsterSound::eMonsterSoundThreaten);
+    for (const auto& part : m_parts)
+        part->on_start(type);
+}
+
+void CBaseMonster::on_threaten_execute()
+{
+    for (const auto& part : m_parts)
+        part->on_threat();
+}
+
+void CBaseMonster::event_on_step()
+{
+    for (const auto& part : m_parts)
+        part->on_step();
+}
+
+void CBaseMonster::jump(const Fvector& position, float factor)
+{
+    if (!kind().moves.jump.on_order || !com_man().get_jump_control())
+        return;
+    com_man().script_jump(position, factor);
+    sound().play(MonsterSound::eMonsterSoundAggressive);
+}
+
+void CBaseMonster::HitEntityInJump(const CEntity* pEntity)
+{
+    const shared_str& flies = kind().moves.jump.fly;
+    if (flies.empty())
+        return;
+    SAAParam& params = anim().AA_GetParams(flies.c_str());
+    HitEntity(pEntity, params.hit_power, params.impulse, params.impulse_dir);
+}
+
+void CBaseMonster::CheckSpecParams(u32 spec_params)
+{
+    for (size_t i = 0; i < size_t(CreatureMoves::Event::Count); ++i)
+    {
+        const CreatureMoves::Reaction& reaction = kind().moves.reactions[i];
+        const u32 asked = CreatureMoves::asked_by(CreatureMoves::Event(i));
+        if (!anim().has(reaction.motion) || (spec_params & asked) != asked)
+            continue;
+
+        if (reaction.once)
+            com_man().seq_run(anim().get_motion_id(reaction.motion));
+        else
+            anim().SetCurAnim(reaction.motion);
+        if (reaction.last)
+            return;
+    }
+}

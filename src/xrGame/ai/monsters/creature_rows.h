@@ -12,6 +12,7 @@ struct Species
 {
     std::string_view name;
     std::span<const RowText::Row> rows;
+    std::string_view like{}; // the species it is but for its rows
 };
 
 std::span<const Species> all();

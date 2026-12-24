@@ -6,28 +6,85 @@
 #include "Common/Common.hpp"
 #include "xrEngine/stdafx.h"
 
+#include "xrGame/ai/monsters/creature_kind.h"
 #include "xrGame/ai/monsters/creature_rows.h"
-#include "xrGame/ai/monsters/motion_set.h"
 #include "xrGame/ai/monsters/monster_velocity_space.h"
 
 #include "check.h"
 
+#include <algorithm>
 #include <string>
 
 namespace
 {
 // Of every row that is not taken a line: its name and the mistake.
-std::string mistakes(MotionSet& set, std::span<const RowText::Row> rows)
+template <class Rows>
+std::string mistakes(Rows& read, std::span<const RowText::Row> rows)
 {
     std::string text;
     for (const RowText::Row& row : rows)
     {
         xr_string mistake;
-        if (set.read(row, mistake) != RowText::Reading::Taken)
+        if (read.read(row, mistake) != RowText::Reading::Taken)
             text.append(row.name).append(": ").append(mistake.c_str()).append("\n");
     }
     return text;
 }
+
+// A species as its rows alone, with no config over them.
+struct Species
+{
+    MotionSet motions;
+    CreatureMoves moves;
+    CreatureTraits traits;
+
+    explicit Species(std::string_view name)
+    {
+        const CreatureRows::Species* const species = CreatureRows::find(name);
+        CHECK(species, "%s", name.data());
+        if (!species)
+            return;
+        if (!species->like.empty())
+            *this = Species(species->like);
+        const std::string wrong = mistakes(*this, species->rows);
+        CHECK(wrong.empty(), "%s: %s", name.data(), wrong.c_str());
+    }
+
+    RowText::Reading read(const RowText::Row& row, xr_string& mistake)
+    {
+        RowText::Reading reading = motions.read(row, mistake);
+        if (reading == RowText::Reading::Foreign)
+            reading = moves.read(row, mistake);
+        if (reading == RowText::Reading::Foreign)
+            reading = traits.read(row, mistake);
+        return reading;
+    }
+
+    bool has(std::string_view part) const
+    {
+        return std::ranges::find(traits.parts, part, &CreatureParts::Kind::name) != traits.parts.end();
+    }
+};
+
+// The settings of one test, those of the game while it lives.
+class CreatureSettings
+{
+public:
+    explicit CreatureSettings(std::string text)
+        : m_text(std::move(text)), m_reader(m_text.data(), m_text.size()), m_ini(&m_reader), m_before(pSettings)
+    {
+        pSettings = &m_ini;
+    }
+    ~CreatureSettings() { pSettings = m_before; }
+
+private:
+    std::string m_text;
+    IReader m_reader;
+    CInifile m_ini;
+    const CInifile* m_before;
+};
+
+bool same(const shared_str& motion, pcstr name) { return !motion.empty() && !xr_strcmp(motion.c_str(), name); }
 
 MotionSet set_of(std::initializer_list<RowText::Row> rows)
 {
@@ -42,9 +99,8 @@ TEST(creature_kind, the_motions_of_every_species_are_read)
 {
     for (const CreatureRows::Species& species : CreatureRows::all())
     {
-        MotionSet set;
-        const std::string wrong = mistakes(set, species.rows);
-        CHECK(wrong.empty(), "%s: %s", species.name.data(), wrong.c_str());
+        const Species whole(species.name);
+        const MotionSet& set = whole.motions;
 
         const auto played = [&](EMotionAnim place, const char* where) {
             CHECK(!set.motions(place).empty(), "%s: nothing is played at %s (%s)", species.name.data(),
@@ -68,7 +124,144 @@ TEST(creature_kind, the_motions_of_every_species_are_read)
             played(pair.from, "speeding up");
             played(pair.to, "speeding up");
         }
+        for (const CreatureMoves::Reaction& reaction : whole.moves.reactions)
+        {
+            if (reaction.motion != eAnimUndefined)
+                played(reaction.motion, "an event");
+        }
     }
+}
+
+TEST(creature_kind, every_species_has_a_mind_and_what_the_mind_needs)
+{
+    for (const CreatureRows::Species& species : CreatureRows::all())
+    {
+        const Species whole(species.name);
+        const pcstr name = species.name.data();
+        CHECK(!whole.traits.mind.empty(), "%s", name);
+        CHECK(!same(whole.traits.mind, "dog") || whole.has("pack_scenes"), "%s", name);
+        CHECK(!same(whole.traits.mind, "chimera") || !whole.moves.jump.fly.empty(), "%s", name);
+        CHECK(whole.traits.sight && whole.traits.hearing && whole.traits.scent, "%s", name);
+    }
+}
+
+TEST(creature_kind, a_species_is_like_another_but_for_its_rows)
+{
+    const Species dog("pseudodog");
+    const Species psy_dog("psy_dog");
+    CHECK(same(dog.traits.mind, "pseudodog") && same(psy_dog.traits.mind, "psy_dog"));
+    CHECK(psy_dog.traits.drags_corpses && same(psy_dog.moves.jump.fly, "run_jamp_1"));
+}
+
+TEST(creature_kind, the_moves_of_a_creature_are_rows)
+{
+    CreatureMoves moves;
+    const RowText::Row rows[] = {
+        {"jump.prepare_running", "gather, run"},
+        {"jump.fly", "fly_1"},
+        {"jump.land", "land_1, Velocity_Land"},
+        {"jump.up_at", "1.5"},
+        {"jump.led", "on"},
+        {"turn_jump.back", "l0 > l1, r0, 180, once"},
+        {"run_attack", "unless is_friendly"},
+        {"threaten", "roar_0, 0.5, 30"},
+        {"on.scared", "hold look_around, last"},
+        {"on.check_corpse", "once check_corpse"},
+    };
+    CHECK(mistakes(moves, rows).empty());
+
+    CHECK(same(moves.jump.prepare_running, "gather") && moves.jump.prepare.empty());
+    CHECK(moves.jump.prepare_gait.speeds == MonsterMovement::eVelocityParameterRunNormal);
+    CHECK(same(moves.jump.land_gait.own, "Velocity_Land"));
+    CHECK(moves.jump.up_at == 1.5f && moves.jump.led && !moves.jump.on_order);
+
+    CHECK(moves.turn_jumps.size() == 1);
+    const CreatureMoves::TurnJump& turn = moves.turn_jumps[0];
+    CHECK(same(turn.left, "l0") && same(turn.left_then, "l1") && same(turn.right, "r0") && turn.right_then.empty());
+    CHECK(turn.angle == deg2rad(180.f) && turn.once && !turn.stops_at_once);
+
+    CHECK(moves.run_attack && same(moves.run_attack_unless, "is_friendly"));
+    CHECK(same(moves.threat.motion, "roar_0") && moves.threat.tells_at == 0.5f && moves.threat.chance == 30);
+
+    const CreatureMoves::Reaction& scared = moves.reactions[size_t(CreatureMoves::Event::Scared)];
+    const CreatureMoves::Reaction& corpse = moves.reactions[size_t(CreatureMoves::Event::CheckCorpse)];
+    CHECK(scared.motion == eAnimLookAround && !scared.once && scared.last);
+    CHECK(corpse.motion == eAnimCheckCorpse && corpse.once && !corpse.last);
+
+    const RowText::Row off[] = {
+        {"jump.fly", "off"},
+        {"turn_jump.back", "off"},
+        {"run_attack", "off"},
+        {"threaten", "off"},
+        {"on.scared", "off"},
+    };
+    CHECK(mistakes(moves, off).empty());
+    CHECK(moves.jump.fly.empty() && moves.turn_jumps.empty() && !moves.run_attack && moves.threat.motion.empty());
+    CHECK(moves.reactions[size_t(CreatureMoves::Event::Scared)].motion == eAnimUndefined);
+}
+
+TEST(creature_kind, a_mistake_in_a_move_or_a_habit_changes_nothing)
+{
+    const RowText::Row wrong[] = {
+        {"jump.sideways", "on"},
+        {"jump.led", "maybe"},
+        {"jump.up_at", "high"},
+        {"turn_jump.back", "l0, r0"},
+        {"threaten", "roar_0, 0.5, 130"},
+        {"on.birthday", "once eat"},
+        {"on.scared", "twice look_around"},
+        {"mind", "philosopher"},
+        {"part.wings", "on"},
+        {"sense.sight", "sharp"},
+        {"repath", "soon"},
+    };
+    Species boar("boar");
+    for (const RowText::Row& row : wrong)
+    {
+        xr_string mistake;
+        CHECK(boar.read(row, mistake) == RowText::Reading::Mistaken, "%s", row.name);
+        CHECK(!mistake.empty(), "%s", row.name);
+    }
+    CHECK(same(boar.traits.mind, "boar") && boar.traits.sight && boar.traits.parts.empty());
+    CHECK(boar.moves.turn_jumps.size() == 1 && boar.moves.threat.motion.empty() && boar.traits.repath == 20.f);
+}
+
+TEST(creature_kind, a_config_makes_a_creature_of_the_parts_there_are)
+{
+    const CreatureSettings settings(R"([test_hound]
+creature = test_hound_kind
+
+[test_hound_kind]
+like = test_beast_kind
+mind = dog
+part.pack_scenes = on
+part.fake_death = off
+
+[test_beast_kind]
+like = pseudodog
+mind = tushkano
+motion.run = gallop_, run
+part.heavy_step = on
+part.fake_death = on
+sense.hearing = off
+
+[creature_boar]
+run_attack = off
+
+[test_boar]
+health = 100
+)");
+    const CreatureKind hound("", "test_hound");
+    const auto has = [&](std::string_view part) {
+        return std::ranges::find(hound.traits.parts, part, &CreatureParts::Kind::name) != hound.traits.parts.end();
+    };
+    CHECK(same(hound.traits.mind, "dog") && !hound.traits.hearing && hound.traits.sight);
+    CHECK(has("pack_scenes") && has("heavy_step") && !has("fake_death") && hound.traits.parts.size() == 2);
+    CHECK(same(hound.motions.motions(eAnimRun)[0].prefix, "gallop_"));
+    CHECK(same(hound.moves.jump.fly, "run_jamp_1") && hound.traits.drags_corpses);
+
+    const CreatureKind boar("boar", "test_boar");
+    CHECK(!boar.moves.run_attack && boar.moves.turn_jumps.size() == 1 && same(boar.traits.mind, "boar"));
 }
 
 TEST(creature_kind, a_motion_is_its_name_and_words_in_any_order)

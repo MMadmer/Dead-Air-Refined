@@ -1,0 +1,32 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "pch_script.h"
+
+#include "ai/monsters/species.h"
+
+namespace
+{
+template <class Species>
+void export_species(lua_State* luaState, pcstr name)
+{
+    using namespace luabind;
+
+    module(luaState)
+    [
+        class_<Species, CGameObject>(name)
+            .def(constructor<>())
+    ];
+}
+} // namespace
+
+void CAI_Boar::script_register(lua_State* luaState) { export_species<CAI_Boar>(luaState, "CAI_Boar"); }
+void CCat::script_register(lua_State* luaState) { export_species<CCat>(luaState, "CCat"); }
+void CChimera::script_register(lua_State* luaState) { export_species<CChimera>(luaState, "CChimera"); }
+void CAI_Dog::script_register(lua_State* luaState) { export_species<CAI_Dog>(luaState, "CAI_Dog"); }
+void CAI_Flesh::script_register(lua_State* luaState) { export_species<CAI_Flesh>(luaState, "CAI_Flesh"); }
+void CFracture::script_register(lua_State* luaState) { export_species<CFracture>(luaState, "CFracture"); }
+void CAI_PseudoDog::script_register(lua_State* luaState) { export_species<CAI_PseudoDog>(luaState, "CAI_PseudoDog"); }
+void CPseudoGigant::script_register(lua_State* luaState) { export_species<CPseudoGigant>(luaState, "CPseudoGigant"); }
+void CSnork::script_register(lua_State* luaState) { export_species<CSnork>(luaState, "CSnork"); }
+void CTushkano::script_register(lua_State* luaState) { export_species<CTushkano>(luaState, "CTushkano"); }
+void CZombie::script_register(lua_State* luaState) { export_species<CZombie>(luaState, "CZombie"); }

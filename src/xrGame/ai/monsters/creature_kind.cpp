@@ -47,22 +47,23 @@ const CreatureKind& creature_kind(std::string_view species, const shared_str& se
 
 CreatureKind::CreatureKind(std::string_view species, const shared_str& section)
 {
-    if (!pSettings->line_exist(section, key_creature))
-    {
-        take(species, 0);
-        return;
-    }
+    const pcstr own = pSettings->read_if_exists<pcstr>(section, key_creature, nullptr);
+    if (!own && species.empty())
+        Msg("! [%s] the key \"%s\" is wanted: what the creature is", section.c_str(), key_creature);
 
-    const pcstr own = pSettings->r_string(section, key_creature);
-    if (!pSettings->section_exist(own) || !pSettings->line_exist(own, key_like))
+    const bool like_another = own && pSettings->section_exist(own) && pSettings->line_exist(own, key_like);
+    if (!like_another && !species.empty())
         take(species, 0);
-    take(own, 0);
+    if (own)
+        take(own, 0);
 }
 
 void CreatureKind::take(std::string_view name, u32 depth)
 {
     if (const CreatureRows::Species* const species = CreatureRows::find(name))
     {
+        if (!species->like.empty())
+            take(species->like, depth);
         for (const RowText::Row& row : species->rows)
             read(species->name.data(), row);
 
@@ -104,7 +105,13 @@ void CreatureKind::take_section(const shared_str& section)
 void CreatureKind::read(pcstr from, const RowText::Row& row)
 {
     xr_string mistake;
-    switch (motions.read(row, mistake))
+    RowText::Reading reading = motions.read(row, mistake);
+    if (reading == RowText::Reading::Foreign)
+        reading = moves.read(row, mistake);
+    if (reading == RowText::Reading::Foreign)
+        reading = traits.read(row, mistake);
+
+    switch (reading)
     {
     case RowText::Reading::Taken: break;
     case RowText::Reading::Mistaken: Msg("! [%s] %s = %s: %s", from, row.name, row.words, mistake.c_str()); break;

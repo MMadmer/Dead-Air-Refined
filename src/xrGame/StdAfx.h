@@ -195,7 +195,6 @@
 #include "xrGame/ai/monsters/control_jump.h" // ~130
 #include "xrGame/ai/monsters/control_manager.h" // ~130
 #include "xrGame/ai/monsters/control_manager_custom.h" // ~130
-#include "xrGame/ai/monsters/control_melee_jump.h" // ~130
 #include "xrGame/ai/monsters/control_movement.h" // ~130
 #include "xrGame/ai/monsters/control_path_builder.h" // ~130
 #include "xrGame/ai/monsters/monster_corpse_manager.h" // ~130

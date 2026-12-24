@@ -23,7 +23,6 @@ constexpr pcstr make_xrstr(ControlCom::EControlType e)
     case ControlCom::eControlRotationJump: return "eControlRotationJump";
     case ControlCom::eControlRunAttack: return "eControlRunAttack";
     case ControlCom::eControlThreaten: return "eControlThreaten";
-    case ControlCom::eControlMeleeJump: return "eControlMeleeJump";
     case ControlCom::eControlAnimationBase: return "eControlAnimationBase";
     case ControlCom::eControlMovementBase: return "eControlMovementBase";
     case ControlCom::eControlPathBase: return "eControlPathBase";
