@@ -57,6 +57,7 @@ struct SDetailPathWish
     bool m_try_min_time{};
     bool m_use_dest_orientation{};
     bool m_state_patrol_path{}; // goes on past the end, so that the next line begins on the move
+    u32 m_changes{}; // by these who draws knows whether the line is still the one that is wanted
 
     const STravelParams& velocity(u32 velocity_id) const
     {

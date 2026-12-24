@@ -107,6 +107,20 @@ TEST(nav, the_last_question_counts)
     CHECK(walker.answers.size() == 2 && service.state(walker.ticket()) == State::Found);
 }
 
+TEST(nav, a_question_asked_when_the_work_is_done_already_is_worked_on)
+{
+    Nav::Service service(workers());
+    Walker walker(service, {});
+    walker.ask(&walker, 0);
+    g_working.clear();
+    walker.work();
+    walker.ask(&walker, 0);
+    service.deliver(0);
+    CHECK(walker.answers.empty() && walker.waits());
+    frame(service, 0);
+    CHECK(walker.begun == 2 && walker.answers.size() == 1 && !walker.waits());
+}
+
 TEST(nav, a_question_given_up_is_never_answered)
 {
     Nav::Service service(workers());

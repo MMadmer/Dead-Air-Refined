@@ -74,7 +74,7 @@ bool CDetailPathManager::try_get_direction(Fvector& direction) const
     return true;
 }
 
-void CDetailPathManager::adopt(SDetailPathShape& shape, const bool keep_walking)
+void CDetailPathManager::adopt(SDetailPathShape& shape, const bool keep_walking, const bool wanted)
 {
     const bool reaches_end = shape.reaches_end(m_state_patrol_path);
     if (keep_walking)
@@ -87,7 +87,7 @@ void CDetailPathManager::adopt(SDetailPathShape& shape, const bool keep_walking)
     m_distance_to_target_actual = false;
     if (reaches_end)
     {
-        m_actuality = true;
+        m_actuality = wanted;
         m_time_path_built = Device.dwTimeGlobal;
     }
 }
@@ -104,7 +104,7 @@ void CDetailPathManager::lead_to(const Fvector& position, const u32 vertex_id)
     shape.m_last_patrol_point = 1;
     shape.m_dest_vertex_id = vertex_id;
     shape.m_failed = false;
-    adopt(shape, false);
+    adopt(shape, false, true);
 }
 
 void CDetailPathManager::update_distance_to_target()

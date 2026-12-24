@@ -15,6 +15,7 @@ class CLevelPathManager
     u32 m_intermediate_index{u32(-1)}; // the node the creature's line leads to: the last one, or where a link begins
     bool m_actuality{};
     bool m_failed{};
+    u32 m_changes{}; // by these who searches knows whether the way is still the one that is wanted
 
 public:
     void reinit() { *this = {}; }
@@ -23,28 +24,34 @@ public:
     u32 dest_vertex_id() const { return m_dest_vertex_id; }
     void set_dest_vertex(u32 vertex_id)
     {
-        m_actuality = m_actuality && m_dest_vertex_id == vertex_id;
+        if (m_dest_vertex_id != vertex_id)
+            make_inactual();
         m_dest_vertex_id = vertex_id;
     }
 
     bool actual() const { return m_actuality; }
-    void make_inactual() { m_actuality = false; }
+    void make_inactual()
+    {
+        m_actuality = false;
+        ++m_changes;
+    }
+    u32 changes() const { return m_changes; }
     bool failed() const { return m_failed; }
     void reset() { m_failed = false; }
 
     bool completed() const { return m_intermediate_index == u32(m_path.size()) - 1; }
     u32 intermediate_index() const { return m_intermediate_index; }
 
-    // What a search came to; the nodes it had are left in `path`.
-    void adopt(xr_vector<u32>& path, bool found)
+    // What a search came to; the nodes it had are left in `path`. `wanted`: nothing has changed since it was done.
+    void adopt(xr_vector<u32>& path, bool found, bool wanted)
     {
         m_path.swap(path);
-        set_found(found);
+        set_found(found, wanted);
     }
-    void set_found(bool found)
+    void set_found(bool found, bool wanted)
     {
         m_failed = !found;
-        m_actuality = found;
+        m_actuality = found && wanted;
         m_intermediate_index = found ? u32(m_path.size()) - 1 : u32(-1);
     }
     void set_intermediate_index(u32 index) { m_intermediate_index = index; }

@@ -62,12 +62,8 @@ class manager;
 namespace Nav
 {
 struct PathPoint;
-}
-
-namespace Nav
-{
 struct Patience;
-}
+} // namespace Nav
 class CGroundMover;
 
 class CMovementManager

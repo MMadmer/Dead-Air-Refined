@@ -36,6 +36,7 @@ private:
 
 private:
     void update_distance_to_target();
+    IC void keep_actual_if(bool same);
 
     friend class CScriptEntity;
     friend class CMovementManager;
@@ -52,8 +53,8 @@ public:
 
     const SDetailPathWish& wish() const { return *this; }
     // Takes a drawn line and leaves the one it had. `keep_walking`: only what it says of itself is taken, the creature
-    // goes on by the line it has.
-    void adopt(SDetailPathShape& shape, bool keep_walking);
+    // goes on by the line it has. `wanted`: nothing has changed in the wish since it was drawn.
+    void adopt(SDetailPathShape& shape, bool keep_walking, bool wanted);
     // The line of who is led over a link: straight there from where the last one ended.
     void lead_to(const Fvector& position, u32 vertex_id);
 

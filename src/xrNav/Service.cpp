@@ -76,11 +76,13 @@ bool Service::ask(const u32 index, const void* key, const u32 now)
     if (slot.failures >= agent.m_patience.failures && s32(slot.retry_at - now) > 0)
         return false;
 
-    // A worker is on its way already, and finds the last question.
-    if (slot.state != State::Queued && slot.state != State::Running)
-        m_workers.start(agent, key);
-    else
+    // The worker of the question before may have been already, and works for the creature of that question.
+    if (slot.state == State::Queued || slot.state == State::Running)
+    {
+        m_workers.stop(agent);
         std::erase(m_open, Ticket{index, slot.generation});
+    }
+    m_workers.start(agent, key);
     slot.key = key;
     slot.state = State::Queued;
     ++slot.generation;

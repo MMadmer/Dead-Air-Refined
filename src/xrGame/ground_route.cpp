@@ -25,6 +25,7 @@ void CGroundRoute::seek(const Question& question, const bool at_once)
     if (question.from != m_question.from || question.to != m_question.to)
         forget_failures();
     m_question = question;
+    m_goal_changes = m_movement.level_path().changes();
     m_whole = true;
     start(at_once);
 }
@@ -148,22 +149,26 @@ void CGroundRoute::draw(const std::span<const u32> nodes, const u32 begin)
 void CGroundRoute::answer(const Nav::Outcome outcome)
 {
     CDetailPathManager& detail = m_movement.detail();
+    CLevelPathManager& level = m_movement.level_path();
+    // What the scripts changed meanwhile is for the next question: it is asked, for the answer is not actual.
+    const bool same_goal = level.changes() == m_goal_changes;
+    const bool same_wish = detail.wish().m_changes == m_builder.wish().m_changes;
     if (m_whole)
     {
         // Of several searches the last one may find nothing: the creature goes by what the one before it drew.
         if (m_drawn && !m_kept)
-            m_movement.level_path().adopt(m_nodes, m_found);
+            level.adopt(m_nodes, m_found, same_goal);
         else
-            m_movement.level_path().set_found(m_found);
+            level.set_found(m_found, same_goal);
     }
     if (m_drawn)
     {
         if (m_found && !m_kept)
-            m_movement.level_path().set_intermediate_index(m_line_end);
+            level.set_intermediate_index(m_line_end);
         detail.set_state_patrol_path(line_goes_on());
-        if (m_question.end)
+        if (m_question.end && same_wish)
             detail.set_dest_position(*m_question.end);
-        detail.adopt(m_builder.shape(), m_kept);
+        detail.adopt(m_builder.shape(), m_kept, same_wish);
         m_movement.on_build_path();
     }
     m_movement.m_path_state =

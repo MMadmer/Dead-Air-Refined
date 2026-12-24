@@ -169,7 +169,7 @@ public:
         CDetailPathBuilder builder;
         builder.wish() = wish();
         builder.build(nullptr, corridor);
-        adopt(builder.shape(), false);
+        adopt(builder.shape(), false, true);
     }
 };
 

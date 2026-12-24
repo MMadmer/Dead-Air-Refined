@@ -215,7 +215,8 @@ hand out `MotionTarget`s. **A flyer, a crawler and a driver are combinations of 
   body is led over it and asks for the line past it (`CMovementManager::begin_crossing`).
 
 `CGroundRoute` puts these together for what walks: the nodes from the ground's space, the line over them from
-`CDetailPathBuilder`, both on the worker, both taken at once.
+`CDetailPathBuilder`, both on the worker, both taken at once. The goal is read when the way is asked for, the wish when
+the work begins; what a script changes in them after that leaves the answer not actual, and the creature asks again.
 
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
 to any object: a place with a role, a camera, a pose of the occupant, controls, weapons and exits. The actor, an NPC and a

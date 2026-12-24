@@ -57,6 +57,7 @@ private:
     bool m_found{}; // by the last search
     bool m_drawn{};
     bool m_kept{};
+    u32 m_goal_changes{}; // of the creature's goal, when the way was asked for
 
     // The ends of the last search that found nothing.
     u32 m_unreachable_from{u32(-1)};
