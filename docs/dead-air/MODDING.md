@@ -2202,7 +2202,8 @@ a config or a material pair names textures, `effects\wallmark` draws them. Of a 
 renderer takes the first texture and the blend: a mod that gives `effects_wallmark.s` another blend
 has it, a pixel shader of its own in it is not run. The marks lie on what is drawn, so a mark needs
 no bias; a model shader of a mod's own (`.s`) takes a body's marks when it states the stencil
-reference 3, as the game's do.
+reference 3, as the game's do. A blended surface - a shader sorted into the forward pass, as glass is -
+takes its marks as flat pictures over what is seen through it, without the normal and the gloss below.
 
 After the albedo each picture is drawn again into the G-buffer's normal and gloss
 (`da_decal_surface.ps`), after DOOM Eternal's decals with normal and gloss. No mark has a normal map,
