@@ -10,6 +10,36 @@
 
 #include "base_client_classes_wrappers.h"
 
+namespace
+{
+// A script may ask for more than there is, which the game's own reading of a record never may: the answer is zero, and
+// the packet is at its end.
+bool packet_holds(NET_Packet& packet, u32 size)
+{
+    if (size <= packet.r_elapsed())
+        return true;
+
+    static u32 reported = 0;
+    if (reported < 16)
+    {
+        ++reported;
+        Msg("! A script reads %u bytes of a packet that has %u left", size, packet.r_elapsed());
+        GEnv.ScriptEngine->print_stack();
+    }
+    packet.r_seek(packet.w_tell());
+    return false;
+}
+
+template <typename T>
+T read_packet(NET_Packet* packet)
+{
+    T value{};
+    if (packet_holds(*packet, sizeof(value)))
+        packet->r(&value, sizeof(value));
+    return value;
+}
+} // namespace
+
 void CScriptNetPacket::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -36,7 +66,6 @@ void CScriptNetPacket::script_register(lua_State* luaState)
             .def("w_u16", &NET_Packet::w_u16)
             .def("w_s16", &NET_Packet::w_s16)
             .def("w_u8", &NET_Packet::w_u8)
-            //			.def("w_s8",			&NET_Packet::w_s8			)
             .def("w_bool", +[](NET_Packet* self, bool value)
             {
                 self->w_u8(value ? 1 : 0);
@@ -54,47 +83,95 @@ void CScriptNetPacket::script_register(lua_State* luaState)
             .def("w_chunk_close8", &NET_Packet::w_chunk_close8)
             .def("w_chunk_open16", &NET_Packet::w_chunk_open16, out_value<2>())
             .def("w_chunk_close16", &NET_Packet::w_chunk_close16)
-            .def("r_begin", &NET_Packet::r_begin, out_value<2>())
-            //			.def("r",				&NET_Packet::r				)
-            .def("r_seek", &NET_Packet::r_seek)
+            // the time of receiving, which there is none of, then the type
+            .def("r_begin", +[](NET_Packet* self, u16& type) -> u32
+            {
+                self->r_seek(0);
+                type = read_packet<u16>(self);
+                return 0;
+            }, out_value<2>())
+            .def("r_seek", +[](NET_Packet* self, u32 position)
+            {
+                self->r_seek(0);
+                if (packet_holds(*self, position))
+                    self->r_seek(position);
+            })
             .def("r_tell", &NET_Packet::r_tell)
             // XXX: used as r_vec3(vec) -- remove pure_out_value?
-            .def("r_vec3", (void (NET_Packet::*)(Fvector&))(&NET_Packet::r_vec3), pure_out_value<2>())
+            .def("r_vec3", +[](NET_Packet* self, Fvector& value)
+            {
+                value = packet_holds(*self, sizeof(value)) ? self->r_vec3() : Fvector{};
+            }, pure_out_value<2>())
             .def("r_bool", +[](NET_Packet* self)
             {
-                return (!!self->r_u8());
+                return read_packet<u8>(self) != 0;
             })
-            .def("r_float", (float (NET_Packet::*)())(&NET_Packet::r_float))
-            .def("r_u64", (u64(NET_Packet::*)())(&NET_Packet::r_u64))
-            .def("r_s64", (s64(NET_Packet::*)())(&NET_Packet::r_s64))
-            .def("r_u32", (u32(NET_Packet::*)())(&NET_Packet::r_u32))
-            .def("r_s32", (s32(NET_Packet::*)())(&NET_Packet::r_s32))
-            .def("r_u16", (u16(NET_Packet::*)())(&NET_Packet::r_u16))
-            .def("r_s16", (s16(NET_Packet::*)())(&NET_Packet::r_s16))
-            .def("r_u8", (u8(NET_Packet::*)())(&NET_Packet::r_u8))
-            .def("r_s8", (s8(NET_Packet::*)())(&NET_Packet::r_s8))
-            .def("r_float_q16", (float (NET_Packet::*)(float, float))(&NET_Packet::r_float_q16))
-            .def("r_float_q8", (float (NET_Packet::*)(float, float))(&NET_Packet::r_float_q8))
+            .def("r_float", &read_packet<float>)
+            .def("r_u64", &read_packet<u64>)
+            .def("r_s64", &read_packet<s64>)
+            .def("r_u32", &read_packet<u32>)
+            .def("r_s32", &read_packet<s32>)
+            .def("r_u16", &read_packet<u16>)
+            .def("r_s16", &read_packet<s16>)
+            .def("r_u8", &read_packet<u8>)
+            .def("r_s8", &read_packet<s8>)
+            .def("r_float_q16", +[](NET_Packet* self, float min, float max)
+            {
+                return packet_holds(*self, sizeof(u16)) ? self->r_float_q16(min, max) : min;
+            })
+            .def("r_float_q8", +[](NET_Packet* self, float min, float max)
+            {
+                return packet_holds(*self, sizeof(u8)) ? self->r_float_q8(min, max) : min;
+            })
             // XXX: should use pure_out_value here
-            .def("r_angle16", &NET_Packet::r_angle16, out_value<2>())
-            .def("r_angle8", &NET_Packet::r_angle8, out_value<2>())
-            .def("r_dir", &NET_Packet::r_dir)
-            .def("r_sdir", &NET_Packet::r_sdir)
+            .def("r_angle16", +[](NET_Packet* self, float& angle)
+            {
+                angle = 0.f;
+                if (packet_holds(*self, sizeof(u16)))
+                    self->r_angle16(angle);
+            }, out_value<2>())
+            .def("r_angle8", +[](NET_Packet* self, float& angle)
+            {
+                angle = 0.f;
+                if (packet_holds(*self, sizeof(u8)))
+                    self->r_angle8(angle);
+            }, out_value<2>())
+            .def("r_dir", +[](NET_Packet* self, Fvector& direction)
+            {
+                direction = {};
+                if (packet_holds(*self, sizeof(u16)))
+                    self->r_dir(direction);
+            })
+            .def("r_sdir", +[](NET_Packet* self, Fvector& vector)
+            {
+                vector = {};
+                if (packet_holds(*self, sizeof(u16) + sizeof(float)))
+                    self->r_sdir(vector);
+            })
             .def("r_stringZ", +[](NET_Packet* self)
             {
-                shared_str temp;
-                self->r_stringZ(temp);
-                return (temp.c_str());
+                shared_str value = "";
+                const u32 left = self->r_elapsed();
+                if (memchr(self->B.data + self->r_tell(), 0, left) || packet_holds(*self, left + 1))
+                    self->r_stringZ(value);
+                return value.c_str();
             })
-            .def("r_matrix", &NET_Packet::r_matrix)
+            .def("r_matrix", +[](NET_Packet* self, Fmatrix& matrix)
+            {
+                matrix.identity();
+                if (packet_holds(*self, 4 * sizeof(Fvector)))
+                    self->r_matrix(matrix);
+            })
             .def("r_clientID", +[](NET_Packet* self)
             {
-                ClientID clientID;
-                self->r_clientID(clientID);
-                return clientID;
+                return ClientID{ read_packet<u32>(self) };
             })
             .def("r_elapsed", &NET_Packet::r_elapsed)
-            .def("r_advance", &NET_Packet::r_advance)
+            .def("r_advance", +[](NET_Packet* self, u32 size)
+            {
+                if (packet_holds(*self, size))
+                    self->r_advance(size);
+            })
             .def("r_eof", +[](NET_Packet* self)
             {
                 return self->r_eof();

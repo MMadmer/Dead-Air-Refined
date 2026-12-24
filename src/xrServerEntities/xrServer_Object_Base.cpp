@@ -166,7 +166,7 @@ void CSE_Abstract::write_spawn_head(NET_Packet& tNetPacket, BOOL bLocal)
 {
     // generic
     tNetPacket.w_begin(M_SPAWN);
-    net_packet_detail::write_string(tNetPacket, s_name);
+    tNetPacket.w_stringZ(s_name);
     tNetPacket.w_stringZ(s_name_replace ? s_name_replace : "");
     tNetPacket.w_u8(0);
     tNetPacket.w_u8(s_RP);
@@ -353,7 +353,7 @@ BOOL CSE_Abstract::Spawn_Read(NET_Packet& tNetPacket)
     u16 size;
     tNetPacket.r_u16(size); // size
     bool b1 = (m_tClassID == CLSID_SPECTATOR);
-    bool b2 = (size > sizeof(size)) || (tNetPacket.inistream != nullptr);
+    bool b2 = size > sizeof(size);
     R_ASSERT3((b1 || b2), "cannot read object, which is not successfully saved :(", name_replace());
     STATE_Read(tNetPacket, size);
     return TRUE;

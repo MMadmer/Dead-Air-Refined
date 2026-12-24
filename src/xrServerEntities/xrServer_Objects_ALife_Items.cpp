@@ -484,7 +484,7 @@ void CSE_ALifeItemWeapon::UPDATE_Write(NET_Packet& tNetPacket)
 void CSE_ALifeItemWeapon::STATE_Read(NET_Packet& tNetPacket, u16 size)
 {
     // Bound optional weapon fields to this object's state chunk so legacy stashes can omit the tail safely.
-    const bool has_packet_bounds = !tNetPacket.inistream && size >= sizeof(u16);
+    const bool has_packet_bounds = size >= sizeof(u16);
     const u32 state_start = tNetPacket.r_tell();
     const u32 state_size = has_packet_bounds ? _min(u32(size - sizeof(u16)), tNetPacket.r_elapsed()) : 0;
     const u32 state_end = state_start + state_size;

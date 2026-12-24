@@ -10,7 +10,7 @@ CSE_Abstract* xrServer::Process_spawn(NET_Packet& P, CSE_Abstract* existing)
     if (!E)
     {
         string64 s_name;
-        P.r_stringZ_s(s_name);
+        P.r_stringZ(s_name);
         E = entity_Create(s_name);
         R_ASSERT3(E, "Can't create entity.", s_name);
         E->Spawn_Read(P);
