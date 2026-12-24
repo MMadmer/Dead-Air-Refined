@@ -53,7 +53,8 @@ them where their rate is:
 
 ## 2. Registers and bindings
 
-One descriptor set per stage; inside it a binding range per register class (`gvk_shader.h`):
+One descriptor set per stage and one more that all the stages of a draw share; inside a stage's set a binding range per
+register class (`gvk_shader.h`):
 
 | Class | Base | Registers |
 |---|---|---|
@@ -82,6 +83,22 @@ is the one the Direct3D compiler gives the resource under the engine's arguments
 The descriptor set of space 0 in a module is 0 as compiled; the renderer patches it to the stage's set when it
 creates the module (`Resource::setWord`). `bindingWord` and `Signature::locationWord` give the word of the literal
 for such patches.
+
+The sets of a graphics pipeline layout (`vk_layer.h`, `constant_sets.h`), seven at most:
+
+| Set | Holds |
+|---|---|
+| 0 | the shared blocks: `da_view` at 0, `da_frame` at 1 |
+| 1 to 5 | what the vertex, pixel, geometry, hull and domain shader binds; sets of absent stages past the last one are left out |
+| 6 | the bindless arrays, for a pixel shader that reads them |
+
+- Every graphics layout begins with the same set 0, so it stays bound from pipeline to pipeline and is bound again only
+  when a block moves. A block is told by its name and by its layout: the first shader that names it says how it lies,
+  and a shader with another layout of it (a mod's copy of the header) has it in the set of its stage.
+- The shared blocks and as many buffers of the stages as the device allows
+  (`maxDescriptorSetUniformBuffersDynamic`, 8 at least, `ShareDynamic`) take their offsets as the set is bound. The
+  others of a stage, the last by register, have the offset in the descriptor: a new range is a new set.
+- A dispatch has the set of its shader at 0, with all its buffers, and the bindless arrays at 1.
 
 **How the compile gets there** (`gvk_shader_compile.cpp`, `spirv::AssignRegisters` in `gvk_spirv_reflect.cpp`). DXC's
 own choice for a resource without a register follows no class order (`-fvk-auto-shift-bindings` gives `$Globals`

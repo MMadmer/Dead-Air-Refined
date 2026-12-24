@@ -193,6 +193,7 @@ void SetShader(Context& c, Stage stage, gvk::DeviceChild* shader, UINT numInstan
     {
         c.applied.pipelineDirty = true;
         c.applied.hazardsDirty = true;
+        c.applied.sharedDirty |= next && next->iface.sharedBlocks;
         if (stage == Stage::VS)
             c.applied.vertexInputDirty = true;
     }
@@ -214,7 +215,7 @@ void GetRange(T* const* src, UINT num, T** out)
 
 struct SetWriter
 {
-    DescriptorData data[96];
+    DescriptorData data[kMaxSetItems];
     u32 count = 0;
     u32 offsets[kMaxCBs]{};
     u32 offsetCount = 0;
@@ -230,6 +231,14 @@ VkImageLayout SrvLayout(const Context& c, Stage stage, const Resource* r)
             return DepthLayout(d);
     }
     return Context::ReadLayout(r);
+}
+
+// The descriptor of a range of constants; a slot without one reads zeros.
+VkDescriptorBufferInfo ConstantRange(const Device* dev, const gvk::Constants& bound, VkDeviceSize offset)
+{
+    if (!bound.buffer)
+        return {dev->nulls.buffer, 0, 64 * 1024};
+    return {std::bit_cast<VkBuffer>(bound.buffer), offset, (std::min)(bound.bytes, dev->limits.maxUniformBufferRange)};
 }
 
 // Fills the descriptors of the stage's shader from its bindings.
@@ -254,14 +263,14 @@ void FillSet(Context& c, Stage stage, SetWriter& w)
             const u32 slot = b.slot + e;
             switch (type)
             {
+            case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER:
             case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC:
             {
+                const bool dynamic = type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
                 const gvk::Constants bound = b.cls == kClassCB ? sb.cb[slot] : gvk::Constants{};
-                if (bound.buffer)
-                    d.buffer = {std::bit_cast<VkBuffer>(bound.buffer), 0, (std::min)(bound.bytes, dev->limits.maxUniformBufferRange)};
-                else
-                    d.buffer = {nulls.buffer, 0, 64 * 1024};
-                w.offsets[w.offsetCount++] = bound.offset;
+                d.buffer = ConstantRange(dev, bound, dynamic ? 0 : bound.offset);
+                if (dynamic)
+                    w.offsets[w.offsetCount++] = bound.offset;
                 break;
             }
             case VK_DESCRIPTOR_TYPE_SAMPLER:
@@ -409,6 +418,55 @@ const PipelineLayout* Context::GraphicsLayout(const SetLayout* const (&sets)[kGr
         slot.layout = layout;
     }
     return layout;
+}
+
+// The set all the stages share. Every graphics layout begins with it, so it stays bound from pipeline to pipeline.
+bool Context::BindShared(const PipelineLayout* layout)
+{
+    gvk::Constants wanted[kSharedBlockCount];
+    std::copy(std::begin(applied.shared), std::end(applied.shared), std::begin(wanted));
+    bool read = false;
+    for (u32 i = 0; i < kGraphicsStages; ++i)
+    {
+        const StageBindings& sb = stages[i];
+        for (u32 m = sb.shader ? sb.shader->iface.sharedBlocks : 0; m; m &= m - 1)
+        {
+            const u32 block = u32(std::countr_zero(m));
+            wanted[block] = sb.cb[sb.shader->iface.sharedSlots[block]];
+            read = true;
+        }
+    }
+    if (!read || (applied.sharedBound && std::equal(std::begin(wanted), std::end(wanted), std::begin(applied.shared))))
+    {
+        applied.sharedDirty = false;
+        return true;
+    }
+
+    SetWriter w;
+    bool another = !applied.sharedBound;
+    for (u32 i = 0; i < kSharedBlockCount; ++i)
+    {
+        DescriptorData& d = w.data[w.count++];
+        std::memset(&d, 0, sizeof(d));
+        d.buffer = ConstantRange(m_device, wanted[i], 0);
+        w.offsets[w.offsetCount++] = wanted[i].offset;
+        another |= wanted[i].buffer != applied.shared[i].buffer || wanted[i].bytes != applied.shared[i].bytes;
+    }
+    if (another)
+    {
+        const VkDescriptorSet set = WriteSet(*this, m_device->layouts.Shared(), w);
+        if (!set)
+            return false;
+        applied.sharedSet = set;
+    }
+    else
+        Stat(Device::StatOffsetsOnly);
+    g_vk.vkCmdBindDescriptorSets(m_cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout->layout, kSharedSet, 1, &applied.sharedSet,
+        w.offsetCount, w.offsets);
+    std::copy(std::begin(wanted), std::end(wanted), std::begin(applied.shared));
+    applied.sharedBound = true;
+    applied.sharedDirty = false;
+    return true;
 }
 
 VkPipeline Context::GraphicsPipeline(const GraphicsPipelineDesc& d, u64 hash, const PipelineLayout* layout)
@@ -1037,8 +1095,10 @@ bool Context::PrepareDraw(bool indexed)
         }
     }
 
-    // ---- descriptor sets: one bind call for every set that changed ----
+    // ---- descriptor sets: the shared one, then one bind call for every stage's that changed ----
     const PipelineLayout* layout = applied.layout;
+    if (applied.sharedDirty && !BindShared(layout))
+        return false;
     const Stage order[kGraphicsStages] = {Stage::VS, Stage::PS, Stage::GS, Stage::HS, Stage::DS};
     u32 lo = kGraphicsStages, hi = 0;
     for (u32 i = 0; i < layout->setCount; ++i)
@@ -1090,7 +1150,7 @@ bool Context::PrepareDraw(bool indexed)
             std::memcpy(offsets + offsetCount, sb.dynamicOffsets, sizeof(u32) * sb.dynamicCount);
             offsetCount += sb.dynamicCount;
         }
-        g_vk.vkCmdBindDescriptorSets(m_cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout->layout, lo, hi - lo,
+        g_vk.vkCmdBindDescriptorSets(m_cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout->layout, kFirstStageSet + lo, hi - lo,
             applied.sets + lo, offsetCount, offsets);
         applied.setsBound = true;
     }
@@ -1405,11 +1465,16 @@ void Context::SetConstants(const gvk::ConstantBinding* bindings, UINT count)
         }
         StageBindings& sb = stages[u32(b.stage)];
         gvk::Constants& bound = sb.cb[b.slot];
-        if (sb.shader && (sb.shader->iface.cbMask >> b.slot & 1u))
+        const ShaderInterface* iface = sb.shader ? &sb.shader->iface : nullptr;
+        if (iface && (iface->sharedMask >> b.slot & 1u))
+            applied.sharedDirty |= b.constants != bound;
+        else if (iface && (iface->cbMask >> b.slot & 1u))
         {
-            // A new range means a new set, a new offset only a rebind.
-            sb.dirty |= b.constants.buffer != bound.buffer || b.constants.bytes != bound.bytes;
-            sb.offsetsDirty |= b.constants.offset != bound.offset;
+            // A new range means a new set, a new offset only a rebind where it is given with the set.
+            const bool moved = b.constants.offset != bound.offset;
+            sb.dirty |= b.constants.buffer != bound.buffer || b.constants.bytes != bound.bytes ||
+                (moved && !(iface->dynamicMask >> b.slot & 1u));
+            sb.offsetsDirty |= moved;
         }
         bound = b.constants;
     }

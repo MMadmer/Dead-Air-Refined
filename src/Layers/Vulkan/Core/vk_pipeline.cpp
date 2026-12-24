@@ -992,7 +992,7 @@ const PipelineLayout* PipelineCache::PartialLayout(const PipelineLayout* full, b
     const SetLayout* sets[kGraphicsStages]{};
     for (u32 i = 0; i < kGraphicsStages; ++i)
     {
-        const bool fragmentSet = i == SetOf(Stage::PS);
+        const bool fragmentSet = i == u32(Stage::PS);
         if (fragmentSet != !preRaster)
             continue;
         sets[i] = full->sets[i];

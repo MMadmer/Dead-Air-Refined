@@ -723,7 +723,8 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
                 const u8* bytes = static_cast<const u8*>(bytecode);
                 shader->signature.assign(bytes, bytes + size);
             }
-            if (!PrepareShader(view, stage, shader->spirv, shader->iface, shader->entry, error))
+            if (!PrepareShader(view, stage, device->dynamicShares, device->sharedLayouts, shader->spirv, shader->iface,
+                    shader->entry, error))
             {
                 Log("! a shader was refused: %s", error.c_str());
                 shader->Release();
@@ -1524,6 +1525,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     g_vk.vkGetPhysicalDeviceProperties2(physical, &props2);
     props = props2.properties;
     limits = props.limits;
+    dynamicShares = ShareDynamic(limits.maxDescriptorSetUniformBuffersDynamic, kMaxCBs);
     if (props.apiVersion < VK_API_VERSION_1_3)
     {
         Log("! %s offers Vulkan %s, 1.3 is required (update the driver)", props.deviceName, VersionText(props.apiVersion).c_str());

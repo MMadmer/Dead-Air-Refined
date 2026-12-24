@@ -135,8 +135,10 @@ renderers are removed. The documents of its features are in `render-features/`.
   description equal to the bound pipeline's - shaders, state objects and their contents - needs no lookup.
   A rate image going away keeps the rendering (it stays attached, the combiner ignores it): a lamp's
   stencil mask and its light pass used to end and begin one twice per lamp.
-- **Bindings.** One descriptor set per shader stage, written through an update template; constant
-  buffers are dynamic uniform buffers over the frame's memory, so constants written again only move an offset. Sets with the
+- **Bindings.** One descriptor set per shader stage, written through an update template, and one for the constants of
+  the frame and of the view, which every stage reads and which stays bound from pipeline to pipeline
+  (`constant_sets.h`, `vulkan-native/SHADERS.md` section 2); constant buffers are dynamic uniform buffers over the
+  frame's memory, as many as the device has room for, so constants written again only move an offset. Sets with the
   same contents are reused across frames: a context finds them by content (`descriptor_sets.h`), and what is released
   meanwhile costs the other sets nothing. The handle of a dead view, sampler, buffer or acceleration structure is
   destroyed 62 frames after the card was done with it (`Device::DestroyLate`; its memory goes back at once), and a set

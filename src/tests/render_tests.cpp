@@ -9,6 +9,7 @@
 #include "Layers/Vulkan/Backend/ConstantNames.h"
 #include "Layers/Vulkan/Backend/SlotBindings.h"
 #include "Layers/Vulkan/Backend/StateManager/EditedState.h"
+#include "Layers/Vulkan/Core/constant_sets.h"
 #include "Layers/Vulkan/Core/descriptor_sets.h"
 #include "Layers/Vulkan/Core/memory_ranges.h"
 #include "Layers/Vulkan/Core/state_words.h"
@@ -820,6 +821,43 @@ TEST(render, a_stage_reads_what_its_slot_was_given_last)
             continue;
         flush();
         CHECK(!memcmp(context, wanted, sizeof(context)), "round %u", round);
+    }
+}
+
+TEST(render, a_block_is_shared_by_the_shaders_that_agree_on_it)
+{
+    using namespace gvk::impl;
+    for (u32 i = 0; i < kSharedBlockCount; ++i)
+        CHECK(SharedBlock(kSharedBlocks[i]) == i, "block %u", i);
+    CHECK(SharedBlock("$Globals") == kSharedBlockCount, "the buffer of a shader is its own");
+    CHECK(SharedBlock("") == kSharedBlockCount, "a buffer without a name is of its shader");
+
+    SharedLayouts layouts;
+    CHECK(layouts.Take(0, 11), "the first shader says how the block lies");
+    CHECK(layouts.Take(0, 11), "one that agrees shares it");
+    CHECK(!layouts.Take(0, 13), "one that does not has a block of its own");
+    CHECK(layouts.Take(1, 13), "the blocks are told apart");
+}
+
+TEST(render, offsets_given_with_the_sets_stay_within_the_device)
+{
+    using namespace gvk::impl;
+    constexpr u32 stages = u32(gvk::Stage::CS);
+    constexpr u32 slots = 14;
+    for (u32 limit = 0; limit < 100; ++limit)
+    {
+        const DynamicShares shares = ShareDynamic(limit, slots);
+        u32 sum = 0, most = 0;
+        for (u32 s = 0; s < stages; ++s)
+        {
+            sum += shares[s];
+            most = std::max<u32>(most, shares[s]);
+        }
+        const u32 room = limit > kSharedBlockCount ? limit - kSharedBlockCount : 0;
+        CHECK(sum == std::min(room, stages * slots), "limit %u: %u of %u are given", limit, sum, room);
+        CHECK(most <= slots, "limit %u: a stage has %u", limit, most);
+        CHECK(shares[stages] == std::min(limit, slots), "limit %u: a dispatch has %u", limit, shares[stages]);
+        CHECK(shares[u32(gvk::Stage::VS)] == most, "limit %u: no stage has more than the vertices", limit);
     }
 }
 

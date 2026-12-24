@@ -24,6 +24,7 @@
 #include "vk_api.h"
 #include "vk_loader.h"
 #include "gvk_shader.h"
+#include "constant_sets.h"
 #include "descriptor_sets.h"
 #include "device_account.h"
 #include "memory_ranges.h"
@@ -82,7 +83,8 @@ constexpr u32 kMaxVBs = 16;
 constexpr u32 kMaxViewports = 16;
 
 // SPIR-V bindings of the register classes (docs/dead-air/vulkan-native/SHADERS.md section 2: class base plus register,
-// all in set 0, which the layer moves to the stage's set at shader creation).
+// all in set 0, which the layer moves to the stage's set at shader creation; the shared blocks of constant_sets.h have
+// their index for a binding in the set of their own).
 constexpr u32 kBindingCB = 0;       // b0..b13
 constexpr u32 kBindingSRV = 16;     // t0..t31
 constexpr u32 kBindingSampler = 48; // s0..s15
@@ -96,12 +98,17 @@ constexpr u32 kComputeBindlessSet = 1;
 constexpr UINT kMiscRtBuffer = 0x40000000u;     // device address, build input, storage, 256-byte aligned
 constexpr UINT kMiscAccelStorage = 0x80000000u; // acceleration structure storage
 
-// Descriptor sets of the graphics pipeline layout, one per stage in the order of gvk::Stage; compute uses set 0.
+// Descriptor sets of the graphics pipeline layouts: the one with the blocks all the stages share, which keeps what is
+// bound to it from layout to layout, and one per stage in the order of gvk::Stage. Compute uses set 0.
 constexpr u32 kStageCount = u32(Stage::Count);
 constexpr u32 kGraphicsStages = 5;
+constexpr u32 kSharedSet = 0;
+constexpr u32 kFirstStageSet = 1;
 // The device's bindless set in the layouts of pixel shaders that read it: after the stages' own.
-constexpr u32 kGraphicsBindlessSet = kGraphicsStages;
-inline u32 SetOf(Stage stage) { return stage == Stage::CS ? 0u : u32(stage); }
+constexpr u32 kGraphicsBindlessSet = kFirstStageSet + kGraphicsStages;
+inline u32 SetOf(Stage stage) { return stage == Stage::CS ? 0u : kFirstStageSet + u32(stage); }
+// The descriptors of one set at most: the registers of every class and room for resources without one.
+constexpr u32 kMaxSetItems = 128;
 VkShaderStageFlagBits VkStageOf(Stage stage);
 
 // Memory pages.
@@ -503,7 +510,6 @@ struct SetLayout
     VkDescriptorSetLayout layout = VK_NULL_HANDLE;
     VkDescriptorUpdateTemplate update = VK_NULL_HANDLE; // null for an empty layout
     std::vector<SetBinding> bindings;                    // sorted by binding
-    u32 dynamicCount = 0;                                // UNIFORM_BUFFER_DYNAMIC bindings (dynamic offsets, in binding order)
     bool bindless = false;                               // a pixel shader's that reads the device's bindless set too
     u64 hash = 0;
 };
@@ -520,8 +526,8 @@ union DescriptorData
 struct PipelineLayout
 {
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    const SetLayout* sets[kGraphicsStages]{}; // compute: sets[0]
-    u32 setCount = 0;                         // of `sets`; graphics: without the bindless set
+    const SetLayout* sets[kGraphicsStages]{}; // of the stages; compute: sets[0]
+    u32 setCount = 0;                         // of `sets`: neither the shared nor the bindless set
     bool bindless = false;                    // graphics: the device's bindless set at kGraphicsBindlessSet
     u64 hash = 0;
 };
@@ -534,6 +540,8 @@ public:
     void Shutdown();
     const SetLayout* Set(Stage stage, const std::vector<SetBinding>& bindings, bool bindless = false);
     const SetLayout* Empty() const { return m_empty; }
+    // The set of the shared blocks (constant_sets.h), kSharedSet of every graphics layout.
+    const SetLayout* Shared() const { return m_shared; }
     // partial: a pipeline library's layout (absent stages are null, independent sets).
     const PipelineLayout* Graphics(const SetLayout* const (&sets)[kGraphicsStages], bool partial = false);
     // bindless: the device's bindless set at kComputeBindlessSet; pushBytes: a push-constant range from 0.
@@ -545,6 +553,8 @@ private:
     ByHash<SetLayout*> m_sets;
     ByHash<PipelineLayout*> m_layouts;
     const SetLayout* m_empty = nullptr;
+    const SetLayout* m_shared = nullptr;
+    const SetLayout* Make(VkShaderStageFlags stages, const std::vector<SetBinding>& bindings, bool bindless);
 };
 
 // Per-context descriptor pools, one chain per frame slot; reset when the slot comes round again.
@@ -1103,7 +1113,11 @@ protected:
 struct ShaderInterface
 {
     std::vector<SetBinding> bindings; // sorted by binding
-    u16 cbMask = 0;
+    u16 cbMask = 0;                   // the slots in the stage's set
+    u16 dynamicMask = 0;              // of these, the ones whose offsets are given as the set is bound
+    u16 sharedMask = 0;               // the slots of the shared blocks
+    u8 sharedBlocks = 0;              // the shared blocks it reads, a bit each
+    u8 sharedSlots[kSharedBlockCount]{}; // and the slot of each
     u32 srvMask = 0;
     u16 samplerMask = 0;
     u8 uavMask = 0;
@@ -1209,10 +1223,10 @@ public:
 // ============================================================================================
 
 // The interface of a container's module from its reflection (bindings, stage inputs and outputs, workgroup size)
-// and its SPIR-V with every descriptor set of space 0 moved to the stage's and the bindless set to the compute
-// layout's. The bindings stay as compiled: class base plus register.
-bool PrepareShader(const gvk::shader::ContainerView& view, Stage stage, std::vector<u32>& out, ShaderInterface& iface,
-    std::string& entry, std::string& error);
+// and its SPIR-V with every descriptor set of space 0 moved to the stage's and the bindless set to the layout's. The
+// bindings stay as compiled: class base plus register. A graphics shader's shared blocks go to the shared set.
+bool PrepareShader(const gvk::shader::ContainerView& view, Stage stage, const DynamicShares& shares, SharedLayouts& shared,
+    std::vector<u32>& out, ShaderInterface& iface, std::string& entry, std::string& error);
 // A copy of `consumer`'s SPIR-V whose inputs sit at the locations `producer` writes the same semantics to;
 // false (and `out` untouched) when they already agree.
 bool RelinkInputs(const Shader& producer, const Shader& consumer, std::vector<u32>& out);
@@ -1672,6 +1686,10 @@ public:
         const PipelineLayout* computeLayout = nullptr;
         VkDescriptorSet sets[kGraphicsStages]{};    // bound graphics sets
         bool setsBound = false;                     // the sets above are bound with `layout`
+        VkDescriptorSet sharedSet = VK_NULL_HANDLE; // the shared set and the ranges of its blocks
+        gvk::Constants shared[kSharedBlockCount]{};
+        bool sharedBound = false;
+        bool sharedDirty = true;                    // a stage got another shader or range since they were compared
         bool bindlessBound = false;                 // and the device's bindless set
         VkDescriptorSet computeSet = VK_NULL_HANDLE;
         bool computeSetBound = false;
@@ -1776,6 +1794,7 @@ public:
     };
     LayoutSlot layoutSlots[64];
     const PipelineLayout* GraphicsLayout(const SetLayout* const (&sets)[kGraphicsStages]);
+    bool BindShared(const PipelineLayout* layout);
     // Graphics pipelines by content hash, direct-mapped: the device's cache takes a lock per lookup.
     struct PipelineSlot
     {
@@ -1892,6 +1911,8 @@ public:
     VkDevice vk = VK_NULL_HANDLE;
     VkPhysicalDeviceProperties props{};
     VkPhysicalDeviceLimits limits{};
+    DynamicShares dynamicShares{};
+    SharedLayouts sharedLayouts;
     NativeCaps caps;
     UINT disabledFeatures = 0;
     // Queues: graphics (also presents), async compute, transfer. Families may coincide.
