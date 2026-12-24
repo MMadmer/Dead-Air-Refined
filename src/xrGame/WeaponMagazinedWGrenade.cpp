@@ -49,7 +49,7 @@ void CWeaponMagazinedWGrenade::TakeFirstAmmoType()
     inherited::TakeFirstAmmoType();
     m_ammoType2 = 0;
     if (!m_ammoTypes2.empty())
-        m_DefaultCartridge2.Load(m_ammoTypes2.front().c_str(), 0);
+        m_DefaultCartridge2.Load(m_ammoTypes2.front(), 0);
 }
 
 void CWeaponMagazinedWGrenade::net_Destroy() { inherited::net_Destroy(); }
@@ -81,7 +81,7 @@ bool CWeaponMagazinedWGrenade::net_Spawn(CSE_Abstract* DC)
             m_ammoType2 = 0;
         }
 
-        m_DefaultCartridge2.Load(m_ammoTypes2[m_ammoType2].c_str(), m_ammoType2);
+        m_DefaultCartridge2.Load(m_ammoTypes2[m_ammoType2], m_ammoType2);
     }
 
     xr_vector<CCartridge>* pM = nullptr;
@@ -95,9 +95,7 @@ bool CWeaponMagazinedWGrenade::net_Spawn(CSE_Abstract* DC)
 
     if (b_if_grenade_mode || b_if_simple_mode)
     {
-        shared_str fake_grenade_name = pSettings->r_string(pM->back().m_ammoSect, "fake_grenade_name");
-
-        CRocketLauncher::SpawnRocket(fake_grenade_name.c_str(), this);
+        CRocketLauncher::SpawnRocket(def_of<AmmoDef>(pM->back().m_ammoSect).rocket, this);
     }
     return l_res;
 }
@@ -314,11 +312,7 @@ void CWeaponMagazinedWGrenade::ReloadMagazine()
 
     //перезарядка подствольного гранатомета
     if (iAmmoElapsed && !getRocketCount())
-    {
-        shared_str fake_grenade_name = pSettings->r_string(m_ammoTypes[m_ammoType].c_str(), "fake_grenade_name");
-
-        CRocketLauncher::SpawnRocket(fake_grenade_name.c_str(), this);
-    }
+        CRocketLauncher::SpawnRocket(def_of<AmmoDef>(m_ammoTypes[m_ammoType]).rocket, this);
 
     SetConditionType((GetConditionType() & ~primary_magazine_conditions) | saved_primary_conditions);
 }
@@ -636,15 +630,6 @@ void CWeaponMagazinedWGrenade::PlayAnimBore()
         inherited::PlayAnimBore();
 }
 
-void CWeaponMagazinedWGrenade::UpdateSounds()
-{
-    inherited::UpdateSounds();
-    Fvector P = get_LastFP();
-    m_sounds.SetPosition("sndShotG", P);
-    m_sounds.SetPosition("sndReloadG", P);
-    m_sounds.SetPosition("sndSwitch", P);
-}
-
 void CWeaponMagazinedWGrenade::UpdateGrenadeVisibility(bool visibility)
 {
     if (!GetHUDmode())
@@ -685,7 +670,7 @@ void CWeaponMagazinedWGrenade::load(IReader& input_packet)
         m_ammoType2 = 0;
 
     CCartridge l_cartridge;
-    l_cartridge.Load(m_ammoTypes2[m_ammoType2].c_str(), m_ammoType2);
+    l_cartridge.Load(m_ammoTypes2[m_ammoType2], m_ammoType2);
 
     while (sz > m_magazine2.size())
         m_magazine2.push_back(l_cartridge);

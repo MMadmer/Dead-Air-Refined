@@ -55,8 +55,6 @@ struct WeaponExtendedRuntimeState
     CSE_ALifeItemWeapon* serverEntity{};
     u32 sectionChecksum{};
     u32 legacyCompatibilityMask{};
-    shared_str ammoSection;
-    float ammoMisfireChance{};
 };
 
 xr_flat_hash_map<u16, WeaponExtendedRuntimeState> liveWeaponExtendedStates;
@@ -78,28 +76,6 @@ CSE_ALifeItemWeapon* persistent_weapon_entity(u16 objectId)
         return nullptr;
 
     return smart_cast<CSE_ALifeItemWeapon*>(ai().alife().objects().object(objectId, true));
-}
-
-float weapon_ammo_misfire_chance(CWeapon& weapon)
-{
-    if (weapon.m_ammoType >= weapon.m_ammoTypes.size())
-        return 0.f;
-
-    const shared_str& ammoSection = weapon.m_ammoTypes[weapon.m_ammoType];
-    const auto state = liveWeaponExtendedStates.find(weapon.ID());
-    if (state != liveWeaponExtendedStates.end() && state->second.weapon == &weapon)
-    {
-        WeaponExtendedRuntimeState& runtime = state->second;
-        if (runtime.ammoSection != ammoSection)
-        {
-            runtime.ammoSection = ammoSection;
-            runtime.ammoMisfireChance = clampr(
-                pSettings->read_if_exists<float>(ammoSection, "misfire_chance", 0.f), 0.f, 0.99f);
-        }
-        return runtime.ammoMisfireChance;
-    }
-
-    return clampr(pSettings->read_if_exists<float>(ammoSection, "misfire_chance", 0.f), 0.f, 0.99f);
 }
 
 bool valid_weapon_extended_record(const SWeaponExtendedSaveState& record)
@@ -402,7 +378,7 @@ bool CWeapon::net_Spawn(CSE_Abstract* DC)
         m_ammoType = 0;
     }
 
-    m_DefaultCartridge.Load(m_ammoTypes[m_ammoType].c_str(), m_ammoType);
+    m_DefaultCartridge.Load(m_ammoTypes[m_ammoType], m_ammoType);
     if (iAmmoElapsed)
     {
         m_fCurrentCartirdgeDisp = m_DefaultCartridge.param_s.kDisp;
@@ -1174,7 +1150,6 @@ void CWeapon::SpawnAmmo(u32 boxCurr, LPCSTR ammoSect, u32 ParentID)
     {
         CSE_ALifeItemAmmo* l_pA = smart_cast<CSE_ALifeItemAmmo*>(D);
         R_ASSERT(l_pA);
-        l_pA->m_boxSize = (u16)pSettings->r_s32(ammoSect, "box_size");
         D->s_name = ammoSect;
         D->set_name_replace("");
         D->s_RP = 0xff;
@@ -1276,7 +1251,7 @@ CWeapon::SCompareStats CWeapon::CompareStats() const
     SCompareStats stats;
     // the first ammunition, as the hint's damage bar counts it: a loaded special round would
     // otherwise make the same rifle better than its twin
-    const float k_hit = m_ammoTypes.empty() ? 1.0f : pSettings->read_if_exists<float>(m_ammoTypes[0], "k_hit", 1.0f);
+    const float k_hit = m_ammoTypes.empty() ? 1.0f : def_of<AmmoDef>(m_ammoTypes[0]).round.param_s.kHit;
     stats.damage = m_stats.hit_power[combat::master] * k_hit;
     stats.rpm = m_stats.actor_interval > EPS ? 60.0f / m_stats.actor_interval : 0.0f;
     stats.dispersion = m_stats.dispersion;
@@ -1292,7 +1267,7 @@ float CWeapon::GetConditionMisfireProbability() const { return m_stats.misfire.c
 
 BOOL CWeapon::CheckForMisfire()
 {
-    float probability = weapon_ammo_misfire_chance(*this);
+    float probability = m_ammoType < m_ammoTypes.size() ? def_of<AmmoDef>(m_ammoTypes[m_ammoType]).misfire_chance : 0.f;
     if (m_condition_type & 0x8000)
         probability += 0.01f;
     if (m_condition_type & 0x10000)
@@ -1901,7 +1876,7 @@ void CWeapon::SetAmmoElapsed(int ammo_count)
         if (uAmmo > m_magazine.size())
         {
             CCartridge l_cartridge;
-            l_cartridge.Load(m_ammoTypes[m_ammoType].c_str(), m_ammoType);
+            l_cartridge.Load(m_ammoTypes[m_ammoType], m_ammoType);
             while (uAmmo > m_magazine.size())
                 m_magazine.push_back(l_cartridge);
         }
@@ -2143,10 +2118,9 @@ u32 CWeapon::Cost() const
 
     if (iAmmoElapsed)
     {
-        float w = pSettings->r_float(m_ammoTypes[m_ammoType].c_str(), "cost");
-        float bs = pSettings->r_float(m_ammoTypes[m_ammoType].c_str(), "box_size");
-
-        res += iFloor(w * (iAmmoElapsed / bs));
+        const shared_str& ammo = m_ammoTypes[m_ammoType];
+        if (const u16 box = def_of<AmmoDef>(ammo).box_size)
+            res += iFloor(float(item_defs()[ammo].cost) * (iAmmoElapsed / float(box)));
     }
     return res;
 }

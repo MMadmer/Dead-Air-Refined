@@ -959,6 +959,7 @@ target_sources(xrGame PRIVATE
     searchlight.cpp
     searchlight.h
     section_defs.h
+    section_reader.h
     seniority_hierarchy_holder.cpp
     seniority_hierarchy_holder.h
     seniority_hierarchy_holder_inline.h
@@ -1351,6 +1352,9 @@ target_sources(xrGame PRIVATE
     visual_memory_params.h
     WeaponAK74.cpp
     WeaponAK74.h
+    ammo_def.cpp
+    ammo_def.h
+    Cartridge.h
     WeaponAmmo.cpp
     WeaponAmmo.h
     WeaponAutomaticShotgun.cpp

@@ -111,9 +111,3 @@ void CWeaponPistol::PlayAnimShoot()
 
 void CWeaponPistol::switch2_Reload() { inherited::switch2_Reload(); }
 void CWeaponPistol::OnAnimationEnd(u32 state) { inherited::OnAnimationEnd(state); }
-
-void CWeaponPistol::UpdateSounds()
-{
-    inherited::UpdateSounds();
-    m_sounds.SetPosition("sndClose", get_LastFP());
-}

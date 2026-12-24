@@ -84,7 +84,7 @@ void CWeapon::TakeFirstAmmoType()
 {
     m_ammoType = 0;
     if (!m_ammoTypes.empty())
-        m_DefaultCartridge.Load(m_ammoTypes.front().c_str(), 0);
+        m_DefaultCartridge.Load(m_ammoTypes.front(), 0);
 }
 
 const ScopeMount& CWeapon::ChosenScope() const

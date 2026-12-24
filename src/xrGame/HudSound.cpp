@@ -160,11 +160,11 @@ void HUD_SOUND_COLLECTION::StopSound(LPCSTR alias)
     HUD_SOUND_ITEM::StopSound(*snd_item);
 }
 
-void HUD_SOUND_COLLECTION::SetPosition(LPCSTR alias, const Fvector& pos)
+void HUD_SOUND_COLLECTION::SetPosition(const Fvector& pos)
 {
-    HUD_SOUND_ITEM* snd_item = FindSoundItem(alias, false);
-    if (snd_item && snd_item->playing())
-        snd_item->set_position(pos);
+    for (auto& sound_item : m_sound_items)
+        if (sound_item.playing())
+            sound_item.set_position(pos);
 }
 
 void HUD_SOUND_COLLECTION::StopAllSounds()
@@ -203,13 +203,6 @@ void HUD_SOUND_COLLECTION_LAYERED::StopSound(pcstr alias)
     for (auto& sound_item : m_sound_layered_items)
         if (sound_item.m_alias == alias)
             sound_item.StopSound(alias);
-}
-
-void HUD_SOUND_COLLECTION_LAYERED::SetPosition(pcstr alias, const Fvector& pos)
-{
-    for (auto& sound_item : m_sound_layered_items)
-        if (sound_item.m_alias == alias)
-            sound_item.SetPosition(alias, pos);
 }
 
 void HUD_SOUND_COLLECTION_LAYERED::PlaySound(pcstr alias, const Fvector& position, const IGameObject* parent, bool hud_mode, bool looped, u8 index)

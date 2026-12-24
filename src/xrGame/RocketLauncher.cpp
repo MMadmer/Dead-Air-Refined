@@ -20,6 +20,8 @@ CRocketLauncher::~CRocketLauncher() {}
 void CRocketLauncher::Load(LPCSTR section) { m_fLaunchSpeed = pSettings->r_float(section, "launch_speed"); }
 void CRocketLauncher::SpawnRocket(const shared_str& rocket_section, CGameObject* parent_rocket_launcher)
 {
+    R_ASSERT3(rocket_section.size(), "What a launcher is loaded with names no rocket",
+        parent_rocket_launcher->cNameSect().c_str());
     CSE_Abstract* D = F_entity_Create(rocket_section.c_str());
     R_ASSERT(D);
     CSE_Temporary* l_tpTemporary = smart_cast<CSE_Temporary*>(D);

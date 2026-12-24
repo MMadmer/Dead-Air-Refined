@@ -137,9 +137,3 @@ void CWeaponRevolver::OnShot()
 {
     inherited::OnShot(); //Alundaio: not changed from inherited, so instead of copying changes from weaponmagazined, we just do this
 }
-
-void CWeaponRevolver::UpdateSounds()
-{
-    inherited::UpdateSounds();
-    m_sounds.SetPosition("sndClose", get_LastFP());
-}

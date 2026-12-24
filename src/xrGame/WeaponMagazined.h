@@ -41,9 +41,6 @@ protected:
     bool ReadSounds(std::span<const SoundLine> lines, const shared_str& section, bool test);
 
     bool m_sounds_enabled;
-    // General
-    //кадр момента пересчета UpdateSounds
-    u32 dwUpdateSounds_Frame;
 
 protected:
     virtual void OnMagazineEmpty();
@@ -62,8 +59,6 @@ protected:
 
     virtual void OnAnimationEnd(u32 state);
     virtual void OnStateSwitch(u32 S, u32 oldState);
-
-    virtual void UpdateSounds();
 
     bool TryReload();
 

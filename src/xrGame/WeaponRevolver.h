@@ -26,7 +26,6 @@ public:
     void PlayAnimShoot() override;
     void PlayAnimBore() override;
     void PlayAnimAim() override;
-    void UpdateSounds() override;
 
 protected:
     bool AllowFireWhileWorking() override { return true; }

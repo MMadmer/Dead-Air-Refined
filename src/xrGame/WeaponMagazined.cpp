@@ -398,7 +398,7 @@ void CWeaponMagazined::ReloadMagazine()
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
     if (m_DefaultCartridge.m_LocalAmmoType != m_ammoType)
-        m_DefaultCartridge.Load(m_ammoTypes[m_ammoType].c_str(), m_ammoType);
+        m_DefaultCartridge.Load(m_ammoTypes[m_ammoType], m_ammoType);
     CCartridge l_cartridge = m_DefaultCartridge;
     while (iAmmoElapsed < GetAmmoMagSize())
     {
@@ -489,28 +489,7 @@ void CWeaponMagazined::UpdateCL()
         }
     }
 
-    UpdateSounds();
-}
-
-void CWeaponMagazined::UpdateSounds()
-{
-    if (Device.dwFrame == dwUpdateSounds_Frame)
-        return;
-
-    dwUpdateSounds_Frame = Device.dwFrame;
-
-    Fvector P = get_LastFP();
-    m_sounds.SetPosition("sndShow", P);
-    m_sounds.SetPosition("sndHide", P);
-    m_sounds.SetPosition("sndReload", P);
-
-    if (m_sounds.FindSoundItem("sndReloadEmpty", false))
-        m_sounds.SetPosition("sndReloadEmpty", P);
-    if (m_sounds.FindSoundItem("sndPump", false))
-        m_sounds.SetPosition("sndPump", P);
-    if (m_sounds.FindSoundItem("sndFireMode", false))
-        m_sounds.SetPosition("sndFireMode", P);
-
+    m_sounds.SetPosition(get_LastFP());
 }
 
 float CWeaponMagazined::IntervalAfterShot()
@@ -595,8 +574,6 @@ void CWeaponMagazined::state_Fire(float dt)
 
         if (m_iShotNum == m_iQueueSize)
             m_bStopedAfterQueueFired = true;
-
-        UpdateSounds();
     }
 
     if (m_core.due())
@@ -798,8 +775,6 @@ void CWeaponMagazined::state_Misfire(float dt)
     SwitchState(eIdle);
 
     bMisfire = true;
-
-    UpdateSounds();
 }
 
 void CWeaponMagazined::state_MagEmpty(float dt) {}

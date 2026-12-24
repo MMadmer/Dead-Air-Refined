@@ -43,7 +43,6 @@ public:
 
     bool Action(u16 cmd, u32 flags) override;
 
-    void UpdateSounds() override;
 
     //переключение в режим подствольника
     bool SwitchMode() override;

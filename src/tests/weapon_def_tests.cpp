@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
 
+#include "xrGame/ammo_def.h"
 #include "xrGame/weapon_def.h"
 
 #include "check.h"
@@ -283,6 +284,53 @@ splash_hit_divide_factor = 0.5
     CHECK_NEAR(wide.light.distance, 1.5f, 1e-6f);
     CHECK(wide.light.hits == 4 && wide.light.hits_per_victim == 2 && wide.heavy.hits_per_victim == 0);
     CHECK_NEAR(wide.next_hit_factor, 0.5f, 1e-6f);
+}
+
+TEST(weapon_def, a_round_is_as_its_box_says)
+{
+    const std::string common = R"(
+k_dist = 1.1
+k_disp = 0.9
+k_hit = 1.2
+k_impulse = 1
+k_ap = 0.3
+k_pierce = 0.3
+buck_shot = 1
+impair = 1
+wm_size = 0.05
+tracer = true
+inv_weight = 0.6
+box_size = 30
+)";
+    const WeaponSettings settings("[bullet_manager]\nair_resistance_k = 0.5\n[test_ammo_box]" + common +
+        "4to1_tracer = true\nmisfire_chance = 7\nfake_grenade_name = test_rocket\n[test_ammo_loose]" + common +
+        "k_air_resistance = 0.2\nallow_ricochet = false\nexplosive = true\nbox_weight = 0.1\n");
+
+    const AmmoDef& box = def_of<AmmoDef>("test_ammo_box");
+    CHECK_NEAR(box.round.param_s.kHit, 1.2f, 1e-6f);
+    CHECK_NEAR(box.round.param_s.kAirRes, 0.5f, 1e-6f);
+    CHECK_NEAR(box.round_weight, 0.02f, 1e-6f);
+    CHECK_NEAR(box.misfire_chance, 0.99f, 1e-6f);
+    CHECK(box.box_size == 30 && !box.keep_empty && box.rocket == "test_rocket");
+
+    // The weight of the item is that of a round when the box has a weight of its own.
+    const AmmoDef& loose = def_of<AmmoDef>("test_ammo_loose");
+    CHECK_NEAR(loose.round_weight, 0.6f, 1e-6f);
+    CHECK_NEAR(loose.empty_weight, 0.1f, 1e-6f);
+    CHECK_NEAR(loose.round.param_s.kAirRes, 0.2f, 1e-6f);
+    CHECK(loose.weighs_by_round && !loose.costs_by_round && loose.keep_empty && !loose.rocket.size());
+
+    // Nothing of the kind loaded before stays in a round.
+    CCartridge round;
+    round.Load("test_ammo_box", 2);
+    CHECK(round.m_LocalAmmoType == 2 && round.m_flags.test(CCartridge::cf4to1Tracer) &&
+        round.m_flags.test(CCartridge::cfRicochet) && round.m_flags.test(CCartridge::cfCanBeUnlimited));
+    round.Load("test_ammo_loose", 0);
+    CHECK(round.m_ammoSect == "test_ammo_loose" && !round.m_flags.test(CCartridge::cf4to1Tracer) &&
+        !round.m_flags.test(CCartridge::cfRicochet) && round.m_flags.test(CCartridge::cfExplosive));
+    CHECK_NEAR(round.Weight(), 0.6f, 1e-6f);
+
+    CHECK(!def_of<AmmoDef>("test_ammo_that_is_not_there").round.m_ammoSect.size());
 }
 
 TEST(weapon_def, a_table_in_use_reads_its_sections_again)

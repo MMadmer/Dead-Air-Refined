@@ -25,8 +25,6 @@ public:
     void PlayAnimBore() override;
     void PlayAnimAim() override;
 
-    void UpdateSounds() override;
-
 protected:
     bool AllowFireWhileWorking() override { return true; }
     bool TakeSounds(const shared_str& section, bool test) override;

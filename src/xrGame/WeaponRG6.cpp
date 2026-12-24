@@ -12,17 +12,10 @@ bool CWeaponRG6::net_Spawn(CSE_Abstract* DC)
 
     if (iAmmoElapsed && !getCurrentRocket())
     {
-        shared_str grenade_name = m_ammoTypes[0];
-        shared_str fake_grenade_name = pSettings->r_string(grenade_name, "fake_grenade_name");
-
-        if (fake_grenade_name.size())
+        for (const CCartridge& round : m_magazine)
         {
-            int k = iAmmoElapsed;
-            while (k)
-            {
-                k--;
-                inheritedRL::SpawnRocket(fake_grenade_name.c_str(), this);
-            }
+            if (const shared_str& rocket = def_of<AmmoDef>(round.m_ammoSect).rocket; rocket.size())
+                inheritedRL::SpawnRocket(rocket, this);
         }
     }
 
@@ -52,11 +45,11 @@ u8 CWeaponRG6::AddCartridge(u8 cnt)
 {
     u8 t = inheritedSG::AddCartridge(cnt);
     u8 k = cnt - t;
-    shared_str fake_grenade_name = pSettings->r_string(m_ammoTypes[m_ammoType].c_str(), "fake_grenade_name");
+    const shared_str& rocket = def_of<AmmoDef>(m_ammoTypes[m_ammoType]).rocket;
     while (k)
     {
         --k;
-        inheritedRL::SpawnRocket(fake_grenade_name.c_str(), this);
+        inheritedRL::SpawnRocket(rocket, this);
     }
     return k;
 }

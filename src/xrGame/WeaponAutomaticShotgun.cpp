@@ -242,7 +242,7 @@ u8 CWeaponAutomaticShotgun::AddCartridge(u8 cnt)
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
     if (m_DefaultCartridge.m_LocalAmmoType != m_ammoType)
-        m_DefaultCartridge.Load(m_ammoTypes[m_ammoType].c_str(), m_ammoType);
+        m_DefaultCartridge.Load(m_ammoTypes[m_ammoType], m_ammoType);
     CCartridge l_cartridge = m_DefaultCartridge;
     while (cnt)
     {
