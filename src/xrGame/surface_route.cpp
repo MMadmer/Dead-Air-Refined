@@ -4,52 +4,14 @@
 
 #include "surface_route.h"
 
-#include "ai_space.h"
 #include "frame_systems.h"
 #include "GameObject.h"
 #include "level_surfaces.h"
 #include "restricted_object.h"
 
-#include "xrAICore/Navigation/level_graph.h"
-
 #include <algorithm>
 
 // ---- The ground ----
-
-u32 CCrawlerFloor::node_under(const Fvector& place) const
-{
-    const CLevelGraph& graph = ai().level_graph();
-    return graph.valid_vertex_position(place) ? graph.vertex_id(place) : None;
-}
-
-Fvector CCrawlerFloor::place_of(const u32 node) const { return ai().level_graph().vertex_position(node); }
-
-float CCrawlerFloor::height(const u32 node, const Fvector& place) const
-{
-    return ai().level_graph().vertex_plane_y(node, place.x, place.z);
-}
-
-CCrawlerFloor::Neighbours CCrawlerFloor::neighbours(const u32 node) const
-{
-    const CLevelGraph& graph = ai().level_graph();
-    Neighbours result;
-    result.fill(None);
-    CLevelGraph::const_iterator link, end;
-    graph.begin(node, link, end);
-    for (u32& next : result)
-    {
-        if (link == end)
-            break;
-        if (const u32 there = graph.value(node, link); graph.valid_vertex_id(there))
-            next = there;
-        ++link;
-    }
-    return result;
-}
-
-float CCrawlerFloor::cell() const { return ai().level_graph().header().cell_size(); }
-
-bool CCrawlerFloor::is_open(const u32 node) const { return ai().level_graph().is_accessible(node); }
 
 // Up there the border of a restrictor is easily passed over between two of its nodes, so the place itself is judged.
 bool CCrawlerFloor::is_open_above(const u32 node) const { return !m_restrictions || m_restrictions->accessible(node); }
@@ -82,7 +44,8 @@ CSurfaceRoute::CSurfaceRoute(const CRestrictedObject* restrictions)
 void CSurfaceRoute::go(const CGameObject& object, const float radius, const Nav::SurfacePlace& place,
     const Nav::SurfacePlace& goal, const Nav::SurfaceTaste& taste)
 {
-    m_among_others.is_at({place.position, m_velocity, radius}, place.up);
+    const Nav::Traveller body{place.position, m_velocity, radius};
+    m_among_others.is_at({&body, 1}, place.up);
 
     const Nav::SurfaceSpace& space = LevelSurfaces::of(radius);
     const float cell = space.grid().cell;

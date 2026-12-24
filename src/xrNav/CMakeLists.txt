@@ -24,10 +24,17 @@ target_sources_grouped(
     "Avoidance.h"
     "Crossing.cpp"
     "Crossing.h"
+    "Floor.h"
     "Mover.h"
     "Path.cpp"
     "Path.h"
     "Profile.h"
+    "RoadPilot.cpp"
+    "RoadPilot.h"
+    "RoadSearch.cpp"
+    "RoadSearch.h"
+    "RoadSpace.cpp"
+    "RoadSpace.h"
     "Service.cpp"
     "Service.h"
     "Space.h"
@@ -38,6 +45,9 @@ target_sources_grouped(
     "SurfaceSpace.h"
     "SurfaceTile.cpp"
     "SurfaceTile.h"
+    "Turns.cpp"
+    "Turns.h"
+    "Vehicle.h"
 )
 
 target_include_directories(xrNav

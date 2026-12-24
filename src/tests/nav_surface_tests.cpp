@@ -713,22 +713,7 @@ struct GameLevel
 {
     tests::LevelCollision collision;
     std::unique_ptr<SurfaceSpace> space;
-    const Source level = [this](const Fbox& box) {
-        Fvector centre, half;
-        box.getcenter(centre);
-        box.getradius(half);
-        CDB::COLLIDER around;
-        around.box_query(0, &collision.model, centre, half);
-        Faces faces;
-        for (const CDB::RESULT& face : *around.r_get())
-        {
-            // As LevelFaces reads them for who goes through water.
-            const u32 material = collision.flags_of(face.material);
-            if (!(material & (SGameMtl::flPassable | SGameMtl::flLiquid | SGameMtl::flActorObstacle)))
-                faces.push_back({face.verts[0], face.verts[1], face.verts[2]});
-        }
-        return faces;
-    };
+    const Source level = [this](const Fbox& box) { return collision.faces_in(box); };
 
     bool load(const char* name, const tests::LevelMaterials& materials)
     {

@@ -429,11 +429,35 @@ it is on. A surfel is a place on the collision with the way it looks there: floo
 do, under the creature's restrictions, and answers with the `MotionTarget` of a step. What holds a body on a wall is the
 body's own matter; nothing of a route is saved.
 
+**The roads** of a level are where its ground has room for a vehicle (`Nav::RoadSpace`): for every node of the level's graph
+the distance to the nearest thing that stops a body of one height, a byte a node, no farther than 4 m. What stops it is a
+wall, what hangs lower than its top, a step higher than its wheels take, ground too steep for it and the graph's own edge.
+A narrow vehicle and a wide one ask the same space for the room they need.
+
+- It is kept in tiles of 32 nodes a side, made when somebody first looks there, out of the nodes and the collision.
+  `LevelRoads` (`src/xrGame/level_roads.*`) keeps a space for each height of body, and has the tiles made anew where the
+  graph changes. Storeys are apart: room is measured from node to node as they are linked.
+- `Nav::Vehicle` is what the search and the driver know of a vehicle: its size, its axles, its tightest arc, how fast its
+  wheels turn, how it gains and loses speed. Its place is the middle of its rear axle, which never goes sideways.
+- `Nav::RoadSearch` looks for a way in two parts. The first goes over the nodes with room for the width, to the goal however
+  far it is. Along that the second plans 50 m at a time how the vehicle is steered (Hybrid A*): from pose to pose by arcs it
+  can turn, backwards where it has to, and right to the end by `Nav::turns_between` (Reeds and Shepp) as soon as nothing is
+  in between. The last 20 m of a section are planned again with the next one. The arcs are a quarter wider than the
+  tightest one, which leaves the driver something to correct with; only where that leads nowhere they are not.
+- `Nav::Floor` is the level's graph to those who go over it without walking, `CLevelFloor` is it in the game.
+- `Nav::drive_along` says how the wheels have to stand and how fast the vehicle goes at its place on the line, and
+  `Nav::pedals` makes a `ControlIntent` of it. A vehicle that stands goes backwards by its brake, as under the player.
+
+`CDriveRoute` puts these together for who drives: it is told where the vehicle is and where it goes, asks as the others do,
+under the driver's restrictions, has the next section found before the last one ends, and answers with the `ControlIntent` of
+a frame. Nothing of it is saved, and it knows no class of vehicle.
+
 **Those who meet pass each other** by `Nav::Avoidance` (ORCA): the velocity nearest to the wanted one that keeps clear of the
 others for some seconds, each side giving way by half. Flyers look for it in space, who is on a surface along the surface.
 It is the same for everybody, needs no word between them, and where they stand in each other's way alike they go round by the
 right. What stands still is no part of it: whoever asks looks along the velocity it was given and holds it back that way.
-Crawlers and vehicles know of each other by `CRoadUser`, flyers by `LevelAir::flights`. People and beasts on foot mind each
+Crawlers and vehicles know of each other by `CRoadUser`, flyers by `LevelAir::flights`. A vehicle cannot step aside: who
+crawls goes round it, and its driver brakes for whoever is on its line and plans a way round one who stays there. People and beasts on foot mind each
 other by rules of their own (`moving_objects.h`), which are not these.
 
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs

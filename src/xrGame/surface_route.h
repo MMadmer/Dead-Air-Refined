@@ -5,6 +5,7 @@
 // and is told how to go on; what holds it on a surface is its own matter. Nothing of it is saved.
 #pragma once
 
+#include "level_floor.h"
 #include "road_user.h"
 
 #include "xrNav/Service.h"
@@ -16,17 +17,11 @@ class CGameObject;
 class CRestrictedObject;
 
 // The level's graph as one creature may go over it.
-class CCrawlerFloor final : public Nav::SurfaceFloor
+class CCrawlerFloor final : public CLevelFloor<Nav::SurfaceFloor>
 {
 public:
     explicit CCrawlerFloor(const CRestrictedObject* restrictions) : m_restrictions(restrictions) {}
 
-    u32 node_under(const Fvector& place) const override;
-    Fvector place_of(u32 node) const override;
-    float height(u32 node, const Fvector& place) const override;
-    Neighbours neighbours(u32 node) const override;
-    float cell() const override;
-    bool is_open(u32 node) const override;
     bool is_open_above(u32 node) const override;
     bool go_straight(u32 from_node, const Fvector& from, u32 to_node, const Fvector& to,
         xr_vector<Nav::PathPoint>& points) const override;
