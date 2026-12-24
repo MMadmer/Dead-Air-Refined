@@ -47,13 +47,13 @@ void CControlDirectionBase::face_target(const IGameObject* obj, u32 delay, float
 
 void CControlDirectionBase::use_path_direction(bool reversed)
 {
-    float yaw, pitch;
-    m_man->path_builder().detail().direction().getHP(yaw, pitch);
-
-    if (fsimilar(yaw, 0.f, EPS_S))
+    Fvector way;
+    // A way straight up or down has no heading.
+    if (!m_man->path_builder().detail().try_get_direction(way) || (fis_zero(way.x) && fis_zero(way.z)))
         return;
 
-    m_heading.target = angle_normalize((reversed) ? (-yaw + PI) : (-yaw));
+    const float yaw = -way.getH();
+    m_heading.target = angle_normalize(reversed ? yaw + PI : yaw);
 }
 
 void CControlDirectionBase::set_heading_speed(float value, bool force) { m_heading.speed_target = value; }
