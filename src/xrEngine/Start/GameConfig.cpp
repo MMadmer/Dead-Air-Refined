@@ -48,13 +48,15 @@ void lay_over(CInifile& settings, pcstr name)
 }
 
 // Keys of the game's own sections. Each one is set on its section as the game's own line and reaches what inherits it; a
-// section the game does not have is skipped: the file may name more than is installed.
+// section the game does not have is skipped: the file may name more than is installed. A module's patch of the file is one
+// of those sections.
 void set_keys(CInifile& settings, pcstr name)
 {
     if (!FS.exist("$game_config$", name))
         return;
     string_path path;
     FS.update_path(path, "$game_config$", name);
+    settings.xms_note_file(path);
     const CInifile keys(path, TRUE, TRUE, FALSE);
     u32 set = 0, skipped = 0;
     for (const CInifile::Sect* section : keys.sections())
