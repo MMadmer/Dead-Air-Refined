@@ -185,7 +185,7 @@ private:
     // Sends the next one if there is something for it. It sends the one after it as it begins.
     void send(Kind kind);
     [[nodiscard]] Slot* slot_of(Ticket ticket);
-    [[nodiscard]] const Slot* queued(Ticket ticket);
+    [[nodiscard]] const Slot* waiting(Ticket ticket);
     void enqueue(Heap& heap, u32 place, State state);
     bool any(Heap& heap);
     bool may_begin(Kind kind);
