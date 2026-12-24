@@ -239,8 +239,9 @@ public:
     [[nodiscard]] u32 timeServer() const { return Device.GetTimerGlobal()->GetElapsed_ms(); }
 
     void ClientReceive();
-    // The states of all objects at once, for a save or the way to another level.
+    // For a save or the way to another level: what the creatures have said and the states of all objects at once,
     void StatesToServer();
+    // and then what a save keeps of the objects.
     void ClientSave();
     u32 Objects_net_Save(NET_Packet* _Packet, u32 start, u32 count);
     void g_cl_Spawn(LPCSTR name, u8 rp, u16 flags, Fvector pos); // only ask server
