@@ -90,7 +90,8 @@ void CWeapon::TakeFirstAmmoType()
 const ScopeMount& CWeapon::ChosenScope() const
 {
     static const ScopeMount none;
-    return m_cur_scope < m_fit.scopes.size() ? *m_fit.scopes[m_cur_scope] : none;
+    const ScopeMount* place = m_fit.scope_place(m_cur_scope);
+    return place ? *place : none;
 }
 
 size_t CWeapon::ScopePlace(const shared_str& name) const
@@ -108,7 +109,7 @@ const ScopeDef* CWeapon::FittedScope() const
 {
     if (!IsScopeAttached())
         return nullptr;
-    if (m_weapon_def->fit.scope == ALife::eAddonPermanent)
+    if (m_fit.scope == ALife::eAddonPermanent && m_weapon_def->fit.scope == ALife::eAddonPermanent)
         return &m_weapon_def->own_scope;
 
     const ScopeMount& mount = ChosenScope();
@@ -119,7 +120,12 @@ const ScopeDef* CWeapon::FittedScope() const
 
 float CWeapon::ScopeZoom(const ScopeDef& scope) const
 {
-    return scope.zoom > 0.f ? scope.zoom : m_weapon_def->bare_ironsight_zoom;
+    if (scope.zoom <= 0.f)
+        return m_weapon_def->bare_ironsight_zoom;
+    // An upgrade that is itself the scope it builds in has its zoom among the changes already.
+    const bool upgrade_is_scope = m_fit.scope == ALife::eAddonPermanent &&
+        m_weapon_def->fit.scope != ALife::eAddonPermanent && !GetScopeName().size();
+    return upgrade_is_scope ? 0.f : scope.zoom;
 }
 
 void CWeapon::InitAddons()
