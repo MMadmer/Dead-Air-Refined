@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The seats of an object (xrGame/seats): the way out of one among what stands around it, what a section says of a seat, and
+// how somebody who is no player aims and fires the weapon of his.
+
 #include "xrCore/xrCore.h"
 
 #include "Common/world/ControlIntent.h"
