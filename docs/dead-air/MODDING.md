@@ -3039,7 +3039,11 @@ bank and more of it with the distance (from five heights of the obstacle to fift
 leaves - any passable material that is no water - is no roof: the rain falls through it. The deck of a
 bridge upwind shelters nobody at the ground. `src/tests/openness_tests.cpp` holds the maps to rays cast into the
 levels of a game (`GrizzlyTests --game <folder> openness`). The bodies, the grenades, the bullets, the particles, the
-flames, the campfires under the rain and the puddles all ask it; moving objects shelter nobody.
+flames, the campfires under the rain, the puddles and the ice (water under a roof never freezes) all ask it; moving
+objects shelter nobody. The maps are made at every loading, beside its main line; `* [openness]` in the log says how long
+that took. The snow's bake draws the same triangles by the same rules (`env/TopRaster.h`) over a grid of its own, a metre
+to the texel: it asks for the material of the topmost face, for water and for whatever stands in the snow, which nobody
+in the wind needs, and it comes out of the store of cooked data on every loading but the first.
 
 Diagnostics: `weather_list` logs every weather cycle and effect the environment loaded (the
 names `set_weather` accepts live in packed configs), `wind_dbg 1` logs the state once a second (with one watched tree's oscillator),

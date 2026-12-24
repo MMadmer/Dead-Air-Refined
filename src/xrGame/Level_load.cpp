@@ -423,7 +423,7 @@ void bake_puddle_fill(
 // wave attenuation to the wade state reads this instead of asking the collision again, so it is
 // worth a few dozen milliseconds once per level. Runs after measure_water_body has found the
 // bodies, whose measured depth is the fallback where the detail grid has no ground.
-void bake_water_field(CObjectSpace& space, env::WaterMap& map)
+void bake_water_field(CObjectSpace& space, const env::OpennessFrame& openness, env::WaterMap& map)
 {
     CDB::MODEL* model = space.GetStaticModel();
     const CDB::TRI* tris = space.GetStaticTris();
@@ -685,7 +685,7 @@ void bake_water_field(CObjectSpace& space, env::WaterMap& map)
         return false;
     };
     const auto enclosed = [&](const Fvector& p) {
-        if (!solid_hit(p, Fvector{0.f, 1.f, 0.f}, 8.f))
+        if (openness.Sky(p) > 0.5f)
             return false;
         constexpr Fvector sides[4] = {{1.f, 0.f, 0.f}, {-1.f, 0.f, 0.f}, {0.f, 0.f, 1.f}, {0.f, 0.f, -1.f}};
         int walls = 0;
@@ -928,7 +928,7 @@ void da_bake_world_fields(CObjectSpace& space)
     // channels come out empty on a dry level - which is correct, and every consumer gates on
     // coverage rather than on the map existing - but the puddle fill it bakes alongside them is
     // terrain concavity, and that is worth having on the levels that are nothing but terrain.
-    bake_water_field(space, map);
+    bake_water_field(space, environment.openness.State(), map);
     environment.water.SetMap(std::move(map));
     // The season's snow: 1 m fields of ground, top and classes and this level's LUT, after the water it reads.
     da_snow_bake_level();

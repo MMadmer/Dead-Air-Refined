@@ -4,6 +4,7 @@
 #include "stdafx.h"
 
 #include "env/Openness.h"
+#include "env/TopRaster.h"
 
 #include "VoxelTerrain.h"
 
@@ -35,82 +36,11 @@ constexpr float slit = 0.3f;
 struct RasterGrid
 {
     float x0, z0, per_metre;
-    int width, depth;
-    float X(float x) const { return (x - x0) * per_metre; }
-    float Z(float z) const { return (z - z0) * per_metre; }
-    size_t At(int x, int z) const { return size_t(z) * size_t(width) + size_t(x); }
+    int nx, nz;
+    float fx(float x) const { return (x - x0) * per_metre; }
+    float fz(float z) const { return (z - z0) * per_metre; }
+    size_t at(int x, int z) const { return size_t(z) * size_t(nx) + size_t(x); }
 };
-
-struct Corners
-{
-    float x[3], y[3], z[3];
-    Corners(const RasterGrid& grid, const Fvector& a, const Fvector& b, const Fvector& c)
-        : x{grid.X(a.x), grid.X(b.x), grid.X(c.x)}, y{a.y, b.y, c.y}, z{grid.Z(a.z), grid.Z(b.z), grid.Z(c.z)}
-    {
-    }
-};
-
-// Every texel centre under or over the triangle: write(index, the height of its plane there).
-template <typename Write>
-void raster_inside(const RasterGrid& grid, const Corners& t, const Write& write)
-{
-    const float area = (t.x[1] - t.x[0]) * (t.z[2] - t.z[0]) - (t.x[2] - t.x[0]) * (t.z[1] - t.z[0]);
-    if (_abs(area) < 1e-6f)
-        return;
-    const auto [x_min, x_max] = std::minmax({t.x[0], t.x[1], t.x[2]});
-    const auto [z_min, z_max] = std::minmax({t.z[0], t.z[1], t.z[2]});
-    const auto [y_min, y_max] = std::minmax({t.y[0], t.y[1], t.y[2]});
-    const int x0 = std::max(iCeil(x_min), 0), x1 = std::min(iFloor(x_max), grid.width - 1);
-    const int z0 = std::max(iCeil(z_min), 0), z1 = std::min(iFloor(z_max), grid.depth - 1);
-    const float inverse = 1.f / area;
-    for (int z = z0; z <= z1; ++z)
-        for (int x = x0; x <= x1; ++x)
-        {
-            float share[3];
-            for (int k = 0; k < 3; ++k)
-            {
-                const int p = (k + 1) % 3, q = (k + 2) % 3;
-                share[k] = ((t.x[q] - t.x[p]) * (float(z) - t.z[p]) - (float(x) - t.x[p]) * (t.z[q] - t.z[p])) * inverse;
-            }
-            if (share[0] < 0.f || share[1] < 0.f || share[2] < 0.f)
-                continue;
-            write(grid.At(x, z), std::clamp(share[0] * t.y[0] + share[1] * t.y[1] + share[2] * t.y[2], y_min, y_max));
-        }
-}
-
-// Every texel whose square the triangle touches as seen from above, a wall's line of them included: write(index).
-template <typename Write>
-void raster_touched(const RasterGrid& grid, const Corners& t, const Write& write)
-{
-    const auto [x_min, x_max] = std::minmax({t.x[0], t.x[1], t.x[2]});
-    const auto [z_min, z_max] = std::minmax({t.z[0], t.z[1], t.z[2]});
-    const int x0 = std::max(iFloor(x_min + 0.5f), 0), x1 = std::min(iFloor(x_max + 0.5f), grid.width - 1);
-    const int z0 = std::max(iFloor(z_min + 0.5f), 0), z1 = std::min(iFloor(z_max + 0.5f), grid.depth - 1);
-    float nx[3], nz[3], low[3], high[3];
-    for (int e = 0; e < 3; ++e)
-    {
-        const int f = (e + 1) % 3;
-        nx[e] = t.z[e] - t.z[f];
-        nz[e] = t.x[f] - t.x[e];
-        const auto [least, most] =
-            std::minmax({nx[e] * t.x[0] + nz[e] * t.z[0], nx[e] * t.x[1] + nz[e] * t.z[1], nx[e] * t.x[2] + nz[e] * t.z[2]});
-        const float reach = 0.5f * (_abs(nx[e]) + _abs(nz[e]));
-        low[e] = least - reach;
-        high[e] = most + reach;
-    }
-    for (int z = z0; z <= z1; ++z)
-        for (int x = x0; x <= x1; ++x)
-        {
-            bool touched = true;
-            for (int e = 0; e < 3 && touched; ++e)
-            {
-                const float at = nx[e] * float(x) + nz[e] * float(z);
-                touched = at >= low[e] && at <= high[e];
-            }
-            if (touched)
-                write(grid.At(x, z));
-        }
-}
 
 using Height = OpennessMap::Height;
 
@@ -195,7 +125,7 @@ void OpennessMap::Bake(const OpennessSource& source)
                           &c = source.vertices[triangle.verts[2]];
             if (kind == OpennessSource::crown)
             {
-                raster_inside(coarse, {coarse, a, b, c}, [&](size_t at, float y) { raise(parts[at].crown, pack(y)); });
+                raster_centres(coarse, a, b, c, [&](size_t at, float y) { raise(parts[at].crown, pack(y)); });
                 continue;
             }
             Fvector normal;
@@ -205,7 +135,7 @@ void OpennessMap::Bake(const OpennessSource& source)
                 continue;
             const float up = normal.y / length;
             const bool under = up < -0.3f;
-            raster_inside(fine, {fine, a, b, c}, [&](size_t at, float y) {
+            raster_centres(fine, a, b, c, [&](size_t at, float y) {
                 raise(roof[at], pack(y));
                 if (under)
                     raise(ceiling[at], pack(y));
@@ -213,7 +143,7 @@ void OpennessMap::Bake(const OpennessSource& source)
             if (!under && up < 0.3f)
             {
                 const Height foot = pack(std::min({a.y, b.y, c.y})), top = pack(std::max({a.y, b.y, c.y}));
-                raster_touched(coarse, {coarse, a, b, c}, [&](size_t at) {
+                raster_cover(coarse, a, b, c, [&](size_t at) {
                     lower(parts[at].foot, foot);
                     raise(parts[at].wall, top);
                 });
@@ -234,8 +164,8 @@ void OpennessMap::Bake(const OpennessSource& source)
         for (int z = rows.begin(); z != rows.end(); ++z)
             for (int x = 0; x < block_width; ++x)
             {
-                const Parts& p = parts[coarse.At(x, z)];
-                const size_t at = fine.At(x * 2, z * 2);
+                const Parts& p = parts[coarse.at(x, z)];
+                const size_t at = fine.at(x * 2, z * 2);
                 Span spans[5];
                 int count = 0;
                 for (const size_t texel_at : {at, at + 1, at + width, at + width + 1})
@@ -258,7 +188,7 @@ void OpennessMap::Bake(const OpennessSource& source)
                     else
                         break;
                 }
-                blocks[coarse.At(x, z)] = second.high ? Block{second.low, second.high, first.high, p.crown} :
+                blocks[coarse.at(x, z)] = second.high ? Block{second.low, second.high, first.high, p.crown} :
                                                         Block{first.low, first.high, 0, p.crown};
             }
     });
@@ -340,8 +270,11 @@ float OpennessFrame::Wind(const Fvector& pos, float heading, float sky) const
 
 void Openness::Load(const CDB::MODEL& model, const Fbox& bounds)
 {
+    CTimer timer;
+    timer.Start();
     OpennessMap map;
     map.Bake({model.get_verts(), model.get_tris(), u32(model.get_tris_count()), bounds, kinds_of_materials()});
+    Msg("* [openness] %d x %d texels of %.2f m, %.0f ms", map.width, map.depth, map.texel, timer.GetElapsed_sec() * 1000.f);
     m_map = std::move(map);
     m_now.map = m_map.Valid() ? &m_map : nullptr;
 }
