@@ -19,8 +19,8 @@ public:
     void DrawShapes(IUIShader& shader, std::span<const UIShapeQuad> shapes) override;
     bool DrawModelPicture(const UIModelPicture& model, const Irect& rect, bool upright, u32 color) override;
 
-    void MakePage(pcstr name, u32 side) override;
-    void UpdatePage(pcstr name, const Irect& rect, std::span<const u32> texels) override;
+    bool MakePages(pcstr name, u32 side, u32 count) override;
+    void UpdatePage(pcstr name, u32 page, const Irect& rect, std::span<const u32> texels) override;
 
     LPCSTR UpdateShaderName(LPCSTR tex_name, LPCSTR sh_name) override;
 
@@ -41,11 +41,12 @@ private:
         Fvector4 rect, uv; // xms_ui_rect, xms_ui_uv
     };
 
-    struct Page
+    struct Pages
     {
         shared_str name;
         ref_texture texture;
         gvk::Texture2D* surface{};
+        u32 count{};
     };
 
     void DrawVertices(const ref_shader& shader, std::span<const UIVertex> vertices, UIDrawList::Kind kind, ePointType type);
@@ -63,7 +64,7 @@ private:
     xr_vector<UIShapeQuad> m_shapes;
     xr_vector<Plane> m_planes;
 
-    xr_vector<Page> m_pages;
+    xr_vector<Pages> m_pages;
 
     Irect m_scissor{};
     bool m_clipped{};

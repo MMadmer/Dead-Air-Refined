@@ -100,10 +100,10 @@ void dxUIRender::DestroyUIGeom()
     m_list.Clear();
     m_states.clear();
     m_studied = nullptr;
-    for (Page& page : m_pages)
+    for (Pages& pages : m_pages)
     {
-        page.texture = nullptr;
-        _RELEASE(page.surface);
+        pages.texture = nullptr;
+        _RELEASE(pages.surface);
     }
     m_pages.clear();
     hGeom_TL = nullptr;
@@ -254,44 +254,48 @@ bool dxUIRender::DrawModelPicture(const UIModelPicture& model, const Irect& rect
     return true;
 }
 
-void dxUIRender::MakePage(pcstr name, u32 side)
+bool dxUIRender::MakePages(pcstr name, u32 side, u32 count)
 {
-    auto it = std::find_if(m_pages.begin(), m_pages.end(), [name](const Page& page) { return page.name == name; });
+    VERIFY(count > 1);
+    auto it = std::find_if(m_pages.begin(), m_pages.end(), [name](const Pages& pages) { return pages.name == name; });
     if (it == m_pages.end())
     {
         it = m_pages.emplace(m_pages.end());
         it->name = name;
         it->texture.create(name);
     }
-    _RELEASE(it->surface);
 
     gvk::Texture2DDesc desc{};
     desc.Width = desc.Height = side;
-    desc.MipLevels = desc.ArraySize = 1;
+    desc.MipLevels = 1;
+    desc.ArraySize = count;
     desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
     desc.SampleDesc.Count = 1;
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
-    const xr_vector<u32> empty(size_t(side) * side);
-    gvk::SubresourceData data{};
-    data.pSysMem = empty.data();
-    data.SysMemPitch = side * sizeof(u32);
-    if (FAILED(HW.pDevice->CreateTexture2D(&desc, &data, &it->surface)))
+    gvk::Texture2D* surface{};
+    if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &surface)))
     {
-        Msg("! [ui] no memory for the page [%s]", name);
-        it->surface = nullptr;
+        Msg("! [ui] no memory for %u pages of [%s]", count, name);
+        return false;
     }
-    it->texture->surface_set(it->surface);
+    for (u32 page = 0; page < std::min(it->count, count); ++page)
+        HW.get_context(CHW::IMM_CTX_ID)->CopySubresourceRegion(surface, page, 0, 0, 0, it->surface, page, nullptr);
+    _RELEASE(it->surface);
+    it->surface = surface;
+    it->count = count;
+    it->texture->surface_set(surface);
+    return true;
 }
 
-void dxUIRender::UpdatePage(pcstr name, const Irect& rect, std::span<const u32> texels)
+void dxUIRender::UpdatePage(pcstr name, u32 page, const Irect& rect, std::span<const u32> texels)
 {
     VERIFY(texels.size() == size_t(rect.width()) * rect.height());
-    const auto it = std::find_if(m_pages.begin(), m_pages.end(), [name](const Page& page) { return page.name == name; });
-    if (it == m_pages.end() || !it->surface)
+    const auto it = std::find_if(m_pages.begin(), m_pages.end(), [name](const Pages& pages) { return pages.name == name; });
+    if (it == m_pages.end() || page >= it->count)
         return;
     const gvk::Box box{u32(rect.x1), u32(rect.y1), 0, u32(rect.x2), u32(rect.y2), 1};
-    HW.get_context(CHW::IMM_CTX_ID)->UpdateSubresource(it->surface, 0, &box, texels.data(), rect.width() * sizeof(u32), 0);
+    HW.get_context(CHW::IMM_CTX_ID)->UpdateSubresource(it->surface, page, &box, texels.data(), rect.width() * sizeof(u32), 0);
 }
 
 void dxUIRender::DrawRun(const UIDrawList::Run& run)
