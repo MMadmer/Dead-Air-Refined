@@ -190,9 +190,10 @@ cache does not grow with the edits.
 
 **The pack**: `gamedata\shaders_cache_pack\r6\shaders.index` - the magic `GZSP`, the version, the count, then pairs of
 a key (both halves digested) and a module, sorted by the key - and `modules\<digest>.gzv`, a container for all the
-permutations that give the same bytes. Module 0 is a permutation that does not compile. A mod's shader has another
-`source`, so the pack never answers for it. The renderer looks into the player's cache, then into the pack, then
-compiles; `-no_shader_pack` leaves the pack out, and the line `[dxc] shaders:` of the log counts all three.
+permutations that give the same bytes. Module 0 is a permutation that does not compile: the renderer refuses it at once
+with one line in the log and never runs the compiler over it. A mod's shader has another `source`, so the pack never
+answers for it. The renderer looks into the player's cache, then into the pack, then compiles; `-no_shader_pack` leaves
+the pack out, and the line `[dxc] shaders:` of the log counts all three.
 
 `tools/package/build_shader_pack.ps1` makes the pack: `GrizzlyShaders pack` compiles the list without a game, the QA
 rig then runs the presets over it for the journal of pipelines (`VULKAN_RENDERER.md`), and a shader the game had to
