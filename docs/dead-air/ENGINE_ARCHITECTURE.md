@@ -267,7 +267,9 @@ and coloured in one pass of Camera, once everything stands; an object neither re
 **A contact with a surface** - a foot that comes down, a body, a thing or a piece of debris that knocks against the
 level - is a `SurfaceContact` (`src/xrGame/surface_fx.h`). Whoever finds it hands it over, from any thread; one pass of
 Camera lets the creatures hear the steps and gives sounds, dust, marks and rings on water by the pair of the two
-materials, the nearest first and each kind within its budget. What a ray finds under a thing - the point, the normal,
+materials, the nearest first and each kind within its budget. A contact that will get no answer is refused where it is
+handed over; the steps have a list of their own, and of more contacts than there is room for the farthest are left out
+and counted in the log. What a ray finds under a thing - the point, the normal,
 the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
 
 **What a broken thing falls into** is debris (`src/xrGame/debris.h`), not objects of the level: boxes that fall, slide
