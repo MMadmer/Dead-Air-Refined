@@ -74,7 +74,8 @@ private:
     void choose(Asked& asked);
     void pose(Body& body);
     void cast(const Asked& asked) const;
-    void cast_at(Eye& eye, Eye::Target& target, const Fvector& from, const Watcher::Rays& rays, RandomStream& random) const;
+    void cast_at(Eye& eye, Eye::Target& target, const Fvector& from, const Watcher::Rays& rays,
+        RandomStream& random) const;
     [[nodiscard]] const Body& body_of(const Eye::Target& target) const;
     void aim(Eye::Target& target, const Body& body, RandomStream& random) const;
 };
