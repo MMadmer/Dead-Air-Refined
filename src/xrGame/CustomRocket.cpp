@@ -650,18 +650,6 @@ void CCustomRocket::StopFlying()
     StopLights();
 }
 
-void CCustomRocket::OnEvent(NET_Packet& P, u16 type)
-{
-    switch (type)
-    {
-    case GE_GRENADE_EXPLODE:
-    {
-;
-    }
-    break;
-    }
-    inherited::OnEvent(P, type);
-};
 #ifdef DEBUG
 void CCustomRocket::deactivate_physics_shell()
 {

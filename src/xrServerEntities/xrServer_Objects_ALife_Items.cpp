@@ -550,16 +550,6 @@ void CSE_ALifeItemWeapon::STATE_Write(NET_Packet& tNetPacket)
     tNetPacket.w_u32(m_condition_type & ~weaponSidecarConditionSaveMask);
 }
 
-void CSE_ALifeItemWeapon::OnEvent(NET_Packet& P, u16 type)
-{
-    inherited::OnEvent(P, type);
-    if (type == GE_WPN_STATE_CHANGE)
-    {
-        P.r_u8(wpn_state);
-        P.r_advance(3); // the client's sub state, the type of ammunition and the rounds left
-    }
-}
-
 u8 CSE_ALifeItemWeapon::get_slot() { return ((u8)pSettings->r_u8(s_name, "slot")); }
 u16 CSE_ALifeItemWeapon::get_ammo_limit() { return (u16)pSettings->r_u16(s_name, "ammo_limit"); }
 u16 CSE_ALifeItemWeapon::get_ammo_total() { return ((u16)a_current); }

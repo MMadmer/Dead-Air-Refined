@@ -126,7 +126,6 @@ public:
 
     CSE_Abstract(LPCSTR caSection);
     virtual ~CSE_Abstract();
-    virtual void OnEvent(NET_Packet& /*tNetPacket*/, u16 /*type*/) {}
 
     virtual BOOL Net_Relevant() { return FALSE; } // !!!! WARNING!!!
     //

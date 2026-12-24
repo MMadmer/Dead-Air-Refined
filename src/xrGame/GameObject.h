@@ -233,7 +233,7 @@ public:
     virtual bool Ready() override { return getReady(); } // update only if active and fully initialized by/for network
     void renderable_Render(u32 context_id, IRenderable* root) override;
     void renderable_Attachments(xr_vector<std::pair<IRenderVisual*, Fmatrix>>& out) override;
-    virtual void OnEvent(NET_Packet& P, u16 type) override;
+    virtual void OnEvent(const GameEvent& event);
     virtual void Hit(SHit* pHDS) override {}
     virtual bool BonePassBullet(int boneID) override { return FALSE; }
     bool IsGhost() const;

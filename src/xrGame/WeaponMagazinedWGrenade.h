@@ -39,7 +39,7 @@ public:
     void switch2_Reload() override;
     void state_Fire(float dt) override;
     void OnShot() override;
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     void ReloadMagazine() override;
     void UnloadMagazine(bool spawn_ammo = true) override;
 

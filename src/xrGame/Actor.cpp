@@ -1022,13 +1022,8 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
                     hdir, di->DamageInitiator(), character_physics_support()->movement()->ContactBone(), di->HitPos(),
                     0.f, di->HitType(), 0.0f, b_hit_initiated);
 
-                NET_Packet l_P;
-                HDS.GenHeader(GE_HIT, ID());
-                HDS.whoID = di->DamageInitiator()->ID();
-                HDS.weaponID = di->DamageInitiator()->ID();
-                HDS.Write_Packet(l_P);
-
-                u_EventSend(l_P);
+                HDS.weaponID = HDS.whoID;
+                Level().Post(GameEvent::Hit(ID(), HDS));
             }
         }
     }
@@ -1854,21 +1849,16 @@ void CActor::StartFallRoll(bool debug)
 
     // The hands empty at once, the way the climb does it: the item and the detector go to the
     // ruck through the inventory's own events and come back when the roll ends.
-    NET_Packet P;
     if (PIItem item = inventory().ActiveItem())
     {
         m_fall_roll.item_id = item->object().ID();
         m_fall_roll.item_slot = inventory().GetActiveSlot();
-        u_EventGen(P, GEG_PLAYER_ITEM2RUCK, ID());
-        P.w_u16(m_fall_roll.item_id);
-        u_EventSend(P);
+        Level().Post({ GEG_PLAYER_ITEM2RUCK, ID(), GameEvent::Object{ m_fall_roll.item_id } });
     }
     if (PIItem det = inventory().ItemFromSlot(DETECTOR_SLOT))
     {
         m_fall_roll.detector_id = det->object().ID();
-        u_EventGen(P, GEG_PLAYER_ITEM2RUCK, ID());
-        P.w_u16(m_fall_roll.detector_id);
-        u_EventSend(P);
+        Level().Post({ GEG_PLAYER_ITEM2RUCK, ID(), GameEvent::Object{ m_fall_roll.detector_id } });
     }
 
     Cameras().AddCamEffector(xr_new<CEffectorFallRoll>(m_fall_roll.duration));
@@ -1909,15 +1899,12 @@ void CActor::EndFallRoll()
     if (!g_Alive())
         return;
 
-    NET_Packet P;
     if (m_fall_roll.detector_id != u16(-1))
     {
         if (Level().Objects.net_Find(m_fall_roll.detector_id) && !inventory().ItemFromSlot(DETECTOR_SLOT))
         {
-            u_EventGen(P, GEG_PLAYER_ITEM2SLOT, ID());
-            P.w_u16(m_fall_roll.detector_id);
-            P.w_u16(DETECTOR_SLOT);
-            u_EventSend(P);
+            Level().Post(
+                { GEG_PLAYER_ITEM2SLOT, ID(), GameEvent::ItemToSlot{ m_fall_roll.detector_id, DETECTOR_SLOT } });
         }
         m_fall_roll.detector_id = u16(-1);
     }
@@ -1926,10 +1913,8 @@ void CActor::EndFallRoll()
         if (Level().Objects.net_Find(m_fall_roll.item_id) && m_fall_roll.item_slot != NO_ACTIVE_SLOT &&
             !inventory().ItemFromSlot(m_fall_roll.item_slot))
         {
-            u_EventGen(P, GEG_PLAYER_ITEM2SLOT, ID());
-            P.w_u16(m_fall_roll.item_id);
-            P.w_u16(m_fall_roll.item_slot);
-            u_EventSend(P);
+            Level().Post(
+                { GEG_PLAYER_ITEM2SLOT, ID(), GameEvent::ItemToSlot{ m_fall_roll.item_id, m_fall_roll.item_slot } });
             m_fall_roll.restore_frames = 2;
         }
         else

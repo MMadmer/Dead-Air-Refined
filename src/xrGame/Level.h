@@ -6,7 +6,7 @@
 #include "alife_space.h"
 #include "xrCore/xrDebug.h"
 #include "xrServer.h"
-#include "packet_queue.h"
+#include "message_queue.h"
 #include "game_cl_base.h"
 #include "GlobalFeelTouch.hpp"
 
@@ -114,7 +114,8 @@ private:
     };
     ClientStatistics stats;
 
-    PacketQueue m_messages; // what the server says, from any thread, heard once a frame
+    MessageQueue m_messages; // what the server says, from any thread, heard once a frame
+    MessageQueue m_held; // what creatures said while they acted at the same time
     u32 m_next_send{};
 
     shared_str m_name;
@@ -156,7 +157,7 @@ private:
     bool LoadTextures();
     bool JoinWorld();
     bool FinishStart();
-    void MakeReconnect();
+    void Restart(const LevelRestart& restart);
 
 public:
     // sounds
@@ -180,7 +181,7 @@ public:
     void OnTerrainChanged(const Fbox& box) override;
     void OnRender() override;
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
-    void cl_Process_Event(u16 dest, u16 type, NET_Packet& P);
+    void cl_Process_Event(const GameEvent& event);
     void cl_Process_Spawn(NET_Packet& P);
 
     // Input
@@ -207,13 +208,21 @@ public:
     void IR_OnActivate() override;
     void IR_OnDeactivate() override;
 
-    // The two ends of the talk between the player's side and the server.
-    void Send(NET_Packet& P) { Server->OnMessage(P); }
-    void OnMessage(const NET_Packet& P) { m_messages.Push(P); }
+    // What happens to an object: the server's side of it changes at once, the object hears of it with the next messages.
+    // What creatures that act at the same time say waits until all of them are done, and is said in their order.
+    void Post(const GameEvent& event);
+    // A packet to the server: a spawn, the state of the level's objects, whatever a script says.
+    void Send(NET_Packet& P);
+    // The server's answers: an event, the packet of a spawn, a restart.
+    template <typename Message>
+    void Hear(const Message& message)
+    {
+        m_messages.Push(message);
+    }
+    void ChangeLevel(u16 game_vertex, u32 level_vertex, const Fvector& position, const Fvector& angles);
     [[nodiscard]] u32 timeServer() const { return Device.GetTimerGlobal()->GetElapsed_ms(); }
 
     void ClientReceive();
-    void ClientReceive(NET_Packet& P);
     void ClientSend();
     void ClientSave();
     u32 Objects_net_Save(NET_Packet* _Packet, u32 start, u32 count);

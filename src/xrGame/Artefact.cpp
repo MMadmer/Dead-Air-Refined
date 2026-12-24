@@ -795,10 +795,7 @@ void CArtefact::OnAnimationEnd(u32 state)
     case eActivating:
     {
         SwitchState(eHiding);
-        NET_Packet P;
-        u_EventGen(P, GEG_PLAYER_ACTIVATEARTEFACT, H_Parent()->ID());
-        P.w_u16(ID());
-        u_EventSend(P);
+        Level().Post({ GEG_PLAYER_ACTIVATEARTEFACT, H_Parent()->ID(), GameEvent::Object{ ID() } });
     }
     break;
     };

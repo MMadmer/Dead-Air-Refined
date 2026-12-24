@@ -94,19 +94,13 @@ void CBolt::Throw()
         CBolt* next = smart_cast<CBolt*>(inventory->SameSlot(BaseSlot(), this, true));
         R_ASSERT2(inventory->Ruck(this), make_string("Cannot consume finite bolt '%s'", cNameSect().c_str()));
 
-        NET_Packet packet;
-        u_EventGen(packet, GEG_PLAYER_ITEM2RUCK, owner->ID());
-        packet.w_u16(ID());
-        u_EventSend(packet);
+        Level().Post({ GEG_PLAYER_ITEM2RUCK, owner->ID(), GameEvent::Object{ ID() } });
 
         if (next)
         {
             R_ASSERT2(inventory->Slot(next->BaseSlot(), next),
                 make_string("Cannot activate next finite bolt '%s'", next->cNameSect().c_str()));
-            next->u_EventGen(packet, GEG_PLAYER_ITEM2SLOT, owner->ID());
-            packet.w_u16(next->ID());
-            packet.w_u16(next->BaseSlot());
-            next->u_EventSend(packet);
+            Level().Post({ GEG_PLAYER_ITEM2SLOT, owner->ID(), GameEvent::ItemToSlot{ next->ID(), next->BaseSlot() } });
             inventory->SetActiveSlot(next->BaseSlot());
         }
         else if (CActor* actor = smart_cast<CActor*>(inventory->GetOwner()))

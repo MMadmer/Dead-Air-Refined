@@ -311,25 +311,20 @@ void CGameObject::net_Destroy()
     m_spawned = false;
 }
 
-void CGameObject::OnEvent(NET_Packet& P, u16 type)
+void CGameObject::OnEvent(const GameEvent& event)
 {
-    switch (type)
+    switch (event.type)
     {
     case GE_HIT:
-    case GE_HIT_STATISTIC:
     {
-        SHit HDS;
-        HDS.PACKET_TYPE = type;
-        HDS.Read_Packet_Cont(P);
-        IGameObject* Hitter = Level().Objects.net_Find(HDS.whoID);
-        HDS.who = Hitter;
-        if (!HDS.who)
-        {
-            Msg("! ERROR: hitter object [%d] is NULL on client.", HDS.whoID);
-        }
-        Hit(&HDS);
-        //---------------------------------------------------------------------------
-        //---------------------------------------------------------------------------
+        // The hit of one who is gone meanwhile is dropped.
+        SHit hit = event.as<SHit>();
+        if (!Level().Server->ID_to_entity(hit.whoID))
+            break;
+        hit.who = Level().Objects.net_Find(hit.whoID);
+        if (!hit.who)
+            Msg("! ERROR: hitter object [%d] is NULL on client.", hit.whoID);
+        Hit(&hit);
     }
     break;
     case GE_DESTROY:
@@ -1165,9 +1160,7 @@ void CGameObject::DestroyObject()
     if (getDestroy())
         return;
 
-    NET_Packet P;
-    u_EventGen(P, GE_DESTROY, ID());
-    u_EventSend(P);
+    Level().Post({ GE_DESTROY, ID() });
 }
 
 void CGameObject::shedule_Update(u32 dt)

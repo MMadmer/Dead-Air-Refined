@@ -31,10 +31,10 @@ void CHudItemObject::OnMoveToRuck(const SInvItemPlace& prev)
     CHudItem::OnMoveToRuck(prev);
 }
 
-void CHudItemObject::OnEvent(NET_Packet& P, u16 type)
+void CHudItemObject::OnEvent(const GameEvent& event)
 {
-    CInventoryItemObject::OnEvent(P, type);
-    CHudItem::OnEvent(P, type);
+    CInventoryItemObject::OnEvent(event);
+    CHudItem::OnEvent(event);
 }
 
 void CHudItemObject::OnH_A_Chield()

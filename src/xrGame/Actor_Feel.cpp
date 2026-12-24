@@ -121,10 +121,7 @@ void CActor::PickUp(u16 id)
     // the same object is not taken twice while the event is under way
     Level().m_feel_deny.feel_touch_deny(Level().Objects.net_Find(id), 1000);
 
-    NET_Packet P;
-    u_EventGen(P, GE_OWNERSHIP_TAKE, ID());
-    P.w_u16(id);
-    u_EventSend(P);
+    Level().Post({ GE_OWNERSHIP_TAKE, ID(), GameEvent::Object{ id } });
 }
 
 void CActor::PickupModeUpdate()

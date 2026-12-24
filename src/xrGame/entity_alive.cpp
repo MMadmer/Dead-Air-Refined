@@ -308,10 +308,7 @@ void CEntityAlive::Die(IGameObject* who)
 
     if (!getDestroy())
     {
-        NET_Packet P;
-        u_EventGen(P, GE_ASSIGN_KILLER, ID());
-        P.w_u16(u16(who->ID()));
-        u_EventSend(P);
+        Level().Post({ GE_ASSIGN_KILLER, ID(), GameEvent::Object{ who->ID() } });
     }
 
     // disable react to sound

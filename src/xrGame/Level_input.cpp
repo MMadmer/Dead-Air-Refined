@@ -391,9 +391,7 @@ void CLevel::IR_OnKeyboardPress(int key)
         FS.get_path("$game_config$")->m_Flags.set(FS_Path::flNeedRescan, TRUE);
         FS.get_path("$game_scripts$")->m_Flags.set(FS_Path::flNeedRescan, TRUE);
         FS.rescan_pathes();
-        NET_Packet net_packet;
-        net_packet.w_begin(M_RELOAD_GAME);
-        Send(net_packet);
+        Hear(LevelRestart{});
         return;
     }
     case SDL_SCANCODE_KP_5:

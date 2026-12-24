@@ -603,7 +603,7 @@ public:
     void OnControllerAttitudeChange(Fvector change) override;
 
     virtual void vfProcessInputKey(int iCommand, bool bPressed);
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     void OnAfterExplosion() override;
     void OnBeforeExplosion() override;
     combat::BlastSource ExplosionSource() override { return BlastFromBoxOf(*this); }

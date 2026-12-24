@@ -49,7 +49,7 @@ public:
     virtual void Load(LPCSTR section);
     virtual void reinit();
     virtual void reload(LPCSTR section);
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    virtual void OnEvent(const GameEvent& event);
 
     // serialization
     virtual void save(NET_Packet& output_packet);

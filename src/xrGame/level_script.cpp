@@ -839,13 +839,7 @@ bool ray_pick(const Fvector& start, const Fvector& dir, float range,
 // Graff46
 void jump_to_level(const Fvector& m_position, u32 m_level_vertex_id, GameGraph::_GRAPH_ID m_game_vertex_id, const Fvector& m_angles)
 {
-    NET_Packet p;
-    p.w_begin(M_CHANGE_LEVEL);
-    p.w(&m_game_vertex_id, sizeof(m_game_vertex_id));
-    p.w(&m_level_vertex_id, sizeof(m_level_vertex_id));
-    p.w_vec3(m_position);
-    p.w_vec3(m_angles);
-    Level().Send(p);
+    Level().ChangeLevel(m_game_vertex_id, m_level_vertex_id, m_position, m_angles);
 }
 
 // ---- script scenes (the ledge climb, the hand animations of the animation module) ----

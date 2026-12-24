@@ -311,7 +311,7 @@ public:
 
     bool renderable_ShadowGenerate() override { return FALSE; }
     bool renderable_ShadowReceive() override { return TRUE; }
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     void UpdateCL() override;
     void shedule_Update(u32 time_delta) override;
     void MoveStep();

@@ -388,7 +388,7 @@ save made by a stranger is trusted no further than the original game trusts one.
 A save is one moment of the world. It is taken at the start of a frame, whole, and no frame passes between two of its
 parts: the online objects write themselves into their server objects, the scripts answer for `.scoc`, the objects of
 the simulation and its registries are written, and the extension's records are collected. What asks for a save out of
-the middle of a frame (`M_SAVE_GAME`) gets it at the start of the next one.
+the middle of a frame (the console, a script) gets it at the start of the next one.
 
 - **The objects** (`ALifeObjectSnapshot`) are written by all threads at once, each object by its own C++ class, while
   the Lua machine rests. An object whose `STATE_Write` or `can_save` a script really overrides, and one that is a

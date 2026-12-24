@@ -112,7 +112,7 @@ public:
     virtual void shedule_Update(u32 T);
     virtual void UpdateCL();
 
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    virtual void OnEvent(const GameEvent& event);
 
     // Render
     void renderable_RenderBody(u32 context_id, IRenderable* root);

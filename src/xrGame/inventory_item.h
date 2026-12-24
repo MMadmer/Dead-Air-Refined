@@ -93,7 +93,7 @@ public:
         return false;
     }
 
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    virtual void OnEvent(const GameEvent& event);
 
     virtual bool Useful() const; // !!! Переопределить. (см. в Inventory.cpp)
     virtual bool IsUsingCondition() const { return m_flags.test(FUsingCondition); }

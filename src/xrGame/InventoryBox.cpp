@@ -19,17 +19,16 @@ CInventoryBox::CInventoryBox() : m_inventory(*this)
 }
 
 CInventoryBox::~CInventoryBox() {}
-void CInventoryBox::OnEvent(NET_Packet& P, u16 type)
+void CInventoryBox::OnEvent(const GameEvent& event)
 {
-    inherited::OnEvent(P, type);
+    inherited::OnEvent(event);
 
-    switch (type)
+    switch (event.type)
     {
     case GE_TRADE_BUY:
     case GE_OWNERSHIP_TAKE:
     {
-        u16 id;
-        P.r_u16(id);
+        const u16 id = event.as<GameEvent::Object>().id;
         CGameObject* object = smart_cast<CGameObject*>(Level().Objects.net_Find(id));
         CInventoryItem* item = smart_cast<CInventoryItem*>(object);
         if (!item)
@@ -47,8 +46,7 @@ void CInventoryBox::OnEvent(NET_Packet& P, u16 type)
     case GE_TRADE_SELL:
     case GE_OWNERSHIP_REJECT:
     {
-        u16 id;
-        P.r_u16(id);
+        const auto& [id, just_before_destroy, position] = event.as<GameEvent::Release>();
         CGameObject* object = smart_cast<CGameObject*>(Level().Objects.net_Find(id));
         if (!object)
         {
@@ -56,8 +54,7 @@ void CInventoryBox::OnEvent(NET_Packet& P, u16 type)
             break;
         }
 
-        const bool just_before_destroy = !P.r_eof() && P.r_u8();
-        const bool dont_create_shell = (type == GE_TRADE_SELL) || just_before_destroy;
+        const bool dont_create_shell = (event.type == GE_TRADE_SELL) || just_before_destroy;
 
         if (!m_inventory.DropItem(object, just_before_destroy, dont_create_shell))
             object->H_SetParent(nullptr, dont_create_shell);
@@ -127,10 +124,5 @@ void CInventoryBox::set_closed(bool status, LPCSTR reason)
 
 void CInventoryBox::SE_update_status()
 {
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GE_INV_BOX_STATUS, ID());
-    P.w_u8((m_can_take) ? 1 : 0);
-    P.w_u8((m_closed) ? 1 : 0);
-    P.w_stringZ(tip_text());
-    CGameObject::u_EventSend(P);
+    Level().Post({ GE_INV_BOX_STATUS, ID(), GameEvent::BoxStatus{ m_can_take, m_closed, tip_text() } });
 }

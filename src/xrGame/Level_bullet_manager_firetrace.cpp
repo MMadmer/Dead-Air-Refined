@@ -516,12 +516,7 @@ void CBulletManager::ObjectHit(const SImpact& impact, IGameObject& object, const
     Fvector direction = impact.direction;
     SHit Hit = SHit(impact.power, direction, nullptr, u16(impact.element), point, impact.impulse,
         impact.shot.hit_type, impact.armor_piercing, impact.shot.aimed);
-    Hit.GenHeader(GE_HIT, object.ID());
     Hit.whoID = impact.shot.parent_id;
     Hit.weaponID = impact.shot.weapon_id;
-    Hit.BulletID = impact.shot.id;
-
-    NET_Packet np;
-    Hit.Write_Packet(np);
-    CGameObject::u_EventSend(np);
+    Level().Post(GameEvent::Hit(object.ID(), Hit));
 }
