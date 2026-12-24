@@ -1409,9 +1409,11 @@ struct BothHands
     void play(u8 hand, const MotionID& motion, bool mix)
     {
         hands.play(hand, motion, mix, 1.f, 0.f);
-        Skeleton& one = *whole[hand].instance;
-        for (u16 part = 0; part < one.partitions().count(); ++part)
-            play_hud_cycle("whole", one, part, motion, mix, 1.f);
+        for (const u8 one : {hud_hands::right, hud_hands::left})
+        {
+            for (u16 part = 0; (hand == one || hand == hud_hands::both) && part < whole[one]->partitions().count(); ++part)
+                play_hud_cycle("whole", *whole[one].instance, part, motion, mix, 1.f);
+        }
     }
     void go(int frames)
     {
@@ -1498,6 +1500,13 @@ TEST(animation, each_arm_follows_its_own_hand)
         test.play(hud_hands::right, cycles[1].second, true);
         test.go(4);
         check("one cycle after another on the right");
+        test.play(hud_hands::both, cycles[0].second, true);
+        test.go(4);
+        check("one cycle on both hands after theirs");
+        test.play(hud_hands::both, cycles[2].second, false);
+        check("one cycle on both hands");
+        test.go(12);
+        check("one cycle on both hands, on the way");
     }
 }
 

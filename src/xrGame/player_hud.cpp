@@ -983,13 +983,11 @@ Fmatrix player_hud::hand_place(u8 hand) const
 // A hand a scene plays on is not the items' to take.
 void player_hud::play_on_hands(u8 hand, const MotionID& motion, bool mix, float speed, float start)
 {
-    for (const u8 one : { hud_hands::left, hud_hands::right })
-    {
-        const bool asked = hand == hud_hands::both || hand == one;
-        const bool taken = m_scene_hand == hud_hands::both || m_scene_hand == one;
-        if (asked && !taken)
-            m_hands.play(one, motion, mix, speed, start);
-    }
+    if (m_scene_hand == hud_hands::both || m_scene_hand == hand)
+        return;
+    if (hand == hud_hands::both && m_scene_hand != hud_hands::none)
+        hand = m_scene_hand == hud_hands::left ? hud_hands::right : hud_hands::left;
+    m_hands.play(hand, motion, mix, speed, start);
 }
 
 player_hud_motion_container& player_hud::scene_motions(const shared_str& sect)

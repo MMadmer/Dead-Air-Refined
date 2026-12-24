@@ -217,28 +217,26 @@ void hud_hands::stand(const Fmatrix& right_place, const Fmatrix& left_place)
 
 Fmatrix hud_hands::bone_place(u8 hand, u16 bone) const
 {
-    Fmatrix in_hand, in_world;
-    if (hand == left)
-        m_left_motions->dcast_PKinematics()->Bone_GetAnimPos(in_hand, bone, u8(-1), false);
-    else
-        in_hand = m_model->dcast_PKinematics()->LL_GetTransform(bone);
-    in_world.mul(place(hand), in_hand);
+    Fmatrix in_world;
+    in_world.mul(place(hand), (hand == left ? m_left_motions : m_model)->dcast_PKinematics()->LL_GetTransform(bone));
     return in_world;
 }
 
 void hud_hands::play(u8 hand, const MotionID& motion, bool mix, float speed, float start)
 {
-    if (hand == left)
+    if (hand != right)
     {
         for (u16 part = 0; part < m_left_motions->partitions().count(); ++part)
             play_hud_cycle(m_name.c_str(), *m_left_motions, part, motion, mix, speed, start);
         if (m_left_part != BI_NONE)
             play_hud_cycle(m_name.c_str(), *m_model, m_left_part, motion, mix, speed, start);
-        return;
     }
-    for (u16 part = 0; part < m_model->partitions().count(); ++part)
-        if (part != m_left_part)
-            play_hud_cycle(m_name.c_str(), *m_model, part, motion, mix, speed, start);
+    if (hand != left)
+    {
+        for (u16 part = 0; part < m_model->partitions().count(); ++part)
+            if (part != m_left_part)
+                play_hud_cycle(m_name.c_str(), *m_model, part, motion, mix, speed, start);
+    }
 }
 
 void hud_hands::follow_right()
@@ -256,6 +254,7 @@ void hud_hands::follow_right()
     }
     // They are in it with all their weight at this very moment.
     m_model->dcast_PKinematics()->CalculateBones_Invalidate();
+    m_left_motions->dcast_PKinematics()->CalculateBones_Invalidate();
 }
 
 float hud_hands::cycle_start(u8 hand, const MotionID& motion, float speed) const
@@ -276,11 +275,12 @@ void hud_hands::pose()
 {
     advance();
     IKinematics& model = *m_model->dcast_PKinematics();
+    IKinematics& left_hand = *m_left_motions->dcast_PKinematics();
+    left_hand.CalculateBones(TRUE);
     bool moved = false;
     for (held_bone& held : m_held)
     {
-        Fmatrix stands;
-        m_left_motions->dcast_PKinematics()->Bone_GetAnimPos(stands, held.bone, u8(-1), false);
+        Fmatrix stands = left_hand.LL_GetTransform(held.bone);
         if (!m_one_space)
             stands.mulA_43(m_left_to_right);
         if (same_place(stands, held.place))

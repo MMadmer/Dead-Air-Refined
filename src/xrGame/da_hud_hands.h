@@ -37,7 +37,7 @@ BlendRef play_hud_cycle(pcstr name, IKinematicsAnimated& model, u16 part, const 
 // Each hand has motions and a space of its own. The right hand's are those of the model: the trunk, the right arm, the bone
 // a weapon hangs on. The left arm plays what the left hand plays, and its shoulder stands where the motions and the space of
 // the left hand have it. Those motions move the trunk as well, and it is not the trunk the model shows: so a second instance
-// of the model plays all of them and answers where they have a bone. It is never posed whole and never drawn.
+// of the model plays all of them and is posed with the first one, for where they have a bone. It is never drawn.
 class hud_hands
 {
 public:
@@ -53,10 +53,11 @@ public:
     // The spaces of the two hands in the world.
     void stand(const Fmatrix& right_place, const Fmatrix& left_place);
     const Fmatrix& place(u8 hand) const { return m_places[hand == left]; }
-    // Where the motions of a hand have a bone in the world; the right hand's are read off the pose.
+    // Where the motions of a hand had a bone in the world when the hands were last posed.
     [[nodiscard]]
     Fmatrix bone_place(u8 hand, u16 bone) const;
 
+    // On a hand, or on both.
     void play(u8 hand, const MotionID& motion, bool mix, float speed, float start);
     // The left hand goes along with what the right one plays, from the moment it is at.
     void follow_right();

@@ -525,8 +525,8 @@ items in the hands. Who needs a place earlier in the frame (a muzzle, the light 
 the same function, and the work is done then instead; it is done again only if something changed after that. Each hand has
 motions and a space of its own: the trunk, the right arm and the grip of a weapon are the right hand's, the left arm plays
 the left hand's motions, and its shoulder is held by a layer where the motions of the left hand have it. A second instance
-of the model plays those and answers for single bones; it is neither posed whole nor drawn. The shadow of the player and
-his body in the world are the model of the actor and follow its pose: the hands have no part in them.
+of the model plays those and is posed with the first one, for where they have a bone; it is never drawn. The shadow of the
+player and his body in the world are the model of the actor and follow its pose: the hands have no part in them.
 
 **A limb reaches for a place, whoever it belongs to** (`limbs`, `src/xrCore/Animation/Limbs.h`): two bones and a foot,
 solved in closed form, along whatever the body calls up. A creature stands by as many of them as its model names, on a
