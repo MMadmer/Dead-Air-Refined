@@ -51,17 +51,26 @@ function New-DeadAirCompatibilityArchive {
     # The release's compiled shaders (build_shader_pack.ps1). The engine takes from them what was made of the very shaders
     # beside them, so a pack of other shaders does no harm but to the first start, which compiles.
     $shaderPack = Get-ShaderPack -RepositoryRoot $RepositoryRoot
-    $current = (Test-Path -LiteralPath (Join-Path $shaderPack "r6\shaders.index")) -and
-        (Invoke-GrizzlyShaders -Mode check -RepositoryRoot $RepositoryRoot) -eq 0
-    if (-not $current) {
-        $what = "the compiled shaders in $shaderPack are not of these shaders (tools\package\build_shader_pack.ps1)"
-        if ($Release) {
-            throw $what
+    $wrong = if (-not (Test-Path -LiteralPath (Join-Path $shaderPack "shaders.index"))) {
+        "there are no compiled shaders in $shaderPack"
+    } else {
+        try {
+            if ((Invoke-GrizzlyShaders -Mode check -RepositoryRoot $RepositoryRoot) -ne 0) {
+                "the compiled shaders in $shaderPack are not of these shaders"
+            }
+        } catch {
+            "the compiled shaders in $shaderPack were not compared with these: $($_.Exception.Message)"
         }
-        Write-Warning "${what}: the first start compiles what is missing"
+    }
+    if ($wrong) {
+        if ($Release) {
+            throw "$wrong (tools\package\build_shader_pack.ps1)"
+        }
+        Write-Warning "$wrong (tools\package\build_shader_pack.ps1). The first start compiles what is missing."
     }
     if (Test-Path -LiteralPath $shaderPack) {
         $packTarget = Join-Path $compatibilityStageGameRoot "shaders_cache_pack"
+        New-Item -ItemType Directory -Path $packTarget | Out-Null
         Copy-Item -LiteralPath $shaderPack -Destination $packTarget -Recurse
         $packFiles = @(Get-ChildItem -LiteralPath $packTarget -Recurse -File)
         Write-Host ("shader pack: {0} files, {1:N1} MB" -f $packFiles.Count,
