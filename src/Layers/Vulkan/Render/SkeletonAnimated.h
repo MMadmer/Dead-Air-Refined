@@ -7,6 +7,8 @@
 
 #include "Include/xrRender/KinematicsAnimated.h"
 
+#include <span>
+
 namespace xray::render
 {
 //*** The visual itself ***************************************************************************
