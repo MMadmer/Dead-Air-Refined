@@ -11,7 +11,7 @@ u32 Collector::VPack(const Fvector& V, float eps)
             return u32(I - verts.begin());
 
     verts.emplace_back(V);
-    return verts.size() - 1;
+    return u32(verts.size() - 1);
 }
 
 void Collector::add_face_packed_D(const Fvector& v0, const Fvector& v1, const Fvector& v2, // vertices

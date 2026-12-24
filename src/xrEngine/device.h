@@ -206,8 +206,8 @@ public:
 
     // Mode control
     IC CTimer_paused* GetTimerGlobal() { return &TimerGlobal; }
-    u32 TimerAsync() { return TimerGlobal.GetElapsed_ms(); }
-    u32 TimerAsync_MMT() { return TimerMM.GetElapsed_ms() + Timer_MM_Delta; }
+    u32 TimerAsync() { return u32(TimerGlobal.GetElapsed_ms()); }
+    u32 TimerAsync_MMT() { return u32(TimerMM.GetElapsed_ms()) + Timer_MM_Delta; }
     // dwTimeContinual as it is now, between frames too (a loading screen drawn while a level loads)
     u32 TimeContinualNow() const;
 

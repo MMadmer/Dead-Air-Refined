@@ -36,8 +36,6 @@ void CResourceManager::OnDeviceCreate(IReader* F)
     if (!Device.b_is_Ready)
         return;
 
-    string256 name;
-
     // scripting
     LS_Load();
     IReader* fs = nullptr;

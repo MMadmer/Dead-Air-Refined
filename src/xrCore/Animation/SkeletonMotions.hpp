@@ -92,14 +92,14 @@ public:
 
     [[nodiscard]] u32 mem_usage() const
     {
-        u32 sz = sizeof(*this);
+        size_t sz = sizeof(*this);
         if (_keysR.size())
             sz += _keysR.size() * sizeof(CKeyQR) / _keysR.ref_count();
         if (_keysT8.size())
             sz += _keysT8.size() * sizeof(CKeyQT8) / _keysT8.ref_count();
         if (_keysT16.size())
             sz += _keysT16.size() * sizeof(CKeyQT16) / _keysT16.ref_count();
-        return sz;
+        return u32(sz);
     }
 };
 
@@ -180,7 +180,7 @@ public:
     CPartDef() : Name(nullptr){};
 
     [[nodiscard]]
-    u32 mem_usage() const { return sizeof(*this) + bones.size() * sizeof(u32) + sizeof(Name); }
+    u32 mem_usage() const { return u32(sizeof(*this) + bones.size() * sizeof(u32) + sizeof(Name)); }
 };
 class CPartition
 {

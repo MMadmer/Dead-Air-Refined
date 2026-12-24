@@ -65,7 +65,7 @@ int CObjectSpace::GetNearest(xr_vector<ISpatial*>& q_spatial, xr_vector<IGameObj
             q_nearest.push_back(O);
     }
 
-    return q_nearest.size();
+    return int(q_nearest.size());
 }
 
 //----------------------------------------------------------------------

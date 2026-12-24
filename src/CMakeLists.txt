@@ -23,3 +23,6 @@ include(XRay.Batches)
 foreach (_module IN ITEMS xrAICore xrCDB xrCore xrEngine xrGame xrMaterialSystem xrParticles xrPhysics xrRender xrScriptEngine xrSound xrUICore)
     xray_batches(${_module})
 endforeach()
+
+# Of every target of this folder, once all are there.
+include(XRay.Warnings)

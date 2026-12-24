@@ -67,7 +67,7 @@ IC void CAbstractGraph::remove_edge(const _vertex_id_type& vertex_id0, const _ve
 }
 
 TEMPLATE_SPECIALIZATION
-IC u32 CAbstractGraph::vertex_count() const { return (m_vertices.size()); }
+IC u32 CAbstractGraph::vertex_count() const { return u32(m_vertices.size()); }
 TEMPLATE_SPECIALIZATION
 IC u32 CAbstractGraph::edge_count() const { return (m_edge_count); }
 TEMPLATE_SPECIALIZATION
