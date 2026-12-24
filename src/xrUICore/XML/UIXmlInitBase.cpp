@@ -914,23 +914,27 @@ bool CUIXmlInitBase::InitAnimatedStatic(CUIXml& xml_doc, pcstr path, int index, 
     if (!InitStatic(xml_doc, path, index, pWnd, fatal))
         return false;
 
-    const float x = xml_doc.ReadAttribFlt(path, index, "x_offset", 0);
-    const float y = xml_doc.ReadAttribFlt(path, index, "y_offset", 0);
-    const u32 framesCount = static_cast<u32>(xml_doc.ReadAttribInt(path, index, "frames", 0));
-    const u32 animDuration = static_cast<u32>(xml_doc.ReadAttribInt(path, index, "duration", 0));
-    const u32 animCols = static_cast<u32>(xml_doc.ReadAttribInt(path, index, "columns", 0));
-    const float frameWidth = xml_doc.ReadAttribFlt(path, index, "frame_width", 0);
-    const float frameHeight = xml_doc.ReadAttribFlt(path, index, "frame_height", 0);
-    const bool cyclic = xml_doc.ReadAttribInt(path, index, "cyclic", 0);
-    const bool play = xml_doc.ReadAttribInt(path, index, "autoplay", 0);
+    bool play = xml_doc.ReadAttribInt(path, index, "autoplay", 0);
+    const bool asked = play;
+    const auto above_zero = [&](pcstr attribute) -> u32
+    {
+        if (const int value = xml_doc.ReadAttribInt(path, index, attribute, 0); value > 0)
+            return value;
+        if (asked)
+            Msg("! [ui] %s: [%s] of the animated picture <%s> has to be above zero, the picture stands still",
+                xml_doc.m_xml_file_name, attribute, path);
+        play = false;
+        return 1;
+    };
 
-    pWnd->SetFrameDimentions(frameWidth, frameHeight);
-    pWnd->SetFramesCount(framesCount);
-    pWnd->SetCyclic(cyclic);
-    pWnd->SetAnimCols(animCols);
-    pWnd->SetAnimationDuration(animDuration);
-    pWnd->SetOffset(x, y);
-    pWnd->SetAnimPos(0.0f);
+    CUIFrames frames;
+    frames.offset.set(xml_doc.ReadAttribFlt(path, index, "x_offset", 0), xml_doc.ReadAttribFlt(path, index, "y_offset", 0));
+    frames.size.set(xml_doc.ReadAttribFlt(path, index, "frame_width", 0), xml_doc.ReadAttribFlt(path, index, "frame_height", 0));
+    frames.count = above_zero("frames");
+    frames.columns = above_zero("columns");
+    frames.duration = above_zero("duration");
+    pWnd->SetFrames(frames);
+    pWnd->SetCyclic(xml_doc.ReadAttribInt(path, index, "cyclic", 0));
     if (play)
         pWnd->Play();
 
