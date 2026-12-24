@@ -845,7 +845,9 @@ the up of that frame, and no component y is read.
   has had nothing to hold on to for 0.2 s falls, and falls on its feet.
 - **Led from place to place** by its path it does not go by steps at all (`TryPosition`): the bodies in the way are asked,
   the level is the path's care, and its up is the path's. The place is refused, and it goes by the steps, while a blow
-  waits for its owner to ask about it and while a free body touches it.
+  waits for its owner to ask about it, while a free body touches it, and where the actor holds it off.
+- **The actor keeps his distance** to the others by their types (`KeepApart`), at the beginning of every step and at rest
+  too: whoever comes nearer moves him, and is moved himself by the share of his mass when he gives way to the actor.
 - **A change of its box** - crouching, standing up - is a question (`TryBox`): the new box is taken where it stands or a
   little aside, or not at all. Things that take a shape of their own for the first time ask in the same way
   (`IActivationShape.h`).

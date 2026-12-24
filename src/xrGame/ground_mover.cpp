@@ -122,6 +122,8 @@ Fvector CGroundMover::stand()
         push(0.f);
         m_control.GetPosition(place);
     }
+    else if (!m_control.PhysicsOnlyMode())
+        m_control.SetCharacterVelocity({}); // what it was led with
     take_collision_hit();
     return place;
 }

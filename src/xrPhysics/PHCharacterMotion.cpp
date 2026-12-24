@@ -43,8 +43,6 @@ void CPHCharacter::Tune()
     }
     if (m_clings || !Upright())
         Cling();
-    if (IsActor())
-        KeepApart();
 
     m_from = m_frame.position;
     m_ladder.PhTune(fixed_step);
@@ -80,7 +78,7 @@ void CPHCharacter::Arrive()
     }
     if (const Fvector way = Fvector().mul(velocity, fixed_step); by.similar(way, place_noise))
         by = way;
-    by.add(m_out);
+    by.add(m_out).add(std::exchange(m_aside, {}));
 
     if (m_contacts.rules.ghost)
         m_walker->stand(Fvector().add(m_frame.position, by), m_frame.up);

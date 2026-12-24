@@ -122,6 +122,7 @@ void CPHCharacter::Disable()
     m_support.turn = 0.f;
     ForgetContacts();
     m_met.clear();
+    m_aside = {};
     Show();
     Bodies().put_to_rest(m_presence);
 }
@@ -310,6 +311,8 @@ bool CPHCharacter::TryPosition(const Fvector& pos)
     const float seconds = ph_world->FrameSeconds();
     if (fis_zero(way.magnitude()) || fis_zero(seconds))
         return true;
+    if (HeldOff(way))
+        return false;
     const Fvector free = bodies.free_way({&m_presence, 1}, way);
     const bool all = free.similar(way, EPS_L);
     SetPosition(all ? pos : Fvector().add(from, free));

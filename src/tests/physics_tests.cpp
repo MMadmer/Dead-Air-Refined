@@ -1999,6 +1999,47 @@ TEST(physics, actor_meets_a_stalker)
     stage.value("actor_z", walker.position().z, 0.4f);
 }
 
+// The path leads him over the place of an actor who has come to rest: the distance is kept, and the actor gives way,
+// alone or by his share.
+TEST(physics, stalker_is_led_to_an_actor)
+{
+    for (const bool movable : {false, true})
+    {
+        const pcstr scene = movable ? "stalker_led_gives_way" : "stalker_led_goes_on";
+        Stage stage(scene, plain());
+        Walker walker(Walker::actor, vec(0.05f, 0.f, 0.f)), stalker(Walker::ai, vec(0.f, 0.f, -3.f), 1.7f);
+        stalker.character->SetActorMovable(movable);
+        stage.watch(walker);
+        stage.watch(stalker);
+        comes_to_rest(stage, walker, 5.f);
+        CHECK(!walker.character->IsEnabled(), "%s: the actor does not rest", scene);
+        float nearest = 10.f;
+        for (int i = 0; i < 180; ++i)
+        {
+            walker.ask({});
+            stalker.lead(vec(0.f, 0.f, 1.6f));
+            stage.frame();
+            nearest = _min(nearest, flat_distance(walker.position(), stalker.position()));
+        }
+        // The radius of the restrictor and that of his foot make 0.85 m.
+        CHECK(nearest > 0.78f, "%s: %.2f m from the actor", scene, nearest);
+        CHECK(walker.position().z > 0.5f, "%s: the actor is at %.2f", scene, walker.position().z);
+        stage.value("nearest", nearest, 0.03f);
+        stage.value("actor_z", walker.position().z, 0.3f);
+        stage.value("stalker_z", stalker.position().z, 0.3f);
+
+        // He stops, and both of them come to rest.
+        for (int i = 0; i < 180; ++i)
+        {
+            walker.ask({});
+            stalker.lead({});
+            stage.frame();
+        }
+        CHECK(!walker.character->IsEnabled() && !stalker.character->IsEnabled(), "%s: somebody goes on", scene);
+        CHECK(flat_distance(walker.position(), stalker.position()) > 0.8f, "%s", scene);
+    }
+}
+
 //
 // What holds on, and what is borne
 //
