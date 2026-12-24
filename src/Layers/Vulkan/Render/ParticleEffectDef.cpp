@@ -299,6 +299,7 @@ bool CPEDef::LoadActions2(const CInifile& ini)
         return refuse(why);
     }
 
+    m_loose_actions = {u32(bytes.size()), crc32(bytes.data(), u32(bytes.size()))};
     return m_Behaviour.program.load(std::as_bytes(std::span(bytes)), why) || refuse(why);
 }
 } // namespace xray::render

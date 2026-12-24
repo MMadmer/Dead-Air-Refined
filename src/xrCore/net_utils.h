@@ -41,6 +41,7 @@ class NET_Packet
     }
 
     bool m_overrun{};
+    bool m_tells{true};
 
     void overrun(pcstr action, u32 count);
     // The string at the reading position; the position goes past its end.
@@ -51,11 +52,13 @@ public:
     NET_Buffer B;
     u32 r_pos{};
 
-    void construct(const void* data, u32 size)
+    // `tells`: a reader that goes past the end is named in the log. Who asks r_good instead has no need of it.
+    void construct(const void* data, u32 size, bool tells = true)
     {
         B.count = 0;
         r_pos = 0;
         m_overrun = false;
+        m_tells = tells;
         if (size)
             w(data, size);
     }

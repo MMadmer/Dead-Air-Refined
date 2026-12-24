@@ -280,7 +280,7 @@ struct TargetColor : Action
 {
     Vector color;
     float alpha, scale;
-    float from, to; // of the particle's life; an old list ends before them
+    float from, to; // of the particle's life; an old list lacks them
 
     void run(Step& step) const;
 };

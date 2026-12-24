@@ -106,10 +106,10 @@ void CGameObject::cNameVisual_set(shared_str N)
     if (N.c_str() && NameVisual.c_str())
         if (N == NameVisual)
             return;
-    // replace model
+    // The old model goes after everybody was told of the new one: a physics shell and its bodies let go of its bones there.
+    IRenderVisual* old_v = std::exchange(renderable.visual, nullptr);
     if (N.c_str() && N[0])
     {
-        IRenderVisual* old_v = renderable.visual;
         NameVisual = N;
         renderable.visual = GEnv.Render->model_Create(N.c_str());
         IKinematics* old_k = old_v ? old_v->dcast_PKinematics() : nullptr;
@@ -119,14 +119,11 @@ void CGameObject::cNameVisual_set(shared_str N)
             new_k->SetUpdateCallback(old_k->GetUpdateCallback());
             new_k->SetUpdateCallbackParam(old_k->GetUpdateCallbackParam());
         }
-        GEnv.Render->model_Delete(old_v);
     }
     else
-    {
-        GEnv.Render->model_Delete(renderable.visual);
         NameVisual = nullptr;
-    }
     OnChangeVisual();
+    GEnv.Render->model_Delete(old_v);
 }
 
 // flagging

@@ -490,6 +490,17 @@ TEST(jobs_bench, beside_long_jobs)
 }
 
 // What it costs to give work away, without the work.
+TEST(jobs, more_than_the_background_holds_are_done_all_the_same)
+{
+    std::atomic<u32> done{};
+    TaskHandle last;
+    constexpr u32 COUNT = 100000;
+    for (u32 i = 0; i < COUNT; ++i)
+        last = TaskScheduler->AddJob(JobPriority::Normal, "one of many", After{last}, [&done] { ++done; });
+    TaskScheduler->Wait(last);
+    CHECK(done == COUNT, "%u", done.load());
+}
+
 TEST(jobs_bench, empty_work)
 {
     constexpr u32 COUNT = 200000;

@@ -498,16 +498,9 @@ void da_rt_passes_destroy()
 
 bool da_rt_pass_ready(RtEffect effect) { return effect < RtEffect::Count && g_rt_passes.ready[u32(effect)]; }
 
-void da_rt_sun_pass(CBackend& cmd_list)
+// False: this frame's mask was not made.
+static bool da_rt_trace_sun()
 {
-    UNUSED(cmd_list);
-    if (!da_rt_live(RtEffect::Shadows))
-        return;
-    // No sun pass this frame (render_sun's own test): nothing reads the traced shadow.
-    const light* sun_light = static_cast<light*>(RImplementation.Lights.sun._get());
-    if (!sun_light || !ps_r2_ls_flags.test(R2FLAG_SUN) || RImplementation.o.sunstatic ||
-        u_diffuse2s(sun_light->color.r, sun_light->color.g, sun_light->color.b) <= EPS)
-        return;
     DaRtTargets* rt = da_rt_targets();
     CRenderTarget& t = *RImplementation.Target;
     const DaRtTier& tier = da_rt_tier();
@@ -516,10 +509,9 @@ void da_rt_sun_pass(CBackend& cmd_list)
     const bool history = tier.sun_filter && rt->sun_frame + 1 == frame && !da_history_reset();
     const u32 cur = rt->sun_current, prev = cur ^ 1u;
 
-    CGpuTimerScope gpu(CGpuTimers::RtSun);
     DaRtSection section;
     if (!section)
-        return;
+        return false;
     da_rt_require_geometry(section);
     gvk::ShaderResourceView* depth = da_rt_srv(da_rt_depth(t));
     gvk::ShaderResourceView* position = da_rt_srv(t.rt_Position);
@@ -555,12 +547,11 @@ void da_rt_sun_pass(CBackend& cmd_list)
     if (!tier.sun_filter)
     {
         // Low: the hard shadow straight into the mask.
-        run(CGpuTimers::RtSunTrace, g_rt_passes.sun_direct, &sun, sizeof(sun), trace_in, 2, rt->sun->pUAView, true);
         rt->sun_frame = u32(-2);
-        return;
+        return run(CGpuTimers::RtSunTrace, g_rt_passes.sun_direct, &sun, sizeof(sun), trace_in, 2, rt->sun->pUAView, true);
     }
     if (!run(CGpuTimers::RtSunTrace, g_rt_passes.sun, &sun, sizeof(sun), trace_in, 3, rt->sun_raw->pUAView, true))
-        return;
+        return false;
 
     DaRtTemporalConstants temporal{};
     temporal.view = sun.view;
@@ -569,24 +560,40 @@ void da_rt_sun_pass(CBackend& cmd_list)
     temporal.temporal2.set(0.1f, 0.f, 0.25f, 0.5f);
     gvk::ShaderResourceView* temporal_in[4] = {da_rt_srv(rt->sun_raw), da_rt_srv(rt->sun_hist[prev]), da_rt_srv(t.rt_Velocity), depth};
     if (!run(CGpuTimers::RtSunTemporal, g_rt_passes.temporal, &temporal, sizeof(temporal), temporal_in, 4, rt->sun_hist[cur]->pUAView, false))
-        return;
+        return false;
 
     gvk::ShaderResourceView* guide = da_rt_guide(section, *rt);
     if (!guide)
-        return;
+        return false;
     DaRtAtrousConstants atrous{};
     atrous.view = sun.view;
     // Step, the disc's tangent (the penumbra per metre of occluder distance), plane tolerance, normals.
     atrous.atrous.set(1.f, tier.sun_disc, 0.01f, 16.f);
     gvk::ShaderResourceView* first_in[2] = {da_rt_srv(rt->sun_hist[cur]), guide};
     if (!run(CGpuTimers::RtSunFilter1, g_rt_passes.atrous_first, &atrous, sizeof(atrous), first_in, 2, rt->sun_raw->pUAView, false))
-        return;
+        return false;
     atrous.atrous.x = 2.f;
     gvk::ShaderResourceView* last_in[2] = {da_rt_srv(rt->sun_raw), guide};
     if (!run(CGpuTimers::RtSunFilter2, g_rt_passes.atrous_last, &atrous, sizeof(atrous), last_in, 2, rt->sun->pUAView, false))
-        return;
+        return false;
     rt->sun_frame = frame;
     rt->sun_current = prev;
+    return true;
+}
+
+void da_rt_sun_pass(CBackend& cmd_list)
+{
+    if (!da_rt_live(RtEffect::Shadows))
+        return;
+    // No sun pass this frame (render_sun's own test): nothing reads the traced shadow.
+    const light* sun_light = static_cast<light*>(RImplementation.Lights.sun._get());
+    if (!sun_light || !ps_r2_ls_flags.test(R2FLAG_SUN) || RImplementation.o.sunstatic ||
+        u_diffuse2s(sun_light->color.r, sun_light->color.g, sun_light->color.b) <= EPS)
+        return;
+    CGpuTimerScope gpu(CGpuTimers::RtSun);
+    // The sun's pass reads the mask whatever became of it: nothing is in shadow by it then.
+    if (!da_rt_trace_sun())
+        cmd_list.ClearRT(da_rt_targets()->sun, Fcolor{1.f, 1.f, 1.f, 1.f});
 }
 
 bool da_rt_ao_pass(CBackend& cmd_list)

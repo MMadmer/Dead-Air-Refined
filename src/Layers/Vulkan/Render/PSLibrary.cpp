@@ -259,9 +259,8 @@ void CPSLibrary::LoadLooseOverrides()
             if (ini.section_exist("actions"))
             {
                 ++with_actions;
-                const auto list = def->m_Behaviour.program.list();
-                action_bytes += list.size();
-                action_crc ^= crc32(list.data(), u32(list.size()));
+                action_bytes += def->m_loose_actions.bytes;
+                action_crc ^= def->m_loose_actions.crc;
             }
 
             const PS::PEDIt it = FindPEDIt(name.c_str());

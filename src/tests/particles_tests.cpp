@@ -281,14 +281,16 @@ TEST(particles, a_broken_list_is_refused_with_its_reason)
     refused(List().action(8).words, 16, "(type 8) is cut short");
 }
 
-// Lists of the first version end before the times of life the colour changes between.
+// Lists of the first version lack the times of life the colour changes between, wherever the action stands.
 TEST(particles, an_old_colour_changes_the_whole_life)
 {
-    const auto colours = [](std::initializer_list<float> times) {
+    const auto colours = [](std::initializer_list<float> times, bool goes_on = false) {
         List list;
         source(list, domains[4], domains[5]).action(23) << 1.f << 0.1f << 0.5f << 0.f << 4.f;
         for (const float time : times)
             list << time;
+        if (goes_on)
+            list.action(8) << 0.f << -9.8f << 0.f;
         Player player(list.words.data(), list.words.size() * sizeof(u32), 64, 0.f, 7);
         for (int i = 0; i < 20; ++i)
             player.step();
@@ -298,6 +300,9 @@ TEST(particles, an_old_colour_changes_the_whole_life)
     CHECK(colours({}) == colours({0.f, 1.f}));
     CHECK(colours({0.3f}) == colours({0.3f, 1.f}));
     CHECK(colours({}) != colours({0.3f, 1.f}));
+    CHECK(colours({}, true) == colours({0.f, 1.f}, true));
+    CHECK(colours({}, true) == colours({}));
+    CHECK(colours({0.3f, 1.f}, true) == colours({0.3f, 1.f}));
 }
 
 TEST(particles, an_effect_is_there_as_it_starts)

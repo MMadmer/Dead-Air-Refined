@@ -41,7 +41,7 @@ public:
 private:
     struct bone_parameters_base
     {
-        Fmatrix m_rotation;
+        Fmatrix m_rotation{Fidentity};
     }; // struct bone_parameters_base
 
     struct bone_parameters : bone_parameters_base

@@ -1679,6 +1679,7 @@ public:
     void TargetChanged(const View* target);
     // An image takes its share of a TransientHeap for an access. What the stages read of such images follows.
     void TakeMemory(Resource* resource, VkAccessFlags2 access);
+    bool ReadTooLate(const Resource* resource) const;
     // An image whose bytes another one holds: nothing of it can be read.
     bool Homeless(Resource* resource) const;
     // An image of a TransientHeap is used in a pass that the plan of its memory does not know of.

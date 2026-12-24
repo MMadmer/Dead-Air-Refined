@@ -72,6 +72,11 @@ public:
     shared_str m_DaFire;
     Fvector m_VelocityScale; // velocity scale
     Fvector m_APDefaultRotation; // align to path
+    // Of the [actions] of a loose file.
+    struct
+    {
+        u32 bytes, crc;
+    } m_loose_actions{};
     // The same of its sprites for the pass that makes them. CreateShader fills it in.
     ParticleQuadEffect m_Quads{};
 

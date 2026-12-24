@@ -491,9 +491,7 @@ bool Context::Homeless(Resource* r) const
     // (Who holds the memory at a list's place in the frame is known when the list is executed.)
     if (m_deferred || !r->heap || r->held)
         return false;
-    // One that held it earlier in this frame is read too late. A pass that did not run leaves its target bound where it is
-    // read, which is no fault.
-    if (!r->told && r->heldSince == m_device->frame.load(std::memory_order_relaxed))
+    if (!r->told && ReadTooLate(r))
     {
         r->told = true;
         Log("! [vulkan] '%s' is read after another target took the memory they share: it reads as zeros", r->censusName);
@@ -508,9 +506,16 @@ void Context::TellUnplanned(Resource* r) const
         framePassName ? framePassName : "between two frames");
 }
 
+// One that held its memory earlier in this frame is read after it lost it. A pass that did not run leaves its target bound
+// where it is read, which is no fault: who reads asks first whether the pass ran.
+bool Context::ReadTooLate(const Resource* r) const
+{
+    return r->heldSince == m_device->frame.load(std::memory_order_relaxed);
+}
+
 void Context::TakeMemory(Resource* r, VkAccessFlags2 access)
 {
-    if (!IsWriteAccess(access) && !r->told)
+    if (!IsWriteAccess(access) && !r->told && ReadTooLate(r))
     {
         r->told = true;
         Log("! [vulkan] '%s' is read while it does not hold the memory it shares: its contents are undefined",

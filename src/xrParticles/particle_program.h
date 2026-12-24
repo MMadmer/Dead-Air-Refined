@@ -25,7 +25,6 @@ class EffectProgram
     };
 
     xr_vector<std::byte> m_list;
-    size_t m_list_size{};
     xr_vector<Op> m_ops;
     u32 m_state_size{};
 
@@ -34,8 +33,6 @@ public:
     // game does not know; the actions before the fault are kept.
     bool load(std::span<const std::byte> list, string256& why);
 
-    // The list as it was read.
-    std::span<const std::byte> list() const { return {m_list.data(), m_list_size}; }
     u32 state_size() const { return m_state_size; }
 
     void start(std::byte* state) const;

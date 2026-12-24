@@ -86,9 +86,8 @@ void NET_Packet::w_seek(u32 pos, const void* p, u32 count)
 // reading
 void NET_Packet::overrun(pcstr action, u32 count)
 {
-    if (!m_overrun)
+    if (!std::exchange(m_overrun, true) && m_tells)
     {
-        m_overrun = true;
         Msg("! NET_Packet: %s of %u at %u leaves the packet of %u bytes", action, count, r_pos, B.count);
         xrDebug::LogStackTraceOnce("NET_Packet overflow");
     }

@@ -343,15 +343,12 @@ public:
         return u16(it - materials.begin());
     }
 
-    // Out-of-bounds read instead of a refusal: VERIFY is empty in release and
-    // materials[idx] on a bad index reads past the vector - a GARBAGE pointer whose
-    // fields get used immediately. The index comes from data and physics (a corpse can
-    // легально carry one out of range). Null instead of garbage makes the failure
-    // deterministic, and the message names the index. Callers that skip the check are
-    // few and each carries its own guard now.
+    // Null for the index of no material (who stands on nothing has it) and, named in the log, for one past the library:
+    // it comes from data and from physics.
     [[nodiscard]] SGameMtl* GetMaterialByIdx(u16 idx) const
     {
-        VERIFY(idx < materials.size());
+        if (idx == GAMEMTL_NONE_IDX)
+            return nullptr;
         if (idx >= materials.size())
         {
             static u32 hits = 0;

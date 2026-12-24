@@ -271,15 +271,23 @@ struct TaskManager::Background
                 ++open->helping;
                 return { nullptr, open, priority };
             }
-            for (xr_deque<TaskHandle>& queue = queues[level]; !queue.empty();)
-            {
-                const TaskHandle first = queue.front();
-                queue.pop_front();
-                if (Task& task = at(first.slot - first_slot); task.Claim(first))
-                    return { &task, nullptr, priority };
-            }
+            if (Task* task = take(priority))
+                return { task, nullptr, priority };
         }
         return {};
+    }
+
+    // The lock is held. The first job of a priority that nobody has begun.
+    Task* take(const JobPriority priority) noexcept
+    {
+        for (xr_deque<TaskHandle>& queue = queues[size_t(priority)]; !queue.empty();)
+        {
+            const TaskHandle first = queue.front();
+            queue.pop_front();
+            if (Task& task = at(first.slot - first_slot); task.Claim(first))
+                return &task;
+        }
+        return nullptr;
     }
 };
 
@@ -428,10 +436,22 @@ TaskManager::Task& TaskManager::TakeSlot()
 TaskManager::Task& TaskManager::TakeJobSlot()
 {
     Background& background = *m_background;
-    std::lock_guard lock(background.lock);
+    std::unique_lock lock(background.lock);
+    while (background.free.empty() && background.made == Background::MOST_BLOCKS)
+    {
+        // There are as many as there can be: who adds one does one.
+        Task* first = nullptr;
+        for (size_t level = 0; level < JOB_PRIORITIES && !first; ++level)
+            first = background.take(JobPriority(level));
+        lock.unlock();
+        if (first)
+            RunTask(*first);
+        else
+            Platform::yield();
+        lock.lock();
+    }
     if (background.free.empty())
     {
-        R_ASSERT2(background.made < Background::MOST_BLOCKS, "The background has more jobs than it can hold");
         Task* const block = new Task[Background::BLOCK];
         const u32 first = background.first_slot + background.made * Background::BLOCK;
         for (u32 i = Background::BLOCK; i--;)

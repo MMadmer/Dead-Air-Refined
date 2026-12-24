@@ -73,7 +73,8 @@ CSE_Abstract* ServerEntityLoading::make(const Kind& kind)
 
 ServerEntityLoading::Fit ServerEntityLoading::read(const Record& record, NET_Packet& packet)
 {
-    packet.construct(record.spawn.data(), u32(record.spawn.size()));
+    // The points of the game's own spawn file end before the fields that came after they were written: zeros, as ever.
+    packet.construct(record.spawn.data(), u32(record.spawn.size()), false);
     if (record.native)
         record.entity->spawn_read_native(packet);
     else
@@ -83,7 +84,7 @@ ServerEntityLoading::Fit ServerEntityLoading::read(const Record& record, NET_Pac
     bool update_fits = is_packet_of(record.update, M_UPDATE);
     if (update_fits)
     {
-        packet.construct(record.update.data(), u32(record.update.size()));
+        packet.construct(record.update.data(), u32(record.update.size()), false);
         u16 id;
         packet.r_begin(id);
         record.entity->UPDATE_Read(packet);
@@ -130,7 +131,7 @@ CSE_Abstract* ServerEntityLoading::make_from_spawn_data(const u32 index)
     CSE_Abstract* entity = make(m_kinds[record.kind]);
     if (entity)
     {
-        m_packet.construct(record.spawn.data(), u32(record.spawn.size()));
+        m_packet.construct(record.spawn.data(), u32(record.spawn.size()), false);
         entity->Spawn_Read(m_packet);
     }
     return entity;

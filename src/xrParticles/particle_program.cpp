@@ -93,12 +93,30 @@ constexpr ActionKind action_kinds[] = {
 };
 constexpr u32 target_color = 23;
 static_assert(std::size(action_kinds) == 32 && action_kinds[target_color].record_size == sizeof(TargetColor));
+
+// Whether an action begins here: its type stands before its record and once more in it, behind the flags.
+bool action_begins(std::span<const std::byte> bytes)
+{
+    u32 words[3];
+    if (bytes.size() < sizeof(words))
+        return false;
+    std::memcpy(words, bytes.data(), sizeof(words));
+    return words[0] == words[2] && words[0] < std::size(action_kinds) && action_kinds[words[0]].record_size;
+}
+
+// How many of its two times of life an old colour lacks, by the bytes behind the rest of it: the list ends there, or the next
+// action begins. Read as the times, that action's head put all the rest of the list eight bytes off its place.
+u32 lacking_times(std::span<const std::byte> behind, bool last)
+{
+    if (behind.size() < 2 * sizeof(float))
+        return behind.size() % sizeof(float) ? 0 : 2 - u32(behind.size() / sizeof(float));
+    return !last && !action_begins(behind.subspan(2 * sizeof(float))) && action_begins(behind) ? 2 : 0;
+}
 } // namespace
 
 bool EffectProgram::load(std::span<const std::byte> list, string256& why)
 {
     m_list.assign(list.begin(), list.end());
-    m_list_size = list.size();
     m_ops.clear();
     m_state_size = 0;
     if (list.empty())
@@ -113,7 +131,7 @@ bool EffectProgram::load(std::span<const std::byte> list, string256& why)
     size_t at = sizeof(u32);
     for (u32 k = 0; k < count; ++k)
     {
-        if (list.size() - at < sizeof(u32))
+        if (m_list.size() - at < sizeof(u32))
         {
             xr_sprintf(why, "ends before action %u of %u", k + 1, count);
             return false;
@@ -127,27 +145,22 @@ bool EffectProgram::load(std::span<const std::byte> list, string256& why)
         }
 
         const ActionKind& kind = action_kinds[type];
-        const size_t left = list.size() - at;
-        size_t whole = kind.record_size;
-        if (type == target_color)
+        constexpr size_t times = offsetof(TargetColor, from);
+        if (type == target_color && m_list.size() - at >= times)
         {
-            // An old list ends before the two times of life, or between them.
-            whole -= 2 * sizeof(float);
-            for (u32 time = 0; time < 2 && left > whole; ++time)
-                whole += sizeof(float);
+            const auto behind = m_list.begin() + at + times;
+            if (const u32 lacking = lacking_times({behind, m_list.end()}, k + 1 == count))
+            {
+                constexpr float whole_life[]{0.f, 1.f};
+                const auto lacks = std::as_bytes(std::span(whole_life)).last(lacking * sizeof(float));
+                m_list.insert(behind + (2 - lacking) * sizeof(float), lacks.begin(), lacks.end());
+            }
         }
+        const size_t left = m_list.size() - at, whole = kind.record_size;
         if (left < whole)
         {
             xr_sprintf(why, "action %u of %u (type %u) is cut short: %zu of its %zu bytes", k + 1, count, type, left, whole);
             return false;
-        }
-        if (whole < kind.record_size)
-        {
-            m_list.resize(at + kind.record_size);
-            TargetColor& action = as<TargetColor>(m_list.data() + at);
-            if (whole <= offsetof(TargetColor, from))
-                action.from = 0.f;
-            action.to = 1.f;
         }
 
         const u32 flags = as<Action>(m_list.data() + at).flags;
