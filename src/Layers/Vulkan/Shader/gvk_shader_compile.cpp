@@ -8,10 +8,8 @@
 // The arguments (CompileArguments) shift each register class far apart, so a register named in the source is told from
 // one DXC picked; spirv::AssignRegisters then gives every resource of space 0 the binding class base plus the register
 // the Direct3D compiler would give it (DXC's own choice for a resource without a register follows no class).
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
 #include <windows.h>
+#include <ole2.h>
 
 #include <dxcapi.h>
 

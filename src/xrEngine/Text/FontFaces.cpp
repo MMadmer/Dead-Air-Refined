@@ -42,7 +42,7 @@ class LetterBaker
 
     void Run()
     {
-        Threading::SetCurrentThreadPriorityLevel(Threading::priority_level::below_normal);
+        Platform::set_thread_priority(Platform::ThreadPriority::below_normal);
         std::unique_lock lock(m_lock);
         while (true)
         {

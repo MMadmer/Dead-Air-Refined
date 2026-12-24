@@ -19,15 +19,18 @@
 #include "xrAssets/Lane.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 
+#include <SDL3/SDL_events.h>
+
 IGame_Persistent* g_pGamePersistent = nullptr;
 
 namespace
 {
-// When the player asked for a level, and how long the menu took to close: the loading screen's first frame says it.
+// When the player asked for a level, and how long the menu took to close: the loading screen's first frame and the
+// level's say it.
 struct
 {
     u32 at, menu;
-    bool armed;
+    bool screen_awaited, level_awaited;
 } g_load_asked{};
 } // namespace
 
@@ -131,10 +134,27 @@ void IGame_Persistent::Level_Set(u32 id)
 {
     if (id >= Levels.size())
         return;
-    // The loaders look for their files in the level's folder too.
-    const Assets::Lane::Pause pause(Assets::lane());
-    FS.get_path("$level$")->_set(Levels[id].folder);
+    if (FS_Path* path = FS.get_path("$level$"); !path->m_Add || xr_stricmp(path->m_Add, Levels[id].folder))
+    {
+        R_ASSERT3(!m_loading.reached(LEVEL_KNOWN), "The level is another one than the one whose files are being loaded", Levels[id].folder);
+        // The loaders look for their files in the level's folder too.
+        const Assets::Lane::Pause pause(Assets::lane());
+        path->_set(Levels[id].folder);
+    }
     Level_Current = id;
+    m_loading.reach(LEVEL_KNOWN);
+}
+
+shared_str IGame_Persistent::Level_Name() const
+{
+    pcstr folder = FS.get_path("$level$")->m_Add;
+    if (!folder)
+        return {};
+    string_path name;
+    xr_strcpy(name, folder);
+    if (const size_t length = xr_strlen(name); length && name[length - 1] == _DELIMITER)
+        name[length - 1] = 0;
+    return name;
 }
 
 int IGame_Persistent::Level_ID(pcstr name, pcstr ver, bool bSet)
@@ -173,11 +193,11 @@ int IGame_Persistent::Level_ID(pcstr name, pcstr ver, bool bSet)
         }
     }
 
+    if (arch_res)
+        OnAssetsChanged();
+
     if (bSet && result != -1)
         Level_Set(result);
-
-    if (arch_res)
-        g_pGamePersistent->OnAssetsChanged();
     return result;
 }
 
@@ -193,7 +213,7 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
         Console->Execute("main_menu off");
         Console->Hide();
         g_load_asked.menu = da_media_time() - g_load_asked.at;
-        g_load_asked.armed = true;
+        g_load_asked.screen_awaited = g_load_asked.level_awaited = true;
         // The screen is up before the first step: the level's object alone (the hands, their motions) takes seconds.
         LoadBegin();
         LoadShow();
@@ -215,6 +235,8 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
         if (pInput != nullptr == Engine.Event.Peek("KERNEL:quit"))
             pInput->GrabInput(false);
 
+        // What still loads beside the main line reads the level and the game.
+        m_loading.drop();
         if (g_pGameLevel)
         {
             const bool show = Console->bVisible;
@@ -317,6 +339,41 @@ struct LoadFrames
 } load_frames;
 } // namespace
 
+xray::load::Graph& IGame_Persistent::LoadPlan()
+{
+    m_loading.begin({[this](pcstr title) { LoadTitle(title); },
+        [this]
+        {
+            // A window whose messages nobody takes for seconds is taken for a dead one. They wait in the queue for the
+            // program's loop.
+            SDL_PumpEvents();
+            LoadPump();
+        }});
+    m_loading.add({.name = LEVEL_KNOWN, .lane = xray::load::Lane::Mark});
+    return m_loading;
+}
+
+void IGame_Persistent::LoadStart()
+{
+    const xr_string refusal = m_loading.start();
+    R_ASSERT3(refusal.empty(), "The level cannot be loaded", refusal.c_str());
+}
+
+void IGame_Persistent::LoadAdvance()
+{
+    m_loading.advance();
+    if (m_loading.active())
+        return;
+    for (const xr_string& line : m_loading.report())
+        Msg("%s", line.c_str());
+}
+
+void IGame_Persistent::LoadRun()
+{
+    while (m_loading.active())
+        LoadAdvance();
+}
+
 void IGame_Persistent::LoadBegin()
 {
     ll_dwReference++;
@@ -325,7 +382,6 @@ void IGame_Persistent::LoadBegin()
         loaded = false;
         phase_timer.Start();
         load_stage = 0;
-        m_load_thread = std::this_thread::get_id();
     }
 }
 
@@ -441,53 +497,31 @@ void IGame_Persistent::LoadDraw() const
     load_draw_internal();
 
     Device.RenderEnd();
-    if (g_load_asked.armed)
-    {
+    if (std::exchange(g_load_asked.screen_awaited, false))
         Msg("* [loading] the screen's first frame %u ms after the level was asked for (the menu closed in %u ms)",
             da_media_time() - g_load_asked.at, g_load_asked.menu);
-        g_load_asked = {};
-    }
 }
 
+void IGame_Persistent::LoadShown()
+{
+    if (std::exchange(g_load_asked.level_awaited, false))
+        Msg("* [loading] the level is in the picture %.2f s after it was asked for", (da_media_time() - g_load_asked.at) / 1000.f);
+}
+
+// Between the steps of the loading and while its main line waits: what moves on the loading screen (a video, a GIF, a
+// shader, the bar) keeps moving where the screen has no presenter of its own.
 void IGame_Persistent::LoadPump() const
 {
     // A frame of the loading screen takes its share of the loading: at most a tenth, at most 30 a second.
-    static bool inside = false;
     static u32 cost = 0;
-    if (inside || loaded || !ll_dwReference || load_screen_renderer.IsActive() || !m_pLoadingScreen->IsShown() || da_loading_presenter_shown() ||
-        std::this_thread::get_id() != m_load_thread || da_media_time() - m_load_drawn < std::max(33u, 9 * cost))
+    if (loaded || !ll_dwReference || load_screen_renderer.IsActive() || !m_pLoadingScreen->IsShown() || da_loading_presenter_shown() ||
+        da_media_time() - m_load_drawn < std::max(33u, 9 * cost))
         return;
-    inside = true;
     const u32 began = da_media_time();
     LoadDraw();
     cost = da_media_time() - began;
     ++m_load_pumps;
     m_load_pump_ms += cost;
-    inside = false;
-}
-
-void IGame_Persistent::LoadInBackground(const std::function<void()>& work) const
-{
-    if (loaded || !ll_dwReference || load_screen_renderer.IsActive() || std::this_thread::get_id() != m_load_thread)
-    {
-        work();
-        return;
-    }
-    // The loading screen's own presenter draws it meanwhile; without it, a worker does the step and this
-    // thread draws the screen.
-    if (da_loading_presenter_shown())
-    {
-        work();
-        return;
-    }
-    // (A task of the scheduler's: a parallel_for inside it spreads over the workers.)
-    Task& task = TaskScheduler->AddTask([&work] { work(); });
-    while (!task.IsFinished())
-    {
-        LoadPump();
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-    TaskScheduler->Wait(task);
 }
 
 void IGame_Persistent::load_draw_internal() const

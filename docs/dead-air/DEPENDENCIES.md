@@ -90,7 +90,13 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 | libogg | 1.3.6 (`06a5e026`) | Rebuilt with embedded debug information and the dynamic MSVC runtime. |
 | libvorbis | 1.3.7 (`e3c9861f`) | Rebuilt with embedded debug information and the dynamic MSVC runtime. |
 | libtheora | `28fd5ec7` | Pinned upstream revision, rebuilt with the dynamic MSVC runtime. |
-| LZO | 2.10 | Packaged compatibility build using the dynamic MSVC runtime. |
+| LZO | 2.10 | Packaged compatibility build using the dynamic MSVC runtime. On Linux the system's `liblzo2`, with the headers of `sdk`. |
+
+What the `linux-x64` preset takes from the distribution: Clang 21, CMake, Ninja, `liblzo2` and the development files of
+`libcurl` and OpenSSL 3 (`xrNet` below). Everything else is built from the
+same pinned sources as on Windows (`cmake/XRay.Dependencies.cmake`; what differs by the system is in
+`XRay.Dependencies.Windows.cmake` and `XRay.Dependencies.Linux.cmake`). The preset looks for libraries in the
+distribution alone, not beside the programs of `PATH`: under WSL those are the ones of Windows.
 
 ## Compatibility-pinned components
 
@@ -110,7 +116,7 @@ OpenAL Soft.
 Added for 1.5.0 (DLSS, FSR and frame generation, see `VULKAN_RENDERER.md`, sections 5 and 7). All three are plain
 vendor drops under `Externals/`, not submodules; each folder's `README.md` records the source URL,
 the SHA-256 of every file and how to update it. The CMake targets live in
-`cmake/XRay.Dependencies.cmake`, and `xray_stage_windows_runtime` copies the runtime DLLs next to
+`cmake/XRay.Dependencies.Windows.cmake`, and `xray_stage_windows_runtime` copies the runtime DLLs next to
 `xrEngine.exe`; every one of them is listed in `packaging/dead-air-x64/installer/runtime-files.txt`,
 so the installer ships them and the uninstaller removes them.
 
@@ -131,7 +137,7 @@ CMake targets: `NVIDIA::Streamline` (headers, `sl.interposer.lib` delay-loaded),
 `libxess.dll` is loaded by its absolute path at runtime).
 
 The licence texts of these libraries travel with the game: CMake joins them into `ThirdPartyLicenses.txt`, which
-ships beside the executable. A library added here is added to that list (`cmake/XRay.Dependencies.cmake`).
+ships beside the executable. A library added here is added to that list (`cmake/XRay.Dependencies.Windows.cmake`).
 
 Obligations that come with the NVIDIA binaries (`nvngx_dlss.license.txt`, `reflex.license.txt`):
 

@@ -67,6 +67,38 @@ own table to it.
 - The log says for every service how long it took and when it was up, and the same for the parts of the long ones
   (`src/xrEngine/Start/StartupProfile.h`).
 
+### Loading a level
+
+A level is loaded by a table of steps (`src/xrEngine/Load/LoadGraph.h`), filled anew for every level: a step names what it
+needs, and that is the only order there is besides the main line's own. `CLevel::net_Start` writes the game's table,
+`IGame_Level::PlanWorld` the part every world has (the collision, the level's files, the renderer's steps through
+`IRender::level_Load`, the weather), and the world under the main menu (`CMenuWorld`) uses that part without a game.
+
+| Lane | What it holds |
+|---|---|
+| Main | what belongs to the thread of the frame: the scripts, the server, the game's objects, shaders, visuals. One step after another in the order of the table |
+| Beside | a job, as soon as what it needs is done: the collision, the geometry's buffers, the occluders, the plants' kinds and models, the trees' collision, the water, the openness and the snow of the level |
+| Mark | something a step brings about on its way. There is one: the level is known (`IGame_Persistent::LEVEL_KNOWN`) as soon as the player's server object is there, in the middle of reading a save, and the level's files are read beside the rest of it |
+
+- A step beside the main line reads files and does arithmetic. It makes no shader, runs no script and never waits for the main
+  line; what it writes is read by nobody before a step that names it among its needs.
+- A new part of the loading goes beside the main line unless it needs the thread of the frame, and needs what it really uses. A
+  need that is no step and needs that go round in a circle end the loading with the names; `src/tests/load_tests.cpp` holds the
+  graph to all of this.
+- The loading screen belongs to the main line. A step has the stage the player reads (`title`), shown when the line comes to
+  it, so the stages and the bar go the same way whatever runs beside them. While the line waits, the screen is drawn and
+  the window's messages are taken. After a step with a `rest` the program goes once round its loop.
+- A step that fails says so with `give_up`: what has not begun is passed over, and the last step, which comes after everything
+  that runs beside the line too, takes the level down. Whoever leaves a loading half way (a disconnect, the end of the program)
+  calls `drop` first: it waits for what is under way. `IRender::level_Unload` takes down whatever part of a level there is.
+- Models of the objects that will stand round the player are announced to the loaders (ASSETS.md) once the level's shaders are
+  there, and wait for the first updates of the level.
+
+The log says what a loading took: `[loading] done in S s` with the sums of both lanes, a line for every step of ten milliseconds and
+more (from when to when, how long, how long the main line waited for its needs), `[loading] what it waited for` - the chain
+of steps that made the loading as long as it was: only a shorter one of those makes it shorter -, and `[loading] the level is in the
+picture S s after it was asked for`.
+
 ## 3. The frame
 
 The phases of a frame, in order. A system is a line of a table: its name, its phase, the data it reads and writes and,
@@ -318,17 +350,31 @@ is made of").
 
 ## 8. Portability
 
-What the operating system does is asked of `src/xrCore/Platform` (threads and their priorities, waits on addresses,
-mapped files, atomic renames, the clipboard, processes, the crash filter, the user's folders, code pages) and of SDL
-(windows, input, display modes). A Windows header, type or macro stays inside a `.cpp` of that layer, of the renderer's
-swapchain, or of a service that has no other form (Media Foundation, the installer). The rules for everything else:
+What the operating system does is asked of `src/xrCore/Platform` (threads and their priorities, the processor's
+topology, signals and waits on addresses, pages of memory, files and mapped files, atomic renames, processes, faults and
+the stacks of threads, the user's folders and clock, libraries loaded by name) and of SDL (windows, input, display modes,
+the clipboard). The headers of the layer are one for both systems; `Platform/Windows` and `Platform/Linux` each implement all
+of them, and CMake takes the folder of the system it builds for. A Windows header, type or macro stays inside a `.cpp` of
+that layer, of the renderer's swapchain, or of a service that has no other form (Media Foundation, the installer).
+`Common.hpp` and `xrCore.h` bring none: a module that still speaks to Windows itself (the engine, the renderer, the
+services, the program) includes `xrCore/Platform/Windows/Headers.h` in its own precompiled header.
+
+The preset `linux-x64` builds with Clang what is portable today - `xrCore`, `xrNet`, `xrMaterialSystem`, `xrCDB`,
+`xrVoxel` and the manifests of `xrContentSync` - and the suites of `GrizzlyTests` that need no more than those. They pass there against
+the same goldens as on Windows. A change of these modules is not finished while that build or a suite of it fails:
+
+    cmake --preset linux-x64 && cmake --build --preset linux-x64-dev
+
+What a compiler is told is in the file of that compiler (`cmake/XRay.Compiler.MSVC.cmake`, `XRay.Compiler.Clang.cmake`),
+where a library comes from on a system in the file of that system (`XRay.Dependencies.Windows.cmake`,
+`XRay.Dependencies.Linux.cmake`). The rules for everything else:
 
 - **Paths** are written with one case and compared without case, because old content mixes both; the virtual file system
   resolves a name to the real one through its index. New code joins with `/` or the `Path` helpers and never compares a
   path by bytes. An `#include`, of C++ or HLSL, is written with `/` and in the case of the file on the disk.
 - **Text** the game reads (scripts, configs, string tables) is Windows-1251 and stays so: it is converted by the engine's
-  own table, never by the system's locale. File names and everything the engine writes for itself are UTF-8 inside and
-  become the system's form in the platform layer.
+  own table (`Text/CodePage.h`), never by the system's locale. File names and everything the engine writes for itself are
+  UTF-8 inside and become the system's form in the platform layer.
 - **Types and macros**: sizes are spelled (`u32`, `s64`), never `long`; no `DWORD`, `HANDLE`, `TCHAR`, `__try`,
   `__forceinline` or `_alloca` outside the platform layer and `src/Common/Compiler.inl`, whose names stand for them.
   Code is standard C++23 that Clang compiles too.
@@ -337,4 +383,6 @@ swapchain, or of a service that has no other form (Media Foundation, the install
   alone: WinHTTP and CNG on Windows, libcurl and OpenSSL elsewhere, behind `Transport.h` and `Crypto.h`.
 - **Shaders** are HLSL compiled by DXC to SPIR-V, which is the same on both; nothing in them or in their build depends on
   a slash, a case or a drive.
+- **Order**: two arguments of one call that both change something - two draws of one random sequence - are written as two
+  statements. The compilers evaluate arguments in different orders.
 - **What crosses to the disk** - saves, caches, archives - is little-endian with fixed sizes and no `wchar_t`.

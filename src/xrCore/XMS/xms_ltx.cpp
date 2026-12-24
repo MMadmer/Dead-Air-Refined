@@ -9,9 +9,9 @@
 #include "xms_items.h"
 #include "xms_tables.h"
 #include "xrCommon/xr_unordered_map.h"
+#include "xrCore/DiskFiles.h"
 #include "xrCore/xr_ini.h"
 
-#include <io.h>
 
 namespace XMS
 {
@@ -216,35 +216,11 @@ void apply_list_op(CInifile& ini, pcstr section, pcstr key, pcstr value, bool ad
     ini.xms_set_line(section, key, joined.c_str(), nullptr, layer);
 }
 
-bool read_text(pcstr path, xr_string& out)
-{
-    FILE* f = fopen(path, "rb");
-    if (!f)
-        return false;
-    fseek(f, 0, SEEK_END);
-    const long len = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    out.resize(size_t(std::max(0l, len)));
-    const size_t got = len > 0 ? fread(out.data(), 1, size_t(len), f) : 0;
-    fclose(f);
-    out.resize(got);
-    return true;
-}
-
 void enumerate_files(pcstr dir, pcstr mask, xr_vector<xr_string>& out)
 {
-    string_path pattern;
-    strconcat(pattern, dir, mask);
-    _finddata_t entry;
-    const intptr_t handle = _findfirst(pattern, &entry);
-    if (handle == -1)
-        return;
-    do
-    {
-        if (!(entry.attrib & _A_SUBDIR))
-            out.emplace_back(xr_string(dir) + entry.name);
-    } while (_findnext(handle, &entry) == 0);
-    _findclose(handle);
+    for (const Platform::FolderEntry& entry : Platform::folder_entries(DiskName(dir)))
+        if (!entry.folder && MatchesMask(mask, entry.name.c_str()))
+            out.emplace_back(xr_string(dir) + entry.name.c_str());
     std::sort(out.begin(), out.end(), PathOrderLess); // the one order of a module's files
 }
 
@@ -541,7 +517,7 @@ void ApplyConfigStage(CInifile* ini)
             for (const xr_string& file : files)
             {
                 xr_string text;
-                if (!read_text(file.c_str(), text) || text.empty())
+                if (ReadDiskFile(file.c_str(), text) != DiskRead::Done || text.empty())
                     continue;
                 ++stats.files;
                 xr_vector<LtxDirective> list;
