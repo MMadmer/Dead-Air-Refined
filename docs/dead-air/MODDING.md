@@ -2230,6 +2230,37 @@ An emitter with a mistake is left out, and the log names it. A phase shorter tha
   are let go of and begun again when the player comes back.
 - **A disabled anomaly holds nobody**: whoever is inside is let go of, and enters it anew once it is enabled.
 
+## Artefacts and detectors: what their sections say
+
+Every key below may be left out; without it the thing lacks what the key gives. (The inventory's pictures of an artefact's properties still read `*_restore_speed` and
+`hit_absorbation_sect`.)
+
+| Key of an artefact | What it is |
+|---|---|
+| `af_rank` | the detectors of this rank and above find it: 1 the simple one, 2 the advanced, 3 the elite and the scientific |
+| `particles` | shown all the time it lies on the ground |
+| `lights_enabled`, `trail_light_color`, `trail_light_range`, `idle_light_shadow` | its glow: `r,g,b` from 0 to 1, metres, whether things cast shadows in it |
+| `can_be_controlled` | `true`: it can keep out of sight and be led along a path by scripts. With an `af_rank` it hides by itself, 5 s after a detector showed it |
+| `det_show_particles`, `particles_bone`, `det_show_snd` | what is seen and heard when such one comes out; now and then the particles alone give it away to a player further than 40 m |
+| `artefact_activation_seq` | the section with its way to an anomaly: `starting`, `flying`, `idle_before_spawning`, `spawning`, each `seconds, "sound", r, g, b, light range, "particles", motion` |
+
+What it becomes is a line of `[artefact_spawn_zones]`: `<artefact> = <anomaly>, radius, power`; an artefact without a line
+is not activated.
+
+| Key of a detector | What it is |
+|---|---|
+| `af_radius` | how far it finds artefacts, metres |
+| `af_vis_radius` | an artefact that hides comes out nearer than this, metres |
+| `af_class_1`, `af_freq_1`, `af_sound_1_` and so on | a section of artefacts it answers for, the seconds between two signals at the artefact and at the end of the reach, the sound |
+| `zone_class_1`, `zone_freq_1`, `zone_sound_1_` and so on | the same for anomalies: the scientific detector, and the section `all_zone_detector` for the clicks of the interface |
+| `light_enabled` | it is a lamp too; the `light_*` keys that describe it are needed then |
+| `light_enable_from_idle`, `light_disable_from_idle` | the lamp is lit once the item is up and goes out as it begins to go down (`true`, as for every lamp without the keys), or burns through both motions (`false`) |
+| `light_hud_only` | the lamp does not burn while the item lies on the ground |
+| `light_by_torch` | while the torch its owner wears burns, the lamp stays dark and the torch shines in its place, as scripts dress it. Without the key it is so for `device_flashlight` and the sections that begin with `device_glowstick` |
+| `particles`, `particles_bone`, `particles_enabled`, `hud_particles_enabled` | particles at a bone of its model on the ground and at the first fire point of its model in the hands |
+
+A detector answers for artefacts that lie about, not for those somebody carries.
+
 ## Doors, gates, lifts and platforms
 
 The game knows a physics object (`O_PHYS_S` and what derives from it) as a thing that moves by the object's own model; no

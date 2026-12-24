@@ -35,12 +35,6 @@ u32 read_term(const SectionReader& read, pcstr key)
     return value && *value != -1 ? u32(std::max(*value, 0)) : endless;
 }
 
-void read_color(Fcolor& color, const SectionReader& read, pcstr key)
-{
-    if (read.has(key))
-        sscanf(read.text(key), "%f,%f,%f", &color.r, &color.g, &color.b);
-}
-
 // A moment of the blowout past its end is its end, which never comes: the anomaly is in the next phase by then.
 u32 read_moment(const SectionReader& read, pcstr key, u32 length)
 {
@@ -61,7 +55,7 @@ void read_beam(Beam& beam, const SectionReader& read)
 FlashEmitter read_flash(const SectionReader& read)
 {
     FlashEmitter flash;
-    read_color(flash.color, read, "light_color");
+    read(flash.color, "light_color");
     read(flash.range, "light_range");
     read(flash.time, "light_time");
     read(flash.shadow, "light_shadow");
@@ -77,7 +71,7 @@ GlowEmitter read_glow(const SectionReader& read, pcstr prefix)
     const auto named = [&](pcstr name) { return strconcat(sizeof(key), key, prefix, name); };
     GlowEmitter glow;
     read(glow.track, named("_anim"));
-    read_color(glow.color, read, named("_color"));
+    read(glow.color, named("_color"));
     read(glow.range, named("_range"));
     read(glow.range_spread, named("_range_delta"));
     read(glow.shadow, named("_shadow"));

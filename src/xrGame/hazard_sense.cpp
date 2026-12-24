@@ -6,11 +6,11 @@
 #include "Actor.h"
 #include "ActorCondition.h"
 #include "ActorHelmet.h"
-#include "CustomDetector.h"
 #include "CustomOutfit.h"
 #include "Inventory.h"
 #include "PDA.h"
 #include "ai/monsters/basemonster/base_monster.h"
+#include "detect_list.h"
 
 namespace
 {
@@ -60,7 +60,7 @@ ALife::EInfluenceType influence_of(ALife::EHitType hit)
     }
 }
 
-HazardSense::HazardSense() : m_zones(std::make_unique<CZoneList>())
+HazardSense::HazardSense() : m_zones(std::make_unique<ZonesInReach>())
 {
     m_zones->load("all_zone_detector", "zone");
 
@@ -134,13 +134,14 @@ void HazardSense::FeelZones(CActor& actor, float seconds)
     if (m_search_in <= 0.f)
     {
         m_search_in = SEARCH_PERIOD;
-        m_zones->feel_touch_update(place, m_farthest_reach);
+        m_zones->look_around(place, m_farthest_reach);
     }
 
     place.y -= CHEST_BELOW_EYES;
     m_radiation_period = 0.f;
-    for (auto& [zone, heard] : m_zones->m_ItemInfos)
+    for (ZonesInReach::Found& found : *m_zones)
     {
+        CCustomZone* const zone = found.thing;
         const ALife::EInfluenceType type = influence_of(zone->GetHitType());
         const bool known = type != ALife::infl_max_count;
 
@@ -150,20 +151,13 @@ void HazardSense::FeelZones(CActor& actor, float seconds)
         if (known)
             m_power[type] = std::max(m_power[type], power);
 
-        ITEM_TYPE& kind = *heard.curr_ref;
-        heard.cur_period = hazard::click_period(
-            kind.freq.x, kind.freq.y, distance, radius, known ? m_reach[type] : UNKNOWN_REACH, power);
-        if (type == ALife::infl_rad && (!m_radiation_period || heard.cur_period < m_radiation_period))
-            m_radiation_period = heard.cur_period;
+        found.signal.period = hazard::click_period(
+            found.kind->periods.x, found.kind->periods.y, distance, radius, known ? m_reach[type] : UNKNOWN_REACH, power);
+        if (type == ALife::infl_rad && (!m_radiation_period || found.signal.period < m_radiation_period))
+            m_radiation_period = found.signal.period;
 
-        if (heard.snd_time <= heard.cur_period)
-        {
-            heard.snd_time += seconds;
-            continue;
-        }
-        heard.snd_time = 0.f;
-        if (m_clicks)
-            HUD_SOUND_ITEM::PlaySound(kind.detect_snds, Fvector{}, nullptr, true);
+        if (found.signal.due(seconds) && m_clicks)
+            HUD_SOUND_ITEM::PlaySound(found.kind->sound, Fvector{}, nullptr, true);
     }
 }
 

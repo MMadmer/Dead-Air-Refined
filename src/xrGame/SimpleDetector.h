@@ -8,11 +8,9 @@ class CSimpleDetector : public CCustomDetector
     using inherited = CCustomDetector;
 
 public:
-    CSimpleDetector();
-    ~CSimpleDetector() override;
+    CSimpleDetector() : inherited(1) {}
 
 protected:
-    //.	virtual void 	UpdateZones					();
     void UpdateAf() override;
     void CreateUI() override;
     CUIArtefactDetectorSimple& ui();

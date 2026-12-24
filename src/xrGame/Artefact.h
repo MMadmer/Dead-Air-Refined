@@ -1,29 +1,26 @@
 #pragma once
 
+#include "artefact_def.h"
+#include "artefact_overrides.h"
 #include "hud_item_object.h"
-#include "hit_immunity.h"
 #include "light_fixture.h"
-#include "xrPhysics/PHUpdateObject.h"
-#include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 
-class SArtefactActivation;
-struct SArtefactDetectorsSupport;
+class ArtefactActivation;
+class CSE_Abstract;
 
-inline constexpr u32 artefactOverrideValueCount = 16;
-
-struct SArtefactOverrideSaveState
-{
-    u32 sectionChecksum{};
-    u32 changedMask{};
-    float values[artefactOverrideValueCount]{};
-    u16 objectId{u16(-1)};
-};
-
-class CArtefact : public CHudItemObject, public CPHUpdateObject
+// An artefact is its section (artefact_def.h), the numbers scripts gave it in place of the section's
+// (artefact_overrides.h) and its parts: what it does on the ground (parts/artefact_parts.h), how it keeps out of sight
+// (parts/hiding_part.h).
+class CArtefact : public CHudItemObject
 {
     using inherited = CHudItemObject;
 
 public:
+    enum EAFHudStates
+    {
+        eActivating = eLastBaseState + 1,
+    };
+
     CArtefact();
     virtual ~CArtefact();
 
@@ -38,7 +35,6 @@ public:
 
     virtual void UpdateCL();
     virtual void shedule_Update(u32 dt);
-    void UpdateWorkload(u32 dt);
 
     virtual bool CanTake() const;
 
@@ -48,129 +44,73 @@ public:
 
     virtual CArtefact* cast_artefact() { return this; }
 
-    float GetHealthPower() const { return m_fHealthRestoreSpeed; }
-    float GetRadiationPower() const { return m_fRadiationRestoreSpeed; }
-    float GetSatietyPower() const { return m_fSatietyRestoreSpeed; }
-    float GetPowerPower() const { return m_fPowerRestoreSpeed; }
-    float GetBleedingPower() const { return m_fBleedingRestoreSpeed; }
+    // A second of wearing it.
+    float GetHealthPower() const { return m_powers.health; }
+    float GetRadiationPower() const { return m_powers.radiation; }
+    float GetSatietyPower() const { return m_powers.satiety; }
+    float GetPowerPower() const { return m_powers.power; }
+    float GetBleedingPower() const { return m_powers.bleeding; }
+    float AdditionalInventoryWeight() const { return m_carry_weight; }
+    float ArtefactHitImmunity(ALife::EHitType hitType) const { return m_immunities.GetHitImmunity(hitType); }
 
-    void SetRuntimeWeight(float value);
-    void SetHealthPower(float value);
-    void SetRadiationPower(float value);
-    void SetSatietyPower(float value);
-    void SetPowerPower(float value);
-    void SetBleedingPower(float value);
+    // Each of these stays with the artefact in the saves.
+    void SetRuntimeWeight(float value) { SetValue(ArtefactValue::Weight, value); }
+    void SetHealthPower(float value) { SetValue(ArtefactValue::Health, value); }
+    void SetRadiationPower(float value) { SetValue(ArtefactValue::Radiation, value); }
+    void SetSatietyPower(float value) { SetValue(ArtefactValue::Satiety, value); }
+    void SetPowerPower(float value) { SetValue(ArtefactValue::Power, value); }
+    void SetBleedingPower(float value) { SetValue(ArtefactValue::Bleeding, value); }
+    void SetAdditionalInventoryWeight(float value) { SetValue(ArtefactValue::CarryWeight, value); }
+    void SetArtefactHitImmunity(ALife::EHitType hitType, float value);
 
+    // The chunk AFO1 of the extension save: the overrides of every artefact of the world, by their ids.
     [[nodiscard]] static xr_vector<SArtefactOverrideSaveState> CollectOverrideSaveState();
     static void StageOverrideSaveState(const xr_vector<SArtefactOverrideSaveState>& state);
     static void ClearOverrideSaveState();
     static void ForgetOverrideSaveState(const CSE_Abstract& serverObject);
-    void ConsumeOverrideSaveState(u16 objectId);
 
-protected:
-    // Its workload gives them their time: every frame near the camera, by the scheduler far from it.
-    void UpdateParts() override {}
-    virtual void CreateArtefactActivation();
+    u8 GetAfRank() const { return m_artefact_def->rank; }
 
-    SArtefactActivation* m_activationObj{};
-    SArtefactDetectorsSupport* m_detectorObj{};
-
-    u16 m_CarringBoneID;
-    shared_str m_sParticlesName;
-
-    LightFixture m_trail_light;
-    Fcolor m_TrailLightColor;
-    float m_fTrailLightRange;
-    u8 m_af_rank;
-    bool m_bLightsEnabled;
-    float m_additional_weight{};
-
-public:
-    IC u8 GetAfRank() const { return m_af_rank; }
-    IC bool CanBeActivated() { return m_bCanSpawnZone; };
+    // Off its owner and, stage by stage, into the anomaly its section names.
     void ActivateArtefact();
+    bool IsActivated() const { return !!m_activation; }
+
+    bool CanBeInvisible() const;
+    void SwitchVisibility(bool seen);
     void FollowByPath(LPCSTR path_name, int start_idx, Fvector magic_force);
-    bool CanBeInvisible();
-    void SwitchVisibility(bool);
 
-    void SwitchAfParticles(bool bOn);
-    virtual void StartLights();
-    virtual void StopLights();
+    // Its light and its particles.
+    void SetAura(bool on);
 
-    virtual void PhDataUpdate(float step);
-    virtual void PhTune(float step){};
-
-    float AdditionalInventoryWeight() const { return m_additional_weight; }
-    void SetAdditionalInventoryWeight(float value);
-    float ArtefactHitImmunity(ALife::EHitType hitType) const
-    {
-        return m_ArtefactHitImmunities.GetHitImmunity(hitType);
-    }
-    void SetArtefactHitImmunity(ALife::EHitType hitType, float value);
-    bool m_bCanSpawnZone;
-    float m_fHealthRestoreSpeed;
-    float m_fRadiationRestoreSpeed;
-    float m_fSatietyRestoreSpeed;
-    float m_fPowerRestoreSpeed;
-    float m_fBleedingRestoreSpeed;
-    CHitImmunity m_ArtefactHitImmunities;
-
-public:
-    enum EAFHudStates
-    {
-        eActivating = eLastBaseState + 1,
-    };
+    void MoveTo(const Fvector& position) override;
+    void ForceTransform(const Fmatrix& m) override;
 
     virtual void PlayAnimIdle();
-    virtual void MoveTo(Fvector const& position);
-    virtual void StopActivation();
-
-    virtual void ForceTransform(const Fmatrix& m);
-
     virtual void Hide();
     virtual void Show();
     virtual void UpdateXForm();
     virtual bool Action(u16 cmd, u32 flags);
     virtual void OnStateSwitch(u32 S, u32 oldState);
     virtual void OnAnimationEnd(u32 state);
-    virtual bool IsHidden() const { return GetState() == eHidden; }
-    // optimization FAST/SLOW mode
-    u32 o_render_frame;
-    BOOL o_fastmode;
-    IC void o_switch_2_fast()
-    {
-        if (o_fastmode)
-            return;
-        o_fastmode = TRUE;
-        // processing_activate		();
-    }
-    IC void o_switch_2_slow()
-    {
-        if (!o_fastmode)
-            return;
-        o_fastmode = FALSE;
-        // processing_deactivate		();
-    }
+
+protected:
+    // A restless one lies still while it is far from the eye, and once it is on its way to an anomaly.
+    void UpdateParts() override;
 
 private:
+    float Value(ArtefactValue place) const;
+    void SetValue(ArtefactValue place, float value);
+    SArtefactOverrideSaveState Overrides() const;
+
+    const ArtefactDef* m_artefact_def{};
+    ArtefactPowers m_powers;
+    CHitImmunity m_immunities;
+    float m_carry_weight{};
+    u32 m_overridden{}; // a bit for an ArtefactValue
+
+    LightFixture m_light;
+    xr_unique_ptr<ArtefactActivation> m_activation;
+    bool m_lively{true};
+
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
-};
-
-struct SArtefactDetectorsSupport
-{
-    CArtefact* m_parent;
-    ref_sound m_sound;
-
-    Fvector m_path_moving_force;
-    u32 m_switchVisTime{};
-    const CPatrolPath* m_currPatrolPath{};
-    const CPatrolPath::CVertex* m_currPatrolVertex{};
-    Fvector m_destPoint;
-
-    SArtefactDetectorsSupport(CArtefact* A);
-    ~SArtefactDetectorsSupport();
-    void SetVisible(bool);
-    void FollowByPath(LPCSTR path_name, int start_idx, Fvector force);
-    void UpdateOnFrame();
-    void Blink();
 };

@@ -417,6 +417,19 @@ a blast, a motion of the model -, each with its phases and moments; a new way to
 and not a branch in its update. An anomaly lives in every frame while the camera is within 50 m of it (a fire's light:
 150 m) and with its schedule further off, by the same clock.
 
+**An artefact** is its section (`ArtefactDef`), the numbers scripts gave it in place of the section's
+(`artefact_overrides.h`: a mask and values, the record the extension save keeps by the artefact's id while it is not on
+the level) and its parts: what it does on the ground (`parts/artefact_parts.h`), how it keeps out of sight and is led
+along a path (`Parts::Hiding`). On its way to an anomaly it has an `ArtefactActivation`: stages with a light, a sound,
+particles and a motion each, by the clock of the game. One that lies further than 50 m from the camera takes a turn or
+two a second and its restless parts rest.
+
+**A detector** is its section too (`DetectorDef`), a list of what is in its reach and a screen. The list
+(`detect_list.h`) is a sphere asked of the space of objects with the detector's turn: the kinds of things the section
+names, each with its sound and periods; the hazards of the interface listen by the same list. Every frame there is one
+pass over what was found, which also brings out the artefacts that hide; when a signal comes and how high it is is said
+by `detector_signal.h`. A new detector is a class that shows what the pass gives it, and has no search of its own.
+
 **A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
 light, where it stands (a bone, the object itself, or a place the owner works out when it is asked), a colour or a track,
 a light round it - and switches it on and off. What burns is placed and coloured in one pass of Camera, once everything

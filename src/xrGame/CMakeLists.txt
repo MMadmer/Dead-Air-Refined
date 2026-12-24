@@ -53,6 +53,8 @@ target_sources(xrGame PRIVATE
     parts/artefact_parts.h
     parts/fragile_part.cpp
     parts/fragile_part.h
+    parts/hiding_part.cpp
+    parts/hiding_part.h
     parts/object_kind.h
     parts/object_kind_script.h
     parts/object_parts.cpp
@@ -226,7 +228,11 @@ target_sources(xrGame PRIVATE
     animation_utils.h
     artefact_activation.cpp
     artefact_activation.h
+    artefact_def.cpp
+    artefact_def.h
     artefact_kinds.h
+    artefact_overrides.cpp
+    artefact_overrides.h
     Artefact.cpp
     Artefact.h
     artefact_script.cpp
@@ -363,6 +369,11 @@ target_sources(xrGame PRIVATE
     detail_path_manager.h
     detail_path_manager_inline.h
     detail_path_manager_space.h
+    detect_list.cpp
+    detect_list.h
+    detector_def.cpp
+    detector_def.h
+    detector_signal.h
     doors_actor.cpp
     doors_actor.h
     doors_door.cpp
@@ -1831,7 +1842,6 @@ target_sources(xrGame PRIVATE
     ai/trader/ai_trader_script.cpp
     ai/trader/trader_animation.cpp
     ai/trader/trader_animation.h
-    ui/ArtefactDetectorUI.cpp
     ui/ArtefactDetectorUI.h
     ui/FactionState.cpp
     ui/FactionState.h
