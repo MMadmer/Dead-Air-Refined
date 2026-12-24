@@ -1,7 +1,7 @@
 # Assets
 
-How the game's data - textures, models, motions - comes into memory and leaves it. The kernel is `src/xrAssets`: it knows
-neither files nor formats; the owners of the data bring their work to it.
+How the game's data - textures, models, motions - comes into memory and leaves it, and where what is derived from it is
+kept. The kernel is `src/xrAssets`: it knows no format of the game's data; the owners of the data bring their work to it.
 
 ## The lane
 
@@ -78,7 +78,9 @@ folder may be deleted at any time, and what is missing is made again.
 - **It is written whole or not at all** (`Platform::replace_file`), without waiting for the disk: after a power cut the
   checksums tell. When the disk refuses, the run goes on without the store.
 - **It is bounded**: 3 GB, or a quarter of what the disk has free with the store on it when that is less. Past it the pieces
-  that nobody asked for the longest go, an eighth of the room at once. The time of a file is the day of its last use.
+  that nobody asked for the longest go, an eighth of the room at once. The time of a file is the day of its last use. What
+  the run itself has used stays, and once that fills the room nothing more is kept: a level larger than the store does not
+  write itself anew at every load.
 - `find` and `keep` go to the disk and hash all they are given: they are called by loaders, jobs and the steps of a level's
   loading, from any thread, never by a frame.
 

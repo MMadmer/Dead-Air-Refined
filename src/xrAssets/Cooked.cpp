@@ -12,6 +12,8 @@
 #include <array>
 #include <bit>
 #include <chrono>
+#include <filesystem>
+#include <utility>
 #include <vector>
 
 namespace Assets
@@ -142,9 +144,18 @@ void CookedStore::read_folder()
     Msg("* [cooked] %zu pieces, %.1f MB of %.0f MB", m_pieces.size(), double(m_bytes) / (1 << 20), double(m_room) / (1 << 20));
 }
 
+void CookedStore::use(Piece& piece)
+{
+    if (!piece.turn)
+        m_in_use += piece.size;
+    piece.turn = ++m_turn;
+}
+
 void CookedStore::forget(const Pieces::iterator piece)
 {
     m_bytes -= piece->second.size;
+    if (piece->second.turn)
+        m_in_use -= piece->second.size;
     m_pieces.erase(piece);
 }
 
@@ -155,8 +166,9 @@ void CookedStore::make_room()
     std::vector<Pieces::iterator> oldest;
     oldest.reserve(m_pieces.size());
     for (auto it = m_pieces.begin(); it != m_pieces.end(); ++it)
-        oldest.push_back(it);
-    std::ranges::sort(oldest, {}, [](const Pieces::iterator it) { return std::pair(it->second.turn, it->second.used); });
+        if (!it->second.turn)
+            oldest.push_back(it);
+    std::ranges::sort(oldest, {}, [](const Pieces::iterator it) { return it->second.used; });
     // More than is needed goes at once: the next pieces find their place without another look.
     const u64 wanted = m_room - m_room / 8;
     for (const Pieces::iterator it : oldest)
@@ -209,7 +221,8 @@ Cooked CookedStore::find(const Recipe& recipe)
         const auto known = m_pieces.find(name);
         if (known == m_pieces.end())
             return {};
-        known->second.turn = turn = ++m_turn;
+        use(known->second);
+        turn = known->second.turn;
     }
     const std::string path = path_of(name);
     Cooked piece = read(path.c_str(), recipe.key());
@@ -240,14 +253,6 @@ Cooked CookedStore::find(const Recipe& recipe)
 void CookedStore::keep(const Recipe& recipe, const std::span<const Platform::Bytes> parts)
 {
     R_ASSERT(!parts.empty() && parts.size() <= MOST_PARTS);
-    const std::string name = name_of(recipe);
-    {
-        const std::lock_guard guard(m_lock);
-        read_folder();
-        if (m_refused || m_pieces.contains(name) || !m_being_written.insert(name).second)
-            return;
-    }
-
     std::array<CookedPart, MOST_PARTS> table;
     CookedHead head{.mark = COOKED_MARK, .key = recipe.key(), .size = 0, .parts = parts.size(), .sum = 0};
     static constexpr u8 nothing[ALIGNMENT]{};
@@ -259,11 +264,23 @@ void CookedStore::keep(const Recipe& recipe, const std::span<const Platform::Byt
     for (size_t i = 0; i < parts.size(); ++i)
     {
         const u64 at = aligned(head.size);
-        table[i] = {.at = at, .size = parts[i].size(), .sum = hash_of(parts[i].data(), parts[i].size(), 0)};
+        table[i] = {.at = at, .size = parts[i].size(), .sum = 0};
         written.push_back(Platform::bytes_of(nothing, at - head.size));
         written.push_back(parts[i]);
         head.size = at + parts[i].size();
     }
+
+    const std::string name = name_of(recipe);
+    {
+        const std::lock_guard guard(m_lock);
+        read_folder();
+        if (m_refused || m_in_use + head.size > m_room || m_pieces.contains(name) || !m_being_written.insert(name).second)
+            return;
+        m_in_use += head.size;
+    }
+
+    for (size_t i = 0; i < parts.size(); ++i)
+        table[i].sum = hash_of(parts[i].data(), parts[i].size(), 0);
     head.sum = sum_of(head, table.data());
 
     const std::string path = path_of(name);
@@ -273,6 +290,7 @@ void CookedStore::keep(const Recipe& recipe, const std::span<const Platform::Byt
     m_being_written.erase(name);
     if (error)
     {
+        m_in_use -= head.size;
         if (!std::exchange(m_refused, true))
             Msg("! [cooked] '%s' is not written, and nothing more is in this run: %s", path.c_str(),
                 Platform::error_text(error.value()).c_str());

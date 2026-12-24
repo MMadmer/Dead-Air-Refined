@@ -91,7 +91,8 @@ public:
     static constexpr size_t MOST_PARTS = 32;
 
     // Of a folder, which comes to be with the first piece. All pieces together weigh `room` at most, and less where the disk
-    // is nearly full: those that nobody asked for the longest go.
+    // is nearly full: those that nobody asked for the longest go. What this run has used stays, and once that fills the room
+    // nothing more is kept.
     CookedStore(std::string folder, u64 room);
 
     [[nodiscard]] Cooked find(const Recipe& recipe);
@@ -122,6 +123,7 @@ private:
 
     // Under the lock.
     void read_folder();
+    void use(Piece& piece);
     void forget(Pieces::iterator piece);
     void make_room();
 
@@ -135,6 +137,7 @@ private:
     Pieces m_pieces;
     std::unordered_set<std::string> m_being_written;
     u64 m_bytes{};
+    u64 m_in_use{}; // the bytes of what this run has used or is writing
     u64 m_turn{};
     bool m_known{};
     // The disk refuses: nothing more is written in this run.

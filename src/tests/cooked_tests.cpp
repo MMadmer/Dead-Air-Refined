@@ -183,6 +183,22 @@ TEST(cooked, the_longest_unused_give_way)
     CHECK(store.find(recipe_of(12)), "just made");
 }
 
+TEST(cooked, a_run_that_needs_more_than_the_room_keeps_what_fits)
+{
+    const Kitchen kitchen("full");
+    const std::string text(90'000, 'f');
+    for (u32 run = 0; run < 2; ++run)
+    {
+        CookedStore store(kitchen.folder, ROOM);
+        for (u32 i = 0; i < 20; ++i)
+            if (!store.find(recipe_of(i)))
+                keep(store, recipe_of(i), {i}, text);
+        const CookedStore::Figures figures = store.figures();
+        CHECK(figures.pieces == 11 && figures.bytes <= ROOM && !figures.removed, "run %u: %zu pieces", run, figures.pieces);
+        CHECK(run ? figures.found == 11 && !figures.made : figures.made == 11, "run %u: %u made", run, figures.made);
+    }
+}
+
 TEST(cooked, threads_share_the_store)
 {
     const Kitchen kitchen("threads");
