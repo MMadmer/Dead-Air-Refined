@@ -190,6 +190,30 @@ measurement of the recording thread asks for it.
   it) and makes its composition pipelines with a static line width of 0, which the device's
   `wideLines` allows.
 
+### 5.5 A card that hangs or is lost
+
+A lost device cannot be made again under the game: it ends, and the log says why (`Core/vk_diagnostics.cpp`). The
+first call that answers `VK_ERROR_DEVICE_LOST` (`Device::ReportLost`) writes the account and only then sets
+`Device::lost`, which the engine ends the game by, so the report of the crash holds it. A wait of ten seconds
+(`Device::WaitFor`) writes the first two parts of it once, while the card may still go on.
+
+- **The queues**: how many submissions of the frames and of the uploads finished.
+- **The passes** the card began and did not finish, and the last one it finished. Every scope of
+  `gvk::UserDefinedAnnotation` - `PIX_EVENT` and `CGpuTimerScope` - has a number; the card writes it where the scope
+  begins (top of the pipe) and where all of it is done (bottom of the pipe) into coherent system memory
+  (`VK_AMD_buffer_marker`, which NVIDIA offers too), and `xraccount::ScopeTrail` keeps the names of the last 4096. A
+  scope of a list that never ran has no mark and is not named. A name is a literal: it goes through the command
+  stream as a pointer.
+- **The driver's account** (`VK_EXT_device_fault`): its description, the addresses of the fault with the precision
+  they are known to, its codes. The driver's own dump is not asked for.
+- **What an address is**: the buffer that stands there, and the last one that stood there with the number of frames
+  since it was given back (`Device::census`, `hostBuffers` for the pages the processor writes, `gone` for the last
+  512). A buffer goes by its engine name, else by the program and offset that created it. Images have no address in
+  the table.
+
+The start log says which of the two extensions the driver has; without one its part is a line that says so. What is
+kept and how an address is matched is `Core/device_account.h`, tested without a card (`GrizzlyTests card`).
+
 ## 6. Shaders
 
 - **Language and compiler.** HLSL through DXC with `-spirv`. DXC is a compiler library loaded

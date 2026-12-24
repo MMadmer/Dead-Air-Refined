@@ -15,6 +15,7 @@ else()
     # The suites of the modules that are built here.
     set(_tests
         assets_tests.cpp
+        card_tests.cpp
         clock_tests.cpp
         codepage_tests.cpp
         configs_tests.cpp

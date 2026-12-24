@@ -140,7 +140,6 @@ private:
     {
         None,
         Occluded,
-        DeviceReset,
         DeviceRemoved
     };
 

@@ -164,6 +164,9 @@ public:
     // its brackets, Pairs of them at the most.
     void Begin(Slot slot);
     void End(Slot slot);
+    // The same bracket, with the slot's name as a scope of the card (CGpuTimerScope).
+    void Enter(Slot slot);
+    void Leave(Slot slot);
 
     // Last resolved frame. valid() is false until the first readback lands and whenever the
     // clock was disjoint (power state change, overclock).
@@ -251,24 +254,24 @@ private:
 
 extern CGpuTimers GpuTimers;
 
-// Scoped bracket; a no-op when the timers could not be created.
+// Scoped bracket. The card knows the slot by its name too (gvk::UserDefinedAnnotation), timers or none.
 class CGpuTimerScope
 {
     CGpuTimers::Slot m_slot;
     bool m_on;
 
 public:
-    explicit CGpuTimerScope(CGpuTimers::Slot slot) : m_slot(slot), m_on(true) { GpuTimers.Begin(slot); }
+    explicit CGpuTimerScope(CGpuTimers::Slot slot) : m_slot(slot), m_on(true) { GpuTimers.Enter(slot); }
     // A bracket only where `on` holds: code shared by several views times one of them.
     CGpuTimerScope(CGpuTimers::Slot slot, bool on) : m_slot(slot), m_on(on)
     {
         if (on)
-            GpuTimers.Begin(slot);
+            GpuTimers.Enter(slot);
     }
     ~CGpuTimerScope()
     {
         if (m_on)
-            GpuTimers.End(m_slot);
+            GpuTimers.Leave(m_slot);
     }
 };
 } // namespace xray::render

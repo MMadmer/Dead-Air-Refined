@@ -70,11 +70,6 @@ bool CRenderDevice::RenderBegin()
         Sleep(33);
         return false;
 
-    case DeviceState::NeedReset:
-        // Check if the device is ready to be reset
-        Reset("the device asked for it");
-        return false;
-
     default: R_ASSERT(0);
     }
     GEnv.Render->Begin();
