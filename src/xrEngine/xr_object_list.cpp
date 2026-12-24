@@ -60,11 +60,11 @@ IGameObject* CObjectList::FindObjectByName(shared_str name)
 {
     std::shared_lock lock(objectStateMutex);
     for (auto& it : objects_active)
-        if (it->cName().equal(name))
+        if (!it->getDestroy() && it->cName().equal(name))
             return it;
 
     for (auto& it : objects_sleeping)
-        if (it->cName().equal(name))
+        if (!it->getDestroy() && it->cName().equal(name))
             return it;
 
     return nullptr;

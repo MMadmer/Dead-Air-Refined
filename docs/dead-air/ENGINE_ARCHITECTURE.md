@@ -215,8 +215,10 @@ to the entity after `alife():create` is in the object, and what the spawn repair
 
 An object that is told to go (`setDestroy`) goes in its turn too: a frame takes as many as fit into 2 ms by what the last
 ones took, one at least, and those who hold others by pointers hear of all of them in one round (`net_Relcase`). Until
-then it is on the level, is not updated and is passed by. All of them go at once when the id of one comes back to the
-level and when the level ends.
+then the object is there for those who point at it and for nobody else: it is not updated, it left the spatial index in
+the moment it was told - so no picture, no ray and no query has it -, and the look-ups of the scripts (`level`,
+`iterate_*`) answer nothing for it. All of them go at once when the id of one comes back to the level and when the level
+ends.
 
 **An entity hears of its object once a second**: `net_Export` writes the object's state into a packet that is no more
 than memory, and the entity's `UPDATE_Read` reads it there and has to read all of it. Every id has its own moment of the

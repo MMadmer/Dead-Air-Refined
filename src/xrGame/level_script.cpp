@@ -78,6 +78,12 @@ CScriptGameObject* tpfGetActor()
         return (nullptr);
 }
 
+// Scripts find nobody who is told to go: the object may stand on the level for some frames yet, its entity is gone.
+static CScriptGameObject* found_by_scripts(IGameObject* object)
+{
+    return object && !object->getDestroy() ? object->lua_game_object() : nullptr;
+}
+
 CScriptGameObject* get_object_by_name(LPCSTR caObjectName)
 {
     static bool first_time = true;
@@ -85,21 +91,10 @@ CScriptGameObject* get_object_by_name(LPCSTR caObjectName)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "Do not use level.object function!");
     first_time = false;
 
-    CGameObject* l_tpGameObject = smart_cast<CGameObject*>(Level().Objects.FindObjectByName(caObjectName));
-    if (l_tpGameObject)
-        return (l_tpGameObject->lua_game_object());
-    else
-        return (nullptr);
+    return found_by_scripts(Level().Objects.FindObjectByName(caObjectName));
 }
 
-CScriptGameObject* get_object_by_id(u16 id)
-{
-    CGameObject* pGameObject = smart_cast<CGameObject*>(Level().Objects.net_Find(id));
-    if (!pGameObject)
-        return nullptr;
-
-    return pGameObject->lua_game_object();
-}
+CScriptGameObject* get_object_by_id(u16 id) { return found_by_scripts(Level().Objects.net_Find(id)); }
 
 LPCSTR get_weather() { return g_pGamePersistent->Environment().weather.Name().c_str(); }
 void set_weather(pcstr const weather_name, const bool forced)
@@ -858,8 +853,8 @@ void iterate_online_objects(luabind::functor<bool> functor)
 {
     for (u16 i = 0; i < 0xffff; ++i)
     {
-        CGameObject* pGameObject = smart_cast<CGameObject*>(Level().Objects.net_Find(i));
-        if (pGameObject && functor(pGameObject->lua_game_object()))
+        CScriptGameObject* const object = found_by_scripts(Level().Objects.net_Find(i));
+        if (object && functor(object))
             return;
     }
 }
@@ -875,7 +870,7 @@ static void iterate_objects(xr_vector<ISpatial*>& found, const luabind::functor<
             ids.push_back(object->ID());
     // By id: the functor may do anything to the world.
     for (const u16 id : ids)
-        if (IGameObject* object = Level().Objects.net_Find(id); object && functor(object->lua_game_object()))
+        if (CScriptGameObject* object = found_by_scripts(Level().Objects.net_Find(id)); object && functor(object))
             return;
 }
 

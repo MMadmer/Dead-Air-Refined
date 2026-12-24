@@ -70,6 +70,7 @@ public:
     CObjectList();
     ~CObjectList();
 
+    // Passes by those told to go: a name may belong to the next one already.
     IGameObject* FindObjectByName(shared_str name);
     IGameObject* FindObjectByName(pcstr name);
     IGameObject* FindObjectByCLS_ID(CLASS_ID cls);

@@ -822,6 +822,9 @@ void CGameObject::validate_ai_locations(bool decrement_reference)
 
 void CGameObject::spatial_register()
 {
+    // One that is to go is in no picture and in no query, however many frames its end is away.
+    if (getDestroy())
+        return;
     Center(spatial.sphere.P);
     spatial.sphere.R = Radius();
     SpatialBase::spatial_register();
@@ -991,6 +994,7 @@ void CGameObject::setDestroy(bool _destroy)
     Props.bDestroy = _destroy ? 1 : 0;
     if (_destroy)
     {
+        spatial_unregister();
         g_pGameLevel->Objects.register_object_to_destroy(this);
 #ifdef DEBUG
         if (debug_destroy)
