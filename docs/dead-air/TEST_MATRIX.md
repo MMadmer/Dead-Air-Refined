@@ -197,7 +197,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `occlusion` | The picture of the occluders (docs/dead-air/VULKAN_RENDERER.md, "Occluders") against rays through every triangle: nothing that can be seen is called hidden, and a wall hides what stands behind it. The bench draws a town and asks about boxes in it; it compiles against the released engine as well, for the numbers of its raster. | unit | 7 | - |
 | `occlusion_bench` | the times of `occlusion` | bench | 1 | - |
 | `openness` | The maps of openness (env/Openness.h) over levels of the game, held to rays cast into the same collision from the places people walk. | unit, gamedata | 1 | - |
-| `output` | The way of a pixel to the display: which shaders are taken into the linear scene and how, the kind and the levels of the output, the curve of the highlights. | unit | 9 | - |
+| `output` | The way of a pixel to the display: which shaders are taken into the linear scene and how, the kind and the levels of the output, the curve of the highlights. | unit | 11 | - |
 | `pace` | The late start of a frame (Deferred/LateStart.h): input read after the wait is younger, and no frame is lost by it. And how fast presents come beside the display (Core/present_pacing.h), which says how many of them may be queued. | unit | 4 | - |
 | `pack` | How a pack orders itself (src/xrGame/ai/monsters/pack.h): the same leader, numbers and ways whatever order its members joined in, and the built-in roles against their rule written out as code. | unit | 5 | - |
 | `packet` | NET_Packet: the bytes of every value, which saves and the scripts of old mods hold, what a copy carries and what the end of a packet means. | unit | 6 | - |
