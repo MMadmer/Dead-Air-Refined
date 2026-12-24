@@ -144,8 +144,6 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/ModelPool.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/ModelRest.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/MotionSets.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/NvTriStrip.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/NvTriStripObjects.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/PSLibrary.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/ParticleEffect.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/ParticleEffectDef.cpp"
@@ -171,7 +169,7 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/SkeletonX.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/Skinning.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/TextureDescrManager.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/VertexCache.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/VertexCacheOrder.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/blenders/Blender_BmmD_deferred.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/blenders/Blender_Editor_Selection.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/blenders/Blender_Editor_Wire.cpp"
@@ -304,5 +302,4 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/xms_glows.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/xms_glows.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/xrRender_console.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/xrStripify.cpp"
 )

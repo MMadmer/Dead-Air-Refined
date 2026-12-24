@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 // The arithmetic of the renderer without a device: skinning, the rooms a thing is in, leaves by distance, the record of a draw,
-// the places in a buffer and the sight of a lamp.
+// the places in a buffer, the order of a mesh's triangles and the sight of a lamp.
 
 #include "xrCore/xrCore.h"
 #include "xrCore/BoneSet.h"
@@ -19,9 +19,15 @@
 #include "Layers/Vulkan/Render/RangeList.h"
 #include "Layers/Vulkan/Render/SectorVolume.h"
 #include "Layers/Vulkan/Render/SkinVertex.h"
+#include "Layers/Vulkan/Render/VertexCacheOrder.h"
 #include "Layers/Vulkan/Shader/gvk_shader.h"
 
 #include "check.h"
+
+#include <algorithm>
+#include <array>
+#include <span>
+#include <vector>
 
 TEST(render, skin_weights_are_one_in_sum)
 {
@@ -1082,4 +1088,78 @@ TEST(render, a_lamp_goes_out_of_sight_by_three_answers)
     CHECK(sight.hidden(eye, ball, 107), "three misses in a row");
     sight.answer(false, eye, ball, 106 + LampSight::Frames + 1);
     CHECK(!sight.hidden(eye, ball, 106 + LampSight::Frames + 2), "a lamp that was off the screen begins anew");
+}
+
+namespace
+{
+// The corners of every triangle by the vertices' former numbers, from the smallest on, so that its side is kept.
+std::vector<std::array<u32, 3>> triangles_of(std::span<const u16> indices, const xr_vector<u32>* former)
+{
+    std::vector<std::array<u32, 3>> triangles(indices.size() / 3);
+    for (size_t i = 0; i < triangles.size(); ++i)
+    {
+        std::array<u32, 3>& t = triangles[i];
+        for (size_t k = 0; k < 3; ++k)
+            t[k] = former ? (*former)[indices[i * 3 + k]] : indices[i * 3 + k];
+        std::rotate(t.begin(), std::min_element(t.begin(), t.end()), t.end());
+    }
+    std::sort(triangles.begin(), triangles.end());
+    return triangles;
+}
+} // namespace
+
+TEST(render, a_mesh_is_drawn_vertex_by_vertex)
+{
+    using namespace xray::render;
+    constexpr u32 side = 24, cache = 24;
+    tests::Random random;
+    std::vector<std::array<u16, 3>> grid;
+    const auto at = [](u32 x, u32 y) { return u16(y * (side + 1) + x); };
+    for (u32 y = 0; y < side; ++y)
+    {
+        for (u32 x = 0; x < side; ++x)
+        {
+            grid.push_back({at(x, y), at(x + 1, y), at(x, y + 1)});
+            grid.push_back({at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)});
+        }
+    }
+    for (size_t i = grid.size(); i > 1; --i)
+        std::swap(grid[i - 1], grid[random.below(unsigned(i))]);
+    grid.push_back({7, 7, 9}); // a triangle without an area
+    xr_vector<u16> before;
+    for (const auto& t : grid)
+        before.insert(before.end(), t.begin(), t.end());
+
+    constexpr u32 vertices = (side + 1) * (side + 1) + 3; // the last three have no triangle
+    xr_vector<u16> after = before;
+    const xr_vector<u32> former = vertex_cache_order(after, vertices, cache);
+    CHECK(triangles_of(before, nullptr) == triangles_of(after, &former), "the same triangles, each with its side");
+
+    std::vector<u32> numbers(former.begin(), former.end());
+    std::sort(numbers.begin(), numbers.end());
+    CHECK(numbers.size() == vertices);
+    for (u32 i = 0; i < numbers.size(); ++i)
+        CHECK(numbers[i] == i, "vertex %u is numbered once", i);
+    u32 next = 0;
+    for (const u16 index : after)
+    {
+        CHECK(index <= next, "the vertices are numbered as they are drawn");
+        next += index == next;
+    }
+
+    const u32 triangles = u32(before.size() / 3);
+    const u32 misses = vertex_cache_misses(after, cache);
+    CHECK(misses < triangles * 3 / 4, "%u vertices shaded for %u triangles", misses, triangles);
+    CHECK(vertex_cache_misses(before, cache) > triangles * 2, "the shuffled mesh is a bad one");
+}
+
+TEST(render, a_cache_of_vertices_forgets_the_oldest)
+{
+    using namespace xray::render;
+    const std::vector<u16> indices{0, 1, 2, 0, 1, 3, 0, 1, 2};
+    CHECK(vertex_cache_misses(indices, 4) == 4);
+    CHECK(vertex_cache_misses(indices, 3) == 7, "%u", vertex_cache_misses(indices, 3));
+    CHECK(vertex_cache_misses({}, 24) == 0);
+    xr_vector<u16> nothing;
+    CHECK(vertex_cache_order(nothing, 2, 24) == xr_vector<u32>({0, 1}));
 }
