@@ -62,6 +62,7 @@ public:
     // The cycles give way to one another as long as their file says and both go on meanwhile: so it is with the hands of
     // the player, whose cycles are timed by it (a shot snaps in). Everywhere else the least time of the settings holds
     // (animation_blend_min_time), and what was shown goes on by itself for a moment while the next cycle comes in.
+    // Such a model does not play a cycle whose file has no track for its root or a bone of the part: it keeps the one it has.
     virtual void LL_KeepAuthoredBlends() = 0;
 
     // Main functionality

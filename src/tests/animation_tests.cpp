@@ -73,7 +73,7 @@ void step_frame(u32 ms = frame_ms)
 
 // The model's file without what needs a device: the meshes, the texture, the level of detail. Named as another model, it
 // takes the parts of its motions from that one's settings.
-std::unique_ptr<Skeleton> load_original(const char* name, const char* named, std::span<const shared_str> motions = {})
+std::unique_ptr<Skeleton> load_original(const char* name, const char* named, std::span<const shared_str> motions)
 {
     string_path file;
     if (!FS.exist(file, "$game_meshes$", name, ".ogf"))
@@ -111,7 +111,8 @@ struct Model
     std::unique_ptr<Skeleton> original, instance;
 
     explicit Model(const char* name) : Model(name, name) {}
-    Model(const char* name, const char* named) : original(load_original(name, named))
+    Model(const char* name, const char* named, std::span<const shared_str> motions = {})
+        : original(load_original(name, named, motions))
     {
         if (!original)
             return;
@@ -1440,14 +1441,48 @@ TEST(animation, added_motions_come_after_the_models_own)
     const u16 own = hands->LL_MotionsSlotCount();
     const shared_str again = hands->LL_MotionsSlot(0).id();
     const shared_str added[] = {again, "no\\such\\motions.omf"};
-    const auto with = load_original(player_hands, player_hands, added);
+    const Model with(player_hands, player_hands, added);
     CHECK(with && with->LL_MotionsSlotCount() == own + 1);
     if (!with)
         return;
     CHECK(with->LL_MotionsSlot(own).id() == again);
     for (const auto& [name, index] : *hands->LL_MotionsSlot(0).cycle())
         CHECK(with->ID_Cycle_Safe(name).slot == own, "%s", name.c_str());
-    with->Release();
+}
+
+// Motions of another skeleton leave bones where they are bound. The hands keep the motion they have instead.
+TEST(animation, the_hands_do_without_a_motion_that_leaves_bones_out)
+{
+    if (!mount())
+        return;
+    const Model person("actors\\stalker_neutral\\stalker_neutral_1");
+    CHECK(person);
+    if (!person)
+        return;
+    const shared_str added[] = {person->LL_MotionsSlot(0).id()};
+    const Model hands(player_hands, player_hands, added);
+    CHECK(hands && hands->LL_MotionsSlotCount() > 1);
+    if (!hands || hands->LL_MotionsSlotCount() < 2)
+        return;
+    const u16 arm = hands->LL_BoneID("l_upperarm"); // a bone people have under another name
+    u16 part = 0;
+    while (part < hands->partitions().count() && !std::ranges::contains(hands->partitions().part(part).bones, u32(arm)))
+        ++part;
+    CHECK(arm != BI_NONE && part < hands->partitions().count());
+    if (part >= hands->partitions().count())
+        return;
+    const u16 last = hands->LL_MotionsSlotCount() - 1;
+    MotionID own, foreign;
+    own.set(0, hands->LL_MotionsSlot(0).cycle()->begin()->second);
+    foreign.set(last, hands->LL_MotionsSlot(last).cycle()->begin()->second);
+    const auto plays = [&](const MotionID& motion) {
+        return hands->LL_PartBlendsCount(part) == 1 && hands->LL_PartBlend(part, 0)->motionID == motion;
+    };
+
+    CHECK(hands->PlayCycle(part, foreign, FALSE) && plays(foreign), "a model of the world");
+    hands->LL_KeepAuthoredBlends();
+    CHECK(hands->PlayCycle(part, own, FALSE) && plays(own));
+    CHECK(!hands->PlayCycle(part, foreign, FALSE) && plays(own), "they keep what they have");
 }
 
 // Two hands of one model play motions of their own in spaces of their own, whether or not the motions have a part for each.

@@ -195,6 +195,10 @@ file share it (`Render/MotionSets.h`).
 - **What belongs to a model is the model's** (`CKinematicsAnimated::Rig`): of every set which track moves which bone, the
   parts its cycles play on, from its first set or from its own `<model>.ltx`, and the pose it is bound in. A bone that a set
   or a motion does not tell stands as it is bound.
+- **A set that fits a model in part is told in the log** when the model is read: the set, the model, how many bones have no
+  track and the first of them. A model of the world plays it. The hands and what they hold (`LL_KeepAuthoredBlends`) do not
+  play a cycle that leaves out the root or a bone of its part: they keep the motion they have, for a limb that falls back to
+  where it is bound is seen at once there.
 - **A damaged file is told in the log, by its name and the motion's**, and what can be read of it plays: a motion without
   keys leaves the model as it is bound, tracks of bones the model has not move nothing. A model has 256 bones at most; one
   whose bones do not make a tree, or an animated one without a motion, is refused like any other model that does not load.

@@ -28,7 +28,7 @@ private:
     {
         shared_motions motions;
         xr_vector<u16> bones; // of every track of the file, or ClipSet::nobody
-        bool whole{}; // the file knows every bone of the model
+        BoneSet untold; // the bones of the model the file has no track for
     };
     // What a model has for its motions. The instances use the one of the model they are copies of.
     struct Rig
@@ -38,7 +38,7 @@ private:
         BoneSet part_bones[MAX_PARTS];
         xr_vector<BoneKey> bound; // every bone as the model is bound
 
-        void add(shared_motions&& motions, const vecBones& bones);
+        void add(pcstr model, shared_motions&& motions, const vecBones& bones);
     };
     Rig* m_rig{};
     bool m_authored_blends{};

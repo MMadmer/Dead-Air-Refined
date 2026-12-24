@@ -400,6 +400,10 @@ BlendRef CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bM
         return {};
     if (!motion_id_usable(motion_ID, "LL_PlayCycle"))
         return {};
+    // Before the player's eyes a model keeps the motion it has rather than let a limb fall back to where it is bound.
+    const BoneSet& untold = m_rig->slots[motion_ID.slot].untold;
+    if (m_authored_blends && (untold.test(LL_GetBoneRoot()) || !(untold & m_rig->part_bones[part]).empty()))
+        return {};
 
     float effective_minimum_time = m_authored_blends ? 0.f : AnimationBlend::g_min_time;
     const float absolute_speed = _abs(Speed);
@@ -699,21 +703,25 @@ void CKinematicsAnimated::give_back_motions()
     m_events.clear();
 }
 
-void CKinematicsAnimated::Rig::add(shared_motions&& motions, const vecBones& bones)
+void CKinematicsAnimated::Rig::add(pcstr model, shared_motions&& motions, const vecBones& bones)
 {
     MotionSlot& slot = slots.emplace_back();
     slot.motions = std::move(motions);
-    BoneSet known;
+    for (const CBoneData* bone : bones)
+        slot.untold.set(bone->GetSelfID());
     for (const shared_str& track : slot.motions.tracks())
     {
         const auto bone = std::ranges::find(bones, track, &CBoneData::name);
         slot.bones.push_back(bone == bones.end() ? ClipSet::nobody : (*bone)->GetSelfID());
         if (bone != bones.end())
-            known.set((*bone)->GetSelfID());
+            slot.untold.set((*bone)->GetSelfID(), false);
     }
-    slot.whole = known.count() == bones.size();
-    if (known.empty())
-        Msg("! %s: the motions of this file are of another skeleton, the model stands still in them", slot.motions.id().c_str());
+    if (slot.untold.empty())
+        return;
+    const auto first = std::ranges::find_if(bones, [&](const CBoneData* bone) { return slot.untold.test(bone->GetSelfID()); });
+    const u32 lacking = slot.untold.count();
+    Msg("%c model [%s]: the motions of '%s' have no track for %u of its %zu bones, '%s' is the first of them",
+        lacking == bones.size() ? '!' : '~', model, slot.motions.id().c_str(), lacking, bones.size(), (*first)->name.c_str());
 }
 
 // A module's description of the model sets the speed and the flags of the model's own motions as they are read
@@ -770,7 +778,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags, std::s
         if (!FS.exist(path, "$level$", file) && !FS.exist(path, "$game_meshes$", file))
             return false;
         if (shared_motions set = motion_sets::of_file(file, path, *bones))
-            m_rig->add(std::move(set), *bones);
+            m_rig->add(N, std::move(set), *bones);
         else
             Msg("! error in model [%s]. Unable to load motion file '%s'.", N, file);
         return true;
@@ -790,7 +798,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags, std::s
         string_path nm;
         strconcat(sizeof(nm), nm, N, ".ogf");
         if (shared_motions set = motion_sets::of_model(nm, *data, *bones))
-            m_rig->add(std::move(set), *bones);
+            m_rig->add(N, std::move(set), *bones);
     }
 
     // A model does without one the game adds.
@@ -823,7 +831,8 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags, std::s
 poses::PlayedMotion CKinematicsAnimated::played(const MotionID id, const float seconds) const
 {
     const MotionSlot& slot = m_rig->slots[id.slot];
-    return {.clips = &slot.motions.clips(), .bones = slot.bones.data(), .clip = id.idx, .whole = slot.whole, .seconds = seconds};
+    return {.clips = &slot.motions.clips(), .bones = slot.bones.data(), .clip = id.idx, .whole = slot.untold.empty(),
+        .seconds = seconds};
 }
 
 poses::PlayedMotion CKinematicsAnimated::played(const BlendRef& motion, const float ahead) const
