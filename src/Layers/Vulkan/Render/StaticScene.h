@@ -35,6 +35,8 @@ public:
 
     // The sectors' trees are other ones now. The next frame takes them in, and no view is walked before it does.
     void outdate() { m_outdated = true; }
+    // Only the tree under this root of a sector.
+    void outdate(const dxRender_Visual* root) { m_changed.push_back(root); }
     void clear();
     // Once a frame, before any view is walked: which leaves are within their draw distance.
     void frame(const xr_vector<CSector*>& level);
@@ -45,6 +47,7 @@ private:
     void flatten(const xr_vector<CSector*>& level);
 
     xr_vector<Sector> m_sectors;
+    xr_vector<const dxRender_Visual*> m_changed; // roots
     Fvector m_camera{};
     u32 m_frame{};
     u32 m_quality{}; // what the reaches are made for

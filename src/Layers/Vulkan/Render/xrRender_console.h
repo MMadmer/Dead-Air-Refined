@@ -281,14 +281,6 @@ extern float ps_r1_pps_u;
 extern float ps_r1_pps_v;
 extern int ps_r1_force_geomx;
 extern int ps_r1_GlowsPerFrame;
-extern Flags32 ps_r1_flags;
-
-enum
-{
-    R1FLAG_DLIGHTS = (1 << 0),
-    R1FLAG_FFP = (1 << 1), // don't use shaders, only fixed-function pipeline or software processing
-    R1FLAG_FFP_LIGHTMAPS = (1 << 2),
-};
 
 // The r2_ settings
 extern bool ps_r2_sun_static;
@@ -389,29 +381,18 @@ extern int ps_r3_dyn_wet_surf_sm_res; // 256
 enum
 {
     R2FLAG_SUN = (1 << 0),
-    R2FLAG_SUN_FOCUS = (1 << 1),
-    R2FLAG_SUN_TSM = (1 << 2),
     R2FLAG_TONEMAP = (1 << 4),
     R2FLAG_AA = (1 << 5),
     R2FLAG_GI = (1 << 6),
-    R2FLAG_FASTBLOOM = (1 << 7),
     R2FLAG_GLOBALMATERIAL = (1 << 8),
     R2FLAG_R1LIGHTS = (1 << 10),
-
     R2FLAG_EXP_DONT_TEST_SHADOWED = (1 << 15),
-
-    R2FLAG_EXP_MT_CALC = (1 << 18),
-
     R2FLAG_SOFT_WATER = (1 << 19), //	Igor: need restart
     R2FLAG_SOFT_PARTICLES = (1 << 20), //	Igor: need restart
     R2FLAG_VOLUMETRIC_LIGHTS = (1 << 21),
     R2FLAG_STEEP_PARALLAX = (1 << 22),
     R2FLAG_DOF = (1 << 23),
-
-    R1FLAG_DETAIL_TEXTURES = (1 << 24),
-
     R2FLAG_DETAIL_BUMP = (1 << 25),
-
     R3FLAG_DYN_WET_SURF = (1 << 26),
     R3FLAG_VOLUMETRIC_SMOKE = (1 << 27),
 };
@@ -422,7 +403,6 @@ enum
     R2FLAGEXT_WIREFRAME = (1 << 6),
     R_FLAGEXT_HOM_DEPTH_DRAW = (1 << 7),
     R2FLAGEXT_SUN_ZCULLING = (1 << 8),
-    R3FLAGEXT_SSR_HALF_DEPTH = (1 << 10),
     R3FLAGEXT_SSR_JITTER = (1 << 11),
 };
 

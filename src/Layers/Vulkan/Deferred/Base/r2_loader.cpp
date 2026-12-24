@@ -1840,6 +1840,7 @@ bool CRender::AttachPiece(LevelPieces& pieces, u32 index)
             continue;
         }
         static_cast<FHierrarhyVisual*>(parent)->children.push_back(visual);
+        Statics.outdate(parent);
         piece.links.push_back({parent, visual});
     }
 
@@ -1858,7 +1859,10 @@ void CRender::ReleasePiece(LevelPieces& pieces, u32 index)
 {
     LevelPieces::Piece& piece = *pieces.pieces[index];
     for (const overlay_visual& link : piece.links)
+    {
         std::erase(static_cast<FHierrarhyVisual*>(link.parent)->children, link.visual);
+        Statics.outdate(link.parent);
+    }
     piece.links.clear();
 
     // The parents first: a hierarchy's children are links (bDontDelete), freed as visuals of their own.
@@ -1894,7 +1898,6 @@ void CRender::NotifyPieces(bool before, bool visible)
         return;
     }
     da_rt_level_load();
-    Statics.outdate();
     // The lamps' cached static slices and the rain's map hold the casters they drew, and their lists of a piece's
     // trees by pointer: every one is drawn again.
     da_smap_cache_forget();

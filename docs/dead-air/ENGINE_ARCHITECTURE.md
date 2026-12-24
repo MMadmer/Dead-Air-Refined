@@ -34,6 +34,7 @@ document first. What a subsystem is inside is its own document (`ENGINE_SURFACE.
 
 Each layer includes only what stands above it in this list. `tools/check/layers.py` holds the rule over the `#include`
 lines, module by module in the order it names (`ORDER`), and with it the names and headers that have one place (section 8).
+What draws the scene (`Render`, `Deferred`) speaks to the device by `gvk.h` and not by the core's own `vk_api.h`.
 What broke a rule when the check was made is written in `tools/check/layers_debt.txt`, which only shrinks: a new violation
 fails, and so does a row whose debt is paid, until `--settle` takes it out. `--graph` shows who includes whom.
 

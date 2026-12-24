@@ -720,7 +720,7 @@ def write_interfaces(model):
     lines = HEADER + ["//", "// The object interfaces of the core: each with the methods the renderer calls.",
                       "// Written by tools/vulkan_native/gen_gvk.py; signatures and orders are the Windows SDK's,",
                       "// what a call answers is gvk_result.h's.",
-                      "#pragma once", "", '#include "gvk_constants.h"', '#include "gvk_result.h"', '#include "gvk_vertex.h"', "",
+                      "#pragma once", "", '#include "gvk_constants.h"', '#include "gvk_pass.h"', '#include "gvk_result.h"', '#include "gvk_vertex.h"', "",
                       "namespace gvk", "{"]
     lines += ["class %s;" % name for name, *_ in INTERFACES] + ["class %s;" % n for n in OPAQUE] + [""]
     lines += ["// The root of the core's objects: a count of references kept in the object; the last Release destroys it.",

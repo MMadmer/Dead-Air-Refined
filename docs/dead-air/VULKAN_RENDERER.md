@@ -935,8 +935,8 @@ The main view, the sun's cascades, the rain's map and every lamp's face walk the
   into one mask; what is left meets the occlusion raster in the main view (the group first, then the leaf) and goes into
   the lists. A leaf comes once, however many openings show it.
 - **Whoever edits a sector's tree says so** (`StaticScene::outdate`): a piece of the level that comes or goes, the plants
-  and the reeds that stand in for the stock ones. The next frame takes the trees in
-  again, and a leaf that stayed keeps its verdict and its passage. A skeleton or a particle system in a sector's tree is
+  and the reeds that stand in for the stock ones. A piece names the roots it hangs on, and the next frame takes in
+  their sectors alone; the others name none, and it takes in every sector. A leaf that stayed keeps its verdict and its passage. A skeleton or a particle system in a sector's tree is
   not static and is left out with a line in the log.
 
 ### 18.1 Occluders

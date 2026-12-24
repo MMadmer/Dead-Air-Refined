@@ -42,17 +42,25 @@ float reach_of(float radius, u32 quality)
 void StaticScene::clear()
 {
     m_sectors.clear();
+    m_changed.clear();
     m_outdated = true;
 }
 
 void StaticScene::flatten(const xr_vector<CSector*>& level)
 {
-    // A leaf that stays keeps its verdict and its passage.
-    const xr_vector<Sector> last = std::move(m_sectors);
+    m_sectors.resize(level.size());
     xr_flat_hash_map<const dxRender_Visual*, std::pair<const Group*, u32>> known;
-    for (const Sector& sector : last)
+    for (size_t id = 0; id < level.size(); ++id)
     {
-        for (const Group& group : sector.groups)
+        dxRender_Visual* root = level[id]->root();
+        if (!m_outdated && !std::ranges::contains(m_changed, root))
+            continue;
+        Sector& sector = m_sectors[id];
+
+        // A leaf that stays keeps its verdict and its passage.
+        const Sector last = std::exchange(sector, {});
+        known.clear();
+        for (const Group& group : last.groups)
         {
             for (u64 left = group.held & ~group.fresh; left; left &= left - 1)
             {
@@ -60,13 +68,6 @@ void StaticScene::flatten(const xr_vector<CSector*>& level)
                 known.emplace(group.visuals[i], std::make_pair(&group, i));
             }
         }
-    }
-
-    m_sectors.clear();
-    m_sectors.resize(level.size());
-    for (size_t id = 0; id < level.size(); ++id)
-    {
-        Sector& sector = m_sectors[id];
 
         const auto add_parts = [&](auto&& self, const FHierrarhyVisual* of) -> void {
             for (dxRender_Visual* child : of->children)
@@ -124,9 +125,10 @@ void StaticScene::flatten(const xr_vector<CSector*>& level)
             default: add_leaf(visual);
             }
         };
-        if (dxRender_Visual* root = level[id]->root())
+        if (root)
             walk(walk, root);
     }
+    m_changed.clear();
     m_outdated = false;
 }
 
@@ -134,15 +136,15 @@ void StaticScene::frame(const xr_vector<CSector*>& level)
 {
     const u32 quality = std::min(ps_r_optimize_static, u32(geometry_optimization_high));
     const bool remeasure = std::exchange(m_quality, quality) != quality;
-    if (m_outdated)
-        flatten(level);
-    else if (remeasure)
+    if (remeasure)
     {
         for (Sector& sector : m_sectors)
             for (Group& group : sector.groups)
                 for (u32 i = 0; i < Group::Size; ++i)
                     group.reach[i] = reach_of(group.radius[i], quality);
     }
+    if (m_outdated || !m_changed.empty())
+        flatten(level);
 
     // Past a gap or a leap of the camera nothing crossed its distance before the player's eyes.
     constexpr float leap = 8.f;

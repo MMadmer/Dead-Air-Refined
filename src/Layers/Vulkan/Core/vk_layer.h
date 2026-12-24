@@ -409,11 +409,13 @@ private:
         u32 range = 0, block = 0;
         VkDeviceSize size = 0;
     };
-    bool AddBlock(VkDeviceSize size);
-    void DropBlock(Block& block);
+    // False when there is no memory. Another thread may have taken of the block by the time it returns.
+    bool AddBlock(std::unique_lock<std::mutex>& lock, VkDeviceSize size);
     std::atomic<u64> m_bytesInUse{0};
     Device* m_device = nullptr;
     std::mutex m_lock;
+    std::condition_variable m_added;
+    bool m_adding = false; // a thread is asking the device for a block
     MemoryRanges m_ranges;
     std::vector<Block> m_blocks;
     std::vector<Piece> m_pieces;
