@@ -168,7 +168,7 @@ TEST(kernel, a_checksum_is_one_however_the_bytes_are_cut)
         }
 
     constexpr pcstr path = "gamedata\\levels/l01_escape\\level.geom", letters = "gamedatalevelsl01_escapelevel.geom";
-    CHECK(path_crc32(path, xr_strlen(path)) == crc32(letters, xr_strlen(letters)));
+    CHECK(path_crc32(path, u32(xr_strlen(path))) == crc32(letters, u32(xr_strlen(letters))));
 }
 
 TEST(kernel, a_reader_stays_in_its_bytes)

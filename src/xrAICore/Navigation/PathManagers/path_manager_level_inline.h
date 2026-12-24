@@ -85,7 +85,7 @@ IC bool CLevelPathManager::is_accessible(const _index_type& vertex_id) const
 }
 
 TEMPLATE_SPECIALIZATION
-IC void CLevelPathManager::begin(const _index_type& vertex_id, const_iterator& begin, const_iterator& end)
+IC void CLevelPathManager::begin(const _index_type&, const_iterator& begin, const_iterator& end)
 {
     this->graph->begin(best_node, begin, end);
 }

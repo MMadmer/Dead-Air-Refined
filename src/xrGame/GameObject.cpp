@@ -44,7 +44,6 @@
 #include "triggers/LevelTriggers.h"
 #include "triggers/TriggerWorld.h"
 
-
 #ifdef DEBUG
 #include "debug_renderer.h"
 #include "PHDebug.h"
@@ -54,7 +53,7 @@
 static const float base_spu_epsP = 0.05f;
 static const float base_spu_epsR = 0.05f;
 
-CGameObject::CGameObject() : SpatialBase(g_pGamePersistent->SpatialSpace), scriptBinder(this)
+CGameObject::CGameObject() : GameObjectSides(g_pGamePersistent->SpatialSpace), scriptBinder(this)
 {
     Props.storage = 0;
     Parent = nullptr;
@@ -415,7 +414,6 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
     if (E->name_replace()[0])
         cName_set(E->name_replace());
 
-
     //Alundaio:
     //R_ASSERT(!Level().Objects.net_Find(E->ID));
     if (const auto obj = Level().Objects.net_Find(E->ID))
@@ -464,11 +462,8 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
     CSE_ALifeObject* O = smart_cast<CSE_ALifeObject*>(E);
     if (O && xr_strlen(O->m_ini_string))
     {
-#pragma warning(push)
-#pragma warning(disable : 4238)
         IReader reader((void*)((O->m_ini_string).c_str()), O->m_ini_string.size());
         m_ini_file = xr_new<CInifile>(&reader, FS.get_path("$game_config$")->m_Path);
-#pragma warning(pop)
     }
 
     m_story_id = ALife::_STORY_ID(-1);
@@ -844,7 +839,7 @@ void CGameObject::spatial_register()
         return;
     Center(spatial.sphere.P);
     spatial.sphere.R = Radius();
-    SpatialBase::spatial_register();
+    GameObjectSides::spatial_register();
     LevelTriggers::moved(*this, spatial.sphere);
 }
 
@@ -852,7 +847,7 @@ void CGameObject::spatial_unregister()
 {
     if (spatial_registered())
         LevelTriggers::moved(*this, spatial.sphere);
-    SpatialBase::spatial_unregister();
+    GameObjectSides::spatial_unregister();
 }
 
 void CGameObject::spatial_move()
@@ -865,7 +860,7 @@ void CGameObject::spatial_move()
     const Fsphere from = spatial.sphere;
     Center(spatial.sphere.P);
     spatial.sphere.R = Radius();
-    SpatialBase::spatial_move();
+    GameObjectSides::spatial_move();
     if (spatial_registered())
         LevelTriggers::moved(*this, from);
 }
@@ -1133,7 +1128,7 @@ void CGameObject::shedule_Update(u32 dt)
         Msg("--NeedToDestroyObject for [%d][%d]", ID(), Device.dwFrame);
         DestroyObject();
     }
-    ScheduledBase::shedule_Update(dt);
+    GameObjectSides::shedule_Update(dt);
     spatial_update(base_spu_epsP * 1, base_spu_epsR * 1);
     // Always make me crow on shedule-update
     // Makes sure that update-cl called at least with freq of shedule-update

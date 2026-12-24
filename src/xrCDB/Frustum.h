@@ -118,16 +118,16 @@ public:
 public:
     IC void _clear() { p_count = 0; }
     void _add(Fplane& P);
-    void _add(Fvector& P1, Fvector& P2, Fvector& P3);
+    void _add(const Fvector& P1, const Fvector& P2, const Fvector& P3);
 
     void SimplifyPoly_AABB(sPoly* P, Fplane& plane);
 
     void CreateOccluder(Fvector* p, size_t count, Fvector& vBase, CFrustum& clip);
     bool CreateFromClipPoly(
         Fvector* p, size_t count, Fvector& vBase, CFrustum& clip); // returns 'false' if creation failed
-    void CreateFromPoints(Fvector* p, size_t count, Fvector& vBase);
+    void CreateFromPoints(const Fvector* p, size_t count, const Fvector& vBase);
     void CreateFromMatrix(Fmatrix& M, u32 mask);
-    void CreateFromPortal(sPoly* P, Fvector& vPN, Fvector& vBase, Fmatrix& mFullXFORM);
+    void CreateFromPortal(sPoly* poly, const Fvector& vBase, const Fmatrix& view);
     void CreateFromPlanes(Fplane* p, size_t count);
 
     sPoly* ClipPoly(sPoly& src, sPoly& dest) const;

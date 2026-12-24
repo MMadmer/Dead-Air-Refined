@@ -106,7 +106,7 @@ public:
     // What a game's level does once the view of the frame is made: the HUD, and all that follows the eye or the shots.
     virtual void OnViewed();
     // The voxel terrain changed within `box` (an edit of the running game, a save's): the collision is the new one already.
-    virtual void OnTerrainChanged(const Fbox& box) {}
+    virtual void OnTerrainChanged(const Fbox&) {}
     virtual void OnRender();
     virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert);
 

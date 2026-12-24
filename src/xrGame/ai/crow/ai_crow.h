@@ -43,7 +43,7 @@ class CAI_Crow : public CEntity
     {
         using MotionSVec = svector<MotionID, MAX_ANIM_COUNT>;
         MotionSVec m_Animations;
-        const MotionID& GetRandom() { return m_Animations[Random.randI(0, m_Animations.size())]; }
+        const MotionID& GetRandom() { return Random.pick(m_Animations); }
         // Answers whether the model has any of them.
         bool Load(IKinematicsAnimated* visual, cpcstr prefix, cpcstr prefix2);
     };

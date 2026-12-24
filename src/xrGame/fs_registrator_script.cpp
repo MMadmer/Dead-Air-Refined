@@ -50,7 +50,7 @@ public:
     // for a script scanning an optional directory, so it reads as empty. Out of
     // range answers "" for the same reason: at() would throw across the Lua
     // boundary, and neither fault is something a script can pcall its way out of.
-    u32 Size() { return m_p ? m_p->size() : 0; }
+    u32 Size() { return m_p ? u32(m_p->size()) : 0; }
     LPCSTR GetAt(u32 idx) { return (m_p && idx < m_p->size()) ? m_p->at(idx) : ""; }
     void Free()
     {

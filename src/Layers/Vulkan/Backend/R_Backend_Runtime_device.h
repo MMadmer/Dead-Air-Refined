@@ -507,7 +507,7 @@ IC bool CBackend::ApplyVertexLayout()
         gvk::InputLayout* pLayout = nullptr;
 
         const gvk::Result made = HW.pDevice->CreateInputLayout(&decl->dx11_dcl_code[0],
-            decl->dx11_dcl_code.size() - 1, m_pInputSignature->data(),
+            u32(decl->dx11_dcl_code.size()) - 1, m_pInputSignature->data(),
             m_pInputSignature->size(), &pLayout);
 
         // Repairing the missing uv set - ONLY for the _lmh family: the material declares a

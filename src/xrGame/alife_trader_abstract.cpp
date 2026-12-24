@@ -54,11 +54,8 @@ void CSE_ALifeTraderAbstract::spawn_supplies()
 
         if (xr_strlen(dynamic_object->m_ini_string))
         {
-#pragma warning(push)
-#pragma warning(disable : 4238)
             IReader reader((void*)dynamic_object->m_ini_string.c_str(), xr_strlen(dynamic_object->m_ini_string));
             CInifile ini(&reader, FS.get_path("$game_config$")->m_Path);
-#pragma warning(pop)
 
             if (ini.section_exist("dont_spawn_character_supplies"))
                 specific_character_supply = false;
@@ -163,7 +160,7 @@ void CSE_ALifeTraderAbstract::add_online(const bool& update_registries)
 void add_offline_impl(
     CSE_ALifeDynamicObject* object, const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries)
 {
-    for (u32 i = 0, n = saved_children.size(); i < n; ++i)
+    for (size_t i = 0, n = saved_children.size(); i < n; ++i)
     {
         CSE_ALifeDynamicObject* child =
             smart_cast<CSE_ALifeDynamicObject*>(ai().alife().objects().object(saved_children[i], true));

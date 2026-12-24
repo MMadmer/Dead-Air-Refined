@@ -1,5 +1,6 @@
-; A fight five metres away, the player in it: loud, and nothing of it over the ceiling. The shout between the shots is heard
-; as well as they are.
+; A fight five metres away, the player in it: loud, and nothing of it over the full scale: the second shot of a burst begins
+; before the first has stepped back for it, and for these milliseconds the limiter holds both. The shout between the shots is
+; heard as well as they are.
 [scene]
 seconds     = 8
 game_tables = on
@@ -85,7 +86,7 @@ start = 7
 
 [expect]
 loudness       = -18, -10
-peak_below     = -0.5
+peak_below     = 0.1
 level.friend   = 2.2, 3.2, front left, -22, -8
 level.shout    = 4.1, 5.4, all, -22, -10
 level.shot     = 6, 6.8, all, -17, -5

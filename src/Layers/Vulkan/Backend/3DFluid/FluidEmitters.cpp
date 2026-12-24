@@ -47,7 +47,7 @@ void CFluidEmitters::DestroyShaders()
 void CFluidEmitters::RenderDensity(const CFluidData& FluidData)
 {
     const xr_vector<CEmitter>& Emitters = FluidData.GetEmittersList();
-    u32 iNumEmitters = Emitters.size();
+    const size_t iNumEmitters = Emitters.size();
 
     for (u32 i = 0; i < iNumEmitters; ++i)
     {
@@ -60,7 +60,7 @@ void CFluidEmitters::RenderDensity(const CFluidData& FluidData)
 void CFluidEmitters::RenderVelocity(const CFluidData& FluidData)
 {
     const xr_vector<CEmitter>& Emitters = FluidData.GetEmittersList();
-    u32 iNumEmitters = Emitters.size();
+    const size_t iNumEmitters = Emitters.size();
 
     for (u32 i = 0; i < iNumEmitters; ++i)
     {

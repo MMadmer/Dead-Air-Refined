@@ -1,7 +1,8 @@
 #pragma once
 
 #include "Engine.h"
-#include "Common/Noncopyable.hpp"
+
+class ISheduled;
 
 // How often an object takes its turn, and its place among the others.
 class SchedulerData
@@ -18,6 +19,9 @@ public:
 
     // The time to the next turn: the scale leads from the shortest one, 0, to the longest one, 1.
     [[nodiscard]] u32 Period(float scale) const;
+#ifdef DEBUG
+    void check_turn(const ISheduled& owner);
+#endif
 };
 
 class XR_NOVTABLE ISheduled
@@ -34,17 +38,30 @@ public:
 
 inline ISheduled::~ISheduled() = default;
 
-class XR_NOVTABLE ScheduledBase : public virtual ISheduled, Noncopyable
+// What takes its turns, over the interface it shows (SpatialOf).
+template <std::derived_from<ISheduled> Interface>
+class XR_NOVTABLE ScheduledOf : public Interface
 {
 public:
     SchedulerData shedule;
 
-    ~ScheduledBase() override;
+    using Interface::Interface;
+    ScheduledOf() = default;
+    ScheduledOf(const ScheduledOf&) = delete;
+    ScheduledOf& operator=(const ScheduledOf&) = delete;
+    ~ScheduledOf() override { shedule_unregister(); }
 
     SchedulerData& GetSchedulerData() override { return shedule; }
-    void shedule_Update(u32 dt) override;
+    void shedule_Update(u32) override
+    {
+#ifdef DEBUG
+        shedule.check_turn(*this);
+#endif
+    }
 
 protected:
-    void shedule_register();
-    void shedule_unregister();
+    void shedule_register() { Engine.Sheduler.Register(this); }
+    void shedule_unregister() { Engine.Sheduler.Unregister(this); }
 };
+
+using ScheduledBase = ScheduledOf<ISheduled>;

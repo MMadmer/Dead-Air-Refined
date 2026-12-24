@@ -240,7 +240,7 @@ bool has_physics_collision_shapes(const IKinematics& K)
     return false;
 }
 
-void phys_shell_verify_model(IKinematics& K)
+void phys_shell_verify_model([[maybe_unused]] IKinematics& K)
 {
     VERIFY2(has_physics_collision_shapes(K),
         make_string("Can not create physics shell for model %s because it has no physics collision shapes set",

@@ -483,8 +483,8 @@ void CRender::Render()
         }
 
         // stats
-        Stats.l_shadowed = LP.v_shadowed.size();
-        Stats.l_unshadowed = LP.v_point.size() + LP.v_spot.size();
+        Stats.l_shadowed = u32(LP.v_shadowed.size());
+        Stats.l_unshadowed = u32(LP.v_point.size() + LP.v_spot.size());
         Stats.l_total = Stats.l_shadowed + Stats.l_unshadowed;
 
         LP.sort();

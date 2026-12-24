@@ -32,7 +32,7 @@ class CPatrolPath : public CGraphAbstractSerialize<CPatrolPoint, float, u32>
 private:
     struct CAlwaysTrueEvaluator
     {
-        IC bool operator()(const Fvector& position) const { return (true); }
+        IC bool operator()(const Fvector&) const { return (true); }
     };
 
 protected:

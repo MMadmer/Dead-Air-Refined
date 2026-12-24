@@ -82,7 +82,7 @@ private:
     shared_str m_cur_cmd;
     int m_select_tip;
     int m_start_tip;
-    u32 m_prev_length_str{};
+    size_t m_prev_length_str{};
 
 public:
     CConsole(const CConsole&) = delete;

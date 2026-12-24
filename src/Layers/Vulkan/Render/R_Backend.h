@@ -1,6 +1,5 @@
 #pragma once
 
-
 #define PGO(a)
 
 #include "Layers/Vulkan/Render/BufferUtils.h"
@@ -47,8 +46,6 @@ struct R_statistics
     R_statistics_element s_dynamic_inst;
 };
 
-#pragma warning(push)
-#pragma warning(disable:4324)
 class CBackend
 {
 public:
@@ -436,7 +433,6 @@ private:
 public:
     CStateManager StateManager;
 };
-#pragma warning(pop)
 
 #define RCache RImplementation.get_imm_context().cmd_list
 } // namespace xray::render

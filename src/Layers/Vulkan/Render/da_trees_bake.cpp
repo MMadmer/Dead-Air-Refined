@@ -379,7 +379,7 @@ bool gpu()
         // The quads' geometry: 64 quads an instance, SV_VertexID only (the vertex stream is a placeholder).
         xr_vector<u16> indices;
         for (u16 e = 0; e < 64; ++e)
-            for (const u16 i : {0, 1, 2, 2, 1, 3})
+            for (const int i : {0, 1, 2, 2, 1, 3})
                 indices.push_back(u16(e * 4 + i));
         static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
         g_sh.vb.Create(256 * sizeof(float));

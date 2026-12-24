@@ -20,12 +20,8 @@
 #include "Missile.h"
 #include "sound_memory_manager.h"
 #include "stalker_movement_manager_smart_cover.h"
-// CGrenade and CTorch inherit engine interfaces by dominance; the C4250 notes belong to their headers.
-#pragma warning(push)
-#pragma warning(disable : 4250)
 #include "Grenade.h"
 #include "Torch.h"
-#pragma warning(pop)
 #include "Weapon.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/da_snow_field.h"

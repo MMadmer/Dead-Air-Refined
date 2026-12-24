@@ -194,8 +194,6 @@ public:
     }
 };
 
-#pragma warning(push)
-#pragma warning(disable : 4512)
 // wrapper
 class adopt_compiler
 {
@@ -315,7 +313,6 @@ public:
 
     adopt_dx10options _dx10Options() { return adopt_dx10options(); };
 };
-#pragma warning(pop)
 
 class adopt_blend
 {
@@ -466,11 +463,17 @@ void CResourceManager::LS_Load()
 }
 
 void CResourceManager::LS_Unload() { ScriptEngine.unload(); }
+// The scripts name a shader in a folder with an underscore for each of its slashes.
+static void name_in_scripts(string256& name, pcstr shader)
+{
+    xr_strcpy(name, shader);
+    std::replace(name, name + xr_strlen(name), '\\', '_');
+}
+
 BOOL CResourceManager::_lua_HasShader(LPCSTR s_shader)
 {
     string256 undercorated;
-    for (int i = 0, l = xr_strlen(s_shader) + 1; i < l; i++)
-        undercorated[i] = ('\\' == s_shader[i]) ? '_' : s_shader[i];
+    name_in_scripts(undercorated, s_shader);
 
     ScopeLock scope(&ScriptEngineLock);
     return ScriptEngine.object(undercorated, "normal", LUA_TFUNCTION) ||
@@ -482,10 +485,8 @@ Shader* CResourceManager::_lua_Create(LPCSTR d_shader, LPCSTR s_textures)
     CBlender_Compile C;
     Shader S;
 
-    // undecorate
     string256 undercorated;
-    for (int i = 0, l = xr_strlen(d_shader) + 1; i < l; i++)
-        undercorated[i] = ('\\' == d_shader[i]) ? '_' : d_shader[i];
+    name_in_scripts(undercorated, d_shader);
     LPCSTR s_shader = undercorated;
 
     // Access to template

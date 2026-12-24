@@ -215,7 +215,7 @@ void ai_obstacle::compute_impl()
         compute_matrix(box, half_size);
         add_area(box);
     }
-    m_crc = m_area.empty() ? 0 : crc32(&*m_area.begin(), m_area.size() * sizeof(m_area[0]));
+    m_crc = m_area.empty() ? 0 : crc32(m_area.data(), u32(m_area.size() * sizeof(m_area[0])));
 }
 
 void ai_obstacle::add_area(const Fmatrix& box)

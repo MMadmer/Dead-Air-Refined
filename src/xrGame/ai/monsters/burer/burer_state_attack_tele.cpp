@@ -197,7 +197,7 @@ void CStateBurerAttackTele::FindFreeObjects(xr_vector<IGameObject*>& tpObjects, 
 
 void CStateBurerAttackTele::FindObjects()
 {
-    u32 res_size = tele_objects.size();
+    const size_t res_size = tele_objects.size();
     tele_objects.clear();
 
     m_nearest.clear();

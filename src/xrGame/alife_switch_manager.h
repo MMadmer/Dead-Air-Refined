@@ -9,7 +9,7 @@
 #pragma once
 #include "alife_simulator_base.h"
 
-class CALifeSwitchManager : public virtual CALifeSimulatorBase
+class CALifeSwitchManager : public CALifeSimulatorBase
 {
 protected:
     using inherited = CALifeSimulatorBase;

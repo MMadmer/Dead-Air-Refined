@@ -143,6 +143,7 @@ struct alignas(64) Boxes
 {
     float lo[3][LANES], hi[3][LANES];
     u32 type[LANES];
+    u32 to_whole_lines[LANES];
 
     Boxes()
     {
@@ -520,13 +521,13 @@ struct SpatialIndex::Tree
         if (boxes.holds(block % LANES, bounds))
             return false;
         Bounds grown = boxes.get(block % LANES);
-        const float area = grown.area();
+        const float before = grown.area();
         for (u32 axis = 0; axis < 3; ++axis)
         {
             grown.lo[axis] = std::min(grown.lo[axis], bounds.lo[axis]);
             grown.hi[axis] = std::max(grown.hi[axis], bounds.hi[axis]);
         }
-        return grown.area() - area > reach + bounds.area();
+        return grown.area() - before > reach + bounds.area();
     }
 
     // Another level over the last.

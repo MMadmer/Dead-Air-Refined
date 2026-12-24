@@ -67,8 +67,8 @@ public:
     XML_NODE SearchForAttribute(CONST_XML_NODE start_node, pcstr tag_name, pcstr attrib, pcstr attrib_value_pattern) const;
 
     //возвращает количество узлов с заданым именем
-    size_t GetNodesNum(pcstr path, const size_t index, pcstr tag_name) const;
-    size_t GetNodesNum(CONST_XML_NODE node, pcstr tag_name, bool includingComments = true) const;
+    int GetNodesNum(pcstr path, const size_t index, pcstr tag_name) const;
+    int GetNodesNum(CONST_XML_NODE node, pcstr tag_name, bool includingComments = true) const;
 
     //переместиться по XML дереву
     //путь задается в форме PARENT:CHILD:CHIDLS_CHILD

@@ -10,7 +10,7 @@ namespace
 constexpr u32 MOMENT = 20;            // slices, 400 ms: the ear tells how loud something is by no less
 constexpr float QUIET_SHARE = .01f;   // of the loudest moment's energy: a quieter one is a pause
 constexpr float USUAL = .95f;         // of the moments are no louder
-constexpr float WHOLE = 10.f;         // seconds; a longer recording is looked at in
+constexpr float WHOLE = 60.f;         // seconds; a longer recording is looked at in
 constexpr u32 PLACES = 24;            // places
 constexpr float PLACE = .5f;          // of so many seconds, of which the meter needs the first tenth to settle
 
@@ -55,18 +55,20 @@ SoundFindings SoundFindings::of(
     found.peak = highest_of(samples);
     found.ends = std::max(highest_of(samples.first(channels)), highest_of(samples.last(channels)));
 
+    // With silence before and after it: a blow at its very beginning or end is as loud as one in its middle, and one shorter
+    // than a moment has a loudness too.
+    const float slice = float(samples.size() / channels) / (float(rate) * SoundLevels::SLICE * float(levels.size()));
     xr_vector<float> moments;
+    moments.reserve(levels.size() + MOMENT);
     float energy = 0.f;
-    for (size_t i = 0; i < levels.size(); ++i)
+    for (size_t i = 0; i + 1 < levels.size() + MOMENT; ++i)
     {
-        energy += levels[i].energy - (i >= MOMENT ? levels[i - MOMENT].energy : 0.f);
-        if (i + 1 >= MOMENT)
-            moments.push_back(std::max(energy, 0.f) / MOMENT);
+        if (i < levels.size())
+            energy += levels[i].energy;
+        if (i >= MOMENT)
+            energy -= levels[i - MOMENT].energy;
+        moments.push_back(std::max(energy, 0.f) * slice / MOMENT);
     }
-    // A shorter one is as loud as with silence after it.
-    if (moments.empty())
-        moments.push_back(energy / float(levels.size()) * float(samples.size() / channels) /
-            (float(rate) * SoundLevels::SLICE * MOMENT));
     found.loudness = usual_loudness(moments);
     return found;
 }

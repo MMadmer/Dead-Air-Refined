@@ -549,12 +549,11 @@ IConsole_Command* CConsole::find_next_cmd(pcstr in_str, shared_str& out_str)
 
 bool CConsole::add_internal_cmds(pcstr in_str, vecTipsEx& out_v)
 {
-    u32 cur_count = out_v.size();
-    if (cur_count >= MAX_TIPS_COUNT)
+    if (out_v.size() >= MAX_TIPS_COUNT)
     {
         return false;
     }
-    u32 in_sz = xr_strlen(in_str);
+    const int in_sz = int(xr_strlen(in_str));
 
     bool res = false;
     // word in begin
@@ -562,8 +561,7 @@ bool CConsole::add_internal_cmds(pcstr in_str, vecTipsEx& out_v)
 
     for (const auto [name, command] : Console->Commands)
     {
-        u32 name_sz = xr_strlen(name);
-        if (name_sz >= in_sz)
+        if (int(xr_strlen(name)) >= in_sz)
         {
             name2.assign(name, in_sz);
             if (!xr_stricmp(name2.c_str(), in_str))
@@ -595,8 +593,7 @@ bool CConsole::add_internal_cmds(pcstr in_str, vecTipsEx& out_v)
             const bool dup = (std::find(out_v.begin(), out_v.end(), temp) != out_v.end());
             if (!dup)
             {
-                u32 name_sz = xr_strlen(name);
-                int fd_sz = name_sz - xr_strlen(fd_str);
+                const int fd_sz = int(xr_strlen(name) - xr_strlen(fd_str));
                 out_v.emplace_back(temp, fd_sz, fd_sz + in_sz);
                 res = true;
             }
@@ -630,7 +627,7 @@ void CConsole::update_tips()
     }
 
     pcstr cur = m_edit_string;
-    u32 cur_length = xr_strlen(cur);
+    const size_t cur_length = xr_strlen(cur);
 
     if (cur_length == 0)
     {
@@ -709,12 +706,11 @@ void CConsole::update_tips()
 void CConsole::select_for_filter(pcstr filter_str, const vecTips& in_v, vecTipsEx& out_v)
 {
     out_v.clear();
-    const u32 in_count = in_v.size();
-    if (in_count == 0 || !filter_str)
+    if (in_v.empty() || !filter_str)
         return;
 
     const bool all = xr_strlen(filter_str) == 0;
-    const size_t filter_str_len = xr_strlen(filter_str);
+    const int filter_str_len = int(xr_strlen(filter_str));
 
     for (const auto& str : in_v)
     {
@@ -724,7 +720,7 @@ void CConsole::select_for_filter(pcstr filter_str, const vecTips& in_v, vecTipsE
         {
             if (cpcstr fd_str = strstr(str.c_str(), filter_str))
             {
-                size_t fd_sz = str.size() - xr_strlen(fd_str);
+                const int fd_sz = int(str.size() - xr_strlen(fd_str));
                 out_v.emplace_back(str, fd_sz, fd_sz + filter_str_len);
             }
         }

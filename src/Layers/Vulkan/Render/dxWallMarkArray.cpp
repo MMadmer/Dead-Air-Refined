@@ -22,6 +22,6 @@ bool dxWallMarkArray::empty() { return m_CollideMarks.empty(); }
 
 ref_shader* dxWallMarkArray::dxGenerateWallmark()
 {
-    return m_CollideMarks.empty() ? nullptr : &m_CollideMarks[::Random.randI(0, m_CollideMarks.size())];
+    return m_CollideMarks.empty() ? nullptr : &::Random.pick(m_CollideMarks);
 }
 } // namespace xray::render

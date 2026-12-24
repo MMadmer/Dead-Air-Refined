@@ -9,7 +9,7 @@
 
 xrXRC XRC("global");
 
-void xrXRC::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
+void xrXRC::DumpStatistics(IGameFont& font, IPerformanceAlert*)
 {
     Stats.FrameEnd();
     font.OutNext("XRC (%s):", name);

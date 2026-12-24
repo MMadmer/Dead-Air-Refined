@@ -728,7 +728,7 @@ void get_files_list(xr_vector<shared_str>& files, LPCSTR dir, LPCSTR file_ext)
 
     FS_FileSet files_set;
     FS.file_list(files_set, dir, FS_ListFiles, (xr_string("*") + file_ext).c_str());
-    u32 len_str_ext = xr_strlen(file_ext);
+    const size_t len_str_ext = xr_strlen(file_ext);
 
     auto itb = files_set.begin();
     auto ite = files_set.end();

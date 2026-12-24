@@ -218,8 +218,8 @@ void test_field()
     for (int i = 0; i < 120; ++i)
     {
         const float x = random(-50, 50), z = random(-50, 50), r = random(1, 4), y = top(ground, x, z) + random(-6, i % 5 ? 3.f : 14.f);
-        vox_edit_info info;
-        Field next = edit(ground, {op(i & 1 ? VOX_DIG : VOX_FILL, i & 2 ? VOX_RECT : VOX_ROUND, x, y, z, r)}, &info);
+        vox_edit_info made;
+        Field next = edit(ground, {op(i & 1 ? VOX_DIG : VOX_FILL, i & 2 ? VOX_RECT : VOX_ROUND, x, y, z, r)}, &made);
         uint32_t outside = 0, through = 0;
         for (float pz = -63.5f; pz < 63; pz += 0.5f)
             for (float px = -63.5f; px < 63; px += 0.5f)
@@ -227,9 +227,9 @@ void test_field()
                 const float was = top(ground, px, pz), is = top(next, px, pz);
                 if (was == is)
                     continue;
-                outside += px < info.box.lo[0] || px > info.box.hi[0] || pz < info.box.lo[2] || pz > info.box.hi[2];
+                outside += px < made.box.lo[0] || px > made.box.hi[0] || pz < made.box.lo[2] || pz > made.box.hi[2];
                 // (A column may open onto a cave below it: it falls to the cave's floor, never to the field's.)
-                through += is < info.box.lo[1] || is < -45.f;
+                through += is < made.box.lo[1] || is < -45.f;
             }
         CHECK(!outside && !through, "edit %d at %.2f %.2f %.2f: %u columns outside, %u to the floor", i, x, y, z, outside, through);
         // What is matter and what is air stays so everywhere but at the body.

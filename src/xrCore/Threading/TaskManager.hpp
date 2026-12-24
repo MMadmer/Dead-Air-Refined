@@ -167,16 +167,18 @@ private:
     struct Thread; // what a thread is to the scheduler
     static thread_local Thread s_thread;
 
+    // What the workers tell each other of sleep, on a line of its own.
+    alignas(64) std::atomic<u32> m_news{}; // what an idle worker sleeps on
+    std::atomic<u32> m_sleeping{};         // workers about to sleep on it
+    std::atomic<bool> m_stop{};
+    std::byte m_rest_of_line[64 - 2 * sizeof(std::atomic<u32>) - sizeof(std::atomic<bool>)]{};
+
     const size_t m_count;
     const bool m_cores_differ;
     // One more than the workers: the last deque is that of all the other threads.
     std::unique_ptr<Worker[]> m_workers;
     std::unique_ptr<std::thread[]> m_threads;
     std::unique_ptr<Background> m_background;
-
-    alignas(64) std::atomic<u32> m_news{}; // what an idle worker sleeps on
-    std::atomic<u32> m_sleeping{};         // workers about to sleep on it
-    std::atomic<bool> m_stop{};
 
     template <typename Function>
     static Task& Fill(Task& task, Function&& function)

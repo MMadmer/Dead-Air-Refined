@@ -13,10 +13,7 @@
 #include "danger_object.h"
 #include "Level.h"
 // CTorch inherits engine interfaces by dominance; the C4250 notes belong to its header, not to this file.
-#pragma warning(push)
-#pragma warning(disable : 4250)
 #include "Torch.h"
-#pragma warning(pop)
 #include "Weapon.h"
 #include "xrEngine/CameraBase.h"
 

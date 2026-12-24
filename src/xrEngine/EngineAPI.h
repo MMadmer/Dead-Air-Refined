@@ -16,16 +16,18 @@ public:
 inline IFactoryObject::~IFactoryObject() = default;
 inline IFactoryObject* IFactoryObject::_construct() { return this; }
 
-class XR_NOVTABLE FactoryObjectBase : public virtual IFactoryObject
+// What the factory makes, over the interface it shows (SpatialOf).
+template <std::derived_from<IFactoryObject> Interface>
+class XR_NOVTABLE FactoryObjectOf : public Interface
 {
 public:
-    CLASS_ID CLS_ID;
+    CLASS_ID CLS_ID{};
 
-    FactoryObjectBase(void* params) { CLS_ID = 0; }
-    FactoryObjectBase() { CLS_ID = 0; }
     CLASS_ID& GetClassId() override { return CLS_ID; }
     IFactoryObject* _construct() override { return IFactoryObject::_construct(); }
 };
+
+using FactoryObjectBase = FactoryObjectOf<IFactoryObject>;
 
 // What the game gives the engine (xrGame/xrGame.cpp).
 namespace xrGame

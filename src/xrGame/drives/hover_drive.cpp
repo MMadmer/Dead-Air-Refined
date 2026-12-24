@@ -100,7 +100,7 @@ void HoverDrive::go(float dt)
 
     if (step.length < EPS_L)
     {
-        line.passed_point() = line.path().size() - 1;
+        line.passed_point() = u32(line.path().size() - 1);
         way.set_speed(0.f);
         return;
     }

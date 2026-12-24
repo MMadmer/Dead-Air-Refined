@@ -31,10 +31,7 @@
 #include "stalker_planner.h"
 #include "visual_memory_manager.h"
 // CTorch inherits engine interfaces by dominance; the C4250 notes belong to its header, not to this file.
-#pragma warning(push)
-#pragma warning(disable : 4250)
 #include "Torch.h"
-#pragma warning(pop)
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
 

@@ -1294,7 +1294,7 @@ void CWeaponMagazined::OnNextFireMode()
         return;
     if (HasConditionType(eWeaponConditionFireMode))
         return;
-    m_iCurFireMode = (m_iCurFireMode + 1 + m_fit.fire_modes.size()) % m_fit.fire_modes.size();
+    m_iCurFireMode = (m_iCurFireMode + 1) % int(m_fit.fire_modes.size());
     SetQueueSize(GetCurrentFireMode());
     OnFireModeChanged();
 };
@@ -1307,7 +1307,8 @@ void CWeaponMagazined::OnPrevFireMode()
         return;
     if (HasConditionType(eWeaponConditionFireMode))
         return;
-    m_iCurFireMode = (m_iCurFireMode - 1 + m_fit.fire_modes.size()) % m_fit.fire_modes.size();
+    const int modes = int(m_fit.fire_modes.size());
+    m_iCurFireMode = (m_iCurFireMode - 1 + modes) % modes;
     SetQueueSize(GetCurrentFireMode());
     OnFireModeChanged();
 };

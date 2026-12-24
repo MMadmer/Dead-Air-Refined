@@ -12,16 +12,19 @@ public:
 
 inline ICollidable::~ICollidable() = default;
 
-// XXX: merge into IGameObject
-// XXX: can't be NOVTABLE because of dynamic_cast in the constructor.. Fix some day
-class /*XR_NOVTABLE*/ CollidableBase : public virtual ICollidable
+void destroy_collision_form(ICollisionForm*& form);
+
+// What an object is hit by, over the interface it shows (SpatialOf).
+template <std::derived_from<ICollidable> Interface>
+class XR_NOVTABLE CollidableOf : public Interface
 {
 public:
-    CollidableBase();
-    ~CollidableBase() override;
+    using Interface::Interface;
+    ~CollidableOf() override { destroy_collision_form(CForm); }
 
     void SetCForm(ICollisionForm* cform) override { CForm = cform; }
     ICollisionForm* GetCForm() const override { return CForm; }
+
 protected:
-    ICollisionForm* CForm;
+    ICollisionForm* CForm{};
 };

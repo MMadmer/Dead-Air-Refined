@@ -30,11 +30,8 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
             return;
     }
 
-#pragma warning(push)
-#pragma warning(disable : 4238)
     IReader reader((void*)ini_string, xr_strlen(ini_string));
     CInifile ini(&reader, FS.get_path("$game_config$")->m_Path);
-#pragma warning(pop)
     u8 loadoutIndex = 0;
     string32 loadoutSection = "spawn_loadout";
 
@@ -65,8 +62,7 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
 
         if (!spawnLoadouts.empty())
         {
-            s32 sel = Random.randI(0, spawnLoadouts.size());
-            if (ini.r_line(loadoutSection, spawnLoadouts.at(sel), &itmSection, &V))
+            if (ini.r_line(loadoutSection, Random.pick(spawnLoadouts), &itmSection, &V))
             {
                 VERIFY(xr_strlen(itmSection));
                 if (pSettings->section_exist(itmSection))
@@ -214,7 +210,7 @@ bool CSE_ALifeObject::keep_saved_data_anyway() const /* noexcept */ { return fal
 bool CSE_ALifeObject::is_spawn_supplies_flag_set(pcstr value, pcstr flag)
 {
     pcstr flagSubstring = strstr(value, flag);
-    int flagLength = strlen(flag);
+    const size_t flagLength = strlen(flag);
 
     if (flagSubstring != nullptr)
     {

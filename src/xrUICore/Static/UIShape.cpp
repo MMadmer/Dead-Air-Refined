@@ -209,13 +209,13 @@ void load_theme_file(CUIXml& xml)
 {
     STheme& t = theme();
     // Seeds first, then colours - some follow a seed -, then the styles that name them.
-    for (size_t i = 0, count = xml.GetNodesNum(xml.GetRoot(), "seed"); i < count; ++i)
+    for (int i = 0, count = xml.GetNodesNum(xml.GetRoot(), "seed"); i < count; ++i)
     {
         const shared_str name = xml.ReadAttrib("seed", i, "name", "");
         if (name.size())
             t.seeds[name] = UIShape::ParseColor(xml.ReadAttrib("seed", i, "value", nullptr), 0xFFFFFFFF);
     }
-    for (size_t i = 0, count = xml.GetNodesNum(xml.GetRoot(), "color"); i < count; ++i)
+    for (int i = 0, count = xml.GetNodesNum(xml.GetRoot(), "color"); i < count; ++i)
     {
         const shared_str name = xml.ReadAttrib("color", i, "name", "");
         if (!name.size())
@@ -233,7 +233,7 @@ void load_theme_file(CUIXml& xml)
         }
         t.colors[name] = value;
     }
-    for (size_t i = 0, count = xml.GetNodesNum(xml.GetRoot(), "style"); i < count; ++i)
+    for (int i = 0, count = xml.GetNodesNum(xml.GetRoot(), "style"); i < count; ++i)
     {
         const shared_str name = xml.ReadAttrib("style", i, "name", "");
         if (!name.size())

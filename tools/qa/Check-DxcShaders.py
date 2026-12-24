@@ -64,8 +64,8 @@ def native_passes(builder):
 
 
 def collect_jobs(builder, args, perms):
-    """key -> (kind, stage, name, defines). A key names the file and the defines in words that do not depend on
-    the tree, so two trees' runs line up."""
+    """key -> (kind, stage, name, defines), and the paths of the archives' files that no pipeline names. A key names the file
+    and the defines in words that do not depend on the tree, so two trees' runs line up."""
     tree, jobs = builder.tree, {}
     wanted = (lambda name: args.filter.lower() in name.lower()) if args.filter else (lambda name: True)
 
@@ -94,7 +94,8 @@ def collect_jobs(builder, args, perms):
     # The files no pipeline names: compute shaders, overrides, shaders content names.
     files = [n for n in tree.files if n.rsplit(".", 1)[-1] in EXTS and not n.startswith(("rt/", "native/"))]
     base = next(d for label, _perm, d in L.define_sets(extreme) if label == "Extreme+game")
-    for path in sorted(set(files) - named):
+    unnamed = sorted(set(files) - named)
+    for path in unnamed:
         name, stage = path.rsplit(".", 1)
         for label, _perm, defines in L.define_sets(perms):
             add(stage, name, label, defines)
@@ -108,7 +109,7 @@ def collect_jobs(builder, args, perms):
         for path in sorted(n for n in tree.files if n.endswith(".ps")):
             if wanted(path):
                 jobs[f"loading {path}"] = ("loading", "ps", path, ())
-    return jobs
+    return jobs, {path for path in unnamed if not (args.loose / path).is_file()}
 
 
 def run_job(builder, job):
@@ -170,7 +171,7 @@ def main():
     dxc = L.Dxc(tree, args.dxc_dir)
     model = L.session_model(args.sm)
     builder = L.Builder(dxc, tree, model, 0 if args.plain else args.wave_lanes, on_spirv)
-    jobs = collect_jobs(builder, args, perms)
+    jobs, unnamed = collect_jobs(builder, args, perms)
     print(f"{len(jobs)} job(s); DXC {args.dxc_dir}, SM {model >> 4}.{model & 0xF}" +
           (", plain" if args.plain else f", {args.wave_lanes} wave lanes"), flush=True)
     started = time.time()
@@ -182,9 +183,15 @@ def main():
             if done % 5000 == 0:
                 print(f"  {done}/{len(jobs)} in {time.time() - started:.0f} s", flush=True)
     keys = sorted(results)
-    failed = [k for k in keys if results[k].startswith("error:")]
+    broken = [k for k in keys if results[k].startswith("error:")]
+    # The archives hold shaders of renderers long gone, which nobody compiles.
+    of_nobody = {k: f"{jobs[k][2]}.{jobs[k][1]}" for k in broken if jobs[k][0] == "engine"}
+    of_nobody = {k: path for k, path in of_nobody.items() if path in unnamed}
+    failed = [k for k in broken if k not in of_nobody]
     print(f"{len(keys)} job(s), {builder.unique()} unique compile(s), {len(failed)} failed, "
           f"{time.time() - started:.0f} s")
+    if of_nobody:
+        print("of the archives, named by no pipeline and not compiled: " + ", ".join(sorted(set(of_nobody.values()))))
     if failed:
         print("\n== Shaders that do not compile")
         by_error = {}

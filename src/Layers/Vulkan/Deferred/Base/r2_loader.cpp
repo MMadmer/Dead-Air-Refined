@@ -514,10 +514,10 @@ void CRender::LoadLights(IReader* fs)
 void CRender::LoadSectors(IReader* fs)
 {
     // allocate memory for portals
-    const u32 size = fs->find_chunk(fsL_PORTALS);
+    const size_t size = fs->find_chunk(fsL_PORTALS);
     R_ASSERT(0 == size % sizeof(CPortal::level_portal_data_t));
 
-    const u32 portals_count = size / sizeof(CPortal::level_portal_data_t);
+    const size_t portals_count = size / sizeof(CPortal::level_portal_data_t);
     xr_vector<CPortal::level_portal_data_t> portals_data{portals_count};
 
     // load sectors
@@ -533,9 +533,9 @@ void CRender::LoadSectors(IReader* fs)
 
         auto& sector_data = sectors_data.emplace_back();
         {
-            u32 size = P->find_chunk(fsP_Portals);
+            size_t size = P->find_chunk(fsP_Portals);
             R_ASSERT(0 == (size & 1));
-            u32 portals_in_sector = size / sizeof(u16);
+            size_t portals_in_sector = size / sizeof(u16);
 
             sector_data.portals_id.reserve(portals_in_sector);
             while (portals_in_sector)

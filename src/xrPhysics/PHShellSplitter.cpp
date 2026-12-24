@@ -45,7 +45,7 @@ shell_root CPHShellSplitterHolder::SplitJoint(u16 aspl)
     split_inf.m_end_jt_num = end_joint;
 
     m_splitters.erase(splitter);
-    PassEndSplitters(split_inf, new_shell_desc, 1, 0);
+    PassEndSplitters(split_inf, new_shell_desc, 1);
 
     InitNewShell(new_shell_desc);
     m_pShell->PassEndElements(start_element, end_element, new_shell_desc);
@@ -59,7 +59,7 @@ shell_root CPHShellSplitterHolder::SplitJoint(u16 aspl)
 }
 
 void CPHShellSplitterHolder::PassEndSplitters(
-    const CShellSplitInfo& spl_inf, CPHShell* dest, u16 jt_add_shift, u16 el_add_shift)
+    const CShellSplitInfo& spl_inf, CPHShell* dest, u16 jt_add_shift)
 {
     CPHShellSplitterHolder*& dest_holder = dest->m_spliter_holder;
     if (!dest_holder)
@@ -308,7 +308,7 @@ shell_root CPHShellSplitterHolder::ElementSingleSplit(
 
     new_shell_last_desc->add_Element(split_elem.first);
     // pass splitters taking into account that one element was olready added
-    PassEndSplitters(split_elem.second, new_shell_last_desc, 0, 0);
+    PassEndSplitters(split_elem.second, new_shell_last_desc, 0);
 
     InitNewShell(new_shell_last_desc);
     m_pShell->PassEndElements(split_elem.second.m_start_el_num, split_elem.second.m_end_el_num, new_shell_last_desc);

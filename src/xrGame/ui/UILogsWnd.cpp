@@ -228,8 +228,8 @@ void CUILogsWnd::PerformWork()
 {
     if (!m_news_in_queue.empty())
     {
-        u32 count = _min(30, m_news_in_queue.size());
-        for (u32 i = 0; i < count; ++i)
+        const size_t count = std::min<size_t>(30, m_news_in_queue.size());
+        for (size_t i = 0; i < count; ++i)
         {
             const NewsLog& log = Actor()->game_news_registry->registry().objects();
             const GAME_NEWS_DATA* news = log.Find(m_news_in_queue.back());

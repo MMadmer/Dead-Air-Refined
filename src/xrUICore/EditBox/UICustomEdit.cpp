@@ -209,7 +209,7 @@ void CUICustomEdit::Draw()
     {
         CUILines* lines = TextItemControl();
         xr_string displayed = ec().str_edit();
-        const int cursor = ec().cursor_position();
+        const size_t cursor = ec().cursor_position();
         if (m_bInputFocus)
             displayed.insert(cursor, 1, '_');
 
@@ -226,7 +226,7 @@ void CUICustomEdit::Draw()
         {
             m_follow_cursor = cursor;
             m_follow_length = displayed.size();
-            lines->SetText(displayed.substr(0, size_t(cursor) + (m_bInputFocus ? 1 : 0)).c_str());
+            lines->SetText(displayed.substr(0, cursor + (m_bInputFocus ? 1 : 0)).c_str());
             const float to_cursor = std::max(lines->GetVisibleHeight(), line);
             if (to_cursor - m_scroll > box)
                 m_scroll = to_cursor - box;
@@ -254,7 +254,7 @@ void CUICustomEdit::Draw()
         float ui_width = GetWidth();
 
         LPCSTR cursor_str = ec().str_before_cursor();
-        u32 cursor_str_size = xr_strlen(cursor_str);
+        const size_t cursor_str_size = xr_strlen(cursor_str);
 
         LPCSTR istr = cursor_str;
         float str_length = font->SizeOf_(istr);
@@ -270,7 +270,7 @@ void CUICustomEdit::Draw()
         }
         istr = cursor_str + ix;
         LPCSTR astr = ec().str_edit() + ix;
-        u32 str_size = xr_strlen(ec().str_edit());
+        const size_t str_size = xr_strlen(ec().str_edit());
 
         u32 jx = 1;
         strncpy_s(m_out_str, sizeof(m_out_str), astr, jx);

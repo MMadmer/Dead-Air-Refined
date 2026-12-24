@@ -279,8 +279,7 @@ void CLevelSoundManager::Update()
                 std::erase(indices, m_LastTrack);
             if (!indices.empty())
             {
-                u32 idx = Random.randI(indices.size());
-                m_LastTrack = indices[idx];
+                m_LastTrack = Random.pick(indices);
                 m_CurrentTrack = int(m_LastTrack);
                 SMusicTrack& T = m_MusicTracks[m_CurrentTrack];
                 T.Play();

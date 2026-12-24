@@ -337,7 +337,7 @@ void CBulletManager::PlayExplodePS(const Fmatrix& xf)
     if (m_ExplodeParticles.empty())
         return;
 
-    shared_str const& ps_name = m_ExplodeParticles[Random.randI(0, m_ExplodeParticles.size())];
+    shared_str const& ps_name = Random.pick(m_ExplodeParticles);
     CParticlesObject* const ps = CParticlesObject::Create(ps_name.c_str(), TRUE);
     ps->UpdateParent(xf, zero_vel);
     GamePersistent().ps_schedule_play(ps);
@@ -442,7 +442,7 @@ void CBulletManager::FireShotmark(
 
     LPCSTR ps_name = (!mtl_pair || mtl_pair->CollideParticles.empty()) ?
         nullptr :
-        mtl_pair->CollideParticles[::Random.randI(0, mtl_pair->CollideParticles.size())].c_str();
+        ::Random.pick(mtl_pair->CollideParticles).c_str();
 
     SGameMtl* tgt_mtl = GMLib.GetMaterialByIdx(target_material);
     BOOL bStatic = tgt_mtl && !tgt_mtl->Flags.test(SGameMtl::flDynamic);

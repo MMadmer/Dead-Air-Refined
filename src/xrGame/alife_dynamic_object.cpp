@@ -218,7 +218,7 @@ void CSE_ALifeInventoryBox::add_offline(
 {
     CSE_ALifeDynamicObjectVisual* object = (this);
 
-    for (u32 i = 0, n = saved_children.size(); i < n; ++i)
+    for (size_t i = 0, n = saved_children.size(); i < n; ++i)
     {
         CSE_ALifeDynamicObject* child =
             smart_cast<CSE_ALifeDynamicObject*>(ai().alife().objects().object(saved_children[i], true));

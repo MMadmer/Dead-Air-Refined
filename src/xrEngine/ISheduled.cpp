@@ -10,19 +10,14 @@ u32 SchedulerData::Period(const float scale) const
     return shortest + u32(float(longest - shortest) * place);
 }
 
-ScheduledBase::~ScheduledBase() { shedule_unregister(); }
-
-void ScheduledBase::shedule_register() { Engine.Sheduler.Register(this); }
-void ScheduledBase::shedule_unregister() { Engine.Sheduler.Unregister(this); }
-
-void ScheduledBase::shedule_Update(u32 dt)
-{
 #ifdef DEBUG
-    if (shedule.dbg_update_shedule == Device.dwFrame)
+void SchedulerData::check_turn(const ISheduled& owner)
+{
+    if (dbg_update_shedule == Device.dwFrame)
     {
-        const auto object = smart_cast<IGameObject*>(this);
+        const auto object = smart_cast<const IGameObject*>(&owner);
         xrDebug::Fatal(DEBUG_INFO, "'shedule_Update' called twice per frame for %s", object ? object->cName().c_str() : "unknown");
     }
-    shedule.dbg_update_shedule = Device.dwFrame;
-#endif
+    dbg_update_shedule = Device.dwFrame;
 }
+#endif

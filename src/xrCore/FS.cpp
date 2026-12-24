@@ -102,7 +102,7 @@ void IWriter::close_chunk()
 
     const size_t pos = tell();
     seek(chunk_pos.top());
-    w_u32(pos - chunk_pos.top() - 4);
+    w_u32(u32(pos - chunk_pos.top() - 4));
     seek(pos);
     chunk_pos.pop();
 }

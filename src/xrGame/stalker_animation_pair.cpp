@@ -174,7 +174,7 @@ void CStalkerAnimationPair::select_animation(const ANIM_VECTOR& array, const ANI
 {
     if (!weights)
     {
-        m_array_animation = array[::Random.randI(array.size())];
+        m_array_animation = ::Random.pick(array);
         VERIFY(m_array_animation);
         return;
     }
@@ -183,7 +183,7 @@ void CStalkerAnimationPair::select_animation(const ANIM_VECTOR& array, const ANI
     ANIMATION_WEIGHTS::const_iterator I = weights->begin(), B = I;
     ANIMATION_WEIGHTS::const_iterator E = weights->end();
 
-    u32 array_size = array.size();
+    const size_t array_size = array.size();
     if (array_size < weights->size())
         E = B + array_size;
 

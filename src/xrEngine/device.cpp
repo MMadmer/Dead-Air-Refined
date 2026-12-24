@@ -774,11 +774,11 @@ void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
         if (b_is_InFocus)
         {
             seqAppActivate.Process();
-            app_inactive_time += TimerMM.GetElapsed_ms() - app_inactive_time_start;
+            app_inactive_time += u32(TimerMM.GetElapsed_ms()) - app_inactive_time_start;
         }
         else
         {
-            app_inactive_time_start = TimerMM.GetElapsed_ms();
+            app_inactive_time_start = u32(TimerMM.GetElapsed_ms());
             seqAppDeactivate.Process();
         }
     }

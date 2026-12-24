@@ -42,6 +42,7 @@ int usage()
          "\n"
          "  --sounds <folder>   the .ogg files the scenes name; without it the folder of the first scene\n"
          "  --game <fsgame.ltx> the sounds of an installed game instead; nothing is written there\n"
+         "  --share <i>/<n>     of an audit every n-th sound, from the i-th on, for n programs at a time\n"
          "  --tables <folder>   the game's tables of the mix and of the rules, when they are not the installed game's");
     return 2;
 }
@@ -169,7 +170,7 @@ int list(const std::string& part)
 int main(int argc, char** argv)
 {
     std::vector<std::string> words;
-    std::string output, wave, sounds, game, tables;
+    std::string output, wave, sounds, game, tables, share;
     for (int i = 1; i < argc; ++i)
     {
         const std::string word = argv[i];
@@ -178,6 +179,7 @@ int main(int argc, char** argv)
             word == "--sounds"                   ? &sounds :
             word == "--game"                     ? &game :
             word == "--tables"                   ? &tables :
+            word == "--share"                    ? &share :
                                                    nullptr;
         if (!option)
             words.push_back(word);
@@ -189,6 +191,9 @@ int main(int argc, char** argv)
     const bool of_a_game = !words.empty() && (words[0] == "list" || words[0] == "audit");
     if (words.empty() || (!of_a_game && words.size() < 2))
         return usage();
+
+    // (The engine takes a path with one kind of slash.)
+    game = fs::path(game).make_preferred().string();
 
     // Nobody sits before it: a fatal error prints and ends the program.
     _putenv_s("GRIZZLY_UNATTENDED", "1");
@@ -204,7 +209,7 @@ int main(int argc, char** argv)
         words[0] == "listen"            ? listen_to_scenes(rest) :
         words[0] == "check"             ? check(rest[0]) :
         words[0] == "list"              ? list(rest.empty() ? "" : rest[0]) :
-        words[0] == "audit"             ? audit(rest.empty() ? "" : rest[0]) :
+        words[0] == "audit"             ? audit(rest.empty() ? "" : rest[0], share) :
                                           usage();
     Core._destroy();
     return code;

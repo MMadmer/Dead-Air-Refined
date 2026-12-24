@@ -52,9 +52,6 @@
 #include "debug_text_tree.h"
 #endif
 
-#pragma warning(disable : 4355)
-#pragma warning(push)
-
 CBaseMonster::CBaseMonster(pcstr species)
     : m_species(species), m_psy_aura(this, "psy"), m_radiation_aura(this, "radiation"), m_fire_aura(this, "fire"),
       m_base_aura(this, "base")
@@ -91,7 +88,6 @@ CBaseMonster::CBaseMonster(pcstr species)
 
     com_man().add_ability(ControlCom::eComCriticalWound);
 
-
     m_steer_manager = nullptr;
     m_grouping_behaviour = nullptr;
 
@@ -106,8 +102,6 @@ CBaseMonster::CBaseMonster(pcstr species)
     m_last_tick_enemy_inaccessible = 0;
     m_first_tick_object_not_at_home = 0;
 }
-
-#pragma warning(pop)
 
 CBaseMonster::~CBaseMonster()
 {

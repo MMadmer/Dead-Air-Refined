@@ -104,6 +104,9 @@ public:
 
     s32 randI(const s32 max) noexcept { return max > 0 ? static_cast<s32>(this->below(static_cast<u32>(max))) : 0; }
     s32 randI(const s32 min, const s32 max) noexcept { return min + randI(max - min); }
+    // One of a list that is not empty.
+    template <typename List>
+    [[nodiscard]] auto& pick(List& list) noexcept { return list[static_cast<size_t>(randI(static_cast<s32>(list.size())))]; }
     s32 randIs(const s32 range) noexcept { return randI(-range, range); }
     s32 randIs(const s32 range, const s32 offset) noexcept { return offset + randIs(range); }
 

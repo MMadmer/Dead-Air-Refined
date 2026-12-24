@@ -42,7 +42,7 @@ namespace
 // Null when there is no list, and the NPC goes on without an animation.
 shared_str random_animation(xr_vector<shared_str> const* animations)
 {
-    return animations ? (*animations)[Random.randI(s32(animations->size()))] : shared_str();
+    return animations ? Random.pick(*animations) : shared_str();
 }
 
 // A scripted fire object is the script's own instruction: the NPC turns to what it knows of it, else to where the

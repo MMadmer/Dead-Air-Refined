@@ -308,7 +308,7 @@ void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
     R_ASSERT3(GetArchiveChunkSignature(A, 1, chunkSize, chunkCrc), "Invalid archive index", A.path.c_str());
 
     string64 cacheName;
-    xr_sprintf(cacheName, "vfs-index-%08x.cache", path_crc32(A.path.c_str(), A.path.size()));
+    xr_sprintf(cacheName, "vfs-index-%08x.cache", path_crc32(A.path.c_str(), u32(A.path.size())));
     string_path cachePath;
     update_path(cachePath, "$app_data_root$", cacheName);
 

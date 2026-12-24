@@ -17,12 +17,12 @@
 class NET_Packet;
 struct AsyncSaveJob;
 
-class CALifeStorageManager : public virtual CALifeSimulatorBase
+class CALifeStorageManager : public CALifeSurgeManager
 {
     friend class CALifeUpdatePredicate;
 
 protected:
-    using inherited = CALifeSimulatorBase;
+    using inherited = CALifeSurgeManager;
 
 protected:
     string_path m_save_name;

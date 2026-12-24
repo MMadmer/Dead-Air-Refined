@@ -355,6 +355,15 @@ TEST(sound, a_recording_is_as_loud_as_its_loud_places)
     // A tenth of a second is as loud as with silence after it: a quarter of what it is by itself.
     r = sines({ -20 }, 997, .1);
     CHECK_NEAR(found().loudness, -23.01f - 6.02f, .3f);
+
+    // The same tenth is as loud at the beginning of a longer one, at its end and in its middle.
+    const std::vector<float> tenth = r.samples;
+    for (const size_t at : { size_t(0), size_t(r.rate) / 2, size_t(r.rate) - tenth.size() })
+    {
+        r.samples.assign(r.rate, 0.f);
+        std::ranges::copy(tenth, r.samples.begin() + ptrdiff_t(at));
+        CHECK_NEAR(found().loudness, -23.01f - 6.02f, .3f);
+    }
 }
 
 // A step at an end is let go and nothing else is touched.

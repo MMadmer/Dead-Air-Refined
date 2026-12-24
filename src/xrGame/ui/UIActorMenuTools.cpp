@@ -507,7 +507,7 @@ bool CUIInventoryToolbar::Init(CUIXml& xml)
     xr_vector<SActionNode> actions;
     if (const XML_NODE tools = xml.NavigateToNode(root, 0))
     {
-        for (size_t i = 0, n = xml.GetNodesNum(tools, "action"); i < n; ++i)
+        for (int i = 0, n = xml.GetNodesNum(tools, "action"); i < n; ++i)
         {
             string256 panes;
             xr_strcpy(panes, xml.ReadAttrib(tools, "action", i, "panes", "actor"));

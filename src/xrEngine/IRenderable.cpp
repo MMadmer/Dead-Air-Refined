@@ -34,31 +34,18 @@ std::span<const ScenePart> SceneProxy::draw(IRenderable& object)
     return shown;
 }
 
-RenderableBase::RenderableBase()
-{
-    renderable.xform.identity();
-    renderable.visual = nullptr;
-    renderable.pROS = nullptr;
-    renderable.pROS_Allowed = true;
-    ISpatial* self = smart_cast<ISpatial*>(this);
-    if (self)
-        self->GetSpatialData().type |= STYPE_RENDERABLE;
-}
-
 extern std::atomic<bool> g_bRendering;
-RenderableBase::~RenderableBase()
+RenderData::~RenderData()
 {
     VERIFY(!g_bRendering);
-    GEnv.Render->model_Delete(renderable.visual);
-    if (renderable.pROS)
-        GEnv.Render->ros_destroy(renderable.pROS);
-    renderable.visual = nullptr;
-    renderable.pROS = nullptr;
+    GEnv.Render->model_Delete(visual);
+    if (pROS)
+        GEnv.Render->ros_destroy(pROS);
 }
 
-IRender_ObjectSpecific* RenderableBase::renderable_ROS()
+IRender_ObjectSpecific* RenderData::ros(IRenderable& owner)
 {
-    if (!renderable.pROS && renderable.pROS_Allowed)
-        renderable.pROS = GEnv.Render->ros_create(this);
-    return renderable.pROS;
+    if (!pROS && pROS_Allowed)
+        pROS = GEnv.Render->ros_create(&owner);
+    return pROS;
 }

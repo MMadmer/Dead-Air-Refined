@@ -65,7 +65,7 @@ FUZZ(sound_file)
     SoundFile sound;
     if (!sound.open(path.c_str()))
         return;
-    sound.comment();
+    std::ignore = sound.comment();
     float samples[512 * SoundFile::MAX_CHANNELS];
     for (u32 part = 0; part < 1000 && sound.read(samples, 512); ++part)
         ;

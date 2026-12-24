@@ -69,7 +69,7 @@ void FakeDeath::update()
 
 void FakeDeath::fall()
 {
-    body.com_man().ta_activate(m_falls[Random.randI(u32(m_falls.size()))]);
+    body.com_man().ta_activate(Random.pick(m_falls));
     body.move().stop();
 }
 

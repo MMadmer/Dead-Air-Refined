@@ -81,7 +81,7 @@ protected:
     // Multiline: how far the text is scrolled up, and the cursor/length it last followed.
     float m_scroll{};
     float m_text_top{ -1.f }; // the authored text offset, taken on the first draw
-    int m_follow_cursor{ -1 };
+    size_t m_follow_cursor{ size_t(-1) };
     size_t m_follow_length{};
 
     CUICustomEdit* m_next_focus_capturer;

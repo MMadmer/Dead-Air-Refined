@@ -212,10 +212,10 @@ void CEnvAmbient::load(
 
     // SOC has no separate sound channels in env ambient section
     // Env ambient IS the sound channel in SOC
-    size_t cnt = overrideReadingSection ? 1 : _GetItemCount(channels);
+    int cnt = overrideReadingSection ? 1 : _GetItemCount(channels);
     m_sound_channels.resize(cnt);
 
-    for (size_t i = 0; i < cnt; ++i)
+    for (int i = 0; i < cnt; ++i)
         m_sound_channels[i] = create_sound_channel(sound_channels_config, _GetItem(channels, i, tmp),
             overrideReadingSection ? m_load_section.c_str() : nullptr);
 
@@ -239,7 +239,7 @@ void CEnvAmbient::load(
         cnt = _GetItemCount(effs);
 
         m_effects.resize(cnt);
-        for (size_t k = 0; k < cnt; ++k)
+        for (int k = 0; k < cnt; ++k)
             m_effects[k] = create_effect(effects_config, _GetItem(effs, k, tmp));
     }
 

@@ -386,7 +386,7 @@ float XMLDocument::ReadAttribFlt(CONST_XML_NODE node, pcstr attrib, const float 
     return static_cast<float>(atof(result_str));
 }
 
-size_t XMLDocument::GetNodesNum(pcstr path, const size_t index, pcstr tag_name) const
+int XMLDocument::GetNodesNum(pcstr path, const size_t index, pcstr tag_name) const
 {
     CONST_XML_NODE node;
     CONST_XML_NODE root = GetLocalRoot() ? GetLocalRoot() : GetRoot();
@@ -407,7 +407,7 @@ size_t XMLDocument::GetNodesNum(pcstr path, const size_t index, pcstr tag_name) 
     return GetNodesNum(node, tag_name);
 }
 
-size_t XMLDocument::GetNodesNum(CONST_XML_NODE node, pcstr tag_name, bool includingComments /*= true*/) const
+int XMLDocument::GetNodesNum(CONST_XML_NODE node, pcstr tag_name, bool includingComments /*= true*/) const
 {
     if (!node)
         return 0;
@@ -419,7 +419,7 @@ size_t XMLDocument::GetNodesNum(CONST_XML_NODE node, pcstr tag_name, bool includ
     else
         el = node->FirstChild(tag_name);
 
-    size_t result = 0;
+    int result = 0;
 
     while (el)
     {

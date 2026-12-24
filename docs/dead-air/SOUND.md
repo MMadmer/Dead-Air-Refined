@@ -351,8 +351,8 @@ nothing for it.
 | `bus`, `place` | in the mix |
 
 **How loud a recording is** (`SoundFindings`): the energy of every 400 ms of it as the ear takes it (ITU-R BS.1770), the
-pauses left out, and of these the one that 95 of a hundred do not exceed. A shorter sound is as loud as with silence
-after it; one longer than ten seconds is looked at in 24 places. `[limits]` bounds what is done with it: a recording is
+pauses left out, and of these the one that 95 of a hundred do not exceed. A recording is heard with silence before and
+after it, so a blow at its very end counts whole; one longer than a minute is looked at in 24 places. `[limits]` bounds what is done with it: a recording is
 raised by 22 dB at most and until its wave is 6 dB over the full scale - the ceiling of the mix is above that -, and one
 quieter than -60 LUFS is meant to be silent. It is measured by a task at its first play, before it is heard, and kept in
 the catalog; how much later a long one is heard that first time is **not measured**. The two sides of a piece of music in two files are measured as one. What NPCs hear is not

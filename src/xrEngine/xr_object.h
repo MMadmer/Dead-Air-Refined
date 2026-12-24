@@ -84,11 +84,11 @@ union GameObjectProperties
 };
 
 class XR_NOVTABLE IGameObject
-    : public virtual IFactoryObject,
-      public virtual ISpatial,
-      public virtual ISheduled,
-      public virtual IRenderable,
-      public virtual ICollidable
+    : public IFactoryObject,
+      public ISpatial,
+      public ISheduled,
+      public IRenderable,
+      public ICollidable
 {
 public:
     using visual_callback = void(*)(IKinematics*);

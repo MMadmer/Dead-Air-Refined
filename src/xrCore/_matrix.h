@@ -417,13 +417,9 @@ struct Fmatrix
     IC SelfRef inertion(const Self& mat, float v)
     {
         float iv = 1.f - v;
-        for (int i = 0; i < 4; i++)
-        {
-            m[i][0] = m[i][0] * v + mat.m[i][0] * iv;
-            m[i][1] = m[i][1] * v + mat.m[i][1] * iv;
-            m[i][2] = m[i][2] * v + mat.m[i][2] * iv;
-            m[i][3] = m[i][3] * v + mat.m[i][3] * iv;
-        }
+        for (int row = 0; row < 4; row++)
+            for (int column = 0; column < 4; column++)
+                m[row][column] = m[row][column] * v + mat.m[row][column] * iv;
         return *this;
     }
 

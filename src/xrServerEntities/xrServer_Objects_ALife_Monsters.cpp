@@ -156,7 +156,7 @@ void CSE_ALifeTraderAbstract::STATE_Write(NET_Packet& tNetPacket)
     tNetPacket.w_u8((m_deadbody_closed) ? 1 : 0);
 }
 
-void CSE_ALifeTraderAbstract::STATE_Read(NET_Packet& tNetPacket, u16 size)
+void CSE_ALifeTraderAbstract::STATE_Read(NET_Packet& tNetPacket, u16)
 {
     u16 m_wVersion = base()->m_wVersion;
     if (m_wVersion > 19)
@@ -292,7 +292,7 @@ shared_str choose_character(const ProfileDefinition& profile)
     }
 
     const auto& chosen = suitable.empty() ? defaults : suitable;
-    return chosen.empty() ? shared_str() : chosen[::Random.randI(int(chosen.size()))]->id;
+    return chosen.empty() ? shared_str() : ::Random.pick(chosen)->id;
 }
 } // namespace
 
@@ -396,9 +396,9 @@ CHARACTER_REPUTATION_VALUE CSE_ALifeTraderAbstract::Reputation()
     return m_reputation;
 }
 
-void CSE_ALifeTraderAbstract::UPDATE_Write(NET_Packet& tNetPacket){};
+void CSE_ALifeTraderAbstract::UPDATE_Write(NET_Packet&) {}
 
-void CSE_ALifeTraderAbstract::UPDATE_Read(NET_Packet& tNetPacket){};
+void CSE_ALifeTraderAbstract::UPDATE_Read(NET_Packet&) {}
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeTrader
@@ -719,7 +719,7 @@ u32 CSE_ALifeCreatureAbstract::ef_detector_type() const
     return (m_ef_detector_type);
 }
 
-void CSE_ALifeCreatureAbstract::on_death(CSE_Abstract* killer)
+void CSE_ALifeCreatureAbstract::on_death(CSE_Abstract*)
 {
     m_game_death_time = ai().get_alife() ? alife().time_manager().game_time() : Level().GetGameTime();
     fHealth = -1.f;
@@ -1579,7 +1579,7 @@ void CSE_ALifeOnlineOfflineGroup::STATE_Write(NET_Packet& tNetPacket)
 {
     inherited1::STATE_Write(tNetPacket);
 
-    tNetPacket.w_u32(m_members.size());
+    tNetPacket.w_u32(u32(m_members.size()));
 
     MEMBERS::iterator I = m_members.begin();
     MEMBERS::iterator E = m_members.end();

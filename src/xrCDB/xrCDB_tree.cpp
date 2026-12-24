@@ -22,11 +22,11 @@ struct Item
 // A run of the triangles: its box, and how many of them stand first once it is cut in two.
 struct Part
 {
+    __m128 lo, hi;
     Item* items;
     u32 count;
     u32 first;
     u32 depth;
-    __m128 lo, hi;
 };
 
 constexpr u32 kParallel = 16384; // triangles that are worth a task
@@ -103,8 +103,8 @@ void measure(Part& part)
 void halve(const Part& part, Part& first, Part& second)
 {
     const Part whole = part;
-    first = {whole.items, whole.first, 0, whole.depth + 1};
-    second = {whole.items + whole.first, whole.count - whole.first, 0, whole.depth + 1};
+    first = {.items = whole.items, .count = whole.first, .depth = whole.depth + 1};
+    second = {.items = whole.items + whole.first, .count = whole.count - whole.first, .depth = whole.depth + 1};
     if (whole.count >= kParallel)
         TaskScheduler->ForEachIndex("collision: tree", 2, [&](size_t which) { measure(which ? second : first); });
     else
@@ -249,7 +249,7 @@ void Tree::build(const Fvector* verts, const TRI* tris, u32 count)
     });
 
     m_nodes = {};
-    Part whole{items.get(), count};
+    Part whole{.items = items.get(), .count = count};
     measure(whole);
     add(m_nodes, whole);
     m_nodes.shrink_to_fit();

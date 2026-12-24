@@ -118,7 +118,7 @@ u8 parse_windows(pcstr text)
 
 void read_file(CUIXml& xml)
 {
-    for (size_t i = 0, count = xml.GetNodesNum(xml.GetRoot(), "hotkey"); i < count; ++i)
+    for (int i = 0, count = xml.GetNodesNum(xml.GetRoot(), "hotkey"); i < count; ++i)
     {
         const shared_str id = xml.ReadAttrib("hotkey", i, "id", "");
         if (!id.size())

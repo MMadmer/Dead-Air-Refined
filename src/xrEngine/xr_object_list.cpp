@@ -182,8 +182,8 @@ void CObjectList::Update(IGameObject* last)
     {
         stats.Updated = 0;
         stats.Update.Begin();
-        stats.Active = objects_active.size();
-        stats.Total = objects_active.size() + objects_sleeping.size();
+        stats.Active = u32(objects_active.size());
+        stats.Total = u32(objects_active.size() + objects_sleeping.size());
 
         // The marks go before the updates: an object asks for its next update out of this one.
         update_snapshot.clear();
@@ -192,7 +192,7 @@ void CObjectList::Update(IGameObject* last)
             if (IGameObject* object = net_Find(u16(id)))
                 update_snapshot.push_back(object);
         });
-        stats.Crows = update_snapshot.size();
+        stats.Crows = u32(update_snapshot.size());
         if (psDeviceFlags.test(rsDisableObjectsAsCrows))
             update_snapshot.assign(objects_active.begin(), objects_active.end());
 

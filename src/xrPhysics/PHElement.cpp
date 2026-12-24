@@ -1114,7 +1114,7 @@ void CPHElement::start()
     m_flags.set(flWeightless, FALSE);
 }
 
-void CPHElement::build(bool disable)
+void CPHElement::build(bool)
 {
     if (isActive())
         return;

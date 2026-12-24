@@ -20,18 +20,14 @@
 #include "da_rt.h"
 #include "da_rt_device.h"
 
-
 #include "Layers/Vulkan/Render/FHierrarhyVisual.h"
 #include "Layers/Vulkan/Render/FLOD.h"
 #include "Layers/Vulkan/Render/FProgressive.h"
 #include "Layers/Vulkan/Render/FTreeVisual.h"
 #include "Layers/Vulkan/Render/LightTrack.h"
 // The skeleton headers narrow size_t in inline code (C4267).
-#pragma warning(push)
-#pragma warning(disable : 4267)
 #include "Layers/Vulkan/Render/FSkinned.h"
 #include "Layers/Vulkan/Render/SkeletonCustom.h"
-#pragma warning(pop)
 #include "Layers/Vulkan/Render/r__sector.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"

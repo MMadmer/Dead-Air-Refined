@@ -8,7 +8,7 @@
 
 #pragma once
 
-inline bool CPatrolPoint::operator==(const CPatrolPoint& rhs) const
+inline bool CPatrolPoint::operator==(const CPatrolPoint&) const
 {
     R_ASSERT(!"not implemented");
     return false;
@@ -33,7 +33,8 @@ IC const shared_str& CPatrolPoint::name() const
 }
 
 IC const u32& CPatrolPoint::level_vertex_id(
-    const CLevelGraph* level_graph, const CGameLevelCrossTable* cross, const CGameGraph* game_graph) const
+    [[maybe_unused]] const CLevelGraph* level_graph, [[maybe_unused]] const CGameLevelCrossTable* cross,
+    [[maybe_unused]] const CGameGraph* game_graph) const
 {
     VERIFY(m_initialized);
 #ifdef DEBUG
@@ -43,7 +44,8 @@ IC const u32& CPatrolPoint::level_vertex_id(
 }
 
 IC const GameGraph::_GRAPH_ID& CPatrolPoint::game_vertex_id(
-    const CLevelGraph* level_graph, const CGameLevelCrossTable* cross, const CGameGraph* game_graph) const
+    [[maybe_unused]] const CLevelGraph* level_graph, [[maybe_unused]] const CGameLevelCrossTable* cross,
+    [[maybe_unused]] const CGameGraph* game_graph) const
 {
     VERIFY(m_initialized);
 #ifdef DEBUG

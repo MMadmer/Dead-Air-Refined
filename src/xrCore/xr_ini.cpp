@@ -107,7 +107,7 @@ u32 CInifile::Sect::find_line(pcstr line, const size_t length, const u32 hash) c
     {
         const str_value* const name = item.first._get();
         return name && name->dwHash == hash && name->dwLength == length &&
-            (name->value == line || !std::memcmp(name->value, line, length));
+            (name->value() == line || !std::memcmp(name->value(), line, length));
     };
     const auto probe = [&](const auto& slots)
     {
@@ -153,7 +153,7 @@ void CInifile::Sect::index_line(const u32 line)
         return rebuild_index();
 
     const str_value* const name = Data[line].first._get();
-    if (slots && name && find_line(name->value, name->dwLength, name->dwHash) == NO_LINE)
+    if (slots && name && find_line(name->value(), name->dwLength, name->dwHash) == NO_LINE)
         put_line(line);
 }
 
@@ -172,7 +172,7 @@ void CInifile::Sect::rebuild_index()
     for (u32 line = 0; line < Data.size(); ++line)
     {
         const str_value* const name = Data[line].first._get();
-        if (name && find_line(name->value, name->dwLength, name->dwHash) == NO_LINE)
+        if (name && find_line(name->value(), name->dwLength, name->dwHash) == NO_LINE)
             put_line(line);
     }
 }
@@ -707,7 +707,7 @@ void CInifile::Load(IReader* F, pcstr path)
                 VERIFY2(m_flags.test(eReadOnly), "Allow for readonly mode only.");
                 inherited_names += 2;
                 u32 cnt = _GetItemCount(inherited_names);
-                u32 total_count = 0;
+                size_t total_count = 0;
                 u32 k = 0;
                 for (k = 0; k < cnt; ++k)
                 {
@@ -888,7 +888,7 @@ u32 CInifile::line_count(pcstr Sname) const
     return C;
 }
 
-u32 CInifile::section_count() const { return DATA.size(); }
+u32 CInifile::section_count() const { return u32(DATA.size()); }
 //--------------------------------------------------------------------------------------
 CInifile::Sect& CInifile::r_section(const shared_str& S) const { return r_section(S.c_str()); }
 bool CInifile::line_exist(const shared_str& S, const shared_str& L)const { return line_exist(S.c_str(), L.c_str()); }

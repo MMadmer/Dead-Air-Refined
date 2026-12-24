@@ -274,7 +274,7 @@ void CBlender_Compile::SetupSampler(u32 stage, pcstr sampler)
 
 u32 CBlender_Compile::SampledImage(pcstr sampler, pcstr image, shared_str texture)
 {
-    const auto& findResource = [&](pcstr name, u32 type) -> u32
+    const auto& findResource = [&](pcstr name, u16 type) -> u32
     {
         ref_constant C = ctable.get(name, type);
         if (!C)

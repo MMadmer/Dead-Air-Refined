@@ -51,7 +51,7 @@ public:
     u32 get_objects_count();
 
     // вернуть количество контролируемых объектов (всех)
-    u32 get_objects_total_count() { return objects.size(); }
+    u32 get_objects_total_count() { return u32(objects.size()); }
     // вернуть объект по индексу в массиве
     CTelekineticObject* get_object_by_index(u32 index)
     {

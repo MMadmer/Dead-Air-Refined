@@ -727,8 +727,8 @@ bool sl_wait()
     CTimer waited;
     waited.Start();
     g_sl.start.join();
-    if (const u32 ms = waited.GetElapsed_ms())
-        Msg("* [Streamline] waited %u ms for its start", ms);
+    if (const u64 ms = waited.GetElapsed_ms())
+        Msg("* [Streamline] waited %llu ms for its start", ms);
     return true;
 }
 

@@ -3,9 +3,6 @@
 #include <atomic>
 #include <initializer_list>
 
-#pragma warning(push)
-#pragma warning(disable : 4995)
-#pragma warning(pop)
 #include "Common/Util.hpp"
 #include "LocatorAPI_defs.h"
 #include "xrCommon/xr_map.h"
@@ -106,7 +103,6 @@ private:
     xr_unique_ptr<FileIndex> m_files;
     u32 m_registered{};
     bool bNoRecurse{ true };
-
 
     const file* RegisterExternal(pcstr name);
     const file* Register(pcstr name, size_t vfs, u32 crc, u32 ptr, u32 size_real, u32 size_compressed, u32 modif);
@@ -231,7 +227,6 @@ public:
     xr_vector<pcstr> names_beginning_with(pcstr prefix);
 
     void unload_archive(archive& A);
-
 
     void rescan_path(pcstr full_path, bool bRecurse);
     // editor functions

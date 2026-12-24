@@ -531,7 +531,7 @@ void Encode() /* compression */
 {
     int i, c, r, s, last_match_length;
 
-    textsize = fs.InputSize();
+    textsize = u32(fs.InputSize());
     fs.Init_Output(textsize);
     fs._putb((textsize & 0xff));
     fs._putb((textsize & 0xff00) >> 8);

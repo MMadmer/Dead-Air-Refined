@@ -373,7 +373,7 @@ bool CDetailPathBuilder::build_trajectory(STrajectoryPoint& start, STrajectoryPo
     std::sort(dist, dist + tangent_count);
 
     {
-        for (u32 i = 0, j = path ? path->size() : 0; i < tangent_count; ++i)
+        for (u32 i = 0, j = path ? u32(path->size()) : 0; i < tangent_count; ++i)
         {
             (SCirclePoint&)(start) = tangents[dist[i].index][0];
             (SCirclePoint&)(dest) = tangents[dist[i].index][1];
@@ -430,7 +430,7 @@ bool CDetailPathBuilder::compute_path(STrajectoryPoint& _start, STrajectoryPoint
     STrajectoryPoint start = _start;
     STrajectoryPoint dest = _dest;
     float min_time = flt_max, time;
-    u32 size = m_tpTravelLine ? m_tpTravelLine->size() : 0;
+    u32 size = m_tpTravelLine ? u32(m_tpTravelLine->size()) : 0;
     u32 real_straight_line_index;
     xr_vector<STravelParamsIndex>::const_iterator I = start_params.begin();
     xr_vector<STravelParamsIndex>::const_iterator E = start_params.end();
@@ -813,7 +813,7 @@ void CDetailPathBuilder::postprocess_key_points(const std::span<const u32> level
 
 void CDetailPathBuilder::add_patrol_point()
 {
-    m_last_patrol_point = m_path.size() - 1;
+    m_last_patrol_point = u32(m_path.size() - 1);
     if ((m_path.size() > 1) && m_state_patrol_path && !fis_zero(m_extrapolate_length))
     {
         STravelPathPoint t;

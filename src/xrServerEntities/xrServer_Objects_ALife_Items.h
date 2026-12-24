@@ -16,9 +16,6 @@
 
 #include "character_info_defs.h"
 
-#pragma warning(push)
-#pragma warning(disable : 4005)
-
 class CSE_ALifeItemAmmo;
 
 class CSE_ALifeInventoryItem
@@ -488,7 +485,5 @@ public:
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
 };
-
-#pragma warning(pop)
 
 #endif

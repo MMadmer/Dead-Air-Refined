@@ -73,7 +73,7 @@ u32 CSoundPlayer::add(LPCSTR prefix, u32 max_count, ESoundTypes type, u32 priori
 
     CSoundCollection& set = sound_collection_storage().object(sound_params);
     m_sounds.insert_or_assign(internal_type, std::make_pair(sound_params, &set));
-    return set.m_sounds.size();
+    return u32(set.m_sounds.size());
 }
 
 void CSoundPlayer::remove(u32 internal_type)

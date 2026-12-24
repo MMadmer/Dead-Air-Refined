@@ -14,7 +14,9 @@ endforeach()
 add_compile_options(
     /EHsc
     /Zi # debug information in every configuration
-    /W3 # CMake (CMP0092) names no level, and the compiler's default hides the uninitialised variables (C4700)
+    # CMake (CMP0092) names no level, and the compiler's default hides the uninitialised variables (C4700). The modules that
+    # keep to the higher one are listed in XRay.Warnings.cmake.
+    $<IF:$<BOOL:$<TARGET_PROPERTY:XRAY_STRICT>>,/W4,/W3>
     /wd4201 # nonstandard extension used : nameless struct/union
 )
 

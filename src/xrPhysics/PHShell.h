@@ -65,7 +65,7 @@ public:
     void Activate(
         const Fmatrix& transform, const Fvector& lin_vel, const Fvector& ang_vel, bool disable = false) override;
     void Activate(bool disable = false, bool not_set_bone_callbacks = false) override;
-    void Activate(const Fmatrix& start_from, bool disable = false) override{};
+    void Activate(const Fmatrix&, bool = false) override {}
 
     CPhysicsShellAnimator* PPhysicsShellAnimator() override { return m_pPhysicsShellAnimatorC; };
     CPHVehicle& go_on_wheels(const Fmatrix& object, std::span<const SPHWheelDesc> wheels) override;

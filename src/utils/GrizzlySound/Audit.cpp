@@ -103,7 +103,7 @@ public:
 };
 } // namespace
 
-int audit(const std::string& part)
+int audit(const std::string& part, const std::string& share)
 {
     Place place;
     if (!place.open())
@@ -120,10 +120,14 @@ int audit(const std::string& part)
 
     FS_FileSet files;
     FS.file_list(files, "$game_sounds$", FS_ListFiles, "*.ogg");
+    u32 mine = 0, shares = 1, number = 0;
+    std::sscanf(share.c_str(), "%u/%u", &mine, &shares);
     puts("sound\trule\tseconds\tchannels\trecorded\tchanged by\tbeside\twhole up to\tthere\theard up to\tfar away\tit is");
     for (const FS_File& file : files)
     {
         if (!part.empty() && file.name.find(part.c_str()) == xr_string::npos)
+            continue;
+        if (number++ % std::max(shares, 1u) != mine)
             continue;
         const xr_string name = file.name.substr(0, file.name.rfind('.'));
         ref_sound sound;

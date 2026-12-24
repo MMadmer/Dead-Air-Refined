@@ -94,10 +94,10 @@ u32 CalculateCacheSignature(const FS_FileSet& files, pcstr language)
 {
     const u32 version = CacheVersion();
     u32 signature = crc32(&version, sizeof(version));
-    signature = crc32(language, xr_strlen(language), signature);
+    signature = crc32(language, u32(xr_strlen(language)), signature);
     for (const FS_File& file : files)
     {
-        signature = crc32(file.name.data(), file.name.size(), signature);
+        signature = crc32(file.name.data(), u32(file.name.size()), signature);
         signature = crc32(&file.size, sizeof(file.size), signature);
         signature = crc32(&file.time_write, sizeof(file.time_write), signature);
     }
@@ -437,7 +437,7 @@ bool CStringTable::LoadCache(pcstr cachePath, u32 signature, STRING_TABLE_MAP& s
         // The header signature only proves the source files did not change; the CRC
         // covers the payload itself, so a torn or bit-rotted cache rebuilds instead
         // of feeding stable garbage into every session from now on.
-        valid = valid && crc32(reader->pointer(), reader->elapsed()) == contentCrc;
+        valid = valid && crc32(reader->pointer(), u32(reader->elapsed())) == contentCrc;
         count = valid ? reader->r_u32() : 0;
         valid = valid && count <= MAX_CACHED_STRINGS;
     }
@@ -501,7 +501,7 @@ void CStringTable::SaveCache(pcstr cachePath, u32 signature, const STRING_TABLE_
             for (const shared_str& field : {clash.id, clash.loser, clash.loser_file, clash.winner, clash.winner_file})
                 payload.w_stringZ(field);
     }
-    const u32 contentCrc = crc32(payload.pointer(), payload.size());
+    const u32 contentCrc = crc32(payload.pointer(), u32(payload.size()));
     Msg("StringTable: rebuilt %zu strings, content crc[%08X]", strings.size(), contentCrc);
 
     CMemoryWriter writer;

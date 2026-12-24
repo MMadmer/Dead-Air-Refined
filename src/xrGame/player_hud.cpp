@@ -66,7 +66,7 @@ void player_hud_motion_container::load(IKinematicsAnimated* model, const shared_
                 pm.m_additional_name = xr_strlen(str_item) > 0 ? str_item : pm.m_base_name;
 
                 _GetItem(anm.c_str(), 2, str_item);
-                pm.m_anim_speed = xr_strlen(str_item) > 0 ? atof(str_item) : 1.f;
+                pm.m_anim_speed = xr_strlen(str_item) > 0 ? float(atof(str_item)) : 1.f;
             }
 
             // and load all motions for it
@@ -555,7 +555,7 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
     // balance of that Dead Air 1.0 mechanic does not hold up, so it is not applied here.
     const float speed = CalcMotionSpeed(anm->m_base_name, anm->m_anim_speed);
 
-    rnd_idx = (u8)Random.randI(anm->m_animations.size());
+    rnd_idx = u8(Random.randI(s32(anm->m_animations.size())));
     const motion_descr& M = anm->m_animations[rnd_idx];
 
     IKinematicsAnimated* ka = smart_cast<IKinematicsAnimated*>(m_model);
@@ -1113,7 +1113,7 @@ u32 player_hud::scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, floa
     m_scene_sect = sect;
     read_scene_seat();
 
-    const motion_descr& M = motion->m_animations[Random.randI(motion->m_animations.size())];
+    const motion_descr& M = Random.pick(motion->m_animations);
 
     // A cycle longer than the scene is hurried to fit it. A shorter one plays at its own pace and
     // the scene ends with it: stretched, a 4.5 s medkit dragged over its 7 s scene.

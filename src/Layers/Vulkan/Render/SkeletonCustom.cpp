@@ -144,7 +144,7 @@ CKinematics::~CKinematics()
 
 void CKinematics::IBoneInstances_Create()
 {
-    u32 size = bones->size();
+    const u32 size = u32(bones->size());
     bone_instances = xr_alloc<CBoneInstance>(size);
     for (u32 i = 0; i < size; i++)
         bone_instances[i].construct();
@@ -751,6 +751,6 @@ int CKinematics::LL_GetBoneGroups(xr_vector<xr_vector<u16>>& groups)
             }
         }
     }
-    return groups.size();
+    return int(groups.size());
 }
 } // namespace xray::render

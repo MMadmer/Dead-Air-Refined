@@ -513,7 +513,7 @@ void CScriptProfiler::OnDispose(lua_State* L)
  *
  * @param L - new lua VM to initialize on
  */
-void CScriptProfiler::OnReinit(lua_State* L)
+void CScriptProfiler::OnReinit([[maybe_unused]] lua_State* L)
 {
     if (!m_active)
         return;

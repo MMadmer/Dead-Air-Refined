@@ -389,7 +389,7 @@ void CDialogHolder::SetMainInputReceiver(CUIDialogWnd* ir, bool _find_remove)
         {
             VERIFY(ir && _find_remove);
 
-            u32 cnt = m_input_receivers.size();
+            size_t cnt = m_input_receivers.size();
             for (; cnt > 0; --cnt)
                 if (m_input_receivers[cnt - 1].m_item == ir)
                 {

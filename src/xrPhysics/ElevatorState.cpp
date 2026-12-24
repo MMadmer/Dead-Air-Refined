@@ -69,7 +69,7 @@ bool CElevatorState::LooksAlong(const Fvector& dir) const
         look_angle_cosine * _sqrt(along.square_magnitude() * look.square_magnitude());
 }
 
-void CElevatorState::PhTune(float step)
+void CElevatorState::PhTune(float)
 {
     VERIFY(m_character && m_character->Exists() && m_character->IsEnabled());
     if (!m_ladder)
@@ -219,7 +219,7 @@ void CElevatorState::UpdateStClimbingDown()
         SwitchState(clbDepart);
     if (m_ladder->AxDistToLowerP(m_character) - m_character->FootRadius() < stop_climbing_dist)
         SwitchState(clbNearDown);
-    UpdateClimbingCommon(d, to_ax, ca, control_a);
+    UpdateClimbingCommon(d, to_ax, control_a);
 
     if (m_ladder->AxDistToUpperP(m_character) < -m_character->FootRadius())
         SwitchState(clbNoLadder);
@@ -247,14 +247,14 @@ void CElevatorState::UpdateStClimbingUp()
     if (m_ladder->AxDistToUpperP(m_character) + m_character->FootRadius() < stop_climbing_dist)
         SwitchState(clbNearUp);
 
-    UpdateClimbingCommon(d, to_ax, ca, control_a);
+    UpdateClimbingCommon(d, to_ax, control_a);
 }
-void CElevatorState::UpdateClimbingCommon(const Fvector& d_to_ax, float to_ax, const Fvector& control_accel, float ca)
+void CElevatorState::UpdateClimbingCommon(const Fvector& d_to_ax, float to_ax, float control_a)
 {
     VERIFY(m_ladder && m_character);
     if (to_ax - m_character->FootRadius() > out_dist)
         SwitchState((clbNoLadder));
-    if (fis_zero(ca) && d_to_ax.dotproduct(m_ladder->Norm()) < 0.f)
+    if (fis_zero(control_a) && d_to_ax.dotproduct(m_ladder->Norm()) < 0.f)
         m_character->ApplyForce(d_to_ax, m_character->Mass() * ph_world->Gravity());
 }
 bool CElevatorState::GetControlDir(Fvector& dir)

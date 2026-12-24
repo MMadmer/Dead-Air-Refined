@@ -18,11 +18,11 @@ u32 GetDeclLength(const VertexElement* decl)
     return static_cast<u32>(gvk::DeclLength(decl));
 }
 
-static gvk::Result CreateBuffer(gvk::Buffer** ppBuffer, const void* pData, u32 dataSize,
+static gvk::Result CreateBuffer(gvk::Buffer** ppBuffer, const void* pData, size_t dataSize,
     bool bDynamic, gvk::BindFlag bufferType)
 {
     gvk::BufferDesc desc;
-    desc.ByteWidth      = dataSize;
+    desc.ByteWidth      = u32(dataSize);
     desc.Usage          = bDynamic ? gvk::USAGE_DYNAMIC : gvk::USAGE_DEFAULT;
     desc.BindFlags      = bufferType;
     desc.CPUAccessFlags = bDynamic ? gvk::CPU_ACCESS_WRITE : 0;
@@ -39,12 +39,12 @@ static gvk::Result CreateBuffer(gvk::Buffer** ppBuffer, const void* pData, u32 d
     return res;
 }
 
-static inline gvk::Result CreateVertexBuffer(VertexBufferHandle* ppBuffer, const void* pData, u32 dataSize, bool bDynamic)
+static inline gvk::Result CreateVertexBuffer(VertexBufferHandle* ppBuffer, const void* pData, size_t dataSize, bool bDynamic)
 {
     return CreateBuffer(ppBuffer, pData, dataSize, bDynamic, gvk::BIND_VERTEX_BUFFER);
 }
 
-static inline gvk::Result CreateIndexBuffer(IndexBufferHandle* ppBuffer, const void* pData, u32 dataSize, bool bDynamic)
+static inline gvk::Result CreateIndexBuffer(IndexBufferHandle* ppBuffer, const void* pData, size_t dataSize, bool bDynamic)
 {
     return CreateBuffer(ppBuffer, pData, dataSize, bDynamic, gvk::BIND_INDEX_BUFFER);
 }
@@ -128,7 +128,7 @@ LPCSTR ConvertSemantic(gvk::DeclUsage Semantic)
 
 void ConvertVertexDeclaration(const xr_vector<gvk::VertexElement>& declIn, xr_vector<gvk::InputElementDesc>& declOut)
 {
-    s32 iDeclSize = declIn.size() - 1;
+    const s32 iDeclSize = s32(declIn.size()) - 1;
     declOut.resize(iDeclSize + 1);
 
     for (s32 i = 0; i < iDeclSize; ++i)

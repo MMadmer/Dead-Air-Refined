@@ -27,7 +27,7 @@
 LPCSTR alife_section = "alife";
 
 CALifeSimulator::CALifeSimulator(xrServer* server, shared_str* command_line)
-    : CALifeSimulatorBase(server, alife_section), CALifeUpdateManager(server, alife_section)
+    : CALifeUpdateManager(server, alife_section)
 {
     // XXX: why do we need to reinitialize script engine?
     if (!strstr(Core.Params, "-keep_lua"))

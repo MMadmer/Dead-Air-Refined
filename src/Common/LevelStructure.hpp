@@ -135,12 +135,12 @@ public:
     NodePosition12() = default;
 
     explicit NodePosition12(const NodePosition4& old)
-        : m_xz(old.xz()), m_y(old.y()) {}
+        : m_xz(old.xz()), m_y(u16(old.y())) {}
 
     NodePosition12& operator=(const NodePosition4& old)
     {
         m_xz = old.xz();
-        m_y  = old.y();
+        m_y  = u16(old.y());
         return *this;
     }
 
@@ -212,7 +212,6 @@ public:
         case 3: return (((*(u32*)(data + 8)) >> 5) & LINK_MASK);
         default: NODEFAULT;
         }
-        return 0;
     }
 };
 
@@ -275,7 +274,6 @@ public:
         case 3: return (((*(u32*)(data + 8)) >> 5) & LINK_MASK);
         default: NODEFAULT;
         }
-        return 0;
     }
 
     friend class CLevelGraph;
@@ -352,7 +350,6 @@ public:
         case 3: return (((*(u32*)(data + 9)) >> 3) & LINK_MASK_0);
         default: NODEFAULT;
         }
-        return 0;
     }
 
     friend class CLevelGraph;
@@ -429,7 +426,6 @@ public:
         case 3: return (((*(u32*)(data + 9)) >> 3) & LINK_MASK_0);
         default: NODEFAULT;
         }
-        return 0;
     }
 
     friend class CLevelGraph;
@@ -533,7 +529,6 @@ public:
         case 3: return (((*(u32*)(data + 9)) >> 6) & LINK_MASK_0);
         default: NODEFAULT;
         }
-        return 0;
     }
 
     friend class CLevelGraph;

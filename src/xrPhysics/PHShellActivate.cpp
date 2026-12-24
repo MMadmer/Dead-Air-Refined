@@ -27,7 +27,7 @@ void CPHShell::start_joints()
     m_flags.set(flActive | flActivating, TRUE);
 }
 
-void CPHShell::Activate(const Fmatrix& m0, float dt01, const Fmatrix& m2, bool disable)
+void CPHShell::Activate(const Fmatrix& m0, float, const Fmatrix& m2, bool disable)
 {
     if (isActive())
         return;

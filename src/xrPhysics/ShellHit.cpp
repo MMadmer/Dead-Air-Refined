@@ -20,7 +20,7 @@ void CPHShell::applyHit(const Fvector& pos, const Fvector& dir, float val, const
     }
 }
 
-void CPHShell::ExplosionHit(const Fvector& pos, const Fvector& dir, float val, const u16 id)
+void CPHShell::ExplosionHit(const Fvector& pos, const Fvector& dir, float val, const u16)
 {
     if (!isActive())
         return;

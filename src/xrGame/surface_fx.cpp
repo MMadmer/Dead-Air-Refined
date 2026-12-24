@@ -205,7 +205,7 @@ void carry_out(const SurfaceContact& contact, const Answer& wanted, float distan
         Fvector point = contact.point;
         if (contact.kind == Kind::Step)
             point.mad(contact.normal, dust_above_step);
-        throw_dust(pair->CollideParticles[::Random.randI(int(pair->CollideParticles.size()))].c_str(), point, contact.normal);
+        throw_dust(::Random.pick(pair->CollideParticles).c_str(), point, contact.normal);
     }
 }
 } // namespace

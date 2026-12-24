@@ -8,17 +8,17 @@
 #include <utility>
 
 //////////////////////////////////////////////////////////////////////////
-#pragma warning(push)
-#pragma warning(disable : 4200)
 struct alignas(16) smem_value
 {
     std::atomic<u32> dwReference;
     u32 dwHash;
     u32 dwLength; // of the bytes
     smem_value* next;
-    alignas(16) u8 value[];
+
+    // The bytes lie behind it.
+    [[nodiscard]] u8* value() noexcept { return reinterpret_cast<u8*>(this + 1); }
+    [[nodiscard]] const u8* value() const noexcept { return reinterpret_cast<const u8*>(this + 1); }
 };
-#pragma warning(pop)
 
 struct smem_container_impl;
 //////////////////////////////////////////////////////////////////////////
@@ -92,10 +92,10 @@ public:
         p_ = taken;
         return *this;
     }
-    T* operator*() const { return p_ ? (T*)p_->value : 0; }
+    T* operator*() const { return p_ ? (T*)p_->value() : 0; }
     bool operator!() const { return p_ == nullptr; }
-    T& operator[](size_t id) { return ((T*)(p_->value))[id]; }
-    const T& operator[](size_t id) const { return ((T*)(p_->value))[id]; }
+    T& operator[](size_t id) { return ((T*)(p_->value()))[id]; }
+    const T& operator[](size_t id) const { return ((T*)(p_->value()))[id]; }
 
     // misc func
     [[nodiscard]]

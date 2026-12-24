@@ -112,7 +112,7 @@ CPHJoint::SolverAxis CPHJoint::solver_axis(u32 axis) const
     }
     case ball: break;
     }
-    NODEFAULT;
+    VERIFY(!"a ball turns about no axis");
     return {};
 }
 
@@ -186,10 +186,10 @@ void CPHJoint::GetAxisDirDynamic(int num, Fvector& axis)
     axis.mul(ph_world->Bodies().direction(m_joint, place.number), over ? -place.aim : place.aim);
 }
 
-void CPHJoint::GetAnchorDynamic(Fvector& anchor)
+void CPHJoint::GetAnchorDynamic(Fvector& point)
 {
     if (joined())
-        anchor = ph_world->Bodies().point(m_joint);
+        point = ph_world->Bodies().point(m_joint);
 }
 
 // ---- What the solver is told

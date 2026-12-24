@@ -32,15 +32,12 @@ using namespace std::chrono_literals;
 
 constexpr const char* LAST_WORDS = "the last words before the end";
 
-#pragma warning(push)
-#pragma warning(disable : 4717) // recursive on all control paths
 int endless(volatile int depth)
 {
     volatile char eaten[4096]{};
     eaten[0] = static_cast<char>(depth);
-    return endless(depth + 1) + eaten[0];
+    return depth < 0 ? 0 : endless(depth + 1) + eaten[0];
 }
-#pragma warning(pop)
 
 void write_nowhere() { *reinterpret_cast<volatile int*>(0x10) = 1; }
 

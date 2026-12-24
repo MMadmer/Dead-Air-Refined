@@ -12,8 +12,6 @@
 #include <cstring>
 
 #pragma pack(push, 4)
-#pragma warning(push)
-#pragma warning(disable : 4200)
 struct str_value
 {
     // Shared string nodes are copied and released from worker threads (parallel loaders, task
@@ -23,7 +21,10 @@ struct str_value
     u32 dwLength;
     u32 dwHash;
     str_value* next;
-    char value[];
+
+    // The text lies behind it.
+    [[nodiscard]] char* value() noexcept { return reinterpret_cast<char*>(this + 1); }
+    [[nodiscard]] const char* value() const noexcept { return reinterpret_cast<const char*>(this + 1); }
 };
 static_assert(sizeof(std::atomic<u32>) == sizeof(u32) && std::atomic<u32>::is_always_lock_free,
     "str_value relies on a lock-free 4-byte atomic reference counter");
@@ -33,8 +34,6 @@ extern bool g_shared_str_debug;
 // Called when a reference release observes a counter that is already zero (double release or
 // a stale shared_str). The node is intentionally left alive; the report identifies the culprit.
 void shared_str_report_reference_underflow(const str_value* node);
-
-#pragma warning(pop)
 
 struct str_container_impl;
 //////////////////////////////////////////////////////////////////////////
@@ -170,12 +169,12 @@ public:
     [[nodiscard]]
     explicit operator bool() const { return p_ != nullptr; }
     [[nodiscard]]
-    char operator[](size_t id) { return p_->value[id]; }
+    char operator[](size_t id) { return p_->value()[id]; }
     [[nodiscard]]
-    char operator[](size_t id) const { return p_->value[id]; }
+    char operator[](size_t id) const { return p_->value()[id]; }
 
     [[nodiscard]]
-    pcstr c_str() const { return p_ ? p_->value : nullptr; }
+    pcstr c_str() const { return p_ ? p_->value() : nullptr; }
 
     // misc func
     [[nodiscard]]

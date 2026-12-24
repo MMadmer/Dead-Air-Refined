@@ -16,9 +16,6 @@
 
 #include <optional>
 
-#pragma warning(push)
-#pragma warning(disable : 4005)
-
 class CALifeSimulator;
 class CALifeSmartTerrainTask;
 class CALifeMonsterAbstract;
@@ -723,7 +720,5 @@ public:
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual);
 };
-
-#pragma warning(pop)
 
 #endif

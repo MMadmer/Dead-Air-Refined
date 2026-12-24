@@ -44,7 +44,7 @@ void CControlRunAttack::activate()
     if (!ctrl_anim)
         return;
 
-    ctrl_anim->global.set_motion(m_motions[Random.randI(m_motions.size())]);
+    ctrl_anim->global.set_motion(Random.pick(m_motions));
     ctrl_anim->global.actual = false;
 }
 

@@ -11,9 +11,6 @@
 #include "alife_update_manager.h"
 #include "xrCommon/xr_unordered_map.h"
 
-#pragma warning(push)
-#pragma warning(disable : 4005)
-
 class CALifeSimulator : public CALifeUpdateManager
 {
 protected:
@@ -36,8 +33,6 @@ private:
 
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
-
-#pragma warning(pop)
 
 namespace detail
 {

@@ -63,7 +63,6 @@ class IRender_Light;
 // The STYPE_ bits a thing is found by. The index of a registered thing hears of every change at once.
 class SpatialType : private Noncopyable
 {
-    friend class SpatialBase;
     friend class SpatialData;
 
     u32 bits{};
@@ -129,12 +128,19 @@ struct SectorPlace
 
 class SpatialData
 {
+    void take();
+
 public:
     SpatialType type;
     Fsphere sphere{}; // the index reads it when the thing is registered and when it is moved
     SectorPlace place;
 
     explicit SpatialData(SpatialIndex& space) : type(space) {}
+
+    [[nodiscard]] bool registered() const { return type.item != SpatialIndex::None; }
+    void enter(ISpatial& owner);
+    void leave();
+    void follow();
 };
 
 class XR_NOVTABLE ISpatial
@@ -154,25 +160,28 @@ public:
 
 inline ISpatial::~ISpatial() = default;
 
-class XR_NOVTABLE SpatialBase : public virtual ISpatial
+// What gives a thing its place in the index, over the interface it shows: ISpatial itself, or one that is an ISpatial and
+// more. So an object of many sides is one line of classes and has each side once.
+template <std::derived_from<ISpatial> Interface>
+class XR_NOVTABLE SpatialOf : public Interface
 {
 public:
     SpatialData spatial;
 
+    explicit SpatialOf(SpatialIndex& space) : spatial(space) {}
+    ~SpatialOf() override { spatial.leave(); }
+
     SpatialData& GetSpatialData() final { return spatial; }
-    bool spatial_registered() const { return spatial.type.item != SpatialIndex::None; }
-    void spatial_register() override;
-    void spatial_unregister() override;
-    void spatial_move() override;
+    bool spatial_registered() const { return spatial.registered(); }
+    void spatial_register() override { spatial.enter(*this); }
+    void spatial_unregister() override { spatial.leave(); }
+    void spatial_move() override { spatial.follow(); }
     Fvector spatial_sector_point() override { return spatial.sphere.P; }
 
     IGameObject* dcast_GameObject() override { return nullptr; }
     Feel::Sound* dcast_FeelSound() override { return nullptr; }
     IRenderable* dcast_Renderable() override { return nullptr; }
     IRender_Light* dcast_Light() override { return nullptr; }
-    explicit SpatialBase(SpatialIndex& space) : spatial(space) {}
-    ~SpatialBase() override;
-
-private:
-    void spatial_take();
 };
+
+using SpatialBase = SpatialOf<ISpatial>;

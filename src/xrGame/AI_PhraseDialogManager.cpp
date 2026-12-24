@@ -25,7 +25,7 @@ void CAI_PhraseDialogManager::ReceivePhrase(DIALOG_SHARED_PTR& dialog)
     PHRASE_VECTOR alike;
     std::ranges::copy_if(
         phrases, std::back_inserter(alike), [goodwill](const CPhrase* phrase) { return phrase->goodwill == goodwill; });
-    const CPhrase* const answer = alike[::Random.randI(0, int(alike.size()))];
+    const CPhrase* const answer = ::Random.pick(alike);
 
     CurrentGameUI()->TalkMenu->AddAnswer(dialog->GetPhraseText(answer->id), we->Name());
     SayPhrase(dialog, answer->id);

@@ -165,7 +165,7 @@ void moving_objects::generate_emitters()
     }
 #endif // DEBUG
 
-    u32 size = m_collision_emitters.size();
+    const size_t size = m_collision_emitters.size();
     m_collision_emitters.resize(size + m_nearest_moving.size());
 
     m_collision_emitters.erase(
@@ -254,7 +254,7 @@ bool moving_objects::fill_collisions(moving_object* object, const Fvector& objec
     }
 
     {
-        const u32 collision_count = m_collisions.size();
+        const u32 collision_count = u32(m_collisions.size());
         for (u32 i = 0; i < collision_count; ++i)
         {
             const COLLISION_ACTION& met = m_collisions[i].second;

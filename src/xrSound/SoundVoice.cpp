@@ -203,7 +203,7 @@ void SoundVoice::measure(SoundMix& mix, SoundRanges range, const Tick& tick)
         return;
 
     // The range goes by how loud the sound is as a whole: what is loud and quiet in it stays so.
-    float gain = std::clamp(m_state.gain, 0.f, 1.f) * m_state.direct.gain * m_level;
+    float gain = std::clamp(m_state.gain, 0.f, LOUDEST) * m_state.direct.gain * m_level;
     const float aim = decibels_to_gain(mix.range(range, m_state.bus).change(energy_to_loudness(loudest * gain * gain)));
     m_range = m_sounding ? m_range + (aim - m_range) * (1.f - std::exp(-tick.dt / RANGE_SETTLES)) : aim;
     if (m_state.flat && channels() == 1)
@@ -295,7 +295,8 @@ void SoundVoice::set_parameters(const Tick& tick, const SoundMix::Gains& buses)
     to.position = { s.position.x, s.position.y, -s.position.z };
     to.size = s.size;
     to.relative = s.flat;
-    to.gain = std::clamp(s.gain, 0.f, 1.f);
+    // (A recording's own volume may be over one: the level its rule gives it counts on that.)
+    to.gain = std::clamp(s.gain, 0.f, LOUDEST);
     // What is no place in the world goes to the front speakers as it is, with no head between them and the listener:
     // two channels each to its own, one to both or nearer the side its place names, as loud as a sound of the world
     // that is there.

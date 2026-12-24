@@ -46,8 +46,8 @@ public:
         new (&added->dwReference) std::atomic<u32>(1);
         added->dwHash = hash;
         added->dwLength = length;
-        std::memcpy(added->value, bytes, length);
-        std::memset(added->value + length, 0, tail);
+        std::memcpy(added->value(), bytes, length);
+        std::memset(added->value() + length, 0, tail);
         Node* known;
         {
             const std::unique_lock guard(part.lock);
@@ -127,7 +127,7 @@ private:
                 return nullptr;
             for (Node* node = chain(hash); node; node = node->next)
             {
-                if (node->dwHash == hash && node->dwLength == length && !std::memcmp(node->value, bytes, length))
+                if (node->dwHash == hash && node->dwLength == length && !std::memcmp(node->value(), bytes, length))
                     return node;
             }
             return nullptr;

@@ -187,7 +187,7 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F)
 
         // Create _new_ frustum and recurse
         CFrustum Clip;
-        Clip.CreateFromPortal(P, PORTAL->P.n, i_vBase, i_mXFORM);
+        Clip.CreateFromPortal(P, i_vBase, i_mXFORM);
         ++walk.visits;
         walk.on_path = true;
         traverse_sector(pSector, Clip);

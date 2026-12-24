@@ -116,7 +116,7 @@ void CFluidObstacles::ProcessStaticObstacles(const CFluidData& FluidData, const 
     RCache.set_Element(m_ObstacleTechnique[OS_OOBB]);
 
     const xr_vector<Fmatrix>& Obstacles = FluidData.GetObstaclesList();
-    int iObstNum = Obstacles.size();
+    const int iObstNum = int(Obstacles.size());
     for (int i = 0; i < iObstNum; ++i)
     {
         Fmatrix Transform;

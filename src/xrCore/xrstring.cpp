@@ -25,7 +25,7 @@ struct str_container_impl : InternPool<str_value>
     static u32 hash(const std::string_view text) { return static_cast<u32>(xr_hash_string(text)); }
     static bool intact(const str_value& value)
     {
-        return value.dwLength == xr_strlen(value.value) && hash({ value.value, value.dwLength }) == value.dwHash;
+        return value.dwLength == xr_strlen(value.value()) && hash({ value.value(), value.dwLength }) == value.dwHash;
     }
 };
 
@@ -58,7 +58,7 @@ void str_container::verify() const
     Msg("strings verify started");
     impl->for_each([](const str_value& value)
     {
-        R_ASSERT3(str_container_impl::intact(value), "CorePanic: read-only memory corruption (shared_strings)", value.value);
+        R_ASSERT3(str_container_impl::intact(value), "CorePanic: read-only memory corruption (shared_strings)", value.value());
     });
     Msg("strings verify completed");
 }
@@ -81,8 +81,8 @@ size_t str_container::verify_report() const
         if (corrupted < std::size(first))
         {
             Stomped& it = first[corrupted];
-            it = { value.dwReference.load(std::memory_order_relaxed), value.dwLength, xr_strlen(value.value) };
-            std::snprintf(it.text, std::size(it.text), "%s", value.value);
+            it = { value.dwReference.load(std::memory_order_relaxed), value.dwLength, xr_strlen(value.value()) };
+            std::snprintf(it.text, std::size(it.text), "%s", value.value());
         }
         ++corrupted;
     });

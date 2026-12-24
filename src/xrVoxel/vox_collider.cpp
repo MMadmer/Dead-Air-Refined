@@ -371,17 +371,17 @@ struct vox_collider
     {
         const vox_triangle& t = *triangle(id);
         const float *a = vertex(t.v[0]), *b = vertex(t.v[1]), *c = vertex(t.v[2]);
-        const float az = a[s.kz] - s.o[s.kz], bz = b[s.kz] - s.o[s.kz], cz = c[s.kz] - s.o[s.kz];
+        const float az = a[s.kz] - s.o[s.kz], bz = b[s.kz] - s.o[s.kz], dz = c[s.kz] - s.o[s.kz];
         const float ax = a[s.kx] - s.o[s.kx] - s.sx * az, ay = a[s.ky] - s.o[s.ky] - s.sy * az;
         const float bx = b[s.kx] - s.o[s.kx] - s.sx * bz, by = b[s.ky] - s.o[s.ky] - s.sy * bz;
-        const float cx = c[s.kx] - s.o[s.kx] - s.sx * cz, cy = c[s.ky] - s.o[s.ky] - s.sy * cz;
-        const float u = cx * by - cy * bx, v = ax * cy - ay * cx, w = bx * ay - by * ax;
+        const float dx = c[s.kx] - s.o[s.kx] - s.sx * dz, dy = c[s.ky] - s.o[s.ky] - s.sy * dz;
+        const float u = dx * by - dy * bx, v = ax * dy - ay * dx, w = bx * ay - by * ax;
         if ((u < 0.f || v < 0.f || w < 0.f) && (mode & VOX_RAY_CULL || u > 0.f || v > 0.f || w > 0.f))
             return false;
         const float det = u + v + w;
         if (det == 0.f)
             return false;
-        const float inv = 1.f / det, r = (u * az + v * bz + w * cz) * s.sz * inv;
+        const float inv = 1.f / det, r = (u * az + v * bz + w * dz) * s.sz * inv;
         if (!(r > 0.f && r < range))
             return false;
         if (mode & VOX_RAY_NEAREST)

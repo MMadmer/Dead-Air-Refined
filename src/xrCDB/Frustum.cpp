@@ -21,7 +21,7 @@ void CFrustum::_add(Fplane& P)
     set(p_count++, P);
 }
 
-void CFrustum::_add(Fvector& P1, Fvector& P2, Fvector& P3)
+void CFrustum::_add(const Fvector& P1, const Fvector& P2, const Fvector& P3)
 {
     Fplane plane;
     plane.build_precise(P1, P2, P3);
@@ -43,7 +43,7 @@ bool CFrustum::testPolyInside_dirty(Fvector* p, size_t count) const
 }
 
 //////////////////////////////////////////////////////////////////////
-void CFrustum::CreateFromPoints(Fvector* p, size_t count, Fvector& COP)
+void CFrustum::CreateFromPoints(const Fvector* p, size_t count, const Fvector& COP)
 {
     VERIFY(count < FRUSTUM_MAXPLANES);
     VERIFY(count >= 3);
@@ -67,7 +67,7 @@ void CFrustum::CreateFromPlanes(Fplane* p, size_t count)
     }
 }
 
-void CFrustum::CreateFromPortal(sPoly* poly, Fvector& vPN, Fvector& vBase, Fmatrix& mFullXFORM)
+void CFrustum::CreateFromPortal(sPoly* poly, const Fvector& vBase, const Fmatrix& view)
 {
     Fplane P;
     P.build_precise((*poly)[0], (*poly)[1], (*poly)[2]);
@@ -92,7 +92,7 @@ void CFrustum::CreateFromPortal(sPoly* poly, Fvector& vPN, Fvector& vBase, Fmatr
     // The portal's own plane is no near plane: what belongs to the sector behind may stick out through the opening.
 
     // Far clipping plane
-    Fmatrix& M = mFullXFORM;
+    const Fmatrix& M = view;
     P.n.x = -(M._14 - M._13);
     P.n.y = -(M._24 - M._23);
     P.n.z = -(M._34 - M._33);

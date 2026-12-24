@@ -77,7 +77,7 @@ void CHudTuner::on_tool_frame()
         return columnCount;
     };
 
-    auto hud_item = g_player_hud->attached_item(current_hud_idx);
+    auto hud_item = g_player_hud->attached_item(u16(current_hud_idx));
     if (current_hud_item != hud_item)
     {
         current_hud_item = hud_item;

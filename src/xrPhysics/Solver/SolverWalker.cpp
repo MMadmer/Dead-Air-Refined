@@ -322,10 +322,10 @@ void Walker::Inside::tell_passed(JPH::Vec3Arg velocity)
         const JPH::Body& m_ground;
         JPH::Vec3 m_goes;
     } told(*this, *world.system.GetBodyLockInterfaceNoLock().TryGetBody(world.level_body), velocity);
-    JPH::CollideShapeSettings settings;
-    settings.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces; // a surface of water is seen from above
+    JPH::CollideShapeSettings from_both_sides;
+    from_both_sides.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces; // a surface of water is seen from above
     world.system.GetNarrowPhaseQueryNoLock().CollideShape(character.GetShape(), JPH::Vec3::sOne(),
-        character.GetCenterOfMassTransform(), settings, JPH::RVec3::sZero(), told,
+        character.GetCenterOfMassTransform(), from_both_sides, JPH::RVec3::sZero(), told,
         JPH::SpecifiedBroadPhaseLayerFilter(level_tree), JPH::SpecifiedObjectLayerFilter(level_layer), {},
         GroundFilter(record.rules, character.GetPosition(), false));
 }

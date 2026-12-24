@@ -238,7 +238,7 @@ private:
     Fvector2 m_script_mouse{}; // moved and not told of to the scripts, which hear of whole steps
 
 public:
-    [[nodiscard]] u32 timeServer() const { return Device.GetTimerGlobal()->GetElapsed_ms(); }
+    [[nodiscard]] u32 timeServer() const { return u32(Device.GetTimerGlobal()->GetElapsed_ms()); }
 
     void ClientReceive();
     // For a save or the way to another level: what the creatures have said and the states of all objects at once,

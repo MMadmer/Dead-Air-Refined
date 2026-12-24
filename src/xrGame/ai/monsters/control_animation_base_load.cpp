@@ -23,7 +23,7 @@ bool CControlAnimationBase::AddAnim(EMotionAnim ma, pcstr tn, int s_id, SVelocit
     SAnimItem* new_item = xr_new<SAnimItem>();
 
     new_item->target_name = tn;
-    new_item->spec_id = s_id;
+    new_item->spec_id = s8(s_id);
     new_item->velocity = *vel;
     new_item->pos_state = p_s;
     new_item->count = 0;

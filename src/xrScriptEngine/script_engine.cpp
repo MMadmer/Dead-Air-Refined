@@ -52,19 +52,7 @@ setfenv(1, this) ";
 
 static const char* file_header = nullptr;
 
-static void* lua_alloc(void* ud, void* ptr, size_t osize, size_t nsize)
-{
-    (void)ud;
-    (void)osize;
-    if (nsize == 0)
-    {
-        xr_free(ptr);
-        return nullptr;
-    }
-    return xr_realloc(ptr, nsize);
-}
-
-static void* __cdecl luabind_allocator(void* context, const void* pointer, size_t const size)
+static void* __cdecl luabind_allocator(void*, const void* pointer, size_t const size)
 {
     if (!size)
     {

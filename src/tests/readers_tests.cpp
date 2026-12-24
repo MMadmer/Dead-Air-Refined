@@ -45,7 +45,7 @@ TEST(readers, lzh_packs_to_the_same_bytes)
             u8* packed = nullptr;
             size_t packed_size = 0;
             _compressLZ(&packed, &packed_size, source.data(), source.size());
-            text += std::format("{} {} {} {:08x}\n", kind, size, packed_size, crc32(packed, packed_size));
+            text += std::format("{} {} {} {:08x}\n", kind, size, packed_size, crc32(packed, u32(packed_size)));
 
             u8* unpacked = nullptr;
             size_t unpacked_size = 0;

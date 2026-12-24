@@ -150,7 +150,7 @@ struct CLoader
         data = xr_strdup(S.c_str());
     }
 
-    static void load_data(shared_str& data, M& stream, const P& p) { stream.r_stringZ(data); }
+    static void load_data(shared_str& data, M& stream, const P&) { stream.r_stringZ(data); }
     static void load_data(xr_string& data, M& stream, const P& p)
     {
         shared_str S;

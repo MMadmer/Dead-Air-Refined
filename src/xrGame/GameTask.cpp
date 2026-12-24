@@ -152,9 +152,8 @@ void CGameTask::SetActiveObjective(TASK_OBJECTIVE_ID idx)
 
 TASK_OBJECTIVE_ID CGameTask::GetObjectivesCount(bool without_root /*= false*/) const
 {
-    const auto size = m_Objectives.size();
-    return without_root ? size
-                        : size + 1; // plus task itself (root objective)
+    const auto count = TASK_OBJECTIVE_ID(m_Objectives.size());
+    return without_root ? count : TASK_OBJECTIVE_ID(count + 1); // plus task itself (root objective)
 }
 
 void CGameTask::SetTaskState(ETaskState state, TASK_OBJECTIVE_ID objective_id)

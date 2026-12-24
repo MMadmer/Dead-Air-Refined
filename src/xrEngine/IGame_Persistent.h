@@ -145,7 +145,7 @@ public:
 
 public:
     virtual IGame_Level* CreateLevel() { return nullptr; }
-    virtual void         DestroyLevel(IGame_Level*& lvl) { VERIFY(!lvl); }
+    virtual void         DestroyLevel([[maybe_unused]] IGame_Level*& lvl) { VERIFY(!lvl); }
 
     virtual void PreStart(pcstr op);
     virtual void Start(pcstr op);

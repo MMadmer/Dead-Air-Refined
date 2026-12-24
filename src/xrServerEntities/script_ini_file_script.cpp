@@ -51,14 +51,11 @@ bool r_line2(CScriptIniFile* self, pcstr S, pcstr L, luabind::string& N, luabind
     return true;
 }
 
-#pragma warning(push)
-#pragma warning(disable : 4238)
 CScriptIniFile* create_ini_file(pcstr ini_string)
 {
     IReader reader((void*)ini_string, xr_strlen(ini_string));
     return (CScriptIniFile*)xr_new<CInifile>(&reader, FS.get_path("$game_config$")->m_Path);
 }
-#pragma warning(pop)
 
 //Alundaio: The extended ability to reload system ini after application launch
 CScriptIniFile* reload_system_ini()

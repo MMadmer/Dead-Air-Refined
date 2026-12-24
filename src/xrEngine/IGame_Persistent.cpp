@@ -571,9 +571,9 @@ void IGame_Persistent::OnFrame()
 
     // Recursive lock: the delete below re-enters it from ~CPS_Instance.
     ScopeLock scope{ &ps_lock };
-    stats.Starting = ps_needtoplay.size();
-    stats.Active = ps_active.size();
-    stats.Destroying = ps_destroy.size();
+    stats.Starting = u32(ps_needtoplay.size());
+    stats.Active = u32(ps_active.size());
+    stats.Destroying = u32(ps_destroy.size());
     // Play req particle systems
     while (ps_needtoplay.size())
     {

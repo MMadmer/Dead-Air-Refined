@@ -53,7 +53,7 @@ void for_each_name(const shared_str& names, Function&& function)
     const int count = _GetItemCount(names.c_str());
     for (int i = 0; i < count; ++i)
     {
-        if (const shared_str name = _GetItem(names.c_str(), i, buffer.data(), buffer.size()); name.size())
+        if (const shared_str name = _GetItem(names.c_str(), i, buffer.data(), u32(buffer.size())); name.size())
             function(name);
     }
 }

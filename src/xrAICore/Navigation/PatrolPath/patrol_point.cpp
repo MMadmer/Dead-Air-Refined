@@ -21,7 +21,7 @@
 #include "Include/xrAPI/xrAPI.h"
 #include "Common/object_broker.h"
 
-CPatrolPoint::CPatrolPoint(const CPatrolPath* path)
+CPatrolPoint::CPatrolPoint([[maybe_unused]] const CPatrolPath* path)
     : m_flags(0), m_level_vertex_id(u32(-1)), m_game_vertex_id(GameGraph::_GRAPH_ID(-1))
 #ifdef DEBUG
     , m_initialized(false), m_path(path)
@@ -62,7 +62,7 @@ IC void CPatrolPoint::correct_position(
 }
 
 CPatrolPoint::CPatrolPoint(const CLevelGraph* level_graph, const CGameLevelCrossTable* cross,
-    const CGameGraph* game_graph, const CPatrolPath* path, const Fvector& position, u32 level_vertex_id, u32 flags,
+    const CGameGraph* game_graph, [[maybe_unused]] const CPatrolPath* path, const Fvector& position, u32 level_vertex_id, u32 flags,
     shared_str name)
     : m_name(name)
 {

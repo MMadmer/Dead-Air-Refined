@@ -1344,17 +1344,18 @@ void CDrawUtilities::DrawGrid()
     VERIFY(Device.b_is_Ready);
     _VertexStream* Stream = &RImplementation.Vertex;
     u32 vBase;
+    const u32 count = u32(m_GridPoints.size());
     // fill VB
-    FVF::L* pv = (FVF::L*)Stream->Lock(m_GridPoints.size(), vs_L->vb_stride, vBase);
+    FVF::L* pv = (FVF::L*)Stream->Lock(count, vs_L->vb_stride, vBase);
     for (auto v_it = m_GridPoints.begin(); v_it != m_GridPoints.end(); ++v_it, pv++)
         pv->set(*v_it);
-    Stream->Unlock(m_GridPoints.size(), vs_L->vb_stride);
+    Stream->Unlock(count, vs_L->vb_stride);
     // Render it as triangle list
     Fmatrix ddd;
     ddd.identity();
     RCache.set_xform_world(ddd);
     DU_DRAW_SH(RImplementation.m_WireShader);
-    DU_DRAW_DP(gvk::PT_LINELIST, vs_L, vBase, m_GridPoints.size() / 2);
+    DU_DRAW_DP(gvk::PT_LINELIST, vs_L, vBase, count / 2);
 }
 
 void CDrawUtilities::DrawSelectionRect(const Ivector2& m_SelStart, const Ivector2& m_SelEnd)

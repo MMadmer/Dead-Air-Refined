@@ -13,10 +13,10 @@
 
 class CSE_ALifeTrader;
 
-class CALifeSurgeManager : public virtual CALifeSimulatorBase
+class CALifeSurgeManager : public CALifeSwitchManager
 {
 protected:
-    using inherited = CALifeSimulatorBase;
+    using inherited = CALifeSwitchManager;
 
 protected:
     xr_vector<ALife::_SPAWN_ID> m_temp_spawns;

@@ -298,7 +298,7 @@ void Weather::LoadLevel(const shared_str& level)
         IReader* fs = FS.r_open(path);
         u32 id = 0;
         u32 ver = 0x0015;
-        u32 sz;
+        size_t sz;
 
         while (0 != (sz = fs->find_chunk(id)))
         {

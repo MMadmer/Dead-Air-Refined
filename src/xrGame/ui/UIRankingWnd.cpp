@@ -143,10 +143,10 @@ bool CUIRankingWnd::Init()
     XML_NODE node = xml.NavigateToNode("stat_info", 0);
     xml.SetLocalRoot(node);
 
-    auto stat_count = xml.GetNodesNum(node, "stat");
+    const int stat_count = xml.GetNodesNum(node, "stat");
     const u32 value_color = CUIXmlInit::GetColor(xml, "value", 0, 0xFFFFFFFF);
 
-    for (size_t i = 0; i < stat_count; ++i)
+    for (int i = 0; i < stat_count; ++i)
     {
         auto* stat_caption = UIHelper::CreateStatic(xml, "stat", i, this);
         stat_caption->AdjustWidthToText();

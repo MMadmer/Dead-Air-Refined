@@ -18,7 +18,7 @@ shared_str name_at(pcstr list, int place)
     pstr name = _GetItem(list, place, item);
     if (*name == '"')
         ++name;
-    if (const u32 length = xr_strlen(name); length && name[length - 1] == '"')
+    if (const size_t length = xr_strlen(name); length && name[length - 1] == '"')
         name[length - 1] = 0;
     return name;
 }

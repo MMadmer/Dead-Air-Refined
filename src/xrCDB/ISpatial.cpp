@@ -4,44 +4,42 @@
 
 #include <atomic>
 
-SpatialBase::~SpatialBase() { spatial_unregister(); }
-
-void SpatialBase::spatial_register()
+void SpatialData::enter(ISpatial& owner)
 {
-    if (spatial_registered())
+    if (registered())
     {
-        spatial_take();
+        take();
         return;
     }
-    spatial.type.item = spatial.type.space.insert(this, spatial.sphere, spatial.type);
-    spatial.place = {};
-    spatial.place.outdated = true;
+    type.item = type.space.insert(&owner, sphere, type);
+    place = {};
+    place.outdated = true;
 }
 
-void SpatialBase::spatial_unregister()
+void SpatialData::leave()
 {
-    if (!spatial_registered())
+    if (!registered())
         return;
-    spatial.type.space.remove(std::exchange(spatial.type.item, SpatialIndex::None));
-    spatial.place = {};
+    type.space.remove(std::exchange(type.item, SpatialIndex::None));
+    place = {};
 }
 
-void SpatialBase::spatial_move()
+void SpatialData::follow()
 {
-    if (spatial_registered())
-        spatial_take();
+    if (registered())
+        take();
 }
 
-void SpatialBase::spatial_take()
+void SpatialData::take()
 {
-    if (spatial.type.space.move(spatial.type.item, spatial.sphere))
+    if (type.space.move(type.item, sphere))
     {
-        spatial.place.outdated = true;
+        place.outdated = true;
         return;
     }
     static std::atomic<u32> s_cases;
     if (const u32 cases = ++s_cases; cases <= 5 || cases % 500 == 0)
         Msg("! %s: a non-finite position (%f,%f,%f) or radius %f, the object is left where it was (case %u)",
-            spatial.type.space.name(), VPUSH(spatial.sphere.P), spatial.sphere.R, cases);
-    spatial.type.space.place_of(spatial.type.item, spatial.sphere);
+            type.space.name(), VPUSH(sphere.P), sphere.R, cases);
+    type.space.place_of(type.item, sphere);
 }

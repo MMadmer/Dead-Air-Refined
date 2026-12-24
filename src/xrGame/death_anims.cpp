@@ -30,7 +30,7 @@ MotionID rnd_motion::motion() const
 {
     if (motions.empty())
         return MotionID();
-    return motions[::Random.randI(0, motions.size())];
+    return ::Random.pick(motions);
 }
 
 void type_motion::clear()

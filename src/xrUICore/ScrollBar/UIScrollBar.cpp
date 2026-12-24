@@ -487,13 +487,13 @@ void CUIScrollBar::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
 void CUIScrollBar::TryScrollInc(bool by_scrollbox)
 {
     if (ScrollInc(by_scrollbox))
-        GetMessageTarget()->SendMessage(this, m_bIsHorizontal ? SCROLLBAR_HSCROLL : SCROLLBAR_VSCROLL);
+        GetMessageTarget()->SendMessage(this, s16(m_bIsHorizontal ? SCROLLBAR_HSCROLL : SCROLLBAR_VSCROLL));
 }
 
 void CUIScrollBar::TryScrollDec(bool by_scrollbox)
 {
     if (ScrollDec(by_scrollbox))
-        GetMessageTarget()->SendMessage(this, m_bIsHorizontal ? SCROLLBAR_HSCROLL : SCROLLBAR_VSCROLL);
+        GetMessageTarget()->SendMessage(this, s16(m_bIsHorizontal ? SCROLLBAR_HSCROLL : SCROLLBAR_VSCROLL));
 }
 
 bool CUIScrollBar::ScrollDec(bool by_scrollbox)

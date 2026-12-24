@@ -54,12 +54,9 @@ class IKinematics;
 template <typename _return_type>
 class CScriptCallbackEx;
 
-class CGameObject : public IGameObject,
-                    public FactoryObjectBase,
-                    public SpatialBase,
-                    public ScheduledBase,
-                    public RenderableBase,
-                    public CollidableBase
+using GameObjectSides = CollidableOf<RenderableOf<ScheduledOf<SpatialOf<FactoryObjectOf<IGameObject>>>>>;
+
+class CGameObject : public GameObjectSides
 {
     // Some property variables
     GameObjectProperties Props;
@@ -152,7 +149,7 @@ public:
     virtual const Fvector& Position() const override { return renderable.xform.c; }
     virtual float Radius() const override;
     virtual const Fbox& BoundingBox() const override;
-    virtual IRender_ObjectSpecific* ROS() override { return RenderableBase::renderable_ROS(); }
+    virtual IRender_ObjectSpecific* ROS() override { return renderable_ROS(); }
     virtual bool renderable_ShadowGenerate() override { return TRUE; }
     virtual bool renderable_ShadowReceive() override { return TRUE; }
     // Accessors and converters

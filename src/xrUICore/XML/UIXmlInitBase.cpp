@@ -691,7 +691,7 @@ void CUIXmlInitBase::InitAutoStaticGroup(CUIXml& xml_doc, pcstr path, int index,
 
 void CUIXmlInitBase::InitAutoFrameLineGroup(CUIXml& xml_doc, pcstr path, int index, CUIWindow* pParentWnd)
 {
-    const int items_num = (int)xml_doc.GetNodesNum(path, index, "auto_frameline");
+    const int items_num = xml_doc.GetNodesNum(path, index, "auto_frameline");
     if (items_num == 0)
         return;
 
@@ -794,7 +794,7 @@ bool CUIXmlInitBase::InitTabControl(CUIXml& xml_doc, pcstr path,
     const int accelerators = xml_doc.ReadAttribInt(path, index, "accelerators");
     pWnd->SetAcceleratorsMode(accelerators);
 
-    const auto tabsCount = (int)xml_doc.GetNodesNum(path, index, "button");
+    const auto tabsCount = xml_doc.GetNodesNum(path, index, "button");
     const int radio = xml_doc.ReadAttribInt(path, index, "radio");
 
     const XML_NODE tab_node = xml_doc.NavigateToNode(path, index);
@@ -1155,7 +1155,7 @@ void CUIXmlInitBase::InitColorDefs()
 
     const auto num = uiXml.GetNodesNum("colors", 0, "color");
 
-    for (size_t i = 0; i < num; ++i)
+    for (int i = 0; i < num; ++i)
     {
         const shared_str name = uiXml.ReadAttrib("color", i, "name", "");
         const int r = uiXml.ReadAttribInt("color", i, "r", 0);
@@ -1199,7 +1199,7 @@ bool CUIXmlInitBase::InitScrollView(CUIXml& xml_doc, pcstr path, int index, CUIS
     pWnd->m_flags.set(CUIScrollView::eItemsSelectabe, b);
 
     /////////////////////////////////////////////////////////////////////
-    const int tabsCount = (int)xml_doc.GetNodesNum(path, index, "text");
+    const int tabsCount = xml_doc.GetNodesNum(path, index, "text");
 
     const XML_NODE _stored_root = xml_doc.GetLocalRoot();
     xml_doc.SetLocalRoot(xml_doc.NavigateToNode(path, index));

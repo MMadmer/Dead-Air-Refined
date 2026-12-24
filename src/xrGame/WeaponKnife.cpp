@@ -127,7 +127,7 @@ void CWeaponKnife::MakeShot(Fvector const& pos, Fvector const& dir, float const 
 
     while (m_magazine.size() < 2)
         m_magazine.push_back(cartridge);
-    iAmmoElapsed = m_magazine.size();
+    iAmmoElapsed = int(m_magazine.size());
 
     PlaySound("sndShot", pos);
     if (ParentIsActor())

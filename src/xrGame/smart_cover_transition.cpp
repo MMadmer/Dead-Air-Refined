@@ -86,5 +86,5 @@ animation_action const& action::animation(MonsterSpace::EBodyState const& target
     return (**found);
 }
 
-animation_action const& action::animation() const { return (*m_animations[Random.randI(m_animations.size())]); }
+animation_action const& action::animation() const { return *Random.pick(m_animations); }
 } // namespace smart_cover::transitions

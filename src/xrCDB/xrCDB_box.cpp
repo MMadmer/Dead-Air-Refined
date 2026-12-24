@@ -26,12 +26,12 @@ ICF bool any(__m128 mask) { return (_mm_movemask_ps(mask) & 7) != 0; }
 template <bool bClass3, bool bFirst>
 class box_collider
 {
+    const __m128 center, extents;
+    __m128 lo[3], hi[3];
+
     COLLIDER& dest;
     const TRI* const tris;
     const Fvector* const verts;
-
-    const __m128 center, extents;
-    __m128 lo[3], hi[3];
 
     // Whether an axis square to an edge and to a side of the box parts the two. `a` and `b` are the ends of the triangle
     // on such an axis: the ends of the edge itself lie on one point of it.
@@ -71,7 +71,7 @@ class box_collider
 
 public:
     box_collider(COLLIDER& dest, const Fvector* verts, const TRI* tris, const Fvector& c, const Fvector& e)
-        : dest(dest), tris(tris), verts(verts), center(load(c)), extents(load(e))
+        : center(load(c)), extents(load(e)), dest(dest), tris(tris), verts(verts)
     {
         for (int axis = 0; axis < 3; ++axis)
         {

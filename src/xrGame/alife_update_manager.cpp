@@ -113,8 +113,7 @@ public:
 } // namespace
 
 CALifeUpdateManager::CALifeUpdateManager(xrServer* server, LPCSTR section)
-    : CALifeSimulatorBase(server, section), CALifeSwitchManager(server, section),
-      CALifeSurgeManager(server, section), CALifeStorageManager(server, section)
+    : CALifeStorageManager(server, section)
 {
     shedule.t_min = pSettings->r_s32(section, "schedule_min");
     shedule.t_max = pSettings->r_s32(section, "schedule_max");

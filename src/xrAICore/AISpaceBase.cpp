@@ -69,7 +69,7 @@ void AISpaceBase::Initialize()
     m_patrol_path_storage = xr_new<CPatrolPathStorage>();
 }
 
-void AISpaceBase::Validate(u32 levelId) const
+void AISpaceBase::Validate([[maybe_unused]] u32 levelId) const
 {
 #ifdef DEBUG
     VERIFY(level_graph().header().vertex_count() == cross_table().header().level_vertex_count());

@@ -131,7 +131,7 @@ void Leaping::choose_victim()
     }
     if (m_near.size() > 1)
         std::erase_if(m_near, [this](IGameObject* const one) { return m_touched == one->cast_entity_alive(); });
-    m_victim = m_near[::Random.randI(int(m_near.size()))]->cast_entity_alive();
+    m_victim = ::Random.pick(m_near)->cast_entity_alive();
 }
 
 void Leaping::frame()

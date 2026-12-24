@@ -445,7 +445,7 @@ void CEntityAlive::StartFireParticles(CWound& wound)
 
     const u16 particle_bone = CParticlesPlayer::GetNearestBone(V, wound.GetBoneNum());
     wound.SetParticleBoneNum(particle_bone);
-    wound.SetParticleName((*m_pFireParticlesVector)[::Random.randI(0, m_pFireParticlesVector->size())]);
+    wound.SetParticleName(::Random.pick(*m_pFireParticlesVector));
 
     const u32 burn_time = u32(float(m_dwMinBurnTime) * ::Random.randF(0.5f, 1.5f));
     if (BI_NONE != particle_bone)

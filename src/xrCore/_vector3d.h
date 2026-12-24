@@ -256,10 +256,8 @@ struct _vector3
     // Align vector3 by axis (!y)
     SelfRef align();
 
-
     // Squeeze
     SelfRef squeeze(T Epsilon);
-
 
     // Clamp vector3
     SelfRef clamp(const Self& min, const Self& max);
@@ -358,9 +356,6 @@ bool _valid(const _vector3<T>& v)
 }
 
 //////////////////////////////////////////////////////////////////////////
-#pragma warning(push)
-#pragma warning(disable : 4244)
 double rsqrt(double v) noexcept;
 bool exact_normalize(float* a);
 bool exact_normalize(Fvector3& a);
-#pragma warning(pop)

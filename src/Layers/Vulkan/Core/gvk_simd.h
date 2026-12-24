@@ -51,8 +51,6 @@ using Vec4Arg = const Vec4;
 using Half = uint16_t;
 
 #if defined(_MSC_VER)
-#pragma warning(push)
-#pragma warning(disable : 4201)
 #endif
 
 struct Float2
@@ -121,7 +119,6 @@ struct Float4x4
 };
 
 #if defined(_MSC_VER)
-#pragma warning(pop)
 #endif
 
 struct Mat4;

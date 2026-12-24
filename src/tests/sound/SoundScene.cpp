@@ -737,7 +737,7 @@ std::vector<std::string> unmet(const char* scene, const Recording& recording, co
         Range r;
         Fvector2 pair;
         if (kind == "loudness" && two(value.c_str(), pair))
-            near_to(key.c_str(), pair, m.loudness);
+            within(key.c_str(), Range{ .least = pair.x, .most = pair.y }, float(m.loudness));
         else if (kind == "peak_below")
         {
             if (m.true_peak > atof(value.c_str()))

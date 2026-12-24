@@ -21,9 +21,6 @@ class CALifeMonsterBrain;
 class CALifeHumanBrain;
 class CALifeOnlineOfflineGroupBrain;
 
-#pragma warning(push)
-#pragma warning(disable : 4005)
-
 class CSE_ALifeTraderAbstract
 {
 public:
@@ -704,7 +701,5 @@ public:
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObject, CSE_ALifeSchedulable);
 };
-
-#pragma warning(pop)
 
 #endif

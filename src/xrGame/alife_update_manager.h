@@ -18,10 +18,7 @@ namespace RestrictionSpace
 enum ERestrictorTypes : u32;
 }
 
-class CALifeUpdateManager : public CALifeSwitchManager,
-                            public CALifeSurgeManager,
-                            public CALifeStorageManager,
-                            public ScheduledBase
+class CALifeUpdateManager : public CALifeStorageManager, public ScheduledBase
 {
 private:
 

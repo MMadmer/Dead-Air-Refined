@@ -31,10 +31,10 @@ public:
         return *this;
     }
 
-    auto& set(float x1, float y1, float z1, float x2, float y2, float z2)
+    auto& set(float left, float bottom, float near_z, float right, float top, float far_z)
     {
-        vMin.set(x1, y1, z1);
-        vMax.set(x2, y2, z2);
+        vMin.set(left, bottom, near_z);
+        vMax.set(right, top, far_z);
         return *this;
     }
 

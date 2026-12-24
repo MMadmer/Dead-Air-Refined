@@ -263,7 +263,7 @@ public:
 
     // Lighting/glowing
     virtual IRender_Light* light_create() = 0;
-    virtual void light_destroy(IRender_Light* p_){};
+    virtual void light_destroy(IRender_Light*) {}
 
     // Models
     virtual IRenderVisual* model_CreateParticles(pcstr name) = 0;

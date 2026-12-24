@@ -70,11 +70,15 @@ public:
 class RenderData
 {
 public:
-    Fmatrix xform;
-    IRenderVisual* visual;
-    IRender_ObjectSpecific* pROS;
-    bool pROS_Allowed;
+    Fmatrix xform{ Fidentity };
+    IRenderVisual* visual{};
+    IRender_ObjectSpecific* pROS{};
+    bool pROS_Allowed{ true };
     SceneProxy proxy;
+
+    RenderData() = default;
+    ~RenderData();
+    IRender_ObjectSpecific* ros(IRenderable& owner);
 };
 
 class XR_NOVTABLE IRenderable
@@ -94,17 +98,19 @@ public:
 
 inline IRenderable::~IRenderable() = default;
 
-// XXX: can't be NOVTABLE because of dynamic_cast in the constructor.. Fix some day
-class /*XR_NOVTABLE*/ RenderableBase : public virtual IRenderable
+// What is seen, over the interface it shows (SpatialOf).
+template <std::derived_from<IRenderable> Interface>
+class XR_NOVTABLE RenderableOf : public Interface
 {
 public:
     RenderData renderable;
 
-public:
-    RenderableBase();
-    ~RenderableBase() override;
+    using Interface::Interface;
+
     RenderData& GetRenderData() final { return renderable; }
-    IRender_ObjectSpecific* renderable_ROS() final;
+    IRender_ObjectSpecific* renderable_ROS() final { return renderable.ros(*this); }
     bool renderable_ShadowGenerate() override { return false; }
     bool renderable_ShadowReceive() override { return false; }
 };
+
+using RenderableBase = RenderableOf<IRenderable>;

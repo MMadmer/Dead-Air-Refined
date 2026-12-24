@@ -21,7 +21,7 @@ struct is_helper_pred
 CUIInventoryCellItem::CUIInventoryCellItem(CInventoryItem* itm)
 {
     m_item = {itm, &itm->object()};
-    m_select_mode = std::min<u32>(pSettings->read_if_exists<u32>(itm->m_section_id, "select_mode", 0), 3);
+    m_select_mode = u8(std::min<u32>(pSettings->read_if_exists<u32>(itm->m_section_id, "select_mode", 0), 3));
 
     inherited::SetShader(InventoryUtilities::GetItemIconsShader(itm->m_section_id));
 
