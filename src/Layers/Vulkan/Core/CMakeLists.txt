@@ -47,8 +47,6 @@ set_source_files_properties(gvk_loading.cpp vk_pipeline.cpp vk_prewarm.cpp PROPE
 
 target_compile_features(xrVulkanCore PUBLIC cxx_std_23)
 
-target_compile_definitions(xrVulkanCore PRIVATE NOMINMAX)
-
 target_link_libraries(xrVulkanCore
     PUBLIC
     xrVulkanShader
