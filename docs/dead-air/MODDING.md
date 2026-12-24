@@ -188,6 +188,24 @@ a drop are thrown, a ladder and a `climb` go up the wall and over its edge, a do
 `takeoff` go straight - and walks on from the far end; its animation stays the one of its
 walk or run. A game that does this states `level-links`.
 
+A `takeoff` may lead into the air: its ends need no floor under them, and who walks passes it by.
+With `both = true` it is a **perch**: `position` is where a bird sits - a roof's ridge, a wire, a
+branch -, `to` the free place in the air it comes down from and leaves to, two or three metres
+off and somewhat higher:
+
+```
+[link:crow_on_the_pole]
+position = 31.2, 9.45, -12.0
+to       = 33.0, 11.5, -10.5
+kind     = takeoff
+both     = true
+```
+
+A crow sits there when its model has the motion `sit_idle` (or `norm_sit_idle`, or several,
+`sit_idle_0`...); the crows of the game have none and fly as they did. It looks for a free perch
+within `perch_range` metres of the player (60), stays for half a minute and more, and flies off
+when he comes nearer than `perch_startle_distance` (12). A perch holds one at a time.
+
 The `.ogf` must be baked in **world space** (the authoring tool's OGF export does that)
 and static — skeletons and dynamics are rejected with a log line. Every module
 contributes its own registry; these files live outside `gamedata/` on purpose,
@@ -1401,7 +1419,7 @@ config, model or script: it ships an event under the name the thing has.
 | The thing | Where its loop is named | Numbers | Moments |
 |---|---|---|---|
 | A car | `snd_name` of `[car_sound]` in the model's user data | `rpm` in turns a minute; `load` 0..1, what the engine gives of what it could at these turns; `speed` in m/s; `slip` in m/s, how much faster or slower the driving wheels roll than the car goes; `gear`, 0 is the reverse | `start`, `stop`, `gear`; one the event lacks is the recording the user data names (`engine_start`, `engine_stop`, `transmission_switch`) |
-| A helicopter | `engine_sound` of the spawned object | `speed` and `climb` in m/s, `load` 0..1, the share of its greatest acceleration | - |
+| A helicopter | `engine_sound` of the spawned object | `speed` and `climb` in m/s, `load` 0..1, the share of its greatest acceleration over the last moments | - |
 | A rocket, a grenade in flight | `snd_fly_sound` of its section | `speed` in m/s, `load` 1 while its engine burns, else 0 | - |
 | Anything else | a script: `xms.sound_event` (below) | those the event names | those the event names |
 

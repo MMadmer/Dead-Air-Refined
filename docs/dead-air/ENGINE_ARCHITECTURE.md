@@ -422,9 +422,12 @@ with its tree of cubes of 64 children (`Nav::AirColumn`).
 - The figures are in `FlightFigures.h` and only give orders: round a place, aside from a threat, down to where it sits and
   up from there (`Nav::Touch`, over a link of the kind takeoff), an attack out of a dive (`Nav::Stoop`).
 
-`CFlightRoute` puts these together for what flies: the helicopter and the crows. While nothing stands between a flyer and
-its goal, while its way is not found yet and where there is none, it flies straight at the goal. The goal, the speeds and
-what scripts are told stay the flyer's own; nothing of a route is saved.
+`CFlightRoute` is the way of one who flies. While nothing stands between a flyer and its goal, while its way is not found
+yet and where there is none, it flies straight at the goal. `CFlight` (`src/xrGame/flight.h`) puts the body, the way and
+the figures together and is what the helicopter and the crows fly by: it is told to go somewhere, to stay about a place,
+to go round it, to land, to attack, and does so until it is told something else. The perches of a level, the links of the
+kind takeoff that go both ways, are kept by `LevelAir`, each for one at a time. What scripts are told and what a save
+holds stays the flyer's own; nothing of a route is saved. A sound of flight goes by `FlightNumbers`.
 
 **The surfaces** of a level (`Nav::SurfaceSpace`) are a graph of surfels for a body of one size, a ball that rides on what
 it is on. A surfel is a place on the collision with the way it looks there: floors, walls and ceilings are of one kind.

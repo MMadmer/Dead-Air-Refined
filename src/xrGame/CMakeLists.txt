@@ -457,6 +457,8 @@ target_sources(xrGame PRIVATE
     fire_disp_controller.h
     flare.cpp
     flare.h
+    flight.cpp
+    flight.h
     flight_route.cpp
     flight_route.h
     fs_registrator_script.cpp
