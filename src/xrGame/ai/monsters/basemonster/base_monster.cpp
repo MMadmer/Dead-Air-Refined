@@ -736,6 +736,7 @@ void CBaseMonster::net_Relcase(IGameObject* O)
     inherited::net_Relcase(O);
 
     com_man().remove_links(O);
+    CorpseMemory.remove_links(O);
 
     // TODO: do not clear, remove only object O
     if (g_Alive())
@@ -744,17 +745,13 @@ void CBaseMonster::net_Relcase(IGameObject* O)
         SoundMemory.remove_links(O);
         HitMemory.remove_hit_info(O);
 
-        const bool enemy = EnemyMan.get_enemy() == O;
-        const bool corpse = CorpseMan.get_corpse() == O;
+        const bool minded = EnemyMan.get_enemy() == O || CorpseMan.get_corpse() == O;
         EnemyMan.remove_links(O);
         CorpseMan.remove_links(O);
         // Whom it minds instead is known at once and not at its next turn.
-        if (enemy)
-            EnemyMan.update();
-        if (corpse)
-            CorpseMan.update();
+        if (minded)
+            UpdateMemory();
     }
-    CorpseMemory.remove_links(O);
     m_pPhysics_support->in_NetRelcase(O);
 }
 
