@@ -101,7 +101,8 @@ first compile; `CompilerVersion()` names it. `Compile(request, result)` takes th
 target, the defines, the flags (`CompileDebugInfo` -Zi, `Compile16BitTypes` -enable-16bit-types,
 `CompileWarningsAsErrors` -WX, `CompileSkipOptimization` -Od, `CompileOptimizeMore` -O3, `CompilePreprocessOnly` -P),
 the HLSL version (2018 unless the request says otherwise; `gvk_shader.h`'s language rule: 2021 when the source and
-every file it can include carry `#pragma hlsl 2021`, which the game's own shaders do and a mod's need not), extra
+every file it can include carry `#pragma hlsl 2021`, which the game's own shaders do and a mod's need not; the
+same line says that a pixel shader writes the scene's light, `../OUTPUT_TRANSFORM.md`), extra
 arguments and an include callback that resolves
 names as the engine does. Instances are per thread. The fixed arguments (`CompileArguments`):
 

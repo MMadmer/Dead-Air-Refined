@@ -1,11 +1,14 @@
 #include "stdafx.h"
 #include "r2.h"
+#include "Layers/Vulkan/Render/SceneOutput.h"
 #include "Layers/Vulkan/Render/ShaderResourceTraits.h"
 #include "xrCore/FileCRC32.h"
 #include "da_dxc.h"
 #include "xrEngine/da_watchdog.h"
 
 #include "gvk_shader.h"
+
+#include <optional>
 
 namespace xray::render
 {
@@ -424,6 +427,15 @@ bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
 
     string_path shadersFolder;
     FS.update_path(shadersFolder, "$game_shaders$", RImplementation.getShaderPath());
+
+    // A shader that writes a display's colour is compiled, and known by its hash, with the way into the linear scene.
+    xr_string wrapped;
+    std::optional<IReader> converted;
+    if (pTarget[0] == 'p' &&
+        scene_output::wrap({static_cast<pcstr>(fs->pointer()), size_t(fs->length())}, wrapped))
+    {
+        fs = &converted.emplace(wrapped.data(), wrapped.size());
+    }
 
     u32 fileCrc = 0;
     getFileCrc32(fs, shadersFolder, fileCrc);

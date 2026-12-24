@@ -9,9 +9,8 @@
 //
 // The quad is camera-facing and carries the corner of the flake in TEXCOORD0 and the flake's alpha in
 // COLOR; the flake itself is drawn here, so snow needs no texture asset. A flake is a loose aggregate of
-// crystals, not a disc: a soft edge with a denser core. Lit like the streaks of da_rain.ps - the pass
-// writes after the tonemap, so the scene's HDR light only modulates the weather's precipitation tint -
-// with the strong forward scatter of ice toward a low sun. Fogged by the shared haze and softened
+// crystals, not a disc: a soft edge with a denser core. Lit like the streaks of da_rain.ps, in the
+// weather's precipitation tint, with the strong forward scatter of ice toward a low sun. Fogged by the shared haze and softened
 // against the scene so a flake never cuts a hard edge across a silhouette.
 
 struct v2p_rain
@@ -57,20 +56,20 @@ float4 main (v2p_rain I) : SV_Target
 	float3 col;
 	// Lit like the particles (da_rain.vs), so a night's snowfall is dark but where a light catches it.
 	[branch] if (da_particle_light.x > 0.5)
-		col = saturate(I.Color.rgb * da_drop_day_floor(I.light));
+		col = da_scene_from_display(I.Color.rgb) * da_drop_day_floor(I.light);
 	else
 	{
 		const float3 skyc = L_hemi_color.rgb / (1.0 + L_hemi_color.rgb);
 		const float3 sunc = L_sun_color / (1.0 + L_sun_color);
 		const float  fwd  = pow(saturate(dot(Vn, -L_sun_dir_w)), 6.0);
-		col = saturate(I.Color.rgb * (0.50 + 0.35 * skyc + 0.25 * sunc + 0.80 * sunc * fwd));
+		col = da_scene_from_display(I.Color.rgb) * (0.50 + 0.35 * skyc + 0.25 * sunc + 0.80 * sunc * fwd);
 	}
 
 	float fogd = saturate(1.0 - I.fog);
 	[branch] if (da_fog_extras_on())
 		fogd = da_fog_height(fogd, I.wpos, eye_position, dist);
 	fogd = da_fog_ceiling(fogd);
-	col = lerp(col, fog_color.rgb, fogd * 0.6);
+	col = lerp(col, da_scene_from_display(fog_color.rgb), fogd * 0.6);
 	a  *= 1.0 - fogd;
 
 	const float2 tcProj = I.tctexgen.xy / I.tctexgen.w;
@@ -80,5 +79,5 @@ float4 main (v2p_rain I) : SV_Target
 		spaceDepth = 100000.0; // the skybox writes no position
 	a *= saturate(spaceDepth / FLAKE_SOFT);
 
-	return float4(col, a);
+	return float4(col, saturate(a));
 }

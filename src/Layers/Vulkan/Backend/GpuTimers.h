@@ -110,7 +110,6 @@ public:
         FwdLevel, // forward geometry of second priority: water, glass, the faded portals
         FwdSorted, // strictly sorted geometry: particles, sorted glass
         FwdRain, // rain and thunderbolts
-        FwdPPUI, // the post-process UI
         FwdVolumetric, // the volumetric light's composite
         FrameGen, // frame generation's hudless copy and preparation
         Skinning, // the skeletons' vertices (Render/Skinning.cpp), every flush of the frame

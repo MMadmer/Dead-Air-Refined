@@ -8,13 +8,11 @@
 
 // Lit particles (da_particle_light.cpp), after DOOM Eternal: the blended particles take the sun with its shadow (the
 // froxel volume's sun visibility at the vertex), the sky, the ambient and the local lights that reach them (the world
-// light grid), through the scene's exposure and tone curve, as the light a white surface there would show - relative to
-// the light the effects were authored for, a white surface at the exposure's white. Additive and multiplying particles
-// are light themselves and stay as they are.
+// light grid) at the scene's exposure, relative to the light the effects were authored for, a white surface at the
+// exposure's white. Additive and multiplying particles are light themselves and stay as they are.
 
 Texture3D s_froxel_cur;	// x: the air's density, y: the sun's visibility
-// x: 1 = lit (2: QA, the light itself), y: 1 = the froxel volume is this frame's, z: unused, w: the tone curve's white
-// point.
+// x: 1 = lit (2: QA, the light itself), y: 1 = the froxel volume is this frame's, zw: unused.
 uniform float4 da_particle_light;
 // The scene's light terms as combine_1 takes them: the sun light's colour (w: the clouds' share of it); the sky's
 // tint (w: the weathers' blend); the ambient.
@@ -23,8 +21,6 @@ uniform float4 da_particle_env;
 uniform float4 da_particle_amb;
 TextureCube env_s0;
 TextureCube env_s1;
-
-float3 da_particle_tm(float3 x, float w2) { return x * (1.0f + x / w2) / (1.0f + x); }
 
 // The light at Pw. lobe > 0 adds a forward lobe toward the eye (Vn: from the eye to Pw) for the sun and the local
 // lights, at lobe times their light where the eye looks straight at them through the point: a drop of rain or a
@@ -91,13 +87,14 @@ float3 da_particle_irradiance(float3 Pw, float3 Vn, float lobe)
 	return da_particle_sun.rgb * (0.35f * vis * sun_lobe) + sky * sky + da_particle_amb.rgb + da_particle_lamps(Pw, Vn, lobe);
 }
 
-// The light E through the scene's exposure and tone curve, relative to a white surface at the exposure's white.
-float3 da_particle_exposed(float3 E)
-{
-	const float scale = s_tonemap.Load(int3(0, 0, 0)).x;
-	const float w2 = da_particle_light.w * da_particle_light.w;
-	return min(da_particle_tm(E * scale, w2) / da_particle_tm(1.0f, w2), 1.5f);
-}
+// The most light a puff or a drop takes: it is one of many quads over each other, not a surface.
+#define DA_PARTICLE_LIGHT_MAX	4.0f
+
+// The scene's exposure.
+float da_particle_exposure() { return s_tonemap.Load(int3(0, 0, 0)).x; }
+
+// The light E at the scene's exposure, 1 at the exposure's white.
+float3 da_particle_exposed(float3 E) { return clamp(E * da_particle_exposure(), 0.0f, DA_PARTICLE_LIGHT_MAX); }
 
 // A drop of water: lit like a puff, and a lens besides - it shows the sky round it to the eye, not the sky's light
 // squared as a surface takes it. Without that a storm's rain, all sky and no sun, went near black on the dark ground

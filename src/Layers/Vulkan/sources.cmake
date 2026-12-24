@@ -289,6 +289,8 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/LampVisibility.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/LeafGroup.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/RangeList.h"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/SceneOutput.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/SceneOutput.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/SectorVolume.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/SkinVertex.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/StaticScene.cpp"

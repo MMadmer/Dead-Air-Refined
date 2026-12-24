@@ -303,7 +303,7 @@ CRenderTarget::CRenderTarget()
         rt_Color.create(r2_RT_albedo, w, h, gvk::FMT_A8R8G8B8, 1);
         rt_Accumulator.create(r2_RT_accum, w, h, gvk::FMT_A16B16G16R16F, 1);
 
-        // generic(LDR) RTs
+        // generic RTs
         rt_Generic_0.create(r2_RT_generic0, w, h, kSceneFormat, 1);
         rt_Generic_1.create(r2_RT_generic1, w, h, gvk::FMT_A8R8G8B8, 1);
         rt_Generic.create(r2_RT_generic, w, h, kSceneFormat, 1);

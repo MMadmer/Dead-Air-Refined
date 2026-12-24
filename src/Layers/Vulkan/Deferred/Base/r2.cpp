@@ -30,6 +30,7 @@
 #include "Layers/Vulkan/Render/da_item_pictures.h"
 #include "Layers/Vulkan/Render/da_menu_frame.h"
 #include "Layers/Vulkan/Render/da_ui_picture.h"
+#include "Layers/Vulkan/Render/SceneOutput.h"
 #include "Layers/Vulkan/Deferred/da_upscaler.h"
 #include "Layers/Vulkan/Deferred/da_framegen.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
@@ -425,8 +426,8 @@ static class cl_da_sky_tint : public R_constant_setup
     }
 } binder_da_sky_tint;
 
-// Tonemap tinting: y = white point, z = luminance-tonemap share, w = late-desaturation power.
-// Consumed by tonemap() in common_functions.h; a zero constant reproduces stock exactly.
+// The tone curve of the output transform (da_tone.h): y = white point, z = luminance-tonemap share, w = late-desaturation
+// power.
 static class cl_da_tonemap_params : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
@@ -490,7 +491,7 @@ static class cl_da_ssr : public R_constant_setup
 } binder_da_ssr;
 
 // Colour grade after the tonemap: saturation, the extra factor for greens, the olive pull and
-// the contrast. Consumed by da_grade() in common_functions.h; a zero constant is a no-op.
+// the contrast. Consumed by da_grade() in da_tone.h; a zero constant is a no-op.
 static class cl_da_grade_params : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
@@ -690,6 +691,7 @@ void CRender::create()
     da_light_grid_register(*Resources);
     Resources->RegisterConstantSetup("da_ssr", &binder_da_ssr);
     Resources->RegisterConstantSetup("da_grade_params", &binder_da_grade_params);
+    scene_output::register_constants(*Resources);
     Resources->RegisterConstantSetup("da_gamma", &binder_da_gamma);
     Resources->RegisterConstantSetup("da_rest_pose", &binder_da_rest_pose);
     Resources->RegisterConstantSetup("da_lod_tune", &binder_da_lod_tune);

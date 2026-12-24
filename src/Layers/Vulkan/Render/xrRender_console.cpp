@@ -391,7 +391,7 @@ int ps_r__grass_shadow_dist = 40;
 // raises it on low tiers (fewer shaded foliage pixels).
 int ps_r__aref_quality = 128;
 // SMAA 1x in the FXAA slot of phase_combine (see phase_smaa): morphological AA over the
-// tonemapped LDR frame, three fullscreen passes + two RGBA8 targets. Follows r__aa; the
+// scene's linear frame, three fullscreen passes + two RGBA8 targets. Follows r__aa; the
 // console command overrides for the session only and supersedes r2_fxaa while on.
 int ps_r__smaa = 0;
 // Temporal AA on top of SMAA (phase_taa): a jittered projection resolved against the history,

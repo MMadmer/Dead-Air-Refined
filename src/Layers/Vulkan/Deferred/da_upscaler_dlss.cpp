@@ -2,8 +2,8 @@
 // Released under the MIT licence, see License.txt
 //
 // NVIDIA DLSS Super Resolution and DLAA through Streamline (sl.dlss): the upscale slot's backend for
-// r__dlss. The input is
-// the tonemapped LDR scene; the common constants it sets are the frame's, DLSS-G reads them too.
+// r__dlss. The input is the scene's linear light at the frame's exposure; the common constants it sets are the frame's,
+// DLSS-G reads them too.
 
 #include "stdafx.h"
 
@@ -58,8 +58,8 @@ sl::DLSSOptions dlss_options(int quality, sl::DLSSPreset model, u32 displayW, u3
     options.outputHeight = displayH;
     options.dlaaPreset = options.qualityPreset = options.balancedPreset = options.performancePreset =
         options.ultraPerformancePreset = model;
-    // The scene before the display's curve (CRenderTarget::kSceneFormat), nearer to light than to a display's codes: DLSS'
-    // other mode expects a finished picture and works in eight bits. Exposure 1 comes through the tagged exposure texture.
+    // The scene's linear light (CRenderTarget::kSceneFormat), exposed: DLSS' other mode expects a finished picture and
+    // works in eight bits. Exposure 1 comes through the tagged exposure texture.
     options.colorBuffersHDR = sl::Boolean::eTrue;
     options.preExposure = 1.f;
     options.exposureScale = 1.f;

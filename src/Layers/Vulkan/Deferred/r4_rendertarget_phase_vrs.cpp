@@ -168,8 +168,6 @@ int da_vrs_effective_mode()
     return mode;
 }
 
-bool da_vrs_menu_pp() { return g_pGamePersistent && g_pGamePersistent->OnRenderPPUI_query(); }
-
 void da_vrs_print_stats(DaVrsTargets& s, gvk::Context* ctx, u32 slot)
 {
     gvk::MappedSubresource mapped{};
@@ -436,7 +434,7 @@ namespace
 void da_vrs_luma(CBackend& cmd_list, bool upscaled)
 {
     DaVrsTargets* s = da_vrs_state();
-    if (!s || da_upscaler_active() != upscaled || da_vrs_menu_pp() || !da_vrs_effective_mode())
+    if (!s || da_upscaler_active() != upscaled || !da_vrs_effective_mode())
         return;
     if (s->width != Device.dwRenderWidth || s->height != Device.dwRenderHeight)
         return;
@@ -467,7 +465,7 @@ void da_vrs_debug_pass(CBackend& cmd_list)
         return;
     DaVrsTargets* s = da_vrs_state();
     gvk::Texture2D* image = da_vrs_frame_image();
-    if (!s || !s->s_debug || !image || da_vrs_menu_pp())
+    if (!s || !s->s_debug || !image)
         return;
     PIX_EVENT(phase_vrs_debug);
     // The frame's rates; the next rate pass reads the same image as its previous one.

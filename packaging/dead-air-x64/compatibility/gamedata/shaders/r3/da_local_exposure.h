@@ -16,7 +16,8 @@ Texture2D s_da_lexp_mean;
 // The logarithm is stored round zero: the variance is a difference of two nearly equal halves.
 #define DA_LEXP_BIAS 4.0f
 
-float da_lexp_log(float3 c) { return log2(max(dot(c, DA_LUMINANCE), 1.0f / 512.0f)) + DA_LEXP_BIAS; }
+// Of a toned colour, up to its white: the exposures are the same on every display.
+float da_lexp_log(float3 c) { return log2(max(dot(min(c, 1.0f), DA_LUMINANCE), 1.0f / 512.0f)) + DA_LEXP_BIAS; }
 
 // The maps' passes: xy - one texel of the map in uv (the blur: along its axis), z - this frame's share of the mean.
 uniform float4 da_lexp_step;

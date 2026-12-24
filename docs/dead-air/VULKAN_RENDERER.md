@@ -48,16 +48,15 @@ renderers are removed. The documents of its features are in `render-features/`.
   through Streamline (section 7).
 - **The FOV is vertical.** `Device.fFOV` is the vertical angle (`build_projection_HAT`, `_22 = cot(fov/2)`); it goes to
   FSR's `cameraFovAngleVertical` and Streamline's `cameraFOV` unchanged.
-- **The scene between the two curves has ten bits a channel.** combine_1 exposes, tones and grades it into `generic0`
-  (`CRenderTarget::kSceneFormat`, A2B10G10R10; `generic` and the opaque grab `$user$ssr` too), and the final pass puts the
-  film curve over it (`da_display.h`: the scene's ceiling, local exposure, night vision, bloom, curve, vibrance, gamma,
-  dither). That curve is up to 1.8 steep: of 8-bit input it reached 166 of the display's 206 codes in steps of up to 1.8,
-  of 10-bit input it reaches all in steps of 0.45, which the dither covers. The format is a normalised one on purpose:
-  blending holds every source to 1, as the content's effects expect, so a float target would change them. The alpha has
-  two bits and nobody reads it. The TAA's history has 16 bits.
+- **The scene is linear light to its last filter** (`OUTPUT_TRANSFORM.md`): combine_1 exposes it into `generic0`
+  (`CRenderTarget::kSceneFormat`, RGBA16F; `generic` and the opaque grab `$user$ssr` too), and the output transform of the
+  final pass makes the picture (`da_display.h`: the tone curve, the grade, local exposure, night vision, bloom, the film
+  curve, vibrance, gamma, dither). A shader made for a display's colours is converted as it is compiled. The TAA's
+  history has 16 bits.
 - **The upscalers take it as light, not as a finished picture**: HDR mode, exposure 1, pre-exposure 1 (their other mode
   expects display codes, and DLSS works in eight bits there). DLSS also gets a tagged 1x1 exposure texture holding 1.0;
-  without one it runs its own auto-exposure. What a reconstruction overshoots the final pass cuts at the ceiling.
+  without one it runs its own auto-exposure. What a reconstruction overshoots the final pass cuts at zero and at the
+  scene's peak.
 - **Ray tracing** (the RTX section: reflections, sun shadows, occlusion, global illumination, the lamps' shadows) by
   inline ray queries in compute passes (section 8, `render-features/raytracing.md`).
 - **Low latency** without frame generation too: NVIDIA Reflex and its PC latency stats through Streamline's Vulkan path

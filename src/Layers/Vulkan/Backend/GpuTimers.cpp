@@ -110,7 +110,6 @@ constexpr slot_info g_slots[] = {
     { "fwd_level", CGpuTimers::CombineForward },
     { "fwd_sorted", CGpuTimers::CombineForward },
     { "fwd_rain", CGpuTimers::CombineForward },
-    { "fwd_ppui", CGpuTimers::CombineForward },
     { "fwd_volumetric", CGpuTimers::CombineForward },
     { "framegen", CGpuTimers::Frame },
     { "skinning", CGpuTimers::Frame },

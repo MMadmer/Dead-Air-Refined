@@ -3,11 +3,13 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/NightVision.h"
 #include "Layers/Vulkan/Render/dxEnvironmentRender.h"
-#include "Layers/Vulkan/Render/dxUIRender.h"
+#include "Layers/Vulkan/Render/SceneOutput.h"
 #include "Layers/Vulkan/Render/xms_glows.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "da_vrs.h"
 #include "da_rt.h"
+
+#include <optional>
 
 #define STENCIL_CULL 0
 
@@ -138,8 +140,6 @@ void CRenderTarget::phase_combine()
     PIX_EVENT(phase_combine);
 
     //	TODO: Remove half pixel offset
-    bool _menu_pp = g_pGamePersistent ? g_pGamePersistent->OnRenderPPUI_query() : false;
-
     u32 Offset = 0;
     Fvector2 p0, p1;
 
@@ -174,8 +174,8 @@ void CRenderTarget::phase_combine()
         CGpuTimerScope gpu_clear(CGpuTimers::CombineClear);
         static const ref_rt none;
         // One copy of the frame, read next frame: the traced glossy reflections', else the screen-space reflections'.
-        const ref_rt* gloss_scene = _menu_pp ? nullptr : da_rt_gloss_scene_target();
-        if (!gloss_scene && !_menu_pp)
+        const ref_rt* gloss_scene = da_rt_gloss_scene_target();
+        if (!gloss_scene)
             gloss_scene = ssr_scene_target();
         u_setrt(RCache, rt_Generic_0, rt_Generic, gloss_scene ? *gloss_scene : none, rt_Render_Depth);
         // Clear to zero
@@ -190,6 +190,9 @@ void CRenderTarget::phase_combine()
     BOOL split_the_scene_to_minimize_wait = FALSE;
     if (ps_r2_ls_flags.test(R2FLAG_EXP_SPLIT_SCENE))
         split_the_scene_to_minimize_wait = TRUE;
+
+    // From the sky to the volumetric light, what is drawn is the scene's linear light.
+    std::optional<scene_output::Stage> linear_scene(RCache);
 
     // draw skybox
     if (true)
@@ -224,7 +227,6 @@ void CRenderTarget::phase_combine()
     }
 
     // Draw full-screen quad textured with our scene image
-    if (!_menu_pp)
     {
         PIX_EVENT(combine_1);
         CGpuTimerScope gpu_combine1(CGpuTimers::Combine1);
@@ -313,7 +315,7 @@ void CRenderTarget::phase_combine()
     // The upscaler's reactive mask is this grab against the finished scene, water or not. Native TAA
     // weighs its history by the same mask (smoke, fire, glass and rain carry no motion vectors).
     const bool upscaling = da_upscaler_active();
-    const bool taa_reactive = !upscaling && ps_r__taa && s_taa && s_upscale && rt_Reactive && !_menu_pp;
+    const bool taa_reactive = !upscaling && ps_r__taa && s_taa && s_upscale && rt_Reactive;
     // The bloom takes what the forward passes add to the scene from the same grab.
     const bool opaque_grab = rt_SSR && (env::frame().water.map->HasWater() || ps_r_water_reflection > 0 || puddles_read_grab ||
         upscaling || taa_reactive || da_rt_wants_scene_grab() || da_bloom_wanted());
@@ -344,7 +346,7 @@ void CRenderTarget::phase_combine()
     GpuTimers.Begin(CGpuTimers::CombineForward);
     {
         PIX_EVENT(Forward_rendering);
-        u_setrt(RCache, rt_Generic_0, nullptr, nullptr, rt_Render_Depth); // LDR RT
+        u_setrt(RCache, rt_Generic_0, nullptr, nullptr, rt_Render_Depth);
         RCache.set_CullMode(CULL_CCW);
         RCache.set_Stencil(FALSE);
         RCache.set_ColorWriteEnable();
@@ -356,12 +358,6 @@ void CRenderTarget::phase_combine()
             da_vrs_scope vrs(RCache, VrsPass::Forward);
             RImplementation.render_forward();
         }
-        if (g_pGamePersistent)
-        {
-            CGpuTimerScope gpu_ppui(CGpuTimers::FwdPPUI);
-            g_pGamePersistent->OnRenderPPUI_main(); // PP-UI
-            UIRenderImpl.Flush();
-        }
     }
 
     //	Igor: for volumetric lights
@@ -372,6 +368,7 @@ void CRenderTarget::phase_combine()
         CGpuTimerScope gpu_volumetric(CGpuTimers::FwdVolumetric);
         phase_combine_volumetric();
     }
+    linear_scene.reset();
     GpuTimers.End(CGpuTimers::CombineForward);
 
     // The motion vectors the G-buffer does not carry: the sky, then the water surface over it.
@@ -398,7 +395,7 @@ void CRenderTarget::phase_combine()
     auto& dsgraph = RImplementation.get_imm_context();
     BOOL bDistort = RImplementation.o.distortion_enabled; // This can be modified
     {
-        if (dsgraph.mapDistort.empty() && dsgraph.mapHUDDistort.empty() && !_menu_pp)
+        if (dsgraph.mapDistort.empty() && dsgraph.mapHUDDistort.empty())
             bDistort = FALSE;
         if (bDistort)
         {
@@ -422,10 +419,9 @@ void CRenderTarget::phase_combine()
     if (!upscaling)
     {
         // TAA stacks on top of the spatial pass: SMAA removes staircases, this resolves the
-        // jittered frames. It skips menus - the paused background has no valid history. The
-        // history pair is checked as well: CRT::create leaves the surface empty on a format the
-        // device rejects, and the pass then simply does not run.
-        const bool taa = ps_r__taa && s_taa && !_menu_pp && rt_taa_history && rt_taa_history->pRT &&
+        // jittered frames. The history pair is checked: CRT::create leaves the surface empty on a
+        // format the device rejects, and the pass then simply does not run.
+        const bool taa = ps_r__taa && s_taa && rt_taa_history && rt_taa_history->pRT &&
             rt_taa_resolve && rt_taa_resolve->pRT;
 
         // SMAA supersedes FXAA when both are enabled - one AA pass per frame.
@@ -443,7 +439,7 @@ void CRenderTarget::phase_combine()
 
     // Off, the five passes still ran with shaders compiled down to a copy of the scene - a full
     // frame of fill paid for nothing. The copy they ended in is what rt_Generic_0 already holds.
-    if (!_menu_pp && RImplementation.o.advancedpp && ps_r2_sss_enable)
+    if (RImplementation.o.advancedpp && ps_r2_sss_enable)
     {
         CGpuTimerScope gpu(CGpuTimers::PostShafts);
         phase_sunshafts();
@@ -642,7 +638,7 @@ void CRenderTarget::phase_combine()
     GpuTimers.End(CGpuTimers::CombinePost);
 
     // QA: the motion vectors over the finished frame (r__motion_vectors).
-    if (ps_r__motion_vectors && !_menu_pp)
+    if (ps_r__motion_vectors)
         phase_velocity_debug();
 
     //	Re-adapt luminance

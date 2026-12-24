@@ -3,7 +3,7 @@
 namespace xray::render
 {
 // SMAA 1x (Enhanced Subpixel Morphological Antialiasing), ported from IX-Ray 1.6 stcop.
-// Three fullscreen passes over the tonemapped LDR frame in $user$generic0:
+// Three fullscreen passes over the scene's linear frame in $user$generic0:
 //   1) edge detect   -> rt_smaa_edges (RG mask; discard keeps non-edges at the cleared 0)
 //   2) blend weights -> rt_smaa_blend (edge mask + two baked LUTs)
 //   3) neighbour blend -> rt_Generic, whose image then becomes generic0's

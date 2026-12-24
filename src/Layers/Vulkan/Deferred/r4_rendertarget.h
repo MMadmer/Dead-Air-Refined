@@ -44,11 +44,10 @@ public:
     //
     ref_rt rt_Accumulator; // 64bit		(r,g,b,specular)
     ref_rt rt_ui;        // 32bit		(r,g,b,a)				// 3D PDA: UI rasterized to texture ($user$ui)
-    // The scene between combine_1's tone curve and the display's (da_display.h): rt_Generic_0, rt_Generic, rt_SSR. Ten
-    // bits a channel, because the curve after them is up to 1.8 steep and eight reached two thirds of the display's
-    // codes. A normalised format, because it holds every blended source to 1 as the content's effects expect.
-    static constexpr gvk::LegacyFormat kSceneFormat = gvk::FMT_A2B10G10R10;
-    ref_rt rt_Generic_0; // 32bit		(r,g,b)					// post-process, intermidiate results, etc.
+    // The scene from the sky to the output transform (da_display.h), linear light at the frame's exposure: rt_Generic_0,
+    // rt_Generic, rt_SSR (docs/dead-air/OUTPUT_TRANSFORM.md).
+    static constexpr gvk::LegacyFormat kSceneFormat = gvk::FMT_A16B16G16R16F;
+    ref_rt rt_Generic_0; // 64bit		(r,g,b)					// post-process, intermidiate results, etc.
     ref_rt rt_Generic_1; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
     //	Igor: for volumetric lights
     ref_rt rt_Generic_2; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
@@ -78,7 +77,7 @@ public:
     // SMAA working targets (edge mask / blend weights)
     ref_rt rt_smaa_edges;
     ref_rt rt_smaa_blend;
-    // Camera-TAA history: the previous resolved LDR frame, 10-bit. rt_taa_resolve is the
+    // Camera-TAA history: the previous resolved frame, folded under 1 (da_scene_fold), 16-bit. rt_taa_resolve is the
     // second target of the resolve pass (the history cannot be read and written at once)
     // and is copied into rt_taa_history right after it - same format, so CopyResource works.
     ref_rt rt_taa_history;

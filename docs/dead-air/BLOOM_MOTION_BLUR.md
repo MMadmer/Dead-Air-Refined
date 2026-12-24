@@ -14,8 +14,7 @@ The pyramid (`r4_rendertarget_phase_da_bloom.cpp`, `da_bloom*.ps`, `blender_da_b
 
 - **Light:** combine_1's second target (`rt_Generic`: the exposed HDR, up to 7) plus what the forward passes added after it -
   fire, muzzle flashes, glowing particles, reflections, volumetric light: the finished scene against the opaque
-  grab (`$user$ssr`), both taken back through combine_1's tone curve, on the luminance and keeping the hue as the curve
-  does (`da_tonemap_params.z`).
+  grab (`$user$ssr`), both linear light (`OUTPUT_TRANSFORM.md`).
 - **Bright pass** at half the render size: DOOM's 13-texel downsample (centre and four taps turned 30 degrees),
   each tap weighed down by its brightness (Karis) so one firefly cannot light a texel, then DOOM's soft knee
   `c * smoothstep(0, 1, (max(c) - threshold) / knee)`.
@@ -64,8 +63,8 @@ neighbourhood does not move returns at once).
 `r4_rendertarget_phase_exposure.cpp`, `blender_da_exposure.h`, `da_exposure_*.cs`: three compute shaders after the forward
 passes, before the bloom.
 
-- **Source:** the second output of combine_1's and the sky's `tonemap()`, the exposed light over seven, held to 1. Ten
-  bits a channel in `rt_Generic`, which the anti-aliasing takes over later in the frame, so it costs no memory. The
+- **Source:** the second output of combine_1's and the sky's `tonemap()`, the exposed light over seven, held to 1, in
+  `rt_Generic`, which the anti-aliasing takes over later in the frame, so it costs no memory. The
   distortion mask (`rt_Generic_1`) stays eight bits.
 - **Meter** (`da_exposure_meter.cs`): a 256x256 picture, four bilinear taps a texel, twice the mean light and therefore
   saturated at an exposed 3.5, and the mean luminance of each 8x8 block with the weights of the original meter.
