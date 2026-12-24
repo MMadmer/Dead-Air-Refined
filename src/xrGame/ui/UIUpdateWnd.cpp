@@ -20,12 +20,6 @@ double mebibytes(u64 bytes)
 {
     return static_cast<double>(bytes) / (1024.0 * 1024.0);
 }
-
-bool is_russian_language()
-{
-    const shared_str language = StringTable().GetCurrentLanguage();
-    return language && (xr_strcmp(language.c_str(), "rus") == 0 || xr_strcmp(language.c_str(), "ru") == 0);
-}
 }
 
 CUIUpdateWnd::CUIUpdateWnd() : CUIDialogWnd(CUIUpdateWnd::GetDebugType())
@@ -149,7 +143,7 @@ void CUIUpdateWnd::Refresh(const UpdateService::Snapshot& snapshot)
     const bool ready = snapshot.state == UpdateService::State::Ready;
     const bool failed = snapshot.state == UpdateService::State::DownloadFailed ||
         snapshot.state == UpdateService::State::ApplyFailed;
-    const bool russian = is_russian_language();
+    const bool russian = StringTable().IsRussian();
     const xr_string& changes = russian ? snapshot.texts->changesRu : snapshot.texts->changesEn;
     const xr_string& theme = russian ? snapshot.texts->themeRu : snapshot.texts->themeEn;
 

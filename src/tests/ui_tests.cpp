@@ -187,3 +187,13 @@ TEST(ui, a_string_names_the_keys_of_actions)
         "$$ACTION_no_such$$ " + mark);
     CHECK(xr_string(CStringTable::ParseLine("$$ACTION_jump", "test").c_str()) == "$$ACTION_jump");
 }
+
+TEST(ui, a_text_that_is_no_id_stays_the_text)
+{
+    xr_string shown = "kept";
+    for (const xr_string& text : {xr_string(), xr_string("two words"), xr_string("a\nline"), xr_string(129, 'a'),
+             xr_string("st_no_such_string")})
+        CHECK(!StringTable().TranslateIfId(text, shown));
+    CHECK(shown == "kept");
+    CHECK(StringTable().Format("%u of %s", 3u, "five") == "3 of five");
+}

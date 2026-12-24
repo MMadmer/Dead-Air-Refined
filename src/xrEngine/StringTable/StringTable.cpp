@@ -372,6 +372,12 @@ shared_str CStringTable::GetCurrentLanguage() const
     return pData ? pData->m_sLanguage : nullptr;
 }
 
+bool CStringTable::IsRussian() const
+{
+    const shared_str language = GetCurrentLanguage();
+    return language && (0 == xr_strcmp(language, "rus") || 0 == xr_strcmp(language, "ru"));
+}
+
 shared_str CStringTable::GetCurrentFontPrefix() const
 {
     return pData ? pData->m_fontPrefix : nullptr;
@@ -595,4 +601,15 @@ bool CStringTable::has_translation(const STRING_ID& str_id) const
         return false;
 
     return pData->m_StringTable.contains(str_id);
+}
+
+bool CStringTable::TranslateIfId(const xr_string& text, xr_string& out) const
+{
+    if (text.empty() || text.size() > 128 || text.find_first_of(" \t\n") != xr_string::npos)
+        return false;
+    STRING_VALUE translated;
+    if (!translate(text.c_str(), translated))
+        return false;
+    out = translated.c_str() ? translated.c_str() : "";
+    return true;
 }

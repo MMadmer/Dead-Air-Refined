@@ -18,6 +18,7 @@
 #include "xrUICore/Hint/UIHint.h"
 #include "UIDragDropReferenceList.h"
 #include "xrUICore/EditBox/UIEditBox.h"
+#include "xrUICore/Static/UIShape.h"
 
 CUIWindow* UIHelper::CreateNormalWindow(CUIXml& xml, LPCSTR ui_path, CUIWindow* parent, bool critical /*= true*/)
 {
@@ -238,6 +239,45 @@ CUIListBox* UIHelper::CreateListBox(CUIXml& xml, pcstr ui_path, CUIWindow* paren
         xr_delete(ui);
     }
     if (ui && parent)
+    {
+        parent->AttachChild(ui);
+        ui->SetAutoDelete(true);
+    }
+    return ui;
+}
+
+CUIShape* UIHelper::CreateShape(CUIXml& xml, pcstr ui_path, CUIWindow* parent)
+{
+    auto ui = xr_new<CUIShape>();
+    CUIXmlInit::InitWindow(xml, ui_path, 0, ui);
+    UIShape::Read(xml, ui_path, 0, ui->style);
+    if (parent)
+    {
+        parent->AttachChild(ui);
+        ui->SetAutoDelete(true);
+    }
+    return ui;
+}
+
+CUIShapeButton* UIHelper::CreateShapeButton(CUIXml& xml, pcstr ui_path, CUIWindow* parent)
+{
+    auto ui = xr_new<CUIShapeButton>();
+    CUIXmlInit::InitButton(xml, ui_path, 0, ui);
+    ui->InitLooks(xml, ui_path, 0);
+    if (parent)
+    {
+        parent->AttachChild(ui);
+        ui->SetAutoDelete(true);
+    }
+    return ui;
+}
+
+CUIShapeScrollView* UIHelper::CreateShapeScrollView(CUIXml& xml, pcstr ui_path, CUIWindow* parent)
+{
+    auto ui = xr_new<CUIShapeScrollView>();
+    CUIXmlInit::InitScrollView(xml, ui_path, 0, ui);
+    ui->InitLooks(xml, ui_path, 0);
+    if (parent)
     {
         parent->AttachChild(ui);
         ui->SetAutoDelete(true);
