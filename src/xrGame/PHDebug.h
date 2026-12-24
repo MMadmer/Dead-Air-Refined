@@ -20,7 +20,6 @@ extern u32 dbg_contacts_num;
 extern float dbg_vel_collid_damage_to_display;
 extern LPCSTR dbg_trace_object;
 class IGameObject;
-extern IGameObject* trace_object;
 #ifdef DRAW_CONTACTS
 
 #endif
@@ -67,7 +66,7 @@ LPCSTR PH_DBG_ObjectTrackName();
 ////////////////////////////////////////////////
 
 /////////////////////////////////////////////////
-void DBG_PH_NetRelcase(IGameObject* obj);
+
 
 struct CFunctionGraph
 {

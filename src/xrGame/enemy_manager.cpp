@@ -121,7 +121,7 @@ float CEnemyManager::evaluate(const CEntityAlive* object) const
     float penalty = 10000.f;
 
     // if we are hit
-    if (object->ID() == m_object->memory().hit().last_hit_object_id())
+    if (object == m_object->memory().hit().last_hit_object())
     {
         if (actor)
             penalty -= 1500.f;
@@ -175,21 +175,6 @@ void CEnemyManager::reload(LPCSTR section)
     m_useful_callback.clear();
 }
 
-void CEnemyManager::remove_links(IGameObject* object)
-{
-    // since we use no members in CEntityAlive during search,
-    // we just use the pinter itself, we can just statically cast object
-    OBJECTS::iterator I = std::find(m_objects.begin(), m_objects.end(), (CEntityAlive*)object);
-    if (I != m_objects.end())
-        m_objects.erase(I);
-
-    if (m_last_enemy == object)
-        m_last_enemy = nullptr;
-
-    if (m_selected == object)
-        m_selected = nullptr;
-}
-
 void CEnemyManager::ignore_monster_threshold(const float& ignore_monster_threshold)
 {
     m_ignore_monster_threshold = ignore_monster_threshold;
@@ -234,7 +219,7 @@ bool CEnemyManager::change_from_wounded(const CEntityAlive* current, const CEnti
 
 IC bool CEnemyManager::enemy_inertia(const CEntityAlive* previous_enemy) const
 {
-    if (smart_cast<CActor const*>(m_selected))
+    if (smart_cast<CActor const*>(m_selected.get()))
         return (Device.dwTimeGlobal <= (m_last_enemy_change + ENEMY_INERTIA_TIME_TO_ACTOR));
 
     if (previous_enemy && smart_cast<CActor const*>(previous_enemy))
@@ -302,7 +287,7 @@ void CEnemyManager::process_wounded(bool& only_wounded)
     ENEMIES::const_iterator E = m_objects.end();
     for (; I != E; ++I)
     {
-        const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>(*I);
+        const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>(I->get());
         if (stalker && stalker->wounded())
             continue;
 
@@ -342,11 +327,8 @@ bool CEnemyManager::need_update(const bool& only_wounded) const
     u32 last_hit_time = m_object->memory().hit().last_hit_time();
     if (last_hit_time && (last_hit_time > m_last_enemy_change))
     {
-        ALife::_OBJECT_ID enemy_id = m_object->memory().hit().last_hit_object_id();
-        VERIFY(enemy_id != ALife::_OBJECT_ID(-1));
-        IGameObject const* enemy = Level().Objects.net_Find(enemy_id);
-        VERIFY(enemy);
-        CEntityAlive const* alive_enemy = smart_cast<CEntityAlive const*>(enemy);
+        CEntityAlive const* alive_enemy =
+            smart_cast<CEntityAlive const*>(m_object->memory().hit().last_hit_object());
         if (alive_enemy && m_object->is_relation_enemy(alive_enemy))
             return (true);
     }

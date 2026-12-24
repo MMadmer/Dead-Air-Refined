@@ -208,7 +208,7 @@ u8 CWeaponShellLoaded<Base>::AddCartridge(u8 cnt)
         return 0;
 
     const u8 type = this->m_ammoType;
-    this->m_pCurrentAmmo = this->GetAmmoForReload(this->m_ammoTypes[type]);
+    CWeaponAmmo* ammo = this->GetAmmoForReload(this->m_ammoTypes[type]);
     VERIFY(u32(this->iAmmoElapsed) == this->m_magazine.size());
 
     if (this->m_DefaultCartridge.m_LocalAmmoType != type)
@@ -217,7 +217,7 @@ u8 CWeaponShellLoaded<Base>::AddCartridge(u8 cnt)
     CCartridge cartridge = this->m_DefaultCartridge;
     for (; cnt; --cnt)
     {
-        if (!this->unlimited_ammo() && !this->m_pCurrentAmmo->Get(cartridge))
+        if (!this->unlimited_ammo() && !ammo->Get(cartridge))
             break;
         ++this->iAmmoElapsed;
         cartridge.m_LocalAmmoType = type;
@@ -228,8 +228,8 @@ u8 CWeaponShellLoaded<Base>::AddCartridge(u8 cnt)
     VERIFY(u32(this->iAmmoElapsed) == this->m_magazine.size());
 
     // An emptied box is thrown away.
-    if (this->m_pCurrentAmmo && !this->m_pCurrentAmmo->m_boxCurr)
-        this->m_pCurrentAmmo->SetDropManual(TRUE);
+    if (ammo && !ammo->m_boxCurr)
+        ammo->SetDropManual(TRUE);
 
     return cnt;
 }

@@ -7,7 +7,7 @@ class CMonsterCorpseManager
 {
     CBaseMonster* monster;
 
-    const CEntityAlive* corpse;
+    ObjectRef<const CEntityAlive> corpse;
 
     Fvector position;
 
@@ -28,5 +28,4 @@ public:
     const CEntityAlive* get_corpse() { return corpse; }
     const Fvector& get_corpse_position() { return position; }
     void reinit();
-    void remove_links(const IGameObject* O);
 };

@@ -109,11 +109,3 @@ void static_obstacles_avoider::update()
     query();
     process_query(true);
 }
-
-void static_obstacles_avoider::remove_links(IGameObject* object)
-{
-    m_current_iteration.remove_links(object);
-    m_inactive_query.remove_links(object);
-    m_active_query.remove_links(object);
-    m_last_iteration.remove_links(object);
-}

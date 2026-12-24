@@ -80,10 +80,10 @@ bool is_item_in_list(CUIDragDropListEx* pList, PIItem item)
         for (u16 k = 0; k < cell_item->ChildsCount(); k++)
         {
             CUICellItem* inv_cell_item = cell_item->Child(k);
-            if ((PIItem)inv_cell_item->m_pData == item)
+            if (inv_cell_item->item() == item)
                 return true;
         }
-        if ((PIItem)cell_item->m_pData == item)
+        if (cell_item->item() == item)
             return true;
     }
     return false;
@@ -171,7 +171,7 @@ void CUIActorMenu::DeInitTradeMode()
 
 bool CUIActorMenu::ToActorTrade(CUICellItem* itm, bool b_use_cursor_pos)
 {
-    PIItem iitem = (PIItem)itm->m_pData;
+    PIItem iitem = itm->item();
     if (!CanMoveToPartner(iitem))
     {
         return false;
@@ -212,7 +212,7 @@ bool CUIActorMenu::ToActorTrade(CUICellItem* itm, bool b_use_cursor_pos)
 
 bool CUIActorMenu::ToPartnerTrade(CUICellItem* itm, bool b_use_cursor_pos)
 {
-    PIItem iitem = (PIItem)itm->m_pData;
+    PIItem iitem = itm->item();
     SInvItemPlace pl;
     pl.type = eItemPlaceRuck;
     if (!m_pPartnerInvOwner->AllowItemToTrade(iitem, pl))
@@ -274,11 +274,11 @@ float CUIActorMenu::CalcItemsWeight(CUIDragDropListEx* pList)
     for (u32 i = 0; i < pList->ItemsCount(); ++i)
     {
         CUICellItem* itm = pList->GetItemIdx(i);
-        PIItem iitem = (PIItem)itm->m_pData;
+        PIItem iitem = itm->item();
         res += iitem->Weight();
         for (u32 j = 0; j < itm->ChildsCount(); ++j)
         {
-            PIItem jitem = (PIItem)itm->Child(j)->m_pData;
+            PIItem jitem = itm->Child(j)->item();
             res += jitem->Weight();
         }
     }
@@ -291,10 +291,10 @@ u32 CUIActorMenu::TradePriceOf(CUICellItem& cell, pcstr& refusal)
     if (!trade)
         return u32(-1);
     const auto price = [&](CUICellItem& c) {
-        CInventoryItem& item = *static_cast<PIItem>(c.m_pData);
+        CInventoryItem& item = *c.item();
         return trade->price(item, item.m_pInventory && item.m_pInventory->GetOwner() == m_pActorInvOwner);
     };
-    CInventoryItem& item = *static_cast<PIItem>(cell.m_pData);
+    CInventoryItem& item = *cell.item();
     refusal = trade->refusal(item);
     if (refusal)
         return u32(-1);
@@ -314,11 +314,11 @@ u32 CUIActorMenu::CalcItemsPrice(CUIDragDropListEx* pList, TradeSession& trade, 
     for (u32 i = 0; i < pList->ItemsCount(); ++i)
     {
         CUICellItem* itm = pList->GetItemIdx(i);
-        PIItem iitem = (PIItem)itm->m_pData;
+        PIItem iitem = itm->item();
         res += trade.price(*iitem, bBuying);
         for (u32 j = 0; j < itm->ChildsCount(); ++j)
         {
-            PIItem jitem = (PIItem)itm->Child(j)->m_pData;
+            PIItem jitem = itm->Child(j)->item();
             res += trade.price(*jitem, bBuying);
         }
     }
@@ -472,7 +472,7 @@ void CUIActorMenu::TransferItems(
     while (pSellList->ItemsCount())
     {
         CUICellItem* cell_item = pSellList->RemoveItem(pSellList->GetItemIdx(0), false);
-        PIItem item = (PIItem)cell_item->m_pData;
+        PIItem item = cell_item->item();
         trade.transfer(*item, bBuying, bFree);
 
         if (bBuying)
@@ -505,7 +505,7 @@ void CUIActorMenu::DonateCurrentItem(CUICellItem* cell_item)
     if (!invlist->IsOwner(cell_item))
         return;
 
-    PIItem item = static_cast<PIItem>(cell_item->m_pData);
+    PIItem item = cell_item->item();
     if (!item)
         return;
 

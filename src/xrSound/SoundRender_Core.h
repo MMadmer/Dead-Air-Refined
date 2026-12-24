@@ -29,6 +29,7 @@ public:
 private:
     SoundMixer m_mixer;
     SoundCatalog m_catalog;
+    SoundOwners m_owners;
     u32 m_device_choice{};
     u32 m_headphones{};
 
@@ -106,6 +107,14 @@ public:
     void mix(float* samples, u32 frames) { m_mixer.render(samples, frames); }
 
     [[nodiscard]] SoundMixer::Counters counters() const { return m_mixer.report().counters; }
+
+    void set_owners(const SoundOwners& owners) override { m_owners = owners; }
+    [[nodiscard]] ObjectHandle owner(const IGameObject* object) const
+    {
+        return m_owners.handle ? m_owners.handle(object) : ObjectHandle{};
+    }
+    // Whether the object that makes the sound is there still.
+    [[nodiscard]] bool owned(const CSound& sound) const { return sound.g_object && m_owners.there(sound.g_object); }
 
     ISoundScene* create_scene() override;
     void destroy_scene(ISoundScene*&) override;

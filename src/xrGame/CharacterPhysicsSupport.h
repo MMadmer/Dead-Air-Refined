@@ -3,6 +3,7 @@
 #define CHARACTER_PHYSICS_SUPPORT
 
 #include "alife_space.h"
+#include "xrEngine/ObjectRef.h"
 #include "PHSkeleton.h"
 #include "entity_alive.h"
 #include "PHSoundPlayer.h"
@@ -88,8 +89,9 @@ private:
     };
     xr_vector<weapon_bone_fix> m_weapon_bone_fixes;
     CPhysicsElement* m_weapon_attach_bone{};
-    CPhysicsShellHolder* m_active_item_obj{};
+    ObjectRef<CPhysicsShellHolder> m_active_item_obj;
     SHit m_sv_hit;
+    ObjectRef<IGameObject> m_sv_hit_by; // a hit of one that is gone is no hit to die of
     u32 m_hit_valide_time{ u32(-1) };
     u32 m_physics_shell_animated_time_destroy{ u32(-1) };
 
@@ -129,7 +131,6 @@ public:
     void in_NetSpawn(CSE_Abstract* e);
     void in_NetDestroy();
     void destroy_imotion();
-    void in_NetRelcase(IGameObject* O);
     void in_Init();
     void in_Load(LPCSTR section);
     void in_Hit(SHit& H, bool is_killing = false);

@@ -72,7 +72,6 @@ public:
     void Render();
     bool IR_UIOnKeyboardPress(int dik) override;
     void OnFrame() override;
-    void net_Relcase(IGameObject* object);
     void OnUIReset() override;
     CUIActorMenu& GetActorMenu() const { return *ActorMenu; }
     CUIWeaponWheel* WeaponWheel() const { return Wheel; }

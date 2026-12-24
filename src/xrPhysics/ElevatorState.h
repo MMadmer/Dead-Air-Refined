@@ -18,13 +18,17 @@ private:
 
     static SEnertionState m_etable[::clbNoState][::clbNoState];
 
-    IClimableObject* m_ladder;
+    IClimableObject* m_ladder{};
+    // Among those who have the same ladder.
+    CElevatorState** m_place{};
+    CElevatorState* m_next{};
     CPHCharacterBase* m_character;
     Fvector m_start_position; // for depart state
     u32 m_start_time;
 
 public:
     CElevatorState();
+    ~CElevatorState() override { TakeLadder(nullptr); }
     void PhTune(float step);
     void SetCharacter(CPHCharacterBase* character);
     void SetElevator(IClimableObject* climable);
@@ -42,6 +46,8 @@ public:
     bool UpdateMaterial(u16& materil_idx);
     IC Estate State() override { return m_state; }
 private:
+    friend class IClimableObject;
+    void TakeLadder(IClimableObject* ladder);
     void NewState();
 
     void PhDataUpdate(float step);
@@ -54,7 +60,4 @@ private:
     void UpdateStClimbingDown();
     void UpdateClimbingCommon(const Fvector& d_to_ax, float to_ax, const Fvector& control_accel, float ca);
     void UpdateDepart();
-
-public:
-    void NetRelcase(IPhysicsShellHolder* O) override;
 };

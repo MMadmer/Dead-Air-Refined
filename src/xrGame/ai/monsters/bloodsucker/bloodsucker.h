@@ -101,7 +101,7 @@ public:
     shared_str m_visual_default;
     LPCSTR m_visual_predator;
     bool m_predator;
-    CEntityAlive* m_cob;
+    ObjectRef<CEntityAlive> m_cob;
     LPCSTR m_str_cel;
     Fvector j_position;
     float j_factor;

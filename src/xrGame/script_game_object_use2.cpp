@@ -277,13 +277,14 @@ CScriptSoundInfo CScriptGameObject::GetSoundInfo()
     CBaseMonster* l_tpMonster = smart_cast<CBaseMonster*>(&object());
     if (l_tpMonster)
     {
+        l_tpMonster->SoundMemory.forget_lost();
         if (l_tpMonster->SoundMemory.IsRememberSound())
         {
             SoundElem se;
             bool bDangerous;
             l_tpMonster->SoundMemory.GetSound(se, bDangerous);
 
-            const CGameObject* pO = smart_cast<const CGameObject*>(se.who);
+            const CGameObject* pO = smart_cast<const CGameObject*>(se.who.get());
             ret_val.set(
                 (pO && !pO->getDestroy()) ? pO->lua_game_object() : nullptr, bDangerous, se.position, se.power, int(se.time));
         }
@@ -303,6 +304,7 @@ CScriptMonsterHitInfo CScriptGameObject::GetMonsterHitInfo()
     CBaseMonster* l_tpMonster = smart_cast<CBaseMonster*>(&object());
     if (l_tpMonster)
     {
+        l_tpMonster->HitMemory.forget_lost();
         if (l_tpMonster->HitMemory.is_hit())
         {
             CGameObject* pO = smart_cast<CGameObject*>(l_tpMonster->HitMemory.get_last_hit_object());

@@ -13,7 +13,7 @@
 #include "alife_space.h"
 #include "xrCore/_flags.h"
 #include "xrCommon/misc_math_types.h"
-
+#include "xrEngine/ObjectRef.h"
 
 class CEntityAlive;
 class CGameObject;
@@ -24,7 +24,7 @@ using squad_mask_type = u64;
 
 struct CNotYetVisibleObject
 {
-    const CGameObject* m_object;
+    ObjectRef<const CGameObject> m_object;
     float m_value;
     u32 m_update_time;
     u32 m_prev_time;
@@ -63,13 +63,13 @@ struct SMemoryObject
 template <typename T>
 struct CMemoryObject : public SMemoryObject
 {
-    const T* m_object;
+    ObjectRef<const T> m_object;
     CObjectParams<T> m_object_params;
     CObjectParams<T> m_self_params;
     _flags<squad_mask_type> m_squad_mask;
 
     IC CMemoryObject();
-    IC bool operator==(u16 id) const;
+    bool operator==(const ObjectHandle object) const { return m_object.handle() == object; }
     IC void fill(const T* game_object, const T* self, const squad_mask_type& mask);
 };
 

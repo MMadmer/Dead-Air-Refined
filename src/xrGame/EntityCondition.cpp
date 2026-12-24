@@ -58,7 +58,6 @@ CEntityCondition::CEntityCondition(CEntityAlive* object) : CEntityConditionSimpl
 
     m_fHealthLost = 0.f;
     m_pWho = nullptr;
-    m_iWhoID = 0;
 
     m_WoundVector.clear();
 
@@ -136,7 +135,6 @@ void CEntityCondition::reinit()
 
     m_fHealthLost = 0.f;
     m_pWho = nullptr;
-    m_iWhoID = 0;
 
     ClearWounds();
 }
@@ -344,7 +342,6 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
 {
     //кто нанес последний хит
     m_pWho = pHDS->who;
-    m_iWhoID = (nullptr != pHDS->who) ? pHDS->who->ID() : 0;
 
     bool const is_special_hit_2_self = (pHDS->who == m_object) && (pHDS->boneID == BI_NONE);
 
@@ -492,13 +489,12 @@ void CEntityCondition::SConditionChangeV::load(LPCSTR sect, LPCSTR prefix)
     m_fV_HealthRestore = READ_IF_EXISTS(pSettings, r_float, sect, str, 0.0f);
 }
 
-void CEntityCondition::remove_links(const IGameObject* object)
-{
-    if (m_pWho != object)
-        return;
+IGameObject* CEntityCondition::GetWhoHitLastTime() { return m_pWho.lost() ? m_object : m_pWho.get(); }
 
-    m_pWho = m_object;
-    m_iWhoID = m_object->ID();
+u16 CEntityCondition::GetWhoHitLastTimeID()
+{
+    const IGameObject* who = GetWhoHitLastTime();
+    return who ? who->ID() : 0;
 }
 
 bool CEntityCondition::ApplyInfluence(const SMedicineInfluenceValues& V, const shared_str& sect)

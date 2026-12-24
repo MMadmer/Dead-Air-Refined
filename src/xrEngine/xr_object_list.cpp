@@ -9,7 +9,6 @@
 #include "xrCore/Hitches.h"
 #include "xrCore/net_utils.h"
 
-#include "CustomHUD.h"
 #include "GameFont.h"
 #include "PerformanceAlert.hpp"
 
@@ -234,29 +233,6 @@ void CObjectList::UpdateLast()
     DestroyDue();
 }
 
-void CObjectList::tell_listeners()
-{
-    const auto tell = [this](IGameObject* listener)
-    {
-        for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
-            listener->net_Relcase(*destroyed);
-    };
-
-    m_listeners.each([this, &tell](const size_t id)
-    {
-        IGameObject* listener = net_Find(u16(id));
-        if (listener && listener->hears_farewells())
-            tell(listener);
-        else
-            m_listeners.unmark(id);
-    });
-
-    // One whose id another object has by now is in no table, and still goes through its own end after the others'.
-    for (IGameObject* destroyed : m_destroying)
-        if (net_Find(destroyed->ID()) != destroyed && destroyed->hears_farewells())
-            tell(destroyed);
-}
-
 void CObjectList::ProcessDestroyQueue()
 {
     DestroyFirst(destroy_queue.size());
@@ -296,24 +272,12 @@ void CObjectList::DestroyFirst(const size_t count)
         destroy_queue.erase(destroy_queue.begin(), last);
     }
 
-    // Process shared links once before individual objects handle the destruction batch.
-    if (g_pGamePersistent)
-        g_pGamePersistent->OnObjectsRelcaseBatch(m_destroying);
-
-    tell_listeners();
-
-    if (g_pGamePersistent)
-        g_pGamePersistent->OnObjectsRelcaseBatchComplete();
-
-    for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
-        g_pGameLevel->Sound->object_relcase(*destroyed);
+    if (m_farewell)
+        m_farewell(m_destroying);
 
     for (IGameObject* destroyed : m_destroying)
         if (net_Find(destroyed->ID()) == destroyed)
             g_objects.tell(destroyed->ID(), destroyed);
-
-    for (IGameObject* destroyed : m_destroying)
-        g_pGameLevel->pHUD->net_Relcase(destroyed);
 
     for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
     {
@@ -342,8 +306,6 @@ void CObjectList::net_Register(IGameObject* O)
     if (IGameObject* other = net_Find(id); other && other != O)
         g_objects.tell(id, other);
     g_objects.enter(id, O);
-
-    m_listeners.mark(id); // the next destruction asks whether it is one
 }
 
 void CObjectList::net_Unregister(IGameObject* O)
@@ -354,7 +316,6 @@ void CObjectList::net_Unregister(IGameObject* O)
     {
         g_objects.leave(O->ID());
         m_crows.unmark(O->ID());
-        m_listeners.unmark(O->ID());
     }
 }
 

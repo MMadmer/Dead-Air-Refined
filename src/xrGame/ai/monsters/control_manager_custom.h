@@ -98,7 +98,6 @@ public:
 
     void critical_wound(LPCSTR anim);
 
-    void remove_links(IGameObject* object);
 
     CControlJump* get_jump_control() { return m_jump; }
 private:

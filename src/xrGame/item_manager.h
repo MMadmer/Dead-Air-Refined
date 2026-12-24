@@ -30,6 +30,5 @@ public:
     virtual float evaluate(const CGameObject* object) const;
     float do_evaluate(const CGameObject* object) const override;
     void update() override;
-    void remove_links(IGameObject* object);
     virtual void on_restrictions_change();
 };

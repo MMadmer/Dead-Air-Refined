@@ -148,7 +148,7 @@ void CAgentEnemyManager::fill_enemies()
         {
             if (m_only_wounded_left)
             {
-                const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>((*I).m_object);
+                const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>((*I).m_object.get());
                 if (!stalker || !stalker->wounded())
                     m_only_wounded_left = false;
                 else
@@ -158,7 +158,7 @@ void CAgentEnemyManager::fill_enemies()
             {
                 if (!m_is_any_wounded)
                 {
-                    const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>((*I).m_object);
+                    const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>((*I).m_object.get());
                     if (stalker && stalker->wounded())
                         m_is_any_wounded = true;
                 }
@@ -172,7 +172,7 @@ void CAgentEnemyManager::fill_enemies()
     {
         enemies().erase(std::remove_if(enemies().begin(), enemies().end(), [](const CMemberEnemy& enemy)
         {
-            const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>(enemy.m_object);
+            const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>(enemy.m_object.get());
             return stalker && stalker->wounded();
         }), enemies().end());
     }
@@ -408,7 +408,7 @@ void CAgentEnemyManager::permutate_enemies()
                     continue;
                 }
 
-                if (hit.last_hit_object_id() != (*i).m_object->ID())
+                if (hit.last_hit_object() != (*i).m_object)
                     continue;
 
                 (*i).m_distribute_mask.assign((*i).m_distribute_mask.get() | object().member().mask(&(*I)->object()));
@@ -421,7 +421,7 @@ template <typename T>
 IC void CAgentEnemyManager::setup_mask(
     xr_vector<T>& objects, CMemberEnemy& enemy, const squad_mask_type& non_combat_members)
 {
-    auto I = std::find(objects.begin(), objects.end(), enemy.m_object->ID());
+    auto I = std::find(objects.begin(), objects.end(), enemy.m_object.handle());
     if (I != objects.end())
     {
         (*I).m_squad_mask.assign((*I).m_squad_mask.get() | enemy.m_distribute_mask.get());
@@ -466,9 +466,7 @@ void CAgentEnemyManager::assign_wounded()
 {
     VERIFY(m_only_wounded_left);
 
-    u32 previous_wounded_count = m_wounded.size();
-    WOUNDED_ENEMY* previous_wounded = (WOUNDED_ENEMY*)xr_alloca(previous_wounded_count * sizeof(WOUNDED_ENEMY));
-    std::copy(m_wounded.begin(), m_wounded.end(), previous_wounded);
+    m_previous_wounded.swap(m_wounded);
     m_wounded.clear();
 
 #ifdef DEBUG
@@ -485,30 +483,29 @@ void CAgentEnemyManager::assign_wounded()
 
     squad_mask_type assigned = 0;
     {
-        WOUNDED_ENEMY* I = previous_wounded;
-        WOUNDED_ENEMY* E = previous_wounded + previous_wounded_count;
-        for (; I != E; ++I)
+        for (const auto& [wounded, processing] : m_previous_wounded)
         {
-            ENEMIES::iterator J = std::find(m_enemies.begin(), m_enemies.end(), (*I).first);
+            const ObjectHandle processor = processing.first;
+            ENEMIES::iterator J = std::find(m_enemies.begin(), m_enemies.end(), wounded.get());
             if (J == m_enemies.end())
                 continue;
 
-            CMemberOrder* member_order = object().member().get_member((*I).second.first);
+            CMemberOrder* member_order = object().member().get_member(processor.id);
             if (!member_order)
                 continue;
 
-            squad_mask_type mask = object().member().mask((*I).second.first);
+            squad_mask_type mask = object().member().mask(processor.id);
             if (!(object().member().combat_mask() & mask))
                 continue;
 
             CAgentMemberManager::iterator i = object().member().member(mask);
-            if (member_distance_sqr((*i)->object(), *(*I).first) > _sqr(wounded_enemy_reached_distance))
+            if (member_distance_sqr((*i)->object(), *wounded) > _sqr(wounded_enemy_reached_distance))
                 continue;
 
             if (wounded_processor((*J).m_object) != ALife::_OBJECT_ID(-1))
                 continue;
 
-            wounded_processor((*J).m_object, (*I).second.first);
+            wounded_processor((*J).m_object, processor);
             (*J).m_distribute_mask.set(mask, TRUE);
             VERIFY((assigned | mask) != assigned);
             assigned |= mask;
@@ -607,7 +604,7 @@ void CAgentEnemyManager::assign_wounded()
         //[%s]",*enemy->m_object->cName(),*processor->cName());
 
         if (wounded_processor(enemy->m_object) == ALife::_OBJECT_ID(-1))
-            wounded_processor(enemy->m_object, processor->ID());
+            wounded_processor(enemy->m_object, handle_of(processor));
 
         squad_mask_type mask = object().member().mask(processor);
         enemy->m_distribute_mask.set(mask, TRUE);
@@ -622,6 +619,7 @@ void CAgentEnemyManager::distribute_enemies()
     if (!object().member().combat_mask())
         return;
 
+    forget_lost();
     fill_enemies();
 
     if (m_enemies.empty())
@@ -639,34 +637,23 @@ void CAgentEnemyManager::distribute_enemies()
     assign_enemy_masks();
 }
 
-void CAgentEnemyManager::remove_links(IGameObject* object)
+void CAgentEnemyManager::forget_lost()
 {
-    VERIFY(object);
-    m_wounded.erase(std::remove_if(m_wounded.begin(), m_wounded.end(), [object](const WOUNDED_ENEMY& wounded_enemy)
+    std::erase_if(m_wounded, [](const WOUNDED_ENEMY& wounded)
     {
-        return wounded_enemy.first == object || wounded_enemy.second.first == object->ID();
-    }), m_wounded.end());
-    // The list outlives a distribution until the next one, and the members' cover checks read its objects (F2): a
-    // released enemy leaves it (r4a7 crashed in Know::knows on one). Member indices into it are rebuilt per distribution.
-    m_enemies.erase(std::remove_if(m_enemies.begin(), m_enemies.end(), [object](const CMemberEnemy& enemy)
-    {
-        return enemy.m_object == object;
-    }), m_enemies.end());
+        return wounded.first.lost() || !g_objects.holds(wounded.second.first);
+    });
+}
+
+// The list outlives a distribution until the next one, and the members' cover checks read its objects (F2). Member
+// indices into it are rebuilt per distribution.
+CAgentEnemyManager::ENEMIES& CAgentEnemyManager::enemies()
+{
+    erase_lost(m_enemies, &CMemberEnemy::m_object);
+    return (m_enemies);
 }
 
 void CAgentEnemyManager::update() {}
-ALife::_OBJECT_ID CAgentEnemyManager::wounded_processor(const CEntityAlive* object)
-{
-    WOUNDED_ENEMIES::const_iterator I = m_wounded.begin();
-    WOUNDED_ENEMIES::const_iterator E = m_wounded.end();
-    for (; I != E; ++I)
-    {
-        if ((*I).first == object)
-            return ((*I).second.first);
-    }
-
-    return (ALife::_OBJECT_ID(-1));
-}
 
 class find_wounded_predicate
 {
@@ -681,14 +668,20 @@ public:
 
     bool operator()(const CAgentEnemyManager::WOUNDED_ENEMY& enemy) const
     {
-        return (enemy.first == m_object);
+        return (enemy.first == m_object && g_objects.holds(enemy.second.first));
     }
 };
 
-void CAgentEnemyManager::wounded_processor(const CEntityAlive* object, const ALife::_OBJECT_ID& wounded_processor_id)
+ALife::_OBJECT_ID CAgentEnemyManager::wounded_processor(const CEntityAlive* object)
+{
+    const auto I = std::find_if(m_wounded.begin(), m_wounded.end(), find_wounded_predicate(object));
+    return I != m_wounded.end() ? (*I).second.first.id : ALife::_OBJECT_ID(-1);
+}
+
+void CAgentEnemyManager::wounded_processor(const CEntityAlive* object, const ObjectHandle processor)
 {
     VERIFY(std::find_if(m_wounded.begin(), m_wounded.end(), find_wounded_predicate(object)) == m_wounded.end());
-    m_wounded.emplace_back(object, std::make_pair(wounded_processor_id, false));
+    m_wounded.emplace_back(object, WOUNDED(processor, false));
 }
 
 void CAgentEnemyManager::wounded_processed(const CEntityAlive* object, bool value)
@@ -697,7 +690,6 @@ void CAgentEnemyManager::wounded_processed(const CEntityAlive* object, bool valu
     WOUNDED_ENEMIES::iterator I = std::find_if(m_wounded.begin(), m_wounded.end(), find_wounded_predicate(object));
     if (I == m_wounded.end())
         return;
-    VERIFY((*I).second.first != ALife::_OBJECT_ID(-1));
     //	VERIFY							(!(*I).second.second);
     (*I).second.second = true;
 }

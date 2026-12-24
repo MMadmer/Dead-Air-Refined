@@ -27,7 +27,7 @@ void CStateGroupEating::execute()
 
 bool CStateGroupEating::check_start_conditions()
 {
-    corpse = const_cast<CEntityAlive*>(object->EatedCorpse);
+    corpse = const_cast<CEntityAlive*>(object->EatedCorpse.get());
     VERIFY(corpse);
 
     Fvector nearest_bone_pos;

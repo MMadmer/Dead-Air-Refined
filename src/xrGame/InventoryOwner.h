@@ -6,6 +6,7 @@
 #pragma once
 #include "pda_space.h"
 #include "attachment_owner.h"
+#include "xrEngine/ObjectRef.h"
 #include "xrScriptEngine/script_space_forward.hpp"
 #include "character_info.h"
 #include "inventory_space.h"
@@ -101,7 +102,7 @@ protected:
     // торговля
     bool m_bTrading;
     bool m_bTalking;
-    CInventoryOwner* m_pTalkPartner;
+    ObjectRef<CInventoryOwner> m_pTalkPartner;
 
     bool m_bAllowTalk;
     bool m_bAllowTrade;

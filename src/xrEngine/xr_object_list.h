@@ -5,6 +5,7 @@
 #include "ObjectRef.h"
 
 #include <shared_mutex>
+#include <span>
 
 #ifdef DEBUG
 extern BOOL debug_destroy;
@@ -15,6 +16,9 @@ class IGameObject;
 class CObjectList
 {
 public:
+    // Those about to go, whole still, in the order they were told to.
+    using Farewell = Delegate<void(std::span<IGameObject* const>)>;
+
     struct ObjectUpdateStatistics
     {
     public:
@@ -48,9 +52,7 @@ private:
     mutable std::shared_mutex objectStateMutex;
     // The objects the next update takes, marked by whatever comes near them, looks at them or draws them.
     IdMarks<no_id> m_crows;
-    // The objects told of every destruction by IGameObject::net_Relcase: every creature, for its memory; a car that
-    // remembers what it sees; whatever a script binder is of whose class defines net_Relcase.
-    IdMarks<no_id> m_listeners;
+    Farewell m_farewell;
     // What the walks over the objects go through: a call may activate, put to sleep or queue an object meanwhile.
     Objects update_snapshot;
     xr_vector<u16> m_last; // by id: the destroyed ones go before their turn
@@ -82,7 +84,6 @@ public:
 
 private:
     void SingleUpdate(IGameObject* O);
-    void tell_listeners();
     // What a frame has time for, in the order they were told to go.
     void DestroyDue();
     void DestroyFirst(size_t count);
@@ -107,12 +108,9 @@ public:
         if (id != no_id)
             m_crows.mark(id);
     }
-    // What the object answers to IGameObject::hears_farewells has changed: the next destruction asks it again.
-    void o_listen(u16 id)
-    {
-        if (id != no_id)
-            m_listeners.mark(id);
-    }
+    // Called once for all who go together, before anybody who watches one of them (ObjectRef.h) is told. It is for the
+    // scripts, which are promised to hear of every object; nothing of the engine's own needs it.
+    void o_farewell(const Farewell& farewell) { m_farewell = farewell; }
     bool o_remove(Objects& v, IGameObject* O);
     void o_activate(IGameObject* O);
     void o_sleep(IGameObject* O);

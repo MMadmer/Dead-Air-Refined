@@ -28,6 +28,7 @@ public:
 
     void clear() { m_hits.clear(); }
     void remove_hit_info(const IGameObject* obj);
+    void forget_lost();
 
 private:
     void remove_non_actual();

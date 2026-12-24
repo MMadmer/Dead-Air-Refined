@@ -329,7 +329,6 @@ target_sources(xrGame PRIVATE
     danger_cover_location.cpp
     danger_cover_location.h
     danger_cover_location_inline.h
-    danger_explosive.cpp
     danger_explosive.h
     danger_explosive_inline.h
     danger_location.cpp

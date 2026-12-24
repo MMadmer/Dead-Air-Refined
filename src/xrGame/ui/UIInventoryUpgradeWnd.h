@@ -9,6 +9,7 @@
 #ifndef UI_INVENTORY_UPGRADE_WND_H_INCLUDED
 #define UI_INVENTORY_UPGRADE_WND_H_INCLUDED
 
+#include "xrEngine/ObjectRef.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "UIInvUpgrade.h"
 #include "UIItemPicture.h"
@@ -88,7 +89,7 @@ protected:
     CUIWindow* m_back{};
     CUIItemIcon* m_item{};
     CUIItemInfo* m_item_info{};
-    CInventoryItem* m_inv_item{};
+    ObjectRef<CInventoryItem> m_inv_item;
 
     shared_str m_cell_textures[UIUpgrade::STATE_COUNT];
     shared_str m_point_textures[UIUpgrade::STATE_COUNT];

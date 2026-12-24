@@ -71,6 +71,7 @@ extern CUISequencer* g_tutorial2;
 
 CLevel::CLevel()
 {
+    Objects.o_farewell(&CScriptBinder::tell_of_farewells);
     eDemoPlay = Engine.Event.Handler_Attach("LEVEL:PlayDEMO", this);
     eEntitySpawn = Engine.Event.Handler_Attach("LEVEL:spawn", this);
     m_pBulletManager = xr_new<CBulletManager>();

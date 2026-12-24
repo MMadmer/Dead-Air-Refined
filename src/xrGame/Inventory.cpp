@@ -226,12 +226,8 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
     return true;
 }
 
-void CInventory::net_Relcase(IGameObject* object)
+void CInventory::Forget(PIItem pIItem)
 {
-    PIItem pIItem = smart_cast<CInventoryItem*>(object);
-    if (!pIItem || pIItem->m_pInventory != this)
-        return;
-
     m_all.erase(pIItem);
     m_ruck.erase(pIItem);
     m_belt.erase(pIItem);

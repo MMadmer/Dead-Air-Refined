@@ -518,14 +518,3 @@ bool stalker_movement_manager_smart_cover::in_smart_cover() const
 
     return (false);
 }
-
-void stalker_movement_manager_smart_cover::remove_links(IGameObject* object)
-{
-    inherited::remove_links(object);
-
-    if (m_target.cover_fire_object() == object)
-        m_target.cover_fire_object(nullptr);
-
-    if (m_current.cover_fire_object() == object)
-        m_current.cover_fire_object(nullptr);
-}

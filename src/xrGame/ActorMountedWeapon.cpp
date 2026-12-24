@@ -18,7 +18,7 @@ void CActor::leave_holder()
 
     if (!PPhysicsShell())
         character_physics_support()->movement()->CreateCharacter();
-    m_holder = nullptr;
+    set_holder(nullptr);
     ForgetMovement();
 }
 
@@ -54,7 +54,7 @@ bool CActor::use_HolderEx(CHolderCustom* object, bool bForce)
                 // destroy actor character
                 character_physics_support()->movement()->DestroyCharacter();
 
-                m_holder = object;
+                set_holder(object);
                 EndMovement();
                 Cameras().RemoveCamEffector(eCEBobbing);
 

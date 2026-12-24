@@ -39,10 +39,10 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 
 | Layer | Modules | Holds |
 |---|---|---|
-| base | `xrCommon`, `Common`, `xrCore` (types, maths, containers, strings, memory, threading, log), `src/Include` (the faces the renderer shows to those below it) | jobs, arenas, handles, clocks, random streams |
+| base | `xrCommon`, `Common`, `xrCore` (types, maths, containers, strings, memory, threading, log), `src/Include` (the faces the renderer shows to those below it), `src/Common/world` (the contracts of section 5) | jobs, arenas, handles, clocks, random streams |
 | platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync`, `xrNet` (addresses, HTTP, hashes, signatures, JSON; the standard library and the system alone, so both stand before the base) | the virtual file system, asynchronous reads, atomic writes, the network |
 | services | `xrAssets`, `xrMaterialSystem`, `xrSound`, `xrScriptEngine`, `xrVoxel`, `xrServices` (the updates, the Mod Browser's catalog, the content, the remote documents, the bug reports) | each knows its data, none knows the game: a window polls a service through its snapshot and acts for it on the engine |
-| scene | `xrCDB` (static collision, the spatial index, sectors), `src/Common/world` (the contracts of section 5) | where things are |
+| scene | `xrCDB` (static collision, the spatial index, sectors) | where things are |
 | simulation | `xrPhysics`, `xrAnimation` (in `xrCore/Animation` until it is moved), `xrNav` / `xrAICore`, `xrParticles` | how things move |
 | kernel | `xrEngine` (the frame schedule, the scheduler, the object list, input, the console, the device) | when things happen |
 | world | `xrEngine/env`, seasons, snow, ice, voxel terrain, media | weather and surfaces; published as one snapshot a frame |
@@ -214,9 +214,9 @@ to the entity after `alife():create` is in the object, and what the spawn repair
   (`xrServer::Held`). A `net_Spawn` reads the entity and writes into it only what is true of it from then on.
 
 An object that is told to go (`setDestroy`) goes in its turn too: a frame takes as many as fit into 2 ms by what the last
-ones took, one at least, and those who hold others by pointers hear of all of them in one round (`net_Relcase`). Until
-then it is on the level, is not updated and is passed by. All of them go at once when the id of one comes back to the
-level and when the level ends.
+ones took, one at least. The scripts' binders hear of all of them in one round, then whoever watches one of them, and
+all are whole still. Until then it is on the level, is not updated and is passed by. All of them go at once when the id
+of one comes back to the level and when the level ends.
 
 **An entity hears of its object once a second**: `net_Export` writes the object's state into a packet that is no more
 than memory, and the entity's `UPDATE_Read` reads it there and has to read all of it. Every id has its own moment of the
@@ -323,13 +323,15 @@ half a second. The ledge itself is found by `LedgeSearch`, by rays against the l
 comparison, from any thread; empty once the object is gone, whoever has its id since, in the next level too. T is the
 object's class or a part of it. **What has to react to an end** keeps an `ObjectWatch` with whom to call: only the
 watches of the objects that went are told, once, in the order the objects were queued and the latest watch first, with
-the object still whole. `IGameObject::net_Relcase` is the old way, a call to every listener for every destroyed object:
-it reaches the classes that answer `hears_farewells` and the script binders whose class defines it, and a class that
-keeps references and watches instead overrides neither. Of the engine's own only the creatures are left there
-(`CEntityAlive` and what is made of it, and a car with a memory), because what they remember of others
-(`CMemoryManager`, the enemies, the corpses, the groups) is made of pointers: whoever makes it of references takes them
-off, and nothing new joins them. The binders stay: `net_Relcase` of a Lua class is a promise to mods. Handles are never
-saved.
+the object still whole. A module that stands below the table keeps the handle and is told whom to ask about it: a sound
+knows whose it is by `SoundOwners`. **A list of what is remembered of others** (`CMemoryManager`: what a creature saw,
+heard, was hit by and fears; what a mutant holds of enemies and bodies; `CAgentManager`: the enemies, the fallen and the
+grenades of a group) is a list of references: its owner takes the lost ones out at the start of a turn, before a save
+and before a script reads it (`erase_lost`), and whoever reads it in between passes over an empty one. An object goes
+only when the objects' phase ends, so nothing is lost in the middle of a turn. No class of the engine hears of the
+end of an object it did not ask about. Scripts do: `net_Relcase` of a binder's Lua class is a promise to mods, called
+for every object that goes, and only the binders whose class defines it are gone through
+(`CScriptBinder::tell_of_farewells`, which the level hands to `CObjectList::o_farewell`). Handles are never saved.
 
 **A creature** is a body (physics character, `BodyFrame`), a locomotion (`Walk`, `Surface`, `Fly`, `Wheels`...), a
 navigation space, senses, a brain and abilities. The navigation spaces - the level's graph for the ground, a volume for
