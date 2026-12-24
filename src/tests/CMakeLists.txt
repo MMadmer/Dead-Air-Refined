@@ -44,6 +44,7 @@ else()
         mover_tests.cpp
         net_tests.cpp
         packet_tests.cpp
+        protect_tests.cpp
         random_tests.cpp
         readers_tests.cpp
         rules_tests.cpp

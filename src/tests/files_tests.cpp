@@ -146,6 +146,23 @@ TEST(files, a_file_is_there_whatever_it_lies_in)
     CHECK(!FS.exist(packed.c_str(), FSType::External) && FS.exist(later.c_str(), FSType::External));
 }
 
+TEST(files, a_file_goes_without_its_neighbours)
+{
+    const Disk disk;
+    const std::string root = disk.root + "\\packs\\", file = root + "s", near = root + "scripts\\a.txt";
+    write_file(file, "s", 1);
+    write_file(near, "a", 1);
+    write_file(root + "scripts\\deep\\b.txt", "b", 1);
+    FS.append_path("$packs$", root.c_str(), nullptr, true);
+
+    CHECK(FS.dir_delete(file.c_str(), true));
+    CHECK(!FS.exist(file.c_str(), FSType::Any) && FS.exist(near.c_str(), FSType::Any));
+    CHECK(!FS.dir_delete((root + "scripts\\").c_str(), false), "a folder with files stays when its files are not to go");
+    CHECK(FS.exist(near.c_str(), FSType::Any));
+    CHECK(FS.dir_delete((root + "scripts\\").c_str(), true));
+    CHECK(!std::filesystem::exists(on_disk(root + "scripts")));
+}
+
 TEST(files, what_will_be_read_is_followed_from_file_to_file)
 {
     const Disk disk;
