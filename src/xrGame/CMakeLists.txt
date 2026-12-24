@@ -418,6 +418,8 @@ target_sources(xrGame PRIVATE
     doors.h
     doors_manager.cpp
     doors_manager.h
+    drives/climb_drive.cpp
+    drives/climb_drive.h
     drives/fly_drive.cpp
     drives/fly_drive.h
     drives/ground_drive.cpp

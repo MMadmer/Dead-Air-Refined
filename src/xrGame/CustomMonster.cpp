@@ -568,31 +568,6 @@ void CCustomMonster::net_Destroy()
 }
 
 bool CCustomMonster::UsedAI_Locations() { return true; }
-void CCustomMonster::PitchCorrection()
-{
-    CLevelGraph::SContour contour;
-    ai().level_graph().contour(contour, ai_location().level_vertex_id());
-
-    Fplane P;
-    P.build(contour.v1, contour.v2, contour.v3);
-
-    Fvector position_on_plane;
-    P.project(position_on_plane, Position());
-
-    // находим проекцию точки, лежащей на векторе текущего направления
-    Fvector dir_point, proj_point;
-    dir_point.mad(position_on_plane, Direction(), 1.f);
-    P.project(proj_point, dir_point);
-
-    // получаем искомый вектор направления
-    Fvector target_dir;
-    target_dir.sub(proj_point, position_on_plane);
-
-    float yaw, pitch;
-    target_dir.getHP(yaw, pitch);
-
-    movement().m_body.target.pitch = -pitch;
-}
 
 bool CCustomMonster::feel_touch_on_contact(IGameObject* O)
 {
@@ -1014,8 +989,11 @@ void CCustomMonster::destroy_anim_mov_ctrl()
 
     movement().enable_movement(m_movement_enabled_before_animation_controller);
 
+    Fmatrix level = XFORM();
+    for (Fvector* const axis : {&level.i, &level.j, &level.k})
+        *axis = drive().to_level(*axis);
     float roll;
-    XFORM().getHPB(movement().m_body.current.yaw, movement().m_body.current.pitch, roll);
+    level.getHPB(movement().m_body.current.yaw, movement().m_body.current.pitch, roll);
 
     movement().m_body.current.yaw *= -1.f;
     movement().m_body.current.pitch *= -1.f;
@@ -1034,8 +1012,5 @@ void CCustomMonster::ForceTransform(const Fmatrix& m)
 
 Fvector CCustomMonster::spatial_sector_point()
 {
-
-    // if ( !animation_movement() )
-    return inherited::spatial_sector_point().add(Fvector().set(0.f, Radius() * .5f, 0.f));
-
+    return inherited::spatial_sector_point().mad(drive().frame().up, Radius() * .5f);
 }

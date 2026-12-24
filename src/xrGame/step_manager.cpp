@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "step_manager.h"
-#include "entity_alive.h"
+#include "CustomMonster.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
 #include "material_manager.h"
@@ -287,10 +287,11 @@ SurfaceContact CStepManager::foot_contact(ELegType leg, float power, bool own)
     contact.power = power;
     contact.point = get_foot_position(leg);
 
-    Fvector from = contact.point;
-    from.y += foot_reach;
+    const CCustomMonster* const creature = m_object->cast_custom_monster();
+    const Fvector up = creature ? creature->drive().frame().up : Fvector{0.f, 1.f, 0.f};
+    const Fvector from = Fvector().mad(contact.point, up, foot_reach);
     SurfaceHit hit;
-    if (trace_surface(SurfaceTrace::Foot, from, Fvector{0.f, -1.f, 0.f}, 2.f * foot_reach, m_object, hit))
+    if (trace_surface(SurfaceTrace::Foot, from, Fvector().mul(up, -1.f), 2.f * foot_reach, m_object, hit))
     {
         contact.surface = hit.object ? hit.material : ph_contact_material(hit.material, &hit.point.x, 0.f);
         contact.point = hit.point;

@@ -7,6 +7,7 @@
 #pragma once
 
 #include "Common/world/BodyFrame.h"
+#include "xrNav/Leap.h"
 
 #include <optional>
 #include <span>
@@ -46,6 +47,10 @@ public:
 
     // The axes of what looks so, by the body's own up.
     [[nodiscard]] virtual Fmatrix looking(float yaw, float pitch) const;
+    // A direction as it lies to the body when what bears it is taken for level ground, and back. A creature thinks in the
+    // angles of the first: to turn to something is to turn to the heading of to_level().
+    [[nodiscard]] virtual Fvector to_level(const Fvector& direction) const { return direction; }
+    [[nodiscard]] virtual Fvector from_level(const Fvector& direction) const { return direction; }
     // Turns the body so where it is.
     void face(float yaw, float pitch);
     // Puts it at a place; turned as it is seen to look.
@@ -57,8 +62,21 @@ public:
     [[nodiscard]] virtual std::optional<float> speed() const { return {}; }
     // The yaw the body has by the way it goes; nothing where it is turned as it is asked.
     [[nodiscard]] virtual std::optional<float> yaw() const { return {}; }
-    // Of who goes through the air: the ways of the ground are nothing to him.
+    // How far what bears the body has turned it in a frame, as a heading grows; a yaw is a heading inverted.
+    [[nodiscard]] virtual float turned(float /*dt*/) const { return 0.f; }
+
+    // It finds its way itself, through the air or over walls: the ground says where that way ends and nothing more.
+    [[nodiscard]] virtual bool finds_own_way() const { return false; }
+    // It has looked for one to a place over a node of the ground, and there is none.
+    [[nodiscard]] virtual bool leads_nowhere(u32 /*node*/) const { return false; }
+    // Where it goes along its way, a unit. False without a way.
+    [[nodiscard]] virtual bool goes_to(Fvector& direction) const;
+    // Of who goes through the air.
     [[nodiscard]] virtual const CFlight* flight() const { return nullptr; }
+
+    // The least leap to a place, so many times as fast. Nothing when the body cannot leap there from where it is.
+    [[nodiscard]] virtual std::optional<Nav::Leap> leap_to(const Fvector& target, float times) const;
+    virtual void leap(const Nav::Leap& leap);
 };
 
 namespace CreatureDrives

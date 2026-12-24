@@ -28,13 +28,6 @@ struct SurfaceTaste
     bool by_choice{}; // it leaves the ground also where the ground leads to the goal
 };
 
-// A place on a surface and what is up there.
-struct SurfacePlace
-{
-    Fvector position;
-    Fvector up{0.f, 1.f, 0.f};
-};
-
 class SurfaceSearch
 {
 public:

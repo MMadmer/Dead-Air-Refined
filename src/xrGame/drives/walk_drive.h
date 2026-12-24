@@ -21,4 +21,5 @@ public:
     [[nodiscard]] bool held_up() const override { return true; }
     [[nodiscard]] BodyFrame frame() const override;
     [[nodiscard]] std::optional<float> speed() const override;
+    [[nodiscard]] float turned(float dt) const override;
 };

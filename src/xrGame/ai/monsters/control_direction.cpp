@@ -34,9 +34,7 @@ void CControlDirection::update_frame()
 {
     pitch_correction();
 
-    // A platform that turns takes who stands on it along; a yaw is a heading inverted.
-    const float turned =
-        m_object->character_physics_support()->movement()->SupportTurn() * m_object->client_update_fdelta();
+    const float turned = m_object->drive().turned(m_object->client_update_fdelta());
     m_heading.current_angle -= turned;
     m_data.heading.target_angle -= turned;
 
@@ -109,8 +107,14 @@ void CControlDirection::update_frame()
 
 void CControlDirection::pitch_correction()
 {
-    if (m_object->kind().traits.keeps_level || m_object->drive().flight())
+    if (m_object->kind().traits.keeps_level)
         return;
+    // The ground is not what it goes along.
+    if (m_object->drive().finds_own_way())
+    {
+        m_data.pitch.target_angle = 0.f;
+        return;
+    }
 
     // extended feature to pitch by path (wall climbing)
     // distance between two travel point must be more than 1.f
@@ -162,8 +166,9 @@ void CControlDirection::pitch_correction()
 
 bool CControlDirection::is_face_target(const Fvector& position, float eps_angle)
 {
-    float target_h = Fvector().sub(position, m_object->Position()).getH();
-    float my_h = m_object->Direction().getH();
+    const CreatureDrive& drive = m_object->drive();
+    float target_h = drive.to_level(Fvector().sub(position, m_object->Position())).getH();
+    float my_h = drive.to_level(m_object->Direction()).getH();
 
     if (angle_difference(target_h, my_h) > eps_angle)
         return false;
@@ -179,7 +184,7 @@ bool CControlDirection::is_face_target(const IGameObject* obj, float eps_angle)
 bool CControlDirection::is_from_right(const Fvector& position)
 {
     float yaw, pitch;
-    Fvector().sub(position, m_object->Position()).getHP(yaw, pitch);
+    m_object->drive().to_level(Fvector().sub(position, m_object->Position())).getHP(yaw, pitch);
     yaw *= -1;
 
     return (from_right(yaw, m_heading.current_angle));
@@ -198,7 +203,7 @@ void CControlDirection::get_heading(float& current, float& target)
 float CControlDirection::get_heading_current() { return m_heading.current_angle; }
 float CControlDirection::angle_to_target(const Fvector& position)
 {
-    float angle = Fvector().sub(position, m_object->Position()).getH();
+    float angle = m_object->drive().to_level(Fvector().sub(position, m_object->Position())).getH();
     angle *= -1;
 
     return (angle_normalize(angle));

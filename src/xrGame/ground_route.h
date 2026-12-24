@@ -69,8 +69,8 @@ private:
     u32 m_unreachable_to{u32(-1)};
 
     void start(bool at_once);
-    // It goes through the air: the ground says where its way ends and nothing more.
-    bool flies() const;
+    // The creature's drive finds it: the ground says where its way ends and nothing more.
+    bool own_way() const;
     Nav::Outcome find(bool begins);
     Nav::Outcome find_nodes();
     void draw(std::span<const u32> nodes, u32 begin);

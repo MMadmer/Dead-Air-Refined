@@ -63,6 +63,8 @@ public:
         Sits,
         Glides,
         Flies,
+        Falls,
+        Climbs,
         Damaged,
         TurnsLeft,
         TurnsRight,

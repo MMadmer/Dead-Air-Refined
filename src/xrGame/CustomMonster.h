@@ -191,6 +191,8 @@ public:
 
     virtual void net_Destroy();
     virtual bool UsedAI_Locations();
+    // Who does not go by the ground stays where it is.
+    bool can_validate_position_on_spawn() override { return !drive().finds_own_way(); }
     ///////////////////////////////////////////////////////////////////////
     virtual u16 PHGetSyncItemsNumber() { return inherited::PHGetSyncItemsNumber(); }
     virtual CPHSynchronize* PHGetSyncItem(u16 item) { return inherited::PHGetSyncItem(item); }
@@ -202,7 +204,6 @@ public:
     virtual const SRotation Orientation() const;
     virtual float get_custom_pitch_speed(float def_speed) { return def_speed; }
     virtual bool human_being() const { return (false); }
-    virtual void PitchCorrection();
 
     virtual void save(NET_Packet& output_packet);
     virtual void load(IReader& input_packet);

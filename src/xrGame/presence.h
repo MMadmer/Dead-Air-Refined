@@ -40,7 +40,7 @@ struct Presence
 
     // What the pass finds. Seconds since it was told of before; none when that was long ago or somewhere else.
     float elapsed{};
-    bool treads{}; // it touches the ground: no illusion, nothing that flies
+    bool treads{}; // it touches the ground: no illusion, nothing that flies or climbs
     Fvector was{};
     Fvector velocity{};
     Fvector2 way{}; // over the ground, smoothed

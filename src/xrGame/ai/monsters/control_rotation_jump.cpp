@@ -24,8 +24,8 @@ void CControlRotationJump::activate()
     m_man->path_stop(this);
     m_man->move_stop(this);
 
-    float yaw = Fvector().sub(m_object->EnemyMan.known_position(), m_object->Position()).getH();
-    m_right_side = m_man->direction().is_from_right(angle_normalize(-yaw));
+    m_right_side =
+        m_man->direction().is_from_right(m_man->direction().angle_to_target(m_object->EnemyMan.known_position()));
 
     //////////////////////////////////////////////////////////////////////////
     if (m_data.flags.is(SControlRotationJumpData::eStopAtOnce))
@@ -84,6 +84,12 @@ void CControlRotationJump::on_event(ControlCom::EEventType type, ControlCom::IEv
     }
 }
 
+float CControlRotationJump::turned_aside() const
+{
+    const float heading = m_object->drive().to_level(m_object->Direction()).getH();
+    return angle_normalize(-heading + (m_right_side ? m_data.turn_angle : -m_data.turn_angle));
+}
+
 void CControlRotationJump::stop_at_once()
 {
     m_time =
@@ -97,16 +103,10 @@ void CControlRotationJump::stop_at_once()
     if (m_data.flags.is(SControlRotationJumpData::eRotateOnce) && m_object->EnemyMan.get_enemy())
     {
         // if rotate once so rotate to enemy
-        Fvector dir_to_enemy;
-        dir_to_enemy.sub(m_object->EnemyMan.known_position(), m_object->Position());
-        dir_to_enemy.normalize();
-        target_yaw = angle_normalize(-dir_to_enemy.getH());
+        target_yaw = m_man->direction().angle_to_target(m_object->EnemyMan.known_position());
     }
     else
-    {
-        target_yaw =
-            angle_normalize(-m_object->Direction().getH() + (m_right_side ? m_data.turn_angle : -m_data.turn_angle));
-    }
+        target_yaw = turned_aside();
 
     ctrl_data_dir->heading.target_angle = target_yaw;
 
@@ -145,8 +145,7 @@ void CControlRotationJump::build_line_first()
     SControlDirectionData* ctrl_data_dir = (SControlDirectionData*)m_man->data(this, ControlCom::eControlDir);
     VERIFY(ctrl_data_dir);
 
-    float target_yaw =
-        angle_normalize(-m_object->Direction().getH() + (m_right_side ? m_data.turn_angle : -m_data.turn_angle));
+    float target_yaw = turned_aside();
     ctrl_data_dir->heading.target_angle = target_yaw;
 
     float cur_yaw;
@@ -218,8 +217,7 @@ void CControlRotationJump::build_line_second()
     dir_to_enemy.sub(m_object->EnemyMan.known_position(), m_object->Position());
     dir_to_enemy.normalize();
 
-    float target_yaw = dir_to_enemy.getH();
-    target_yaw = angle_normalize(-target_yaw);
+    float target_yaw = m_man->direction().angle_to_target(m_object->EnemyMan.known_position());
     ctrl_data_dir->heading.target_angle = target_yaw;
 
     float cur_yaw;

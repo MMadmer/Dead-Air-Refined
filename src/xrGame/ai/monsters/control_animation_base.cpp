@@ -314,13 +314,16 @@ void CControlAnimationBase::CheckReplacedAnim()
 
 bool CControlAnimationBase::replaces(MotionSet::When when) const
 {
-    const CFlight* const flight = m_object->drive().flight();
+    const CreatureDrive& drive = m_object->drive();
+    const CFlight* const flight = drive.flight();
     switch (when)
     {
     case MotionSet::When::Swoops: return flight && flight->attacks();
     case MotionSet::When::Sits: return flight && flight->sits();
     case MotionSet::When::Glides: return flight && flight->glides();
     case MotionSet::When::Flies: return flight && !flight->sits();
+    case MotionSet::When::Falls: return drive.finds_own_way() && drive.frame().support == SupportKind::None;
+    case MotionSet::When::Climbs: return drive.frame().support == SupportKind::Surface;
     case MotionSet::When::Damaged: return m_object->m_bDamaged;
     case MotionSet::When::TurnsLeft: return m_object->m_bRunTurnLeft;
     case MotionSet::When::TurnsRight: return m_object->m_bRunTurnRight;
@@ -631,8 +634,9 @@ void CControlAnimationBase::check_hit(MotionID motion, float time_perc)
     float my_h, my_p;
     float h, p;
 
-    m_object->Direction().getHP(my_h, my_p);
-    d.getHP(h, p);
+    const CreatureDrive& drive = m_object->drive();
+    drive.to_level(m_object->Direction()).getHP(my_h, my_p);
+    drive.to_level(d).getHP(h, p);
 
     float from = angle_normalize(my_h + params.foh.from_yaw);
     float to = angle_normalize(my_h + params.foh.to_yaw);

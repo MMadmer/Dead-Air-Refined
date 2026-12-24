@@ -109,10 +109,13 @@ CPHMovementControl* character_of(CPhysicsShellHolder& object)
     return support ? support->movement() : nullptr;
 }
 
-bool in_the_air(CPhysicsShellHolder& object)
+bool off_ground(CPhysicsShellHolder& object)
 {
     const CBaseMonster* const creature = object.cast_base_monster();
-    return creature && creature->drive().frame().support == SupportKind::Air;
+    if (!creature)
+        return false;
+    const SupportKind support = creature->drive().frame().support;
+    return support == SupportKind::Air || support == SupportKind::Surface;
 }
 
 void smooth(Fvector2& way, const Fvector& velocity, const float share)
@@ -138,7 +141,7 @@ void find_out(Presence& body, CPhysicsShellHolder& object)
     const float now = Device.fTimeGlobal;
     const float since = known.time < 0.f ? 0.f : now - known.time;
     body.elapsed = since > silence ? 0.f : std::max(since, 0.f);
-    body.treads = !known.illusion && !in_the_air(object);
+    body.treads = !known.illusion && !off_ground(object);
     body.was = body.fresh() ? body.place : known.place;
     const float fastest = body.kind == Presence::Kind::Vehicle ? fastest_vehicle : fastest_on_foot;
     body.velocity = velocity_of(body.was, body.place, body.elapsed, fastest);
@@ -188,8 +191,10 @@ void find_out(Presence& body, CPhysicsShellHolder& object)
 
 // The strength lays a tuft flat (r3\da_wind_motors.h turns it into an arc). The radius is no reach: the shader builds a
 // gaussian of sigma 0.55 of it, so tufts bend out to one and a half sigma, inside the footprint of the body itself.
-void press_grass(const Presence& body, CPhysicsShellHolder& /*object*/)
+void press_grass(const Presence& body, CPhysicsShellHolder& object)
 {
+    if (off_ground(object))
+        return;
     const bool player = body.kind == Presence::Kind::Player;
     if (player || body.place.distance_to_sqr(Device.vCameraPosition) < _sqr(grass_reach))
         g_pGamePersistent->Environment().wind.Press(body.place, body.breadth, body.press, player);

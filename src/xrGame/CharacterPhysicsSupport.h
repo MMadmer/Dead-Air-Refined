@@ -180,6 +180,9 @@ private:
     void DestroyIKController();
     bool CollisionCorrectObjPos(const Fvector& start_from, bool character_create = false);
 
+    // It holds on to a wall or is in the air by itself: no floor bears it, and dead it falls.
+    [[nodiscard]] bool off_ground() const;
+
     void FlyTo(const Fvector& disp);
     IC void UpdateDeathAnims();
     IC bool DoCharacterShellCollide();

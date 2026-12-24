@@ -32,11 +32,11 @@ void CStateMonsterFindEnemyLook::reselect_state()
     if ((current_stage == 1) || (current_stage == 3))
     {
         float h, p;
-        current_dir.getHP(h, p);
+        const CreatureDrive& drive = object->drive();
+        drive.to_level(current_dir).getHP(h, p);
 
         h += ((look_right_side) ? (-deg(120)) : deg(120));
-        current_dir.setHP(h, p);
-        current_dir.normalize();
+        current_dir = drive.from_level(Fvector().setHP(h, p).normalize());
         target_point.mad(start_position, current_dir, Random.randF(4.f, 5.f));
         select_state(
             (Random.randI(2)) ? eStateFindEnemy_LookAround_MoveToPoint : eStateFindEnemy_LookAround_TurnToPoint);

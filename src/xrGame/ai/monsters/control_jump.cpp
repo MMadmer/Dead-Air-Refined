@@ -20,7 +20,6 @@
 #endif
 
 #include "trajectories.h"
-#include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/PHCharacter.h"
 #include "xrCore/_vector3d_ext.h"
 
@@ -351,8 +350,7 @@ bool CControlJump::is_on_the_ground()
     if (m_time_started + (m_jump_time * 1000) > time())
         return false;
 
-    Fvector direction;
-    direction.set(0.f, -1.f, 0.f);
+    const Fvector direction = Fvector().sub(Fvector{}, m_object->drive().frame().up);
     Fvector trace_from;
     m_object->Center(trace_from);
 
@@ -422,13 +420,11 @@ Fvector CControlJump::get_target(IGameObject* obj)
         return (global_transform.c);
 }
 
-void CControlJump::calculate_jump_time(Fvector const& target, bool const check_force_factor)
+std::optional<Nav::Leap> CControlJump::leap_to(Fvector const& target, bool const check_force_factor)
 {
-    float ph_time = m_object->character_physics_support()->movement()->JumpMinVelTime(target);
     // выполнить прыжок в соответствии с делителем времени
-    float cur_factor = (check_force_factor && m_data.force_factor > 0) ? m_data.force_factor : m_jump_factor;
-
-    m_jump_time = ph_time / cur_factor;
+    return m_object->drive().leap_to(
+        target, check_force_factor && m_data.force_factor > 0 ? m_data.force_factor : m_jump_factor);
 }
 
 void CControlJump::on_event(ControlCom::EEventType type, ControlCom::IEventData* data)
@@ -465,10 +461,14 @@ void CControlJump::on_event(ControlCom::EEventType type, ControlCom::IEventData*
             //---------------------------------------------------------------------------------
             // start jump here
             //---------------------------------------------------------------------------------
-            // получить время физ.прыжка
-            calculate_jump_time(m_target_position, true);
-
-            m_object->character_physics_support()->movement()->Jump(m_target_position, m_jump_time);
+            const std::optional<Nav::Leap> leap = leap_to(m_target_position, true);
+            if (!leap)
+            {
+                stop();
+                return;
+            }
+            m_jump_time = leap->duration();
+            m_object->drive().leap(*leap);
             m_time_started = time();
             m_time_next_allowed = m_time_started + m_delay_after_jump;
             //---------------------------------------------------------------------------------
@@ -531,8 +531,9 @@ void CControlJump::hit_test()
         float my_h, my_p;
         float h, p;
 
-        m_object->Direction().getHP(my_h, my_p);
-        d.getHP(h, p);
+        const CreatureDrive& drive = m_object->drive();
+        drive.to_level(m_object->Direction()).getHP(my_h, my_p);
+        drive.to_level(d).getHP(h, p);
 
         float from = angle_normalize(my_h - PI_DIV_6);
         float to = angle_normalize(my_h + PI_DIV_6);
@@ -562,12 +563,9 @@ bool CControlJump::can_jump(IGameObject* target)
 
 bool CControlJump::jump_intersect_geometry(Fvector const& target, IGameObject* const ignored_object)
 {
-    calculate_jump_time(target, false);
-
-    Fvector velocity;
-    velocity.sub(target, m_object->Position());
-
-    TransferenceToThrowVel(velocity, m_jump_time, physics_world()->Gravity());
+    const std::optional<Nav::Leap> leap = leap_to(target, false);
+    if (!leap)
+        return true;
 
     Fvector collide_position;
     collide::rq_results temp_rq_results;
@@ -586,11 +584,12 @@ bool CControlJump::jump_intersect_geometry(Fvector const& target, IGameObject* c
     if (magnitude(start_to_target) < 1.f)
         return false;
 
-    Fvector const traj_start = m_object->Position() + Fvector().set(0, 1.2f, 0);
-    Fvector const traj_target = target + Fvector().set(0, 1.2f, 0) - (normalize(start_to_target) * 1);
+    constexpr float middle = 1.2f; // m over what bears it
+    Fvector const traj_start = Fvector().mad(m_object->Position(), leap->from().up, middle);
+    Fvector const traj_target = Fvector().mad(target, leap->to().up, middle) - (normalize(start_to_target) * 1);
 
-    if (trajectory_intersects_geometry(m_jump_time, traj_start, traj_target, velocity, collide_position, m_object,
-            ignored_object, temp_rq_results, pass_jump_picks, pass_collide_tris, sizes))
+    if (trajectory_intersects_geometry(leap->duration(), traj_start, traj_target, leap->velocity(0.f), collide_position,
+            m_object, ignored_object, temp_rq_results, pass_jump_picks, pass_collide_tris, sizes))
     {
 #ifdef DEBUG
         m_object->m_jump_picks = std::move(jump_picks);
@@ -634,18 +633,26 @@ bool CControlJump::can_jump(Fvector const& target, bool const aggressive_jump)
         return false;
 
     // получить вектор направления и его мир угол
-    float dir_yaw = Fvector().sub(target_position, source_position).getH();
-    dir_yaw = angle_normalize(-dir_yaw);
+    float dir_yaw = m_man->direction().angle_to_target(target_position);
 
     // проверка на angle
     float yaw_current, yaw_target;
     m_object->control().direction().get_heading(yaw_current, yaw_target);
 
-    if (angle_difference(yaw_current, dir_yaw) > m_max_angle)
+    // Who hangs on a wall or a ceiling lets go of it: what is right under him is ahead of him whichever way he looks.
+    constexpr float stands = .7f, right_under = .5f;
+    const BodyFrame frame = m_object->drive().frame();
+    const Fvector way = Fvector().sub(target_position, source_position);
+    const bool hangs = frame.up.y < stands;
+    const bool under = hangs && frame.flat(way).magnitude() < right_under * frame.height(way);
+    if (!under && angle_difference(yaw_current, dir_yaw) > m_max_angle)
         return false;
 
     // check if target on the same floor etc
-    if (_abs(target_position.y - source_position.y) > m_max_height)
+    if (way.y > m_max_height || (!hangs && -way.y > m_max_height))
+        return false;
+
+    if (!leap_to(target_position, false))
         return false;
 
     // проверка prepare

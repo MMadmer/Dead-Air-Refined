@@ -30,7 +30,7 @@ void CControlDirectionBase::face_target(const Fvector& position, u32 delay, floa
     Fvector dir;
 
     dir.sub(position, m_object->Position());
-    dir.getHP(yaw, pitch);
+    m_object->drive().to_level(dir).getHP(yaw, pitch);
     yaw *= -1;
 
     yaw += (m_man->direction().is_from_right(position)) ? add_yaw : -add_yaw;
@@ -48,8 +48,12 @@ void CControlDirectionBase::face_target(const IGameObject* obj, u32 delay, float
 void CControlDirectionBase::use_path_direction(bool reversed)
 {
     Fvector way;
+    const CreatureDrive& drive = m_object->drive();
+    if (!drive.goes_to(way))
+        return;
+    way = drive.to_level(way);
     // A way straight up or down has no heading.
-    if (!m_man->path_builder().detail().try_get_direction(way) || (fis_zero(way.x) && fis_zero(way.z)))
+    if (fis_zero(way.x) && fis_zero(way.z))
         return;
 
     const float yaw = -way.getH();
@@ -63,6 +67,8 @@ void CControlDirectionBase::set_heading(float value, bool force) { m_heading.tar
 //////////////////////////////////////////////////////////////////////////
 void CControlDirectionBase::update_frame()
 {
+    m_heading.target = angle_normalize(m_heading.target - m_object->drive().turned(m_object->client_update_fdelta()));
+
     SControlDirectionData* ctrl_data = (SControlDirectionData*)m_man->data(this, ControlCom::eControlDir);
     if (!ctrl_data)
         return;

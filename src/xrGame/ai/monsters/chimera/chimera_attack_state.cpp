@@ -116,8 +116,7 @@ bool ChimeraAttackState::check_if_jump_possible(Fvector const& target)
 
 bool ChimeraAttackState::jump(Fvector const& target, bool attack_jump)
 {
-    float dir_yaw = (target - object->Position()).getH();
-    dir_yaw = angle_normalize(-dir_yaw);
+    float const dir_yaw = object->control().direction().angle_to_target(target);
     float yaw_current, yaw_target;
     object->control().direction().get_heading(yaw_current, yaw_target);
     if (angle_difference(yaw_current, dir_yaw) > 1.f)
@@ -334,8 +333,8 @@ void ChimeraAttackState::execute()
         Fvector const self2target_norm = normalize(m_target - self_pos);
         Fvector const self_dir = normalize(object->Direction());
 
-        float const self2target_yaw = self2target_norm.getH();
-        float const self_dir_yaw = self_dir.getH();
+        float const self2target_yaw = object->drive().to_level(self2target_norm).getH();
+        float const self_dir_yaw = object->drive().to_level(self_dir).getH();
 
         bool const good_aiming = _abs(self2target_yaw - self_dir_yaw) < deg2rad(20.f);
         bool const in_stealth = xr_current_time() < m_stealth_end_tick && !object->EnemyMan.enemy_see_me_now();

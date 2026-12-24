@@ -293,6 +293,9 @@ TEST(creature_kind, a_creature_moves_by_the_drives_it_names)
     const RowText::Row one[] = {{"drive", "hover"}};
     CHECK(mistakes(traits, one).empty());
     CHECK(drives(traits) == "hover");
+    const RowText::Row climbs[] = {{"drive", "climb"}};
+    CHECK(mistakes(traits, climbs).empty());
+    CHECK(drives(traits) == "climb");
     const RowText::Row wings[] = {{"drive", "walk, fly"}, {"part.wings", "on"}, {"part.swoop", "on"}};
     CHECK(mistakes(traits, wings).empty());
     CHECK(drives(traits) == "walk fly");
@@ -425,6 +428,8 @@ TEST(creature_kind, the_exact_pass_is_tried_first_whatever_the_order)
         {"replace.damaged.run", "run_damaged"},
         {"replace.flies.run", "misc_action_00"},
         {"replace.glides.run", "misc_action_01"},
+        {"replace.climbs.run", "steal"},
+        {"replace.falls.stand_idle", "jump_glide"},
     });
 
     const std::span<const MotionSet::Pass> passes = set.passes();
@@ -435,10 +440,12 @@ TEST(creature_kind, the_exact_pass_is_tried_first_whatever_the_order)
     CHECK(passes[3].from.fits(eAnimRun, PS_STAND) && passes[3].to.fits(eAnimEat, PS_LIE));
 
     // Whoever glides flies too, and hurt he may be in the air as well.
-    CHECK(set.replacements().size() == 4);
+    CHECK(set.replacements().size() == 6);
     CHECK(set.replacements()[0].when == MotionSet::When::Glides);
     CHECK(set.replacements()[1].when == MotionSet::When::Flies);
-    CHECK(set.replacements()[2].when == MotionSet::When::Damaged);
+    CHECK(set.replacements()[2].when == MotionSet::When::Falls);
+    CHECK(set.replacements()[3].when == MotionSet::When::Climbs);
+    CHECK(set.replacements()[4].when == MotionSet::When::Damaged);
 }
 
 TEST(creature_kind, a_later_row_changes_or_removes_the_earlier)

@@ -253,9 +253,21 @@ void CCharacterPhysicsSupport::SpawnCharacterCreate()
 {
     if (HACK_TERRIBLE_DONOT_COLLIDE_ON_SPAWN(m_EntityAlife)) //||  m_EntityAlife.animation_movement_controlled( )
         return;
-    CreateCharacterSafe();
-
+    // One that finds its own way may have been saved on a wall or in the air, and a box that stands upright does not
+    // fit there.
+    if (const CCustomMonster* const creature = m_EntityAlife.cast_custom_monster();
+        creature && creature->drive().finds_own_way())
+        CreateCharacter();
+    else
+        CreateCharacterSafe();
 }
+
+bool CCharacterPhysicsSupport::off_ground() const
+{
+    const CCustomMonster* const creature = m_EntityAlife.cast_custom_monster();
+    return creature && creature->drive().finds_own_way() && creature->drive().frame().support != SupportKind::Ground;
+}
+
 void CCharacterPhysicsSupport::destroy_imotion() { destroy(m_interactive_motion); }
 void CCharacterPhysicsSupport::in_NetDestroy()
 {
@@ -368,7 +380,7 @@ void CCharacterPhysicsSupport::KillHit(SHit& H)
     MotionID m = m_death_anims.motion(m_EntityAlife, H, hit_angle);
 
     CAI_Stalker* const holder = m_EntityAlife.cast_stalker();
-    if (holder && (holder->wounded() || holder->movement().current_params().cover()))
+    if ((holder && (holder->wounded() || holder->movement().current_params().cover())) || off_ground())
         m = MotionID();
 
     if (m.valid()) //&& cmp( prev_pose, mXFORM )
@@ -920,7 +932,8 @@ void CCharacterPhysicsSupport::EndActivateFreeShell(
     }
 #endif
 
-    CollisionCorrectObjPos(dp);
+    if (!off_ground())
+        CollisionCorrectObjPos(dp);
     m_pPhysicsShell->SetGlTransformDynamic(mXFORM);
 
 #ifdef DEBUG

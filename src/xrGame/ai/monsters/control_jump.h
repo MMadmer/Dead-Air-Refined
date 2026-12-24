@@ -2,6 +2,9 @@
 #include "control_combase.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrEngine/ObjectRef.h"
+#include "xrNav/Leap.h"
+
+#include <optional>
 
 struct SControlJumpData : public ControlCom::IComData
 {
@@ -122,7 +125,8 @@ public:
     SControlJumpData& setup_data() { return m_data; }
 
 private:
-    void calculate_jump_time(Fvector const& target, bool check_force_factor);
+    // In its own time; nothing when the body cannot leap there.
+    std::optional<Nav::Leap> leap_to(Fvector const& target, bool check_force_factor);
     // service routines
     // build path after jump
     void grounding();
