@@ -120,6 +120,8 @@ public:
         C.r_dx11Texture("s_da_snow_level", "$user$da_snow_level");
         C.r_dx11Texture("s_water_field", r2_RT_water_field);
         C.r_dx11Texture("s_water_class", "$user$water_class");
+        C.r_dx11Texture("s_wind_air", "$user$wind_air");
+        C.r_dx11Sampler("smp_linear");
         C.r_End();
     }
 };
@@ -359,8 +361,8 @@ void da_rain_sheet_run(CBackend& cmd)
     const float side[fallClasses] = {2.f * R, 2.f * R * kFlakeReach, 2.f * R, 2.f * R};
     const FallAmount amount = amount_falling(crown_life);
 
-    // The whole sheet leans by the wind at the eye: the gusts are tens of metres wide and the sheet is thirty. Without
-    // the motors of a touch: the player's own footprints and his shots' wakes are a hand's width from the eye.
+    // The whole sheet leans by the weather's wind at the eye: the gusts are tens of metres wide and the sheet is thirty.
+    // What a local source does is the affair of the drops in its reach (da_wind_air.h).
     const Fvector wind = env::frame().wind.BreezeAt(eye, 6.f);
     FallBucket buckets[fallClasses][kFallBuckets];
     for (u32 c = 0; c < fallClasses; ++c)
@@ -401,7 +403,7 @@ void da_rain_sheet_run(CBackend& cmd)
     // A drop is as visible in a drizzle as in a storm: what changes is how many there are.
     cmd.set_c("da_rs_look", ps_r__rain_len / kStreakMean, 0.55f + 0.45f * amount.rain01, 0.65f + 0.35f * amount.snow01,
         0.5f + 0.5f * amount.rain01);
-    cmd.set_c("da_rs_room", float(kSheetQuads), float(kSheetCrowns), Device.fTimeGlobal, 0.f);
+    cmd.set_c("da_rs_room", float(kSheetQuads), float(kSheetCrowns), Device.fTimeGlobal, 1.f / da_rain::fall_ms);
     CFrustum view;
     view.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
     for (u32 i = 0; i < 6; ++i)
