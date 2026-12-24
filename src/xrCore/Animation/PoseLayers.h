@@ -25,6 +25,7 @@ enum class LayerKind : u8
     BoneTurn, // the bone turns where it stands, about its own axes
 };
 
+// A motion that is not there has ended.
 enum class LayerWeight : u8
 {
     Constant,
@@ -57,7 +58,7 @@ public:
     void weigh(LayerId id, LayerWeight by, const CBlend* motion);
     void remove(LayerId& id);
     void clear();
-    // The motion ends: what it weighed stays as it ends.
+    // The motion has ended.
     void forget(const CBlend& motion);
 
     std::span<const Layer> of(u16 bone) const

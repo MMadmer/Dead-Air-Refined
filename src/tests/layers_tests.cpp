@@ -106,6 +106,9 @@ TEST(layers, a_motion_weighs_a_layer)
     CHECK_NEAR(place_of(stack, 1).c.x, 3.f, 1e-5f);
     stack.forget(falling);
     CHECK_NEAR(place_of(stack, 1).c.x, 0.f, 0.f);
+    // Weighed anew, it is as whole as it was declared.
+    stack.weigh(id, poses::LayerWeight::Constant, nullptr);
+    CHECK_NEAR(place_of(stack, 1).c.x, 4.f, 0.f);
 
     // A turn is weighed along its shortest way, as exactly as the engine's quaternions measure an angle.
     const poses::LayerId turn = stack.add({.bone = 6, .kind = poses::LayerKind::BoneTurn, .weight = 0.5f,

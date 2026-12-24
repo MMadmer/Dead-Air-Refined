@@ -33,9 +33,10 @@ bool places(const LayerKind kind) { return kind == LayerKind::ModelPlace || kind
 
 float Layer::share() const
 {
-    if (weight_by == LayerWeight::Constant || !motion)
+    if (weight_by == LayerWeight::Constant)
         return weight;
-    const float passed = motion->timeTotal > 0.f ? clampr(motion->timeCurrent / motion->timeTotal, 0.f, 1.f) : 1.f;
+    const bool plays = motion && motion->timeTotal > 0.f;
+    const float passed = plays ? clampr(motion->timeCurrent / motion->timeTotal, 0.f, 1.f) : 1.f;
     return weight * (weight_by == LayerWeight::RisesWithMotion ? passed : 1.f - passed);
 }
 
@@ -92,14 +93,8 @@ void LayerStack::clear()
 void LayerStack::forget(const CBlend& motion)
 {
     for (Layer& layer : m_layers)
-    {
-        if (layer.motion != &motion)
-            continue;
-        layer.motion = nullptr;
-        if (layer.weight_by == LayerWeight::FallsWithMotion)
-            layer.weight = 0.f;
-        layer.weight_by = LayerWeight::Constant;
-    }
+        if (layer.motion == &motion)
+            layer.motion = nullptr;
 }
 
 void LayerStack::index()
