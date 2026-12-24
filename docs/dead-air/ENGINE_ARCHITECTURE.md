@@ -741,7 +741,8 @@ it gathers what is around - the level's triangles, the shapes of things' bones, 
 sweeps a box the size of the near plane through it by separating axes (`src/Common/math/BoxSweep.h`), so nothing is too
 thin to be met. The eye goes from the middle of the body up and aside to its place and slides along what it meets; a lean
 goes along its arc as far as there is room, and no roll is asked beyond that; a camera outside goes back from the point it
-looks past, closer at once and away again smoothly. What a body walks through does not stop a camera, and no camera
+looks past, closer at once and away again smoothly; of its long way it gathers the level piece by piece as far as it is
+open, and every thing on it once. What a body walks through does not stop a camera, and no camera
 comes so near to a person that it sees into him.
 
 **The region a thing takes** - a trigger, an anomaly, a restrictor, a passage to another level, a smart cover - is a
