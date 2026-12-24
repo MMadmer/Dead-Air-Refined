@@ -215,6 +215,9 @@ to the entity after `alife():create` is in the object, and what the spawn repair
 - **While `net_Spawn` runs** the entity stays: one that its own spawn releases is deleted when the spawn is over
   (`xrServer::Held`). A `net_Spawn` reads the entity and writes into it only what is true of it from then on.
 
+An entity leaves one way (`xrServer::Destroy`), whether for good or only the level when the simulator takes it offline:
+what it holds goes before it, and of each the level hears that its holder let go of it and that it is to go.
+
 An object that is told to go (`setDestroy`) goes in its turn too: a frame takes as many as fit into 2 ms by what the last
 ones took, one at least, and those who hold others by pointers hear of all of them in one round (`net_Relcase`). Until
 then the object is there for those who point at it and for nobody else: it is not updated, it left the spatial index in
