@@ -645,9 +645,6 @@ hud	anm_open	motion	0		launcher,shotgun	0	0		xrGame/WeaponAutomaticShotgun.cpp:2
 hud	anm_reload	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp:1480
 hud	anm_reload_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp:66
 hud	anm_reload_2	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp:68
-hud	anm_reload_3	motion	1			0	0		xrGame/WeaponRevolver.cpp:94
-hud	anm_reload_4	motion	1			0	0		xrGame/WeaponRevolver.cpp:96
-hud	anm_reload_5	motion	1			0	0		xrGame/WeaponRevolver.cpp:98
 hud	anm_reload_empty	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp:1477
 hud	anm_reload_empty_w_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp:649
 hud	anm_reload_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp:135

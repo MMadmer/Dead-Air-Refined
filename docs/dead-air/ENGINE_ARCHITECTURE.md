@@ -239,9 +239,9 @@ are two parts.
   body's contacts creates and destroys nothing. What of it a save has to keep goes into the extension save as a component
   (`save_components.h`).
 - **A kind is a name, not a class.** The class ids and the scripts know most things by names that differ in nothing or in
-  their parts: `using CMercuryBall = ObjectKind<WithParts<CArtefact, Parts::Rolling>, "CMercuryBall">;` (`artefact_kinds.h`)
-  is a type of its own, as a class of Lua has to be, registered by `register_kinds` with its bases. A file for a kind that
-  does nothing of its own is not written.
+  their parts: `using CMercuryBall = ObjectKind<WithParts<CArtefact, Parts::Rolling>, "CMercuryBall">;`
+  is a type of its own, as a class of Lua has to be, registered by `register_kinds` with its bases. The kinds are lines of
+  `artefact_kinds.h`, `weapon_kinds.h` and `item_kinds.h`; a file for one that does nothing of its own is not written.
 
 ## 4. Jobs
 

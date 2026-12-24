@@ -225,8 +225,6 @@ target_sources(xrGame PRIVATE
     animation_script_callback.h
     animation_utils.cpp
     animation_utils.h
-    antirad.cpp
-    antirad.h
     artefact_activation.cpp
     artefact_activation.h
     artefact_kinds.h
@@ -246,8 +244,6 @@ target_sources(xrGame PRIVATE
     Bolt.h
     BoneProtections.cpp
     BoneProtections.h
-    BottleItem.cpp
-    BottleItem.h
     BreakableObject.cpp
     BreakableObject.h
     CameraEffector.h
@@ -414,8 +410,6 @@ target_sources(xrGame PRIVATE
     EntityCondition.h
     Entity.cpp
     Entity.h
-    ExoOutfit.cpp
-    ExoOutfit.h
     Explosive.cpp
     Explosive.h
     ExplosiveItem.cpp
@@ -423,16 +417,11 @@ target_sources(xrGame PRIVATE
     ExplosiveRocket.cpp
     ExplosiveRocket.h
     ExplosiveScript.cpp
-    F1.h
     firedeps.h
     fire_disp_controller.cpp
     fire_disp_controller.h
     flare.cpp
     flare.h
-    FoodItem.cpp
-    FoodItem.h
-    FryupZone.cpp
-    FryupZone.h
     fs_registrator_script.cpp
     game_base_kill_type.h
     game_cl_base.cpp
@@ -462,8 +451,6 @@ target_sources(xrGame PRIVATE
     GraviZone.h
     Grenade.cpp
     Grenade.h
-    GrenadeLauncher.cpp
-    GrenadeLauncher.h
     group_hierarchy_holder.cpp
     group_hierarchy_holder.h
     group_hierarchy_holder_inline.h
@@ -582,6 +569,8 @@ target_sources(xrGame PRIVATE
     item_brief.h
     item_def.cpp
     item_def.h
+    item_kinds.h
+    item_script.cpp
     item_list.h
     item_manager.cpp
     item_manager.h
@@ -657,8 +646,6 @@ target_sources(xrGame PRIVATE
     material_manager.h
     material_manager_inline.h
     #MathUtils.h
-    medkit.cpp
-    medkit.h
     member_corpse.h
     member_corpse_inline.h
     member_enemy.h
@@ -671,8 +658,6 @@ target_sources(xrGame PRIVATE
     memory_space.h
     memory_space_impl.h
     memory_space_script.cpp
-    MilitaryOutfit.cpp
-    MilitaryOutfit.h
     Mincer.cpp
     Mincer.h
     mincer_script.cpp
@@ -841,7 +826,6 @@ target_sources(xrGame PRIVATE
     restricted_object_inline.h
     restricted_object_obstacle.cpp
     restricted_object_obstacle.h
-    RGD5.h
     RocketLauncher.cpp
     RocketLauncher.h
     safe_map_iterator.h
@@ -859,10 +843,6 @@ target_sources(xrGame PRIVATE
     saved_game_wrapper.h
     saved_game_wrapper_inline.h
     saved_game_wrapper_script.cpp
-    ScientificOutfit.cpp
-    ScientificOutfit.h
-    Scope.cpp
-    Scope.h
     script_abstract_action.h
     script_action_condition.h
     script_action_condition_inline.h
@@ -1084,8 +1064,6 @@ target_sources(xrGame PRIVATE
     sight_manager_inline.h
     sight_manager_space.h
     sight_manager_target.cpp
-    Silencer.cpp
-    Silencer.h
     SimpleDetector.cpp
     SimpleDetector.h
     SleepEffector.cpp
@@ -1278,8 +1256,6 @@ target_sources(xrGame PRIVATE
     stalker_movement_params_inline.h
     stalker_movement_restriction.h
     stalker_movement_restriction_inline.h
-    StalkerOutfit.cpp
-    StalkerOutfit.h
     stalker_planner.cpp
     stalker_planner.h
     stalker_planner_inline.h
@@ -1359,8 +1335,6 @@ target_sources(xrGame PRIVATE
     visual_memory_manager_inline.h
     visual_memory_params.cpp
     visual_memory_params.h
-    WeaponAK74.cpp
-    WeaponAK74.h
     ammo_def.cpp
     ammo_def.h
     Cartridge.h
@@ -1379,28 +1353,15 @@ target_sources(xrGame PRIVATE
     WeaponCustomPistol.h
     WeaponDispersion.cpp
     WeaponFire.cpp
-    WeaponFN2000.cpp
-    WeaponFN2000.h
-    WeaponFORT.h
-    WeaponGroza.cpp
-    WeaponGroza.h
     Weapon.h
-    WeaponHPSA.cpp
-    WeaponHPSA.h
     WeaponKnife.cpp
     WeaponKnife.h
-    WeaponLR300.cpp
-    WeaponLR300.h
     WeaponMagazined.cpp
     WeaponMagazined.h
     WeaponMagazinedWGrenade.cpp
     WeaponMagazinedWGrenade.h
     WeaponPistol.cpp
     WeaponPistol.h
-    WeaponPM.cpp
-    WeaponPM.h
-    WeaponRevolver.cpp
-    WeaponRevolver.h
     WeaponRG6.cpp
     WeaponRG6.h
     WeaponRPG7.cpp
@@ -1414,16 +1375,10 @@ target_sources(xrGame PRIVATE
     WeaponStatMgunIR.cpp
     WeaponSVD.cpp
     WeaponSVD.h
-    WeaponSVU.h
     WeaponUpgrade.cpp
-    WeaponUSP45.h
-    WeaponVal.cpp
-    WeaponVal.h
-    WeaponVintorez.cpp
-    WeaponVintorez.h
-    WeaponWalther.h
     weapon_def.cpp
     weapon_def.h
+    weapon_kinds.h
     Wound.cpp
     Wound.h
     wrapper_abstract.h

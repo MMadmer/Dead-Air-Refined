@@ -565,7 +565,7 @@ Three pairs of 65 do not, and all three would have been silent wrong answers rat
 | --- | --- |
 | `CInventoryOwner` from `CGameObject` | `CBaseMonster::cast_inventory_owner` returns null in Call of Pripyat mode - which Dead Air is - while `dynamic_cast` succeeds. 18 monster classes. |
 | `CAttachmentOwner` from `CGameObject` | monsters are one through `CInventoryOwner` and never override it, so `CGameObject`'s null wins. 18 classes. |
-| `CFoodItem` from `CInventoryItem` | nothing in the tree returns `this` from `cast_food_item`; `CEatableItemObject` returns 0. `CBottleItem` is a `CFoodItem` and would stop being one. |
+| `CFoodItem` from `CInventoryItem` | nothing in the tree returns `this` from `cast_food_item`; `CEatableItemObject` returns 0. `CBottleItem` is a `CFoodItem` and would stop being one. (Both are kinds of `CEatableItemObject` since - `item_kinds.h` - and nobody casts to either: the method is gone.) |
 
 Those three are out of the table with the reason written next to them, and take the RTTI walk -
 which is what the game does today, so their behaviour is unchanged. The other 62 are on.

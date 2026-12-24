@@ -8,7 +8,8 @@
 #include "xrGame/Hit.h"
 #include "xrGame/artefact_kinds.h"
 #include "xrGame/game_event.h"
-#include "xrGame/parts/fragile_part.h"
+#include "xrGame/item_kinds.h"
+#include "xrGame/weapon_kinds.h"
 #include "xrServerEntities/xrMessages.h"
 
 #include "check.h"
@@ -158,7 +159,10 @@ TEST(object_parts, a_section_names_the_parts)
 TEST(object_parts, a_kind_is_a_type_with_a_name)
 {
     CHECK(typeid(CBlackDrops) != typeid(CDummyArtefact));
+    CHECK(typeid(CWeaponVal) != typeid(CWeaponLR300));
     CHECK(std::string_view(CBlackDrops::kind_name) == "CBlackDrops");
     CHECK(std::string_view(CMercuryBall::kind_name) == "CMercuryBall");
     static_assert(std::is_base_of_v<CArtefact, CBastArtefact>);
+    static_assert(std::is_base_of_v<CEatableItemObject, CBottleItem>);
+    static_assert(std::is_base_of_v<CWeaponPistol, CWeaponPM>);
 }
