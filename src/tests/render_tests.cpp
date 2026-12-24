@@ -21,6 +21,7 @@
 #include "Layers/Vulkan/Render/LeafGroup.h"
 #include "Layers/Vulkan/Render/RangeList.h"
 #include "Layers/Vulkan/Render/SectorVolume.h"
+#include "Layers/Vulkan/Render/SkinPalettes.h"
 #include "Layers/Vulkan/Render/SkinVertex.h"
 #include "Layers/Vulkan/Render/SquarePages.h"
 #include "Layers/Vulkan/Render/VertexCacheOrder.h"
@@ -84,6 +85,54 @@ TEST(render, skin_frame_keeps_its_directions)
         wanted.div(1.6f);
         CHECK(got.distance_to(wanted) < 3e-3f, "%u: %.4f %.4f %.4f", i, got.x, got.y, got.z);
     }
+}
+
+TEST(render, a_palette_is_written_once_for_all_the_parts_that_read_it)
+{
+    using namespace xray::render;
+    constexpr u64 bone_bytes = 3 * sizeof(Fvector4);
+    SkinPalettes palettes;
+    const auto add = [&](u32 bones, float x) {
+        xr_vector<Fmatrix> pose(bones);
+        for (u32 i = 0; i < bones; ++i)
+            pose[i].translate(x + float(i), 0.f, 0.f);
+        return palettes.add(pose);
+    };
+    // What a flush writes for the parts, each with its palette of this frame and of the previous one: a bone by its x.
+    using Parts = std::vector<std::array<u32, 2>>;
+    const auto flush = [&](const Parts& parts) {
+        palettes.begin_flush();
+        for (const auto& [now, previous] : parts)
+        {
+            palettes.place(now);
+            palettes.place(previous);
+        }
+        std::vector<Fvector4> memory(size_t(palettes.placed_bytes() / sizeof(Fvector4)));
+        palettes.write(memory.data());
+        std::vector<float> bones;
+        for (size_t row = 0; row < memory.size(); row += 3)
+            bones.push_back(memory[row].w);
+        return bones;
+    };
+
+    const u32 body = add(3, 10.f), body_previous = add(3, 20.f);
+    add(5, 30.f); // no part of the flushes below reads it
+    const u32 still = add(2, 40.f);
+
+    const Parts three_that_moved_and_two_that_did_not{
+        {body, body_previous}, {body, body_previous}, {still, still}, {body, body_previous}, {still, still}};
+    const std::vector<float> each_once{10.f, 11.f, 12.f, 20.f, 21.f, 22.f, 40.f, 41.f};
+    CHECK(flush(three_that_moved_and_two_that_did_not) == each_once);
+    CHECK(palettes.offset(body) == 0);
+    CHECK(palettes.offset(body_previous) == 3 * bone_bytes);
+    CHECK(palettes.offset(still) == 6 * bone_bytes);
+
+    // The next flush of the frame has other memory: what it reads is written there again.
+    const Parts late{{still, still}, {body, body}};
+    const std::vector<float> written_again{40.f, 41.f, 10.f, 11.f, 12.f};
+    CHECK(flush(late) == written_again);
+    CHECK(palettes.offset(still) == 0);
+    CHECK(palettes.offset(body) == 2 * bone_bytes);
 }
 
 namespace

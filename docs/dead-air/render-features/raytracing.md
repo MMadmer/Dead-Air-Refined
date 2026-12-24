@@ -225,10 +225,10 @@ the result in place of the probes in the specular term. Here the opaque surfaces
 The characters, the player and every moving object are in every effect, the sun's rays included:
 - **Selection** (`da_rt_select_moving`, `da_rt_scene.cpp`, on the main thread before the frame's jobs): the renderables
   around the camera (`q_sphere`, the tier's rigid radius), supported visual types only; characters within the skinned
-  radius, the nearest `skinned_max`; the player's first-person shadow model (`CCustomHUD::Actor_Shadow_Parts` ->
-  `CActor::shadow_parts`, mirrored when the left-handed mode mirrors the HUD) as instances of their own with mask
-  `ACTOR`. A root whose casting part could not be taken (a BLAS not built yet) is left to the cascades whole for that
-  frame.
+  radius, the nearest `skinned_max`, chosen before any of them is asked what he carries or is posed; the player's
+  first-person shadow model (`CCustomHUD::Actor_Shadow_Parts` -> `CActor::shadow_parts`, mirrored when the left-handed
+  mode mirrors the HUD) as instances of their own with mask `ACTOR`. A root whose casting part could not be taken (a BLAS
+  not built yet) is left to the cascades whole for that frame.
 - **Handover**: `o.rt_skip_moving` (set with `rt_skip_static` for the near and middle cascades) skips a renderable only
   when the previous frame's TLAS traced it; the actor's shadow model likewise (`da_rt_traces_actor`). No frame without
   a shadow while a BLAS builds.

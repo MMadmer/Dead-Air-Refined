@@ -1332,9 +1332,7 @@ struct DaRtSelection
         IRenderable* renderable; // null: one of the player's casters
         IRenderVisual* visual;
         Fmatrix xform;
-        float distance;
         float hemi;
-        bool character;
     };
     xr_vector<Root> roots;
     u32 actor_first{}; // roots from here on are the player's
@@ -1573,9 +1571,16 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
     sel.skip_visuals.clear();
     sel.actor_skip = false;
     sel.shadows = shadows;
+    struct Reached
+    {
+        IRenderable* renderable;
+        float distance;
+        bool character;
+    };
     const Fvector& camera = Device.vCameraPosition;
     const ScratchScope scratch;
     ScratchVector<ISpatial*> found(scratch);
+    ScratchVector<Reached> reached(scratch);
     g_pGamePersistent->SpatialSpace.q_sphere(found, STYPE_RENDERABLE, camera, tier.rigid_radius);
     IGameObject* viewer = g_pWorld ? g_pWorld->CurrentViewEntity() : nullptr;
     for (ISpatial* spatial : found)
@@ -1590,42 +1595,40 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
         const bool character = static_cast<dxRender_Visual*>(data.visual)->Type == MT_SKELETON_ANIM;
         if (distance > tier.rigid_radius || (character && distance > tier.skinned_radius))
             continue;
+        reached.push_back({renderable, distance, character});
+    }
+    std::sort(reached.begin(), reached.end(), [](const Reached& a, const Reached& b) {
+        return a.distance != b.distance ? a.distance < b.distance : std::less<IRenderable*>()(a.renderable, b.renderable);
+    });
+    // The nearest skinned_max characters, with what they carry; the others are left to their shadow maps whole. Those are
+    // not even asked what they show: a character is posed to tell where his gear hangs.
+    u32 characters = 0;
+    for (const Reached& r : reached)
+    {
+        if (r.character && characters >= tier.skinned_max)
+            continue;
+        RenderData& data = r.renderable->GetRenderData();
         float hemi = 0.5f;
         if (data.pROS)
             hemi = 0.75f * static_cast<CROS_impl*>(data.pROS)->peek_hemi();
         // What it shows, all with its distance: the weapon in its hands and its gear cast with it.
-        for (const ScenePart& part : data.proxy.ask(*renderable))
+        for (const ScenePart& part : data.proxy.ask(*r.renderable))
         {
             if ((part.flags & (ScenePart::Ghost | ScenePart::Unshadowed)) || !da_rt_traceable(part.visual))
                 continue;
             da_rt_pose(part.visual);
-            sel.roots.push_back(
-                {renderable, part.visual, part.xform, distance, hemi, character && part.visual == data.visual});
+            sel.roots.push_back({r.renderable, part.visual, part.xform, hemi});
+            // (a monster that hides itself shows no body and takes nobody's place)
+            if (r.character && part.visual == data.visual)
+                ++characters;
         }
     }
-    std::sort(sel.roots.begin(), sel.roots.end(), [](const DaRtSelection::Root& a, const DaRtSelection::Root& b) {
-        return a.distance != b.distance ? a.distance < b.distance : std::less<IRenderable*>()(a.renderable, b.renderable);
-    });
-    // The nearest skinned_max characters, with what they carry; the others are left to their shadow maps whole.
-    u32 characters = 0;
-    ScratchVector<IRenderable*> dropped(scratch);
-    for (const DaRtSelection::Root& r : sel.roots)
-    {
-        if (r.character && ++characters > tier.skinned_max)
-            dropped.push_back(r.renderable);
-    }
-    std::sort(dropped.begin(), dropped.end());
-    sel.roots.erase(std::remove_if(sel.roots.begin(), sel.roots.end(),
-                        [&](const DaRtSelection::Root& r) {
-                            return std::binary_search(dropped.begin(), dropped.end(), r.renderable);
-                        }),
-        sel.roots.end());
     sel.actor_first = u32(sel.roots.size());
     // The player's first-person shadow model, which the spatial database does not hold.
     if (shadows && ps_r__actor_shadow && g_pWorld && g_pWorld->pHUD)
     {
         for (const ScenePart& part : g_pWorld->pHUD->Actor_Shadow_Parts())
-            sel.roots.push_back({nullptr, part.visual, part.xform, 0.f, 0.5f, false});
+            sel.roots.push_back({nullptr, part.visual, part.xform, 0.5f});
     }
     if (!shadows)
         return;
