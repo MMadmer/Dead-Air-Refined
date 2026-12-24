@@ -101,8 +101,11 @@ void CExplosive::Load(CInifile const* ini, LPCSTR section)
 
     m_fUpThrowFactor = ini->r_float(section, "up_throw_factor");
 
-    fWallmarkSize = ini->r_float(section, "wm_size");
-    R_ASSERT(fWallmarkSize > 0);
+    m_fragment.param_s.kAP = 1.f;
+    m_fragment.param_s.fWallmarkSize = ini->r_float(section, "wm_size");
+    R_ASSERT(m_fragment.param_s.fWallmarkSize > 0);
+    m_fragment.bullet_material_idx = GMLib.GetMaterialIdx(WEAPON_MATERIAL_NAME);
+    m_fragment.m_flags.set(CCartridge::cfTracer, FALSE);
 
     m_sExplodeParticles = ini->r_string(section, "explode_particles");
 
@@ -292,19 +295,9 @@ void CExplosive::Explode()
     //////////////////////////////
     if (m_iFragsNum > 0)
     {
-        CCartridge cartridge;
-        cartridge.param_s.kDist = 1.f;
-        cartridge.param_s.kHit = 1.f;
-        cartridge.param_s.kImpulse = 1.f;
-        cartridge.param_s.kPierce = 1.f;
-        cartridge.param_s.kAP = 1.f;
-        cartridge.param_s.fWallmarkSize = fWallmarkSize;
-        cartridge.bullet_material_idx = GMLib.GetMaterialIdx(WEAPON_MATERIAL_NAME);
-        cartridge.m_flags.set(CCartridge::cfTracer, FALSE);
-
         const SVolley fragments{
             .position = pos,
-            .cartridge = cartridge,
+            .cartridge = m_fragment,
             .speed = m_fFragmentSpeed,
             .power = m_fFragHit,
             .impulse = m_fFragHitImpulse,
@@ -312,6 +305,7 @@ void CExplosive::Explode()
             .parent_id = Initiator(),
             .weapon_id = cast_game_object()->ID(),
             .hit_type = m_eHitTypeFrag,
+            .shiver = 0.f,
         };
         Level().BulletManager().AddBullets(fragments, u32(m_iFragsNum), [](u32) { return Fvector().random_dir(); });
     }

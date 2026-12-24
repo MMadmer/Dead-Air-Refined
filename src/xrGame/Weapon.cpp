@@ -1638,7 +1638,6 @@ void CWeapon::reinit()
 
 void CWeapon::reload(LPCSTR section)
 {
-    CShootingObject::reload(section);
     CHudItemObject::reload(section);
 
     m_strapped_mode = false;
