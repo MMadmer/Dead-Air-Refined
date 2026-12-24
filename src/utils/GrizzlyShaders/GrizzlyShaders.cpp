@@ -8,6 +8,9 @@
 //       <out>/modules. The shader folders lie over each other, a later one over the earlier.
 //   GrizzlyShaders check <pack folder> <r3 folder>...
 //       Whether a pack was made of these shaders by this compiler: every declared permutation is in it. Compiles nothing.
+//   GrizzlyShaders list <r3 folder>...
+//       A line for every declared permutation: the shader's path and what the compiler is run with, set apart by tabs.
+//       Compiles nothing.
 //
 // A shader that does not compile is named and goes into the index as such: the shaders of the original game hold some that no
 // pass draws with. One set of shaders gives the same pack on every machine.
@@ -15,6 +18,8 @@
 // Exits with 1 on a failure and for a pack that is not of these shaders, with 2 without the arguments it needs.
 
 #include "gvk_shader_options.h"
+
+#include "xrCore/Platform/WideText.h"
 
 #include <algorithm>
 #include <atomic>
@@ -129,6 +134,18 @@ std::vector<Job> Declare(const Tree& tree, Sources& sources, std::map<std::strin
         }
     }
     return jobs;
+}
+
+int List(const std::vector<Job>& jobs, Sources& sources)
+{
+    for (const Job& job : jobs)
+    {
+        std::string line = job.permutation.path;
+        for (const std::wstring& argument : PermutationCommand(job.session, sources, job.permutation))
+            line += '\t' + Platform::Narrow(argument);
+        std::puts(line.c_str());
+    }
+    return 0;
 }
 
 std::string FirstError(const std::string& messages)
@@ -255,9 +272,12 @@ int main(int argc, char** argv)
 #endif
 {
     const fs::path mode = argc > 1 ? argv[1] : argv[0];
-    if (argc < 4 || (mode != "pack" && mode != "check"))
+    const bool list = mode == "list";
+    const int first = list ? 2 : 3; // of the shader folders
+    if (argc <= first || (!list && mode != "pack" && mode != "check"))
     {
-        std::fputs("usage: GrizzlyShaders pack|check <pack folder> <r3 folder>...\n", stderr);
+        std::fputs("usage: GrizzlyShaders pack|check <pack folder> <r3 folder>...\n"
+                   "       GrizzlyShaders list <r3 folder>...\n", stderr);
         return 2;
     }
     try
@@ -268,12 +288,12 @@ int main(int argc, char** argv)
         if (!LoadCompiler(nullptr, reason))
             throw std::runtime_error("the shader compiler did not load: " + reason);
 
-        const std::vector<fs::path> folders(argv + 3, argv + argc);
+        const std::vector<fs::path> folders(argv + first, argv + argc);
         const Tree tree(folders);
         Sources sources([&tree](const std::string& path, std::string& text) { return tree.read(path, text); });
         std::map<std::string, std::string> texts;
         const std::vector<Job> jobs = Declare(tree, sources, texts);
-        return mode == "pack" ? Pack(argv[2], jobs, sources) : Check(argv[2], jobs);
+        return list ? List(jobs, sources) : mode == "pack" ? Pack(argv[2], jobs, sources) : Check(argv[2], jobs);
     }
     catch (const std::exception& e)
     {

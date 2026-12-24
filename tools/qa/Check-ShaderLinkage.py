@@ -39,6 +39,7 @@ compile are reported without failing the run.
 import argparse
 import concurrent.futures
 import ctypes
+import dataclasses
 import hashlib
 import itertools
 import os
@@ -78,14 +79,16 @@ STAGES = ("vs", "hs", "ds", "gs", "ps")
 
 
 class Tree:
-    """The r3 folder as the game sees it: archive layers in order, the loose overlay last."""
+    """The r3 folder as the game sees it: archive layers in order, the loose overlay last. Without an unpacked archive the
+    overlay alone. folders: the ones there are, in that order."""
 
     def __init__(self, unpack, loose):
-        self.files = {}
-        for layer in ARCHIVE_LAYERS:
+        self.files, self.folders = {}, []
+        for layer in ARCHIVE_LAYERS if unpack else ():
             self._add(unpack / layer / "shaders" / "r3", layer)
         # A flat extraction of the archives' merged folder serves as well as the layers.
-        self._add(unpack / "r3", "flat")
+        if unpack:
+            self._add(unpack / "r3", "flat")
         self._add(loose, "loose")
         self._texts = {}
         self._lock = threading.Lock()
@@ -93,6 +96,7 @@ class Tree:
     def _add(self, root, tag):
         if not root.is_dir():
             return
+        self.folders.append(root)
         for path in root.rglob("*"):
             if path.is_file():
                 self.files[path.relative_to(root).as_posix().lower()] = (path, tag)
@@ -102,6 +106,10 @@ class Tree:
 
     def names(self, suffix):
         return sorted(k for k in self.files if k.endswith(suffix))
+
+    def passes(self):
+        """The renderer's own compute passes; the other .hlsl files are parts of them."""
+        return [name for name in self.names(".hlsl") if b"numthreads" in COMMENT.sub(b" ", self.text(name))]
 
     def text(self, name):
         """A file's bytes as the engine hands them to DXC (make_utf8), read once."""
@@ -144,32 +152,41 @@ def normalize(path):
 
 DEFAULT_DXC_DIR = REPO / "Externals" / "dxc" / "bin" / "x64"
 
-# gvk_shader_compile.cpp kArguments, in order. The last one is dropped on the retry of a module that needs a
-# texel pointer to an image of a known format.
-LIBRARY_ARGS = ("-spirv", "-fspv-target-env=vulkan1.3", "-fvk-use-dx-layout", "-fvk-support-nonzero-base-vertex",
-                "-fvk-support-nonzero-base-instance", "-fvk-use-dx-position-w", "-fspv-preserve-bindings",
-                "-fvk-b-shift", "1000", "0", "-fvk-t-shift", "2000", "0", "-fvk-s-shift", "3000", "0",
-                "-fvk-u-shift", "4000", "0", "-Zpr", "-D", "GRIZZLY_SPIRV=1", "-Wno-vk-ignored-features",
-                "-Wno-vk-emulated-features", "-fspv-use-unknown-image-format")
-# gvk_shader_permutation.cpp kEngineArguments and kNativeArguments.
-ENGINE_ARGS = ("-Wno-conversion", "-Wno-for-redefinition", "-Wno-effects-syntax", "-Wno-unknown-pragmas",
-               "-I", ".")
-NATIVE_ARGS = ("-Wno-unknown-pragmas", "-I", ".")
+# The library's own; the last one is dropped on the retry of a module that needs a texel pointer to an image of a known
+# format.
+LIBRARY_ARGS = shader_options.arguments("gvk_shader_compile.cpp", "kArguments")
+ENGINE_ARGS = shader_options.arguments("gvk_shader_permutation.cpp", "kEngineArguments")
+NATIVE_ARGS = shader_options.arguments("gvk_shader_permutation.cpp", "kNativeArguments")
 # A release build's flags (CompileOptimizeMore).
 OPTIMIZE = ("-O3",)
 ENGINE_MODEL_CAP = 0x66
 
 
-def engine_macros(model, wave_lanes):
+def session_macros(model, wave_lanes, native=False):
     """The macros of the session (gvk_shader_permutation.cpp, DefinesOf; the wave path is off with -dxc_plain)."""
     macros = [("GRIZZLY_DXC", "1"), ("GRIZZLY_VULKAN", "1"), ("GRIZZLY_SM", f"{model:X}")]
     if wave_lanes:
         macros.append(("GRIZZLY_WAVE_LANES", str(wave_lanes)))
-    return tuple(macros)
+    return tuple(macros) + ((("SMAP_ARRAY", "1"),) if native else ())
 
 
-def engine_target(stage, model):
-    return f"{stage}_6_{model & 0xF}"
+@dataclasses.dataclass(frozen=True)
+class Request:
+    """What the library is asked to compile (gvk_shader.h, CompileRequest). defines: (name, value) pairs."""
+    source: bytes
+    name: str
+    entry: str
+    target: str
+    hlsl: int
+    defines: tuple
+    extra: tuple
+    optimize: bool = True
+
+    def command(self, library=LIBRARY_ARGS):
+        """What the compiler is run with (gvk_shader_compile.cpp, Command)."""
+        defines = (word for name, value in self.defines for word in ("-D", f"{name}={value}"))
+        return [self.name, "-E", self.entry, "-T", self.target, "-HV", str(self.hlsl), *defines, *library,
+                *(OPTIMIZE if self.optimize else ()), *self.extra]
 
 
 class GUID(ctypes.Structure):
@@ -277,11 +294,11 @@ class IncludeHandler:
 
 
 class Dxc:
-    """dxcompiler.dll with one IDxcCompiler3 / IDxcUtils and the includers per thread, as the shader library
-    keeps them."""
+    """dxcompiler.dll with one IDxcCompiler3 / IDxcUtils and the includer per thread, as the shader library
+    keeps them. library: the arguments of every compile."""
 
-    def __init__(self, tree, dxc_dir=DEFAULT_DXC_DIR):
-        self.dir = pathlib.Path(dxc_dir)
+    def __init__(self, tree, dxc_dir=DEFAULT_DXC_DIR, library=LIBRARY_ARGS):
+        self.dir, self.library = pathlib.Path(dxc_dir), library
         self.dll = ctypes.WinDLL(str(self.dir / "dxcompiler.dll"))
         self.create = self.dll.DxcCreateInstance
         self.create.restype = c_long
@@ -296,35 +313,26 @@ class Dxc:
             self.create(byref(CLSID_DxcUtils), byref(IID_IDxcUtils), byref(u))
             self.create(byref(CLSID_DxcCompiler), byref(IID_IDxcCompiler3), byref(c))
             local.utils, local.compiler = u.value, c.value
-            local.engine = IncludeHandler(self.tree, u.value, False)
-            local.native = IncludeHandler(self.tree, u.value, True)
+            local.include = IncludeHandler(self.tree, u.value)
         return local
 
-    def compile(self, source, name, entry, target, hlsl, defines, extra_args, native=False, optimize=True):
-        """Source bytes -> (SPIR-V words as bytes or None, messages), with gvk_shader_compile.cpp's argument order
-        and its retry without -fspv-use-unknown-image-format."""
+    def compile(self, request):
+        """A Request -> (SPIR-V words as bytes or None, messages), with the library's retry without
+        -fspv-use-unknown-image-format."""
         local = self._thread()
-        handler = local.native if native else local.engine
-        args = list(LIBRARY_ARGS)
-        for attempt in range(2):
-            argv_list = [name, "-E", entry, "-T", target, "-HV", str(hlsl)]
-            for k, v in defines:
-                argv_list += ["-D", f"{k}={v}"]
-            argv_list += args + (list(OPTIMIZE) if optimize else []) + list(extra_args)
-            spirv, messages = self._run(local, source, argv_list, handler)
-            if spirv is not None or attempt or "OpImageTexelPointer" not in messages:
-                return spirv, messages
-            args = args[:-1]
-        return None, messages
+        spirv, messages = self._run(local, request.source, request.command(self.library))
+        if spirv is None and "OpImageTexelPointer" in messages:
+            spirv, messages = self._run(local, request.source, request.command(self.library[:-1]))
+        return spirv, messages
 
     @staticmethod
-    def _run(local, source, argv_list, handler):
+    def _run(local, source, argv_list):
         argv = (c_wchar_p * len(argv_list))(*argv_list)
         buf = DxcBuffer(ctypes.cast(ctypes.c_char_p(source), c_void_p), len(source), DXC_CP_UTF8)
         result = c_void_p()
         hr = vcall(local.compiler, 3, c_long,
                    [POINTER(DxcBuffer), POINTER(c_wchar_p), c_uint, c_void_p, POINTER(GUID), POINTER(c_void_p)],
-                   byref(buf), argv, len(argv_list), ctypes.addressof(handler.obj), byref(IID_IDxcResult),
+                   byref(buf), argv, len(argv_list), ctypes.addressof(local.include.obj), byref(IID_IDxcResult),
                    byref(result))
         if hr < 0 or not result.value:
             return None, f"DXC failed (0x{hr & 0xffffffff:08X})"
@@ -979,22 +987,21 @@ class Builder:
     def __init__(self, dxc, tree, model, wave_lanes, on_spirv=None):
         """on_spirv(digest, bytes) sees every module compiled."""
         self.dxc, self.tree, self.model, self.on_spirv = dxc, tree, model, on_spirv
-        self.macros = engine_macros(model, wave_lanes)
         self.wave_lanes = wave_lanes
         self._tokens = Once()
         self._built = Once()
 
-    def tokens(self, path, native=False):
+    def tokens(self, path):
         """Every identifier of the file and of every file it can include (conditions and comments aside): a define named
         nowhere in them cannot change what the file compiles to."""
-        return self._tokens.get((path, native), lambda: self._closure(path, native))[0]
+        return self._tokens.get(path, lambda: self._closure(path))[0]
 
-    def language(self, path, native=False):
+    def language(self, path):
         """The language the files state (gvk_shader_compile.cpp StatedLanguage): 2021 when the file and every file
         it can include carry "#pragma hlsl 2021", else 2018."""
-        return self._tokens.get((path, native), lambda: self._closure(path, native))[1]
+        return self._tokens.get(path, lambda: self._closure(path))[1]
 
-    def _closure(self, path, native):
+    def _closure(self, path):
         seen, todo, words, language = set(), [path], set(), 2021
         while todo:
             p = todo.pop()
@@ -1020,13 +1027,13 @@ class Builder:
                         break
         return frozenset(w.decode() for w in words), language
 
-    def build(self, stage, name, defines):
-        """One stage as CreateShader compiles it. defines: "NAME=value" strings (the engine's options)."""
-        base = name.split("(")[0]
-        path = f"{base}.{stage}".replace("\\", "/").lower()
+    def engine(self, stage, name, defines):
+        """(path, request) of a stage as CreateShader compiles it, the request None when there is no such file. defines:
+        "NAME=value" strings (the engine's options)."""
+        path = f"{name.split('(')[0]}.{stage}".replace("\\", "/").lower()
         text = self.tree.text(path)
         if text is None:
-            return Built(missing=True)
+            return path, None
         entry = "main"
         if stage == "vs":
             for legacy in (b"main_vs_1_1", b"main_vs_2_0"):
@@ -1038,11 +1045,28 @@ class Builder:
                 if legacy in text:
                     entry = legacy.decode()
                     break
+        return path, Request(text, path.rsplit("/", 1)[-1], entry, f"{stage}_6_{self.model & 0xF}", self.language(path),
+                             pairs_of(defines) + session_macros(self.model, self.wave_lanes), ENGINE_ARGS)
+
+    def native(self, path, defines, target="cs_6_5", entry="main"):
+        """(path, request) of a native pass as da_dxc_compile_native compiles it (the ray tracing passes: no 16-bit
+        types)."""
+        path = normalize(path)
+        text = self.tree.text(path)
+        if text is None:
+            return path, None
+        model = int(target.split("_")[1]) * 16 + int(target.split("_")[2])
+        return path, Request(text, path, entry, target, 2021,
+                             pairs_of(defines) + session_macros(model, self.wave_lanes, native=True), NATIVE_ARGS)
+
+    def build(self, stage, name, defines):
+        """One stage of a pipeline with its interface. A macro no file names tells no two of them apart."""
+        path, request = self.engine(stage, name, defines)
+        if request is None:
+            return Built(missing=True)
         tokens = self.tokens(path)
-        pairs = tuple(tuple(d.split("=", 1)) if "=" in d else (d, "1") for d in defines)
-        seen = tuple(sorted(p for p in pairs if p[0] in tokens))
-        key = (path, entry, stage, seen)
-        return self._built.get(key, lambda: self._compile(path, text, entry, stage, pairs))
+        key = (path, tuple(sorted(d for d in request.defines if d[0] in tokens)))
+        return self._built.get(key, lambda: self._compile(request))
 
     def unique(self):
         return len(self._built.cells)
@@ -1053,10 +1077,8 @@ class Builder:
             self.on_spirv(digest, spirv)
         return digest
 
-    def _compile(self, path, text, entry, stage, pairs):
-        leaf = path.rsplit("/", 1)[-1]
-        spirv, msg = self.dxc.compile(text, leaf, entry, engine_target(stage, self.model),
-                                      self.language(path), pairs + self.macros, ENGINE_ARGS)
+    def _compile(self, request):
+        spirv, msg = self.dxc.compile(request)
         if spirv is None:
             return Built(error=first_error(msg))
         try:
@@ -1065,21 +1087,11 @@ class Builder:
             return Built(error=f"unreadable SPIR-V: {e}")
         return Built(iface=iface, digest=self._digest(spirv))
 
-    def build_native(self, path, defines, target="cs_6_5", entry="main"):
-        """A native pass as da_dxc_compile_native compiles it (the ray tracing passes: no 16-bit types)."""
-        path = normalize(path)
-        text = self.tree.text(path)
-        if text is None:
+    def build_native(self, path, defines):
+        path, request = self.native(path, defines)
+        if request is None:
             return Built(missing=True)
-        model = int(target.split("_")[1]) * 16 + int(target.split("_")[2])
-        macros = [tuple(d.split("=", 1)) if "=" in d else (d, "1") for d in defines]
-        macros += [("GRIZZLY_DXC", "1"), ("GRIZZLY_VULKAN", "1"), ("GRIZZLY_SM", f"{model:X}")]
-        if self.wave_lanes:
-            macros.append(("GRIZZLY_WAVE_LANES", str(self.wave_lanes)))
-        macros.append(("SMAP_ARRAY", "1"))
-        key = ("native", path, entry, target, tuple(macros))
-        return self._built.get(key, lambda: self._finish(
-            self.dxc.compile(text, path, entry, target, 2021, tuple(macros), NATIVE_ARGS, native=True)))
+        return self._built.get(("native", path, request.defines), lambda: self._finish(self.dxc.compile(request)))
 
     def build_loading(self, path):
         """A pixel shader as the loading screen compiles it (gvk_loading.cpp compile): no engine macros, no
@@ -1088,14 +1100,16 @@ class Builder:
         text = self.tree.text(path)
         if text is None:
             return Built(missing=True)
-        key = ("loading", path)
-        return self._built.get(key, lambda: self._finish(
-            self.dxc.compile(text, path.rsplit("/", 1)[-1], "main", "ps_6_0", self.language(path, True), (),
-                             ENGINE_ARGS, native=True, optimize=False)))
+        request = Request(text, path.rsplit("/", 1)[-1], "main", "ps_6_0", self.language(path), (), ENGINE_ARGS, optimize=False)
+        return self._built.get(("loading", path), lambda: self._finish(self.dxc.compile(request)))
 
     def _finish(self, compiled):
         spirv, msg = compiled
         return Built(digest=self._digest(spirv)) if spirv is not None else Built(error=first_error(msg))
+
+
+def pairs_of(defines):
+    return tuple(tuple(d.split("=", 1)) if "=" in d else (d, "1") for d in defines)
 
 
 def undeclared(builder, pipelines):
@@ -1217,7 +1231,7 @@ def session_model(text):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--unpack", type=pathlib.Path, default=find("unpacked"))
+    ap.add_argument("--unpack", type=pathlib.Path, help="instead of the place \"unpacked\" (tools/places.py)")
     ap.add_argument("--loose", type=pathlib.Path, default=DEFAULT_LOOSE)
     ap.add_argument("--filter", default="", help="only pipelines with a stage name containing this")
     ap.add_argument("--perm", default="", help="only this permutation (PERMS names)")
@@ -1231,9 +1245,10 @@ def main():
     ap.add_argument("--plain", action="store_true", help="the -dxc_plain session: no wave path")
     ap.add_argument("--dxc-dir", type=pathlib.Path, default=DEFAULT_DXC_DIR)
     args = ap.parse_args()
-    tree = Tree(args.unpack, args.loose)
+    unpack = args.unpack or find("unpacked")
+    tree = Tree(unpack, args.loose)
     if not tree.files:
-        sys.exit(f"no shader tree under {args.unpack} / {args.loose}")
+        sys.exit(f"no shader tree under {unpack} / {args.loose}")
     pipelines, unresolved = collect(tree)
     selected = [p for p in pipelines.values()
                 if "ps" in p.stages and

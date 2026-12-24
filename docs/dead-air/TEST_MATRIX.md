@@ -73,6 +73,7 @@ game, `game` starts the real game on the hidden desktop.
 | --- | --- | --- | --- | --- | --- |
 | `shaders` | Every shader the renderer can ask for, in every permutation of the presets, compiles. | `python tools/qa/Check-DxcShaders.py --unpack {unpacked}` | Windows, unpacked | full | - |
 | `shader_linkage` | Every combination of stages the renderer builds links: no stage reads what the one before it does not write. | `python tools/qa/Check-ShaderLinkage.py --unpack {unpacked}` | Windows, unpacked | full | - |
+| `shader_commands` | The shader checks compile what the renderer compiles: the same command for every permutation a release brings. | `python tools/qa/Check-ShaderCommands.py` | GrizzlyShaders of Release | quick | with every change |
 | `lamp_air` | The volume of the lamps' light in the air adds what its slices add, and a beam that carries a picture keeps its light. | `python tools/qa/render/lamp_air.py` | Python's numpy | quick | with every change |
 | `radiance_cache` | The world cache of the traced light settles at its mean, follows a change and holds its integers. | `python tools/qa/render/radiance_cache.py` | Python's numpy | quick | with every change |
 | `ray_sequence` | The sample points of the averaging passes do not repeat and spread better than white noise. | `python tools/qa/render/ray_sequence.py` | Python's numpy | quick | with every change |
@@ -214,7 +215,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `script_method_bench` | the times of `script_method` | bench | 1 | - |
 | `seats` | Seats: how a section says one, where a person gets out, and how a gunner turns a mounted weapon and fires it. | unit | 10 | - |
 | `services` | What the services make of the files a release publishes. The files come from outside: whatever they hold, nothing of them reaches a path or a package that the author did not name. | unit | 4 | - |
-| `shaders` | The permutations of the renderer's shaders (gvk_shader_permutation.h, gvk_shader_options.h): what a shader is known by in the caches, the pack a release brings and the list of what goes into it. | unit | 11 | - |
+| `shaders` | The permutations of the renderer's shaders (gvk_shader_permutation.h, gvk_shader_options.h): what a shader is known by in the caches, the pack a release brings and the list of what goes into it. | unit | 12 | - |
 | `solver` | The solver of rigid bodies (src/xrPhysics/Solver, docs/dead-air/ENGINE_ARCHITECTURE.md, section 5), without the game's objects: bodies over a ground of triangles. | unit | 14 | - |
 | `sound` | The sound engine without a device: the meter against known signals, and the scenes of data/sound played twice into a recording. | unit | 15 | - |
 | `sound_bench` | the times of `sound` | bench | 1 | - |
@@ -282,7 +283,7 @@ They run, show and measure; what they say is read by a person.
 | `tools/qa/render/Run-RenderQa.ps1` | Runs the render QA sweep described in PROJECT_RULES.md section 8.1 |
 | `tools/qa/render/gpu_compute.py` | Runs a compute shader of the game on the graphics card without the game |
 | `tools/qa/saves/scop_records.py` | What a save group holds, read the way the base game's reader takes it: the ALife object records of a .scop (id, parent, section, name, and for a placeholder its custom data, flags and shapes) and the chunk types of a .scov |
-| `tools/qa/shader_options.py` | The macros of the renderer's shaders and the permutations a release brings compiled, read from the one list of them (src/Layers/Vulkan/Shader/gvk_shader_options.inl): what the shader checks compile is what the renderer and the release's pack are made of |
+| `tools/qa/shader_options.py` | What the renderer's shaders are compiled with, read from its own sources (src/Layers/Vulkan/Shader): the macros and the quality presets of gvk_shader_options.inl, the arguments of the compiler |
 | `tools/qa/sound/Run-SoundQa.ps1` | Loose particle effects with their action lists, the streamer mode and the radio's music of modules, in the real game (MODDING.md "Loose particle overrides", "Streamer mode", "Screens and music") |
 | `tools/qa/sound/make_test_sounds.py` | The test signals of the sound engine's offline check (docs/dead-air/SOUND.md), written to src/tests/data/sound |
 | `tools/qa/sound/pe_actions.py` | The action lists loose .pe files carry in [actions], summed the way the game's load summary sums them |

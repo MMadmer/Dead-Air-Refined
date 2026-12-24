@@ -168,8 +168,10 @@ byte and every header field changed with a valid checksum is refused.
 settings with their values, the console's switches, what a pass adds to files of its own, what a native pass is
 compiled with, the properties of the graphics card, and the quality presets. The renderer takes its macros from it
 (`AddConstants`, `AddOption`, `AddNumber`), so a value the list does not hold cannot be compiled by a setting;
-`GrizzlyShaders` compiles the pack by it, and `tools/qa/shader_options.py` reads it for `Check-DxcShaders.py` and
-`Check-ShaderLinkage.py`. A macro a blender adds (`addShaderOption`) or a native pass defines gets its line there: the
+`GrizzlyShaders` compiles the pack by it, and `tools/qa/shader_options.py` reads it, with the arguments of the compiler,
+for `Check-DxcShaders.py` and `Check-ShaderLinkage.py`, which compile without a build. What those two make of it is held to
+the library: `GrizzlyShaders list` prints the compiler's command for every permutation (`PermutationCommand`), and
+`Check-ShaderCommands.py` fails on one the scripts would run otherwise. A macro a blender adds (`addShaderOption`) or a native pass defines gets its line there: the
 linkage check fails on a pass whose shader reads a macro the list does not give it.
 
 **What a release brings** (`DeclaredPermutations`): of an engine shader every quality preset, each of them with every

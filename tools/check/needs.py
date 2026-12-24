@@ -124,6 +124,7 @@ NEEDS = {
     "delta": Need("GrizzlyDelta", exe("GrizzlyDelta"), "GrizzlyDelta", made_of=SOURCES),
     "delta_release": Need("GrizzlyDelta of Release", exe("GrizzlyDelta"), "GrizzlyDelta", "Release", SOURCES),
     "pack": Need("GrizzlyPack of Release", exe("GrizzlyPack"), "GrizzlyPack", "Release", SOURCES),
+    "shader_tool": Need("GrizzlyShaders of Release", exe("GrizzlyShaders"), "GrizzlyShaders", "Release", SOURCES),
     "release": Need("the game of Release", exe("xrEngine"), "xr_3da", "Release", SOURCES),
     "asan": Need("the tests under AddressSanitizer", "build/asan/bin/Dev/GrizzlyTests.exe", "GrizzlyTests,GrizzlyFuzz,GrizzlyFuzzGame",
                  "Dev", SOURCES, "windows-x64-asan"),
