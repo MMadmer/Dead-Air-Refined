@@ -3940,7 +3940,6 @@ void CCC_RegisterCommands()
     psHUD_Flags.set(HUD_DRAW_INFO, true);
     psHUD_Flags.set(HUD_CROSSHAIR_ITEM, false);
     psHUD_Flags.set(HUD_CROSSHAIR_WEAPON, true);
-    psHUD_Flags.set(HUD_CROSSHAIR_NEAREST, true);
 
     CMD3(CCC_Mask, "hud_crosshair", &psHUD_Flags, HUD_CROSSHAIR);
     CMD3(CCC_Mask, "hud_crosshair_dist", &psHUD_Flags, HUD_CROSSHAIR_DIST);
@@ -3949,7 +3948,7 @@ void CCC_RegisterCommands()
     CMD3(CCC_Mask, "hud_left_handed", &psHUD_Flags, HUD_LEFT_HANDED);
     CMD3(CCC_Mask, "hud_crosshair_item", &psHUD_Flags, HUD_CROSSHAIR_ITEM);
     CMD3(CCC_Mask, "hud_crosshair_weapon", &psHUD_Flags, HUD_CROSSHAIR_WEAPON);
-    CMD3(CCC_Mask, "hud_crosshair_nearest", &psHUD_Flags, HUD_CROSSHAIR_NEAREST);
+    CMD1(CCC_Retired, "hud_crosshair_nearest");
     CMD3(CCC_Mask, "hud_crosshair_dot", &psHUD_Flags, HUD_CROSSHAIR_DOT);
 
     CMD4(CCC_Float, "hud_fov", &psHUD_FOV_def, 0.1f, 1.0f);

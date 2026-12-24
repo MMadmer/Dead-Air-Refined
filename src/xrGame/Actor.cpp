@@ -695,7 +695,7 @@ void CActor::Die(IGameObject* who)
     start_tutorial("game_over");
 
     m_command = {};
-    MoveSense sense = SenseMovement(0);
+    MoveSense sense = SenseMovement();
     sense.alive = false;
     AnswerMovement(m_movement.Follow(sense));
 

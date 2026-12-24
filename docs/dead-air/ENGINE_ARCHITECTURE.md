@@ -333,7 +333,7 @@ bits of the movement, in a seat a `ControlIntent`. A seat hears of no key and no
 
 **The player moves in one mode at a time** (`src/xrGame/player/PlayerMovement.h`): on the ground, in the air, on a ladder,
 in a landing roll, over a ledge, in a seat, through walls, dead. One table says what leads from which mode to which, and
-the first line that holds is taken. What lies over a mode - a jump, a landing, a crouch, a lean, a sprint, water, the
+the first line that holds is taken; no mode is without a way out, death too, for a script may take it back. What lies over a mode - a jump, a landing, a crouch, a lean, a sprint, water, the
 slow-down of a hit - is a value of its own. `CActor` gathers what the body and the things around it say (`MoveSense`),
 `Plan` answers which way to go, at what gait, and whether to jump, the physics step is taken, and `Settle` is told how it
 went; what else has to happen (a camera, the hands, a callback) comes back as news and is done in one place,

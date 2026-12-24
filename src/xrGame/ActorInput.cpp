@@ -384,7 +384,7 @@ void CActor::ForgetMovement()
 void CActor::EndMovement()
 {
     ForgetMovement();
-    AnswerMovement(m_movement.Follow(SenseMovement(0)));
+    AnswerMovement(m_movement.Follow(SenseMovement()));
     g_player_hud->OnMovementChanged(static_cast<EMoveCommand>(0));
 }
 

@@ -161,7 +161,6 @@ public:
     Fvector vExternalImpulse; // what steers the body this frame
     Fvector vExternalForce;   // what pushes it, over the frame's length
     bool bExernalImpulse;
-    BOOL bSleep;
     bool bNonInteractiveMode;
     BOOL gcontact_Was; // Приземление
     float gcontact_Power; // Насколько сильно ударились
@@ -224,6 +223,9 @@ public:
     EEnvironment OldEnvironment() { return eOldEnvironment; }
     // Metres of water over the feet, 0 when dry or when the level carries no baked field.
     float WaterDepth() const { return m_water_depth; }
+    // Of the column of water the body stands in, for whoever asks about the same one: a question where the last one was
+    // casts no ray.
+    env::WaterProbe& WaterProbe() { return m_water_probe; }
     const Fbox& Box() { return aabb; }
     u32 BoxID() const { return m_dwCurBox; }
     const Fbox* Boxes() { return boxes; }

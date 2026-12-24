@@ -103,6 +103,9 @@ void take(State& body, Needs& needs, const SMedicineInfluenceValues& what, const
 void take_slowly(Needs& needs, const SMedicineInfluenceValues& what)
 {
     SMedicineInfluenceValues& taken = needs.taken;
+    // Of a medicine that is over a save may hold anything, and no number times nothing makes a NaN of it a zero.
+    if (!taken.InProcess())
+        taken = {};
     const float left = taken.InProcess() ? taken.fTimeCurrent / taken.fTimeTotal : 0.f;
     const auto add = [&](float SMedicineInfluenceValues::* const part) { taken.*part = taken.*part * left + what.*part; };
     add(&SMedicineInfluenceValues::fHealth);

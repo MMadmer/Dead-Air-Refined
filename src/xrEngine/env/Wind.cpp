@@ -138,6 +138,12 @@ Fvector WindFrame::BreezeAt(const Fvector& pos, float height_above_ground) const
     return v;
 }
 
+float WindFrame::StrongestBreeze(float height_above_ground) const
+{
+    return SpeedMs() * da_wind_field_amp(1.f) * da_wind_profile(height_above_ground, roughness) +
+        surge.magnitude() * DA_WS_SPEED;
+}
+
 Fvector WindFrame::StirAt(const Fvector& pos, float sky) const { return sources.PushAt(pos, sky).mul(DA_WS_SPEED); }
 
 Fvector WindFrame::At(const Fvector& pos, float height_above_ground) const

@@ -29,6 +29,7 @@ constexpr u32 loose_modes = in_mode(MoveMode::Ground) | in_mode(MoveMode::Air);
 // The first line that holds is taken.
 constexpr MoveTransition move_transitions[]{
     {living_modes, MoveMode::Dead, [](const MoveFacts& facts) { return !facts.sense.alive; }},
+    {in_mode(MoveMode::Dead), MoveMode::Ground, [](const MoveFacts& facts) { return facts.sense.alive; }},
     {outside_modes, MoveMode::Seat, [](const MoveFacts& facts) { return facts.sense.seated; }},
     {in_mode(MoveMode::Seat), MoveMode::Ground, [](const MoveFacts& facts) { return !facts.sense.seated; }},
 
