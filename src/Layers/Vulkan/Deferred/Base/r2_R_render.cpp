@@ -175,6 +175,7 @@ void CRender::RenderMenu()
     // Main Render
     {
         Target->u_setrt(RCache, menu_image, nullptr, nullptr, Target->rt_Base_Depth); // LDR RT
+        RCache.ClearRT(menu_image, {});
         g_pGamePersistent->OnRenderPPUI_main(); // PP-UI
         UIRenderImpl.Flush();
     }

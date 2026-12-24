@@ -34,7 +34,6 @@ layer src/Layers/Vulkan/Backend/ResourceManager_Scripting.cpp src/Layers/Vulkan/
 layer src/Layers/Vulkan/Backend/ResourceManager_Scripting.cpp src/Layers/Vulkan/Render/ResourceManager.h
 layer src/Layers/Vulkan/Backend/ResourceManager_Scripting.cpp src/Layers/Vulkan/Render/ResourceManager_ScriptGuard.h
 layer src/Layers/Vulkan/Backend/ResourceManager_Scripting.cpp src/Layers/Vulkan/Render/tss.h
-layer src/Layers/Vulkan/Backend/SH_RT.cpp src/Layers/Vulkan/Render/ResourceManager.h
 layer src/Layers/Vulkan/Backend/SH_Texture.cpp src/Layers/Vulkan/Deferred/da_texload.h
 layer src/Layers/Vulkan/Backend/SH_Texture.cpp src/Layers/Vulkan/Render/ResourceManager.h
 layer src/Layers/Vulkan/Backend/SH_Texture.cpp src/Layers/Vulkan/Render/da_texture_stream.h

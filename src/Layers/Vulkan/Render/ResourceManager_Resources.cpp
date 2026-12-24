@@ -114,7 +114,8 @@ void CResourceManager::_DeleteConstantTable(const R_constant_table* C)
     Msg("! ERROR: Failed to find compiled constant-table");
 }
 
-CRT* CResourceManager::_CreateRT(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num /*=1*/, Flags32 flags /*= {}*/)
+CRT* CResourceManager::_CreateRT(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num /*=1*/,
+    Flags32 flags /*= {}*/, const TargetPlace& place /*= {}*/)
 {
     R_ASSERT(Name && Name[0] && w && h);
 
@@ -129,7 +130,7 @@ CRT* CResourceManager::_CreateRT(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f,
         RT->dwFlags |= xr_resource_flagged::RF_REGISTERED;
         m_rtargets.emplace(RT->set_name(Name), RT);
         if (Device.b_is_Ready)
-            RT->create(Name, w, h, f, slices_num, flags);
+            RT->create(Name, w, h, f, slices_num, flags, place);
         return RT;
     }
 }

@@ -10,6 +10,8 @@ void CRenderTarget::phase_scene_prepare()
     // da_sky_velocity.ps tells the sky by position z == 0: the clear is what makes it so where nothing is drawn.
     u_setrt(RCache, rt_Position, nullptr, nullptr, rt_Render_Depth);
     RCache.ClearRT(rt_Position, {});
+    // The colour lies in shared memory (FrameTargets.h): without the clear it begins with another target's bits.
+    RCache.ClearRT(rt_Color, {});
     RCache.ClearZB(rt_Render_Depth, 1.0f, 0);
 
     // The scene's viewport: nothing between here and the first pass that sets one would give the

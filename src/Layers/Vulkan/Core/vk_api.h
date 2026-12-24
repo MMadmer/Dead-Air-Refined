@@ -377,10 +377,28 @@ bool StartStreamedEvacuation(gvk::Device* device, UINT64 block, const UINT64* si
 // The block a resource's memory lies in (0: memory of its own, or none).
 UINT64 ResourceBlock(gvk::Resource* resource);
 // Writes into the log what holds the video memory: the budget, the process's use, the allocator's blocks and every
-// resource with memory of its own by kind, by folder or name and the largest ones.
+// resource with memory of its own by kind, by folder or name and the largest ones; the memory targets share by turns.
 void LogMemoryCensus(gvk::Device* device);
-// The video memory a resource holds (0 for none, or for memory of a block it shares with nothing).
+// The video memory a resource lies in (0 for none), its share of a TransientHeap too.
 UINT64 ResourceBytes(gvk::Resource* resource);
+
+// Memory that textures share by turns: the targets of a frame, each needed by a few passes only. Which texture lies where
+// is the caller's plan: two that hold their contents at the same time never lie over one another. A texture takes its
+// memory by being used while it does not hold it - in the order of the commands, wherever they are recorded - and begins
+// undefined: its first use is a clear or a write of every pixel that is read later. From then to the first use of another
+// one over it, it is a texture like any other; before and after that a shader reads zeros from it. A texture read after
+// it lost its memory in the same frame is named in the log once.
+class TransientHeap;
+struct TransientNeeds
+{
+    UINT64 size = 0, alignment = 1;
+    UINT typeBits = 0;  // the kinds of memory it can lie in: textures of one heap have a kind in common
+    bool alone = false; // it takes no memory but its own
+};
+bool QueryTransientNeeds(gvk::Device* device, const gvk::Texture2DDesc& desc, TransientNeeds& needs);
+TransientHeap* CreateTransientHeap(gvk::Device* device, UINT64 size, UINT typeBits);
+void ReleaseTransientHeap(TransientHeap* heap); // the memory stays until its last texture is gone and the card is done
+gvk::Result CreateTransientTexture(TransientHeap* heap, UINT64 offset, const gvk::Texture2DDesc& desc, gvk::Texture2D** texture);
 // The figures of all heaps kept for a crash report: NoteVideoMemory reads them (at most once a second; the swap chain's
 // present calls it), NotedVideoMemory hands the last ones over - local budget and usage, non-local budget and usage -
 // with no lock and no Vulkan call, false before the first reading or for another adapter's ids (0: any).
@@ -604,6 +622,12 @@ using impl::StreamedAllocations;
 using impl::StreamedAllocationsMode;
 using impl::StreamedEvacuation;
 using impl::StreamedEvacuationCandidate;
+using impl::TransientHeap;
+using impl::TransientNeeds;
+using impl::QueryTransientNeeds;
+using impl::CreateTransientHeap;
+using impl::ReleaseTransientHeap;
+using impl::CreateTransientTexture;
 using impl::StartStreamedEvacuation;
 using impl::ResourceBlock;
 using impl::LogMemoryCensus;

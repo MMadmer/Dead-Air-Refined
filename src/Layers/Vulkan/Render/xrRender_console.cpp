@@ -26,6 +26,7 @@
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_autolod.h"
+#include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/MotionSets.h"
 #include "xrAssets/Cooked.h"
 
@@ -1077,6 +1078,8 @@ static void da_vram_census(pcstr)
 {
     if (HW.pDevice)
         gvk::LogMemoryCensus(HW.pDevice);
+    if (RImplementation.Target)
+        RImplementation.Target->frame_memory->report();
     if (RImplementation.Resources)
         RImplementation.Resources->LogTextureUse();
 }

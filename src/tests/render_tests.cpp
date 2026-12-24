@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 // The arithmetic of the renderer without a device: skinning, the rooms a thing is in, leaves by distance, the record of a draw,
-// the places in a buffer, the order of a mesh's triangles and the sight of a lamp.
+// the places in a buffer, the order of a mesh's triangles, the sight of a lamp and the places of a frame's targets in memory.
 
 #include "xrCore/xrCore.h"
 #include "xrCore/BoneSet.h"
@@ -15,6 +15,7 @@
 #include "Layers/Vulkan/Core/memory_ranges.h"
 #include "Layers/Vulkan/Core/state_words.h"
 #include "Layers/Vulkan/Render/DrawRecord.h"
+#include "Layers/Vulkan/Render/FrameTargets.h"
 #include "Layers/Vulkan/Render/LampSight.h"
 #include "Layers/Vulkan/Render/LeafGroup.h"
 #include "Layers/Vulkan/Render/RangeList.h"
@@ -1249,4 +1250,103 @@ TEST(render, a_cache_of_vertices_forgets_the_oldest)
     CHECK(vertex_cache_misses({}, 24) == 0);
     xr_vector<u16> nothing;
     CHECK(vertex_cache_order(nothing, 2, 24) == xr_vector<u32>({0, 1}));
+}
+
+namespace frame_memory_tests
+{
+using namespace xray::render;
+
+constexpr u64 page = 64 * 1024;
+constexpr u64 largest_heap = 256ull << 20;
+
+u64 bytes_of(const FrameShape& shape)
+{
+    u64 texel = 8;
+    switch (shape.format)
+    {
+    case gvk::FMT_L8: texel = 1; break;
+    case gvk::FMT_R16F: texel = 2; break;
+    case gvk::FMT_A8R8G8B8:
+    case gvk::FMT_G16R16F:
+    case gvk::FMT_R32F: texel = 4; break;
+    default: break;
+    }
+    return (shape.width * shape.height * texel + page - 1) / page * page;
+}
+} // namespace frame_memory_tests
+
+TEST(render, targets_needed_together_share_no_memory)
+{
+    using namespace frame_memory_tests;
+    constexpr u32 whole_frame = (1u << u32(FramePass::Count)) - 1;
+    const FrameSetup sizes[]{ { 0, 1707, 960, 2560, 1440 }, { 0, 3840, 2160, 3840, 2160 }, { 0, 64, 64, 64, 64 } };
+    for (FrameSetup setup : sizes)
+    {
+        for (setup.options = 0; setup.options < FrameRtGi * 2; ++setup.options)
+        {
+            FrameNeeds needs[frame_target_count]{};
+            u32 lives[frame_target_count]{};
+            u64 apart = 0, together = 0, single = 0;
+            for (u32 i = 0; i < frame_target_count; ++i)
+            {
+                const FrameTarget target{ u8(i) };
+                FrameShape shape;
+                const bool there = frame_target_shape(target, setup, shape);
+                lives[i] = frame_target_life(target, setup.options);
+                CHECK(there == (lives[i] != 0), "%s, options %x", frame_target_name(target), setup.options);
+                CHECK(lives[i] != whole_frame, "%s, options %x: read before it is made", frame_target_name(target), setup.options);
+                if (!there)
+                    continue;
+                CHECK(shape.width && shape.height && shape.format != gvk::FMT_UNKNOWN, "%s", frame_target_name(target));
+                needs[i] = { bytes_of(shape), page, 3 };
+                apart += needs[i].size;
+                single = std::max(single, needs[i].size);
+            }
+
+            const FramePlan plan = plan_frame_memory(setup.options, needs);
+            for (const FramePlan::Heap& heap : plan.heaps)
+            {
+                together += heap.size;
+                CHECK(heap.size <= std::max(largest_heap, single), "options %x: a heap of %llu", setup.options, heap.size);
+            }
+            CHECK(together * 2 < apart, "options %x, %ux%u: %llu of %llu", setup.options, setup.width, setup.height, together, apart);
+            for (u32 i = 0; i < frame_target_count; ++i)
+            {
+                const FramePlace& a = plan.places[i];
+                CHECK((a.heap == FramePlace::own) == !needs[i].size, "%s", frame_target_name(FrameTarget(i)));
+                if (a.heap == FramePlace::own)
+                    continue;
+                CHECK(a.offset % page == 0 && a.offset + needs[i].size <= plan.heaps[a.heap].size, "%s", frame_target_name(FrameTarget(i)));
+                for (u32 k = 0; k < i; ++k)
+                {
+                    const FramePlace& b = plan.places[k];
+                    if (a.heap != b.heap || !(lives[i] & lives[k]))
+                        continue;
+                    CHECK(a.offset + needs[i].size <= b.offset || b.offset + needs[k].size <= a.offset, "options %x: %s and %s",
+                        setup.options, frame_target_name(FrameTarget(i)), frame_target_name(FrameTarget(k)));
+                }
+            }
+        }
+    }
+}
+
+TEST(render, a_target_lies_where_the_device_lets_it)
+{
+    using namespace frame_memory_tests;
+    FrameNeeds needs[frame_target_count]{};
+    needs[u32(FrameTarget::Color)] = { 10 * page, page, 1 };
+    needs[u32(FrameTarget::SmaaEdges)] = { 6 * page, page, 2 };
+    needs[u32(FrameTarget::SmaaBlend)] = { 3 * page + 1, page, 6 };
+    needs[u32(FrameTarget::SunShaftsMask)] = { page, 4 * page, 4 };
+    needs[u32(FrameTarget::Generic0)] = { 8 * page, page, 7, true };
+    const FramePlan plan = plan_frame_memory(0, needs);
+    const auto place = [&](FrameTarget target) { return plan.places[u32(target)]; };
+    CHECK(plan.heaps.size() == 3, "%zu heaps", plan.heaps.size());
+    CHECK(place(FrameTarget::Color).heap != place(FrameTarget::SmaaEdges).heap, "no memory suits both");
+    CHECK(place(FrameTarget::SmaaBlend).heap == place(FrameTarget::SmaaEdges).heap, "both are needed at once, one memory suits them");
+    CHECK(place(FrameTarget::SmaaBlend).offset == 6 * page, "%llu", place(FrameTarget::SmaaBlend).offset);
+    CHECK(plan.heaps[place(FrameTarget::SmaaEdges).heap].memory_types == 2, "the memory both can lie in");
+    CHECK(place(FrameTarget::SunShaftsMask).heap != place(FrameTarget::SmaaBlend).heap, "the heap is of the other's memory now");
+    CHECK(place(FrameTarget::Generic0).heap == FramePlace::own, "it asks for memory of its own");
+    CHECK(place(FrameTarget::Bloom0).heap == FramePlace::own, "nothing is known of it");
 }

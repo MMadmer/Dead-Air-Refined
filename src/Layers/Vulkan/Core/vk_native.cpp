@@ -352,24 +352,44 @@ void LogMemoryCensus(gvk::Device* device)
         std::string name;
         u64 size;
         u32 width, height, depth, mips, layers, samples, format, bind;
-        bool buffer;
+        bool buffer, shares;
+    };
+    struct Shared
+    {
+        u64 size = 0, together = 0;
+        u32 images = 0;
     };
     std::vector<Row> rows;
+    std::vector<Shared> shared;
     {
         std::lock_guard lock(d->censusLock);
         rows.reserve(d->census.size());
         for (const Resource* r : d->census)
         {
             rows.push_back({*r->censusName ? std::string(r->censusName) : CreatorOf(r->creator), r->memory.size, r->width, r->height, r->depth, r->mipLevels, r->arraySize,
-                r->samples, u32(r->format), r->bindFlags, r->IsBuffer()});
+                r->samples, u32(r->format), r->bindFlags, r->IsBuffer(), r->heap != nullptr});
+        }
+        for (TransientHeap* heap : d->transientHeaps)
+        {
+            Shared& s = shared.emplace_back();
+            heap->Census(s.size, s.images, s.together);
         }
     }
     constexpr double kMB = 1048576.0;
     constexpr UINT kTargetBinds = gvk::BIND_RENDER_TARGET | gvk::BIND_DEPTH_STENCIL | gvk::BIND_UNORDERED_ACCESS;
     u64 sums[3]{}, counts[3]{}, total = 0;
+    // The targets that take turns count once, by the memory they share.
+    for (const Shared& s : shared)
+    {
+        total += s.size;
+        sums[1] += s.size;
+        counts[1] += s.images;
+    }
     std::unordered_map<std::string, u64> folders, buffers;
     for (const Row& row : rows)
     {
+        if (row.shares)
+            continue;
         total += row.size;
         const u32 kind = row.buffer ? 2 : (row.bind & kTargetBinds) ? 1 : 0;
         sums[kind] += row.size;
@@ -421,6 +441,8 @@ void LogMemoryCensus(gvk::Device* device)
     }
     Log("* [vram] textures %.0f MB (%u), targets and storage images %.0f MB (%u), buffers %.0f MB (%u)", sums[0] / kMB,
         u32(counts[0]), sums[1] / kMB, u32(counts[1]), sums[2] / kMB, u32(counts[2]));
+    for (const Shared& s : shared)
+        Log("* [vram] %u targets share %.1f MB by turns: %.1f MB each on its own", s.images, s.size / kMB, s.together / kMB);
     const auto top = [&](const char* title, const std::unordered_map<std::string, u64>& groups, size_t n) {
         std::vector<std::pair<std::string, u64>> sorted(groups.begin(), groups.end());
         std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
@@ -441,9 +463,9 @@ void LogMemoryCensus(gvk::Device* device)
     {
         if (row.buffer || !(row.bind & kTargetBinds) || listed++ >= 60)
             continue;
-        Log("* [vram] target %s: %ux%ux%u, format %u, %u mips, %u layers, %u samples, %.1f MB",
+        Log("* [vram] target %s: %ux%ux%u, format %u, %u mips, %u layers, %u samples, %.1f MB%s",
             row.name.empty() ? "(unnamed)" : row.name.c_str(), row.width, row.height, row.depth, row.format, row.mips,
-            row.layers, row.samples, row.size / kMB);
+            row.layers, row.samples, row.size / kMB, row.shares ? " of shared memory" : "");
     }
     listed = 0;
     for (const Row& row : rows)

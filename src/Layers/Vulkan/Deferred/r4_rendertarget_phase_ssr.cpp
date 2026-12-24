@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 
+#include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/blenders/blender_da_ssr.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
@@ -19,10 +20,11 @@ namespace xray::render
 {
 struct DaSsr
 {
-    ref_rt scene, raw, dist, hist[2], result;
+    ref_rt raw, dist, result; // a frame's
+    ref_rt scene, hist[2]; // kept for the next one
     ref_shader shader;
-    u32 w = 0, h = 0; // the render size the targets were made for
-    bool ok = false; // they all were
+    u32 w = 0, h = 0; // the render size the kept ones were made for
+    bool ok = false; // all targets were made
     u32 scene_frame = 0; // the frame combine_1 last wrote the linear colour on
     Fmatrix scene_viewproj{}; // that frame's view-projection, unjittered
     u32 hist_frame = 0; // the frame the temporal pass last wrote a history on
@@ -43,20 +45,13 @@ constexpr u32 kLooks[2] = {40u, 64u};
 bool allocate(DaSsr& s)
 {
     s.scene = nullptr;
-    s.raw = nullptr;
-    s.dist = nullptr;
     s.hist[0] = nullptr;
     s.hist[1] = nullptr;
-    s.result = nullptr;
     s.w = Device.dwRenderWidth;
     s.h = Device.dwRenderHeight;
-    const u32 hw = (s.w + 1) / 2, hh = (s.h + 1) / 2;
     s.scene.create(da_ssr_scene_rt, s.w, s.h, gvk::FMT_A16B16G16R16F, 1);
-    s.raw.create(da_ssr_raw_rt, hw, hh, gvk::FMT_A16B16G16R16F, 1);
-    s.dist.create(da_ssr_dist_rt, hw, hh, gvk::FMT_R16F, 1);
     for (u32 i = 0; i < 2; ++i)
         s.hist[i].create(da_ssr_hist_rt[i], s.w, s.h, gvk::FMT_A16B16G16R16F, 1);
-    s.result.create(da_ssr_rt, s.w, s.h, gvk::FMT_A16B16G16R16F, 1);
     s.scene_frame = s.hist_frame = s.ran = 0;
     s.ok = s.scene->pRT && s.raw->pRT && s.dist->pRT && s.hist[0]->pRT && s.hist[1]->pRT && s.result->pRT;
     if (!s.ok)
@@ -64,21 +59,19 @@ bool allocate(DaSsr& s)
     return s.ok;
 }
 
-// The targets go while the traced reflections answer instead (some 130 MB at 1440p); the next frame without them makes
-// them again, and the frame after it reflects.
+// The kept targets go while the traced reflections answer instead (some 90 MB at 1440p); the next frame without them
+// makes them again, and the frame after it reflects.
 void release(DaSsr& s)
 {
     s.scene = nullptr;
-    s.raw = nullptr;
-    s.dist = nullptr;
     s.hist[0] = nullptr;
     s.hist[1] = nullptr;
-    s.result = nullptr;
     s.ok = false;
     s.scene_frame = s.hist_frame = s.ran = 0;
 }
 
-// The targets exist for this render size (made on first use: a preset without the reflections spends no memory).
+// The targets exist for this render size (the kept ones made on first use: a preset without the reflections spends no
+// memory on them).
 bool ready(DaSsr& s)
 {
     if (s.scene && s.w == Device.dwRenderWidth && s.h == Device.dwRenderHeight)
@@ -93,6 +86,9 @@ void CRenderTarget::ssr_create()
 {
     ssr_destroy();
     m_ssr = xr_new<DaSsr>();
+    m_ssr->raw.create(*frame_memory, FrameTarget::SsrRaw);
+    m_ssr->dist.create(*frame_memory, FrameTarget::SsrDistance);
+    m_ssr->result.create(*frame_memory, FrameTarget::Ssr);
     CBlender_da_ssr blender;
     m_ssr->shader.create(&blender, "r2" DELIMITER "da_ssr");
 }

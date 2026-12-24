@@ -23,6 +23,7 @@ target_sources(xrVulkanCore PRIVATE
     vk_prewarm.cpp
     vk_device.cpp
     vk_objects.cpp
+    vk_transient.cpp
     vk_context_state.cpp
     vk_context_ops.cpp
     vk_stream.h
