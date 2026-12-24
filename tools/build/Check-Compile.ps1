@@ -18,8 +18,17 @@ param(
     [string[]]$Remove = @(),
     [ValidateSet("Release", "Debug", "Dev")][string]$Configuration = "Dev",
     [int]$MaxUsers = 60,
-    [int]$Jobs = 3
+    [int]$Jobs = 3,
+    [switch]$Final
 )
+
+# While many trees are worked on at once, compilers wait for the end of a lane's work (goes away with the lanes).
+if (-not $Final -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot "..\..\..\checks.closed"))) {
+    Write-Output "NOT CHECKED, and that is right: the author wants compilers only when all the work is written. Do not wait for one and do not look for another way to compile."
+    Write-Output "Write the whole of your step, reread the difference as a stranger (every changed interface: git grep its users), commit, report it as 'not compiled'."
+    Write-Output "Only who settles the reviewers' findings, at the very end of a lane, checks: once, with -Changed -Final, after everything is written."
+    exit 0
+}
 
 $ErrorActionPreference = "Stop"
 # The compiler names what it includes in the console's code page, and ninja knows those notes by their bytes: a tree is configured and
