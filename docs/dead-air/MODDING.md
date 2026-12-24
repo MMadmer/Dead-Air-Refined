@@ -1282,13 +1282,14 @@ on_signal = arrived | walker@post
 | `path_goal` | He drives to the first point of this path, as `drive_to_point` does; a second point says which way he looks there. |
 | `follow`, `gap` | He drives after the object of this story id, or after the player (`actor`), so many metres behind (12). `follow_id` names it by its object id. |
 | `speed` | Kilometres an hour at most; 0, the default, is as fast as the vehicle goes. |
-| `crew` | He sets off when so many sit in the vehicle, himself among them. |
+| `crew` | He sets off when so many sit in the vehicle, himself among them. Once he has, he drives on with whoever is left, after a load too. |
 | `leave` | `true`: he gets out where the way ends, and stands beside the vehicle. |
 | `def_state_moving`, `def_state_standing` | How he walks to the vehicle (`patrol`; `rush` to run) and how he waits (`guard`). |
 
 A driver without `path_drive`, `path_goal` and `follow` sits at the wheel and holds the brake. The signals of the scheme, for
-`on_signal`, are `seated` (he is in his seat), `arrived` (the way has ended; who is driven by an NPC of this scheme hears it
-with him), `no_vehicle` (for five seconds there has been no vehicle, no free seat or no way to one) and `no_way` (for five
+`on_signal`, are `seated` (he is in the vehicle the section names, in such a seat as it says), `arrived` (the way has ended;
+who sits in the vehicle by this scheme then hears it with the driver), `no_vehicle` (for five seconds there has been no
+vehicle, no free seat of that kind or no way to one, from a wrong seat of the same vehicle too) and `no_way` (for five
 seconds the vehicle could not go on). After either of the last two he goes on trying until his logic turns to something else.
 
 When the logic turns to another scheme, a driver stops the vehicle first and everybody gets out once it stands; who is
