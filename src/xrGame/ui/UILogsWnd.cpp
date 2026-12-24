@@ -184,17 +184,15 @@ void CUILogsWnd::ReLoadNews()
     ALife::_TIME_ID end_period = GetShiftPeriod(m_selected_period, 1);
 
     VERIFY(m_filter_news && m_filter_talk);
-    GAME_NEWS_VECTOR& news_vector = Actor()->game_news_registry->registry().objects();
+    const NewsLog& log = Actor()->game_news_registry->registry().objects();
 
     bool filter_news = m_filter_news->GetCheck();
     bool filter_talk = m_filter_talk->GetCheck();
 
-    GAME_NEWS_VECTOR::iterator ib = news_vector.begin();
-    GAME_NEWS_VECTOR::iterator ie = news_vector.end();
-    for (u32 idx = 0; ib != ie; ++ib, ++idx)
+    for (u32 number = log.First(); number != log.End(); ++number)
     {
         bool add = false;
-        GAME_NEWS_DATA& gn = (*ib);
+        const GAME_NEWS_DATA& gn = *log.Find(number);
         if (gn.m_type == GAME_NEWS_DATA::eNews && filter_news)
         {
             add = true;
@@ -210,7 +208,7 @@ void CUILogsWnd::ReLoadNews()
 
         if (add)
         {
-            m_news_in_queue.push_back(idx);
+            m_news_in_queue.push_back(number);
             //			++currentNews;
         }
     }
@@ -233,12 +231,11 @@ void CUILogsWnd::PerformWork()
         u32 count = _min(30, m_news_in_queue.size());
         for (u32 i = 0; i < count; ++i)
         {
-            GAME_NEWS_VECTOR& news_vector = Actor()->game_news_registry->registry().objects();
-            u32 idx = m_news_in_queue.back();
+            const NewsLog& log = Actor()->game_news_registry->registry().objects();
+            const GAME_NEWS_DATA* news = log.Find(m_news_in_queue.back());
             m_news_in_queue.pop_back();
-            GAME_NEWS_DATA& gn = news_vector[idx];
-
-            AddNewsItem(gn);
+            if (news)
+                AddNewsItem(*news);
         }
     }
 }
@@ -266,7 +263,7 @@ CUIWindow* CUILogsWnd::ItemFromCache()
     return itm_res;
 }
 
-void CUILogsWnd::AddNewsItem(GAME_NEWS_DATA& news_data)
+void CUILogsWnd::AddNewsItem(const GAME_NEWS_DATA& news_data)
 {
     CUIWindow* news_itm_w = ItemFromCache();
     CUINewsItemWnd* news_itm = smart_cast<CUINewsItemWnd*>(news_itm_w);

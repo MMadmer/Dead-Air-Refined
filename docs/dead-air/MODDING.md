@@ -4006,6 +4006,30 @@ second signature, bind the old form explicitly as well; `tools\qa\water\quest_te
 acceptance probe for the one above.
 
 
+## When a task is asked whether it is over
+
+What ends a task or a step of it - the infos and the functions of `game_tasks.xml` or of `add_complete_info`,
+`add_fail_info`, `add_complete_func`, `add_fail_func`, and the time given for it - is looked at when it can have changed,
+not in every frame whatever it costs:
+
+- the infos when the player got or lost one, the time when it has run out;
+- the functions of a task as long as it is in progress, in rounds: a frame asks as many steps as fit 0.1 ms and at least
+  one, and no step waits longer than about 100 ms for its turn. As long as all of them fit, which is the ordinary case,
+  every step is asked in every frame;
+- a task or a step in the frame after it was given, loaded or begun, whatever the round.
+
+The steps of a frame go in the order of the task list (priority, then the order they were given), the steps of a task in
+their own order. A step that is looked at is looked at whole: fail infos, fail functions, complete infos, complete
+functions, and the first of them that answers ends it. So several steps that end in one frame say so in the order of the
+list. A function is asked again and again until it answers `true`: keep it a question, and put what must happen once
+into `add_on_complete_func` / `add_on_fail_func`. Nothing is asked while the game is paused.
+
+`get_task(id, true)` is the task in progress; `get_task(id, false)` answers it as well and, when none is, the one that
+was given last under that id.
+
+The pointers of the maps show the targets of the active tasks. A script that switches the pointer of a location itself
+does it until the tasks are next looked at.
+
 ## Objects near a place, for scripts
 
 `level.iterate_objects_in_sphere(center, radius, function(object) ... end)` and
