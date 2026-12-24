@@ -8,6 +8,7 @@
 #include "Level.h"
 #include "xrUICore/ui_base.h"
 #include "xrEngine/GameFont.h"
+#include "vehicles/WheelMover.h"
 
 void CCar::InitDebug()
 {
@@ -18,7 +19,7 @@ void CCar::InitDebug()
 }
 void CCar::DbgSheduleUpdate()
 {
-    if (ph_dbg_draw_mask.test(phDbgDrawCarPlots) && m_pPhysicsShell && occupant(SeatRole::Driver) &&
+    if (ph_dbg_draw_mask.test(phDbgDrawCarPlots) && m_pPhysicsShell && chassis().train() && occupant(SeatRole::Driver) &&
         occupant(SeatRole::Driver) == Level().CurrentViewEntity())
     {
         DbgCreatePlots();
@@ -36,11 +37,9 @@ void CCar::DbgCreatePlots()
 {
     if (b_plots)
         return;
-    eStateDrive state = e_state_drive;
-    e_state_drive = drive;
-    //////////////////////////////
+    const DriveTrainDef& train = chassis().train()->def();
     int y_pos = 0, y_w = 100;
-    m_dbg_power_rpm.Init(MakeDelegate<&CCar::Parabola>(this), m_min_rpm, m_max_rpm, 0, y_pos, 500, y_w,
+    m_dbg_power_rpm.Init(MakeDelegate<&CCar::DbgPower>(this), train.idles, train.tops, 0, y_pos, 500, y_w,
         1000, color_xrgb(0, 0, 255));
     m_dbg_power_rpm.AddMarker(CStatGraph::stVert, 0, color_xrgb(255, 0, 0));
     m_dbg_power_rpm.AddMarker(CStatGraph::stHor, 0, color_xrgb(0, 0, 255));
@@ -52,7 +51,7 @@ void CCar::DbgCreatePlots()
     y_pos += y_w + 10;
 
     m_dbg_torque_rpm.Init(
-        MakeDelegate<&CCar::TorqueRpmFun>(this), m_min_rpm, m_max_rpm, 0, y_pos, 500, y_w, 1000);
+        MakeDelegate<&CCar::DbgTorque>(this), train.idles, train.tops, 0, y_pos, 500, y_w, 1000);
     m_dbg_torque_rpm.AddMarker(CStatGraph::stVert, 0, color_xrgb(255, 0, 0));
     m_dbg_torque_rpm.AddMarker(CStatGraph::stHor, 0, color_xrgb(0, 255, 0));
     m_dbg_torque_rpm.AddMarker(CStatGraph::stVert, 0, color_xrgb(0, 0, 0));
@@ -62,38 +61,34 @@ void CCar::DbgCreatePlots()
 
     y_pos += y_w + 10;
 
-    if (b_auto_switch_transmission && ph_dbg_draw_mask.test(phDbgDrawCarAllTrnsm))
+    if (train.shifts_itself && ph_dbg_draw_mask.test(phDbgDrawCarAllTrnsm))
     {
-        xr_vector<Fvector>::iterator i = m_gear_ratious.begin() + 1, e = m_gear_ratious.end();
-        for (; i < e; ++i)
+        for (const GearDef& gear : std::span(train.gears).subspan(1))
         {
             float r = 4 * m_dbg_torque_rpm.ResolutionX();
-            m_dbg_torque_rpm.AddMarker(CStatGraph::stVert, (*i)[1] + r, color_xrgb(255, 255, 0));
-            m_dbg_torque_rpm.AddMarker(CStatGraph::stVert, (*i)[2] + r, color_xrgb(0, 255, 255));
+            m_dbg_torque_rpm.AddMarker(CStatGraph::stVert, gear.down + r, color_xrgb(255, 255, 0));
+            m_dbg_torque_rpm.AddMarker(CStatGraph::stVert, gear.up + r, color_xrgb(0, 255, 255));
             r = 4 * m_dbg_power_rpm.ResolutionX();
-            m_dbg_power_rpm.AddMarker(CStatGraph::stVert, (*i)[1] + r, color_xrgb(255, 255, 0));
-            m_dbg_power_rpm.AddMarker(CStatGraph::stVert, (*i)[2] + r, color_xrgb(0, 255, 255));
+            m_dbg_power_rpm.AddMarker(CStatGraph::stVert, gear.down + r, color_xrgb(255, 255, 0));
+            m_dbg_power_rpm.AddMarker(CStatGraph::stVert, gear.up + r, color_xrgb(0, 255, 255));
         }
     }
     //--------------------------------------
     m_dbg_dynamic_plot = xr_new<CStatGraph>();
     m_dbg_dynamic_plot->SetRect(0, y_pos, 500, y_w, color_xrgb(255, 255, 255), color_xrgb(255, 255, 255));
-    m_dbg_dynamic_plot->SetMinMax(Parabola(m_min_rpm), m_max_power, 1000);
+    m_dbg_dynamic_plot->SetMinMax(DbgPower(train.idles), train.power, 1000);
     m_dbg_dynamic_plot->AppendSubGraph(CStatGraph::stCurve);
-    torq_pow_max_ratio = Parabola(m_torque_rpm) / m_torque_rpm / m_max_power;
+    torq_pow_max_ratio = DbgTorque(train.torque_at) / train.power;
 
     m_dbg_dynamic_plot->AppendSubGraph(CStatGraph::stCurve);
-    rpm_pow_max_ratio = m_max_rpm / m_max_power;
+    rpm_pow_max_ratio = train.tops / train.power;
     //--------------------------------------
     m_dbg_dynamic_plot->AddMarker(CStatGraph::stHor, 0, color_xrgb(255, 0, 0));
-    xr_vector<Fvector>::iterator i = m_gear_ratious.begin() + 1, e = m_gear_ratious.end();
-    for (; i < e; ++i)
+    for (const GearDef& gear : std::span(train.gears).subspan(1))
     {
-        m_dbg_dynamic_plot->AddMarker(CStatGraph::stHor, (*i)[1] / rpm_pow_max_ratio, color_xrgb(127, 0, 0));
-        m_dbg_dynamic_plot->AddMarker(CStatGraph::stHor, (*i)[2] / rpm_pow_max_ratio, color_xrgb(0, 0, 127));
+        m_dbg_dynamic_plot->AddMarker(CStatGraph::stHor, gear.down / rpm_pow_max_ratio, color_xrgb(127, 0, 0));
+        m_dbg_dynamic_plot->AddMarker(CStatGraph::stHor, gear.up / rpm_pow_max_ratio, color_xrgb(0, 0, 127));
     }
-    //////////////////////////////
-    e_state_drive = state;
     b_plots = true;
 }
 void CCar::DBgClearPlots()
@@ -110,81 +105,52 @@ void CCar::DBgClearPlots()
 
 void CCar::DbgUbdateCl()
 {
-    if (m_pPhysicsShell && occupant(SeatRole::Driver) && occupant(SeatRole::Driver) == Level().CurrentViewEntity())
+    const DriveTrain* const train = chassis().train();
+    const WheelMover* const wheels = chassis().wheels();
+    if (!train || !wheels || !occupant(SeatRole::Driver) || occupant(SeatRole::Driver) != Level().CurrentViewEntity())
+        return;
+
+    const GearDef& gear = train->def().gears[train->gear()];
+    if (ph_dbg_draw_mask.test(phDbgDrawCarDynamics))
     {
-        if (ph_dbg_draw_mask.test(phDbgDrawCarDynamics))
+        auto& font = *UI().Font().pFontStat;
+        font.SetColor(color_rgba(0xff, 0xff, 0xff, 0xff));
+        font.OutSet(120, 530);
+        font.OutNext("speed, %f km/hour", wheels->speed() / 1000.f * 3600.f);
+        font.OutNext("Transmission num:      [%d]", train->gear());
+        font.OutNext("gear ratio:			  [%3.2f]", gear.ratio);
+        font.OutNext("Power:      [%3.2f]", train->power() / (0.8f * 1000.f));
+        font.OutNext("rpm:      [%3.2f]", train->turns() / (1.f / 60.f * 2.f * M_PI));
+        font.OutNext("load:      [%3.2f]", train->load());
+        font.OutNext("fuel:      [%3.2f]", train->fuel());
+        if (train->runs())
         {
-            Fvector v;
-            m_pPhysicsShell->get_LinearVel(v);
-            string32 s;
-            xr_sprintf(s, "speed, %f km/hour", v.magnitude() / 1000.f * 3600.f);
-            UI().Font().pFontStat->SetColor(color_rgba(0xff, 0xff, 0xff, 0xff));
-            UI().Font().pFontStat->OutSet(120, 530);
-            UI().Font().pFontStat->OutNext(s);
-            UI().Font().pFontStat->SetColor(
-                color_xrgb(255, !b_transmission_switching * 255, !b_transmission_switching * 255));
-            UI().Font().pFontStat->OutNext("Transmission num:      [%d]", m_current_transmission_num);
-            UI().Font().pFontStat->SetColor(color_rgba(0xff, 0xff, 0xff, 0xff));
-            UI().Font().pFontStat->OutNext("gear ratio:			  [%3.2f]", m_current_gear_ratio);
-            UI().Font().pFontStat->OutNext("Power:      [%3.2f]", m_current_engine_power / (0.8f * 1000.f));
-            UI().Font().pFontStat->OutNext("rpm:      [%3.2f]", m_current_rpm / (1.f / 60.f * 2.f * M_PI));
-            UI().Font().pFontStat->OutNext("wheel torque:      [%3.2f]", RefWheelCurTorque());
-            UI().Font().pFontStat->OutNext("engine torque:      [%3.2f]", EngineCurTorque());
-            UI().Font().pFontStat->OutNext("fuel:      [%3.2f]", m_fuel);
-            if (b_clutch)
-            {
-                UI().Font().pFontStat->SetColor(color_xrgb(0, 255, 0));
-                UI().Font().pFontStat->OutNext("CLUTCH");
-                UI().Font().pFontStat->SetColor(color_rgba(0xff, 0xff, 0xff, 0xff));
-            }
-            if (b_engine_on)
-            {
-                UI().Font().pFontStat->SetColor(color_xrgb(0, 255, 0));
-                UI().Font().pFontStat->OutNext("ENGINE ON");
-                UI().Font().pFontStat->SetColor(color_rgba(0xff, 0xff, 0xff, 0xff));
-            }
-            if (b_stalling)
-            {
-                UI().Font().pFontStat->SetColor(color_xrgb(255, 0, 0));
-                UI().Font().pFontStat->OutNext("STALLING");
-                UI().Font().pFontStat->SetColor(color_rgba(0xff, 0xff, 0xff, 0xff));
-            }
-            if (b_starting)
-            {
-                UI().Font().pFontStat->SetColor(color_xrgb(255, 0, 0));
-                UI().Font().pFontStat->OutNext("STARTER");
-                UI().Font().pFontStat->SetColor(color_rgba(0xff, 0xff, 0xff, 0xff));
-            }
-            if (b_breaks)
-            {
-                UI().Font().pFontStat->SetColor(color_xrgb(255, 0, 0));
-                UI().Font().pFontStat->OutNext("BREAKS");
-                UI().Font().pFontStat->SetColor(color_rgba(0xff, 0xff, 0xff, 0xff));
-            }
+            font.SetColor(color_xrgb(0, 255, 0));
+            font.OutNext("ENGINE ON");
+            font.SetColor(color_rgba(0xff, 0xff, 0xff, 0xff));
         }
+    }
 
-        if (ph_dbg_draw_mask.test(phDbgDrawCarPlots) && b_plots)
-        {
-            float cur_torque = EngineCurTorque();
-            m_dbg_dynamic_plot->AppendItem(m_current_engine_power, color_xrgb(0, 0, 255));
-            m_dbg_dynamic_plot->AppendItem(cur_torque / torq_pow_max_ratio, color_xrgb(0, 255, 0), 1);
-            m_dbg_dynamic_plot->AppendItem(m_current_rpm / rpm_pow_max_ratio, color_xrgb(255, 0, 0), 2);
+    if (ph_dbg_draw_mask.test(phDbgDrawCarPlots) && b_plots)
+    {
+        const float torque = train->turns() > EPS_L ? train->power() / train->turns() : 0.f;
+        m_dbg_dynamic_plot->AppendItem(train->power(), color_xrgb(0, 0, 255));
+        m_dbg_dynamic_plot->AppendItem(torque / torq_pow_max_ratio, color_xrgb(0, 255, 0), 1);
+        m_dbg_dynamic_plot->AppendItem(train->turns() / rpm_pow_max_ratio, color_xrgb(255, 0, 0), 2);
+        m_dbg_dynamic_plot->UpdateMarkerPos(0, train->turns() / rpm_pow_max_ratio);
 
-            m_dbg_dynamic_plot->UpdateMarkerPos(0, m_current_rpm / rpm_pow_max_ratio);
+        const float from_wheels = _abs(wheels->turns() * gear.ratio);
+        m_dbg_power_rpm.UpdateMarker(0, train->turns());
+        m_dbg_power_rpm.UpdateMarker(1, train->power());
+        m_dbg_power_rpm.UpdateMarker(2, from_wheels);
+        m_dbg_power_rpm.UpdateMarker(3, gear.up);
+        m_dbg_power_rpm.UpdateMarker(4, gear.down);
 
-            float engine_wheels_rpm = EngineRpmFromWheels();
-            m_dbg_power_rpm.UpdateMarker(0, m_current_rpm);
-            m_dbg_power_rpm.UpdateMarker(1, m_current_engine_power);
-            m_dbg_power_rpm.UpdateMarker(2, engine_wheels_rpm);
-            m_dbg_power_rpm.UpdateMarker(3, m_gear_ratious[m_current_transmission_num][2]);
-            m_dbg_power_rpm.UpdateMarker(4, m_gear_ratious[m_current_transmission_num][1]);
-
-            m_dbg_torque_rpm.UpdateMarker(0, m_current_rpm);
-            m_dbg_torque_rpm.UpdateMarker(1, cur_torque);
-            m_dbg_torque_rpm.UpdateMarker(2, engine_wheels_rpm);
-            m_dbg_torque_rpm.UpdateMarker(3, m_gear_ratious[m_current_transmission_num][2]);
-            m_dbg_torque_rpm.UpdateMarker(4, m_gear_ratious[m_current_transmission_num][1]);
-        }
+        m_dbg_torque_rpm.UpdateMarker(0, train->turns());
+        m_dbg_torque_rpm.UpdateMarker(1, torque);
+        m_dbg_torque_rpm.UpdateMarker(2, from_wheels);
+        m_dbg_torque_rpm.UpdateMarker(3, gear.up);
+        m_dbg_torque_rpm.UpdateMarker(4, gear.down);
     }
 }
 

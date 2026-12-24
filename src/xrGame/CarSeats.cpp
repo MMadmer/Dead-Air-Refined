@@ -136,45 +136,30 @@ bool CCar::lets_out(const Seat& seat, const SeatLook& look, xr_vector<Fvector>& 
 
 void CCar::seat_taken(Seat& seat)
 {
+    SeatHost::seat_taken(seat);
     CPhysicsShell& shell = *PPhysicsShell();
     shell.Enable();
     if (!m_carries)
         shell.change_contact_rules([](SPHContactRules& rules) { rules.actor_obstacles = true; });
     m_carries = true;
 
-    switch (seat.def().role)
-    {
-    case SeatRole::Driver: ReleaseHandBreak(); break;
-    case SeatRole::Gunner: Action(CCarWeapon::eWpnActivate, 1); break;
-    case SeatRole::Passenger: break;
-    }
+    if (seat.def().role == SeatRole::Gunner)
+        Action(CCarWeapon::eWpnActivate, 1);
 }
 
-void CCar::seat_left(Seat& seat, CEntityAlive& /*who*/)
+void CCar::seat_left(Seat& seat, CEntityAlive& who)
 {
+    SeatHost::seat_left(seat, who);
     if (!engaged())
     {
         m_carries = false;
         PPhysicsShell()->change_contact_rules([](SPHContactRules& rules) { rules.actor_obstacles = false; });
     }
 
-    switch (seat.def().role)
+    if (seat.def().role == SeatRole::Gunner)
     {
-    case SeatRole::Driver:
-        NeutralDrive();
-        Unclutch();
-        ResetKeys();
-        m_current_rpm = m_min_rpm;
-        HandBreak();
-#ifdef DEBUG
-        DBgClearPlots();
-#endif
-        break;
-    case SeatRole::Gunner:
         m_trigger = false;
         Action(CCarWeapon::eWpnActivate, 0);
-        break;
-    case SeatRole::Passenger: break;
     }
 }
 
@@ -184,12 +169,8 @@ void CCar::operate(Seat& seat, const ControlIntent& intent)
     switch (seat.def().role)
     {
     case SeatRole::Driver:
-        if (intent.is_pressed(ControlIntent::Engine))
-            SwitchEngine();
         if (intent.is_pressed(ControlIntent::Lights))
             m_lights.SwitchHeadLights();
-        Operate(intent);
-        seat.steer(m_wheel);
         break;
     case SeatRole::Gunner:
     {

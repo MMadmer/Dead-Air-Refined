@@ -41,10 +41,15 @@ void CHolderEntityObject::describe_seat(SeatDef& seat, u16 /*index*/) const
     seat.cameras[SeatDef::First] = "holder_entity_object_cam";
 }
 
-void CHolderEntityObject::seat_taken(Seat& /*seat*/) { m_pPhysicsShell->EnabledCallbacks(false); }
-
-void CHolderEntityObject::seat_left(Seat& /*seat*/, CEntityAlive& /*who*/)
+void CHolderEntityObject::seat_taken(Seat& seat)
 {
+    SeatHost::seat_taken(seat);
+    m_pPhysicsShell->EnabledCallbacks(false);
+}
+
+void CHolderEntityObject::seat_left(Seat& seat, CEntityAlive& who)
+{
+    SeatHost::seat_left(seat, who);
     if (!engaged())
         m_pPhysicsShell->EnabledCallbacks(true);
 }

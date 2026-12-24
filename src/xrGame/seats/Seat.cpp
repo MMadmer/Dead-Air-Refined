@@ -18,6 +18,7 @@
 #include "client_spawn_manager.h"
 #include "entity_alive.h"
 #include "seats/SeatOccupant.h"
+#include "vehicles/Chassis.h"
 #include "xrPhysics/PhysicsShell.h"
 
 namespace
@@ -271,7 +272,38 @@ bool SeatHost::holds_together() const
     return !creature || creature->g_Alive();
 }
 
-void SeatHost::operate(Seat& seat, const ControlIntent& intent) { seat.turn(intent); }
+bool SeatHost::drives() const
+{
+    Parts::Chassis* const chassis = m_seats.owner().part<Parts::Chassis>();
+    return chassis && chassis->drives();
+}
+
+Parts::Chassis* SeatHost::driven_from(const Seat& seat) const
+{
+    return seat.def().role == SeatRole::Driver ? m_seats.owner().part<Parts::Chassis>() : nullptr;
+}
+
+void SeatHost::seat_taken(Seat& seat)
+{
+    if (Parts::Chassis* const chassis = driven_from(seat))
+        chassis->take();
+}
+
+void SeatHost::seat_left(Seat& seat, CEntityAlive& /*who*/)
+{
+    if (Parts::Chassis* const chassis = driven_from(seat))
+        chassis->let_go();
+}
+
+void SeatHost::operate(Seat& seat, const ControlIntent& intent)
+{
+    seat.turn(intent);
+    if (Parts::Chassis* const chassis = driven_from(seat))
+    {
+        chassis->operate(intent);
+        seat.steer(intent.steer);
+    }
+}
 
 Fvector SeatHost::velocity_at(const Fvector& point) const
 {
@@ -338,7 +370,7 @@ void Seats::spawned()
         def.read(*pSettings, section.c_str());
         if (def.role == SeatRole::Driver && !m_host->drives())
         {
-            Msg("! [%s] seat_role: nobody drives [%s], its class does not read a driver's controls; he is a passenger",
+            Msg("! [%s] seat_role: nobody drives [%s], it has no chassis with an engine; he is a passenger",
                 section.c_str(), own);
             def.role = SeatRole::Passenger;
         }

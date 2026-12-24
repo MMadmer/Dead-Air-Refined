@@ -538,10 +538,18 @@ and beasts on foot mind each other by rules of their own (`moving_objects.h`), w
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
 to any object: a place with a role, views, a pose of the occupant, controls, a weapon and exits (`src/xrGame/seats`). The
 actor, an NPC and a turret's gunner sit in it the same way, and no code of the actor names a class of vehicle.
-- A driver moves what its host says it drives (`SeatHost::drives`), and that is `CCar` alone: it reads the pedals by how far
-  they are down, the wheel, the gears and the hand brake. A helicopter flies and a creature walks by the ways the AI plans;
-  neither has a model of movement a hand could steer, so a driver's seat on them is a passenger's. `lift`, `pitch` and
-  `roll` of the intent wait for the first host that flies by them, and scripts do not see them until there is one.
+- `Parts::Chassis` (`src/xrGame/vehicles`) is the part that makes a vehicle of an object. `ChassisDef` is what its section
+  says; `DriveTrain` is the engine, the gearbox and the tank and knows no body; a `ChassisMover` turns the intent and what
+  the engine gives into forces of its kind. `WheelMover` is the one of wheels and of tracks, over the wheels of the physics
+  (section 5, "A vehicle"); a rotor will be another one beside it, and the part gives each of them the same intent. They
+  move in the steps of the physics, in seconds of its own, so a slow frame and a fast one drive alike.
+- The part does not ask who drives. Whoever sits in the driver's seat of an object with an engine under it moves it
+  (`SeatHost::drives`, `SeatHost::operate`), and a class adds only what is its own: `CCar` its doors, its lights, its
+  weapon and what breaks. For a driver who goes by the roads `on_road()` says what the vehicle is (`Nav::Vehicle`),
+  `wheels()` where it stands and how it goes, and `follow()` makes the intent of a `CDriveRoute`.
+- A helicopter flies and a creature walks by the ways the AI plans; neither has a chassis, so a driver's seat on them is a
+  passenger's. `lift`, `pitch` and `roll` of the intent wait for the first mover that flies by them, and scripts do not see
+  them until there is one.
 - `Parts::Seats` is the part that holds the places of an object; `SeatDef` is what the section says of one. What a class
   has to say - a car with its doors and its engine, a turret with its gun - it says as the `SeatHost` of its own part;
   every other object has a plain one.
