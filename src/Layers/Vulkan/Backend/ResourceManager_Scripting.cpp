@@ -5,6 +5,7 @@
 #include "Layers/Vulkan/Render/Blender.h"
 #include "Layers/Vulkan/Render/Blender_Recorder.h"
 #include "Layers/Vulkan/Render/ResourceManager_ScriptGuard.h"
+#include "Layers/Vulkan/Render/SceneOutput.h"
 //	adopt_compiler don't have = operator And it can't have = operator
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrScriptEngine/script_space.hpp"
@@ -284,7 +285,13 @@ public:
     }
     adopt_compiler& _dx10texture(LPCSTR _resname, LPCSTR _texname)
     {
-        C->r_dx11Texture(_resname, _texname);
+        // What a material of the scene reads of it. The name of the scene itself is the main menu's, whose picture is
+        // finished.
+        const scene_output::Picture picture = scene_output::picture_of(_texname);
+        if (picture == scene_output::Picture::Opaque || picture == scene_output::Picture::Traced)
+            C->r_SceneTexture(_resname, _texname);
+        else
+            C->r_dx11Texture(_resname, _texname);
         return *this;
     }
     adopt_compiler& _dx10Stencil(bool Enable, u32 Func, u32 Mask, u32 WriteMask, u32 Fail, u32 Pass, u32 ZFail)

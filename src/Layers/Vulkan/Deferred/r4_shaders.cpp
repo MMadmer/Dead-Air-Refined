@@ -214,6 +214,10 @@ bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     choose(gs::Option::Reflections, ps_r_water_reflection);
     choose(gs::Option::ReflectionJitter, ps_r_water_reflection && ps_r2_ls_flags_ext.test(R3FLAGEXT_SSR_JITTER));
 
-    return make_shader(permutation, o.disasm, result);
+    if (!make_shader(permutation, o.disasm, result))
+        return false;
+    if (pTarget[0] == 'p')
+        static_cast<SPS*>(result)->display = taken.display;
+    return true;
 }
 } // namespace xray::render

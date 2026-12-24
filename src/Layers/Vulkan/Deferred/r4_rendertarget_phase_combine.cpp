@@ -91,6 +91,8 @@ void CRenderTarget::phase_fxaa()
     const float du = ps_r1_pps_u;
     const float dv = ps_r1_pps_v;
 
+    show_scene_to(scene_output::Picture::Scene, {&*s_fxaa->E[0]});
+    const scene_output::Stage scene(RCache, rt_Generic->pRT);
     u_setrt(RCache, rt_Generic, nullptr, nullptr, rt_Render_Depth);
 
     u32 offset = 0;
@@ -133,6 +135,7 @@ void CRenderTarget::phase_sunshafts()
         RCache.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
     };
 
+    show_scene_to(scene_output::Picture::Scene, {&*s_sunshafts->E[0], &*s_sunshafts->E[4]});
     {
         // The mask and its blurs; the last pass mixes the scene and keeps full rate.
         da_vrs_scope vrs(RCache, VrsPass::SunshaftsBlur);
@@ -142,6 +145,7 @@ void CRenderTarget::phase_sunshafts()
         renderPass(rt_SunShaftsPass0, s_sunshafts->E[2], "SSParams", ps_r2_sss_phase1, ps_r2_sss_radius, 1.f);
         renderPass(rt_SunShaftsMaskSmoothed, s_sunshafts->E[3], "SSParams", ps_r2_sss_phase2, ps_r2_sss_radius);
     }
+    const scene_output::Stage scene(RCache, rt_Generic->pRT);
     renderPass(rt_Generic, s_sunshafts->E[4], "SSParamsDISPLAY", ps_r2_sss_intensity, ps_r2_sss_blend);
     exchange_scene();
 }
@@ -300,12 +304,16 @@ void CRenderTarget::pass_grab()
         RCache.set_RT(nullptr, slot);
 
     HW.get_context(CHW::IMM_CTX_ID)->CopyResource(rt_SSR->pSurface, rt_Generic_0->pSurface);
+    if (scene_output::shown_asked(scene_output::Picture::Opaque))
+        show_scene(scene_output::Picture::Opaque);
 }
 
 void CRenderTarget::pass_reflections()
 {
     // Ray traced reflections, from the same frame copy, before anything reads them.
     da_rt_reflections_pass(RCache);
+    if (da_rt_live(RtEffect::Reflections) && scene_output::shown_asked(scene_output::Picture::Traced))
+        show_scene(scene_output::Picture::Traced);
 
     // Puddle reflections - here and only here: the frame copy is taken (that is what gets
     // reflected) and water is not drawn yet (or puddles would reflect water that then gets
@@ -446,6 +454,7 @@ void CRenderTarget::pass_motion_blur(const FrameEnd& end)
 void CRenderTarget::pass_display(FrameEnd& end)
 {
     CGpuTimerScope gpu(CGpuTimers::PostFinal);
+    show_scene_to(end.upscaling ? scene_output::Picture::Upscaled : scene_output::Picture::Scene, {end.final_pass});
     end.post_process = u_need_PP();
     if (end.post_process)
         u_setrt(RCache, rt_PostDisplay ? rt_PostDisplay : rt_Color, nullptr, nullptr, rt_Base_Depth);

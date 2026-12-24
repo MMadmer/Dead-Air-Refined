@@ -128,6 +128,8 @@ public:
     {
         return r_dx11Texture(ResourceName, texture.c_str());
     };
+    // A picture of the scene: a pixel shader that expects a display's colour gets the shown one (SceneOutput.h, Picture).
+    void r_SceneTexture(LPCSTR ResourceName, LPCSTR texture);
     u32 r_dx11Sampler(LPCSTR ResourceName);
 
     u32 r_Sampler(LPCSTR name, LPCSTR texture, u32 address = gvk::TADDRESS_WRAP,

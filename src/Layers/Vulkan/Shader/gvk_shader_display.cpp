@@ -17,6 +17,8 @@ namespace
 {
 constexpr std::string_view kStatesLinear = "#pragma hlsl 2021";
 constexpr const char* kEntry = "da_display_main";
+// What the shaders call the pictures of the scene.
+constexpr std::string_view kPictures[] = {"s_image", "sScene", "s_rt_refl"};
 
 bool is_space(char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; }
 bool is_word(char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; }
@@ -139,6 +141,60 @@ bool calls_tonemap(std::string_view text)
     return called;
 }
 
+// Whether a text without its comments reads a picture of the scene; one that only declares it does not.
+bool reads_picture(std::string_view text)
+{
+    for (const std::string_view name : kPictures)
+    {
+        for (size_t at = 0; (at = text.find(name, at)) != std::string_view::npos; at += name.size())
+        {
+            const size_t next = skip_space(text, at + name.size());
+            if ((!at || !is_word(text[at - 1])) && word_at(text, at) == name && next < text.size() && text[next] != ';' &&
+                text[next] != ':')
+                return true;
+        }
+    }
+    return false;
+}
+
+std::string folder_of(const std::string& path) { return path.substr(0, path.find_last_of('/') + 1); }
+
+// Whether a file names a picture of the scene without stating today's language: if it reads one, it expects a display's
+// colour there.
+bool names_display_picture(const SourceFile& file)
+{
+    return !file.names("hlsl") &&
+        std::ranges::any_of(kPictures, [&file](std::string_view picture) { return file.names(picture); });
+}
+
+// Whether a file behind another one expects a display's colour in the scene. `seen` holds the files looked through.
+bool includes_expect_display(Sources& sources, const std::string& folder, const SourceFile& from, std::vector<std::string>& seen)
+{
+    for (const std::string& name : from.includes)
+    {
+        const std::string path = sources.included(folder, name);
+        if (path.empty() || std::ranges::find(seen, path) != seen.end())
+            continue;
+        seen.push_back(path);
+        const std::shared_ptr<const SourceFile> file = sources.file(path);
+        if (!file)
+            continue;
+        if (std::string text; names_display_picture(*file) && sources.read(path, text) && reads_picture(without_comments(text)))
+            return true;
+        if (includes_expect_display(sources, folder_of(path), *file, seen))
+            return true;
+    }
+    return false;
+}
+
+bool expects_display(Sources& sources, std::string_view source)
+{
+    const SourceFile file = ScanSource(source);
+    std::vector<std::string> seen;
+    return (names_display_picture(file) && reads_picture(without_comments(source))) ||
+        includes_expect_display(sources, {}, file, seen);
+}
+
 bool is_colour_semantic(std::string_view word)
 {
     for (const std::string_view semantic : {"SV_Target", "SV_Target0", "COLOR", "COLOR0"})
@@ -192,23 +248,23 @@ std::string_view colour_member(std::string_view text, std::string_view structure
 class SceneEntries
 {
 public:
-    explicit SceneEntries(Sources& sources) : m_sources(sources) {}
+    // `display_pictures`: the shader works in a display's colours whatever the file of its entry states.
+    SceneEntries(Sources& sources, bool display_pictures) : m_sources(sources), m_display_pictures(display_pictures) {}
 
     // The text of a file with every entry that writes a display's colour led into the scene, the file of such an entry in
     // the place of its #include. False, and `out` is left as it is, when no entry of the file or behind it is led.
     // `folder` is where the file's includes are looked for first.
     bool lead(const std::string& path, const std::string& folder, std::string_view source, std::string& out);
 
-    bool display = false; // some entry writes a display's colour, led or not
+    bool display = false; // some entry's file does not state today's language, led or not
 
 private:
     // Whether a file, or one that it includes, names an entry.
     bool behind(const std::string& path);
     bool lead_included(const std::string& path, std::string& out);
 
-    static std::string folder_of(const std::string& path) { return path.substr(0, path.find_last_of('/') + 1); }
-
     Sources& m_sources;
+    bool m_display_pictures;
     std::unordered_map<std::string, bool> m_behind;
     std::vector<std::string> m_open; // from the shader to the file being read
 };
@@ -243,7 +299,8 @@ bool SceneEntries::lead(const std::string& path, const std::string& folder, std:
 {
     const std::string plain = without_comments(source);
     const std::string_view text(plain.data(), plain.size());
-    const bool light = text.find(kStatesLinear) != std::string_view::npos;
+    const bool states_linear = text.find(kStatesLinear) != std::string_view::npos;
+    const bool light = states_linear && !m_display_pictures;
     const std::string output = calls_tonemap(text) ? "da_scene_output_light(" : "da_scene_output(";
     std::string result;
     size_t copied = 0, statement = 0;
@@ -295,7 +352,7 @@ bool SceneEntries::lead(const std::string& path, const std::string& folder, std:
             continue;
         }
 
-        display = true;
+        display |= !states_linear;
         const bool colour = type == "float4" || type == "half4";
         const std::string member(colour ? std::string_view() : colour_member(text, type));
         if (!colour && member.empty())
@@ -355,7 +412,7 @@ bool SceneEntries::lead(const std::string& path, const std::string& folder, std:
 
 SceneShader TakeIntoScene(const std::string& path, std::string_view source, Sources& sources)
 {
-    SceneEntries entries(sources);
+    SceneEntries entries(sources, expects_display(sources, source));
     SceneShader shader;
     if (entries.lead(path, {}, source, shader.source))
     {
@@ -364,7 +421,7 @@ SceneShader TakeIntoScene(const std::string& path, std::string_view source, Sour
             shader.source.erase(at, kStatesLinear.size());
         shader.source.insert(0, "#include \"da_scene_output.h\"\n#line 1\n");
     }
-    shader.display = entries.display;
+    shader.display = entries.display || !shader.source.empty();
     return shader;
 }
 } // namespace gvk::shader

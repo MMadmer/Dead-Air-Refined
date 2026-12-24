@@ -152,6 +152,39 @@ TEST(output, the_file_of_the_entry_decides)
     CHECK(!taken({ { "none.ps", "#include \"common.h\"\n" }, { "common.h", common } }, "none.ps").display, "no entry");
 }
 
+TEST(output, a_shader_that_reads_the_scene_is_told_what_it_expects_there)
+{
+    const std::string samplers = "#pragma hlsl 2021\nTexture2D s_image; // used in various post-processing\n";
+    const std::string old_samplers = "Texture2D\ts_image;\nuniform Texture2D sScene : register(t3);\n";
+
+    // The final pass of a mod, its own file or one behind the wrapper of this game.
+    const std::string final_pass = "#include \"common.h\"\nstruct c2_out\n{\n\tfloat4 Color : SV_Target;\n};\n"
+                                   "c2_out main( v2p_aa_AA I )\n{\n\tc2_out o;\n\to.Color = s_image.Sample( smp, I.Tex0 );\n\treturn o;\n}\n";
+    const char* distorted = "#pragma hlsl 2021\n#define USE_DISTORT\n#include \"combine_2_naa.ps\"\n";
+    CHECK(taken({ { "combine_2_naa.ps", final_pass }, { "common.h", samplers } }, "combine_2_naa.ps").display, "a mod's final pass");
+    CHECK(taken({ { "combine_2_naa_d.ps", distorted }, { "combine_2_naa.ps", final_pass }, { "common.h", samplers } }, "combine_2_naa_d.ps").display,
+        "a mod's final pass behind this game's file");
+    CHECK(!taken({ { "combine_2_naa_d.ps", "#define USE_DISTORT\n#include \"combine_2_naa.ps\"\n" },
+                     { "combine_2_naa.ps", "#pragma hlsl 2021\n" + final_pass }, { "common.h", samplers } }, "combine_2_naa_d.ps").display,
+        "this game's final pass behind a mod's file");
+
+    // This game's water with a header that reads the scene: a mod's, this game's, and a mod's that reads none of it.
+    const std::string water = "#pragma hlsl 2021\n#include \"common.h\"\n#include \"reflections.h\"\nfloat4 main( vf I ) : SV_Target { return mirror(I); }\n";
+    const std::string mirror = "float4 mirror(vf I) { return s_image.SampleLevel(smp, I.tc, 0); }\n";
+    gvk::shader::SceneShader shader = taken({ { "water.ps", water }, { "common.h", samplers }, { "reflections.h", mirror } }, "water.ps");
+    CHECK(shader.display && has(shader.source, "return da_scene_output(da_display_main(I)); }"), "a mod's header: %s", shader.source.c_str());
+    CHECK(shader.source.starts_with("#include \"da_scene_output.h\"\n#line 1\n") && !has(shader.source, "#pragma hlsl 2021"),
+        "%s", shader.source.c_str());
+    shader = taken({ { "water.ps", water }, { "common.h", samplers }, { "reflections.h", "#include \"march.h\"\n" }, { "march.h", mirror } }, "water.ps");
+    CHECK(shader.display && !shader.source.empty(), "one file further: %s", shader.source.c_str());
+    for (const std::string& header : { "#pragma hlsl 2021\n" + mirror, std::string("// s_image.Sample(smp, tc)\nfloat4 mirror(vf I) { return 0; }\n"),
+             std::string("float4 mirror(vf I) { return s_image_low.Sample(smp, I.tc) + my_s_image[0]; }\n") })
+    {
+        shader = taken({ { "water.ps", water }, { "common.h", old_samplers }, { "reflections.h", header } }, "water.ps");
+        CHECK(!shader.display && shader.source.empty(), "%s: %s", header.c_str(), shader.source.c_str());
+    }
+}
+
 TEST(output, a_file_taken_out_of_its_folder_finds_what_it_includes)
 {
     const gvk::shader::SceneShader shader = taken({ { "one.ps", "#include \"mod/two.ps\"\n" },

@@ -12,7 +12,7 @@ void CBlender_fxaa::Compile(CBlender_Compile& C)
     IBlender::Compile(C);
 
     C.r_Pass("fxaa_main", "fxaa_main", FALSE, FALSE, FALSE);
-    C.r_dx11Texture("s_base0", r2_RT_generic0);
+    C.r_SceneTexture("s_base0", r2_RT_generic0);
     C.r_dx11Sampler("smp_rtlinear");
     C.r_End();
 }
@@ -26,7 +26,7 @@ void CBlender_sunshafts::Compile(CBlender_Compile& C)
     case 0:
         C.r_Pass("stub_notransform_aa_aa", "SunShaftsMask", FALSE, FALSE, FALSE);
         C.r_dx11Texture("sPosition", r2_RT_P);
-        C.r_dx11Texture("sScene", r2_RT_generic0);
+        C.r_SceneTexture("sScene", r2_RT_generic0);
         C.r_dx11Sampler("smp_nofilter");
         C.r_dx11Sampler("smp_rtlinear");
         C.r_End();
@@ -51,7 +51,7 @@ void CBlender_sunshafts::Compile(CBlender_Compile& C)
         break;
     case 4:
         C.r_Pass("stub_notransform_aa_aa", "SunShaftsDisplay", FALSE, FALSE, FALSE);
-        C.r_dx11Texture("sScene", r2_RT_generic0);
+        C.r_SceneTexture("sScene", r2_RT_generic0);
         C.r_dx11Texture("sSunShafts", r2_RT_SunShaftsMaskSmoothed);
         C.r_dx11Sampler("smp_nofilter");
         C.r_dx11Sampler("smp_rtlinear");
@@ -67,7 +67,7 @@ namespace
 void end_display_pass(CBlender_Compile& C, pcstr image, pcstr distort)
 {
     C.r_dx11Texture("s_position", r2_RT_P);
-    C.r_dx11Texture("s_image", image);
+    C.r_SceneTexture("s_image", image);
     C.r_dx11Texture("s_bloom", r2_RT_bloom1);
     C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
     C.r_dx11Texture("s_da_lexp", da_lexp_rt);

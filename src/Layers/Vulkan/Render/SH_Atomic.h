@@ -44,6 +44,7 @@ struct SPS : public xr_resource_named
     gvk::PixelShader* sh;
     R_constant_table constants;
     shared_str source; // name given to CreateShader, before the skinning suffix
+    bool display{}; // it writes a display's colour and expects one in the pictures of the scene (gvk_shader_display.h)
     ~SPS();
 };
 using ref_ps = resptr_core<SPS, resptr_base<SPS>>;

@@ -31,4 +31,12 @@ float4 da_scene_output_light(float4 c)
 	return c;
 }
 
+// Such a shader is given the pictures of the scene as a display shows them (da_scene_shown.ps). For it, and for what it
+// includes, the ways between light and a display's colour and the space of the filters are the colour as it is.
+#define da_tone_channels(c)		(c)
+#define da_scene_to_display(c)		(c)
+#define da_scene_from_display(c)	(c)
+#define da_scene_fold(c)		(c)
+#define da_scene_unfold(c)		(c)
+
 #endif // DA_SCENE_OUTPUT_H

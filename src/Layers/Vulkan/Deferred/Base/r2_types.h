@@ -47,6 +47,11 @@ namespace xray::render
 #define     r2_RT_taa_resolve   "$user$taa_resolve"  // camera-TAA resolve MRT1: this frame's history before the copy
 #define     r2_RT_reactive      "$user$reactive"     // upscaler reactive mask, R8, render size
 #define     r2_RT_upscaled      "$user$upscaled"     // upscaler output, RGBA16F + UAV, display size
+// The pictures of the scene as a display shows them (SceneOutput.h, Picture).
+#define     r2_RT_generic0_shown "$user$generic0_shown"
+#define     r2_RT_upscaled_shown "$user$upscaled_shown"
+#define     r2_RT_SSR_shown     "$user$ssr_shown"
+#define     r2_RT_rt_refl_shown "$user$rt_refl_shown"
 #define     r2_RT_post_display  "$user$post_display" // combine_2 and the flares at display size, read by phase_pp
 #define     r2_RT_velocity      "$user$velocity"     // motion vectors, RG16F, render size: G-buffer MRT 2
 #define     r2_RT_da_mblur_vz   "$user$da_mblur_vz"   // motion blur: half motion and depth per render pixel, RGBA16F

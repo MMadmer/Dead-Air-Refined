@@ -1,6 +1,9 @@
 #pragma once
 
 #include "Layers/Vulkan/Render/ColorMapManager.h"
+#include "Layers/Vulkan/Render/SceneOutput.h"
+
+#include <initializer_list>
 
 namespace xray::render
 {
@@ -94,6 +97,8 @@ public:
     ref_rt rt_Upscaled; // RGBA16F + UAV, display size: the upscaler's output
     // The display's size, RGBA8, RGBA16F with an HDR output: combine_2 and the flares, phase_pp's input.
     ref_rt rt_PostDisplay;
+    // The pictures of the scene for the shaders that expect a display's colour in them, each once one reads it.
+    ref_rt rt_scene_shown[u32(scene_output::Picture::Count)];
     ref_texture t_velocity; // "$user$velocity": the motion vectors, when the velocity pass made them
     // The motion vectors (shaders/r3/da_velocity.h): NDC(current) - NDC(previous), unjittered,
     // y up, RG16F at render size. MRT 2 of the G-buffer on the frames that want them.
@@ -211,6 +216,7 @@ private:
 
     ref_shader s_da_exposure;
     ref_shader s_da_save_picture;
+    ref_shader s_scene_shown; // an element a picture (r4_rendertarget_phase_scene_shown.cpp)
 
     // Combine
     ref_geom g_combine;
@@ -437,6 +443,9 @@ public:
     // previous: this frame's view space to the previous frame's clip space (the camera's motion without vectors).
     void phase_da_mblur(const Fmatrix& previous);
     void set_da_mblur_constants(bool on);
+    // Draws a picture of the scene as a display shows it: always, or when one of the passes about to read it expects that.
+    void show_scene(scene_output::Picture picture);
+    void show_scene_to(scene_output::Picture picture, std::initializer_list<const ShaderElement*> passes);
     void phase_fxaa();
     void phase_smaa();
     void phase_taa(const Fmatrix& reproject);

@@ -51,8 +51,8 @@ renderers are removed. The documents of its features are in `render-features/`.
 - **The scene is linear light to its last filter** (`OUTPUT_TRANSFORM.md`): combine_1 exposes it into `generic0`
   (`CRenderTarget::kSceneFormat`, RGBA16F; `generic` and the opaque grab `$user$ssr` too), and the output transform of the
   final pass makes the picture (`da_display.h`: the tone curve, the grade, local exposure, night vision, bloom, the film
-  curve, vibrance, gamma, dither). A shader made for a display's colours is converted as it is compiled. The TAA's
-  history has 16 bits.
+  curve, vibrance, gamma, dither). A shader made for a display's colours is converted as it is compiled and is given such
+  colours where it reads the scene (`CRenderTarget::show_scene`). The TAA's history has 16 bits.
 - **The upscalers take it as light, not as a finished picture**: HDR mode, exposure 1, pre-exposure 1 (their other mode
   expects display codes, and DLSS works in eight bits there). DLSS also gets a tagged 1x1 exposure texture holding 1.0;
   without one it runs its own auto-exposure. What a reconstruction overshoots the final pass cuts at zero and at the
