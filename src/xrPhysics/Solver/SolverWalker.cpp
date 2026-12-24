@@ -164,6 +164,7 @@ Touch Walker::Inside::touch_of(const JPH::Body& other, const JPH::SubShapeID& pa
         side.body = BodyId(of.GetID().GetIndexAndSequenceNumber());
         side.middle = to_engine(of.GetCenterOfMassPosition());
         side.energy = 0.5f * mass * _sqr(std::min(0.f, speed));
+        side.comes = -speed;
         side.impact = _abs(speed) * _sqrt(mass);
         return side;
     };

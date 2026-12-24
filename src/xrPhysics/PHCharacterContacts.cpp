@@ -119,13 +119,7 @@ void CPHCharacter::Meet(const Solver::Touch& touch)
         motion == Solver::Motion::still       ? Other::level :
                                                 Other::body;
 
-    // The speed at which a side comes to the other one, by its share of the blow.
-    const auto comes = [](const Solver::Touch::Side& of, float mass) {
-        const float speed = mass > 0.f ? of.impact / _sqrt(mass) : 0.f;
-        return of.energy > 0.f ? speed : -speed;
-    };
-    const float mass = Bodies().mass(side.body);
-    Struck(contact, -comes(own, m_mass), comes(side, mass), mass, owner ? owner->holder : nullptr);
+    Struck(contact, -own.comes, side.comes, Bodies().mass(side.body), owner ? owner->holder : nullptr);
 
     // What stands or is led the character meets on its own way.
     if (motion != Solver::Motion::free)
