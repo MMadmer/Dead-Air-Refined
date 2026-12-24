@@ -52,7 +52,9 @@ typedef dReal *dRealMutablePtr;
 // help for motor-driven joints. unfortunately it appears to hurt
 // with high-friction contacts using the SOR method. use with care
 
- #define WARM_STARTING 0
+// it is on: the joints that last start from what they came to, the contacts, made anew by each step, from zero
+
+#define WARM_STARTING 1
 
 
 // for the SOR method:

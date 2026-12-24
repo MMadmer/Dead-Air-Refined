@@ -92,23 +92,22 @@ void CPHObject::Collide()
         CPHMoveStorage::iterator I = tracers->begin(), E = tracers->end();
         for (; E != I; ++I)
         {
-            const Fvector *from = nullptr, *to = nullptr;
-            Fvector dir;
+            Fvector from, to, dir;
             I.Positions(from, to);
-            if (from->x == -dInfinity)
+            if (from.x == -dInfinity)
                 continue;
-            dir.sub(*to, *from);
+            dir.sub(to, from);
             float magnitude = dir.magnitude();
             if (magnitude < EPS)
                 continue;
             dir.mul(1.f / magnitude);
-            physics_bodies().q_ray(ph_world->r_spatial, STYPE_PHYSIC, *from, dir, magnitude);
+            physics_bodies().q_ray(ph_world->r_spatial, STYPE_PHYSIC, from, dir, magnitude);
 #ifdef DEBUG
             if (debug_output().ph_dbg_draw_mask().test(phDbgDrawRayMotions))
             {
                 debug_output().DBG_OpenCashedDraw();
                 debug_output().DBG_DrawLine(
-                    *from, Fvector().add(*from, Fvector().mul(dir, magnitude)), color_xrgb(0, 255, 0));
+                    from, Fvector().add(from, Fvector().mul(dir, magnitude)), color_xrgb(0, 255, 0));
                 debug_output().DBG_ClosedCashedDraw(30000);
             }
 
@@ -123,7 +122,7 @@ void CPHObject::Collide()
                     continue;
                 dGeomID motion_ray = ph_world->GetMotionRayGeom();
                 dGeomRayMotionSetGeom(motion_ray, I.dGeom());
-                dGeomRayMotionsSet(motion_ray, (const dReal*)from, (const dReal*)&dir, magnitude);
+                dGeomRayMotionsSet(motion_ray, cast_fp(from), cast_fp(dir), magnitude);
                 NearCallback(this, obj2, motion_ray, obj2->dSpacedGeom());
             }
         }

@@ -1,0 +1,6 @@
+stands_at                            0.3556 +- 0.0300
+over_the_kerb_after                  5.3333 +- 0.6000
+thrown_up_by                         0.0644 +- 0.0800
+rest_speed                           0.0000 +- 0.1000
+rests_at                             0.3553 +- 0.0300
+trace d312968786418ef2

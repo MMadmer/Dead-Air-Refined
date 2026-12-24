@@ -762,6 +762,37 @@ TEST(physics, car_drives)
     stage.value("lean", car.lean(), 1.5f);
 }
 
+// The wheels of the game's cars damp the ground they stand on, as their configs say: a car drives over a kerb and comes to
+// rest behind it.
+TEST(physics, car_on_damped_wheels)
+{
+    Ground ground;
+    ground.floor(vec(0.f, 0.f, 0.f), 60.f, mConcrete);
+    ground.box(vec(-5.f, 0.f, -0.25f), vec(5.f, 0.1f, 0.25f), mConcrete);
+    Stage stage("car_damped", ground);
+    TestCar car(vec(0.f, 0.6f, -20.f));
+    for (u16 i = 1; i <= 4; ++i)
+        car.body.shell->get_ElementByStoreOrder(i)->add_ObjectContactCallback(
+            [](bool&, SPHContact& contact) { MulSprDmp(contact.softness, contact.correction, 1.f, 10.f); });
+    stage.watch(*car.body.shell);
+    stage.run(2.f);
+    const float stands = car.position().y;
+    stage.value("stands_at", stands, 0.03f);
+    car.drive(20.f, 250.f);
+    float seconds = 0.f, highest = 0.f;
+    for (; seconds < 15.f && car.position().z < 5.f; seconds += frame_time)
+    {
+        stage.frame();
+        highest = _max(highest, car.position().y - stands);
+    }
+    stage.value("over_the_kerb_after", seconds, 0.6f);
+    stage.value("thrown_up_by", highest, 0.08f);
+    car.drive(0.f, 800.f);
+    stage.run(4.f);
+    stage.value("rest_speed", car.speed(), 0.1f);
+    stage.value("rests_at", car.position().y, 0.03f);
+}
+
 TEST(physics, car_steers)
 {
     Stage stage("car_steers", plain(mConcrete, 120.f));

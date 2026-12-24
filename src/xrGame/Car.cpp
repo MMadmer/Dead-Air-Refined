@@ -416,7 +416,7 @@ void CCar::VisualUpdate(float fov)
     {
         if (m_pPhysicsShell->isEnabled())
         {
-            Owner()->XFORM().mul_43(XFORM(), m_sits_transforms[0]);
+            Owner()->XFORM().mul_43(XFORM(), m_driver_place);
         }
     }
 
@@ -554,7 +554,7 @@ bool CCar::attach_Actor(CGameObject* actor)
         id = K->LL_GetBoneRoot();
     }
     CBoneInstance& instance = K->LL_GetBoneInstance(u16(id));
-    m_sits_transforms.push_back(instance.mTransform);
+    m_driver_place = instance.mTransform;
     OnCameraChange(ectFirst);
     PPhysicsShell()->Enable();
     PPhysicsShell()->add_ObjectContactCallback(ActorObstacleCallback);

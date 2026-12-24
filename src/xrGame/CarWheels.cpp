@@ -21,7 +21,7 @@ void CCar::SWheel::WheellCollisionCallback(bool& /**do_collide**/, SPHContact& c
 {
     const SWheelCollisionParams& cp = *static_cast<SWheelCollisionParams*>(contact.own.callback_data);
     contact.friction *= cp.mu_factor;
-    MulSprDmp(contact.softness, contact.softness, cp.spring_factor, cp.damping_factor);
+    MulSprDmp(contact.softness, contact.correction, cp.spring_factor, cp.damping_factor);
 }
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

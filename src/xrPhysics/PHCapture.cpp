@@ -151,7 +151,6 @@ void CPHCapture::PullingUpdate()
         dJointAttach(m_joint, m_body, e->get_body());
         dJointAttach(m_ajoint, m_body, e->get_body());
         dJointSetFeedback(m_joint, &m_joint_feedback);
-        dJointSetFeedback(m_ajoint, &m_joint_feedback);
         dJointSetBallAnchor(m_joint, capture_bone_position.x, capture_bone_position.y, capture_bone_position.z);
 
         dJointSetAMotorAxis(m_ajoint, 0, 1, dir.x, dir.y, dir.z);
