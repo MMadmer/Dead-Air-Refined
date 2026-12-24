@@ -5,6 +5,7 @@
 #include "ProfilerTool.h"
 #include "Trace.h"
 
+#include "xrCommon/xr_fnv.h"
 #include "xrCore/Cpu.h"
 
 #include <algorithm>
@@ -23,9 +24,7 @@ double ms_between(const u64 from, const u64 to) { return double(s64(to - from)) 
 
 ImU32 colour_of(const pcstr name)
 {
-    u32 hash = 2166136261u;
-    for (pcstr c = name; *c; ++c)
-        hash = (hash ^ u8(*c)) * 16777619u;
+    const u32 hash = xr_fnv32(name);
     return ImColor::HSV(float(hash % 360) / 360.f, 0.45f, 0.55f + float((hash >> 16) % 16) / 80.f);
 }
 

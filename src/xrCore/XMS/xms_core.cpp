@@ -17,6 +17,7 @@
 #include <ranges>
 #include <string_view>
 
+#include "xrCommon/xr_fnv.h"
 #include "xrCommon/xr_unordered_map.h"
 #include "xrCommon/xr_string.h"
 
@@ -97,16 +98,6 @@ xr_string lower_copy(pcstr text)
     xr_string result(text);
     xr_strlwr(result);
     return result;
-}
-
-u32 fnv1a(pcstr text, u32 hash = 2166136261u)
-{
-    while (*text)
-    {
-        hash ^= u8(*text++);
-        hash *= 16777619u;
-    }
-    return hash;
 }
 
 bool valid_id(pcstr id)
@@ -1238,7 +1229,7 @@ void order_modules(pcstr mods_root, pcstr legacy_root)
     mods = std::move(final_order);
 
     u16 layer = 0;
-    u32 hash = 2166136261u;
+    u32 hash = xr_fnv32_start;
     for (Module& m : mods)
     {
         if (m.disabled)
@@ -1252,8 +1243,8 @@ void order_modules(pcstr mods_root, pcstr legacy_root)
         }
         m.layer = ++layer;
         m.ns = ns;
-        hash = fnv1a(m.id.c_str(), hash);
-        hash = fnv1a(m.version.c_str(), hash);
+        hash = xr_fnv32(m.id.c_str(), hash);
+        hash = xr_fnv32(m.version.c_str(), hash);
     }
     s.composition_hash = hash;
 }

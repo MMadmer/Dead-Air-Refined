@@ -138,7 +138,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `configs` | The configs Dead Air itself shipped, read by our reader: every section with what it inherits. They never change, so what the reader makes of them never does either; the golden holds a hash for each family of sections (wpn_, ammo_, ...). | golden, gamedata | 1 | `configs/original.txt` |
 | `console` | What a player's user.ltx, a mod's configs and scripts say to the engine by name: console commands with their defaults and limits, game actions with their ids, keys. | golden | 4 | `console/actions.txt`, `console/commands.txt`, `console/keys.txt` |
 | `cooked` | The store of cooked data (xrAssets/Cooked.h): a piece is the one that was given or none at all, whatever happened to its file, and the folder stays within its room. | unit | 6 | - |
-| `core` | The tasks and the containers of xrCore: loops within loops, waiting threads, and vectors and maps of a fixed size against their edges; and the libraries it loads by name. | unit | 5 | - |
+| `core` | The tasks and the containers of xrCore: loops within loops, waiting threads, and vectors and maps of a fixed size against their edges; and the libraries it loads by name. | unit | 6 | - |
 | `corpus` | Every reader of foreign files (fuzz/fuzz.h) reads its seeds, small whole files, and what once broke it (corpus/<target>). | unit | 1 | - |
 | `crash` | This program starts itself to die in every way a game does, and reads what its reporter made of it. | unit | 10 | - |
 | `creature` | The heading and the pitch a creature is drawn with between its updates. | golden | 1 | `creature/drawn_turn.txt` |

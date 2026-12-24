@@ -677,12 +677,12 @@ float day_gap(float a, float b)
     return std::min(d, 365.f - d);
 }
 
-u64 hash_floats(const float* v, u32 n, float quantum, u64 h = kFnvOffset)
+u64 hash_floats(const float* v, u32 n, float quantum, u64 h = xr_fnv64_start)
 {
     for (u32 i = 0; i < n; ++i)
     {
         const s32 q = s32(std::lround(v[i] / quantum));
-        h = fnv(&q, sizeof(q), h);
+        h = xr_fnv64_bytes(&q, sizeof(q), h);
     }
     return h;
 }
@@ -853,7 +853,7 @@ u64 tree_look(const DaTreeBbAtlas& info)
             g_tb.look_q[i] = s32(std::lround(v[i]));
         }
     g_tb.look_set = true;
-    return fnv(g_tb.look_q, sizeof(g_tb.look_q), kFnvOffset);
+    return xr_fnv64_bytes(g_tb.look_q, sizeof(g_tb.look_q));
 }
 
 // A species' season rows at the day (the tables the frame filled), quantised.

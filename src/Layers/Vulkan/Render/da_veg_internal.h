@@ -9,6 +9,7 @@
 
 #include "da_grass_data.h"
 #include "xrRender_console.h"
+#include "xrCommon/xr_fnv.h"
 #include "xrEngine/da_season.h"
 
 #include <atomic>
@@ -510,8 +511,7 @@ u32 pos_hash(const Fvector& p);
 // ======================================================================================================
 // The census of the stock models
 // ======================================================================================================
-constexpr u64 kFnvOffset = 0xcbf29ce484222325ULL, kFnvPrime = 0x100000001b3ULL;
-u64 fnv(const void* data, size_t n, u64 h = kFnvOffset);
+// A shader string goes into a key in lower case, with its end.
 u64 fnv_shader(pcstr shader, u64 h);
 
 // One tree-format part of a stock model as level.geom holds it: its vertex range, its full-detail triangles, its level

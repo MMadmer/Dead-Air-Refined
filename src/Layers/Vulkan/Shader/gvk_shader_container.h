@@ -34,8 +34,6 @@ struct ContainerHeader
 };
 static_assert(sizeof(ContainerHeader) == 48);
 
-// FNV-1a over `size` bytes, continuing from `hash`.
-uint32_t ContainerChecksum(const void* bytes, size_t size, uint32_t hash = 2166136261u);
 // The checksum of a whole container: the header with its checksum field as zero, then every byte after it.
 uint32_t ContainerChecksum(const ContainerHeader& header, const uint8_t* container, size_t size);
 } // namespace gvk::shader

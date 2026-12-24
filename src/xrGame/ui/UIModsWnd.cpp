@@ -9,6 +9,7 @@
 #include "UIHelper.h"
 #include "UIModsDialogs.h"
 #include "UIXmlInit.h"
+#include "xrCommon/xr_fnv.h"
 #include "xrCore/Platform/Program.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrCore/XMS/xms_catalog.h"
@@ -941,8 +942,8 @@ void CUIModsWnd::Update()
 void CUIModsWnd::RefreshRows()
 {
     // what the rows show changes with the states alone
-    u64 signature = 1469598103934665603ull;
-    const auto mix = [&signature](u64 value) { signature = (signature ^ value) * 1099511628211ull; };
+    u64 signature = xr_fnv64_start;
+    const auto mix = [&signature](u64 value) { signature = xr_fnv64_bytes(&value, sizeof(value), signature); };
     for (const ModUpdateService::ModuleStatus& module : m_snapshot.modules)
         mix(static_cast<u64>(module.state) * 2 + module.official);
     for (const ModUpdateService::ModuleStatus& install : m_snapshot.installs)

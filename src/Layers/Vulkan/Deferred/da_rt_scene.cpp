@@ -14,6 +14,7 @@
 // lane's (da_rt_native.cpp).
 
 #include "stdafx.h"
+#include "xrCommon/xr_hash.h"
 #include "xrCommon/xr_hash_map.h"
 
 #include "da_rt.h"
@@ -148,14 +149,7 @@ struct DaRtMeshKey
 static_assert(sizeof(DaRtMeshKey) == 48); // no padding: compared and hashed as bytes
 struct DaRtMeshKeyHash
 {
-    size_t operator()(const DaRtMeshKey& k) const
-    {
-        const u8* bytes = reinterpret_cast<const u8*>(&k);
-        size_t h = 1469598103934665603ull;
-        for (size_t i = 0; i < sizeof(k); ++i)
-            h = (h ^ bytes[i]) * 1099511628211ull;
-        return h;
-    }
+    size_t operator()(const DaRtMeshKey& k) const { return xr_hash_bytes(&k, sizeof(k)); }
 };
 
 DaRtMeshKey da_rt_key(const DaRtMesh& m)
