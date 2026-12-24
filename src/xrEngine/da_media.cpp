@@ -4,18 +4,19 @@
 #include "stdafx.h"
 #include "da_media.h"
 #include "xrTheora_Surface.h"
+#include "xrCore/Platform/VideoFile.h"
+#include "xrCore/Threading/ThreadUtil.h"
+#include "xrSound/Sound.h"
+#include "xrSound/SoundFeed.h"
 
 #include <wincodec.h>
-#include <mfapi.h>
-#include <mfidl.h>
-#include <mferror.h>
-#include <mfreadwrite.h>
 
-#include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <limits>
 #include <mutex>
+#include <optional>
 #include <thread>
 
 namespace
@@ -215,90 +216,6 @@ DaUIShaderState g_da_ui_shader;
 
 namespace
 {
-// A read-only IStream over a file the file system opened: Media Foundation reads a video from an archive
-// through it. The stream owns the reader; the last reference closes it.
-class ReaderStream final : public IStream
-{
-    std::atomic<ULONG> m_refs{ 1 };
-    IReader* m_reader;
-    const u8* m_data;
-    u64 m_size;
-    u64 m_pos{};
-
-    ~ReaderStream() { FS.r_close(m_reader); }
-
-public:
-    explicit ReaderStream(IReader* reader)
-        : m_reader(reader), m_data(static_cast<const u8*>(reader->pointer())), m_size(u64(reader->length())) {}
-
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** out) override
-    {
-        if (!out)
-            return E_POINTER;
-        if (riid == __uuidof(IUnknown) || riid == __uuidof(ISequentialStream) || riid == __uuidof(IStream))
-        {
-            *out = static_cast<IStream*>(this);
-            AddRef();
-            return S_OK;
-        }
-        *out = nullptr;
-        return E_NOINTERFACE;
-    }
-    ULONG STDMETHODCALLTYPE AddRef() override { return ++m_refs; }
-    ULONG STDMETHODCALLTYPE Release() override
-    {
-        const ULONG left = --m_refs;
-        if (!left)
-            delete this;
-        return left;
-    }
-
-    HRESULT STDMETHODCALLTYPE Read(void* pv, ULONG cb, ULONG* read) override
-    {
-        const u64 n = std::min<u64>(cb, m_pos < m_size ? m_size - m_pos : 0);
-        memcpy(pv, m_data + m_pos, size_t(n));
-        m_pos += n;
-        if (read)
-            *read = ULONG(n);
-        return n == cb ? S_OK : S_FALSE;
-    }
-    HRESULT STDMETHODCALLTYPE Write(const void*, ULONG, ULONG*) override { return STG_E_ACCESSDENIED; }
-    HRESULT STDMETHODCALLTYPE Seek(LARGE_INTEGER move, DWORD origin, ULARGE_INTEGER* result) override
-    {
-        s64 base = 0;
-        if (origin == STREAM_SEEK_CUR)
-            base = s64(m_pos);
-        else if (origin == STREAM_SEEK_END)
-            base = s64(m_size);
-        else if (origin != STREAM_SEEK_SET)
-            return STG_E_INVALIDFUNCTION;
-        const s64 to = base + move.QuadPart;
-        if (to < 0)
-            return STG_E_INVALIDFUNCTION;
-        m_pos = u64(to);
-        if (result)
-            result->QuadPart = m_pos;
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE SetSize(ULARGE_INTEGER) override { return E_NOTIMPL; }
-    HRESULT STDMETHODCALLTYPE CopyTo(IStream*, ULARGE_INTEGER, ULARGE_INTEGER*, ULARGE_INTEGER*) override { return E_NOTIMPL; }
-    HRESULT STDMETHODCALLTYPE Commit(DWORD) override { return S_OK; }
-    HRESULT STDMETHODCALLTYPE Revert() override { return E_NOTIMPL; }
-    HRESULT STDMETHODCALLTYPE LockRegion(ULARGE_INTEGER, ULARGE_INTEGER, DWORD) override { return STG_E_INVALIDFUNCTION; }
-    HRESULT STDMETHODCALLTYPE UnlockRegion(ULARGE_INTEGER, ULARGE_INTEGER, DWORD) override { return STG_E_INVALIDFUNCTION; }
-    HRESULT STDMETHODCALLTYPE Stat(STATSTG* stat, DWORD) override
-    {
-        if (!stat)
-            return E_POINTER;
-        memset(stat, 0, sizeof(*stat));
-        stat->type = STGTY_STREAM;
-        stat->cbSize.QuadPart = m_size;
-        stat->grfMode = STGM_READ;
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE Clone(IStream**) override { return E_NOTIMPL; }
-};
-
 u16 read_u16(IWICMetadataQueryReader* query, LPCWSTR name, u16 fallback)
 {
     PROPVARIANT value;
@@ -527,251 +444,228 @@ public:
     }
 };
 
-std::mutex mf_lock;
-int mf_users = 0;
-
-bool mf_start()
+// The sound of a film on its way into the mixer. A loop of it takes as long as the file says, like those of the picture:
+// silence stands for what the track lacks.
+class FilmSound final : Noncopyable
 {
-    std::lock_guard guard(mf_lock);
-    // Media Foundation is loaded late: a Windows N without its Media Feature Pack has none, and the game runs
-    // without videos there
-    if (!mf_users && (!LoadLibraryExW(L"mfplat.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32) || FAILED(MFStartup(MF_VERSION, MFSTARTUP_LITE))))
-        return false;
-    ++mf_users;
-    return true;
-}
+    static constexpr double SLIP = .02; // seconds its samples may be off before they are moved to where they are due
+    static constexpr float FADE = .25f; // seconds it goes out over with its film
 
-void mf_stop()
-{
-    std::lock_guard guard(mf_lock);
-    if (mf_users && !--mf_users)
-        MFShutdown();
-}
+    Platform::VideoSound m_track;
+    std::shared_ptr<SoundFeed> m_feed;
+    u32 m_rate{}, m_channels{};
+    // In frames: a loop, how far it is in it, and the silence that comes before the samples.
+    s64 m_loop{}, m_at{}, m_silence{};
+    std::span<const float> m_samples; // that are read and not given yet
+    bool m_lasts{};                   // the track has more of this loop
 
-// A video through Media Foundation's source reader, decoded on a thread of its own a few frames ahead
-// of the clock; at its end it starts over.
+    // The track has other samples now.
+    void take()
+    {
+        m_samples = m_track.samples();
+        m_silence = std::llround(m_track.time() * m_rate) - m_at;
+        if (std::abs(m_silence) <= s64(SLIP * m_rate))
+            m_silence = 0;
+        if (m_silence < 0)
+            m_samples = m_samples.subspan(std::min(size_t(-m_silence) * m_channels, m_samples.size()));
+        m_silence = std::max<s64>(m_silence, 0);
+    }
+
+public:
+    ~FilmSound()
+    {
+        if (m_feed)
+            m_feed->leave(FADE);
+    }
+
+    // None when the file has no sound, or nobody plays it.
+    std::shared_ptr<SoundFeed> open(const Platform::FileBytes& file, double length)
+    {
+        // The first samples may tell another format than the file does.
+        if (length <= 0. || !m_track.open(file) || m_track.next() != Platform::VideoStep::Next)
+            return nullptr;
+        m_rate = m_track.rate();
+        m_channels = m_track.channels();
+        m_loop = std::max<s64>(std::llround(length * m_rate), 1);
+        m_lasts = true;
+        take();
+        m_feed = GEnv.Sound->play_film(m_rate, m_channels, m_track.speakers());
+        return m_feed;
+    }
+
+    // As much as the mixer has room for.
+    void feed()
+    {
+        while (const u32 room = m_feed->room())
+        {
+            if (m_at == m_loop)
+            {
+                m_at = m_silence = 0;
+                m_samples = {};
+                m_lasts = m_track.rewind();
+            }
+            if (!m_silence && m_samples.empty())
+            {
+                m_lasts = m_lasts && m_track.next() == Platform::VideoStep::Next && m_track.rate() == m_rate &&
+                    m_track.channels() == m_channels;
+                if (m_lasts)
+                    take();
+                else
+                    m_silence = m_loop - m_at;
+                continue;
+            }
+            const s64 ready = m_silence ? m_silence : s64(m_samples.size() / m_channels);
+            const u32 frames = u32(std::min({ s64(room), m_loop - m_at, ready }));
+            m_feed->put(m_silence ? nullptr : m_samples.data(), frames);
+            if (m_silence)
+                m_silence -= frames;
+            else
+                m_samples = m_samples.subspan(size_t(frames) * m_channels);
+            m_at += frames;
+        }
+    }
+};
+
+// A video decoded on a thread of its own a few frames ahead of the clock; at its end it starts over. One that is heard
+// goes by its sound.
 class VideoSource final : public CDaMediaSource
 {
-    struct Decoded
+public:
+    enum class Use : u8
     {
-        s64 time; // ms from the start of the playback, across loops
-        xr_vector<u8> pixels;
+        Texture,
+        SilentFilm,
+        Film,
     };
 
-    static constexpr size_t queue_depth = 3;
+private:
+    struct Frame
+    {
+        double time{}; // seconds from the start of the playback, across loops
+        xr_vector<u32> pixels;
+    };
 
-    xr_string m_path;
+    static constexpr size_t QUEUE = 3;
+    static constexpr auto FEEDING = std::chrono::milliseconds(100); // the mixer takes the sound without a word
+    static constexpr double FAR_BEHIND = .25;                       // seconds
+
+    const xr_string m_path;
+    const Use m_use;
     std::thread m_thread;
+
+    // Under the lock.
     std::mutex m_lock;
     std::condition_variable m_wake;
-    std::deque<Decoded> m_queue;
-    xr_vector<xr_vector<u8>> m_free;
-    xr_vector<u8> m_shown;
-    bool m_stop{};
-    bool m_opened{};
-    bool m_failed{};
-    bool m_started_mf{};
+    std::deque<Frame> m_queue;
+    xr_vector<xr_vector<u32>> m_free;
+    u32 m_frame_width{}, m_frame_height{};
+    std::shared_ptr<SoundFeed> m_feed;
+    bool m_opened{}, m_failed{}, m_stop{};
+
+    xr_vector<u32> m_shown;
     u32 m_start{};
 
-    // the picture inside the decoded frame (a decoder pads 1080 rows to 1088), and the frame's rows
-    u32 m_cropX{}, m_cropY{};
-    u32 m_bufferHeight{};
-    LONG m_stride{};
+    // The thread's: when the loop begins, the last frame in it, and how long one is shown, in seconds.
+    double m_loop{}, m_last{ -1. }, m_step{ .033 };
 
-    bool configure(IMFSourceReader* reader)
+    void decode(const Platform::FileBytes& file)
     {
-        IMFMediaType* type = nullptr;
-        if (FAILED(MFCreateMediaType(&type)))
-            return false;
-        type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
-        type->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_RGB32);
-        const HRESULT set = reader->SetCurrentMediaType(DWORD(MF_SOURCE_READER_FIRST_VIDEO_STREAM), nullptr, type);
-        release(type);
-        if (FAILED(set) || FAILED(reader->GetCurrentMediaType(DWORD(MF_SOURCE_READER_FIRST_VIDEO_STREAM), &type)))
-            return false;
-
-        UINT32 w = 0, h = 0;
-        MFGetAttributeSize(type, MF_MT_FRAME_SIZE, &w, &h);
-        m_bufferHeight = h;
-        m_stride = LONG(MFGetAttributeUINT32(type, MF_MT_DEFAULT_STRIDE, w * 4));
-        MFVideoArea area{};
-        UINT32 got = 0;
-        if (SUCCEEDED(type->GetBlob(MF_MT_MINIMUM_DISPLAY_APERTURE, reinterpret_cast<UINT8*>(&area), sizeof(area), &got)) &&
-            got == sizeof(area) && area.Area.cx > 0 && area.Area.cy > 0)
+        // A loading keeps every core busy.
+        if (m_use != Use::Texture)
+            Platform::set_thread_priority(Platform::ThreadPriority::above_normal);
+        Platform::VideoPicture picture;
+        const bool opened = picture.open(file);
         {
-            m_cropX = u32(area.OffsetX.value);
-            m_cropY = u32(area.OffsetY.value);
-            w = std::min<UINT32>(UINT32(area.Area.cx), w - m_cropX);
-            h = std::min<UINT32>(UINT32(area.Area.cy), h - m_cropY);
+            std::lock_guard guard(m_lock);
+            m_opened = true;
+            m_failed = !opened;
+            if (opened)
+            {
+                m_frame_width = picture.width();
+                m_frame_height = picture.height();
+            }
         }
-        release(type);
-        if (!w || !h)
-            return false;
-        m_width = w;
-        m_height = h;
-        return true;
-    }
-
-    void copy_frame(IMFSample* sample, xr_vector<u8>& out)
-    {
-        IMFMediaBuffer* buffer = nullptr;
-        if (FAILED(sample->ConvertToContiguousBuffer(&buffer)))
+        m_wake.notify_all();
+        if (!opened)
+        {
+            Msg("! [media] %s: the system cannot play this video (its codec may be missing)", m_path.c_str());
             return;
-        out.resize(size_t(m_width) * m_height * 4);
-
-        BYTE* scan0 = nullptr;
-        LONG pitch = 0;
-        IMF2DBuffer* buffer2d = nullptr;
-        if (SUCCEEDED(buffer->QueryInterface(IID_PPV_ARGS(&buffer2d))) && FAILED(buffer2d->Lock2D(&scan0, &pitch)))
-        {
-            scan0 = nullptr;
-            release(buffer2d);
-        }
-        if (!buffer2d)
-        {
-            // a bottom-up picture's first row is the last one in memory
-            BYTE* data = nullptr;
-            DWORD length = 0;
-            if (SUCCEEDED(buffer->Lock(&data, nullptr, &length)))
-            {
-                pitch = m_stride;
-                const size_t needed = size_t(std::abs(pitch)) * m_bufferHeight;
-                if (needed <= length && size_t(m_cropX + m_width) * 4 <= size_t(std::abs(pitch)) && m_cropY + m_height <= m_bufferHeight)
-                    scan0 = pitch < 0 ? data + size_t(-pitch) * (m_bufferHeight - 1) : data;
-                else
-                    buffer->Unlock();
-            }
         }
 
-        if (scan0)
+        // The sound begins when there is a picture to it.
+        std::optional<FilmSound> sound;
+        bool goes = next(picture, nullptr);
+        if (goes && m_use == Use::Film)
         {
-            // RGB32 is B, G, R, unused: the texture wants R, G, B and an opaque alpha
-            for (u32 y = 0; y < m_height; ++y)
+            sound.emplace();
+            if (std::shared_ptr<SoundFeed> feed = sound->open(file, picture.length()))
             {
-                const u8* src = scan0 + s64(y + m_cropY) * pitch + size_t(m_cropX) * 4;
-                u8* dst = &out[size_t(y) * m_width * 4];
-                for (u32 x = 0; x < m_width; ++x, src += 4, dst += 4)
-                {
-                    dst[0] = src[2];
-                    dst[1] = src[1];
-                    dst[2] = src[0];
-                    dst[3] = 255;
-                }
+                std::lock_guard guard(m_lock);
+                m_feed = std::move(feed);
             }
-            if (buffer2d)
-                buffer2d->Unlock2D();
             else
-                buffer->Unlock();
+                sound.reset();
         }
-        release(buffer2d);
-        release(buffer);
-    }
-
-    void run(IMFSourceReader* reader)
-    {
-        s64 loopBase = 0; // ms the loops before this one took
-        s64 lastTime = 0;
-        s64 frameStep = 33;
-        while (true)
+        while (goes)
         {
+            if (sound)
+                sound->feed();
             {
                 std::unique_lock guard(m_lock);
-                m_wake.wait(guard, [&] { return m_stop || m_queue.size() < queue_depth; });
+                const auto ready = [this] { return m_stop || m_queue.size() < QUEUE; };
+                if (!sound)
+                    m_wake.wait(guard, ready);
+                else if (!m_wake.wait_for(guard, FEEDING, ready))
+                    continue;
                 if (m_stop)
                     return;
             }
-
-            DWORD flags = 0;
-            LONGLONG stamp = 0;
-            IMFSample* sample = nullptr;
-            if (FAILED(reader->ReadSample(DWORD(MF_SOURCE_READER_FIRST_VIDEO_STREAM), 0, nullptr, &flags, &stamp, &sample)))
-            {
-                release(sample);
-                break;
-            }
-            if (flags & MF_SOURCE_READERF_ENDOFSTREAM)
-            {
-                release(sample);
-                PROPVARIANT start;
-                PropVariantInit(&start);
-                start.vt = VT_I8;
-                start.hVal.QuadPart = 0;
-                const HRESULT seek = reader->SetCurrentPosition(GUID_NULL, start);
-                PropVariantClear(&start);
-                if (FAILED(seek) || lastTime <= 0)
-                    break;
-                loopBase += lastTime + frameStep;
-                lastTime = 0;
-                continue;
-            }
-            if (flags & MF_SOURCE_READERF_ERROR)
-            {
-                release(sample);
-                break;
-            }
-            // A stream that changes its frame mid-way: the new layout, and an end where the size moved.
-            if (flags & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED)
-            {
-                const u32 width = m_width, height = m_height;
-                if (!configure(reader) || m_width != width || m_height != height)
-                {
-                    release(sample);
-                    break;
-                }
-            }
-            if (!sample)
-                continue;
-
-            const s64 time = stamp / 10000;
-            if (time > lastTime)
-                frameStep = std::clamp<s64>(time - lastTime, 1, 200);
-            lastTime = time;
-
-            xr_vector<u8> pixels;
-            {
-                std::lock_guard guard(m_lock);
-                if (!m_free.empty())
-                {
-                    pixels = std::move(m_free.back());
-                    m_free.pop_back();
-                }
-            }
-            copy_frame(sample, pixels);
-            release(sample);
-            std::lock_guard guard(m_lock);
-            m_queue.push_back({ loopBase + time, std::move(pixels) });
+            goes = next(picture, sound ? &*sound : nullptr);
         }
         Msg("! [media] %s: the video stopped playing", m_path.c_str());
     }
 
-    void thread_main(IStream* stream)
+    // One more frame; false when there is none.
+    bool next(Platform::VideoPicture& picture, const FilmSound* sound)
     {
-        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-        IMFByteStream* bytes = nullptr;
-        IMFAttributes* attributes = nullptr;
-        IMFSourceReader* reader = nullptr;
-        bool ok = SUCCEEDED(MFCreateMFByteStreamOnStream(stream, &bytes)) && SUCCEEDED(MFCreateAttributes(&attributes, 1)) &&
-            SUCCEEDED(attributes->SetUINT32(MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, TRUE)) &&
-            SUCCEEDED(MFCreateSourceReaderFromByteStream(bytes, attributes, &reader)) &&
-            SUCCEEDED(reader->SetStreamSelection(DWORD(MF_SOURCE_READER_ALL_STREAMS), FALSE)) &&
-            SUCCEEDED(reader->SetStreamSelection(DWORD(MF_SOURCE_READER_FIRST_VIDEO_STREAM), TRUE)) &&
-            configure(reader);
-        release(attributes);
-        stream->Release();
+        Platform::VideoStep step = picture.next();
+        if (step == Platform::VideoStep::End)
+        {
+            // A single picture is shown for good, unless there is something to hear with it.
+            if (m_last < 0. || (!sound && m_last <= 0.) || !picture.rewind())
+                return false;
+            m_loop += sound ? picture.length() : m_last + m_step;
+            m_last = -1.;
+            step = picture.next();
+        }
+        // Whoever shows it has a texture of the size it began with.
+        if (step != Platform::VideoStep::Next || picture.width() != m_frame_width || picture.height() != m_frame_height)
+            return false;
+        const double time = std::max(picture.time(), 0.);
+        if (time > m_last && m_last >= 0.)
+            m_step = std::clamp(time - m_last, .001, .2);
+        m_last = time;
+
+        Frame frame{ m_loop + time };
         {
             std::lock_guard guard(m_lock);
-            m_opened = true;
-            m_failed = !ok;
+            if (!m_free.empty())
+            {
+                frame.pixels = std::move(m_free.back());
+                m_free.pop_back();
+            }
         }
-        m_wake.notify_all();
-        if (ok)
-            run(reader);
-        release(reader);
-        release(bytes);
-        CoUninitialize();
+        frame.pixels.resize(size_t(m_frame_width) * m_frame_height);
+        if (!picture.copy(frame.pixels.data()))
+            return false;
+        std::lock_guard guard(m_lock);
+        m_queue.push_back(std::move(frame));
+        return true;
     }
 
 public:
+    VideoSource(pcstr fn, Use use) : m_path(fn), m_use(use) {}
+
     ~VideoSource() override
     {
         {
@@ -781,35 +675,32 @@ public:
         m_wake.notify_all();
         if (m_thread.joinable())
             m_thread.join();
-        if (m_started_mf)
-            mf_stop();
     }
 
-    bool Open(pcstr fn)
+    bool Start()
     {
-        m_path = fn;
-        IReader* file = FS.r_open(fn);
+        IReader* file = FS.r_open(m_path.c_str());
         if (!file)
-            return false;
-        if (!mf_start())
         {
-            FS.r_close(file);
-            Msg("! [media] %s: Media Foundation is not available on this system", fn);
+            Msg("! [media] %s: the video cannot be read", m_path.c_str());
             return false;
         }
-        m_started_mf = true;
-        IStream* stream = new ReaderStream(file);
-        m_thread = std::thread([this, stream] { thread_main(stream); });
+        const auto* data = static_cast<const u8*>(file->pointer());
+        Platform::FileBytes bytes{ { data, size_t(file->length()) },
+            { data, [file](const u8*) mutable { FS.r_close(file); } } };
+        m_thread = Threading::RunThread("Video", [this, bytes = std::move(bytes)] { decode(bytes); });
+        return true;
+    }
 
+    // Until its size is known: black until the first frame. False when it cannot be played.
+    bool Wait()
+    {
         std::unique_lock guard(m_lock);
-        m_wake.wait(guard, [&] { return m_opened; });
+        m_wake.wait(guard, [this] { return m_opened; });
         if (m_failed)
             return false;
-        // black until the first frame
-        m_shown.assign(size_t(m_width) * m_height * 4, 0);
-        for (size_t i = 3; i < m_shown.size(); i += 4)
-            m_shown[i] = 255;
-        m_pixels = m_shown.data();
+        m_shown.assign(size_t(m_frame_width) * m_frame_height, 0xff000000);
+        show();
         return true;
     }
 
@@ -821,27 +712,35 @@ public:
             if (m_queue.empty())
                 return false;
             m_started = true;
-            m_start = time - u32(std::max<s64>(m_queue.front().time, 0));
+            m_start = time - u32(m_queue.front().time * 1000.);
         }
-        const s64 clock = s64(time - m_start);
-        s64 shownTime = -1;
+        const double clock = m_feed ? m_feed->heard() : double(time - m_start) * .001;
+        double shown = -1.;
         while (!m_queue.empty() && m_queue.front().time <= clock)
         {
             if (!m_shown.empty())
                 m_free.push_back(std::move(m_shown));
-            shownTime = m_queue.front().time;
+            shown = m_queue.front().time;
             m_shown = std::move(m_queue.front().pixels);
             m_queue.pop_front();
         }
-        if (shownTime < 0)
+        if (shown < 0.)
             return false;
         // A texture nobody drew for a while finds its decoder waiting far behind the clock: the video
         // goes on from there instead of racing to catch up.
-        if (clock - shownTime > 250)
-            m_start = time - u32(shownTime);
+        if (clock - shown > FAR_BEHIND)
+            m_start = time - u32(shown * 1000.);
         m_wake.notify_all();
-        m_pixels = m_shown.data();
+        show();
         return true;
+    }
+
+private:
+    void show()
+    {
+        m_width = m_frame_width;
+        m_height = m_frame_height;
+        m_pixels = reinterpret_cast<const u8*>(m_shown.data());
     }
 };
 } // namespace
@@ -866,17 +765,19 @@ CDaMediaSource* CDaMediaSource::Open(DaMediaKind kind, pcstr fn)
     }
     else if (kind == DaMediaKind::Video)
     {
-        auto* video = xr_new<VideoSource>();
-        if (video->Open(fn))
+        auto* video = xr_new<VideoSource>(fn, VideoSource::Use::Texture);
+        if (video->Start() && video->Wait())
             return video;
         xr_delete(video);
-        Msg("! [media] %s: Media Foundation cannot play this video (its codec may be missing)", fn);
     }
     return nullptr;
 }
 
-IStream* da_media_open_stream(pcstr fn)
+CDaMediaSource* CDaMediaSource::OpenFilm(pcstr fn, bool silent)
 {
-    IReader* file = FS.r_open(fn);
-    return file ? new ReaderStream(file) : nullptr;
+    auto* film = xr_new<VideoSource>(fn, silent ? VideoSource::Use::SilentFilm : VideoSource::Use::Film);
+    if (film->Start())
+        return film;
+    xr_delete(film);
+    return nullptr;
 }

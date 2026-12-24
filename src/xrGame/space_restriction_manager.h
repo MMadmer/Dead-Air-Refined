@@ -2,7 +2,8 @@
 // Released under the MIT licence, see License.txt
 //
 // The restrictors of the level by their names, and which of them every creature minds. The game thread changes it while no
-// worker asks; what the creatures ask is a snapshot (space_restriction_snapshot.h).
+// worker asks; what the creatures ask is a snapshot (space_restriction_snapshot.h). What a frame changes comes to the
+// creatures at once, ahead of the search for their ways (settle).
 #pragma once
 
 #include "xrServerEntities/restriction_space.h"
@@ -66,6 +67,9 @@ public:
     void add_restrictions(Client& client, const shared_str& out, const shared_str& in);
     void remove_restrictions(Client& client, const shared_str& out, const shared_str& in);
     void unrestrict(Client& client);
+    // The changes since the last time: the restrictors everybody minds are put into everybody's lists, and what is minded
+    // and not known yet is begun in the background.
+    void settle();
     void clear();
 
     // The lists everybody minds.
@@ -92,11 +96,15 @@ private:
     RestrictorNames m_default_in;
     xr_map<std::pair<shared_str, shared_str>, Combination> m_combinations;
     xr_vector<Client*> m_clients;
+    // Since the last settle().
+    bool m_defaults_changed{};
+    bool m_changed{};
 
     Combination* combination(RestrictorNames& out, RestrictorNames& in);
+    // Finds what the creature minds by its own lists and those of everybody.
+    void compose(Client& client);
     void release(Combination* combination);
-    void collect_garbage();
+    void collect_garbage(bool defaults_changed);
     // Puts the restrictor of the name in the place of the one there is, or nothing.
     void change_restrictor(const shared_str& name, std::unique_ptr<CSpaceRestrictionShape> restrictor);
-    void restrict_everybody();
 };

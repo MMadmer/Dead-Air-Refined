@@ -240,7 +240,7 @@ public:
     void SetProgram(gvk::Program* program) override;
     void DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex) override;
     void Draw(UINT vertexCount, UINT startVertex) override;
-    HRESULT Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped) override;
+    gvk::Result Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped) override;
     void Unmap(gvk::Resource* resource, UINT subresource) override;
     void IASetInputLayout(gvk::InputLayout* layout) override;
     void IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffers, const UINT* strides, const UINT* offsets) override;
@@ -249,7 +249,7 @@ public:
     void IASetPrimitiveTopology(gvk::PrimitiveTopology topology) override;
     void Begin(gvk::Asynchronous* async) override;
     void End(gvk::Asynchronous* async) override;
-    HRESULT GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags) override;
+    gvk::Result GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags) override;
     void BeginPass(const gvk::PassDesc& desc) override;
     void EndPass() override;
     void OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UINT sampleMask) override;
@@ -275,7 +275,7 @@ public:
     void ClearState() override;
     void Flush() override;
     gvk::DeviceContextType GetType() override { return gvk::DEVICE_CONTEXT_IMMEDIATE; }
-    HRESULT FinishCommandList(BOOL restoreState, gvk::CommandList** list) override;
+    gvk::Result FinishCommandList(BOOL restoreState, gvk::CommandList** list) override;
 
     // ---- writer services of the native API and the swap chain ----
     // Frame memory the recording thread uses in the frame being written.
@@ -285,7 +285,7 @@ public:
 
 private:
     class Labels;
-    HRESULT MapStaging(gvk::Resource* resource, Resource* r, UINT sub, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped);
+    gvk::Result MapStaging(gvk::Resource* resource, Resource* r, UINT sub, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped);
     void NoteStagingWrite(gvk::Resource* dst);
 
     Device* m_device;

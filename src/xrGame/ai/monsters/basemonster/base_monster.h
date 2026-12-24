@@ -122,8 +122,6 @@ public:
     void OnEvent(const GameEvent& event) override;
     u16 PHGetSyncItemsNumber() override { return inherited::PHGetSyncItemsNumber(); }
     CPHSynchronize* PHGetSyncItem(u16 item) override { return inherited::PHGetSyncItem(item); }
-    void PHUnFreeze() override { return inherited::PHUnFreeze(); }
-    void PHFreeze() override { return inherited::PHFreeze(); }
     bool UsedAI_Locations() override { return inherited::UsedAI_Locations(); }
     const SRotation Orientation() const override { return inherited::Orientation(); }
     void on_restrictions_change() override;
@@ -625,9 +623,8 @@ public:
 template <class Type>
 bool CBaseMonster::get_debug_var(pcstr var_name, Type& result)
 {
-    char* full_var_name;
-    STRCONCAT(full_var_name, get_monster_class_name(), "_", var_name);
-    return ai_dbg::get_var(full_var_name, result);
+    string256 full_var_name;
+    return ai_dbg::get_var(strconcat(full_var_name, get_monster_class_name(), "_", var_name), result);
 }
 #endif // DEBUG
 

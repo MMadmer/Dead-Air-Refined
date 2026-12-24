@@ -43,10 +43,16 @@ private:
     Fmatrix m_place{};
     u16 m_id{};
     Feel::Touched m_visitors;
-    // All that touch it, those it does not take as well, and those that are a step too short to be told of away from it.
+    // Where it was last looked around it. One that has moved is known what is about it further than it reaches, and is
+    // looked around again when it has gone that far.
+    Fsphere m_looked{};
+    bool m_roams{};
+    // All that touch it, those it does not take as well, and those that are a step too short to be told of away from it;
+    // of one that has moved, all where it was looked.
     xr_vector<ObjectHandle> m_near;
 
     [[nodiscard]] bool touches(const Fsphere& ball, float spare = 0.f) const;
+    [[nodiscard]] bool is_near(const Fsphere& ball) const;
     // Whether the straight way goes through it.
     [[nodiscard]] bool crossed(const Fvector& from, const Fvector& to) const;
     [[nodiscard]] bool holds(const IGameObject* thing) const;
@@ -73,7 +79,7 @@ public:
     TriggerWorld(const TriggerWorld&) = delete;
 
     // The volume, which has the id of its object and stands at the object's place, looks who is inside: at the things it
-    // knows, and at all around it when it looks for the first time or from another place. The shape outlives its watch.
+    // knows, and at all around it when it looks for the first time or from a new place. The shape outlives its watch.
     void look(TriggerVolume& volume, u16 id, const Volume& shape, const Fmatrix& place);
     // The thing has left a place, whether for another one or for none, or has come to its first.
     void moved(ObjectHandle thing, const Fsphere& from);

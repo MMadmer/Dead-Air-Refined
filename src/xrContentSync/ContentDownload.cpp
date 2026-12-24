@@ -118,6 +118,7 @@ struct Asset
     std::string hash;
     std::string releaseTag;
     std::uint64_t size{};
+    std::filesystem::path place; // of a file of the game itself
 };
 
 // One job: a bundle, and what it needs to be made from chunks when that pays - the published table
@@ -146,12 +147,21 @@ std::string asset_url(const Options& options, const std::string& releaseTag, con
     return base + "/" + releaseTag + "/" + name;
 }
 
-// The revisions of a bundle's slot this installation holds: every bundle-shaped file in
-// database\ with the same group and shard, whatever its hash - including a damaged copy under
-// the wanted name, most of which is usually still right.
-std::vector<std::filesystem::path> slot_bases(const ContentPaths::Layout& paths, const std::string& bundleName)
+// What this installation holds of an asset. Of a file of the game itself: the damaged one in its
+// place. Of a bundle: the revisions of its slot, every bundle-shaped file in database\ with the
+// same group and shard, whatever its hash - including a damaged copy under the wanted name, most
+// of which is usually still right.
+std::vector<std::filesystem::path> bases_of(const ContentPaths::Layout& paths, const Asset& asset)
 {
     std::vector<std::filesystem::path> bases;
+    if (!asset.place.empty())
+    {
+        std::error_code error;
+        if (std::filesystem::is_regular_file(asset.place, error))
+            bases.push_back(asset.place);
+        return bases;
+    }
+    const std::string& bundleName = asset.name;
     ContentManifest::BundleName wanted;
     if (!ContentManifest::SplitBundleName(bundleName, wanted))
         return bases;
@@ -283,7 +293,7 @@ void prepare(Work& item, Net::Client& client, const ContentPaths::Layout& paths,
     };
     const std::uint64_t from = resume_offset(paths, bundle);
     item.expected = bundle.size - from;
-    item.bases = slot_bases(paths, bundle.name);
+    item.bases = bases_of(paths, bundle);
 
     std::string error;
     auto chunks = std::make_shared<UpdatePack::Chunks>();
@@ -611,7 +621,7 @@ bool fetch_one(const Work& item, Net::Client& client, const ContentPaths::Layout
     return false;
 }
 
-std::vector<Work> collect_work(const ContentResolver::Plan& plan)
+std::vector<Work> collect_work(const ContentResolver::Plan& plan, const ContentPaths::Layout& paths)
 {
     std::vector<Work> work;
     for (const ContentResolver::Job& job : plan.jobs)
@@ -620,7 +630,8 @@ std::vector<Work> collect_work(const ContentResolver::Plan& plan)
             continue;
 
         Work item;
-        item.bundle = {job.bundle.name, job.bundle.hash, job.bundle.releaseTag, job.bundle.size};
+        item.bundle = {job.bundle.name, job.bundle.hash, job.bundle.releaseTag, job.bundle.size,
+            job.bundle.OfGame() ? ContentResolver::Installed(paths, job.bundle) : std::filesystem::path{}};
         work.push_back(std::move(item));
     }
     return work;
@@ -659,7 +670,7 @@ std::string QaBaseUrl()
 std::uint64_t Estimate(const ContentResolver::Plan& plan, const ContentPaths::Layout& paths, const Options& options)
 {
     const std::stop_token& cancel = options.cancel;
-    std::vector<Work> work = collect_work(plan);
+    std::vector<Work> work = collect_work(plan, paths);
     Options quiet = options;
     quiet.onProgress = nullptr;
     prepare_all(work, paths, quiet, cancel);
@@ -674,7 +685,7 @@ Result Fetch(const ContentResolver::Plan& plan, const ContentPaths::Layout& path
     Result result;
     const std::stop_token& cancel = options.cancel;
 
-    std::vector<Work> work = collect_work(plan);
+    std::vector<Work> work = collect_work(plan, paths);
     if (work.empty())
     {
         result.ok = true;

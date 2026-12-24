@@ -9,6 +9,7 @@
 #include "xrCore/Threading/ScopeLock.hpp"
 
 #include <bit>
+#include <charconv>
 #include <type_traits>
 
 namespace
@@ -45,6 +46,25 @@ void read_comment(std::span<const u8> comment, SoundHeader& header)
     header.base_volume = version == 1 ? 1.f : number(3);
     header.game_type = field(version == 1 ? 3 : 4);
     header.max_ai_distance = version == 3 ? number(5) : header.max_distance;
+    header.recorded_min = header.min_distance;
+    header.recorded_max = header.max_distance;
+    header.recorded_volume = header.base_volume;
+}
+
+// Who writes a description's values into the file names in another comment what stood there before: the least and the
+// greatest distance and the volume, or nothing.
+void read_recorded(pcstr text, SoundHeader& header)
+{
+    if (!text)
+        return;
+    const char* end = text + xr_strlen(text);
+    for (float* value : { &header.recorded_min, &header.recorded_max, &header.recorded_volume })
+    {
+        *value = NAN;
+        while (text != end && *text == ' ')
+            ++text;
+        text = std::from_chars(text, end, *value).ptr;
+    }
 }
 
 // The file system knows its files by their names in lower case.
@@ -90,6 +110,7 @@ bool SoundCatalog::read(pcstr path, Entry& entry)
     entry.header.channels = sound.channels();
     entry.header.frames = sound.frames();
     read_comment(sound.comment(), entry.header);
+    read_recorded(sound.comment("RECORDED"), entry.header);
 
     ScopeLock lock(&m_lock);
     Entry& kept = m_entries[entry.name];
@@ -121,7 +142,7 @@ void SoundCatalog::learn(pcstr file, const SoundFindings& findings)
 
 void SoundCatalog::open(pcstr path, pcstr folder)
 {
-    static_assert(std::is_trivially_copyable_v<Entry> && sizeof(Entry) == 80);
+    static_assert(std::is_trivially_copyable_v<Entry> && sizeof(Entry) == 96);
 
     // The file system knows its files by their names in lower case.
     string_path name;

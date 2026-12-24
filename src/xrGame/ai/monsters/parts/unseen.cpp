@@ -120,7 +120,7 @@ void Unseen::begin_death()
     {
         Fmatrix lying = body.XFORM();
         lying.translate_over(ground());
-        shell->SetTransform(lying, mh_unspecified);
+        shell->SetTransform(lying);
     }
     else
         body.Position() = ground();

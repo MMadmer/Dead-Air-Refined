@@ -332,18 +332,9 @@ uint32_t StatedLanguage(const CompileRequest& request)
     return 2021;
 }
 
-// One DXC run with the fixed arguments up to `fixedCount`.
-bool Run(const CompileRequest& request, uint32_t fixedCount, CompileResult& result)
+// CommandOf with the fixed arguments up to `fixedCount`.
+std::vector<std::wstring> Command(const CompileRequest& request, uint32_t fixedCount)
 {
-    Instances* dxc = nullptr;
-    if (!ThreadInstances(dxc))
-    {
-        result.messages = "no DXC instance on this thread";
-        return false;
-    }
-    std::string source(request.source, request.size);
-    MakeUtf8(source);
-
     std::vector<std::wstring> text;
     text.reserve(16 + 2 * size_t(request.defineCount) + fixedCount + request.argCount);
     text.push_back(Platform::Widen(request.name ? request.name : "shader.hlsl"));
@@ -381,6 +372,22 @@ bool Run(const CompileRequest& request, uint32_t fixedCount, CompileResult& resu
         if (request.args[i])
             text.emplace_back(request.args[i]);
     }
+    return text;
+}
+
+// One DXC run with the fixed arguments up to `fixedCount`.
+bool Run(const CompileRequest& request, uint32_t fixedCount, CompileResult& result)
+{
+    Instances* dxc = nullptr;
+    if (!ThreadInstances(dxc))
+    {
+        result.messages = "no DXC instance on this thread";
+        return false;
+    }
+    std::string source(request.source, request.size);
+    MakeUtf8(source);
+
+    const std::vector<std::wstring> text = Command(request, fixedCount);
     std::vector<LPCWSTR> args;
     args.reserve(text.size());
     for (const std::wstring& arg : text)
@@ -451,6 +458,11 @@ const wchar_t* const* CompileArguments(uint32_t& count)
 {
     count = uint32_t(std::size(kArguments));
     return kArguments;
+}
+
+std::vector<std::wstring> CommandOf(const CompileRequest& request)
+{
+    return Command(request, uint32_t(std::size(kArguments)));
 }
 
 bool LoadCompiler(const wchar_t* folder, std::string& reason)

@@ -124,6 +124,38 @@ std::string FolderOf(const Permutation& permutation)
     return permutation.native ? FolderOf(permutation.path) : std::string();
 }
 
+// Calls `use` with the request of a permutation, which points into what lives here.
+template <typename Use>
+auto WithRequest(const Session& session, Sources& sources, const Permutation& permutation, Use use)
+{
+    const std::vector<Definition> definitions = DefinesOf(session, permutation);
+    std::vector<Define> defines;
+    defines.reserve(definitions.size());
+    for (const Definition& define : definitions)
+        defines.push_back({define.name.c_str(), define.value.c_str()});
+    const std::string target = TargetOf(session, permutation);
+    const std::string name = permutation.native ? permutation.path : permutation.path.substr(FolderOf(permutation.path).size());
+
+    CompileRequest request;
+    request.source = permutation.source.data();
+    request.size = permutation.source.size();
+    request.name = name.c_str();
+    request.entry = permutation.entry.c_str();
+    request.target = target.c_str();
+    request.defines = defines.data();
+    request.defineCount = uint32_t(defines.size());
+    request.flags = session.flags;
+    request.hlsl = permutation.native ? 2021 : 0;
+    request.args = permutation.native ? kNativeArguments : kEngineArguments;
+    request.argCount = uint32_t(permutation.native ? std::size(kNativeArguments) : std::size(kEngineArguments));
+    request.include = [](void* user, const char* file, std::string& text) {
+        const std::string path = SourcePath(file);
+        return !path.empty() && static_cast<Sources*>(user)->read(path, text);
+    };
+    request.user = &sources;
+    return use(request);
+}
+
 template <typename T>
 void Append(std::vector<uint8_t>& out, const T& value)
 {
@@ -321,38 +353,18 @@ PermutationKey KeyOf(const Session& session, Sources& sources, const Permutation
     return {name.value, source.value};
 }
 
+std::vector<std::wstring> PermutationCommand(const Session& session, Sources& sources, const Permutation& permutation)
+{
+    return WithRequest(session, sources, permutation, [](const CompileRequest& request) { return CommandOf(request); });
+}
+
 bool CompilePermutation(const Session& session, Sources& sources, const Permutation& permutation,
     std::vector<uint8_t>& container, std::string& messages)
 {
     container.clear();
-    const std::vector<Definition> definitions = DefinesOf(session, permutation);
-    std::vector<Define> defines;
-    defines.reserve(definitions.size());
-    for (const Definition& define : definitions)
-        defines.push_back({define.name.c_str(), define.value.c_str()});
-    const std::string target = TargetOf(session, permutation);
-    const std::string name = permutation.native ? permutation.path : permutation.path.substr(FolderOf(permutation.path).size());
-
-    CompileRequest request;
-    request.source = permutation.source.data();
-    request.size = permutation.source.size();
-    request.name = name.c_str();
-    request.entry = permutation.entry.c_str();
-    request.target = target.c_str();
-    request.defines = defines.data();
-    request.defineCount = uint32_t(defines.size());
-    request.flags = session.flags;
-    request.hlsl = permutation.native ? 2021 : 0;
-    request.args = permutation.native ? kNativeArguments : kEngineArguments;
-    request.argCount = uint32_t(permutation.native ? std::size(kNativeArguments) : std::size(kEngineArguments));
-    request.include = [](void* user, const char* file, std::string& text) {
-        const std::string path = SourcePath(file);
-        return !path.empty() && static_cast<Sources*>(user)->read(path, text);
-    };
-    request.user = &sources;
-
     CompileResult result;
-    const bool compiled = Compile(request, result);
+    const bool compiled = WithRequest(session, sources, permutation,
+        [&result](const CompileRequest& request) { return Compile(request, result); });
     messages = std::move(result.messages);
     if (!compiled)
         return false;

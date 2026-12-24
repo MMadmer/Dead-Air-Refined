@@ -7,9 +7,9 @@
 class CPHShellSplitter;
 
 class CPHShell;
-class CODEGeom;
-using id_geom = std::pair<u16, CODEGeom*>;
-using GEOM_MAP = xr_map<u16, CODEGeom*>;
+class CPHElementShape;
+using id_geom = std::pair<u16, CPHElementShape*>;
+using GEOM_MAP = xr_map<u16, CPHElementShape*>;
 
 class CPHShellSplitter
 {
@@ -43,11 +43,9 @@ class CPHShellSplitterHolder : public CPHUpdateObject // call all Fractures and 
     CPHShell* m_pShell; // purpose: to extract elements and joints corresponded splitters
     SPLITTER_STORAGE m_splitters; //
     GEOM_MAP m_geom_root_map; // to find geom pointer by bone id
-    void PhTune(dReal step) override; // call fractures PhTune for element splitters
-    // m_pShell->m_elements[m_splitters[i]->m_element]->m_pFracturesHolder->PhTune()
-    void PhDataUpdate(dReal step) override; // call fractures PhDataUpdate for element splitters
+    void PhTune(float /*step*/) override {}
+    void PhDataUpdate(float step) override; // call fractures PhDataUpdate for element splitters
     // m_pShell->m_elements[m_splitters[i]->m_element]->m_pFracturesHolder->PhDataUpdate()
-    bool CheckSplitter(u16 aspl); //
     shell_root SplitJoint(u16 aspl); // create new shell moving into it departed elements and joints
     shell_root ElementSingleSplit(const element_fracture& split_elem, const CPHElement* source_element);
     void SplitElement(u16 aspl, PHSHELL_PAIR_VECTOR& out_shels); //

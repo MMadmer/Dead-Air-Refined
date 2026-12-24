@@ -8,7 +8,6 @@ target_sources_grouped(
     Animation/Blends.h
     Animation/Bone.cpp
     Animation/Bone.hpp
-    Animation/BoneEditor.cpp
     Animation/BoneTree.cpp
     Animation/BoneTree.h
     Animation/ClipSet.cpp
@@ -77,49 +76,8 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Compression\\lzo"
     FILES
-    Compression/lzo_compressor.cpp
-    Compression/lzo_compressor.h
     Compression/rt_compressor.cpp
     Compression/rt_compressor.h
-)
-
-target_sources_grouped(
-    TARGET xrCore
-    NAME "Compression\\ppmd"
-    FILES
-    Compression/ppmd_compressor.cpp
-    Compression/ppmd_compressor.h
-)
-
-target_sources_grouped(
-    TARGET xrCore
-    NAME "Compression\\ppmd\\common"
-    FILES
-    Compression/PPMd.h
-    Compression/PPMdType.h
-)
-
-target_sources_grouped(
-    TARGET xrCore
-    NAME "Compression\\ppmd\\core"
-    FILES
-    Compression/Coder.hpp
-    Compression/Model.cpp
-)
-
-target_sources_grouped(
-    TARGET xrCore
-    NAME "Compression\\ppmd\\core\\allocator"
-    FILES
-    Compression/SubAlloc.hpp
-)
-
-target_sources_grouped(
-    TARGET xrCore
-    NAME "Compression\\ppmd\\stream"
-    FILES
-    Compression/compression_ppmd_stream.h
-    Compression/compression_ppmd_stream_inline.h
 )
 
 target_sources_grouped(
@@ -259,9 +217,13 @@ target_sources_grouped(
     Platform/Library.h
     Platform/Memory.h
     Platform/Program.h
+    Platform/Sampler.cpp
+    Platform/Sampler.h
     Platform/Shortcuts.h
     Platform/System.h
     Platform/Thread.h
+    Platform/VideoFile.h
+    Platform/WatchedThread.h
     Platform/WideText.h
 )
 
@@ -283,11 +245,14 @@ if (WIN32)
         Platform/Windows/Report/Reporter.cpp
         Platform/Windows/Report/Text.cpp
         Platform/Windows/Report/Threads.cpp
+        Platform/Windows/Sampler.cpp
         Platform/Windows/Shortcuts.cpp
         Platform/Windows/StackTrace.cpp
+        Platform/Windows/Symbols.h
         Platform/Windows/System.cpp
         Platform/Windows/Thread.cpp
         Platform/Windows/ThreadState.h
+        Platform/Windows/VideoFile.cpp
         Platform/Windows/WideText.cpp
     )
 else()
@@ -300,11 +265,13 @@ else()
         Platform/Linux/Names.cpp
         Platform/Linux/Names.h
         Platform/Linux/Program.cpp
+        Platform/Linux/Sampler.cpp
         Platform/Linux/Shortcuts.cpp
         Platform/Linux/StackTrace.cpp
         Platform/Linux/System.cpp
         Platform/Linux/Thread.cpp
         Platform/Linux/ThreadState.h
+        Platform/Linux/VideoFile.cpp
     )
 endif()
 target_sources_grouped(TARGET xrCore NAME "Platform\\System" FILES ${XRAY_PLATFORM_SOURCES})
@@ -371,7 +338,6 @@ target_sources_grouped(
     _random.h
     AnyButLast.h
     _rect.h
-    _sphere.cpp
     _sphere.h
     _vector2.h
     _vector3d.h
@@ -388,7 +354,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Math\\Extensions"
     FILES
-    #ChooseTypes.H
     _std_extensions.cpp
     _std_extensions.h
     clsid.cpp
@@ -398,14 +363,6 @@ target_sources_grouped(
     xr_token.h
     xr_trims.cpp
     xr_trims.h
-)
-
-target_sources_grouped(
-    TARGET xrCore
-    NAME "Math\\Extensions\\buffer_vector"
-    FILES
-    buffer_vector.h
-    buffer_vector_inline.h
 )
 
 target_sources_grouped(
@@ -470,9 +427,7 @@ target_sources_grouped(
     NAME "shared memory/string library"
     FILES
     crc32.cpp
-    string_concatenations.cpp
     string_concatenations.h
-    string_concatenations_inline.h
     xr_resource.h
     InternPool.h
     xrsharedmem.cpp

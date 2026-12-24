@@ -4,7 +4,6 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Blends.h"
 class imotion_position;
-enum motion_history_state;
 class imotion_position : public interactive_motion
 {
 private:
@@ -14,7 +13,6 @@ private:
     float m_ahead{};
     u32 m_moved_at{}; // the moment the body has come to
     poses::LayerId m_root_turn{};
-    bool shell_motion_has_history;
 
 public:
     imotion_position();

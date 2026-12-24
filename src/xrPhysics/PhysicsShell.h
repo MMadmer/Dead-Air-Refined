@@ -2,11 +2,12 @@
 
 #include "xrCore/_flags.h"
 #include "xrCore/Animation/Bone.hpp"
-#include "xrEngine/IPhysicsShell.h"
+#include "IPhysicsShell.h"
 
 #include "PHDefs.h"
 #include "PhysicsCommon.h"
-#include "ICollideValidator.h"
+#include "ContactRules.h"
+#include "CollideClasses.h"
 #include "xrServerEntities/alife_space.h"
 
 #include "xrScriptEngine/ScriptExporter.hpp"
@@ -26,20 +27,11 @@ struct NearestToPointCallback;
 class CPHShellSplitterHolder;
 class IKinematics;
 class shared_str;
-using CLClassBits = u32;
-using CLBits = u32;
 struct SAllDDOParams;
 struct Fcylinder;
 struct Fsphere;
 struct Fobb;
 struct Fquaternion;
-
-enum motion_history_state
-{
-    mh_clear = 0,
-    mh_unspecified,
-    mh_not_clear,
-};
 
 struct physicsBone
 {
@@ -100,23 +92,21 @@ public:
     virtual void set_DynamicLimits(float l_limit = default_l_limit, float w_limit = default_w_limit) = 0;
     virtual void set_DynamicScales(float l_scale = default_l_scale, float w_scale = default_w_scale) = 0;
     virtual void set_ContactCallback(ContactCallbackFun* callback) = 0;
-    virtual void set_ObjectContactCallback(ObjectContactCallbackFun* callback) = 0;
+    // Hears of what the bodies meet, once a step is over.
+    virtual void add_ContactEvent(ContactEventFun* listener) = 0;
+    virtual void remove_ContactEvent(ContactEventFun* listener) = 0;
     virtual void SetAnimated(bool v) = 0;
-    virtual void add_ObjectContactCallback(ObjectContactCallbackFun* callback) = 0;
-    virtual void remove_ObjectContactCallback(ObjectContactCallbackFun* callback) = 0;
-    virtual void set_CallbackData(void* cd) = 0;
-    virtual void* get_CallbackData() = 0;
     virtual void set_PhysicsRefObject(IPhysicsShellHolder* ref_object) = 0;
     virtual void set_LinearVel(const Fvector& velocity) = 0;
     virtual void set_AngularVel(const Fvector& velocity) = 0;
-    virtual void TransformPosition(const Fmatrix& form, motion_history_state history_state) = 0;
+    virtual void TransformPosition(const Fmatrix& form) = 0;
     virtual void set_ApplyByGravity(bool flag) = 0;
     virtual bool get_ApplyByGravity() = 0;
 
     virtual void SetMaterial(u16 m) = 0;
     virtual void SetMaterial(LPCSTR m) = 0;
     virtual void set_DisableParams(const SAllDDOParams& params) = 0;
-    virtual void SetTransform(const Fmatrix& m0, motion_history_state history_state) = 0;
+    virtual void SetTransform(const Fmatrix& m0) = 0;
 #ifdef DEBUG
     virtual void dbg_draw_velocity(float scale, u32 color) = 0;
     virtual void dbg_draw_force(float scale, u32 color) = 0;
@@ -165,11 +155,12 @@ public:
     virtual CPHFracture& Fracture(u16 num) = 0;
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     u16 numberOfGeoms() const override = 0;
-    const Fvector& mass_Center() const override = 0;
+    Fvector mass_Center() const override = 0;
     virtual const Fvector& local_mass_Center() = 0;
     virtual float getRadius() = 0;
     virtual void GetGlobalTransformDynamic(Fmatrix* m) const = 0;
-    virtual ObjectContactCallbackFun* get_ObjectContactCallback() = 0;
+    virtual const SPHContactRules& contact_rules() const = 0;
+    virtual void set_contact_rules(const SPHContactRules& rules) = 0;
     virtual void Fix() = 0;
     virtual void ReleaseFixed() = 0;
     virtual bool isFixed() = 0;
@@ -192,9 +183,6 @@ public:
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
-
-float NonElasticCollisionEnergy(
-    CPhysicsElement* e1, CPhysicsElement* e2, const Fvector& norm); // norm - from 2 to 1
 
 // ABSTRACT:
 // Joint between two elements
@@ -234,7 +222,6 @@ public:
     virtual void SetAnchor(const Fvector& position) = 0;
     virtual void SetAxisSDfactors(float spring_factor, float damping_factor, int axis_num) = 0;
     virtual void SetJointSDfactors(float spring_factor, float damping_factor) = 0;
-    virtual void SetJointFudgefactorActive(float factor) = 0;
     virtual void SetAnchorVsFirstElement(const Fvector& position) = 0;
     virtual void SetAnchorVsSecondElement(const Fvector& position) = 0;
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -253,8 +240,6 @@ public:
 
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual void SetLimits(const float low, const float high, const int axis_num) = 0;
-    virtual void SetLimitsVsFirstElement(const float low, const float high, const int axis_num) = 0;
-    virtual void SetLimitsVsSecondElement(const float low, const float high, const int axis_num) = 0;
     virtual void SetHiLimitDynamic(int axis_num, float limit) = 0;
     virtual void SetLoLimitDynamic(int axis_num, float limit) = 0;
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -268,7 +253,6 @@ public:
     virtual void GetAxisSDfactors(float& spring_factor, float& damping_factor, int axis_num) = 0;
     virtual void GetJointSDfactors(float& spring_factor, float& damping_factor) = 0;
     virtual void GetLimits(float& lo_limit, float& hi_limit, int axis_num) = 0;
-    virtual void GetAxisDir(int num, Fvector& axis, eVs& vs) = 0;
     virtual void GetAxisDirDynamic(int num, Fvector& axis) = 0;
     virtual void GetAnchorDynamic(Fvector& anchor) = 0;
     virtual bool IsWheelJoint() = 0;
@@ -317,8 +301,7 @@ public:
     virtual void SetIgnoreDynamic() = 0;
     virtual void SetRagDoll() = 0;
     virtual void SetIgnoreRagDoll() = 0;
-    virtual const CLBits& collide_bits() const = 0;
-    virtual const _flags<CLClassBits>& collide_class_bits() const = 0;
+    virtual const SPHCollideClasses& collide_classes() const = 0;
     virtual void CreateShellAnimator(CInifile const* ini, LPCSTR section) = 0;
     virtual void SetIgnoreAnimated() = 0;
     //	virtual			bool						Animated									()
@@ -359,29 +342,38 @@ public:
     virtual CPhysicsJoint* get_Joint(LPCSTR bone_name) = 0;
     virtual CPhysicsJoint* get_JointByStoreOrder(u16 num) = 0;
     virtual u16 get_JointsNumber() = 0;
-    // Adds a callback to the shape of one bone, if there is one.
-    virtual void add_BoneContactCallback(u16 bone_id, ObjectContactCallbackFun* callback) = 0;
-    virtual void Freeze() = 0;
-    virtual void UnFreeze() = 0;
+    // Changes how every body of the shell meets others.
+    template <typename Change>
+    void change_contact_rules(Change change)
+    {
+        for (u16 i = 0; i < get_ElementsNumber(); ++i)
+        {
+            CPhysicsElement& element = *get_ElementByStoreOrder(i);
+            SPHContactRules rules = element.contact_rules();
+            change(rules);
+            element.set_contact_rules(rules);
+        }
+    }
+    // Hears of what the body of one bone meets, if there is one.
+    virtual void add_BoneContactEvent(u16 bone_id, ContactEventFun* listener) = 0;
     virtual void Disable() = 0;
     virtual void DisableCollision() = 0;
     virtual void EnableCollision() = 0;
     virtual void SetRemoveCharacterCollLADisable() = 0;
     virtual void DisableCharacterCollision() = 0;
     virtual void SetGlTransformDynamic(const Fmatrix& form) = 0;
-    virtual void CollideAll() = 0;
+    // How deep the shell is now in what its bodies meet, but for others of its own holder.
+    virtual float sunk() const = 0;
+    // Where the shell gets when all of it is moved by so much: it stops at what holds it and slides along it.
+    virtual Fvector free_way(const Fvector& way) const = 0;
     virtual CPhysicsElement* NearestToPoint(const Fvector& point, NearestToPointCallback* cb = nullptr) = 0;
     virtual void build_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map = nullptr) = 0;
     virtual void preBuild_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map = nullptr) = 0;
     virtual void Build(bool disable = false) = 0;
     virtual void ActivatingBonePoses(IKinematics& K) = 0;
 
-    virtual void AddTracedGeom(u16 element = 0, u16 geom = 0) = 0;
-    virtual void SetAllGeomTraced() = 0;
-    virtual void ClearTracedGeoms() = 0;
-    virtual void DisableGeomTrace() = 0;
-    virtual void EnableGeomTrace() = 0;
-    virtual bool HasTracedGeoms() = 0;
+    // It flies: a door stops it, and the bushes it goes through do not slow it down.
+    virtual void SetThrown() = 0;
 
     virtual void RunSimulation(bool place_current_forms = true) = 0;
     virtual void UpdateRoot() = 0;
@@ -389,20 +381,16 @@ public:
     virtual void ResetCallbacks(u16 id) = 0;
     virtual void SetCallbacks() = 0;
     virtual void EnabledCallbacks(BOOL val) = 0;
-    virtual void ToAnimBonesPositions(motion_history_state history_state) = 0;
+    virtual void ToAnimBonesPositions() = 0;
     virtual bool AnimToVelocityState(float dt, float l_limit, float a_limit) = 0;
     virtual Fmatrix& ObjectInRoot() = 0;
     virtual void ObjectToRootForm(const Fmatrix& form) = 0;
-    virtual void SetPrefereExactIntegration() = 0;
     ~CPhysicsShell() override;
     // build_FromKinematics		in returns elements  & joint pointers according bone IDs;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
-
-// Lets a shell be pushed by what it meets and push nothing back.
-void StaticEnvironmentCB(bool& do_collide, SPHContact& contact);
 
 // Implementation creator
 CPhysicsJoint* P_create_Joint(
@@ -430,7 +418,7 @@ struct NearestToPointCallback
     virtual bool operator()(CPhysicsElement* e) = 0;
 };
 bool shape_is_physic(const SBoneShape& shape);
-bool has_physics_collision_shapes(IKinematics& K);
+bool has_physics_collision_shapes(const IKinematics& K);
 void phys_shell_verify_object_model(IPhysicsShellHolder& O);
 
 void phys_shell_verify_model(IKinematics& K);

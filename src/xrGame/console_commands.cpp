@@ -551,10 +551,8 @@ public:
         if (MainMenu()->IsActive())
             MainMenu()->Activate(false);
 
-        pstr fn_;
-        STRCONCAT(fn_, args, ".xrdemo");
         string_path fn;
-        FS.update_path(fn, "$game_saves$", fn_);
+        FS.update_path(fn, "$game_saves$", (xr_string(args) + ".xrdemo").c_str());
 
         g_pGameLevel->Cameras().AddCamEffector(xr_new<CDemoRecord>(fn));
     }
@@ -730,11 +728,8 @@ void get_files_list(xr_vector<shared_str>& files, LPCSTR dir, LPCSTR file_ext)
     P->m_Flags.set(FS_Path::flNeedRescan, TRUE);
     FS.rescan_pathes();
 
-    LPCSTR fext;
-    STRCONCAT(fext, "*", file_ext);
-
     FS_FileSet files_set;
-    FS.file_list(files_set, dir, FS_ListFiles, fext);
+    FS.file_list(files_set, dir, FS_ListFiles, (xr_string("*") + file_ext).c_str());
     u32 len_str_ext = xr_strlen(file_ext);
 
     auto itb = files_set.begin();
@@ -915,16 +910,9 @@ public:
             return;
         }
 
-        pstr command;
-        if (ai().get_alife())
-        {
-            STRCONCAT(command, "load ", g_last_saved_game);
-            Console->Execute(command);
-            return;
-        }
-
-        STRCONCAT(command, "start server(", g_last_saved_game, "/single/alife/load)");
-        Console->Execute(command);
+        const xr_string command = ai().get_alife() ? xr_string("load ") + g_last_saved_game :
+                                                     xr_string("start server(") + g_last_saved_game + "/single/alife/load)";
+        Console->Execute(command.c_str());
     }
 
     void Save(IWriter* F) override
@@ -2410,16 +2398,14 @@ public:
             return;
         }
 
-        LPCSTR name;
-
+        xr_string name = arguments;
         if (!strext(arguments))
-            STRCONCAT(name, arguments, ".ogf");
-        else
-            STRCONCAT(name, arguments);
+            name += ".ogf";
 
         string_path fn;
 
-        if (!FS.exist(arguments) && !FS.exist(fn, "$level$", name) && !FS.exist(fn, "$game_meshes$", name))
+        if (!FS.exist(arguments) && !FS.exist(fn, "$level$", name.c_str()) &&
+            !FS.exist(fn, "$game_meshes$", name.c_str()))
         {
             Msg("! Cannot find visual \"%s\"", arguments);
             return;
@@ -4112,7 +4098,6 @@ void CCC_RegisterCommands()
     CMD4(CCC_Float, "ph_timefactor", &phTimefactor, 0.000001f, 1000.f);
     CMD4(CCC_Float, "ph_break_common_factor", &ph_console::phBreakCommonFactor, 0.f, 1000000000.f);
     CMD4(CCC_Float, "ph_rigid_break_weapon_factor", &ph_console::phRigidBreakWeaponFactor, 0.f, 1000000000.f);
-    CMD4(CCC_Integer, "ph_tri_clear_disable_count", &ph_console::ph_tri_clear_disable_count, 0, 255);
     CMD4(CCC_Float, "ph_tri_query_ex_aabb_rate", &ph_console::ph_tri_query_ex_aabb_rate, 1.01f, 3.f);
 #endif // DEBUG
 
@@ -4195,7 +4180,6 @@ void CCC_RegisterCommands()
     CMD3(CCC_Mask, "dbg_ph_ik_off", &ph_dbg_draw_mask1, phDbgIKOff);
     CMD3(CCC_Mask, "dbg_draw_ph_ik_goal", &ph_dbg_draw_mask, phDbgDrawIKGoal);
     CMD3(CCC_Mask, "dbg_ph_character_control", &ph_dbg_draw_mask, phDbgCharacterControl);
-    CMD3(CCC_Mask, "dbg_draw_ph_ray_motions", &ph_dbg_draw_mask, phDbgDrawRayMotions);
     CMD4(CCC_Float, "dbg_ph_vel_collid_damage_to_display", &dbg_vel_collid_damage_to_display, 0.f, 1000.f);
     CMD4(CCC_DbgBullets, "dbg_draw_bullet_hit", &g_bDrawBulletHit, 0, 1);
     CMD4(CCC_Integer, "dbg_draw_fb_crosshair", &g_bDrawFirstBulletCrosshair, 0, 1);

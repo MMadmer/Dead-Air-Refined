@@ -131,8 +131,13 @@ public:
     // stays the same.
     u32 files_added() const { return m_files_added.load(std::memory_order_relaxed); }
 
+    // Grows whenever the files under $game_config$ may be others: an archive is mounted or let go of, or their folder is
+    // read again. What was made of them is good while it stays the same.
+    u32 configs_mounted() const { return m_configs_mounted.load(std::memory_order_relaxed); }
+
 private:
     std::atomic<u32> m_files_added{0};
+    std::atomic<u32> m_configs_mounted{0};
 
 public:
     // Where the bytes of a file lie.

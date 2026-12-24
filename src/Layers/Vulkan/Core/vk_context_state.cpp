@@ -481,7 +481,48 @@ View* Context::InputView(Stage stage, u32 slot) const
     if (!sb.srv[slot])
         return nullptr;
     View* v = AsView(sb.srv[slot]);
-    return (sb.srvOutputs >> slot & 1u) && Writes(stage, v) ? nullptr : v;
+    if (!(sb.srvOutputs >> slot & 1u))
+        return v;
+    return Homeless(v->resource) || Writes(stage, v) ? nullptr : v;
+}
+
+bool Context::Homeless(Resource* r) const
+{
+    // (Who holds the memory at a list's place in the frame is known when the list is executed.)
+    if (m_deferred || !r->heap || r->held)
+        return false;
+    // One that held it earlier in this frame is read too late. A pass that did not run leaves its target bound where it is
+    // read, which is no fault.
+    if (!r->told && r->heldSince == m_device->frame.load(std::memory_order_relaxed))
+    {
+        r->told = true;
+        Log("! [vulkan] '%s' is read after another target took the memory they share: it reads as zeros", r->censusName);
+    }
+    return true;
+}
+
+void Context::TakeMemory(Resource* r, VkAccessFlags2 access)
+{
+    if (!IsWriteAccess(access) && !r->told)
+    {
+        r->told = true;
+        Log("! [vulkan] '%s' is read while it does not hold the memory it shares: its contents are undefined",
+            r->censusName);
+    }
+    r->heap->Take(*r);
+    r->heldSince = m_device->frame.load(std::memory_order_relaxed);
+    for (StageBindings& sb : stages)
+    {
+        for (u32 m = sb.shader ? sb.srvOutputs & sb.shader->iface.srvMask : 0; m; m &= m - 1)
+        {
+            if (AsView(sb.srv[std::countr_zero(m)])->resource->heap)
+            {
+                sb.dirty = true;
+                break;
+            }
+        }
+    }
+    applied.hazardsDirty = true;
 }
 
 bool Context::Writes(Stage stage, const View* view) const

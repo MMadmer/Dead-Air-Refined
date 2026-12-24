@@ -48,12 +48,9 @@ bool CUIScrollBar::InitScrollBar(Fvector2 pos, float length, bool bIsHorizontal,
     {
         string_path own;
         strconcat(own, "scroll_bar_", profile, ".xml");
-        // a parse appends to what the document holds: it starts empty for the other file
-        xml_doc.ClearInternal();
         if (!xml_doc.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, own, false) || !xml_doc.NavigateToNode(profile, 0))
         {
             Msg("! [ui] unknown scroll bar profile [%s]: the default one is used", profile);
-            xml_doc.ClearInternal();
             xml_doc.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "scroll_bar.xml");
             profile = "default";
         }

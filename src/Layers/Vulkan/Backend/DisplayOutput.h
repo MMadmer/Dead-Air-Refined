@@ -25,6 +25,7 @@ struct Display
     bool hdr{}; // it is in its HDR mode
     float white_nits{}; // what the desktop shows the white of an SDR picture at
     float peak_nits{};
+    float refresh_rate{}; // of its mode, in hertz; 0: unknown
 };
 
 struct Levels

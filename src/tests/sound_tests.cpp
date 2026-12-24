@@ -664,6 +664,19 @@ TEST(sound, only_what_moves_changes_the_level)
 }
 
 // A check that cannot fail proves nothing: one scene held to what another expects.
+// Where a description's values were written into the file, another comment names what the recording said before.
+TEST(sound, a_recording_keeps_its_own_word_beside_a_description)
+{
+    const Bench bench;
+    SoundCatalog catalog;
+    string_path path;
+    SoundHeader said, silent;
+    CHECK(catalog.describe(FS.update_path(path, "$game_sounds$", "recorded_said.ogg"), said));
+    CHECK(!said.stated && said.recorded_min == 2.f && said.recorded_max == 40.f && said.recorded_volume == 0.5f);
+    CHECK(catalog.describe(FS.update_path(path, "$game_sounds$", "burst.ogg"), silent));
+    CHECK(silent.stated ? silent.recorded_max == silent.max_distance : std::isnan(silent.recorded_max));
+}
+
 TEST(sound, a_wrong_scene_is_told)
 {
     const Bench bench;

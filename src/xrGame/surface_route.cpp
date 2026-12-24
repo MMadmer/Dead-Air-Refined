@@ -4,52 +4,14 @@
 
 #include "surface_route.h"
 
-#include "ai_space.h"
 #include "frame_systems.h"
 #include "GameObject.h"
 #include "level_surfaces.h"
 #include "restricted_object.h"
 
-#include "xrAICore/Navigation/level_graph.h"
-
 #include <algorithm>
 
 // ---- The ground ----
-
-u32 CCrawlerFloor::node_under(const Fvector& place) const
-{
-    const CLevelGraph& graph = ai().level_graph();
-    return graph.valid_vertex_position(place) ? graph.vertex_id(place) : None;
-}
-
-Fvector CCrawlerFloor::place_of(const u32 node) const { return ai().level_graph().vertex_position(node); }
-
-float CCrawlerFloor::height(const u32 node, const Fvector& place) const
-{
-    return ai().level_graph().vertex_plane_y(node, place.x, place.z);
-}
-
-CCrawlerFloor::Neighbours CCrawlerFloor::neighbours(const u32 node) const
-{
-    const CLevelGraph& graph = ai().level_graph();
-    Neighbours result;
-    result.fill(None);
-    CLevelGraph::const_iterator link, end;
-    graph.begin(node, link, end);
-    for (u32& next : result)
-    {
-        if (link == end)
-            break;
-        if (const u32 there = graph.value(node, link); graph.valid_vertex_id(there))
-            next = there;
-        ++link;
-    }
-    return result;
-}
-
-float CCrawlerFloor::cell() const { return ai().level_graph().header().cell_size(); }
-
-bool CCrawlerFloor::is_open(const u32 node) const { return ai().level_graph().is_accessible(node); }
 
 // Up there the border of a restrictor is easily passed over between two of its nodes, so the place itself is judged.
 bool CCrawlerFloor::is_open_above(const u32 node) const { return !m_restrictions || m_restrictions->accessible(node); }
@@ -71,6 +33,7 @@ namespace
 {
 constexpr Nav::Patience NoWayUpRests{.failures = 1, .rest = 5000, .of_the_question = true};
 constexpr u32 LookAgainForWayUp = 1000; // ms
+constexpr u32 WaitsForRoom = 2000;
 } // namespace
 
 CSurfaceRoute::CSurfaceRoute(const CRestrictedObject* restrictions)
@@ -81,6 +44,9 @@ CSurfaceRoute::CSurfaceRoute(const CRestrictedObject* restrictions)
 void CSurfaceRoute::go(const CGameObject& object, const float radius, const Nav::SurfacePlace& place,
     const Nav::SurfacePlace& goal, const Nav::SurfaceTaste& taste)
 {
+    const Nav::Traveller body{place.position, m_velocity, radius};
+    m_among_others.is_at({&body, 1}, place.up);
+
     const Nav::SurfaceSpace& space = LevelSurfaces::of(radius);
     const float cell = space.grid().cell;
     const float moved = m_goal.position.distance_to(goal.position);
@@ -104,10 +70,14 @@ void CSurfaceRoute::stop()
     m_asked_at.reset();
     m_line.clear();
     m_nowhere = false;
+    m_among_others.leave();
+    m_velocity = {};
+    m_waits_since.reset();
 }
 
 std::optional<MotionTarget> CSurfaceRoute::step(const Fvector& from, const float distance, const float speed)
 {
+    const Fvector velocity = std::exchange(m_velocity, {});
     if (m_line.empty())
         return std::nullopt;
     if (size_t(m_point) + 1 >= m_line.size())
@@ -118,7 +88,79 @@ std::optional<MotionTarget> CSurfaceRoute::step(const Fvector& from, const float
     const Nav::Step step = Nav::advance(m_line, from, m_point, distance);
     MotionTarget target = Nav::target_of(step, m_line, m_point, speed);
     target.up = Nav::up_at(m_line, m_point, target.point);
+    pass_others(from, velocity, distance, target);
     return target;
+}
+
+void CSurfaceRoute::pass_others(const Fvector& from, const Fvector& velocity, const float distance, MotionTarget& target)
+{
+    constexpr float horizon = 2.f, looks_ahead = .5f; // seconds
+    constexpr u32 tries = 5;
+
+    const Fvector way = Fvector().sub(target.point, from);
+    const float length = way.magnitude();
+    if (length < EPS_L || distance < EPS_L || target.speed < EPS_L)
+        return;
+    const Fvector wanted = Fvector().mul(way, target.speed / length);
+    m_velocity = wanted;
+    // Nobody steps aside in the air or on an edge.
+    const bool goes = target.mode == Locomotion::Walk || target.mode == Locomotion::Surface;
+    if (!goes || std::abs(way.dotproduct(target.up)) > .3f * length)
+        return;
+
+    const Nav::Traveller self{from, velocity, m_space->radius()};
+    Nav::Avoidance avoidance(self, horizon, target.speed, &target.up);
+    m_among_others.mind_others(avoidance, self, target.up, m_goal.position);
+    const auto go_by = [&](const Fvector& another) {
+        target.point.mad(from, another, std::min(length, distance) / target.speed);
+        target.speed = another.magnitude();
+        target.last = false;
+        m_velocity = another;
+    };
+    for (u32 i = 0; i < tries; ++i)
+    {
+        const Fvector another = avoidance.velocity(wanted);
+        if (another.similar(wanted, target.speed * .05f))
+        {
+            m_waits_since.reset();
+            return;
+        }
+        const float pace = another.magnitude();
+        if (pace < target.speed * .01f)
+            break;
+        if (is_open(from, Fvector().mad(from, another, looks_ahead), target.up))
+        {
+            go_by(another);
+            return;
+        }
+        avoidance.hold_back(Fvector().mul(another, 1.f / pace), pace / 4.f);
+    }
+    // There is no room to pass: it lets the others by, but does not wait for ever for one who waits as well.
+    if (!m_waits_since)
+        m_waits_since = Device.dwTimeGlobal;
+    if (Device.dwTimeGlobal - *m_waits_since < WaitsForRoom)
+        go_by({});
+}
+
+bool CSurfaceRoute::is_open(const Fvector& from, const Fvector& to, const Fvector& up)
+{
+    constexpr float floor = .7f; // of the cosine
+    const float near_ground = m_space->grid().cell / 2.f;
+    const u32 here = m_floor.node_under(from), there = m_floor.node_under(to);
+    if (there != Nav::SurfaceFloor::None && !m_floor.is_open_above(there))
+        return false;
+    if (up.y > floor && here != Nav::SurfaceFloor::None && std::abs(m_floor.height(here, from) - from.y) < near_ground)
+    {
+        if (there == Nav::SurfaceFloor::None)
+            return false;
+        m_aside.clear();
+        return m_floor.go_straight(here, from, there, to, m_aside);
+    }
+    const u32 pieces = 1 + u32(from.distance_to(to) / near_ground);
+    for (u32 i = 1; i <= pieces; ++i)
+        if (!m_space->holds(Fvector().lerp(from, to, float(i) / float(pieces)), up))
+            return false;
+    return true;
 }
 
 // The surfaces are those the line was found over, and the creature is by it.

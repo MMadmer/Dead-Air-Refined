@@ -45,7 +45,6 @@ void UILoadingScreen::Initialize()
         // First, process textures description for loading screen (just in case)
         uiXml.Set(GetLoadingScreenTexturesDescr());
         CUITextureMaster::ParseShTexInfo(uiXml, false);
-        uiXml.ClearInternal(); // cleanup
 
         // And then, set loading screen itself
         uiXml.Set(GetLoadingScreenXML());

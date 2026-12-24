@@ -11,6 +11,7 @@
 #include "xrCore/_sphere.h"
 
 #include "xrPhysics/CollideClasses.h"
+#include "xrPhysics/ContactRules.h"
 #include "xrPhysics/DisablingParams.h"
 #include "xrPhysics/PhysicsCommon.h"
 
@@ -37,7 +38,10 @@ struct Part
 {
     std::variant<Fobb, Fsphere, Fcylinder> form;
     u16 material{};
+    u16 bone{u16(-1)}; // what its contacts are told with
 };
+
+float volume(const Part& part);
 
 struct Mass
 {
@@ -49,7 +53,15 @@ struct Mass
     static Mass of(const Part& part, float amount);
     static Mass of(std::span<const Part> parts, float amount);
 
+    // The same with a center that is named, not found: the body turns about it.
+    Mass about(const Fvector& point) const;
+
     void add(const Mass& other);
+    void take(const Mass& part); // of what was added
+
+    // The angular acceleration a torque gives and the torque it takes, along the axes of the body.
+    Fvector turned_by(const Fvector& torque) const;
+    Fvector torque_for(const Fvector& acceleration) const;
 };
 
 // What the air takes from a body's motion.
@@ -65,15 +77,16 @@ struct Air
 
 struct BodyDesc
 {
-    std::span<const Part> parts;
-    Mass mass;
+    std::span<const Part> parts; // without any the body meets nothing: something leads it
+    Mass mass; // what is not free may have none
     Fmatrix place{Fidentity};
     Motion motion{Motion::free};
     CLClassBits classes{cbClassDynamic};
     CGID group{};
+    SPHContactRules rules;
     Air air;
     SAllDDOParams rest{worldDisablingParams.objects_params};
     bool falls{true}; // has weight
-    bool ray_motion{}; // passes over ground that slows down, but for a liquid
+    void* owner{}; // whose it is; for the caller alone
 };
 } // namespace Solver

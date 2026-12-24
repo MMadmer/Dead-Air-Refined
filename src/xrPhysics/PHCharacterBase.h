@@ -129,7 +129,7 @@ protected:
     void get_AngularVel(Fvector& velocity) const override;
     u16 numberOfGeoms() const override { return 0; }
     const IPhysicsGeometry* geometry(u16 i) const override { return nullptr; }
-    const Fvector& mass_Center() const override;
+    Fvector mass_Center() const override;
 
     virtual void get_xform(Fmatrix& form) const { form.set(XFORM()); }
     virtual bool collide_fluids() const { return true; }

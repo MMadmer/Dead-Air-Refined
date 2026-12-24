@@ -865,7 +865,7 @@ void da_streamline_shutdown()
     if (!g_sl.initialised)
         return;
     // A lost device: the process ends, and a chain of the plugin needs it there until it goes.
-    if (g_sl.dlssgLoaded && HW.pDevice && FAILED(HW.pDevice->GetDeviceRemovedReason()))
+    if (g_sl.dlssgLoaded && HW.pDevice && gvk::Failed(HW.pDevice->GetDeviceRemovedReason()))
         return;
     if (g_sl.device)
         gvk::Flush(HW.get_context(CHW::IMM_CTX_ID), true);

@@ -13,6 +13,7 @@
 #include "CustomMonster.h"
 #include "ai_space.h"
 #include "cover_manager.h"
+#include "level_roads.h"
 #include "movement_manager.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrCommon/xr_unordered_map.h"
@@ -131,6 +132,7 @@ public:
         m_moved = false;
         const Fbox2 box = m_changed_box;
         m_changed_box.invalidate();
+        LevelRoads::changed(box);
         CObjectList& objects = g_pGameLevel->Objects;
         for (u32 i = 0; i < objects.o_count(); ++i)
         {

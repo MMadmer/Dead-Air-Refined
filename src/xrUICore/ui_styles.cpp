@@ -57,20 +57,19 @@ void UIStyleManager::SetupStyle(u32 styleID)
     if (m_style_id == styleID)
         return;
 
-    if (styleID == DEFAULT_STYLE_ID)
+    if (!DefaultStyleIsSet())
     {
-        if (!DefaultStyleIsSet())
-        {
-            xr_free(UI_PATH);
-            xr_free(UI_PATH_WITH_DELIMITER);
-        }
-        UI_PATH = UI_PATH_DEFAULT;
-        UI_PATH_WITH_DELIMITER = UI_PATH_DEFAULT_WITH_DELIMITER;
+        xr_free(UI_PATH);
+        xr_free(UI_PATH_WITH_DELIMITER);
     }
 
     m_style_id = styleID;
     if (DefaultStyleIsSet())
+    {
+        UI_PATH = UI_PATH_DEFAULT;
+        UI_PATH_WITH_DELIMITER = UI_PATH_DEFAULT_WITH_DELIMITER;
         return;
+    }
 
     pcstr selectedStyle = GetCurrentStyleName();
 
@@ -91,7 +90,7 @@ bool UIStyleManager::SetStyle(pcstr name, bool reloadUI)
 {
     for (const auto& token : m_token)
     {
-        if (0 == xr_strcmp(token.name, name))
+        if (token.name && 0 == xr_strcmp(token.name, name))
         {
             SetupStyle(token.id);
             if (reloadUI)

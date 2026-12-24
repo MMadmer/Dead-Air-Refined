@@ -5,7 +5,11 @@
 #include "lzo/lzo1x.h"
 #include "lzo1x_decompress_safe_fast.inl"
 
-void rtc_initialize() { VERIFY(lzo_init() == LZO_E_OK); }
+void rtc_initialize()
+{
+    const int result = lzo_init();
+    R_ASSERT2(result == LZO_E_OK, "The LZO library does not fit this build");
+}
 u32 rtc_csize(u32 in)
 {
     VERIFY(in);

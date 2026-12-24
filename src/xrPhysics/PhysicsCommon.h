@@ -20,7 +20,6 @@ extern float world_erp;
 extern float world_spring;
 extern float world_damping;
 
-extern const u16 max_joint_allowed_for_exeact_integration;
 extern const float default_world_gravity;
 extern float phTimefactor;
 extern int phIterations;

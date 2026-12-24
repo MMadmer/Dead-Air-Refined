@@ -35,6 +35,8 @@ Display Read(SDL_Window* window)
     const float headroom = SDL_GetFloatProperty(properties, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 0.f);
     display.white_nits = white > 0.f ? white : kReferenceWhiteNits;
     display.peak_nits = headroom > 1.f ? display.white_nits * headroom : kCommonPeakNits;
+    if (const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window)))
+        display.refresh_rate = mode->refresh_rate;
     return display;
 }
 

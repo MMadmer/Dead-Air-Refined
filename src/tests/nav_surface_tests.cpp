@@ -464,6 +464,10 @@ TEST(nav_surface, a_house_is_climbed_to_its_roof)
             VPUSH(place));
         if (place.x > -3.3f && place.x < 3.2f && place.z > -3.f && place.z < 3.4f && place.y > .1f)
             ++of_house[surfaces.at(spot).facing];
+        const Fvector& normal = surfaces.at(spot).normal;
+        CHECK(town.space.holds(place, normal), "nothing holds at %.2f %.2f %.2f", VPUSH(place));
+        CHECK(!town.space.holds(place + normal * town.space.grid().cell, normal), "over %.2f %.2f %.2f", VPUSH(place));
+        CHECK(!town.space.holds(place, normal * -1.f), "from below at %.2f %.2f %.2f", VPUSH(place));
     }
     for (const u32 wall : {0, 1, 4, 5})
         CHECK(of_house[wall] > 30, "%u on the wall %u", of_house[wall], wall);
@@ -709,22 +713,7 @@ struct GameLevel
 {
     tests::LevelCollision collision;
     std::unique_ptr<SurfaceSpace> space;
-    const Source level = [this](const Fbox& box) {
-        Fvector centre, half;
-        box.getcenter(centre);
-        box.getradius(half);
-        CDB::COLLIDER around;
-        around.box_query(0, &collision.model, centre, half);
-        Faces faces;
-        for (const CDB::RESULT& face : *around.r_get())
-        {
-            // As LevelFaces reads them for who goes through water.
-            const u32 material = collision.flags_of(face.material);
-            if (!(material & (SGameMtl::flPassable | SGameMtl::flLiquid | SGameMtl::flActorObstacle)))
-                faces.push_back({face.verts[0], face.verts[1], face.verts[2]});
-        }
-        return faces;
-    };
+    const Source level = [this](const Fbox& box) { return collision.faces_in(box); };
 
     bool load(const char* name, const tests::LevelMaterials& materials)
     {

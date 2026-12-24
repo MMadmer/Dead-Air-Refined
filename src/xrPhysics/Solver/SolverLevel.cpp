@@ -36,15 +36,9 @@ constexpr float level_reach = 100000.f;
 // The static collision knows no neighbours of a triangle; the inner edges are told by the contacts themselves.
 constexpr JPH::uint8 every_edge = 0b111;
 
-u32 triangle_of(const JPH::SubShapeID& id)
-{
-    JPH::SubShapeID rest;
-    return id.PopID(triangle_id_bits, rest);
-}
-
 JPH::Vec3 corner_of(const CDB::MODEL& level, const JPH::SubShapeID& id, u32 corner)
 {
-    return to_jolt(level.get_verts()[level.get_tris()[triangle_of(id)].verts[corner]]);
+    return to_jolt(level.get_verts()[level.get_tris()[LevelShape::triangle_of(id)].verts[corner]]);
 }
 
 bool passed_through(u32 material)
@@ -160,6 +154,12 @@ void cross_level(const JPH::ShapeCast& cast, const JPH::ShapeCastSettings& setti
 } // namespace
 
 LevelShape::LevelShape(const CDB::MODEL& level) : Shape(JPH::EShapeType::User1, JPH::EShapeSubType::User1), m_level(level) {}
+
+u32 LevelShape::triangle_of(const JPH::SubShapeID& id)
+{
+    JPH::SubShapeID rest;
+    return id.PopID(triangle_id_bits, rest);
+}
 
 void LevelShape::register_type()
 {

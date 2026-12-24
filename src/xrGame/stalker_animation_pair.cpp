@@ -16,7 +16,7 @@
 #include "ai/ai_monsters_anims.h"
 #include "animation_movement_controller.h"
 #include "ai_trace.h"
-#include "xrCore/buffer_vector.h"
+#include "xrCore/Memory/Scratch.h"
 #ifdef DEBUG
 #include "PHDebug.h"
 #endif
@@ -230,14 +230,12 @@ void CStalkerAnimationPair::on_animation_end()
     if (m_callbacks.empty())
         return;
 
-    u32 callback_count = m_callbacks.size();
-    using Callbacks = buffer_vector<CALLBACK_ID>;
-    Callbacks callbacks(xr_alloca(callback_count * sizeof(Callbacks::value_type)), callback_count, m_callbacks.begin(),
-        m_callbacks.end());
-    Callbacks::const_iterator i = callbacks.begin();
-    Callbacks::const_iterator e = callbacks.end();
-    for (; i != e; ++i)
-        (*i)();
+    // A callback may add callbacks and remove them.
+    const ScratchScope scratch;
+    ScratchVector<CALLBACK_ID> callbacks(scratch);
+    callbacks.append_range(m_callbacks);
+    for (const CALLBACK_ID& callback : callbacks)
+        callback();
 }
 
 void CStalkerAnimationPair::target_matrix(Fvector const& position, Fvector const& direction)

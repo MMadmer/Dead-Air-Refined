@@ -2,7 +2,8 @@
 // Released under the MIT licence, see License.txt
 //
 // Where a creature may be by the restrictors it minds. It is made once, whole, and does not change after that: any thread
-// asks it, and nobody waits for anybody.
+// asks it without a lock. Only the nearest place it may be at waits for something: the first who asks for one works out
+// the shore, and those who ask meanwhile wait for him.
 #pragma once
 
 #include "ai_space.h"

@@ -104,6 +104,8 @@ The parts of the layer that are already native and proven:
 - A state-keyed pipeline cache with a persisted `VkPipelineCache`, a recorded pipeline list
   replayed at load by jobs of the background, fast-linked pipelines replaced by optimised ones.
 - Dynamic buffers out of per-context heaps, constants out of the frame's memory, uploads through a staging ring.
+- Memory that images share by turns (`TransientHeap`): the renderer says which lie over one another, the layer follows who
+  holds the bytes and orders the turns.
 - Every setup of a constant (`R_constant_setup`) states its rate: the frame's, the view's or the draw's. A buffer of a
   context takes the frame's and the view's values once in their epoch (`ConstantEpoch`), whatever number of tables name
   it; a value set by hand over such a constant is given back by the setup at the next table. What the frame's constants
@@ -143,8 +145,9 @@ Zero change of behaviour; the proof was frame parity.
   - the Direct3D 9 vertex vocabulary (`D3DVERTEXELEMENT9`, `D3DDECLTYPE_*`, `D3DDECLUSAGE_*`,
     `D3DFORMAT`, `D3DCOLOR`, FVF bits) -> `gvk::VertexElement`, `gvk::DECLTYPE_*`,
     `gvk::DECLUSAGE_*`, `gvk::LegacyFormat`, `u32`, `gvk::FVF_*` in `gvk_vertex.h`.
-- **Results.** The return type stays `HRESULT` (a Windows type, not a DirectX one); the DXGI
-  error codes the code tests become `gvk::ERR_DEVICE_REMOVED` and the like with the same values.
+- **Results.** A call answers `gvk::Result` (`Core/gvk_result.h`): `Ok`, the two that are no failure
+  (`NotReady`, `Occluded`), and the failures below zero; `gvk::Failed`, `gvk::Succeeded` and
+  `gvk::Text` read it. `HRESULT` stands in the files that speak to COM alone.
 - **Adapters and modes.** Adapter and output enumeration reads Vulkan physical devices and the
   Win32 display API; no DXGI factory.
 - **Namespace.** Public names live in `gvk`; the implementation in `gvk::impl`. `xrvk` and

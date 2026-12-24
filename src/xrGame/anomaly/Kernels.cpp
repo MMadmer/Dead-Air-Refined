@@ -27,9 +27,10 @@ namespace
 // Up and aside.
 Fvector burst_direction()
 {
-    Fvector direction;
-    direction.set(::Random.randF(-.5f, .5f), ::Random.randF(.0f, 1.f), ::Random.randF(-.5f, .5f));
-    return direction.normalize();
+    const float x = ::Random.randF(-.5f, .5f);
+    const float y = ::Random.randF(.0f, 1.f);
+    const float z = ::Random.randF(-.5f, .5f);
+    return Fvector{x, y, z}.normalize();
 }
 
 CPHMovementControl* movement_of(const Contact& contact)

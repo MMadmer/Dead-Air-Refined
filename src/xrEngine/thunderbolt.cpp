@@ -281,6 +281,7 @@ void CEffect_Thunderbolt::OnFrame(const CEnvDescriptorMixer& weather, float cloc
 env::LightningFrame CEffect_Thunderbolt::Light(const env::WeatherFrame& weather) const
 {
     env::LightningFrame flash;
+    flash.storm = m_storm;
     if (!m_bolt)
         return flash;
     flash.active = true;
@@ -367,21 +368,4 @@ void SThunderboltCollection::ed_show_params()
         }
         ImGui::EndTabBar();
     }
-}
-
-void SThunderboltDesc::SFlare::save(CInifile* config) const
-{
-}
-
-void SThunderboltDesc::save(CInifile* config) const
-{
-}
-
-void SThunderboltCollection::save(CInifile* config) const
-{
-}
-
-void CEffect_Thunderbolt::save()
-{
-    // XXX: save
 }

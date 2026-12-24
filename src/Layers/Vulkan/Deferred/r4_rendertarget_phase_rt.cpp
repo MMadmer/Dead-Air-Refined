@@ -8,7 +8,7 @@
 
 #include "da_rt.h"
 #include "da_rt_device.h"
-#include "Layers/Vulkan/Backend/TextureUtils.h"
+#include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/r__dsgraph_types.h"
 
 namespace xray::render
@@ -134,10 +134,29 @@ void da_rt_debug_blit(CBackend& cmd_list, CRenderTarget& target, DaRtTargets& rt
     da_rt_fullscreen(cmd_list, target);
 }
 
+u32 da_rt_frame_options()
+{
+    if (!da_rt_available())
+        return 0;
+    const DaRtTier& tier = da_rt_tier_of(ps_r__rt_quality);
+    u32 options = 0;
+    if (ps_r__rt_shadows)
+        options |= FrameRtShadows | (tier.lamps_max ? FrameRtLamps : 0u);
+    if (ps_r__rtao)
+        options |= FrameRtOcclusion | (tier.ao_half ? FrameRtOcclusionHalf : 0u);
+    if (ps_r__rt_reflections)
+        options |= FrameRtReflections | (tier.gloss ? FrameRtGloss : 0u);
+    if (ps_r__rt_gi)
+        options |= FrameRtGi;
+    return options;
+}
+
 void da_rt_targets_create(CRenderTarget& target)
 {
     da_rt_targets_destroy(target);
-    if (!da_rt_available() || !(ps_r__rt_reflections || ps_r__rt_shadows || ps_r__rtao || ps_r__rt_gi))
+    const FrameMemory& memory = *target.frame_memory;
+    const u32 options = memory.options();
+    if (!(options & (FrameRtReflections | FrameRtShadows | FrameRtOcclusion | FrameRtGi)))
         return;
     // The first effect switched on on this device brings the pass pipelines.
     da_rt_passes_create();
@@ -147,54 +166,53 @@ void da_rt_targets_create(CRenderTarget& target)
     rt->width = w;
     rt->height = h;
     const Flags32 uav{CRT::CreateUAV};
-    if (ps_r__rt_shadows)
+    rt->guide.create(memory, FrameTarget::RtGuide);
+    if (options & FrameRtShadows)
     {
-        rt->sun_raw.create(r2_RT_rt_sun_raw, w, h, gvk::FMT_G16R16F, 1, uav);
+        rt->sun_raw.create(memory, FrameTarget::RtSunRaw);
         rt->sun_hist[0].create(r2_RT_rt_sun_hist0, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
         rt->sun_hist[1].create(r2_RT_rt_sun_hist1, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
-        rt->sun.create(r2_RT_rt_sun, w, h, gvk::FMT_L8, 1, uav);
+        rt->sun.create(memory, FrameTarget::RtSun);
     }
-    if (ps_r__rtao)
+    if (options & FrameRtOcclusion)
     {
         // The trace resolution follows the quality the renderer started with.
-        rt->ao_half = da_rt_tier_of(ps_r__rt_quality).ao_half;
-        rt->ao_width = rt->ao_half ? (w + 1) / 2 : w;
-        rt->ao_height = rt->ao_half ? (h + 1) / 2 : h;
-        rt->ao_raw.create(r2_RT_rt_ao_half, rt->ao_width, rt->ao_height, gvk::FMT_G16R16F, 1, uav);
+        rt->ao_half = options & FrameRtOcclusionHalf;
+        rt->ao_raw.create(memory, FrameTarget::RtOcclusionRaw);
+        rt->ao_width = rt->ao_raw->dwWidth;
+        rt->ao_height = rt->ao_raw->dwHeight;
         rt->ao_hist[0].create(r2_RT_rt_ao_hist0, rt->ao_width, rt->ao_height, gvk::FMT_A16B16G16R16F, 1, uav);
         rt->ao_hist[1].create(r2_RT_rt_ao_hist1, rt->ao_width, rt->ao_height, gvk::FMT_A16B16G16R16F, 1, uav);
     }
-    if (ps_r__rt_reflections)
+    if (options & FrameRtReflections)
     {
-        rt->refl_req.create(r2_RT_rt_refl_req, w, h, gvk::FMT_A16B16G16R16F, 1);
-        rt->refl.create(r2_RT_rt_refl, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
+        rt->refl_req.create(memory, FrameTarget::RtReflectionsAsked);
+        rt->refl.create(memory, FrameTarget::RtReflections);
         // The glossy surfaces' (raytracing.md 3.9), for the quality the renderer started with.
-        if (da_rt_tier_of(ps_r__rt_quality).gloss)
+        if (options & FrameRtGloss)
         {
-            // One pixel of each 2x2 block a frame, the four in turn.
-            rt->gloss_width = (w + 1) / 2;
-            rt->gloss_height = (h + 1) / 2;
-            rt->gloss_raw.create(r2_RT_rt_gloss_raw, rt->gloss_width, rt->gloss_height, gvk::FMT_A16B16G16R16F, 1, uav);
-            rt->gloss_dist.create(r2_RT_rt_gloss_dist, rt->gloss_width, rt->gloss_height, gvk::FMT_R16F, 1, uav);
+            rt->gloss_raw.create(memory, FrameTarget::RtGlossRaw);
+            rt->gloss_dist.create(memory, FrameTarget::RtGlossDistance);
+            rt->gloss_width = rt->gloss_raw->dwWidth;
+            rt->gloss_height = rt->gloss_raw->dwHeight;
             rt->gloss_hist[0].create(r2_RT_rt_gloss_hist0, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
             rt->gloss_hist[1].create(r2_RT_rt_gloss_hist1, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
-            rt->gloss.create(r2_RT_rt_gloss, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
+            rt->gloss.create(memory, FrameTarget::RtGloss);
             rt->gloss_scene.create(r2_RT_rt_gloss_scene, w, h, gvk::FMT_A16B16G16R16F, 1);
         }
     }
-    if (ps_r__rt_gi)
+    if (options & FrameRtGi)
     {
-        // One pixel of each 2x2 block a frame, the four in turn.
-        rt->gi_width = (w + 1) / 2;
-        rt->gi_height = (h + 1) / 2;
-        rt->gi_raw.create(r2_RT_rt_gi_raw, rt->gi_width, rt->gi_height, gvk::FMT_A16B16G16R16F, 1, uav);
-        rt->gi_z.create(r2_RT_rt_gi_z, rt->gi_width, rt->gi_height, gvk::FMT_R32F, 1, uav);
+        rt->gi_raw.create(memory, FrameTarget::RtGiRaw);
+        rt->gi_z.create(memory, FrameTarget::RtGiDepth);
+        rt->gi_width = rt->gi_raw->dwWidth;
+        rt->gi_height = rt->gi_raw->dwHeight;
         rt->gi_hist[0].create(r2_RT_rt_gi_hist0, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
         rt->gi_hist[1].create(r2_RT_rt_gi_hist1, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
         rt->gi_aux[0].create(r2_RT_rt_gi_aux0, w, h, gvk::FMT_G16R16F, 1, uav);
         rt->gi_aux[1].create(r2_RT_rt_gi_aux1, w, h, gvk::FMT_G16R16F, 1, uav);
-        rt->gi_tmp.create(r2_RT_rt_gi_tmp, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
-        rt->gi.create(r2_RT_rt_gi, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
+        rt->gi_tmp.create(memory, FrameTarget::RtGiTemp);
+        rt->gi.create(memory, FrameTarget::RtGi);
         // The world cache of the traced light (raytracing.md 3.15), cleared by its first pass.
         if (da_rt_tier_of(ps_r__rt_quality).gi_cache)
             rt->gi_cache = da_rt_buffer_create(kRtGiCacheBytes, rt->gi_cache_uav);
@@ -202,12 +220,11 @@ void da_rt_targets_create(CRenderTarget& target)
     }
     // The clouds' shadow over the hits of the reflections and the global illumination.
     rt->t_clouds.create(r2_RT_cloud_map);
-    // The lamps' traced visibility, for the quality the renderer started with: two bits a lamp, the count of its rays
-    // that reached the pixel (rt_light_shadow.hlsl), every lamp in one texel.
-    if (const u32 lamps = da_rt_tier_of(ps_r__rt_quality).lamps_max; ps_r__rt_shadows && lamps)
+    // The lamps' traced visibility, for the quality the renderer started with.
+    if (options & FrameRtLamps)
     {
-        rt->lamp_slices = std::min((lamps + 3) / 4, kRtLampMasks);
-        rt->lamps.create(r2_RT_rt_lamps, w, h, FMT_G32R32UI, 1, uav);
+        rt->lamp_slices = std::min((da_rt_tier_of(ps_r__rt_quality).lamps_max + 3) / 4, kRtLampMasks);
+        rt->lamps.create(memory, FrameTarget::RtLamps);
     }
     rt->t_env0.create(r2_T_envs0);
     rt->t_env1.create(r2_T_envs1);

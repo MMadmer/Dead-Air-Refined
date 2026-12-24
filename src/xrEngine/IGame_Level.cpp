@@ -55,6 +55,7 @@ IGame_Level::~IGame_Level()
     Msg("* [ D3D ]: textures[%d K]", (m_base + m_lmaps) / 1024);
     if (g_pWorld == this)
         g_pWorld = nullptr;
+    g_pGamePersistent->Environment().ForgetWorld();
 }
 
 void IGame_Level::net_Stop()

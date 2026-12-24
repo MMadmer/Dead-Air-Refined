@@ -6,10 +6,7 @@ void CPHIsland::Step(dReal step)
 {
     if (!m_flags.is_active())
         return;
-    if (m_flags.is_exact_integration_prefeared() && nj < max_joint_allowed_for_exeact_integration)
-        dWorldStep(DWorld(), fixed_step);
-    else
-        dWorldQuickStep(DWorld(), fixed_step);
+    dWorldQuickStep(DWorld(), fixed_step);
 }
 
 void CPHIsland::Enable()

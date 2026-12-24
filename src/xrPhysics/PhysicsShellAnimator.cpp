@@ -1,11 +1,14 @@
 #include "StdAfx.h"
+
 #include "PhysicsShellAnimator.h"
-#include "PhysicsShellAnimatorBoneData.h"
-#include "Include/xrRender/KinematicsAnimated.h"
-#include "Include/xrRender/Kinematics.h"
-#include "PHDynamicData.h"
 
 #include "IPhysicsShellHolder.h"
+#include "PHElement.h"
+#include "PHShell.h"
+#include "PhysicsCommon.h"
+
+#include "Include/xrRender/Kinematics.h"
+#include "Include/xrRender/KinematicsAnimated.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "xrEngine/device.h"
 
@@ -13,136 +16,110 @@ CPhysicsShellAnimator::CPhysicsShellAnimator(CPHShell* _pPhysicsShell, CInifile 
     : m_pPhysicsShell(_pPhysicsShell)
 {
     VERIFY(ini->section_exist(section));
-    IPhysicsShellHolder* obj = (*(_pPhysicsShell->Elements().begin()))->PhysicsRefObject();
-    m_StartXFORM.set(obj->ObjectXFORM());
-    bool all_bones = true;
-    if (ini->line_exist(section, "controled_bones"))
-    {
-        LPCSTR controled = ini->r_string(section, "controled_bones");
-        all_bones = xr_strcmp(controled, "all") == 0;
-        if (!all_bones)
-            CreateJoints(controled);
-    }
+    m_StartXFORM.set(m_pPhysicsShell->Elements().front()->PhysicsRefObject()->ObjectXFORM());
 
-    if (all_bones)
-        for (auto& it : m_pPhysicsShell->Elements())
-            CreateJoint(it);
+    LPCSTR controled = ini->line_exist(section, "controled_bones") ? ini->r_string(section, "controled_bones") : "all";
+    if (xr_strcmp(controled, "all") != 0)
+        LeadBones(controled);
+    else
+        for (CPHElement* element : m_pPhysicsShell->Elements())
+            Lead(element);
 
     if (ini->line_exist(section, "leave_joints") && xr_strcmp(ini->r_string(section, "leave_joints"), "all") == 0)
         return;
 
-    for (u16 i = 0; i < m_pPhysicsShell->get_JointsNumber(); i++)
-    {
+    // Every other one goes: the next joint takes the number of the one deleted.
+    for (u16 i = 0; i < m_pPhysicsShell->get_JointsNumber(); ++i)
         m_pPhysicsShell->DeleteJoint(i);
-    }
 }
 
 CPhysicsShellAnimator::~CPhysicsShellAnimator()
 {
-    for (auto& it : m_bones_data)
-    {
-        m_pPhysicsShell->Island().DActiveIsland()->RemoveJoint(it.m_anim_fixed_dJointID);
-        dJointDestroy(it.m_anim_fixed_dJointID);
-    }
+    for (const Led& led : m_led)
+        led.element->SetLed(false);
 }
-void CPhysicsShellAnimator::CreateJoints(LPCSTR controled)
-{
-    [[maybe_unused]] IPhysicsShellHolder* obj = (*(m_pPhysicsShell->Elements().begin()))->PhysicsRefObject();
 
-    const u16 nb = (u16)_GetItemCount(controled);
-    for (u16 i = 0; nb > i; ++i)
+void CPhysicsShellAnimator::LeadBones(LPCSTR controled)
+{
+    IPhysicsShellHolder* obj = m_pPhysicsShell->Elements().front()->PhysicsRefObject();
+    const u16 count = u16(_GetItemCount(controled));
+    for (u16 i = 0; i < count; ++i)
     {
-        string64 n;
-        _GetItem(controled, i, n);
-        u16 bid = m_pPhysicsShell->PKinematics()->LL_BoneID(n);
-        // The bone list is config data and the model may lack the bone or its physics element;
-        // CreateJoint would dereference null either way.
-        if (bid == BI_NONE)
+        string64 name;
+        _GetItem(controled, i, name);
+        // The list is written for one model and may be worn by another, which lacks the bone or its form.
+        const u16 bone = m_pPhysicsShell->PKinematics()->LL_BoneID(name);
+        if (bone == BI_NONE)
         {
-            Msg("! shell_animation - controled bone %s not found! object: %s, model: %s", n, obj->ObjectName(),
+            Msg("! shell_animation - controled bone %s not found! object: %s, model: %s", name, obj->ObjectName(),
                 obj->ObjectNameVisual());
             continue;
         }
-        CPHElement* e = static_cast<CPHElement*>(m_pPhysicsShell->get_Element(bid));
-        if (!e)
+        CPHElement* element = cast_PHElement(m_pPhysicsShell->get_Element(bone));
+        if (!element)
         {
-            Msg("! shell_animation - controled bone %s has no physics collision! object: %s, model: %s", n,
+            Msg("! shell_animation - controled bone %s has no physics collision! object: %s, model: %s", name,
                 obj->ObjectName(), obj->ObjectNameVisual());
             continue;
         }
-        CreateJoint(e);
+        Lead(element);
     }
 }
-void CPhysicsShellAnimator::CreateJoint(CPHElement* e)
+
+void CPhysicsShellAnimator::Lead(CPHElement* e)
 {
-    CPhysicsShellAnimatorBoneData PhysicsShellAnimatorBoneDataC;
-    PhysicsShellAnimatorBoneDataC.m_element = e;
-    PhysicsShellAnimatorBoneDataC.m_anim_fixed_dJointID = dJointCreateFixed(nullptr, nullptr);
-    m_pPhysicsShell->Island().DActiveIsland()->AddJoint(PhysicsShellAnimatorBoneDataC.m_anim_fixed_dJointID);
-    dJointAttach(
-        PhysicsShellAnimatorBoneDataC.m_anim_fixed_dJointID, PhysicsShellAnimatorBoneDataC.m_element->get_body(), nullptr);
-    dJointSetFixed(PhysicsShellAnimatorBoneDataC.m_anim_fixed_dJointID);
-    m_bones_data.push_back(PhysicsShellAnimatorBoneDataC);
+    e->SetLed(true);
+    m_led.push_back({e});
 }
-bool CPhysicsShellAnimatorBoneData::Place::near_to(const Place& other) const
+
+bool CPhysicsShellAnimator::Place::near_to(const Place& other) const
 {
+    const auto apart = [this, &other](float sign) {
+        return _sqr(turn.x - other.turn.x * sign) + _sqr(turn.y - other.turn.y * sign) +
+            _sqr(turn.z - other.turn.z * sign) + _sqr(turn.w - other.turn.w * sign);
+    };
     // A quaternion and its opposite are one turn.
-    float straight = 0.f, opposite = 0.f;
-    for (int i = 0; i < 4; ++i)
-    {
-        straight += _sqr(turn[i] - other.turn[i]);
-        opposite += _sqr(turn[i] + other.turn[i]);
-    }
-    return centre.distance_to_sqr(other.centre) < _sqr(1e-4f) && std::min(straight, opposite) < _sqr(5e-5f);
+    return middle.distance_to_sqr(other.middle) < _sqr(1e-4f) && std::min(apart(1.f), apart(-1.f)) < _sqr(5e-5f);
 }
 
-CPhysicsShellAnimatorBoneData::Place CPhysicsShellAnimatorBoneData::place_of(const Fmatrix& object, const Fmatrix& bone) const
+CPhysicsShellAnimator::Place CPhysicsShellAnimator::AnimatedPlace(const Led& led) const
 {
-    Fmatrix form;
-    form.mul_43(object, bone);
-    dMatrix3 turn;
-    PHDynamicData::FMXtoDMX(form, turn);
-
-    Place result;
-    dQfromR(result.turn, turn);
-    m_element->CPHGeometryOwner::get_mc_vs_transform(result.centre, form);
-    return result;
+    const Fmatrix& bone = m_pPhysicsShell->PKinematics()->LL_GetBoneInstance(led.element->m_SelfID).mTransform;
+    const Fmatrix form = Fmatrix().mul_43(m_StartXFORM, bone);
+    Place place;
+    form.transform_tiny(place.middle, led.element->local_mass_Center());
+    place.turn.set(form);
+    return place;
 }
 
-void CPhysicsShellAnimatorBoneData::go(float share)
+void CPhysicsShellAnimator::Go(Led& led, float share)
 {
-    dReal alike = 0.f;
-    for (int i = 0; i < 4; ++i)
-        alike += m_held.turn[i] * m_target.turn[i];
-    const float towards = alike < 0.f ? -share : share; // the shorter way round
-    for (int i = 0; i < 4; ++i)
-        m_held.turn[i] = m_held.turn[i] * (1.f - share) + m_target.turn[i] * towards;
-    dNormalize4(m_held.turn);
-    m_held.centre.lerp(m_held.centre, m_target.centre, share);
-    dJointSetFixedQuaternionPos(m_anim_fixed_dJointID, m_held.turn, &m_held.centre.x);
+    led.held.middle.lerp(led.held.middle, led.target.middle, share);
+    const Fquaternion from = led.held.turn;
+    led.held.turn.slerp(from, led.target.turn, share);
+    Fmatrix place;
+    led.element->cv2bone_Xfrom(led.held.turn, led.held.middle, place);
+    led.element->Lead(place);
 }
 
 void CPhysicsShellAnimator::OnFrame()
 {
-    if (m_bones_data.empty())
+    if (m_led.empty())
         return;
 
     IKinematics* const kinematics = m_pPhysicsShell->PKinematics();
-    const auto place_of = [this, kinematics](const CPhysicsShellAnimatorBoneData& data) {
-        return data.place_of(m_StartXFORM, kinematics->LL_GetBoneInstance(data.m_element->m_SelfID).mTransform);
-    };
 
     // The bones are let go one by one on the first frame: a mod may list them in any order.
     if (!m_callbacks_reset)
     {
-        for (auto& it : m_bones_data)
+        for (Led& led : m_led)
         {
-            CBoneInstance& B = kinematics->LL_GetBoneInstance(it.m_element->m_SelfID);
+            CBoneInstance& B = kinematics->LL_GetBoneInstance(led.element->m_SelfID);
             B.link_body(B.body(), BodyLink::Carried);
             kinematics->CalculateBones_Invalidate();
             kinematics->CalculateBones(true);
-            it.m_held = it.m_target = place_of(it);
-            it.go(1.f);
+            led.held = led.target = AnimatedPlace(led);
+            Go(led, 1.f);
         }
         m_callbacks_reset = true;
         m_pPhysicsShell->Enable();
@@ -153,19 +130,19 @@ void CPhysicsShellAnimator::OnFrame()
     kinematics->CalculateBones(true);
 
     bool moves = false;
-    for (auto& it : m_bones_data)
+    for (Led& led : m_led)
     {
-        const CPhysicsShellAnimatorBoneData::Place place = place_of(it);
-        if (place.near_to(it.m_target))
+        const Place place = AnimatedPlace(led);
+        if (place.near_to(led.target))
             continue;
-        it.m_target = place;
+        led.target = place;
         moves = true;
     }
     if (!moves)
         return;
 
     // The steps of a frame may leave a part of the last one over.
-    m_ahead = std::min(m_ahead, float(fixed_step)) + Device.fTimeDelta;
+    m_ahead = std::min(m_ahead, fixed_step) + Device.fTimeDelta;
     m_pPhysicsShell->Enable();
     Activate();
 }
@@ -173,8 +150,8 @@ void CPhysicsShellAnimator::OnFrame()
 void CPhysicsShellAnimator::PhTune(float step)
 {
     const bool arrives = m_ahead <= step;
-    for (auto& it : m_bones_data)
-        it.go(arrives ? 1.f : step / m_ahead);
+    for (Led& led : m_led)
+        Go(led, arrives ? 1.f : step / m_ahead);
     m_ahead = arrives ? 0.f : m_ahead - step;
     if (arrives)
         Deactivate();

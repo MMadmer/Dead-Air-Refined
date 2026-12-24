@@ -70,6 +70,7 @@ namespace gvk::impl
     X(vkGetImageMemoryRequirements) \
     X(vkGetBufferMemoryRequirements2) \
     X(vkGetImageMemoryRequirements2) \
+    X(vkGetDeviceImageMemoryRequirements) \
     X(vkGetImageSubresourceLayout) \
     X(vkCreateFence) \
     X(vkDestroyFence) \

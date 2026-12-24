@@ -1,5 +1,6 @@
 #include "stdafx.h"
 
+#include "Layers/Vulkan/Render/FrameMemory.h"
 #include "blenders/blender_gtao.h"
 
 namespace xray::render
@@ -27,11 +28,9 @@ void CRenderTarget::ao_create()
     if (s_gtao)
         return;
     const u32 w = Device.dwRenderWidth, h = Device.dwRenderHeight;
-    const Flags32 uav{CRT::CreateUAV};
-    rt_ssao_temp.create(r2_RT_ssao_temp, w, h, gvk::FMT_R16F, 1, uav);
-    // x the view z (the filter's guide), y the raw occlusion.
-    rt_gtao.create(r2_RT_gtao, w, h, gvk::FMT_G16R16F, 1, uav);
-    rt_gtao_cur.create(r2_RT_gtao_cur, w, h, gvk::FMT_R16F);
+    rt_ssao_temp.create(*frame_memory, FrameTarget::Occlusion);
+    rt_gtao.create(*frame_memory, FrameTarget::GtaoRaw);
+    rt_gtao_cur.create(*frame_memory, FrameTarget::GtaoFiltered);
     rt_gtao_hist[0].create(r2_RT_gtao_hist0, w, h, gvk::FMT_G16R16F);
     rt_gtao_hist[1].create(r2_RT_gtao_hist1, w, h, gvk::FMT_G16R16F);
     CBlender_gtao blender;

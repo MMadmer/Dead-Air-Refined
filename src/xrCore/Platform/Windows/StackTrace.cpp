@@ -2,6 +2,7 @@
 
 #include "xrCore/Debug/StackTrace.h"
 
+#include "Symbols.h"
 #include "ThreadState.h"
 #include "xrCore/Threading/ScopeLock.hpp"
 
@@ -10,8 +11,6 @@
 namespace
 {
 constexpr DWORD MACHINE_TYPE = IMAGE_FILE_MACHINE_AMD64;
-
-Lock s_dbghelp_lock;
 
 HMODULE s_dbghelp{};
 
@@ -212,7 +211,7 @@ xr_vector<xr_string> BuildStackTrace(const Platform::ThreadState& thread, u16 ma
     // (The walk changes the registers it is given.)
     CONTEXT registers = Platform::context_of(thread);
     PCONTEXT threadCtx = &registers;
-    ScopeLock Lock(&s_dbghelp_lock);
+    ScopeLock lock(&Platform::symbols_lock());
 
     StackTraceBuilder builder;
     if (!builder.IsInitialized)

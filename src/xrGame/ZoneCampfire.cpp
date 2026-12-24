@@ -107,9 +107,9 @@ void CZoneCampfire::live(u32 dt)
     m_fire = clampr(m_fire + (m_lit ? step : -step), 0.f, 1.f);
     if (flames())
         put_kindling_out();
-    douse(seconds);
 
     inherited::live(dt);
+    douse(seconds);
 }
 
 // Its flames and its light are as in an anomaly at rest for as long as it burns, whatever phase it is in.

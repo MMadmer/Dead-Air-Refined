@@ -52,14 +52,3 @@ pstr strconcat(char (&dest)[Size], const Args... sources)
     strconcat(Size, dest, std::forward<const Args>(sources)...);
     return dest;
 }
-
-#define STRCONCAT(dest, ...)                                                \
-    do                                                                      \
-    {                                                                       \
-        xray::core::detail::string_tupples tupplesUniqueId(__VA_ARGS__);    \
-        (dest) = static_cast<pstr>(xr_alloca(tupplesUniqueId.size()));      \
-        tupplesUniqueId.concat(dest);                                       \
-    } while (0)
-
-#include "string_concatenations_inline.h"
-

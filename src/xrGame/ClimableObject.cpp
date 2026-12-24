@@ -93,7 +93,7 @@ bool CClimableObject::net_Spawn(CSE_Abstract* DC)
     Position().sub(shift);
     m_box.xform_set(Fidentity);
 
-    m_pStaticShell = P_BuildLeaderGeomShell(this, ObjectContactCallback, m_box);
+    m_pStaticShell = P_BuildLeaderGeomShell(*this, *this, ObjectContactCallback, m_box);
 
     if (m_axis.y < 0.f)
     {

@@ -175,6 +175,7 @@ public:
     void play_music(const void* owner, const SoundMusicList& list) override;
     void stop_music(const void* owner) override;
     void keep_music(const void* owner) override;
+    std::shared_ptr<SoundFeed> play_film(u32 rate, u32 channels, u32 speakers) override;
 
     void listen(const Fvector& P, const Fvector& D, const Fvector& N) override;
     void update() override;

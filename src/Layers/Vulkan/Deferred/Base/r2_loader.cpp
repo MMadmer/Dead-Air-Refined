@@ -1,6 +1,6 @@
 #include "stdafx.h"
 
-#include "piece_approach.h"
+#include "Layers/Vulkan/Render/CameraApproach.h"
 #include "Layers/Vulkan/Render/ResourceManager.h"
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "xrCore/FMesh.hpp"
@@ -437,12 +437,11 @@ void CRender::LoadBuffers(IReader* base_fs, bool alternative)
         };
         xr_vector<Vertices> sources(count);
 
-        constexpr size_t buffer_size = (gvk::MAX_DECL_LENGTH + 1) * sizeof(VertexElement);
         for (u32 i = 0; i < count; i++)
         {
             // decl
-            VertexElement* dcl = (VertexElement*)xr_alloca(buffer_size);
-            fs->peek(dcl, buffer_size);
+            VertexElement dcl[gvk::MAX_DECL_LENGTH + 1];
+            fs->peek(dcl, sizeof(dcl));
 
             const u32 dcl_len = GetDeclLength(dcl) + 1;
             decls[i].resize(dcl_len);
@@ -946,7 +945,7 @@ constexpr u32 piece_format_version = 1;
 constexpr u32 piece_roots_chunk = 32;
 constexpr u16 piece_sector_auto = 0xFFFF;
 // A piece loads when the camera comes, while the piece is read, nearer than the far plane plus its radius plus the margin
-// (PieceApproach), and leaves a quarter beyond that, attached for piece_keep_ms at least; the distances are looked at every
+// (CameraApproach), and leaves a quarter beyond that, attached for piece_keep_ms at least; the distances are looked at every
 // piece_check_frames.
 constexpr float piece_margin = 50.f;
 constexpr float piece_leave_factor = 1.25f;
@@ -1060,7 +1059,7 @@ struct CRender::LevelPieces
     u32 ready_frame{}; // when the first of them was read
     u32 next_check{};
     bool first_frame{true};
-    PieceApproach approach;
+    CameraApproach approach{0.25f, 5.f, 1.f};
 };
 
 namespace

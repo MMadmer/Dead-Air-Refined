@@ -35,6 +35,8 @@ target_sources_grouped(
     DamageSource.h
     ode_include.h
     ode_redefine.h
+    ContactEvents.cpp
+    ContactEvents.h
     PhysicsCommon.h
     PhysicsContact.cpp
     PhysicsContact.h
@@ -67,6 +69,8 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\BaseShell"
     FILES
+    IPhysicsGeometry.h
+    IPhysicsShell.h
     IPhysicsShellHolder.h
     PhysicsShell.cpp
     PhysicsShell.h
@@ -77,7 +81,6 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\BaseShell\\PhysicsShellAnimator"
     FILES
-    PhysicsShellAnimatorBoneData.h
     PhysicsShellAnimator.cpp
     PhysicsShellAnimator.h
 )
@@ -104,12 +107,11 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrPhysics
-    NAME "Physics\\Base\\Objects\\CollideValidator"
+    NAME "Physics\\Base\\Objects\\CollideClasses"
     FILES
+    CollideClasses.cpp
     CollideClasses.h
-    ICollideValidator.h
-    PHCollideValidator.cpp
-    PHCollideValidator.h
+    ContactRules.h
 )
 
 target_sources_grouped(
@@ -128,7 +130,6 @@ target_sources_grouped(
     FILES
     PHElement.cpp
     PHElement.h
-    PHElementInline.h
     PHElementNetState.cpp
 )
 
@@ -138,10 +139,8 @@ target_sources_grouped(
     FILES
     ExtendedGeom.cpp
     ExtendedGeom.h
-    Geometry.cpp
-    Geometry.h
-    PHGeometryOwner.cpp
-    PHGeometryOwner.h
+    PHElementShape.cpp
+    PHElementShape.h
 )
 
 target_sources_grouped(
@@ -150,14 +149,6 @@ target_sources_grouped(
     FILES
     PHJoint.cpp
     PHJoint.h
-)
-
-target_sources_grouped(
-    TARGET xrPhysics
-    NAME "Physics\\Base\\Objects\\MoveStorage"
-    FILES
-    PHMoveStorage.cpp
-    PHMoveStorage.h
 )
 
 target_sources_grouped(
@@ -267,7 +258,6 @@ target_sources_grouped(
     FILES
     IPHStaticGeomShell.h
     PHStaticGeomShell.cpp
-    PHStaticGeomShell.h
 )
 
 target_sources_grouped(
@@ -305,7 +295,6 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\utils\\Storage"
     FILES
-    BlockAllocator.h
     CycleConstStorage.h
 )
 
@@ -342,19 +331,10 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrPhysics
-    NAME "Physics\\colliders\\RayMotions"
-    FILES
-    dRayMotions.cpp
-    dRayMotions.h
-)
-
-target_sources_grouped(
-    TARGET xrPhysics
     NAME "Physics\\colliders\\tri"
     FILES
     tri-colliderknoopc/__aabb_tri.h
     tri-colliderknoopc/dcTriangle.h
-    #tri-colliderknoopc/dcTriListCollider.h
     tri-colliderknoopc/dSortTriPrimitive.h
     tri-colliderknoopc/dTriBox.cpp
     tri-colliderknoopc/dTriBox.h
@@ -381,6 +361,9 @@ target_sources_grouped(
     Solver/SolverContacts.h
     Solver/SolverJobs.cpp
     Solver/SolverJobs.h
+    Solver/SolverJoint.h
+    Solver/SolverJoints.cpp
+    Solver/SolverJoints.h
     Solver/SolverJolt.h
     Solver/SolverLayers.h
     Solver/SolverLevel.cpp
@@ -390,13 +373,17 @@ target_sources_grouped(
     Solver/SolverRest.h
     Solver/SolverShape.cpp
     Solver/SolverShape.h
+    Solver/SolverTouch.h
+    Solver/SolverWheel.cpp
+    Solver/SolverWheel.h
     Solver/SolverWorld.cpp
     Solver/SolverWorld.h
 )
 
 # The headers of Jolt do not meet the macros the sources of ODE bring into a batch.
 set_source_files_properties(
-    Solver/SolverContacts.cpp Solver/SolverJobs.cpp Solver/SolverLevel.cpp Solver/SolverShape.cpp Solver/SolverWorld.cpp
+    Solver/SolverContacts.cpp Solver/SolverJobs.cpp Solver/SolverJoints.cpp Solver/SolverLevel.cpp Solver/SolverShape.cpp
+    Solver/SolverWheel.cpp Solver/SolverWorld.cpp
     PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 
 target_sources_grouped(

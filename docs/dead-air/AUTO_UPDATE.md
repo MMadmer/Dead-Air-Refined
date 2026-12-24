@@ -519,8 +519,10 @@ One commit gives one release, whenever it is packaged:
   installation tells a changed file by its size and time first. With changes that are no
   commit the time is the present one, and the build says that it is not a release;
 - the Release programs are linked with `/Brepro`: the time in their header is a hash of what
-  they hold, and the path of their symbols is only a name. The day the log and a report give
-  is the commit's.
+  they hold, not the hour of the build, and the path of their symbols is only a name. The day
+  the log and a report give is the commit's. Two builds of one commit are not promised to be
+  the same byte for byte: the texts of the engine's checks carry the folder it was built in.
+  Which programs went out is said by the two files below.
 
 Two files stay with the author, in `artifacts`:
 

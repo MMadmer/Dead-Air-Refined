@@ -49,11 +49,6 @@ void da_loading_presenter_prepare()
         get_presenter();
 }
 
-float da_loading_presenter_volume()
-{
-    return std::clamp(psSoundVFactor * psSoundVMusic, 0.f, 1.f);
-}
-
 bool da_loading_presenter_usable()
 {
     const DaLoadingBackend* p = presenter;

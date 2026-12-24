@@ -158,10 +158,11 @@ states `level-cuts` and `ai-edits` in its version resources' `EngineAbilities`;
 an older game ignores both files and loads the level uncut.
 
 `levels/<level>/overlay.things` (text) puts sounds, particle effects, lights,
-environment modifiers, glows, fog volumes, sound environments and trodden snow of the
-module on a level beside the level's own - blocks of `[sound:<name>]`, `[particles:<name>]`,
+environment modifiers, glows, fog volumes, sound environments, trodden snow, ways over a gap,
+models and cameras of the module on a level beside the level's own - blocks of `[sound:<name>]`, `[particles:<name>]`,
 `[light:<name>]`, `[env:<name>]`, `[glow:<name>]`, `[fog:<name>]`,
-`[sound_env:<name>]` and `[trodden:<name>]` with `key = value` lines (`XMS_ARCHITECTURE.md`, 8.5). Nothing
+`[sound_env:<name>]`, `[trodden:<name>]`, `[link:<name>]`, `[model:<name>]` and
+`[camera:<name>]` with `key = value` lines (`XMS_ARCHITECTURE.md`, 8.5). Nothing
 of the level is replaced, and no save holds them: they are made as the level loads.
 A level of the module's own uses the same file for its glows, its sound
 environments and its spot lights. A game that does this states `level-things`; an
@@ -169,7 +170,7 @@ older game ignores the file.
 
 **Ways over a gap.** The AI map joins a node to its neighbours alone. `[link:<name>]` in
 `overlay.things` joins two places it does not - `position` and `to`, both within a metre of the
-floor; `kind`, one of `jump`, `drop`, `ladder`, `climb`, `door`, `takeoff`; `cost`, the metres of
+floor (but those of a `takeoff`, below); `kind`, one of `jump`, `drop`, `ladder`, `climb`, `door`, `takeoff`; `cost`, the metres of
 walking it is worth (left out: its length); `both = true` for the way back:
 
 ```
@@ -1359,7 +1360,11 @@ piece's own texture (`<name>@piece<n>`) is described as its texture is.
 **Every sound follows the rule of its kind**, described or not: a shot is as loud as a shot and heard as far, a voice as a
 voice. A plain `.ogg` of a mod needs nothing for it - what it is used for, its name (`weapons\...`, `monsters\...`,
 `characters_voice\...`) and its type tell the kind. A sound that is meant to be another kind says `rule`; one that is meant
-to be louder or quieter than its kind says `volume`, and the distances it says are taken as they are.
+to be louder or quieter than its kind says `volume`, and the distances it says are taken as they are. A `volume` or a
+distance that only repeats what the `.ogg` says of itself - an imported file described in full - is no such word: the rule
+holds it like that of a plain `.ogg`. Where whoever built the module wrote the description's values into the file, the
+Vorbis comment `RECORDED=<min_distance> <max_distance> <volume>` says what stood there before, and an empty `RECORDED=`
+that nothing did.
 
 `copyrighted`, `streamer`, `rule` and `bus` are keys added within version 1: a description that has them is still
 `snd = 1`, and an older game passes them by.
@@ -2445,7 +2450,10 @@ An emitter with a mistake is left out, and the log names it. A phase shorter tha
 - **A phase is as long as its section says at any frame rate**, and what is timed inside it happens in every cycle.
 - **Particles that last are there while they can be seen**: past `r__particle_dist` (a fifth further, as for a fire) they
   are let go of and begun again when the player comes back.
-- **A disabled anomaly holds nobody**: whoever is inside is let go of, and enters it anew once it is enabled.
+- **A disabled anomaly holds nobody**: whoever is inside is let go of, and enters it anew once it is enabled. What it was
+  told last holds: no phase that ends meanwhile brings it back.
+- **`disabled_particles` and `disabled_sound` are its going out**: played once at that moment, not over what is out already
+  and not after a load.
 
 ## Artefacts and detectors: what their sections say
 
@@ -2473,7 +2481,7 @@ is not activated.
 | `light_enabled` | it is a lamp too; the `light_*` keys that describe it are needed then |
 | `light_enable_from_idle`, `light_disable_from_idle` | the lamp is lit once the item is up and goes out as it begins to go down (`true`, as for every lamp without the keys), or burns through both motions (`false`) |
 | `light_hud_only` | the lamp does not burn while the item lies on the ground |
-| `light_by_torch` | while the torch its owner wears burns, the lamp stays dark and the torch shines in its place, as scripts dress it. Without the key it is so for `device_flashlight` and the sections that begin with `device_glowstick` |
+| `light_by_torch` | while the torch its owner wears burns, the lamp stays dark and the torch shines in its place, as scripts dress it. The game's flashlight and glowsticks have the key from `configs\dead_air_x64_lamps.ltx`, and so has every section that inherits one of them |
 | `particles`, `particles_bone`, `particles_enabled`, `hud_particles_enabled` | particles at a bone of its model on the ground and at the first fire point of its model in the hands |
 
 A detector answers for artefacts that lie about, not for those somebody carries.
@@ -2885,7 +2893,10 @@ discharges stay in the cloud, anywhere in the sky, and live 0.6-1.8 s with two t
 - **On the world** a discharge is a light beside the sun: a channel lights from its own side, with the shadows of
   what stands within 80 m of the camera, and the clouds it lights add a share from their half of the sky. The sun
   keeps its direction, its shadows and its shafts. The strength is `sun_color` of `[environment]` in
-  `environment.ltx`, the air's share its `fog_color`, the sky's its `sky_color`.
+  `environment.ltx`, the air's share its `fog_color`, the sky's its `sky_color`. Its shadow map is drawn once, in
+  the frame a discharge begins; the map exists from the beginning of a storm until a
+  minute after it. What that frame costs is not measured: `flash_map` of `r__gpu_log 1` and the profiler's zones of
+  `flash_render` say it.
 - **In the sky** it is local: the deck shines along a bent line a few kilometres long, falling off over some
   1.5 km of cloud, the dome in a glow sixteen degrees wide about the discharge and by a sixth of its share
   elsewhere. Whatever shows the sky shows the glow with it: the haze, the water, glossy surfaces and glass.
@@ -3004,9 +3015,14 @@ own: every explosion; an anomaly of a section with `blowout_wind`, which draws t
 to others in the air when it goes round what stands between it and the place it was sent to; with 0 it is half the width
 of its model.
 
-There may be hundreds: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
-air of a place (`EnvironmentFrame::AirAt`: bodies, bullets, flames and their smoke) gets the weather's wind as
-far as it reaches there and the local sources from an index of the ground by cells of 16 m. A source moves the
+An ambient effect with `wind_blast_strength` (`effects.ltx`) moves the air of the whole level towards
+`wind_blast_longitude` while it lasts: it rises over `wind_blast_in_time`, falls over `wind_blast_out_time`, and
+a strength of 1, the most there is, adds 6 m/s and the full gustiness. More than 1 counts as 1.
+
+There may be hundreds of sources: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
+air of a place (`EnvironmentFrame::AirAt`: things, grenades, bullets, flames and their smoke) gets the weather's wind as
+far as it reaches there and the local sources from an index of the ground by cells of 16 m. The player and the
+creatures ask for the same without what walkers and shots stir (`WindAt`), or their own steps would blow on them. A source moves the
 air on its own side of a roof: a grenade in a house blows about what is in the house. The sprites of an effect
 with a wind share (`[particle_wind]`) drift in one wind, asked a few times a second; near a source each of
 them asks for the air at its own place, and is lifted and pressed down besides. On the graphics card a compute
@@ -3028,7 +3044,11 @@ bank and more of it with the distance (from five heights of the obstacle to fift
 leaves - any passable material that is no water - is no roof: the rain falls through it. The deck of a
 bridge upwind shelters nobody at the ground. `src/tests/openness_tests.cpp` holds the maps to rays cast into the
 levels of a game (`GrizzlyTests --game <folder> openness`). The bodies, the grenades, the bullets, the particles, the
-flames, the campfires under the rain and the puddles all ask it; moving objects shelter nobody.
+flames, the campfires under the rain, the puddles and the ice (water under a roof never freezes) all ask it; moving
+objects shelter nobody. The maps are made at every loading, beside its main line; `* [openness]` in the log says how long
+that took. The snow's bake draws the same triangles by the same rules (`env/TopRaster.h`) over a grid of its own, a metre
+to the texel: it asks for the material of the topmost face, for water and for whatever stands in the snow, which nobody
+in the wind needs, and it comes out of the store of cooked data on every loading but the first.
 
 Diagnostics: `weather_list` logs every weather cycle and effect the environment loaded (the
 names `set_weather` accepts live in packed configs), `wind_dbg 1` logs the state once a second (with one watched tree's oscillator),
@@ -4605,6 +4625,9 @@ with a tick or red with a cross; `dar_save_indicator_demo <saving|done|failed>` 
 this way; item icons
 and portraits stay textures.
 
+A layout is read once, with the `.xmlp` patches of the modules, and shared by all the windows made of it. A file edited
+while the game runs is read after `ui_restart` in the console.
+
 **A node takes a skin** with a `shape` attribute naming a look of the theme, a `<shape>` child, or
 both (the child's attributes go over the named look):
 
@@ -5048,7 +5071,7 @@ the thread draws those pictures and everything that moves itself:
 | On the screen | Drawn by the thread as |
 | --- | --- |
 | a static's texture, a skin, a text | the game's picture of it, pixel for pixel |
-| a video (`.mp4`, `.webm`, `.wmv`) | a video of its own through the Media Foundation media engine, decoded on the GPU, its sound played at the music's volume and faded out as the screen goes |
+| a video (`.mp4`, `.webm`, `.wmv`) | the same file, decoded by a thread of its own; its sound goes through the engine's mixer like the music - on the player's device, at his volume of the music - and fades out as the screen goes, and the picture goes by it |
 | a GIF, a Theora video (`.ogm`) | the same file, decoded by the thread |
 | a static with `shader="..."` | the mod's own shader: the `.s` file names the pixel shader, its blend and further textures (`.dds`), and the `.ps` is compiled with the game's include files; it gets `s_base` (the static's texture, its video or GIF too) and the constants above (`xms_ui_time`, `xms_ui_rect`, `xms_ui_uv`, `xms_ui_progress`, `screen_res`, `timers`) |
 | the bar's fill, the per cent | the fill cut and tinted by the progress the way the bar does it (a whole fill: as a static of its own above), the per cent as the game draws each value |

@@ -5,6 +5,7 @@
 
 #include "SoundCache.h"
 #include "SoundDevice.h"
+#include "SoundFilms.h"
 #include "SoundMix.h"
 #include "SoundMusic.h"
 #include "SoundRender_Effects.h"
@@ -19,12 +20,13 @@
 #include <thread>
 
 // The mixer's side of the sound engine, on a thread of its own: the device, the voices, their samples and streams, the
-// music. The game leaves it what is to sound (SoundFrame) and never waits for it, and it goes on by itself however long
-// the next frame takes. Offline there is no thread: it runs between the samples it is asked for, in the same steps.
+// music, the films. The game leaves it what is to sound (SoundFrame) and never waits for it, and it goes on by itself
+// however long the next frame takes. Offline there is no thread: it runs between the samples it is asked for, in the
+// same steps.
 class SoundMixer final : Noncopyable
 {
 public:
-    static constexpr u32 VOICES = 256; // at once, music aside
+    static constexpr u32 VOICES = 256; // at once, music and films aside
 
     // For how long the sound of a voice has stood still although the game believed it went on.
     struct Stood
@@ -73,6 +75,9 @@ public:
     // What is being stopped goes on.
     void resume_music();
 
+    // From any thread; false when as many are heard already as there are places for.
+    [[nodiscard]] bool play_film(std::shared_ptr<SoundFeed> feed);
+
     void choose_device(pcstr name, SoundDevice::Headphones headphones);
     // The names of the devices, once after a new one has come.
     [[nodiscard]] bool take_device_names(xr_vector<xr_string>& names);
@@ -83,7 +88,8 @@ public:
 private:
     // More than the sounds that sound at once: those that have to go fade out while others are in their places.
     static constexpr u32 SPARES = 16;
-    static_assert(VOICES + SPARES + SoundMusic::VOICES <= SoundDevice::MONO_SOURCES + SoundDevice::STEREO_SOURCES);
+    static_assert(VOICES + SPARES + SoundMusic::VOICES + SoundFilms::VOICES <=
+        SoundDevice::MONO_SOURCES + SoundDevice::STEREO_SOURCES);
 
     enum class MusicOrder : u8
     {
@@ -100,6 +106,7 @@ private:
     Platform::Signal m_wake;
     SoundCache m_cache{ m_wake };
     SoundMusic m_music{ m_device, m_cache, m_effects };
+    SoundFilms m_films{ m_device, m_cache, m_effects };
     std::chrono::steady_clock::time_point m_opened;
     std::thread m_thread;
     std::atomic_bool m_quit{};
@@ -117,6 +124,8 @@ private:
     bool m_fresh{};
     MusicOrder m_music_order{};
     SoundMusicQueue m_music_queue;
+    xr_vector<std::shared_ptr<SoundFeed>> m_new_films;
+    u32 m_film_places{ SoundFilms::VOICES };
     xr_string m_device_name;
     SoundDevice::Headphones m_headphones{};
     bool m_device_chosen{};

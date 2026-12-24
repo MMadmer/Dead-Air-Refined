@@ -164,6 +164,7 @@ void CRenderTarget::phase_combine()
     da_rt_gloss_pass(RCache);
     // Without them, what the screen shows of the world (r4_rendertarget_phase_ssr.cpp).
     phase_ssr(RCache);
+    da_rt_debug_pass();
 
     // The scene and, as the third target, the linear colour the next frame's glossy reflections reuse. The second one is
     // not bound: a mod's combine_1.ps may write the original's high there.
@@ -295,8 +296,9 @@ void CRenderTarget::phase_combine()
     {
         PIX_EVENT(opaque_scene_grab);
         CGpuTimerScope gpu_grab(CGpuTimers::CombineGrab);
-        // The layer will not copy from a bound target: park the output on another one first (bound again right after).
-        u_setrt(RCache, rt_Generic_1, nullptr, nullptr, rt_Render_Depth);
+        // The layer does not copy from a target that is bound: the next pass binds its own.
+        for (u32 slot = 0; slot < 3; ++slot)
+            RCache.set_RT(nullptr, slot);
 
         HW.get_context(CHW::IMM_CTX_ID)->CopyResource(rt_SSR->pSurface, rt_Generic_0->pSurface);
     }

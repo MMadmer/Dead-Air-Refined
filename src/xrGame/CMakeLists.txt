@@ -312,8 +312,6 @@ target_sources(xrGame PRIVATE
     ClimableObject.h
     console_commands.cpp
     console_commands_ui.cpp
-    ContextMenu.cpp
-    ContextMenu.h
     control_action.h
     control_action_inline.h
     cover_evaluators.cpp
@@ -612,6 +610,8 @@ target_sources(xrGame PRIVATE
     level_debug.h
     level_faces.cpp
     level_faces.h
+    level_roads.cpp
+    level_roads.h
     level_surfaces.cpp
     level_surfaces.h
     LevelGraphDebugRender.cpp
@@ -672,7 +672,6 @@ target_sources(xrGame PRIVATE
     material_manager.cpp
     material_manager.h
     material_manager_inline.h
-    #MathUtils.h
     member_corpse.h
     member_corpse_inline.h
     member_enemy.h
@@ -714,7 +713,6 @@ target_sources(xrGame PRIVATE
     object_actions.cpp
     object_actions.h
     object_actions_inline.h
-    #ObjectDump.h
     object_callbacks.cpp
     object_callbacks.h
     object_handler.cpp
@@ -797,8 +795,6 @@ target_sources(xrGame PRIVATE
     PostprocessAnimator.h
     pp_effector_custom.cpp
     pp_effector_custom.h
-    pp_effector_distance.cpp
-    pp_effector_distance.h
     property_evaluator_const.h
     property_evaluator.h
     property_evaluator_inline.h
@@ -810,7 +806,6 @@ target_sources(xrGame PRIVATE
     property_storage_script.cpp
     quadtree.h
     quadtree_inline.h
-    queued_async_method.h
     rat_state_base.cpp
     rat_state_base.h
     rat_state_base_inline.h
@@ -834,6 +829,11 @@ target_sources(xrGame PRIVATE
     restricted_object_inline.h
     restricted_object_obstacle.cpp
     restricted_object_obstacle.h
+    drive_route.cpp
+    drive_route.h
+    level_floor.h
+    road_user.cpp
+    road_user.h
     RocketLauncher.cpp
     RocketLauncher.h
     safe_map_iterator.h
@@ -1836,8 +1836,6 @@ target_sources(xrGame PRIVATE
     ui/MMSound.cpp
     ui/MMSound.h
     ui/PdaButton.h
-    ui/TeamInfo.cpp
-    ui/TeamInfo.h
     ui/UIAchievements.cpp
     ui/UIAchievements.h
     ui/UIActorInfo.cpp
@@ -1968,8 +1966,6 @@ target_sources(xrGame PRIVATE
     ui/UISecondTaskWnd.h
     ui/UISleepStatic.cpp
     ui/UISleepStatic.h
-    ui/UIStatix.cpp
-    ui/UIStatix.h
     ui/UITalkDialogWnd.cpp
     ui/UITalkDialogWnd.h
     ui/UITalkWnd.cpp
@@ -1986,8 +1982,6 @@ target_sources(xrGame PRIVATE
     ui/UIWarState.h
     ui/UIWeightBar.cpp
     ui/UIWeightBar.h
-    ui/UIWheelMenu.cpp
-    ui/UIWheelMenu.h
     ui/UIWpnParams.cpp
     ui/UIWpnParams.h
     ui/UIXmlInit.cpp
@@ -2010,7 +2004,6 @@ target_sources(xrGame PRIVATE
     ../xrServerEntities/game_base_space.h
     ../xrServerEntities/gametype_chooser.h
     ../xrServerEntities/inventory_space.h
-    ../xrServerEntities/ItemListTypes.h
     ../xrServerEntities/object_factory.cpp
     ../xrServerEntities/object_factory.h
     ../xrServerEntities/object_factory_impl.h
@@ -2048,12 +2041,6 @@ target_sources(xrGame PRIVATE
     ../xrServerEntities/script_token_list.cpp
     ../xrServerEntities/script_token_list.h
     ../xrServerEntities/script_token_list_script.cpp
-    ../xrServerEntities/script_value.h
-    ../xrServerEntities/script_value_inline.h
-    ../xrServerEntities/script_value_container.h
-    ../xrServerEntities/script_value_container_impl.h
-    ../xrServerEntities/script_value_wrapper.h
-    ../xrServerEntities/script_value_wrapper_inline.h
     ../xrServerEntities/ShapeData.h
     ../xrServerEntities/xrMessages.h
     ../xrServerEntities/xrServer_Factory.cpp

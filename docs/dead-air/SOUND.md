@@ -68,6 +68,7 @@ of the second on the mixer's, and the second alone speaks to OpenAL.
 | `SoundMixer` | `SoundMixer.{h,cpp}` | the thread `Sound`: takes the game's frames, gives sounds their voices, keeps the streams full |
 | `SoundVoice` | `SoundVoice.{h,cpp}` | one source of OpenAL: starts, fades, pauses, what the source is told |
 | `SoundMusic` | `SoundMusic.{h,cpp}` | the music of the menu and of the loading screens |
+| `SoundFilms`, `SoundFeed` | `SoundFilms.{h,cpp}`, `SoundFeed.{h,cpp}` | the sound of films, which is decoded beside their pictures and fed to the mixer |
 | `SoundMix` | `SoundMix.{h,cpp}` | what the buses make of the sounds on them: volumes, who steps back for whom, the ceiling |
 | `SoundLevels` | `SoundLevels.{h,cpp}` | how loud a sound is, fiftieth by fiftieth of a second, measured as it is decoded |
 | `SoundCache`, `SoundStream` | | the samples of a voice: a short sound decoded whole and shared, a long one in blocks |
@@ -136,6 +137,14 @@ one takes over by a crossfade of 0.8 s, and `keep_music` hands what plays on to 
 through the load of a level unless a module's loading screen has its own. The next track of a list begins at the very
 sample the last one ends at. A pause of the game that is older than the music does not hold it. It is on
 the bus `music`.
+
+**A film** of a loading screen (`xrEngine/da_media.h`, `CDaMediaSource::OpenFilm`) is heard like the music: on the same
+bus, from no place, through the same device, dynamic range and ceiling, held when the music is. Its own thread decodes
+the picture and the sound (`xrCore/Platform/VideoFile.h`) and puts the samples into a `SoundFeed`
+(`ISoundManager::play_film`), a second of them at most, brought to two channels; the mixer takes them from there block by
+block and says how far the listener has come, with the time the device itself takes. The picture goes by that and by no
+clock of its own, so it waits when the sound does. A loop is as long as the file says, for both. When the film goes, its
+sound fades out in a quarter of a second from what is decoded already. Four films are heard at once, a fifth is silent.
 
 ## From the sound to the listener
 
@@ -323,7 +332,7 @@ nothing for it.
 | Key | |
 |---|---|
 | `loudness` | LUFS where the sound is loud, its own volume included, and how far off it may be: a recording within that is not touched, any other is brought to the nearer edge |
-| `min_distance`, `max_distance` | the bounds the recording's own distances are held between; one a module's description gives is taken as it is |
+| `min_distance`, `max_distance` | the bounds the recording's own distances are held between; one a module's description gives is taken as it is, unless it only repeats the recording |
 | `falloff` | how fast it gets quieter past the first of them; 1 is a point in the open, 0.75 without a word |
 | `size` | the radius of what it comes from: a share of the least distance, and the most in metres |
 | `spread` | metres between its two channels in the world, of a recording its description or `[names]` knows; without it two channels are in no place there |

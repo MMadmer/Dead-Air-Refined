@@ -236,7 +236,7 @@ void parse_sound_event(const LuaValue& v, SoundEvent& e)
                 continue;
             }
             parse_shape(row, layer.shape);
-            layer.random_start = row.text("start") == "random";
+            layer.random_start = normal(row.text("start")) == "random";
             e.layers.push_back(std::move(layer));
         }
 

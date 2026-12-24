@@ -9,14 +9,15 @@
 #include "line_edit_control.h"
 
 #include "xrCore/os_clipboard.h"
-#include "xrCore/buffer_vector.h"
+#include "xrCore/Memory/Scratch.h"
 #include "xrCore/Text/CodePage.h"
-#include "Common/object_broker.h"
 #include "xr_input.h"
 
 #include "edit_actions.h"
 
 #include <SDL3/SDL.h>
+
+#include <span>
 
 float g_console_sensitive = 0.15f;
 
@@ -93,11 +94,10 @@ line_edit_control::~line_edit_control()
     xr_free(m_buf2);
     xr_free(m_buf3);
 
-    size_t const array_size = sizeof(m_actions) / sizeof(m_actions[0]);
-    buffer_vector<Base*> actions(m_actions, array_size, &m_actions[0], &m_actions[0] + array_size);
-    std::sort(actions.begin(), actions.end());
-    actions.erase(std::unique(actions.begin(), actions.end()), actions.end());
-    delete_data(actions);
+    // One action may answer several keys.
+    std::sort(std::begin(m_actions), std::end(m_actions));
+    for (Base*& action : std::span(std::begin(m_actions), std::unique(std::begin(m_actions), std::end(m_actions))))
+        xr_delete(action);
 }
 
 void line_edit_control::update_key_states()
@@ -492,7 +492,8 @@ void line_edit_control::add_inserted_text()
         }
     }
 
-    auto buf = (pstr)xr_alloca((m_buffer_size + 1) * sizeof(char));
+    const ScratchScope scratch;
+    const pstr buf = static_cast<pstr>(scratch.take(m_buffer_size + 1, alignof(char)));
 
     strncpy_s(buf, m_buffer_size, m_edit_str, m_p1); // part 1
     strncpy_s(m_undo_buf, m_buffer_size, m_edit_str + m_p1, m_p2 - m_p1);
@@ -528,11 +529,8 @@ void line_edit_control::copy_to_clipboard()
     {
         return;
     }
-    const size_t edit_len = xr_strlen(m_edit_str);
-    auto buf = (pstr)xr_alloca((edit_len + 1) * sizeof(char));
-    strncpy_s(buf, edit_len + 1, m_edit_str + m_p1, m_p2 - m_p1);
-    buf[edit_len] = 0;
-    os_clipboard::copy_to_clipboard(buf);
+    const pcstr selected = m_edit_str + m_p1;
+    os_clipboard::copy_to_clipboard(xr_string(selected, strnlen(selected, m_p2 - m_p1)).c_str());
     m_mark = false;
 }
 
@@ -670,66 +668,5 @@ void line_edit_control::compute_positions()
 }
 
 void line_edit_control::clamp_cur_pos() { clamp<size_t>(m_cur_pos, 0, xr_strlen(m_edit_str)); }
-// -------------------------------------------------------------------------------------------------
-
-void remove_spaces(pstr str)
-{
-    if (!str || !*str)
-        return;
-
-    pstr read = str;
-    pstr write = str;
-    while (*read == ' ')
-        ++read;
-
-    bool pending_space = false;
-    while (*read)
-    {
-        if (*read == ' ')
-        {
-            pending_space = true;
-        }
-        else
-        {
-            if (pending_space && write != str)
-                *write++ = ' ';
-            *write++ = *read;
-            pending_space = false;
-        }
-        ++read;
-    }
-    *write = '\0';
-}
-
-void split_cmd(pstr first, pstr second, pcstr str)
-{
-    first[0] = 0;
-    second[0] = 0;
-
-    const size_t str_size = xr_strlen(str);
-    if (str_size < 1)
-        return;
-
-    // split into =>>(cmd) (params)
-    size_t a = 0;
-
-    while (a < str_size && str[a] != ' ')
-        ++a;
-
-    strncpy_s(first, str_size + 1, str, a);
-
-    if (a < str_size)
-        first[a] = 0;
-
-    else
-        first[str_size] = 0;
-
-    ++a;
-    if (a < str_size)
-    {
-        strncpy_s(second, str_size + 1, str + a, str_size - a);
-        second[str_size - a] = 0;
-    }
-}
 
 } // namespace text_editor

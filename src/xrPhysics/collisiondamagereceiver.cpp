@@ -3,7 +3,7 @@
 #include "icollisiondamagereceiver.h"
 #include "IPhysicsShellHolder.h"
 
-void DamageReceiverCollisionCallback(bool& /**do_collide**/, SPHContact& contact)
+void DamageReceiverCollisionCallback(const SPHContactEvent& contact)
 {
     const SGameMtl* own = contact.own.material;
     const SGameMtl* damager = contact.other.material;
@@ -24,16 +24,16 @@ void DamageReceiverCollisionCallback(bool& /**do_collide**/, SPHContact& contact
         return;
 
     // It is not the position in the bone's space.
-    Fvector pos = Fvector().sub(contact.point, contact.OwnPosition());
+    Fvector pos = Fvector().sub(contact.point, contact.own_middle);
     dr->CollisionHit(contact.other.holder ? contact.other.holder->ObjectID() : u16(-1), contact.own.bone,
-        contact.Energy() * damager_factor / factors, contact.normal, pos);
+        contact.energy * damager_factor / factors, contact.normal, pos);
 }
 
-void BreakableObjectCollisionCallback(bool& /**do_collide**/, SPHContact& contact)
+void BreakableObjectCollisionCallback(const SPHContactEvent& contact)
 {
     VERIFY(contact.own.holder);
     ICollisionDamageReceiver* dr = contact.own.holder->ObjectPhCollisionDamageReceiver();
     VERIFY(dr);
     Fvector pos = contact.point;
-    dr->CollisionHit(u16(-1), u16(-1), contact.OtherEnergy(), contact.normal, pos);
+    dr->CollisionHit(u16(-1), u16(-1), contact.other_energy, contact.normal, pos);
 }

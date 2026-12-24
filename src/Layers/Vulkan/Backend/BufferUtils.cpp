@@ -18,7 +18,7 @@ u32 GetDeclLength(const VertexElement* decl)
     return static_cast<u32>(gvk::DeclLength(decl));
 }
 
-static HRESULT CreateBuffer(gvk::Buffer** ppBuffer, const void* pData, u32 dataSize,
+static gvk::Result CreateBuffer(gvk::Buffer** ppBuffer, const void* pData, u32 dataSize,
     bool bDynamic, gvk::BindFlag bufferType)
 {
     gvk::BufferDesc desc;
@@ -31,7 +31,7 @@ static HRESULT CreateBuffer(gvk::Buffer** ppBuffer, const void* pData, u32 dataS
     gvk::SubresourceData subData;
     subData.pSysMem = pData;
 
-    HRESULT res = HW.pDevice->CreateBuffer(
+    gvk::Result res = HW.pDevice->CreateBuffer(
         &desc,
         pData ? &subData : nullptr,
         ppBuffer);
@@ -39,12 +39,12 @@ static HRESULT CreateBuffer(gvk::Buffer** ppBuffer, const void* pData, u32 dataS
     return res;
 }
 
-static inline HRESULT CreateVertexBuffer(VertexBufferHandle* ppBuffer, const void* pData, u32 dataSize, bool bDynamic)
+static inline gvk::Result CreateVertexBuffer(VertexBufferHandle* ppBuffer, const void* pData, u32 dataSize, bool bDynamic)
 {
     return CreateBuffer(ppBuffer, pData, dataSize, bDynamic, gvk::BIND_VERTEX_BUFFER);
 }
 
-static inline HRESULT CreateIndexBuffer(IndexBufferHandle* ppBuffer, const void* pData, u32 dataSize, bool bDynamic)
+static inline gvk::Result CreateIndexBuffer(IndexBufferHandle* ppBuffer, const void* pData, u32 dataSize, bool bDynamic)
 {
     return CreateBuffer(ppBuffer, pData, dataSize, bDynamic, gvk::BIND_INDEX_BUFFER);
 }

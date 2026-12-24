@@ -10,6 +10,11 @@
 
 namespace Solver
 {
-// The parts as one shape in the body's frame, balanced about `center`. The user data of a sub-shape is its material.
+// The user data of a sub-shape: its material and, above it, its bone. A triangle of the level has the material alone.
+constexpr JPH::uint64 part_data(const Part& part) { return part.material | JPH::uint64(part.bone) << 16; }
+constexpr u16 part_material(JPH::uint64 data) { return u16(data); }
+constexpr u16 part_bone(JPH::uint64 data) { return u16(data >> 16); }
+
+// The parts as one shape in the body's frame, balanced about `center`.
 JPH::ShapeRefC shape_of(std::span<const Part> parts, const Fvector& center);
 } // namespace Solver
