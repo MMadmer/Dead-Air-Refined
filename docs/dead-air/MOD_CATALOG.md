@@ -900,7 +900,9 @@ Without `inbox_url` reviews are shown but cannot be written.
 
 The review form says that reviews do not appear at once, and a posted review is
 acknowledged with "it will appear after a while, usually within a few hours". It does not
-say why: a reviewer who expects a delay writes for a reader, not for a counter.
+say why: a reviewer who expects a delay writes for a reader, not for a counter. Of a
+review that was not sent it says what to do about it (`ModCatalog::PostFailure`); the log
+says in words what happened.
 
 ### 12.4 What counts
 

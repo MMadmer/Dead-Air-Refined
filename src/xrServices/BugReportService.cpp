@@ -15,7 +15,6 @@
 #include <array>
 #include <atomic>
 #include <chrono>
-#include <mutex>
 #include <thread>
 
 namespace
@@ -23,8 +22,7 @@ namespace
 struct ServiceState
 {
     std::atomic<BugReportService::State> state{BugReportService::State::Idle};
-    std::mutex messageMutex;
-    xr_string message;
+    std::atomic<BugReportService::Failure> failure{BugReportService::Failure::None}; // stands before the state says Failed
     std::jthread worker;
     std::atomic<BugReportService::Availability> availability{BugReportService::Availability::Unavailable};
     std::jthread availabilityWorker;
@@ -91,14 +89,17 @@ const std::string& refusal(const Net::Json& answer)
     return answer.Text("message");
 }
 
-bool send_request(const xr_string& title, const xr_string& description, const xr_string& attachment, std::string& error)
+// `error` says in words, for the log, what the kind means.
+BugReportService::Failure send_request(const xr_string& title, const xr_string& description, const xr_string& attachment,
+    std::string& error)
 {
+    using BugReportService::Failure;
     using namespace std::chrono_literals;
     const std::string token(BugReportConfig::UploadToken());
     if (token.empty())
     {
-        error = "Upload token is not configured";
-        return false;
+        error = "this build has no upload token";
+        return Failure::Build;
     }
 
     // No two reports of one computer share these.
@@ -115,8 +116,8 @@ bool send_request(const xr_string& title, const xr_string& description, const xr
     append_part(body, boundary, "version", DeadAirRefined::Version);
     if (!attachment.empty() && !append_attachment(body, boundary, attachment.c_str()))
     {
-        error = "The diagnostic report could not be read";
-        return false;
+        error = "the diagnostic report could not be read";
+        return Failure::Dump;
     }
     body.append("--").append(boundary).append("--\r\n");
 
@@ -127,17 +128,17 @@ bool send_request(const xr_string& title, const xr_string& description, const xr
             {"Idempotency-Key", idempotency}},
         .body = std::move(body)}, 64 * 1024, answer);
     if (answer.status == 201)
-        return true;
+        return Failure::None;
     if (failure != Net::Failure::None)
-        error = std::string("Network request failed: ") + Net::Describe(failure);
-    else
     {
-        if (const std::optional<Net::Json> json = Net::Json::Parse(answer.body))
-            error = refusal(*json);
-        if (error.empty())
-            error = "Server returned HTTP " + std::to_string(answer.status);
+        error = Net::Describe(failure);
+        return Failure::Network;
     }
-    return false;
+    error = "HTTP " + std::to_string(answer.status);
+    if (const std::optional<Net::Json> json = Net::Json::Parse(answer.body))
+        if (const std::string& message = refusal(*json); !message.empty())
+            error.append(": ").append(message);
+    return Failure::Server;
 }
 
 bool check_availability(const std::stop_token& stop, const std::string& url)
@@ -149,31 +150,41 @@ bool check_availability(const std::stop_token& stop, const std::string& url)
     return response && response->status >= 200 && response->status < 500;
 }
 
-void set_result(BugReportService::State state, xr_string message)
+void finish(BugReportService::Failure failure, pcstr error)
 {
+    const bool sent = failure == BugReportService::Failure::None;
+    if (!sent)
+        Msg("! [bug report] not sent: %s", error);
     ServiceState& instance = service();
-    {
-        std::lock_guard lock(instance.messageMutex);
-        instance.message = std::move(message);
-    }
-    instance.state.store(state, std::memory_order_release);
+    instance.failure.store(failure, std::memory_order_relaxed);
+    instance.state.store(sent ? BugReportService::State::Succeeded : BugReportService::State::Failed, std::memory_order_release);
 }
 }
 
-bool BugReportService::Submit(pcstr title, pcstr description, pcstr attachmentPath)
+pcstr BugReportService::Advice(Failure failure)
+{
+    switch (failure)
+    {
+    case Failure::None: break;
+    case Failure::Dump: return "st_bug_report_fail_dump";
+    case Failure::Network: return "st_bug_report_fail_network";
+    case Failure::Server: return "st_bug_report_fail_server";
+    case Failure::Build: return "st_bug_report_fail_build";
+    case Failure::Unexpected: return "st_bug_report_fail_unexpected";
+    }
+    return "";
+}
+
+void BugReportService::Submit(pcstr title, pcstr description, pcstr attachmentPath)
 {
     ServiceState& instance = service();
     if (instance.state.load(std::memory_order_acquire) == State::Sending)
-        return false;
+        return;
 
     const xr_string utf8Title = PageToUtf8(title);
     const xr_string utf8Description = PageToUtf8(description);
     const xr_string path = attachmentPath ? attachmentPath : "";
 
-    {
-        std::lock_guard lock(instance.messageMutex);
-        instance.message.clear();
-    }
     instance.state.store(State::Sending, std::memory_order_release);
     // A report on its way is not given up when the game closes: it is sent to its end, within the client's timeouts.
     // What escapes the thread ends the process: a failed allocation of the attachment's copy is a failed send, not a crash.
@@ -182,15 +193,14 @@ bool BugReportService::Submit(pcstr title, pcstr description, pcstr attachmentPa
         try
         {
             std::string error;
-            const bool sent = send_request(utf8Title, utf8Description, path, error);
-            set_result(sent ? State::Succeeded : State::Failed, xr_string(error));
+            const Failure failure = send_request(utf8Title, utf8Description, path, error);
+            finish(failure, error.c_str());
         }
-        catch (...)
+        catch (const std::exception& reason)
         {
-            set_result(State::Failed, "the report could not be sent");
+            finish(Failure::Unexpected, reason.what());
         }
     });
-    return true;
 }
 
 BugReportService::State BugReportService::GetState()
@@ -198,11 +208,9 @@ BugReportService::State BugReportService::GetState()
     return service().state.load(std::memory_order_acquire);
 }
 
-xr_string BugReportService::Message()
+BugReportService::Failure BugReportService::GetFailure()
 {
-    ServiceState& instance = service();
-    std::lock_guard lock(instance.messageMutex);
-    return instance.message;
+    return service().failure.load(std::memory_order_relaxed);
 }
 
 void BugReportService::Reset()
@@ -210,10 +218,6 @@ void BugReportService::Reset()
     ServiceState& instance = service();
     if (instance.state.load(std::memory_order_acquire) == State::Sending)
         return;
-    {
-        std::lock_guard lock(instance.messageMutex);
-        instance.message.clear();
-    }
     instance.state.store(State::Idle, std::memory_order_release);
 }
 

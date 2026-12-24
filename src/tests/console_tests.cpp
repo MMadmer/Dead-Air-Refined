@@ -52,6 +52,15 @@ bool asks_what_is_not_here(const char* name)
     }
     return false;
 }
+
+std::string status_after(const char* name, const char* argument)
+{
+    IConsole_Command* command = Console->GetCommand(name);
+    command->Execute(argument);
+    IConsole_Command::TStatus status{};
+    command->GetStatus(status);
+    return status;
+}
 } // namespace
 
 TEST(console, commands)
@@ -75,17 +84,22 @@ TEST(console, commands)
     tests::golden_list("console/commands.txt", out);
 }
 
+// The size of the kept sounds takes what an old user.ltx or preset asks for, at the nearest bound.
+TEST(console, a_size_of_another_range)
+{
+    start_console();
+    for (const char* below : {"24", "32", "4", "-1"})
+        CHECK(status_after("snd_cache_size", below) == "64");
+    CHECK(status_after("snd_cache_size", "128") == "128");
+    CHECK(status_after("snd_cache_size", "1000") == "512");
+    CHECK(status_after("snd_cache_size", "many") == "512");
+    CHECK(status_after("snd_cache_size", "96") == "96");
+}
+
 // A retired command takes every line an old user.ltx or preset has for it and keeps answering what the renderer does.
 TEST(console, retired)
 {
     start_console();
-    const auto status_after = [](const char* name, const char* argument) {
-        IConsole_Command* command = Console->GetCommand(name);
-        command->Execute(argument);
-        IConsole_Command::TStatus status{};
-        command->GetStatus(status);
-        return std::string(status);
-    };
     for (const char* quality : {"st_opt_off", "st_opt_low", "st_opt_medium", "st_opt_high"})
         CHECK(status_after("r2_ssao", quality) == "st_opt_high");
     for (const char* samples : {"st_opt_off", "2x", "4x", "8x"})

@@ -316,7 +316,7 @@ int module(wchar_t** argv)
     std::filesystem::create_directories(argv[4]);
     const std::uint64_t offered = ModuleUpdate(release, argv[2], {}, argv[3]).Estimate({});
     ModuleUpdate work(std::move(release), argv[2], argv[4], argv[3]);
-    if (!work.Prepare({done, total}, {}, error))
+    if (work.Prepare({done, total}, {}, error) != ModuleUpdate::Result::Done)
     {
         std::fwprintf(stderr, L"failed: %hs\n", error.c_str());
         return 6;
@@ -324,7 +324,7 @@ int module(wchar_t** argv)
     std::wprintf(L"offered as %llu\n%zu file(s) reused, %llu byte(s) to fetch\n%hs\n", offered, work.Reused(), work.DownloadBytes(), work.Describe().c_str());
     done = 0;
     total = work.DownloadBytes();
-    if (!work.Build({done, total}, {}, error))
+    if (work.Build({done, total}, {}, error) != ModuleUpdate::Result::Done)
     {
         std::fwprintf(stderr, L"failed after %llu: %hs\n", done.load(), error.c_str());
         return 6;

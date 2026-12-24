@@ -26,6 +26,26 @@ enum class State : u8
     Failed
 };
 
+// Why an update or an installation goes no further. The technical reason goes to the log; the player is told what to do.
+enum class Failure : u8
+{
+    None,
+    Network,   // the connection brings nothing
+    Server,    // the server answers, and not with the release
+    Space,
+    Disk,      // the game's folder takes no files
+    Damaged,   // the release is not what its descriptor says
+    Rules,     // the catalog does not take the release: it breaks a rule or is revoked
+    Unlisted,  // the catalog does not offer the module
+    Moved,     // the catalog names another repository for it
+    Flagged,   // by VirusTotal
+    Present,   // installed already, or on its way
+    Taken,     // another module has its id
+    Unexpected
+};
+// The string that tells the player what to do about it.
+pcstr Advice(Failure failure);
+
 struct ModuleStatus
 {
     xr_string id;
@@ -40,7 +60,8 @@ struct ModuleStatus
     // the player takes releases made for other game versions (AnyGameVersion). Empty for a
     // descriptor schema this build cannot read, which no version number on our side can express.
     xr_string requiresGame;
-    // log-grade reason behind CheckFailed and Failed
+    // behind CheckFailed, Refused and Failed: for the player, and in words for the log
+    Failure failure{Failure::None};
     xr_string message;
     // installed by hand, and its files are not a release the Mod Browser stands behind
     // (MOD_CATALOG 14.1): a local, modified copy
@@ -102,9 +123,8 @@ bool RestartGame();
 bool OpenWebsite(pcstr moduleId);
 
 // Installs a module the mod catalog lists: its live release, held to the catalog's rules, is
-// staged and moved in by the next start (MOD_CATALOG 14). False with a reason when it cannot
-// even start.
-bool StartInstall(pcstr moduleId, xr_string& error);
+// staged and moved in by the next start (MOD_CATALOG 14). Failure::None when it is on its way.
+Failure StartInstall(pcstr moduleId);
 // Takes a module away at the next start; Cancel takes the request back.
 bool StageRemoval(pcstr moduleId, xr_string& error);
 void CancelRemoval(pcstr moduleId);
