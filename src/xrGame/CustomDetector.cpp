@@ -650,6 +650,20 @@ bool CCustomDetector::UsesActorTorchLightProxy()
     return torch && torch->torch_active();
 }
 
+CZoneList::~CZoneList()
+{
+    clear();
+    destroy();
+}
+
+bool CZoneList::feel_touch_contact(IGameObject* O)
+{
+    if (!m_TypesMap.contains(O->cNameSect()))
+        return false;
+    CCustomZone* zone = smart_cast<CCustomZone*>(O);
+    return zone && zone->IsEnabled();
+}
+
 bool CAfList::feel_touch_contact(IGameObject* O)
 {
     TypesMapIt it = m_TypesMap.find(O->cNameSect());

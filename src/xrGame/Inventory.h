@@ -169,6 +169,9 @@ public:
     u32 Revision() const { return m_revision; }
     void InvalidateState() noexcept;
     void InvalidateWeight() noexcept { m_total_weight.reset(); }
+
+    // The rounds in the section's boxes: on the belt, and in the ruck too unless the belt alone is asked.
+    int Rounds(const shared_str& section, bool belt_only) const;
     void Items_SetCurrentEntityHud(bool current_entity);
 
     // Whether the player's weapons are loaded from the belt alone.
@@ -208,6 +211,16 @@ protected:
     u32 m_iMaxBelt;
 
     u32 m_revision{};
+
+    struct CountedRounds
+    {
+        shared_str section;
+        bool belt_only;
+        int count;
+    };
+    // What was asked since the items changed.
+    mutable xr_vector<CountedRounds> m_rounds;
+    mutable u32 m_rounds_revision{};
 
     xr_vector<ALife::_OBJECT_ID> m_drop_queue;
     bool m_drop_last_frame{};

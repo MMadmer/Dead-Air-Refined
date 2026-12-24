@@ -14,6 +14,7 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "Common/object_broker.h"
 #include "Weapon.h"
+#include "hazard_sense.h"
 #include "Wound.h"
 #include "CustomZone.h"
 
@@ -153,27 +154,9 @@ float CActorCondition::GetZoneMaxPower(ALife::EInfluenceType type) const
 
 float CActorCondition::GetZoneMaxPower(ALife::EHitType hit_type) const
 {
-    ALife::EInfluenceType iz_type = ALife::infl_max_count;
-    switch (hit_type)
-    {
-    case ALife::eHitTypeRadiation: iz_type = ALife::infl_rad; break;
-    case ALife::eHitTypeLightBurn: iz_type = ALife::infl_fire; break;
-    case ALife::eHitTypeBurn: iz_type = ALife::infl_fire; break;
-    case ALife::eHitTypeChemicalBurn: iz_type = ALife::infl_acid; break;
-    case ALife::eHitTypeTelepatic: iz_type = ALife::infl_psi; break;
-    case ALife::eHitTypeShock: iz_type = ALife::infl_electra; break;
-
-    case ALife::eHitTypeStrike:
-    case ALife::eHitTypeExplosion:
-    case ALife::eHitTypeFireWound:
-    case ALife::eHitTypeWound_2:
-    case ALife::eHitTypePhysicStrike:
-        return 1.0f;
-    case ALife::eHitTypeWound: return m_max_wound_protection;
-    default: NODEFAULT;
-    }
-
-    return GetZoneMaxPower(iz_type);
+    if (hit_type == ALife::eHitTypeWound)
+        return m_max_wound_protection;
+    return GetZoneMaxPower(influence_of(hit_type));
 }
 
 void CActorCondition::UpdateCondition()

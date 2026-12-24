@@ -1,0 +1,189 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "StdAfx.h"
+#include "hazard_sense.h"
+
+#include "Actor.h"
+#include "ActorCondition.h"
+#include "ActorHelmet.h"
+#include "CustomDetector.h"
+#include "CustomOutfit.h"
+#include "Inventory.h"
+#include "PDA.h"
+#include "ai/monsters/basemonster/base_monster.h"
+
+namespace
+{
+// Where the detectors hang, below the eyes.
+constexpr float CHEST_BELOW_EYES = 0.5f;
+// How far a zone that harms with nothing the instruments know is heard.
+constexpr float UNKNOWN_REACH = 5.f;
+constexpr float SEARCH_PERIOD = 0.1f;
+
+constexpr std::array<pcstr, ALife::infl_max_count> DETECTOR_SECTIONS{ "radiation_zone_detector", "fire_zone_detector",
+    "acid_zone_detector", "psi_zone_detector", "electra_zone_detector" };
+
+constexpr std::array<ALife::EHitType, HazardSense::SHOWN> HITS{ ALife::eHitTypeRadiation, ALife::eHitTypeBurn,
+    ALife::eHitTypeChemicalBurn, ALife::eHitTypeTelepatic };
+
+float protection_from(CActor& actor, ALife::EHitType hit)
+{
+    float protection = actor.GetProtection_ArtefactsOnBelt(hit);
+    if (CCustomOutfit* outfit = actor.GetOutfit())
+        protection += outfit->GetDefHitTypeProtection(hit);
+    if (CHelmet* helmet = smart_cast<CHelmet*>(actor.inventory().ItemFromSlot(HELMET_SLOT)))
+        protection += helmet->GetDefHitTypeProtection(hit);
+
+    const CActorCondition& conditions = actor.conditions();
+    switch (hit)
+    {
+    case ALife::eHitTypeRadiation: protection += conditions.GetActiveBoosterValue(eBoostRadiationProtection); break;
+    case ALife::eHitTypeChemicalBurn: protection += conditions.GetActiveBoosterValue(eBoostChemicalBurnProtection); break;
+    case ALife::eHitTypeTelepatic: protection += conditions.GetActiveBoosterValue(eBoostTelepaticProtection); break;
+    default: break;
+    }
+    return protection;
+}
+} // namespace
+
+ALife::EInfluenceType influence_of(ALife::EHitType hit)
+{
+    switch (hit)
+    {
+    case ALife::eHitTypeRadiation: return ALife::infl_rad;
+    case ALife::eHitTypeLightBurn:
+    case ALife::eHitTypeBurn: return ALife::infl_fire;
+    case ALife::eHitTypeChemicalBurn: return ALife::infl_acid;
+    case ALife::eHitTypeTelepatic: return ALife::infl_psi;
+    case ALife::eHitTypeShock: return ALife::infl_electra;
+    default: return ALife::infl_max_count;
+    }
+}
+
+HazardSense::HazardSense() : m_zones(std::make_unique<CZoneList>())
+{
+    m_zones->load("all_zone_detector", "zone");
+
+    for (u32 type = 0; type < ALife::infl_max_count; ++type)
+    {
+        float& reach = m_reach[type];
+        reach = pSettings->read_if_exists<float>(DETECTOR_SECTIONS[type], "zone_radius", 1.f);
+        if (reach <= 0.f)
+            reach = 1.f;
+        m_farthest_reach = std::max(m_farthest_reach, reach);
+    }
+    for (u32 type = 0; type < SHOWN; ++type)
+        m_threshold[type] = pSettings->read_if_exists<float>(DETECTOR_SECTIONS[type], "threshold", 0.05f);
+}
+
+HazardSense::~HazardSense() = default;
+
+void HazardSense::Update(CActor& actor)
+{
+    const float seconds = Device.fTimeDelta;
+    HearMonsters(actor);
+
+    const float left = hazard::fade(seconds);
+    for (float& power : m_power)
+    {
+        power *= left;
+        if (power < 0.01f)
+            power = 0.f;
+    }
+
+    CActorCondition& conditions = actor.conditions();
+    const float ground = conditions.GetInjuriousMaterialDamage() / conditions.GetZoneMaxPower(ALife::infl_rad);
+    m_power[ALife::infl_rad] = std::max(m_power[ALife::infl_rad], clampr(ground, 0.f, 1.1f));
+    FeelZones(actor, seconds);
+
+    for (u32 number = 0; number < SHOWN; ++number)
+    {
+        Reading& reading = m_readings[number];
+        if (m_scripts_in_charge && reading.scripted)
+            continue;
+
+        const auto type = ALife::EInfluenceType(number);
+        const float power = m_power[number];
+        const float protection = power < EPS ? 0.f : protection_from(actor, HITS[number]);
+        reading = { hazard::judge(power, protection, m_threshold[number]) };
+        conditions.SetZoneDanger(
+            reading.level == hazard::Level::Danger ? (power - protection) / conditions.GetZoneMaxPower(type) : 0.f, type);
+    }
+}
+
+void HazardSense::HearMonsters(CActor& actor) const
+{
+    CPda* pda = actor.GetPDA();
+    if (!pda)
+        return;
+
+    for (IGameObject* object : pda->feel_touch)
+    {
+        CBaseMonster* monster = smart_cast<CBaseMonster*>(object);
+        if (monster && monster->g_Alive())
+            monster->play_detector_sound();
+    }
+}
+
+void HazardSense::FeelZones(CActor& actor, float seconds)
+{
+    Fvector place = actor.Position();
+    place.y += actor.CameraHeight();
+
+    m_search_in -= seconds;
+    if (m_search_in <= 0.f)
+    {
+        m_search_in = SEARCH_PERIOD;
+        m_zones->feel_touch_update(place, m_farthest_reach);
+    }
+
+    place.y -= CHEST_BELOW_EYES;
+    m_radiation_period = 0.f;
+    for (auto& [zone, heard] : m_zones->m_ItemInfos)
+    {
+        const ALife::EInfluenceType type = influence_of(zone->GetHitType());
+        const bool known = type != ALife::infl_max_count;
+
+        float distance, radius;
+        zone->CalcDistanceTo(place, distance, radius);
+        const float power = clampr(zone->Power(distance, radius), 0.f, 1.1f);
+        if (known)
+            m_power[type] = std::max(m_power[type], power);
+
+        ITEM_TYPE& kind = *heard.curr_ref;
+        heard.cur_period = hazard::click_period(
+            kind.freq.x, kind.freq.y, distance, radius, known ? m_reach[type] : UNKNOWN_REACH, power);
+        if (type == ALife::infl_rad && (!m_radiation_period || heard.cur_period < m_radiation_period))
+            m_radiation_period = heard.cur_period;
+
+        if (heard.snd_time <= heard.cur_period)
+        {
+            heard.snd_time += seconds;
+            continue;
+        }
+        heard.snd_time = 0.f;
+        if (m_clicks)
+            HUD_SOUND_ITEM::PlaySound(kind.detect_snds, Fvector{}, nullptr, true);
+    }
+}
+
+void HazardSense::SwitchClicks(bool on) { m_clicks = on; }
+
+void HazardSense::PutScriptsInCharge(bool on)
+{
+    m_scripts_in_charge = on;
+    for (Reading& reading : m_readings)
+        reading.scripted = false;
+}
+
+void HazardSense::SetByScript(CActor& actor, ALife::EInfluenceType type, float power)
+{
+    if (u32(type) >= SHOWN)
+        return;
+
+    // A script's power is a share of the zone's highest, and so is the protection it is held against.
+    CActorCondition& conditions = actor.conditions();
+    const float protection = protection_from(actor, HITS[type]) / conditions.GetZoneMaxPower(type);
+    m_readings[type] = { hazard::judge(power, protection, m_threshold[type]), true };
+    conditions.SetZoneDanger(m_readings[type].level == hazard::Level::Danger ? power - protection : 0.f, type);
+}
