@@ -15,8 +15,8 @@ namespace
 {
 // What one thread takes at a time.
 constexpr u32 RecordsOfPart = 128;
-constexpr u32 RecordPadding = 256;
 
+// Where the packets end nothing tells what is damaged in between: that ends the reading of the file.
 std::span<const u8> next_packet(IReader& stream, pcstr name)
 {
     const u32 size = stream.r_u16();
@@ -26,26 +26,25 @@ std::span<const u8> next_packet(IReader& stream, pcstr name)
     return {static_cast<const u8*>(bytes), size};
 }
 
-// The section's name stands behind the packet's id.
-std::string_view section_of(std::span<const u8> spawn)
+bool is_packet_of(std::span<const u8> bytes, const u16 type)
 {
-    u16 id{};
-    if (spawn.size() >= sizeof(id))
-        std::memcpy(&id, spawn.data(), sizeof(id));
-    R_ASSERT2(M_SPAWN == id, "Invalid packet ID (!= M_SPAWN)");
-    spawn = spawn.subspan(sizeof(id));
-    return {reinterpret_cast<pcstr>(spawn.data()), size_t(std::ranges::find(spawn, u8{}) - spawn.begin())};
+    u16 id;
+    if (bytes.size() < sizeof(id))
+        return false;
+    std::memcpy(&id, bytes.data(), sizeof(id));
+    return id == type;
 }
 
-// The bytes with zeros behind them. Answers how many the bytes are.
-u32 fill_packet(NET_Packet& packet, std::span<const u8> bytes)
+// The section's name stands behind the packet's id. Empty for what is no spawn packet.
+std::string_view section_of(std::span<const u8> spawn)
 {
-    const u32 size = u32(bytes.size());
-    const u32 padding = std::min(RecordPadding, NET_PacketSizeLimit - size);
-    std::ranges::copy(bytes, packet.B.data);
-    std::fill_n(packet.B.data + size, padding, u8{});
-    packet.B.count = size + padding;
-    return size;
+    if (!is_packet_of(spawn, M_SPAWN))
+    {
+        Msg("! A record of an object is damaged: its spawn data does not begin with the mark of one");
+        return {};
+    }
+    spawn = spawn.subspan(sizeof(u16));
+    return {reinterpret_cast<pcstr>(spawn.data()), size_t(std::ranges::find(spawn, u8{}) - spawn.begin())};
 }
 } // namespace
 
@@ -74,21 +73,23 @@ CSE_Abstract* ServerEntityLoading::make(const Kind& kind)
 
 ServerEntityLoading::Fit ServerEntityLoading::read(const Record& record, NET_Packet& packet)
 {
-    const u32 spawn_size = fill_packet(packet, record.spawn);
+    packet.construct(record.spawn.data(), u32(record.spawn.size()));
     if (record.native)
         record.entity->spawn_read_native(packet);
     else
         record.entity->Spawn_Read(packet);
-    const bool spawn_fits = packet.r_tell() <= spawn_size;
+    const bool spawn_fits = packet.r_good();
 
-    const u32 update_size = fill_packet(packet, record.update);
-    u16 id;
-    packet.r_begin(id);
-    R_ASSERT2(M_UPDATE == id, "Invalid packet ID (!= M_UPDATE)");
-    record.entity->UPDATE_Read(packet);
-    if (!spawn_fits)
-        return Fit::Nothing;
-    return packet.r_tell() <= update_size ? Fit::Whole : Fit::Spawn;
+    bool update_fits = is_packet_of(record.update, M_UPDATE);
+    if (update_fits)
+    {
+        packet.construct(record.update.data(), u32(record.update.size()));
+        u16 id;
+        packet.r_begin(id);
+        record.entity->UPDATE_Read(packet);
+        update_fits = packet.r_good();
+    }
+    return !spawn_fits ? Fit::Nothing : update_fits ? Fit::Whole : Fit::Spawn;
 }
 
 void ServerEntityLoading::run()
@@ -129,7 +130,7 @@ CSE_Abstract* ServerEntityLoading::make_from_spawn_data(const u32 index)
     CSE_Abstract* entity = make(m_kinds[record.kind]);
     if (entity)
     {
-        fill_packet(m_packet, record.spawn);
+        m_packet.construct(record.spawn.data(), u32(record.spawn.size()));
         entity->Spawn_Read(m_packet);
     }
     return entity;

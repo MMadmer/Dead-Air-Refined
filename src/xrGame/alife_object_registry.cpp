@@ -106,7 +106,9 @@ CSE_ALifeDynamicObject* take_saved_object(ServerEntityLoading& loading, const u3
     if (!entity)
     {
         // XMS: an object whose section vanished (its module was removed) is skipped instead of killing the load.
-        XmsGame::NoteSkippedObject(section.c_str());
+        // (A record without a section is damaged, which has been said.)
+        if (section.size())
+            XmsGame::NoteSkippedObject(section.c_str());
         return nullptr;
     }
 

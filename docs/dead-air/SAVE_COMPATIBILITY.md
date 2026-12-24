@@ -258,10 +258,11 @@ the `STATE` the classes of a kind share - its live state (a physics pose, a weap
 and fire mode, a shotgun's cartridge list) at its class's defaults, with one line naming
 the object, both classes and the module (`! Saved object [id] of [section]: its saved state
 is not its class's (...); it is made from its spawn data`). An object whose spawn data its
-class cannot read either is left out of the world with its line. The records are read from
-copies zero-padded past their end, as the spawn file's are, and the record's own size says
-whether a reader ran past it: until 1.6.7 that read ended the game (`NET_Packet read
-overflow`). Every rule holds for a section whose class a mod's own config changed too; the
+class cannot read either is left out of the world with its line. What a reader asks for past
+the end of a record comes as zeros, the record stands at its end from there on (a reader
+that looks for an optional tail finds none) and says that it was not whole
+(`NET_Packet::r_good`). A record that is damaged - no spawn packet at all, or an update that is
+none - goes the same two ways. Every rule holds for a section whose class a mod's own config changed too; the
 line then names no module. From then on the object is the module's (above): the next save
 writes it into the module's chunk of `.scov` and a placeholder into `.scop`, and it comes
 back from there with the module's class. QA: `tools/qa/water/class_change_save.lua`.

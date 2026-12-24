@@ -24,6 +24,7 @@
 
 #include <array>
 #include <bit>
+#include <cstring>
 #include <format>
 #include <span>
 
@@ -318,6 +319,23 @@ TEST(save_parts, a_record_its_class_cannot_read)
     std::string other = record_of(object<CSE_ALifeInventoryBox>("box", 8));
     other.replace(other.find("box"), 3, "mag");
     CHECK(!rounds_of(other), "an object with another class's spawn data is left out");
+
+    // The spawn packet's length, its id, the section.
+    std::string nameless = whole;
+    nameless[sizeof(u16)] ^= 0x40;
+    CHECK(!rounds_of(nameless), "a spawn packet of another kind is no object");
+    std::string without_update = whole;
+    const size_t spawn = *reinterpret_cast<const u16*>(whole.data());
+    without_update[sizeof(u16) + spawn + sizeof(u16)] ^= 0x40;
+    read = rounds_of(without_update);
+    CHECK(read && read->a_elapsed == 12, "an object with no update is made from its spawn data");
+    for (u16 size = 0; size < spawn; ++size)
+    {
+        std::string cut_spawn = whole;
+        cut_spawn.erase(sizeof(u16) + size, spawn - size);
+        std::memcpy(cut_spawn.data(), &size, sizeof(size));
+        CHECK(!rounds_of(cut_spawn), "spawn data cut to %u bytes", size);
+    }
 }
 
 TEST(save_parts, the_points_of_a_spawn_file)

@@ -7,6 +7,8 @@
 #include "xrGame/StdAfx.h"
 
 #include "saved_game_wrapper.h"
+#include "save_components.h"
+#include "save_extension_chunk_ids.h"
 #include "save_extension_container.h"
 
 FUZZ(save_extension)
@@ -30,6 +32,45 @@ SEEDS(save_extension)
     xr_vector<u8> file;
     if (SaveExtensionContainer::build({}, chunks, file))
         seeds.add(fuzz::Bytes(file));
+}
+
+FUZZ(save_components)
+{
+    using namespace SaveComponents;
+    struct Tank final : State
+    {
+        float fuel{};
+        void save_state(Writer& record) const override { record.write(fuel); }
+        void load_state(Reader& record, u16) override
+        {
+            const float value = record.read<float>();
+            if (record.good())
+                fuel = value;
+        }
+    };
+    SaveExtensionContainer::ChunkList chunks(1);
+    chunks[0].type = SaveExtensionChunkIds::ComponentFamily | Vehicle.id;
+    chunks[0].version = 1;
+    chunks[0].payload.assign(bytes.begin(), bytes.end());
+    clear();
+    stage(chunks);
+    {
+        Tank tank;
+        attach(Vehicle, 7, "vehicle", tank);
+    }
+    clear();
+}
+SEEDS(save_components)
+{
+    xr_vector<u8> records;
+    SaveComponents::Writer writer(records);
+    writer.write<u32>(1);
+    writer.write<u16>(7);
+    writer.write<u32>(crc32("vehicle", 7));
+    writer.write<u16>(1);
+    writer.write<u32>(sizeof(float));
+    writer.write(12.5f);
+    seeds.add(fuzz::Bytes(records));
 }
 
 FUZZ(save)
