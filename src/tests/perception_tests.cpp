@@ -155,7 +155,7 @@ TEST(perception, a_visited_ray_meets_what_a_queried_one_meets)
 
 TEST(perception, a_look_falls_on_the_surface_of_a_bone)
 {
-    CRandom random(3);
+    RandomStream random(3);
     SBoneShape shape{};
 
     shape.type = SBoneShape::stSphere;
@@ -206,13 +206,13 @@ TEST(perception, a_large_bone_is_looked_at_more)
     for (u32 eye = 0; eye < 100; ++eye)
         for (u32 turn = 0; turn < 100; ++turn)
         {
-            CRandom random = random_of(eye, turn);
+            RandomStream random = random_of(eye, turn);
             ++falls[pick_part(parts, 3, random).bone];
         }
     CHECK_NEAR(falls[0] / 10000.f, .1f, .02f);
     CHECK_NEAR(falls[1] / 10000.f, .3f, .02f);
     CHECK_NEAR(falls[2] / 10000.f, .6f, .02f);
 
-    CRandom first = random_of(12, 7), again = random_of(12, 7);
+    RandomStream first = random_of(12, 7), again = random_of(12, 7);
     CHECK(first.randI(30000) == again.randI(30000), "the same eye and turn, the same throw");
 }

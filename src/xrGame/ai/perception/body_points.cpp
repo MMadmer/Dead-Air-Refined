@@ -31,7 +31,7 @@ float shape_weight(const SBoneShape& shape)
     }
 }
 
-Fvector shape_point(const SBoneShape& shape, CRandom& random)
+Fvector shape_point(const SBoneShape& shape, RandomStream& random)
 {
     Fvector result{};
     switch (shape.type)
@@ -85,7 +85,7 @@ Fvector shape_point(const SBoneShape& shape, CRandom& random)
     return result;
 }
 
-const BodyPart& pick_part(const BodyPart* parts, u32 count, CRandom& random)
+const BodyPart& pick_part(const BodyPart* parts, u32 count, RandomStream& random)
 {
     const float at = random.randF(parts[count - 1].upto);
     const BodyPart* found = std::lower_bound(
@@ -93,12 +93,12 @@ const BodyPart& pick_part(const BodyPart* parts, u32 count, CRandom& random)
     return *found;
 }
 
-CRandom random_of(u32 who, u32 turn)
+RandomStream random_of(u32 who, u32 turn)
 {
-    // The generator is linear: neighbours in who or turn have to be torn apart before they seed it.
-    u32 seed = who * 0x9e3779b1u ^ turn;
-    seed = (seed ^ seed >> 16) * 0x85ebca6bu;
-    seed = (seed ^ seed >> 13) * 0xc2b2ae35u;
-    return CRandom(s32(seed ^ seed >> 16));
+    // Neighbours in who or turn have to be torn apart before they seed the stream: its first number follows the seed.
+    u64 seed = (u64(who) << 32 | turn) + 0x9e3779b97f4a7c15ull;
+    seed = (seed ^ seed >> 30) * 0xbf58476d1ce4e5b9ull;
+    seed = (seed ^ seed >> 27) * 0x94d049bb133111ebull;
+    return RandomStream(seed ^ seed >> 31);
 }
 } // namespace Perception

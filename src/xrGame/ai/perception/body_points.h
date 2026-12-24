@@ -21,10 +21,10 @@ struct BodyPart
 // 0 for a shape that no ray meets.
 float shape_weight(const SBoneShape& shape);
 // On the surface of the shape, in the space of its bone.
-Fvector shape_point(const SBoneShape& shape, CRandom& random);
+Fvector shape_point(const SBoneShape& shape, RandomStream& random);
 // The part a throw falls on. `parts` holds one at least.
-const BodyPart& pick_part(const BodyPart* parts, u32 count, CRandom& random);
+const BodyPart& pick_part(const BodyPart* parts, u32 count, RandomStream& random);
 
 // A sequence that depends on nothing but the two numbers: which thread draws from it, and when, changes nothing.
-CRandom random_of(u32 who, u32 turn);
+RandomStream random_of(u32 who, u32 turn);
 } // namespace Perception

@@ -314,7 +314,7 @@ const Sight::Body& Sight::body_of(const Eye::Target& target) const
     return *std::lower_bound(m_bodies.begin(), m_bodies.end(), target.id, [](const Body& body, u16 id) { return body.id < id; });
 }
 
-void Sight::aim(Eye::Target& target, const Body& body, CRandom& random) const
+void Sight::aim(Eye::Target& target, const Body& body, RandomStream& random) const
 {
     target.aimed = true;
     if (!body.bones)
@@ -334,14 +334,15 @@ void Sight::cast(const Asked& asked) const
         return;
     Eye& eye = *asked.eye;
     const TracedCost cost(eye.m_owner->ID());
-    CRandom random = random_of(eye.m_owner->ID(), eye.m_turn++);
+    RandomStream random = random_of(eye.m_owner->ID(), eye.m_turn++);
     const Watcher::Rays rays = eye.m_watcher.eye_rays();
     for (Eye::Target& target : eye.m_targets)
         if (asked.casts || target.object == asked.keeps_on)
             cast_at(eye, target, asked.from, rays, random);
 }
 
-void Sight::cast_at(Eye& eye, Eye::Target& target, const Fvector& from, const Watcher::Rays& rays, CRandom& random) const
+void Sight::cast_at(Eye& eye, Eye::Target& target, const Fvector& from, const Watcher::Rays& rays,
+    RandomStream& random) const
 {
     const Body& body = body_of(target);
     target.seen = false;
