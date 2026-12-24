@@ -1,0 +1,13 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The picture of da_scene_display.ps, with what shaders that state no light have made of it, as the scene's light.
+#include "common.h"
+#include "da_tone.h"
+
+float4 main(float2 tc : TEXCOORD0, float4 pixel : SV_Position) : SV_Target
+{
+	const float4 c = s_image.Load(int3(pixel.xy, 0));
+	return float4(da_scene_from_display(saturate(c.rgb)), c.a);
+}

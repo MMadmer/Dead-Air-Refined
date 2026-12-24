@@ -2215,6 +2215,23 @@ from `shadow.h` instead of a bare `float2`.
 - **The scene has one target.** The second output of `tonemap()`, `high`, was the original's bright pass. A shader may go on
   writing it to `SV_Target1`; nothing is bound there. The bloom and the exposure read the scene itself.
 
+- **The post process** (`postprocess.ps`, `postprocess_cm.ps`) made for the original game runs on every frame, as it did
+  there: a look that is always on - a sepia, a vignette, black bars - may live in it. One that says `#pragma hlsl 2021` in its
+  first line runs like the game's own, only while an effector (an injury, a psi field, a blowout, a dream) has something to
+  change; a look for every frame leaves that line out.
+- **The last pass, the sun shafts and the edge filters** (`combine_2_naa.ps`, `combine_2_aa.ps` and their `_d` forms,
+  `sunshaftsmask.ps`, `sunshaftsdisplay.ps`, `fxaa_main.ps`, `smaa_*.ps`) made for the original game or for Refined up to
+  1.6.8 read the scene in `s_image`, `sScene` or `s_base0` as they did there: the picture after the tone curve and before
+  `ACESFilm`, 0 to 1. The same holds for the copy of the scene a water's or a puddle's shader reads (`$user$ssr`). One
+  that says `#pragma hlsl 2021` in its first line reads linear light at the frame's exposure, up to 64, in all of them, and
+  a last pass makes the picture of it itself: `da_display` in `da_display.h` (`OUTPUT_TRANSFORM.md`, sections 2 and 3).
+- **What falls** is drawn by three scripts, and a mod's copy of one takes its place: `effects_rain.s` the rain's streaks
+  (`t_base` is `fx\fx_rain`), `effects_rain_flake.s` the snowflakes and the snow the wind lifts, `effects_rain_splash.s` the
+  crowns where the rain lands (`t_base` is `fx\fx_rainsplash1`, the mesh `meshes\dm\rain.dm`). A vertex shader of theirs
+  reads what the original's `stub_default.vs` does, in world space: `POSITION`, `COLOR` (`unpack_D3DCOLOR`) with the
+  weather's colour and the drop's own alpha, `TEXCOORD0`. Scripts and shaders made for the original game or for an earlier
+  Refined work as they are. Where the drops are and how many is the engine's (`WEATHER.md`, "What falls").
+
 ### The compiler: DXC to SPIR-V
 
 Every engine shader, a loose override of a mod included, is compiled by Microsoft's DXC into SPIR-V
@@ -2315,9 +2332,16 @@ section, where the sun stands as the keys say, every picture does.
 - `$user$sky0`, `$user$sky1`, `$user$env_s0` and `$user$env_s1` are the sky of the moment: both names of a pair are one cube,
   already mixed, and a shader that mixes the two by the weather's weight gets the same. They have mips: `SampleLevel` with a
   higher level reads a blurred sky.
-- A dome of a mod's own (`sky2.ps`) that samples `s_sky0` and `s_sky1` gets the pictures as they were painted. To show the sky
-  the reflections and the haze have, include `da_sky_relight.h`: `da_sky_picture(i, dir, light)` gives the look into picture
-  `i` for a direction of the world and what its colour is multiplied by.
+- A dome of a mod's own (`sky2.ps`) that samples `s_sky0` and `s_sky1` gets the pictures as they were painted. The game's
+  `sky2.vs` hands it what the original's did: `COLOR0`, the sky's colour with the exposure in it and the second picture's share
+  in `w`; `TEXCOORD0` and `TEXCOORD1`, the looks into the two pictures; and beyond the original's, `TEXCOORD2`, the direction in
+  the world, and `TEXCOORD3`, the exposure the colour carries. Its two targets of the original (`SV_Target0`, `SV_Target1`) may
+  stay: the first is taken into the scene as light, the second goes nowhere.
+- To show the sky the reflections and the haze have, include `da_sky_relight.h`: `da_sky_picture(i, dir, light)` gives the look
+  into picture `i` for a direction of the world and what its colour is multiplied by.
+- The flash of a discharge is in the colour the vertices of the dome bring: a mod's own pair (`sky2.vs` and `sky2.ps`) lights up
+  whole, as the original's did. The game's `sky2.vs` takes it out, and its `sky2.ps` puts a glow about the discharge
+  (`da_flash_glow`, `da_flash.h`).
 
 ## How far things are drawn
 
@@ -3751,8 +3775,8 @@ means to the dozen scripts that read it.
 `r__rain_quality` is the ladder: how many drops there are at every rung, streak lighting from 3, rain into the
 ripple field at 4.
 
-The sheet the player sees is the graphics card's (`Layers/Vulkan/Render/da_rain_sheet.cpp`, `shaders/r3/da_rain_sheet.cs`;
-WEATHER.md, "What falls"). The sky is asked once for all of it: the rain's map (`r3_R_rain.cpp`) is the world round
+The sheet the player sees is placed by the graphics card (`Layers/Vulkan/Render/da_rain_sheet.cpp`, `shaders/r3/da_rain_sheet.cs`;
+WEATHER.md, "What falls") and drawn by the scripts of "Mod shaders on the Vulkan renderer". The sky is asked once for all of it: the rain's map (`r3_R_rain.cpp`) is the world round
 the camera seen from straight above, what stands still in it drawn when the camera walks out of its guard and kept,
 what moves drawn over a copy some fifteen times a second. A drop is seen where nothing of that map stands over it on the way
 it came down, so it is never under a roof, and a crown stands where the map says the ground is. Plants are no

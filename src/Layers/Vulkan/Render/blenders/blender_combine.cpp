@@ -64,10 +64,10 @@ namespace
 {
 // What the final pass over the frame in image reads: one set with and without the edge filter and the distortion mask
 // (elements 1-4).
-void end_display_pass(CBlender_Compile& C, pcstr image, pcstr distort)
+void end_display_pass(CBlender_Compile& C, pcstr image, pcstr displayed, pcstr distort)
 {
     C.r_dx11Texture("s_position", r2_RT_P);
-    C.r_dx11Texture("s_image", image);
+    C.r_dx11Texture("s_image", C.states_light() ? image : displayed);
     C.r_dx11Texture("s_bloom", r2_RT_bloom1);
     C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
     C.r_dx11Texture("s_da_lexp", da_lexp_rt);
@@ -97,7 +97,7 @@ void end_display_pass(CBlender_Compile& C, pcstr image, pcstr distort)
 } // namespace
 
 CBlender_combine::CBlender_combine() { description.CLS = 0; }
-CBlender_combine::CBlender_combine(pcstr image) : m_image(image) { description.CLS = 0; }
+CBlender_combine::CBlender_combine(pcstr image, pcstr displayed) : m_image(image), m_displayed(displayed) { description.CLS = 0; }
 CBlender_combine::~CBlender_combine() {}
 void CBlender_combine::Compile(CBlender_Compile& C)
 {
@@ -137,19 +137,19 @@ void CBlender_combine::Compile(CBlender_Compile& C)
         break;
     case 1: // edge filter
         C.r_Pass("stub_notransform_aa_AA", "combine_2_AA", FALSE, FALSE, FALSE);
-        end_display_pass(C, m_image, r2_RT_generic1);
+        end_display_pass(C, m_image, m_displayed, r2_RT_generic1);
         break;
     case 2:
         C.r_Pass("stub_notransform_aa_AA", "combine_2_NAA", FALSE, FALSE, FALSE);
-        end_display_pass(C, m_image, r2_RT_generic1);
+        end_display_pass(C, m_image, m_displayed, r2_RT_generic1);
         break;
     case 3: // edge filter, distortion
         C.r_Pass("stub_notransform_aa_AA", "combine_2_AA_D", FALSE, FALSE, FALSE);
-        end_display_pass(C, m_image, r2_RT_generic1);
+        end_display_pass(C, m_image, m_displayed, r2_RT_generic1);
         break;
     case 4: // distortion
         C.r_Pass("stub_notransform_aa_AA", "combine_2_NAA_D", FALSE, FALSE, FALSE);
-        end_display_pass(C, m_image, r2_RT_generic1);
+        end_display_pass(C, m_image, m_displayed, r2_RT_generic1);
         break;
     }
 }

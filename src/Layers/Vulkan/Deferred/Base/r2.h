@@ -524,6 +524,8 @@ public:
     // tail (da_texture_stream.h): asks for the resident tail of a streamed texture instead of its whole chain.
     gvk::Resource* texture_load(pcstr fname, u32& msize, DaTextureTail* tail = nullptr);
 
+    // A loaded shader states no light and reads the copy of the scene: pass_grab makes one in display colours too.
+    std::atomic<bool> scene_copy_displayed{};
     bool shader_compile(pcstr name, IReader* fs,
         pcstr pFunctionName, pcstr pTarget, u32 Flags, void*& result) override;
 

@@ -264,7 +264,8 @@ static cl_environment<[](const env::EnvironmentFrame& e)
     { return of_color(e.lightning.direction, e.lightning.active ? 1.f : 0.f); }> binder_da_flash_dir;
 static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.color); }> binder_da_flash_color;
 static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.sky); }> binder_da_flash_sky;
-static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.deck[0]); }> binder_da_flash_a;
+static cl_environment<[](const env::EnvironmentFrame& e)
+    { return of_color(e.lightning.deck[0], e.lightning.active ? 1.f : 0.f); }> binder_da_flash_a;
 static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.deck[1]); }> binder_da_flash_m;
 static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.deck[2]); }> binder_da_flash_b;
 
@@ -1225,6 +1226,9 @@ void CBlender_Compile::SetMapping()
     r_Constant("da_flash_a", &binder_da_flash_a);
     r_Constant("da_flash_m", &binder_da_flash_m);
     r_Constant("da_flash_b", &binder_da_flash_b);
+    // The names a dome of a mod may read the flash by.
+    r_Constant("da_lightning_a", &binder_da_flash_a);
+    r_Constant("da_lightning_sky", &binder_da_flash_sky);
     r_Constant("da_sky_sun", &binder_da_sky_sun);
     r_Constant("da_sky_drawn", &binder_da_sky_drawn);
     r_Constant("da_cloud_debug", &binder_da_cloud_debug);

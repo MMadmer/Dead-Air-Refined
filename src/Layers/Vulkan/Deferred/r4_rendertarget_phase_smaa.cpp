@@ -16,6 +16,7 @@ void CRenderTarget::phase_smaa()
     if (!rt_smaa_edges->pRT || !rt_smaa_blend->pRT)
         return;
     PIX_EVENT(phase_smaa);
+    scene_for(*s_smaa->E[0]);
 
     u32 Offset = 0;
 
@@ -52,6 +53,7 @@ void CRenderTarget::phase_smaa()
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
     // Pass 3: neighbourhood blending
+    scene_for(*s_smaa->E[2]);
     u_setrt(RCache, rt_Generic, nullptr, nullptr, rt_Render_Depth);
     fullscreen_quad();
     RCache.set_Element(s_smaa->E[2]);

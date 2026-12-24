@@ -1,8 +1,9 @@
 #pragma hlsl 2021
 //#include "blur.h"
 #include "ShaderSettingsVisor.h"
+#include "da_tone.h"
 // The reflection is mixed into the finished picture: what it reads of the scene comes through the first curves of the
-// output transform (da_display.h).
+// output transform (da_display_toned).
 float4 t1(float2 s,float4 V,float e,int f)
 {
 	float4 R=0;

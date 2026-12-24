@@ -39,6 +39,8 @@ bool CRenderTarget::taa_follow(bool wanted)
 void CRenderTarget::phase_taa(const Fmatrix& reproject)
 {
     PIX_EVENT(phase_taa);
+    ref_selement& resolve = s_taa->E[m_taa_history_in_resolve ? 1 : 0];
+    scene_for(*resolve);
 
     u32 Offset = 0;
     FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);
@@ -61,7 +63,7 @@ void CRenderTarget::phase_taa(const Fmatrix& reproject)
 
     const ref_rt& history_out = m_taa_history_in_resolve ? rt_taa_history : rt_taa_resolve;
     u_setrt(RCache, rt_Generic, history_out, static_cast<gvk::DepthStencilView*>(nullptr));
-    RCache.set_Element(s_taa->E[m_taa_history_in_resolve ? 1 : 0]);
+    RCache.set_Element(resolve);
     RCache.set_Geometry(g_combine);
     RCache.set_c("m_taa_previous", reproject);
     RCache.set_c("da_taa_params", velocity ? 1.f : 0.f, da_history_reset() ? 1.f : 0.f, jitter_u, jitter_v);

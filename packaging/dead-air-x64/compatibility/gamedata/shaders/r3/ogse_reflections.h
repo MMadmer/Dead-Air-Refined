@@ -3,6 +3,7 @@
 #define OGSE_REFLECTIONS_H
 
 #include "shared\frame_constants.h"
+#include "da_tone.h"
 
 // [DA_PORT] Water/puddle SSR. The ray-march is ported from IX-Ray 1.6 (STCoP)
 // gamedata/shaders/d3d11/reflections.hlsli (FastViewReflectionsSSR + BinaryRefinementHUD):
@@ -202,7 +203,7 @@ float4 get_reflection (float3 screen_pixel_pos, float3 next_screen_pixel_pos, fl
 	{
 		// s_image = rt_SSR, the frame grabbed before water is drawn (see effects_water.s): the scene's
 		// light, given to the water as the display's colour the rest of its light is in
-		final_color.xyz = da_scene_to_display( s_image.SampleLevel( smp_rtlinear, hit.xy, 0 ).xyz );
+		final_color.xyz = da_scene_shown( s_image.SampleLevel( smp_rtlinear, hit.xy, 0 ).xyz );
 		// screen-edge fade kept byte-for-byte from the old march: fold the lower half so
 		// only the top and the sides fade, then distance-to-centre^6 is the envmap weight
 		float2 tmp = hit.xy;

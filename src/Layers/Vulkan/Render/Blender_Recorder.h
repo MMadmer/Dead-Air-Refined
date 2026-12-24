@@ -61,6 +61,8 @@ public:
     u32 SampledImage(pcstr sampler, pcstr image, shared_str texture);
 
     CSimulator& R() { return RS; }
+    // Whether the pass's pixel shader is made for the scene's light (SPS::states_light).
+    bool states_light() const { return !program.ps || program.ps->states_light; }
     void SetParams(int iPriority, bool bStrictB2F);
     void SetMapping();
 
