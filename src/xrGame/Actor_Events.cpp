@@ -48,12 +48,6 @@ void CActor::OnEvent(const GameEvent& event)
         {
             Obj->H_SetParent(smart_cast<IGameObject*>(this));
 
-#ifdef MP_LOGGING
-            string64 act;
-            xr_strcpy(act, (event.type == GE_TRADE_BUY) ? "buys" : "takes");
-            Msg("--- Actor [%d][%s]  %s  [%d][%s]", ID(), Name(), act, _GO->ID(), _GO->cNameSect().c_str());
-#endif // MP_LOGGING
-
             inventory().Take(_GO, true, true);
         }
         else
@@ -79,12 +73,6 @@ void CActor::OnEvent(const GameEvent& event)
         Obj->SetTmpPreDestroy(just_before_destroy);
 
         CGameObject* GO = smart_cast<CGameObject*>(Obj);
-
-#ifdef MP_LOGGING
-        string64 act;
-        xr_strcpy(act, (event.type == GE_TRADE_SELL) ? "sells" : "rejects");
-        Msg("--- Actor [%d][%s]  %s  [%d][%s]", ID(), Name(), act, GO->ID(), GO->cNameSect().c_str());
-#endif // MP_LOGGING
 
         VERIFY(GO->H_Parent());
         if (!GO->H_Parent())

@@ -10,25 +10,24 @@ namespace collide { struct rq_result; }
 
 class CHUDManager final : public CCustomHUD
 {
-    Lock render_lock{}; // TODO: I believe this can be avoided, need to think more about it
     CGameUI* pUIGame{};
     CHitMarker HitMarker;
     CDamageIndicator m_damageIndicator;
     CHUDTarget* m_pHUDTarget;
     class CUIStatic* m_pda_rt_dbg{}; // 3D PDA: lazy fullscreen blit of $user$ui (pda3d_dbg 2)
     bool b_online{};
+    SceneParts m_body_parts, m_hands_parts; // of this frame
 
 public:
     CHUDManager();
     ~CHUDManager() override;
     void OnEvent(EVENT E, u64 P1, u64 P2) override;
 
-    void Render_First(u32 context_id) override;
-    void Render_Last(u32 context_id) override;
-    void Render_Shadow(u32 context_id) override;
-    void Update_Actor_Shadow(bool enabled) override;
-    void Render_Actor_Shadow(u32 context_id, const Fvector& source, bool carried_light) override;
-    void Actor_Shadow_Casters(xr_vector<std::pair<IRenderVisual*, Fmatrix>>& out) override;
+    void Tell_Scene(bool actor_shadow) override;
+    std::span<const ScenePart> Body_Parts() const override { return m_body_parts.all(); }
+    std::span<const ScenePart> Hands_Parts() const override { return m_hands_parts.all(); }
+    std::span<const ScenePart> Actor_Shadow_Parts() const override;
+    std::span<const ScenePart> Actor_Shadow_Parts(const Fvector& source, bool carried_light) const override;
     void OnFrame() override;
 
     virtual void RenderUI();

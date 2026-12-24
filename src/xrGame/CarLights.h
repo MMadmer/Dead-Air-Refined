@@ -2,48 +2,22 @@
 #define CAR_LIGHTS_H
 #pragma once
 
-#include "xrEngine/Render.h"
+#include "light_fixture.h"
 
-class CCarLights;
 class CCar;
 
-struct SCarLight
-{
-    ref_light light_render;
-    ref_glow glow_render;
-    u16 bone_id;
-    CCarLights* m_holder;
-    SCarLight();
-    ~SCarLight();
-    void Switch();
-    void TurnOn();
-    void TurnOff();
-    bool isOn();
-    void Init(CCarLights* holder);
-    void Update();
-    void ParseDefinitions(LPCSTR section);
-};
-
-using LIGHTS_STORAGE = xr_vector<SCarLight*>;
+// The headlights a vehicle's model declares in its user data: `[lights] headlights = <section>, ...`.
 class CCarLights
 {
 public:
-    void ParseDefinitions();
-    void Init(CCar* pcar);
-    void Update();
-    CCar* PCar() { return m_pcar; }
+    // Reads the headlights anew.
+    void Load(CCar& car);
     void SwitchHeadLights();
-    void TurnOnHeadLights();
     void TurnOffHeadLights();
-    bool IsLight(u16 bone_id);
-    bool findLight(u16 bone_id, SCarLight*& light);
-    CCarLights();
-    ~CCarLights();
+    LightFixture* FindLight(u16 bone);
 
-protected:
-    LIGHTS_STORAGE m_lights;
-    CCar* m_pcar;
 private:
+    xr_vector<xr_unique_ptr<LightFixture>> m_lights;
 };
 
 #endif

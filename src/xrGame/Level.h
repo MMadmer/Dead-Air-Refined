@@ -206,10 +206,6 @@ public:
     void IR_OnActivate() override;
     void IR_OnDeactivate() override;
 
-private:
-    Fvector2 m_script_mouse{}; // moved and not told of to the scripts, which hear of whole steps
-
-public:
     // What happens to an object: the server's side of it changes at once, the object hears of it with the next messages.
     // What creatures that act at the same time say waits until all of them are done, and is said in their order.
     void Post(const GameEvent& event);
@@ -222,6 +218,10 @@ public:
         m_messages.Push(message);
     }
     void ChangeLevel(u16 game_vertex, u32 level_vertex, const Fvector& position, const Fvector& angles);
+private:
+    Fvector2 m_script_mouse{}; // moved and not told of to the scripts, which hear of whole steps
+
+public:
     [[nodiscard]] u32 timeServer() const { return Device.GetTimerGlobal()->GetElapsed_ms(); }
 
     void ClientReceive();

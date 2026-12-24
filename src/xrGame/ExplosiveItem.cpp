@@ -32,12 +32,10 @@ void CExplosiveItem::Hit(SHit* pHDS)
     if (CDelayedActionFuse::isActive())
         pHDS->power = 0.f;
     inherited::Hit(pHDS);
-    VERIFY(pHDS->who);
-    if (!CDelayedActionFuse::isActive() &&
-        CDelayedActionFuse::CheckCondition(GetCondition() && pHDS->who) /*&&CExplosive::Initiator()==u16(-1)*/)
+    if (!CDelayedActionFuse::isActive() && CDelayedActionFuse::CheckCondition(GetCondition()))
     {
         //запомнить того, кто взорвал вещь
-        SetInitiator(pHDS->who->ID());
+        SetInitiator(pHDS->who ? pHDS->who->ID() : ID());
     }
 }
 void CExplosiveItem::StartTimerEffects()

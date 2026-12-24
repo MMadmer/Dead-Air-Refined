@@ -107,6 +107,15 @@ bool CCF_Skeleton::_ElementNormal(u16 elem_id, const Fvector& point, Fvector& no
     return true;
 }
 
+Fvector shape_normal(const IGameObject& object, u16 element, const Fvector& point, const Fvector& way)
+{
+    Fvector normal;
+    CCF_Skeleton* form = smart_cast<CCF_Skeleton*>(object.GetCForm());
+    if (!form || !form->_ElementNormal(element, point, normal))
+        normal.invert(way);
+    return normal;
+}
+
 IC bool RAYvsOBB(const Fmatrix& IM, const Fvector& b_hsize, const Fvector& S, const Fvector& D, float& R, bool bCull)
 {
     Fbox E = {-b_hsize.x, -b_hsize.y, -b_hsize.z, b_hsize.x, b_hsize.y, b_hsize.z};

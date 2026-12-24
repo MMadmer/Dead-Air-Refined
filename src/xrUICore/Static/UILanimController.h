@@ -13,7 +13,7 @@ class CLAItem;
 
 struct color_animation
 {
-    CLAItem* m_lanim{};
+    const CLAItem* m_lanim{};
     float m_lanim_start_time{ -1.0f };
     float m_lanim_delay_time{};
     Flags8 m_lanimFlags{};
@@ -87,8 +87,7 @@ public:
         if (m_lanim_clr.m_lanimFlags.test(LA_CYCLIC) ||
             t - m_lanim_clr.m_lanim_start_time < m_lanim_clr.m_lanim->Length_sec())
         {
-            int frame;
-            u32 clr = m_lanim_clr.m_lanim->CalculateRGB(t - m_lanim_clr.m_lanim_start_time, frame);
+            u32 clr = m_lanim_clr.m_lanim->CalculateRGB(t - m_lanim_clr.m_lanim_start_time);
 
             if (m_lanim_clr.m_lanimFlags.test(LA_TEXTURECOLOR))
             {

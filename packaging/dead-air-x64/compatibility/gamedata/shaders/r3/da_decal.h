@@ -1,0 +1,107 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The marks the world carries (da_decals.cpp): a box projects its picture onto what the G-buffer holds inside it. The
+// surface's place comes from the depth buffer, its normal from the depths beside it, the picture's footprint from the
+// plane the two make - no difference between neighbouring pixels, so an edge of the geometry leaves no seam in the mark.
+#ifndef DA_DECAL_H
+#define DA_DECAL_H
+
+#include "common.h"
+#include "da_light_units.h"
+#include "da_first_person.h"
+
+struct v2p_decal
+{
+	nointerpolation float4 c : TEXCOORD0;	// the box's centre in view space; w: the mark's strength
+	nointerpolation float4 x : TEXCOORD1;	// its half axes, each over the square of its length; w: the colour of no mark
+	nointerpolation float4 y : TEXCOORD2;	// w: 1, the picture's colour fades to that one
+	nointerpolation float4 z : TEXCOORD3;	// w: 1, its alpha fades to nothing
+	float4 hpos : SV_Position;
+};
+
+struct DaDecal
+{
+	float4 mark;	// the picture as its blend takes it, faded
+	float cover;	// the share of the surface the mark took
+	float2 uv, dx, dy;	// the place in the picture and its change over a pixel
+	float3 N;	// the surface's normal, toward the eye
+};
+
+// The slopes of a surface against the picture where the mark begins to fade and where it is gone, as cosines.
+#define DA_DECAL_FACING	0.35f
+#define DA_DECAL_EDGE	0.15f
+
+SamplerState smp_da_decal;
+
+// The point of the view ray through a pixel (its centre), on the plane dot(N, p) = plane.
+float3 da_decal_on_plane( float2 pixel, float3 N, float plane )
+{
+	const float3 ray = float3( pixel * pos_decompression_params.zw - pos_decompression_params.xy, 1.0f );
+	return ray * ( plane / min( dot( N, ray ), -1e-3f ) );
+}
+
+float da_decal_cover( float4 t, v2p_decal I )
+{
+	const float lum = dot( t.rgb, DA_LUMINANCE );
+	return t.a * lerp( 1.0f, saturate( abs( lum - I.x.w ) * 3.0f / max( I.x.w, 1.0f - I.x.w ) ), I.y.w );
+}
+
+float4 da_decal_sample( DaDecal d, float2 shift )
+{
+	return s_base.SampleGrad( smp_da_decal, d.uv + shift, d.dx, d.dy );
+}
+
+// False where the box holds no surface of this pixel's.
+bool da_decal( v2p_decal I, out DaDecal d )
+{
+	d = (DaDecal)0;
+#ifdef USE_MSAA
+	return false;	// a multisampled depth has no copy
+#else
+	const int2 pixel = int2( I.hpos.xy );
+	const float depth = s_depth_copy.Load( int3( pixel, 0 ) ).x;
+	if ( da_first_person_depth( depth ) )
+		return false;
+	const float4 params = pos_decompression_params;
+	const float z = da_depth_to_view( depth );
+	const float3 P = float3( z * ( I.hpos.xy * params.zw - params.xy ), z );
+	const float3 b = float3( dot( P - I.c.xyz, I.x.xyz ), dot( P - I.c.xyz, I.y.xyz ), dot( P - I.c.xyz, I.z.xyz ) );
+	if ( any( abs( b ) > 1.0f ) )
+		return false;
+
+	// Along each axis the neighbour nearer in depth: the other may lie on another surface.
+	const float4 beside = float4( s_depth_copy.Load( int3( pixel - int2( 1, 0 ), 0 ) ).x, s_depth_copy.Load( int3( pixel + int2( 1, 0 ), 0 ) ).x,
+		s_depth_copy.Load( int3( pixel - int2( 0, 1 ), 0 ) ).x, s_depth_copy.Load( int3( pixel + int2( 0, 1 ), 0 ) ).x );
+	const float4 off = abs( beside - depth );
+	const float2 side = float2( off.x < off.y ? -1.0f : 1.0f, off.z < off.w ? -1.0f : 1.0f );
+	const float zx = da_depth_to_view( side.x < 0.0f ? beside.x : beside.y );
+	const float zy = da_depth_to_view( side.y < 0.0f ? beside.z : beside.w );
+	const float3 dx = float3( zx * ( ( I.hpos.xy + float2( side.x, 0.0f ) ) * params.zw - params.xy ), zx ) - P;
+	const float3 dy = float3( zy * ( ( I.hpos.xy + float2( 0.0f, side.y ) ) * params.zw - params.xy ), zy ) - P;
+	const float3 across = cross( dx, dy );
+	const float3 N = normalize( dot( across, P ) > 0.0f ? -across : across );
+
+	// The box looks into the surface it was made on.
+	const float facing = -dot( N, normalize( I.z.xyz ) );
+	const float strength = I.c.w * smoothstep( DA_DECAL_EDGE, DA_DECAL_FACING, facing ) * saturate( ( 1.0f - abs( b.z ) ) * 4.0f );
+	if ( strength <= 0.0f )
+		return false;
+
+	const float plane = dot( N, P );
+	const float3 px = da_decal_on_plane( I.hpos.xy + float2( 1.0f, 0.0f ), N, plane ) - P;
+	const float3 py = da_decal_on_plane( I.hpos.xy + float2( 0.0f, 1.0f ), N, plane ) - P;
+	d.uv = 0.5f + 0.5f * float2( b.x, -b.y );
+	d.dx = 0.5f * float2( dot( px, I.x.xyz ), -dot( px, I.y.xyz ) );
+	d.dy = 0.5f * float2( dot( py, I.x.xyz ), -dot( py, I.y.xyz ) );
+	d.N = N;
+
+	const float4 t = da_decal_sample( d, 0.0f );
+	d.cover = da_decal_cover( t, I ) * strength;
+	d.mark = float4( lerp( t.rgb, I.x.www, ( 1.0f - strength ) * I.y.w ), t.a * lerp( 1.0f, strength, I.z.w ) );
+	return true;
+#endif
+}
+
+#endif // DA_DECAL_H

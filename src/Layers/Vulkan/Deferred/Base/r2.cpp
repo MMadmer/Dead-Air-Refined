@@ -11,6 +11,7 @@
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "Layers/Vulkan/Render/SkeletonCustom.h"
 #include "Layers/Vulkan/Render/Skinning.h"
+#include "Layers/Vulkan/Render/da_decals.h"
 #include "Layers/Vulkan/Render/dxWallMarkArray.h"
 #include "Layers/Vulkan/Render/dxUIShader.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -57,24 +58,6 @@ bool CRender::sun_cascades_this_frame() const
 void flush_screenshots();
 
 CRender RImplementation;
-
-//////////////////////////////////////////////////////////////////////////
-class CGlow : public IRender_Glow
-{
-public:
-    bool bActive;
-
-public:
-    CGlow() : bActive(false) {}
-    void set_active(bool b) override { bActive = b; }
-    bool get_active() override { return bActive; }
-    void set_position(const Fvector& P) override {}
-    void set_direction(const Fvector& D) override {}
-    void set_radius(float R) override {}
-    void set_texture(LPCSTR name) override {}
-    void set_color(const Fcolor& C) override {}
-    void set_color(float r, float g, float b) override {}
-};
 
 float r_dtex_range = 50.f;
 //////////////////////////////////////////////////////////////////////////
@@ -502,7 +485,7 @@ static class cl_da_light_falloff : public R_constant_setup
     }
 } binder_da_light_falloff;
 
-// The decals' G-buffer pass (da_wmark_gbuf.ps): the bump of their coverage, the gloss of blood and of the rest, the
+// The marks' normal and gloss (da_decal_surface.ps): the bump of their coverage, the gloss of blood and of the rest, the
 // frame's turn of the dither.
 static class cl_da_wmark : public R_constant_setup
 {
@@ -806,7 +789,7 @@ void CRender::create()
     Models = xr_new<CModelPool>();
     PSLibrary.OnCreate();
     Quads.Create();
-    HWOCC.occq_create(occq_size);
+    Lamps.create();
 
     rmNormal(RCache);
     q_sync_point.Create();
@@ -825,7 +808,7 @@ void CRender::destroy()
     da_texture_stream_shutdown();
     FluidManager.Destroy();
     q_sync_point.Destroy();
-    HWOCC.occq_destroy();
+    Lamps.destroy();
     // (Before the model pool: the pictures under way hold models of it.)
     da_item_pictures_destroy();
     xr_delete(Models);
@@ -844,6 +827,7 @@ void CRender::destroy()
     // the resource manager after it was gone).
     da_lv_reset();
     da_light_grid_reset();
+    da_decals_reset();
     da_grass_destroy();
     da_hzb_destroy();
     da_clusters_destroy();
@@ -892,16 +876,16 @@ void CRender::reset_begin()
     // no back buffer view is left, so frame generation may rebuild the swap chain here, before
     // HW.Reset resizes it and reset_end wraps its buffers again.
     da_framegen_switch();
-    HWOCC.occq_destroy();
+    Lamps.destroy();
     q_sync_point.Destroy();
 }
 
 void CRender::reset_end()
 {
     q_sync_point.Create();
-    HWOCC.occq_create(occq_size);
 
     create_main_target();
+    Lamps.create();
     GpuTimers.OnDeviceCreate();
 
     //AVO: let's reload details while changed details options on vid_restart
@@ -1082,43 +1066,13 @@ FSlideWindowItem* CRender::getSWI(int id)
 }
 
 IRender_Light* CRender::light_create() { return Lights.Create(); }
-IRender_Glow* CRender::glow_create() { return xr_new<CGlow>(); }
-bool CRender::occ_visible(vis_data& P) { return HOM.visible(P); }
-bool CRender::occ_visible(sPoly& P) { return HOM.visible(P); }
-bool CRender::occ_visible(Fbox& P) { return HOM.visible(P); }
-void CRender::add_Visual(u32 context_id, IRenderable* root, IRenderVisual* V, Fmatrix& m)
-{
-    // TODO: this whole function should be replaced by a list of renderables+xforms returned from `renderable_Render` call
-    auto& dsgraph = get_context(context_id);
-    if (dsgraph.o.rt_skip_traced && da_rt_traced_visual(V))
-        return;
-    if (dsgraph.o.mirror_actor && root)
-    {
-        // A reflection through the plane of the root's right axis: on the body (the root's own xform) it is a mirror
-        // of its local x, and the weapon and gear move to the other hand with it.
-        const Fmatrix& base = root->GetRenderData().xform;
-        Fvector n = base.i;
-        n.normalize_safe();
-        const float plane = base.c.dotproduct(n);
-        Fmatrix mirrored = m;
-        mirrored.i.mad(n, -2.f * mirrored.i.dotproduct(n));
-        mirrored.j.mad(n, -2.f * mirrored.j.dotproduct(n));
-        mirrored.k.mad(n, -2.f * mirrored.k.dotproduct(n));
-        mirrored.c.mad(n, -2.f * (mirrored.c.dotproduct(n) - plane));
-        dsgraph.add_leafs_dynamic(root, (dxRender_Visual*)V, mirrored);
-        return;
-    }
-    dsgraph.add_leafs_dynamic(root, (dxRender_Visual*)V, m);
-}
-void CRender::add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* verts)
+void CRender::add_StaticWallmark(const ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* verts)
 {
     VERIFY2(T, "Invalid static wallmark triangle");
     if (T->suppress_wm)
         return;
     VERIFY2(_valid(P) && _valid(s) && verts && (s > EPS_L), "Invalid static wallmark params");
-    if (!Wallmarks)
-        return;
-    Wallmarks->AddStaticWallmark(T, verts, P, &*S, s);
+    da_decals_add(S, *T, verts, P, s);
 }
 
 void CRender::add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float s, CDB::TRI* T, Fvector* V)
@@ -1132,33 +1086,18 @@ void CRender::add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float
 void CRender::add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V)
 {
     dxUIShader* pShader = (dxUIShader*)&*S;
-    add_StaticWallmark(pShader->hShader, P, s, T, V);
+    add_StaticWallmark(pShader->Get(), P, s, T, V);
 }
 
-void CRender::clear_static_wallmarks()
-{
-    if (Wallmarks)
-        Wallmarks->clear();
-}
-void CRender::add_SkeletonWallmark(intrusive_ptr<CSkeletonWallmark> wm)
-{
-    if (Wallmarks)
-        Wallmarks->AddSkeletonWallmark(wm);
-}
-void CRender::add_SkeletonWallmark(
-    const Fmatrix* xf, CKinematics* obj, ref_shader& sh, const Fvector& start, const Fvector& dir, float size)
-{
-    if (!Wallmarks)
-        return;
-    Wallmarks->AddSkeletonWallmark(xf, obj, sh, start, dir, size);
-}
+void CRender::clear_static_wallmarks() { da_decals_clear(); }
+void CRender::remove_static_wallmarks(const Fbox& changed) { da_decals_remove(changed); }
+
 void CRender::add_SkeletonWallmark(
     const Fmatrix* xf, IKinematics* obj, IWallMarkArray* pArray, const Fvector& start, const Fvector& dir, float size)
 {
-    dxWallMarkArray* pWMA = (dxWallMarkArray*)pArray;
-    ref_shader* pShader = pWMA->dxGenerateWallmark();
-    if (pShader)
-        add_SkeletonWallmark(xf, (CKinematics*)obj, *pShader, start, dir, size);
+    ref_shader* shader = static_cast<dxWallMarkArray*>(pArray)->dxGenerateWallmark();
+    if (shader && obj)
+        da_decals_add(*shader, *static_cast<CKinematics*>(obj), *xf, start, dir, size);
 }
 
 void CRender::rmNear(CBackend& cmd_list)

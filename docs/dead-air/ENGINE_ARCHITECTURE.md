@@ -72,9 +72,9 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents |
 | PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
-| PostPhysics | interpolated poses are published, the player's place first of all; attachments, sound emitters and light fixtures follow |
+| PostPhysics | interpolated poses are published, the player's place first of all; debris takes its steps |
 | Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
-| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the first-person hands, the weapon; the listener |
+| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the first-person hands, the weapon; what follows all of them: contacts with surfaces, light fixtures, the listener |
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
 | Pose | the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
@@ -185,6 +185,21 @@ turret's gunner sit in it the same way, and no code of the actor names a class o
 
 **A weapon** is a core (the clock of fire, the magazine, the state timeline) on a mount (hands, a turret, a vehicle, a
 creature) that says where the muzzle is, how it moves and who answers for the shot.
+
+**A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
+light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
+and coloured in one pass of Camera, once everything stands; an object neither reads a track nor moves a light in its own update.
+
+**A contact with a surface** - a foot that comes down, a body, a thing or a piece of debris that knocks against the
+level - is a `SurfaceContact` (`src/xrGame/surface_fx.h`). Whoever finds it hands it over, from any thread; one pass of
+Camera lets the creatures hear the steps and gives sounds, dust, marks and rings on water by the pair of the two
+materials, the nearest first and each kind within its budget. What a ray finds under a thing - the point, the normal,
+the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
+
+**What a broken thing falls into** is debris (`src/xrGame/debris.h`), not objects of the level: boxes that fall, slide
+and rest by two or three short rays a step, in one pass of PostPhysics, and cost nothing while they lie. Whatever only
+looks and sounds - a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object.
+How many pieces may lie about is the quality preset's (`r__debris`): past it the farthest resting one fades away.
 
 ## 6. Data
 

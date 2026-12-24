@@ -759,7 +759,7 @@ the frame back.
   bindings and the device in the player's hands. What `OutNext` and its like say is laid out as it is said and drawn by
   `OnRender` in one call of the list. A text is read by `TextSigns` alone, in the code page or in UTF-8.
 - **Letters from outlines** (`xms_ui_text`, FONTS.md) are quads like those of a bitmap font: their pictures lie on pages
-  the engine fills through `IUIRender::UpdatePage`, a page is a shader of its own, and all texts of a page share a run.
+  the engine fills through `IUIRender::UpdatePage`, the pages are layers of one texture, and all texts share a run.
 - **Windows know where they lie.** `CUIWindow::GetAbsoluteRect` answers from the window until any window moves, changes its
   size or its parent.
 
@@ -794,4 +794,96 @@ shadow maps, the forward passes, the motion vectors and the rays (`Render/Skinni
   through its `SKIN_0` branch. A mod's `skin.h` that unpacks quantised positions (`ResourceManager::CompatibilityCheck`)
   gets the position and the texture coordinates quantised as it expects.
 - **Not here.** Linear blending is what the game's models were weighted for; dual quaternions would change their
-  shapes. The marks on a body are posed on the processor: they are a few triangles that the static vertex stream takes.
+  shapes. A mark on a body holds on to the bones it was made on (section 20) and needs no vertices.
+
+## 18. What a view sees (1.7.0)
+
+The main view, the sun's cascades, the rain's map and every lamp's face walk the scene the same way
+(`R_dsgraph_structure::build_subspace`), each in a context of its own and beside the others.
+
+- **An object tells what it shows once a frame** (`SceneProxy`, `xrEngine/IRenderable.h`). `renderable_Parts` lists the
+  visuals with their matrices: a model, the weapon in its hands, its gear. The first view that reaches the object asks
+  it, whichever thread that is, the others wait for that and read the same list; so do the rays. An object brings its
+  transforms and its effects up to the frame there, and does nothing else: being asked is not being seen.
+- **`renderable_Drawn`** is what an object does because a view draws it (it is updated every frame from then on, a
+  weapon lights its muzzle flash). It comes once a frame, from the first view that draws the object.
+- **A part's flags**: `Ghost` casts a shadow and is not seen, `Unshadowed` is seen and casts none, `Hands` goes through
+  the first person's own projection and depth.
+- **The first person** is not in the spatial index. `CCustomHUD::Tell_Scene` lists its parts on the main thread before
+  any view is walked: the body under the player's eyes, the hands with what they hold, the casters of his shadow in the
+  world. The views take them by hand.
+- **An object is in every sector its sphere reaches into** (`SpatialData::place`, `R_dsgraph_structure::find_place`,
+  `Render/SectorVolume.h`), and a view that reached any of them sees it. Two sectors are the beginning: the one a ray
+  finds under the object's point, and the one its way led into through the portals, which a ray through a gap in a floor
+  does not change; from them the set grows through every portal the sphere touches. What stands under the open sky is in
+  the level's largest sector too. A set of more than seven sectors is all of them. The sectors of what moved are found
+  once a frame before the views (`refresh_sectors`), with rays only for what moved a quarter of a metre or passed a
+  portal.
+- **A lamp's face** starts its walk in the sector under the lamp. A lamp whose light the main view does not show has no
+  face to draw: the depth of the frames before tells (`LIGHT_VOLUMES.md`, section 9).
+- **The level's own geometry is flat** (`Render/StaticScene.h`, `CRender::Statics`): the leaves of every sector's tree in
+  the order of the tree, sixty-four to a group, their spheres and boxes side by side (`Render/LeafGroup.h`). A leaf
+  decides alone; no hierarchy above it is asked. A tree with an impostor (`FLOD`) is one leaf with a list of its parts.
+- **The draw distance is measured once a frame for all views** (`StaticScene::frame`, from the player's camera): the
+  distance a leaf's volume is worth (`r__optimize_static_geom`) and its size on the screen, with a dead
+  band of 15 % for one that is drawn. The verdict is a bit per leaf; the main view also shows the leaves on their way in
+  or out (`r__fade_time`).
+- **A view reads the groups of the sectors it reached** (`R_dsgraph_structure::add_statics`): the group's box against the
+  planes of an opening, then four leaves at a time against the planes the group crosses, the verdicts of all openings
+  into one mask; what is left meets the occlusion raster in the main view (the group first, then the leaf) and goes into
+  the lists. A leaf comes once, however many openings show it.
+- **Whoever edits a sector's tree says so** (`StaticScene::outdate`): a piece of the level that comes or goes, the plants
+  and the reeds that stand in for the stock ones, the registry of the GPU-driven trees. The next frame takes the trees in
+  again, and a leaf that stayed keeps its verdict and its passage. A skeleton or a particle system in a sector's tree is
+  not static and is left out with a line in the log.
+
+## 19. The surface of a pixel
+
+- **The normal** is octahedral in the two half floats of the position target's xy (`gbuffer_pack.h`,
+  `gbuf_pack_normal` / `gbuf_unpack_normal`; four at once for a gather: `gbuf_unpack_normal_z`), its pole on the axis to
+  the camera: every normal that faces the camera lies in the inner diamond, where the code is continuous and a half
+  float the finest. The error over the sphere is 0.015 degrees on average and 0.06 at most, and the same at grazing
+  angles. The unpack returns a unit normal whatever length was packed. A shader reads a normal by these functions
+  alone, never by a component.
+- **The view depth** is `gbuffer_view_z(tc, s_position.z)` (`da_depth.h`; `da_view_z` by the pixel). The position target
+  keeps it as a half float with the bump map's relief added, in steps of a thousandth of the distance; the hardware
+  depth resolves 2 mm at 60 m and 8 mm at 125 m. Up to 16 m the stored value is the depth, because its relief is the
+  detail of the occlusion and the contact shadows; from 32 m it is the hardware depth, within the stored value's own
+  step, so a pass without the copy errs no more than the target did. `gbuffer_load_*` return positions made of it, and
+  the marches (contact shadows, GTAO, the screen and water reflections, the snow layer) compare against the same
+  function on both sides. `s_position.z` stays written for a mod's own shaders.
+- **`s_depth_copy`**, the depth buffer as the G-buffer left it, is bound by the recorder (`CBlender_Compile::SetMapping`)
+  to every pass whose shader reads it: a blender or a `.s` script names nothing. `da_depth_project` inverts the scene's
+  projection for it. Under MSAA there is no copy and every function returns the stored depth.
+
+## 20. Marks
+
+Bullet holes, blood and scorch are boxes that project a picture onto what the G-buffer holds inside them
+(`da_decals.cpp`; the records without the renderer: `da_decal_marks.h`). They are drawn after the scene's geometry and
+the copy of its depth, before the wet and the snow passes.
+
+- **The record.** Three half axes and a centre: x along the picture's width, y up it, z into the surface. The picture
+  stands upright on a wall, turned by up to 20 degrees, and reaches as far as the mark's size to every side. The box is as
+  deep as it is wide, 5 cm at least, and half that for a mark over half a metre. 4096 marks live at once: past that the
+  oldest gives its place. A mark within 2 cm of one with the same picture on the same body replaces it. `r__wallmark_ttl`
+  is its life in seconds, ten times that for a mark of the level while it is in view.
+- **What it lies on.** A mark of the level lies in the world. A mark on a body - a door, a crate, a car, a creature -
+  keeps its box in the pose the skin was made in, with the strongest bones of the face the shot met; each frame the
+  bones' blended matrix and the body's own transform carry it. It is drawn in the frames its visual is, and goes with
+  it. `r__wallmarks_on_skeleton` lets creatures take bullet marks; things always take them.
+- **What takes it.** The stencil says what a pixel shows (`uber_deffer.h`): 1 the level, 3 a model, 5 grass, the lights'
+  markers from 7. The level's marks are drawn on 1, a body's on 3, grass takes none, the first-person hands none by their
+  slice of the depth. A mark never climbs from the ground onto the body lying on it.
+- **The pixel** (`da_decal.h`). The place comes from the depth buffer, the normal from the nearer neighbour along each
+  axis, the picture's footprint from the plane of the two, so no edge of the geometry shows in the mark and the picture is
+  filtered at a grazing angle. A surface turned more than 70 degrees from the mark's begins to lose it and at 81 has
+  none; the last quarter of the depth fades too.
+- **The draws.** One instanced draw of boxes per picture, surface and side of the near plane, twice: the albedo under the
+  blend of the mark's own shader, then the normal and the gloss (MODDING.md, "Decals with normal and gloss").
+- **The shader of a mark** gives its first texture and its blend; its programs are not run. A mark that multiplies fades to
+  the colour that changes nothing, one laid over by its alpha fades its alpha, and a shader without a blend lies over by
+  its alpha.
+- **The level's own marks**, the faces a level was built with, are drawn by `render_wmarks` before them, lifted off the
+  surface by `r__wallmark_shift_pp` and `r__wallmark_shift_v`.
+- **Ground that is dug.** After an edit of a voxel terrain the marks of the edited box with nothing under them any more go
+  (`IRender::remove_static_wallmarks`).

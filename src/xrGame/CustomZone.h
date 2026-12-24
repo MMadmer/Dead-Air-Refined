@@ -2,6 +2,7 @@
 
 #include "space_restrictor.h"
 #include "xrEngine/Feel_Touch.h"
+#include "light_fixture.h"
 
 class CActor;
 class CLAItem;
@@ -116,7 +117,6 @@ protected:
     u32 m_ttl;
     Flags32 m_zone_flags;
     bool m_useExtraLight;
-    u32 m_idleLightQuality;
 
     //максимальная сила заряда зоны
     float m_fMaxPower;
@@ -248,15 +248,13 @@ protected:
     //подсветка аномалии
 
     //подсветка idle состояния
-    ref_light m_pIdleLight;
-    ref_light m_pIdleLight2;
-    Fcolor m_IdleLightColor;
+    LightFixture m_idle_light;
     float m_fIdleLightRange;
     float m_fIdleLightRangeDelta;
     float m_fIdleLightHeight;
     //  The fuel bed's diameter of a flickering light, m: it sets how fast the flame puffs.
     float m_fIdleLightFireSize{0.6f};
-    CLAItem* m_pIdleLAnim;
+    const CLAItem* m_pIdleLAnim;
 
     void StartIdleLight();
     void StopIdleLight();

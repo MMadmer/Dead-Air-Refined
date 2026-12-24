@@ -1,6 +1,5 @@
 #include "StdAfx.h"
 #include "CustomZone.h"
-#include "LightingQuality.h"
 #include "Hit.h"
 #include "PHDestroyable.h"
 #include "Actor.h"
@@ -37,11 +36,8 @@ CCustomZone::CCustomZone()
     m_eHitTypeBlowout = ALife::eHitTypeWound;
     m_pIdleParticles = nullptr;
     m_pLight = nullptr;
-    m_pIdleLight = nullptr;
-    m_pIdleLight2 = nullptr;
     m_pIdleLAnim = nullptr;
     m_useExtraLight = false;
-    m_idleLightQuality = u32(-1);
     m_fLightShadow = false;
     m_fLightVolumetric = false;
     m_fLightVolumetricQuality = 1.f;
@@ -375,28 +371,25 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
     //добавить источники света
     if (m_zone_flags.test(eIdleLight))
     {
-        m_pIdleLight = GEnv.Render->light_create();
-        m_pIdleLight->set_shadow(m_zone_flags.test(eIdleLightShadow));
+        IRender_Light& light = m_idle_light.create(IRender_Light::POINT);
+        light.set_shadow(m_zone_flags.test(eIdleLightShadow));
 
         if (m_useExtraLight)
         {
-            m_pIdleLight2 = GEnv.Render->light_create();
-            m_pIdleLight2->set_shadow(m_zone_flags.test(eIdleLightShadow));
+            m_idle_light.create_ambient(.35f).set_shadow(m_zone_flags.test(eIdleLightShadow));
+            m_idle_light.set_bounce(.7f);
         }
 
         if (m_zone_flags.test(eIdleLightVolumetric))
         {
-            m_pIdleLight->set_volumetric(true);
-            m_pIdleLight->set_volumetric_quality(m_fLightVolumetricQuality);
-            m_pIdleLight->set_volumetric_intensity(m_fLightVolumetricIntensity);
-            m_pIdleLight->set_volumetric_distance(m_fLightVolumetricDistance);
+            light.set_volumetric(true);
+            light.set_volumetric_quality(m_fLightVolumetricQuality);
+            light.set_volumetric_intensity(m_fLightVolumetricIntensity);
+            light.set_volumetric_distance(m_fLightVolumetricDistance);
         }
     }
     else
-    {
-        m_pIdleLight = nullptr;
-        m_pIdleLight2 = nullptr;
-    }
+        m_idle_light.destroy();
 
     if (m_zone_flags.test(eBlowoutLight))
     {
@@ -432,8 +425,7 @@ void CCustomZone::net_Destroy()
     inherited::net_Destroy();
 
     m_pLight.destroy();
-    m_pIdleLight.destroy();
-    m_pIdleLight2.destroy();
+    m_idle_light.destroy();
 
     CParticlesObject::Destroy(m_pIdleParticles);
 
@@ -610,7 +602,7 @@ void CCustomZone::shedule_Update(u32 dt)
         // check "fast-mode" border
         float cam_distance = Device.vCameraPosition.distance_to(P) - s.R;
 
-        const float fast_distance = m_zone_flags.test(eIdleLightFlicker) && m_pIdleLight && m_pIdleLight->get_active() ?
+        const float fast_distance = m_zone_flags.test(eIdleLightFlicker) && m_idle_light.burns() ?
             FLICKER_DISTANCE :
             FASTMODE_DISTANCE;
         if (cam_distance > fast_distance && !m_zone_flags.test(eAlwaysFastmode))
@@ -766,58 +758,29 @@ void CCustomZone::StopIdleParticles(bool bIdleLight)
 
 void CCustomZone::StartIdleLight()
 {
-    if (m_pIdleLight)
-    {
-        m_pIdleLight->set_range(m_fIdleLightRange);
-        Fvector pos = Position();
-        pos.y += m_fIdleLightHeight;
-        m_pIdleLight->set_position(pos);
-        m_pIdleLight->set_active(true);
+    if (m_idle_light.burns())
+        return;
+    m_idle_light.set(true);
+    SetIdleLight(1.f, 0.f);
+}
 
-        if (m_pIdleLight2)
-        {
-            m_idleLightQuality = GameLighting::Quality();
-            m_pIdleLight2->set_range(m_fIdleLightRange * 3.f);
-            m_pIdleLight2->set_position(pos);
-            m_pIdleLight2->set_active(m_idleLightQuality > 1);
-        }
-    }
-}
-void CCustomZone::StopIdleLight()
-{
-    if (m_pIdleLight)
-        m_pIdleLight->set_active(false);
-    if (m_pIdleLight2)
-        m_pIdleLight2->set_active(false);
-}
+void CCustomZone::StopIdleLight() { m_idle_light.set(false); }
 
 void CCustomZone::UpdateIdleLight()
 {
-    if (!m_pIdleLight || !m_pIdleLight->get_active())
-        return;
-
-    if (m_pIdleLight2)
-    {
-        const u32 lightingQuality = GameLighting::Quality();
-        if (m_idleLightQuality != lightingQuality)
-        {
-            m_idleLightQuality = lightingQuality;
-            m_pIdleLight2->set_active(lightingQuality > 1);
-        }
-    }
-
     SetIdleLight(1.f, m_fIdleLightRangeDelta);
 }
 
 void CCustomZone::SetIdleLight(float k, float range_delta)
 {
-    VERIFY(m_pIdleLAnim);
+    if (!m_idle_light.burns())
+        return;
 
-    int frame = 0;
-    u32 clr = m_pIdleLAnim->CalculateBGR(Device.fTimeGlobal, frame); // возвращает в формате BGR
-    Fcolor fclr;
-    fclr.set((float)color_get_B(clr) / 255.f * k, (float)color_get_G(clr) / 255.f * k,
-        (float)color_get_R(clr) / 255.f * k, 1.f);
+    Fcolor fclr(1.f, 1.f, 1.f, 1.f);
+    if (m_pIdleLAnim)
+        fclr = m_pIdleLAnim->Calculate(Device.fTimeGlobal);
+    fclr.a = 1.f;
+    fclr.mul_rgb(k);
 
     Fvector pos = Position();
     pos.y += m_fIdleLightHeight;
@@ -832,22 +795,11 @@ void CCustomZone::SetIdleLight(float k, float range_delta)
     else
         range = m_fIdleLightRange + range_delta * ::Random.randF(-1.f, 1.f);
     range *= k;
-    m_pIdleLight->set_range(range);
-    m_pIdleLight->set_position(pos);
-
-    if (m_pIdleLight2 && m_pIdleLight2->get_active())
-    {
-        Fcolor primaryColor = fclr;
-        Fcolor secondaryColor = fclr;
-        primaryColor.mul_rgb(.7f);
-        secondaryColor.mul_rgb(.35f);
-        m_pIdleLight->set_color(primaryColor);
-        m_pIdleLight2->set_range(range * 3.f);
-        m_pIdleLight2->set_color(secondaryColor);
-        m_pIdleLight2->set_position(pos);
-    }
-    else
-        m_pIdleLight->set_color(fclr);
+    m_idle_light.main.render->set_range(range);
+    if (m_idle_light.ambient.render)
+        m_idle_light.ambient.render->set_range(range * 3.f);
+    m_idle_light.set_color(fclr);
+    m_idle_light.place(Fmatrix().translate(pos));
 }
 
 void CCustomZone::PlayBlowoutParticles()
@@ -1221,12 +1173,8 @@ void CCustomZone::OnMove()
         if (m_pLight && m_pLight->get_active())
             m_pLight->set_position(Position());
 
-        if (m_pIdleLight && m_pIdleLight->get_active())
-        {
-            m_pIdleLight->set_position(Position());
-            if (m_pIdleLight2 && m_pIdleLight2->get_active())
-                m_pIdleLight2->set_position(Position());
-        }
+        if (m_idle_light.burns())
+            m_idle_light.place(Fmatrix().translate(Position()));
     }
 }
 

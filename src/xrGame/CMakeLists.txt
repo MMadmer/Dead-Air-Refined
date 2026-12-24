@@ -479,6 +479,18 @@ target_sources(xrGame PRIVATE
     HairsZone_script.cpp
     HangingLamp.cpp
     HangingLamp.h
+    light_fixture.cpp
+    light_fixture.h
+    debris.cpp
+    debris.h
+    debris_body.cpp
+    debris_body.h
+    surface_fx.cpp
+    surface_fx.h
+    surface_trace.cpp
+    surface_trace.h
+    walkers.cpp
+    walkers.h
     Helicopter2.cpp
     Helicopter.cpp
     helicopter.h
@@ -515,7 +527,6 @@ target_sources(xrGame PRIVATE
     HudSound.h
     HUDTarget.cpp
     HUDTarget.h
-    id_generator.h
     ik_anim_state.cpp
     ik_anim_state.h
     ik_calculate_data.cpp
@@ -591,6 +602,8 @@ target_sources(xrGame PRIVATE
     item_list.h
     item_manager.cpp
     item_manager.h
+    known_infos.cpp
+    known_infos.h
     Level_Bullet_Manager.cpp
     Level_bullet_manager_firetrace.cpp
     Level_Bullet_Manager.h
@@ -725,6 +738,8 @@ target_sources(xrGame PRIVATE
     object_handler_space.h
     object_manager.h
     object_manager_inline.h
+    object_ids.cpp
+    object_ids.h
     object_property_evaluators.cpp
     object_property_evaluators.h
     object_property_evaluators_inline.h
@@ -779,8 +794,6 @@ target_sources(xrGame PRIVATE
     PhysicObject_script.cpp
     physics_game.cpp
     physics_game.h
-    PhysicsGamePars.cpp
-    PhysicsGamePars.h
     physics_shell_animated.cpp
     physics_shell_animated.h
     PhysicsShellHolder.cpp
@@ -1299,6 +1312,7 @@ target_sources(xrGame PRIVATE
     step_manager.cpp
     step_manager_defs.h
     step_manager.h
+    task_round.h
     team_hierarchy_holder.cpp
     team_hierarchy_holder.h
     team_hierarchy_holder_inline.h
@@ -1966,8 +1980,6 @@ target_sources(xrGame PRIVATE
     ui/UICellItem.h
     ui/UICharacterInfo.cpp
     ui/UICharacterInfo.h
-    ui/UIColorAnimatorWrapper.cpp
-    ui/UIColorAnimatorWrapper.h
     ui/UIDebugFonts.cpp
     ui/UIDebugFonts.h
     ui/UIDialogWnd.cpp
@@ -2105,7 +2117,6 @@ target_sources(xrGame PRIVATE
     ../xrServerEntities/clsid_game.h
     ../xrServerEntities/game_base_space.h
     ../xrServerEntities/gametype_chooser.h
-    ../xrServerEntities/InfoPortionDefs.h
     ../xrServerEntities/inventory_space.h
     ../xrServerEntities/ItemListTypes.h
     ../xrServerEntities/object_factory.cpp

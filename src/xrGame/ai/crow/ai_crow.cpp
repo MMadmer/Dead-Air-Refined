@@ -340,10 +340,10 @@ void CAI_Crow::UpdateCL()
         XFORM().set(m_pPhysicsShell->mXFORM);
     }
 }
-void CAI_Crow::renderable_Render(u32 context_id, IRenderable* root)
+void CAI_Crow::renderable_Parts(SceneParts& parts)
 {
     UpdateWorkload(Device.fTimeDelta * (Device.dwFrame - o_workload_frame));
-    inherited::renderable_Render(context_id, root);
+    inherited::renderable_Parts(parts);
     o_workload_rframe = Device.dwFrame;
 }
 void CAI_Crow::shedule_Update(u32 DT)

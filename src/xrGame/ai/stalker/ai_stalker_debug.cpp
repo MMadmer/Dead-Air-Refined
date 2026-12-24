@@ -939,9 +939,9 @@ void CAI_Stalker::debug_text()
     }
 }
 
-void CAI_Stalker::OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root)
+void CAI_Stalker::OnHUDDraw(SceneParts& hands)
 {
-    inherited::OnHUDDraw(context_id, hud, root);
+    inherited::OnHUDDraw(hands);
     m_dbg_hud_draw = true;
 }
 

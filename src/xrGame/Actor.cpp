@@ -720,7 +720,7 @@ void CActor::Hit(SHit* pHDS)
         tLuaHit.m_fImpulse = HDS.impulse;
         tLuaHit.m_tDirection = HDS.direction();
         tLuaHit.m_tHitType = HDS.hit_type;
-        tLuaHit.m_tpDraftsman = smart_cast<const CGameObject*>(HDS.who)->lua_game_object();
+        tLuaHit.m_tpDraftsman = CGameObject::lua_game_object(HDS.who);
 
         luabind::functor<bool> funct;
         if (GEnv.ScriptEngine->functor("_G.CActor__BeforeHitCallback", funct))
@@ -739,7 +739,7 @@ void CActor::Hit(SHit* pHDS)
             this->lua_game_object(),
             HDS.damage(),
             HDS.direction(),
-            smart_cast<const CGameObject*>(HDS.who)->lua_game_object(),
+            CGameObject::lua_game_object(HDS.who),
             HDS.boneID
         );
     }
@@ -1368,7 +1368,7 @@ void CActor::UpdateCL()
     if (Level().CurrentViewEntity() == this)
         Device.OnCameraUpdated();
 
-    if (g_Alive() && Level().CurrentViewEntity() == this)
+    if (Level().CurrentViewEntity() == this)
         m_hazards->Update(*this);
 
     if (Level().CurrentEntity() && this->ID() == Level().CurrentEntity()->ID())
@@ -1665,7 +1665,7 @@ void CActor::shedule_Update(u32 DT)
 
         // -------------------------------
         float bs = conditions().BleedingSpeed();
-        if (bs > 0.6f)
+        if (bs > 0.6f && g_Alive())
         {
             Fvector snd_pos;
             snd_pos.set(0, ACTOR_HEIGHT, 0);
@@ -1684,11 +1684,9 @@ void CActor::shedule_Update(u32 DT)
                 m_BloodSnd.stop();
         }
 
-        if (!g_Alive() && m_BloodSnd._feedback())
-            m_BloodSnd.stop();
         // -------------------------------
         bs = conditions().GetZoneDanger();
-        if (bs > 0.1f)
+        if (bs > 0.1f && g_Alive())
         {
             Fvector snd_pos;
             snd_pos.set(0, ACTOR_HEIGHT, 0);
@@ -1706,9 +1704,6 @@ void CActor::shedule_Update(u32 DT)
             if (m_DangerSnd._feedback())
                 m_DangerSnd.stop();
         }
-
-        if (!g_Alive() && m_DangerSnd._feedback())
-            m_DangerSnd.stop();
     }
 
     //если в режиме HUD, то сама модель актера не рисуется
@@ -1942,16 +1937,11 @@ void CActor::EndFallRoll()
     }
 }
 
-void CActor::renderable_RenderBody(u32 context_id, IRenderable* root)
+void CActor::renderable_Parts(SceneParts& parts)
 {
     VERIFY(_valid(XFORM()));
-    inherited::renderable_Render(context_id, root);
-}
-
-void CActor::renderable_Render(u32 context_id, IRenderable* root)
-{
-    renderable_RenderBody(context_id, root);
-    CInventoryOwner::renderable_Render(context_id, root);
+    inherited::renderable_Parts(parts);
+    CInventoryOwner::renderable_Parts(parts);
 }
 
 bool CActor::renderable_ShadowGenerate()
@@ -1992,10 +1982,10 @@ bool CActor::use_default_throw_force()
 float CActor::missile_throw_force() { return 0.f; }
 
 // HUD
-void CActor::OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root)
+void CActor::OnHUDDraw(SceneParts& hands)
 {
     R_ASSERT(IsFocused());
-    g_player_hud->render_hud(context_id, root);
+    g_player_hud->scene_parts(*H_Root(), hands);
 }
 
 void CActor::SetPhPosition(const Fmatrix& transform)

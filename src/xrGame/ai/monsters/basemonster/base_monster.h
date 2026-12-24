@@ -76,7 +76,7 @@ public:
     CInventoryOwner* cast_inventory_owner() override { return nullptr; }
 
 public:
-    void renderable_Render(u32 context_id, IRenderable* root) override { return inherited::renderable_Render(context_id, root); }
+    using CCustomMonster::renderable_Parts;
     bool renderable_ShadowReceive() override { return TRUE; }
     void Die(IGameObject* who) override;
     void HitSignal(float amount, Fvector& vLocalDir, IGameObject* who, s16 element) override;
@@ -120,7 +120,6 @@ public:
     float evaluate(const CItemManager* manager, const CGameObject* object) const override;
 
     void OnEvent(const GameEvent& event) override;
-    void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) override { return inherited::OnHUDDraw(context_id, hud, root); }
     u16 PHGetSyncItemsNumber() override { return inherited::PHGetSyncItemsNumber(); }
     CPHSynchronize* PHGetSyncItem(u16 item) override { return inherited::PHGetSyncItem(item); }
     void PHUnFreeze() override { return inherited::PHUnFreeze(); }

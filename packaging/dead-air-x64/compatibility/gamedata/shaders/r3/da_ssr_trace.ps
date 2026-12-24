@@ -34,7 +34,7 @@ float3 da_ssr_cone_dir(float3 d, float tan_r, float2 u)
 // The view z the frame shows at uv; the sky is infinitely far.
 float da_ssr_z(float2 uv)
 {
-	const float z = s_position.SampleLevel(smp_nofilter, uv, 0).z;
+	const float z = gbuffer_view_z(uv, s_position.SampleLevel(smp_nofilter, uv, 0).z);
 	return z > 0.0001f ? z : 1e6f;
 }
 

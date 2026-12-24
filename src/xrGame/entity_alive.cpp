@@ -636,14 +636,8 @@ CIKLimbsController* CEntityAlive::character_ik_controller()
 
 CPHSoundPlayer* CEntityAlive::ph_sound_player()
 {
-    if (character_physics_support())
-    {
-        return character_physics_support()->ph_sound_player();
-    }
-    else
-    {
-        return ph_sound_player();
-    }
+    CCharacterPhysicsSupport* support = character_physics_support();
+    return support ? support->ph_sound_player() : inherited::ph_sound_player();
 }
 
 ICollisionHitCallback* CEntityAlive::get_collision_hit_callback()

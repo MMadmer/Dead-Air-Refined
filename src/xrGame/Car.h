@@ -403,7 +403,7 @@ private:
     xr_map<u16, SDoor> m_doors;
     xr_vector<SDoor*> m_doors_update;
     xr_vector<Fvector> m_gear_ratious;
-    xr_vector<Fmatrix> m_sits_transforms; // m_sits_transforms[0] - driver_place
+    Fmatrix m_driver_place;
     float m_current_gear_ratio;
 
     /////////////////////////////////////////////////////////////
@@ -575,7 +575,7 @@ public:
     void UpdateEx(float fov) override; // called by owner
 
     void shedule_Update(u32 dt) override;
-    void renderable_Render(u32 context_id, IRenderable* root) override;
+    void renderable_Drawn() override;
     bool bfAssignMovement(CScriptEntityAction* tpEntityAction) override;
     bool bfAssignObject(CScriptEntityAction* tpEntityAction) override;
 
@@ -615,7 +615,7 @@ public:
     void g_fireParams(const CHudItem* /**pHudItem**/, Fvector& /**P**/, Fvector& /**D**/) override{};
     u16 Initiator() override;
     // HUD
-    void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) override;
+    void OnHUDDraw(SceneParts& hands) override;
 
     CCameraBase* Camera() override { return active_camera; }
     void SetExplodeTime(u32 et);

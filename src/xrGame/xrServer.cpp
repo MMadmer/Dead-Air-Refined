@@ -175,6 +175,18 @@ void xrServer::LoadGame(const shared_str& name)
         Tell(LevelRestart{ name });
 }
 
+u16 xrServer::PerformIDgen(const u16 ID)
+{
+    if (ID != ObjectIds::Invalid)
+    {
+        R_ASSERT2(m_ids.Take(ID), "Requesting ID has already been used!");
+        return ID;
+    }
+    const u16 id = m_ids.Take();
+    R_ASSERT2(id != ObjectIds::Invalid, "Not enough IDs");
+    return id;
+}
+
 CSE_Abstract* xrServer::entity_Create(pcstr name) { return F_entity_Create(name); }
 
 void xrServer::entity_Destroy(CSE_Abstract*& P)
@@ -186,7 +198,7 @@ void xrServer::entity_Destroy(CSE_Abstract*& P)
 
     R_ASSERT(P);
     entities.erase(P->ID);
-    m_tID_Generator.vfFreeID(P->ID, Device.TimerAsync());
+    FreeID(P->ID);
 
     if (P->owner && P->owner->owner == P)
         P->owner->owner = nullptr;

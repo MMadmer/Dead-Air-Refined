@@ -164,8 +164,7 @@ public:
     virtual void UpdateCL();
     virtual void shedule_Update(u32 dt);
 
-    void renderable_Render(u32 context_id, IRenderable* root) override;
-    void render_hud_mode() override;
+    void renderable_Drawn() override;
     float GetHudFov();
     float GetHudAimFactor() const override { return m_zoom_params.m_fZoomRotationFactor; }
     bool HudMeetsObstacles() const override { return true; }
@@ -762,8 +761,6 @@ private:
     virtual bool ActivationSpeedOverriden(Fvector& dest, bool clear_override);
 
     bool m_bRememberActorNVisnStatus;
-
-    Lock render_lock{};
 
 public:
     virtual void SetActivationSpeedOverride(Fvector const& speed);

@@ -10,7 +10,10 @@
 #include "Level.h"
 #include "MainMenu.h"
 #include "da_opt_bench.h"
+#include "debris.h"
+#include "light_fixture.h"
 #include "mt_config.h"
+#include "surface_fx.h"
 
 #include "xrEngine/EngineAPI.h"
 #include "xrPhysics/IPHWorld.h"
@@ -82,6 +85,11 @@ constexpr System game_systems[]{
 
     {"physics", Phase::Physics, &run_physics, Data::Clock, Data::Bodies | Data::Objects | Data::Poses | Data::Sounds | Data::Picture},
     {"player's body", Phase::PostPhysics, &run_body, Data::Bodies, Data::Objects},
+    {"debris", Phase::PostPhysics, &debris::update, Data::Clock | Data::Objects | Data::Bodies, Data::Poses | Data::Picture},
+    {"surface contacts", Phase::Camera, &surface_fx::play, Data::Clock | Data::Objects | Data::Bodies,
+        Data::Minds | Data::Sounds | Data::Picture, "player"},
+    {"light fixtures", Phase::Camera, &LightFixture::update_all, Data::Clock | Data::Objects, Data::Poses | Data::Picture,
+        "player"},
 
     {"level", Phase::Interface, &run_level, Data::Clock | Data::Devices,
         rules | Data::Bodies | Data::View | Data::Weather | Data::Tracers | Data::Picture},
