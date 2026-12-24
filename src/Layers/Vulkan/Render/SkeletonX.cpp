@@ -142,7 +142,9 @@ SkeletonFileVertices CSkeletonX::_Load(const char* N, IReader* data, u32& vCount
     case 4: file.links = 4; break;
     default: xrDebug::Fatal(DEBUG_INFO, "Invalid vertex type in skinned model '%s'", N);
     }
-    file.count = vCount = data->r_u32();
+    constexpr size_t strides[] = {sizeof(vertBoned1W), sizeof(vertBoned2W), sizeof(vertBoned3W), sizeof(vertBoned4W)};
+    const u32 count = data->r_u32();
+    file.count = vCount = data->whole(count, strides[file.links - 1]);
     file.data = data->pointer();
 
     xr_vector<SkinVertex> vertices(vCount);

@@ -75,6 +75,8 @@ IC bool CAbstractGraph::empty() const { return (m_vertices.empty()); }
 TEMPLATE_SPECIALIZATION
 IC void CAbstractGraph::clear()
 {
+    for (const auto& it : m_vertices)
+        it.second->forget_edges();
     while (!vertices().empty())
         remove_vertex(vertices().begin()->first);
     VERIFY(!m_edge_count);
@@ -229,12 +231,10 @@ IC void CAbstractGraph::load(IReader& stream)
 {
     this->clear();
 
-    IReader* chunk0 = stream.open_chunk(0);
-    chunk0->r_u32();
-    chunk0->close();
+    IReader* chunk0 = stream.open_chunk(1);
+    R_ASSERT2(chunk0, "A graph has no vertices");
 
     u32 id;
-    chunk0 = stream.open_chunk(1);
 
     for (IReader* chunk1 = chunk0->open_chunk_iterator(id); chunk1; chunk1 = chunk0->open_chunk_iterator(id, chunk1))
     {
@@ -242,10 +242,12 @@ IC void CAbstractGraph::load(IReader& stream)
         _vertex_id_type vertex_id;
 
         IReader* chunk2 = chunk1->open_chunk(0);
+        R_ASSERT2(chunk2, "A vertex of a graph has no number");
         load_data(vertex_id, *chunk2);
         chunk2->close();
 
         chunk2 = chunk1->open_chunk(1);
+        R_ASSERT2(chunk2, "A vertex of a graph has no data");
         load_data(data, *chunk2);
         chunk2->close();
 
@@ -257,13 +259,13 @@ IC void CAbstractGraph::load(IReader& stream)
     if (!chunk0)
         return;
 
+    u32 strays = 0;
     while (!chunk0->eof())
     {
         _vertex_id_type vertex_id0;
         load_data(vertex_id0, *chunk0);
 
-        u32 n = chunk0->r_u32();
-        VERIFY(n);
+        const u32 n = u32(chunk0->fits(chunk0->r_u32(), sizeof(_vertex_id_type) + sizeof(_edge_weight_type)));
         for (u32 i = 0; i < n; ++i)
         {
             _vertex_id_type vertex_id1;
@@ -272,10 +274,15 @@ IC void CAbstractGraph::load(IReader& stream)
             _edge_weight_type edge_weight;
             load_data(edge_weight, *chunk0);
 
-            this->add_edge(vertex_id0, vertex_id1, edge_weight);
+            if (this->vertex(vertex_id0) && this->vertex(vertex_id1))
+                this->add_edge(vertex_id0, vertex_id1, edge_weight);
+            else
+                ++strays;
         }
     }
     chunk0->close();
+    if (strays)
+        Msg("! A graph has %u edges between vertices that it lacks, which are left out", strays);
 }
 
 #undef TEMPLATE_SPECIALIZATION

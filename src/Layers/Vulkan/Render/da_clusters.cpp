@@ -370,7 +370,7 @@ bool read_geom(const xr_vector<Source>& sources, bool fast, GeomFile& out)
     bool ok = true;
     if (IReader* fs = geom->open_chunk(fsL_VB))
     {
-        const u32 count = fs->r_u32();
+        const u32 count = u32(fs->fits(fs->r_u32(), sizeof(VertexElement) + sizeof(u32)));
         out.vbs.resize(count);
         constexpr size_t decl_bytes = (gvk::MAX_DECL_LENGTH + 1) * sizeof(VertexElement);
         for (u32 b = 0; b < count && !g.cancel; ++b)
@@ -401,7 +401,7 @@ bool read_geom(const xr_vector<Source>& sources, bool fast, GeomFile& out)
         ok = false;
     if (IReader* fs = geom->open_chunk(fsL_IB))
     {
-        const u32 count = fs->r_u32();
+        const u32 count = u32(fs->fits(fs->r_u32(), sizeof(u32)));
         out.ibs.resize(count);
         for (u32 b = 0; b < count && !g.cancel; ++b)
         {

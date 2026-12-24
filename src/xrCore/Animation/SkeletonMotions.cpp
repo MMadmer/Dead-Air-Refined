@@ -192,6 +192,8 @@ bool motions_value::load(pcstr N, IReader& data, const vecBones& bones)
     u32 dwCNT = 0;
     MS->r_chunk_safe(0, &dwCNT, sizeof(dwCNT));
     VERIFY(dwCNT < 0x3FFF); // MotionID 2 bit - slot, 14 bit - motion index
+    // Every motion is a chunk: its number and its size at least.
+    dwCNT = u32(std::min<size_t>(dwCNT, MS->length() / (2 * sizeof(u32))));
     m_frames.resize(dwCNT);
 
     // Each track of the file: its bone's tracks here, and that bone in the skeleton at hand, which may lack it.
@@ -203,12 +205,12 @@ bool motions_value::load(pcstr N, IReader& data, const vecBones& bones)
     R_ASSERT3(vers <= xrOGF_SMParamsVersion, "Invalid OGF/OMF version:", N);
 
     // partitions
-    m_parts.resize(MP->r_u16());
+    m_parts.resize(MP->fits(MP->r_u16(), sizeof(char) + sizeof(u16)));
     for (motion_part& part : m_parts)
     {
         MP->r_stringZ(buf, sizeof(buf));
         part.name = xr_strlwr(buf);
-        part.bones.resize(MP->r_u16());
+        part.bones.resize(MP->fits(MP->r_u16(), sizeof(char) + sizeof(u32)));
         for (shared_str& bone : part.bones)
         {
             MP->r_stringZ(buf, sizeof(buf));
@@ -229,7 +231,7 @@ bool motions_value::load(pcstr N, IReader& data, const vecBones& bones)
     }
 
     // motion defs (cycle&fx)
-    const u16 mot_count = MP->r_u16();
+    const u16 mot_count = u16(MP->fits(MP->r_u16(), sizeof(char) + sizeof(u32) + 2 * sizeof(u16) + 4 * sizeof(float)));
     m_mdefs.resize(mot_count);
     xr_vector<shared_str> names(mot_count);
     for (u16 mot_i = 0; mot_i < mot_count; mot_i++)
@@ -274,11 +276,14 @@ bool motions_value::load(pcstr N, IReader& data, const vecBones& bones)
     xr_vector<anim_loop::BuiltTrack> built;
     // the track of each track's parent bone, for a motion that has them all
     const u32 tracks = u32(rm_bones.size());
-    xr_vector<u16> track_parents(tracks, u16(-1));
+    xr_vector<u16> track_of_bone(bones.size(), u16(-1)), track_parents(tracks, u16(-1));
     for (u32 i = 0; i < tracks; ++i)
-        for (u32 p = 0; p < tracks; ++p)
-            if (rm_bones[i] != BI_NONE && rm_bones[p] != BI_NONE && rm_bones[p] == bones[rm_bones[i]]->GetParentID())
-                track_parents[i] = u16(p);
+        if (rm_bones[i] != BI_NONE)
+            track_of_bone[rm_bones[i]] = u16(i);
+    for (u32 i = 0; i < tracks; ++i)
+        if (rm_bones[i] != BI_NONE)
+            if (const u16 parent = bones[rm_bones[i]]->GetParentID(); parent < track_of_bone.size())
+                track_parents[i] = track_of_bone[parent];
 
     m_mdefs.resize(dwCNT);
 
@@ -295,7 +300,8 @@ bool motions_value::load(pcstr N, IReader& data, const vecBones& bones)
         VERIFY3(I != m_motion_map.end(), "Can't find motion:", mname);
         VERIFY3(I->second == m_idx, "Invalid motion index:", mname);
 #endif
-        const u32 dwLen = MS->r_u32();
+        const u32 frames = MS->r_u32();
+        const u32 dwLen = std::max(frames, 1u);
         m_frames[m_idx] = dwLen;
         // The motion's tracks are read first and created after: a cycle's seam may be rebuilt
         // (LoopSeam.h).
@@ -303,7 +309,7 @@ bool motions_value::load(pcstr N, IReader& data, const vecBones& bones)
         bool legacy = false;
         for (u32 i = 0; i < tracks; i++)
         {
-            const bool missingTrack = MS->elapsed() < intptr_t(sizeof(u8));
+            const bool missingTrack = !frames || MS->eof();
             const u8 flags = missingTrack ? 0 : *static_cast<const u8*>(MS->pointer());
             size_t trackSize = sizeof(flags);
             trackSize += flags & flRKeyAbsent ? sizeof(CKeyQR) : sizeof(u32) + size_t(dwLen) * sizeof(CKeyQR);
@@ -465,7 +471,7 @@ void CMotionDef::Load(IReader* MP, u32 fl, u16 version)
 
     if (version >= 4)
     {
-        const u32 cnt = MP->r_u32();
+        const u32 cnt = u32(MP->fits(MP->r_u32(), 2 * sizeof(char) + sizeof(u32)));
         if (cnt > 0)
         {
             marks.resize(cnt);
@@ -550,7 +556,7 @@ void motion_marks::Load(IReader* R)
     xr_string tmp;
     R->r_string(tmp);
     name = tmp.c_str();
-    const u32 cnt = R->r_u32();
+    const u32 cnt = u32(R->fits(R->r_u32(), 2 * sizeof(float)));
     intervals.resize(cnt);
     for (u32 i = 0; i < cnt; ++i)
     {

@@ -246,6 +246,15 @@ public:
         tell_overrun("a count", count);
         return there;
     }
+    // The same for records that are read where they lie: as many as lie there whole.
+    [[nodiscard]] u32 whole(u32 count, size_t record)
+    {
+        const size_t there = size_t(elapsed()) / record;
+        if (count <= there) [[likely]]
+            return count;
+        tell_overrun("a count", count);
+        return u32(there);
+    }
     // The bytes ahead, the stream left where it is; zeroes past the end.
     void peek(void* p, size_t cnt) const
     {

@@ -108,10 +108,11 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             R_ASSERT(data->find_chunk(OGF_VERTICES));
             vBase = 0;
             fvf = data->r_u32();
-            vCount = data->r_u32();
+            const u32 count = data->r_u32();
 
             VERIFY(nullptr == p_rm_Vertices);
             vStride = GetFVFVertexSize(fvf);
+            vCount = data->whole(count, std::max(vStride, 1u));
             p_rm_Vertices = xr_new<VertexStagingBuffer>();
             p_rm_Vertices->Create(vCount * vStride);
             u8* bytes = static_cast<u8*>(p_rm_Vertices->Map());
@@ -139,14 +140,25 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
         {
             R_ASSERT(data->find_chunk(OGF_INDICES));
             iBase = 0;
-            iCount = data->r_u32();
+            const u32 count = data->r_u32();
+            iCount = data->whole(count, sizeof(u16));
             dwPrimitives = iCount / 3;
 
             VERIFY(nullptr == p_rm_Indices);
             p_rm_Indices = xr_new<IndexStagingBuffer>();
             p_rm_Indices->Create(iCount * 2, true); // indices are read in model-wallmarks code
-            u8* bytes = static_cast<u8*>(p_rm_Indices->Map());
-            CopyMemory(bytes, data->pointer(), iCount * 2);
+            // An index of a vertex the mesh lacks is its first one: the processor reads the vertices by them too.
+            const u16* source = static_cast<const u16*>(data->pointer());
+            u16* indices = static_cast<u16*>(p_rm_Indices->Map());
+            u32 astray = 0;
+            for (u32 i = 0; i < iCount; ++i)
+            {
+                const bool there = source[i] < vCount;
+                indices[i] = there ? source[i] : 0;
+                astray += !there;
+            }
+            if (astray)
+                Msg("! %s: %u of %u indices name vertices the mesh lacks", N, astray, iCount);
             p_rm_Indices->Unmap(true); // upload index data
         }
     }

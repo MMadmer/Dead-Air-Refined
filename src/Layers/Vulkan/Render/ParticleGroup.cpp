@@ -75,24 +75,20 @@ BOOL CPGDef::Load2(CInifile& ini)
 {
     m_Flags.assign(ini.r_u32("_group", "flags"));
 
-    m_Effects.resize(ini.r_u32("_group", "effects_count"));
-
-    u32 counter = 0;
     string256 buff;
-    for (auto it = m_Effects.begin(); it != m_Effects.end(); ++it, ++counter)
+    for (u32 counter = 0, count = ini.r_u32("_group", "effects_count"); counter < count; ++counter)
     {
-        *it = xr_new<SEffect>();
-
+        SEffect* const e = m_Effects.emplace_back(xr_new<SEffect>());
         xr_sprintf(buff, sizeof(buff), "effect_%04d", counter);
 
-        (*it)->m_EffectName = ini.r_string(buff, "effect_name");
-        (*it)->m_OnPlayChildName = ini.r_string(buff, "on_play_child");
-        (*it)->m_OnBirthChildName = ini.r_string(buff, "on_birth_child");
-        (*it)->m_OnDeadChildName = ini.r_string(buff, "on_death_child");
+        e->m_EffectName = ini.r_string(buff, "effect_name");
+        e->m_OnPlayChildName = ini.r_string(buff, "on_play_child");
+        e->m_OnBirthChildName = ini.r_string(buff, "on_birth_child");
+        e->m_OnDeadChildName = ini.r_string(buff, "on_death_child");
 
-        (*it)->m_Time0 = ini.r_float(buff, "time0");
-        (*it)->m_Time1 = ini.r_float(buff, "time1");
-        (*it)->m_Flags.assign(ini.r_u32(buff, "flags"));
+        e->m_Time0 = ini.r_float(buff, "time0");
+        e->m_Time1 = ini.r_float(buff, "time1");
+        e->m_Flags.assign(ini.r_u32(buff, "flags"));
     }
     m_fTimeLimit = ini.r_float("_group", "timelimit");
     return TRUE;

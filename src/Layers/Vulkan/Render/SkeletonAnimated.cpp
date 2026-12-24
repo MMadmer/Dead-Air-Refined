@@ -508,6 +508,9 @@ CBlend* CKinematicsAnimated::LL_PlayFX(
         return nullptr;
     if (BI_NONE == bone)
         bone = iRoot;
+    // The bone is the file's word, and a file may be made for a larger skeleton.
+    if (bone >= bones->size())
+        return nullptr;
 
     CBlend* B = IBlend_Create();
     _DBG_SINGLE_USE_MARKER;
@@ -842,7 +845,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
     }
     else if (data->find_chunk(OGF_S_MOTION_REFS2))
     {
-        u32 set_cnt = data->r_u32();
+        const u32 set_cnt = u32(data->fits(data->r_u32(), sizeof(char)));
         m_Motions.reserve(set_cnt);
         string_path nm;
         for (u32 k = 0; k < set_cnt; ++k)

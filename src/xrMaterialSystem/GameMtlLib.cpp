@@ -165,6 +165,20 @@ CGameMtlLibrary::CGameMtlLibrary()
     material_pair_index = 0;
 }
 
+void CGameMtlLibrary::IndexPairs()
+{
+    const size_t count = materials.size();
+    material_pairs_rt.assign(count * count, nullptr);
+    for (SGameMtlPair* pair : material_pairs)
+    {
+        const u16 first = GetMaterialIdx(pair->mtl0), second = GetMaterialIdx(pair->mtl1);
+        if (first >= count || second >= count)
+            continue;
+        material_pairs_rt[first * count + second] = pair;
+        material_pairs_rt[second * count + first] = pair;
+    }
+}
+
 void CGameMtlLibrary::Load()
 {
     string_path name;
@@ -193,9 +207,6 @@ void CGameMtlLibrary::Load()
     material_index = fs.r_u32();
     material_pair_index = fs.r_u32();
 
-    materials.reserve(material_index);
-    material_pairs.reserve(material_pair_index);
-
     auto detected_version{ GAMEMTL_VERSION_SOC };
 
     IReader* OBJ = fs.open_chunk(GAMEMTLS_CHUNK_MTLS);
@@ -223,15 +234,7 @@ void CGameMtlLibrary::Load()
         }
         OBJ->close();
     }
-    const auto mtlCount = materials.size();
-    material_pairs_rt.resize(mtlCount * mtlCount, nullptr);
-    for (const auto& mtlPair : material_pairs)
-    {
-        const int idx0 = GetMaterialIdx(mtlPair->mtl0) * mtlCount + GetMaterialIdx(mtlPair->mtl1);
-        const int idx1 = GetMaterialIdx(mtlPair->mtl1) * mtlCount + GetMaterialIdx(mtlPair->mtl0);
-        material_pairs_rt[idx0] = mtlPair;
-        material_pairs_rt[idx1] = mtlPair;
-    }
+    IndexPairs();
     FS.r_close(F);
     AppendRuntimeMaterials();
 }

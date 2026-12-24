@@ -226,6 +226,8 @@ private:
 
     // Materials the game makes itself after the library (GameMtlLib_Engine.cpp): the frozen water.
     void AppendRuntimeMaterials();
+    // Finds the pair of two materials by their places in the library; a pair of a material it lacks is no pair.
+    void IndexPairs();
 
 public:
     CGameMtlLibrary();

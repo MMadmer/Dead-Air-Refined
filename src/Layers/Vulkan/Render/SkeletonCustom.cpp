@@ -275,8 +275,7 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
     R_ASSERT(data->find_chunk(OGF_S_BONE_NAMES));
 
     m_visible_bones.clear();
-    int dwCount = data->r_u32();
-    for (; dwCount; dwCount--)
+    for (size_t left = data->fits(data->r_u32(), 2 * sizeof(char) + sizeof(Fobb)); left; --left)
     {
         string256 buf;
 
