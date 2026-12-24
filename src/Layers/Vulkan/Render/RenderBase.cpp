@@ -13,7 +13,6 @@
 #include "Layers/Vulkan/Deferred/da_low_latency.h"
 #include "Layers/Vulkan/Deferred/da_streamline.h"
 #include "Layers/Vulkan/Deferred/da_framegen.h"
-#include "Layers/Vulkan/Deferred/da_offload.h"
 #include "da_item_pictures.h"
 #include "da_menu_frame.h"
 
@@ -324,8 +323,7 @@ void CRenderBase::OnFrameMarker(FrameMarker marker)
 // Once per frame, after the frame's work and before the engine's limiter.
 bool CRenderBase::OwnFrameLimit(u32 /*fpsLimit*/)
 {
-    FrameTimes times;
-    da_offload_frame_done(da_frame_pace_done(times) ? &times : nullptr);
+    da_frame_pace_done();
     return false;
 }
 

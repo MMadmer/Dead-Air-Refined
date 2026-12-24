@@ -4,10 +4,7 @@
 #endif
 #include	"common.h"
 #include	"skin.h"
-
-#if defined(USE_PARALLAX) || defined(USE_STEEPPARALLAX)
-	uniform float3x4	    m_invW;
-#endif 	//	defined(USE_PARALLAX) || defined(USE_STEEPPARALLAX)
+#include	"da_draw_record.h"
 
 // P_prev: the vertex skinned with the previous frame's bones (skin.h), for the motion vector; bind: as the model stores it.
 v2p_bumped _main( v_model I, float4 P_prev, float3 bind )
@@ -19,7 +16,7 @@ v2p_bumped _main( v_model I, float4 P_prev, float3 bind )
 	O.hpos 		= mul( m_WVP, w_pos	);
 	O.hpos_cur	= mul( m_WVP_nojit, w_pos );
 	O.hpos_prev	= mul( m_WVP_prev, P_prev );
-	O.bind		= bind;
+	O.bind		= float4( bind, L_material.z );
 	float2 	tc 	= I.tc;
 	float3	Pe	= mul( m_WV, w_pos );
 	O.tcdh 		= float4( tc.xyyy );
@@ -72,12 +69,17 @@ v2p_bumped _main( v_model I, float4 P_prev, float3 bind )
 
 /////////////////////////////////////////////////////////////////////////
 #ifdef 	SKIN_NONE
-v2p_bumped	main(v_model v) 		{ return _main(v, v.P, v.P.xyz); 	}
+v2p_bumped	main(v_model v, DA_DRAW_INPUT)
+{
+	da_draw_begin( DA_DRAW );
+	return _main(v, v.P, v.P.xyz);
+}
 #endif
 
 #ifdef 	SKIN_0
-v2p_bumped	main(v_model_skinned_0 v, float3 prev : POSITION1, float3 bind : POSITION2)
+v2p_bumped	main(v_model_skinned_0 v, float3 prev : POSITION1, float3 bind : POSITION2, DA_DRAW_INPUT)
 {
+	da_draw_begin( DA_DRAW );
 	return _main(skinning_0(v), float4(prev, 1.f), bind);
 }
 #endif

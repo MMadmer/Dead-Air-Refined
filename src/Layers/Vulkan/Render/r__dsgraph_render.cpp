@@ -15,21 +15,14 @@
 #include "LightTrack.h"
 #include "FSkinned.h"
 #include "dxUIRender.h"
-#include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 
 extern float psHUD_FOV;
 
 namespace xray::render
 {
 using namespace R_dsgraph;
-
-// Batching does not just draw differently - it SORTS the draw list and REMOVES whatever
-// it drew in batches. Any change that alters the draw list composition must carry a kill
-// switch: without one, "an object vanished at a certain angle" has to be debugged by
-// reasoning instead of by flipping a single value. Outside the anonymous namespace: the
-// console handle links against it.
-int ps_r__tree_batch = 1;
 
 extern float r_ssaHZBvsTEX;
 extern float r_ssaGLOD_start, r_ssaGLOD_end;
@@ -55,7 +48,7 @@ constexpr u32 TreeInstanceBatchCapacity = 64;
 struct TreeBatchItem
 {
     FTreeVisual* visual{};
-    FTreeVisualInstancedDraw draw{};
+    VisualDraw draw{};
     float lod{};
     u32 lod_bucket{};
     size_t original_order{};
@@ -160,9 +153,6 @@ bool get_tree_instance_constants(CBackend& cmd_list, R_constant*& instance_data,
 
 bool render_tree_batches(CBackend& cmd_list, mapNormalItems& items, bool fade)
 {
-    if (!ps_r__tree_batch)
-        return false;
-
     R_constant* instance_data{};
     R_constant* instance_control{};
     if (!get_tree_instance_constants(cmd_list, instance_data, instance_control))
@@ -184,7 +174,7 @@ bool render_tree_batches(CBackend& cmd_list, mapNormalItems& items, bool fade)
             continue;
 
         const float lod = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
-        FTreeVisualInstancedDraw draw;
+        VisualDraw draw;
         if (!tree->GetInstancedDraw(lod, draw))
             continue;
 
@@ -393,7 +383,7 @@ bool pass_binds_anywhere(const SPass* pass)
 
 xr_vector<mapMatrix_T::value_type*> g_matrix_passes[SHADER_PASSES_MAX];
 
-void draw_matrix_item(CBackend& cmd, const _MatrixItem& item, bool fade, bool mirror)
+void draw_matrix_item(CBackend& cmd, const _MatrixItem& item, bool fade, bool mirror, bool use_fast_geo)
 {
     cmd.set_xform_world(item.Matrix);
     RImplementation.apply_object(cmd, item.pObject);
@@ -405,9 +395,32 @@ void draw_matrix_item(CBackend& cmd, const _MatrixItem& item, bool fade, bool mi
     const float cover = fade ? fade_cover(item.pVisual) : 1.f;
     if (cover < 1.f)
         cmd.LOD.set_fade(cover);
-    item.pVisual->Render(cmd, LOD, false);
+    item.pVisual->Render(cmd, LOD, use_fast_geo);
+    // What draws from the dynamic vertex stream does not wait: the next lock of the stream may start it over.
+    if (!matrix_item_deferrable(item))
+        cmd.draws.flush();
     if (cover < 1.f)
         cmd.LOD.set_fade(1.f);
+}
+
+// The items of a pass the filter takes, near first; the pass is set when there is one.
+template <typename Filter>
+void render_matrix_items(CBackend& cmd, const mapMatrix_T::value_type& pass, bool fade, bool mirror, bool use_fast_geo,
+    const Filter& takes)
+{
+    const HeldDraws held(cmd.draws);
+    bool bound = false;
+    for (const _MatrixItem& item : pass.second)
+    {
+        if (!takes(item))
+            continue;
+        if (!bound)
+        {
+            cmd.set_Pass(pass.first);
+            bound = true;
+        }
+        draw_matrix_item(cmd, item, fade, mirror, use_fast_geo);
+    }
 }
 
 void record_matrix_chunk(CBackend& cmd, u32 chunk, u32 chunks, bool fade, bool mirror)
@@ -418,18 +431,9 @@ void record_matrix_chunk(CBackend& cmd, u32 chunk, u32 chunks, bool fade, bool m
         {
             if (!pass_binds_anywhere(pass->first))
                 continue;
-            bool bound = false;
-            for (const auto& item : pass->second)
-            {
-                if (!matrix_item_deferrable(item) || matrix_chunk(item.pObject, chunks) != chunk)
-                    continue;
-                if (!bound)
-                {
-                    cmd.set_Pass(pass->first);
-                    bound = true;
-                }
-                draw_matrix_item(cmd, item, fade, mirror);
-            }
+            render_matrix_items(cmd, *pass, fade, mirror, false, [&](const _MatrixItem& item) {
+                return matrix_item_deferrable(item) && matrix_chunk(item.pObject, chunks) == chunk;
+            });
         }
     }
     if (mirror)
@@ -542,18 +546,8 @@ bool R_dsgraph_structure::render_matrix_parallel(bool fade)
         for (const auto* pass : list)
         {
             const bool anywhere = pass_binds_anywhere(pass->first);
-            bool bound = false;
-            for (const auto& item : pass->second)
-            {
-                if (anywhere && matrix_item_deferrable(item))
-                    continue;
-                if (!bound)
-                {
-                    cmd_list.set_Pass(pass->first);
-                    bound = true;
-                }
-                draw_matrix_item(cmd_list, item, fade, o.mirror_winding);
-            }
+            render_matrix_items(cmd_list, *pass, fade, o.mirror_winding, false,
+                [&](const _MatrixItem& item) { return !anywhere || !matrix_item_deferrable(item); });
         }
     }
     if (o.mirror_winding)
@@ -578,6 +572,23 @@ int ps_r__mt_static = 1;
 
 namespace
 {
+// The items of a pass that is set, near first. fade: whether the view's items cross their draw distance by a dither.
+void render_static_items(CBackend& cmd, const mapNormalDirect& items, bool fade, bool use_fast_geo)
+{
+    const HeldDraws held(cmd.draws);
+    for (const _NormalItem& item : items)
+    {
+        const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
+        cmd.LOD.set_LOD(LOD);
+        const float cover = fade ? fade_cover(item.pVisual) : 1.f;
+        if (cover < 1.f)
+            cmd.LOD.set_fade(cover);
+        item.pVisual->Render(cmd, LOD, use_fast_geo);
+        if (cover < 1.f)
+            cmd.LOD.set_fade(1.f);
+    }
+}
+
 constexpr u32 kStaticChunks = 4;
 // The lists' setup costs the game thread about 0.2 ms: fewer draws than this are not worth it.
 constexpr size_t kStaticChunkMinWeight = 256;
@@ -615,7 +626,7 @@ void R_dsgraph_structure::render_static_parallel(bool fade)
         sort_pass_items(list);
         for (auto* pass : list)
         {
-            // Trees batch, wind and go through ExecuteIndirect on the immediate context.
+            // Trees batch and take their wind on the immediate context.
             const bool plain = pass_binds_anywhere(pass->first) &&
                 std::all_of(pass->second.begin(), pass->second.end(), [](const _NormalItem& item) {
                     return item.pVisual->Type == MT_NORMAL || item.pVisual->Type == MT_PROGRESSIVE;
@@ -698,17 +709,7 @@ void R_dsgraph_structure::render_static_parallel(bool fade)
                     cmd.set_Pass(run.pass);
                     cmd.apply_lmaterial();
                     da_clusters_draw_pass(*this, cmd, run.pass, run.pass_index);
-                    for (const auto& item : *run.items)
-                    {
-                        const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
-                        cmd.LOD.set_LOD(LOD);
-                        const float cover = fade ? fade_cover(item.pVisual) : 1.f;
-                        if (cover < 1.f)
-                            cmd.LOD.set_fade(cover);
-                        item.pVisual->Render(cmd, LOD, false);
-                        if (cover < 1.f)
-                            cmd.LOD.set_fade(1.f);
-                    }
+                    render_static_items(cmd, *run.items, fade, false);
                 }
             }
             SSManager.UseSceneBias(cmd.context_id, false);
@@ -782,9 +783,6 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                     if (item.pVisual->Type == MT_TREE_ST || item.pVisual->Type == MT_TREE_PM)
                     {
                         auto* tree = static_cast<FTreeVisual*>(item.pVisual);
-                        // The GPU-driven trees integrate their roots at the frame's start.
-                        if (da_gpu_trees_draws(tree))
-                            continue;
                         if (tree->NeedsWindUpdate())
                             windVisuals.push_back(tree);
                     }
@@ -813,47 +811,23 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                 // slot; the swaying trees stay for the live map's call.
                 if (o.smap_draw == 1)
                 {
-                    size_t kept = 0;
-                    for (const auto& item : items)
-                    {
-                        if (item.pVisual->Type == MT_TREE_ST || item.pVisual->Type == MT_TREE_PM)
-                        {
-                            items[kept++] = item;
-                            continue;
-                        }
-                        const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
-                        cmd_list.LOD.set_LOD(LOD);
-                        item.pVisual->Render(cmd_list, LOD, o.phase == CRender::PHASE_SMAP);
-                    }
-                    items.resize(kept);
+                    static thread_local mapNormalDirect trees;
+                    trees.clear();
+                    std::erase_if(items, [](const _NormalItem& item) {
+                        const bool tree = item.pVisual->Type == MT_TREE_ST || item.pVisual->Type == MT_TREE_PM;
+                        if (tree)
+                            trees.push_back(item);
+                        return tree;
+                    });
+                    render_static_items(cmd_list, items, false, o.phase == CRender::PHASE_SMAP);
+                    items.assign(trees.begin(), trees.end());
                     continue;
                 }
 
-                // The registered trees of this pass through ExecuteIndirect; the rest as before.
-                if (da_gpu_trees_draw_pass(cmd_list, it->first, items, o.phase))
-                {
-                    if (items.empty())
-                        continue;
-                    cmd_list.set_Pass(it->first);
-                    cmd_list.apply_lmaterial();
-                }
                 if (render_tree_batches(cmd_list, items, fade) && items.empty())
                     continue;
-                for (const auto& item : items)
-                {
-                    const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
-                    cmd_list.LOD.set_LOD(LOD);
-                    const float cover = fade ? fade_cover(item.pVisual) : 1.f;
-                    if (cover < 1.f)
-                        cmd_list.LOD.set_fade(cover);
-                    // --#SM+#-- Обновляем шейдерные данные модели [update shader values for this model]
-
-                    item.pVisual->Render(cmd_list, LOD, o.phase == CRender::PHASE_SMAP);
-                    if (cover < 1.f)
-                        cmd_list.LOD.set_fade(1.f);
-                }
+                render_static_items(cmd_list, items, fade, o.phase == CRender::PHASE_SMAP);
                 items.clear();
-
             }
             nrmPasses.clear();
             if (o.smap_draw == 1)
@@ -897,31 +871,10 @@ void R_dsgraph_structure::render_graph(u32 _priority)
             sort_pass_items(matPasses);
             for (const auto& it : matPasses)
             {
-                cmd_list.set_Pass(it->first);
-
-                mapMatrixItems& items = it->second;
-                items.ssa = 0;
-
-                for (auto& item : items)
-                {
-                    cmd_list.set_xform_world(item.Matrix);
-                    RImplementation.apply_object(cmd_list, item.pObject);
-                    cmd_list.apply_lmaterial();
-                    if (o.mirror_winding)
-                        cmd_list.set_WindingFlip(draws_mirrored(item.pVisual, item.Matrix));
-
-                    const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
-                    cmd_list.LOD.set_LOD(LOD);
-                    const float cover = fade ? fade_cover(item.pVisual) : 1.f;
-                    if (cover < 1.f)
-                        cmd_list.LOD.set_fade(cover);
-                    // --#SM+#-- Обновляем шейдерные данные модели [update shader values for this model]
-
-                    item.pVisual->Render(cmd_list, LOD, o.phase == CRender::PHASE_SMAP);
-                    if (cover < 1.f)
-                        cmd_list.LOD.set_fade(1.f);
-                }
-                items.clear();
+                it->second.ssa = 0;
+                render_matrix_items(cmd_list, *it, fade, o.mirror_winding, o.phase == CRender::PHASE_SMAP,
+                    [](const _MatrixItem&) { return true; });
+                it->second.clear();
             }
             matPasses.clear();
             map.clear();
@@ -933,14 +886,6 @@ void R_dsgraph_structure::render_graph(u32 _priority)
     }
     if (timed)
         GpuTimers.End(CGpuTimers::SceneDynamic);
-
-    // The GPU-driven trees of this view after every CPU-drawn object of priority 0: the depth already
-    // holds the occluders when the crowns rasterise (and when the main view's Hi-Z is built).
-    if (_priority == 0 && gd_view)
-    {
-        CGpuTimerScope gpu_gd_trees(CGpuTimers::SceneGdTrees, timed);
-        da_gpu_trees_view_render(*this);
-    }
 
     RImplementation.BasicStats.Primitives.End(); // XXX: Refactor a bit later
 }
