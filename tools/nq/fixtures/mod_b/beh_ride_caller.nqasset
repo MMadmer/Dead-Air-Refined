@@ -1,0 +1,32 @@
+-- Headless fixture: runs the behaviour of a driver. The test makes the vehicle - the ref "car" - when it needs it there.
+return {
+  nq         = 1,
+  id         = "beh_ride_caller",
+  title      = "QA ride caller",
+  activation = "manual",
+  vars       = {
+    aborted  = false,
+  },
+  nodes = {
+    {
+      id   = "start",
+      kind = "trigger.start",
+      out  = { next = "run" },
+    },
+    {
+      id     = "run",
+      kind   = "behaviour.run",
+      params = {
+        asset = "beh_ride",
+        ref   = "ride",
+        roles = { driver = { story = "esc_2_12_stalker_wolf" } },
+      },
+      out    = { aborted = "mark_aborted" },
+    },
+    {
+      id       = "mark_aborted",
+      kind     = "flow.step",
+      on_enter = { { kind = "var.set", params = { name = "aborted", value = true } } },
+    },
+  },
+}

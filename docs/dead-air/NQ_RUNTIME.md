@@ -1353,6 +1353,24 @@ As a last line of defence `heal_applied` runs with the tick: an NPC whose
 `ini_filename` is no longer the instance's - a smart terrain handed it a job, a
 script reset its logic - is given its step again.
 
+### 15.6 Vehicles
+
+The steps of a driver hand their logic to the scheme `vehicle` (MODDING.md, "The scheme of a driver"), which walks to a seat,
+gets in and drives with the functions of the engine:
+
+| Kind | Section it writes | Leaves by |
+|---|---|---|
+| `npc.board` (`vehicle: object_ref`, `seat = any\|driver\|gunner\|passenger`, `move = walk\|run`) | `vehicle_id`, `seat` | `done`: everybody of the role sits; `failed`: the scheme's signal `no_vehicle` |
+| `npc.drive` (`place: destination`, `speed` in km/h, `crew`, `arrive: bool = true`) | `path_drive` of a drawn path; for any other destination `path_goal` of a runtime path (15.4) | `done`: the way has ended, or the destination is gone; `failed`: `no_vehicle` or `no_way` |
+| `npc.convoy` (`target: role_or_actor`, `gap`, `speed`) | `follow` or `follow_id` | at once, like `npc.follow` |
+
+- `npc.drive` and `npc.convoy` name no vehicle: it is the one the role sits in, so `npc.board` comes first. A role of
+  several people may ride together: who is driven arrives with who drives.
+- A vehicle that is not in the world yet leaves `npc.board` waiting; one whose ref resolves is found by its id from then on.
+- There is no step to get out. The next step that says something else - `npc.goto`, `npc.hold`, `npc.anim`, the end of the
+  graph - stops the vehicle and gets the role out of it, because its logic is of another scheme now.
+- The condition `npc_in_vehicle` (`vehicle` optional) is true while every living member of the role sits in one.
+
 ## 16. The mode's world and standing orders
 
 ### 16.1 The world kinds

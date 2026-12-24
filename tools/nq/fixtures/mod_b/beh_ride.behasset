@@ -1,0 +1,53 @@
+-- Headless fixture: a driver. He gets into a vehicle the CALLER makes, drives it to a place and then after the player;
+-- a step that fails says so by a pin of its own.
+return {
+  beh   = 1,
+  id    = "beh_ride",
+  title = "QA ride",
+  roles = {
+    driver = { title = "Driver" },
+  },
+  nodes = {
+    {
+      id   = "start",
+      kind = "trigger.start",
+      out  = { next = "board" },
+    },
+    {
+      id     = "board",
+      kind   = "npc.board",
+      params = { who = "driver", vehicle = { ref = "car" }, seat = "driver", move = "run" },
+      out    = { done = "drive", failed = "gave_up" },
+    },
+    {
+      id     = "drive",
+      kind   = "npc.drive",
+      params = { who = "driver", place = { path = "qa_post" }, speed = 40, crew = 1 },
+      out    = { done = "convoy", failed = "gave_up" },
+    },
+    {
+      id       = "convoy",
+      kind     = "flow.step",
+      on_enter = {
+        { kind = "npc.convoy", params = { who = "driver", target = { actor = true }, gap = 15 } },
+      },
+      out      = { next = "linger" },
+    },
+    {
+      id     = "linger",
+      kind   = "wait.timer",
+      params = { duration = { game_hours = 24 } },
+      out    = { done = "finish" },
+    },
+    {
+      id     = "finish",
+      kind   = "flow.end",
+      params = { status = "completed" },
+    },
+    {
+      id     = "gave_up",
+      kind   = "flow.end",
+      params = { status = "failed" },
+    },
+  },
+}

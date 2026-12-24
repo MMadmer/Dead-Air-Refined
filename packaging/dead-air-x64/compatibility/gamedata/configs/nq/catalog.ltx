@@ -24,7 +24,7 @@
 ; register implementations from scripts\register.script.
 
 [nq.catalog]
-version = 23
+version = 24
 api     = 1
 format  = 2       ; the newest nq / beh format version the game reads
 
@@ -1401,6 +1401,62 @@ summary = who, target
 impl   = core
 since  = 15
 
+[nq.npc.board]
+group  = npc
+docs   = behaviour
+title  = Get into vehicle
+desc   = The role walks to a vehicle and takes a seat in it: the driver's, the gunner's, a passenger's or the first one free. It stays there until another step tells it to do something on foot. A vehicle not in the world yet parks the step.
+use    = extra
+params = who, vehicle, seat, move
+who    = role, required
+vehicle = object_ref, required
+seat   = enum, enum=any|driver|gunner|passenger, default=any
+move   = enum, enum=walk|run, default=walk
+pins   = done, failed
+wait   = true
+once   = false
+summary = who, vehicle
+pin.done = When everybody of the role sits
+pin.failed = When there is no free seat or no way to one
+impl   = core
+since  = 24
+
+[nq.npc.drive]
+group  = npc
+docs   = behaviour
+title  = Drive to
+desc   = The role drives the vehicle it sits in: along a way path, or to a ref, an object, a role or a place. It goes round what stands in the way and slows down for bends, people and the dark. speed is the most it drives, in km/h; 0 is as fast as the vehicle goes. crew is how many must sit in the vehicle before it sets off.
+use    = extra
+params = who, place, speed, crew, arrive
+who    = role, required
+place  = destination, required
+speed  = float, default=0, min=0, max=200
+crew   = int, default=0, min=0, max=32
+arrive = bool, default=true
+pins   = done, failed
+wait   = true
+once   = false
+summary = who, place
+pin.done = When the vehicle is there
+pin.failed = When the role sits in no vehicle, or the vehicle cannot go on
+impl   = core
+since  = 24
+
+[nq.npc.convoy]
+group  = npc
+docs   = behaviour
+title  = Drive after
+desc   = The role drives the vehicle it sits in after another vehicle, a role or the player, in the same tracks, and stands when the other one does. gap is how many metres behind it keeps.
+use    = extra
+params = who, target, gap, speed
+who    = role, required
+target = role_or_actor, required
+gap    = float, default=12, min=3, max=200
+speed  = float, default=0, min=0, max=200
+summary = who, target
+impl   = core
+since  = 24
+
 [nq.npc.attack]
 group  = npc
 docs   = behaviour
@@ -1467,6 +1523,19 @@ who    = role, required
 summary = who
 impl   = core
 since  = 15
+
+[nq.npc_in_vehicle]
+group  = conditions
+docs   = behaviour
+title  = Role is in a vehicle
+desc   = True while every living member of the role sits in a vehicle - in the named one, if there is one.
+use    = cond
+params = who, vehicle
+who    = role, required
+vehicle = object_ref
+summary = who, vehicle
+impl   = core
+since  = 24
 
 [nq.role_alive]
 group  = conditions
