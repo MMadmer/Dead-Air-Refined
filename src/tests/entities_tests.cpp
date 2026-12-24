@@ -316,6 +316,8 @@ void start()
         g_object_factory = xr_new<CObjectFactory>();
         for (const CObjectItemAbstract* item : Factory::items())
             text += std::format("[qa_{0}]:entity\nclass = {0}\n", class_name(*item));
+        text += "[qa_of_a_file]:entity\nclass = SPACE_RS\ncustom_data = qa\\of_an_entity.ltx\n"
+                "[qa_of_no_file]:entity\nclass = SPACE_RS\ncustom_data = qa\\nowhere.ltx\n";
         tests::set_settings(text);
         // (Its start sorts the classes of the factory anew.)
         ai();
@@ -368,6 +370,24 @@ TEST(entities, a_class_that_is_not_registered_makes_nothing)
         CHECK(factory.script_clsid(clsid) == -1, "%s", id);
         CHECK(!factory.client_object(clsid) && !factory.server_object(clsid, "qa_none", true), "%s", id);
     }
+}
+
+TEST(entities, custom_data_of_a_file)
+{
+    start();
+    constexpr std::string_view text = "[logic]\nactive = nil\n";
+    IWriter* file = FS.w_open("$game_config$", "qa\\of_an_entity.ltx");
+    file->w(text.data(), text.size());
+    FS.w_close(file);
+
+    CSE_Abstract* entity = F_entity_Create("qa_of_a_file");
+    CHECK(!xr_strcmp(entity->m_ini_string, text.data()));
+    CHECK(entity->spawn_ini().line_exist("logic", "active"));
+    F_entity_Destroy(entity);
+
+    entity = F_entity_Create("qa_of_no_file");
+    CHECK(!entity->m_ini_string.size());
+    F_entity_Destroy(entity);
 }
 
 TEST(entities, a_packet_read_is_written_the_same)
