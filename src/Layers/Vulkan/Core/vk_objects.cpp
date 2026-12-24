@@ -21,8 +21,6 @@ VkDeviceSize AlignUp(VkDeviceSize value, VkDeviceSize alignment)
 template <class F>
 void DeferAction(Device* device, F&& action)
 {
-    // Resource storage and views: what a descriptor set names.
-    device->DescriptorTargetGone();
     device->releaser.Defer(std::function<void()>(std::forward<F>(action)));
 }
 
@@ -214,7 +212,6 @@ void ReleaseResourceStorage(Device* device, Resource& r)
     const VkBuffer linear = r.linear;
     const Allocation memory = r.memory;
     const Allocation linearMemory = r.linearMemory;
-    const bool ownsImage = image != VK_NULL_HANDLE;
     if (r.counted)
         device->Uncounted(r);
     const VkImageView rateView = r.rateView;
@@ -225,19 +222,14 @@ void ReleaseResourceStorage(Device* device, Resource& r)
     r.linear = VK_NULL_HANDLE;
     r.memory = {};
     r.linearMemory = {};
-    if (!ownsImage && !buffer && !linear && !memory.Valid() && !linearMemory.Valid() && !rateView && !nativeView)
+    if (!image && !buffer && !linear && !memory.Valid() && !linearMemory.Valid() && !rateView && !nativeView)
         return;
-    DeferAction(device, [device, image, buffer, linear, memory, linearMemory, ownsImage, rateView, nativeView] {
-        if (rateView)
-            g_vk.vkDestroyImageView(device->vk, rateView, nullptr);
-        if (nativeView)
-            g_vk.vkDestroyImageView(device->vk, nativeView, nullptr);
-        if (ownsImage)
-            g_vk.vkDestroyImage(device->vk, image, nullptr);
-        if (buffer)
-            g_vk.vkDestroyBuffer(device->vk, buffer, nullptr);
-        if (linear)
-            g_vk.vkDestroyBuffer(device->vk, linear, nullptr);
+    DeferAction(device, [device, image, buffer, linear, memory, linearMemory, rateView, nativeView] {
+        device->DestroyLate(rateView);
+        device->DestroyLate(nativeView);
+        device->DestroyLate(image);
+        device->DestroyLate(buffer);
+        device->DestroyLate(linear);
         device->memory.Free(memory);
         device->memory.Free(linearMemory);
     });
@@ -985,11 +977,9 @@ void View::ReleaseViews(Device* device)
     {
         DeferAction(device, [device, views = std::move(views), texel, counterBuffer, counterAlloc] {
             for (VkImageView v : views)
-                g_vk.vkDestroyImageView(device->vk, v, nullptr);
-            if (texel)
-                g_vk.vkDestroyBufferView(device->vk, texel, nullptr);
-            if (counterBuffer)
-                g_vk.vkDestroyBuffer(device->vk, counterBuffer, nullptr);
+                device->DestroyLate(v);
+            device->DestroyLate(texel);
+            device->DestroyLate(counterBuffer);
             device->memory.Free(counterAlloc);
         });
     }

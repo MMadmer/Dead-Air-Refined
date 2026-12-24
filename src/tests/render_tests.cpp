@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
+#include "Layers/Vulkan/Core/descriptor_sets.h"
 #include "Layers/Vulkan/Core/memory_ranges.h"
 #include "Layers/Vulkan/Render/BoneSet.h"
 #include "Layers/Vulkan/Render/DrawRecord.h"
@@ -455,6 +456,90 @@ TEST(render, ranges_of_device_memory_never_lie_over_each_other)
         ranges.Remove(range);
     MemoryRanges::Place none;
     CHECK(!ranges.Take(1, 1, none), "nothing is left of blocks that went");
+}
+
+TEST(render, a_set_found_by_its_contents_names_the_living)
+{
+    // The driver gives the handle that went last to the next object, and every object has a serial of its own.
+    constexpr u32 kObjects = 64, kItems = 3, kLayouts = 2;
+    xr_vector<u64> handles; // free ones
+    for (u64 handle = 4 * kObjects; handle; --handle)
+        handles.push_back(handle);
+    xr_map<u64, u32> serials; // of the objects behind the handles
+    u32 serial = 0;
+    struct Dead
+    {
+        u64 handle;
+        u64 frame;
+    };
+    xr_deque<Dead> dead;
+    xr_vector<u64> objects;
+    const auto make = [&] {
+        const u64 handle = handles.back();
+        handles.pop_back();
+        serials[handle] = ++serial;
+        return handle;
+    };
+    for (u32 i = 0; i < kObjects; ++i)
+        objects.push_back(make());
+
+    struct Written
+    {
+        u32 serials[kItems];
+        u32 layout;
+        u64 bound;
+    };
+    xr_vector<Written> sets;
+    gvk::impl::SetCache<u32, u32, u64> cache; // sets and layouts from 1
+    u32 seed = 777;
+    const auto next = [&seed](u32 below) { return (seed = seed * 1664525u + 1013904223u) / 65536u % below; };
+    u32 found = 0;
+    for (u64 frame = 1; frame <= 2000; ++frame)
+    {
+        while (!dead.empty() && dead.front().frame + gvk::impl::kHandleFrames <= frame)
+        {
+            handles.push_back(dead.front().handle);
+            dead.pop_front();
+        }
+        if (dead.size() < 2 * kObjects)
+        {
+            u64& object = objects[next(kObjects)];
+            dead.push_back({object, frame});
+            object = make();
+        }
+        for (u32 draw = 0; draw < 40; ++draw)
+        {
+            // Mostly the same few bindings, as a level's draws are.
+            const u32 base = next(4) ? next(8) : next(kObjects - kItems);
+            const u64 items[kItems] = {objects[base], objects[base + 1], objects[base + 2]};
+            const u32 layout = 1 + base % kLayouts;
+            const u64 key = (items[0] * 31 + items[1]) * 31 + items[2] % 7 + layout; // it collides now and then
+            bool write = false;
+            u32 set = cache.Find(key, layout, items, kItems, frame, write);
+            if (!set)
+            {
+                sets.push_back({{}, layout, 0});
+                set = u32(sets.size());
+                cache.Add(set, key, layout, items, kItems, frame);
+                write = true;
+            }
+            Written& w = sets[set - 1];
+            CHECK(w.layout == layout, "frame %llu: a set of another layout", frame);
+            if (write)
+            {
+                CHECK(!w.bound || w.bound + gvk::impl::kSetIdleFrames < frame, "frame %llu: a set is written that frame %llu bound", frame, w.bound);
+                for (u32 i = 0; i < kItems; ++i)
+                    w.serials[i] = serials[items[i]];
+            }
+            else
+                ++found;
+            for (u32 i = 0; i < kItems; ++i)
+                CHECK(w.serials[i] == serials[items[i]], "frame %llu: a set names a dead object", frame);
+            w.bound = frame;
+        }
+    }
+    CHECK(found > 2000 * 20, "%u of the draws found their set written", found);
+    CHECK(sets.size() < 2000 && sets.size() == cache.Size(), "%u sets", u32(sets.size()));
 }
 
 TEST(render, a_lamps_place_on_the_screen_holds_all_it_lights)

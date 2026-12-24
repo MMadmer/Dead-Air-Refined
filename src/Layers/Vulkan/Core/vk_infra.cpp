@@ -1350,9 +1350,7 @@ void DestroyPage(Device* device, UploadPage* page)
 {
     if (!page)
         return;
-    device->DescriptorTargetGone();
-    if (page->buffer)
-        g_vk.vkDestroyBuffer(device->vk, page->buffer, nullptr);
+    device->DestroyLate(page->buffer);
     device->memory.Free(page->memory);
     delete page;
 }
@@ -1510,12 +1508,11 @@ UploadAlloc UploadAllocator::Allocate(VkDeviceSize size, VkDeviceSize alignment,
 DynamicHeap::~DynamicHeap()
 {
     Device* device = m_device;
-    device->DescriptorTargetGone();
     for (Block& block : m_blocks)
     {
         const Block copy = block;
         device->releaser.Defer([device, copy] {
-            g_vk.vkDestroyBuffer(device->vk, copy.buffer, nullptr);
+            device->DestroyLate(copy.buffer);
             device->memory.Free(copy.memory);
         });
     }
@@ -1561,8 +1558,7 @@ void DynamicHeap::DropBlock(VkBuffer buffer)
         if (m_blocks[i].buffer != buffer)
             continue;
         // Only reclaimed (GPU-idle) blocks get here.
-        m_device->DescriptorTargetGone();
-        g_vk.vkDestroyBuffer(m_device->vk, m_blocks[i].buffer, nullptr);
+        m_device->DestroyLate(m_blocks[i].buffer);
         m_device->memory.Free(m_blocks[i].memory);
         m_bytes -= m_blocks[i].size;
         m_blocks.erase(m_blocks.begin() + i);
@@ -1719,12 +1715,11 @@ bool DynamicHeap::Orphan()
     // The memory goes after the GPU: only buffers of the dead context still name its blocks, and nothing
     // draws with them any more. The object itself stays until their versions are retired.
     Device* device = m_device;
-    device->DescriptorTargetGone();
     for (Block& block : m_blocks)
     {
         const Block copy = block;
         device->releaser.Defer([device, copy] {
-            g_vk.vkDestroyBuffer(device->vk, copy.buffer, nullptr);
+            device->DestroyLate(copy.buffer);
             device->memory.Free(copy.memory);
         });
     }
@@ -2390,62 +2385,12 @@ const PipelineLayout* LayoutCache::Compute(const SetLayout* set, bool bindless, 
     return layout;
 }
 
-void DescriptorAllocator::Init(Device* device)
-{
-    m_device = device;
-}
-
 void DescriptorAllocator::Shutdown()
 {
-    if (!m_device)
-        return;
-    for (Slot& slot : m_slots)
-    {
-        for (VkDescriptorPool pool : slot.pools)
-        {
-            Device* device = m_device;
-            device->releaser.Defer([device, pool] { g_vk.vkDestroyDescriptorPool(device->vk, pool, nullptr); });
-        }
-        slot.pools.clear();
-    }
-    RetirePersistent();
-    for (const RetiredPool& r : m_retired)
-    {
-        Device* device = m_device;
-        const VkDescriptorPool pool = r.pool;
-        device->releaser.Defer([device, pool] { g_vk.vkDestroyDescriptorPool(device->vk, pool, nullptr); });
-    }
-    m_retired.clear();
+    for (const VkDescriptorPool pool : m_pools)
+        m_device->releaser.Defer([device = m_device, pool] { g_vk.vkDestroyDescriptorPool(device->vk, pool, nullptr); });
+    m_pools.clear();
     m_device = nullptr;
-}
-
-void DescriptorAllocator::RetirePersistent()
-{
-    if (!m_device)
-        return;
-    // Recorded frames may still bind their sets: the pools wait until those completed.
-    const u64 frame = m_device->RecordFrame();
-    for (VkDescriptorPool pool : m_persistent.pools)
-    {
-        try
-        {
-            m_retired.push_back({pool, frame});
-        }
-        catch (...)
-        {
-            Device* device = m_device;
-            device->releaser.Defer([device, pool] { g_vk.vkDestroyDescriptorPool(device->vk, pool, nullptr); });
-        }
-    }
-    m_persistent.pools.clear();
-    m_persistent.current = 0;
-}
-
-VkDescriptorSet DescriptorAllocator::AllocatePersistent(const SetLayout* layout)
-{
-    if (!m_device || !layout)
-        return VK_NULL_HANDLE;
-    return AllocateFrom(m_persistent, layout, true);
 }
 
 VkDescriptorPool DescriptorAllocator::NewPool()
@@ -2478,66 +2423,71 @@ VkDescriptorPool DescriptorAllocator::NewPool()
     return pool;
 }
 
-VkDescriptorSet DescriptorAllocator::Allocate(const SetLayout* layout, u64 frame)
+VkDescriptorSet DescriptorAllocator::Allocate(const SetLayout* layout)
 {
     if (!m_device || !layout)
         return VK_NULL_HANDLE;
-    Slot& slot = m_slots[frame % (kFramesInFlight + 1)];
-    if (slot.frame != frame)
-    {
-        // This slot last served frame - (kFramesInFlight + 1), which EndFrame made sure completed.
-        for (VkDescriptorPool pool : slot.pools)
-            g_vk.vkResetDescriptorPool(m_device->vk, pool, 0);
-        slot.current = 0;
-        slot.frame = frame;
-    }
-    return AllocateFrom(slot, layout);
-}
-
-VkDescriptorSet DescriptorAllocator::AllocateFrom(Slot& slot, const SetLayout* layout, bool reuse)
-{
     VkDescriptorSetAllocateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
     info.descriptorSetCount = 1;
     info.pSetLayouts = &layout->layout;
-    for (;;)
+    for (bool fresh = false;; fresh = true)
     {
-        if (slot.current >= slot.pools.size())
+        if (fresh || m_pools.empty())
         {
-            // EndFrame(F) waits for F - kFramesInFlight: a pool retired in frame R is idle from R + N + 1.
-            VkDescriptorPool pool = VK_NULL_HANDLE;
-            const u64 frame = m_device->RecordFrame();
-            if (reuse && !m_retired.empty() && m_retired.front().frame + kFramesInFlight + 1 <= frame)
-            {
-                pool = m_retired.front().pool;
-                m_retired.erase(m_retired.begin());
-                g_vk.vkResetDescriptorPool(m_device->vk, pool, 0);
-            }
-            else
-                pool = NewPool();
+            const VkDescriptorPool pool = NewPool();
             if (!pool)
                 return VK_NULL_HANDLE;
-            try
-            {
-                slot.pools.push_back(pool);
-            }
-            catch (...)
-            {
-                g_vk.vkDestroyDescriptorPool(m_device->vk, pool, nullptr);
-                return VK_NULL_HANDLE;
-            }
+            m_pools.push_back(pool);
+            fresh = true;
         }
-        info.descriptorPool = slot.pools[slot.current];
+        info.descriptorPool = m_pools.back();
         VkDescriptorSet set = VK_NULL_HANDLE;
         const VkResult result = g_vk.vkAllocateDescriptorSets(m_device->vk, &info, &set);
         if (result == VK_SUCCESS)
             return set;
-        if (result != VK_ERROR_OUT_OF_POOL_MEMORY && result != VK_ERROR_FRAGMENTED_POOL)
+        if (fresh || (result != VK_ERROR_OUT_OF_POOL_MEMORY && result != VK_ERROR_FRAGMENTED_POOL))
         {
             static constexpr char kFormat[] = "! vkAllocateDescriptorSets failed: %s";
             LogOnce(kFormat, kFormat, ResultText(result));
             return VK_NULL_HANDLE;
         }
-        ++slot.current;
+    }
+}
+
+void LateHandles::Put(Kind kind, u64 handle, u64 frame)
+{
+    if (!handle)
+        return;
+    const std::lock_guard lock(m_lock);
+    try
+    {
+        m_entries.push_back({handle, frame, kind});
+    }
+    catch (...)
+    {
+        // It stays with the device: destroyed now, a set could name its successor.
+    }
+}
+
+void LateHandles::Collect(VkDevice device, u64 frame, bool all)
+{
+    const std::lock_guard lock(m_lock);
+    // A level that went leaves thousands of them: a frame destroys a share.
+    size_t left = all ? m_entries.size() : (std::max)(size_t(256), m_entries.size() / 64);
+    for (; left && !m_entries.empty() && (all || m_entries.front().frame + kHandleFrames <= frame); --left, m_entries.pop_front())
+    {
+        const Entry& e = m_entries.front();
+        switch (e.kind)
+        {
+        case Kind::Image: g_vk.vkDestroyImage(device, VkImage(e.handle), nullptr); break;
+        case Kind::View: g_vk.vkDestroyImageView(device, VkImageView(e.handle), nullptr); break;
+        case Kind::Buffer: g_vk.vkDestroyBuffer(device, VkBuffer(e.handle), nullptr); break;
+        case Kind::TexelView: g_vk.vkDestroyBufferView(device, VkBufferView(e.handle), nullptr); break;
+        case Kind::Sampler: g_vk.vkDestroySampler(device, VkSampler(e.handle), nullptr); break;
+        case Kind::Accel:
+            g_vk.vkDestroyAccelerationStructureKHR(device, VkAccelerationStructureKHR(e.handle), nullptr);
+            break;
+        }
     }
 }
 

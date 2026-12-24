@@ -1220,8 +1220,7 @@ void SamplerState::Destroy()
 {
     Device* device = m_device;
     const VkSampler handle = sampler;
-    device->DescriptorTargetGone();
-    device->releaser.Defer([device, handle] { g_vk.vkDestroySampler(device->vk, handle, nullptr); });
+    device->releaser.Defer([device, handle] { device->DestroyLate(handle); });
     delete this;
 }
 
@@ -2419,6 +2418,7 @@ void Device::Shutdown()
         uploadPages.Shutdown();
         readbackPages.Shutdown();
         releaser.Collect(true);
+        lateHandles.Collect(vk, 0, true);
         memory.Shutdown();
         timeline.Shutdown(vk);
         g_vk.vkDestroyDevice(vk, nullptr);
@@ -2469,6 +2469,7 @@ void Device::EndFrame(u64 lastValue)
     init.Recycle();
     initGraphics.Recycle();
     releaser.Collect(false);
+    lateHandles.Collect(vk, next, false);
     if (stats && next % kStatsFrames == 0)
     {
         u64 s[StatCount];
@@ -2477,11 +2478,11 @@ void Device::EndFrame(u64 lastValue)
         Log("* stats per frame: %llu draws, %llu dispatches, %llu pipeline binds (%llu new per %u frames), %llu sets, "
             "%llu offset-only rebinds, %llu barriers in %llu batches, %llu renderings, %llu clears outside a load operation, "
             "%llu maps, %llu submissions, "
-            "%llu creation-time upload flushes (%llu KB), %llu submissions waiting for them, %llu set cache restarts per %u frames",
+            "%llu creation-time upload flushes (%llu KB), %llu submissions waiting for them",
             s[StatDraws], s[StatDispatches], s[StatPipelineBinds], s[StatPipelines] * kStatsFrames, kStatsFrames, s[StatSets],
             s[StatOffsetsOnly], s[StatBarriers], s[StatBarrierBatches], s[StatRenderings], s[StatOwnClears], s[StatMaps],
             s[StatSubmits],
-            s[StatInitFlushes], s[StatInitKB], s[StatInitWaits], s[StatSetFlushes] * kStatsFrames, kStatsFrames);
+            s[StatInitFlushes], s[StatInitKB], s[StatInitWaits]);
         Log("* sync per frame: %llu query polls not ready, %llu submissions for queries, %llu for staging maps, "
             "%llu staging map waits, %.2f ms waiting for the GPU at the frame limit",
             s[StatQueryNotReady], s[StatQuerySubmits], s[StatMapSubmits], s[StatMapWaits], s[StatFrameWaitUs] / 1000.0);

@@ -133,10 +133,12 @@ renderers are removed. The documents of its features are in `render-features/`.
   stencil mask and its light pass used to end and begin one twice per lamp.
 - **Bindings.** One descriptor set per shader stage, written through an update template; constant
   buffers are dynamic uniform buffers, so a new version of a buffer only moves an offset. Sets with the
-  same contents are reused across frames: a context keeps them by content until a view, sampler, buffer or
-  acceleration structure is released (`Device::descriptorEpoch`) or 16384 are kept; their pools then wait for
-  the frames that bound them and are reset for the next sets. Null descriptors (`VK_EXT_robustness2`) stand
-  in for unbound slots.
+  same contents are reused across frames: a context finds them by content (`descriptor_sets.h`), and what is released
+  meanwhile costs the other sets nothing. The handle of a dead view, sampler, buffer or acceleration structure is
+  destroyed 62 frames after the card was done with it (`Device::DestroyLate`; its memory goes back at once), and a set
+  nobody asked for in 60 frames is written anew before it is bound, so a set never names a new object that the driver
+  gave an old handle. Such idle sets also take the next contents of their layout: a context holds about as many as it
+  used in the last second. Null descriptors (`VK_EXT_robustness2`) stand in for unbound slots.
 - **Hazards.** Per-subresource layout and access tracking (synchronization2). Each barrier carries the
   last writer's stages as its source and the consumer's as its destination; buffer hazards of a batch
   merge into one memory barrier. A barrier inside a rendering ends it (LOAD keeps the contents). A deferred

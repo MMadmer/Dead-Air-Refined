@@ -483,35 +483,26 @@ VkDescriptorSet WriteSet(Context& c, const SetLayout* layout, SetWriter& w)
     Device* dev = c.device();
     if (!layout->update)
         return dev->emptySet;
-    constexpr size_t kCachedSets = 16384;
-    const u64 epoch = dev->descriptorEpoch.load(std::memory_order_acquire);
-    if (epoch != c.setCacheEpoch || c.setCache.size() >= kCachedSets)
-        c.FlushSetCache(epoch);
-    const size_t bytes = w.count * sizeof(DescriptorData);
-    const u64 key = Hash64(w.data, bytes, layout->hash);
-    const auto known = c.setCache.find(key);
-    if (known != c.setCache.end())
+    const u64 frame = dev->frame.load(std::memory_order_acquire);
+    const u64 key = Hash64(w.data, w.count * sizeof(DescriptorData), layout->hash);
+    VkDescriptorSet set = VK_NULL_HANDLE;
+    try
     {
-        // Two contents may share a hash: the set is this one's when the descriptors are.
-        const Context::CachedSet& cached = known->second;
-        if (cached.layout == layout && cached.count == w.count && !std::memcmp(c.setContents.data() + cached.first, w.data, bytes))
-            return cached.set;
+        bool write = false;
+        set = c.writtenSets.Find(key, layout, w.data, w.count, frame, write);
+        if (set && !write)
+            return set;
+        if (!set && (set = c.descriptors.Allocate(layout)) != VK_NULL_HANDLE)
+            c.writtenSets.Add(set, key, layout, w.data, w.count, frame);
     }
-    const VkDescriptorSet set = c.descriptors.AllocatePersistent(layout);
+    catch (...)
+    {
+        // Not kept: the next draw with these bindings writes another.
+    }
     if (!set)
         return VK_NULL_HANDLE;
     g_vk.vkUpdateDescriptorSetWithTemplate(dev->vk, set, layout->update, w.data);
     c.Stat(Device::StatSets);
-    try
-    {
-        const u32 first = u32(c.setContents.size());
-        c.setContents.insert(c.setContents.end(), w.data, w.data + w.count);
-        c.setCache.insert_or_assign(key, Context::CachedSet{set, layout, first, w.count});
-    }
-    catch (...)
-    {
-        // Not cached: the next draw with these bindings writes another.
-    }
     return set;
 }
 
@@ -534,22 +525,6 @@ void CheckConstantBuffers(StageBindings& sb, bool ahead)
     sb.offsetsDirty = true;
 }
 } // namespace
-
-void Context::FlushSetCache(u64 epoch)
-{
-    setCacheEpoch = epoch;
-    if (setCache.empty())
-        return;
-    setCache.clear();
-    setContents.clear();
-    descriptors.RetirePersistent();
-    Stat(Device::StatSetFlushes);
-    // The bound sets came from those pools: the next draws write theirs again.
-    for (StageBindings& sb : stages)
-        sb.dirty = true;
-    applied.setsBound = false;
-    applied.computeSetBound = false;
-}
 
 const PipelineLayout* Context::GraphicsLayout(const SetLayout* const (&sets)[kGraphicsStages])
 {

@@ -23,6 +23,7 @@
 #include "vk_api.h"
 #include "vk_loader.h"
 #include "gvk_shader.h"
+#include "descriptor_sets.h"
 #include "memory_ranges.h"
 #include "present_pacing.h"
 #include "submit_fifo.h"
@@ -32,6 +33,7 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -51,14 +53,6 @@ using u16 = std::uint16_t;
 using u32 = std::uint32_t;
 using u64 = std::uint64_t;
 using i32 = std::int32_t;
-
-// A table whose key is a hash of what the value was made from: nothing is left to mix.
-struct KeyIsHash
-{
-    size_t operator()(u64 key) const noexcept { return key; }
-};
-template <class Value>
-using ByHash = phmap::flat_hash_map<u64, Value, KeyIsHash>;
 
 class Device;
 class Context;
@@ -543,32 +537,49 @@ private:
 class DescriptorAllocator
 {
 public:
-    void Init(Device* device);
+    void Init(Device* device) { m_device = device; }
     void Shutdown();
-    VkDescriptorSet Allocate(const SetLayout* layout, u64 frame);
-    // Sets that outlive their frame (Context's content cache): pools of their own, which go to the releaser whole.
-    VkDescriptorSet AllocatePersistent(const SetLayout* layout);
-    void RetirePersistent();
+    // A set that lives as long as the allocator.
+    VkDescriptorSet Allocate(const SetLayout* layout);
 
 private:
     VkDescriptorPool NewPool();
     Device* m_device = nullptr;
-    struct Slot
+    std::vector<VkDescriptorPool> m_pools; // the last one has room
+};
+
+// Handles waiting for the descriptor sets that may name them (descriptor_sets.h). They go in the order they came: views
+// before their image. Thread-safe.
+class LateHandles
+{
+public:
+    void Put(VkImage handle, u64 frame) { Put(Kind::Image, u64(handle), frame); }
+    void Put(VkImageView handle, u64 frame) { Put(Kind::View, u64(handle), frame); }
+    void Put(VkBuffer handle, u64 frame) { Put(Kind::Buffer, u64(handle), frame); }
+    void Put(VkBufferView handle, u64 frame) { Put(Kind::TexelView, u64(handle), frame); }
+    void Put(VkSampler handle, u64 frame) { Put(Kind::Sampler, u64(handle), frame); }
+    void Put(VkAccelerationStructureKHR handle, u64 frame) { Put(Kind::Accel, u64(handle), frame); }
+    void Collect(VkDevice device, u64 frame, bool all);
+
+private:
+    enum class Kind : u8
     {
-        std::vector<VkDescriptorPool> pools;
-        u32 current = 0;
-        u64 frame = ~0ull;
+        Image,
+        View,
+        Buffer,
+        TexelView,
+        Sampler,
+        Accel
     };
-    Slot m_slots[kFramesInFlight + 1];
-    Slot m_persistent;
-    // Retired persistent pools: reset and reused once the frames that bound their sets completed.
-    struct RetiredPool
+    struct Entry
     {
-        VkDescriptorPool pool;
+        u64 handle;
         u64 frame;
+        Kind kind;
     };
-    std::vector<RetiredPool> m_retired;
-    VkDescriptorSet AllocateFrom(Slot& slot, const SetLayout* layout, bool reuse = false);
+    void Put(Kind kind, u64 handle, u64 frame);
+    std::mutex m_lock;
+    std::deque<Entry> m_entries;
 };
 
 // Null resources for slots a shader reads that nothing is bound to (Direct3D 11 returns zeros there), where the
@@ -1785,18 +1796,8 @@ public:
     void PushLabel(const wchar_t* name);
     void PopLabel();
     void Marker(const wchar_t* name);
-    // Descriptor sets by content, across frames: the same bindings reuse the set (no allocation, no write). They
-    // stay until a view, sampler or buffer they may name goes (Device::descriptorEpoch) or the cache fills.
-    struct CachedSet
-    {
-        VkDescriptorSet set;
-        const SetLayout* layout;
-        u32 first, count; // its descriptors in setContents
-    };
-    ByHash<CachedSet> setCache;
-    std::vector<DescriptorData> setContents;
-    u64 setCacheEpoch = 0;
-    void FlushSetCache(u64 epoch);
+    // Descriptor sets by content, across frames: the same bindings reuse the set (no allocation, no write).
+    SetCache<VkDescriptorSet, const SetLayout*, DescriptorData> writtenSets;
     // Pipeline layouts by the stages' set layouts, direct-mapped: no lock and no hash map per pipeline change.
     struct LayoutSlot
     {
@@ -2012,15 +2013,19 @@ public:
         StatDraws, StatDispatches, StatPipelines, StatPipelineBinds, StatSets, StatOffsetsOnly, StatBarriers,
         StatBarrierBatches, StatRenderings, StatSubmits, StatMaps, StatPools, StatLayoutChanges, StatDepthLayoutChanges,
         StatInitFlushes, StatInitKB, StatInitWaits, StatQueryNotReady, StatQuerySubmits, StatMapSubmits, StatMapWaits,
-        StatFrameWaitUs, StatSetFlushes, StatOwnClears,
+        StatFrameWaitUs, StatOwnClears,
         StatCount
     };
     static constexpr u32 kStatsFrames = 300;
     bool stats = false;
-    // Grows whenever a view, sampler, buffer or acceleration structure is released: a descriptor set written before
-    // may name it (Context's set cache starts over).
-    std::atomic<u64> descriptorEpoch{0};
-    void DescriptorTargetGone() { descriptorEpoch.fetch_add(1, std::memory_order_release); }
+    // Destroys what a descriptor set may name, once no set found by its contents can name it (descriptor_sets.h). The
+    // card must be done with it; its memory goes back at once.
+    template <class Handle>
+    void DestroyLate(Handle handle)
+    {
+        lateHandles.Put(handle, frame.load(std::memory_order_acquire));
+    }
+    LateHandles lateHandles;
     std::atomic<u64> statCounters[StatCount]{};
     void Count(Stat stat, u64 amount = 1)
     {

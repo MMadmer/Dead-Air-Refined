@@ -590,7 +590,7 @@ Context::Context(Device* device, bool deferred, u32 index) : DeviceChild(device)
     try
     {
         imageBarriers.reserve(64);
-        setCache.reserve(1024);
+        writtenSets.Reserve(1024);
     }
     catch (...)
     {
