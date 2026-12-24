@@ -295,7 +295,6 @@ extern float ps_r__ssaHZBvsTEX;
 extern int ps_r__tf_Anisotropic;
 extern float ps_r__tf_Mipbias;
 
-extern int ps_r__clear_models_on_unload;
 
 // The r1_ settings
 extern float ps_r1_dlights_clip;
@@ -425,7 +424,6 @@ enum
     //	R2FLAG_SUN_STATIC			= (1<<12),
 
     R2FLAG_EXP_SPLIT_SCENE = (1 << 13),
-    R2FLAG_EXP_DONT_TEST_UNSHADOWED = (1 << 14),
     R2FLAG_EXP_DONT_TEST_SHADOWED = (1 << 15),
 
     R2FLAG_USE_NVDBT = (1 << 16),

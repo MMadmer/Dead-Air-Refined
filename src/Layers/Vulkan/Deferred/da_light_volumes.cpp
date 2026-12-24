@@ -22,7 +22,7 @@ namespace xray::render
 {
 namespace
 {
-constexpr u32 kMaxLights = 2048; // records per frame, both light packages
+constexpr u32 kMaxLights = 2048; // records per frame
 constexpr u32 kProjectorSlots = 11; // t18..t28 (da_light_volume.ps)
 constexpr u32 kRtMasks = 1; // t29: the ray traced lamps' visibility (an array, four lamps a slice)
 constexpr u32 kFirstSlot = 16; // t16: the records
@@ -71,7 +71,6 @@ public:
         C.r_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x00, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP);
         C.r_StencilRef(0x01);
         C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
         C.r_dx11Texture("s_normal", r2_RT_N);
         C.r_dx11Texture("s_diffuse", r2_RT_albedo);
         C.r_dx11Texture("s_material", r2_material);

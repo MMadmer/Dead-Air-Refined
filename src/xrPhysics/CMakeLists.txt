@@ -262,14 +262,6 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrPhysics
-    NAME "Physics\\Base\\Objects\\SplitedShell"
-    FILES
-    PHSplitedShell.cpp
-    PHSplitedShell.h
-)
-
-target_sources_grouped(
-    TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\StaticShell"
     FILES
     IPHStaticGeomShell.h

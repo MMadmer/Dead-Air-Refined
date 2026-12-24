@@ -34,6 +34,36 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrEngine
+    NAME "Engine\\Profile"
+    FILES
+    Profile/History.cpp
+    Profile/History.h
+    Profile/ProfilerTool.cpp
+    Profile/ProfilerTool.h
+    Profile/Timeline.cpp
+    Profile/Timeline.h
+    Profile/Trace.cpp
+    Profile/Trace.h
+    Profile/TuningTool.cpp
+    Profile/TuningTool.h
+)
+
+target_sources_grouped(
+    TARGET xrEngine
+    NAME "Engine\\Start"
+    FILES
+    Start/EngineServices.cpp
+    Start/EngineServices.h
+    Start/GameConfig.cpp
+    Start/GameConfig.h
+    Start/Services.cpp
+    Start/Services.h
+    Start/StartupProfile.cpp
+    Start/StartupProfile.h
+)
+
+target_sources_grouped(
+    TARGET xrEngine
     NAME "Engine\\Console"
     FILES
     XR_IOConsole.cpp
@@ -249,6 +279,8 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "Engine\\Game API\\Level Controller"
     FILES
+    ActionMap.cpp
+    ActionMap.h
     xr_level_controller.cpp
     xr_level_controller.h
 )

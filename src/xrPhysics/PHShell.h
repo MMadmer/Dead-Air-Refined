@@ -111,8 +111,6 @@ public:
 
     void setMass1(float M) override;
     void setEquelInertiaForEls(const dMass& M);
-    void addEquelInertiaToEls(const dMass& M);
-    void MassAddBox(float mass, const Fvector& full_size) override;
     float getMass() override;
     void setDensity(float M) override;
     float getDensity() override;

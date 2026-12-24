@@ -5,7 +5,7 @@
 
 // The network rule itself (docs/dead-air/MOD_CATALOG.md 10.4), with nothing of the engine in it: the
 // game asks it of a module's files (xms_netmark.cpp) and the rule's own cases ask it standing alone
-// (tools/qa/ltx). The mod catalog and whatever builds modules hold the same rule: change all or none.
+// (src/tests/modules_tests.cpp). The mod catalog and whatever builds modules hold the same rule: change all or none.
 
 #include <algorithm>
 #include <cstring>

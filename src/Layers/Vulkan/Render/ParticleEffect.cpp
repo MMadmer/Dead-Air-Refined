@@ -5,6 +5,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/Environment.h"
+#include "xrEngine/xr_collide_form.h"
 #include "xrCore/Hitches.h"
 #include "da_temporal.h"
 
@@ -40,8 +41,12 @@ static void particle_wind(const Fvector& at, Fvector& velocity)
     if (exposure == 0.f)
         velocity.set(0.f, 0.f, 0.f);
     else
-        velocity = now.wind.At(at, 1.5f).mul(exposure);
+        velocity = now.wind.BreezeAt(at, 1.5f).mul(exposure);
 }
+
+static void particle_stir(const Fvector& at, Fvector& velocity) { velocity = env::frame().StirAt(at); }
+
+static bool particle_stirred(const Fvector& at, float radius) { return env::frame().wind.sources.Reaches(at, radius); }
 
 static bool particle_ray(
     const Fvector& from, const Fvector& way, float length, bool objects, float& range, Fvector& normal)
@@ -54,7 +59,7 @@ static bool particle_ray(
         return false;
     range = hit.range;
     if (hit.O)
-        normal.invert(way);
+        normal = shape_normal(*hit.O, u16(hit.element), Fvector().mad(from, way, hit.range), way);
     else
     {
         const CDB::TRI& face = space.GetStaticTris()[hit.element];
@@ -64,7 +69,7 @@ static bool particle_ray(
     return true;
 }
 
-static constexpr particles::World particle_world{&particle_wind, &particle_ray};
+static constexpr particles::World particle_world{&particle_wind, &particle_stir, &particle_stirred, &particle_ray};
 
 //------------------------------------------------------------------------------
 // class CParticleEffect

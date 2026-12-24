@@ -4,10 +4,11 @@
 #include "SoundRender_Emitter.h"
 #include "SoundRender_Scene.h"
 #include "SoundRender_Source.h"
-#include "SoundRender_Target.h"
 
 #include "xrCore/Threading/ScopeLock.hpp"
 #include "xrEngine/IGameFont.hpp"
+
+#include <numeric>
 
 Flags32 psSoundFlags = { ss_EFX };
 
@@ -48,52 +49,27 @@ CSoundRender_Core::CSoundRender_Core(CSoundManager& parent) : Parent(parent)
 CSoundRender_Core::~CSoundRender_Core()
 {
     bPresent = false;
-    for (const auto& voice : m_targets)
-        voice->destroy();
-    m_targets.clear();
-    m_cache.clear();
-    m_effects.destroy();
-    m_device.close();
+    m_mixer.close();
     m_catalog.close();
 }
 
 void CSoundRender_Core::open(pcstr device, pcstr catalog)
 {
-    m_catalog.open(catalog);
+    if (catalog)
+        m_catalog.open(catalog);
     m_device_choice = snd_device_id;
     m_headphones = psSoundHeadphones;
-    if (m_device.open(device, SoundDevice::Headphones(m_headphones)))
-        create_voices(u32(psSoundTargets));
+    bPresent = opened(m_mixer.open(device, SoundDevice::Headphones(m_headphones)));
 }
 
-void CSoundRender_Core::open_offline(u32 rate, ALCenum channels, SoundDevice::Headphones headphones)
-{
-    if (m_device.open_offline(rate, channels, headphones))
-        create_voices(u32(psSoundTargets));
-}
+void CSoundRender_Core::open_offline(u32 rate, u32 speakers) { bPresent = opened(m_mixer.open_offline(rate, speakers)); }
 
-void CSoundRender_Core::create_voices(u32 count)
+bool CSoundRender_Core::opened(bool device)
 {
-    if (!m_effects.create())
-    {
-        Log("! SOUND: the device has no room effects");
-        m_device.close();
-        return;
-    }
-    m_targets.reserve(count);
-    while (m_targets.size() < count)
-    {
-        auto voice = xr_make_unique<CSoundRender_Target>(m_cache, m_effects);
-        if (!voice->create())
-        {
-            Msg("! SOUND: the device gives %zu voices of %u", m_targets.size(), count);
-            break;
-        }
-        m_targets.push_back(std::move(voice));
-    }
-    m_timer.Start();
-    m_now = 0.;
-    bPresent = true;
+    m_free_places.resize(m_voices.size());
+    std::iota(m_free_places.rbegin(), m_free_places.rend(), 0u);
+    m_now = m_mixer.now();
+    return device;
 }
 
 ISoundScene* CSoundRender_Core::create_scene()
@@ -103,28 +79,40 @@ ISoundScene* CSoundRender_Core::create_scene()
 
 void CSoundRender_Core::destroy_scene(ISoundScene*& sound_scene)
 {
+    ScopeLock lock(&m_update_lock);
     std::erase(m_scenes, sound_scene);
     xr_delete(sound_scene);
+    publish();
 }
 
+// The mixer hears of what stops and of what stands still at once: a level that loads gives out no frame.
 void CSoundRender_Core::stop_emitters()
 {
-    for (const auto& scene : m_scenes)
+    ScopeLock lock(&m_update_lock);
+    for (CSoundRender_Scene* scene : m_scenes)
+    {
         scene->stop_emitters();
+        for (CSoundRender_Emitter* emitter : scene->get_emitters())
+            take_voice(*emitter);
+    }
+    publish();
 }
 
 int CSoundRender_Core::pause_emitters(bool pauseState)
 {
+    ScopeLock lock(&m_update_lock);
     int cnt = 0;
-    for (const auto& scene : m_scenes)
+    for (CSoundRender_Scene* scene : m_scenes)
+    {
         cnt += scene->pause_emitters(pauseState);
+        for (CSoundRender_Emitter* emitter : scene->get_emitters())
+            if (emitter->has_voice() && emitter->isPlaying())
+                emitter->tell_voice();
+    }
+    m_pauses += pauseState ? 1 : -1;
+    m_music_pauses = std::min(m_music_pauses, m_pauses);
+    publish();
     return cnt;
-}
-
-void CSoundRender_Core::set_master_volume(float f)
-{
-    if (bPresent)
-        A_CHK(alListenerf(AL_GAIN, f));
 }
 
 void CSoundRender_Core::_restart()
@@ -192,121 +180,153 @@ CSoundRender_Source* CSoundRender_Core::i_create_source(pcstr name)
     return m_sources.try_emplace(id, std::move(source)).first->second.get();
 }
 
-void CSoundRender_Core::refresh_sources()
-{
-    stop_emitters();
-    ScopeLock lock(&voices_lock);
-    for (const auto& voice : m_targets)
-        voice->settle();
-    m_cache.clear();
-    for (const auto& [name, source] : m_sources)
-        source->load(name.c_str(), m_catalog);
-}
-
-void CSoundRender_Core::update(const Fvector& P, const Fvector& D, const Fvector& N, const Fvector& /*R*/)
-{
-    update(P, D, N, std::chrono::duration<double>(m_timer.getElapsedTime()).count() - m_now);
-}
-
-void CSoundRender_Core::update(const Fvector& P, const Fvector& D, const Fvector& N, double real_dt)
+void CSoundRender_Core::listen(const Fvector& P, const Fvector& D, const Fvector& N)
 {
     if (!bPresent)
         return;
-    m_statistics.Update.Begin();
-    m_locked = true;
-
-    m_now += real_dt;
-    follow_choice();
-    m_catalog.update(m_now);
-
+    ScopeLock lock(&m_update_lock);
     if (!m_listener.position.similar(P))
         m_room_stale = true;
     m_listener = { P, D, N };
+    follow_choice();
+}
 
-    // the streamer mode came on: what may no longer play stops before this update
-    if (m_streamer_mode != psSoundStreamerMode)
+void CSoundRender_Core::update()
+{
+    if (bPresent)
+        update(m_mixer.now() - m_now);
+}
+
+void CSoundRender_Core::step(const Fvector& P, const Fvector& D, const Fvector& N, double seconds)
+{
+    listen(P, D, N);
+    update(seconds);
+}
+
+void CSoundRender_Core::update(double real_dt)
+{
+    ScopeLock lock(&m_update_lock);
+    m_update_timer.Begin();
+    m_now += real_dt;
+    m_catalog.update(m_now);
+
+    // the streamer mode has changed: what may no longer play stops before this update
+    if (std::exchange(m_streamer_mode, psSoundStreamerMode) != psSoundStreamerMode)
     {
-        m_streamer_mode = psSoundStreamerMode;
         if (m_streamer_mode)
             streamer_stop_copyrighted();
+        give_music();
     }
 
     const float dt = float(real_dt);
-    m_waiting.clear();
+    const SoundMixer::Report report = m_mixer.report();
+    m_counts = { ._rendered = report.counters.voices };
+    m_claims.clear();
     for (CSoundRender_Scene* scene : m_scenes)
     {
-        std::erase_if(scene->get_emitters(), [this, dt](CSoundRender_Emitter* emitter) {
-            emitter->update(emitter->bIgnoringTimeFactor ? dt : dt * psSoundTimeFactor, dt);
+        std::erase_if(scene->get_emitters(), [this, dt, &report](CSoundRender_Emitter* emitter) {
+            const SoundMixer::Stood stood =
+                emitter->has_voice() ? report.stood[emitter->place] : SoundMixer::Stood{};
+            emitter->update(dt, stood.id == emitter->voice.id ? stood.seconds : 0.f);
             if (!emitter->isPlaying())
             {
+                take_voice(*emitter);
                 xr_delete(emitter);
                 return true;
             }
             if (emitter->wants_voice())
-                m_waiting.push_back(emitter);
+                m_claims.push_back(emitter->claim());
+            else
+                take_voice(*emitter);
             return false;
         });
+        m_counts._simulated += u32(scene->get_emitters().size());
     }
-    {
-        ScopeLock lock(&voices_lock);
-        give_voices();
-        m_cache.update(u64(psSoundCacheSizeMB) << 20);
-    }
-
+    select_voices();
     update_room(dt);
-
-    // Events
+    publish();
+    // Who hears a sound may start and stop sounds: the next frame's.
     for (CSoundRender_Scene* scene : m_scenes)
-        scene->update();
-
-    m_locked = false;
-    m_statistics.Update.End();
+        m_counts._events += u32(scene->update());
+    m_update_timer.End();
 }
 
-// The most important sound chooses first: a voice nothing plays through, else the one of the least important sound that
-// is below it.
-void CSoundRender_Core::give_voices()
+void CSoundRender_Core::select_voices()
 {
-    std::ranges::sort(m_waiting, std::ranges::greater(), &CSoundRender_Emitter::priority);
-    size_t free = 0;
-    for (CSoundRender_Emitter* emitter : m_waiting)
+    const size_t heard = SoundSelection::choose(m_claims, std::min(size_t(psSoundTargets), m_voices.size()));
+    // Whoever loses a voice makes room for whoever gets one.
+    for (size_t i = heard; i < m_claims.size(); ++i)
     {
-        while (free < m_targets.size() && !m_targets[free]->available())
-            ++free;
-        CSoundRender_Target* voice = free < m_targets.size() ? m_targets[free].get() : nullptr;
-        if (!voice)
-        {
-            float least = emitter->priority();
-            for (const auto& target : m_targets)
-                if (target->yields() && target->get_priority() < least)
-                {
-                    least = target->get_priority();
-                    voice = target.get();
-                }
-            if (!voice)
-                return;
-            voice->get_emitter()->cancel();
-        }
-        emitter->target = voice;
-        voice->start(emitter);
+        auto& emitter = *static_cast<CSoundRender_Emitter*>(m_claims[i].owner);
+        take_voice(emitter);
+        emitter.miss();
     }
+    const double now = m_mixer.now();
+    for (const SoundSelection::Claim& claim : std::span(m_claims).first(heard))
+    {
+        auto& emitter = *static_cast<CSoundRender_Emitter*>(claim.owner);
+        if (emitter.voice_begins())
+        {
+            if (!emitter.has_voice())
+            {
+                emitter.place = m_free_places.back();
+                m_free_places.pop_back();
+                m_voices[emitter.place] = &emitter;
+            }
+            emitter.begin_voice(++m_last_voice, now);
+        }
+        emitter.tell_voice();
+    }
+}
+
+void CSoundRender_Core::take_voice(CSoundRender_Emitter& emitter)
+{
+    if (!emitter.has_voice())
+        return;
+    if (emitter.ended())
+        m_ended.push_back(emitter.voice.id);
+    m_voices[emitter.place] = nullptr;
+    m_free_places.push_back(std::exchange(emitter.place, CSoundRender_Emitter::NO_PLACE));
+}
+
+void CSoundRender_Core::publish()
+{
+    if (!bPresent)
+        return;
+    SoundFrame& frame = m_mixer.next();
+    frame.position = m_listener.position;
+    frame.ahead = m_listener.ahead;
+    frame.up = m_listener.up;
+    frame.rolloff = psSoundRolloff;
+    frame.volume = m_world_volume;
+    frame.music_volume = std::clamp(psSoundVMusic, 0.f, 1.f);
+    frame.music_held = m_pauses > m_music_pauses;
+    frame.effects = psSoundFlags.test(ss_EFX);
+    frame.room = m_room;
+    frame.cache_budget = u64(psSoundCacheSizeMB) << 20;
+    frame.voices.resize(m_voices.size());
+    for (size_t place = 0; place < m_voices.size(); ++place)
+    {
+        if (m_voices[place])
+            frame.voices[place] = m_voices[place]->voice;
+        else
+            frame.voices[place].id = 0;
+    }
+    frame.ended.clear();
+    frame.ended.swap(m_ended);
+    m_mixer.publish();
 }
 
 // The device and the headphones the player has chosen in the options.
 void CSoundRender_Core::follow_choice()
 {
-    if (m_device.is_offline() || m_device.busy())
-        return;
-    if (xr_vector<xr_string> names; m_device.take_names(names))
+    if (xr_vector<xr_string> names; m_mixer.take_device_names(names))
         Parent.UpdateDevices(names);
-    if (m_device_choice != snd_device_id || m_headphones != psSoundHeadphones)
-    {
-        m_device_choice = snd_device_id;
-        m_headphones = psSoundHeadphones;
-        m_device.choose(Parent.DeviceName(m_device_choice), SoundDevice::Headphones(m_headphones));
+    if (m_device_choice == snd_device_id && m_headphones == psSoundHeadphones)
         return;
-    }
-    m_device.update(m_now);
+    m_device_choice = snd_device_id;
+    m_headphones = psSoundHeadphones;
+    m_mixer.choose_device(Parent.DeviceName(m_device_choice), SoundDevice::Headphones(m_headphones));
 }
 
 void CSoundRender_Core::update_room(float dt)
@@ -335,50 +355,84 @@ void CSoundRender_Core::update_room(float dt)
     m_room.lerp(m_room, m_room_aim, std::min(dt, 1.f));
 }
 
-// What the frame has decided goes to the mixer at once.
-void CSoundRender_Core::render()
+void CSoundRender_Core::play_music(const void* owner, const SoundMusicList& list)
 {
     if (!bPresent)
         return;
-    m_locked = true;
-    m_statistics.Render.Begin();
+    ScopeLock lock(&m_update_lock);
+    m_music_owner = owner;
+    m_music = list;
+    m_music_pauses = m_pauses;
+    give_music();
+}
+
+void CSoundRender_Core::stop_music(const void* owner)
+{
+    if (!bPresent)
+        return;
+    ScopeLock lock(&m_update_lock);
+    if (m_music_owner != owner)
+        return;
+    m_music_owner = nullptr;
+    m_mixer.stop_music();
+}
+
+void CSoundRender_Core::keep_music(const void* owner)
+{
+    if (!bPresent)
+        return;
+    ScopeLock lock(&m_update_lock);
+    m_music_owner = owner;
+    m_music_pauses = m_pauses;
+    m_mixer.resume_music();
+}
+
+// With the streamer mode on, a copyrighted track gives way to its replacement or is passed over; nothing left is
+// silence.
+void CSoundRender_Core::give_music()
+{
+    if (!m_music_owner)
+        return;
+    SoundMusicQueue queue;
+    queue.order_key = m_music.order_key;
+    queue.next_track = m_music.next_track;
+    queue.in_order = m_music.in_order;
+    for (const SoundMusicTrack& asked : m_music.tracks)
     {
-        ScopeLock lock(&voices_lock);
-        m_device.begin_changes();
-
-        // OpenAL looks along -Z.
-        const Fvector& at = m_listener.position;
-        const Fvector& ahead = m_listener.ahead;
-        const Fvector& up = m_listener.up;
-        const ALfloat orientation[] = { ahead.x, ahead.y, -ahead.z, up.x, up.y, -up.z };
-        A_CHK(alListener3f(AL_POSITION, at.x, at.y, -at.z));
-        A_CHK(alListenerfv(AL_ORIENTATION, orientation));
-
-        if (psSoundFlags.test(ss_EFX))
-            m_effects.set_room(m_room);
+        const auto exists = [](const xr_string& name) -> bool {
+            string_path path;
+            return FS.exist(path, "$game_sounds$", name.c_str(), ".ogg");
+        };
+        SoundMusicQueue::Track track{ .volume = asked.volume };
+        if (exists(asked.name))
+            track.sounds[0] = streamer_choice(i_create_source(asked.name.c_str()));
+        else if (exists(asked.name + "_l") && exists(asked.name + "_r"))
+            track.sounds = { streamer_choice(i_create_source((asked.name + "_l").c_str())),
+                streamer_choice(i_create_source((asked.name + "_r").c_str())) };
         else
-            m_effects.no_room();
-
-        for (const auto& voice : m_targets)
-            voice->render();
-        m_device.end_changes();
+            Msg("! SOUND: there is no music '%s'", asked.name.c_str());
+        if (!track.sounds[0])
+            continue;
+        queue.tracks.push_back(track);
+        queue.order.push_back({ asked.name, asked.weight });
     }
-    m_statistics.Render.End();
-    m_locked = false;
+    if (queue.tracks.empty())
+        m_mixer.stop_music();
+    else
+        m_mixer.play_music(std::move(queue));
 }
 
 void CSoundRender_Core::statistic(CSound_stats* dest, CSound_stats_ext* ext)
 {
+    ScopeLock lock(&m_update_lock);
     if (dest)
     {
-        *dest = {};
-        for (const auto& voice : m_targets)
-            dest->_rendered += voice->sounding() ? 1 : 0;
-        for (CSoundRender_Scene* scene : m_scenes)
-        {
-            dest->_simulated += u32(scene->get_emitters().size());
-            dest->_events += u32(scene->get_prev_events_count());
-        }
+        const SoundMixer::Counters mixer = m_mixer.report().counters;
+        *dest = m_counts;
+        dest->_streams = mixer.streams;
+        dest->_dry = mixer.dry;
+        dest->_cut = mixer.cut;
+        dest->_mixer = mixer.longest;
     }
     if (!ext)
         return;
@@ -387,7 +441,7 @@ void CSoundRender_Core::statistic(CSound_stats* dest, CSound_stats_ext* ext)
         {
             CSound_stats_ext::SItem item{};
             item._3D = !emitter->b2D;
-            item._rendered = !!emitter->target;
+            item._rendered = emitter->has_voice();
             item.params = emitter->p_source;
             item.volume = emitter->smooth_volume;
             if (emitter->owner_data)
@@ -403,16 +457,17 @@ void CSoundRender_Core::statistic(CSound_stats* dest, CSound_stats_ext* ext)
 
 void CSoundRender_Core::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 {
-    m_statistics.FrameEnd();
-    CSound_stats sndStat;
-    statistic(&sndStat, nullptr);
-    const SoundCache::Counters cache = samples();
-    font.OutNext("*** SOUND:    %2.2fms", m_statistics.Update.result);
-    font.OutNext("    RENDER:   %2.2fms", m_statistics.Render.result);
-    font.OutNext("Rendered:     %d", sndStat._rendered);
-    font.OutNext("Simulated:    %d", sndStat._simulated);
-    font.OutNext("Events:       %d", sndStat._events);
-    font.OutNext("Decoded:      %d, %d MB", cache.sounds, int(cache.bytes >> 20));
-    font.OutNext("    HIT/MISS: %d/%d", cache.hits, cache.misses);
-    m_statistics.FrameStart();
+    ScopeLock lock(&m_update_lock);
+    const SoundMixer::Counters mixer = m_mixer.report().counters;
+    m_update_timer.FrameEnd();
+    font.OutNext("*** SOUND:    %2.2fms", m_update_timer.result);
+    font.OutNext("Playing:      %d", m_counts._simulated);
+    font.OutNext("Voices:       %d, %d fade out", mixer.voices, mixer.leaving);
+    font.OutNext("Streams:      %d, dry %d", mixer.streams, mixer.dry);
+    font.OutNext("Cut:          %d", mixer.cut);
+    font.OutNext("Events:       %d", m_counts._events);
+    font.OutNext("Decoded:      %d, %d MB", mixer.cache.sounds, int(mixer.cache.bytes >> 20));
+    font.OutNext("    HIT/MISS: %d/%d", mixer.cache.hits, mixer.cache.misses);
+    font.OutNext("MIXER:        %2.2fms, up to %2.2fms", mixer.busy, mixer.longest);
+    m_update_timer.FrameStart();
 }

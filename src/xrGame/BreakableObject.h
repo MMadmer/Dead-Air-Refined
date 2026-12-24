@@ -12,25 +12,25 @@
 
 class IPHStaticGeomShell;
 
+// A pane: whole it is a part of the level's statics, broken it is debris (debris.h) and no object any more.
 class CBreakableObject : public CPhysicsShellHolder, public ICollisionDamageReceiver
 {
     using inherited = CPhysicsShellHolder;
 
 private:
     bool b_resived_damage;
+    bool m_broken;
     float m_max_frame_damage;
-    static float m_damage_threshold;
-    static float m_health_threshhold;
-    static float m_immunity_factor;
+    float m_damage_threshold{5.f};
+    float m_health_threshhold{};
+    float m_immunity_factor{0.1f};
+    float m_remove_time{}; // of the shards, seconds
     Fvector m_contact_damage_pos;
     Fvector m_contact_damage_dir;
 
     float fHealth;
     IPHStaticGeomShell* m_pUnbrokenObject;
-    CPhysicsShell* m_Shell;
-    static u32 m_remove_time;
-    u32 m_break_time;
-    bool bRemoved;
+
 public:
     CBreakableObject();
     ~CBreakableObject() override;
@@ -38,8 +38,6 @@ public:
     void Load(LPCSTR section) override;
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
-    void shedule_Update(u32 dt) override; // Called by sheduler
-    void UpdateCL() override;
     bool renderable_ShadowGenerate() override { return false; }
     bool renderable_ShadowReceive() override { return true; }
     void Hit(SHit* pHDS) override;
@@ -50,17 +48,12 @@ public:
 private:
     void Init();
     void CreateUnbroken();
-    void CreateBroken();
     void DestroyUnbroken();
-    void ActivateBroken();
-    void Split();
-    void Break();
-    void ApplyExplosion(const Fvector& dir, float impulse);
-    void CheckHitBreak(float power, ALife::EHitType hit_type);
+    bool BreaksFrom(const SHit& hit);
+    void Shatter(const SHit& hit);
     void ProcessDamage();
-    void SendDestroy();
     void enable_notificate() override;
-private:
+
     ICollisionDamageReceiver* PHCollisionDamageReceiver() override { return (this); }
     void CollisionHit(u16 source_id, u16 bone_id, float power, const Fvector& dir, Fvector& pos) override;
 };

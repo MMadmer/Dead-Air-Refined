@@ -21,6 +21,7 @@
 #include "PHSimpleCalls.h"
 
 #include "xrCore/FS_internal.h"
+#include "xrCore/Prof.h"
 
 #include "xrCDB/xr_area.h"
 #include "xrEngine/defines.h"
@@ -208,6 +209,7 @@ void CPHWorld::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 //////////////////////////////////////////////////////////////////////////////
 void CPHWorld::Step()
 {
+    const Prof::Zone zone("physics: a step");
 #ifdef DEBUG
     debug_output().dbg_reused_queries_per_step() = 0;
     debug_output().dbg_new_queries_per_step() = 0;

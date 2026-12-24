@@ -127,13 +127,6 @@ void CPHShell::setMass1(float M)
         it->setMass(M / elements.size());
 }
 
-void CPHShell::MassAddBox(float mass, const Fvector& full_size)
-{
-    dMass m;
-    dMassSetBox(&m, mass, full_size.x, full_size.y, full_size.z); // mass = m_Shell->getMass()/100.f, full_size (1,1,1)
-    addEquelInertiaToEls(m);
-}
-
 float CPHShell::getMass()
 {
     float m = 0.f;
@@ -509,11 +502,6 @@ void CPHShell::setEquelInertiaForEls(const dMass& M)
         it->setInertia(M);
 }
 
-void CPHShell::addEquelInertiaToEls(const dMass& M)
-{
-    for (auto& it : elements)
-        it->addInertia(M);
-}
 static BONE_P_MAP* spGetingMap = nullptr;
 void CPHShell::build_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map)
 {

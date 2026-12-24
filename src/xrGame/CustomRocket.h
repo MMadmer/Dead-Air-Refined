@@ -70,7 +70,6 @@ public:
 
     virtual void SetLaunchParams(const Fmatrix& xform, const Fvector& vel, const Fvector& angular_vel);
 
-    void OnEvent(NET_Packet& P, u16 type) override;
     bool m_bLaunched;
 
 protected:

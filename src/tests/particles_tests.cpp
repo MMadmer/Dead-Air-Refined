@@ -69,7 +69,7 @@ struct Player
 {
     particles::Behaviour behaviour;
     particles::Effect effect;
-    const particles::World world{&wind, nullptr};
+    particles::World world{&wind, nullptr, nullptr, nullptr};
 
     Player(const void* bytes, size_t size, u32 max, float wind_share, u32 seed)
     {
@@ -317,6 +317,43 @@ TEST(particles, an_effect_is_there_as_it_starts)
     const float age = player.effect.particles().front().age;
     player.effect.advance(5000, player.world);
     CHECK_NEAR(player.effect.particles().front().age, age + 3 * particles::Effect::step_seconds, 1e-4f);
+}
+
+// What stirs the air near an effect is asked at every particle, for the share the effect gives to the wind.
+TEST(particles, each_goes_with_the_air_at_its_own_place)
+{
+    List list;
+    source(list, domains[4], domains[0]).action(12);
+    const auto played = [&](float share, bool reached) {
+        auto player = std::make_unique<Player>(list.words.data(), list.words.size() * sizeof(u32), 64, share, 7);
+        player->world.wind = [](const Fvector&, Fvector& velocity) { velocity.set(0.f, 0.f, 0.f); };
+        player->world.stir = [](const Fvector& at, Fvector& velocity) { velocity.set(at.x > 3.f ? 4.f : -4.f, 1.f, 0.f); };
+        if (reached)
+            player->world.stirred = [](const Fvector&, float) { return true; };
+        else
+            player->world.stirred = [](const Fvector&, float) { return false; };
+        for (int i = 0; i < 20; ++i)
+            player->step();
+        return player;
+    };
+    const auto still = played(1.f, false), blown = played(1.f, true), deaf = played(0.f, true);
+    CHECK(!still->effect.particles().empty());
+    CHECK(still->effect.particles().size() == blown->effect.particles().size());
+    CHECK_NEAR(still->look().sums[0], deaf->look().sums[0], 0.f);
+    bool left = false, right = false;
+    for (size_t i = 0; i < std::min(still->effect.particles().size(), blown->effect.particles().size()); ++i)
+    {
+        const particles::Particle &a = still->effect.particles()[i], &b = blown->effect.particles()[i];
+        if (a.age < 0.2f)
+            continue;
+        left |= b.pos.x < a.pos.x - 0.1f;
+        right |= b.pos.x > a.pos.x + 0.1f;
+        // Up with the air for every step it has lived.
+        const float steps = (b.pos.y - a.pos.y) / particles::Effect::step_seconds;
+        CHECK_NEAR(steps, std::round(steps), 0.01f);
+        CHECK(steps > 0.5f && steps < 20.5f);
+    }
+    CHECK(left && right);
 }
 
 TEST(particles, a_picture_between_two_steps)

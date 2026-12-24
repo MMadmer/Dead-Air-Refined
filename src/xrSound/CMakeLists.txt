@@ -18,6 +18,8 @@ target_sources_grouped(
     SoundRender_Core.cpp
     SoundRender_Core.h
     SoundRender_Rights.cpp
+    SoundSelection.cpp
+    SoundSelection.h
 )
 
 target_sources_grouped(
@@ -63,15 +65,19 @@ target_sources_grouped(
     TARGET xrSound
     NAME "Output"
     FILES
-    da_thread_music.cpp
     SoundDevice.cpp
     SoundDevice.h
+    SoundFrame.h
+    SoundMixer.cpp
+    SoundMixer.h
+    SoundMusic.cpp
+    SoundMusic.h
     SoundRender_Effects.cpp
     SoundRender_Effects.h
-    SoundRender_Target.cpp
-    SoundRender_Target.h
     SoundStream.cpp
     SoundStream.h
+    SoundVoice.cpp
+    SoundVoice.h
 )
 
 target_include_directories(xrSound

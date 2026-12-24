@@ -59,9 +59,7 @@ coverage goes to the data as `card_cover` (the far mass's leaf area per clump). 
 | rowan, black locust, box elder, horse chestnut | scans (Wikimedia Commons) | 2 + 4, 2 + 3, 2 + 3, 2 + 2 leaflets |
 | sour cherry (tree) | the shrub *Prunus cerasus*' own layers | a, b, card (shared) |
 
-`sources.json` in the work folder names every source with its url, licence and author (`ASSET_CREDITS.md`);
-`megascans_wanted.md` lists the scans that would replace the stopgaps (another species' twig, a dried leaf, one
-photograph). Each species has a master set (`pbr/<sid>/<sid>_leaf.png`, `_leaf_n`, `_leaf_rma`, `_leaf_t`: base
+`sources.json` in the work folder names every source with its url, licence and author (`ASSET_CREDITS.md`). Each species has a master set (`pbr/<sid>/<sid>_leaf.png`, `_leaf_n`, `_leaf_rma`, `_leaf_t`: base
 colour and coverage, normal, roughness / metal / AO / height, transmission; PNG and KTX2, `TEXTURE_MAPS.md`).
 
 ## Needles

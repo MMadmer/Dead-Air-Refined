@@ -1,0 +1,161 @@
+left	0
+right	1
+up	2
+down	3
+jump	4
+crouch	5
+accel	6
+sprint_toggle	7
+forward	8
+back	9
+lstrafe	10
+rstrafe	11
+llookout	12
+rlookout	13
+cam_1	14
+cam_2	15
+cam_3	16
+cam_zoom_in	17
+cam_zoom_out	18
+torch	19
+night_vision	20
+show_detector	21
+wpn_1	22
+wpn_2	23
+wpn_3	24
+wpn_4	25
+wpn_5	26
+wpn_6	27
+wpn_7	28
+artefact	29
+wpn_next	30
+wpn_fire	31
+wpn_zoom	32
+wpn_zoom_inc	33
+wpn_zoom_dec	34
+wpn_reload	35
+wpn_func	36
+wpn_firemode_prev	37
+wpn_firemode_next	38
+pause	39
+drop	40
+use	41
+scores	42
+chat	43	retired
+chat_team	44	retired
+screenshot	45
+quit	46
+console	47
+inventory	48
+buy_menu	49	retired
+skin_menu	50	retired
+team_menu	51	retired
+active_jobs	52
+vote_begin	53	retired
+show_admin_menu	54	retired
+vote	55	retired
+vote_yes	56	retired
+vote_no	57	retired
+next_slot	58
+prev_slot	59
+speech_menu_0	60	retired
+speech_menu_1	61	retired
+quick_use_1	62
+quick_use_2	63
+quick_use_3	64
+quick_use_4	65
+quick_save	66
+quick_load	67
+custom1	68
+custom2	69
+custom3	70
+custom4	71
+custom5	72
+custom6	73
+custom7	74
+custom8	75
+custom9	76
+custom10	77
+custom11	78
+custom12	79
+custom13	80
+custom14	81
+custom15	82
+cam_autoaim	83
+pda_tab1	84
+pda_tab2	85
+pda_tab3	86
+pda_tab4	87
+pda_tab5	88
+pda_tab6	89
+look_around	90
+move_around	91
+crouch_toggle	92
+turn_engine	93
+cam_4	94
+enter	95
+map	96
+contacts	97
+ext_1	98
+speech_menu_2	99	retired
+speech_menu_3	100	retired
+speech_menu_4	101	retired
+speech_menu_5	102	retired
+speech_menu_6	103	retired
+speech_menu_7	104	retired
+speech_menu_8	105	retired
+speech_menu_9	106	retired
+use_bandage	107
+use_medkit	108
+alife_command	109
+kick	110
+editor	111
+ui_move	112
+ui_move_left	113
+ui_move_right	114
+ui_move_up	115
+ui_move_down	116
+ui_move_secondary	117
+ui_click_1	118
+ui_click_2	119
+ui_accept	120
+ui_back	121
+ui_action_1	122
+ui_action_2	123
+ui_tab_prev	124
+ui_tab_next	125
+ui_button_1	126
+ui_button_2	127
+ui_button_3	128
+ui_button_4	129
+ui_button_5	130
+ui_button_6	131
+ui_button_7	132
+ui_button_8	133
+ui_button_9	134
+ui_button_0	135
+pda_map_move	136
+pda_map_move_left	137
+pda_map_move_right	138
+pda_map_move_up	139
+pda_map_move_down	140
+pda_map_zoom_in	141
+pda_map_zoom_out	142
+pda_map_zoom_reset	143
+pda_map_show_actor	144
+pda_map_show_legend	145
+pda_filter_toggle	146
+talk_switch_to_trade	147
+talk_log_scroll	148
+talk_log_scroll_up	149
+talk_log_scroll_down	150
+wpn_8	151
+debug_menu	152
+weapon_wheel	153
+aim_lean_left	154
+aim_lean_right	155
+aim_zoom_in	156
+aim_zoom_out	157
+aim_firemode	158
+aim_wpn_func	159
+aim_wpn_next	160

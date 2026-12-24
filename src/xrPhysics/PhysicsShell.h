@@ -168,7 +168,6 @@ public:
     virtual const Fvector& local_mass_Center() = 0;
     virtual float getRadius() = 0;
     virtual void GetGlobalTransformDynamic(Fmatrix* m) const = 0;
-    virtual void get_MaxAreaDir(Fvector& dir) = 0;
     virtual ObjectContactCallbackFun* get_ObjectContactCallback() = 0;
     virtual void Fix() = 0;
     virtual void ReleaseFixed() = 0;
@@ -348,7 +347,6 @@ public:
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual void setMass1(float M) = 0;
     virtual void SmoothElementsInertia(float k) = 0;
-    virtual void MassAddBox(float mass, const Fvector& full_size) = 0;
     virtual CPhysicsElement* get_Element(u16 bone_id) = 0;
     virtual CPhysicsElement* get_Element(const shared_str& bone_name) = 0;
     virtual CPhysicsElement* get_Element(LPCSTR bone_name) = 0;
@@ -379,7 +377,6 @@ public:
     virtual void preBuild_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map = nullptr) = 0;
     virtual void Build(bool disable = false) = 0;
     virtual void ActivatingBonePoses(IKinematics& K) = 0;
-    virtual void SetMaxAABBRadius(float size){};
 
     virtual void AddTracedGeom(u16 element = 0, u16 geom = 0) = 0;
     virtual void SetAllGeomTraced() = 0;
@@ -415,7 +412,6 @@ CPhysicsJoint* P_create_Joint(
     CPhysicsJoint::enumType type, CPhysicsElement* first, CPhysicsElement* second);
 CPhysicsElement* P_create_Element();
 CPhysicsShell* P_create_Shell();
-CPhysicsShell* P_create_splited_Shell();
 CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, LPCSTR fixed_bones);
 CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, xr_vector<u16>& fixed_bones);
 CPhysicsShell* P_build_Shell(

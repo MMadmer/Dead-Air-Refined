@@ -151,7 +151,6 @@ public:
 // debug
 #ifdef DEBUG
     virtual void OnRender();
-    void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) override;
 #endif
 
     virtual bool bfExecMovement() { return (false); };
@@ -166,7 +165,6 @@ public:
     virtual Feel::Sound* dcast_FeelSound() { return this; }
     virtual void Hit(SHit* pHDS);
 
-    virtual void OnEvent(NET_Packet& P, u16 type);
     virtual void net_Destroy();
     virtual bool UsedAI_Locations();
     ///////////////////////////////////////////////////////////////////////

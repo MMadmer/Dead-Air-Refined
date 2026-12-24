@@ -136,6 +136,8 @@ target_sources_grouped(
     Debug/CrashReport.h
     Hitches.cpp
     Hitches.h
+    Prof.cpp
+    Prof.h
     xrDebug.cpp
     xrDebug.h
     xrDebug_macros.h

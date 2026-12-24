@@ -147,7 +147,6 @@ struct attachable_hud_item
 
     void setup_firedeps(firedeps& fd);
 
-    void render(u32 context_id, IRenderable* root);
     void render_item_ui() const;
     bool render_item_ui_query() const;
     bool need_renderable() const;
@@ -179,8 +178,8 @@ public:
     void load(const shared_str& model_name);
     void load_default() { load("actor_hud_05"); };
     void update(const Fmatrix& trans);
-    void render_hud(u32 context_id, IRenderable* root);
-    void render_shadow(u32 context_id, IRenderable* root);
+    // The hands and what they hold; owner: whose they are.
+    void scene_parts(IRenderable& owner, SceneParts& hands) const;
     void render_item_ui() const;
     bool render_item_ui_query() const;
     u32 anim_play(u16 part, const MotionID& M, BOOL bMixIn, const CMotionDef*& md, float speed, IKinematicsAnimated* itemModel);
@@ -192,6 +191,10 @@ public:
     // dump: when the hands hold nothing playable, the first question is which rig is loaded.
     IKinematicsAnimated* hands_model() const { return m_model; }
     attachable_hud_item* create_hud_item(const shared_str& sect);
+    // The player has got an item with that hud section, or an outfit with those hands: the model is read before it is put
+    // to use.
+    static void announce_item(const shared_str& sect);
+    static void announce_hands(const shared_str& sect);
 
     void attach_item(CHudItem* item);
     bool allow_activation(CHudItem* item) const;

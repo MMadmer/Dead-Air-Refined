@@ -60,11 +60,6 @@ CCar::CCar()
     e_state_steer = idle;
     e_state_drive = neutral;
     m_current_gear_ratio = phInfinity;
-    rsp = false;
-    lsp = false;
-    fwp = false;
-    bkp = false;
-    brp = false;
     ///////////////////////////////
     //////////////////////////////
     /////////////////////////////
@@ -421,12 +416,11 @@ void CCar::VisualUpdate(float fov)
     }
 
     UpdateExhausts();
-    m_lights.Update();
 }
 
-void CCar::renderable_Render(u32 context_id, IRenderable* root)
+void CCar::renderable_Drawn()
 {
-    inherited::renderable_Render(context_id, root);
+    inherited::renderable_Drawn();
     if (m_car_weapon)
         m_car_weapon->Render_internal();
 }
@@ -436,7 +430,7 @@ void CCar::net_Export(NET_Packet& P)
     inherited::net_Export(P);
 }
 
-void CCar::OnHUDDraw(u32 context_id, CCustomHUD* /*hud*/, IRenderable* /*root*/)
+void CCar::OnHUDDraw(SceneParts& /*hands*/)
 {
 #ifdef DEBUG
     Fvector velocity;
@@ -607,6 +601,14 @@ bool CCar::Enter(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos
     return false;
 }
 
+void CCar::FindExit()
+{
+    if (!m_doors.empty())
+        m_doors.begin()->second.GetExitPosition(m_exit_position);
+    else
+        m_exit_position.set(Position());
+}
+
 bool CCar::Exit(const Fvector& pos, const Fvector& dir)
 {
     xr_map<u16, SDoor>::iterator i, e;
@@ -713,9 +715,7 @@ void CCar::ParseDefinitions()
     m_fuel_consumption /= 100000.f;
     if (ini->line_exist("car_definition", "exhaust_particles"))
         m_exhaust_particles = ini->r_string("car_definition", "exhaust_particles");
-    ///////////////////////////////lights///////////////////////////////////////////////////
-    m_lights.Init(this);
-    m_lights.ParseDefinitions();
+    m_lights.Load(*this);
 
     if (ini->section_exist("animations"))
     {
@@ -1036,28 +1036,6 @@ void CCar::StopBreaking()
         Drive();
     b_breaks = false;
 }
-void CCar::PressRight()
-{
-    if (lsp)
-    {
-        if (!fwp)
-            Steer(0.0f);
-    }
-    else
-        Steer(1.0f);
-    rsp = true;
-}
-void CCar::PressLeft()
-{
-    if (rsp)
-    {
-        if (!fwp)
-            Steer(0.0f);
-    }
-    else
-        Steer(-1.0f);
-    lsp = true;
-}
 void CCar::PressForward()
 {
     if (bkp)
@@ -1108,22 +1086,6 @@ void CCar::DriveForward()
     if (1 == CurrentTransmission() || 0 == CurrentTransmission())
         Starter();
     Drive();
-}
-void CCar::ReleaseRight()
-{
-    if (lsp)
-        Steer(-1.0f);
-    else
-        Steer(0.0f);
-    rsp = false;
-}
-void CCar::ReleaseLeft()
-{
-    if (rsp)
-        Steer(1.0f);
-    else
-        Steer(0.0f);
-    lsp = false;
 }
 void CCar::ReleaseForward()
 {
@@ -1497,24 +1459,21 @@ void CCar::ResetKeys()
 {
     bkp = false;
     fwp = false;
-    lsp = false;
-    rsp = false;
+    brp = false;
 }
 
-void CCar::OnEvent(NET_Packet& P, u16 type)
+void CCar::OnEvent(const GameEvent& event)
 {
-    inherited::OnEvent(P, type);
-    CExplosive::OnEvent(P, type);
+    inherited::OnEvent(event);
+    CExplosive::OnEvent(event);
 
     //обработка сообщений, нужных для работы с багажником машины
-    u16 id;
-    switch (type)
+    switch (event.type)
     {
     case GE_TRADE_BUY:
     case GE_OWNERSHIP_TAKE:
     {
-        P.r_u16(id);
-        IGameObject* O = Level().Objects.net_Find(id);
+        IGameObject* O = Level().Objects.net_Find(event.as<GameEvent::Object>().id);
         if (!O)
             break;
         if (CInventoryItem* item = smart_cast<CInventoryItem*>(O); item && GetInventory()->CanTakeItem(item))
@@ -1524,23 +1483,19 @@ void CCar::OnEvent(NET_Packet& P, u16 type)
         }
         else
         {
-            NET_Packet P2;
-            u_EventGen(P2, GE_OWNERSHIP_REJECT, ID());
-            P2.w_u16(u16(O->ID()));
-            u_EventSend(P2);
+            Level().Post({ GE_OWNERSHIP_REJECT, ID(), GameEvent::Release{ O->ID() } });
         }
     }
     break;
     case GE_TRADE_SELL:
     case GE_OWNERSHIP_REJECT:
     {
-        P.r_u16(id);
+        const auto& [id, just_before_destroy, position] = event.as<GameEvent::Release>();
         IGameObject* O = Level().Objects.net_Find(id);
         if (!O)
             break;
 
-        const bool just_before_destroy = !P.r_eof() && P.r_u8();
-        const bool dont_create_shell = (type == GE_TRADE_SELL) || just_before_destroy;
+        const bool dont_create_shell = (event.type == GE_TRADE_SELL) || just_before_destroy;
         O->SetTmpPreDestroy(just_before_destroy);
         GetInventory()->DropItem(smart_cast<CGameObject*>(O), just_before_destroy, dont_create_shell);
     }
@@ -1607,10 +1562,7 @@ void CCar::CarExplode()
     CActor* A = OwnerActor();
     if (A)
     {
-        if (!m_doors.empty())
-            m_doors.begin()->second.GetExitPosition(m_exit_position);
-        else
-            m_exit_position.set(Position());
+        FindExit();
         A->detach_Vehicle();
         if (A->g_Alive() <= 0.f)
             A->character_physics_support()->movement()->DestroyCharacter();

@@ -4,9 +4,7 @@
 #include "SoundRender_Emitter.h"
 #include "SoundRender_Scene.h"
 #include "SoundRender_Source.h"
-#include "SoundRender_Target.h"
 
-#include "xrCore/Threading/ScopeLock.hpp"
 #include "xrServerEntities/ai_sounds.h"
 
 extern float psSoundCull;
@@ -17,7 +15,17 @@ constexpr float EVENT_PULSE = .5f; // seconds between two times the world hears 
 constexpr float EVENT_PULSE_SPREAD = .03f;
 constexpr float FADE_SPEED = 10.f;       // of the whole volume a second
 constexpr float OCCLUSION_SPEED = 1.f;
+constexpr float OCCLUSION_PERIOD = .05f; // seconds between two looks at the walls
 constexpr float VOLUME_SETTLING = .158f; // seconds to 63 % of a change
+
+// What went out of hearing is heard again once it is clearly in it: at the limit it would come and go.
+constexpr float BACK_LOUDER = 1.41f;
+constexpr float BACK_NEARER = .97f;
+
+constexpr float AHEAD = .1f; // seconds; a sound that is to begin sooner is the mixer's to begin, to the sample
+constexpr float HOLD = .15f; // seconds a voice is not taken away for
+constexpr float FADING_IMPORTANCE = .5f; // of a short sound at its end, against its beginning
+constexpr float SLOWEST = .01f; // of its speed; a slower sound stands still
 } // namespace
 
 void CSoundRender_Emitter::set_position(const Fvector& pos)
@@ -56,7 +64,9 @@ void CSoundRender_Emitter::switch_to_2D()
     set_priority(100.f);
 }
 
-u32 CSoundRender_Emitter::play_time() { return m_state == stPlaying ? u32(m_played * 1000.) : 0; }
+u32 CSoundRender_Emitter::play_time() { return m_state == stPlaying ? u32(std::max(m_played, 0.) * 1000.) : 0; }
+
+bool CSoundRender_Emitter::short_one() const { return !m_looped && m_length <= SoundCache::LONGEST; }
 
 void CSoundRender_Emitter::start(const ref_sound& owner, u32 flags, float delay)
 {
@@ -81,15 +91,15 @@ void CSoundRender_Emitter::start(const ref_sound& owner, u32 flags, float delay)
                 m_chain.add(SoundRender->streamer_choice(static_cast<CSoundRender_Source*>(tail)));
     m_length = m_chain.length();
 
-    m_delay = delay;
-    m_state = delay > EPS_L ? stDelayed : stStarting;
+    m_delay = std::max(delay, 0.f);
+    m_state = stStarting;
 }
 
 void CSoundRender_Emitter::attach(CSoundRender_Source* tail)
 {
-    release_voice();
     m_chain.add(tail);
     m_length = m_chain.length();
+    m_restart = has_voice();
 }
 
 void CSoundRender_Emitter::rewind()
@@ -104,14 +114,6 @@ void CSoundRender_Emitter::pause(bool paused, int id)
         m_paused = id;
     else if (!paused && m_paused == id)
         m_paused = 0;
-}
-
-void CSoundRender_Emitter::release_voice()
-{
-    ScopeLock lock(&SoundRender->voices_lock);
-    if (target)
-        target->stop();
-    target = nullptr;
 }
 
 // The sound no longer plays: its owner holds no emitter, and a sound a replacement of the streamer mode played in
@@ -129,26 +131,14 @@ void CSoundRender_Emitter::release_owner()
 void CSoundRender_Emitter::stop(bool isDeffered)
 {
     if (isDeffered)
-    {
         m_stopping = true;
-        return;
-    }
-    release_voice();
-    if (!owner_data)
-        return;
-    forget_events();
-    release_owner();
-}
-
-void CSoundRender_Emitter::forget_events()
-{
-    if (owner_data)
-        std::erase_if(scene->get_events(), [this](const auto& event) { return event.first == owner_data; });
+    else if (owner_data)
+        release_owner();
 }
 
 void CSoundRender_Emitter::propagate()
 {
-    m_to_event += ::Random.randF(EVENT_PULSE - EVENT_PULSE_SPREAD, EVENT_PULSE + EVENT_PULSE_SPREAD);
+    m_to_event = ::Random.randF(EVENT_PULSE - EVENT_PULSE_SPREAD, EVENT_PULSE + EVENT_PULSE_SPREAD);
     if (!owner_data->g_type || !owner_data->g_object || !scene->get_events_handler())
         return;
 
@@ -171,52 +161,54 @@ float CSoundRender_Emitter::attenuation() const
     return std::clamp(p_source.min_distance / (psSoundRolloff * dist), 0.f, 1.f);
 }
 
-float CSoundRender_Emitter::occlusion()
+float CSoundRender_Emitter::occlusion(float dt)
 {
-    return b2D || owner_data->g_type == SOUND_TYPE_WORLD_AMBIENT ? 1.f :
-                                                                   scene->get_occlusion(p_source.position, .2f, m_occluder);
+    if (b2D || owner_data->g_type == SOUND_TYPE_WORLD_AMBIENT)
+        return 1.f;
+    m_to_ray -= dt;
+    if (m_to_ray <= 0.f)
+    {
+        // Sounds that began together do not look together ever after.
+        m_to_ray = OCCLUSION_PERIOD * (1.f + .1f * float(m_number % 5));
+        m_let_through = scene->get_occlusion(p_source.position, .2f, m_occluder);
+    }
+    return m_let_through;
 }
 
-float CSoundRender_Emitter::priority() const { return smooth_volume * attenuation() * priority_scale; }
-
-void CSoundRender_Emitter::update(float dt, float real_dt)
+void CSoundRender_Emitter::update(float real_dt, float stood)
 {
     VERIFY2(owner_data || m_state == stStopped, "owner");
-    m_audible = false;
     if (m_state == stStopped)
         return;
     if (m_paused || (m_stopping && m_state != stPlaying))
     {
-        release_voice();
+        m_audible = has_voice();
         if (m_stopping)
             stop(false);
         return;
     }
 
-    m_to_event -= dt;
+    const float dt = real_dt * time_factor();
     switch (m_state)
     {
-    case stDelayed:
-        m_delay -= dt;
-        if (m_delay <= 0.f)
-            m_state = stStarting;
-        break;
+    case stDelayed: m_delay = std::max(m_delay - dt, 0.f); [[fallthrough]];
     case stStarting:
-        m_state = stPlaying;
-        m_place = m_played = 0.;
-        m_to_event = 0.f;
-        fade_volume = 1.f;
-        occluder_volume = occlusion();
-        smooth_volume = p_source.base_volume * p_source.volume * slider() * occluder_volume;
-        m_audible = listen(real_dt);
+        m_state = m_delay <= AHEAD ? stPlaying : stDelayed;
+        if (m_state == stPlaying)
+            begin();
         break;
     default:
+        // Where the sound is, is where its voice is: what the voice waited for its samples is no time of the sound's.
+        if (has_voice())
+        {
+            m_voiced += real_dt;
+            const float stand = std::exchange(m_stood, stood) - stood;
+            m_place += double(stand * time_factor()) * speed();
+            m_played += stand * time_factor();
+        }
+        m_to_event -= dt;
         if (!advance(dt))
         {
-            ScopeLock lock(&SoundRender->voices_lock);
-            if (target)
-                target->finish();
-            target = nullptr;
             release_owner();
             return;
         }
@@ -226,15 +218,25 @@ void CSoundRender_Emitter::update(float dt, float real_dt)
             stop(false);
             return;
         }
-        if (!m_audible)
-            release_voice();
-        else if (target)
-            target->set_priority(priority());
+        m_unheard = !m_audible;
         break;
     }
 
-    if (m_to_event <= 0.f)
+    if (m_state == stPlaying && m_to_event <= 0.f)
         propagate();
+}
+
+void CSoundRender_Emitter::begin()
+{
+    m_place = m_seek < 0. ? -double(m_delay) * speed() : std::exchange(m_seek, -1.);
+    m_played = m_place / speed();
+    m_to_event = m_delay;
+    m_to_ray = 0.f;
+    fade_volume = 1.f;
+    occluder_volume = occlusion(0.f);
+    smooth_volume = p_source.base_volume * p_source.volume * slider() * occluder_volume;
+    m_audible = listen(0.f);
+    m_unheard = !m_audible;
 }
 
 // False when the sound is over.
@@ -245,13 +247,9 @@ bool CSoundRender_Emitter::advance(float dt)
         m_place = std::exchange(m_seek, -1.);
         m_played = m_place / speed();
         m_to_event = 0.f;
-        if (target)
-            target->restart();
+        m_restart = has_voice();
         return true;
     }
-    // A voice that waits for its first samples holds the sound where it is.
-    if (target && !target->sounding())
-        return true;
     m_played += dt;
     m_place += dt * speed();
     if (m_place < m_length)
@@ -268,23 +266,71 @@ bool CSoundRender_Emitter::listen(float dt)
     // alike and must not make sounds disappear.
     const float volume = slider();
     const bool muted = volume < EPS_S;
+    const float least = psSoundCull * (m_unheard ? BACK_LOUDER : 1.f);
     bool quiet = muted;
     if (b2D)
         occluder_volume = 1.f;
     else
     {
-        if (SoundRender->listener_position().distance_to(p_source.position) > p_source.max_distance)
+        const float farthest = p_source.max_distance * (m_unheard ? BACK_NEARER : 1.f);
+        if (SoundRender->listener_position().distance_to(p_source.position) > farthest)
         {
             smooth_volume = 0.f;
             return false;
         }
-        quiet = quiet || attenuation() * p_source.base_volume * p_source.volume < psSoundCull;
-        const float step = OCCLUSION_SPEED * dt;
-        occluder_volume = std::clamp(occluder_volume + std::clamp(occlusion() - occluder_volume, -step, step), 0.f, 1.f);
+        quiet = quiet || attenuation() * p_source.base_volume * p_source.volume < least;
+        if (has_voice())
+        {
+            const float step = OCCLUSION_SPEED * dt;
+            occluder_volume =
+                std::clamp(occluder_volume + std::clamp(occlusion(dt) - occluder_volume, -step, step), 0.f, 1.f);
+        }
+        else if (!quiet)
+            occluder_volume = occlusion(dt);
     }
     fade_volume = std::clamp(fade_volume + dt * FADE_SPEED * (m_stopping || quiet ? -1.f : 1.f), 0.f, 1.f);
 
     const float aim = p_source.base_volume * p_source.volume * volume * occluder_volume * fade_volume;
     smooth_volume += (aim - smooth_volume) * (1.f - std::exp(-dt / VOLUME_SETTLING));
-    return !muted && smooth_volume >= psSoundCull * volume;
+    return !muted && smooth_volume >= least * volume;
+}
+
+SoundSelection::Claim CSoundRender_Emitter::claim()
+{
+    // What is held is silent, and what is nearly over has said what it had to say.
+    float importance = m_paused ? 0.f : smooth_volume * attenuation() * priority_scale;
+    if (short_one())
+        importance *= 1.f - (1.f - FADING_IMPORTANCE) * float(std::clamp(m_place / m_length, 0., 1.));
+    return { .importance = importance,
+        .number = m_number,
+        .kind = SoundSelection::kind_of(u32(owner_data->g_type)),
+        .voiced = has_voice(),
+        .kept = has_voice() && m_voiced < HOLD && !m_paused,
+        .owner = this };
+}
+
+void CSoundRender_Emitter::begin_voice(u32 id, double now)
+{
+    voice.id = id;
+    voice.chain = m_chain;
+    voice.from = std::max(m_place, 0.);
+    voice.begins = now + std::max(-m_place, 0.) / (speed() * std::max(time_factor(), SLOWEST));
+    voice.looped = m_looped;
+    m_restart = false;
+    m_voiced = m_stood = 0.f;
+}
+
+void CSoundRender_Emitter::tell_voice()
+{
+    voice.flat = b2D;
+    voice.room = in_room();
+    voice.pitch = p_source.freq * time_factor();
+    voice.held = m_paused || voice.pitch < SLOWEST;
+    voice.position = p_source.position;
+    voice.min_distance = p_source.min_distance;
+    voice.max_distance = p_source.max_distance;
+    voice.gain = smooth_volume;
+    // The occluded share of what the walls take of the volume takes the highs as well.
+    const float share = (1.f - occluder_volume) / (1.f - psSoundOcclusionScale);
+    voice.occlusion = b2D ? 0.f : std::clamp(share, 0.f, 1.f) * psSoundOcclusionHF;
 }

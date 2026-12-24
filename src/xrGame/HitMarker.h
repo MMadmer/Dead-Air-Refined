@@ -17,7 +17,7 @@ struct SHitMark
     CUIStaticItem* m_UIStaticItem;
     float m_StartTime;
     float m_HitDirection;
-    CLAItem* m_lanim;
+    const CLAItem* m_lanim;
 
     SHitMark(const ui_shader& sh, const Fvector& dir);
     ~SHitMark();
@@ -34,7 +34,7 @@ struct SGrenadeMark
     CUIStaticItem* m_UIStaticItem;
     float m_LastTime;
     float m_Angle;
-    CLAItem* m_LightAnim;
+    const CLAItem* m_LightAnim;
 
     SGrenadeMark(const ui_shader& sh, CGrenade* grn);
     ~SGrenadeMark();

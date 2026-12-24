@@ -58,6 +58,9 @@ constexpr float kNoiseFrequency = 1.f / 14.f;
 constexpr float kNoiseShare = 0.6f;
 // The medium drifts slower than the wind at 10 m: it is the air near the ground.
 constexpr float kDriftShare = 0.6f;
+// Where a local source of wind moves the medium: how long a wisp is followed before it is given up for another, s, and
+// how fast the air is that breaks the wisps up into small ones, m/s.
+constexpr float kStirWalk = 2.5f, kStirBreaks = 3.f;
 // The history's share (DOOM keeps 0.95; a swaying crown's shadow must not trail).
 constexpr float kHistory = 0.9f;
 // The lamps' history: as much of it, less in the reach of a lamp that changed; of a froxel sampled every other frame
@@ -486,7 +489,8 @@ bool CRenderTarget::phase_froxel_air(CBackend& cmd_list, bool lamps)
         cmd_list.set_c("da_froxel_media", kExtinction, ground ? kHeightFalloff : 0.f, wisps ? kNoiseShare : 0.f,
             ground ? g_ground + kEyesHeight : 0.f);
         cmd_list.set_c("da_froxel_wind", f.drift.x, 0.f, f.drift.z, kNoiseFrequency);
-        cmd_list.set_c("da_froxel_frame", jitter, float(cascades), history ? kHistory : 0.f, 0.f);
+        cmd_list.set_c("da_froxel_frame", jitter, float(cascades), history ? kHistory : 0.f, fmodf(air.time, kStirWalk) / kStirWalk);
+        cmd_list.set_c("da_froxel_stir", kStirWalk, 1.f / kStirBreaks, 0.f, 0.f);
     });
     if (cascades)
         rt_smap_depth->set_slice_read(SE_SUN_FAR);

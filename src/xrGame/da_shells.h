@@ -32,6 +32,8 @@ struct Ejection
 bool eject(const Ejection& shot);
 // Main thread, once a frame.
 void update();
+// The ground in the box is another one now: what rested on it falls.
+void ground_changed(const Fbox& box);
 void level_unload();
 // qa_shells: how many cases there are, flying, sliding and lying, and where the nearest lie.
 void report();

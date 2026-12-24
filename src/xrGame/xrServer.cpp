@@ -4,6 +4,7 @@
 #include "xrServer_Objects_ALife_All.h"
 #include "Level.h"
 #include "ai_space.h"
+#include "alife_simulator.h"
 #include "game_sv_base.h"
 #include "xrEngine/GameFont.h"
 #include "xrEngine/PerformanceAlert.hpp"
@@ -35,29 +36,28 @@ void xrServer::Update()
     stats.Update.Begin();
     VERIFY(verify_entities());
 
-    SendHits();
     game->Update();
 
     VERIFY(verify_entities());
     stats.Update.End();
 }
 
-// A hit waits for the update: whoever dealt it may be gone by then, and a hit of nobody's is dropped.
-void xrServer::SendHits()
-{
-    m_hits.Drain([this](NET_Packet& P) {
-        u16 id;
-        P.r_begin(id);
-        P.r_advance(sizeof(u32) + 2 * sizeof(u16)); // time, type, whom it hits
-        if (ID_to_entity(P.r_u16()))
-            Send(P);
-    });
-}
-
-void xrServer::Send(const NET_Packet& P)
+void xrServer::Tell(const GameEvent& event)
 {
     if (m_client)
-        Level().OnMessage(P);
+        Level().Hear(event);
+}
+
+void xrServer::Tell(const NET_Packet& spawn)
+{
+    if (m_client)
+        Level().Hear(spawn);
+}
+
+void xrServer::Tell(const LevelRestart& restart)
+{
+    if (m_client)
+        Level().Hear(restart);
 }
 
 // Sends an object and, before it, whoever holds it.
@@ -97,7 +97,7 @@ void xrServer::Perform_connect_spawn(CSE_Abstract* E, NET_Packet& P)
     }
     E->s_flags = save;
 
-    Send(P);
+    Tell(P);
 }
 
 void xrServer::ConnectPlayer()
@@ -123,33 +123,68 @@ void xrServer::OnMessage(NET_Packet& P)
     {
     case M_UPDATE: Process_update(P); break;
     case M_SPAWN: Process_spawn(P); break;
-    case M_EVENT: Process_event(P); break;
+    case M_EVENT:
+        if (const std::optional<GameEvent> event = GameEvent::Read(P))
+            Apply(*event);
+        break;
     case M_EVENT_PACK:
     {
-        NET_Packet tmpP;
+        NET_Packet event;
         while (!P.r_eof())
         {
-            tmpP.B.count = P.r_u8();
-            P.r(&tmpP.B.data, tmpP.B.count);
-            OnMessage(tmpP);
+            event.B.count = P.r_u8();
+            P.r(&event.B.data, event.B.count);
+            OnMessage(event);
         }
         break;
     }
-    case M_SWITCH_DISTANCE: game->switch_distance(P); break;
+    case M_SWITCH_DISTANCE:
+        if (ai().get_alife())
+            game->alife().set_switch_distance(P.r_float());
+        break;
     case M_CHANGE_LEVEL:
-        if (game->change_level(P))
-            Send(P);
+        if (!ai().get_alife() || game->alife().change_level(P))
+            Tell(LevelRestart{});
         break;
-    case M_SAVE_GAME: game->save_game(P); break;
+    case M_SAVE_GAME:
+        if (ai().get_alife())
+        {
+            shared_str name;
+            P.r_stringZ(name);
+            const bool update_name = !!P.r_u8();
+            game->alife().request_save(name.c_str(), update_name, P.r_eof() || P.r_u8());
+        }
+        break;
     case M_LOAD_GAME:
-        if (game->load_game(P))
-            Send(P);
+    {
+        shared_str name;
+        P.r_stringZ(name);
+        LoadGame(name);
         break;
-    case M_RELOAD_GAME: Send(P); break;
+    }
+    case M_RELOAD_GAME: Tell(LevelRestart{}); break;
     case M_SAVE_PACKET: Process_save(P); break;
     }
 
     VERIFY(verify_entities());
+}
+
+void xrServer::LoadGame(const shared_str& name)
+{
+    if (!ai().get_alife() || game->alife().load_game(name.c_str(), true))
+        Tell(LevelRestart{ name });
+}
+
+u16 xrServer::PerformIDgen(const u16 ID)
+{
+    if (ID != ObjectIds::Invalid)
+    {
+        R_ASSERT2(m_ids.Take(ID), "Requesting ID has already been used!");
+        return ID;
+    }
+    const u16 id = m_ids.Take();
+    R_ASSERT2(id != ObjectIds::Invalid, "Not enough IDs");
+    return id;
 }
 
 CSE_Abstract* xrServer::entity_Create(pcstr name) { return F_entity_Create(name); }
@@ -163,7 +198,7 @@ void xrServer::entity_Destroy(CSE_Abstract*& P)
 
     R_ASSERT(P);
     entities.erase(P->ID);
-    m_tID_Generator.vfFreeID(P->ID, Device.TimerAsync());
+    FreeID(P->ID);
 
     if (P->owner && P->owner->owner == P)
         P->owner->owner = nullptr;

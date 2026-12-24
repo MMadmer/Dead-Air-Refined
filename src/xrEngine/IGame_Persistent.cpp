@@ -16,6 +16,7 @@
 #include "CustomHUD.h"
 #include "da_media.h"
 #include "da_loading_presenter.h"
+#include "xrAssets/Lane.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 
 IGame_Persistent* g_pGamePersistent = nullptr;
@@ -130,6 +131,8 @@ void IGame_Persistent::Level_Set(u32 id)
 {
     if (id >= Levels.size())
         return;
+    // The loaders look for their files in the level's folder too.
+    const Assets::Lane::Pause pause(Assets::lane());
     FS.get_path("$level$")->_set(Levels[id].folder);
     Level_Current = id;
 }
@@ -580,6 +583,7 @@ void IGame_Persistent::UpdateParticles()
     }
     const u32 now = Device.dwTimeGlobal;
     xr_parallel_for(TaskRange<size_t>(0, ps_frame.size(), 4), [this, now](const TaskRange<size_t>& range) {
+        const Prof::Zone zone("particles: motion");
         for (size_t i = range.begin(); i != range.end(); ++i)
             ps_frame[i]->Simulate(now - ps_frame[i]->m_lived);
     });

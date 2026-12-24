@@ -107,10 +107,7 @@ void CWeaponRG6::FireStart()
         VERIFY(pGrenade);
         pGrenade->SetInitiator(H_Parent()->ID());
 
-        NET_Packet P;
-        u_EventGen(P, GE_LAUNCH_ROCKET, ID());
-        P.w_u16(u16(getCurrentRocket()->ID()));
-        u_EventSend(P);
+        Level().Post({ GE_LAUNCH_ROCKET, ID(), GameEvent::Release{ getCurrentRocket()->ID() } });
         dropCurrentRocket();
     }
 }
@@ -128,25 +125,17 @@ u8 CWeaponRG6::AddCartridge(u8 cnt)
     return k;
 }
 
-void CWeaponRG6::OnEvent(NET_Packet& P, u16 type)
+void CWeaponRG6::OnEvent(const GameEvent& event)
 {
-    inheritedSG::OnEvent(P, type);
-
-    u16 id;
-    switch (type)
+    inheritedSG::OnEvent(event);
+    switch (event.type)
     {
-    case GE_OWNERSHIP_TAKE:
-    {
-        P.r_u16(id);
-        inheritedRL::AttachRocket(id, this);
-    }
-    break;
+    case GE_OWNERSHIP_TAKE: inheritedRL::AttachRocket(event.as<GameEvent::Object>().id, this); break;
     case GE_OWNERSHIP_REJECT:
     case GE_LAUNCH_ROCKET:
     {
-        bool bLaunch = (type == GE_LAUNCH_ROCKET);
-        P.r_u16(id);
-        inheritedRL::DetachRocket(id, bLaunch);
+        bool bLaunch = (event.type == GE_LAUNCH_ROCKET);
+        inheritedRL::DetachRocket(event.as<GameEvent::Release>().item, bLaunch);
     }
     break;
     }

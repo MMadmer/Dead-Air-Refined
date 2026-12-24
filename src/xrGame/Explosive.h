@@ -29,7 +29,7 @@ public:
     virtual void Explode();
     virtual void ExplodeParams(const Fvector& pos, const Fvector& dir);
 
-    virtual void OnEvent(NET_Packet& P, u16 type); //{inherited::OnEvent( P, type);}
+    virtual void OnEvent(const GameEvent& event);
     virtual void OnAfterExplosion();
     virtual void OnBeforeExplosion();
     virtual void SetCurrentParentID(u16 parent_id) { m_iCurrentParentID = parent_id; }

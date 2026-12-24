@@ -3,7 +3,7 @@
 
 class CEntityAlive;
 class CBlend;
-struct SGameMtlPair;
+struct SurfaceContact;
 class CStepManager
 {
     u8 m_legs_count;
@@ -15,13 +15,6 @@ class CStepManager
 
     u16 m_foot_bones[MAX_LEGS_COUNT];
     CBlend* m_blend;
-    struct material_sound
-    {
-        u8 m_last_step_sound_played;
-        SGameMtlPair* last_mtl_pair;
-        material_sound() : m_last_step_sound_played(u8(-1)), last_mtl_pair(0) {}
-        void play_next(SGameMtlPair* mtl_pair, CEntityAlive* object, float volume, bool b_hud_mode);
-    } m_step_sound;
 
     u32 m_time_anim_started;
 
@@ -52,6 +45,8 @@ private:
     // Feeds env::Water::Wake from every foot that is moving through water. dist_sqr is
     // the squared distance to the camera, so a distant NPC cannot burn one of the eight slots.
     void UpdateWaterWake(float dist_sqr);
+    // What the foot came down on.
+    SurfaceContact foot_contact(ELegType leg, float power, bool own);
     void reload_foot_bones();
     void load_foot_bones(CInifile::Sect& data);
 
