@@ -22,7 +22,6 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "encyclopedia_article.h"
 #include "GametaskManager.h"
-#include "GameTaskDefs.h"
 #include "InfoPortion.h"
 #include "Inventory.h"
 #include "CustomDetector.h"
@@ -92,64 +91,24 @@ void xms_dialogs_for(CGameObject* partner, CGameObject* actor, xr_vector<shared_
 }
 } // namespace
 
-void CActor::AddEncyclopediaArticle(const CInfoPortion* info_portion) const
+void CActor::LearnArticles(const InfoDefinition& info) const
 {
-    VERIFY(info_portion);
-    ARTICLE_VECTOR& article_vector = encyclopedia_registry->registry().objects();
-
-    auto last_end = article_vector.end();
-    auto B = article_vector.begin();
-    auto E = last_end;
-
-    for (ARTICLE_ID_VECTOR::const_iterator it = info_portion->ArticlesDisable().begin();
-        it != info_portion->ArticlesDisable().end(); it++)
+    if (!info.outdated_articles.empty())
     {
-        FindArticleByIDPred pred(*it);
-        last_end = std::remove_if(B, last_end, pred);
+        std::erase_if(encyclopedia_registry->registry().objects(), [&info](const ARTICLE_DATA& known) {
+            return std::ranges::find(info.outdated_articles, known.article_id) != info.outdated_articles.end();
+        });
     }
-    article_vector.erase(last_end, E);
 
-    for (ARTICLE_ID_VECTOR::const_iterator it = info_portion->Articles().begin();
-        it != info_portion->Articles().end(); it++)
+    for (const shared_str& id : info.articles)
     {
-        FindArticleByIDPred pred(*it);
-        if (std::find_if(article_vector.begin(), article_vector.end(), pred) != article_vector.end()) continue;
-
-        CEncyclopediaArticle article;
-
-        article.Load(*it);
-
-        article_vector.emplace_back(*it, Level().GetGameTime(), article.data()->articleType);
-        LPCSTR g, n;
-        int _atype = article.data()->articleType;
-        g = (article.data()->group).c_str();
-        n = (article.data()->name).c_str();
+        const ArticleDefinition* const article = learn_article(encyclopedia_registry->registry().objects(), id);
+        if (!article)
+            continue;
         if (const auto& listener = callback(GameObject::eArticleInfo))
-            listener(lua_game_object(), g, n, _atype);
-
+            listener(lua_game_object(), article->group.c_str(), article->name.c_str(), int(article->type));
         if (CurrentGameUI())
-        {
             CurrentGameUI()->UpdatePda();
-        }
-    }
-
-}
-
-void CActor::AddGameTask(const CInfoPortion* info_portion) const
-{
-    VERIFY2(info_portion, "info_portion is nullptr");
-    if (!info_portion)
-    {
-        Msg("! [%s] info_portion is nullptr!", __FUNCTION__);
-        return;
-    }
-    const TASK_ID_VECTOR& tasks = info_portion->GameTasks();
-    if (tasks.empty())
-        return;
-
-    for (const TASK_ID& taskId : tasks)
-    {
-        Level().GameTaskManager().GiveGameTaskToActor(taskId, 0);
     }
 }
 
@@ -177,11 +136,12 @@ bool CActor::OnReceiveInfo(shared_str info_id) const
     if (!CInventoryOwner::OnReceiveInfo(info_id))
         return false;
 
-    CInfoPortion info_portion;
-    info_portion.Load(info_id);
-
-    AddEncyclopediaArticle(&info_portion);
-    AddGameTask(&info_portion);
+    if (const InfoDefinition* info = info_definitions().find(info_id))
+    {
+        LearnArticles(*info);
+        for (const shared_str& task : info->tasks)
+            Level().GameTaskManager().GiveGameTaskToActor(task, 0);
+    }
 
     if (const auto& listener = callback(GameObject::eInventoryInfo))
         listener(lua_game_object(), info_id.c_str());
@@ -238,16 +198,17 @@ void CActor::UpdateAvailableDialogs(CPhraseDialogManager* partner)
     if (const KnownInfos* known_infos = GetKnownInfos())
     {
         // the precondition of a dialog may give and take infos
-        xr_vector<const DIALOG_ID_VECTOR*> opened;
+        xr_vector<const InfoDefinition*> opening;
         for (const shared_str& info_id : *known_infos)
         {
-            if (const DIALOG_ID_VECTOR* names = CInfoPortion::DialogNames(info_id))
-                opened.push_back(names);
+            const InfoDefinition* const info = info_definitions().find(info_id);
+            if (info && !info->dialogs.empty())
+                opening.push_back(info);
         }
-        for (const DIALOG_ID_VECTOR* names : opened)
+        for (const InfoDefinition* info : opening)
         {
-            for (const shared_str& name : *names)
-                AddAvailableDialog(name, partner);
+            for (const shared_str& dialog : info->dialogs)
+                AddAvailableDialog(dialog, partner);
         }
     }
 
@@ -258,19 +219,11 @@ void CActor::UpdateAvailableDialogs(CPhraseDialogManager* partner)
     for (u32 i = 0; i < pInvOwnerPartner->CharacterInfo().ActorDialogs().size(); i++)
         AddAvailableDialog(pInvOwnerPartner->CharacterInfo().ActorDialogs()[i], partner);
 
-    // XMS/NQ quest topics of this partner. The ids come from a script, so an id nobody
-    // registered would assert inside CPhraseDialog::load_shared - report it and skip instead.
+    // XMS/NQ quest topics of this partner
     xr_vector<shared_str> xms_ids;
     xms_dialogs_for(smart_cast<CGameObject*>(partner), this, xms_ids);
     for (const shared_str& id : xms_ids)
-    {
-        if (!CPhraseDialog::IsKnownDialogId(id.c_str()))
-        {
-            Msg("! xms.dialogs_for returned an unknown dialog id [%s], skipped", id.c_str());
-            continue;
-        }
         AddAvailableDialog(id, partner);
-    }
 
     CPhraseDialogManager::UpdateAvailableDialogs(partner);
 }

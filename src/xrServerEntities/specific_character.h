@@ -9,7 +9,6 @@
 #include "shared_data.h"
 #include "xml_str_id_loader.h"
 
-#include "PhraseDialogDefs.h"
 #include "factions.h"
 
 //////////////////////////////////////////////////////////////////////////
@@ -44,7 +43,7 @@ struct SSpecificCharacterData : CSharedResource
     //начальный диалог
     shared_str m_StartDialog;
     //диалоги актера, которые будут доступны только при встрече с данным персонажем
-    DIALOG_ID_VECTOR m_ActorDialogs;
+    xr_vector<shared_str> m_ActorDialogs;
 
     shared_str m_icon_name;
     //команда

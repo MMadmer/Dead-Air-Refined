@@ -348,6 +348,8 @@ target_sources(xrGame PRIVATE
     debug_text_tree.cpp
     debug_text_tree.h
     debug_text_tree_inline.h
+    definitions.cpp
+    definitions.h
     DelayedActionFuse.cpp
     DelayedActionFuse.h
     DestroyablePhysicsObject.cpp
@@ -358,6 +360,8 @@ target_sources(xrGame PRIVATE
     detail_path_manager.h
     detail_path_manager_inline.h
     detail_path_manager_space.h
+    dialog_definitions.cpp
+    dialog_definitions.h
     doors_actor.cpp
     doors_actor.h
     doors_door.cpp
@@ -742,14 +746,11 @@ target_sources(xrGame PRIVATE
     PHMovementControl.cpp
     PHMovementControl.h
     PHMovementDynamicActivate.cpp
-    Phrase.cpp
     PhraseDialog.cpp
-    PhraseDialogDefs.h
     PhraseDialog.h
     PhraseDialogManager.cpp
     PhraseDialogManager.h
     PhraseDialog_script.cpp
-    Phrase.h
     PhraseScript.cpp
     PhraseScript.h
     PHShellCreator.cpp

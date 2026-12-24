@@ -11,7 +11,6 @@
 
 #include "specific_character.h"
 
-#include "PhraseDialogDefs.h"
 #include "factions.h"
 
 class NET_Packet;
@@ -106,7 +105,7 @@ public:
     const shared_str& IconName() const;
 
     shared_str StartDialog() const;
-    const DIALOG_ID_VECTOR& ActorDialogs() const;
+    const xr_vector<shared_str>& ActorDialogs() const;
 
 protected:
     CHARACTER_RANK m_CurrentRank;

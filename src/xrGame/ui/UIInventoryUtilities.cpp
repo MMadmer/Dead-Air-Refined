@@ -8,7 +8,6 @@
 #include "date_time.h"
 #include "Inventory.h"
 #include "InventoryOwner.h"
-#include "InfoPortion.h"
 #include "game_base_space.h"
 #include "Actor.h"
 #include "ai_space.h"

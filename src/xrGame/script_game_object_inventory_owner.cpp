@@ -26,7 +26,6 @@
 #include "HudItem.h"
 #include "ui/UITalkWnd.h"
 #include "Inventory.h"
-#include "InfoPortion.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "WeaponMagazined.h"
 #include "ai/stalker/ai_stalker.h"

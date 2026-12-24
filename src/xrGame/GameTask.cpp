@@ -385,15 +385,8 @@ void CGameTask::FillEncyclopedia() const
     ARTICLE_VECTOR& article_vector = Actor()->encyclopedia_registry->registry().objects();
     for (const SGameTaskObjective& obj : m_Objectives)
     {
-        if (!obj.m_article_id.size())
-            continue;
-
-        if (article_vector.end() != std::find_if(article_vector.begin(), article_vector.end(), FindArticleByIDPred(obj.m_article_id)))
-            continue;
-
-        CEncyclopediaArticle article;
-        article.Load(obj.m_article_id);
-        article_vector.emplace_back(obj.m_article_id, Level().GetGameTime(), article.data()->articleType);
+        if (obj.m_article_id.size())
+            learn_article(article_vector, obj.m_article_id);
     }
 }
 

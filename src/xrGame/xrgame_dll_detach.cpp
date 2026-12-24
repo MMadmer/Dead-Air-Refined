@@ -9,8 +9,7 @@
 #include "xrUICore/XML//UITextureMaster.h"
 
 #include "InfoPortion.h"
-#include "PhraseDialog.h"
-#include "GameTask.h"
+#include "dialog_definitions.h"
 #include "encyclopedia_article.h"
 
 #include "character_info.h"
@@ -62,9 +61,9 @@ static void warmup_character_descriptions()
 void init_game_globals()
 {
     InitHudSoundSettings();
-    CInfoPortion::Init();
-    CEncyclopediaArticle::InitInternal(false, true);
-    CPhraseDialog::InitInternal();;
+    read_infos();
+    read_articles();
+    read_dialogs();
     CCharacterInfo::InitInternal();
     CSpecificCharacter::InitInternal();
     read_factions();
@@ -86,13 +85,9 @@ void clean_game_globals()
     story_ids.clear();
     spawn_story_ids.clear();
 
-    CInfoPortion::Destroy();
-
-    CEncyclopediaArticle::DeleteSharedData();
-    CEncyclopediaArticle::DeleteIdToIndexData();
-
-    CPhraseDialog::DeleteSharedData();
-    CPhraseDialog::DeleteIdToIndexData();
+    forget_infos();
+    forget_articles();
+    forget_dialogs();
     CCharacterInfo::DeleteSharedData();
     CCharacterInfo::DeleteIdToIndexData();
 

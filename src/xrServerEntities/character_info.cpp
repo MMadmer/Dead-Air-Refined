@@ -7,7 +7,6 @@
 #include "character_info.h"
 
 #include "xrUICore/XML/xrUIXmlParser.h"
-#include "PhraseDialog.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 
 void CCharacterInfo::Load(shared_str id)
@@ -99,7 +98,7 @@ const shared_str& CCharacterInfo::IconName() const
 }
 
 shared_str CCharacterInfo::StartDialog() const { return m_StartDialog; }
-const DIALOG_ID_VECTOR& CCharacterInfo::ActorDialogs() const
+const xr_vector<shared_str>& CCharacterInfo::ActorDialogs() const
 {
     R_ASSERT(m_SpecificCharacterId.size());
     return m_SpecificCharacter.data()->m_ActorDialogs;

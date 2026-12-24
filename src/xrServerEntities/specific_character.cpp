@@ -1,7 +1,17 @@
 #include "StdAfx.h"
 #include "specific_character.h"
 
-#include "PhraseDialog.h"
+// The places of the elements of one file share the file.
+void _destroy_item_data_vector_cont(T_VECTOR* vec)
+{
+    xr_vector<CUIXml*> files;
+    for (const ITEM_DATA& item : *vec)
+    {
+        if (std::ranges::find(files, item._xml) == files.end())
+            files.push_back(item._xml);
+    }
+    delete_data(files);
+}
 
 void CSpecificCharacter::InitXmlIdToIndex()
 {
