@@ -9,7 +9,7 @@ Status: **P0–P4 implemented in the engine** (2026-08-11), P5–P6 are design. 
 | Phase | State | Where in code |
 |---|---|---|
 | P0 registry/order/mounting/ledger | implemented | `src/xrCore/XMS/xms_core.{h,cpp}`, hooks in `LocatorAPI.cpp` (`xms_register`, redirect in `CLocatorAPI::r_open`, remount in `rescan_path`, initialization in `_initialize`) |
-| P1 LTX merge + `.ltxp` | implemented | merge in `Xr_ini.cpp` (`insert_section`/`xms_merge_section`, layers in `Sect`), patches in `XMS/xms_ltx.cpp` (read by `XMS/xms_ltxp.cpp` into directives), invoked from `x_ray.cpp::InitSettings` after the game's own overlays. A module's change of a key reaches the sections that inherit it (`Sect::XmsParents` / `XmsOwn`, the rule in `XMS/xms_inherit.h`, the child index made at the first change); `#file <path>` patches are kept by file and applied by every read-only `CInifile` read from files under `$game_config$` that read that file (itself or an `#include`), once it is whole (`CInifile::xms_apply_file_patches`; `game.ltx` and the engine settings after the stage; a script's `ini_file` made writable is read as written). The ability `config-file-patches`. QA: `GrizzlyTests modules` (the reader and the rule), `tools/qa/items/Run-ItemsQa.ps1` (in game). Contract: MODDING.md, "Patches of any config" |
+| P1 LTX merge + `.ltxp` | implemented | merge in `Xr_ini.cpp` (`insert_section`/`xms_merge_section`, layers in `Sect`), patches in `XMS/xms_ltx.cpp` (read by `XMS/xms_ltxp.cpp` into directives), invoked from `ComposeGameConfig` (`xrEngine/Start/GameConfig.cpp`) after the game's own overlays. A module's change of a key reaches the sections that inherit it (`Sect::XmsParents` / `XmsOwn`, the rule in `XMS/xms_inherit.h`, the child index made at the first change); `#file <path>` patches are kept by file and applied by every read-only `CInifile` read from files under `$game_config$` that read that file (itself or an `#include`), once it is whole (`CInifile::xms_apply_file_patches`; `game.ltx` and the engine settings after the stage; a script's `ini_file` made writable is read as written). The ability `config-file-patches`. QA: `GrizzlyTests modules` (the reader and the rule), `tools/qa/items/Run-ItemsQa.ps1` (in game). Contract: MODDING.md, "Patches of any config" |
 | Items | implemented | `*.itemasset` anywhere in an enabled module, read by `XMS/xms_items.cpp` in the config stage after the module's characters and before its overlays: new sections (`[section] : base`), changes of sections that exist, their strings (published with the characters' `PublishGenerated`, swept by `FinishCharacters`), icons, hud and other sections through the `CInifile` XMS calls at the module's layer; recipes into `[xms_craft]`; loot, stock, scenes and lists as `#file` patches. The ability `item-assets`. QA: as above. Contract: MODDING.md, "A module's items" |
 | P1 XML `.xmlp` | implemented | `XMS/xms_xml.cpp`, hook in `XMLDocument::Load`; the patches change the document's tree (`xrCore/XML/XmlTree.h`) |
 | P1 layered string table | implemented | `StringTable.cpp` (sort by layer + `CompositionHash` in the cache signature) |
@@ -308,7 +308,7 @@ madmer_wpn_gold = 0, 1
 #file                            ; back to the system config
 ```
 
-The injection point is after `InitSettings` (`src/xrEngine/x_ray.cpp`), once the game's own overlays
+The injection point is in `ComposeGameConfig` (`src/xrEngine/Start/GameConfig.cpp`), once the game's own overlays
 (`dead_air_x64_ai.ltx`, `dead_air_x64_pda3d_items.ltx`, `dead_air_x64_animations.ltx`) are in, before
 the first reader. `pSettings` stays `const` for the game; the patch pass works at composition time.
 Per module, in the load order: its characters, its items (`*.itemasset`), its traders, loot tables and recipes
@@ -630,8 +630,8 @@ material - as the texture before the `@piece` is (`TextureDescrManager`): a terr
 keeps what the terrain's texture has.
 
 **Attach and detach** happen at the frame's safe point, the top of `CRender::Calculate`, before any
-view walks the sector roots: the root joins its sector root's children, and the root's box grows only
-when the piece sticks out of it (as `AttachOverlayVisual`). The systems that keep the visual tree are
+view walks the sectors: the root joins its sector root's children, and the views' static scene takes
+the trees in anew (VULKAN_RENDERER.md section 18). The other systems that keep the visual tree are
 told the way `da_veg_apply_switch` tells them: the GPU-driven trees' registry and the ray tracing
 scene let go before the change and gather the tree again after; the lamps' cached static shadow
 slices are dropped (they hold what they drew, and a piece's trees by pointer); when the camera can see
@@ -642,15 +642,16 @@ trees draw as models.
 
 **Streaming.** A manager looks at the distances every 8 frames: a piece is wanted while the camera is
 nearer than the weather's far plane plus its radius plus 50 m, and leaves at 1.25 times that, after
-5 seconds attached at least. The files are read, checked and the device buffers made on a task, one
-piece at a time; the shaders, textures and visuals are made at the safe point, and the pieces that
+5 seconds attached at least. The files are read, checked and the device buffers made by the loaders
+(ASSETS.md), the nearest piece first; its textures come over them too, and a visual is drawn once its
+textures are there; the shaders and visuals are made at the safe point, and the pieces that
 were read are made together - when no other is waiting to be read, when eight wait, or after thirty
 frames - because every change of the tree makes the trees' registry, the ray tracing scene and the
 lamps' caches again: a far plane that moved is a few such changes, not one a frame. `stream = false` and the
 console's `r__pieces_stream 0` load the pieces with the level (inside `level_Load`, after the
 vegetation's census, before the GPU registry and the clusters) and keep them; the streamed ones the
 camera can reach when the level starts are loaded in its first frame, all at once, so the level never
-starts with a hole. `level_Unload` waits for a task in flight and frees every piece before the level's
+starts with a hole. `level_Unload` lets go of what is still asked for and frees every piece before the level's
 own tables. A level without pieces pays one pointer test a frame.
 
 The log: `* [pieces] <level>: N piece(s) found, M streamed`; `* [pieces] <module>/<piece>: attached,

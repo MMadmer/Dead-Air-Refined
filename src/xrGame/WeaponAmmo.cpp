@@ -1,147 +1,26 @@
 #include "StdAfx.h"
-#include "xrCommon/xr_hash_map.h"
 #include "WeaponAmmo.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "Actor_Flags.h"
 #include "Inventory.h"
 #include "Weapon.h"
-#include "Level_Bullet_Manager.h"
-#include "ai_space.h"
-#include "xrMaterialSystem/GameMtlLib.h"
 #include "Level.h"
 
-#define BULLET_MANAGER_SECTION "bullet_manager"
-
-namespace
+void CCartridge::Load(const shared_str& section, u8 LocalAmmoType)
 {
-struct AmmoBoxConfig
-{
-    float emptyWeight{};
-    float roundWeight{};
-    u32 emptyCost{};
-    bool perRoundWeight{};
-    bool perRoundCost{};
-    bool keepEmpty{};
-};
-
-xr_flat_hash_map<shared_str, AmmoBoxConfig> ammoBoxConfigs;
-
-const AmmoBoxConfig& ammo_box_config(const shared_str& section)
-{
-    const auto [it, inserted] = ammoBoxConfigs.try_emplace(section);
-    if (!inserted)
-        return it->second;
-
-    AmmoBoxConfig& config = it->second;
-    config.perRoundWeight = pSettings->line_exist(section, "box_weight");
-    config.perRoundCost = pSettings->line_exist(section, "box_cost");
-    config.emptyWeight = pSettings->read_if_exists<float>(section, "box_weight", 0.f);
-    config.emptyCost = pSettings->read_if_exists<u32>(section, "box_cost", 0);
-    if (const float weight = item_defs()[section].weight; config.perRoundWeight)
-        config.roundWeight = std::max(weight, 0.f);
-    else if (const float box = pSettings->r_float(section, "box_size"); box > 0)
-        config.roundWeight = weight / box;
-    config.keepEmpty = pSettings->read_if_exists<bool>(
-        section, "keep_empty_box", config.perRoundWeight || config.perRoundCost);
-    return config;
-}
-}
-
-void CCartridge::Load(LPCSTR section, u8 LocalAmmoType)
-{
-    m_ammoSect = section;
+    *this = def_of<AmmoDef>(section).round;
+    R_ASSERT3(m_ammoSect.size(), "There is no such ammunition", section.c_str());
     m_LocalAmmoType = LocalAmmoType;
-    param_s.kDist = pSettings->r_float(section, "k_dist");
-    param_s.kDisp = pSettings->r_float(section, "k_disp");
-    param_s.kHit = pSettings->r_float(section, "k_hit");
-    param_s.kImpulse = pSettings->r_float(section, "k_impulse");
-
-    if (GMLib.GetLibraryVersion() >= GAMEMTL_VERSION_CS)
-        param_s.kAP = pSettings->r_float(section, "k_ap");
-    else
-    {
-        param_s.kPierce = pSettings->r_float(section, "k_pierce");
-        param_s.kAP     = pSettings->read_if_exists<float>(section, "k_ap", 0.0f);
-    }
-
-    param_s.u8ColorID = READ_IF_EXISTS(pSettings, r_u8, section, "tracer_color_ID", 0);
-
-    if (pSettings->line_exist(section, "k_air_resistance"))
-        param_s.kAirRes = pSettings->r_float(section, "k_air_resistance");
-    else
-        param_s.kAirRes = pSettings->r_float(BULLET_MANAGER_SECTION, "air_resistance_k");
-
-    m_flags.set(cfTracer, pSettings->r_bool(section, "tracer"));
-    param_s.buckShot = pSettings->r_s32(section, "buck_shot");
-    param_s.impair = pSettings->r_float(section, "impair");
-    param_s.fWallmarkSize = pSettings->r_float(section, "wm_size");
-
-    m_flags.set(cfCanBeUnlimited | cfRicochet, TRUE);
-    m_flags.set(cfMagneticBeam, FALSE);
-
-    if (pSettings->line_exist(section, "allow_ricochet"))
-    {
-        if (!pSettings->r_bool(section, "allow_ricochet"))
-            m_flags.set(cfRicochet, FALSE);
-    }
-    if (pSettings->line_exist(section, "magnetic_beam_shot"))
-    {
-        if (pSettings->r_bool(section, "magnetic_beam_shot"))
-            m_flags.set(cfMagneticBeam, TRUE);
-    }
-
-    if (pSettings->line_exist(section, "4to1_tracer"))
-        m_flags.set(cf4to1Tracer, pSettings->r_bool(section, "4to1_tracer"));
-
-    if (pSettings->line_exist(section, "can_be_unlimited"))
-        m_flags.set(cfCanBeUnlimited, pSettings->r_bool(section, "can_be_unlimited"));
-
-    m_flags.set(cfExplosive,  READ_IF_EXISTS(pSettings, r_bool, section, "explosive", false));
-
-    bullet_material_idx = GMLib.GetMaterialIdx(WEAPON_MATERIAL_NAME);
-    VERIFY(u16(-1) != bullet_material_idx);
-    VERIFY(param_s.fWallmarkSize > 0);
 }
 
-float CCartridge::Weight() const { return m_ammoSect.c_str() ? ammo_box_config(m_ammoSect).roundWeight : 0.f; }
+float CCartridge::Weight() const { return m_ammoSect.size() ? def_of<AmmoDef>(m_ammoSect).round_weight : 0.f; }
 
 void CWeaponAmmo::Load(LPCSTR section)
 {
     inherited::Load(section);
-    ammo_box_config(m_section_id);
-
-    cartridge_param.kDist = pSettings->r_float(section, "k_dist");
-    cartridge_param.kDisp = pSettings->r_float(section, "k_disp");
-    cartridge_param.kHit = pSettings->r_float(section, "k_hit");
-    cartridge_param.kImpulse = pSettings->r_float(section, "k_impulse");
-
-    if (GMLib.GetLibraryVersion() >= GAMEMTL_VERSION_CS)
-        cartridge_param.kAP = pSettings->r_float(section, "k_ap");
-    else
-    {
-        cartridge_param.kPierce = pSettings->r_float(section, "k_pierce");
-        cartridge_param.kAP     = pSettings->read_if_exists<float>(section, "k_ap", 0.0f);
-    }
-
-    cartridge_param.u8ColorID = READ_IF_EXISTS(pSettings, r_u8, section, "tracer_color_ID", 0);
-
-    if (pSettings->line_exist(section, "k_air_resistance"))
-        cartridge_param.kAirRes = pSettings->r_float(section, "k_air_resistance");
-    else
-        cartridge_param.kAirRes = pSettings->r_float(BULLET_MANAGER_SECTION, "air_resistance_k");
-    m_tracer = !!pSettings->r_bool(section, "tracer");
-
-    if (pSettings->line_exist(section, "4to1_tracer"))
-        m_4to1_tracer = pSettings->r_bool(section, "4to1_tracer");;
-
-    cartridge_param.buckShot = pSettings->r_s32(section, "buck_shot");
-    cartridge_param.impair = pSettings->r_float(section, "impair");
-    cartridge_param.fWallmarkSize = pSettings->r_float(section, "wm_size");
-    R_ASSERT(cartridge_param.fWallmarkSize > 0);
-
-    m_boxSize = (u16)pSettings->r_s32(section, "box_size");
-    m_boxCurr = m_boxSize;
+    m_ammo_def = &def_of<AmmoDef>(m_section_id);
+    m_boxSize = m_boxCurr = m_ammo_def->box_size;
 }
 
 bool CWeaponAmmo::net_Spawn(CSE_Abstract* DC)
@@ -169,29 +48,21 @@ void CWeaponAmmo::OnH_B_Independent(bool just_before_destroy)
     inherited::OnH_B_Independent(just_before_destroy);
 }
 
-bool CWeaponAmmo::Useful() const
-{
-    return m_boxCurr || ammo_box_config(m_section_id).keepEmpty;
-}
+bool CWeaponAmmo::Useful() const { return m_boxCurr || m_ammo_def->keep_empty; }
+
 bool CWeaponAmmo::Get(CCartridge& cartridge)
 {
     if (!m_boxCurr)
         return false;
-    cartridge.m_ammoSect = cNameSect();
-
-    cartridge.param_s = cartridge_param;
-
-    cartridge.m_flags.set(CCartridge::cfTracer, m_tracer);
-    cartridge.m_flags.set(CCartridge::cf4to1Tracer, m_4to1_tracer);
-    cartridge.bullet_material_idx = GMLib.GetMaterialIdx(WEAPON_MATERIAL_NAME);
+    cartridge.Load(m_section_id, cartridge.m_LocalAmmoType);
     SetRounds(m_boxCurr - 1);
     return true;
 }
 
-void CWeaponAmmo::renderable_Render(u32 context_id, IRenderable* root)
+void CWeaponAmmo::renderable_Parts(SceneParts& parts)
 {
     if (!m_ready_to_destroy)
-        inherited::renderable_Render(context_id, root);
+        inherited::renderable_Parts(parts);
 }
 
 void CWeaponAmmo::UpdateCL()
@@ -230,19 +101,17 @@ CInventoryItem* CWeaponAmmo::can_make_killing(const CInventory* inventory) const
 
 float CWeaponAmmo::Weight() const
 {
-    const AmmoBoxConfig& config = ammo_box_config(m_section_id);
-    if (config.perRoundWeight)
-        return config.emptyWeight + inherited::Weight() * m_boxCurr;
+    if (m_ammo_def->weighs_by_round)
+        return m_ammo_def->empty_weight + inherited::Weight() * m_boxCurr;
 
     return m_boxSize ? inherited::Weight() * static_cast<float>(m_boxCurr) / m_boxSize : 0.f;
 }
 
 u32 CWeaponAmmo::Cost() const
 {
-    const AmmoBoxConfig& config = ammo_box_config(m_section_id);
-    if (config.perRoundCost)
+    if (m_ammo_def->costs_by_round)
     {
-        const u64 total = static_cast<u64>(config.emptyCost) + static_cast<u64>(inherited::Cost()) * m_boxCurr;
+        const u64 total = static_cast<u64>(m_ammo_def->empty_cost) + static_cast<u64>(inherited::Cost()) * m_boxCurr;
         return static_cast<u32>(std::min<u64>(total, std::numeric_limits<u32>::max()));
     }
 

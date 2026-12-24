@@ -71,7 +71,6 @@ protected:
     enum
     {
         fl_pending = (1 << 0),
-        fl_renderhud = (1 << 1),
         fl_inertion_enable = (1 << 2),
         fl_inertion_allow = (1 << 3),
     };
@@ -99,7 +98,7 @@ public:
     virtual void Load(LPCSTR section);
     virtual bool net_Spawn(CSE_Abstract* DC) { return true; };
     virtual void net_Destroy(){};
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    virtual void OnEvent(const GameEvent& event);
 
     virtual void OnH_A_Chield();
     virtual void OnH_B_Chield();
@@ -149,7 +148,8 @@ public:
     virtual void PlayAnimIdleSprint();
 
     virtual void UpdateCL();
-    virtual void renderable_Render(u32 context_id, IRenderable* root);
+    // Its own model is seen in the world, not only in the first person's hands.
+    bool ShownInWorld() const;
 
     virtual void UpdateHudAdditonal(Fmatrix&);
 
@@ -160,8 +160,6 @@ public:
     u32 PlayHUDMotion_noCB(const shared_str& M, BOOL bMixIn);
     void StopCurrentAnimWithoutCallback();
 
-    IC void RenderHud(BOOL B) { m_huditem_flags.set(fl_renderhud, B); }
-    IC BOOL RenderHud() { return m_huditem_flags.test(fl_renderhud); }
     attachable_hud_item* HudItemData() const;
     virtual void on_a_hud_attach();
     virtual void on_b_hud_detach();
@@ -175,7 +173,6 @@ public:
     // The item fires now, so its muzzle has to stay near the line of fire.
     virtual bool HudShoots() const { return false; }
     virtual float GetInertionPowerFactor() { return 1.f; }; //--#SM+#--
-    virtual void render_hud_mode(){};
     virtual bool need_renderable() { return true; };
     virtual void render_item_3d_ui();
     virtual bool render_item_3d_ui_query();
@@ -215,7 +212,6 @@ public:
         return (*m_item);
     }
     IC u32 animation_slot() { return m_animation_slot; }
-    virtual void on_renderable_Render(u32 context_id, IRenderable* root) = 0;
 
     virtual CHudItem* cast_hud_item() { return this; }
     void PlayAnimIdleMovingCrouch(); //AVO: new crouch idle animation

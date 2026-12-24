@@ -105,13 +105,13 @@ void CBlender_deffer_model::Compile(CBlender_Compile& C)
             uber_deffer(C, true, "model", "base", bAref, nullptr, true, true, nullptr, k_model_wet);
 
             C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-            C.r_StencilRef(k_model_wet_stencil);
+            C.r_StencilRef(k_stencil_model);
             C.r_End();
             break;
         case SE_R2_NORMAL_LQ: // deffer
             uber_deffer(C, false, "model", "base", bAref, nullptr, true, true, nullptr, k_model_wet);
             C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-            C.r_StencilRef(k_model_wet_stencil);
+            C.r_StencilRef(k_stencil_model);
             C.r_End();
             break;
         case SE_R2_SHADOW: // smap

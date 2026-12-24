@@ -4,14 +4,19 @@
 #include "xrCommon/math_funcs.h"
 #include "xrCore/_compressed_normal.h"
 
-// ---NET_Packet
+namespace
+{
+[[noreturn]] void packet_overflow(pcstr what, u32 position, u32 requested, u32 size)
+{
+    const auto message =
+        make_string("NET_Packet %s overflow: position=%u, requested=%u, size=%u", what, position, requested, size);
+    Msg("! %s", message.c_str());
+    xrDebug::LogStackTrace("NET_Packet overflow");
+    xrDebug::DoExit(message);
+}
+} // namespace
 
 // writing
-
-void NET_Packet::w(const void* data, u32 count)
-{
-    net_packet_detail::write_inline(B, inistream, w_allow, data, count);
-}
 
 void NET_Packet::w_float_q16(float a, float min, float max)
 {
@@ -48,11 +53,6 @@ void NET_Packet::w_sdir(const Fvector& D)
     w_float(mag);
 }
 
-void NET_Packet::w_stringZ(const shared_str& value)
-{
-    net_packet_detail::write_string(*this, value);
-}
-
 void NET_Packet::w_matrix(Fmatrix& M)
 {
     w_vec3(M.i);
@@ -65,7 +65,6 @@ void NET_Packet::w_chunk_open8(u32& position)
 {
     position = w_tell();
     w_u8(0);
-    INI_ASSERT(w_chunk_open8)
 }
 
 void NET_Packet::w_chunk_close8(u32 position)
@@ -74,14 +73,12 @@ void NET_Packet::w_chunk_close8(u32 position)
     VERIFY(size < 256);
     u8 _size = (u8)size;
     w_seek(position, &_size, sizeof(_size));
-    INI_ASSERT(w_chunk_close8)
 }
 
 void NET_Packet::w_chunk_open16(u32& position)
 {
     position = w_tell();
     w_u16(0);
-    INI_ASSERT(w_chunk_open16)
 }
 
 void NET_Packet::w_chunk_close16(u32 position)
@@ -90,181 +87,66 @@ void NET_Packet::w_chunk_close16(u32 position)
     VERIFY(size < 65536);
     u16 _size = (u16)size;
     w_seek(position, &_size, sizeof(_size));
-    INI_ASSERT(w_chunk_close16)
-}
-
-// reading
-void NET_Packet::read_start()
-{
-    r_pos = 0;
-    INI_W(move_begin());
-}
-
-u32 NET_Packet::r_begin(u16& type) // returns time of receiving
-{
-    r_pos = 0;
-    if (!inistream)
-        r_u16(type);
-    else
-        inistream->r_u16(type);
-
-    return timeReceive;
 }
 
 void NET_Packet::w_seek(u32 pos, const void* p, u32 count)
 {
-    VERIFY(p && count && (pos + count <= B.count));
+    R_ASSERT2(pos <= B.count && count <= B.count - pos, "NET_Packet write over what is not written yet");
     CopyMemory(&B.data[pos], p, count);
-    //. INI_ASSERT (w_seek)
+}
+
+// reading
+void NET_Packet::r_begin(u16& type)
+{
+    r_pos = 0;
+    r_u16(type);
 }
 
 void NET_Packet::r_seek(u32 pos)
 {
-    INI_ASSERT(r_seek)
-    //AVO: changed changed condition to <= as all net packet script utils are using r_seek(0) to read the entire packet.
-    CHECK_OR_EXIT(pos <= B.count,
-        make_string("NET_Packet seek overflow: position=%u, size=%u", pos, B.count));
+    if (pos > B.count)
+        packet_overflow("seek", pos, 0, B.count);
     r_pos = pos;
-}
-
-u32 NET_Packet::r_tell()
-{
-    INI_ASSERT(r_tell)
-    return r_pos;
 }
 
 void NET_Packet::r(void* p, u32 count)
 {
-    R_ASSERT(!inistream);
     VERIFY(p && count);
-    if (r_pos > B.count || count > B.count - r_pos)
-    {
-        Msg("! NET_Packet overflow: position=%u, requested=%u, size=%u", r_pos, count, B.count);
-        xrDebug::LogStackTrace("NET_Packet overflow");
-        xrDebug::DoExit(make_string(
-            "NET_Packet read overflow: position=%u, requested=%u, size=%u", r_pos, count, B.count));
-        return;
-    }
-
+    if (count > r_elapsed())
+        packet_overflow("read", r_pos, count, B.count);
     CopyMemory(p, &B.data[r_pos], count);
     r_pos += count;
 }
 
-bool NET_Packet::r_eof()
-{
-    INI_ASSERT(r_eof)
-    return (r_pos >= B.count);
-}
-
-u32 NET_Packet::r_elapsed()
-{
-    INI_ASSERT(r_elapsed)
-    return (B.count - r_pos);
-}
-
 void NET_Packet::r_advance(u32 size)
 {
-    INI_ASSERT(r_advance)
-    if (r_pos > B.count || size > B.count - r_pos)
-    {
-        Msg("! NET_Packet advance overflow: position=%u, requested=%u, size=%u", r_pos, size, B.count);
-        xrDebug::LogStackTrace("NET_Packet advance overflow");
-        xrDebug::DoExit(make_string(
-            "NET_Packet advance overflow: position=%u, requested=%u, size=%u", r_pos, size, B.count));
-        return;
-    }
-
+    if (size > r_elapsed())
+        packet_overflow("advance", r_pos, size, B.count);
     r_pos += size;
 }
 
+pcstr NET_Packet::read_string(u32& length)
+{
+    const pcstr string = pcstr(B.data + r_pos);
+    const void* const end = memchr(string, 0, r_elapsed());
+    if (!end)
+        packet_overflow("string", r_pos, r_elapsed() + 1, B.count);
+    length = u32(pcstr(end) - string);
+    r_pos += length + 1;
+    return string;
+}
+
+void NET_Packet::read_string(pstr dest, u32 size)
+{
+    u32 length;
+    const pcstr string = read_string(length);
+    R_ASSERT2(length < size, "buffer overrun");
+    CopyMemory(dest, string, length + 1);
+}
+
 // reading - utilities
-void NET_Packet::r_vec3(Fvector& A)
-{
-    if (!inistream)
-        r(&A, sizeof(Fvector));
-    else
-        inistream->r_vec3(A);
-} // vec3
-
-void NET_Packet::r_vec4(Fvector4& A)
-{
-    if (!inistream)
-        r(&A, sizeof(Fvector4));
-    else
-        inistream->r_vec4(A);
-} // vec4
-
-void NET_Packet::r_float(float& A)
-{
-    if (!inistream)
-        r(&A, sizeof(float));
-    else
-        inistream->r_float(A);
-} // float
-
-void NET_Packet::r_u64(u64& A)
-{
-    if (!inistream)
-        r(&A, sizeof(u64));
-    else
-        inistream->r_u64(A);
-} // qword (8b)
-
-void NET_Packet::r_s64(s64& A)
-{
-    if (!inistream)
-        r(&A, sizeof(s64));
-    else
-        inistream->r_s64(A);
-} // qword (8b)
-
-void NET_Packet::r_u32(u32& A)
-{
-    if (!inistream)
-        r(&A, sizeof(u32));
-    else
-        inistream->r_u32(A);
-} // dword (4b)
-
-void NET_Packet::r_s32(s32& A)
-{
-    if (!inistream)
-        r(&A, sizeof(s32));
-    else
-        inistream->r_s32(A);
-} // dword (4b)
-
-void NET_Packet::r_u16(u16& A)
-{
-    if (!inistream)
-        r(&A, sizeof(u16));
-    else
-        inistream->r_u16(A);
-} // word (2b)
-
-void NET_Packet::r_s16(s16& A)
-{
-    if (!inistream)
-        r(&A, sizeof(s16));
-    else
-        inistream->r_s16(A);
-} // word (2b)
-
-void NET_Packet::r_u8(u8& A)
-{
-    if (!inistream)
-        r(&A, sizeof(u8));
-    else
-        inistream->r_u8(A);
-} // byte (1b)
-
-void NET_Packet::r_s8(s8& A)
-{
-    if (!inistream)
-        r(&A, sizeof(s8));
-    else
-        inistream->r_s8(A);
-} // byte (1b)
+void NET_Packet::r_vec3(Fvector& A) { r(&A, sizeof(Fvector)); }
+void NET_Packet::r_vec4(Fvector4& A) { r(&A, sizeof(Fvector4)); }
 
 // IReader compatibility
 Fvector NET_Packet::r_vec3()
@@ -393,46 +275,23 @@ void NET_Packet::r_sdir(Fvector& A)
     A.mul(s);
 }
 
-std::string_view NET_Packet::r_text()
-{
-    const char* const text = reinterpret_cast<const char*>(B.data) + r_pos;
-    const size_t most = B.count > r_pos ? B.count - r_pos : 0;
-    const void* const end = std::memchr(text, 0, most);
-    const size_t length = end ? static_cast<const char*>(end) - text : most;
-    r_advance(static_cast<u32>(length) + 1);
-    return { text, length };
-}
-
 void NET_Packet::r_stringZ(xr_string& dest)
 {
-    if (!inistream)
-        dest = r_text();
-    else
-    {
-        string4096 buff;
-        inistream->r_string(buff, sizeof(buff));
-        dest = buff;
-    }
+    u32 length;
+    const pcstr string = read_string(length);
+    dest.assign(string, length);
 }
 
 void NET_Packet::r_stringZ(shared_str& dest)
 {
-    if (!inistream)
-        dest._set(r_text());
-    else
-    {
-        string4096 buff = { 0 };
-        inistream->r_string(buff, sizeof(buff));
-        dest = buff;
-    }
+    u32 length;
+    dest = read_string(length);
 }
 
 void NET_Packet::skip_stringZ()
 {
-    if (!inistream)
-        r_text();
-    else
-        inistream->skip_stringZ();
+    u32 length;
+    read_string(length);
 }
 
 void NET_Packet::r_matrix(Fmatrix& M)
@@ -452,18 +311,4 @@ void NET_Packet::r_clientID(ClientID& C)
     u32 tmp;
     r_u32(tmp);
     C.set(tmp);
-}
-
-void NET_Packet::r_stringZ_s(pstr string, u32 const size)
-{
-    if (inistream)
-    {
-        inistream->r_string(string, size);
-        return;
-    }
-
-    const std::string_view text = r_text();
-    R_ASSERT2(text.size() < size, "buffer overrun");
-    std::memcpy(string, text.data(), text.size());
-    string[text.size()] = 0;
 }

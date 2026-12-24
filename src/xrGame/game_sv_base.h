@@ -4,7 +4,6 @@
 
 class CALifeSimulator;
 class CSE_Abstract;
-class NET_Packet;
 class xrServer;
 
 // The server's half of the game: the simulation of the world, its clock and what an online entity is to it.
@@ -45,17 +44,6 @@ public:
     void SetGameTimeFactor(ALife::_TIME_ID game_time, float time_factor);
     // A level's clock starts at the configured pace, whatever the saved game or a script made of it before.
     void StartClock();
-
-    // What is left to be done by the player's side: true when they are to be told.
-    bool change_level(NET_Packet& P);
-    bool load_game(NET_Packet& P);
-    void save_game(NET_Packet& P);
-    void switch_distance(NET_Packet& P);
-
-    void teleport_object(NET_Packet& P, u16 id);
-    void add_restriction(NET_Packet& P, u16 id);
-    void remove_restriction(NET_Packet& P, u16 id);
-    void remove_all_restrictions(NET_Packet& P, u16 id);
 
     void sls_default();
     [[nodiscard]] shared_str level_name(const shared_str& server_options) const;

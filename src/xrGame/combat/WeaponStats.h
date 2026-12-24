@@ -1,0 +1,127 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The numbers of a weapon: what its section says and what an upgrade changes of them, both read once. A weapon shoots by
+// a copy of its own: the numbers of the section with the changes of its upgrades, in the order they were put on.
+#pragma once
+
+#include "xrCore/xrCore.h"
+#include "CameraRecoil.h"
+
+#include <array>
+
+class CInifile;
+
+namespace combat
+{
+// The power of a hit by the difficulty of the game, the novice's first.
+using HitPower = std::array<float, 4>;
+constexpr size_t master = 3;
+
+// The master's number comes first in a list; a difficulty the list does not reach has the master's.
+HitPower read_hit_power(pcstr list);
+
+// How much of its user's unsteadiness a weapon takes over.
+struct Unsteadiness
+{
+    float standing{1.f};
+    float moving{1.f};
+    float accelerating{1.f};
+    float crouching{1.f};
+    float crouching_still{1.f};
+};
+
+// The chance of a misfire by the condition of the weapon.
+struct Misfire
+{
+    // Above it a weapon never misfires, whatever its curve asks for.
+    float ceiling{1.f};
+
+    // The curve goes from the chance at one condition to the chance at a worse one, and stays there.
+    float start_condition{}, end_condition{};
+    float start_chance{}, end_chance{};
+
+    // The other curve: a chance that is always there and the one that grows with the cube of the wear.
+    bool cubic{};
+    float least_chance{}, wear_chance{1.f};
+
+    float starts() const { return std::min(start_condition, ceiling); }
+    float ends() const { return std::min(end_condition, starts()); }
+    float chance(float condition) const;
+};
+
+struct WeaponStats
+{
+    HitPower hit_power{};
+    float hit_impulse{};
+    float distance{};
+    float bullet_speed{1000.f};
+    float air_resistance{1.f};
+    float dispersion{};
+
+    // A shot after so many seconds of rest is an aimed one.
+    bool aimed_shot{};
+    float time_to_aim{};
+
+    // Seconds between two shots; flt_max for what does not shoot.
+    float interval{flt_max};
+    float burst_interval{flt_max};
+    float actor_interval{flt_max};
+    // The first rounds of a queue come at the rate of a burst.
+    bool cycle_down{};
+
+    int magazine{};
+    // So many first rounds of a queue do not know the unsteadiness of the hands.
+    int steady_rounds{};
+
+    CameraRecoil recoil;
+    CameraRecoil aimed_recoil;
+    Unsteadiness unsteadiness;
+
+    Misfire misfire;
+    float worn_dispersion{};
+    // The condition a single shot takes, and one of a queue.
+    float wear{};
+    float burst_wear{};
+
+    bool zoom{};
+    // What upgrades add to the zoom of the iron sight and of the scope.
+    float ironsight_zoom_change{};
+    float scope_zoom_change{};
+    float launch_speed_change{};
+};
+
+// What every gun has, a mounted one too.
+void read_gun(WeaponStats& stats, const CInifile& ini, pcstr section);
+// What a weapon for the hands has besides.
+void read_weapon(WeaponStats& stats, const CInifile& ini, pcstr section);
+
+struct StatKey;
+
+// What a section of an upgrade changes. An empty value of a key changes nothing.
+class StatChanges
+{
+public:
+    struct Value
+    {
+        float number{};
+        HitPower power{};
+    };
+
+    StatChanges() = default;
+    StatChanges(const CInifile& ini, pcstr section);
+
+    bool empty() const { return m_changes.empty(); }
+    void apply(WeaponStats& stats) const;
+
+private:
+    struct Change
+    {
+        const StatKey* key;
+        Value value;
+    };
+
+    xr_vector<Change> m_changes;
+    shared_str m_section;
+};
+} // namespace combat

@@ -258,6 +258,8 @@ TEST(env, openness)
     level.box({10.f, 0.f, 40.f}, {50.f, 4.f, 40.2f});
     level.box({30.f, 4.f, 10.f}, {50.f, 4.4f, 14.f});
     level.box({3.f, 4.f, 48.f}, {11.f, 9.f, 56.f}, 1);
+    level.box({54.f, 0.5f, 30.f}, {59.f, 2.5f, 30.1f});
+    level.box({54.f, 2.5f, 20.f}, {59.f, 4.5f, 20.1f});
 
     env::OpennessMap map;
     CHECK(!map.Valid());
@@ -288,7 +290,10 @@ TEST(env, openness)
     CHECK_NEAR(open.Wind({30.f, 0.f, 37.f}, 0.f), 1.f, 1e-3f, "in front of the wall");
     CHECK_NEAR(open.Wind({30.f, 0.f, 37.f}, PI), 0.35f, 1e-3f, "in front of it with the wind turned");
     CHECK_NEAR(open.Wind({40.f, 0.f, 17.f}, 0.f), 1.f, 1e-3f, "behind the bridge");
+    CHECK_NEAR(open.Wind({40.f, 0.f, 15.f}, 0.f), 1.f, 1e-3f, "beside the bridge");
     CHECK_NEAR(open.Wind({7.f, 0.f, 52.f}, 0.f), 0.45f, 1e-3f, "under the tree");
+    CHECK_NEAR(open.Wind({57.f, 0.f, 33.f}, 0.f), 0.35f, 1e-3f, "behind a fence on legs");
+    CHECK_NEAR(open.Wind({57.f, 0.f, 23.f}, 0.f), 1.f, 1e-3f, "behind a sign over the head");
 }
 
 // What each source does to the air: out, in, round, down and along; a held one comes and goes with its owner; past the
@@ -406,7 +411,55 @@ TEST(env, wind_sources)
         }
         CHECK(field.PushAt(p).distance_to(sum) < 1e-3f);
         CHECK(field.Reaches(p) == reached);
+        CHECK(field.Reaches(p, 0.f) == reached);
+        CHECK(!reached || field.Reaches(p, 3.f));
     }
+}
+
+// The air of a place: nothing of the weather's wind under a roof, and a local source on its own side of it alone.
+TEST(env, air_under_a_roof)
+{
+    Blocks level;
+    level.box({0.f, -1.f, 0.f}, {40.f, 0.f, 40.f});
+    level.box({10.f, 3.f, 10.f}, {20.f, 3.2f, 20.f});
+    env::OpennessMap map;
+    env::OpennessSource source;
+    source.vertices = level.vertices.data();
+    source.triangles = level.triangles.data();
+    source.count = u32(level.triangles.size());
+    source.bounds.set({0.f, -1.f, 0.f}, {40.f, 4.f, 40.f});
+    source.kinds = {env::OpennessSource::Kind::solid, env::OpennessSource::Kind::crown};
+    map.Bake(source);
+
+    auto now = std::make_unique<env::EnvironmentFrame>();
+    now->openness.map = &map;
+    now->wind.norm = 0.5f;
+    const Fvector inside{12.f, 1.f, 15.f}, outside{8.f, 1.f, 15.f};
+    CHECK(now->AirAt(inside).magnitude() == 0.f);
+    CHECK(now->AirAt(outside).distance_to(now->wind.BreezeAt(outside).mul(now->WindExposure(outside))) < 1e-4f);
+
+    env::WindField& field = now->wind.sources;
+    const auto blow_from = [&](const Fvector& pos)
+    {
+        env::WindSource press;
+        press.shape = env::WindSource::Shape::push;
+        press.pos = pos;
+        press.radius = 8.f;
+        press.hold = 1.f;
+        env::WindSources sources;
+        Device.fTimeGlobal = 50.f;
+        sources.Submit(press);
+        sources.Pack(50.5f, {0.f, 0.f, 0.f}, field);
+        field.skies.assign(1, now->openness.Sky(field.rows.front().pos));
+    };
+    blow_from({14.f, 1.f, 15.f});
+    CHECK(now->StirAt(inside).x < -1.f);
+    CHECK(now->StirAt(outside).magnitude() == 0.f);
+    CHECK(now->wind.StirAt(outside).x < -0.5f);
+    CHECK(now->AirAt(inside).distance_to(now->StirAt(inside)) < 1e-4f);
+    blow_from({6.f, 1.f, 15.f});
+    CHECK(now->StirAt(inside).magnitude() == 0.f);
+    CHECK(now->StirAt(outside).x > 1.f);
 }
 
 TEST(env, wind_and_water)
@@ -519,7 +572,7 @@ TEST(env, wind_and_water)
         for (int n = 0; n < 3; ++n)
         {
             const Fvector p{random(-40.f, 60.f), random(-3.f, 1.f), random(-40.f, 60.f)};
-            const Fvector all = air.At(p, 1.5f), far_ones = air.At(p, 4.f, false);
+            const Fvector all = air.At(p, 1.5f), far_ones = air.BreezeAt(p, 4.f).add(air.StirAt(p));
             float surface = 0.f, bed = 0.f;
             const bool wet = now.map->At(p, surface, bed);
             // (The air of a blast is wind_sources' to check.)

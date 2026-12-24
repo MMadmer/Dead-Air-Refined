@@ -101,10 +101,26 @@ void CMapManager::RemoveMapLocationByObjectID(const u16 object_id)
         RemoveMapLocation(location->Id());
 }
 
+void CMapManager::PointTo(const Pointed& locations)
+{
+    if (m_pointers_known && m_pointed == locations)
+        return;
+
+    DisableAllPointers();
+    for (const MapLocationId id : locations)
+    {
+        if (CMapLocation* location = Find(id))
+            location->EnablePointer();
+    }
+    m_pointed = locations;
+    m_pointers_known = true;
+}
+
 void CMapManager::DisableAllPointers()
 {
     for (CMapLocation& location : Locations())
         location.DisablePointer();
+    m_pointers_known = false;
 }
 
 void CMapManager::SetSpotPatch(const pcstr patch, const pcstr owner_id)

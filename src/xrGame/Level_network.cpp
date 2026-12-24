@@ -4,6 +4,7 @@
 #include "ai_space.h"
 #include "alife_storage_manager.h"
 #include "client_spawn_manager.h"
+#include "frame_systems.h"
 #include "saved_game_wrapper.h"
 #include "seniority_hierarchy_holder.h"
 #include "space_restriction_manager.h"
@@ -39,7 +40,7 @@ void CLevel::remove_objects()
         snd_Events.clear();
         ++Device.dwFrame; // an object is updated once a frame
         ClientReceive();
-        Objects.Update(false);
+        Objects.Update();
         if (pass && !Objects.o_count())
             break;
     }
@@ -117,58 +118,52 @@ void CLevel::net_Stop()
 #endif
 }
 
+void CLevel::Post(const GameEvent& event)
+{
+    if (const std::optional<u32> creature = GameFrame::WorkQueue::CurrentGroup())
+        m_held.Push(event, *creature);
+    else
+        Server->Apply(event);
+}
+
+void CLevel::Send(NET_Packet& P)
+{
+    if (const std::optional<u32> creature = GameFrame::WorkQueue::CurrentGroup())
+        m_held.Push(P, *creature);
+    else
+        Server->OnMessage(P);
+}
+
 void CLevel::ClientReceive()
 {
-    m_messages.Drain([this](NET_Packet& P) { ClientReceive(P); });
+    m_held.Drain([this](const GameEvent& event) { Server->Apply(event); },
+        [this](NET_Packet& P) { Server->OnMessage(P); }, [](const LevelRestart&) {});
+    m_messages.Drain([this](const GameEvent& event) { cl_Process_Event(event); },
+        [this](NET_Packet& spawn) { cl_Process_Spawn(spawn); }, [this](const LevelRestart& restart) { Restart(restart); });
 }
 
-void CLevel::ClientReceive(NET_Packet& P)
+// Scripts read the way from the packet before the level is left, and may have written it themselves.
+void CLevel::ChangeLevel(u16 game_vertex, u32 level_vertex, const Fvector& position, const Fvector& angles)
 {
-    u16 type;
-    P.r_begin(type);
-    switch (type)
-    {
-    case M_SPAWN: cl_Process_Spawn(P); break;
-
-    case M_EVENT:
-    {
-        P.r_u32(); // the server's time
-        const u16 event = P.r_u16();
-        const u16 dest = P.r_u16();
-        cl_Process_Event(dest, event, P);
-        break;
-    }
-    case M_EVENT_PACK:
-    {
-        NET_Packet event;
-        while (!P.r_eof())
-        {
-            event.B.count = P.r_u8();
-            P.r(event.B.data, event.B.count);
-            ClientReceive(event);
-        }
-        break;
-    }
-    case M_LOAD_GAME:
-    {
-        // A saved game of this very level is loaded over it.
-        string256 saved_name;
-        P.r_stringZ_s(saved_name);
-        if (xr_strlen(saved_name) && ai().get_alife() &&
-            CSavedGameWrapper(saved_name).level_id() == ai().level_graph().level_id())
-        {
-            Engine.Event.Defer("Game:QuickLoad", size_t(xr_strdup(saved_name)), 0);
-            break;
-        }
-        [[fallthrough]];
-    }
-    case M_RELOAD_GAME:
-    case M_CHANGE_LEVEL: MakeReconnect(); break;
-    }
+    NET_Packet P;
+    P.w_begin(M_CHANGE_LEVEL);
+    P.w_u16(game_vertex);
+    P.w_u32(level_vertex);
+    P.w_vec3(position);
+    P.w_vec3(angles);
+    Send(P);
 }
 
-void CLevel::MakeReconnect()
+void CLevel::Restart(const LevelRestart& restart)
 {
+    // A saved game of this very level is loaded over it.
+    if (restart.saved_game.size() && ai().get_alife() &&
+        CSavedGameWrapper(restart.saved_game.c_str()).level_id() == ai().level_graph().level_id())
+    {
+        Engine.Event.Defer("Game:QuickLoad", size_t(xr_strdup(restart.saved_game.c_str())), 0);
+        return;
+    }
+
     if (Engine.Event.Peek("KERNEL:disconnect"))
         return;
 

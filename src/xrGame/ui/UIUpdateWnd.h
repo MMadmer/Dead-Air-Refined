@@ -4,7 +4,7 @@
 #pragma once
 
 #include "UIDialogWnd.h"
-#include "UpdateService.h"
+#include "xrServices/UpdateService.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
 
 class CUI3tButton;

@@ -126,6 +126,13 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
             else
                 std::destroy_at(static_cast<Hitches::Wait*>(place));
         };
+        info.zones.begin = [](const char* name) {
+            const bool on = Prof::recording();
+            if (on)
+                Prof::write(name);
+            return on;
+        };
+        info.zones.end = [] { Prof::write(nullptr); };
         info.disabledFeatures = xrRender_vulkan_disabled_features();
         info.recordingThread = !strstr(Core.Params, "-vk_no_rthread");
         // DLSS through Streamline: its extensions and features go into the device, then it gets the device.

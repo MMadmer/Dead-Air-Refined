@@ -50,6 +50,7 @@ VkDeviceSize AlignUp(VkDeviceSize value, VkDeviceSize alignment)
 
 std::atomic<LogSink> g_logSink{nullptr};
 HoldUps g_holdUps;
+Zones g_zones;
 std::mutex g_logLock;
 std::mutex g_onceLock;
 
@@ -318,6 +319,19 @@ HoldUp::~HoldUp()
 {
     if (g_holdUps.end)
         g_holdUps.end(m_place, m_pipeline);
+}
+
+void SetZones(const Zones& zones)
+{
+    g_zones = zones;
+}
+
+Zone::Zone(const char* name) : m_on(g_zones.begin && g_zones.begin(name)) {}
+
+Zone::~Zone()
+{
+    if (m_on)
+        g_zones.end();
 }
 
 void Log(const char* fmt, ...)
@@ -2778,7 +2792,7 @@ bool QueryPoolSet::Init(Device* device)
 void QueryPoolSet::Shutdown()
 {
     std::lock_guard lock(m_lock);
-    for (std::vector<Pool>* list : {&m_occlusion, &m_timestamp, &m_statistics})
+    for (std::vector<Pool>* list : {&m_timestamp, &m_statistics})
     {
         for (Pool& pool : *list)
             g_vk.vkDestroyQueryPool(m_device->vk, pool.pool, nullptr);
@@ -2788,7 +2802,7 @@ void QueryPoolSet::Shutdown()
 
 std::vector<QueryPoolSet::Pool>& QueryPoolSet::Pools(VkQueryType type)
 {
-    return type == VK_QUERY_TYPE_OCCLUSION ? m_occlusion : type == VK_QUERY_TYPE_TIMESTAMP ? m_timestamp : m_statistics;
+    return type == VK_QUERY_TYPE_TIMESTAMP ? m_timestamp : m_statistics;
 }
 
 QueryPoolSet::Slot QueryPoolSet::Allocate(VkQueryType type)

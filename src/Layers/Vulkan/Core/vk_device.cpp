@@ -1743,7 +1743,6 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     // The renderer draws no lines; AMD FSR frame generation's swap chain makes its composition pipelines with a static
     // line width of 0, which only wide lines allow.
     en.wideLines = supported.wideLines;
-    en.occlusionQueryPrecise = supported.occlusionQueryPrecise;
     en.vertexPipelineStoresAndAtomics = supported.vertexPipelineStoresAndAtomics;
     en.shaderImageGatherExtended = supported.shaderImageGatherExtended;
     en.shaderStorageImageExtendedFormats = supported.shaderStorageImageExtendedFormats;
@@ -2207,7 +2206,6 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     shaderFeatures.interlock = caps.fragmentShaderInterlock;
     cubeArray = en.imageCubeArray;
     depthBiasClamp = en.depthBiasClamp;
-    preciseOcclusion = en.occlusionQueryPrecise;
     pipelineStatistics = en.pipelineStatisticsQuery;
     labels = debugUtils && (info.validation || info.labels);
 
@@ -2607,6 +2605,7 @@ HRESULT CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Co
     if (info.log)
         SetLogSink(info.log);
     SetHoldUps(info.holdUps);
+    SetZones(info.zones);
     Device* created = nullptr;
     try
     {

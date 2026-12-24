@@ -63,7 +63,7 @@ static const float2 inv_resolution = screen_res.zw;
 float	get_depth_fast			(float2 tc)
 {
 #ifndef USE_MSAA
-	return s_position.Sample( smp_nofilter, tc).z;
+	return gbuffer_view_z( tc, s_position.Sample( smp_nofilter, tc).z );
 #else
 	return s_position.Load( int3( tc * pos_decompression_params2.xy ,0),0 ).z;
 #endif

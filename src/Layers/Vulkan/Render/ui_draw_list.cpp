@@ -68,7 +68,7 @@ u32 UIDrawList::Add(const Key& key, const Bounds& bounds, u32 first, u32 count)
     const u32 primitive = u32(m_primitives.size());
 
     u32 run = u32(m_runs.size());
-    for (u32 r = run, looked = 0; r-- > 0 && looked < kLooked; ++looked)
+    for (u32 r = key.alone ? 0 : run, looked = 0; r-- > 0 && looked < kLooked; ++looked)
     {
         if (!(m_runs[r].key == key))
             continue;

@@ -1,11 +1,13 @@
 #pragma once
 
 #include <bitset>
+#include <optional>
 #include <span>
 
 #include <SDL3/SDL.h>
 
 #include "xrCore/_vector2.h"
+#include "pure.h"
 #include "xr_gamepad.h"
 
 DECLARE_MESSAGE(KeyMapChanged);
@@ -177,11 +179,18 @@ private:
 
     std::bitset<COUNT_KB_BUTTONS> keyboardState;
     std::bitset<COUNT_MOUSE_BUTTONS> mouseState;
-    int mouseAxisState[COUNT_MOUSE_AXIS];
-    Fvector2 mouseTravel{}; // what is not told of yet: the game hears whole steps
+    int mouseAxisState[COUNT_MOUSE_AXIS]{};
     ControllerState controllerState;
 
     xr_vector<SDL_Event> events; // the storage of TakeEvents
+    xr_string texts; // of these events, one after another, each with its end
+
+    // Moved and not told of yet.
+    Fvector2 mouseMove{}, mouseScroll{};
+    Fvector2 gyroTurn{}; // radians, right and down
+    Fvector2 touchMove{};
+
+    Fvector2 mouseTravel{}; // of this frame
 
     xr_vector<IInputReceiver*> cbStack;
 
@@ -191,7 +200,6 @@ private:
     std::bitset<XR_CONTROLLER_BUTTON_COUNT> staleButtons;
     bool staleTriggers[2]{};
 
-    Fvector2 gyroTurn{}; // of this frame, radians, right and down
     u64 gyroTime{};
     bool gyroOn{};
 
@@ -215,13 +223,21 @@ private:
 
     void SetCurrentInputType(InputType type);
 
-    // Every event of these kinds that waits in the queue. Valid until the next call.
-    std::span<const SDL_Event> TakeEvents(u32 first, u32 last);
-    void MouseUpdate();
-    void KeyUpdate();
-    void ControllerUpdate();
+    // Every event of the devices that waits in the queue, in its order. Valid until the next call.
+    std::span<const SDL_Event> TakeEvents();
+    // The motions that wait before the first press, release or text. Valid until the next call.
+    std::span<const SDL_Event> TakeMotions();
+    void TellMotion();
+    void KeyEvent(const SDL_KeyboardEvent& event);
+    void MouseEvent(const SDL_Event& event);
+    void ControllerEvent(const SDL_Event& event);
+
+    ControllerAxisState TriggerState(int side, s16 position);
+    void MoveControllerAxis(int axis, ControllerAxisState state);
+    void HoldController(const ControllerState& before);
 
     void OpenController(SDL_JoystickID id);
+    void CloseController(SDL_JoystickID id);
     SDL_Gamepad* ActiveGamepad() const;
     bool ControllerEventMeant(const SDL_Event& event) const;
     void HandOverController();
@@ -275,6 +291,11 @@ public:
     ~CInput();
 
     void OnFrame();
+    // One frame of input: the receiver on top hears what happened in the order it happened, then what is held.
+    void Process(std::span<const SDL_Event> taken);
+    // Right before the view of the frame is made: what the mouse, the gyroscope and the touchpad moved since OnFrame. A
+    // press waits for the next frame, and so does all that moved after it: it is heard with the view it was made at.
+    void LastLook();
     void OnAppActivate() override;
     void OnAppDeactivate() override;
 

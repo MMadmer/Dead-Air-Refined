@@ -64,7 +64,7 @@ CScriptIniFile* reload_system_ini()
     string_path fname;
     FS.update_path(fname, "$game_config$", "system.ltx");
     pSettings = xr_new<CInifile>(fname);
-    item_defs().reread();
+    reread_section_defs();
     CInventory::RereadRules();
     return (CScriptIniFile*)pSettings;
 }

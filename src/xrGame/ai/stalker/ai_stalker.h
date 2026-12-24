@@ -9,6 +9,7 @@
 #pragma once
 #include "CustomMonster.h"
 #include "object_handler.h"
+#include "HandsMount.h"
 #include "AI_PhraseDialogManager.h"
 #include "step_manager.h"
 
@@ -186,15 +187,18 @@ public:
     virtual bool UsedAI_Locations();
 
     virtual void g_WeaponBones(int& L, int& R1, int& R2);
-    virtual void g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D);
+    combat::IWeaponMount* weapon_mount() override { return &m_hands; }
+    // What is thrown leaves from where the throw was worked out for, whatever `reach` says.
+    combat::Line line_of_fire(const Fvector& reach = {});
+    bool may_fire();
     virtual void HitSignal(float P, Fvector& vLocalDir, IGameObject* who, s16 element);
     virtual void Die(IGameObject* who);
 
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    virtual void OnEvent(const GameEvent& event);
     virtual void feel_touch_new(IGameObject* O);
     virtual void feel_touch_delete(IGameObject* O);
     void on_ownership_reject(IGameObject* O, bool just_before_destroy);
-    void renderable_Render(u32 context_id, IRenderable* root) override;
+    void renderable_Parts(SceneParts& parts) override;
     virtual void Exec_Look(float dt);
     virtual void Hit(SHit* pHDS);
     virtual void PHHit(SHit& H);
@@ -205,7 +209,8 @@ public:
     void learn(const CEntityAlive& creature, const Perception::Estimate& word) override;
     virtual float Radius() const;
 #ifdef DEBUG
-    void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) override;
+    void renderable_Drawn() override;
+    void OnHUDDraw(SceneParts& hands) override;
     virtual void OnRender();
     void debug_text();
     bool m_dbg_hud_draw;
@@ -637,6 +642,9 @@ public:
     void wounded(bool value);
     bool wounded(const CRestrictedObject* object) const;
     IC bool wounded() const;
+
+private:
+    CHandsMount<CAI_Stalker> m_hands{*this};
 
     // throwing grenades
 private:

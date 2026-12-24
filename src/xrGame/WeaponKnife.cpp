@@ -18,8 +18,6 @@
 #include <iterator>
 #endif
 
-#define KNIFE_MATERIAL_NAME "objects" DELIMITER "knife"
-
 #ifdef DEBUG
 #include "debug_renderer.h"
 extern BOOL g_bDrawBulletHit;
@@ -30,31 +28,8 @@ CWeaponKnife::CWeaponKnife()
     SetState(eHidden);
     SetNextState(eHidden);
     knife_material_idx = (u16)-1;
-    fHitImpulse_cur = 0.0f;
-
-    m_Hit1Distance = 1.f;
-    m_Hit2Distance = 1.f;
-
-    m_Hit1SplashRadius = 1.0f;
-    m_Hit2SplashRadius = 1.0f;
-
-    m_Hit1SpashDir.set(0.f, -0.3, 1.f);
-    m_Hit2SpashDir.set(0.f, 0.f, 1.f);
-
-    m_Splash1HitsCount = 3;
-    m_Splash1PerVictimsHCount = 1;
-    m_Splash2HitsCount = 2;
-
-    m_NextHitDivideFactor = 0.75f;
-
-    oldStrikeMethod = false;
     attackMotionMarksAvailable = true;
 }
-
-enum class FieldTypes
-{
-    t_u32, t_float, t_fvector3
-};
 
 CWeaponKnife::~CWeaponKnife() {}
 void CWeaponKnife::Load(LPCSTR section)
@@ -64,97 +39,14 @@ void CWeaponKnife::Load(LPCSTR section)
 
     m_sounds.LoadSound(section, "snd_draw", "sndShow", true, SOUND_TYPE_WEAPON_RECHARGING);
     m_sounds.LoadSound(section, "snd_holster", "sndHide", true, SOUND_TYPE_WEAPON_RECHARGING);
-    fWallmarkSize = pSettings->r_float(section, "wm_size");
     m_sounds.LoadSound(section, "snd_shoot", "sndShot", false, SOUND_TYPE_WEAPON_SHOOTING);
 
-    int successCount = 0;
-    string1024 missingFields;
-
-    // array of <name, fallbackName, type, variable>
-    constexpr u32 elementsCount = 10;
-    const xr_array<std::tuple<pcstr, pcstr, FieldTypes, void*>, elementsCount> fields =
-    {{
-        { "splash1_direction", nullptr, FieldTypes::t_fvector3, &m_Hit1SpashDir },
-        { "splash2_direction", nullptr, FieldTypes::t_fvector3, &m_Hit2SpashDir },
-
-        { "splash1_dist", "spash1_dist", FieldTypes::t_float, &m_Hit1Distance }, // We need those fallback names just because
-        { "splash2_dist", "spash2_dist", FieldTypes::t_float, &m_Hit2Distance }, // GSC was too lazy to fix the typos!!!
-
-        { "splash1_radius", "spash1_radius", FieldTypes::t_float, &m_Hit1SplashRadius },
-        { "splash2_radius", "spash2_radius", FieldTypes::t_float, &m_Hit2SplashRadius },
-
-        { "splash1_hits_count", nullptr, FieldTypes::t_u32, &m_Splash1HitsCount },
-        { "splash1_pervictim_hcount", nullptr, FieldTypes::t_u32, &m_Splash1PerVictimsHCount },
-        { "splash2_hits_count", nullptr, FieldTypes::t_u32, &m_Splash2HitsCount },
-        { "splash_hit_divide_factor", nullptr, FieldTypes::t_float, &m_NextHitDivideFactor },
-    }};
-
-    const auto assertField = [&](pcstr name, pcstr /*fallback*/, FieldTypes /*type*/, void* outPtr)
-    {
-        R_ASSERT2(name && outPtr, "Some fields are missing or malformed");
-    };
-
-    for (const auto& field : fields)
-    {
-        std::apply(assertField, field);
-    }
-
-    const auto processField = [&](pcstr name, pcstr fallback, FieldTypes type, void* outPtr)
-    {
-        pcstr nameToRead = nullptr;
-        if (pSettings->line_exist(section, name))
-            nameToRead = name;
-        else if (fallback && pSettings->line_exist(section, fallback))
-            nameToRead = fallback;
-
-        if (!nameToRead)
-        {
-            if (xr_strlen(missingFields))
-                xr_strcat(missingFields, ", ");
-            xr_strcat(missingFields, name);
-            return;
-        }
-
-        switch (type)
-        {
-        case FieldTypes::t_u32:
-        {
-            u32* outValue = static_cast<u32*>(outPtr);
-            *outValue = pSettings->r_u32(section, nameToRead);
-            break;
-        }
-        case FieldTypes::t_float:
-        {
-            float* outValue = static_cast<float*>(outPtr);
-            *outValue = pSettings->r_float(section, nameToRead);
-            break;
-        }
-        case FieldTypes::t_fvector3:
-        {
-            Fvector3* outValue = static_cast<Fvector3*>(outPtr);
-            *outValue = pSettings->r_fvector3(section, nameToRead);
-            break;
-        }
-        }
-        successCount++;
-    };
-
-    for (const auto& field : fields)
-    {
-        std::apply(processField, field);
-    }
-
-    R_ASSERT4(successCount == elementsCount || successCount == 0,
-        "You need to provide all knife splash parameters or remove them all.",
-        "Missing fields are:", missingFields);
-
-    oldStrikeMethod = successCount == 0;
-
-    knife_material_idx = GMLib.GetMaterialIdx(
-        READ_IF_EXISTS(pSettings, r_string, section, "material", KNIFE_MATERIAL_NAME));
+    m_knife = &def_of<KnifeDef>(section);
+    m_blow = &m_knife->light;
+    knife_material_idx = GMLib.GetMaterialIdx(m_knife->material.c_str());
 
 #ifdef DEBUG
-    m_dbg_data.m_pick_vectors.reserve(std::max(m_Splash1HitsCount, m_Splash2HitsCount));
+    m_dbg_data.m_pick_vectors.reserve(std::max(m_knife->light.hits, m_knife->heavy.hits));
 #endif
 }
 
@@ -173,45 +65,28 @@ void CWeaponKnife::OnStateSwitch(u32 S, u32 oldState)
     }
     case eHidden: switch2_Hidden(); break;
     case eFire:
-    {
-        //-------------------------------------------
-        m_eHitType = m_eHitType_1;
-        fCurrentHit = fvHitPower_1[egdMaster];
-        fHitImpulse_cur = fHitImpulse_1;
-        //-------------------------------------------
-        switch2_Attacking(S);
-    }
-    break;
     case eFire2:
-    {
-        //-------------------------------------------
-        m_eHitType = m_eHitType_2;
-        fCurrentHit = fvHitPower_2[egdMaster];
-        fHitImpulse_cur = fHitImpulse_2;
-        //-------------------------------------------
+        m_blow = S == eFire ? &m_knife->light : &m_knife->heavy;
         switch2_Attacking(S);
-    }
-    break;
+        break;
     }
 }
 
 void CWeaponKnife::KnifeStrike(const Fvector& pos, const Fvector& dir)
 {
-    if (oldStrikeMethod)
+    if (!m_knife->wide)
     {
         MakeShot(pos, dir);
         return;
     }
 
-    IGameObject* real_victim = TryPick(pos, dir, m_hit_dist);
-    if (real_victim)
+    if (TryPick(pos, dir, m_blow->distance))
     {
-        float new_khit = m_eHitType == m_eHitType_1 ? float(m_Splash1PerVictimsHCount) : float(m_Splash2HitsCount);
-        MakeShot(pos, dir, new_khit);
+        MakeShot(pos, dir, float(AsLight() ? m_knife->light.hits_per_victim : m_knife->heavy.hits));
         return;
     }
 
-    shot_targets_t dest_hits(xr_alloca(sizeof(Fvector) * m_hits_count), m_hits_count);
+    shot_targets_t dest_hits(xr_alloca(sizeof(Fvector) * m_blow->hits), m_blow->hits);
 
     if (SelectHitsToShot(dest_hits, pos))
     {
@@ -226,7 +101,7 @@ void CWeaponKnife::KnifeStrike(const Fvector& pos, const Fvector& dir)
             Fvector shot_dir;
             shot_dir.set(*i).sub(pos).normalize();
             MakeShot(pos, shot_dir, tmp_k_hit);
-            tmp_k_hit *= m_NextHitDivideFactor;
+            tmp_k_hit *= m_knife->next_hit_factor;
         }
         return;
     }
@@ -246,7 +121,7 @@ void CWeaponKnife::MakeShot(Fvector const& pos, Fvector const& dir, float const 
     cartridge.param_s.kAP = EPS_L;
     cartridge.m_flags.set(CCartridge::cfTracer, FALSE);
     cartridge.m_flags.set(CCartridge::cfRicochet, FALSE);
-    cartridge.param_s.fWallmarkSize = fWallmarkSize;
+    cartridge.param_s.fWallmarkSize = m_knife->mark_size;
     cartridge.bullet_material_idx = knife_material_idx;
 
     while (m_magazine.size() < 2)
@@ -257,59 +132,30 @@ void CWeaponKnife::MakeShot(Fvector const& pos, Fvector const& dir, float const 
     if (ParentIsActor())
         GamepadFeel::KnifeBlow(k_hit);
 
+    const bool light = m_blow == &m_knife->light;
     const SVolley volley{
         .position = pos,
         .cartridge = cartridge,
-        .speed = m_fStartBulletSpeed,
-        .power = fCurrentHit,
-        .impulse = fHitImpulse_cur,
-        .max_dist = fireDistance,
+        .speed = m_stats.bullet_speed,
+        .power = light ? m_stats.hit_power[combat::master] : m_blow->power,
+        .impulse = light ? m_stats.hit_impulse : m_blow->impulse,
+        .max_dist = m_knife->wide ? m_blow->distance + m_blow->radius : m_stats.distance,
         .parent_id = H_Parent()->ID(),
         .weapon_id = ID(),
-        .hit_type = m_eHitType,
+        .hit_type = m_blow->type,
     };
     Level().BulletManager().AddBullets(volley, 1, [&](u32) { return dir; });
 }
 
 void CWeaponKnife::OnKnifeStrike(u32 state)
 {
-    switch (state)
-    {
-    case eFire:
-    {
-        if (oldStrikeMethod)
-            break;
-        m_hit_dist = m_Hit1Distance;
-        m_splash_dir = m_Hit1SpashDir;
-        m_splash_radius = m_Hit1SplashRadius;
-        m_hits_count = m_Splash1HitsCount;
-        m_perv_hits_count = m_Splash1PerVictimsHCount;
-        fireDistance = m_hit_dist + m_splash_radius;
-        break;
-    }
-    case eFire2:
-    {
-        if (oldStrikeMethod)
-            break;
-        m_hit_dist = m_Hit2Distance;
-        m_splash_dir = m_Hit2SpashDir;
-        m_splash_radius = m_Hit2SplashRadius;
-        m_hits_count = m_Splash2HitsCount;
-        m_perv_hits_count = 0;
-        fireDistance = m_hit_dist + m_splash_radius;
-        break;
-    }
-    default:
+    if (state != eFire && state != eFire2)
         return;
-    }
 
     if (H_Parent())
     {
-        Fvector p1, d;
-        p1.set(get_LastFP());
-        d.set(get_LastFD());
-        smart_cast<CEntity*>(H_Parent())->g_fireParams(this, p1, d);
-        KnifeStrike(p1, d);
+        const combat::Line line = LineOfFire();
+        KnifeStrike(line.position, line.direction);
     }
 }
 
@@ -426,36 +272,6 @@ bool CWeaponKnife::Action(u16 cmd, u32 flags)
     return false;
 }
 
-void CWeaponKnife::LoadFireParams(LPCSTR section)
-{
-    inherited::LoadFireParams(section);
-
-    string32 buffer;
-    shared_str s_sHitPower_2;
-    shared_str s_sHitPowerCritical_2;
-
-    fvHitPower_1 = fvHitPower;
-    fvHitPowerCritical_1 = fvHitPowerCritical;
-    fHitImpulse_1 = fHitImpulse;
-    m_eHitType_1 = ALife::g_tfString2HitType(pSettings->r_string(section, "hit_type"));
-
-    s_sHitPower_2 = pSettings->r_string_wb(section, "hit_power_2");
-    s_sHitPowerCritical_2 = READ_IF_EXISTS(pSettings, r_string_wb, section, "hit_power_critical_2", s_sHitPower_2);
-
-    fvHitPower_2[egdMaster] =
-        (float)atof(_GetItem(s_sHitPower_2.c_str(), 0, buffer)); //первый параметр - это хит для уровня игры мастер
-    fvHitPowerCritical_2[egdMaster] =
-        (float)atof(_GetItem(s_sHitPowerCritical_2.c_str(), 0, buffer)); //первый параметр - это хит для уровня игры мастер
-
-    fvHitPower_2[egdNovice] = fvHitPower_2[egdStalker] = fvHitPower_2[egdVeteran] =
-        fvHitPower_2[egdMaster]; //изначально параметры для других уровней сложности такие же
-    fvHitPowerCritical_2[egdNovice] = fvHitPowerCritical_2[egdStalker] = fvHitPowerCritical_2[egdVeteran] =
-        fvHitPowerCritical_2[egdMaster]; //изначально параметры для других уровней сложности такие же
-
-    fHitImpulse_2 = pSettings->r_float(section, "hit_impulse_2");
-    m_eHitType_2 = ALife::g_tfString2HitType(pSettings->r_string(section, "hit_type_2"));
-}
-
 ItemBrief CWeaponKnife::Brief() const
 {
     ItemBrief brief;
@@ -486,7 +302,7 @@ void CWeaponKnife::OnRender()
         Fmatrix sphere = Fmatrix().scale(0.05f, 0.05f, 0.05f);
         sphere.c = *i;
         u8 hit_color = u8(255 * hit_power);
-        hit_power *= m_NextHitDivideFactor;
+        hit_power *= m_knife->next_hit_factor;
         renderer.draw_ellipse(sphere, color_xrgb(hit_color, 50, 0));
     }
 
@@ -656,15 +472,15 @@ void CWeaponKnife::fill_shots_list(
         if (intersect_res)
         {
             victims_hits_count_t::iterator tmp_vhits_iter = m_victims_hits_count.find(curr_bone.m_victim_id);
-            if (m_perv_hits_count && (tmp_vhits_iter == m_victims_hits_count.end()))
+            if (m_blow->hits_per_victim && (tmp_vhits_iter == m_victims_hits_count.end()))
             {
                 m_victims_hits_count.insert_or_assign(curr_bone.m_victim_id, u16(1));
             }
-            else if (m_perv_hits_count && (tmp_vhits_iter->second < m_perv_hits_count))
+            else if (m_blow->hits_per_victim && (tmp_vhits_iter->second < m_blow->hits_per_victim))
             {
                 ++tmp_vhits_iter->second;
             }
-            else if (m_perv_hits_count)
+            else if (m_blow->hits_per_victim)
             {
                 continue;
             }
@@ -692,12 +508,12 @@ void CWeaponKnife::create_victims_list(spartial_base_t spartial_result, victims_
 
 void CWeaponKnife::make_hit_sort_vectors(Fvector& basis_hit_specific, float& max_dist)
 {
-    if (m_eHitType == m_eHitType_1)
+    if (AsLight())
     {
         basis_hit_specific.set(0.f, 1.f, 0.f);
         max_dist = 0.2;
     }
-    else // if (m_eHitType == m_eHitType_2)
+    else
     {
         basis_hit_specific.set(1.f, 0.f, 0.f);
         max_dist = 0.1;
@@ -735,11 +551,11 @@ u32 CWeaponKnife::SelectHitsToShot(shot_targets_t& dst_dirs, Fvector const& f_po
         xr_alloca(summ_shapes_count * sizeof(victims_shapes_list_t::value_type)), summ_shapes_count);
 
     Fvector basis_vector;
-    if (m_eHitType == m_eHitType_1)
+    if (AsLight())
     {
         basis_vector.set(hit1_basis_vector);
     }
-    else // if (m_eHitType == m_eHitType_2)
+    else
     {
         basis_vector.set(hit2_basis_vector);
     }
@@ -770,18 +586,19 @@ bool CWeaponKnife::SelectBestHitVictim(
     else
         return false;
 
-    parent_xform.transform_dir(m_splash_dir);
-    fendpos_dest.set(f_pos).mad(m_splash_dir, m_hit_dist);
-    query_sphere.set(fendpos_dest, m_splash_radius);
+    Fvector direction;
+    parent_xform.transform_dir(direction, m_blow->direction);
+    fendpos_dest.set(f_pos).mad(direction, m_blow->distance);
+    query_sphere.set(fendpos_dest, m_blow->radius);
 
 #ifdef DEBUG
-    m_dbg_data.m_spheres.push_back(std::make_pair(fendpos_dest, m_splash_radius));
+    m_dbg_data.m_spheres.push_back(std::make_pair(fendpos_dest, m_blow->radius));
 #endif
 
     m_spartial_query_res.clear();
-    g_pGamePersistent->SpatialSpace.q_sphere(m_spartial_query_res, STYPE_COLLIDEABLE, fendpos_dest, m_splash_radius);
+    g_pGamePersistent->SpatialSpace.q_sphere(m_spartial_query_res, STYPE_COLLIDEABLE, fendpos_dest, m_blow->radius);
 
-    if ((m_eHitType == m_eHitType_2) && (!m_spartial_query_res.empty()))
+    if (AsHeavy() && !m_spartial_query_res.empty())
     {
         spartial_base_t::value_type tmp_best_victim = nullptr;
         best_victim_selector tmp_selector(tmp_parent->ID(), fendpos_dest, spartial_prefetch_radius, tmp_best_victim);
@@ -902,8 +719,8 @@ void CWeaponKnife::best_victim_selector::operator()(spartial_base_t::value_type 
 CWeapon::SCompareStats CWeaponKnife::CompareStats() const
 {
     SCompareStats stats;
-    stats.damage = fvHitPower_1[egdMaster];
-    stats.damage_heavy = fvHitPower_2[egdMaster];
-    stats.wear = conditionDecreasePerShot;
+    stats.damage = m_stats.hit_power[combat::master];
+    stats.damage_heavy = m_knife->heavy.power;
+    stats.wear = m_stats.wear;
     return stats;
 }

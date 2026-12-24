@@ -390,11 +390,9 @@ public:
 
     /////////////////////////////////////
     // rat as eatable item
-    void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) override { inherited::OnHUDDraw(context_id, hud, root); }
     void OnH_B_Chield() override;
     virtual void OnH_B_Independent();
     void OnH_A_Independent() override;
-    void OnEvent(NET_Packet& P, u16 type) override { inherited::OnEvent(P, type); }
     bool Useful() const override;
     bool UsedAI_Locations() override;
     ///////////////////////////////////////////////////////////////////////

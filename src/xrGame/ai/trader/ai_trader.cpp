@@ -146,20 +146,17 @@ void CAI_Trader::net_Export(NET_Packet& P)
 
 }
 
-void CAI_Trader::OnEvent(NET_Packet& P, u16 type)
+void CAI_Trader::OnEvent(const GameEvent& event)
 {
-    inherited::OnEvent(P, type);
-    CInventoryOwner::OnEvent(P, type);
+    inherited::OnEvent(event);
+    CInventoryOwner::OnEvent(event);
 
-    u16 id;
-    IGameObject* Obj;
-
-    switch (type)
+    switch (event.type)
     {
     case GE_TRADE_BUY:
     case GE_OWNERSHIP_TAKE:
-        P.r_u16(id);
-        Obj = Level().Objects.net_Find(id);
+    {
+        IGameObject* Obj = Level().Objects.net_Find(event.as<GameEvent::Object>().id);
         if (inventory().CanTakeItem(smart_cast<CInventoryItem*>(Obj)))
         {
             Obj->H_SetParent(this);
@@ -167,25 +164,21 @@ void CAI_Trader::OnEvent(NET_Packet& P, u16 type)
         }
         else
         {
-            NET_Packet P2;
-            u_EventGen(P2, GE_OWNERSHIP_REJECT, ID());
-            P2.w_u16(u16(Obj->ID()));
-            u_EventSend(P2);
+            Level().Post({ GE_OWNERSHIP_REJECT, ID(), GameEvent::Release{ Obj->ID() } });
         }
         break;
+    }
     case GE_TRADE_SELL:
     case GE_OWNERSHIP_REJECT:
     {
-        P.r_u16(id);
-        Obj = Level().Objects.net_Find(id);
-        bool just_before_destroy = !P.r_eof() && P.r_u8();
-        bool dont_create_shell = (type == GE_TRADE_SELL) || just_before_destroy;
+        const auto& [id, just_before_destroy, position] = event.as<GameEvent::Release>();
+        IGameObject* Obj = Level().Objects.net_Find(id);
+        bool dont_create_shell = (event.type == GE_TRADE_SELL) || just_before_destroy;
 
         Obj->SetTmpPreDestroy(just_before_destroy);
         inventory().DropItem(smart_cast<CGameObject*>(Obj), just_before_destroy, dont_create_shell);
     }
     break;
-    case GE_TRANSFER_AMMO: break;
     }
 }
 
@@ -200,10 +193,7 @@ void CAI_Trader::feel_touch_new(IGameObject* O)
     if (I && I->useful_for_NPC())
     {
         Msg("Taking item %s!", I->object().cName().c_str());
-        NET_Packet P;
-        u_EventGen(P, GE_OWNERSHIP_TAKE, ID());
-        P.w_u16(u16(I->object().ID()));
-        u_EventSend(P);
+        Level().Post({ GE_OWNERSHIP_TAKE, ID(), GameEvent::Object{ I->object().ID() } });
     }
 }
 
@@ -214,10 +204,7 @@ void CAI_Trader::DropItemSendMessage(IGameObject* O)
 
     Msg("Dropping item!");
     // We doesn't have similar weapon - pick up it
-    NET_Packet P;
-    u_EventGen(P, GE_OWNERSHIP_REJECT, ID());
-    P.w_u16(u16(O->ID()));
-    u_EventSend(P);
+    Level().Post({ GE_OWNERSHIP_REJECT, ID(), GameEvent::Release{ O->ID() } });
 }
 
 void CAI_Trader::shedule_Update(u32 dt)
@@ -240,15 +227,11 @@ void CAI_Trader::g_WeaponBones(int& L, int& R1, int& R2)
     L = V->LL_BoneID("bip01_l_finger1");
 }
 
-void CAI_Trader::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
+combat::Line CAI_Trader::line_of_fire(const Fvector&)
 {
-    VERIFY(inventory().ActiveItem());
-    if (g_Alive() && inventory().ActiveItem())
-    {
-        Center(P);
-        D.setHP(0, 0);
-        D.normalize_safe();
-    }
+    combat::Line line;
+    Center(line.position);
+    return line;
 }
 
 void CAI_Trader::Think() {}

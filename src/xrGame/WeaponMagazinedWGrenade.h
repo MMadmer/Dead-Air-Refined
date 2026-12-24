@@ -25,8 +25,6 @@ public:
 
     bool Attach(PIItem pIItem, bool b_send_event) override;
     bool Detach(const char* item_section_name, bool b_spawn_item) override;
-    bool CanAttach(PIItem pIItem) override;
-    bool CanDetach(const char* item_section_name) override;
     void InitAddons() override;
     bool UseScopeTexture() override;
     float CurrentZoomFactor() override;
@@ -39,13 +37,12 @@ public:
     void switch2_Reload() override;
     void state_Fire(float dt) override;
     void OnShot() override;
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     void ReloadMagazine() override;
     void UnloadMagazine(bool spawn_ammo = true) override;
 
     bool Action(u16 cmd, u32 flags) override;
 
-    void UpdateSounds() override;
 
     //переключение в режим подствольника
     bool SwitchMode() override;
@@ -54,6 +51,7 @@ public:
     void OnAnimationEnd(u32 state) override;
     void OnMagazineEmpty() override;
     ItemBrief Brief() const override;
+    int GetAmmoMagSize() const override { return m_bGrenadeMode ? 1 : inherited::GetAmmoMagSize(); }
 
     bool IsNecessaryItem(const shared_str& item_sect) override;
     float Weight() const override;
@@ -68,8 +66,11 @@ public:
     void PlayAnimBore() override;
 
 private:
-    bool install_upgrade_impl(LPCSTR section, bool test) override;
-    bool install_upgrade_ammo_class(LPCSTR section, bool test) override;
+    bool TakeSounds(const shared_str& section, bool test) override;
+    void TakeAmmoTypes() override;
+    void TakeFirstAmmoType() override;
+    // The launcher unloads to the last round even where the rifle keeps one in its chamber.
+    bool HasDetachableMagazine() const override { return !m_bGrenadeMode && inherited::HasDetachableMagazine(); }
 
 
 public:
@@ -79,7 +80,6 @@ public:
     xr_vector<shared_str> m_ammoTypes2;
     u8 m_ammoType2;
 
-    int iMagazineSize2;
     xr_vector<CCartridge> m_magazine2;
 
     bool m_bGrenadeMode;

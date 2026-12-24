@@ -5,6 +5,8 @@
 #include "xrCommon/xr_vector.h"
 
 #include <mutex>
+#include <optional>
+#include <typeinfo>
 
 namespace xray::frame
 {
@@ -24,7 +26,7 @@ public:
     template <auto Method, typename T>
     void add(T* object, const void* key = nullptr)
     {
-        add({&invoke<Method, T>, object, key});
+        add({&invoke<Method, T>, object, key, &typeid(T)});
     }
 
     template <auto Method, typename T>
@@ -41,12 +43,17 @@ public:
 
     void run();
 
+    // The key's place in the queue whose work this thread does now, of a queue that runs its keys at the same time: the
+    // same on every machine, however the threads share the work.
+    [[nodiscard]] static std::optional<u32> CurrentGroup();
+
 private:
     struct Work
     {
         void (*run)(void*);
         void* object;
         const void* key;
+        const std::type_info* type{}; // names the work for the profiler
 
         [[nodiscard]] bool same(const Work& other) const { return run == other.run && object == other.object; }
     };
