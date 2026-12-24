@@ -42,7 +42,6 @@ IC void CALifeObjectRegistry::remove(const ALife::_OBJECT_ID& id, bool no_assert
 
 IC CSE_ALifeDynamicObject* CALifeObjectRegistry::object(const ALife::_OBJECT_ID& id, bool no_assert) const
 {
-    START_PROFILE("ALife/objects::object")
     CSE_ALifeDynamicObject* object = m_objectIndex[id];
 
     if (!object)
@@ -56,7 +55,6 @@ IC CSE_ALifeDynamicObject* CALifeObjectRegistry::object(const ALife::_OBJECT_ID&
     }
 
     return object;
-    STOP_PROFILE
 }
 
 IC const CALifeObjectRegistry::OBJECT_REGISTRY& CALifeObjectRegistry::objects() const { return (m_objects); }

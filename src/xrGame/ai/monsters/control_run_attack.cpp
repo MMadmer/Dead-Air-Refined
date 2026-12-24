@@ -36,7 +36,7 @@ void CControlRunAttack::activate()
     if (!ctrl_dir)
         return;
     ctrl_dir->heading.target_speed = 3.f;
-    ctrl_dir->heading.target_angle = m_man->direction().angle_to_target(m_object->EnemyMan.get_enemy()->Position());
+    ctrl_dir->heading.target_angle = m_man->direction().angle_to_target(m_object->EnemyMan.known_position());
 
     //////////////////////////////////////////////////////////////////////////
 
@@ -68,10 +68,10 @@ bool CControlRunAttack::check_start_conditions()
     if (!enemy)
         return false;
     // check if faced enemy
-    if (!m_man->direction().is_face_target(enemy, PI_DIV_6))
+    if (!m_man->direction().is_face_target(m_object->EnemyMan.known_position(), PI_DIV_6))
         return false;
 
-    float dist = enemy->Position().distance_to(m_object->Position());
+    float dist = m_object->EnemyMan.known_position().distance_to(m_object->Position());
     // check distance to enemy
     if ((dist > m_max_dist) || (dist < m_min_dist))
         return false;
@@ -117,7 +117,7 @@ void CControlRunAttack::on_event(ControlCom::EEventType type, ControlCom::IEvent
         float path_dist = anim_time * velocity.velocity.linear;
 
         Fvector dir;
-        dir.sub(m_object->EnemyMan.get_enemy()->Position(), m_object->Position());
+        dir.sub(m_object->EnemyMan.known_position(), m_object->Position());
         dir.normalize_safe();
 
         Fvector target_position;

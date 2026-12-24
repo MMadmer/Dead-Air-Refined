@@ -92,7 +92,7 @@ void CStateMonsterAttackMoveToHomePointAbstract::execute()
     {
         this->object->set_action(ACT_STAND_IDLE);
         this->object->path().set_target_point(
-            this->object->EnemyMan.get_enemy()->Position(), this->object->EnemyMan.get_enemy()->ai_location().level_vertex_id());
+            this->object->EnemyMan.known_position(), this->object->EnemyMan.known_vertex());
     }
     else
     {

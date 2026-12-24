@@ -25,7 +25,7 @@ void CStateBloodsuckerVampireApproachAbstract::execute()
     object->anim().accel_activate(eAT_Aggressive);
     object->anim().accel_set_braking(false);
 
-    u32 const target_vertex = object->EnemyMan.get_enemy()->ai_location().level_vertex_id();
+    u32 const target_vertex = object->EnemyMan.known_vertex();
     Fvector const target_pos = ai().level_graph().vertex_position(target_vertex);
 
     object->path().set_target_point(target_pos, target_vertex);

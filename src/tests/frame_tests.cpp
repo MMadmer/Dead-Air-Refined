@@ -154,8 +154,8 @@ TEST(frame, the_frame_of_the_game_is_in_order)
         "Interface: editor", "Interface: view", "Interface: particles",
         "Pose: poses",
         "Render: picture",
-        "Beside: offline life", "Beside: sight", "Beside: creatures", "Beside: bullets",
-        "Beside: level sounds", "Beside: network", "Beside: sound",
+        "Beside: sight", "Beside: creatures", "Beside: bullets", "Beside: level sounds",
+        "Beside: offline life", "Beside: network", "Beside: sound",
         "End: frame bench", "End: late motion ends",
     };
     const std::span<const Schedule::Entry> entries = schedule.entries();

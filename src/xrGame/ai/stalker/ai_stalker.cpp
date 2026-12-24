@@ -53,7 +53,6 @@
 #include "visual_memory_manager.h"
 #include "enemy_manager.h"
 #include "xrServerEntities/alife_human_brain.h"
-#include "xrEngine/profiler.h"
 #include "BoneProtections.h"
 #include "stalker_animation_names.h"
 #include "stalker_decision_space.h"
@@ -713,8 +712,6 @@ void CAI_Stalker::destroy_anim_mov_ctrl()
 
 void CAI_Stalker::UpdateCL()
 {
-    START_PROFILE("stalker")
-    START_PROFILE("stalker/client_update")
     const AiTrace::Update update(ID(), AiTrace::Work::Frame);
     VERIFY2(PPhysicsShell() || getEnabled(), cName().c_str());
 
@@ -731,9 +728,7 @@ void CAI_Stalker::UpdateCL()
         }
         else
         {
-            START_PROFILE("stalker/client_update/object_handler")
             update_object_handler();
-            STOP_PROFILE
         }
 
         if ((movement().speed(character_physics_support()->movement()) > EPS_L) &&
@@ -749,17 +744,12 @@ void CAI_Stalker::UpdateCL()
         }
     }
 
-    START_PROFILE("stalker/client_update/inherited")
     inherited::UpdateCL();
-    STOP_PROFILE
 
-    START_PROFILE("stalker/client_update/physics")
     m_pPhysics_support->in_UpdateCL();
-    STOP_PROFILE
 
     if (g_Alive())
     {
-        START_PROFILE("stalker/client_update/sight_manager")
         VERIFY(!m_pPhysicsShell);
         try
         {
@@ -772,22 +762,15 @@ void CAI_Stalker::UpdateCL()
         }
 
         Exec_Look(client_update_fdelta());
-        STOP_PROFILE
 
-        START_PROFILE("stalker/client_update/step_manager")
         CStepManager::update(false);
-        STOP_PROFILE
 
-        START_PROFILE("stalker/client_update/weapon_shot_effector")
         if (weapon_shot_effector().IsActive())
             weapon_shot_effector().Update();
-        STOP_PROFILE
     }
 #ifdef DEBUG
     debug_text();
 #endif
-    STOP_PROFILE
-    STOP_PROFILE
 }
 
 void CAI_Stalker::PHHit(SHit& H) { m_pPhysics_support->in_Hit(H, false); }
@@ -796,16 +779,12 @@ CPHDestroyable* CAI_Stalker::ph_destroyable() { return smart_cast<CPHDestroyable
 
 void CAI_Stalker::shedule_Update(u32 DT)
 {
-    START_PROFILE("stalker")
-    START_PROFILE("stalker/schedule_update")
     const AiTrace::Update update(ID(), AiTrace::Work::Schedule);
     VERIFY2(getEnabled() || PPhysicsShell(), cName().c_str());
 
     if (!CObjectHandler::planner().initialized())
     {
-        START_PROFILE("stalker/client_update/object_handler")
         update_object_handler();
-        STOP_PROFILE
     }
     VERIFY(_valid(Position()));
     // *** general stuff
@@ -818,36 +797,18 @@ void CAI_Stalker::shedule_Update(u32 DT)
         agent_manager().update();
 
 //		bool			check = !!memory().enemy().selected();
-        // Without a concurrency key, as in CCustomMonster::shedule_Update: the NPCs' traces take turns off the main thread.
-        if (g_mt_config.test(mtAiVision))
-            GameFrame::sight.add<&CCustomMonster::Exec_Visibility>(this);
-        else
-        {
-            START_PROFILE("stalker/schedule_update/vision")
-            Exec_Visibility();
-            STOP_PROFILE
-        }
+        ask_sight();
 
-        START_PROFILE("stalker/schedule_update/memory")
-
-        START_PROFILE("stalker/schedule_update/memory/process")
         process_enemies();
-        STOP_PROFILE
 
         da_ai_pre_memory(*this, dt);
 
-        START_PROFILE("stalker/schedule_update/memory/update")
         memory().update(dt);
-        STOP_PROFILE
 
         da_ai_post_memory(*this, dt);
-
-        STOP_PROFILE
     }
 
-    START_PROFILE("stalker/schedule_update/inherited")
     CEntityAlive::shedule_Update(DT);
-    STOP_PROFILE
 
     {
         // here is monster AI call
@@ -869,29 +830,21 @@ void CAI_Stalker::shedule_Update(u32 DT)
         float temp = conditions().health();
         if (temp > 0)
         {
-            START_PROFILE("stalker/schedule_update/feel_touch")
             Fvector C;
             float R;
             Center(C);
             R = Radius();
             feel_touch_update(C, R);
-            STOP_PROFILE
         }
         m_pose.add(Level().timeServer(), movement().m_body.current.yaw, movement().m_head.current.pitch);
     }
     VERIFY(_valid(Position()));
 
-    START_PROFILE("stalker/schedule_update/inventory_owner")
     UpdateInventoryOwner(DT);
-    STOP_PROFILE
 
-    START_PROFILE("stalker/schedule_update/physics")
     VERIFY(_valid(Position()));
     m_pPhysics_support->in_shedule_Update(DT);
     VERIFY(_valid(Position()));
-    STOP_PROFILE
-    STOP_PROFILE
-    STOP_PROFILE
 }
 
 float CAI_Stalker::Radius() const
@@ -911,10 +864,8 @@ void CAI_Stalker::spawn_supplies()
 
 void CAI_Stalker::Think()
 {
-    START_PROFILE("stalker/schedule_update/think")
     u32 update_delta = Device.dwTimeGlobal - m_dwLastUpdateTime;
 
-    START_PROFILE("stalker/schedule_update/think/brain")
     //	try {
     //		try {
     brain().update(update_delta);
@@ -923,18 +874,13 @@ void CAI_Stalker::Think()
 #endif
 #ifdef DEBUG
 #endif
-    STOP_PROFILE
 
-    START_PROFILE("stalker/schedule_update/think/movement")
     if (!g_Alive())
         return;
 
     //	try {
     movement().update(update_delta);
 //	}
-
-    STOP_PROFILE
-    STOP_PROFILE
 }
 
 void CAI_Stalker::SelectAnimation(const Fvector& view, const Fvector& move, float speed)

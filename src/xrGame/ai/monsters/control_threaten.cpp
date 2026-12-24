@@ -22,7 +22,7 @@ void CControlThreaten::activate()
     if (!ctrl_dir)
         return;
     ctrl_dir->heading.target_speed = 1.f;
-    ctrl_dir->heading.target_angle = m_man->direction().angle_to_target(m_object->EnemyMan.get_enemy()->Position());
+    ctrl_dir->heading.target_angle = m_man->direction().angle_to_target(m_object->EnemyMan.known_position());
 
     //////////////////////////////////////////////////////////////////////////
     IKinematicsAnimated* skel = smart_cast<IKinematicsAnimated*>(m_object->Visual());
@@ -45,7 +45,7 @@ void CControlThreaten::update_schedule()
         SControlDirectionData* ctrl_dir = (SControlDirectionData*)m_man->data(this, ControlCom::eControlDir);
         if (!ctrl_dir)
             return;
-        ctrl_dir->heading.target_angle = m_man->direction().angle_to_target(m_object->EnemyMan.get_enemy()->Position());
+        ctrl_dir->heading.target_angle = m_man->direction().angle_to_target(m_object->EnemyMan.known_position());
     }
 }
 
@@ -67,7 +67,7 @@ bool CControlThreaten::check_start_conditions()
     if (!enemy)
         return false;
     // check if faced enemy
-    if (!m_man->direction().is_face_target(enemy, PI_DIV_6))
+    if (!m_man->direction().is_face_target(m_object->EnemyMan.known_position(), PI_DIV_6))
         return false;
 
     return true;

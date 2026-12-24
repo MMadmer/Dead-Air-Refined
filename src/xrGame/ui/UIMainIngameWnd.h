@@ -62,7 +62,6 @@ public:
 
     void DrawMainIndicatorsForInventory();
 
-    CUIHudStatesWnd* get_hud_states() { return m_ui_hud_states; } // temp
     void OnSectorChanged(IRender_Sector::sector_id_t sector);
 
     xr_vector<CUIStatic*> m_quick_slots_icons;
@@ -92,8 +91,6 @@ protected:
     CUIStatic* UIArtefactIcon{};
 
     CUIScrollView* m_UIIcons{};
-    CUIWindow* m_pMPChatWnd{};
-    CUIWindow* m_pMPLogWnd{};
 
 public:
     // Енумы соответсвующие предупреждающим иконкам
@@ -109,8 +106,6 @@ public:
         ewiInvincible,
         ewiArtefact,
     };
-
-    void SetMPChatLog(CUIWindow* pChat, CUIWindow* pLog);
 
     // Задаем цвет соответствующей иконке
     void SetWarningIconColor(EWarningIcons icon, const u32 cl);

@@ -150,7 +150,7 @@ bool CStateBurerAttackTele<Object>::check_start_conditions()
 template <typename Object>
 bool CStateBurerAttackTele<Object>::check_completion()
 {
-    const float dist = this->object->EnemyMan.get_enemy()->Position().distance_to(this->object->Position());
+    const float dist = this->object->EnemyMan.known_position().distance_to(this->object->Position());
 
     if (dist < this->object->m_tele_min_distance)
     {
@@ -215,15 +215,15 @@ void CStateBurerAttackTele<Object>::FindObjects()
     // получить список объектов вокруг врага
     m_nearest.clear();
     m_nearest.reserve(res_size);
-    FindFreeObjects(m_nearest, this->object->EnemyMan.get_enemy()->Position());
+    FindFreeObjects(m_nearest, this->object->EnemyMan.known_position());
 
     // получить список объектов вокруг монстра
     FindFreeObjects(m_nearest, this->object->Position());
 
     // получить список объектов между монстром и врагом
-    const float dist = this->object->EnemyMan.get_enemy()->Position().distance_to(this->object->Position());
+    const float dist = this->object->EnemyMan.known_position().distance_to(this->object->Position());
     Fvector dir;
-    dir.sub(this->object->EnemyMan.get_enemy()->Position(), this->object->Position());
+    dir.sub(this->object->EnemyMan.known_position(), this->object->Position());
     dir.normalize();
 
     Fvector pos;
@@ -336,7 +336,7 @@ bool CStateBurerAttackTele<Object>::CheckTeleStart()
         return false;
 
     // проверить дистанцию до врага
-    const float dist = this->object->Position().distance_to(this->object->EnemyMan.get_enemy()->Position());
+    const float dist = this->object->Position().distance_to(this->object->EnemyMan.known_position());
     if (dist < this->object->m_tele_min_distance)
         return false;
     if (dist > this->object->m_tele_max_distance)
@@ -391,7 +391,7 @@ void CStateBurerAttackTele<Object>::SelectObjects()
     std::sort(tele_objects.begin(), tele_objects.end(),
         ::detail::burer_attack_tele::best_object_predicate2(
             this->object->Position(),
-            this->object->EnemyMan.get_enemy()->Position()
+            this->object->EnemyMan.known_position()
         )
     );
 

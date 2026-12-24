@@ -581,7 +581,7 @@ public:
     void CaptureMenuFrame() override;
     bool RenderUIPicture(const Irect& rect, const std::function<void()>& draw, xr_vector<u32>& rgba) override;
     void OnFrame() override;
-    void ProcessGamesaveScreenshots();
+    void ProcessScreenshots();
     void VideoCaptureTick();
 
     void BeforeWorldRender() override; //--#SM+#-- +SecondVP+ Procedure is called before world render and post-effects

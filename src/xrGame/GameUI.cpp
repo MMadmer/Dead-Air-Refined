@@ -11,9 +11,9 @@
 #include "ui/UIPdaWnd.h"
 #include "ui/UIMainIngameWnd.h"
 #include "ui/UIMessagesWindow.h"
-#include "ui/UIHudStatesWnd.h"
 #include "Actor.h"
 #include "Inventory.h"
+#include "hazard_sense.h"
 #include "game_cl_base.h"
 #include "ai_space.h"
 
@@ -381,12 +381,14 @@ void CGameUI::CommonMessageOut(LPCSTR text) { m_pMessagesWnd->AddLogMessage(text
 void CGameUI::UpdatePda() { GetPdaMenu().UpdatePda(); }
 void CGameUI::update_fake_indicators(u8 type, float power)
 {
-    UIMainIngameWnd->get_hud_states()->FakeUpdateIndicatorType(type, power);
+    if (CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity()))
+        actor->hazards().SetByScript(*actor, ALife::EInfluenceType(type), power);
 }
 
 void CGameUI::enable_fake_indicators(bool enable)
 {
-    UIMainIngameWnd->get_hud_states()->EnableFakeIndicators(enable);
+    if (CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity()))
+        actor->hazards().PutScriptsInCharge(enable);
 }
 
 bool CGameUI::FillDebugTree(const CUIDebugState& debugState)

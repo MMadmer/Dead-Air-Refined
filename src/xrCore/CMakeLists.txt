@@ -134,11 +134,6 @@ target_sources_grouped(
     FILES
     Debug/CrashReport.cpp
     Debug/CrashReport.h
-    Debug/dxerr.cpp
-    Debug/dxerr.h
-    Debug/DXGetErrorDescription.inl
-    Debug/DXGetErrorString.inl
-    Debug/DXTrace.inl
     Hitches.cpp
     Hitches.h
     xrDebug.cpp
@@ -365,9 +360,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Media"
     FILES
-    Media/Image.cpp
-    Media/Image.hpp
-    Media/ImageJPEG.cpp
 )
 
 target_sources_grouped(
@@ -486,7 +478,6 @@ target_link_libraries(xrCore
     ZLIB::ZLIBSTATIC
     MINIZIP::minizipstatic
     $<$<STREQUAL:${MEMORY_ALLOCATOR},mimalloc>:mimalloc>
-    JPEG::JPEG
     LZO::LZO
     bcrypt
 )
