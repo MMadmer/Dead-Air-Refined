@@ -9,7 +9,6 @@
 #include "xrNav/Space.h"
 
 #include <algorithm>
-#include <numeric>
 #include <tuple>
 #include <utility>
 
@@ -166,8 +165,11 @@ void CPieces::build(const CLevelGraph& graph)
     m_pieces.assign(graph.header().vertex_count(), Nowhere);
     m_clusters.clear();
     m_clusters.resize(size_t(m_columns) * m_rows);
-    m_changed.resize(m_clusters.size());
-    std::iota(m_changed.begin(), m_changed.end(), 0);
+    // Most of a level's grid is empty as a rule: only what holds nodes is looked through.
+    m_changed.clear();
+    for (u32 id = 0; id < graph.header().vertex_count(); ++id)
+        change(id);
+    std::ranges::sort(m_changed);
     refresh();
 }
 

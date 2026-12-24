@@ -328,7 +328,6 @@ bool CControlAnimationBase::replaces(MotionSet::When when) const
     case MotionSet::When::TurnsRight: return m_object->m_bRunTurnRight;
     }
     NODEFAULT;
-    return false;
 }
 
 // Who has no motion for the action stands.

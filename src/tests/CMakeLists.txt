@@ -68,6 +68,11 @@ if (WIN32)
     # The crash suite opens the reports, the film suite makes a Theora film.
     target_link_libraries(GrizzlyTests PRIVATE MINIZIP::minizipstatic ZLIB::ZLIBSTATIC Ogg::Ogg Theora::Theora)
     target_link_options(GrizzlyTests PRIVATE "/STACK:0x200000") # what the program has
+    # The mixer lies beside the program: the system has a library of the same name that lacks what the engine needs.
+    add_custom_command(TARGET GrizzlyTests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:OpenAL::OpenAL>" "$<TARGET_FILE_DIR:GrizzlyTests>"
+        VERBATIM
+    )
 endif()
 target_compile_definitions(GrizzlyTests PRIVATE GRIZZLY_TESTS_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
 

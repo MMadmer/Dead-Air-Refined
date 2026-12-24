@@ -47,6 +47,7 @@ add_subdirectory(imgui-proj)
 # litehtml lays out the menu's community panel (xrGame ui/UICommunityPanel); static
 set(LITEHTML_BUILD_TESTING OFF CACHE BOOL "Do not build litehtml tests" FORCE)
 add_subdirectory(litehtml EXCLUDE_FROM_ALL)
+set_target_properties(litehtml PROPERTIES XRAY_STRICT ON) # litehtml asks for this level itself
 
 if (NOT TARGET xrLuabind)
     message(FATAL_ERROR

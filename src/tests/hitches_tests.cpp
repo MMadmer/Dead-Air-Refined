@@ -140,6 +140,7 @@ TEST(hitches, many_threads_write_and_the_ring_stays_readable)
 {
     Hitches::reset();
     quiet_frames(3);
+    const tests::Stopwatch watch;
     Hitches::frame_begins(9);
     std::vector<std::thread> threads;
     for (u32 thread = 0; thread < 8; ++thread)
@@ -153,7 +154,7 @@ TEST(hitches, many_threads_write_and_the_ring_stays_readable)
         const Hitches::Wait wait(Hitches::For::Tasks);
         for (std::thread& thread : threads)
             thread.join();
-        work(30.);
+        work(30. + watch.ms() / 2.); // the others are named where a quarter of the frame was a wait
     }
     const Hitches::Scope last(Hitches::Work::Script, nullptr);
     const pcstr said = Hitches::frame_ends(true);

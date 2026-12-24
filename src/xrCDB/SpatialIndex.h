@@ -4,12 +4,12 @@
 
 #include <concepts>
 #include <memory>
-#include <shared_mutex>
 
 #include "Common/Noncopyable.hpp"
 #include "xrCore/xr_types.h"
 #include "xrCore/_vector3d.h"
 #include "xrCore/_sphere.h"
+#include "xrCore/Threading/SharedLock.hpp"
 
 class CFrustum;
 class ISpatial;
@@ -126,7 +126,7 @@ private:
     template <typename Query>
     void walk(Found found, const Query& query) const;
 
-    mutable std::shared_mutex m_lock;
+    mutable SharedLock m_lock;
     std::unique_ptr<Tree[]> m_trees;
     std::unique_ptr<Workspace> m_workspace; // of `update`
     xr_vector<Entry> m_entries;

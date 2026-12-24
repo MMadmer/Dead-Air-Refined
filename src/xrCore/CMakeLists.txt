@@ -458,6 +458,7 @@ target_sources_grouped(
     Threading/Lock.hpp
     Threading/ParallelFor.hpp
     Threading/ScopeLock.hpp
+    Threading/SharedLock.hpp
     Threading/Task.hpp
     Threading/TaskManager.cpp
     Threading/TaskManager.hpp

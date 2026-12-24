@@ -125,7 +125,6 @@ protected:
 
         default:
             NODEFAULT;
-            return {};
         }
     }
 

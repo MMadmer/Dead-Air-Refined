@@ -39,7 +39,6 @@ shared_str CScriptProfiler::GetTypeString() const
         return "Sampling";
     default:
         NODEFAULT;
-        return "Unknown";
     }
 };
 
@@ -58,7 +57,6 @@ size_t CScriptProfiler::GetRecordsCount() const
         return m_sampling_profiling_log.size();
     default:
         NODEFAULT;
-        return 0;
     }
 };
 

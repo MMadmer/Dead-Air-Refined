@@ -206,8 +206,17 @@ Report report_of(const End& end, const char* way, const char* prefix, const char
     return report;
 }
 
+// AddressSanitizer takes the faults of a process before the engine hears of them.
+#ifdef __SANITIZE_ADDRESS__
+constexpr bool faults_are_ours = false;
+#else
+constexpr bool faults_are_ours = true;
+#endif
+
 void check_crash(const char* way, const char* exception, const bool by_itself = false)
 {
+    if (!faults_are_ours)
+        return tests::skip("the sanitizer reports the faults itself");
     const End end = die_by(way, true);
     CHECK(end.code, "%s: it ends with a failure", way);
     Report report = report_of(end, way, "dar-report-crash-", "crash");
@@ -235,6 +244,8 @@ TEST(crash, a_fast_fail_is_reported_from_outside) { check_crash("fast_fail", "fa
 
 TEST(crash, a_broken_heap_is_reported)
 {
+    if (!faults_are_ours)
+        return tests::skip("the sanitizer reports the faults itself");
     const End end = die_by("heap", true);
     Report report = report_of(end, "heap", "dar-report-crash-", "crash");
     CHECK(says(report["report.json"], "\"exception_name\":\"heap_corruption\""));
