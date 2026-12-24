@@ -329,50 +329,6 @@ void CObjectList::net_Unregister(IGameObject* O)
     }
 }
 
-int g_Dump_Export_Obj = 0;
-
-u32 CObjectList::net_Export(NET_Packet* _Packet, u32 start, u32 max_object_size)
-{
-    if (g_Dump_Export_Obj)
-        Msg("---- net_export --- ");
-
-    NET_Packet& Packet = *_Packet;
-    u32 position;
-    for (; IGameObject* P = o_get_by_iterator(start); start++)
-    {
-        if (!P->getDestroy())
-        {
-            Packet.w_u16(u16(P->ID()));
-            Packet.w_chunk_open8(position);
-            P->net_Export(Packet);
-
-#ifdef DEBUG
-            {
-                u32 size = u32(Packet.w_tell() - position) - sizeof(u8);
-                if (size >= 256)
-                {
-                    xrDebug::Fatal(DEBUG_INFO, "Object [%s][%d] exceed network-data limit\n size=%d, Pend=%d, Pstart=%d",
-                    P->cName().c_str(), P->ID(), size, Packet.w_tell(), position);
-                }
-            }
-#endif
-            if (g_Dump_Export_Obj)
-            {
-                u32 size = u32(Packet.w_tell() - position) - sizeof(u8);
-                Msg("* %s : %d", P->cNameSect().c_str(), size);
-            }
-            Packet.w_chunk_close8(position);
-            if (max_object_size >= (NET_PacketSizeLimit - Packet.w_tell()))
-                break;
-        }
-    }
-    if (g_Dump_Export_Obj)
-        Msg("------------------- ");
-    return start + 1;
-}
-
-int g_Dump_Import_Obj = 0;
-
 void CObjectList::Load()
 {
     if (!objects_active.empty() || !objects_sleeping.empty() || !destroy_queue.empty())

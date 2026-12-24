@@ -34,7 +34,7 @@ CSE_Abstract* xrServer::Process_spawn(NET_Packet& P)
         game->OnTouch(E->ID_Parent, E->ID);
         parent->children.push_back(E->ID);
     }
-    Announce(*E);
+    Announce(*E, true);
     return E;
 }
 
@@ -50,7 +50,7 @@ void xrServer::BringOnline(CSE_Abstract& entity)
 
     entity.s_RP = 0xFE;
     Enter(entity);
-    Announce(entity);
+    Announce(entity, false);
 }
 
 void xrServer::Perform_reject(CSE_Abstract* what, CSE_Abstract* from)

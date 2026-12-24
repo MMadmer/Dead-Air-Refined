@@ -137,7 +137,7 @@ TEST(events, messages_are_heard_in_their_order)
     packet.w_begin(2);
     queue.Push(packet);
     queue.Push(slot(3));
-    queue.Push(SpawnNotice{ 4, 1 });
+    queue.Push(SpawnNotice{ 4, true, 1 });
     queue.Push(LevelRestart{});
     CHECK(heard(queue) == "1c3E!");
     CHECK(heard(queue).empty());

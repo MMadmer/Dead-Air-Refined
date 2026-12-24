@@ -8,6 +8,7 @@
 #include "saved_game_wrapper.h"
 #include "seniority_hierarchy_holder.h"
 #include "space_restriction_manager.h"
+#include "spawner.h"
 #include "stalker_animation_data_storage.h"
 #include "GameUI.h"
 #include "ui/UIGameTutorial.h"
@@ -22,9 +23,8 @@ extern CUISequencer* g_tutorial2;
 
 namespace
 {
-constexpr int max_objects_size = 2 * 1024;
 constexpr int max_objects_size_in_save = 8 * 1024;
-constexpr u32 send_period = 1000; // ms: how often the server hears where the objects of the level have come to
+constexpr u32 state_period = 1000; // ms: how often an entity hears of its object
 } // namespace
 
 void CLevel::remove_objects()
@@ -138,9 +138,15 @@ void CLevel::ClientReceive()
 {
     m_held.Drain([this](const GameEvent& event) { Server->Apply(event); },
         [this](NET_Packet& P) { Server->OnMessage(P); });
-    m_messages.Drain([this](const GameEvent& event) { cl_Process_Event(event); },
-        [this](const SpawnNotice& spawn) { cl_Process_Spawn(spawn); },
+    m_messages.Drain(
+        [this](const GameEvent& event)
+        {
+            m_spawner->Before(event.dest);
+            cl_Process_Event(event);
+        },
+        [this](const SpawnNotice& spawn) { m_spawner->Announced(spawn); },
         [this](const LevelRestart& restart) { Restart(restart); });
+    m_spawner->Update();
 }
 
 // Scripts read the way from the packet before the level is left, and may have written it themselves.
@@ -173,16 +179,44 @@ void CLevel::Restart(const LevelRestart& restart)
     Engine.Event.Defer("KERNEL:start", options(m_caServerOptions), options(m_caClientOptions));
 }
 
-void CLevel::ClientSend()
+void CLevel::StateToServer(IGameObject& object, NET_Packet& P)
+{
+    if (object.getDestroy())
+        return;
+    CSE_Abstract* const entity = Server->ID_to_entity(object.ID());
+    if (!entity || entity->spawn_ticket)
+        return;
+    P.w_begin(M_UPDATE);
+    object.net_Export(P);
+    u16 type;
+    P.r_begin(type);
+    xrServer::ReadState(*entity, P, P.B.count - sizeof(type));
+}
+
+void CLevel::StatesToServer()
 {
     NET_Packet P;
-    for (u32 start = 0;;)
+    for (u32 i = 0; IGameObject* const object = Objects.o_get_by_iterator(i); ++i)
+        StateToServer(*object, P);
+}
+
+// Every id has its turn once a period. Those in use lie close together: the steps between the turns are long, so that
+// every frame meets as many of them.
+void CLevel::StatesOfFrameToServer()
+{
+    constexpr u32 ids = 0x10000;
+    constexpr u16 step = 40503; // odd, so that no id is left out
+
+    const u32 now = timeServer();
+    const u32 passed = std::min(now - m_states_time, state_period);
+    m_states_time = now;
+
+    NET_Packet P;
+    for (u32 turns = passed * ids / state_period; turns; --turns)
     {
-        P.w_begin(M_UPDATE);
-        start = Objects.net_Export(&P, start, max_objects_size);
-        if (P.B.count <= sizeof(u16))
-            break;
-        Send(P);
+        m_states_id += step;
+        if (IGameObject* const object = Objects.net_Find(m_states_id))
+            StateToServer(*object, P);
     }
 }
 
@@ -241,12 +275,11 @@ void CLevel::net_Update()
     if (!Server)
         return;
 
-    if (const u32 now = timeServer(); m_configured && now >= m_next_send)
+    if (m_configured)
     {
-        m_next_send = now + send_period;
-        stats.ClientSend.Begin();
-        ClientSend();
-        stats.ClientSend.End();
+        stats.States.Begin();
+        StatesOfFrameToServer();
+        stats.States.End();
     }
     Server->Update();
 }

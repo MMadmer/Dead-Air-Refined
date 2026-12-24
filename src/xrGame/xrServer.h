@@ -89,6 +89,8 @@ public:
     CSE_Abstract* Process_spawn(NET_Packet& P);
     // An entity of the simulator's own comes to the level.
     void BringOnline(CSE_Abstract& entity);
+    // What an object of the level says of itself, for its entity.
+    static void ReadState(CSE_Abstract& entity, NET_Packet& P, u32 size);
     void Perform_reject(CSE_Abstract* what, CSE_Abstract* from);
     void Perform_destroy(CSE_Abstract* object);
 
@@ -114,7 +116,7 @@ private:
     // An entity becomes the server's, and the player's when it is the one he plays.
     void Enter(CSE_Abstract& entity);
     // The level is to make its object, once the player has joined.
-    void Announce(CSE_Abstract& entity);
+    void Announce(CSE_Abstract& entity, bool at_once);
 
     void Process_update(NET_Packet& P);
     void Process_save(NET_Packet& P);

@@ -156,14 +156,26 @@ An object is made from the entity itself: `net_Spawn` gets the server's entity a
 to the entity after `alife():create` is in the object, and what the spawn repairs of it is what the save keeps.
 
 - **An announcement, not a packet.** `xrServer::Announce` gives the entity a ticket (`CSE_Abstract::spawn_ticket`) and
-  the level a `SpawnNotice` with the id and the ticket. The level makes the object when the notice is heard, after the
-  object of whoever holds the entity. An entity that went offline or was destroyed meanwhile, or that was announced
-  again, has another ticket, and the notice is passed over.
-- **Between the two** the entity is online and `level.object_by_id` answers nil. Nobody can take or hold such an entity;
-  one that is let go of by its holder is made by itself where the holder stands; one that is released goes at once, and
-  the level hears nothing of it.
+  the level a `SpawnNotice` with the id and the ticket. The level makes the object of it after the object of whoever
+  holds the entity. An entity that went offline or was destroyed meanwhile, or that was announced again, has another
+  ticket, and the notice is passed over.
+- **Whose turn it is** (`Spawner`, `SpawnQueue`). What a script or an object of the level asks for, the player and
+  everything a level begins with are made in the round of messages that brings the notice, in the order of the notices.
+  What comes online by itself waits: an object with everything it holds is one unit and is made whole; the nearest unit
+  goes first, a squad is as near as its nearest member and goes one after another, and ten milliseconds of waiting count
+  for a metre. A frame has 2 ms for them and makes one unit at least.
+- **The assets are asked for with the notice**: the entity's model and every sound its section names, in the voice of
+  its owner. A unit is passed over until they are there, 250 ms at most.
+- **Between the two** the entity is online and `level.object_by_id` answers nil. On the server's side it can be taken,
+  given and let go of, and its object is made with the owner it has by then. An event for one that waits makes its whole
+  unit first, so whoever is spoken to hears it. One that is released goes at once, and the level hears nothing of it.
 - **While `net_Spawn` runs** the entity stays: one that its own spawn releases is deleted when the spawn is over
   (`xrServer::Held`). A `net_Spawn` reads the entity and writes into it only what is true of it from then on.
+
+**An entity hears of its object once a second**: `net_Export` writes the object's state into a packet that is no more
+than memory, and the entity's `UPDATE_Read` reads it there and has to read all of it. Every id has its own moment of the
+second (`CLevel::StatesOfFrameToServer`), so a frame has a small and even share of the objects. A save and the way to
+another level take the states of all of them first (`StatesToServer`), because they have to be of one moment.
 
 ## 4. Jobs
 

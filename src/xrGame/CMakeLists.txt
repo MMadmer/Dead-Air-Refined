@@ -1451,6 +1451,10 @@ target_sources(xrGame PRIVATE
     xrgame_dll_detach.cpp
     message_queue.cpp
     message_queue.h
+    spawn_queue.cpp
+    spawn_queue.h
+    spawner.cpp
+    spawner.h
     script_retired.cpp
     xrServer.cpp
     xrServer_entities.cpp

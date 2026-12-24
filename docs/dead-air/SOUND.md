@@ -137,6 +137,9 @@ made again; another version of the format or a wrong checksum is no file. It is 
 come for ten seconds, and at the end. There is no search of all sounds in the background: each is read when the game
 first names it, and most never are.
 
+`ISoundManager::prepare` names a sound ahead from any thread, so that its first `create` opens nothing. The level does it
+for every sound the section of an object to come names (`Spawner`), the numbered ones and the owner's voice included.
+
 A module's description of a sound (`.sndasset`) is laid over what the catalog answers, so it is never kept in it.
 
 **The parameters in the comment**: a version (1 to 3), the least distance (full volume up to it), the greatest (silent

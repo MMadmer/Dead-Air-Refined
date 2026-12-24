@@ -1139,6 +1139,7 @@ bool CALifeStorageManager::take_requested_save()
     {
         // What the level's objects know of themselves reaches their server objects first.
         const Hitches::Scope work(Hitches::Work::Save, "the objects of the level");
+        Level().StatesToServer();
         Level().ClientSave();
     }
     return take_save(request.name.c_str(), request.update_name, request.show_status);

@@ -68,12 +68,12 @@ void xrServer::Enter(CSE_Abstract& entity)
     entities.emplace(entity.ID, &entity);
 }
 
-void xrServer::Announce(CSE_Abstract& entity)
+void xrServer::Announce(CSE_Abstract& entity, const bool at_once)
 {
     if (!m_client)
         return;
     entity.spawn_ticket = ++m_last_ticket;
-    Tell(SpawnNotice{ entity.ID, entity.spawn_ticket });
+    Tell(SpawnNotice{ entity.ID, at_once, entity.spawn_ticket });
 }
 
 void xrServer::ConnectPlayer()
@@ -90,7 +90,7 @@ void xrServer::ConnectPlayer()
             m_client->owner = entity;
             entity->set_name_replace("");
         }
-        Announce(*entity);
+        Announce(*entity, true);
     }
 
     game->StartClock();

@@ -11,7 +11,6 @@ extern BOOL debug_destroy;
 #endif
 
 class IGameObject;
-class NET_Packet;
 
 class CObjectList
 {
@@ -93,8 +92,6 @@ public:
 
     void net_Register(IGameObject* O);
     void net_Unregister(IGameObject* O);
-
-    u32 net_Export(NET_Packet* P, u32 _start, u32 _count); // return next start
 
     ICF IGameObject* net_Find(u16 ID) const { return g_objects.find(ID); }
 

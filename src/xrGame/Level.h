@@ -22,6 +22,7 @@ class CLevelDebug;
 class LevelGraphDebugRender;
 class CLevelSoundManager;
 class CGameTaskManager;
+class Spawner;
 
 #ifdef DEBUG
 class CDebugRenderer;
@@ -92,21 +93,21 @@ protected:
 private:
     struct ClientStatistics
     {
-        CStatTimer ClientSend;
+        CStatTimer States;
         CStatTimer ClientRecv;
         CStatTimer BulletManagerCommit;
 
         ClientStatistics() { FrameStart(); }
         void FrameStart()
         {
-            ClientSend.FrameStart();
+            States.FrameStart();
             ClientRecv.FrameStart();
             BulletManagerCommit.FrameStart();
         }
 
         void FrameEnd()
         {
-            ClientSend.FrameEnd();
+            States.FrameEnd();
             ClientRecv.FrameEnd();
             BulletManagerCommit.FrameEnd();
         }
@@ -115,7 +116,9 @@ private:
 
     MessageQueue m_messages; // what the server says, from any thread, heard once a frame
     MessageQueue m_held; // what creatures said while they acted at the same time
-    u32 m_next_send{};
+    Spawner* m_spawner{};
+    u32 m_states_time{};
+    u16 m_states_id{};
 
     shared_str m_name;
     shared_str m_caServerOptions;
@@ -147,6 +150,10 @@ public:
 
 private:
     void MakeObject(CSE_Abstract& entity);
+
+    // An object's state goes to its entity; the packet is only the memory it is written in.
+    void StateToServer(IGameObject& object, NET_Packet& P);
+    void StatesOfFrameToServer();
 
     // The steps of a start, one a frame: the loading screen is drawn between them.
     bool StartServer();
@@ -229,7 +236,8 @@ public:
     [[nodiscard]] u32 timeServer() const { return Device.GetTimerGlobal()->GetElapsed_ms(); }
 
     void ClientReceive();
-    void ClientSend();
+    // The states of all objects at once, for a save or the way to another level.
+    void StatesToServer();
     void ClientSave();
     u32 Objects_net_Save(NET_Packet* _Packet, u32 start, u32 count);
     void g_cl_Spawn(LPCSTR name, u8 rp, u16 flags, Fvector pos); // only ask server

@@ -35,6 +35,7 @@
 #include "seniority_hierarchy_holder.h"
 #include "space_restrictor.h"
 #include "client_spawn_manager.h"
+#include "spawner.h"
 #include "ClimableObject.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "mt_config.h"
@@ -78,6 +79,7 @@ CLevel::CLevel()
     m_level_sound_manager = xr_new<CLevelSoundManager>();
     m_space_restriction_manager = xr_new<CSpaceRestrictionManager>();
     m_client_spawn_manager = xr_new<CClientSpawnManager>();
+    m_spawner = xr_new<Spawner>(*this);
 #ifdef DEBUG
     m_debug_renderer = xr_new<CDebugRenderer>();
     levelGraphDebugRender = xr_new<LevelGraphDebugRender>();
@@ -124,6 +126,7 @@ CLevel::~CLevel()
     xr_delete(m_space_restriction_manager);
     xr_delete(m_seniority_hierarchy_holder);
     xr_delete(m_client_spawn_manager);
+    xr_delete(m_spawner);
 #ifdef DEBUG
     xr_delete(levelGraphDebugRender);
     xr_delete(m_debug_renderer);
@@ -451,7 +454,7 @@ void CLevel::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     stats.FrameEnd();
     font.OutNext("Client:");
     font.OutNext("- receive:    %2.2fms, %d", stats.ClientRecv.result, stats.ClientRecv.count);
-    font.OutNext("- send:       %2.2fms, %d", stats.ClientSend.result, stats.ClientSend.count);
+    font.OutNext("- states:     %2.2fms, %d", stats.States.result, stats.States.count);
     font.OutNext("- bmcommit:   %2.2fms, %d", stats.BulletManagerCommit.result, stats.BulletManagerCommit.count);
     stats.FrameStart();
     if (Server)

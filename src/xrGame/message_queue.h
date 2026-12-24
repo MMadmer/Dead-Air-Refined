@@ -15,10 +15,11 @@ struct LevelRestart
 };
 
 // The level is to make the object of a server's entity. The ticket is the announcement's own: an entity that is gone, or
-// was announced again, has another.
+// was announced again, has another. One that somebody has asked for is made at once, any other in its turn.
 struct SpawnNotice
 {
     u16 id;
+    bool at_once;
     u32 ticket;
 };
 

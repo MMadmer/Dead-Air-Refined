@@ -24,7 +24,7 @@ void CLevel::cl_Process_Spawn(const SpawnNotice& spawn)
 
     if (const CSE_Abstract* holder = Server->ID_to_entity(entity->ID_Parent); holder && holder->spawn_ticket)
     {
-        cl_Process_Spawn({ holder->ID, holder->spawn_ticket });
+        cl_Process_Spawn({ holder->ID, spawn.at_once, holder->spawn_ticket });
         entity = awaited(); // the holder's own spawn may have done away with what he holds
         if (!entity)
             return;
