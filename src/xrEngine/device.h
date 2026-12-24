@@ -343,9 +343,6 @@ extern bool g_bBenchmark;
 // Seconds a frame advances the device timers by (r__capture ... cine), 0 = wall clock.
 extern float g_frame_clock_dt;
 
-using LOADING_EVENT = Delegate<bool()>;
-extern xr_list<LOADING_EVENT> g_loading_events;
-
 class CLoadScreenRenderer : public pureRender
 {
 public:

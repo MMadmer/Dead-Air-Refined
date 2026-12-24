@@ -12,7 +12,7 @@ namespace xray::render
 struct R_dsgraph_structure;
 class dxRender_Visual;
 
-// level_Load after da_veg_level_load (its census of the stock models) and before the bake and the GPU-driven
+// A level's load after the plants' steps (their census of the stock models) and before the bake and the GPU-driven
 // registry: the stock reed models leave their hierarchies and the blades grow their beds. level_Unload before the
 // vegetation core's: they come back.
 void da_reeds_level_load();

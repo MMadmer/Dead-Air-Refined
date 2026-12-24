@@ -1557,20 +1557,19 @@ void da_veg_destroy()
     g.failed = false;
 }
 
-void da_veg_level_load()
+namespace
 {
-    release_all();
-    g.failed = false;
+// The core's part of what the plants need on the GPU, then the plants.
+void grow_level()
+{
     CGpuTimers::RegisterField("veg_wait", [] {
         const u64 ticks = g_wait_ticks.exchange(0, std::memory_order_relaxed);
         const u32 frames = g_wait_frames.exchange(0, std::memory_order_relaxed);
         return frames ? float(double(ticks) * 1000.0 / double(CPU::qpc_freq) / frames) : 0.f;
     });
-    if (!g_pWorld)
-        return;
     Population& P = plants();
     P.apply_preset(g.preset);
-    if (!P.prepare(shaders_present()))
+    if (!P.choose())
         return;
     const auto fail = [](pcstr why) {
         Msg("! [veg] the vegetation is off on this level (%s): the stock models stand", why);
@@ -1585,9 +1584,25 @@ void da_veg_level_load()
         !make_buffer(g.bend_jobs_b, kMaxBendJobs * kBendJobRec, nullptr))
         return fail("the frame buffers could not be created");
     g.gpu = true;
-    P.finish_load();
+    P.grow();
     g.tab_day = -1000.f;
     g.latch.frame = u32(-1);
+}
+} // namespace
+
+void da_veg_level_load(xray::load::Graph& load)
+{
+    using xray::load::Lane;
+    load.add({.name = "the plants' kinds", .needs = {IGame_Persistent::LEVEL_KNOWN}, .lane = Lane::Beside,
+        .work = [] { plants().read_kinds(shaders_present()); }});
+    load.add({.name = "the models of the level's own plants", .needs = {"the plants' kinds"}, .lane = Lane::Beside,
+        .work = [] { plants().read_own_models(); }});
+    load.add({.name = "the plants' places", .needs = {"the plants' kinds"}, .work = [] { plants().find_places(); }});
+    load.add({.name = "the models of the other plants", .needs = {"the plants' places", "the models of the level's own plants"},
+        .lane = Lane::Beside, .work = [] { plants().read_other_models(); }});
+    load.add({.name = "the plants", .needs = {"the models of the other plants"}, .work = &grow_level});
+    load.add({.name = "the plants' billboards", .work = [] { plants().take_places(); }});
+    load.add({.name = IRender::LEVEL_STANDS, .needs = {"the plants"}, .lane = Lane::Beside, .work = [] { plants().collide(); }});
 }
 
 void da_veg_apply_switch()

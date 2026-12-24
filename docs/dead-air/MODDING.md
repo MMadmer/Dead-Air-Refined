@@ -3492,7 +3492,7 @@ mirrors of the fog, the brightest things on the ground.
 
 Ground wetness starts over with a level load. The accumulator (the `rain_params` binder in
 `r2.cpp`, buildup and drying in minutes) carried a storm's puddles and dark ground into a save
-made in clear weather. `CRender::level_Load` now asks the binder to resolve itself on the first
+made in clear weather. A level load asks the binder to resolve itself on the first
 frame after the load, when the restored weather is current: raining - the ground has been under
 it for a while (wetness 1), dry - dry (0). Nothing is saved; `.scop`/`.scoc`/`.scov` are unchanged.
 
@@ -4571,8 +4571,8 @@ the thread draws those pictures and everything that moves itself:
 What a `.s` does beyond that - a render target, a script of its own - is not available to the thread; such a
 static is drawn as the game's picture of it. As the precache ends, the thread hands the screen back to the game's
 own frames (and to the key the game may wait for). In exclusive fullscreen, where no window can lie over the
-game's, and with `loading_screen_async 0`, the game draws the screen itself after each step and between the parts
-of the longest ones. The log tells how it went: `[loading] its own thread drew N frame(s), the first F ms after it was
+game's, and with `loading_screen_async 0`, the game draws the screen itself between the steps of the loading and
+while it waits for the ones that run beside them (ENGINE_ARCHITECTURE.md, "Loading a level"). The log tells how it went: `[loading] its own thread drew N frame(s), the first F ms after it was
 asked for; the longest wait between two M ms`. When the options apply as the menu closes, the screen comes up
 first and the renderer is reset under it. `loading_screen_capture <frames>` makes the thread save its own frames, four a second, into
 `screenshots\loading_<time>\` - the game's `r__capture` sees only the game's window.

@@ -23,6 +23,8 @@ another piece of work. The order of the work:
 | Announced | it will be needed in a moment: a spawn, a weapon in the inventory |
 | Prefetch | it may be needed |
 
+A level that loads announces the models of what stands round the player (ENGINE_ARCHITECTURE.md, "Loading a level").
+
 Within a priority the greater `need` goes first, then the older request. A need only moves forward: whoever asks for the same
 thing sooner raises the ticket. Work that nobody needs is dropped by its ticket, by its owner (`drop_of`) or with the
 level (`drop_level`); what a loader holds at that moment is let go of when it comes.

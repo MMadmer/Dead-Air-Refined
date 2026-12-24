@@ -133,6 +133,8 @@ void start_game()
 
 void stop_game()
 {
+    // The program may be told to end in the middle of a level's loading.
+    g_pGamePersistent->Loading().drop();
     Device.PreCache(0, false);
     g_pGamePersistent->OnAppEnd();
     xr_delete(g_pGamePersistent);

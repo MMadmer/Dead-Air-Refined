@@ -14,7 +14,7 @@ class CBackend;
 // The bake's shaders ship and compile: the trees' atlas is made with mips and the bake fills it (da_trees.cpp
 // build_billboards; else no billboard holds a picture and the trees keep their meshes).
 bool da_trees_bake_available();
-// level_Load after da_veg_level_load (the census: the stock path's vegetation); level_Unload before
+// A level's load after the plants' steps (their census: the stock path's vegetation); level_Unload before
 // da_veg_level_unload; renderer destruction.
 void da_trees_bake_level_load();
 void da_trees_bake_level_unload();

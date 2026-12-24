@@ -20,7 +20,7 @@ struct mapNormalItems;
 
 // The registry is built and in use this session (r__caps gd=).
 bool da_gpu_trees_live();
-// level_Load after LoadOverlayVisuals, level_Unload before the sectors go.
+// A level's load after LoadPieces, level_Unload before the sectors go.
 void da_gpu_trees_level_load();
 void da_gpu_trees_level_unload();
 // Top of CRender::Calculate (main thread, before any graph build): applies a changed r__gpu_driven (or a

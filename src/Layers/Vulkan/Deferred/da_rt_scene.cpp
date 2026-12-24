@@ -5,7 +5,7 @@
 // acceleration structures and the geometry and instance tables the passes read.
 //
 // The static world (level meshes by 256 m cell and class, multiple-use models) is collected on the
-// CPU (at the end of level_Load when an effect is on, else on the first frame that wants one) and
+// CPU (at the end of the load when an effect is on, else on the first frame that wants one) and
 // built on the first frame that needs it: bottom-level structures in scratch batches of at most 64 MB,
 // compacted after one wait, one top-level structure over them. With every effect off neither exists.
 // While occlusion or reflections run, moving rigid objects and the nearest characters (the frame's skinned

@@ -157,6 +157,7 @@ private:
 
     xr_vector<ref_texture> m_necessary;
     xr_set<shared_str> m_level_persistent_textures;
+    bool m_level_textures_tracked{};
     // misc
 public:
     CTextureDescrMngr m_textures_description;

@@ -18,7 +18,7 @@ u32 da_dxc_shader_model();
 u32 da_dxc_native_model();
 // The highest shader model the loaded DXC targets (0 when dxcompiler.dll does not load); loads it on first use.
 u32 da_dxc_compiler_model();
-// "[dxc] shaders: ..." at the end of level_Load and at shutdown.
+// "[dxc] shaders: ..." at the end of a level's load and at shutdown.
 void da_dxc_log_stats();
 
 struct DaDxcDefine
