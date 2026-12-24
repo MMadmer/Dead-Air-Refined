@@ -18,24 +18,36 @@ constexpr float LET_GO = .01f;   // seconds the wave takes to come from the end 
 
 void SoundStream::open(ALuint source, const SoundChain& chain, double from, bool looped)
 {
-    m_source = source;
-    A_CHK(alGenBuffers(BLOCKS, m_buffers.data()));
+    begin(source, chain.parts[0]->header().rate, chain.parts[0]->header().channels);
     m_chain = chain;
     m_looped = looped;
+    seek(from);
+}
+
+void SoundStream::open(ALuint source, SoundFeed& feed)
+{
+    begin(source, feed.rate(), SoundFeed::CHANNELS);
+    m_feed = &feed;
+}
+
+void SoundStream::begin(ALuint source, u32 rate, u32 channels)
+{
+    m_source = source;
+    A_CHK(alGenBuffers(BLOCKS, m_buffers.data()));
     m_over = false;
-    m_rate = chain.parts[0]->header().rate;
-    m_channels = chain.parts[0]->header().channels;
+    m_rate = rate;
+    m_channels = channels;
     m_meter.start(m_rate, m_channels);
     m_joint = Joint::Start;
     m_last = m_steepest = m_step = {};
     m_step_at = m_behind = 0;
-    seek(from);
 }
 
 void SoundStream::close()
 {
     A_CHK(alDeleteBuffers(BLOCKS, m_buffers.data()));
     m_file.close();
+    m_feed = nullptr;
     m_first = m_queued = 0;
     m_over = true;
 }
@@ -237,6 +249,11 @@ void SoundStream::remember(u32 frames)
 // channels, and one queue takes only one of each.
 u32 SoundStream::decode_part(float* to, u32 frames)
 {
+    if (m_feed)
+    {
+        m_feed->take(to, frames);
+        return frames;
+    }
     const SoundHeader& part = m_chain.parts[m_part]->header();
     if (!m_file.is_open() || m_file_part != m_part)
     {

@@ -89,6 +89,8 @@ public:
     void play_at(ALuint source, ALint64SOFT time) const { m_play_at(source, time); }
     // When the `seconds` of the queue of a source that plays will have been heard, by that clock.
     [[nodiscard]] ALint64SOFT end_of(ALuint source, double seconds) const;
+    // How many seconds of them are still to be heard, those among them that are on their way out of the device.
+    [[nodiscard]] double until_heard(ALuint source, double seconds) const;
 
 private:
     using Attributes = std::array<ALCint, 24>;

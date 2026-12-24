@@ -83,7 +83,10 @@ void SoundVoice::start(const SoundVoiceState& state, ALint64SOFT due)
         m_streamed = true;
         for (u32 i = 0; i < state.chain.count; ++i)
             m_cache.examine(*state.chain.parts[i]);
-        m_stream.open(m_source, state.chain, state.from, state.looped);
+        if (state.feed)
+            m_stream.open(m_source, *state.feed);
+        else
+            m_stream.open(m_source, state.chain, state.from, state.looped);
     }
 }
 
@@ -195,7 +198,7 @@ void SoundVoice::measure(SoundMix& mix, SoundRanges range, const Tick& tick)
     float gain = std::clamp(m_state.gain, 0.f, 1.f) * m_state.direct.gain * m_level;
     const float aim = decibels_to_gain(mix.range(range, m_state.bus).change(energy_to_loudness(loudest * gain * gain)));
     m_range = m_sounding ? m_range + (aim - m_range) * (1.f - std::exp(-tick.dt / RANGE_SETTLES)) : aim;
-    if (m_state.flat && m_state.chain.parts[0]->header().channels == 1)
+    if (m_state.flat && channels() == 1)
         gain *= front_pan(m_state.position).nearer;
     mix.add(m_state.bus, level, gain * m_range * fade() * tick.volume);
 }
@@ -288,7 +291,7 @@ void SoundVoice::set_parameters(const Tick& tick, const SoundMix::Gains& buses)
     // What is no place in the world goes to the front speakers as it is, with no head between them and the listener:
     // two channels each to its own, one to both or nearer the side its place names, as loud as a sound of the world
     // that is there.
-    const bool two = s.chain.parts[0]->header().channels == 2;
+    const bool two = channels() == 2;
     to.unfiltered = s.flat && (two || m_pans);
     if (to.unfiltered && !two)
     {

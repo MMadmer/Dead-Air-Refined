@@ -5051,7 +5051,7 @@ the thread draws those pictures and everything that moves itself:
 | On the screen | Drawn by the thread as |
 | --- | --- |
 | a static's texture, a skin, a text | the game's picture of it, pixel for pixel |
-| a video (`.mp4`, `.webm`, `.wmv`) | a video of its own through the Media Foundation media engine, decoded on the GPU, its sound played at the music's volume and faded out as the screen goes |
+| a video (`.mp4`, `.webm`, `.wmv`) | the same file, decoded by a thread of its own; its sound goes through the engine's mixer like the music - on the player's device, at his volume of the music - and fades out as the screen goes, and the picture goes by it |
 | a GIF, a Theora video (`.ogm`) | the same file, decoded by the thread |
 | a static with `shader="..."` | the mod's own shader: the `.s` file names the pixel shader, its blend and further textures (`.dds`), and the `.ps` is compiled with the game's include files; it gets `s_base` (the static's texture, its video or GIF too) and the constants above (`xms_ui_time`, `xms_ui_rect`, `xms_ui_uv`, `xms_ui_progress`, `screen_res`, `timers`) |
 | the bar's fill, the per cent | the fill cut and tinted by the progress the way the bar does it (a whole fill: as a static of its own above), the per cent as the game draws each value |

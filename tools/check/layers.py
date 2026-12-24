@@ -93,8 +93,8 @@ class Rule:
 
 # The shader compiler's interface is COM, the first picture and the films are read by the system's own decoders, and DLSS frame
 # generation asks NVIDIA which card it has.
-NOT_DIRECTX = [VULKAN + name for name in ("Shader/gvk_shader_compile.cpp", "Core/gvk_loading.cpp", "Deferred/da_streamline.cpp")] + [
-    "src/xrEngine/da_media.cpp"]
+NOT_DIRECTX = [VULKAN + name for name in ("Shader/gvk_shader_compile.cpp", "Deferred/da_streamline.cpp")] + [
+    "src/xrEngine/da_media.cpp", "src/xrCore/Platform/Windows/VideoFile.cpp"]
 
 # Headers of the system, in small letters.
 HEADERS = [

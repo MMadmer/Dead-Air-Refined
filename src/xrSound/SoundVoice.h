@@ -104,6 +104,7 @@ private:
         bool relative{}, unfiltered{};
     } m_told;
 
+    [[nodiscard]] u32 channels() const { return m_sampled ? m_sampled->header().channels : m_stream.channels(); }
     void find_level();
     void fade_over(float seconds);
     void set_parameters(const Tick& tick, const SoundMix::Gains& buses);

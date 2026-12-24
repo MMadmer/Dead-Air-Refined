@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "SoundFeed.h"
 #include "SoundFile.h"
 #include "SoundLevels.h"
 #include "SoundRender_Source.h"
@@ -11,8 +12,9 @@
 
 #include <array>
 
-// Plays a chain through an OpenAL source from a queue of blocks the mixer's thread decodes ahead. The tenth of a second
-// at the front is heard as soon as it is decoded, what is behind it covers a disk that is busy with something else.
+// Plays a chain, or what is fed to it, through an OpenAL source from a queue of blocks the mixer's thread gets ready.
+// The tenth of a second at the front is heard as soon as it is there, what is behind it covers a disk that is busy with
+// something else.
 // Its wave has no step in it that the recordings do not have: not where the sound begins and ends, not where a part
 // follows another, not where a loop begins again. The findings of every part are known by then.
 class SoundStream final : Noncopyable
@@ -22,6 +24,9 @@ public:
     static constexpr float BLOCK = .1f; // seconds
 
     void open(ALuint source, const SoundChain& chain, double from, bool looped);
+    void open(ALuint source, SoundFeed& feed);
+    // There is enough in it for a block.
+    [[nodiscard]] static bool has_block(const SoundFeed& feed) { return feed.ahead() >= u32(feed.rate() * BLOCK); }
     // The source is stopped by then and holds no buffer.
     void close();
 
@@ -32,9 +37,11 @@ public:
 
     // The blocks that are decoded and not heard yet.
     [[nodiscard]] u32 ahead() const { return m_queued; }
-    [[nodiscard]] bool wants() const { return !m_over && m_queued < BLOCKS; }
+    // There is room for one more, and something to put in it.
+    [[nodiscard]] bool wants() const { return !m_over && m_queued < BLOCKS && (!m_feed || has_block(*m_feed)); }
     // The last block of the sound is decoded.
     [[nodiscard]] bool over() const { return m_over; }
+    [[nodiscard]] u32 channels() const { return m_channels; }
     // Seconds in the queue, the block that is heard at the moment whole, to where the sound ends: the step it lets go
     // of comes after that, and what goes on from its last sample goes on without one.
     [[nodiscard]] double queued_seconds() const;
@@ -53,6 +60,7 @@ private:
     std::array<std::array<SoundLevel, SLICES>, BLOCKS> m_levels{};
     u32 m_first{}, m_queued{};
 
+    SoundFeed* m_feed{};
     SoundChain m_chain;
     bool m_looped{};
     bool m_over{};
@@ -78,6 +86,7 @@ private:
     u32 m_step_at{};    // so far
     u32 m_behind{};     // frames in the queue that come after the end
 
+    void begin(ALuint source, u32 rate, u32 channels);
     void seek(double to);
     void unqueue(u32 count);
     u32 decode_block();
