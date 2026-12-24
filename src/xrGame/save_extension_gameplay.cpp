@@ -335,25 +335,28 @@ void report_invalid_chunk(pcstr name)
 }
 }
 
+bool encode(const ObjectRecords& records, ChunkMutationList& mutations)
+{
+    xr_vector<u8> weapons;
+    if (!CWeapon::EncodeExtendedSaveState(records.weapons, weapons))
+        return false;
+    add_mutation(mutations, weaponExtendedSaveChunkType, std::move(weapons), !records.weapons.empty());
+    return add_records(mutations, weaponFoulingSaveChunkType, records.fouling, weaponFoulingRecordSize, encode_fouling_record) &&
+        add_records(mutations, actorAdrenalineChunkType, records.actors, actorRecordSize, encode_actor_record) &&
+        add_records(mutations, SaveExtensionContainer::legacyHelmetFilterChunkType, records.helmets, helmetRecordSize,
+            encode_helmet_record) &&
+        add_records(mutations, artefactOverrideChunkType, records.artefacts, artefactRecordSize, encode_artefact_record);
+}
+
 bool capture(ChunkMutationList& mutations)
 {
-    xr_vector<SWeaponExtendedSaveState> weapons;
-    xr_vector<SWeaponFoulingSaveState> fouling;
-    CWeapon::CollectExtendedSaveState(weapons, fouling);
-    xr_vector<u8> weaponPayload;
-    if (!CWeapon::EncodeExtendedSaveState(weapons, weaponPayload))
+    ObjectRecords records;
+    CWeapon::CollectExtendedSaveState(records.weapons, records.fouling);
+    records.actors = CActor::CollectAdrenalineSaveState();
+    records.helmets = CHelmet::CollectFilterSaveState();
+    records.artefacts = CArtefact::CollectOverrideSaveState();
+    if (!encode(records, mutations))
         return false;
-    add_mutation(mutations, weaponExtendedSaveChunkType, std::move(weaponPayload), !weapons.empty());
-    if (!add_records(mutations, weaponFoulingSaveChunkType, fouling, weaponFoulingRecordSize, encode_fouling_record) ||
-        !add_records(mutations, actorAdrenalineChunkType, CActor::CollectAdrenalineSaveState(), actorRecordSize,
-            encode_actor_record) ||
-        !add_records(mutations, SaveExtensionContainer::legacyHelmetFilterChunkType, CHelmet::CollectFilterSaveState(),
-            helmetRecordSize, encode_helmet_record) ||
-        !add_records(mutations, artefactOverrideChunkType, CArtefact::CollectOverrideSaveState(), artefactRecordSize,
-            encode_artefact_record))
-    {
-        return false;
-    }
 
     const float season = g_pGamePersistent ? g_pGamePersistent->Environment().season : 0.f;
     if (!std::isfinite(season))

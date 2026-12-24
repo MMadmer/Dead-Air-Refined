@@ -4769,7 +4769,7 @@ on the loading screen, anywhere.
 
 ## NPC AI: what scripts and configs see now
 
-Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants are unchanged. Every public name and call
+Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants hunt as before. Every public name and call
 form stays, but several existing calls now answer from the NPC's own knowledge instead of the truth. A script that
 relied on the old answers keeps running and gets honest ones.
 
@@ -4784,7 +4784,12 @@ stock pool is read for a stalker's decision any more.
 **`make_object_visible_somewhen(obj)` on a stalker is a rumour**: the object's position at that moment plus a 25 m
 error (`[ai_errors] script`), source `script`, never a sighting. The NPC can search and look there; it cannot shoot or
 throw at it. To hand an NPC an honest report with an error you choose, use `npc:ai_inform(obj, pos, err, source)`
-(a `seen` or `none` source becomes `script`). Monsters keep the stock behaviour.
+(a `seen` source becomes `script`). For a mutant it is what the mutant will take for the last word of him, if its own is
+older; `make_object_visible_somewhen` on a mutant is as it was.
+
+**What a mutant knows.** `ai_belief_source/error/age/position(obj)` answer for a mutant too. A creature's section may say
+how it hunts: `knowledge = omniscient` (the default: an enemy it knows of is chased where he is, seen or not) or
+`knowledge = belief` (it goes where it last saw him, heard him or was told of him, so he can break away behind a corner).
 
 **`visual_memory_manager.get_visible_value`** keeps its arguments, and our overlay copy keeps DA's formula without the
 direction-less torch and lighter bonus (the engine's light sense replaces it) and with a positive denominator in fog.

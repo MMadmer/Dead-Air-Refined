@@ -146,12 +146,11 @@ void CWeaponBinoculars::load(IReader& input_packet)
     load_data(m_fRTZoomFactor, input_packet);
 }
 
-bool CWeaponBinoculars::GetBriefInfo(II_BriefInfo& info)
+ItemBrief CWeaponBinoculars::Brief() const
 {
-    info.clear();
-    info.name = m_def->name_short();
-    info.icon._set(cNameSect());
-    return true;
+    ItemBrief brief;
+    brief.icon = cNameSect();
+    return brief;
 }
 
 void CWeaponBinoculars::net_Relcase(IGameObject* object)

@@ -672,10 +672,3 @@ void CMissile::ExitContactCallback(
     if (gd1 && gd2 && (CPhysicsShellHolder*)gd1->callback_data == gd2->ph_ref_object)
         do_colide = false;
 }
-
-bool CMissile::GetBriefInfo(II_BriefInfo& info)
-{
-    info.clear();
-    info.name = m_def->name_short();
-    return true;
-}

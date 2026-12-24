@@ -502,6 +502,9 @@ target_sources(xrGame PRIVATE
     HUDCrosshair.h
     HudItem.cpp
     HudItem.h
+    hazard_math.h
+    hazard_sense.cpp
+    hazard_sense.h
     hud_item_object.cpp
     hud_item_object.h
     HUDManager.cpp
@@ -580,6 +583,7 @@ target_sources(xrGame PRIVATE
     inventory_upgrade_root.cpp
     inventory_upgrade_root.h
     inventory_upgrade_root_inline.h
+    item_brief.h
     item_def.cpp
     item_def.h
     item_list.h
@@ -632,13 +636,19 @@ target_sources(xrGame PRIVATE
     MainMenu.cpp
     MainMenu.h
     map_location.cpp
-    map_location_defs.h
     map_location.h
+    map_location_list.cpp
+    map_location_list.h
     map_manager.cpp
     map_manager.h
+    map_route.cpp
+    map_route.h
     map_script.cpp
+    map_script.h
     map_spot.cpp
     map_spot.h
+    map_spot_style.cpp
+    map_spot_style.h
     material_manager.cpp
     material_manager.h
     material_manager_inline.h
@@ -1508,6 +1518,8 @@ target_sources(xrGame PRIVATE
     ai/monsters/melee_checker_inline.h
     ai/monsters/monster_aura.cpp
     ai/monsters/monster_aura.h
+    ai/monsters/monster_beliefs.cpp
+    ai/monsters/monster_beliefs.h
     ai/monsters/monster_corpse_manager.cpp
     ai/monsters/monster_corpse_manager.h
     ai/monsters/monster_corpse_memory.cpp
@@ -1857,6 +1869,14 @@ target_sources(xrGame PRIVATE
     ai/monsters/zombie/zombie_state_attack_run_inline.h
     ai/monsters/zombie/zombie_state_manager.cpp
     ai/monsters/zombie/zombie_state_manager.h
+    ai/perception/beliefs.cpp
+    ai/perception/beliefs.h
+    ai/perception/body_points.cpp
+    ai/perception/body_points.h
+    ai/perception/eye.cpp
+    ai/perception/eye.h
+    ai/perception/sight.cpp
+    ai/perception/sight.h
     ai/phantom/phantom.cpp
     ai/phantom/phantom.h
     ai/stalker/ai_stalker_cover.cpp
@@ -1998,6 +2018,8 @@ target_sources(xrGame PRIVATE
     ui/UIMap.h
     ui/UIMapLegend.cpp
     ui/UIMapLegend.h
+    ui/UIMapSpots.cpp
+    ui/UIMapSpots.h
     ui/UIMapWnd2.cpp
     ui/UIMapWndActions.cpp
     ui/UIMapWndActions.h

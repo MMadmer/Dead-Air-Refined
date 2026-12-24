@@ -3,7 +3,6 @@
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "encyclopedia_article.h"
 #include "map_location.h"
-#include "map_spot.h"
 #include "map_manager.h"
 
 #include "Level.h"
@@ -387,7 +386,7 @@ void CGameTask::FillEncyclopedia() const
     }
 }
 
-CMapLocation* CGameTask::LinkedMapLocation()
+MapLocationId CGameTask::LinkedMapLocation()
 {
     if (m_active_objective == ROOT_TASK_OBJECTIVE)
         return m_linked_map_location;
@@ -402,33 +401,25 @@ void SGameTaskObjective::CreateMapLocation(bool on_load)
         return;
     }
 
+    CMapManager& maps = Level().MapManager();
+    CMapLocation* location;
     if (on_load)
     {
-        xr_vector<CMapLocation*> res;
-        Level().MapManager().GetMapLocations(m_map_location, m_map_object_id, res);
-        xr_vector<CMapLocation*>::iterator it = res.begin();
-        xr_vector<CMapLocation*>::iterator it_e = res.end();
-        for (; it != it_e; ++it)
-        {
-            CMapLocation* ml = *it;
-            if (ml->m_owner_task_id == m_parent->m_ID)
-            {
-                m_linked_map_location = ml;
-                break;
-            }
-        }
+        location = maps.Locations().FindOf(m_map_object_id, [&](const CMapLocation& other) {
+            return other.Type() == m_map_location && other.OwnerTask() == m_parent->m_ID;
+        });
     }
     else
     {
-        m_linked_map_location = Level().MapManager().AddMapLocation(m_map_location, m_map_object_id);
-        if (m_linked_map_location && m_parent)
-            m_linked_map_location->m_owner_task_id = m_parent->m_ID;
+        location = maps.Find(maps.AddMapLocation(m_map_location, m_map_object_id));
+        if (location && m_parent)
+            location->SetOwnerTask(m_parent->m_ID);
     }
 
     // On load the spot is looked up among the existing ones, not created, and a miss is an
     // ordinary outcome: the save simply has no marker for this objective. Drawing one here would
     // rewrite the saved game on the fly, so the objective goes without it.
-    if (!m_linked_map_location)
+    if (!location)
     {
         static u32 reported = 0;
         if (reported < 8)
@@ -445,16 +436,14 @@ void SGameTaskObjective::CreateMapLocation(bool on_load)
     {
         if (m_map_hint.size())
         {
-            m_linked_map_location->SetHint(m_map_hint);
+            location->SetHint(m_map_hint);
         }
-        m_linked_map_location->DisablePointer();
-        m_linked_map_location->SetSerializable(true);
+        location->DisablePointer();
+        location->SetSerializable(true);
     }
 
-    if (m_linked_map_location->complex_spot())
-    {
-        m_linked_map_location->complex_spot()->SetTimerFinish(m_timer_finish);
-    }
+    location->SetTimerFinish(m_timer_finish);
+    m_linked_map_location = location->Id();
 }
 
 void SGameTaskObjective::RemoveMapLocations(bool notify)
@@ -463,7 +452,7 @@ void SGameTaskObjective::RemoveMapLocations(bool notify)
         Level().MapManager().RemoveMapLocation(m_linked_map_location);
 
     m_map_location = nullptr;
-    m_linked_map_location = nullptr;
+    m_linked_map_location = {};
     m_map_object_id = u16(-1);
 }
 

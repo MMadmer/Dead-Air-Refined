@@ -71,6 +71,7 @@ class CActorInputHandler;
 
 class CActorMemory;
 class CActorStatisticMgr;
+class HazardSense;
 
 class CLocationManager;
 
@@ -753,12 +754,14 @@ public:
 
 private:
     CActorCondition* m_entity_condition;
+    std::unique_ptr<HazardSense> m_hazards;
 
 protected:
     virtual CEntityConditionSimple* create_entity_condition(CEntityConditionSimple* ec);
 
 public:
     IC CActorCondition& conditions() const;
+    HazardSense& hazards() const { return *m_hazards; }
     virtual IFactoryObject* _construct();
     virtual bool natural_weapon() const { return false; }
     virtual bool natural_detector() const { return false; }

@@ -183,8 +183,6 @@ public:
     virtual void On_SetEntity() = 0;
     virtual void On_LostEntity() = 0;
     virtual bool register_schedule() const = 0;
-    virtual Fvector get_new_local_point_on_mesh(u16& boneId) const = 0;
-    virtual Fvector get_last_local_point_on_mesh(const Fvector& lastPoint, u16 boneId) const = 0;
     // CGameObject
     // functions used for avoiding most of the smart_cast
     virtual CAttachmentOwner* cast_attachment_owner() = 0;

@@ -24,7 +24,6 @@ set_target_properties(OpenAL::OpenAL PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES "${XRAY_OPENAL_DIR}/include"
 )
 
-xray_add_imported_static_library(JPEG::JPEG jpeg-static.lib jpeg-static-debug.lib)
 xray_add_imported_static_library(LZO::LZO lzo.lib lzo.lib)
 xray_add_imported_static_library(Ogg::Ogg libogg_static.lib libogg_static.lib)
 xray_add_imported_static_library(Theora::Theora libtheora_static.lib libtheora_static.lib)

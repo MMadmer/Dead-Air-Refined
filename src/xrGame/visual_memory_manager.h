@@ -102,7 +102,6 @@ public:
     virtual void reinit();
     virtual void reload(LPCSTR section);
     virtual void update(float time_delta);
-    virtual float feel_vision_mtl_transp(IGameObject* O, u32 element);
     void remove(const MemorySpace::CVisibleObject* visible_object);
     void remove_links(IGameObject* object);
 
@@ -157,6 +156,7 @@ public:
 
 private:
     void clear_delayed_objects();
+    Perception::Eye& eye() const;
 };
 
 #include "visual_memory_manager_inline.h"

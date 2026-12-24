@@ -57,7 +57,6 @@ void CStateControllerAttackAbstract::execute()
     }
 
     EMonsterState state_id = eStateUnknown;
-    const CEntityAlive* enemy = this->object->EnemyMan.get_enemy();
 
     if (this->current_substate == eStateAttack_Melee)
     {
@@ -81,16 +80,17 @@ void CStateControllerAttackAbstract::execute()
 
         Fvector dir_xz = this->object->Direction();
         dir_xz.y = 0;
-        Fvector self_to_enemy_xz = enemy->Position() - this->object->Position();
+        Fvector const enemy_pos = this->object->EnemyMan.known_position();
+        Fvector self_to_enemy_xz = enemy_pos - this->object->Position();
         self_to_enemy_xz.y = 0;
 
         float const angle = angle_between_vectors(dir_xz, self_to_enemy_xz);
 
         if (_abs(angle) > deg2rad(30.f))
         {
-            bool const rotate_right = this->object->control().direction().is_from_right(enemy->Position());
+            bool const rotate_right = this->object->control().direction().is_from_right(enemy_pos);
             this->object->anim().set_override_animation(rotate_right ? eAnimStandTurnRight : eAnimStandTurnLeft, 0);
-            this->object->dir().face_target(enemy);
+            this->object->dir().face_target(enemy_pos);
         }
 
         this->object->set_action(ACT_STAND_IDLE);

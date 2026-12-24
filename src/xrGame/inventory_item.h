@@ -10,6 +10,7 @@
 
 #include "inventory_space.h"
 #include "hit_immunity.h"
+#include "item_brief.h"
 #include "item_def.h"
 #include "attachable_item.h"
 #include "xrServer_Objects_ALife.h"
@@ -87,11 +88,7 @@ public:
     LPCSTR NameItem() const { return m_def->name().c_str(); }
     LPCSTR NameShort() const { return m_def->name_short().c_str(); }
     const shared_str& ItemDescription() const { return m_def->description(); }
-    virtual bool GetBriefInfo(II_BriefInfo& info)
-    {
-        info.clear();
-        return false;
-    }
+    virtual ItemBrief Brief() const { return {}; }
 
     virtual void OnEvent(NET_Packet& P, u16 type);
 

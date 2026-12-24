@@ -45,8 +45,8 @@ void run_console()
 
 void run_scheduler()
 {
+    // An allowance is of the wall clock, which no two runs of a replay share.
     if (g_pWorld && g_pWorld->bReady && !Device.Paused())
-        // (A replay takes every turn: how many fit into the time is the machine's, not the game's.)
         Engine.Sheduler.Update(Device.dwTimeGlobal, Device.dwPrecacheFrame != 0 || CTimerBase::FrameClockActive());
 }
 

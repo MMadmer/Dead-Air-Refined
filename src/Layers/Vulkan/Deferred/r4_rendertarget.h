@@ -160,9 +160,6 @@ public:
     bool m_gvk_sun_built[R__NUM_SUN_CASCADES]{};
     ref_rt rt_smap_hud; // first-person hands and item, for self-shadowing only
 
-    //	Igor: for async screenshots
-    gvk::Texture2D* t_ss_async; // 32bit		(r,g,b,a) is situated in the system memory
-
     // Textures
     ref_texture t_material;
     ref_texture t_noise[TEX_jitter_count];

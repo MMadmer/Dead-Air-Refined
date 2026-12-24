@@ -198,7 +198,11 @@ public:
     virtual void Exec_Look(float dt);
     virtual void Hit(SHit* pHDS);
     virtual void PHHit(SHit& H);
-    virtual bool feel_vision_isRelevant(IGameObject* who);
+    Rays eye_rays() override;
+    Perception::Notice eye_notices(IGameObject& object) override;
+    const IGameObject* eye_keeps_on() override;
+    const Perception::Belief* belief(u16 id) const override;
+    void learn(const CEntityAlive& creature, const Perception::Estimate& word) override;
     virtual float Radius() const;
 #ifdef DEBUG
     void renderable_Drawn() override;

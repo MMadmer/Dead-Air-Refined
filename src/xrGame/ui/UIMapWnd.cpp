@@ -6,7 +6,7 @@
 #include "map_manager.h"
 #include "UIInventoryUtilities.h"
 #include "map_spot.h"
-#include "map_location.h"
+#include "map_script.h"
 #include "xrUICore/ScrollBar/UIFixedScrollBar.h"
 #include "xrUICore/Windows/UIFrameWindow.h"
 #include "xrUICore/Windows/UIFrameLineWnd.h"
@@ -23,14 +23,8 @@
 #include "UIHelper.h"
 
 // Every map window alive: the task window's and, with a module PDA layout, the layout's.
-// A map location that goes away has to leave the hint of each of them.
 static xr_vector<CUIMapWnd*> g_map_wnds;
 CUIMapWnd* GetMapWnd() { return g_map_wnds.empty() ? nullptr : g_map_wnds.back(); }
-void MapLocationRelcaseAll(CMapLocation* ml)
-{
-    for (CUIMapWnd* w : g_map_wnds)
-        w->MapLocationRelcase(ml);
-}
 
 CUIMapWnd::CUIMapWnd(UIHint* hint)
     : CUIWindow("CUIMapWnd"), m_ActionPlanner(nullptr)
@@ -48,7 +42,6 @@ CUIMapWnd::CUIMapWnd(UIHint* hint)
     m_nav_timing = Device.dwTimeGlobal;
     hint_wnd = hint;
     g_map_wnds.push_back(this);
-    m_cur_location = nullptr;
 }
 
 CUIMapWnd::~CUIMapWnd()
@@ -237,15 +230,15 @@ void CUIMapWnd::Show(bool status)
 {
     inherited::Show(status);
     Activated();
+    GAME_MAPS::iterator it = m_GameMaps.begin();
+    for (; it != m_GameMaps.end(); ++it)
+    {
+        it->second->Show(false);
+    }
     if (GlobalMap())
     {
         m_GlobalMap->DetachAll();
         m_GlobalMap->Show(false);
-    }
-    GAME_MAPS::iterator it = m_GameMaps.begin();
-    for (; it != m_GameMaps.end(); ++it)
-    {
-        it->second->DetachAll();
     }
 
     if (status)
@@ -365,17 +358,6 @@ void CUIMapWnd::Draw()
 
     if (m_btn_nav_parent)
         m_btn_nav_parent->Draw();
-}
-
-void CUIMapWnd::MapLocationRelcase(CMapLocation* ml)
-{
-    CUIWindow* owner = m_map_location_hint->GetOwner();
-    if (owner)
-    {
-        CMapSpot* ms = smart_cast<CMapSpot*>(owner);
-        if (ms && ms->MapLocation() == ml) // CUITaskItem also can be a HintOwner
-            m_map_location_hint->SetOwner(nullptr);
-    }
 }
 
 void CUIMapWnd::DrawHint()
@@ -563,7 +545,7 @@ void CUIMapWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
     {
         luabind::functor<void> funct;
         if (GEnv.ScriptEngine->functor("pda.property_box_clicked", funct))
-            funct(m_UIPropertiesBox, m_cur_location);
+            funct(m_UIPropertiesBox, CScriptMapLocation(m_cur_location));
     }
 }
 
@@ -575,18 +557,20 @@ void CUIMapWnd::ActivatePropertiesBox(CUIWindow* w)
     if (!sp)
         return;
 
-    m_cur_location = sp->MapLocation();
-    if (!m_cur_location)
+    m_cur_location = sp->LocationId();
+    CMapLocation* location = sp->MapLocation();
+    if (!location)
         return;
 
     luabind::functor<void> funct;
     if (GEnv.ScriptEngine->functor("pda.property_box_add_properties", funct))
     {
-        funct(m_UIPropertiesBox, m_cur_location->ObjectID(), (LPCSTR)m_cur_location->GetLevelName().c_str(), m_cur_location->GetHint());
+        funct(m_UIPropertiesBox, location->ObjectID(), location->GetLevelName().c_str(), location->GetHint());
+        location = Level().MapManager().Find(m_cur_location); // the script may have moved or removed it
     }
 
     // Только для меток игрока
-    if (m_cur_location->IsUserDefined())
+    if (location && location->IsUserDefined())
     {
         m_UIPropertiesBox->AddItem("st_pda_change_spot_hint", nullptr, MAP_CHANGE_SPOT_HINT_ACT); // Изменяем название метки
         m_UIPropertiesBox->AddItem("st_pda_delete_spot", nullptr, MAP_REMOVE_SPOT_ACT); // Удаляем метку
@@ -825,7 +809,7 @@ void CUIMapWnd::SpotSelected(CUIWindow* w)
         return;
     }
 
-    CGameTask* t = Level().GameTaskManager().HasGameTask(sp->MapLocation(), true);
+    CGameTask* t = Level().GameTaskManager().HasGameTask(sp->LocationId(), true);
     if (t)
     {
         Level().GameTaskManager().SetActiveTask(t);

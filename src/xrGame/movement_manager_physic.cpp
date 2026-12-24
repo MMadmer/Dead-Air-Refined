@@ -14,7 +14,6 @@
 #include "CustomMonster.h"
 #include "xrPhysics/IColisiondamageInfo.h"
 
-#include "xrEngine/profiler.h"
 
 // Lain: added
 #include "steering_behaviour.h"
@@ -190,8 +189,6 @@ Fvector CMovementManager::path_position(const float& time_to_check)
 
 void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta)
 {
-    START_PROFILE("Build Path/Move Along Path")
-
     VERIFY(movement_control);
 
     Fvector motion;
@@ -327,5 +324,4 @@ void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fve
             m_speed = 0.f;
         }
     }
-    STOP_PROFILE
 }

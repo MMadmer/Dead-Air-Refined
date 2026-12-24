@@ -4,54 +4,46 @@
 #include "memory_manager.h"
 #include "visual_memory_manager.h"
 #include "enemy_manager.h"
-#include "xrAICore/Navigation/ai_object_location.h"
 #include "monster_home.h"
-#include "dog/dog.h"
-#include "ai_monster_squad.h"
-#include "ai_monster_squad_manager.h"
 #include "Actor.h"
 #include "actor_memory.h"
 
-CMonsterEnemyMemory::CMonsterEnemyMemory()
-{
-    monster = nullptr;
-    time_memory = 15000;
-}
-
-CMonsterEnemyMemory::~CMonsterEnemyMemory() {}
-void CMonsterEnemyMemory::init_external(CBaseMonster* M, TTime mem_time)
-{
-    monster = M;
-    time_memory = mem_time;
-}
+using Perception::Belief;
+using Perception::Source;
 
 extern CActor* g_actor;
+
+namespace
+{
+constexpr float feel_height = 10.f; // what is this much above or below is not felt
+constexpr u32 fresh_hit_ms = 1000;
+constexpr u32 fresh_sound_ms = 2000;
+} // namespace
+
+void CMonsterEnemyMemory::init_external(CBaseMonster* M, u32 lifetime_ms)
+{
+    monster = M;
+    m_lifetime_ms = lifetime_ms;
+}
 
 void CMonsterEnemyMemory::update()
 {
     VERIFY(monster->g_Alive());
 
-    CMonsterHitMemory& monster_hit_memory = monster->HitMemory;
+    const Fvector& own = monster->Position();
+    const u32 now = Device.dwTimeGlobal;
+    const CEnemyManager& enemies = monster->memory().enemy();
+    const CVisualMemoryManager& sight = monster->memory().visual();
 
-    auto const& objects = monster->memory().enemy().objects();
-
-    if (monster_hit_memory.is_hit() && time() < monster_hit_memory.get_last_hit_time() + 1000)
+    CMonsterHitMemory& hits = monster->HitMemory;
+    if (hits.is_hit() && now < hits.get_last_hit_time() + fresh_hit_ms)
     {
-        if (CEntityAlive* enemy = smart_cast<CEntityAlive*>(monster->HitMemory.get_last_hit_object()))
+        const CEntityAlive* enemy = smart_cast<const CEntityAlive*>(hits.get_last_hit_object());
+        if (enemy && monster->CCustomMonster::useful(&enemies, enemy) &&
+            own.distance_to(enemy->Position()) < monster->get_feel_enemy_who_just_hit_max_distance())
         {
-            if (monster->CCustomMonster::useful(&monster->memory().enemy(), enemy) &&
-                monster->Position().distance_to(enemy->Position()) <
-                    monster->get_feel_enemy_who_just_hit_max_distance())
-            {
-                add_enemy(enemy);
-
-                bool const self_is_dog = !!smart_cast<const CAI_Dog*>(monster);
-                if (self_is_dog)
-                {
-                    CMonsterSquad* const squad = monster_squad().get_squad(monster);
-                    squad->set_home_in_danger();
-                }
-            }
+            learn(*enemy, Source::hit);
+            monster->on_enemy_at_hand();
         }
     }
 
@@ -61,197 +53,90 @@ void CMonsterEnemyMemory::update()
         SoundElem sound;
         bool dangerous;
         monster->SoundMemory.GetSound(sound, dangerous);
-        if (dangerous && Device.dwTimeGlobal < sound.time + 2000)
+        const CEntityAlive* enemy =
+            dangerous && now < sound.time + fresh_sound_ms ? smart_cast<const CEntityAlive*>(sound.who) : nullptr;
+        const CVisualMemoryManager* const enemy_sight = enemy ? enemy->visual_memory() : nullptr;
+        if (enemy_sight && monster->CCustomMonster::useful(&enemies, enemy) &&
+            _abs(own.y - enemy->Position().y) < feel_height &&
+            own.distance_to_xz(enemy->Position()) < monster->get_feel_enemy_who_made_sound_max_distance() &&
+            enemy_sight->visible_now(monster))
         {
-            if (CEntityAlive const* enemy = smart_cast<CEntityAlive const*>(sound.who))
-            {
-                float const xz_dist = monster->Position().distance_to_xz(enemy->Position());
-                float const y_dist = _abs(monster->Position().y - enemy->Position().y);
-                CVisualMemoryManager const* const enemy_sight = enemy->visual_memory();
-
-                if (monster->CCustomMonster::useful(&monster->memory().enemy(), enemy) && y_dist < 10 &&
-                    xz_dist < monster->get_feel_enemy_who_made_sound_max_distance() && enemy_sight &&
-                    enemy_sight->visible_now(monster))
-                {
-                    add_enemy(enemy);
-
-                    bool const self_is_dog = !!smart_cast<const CAI_Dog*>(monster);
-                    if (self_is_dog)
-                    {
-                        CMonsterSquad* const squad = monster_squad().get_squad(monster);
-                        squad->set_home_in_danger();
-                    }
-                }
-            }
+            learn(*enemy, Source::heard_shot);
+            monster->on_enemy_at_hand();
         }
     }
 
-    float const feel_enemy_max_distance = monster->get_feel_enemy_max_distance();
-
-    for (const auto& enemy : objects)
+    const float feel_distance = monster->get_feel_enemy_max_distance();
+    for (const CEntityAlive* enemy : enemies.objects())
     {
-        const bool feel_enemy =
-            monster->Position().distance_to(enemy->Position()) < feel_enemy_max_distance;
-
-        if (feel_enemy || monster->memory().visual().visible_now(enemy))
-            add_enemy(enemy);
+        if (sight.visible_now(enemy))
+            learn(*enemy, Source::seen);
+        else if (own.distance_to(enemy->Position()) < feel_distance)
+            learn(*enemy, Source::scent);
     }
 
-    if (g_actor)
+    // The player is felt when he looks at the monster from near by.
+    if (const CActor* actor = g_actor; actor && own.distance_to_xz(actor->Position()) < feel_distance &&
+        _abs(own.y - actor->Position().y) < feel_height && enemies.is_useful(actor) &&
+        actor->memory().visual().visible_now(monster))
     {
-        float const xz_dist = monster->Position().distance_to_xz(g_actor->Position());
-        float const y_dist = _abs(monster->Position().y - g_actor->Position().y);
-
-        if (xz_dist < feel_enemy_max_distance && y_dist < 10 && monster->memory().enemy().is_useful(g_actor) &&
-            g_actor->memory().visual().visible_now(monster))
-        {
-            add_enemy(g_actor);
-        }
+        learn(*actor, Source::scent);
     }
 
-    // удалить устаревших врагов
-    remove_non_actual();
-
-    // обновить опасность
-    // XXX: review with below example
-    // for (auto& [entity, memory] : m_objects)
-    for (auto& it : m_objects)
-    {
-        const u8 relation_value = u8(monster->tfGetRelationType(it.first));
-        const float dist = monster->Position().distance_to(it.second.position);
-        it.second.danger = (1 + relation_value * relation_value * relation_value) / (1 + dist);
-    }
+    m_beliefs.review([&](Belief& belief) {
+        const CEntityAlive* enemy = MonsterBeliefs::creature(belief);
+        belief.enemy = enemy && enemy->g_Alive() && belief.e.t_observed + m_lifetime_ms >= now &&
+            enemy->g_Team() != monster->g_Team() && enemies.is_useful(enemy);
+        return belief.enemy;
+    });
 }
 
-void CMonsterEnemyMemory::add_enemy(const CEntityAlive* enemy)
+void CMonsterEnemyMemory::learn(const CEntityAlive& enemy, Source source)
 {
-    SMonsterEnemy enemy_info;
-    enemy_info.position = enemy->Position();
-    enemy_info.vertex = enemy->ai_location().level_vertex_id();
-    enemy_info.time = Device.dwTimeGlobal;
-    enemy_info.danger = 0.f;
-
-    // XXX: review
-    ENEMIES_MAP_IT it = m_objects.find(enemy);
-    if (it != m_objects.end())
-    {
-        // обновить данные о враге
-        it->second = enemy_info;
-    }
-    else
-    {
-        // добавить врага в список объектов
-        m_objects.insert(std::make_pair(enemy, enemy_info));
-    }
+    learn(enemy, MonsterBeliefs::present(enemy, source));
 }
 
-void CMonsterEnemyMemory::add_enemy(const CEntityAlive* enemy, const Fvector& pos, u32 vertex, u32 time)
+void CMonsterEnemyMemory::learn(const CEntityAlive& enemy, Perception::Estimate estimate)
 {
-    SMonsterEnemy enemy_info;
-    enemy_info.position = pos;
-    enemy_info.vertex = vertex;
-    enemy_info.time = time;
-    enemy_info.danger = 0.f;
-
-    ENEMIES_MAP_IT it = m_objects.find(enemy);
-    if (it != m_objects.end())
-    {
-        // обновить данные о враге
-        if (it->second.time < enemy_info.time)
-            it->second = enemy_info;
-    }
-    else
-    {
-        // добавить врага в список объектов
-        m_objects.insert(std::make_pair(enemy, enemy_info));
-    }
+    estimate.target = enemy.ID();
+    const Belief* held = m_beliefs.find(estimate.target);
+    m_beliefs.take(estimate, held && held->enemy, Device.dwTimeGlobal, Device.dwFrame, MonsterBeliefs::newest_wins);
 }
 
-void CMonsterEnemyMemory::remove_non_actual()
+float CMonsterEnemyMemory::danger(const Belief& belief) const
 {
-    TTime cur_time = Device.dwTimeGlobal;
+    const CEntityAlive* enemy = belief.enemy ? MonsterBeliefs::creature(belief) : nullptr;
+    if (!enemy)
+        return 0.f;
+    const int relation = u8(monster->tfGetRelationType(enemy));
+    return float(1 + relation * relation * relation) / (1.f + monster->Position().distance_to(belief.e.pos));
+}
 
-    // удалить 'старых' врагов и тех, расстояние до которых > 30м и др.
-    for (ENEMIES_MAP_IT it = m_objects.begin(), nit; it != m_objects.end(); it = nit)
+const Belief* CMonsterEnemyMemory::best() const
+{
+    const Belief* found = nullptr;
+    float most = 0.f;
+    bool at_home = false;
+    for (const Belief& belief : m_beliefs)
     {
-        nit = it;
-        ++nit;
-        // проверить условия удаления
-        if (!it->first || !it->first->g_Alive() || it->first->getDestroy() ||
-            (it->second.time + time_memory < cur_time) || (it->first->g_Team() == monster->g_Team()) ||
-            !monster->memory().enemy().is_useful(it->first))
-        {
-            m_objects.erase(it);
-        }
-    }
-}
-
-const CEntityAlive* CMonsterEnemyMemory::get_enemy()
-{
-    const auto it = find_best_enemy();
-    if (it != m_objects.end())
-        return it->first;
-    return nullptr;
-}
-
-SMonsterEnemy CMonsterEnemyMemory::get_enemy_info()
-{
-    SMonsterEnemy ret_val;
-    ret_val.time = 0;
-
-    const auto it = find_best_enemy();
-    if (it != m_objects.end())
-        ret_val = it->second;
-
-    return ret_val;
-}
-
-ENEMIES_MAP_IT CMonsterEnemyMemory::find_best_enemy()
-{
-    ENEMIES_MAP_IT it = m_objects.end();
-    float max_value = 0.f;
-
-    // find best at home first
-    for (ENEMIES_MAP_IT I = m_objects.begin(); I != m_objects.end(); ++I)
-    {
-        if (!monster->Home->at_home(I->second.position))
+        const float value = danger(belief);
+        if (value <= 0.f)
             continue;
-        if (I->second.danger > max_value)
+        const bool home = monster->Home->at_home(belief.e.pos);
+        if (!found || (home != at_home ? home : value > most))
         {
-            max_value = I->second.danger;
-            it = I;
+            found = &belief;
+            most = value;
+            at_home = home;
         }
     }
-
-    // there is no best enemies at home
-    if (it == m_objects.end())
-    {
-        // find any
-        max_value = 0.f;
-        for (ENEMIES_MAP_IT I = m_objects.begin(); I != m_objects.end(); ++I)
-        {
-            if (I->second.danger > max_value)
-            {
-                max_value = I->second.danger;
-                it = I;
-            }
-        }
-    }
-
-    return it;
+    return found;
 }
 
-void CMonsterEnemyMemory::remove_links(IGameObject* O)
+Fvector CMonsterEnemyMemory::place(const CEntityAlive& enemy) const
 {
-    if (monster)
-        monster->EnemyMan.remove_links(O);
-
-    for (ENEMIES_MAP_IT I = m_objects.begin(); I != m_objects.end(); ++I)
-    {
-        if ((*I).first == O)
-        {
-            m_objects.erase(I);
-            break;
-        }
-    }
+    const Belief* belief = monster->knows_place_of(enemy) ? nullptr : m_beliefs.find(enemy.ID());
+    return belief ? Perception::place_at(*belief, Device.dwTimeGlobal, MonsterBeliefs::foresight_ms) : enemy.Position();
 }
+
+void CMonsterEnemyMemory::remove_links(const IGameObject* object) { m_beliefs.forget(object->ID()); }

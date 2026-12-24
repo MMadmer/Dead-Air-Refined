@@ -866,7 +866,6 @@ CRenderTarget::~CRenderTarget()
         _RELEASE(tex);
     da_water_field_release();
     ps_r__water_ripple_active = 0;
-    _RELEASE(t_ss_async);
     //
     accum_spot_geom_destroy();
     accum_omnip_geom_destroy();

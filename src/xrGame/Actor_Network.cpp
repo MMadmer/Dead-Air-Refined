@@ -287,7 +287,7 @@ void CActor::net_Destroy()
 
     delete_data(m_statistic_manager);
 
-    Level().MapManager().OnObjectDestroyNotify(ID());
+    Level().MapManager().RemoveMapLocationByObjectID(ID());
 
 #pragma todo("Dima to MadMax : do not comment inventory owner net_Destroy!!!")
     CInventoryOwner::net_Destroy();
