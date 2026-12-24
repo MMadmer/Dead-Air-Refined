@@ -582,7 +582,8 @@ own visuals, vertex and index buffers, shader table and lightmap pages. It is ma
 author (the level cut into streaming cells) or by a module for a level it does not own (a lit
 building in Cordon). **Only the picture is a piece**: collision, the AI map, the game graph and the
 spawn stay whole in the level's own files or in a module's `overlay.xcform`, `overlay.aimap` and
-`.xspawn`, composed once at the load - nothing a save refers to streams. A piece brings no sectors or
+`.xspawn`, composed once at the load - nothing a save refers to streams. Loading these by cells too
+is left for a level too large to be held whole; none there is needs it. A piece brings no sectors or
 portals: the engine's sector graph is per render context and static after the load, and `level.ltx`
 keys on sector ids, so each root of a piece becomes a child of a sector root of the level, as an
 overlay does.
