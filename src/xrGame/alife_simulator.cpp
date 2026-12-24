@@ -66,11 +66,6 @@ CALifeSimulator::CALifeSimulator(xrServer* server, shared_str* command_line)
 CALifeSimulator::~CALifeSimulator()
 {
     VERIFY(!ai().get_alife());
-
-    configs_type::iterator i = m_configs_lru.begin();
-    configs_type::iterator const e = m_configs_lru.end();
-    for (; i != e; ++i)
-        FS.r_close((*i).second);
 }
 
 void CALifeSimulator::kill_entity(
@@ -103,36 +98,29 @@ void CALifeSimulator::setup_simulator(CSE_ALifeObject* object)
 }
 
 void CALifeSimulator::reload(LPCSTR section) { CALifeUpdateManager::reload(section); }
-struct string_prdicate
+
+shared_str CALifeSimulator::get_config(const shared_str& config) const
 {
-    shared_str m_value;
+    if (const auto known = m_configs.find(config); known != m_configs.end())
+        return known->second;
 
-    inline string_prdicate(shared_str const& value) : m_value(value) {}
-    inline bool operator()(std::pair<shared_str, IReader*> const& value) const
-    {
-        return !xr_strcmp(m_value, value.first);
-    }
-}; // struct string_prdicate
+    shared_str text = read_config(config);
+    if (text)
+        m_configs.emplace(config, text);
+    return text;
+}
 
-IReader const* CALifeSimulator::get_config(shared_str config) const
+shared_str CALifeSimulator::read_config(const shared_str& config)
 {
-    configs_type::iterator const found =
-        std::find_if(m_configs_lru.begin(), m_configs_lru.end(), string_prdicate(config));
-    if (found != m_configs_lru.end())
-    {
-        configs_type::value_type temp = *found;
-        m_configs_lru.erase(found);
-        m_configs_lru.insert(m_configs_lru.begin(), std::make_pair(temp.first, temp.second));
-        return temp.second;
-    }
-
     string_path file_name;
     FS.update_path(file_name, "$game_config$", config.c_str());
-    if (!FS.exist(file_name))
-        return nullptr;
+    IReader* reader = FS.exist(file_name) ? FS.r_open(file_name) : nullptr;
+    if (!reader)
+        return {};
 
-    m_configs_lru.insert(m_configs_lru.begin(), std::make_pair(config, FS.r_open(file_name)));
-    return m_configs_lru.front().second;
+    const xr_string text(static_cast<pcstr>(reader->pointer()), reader->length());
+    FS.r_close(reader);
+    return text.c_str();
 }
 
 namespace detail
