@@ -55,7 +55,7 @@ float da_cloud_density_vol(float3 p, float3 weather, float hn, bool cheap)
 {
     // Soft cells: inside a cell the coverage tops out short of 1, so the shape noise still
     // carves separate clouds there instead of filling the cell with one slab.
-    const float cov = weather.y * lerp(0.35f, 0.85f, saturate(da_cloud_params.x));
+    const float cov = weather.y * lerp(0.35f, 0.85f, da_cloud_cover(p.xz));
     [branch] if (cov <= 0.002f)
         return 0.0f;
     // Cloud type from the cell's own density: dense cores tower (cumulus), thin rims stay

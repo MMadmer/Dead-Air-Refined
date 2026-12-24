@@ -246,15 +246,19 @@ void CEffect_Thunderbolt::Strike(const CEnvDescriptorMixer& weather, env::Wind& 
 void CEffect_Thunderbolt::OnFrame(const CEnvDescriptorMixer& weather, float clock, env::Wind& wind)
 {
     // The weather authors a storm; the season decides whether it thunders (da_precip: a thunderstorm in
-    // January is forty times rarer than in July, and never while it snows).
-    const bool storm = weather.thunderbolt && da_precip().thunder_ok;
+    // January is forty times rarer than in July, and never while it snows). A timeline's lightning asks neither.
+    const bool front = weather.front.strikes > EPS_L;
+    const bool storm = weather.thunderbolt && (da_precip().thunder_ok || front);
     if (storm && !m_storm)
     {
         m_dice.seed(u64(std::max(clock, 0.f)));
-        // Its cell stands against the sun, more or less.
-        float sun_heading, sun_height;
-        weather.sun_dir.getHP(sun_heading, sun_height);
-        m_heading = sun_heading + PI + m_dice.randFs(1.5f);
+        // Its cell stands where the front comes from, else against the sun, more or less.
+        Fvector way = weather.sun_dir;
+        if (front)
+            way.set(weather.front.way.x, 0.f, weather.front.way.y);
+        float heading, height;
+        way.getHP(heading, height);
+        m_heading = heading + PI + m_dice.randFs(front ? 0.7f : 1.5f);
         m_next = Device.fTimeGlobal + weather.bolt_period * (1.f + m_dice.randFs(0.5f));
     }
     m_storm = storm;

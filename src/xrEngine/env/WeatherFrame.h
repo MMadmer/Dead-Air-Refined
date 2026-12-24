@@ -4,6 +4,7 @@
 // The weather as one frame has it: what the sky, the air and the light are, and by itself the flash of lightning in it.
 #pragma once
 
+#include "xrCore/_vector2.h"
 #include "xrCore/_vector3d.h"
 #include "xrCore/_vector4.h"
 
@@ -11,6 +12,19 @@
 
 namespace env
 {
+// What a timeline of the weather (Timeline.h) brings from a side: at the eye, and ahead and behind along its way.
+struct FrontFrame
+{
+    // How far from the eye the outer places of `clouds` are, metres.
+    static constexpr float reach = 6000.f;
+
+    Fvector2 way{0.f, -1.f}; // it goes this way over the ground, x and z of the world
+    float wind_ms{}; // at 10 m
+    float strikes{}; // of its lightning, a minute
+    // How far the deck is closed, 0..1, at -reach, a third of that, the same ahead and +reach along the way.
+    std::array<float, 4> clouds{};
+};
+
 // The numbers of EnvironmentFrame::weather, without the flash of a discharge.
 struct WeatherFrame
 {
@@ -48,6 +62,7 @@ struct WeatherFrame
     float season{}; // the factor the scripts set (CEnvironment::SetSeason)
 
     float water_intensity{1.f};
+    FrontFrame front;
     // What the weather is written with, for the shaders of the mods; the wind that blows is EnvironmentFrame::wind.
     float wind_velocity{};
 };

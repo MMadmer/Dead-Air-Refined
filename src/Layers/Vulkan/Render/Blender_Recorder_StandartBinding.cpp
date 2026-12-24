@@ -457,6 +457,7 @@ static class cl_da_wind_field_prev : public R_constant_setup
 // layer drew an overcast cycle's clouds as a black sheet over 86 % of the sky, and the deck of 0.67
 // it became left a third of a storm's sky its bright texture - a storm read as a dull grey day.
 // The weather's rain closes it (a storm's to 0.93). r__clouds_cover pins the raw value.
+constexpr float closed_deck = 0.97f;
 static float da_cloud_cover_from_weather()
 {
     const env::WeatherFrame& e = env::frame().weather;
@@ -464,7 +465,7 @@ static float da_cloud_cover_from_weather()
         return ps_r__clouds_cover;
     const float alpha = clampr(e.clouds_color.w, 0.f, 1.f);
     const float cover = 0.2f + 0.55f * alpha;
-    return clampr(cover + (0.97f - cover) * clampr(e.rain_density * 1.5f, 0.f, 1.f) * alpha, 0.f, 1.f);
+    return clampr(cover + (closed_deck - cover) * clampr(e.rain_density * 1.5f, 0.f, 1.f) * alpha, 0.f, 1.f);
 }
 
 // How far an overcast darkens the sky where the fog hides the deck (da_clouds.ps): none in fair weather, 70 % under
@@ -472,7 +473,10 @@ static float da_cloud_cover_from_weather()
 // converged to the undarkened sky stood out white against the storm's.
 float da_sky_overcast()
 {
-    const float cover = da_cloud_cover_from_weather();
+    float cover = da_cloud_cover_from_weather();
+    // (A front's deck over the eye: between the two inner places it is told at.)
+    const std::array<float, 4>& deck = env::frame().weather.front.clouds;
+    cover += (closed_deck - cover) * 0.5f * (deck[1] + deck[2]);
     const float t = clampr((cover - 0.4f) / (0.95f - 0.4f), 0.f, 1.f);
     return 0.7f * t * t * (3.f - 2.f * t);
 }
@@ -487,6 +491,29 @@ static class cl_da_cloud_params : public R_constant_setup
         cmd_list.set_c(C, cover, air.cloud_altitude, _sin(air.dir_aloft) * air.cloud_run, _cos(air.dir_aloft) * air.cloud_run);
     }
 } binder_da_cloud_params;
+
+// The deck a front of the weather brings (da_clouds.h): which of the four places along its way a point of the world is
+// at, and how far the deck is closed at each.
+static class cl_da_cloud_front : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        constexpr float step = env::FrontFrame::reach / 1.5f;
+        const Fvector2& way = env::frame().weather.front.way;
+        const Fvector& eye = Device.vCameraPosition;
+        cmd_list.set_c(C, way.x / step, way.y / step, 1.5f - (eye.x * way.x + eye.z * way.y) / step, 0.f);
+    }
+} binder_da_cloud_front;
+
+static class cl_da_cloud_front_deck : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const std::array<float, 4>& deck = env::frame().weather.front.clouds;
+        cmd_list.set_c(C, deck[0], deck[1], deck[2], deck[3]);
+    }
+} binder_da_cloud_front_deck;
+
 // Where this frame's cloud map sits: centre XZ, edge length, 1/edge (phase_cloud_map).
 extern float g_da_cloud_map_center_x;
 extern float g_da_cloud_map_center_z;
@@ -1155,6 +1182,8 @@ void CBlender_Compile::SetMapping()
     r_Constant("da_wind_field", &binder_da_wind_field);
     r_Constant("da_wind_state", &binder_da_wind_state);
     r_Constant("da_cloud_params", &binder_da_cloud_params);
+    r_Constant("da_cloud_front", &binder_da_cloud_front);
+    r_Constant("da_cloud_front_deck", &binder_da_cloud_front_deck);
     r_Constant("da_cloud_params2", &binder_da_cloud_params2);
     r_Constant("da_cloud_map", &binder_da_cloud_map);
     r_Constant("da_fog_color", &binder_da_fog_color);

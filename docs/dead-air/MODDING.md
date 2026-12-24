@@ -2435,6 +2435,10 @@ volume, so the shadow the deck casts on the ground (and the break in the sun sha
 shadow of the cloud that shows, and the lens flare and the sun sprite fade by the column
 between the camera and the sun (read back from the map one frame late).
 
+A storm that goes over the level - its phases, a front that closes the deck from one side, its wind, rain and lightning
+- is a timeline in the file of a weather effect (WEATHER.md, "Timelines"). A shader that reads the coverage takes
+`da_cloud_cover(xz)` of `da_clouds.h`, which has the front in it.
+
 Lightning is a discharge of its own beside the weather. As one begins it is rolled whole from the dice of its
 storm, which the weather's clock seeds, so the same storm comes again: where it is, the strokes of its light, its
 channel and its thunder (`src/xrEngine/env/Lightning.h`). The configs keep their meaning: `thunderbolt_period`,

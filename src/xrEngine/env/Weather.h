@@ -6,6 +6,8 @@
 // everybody but the environment's own services reads.
 #pragma once
 
+#include "Timeline.h"
+#include "WeatherFrame.h"
 #include "WeatherKeys.h"
 
 #include "xrCommon/xr_map.h"
@@ -31,6 +33,8 @@ public:
     Fvector4 env_color{};
 
     bool soc_style{};
+
+    env::FrontFrame front; // of the timeline that plays
 
     // How far through the pair the ambient of its second key takes over: drawn once, so a mix of two ambients is one
     // of them at a time and not a coin tossed every frame.
@@ -91,14 +95,21 @@ public:
     // ---- What plays
     // Another cycle: at once, or as the pair of now ends. An effect that plays goes on over it unless it is forced.
     void SetCycle(const shared_str& name, bool forced = false);
-    // An effect over the cycle: the weather of now goes over into it and back out of it by itself. False, with the reason
-    // in the log, when one plays already or no weather is there yet.
+    // An effect over the cycle: the weather of now goes over into it and back out of it by itself. One without keys, only
+    // a timeline, leaves the sky to the cycle and the climate. False, with the reason in the log, when one plays already
+    // or no weather is there yet.
     bool PlayEffect(const shared_str& name);
     // The same with so many seconds of it left: a loaded game's.
     bool PlayEffectFrom(const shared_str& name, float time_left);
     void StopEffect();
     bool EffectPlays() const { return m_effect; }
+    // The same, one with a sky of its own: the climate waits for its end.
+    bool EffectRules() const { return m_effect && m_effect_end; }
     float EffectTimeLeft() const { return m_effect_time; }
+    // The timeline of the effect that plays, null without one, and where it is at a place while it plays: seconds of the
+    // game's clock, as the times of the effect's keys.
+    const Timeline* Storm() const { return m_effect && *m_timeline ? m_timeline : nullptr; }
+    float StormTime(const Fvector& at) const { return m_effect_length - m_effect_time - m_timeline->Delay(at) * m_factor; }
     const shared_str& Name() const { return m_name; } // of the cycle or the effect
     const shared_str& CycleName() const { return m_cycle_name; }
     // No key is current: the next mix chooses anew.
@@ -143,6 +154,8 @@ private:
     void SaveSet(const Set& set, CInifile& soc_config, pcstr place, pcstr folder, pcstr soc_list) const;
     void Play(const shared_str& name, Keys& keys);
     void Step();
+    // The mix with what the timeline adds to it.
+    void Blow(const Timeline& storm, const Fvector& eye);
 
     CInifile* m_ambients_config{};
     CInifile* m_sounds_config{};
@@ -164,7 +177,9 @@ private:
     shared_str m_cycle_name;
     bool m_effect{};
     float m_effect_time{};
-    CEnvDescriptor* m_effect_end{}; // the effect's last key
+    float m_effect_length{}; // from the first of its times to its end
+    const Timeline* m_timeline{}; // of the effect, empty or not
+    CEnvDescriptor* m_effect_end{}; // the effect's last key, null when it has none
     CEnvDescriptor* m_after[2]{}; // the keys of the cycle an effect hands over to
     bool m_cut{};
 };

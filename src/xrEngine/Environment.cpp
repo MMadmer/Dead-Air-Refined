@@ -102,9 +102,11 @@ env::WindDrive CEnvironment::wind_drive() const
     drive.direction = weather.now.wind_direction;
     drive.rain_density = weather.now.rain_density;
     // (A weather effect keeps the gale it is authored with.)
-    if (da_climate_outdoors() && !weather.EffectPlays())
+    if (da_climate_outdoors() && !weather.EffectRules())
         drive.climate_ms = std::max(da_climate_now().wind_ms, 0.f);
-    drive.cycle = weather.Name();
+    drive.storm_ms = weather.now.front.wind_ms;
+    drive.storm_way = weather.now.front.way;
+    drive.cycle = weather.EffectRules() ? weather.Name() : weather.CycleName();
     return drive;
 }
 
@@ -140,6 +142,7 @@ env::WeatherFrame CEnvironment::weather_frame() const
     w.season = season;
     w.water_intensity = e.m_fWaterIntensity;
     w.wind_velocity = e.wind_velocity;
+    w.front = e.front;
     return w;
 }
 

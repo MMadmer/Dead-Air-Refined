@@ -89,9 +89,9 @@ the climate's skies are cycles that hold one sky all day, built from Dead Air's 
 
 `partly`, `cloudy_no_sun`, `foggy`, `storm` and `thunder` are Dead Air's own. Whatever the cycle draws, the climate's
 precipitation (its density and wetness), its phase and its wind replace the cycle's while the option is on (a weather
-effect - a blowout, a psi storm - keeps its own; AtmosFear's pre-blowout sky stays until the storm it announces has
-come and gone, and the climate's sky lerps back in after it). An underground level keeps its indoor weather: no
-precipitation, drift or climate wind there. The engine's precipitation fog does the rest: a heavy snowfall
+effect - a blowout, a psi storm - keeps its own, one of a timeline alone leaves them to the climate; AtmosFear's
+pre-blowout sky stays until the storm it announces has come and gone, and the climate's sky lerps back in after it). An
+underground level keeps its indoor weather: no precipitation, drift or climate wind there. The engine's precipitation fog does the rest: a heavy snowfall
 closes the view to some 600 m, and blowing snow adds `10 drift^2` per km - a blizzard is a couple of hundred metres.
 
 **Snowfall and blizzard as periods.** The two skies of the climate's own are also in AtmosFear's period lists
@@ -233,7 +233,73 @@ ice, the cracking (crackle and the falling whistle of a struck sheet), the break
 The picture of the ice thickens with the climate: young ice is black and shows the water through it, a hand's width
 does not; rotten spring ice is grey-white and porous.
 
+## Timelines
+
+A weather effect (`configs\environment\weather_effects\<name>.ltx`, `level.set_weather_fx`) is a list of keys by their
+time; what else it does along that time is its **timeline**: phases one after another and tracks of numbers through them.
+It is written in the effect's own file, so whoever replaces the file replaces all of it, and every section of it may be
+left out. Code: `src/xrEngine/env/Timeline.{h,cpp}`.
+
+```ini
+; configs\environment\weather_effects\my_storm.ltx
+[timeline]
+length = 00:30:00       ; left out: the time of the last key
+from = 270              ; where it comes from, degrees clockwise from the north; left out: the north
+speed = 25              ; how fast its front goes over the level, metres a second; left out: everywhere at once
+bolts = storm_bolts     ; the thunderbolt collection of its lightning; left out: the weather's own
+
+[phases]                ; a name of your own, its beginning and, if it has one, its ambient (ambients.ltx)
+approach = 00:00:00, pre_storm
+blow = 00:12:00, storm
+decay = 00:24:00
+
+[track_wind]
+approach = 0, 4, 12     ; several values are spread evenly over the phase
+blow = 22               ; one is held through it
+decay = 22, 6, 0
+
+[track_clouds]
+approach = 0:0, 0.5:1   ; or each says where in the phase it stands, 0 to 1
+blow = 1
+decay = 1, 0
+```
+
+Between two values of a phase a track is linear, to either side of what is said the nearest one holds, and a phase that a
+track does not name has 0. All times are the game's clock, as the times of the keys. The engine acts on six tracks, each
+of which only adds to the weather:
+
+| Track | Is |
+|---|---|
+| `wind` | at least so many metres a second at 10 m, from the side the front comes from. It moves everything the wind moves, the player too |
+| `clouds` | how far the deck closes, 0 to 1; with a `speed` it closes from the side the front comes from |
+| `rain` | at least so much falls, 0 to 1; rain or snow is the air's to say |
+| `lightning` | at least so many strikes a minute, in any season |
+| `haze` | the share of the view that the fog takes, 0 to 1 |
+| `shade` | the share of the light it takes, 0 to 1 |
+
+A track of any other name (`[track_dose]`) is the scripts' own: the engine keeps its numbers and does nothing with them.
+
+An effect without keys, of a timeline alone, has no sky of its own: the cycle and the climate go on under it, a cycle set
+meanwhile takes over, and it is an effect to the scripts all the same (`level.is_wfx_playing`, `level.get_wfx_time`,
+`level.stop_weather_fx`). Everything a timeline does comes and goes over the five seconds in which the weather goes over
+into an effect and back.
+
+Where a timeline stands follows from the time the effect has left and, with a `speed`, from the place: the front passes the
+origin of the level at the times written, and a place further along its way so much later. So nothing of it is saved: the
+name and the time left that `level_weathers` keeps (`level.start_weather_fx_from_time`) bring it back where it was. The
+scripts read it by `level.timeline_phase()`, the name of the phase, `""` outside of all; `level.timeline_time_to(phase)`,
+the seconds of real time until it begins, negative since it has, `math.huge` while nothing that has it plays; and
+`level.timeline_value(track)`, 0 without one. Each takes a place as its last argument and asks where the eye is without
+it.
+
+The blowout and the psi storm state their phases, and nothing more, where `surge_manager` and `psi_storm_manager` have
+their stages: `approach`, `impact` (the blowout alone), `peak` - the first wave, the vortexes - and `decay`. Their stages
+stay the scripts' and their skies the keys'.
+
 ## Lua
+
+`level.timeline_phase([place])`, `level.timeline_time_to(phase [, place])`, `level.timeline_value(track [, place])`
+(Timelines, above).
 
 `level.climate_enabled()`, `level.climate_sky()` (the sky state wanted now), `level.climate_set_sky_driven(bool)`,
 `level.climate_seed()`, `level.climate_set_seed(n)`, `level.climate_state_save()` / `level.climate_state_load(text)`,

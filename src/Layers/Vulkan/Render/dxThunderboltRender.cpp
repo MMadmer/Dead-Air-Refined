@@ -123,7 +123,7 @@ void dxThunderboltRender::Render(CEffect_Thunderbolt& owner)
         (quad++)->set(Fvector().sub(pos, x).sub(y), c, 1.f, 0.f);
         (quad++)->set(Fvector().sub(pos, x).add(y), c, 1.f, 1.f);
         RImplementation.Vertex.Unlock(4, geom->vb_stride);
-        RCache.set_Shader(&*static_cast<const dxFlareRender&>(*flare.m_pFlare).hShader);
+        RCache.set_Shader(static_cast<const dxFlareRender&>(*flare.m_pFlare).hShader._get());
         // (The sun's shader is theirs, which asks no depth.)
         RCache.set_Z(TRUE);
         RCache.set_ZFunc(gvk::CMP_LESSEQUAL);

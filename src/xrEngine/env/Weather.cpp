@@ -132,7 +132,7 @@ void CEnvDescriptorMixer::lerp(const env::Weather& weather, const CEnvDescriptor
     rain_density = fi * A.rain_density + f * B.rain_density;
     // The climate says how much falls (docs/dead-air/WEATHER.md), whatever the cycle draws; a weather effect (a
     // blowout, a psi storm) keeps its own.
-    const bool climate = da_climate_outdoors() && !weather.EffectPlays();
+    const bool climate = da_climate_outdoors() && !weather.EffectRules();
     if (climate)
         rain_density = clampr(da_climate_now().precip, 0.f, 1.f);
     rain_color.lerp(A.rain_color, B.rain_color, f);
@@ -550,17 +550,30 @@ void Weather::LoadEffects()
         FS.update_path(file_name, "$game_weather_effects$", fileName);
         CInifile* config = CInifile::Create(file_name);
 
-        auto& sections = config->sections();
+        const auto& sections = std::as_const(*config).sections();
         keys.reserve(sections.size() + 2);
 
         keys.emplace_back(Key("00:00:00", nullptr));
         keys.back()->dont_save = true;
 
+        float last = 0.f;
         for (const auto& section : sections)
             if (is_time(section->Name.c_str()))
+            {
                 keys.emplace_back(Key(section->Name, config));
+                last = std::max(last, keys.back()->exec_time_loaded);
+            }
 
+        keys.timeline.Load(*config, *this, id.c_str(), last);
         CInifile::Destroy(config);
+
+        // (A timeline alone is an effect that has no sky of its own.)
+        if (keys.size() == 1 && keys.timeline)
+        {
+            xr_delete(keys.back());
+            keys.clear();
+            continue;
+        }
 
         keys.emplace_back(Key("24:00:00", nullptr));
         keys.back()->exec_time_loaded = DAY_LENGTH;
@@ -603,7 +616,7 @@ void Weather::LoadEffects()
 
     for (auto& fx : effects)
     {
-        R_ASSERT3(fx.second.size() > 1, "Environment in weather must >=2", fx.first.c_str());
+        R_ASSERT3(fx.second.timeline || fx.second.size() > 1, "Environment in weather must >=2", fx.first.c_str());
         std::sort(fx.second.begin(), fx.second.end(), loaded_earlier);
     }
 }
@@ -650,6 +663,7 @@ void Weather::SaveSet(const Set& set, CInifile& soc_config, pcstr place, pcstr f
             }
             key->save(*config, keys.soc_style ? section : nullptr);
         }
+        keys.timeline.Save(*config);
         CInifile::Destroy(config);
     }
 }
@@ -689,17 +703,18 @@ void Weather::SetClock(float level_time, float factor)
         m_offset = target;
         m_jumped |= !first && step > 600.f;
     }
-    else if (!m_effect)
+    else if (!EffectRules())
     {
         const float most = 6.f * std::max(step, 1.f);
         m_offset += clampr(shorter(target - m_offset), -most, most);
     }
     m_offset_at = level_time;
-    m_level_clock = level_time;
+    const float before = std::exchange(m_level_clock, level_time);
 
     const float clock = Normalize(level_time + m_offset);
+    // (An effect without keys has nothing laid on the sky's clock, which goes on moving over the level's.)
     if (m_effect)
-        m_effect_time -= time_between(m_clock, clock);
+        m_effect_time -= EffectRules() ? time_between(m_clock, clock) : time_between(before, level_time);
     m_clock = clock;
     m_factor = factor;
 }
@@ -763,8 +778,12 @@ void Weather::SetCycle(const shared_str& name, bool forced)
     m_cycle_name = it->first;
     if (forced)
         Reset();
-    if (!m_effect)
-        Play(it->first, it->second);
+    if (!EffectRules())
+    {
+        // (An effect without keys goes on over the new cycle and stays the weather's name.)
+        const shared_str playing = m_effect ? m_name : it->first;
+        Play(playing, it->second);
+    }
     if (forced)
     {
         const auto [first, second] = Around(it->second, m_clock);
@@ -793,9 +812,19 @@ bool Weather::PlayEffect(const shared_str& name)
 
     Keys& cycle = *m_keys;
     Keys& effect = it->second;
+    const float transition = effect_transition * m_factor;
+    m_timeline = &effect.timeline;
+    if (effect.empty())
+    {
+        m_effect = true;
+        m_effect_end = nullptr;
+        m_effect_length = effect.timeline.Length() + transition;
+        m_effect_time = transition + m_effect_length;
+        m_name = it->first;
+        return true;
+    }
     R_ASSERT3(effect.size() >= 3, "Weather effect requires a transition, body, and terminator", name.c_str());
 
-    const float transition = effect_transition * m_factor;
     const float start = m_clock + transition;
     const float length = time_between(pair[0]->exec_time, pair[1]->exec_time);
     const float left = time_between(m_clock, pair[1]->exec_time);
@@ -830,6 +859,7 @@ bool Weather::PlayEffect(const shared_str& name)
     m_effect = true;
     m_effect_end = last;
     m_effect_time = time_between(m_clock, last->exec_time);
+    m_effect_length = body_end->exec_time_loaded + transition;
     Play(it->first, effect);
     Use(first, second);
     return true;
@@ -839,6 +869,11 @@ bool Weather::PlayEffectFrom(const shared_str& name, float time_left)
 {
     if (!PlayEffect(name))
         return false;
+    if (!EffectRules())
+    {
+        m_effect_time = time_left;
+        return true;
+    }
 
     for (CEnvDescriptor* key : *m_keys)
         key->exec_time = Normalize(key->exec_time - m_effect_time + time_left);
@@ -855,10 +890,13 @@ void Weather::StopEffect()
         return;
     const auto cycle = cycles.find(m_cycle_name);
     R_ASSERT3(cycle != cycles.end(), "Invalid weather cycle after weather effect", m_cycle_name.c_str());
-    R_ASSERT2(m_after[0] && m_after[1], "Weather effect has no valid destination pair");
 
+    const bool ruled = EffectRules();
     m_effect = false;
     Play(cycle->first, cycle->second);
+    if (!ruled)
+        return;
+    R_ASSERT2(m_after[0] && m_after[1], "Weather effect has no valid destination pair");
     Use(m_after[0], m_after[1]);
 }
 
@@ -868,7 +906,7 @@ void Weather::Step()
 {
     VERIFY(m_keys);
     // The clock jumped past the pair: a step to the next key would keep the evening's sky until the evening comes again.
-    if (!pair[0] || (m_jumped && !m_effect))
+    if (!pair[0] || (m_jumped && !EffectRules()))
     {
         m_jumped = false;
         const auto [first, second] = Around(*m_keys, m_clock);
@@ -885,7 +923,7 @@ const CEnvDescriptor* Weather::Next() const
 {
     if (!pair[1] || !m_keys)
         return nullptr;
-    if (m_effect && pair[1] == m_effect_end)
+    if (EffectRules() && pair[1] == m_effect_end)
         return m_after[1];
     return At(*m_keys, pair[1]->exec_time + 0.5f);
 }
@@ -907,5 +945,57 @@ void Weather::Mix(const Fvector& eye)
         power += added.sum(modifier, eye);
 
     now.lerp(*this, *pair[0], *pair[1], time_weight(m_clock, pair[0]->exec_time, pair[1]->exec_time), added, power);
+    now.front = {};
+    if (const Timeline* storm = Storm())
+        Blow(*storm, eye);
+}
+
+void Weather::Blow(const Timeline& storm, const Fvector& eye)
+{
+    // It comes and goes with the seconds the weather goes over into the effect and back.
+    const float over = std::max(effect_transition * m_factor, EPS_L);
+    const float share = clampr(std::min(m_effect_length + over - m_effect_time, m_effect_time) / over, 0.f, 1.f);
+    const float time = StormTime(eye);
+    const auto part = [&](Timeline::Track track) { return clampr(share * storm.Value(track, time), 0.f, 1.f); };
+
+    if (const Timeline::Phase* phase = storm.At(time); phase && phase->ambient)
+        now.env_ambient = phase->ambient;
+
+    now.front.way = storm.Way();
+    now.front.wind_ms = std::max(share * storm.Value(Timeline::wind, time), 0.f);
+    for (size_t i = 0; i < now.front.clouds.size(); ++i)
+    {
+        const float ahead = FrontFrame::reach * (float(i) / 1.5f - 1.f);
+        const float there = StormTime(Fvector().set(eye.x + now.front.way.x * ahead, eye.y, eye.z + now.front.way.y * ahead));
+        now.front.clouds[i] = clampr(share * storm.Value(Timeline::clouds, there), 0.f, 1.f);
+    }
+
+    if (const float rain = part(Timeline::rain); rain > now.rain_density)
+    {
+        now.rain_density = rain;
+        now.wetness = std::max(now.wetness, rain);
+    }
+
+    if (storm.Bolts())
+        now.thunderbolt = storm.Bolts();
+    now.front.strikes = now.thunderbolt ? std::max(share * storm.Value(Timeline::lightning, time), 0.f) : 0.f;
+    if (now.front.strikes > EPS_L)
+    {
+        // The weather says it by the seconds from one strike to the next.
+        const float period = 60.f / now.front.strikes;
+        now.bolt_period = now.bolt_period > EPS_L ? std::min(now.bolt_period, period) : period;
+        now.bolt_duration = std::max(now.bolt_duration, 0.25f);
+    }
+
+    const float view = 1.f - 0.95f * part(Timeline::haze);
+    now.fog_distance *= view;
+    now.fog_near *= view;
+    now.fog_far *= view;
+
+    const float light = 1.f - part(Timeline::shade);
+    for (Fvector3* color : {&now.sky_color, &now.fog_color, &now.ambient, &now.sun_color})
+        color->mul(light);
+    for (Fvector4* color : {&now.clouds_color, &now.hemi_color, &now.env_color})
+        color->set(color->x * light, color->y * light, color->z * light, color->w);
 }
 } // namespace env

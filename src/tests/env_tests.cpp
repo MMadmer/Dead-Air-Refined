@@ -183,6 +183,177 @@ TEST(env, weather_mix)
     tests::golden("env/weather_mix.txt", text);
 }
 
+namespace
+{
+// A storm that comes from the west at 100 m/s: half an hour of the game's clock, its tracks in each of their forms.
+void write_storm(CInifile& config)
+{
+    config.w_string("timeline", "length", "00:30:00");
+    config.w_string("timeline", "from", "270");
+    config.w_string("timeline", "speed", "100");
+    config.w_string("phases", "blow", "00:20:00");
+    config.w_string("phases", "approach", "00:00:00");
+    config.w_string("phases", "decay", "00:25:00");
+    config.w_string("track_wind", "approach", "0, 12");
+    config.w_string("track_wind", "blow", "20");
+    config.w_string("track_wind", "decay", "20, 5, 0");
+    config.w_string("track_clouds", "approach", "0:0, 0.5:1");
+    config.w_string("track_rain", "blow", "0.9");
+    config.w_string("track_dose", "blow", "3");
+    config.w_string("track_dose", "nowhere", "7");
+}
+} // namespace
+
+// A timeline is read whatever the order of its phases is, holds, spreads and places the values of its tracks, and comes to
+// a place down its way so much later.
+TEST(env, timeline)
+{
+    Weather w;
+    CInifile config(static_cast<pcstr>(nullptr), false, false, false);
+    write_storm(config);
+    env::Timeline storm;
+    CHECK(!storm);
+    storm.Load(config, w.env->weather, "storm", 0.f);
+    CHECK(bool(storm));
+    CHECK_NEAR(storm.Length(), 1800.f, 1e-3f);
+
+    CHECK(!storm.At(-1.f));
+    CHECK(storm.At(0.f) && storm.At(0.f)->name == "approach");
+    CHECK(storm.At(1199.f) && storm.At(1199.f)->name == "approach");
+    CHECK(storm.At(1200.f) && storm.At(1200.f)->name == "blow");
+    CHECK(storm.At(1799.f) && storm.At(1799.f)->name == "decay");
+    CHECK(!storm.At(1800.f));
+    CHECK(storm.Find("blow") && storm.Find("blow")->end == 1500.f);
+    CHECK(!storm.Find("nowhere"));
+
+    const struct
+    {
+        float time, wind, clouds, rain, dose;
+    } moments[] = {{-60.f, 0.f, 0.f, 0.f, 0.f}, {300.f, 3.f, 0.5f, 0.f, 0.f}, {600.f, 6.f, 1.f, 0.f, 0.f}, {1100.f, 11.f, 1.f, 0.f, 0.f},
+        {1200.f, 20.f, 0.f, 0.9f, 3.f}, {1400.f, 20.f, 0.f, 0.9f, 3.f}, {1575.f, 12.5f, 0.f, 0.f, 0.f}, {1650.f, 5.f, 0.f, 0.f, 0.f},
+        {3600.f, 0.f, 0.f, 0.f, 0.f}};
+    for (const auto& at : moments)
+    {
+        CHECK_NEAR(storm.Value(env::Timeline::wind, at.time), at.wind, 1e-3f, "at %.0f", at.time);
+        CHECK_NEAR(storm.Value("wind", at.time), at.wind, 1e-3f, "at %.0f", at.time);
+        CHECK_NEAR(storm.Value(env::Timeline::clouds, at.time), at.clouds, 1e-3f, "at %.0f", at.time);
+        CHECK_NEAR(storm.Value(env::Timeline::rain, at.time), at.rain, 1e-3f, "at %.0f", at.time);
+        CHECK_NEAR(storm.Value("dose", at.time), at.dose, 1e-3f, "at %.0f", at.time);
+    }
+    CHECK(storm.Value(env::Timeline::haze, 1300.f) == 0.f);
+    CHECK(storm.Value("fear", 1300.f) == 0.f);
+
+    CHECK_NEAR(storm.Way().x, 1.f, 1e-4f);
+    CHECK_NEAR(storm.Delay({300.f, 5.f, 900.f}), 3.f, 1e-3f);
+
+    // What the editor's window writes is what was read.
+    CInifile written(static_cast<pcstr>(nullptr), false, false, false);
+    storm.Save(written);
+    env::Timeline again;
+    again.Load(written, w.env->weather, "storm", 0.f);
+    CHECK(again.Length() == storm.Length() && again.Delay({300.f, 5.f, 900.f}) == storm.Delay({300.f, 5.f, 900.f}));
+    CHECK(again.Value("wind", 1575.f) == storm.Value("wind", 1575.f) && again.Value("dose", 1300.f) == storm.Value("dose", 1300.f));
+}
+
+// An effect of a timeline alone goes over the cycle: the sky's keys stay the cycle's, a cycle set meanwhile takes over
+// under it, it ends by itself, and one that a loaded game goes on with stands where it stood.
+TEST(env, timeline_over_a_cycle)
+{
+    Weather w;
+    CEnvironment& env = *w.env;
+    env::Weather& weather = env.weather;
+    CInifile config(static_cast<pcstr>(nullptr), false, false, false);
+    write_storm(config);
+    weather.effects["storm_from_the_west"].timeline.Load(config, weather, "storm_from_the_west", 0.f);
+    Device.vCameraPosition.set(0.f, 0.f, 0.f);
+
+    float clock = 10.f * 3600.f;
+    const auto step = [&](float seconds)
+    {
+        clock += seconds;
+        weather.SetClock(clock, 10.f);
+        env.Mix();
+    };
+    step(0.f);
+    CHECK(weather.now.front.wind_ms == 0.f && !weather.Storm());
+
+    CHECK(weather.PlayEffect("storm_from_the_west"));
+    CHECK(!weather.PlayEffect("storm_from_the_west"));
+    CHECK(weather.EffectPlays() && !weather.EffectRules() && weather.Storm());
+    CHECK(weather.Name() == "storm_from_the_west" && weather.CycleName() == "day");
+    CHECK_NEAR(weather.EffectTimeLeft(), 1900.f, 0.1f);
+    CHECK_NEAR(weather.StormTime(Device.vCameraPosition), -50.f, 0.1f);
+
+    // It comes from the west: the deck closes there first.
+    step(350.f);
+    CHECK_NEAR(weather.StormTime(Device.vCameraPosition), 300.f, 0.1f);
+    const env::FrontFrame& front = weather.now.front;
+    CHECK_NEAR(front.wind_ms, 3.f, 0.01f);
+    CHECK_NEAR(front.way.x, 1.f, 1e-4f);
+    const float deck[] = {1.f, 0.8333f, 0.1667f, 0.f};
+    for (size_t i = 0; i < front.clouds.size(); ++i)
+        CHECK_NEAR(front.clouds[i], deck[i], 1e-3f, "place %u of the front", u32(i));
+    CHECK(weather.pair[0]->exec_time == 6.5f * 3600.f && weather.pair[1]->exec_time == 13.f * 3600.f);
+    CHECK(weather.now.rain_density < 0.5f);
+
+    step(1000.f);
+    CHECK_NEAR(front.wind_ms, 20.f, 0.01f);
+    CHECK(weather.now.rain_density == 0.9f && weather.now.wetness >= 0.9f);
+
+    weather.SetCycle("storm");
+    CHECK(weather.EffectPlays() && weather.Name() == "storm_from_the_west" && weather.CycleName() == "storm");
+
+    const float left = weather.EffectTimeLeft(), wind = front.wind_ms;
+    weather.StopEffect();
+    CHECK(!weather.EffectPlays() && weather.Name() == "storm");
+    step(0.f);
+    CHECK(front.wind_ms == 0.f);
+    CHECK(weather.PlayEffectFrom("storm_from_the_west", left));
+    step(0.f);
+    CHECK_NEAR(front.wind_ms, wind, 1e-3f);
+
+    for (int i = 0; i < 40; ++i)
+        step(20.f);
+    CHECK(!weather.EffectPlays() && weather.Name() == "storm" && front.wind_ms == 0.f);
+}
+
+// The phases of an effect that has a sky of its own change nothing of what its keys say.
+TEST(env, phases_change_no_weather)
+{
+    const auto run = [](bool phases)
+    {
+        Weather w;
+        env::Weather& weather = w.env->weather;
+        auto& keys = weather.effects["blowout"];
+        for (const float minutes : {0.f, 0.f, 10.f, 20.f})
+            keys.push_back(Weather::key("sky", minutes / 60.f, 4.f + 0.1f * minutes));
+        keys.push_back(Weather::key("sky", 24.f, 1.f));
+        if (phases)
+        {
+            CInifile config(static_cast<pcstr>(nullptr), false, false, false);
+            config.w_string("phases", "approach", "00:00:00");
+            config.w_string("phases", "impact", "00:07:00");
+            keys.timeline.Load(config, weather, "blowout", 1200.f);
+        }
+        std::string text;
+        float clock = 10.f * 3600.f;
+        weather.SetClock(clock, 10.f);
+        w.env->Mix();
+        weather.PlayEffect("blowout");
+        for (int i = 0; i < 70; ++i, clock += 20.f)
+        {
+            weather.SetClock(clock, 10.f);
+            w.env->Mix();
+            const CEnvDescriptorMixer& e = weather.now;
+            print(text, "%s %.1f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f\n", weather.Name().c_str(), weather.EffectTimeLeft(), e.sky_color.y,
+                e.fog_color.y, e.fog_distance, e.rain_density, e.wetness, e.wind_velocity, e.bolt_period, e.sun_color.y);
+        }
+        CHECK(!weather.EffectPlays());
+        return text;
+    };
+    CHECK(run(false) == run(true));
+}
+
 // The sky's pictures: the next ones are announced shortly before their hour, and while new ones are on their way the sky
 // stands where it stood.
 TEST(env, sky_waits_for_its_pictures)
