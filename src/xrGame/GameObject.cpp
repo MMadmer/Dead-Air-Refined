@@ -40,7 +40,6 @@
 #include "Inventory.h"
 #include "HudItem.h"
 
-extern MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint);
 
 #ifdef DEBUG
 #include "debug_renderer.h"

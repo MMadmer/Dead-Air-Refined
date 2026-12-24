@@ -12,12 +12,9 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "moving_object.h"
 #include "moving_objects_impl.h"
-#include "magic_box3.h"
 #include "ai_obstacle.h"
 
 #include "ai_debug.h"
-
-extern MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint);
 
 struct priority
 {
