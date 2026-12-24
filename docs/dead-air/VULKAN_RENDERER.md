@@ -150,6 +150,11 @@ renderers are removed. The documents of its features are in `render-features/`.
   dispatch what changed since the last one. A texture list lets go of the slots of the list before it that it does not name;
   a view set by hand stays until its slot is set again. A texture whose view changes (streaming, a slice, a season) moves
   `CTexture::view_epoch`, by which a list bound again knows to look.
+- **Fixed states.** A blend, depth or rasterizer state is an object the device makes once for a description and keeps; its
+  key is the description packed into a few words (`state_words.h`). A pass brings its three objects, and what the renderer
+  changes over them for some draws (a cull mode, a stencil, a write mask, the depth bias of shadow casters) lasts until the
+  next pass (`CStateManager`, `EditedState.h`). A changed description becomes an object right before the draw; a context
+  remembers the objects of its last changes, so the same change made again takes no lock.
 - **Constants.** A constant buffer is no object of the device: `Context::WriteConstants` copies the values into the frame's
   memory and `SetConstants` binds ranges of it, any number of slots and stages in one command. The renderer keeps the
   values of a shader's buffer per context (`ConstantValues`; buffers of one name and layout are one, whatever shaders

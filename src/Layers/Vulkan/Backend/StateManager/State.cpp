@@ -1,7 +1,6 @@
 #include "stdafx.h"
 #include "State.h"
-
-#include "StateCache.h"
+#include "Layers/Vulkan/Backend/StateUtils.h"
 
 namespace xray::render
 {
@@ -22,11 +21,14 @@ CRenderState* CRenderState::Create(SimulatorStates& state_code)
 
     state_code.UpdateState(*pState);
 
-    // TODO: possibly lock on state managers access
-
-    pState->m_pRasterizerState   = RSManager.GetState(state_code);
-    pState->m_pDepthStencilState = DSSManager.GetState(state_code);
-    pState->m_pBlendState        = BSManager.GetState(state_code);
+    const auto described = [&state_code](auto desc) {
+        StateUtils::ResetDescription(desc);
+        state_code.UpdateDesc(desc);
+        return desc;
+    };
+    pState->m_pRasterizerState = StateUtils::MakeState(described(gvk::RasterizerDesc{}));
+    pState->m_pDepthStencilState = StateUtils::MakeState(described(gvk::DepthStencilDesc{}));
+    pState->m_pBlendState = StateUtils::MakeState(described(gvk::BlendDesc{}));
 
     //	Create samplers here
     for (const u32 first : {CTexture::rstPixel, CTexture::rstVertex, CTexture::rstGeometry, CTexture::rstHull,

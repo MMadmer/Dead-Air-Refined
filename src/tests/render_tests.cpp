@@ -4,8 +4,10 @@
 #include "Layers/Vulkan/Backend/ConstantCache.h"
 #include "Layers/Vulkan/Backend/ConstantNames.h"
 #include "Layers/Vulkan/Backend/SlotBindings.h"
+#include "Layers/Vulkan/Backend/StateManager/EditedState.h"
 #include "Layers/Vulkan/Core/descriptor_sets.h"
 #include "Layers/Vulkan/Core/memory_ranges.h"
+#include "Layers/Vulkan/Core/state_words.h"
 #include "Layers/Vulkan/Render/BoneSet.h"
 #include "Layers/Vulkan/Render/DrawRecord.h"
 #include "Layers/Vulkan/Render/LampSight.h"
@@ -779,6 +781,163 @@ TEST(render, a_stage_reads_what_its_slot_was_given_last)
         flush();
         CHECK(!memcmp(context, wanted, sizeof(context)), "round %u", round);
     }
+}
+
+TEST(render, two_descriptions_of_a_state_share_no_words)
+{
+    // Every field at the top of its range and next to it: no field reaches into another's bits.
+    std::vector<gvk::RasterizerDesc> raster(1, gvk::RasterizerDesc{gvk::FILL_SOLID, gvk::CULL_BACK});
+    const auto raster_with = [&](auto change) { raster.push_back(raster[0]); change(raster.back()); };
+    raster_with([](auto& d) { d.FillMode = gvk::FILL_WIREFRAME; });
+    raster_with([](auto& d) { d.CullMode = gvk::CULL_NONE; });
+    raster_with([](auto& d) { d.CullMode = gvk::CULL_FRONT; });
+    raster_with([](auto& d) { d.FrontCounterClockwise = TRUE; });
+    raster_with([](auto& d) { d.DepthClipEnable = TRUE; });
+    raster_with([](auto& d) { d.ScissorEnable = TRUE; });
+    raster_with([](auto& d) { d.MultisampleEnable = TRUE; });
+    raster_with([](auto& d) { d.AntialiasedLineEnable = TRUE; });
+    raster_with([](auto& d) { d.DepthBias = -1; });
+    raster_with([](auto& d) { d.DepthBiasClamp = 1.f; });
+    raster_with([](auto& d) { d.SlopeScaledDepthBias = 1.f; });
+
+    std::vector<gvk::DepthStencilDesc> depth(1);
+    const auto depth_with = [&](auto change) { depth.push_back(depth[0]); change(depth.back()); };
+    depth_with([](auto& d) { d.DepthEnable = TRUE; });
+    depth_with([](auto& d) { d.StencilEnable = TRUE; });
+    depth_with([](auto& d) { d.DepthWriteMask = gvk::DEPTH_WRITE_MASK_ALL; });
+    depth_with([](auto& d) { d.DepthFunc = gvk::COMPARISON_ALWAYS; });
+    depth_with([](auto& d) { d.DepthFunc = gvk::COMPARISON_NEVER; });
+    depth_with([](auto& d) { d.StencilReadMask = 0xff; });
+    depth_with([](auto& d) { d.StencilReadMask = 1; });
+    depth_with([](auto& d) { d.StencilWriteMask = 0xff; });
+    depth_with([](auto& d) { d.StencilWriteMask = 1; });
+    for (gvk::DepthStencilOpDesc gvk::DepthStencilDesc::*face :
+        {&gvk::DepthStencilDesc::FrontFace, &gvk::DepthStencilDesc::BackFace})
+    {
+        for (const gvk::StencilOp op : {gvk::STENCIL_OP_KEEP, gvk::STENCIL_OP_DECR})
+        {
+            depth_with([&](auto& d) { (d.*face).StencilFailOp = op; });
+            depth_with([&](auto& d) { (d.*face).StencilDepthFailOp = op; });
+            depth_with([&](auto& d) { (d.*face).StencilPassOp = op; });
+        }
+        depth_with([&](auto& d) { (d.*face).StencilFunc = gvk::COMPARISON_ALWAYS; });
+        depth_with([&](auto& d) { (d.*face).StencilFunc = gvk::COMPARISON_NEVER; });
+    }
+
+    std::vector<gvk::BlendDesc> blend(1);
+    const auto blend_with = [&](auto change) { blend.push_back(blend[0]); change(blend.back()); };
+    blend_with([](auto& d) { d.AlphaToCoverageEnable = TRUE; });
+    blend_with([](auto& d) { d.IndependentBlendEnable = TRUE; });
+    for (u32 i = 0; i < 8; ++i)
+    {
+        blend_with([i](auto& d) { d.RenderTarget[i].BlendEnable = TRUE; });
+        for (const gvk::Blend factor : {gvk::BLEND_ZERO, gvk::BLEND_INV_SRC1_ALPHA})
+        {
+            blend_with([&](auto& d) { d.RenderTarget[i].SrcBlend = factor; });
+            blend_with([&](auto& d) { d.RenderTarget[i].DestBlend = factor; });
+            blend_with([&](auto& d) { d.RenderTarget[i].SrcBlendAlpha = factor; });
+            blend_with([&](auto& d) { d.RenderTarget[i].DestBlendAlpha = factor; });
+        }
+        for (const gvk::BlendOp op : {gvk::BLEND_OP_ADD, gvk::BLEND_OP_MAX})
+        {
+            blend_with([&](auto& d) { d.RenderTarget[i].BlendOp = op; });
+            blend_with([&](auto& d) { d.RenderTarget[i].BlendOpAlpha = op; });
+        }
+        blend_with([i](auto& d) { d.RenderTarget[i].RenderTargetWriteMask = 1; });
+        blend_with([i](auto& d) { d.RenderTarget[i].RenderTargetWriteMask = gvk::COLOR_WRITE_ENABLE_ALL; });
+    }
+
+    const auto check = [](const auto& all, pcstr kind) {
+        for (size_t i = 0; i < all.size(); ++i)
+        {
+            for (size_t j = 0; j < all.size(); ++j)
+                CHECK((gvk::WordsOf(all[i]) == gvk::WordsOf(all[j])) == (i == j), "%s: %zu and %zu", kind, i, j);
+        }
+    };
+    check(raster, "rasterizer");
+    check(depth, "depth and stencil");
+    check(blend, "blend");
+}
+
+namespace
+{
+struct RasterObject
+{
+    gvk::RasterizerDesc made_of;
+    void GetDesc(gvk::RasterizerDesc* desc) const { *desc = made_of; }
+};
+
+// A device that keeps what it made and gives one object for one description.
+struct RasterDevice
+{
+    static inline std::vector<std::unique_ptr<RasterObject>> objects;
+    static inline u32 asked;
+
+    static void defaults(gvk::RasterizerDesc& desc) { desc = {gvk::FILL_SOLID, gvk::CULL_BACK}; }
+    static RasterObject* make(const gvk::RasterizerDesc& desc)
+    {
+        ++asked;
+        for (const auto& object : objects)
+        {
+            if (gvk::WordsOf(object->made_of) == gvk::WordsOf(desc))
+                return object.get();
+        }
+        return objects.emplace_back(std::make_unique<RasterObject>(RasterObject{desc})).get();
+    }
+};
+} // namespace
+
+TEST(render, a_state_changed_over_a_pass_lasts_until_the_next_pass)
+{
+    using namespace xray::render;
+    RasterDevice::objects.clear();
+    RasterDevice::asked = 0;
+
+    RasterObject* const one_sided = RasterDevice::make({gvk::FILL_SOLID, gvk::CULL_BACK});
+    RasterObject* const two_sided = RasterDevice::make({gvk::FILL_SOLID, gvk::CULL_NONE});
+
+    EditedState<RasterObject, gvk::RasterizerDesc, RasterDevice> state;
+    RasterObject* bound = nullptr;
+    CHECK(state.take(bound) && !bound, "nothing is set, and the context is told so");
+    CHECK(!state.take(bound), "it knows");
+
+    state.set(one_sided);
+    CHECK(state.take(bound) && bound == one_sided, "the pass's own");
+    state.set(one_sided);
+    CHECK(!state.take(bound), "the same pass");
+
+    state.put(state.desc().CullMode, gvk::CULL_NONE);
+    CHECK(state.take(bound) && bound == two_sided, "a change that makes another pass's state is that state");
+    CHECK(state.own_desc().CullMode == gvk::CULL_BACK, "the pass is what it was");
+
+    state.set(one_sided);
+    CHECK(state.take(bound) && bound == one_sided, "the pass set again drops the change");
+
+    state.put(state.desc().ScissorEnable, TRUE);
+    state.set(one_sided);
+    CHECK(!state.take(bound), "a change no draw saw");
+    CHECK(!state.desc().ScissorEnable, "leaves nothing behind");
+
+    state.put(state.desc().CullMode, gvk::CULL_NONE);
+    state.put(state.desc().CullMode, gvk::CULL_BACK);
+    CHECK(!state.take(bound) && bound == one_sided, "a change taken back");
+
+    const u32 asked = RasterDevice::asked;
+    for (u32 i = 0; i < 100; ++i)
+    {
+        state.set(i % 2 ? one_sided : two_sided);
+        state.put(state.desc().DepthBias, 100);
+        CHECK(state.take(bound) && bound->made_of.DepthBias == 100, "draw %u", i);
+        CHECK(bound->made_of.CullMode == (i % 2 ? gvk::CULL_BACK : gvk::CULL_NONE), "draw %u", i);
+    }
+    CHECK(RasterDevice::asked == asked + 2, "asked %u times for two states", RasterDevice::asked - asked);
+
+    state.touch();
+    CHECK(state.take(bound), "something bound with it is another");
+
+    state.forget();
+    CHECK(state.take(bound) && !bound, "the context was cleared by another hand");
+    CHECK(state.desc().CullMode == gvk::CULL_BACK && !state.desc().DepthBias, "from the defaults on");
 }
 
 TEST(render, a_lamps_place_on_the_screen_holds_all_it_lights)

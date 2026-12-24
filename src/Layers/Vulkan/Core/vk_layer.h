@@ -1064,7 +1064,6 @@ public:
     bool depthTest = false, depthWrite = false, stencilTest = false;
     VkCompareOp depthCompare = VK_COMPARE_OP_LESS;
     VkStencilOpState front{}, back{};
-    u64 hash = 0;
     explicit DepthStencilState(Device* device) : DeviceChild(device) {}
 };
 

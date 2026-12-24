@@ -549,7 +549,6 @@ ICF void CBackend::set_CullMode(u32 _mode)
 {
     draws.flush();
     StateManager.SetCullMode(_mode);
-    cull_mode = _mode;
 }
 
 ICF void CBackend::set_WindingFlip(bool flip)

@@ -40,7 +40,6 @@ private:
 
     struct StateRecord
     {
-        u32 m_crc;
         IDeviceState* m_pState;
         StateDecs m_desc;
         IDeviceState* m_pSceneState; // the scene variant (SetSceneMipBias), null without one
@@ -49,7 +48,6 @@ private:
 private:
     void CreateState(StateDecs desc, IDeviceState** ppIState);
     void CreateSceneState(StateRecord& rec);
-    SHandle FindState(const StateDecs& desc, u32 StateCRC);
 
     //	Private data
 private:

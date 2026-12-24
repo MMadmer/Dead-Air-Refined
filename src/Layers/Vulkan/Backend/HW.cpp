@@ -334,12 +334,7 @@ void CHW::DestroyDevice()
     }
 
     if (ThisInstanceIsGlobal()) // only if we are global HW
-    {
-        RSManager.ClearStateArray();
-        DSSManager.ClearStateArray();
-        BSManager.ClearStateArray();
         SSManager.ClearStateArray();
-    }
     _SHOW_REF("refCount:m_pSwapChain", m_pSwapChain);
     _RELEASE(m_pSwapChain);
 

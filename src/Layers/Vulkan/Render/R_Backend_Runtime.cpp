@@ -61,20 +61,6 @@ void CBackend::Invalidate()
 
     T = nullptr;
 
-    stencil_enable = u32(-1);
-    stencil_func = u32(-1);
-    stencil_ref = u32(-1);
-    stencil_mask = u32(-1);
-    stencil_writemask = u32(-1);
-    stencil_fail = u32(-1);
-    stencil_pass = u32(-1);
-    stencil_zfail = u32(-1);
-    cull_mode = u32(-1);
-    fill_mode = u32(-1);
-    z_enable = u32(-1);
-    z_func = u32(-1);
-    colorwrite_mask = u32(-1);
-
     // Where the transforms go is the table's.
     xforms.unmap();
     draws.unmap();
@@ -284,8 +270,7 @@ void CBackend::OnDeviceDestroy()
     // Debug Draw
     DestroyDebugDraw();
 
-    //  Destroy state managers
-    StateManager.Reset();
+    StateManager.OnDeviceDestroy();
 
     pAnnotation = nullptr;
 }

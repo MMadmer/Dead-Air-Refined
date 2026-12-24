@@ -1,130 +1,74 @@
 #include "stdafx.h"
 #include "StateManager.h"
-#include "Layers/Vulkan/Backend/StateUtils.h"
-#include "StateCache.h"
 
 namespace xray::render
 {
-//  TODO: Implement alpha reference control
-
-CStateManager::CStateManager(CBackend& cmd_list_in)
-    : cmd_list(cmd_list_in)
-{
-    //  If CStateManager would ever own any object
-    //  implement correct state manager
-    Reset();
-}
-
-CStateManager::~CStateManager()
-{
-    //  Don't own any object so no release is needed
-}
-
-//  Set all states to default
 void CStateManager::Reset()
 {
     UnmapConstants();
 
-    m_pRState = nullptr;
-    m_pDepthStencilState = nullptr;
-    m_pBlendState = nullptr;
+    m_raster.forget();
+    m_depth.forget();
+    m_blend.forget();
 
     m_uiStencilRef = 0;
     m_uiAlphaRef = 0;
 
-    m_bRSNeedApply = true;
-    m_bDSSNeedApply = true;
-    m_bBSNeedApply = true;
-
-    m_bRSChanged = false;
-    m_bDSSChanged = false;
-    m_bBSChanged = false;
-
-    m_bRDInvalid = false;
-    m_bDSDInvalid = false;
-    m_bBDInvalid = false;
-
-    StateUtils::ResetDescription(m_RDesc);
-    StateUtils::ResetDescription(m_DSDesc);
-    StateUtils::ResetDescription(m_BDesc);
-
     m_bOverrideScissoring = false;
-    m_bOverrideScissoringValue = FALSE;
     m_bOverrideDepthBias = false;
-    m_iDepthBias = 0;
-    m_fSlopeDepthBias = 0.f;
-    m_fDepthBiasClamp = 0.f;
     m_bOverrideFrontCCW = false;
-    m_uiSampleMask = 0xffffffff;
 }
 
-void CStateManager::UnmapConstants() { m_cAlphaRef = nullptr; }
-void CStateManager::SetRasterizerState(gvk::RasterizerState* pRState)
+void CStateManager::OnDeviceDestroy()
 {
-    const bool discardPendingChanges = m_bRSChanged;
-    m_bRSChanged = false;
-    m_bRDInvalid |= discardPendingChanges;
+    Reset();
+    m_raster.lose();
+    m_depth.lose();
+    m_blend.lose();
+}
 
-    if (pRState != m_pRState)
+void CStateManager::Apply()
+{
+    gvk::Context* context = HW.get_context(cmd_list.context_id);
+
+    if (gvk::RasterizerState* raster; m_raster.take(raster))
+        context->RSSetState(raster);
+    if (gvk::DepthStencilState* depth; m_depth.take(depth))
+        context->OMSetDepthStencilState(depth, m_uiStencilRef);
+    if (gvk::BlendState* blend; m_blend.take(blend))
     {
-        m_pRState = pRState;
-        m_bRSNeedApply = true;
-        m_bRDInvalid = true;
+        static constexpr float kBlendFactor[4]{};
+        context->OMSetBlendState(blend, kBlendFactor, 0xffffffff);
     }
+}
+
+void CStateManager::SetRasterizerState(gvk::RasterizerState* state)
+{
+    m_raster.set(state);
 
     if (m_bOverrideScissoring)
         EnableScissoring(m_bOverrideScissoringValue);
     if (m_bOverrideDepthBias)
-        ApplyDepthBias();
+        PutDepthBias(m_iDepthBias, m_fSlopeDepthBias, m_fDepthBiasClamp);
     if (m_bOverrideFrontCCW)
-        ApplyFrontFace();
+        m_raster.put(m_raster.desc().FrontCounterClockwise, TRUE);
 }
 
-void CStateManager::SetDepthStencilState(gvk::DepthStencilState* pDSState)
+void CStateManager::SetStencilRef(u32 ref)
 {
-    const bool discardPendingChanges = m_bDSSChanged;
-    m_bDSSChanged = false;
-    m_bDSDInvalid |= discardPendingChanges;
-
-    if (pDSState != m_pDepthStencilState)
-    {
-        m_pDepthStencilState = pDSState;
-        m_bDSSNeedApply = true;
-        m_bDSDInvalid = true;
-    }
+    if (m_uiStencilRef == ref)
+        return;
+    m_uiStencilRef = ref;
+    m_depth.touch();
 }
 
-void CStateManager::SetBlendState(gvk::BlendState* pBlendState)
+void CStateManager::SetAlphaRef(u32 ref)
 {
-    const bool discardPendingChanges = m_bBSChanged;
-    m_bBSChanged = false;
-    m_bBDInvalid |= discardPendingChanges;
-
-    if (pBlendState != m_pBlendState)
-    {
-        m_pBlendState = pBlendState;
-        m_bBSNeedApply = true;
-        m_bBDInvalid = true;
-    }
-}
-
-void CStateManager::SetStencilRef(u32 uiStencilRef)
-{
-    if (m_uiStencilRef != uiStencilRef)
-    {
-        m_uiStencilRef = uiStencilRef;
-        m_bDSSNeedApply = true;
-    }
-}
-
-void CStateManager::SetAlphaRef(u32 uiAlphaRef)
-{
-    if (m_uiAlphaRef != uiAlphaRef)
-    {
-        m_uiAlphaRef = uiAlphaRef;
-        if (m_cAlphaRef)
-            cmd_list.set_c(m_cAlphaRef, (float)m_uiAlphaRef / 255.0f);
-    }
+    if (m_uiAlphaRef == ref)
+        return;
+    m_uiAlphaRef = ref;
+    if (m_cAlphaRef)
+        cmd_list.set_c(m_cAlphaRef, (float)m_uiAlphaRef / 255.0f);
 }
 
 void CStateManager::BindAlphaRef(R_constant* C)
@@ -134,293 +78,92 @@ void CStateManager::BindAlphaRef(R_constant* C)
         cmd_list.set_c(m_cAlphaRef, (float)m_uiAlphaRef / 255.0f);
 }
 
-void CStateManager::ValidateRDesc()
-{
-    if (m_bRDInvalid)
-    {
-        if (m_pRState)
-            m_pRState->GetDesc(&m_RDesc);
-        else
-            StateUtils::ResetDescription(m_RDesc);
-
-        m_bRDInvalid = false;
-    }
-}
-
-void CStateManager::ValidateDSDesc()
-{
-    if (m_bDSDInvalid)
-    {
-        if (m_pDepthStencilState)
-            m_pDepthStencilState->GetDesc(&m_DSDesc);
-        else
-            StateUtils::ResetDescription(m_DSDesc);
-
-        m_bDSDInvalid = false;
-    }
-}
-
-void CStateManager::ValidateBDesc()
-{
-    if (m_bBDInvalid)
-    {
-        if (m_pBlendState)
-            m_pBlendState->GetDesc(&m_BDesc);
-        else
-            StateUtils::ResetDescription(m_BDesc);
-
-        m_bBDInvalid = false;
-    }
-}
-
-//  Sends states to the layer, creates new state objects if necessary
-void CStateManager::Apply()
-{
-    if (!(m_bRSNeedApply || m_bRSChanged || m_bDSSNeedApply || m_bDSSChanged || m_bBSNeedApply || m_bBSChanged))
-        return;
-
-    auto* d3d_context = HW.get_context(cmd_list.context_id);
-
-    //  Apply rasterizer state
-    if (m_bRSNeedApply || m_bRSChanged)
-    {
-        if (m_bRSChanged)
-        {
-            m_pRState = RSManager.GetState(m_RDesc);
-            m_bRSChanged = false;
-        }
-
-        d3d_context->RSSetState(m_pRState);
-        m_bRSNeedApply = false;
-    }
-
-    //  Apply depth stencil state
-    if (m_bDSSNeedApply || m_bDSSChanged)
-    {
-        if (m_bDSSChanged)
-        {
-            m_pDepthStencilState = DSSManager.GetState(m_DSDesc);
-            m_bDSSChanged = false;
-        }
-
-        d3d_context->OMSetDepthStencilState(m_pDepthStencilState, m_uiStencilRef);
-        m_bDSSNeedApply = false;
-    }
-
-    //  Apply blend state
-    if (m_bBSNeedApply || m_bBSChanged)
-    {
-        if (m_bBSChanged)
-        {
-            m_pBlendState = BSManager.GetState(m_BDesc);
-            m_bBSChanged = false;
-        }
-
-        static const float BlendFactor[4] = {0.000f, 0.000f, 0.000f, 0.000f};
-
-        d3d_context->OMSetBlendState(m_pBlendState, BlendFactor, m_uiSampleMask);
-        m_bBSNeedApply = false;
-    }
-}
-
 void CStateManager::SetStencil(u32 Enable, u32 Func, u32 Ref, u32 Mask, u32 WriteMask, u32 Fail, u32 Pass, u32 ZFail)
 {
-    ValidateDSDesc();
-
-    BOOL BEnable = (BOOL)Enable;
-    if (m_DSDesc.StencilEnable != BEnable)
-    {
-        m_bDSSChanged = true;
-        m_DSDesc.StencilEnable = BEnable;
-    }
-
-    if (!m_DSDesc.StencilEnable)
+    gvk::DepthStencilDesc& desc = m_depth.desc();
+    m_depth.put(desc.StencilEnable, Enable ? TRUE : FALSE);
+    if (!Enable)
         return;
 
-    gvk::ComparisonFunc SFunc = StateUtils::ConvertCmpFunction(gvk::CmpFunc(Func));
-
-    if ((m_DSDesc.FrontFace.StencilFunc != SFunc) || (m_DSDesc.BackFace.StencilFunc != SFunc))
-    {
-        m_bDSSChanged = true;
-        m_DSDesc.FrontFace.StencilFunc = SFunc;
-        m_DSDesc.BackFace.StencilFunc = SFunc;
-    }
-
     SetStencilRef(Ref);
+    m_depth.put(desc.StencilReadMask, (u8)Mask);
+    m_depth.put(desc.StencilWriteMask, (u8)WriteMask);
 
-    u8 SMask = (u8)Mask;
-    if (m_DSDesc.StencilReadMask != SMask)
+    const gvk::ComparisonFunc func = StateUtils::ConvertCmpFunction(gvk::CmpFunc(Func));
+    const gvk::StencilOp fail = StateUtils::ConvertStencilOp(gvk::LegacyStencilOp(Fail));
+    const gvk::StencilOp pass = StateUtils::ConvertStencilOp(gvk::LegacyStencilOp(Pass));
+    const gvk::StencilOp zfail = StateUtils::ConvertStencilOp(gvk::LegacyStencilOp(ZFail));
+    for (gvk::DepthStencilOpDesc* face : {&desc.FrontFace, &desc.BackFace})
     {
-        m_bDSSChanged = true;
-        m_DSDesc.StencilReadMask = SMask;
-    }
-
-    // if (stencil_writemask    != _writemask)  { stencil_writemask=_writemask; CHK_DX(HW.pDevice->SetRenderState   (
-    // gvk::RS_STENCILWRITEMASK,  _writemask          )); }
-    SMask = (u8)WriteMask;
-    if (m_DSDesc.StencilWriteMask != SMask)
-    {
-        m_bDSSChanged = true;
-        m_DSDesc.StencilWriteMask = SMask;
-    }
-
-    gvk::StencilOp SOp = StateUtils::ConvertStencilOp(gvk::LegacyStencilOp(Fail));
-    if ((m_DSDesc.FrontFace.StencilFailOp != SOp) || (m_DSDesc.BackFace.StencilFailOp != SOp))
-    {
-        m_bDSSChanged = true;
-        m_DSDesc.FrontFace.StencilFailOp = SOp;
-        m_DSDesc.BackFace.StencilFailOp = SOp;
-    }
-
-    SOp = StateUtils::ConvertStencilOp(gvk::LegacyStencilOp(Pass));
-    if ((m_DSDesc.FrontFace.StencilPassOp != SOp) || (m_DSDesc.BackFace.StencilPassOp != SOp))
-    {
-        m_bDSSChanged = true;
-        m_DSDesc.FrontFace.StencilPassOp = SOp;
-        m_DSDesc.BackFace.StencilPassOp = SOp;
-    }
-
-    SOp = StateUtils::ConvertStencilOp(gvk::LegacyStencilOp(ZFail));
-    if ((m_DSDesc.FrontFace.StencilDepthFailOp != SOp) || (m_DSDesc.BackFace.StencilDepthFailOp != SOp))
-    {
-        m_bDSSChanged = true;
-        m_DSDesc.FrontFace.StencilDepthFailOp = SOp;
-        m_DSDesc.BackFace.StencilDepthFailOp = SOp;
+        m_depth.put(face->StencilFunc, func);
+        m_depth.put(face->StencilFailOp, fail);
+        m_depth.put(face->StencilPassOp, pass);
+        m_depth.put(face->StencilDepthFailOp, zfail);
     }
 }
 
 void CStateManager::SetDepthFunc(u32 Func)
 {
-    ValidateDSDesc();
-
-    gvk::ComparisonFunc DFunc = StateUtils::ConvertCmpFunction(gvk::CmpFunc(Func));
-    if (m_DSDesc.DepthFunc != DFunc)
-    {
-        m_bDSSChanged = true;
-        m_DSDesc.DepthFunc = DFunc;
-    }
+    m_depth.put(m_depth.desc().DepthFunc, StateUtils::ConvertCmpFunction(gvk::CmpFunc(Func)));
 }
 
 void CStateManager::SetDepthEnable(u32 Enable)
 {
-    ValidateDSDesc();
-
-    BOOL BEnable = (BOOL)Enable;
-    if (m_DSDesc.DepthEnable != BEnable)
-    {
-        m_bDSSChanged = true;
-        m_DSDesc.DepthEnable = BEnable;
-    }
+    m_depth.put(m_depth.desc().DepthEnable, Enable ? TRUE : FALSE);
 }
 
 void CStateManager::SetColorWriteEnable(u32 WriteMask)
 {
-    ValidateBDesc();
-
-    u8 WMask = (u8)WriteMask;
-
-    for (int i = 0; i < 4; ++i)
-    {
-        if (m_BDesc.RenderTarget[i].RenderTargetWriteMask != WMask)
-        {
-            m_BDesc.RenderTarget[i].RenderTargetWriteMask = WMask;
-            m_bBSChanged = true;
-        }
-    }
+    for (u32 i = 0; i < 4; ++i)
+        m_blend.put(m_blend.desc().RenderTarget[i].RenderTargetWriteMask, (u8)WriteMask);
 }
 
 void CStateManager::SetColorWriteEnable(u32 RenderTarget, u32 WriteMask)
 {
-    ValidateBDesc();
-    const u8 WMask = (u8)WriteMask;
+    gvk::BlendDesc& desc = m_blend.desc();
     // Without independent blending every target takes target 0's settings, its mask included: the others copy its
     // blend first.
-    if (!m_BDesc.IndependentBlendEnable)
+    if (!desc.IndependentBlendEnable)
     {
         for (u32 i = 1; i < 8; ++i)
         {
-            const u8 mask = m_BDesc.RenderTarget[i].RenderTargetWriteMask;
-            m_BDesc.RenderTarget[i] = m_BDesc.RenderTarget[0];
-            m_BDesc.RenderTarget[i].RenderTargetWriteMask = mask;
+            const u8 mask = desc.RenderTarget[i].RenderTargetWriteMask;
+            desc.RenderTarget[i] = desc.RenderTarget[0];
+            desc.RenderTarget[i].RenderTargetWriteMask = mask;
         }
-        m_BDesc.IndependentBlendEnable = TRUE;
-        m_bBSChanged = true;
+        m_blend.put(desc.IndependentBlendEnable, TRUE);
     }
-    if (m_BDesc.RenderTarget[RenderTarget].RenderTargetWriteMask != WMask)
-    {
-        m_BDesc.RenderTarget[RenderTarget].RenderTargetWriteMask = WMask;
-        m_bBSChanged = true;
-    }
-}
-
-void CStateManager::SetSampleMask(u32 SampleMask)
-{
-    if (m_uiSampleMask != SampleMask)
-    {
-        m_uiSampleMask = SampleMask;
-        m_bBSNeedApply = true;
-    }
+    m_blend.put(desc.RenderTarget[RenderTarget].RenderTargetWriteMask, (u8)WriteMask);
 }
 
 void CStateManager::SetCullMode(u32 Mode)
 {
-    ValidateRDesc();
-
-    gvk::CullMode CMode = StateUtils::ConvertCullMode((gvk::LegacyCull)Mode);
-    if (m_RDesc.CullMode != CMode)
-    {
-        m_bRSChanged = true;
-        m_RDesc.CullMode = CMode;
-    }
+    m_raster.put(m_raster.desc().CullMode, StateUtils::ConvertCullMode((gvk::LegacyCull)Mode));
 }
 
 void CStateManager::SetFillMode(u32 Mode)
 {
-    ValidateRDesc();
-
-    gvk::FillMode CMode = StateUtils::ConvertFillMode((gvk::LegacyFillMode)Mode);
-    if (m_RDesc.FillMode != CMode)
-    {
-        m_bRSChanged = true;
-        m_RDesc.FillMode = CMode;
-    }
-}
-
-void CStateManager::SetMultisample(u32 Enable)
-{
-    ValidateRDesc();
-
-    if (m_RDesc.MultisampleEnable != BOOL(Enable))
-    {
-        m_bRSChanged = true;
-        m_RDesc.MultisampleEnable = BOOL(Enable);
-    }
+    m_raster.put(m_raster.desc().FillMode, StateUtils::ConvertFillMode((gvk::LegacyFillMode)Mode));
 }
 
 void CStateManager::EnableScissoring(BOOL bEnable)
 {
-    ValidateRDesc();
-
-    if (m_RDesc.ScissorEnable != bEnable)
-    {
-        m_bRSChanged = true;
-        m_RDesc.ScissorEnable = bEnable;
-    }
+    m_raster.put(m_raster.desc().ScissorEnable, bEnable);
 }
 
-void CStateManager::ApplyDepthBias()
+void CStateManager::OverrideScissoring(bool bOverride, BOOL bValue)
 {
-    ValidateRDesc();
-    const INT bias = m_bOverrideDepthBias ? m_iDepthBias : 0;
-    const float slope = m_bOverrideDepthBias ? m_fSlopeDepthBias : 0.f;
-    const float clamp = m_bOverrideDepthBias ? m_fDepthBiasClamp : 0.f;
-    if (m_RDesc.DepthBias != bias || m_RDesc.SlopeScaledDepthBias != slope || m_RDesc.DepthBiasClamp != clamp)
-    {
-        m_bRSChanged = true;
-        m_RDesc.DepthBias = bias;
-        m_RDesc.SlopeScaledDepthBias = slope;
-        m_RDesc.DepthBiasClamp = clamp;
-    }
+    m_bOverrideScissoring = bOverride;
+    m_bOverrideScissoringValue = bValue;
+    EnableScissoring(bOverride ? bValue : m_raster.own_desc().ScissorEnable);
+}
+
+void CStateManager::PutDepthBias(INT bias, float slope, float clamp)
+{
+    gvk::RasterizerDesc& desc = m_raster.desc();
+    m_raster.put(desc.DepthBias, bias);
+    m_raster.put(desc.SlopeScaledDepthBias, slope);
+    m_raster.put(desc.DepthBiasClamp, clamp);
 }
 
 void CStateManager::OverrideDepthBias(bool bOverride, INT bias, float slope, float clamp)
@@ -429,19 +172,12 @@ void CStateManager::OverrideDepthBias(bool bOverride, INT bias, float slope, flo
     m_iDepthBias = bias;
     m_fSlopeDepthBias = slope;
     m_fDepthBiasClamp = clamp;
-    ApplyDepthBias();
-}
-
-// Every rasterizer state the engine makes has a clockwise front (StateUtils::ResetDescription), so off restores
-// the state's own winding.
-void CStateManager::ApplyFrontFace()
-{
-    ValidateRDesc();
-    const BOOL ccw = m_bOverrideFrontCCW ? TRUE : FALSE;
-    if (m_RDesc.FrontCounterClockwise != ccw)
+    if (bOverride)
+        PutDepthBias(bias, slope, clamp);
+    else
     {
-        m_bRSChanged = true;
-        m_RDesc.FrontCounterClockwise = ccw;
+        const gvk::RasterizerDesc own = m_raster.own_desc();
+        PutDepthBias(own.DepthBias, own.SlopeScaledDepthBias, own.DepthBiasClamp);
     }
 }
 
@@ -450,29 +186,6 @@ void CStateManager::OverrideFrontCCW(bool bOverride)
     if (m_bOverrideFrontCCW == bOverride)
         return;
     m_bOverrideFrontCCW = bOverride;
-    ApplyFrontFace();
-}
-
-void CStateManager::OverrideScissoring(bool bOverride, BOOL bValue)
-{
-    m_bOverrideScissoring = bOverride;
-    m_bOverrideScissoringValue = bValue;
-
-    if (m_bOverrideScissoring)
-        EnableScissoring(m_bOverrideScissoringValue);
-    else
-    {
-        if (m_bRSChanged)
-        {
-            gvk::RasterizerDesc tmpDesc;
-
-            if (m_pRState)
-                m_pRState->GetDesc(&tmpDesc);
-            else
-                StateUtils::ResetDescription(tmpDesc);
-
-            m_RDesc.ScissorEnable = tmpDesc.ScissorEnable;
-        }
-    }
+    m_raster.put(m_raster.desc().FrontCounterClockwise, bOverride ? TRUE : m_raster.own_desc().FrontCounterClockwise);
 }
 } // namespace xray::render

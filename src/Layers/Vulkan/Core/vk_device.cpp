@@ -5,6 +5,7 @@
 // object caches, shaders, input layout validation, capabilities and the creation part of vk_api.h.
 #include <intrin.h>
 #include "vk_layer.h"
+#include "state_words.h"
 
 #include <algorithm>
 #include <array>
@@ -142,61 +143,12 @@ bool SemanticEquals(const char* a, const char* b, u32 bLength)
 }
 
 // ---- state object keys and conversions --------------------------------------------------------
-// Keys field by field: the descs have padding, and GetDesc must return exactly what the engine passed.
 
 constexpr u64 kSeedBlend = 0x9e3779b97f4a7c15ull;
 constexpr u64 kSeedDepth = 0xc2b2ae3d27d4eb4full;
 constexpr u64 kSeedRaster = 0x165667b19e3779f9ull;
 constexpr u64 kSeedSampler = 0x27d4eb2f165667c5ull;
 constexpr u64 kSeedInputLayout = 0x85ebca77c2b2ae63ull;
-
-u32 Bits(float value)
-{
-    return std::bit_cast<u32>(value);
-}
-
-std::array<u32, 2 + 8 * 8> KeyOf(const gvk::BlendDesc& d)
-{
-    std::array<u32, 2 + 8 * 8> k{};
-    k[0] = d.AlphaToCoverageEnable;
-    k[1] = d.IndependentBlendEnable;
-    for (u32 i = 0; i < 8; ++i)
-    {
-        const gvk::RenderTargetBlendDesc& r = d.RenderTarget[i];
-        u32* p = &k[2 + i * 8];
-        p[0] = r.BlendEnable;
-        p[1] = r.SrcBlend;
-        p[2] = r.DestBlend;
-        p[3] = r.BlendOp;
-        p[4] = r.SrcBlendAlpha;
-        p[5] = r.DestBlendAlpha;
-        p[6] = r.BlendOpAlpha;
-        p[7] = r.RenderTargetWriteMask;
-    }
-    return k;
-}
-
-std::array<u32, 14> KeyOf(const gvk::DepthStencilDesc& d)
-{
-    return {u32(d.DepthEnable), u32(d.DepthWriteMask), u32(d.DepthFunc), u32(d.StencilEnable), d.StencilReadMask,
-        d.StencilWriteMask, u32(d.FrontFace.StencilFailOp), u32(d.FrontFace.StencilDepthFailOp),
-        u32(d.FrontFace.StencilPassOp), u32(d.FrontFace.StencilFunc), u32(d.BackFace.StencilFailOp),
-        u32(d.BackFace.StencilDepthFailOp), u32(d.BackFace.StencilPassOp), u32(d.BackFace.StencilFunc)};
-}
-
-std::array<u32, 10> KeyOf(const gvk::RasterizerDesc& d)
-{
-    return {u32(d.FillMode), u32(d.CullMode), u32(d.FrontCounterClockwise), u32(d.DepthBias), Bits(d.DepthBiasClamp),
-        Bits(d.SlopeScaledDepthBias), u32(d.DepthClipEnable), u32(d.ScissorEnable), u32(d.MultisampleEnable),
-        u32(d.AntialiasedLineEnable)};
-}
-
-std::array<u32, 13> KeyOf(const gvk::SamplerDesc& d)
-{
-    return {u32(d.Filter), u32(d.AddressU), u32(d.AddressV), u32(d.AddressW), Bits(d.MipLODBias), d.MaxAnisotropy,
-        u32(d.ComparisonFunc), Bits(d.BorderColor[0]), Bits(d.BorderColor[1]), Bits(d.BorderColor[2]),
-        Bits(d.BorderColor[3]), Bits(d.MinLOD), Bits(d.MaxLOD)};
-}
 
 VkBlendFactor BlendFactor(gvk::Blend blend, bool alpha)
 {
@@ -1045,7 +997,7 @@ HRESULT Device::CreateBlendState(const gvk::BlendDesc* desc, gvk::BlendState** s
         *state = nullptr;
     if (!desc)
         return E_INVALIDARG;
-    return CachedState(stateLock, blendStates, KeyOf(*desc), kSeedBlend,
+    return CachedState(stateLock, blendStates, WordsOf(*desc), kSeedBlend,
         [&](BlendState*& out) -> HRESULT {
             BlendState* object = new BlendState(this);
             object->desc11 = *desc;
@@ -1083,7 +1035,7 @@ HRESULT Device::CreateDepthStencilState(const gvk::DepthStencilDesc* desc, gvk::
         *state = nullptr;
     if (!desc)
         return E_INVALIDARG;
-    return CachedState(stateLock, depthStates, KeyOf(*desc), kSeedDepth,
+    return CachedState(stateLock, depthStates, WordsOf(*desc), kSeedDepth,
         [&](DepthStencilState*& out) -> HRESULT {
             DepthStencilState* object = new DepthStencilState(this);
             object->desc11 = *desc;
@@ -1102,8 +1054,6 @@ HRESULT Device::CreateDepthStencilState(const gvk::DepthStencilDesc* desc, gvk::
             };
             face(desc->FrontFace, object->front);
             face(desc->BackFace, object->back);
-            const auto key = KeyOf(*desc);
-            object->hash = Hash64(key.data(), key.size() * sizeof(u32), kSeedDepth);
             out = object;
             return S_OK;
         },
@@ -1116,7 +1066,7 @@ HRESULT Device::CreateRasterizerState(const gvk::RasterizerDesc* desc, gvk::Rast
         *state = nullptr;
     if (!desc)
         return E_INVALIDARG;
-    return CachedState(stateLock, rasterStates, KeyOf(*desc), kSeedRaster,
+    return CachedState(stateLock, rasterStates, WordsOf(*desc), kSeedRaster,
         [&](RasterizerState*& out) -> HRESULT {
             RasterizerState* object = new RasterizerState(this);
             object->desc11 = *desc;
@@ -1143,7 +1093,7 @@ HRESULT Device::CreateSamplerState(const gvk::SamplerDesc* desc, gvk::SamplerSta
         *state = nullptr;
     if (!desc || desc->MaxAnisotropy > u32(gvk::REQ_MAXANISOTROPY))
         return E_INVALIDARG;
-    return CachedState(stateLock, samplerStates, KeyOf(*desc), kSeedSampler,
+    return CachedState(stateLock, samplerStates, WordsOf(*desc), kSeedSampler,
         [&](SamplerState*& out) -> HRESULT {
             const u32 filter = u32(desc->Filter);
             const bool anisotropic = (filter & 0x40) != 0;

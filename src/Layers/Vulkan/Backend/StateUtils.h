@@ -18,20 +18,12 @@ void ResetDescription(gvk::DepthStencilDesc& desc);
 void ResetDescription(gvk::BlendDesc& desc);
 void ResetDescription(gvk::SamplerDesc& desc);
 
-//	State comparison (memcmp doesn't work due to padding bytes in structure)
-bool operator==(const gvk::RasterizerDesc& desc1, const gvk::RasterizerDesc& desc2);
-bool operator==(const gvk::DepthStencilDesc& desc1, const gvk::DepthStencilDesc& desc2);
-bool operator==(const gvk::BlendDesc& desc1, const gvk::BlendDesc& desc2);
-bool operator==(const gvk::SamplerDesc& desc1, const gvk::SamplerDesc& desc2);
-
-//	Calculate hash values
-u32 GetHash(const gvk::RasterizerDesc& desc);
-u32 GetHash(const gvk::DepthStencilDesc& desc);
-u32 GetHash(const gvk::BlendDesc& desc);
-u32 GetHash(const gvk::SamplerDesc& desc);
+// The device's object for a description. The device keeps what it made until it goes, so the pointer is not counted.
+gvk::RasterizerState* MakeState(gvk::RasterizerDesc desc);
+gvk::DepthStencilState* MakeState(gvk::DepthStencilDesc desc);
+gvk::BlendState* MakeState(gvk::BlendDesc desc);
 
 //	Modify state to meet the automatic modifications of the pipeline
-void ValidateState(gvk::RasterizerDesc& desc);
 void ValidateState(gvk::DepthStencilDesc& desc);
 void ValidateState(gvk::BlendDesc& desc);
 void ValidateState(gvk::SamplerDesc& desc);

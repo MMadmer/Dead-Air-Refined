@@ -16,7 +16,6 @@
 #include "Layers/Vulkan/Backend/StateManager/StateManager.h"
 #include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 #include "Layers/Vulkan/Backend/SlotBindings.h"
-#include "Layers/Vulkan/Backend/StateManager/StateCache.h"
 
 #include "FVF.h"
 
@@ -103,19 +102,6 @@ private:
     LPCSTR cs_name;
 #endif // DEBUG
 
-    u32 stencil_enable;
-    u32 stencil_func;
-    u32 stencil_ref;
-    u32 stencil_mask;
-    u32 stencil_writemask;
-    u32 stencil_fail;
-    u32 stencil_pass;
-    u32 stencil_zfail;
-    u32 colorwrite_mask;
-    u32 fill_mode;
-    u32 cull_mode;
-    u32 z_enable;
-    u32 z_func;
     RenderViewport viewport_cache{};
     bool viewport_valid{};
     Irect scissor_cache{};
@@ -296,7 +282,6 @@ public:
             gvk::COLORWRITEENABLE_ALPHA);
     IC void set_ColorWriteEnable(u32 _rt, u32 _mask);
     IC void set_CullMode(u32 _mode);
-    u32 get_CullMode() { return cull_mode; }
     // The other winding faces front from here on, every pass's own cull mode kept: a world matrix with a negative
     // determinant turns its triangles over.
     IC void set_WindingFlip(bool flip);

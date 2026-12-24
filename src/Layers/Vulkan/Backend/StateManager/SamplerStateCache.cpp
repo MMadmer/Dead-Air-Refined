@@ -1,11 +1,10 @@
 #include "stdafx.h"
 #include "SamplerStateCache.h"
 #include "Layers/Vulkan/Backend/StateUtils.h"
+#include "Layers/Vulkan/Core/state_words.h"
 
 namespace xray::render
 {
-using StateUtils::operator==;
-
 CSamplerStateCache SSManager;
 
 CSamplerStateCache::CSamplerStateCache() : m_uiMaxAnisotropy(1), m_uiMipLODBias(0.0f)
@@ -19,8 +18,6 @@ CSamplerStateCache::CSamplerStateCache() : m_uiMaxAnisotropy(1), m_uiMipLODBias(
 CSamplerStateCache::~CSamplerStateCache() { ClearStateArray(); }
 CSamplerStateCache::SHandle CSamplerStateCache::GetState(gvk::SamplerDesc& desc)
 {
-    SHandle hResult;
-
     //	MaxAnisitropy is reset by ValidateState if not aplicable
     //	to the filter mode used.
     desc.MaxAnisotropy = m_uiMaxAnisotropy;
@@ -29,22 +26,19 @@ CSamplerStateCache::SHandle CSamplerStateCache::GetState(gvk::SamplerDesc& desc)
 
     StateUtils::ValidateState(desc);
 
-    u32 crc = StateUtils::GetHash(desc);
-
-    hResult = FindState(desc, crc);
-
-    if (hResult == hInvalidHandle)
+    const auto words = gvk::WordsOf(desc);
+    for (u32 i = 0; i < m_StateArray.size(); ++i)
     {
-        StateRecord rec{};
-        rec.m_crc = crc;
-        rec.m_desc = desc;
-        CreateState(desc, &rec.m_pState);
-        CreateSceneState(rec);
-        hResult = m_StateArray.size();
-        m_StateArray.push_back(rec);
+        if (gvk::WordsOf(m_StateArray[i].m_desc) == words)
+            return i;
     }
 
-    return hResult;
+    StateRecord rec{};
+    rec.m_desc = desc;
+    CreateState(desc, &rec.m_pState);
+    CreateSceneState(rec);
+    m_StateArray.push_back(rec);
+    return u32(m_StateArray.size() - 1);
 }
 
 void CSamplerStateCache::CreateState(StateDecs desc, IDeviceState** ppIState)
@@ -82,28 +76,6 @@ void CSamplerStateCache::UseSceneBias(u32 contextId, bool use)
 {
     VERIFY(contextId < R__NUM_CONTEXTS);
     m_bSceneBias[contextId] = use;
-}
-
-CSamplerStateCache::SHandle CSamplerStateCache::FindState(const StateDecs& desc, u32 StateCRC)
-{
-    u32 res = 0xffffffff;
-    u32 i = 0;
-    while (i < m_StateArray.size())
-    {
-        if (m_StateArray[i].m_crc == StateCRC)
-        {
-            if (m_StateArray[i].m_desc == desc)
-            // return i;
-            //	TEST
-            {
-                res = i;
-                break;
-            }
-        }
-        i++;
-    }
-
-    return res != 0xffffffff ? i : (u32)hInvalidHandle;
 }
 
 void CSamplerStateCache::ClearStateArray()
