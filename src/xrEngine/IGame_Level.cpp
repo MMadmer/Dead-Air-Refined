@@ -6,7 +6,7 @@
 #include "Render.h"
 #include "GameFont.h"
 #include "Common/LevelStructure.hpp"
-#include "CameraManager.h"
+#include "camera/CameraRig.h"
 #include "xr_object.h"
 #include "Feel_Sound.h"
 
@@ -18,7 +18,7 @@ IGame_Level::IGame_Level(bool game)
     : m_game(game), ObjectSpace(&g_pGamePersistent->SpatialSpace)
 {
     R_ASSERT2(!g_pWorld, "a world is made while another one is up");
-    m_pCameras = xr_new<CCameraManager>(true);
+    m_pCameras = xr_new<CameraRig>();
     if (game)
         g_pGameLevel = this;
     g_pWorld = this;
@@ -39,7 +39,7 @@ IGame_Level::~IGame_Level()
     // Render-level unload
     GEnv.Render->level_Unload();
     xr_delete(m_pCameras);
-    CCameraManager::ResetPP();
+    CameraRig::ResetPP();
     ///////////////////////////////////////////
     DefaultSoundScene = g_pGamePersistent->m_pSound;
     if (m_game)

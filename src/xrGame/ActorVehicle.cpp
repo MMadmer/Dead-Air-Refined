@@ -154,12 +154,7 @@ bool CActor::use_Vehicle(CHolderCustom* object)
         {
             if (vehicle->Use(Device.vCameraPosition, Device.vCameraDirection, center))
             {
-                if (pCamBobbing)
-                {
-                    Cameras().RemoveCamEffector(eCEBobbing);
-                    pCamBobbing = nullptr;
-                }
-
+                Cameras().RemoveCamEffector(eCEBobbing);
                 attach_Vehicle(vehicle);
             }
             // Real Wolf: колбек на использование машины (но не посадку) без учета расстояния. 01.08.2014.

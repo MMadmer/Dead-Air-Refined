@@ -39,7 +39,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "mt_config.h"
 #include "map_manager.h"
-#include "xrEngine/CameraManager.h"
+#include "xrEngine/camera/CameraRig.h"
 #include "level_sounds.h"
 #include "Car.h"
 #include "trade_parameters.h"

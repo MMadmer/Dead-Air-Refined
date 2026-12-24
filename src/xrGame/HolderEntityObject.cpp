@@ -97,8 +97,7 @@ void CHolderEntityObject::UpdateCL()
     if (OwnerActor() && OwnerActor()->IsMyCamera())
     {
         cam_Update(Device.fTimeDelta, g_fov);
-        OwnerActor()->Cameras().UpdateFromCamera(Camera());
-        OwnerActor()->Cameras().ApplyDevice();
+        OwnerActor()->see_through(*Camera());
     }
 }
 
@@ -123,7 +122,6 @@ void CHolderEntityObject::cam_Update(float dt, float fov)
 
     Camera()->f_fov = fov;
     Camera()->Update(P, m_camera_angle);
-    Level().Cameras().UpdateFromCamera(Camera());
 }
 
 void CHolderEntityObject::Action(u16 id, u32 flags)

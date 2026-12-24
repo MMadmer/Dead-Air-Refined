@@ -5,7 +5,7 @@
 #pragma once
 
 #include "CameraEffector.h"
-#include "xrEngine/CameraManager.h"
+#include "xrEngine/camera/CameraRig.h"
 #include "Actor.h"
 #include "combat/CameraRecoil.h"
 
@@ -74,7 +74,7 @@ public:
     CCameraShotEffector(const CameraRecoil& cam_recoil);
     ~CCameraShotEffector() override;
 
-    bool ProcessCam(SCamEffectorInfo& info) override;
+    bool ProcessCam(CameraPose& view) override;
     virtual void SetActor(CActor* actor)
     {
         m_pActor = actor;

@@ -163,8 +163,10 @@ target_sources_grouped(
     CameraBase.cpp
     CameraBase.h
     CameraDefs.h
-    CameraManager.cpp
-    CameraManager.h
+    camera/CameraPose.cpp
+    camera/CameraPose.h
+    camera/CameraRig.cpp
+    camera/CameraRig.h
     Effector.h
     EffectorPP.cpp
     EffectorPP.h

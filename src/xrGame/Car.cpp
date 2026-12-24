@@ -372,8 +372,7 @@ void CCar::UpdateEx(float fov)
     if (OwnerActor() && OwnerActor()->IsMyCamera())
     {
         cam_Update(Device.fTimeDelta, fov);
-        OwnerActor()->Cameras().UpdateFromCamera(Camera());
-        OwnerActor()->Cameras().ApplyDevice();
+        OwnerActor()->see_through(*Camera());
     }
 }
 

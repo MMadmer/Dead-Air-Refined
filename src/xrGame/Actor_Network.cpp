@@ -159,10 +159,6 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
         g_da_block_all_except_movement = false;
     }
 
-    VERIFY(!m_pActorEffector);
-
-    m_pActorEffector = xr_new<CActorCameraManager>();
-
     // motions
     m_bAnimTorsoPlayed = false;
     m_current_legs_blend = nullptr;
@@ -301,8 +297,7 @@ void CActor::net_Destroy()
     m_pPhysics_support->in_NetDestroy();
 
     xr_delete(m_sndShockEffector);
-    xr_delete(m_pActorEffector);
-    pCamBobbing = nullptr;
+    Cameras().drop_effects();
 
     processing_deactivate();
     m_holder = nullptr;

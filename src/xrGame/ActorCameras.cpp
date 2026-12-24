@@ -432,31 +432,28 @@ void CActor::cam_Update(float dt, float fFOV)
         cameras[eacFirstEye]->Update(point, dangle);
         cameras[eacFirstEye]->f_fov = fFOV;
     }
-    if (Level().CurrentEntity() == this)
-    {
+    const bool current = Level().CurrentEntity() == this;
+    if (current)
         collide_camera(*cameras[eacFirstEye], _viewport_near, this);
-    }
-    Cameras().UpdateFromCamera(C);
 
     fCurAVelocity = vPrevCamDir.sub(cameras[eacFirstEye]->vDirection).magnitude() / Device.fTimeDelta;
     vPrevCamDir = cameras[eacFirstEye]->vDirection;
 
 #ifdef DEBUG
     if (dbg_draw_camera_collision)
-    {
         dbg_draw_viewport(*cameras[eacFirstEye], _viewport_near);
-        dbg_draw_viewport(Cameras(), _viewport_near);
-    }
 #endif
 
-    if (Level().CurrentEntity() == this)
-    {
-        Level().Cameras().UpdateFromCamera(C);
-        if (eacFirstEye == cam_active && !Level().Cameras().GetCamEffector(cefDemo))
-        {
-            Cameras().ApplyDevice();
-        }
-    }
+    if (current)
+        see_through(*C);
+}
+
+CameraRig& CActor::Cameras() { return Level().Cameras(); }
+
+void CActor::see_through(const CCameraBase& camera)
+{
+    const bool eyes = m_holder || &camera == cam_FirstEye();
+    Cameras().update(camera, eyes ? ViewOf::PlayersEyes : ViewOf::PlayerFromOutside);
 }
 
 // shot effector stuff

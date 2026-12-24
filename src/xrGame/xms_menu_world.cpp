@@ -11,7 +11,7 @@
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_level_things.h"
 #include "xrEngine/CameraBase.h"
-#include "xrEngine/CameraManager.h"
+#include "xrEngine/camera/CameraRig.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/da_climate.h"
 #include "xrEngine/da_season.h"
@@ -149,9 +149,12 @@ public:
     void OnFrame() override
     {
         // The view is the world's own even on a paused frame.
-        Cameras().Update(m_eye, m_look, m_up, m_fov, 1.f,
-            env::frame().weather.far_plane,
-            CCameraBase::flPositionRigid | CCameraBase::flDirectionRigid);
+        CameraPose view;
+        view.look(m_look, m_up);
+        view.position = m_eye;
+        view.fov = m_fov;
+        view.far_plane = env::frame().weather.far_plane;
+        Cameras().update(view, this, ViewOf::Another);
         if (Device.Paused())
             return;
         UpdateDate();

@@ -581,8 +581,7 @@ void CHudItem::TransformPosFromWorldToHud(Fvector& worldPos)
     mView.set(Device.mView);
     if (GetHUDmode() && actor)
     {
-        Fmatrix trans;
-        actor->Cameras().hud_camera_Matrix(trans);
+        const Fmatrix trans = actor->Cameras().hands().matrix();
         mView.build_camera_dir(trans.c, trans.k, trans.j);
     }
 
@@ -605,8 +604,7 @@ void CHudItem::TransformDirFromWorldToHud(Fvector& worldDir)
     mView.set(Device.mView);
     if (GetHUDmode() && actor)
     {
-        Fmatrix trans;
-        actor->Cameras().hud_camera_Matrix(trans);
+        const Fmatrix trans = actor->Cameras().hands().matrix();
         mView.build_camera_dir(trans.c, trans.k, trans.j);
     }
 

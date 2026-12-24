@@ -55,11 +55,7 @@ bool CActor::use_HolderEx(CHolderCustom* object, bool bForce)
 
                 m_holder = object;
                 EndMovement();
-                if (pCamBobbing)
-                {
-                    Cameras().RemoveCamEffector(eCEBobbing);
-                    pCamBobbing = nullptr;
-                }
+                Cameras().RemoveCamEffector(eCEBobbing);
 
                 if (const CGameObject* go = smart_cast<CGameObject*>(m_holder))
                     callback(GameObject::eAttachVehicle)(go->lua_game_object());

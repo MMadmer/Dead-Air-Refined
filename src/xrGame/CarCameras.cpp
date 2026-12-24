@@ -13,7 +13,6 @@
 #include "CameraLook.h"
 #include "CameraFirstEye.h"
 #include "Level.h"
-#include "xrEngine/CameraManager.h"
 
 bool CCar::HUDView() const { return active_camera->tag == ectFirst; }
 void CCar::cam_Update(float dt, float fov)
@@ -38,7 +37,6 @@ void CCar::cam_Update(float dt, float fov)
     }
     active_camera->f_fov = fov;
     active_camera->Update(P, Da);
-    Level().Cameras().UpdateFromCamera(active_camera);
 }
 
 void CCar::OnCameraChange(int type)

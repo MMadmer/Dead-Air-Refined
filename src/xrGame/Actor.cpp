@@ -167,8 +167,6 @@ CActor::CActor() : CEntityAlive()
     fPrevCamPos = 0.0f;
     vPrevCamDir.set(0.f, 0.f, 1.f);
     fCurAVelocity = 0.0f;
-    // эффекторы
-    pCamBobbing = nullptr;
 
     r_torso.yaw = 0;
     r_torso.pitch = 0;
@@ -210,8 +208,6 @@ CActor::CActor() : CEntityAlive()
     m_pVehicleWeLookingAt = nullptr;
     m_pObjectWeLookingAt = nullptr;
     m_bPickupMode = false;
-
-    m_pActorEffector = nullptr;
 
     SetZoomAimingMode(false);
 
@@ -267,8 +263,6 @@ CActor::~CActor()
     m_HeavyBreathSnd.destroy();
     m_BloodSnd.destroy();
     m_DangerSnd.destroy();
-
-    xr_delete(m_pActorEffector);
 
     xr_delete(m_pPhysics_support);
 
@@ -1491,16 +1485,8 @@ void CActor::UpdateCL()
 
     }
 
-    Fmatrix trans;
-    if (cam_Active() == cam_FirstEye())
-    {
-        Cameras().hud_camera_Matrix(trans);
-    }
-    else
-        Cameras().camera_Matrix(trans);
-
     if (IsFocused())
-        g_player_hud->update(trans);
+        g_player_hud->update(Cameras().hands().matrix());
     else
         g_hud_mirror = 1.f; // no first-person hud while the view is elsewhere
 
@@ -1637,12 +1623,13 @@ void CActor::shedule_Update(u32 DT)
     inherited::shedule_Update(DT);
 
     //эффектор включаемый при ходьбе
-    if (!pCamBobbing)
+    auto* bobbing = smart_cast<CEffectorBobbing*>(Cameras().GetCamEffector(eCEBobbing));
+    if (!bobbing)
     {
-        pCamBobbing = xr_new<CEffectorBobbing>();
-        Cameras().AddCamEffector(pCamBobbing);
+        bobbing = xr_new<CEffectorBobbing>();
+        Cameras().AddCamEffector(bobbing);
     }
-    pCamBobbing->SetState(mstate_real, conditions().IsLimping(), IsZoomAimingMode());
+    bobbing->SetState(mstate_real, conditions().IsLimping(), IsZoomAimingMode());
 
     //звук тяжелого дыхания при уталости и хромании
     if (this == Level().CurrentEntity())
@@ -2517,24 +2504,23 @@ void CActor::On_SetEntity()
 
 bool CActor::unlimited_ammo() { return !!psActorFlags.test(AF_UNLIMITEDAMMO); }
 
+CDaScriptCamEffector* CActor::script_cam()
+{
+    return smart_cast<CDaScriptCamEffector*>(Cameras().GetCamEffector(cefScriptOverride));
+}
+
 CDaScriptCamEffector* CActor::script_cam_init()
 {
-    if (m_script_cam)
-        return m_script_cam;
+    if (CDaScriptCamEffector* there = script_cam())
+        return there;
 
-    m_script_cam = xr_new<CDaScriptCamEffector>();
-    m_script_cam->m_on_b_remove_callback = MakeDelegate<&CActor::script_cam_forget>(this);
-    Cameras().AddCamEffector(m_script_cam);
-    return m_script_cam;
+    auto* camera = xr_new<CDaScriptCamEffector>();
+    Cameras().AddCamEffector(camera);
+    return camera;
 }
 
 void CActor::script_cam_remove()
 {
-    if (!m_script_cam)
-        return;
-    // By type: the manager has no removal by pointer, and AddCamEffector keeps one effector per
-    // type. The removal callback clears the handle.
-    Cameras().RemoveCamEffector(cefScriptOverride);
+    if (script_cam())
+        Cameras().RemoveCamEffector(cefScriptOverride);
 }
-
-void CActor::script_cam_forget() { m_script_cam = nullptr; }

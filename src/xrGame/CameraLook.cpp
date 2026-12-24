@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #pragma hdrstop
 
-#include "xrEngine/CameraManager.h"
+#include "xrEngine/camera/CameraRig.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/xr_input.h"
 
