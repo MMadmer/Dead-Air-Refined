@@ -22,10 +22,10 @@ protected:
 
 private:
     template <typename T>
-    IC bool accessible_neighbours(T& restriction, u32 level_vertex_id, bool out_restriction);
+    IC bool accessible_neighbours(const T& restriction, u32 level_vertex_id, bool out_restriction);
 
     template <typename T>
-    IC void prepare_accessible_neighbour_border(T& restriction, bool out_restriction);
+    IC void prepare_accessible_neighbour_border(const T& restriction, bool out_restriction);
 
 public:
     IC CSpaceRestrictionAbstract();
@@ -36,7 +36,7 @@ public:
 
 public:
     template <typename T>
-    IC const xr_vector<u32>& accessible_neighbour_border(T& restriction, bool out_restriction);
+    IC const xr_vector<u32>& accessible_neighbour_border(const T& restriction, bool out_restriction);
 
 public:
     virtual shared_str name() const = 0;

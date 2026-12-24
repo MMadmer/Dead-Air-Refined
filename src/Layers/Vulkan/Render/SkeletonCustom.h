@@ -228,7 +228,7 @@ public:
         iRoot = bone_id;
     }
 
-    BOOL LL_GetBoneVisible(u16 bone_id) override
+    BOOL LL_GetBoneVisible(u16 bone_id) const override
     {
         R_ASSERT1_CURE(bone_id < LL_BoneCount(), { return false; });
         return m_visible_bones.test(bone_id);

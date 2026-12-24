@@ -733,6 +733,10 @@ tolerance it is held to. The last line of a record, `trace`, is a hash of every 
 long as the solver and its input do, so a change that only moves code keeps it. A change of the solver records the scenes
 again and answers for every number that left its tolerance.
 
+`VERIFY` and its relatives are empty in a release, their arguments with them: what stands inside one asks and does nothing else.
+`tools/check/asserts.py` holds every assertion of `src` to it. What has to be done is done outside, and what a release has to
+know too is `R_ASSERT` or an answer to the caller.
+
 A file may come from anywhere: an old mod, a module, a download that was cut. Its reader takes every count for what the
 file claims, not for what it holds: `IReader::fits(count, record)` and `IReader::whole` (`src/xrCore/FS.h`) say how many
 records are there. What is asked for past the end of an `IReader` or a `NET_Packet` comes as zeros, leaves it at its end and is

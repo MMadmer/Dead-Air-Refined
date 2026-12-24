@@ -26,7 +26,7 @@ IC const xr_vector<u32>& CSpaceRestrictionAbstract::border()
 
 IC bool CSpaceRestrictionAbstract::initialized() const { return (m_initialized); }
 template <typename T>
-IC const xr_vector<u32>& CSpaceRestrictionAbstract::accessible_neighbour_border(T& restriction, bool out_restriction)
+IC const xr_vector<u32>& CSpaceRestrictionAbstract::accessible_neighbour_border(const T& restriction, bool out_restriction)
 {
     if (!m_accessible_neighbour_border_actual)
         prepare_accessible_neighbour_border(restriction, out_restriction);
@@ -37,7 +37,7 @@ IC const xr_vector<u32>& CSpaceRestrictionAbstract::accessible_neighbour_border(
 }
 
 template <typename T>
-IC bool CSpaceRestrictionAbstract::accessible_neighbours(T& restriction, u32 level_vertex_id, bool out_restriction)
+IC bool CSpaceRestrictionAbstract::accessible_neighbours(const T& restriction, u32 level_vertex_id, bool out_restriction)
 {
     const auto& levelGraph = ai().level_graph();
     CLevelGraph::const_iterator I, E;
@@ -57,7 +57,7 @@ IC bool CSpaceRestrictionAbstract::accessible_neighbours(T& restriction, u32 lev
 }
 
 template <typename T>
-IC void CSpaceRestrictionAbstract::prepare_accessible_neighbour_border(T& restriction, bool out_restriction)
+IC void CSpaceRestrictionAbstract::prepare_accessible_neighbour_border(const T& restriction, bool out_restriction)
 {
     VERIFY(!m_accessible_neighbour_border_actual);
     m_accessible_neighbour_border_actual = true;

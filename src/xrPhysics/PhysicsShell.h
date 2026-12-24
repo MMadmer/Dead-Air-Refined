@@ -430,7 +430,7 @@ struct NearestToPointCallback
     virtual bool operator()(CPhysicsElement* e) = 0;
 };
 bool shape_is_physic(const SBoneShape& shape);
-bool has_physics_collision_shapes(IKinematics& K);
+bool has_physics_collision_shapes(const IKinematics& K);
 void phys_shell_verify_object_model(IPhysicsShellHolder& O);
 
 void phys_shell_verify_model(IKinematics& K);
