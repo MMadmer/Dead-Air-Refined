@@ -308,6 +308,12 @@ clock of what plays forward and back to see something. An object led by the root
 way times the root at the time of the motion. A death motion holds the clock of its skeleton (`LL_HoldTracks`), looks
 along the way of the body for what it runs into and then tells the motions how far they went (`LL_AdvanceTracks`).
 
+**A motion that plays is held by a `BlendRef`** (`src/xrCore/Animation/Blends.h`). A skeleton plays as many motions as it
+is asked to and ends each of them when it has faded away, was cut or closed, or when the model goes; from then on every
+reference to it is null. A `CBlend*` lives within one function, or for the time of a callback. The motions of a skeleton
+first all come to the moment of the frame, then the game hears of what ended, in the order the motions began, on its own
+thread and never while poses are read. Whoever hears of it may start and stop motions at once.
+
 **A limb reaches for a place, whoever it belongs to** (`limbs`, `src/xrCore/Animation/Limbs.h`): two bones and a foot,
 solved in closed form, along whatever the body calls up. A creature stands by as many of them as its model names, on a
 floor, a slope or a wall. What lies under the feet is asked with the first pose of a frame, by whoever makes it - in a

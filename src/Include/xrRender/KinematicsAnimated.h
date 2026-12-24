@@ -5,9 +5,11 @@
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "animation_blend.h"
 #include "Include/xrRender/KinematicAnimatedDefs.h"
+#include "xrCore/Animation/PoseLayers.h"
+
+#include <span>
 
 class IKinematics;
-class CBlend;
 class CKinematicsAnimated;
 class CInifile;
 class IKinematicsAnimated;
@@ -28,7 +30,7 @@ public:
 #endif
 
     virtual u32 LL_PartBlendsCount(u32 bone_part_id) = 0;
-    virtual CBlend* LL_PartBlend(u32 bone_part_id, u32 n) = 0;
+    virtual BlendRef LL_PartBlend(u32 bone_part_id, u32 n) = 0;
 
     virtual u16 LL_MotionsSlotCount() = 0;
     virtual const shared_motions& LL_MotionsSlot(u16 idx) = 0;
@@ -38,8 +40,9 @@ public:
     virtual u32 LL_MotionFrames(MotionID id) = 0;
     // What a motion is at a moment of its own time, whether or not it plays now.
     // Where it has every bone of the model when it plays alone: on the whole body, or on one part of it while the others
-    // stand as the model is bound.
-    virtual void LL_MotionPose(MotionID id, float seconds, xr_vector<Fmatrix>& places, u16 partition = BI_NONE) = 0;
+    // stand as the model is bound. The layers come over it, those of the skeleton do not.
+    virtual void LL_MotionPose(MotionID id, float seconds, std::span<Fmatrix> places, u16 partition = BI_NONE,
+        std::span<const poses::Layer> over = {}) = 0;
     // Where it has the bone about its parent: the way of the root of the model is the way of the body.
     virtual void LL_MotionPlace(MotionID id, float seconds, u16 bone, Fmatrix& place) = 0;
 
@@ -50,9 +53,10 @@ public:
     virtual MotionID LL_MotionID(pcstr B) = 0;
     virtual u16 LL_PartID(pcstr B) = 0;
 
-    virtual CBlend* LL_PlayCycle(u16 partition, MotionID motion, BOOL bMixing, float blendAccrue, float blendFalloff,
+    // The callback hears of the end of the motion on the thread of the game, once and while the motion still plays.
+    virtual BlendRef LL_PlayCycle(u16 partition, MotionID motion, BOOL bMixing, float blendAccrue, float blendFalloff,
         float Speed, BOOL noloop, PlayCallback Callback, void* CallbackParam, u8 channel = 0) = 0;
-    virtual CBlend* LL_PlayCycle(
+    virtual BlendRef LL_PlayCycle(
         u16 partition, MotionID motion, BOOL bMixIn, PlayCallback Callback, void* CallbackParam, u8 channel = 0) = 0;
     virtual void LL_CloseCycle(u16 partition, u8 mask_channel = (1 << 0)) = 0;
     virtual void LL_SetChannelFactor(u16 channel, float factor) = 0;
@@ -71,21 +75,21 @@ public:
     virtual MotionID ID_Cycle_Safe(pcstr N) = 0;
     virtual MotionID ID_Cycle(shared_str N) = 0;
     virtual MotionID ID_Cycle_Safe(shared_str N) = 0;
-    virtual CBlend* PlayCycle(
+    virtual BlendRef PlayCycle(
         pcstr N, BOOL bMixIn = true, PlayCallback Callback = nullptr, void* CallbackParam = nullptr, u8 channel = 0) = 0;
-    virtual CBlend* PlayCycle(
+    virtual BlendRef PlayCycle(
         MotionID M, BOOL bMixIn = true, PlayCallback Callback = nullptr, void* CallbackParam = nullptr, u8 channel = 0) = 0;
-    virtual CBlend* PlayCycle(u16 partition, MotionID M, BOOL bMixIn = true, PlayCallback Callback = nullptr,
+    virtual BlendRef PlayCycle(u16 partition, MotionID M, BOOL bMixIn = true, PlayCallback Callback = nullptr,
         void* CallbackParam = nullptr, u8 channel = 0) = 0;
 
     // fx'es
     virtual MotionID ID_FX(pcstr N) = 0;
     virtual MotionID ID_FX_Safe(pcstr N) = 0;
 
-    virtual CBlend* PlayFX(pcstr N, float power_scale) = 0;
-    virtual CBlend* PlayFX(MotionID M, float power_scale) = 0;
+    virtual BlendRef PlayFX(pcstr N, float power_scale) = 0;
+    virtual BlendRef PlayFX(MotionID M, float power_scale) = 0;
 
-    virtual CBlend* PlayFX_Safe(cpcstr N, float power_scale) = 0;
+    virtual BlendRef PlayFX_Safe(cpcstr N, float power_scale) = 0;
 
     virtual const CPartition& partitions() const = 0;
 

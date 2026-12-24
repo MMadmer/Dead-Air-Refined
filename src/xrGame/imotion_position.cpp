@@ -27,7 +27,7 @@ static float depth = 0;
 }
 
 imotion_position::imotion_position()
-    : interactive_motion(), time_to_end(0.f), blend(nullptr), shell_motion_has_history(false)
+    : interactive_motion(), time_to_end(0.f), shell_motion_has_history(false)
 {
 }
 
@@ -98,10 +98,10 @@ void imotion_position::state_start()
     m_ahead = 0.f;
 
     // The motion was just begun, on every part of the body it moves.
-    blend = nullptr;
+    blend = {};
     for (u32 i = 0; i < KA->LL_PartBlendsCount(0); ++i)
     {
-        if (CBlend* const played = KA->LL_PartBlend(0, i); played->Callback == anim_callback)
+        if (const BlendRef played = KA->LL_PartBlend(0, i); played->Callback == anim_callback)
             blend = played;
     }
 #ifdef DEBUG
@@ -251,7 +251,7 @@ float imotion_position::advance_animation(float dt, IKinematicsAnimated& KA)
 {
     time_to_end -= dt;
     m_ahead += dt;
-    if (blend->timeCurrent + m_ahead * blend->speed > blend->timeTotal - (SAMPLE_SPF + EPS))
+    if (!blend || blend->timeCurrent + m_ahead * blend->speed > blend->timeTotal - (SAMPLE_SPF + EPS))
         flags.set(fl_switch_dm_toragdoll, TRUE);
 
     force_calculate_bones(KA);

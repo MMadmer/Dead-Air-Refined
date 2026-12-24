@@ -22,24 +22,6 @@ namespace xray::render
 class CKinematics;
 class CSkeletonX;
 
-// sanity check
-#ifdef DEBUG
-struct dbg_marker
-{
-    BOOL* lock;
-    dbg_marker(BOOL* b)
-    {
-        lock = b;
-        VERIFY(*lock == FALSE);
-        *lock = TRUE;
-    }
-    ~dbg_marker() { *lock = FALSE; }
-};
-#define _DBG_SINGLE_USE_MARKER dbg_marker _dbg_marker(&dbg_single_use_marker)
-#else
-#define _DBG_SINGLE_USE_MARKER
-#endif
-
 //////////////////////////////////////////////////////////////////
 
 class CKinematics : public FHierrarhyVisual, public IKinematics, public poses::Posed
@@ -49,9 +31,6 @@ class CKinematics : public FHierrarhyVisual, public IKinematics, public poses::P
     friend class CSkeletonX;
 
 public:
-#ifdef DEBUG
-    BOOL dbg_single_use_marker;
-#endif
     void PlaceBones(float ahead = 0.f) override;
     void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool bare, std::span<const poses::Layer> over = {},
         float ahead = 0.f) override;
@@ -246,7 +225,7 @@ public:
     void HoldPose(bool hold) override;
     poses::LayerId AddLayer(const poses::Layer& layer) override;
     void SetLayer(poses::LayerId id, const Fmatrix& value) override;
-    void WeighLayer(poses::LayerId id, poses::LayerWeight by, const CBlend* motion) override;
+    void WeighLayer(poses::LayerId id, poses::LayerWeight by, const BlendRef& motion) override;
     void RemoveLayer(poses::LayerId& id) override;
     void ClearLayers() override;
     void Callback(UpdateCallback C, void* Param) override

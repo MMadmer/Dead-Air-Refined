@@ -104,10 +104,6 @@ void CKinematics::DebugRender(Fmatrix& XFORM)
 
 CKinematics::CKinematics()
 {
-#ifdef DEBUG
-    dbg_single_use_marker = FALSE;
-#endif
-
     m_is_original_lod = false;
 }
 

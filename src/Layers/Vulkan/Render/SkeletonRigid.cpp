@@ -240,7 +240,7 @@ void CKinematics::SetLayer(poses::LayerId id, const Fmatrix& value)
     m_layers.set(id, value);
 }
 
-void CKinematics::WeighLayer(poses::LayerId id, poses::LayerWeight by, const CBlend* motion)
+void CKinematics::WeighLayer(poses::LayerId id, poses::LayerWeight by, const BlendRef& motion)
 {
     ScopeLock lock(&m_pose_lock);
     m_layers.weigh(id, by, motion);

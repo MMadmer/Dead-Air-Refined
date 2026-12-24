@@ -740,7 +740,7 @@ public:
     virtual void on_after_change_team();
 
 public:
-    virtual void create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation);
+    virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation);
     virtual void destroy_anim_mov_ctrl();
 
 private:

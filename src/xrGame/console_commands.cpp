@@ -3460,9 +3460,8 @@ public:
         float time = -1.f, total = 0.f, power = -1.f;
         const u32 blends = hands->LL_PartBlendsCount(0);
         for (u32 i = 0; i < blends; ++i)
-            if (const CBlend* b = hands->LL_PartBlend(0, i))
-                if (b->blendAmount > power)
-                    power = b->blendAmount, time = b->timeCurrent, total = b->timeTotal;
+            if (const BlendRef b = hands->LL_PartBlend(0, i); b && b->blendAmount > power)
+                power = b->blendAmount, time = b->timeCurrent, total = b->timeTotal;
         const Fvector& c = k->LL_GetTransform(bone).c;
         Msg("* [qa] bone %s %.6f %.6f %.6f t %.4f of %.4f frame %u dt %.4f blends %u", args, c.x, c.y, c.z, time, total,
             Device.dwFrame, Device.fTimeDelta, blends);

@@ -140,7 +140,7 @@ public:
     // No motion plays here, so nothing stands over the motions.
     poses::LayerId AddLayer(const poses::Layer&) override { return {}; }
     void SetLayer(poses::LayerId, const Fmatrix&) override {}
-    void WeighLayer(poses::LayerId, poses::LayerWeight, const CBlend*) override {}
+    void WeighLayer(poses::LayerId, poses::LayerWeight, const BlendRef&) override {}
     void RemoveLayer(poses::LayerId& id) override { id = {}; }
     void ClearLayers() override {}
     void Callback(UpdateCallback, void*) override {}

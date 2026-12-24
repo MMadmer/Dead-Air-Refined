@@ -497,7 +497,7 @@ void add_debug_info(debug::text_tree& root_s, CScriptEntityAction* p_action)
     }
 }
 
-void add_debug_info(debug::text_tree& root_s, CBlend* p_blend)
+void add_debug_info(debug::text_tree& root_s, const CBlend* p_blend)
 {
     root_s.add_line("Blend_Amount", p_blend->blendAmount);
     root_s.add_line("Time_Current", p_blend->timeCurrent);
@@ -746,13 +746,7 @@ void CBaseMonster::add_debug_info(debug::text_tree& root_s)
 
     TextTree& current_animation_s = animation_s.add_line(anim().cur_anim_info().name.c_str());
 
-    CBlend* p_blend = control().animation().current_blend();
-    if (!p_blend)
-    {
-        p_blend = anim().cur_anim_info().blend;
-    }
-
-    if (p_blend)
+    if (const CBlend* const p_blend = control().animation().current_blend().get())
     {
         ::detail::add_debug_info(current_animation_s, p_blend);
         current_animation_s.add_line("Script_Animation?", p_blend->motionID == m_tpScriptAnimation);

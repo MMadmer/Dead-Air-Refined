@@ -333,9 +333,8 @@ public:
     SActorMotions* m_anims;
     SActorVehicleAnims* m_vehicle_anims;
 
-    CBlend* m_current_legs_blend;
-    CBlend* m_current_torso_blend;
-    CBlend* m_current_jump_blend;
+    BlendRef m_current_legs_blend;
+    BlendRef m_current_torso_blend;
     MotionID m_current_legs;
     MotionID m_current_torso;
     MotionID m_current_head;

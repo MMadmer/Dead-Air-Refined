@@ -21,7 +21,7 @@
 #endif
 BOOL dbg_draw_doors = false;
 CPhysicObject::CPhysicObject()
-    : m_type(epotBox), m_mass(10.f), m_collision_hit_callback(nullptr), m_anim_blend(nullptr),
+    : m_type(epotBox), m_mass(10.f), m_collision_hit_callback(nullptr),
       bones_snd_player(nullptr) {}
 
 CPhysicObject::~CPhysicObject() = default;
@@ -33,7 +33,7 @@ bool CPhysicObject::net_Spawn(CSE_Abstract* DC)
     m_type = EPOType(po->type);
     m_mass = po->mass;
     m_collision_hit_callback = nullptr;
-    m_anim_blend = nullptr;
+    m_anim_blend = {};
     inherited::net_Spawn(DC);
 
     create_collision_model();
@@ -152,7 +152,7 @@ void CPhysicObject::RunStartupAnim(CSE_Abstract* D)
         smart_cast<IKinematics*>(Visual())->CalculateBones(TRUE);
     }
 }
-IC bool check_blend(CBlend* b, LPCSTR name, LPCSTR sect, LPCSTR visual)
+IC bool check_blend(const BlendRef& b, LPCSTR name, LPCSTR sect, LPCSTR visual)
 {
 #ifdef DEBUG
     if (!b)

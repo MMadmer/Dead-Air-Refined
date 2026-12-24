@@ -82,7 +82,7 @@ float CalcMotionSpeed(const shared_str& anim_name, const float anim_speed)
     return anim_speed;
 }
 
-CBlend* PlayHudCycle(IKinematicsAnimated& model, const u16 part, const MotionID motion, const BOOL mix_in,
+BlendRef PlayHudCycle(IKinematicsAnimated& model, const u16 part, const MotionID motion, const BOOL mix_in,
     const float speed_scale, const float start_time = 0.f)
 {
     CMotionDef* const motion_def = model.LL_GetMotionDef(motion);
@@ -90,7 +90,7 @@ CBlend* PlayHudCycle(IKinematicsAnimated& model, const u16 part, const MotionID 
         Msg("! PlayHudCycle: dangling motion id slot=%u idx=%u, hands sect [%s]", u32(motion.slot),
             u32(motion.idx), current_player_hud_sect.c_str());
     R_ASSERT(motion_def);
-    CBlend* B = model.LL_PlayCycle(part, motion, mix_in, motion_def->Accrue(), motion_def->Falloff(),
+    const BlendRef B = model.LL_PlayCycle(part, motion, mix_in, motion_def->Accrue(), motion_def->Falloff(),
         motion_def->Speed() * speed_scale, motion_def->StopAtEnd(), nullptr, nullptr);
     // Start part way in. A scene that was interrupted half way through picks its opposite up
     // at the matching pose instead of snapping the hands back to the first frame.
@@ -137,8 +137,8 @@ float match_cycle_start(IKinematicsAnimated& ka, const MotionID& M, float speed,
     {
         for (u32 i = 0; i < ka.LL_PartBlendsCount(part); ++i)
         {
-            const CBlend* const blend = ka.LL_PartBlend(part, i);
-            if (blend->playing && (!leading || blend->blendAmount > leading->blendAmount))
+            const CBlend* const blend = ka.LL_PartBlend(part, i).get();
+            if (blend && blend->playing && (!leading || blend->blendAmount > leading->blendAmount))
                 leading = blend;
         }
     }
@@ -172,7 +172,7 @@ float match_cycle_start(IKinematicsAnimated& ka, const MotionID& M, float speed,
     // how far the pose is, and the motion over a tenth of a second
     const float rate = SAMPLE_FPS * def->Speed() * speed;
     constexpr float tau = 0.1f;
-    xr_vector<Fmatrix> cur, next;
+    xr_vector<Fmatrix> cur(n), next(n);
     ka.LL_MotionPose(M, 0.f, cur);
     float best = flt_max, first = 0.f;
     u32 best_frame = 0;
@@ -761,7 +761,7 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
         const u16 pc = ka->partitions().count();
         for (u16 pid = 0; pid < pc; ++pid)
         {
-            CBlend* B = PlayHudCycle(*ka, pid, M2, bMixIn, speed, start);
+            const BlendRef B = PlayHudCycle(*ka, pid, M2, bMixIn, speed, start);
             R_ASSERT(B);
         }
 
@@ -1849,6 +1849,17 @@ void player_hud::attach_item(CHudItem* item)
     pi->m_parent_hud_item = item;
 }
 
+// Another part of the hands goes along with a motion that plays, from the moment it is at.
+static void play_along(IKinematicsAnimated& model, const u16 part, const MotionID id, const BlendRef& motion)
+{
+    const BlendRef along = model.PlayCycle(part, id, TRUE);
+    if (!along || !motion)
+        return;
+    const u16 of = along->bone_or_part;
+    *along = *motion;
+    along->bone_or_part = of;
+}
+
 void player_hud::detach_item_idx(u16 idx)
 {
     if (nullptr == attached_item(idx))
@@ -1865,41 +1876,24 @@ void player_hud::detach_item_idx(u16 idx)
         u32 bc = m_model->LL_PartBlendsCount(part_idR);
         for (u32 bidx = 0; bidx < bc; ++bidx)
         {
-            CBlend* BR = m_model->LL_PartBlend(part_idR, bidx);
+            const BlendRef BR = m_model->LL_PartBlend(part_idR, bidx);
             if (!BR)
                 continue;
 
-            MotionID M = BR->motionID;
+            const MotionID M = BR->motionID;
 
             u16 pc = m_model->partitions().count();
             for (u16 pid = 0; pid < pc; ++pid)
-            {
                 if (pid != part_idR)
-                {
-                    CBlend* B = m_model->PlayCycle(pid, M, TRUE); // this can destroy BR calling UpdateTracks !
-                    if (BR->blend_state() != CBlend::eFREE_SLOT)
-                    {
-                        u16 bop = B->bone_or_part;
-                        *B = *BR;
-                        B->bone_or_part = bop;
-                    }
-                }
-            }
+                    play_along(*m_model, pid, M, BR);
 
             // The left copy follows the weapon too, at the same point of the cycle: otherwise
             // it keeps the detached item's last pose until the weapon's next cycle.
-            if (m_model_2 && BR->blend_state() != CBlend::eFREE_SLOT)
+            if (m_model_2 && BR)
             {
                 const u16 pc2 = m_model_2->partitions().count();
                 for (u16 pid = 0; pid < pc2; ++pid)
-                {
-                    if (CBlend* B2 = m_model_2->PlayCycle(pid, M, TRUE))
-                    {
-                        u16 bop = B2->bone_or_part;
-                        *B2 = *BR;
-                        B2->bone_or_part = bop;
-                    }
-                }
+                    play_along(*m_model_2, pid, M, BR);
             }
         }
     }

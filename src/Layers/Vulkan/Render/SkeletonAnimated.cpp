@@ -16,6 +16,9 @@
 #include "xrCore/dump_string.h"
 #endif
 
+#include <algorithm>
+#include <utility>
+
 extern xr_vector<shared_str> g_player_hud_extra_omf;
 extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
 extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
@@ -23,7 +26,7 @@ extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_mo
 namespace xray::render
 {
 // Motion control
-void CKinematicsAnimated::begin_on(const BoneSet& bones, CBlend* motion)
+void CKinematicsAnimated::begin_on(const BoneSet& bones, const BlendRef& motion)
 {
     for (size_t i = 0, count = m_areas.size(); i < count; ++i)
     {
@@ -42,21 +45,24 @@ void CKinematicsAnimated::begin_on(const BoneSet& bones, CBlend* motion)
             if (motion->fall_at_end)
                 continue;
             motions.erase(std::min_element(motions.begin(), motions.end(),
-                [](const CBlend* a, const CBlend* b) { return a->blendAmount < b->blendAmount; }));
+                [](const BlendRef& a, const BlendRef& b) { return a->blendAmount < b->blendAmount; }));
         }
         motions.push_back(motion);
     }
     join_areas();
 }
 
-void CKinematicsAnimated::end_everywhere(CBlend* motion)
+void CKinematicsAnimated::end(const BlendRef& motion)
 {
     for (Area& area : m_areas)
     {
-        if (CBlend** const at = std::find(area.motions.begin(), area.motions.end(), motion); at != area.motions.end())
+        if (BlendRef* const at = std::find(area.motions.begin(), area.motions.end(), motion); at != area.motions.end())
             area.motions.erase(at);
     }
     join_areas();
+    if (m_blend_destroy_callback)
+        m_events.push_back({motion, true});
+    motion.give_back();
 }
 
 // The areas that came to the same motions become one.
@@ -93,18 +99,16 @@ static LPCSTR name_bool(BOOL v)
 
 static LPCSTR name_blend_type(CBlend::ECurvature blend)
 {
-    static const xr_token token_blend[] = {{"eFREE_SLOT", CBlend::eFREE_SLOT}, {"eAccrue", CBlend::eAccrue},
-        {"eFalloff", CBlend::eFalloff}};
-    return get_token_name(token_blend, blend);
+    return blend == CBlend::eAccrue ? "eAccrue" : "eFalloff";
 }
 
-static void dump_blend(CKinematicsAnimated* K, CBlend& B, u32 index)
+static void dump_blend(CKinematicsAnimated* K, const CBlend& B, u32 index)
 {
     VERIFY(K);
     Msg("----------------------------------------------------------");
     Msg("blend index: %d, poiter: %p ", index, &B);
     Msg("time total: %f, speed: %f , power: %f ", B.timeTotal, B.speed, B.blendPower);
-    Msg("ammount: %f, time current: %f, frame %d ", B.blendAmount, B.timeCurrent, B.dwFrame);
+    Msg("ammount: %f, time current: %f ", B.blendAmount, B.timeCurrent);
     Msg("accrue: %f, fallof: %f ", B.blendAccrue, B.blendFalloff);
 
     Msg("bonepart: %d, channel: %d, stop_at_end: %s, fall_at_end: %s ", B.bone_or_part, B.channel,
@@ -113,29 +117,37 @@ static void dump_blend(CKinematicsAnimated* K, CBlend& B, u32 index)
         name_bool(B.stop_at_end_callback));
     Msg("callback: %p callback param: %p", B.Callback, B.CallbackParam);
 
-    if (B.blend_state() != CBlend::eFREE_SLOT)
-    {
-        Msg("motion : name %s, set: %s ", K->LL_MotionDefName_dbg(B.motionID).first,
-            K->LL_MotionDefName_dbg(B.motionID).second);
-    }
+    Msg("motion : name %s, set: %s ", K->LL_MotionDefName_dbg(B.motionID).first,
+        K->LL_MotionDefName_dbg(B.motionID).second);
     Msg("----------------------------------------------------------");
 }
 
 void CKinematicsAnimated::LL_DumpBlends_dbg()
 {
     Msg("==================dump blends=================================================");
-    for (auto &it : blend_pool)
-        dump_blend(this, it, u32(&it - blend_pool.begin()));
+    ScopeLock lock(&m_pose_lock);
+    u32 index = 0;
+    for (const xr_vector<BlendRef>& cycles : m_cycles)
+        for (const BlendRef& motion : cycles)
+            dump_blend(this, *motion, index++);
+    for (const BlendRef& motion : m_effects)
+        dump_blend(this, *motion, index++);
 }
 
 #endif
 
-u32 CKinematicsAnimated::LL_PartBlendsCount(u32 bone_part_id) { return blend_cycle(bone_part_id).size(); }
-CBlend* CKinematicsAnimated::LL_PartBlend(u32 bone_part_id, u32 n)
+u32 CKinematicsAnimated::LL_PartBlendsCount(u32 bone_part_id)
 {
-    if (LL_PartBlendsCount(bone_part_id) <= n)
-        return nullptr;
-    return blend_cycle(bone_part_id)[n];
+    VERIFY(bone_part_id < MAX_PARTS);
+    ScopeLock lock(&m_pose_lock);
+    return u32(m_cycles[bone_part_id].size());
+}
+BlendRef CKinematicsAnimated::LL_PartBlend(u32 bone_part_id, u32 n)
+{
+    VERIFY(bone_part_id < MAX_PARTS);
+    ScopeLock lock(&m_pose_lock);
+    const xr_vector<BlendRef>& cycles = m_cycles[bone_part_id];
+    return n < cycles.size() ? cycles[n] : BlendRef{};
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -214,45 +226,37 @@ MotionID CKinematicsAnimated::ID_Cycle(LPCSTR N)
     R_ASSERT3(motion_ID.valid(), "! MODEL: can't find cycle: ", N);
     return motion_ID;
 }
-void CKinematicsAnimated::LL_FadeCycle(u16 part, float falloff, u8 mask_channel /*= (1<<0)*/)
+// What gives way to another motion comes to no end of its own.
+void CKinematicsAnimated::fade(const u16 part, const float falloff)
 {
-    // The game starts motions on its workers while the picture poses the same skeleton.
-    ScopeLock lock(&m_pose_lock);
-    BlendSVec& Blend = blend_cycles[part];
-
-    for (u32 I = 0; I < Blend.size(); I++)
+    for (const BlendRef& motion : m_cycles[part])
     {
-        CBlend& B = *Blend[I];
-        if (!(mask_channel & (1 << B.channel)))
+        if (motion->channel != 0)
             continue;
-        B.set_falloff_state();
-        B.blendFalloff = falloff;
-        B.end_untold = false;
-        if (B.stop_at_end)
-            B.stop_at_end_callback = false; // callback не должен приходить!
+        motion->set_falloff_state();
+        motion->blendFalloff = falloff;
+        motion->end_untold = false;
+        if (motion->stop_at_end)
+            motion->stop_at_end_callback = false;
     }
+}
+void CKinematicsAnimated::close(const u16 part, const u8 channels)
+{
+    std::erase_if(m_cycles[part], [&](const BlendRef& motion) {
+        if (!(channels & 1 << motion->channel))
+            return false;
+        end(motion);
+        return true;
+    });
 }
 void CKinematicsAnimated::LL_CloseCycle(u16 part, u8 mask_channel /*= (1<<0)*/)
 {
-    if (BI_NONE == part)
-        return;
     if (part >= MAX_PARTS)
         return;
 
     ScopeLock lock(&m_pose_lock);
-    // destroy cycle(s)
-    BlendSVecIt I = blend_cycles[part].begin(), E = blend_cycles[part].end();
-    for (; I != E; I++)
-    {
-        CBlend& B = *(*I);
-        if (!(mask_channel & (1 << B.channel)))
-            continue;
-        DestroyCycle(B);
-        blend_cycles[part].erase(I); // ?
-        E = blend_cycles[part].end();
-        I--;
-    }
-    // blend_cycles[part].clear	(); // ?
+    close(part, mask_channel);
+    tell();
 }
 
 // The AI layer hands motion ids across the DLL boundary, and a stale or never-valid one
@@ -288,7 +292,7 @@ u32 CKinematicsAnimated::LL_MotionFrames(MotionID id)
 void CKinematicsAnimated::IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID motion_ID, BOOL bMixing,
     float blendAccrue, float /*blendFalloff*/, float Speed, BOOL noloop, PlayCallback Callback, LPVOID CallbackParam)
 {
-    VERIFY(B.channel < MAX_CHANNELS);
+    VERIFY(channel < MAX_CHANNELS);
     // Setup blend params
     if (bMixing)
     {
@@ -312,7 +316,6 @@ void CKinematicsAnimated::IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID 
     B.stop_at_end = noloop;
     B.playing = true;
     B.stop_at_end_callback = true;
-    B.end_untold = false;
     B.Callback = Callback;
     B.CallbackParam = CallbackParam;
 
@@ -322,6 +325,7 @@ void CKinematicsAnimated::IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID 
 void CKinematicsAnimated::IFXBlendSetup(
     CBlend& B, MotionID motion_ID, float blendAccrue, float blendFalloff, float Power, float Speed, u16 bone)
 {
+    B.effect = true;
     B.set_accrue_state();
     B.blendAmount = EPS_S;
     B.blendAccrue = blendAccrue;
@@ -334,35 +338,26 @@ void CKinematicsAnimated::IFXBlendSetup(
     B.bone_or_part = bone;
 
     B.playing = true;
-    B.stop_at_end_callback = true;
-    B.end_untold = false;
-    B.stop_at_end = false;
-    //
-    B.Callback = nullptr;
-    B.CallbackParam = nullptr;
-
-    B.channel = 0;
-    B.fall_at_end = false;
 }
-CBlend* CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bMixing, float blendAccrue,
+BlendRef CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bMixing, float blendAccrue,
     float blendFalloff, float Speed, BOOL noloop, PlayCallback Callback, LPVOID CallbackParam, u8 channel /*=0*/)
 {
     // validate and unroll
     if (!motion_ID.valid())
-        return nullptr;
+        return {};
     if (BI_NONE == part)
     {
         for (u16 i = 0; i < MAX_PARTS; i++)
             LL_PlayCycle(
                 i, motion_ID, bMixing, blendAccrue, blendFalloff, Speed, noloop, Callback, CallbackParam, channel);
-        return nullptr;
+        return {};
     }
     if (part >= MAX_PARTS)
-        return nullptr;
+        return {};
     if (!m_rig->parts.part(part).Name)
-        return nullptr;
+        return {};
     if (!motion_id_usable(motion_ID, "LL_PlayCycle"))
-        return nullptr;
+        return {};
 
     float effective_minimum_time = m_blend_min_time ? AnimationBlend::g_min_time : 0.f;
     const float absolute_speed = _abs(Speed);
@@ -383,54 +378,54 @@ CBlend* CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bMi
     // Process old cycles and create _new_
     if (channel == 0)
     {
-        _DBG_SINGLE_USE_MARKER;
         if (bMixing)
-            LL_FadeCycle(part, blendFalloff, 1 << channel);
+            fade(part, blendFalloff);
         else
-            LL_CloseCycle(part, 1 << channel);
+            close(part, 1 << 0);
     }
-    CBlend* B = IBlend_Create();
+    catch_up();
+    const BlendRef motion = BlendRef::take();
 
-    _DBG_SINGLE_USE_MARKER;
     IBlendSetup(
-        *B, part, channel, motion_ID, bMixing, blendAccrue, blendFalloff, Speed, noloop, Callback, CallbackParam);
-    begin_on(m_rig->part_bones[part], B);
-    blend_cycles[part].push_back(B);
-    return B;
+        *motion, part, channel, motion_ID, bMixing, blendAccrue, blendFalloff, Speed, noloop, Callback, CallbackParam);
+    begin_on(m_rig->part_bones[part], motion);
+    m_cycles[part].push_back(motion);
+    tell();
+    return motion;
 }
-CBlend* CKinematicsAnimated::LL_PlayCycle(
+BlendRef CKinematicsAnimated::LL_PlayCycle(
     u16 part, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam, u8 channel /*=0*/)
 {
     if (!motion_id_usable(motion_ID, "LL_PlayCycle"))
-        return nullptr;
+        return {};
     CMotionDef* m_def = m_rig->slots[motion_ID.slot].motions.motion_def(motion_ID.idx);
     VERIFY(m_def);
     return LL_PlayCycle(part, motion_ID, bMixIn, m_def->Accrue(), m_def->Falloff(), m_def->Speed(), m_def->StopAtEnd(),
         Callback, CallbackParam, channel);
 }
-CBlend* CKinematicsAnimated::PlayCycle(
+BlendRef CKinematicsAnimated::PlayCycle(
     LPCSTR N, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam, u8 channel /*= 0*/)
 {
     MotionID motion_ID = ID_Cycle(N);
-    R_ASSERT3_CURE(motion_ID.valid(), "! MODEL: can't find cycle:", N, { return nullptr; });
+    R_ASSERT3_CURE(motion_ID.valid(), "! MODEL: can't find cycle:", N, { return {}; });
     return PlayCycle(motion_ID, bMixIn, Callback, CallbackParam, channel);
 }
-CBlend* CKinematicsAnimated::PlayCycle(
+BlendRef CKinematicsAnimated::PlayCycle(
     MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam, u8 channel /*= 0*/)
 {
     if (!motion_id_usable(motion_ID, "PlayCycle"))
-        return nullptr;
+        return {};
     CMotionDef* m_def = m_rig->slots[motion_ID.slot].motions.motion_def(motion_ID.idx);
     VERIFY(m_def);
     return LL_PlayCycle(m_def->bone_or_part, motion_ID, bMixIn, m_def->Accrue(), m_def->Falloff(), m_def->Speed(),
         m_def->StopAtEnd(), Callback, CallbackParam, channel);
 }
 
-CBlend* CKinematicsAnimated::PlayCycle(
+BlendRef CKinematicsAnimated::PlayCycle(
     u16 partition, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam, u8 channel /*= 0*/)
 {
     if (!motion_id_usable(motion_ID, "PlayCycle(partition)"))
-        return nullptr;
+        return {};
     CMotionDef* m_def = m_rig->slots[motion_ID.slot].motions.motion_def(motion_ID.idx);
     VERIFY(m_def);
     return LL_PlayCycle(partition, motion_ID, bMixIn, m_def->Accrue(), m_def->Falloff(), m_def->Speed(),
@@ -459,68 +454,60 @@ MotionID CKinematicsAnimated::ID_FX(LPCSTR N)
     R_ASSERT3(motion_ID.valid(), "! MODEL: can't find FX: ", N);
     return motion_ID;
 }
-CBlend* CKinematicsAnimated::PlayFX(MotionID motion_ID, float power_scale)
+BlendRef CKinematicsAnimated::PlayFX(MotionID motion_ID, float power_scale)
 {
     if (!motion_id_usable(motion_ID, "PlayFX"))
-        return nullptr;
+        return {};
     CMotionDef* m_def = m_rig->slots[motion_ID.slot].motions.motion_def(motion_ID.idx);
     VERIFY(m_def);
     return LL_PlayFX(m_def->bone_or_part, motion_ID, m_def->Accrue(), m_def->Falloff(), m_def->Speed(),
         m_def->Power() * power_scale);
 }
-CBlend* CKinematicsAnimated::PlayFX(LPCSTR N, float power_scale)
+BlendRef CKinematicsAnimated::PlayFX(LPCSTR N, float power_scale)
 {
     MotionID motion_ID = ID_FX(N);
     return PlayFX(motion_ID, power_scale);
 }
 
-CBlend* CKinematicsAnimated::PlayFX_Safe(cpcstr N, float power_scale)
+BlendRef CKinematicsAnimated::PlayFX_Safe(cpcstr N, float power_scale)
 {
     MotionID motion_ID = ID_FX_Safe(N);
     if (motion_ID.valid())
         return PlayFX(motion_ID, power_scale);
-    return nullptr;
+    return {};
 }
 
 // u16 part,u8 channel, MotionID motion_ID, BOOL  bMixing, float blendAccrue, float blendFalloff, float Speed, BOOL
 // noloop, PlayCallback callback(), LPVOID CallbackParam)
 
-CBlend* CKinematicsAnimated::LL_PlayFX(
+BlendRef CKinematicsAnimated::LL_PlayFX(
     u16 bone, MotionID motion_ID, float blendAccrue, float blendFalloff, float Speed, float Power)
 {
     if (!motion_id_usable(motion_ID, "LL_PlayFX"))
-        return nullptr;
+        return {};
     if (BI_NONE == bone)
         bone = iRoot;
     if (bone >= LL_BoneCount())
     {
         Msg("! MODEL: the effect [slot %u, idx %u] is for the bone %u, the model has %u", u32(motion_ID.slot),
             u32(motion_ID.idx), u32(bone), u32(LL_BoneCount()));
-        return nullptr;
+        return {};
     }
     ScopeLock lock(&m_pose_lock);
-    if (blend_fx.size() >= MAX_BLENDED)
-        return nullptr;
+    if (m_effects.size() >= MAX_BLENDED)
+        return {};
 
-    CBlend* B = IBlend_Create();
-    _DBG_SINGLE_USE_MARKER;
-    IFXBlendSetup(*B, motion_ID, blendAccrue, blendFalloff, Power, Speed, bone);
+    catch_up();
+    const BlendRef effect = BlendRef::take();
+    IFXBlendSetup(*effect, motion_ID, blendAccrue, blendFalloff, Power, Speed, bone);
     BoneSet moved;
     for (const BoneTree::Joint& joint : m_tree->from(bone))
         moved.set(joint.bone);
-    begin_on(moved, B);
+    begin_on(moved, effect);
 
-    blend_fx.push_back(B);
-    return B;
-}
-
-void CKinematicsAnimated::DestroyCycle(CBlend& B)
-{
-    if (GetBlendDestroyCallback())
-        GetBlendDestroyCallback()->BlendDestroy(B);
-    m_layers.forget(B);
-    B.set_free_state();
-    end_everywhere(&B);
+    m_effects.push_back(effect);
+    tell();
+    return effect;
 }
 
 void CKinematicsAnimated::LL_HoldTracks(const bool hold)
@@ -529,111 +516,84 @@ void CKinematicsAnimated::LL_HoldTracks(const bool hold)
     m_tracks_held = hold;
 }
 
-void CKinematicsAnimated::LL_AdvanceTracks(const float seconds)
+void CKinematicsAnimated::advance(xr_vector<BlendRef>& motions, const float seconds)
 {
-    ScopeLock lock(&m_pose_lock);
-    Update_LastTime = Device.dwTimeGlobal;
-    // The end of a motion is the game's to hear on its own thread: while poses are read it waits for the end of that.
-    const bool reading = poses::phase().reading() != 0;
-    bool untold = false;
-    BlendSVecIt I, E;
-    // Cycles
-    for (u16 part = 0; part < MAX_PARTS; part++)
-    {
-        if (!m_rig->parts.part(part).Name)
-            continue;
-        I = blend_cycles[part].begin();
-        E = blend_cycles[part].end();
-        for (; I != E; I++)
+    std::erase_if(motions, [&](const BlendRef& motion) {
+        const CBlend::Step step = motion->advance(seconds);
+        if (step == CBlend::Step::Ended && motion->Callback)
         {
-            CBlend& B = *(*I);
-            const PlayCallback told = reading && B.Callback ? [](CBlend* ended) { ended->end_untold = true; } : B.Callback;
-            const bool faded = B.update(seconds, told);
-            untold |= B.end_untold;
-            if (faded)
-            {
-                DestroyCycle(B);
-                blend_cycles[part].erase(I);
-                E = blend_cycles[part].end();
-                I--;
-            }
+            motion->end_untold = true;
+            m_events.push_back({motion});
         }
-    }
-
-    if (untold)
-        poses::phase().settle_later(*this);
-
-    LL_UpdateFxTracks(seconds);
+        if (step == CBlend::Step::Gone)
+            end(motion);
+        return step == CBlend::Step::Gone;
+    });
 }
+
+void CKinematicsAnimated::advance(const float seconds)
+{
+    Update_LastTime = Device.dwTimeGlobal;
+    for (xr_vector<BlendRef>& cycles : m_cycles)
+        advance(cycles, seconds);
+    advance(m_effects, seconds);
+}
+
+// The motions come to the moment of this frame.
+void CKinematicsAnimated::catch_up()
+{
+    if (!m_tracks_held && Update_LastTime != Device.dwTimeGlobal)
+        advance(float(std::min(Device.dwTimeGlobal - Update_LastTime, 66u)) / 1000.f);
+}
+
+void CKinematicsAnimated::tell()
+{
+    if (m_events.empty() || m_telling)
+        return;
+    if (poses::phase().reading())
+    {
+        poses::phase().settle_later(*this);
+        return;
+    }
+    m_telling = true;
+    // By number: the game starts and stops motions as it hears of an end.
+    for (size_t i = 0; i < m_events.size(); ++i)
+    {
+        const Event event = m_events[i];
+        if (event.gone)
+        {
+            if (m_blend_destroy_callback)
+                m_blend_destroy_callback->BlendDestroy(event.motion);
+        }
+        else if (CBlend* const ended = event.motion.get(); ended && std::exchange(ended->end_untold, false))
+            ended->Callback(ended);
+    }
+    m_events.clear();
+    m_telling = false;
+}
+
 void CKinematicsAnimated::pose_settle()
 {
     inherited::pose_settle();
-    // By number: the game may start and stop motions as it hears of an end.
-    for (u32 i = 0; i < blend_pool.size(); ++i)
-    {
-        CBlend& B = blend_pool[i];
-        if (B.end_untold && B.blend_state() != CBlend::eFREE_SLOT)
-        {
-            B.end_untold = false;
-            B.Callback(&B);
-        }
-    }
+    ScopeLock lock(&m_pose_lock);
+    tell();
 }
-void CKinematicsAnimated::LL_UpdateFxTracks(float dt)
-{
-    // FX
-    BlendSVecIt I, E;
-    I = blend_fx.begin();
-    E = blend_fx.end();
-    for (; I != E; I++)
-    {
-        CBlend& B = *(*I);
-        if (!B.stop_at_end_callback)
-        {
-            B.playing = false;
-            continue;
-        }
-        // B.timeCurrent += dt*B.speed;
-        B.update_time(dt);
-        switch (B.blend_state())
-        {
-        case CBlend::eFREE_SLOT: NODEFAULT;
 
-        case CBlend::eAccrue:
-            B.blendAmount += dt * B.blendAccrue * B.blendPower * B.speed;
-            if (B.blendAmount >= B.blendPower)
-            {
-                // switch to fixed
-                B.blendAmount = B.blendPower;
-                B.set_falloff_state();
-            }
-            break;
-        case CBlend::eFalloff:
-            B.blendAmount -= dt * B.blendFalloff * B.blendPower * B.speed;
-            if (B.blendAmount <= 0)
-            {
-                // destroy fx
-                // B.blend = CBlend::eFREE_SLOT;
-                m_layers.forget(B);
-                B.set_free_state();
-                end_everywhere(*I);
-                blend_fx.erase(I);
-                E = blend_fx.end();
-                I--;
-            }
-            break;
-        default: NODEFAULT;
-        }
-    }
+void CKinematicsAnimated::LL_AdvanceTracks(const float seconds)
+{
+    ScopeLock lock(&m_pose_lock);
+    advance(seconds);
+    tell();
 }
+
 void CKinematicsAnimated::UpdateTracks()
 {
-    _DBG_SINGLE_USE_MARKER;
     ScopeLock lock(&m_pose_lock);
-    if (m_tracks_held || Update_LastTime == Device.dwTimeGlobal)
-        return;
-    LL_AdvanceTracks(float(std::min(Device.dwTimeGlobal - Update_LastTime, 66u)) / 1000.f);
+    catch_up();
+    tell();
 }
+
+CKinematicsAnimated::~CKinematicsAnimated() { give_back_motions(); }
 
 void CKinematicsAnimated::Release()
 {
@@ -659,6 +619,14 @@ void CKinematicsAnimated::Spawn()
     IBlend_Startup();
     m_tracks_held = false;
 }
+
+// Whoever still holds a motion of it is to see that it is over, though the model may wait to be used again.
+void CKinematicsAnimated::Depart()
+{
+    inherited::Depart();
+    IBlend_Startup();
+}
+
 void CKinematicsAnimated::LL_SetChannelFactor(u16 channel, float factor)
 {
     ScopeLock lock(&m_pose_lock);
@@ -666,28 +634,7 @@ void CKinematicsAnimated::LL_SetChannelFactor(u16 channel, float factor)
 }
 void CKinematicsAnimated::IBlend_Startup()
 {
-    _DBG_SINGLE_USE_MARKER;
-    CBlend B;
-
-    B.set_free_state();
-    B.end_untold = false;
-
-#ifdef DEBUG
-    B.set_falloff_state();
-#endif
-
-    blend_pool.clear();
-    for (u32 i = 0; i < MAX_BLENDED_POOL; i++)
-    {
-        blend_pool.push_back(B);
-#ifdef DEBUG
-        blend_pool.back().set_free_state();
-#endif
-    }
-    // cycles+fx clear
-    for (u32 i = 0; i < MAX_PARTS; i++)
-        blend_cycles[i].clear();
-    blend_fx.clear();
+    give_back_motions();
     BoneSet all;
     for (u16 bone = 0; bone < LL_BoneCount(); ++bone)
         all.set(bone);
@@ -695,15 +642,16 @@ void CKinematicsAnimated::IBlend_Startup()
     std::ranges::fill(m_channel_shares, 1.f);
 }
 
-CBlend* CKinematicsAnimated::IBlend_Create()
+void CKinematicsAnimated::give_back_motions()
 {
-    UpdateTracks();
-    _DBG_SINGLE_USE_MARKER;
-    for (auto &it : blend_pool)
-        if (it.blend_state() == CBlend::eFREE_SLOT)
-            return &it;
-    FATAL("Too many blended motions requisted");
-    return nullptr;
+    const auto over = [](xr_vector<BlendRef>& motions) {
+        for (const BlendRef& motion : motions)
+            motion.give_back();
+        motions.clear();
+    };
+    std::ranges::for_each(m_cycles, over);
+    over(m_effects);
+    m_events.clear();
 }
 
 void CKinematicsAnimated::Rig::add(shared_motions&& motions, const vecBones& bones)
@@ -902,7 +850,6 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
 
     check_described_motions(N);
 
-    // Init blend pool
     IBlend_Startup();
 }
 
@@ -921,18 +868,17 @@ void CKinematicsAnimated::motion_places(const BoneSet& moved, const BoneSources&
             continue;
         poses::PlayedMotion motions[MAX_BLENDED];
         u32 count = 0;
-        for (const CBlend* const blend : area.motions)
+        for (const BlendRef& blend : area.motions)
         {
             if (!(sources.channels & 1 << blend->channel))
                 continue;
-            CBlend later;
-            later.set(*blend);
+            CBlend then = *blend;
             if (sources.ahead > 0.f)
-                later.update(sources.ahead, nullptr);
-            poses::PlayedMotion& motion = motions[count++] = played(blend->motionID, later.timeCurrent);
+                then.advance(sources.ahead);
+            poses::PlayedMotion& motion = motions[count++] = played(then.motionID, then.timeCurrent);
             motion.blend = blend;
-            motion.channel = blend->channel;
-            motion.weight = AnimationBlend::ApplyCurve(later.blendAmount, blend->blendPower);
+            motion.channel = then.channel;
+            motion.weight = AnimationBlend::ApplyCurve(then.blendAmount, then.blendPower);
         }
         poses::mix({.motions = {motions, count}, .channel_shares = m_channel_shares, .bound = m_rig->bound.data(),
             .layers = sources.bare ? sources.over : m_layers.all()}, asked, places);
@@ -946,10 +892,11 @@ void CKinematicsAnimated::motion_alone(
     poses::mix({.motions = {&alone, 1}, .channel_shares = m_channel_shares, .bound = m_rig->bound.data()}, bones, places);
 }
 
-void CKinematicsAnimated::LL_MotionPose(
-    const MotionID id, const float seconds, xr_vector<Fmatrix>& places, const u16 partition)
+void CKinematicsAnimated::LL_MotionPose(const MotionID id, const float seconds, const std::span<Fmatrix> places,
+    const u16 partition, const std::span<const poses::Layer> over)
 {
-    places.assign(LL_BoneCount(), Fidentity);
+    R_ASSERT(places.size() >= LL_BoneCount());
+    std::ranges::fill(places, Fidentity);
     if (!motion_id_usable(id, "LL_MotionPose"))
         return;
     BoneSet moved;
@@ -961,8 +908,9 @@ void CKinematicsAnimated::LL_MotionPose(
     motion_alone(id, seconds, moved, about_parents);
     for (const auto& [bone, parent] : m_tree->from(m_tree->root()))
     {
-        places[bone].mul_43(parent == BI_NONE ? Fidentity : places[parent],
-            moved.test(bone) ? about_parents[bone] : (*bones)[bone]->bind_transform);
+        const Fmatrix& stands_on = parent == BI_NONE ? Fidentity : places[parent];
+        places[bone].mul_43(stands_on, moved.test(bone) ? about_parents[bone] : (*bones)[bone]->bind_transform);
+        poses::apply(over, bone, stands_on, places[bone]);
     }
 }
 

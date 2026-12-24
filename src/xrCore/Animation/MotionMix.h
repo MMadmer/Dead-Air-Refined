@@ -18,7 +18,7 @@ constexpr bool channel_adds(const u32 channel) { return channel >= 2; }
 
 struct PlayedMotion
 {
-    const CBlend* blend{}; // the one that plays it, for the layers that turn a motion
+    BlendRef blend; // the one that plays it, for the layers that turn a motion
     const ClipSet* clips{};
     const u16* bones{}; // of every track of the file, as ClipSet::sample takes them
     u16 clip{};

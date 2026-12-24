@@ -2,13 +2,14 @@
 
 #include "interactive_motion.h"
 #include "Include/xrRender/Kinematics.h"
+#include "xrCore/Animation/Blends.h"
 class imotion_position;
 enum motion_history_state;
 class imotion_position : public interactive_motion
 {
 private:
     float time_to_end;
-    CBlend* blend;
+    BlendRef blend;
     // How far past the motions the bones stand while the way of the body is looked at.
     float m_ahead{};
     u32 m_moved_at{}; // the moment the body has come to

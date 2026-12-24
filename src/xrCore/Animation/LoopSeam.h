@@ -7,7 +7,7 @@
 
 // Seamless loops for every cycled motion, as it is read (motions_value::load), from any omf: the
 // game's, a mod's, a module's. A cycle runs over count-1 frames and shows the last key at the very
-// instant it turns back to the first (CBlend::update_time), so the last key has to be the first
+// instant it turns back to the first (CBlend::advance), so the last key has to be the first
 // one. A clip whose end does not run into its start (a step or more short of it, a plateau, an
 // overshoot) jumps or kinks there each turn: its seam is rebuilt. Each channel's own motion is
 // learnt from the clip (Burg linear prediction, a local parabola when that predicts worse),

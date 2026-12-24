@@ -91,7 +91,7 @@ void sample(const MotionMix& mix, const PlayedMotion& motion, const BoneSet& bon
     }
     for (const Layer& layer : mix.layers)
     {
-        if (layer.kind == LayerKind::MotionTurn && layer.motion == motion.blend && bones.test(layer.bone))
+        if (layer.kind == LayerKind::MotionTurn && motion.blend && layer.motion == motion.blend && bones.test(layer.bone))
             keys[layer.bone].Q.set(layer.value);
     }
 }

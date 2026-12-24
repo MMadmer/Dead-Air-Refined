@@ -377,9 +377,9 @@ TEST(animation, every_motion_moves_the_bones_of_its_part)
             for (const auto& [motion, id] : model.motions(fx))
             {
                 CHECK(model->LL_MotionFrames(id), "%s: %s", name, motion.c_str());
-                xr_vector<Fmatrix> places;
+                xr_vector<Fmatrix> places(model->LL_BoneCount());
                 model->LL_MotionPose(id, 0.f, places);
-                CHECK(places.size() == model->LL_BoneCount() && std::ranges::all_of(places, [](const Fmatrix& m) { return _valid(m); }),
+                CHECK(std::ranges::all_of(places, [](const Fmatrix& m) { return _valid(m); }),
                     "%s: %s", name, motion.c_str());
             }
     }
@@ -462,7 +462,7 @@ TEST(animation, timing_of_the_game)
                 if (ended)
                     end_frame = frame;
             }
-            const CBlend* blend = nullptr;
+            BlendRef blend;
             for (u32 part = 0; part < MAX_PARTS && !blend; ++part)
                 blend = model->LL_PartBlend(part, 0);
             snprintf(text, sizeof(text), " length %.4f ends %u calls %u time %.4f amount %.4f\n",
@@ -888,14 +888,14 @@ TEST(animation, a_bone_lets_the_weakest_motion_go)
     Skeleton& model = *posed.model.instance;
     const u16 root = model.LL_GetBoneRoot();
     const auto cycles = pick(posed.model.motions(false), 24);
-    std::vector<CBlend*> playing;
+    std::vector<BlendRef> playing;
     u16 part = 0;
     while (part < MAX_PARTS && std::ranges::find(model.partitions().part(part).bones, u32(root)) == model.partitions().part(part).bones.end())
         ++part;
     CHECK(part < MAX_PARTS);
     for (u32 i = 0; i < MAX_BLENDED + 4; ++i)
     {
-        CBlend* const blend = model.LL_PlayCycle(part, cycles[i].second, TRUE, nullptr, nullptr, 1);
+        const BlendRef blend = model.LL_PlayCycle(part, cycles[i].second, TRUE, nullptr, nullptr, 1);
         CHECK(blend);
         if (!blend)
             return;
@@ -932,21 +932,96 @@ TEST(animation, an_effect_moves_what_hangs_on_its_bone)
     Skeleton& model = *posed.model.instance;
     const auto effects = posed.model.motions(true);
     CHECK(!effects.empty());
-    CBlend* const effect = effects.empty() ?
-        nullptr :
-        model.LL_PlayFX(posed.spine, effects.begin()->second, 100.f, 100.f, 1.f, 1.f);
+    if (effects.empty())
+        return;
+    const BlendRef effect = model.LL_PlayFX(posed.spine, effects.begin()->second, 100.f, 100.f, 1.f, 1.f);
     CHECK(effect);
     if (!effect)
         return;
-    // One step brings it to its whole, the next takes it away.
-    model.LL_UpdateFxTracks(1.f);
+    // One step brings it to its whole, the next takes it away; the cycle under it stands.
+    for (u32 part = 0; part < MAX_PARTS; ++part)
+        if (const BlendRef cycle = model.LL_PartBlend(part, 0))
+            cycle->playing = false;
+    model.LL_AdvanceTracks(1.f);
+    CHECK(effect);
     effect->timeCurrent = effect->timeTotal * 0.5f;
     const std::vector<Fmatrix> moved = places(model);
     const u16 root = model.LL_GetBoneRoot();
     CHECK(apart(moved[root], posed.bare[root]) < 1e-6f);
     CHECK(apart(moved[posed.spine], posed.bare[posed.spine]) > 1e-4f && apart(moved[posed.head], posed.bare[posed.head]) > 1e-4f);
-    model.LL_UpdateFxTracks(1.f);
+    model.LL_AdvanceTracks(1.f);
+    CHECK(!effect);
     check_places(places(model), posed.bare, "the effect is over");
+}
+
+// A motion ends by fading away, by a cut, by being closed and with its skeleton, and everyone who holds it sees it.
+TEST(animation, who_holds_a_motion_sees_its_end)
+{
+    if (!mount())
+        return;
+    Posed posed;
+    CHECK(posed);
+    if (!posed)
+        return;
+    Skeleton& model = *posed.model.instance;
+    struct Told : IBlendDestroyCallback
+    {
+        std::vector<BlendRef> gone;
+        void BlendDestroy(const BlendRef& motion) override
+        {
+            CHECK(!motion);
+            gone.push_back(motion);
+        }
+    } told;
+    const auto cycles = pick(posed.model.motions(false), 5);
+    const auto play = [&](const size_t which, const BOOL mix) {
+        return model.LL_PlayCycle(0, cycles[which].second, mix, 2.f, 2.f, 1.f, FALSE, nullptr, nullptr);
+    };
+
+    const BlendRef first = play(4, FALSE);
+    model.SetBlendDestroyCallback(&told);
+    const BlendRef second = play(0, TRUE);
+    CHECK(first && second && first != second && told.gone.empty());
+    model.LL_AdvanceTracks(0.4f);
+    CHECK(first && told.gone.empty());
+    model.LL_AdvanceTracks(0.2f);
+    CHECK(!first && second && told.gone == std::vector{first});
+    const BlendRef third = play(1, FALSE);
+    CHECK(!second && third && told.gone == (std::vector{first, second}));
+    model.LL_CloseCycle(0, 1 << 0);
+    CHECK(!third && told.gone == (std::vector{first, second, third}));
+
+    // Whoever hears of an end may play the next motion at once, and that one goes on.
+    struct Next
+    {
+        Skeleton& model;
+        MotionID id;
+        u32 calls{};
+        BlendRef plays{};
+    } next{model, cycles[3].second};
+    const BlendRef once = model.LL_PlayCycle(0, cycles[2].second, FALSE, 0.f, 0.f, 1.f, TRUE, [](CBlend* over) {
+        Next& next = *static_cast<Next*>(over->CallbackParam);
+        ++next.calls;
+        next.plays = next.model.LL_PlayCycle(0, next.id, FALSE, 0.f, 0.f, 1.f, FALSE, nullptr, nullptr);
+    }, &next);
+    CHECK(once && !next.calls);
+    model.LL_AdvanceTracks(once->timeTotal);
+    CHECK(next.calls == 1 && !once && next.plays && next.plays->timeCurrent == 0.f && told.gone.back() == once);
+    model.LL_AdvanceTracks(0.1f);
+    CHECK(next.calls == 1 && next.plays && next.plays->timeCurrent > 0.f);
+
+    // There is no number of motions a skeleton stops at.
+    std::vector<BlendRef> many;
+    for (int i = 0; i < 300; ++i)
+        many.push_back(model.LL_PlayCycle(0, cycles[4].second, TRUE, nullptr, nullptr, 1));
+    CHECK(std::ranges::all_of(many, [](const BlendRef& motion) { return bool(motion); }));
+    model.LL_CloseCycle(0, 1 << 1);
+    CHECK(std::ranges::none_of(many, [](const BlendRef& motion) { return bool(motion); }) && next.plays);
+    model.SetBlendDestroyCallback(nullptr);
+
+    model.Depart();
+    CHECK(!next.plays && !model.LL_PartBlendsCount(0));
+    model.Spawn();
 }
 
 // What a motion is at a moment of its own time is asked of the motion, and whatever plays stays as it is.
@@ -966,7 +1041,7 @@ TEST(animation, a_motion_is_read_at_any_time)
         for (const float at : {0.f, 0.4f, 0.97f})
         {
             Fmatrix place;
-            xr_vector<Fmatrix> pose, part;
+            xr_vector<Fmatrix> pose(model.LL_BoneCount()), part(model.LL_BoneCount());
             model.LL_MotionPlace(id, length * at, root, place);
             model.LL_MotionPose(id, length * at, pose);
             CHECK(apart(place, pose[root]) < 1e-5f, "%s at %g", name.c_str(), at);

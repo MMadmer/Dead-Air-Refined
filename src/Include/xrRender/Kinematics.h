@@ -97,7 +97,7 @@ public:
     // What stands over the motions, see PoseLayers.h.
     virtual poses::LayerId AddLayer(const poses::Layer& layer) = 0;
     virtual void SetLayer(poses::LayerId id, const Fmatrix& value) = 0;
-    virtual void WeighLayer(poses::LayerId id, poses::LayerWeight by, const CBlend* motion) = 0;
+    virtual void WeighLayer(poses::LayerId id, poses::LayerWeight by, const BlendRef& motion) = 0;
     virtual void RemoveLayer(poses::LayerId& id) = 0;
     virtual void ClearLayers() = 0;
 

@@ -43,7 +43,7 @@ class CBaseMonster;
 class CSpaceRestrictor;
 class CAttachableItem;
 class animation_movement_controller;
-class CBlend;
+class BlendRef;
 class ai_obstacle;
 
 class IKinematics;
@@ -248,7 +248,7 @@ public:
     virtual bool NeedToDestroyObject() const override;
     virtual void DestroyObject() override;
     // animation_movement_controller
-    virtual void create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation) override;
+    virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation) override;
     virtual void destroy_anim_mov_ctrl() override;
     virtual void update_animation_movement_controller();
     virtual bool animation_movement_controlled() const override;

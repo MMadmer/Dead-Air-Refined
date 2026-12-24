@@ -118,7 +118,7 @@ bool Moving::take_joint()
 bool Moving::take_animation()
 {
     CPhysicsShell& shell = *m_object.PPhysicsShell();
-    const CBlend* blend = shell.PPhysicsShellAnimator() ? m_object.anim_blend() : nullptr;
+    const BlendRef blend = shell.PPhysicsShellAnimator() ? m_object.anim_blend() : BlendRef{};
     if (!blend || !(blend->timeTotal > 0.f))
         return false;
 
@@ -128,7 +128,7 @@ bool Moving::take_animation()
     xr_vector<u16> bones;
     for (u16 i = 0; i < shell.get_ElementsNumber(); ++i)
         bones.push_back(shell.get_ElementByStoreOrder(i)->m_SelfID);
-    xr_vector<Fmatrix> poses(bones.size() * count), places;
+    xr_vector<Fmatrix> poses(bones.size() * count), places(kinematics.LL_BoneCount());
     for (u32 key = 0; key < count; ++key)
     {
         motions.LL_MotionPose(
@@ -228,7 +228,7 @@ void Moving::fall_apart()
 void Moving::observe_animation()
 {
     CPhysicsShell* shell = m_object.PPhysicsShell();
-    const CBlend* blend = m_object.anim_blend();
+    const BlendRef blend = m_object.anim_blend();
     if (!shell || !shell->PPhysicsShellAnimator() || !blend || !(blend->timeTotal > 0.f))
     {
         fall_apart();

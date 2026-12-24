@@ -120,7 +120,7 @@ void CCharacterPhysicsSupport::in_Load(LPCSTR section)
     CPHDestroyable::Load(section);
 }
 
-void CCharacterPhysicsSupport::run_interactive(CBlend* B)
+void CCharacterPhysicsSupport::run_interactive(const BlendRef& B)
 {
     VERIFY(!m_interactive_animation);
     m_interactive_animation = xr_new<interactive_animation>(&m_EntityAlife, B);
@@ -132,7 +132,7 @@ void CCharacterPhysicsSupport::update_interactive_anims()
         return;
     VERIFY(m_EntityAlife.cast_stalker());
     CAI_Stalker* stalker = m_EntityAlife.cast_stalker();
-    CBlend* b = stalker->animation().global().blend();
+    const BlendRef b = stalker->animation().global().blend();
     if (b && !m_interactive_animation && stalker->animation().global().callback_on_collision())
         run_interactive(b);
     if (m_interactive_animation && !m_interactive_animation->update(m_EntityAlife.XFORM()))

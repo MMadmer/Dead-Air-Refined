@@ -15,7 +15,7 @@ u16 dbg_frame_count = 0;
 #endif
 
 animation_movement_controller::animation_movement_controller(
-    Fmatrix* _pObjXForm, const Fmatrix& inital_pose, IKinematics* _pKinematicsC, CBlend* b)
+    Fmatrix* _pObjXForm, const Fmatrix& inital_pose, IKinematics* _pKinematicsC, const BlendRef& b)
     : m_pObjXForm(*_pObjXForm), m_startObjXForm(inital_pose), m_poses_blending(Fidentity, Fidentity, -1.f),
       m_pKinematicsC(_pKinematicsC),  m_pKinematicsA(smart_cast<IKinematicsAnimated*>(_pKinematicsC)),  m_control_blend(b)
 {
@@ -54,11 +54,10 @@ animation_movement_controller::animation_movement_controller(
 
 animation_movement_controller::~animation_movement_controller()
 {
-    if (IsActive())
+    if (m_still_root)
         deinitialize();
 }
 
-IC bool is_blending_in(CBlend& b) { return b.blend_state() == CBlend::eAccrue && b.blendPower - EPS > b.blendAmount; }
 void animation_movement_controller::deinitialize()
 {
 #ifdef DEBUG
@@ -73,7 +72,7 @@ void animation_movement_controller::deinitialize()
 
     m_pKinematicsC->RemoveLayer(m_still_root);
     m_pKinematicsA->SetBlendDestroyCallback(nullptr);
-    m_control_blend = nullptr;
+    m_control_blend = {};
 
 #ifdef DEBUG
     if (dbg_draw_animation_movement_controller)
@@ -86,7 +85,11 @@ void animation_movement_controller::deinitialize()
 #endif
 }
 
-bool animation_movement_controller::IsBlending() const { return is_blending_in(*m_control_blend); }
+bool animation_movement_controller::IsBlending() const
+{
+    return m_control_blend && m_control_blend->blend_state() == CBlend::eAccrue &&
+        m_control_blend->blendPower - EPS > m_control_blend->blendAmount;
+}
 
 Fmatrix animation_movement_controller::root_at(const float seconds) const
 {
@@ -124,7 +127,7 @@ void animation_movement_controller::OnFrame()
         m_poses_blending.pose(m_pObjXForm, now);
 }
 
-void animation_movement_controller::NewBlend(CBlend* B, const Fmatrix& new_matrix, bool local_animation)
+void animation_movement_controller::NewBlend(const BlendRef& B, const Fmatrix& new_matrix, bool local_animation)
 {
     VERIFY(IsActive());
 
@@ -157,11 +160,10 @@ void animation_movement_controller::NewBlend(CBlend* B, const Fmatrix& new_matri
         m_poses_blending = poses_blending(Fidentity, Fidentity, -1.f);
 }
 
-bool animation_movement_controller::IsActive() const { return !!m_control_blend; }
-void animation_movement_controller::BlendDestroy(CBlend& blend)
+bool animation_movement_controller::IsActive() const { return bool(m_control_blend); }
+void animation_movement_controller::BlendDestroy(const BlendRef& motion)
 {
-    VERIFY(m_control_blend);
-    if (m_control_blend == &blend)
+    if (m_control_blend == motion)
         deinitialize();
 }
 
