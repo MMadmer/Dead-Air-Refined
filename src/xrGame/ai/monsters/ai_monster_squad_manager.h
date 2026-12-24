@@ -1,39 +1,32 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #pragma once
 
-class CMonsterSquad;
+#include "ai_monster_squad.h"
+
 class CEntity;
 
+// The packs: one for every team, squad and group that has had a member. An empty one waits for who comes next.
 class CMonsterSquadManager
 {
-    //------------------------------------------------------------------------
-    // Monster classification: Team -> Level -> Squad
-    // Note: Its names differ from global ones, which are: Team -> Squad -> Group
-    //		 but nesting hierarchy logically means the same
-    //		 Team->Level->Squad used only for private members and functions
-    //------------------------------------------------------------------------
-
-    using MONSTER_SQUAD_VEC = xr_vector<CMonsterSquad*>;
-    using MONSTER_LEVEL_VEC = xr_vector<MONSTER_SQUAD_VEC>;
-    using MONSTER_TEAM_VEC = xr_vector<MONSTER_LEVEL_VEC>;
-
-    MONSTER_TEAM_VEC team;
+    struct Entry
+    {
+        u32 key; // the team, the squad and the group, a byte each
+        xr_unique_ptr<CMonsterSquad> squad;
+    };
+    xr_vector<Entry> m_squads; // by the key
 
 public:
-    CMonsterSquadManager();
-    ~CMonsterSquadManager();
+    void register_member(CEntity* entity);
+    // From whatever squad it is in.
+    void remove_member(const CEntity* entity);
 
-    void register_member(u8 team_id, u8 squad_id, u8 group_id, CEntity* e);
-    void remove_member(u8 team_id, u8 squad_id, u8 group_id, CEntity* e);
+    // Null when its team, squad and group have never had a member.
+    CMonsterSquad* get_squad(const CEntity* entity) const;
 
-    CMonsterSquad* get_squad(u8 team_id, u8 squad_id, u8 group_id);
-    CMonsterSquad* get_squad(const CEntity* entity);
-
-    void update(CEntity* entity);
-
-    void remove_links(const xr_vector<IGameObject*>& objects);
+    // Once in a think of a member: the leader gives its orders.
+    void update(const CEntity* entity);
 };
 
-IC CMonsterSquadManager& monster_squad();
+CMonsterSquadManager& monster_squad();
 extern CMonsterSquadManager* g_monster_squad;
-
-#include "ai_monster_squad_manager_inline.h"

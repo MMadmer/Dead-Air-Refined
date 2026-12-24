@@ -167,6 +167,27 @@ A level of the module's own uses the same file for its glows, its sound
 environments and its spot lights. A game that does this states `level-things`; an
 older game ignores the file.
 
+**Ways over a gap.** The AI map joins a node to its neighbours alone. `[link:<name>]` in
+`overlay.things` joins two places it does not - `position` and `to`, both within a metre of the
+floor; `kind`, one of `jump`, `drop`, `ladder`, `climb`, `door`, `takeoff`; `cost`, the metres of
+walking it is worth (left out: its length); `both = true` for the way back:
+
+```
+[link:attic]
+position = 12.4, 0.1, -30.2
+to       = 12.9, 3.3, -31.0
+kind     = ladder
+both     = true
+```
+
+A creature goes by the kinds its own section names and by no other: `nav_links = jump, ladder`
+in the section of a monster or a stalker. Without the line it finds the paths it always
+found, so nothing of the game changes until a section says so - the module's own creature, or one
+of the game's through a patch. The creature walks to the near end, is led over - a jump and
+a drop are thrown, a ladder and a `climb` go up the wall and over its edge, a door and a
+`takeoff` go straight - and walks on from the far end; its animation stays the one of its
+walk or run. A game that does this states `level-links`.
+
 The `.ogf` must be baked in **world space** (the authoring tool's OGF export does that)
 and static — skeletons and dynamics are rejected with a log line. Every module
 contributes its own registry; these files live outside `gamedata/` on purpose,
@@ -1571,9 +1592,7 @@ Rules and limits:
 - Bone names are matched case-insensitively; they are lowercased on both sides.
 - A name absent from the current visual is skipped silently. Nothing is logged, so
   a typo looks exactly like the key doing nothing.
-- Only the first 64 bones of a visual can be addressed. The engine's visibility mask
-  is 64 bits wide; bones past that index are skipped instead of corrupting a
-  neighbour.
+- Any bone of a visual can be named; a visual has up to 256 of them.
 - The keys apply only while `scope_status` is attachable. A weapon with a permanent
   scope, or one whose scope was promoted to permanent by an upgrade, ignores them.
 - Visibility affects the first-person model only. The world model is untouched, which
@@ -1971,6 +1990,17 @@ the first) say how fast the beam catches up, and higher values hold it closer to
 `torch_offset` and `omni_offset` place the lights. The torches of other characters shine along
 their heads as before.
 
+## Lamps with `use_extra_light`
+
+A hanging lamp whose section says `use_extra_light = true` (and that has no ambient light of its own) shines with a cone
+half as wide and, from the third step of the lighting quality on, with a second, round light of three times its range and
+0.35 of its brightness, which stands for the light the walls throw back; `use_extra_shadow = true` gives that one a shadow.
+The beam itself has a fifth of the lamp's brightness at every quality when the lamp is of one colour, and all of it when
+the lamp has a `color_animator`: that is how such lamps have always been lit, and levels are lit by it.
+
+A zone's idle light with `use_extra_light = true` has the same round light, and its own keeps 0.7 of the colour while that
+one burns.
+
 ## Lamp falloff
 
 The local lights fell off by the stock window `saturate(1 - d^2/R^2)`: no hot spot, a pool of
@@ -2100,7 +2130,11 @@ What follows from it:
   1.4 seconds before they reach it, for a door that takes longer as much sooner as it takes, up to 4 seconds. Who goes
   through the doorway asks for the door to be opened, who only passes where the open leaf would stand for it to be shut.
   The door itself is moved by its script in `use_callback`, as before.
-- **People wait** for a leaf, a gate or a platform on its way that would meet them within a second and a half.
+- **Other creatures do so with `can_open_doors = true`** in their section; without it (the default) a shut door is a wall
+  to them, as before. The script of the door gets the creature in `use_callback` as the one who uses it: a script that
+  takes its user for a person has to ask who it is before a creature that opens doors meets it.
+- **People and creatures wait** for a leaf, a gate or a platform on its way that would meet them within a second and a half,
+  for six seconds at most.
 - **Whoever stands on a platform goes along with it**, turns with it, walks and jumps relative to it and keeps its speed
   when jumping off: the player, people, creatures. So does whoever stands on a thing at least four times as heavy, the
   roof of a car included.
@@ -4892,7 +4926,8 @@ on the loading screen, anywhere.
 
 ## NPC AI: what scripts and configs see now
 
-Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants hunt as before. Every public name and call
+Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants hunt as before, by rows that a config may
+change ("The brain of a mutant" below). Every public name and call
 form stays, but several existing calls now answer from the NPC's own knowledge instead of the truth. A script that
 relied on the old answers keeps running and gets honest ones.
 
@@ -4982,6 +5017,92 @@ without a profile gets `ai_profile_default`, scaled by rank band, and one log li
 
 **Testing.** `ai_feature <name> 0/1` switches one part of the AI at run time (`all` for everything; stock behaviour
 when off), `ai_stats` prints the counters, `ai_log_period <ms>` prints them periodically. None of them is saved.
+
+## The brain of a mutant
+
+What a mutant does is chosen by rows of data: its **skills**. At every update the rows are asked from the highest
+priority down, and the first one whose conditions hold is what the mutant does. The engine has the rows of every
+species built in; a config changes, adds or takes out single rows by name, for a species or for one monster section.
+
+```ini
+[brain_boar]                              ; every boar; [brain_<species>]
+panic   = 800, Panic, enemy, health_below:0.3      ; a boar fears nobody until it is hurt
+eat     = off                             ; and never stops to eat
+
+[boar_strong]:boar_weak
+brain   = brain_of_my_boar                ; this section alone, over the rows of its species
+
+[brain_of_my_boar]
+attack.flee = off                         ; a row of a choice below: "<choice>.<row>"
+```
+
+A row is `<name> = <priority>, <state>[, <condition>]...[, until_done[, <condition to begin>]...]`:
+
+- the **priority** is a whole number, the greater one is asked first; of two equal ones the row that came first;
+- the **state** is what the mutant does, by the names below; `none` lets whatever plays go on. A species that lacks one
+  of the common states gets it with the row that names it;
+- a **condition** is a word, with `!` before it when it must not hold and with `:` before its value if it takes one.
+  All conditions of a row must hold;
+- **`until_done`** makes the row last: it begins once its state is able to begin (there is a corpse to go to, a place
+  to steal to) and goes on until the state is complete. The conditions after it are asked at the beginning only, and
+  `rested:<ms>` among them is a pause since the row was last done. The conditions before it are asked all the time.
+
+A row that cannot be read, a state that is not to be chosen from there and a choice the species does not make are named
+in the log (`! [section] row = ...`) and left out; the rest of the rows works.
+
+| Condition | Holds when |
+|---|---|
+| `enemy`, `enemy_is_actor` | it knows an enemy; the enemy is the player |
+| `enemy_unseen:<ms>`, `enemy_nearer:<m>` | the enemy was last seen longer ago; is nearer |
+| `engaged` | the enemy is worth a fight to the species: a dog minds its home and its pack, a poltergeist what it has detected; for the others the same as `enemy` |
+| `afraid` | the enemy is too strong for it |
+| `hit`, `hit_within:<ms>` | it remembers a hit; one that recent |
+| `hears_dangerous`, `hears_interesting` | a sound of that kind |
+| `corpse` | it knows a corpse to eat |
+| `despondent`, `health_below:<0..1>` | its morale is gone; its health is under that share |
+| `at_home` | it stands within its home |
+| `controlled` | a controller leads it |
+| `attacks_on_move`, `runs_attack` | it is able to bite as it runs; to leap with its blow |
+| `rest_ordered`, `follow_ordered` | the leader of its squad says so |
+| `role:<name>` | the leader gave it that role in the attack (below) |
+| `busy` | an animation of a scene or of its own plays (a bloodsucker, a dog, a zombie) |
+| `drags`, `hides`, `scans`, `strolls` | a bloodsucker leaps to drag its prey away; a psy dog is out of its copies; a burer looks round; a resting mutant has lain long enough (in the choice `rest` alone) |
+| `chance:<0..1>` | so often, drawn at every update |
+| `opening`, `after:<state>` | nothing of this choice has run yet; that state ran last |
+
+The states a mutant may choose between, by the choice. The first one is of the mutant itself and has no name:
+
+| Choice | States | Rows of the engine, the most important first |
+|---|---|---|
+| (the mutant) | `Rest`, `Panic`, `Attack`, `Eat`, `HearInterestingSound`, `HearDangerousSound`, `Hitted` for all; `Controlled` where a controller may lead it; `Custom`, `Vampire_Execute` (bloodsucker), `BurerScanning` (burer), `Attack_Psy` (psy dog), `Attack_AttackHidden` (poltergeist) | `drag`, `busy`, `controlled`, `vampire`, `hide`, `panic`, `attack`, `hit`, `interest`, `alarm`, `scan`, `eat`, `rest`, as far as the species has them |
+| `attack` | `Attack_MoveToHomePoint`, `Attack_Steal`, `AttackCamp`, `Attack_FindEnemy`, `Attack_RunAway`, `Attack_RunAttack`, `Attack_OnTheRun`, `Attack_Melee`, `Attack_Run` | `home`, `steal`, `camp`, `search`, `flee`, `lunge`, `on_the_run`, `melee`, `run` |
+| `rest` | `SmartTerrainTask`, `CustomMoveToRestrictor`, `Rest_MoveToHomePoint`, `Squad_Rest`, `Squad_RestFollow`, `Rest_WalkGraphPoint`, `Rest_Idle`, `Rest_Fun`, `Rest_Sleep` | `task`, `restrictor`, `home`, `squad_rest`, `squad_follow`, `stroll`, `idle` |
+
+The species are `bloodsucker`, `boar`, `burer`, `cat`, `chimera`, `controller`, `dog`, `flesh`, `fracture`,
+`poltergeist`, `pseudodog`, `pseudogigant`, `psy_dog`, `snork`, `tushkano` and `zombie`; a species is the class of a
+section, not its name. The rows of the engine with their priorities are `src/xrGame/ai/monsters/brain_rows.cpp`. The
+attack of a dog, a burer, a controller, a chimera and a poltergeist is one state with rules of its own: they make no
+choice `attack`. A dog rests by rules of its own too.
+
+Mutants of one team, squad and group are a **pack**. Its leader is the one that spoke up to lead (a dog that wakes the
+pack) while it lives, else the living one with the lowest object id, and the pack is ordered by the brain of its leader.
+Those that attack one enemy share the ways to it out by roles, rows of the choice `squad`:
+
+```ini
+[brain_pseudodog]
+squad.rear   = off                        ; nobody runs round to the back
+squad.biter  = 850, front, nearest, 2     ; two more go straight on
+attack.search = 600, Attack_FindEnemy, enemy_unseen:12000, !role:lead
+```
+
+A role is `<name> = <priority>, <way>, <nearest|farthest>[, <how many>]`: from the highest priority down each takes so
+many of those that have none yet, the nearest to the enemy or the farthest from it; without a number it takes all that
+are left, and who is left without a role comes as it likes. The ways are `front` (as the nearest one comes), `behind`
+(from the far side), `side` (across, from the side it stands on) and `ring` (the next free step round the enemy on its
+side). The engine has `lead = 900, front, nearest, 1`, `rear = 800, behind, farthest, 1` and `flank = 0, ring, nearest`.
+
+What scripts do to a mutant stands above its brain: a scripted action, a captured body and a global action (rest, eat,
+attack, panic) work as they did, and the skills are asked again when the script lets go.
 
 ## Night vision
 

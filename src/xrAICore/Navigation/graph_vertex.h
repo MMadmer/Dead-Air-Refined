@@ -37,6 +37,8 @@ public:
     IC bool operator==(const CGraphVertex& obj) const;
     IC void add_edge(CGraphVertex* vertex, const typename _graph_type::CEdge::edge_weight_type& edge_weight);
     IC void remove_edge(const _vertex_id_type& vertex_id);
+    // The edges of both directions without a word to the vertices at their other ends: for a graph that goes whole.
+    IC void forget_edges();
     IC void on_edge_addition(CGraphVertex* vertex);
     IC void on_edge_removal(const CGraphVertex* vertex);
     IC const _vertex_id_type& vertex_id() const;

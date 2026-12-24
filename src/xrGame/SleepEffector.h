@@ -7,7 +7,7 @@
 
 #include "../xrEngine/EffectorPP.h"
 #include "../xrEngine/Effector.h"
-#include "../xrEngine/CameraManager.h"
+#include "xrEngine/camera/CameraRig.h"
 
 #define SLEEP_EFFECTOR_TYPE_ID 8
 

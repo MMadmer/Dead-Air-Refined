@@ -213,7 +213,9 @@ void Skeleton::limit(CBoneData& bone, int axis, float lo_degrees, float hi_degre
 void Skeleton::bind()
 {
     instances.resize(bones.size());
-    m_visible = bones.size() < 64 ? (u64(1) << bones.size()) - 1 : ~u64(0);
+    m_visible = {};
+    for (const CBoneData* bone : bones)
+        m_visible.set(bone->GetSelfID());
     m_root = 0;
     m_box.invalidate();
     for (CBoneData* bone : bones)
@@ -250,10 +252,7 @@ u16 Skeleton::LL_BoneID(LPCSTR name)
 
 void Skeleton::LL_SetBoneVisible(u16 id, BOOL visible, BOOL recursive)
 {
-    if (visible)
-        m_visible |= u64(1) << id;
-    else
-        m_visible &= ~(u64(1) << id);
+    m_visible.set(id, visible);
     ++m_visible_stamp;
     if (!recursive)
         return;

@@ -37,6 +37,22 @@ and `dar2` of one folder) the shaders' check is off and the options' check reads
 standing in `src/tests/*_tests.cpp`, and the headless checks of the repository are listed in `cmake/XRay.Tests.cmake`. Labels:
 `unit`, `golden`, `gamedata`, `scripts`, `shaders`, and `bench`, which has a preset of its own: `ctest --preset windows-x64-bench`.
 
+### Files from anywhere
+
+```powershell
+cmake --preset windows-x64-asan
+cmake --build --preset windows-x64-asan --target GrizzlyFuzz GrizzlyFuzzGame GrizzlyTests
+python tools/qa/fuzz.py [target ...] [--seconds 60] [--program GrizzlyFuzzGame]
+ctest --preset windows-x64-asan
+```
+
+The preset builds with AddressSanitizer into a tree of its own, `build/asan`. The fuzzer gives a reader millions of broken
+files and tells which of them made it leave its memory, ask for gigabytes or never end: `GrizzlyFuzz` holds the readers whose
+modules link without the engine, `GrizzlyFuzzGame` those that need all of it, and `--list` names them. What it finds is left
+in `build/fuzz/<target>/broken`; once the reader is mended the file moves to `src/tests/corpus/<target>`, and the suite `corpus`
+of `GrizzlyTests` reads it in every build from then on. The readers without a target are those that need a graphics device or a
+loaded level: models and skeletons, a level's geometry and details, the entities of `all.spawn`, `.scop`.
+
 ## Gates
 
 | Gate | Content/runtime | Result |
@@ -59,6 +75,10 @@ standing in `src/tests/*_tests.cpp`, and the headless checks of the repository a
 | Save transaction fault models | 33 deterministic I/O/fallback cases and 10 durable crash checkpoints | Pass |
 | NQ quest runtime in game | `tools\qa\nq\Run-NqQa.ps1 -Scenario All`, three reference quests plus two broken assets as a module in an isolated QA root, and a valid quest inside the module's `.git` (made at run time - git cannot track the folder) that must not load | Pass, 10/10 scenarios with World, 110 checks, zero failures (World has 19 checks and a negative control of its own since, see the next row); the player's `savedgames` manifest is unchanged. `Dialog` drives the real talk window on the hidden desktop through the reply accelerator keys, so the engine walks its own phrase graph (`0>wolf_1>ask_more>wolf_rich>back>wolf_1>accept`) |
 | Documents | `python tools/check/docs.py`; a part of `ctest -L scripts` | Pass only with `0 wrong`: every path and document named in a document, the source or the game's data exists, README.md leads to every document, the commands and abilities the contracts name are in the source, `DEPENDENCIES.md` names the pinned revisions |
+| Layers | `python tools/check/layers.py`; a part of `ctest -L scripts` | Pass only when no file includes a module that stands on its own, writes an include in another case or with a backslash, or names what has one place (threads, Windows' types and headers, DirectX, the compiler's own words, a folder of one machine), but for the rows of `tools/check/layers_debt.txt`; a row whose debt is paid fails too |
+| Files from anywhere | `GrizzlyTests corpus`; `python tools/qa/fuzz.py` over the preset `windows-x64-asan` | Pass only when every reader lives through its seeds and its corpus in every build; under AddressSanitizer the search of a minute a target finds nothing |
+| Warnings | Any build of `Dev` or `Release` | Pass only without one: a warning of the engine's own code is an error. `cmake/XRay.Warnings.cmake` waives by module and number what the old code gives, and the list only shrinks; `-DXRAY_SHOW_WAIVED=ON` shows what it hides |
+| Static analysis | `pwsh tools/build/Check-Compile.ps1 -Changed -Analyze` | Pass only when clang-tidy, with the checks of `src/.clang-tidy`, finds nothing on the lines that differ from the branch point; what it says of old code is not told |
 | NQ behaviour graphs (headless) | `python tools\nq\run_lua.py test_examples.lua`, section `(z17)`: `.behasset` fixtures on the mock engine - a caller with all three pins of `behaviour.run` wired, a graph whose destination is a ref the caller makes later, moves and removes | Pass only at 748/748 (the whole file): `started` runs the caller on while the node waits, a natural end is `finished` and a dead cast / `behaviour.stop` / `flow.end failed` is `aborted` (exactly one of the two); a step whose ref is not in the world parks, is applied through a runtime patrol path (`xms.patrol_point`) the moment it appears, follows it when it moves and ends when it is removed; after a reload in the middle of a step `on_game_load` puts the generated logic file (`db.dynamic_ltx`) and the runtime path back BEFORE the first update, the instance's waiting node is polled again, and an NPC whose logic something else replaced is given its step back. `tools\qa\Test-NqCatalogParity.ps1`: 102 kinds, 102 implementations |
 | NQ `spawn.npc` (headless) | the same run, section `(z18)`: fixture `mod_b/npc_spawner.nqasset` walked one signal at a time | Pass only when `character = "valera"` reaches the engine as the section `<module>_<id>` and a row with a plain section spawns that section, each row keeping its own ref; a second unique Valera replaces the first and the ref that named the first names nothing afterwards; `unique = false` keeps them all and two rows of one node do not remove each other (and do not stand inside one another); a section row removes nobody of its kind unless it says `unique = true`, and then clears the kind without touching the characters; a row naming both a character and a section, neither, or a misspelt key fails the load; `"<module>.<id>"` reaches another module's character, dots of the module id and all |
 | NQ standing orders and world kinds (headless) | `python tools\nq\run_lua.py test_examples.lua`, section `(z19)`: orders given by quests and adopted from a placed NPC's `[xms_order]`, the precedence of a behaviour graph, parking offline, the load in the middle of an order, `world.transition` / `world.area` / `world.rule` / `transition_open` against a mock `xms.world` | Pass only at 799/799 (the whole file): an order parks while the NPC is offline and is applied when it comes online, a behaviour graph holding the NPC outranks it and the order resumes when the graph lets go without being handed over twice, a new order replaces the old one, `order.clear` releases the NPC, `[xms_order]` is adopted once and not again after a load, hostility to an NPC offline is set when it spawns, and the world kinds reach the engine API; an engine without `xms.world` fails the action with its own line. `tools\qa\Test-NqCatalogParity.ps1`: 112 kinds, 112 implementations |

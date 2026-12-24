@@ -2,13 +2,16 @@
 
 #include "xrEngine/CameraBase.h"
 #include "xrCore/_quaternion.h"
+#include "player/CameraClearance.h"
 
 class CCameraLook : public CCameraBase
 {
     using inherited = CCameraBase;
 
     Fvector2 lim_zoom{};
-    float dist{}, prev_d{};
+    float dist{};
+    float m_away{}; // how far from the point it looks past the camera stands
+    CameraClearance m_around;
 
 public:
     CCameraLook(IGameObject* p, u8 flags = 0) : CCameraBase(p, flags) {}
@@ -23,6 +26,9 @@ public:
     float GetWorldPitch() override { return pitch; }
 
 protected:
+    // The camera stands `way` off the point, or as near to that as things around let it: it comes closer at once and goes
+    // back as smoothly as the player has set. The view has been turned before.
+    void StandOff(const Fvector& point, const Fvector& way);
     void UpdateDistance(const Fvector& point);
 };
 

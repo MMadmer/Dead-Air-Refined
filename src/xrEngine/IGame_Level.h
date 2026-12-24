@@ -13,7 +13,7 @@
 #include "pure.h"
 
 // refs
-class CCameraManager;
+class CameraRig;
 class CCursor;
 class CCustomHUD;
 class ISpatial;
@@ -50,7 +50,7 @@ protected:
     xr_vector<ref_sound> Sounds_Random;
     u32 Sounds_Random_dwNextTime;
     bool Sounds_Random_Enabled;
-    CCameraManager* m_pCameras;
+    CameraRig* m_pCameras;
 
     // temporary
     xr_vector<ISpatial*> snd_ER;
@@ -62,7 +62,8 @@ public:
     CObjectSpace ObjectSpace;
     // The voxel terrain, if the level has one; made after the space whose static model it stands beside.
     CVoxelTerrain Terrain;
-    CCameraManager& Cameras() { return *m_pCameras; };
+    // What the player sees, his own eyes and hands included.
+    CameraRig& Cameras() { return *m_pCameras; }
     bool bReady;
 
     CInifile* pLevel;

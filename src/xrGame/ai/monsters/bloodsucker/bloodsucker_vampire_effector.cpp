@@ -69,7 +69,7 @@ CVampireCameraEffector::CVampireCameraEffector(float time, const Fvector& src, c
     dangle_current.set(0.f, 0.f, 0.f);
 }
 
-bool CVampireCameraEffector::ProcessCam(SCamEffectorInfo& info)
+bool CVampireCameraEffector::ProcessCam(CameraPose& view)
 {
     fLifeTime -= Device.fTimeDelta;
     if (fLifeTime < 0)
@@ -78,19 +78,11 @@ bool CVampireCameraEffector::ProcessCam(SCamEffectorInfo& info)
     // процент оставшегося времени
     float time_left_perc = fLifeTime / m_time_total;
 
-    // Инициализация
-    Fmatrix Mdef;
-    Mdef.identity();
-    Mdef.j.set(info.n);
-    Mdef.k.set(info.d);
-    Mdef.i.crossproduct(info.n, info.d);
-    Mdef.c.set(info.p);
-
     //////////////////////////////////////////////////////////////////////////
     float time_passed = 1 - time_left_perc;
     float cur_dist = m_dist * (_sqrt(0.5f * 0.5f - (time_passed - 0.5f) * (time_passed - 0.5f)));
 
-    Mdef.c.mad(m_direction, cur_dist);
+    view.position.mad(m_direction, cur_dist);
 
     // check the time to return
     if (time_left_perc < 0.2f)
@@ -124,15 +116,7 @@ bool CVampireCameraEffector::ProcessCam(SCamEffectorInfo& info)
     //////////////////////////////////////////////////////////////////////////
 
     // Установить углы смещения
-    Fmatrix R;
-    R.setHPB(dangle_current.x, dangle_current.y, dangle_current.z);
-
-    Fmatrix mR;
-    mR.mul(Mdef, R);
-
-    info.d.set(mR.k);
-    info.n.set(mR.j);
-    info.p.set(mR.c);
+    view.turn(dangle_current.x, dangle_current.y, dangle_current.z);
 
     return TRUE;
 }

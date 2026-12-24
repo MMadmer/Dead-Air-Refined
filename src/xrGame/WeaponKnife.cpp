@@ -511,12 +511,12 @@ void CWeaponKnife::make_hit_sort_vectors(Fvector& basis_hit_specific, float& max
     if (AsLight())
     {
         basis_hit_specific.set(0.f, 1.f, 0.f);
-        max_dist = 0.2;
+        max_dist = 0.2f;
     }
     else
     {
         basis_hit_specific.set(1.f, 0.f, 0.f);
-        max_dist = 0.1;
+        max_dist = 0.1f;
     }
 }
 
@@ -582,7 +582,7 @@ bool CWeaponKnife::SelectBestHitVictim(
         return false;
 
     if (GetHUDmode())
-        tmp_parent->Cameras().hud_camera_Matrix(parent_xform);
+        parent_xform = tmp_parent->Cameras().hands().matrix();
     else
         return false;
 

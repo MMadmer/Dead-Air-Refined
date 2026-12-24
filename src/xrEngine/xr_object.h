@@ -59,7 +59,6 @@ class CAI_ObjectLocation;
 class CScriptBinderObject;
 class ai_obstacle;
 class animation_movement_controller;
-class CCameraBase; //--#SM+#--
 
 template <typename TResult>
 class CScriptCallbackEx;
@@ -174,7 +173,6 @@ public:
     // The eyes are its own: adds the hands it sees and what they hold.
     virtual void OnHUDDraw(SceneParts& hands) = 0;
     virtual void OnRenderHUD(IGameObject* pCurViewEntity) = 0; //--#SM+#--
-    virtual void OnOwnedCameraMove(CCameraBase* pCam, float fOldYaw, float fOldPitch) = 0; //--#SM+#--
     // Active/non active
     virtual void OnH_B_Chield() = 0; // before
     virtual void OnH_B_Independent(bool justBeforeDestroy) = 0;

@@ -16,7 +16,7 @@ void CCameraFirstEye::UpdateLookat()
         return;
 
     Fvector _dest_dir;
-    _dest_dir.sub(lookat_point, vPosition);
+    _dest_dir.sub(lookat_point, pose.position);
 
     Fmatrix _m;
     _m.identity();
@@ -36,7 +36,7 @@ void CCameraFirstEye::UpdateLookat()
 
 void CCameraFirstEye::Update(const Fvector& point, Fvector& noise_dangle)
 {
-    vPosition.set(point);
+    pose.position = point;
 
     UpdateLookat();
 
@@ -54,15 +54,7 @@ void CCameraFirstEye::Update(const Fvector& point, Fvector& noise_dangle)
     mR.rotation(Q);
     mR.transpose();
     mR.mulB_43(R);
-
-    vDirection.set(mR.k);
-    vNormal.set(mR.j);
-
-    if (m_Flags.is(flRelativeLink))
-    {
-        parent->XFORM().transform_dir(vDirection);
-        parent->XFORM().transform_dir(vNormal);
-    }
+    TakeTurn(mR);
 }
 
 void CCameraFirstEye::Move(int cmd, float val, float factor)

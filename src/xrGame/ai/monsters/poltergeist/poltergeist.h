@@ -5,7 +5,6 @@
 #include "light_fixture.h"
 
 class CPhysicsShellHolder;
-class CStateManagerPoltergeist;
 class CPoltergeisMovementManager;
 class CPolterSpecialAbility;
 class CPolterTele;
@@ -97,8 +96,10 @@ public:
 
     void EnableHide() { m_disable_hide = false; }
     void DisableHide() { m_disable_hide = true; }
+
 public:
     bool run_home_point_when_enemy_inaccessible() const override { return false; }
+
 private:
     void Hide();
     void Show();

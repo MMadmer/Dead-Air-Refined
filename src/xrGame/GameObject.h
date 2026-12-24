@@ -227,7 +227,6 @@ public:
 
     void OnHUDDraw(SceneParts& /*hands*/) override {}
     void OnRenderHUD(IGameObject* pCurViewEntity) override {} //--#SM+#--
-    void OnOwnedCameraMove(CCameraBase* pCam, float fOldYaw, float fOldPitch) override  {} //--#SM+#--
     virtual bool Ready() override { return getReady(); } // update only if active and fully initialized by/for network
     void renderable_Parts(SceneParts& parts) override;
     void renderable_Drawn() override;

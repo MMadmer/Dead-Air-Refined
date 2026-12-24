@@ -82,6 +82,14 @@ IC void CSGraphVertex::remove_edge(const _vertex_id_type& vertex_id)
 }
 
 TEMPLATE_SPECIALIZATION
+IC void CSGraphVertex::forget_edges()
+{
+    *m_edge_count -= m_edges.size();
+    m_edges.clear();
+    m_vertices.clear();
+}
+
+TEMPLATE_SPECIALIZATION
 IC void CSGraphVertex::on_edge_addition(CGraphVertex* vertex)
 {
     m_vertices.push_back(vertex);

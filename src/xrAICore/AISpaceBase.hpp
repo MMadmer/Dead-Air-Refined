@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xrCore/xrCore.h"
+#include "Navigation/ground_space.h"
 
 class CGameGraph;
 class CGameLevelCrossTable;
@@ -17,6 +18,7 @@ protected:
     mutable xr_vector<CGraphEngine*> m_worker_graph_engines;
     u32 m_graph_engine_vertex_count{};
     CPatrolPathStorage* m_patrol_path_storage = nullptr;
+    const CGroundSpace m_ground{*this};
 
 protected:
     AISpaceBase();
@@ -42,6 +44,8 @@ public:
     // null before a level is loaded; for callers that may run that early
     inline CPatrolPathStorage* get_patrol_paths() const { return m_patrol_path_storage; }
     CGraphEngine& graph_engine() const;
+    // Where what walks finds its way on the level.
+    const Nav::Space& ground() const { return m_ground; }
 };
 
 inline CGameGraph& AISpaceBase::game_graph() const

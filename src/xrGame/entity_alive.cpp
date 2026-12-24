@@ -63,7 +63,6 @@ CEntityAlive::CEntityAlive()
     m_is_start_attack = false;
     m_use_timeout = 5000;
     m_used_time = Device.dwTimeGlobal;
-    m_squad_index = u8(-1);
 
     m_material_manager = nullptr;
 }
@@ -422,7 +421,6 @@ void CEntityAlive::StartFireParticles(CWound* pWound)
         IKinematics* V = smart_cast<IKinematics*>(Visual());
 
         u16 particle_bone = CParticlesPlayer::GetNearestBone(V, pWound->GetBoneNum());
-        VERIFY(particle_bone < 64 || BI_NONE == particle_bone);
 
         pWound->SetParticleBoneNum(particle_bone);
         pWound->SetParticleName((*m_pFireParticlesVector)[::Random.randI(0, m_pFireParticlesVector->size())]);

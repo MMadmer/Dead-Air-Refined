@@ -259,7 +259,7 @@ protected:
     void StartIdleLight();
     void StopIdleLight();
     void UpdateIdleLight();
-    //  The idle light's colour, range and place for this moment, `k` of its full strength (0..1).
+    //  How the idle light flickers at this moment, `k` of its full strength (0..1).
     void SetIdleLight(float k, float range_delta);
 
     //подсветка выброса

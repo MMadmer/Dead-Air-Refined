@@ -1,24 +1,20 @@
 #pragma once
-#include "ai/monsters/state.h"
+#include "burer_state.h"
 
-template <typename _Object>
-class CStateBurerAttackRunAround : public CState<_Object>
+class CStateBurerAttackRunAround : public CBurerState
 {
-    using inherited = CState<_Object>;
+    using inherited = CBurerState;
 
-    Fvector selected_point;
-    u32 time_started;
+    Fvector selected_point{};
+    u32 time_started{};
 
-    Fvector dest_direction;
+    Fvector dest_direction{};
 
 public:
-    CStateBurerAttackRunAround(_Object* obj);
+    using inherited::inherited;
     void initialize() override;
     void execute() override;
 
     bool check_start_conditions() override;
     bool check_completion() override;
-    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };
-
-#include "burer_state_attack_run_around_inline.h"

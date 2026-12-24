@@ -93,9 +93,10 @@ void try_change_current_entity()
         Fvector A, B, tmp;
         current->Center(A);
 
-        tmp.sub(A, actor->cam_Active()->vPosition);
-        B.mad(actor->cam_Active()->vPosition, actor->cam_Active()->vDirection,
-            tmp.dotproduct(actor->cam_Active()->vDirection));
+        const CameraPose& view = actor->cam_Active()->pose;
+        const Fvector forward = view.forward();
+        tmp.sub(A, view.position);
+        B.mad(view.position, forward, tmp.dotproduct(forward));
         float len = B.distance_to_sqr(A);
         if (len > 1)
             continue;
@@ -1646,7 +1647,7 @@ void CAI_Stalker::OnRender()
     }
 
     if (g_Alive())
-        movement().get_doors_actor().render();
+        movement().doors_actor()->render();
 
 }
 

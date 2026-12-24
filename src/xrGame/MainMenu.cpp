@@ -16,7 +16,7 @@
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/Start/StartupProfile.h"
-#include "xrEngine/CameraManager.h"
+#include "xrEngine/camera/CameraRig.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrUICore/XML/UITextureMaster.h"
 #include "ui/UIXmlInit.h"
@@ -646,7 +646,7 @@ void CMainMenu::OnFrame()
         if (g_pGameLevel && m_Flags.test(flActive) && !m_Flags.test(flGameSaveScreenshot))
         {
             g_pGameLevel->SetDrawn(false);
-            CCameraManager::ResetPP();
+            CameraRig::ResetPP();
         }
     }
 

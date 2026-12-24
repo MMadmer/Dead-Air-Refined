@@ -23,10 +23,38 @@ CGameGraph::CGameGraph(IReader& stream, CrossTableReader read_cross_table)
     const u8* data = static_cast<const u8*>(stream.pointer());
     m_data.assign(data, data + size);
     m_nodes = reinterpret_cast<const CGameVertex*>(m_data.data());
+    drop_strays();
     m_enabled.assign(header().vertex_count(), true);
 }
 
 CGameGraph::~CGameGraph() = default;
+
+void CGameGraph::drop_strays()
+{
+    // The edges and the points lie behind the vertices and are only read here: broken offsets may share them.
+    const u32 count = header().vertex_count();
+    const size_t behind = count * sizeof(CGameVertex);
+    u32 strays = 0;
+    const auto hold = [&](const u32 offset, u8& number, const size_t record) {
+        const size_t there = offset >= behind && offset < m_data.size() ? (m_data.size() - offset) / record : 0;
+        if (number <= there)
+            return;
+        strays += number;
+        number = 0;
+    };
+    for (CGameVertex& node : std::span(reinterpret_cast<CGameVertex*>(m_data.data()), count))
+    {
+        hold(node.dwEdgeOffset, node.tNeighbourCount, sizeof(CEdge));
+        hold(node.dwPointOffset, node.tDeathPointCount, sizeof(CLevelPoint));
+        const CEdge* const edges = reinterpret_cast<const CEdge*>(m_data.data() + node.dwEdgeOffset);
+        const u8 inside = u8(std::find_if(edges, edges + node.tNeighbourCount,
+            [count](const CEdge& edge) { return edge.vertex_id() >= count; }) - edges);
+        strays += node.tNeighbourCount - inside;
+        node.tNeighbourCount = inside;
+    }
+    if (strays)
+        Msg("! The game graph: %u edges and points lead out of it and are left out", strays);
+}
 
 size_t CGameGraph::data_size(const CHeader& header)
 {

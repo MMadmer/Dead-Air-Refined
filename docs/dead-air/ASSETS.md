@@ -141,8 +141,14 @@ file share it (`Render/MotionSets.h`).
 - **It depends on no model.** Its tracks and its parts are kept by the names of the bones the file names, all of them,
   whichever skeleton reads it first. A module's description of the model it is the own file of sets the speed and the flags of
   its motions as they are read; a motion of a file that other models share keeps its own.
-- **What belongs to a model is the model's** (`CKinematicsAnimated::Rig`): the parts its cycles play on, from its first set or
-  from its own `<model>.ltx`, and the tracks of the bones a set does not know, which stand in their bind pose. So every bone
-  of a model has a track of every motion.
+- **Its keys are one block of memory** (`ClipSet`): of every motion the frames one after another, in a frame the turns of
+  four tracks side by side, then their places. A track that stands still through a motion is one key. The keys are the file's
+  own, bit for bit, thirty frames a second; a loop that did not close is closed before they are laid out.
+- **What belongs to a model is the model's** (`CKinematicsAnimated::Rig`): of every set which track moves which bone, the
+  parts its cycles play on, from its first set or from its own `<model>.ltx`, and the pose it is bound in. A bone that a set
+  or a motion does not tell stands as it is bound.
+- **A damaged file is told in the log, by its name and the motion's**, and what can be read of it plays: a motion without
+  keys leaves the model as it is bound, tracks of bones the model has not move nothing. A model has 256 bones at most; one
+  whose bones do not make a tree, or an animated one without a motion, is refused like any other model that does not load.
 
-`src/tests/animation_tests.cpp` holds both rules.
+`src/tests/animation_tests.cpp` and `src/tests/clips_tests.cpp` hold these rules.

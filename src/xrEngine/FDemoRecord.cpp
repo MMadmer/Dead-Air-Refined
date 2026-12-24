@@ -9,7 +9,7 @@
 #include "xr_object.h"
 #include "Render.h"
 #include "CustomHUD.h"
-#include "CameraManager.h"
+#include "camera/CameraRig.h"
 
 constexpr cpcstr DEMO_RECORD_HELP_FONT = "ui_font_letterica18_russian"; // "ui_font_graffiti19_russian";
 
@@ -316,9 +316,9 @@ void CDemoRecord::MakeCubeMapFace(Fvector& D, Fvector& N)
     m_Stage++;
 }
 
-bool CDemoRecord::ProcessCam(SCamEffectorInfo& info)
+bool CDemoRecord::ProcessCam(CameraPose& view)
 {
-    info.dont_apply = false;
+    m_sets_device = false;
     if (!file)
         return true;
 
@@ -326,20 +326,20 @@ bool CDemoRecord::ProcessCam(SCamEffectorInfo& info)
     {
         MakeScreenshotFace();
         // update camera
-        info.n.set(m_Camera.j);
-        info.d.set(m_Camera.k);
-        info.p.set(m_Camera.c);
+        view.place(m_Camera);
     }
     else if (m_bMakeLevelMap)
     {
         MakeLevelMapProcess();
-        info.dont_apply = true;
+        m_sets_device = true;
     }
     else if (m_bMakeCubeMap)
     {
-        MakeCubeMapFace(info.d, info.n);
-        info.p.set(m_Camera.c);
-        info.fAspect = 1.f;
+        Fvector forward = view.forward(), up = view.up();
+        MakeCubeMapFace(forward, up);
+        view.look(forward, up);
+        view.position = m_Camera.c;
+        view.aspect = 1.f;
     }
     else
     {
@@ -424,9 +424,7 @@ bool CDemoRecord::ProcessCam(SCamEffectorInfo& info)
         m_Camera.translate_over(m_Position);
 
         // update camera
-        info.n.set(m_Camera.j);
-        info.d.set(m_Camera.k);
-        info.p.set(m_Camera.c);
+        view.place(m_Camera);
 
         fLifeTime -= Device.fTimeDelta;
 
