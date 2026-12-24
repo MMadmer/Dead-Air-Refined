@@ -26,14 +26,22 @@ enum class ViewOf : u8
     Another, // somebody else's eyes, a world without a player: his effects go on out of sight
 };
 
+// What of a view keeps to its camera at once; the rest follows it with the console's inertia.
+enum class Rigid : u8
+{
+    Nothing,
+    Place,
+    Everything,
+};
+
 class CameraRig final : private Noncopyable
 {
 public:
     CameraRig();
     ~CameraRig();
 
-    // `camera` tells one camera from another; one that is not rigid follows its pose with the console's inertia.
-    void update(const CameraPose& pose, const void* camera, ViewOf whose, bool rigid = true);
+    // `camera` tells one camera from another.
+    void update(const CameraPose& pose, const void* camera, ViewOf whose, Rigid rigid = Rigid::Everything);
     // With the far plane of the weather.
     void update(const CCameraBase& camera, ViewOf whose);
 
@@ -93,7 +101,7 @@ private:
         void show(const CameraPose& camera, CameraPose& view, bool effect_is_lost);
     };
 
-    void take_camera(const CameraPose& pose, const void* camera, bool rigid);
+    void take_camera(const CameraPose& pose, const void* camera, Rigid rigid);
     void run(size_t number, CameraPose& view, CameraPose& hands);
     void run_effects(const CameraPose& camera, ViewOf whose);
     bool run_demo(CameraPose& view, bool& device_is_set);

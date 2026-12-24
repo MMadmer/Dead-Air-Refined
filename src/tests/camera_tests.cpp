@@ -367,6 +367,27 @@ TEST(camera, the_hands_go_with_the_effects_that_take_them)
     CHECK_NEAR(bench.rig.Position().magnitude(), 0.f, 1e-4f);
 }
 
+TEST(camera, inertia_takes_only_what_is_not_rigid)
+{
+    psCamInert = 0.5f;
+    Bench bench;
+    bench.frame();
+    CameraPose moved = bench.camera;
+    moved.position.x += 1.f;
+    moved.turn(0.5f, 0.f, 0.f);
+    const auto late = [&](Rigid rigid) {
+        bench.rig.update(bench.camera, &bench, ViewOf::PlayersEyes);
+        bench.rig.update(moved, &bench, ViewOf::PlayersEyes, rigid);
+        const CameraOffset left = offset_between(bench.rig.pose(), moved);
+        return Fvector2{ left.move.magnitude(), left.turn.magnitude() };
+    };
+    const Fvector2 loose = late(Rigid::Nothing), standing = late(Rigid::Place), rigid = late(Rigid::Everything);
+    psCamInert = 0.f;
+    CHECK(loose.x > 0.1f && loose.y > 0.05f);
+    CHECK(standing.x < 1e-4f && standing.y > 0.05f);
+    CHECK(rigid.x < 1e-4f && rigid.y < 1e-3f);
+}
+
 TEST(camera, another_camera_is_come_to_without_a_jump)
 {
     float seen[2][2];

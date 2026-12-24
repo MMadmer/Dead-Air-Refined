@@ -259,7 +259,7 @@ EEffectorPPType CameraRig::RequestPPEffectorId() const
 
 // ---- the layers
 
-void CameraRig::take_camera(const CameraPose& pose, const void* camera, bool rigid)
+void CameraRig::take_camera(const CameraPose& pose, const void* camera, Rigid rigid)
 {
     const float seconds = Device.fTimeDelta;
     CameraPose next = pose;
@@ -271,12 +271,13 @@ void CameraRig::take_camera(const CameraPose& pose, const void* camera, bool rig
         next.fov = Damp::follow(m_pose.fov, pose.fov, left);
         next.far_plane = Damp::follow(m_pose.far_plane, pose.far_plane, left);
     }
-    if (m_source == camera && !rigid && psCamInert > 0.f)
+    if (m_source == camera && rigid != Rigid::Everything && psCamInert > 0.f)
     {
         CameraPose late = m_camera;
         late.approach(pose, 1.f - Damp::left_of_share(std::min(psCamInert, 1.f), seconds));
-        next.position = late.position;
         next.rotation = late.rotation;
+        if (rigid == Rigid::Nothing)
+            next.position = late.position;
     }
 
     if (m_source && m_source != camera)
@@ -411,10 +412,13 @@ void CameraRig::update(const CCameraBase& camera, ViewOf whose)
 {
     CameraPose pose = camera.pose;
     pose.far_plane = env::frame().weather.far_plane;
-    update(pose, &camera, whose, camera.m_Flags.test(CCameraBase::flPositionRigid | CCameraBase::flDirectionRigid));
+    const bool turns_at_once = camera.m_Flags.test(CCameraBase::flDirectionRigid);
+    const bool stands_at_once = camera.m_Flags.test(CCameraBase::flPositionRigid);
+    update(pose, &camera, whose,
+        !stands_at_once ? Rigid::Nothing : turns_at_once ? Rigid::Everything : Rigid::Place);
 }
 
-void CameraRig::update(const CameraPose& pose, const void* camera, ViewOf whose, bool rigid)
+void CameraRig::update(const CameraPose& pose, const void* camera, ViewOf whose, Rigid rigid)
 {
     CameraPose now = pose;
     now.aspect *= Device.fHeight_2 / Device.fWidth_2;

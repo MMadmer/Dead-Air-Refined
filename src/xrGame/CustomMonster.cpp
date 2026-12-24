@@ -479,7 +479,7 @@ void CCustomMonster::UpdateCamera()
     view.fov = new_fov;
     view.aspect = .75f;
     view.far_plane = new_range;
-    g_pGameLevel->Cameras().update(view, this, ViewOf::Another, false);
+    g_pGameLevel->Cameras().update(view, this, ViewOf::Another, Rigid::Nothing);
 }
 
 void CCustomMonster::HitSignal(float /**perc**/, Fvector& /**vLocalDir**/, IGameObject* /**who**/) {}

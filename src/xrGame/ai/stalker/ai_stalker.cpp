@@ -968,7 +968,7 @@ void CAI_Stalker::UpdateCamera()
     view.fov = new_fov;
     view.aspect = .75f;
     view.far_plane = new_range;
-    g_pGameLevel->Cameras().update(view, this, ViewOf::Another, false);
+    g_pGameLevel->Cameras().update(view, this, ViewOf::Another, Rigid::Nothing);
 }
 
 bool CAI_Stalker::can_attach(const CInventoryItem* inventory_item) const
