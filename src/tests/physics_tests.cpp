@@ -756,6 +756,35 @@ TEST(physics, car_steers)
     stage.value("lean", car.lean(), 2.f);
 }
 
+// A car is solved exactly, and so is what it meets, whichever of the two the world has known longer.
+TEST(physics, car_meets_a_box)
+{
+    for (const bool box_first : {false, true})
+    {
+        Stage stage(box_first ? "car_meets_older_box" : "car_meets_newer_box", plain(mConcrete, 60.f));
+        Body box;
+        one_box(box, vec(0.5f, 0.5f, 0.5f), 150.f);
+        if (box_first)
+            box.build(vec(0.f, 0.5f, 0.f));
+        TestCar car(vec(0.f, 0.6f, -20.f));
+        if (!box_first)
+            box.build(vec(0.f, 0.5f, 0.f));
+        stage.watch(*car.body.shell);
+        stage.watch(*box.shell);
+        stage.run(1.f);
+        car.drive(20.f, 250.f);
+        stage.run(6.f);
+        stage.value("car_speed", car.speed(), 0.3f);
+        stage.value("car_went", car.position().z + 20.f, 1.f);
+        stage.value("box_pushed", box.position().z, 1.5f);
+        stage.value("lean", car.lean(), 2.f);
+        car.drive(0.f, 800.f);
+        stage.run(3.f);
+        stage.value("rest_speed", car.speed(), 0.1f);
+        stage.forget();
+    }
+}
+
 TEST(physics, car_on_a_ramp)
 {
     Ground ground;
