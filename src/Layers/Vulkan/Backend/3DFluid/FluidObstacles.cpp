@@ -1,9 +1,9 @@
 #include "stdafx.h"
 #include "FluidObstacles.h"
 #include "xrEngine/xr_object.h"
-#include "xrEngine/IPhysicsShell.h"
+#include "xrPhysics/IPhysicsShell.h"
 #include "xrEngine/IObjectPhysicsCollision.h"
-#include "xrEngine/IPhysicsGeometry.h"
+#include "xrPhysics/IPhysicsGeometry.h"
 #include "FluidBlenders.h"
 #include "FluidData.h"
 #include "FluidGrid.h"
@@ -218,7 +218,7 @@ void CFluidObstacles::RenderPhysicsElement(
     static shared_str strOOBBWorldTranslationVelocity("OOBBWorldTranslationVelocity");
 
     //  Shader must be already set up!
-    const Fvector3& MassCenter3 = Element.mass_Center();
+    const Fvector3 MassCenter3 = Element.mass_Center();
     Fvector3 AngularVelocity3;
     Fvector3 TranslationVelocity3;
     Element.get_AngularVel(AngularVelocity3);

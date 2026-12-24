@@ -7,7 +7,6 @@
 #include "tri-colliderknoopc/dTriList.h"
 #include "PHContactBodyEffector.h"
 
-#include "PHCollideValidator.h"
 #ifdef DEBUG
 #include "debug_output.h"
 #endif
@@ -28,8 +27,6 @@ const float default_l_scale = 1.01f;
 const float default_w_scale = 1.01f;
 const float default_k_l = 0.0002f; // square resistance !!
 const float default_k_w = 0.05f;
-
-extern const u16 max_joint_allowed_for_exeact_integration = 30;
 
 // base	params
 const float base_fixed_step = 0.02f;
@@ -53,13 +50,11 @@ dWorldID phWorld;
 
 /////////////////////////////////////
 dJointGroupID ContactGroup;
-CBlockAllocator<dJointFeedback, 128> ContactFeedBacks;
 CPHContactBodyEffectors ContactEffectors;
 
 void EndContactsPass()
 {
     dJointGroupEmpty(ContactGroup);
-    ContactFeedBacks.empty();
     ContactEffectors.EndPass();
     inl_ph_world().tell_contacts();
 }
@@ -158,17 +153,7 @@ IC static int CollideIntoGroup(
             {
                 dBodyID body = dGeomGetBody(g2);
                 R_ASSERT2(body, "static - static collision !!!");
-                if (material_1->Flags.test(SGameMtl::flLiquid))
-                {
-                    ContactEffectors.Add(body, c, material_1);
-                }
-                else
-                {
-                    if (!usr_data_2 || !usr_data_2->ph_object || !usr_data_2->ph_object->IsRayMotion())
-                    {
-                        ContactEffectors.Add(body, c, material_1);
-                    }
-                }
+                ContactEffectors.Add(body, c, material_1);
             }
             if (material_1->Flags.test(SGameMtl::flPassable))
                 do_collide = false;
@@ -182,17 +167,7 @@ IC static int CollideIntoGroup(
             {
                 dBodyID body = dGeomGetBody(g1);
                 R_ASSERT2(body, "static - static collision !!!");
-                if (material_2->Flags.test(SGameMtl::flLiquid))
-                {
-                    ContactEffectors.Add(body, c, material_2);
-                }
-                else
-                {
-                    if (!usr_data_1 || !usr_data_1->ph_object || !usr_data_1->ph_object->IsRayMotion())
-                    {
-                        ContactEffectors.Add(body, c, material_2);
-                    }
-                }
+                ContactEffectors.Add(body, c, material_2);
             }
             if (material_2->Flags.test(SGameMtl::flPassable))
                 do_collide = false;
@@ -205,7 +180,6 @@ IC static int CollideIntoGroup(
             surface.bounce = std::min(material_1->fPHBouncing, material_2->fPHBouncing);
         }
         /////////////////////////////////////////////////////////////////////////////////////////////////
-        apply_contact_rules(c, material_idx_1, material_idx_2, do_collide);
         call_contact_callbacks(c, false, material_idx_1, material_idx_2, do_collide);
         call_contact_callbacks(c, true, material_idx_1, material_idx_2, do_collide);
 
@@ -276,30 +250,6 @@ void CollideStatic(dGeomID o2, CPHObject* obj2)
     CollideIntoGroup(ph_world->GetMeshGeom(), o2, ContactGroup, island2, island2->MaxJoints());
 }
 
-// half square time
-
-// limit for angular accel
-void dBodyAngAccelFromTorqu(const dBodyID body, dReal* ang_accel, const dReal* torque)
-{
-    dMass m;
-    dMatrix3 invI;
-    dBodyGetMass(body, &m);
-    dInvertPDMatrix(m.I, invI, 3);
-    dMULTIPLY1_333(ang_accel, invI, torque);
-}
-void FixBody(dBodyID body, float ext_param, float mass_param)
-{
-    dMass m;
-    dMassSetSphere(&m, 1.f, ext_param);
-    dMassAdjust(&m, mass_param);
-    dBodySetMass(body, &m);
-    dBodySetGravityMode(body, 0);
-    dBodySetLinearVel(body, 0, 0, 0);
-    dBodySetAngularVel(body, 0, 0, 0);
-    dBodySetForce(body, 0, 0, 0);
-    dBodySetTorque(body, 0, 0, 0);
-}
-void FixBody(dBodyID body) { FixBody(body, fix_ext_param, fix_mass_param); }
 void BodyCutForce(dBodyID body, float l_limit, float w_limit)
 {
     const dReal wa_limit = w_limit / fixed_step;
@@ -350,84 +300,4 @@ void BodyCutForce(dBodyID body, float l_limit, float w_limit)
 
         dBodySetTorque(body, new_torqu[0], new_torqu[1], new_torqu[2]);
     }
-}
-
-void dMassSub(dMass* a, const dMass* b)
-{
-    int i;
-    VERIFY(a && b);
-    dReal denom = dRecip(a->mass - b->mass);
-    for (i = 0; i < 3; ++i)
-        a->c[i] = (a->c[i] * a->mass - b->c[i] * b->mass) * denom;
-    a->mass -= b->mass;
-    for (i = 0; i < 12; ++i)
-        a->I[i] -= b->I[i];
-}
-
-////Energy of non Elastic collision;
-// body - static case
-float E_NlS(dBodyID body, const dReal* norm, float norm_sign) // if body c.geom.g1 norm_sign + else -
-{ // norm*norm_sign - to body
-    const dReal* vel = dBodyGetLinearVel(body);
-    dReal prg = -dDOT(vel, norm) * norm_sign;
-    prg = prg < 0.f ? prg = 0.f : prg;
-    dMass mass;
-    dBodyGetMass(body, &mass);
-    return mass.mass * prg * prg / 2;
-}
-
-// body - body case
-float E_NLD(dBodyID b1, dBodyID b2, const dReal* norm) // norm - from 2 to 1
-{
-    dMass m1, m2;
-    dBodyGetMass(b1, &m1);
-    dBodyGetMass(b2, &m2);
-    const dReal* vel1 = dBodyGetLinearVel(b1);
-    const dReal* vel2 = dBodyGetLinearVel(b2);
-
-    dReal vel_pr1 = dDOT(vel1, norm);
-    dReal vel_pr2 = dDOT(vel2, norm);
-
-    if (vel_pr1 > vel_pr2)
-        return 0.f; // exit if the bodies are departing
-
-    dVector3 impuls1 = {vel1[0] * m1.mass, vel1[1] * m1.mass, vel1[2] * m1.mass};
-    dVector3 impuls2 = {vel2[0] * m2.mass, vel2[1] * m2.mass, vel2[2] * m2.mass};
-
-    dVector3 c_mas_impuls = {impuls1[0] + impuls2[0], impuls1[1] + impuls2[1], impuls1[2] + impuls2[2]};
-    dReal cmass = m1.mass + m2.mass;
-    dVector3 c_mass_vel = {c_mas_impuls[0] / cmass, c_mas_impuls[1] / cmass, c_mas_impuls[2] / cmass};
-
-    dReal c_mass_vel_prg = dDOT(c_mass_vel, norm);
-
-    dReal kin_energy_start = vel_pr1 * vel_pr1 * m1.mass / 2.f + vel_pr2 * vel_pr2 * m2.mass / 2.f;
-    dReal kin_energy_end = c_mass_vel_prg * c_mass_vel_prg * cmass / 2.f;
-
-    return (kin_energy_start - kin_energy_end);
-}
-float E_NL(dBodyID b1, dBodyID b2, const dReal* norm)
-{
-    VERIFY(b1 || b2);
-    if (b1)
-    {
-        if (b2)
-            return E_NLD(b1, b2, norm);
-        else
-            return E_NlS(b1, norm, 1);
-    }
-    else
-        return E_NlS(b2, norm, -1);
-}
-void ApplyGravityAccel(dBodyID body, const dReal* accel)
-{
-    dMass m;
-    dBodyGetMass(body, &m);
-    dBodyAddForce(body, accel[0] * m.mass, accel[1] * m.mass, accel[2] * m.mass);
-}
-
-const dReal* dJointGetPositionContact(dJointID joint)
-{
-    VERIFY2(dJointGetType(joint) == dJointTypeContact, "not a contact!");
-    dxJointContact* c_joint = (dxJointContact*)joint;
-    return c_joint->contact.geom.pos;
 }

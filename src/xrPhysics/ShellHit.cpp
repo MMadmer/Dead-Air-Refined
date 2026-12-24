@@ -1,11 +1,4 @@
 #include "StdAfx.h"
-#include "PHDynamicData.h"
-#include "Physics.h"
-#include "tri-colliderknoopc/dTriList.h"
-#include "PHShellSplitter.h"
-#include "PHFracture.h"
-#include "PHJointDestroyInfo.h"
-#include "ExtendedGeom.h"
 
 #include "PHElement.h"
 #include "PHShell.h"
@@ -31,13 +24,13 @@ void CPHShell::ExplosionHit(const Fvector& pos, const Fvector& dir, float val, c
 {
     if (!isActive())
         return;
-    EnableObject(nullptr);
+    EnableObject();
     auto i = elements.begin(), e = elements.end();
     float impulse = val / _sqrt(_sqrt((float)elements.size()));
     for (; i != e; ++i)
     {
         CPHElement* element = (*i);
-        u16 gn = element->CPHGeometryOwner::numberOfGeoms();
+        u16 gn = element->numberOfGeoms();
         float g_impulse = impulse / gn;
         for (u16 j = 0; j < gn; ++j)
         {
@@ -53,7 +46,7 @@ void CPHShell::ExplosionHit(const Fvector& pos, const Fvector& dir, float val, c
             }
 
             r_dir.normalize_safe(); // safe???
-            element->applyImpulseTrace(r_pos, r_dir, g_impulse, element->CPHGeometryOwner::Geom(j)->bone_id());
+            element->applyImpulseTrace(r_pos, r_dir, g_impulse, element->Shape(j)->bone());
         }
     }
 }

@@ -4,7 +4,6 @@
 
 #include <ode/common.h>
 #include <ode/collision.h>
-#include "ContactEvents.h"
 #include "PhysicsCommon.h"
 #include "MathUtils.h"
 #ifdef DEBUG
@@ -114,14 +113,10 @@ struct dxGeomUserData
     u16 tri_material;
     ContactCallbackFun* callback;
     CObjectContactCallback* object_callbacks;
-    const SPHContactOwner* contacts{}; // of the body or the static shell the shape is in
-    u16 element_position;
-    u16 bone_id;
     xr_vector<int> cashed_tries;
     Fvector last_aabb_size;
     Fvector last_aabb_pos;
     u32 terrain_serial{}; // CDB::MODEL::terrain_serial of what is kept above
-
 };
 
 IC dxGeomUserData* dGeomGetUserData(dxGeom* geom) { return (dxGeomUserData*)dGeomGetData(geom); }
@@ -137,9 +132,6 @@ IC dxGeomUserData* retrieveGeomUserData(dGeomID geom)
 {
     return dGeomGetUserData(retrieveGeom(geom));
 }
-
-// Does with a contact what the rules of its two shapes say, and keeps it for those who listen.
-void apply_contact_rules(dContact& c, u16 material_idx_1, u16 material_idx_2, bool& do_collide);
 
 // Lets the callbacks of one shape of a contact judge it: what they decide goes into the contact and do_collide.
 void call_contact_callbacks(dContact& c, bool first, u16 material_idx_1, u16 material_idx_2, bool& do_collide);
@@ -173,8 +165,6 @@ IC void dGeomCreateUserData(dxGeom* geom)
     (dGeomGetUserData(geom))->callback = nullptr;
     (dGeomGetUserData(geom))->object_callbacks = nullptr;
     (dGeomGetUserData(geom))->ph_ref_object = nullptr;
-    (dGeomGetUserData(geom))->element_position = u16(-1);
-    (dGeomGetUserData(geom))->bone_id = u16(-1);
 
     (dGeomGetUserData(geom))->last_aabb_size.set(0, 0, 0);
 }
@@ -229,29 +219,6 @@ IC void dGeomUserDataRemoveObjectContactCallback(dxGeom* geom, ObjectContactCall
     CObjectContactCallback::RemoveCallback((dGeomGetUserData(geom))->object_callbacks, (obj_callback));
 }
 
-IC void dGeomUserDataSetElementPosition(dxGeom* geom, u16 e_pos) { (dGeomGetUserData(geom))->element_position = e_pos; }
-IC void dGeomUserDataSetBoneId(dxGeom* geom, u16 bone_id) { (dGeomGetUserData(geom))->bone_id = bone_id; }
-IC void dGeomUserDataResetLastPos(dxGeom* geom)
-{
-    (dGeomGetUserData(geom))->last_pos[0] = -dInfinity;
-    (dGeomGetUserData(geom))->last_pos[1] = -dInfinity;
-    (dGeomGetUserData(geom))->last_pos[2] = -dInfinity;
-    (dGeomGetUserData(geom))->pushing_neg = false;
-    (dGeomGetUserData(geom))->pushing_b_neg = false;
-    (dGeomGetUserData(geom))->b_static_colide = true;
-
-    (dGeomGetUserData(geom))->last_aabb_size.set(0, 0, 0);
-}
-IC void dGeomUserDataClearCashedTries(dxGeom* geom)
-{
-    dxGeomUserData* P = dGeomGetUserData(geom);
-
-#ifdef DEBUG
-    debug_output().dbg_total_saved_tries() -= P->cashed_tries.size();
-#endif
-    P->cashed_tries.clear();
-    P->last_aabb_size.set(0.f, 0.f, 0.f);
-}
 #ifdef DEBUG
 bool IsCyliderContact(const dContact& c);
 #endif

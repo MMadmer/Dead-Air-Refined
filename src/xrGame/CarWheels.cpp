@@ -213,8 +213,6 @@ void CCar::SWheelSteer::Init()
     float steering_torque = pKinematics->LL_UserData()->r_float("car_definition", "steering_torque");
     VERIFY(pwheel);
     pwheel->ApplySteerAxisTorque(steering_torque);
-    VERIFY(pwheel->joint);
-    pwheel->joint->SetJointFudgefactorActive(0.005f / steering_torque);
     pwheel->ApplySteerAxisVel(0.f);
     limited = false;
 }

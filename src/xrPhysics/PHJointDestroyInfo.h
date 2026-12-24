@@ -1,6 +1,6 @@
 #pragma once
 
-#include <ode/common.h>
+#include "Solver/SolverJoint.h"
 
 // What a breakable joint bears and which parts it holds.
 class CPHJointDestroyInfo
@@ -15,6 +15,6 @@ class CPHJointDestroyInfo
 public:
     explicit CPHJointDestroyInfo(float break_force);
     IC bool Breaked() { return m_breaked; };
-    // Whether a load of the last step has broken the joint.
-    bool Update(const dJointFeedback& load);
+    // Whether the joint is broken, by what one of the bodies it holds has borne in the last step.
+    bool Update(const Solver::Load& load);
 };

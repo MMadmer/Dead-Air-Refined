@@ -122,7 +122,7 @@ void CCustomRocket::activate_physic_shell()
     m_pPhysicsShell->set_ContactCallback(nullptr);
     m_pPhysicsShell->SetAirResistance(0.f, 0.f);
     m_pPhysicsShell->set_DynamicScales(1.f, 1.f);
-    m_pPhysicsShell->SetAllGeomTraced();
+    m_pPhysicsShell->SetThrown();
 }
 
 void CCustomRocket::create_physic_shell()

@@ -39,6 +39,10 @@ public:
 /////////////////////////////////////////////////////////////////////////////
 class CObjectSpace;
 class CObjectList;
+namespace Solver
+{
+class World;
+}
 class CPHWorld final : public IPHWorld,
                        private Noncopyable
 {
@@ -57,10 +61,10 @@ private:
     CPHMesh Mesh;
     PH_OBJECT_STORAGE m_objects;
     PH_OBJECT_STORAGE m_freezed_objects;
-    PH_OBJECT_STORAGE m_recently_disabled_objects;
     PH_UPDATE_OBJECT_STORAGE m_update_objects;
     PH_UPDATE_OBJECT_STORAGE m_freezed_update_objects;
-    dGeomID m_motion_ray;
+    PH_UPDATE_OBJECT_I m_next_update; // of the pass over m_update_objects that goes on
+    std::unique_ptr<Solver::World> m_bodies;
     CPHCommander* m_commander;
     CObjectSpace* m_object_space;
     CObjectList* m_level_objects;
@@ -90,29 +94,30 @@ private:
 
 public:
     CPHWorld();
+    ~CPHWorld() override;
 
+    // The bodies of shells; characters live in the world of ODE.
+    Solver::World& Bodies() { return *m_bodies; }
+    void level_changed(const Fbox& where) override;
     IC bool Exist() { return b_exist; }
     void Create(CObjectSpace* os, CObjectList* lo);
     void SetGravity(float g) override;
     IC float Gravity() override { return m_gravity; }
     void AddObject(CPHObject* object);
     void AddUpdateObject(CPHUpdateObject* object);
-    void AddRecentlyDisabled(CPHObject* object);
-    void RemoveFromRecentlyDisabled(PH_OBJECT_I i);
     void RemoveObject(PH_OBJECT_I i);
     void RemoveUpdateObject(PH_UPDATE_OBJECT_I i);
     dGeomID GetMeshGeom() { return Mesh.GetGeom(); }
-    IC dGeomID GetMotionRayGeom() { return m_motion_ray; }
     void SetStep(float s) override;
     void Destroy();
     IC float FrameTime(bool frame_mark) { return b_frame_mark == frame_mark ? m_frame_time : m_previous_frame_time; }
     void FrameStep(float seconds) override;
-    void Step() override;
+    void Step();
     void StepTouch();
     void CutVelocity(float l_limit, float a_limit);
     void GetState(V_PH_WORLD_STATE& state);
-    void Freeze() override;
-    void UnFreeze() override;
+    void Freeze();
+    void UnFreeze();
     void AddFreezedObject(CPHObject* obj);
     void RemoveFreezedObject(PH_OBJECT_I i);
     bool IsFreezed();
@@ -123,6 +128,8 @@ public:
     IC u16 StepsShortCnt() { return m_steps_short_num; }
     u64& StepsNum() override { return m_steps_num; }
     float FrameTime() override { return m_frame_time; }
+    // How far the frame is between the two last steps.
+    float FramePart() const { return m_frame_time / fixed_step; }
     ContactCallbackFun* default_contact_shotmark() { return m_default_contact_shotmark; }
     ContactCallbackFun* default_character_contact_shotmark() { return m_default_character_contact_shotmark; }
     void set_default_contact_shotmark(ContactCallbackFun* f) override { m_default_contact_shotmark = f; }
@@ -152,6 +159,10 @@ public:
 
 private:
     void StepNumIterations(int num_it) override;
+    void StepBodies();
+    // An object may take itself or others out of the world while it is updated.
+    template <typename Update>
+    void UpdateObjects(Update update);
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();

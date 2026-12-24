@@ -14,16 +14,12 @@ namespace Solver
 // What the world knows of a body beside the library; the user data of the body points at it.
 struct Record
 {
-    explicit Record(const BodyDesc& desc)
-        : owner(desc.owner), rules(desc.rules), air(desc.air), rest(desc.rest), ray_motion(desc.ray_motion)
-    {
-    }
+    explicit Record(const BodyDesc& desc) : owner(desc.owner), rules(desc.rules), air(desc.air), rest(desc.rest) {}
 
     void* owner;
     SPHContactRules rules;
     Air air;
     RestTest rest;
-    bool ray_motion;
     bool told{}; // a led body: lead was called since the last step
     // Something outside of the step touched the body, or it woke in one: it begins to rest anew. Set by any thread.
     std::atomic<bool> stirred{true};

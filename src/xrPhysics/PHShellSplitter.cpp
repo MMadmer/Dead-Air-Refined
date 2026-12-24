@@ -1,14 +1,10 @@
 #include "StdAfx.h"
-#include "Physics.h"
-#include "PHShell.h"
+
 #include "PHShellSplitter.h"
+
 #include "PHFracture.h"
 #include "PHJointDestroyInfo.h"
-#include "Geometry.h"
-#include "MathUtils.h"
-#include "Include/xrRender/Kinematics.h"
-#include "PHCollideValidator.h"
-#include "ph_valid_ode.h"
+#include "PHShell.h"
 
 CPHShellSplitterHolder::CPHShellSplitterHolder(CPHShell* shell)
 {
@@ -287,57 +283,21 @@ void CPHShellSplitterHolder::PassEndSplitters(
 }
 
 static ELEMENT_PAIR_VECTOR new_elements;
-static xr_vector<Fmatrix> bones_bind_forms;
 shell_root CPHShellSplitterHolder::ElementSingleSplit(
     const element_fracture& split_elem, const CPHElement* source_element)
 {
     CPhysicsShell* new_shell_last = P_create_Shell();
     CPHShell* new_shell_last_desc = smart_cast<CPHShell*>(new_shell_last);
-    new_shell_last->mXFORM.set(m_pShell->mXFORM);
+    m_pShell->GetGlobalTransformDynamic(&new_shell_last->mXFORM);
     const u16 start_joint = split_elem.second.m_start_jt_num;
     R_ASSERT(_valid(new_shell_last->mXFORM));
     const u16 end_joint = split_elem.second.m_end_jt_num;
-    // it is not right for multiple joints attached to the unsplitted part because all these need to be reattached
-    if (start_joint != end_joint)
+    // The new element stands where its part of the source does: what was held by that part stays where it is.
+    for (u16 i = start_joint; i != end_joint; ++i)
     {
-        JOINT_STORAGE& joints = m_pShell->joints;
-        auto i = joints.begin() + start_joint, e = joints.begin() + end_joint;
-        for (; i != e; ++i)
-        {
-            CPHJoint* joint = (*i);
-            if (joint->PFirst_element() == source_element)
-            {
-                IKinematics* K = m_pShell->PKinematics();
-                dVector3 safe_pos1, safe_pos2;
-                dQuaternion safe_q1, safe_q2;
-                VERIFY(smart_cast<CPHElement*>(joint->PSecond_element()));
-
-                CPHElement *el1 = (split_elem.first), *el2 = static_cast<CPHElement *>(joint->PSecond_element());
-
-                dBodyID body1 = el1->get_body(), body2 = el2->get_body();
-                dVectorSet(safe_pos1, dBodyGetPosition(body1));
-                dVectorSet(safe_pos2, dBodyGetPosition(body2));
-
-                dQuaternionSet(safe_q1, dBodyGetQuaternion(body1));
-                dQuaternionSet(safe_q2, dBodyGetQuaternion(body2));
-
-                K->LL_GetBindTransform(bones_bind_forms);
-                el1->SetTransform(bones_bind_forms[el1->m_SelfID], mh_unspecified);
-                el2->SetTransform(bones_bind_forms[el2->m_SelfID], mh_unspecified);
-                joint->ReattachFirstElement(split_elem.first);
-
-                dVectorSet(const_cast<dReal*>(dBodyGetPosition(body1)), safe_pos1);
-                dVectorSet(const_cast<dReal*>(dBodyGetPosition(body2)), safe_pos2);
-
-                dQuaternionSet(const_cast<dReal*>(dBodyGetQuaternion(body1)), safe_q1);
-                dQuaternionSet(const_cast<dReal*>(dBodyGetQuaternion(body2)), safe_q2);
-
-                dBodySetPosition(body1, safe_pos1[0], safe_pos1[1], safe_pos1[2]);
-                dBodySetPosition(body2, safe_pos2[0], safe_pos2[1], safe_pos2[2]);
-                dBodySetQuaternion(body1, safe_q1);
-                dBodySetQuaternion(body2, safe_q2);
-            }
-        }
+        CPHJoint* const joint = m_pShell->joints[i];
+        if (joint->PFirst_element() == source_element)
+            joint->ReattachFirstElement(split_elem.first);
     }
 
     // the last new shell will have all splitted old elements end joints and one new element reattached to old joint
@@ -360,8 +320,6 @@ shell_root CPHShellSplitterHolder::ElementSingleSplit(
     new_shell_last_desc->AfterSetActive();
     new_shell_last->set_Kinematics(nullptr);
     VERIFY(_valid(new_shell_last->mXFORM));
-    VERIFY(dBodyStateValide(source_element->get_bodyConst()));
-    VERIFY(dBodyStateValide(split_elem.first->get_body()));
     new_shell_last_desc->forget_contact_rules();
     new_shell_last->set_PhysicsRefObject(nullptr);
     return std::make_pair(new_shell_last, split_elem.second.m_bone_id);
@@ -393,14 +351,6 @@ void CPHShellSplitterHolder::SplitElement(u16 aspl, PHSHELL_PAIR_VECTOR& out_she
     for (; i != e; ++i)
     {
         out_shels.push_back(ElementSingleSplit(*i, E));
-
-#ifdef DEBUG
-        CPhysicsElement* ee = out_shels.back().first->get_ElementByStoreOrder(0);
-        VERIFY(ee);
-        VERIFY(smart_cast<CPHElement*>(ee));
-        CPHElement* e2 = static_cast<CPHElement*>(ee);
-        VERIFY(dBodyStateValide(e2->get_body()));
-#endif
     }
 
     if (!E->FracturesHolder())
@@ -429,31 +379,11 @@ void CPHShellSplitterHolder::SplitProcess(PHSHELL_PAIR_VECTOR& out_shels)
 }
 void CPHShellSplitterHolder::InitNewShell(CPHShell* shell)
 {
-    shell->PresetActive();
     if (m_pShell->IsGroupObject())
-        CPHCollideValidator::RegisterObjToGroup(m_pShell->collide_bits(), *static_cast<CPHObject*>(shell));
+        shell->RegisterToCLGroup(m_pShell->GetCLGroup());
 }
 
-void CPHShellSplitterHolder::PhTune(dReal step)
-{
-    auto i = m_splitters.begin(), e = m_splitters.end();
-    for (; i != e; ++i)
-    {
-        switch (i->m_type)
-        {
-        case CPHShellSplitter::splElement:
-        {
-            CPHElement* element = m_pShell->elements[i->m_element];
-            element->FracturesHolder()->PhTune(element->get_body());
-            break;
-        }
-        case CPHShellSplitter::splJoint: { break;
-        }
-        default: NODEFAULT;
-        }
-    }
-}
-void CPHShellSplitterHolder::PhDataUpdate(dReal step)
+void CPHShellSplitterHolder::PhDataUpdate(float /*step*/)
 {
     auto i = m_splitters.begin(), e = m_splitters.end();
     for (; i != e; ++i)
@@ -465,7 +395,7 @@ void CPHShellSplitterHolder::PhDataUpdate(dReal step)
             CPHElement* element = m_pShell->elements[i->m_element];
             // A part that sleeps keeps what it has; the others are looked at: the fixed root of a gate may sleep while
             // its leaf moves.
-            if (dBodyIsEnabled(element->get_body()))
+            if (element->isEnabled())
                 i->m_breaked = (element->FracturesHolder()->PhDataUpdate(element)) || i->m_breaked;
             break;
         }
@@ -486,8 +416,6 @@ void CPHShellSplitterHolder::Activate()
     if (m_unbreakable)
         return;
     CPHUpdateObject::Activate();
-    if (m_pShell->isActive())
-        PhTune(fixed_step);
 }
 
 void CPHShellSplitterHolder::Deactivate() { CPHUpdateObject::Deactivate(); }
@@ -514,7 +442,7 @@ u16 CPHShellSplitterHolder::FindRootGeom(u16 bone_id)
     if (iter == m_geom_root_map.end())
         return u16(-1);
 
-    return iter->second->element_position();
+    return iter->second->number();
 }
 void CPHShellSplitterHolder::SetUnbreakable()
 {

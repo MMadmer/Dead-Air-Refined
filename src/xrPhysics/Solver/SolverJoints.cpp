@@ -238,6 +238,15 @@ Fvector Joints::direction(JointId id, u32 axis) const
         frame_of(*joint.GetBody2(), joint.GetConstraintToBody2Matrix()).GetColumn3(one - Axis::RotationX));
 }
 
+Fvector Joints::hold(JointId id) const
+{
+    const Entry& asked = entry(id);
+    VERIFY(asked.kind == JointKind::ball || asked.kind == JointKind::hinge);
+    // The impulse of a point that is held whole is along the axes of the world.
+    const auto& joint = static_cast<const JPH::SixDOFConstraint&>(*asked.constraint);
+    return to_engine(joint.GetTotalLambdaPosition() / fixed_step);
+}
+
 float Joints::speed(JointId id, u32 axis) const
 {
     const Entry& asked = entry(id);

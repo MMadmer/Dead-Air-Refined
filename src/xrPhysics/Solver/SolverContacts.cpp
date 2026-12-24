@@ -25,7 +25,7 @@ const SGameMtl* known_material(u16 index) { return index < GMLib.CountMaterial()
 
 void slow_down(Record& record, const SGameMtl& ground, JPH::Vec3Arg normal)
 {
-    if (!ground.Flags.test(SGameMtl::flSlowDown) || (record.ray_motion && !ground.Flags.test(SGameMtl::flLiquid)))
+    if (!ground.Flags.test(SGameMtl::flSlowDown) || (record.rules.thrown && !ground.Flags.test(SGameMtl::flLiquid)))
         return;
     Record::Ground& found = record.ground;
     const float hold = 1.f - ground.fFlotationFactor;
@@ -238,12 +238,6 @@ void Contacts::meet(
         closing > std::max(material1->fPHBounceStartVelocity, material2->fPHBounceStartVelocity))
     {
         settings.mCombinedRestitution = std::min(material1->fPHBouncing, material2->fPHBouncing);
-    }
-    if (rules1.others_stand != rules2.others_stand)
-    {
-        float& weight = rules1.others_stand ? settings.mInvMassScale2 : settings.mInvMassScale1;
-        float& inertia = rules1.others_stand ? settings.mInvInertiaScale2 : settings.mInvInertiaScale1;
-        weight = inertia = 0.f;
     }
 }
 } // namespace Solver

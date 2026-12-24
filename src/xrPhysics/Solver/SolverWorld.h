@@ -101,6 +101,8 @@ public:
     // In the world: where the first body is held, and an axis of the joint.
     Fvector point(JointId id) const;
     Fvector direction(JointId id, u32 axis) const;
+    // What a ball or a hinge held the second body by in the last step, N.
+    Fvector hold(JointId id) const;
 
     // Of the last step; nothing for a body that slept through it, stands or is led.
     const Load& load(BodyId id) const;

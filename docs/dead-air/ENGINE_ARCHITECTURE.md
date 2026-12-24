@@ -442,14 +442,15 @@ of shapes: the first who asks makes it and publishes it, and everybody else read
 
 **The solver of the physics is `xrPhysics`' own.** The build gives the headers of the library to no other module, so none of its types,
 macros or functions can be named outside. The rest of the engine knows shells, elements and joints (`PhysicsShell.h`), the
-shapes they carry (`xrEngine/IPhysicsGeometry.h`), characters (`PHCharacter.h`), the world (`IPHWorld.h`) and contacts
+shapes they carry (`IPhysicsGeometry.h`), characters (`PHCharacter.h`), the world (`IPHWorld.h`) and contacts
 (`PhysicsContact.h`), all in the engine's vectors and numbers.
 
 **The solver of rigid bodies is Jolt Physics** (`Externals/jolt`), behind `Solver::World` (`src/xrPhysics/Solver`): bodies of
 boxes, balls and cylinders in the engine's own types, over the level. Its public headers are `SolverWorld.h`, `SolverBody.h`,
-`SolverJoint.h` and `SolverTouch.h`; what is said below stays in that folder. Shells, joints, characters and vehicles come
-over to it one kind after another; a kind that has not yet lives in the world of ODE (`CPHWorld`), and nothing lives in
-both.
+`SolverJoint.h` and `SolverTouch.h`; what is said below stays in that folder. Shells, their joints and the boxes of what
+stands until it breaks live in it (`CPHWorld::Bodies`). Characters, the placing of things (`CPHActivationShape`) and ladders
+live in the world of ODE, which `CPHWorld` steps beside it; nothing lives in both, and what is in one does not meet what is in
+the other.
 
 - **The level is one body** that holds no triangle: every question goes to the static collision of `xrCDB`, a voxel terrain
   in it included, so nothing is built or kept twice. A triangle is solid on the side it is seen from. What bodies pass
@@ -481,6 +482,23 @@ both.
   world names those that woke and those that fell asleep.
 - **The steps** run as jobs of the engine, all of them done when `step` returns. The same calls give the same bits on any
   number of threads (`src/tests/solver_tests.cpp`), and Jolt is built to round alike under every compiler.
+
+**A shell** (`CPHShell`) is a model's bodies. An element (`CPHElement`) is one body of the solver; the bones that are carried by
+it without a joint give it their shapes (`CPHElementShape`), each of which knows its bone and its material. The owner of a
+body is always an `SPHContactOwner`: the rules, the listeners and the object of the game a contact is told by.
+
+- An element is free, stands (`Fix`), or is led by an animation (`SetLed`, `CPhysicsShellAnimator`); the elements of one shell
+  pass through each other.
+- A joint of the game (`CPHJoint`) keeps the bones' own axes and signs and makes one joint of the solver of them; its limits
+  and its friction are that joint's. What scripts and cars ask of it - angles, speeds, motors - is answered in the
+  game's axes.
+- What breaks is asked after every step: a joint by the load of its two bodies (`CPHJointDestroyInfo`), a bone by the load
+  its part of an element bears (`CPHFracture`). A part that broke off becomes an element of a shell of its own where it is
+  (`CPHShellSplitterHolder`), with the velocity it had there; the joints it had go on holding it.
+- A thing in the grip of a creature (`CPHCapture`) hangs on a ball whose other end the hand leads, and is let go of when
+  the ball has to hold by more than the grip can.
+- The game reads a place between the last two steps (`CPHInterpolation`). A shell is updated while one of its bodies is
+  awake. The record of an element in a save (`SPHNetState`) is what it has always been.
 
 A shell meets others by the rules of its elements (`change_contact_rules`), and whoever asked for it (`add_ContactEvent`)
 is told of what it has met when the step is over, on the thread of the game and in the order it happened: `own` is the

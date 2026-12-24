@@ -713,8 +713,6 @@ void CCar::CreateSkeleton(CSE_Abstract* po)
     phys_shell_verify_object_model(*this);
 
     m_pPhysicsShell = P_build_Shell(this, false, &bone_map);
-    if (!bone_map.empty())
-        m_pPhysicsShell->SetPrefereExactIntegration();
 
     ApplySpawnIniToPhysicShell(&po->spawn_ini(), m_pPhysicsShell, false);
     ApplySpawnIniToPhysicShell(pK->LL_UserData(), m_pPhysicsShell, false);

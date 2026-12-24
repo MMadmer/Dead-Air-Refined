@@ -1,15 +1,13 @@
 #pragma once
 
+#include "CollideClasses.h"
 #include "xrCDB/ISpatial.h"
 #include "PHItemList.h"
 #include "PHIsland.h"
-using CLClassBits = u32;
-using CLBits = u32;
 class SpatialBase;
 using qResultVec = xr_vector<ISpatial*>;
 class CPHObject;
 class CPHUpdateObject;
-class CPHMoveStorage;
 class CPHSynchronize;
 
 using CollideCallback = void (CPHObject* obj1, CPHObject* obj2, dGeomID o1, dGeomID o2);
@@ -26,23 +24,17 @@ class CPHObject : public SpatialBase
     {
         st_activated = (1 << 0),
         st_freezed = (1 << 1),
-        st_dirty = (1 << 2),
-        fl_ray_motions = (1 << 4),
-        st_recently_deactivated = (1 << 5)
+        st_dirty = (1 << 2)
     };
 
     CPHIsland m_island;
-    CLBits m_collide_bits;
-    u8 m_check_count;
-    _flags<CLClassBits> m_collide_class_bits;
+    SPHCollideClasses m_classes;
 
 public:
     enum ECastType
     {
         tpNotDefinite,
-        tpShell,
-        tpCharacter,
-        tpStaticShell
+        tpCharacter
     };
 
 protected:
@@ -52,12 +44,8 @@ protected:
     virtual dGeomID dSpacedGeom() = 0;
     virtual void get_spatial_params() = 0;
     void spatial_register() override;
-    void SetRayMotions() { m_flags.set(fl_ray_motions, TRUE); }
-    void UnsetRayMotions() { m_flags.set(fl_ray_motions, FALSE); }
-    void SetPrefereExactIntegration() { m_island.SetPrefereExactIntegration(); }
     CPHObject* SelfPointer() { return this; }
 public:
-    IC BOOL IsRayMotion() { return m_flags.test(fl_ray_motions); }
     void IslandReinit() { m_island.Unmerge(); }
     void IslandStep(dReal step) { m_island.Step(step); }
     void MergeIsland(CPHObject* obj) { m_island.Merge(&obj->m_island); }
@@ -71,7 +59,6 @@ public:
     virtual bool DoCollideObj();
     virtual bool step_single(dReal step);
     void reinit_single();
-    void step_prediction(float time);
     void step(float time);
     virtual void PhDataUpdate(dReal step) = 0;
     virtual void PhTune(dReal step) = 0;
@@ -89,28 +76,18 @@ public:
     void activate();
     IC bool is_active() const { return !!m_flags.test(st_activated) /*b_activated*/; }
     void deactivate();
-    void put_in_recently_deactivated();
-    void remove_from_recently_deactivated();
-    void check_recently_deactivated();
     void collision_disable();
     void collision_enable();
-    virtual void ClearRecentlyDeactivated() { ; }
     virtual void Collide();
     virtual void near_callback(CPHObject* obj) { ; }
-    virtual void RMotionsQuery(qResultVec& res) { ; }
-    virtual CPHMoveStorage* MoveStorage() { return nullptr; }
     virtual ECastType CastType() { return tpNotDefinite; }
-    virtual void vis_update_activate() {}
-    virtual void vis_update_deactivate() {}
 #ifdef DEBUG
     virtual IPhysicsShellHolder* ref_object() = 0;
     void dbg_draw_aabb() const;
 #endif
 
-    IC CLBits& collide_bits() { return m_collide_bits; }
-    IC _flags<CLClassBits>& collide_class_bits() { return m_collide_class_bits; }
-    IC const CLBits& collide_bits() const { return m_collide_bits; }
-    IC const _flags<CLClassBits>& collide_class_bits() const { return m_collide_class_bits; }
+    SPHCollideClasses& collide_classes() { return m_classes; }
+    const SPHCollideClasses& collide_classes() const { return m_classes; }
     void CollideDynamics();
 };
 

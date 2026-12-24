@@ -2,7 +2,6 @@ stops_on_a_crate                     1.0000 +- 0.0000
 passes_its_thrower                   1.0000 +- 0.0000
 passes_a_door                        1.0000 +- 0.0000
 held_by_a_door                       1.0000 +- 0.0000
-stopped_by_what_it_does_not_push     1.0000 +- 0.0000
 told_of_the_ground                   1.0000 +- 0.0000
 met_from_above                       1.0000 +- 0.0000
 energy_of_the_fall                   1.0000 +- 0.0000

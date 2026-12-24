@@ -154,17 +154,16 @@ shares out the ways to an enemy by roles, rows of the same kind (`pack.h`).
 `src/tests/brain_tests.cpp` and `pack_tests.cpp` hold the rows of every species and
 the roles to their rules.
 
-### 2. Physics - `xrPhysics`, 20005 LOC stock, 66% untouched
+### 2. Physics - `xrPhysics`, what characters stand on
 
-`PHShell.cpp` (1531), `PHWorld.cpp` (604), the ODE collider set
+What shells are made of - bodies, contacts, joints, breaking, capture, rest - is
+Grizzly's, over Jolt (`Solver/`; ENGINE_ARCHITECTURE.md, section 5). Stock is
+what characters, the placing of things and ladders stand on: the characters
+themselves, the islands of `PHWorld.cpp` and the ODE collider set
 (`dCylinder.cpp` 1613, `dTriCylinder.cpp` 865, `dTriBox.cpp` 830,
-`__aabb_tri.h` 437) and `MathUtils.cpp` (601). This is stepped at a fixed
+`__aabb_tri.h` 437), the 2004-era Knoopc triangle colliders: scalar maths, no
+SIMD, per-triangle allocation patterns. All of it is stepped at a fixed
 frequency regardless of frame rate, so its cost is a floor, not a slope.
-
-The collider files are the 2004-era Knoopc triangle-collider set: scalar maths,
-no SIMD, per-triangle allocation patterns. `PHShell`/`PHWorld` own the
-island/disable logic that decides how much of the above runs at all - tuning
-what goes to sleep is usually worth more than making the maths faster.
 
 ### 3. `xrGame` root, per-NPC managers - ~16k LOC stock across 40 files
 

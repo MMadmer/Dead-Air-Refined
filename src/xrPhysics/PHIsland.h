@@ -20,8 +20,7 @@ class CPHIslandFlags
 
     enum
     {
-        stActive = 1 << 0,
-        flPrefereExactIntegration = 1 << 1
+        stActive = 1 << 0
     };
 
 public:
@@ -33,15 +32,7 @@ public:
         unmerge();
     }
     IC bool is_active() { return flags.test(stActive << shift_to_variable); }
-    IC void set_prefere_exact_integration() { flags.set(flPrefereExactIntegration, TRUE); }
-    IC void uset_prefere_exact_integration() { flags.set(flPrefereExactIntegration, FALSE); }
-    IC bool is_exact_integration_prefeared() { return flags.test(flPrefereExactIntegration << shift_to_variable); }
-    IC void merge(CPHIslandFlags& aflags)
-    {
-        // What the other one prefers holds for the two as long as they are one: unmerge() forgets it.
-        flags.flags |= aflags.flags.flags & (mask_static << shift_to_variable);
-        aflags.flags.set(stActive << shift_to_variable, FALSE);
-    }
+    IC void merge(CPHIslandFlags& aflags) { aflags.flags.set(stActive << shift_to_variable, FALSE); }
     IC void unmerge()
     {
         flags.flags = ((flags.flags & mask_static) << shift_to_variable) | (flags.flags & mask_static);
@@ -206,7 +197,6 @@ public:
         VERIFY(!*(m_joints_tail));
         m_nj--;
     }
-    void SetPrefereExactIntegration() { m_flags.set_prefere_exact_integration(); }
     void Step(dReal step);
     void Enable();
     void Repair();

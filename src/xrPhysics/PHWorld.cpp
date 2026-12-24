@@ -4,9 +4,11 @@
 #include "tri-colliderknoopc/dTriList.h"
 #include "PhysicsCommon.h"
 
+#include "CollideClasses.h"
 #include "ExtendedGeom.h"
-#include "dRayMotions.h"
-#include "PHCollideValidator.h"
+#include "PHElement.h"
+#include "PHShell.h"
+#include "Solver/SolverWorld.h"
 
 #include "params.h"
 #ifdef DEBUG
@@ -101,6 +103,7 @@ CPHWorld::CPHWorld()
     m_gravity = default_world_gravity;
     b_exist = false;
 }
+CPHWorld::~CPHWorld() = default;
 void CPHWorld::SetStep(float s)
 {
     fixed_step = s;
@@ -137,10 +140,11 @@ void CPHWorld::Create(CObjectSpace* os, CObjectList* lo)
     dWorldSetERP(phWorld, ERP(world_spring, world_damping));
     dWorldSetCFM(phWorld, CFM(world_spring, world_damping));
     disable_count = 0;
-    m_motion_ray = dCreateRayMotions(nullptr);
+    m_bodies = std::make_unique<Solver::World>(*os->GetStaticModel());
+    m_bodies->set_gravity(Gravity());
     phBoundaries.set(inl_ph_world().ObjectSpace().GetBoundingVolume());
     phBoundaries.y1 -= 30.f;
-    CPHCollideValidator::Init();
+    forget_groups();
     b_exist = true;
 
     StepNumIterations(phIterations);
@@ -158,14 +162,12 @@ void CPHWorld::Destroy()
 #ifdef DEBUG
     debug_output().PH_DBG_Clear();
 #endif
-    dGeomDestroy(m_motion_ray);
+    m_bodies.reset();
     dJointGroupEmpty(ContactGroup);
     dJointGroupDestroy(ContactGroup);
-    ContactFeedBacks.clear();
     ContactEffectors.Release();
     dCloseODE();
     dCylinderClassUser = -1;
-    dRayMotionsClassUser = -1;
     b_exist = false;
 }
 void CPHWorld::SetGravity(float g)
@@ -173,7 +175,11 @@ void CPHWorld::SetGravity(float g)
     m_gravity = g;
     dWorldID phWorld = nullptr;
     dWorldSetGravity(phWorld, 0, -m_gravity, 0); //-2.f*9.81f
+    if (m_bodies)
+        m_bodies->set_gravity(m_gravity);
 }
+
+void CPHWorld::level_changed(const Fbox& where) { m_bodies->level_changed(where); }
 
 void CPHWorld::OnFrame()
 {
@@ -217,18 +223,9 @@ void CPHWorld::Step()
     VERIFY(b_processing || IsFreezed());
 
     PH_OBJECT_I i_object;
-    PH_UPDATE_OBJECT_I i_update_object;
 
     if (disable_count == 0)
-    {
         disable_count = worldDisablingParams.objects_params.L2frames;
-        for (i_object = m_recently_disabled_objects.begin(); m_recently_disabled_objects.end() != i_object;)
-        {
-            CPHObject* obj = (*i_object);
-            obj->check_recently_deactivated();
-            ++i_object;
-        }
-    }
     if (!IsFreezed())
         --disable_count;
 
@@ -269,12 +266,7 @@ void CPHWorld::Step()
         obj->PhTune(fixed_step);
     }
 
-    for (i_update_object = m_update_objects.begin(); m_update_objects.end() != i_update_object;)
-    {
-        CPHUpdateObject* obj = (*i_update_object);
-        ++i_update_object;
-        obj->PhTune(fixed_step);
-    }
+    UpdateObjects([](CPHUpdateObject& object) { object.PhTune(fixed_step); });
 
     stats.Core.Begin();
 
@@ -312,6 +304,9 @@ void CPHWorld::Step()
 #endif
     }
 
+    // While the world is frozen something is placed in it, and what is there already stands.
+    if (!IsFreezed())
+        StepBodies();
     stats.Core.End();
 
     for (i_object = m_objects.begin(); m_objects.end() != i_object;)
@@ -329,17 +324,35 @@ void CPHWorld::Step()
         obj->spatial_move();
     }
 
-    for (i_update_object = m_update_objects.begin(); m_update_objects.end() != i_update_object;)
-    {
-        CPHUpdateObject* obj = *i_update_object;
-        ++i_update_object;
-        obj->PhDataUpdate(fixed_step);
-    }
+    UpdateObjects([](CPHUpdateObject& object) { object.PhDataUpdate(fixed_step); });
 
 #ifdef DEBUG
     debug_output().dbg_contacts_num() = ContactGroup->num;
 #endif
     EndContactsPass(); // this is to be called after PhDataUpdate!!!-the order is critical!!!
+}
+
+void CPHWorld::StepBodies()
+{
+    m_bodies->step();
+    m_contact_events.add(*m_bodies);
+    for (const Solver::BodyId id : m_bodies->changed_rest())
+    {
+        const auto* owner = static_cast<const SPHContactOwner*>(m_bodies->owner(id));
+        if (owner && owner->element && m_bodies->awake(id))
+            owner->element->PHShell()->EnableObject();
+    }
+}
+
+template <typename Update>
+void CPHWorld::UpdateObjects(Update update)
+{
+    for (m_next_update = m_update_objects.begin(); m_update_objects.end() != m_next_update;)
+    {
+        CPHUpdateObject* object = *m_next_update;
+        ++m_next_update;
+        update(*object);
+    }
 }
 
 void CPHWorld::StepTouch()
@@ -445,14 +458,17 @@ void CPHWorld::AddObject(CPHObject* object)
 {
     m_objects.push_back(object);
 };
-void CPHWorld::AddRecentlyDisabled(CPHObject* object) { m_recently_disabled_objects.push_back(object); }
-void CPHWorld::RemoveFromRecentlyDisabled(PH_OBJECT_I i) { m_recently_disabled_objects.erase(i); }
 void CPHWorld::AddUpdateObject(CPHUpdateObject* object)
 {
     m_update_objects.push_back(object);
 }
 
-void CPHWorld::RemoveUpdateObject(PH_UPDATE_OBJECT_I i) { m_update_objects.erase(i); }
+void CPHWorld::RemoveUpdateObject(PH_UPDATE_OBJECT_I i)
+{
+    if (*i == *m_next_update)
+        ++m_next_update;
+    m_update_objects.erase(i);
+}
 void CPHWorld::RemoveObject(PH_OBJECT_I i) { m_objects.erase((i)); };
 void CPHWorld::AddFreezedObject(CPHObject* obj) { m_freezed_objects.push_back(obj); }
 void CPHWorld::RemoveFreezedObject(PH_OBJECT_I i) { m_freezed_objects.erase(i); }
@@ -498,13 +514,7 @@ void CPHWorld::NetRelcase(CPhysicsShell* s)
     CPHReqComparerHasShell c(s);
     m_commander->remove_calls_threadsafety(&c);
 
-    PH_UPDATE_OBJECT_I i_update_object;
-    for (i_update_object = m_update_objects.begin(); m_update_objects.end() != i_update_object;)
-    {
-        CPHUpdateObject* obj = (*i_update_object);
-        ++i_update_object;
-        obj->NetRelcase(s);
-    }
+    UpdateObjects([s](CPHUpdateObject& object) { object.NetRelcase(s); });
 }
 
 void CPHWorld::AddCall(CPHCondition* c,CPHAction* a)

@@ -156,8 +156,15 @@ JPH::EMotionType motion_type(Motion motion)
 
 JPH::MassProperties mass_properties(const Mass& mass)
 {
-    const Fmatrix33& inertia = mass.inertia;
     JPH::MassProperties properties;
+    // What stands or is led may have none, and the library wants one of every body.
+    if (mass.amount <= 0.f)
+    {
+        properties.mMass = 1.f;
+        properties.mInertia = JPH::Mat44::sIdentity();
+        return properties;
+    }
+    const Fmatrix33& inertia = mass.inertia;
     properties.mMass = mass.amount;
     properties.mInertia = JPH::Mat44(JPH::Vec4(to_jolt(inertia.i), 0.f), JPH::Vec4(to_jolt(inertia.j), 0.f),
         JPH::Vec4(to_jolt(inertia.k), 0.f), JPH::Vec4(0.f, 0.f, 0.f, 1.f));
@@ -332,6 +339,7 @@ struct World::Inside
     void stir(JPH::Body& body);
     void stir(JointId id);
     void stir_in(JPH::AABox box);
+    void stir_beside(const JPH::Body& body);
     void follow_terrain();
     void begin_step();
     void report(JPH::EPhysicsUpdateError error, u32 untold);
@@ -376,6 +384,13 @@ void World::Inside::stir_in(JPH::AABox box)
     // The level is always among them, and is passed over like all that stands still.
     for (const JPH::BodyID& id : found.mHits)
         stir(*system.GetBodyLockInterfaceNoLock().TryGetBody(id));
+}
+
+// Those the body may hold up or keep from moving; one that is alone passes them all.
+void World::Inside::stir_beside(const JPH::Body& body)
+{
+    if (!record_of(body)->rules.alone)
+        stir_in(body.GetWorldSpaceBounds());
 }
 
 // The contacts of a step are kept for bodies that hardly moved; over another ground they are asked for again.
@@ -467,12 +482,11 @@ void World::remove(BodyId id)
 {
     Inside& in = *m_inside;
     const JPH::BodyID gone = body_id(id);
-    const JPH::AABox bounds = in.body(id).GetWorldSpaceBounds();
     R_ASSERT2(!record_of(in.body(id))->joints, "a body leaves the solver before its joints");
+    in.stir_beside(in.body(id));
     in.bodies().RemoveBody(gone);
     in.bodies().DestroyBody(gone);
     in.records[gone.GetIndex()].reset();
-    in.stir_in(bounds);
 }
 
 void World::step()
@@ -513,11 +527,10 @@ void World::set_place(BodyId id, const Fmatrix& place)
 {
     Inside& in = *m_inside;
     JPH::Body& body = in.body(id);
-    const JPH::AABox left = body.GetWorldSpaceBounds();
+    in.stir_beside(body);
     in.bodies().SetPositionAndRotation(
         body.GetID(), to_jolt(place.c), turn_of(place.i, place.j, place.k), JPH::EActivation::Activate);
     in.stir(body);
-    in.stir_in(left);
 }
 
 void World::lead(BodyId id, const Fmatrix& place)
@@ -592,7 +605,7 @@ float World::sunk(BodyId id) const
     const Inside& in = *m_inside;
     const JPH::Body& body = in.body(id);
     const Met others(body, [owner = record_of(body)->rules.owner](const SPHContactRules& rules) {
-        return !owner || rules.owner != owner;
+        return !rules.alone && (!owner || rules.owner != owner);
     });
     JPH::ClosestHitCollisionCollector<JPH::CollideShapeCollector> deepest;
     in.system.GetNarrowPhaseQueryNoLock().CollideShape(body.GetShape(), JPH::Vec3::sOne(),
@@ -640,7 +653,7 @@ void World::reshape(BodyId id, std::span<const Part> parts, const Mass& mass)
 {
     Inside& in = *m_inside;
     JPH::Body& body = in.body(id);
-    const JPH::AABox left = body.GetWorldSpaceBounds();
+    in.stir_beside(body);
     const JPH::Vec3 moved = to_jolt(mass.center) - body.GetShape()->GetCenterOfMass();
     if (!body.IsStatic())
         body.SetLinearVelocityClamped(body.GetPointVelocityCOM(body.GetRotation() * moved));
@@ -649,7 +662,6 @@ void World::reshape(BodyId id, std::span<const Part> parts, const Mass& mass)
     body.SetUseManifoldReduction(all_alike(parts));
     in.joints.center_moved(body.GetID(), moved);
     in.stir(body);
-    in.stir_in(left);
 }
 
 void* World::owner(BodyId id) const { return record_of(m_inside->body(id))->owner; }
@@ -681,9 +693,9 @@ void World::set_classes(BodyId id, CLClassBits classes, CGID group)
 {
     Inside& in = *m_inside;
     JPH::Body& body = in.body(id);
+    in.stir_beside(body);
     in.bodies().SetObjectLayer(body.GetID(), layer_of(classes, group));
     in.stir(body);
-    in.stir_in(body.GetWorldSpaceBounds());
 }
 
 const SPHContactRules& World::rules(BodyId id) const { return record_of(m_inside->body(id))->rules; }
@@ -692,9 +704,9 @@ void World::set_rules(BodyId id, const SPHContactRules& rules)
 {
     Inside& in = *m_inside;
     JPH::Body& body = in.body(id);
+    in.stir_beside(body);
     record_of(body)->rules = rules;
     in.stir(body);
-    in.stir_in(body.GetWorldSpaceBounds());
 }
 
 void World::set_air(BodyId id, const Air& air)
@@ -762,6 +774,7 @@ float World::position(JointId id, u32 axis) const { return m_inside->joints.posi
 float World::speed(JointId id, u32 axis) const { return m_inside->joints.speed(id, axis); }
 Fvector World::point(JointId id) const { return m_inside->joints.point(id); }
 Fvector World::direction(JointId id, u32 axis) const { return m_inside->joints.direction(id, axis); }
+Fvector World::hold(JointId id) const { return m_inside->joints.hold(id); }
 
 const Load& World::load(BodyId id) const { return record_of(m_inside->body(id))->load; }
 

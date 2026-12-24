@@ -12,7 +12,7 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/IActivationShape.h"
 
-#include "xrEngine/IPhysicsGeometry.h"
+#include "xrPhysics/IPhysicsGeometry.h"
 #include "xrPhysics/IPHCapture.h"
 
 #include "xrPhysics/IPHWorld.h"
@@ -721,12 +721,12 @@ void CCharacterPhysicsSupport::RemoveActiveWeaponCollision()
     Fmatrix m1_to_e = Fmatrix().mul_43(Fmatrix().invert(m1), me);
 
     Fmatrix m0e = Fmatrix().mul_43(m0, m1_to_e);
-    root->SetTransform(m0e, mh_unspecified);
+    root->SetTransform(m0e);
 
     m_weapon_attach_bone->drop_geometry(m_weapon_geometry);
 
     Fvector a_vel, l_vel;
-    const Fvector& mc = root->mass_Center();
+    const Fvector mc = root->mass_Center();
     m_weapon_attach_bone->GetPointVel(l_vel, mc);
     m_weapon_attach_bone->get_AngularVel(a_vel);
 
@@ -909,7 +909,6 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     m_eState = esDead;
     m_flags.set(fl_skeleton_in_shell, TRUE);
 
-    m_pPhysicsShell->SetPrefereExactIntegration(); // use exact integration for ragdolls in single
     m_pPhysicsShell->SetIgnoreSmall();
     AddActiveWeaponCollision();
 }
@@ -1068,28 +1067,8 @@ ICollisionHitCallback* CCharacterPhysicsSupport::get_collision_hit_callback() { 
 void CCharacterPhysicsSupport::FlyTo(const Fvector& disp)
 {
     R_ASSERT(m_pPhysicsShell);
-    float ammount = disp.magnitude();
-    if (fis_zero(ammount, EPS_L))
-        return;
-    physics_world()->Freeze();
-    bool g = m_pPhysicsShell->get_ApplyByGravity();
-    m_pPhysicsShell->set_ApplyByGravity(false);
-    m_pPhysicsShell->change_contact_rules([](SPHContactRules& rules) { rules.others_stand = true; });
-    m_pPhysicsShell->UnFreeze();
-    Fvector vel;
-    vel.set(disp);
-    const u16 steps_num = 10;
-    const float fsteps_num = steps_num;
-    vel.mul(1.f / fsteps_num / fixed_step);
-
-    for (u16 i = 0; steps_num > i; ++i)
-    {
-        m_pPhysicsShell->set_LinearVel(vel);
-        physics_world()->Step();
-    }
-    m_pPhysicsShell->set_ApplyByGravity(g);
-    m_pPhysicsShell->change_contact_rules([](SPHContactRules& rules) { rules.others_stand = false; });
-    physics_world()->UnFreeze();
+    if (!fis_zero(disp.magnitude(), EPS_L))
+        m_pPhysicsShell->TransformPosition(Fmatrix().translate(m_pPhysicsShell->free_way(disp)));
 }
 
 void CCharacterPhysicsSupport::on_create_anim_mov_ctrl()

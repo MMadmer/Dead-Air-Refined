@@ -37,6 +37,7 @@ public:
     float speed(JointId id, u32 axis) const;
     Fvector point(JointId id) const;
     Fvector direction(JointId id, u32 axis) const;
+    Fvector hold(JointId id) const;
 
     // The center of mass of a body moved by so much in its own frame.
     void center_moved(const JPH::BodyID& body, JPH::Vec3Arg by);

@@ -563,7 +563,7 @@ void CMissile::activate_physic_shell()
     R_ASSERT(!m_pPhysicsShell);
     create_physic_shell();
     m_pPhysicsShell->Activate(m_throw_matrix, l_vel, a_vel);
-    m_pPhysicsShell->SetAllGeomTraced();
+    m_pPhysicsShell->SetThrown();
     m_pPhysicsShell->change_contact_rules([entity_alive](SPHContactRules& rules) { rules.passes = entity_alive; });
     if (entity_alive)
         m_thrower.set(entity_alive, MakeDelegate<&CMissile::ThrowerGone>(this));

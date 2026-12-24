@@ -327,20 +327,6 @@ float CEntityAlive::CalcCondition(float /**hit**/)
 ///////////////////////////////////////////////////////////////////////
 u16 CEntityAlive::PHGetSyncItemsNumber() { return character_physics_support()->PHGetSyncItemsNumber(); }
 CPHSynchronize* CEntityAlive::PHGetSyncItem(u16 item) { return character_physics_support()->PHGetSyncItem(item); }
-void CEntityAlive::PHUnFreeze()
-{
-    if (character_physics_support()->movement()->CharacterExist())
-        character_physics_support()->movement()->UnFreeze();
-    else if (m_pPhysicsShell)
-        m_pPhysicsShell->UnFreeze();
-}
-void CEntityAlive::PHFreeze()
-{
-    if (character_physics_support()->movement()->CharacterExist())
-        character_physics_support()->movement()->Freeze();
-    else if (m_pPhysicsShell)
-        m_pPhysicsShell->Freeze();
-}
 //////////////////////////////////////////////////////////////////////
 
 //добавление кровавых отметок на стенах, после получения хита

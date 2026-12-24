@@ -71,8 +71,6 @@ public:
     ///////////////////////////////////////////////////////////////////////
     u16 PHGetSyncItemsNumber() override { return inherited::PHGetSyncItemsNumber(); }
     CPHSynchronize* PHGetSyncItem(u16 item) override { return inherited::PHGetSyncItem(item); }
-    void PHUnFreeze() override { return inherited::PHUnFreeze(); }
-    void PHFreeze() override { return inherited::PHFreeze(); }
     ///////////////////////////////////////////////////////////////////////
 
     void reinit() override;

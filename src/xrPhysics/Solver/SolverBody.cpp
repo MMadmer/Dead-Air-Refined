@@ -60,6 +60,11 @@ Mass mass_of(const Fcylinder& cylinder, float amount)
 }
 } // namespace
 
+float volume(const Part& part)
+{
+    return std::visit([](const auto& form) { return volume(form); }, part.form);
+}
+
 Mass Mass::of(const Part& part, float amount)
 {
     return std::visit([amount](const auto& form) { return mass_of(form, amount); }, part.form);
@@ -67,14 +72,37 @@ Mass Mass::of(const Part& part, float amount)
 
 Mass Mass::of(std::span<const Part> parts, float amount)
 {
-    const auto size = [](const Part& part) { return std::visit([](const auto& form) { return volume(form); }, part.form); };
     float whole = 0.f;
     for (const Part& part : parts)
-        whole += size(part);
+        whole += volume(part);
     Mass mass;
     for (const Part& part : parts)
-        mass.add(of(part, amount * size(part) / whole));
+        mass.add(of(part, amount * volume(part) / whole));
     return mass;
+}
+
+Mass Mass::about(const Fvector& point) const
+{
+    Mass mass = *this;
+    add_point(mass.inertia, Fvector().sub(center, point), amount);
+    mass.center = point;
+    return mass;
+}
+
+Fvector Mass::turned_by(const Fvector& torque) const
+{
+    const Fvector a = Fvector().crossproduct(inertia.j, inertia.k);
+    const Fvector b = Fvector().crossproduct(inertia.k, inertia.i);
+    const Fvector c = Fvector().crossproduct(inertia.i, inertia.j);
+    const float det = inertia.i.dotproduct(a);
+    if (det <= 0.f)
+        return {};
+    return Fvector().mul(a, torque.x).mad(b, torque.y).mad(c, torque.z).div(det);
+}
+
+Fvector Mass::torque_for(const Fvector& acceleration) const
+{
+    return Fvector().mul(inertia.i, acceleration.x).mad(inertia.j, acceleration.y).mad(inertia.k, acceleration.z);
 }
 
 void Mass::add(const Mass& other)

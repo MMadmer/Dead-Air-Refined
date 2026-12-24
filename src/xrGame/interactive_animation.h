@@ -2,7 +2,6 @@
 
 #include "physics_shell_animated.h"
 
-class CGameObject;
 class CBlend;
 
 class interactive_animation : public physics_shell_animated
@@ -12,13 +11,9 @@ class interactive_animation : public physics_shell_animated
 
 public:
     interactive_animation(CPhysicsShellHolder* ca, CBlend* b);
-    ~interactive_animation() override;
 
-public:
-    virtual bool update(const Fmatrix& xrorm);
+    bool update(const Fmatrix& xrorm);
 
 private:
-    void create_shell(CPhysicsShellHolder* O) override;
-    bool collide();
-    static void on_contact(const SPHContactEvent& contact);
+    bool collide() const;
 };

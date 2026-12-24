@@ -115,14 +115,12 @@ layer src/xrEngine/xr_object.h src/xrServerEntities/xrServer_Space.h
 layer src/xrMaterialSystem/GameMtlLib.h src/xrSound/Sound.h
 layer src/xrPhysics/ElevatorState.cpp src/xrEngine/StatGraph.h
 layer src/xrPhysics/ElevatorState.cpp src/xrEngine/device.h
-layer src/xrPhysics/Geometry.h src/xrEngine/IPhysicsGeometry.h
 layer src/xrPhysics/IColisiondamageInfo.h src/xrServerEntities/alife_space.h
 layer src/xrPhysics/PHAICharacter.cpp src/xrEngine/device.h
 layer src/xrPhysics/PHActivationShape.cpp src/xrServerEntities/PHNetState.h
 layer src/xrPhysics/PHActivationShape.cpp src/xrServerEntities/PHSynchronize.h
 layer src/xrPhysics/PHCapture.cpp src/xrEngine/device.h
 layer src/xrPhysics/PHCaptureInit.cpp src/xrEngine/device.h
-layer src/xrPhysics/PHCharacter.h src/xrEngine/IPhysicsShell.h
 layer src/xrPhysics/PHCharacter.h src/xrServerEntities/PHSynchronize.h
 layer src/xrPhysics/PHCharacter.h src/xrServerEntities/alife_space.h
 layer src/xrPhysics/PHElement.cpp src/xrEngine/Environment.h
@@ -135,7 +133,6 @@ layer src/xrPhysics/PHScriptCall.h src/xrEngine/xr_object.h
 layer src/xrPhysics/PHSimpleCalls.cpp src/xrEngine/device.h
 layer src/xrPhysics/PHSimpleCharacter.cpp src/xrEngine/xr_object.h
 layer src/xrPhysics/PHSimpleCharacter.cpp src/xrEngine/xr_object_list.h
-layer src/xrPhysics/PHStaticGeomShell.cpp src/xrEngine/xr_object.h
 layer src/xrPhysics/PHWorld.cpp src/xrEngine/GameFont.h
 layer src/xrPhysics/PHWorld.cpp src/xrEngine/PerformanceAlert.hpp
 layer src/xrPhysics/PHWorld.cpp src/xrEngine/defines.h
@@ -144,7 +141,6 @@ layer src/xrPhysics/PHWorld.cpp src/xrServerEntities/PHNetState.h
 layer src/xrPhysics/PHWorld.cpp src/xrServerEntities/PHSynchronize.h
 layer src/xrPhysics/PHWorld.h src/xrEngine/pure.h
 layer src/xrPhysics/PhysicsShell.cpp src/xrEngine/xr_object.h
-layer src/xrPhysics/PhysicsShell.h src/xrEngine/IPhysicsShell.h
 layer src/xrPhysics/PhysicsShell.h src/xrServerEntities/alife_space.h
 layer src/xrPhysics/PhysicsShellAnimator.cpp src/xrEngine/device.h
 layer src/xrPhysics/StdAfx.h src/xrEngine/Engine.h

@@ -69,6 +69,8 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\BaseShell"
     FILES
+    IPhysicsGeometry.h
+    IPhysicsShell.h
     IPhysicsShellHolder.h
     PhysicsShell.cpp
     PhysicsShell.h
@@ -79,7 +81,6 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\BaseShell\\PhysicsShellAnimator"
     FILES
-    PhysicsShellAnimatorBoneData.h
     PhysicsShellAnimator.cpp
     PhysicsShellAnimator.h
 )
@@ -106,13 +107,11 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrPhysics
-    NAME "Physics\\Base\\Objects\\CollideValidator"
+    NAME "Physics\\Base\\Objects\\CollideClasses"
     FILES
+    CollideClasses.cpp
     CollideClasses.h
     ContactRules.h
-    ICollideValidator.h
-    PHCollideValidator.cpp
-    PHCollideValidator.h
 )
 
 target_sources_grouped(
@@ -131,7 +130,6 @@ target_sources_grouped(
     FILES
     PHElement.cpp
     PHElement.h
-    PHElementInline.h
     PHElementNetState.cpp
 )
 
@@ -141,10 +139,8 @@ target_sources_grouped(
     FILES
     ExtendedGeom.cpp
     ExtendedGeom.h
-    Geometry.cpp
-    Geometry.h
-    PHGeometryOwner.cpp
-    PHGeometryOwner.h
+    PHElementShape.cpp
+    PHElementShape.h
 )
 
 target_sources_grouped(
@@ -153,14 +149,6 @@ target_sources_grouped(
     FILES
     PHJoint.cpp
     PHJoint.h
-)
-
-target_sources_grouped(
-    TARGET xrPhysics
-    NAME "Physics\\Base\\Objects\\MoveStorage"
-    FILES
-    PHMoveStorage.cpp
-    PHMoveStorage.h
 )
 
 target_sources_grouped(
@@ -270,7 +258,6 @@ target_sources_grouped(
     FILES
     IPHStaticGeomShell.h
     PHStaticGeomShell.cpp
-    PHStaticGeomShell.h
 )
 
 target_sources_grouped(
@@ -308,7 +295,6 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\utils\\Storage"
     FILES
-    BlockAllocator.h
     CycleConstStorage.h
 )
 
@@ -341,14 +327,6 @@ target_sources_grouped(
     FILES
     dcylinder/dCylinder.cpp
     dcylinder/dCylinder.h
-)
-
-target_sources_grouped(
-    TARGET xrPhysics
-    NAME "Physics\\colliders\\RayMotions"
-    FILES
-    dRayMotions.cpp
-    dRayMotions.h
 )
 
 target_sources_grouped(

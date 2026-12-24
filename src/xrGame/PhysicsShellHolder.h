@@ -106,8 +106,6 @@ public:
     ///////////////////////////////////////////////////////////////////////
     virtual u16 PHGetSyncItemsNumber();
     virtual CPHSynchronize* PHGetSyncItem(u16 item);
-    virtual void PHUnFreeze();
-    virtual void PHFreeze();
     virtual float EffectiveGravity();
     ///////////////////////////////////////////////////////////////
     virtual void create_physic_shell();

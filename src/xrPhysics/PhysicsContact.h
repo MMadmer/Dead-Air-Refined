@@ -26,8 +26,8 @@ struct SPHContactSide
 
 // A contact of two shapes, as the shape whose callback is called sees it: `own` is that shape. A callback reads what
 // met, decides whether the two collide and may change how they do. It is called inside a step of the world, so it
-// creates and destroys nothing there. Characters and ladders have one; other bodies say how they meet things by rules
-// (ContactRules.h) and hear of it by SPHContactEvent.
+// creates and destroys nothing there. Characters and ladders have one; the bodies of shells say how they meet things by
+// rules (ContactRules.h) and hear of it by SPHContactEvent.
 struct SPHContact
 {
     enum EResponse : u8

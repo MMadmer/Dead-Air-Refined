@@ -387,7 +387,7 @@ void CHelicopter::UpdateCL()
         return;
     }
     else
-        PPhysicsShell()->SetTransform(XFORM(), mh_unspecified);
+        PPhysicsShell()->SetTransform(XFORM());
 
     m_movement.Update();
     m_route.fly(*this, m_air_body, FlightPlace(), m_movement.type != eMovNone ? &m_movement.desiredPoint : nullptr,

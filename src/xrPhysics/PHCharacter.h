@@ -1,7 +1,7 @@
 #pragma once
 
 #include "PhysicsExternalCommon.h"
-#include "xrEngine/IPhysicsShell.h"
+#include "IPhysicsShell.h"
 #include "xrServerEntities/PHSynchronize.h"
 #include "xrServerEntities/alife_space.h"
 

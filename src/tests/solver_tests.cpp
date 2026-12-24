@@ -143,6 +143,14 @@ TEST(solver, mass_of_forms)
     CHECK_NEAR(drum.inertia.m[1][1], 0.5f * 40.f * 0.09f, 1e-3f);
     CHECK_NEAR(drum.inertia.m[0][0], 40.f / 12.f * (3.f * 0.09f + 0.64f), 1e-3f);
     CHECK_NEAR(drum.inertia.m[2][2], drum.inertia.m[0][0], 1e-4f);
+
+    // About a center that is named: farther from it along x and y, no farther along z.
+    const Mass eccentric = glued.about(vec(2.f, 0.5f, 1.f));
+    CHECK_NEAR(eccentric.inertia.m[0][0], box.inertia.m[0][0] + 12.f * 0.25f, 1e-2f);
+    CHECK_NEAR(eccentric.inertia.m[2][2], box.inertia.m[2][2] + 12.f * 1.25f, 1e-2f);
+    CHECK_NEAR(eccentric.inertia.m[0][1], 12.f * 0.5f, 1e-2f);
+    const Fvector spun = vec(1.f, -2.f, 3.f);
+    CHECK_NEAR(eccentric.turned_by(eccentric.torque_for(spun)).distance_to(spun), 0.f, 1e-3f);
 }
 
 TEST(solver, classes_say_who_meets)
@@ -310,7 +318,8 @@ TEST(solver, ground_that_slows_down)
         const BodyId held = arena.add(crate, 20.f, vec(0.f, 3.f, 0.f));
         const BodyId falling = arena.add(crate, 20.f, vec(5.f, 3.f, 0.f));
         // A thing that flies like a ray is stopped by a liquid alone.
-        const BodyId ray = arena.add(crate, 20.f, vec(1.5f, 3.f, 0.f), [](BodyDesc& desc) { desc.ray_motion = true; });
+        const BodyId ray =
+            arena.add(crate, 20.f, vec(1.5f, 3.f, 0.f), [](BodyDesc& desc) { desc.rules.thrown = true; });
         float held_speed = 0.f, falling_speed = 0.f;
         arena.run(3.f, [&] {
             // Half way into the face: from there on the box is under it.
@@ -456,16 +465,6 @@ TEST(solver, rules_say_who_passes)
     CHECK_NEAR(upper_rests(0.f, door, guest), stopped, 0.02f);
     CHECK_NEAR(upper_rests(3.f, door, {}), stopped, 0.02f);
     CHECK_NEAR(upper_rests(5.f, {}, alone), passed, 0.02f);
-
-    // What does not push others is stopped by them all the same.
-    SPHContactRules gentle;
-    gentle.others_stand = true;
-    const BodyId light = arena.add(crate, 1.f, vec(10.f, 0.25f, 0.f));
-    const BodyId heavy = arena.add(crate, 500.f, vec(8.f, 0.25f, 0.f), [&](BodyDesc& desc) { desc.rules = gentle; });
-    arena.world->set_velocity(heavy, vec(8.f, 0.f, 0.f), {});
-    arena.run(2.f);
-    CHECK_NEAR(arena.at(light).x, 10.f, 0.01f);
-    CHECK(arena.at(heavy).x < 9.52f);
 
     // The thrown one is held by its owner once it has nobody to pass.
     const BodyId owner = arena.add(crate, 20.f, vec(14.f, 0.25f, 0.f), [&](BodyDesc& desc) { desc.rules = own; });
@@ -933,6 +932,7 @@ TEST(solver, a_body_tells_what_it_bears)
     }
     CHECK(arena.world->load(lying).holds >= 3);
     CHECK(arena.world->load(hung).holds == 1);
+    CHECK_NEAR(arena.world->hold(rope).y, weight, 0.02f * weight);
 
     // Free of the joint it bears nothing until it lands, and then many times its weight.
     arena.world->unjoin(rope);

@@ -241,8 +241,6 @@ public:
     // physics
     virtual u16 PHGetSyncItemsNumber() { return inherited::PHGetSyncItemsNumber(); }
     virtual CPHSynchronize* PHGetSyncItem(u16 item) { return inherited::PHGetSyncItem(item); }
-    virtual void PHUnFreeze() { return inherited::PHUnFreeze(); }
-    virtual void PHFreeze() { return inherited::PHFreeze(); }
     // miscellanious functions
     void DropItemSendMessage(IGameObject* O);
     bool bfCheckForNodeVisibility(u32 dwNodeID, bool bIfRyPick = false);

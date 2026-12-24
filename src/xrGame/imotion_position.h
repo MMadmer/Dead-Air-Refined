@@ -3,7 +3,6 @@
 #include "interactive_motion.h"
 #include "Include/xrRender/Kinematics.h"
 class imotion_position;
-enum motion_history_state;
 class imotion_position : public interactive_motion
 {
 private:
@@ -17,7 +16,6 @@ private:
     float time_to_end;
     CBlend* blend;
     poses::LayerId m_root_turn{};
-    bool shell_motion_has_history;
 
 public:
     imotion_position();
