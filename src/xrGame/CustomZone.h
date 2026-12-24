@@ -290,6 +290,9 @@ protected:
 
     //для визуализации зоны
     virtual void PlayIdleParticles(bool bIdleLight = true);
+    // A sound of the zone itself; it goes with one that wanders.
+    void PlayHere(ref_sound& sound, u32 flags = 0);
+    virtual bool Wanders() const { return false; }
     virtual void StopIdleParticles(bool bIdleLight = true);
     void PlayAccumParticles();
     void PlayAwakingParticles();

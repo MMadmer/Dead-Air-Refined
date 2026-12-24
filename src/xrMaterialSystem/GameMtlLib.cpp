@@ -43,7 +43,7 @@ bool assign_default_acoustics(const shared_str& material, SGameMtl::MtlAcoustics
         { "materials\\metal_pipe",         { { 0.15f, 0.10f, 0.08f }, 0.10f, { 0.10f,  0.050f, 0.020f } } },
         { "materials\\metal_plate",        { { 0.10f, 0.05f, 0.04f }, 0.02f, { 0.30f,  0.030f, 0.015f } } },
         { "materials\\sand",               { { 0.20f, 0.30f, 0.40f }, 0.2f,  { 0.10f,  0.05f,  0.02f  } } },
-        { "materials\\setka_rabica",       { { 0.01f, 0.01f, 0.01f }, 0.02f, { 0.5f,   0.5f,   0.5f   } } },
+        { "materials\\setka_rabica",       { { 0.01f, 0.01f, 0.01f }, 0.02f, { 0.98f,  0.97f,  0.95f  } } },
         { "materials\\shifer",             { { 0.02f, 0.04f, 0.06f }, 0.2f,  { 0.05f,  0.02f,  0.01f  } } },
         { "materials\\stucco",             { { 0.01f, 0.02f, 0.02f }, 0.05f, { 0.060f, 0.044f, 0.011f } } },
         { "materials\\tin",                { { 0.05f, 0.10f, 0.15f }, 0.2f,  { 0.70f,  0.60f,  0.50f  } } },
@@ -150,9 +150,9 @@ EGameMtlVersion SGameMtl::Load(IReader& fs)
         const bool predefined_found = assign_default_acoustics(m_Name, Acoustics);
         if (!predefined_found)
         {
-            Acoustics.fAbsorption[0] = fSndOcclusionFactor;
-            Acoustics.fAbsorption[1] = fSndOcclusionFactor;
-            Acoustics.fAbsorption[2] = fSndOcclusionFactor;
+            // A material the table does not name lets through at least the share of the volume it states.
+            for (float& transmission : Acoustics.fTransmission)
+                transmission = std::max(transmission, fSndOcclusionFactor * fSndOcclusionFactor);
         }
     }
 

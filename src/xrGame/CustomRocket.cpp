@@ -5,6 +5,7 @@
 
 #include "StdAfx.h"
 #include "CustomRocket.h"
+#include "carried_sounds.h"
 #include "ParticlesObject.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/ExtendedGeom.h"
@@ -561,9 +562,6 @@ void CCustomRocket::PhTune(float step)
 
 void CCustomRocket::UpdateParticles()
 {
-    if (m_flyingSound._handle() && m_flyingSound._feedback())
-        m_flyingSound.set_position(XFORM().c);
-
     if (!m_pEngineParticles && !m_pFlyParticles)
         return;
 
@@ -613,7 +611,10 @@ void CCustomRocket::StopEngineParticles()
 void CCustomRocket::StartFlyParticles()
 {
     if (m_flyingSound._handle())
+    {
         m_flyingSound.play_at_pos(nullptr, XFORM().c, sm_Looped);
+        carry_sound(m_flyingSound, *this);
+    }
 
     VERIFY(!m_pFlyParticles);
 
