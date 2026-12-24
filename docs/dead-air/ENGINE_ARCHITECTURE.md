@@ -175,6 +175,21 @@ turret's gunner sit in it the same way, and no code of the actor names a class o
 **A weapon** is a core (the clock of fire, the magazine, the state timeline) on a mount (hands, a turret, a vehicle, a
 creature) that says where the muzzle is, how it moves and who answers for the shot.
 
+**A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
+light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
+and coloured in one pass of PostPhysics; an object neither reads a track nor moves a light in its own update.
+
+**A contact with a surface** - a foot that comes down, a body, a thing or a piece of debris that knocks against the
+level - is a `SurfaceContact` (`src/xrGame/surface_fx.h`). Whoever finds it hands it over, from any thread; one pass of
+PostPhysics lets the creatures hear the steps and gives sounds, dust, marks and rings on water by the pair of the two
+materials, the nearest first and each kind within its budget. What a ray finds under a thing - the point, the normal,
+the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
+
+**What a broken thing falls into** is debris (`src/xrGame/debris.h`), not objects of the level: boxes that fall, slide
+and rest by two or three short rays a step, in one pass of PostPhysics, and cost nothing while they lie. Whatever only
+looks and sounds - a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object.
+How many pieces may lie about is the quality preset's (`r__debris`): past it the farthest resting one fades away.
+
 ## 6. Data
 
 - **Definitions are built once** from configs into immutable typed tables; a frame reads no config.

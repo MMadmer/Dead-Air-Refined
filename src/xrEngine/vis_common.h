@@ -13,6 +13,7 @@ struct vis_data
     float fade_since;
     float fade_draw;
     bool fade_in;
+    float share; // of its pixels its owner lets be seen: what fades away
 
     IC void clear()
     {
@@ -23,6 +24,7 @@ struct vis_data
         fade_since = 0.f;
         fade_draw = 1.f;
         fade_in = false;
+        share = 1.f;
     }
 };
 #pragma pack(pop)

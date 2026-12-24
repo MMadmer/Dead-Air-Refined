@@ -58,24 +58,6 @@ void flush_screenshots();
 
 CRender RImplementation;
 
-//////////////////////////////////////////////////////////////////////////
-class CGlow : public IRender_Glow
-{
-public:
-    bool bActive;
-
-public:
-    CGlow() : bActive(false) {}
-    void set_active(bool b) override { bActive = b; }
-    bool get_active() override { return bActive; }
-    void set_position(const Fvector& P) override {}
-    void set_direction(const Fvector& D) override {}
-    void set_radius(float R) override {}
-    void set_texture(LPCSTR name) override {}
-    void set_color(const Fcolor& C) override {}
-    void set_color(float r, float g, float b) override {}
-};
-
 float r_dtex_range = 50.f;
 //////////////////////////////////////////////////////////////////////////
 ShaderElement* CRender::rimp_select_sh_dynamic(dxRender_Visual* pVisual, float cdist_sq, u32 phase)
@@ -1082,7 +1064,6 @@ FSlideWindowItem* CRender::getSWI(int id)
 }
 
 IRender_Light* CRender::light_create() { return Lights.Create(); }
-IRender_Glow* CRender::glow_create() { return xr_new<CGlow>(); }
 void CRender::add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* verts)
 {
     VERIFY2(T, "Invalid static wallmark triangle");

@@ -148,6 +148,7 @@ TEST(frame, the_frame_of_the_game_is_in_order)
         "Schedule: scheduler", "Schedule: ambience",
         "Objects: world",
         "Physics: physics",
+        "PostPhysics: debris", "PostPhysics: surface contacts", "PostPhysics: light fixtures",
         "Camera: listener",
         "Interface: main menu", "Interface: game interface", "Interface: windows", "Interface: loading screen",
         "Interface: editor", "Interface: view", "Interface: particles",

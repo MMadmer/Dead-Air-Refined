@@ -221,10 +221,7 @@ bool CBulletManager::StrikeObject(SBullet& bullet, const combat::Chord& chord, c
 
     const u16 material = kinematics->LL_GetData(part).game_mtl_idx;
     const combat::Surface surface = surface_of(material);
-    Fvector normal;
-    CCF_Skeleton* form = smart_cast<CCF_Skeleton*>(contact.object->GetCForm());
-    if (!form || !form->_ElementNormal(part, point, normal))
-        normal.invert(direction);
+    const Fvector normal = shape_normal(*contact.object, part, point, direction);
 
     const combat::Strike strike = combat::strike(bullet.bullet, direction, bullet.speed, normal, surface,
         { m_fCollisionEnergyMin, m_fCollisionEnergyMax }, bullet.random);

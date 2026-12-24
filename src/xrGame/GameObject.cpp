@@ -1077,6 +1077,12 @@ CScriptGameObject* CGameObject::lua_game_object() const
     return (m_lua_game_object);
 }
 
+CScriptGameObject* CGameObject::lua_game_object(const IGameObject* object)
+{
+    const auto* game_object = smart_cast<const CGameObject*>(object);
+    return game_object ? game_object->lua_game_object() : nullptr;
+}
+
 bool CGameObject::NeedToDestroyObject() const { return false; }
 void CGameObject::DestroyObject()
 {
