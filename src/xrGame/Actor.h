@@ -711,6 +711,8 @@ protected:
     //////////////////////////////////////////////////////////////////////////
 public:
     void g_Physics(Fvector& accel, float jump, float dt);
+    // The place the step of this frame left the body at, for the camera and for whoever looks at the player after it.
+    void FollowBody();
     virtual void ForceTransform(const Fmatrix& m);
     void ForceTransformAndDirection(const Fmatrix& m) override;
     void SetPhPosition(const Fmatrix& pos);
