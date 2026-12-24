@@ -359,6 +359,21 @@ void FillNewBuffer(gvk::Buffer* buffer, UINT64 offset, const void* data, UINT64 
     static_cast<Buffer*>(buffer)->Owner()->init.FillBuffer(r->buffer, offset, data, size);
 }
 
+void AfterUse(gvk::Device* device, void* object, void (*action)(void*))
+{
+    struct Waiting
+    {
+        Device* device;
+        void* object;
+        void (*action)(void*);
+    };
+    Device* d = Device::From(device);
+    d->Bury(new Waiting{d, object, action}, [](void* passed) {
+        const std::unique_ptr<Waiting> waiting(static_cast<Waiting*>(passed));
+        waiting->device->releaser.Defer([object = waiting->object, action = waiting->action] { action(object); });
+    });
+}
+
 UINT64 BufferAddress(gvk::Buffer* buffer)
 {
     if (!buffer)

@@ -3,8 +3,7 @@
 //
 // A mover: a thing of the level that goes one way of its own and carries or blocks others - a door, a gate, a lift, a
 // platform. Whatever moves it (a motor of the physics, an animation, the engine), it answers the same: where every leaf
-// is and will be, how fast its matter goes at a point, and whether it is in the way of somebody who walks. It knows no
-// object, no physics and no script.
+// is and will be, and whether it is in the way of somebody who walks. It knows no object, no physics and no script.
 #pragma once
 
 #include "xrCore/xrCore.h"
@@ -102,6 +101,7 @@ struct MoverLeaf
 {
     MoverTrack track;
     Fobb box; // at rest, in the space of the object
+    float fastest{}; // metres a whole phase: what its farthest corner goes where the track is the quickest
 };
 
 // Somebody who walks: an upright capsule over what a step takes.
@@ -113,15 +113,100 @@ struct MoverWalker
     Fvector up{0.f, 1.f, 0.f};
 };
 
+// How long somebody waits for movers: as long as one is in the way, but not for ever, and a way that is free for a moment
+// does not begin the wait anew.
+struct MoverPatience
+{
+    static constexpr float longest = 6.f, free_for_good = 1.f; // seconds
+
+    float waited{};
+    float free{};
+
+    // Whether to stand still for this time.
+    bool waits(bool in_the_way, float seconds)
+    {
+        if (in_the_way)
+        {
+            free = 0.f;
+            if (waited >= longest)
+                return false;
+            waited += seconds;
+            return true;
+        }
+        free += seconds;
+        if (free >= free_for_good)
+            waited = 0.f;
+        return false;
+    }
+};
+
 struct Mover
 {
     Fmatrix base{Fidentity}; // the space of the object in the world
-    xr_vector<MoverLeaf> leaves;
+    xr_vector<MoverLeaf> leaves; // added with `add`
+    Fvector middle{}; // of the room its leaves ever take, in the space of the object
+    float room{-1.f}; // the radius of it; less than 0 of a mover without leaves
     float phase{};
     float rate{}; // of the phase, a second; 0 of a mover that rests
     bool cycle{}; // goes round and round; the way of any other ends at 0 and at 1
 
+    void add(MoverTrack track, const Fobb& box)
+    {
+        const float fastest = fastest_of(track, box);
+        const MoverLeaf& leaf = leaves.emplace_back(std::move(track), box, fastest);
+
+        // The centre of the box at so many places of the way; between two of them the leaf goes half of the piece at most.
+        const size_t places = leaf.track.kind == MoverTrack::Kind::Keys ? std::max<size_t>(leaf.track.keys.size(), 2) : 17;
+        const auto centre = [&](size_t i) {
+            Fvector result;
+            leaf.track.pose(float(i) / float(places - 1)).transform_tiny(result, box.m_translate);
+            return result;
+        };
+        Fvector low = centre(0), high = low;
+        for (size_t i = 1; i < places; ++i)
+        {
+            low.min(centre(i));
+            high.max(centre(i));
+        }
+        const Fvector its_middle = Fvector().lerp(low, high, 0.5f);
+        float farthest = 0.f;
+        for (size_t i = 0; i < places; ++i)
+            farthest = std::max(farthest, its_middle.distance_to(centre(i)));
+        const float its_room = farthest + fastest * 0.5f / float(places - 1) + box.m_halfsize.magnitude();
+
+        // Both rooms in one.
+        const float between = middle.distance_to(its_middle);
+        if (room < 0.f || between + room <= its_room)
+        {
+            middle = its_middle;
+            room = its_room;
+        }
+        else if (between + its_room > room)
+        {
+            const float both = (between + room + its_room) * 0.5f;
+            middle.lerp(middle, its_middle, (both - room) / between);
+            room = both;
+        }
+    }
+
     bool moves() const { return rate != 0.f; }
+
+    // An animation that is at this time of its whole length, and goes or stands, leads it.
+    void lead(float time, float length, float speed, bool goes)
+    {
+        const float a_second = speed / length;
+        phase = clampr(time / length, 0.f, 1.f);
+        const bool stands_at_end = !cycle && (a_second > 0.f ? phase >= 1.f : phase <= 0.f);
+        rate = goes && !stands_at_end ? a_second : 0.f;
+    }
+
+    // Whether anything within this distance of the place may ever meet a leaf.
+    bool is_near(const Fvector& place, float distance) const
+    {
+        Fvector centre;
+        base.transform_tiny(centre, middle);
+        return room >= 0.f && centre.distance_to_sqr(place) <= _sqr(room + distance);
+    }
 
     float phase_in(float seconds) const
     {
@@ -142,75 +227,32 @@ struct Mover
         return result;
     }
 
-    // Radians a second, around the axis it is given along.
-    Fvector turning(size_t leaf) const
-    {
-        const MoverTrack& track = leaves[leaf].track;
-        Fvector result{};
-        if (track.kind == MoverTrack::Kind::Hinge)
-            result.mul(track.axis, (track.to - track.from) * rate);
-        else if (track.kind == MoverTrack::Kind::Keys && moves())
-        {
-            Fmatrix before, after;
-            float time;
-            around_now(track, before, after, time);
-            // The turn of a short while, from what it does to the three axes.
-            for (int i = 0; i < 3; ++i)
-                result.add(Fvector().crossproduct(axis_of(before, i), axis_of(after, i)));
-            result.mul(0.5f / time);
-        }
-        base.transform_dir(result);
-        return result;
-    }
-
-    // The velocity of the leaf's matter at a point of the world.
-    Fvector velocity_at(size_t leaf, const Fvector& point) const
-    {
-        const MoverTrack& track = leaves[leaf].track;
-        Fvector result{};
-        if (track.kind == MoverTrack::Kind::Slide)
-            result.mul(track.axis, (track.to - track.from) * rate);
-        else if (moves())
-        {
-            Fvector here;
-            Fmatrix().invert(base).transform_tiny(here, point);
-            if (track.kind == MoverTrack::Kind::Hinge)
-                result.crossproduct(
-                    Fvector().mul(track.axis, (track.to - track.from) * rate), Fvector().sub(here, track.anchor));
-            else
-            {
-                Fmatrix before, after;
-                float time;
-                around_now(track, before, after, time);
-                Fvector matter, then;
-                Fmatrix().invert(before).transform_tiny(matter, here);
-                after.transform_tiny(then, matter);
-                result.sub(then, here).div(time);
-            }
-        }
-        base.transform_dir(result);
-        return result;
-    }
-
     // The share of the way after which somebody who walks it from one moment to the other (seconds from now) touches a
     // leaf, wherever the leaf has gone by then.
     std::optional<float> meets(
         const Fvector& way_from, const Fvector& way_to, float start, float finish, const MoverWalker& walker = {}) const
     {
-        return first_touch(way_from, way_to, walker, _abs(rate) * (finish - start),
-            [&](float share) { return phase_in(start + (finish - start) * share); });
+        if (!comes_near(way_from, way_to, walker))
+            return {};
+        std::optional<float> result;
+        for (size_t leaf = 0; leaf < leaves.size(); ++leaf)
+        {
+            const float way =
+                way_from.distance_to(way_to) + leaves[leaf].fastest * _abs(rate) * (finish - start);
+            const std::optional<float> met = first_touch(way_from, way_to, walker, way, [&](float share) {
+                return box(leaf, phase_in(start + (finish - start) * share));
+            });
+            if (met && (!result || *met < *result))
+                result = met;
+        }
+        return result;
     }
 
-    bool blocks(const Fvector& way_from, const Fvector& way_to, float start, float finish, const MoverWalker& walker = {}) const
+    // The same for a leaf that stands.
+    static std::optional<float> touches(
+        const Fobb& leaf, const Fvector& way_from, const Fvector& way_to, const MoverWalker& walker = {})
     {
-        return meets(way_from, way_to, start, finish, walker).has_value();
-    }
-
-    // The same for a mover that stands at this phase all the while.
-    std::optional<float> crosses(
-        const Fvector& way_from, const Fvector& way_to, float at_phase, const MoverWalker& walker = {}) const
-    {
-        return first_touch(way_from, way_to, walker, 0.f, [&](float) { return at_phase; });
+        return first_touch(way_from, way_to, walker, way_from.distance_to(way_to), [&](float) -> const Fobb& { return leaf; });
     }
 
     // From a box to a segment.
@@ -242,66 +284,62 @@ struct Mover
     }
 
 private:
-    static const Fvector& axis_of(const Fmatrix& form, int axis) { return axis == 0 ? form.i : axis == 1 ? form.j : form.k; }
-
-    // The poses a hundredth of the way before and after, and the seconds between them.
-    void around_now(const MoverTrack& track, Fmatrix& before, Fmatrix& after, float& time) const
+    static float fastest_of(const MoverTrack& track, const Fobb& box)
     {
-        const float low = std::max(phase - 0.01f, 0.f), high = std::min(phase + 0.01f, 1.f);
-        before = track.pose(low);
-        after = track.pose(high);
-        time = (high - low) / rate;
-    }
-
-    // How far the farthest corner of a leaf goes in this much of the phase.
-    float reach(const MoverLeaf& leaf, float share_of_phase) const
-    {
-        if (fis_zero(share_of_phase))
-            return 0.f;
-        const MoverTrack& track = leaf.track;
-        const float corner = leaf.box.m_halfsize.magnitude();
+        const float corner = box.m_halfsize.magnitude();
         if (track.kind != MoverTrack::Kind::Keys)
         {
-            const float way = _abs(track.to - track.from) * share_of_phase;
-            return track.kind == MoverTrack::Kind::Slide ? way :
-                                                           way * (leaf.box.m_translate.distance_to(track.anchor) + corner);
+            const float way = _abs(track.to - track.from);
+            return track.kind == MoverTrack::Kind::Slide ? way : way * (box.m_translate.distance_to(track.anchor) + corner);
         }
-        float fastest = 0.f;
+        float result = 0.f;
         for (size_t i = 1; i < track.keys.size(); ++i)
         {
             const MoverTrack::Key &a = track.keys[i - 1], &b = track.keys[i];
             const float alike = _abs(a.turn.x * b.turn.x + a.turn.y * b.turn.y + a.turn.z * b.turn.z + a.turn.w * b.turn.w);
             const float turn = 2.f * std::acos(std::min(1.f, alike));
-            fastest = std::max(fastest, a.place.distance_to(b.place) + turn * (leaf.box.m_translate.magnitude() + corner));
+            result = std::max(result, a.place.distance_to(b.place) + turn * (box.m_translate.magnitude() + corner));
         }
-        return fastest * float(track.keys.size() - 1) * share_of_phase;
+        return track.keys.empty() ? 0.f : result * float(track.keys.size() - 1);
     }
 
-    // Goes the way by the room there is: as far as neither the walker nor the leaf can have met the other.
-    template <typename PhaseAt>
-    std::optional<float> first_touch(const Fvector& way_from, const Fvector& way_to, const MoverWalker& walker,
-        float share_of_phase, const PhaseAt& phase_at) const
+    // Whether a walker of this way ever gets to the room of the leaves.
+    bool comes_near(const Fvector& way_from, const Fvector& way_to, const MoverWalker& walker) const
+    {
+        if (room < 0.f)
+            return false;
+        Fvector centre;
+        base.transform_tiny(centre, middle);
+        centre.mad(walker.up, walker.height * -0.5f);
+        const Fvector way = Fvector().sub(way_to, way_from), to_centre = Fvector().sub(centre, way_from);
+        const float length = way.square_magnitude();
+        const float share = length > EPS_S ? clampr(to_centre.dotproduct(way) / length, 0.f, 1.f) : 0.f;
+        return to_centre.distance_to_sqr(Fvector().mul(way, share)) <= _sqr(room + walker.height * 0.5f + walker.radius);
+    }
+
+    // Goes the way by the room there is: as far as neither the walker nor the leaf can have met the other. `way` is what
+    // both of them go together, at the most.
+    template <typename BoxAt>
+    static std::optional<float> first_touch(
+        const Fvector& way_from, const Fvector& way_to, const MoverWalker& walker, float way, const BoxAt& box_at)
     {
         const float low = walker.step + walker.radius, high = std::max(walker.height - walker.radius, low);
-        std::optional<float> result;
-        for (size_t leaf = 0; leaf < leaves.size(); ++leaf)
+        for (float share = 0.f;;)
         {
-            const float way = way_from.distance_to(way_to) + reach(leaves[leaf], share_of_phase);
-            for (float share = 0.f; !result || share < *result;)
-            {
-                const Fvector feet = Fvector().lerp(way_from, way_to, share);
-                const float room = distance(box(leaf, phase_at(share)), Fvector().mad(feet, walker.up, low),
-                                       Fvector().mad(feet, walker.up, high)) - walker.radius;
-                if (room <= 0.f)
-                {
-                    result = share;
-                    break;
-                }
-                if (share == 1.f || room > way * (1.f - share))
-                    break;
-                share = std::min(1.f, share + std::max(room, walker.radius * 0.1f) / way);
-            }
+            const Fvector feet = Fvector().lerp(way_from, way_to, share);
+            const Fobb& box = box_at(share);
+            const float left = way * (1.f - share);
+            // Too far away for anything finer.
+            const float between = Fvector().mad(feet, walker.up, (low + high) * 0.5f).distance_to(box.m_translate);
+            if (between > box.m_halfsize.magnitude() + (high - low) * 0.5f + walker.radius + left)
+                return {};
+            const float room = distance(box, Fvector().mad(feet, walker.up, low), Fvector().mad(feet, walker.up, high)) -
+                walker.radius;
+            if (room <= 0.f)
+                return share;
+            if (share == 1.f || room > left)
+                return {};
+            share = std::min(1.f, share + std::max(room, walker.radius * 0.1f) / way);
         }
-        return result;
     }
 };

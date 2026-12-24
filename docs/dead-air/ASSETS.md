@@ -23,6 +23,8 @@ another piece of work. The order of the work:
 | Announced | it will be needed in a moment: a spawn, a weapon in the inventory |
 | Prefetch | it may be needed |
 
+A level that loads announces the models of what stands round the player (ENGINE_ARCHITECTURE.md, "Loading a level").
+
 Within a priority the greater `need` goes first, then the older request. A need only moves forward: whoever asks for the same
 thing sooner raises the ticket. Work that nobody needs is dropped by its ticket, by its owner (`drop_of`) or with the
 level (`drop_level`); what a loader holds at that moment is let go of when it comes.
@@ -71,8 +73,9 @@ its instances: copies that share its buffers, its bones and its motions and have
 - **`IRender::model_Announce` says that a model will be created soon**, from any thread. It answers a ticket; the model is
   there once `Assets::lane().pending(ticket)` is false. `model_Create` never needs an announcement: what has not come is read
   or finished there and then, and the account of slow frames names it.
-- **Who announces**: an item the player gets - the model his hands would hold, an outfit's models and its hands -, the
-  casings of the weapons, the models of the item pictures, the objects of `-prefetch`.
+- **Who announces**: an entity the level is to make an object of (`Spawner`), an item the player gets - the model his
+  hands would hold, an outfit's models and its hands -, the casings of the weapons, the models of the item pictures, the
+  objects of `-prefetch`.
 - **The hands of the player are a model of their own** (`ModelUse::Hands`): the same file with the motions the game adds
   to it, under a key of its own.
 - **References** are the instances in the game, the work on its way and the models the game's settings keep
@@ -97,8 +100,14 @@ file share it (`Render/MotionSets.h`).
 - **It depends on no model.** Its tracks and its parts are kept by the names of the bones the file names, all of them,
   whichever skeleton reads it first. A module's description of the model it is the own file of sets the speed and the flags of
   its motions as they are read; a motion of a file that other models share keeps its own.
-- **What belongs to a model is the model's** (`CKinematicsAnimated::Rig`): the parts its cycles play on, from its first set or
-  from its own `<model>.ltx`, and the tracks of the bones a set does not know, which stand in their bind pose. So every bone
-  of a model has a track of every motion.
+- **Its keys are one block of memory** (`ClipSet`): of every motion the frames one after another, in a frame the turns of
+  four tracks side by side, then their places. A track that stands still through a motion is one key. The keys are the file's
+  own, bit for bit, thirty frames a second; a loop that did not close is closed before they are laid out.
+- **What belongs to a model is the model's** (`CKinematicsAnimated::Rig`): of every set which track moves which bone, the
+  parts its cycles play on, from its first set or from its own `<model>.ltx`, and the pose it is bound in. A bone that a set
+  or a motion does not tell stands as it is bound.
+- **A damaged file is told in the log, by its name and the motion's**, and what can be read of it plays: a motion without
+  keys leaves the model as it is bound, tracks of bones the model has not move nothing. A model has 256 bones at most; one
+  whose bones do not make a tree, or an animated one without a motion, is refused like any other model that does not load.
 
-`src/tests/animation_tests.cpp` holds both rules.
+`src/tests/animation_tests.cpp` and `src/tests/clips_tests.cpp` hold these rules.

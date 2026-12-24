@@ -8,7 +8,7 @@
 #include "XR_IOConsole.h"
 #include "xrCore/Animation/Motion.hpp"
 #include "Render.h"
-#include "CameraManager.h"
+#include "camera/CameraRig.h"
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -201,7 +201,7 @@ static void spline1(float t, Fvector* p, Fvector* ret)
     }
 }
 
-bool CDemoPlay::ProcessCam(SCamEffectorInfo& info)
+bool CDemoPlay::ProcessCam(CameraPose& view)
 {
     // skeep a few frames before counting
     if (Device.dwPrecacheFrame)
@@ -219,9 +219,9 @@ bool CDemoPlay::ProcessCam(SCamEffectorInfo& info)
     // Process motion
     if (m_pMotion)
     {
-        Fvector R;
+        Fvector P, R;
         Fmatrix mRotate;
-        m_pMotion->_Evaluate(m_MParam->Frame(), info.p, R);
+        m_pMotion->_Evaluate(m_MParam->Frame(), P, R);
         m_MParam->Update(Device.fTimeDelta, 1.f, true);
         fLifeTime -= Device.fTimeDelta;
         if (m_MParam->bWrapped)
@@ -230,8 +230,8 @@ bool CDemoPlay::ProcessCam(SCamEffectorInfo& info)
             stat_Start();
         }
         mRotate.setXYZi(R.x, R.y, R.z);
-        info.d.set(mRotate.k);
-        info.n.set(mRotate.j);
+        mRotate.c = P;
+        view.place(mRotate);
     }
     else
     {
@@ -301,9 +301,8 @@ bool CDemoPlay::ProcessCam(SCamEffectorInfo& info)
 
         Fmatrix mInvCamera;
         mInvCamera.invert(Device.mView);
-        info.n.set(mInvCamera._21, mInvCamera._22, mInvCamera._23);
-        info.d.set(mInvCamera._31, mInvCamera._32, mInvCamera._33);
-        info.p.set(mInvCamera._41, mInvCamera._42, mInvCamera._43);
+        view.look(mInvCamera.k, mInvCamera.j);
+        view.position = mInvCamera.c;
 
         fLifeTime -= Device.fTimeDelta;
     }

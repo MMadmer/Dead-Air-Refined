@@ -3,6 +3,7 @@
 #include "Layers/Vulkan/Image/gvk_image.h"
 #include "Layers/Vulkan/Render/dxUIRender.h"
 #include "xrCore/Platform/File.h"
+#include "xrCore/Platform/System.h"
 
 #include <condition_variable>
 #include <deque>
@@ -61,7 +62,7 @@ void write_file(const std::string& path, PictureKind kind, const std::vector<u8>
 {
     const bool durable = kind == PictureKind::Thumbnail;
     if (const std::error_code error = Platform::replace_file(path.c_str(), Platform::bytes_of(bytes), durable))
-        Msg("! '%s' is not written: %s", path.c_str(), xrDebug::ErrorToString(error.value()));
+        Msg("! '%s' is not written: %s", path.c_str(), Platform::error_text(error.value()).c_str());
 }
 
 struct Capture : Noncopyable

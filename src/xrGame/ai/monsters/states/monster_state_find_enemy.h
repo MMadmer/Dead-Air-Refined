@@ -2,18 +2,13 @@
 
 #include "ai/monsters/state.h"
 
-template <typename _Object>
-class CStateMonsterFindEnemy : public CState<_Object>
+class CStateMonsterFindEnemy : public CState
 {
 protected:
-    using inherited = CState<_Object>;
-    using state_ptr = CState<_Object>*;
+    using inherited = CState;
 
 public:
-    CStateMonsterFindEnemy(_Object* obj);
-    ~CStateMonsterFindEnemy() override;
-    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
+    using inherited::inherited;
+    static std::span<const StateNode> tree();
     void reselect_state() override;
 };
-
-#include "monster_state_find_enemy_inline.h"

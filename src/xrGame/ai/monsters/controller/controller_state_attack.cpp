@@ -1,0 +1,91 @@
+#include "StdAfx.h"
+#include "ai/monsters/controller/controller_state_attack.h"
+#include "ai/monsters/state_monster.h"
+#include "ai/monsters/states/monster_state_attack_melee.h"
+#include "ai/monsters/states/monster_state_attack_run.h"
+#include "ai/monsters/states/monster_state_home_point_attack.h"
+#include "controller.h"
+
+std::span<const StateNode> CStateControllerAttack::tree()
+{
+    static constexpr StateNode nodes[] = {
+        state_node<CStateMonsterAttackMoveToHomePoint>(eStateAttack_MoveToHomePoint),
+        state_node<CStateMonsterAttackRun>(eStateAttack_Run),
+        state_node<CStateMonsterAttackMelee>(eStateAttack_Melee),
+    };
+    return nodes;
+}
+
+bool CStateControllerAttack::check_home_point()
+{
+    if (prev_substate != eStateAttack_MoveToHomePoint)
+    {
+        if (get_state(eStateAttack_MoveToHomePoint)->check_start_conditions())
+            return true;
+    }
+    else
+    {
+        if (!get_state(eStateAttack_MoveToHomePoint)->check_completion())
+            return true;
+    }
+
+    return false;
+}
+
+void CStateControllerAttack::execute()
+{
+    object->anim().clear_override_animation();
+
+    if (check_home_point())
+    {
+        select_state(eStateAttack_MoveToHomePoint);
+        get_state_current()->execute();
+        prev_substate = current_substate;
+        return;
+    }
+
+    EMonsterState state_id = eStateUnknown;
+
+    if (current_substate == eStateAttack_Melee)
+    {
+        if (get_state(eStateAttack_Melee)->check_completion())
+            state_id = eStateAttack_Run;
+        else
+            state_id = eStateAttack_Melee;
+    }
+    else
+    {
+        if (get_state(eStateAttack_Melee)->check_start_conditions())
+            state_id = eStateAttack_Melee;
+        else
+            state_id = eStateAttack_Run;
+    }
+
+    if (!object->enemy_accessible() && state_id == eStateAttack_Run)
+    {
+        current_substate = (u32)eStateUnknown;
+        prev_substate = current_substate;
+
+        Fvector dir_xz = object->Direction();
+        dir_xz.y = 0;
+        Fvector const enemy_pos = object->EnemyMan.known_position();
+        Fvector self_to_enemy_xz = enemy_pos - object->Position();
+        self_to_enemy_xz.y = 0;
+
+        float const angle = angle_between_vectors(dir_xz, self_to_enemy_xz);
+
+        if (_abs(angle) > deg2rad(30.f))
+        {
+            bool const rotate_right = object->control().direction().is_from_right(enemy_pos);
+            object->anim().set_override_animation(rotate_right ? eAnimStandTurnRight : eAnimStandTurnLeft, 0);
+            object->dir().face_target(enemy_pos);
+        }
+
+        object->set_action(ACT_STAND_IDLE);
+        return;
+    }
+
+    select_state(state_id);
+    get_state_current()->execute();
+    prev_substate = current_substate;
+}

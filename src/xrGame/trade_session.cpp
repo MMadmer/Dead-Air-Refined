@@ -16,28 +16,28 @@
 #include "specific_character.h"
 #include "xrMessages.h"
 #include "xrScriptEngine/script_callback_ex.h"
+#include "xrScriptEngine/script_function.hpp"
+#include "xrScriptEngine/script_function.hpp"
 
 TradeSession::TradeSession(CInventoryOwner& trader, CInventoryOwner& customer)
     : m_trader(trader), m_customer(customer), m_usual_exponent(pSettings->r_float("trade", "buy_condition_koeff"))
 {
-    GEnv.ScriptEngine->functor("trade_manager.get_extra_factor", m_ask_extra);
-    GEnv.ScriptEngine->functor("trade_manager.get_sell_discount", m_ask_discount[0]);
-    GEnv.ScriptEngine->functor("trade_manager.get_buy_discount", m_ask_discount[1]);
 }
 
 TradeSession::~TradeSession() = default;
 
 float TradeSession::extra_of(CInventoryItem& item, float cost)
 {
-    if (!m_ask_extra)
-        return 1.0f;
-
     const u16 id = item.object().ID();
     if (const auto known = m_answers.find(id);
         known != m_answers.end() && known->second.cost == cost && known->second.condition == item.GetCondition())
         return known->second.extra;
 
-    float extra = m_ask_extra(item.object().lua_game_object(), m_trader.SpecificCharacter().barter_mode());
+    static CScriptFunction<float> ask("trade_manager.get_extra_factor");
+    if (!ask.find())
+        return 1.0f;
+
+    float extra = ask(item.object().lua_game_object(), m_trader.SpecificCharacter().barter_mode());
     if (!std::isfinite(extra) || extra < 0.0f)
     {
         GEnv.ScriptEngine->script_log(
@@ -50,11 +50,11 @@ float TradeSession::extra_of(CInventoryItem& item, float cost)
 
 std::optional<float> TradeSession::discount(bool buying)
 {
-    if (!m_discounts[buying] && m_ask_discount[buying])
-    {
-        const float share = m_ask_discount[buying](m_trader.object_id());
-        m_discounts[buying] = share;
-    }
+    static CScriptFunction<float> ask_selling("trade_manager.get_sell_discount");
+    static CScriptFunction<float> ask_buying("trade_manager.get_buy_discount");
+    CScriptFunction<float>& ask = buying ? ask_buying : ask_selling;
+    if (!m_discounts[buying] && ask.find())
+        m_discounts[buying] = ask(m_trader.object_id());
     return m_discounts[buying];
 }
 
@@ -86,7 +86,8 @@ pcstr TradeSession::refusal(const CInventoryItem& item) const
 void TradeSession::announce(u32 money_got, u32 money_given) const
 {
     if (CAI_Trader* trader = smart_cast<CAI_Trader*>(&m_trader))
-        trader->callback(GameObject::eTradePerformTradeOperation)(money_got, money_given);
+        if (const auto& listener = trader->callback(GameObject::eTradePerformTradeOperation))
+            listener(money_got, money_given);
 }
 
 void TradeSession::transfer(CInventoryItem& item, bool buying, bool free)
@@ -103,8 +104,8 @@ void TradeSession::transfer(CInventoryItem& item, bool buying, bool free)
     Level().Post({GE_TRADE_BUY, buyer.object_id(), GameEvent::Object{id}});
     buyer.set_money(buyer.get_money() - money, false);
 
-    Actor()->callback(GameObject::eTradeSellBuyItem)(
-        item.object().lua_game_object(), buying, money, m_trader.cast_game_object()->lua_game_object());
+    if (const auto& listener = Actor()->callback(GameObject::eTradeSellBuyItem))
+        listener(item.object().lua_game_object(), buying, money, m_trader.cast_game_object()->lua_game_object());
 }
 
 void TradeSession::close_deal()

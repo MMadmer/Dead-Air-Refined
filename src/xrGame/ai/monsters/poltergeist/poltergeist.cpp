@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "poltergeist.h"
-#include "poltergeist_state_manager.h"
+#include "poltergeist_brain.h"
 #include "CharacterPhysicsSupport.h"
 #include "PHMovementControl.h"
 #include "PhysicsShellHolder.h"
@@ -24,7 +24,7 @@ void SetActorVisibility(u16 who, float value);
 
 CPoltergeist::CPoltergeist()
 {
-    StateMan = xr_new<CStateManagerPoltergeist>(this);
+    Brain.reset(xr_new<CPoltergeistBrain>(this));
 
     invisible_vel.set(0.1f, 0.1f);
 
@@ -37,7 +37,6 @@ CPoltergeist::~CPoltergeist()
 {
     remove_pp_effector();
 
-    xr_delete(StateMan);
     xr_delete(m_flame);
     xr_delete(m_tele);
 }
@@ -442,12 +441,6 @@ CMovementManager* CPoltergeist::create_movement_manager()
     control().set_base_controller(m_path_base, ControlCom::eControlPath);
 
     return (m_movement_manager);
-}
-
-void CPoltergeist::net_Relcase(IGameObject* O)
-{
-    inherited::net_Relcase(O);
-    CTelekinesis::remove_links(O);
 }
 
 float CPoltergeist::get_detection_near_range_factor()

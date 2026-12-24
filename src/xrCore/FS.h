@@ -100,7 +100,7 @@ public:
     IC void w_angle8(float a) { w_float_q8(angle_normalize(a), 0, PI_MUL_2); }
     IC void w_dir(const Fvector& D) { w_u16(pvCompress(D)); }
     void w_sdir(const Fvector& D);
-    void __cdecl w_printf(const char* format, ...);
+    void w_printf(const char* format, ...);
     void VPrintf(const char* format, va_list args);
 
     // generalized chunking
@@ -236,6 +236,24 @@ public:
         const void* const view = data + Pos;
         Pos += cnt;
         return view;
+    }
+    // How many of the `count` records a file speaks of, each of `record` bytes at least, begin inside the stream.
+    [[nodiscard]] size_t fits(size_t count, size_t record)
+    {
+        const size_t there = (Size - Pos + record - 1) / record;
+        if (count <= there) [[likely]]
+            return count;
+        tell_overrun("a count", count);
+        return there;
+    }
+    // The same for records that are read where they lie: as many as lie there whole.
+    [[nodiscard]] u32 whole(u32 count, size_t record)
+    {
+        const size_t there = size_t(elapsed()) / record;
+        if (count <= there) [[likely]]
+            return count;
+        tell_overrun("a count", count);
+        return u32(there);
     }
     // The bytes ahead, the stream left where it is; zeroes past the end.
     void peek(void* p, size_t cnt) const

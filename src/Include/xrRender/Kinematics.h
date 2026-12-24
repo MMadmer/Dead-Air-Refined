@@ -3,7 +3,8 @@
 #pragma once
 
 #include "RenderVisual.h"
-#include "Include/xrRender/KinematicsAddBoneTransform.hpp" //--#SM+#--
+#include "xrCore/Animation/BoneSet.h"
+#include "xrCore/Animation/PoseLayers.h"
 
 using UpdateCallback = void (*)(IKinematics* P);
 
@@ -31,17 +32,22 @@ public:
     };
 
 public:
-    virtual void Bone_Calculate(CBoneData* bd, Fmatrix* parent) = 0;
-    virtual void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool ignore_callbacks) = 0;
+    // Puts the bones where the motions have them this moment, from the root of the whole skeleton down, whether or not the
+    // pose of the frame is made. What is drawn follows at the next pose.
+    virtual void PlaceBones() = 0;
+    // The place the motions of these channels give the bone now, or will give it so many seconds ahead if they go on as
+    // they do. What stands over them counts too: all that is declared, or, on the bare motions, these layers alone.
+    virtual void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool bare,
+        std::span<const poses::Layer> over = {}, float ahead = 0.f) = 0;
 
     virtual bool PickBone(const Fmatrix& parent_xform, pick_result& r, float dist, const Fvector& start,
         const Fvector& dir, u16 bone_id) = 0;
     virtual void EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id) = 0;
 
     // Low level interface
-    virtual u16 LL_BoneID(LPCSTR B) = 0;
+    virtual u16 LL_BoneID(pcstr B) = 0;
     virtual u16 LL_BoneID(const shared_str& B) = 0;
-    virtual LPCSTR LL_BoneName_dbg(u16 ID) = 0;
+    virtual pcstr LL_BoneName_dbg(u16 ID) = 0;
 
     virtual CInifile* LL_UserData() = 0;
     virtual accel* LL_Bones() = 0;
@@ -70,21 +76,30 @@ public:
 
     virtual BOOL LL_GetBoneVisible(u16 bone_id) = 0;
     virtual void LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive) = 0;
-    // The first 64 bones as a mask, what a save holds. A bone past them is shown as its parent is.
-    virtual u64 LL_GetBonesVisible() = 0;
-    virtual void LL_SetBonesVisible(u64 mask) = 0;
+    virtual const BoneSet& LL_GetBonesVisible() const = 0;
+    virtual void LL_SetBonesVisible(const BoneSet& shown) = 0;
+    // From a save, which holds the first word of the set: a bone past it is shown as its nearest parent in it is.
+    virtual void LL_LoadBonesVisible(u64 saved) = 0;
     // Another number after every change of the shown bones, never one another model had.
     virtual u32 LL_GetBonesVisibleStamp() const = 0;
 
-    virtual void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset) = 0; //--#SM+#--
-    virtual void LL_ClearAdditionalTransform(u16 bone_id) = 0; //--#SM+#--
-
     // Main functionality
     // The pose of this moment. It is asked for exactly by who draws it: then the next frame has it made ahead by jobs.
-    virtual void CalculateBones(BOOL bForceExact = FALSE) = 0;
+    virtual void CalculateBones(BOOL bForceExact = false) = 0;
     virtual void CalculateBones_Invalidate() = 0;
-    // The bones take their places from another skeleton, which is posed first whenever this one is.
+    // The bones take their places from the bones of the same names of another skeleton, which is posed first whenever
+    // this one is.
     virtual void FollowPose(IKinematics* source) = 0;
+    // The bones no body moves stand as they are until they are let go.
+    virtual void HoldPose(bool hold) = 0;
+
+    // What stands over the motions, see PoseLayers.h.
+    virtual poses::LayerId AddLayer(const poses::Layer& layer) = 0;
+    virtual void SetLayer(poses::LayerId id, const Fmatrix& value) = 0;
+    virtual void WeighLayer(poses::LayerId id, poses::LayerWeight by, const CBlend* motion) = 0;
+    virtual void RemoveLayer(poses::LayerId& id) = 0;
+    virtual void ClearLayers() = 0;
+
     virtual void Callback(UpdateCallback C, void* Param) = 0;
 
     //	Callback: data manipulation

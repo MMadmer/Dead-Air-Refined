@@ -31,7 +31,7 @@ struct SkinPose
 struct SkinPart
 {
     gvk::Buffer* source{}; // SkinVertex; held by the part's visual
-    u32 vertices{};
+    u32 first{}, vertices{};
     std::atomic<u64> place{}; // the ticket of the pose it was skinned with, the chunk, the first vertex
 };
 

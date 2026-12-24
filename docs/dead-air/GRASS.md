@@ -60,9 +60,9 @@ blades grow a reed bed instead (`src/Layers/Vulkan/Render/da_reeds.{h,cpp}`, `de
   (*Phragmites australis* 73 %, the same company - the Pripyat floodplain's beds); the sedge cards `sedge_marsh`. (Grown
   as a reed bed, the cattail stands read as anything but cattail: the user's "rogoz".) A mod's reed model is added
   here by its card.
-- At level load (after the vegetation core's census, before the bake and the GPU-driven registry) every such model
+- At level load (after the vegetation core's census, before the bake) every such model
   is a bed: its footprint (`footprint` x its mean half width), the bed under it (the static ground past the water),
-  the water over that bed. The models leave their sector hierarchies (every view, shadow, the GPU registry and the ray
+  the water over that bed. The models leave their sector hierarchies (every view, shadow and the ray
   tracing scene forget them; the ray tracing scene keeps them as stand-ins), the blades are set up again with the beds.
 - The blades' copy of the slots carries them: each community takes a free object id at the top of the table, a slot
   under a bed gets that id with the bed's cover at its four palette corners (full within three quarters of the radius,
@@ -695,8 +695,7 @@ pairs and a lodged mat lie pressed under the load: only the stiff standing culms
 **Stock cards** (`[stock_keys_*]`): an item is drawn iff the stable hash of its root is below its class's
 keep, its height scales by the class's height, and it is buried where the snow depth reaches
 `max(hide_abs, hide_rel x top - hide_margin)`; the previous frame's rows drive the motion vectors. The
-vertex path, the mesh path (the amplification shader drops what is not kept, the mesh shader
-scales and buries) and every shadow pass apply it. A class whose keep stays zero for the next days is not
+picture and every shadow pass apply it. A class whose keep stays zero for the next days is not
 even packed: the look-ahead covers 32 frames of D's motion (at least 4 days, along the direction D moves), as a
 slot repacks every 15-30 frames, and a class that comes back after all (a pin jumping D) repacks every cached
 slot at once. Unknown content follows the generic grass curve times `grass_visible`. The CPU rebuild of the

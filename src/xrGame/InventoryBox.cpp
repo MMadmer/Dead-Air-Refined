@@ -60,7 +60,8 @@ void CInventoryBox::OnEvent(const GameEvent& event)
             object->H_SetParent(nullptr, dont_create_shell);
 
         if (m_in_use)
-            Actor()->callback(GameObject::eInvBoxItemTake)(lua_game_object(), object->lua_game_object());
+            if (const auto& listener = Actor()->callback(GameObject::eInvBoxItemTake))
+                listener(lua_game_object(), object->lua_game_object());
     }
     break;
     };
@@ -91,11 +92,6 @@ bool CInventoryBox::net_Spawn(CSE_Abstract* DC)
     return TRUE;
 }
 
-void CInventoryBox::net_Relcase(IGameObject* O)
-{
-    m_inventory.net_Relcase(O);
-    inherited::net_Relcase(O);
-}
 void CInventoryBox::AddAvailableItems(TIItemContainer& items_container) const
 {
     items_container.insert(items_container.end(), Items().begin(), Items().end());

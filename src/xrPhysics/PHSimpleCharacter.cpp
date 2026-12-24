@@ -29,6 +29,30 @@
 
 const float LOSE_CONTROL_DISTANCE = 0.5f; // fly distance to lose control
 const float CLAMB_DISTANCE = 0.5f;
+const float BEARING_MASS_FACTOR = 4.f; // how many times heavier than the character a body is that bears it along
+
+namespace
+{
+// Within it the velocity of the body is the one against what bears it.
+class SupportFrame
+{
+    dBodyID m_body;
+    Fvector m_velocity;
+
+    void shift(float sign) const
+    {
+        const dReal* velocity = dBodyGetLinearVel(m_body);
+        dBodySetLinearVel(m_body, velocity[0] + m_velocity.x * sign, velocity[1] + m_velocity.y * sign,
+            velocity[2] + m_velocity.z * sign);
+    }
+
+public:
+    SupportFrame(dBodyID body, const Fvector& velocity) : m_body(body), m_velocity(velocity) { shift(-1.f); }
+    ~SupportFrame() { shift(1.f); }
+    SupportFrame(const SupportFrame&) = delete;
+    SupportFrame& operator=(const SupportFrame&) = delete;
+};
+} // namespace
 
 float IC sgn(float v) { return v < 0.f ? -1.f : 1.f; }
 bool test_sides(const Fvector& center, const Fvector& side_dir, const Fvector& fv_dir, const Fvector& box, int tri_id)
@@ -186,27 +210,17 @@ CPHSimpleCharacter::CPHSimpleCharacter()
     b_non_interactive = false;
 }
 
-void CPHSimpleCharacter::TestPathCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+void CPHSimpleCharacter::TestPathCallback(bool& do_collide, SPHContact& contact)
 {
-    do_colide = false;
-    CPHSimpleCharacter* ch = nullptr;
-    if (bo1)
-    {
-        ch = static_cast<CPHSimpleCharacter*>(retrieveGeomUserData(c.geom.g1)->ph_object);
-    }
-    else
-    {
-        ch = static_cast<CPHSimpleCharacter*>(retrieveGeomUserData(c.geom.g2)->ph_object);
-    }
-    VERIFY(ch);
-    ch->b_side_contact = true;
+    do_collide = false;
+    VERIFY(contact.own.character);
+    static_cast<CPHSimpleCharacter*>(contact.own.character)->b_side_contact = true;
 }
 
-void CPHSimpleCharacter::SetBox(const dVector3& sizes)
+void CPHSimpleCharacter::SetBox(const Fvector& sizes)
 {
-    m_radius = std::min(sizes[0], sizes[2]) / 2.f;
-    m_cyl_hight = sizes[1] - 2.f * m_radius;
+    m_radius = std::min(sizes.x, sizes.z) / 2.f;
+    m_cyl_hight = sizes.y - 2.f * m_radius;
     if (m_cyl_hight < 0.f)
         m_cyl_hight = 0.01f;
     const dReal k = 1.20f;
@@ -234,7 +248,7 @@ void CPHSimpleCharacter::get_Box(Fvector& sz, Fvector& c) const
     CODEGeom::get_final_tx(m_shell_transform, pos, rot, cast_fp(c), rr);
 }
 
-void CPHSimpleCharacter::Create(dVector3 sizes)
+void CPHSimpleCharacter::Create(const Fvector& sizes)
 {
     if (b_exist)
         return;
@@ -245,9 +259,9 @@ void CPHSimpleCharacter::Create(dVector3 sizes)
     m_creation_step = ph_world->m_steps_num;
     ////////////////////////////////////////////////////////
 
-    m_radius = std::min(sizes[0], sizes[2]) / 2.f;
+    m_radius = std::min(sizes.x, sizes.z) / 2.f;
     m_current_object_radius = m_radius;
-    m_cyl_hight = sizes[1] - 2.f * m_radius;
+    m_cyl_hight = sizes.y - 2.f * m_radius;
     if (m_cyl_hight < 0.f)
         m_cyl_hight = 0.01f;
 
@@ -333,11 +347,12 @@ void CPHSimpleCharacter::Create(dVector3 sizes)
     }
     VERIFY(ph_world);
     SetStaticContactCallBack(ph_world->default_character_contact_shotmark());
-    m_elevator_state.SetCharacter(static_cast<CPHCharacter*>(this));
+    m_elevator_state.SetCharacter(this);
     CPHObject::activate();
     spatial_register();
     m_last_move.set(0, 0, 0);
     CPHCollideValidator::SetCharacterClass(*this);
+    m_support = m_ground = {};
     m_collision_damage_info.Construct();
     m_last_environment_update = Fvector().set(-FLT_MAX, -FLT_MAX, -FLT_MAX);
     m_last_picked_material = GAMEMTL_NONE_IDX;
@@ -482,6 +497,7 @@ void CPHSimpleCharacter::PhDataUpdate(dReal /**step**/)
 {
     ///////////////////
 
+    const SupportFrame frame(m_body, m_support.velocity);
     SafeAndLimitVelocity();
 
     if (!dBodyIsEnabled(m_body))
@@ -502,7 +518,7 @@ void CPHSimpleCharacter::PhDataUpdate(dReal /**step**/)
         Fvector vel;
         GetVelocity(vel);
         dVectorLimit(cast_fp(vel), m_max_velocity, cast_fp(vel));
-        SetVelocity(Fvector().set(0, 0, 0));
+        dBodySetLinearVel(m_body, 0.f, 0.f, 0.f);
     }
     was_contact = is_contact;
     was_control = is_control;
@@ -544,11 +560,63 @@ void CPHSimpleCharacter::PhDataUpdate(dReal /**step**/)
     }
     m_last_move.sub(cast_fv(dBodyGetPosition(m_body)), m_last_move);
     m_last_move.mul(1.f / fixed_step);
+    m_last_move.sub(m_support.velocity);
     VERIFY2(dBodyStateValide(m_body), "WRONG BODYSTATE IN PhDataUpdate");
     if (PhOutOfBoundaries(cast_fv(dBodyGetPosition(m_body))))
         Disable();
     VERIFY_BOUNDARIES(cast_fv(dBodyGetPosition(m_body)), phBoundaries, PhysicsRefObject());
     m_body_interpolation.UpdatePositions();
+}
+
+CPHSimpleCharacter::SSupport CPHSimpleCharacter::GroundOf(dBodyID body, CPHObject* object, const dReal* point) const
+{
+    if (!body || !object || object->CastType() == tpCharacter)
+        return {};
+    dMass mass;
+    dBodyGetMass(body, &mass);
+    if (!CPHCollideValidator::IsAnimatedObject(*object) && mass.mass < m_mass * BEARING_MASS_FACTOR)
+        return {};
+
+    SSupport result{.body = body};
+    if (!dBodyIsEnabled(body))
+        return result;
+    dVector3 velocity;
+    dBodyGetPointVel(body, point[0], point[1], point[2], velocity);
+    result.velocity.set(cast_fv(velocity));
+    result.turn = -dBodyGetAngularVel(body)[1];
+    return result;
+}
+
+void CPHSimpleCharacter::UpdateSupport(dReal step)
+{
+    if (m_elevator_state.ClimbingState())
+        m_support = {};
+    else if (b_valide_ground_contact && (!m_ground.body || m_ground_contact_normal[1] > M_SQRT1_2))
+    {
+        // It goes along with what it stands on. What it has just come down upon stops its fall by the contact, and still
+        // ground leaves it the velocity it has brought.
+        if (m_ground.body)
+        {
+            const bool stays = m_ground.body == m_support.body;
+            const dReal* velocity = dBodyGetLinearVel(m_body);
+            const Fvector change = Fvector().sub(m_ground.velocity, m_support.velocity);
+            dBodySetLinearVel(
+                m_body, velocity[0] + change.x, velocity[1] + (stays ? change.y : 0.f), velocity[2] + change.z);
+        }
+        m_support = m_ground;
+    }
+    else
+    {
+        m_support.body = nullptr;
+        m_support.velocity.y = 0.f;
+        m_support.turn = 0.f;
+    }
+
+    // Where it has left the ground goes along too.
+    const Fvector way = Fvector().mul(m_support.velocity, step);
+    cast_fv(m_depart_position).add(way);
+    cast_fv(m_jump_depart_position).add(way);
+    cast_fv(m_clamb_depart_position).add(way);
 }
 
 void CPHSimpleCharacter::PhTune(dReal step)
@@ -594,9 +662,7 @@ void CPHSimpleCharacter::PhTune(dReal step)
         b_death_pos = false;
     }
 
-    CPHContactBodyEffector* contact_effector = (CPHContactBodyEffector*)dBodyGetData(m_body);
-    if (contact_effector)
-        contact_effector->Apply();
+    ContactEffectors.Apply(m_body);
 
     if (!dBodyIsEnabled(m_body))
     {
@@ -604,6 +670,9 @@ void CPHSimpleCharacter::PhTune(dReal step)
             b_lose_control = false;
         return;
     }
+
+    UpdateSupport(step);
+    const SupportFrame frame(m_body, m_support.velocity);
 
     if (m_acceleration.magnitude() > 0.1f)
         is_control = true;
@@ -1247,9 +1316,10 @@ void CPHSimpleCharacter::SafeAndLimitVelocity()
                 // dBodySetLinearVel(m_body,linear_velocity[0]/f,linear_velocity[1]/f,linear_velocity[2]/f);///f
                 if (is_control && !b_lose_control)
                 {
-                    dBodySetPosition(m_body, m_safe_position[0] + linear_velocity[0] * fixed_step,
-                        m_safe_position[1] + linear_velocity[1] * fixed_step,
-                        m_safe_position[2] + linear_velocity[2] * fixed_step);
+                    const Fvector& support = m_support.velocity;
+                    dBodySetPosition(m_body, m_safe_position[0] + (linear_velocity[0] + support.x) * fixed_step,
+                        m_safe_position[1] + (linear_velocity[1] + support.y) * fixed_step,
+                        m_safe_position[2] + (linear_velocity[2] + support.z) * fixed_step);
                     VERIFY_BOUNDARIES(cast_fv(dBodyGetPosition(m_body)), phBoundaries, PhysicsRefObject());
                 }
             }
@@ -1259,7 +1329,8 @@ void CPHSimpleCharacter::SafeAndLimitVelocity()
     }
     else
     {
-        dBodySetLinearVel(m_body, m_safe_velocity[0], m_safe_velocity[1], m_safe_velocity[2]);
+        const Fvector safe = Fvector().sub(cast_fv(m_safe_velocity), m_support.velocity);
+        dBodySetLinearVel(m_body, safe.x, safe.y, safe.z);
     }
 
     if (!dV_valid(dBodyGetPosition(m_body)))
@@ -1268,6 +1339,7 @@ void CPHSimpleCharacter::SafeAndLimitVelocity()
 
     dVectorSet(m_safe_position, dBodyGetPosition(m_body));
     dVectorSet(m_safe_velocity, linear_velocity);
+    cast_fv(m_safe_velocity).add(m_support.velocity);
 }
 
 void CPHSimpleCharacter::SetObjectContactCallback(ObjectContactCallbackFun* callback)
@@ -1279,13 +1351,6 @@ void CPHSimpleCharacter::SetObjectContactCallback(ObjectContactCallbackFun* call
     dGeomUserDataSetObjectContactCallback(m_hat, callback);
     dGeomUserDataSetObjectContactCallback(m_geom_shell, callback);
     dGeomUserDataSetObjectContactCallback(m_wheel, callback);
-}
-void CPHSimpleCharacter::SetObjectContactCallbackData(void* data)
-{
-    VERIFY(b_exist);
-    dGeomUserDataSetCallbackData(m_hat, data);
-    dGeomUserDataSetCallbackData(m_geom_shell, data);
-    dGeomUserDataSetCallbackData(m_wheel, data);
 }
 
 void CPHSimpleCharacter::AddObjectContactCallback(ObjectContactCallbackFun* callback)
@@ -1309,6 +1374,8 @@ void CPHSimpleCharacter::RemoveObjectContactCallback(ObjectContactCallbackFun* c
 
 void CPHSimpleCharacter::Disable()
 {
+    // At rest nobody looks any more whether what bears it still turns.
+    m_support.turn = 0.f;
     // if(is_contact&&!is_control&&!b_lose_ground)
     {
         dGeomGetUserData(m_wheel)->pushing_neg = false;
@@ -1319,7 +1386,7 @@ void CPHSimpleCharacter::Disable()
         dGeomGetUserData(m_hat)->pushing_b_neg = false;
         dGeomGetUserData(m_cap)->pushing_neg = false;
         dGeomGetUserData(m_cap)->pushing_b_neg = false;
-        CPHCharacter::Disable();
+        CPHCharacterBase::Disable();
     }
 }
 void CPHSimpleCharacter::Enable()
@@ -1334,7 +1401,7 @@ void CPHSimpleCharacter::Enable()
     dGeomGetUserData(m_hat)->pushing_b_neg = false;
     dGeomGetUserData(m_cap)->pushing_neg = false;
     dGeomGetUserData(m_cap)->pushing_b_neg = false;
-    CPHCharacter::Enable();
+    CPHCharacterBase::Enable();
 }
 void CPHSimpleCharacter::EnableObject(CPHObject* obj)
 {
@@ -1346,7 +1413,7 @@ void CPHSimpleCharacter::EnableObject(CPHObject* obj)
     dGeomGetUserData(m_hat)->pushing_b_neg = false;
     dGeomGetUserData(m_cap)->pushing_neg = false;
     dGeomGetUserData(m_cap)->pushing_b_neg = false;
-    CPHCharacter::EnableObject(obj);
+    CPHCharacterBase::EnableObject(obj);
 }
 void CPHSimpleCharacter::SetWheelContactCallback(ObjectContactCallbackFun* callback)
 {
@@ -1434,11 +1501,6 @@ void CPHSimpleCharacter::InitContact(dContact* c, bool& do_collide, u16 material
         is_contact = true;
     }
     u16 foot_material_idx = ((dxGeomUserData*)dGeomGetData(m_wheel))->tri_material;
-    if (!tri_material)
-    {
-        do_collide = false;
-        return;
-    }
     // The season's ice over the water: what the feet stand on there reads as the ice (ph_ice.h) - the steps sound of
     // it, the water's dose stays in the water. (Only the reported materials: the contact itself keeps its own.)
     Fvector feet;
@@ -1471,6 +1533,7 @@ void CPHSimpleCharacter::InitContact(dContact* c, bool& do_collide, u16 material
         c->surface.mu = 0.00f;
     }
 
+    SSupport ground;
     if (object)
     {
         spring_rate *= 10.f;
@@ -1487,6 +1550,8 @@ void CPHSimpleCharacter::InitContact(dContact* c, bool& do_collide, u16 material
             obj_material_idx = material_idx_1;
         }
         UpdateDynamicDamage(c, obj_material_idx, b, bo1);
+        const dxGeomUserData* bearing = bo1 ? retrieveGeomUserData(c->geom.g2) : retrieveGeomUserData(c->geom.g1);
+        ground = GroundOf(b, bearing ? bearing->ph_object : nullptr, pos);
         if (g1 == m_wheel || g2 == m_wheel)
         {
             dxGeomUserData* ud = bo1 ? retrieveGeomUserData(c->geom.g2) : retrieveGeomUserData(c->geom.g1);
@@ -1524,6 +1589,7 @@ void CPHSimpleCharacter::InitContact(dContact* c, bool& do_collide, u16 material
             dVectorSet(m_ground_contact_normal, normal);
             dVectorSet(m_ground_contact_position, pos);
             b_valide_ground_contact = true;
+            m_ground = ground;
         }
         if (dXZDot(normal, cast_fp(m_acceleration)) < dXZDot(m_wall_contact_normal, cast_fp(m_acceleration)) ||
             !b_valide_wall_contact)
@@ -1541,6 +1607,7 @@ void CPHSimpleCharacter::InitContact(dContact* c, bool& do_collide, u16 material
             dVectorSetInvert(m_ground_contact_normal, normal);
             dVectorSet(m_ground_contact_position, pos);
             b_valide_ground_contact = true;
+            m_ground = ground;
         }
         if (dXZDot(normal, cast_fp(m_acceleration)) > -dXZDot(m_wall_contact_normal, cast_fp(m_acceleration)) ||
             !b_valide_wall_contact) //
@@ -1653,11 +1720,11 @@ void CPHSimpleCharacter::SetMaterial(u16 material)
 }
 void CPHSimpleCharacter::get_State(SPHNetState& state)
 {
-    CPHCharacter::get_State(state);
+    CPHCharacterBase::get_State(state);
 
     state.previous_position.y -= m_radius;
 }
-void CPHSimpleCharacter::set_State(const SPHNetState& state) { CPHCharacter::set_State(state); }
+void CPHSimpleCharacter::set_State(const SPHNetState& state) { CPHCharacterBase::set_State(state); }
 void CPHSimpleCharacter::get_spatial_params()
 {
     spatialParsFromDGeom((dGeomID)m_space, spatial.sphere.P, AABB, spatial.sphere.R);
@@ -1783,38 +1850,14 @@ CElevatorState* CPHSimpleCharacter::ElevatorState() { return &m_elevator_state; 
 ICollisionHitCallback* CPHSimpleCharacter::HitCallback() const { return m_collision_damage_info.m_hit_callback; }
 const float resolve_depth = 0.05f;
 static float restrictor_depth = 0.f;
-void CPHSimpleCharacter::TestRestrictorContactCallbackFun(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+void CPHSimpleCharacter::TestRestrictorContactCallbackFun(bool& do_collide, SPHContact& contact)
 {
-    dGeomID g_this = nullptr;
-    dGeomID g_obj = nullptr;
-    if (bo1)
-    {
-        g_this = c.geom.g1;
-        g_obj = c.geom.g2;
-    }
-    else
-    {
-        g_this = c.geom.g2;
-        g_obj = c.geom.g1;
-    }
-    dxGeomUserData* obj_data = retrieveGeomUserData(g_obj);
-    if (!obj_data)
-        return;
-    if (!obj_data->ph_object)
-        return;
-    if (obj_data->ph_object->CastType() != tpCharacter)
-        return;
-    CPHActorCharacter* actor_character = (static_cast<CPHCharacter*>(obj_data->ph_object))->CastActorCharacter();
-    if (!actor_character)
+    if (!contact.other.character || !contact.other.character->CastActorCharacter())
         return;
 
-    [[maybe_unused]] CPHSimpleCharacter* ch_this = static_cast<CPHSimpleCharacter*>(retrieveGeomUserData(g_this)->ph_object);
-    VERIFY(ch_this);
-
-    save_max(restrictor_depth, c.geom.depth);
-    do_colide = true;
-    c.surface.mu = 0.f;
+    save_max(restrictor_depth, contact.depth);
+    do_collide = true;
+    contact.friction = 0.f;
 }
 
 bool CPHSimpleCharacter::UpdateRestrictionType(CPHCharacter* ach)

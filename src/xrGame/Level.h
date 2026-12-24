@@ -22,6 +22,7 @@ class CLevelDebug;
 class LevelGraphDebugRender;
 class CLevelSoundManager;
 class CGameTaskManager;
+class Spawner;
 
 #ifdef DEBUG
 class CDebugRenderer;
@@ -92,21 +93,21 @@ protected:
 private:
     struct ClientStatistics
     {
-        CStatTimer ClientSend;
+        CStatTimer States;
         CStatTimer ClientRecv;
         CStatTimer BulletManagerCommit;
 
         ClientStatistics() { FrameStart(); }
         void FrameStart()
         {
-            ClientSend.FrameStart();
+            States.FrameStart();
             ClientRecv.FrameStart();
             BulletManagerCommit.FrameStart();
         }
 
         void FrameEnd()
         {
-            ClientSend.FrameEnd();
+            States.FrameEnd();
             ClientRecv.FrameEnd();
             BulletManagerCommit.FrameEnd();
         }
@@ -115,7 +116,10 @@ private:
 
     MessageQueue m_messages; // what the server says, from any thread, heard once a frame
     MessageQueue m_held; // what creatures said while they acted at the same time
-    u32 m_next_send{};
+    void ApplyHeld(); // to the entities of the server, on the primary thread
+    Spawner* m_spawner{};
+    u32 m_states_time{};
+    u16 m_states_id{};
 
     shared_str m_name;
     shared_str m_caServerOptions;
@@ -146,14 +150,24 @@ public:
     void SetAmbientVolume(float volume);
 
 private:
-    // The steps of a start, one a frame: the loading screen is drawn between them.
-    bool StartServer();
-    bool StartWorld();
-    bool LoadLevel();
-    bool LoadPhysics();
-    bool LoadTextures();
-    bool JoinWorld();
-    bool FinishStart();
+    void MakeObject(CSE_Abstract& entity);
+
+    // An object's state goes to its entity; the packet is only the memory it is written in.
+    void StateToServer(IGameObject& object, NET_Packet& P);
+    void StatesOfFrameToServer();
+
+    // The steps of a start (net_Start). One that fails gives the others up: FinishStart takes the level down.
+    void StartServer();
+    void StartWorld();
+    void FindLevel();
+    void AnnounceModels();
+    void LoadObjects();
+    void LoadPhysics();
+    void LoadTextures();
+    void LoadThings();
+    void JoinWorld();
+    void FinishStart();
+    void FailStart();
     void Restart(const LevelRestart& restart);
 
 public:
@@ -164,8 +178,6 @@ public:
     bool net_Start(const char* op_server, const char* op_client) override;
     void net_Stop() override;
     void net_Update() override;
-    bool Load_GameSpecific_Before() override;
-    bool Load_GameSpecific_After() override;
     void Load_GameSpecific_CFORM(CDB::TRI* T, u32 count) override;
     void Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& gameMtls) override;
     // The game materials of a level's collision, for any world loaded: the game's level and the one under a menu.
@@ -180,7 +192,9 @@ public:
     void OnRender() override;
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
     void cl_Process_Event(const GameEvent& event);
-    void cl_Process_Spawn(NET_Packet& P);
+    // Makes the object of an entity that was announced, after its holder's. Nothing, when the entity is gone or was
+    // announced again.
+    void cl_Process_Spawn(const SpawnNotice& spawn);
 
     // Input
     void IR_OnKeyboardPress(int key) override;
@@ -211,7 +225,7 @@ public:
     void Post(const GameEvent& event);
     // A packet to the server: a spawn, the state of the level's objects, whatever a script says.
     void Send(NET_Packet& P);
-    // The server's answers: an event, the packet of a spawn, a restart.
+    // The server's answers: an event, an object to make, a restart.
     template <typename Message>
     void Hear(const Message& message)
     {
@@ -225,11 +239,12 @@ public:
     [[nodiscard]] u32 timeServer() const { return Device.GetTimerGlobal()->GetElapsed_ms(); }
 
     void ClientReceive();
-    void ClientSend();
+    // For a save or the way to another level: what the creatures have said and the states of all objects at once,
+    void StatesToServer();
+    // and then what a save keeps of the objects.
     void ClientSave();
     u32 Objects_net_Save(NET_Packet* _Packet, u32 start, u32 count);
     void g_cl_Spawn(LPCSTR name, u8 rp, u16 flags, Fvector pos); // only ask server
-    void g_sv_Spawn(CSE_Abstract* E); // server reply/command spawning
 
     IC CSpaceRestrictionManager& space_restriction_manager();
     IC CSeniorityHierarchyHolder& seniority_holder();
@@ -237,7 +252,8 @@ public:
 #ifdef DEBUG
     IC CDebugRenderer& debug_renderer();
 #endif
-    void script_gc(); // GC-cycle
+    // At the end of a frame: the memory of the scripts, as lua_gc_method says.
+    void script_gc();
     IC CPHCommander& ph_commander();
     IC CPHCommander& ph_commander_scripts();
 

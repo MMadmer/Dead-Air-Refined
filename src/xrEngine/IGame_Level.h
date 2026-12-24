@@ -13,13 +13,18 @@
 #include "pure.h"
 
 // refs
-class CCameraManager;
+class CameraRig;
 class CCursor;
 class CCustomHUD;
 class ISpatial;
+class IReader;
 namespace Feel
 {
 class Sound;
+}
+namespace xray::load
+{
+class Graph;
 }
 
 //-----------------------------------------------------------------------------------------------------------
@@ -29,6 +34,12 @@ class IGame_Level : public IInputReceiver,
     bool m_game;
     bool m_updates{};
     bool m_drawn{};
+    IReader* m_file{};
+
+    void OpenFiles();
+    void LoadCollision();
+    void HearThroughWalls();
+    void CloseFiles();
 
 protected:
     // Network interface
@@ -39,7 +50,7 @@ protected:
     xr_vector<ref_sound> Sounds_Random;
     u32 Sounds_Random_dwNextTime;
     bool Sounds_Random_Enabled;
-    CCameraManager* m_pCameras;
+    CameraRig* m_pCameras;
 
     // temporary
     xr_vector<ISpatial*> snd_ER;
@@ -51,7 +62,8 @@ public:
     CObjectSpace ObjectSpace;
     // The voxel terrain, if the level has one; made after the space whose static model it stands beside.
     CVoxelTerrain Terrain;
-    CCameraManager& Cameras() { return *m_pCameras; };
+    // What the player sees, his own eyes and hands included.
+    CameraRig& Cameras() { return *m_pCameras; }
     bool bReady;
 
     CInifile* pLevel;
@@ -79,11 +91,11 @@ public:
     virtual void net_Stop();
     virtual void net_Update() = 0;
 
-    virtual bool Load(u32 dwNum);
-    // What a world is without a game: the level's collision, its terrain, its picture and its weather's modifiers.
-    void LoadWorld(u32 dwNum);
-    virtual bool Load_GameSpecific_Before() { return true; }; // before object loading
-    virtual bool Load_GameSpecific_After() { return true; }; // after object loading
+    // Adds what a world is without a game to a loading: the level's collision, its terrain, its picture and its weather's
+    // modifiers. A step before these sets the level (IGame_Persistent::Level_Set).
+    void PlanWorld(xray::load::Graph& load);
+    // The level's own file, for the steps of PlanWorld.
+    [[nodiscard]] IReader& File() const { return *m_file; }
     virtual void Load_GameSpecific_CFORM(CDB::TRI* T, u32 count) = 0;
     virtual void Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& gameMtls) = 0;
 

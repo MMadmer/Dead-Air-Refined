@@ -331,8 +331,8 @@ public:
     }
 
     // gets an axis and angle of rotation around the axis from a quaternion
-    // returns TRUE if there is an axis.
-    // returns FALSE if there is no axis (and Axis is set to 0,0,0, and Theta is 0)
+    // returns true if there is an axis.
+    // returns false if there is no axis (and Axis is set to 0,0,0, and Theta is 0)
 
     bool get_axis_angle(Fvector& axis, float& angle)
     {

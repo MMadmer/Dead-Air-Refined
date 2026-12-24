@@ -14,7 +14,8 @@
 
 TEMPLATE_SPECIALIZATION
 inline BONE::bone(
-    CGameObject* object, LPCSTR animation_id, bool animation_start, Fvector const& target, LPCSTR (&bones)[bone_count])
+    CGameObject* object, LPCSTR animation_id, bool animation_start, Fvector const& target,
+    shared_str const (&bones)[bone_count])
     : inherited(object, animation_id, animation_start, target)
 {
     for (u32 i = 0; i < bone_count; ++i)
@@ -53,14 +54,8 @@ void BONE::compute_bones(u32 const bone_id)
     bone_matrix.setXYZ(angles);
     VERIFY(_valid(bone_matrix));
 
-    CBoneInstance& bone = m_kinematics.LL_GetBoneInstance(m_bones_ids[bone_id]);
-    BoneCallback const& old_callback = bone.callback();
-    void* old_callback_param = bone.callback_param();
-    bone.set_callback(bctCustom, &inherited::callback, &bone_matrix);
-
+    turn_bone(m_bones_ids[bone_id], bone_matrix);
     compute_bones(bone_id + 1);
-
-    bone.set_callback(bctCustom, old_callback, old_callback_param);
 }
 
 TEMPLATE_SPECIALIZATION

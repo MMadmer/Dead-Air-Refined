@@ -41,9 +41,7 @@ enum
     phDbgAlwaysUseAiPhMove = 1 << 23,
     phDbgNeverUseAiPhMove = 1 << 24,
     phDbgDispObjCollisionDammage = 1 << 25,
-    phDbgIK = 1 << 26,
     phDbgDrawIKGoal = 1 << 27,
-    phDbgIKLimits = 1 << 28,
     phDbgCharacterControl = 1 << 29,
     phDbgDrawRayMotions = 1 << 30,
     phDbgTrackObject = 1 << 31
@@ -56,11 +54,7 @@ enum
     ph_m1_DbgActorRestriction = 1 << 1,
     phDbgIKOff = 1 << 2,
     phDbgHitAnims = 1 << 3,
-    phDbgDrawIKLimits = 1 << 4,
-    phDbgDrawIKPredict = 1 << 5,
-    phDbgDrawIKSHiftObject = 1 << 6,
     phDbgDrawIKCollision = 1 << 7,
-    phDbgDrawIKBlending = 1 << 8
 };
 
 enum
@@ -77,8 +71,7 @@ enum
     dbg_track_obj_blends_state = 1 << 9,
     dbg_track_obj_blends_dump = 1 << 10
 };
-struct dContact;
-class CPHObject;
+class IPhysicsShellHolder;
 class IDebugOutput
 {
 public:
@@ -89,8 +82,7 @@ public:
     virtual void DBG_DrawStatAfterFrameStep() = 0;
     virtual void DBG_OpenCashedDraw() = 0;
     virtual void DBG_ClosedCashedDraw(u32 remove_time) = 0;
-    virtual void DBG_DrawPHObject(const CPHObject* obj) = 0;
-    virtual void DBG_DrawContact(const dContact& c) = 0;
+    virtual void DBG_DrawContact(const Fvector& point, const Fvector& normal, float depth, bool cylinder) = 0;
     virtual void DBG_DrawTri(CDB::RESULT* T, u32 c) = 0;
     virtual void DBG_DrawTri(CDB::TRI* T, const Fvector* V_verts, u32 c) = 0;
     virtual void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c) = 0;
@@ -125,14 +117,12 @@ public:
 
     virtual float dbg_vel_collid_damage_to_display() = 0;
 
-    virtual void DBG_ObjAfterPhDataUpdate(CPHObject* obj) = 0;
-    virtual void DBG_ObjBeforePhDataUpdate(CPHObject* obj) = 0;
-    virtual void DBG_ObjAfterStep(CPHObject* obj) = 0;
-    virtual void DBG_ObjBeforeStep(CPHObject* obj) = 0;
-    virtual void DBG_ObjeAfterPhTune(CPHObject* obj) = 0;
-    virtual void DBG_ObjBeforePhTune(CPHObject* obj) = 0;
-    virtual void DBG_ObjAfterCollision(CPHObject* obj) = 0;
-    virtual void DBG_ObjBeforeCollision(CPHObject* obj) = 0;
+    // The phases of a step for the object that is watched; the level's own shapes have no holder.
+    virtual void DBG_ObjBeforeCollision(IPhysicsShellHolder* obj) = 0;
+    virtual void DBG_ObjAfterCollision(IPhysicsShellHolder* obj) = 0;
+    virtual void DBG_ObjBeforeStep(IPhysicsShellHolder* obj) = 0;
+    virtual void DBG_ObjAfterStep(IPhysicsShellHolder* obj) = 0;
+    virtual void DBG_ObjAfterPhDataUpdate(IPhysicsShellHolder* obj) = 0;
 };
 
 extern IDebugOutput* ph_debug_output;

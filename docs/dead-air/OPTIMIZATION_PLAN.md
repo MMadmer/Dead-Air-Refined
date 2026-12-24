@@ -123,8 +123,8 @@ oracle, fire and wind probes, foot IK, the character controller.
    footprint of the hot eight.
 6. **Same treatments for `xrCDB_box.cpp` and `xrCDB_frustum.cpp`**, which
    share the shape of the ray collider.
-7. **`Intersect.hpp`.** `TestRayTri`, `TestRayTri2`, `TestSphereTri`,
-   `TestBBoxTri` are used from `ai/perception` (AI sight), `SkeletonX` (hit
+7. **`Intersect.hpp`.** `TestRayTri`, `TestRayTri2`, `TestSphereTri`
+   are used from `ai/perception` (AI sight), `SkeletonX` (hit
    detection), `PHCharacter`/`PHSimpleCharacter` (per-frame character
    collision), `DetailManager`. Remove the repeated recomputation inside them
    and give the `Fvector**` and `Fvector*` overloads one shared body instead of
@@ -191,7 +191,7 @@ oracle, fire and wind probes, foot IK, the character controller.
 2. **`sight_manager.cpp`, `enemy_manager.cpp`, `agent_enemy_manager.cpp`,
    `cover_evaluators.cpp`, `smart_cover_evaluators.cpp`** - the same pattern:
    per-candidate loops that recompute an invariant per iteration. Tier A.
-3. **`detail_path_manager_smooth.cpp`** - curve fitting for every moving NPC.
+3. **`detail_path_builder.cpp`** - curve fitting for every moving NPC.
    Tier A.
 4. **`sound_memory_manager.cpp`, `visual_memory_manager`** - the memory
    containers are linearly scanned on every update. Tier A.
@@ -202,15 +202,15 @@ oracle, fire and wind probes, foot IK, the character controller.
 
 1. **`CControl_Manager` dispatch** - per-tick virtual dispatch over every active
    control element, with the element list rebuilt more often than it changes.
-2. **`control_manager_custom.cpp`, `control_jump.cpp`** and the
-   `monster_state_*_inline.h` templates, instantiated per species so any
-   redundancy is multiplied by the bestiary.
+2. **`control_manager_custom.cpp`, `control_jump.cpp`**.
 
 ## Stage 6 - foot IK
 
-4792 lines, 100% untouched, per visible NPC per frame. `IKLimb.cpp` (1262),
-`math3d.cpp` (1017), `Dof7control.cpp` (725). The existing `ph_ik_dist` gate
-skips the work at range; this stage makes the work itself cheaper.
+Done: the 4792 lines of `xrGame/ik` are replaced by a solver in closed form
+(`xrCore/Animation/Limbs.h`). What is left of its cost is the rays under the
+feet, three for a foot and three for its next step, asked anew only when the
+foot has moved, by the jobs that make the poses; the `ph_ik_dist` gate skips
+them at range, and a creature nobody poses casts none.
 
 ## Explicitly not targets
 
@@ -300,9 +300,6 @@ Honestly stated, because the alternative is pretending 286k lines were all revie
   plan opens by warning against. `CControl_Manager`'s dispatch was read and is not the problem:
   `m_active_elems` holds at most a couple of dozen pointers and the cost is inside the virtual
   `update_frame`/`update_schedule` bodies.
-- **Stage 6, foot IK.** Read, not changed. `IKLimb`/`math3d`/`Dof7control` are already tight
-  about their square roots - each one is used once - so there is no free win of the kind the
-  other stages had, and anything beyond that is a solver rewrite.
 - **The GOAP solver.** Read. It enumerates every operator for every expanded vertex by design,
   and the world state is a sorted vector walked by merge. No redundancy to remove without
   changing the algorithm.
@@ -642,9 +639,6 @@ GPU as the limit that shows as waiting, not as frames: 48.7 FPS without these th
   runs Lua on a worker in that same window.
 - *The vegetation's lamp shadows* (`da_veg_lights_prepare`, 0.15 ms). Measured through the same sinks as the frame walk
   they took the game thread 0.3 ms: a few lamps do not pay for the sinks and the merge.
-- *The foot probes of the NPCs' IK* (`CIKLimb::Update`, 0.2 ms). Their result is read by the bone callbacks during the
-  render, so a worker would either race them or plant the feet a frame late, and it would call `PickBone` beside bones
-  being calculated.
 - *The bones' global lock* and *`Feel::Touch`.* The lock also serializes the physics callbacks; the touch callbacks go
   into game logic and scripts.
 - *A render thread overlapping the next simulation.* It would draw objects scripts are free to delete.

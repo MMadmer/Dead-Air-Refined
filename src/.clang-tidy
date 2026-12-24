@@ -1,0 +1,18 @@
+# What tools/build/Check-Compile.ps1 -Analyze asks of the lines that change: defects, not taste.
+Checks: >-
+  -*,
+  bugprone-*,
+  -bugprone-branch-clone,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-exception-escape,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-macro-parentheses,
+  -bugprone-narrowing-conversions,
+  -bugprone-reserved-identifier,
+  -bugprone-unchecked-optional-access,
+  concurrency-*,
+  -concurrency-mt-unsafe,
+  performance-move*,
+  clang-analyzer-core*,
+  misc-definitions-in-headers
+HeaderFilterRegex: '.*'

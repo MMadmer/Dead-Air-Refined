@@ -31,7 +31,6 @@ void CRenderDevice::InitializeImGui()
 
     string_path fName;
     FS.update_path(fName, "$app_data_root$", io.IniFilename);
-    convert_path_separators(fName);
     io.IniFilename = xr_strdup(fName);
 
     FS.update_path(fName, "$logs$", io.LogFilename);
@@ -215,10 +214,6 @@ void CRenderDevice::DestroyImGui()
 {
     if (!m_imgui_context)
         return;
-
-    m_imgui_render->OnDeviceDestroy();
-    GEnv.RenderFactory->DestroyImGuiRender(m_imgui_render);
-    m_imgui_render = nullptr;
 
 #ifdef IMGUI_ENABLE_VIEWPORTS
     ImGui::DestroyPlatformWindows();

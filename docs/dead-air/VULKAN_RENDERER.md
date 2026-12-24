@@ -157,7 +157,7 @@ renderers are removed. The documents of its features are in `render-features/`.
 - **Memory.** Own allocator with dedicated allocations for render targets; dynamic data in resizable
   BAR memory where available (`-vk_no_rebar`). Blocks of 64 MB, a request placed in the smallest free range that
   holds it (best fit: the large ranges stay whole for the large resources); what holds the memory is section 13.
-- **Native API (`vk_api.h`).** Indirect draws with a GPU count, mesh shaders, variable rate shading,
+- **Native API (`vk_api.h`).** Indirect draws with a GPU count, variable rate shading,
   persistent staging pointers, video memory budget, and the image/command buffer
   handoff an SDK records on (`PrepareNativeImage`, `BeginNative`, `EndNative`, `GetNativeDevice`).
   `RunNative` runs a piece of work where the immediate context's commands are recorded, in their order: on the
@@ -329,7 +329,7 @@ settings had changed.
 
 ### 6.2 `r__caps` keys
 
-Key order: `dlss;dlssg;dlssg_max;dlssg_next;fsr;fsrfg;xess;hags;lowlat;rt;rt_tier;vrs_tier;vrs_tile;vrs;ms;sm;wave;fp16;acq;dxc;gd`.
+Key order: `dlss;dlssg;dlssg_max;dlssg_next;fsr;fsrfg;xess;hags;lowlat;rt;rt_tier;vrs_tier;vrs_tile;vrs;sm;wave;fp16;acq;dxc`.
 
 | Key | Meaning |
 | --- | --- |
@@ -339,32 +339,28 @@ Key order: `dlss;dlssg;dlssg_max;dlssg_next;fsr;fsrfg;xess;hags;lowlat;rt;rt_tie
 | `lowlat` | the low latency mode: 2 with boost (Reflex), 1 on and off (Anti-Lag), 0 none (section 9) |
 | `rt`, `rt_tier` | ray tracing is usable this session; 11 with ray queries, else 0 (`render-features/raytracing.md`) |
 | `vrs_tier`, `vrs_tile`, `vrs` | 2 with attachment shading rates, else 0; the rate image's texel size; variable rate shading runs (`render-features/vrs.md`) |
-| `ms` | mesh shaders (`VK_EXT_mesh_shader`) and `sm >= 65` (`render-features/mesh.md`) |
 | `sm` | the shader model as 60..69, the lower of 6.6 and DXC's; 50 without DXC |
 | `wave` | the subgroup size when subgroup arithmetic runs and `sm >= 60`, else 0 |
 | `fp16` | 16-bit float and integer arithmetic and `sm >= 62` |
 | `acq` | a compute-only queue family is used |
 | `dxc` | the engine shaders are compiled by DXC this session |
-| `gd` | the GPU-driven vegetation registry is live (`render-features/gpudriven.md`) |
 
-`-vk_no_rt`, `-vk_no_vrs`, `-vk_no_ms` and `-vk_no_async` make the device without ray queries, shading rates, mesh
-shaders or the compute queue, so `rt_tier`/`rt`, `vrs_tier`/`vrs`, `ms` and `acq` read 0 (section 6.4).
+`-vk_no_rt`, `-vk_no_vrs` and `-vk_no_async` make the device without ray queries, shading rates or the compute
+queue, so `rt_tier`/`rt`, `vrs_tier`/`vrs` and `acq` read 0 (section 6.4).
 
 ### 6.3 `r__gpu_log`
 
 `r__gpu_log N` prints every N frames the mean of every frame resolved since the previous line (`Backend/GpuTimers.cpp`):
 `* [gpu] frame= scene= sun= lights= clouds= march= combine= ms (ao= forward= bloom= aa= post=)`, then the slot fields
-(`ripple join vrs gd grass grass_gen snow_prep snow_grid snow_layer shrubs_bend trees terrain trees_bb trees_bake
+(`ripple join vrs grass grass_gen snow_prep snow_grid snow_layer shrubs_bend trees terrain trees_bb trees_bake
 rt_scene rt_sun rt_ao rt_refl rt_gloss rt_gi rt_lamps fire fire_sim ssr visor light_smap light_vol post_shafts
 post_upscale post_mblur post_final post_pp`), the registered fields (`trees_cpu`, `veg_wait`, `terrain_cpu`,
-`grass_cpu`, `grass_mesh`), `frames=` and `named=` (the share of the frame some slot covers). The anatomy follows in
+`grass_cpu`), `frames=` and `named=` (the share of the frame some slot covers). The anatomy follows in
 `[gpu.scene]`, `[gpu.sun]`, `[gpu.combine]`, `[gpu.rt]` and `[gpu.rest]` lines (every slot inside its parent, the time
 no child covers), then the geometry counts of the G-buffer, the sun and the local lights. `frame` is `CRender::Render`
 from the CPU/GPU sync point on, its first timestamp riding with the frame's own work. A slot costs two timestamps;
-with `r__gpu_log` 0 only `frame` and the passes ahead of the anatomy are timed. On the same cadence GPU-driven trees print
-`* [gd] instances main=.. shadow=.. draws=.. records=.. views=..`, the frame's pace `* [pace]` (section 9) and the
-offloads' auto choice
-`* [offload] path= cpu= gpu= frame= ms warmup= s` (`render-features/gpudriven.md` 3.13).
+with `r__gpu_log` 0 only `frame` and the passes ahead of the anatomy are timed. The frame's pace prints on the same cadence
+(`* [pace]`, section 9).
 `tools/qa/stand/Invoke-StandPerf.ps1` parses every `key=<number>`.
 
 ### 6.4 Launch switches
@@ -375,7 +371,7 @@ offloads' auto choice
 | `-vksync` | synchronization validation as well |
 | `-vkstats` | the layer's work counters per frame and per engine scope, target creation flags, and the GPU's working time against its idle time between submissions (timestamps at the start and the end of every submission) |
 | `-vklabels` | debug labels for capture tools |
-| `-vk_no_async`, `-vk_no_transfer`, `-vk_no_eds3`, `-vk_no_vertex_input`, `-vk_no_rebar`, `-vk_no_vrs`, `-vk_no_ms`, `-vk_no_rt`, `-vk_no_gpl`, `-vk_no_multidraw`, `-vk_no_d24`, `-vk_no_rthread` | switch a capability off to test its fallback |
+| `-vk_no_async`, `-vk_no_transfer`, `-vk_no_eds3`, `-vk_no_vertex_input`, `-vk_no_rebar`, `-vk_no_vrs`, `-vk_no_rt`, `-vk_no_gpl`, `-vk_no_multidraw`, `-vk_no_d24`, `-vk_no_rthread` | switch a capability off to test its fallback |
 | `-dxc_plain`, `-dxc_debug` | engine shaders without the wave and 16-bit paths; with debug information (section 3) |
 | `-no_streamline` | Streamline is not started: no DLSS, DLSS frame generation or Reflex |
 | `-vsync_strict` | every vsync'd present waits for the previous one (for pacing comparisons) |
@@ -703,10 +699,6 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   - the blade grass's ground window is 16 bits a texel (GRASS.md: 32 MB instead of 64 at the Maximum distance);
   - the traced scene's reserve is 256 MB, and a scene refused for memory is built once the memory is free
     (`render-features/raytracing.md`).
-- **The grass's ring** (`DetailManager_MS.cpp`): the stock grass's rows are copied each frame out of a ring of eight
-  8 MB slots of system memory. Four were one frame short since the recording thread: the layer keeps three frames in
-  flight, its writer replays up to a frame behind the game and the grass's calculation runs a frame ahead, so a moving
-  camera's rows could overwrite a slot the GPU was still to copy.
 - **Patterns that turn every frame** (`da_dither_frame`, `Render/da_temporal.h`): the dithers of the blades' heads, of
   cut and fading leaves, of the trees' far cards, of a set's metal bit, of the wallmarks and of a fading LOD turn their
   pattern each frame only while TAA or an upscaler sums the frames into a partial coverage. Without one (FXAA, SMAA, no
@@ -850,7 +842,7 @@ The main view, the sun's cascades, the rain's map and every lamp's face walk the
   into one mask; what is left meets the occlusion raster in the main view (the group first, then the leaf) and goes into
   the lists. A leaf comes once, however many openings show it.
 - **Whoever edits a sector's tree says so** (`StaticScene::outdate`): a piece of the level that comes or goes, the plants
-  and the reeds that stand in for the stock ones, the registry of the GPU-driven trees. The next frame takes the trees in
+  and the reeds that stand in for the stock ones. The next frame takes the trees in
   again, and a leaf that stayed keeps its verdict and its passage. A skeleton or a particle system in a sector's tree is
   not static and is left out with a line in the log.
 
@@ -904,3 +896,43 @@ the copy of its depth, before the wet and the snow passes.
   surface by `r__wallmark_shift_pp` and `r__wallmark_shift_v`.
 - **Ground that is dug.** After an edit of a voxel terrain the marks of the edited box with nothing under them any more go
   (`IRender::remove_static_wallmarks`).
+
+## 21. The GPU scene (1.7.0)
+
+- **Geometry that stands still lives in shared pages** (`Render/GeometryPool.h`). A visual's vertices and indices have a
+  place in a page of their vertex size, or of 16-bit indices; the visual's `vBase` and `iBase` are places in the page.
+  Two pools (`CRenderBase`): `LevelGeometry` for `level.geom`, `level.geomX`, the pieces of a level and what cuts left of
+  the visuals, `ModelGeometry` for everything a model brings. A page is made to the measure of what is announced before it
+  is asked for (`expect_vertices`, `expect_indices`), 4 MB otherwise, never over 128 MB: what every device lets a storage
+  buffer be. A page with nothing left in it is closed.
+- **A place given back is taken again only after its last reader.** `gvk::AfterUse` calls back when the recording thread
+  has passed and the device has completed every command written so far. Whatever is made of the bytes and kept - the
+  acceleration structures and the bindless entries of the rays - is known by the place's serial
+  (`VertexStagingBuffer::Serial`), which no other place of the run has.
+- **`level.geom` counts from its own buffers' beginnings.** Who reads the file again (the clusters, the cuts, the plants
+  that stand in for the stock ones) subtracts `First()` of the visual's buffer.
+- **Draws that follow each other with nothing set between them are one call** (`Render/R_Backend_draws.h`). A list holds
+  the draws of a pass back (`HeldDraws`); whatever changes the backend's state - a constant, the geometry, a texture, the
+  winding, a target - sends out what waits first, so a call is broken where a draw needs something of its own and nowhere
+  else, and the order stays the list's. The call is `vkCmdDrawMultiIndexedEXT` (`gvk::DrawIndexedRanges`); without
+  VK_EXT_multi_draw the layer draws the ranges one by one and counts them by the base instance. The statics
+  (`render_static_items`) and the moving objects (`render_matrix_items`) of the view, the lamps' faces, the sun's cascades
+  and the parallel recording go this way. The sorted lists, the HUD and the emissive parts are drawn one by one.
+- **A moving object's draw is a record, not constants.** `DrawRecord` (336 bytes) holds the draw's `m_WVP`, `m_WV`, `m_W`,
+  `m_WVP_nojit`, `m_WVP_prev`, `L_material` and the cube of its ambient light, bit for bit what the constants of those
+  names hold; `DrawPlace` (64 bytes) its `m_WVP` alone, for the shadow maps. The records of a call lie in the frame's
+  upload memory, a constant of the call (`da_draw_records`, `da_draw_places`) says where, and the vertex shader takes its
+  own by the draw's index (`shaders/r3/da_draw_record.h`): `deffer_model_flat.vs`, `deffer_model_bump.vs`,
+  `shadow_direct_model.vs`, `shadow_direct_model_aref.vs`. Which path a pass takes is said by its shader alone: one that
+  names none of the two constants - the forward shaders, whose order of drawing is theirs, and any shader of a mod - gets
+  every matrix by its name, a draw at a time.
+- **A model's pixel shader reads nothing of the draw's**: how wet the object is comes from the vertex shader (`bind.w`),
+  the material of the pass from `da_pass_material`, a constant of its own.
+- **Statics have no records**: their world is the identity and their light is baked in the vertices and the lightmaps. The
+  rays gather the same parts of the scene (`SceneParts`) into the acceleration structures with transforms of their own.
+- **The clusters' draws of a pass** are one indirect call for each run of vertex buffers in one page (CLUSTERS.md).
+- **What culls where**: the clusters and the plants on the GPU, where a unit is thousands of triangles or thousands of
+  instances; the flat leaves of the level, the trees no plant replaced and the parts of objects on the CPU (section 18),
+  where a view is a few hundred of them, their lists decide what the passes set, and their order is what the depth test
+  lives on. Such trees are drawn instanced from the lists (`render_tree_batches`).
+- `stat_memory` lists the pages of both pools: their size, what is held, and the free parts.

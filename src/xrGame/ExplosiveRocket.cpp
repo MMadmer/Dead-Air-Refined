@@ -102,8 +102,3 @@ void CExplosiveRocket::on_activate_physic_shell() { CCustomRocket::activate_phys
 void CExplosiveRocket::setup_physic_shell() { inherited::setup_physic_shell(); }
 void CExplosiveRocket::create_physic_shell() { inherited::create_physic_shell(); }
 bool CExplosiveRocket::Useful() const { return (inherited::Useful()); }
-void CExplosiveRocket::net_Relcase(IGameObject* O)
-{
-    CExplosive::net_Relcase(O);
-    inherited::net_Relcase(O);
-}

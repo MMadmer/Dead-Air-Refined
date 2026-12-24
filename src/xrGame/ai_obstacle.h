@@ -49,9 +49,10 @@ private:
 private:
     IC bool inside(const Fvector& position, const float& radius) const;
     IC bool inside(const Fvector& position, const float& radius, const float& increment, const u32 step_count) const;
-    void prepare_inside(Fvector& start, Fvector& dest);
+    void prepare_inside(const Fmatrix& matrix, Fvector& start, Fvector& dest);
     void correct_position(Fvector& position);
     void compute_impl();
+    void add_area(const Fmatrix& box);
     void compute_locked();
     void compute();
     void compute_matrix(Fmatrix& result, const Fvector& additional);

@@ -111,18 +111,20 @@ void CUIArtefactDetectorSimple::setup_internals()
     m_lights_initialized = true;
 
     const shared_str& hudSection = m_parent->HudItemData()->m_sect_name;
-    const auto create = [&](LightFixture& fixture, pcstr range_key)
+    const auto create = [&](LightFixture& fixture, pcstr range_key, const LightFixture::Stand& stand)
     {
         const float range = pSettings->r_float(hudSection, range_key);
         if (range <= 0.f)
             return;
         IRender_Light& light = fixture.create(IRender_Light::POINT);
         light.set_shadow(false);
-        light.set_range(range);
+        fixture.set_range(range);
         light.set_hud_mode(true);
+        fixture.follow(stand);
     };
-    create(m_flash_light, "flash_light_range");
-    create(m_on_off_light, "onoff_light_range");
+    using Stand = LightFixture::Stand;
+    create(m_flash_light, "flash_light_range", Stand::Of<&CUIArtefactDetectorSimple::FlashPlace>(this));
+    create(m_on_off_light, "onoff_light_range", Stand::Of<&CUIArtefactDetectorSimple::OnOffPlace>(this));
     if (m_on_off_light.main.render)
         m_on_off_light.set_color(LALib.FindItem("det_on_off"), 1.f);
     m_on_off_light.set(true);
@@ -153,12 +155,27 @@ void CUIArtefactDetectorSimple::update()
 
         if (m_turn_off_flash_time && m_turn_off_flash_time < Device.dwTimeGlobal)
             Flash(false, 0.0f);
-
-        firedeps fd;
-        m_parent->HudItemData()->setup_firedeps(fd);
-        if (m_flash_light.burns())
-            m_flash_light.place(Fmatrix().translate(fd.vLastFP));
-        if (m_on_off_light.burns())
-            m_on_off_light.place(Fmatrix().translate(fd.vLastFP2));
     }
+}
+
+Fmatrix CUIArtefactDetectorSimple::FlashPlace()
+{
+    firedeps fd;
+    if (attachable_hud_item* item = m_parent->HudItemData())
+    {
+        item->setup_firedeps(fd);
+        m_flash_place.c = fd.vLastFP;
+    }
+    return m_flash_place;
+}
+
+Fmatrix CUIArtefactDetectorSimple::OnOffPlace()
+{
+    firedeps fd;
+    if (attachable_hud_item* item = m_parent->HudItemData())
+    {
+        item->setup_firedeps(fd);
+        m_on_off_place.c = fd.vLastFP2;
+    }
+    return m_on_off_place;
 }

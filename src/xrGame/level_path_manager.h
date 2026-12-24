@@ -1,36 +1,58 @@
-////////////////////////////////////////////////////////////////////////////
-//	Module 		: level_path_manager.h
-//	Created 	: 02.10.2001
-//  Modified 	: 12.11.2003
-//	Author		: Dmitriy Iassenev
-//	Description : Level path manager
-////////////////////////////////////////////////////////////////////////////
-
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The nodes of the level a creature goes over, as they were found last, and the node it is to come to.
 #pragma once
 
-#include "abstract_path_manager.h"
+#include "xrCommon/xr_vector.h"
 
-template <typename _VertexEvaluator, typename _vertex_id_type, typename _index_type>
-class CBaseLevelPathManager final
-    : public CAbstractPathManager<CLevelGraph, _VertexEvaluator, _vertex_id_type, _index_type>
+class CLevelPathManager
 {
-    using inherited = CAbstractPathManager<CLevelGraph, _VertexEvaluator, _vertex_id_type, _index_type>;
-
-private:
     friend class CMovementManager;
-    friend class CLevelPathBuilder;
 
-protected:
-    IC virtual void before_search(const _vertex_id_type start_vertex_id, const _vertex_id_type dest_vertex_id);
-    IC virtual void after_search();
-    IC virtual bool check_vertex(const _vertex_id_type vertex_id) const;
+    xr_vector<u32> m_path;
+    u32 m_dest_vertex_id{u32(-1)};
+    u32 m_intermediate_index{u32(-1)}; // the node the creature's line leads to: the last one, or where a link begins
+    bool m_actuality{};
+    bool m_failed{};
+    u32 m_changes{}; // by these who searches knows whether the way is still the one that is wanted
 
 public:
-    IC CBaseLevelPathManager(CRestrictedObject* object);
-    IC void reinit(const CLevelGraph* graph = nullptr);
-    IC bool actual() const;
-    IC void on_restrictions_change();
-    IC void build_path(const _vertex_id_type start_vertex_id, const _vertex_id_type dest_vertex_id) override;
-};
+    void reinit() { *this = {}; }
 
-#include "level_path_manager_inline.h"
+    const xr_vector<u32>& path() const { return m_path; }
+    u32 dest_vertex_id() const { return m_dest_vertex_id; }
+    void set_dest_vertex(u32 vertex_id)
+    {
+        if (m_dest_vertex_id != vertex_id)
+            make_inactual();
+        m_dest_vertex_id = vertex_id;
+    }
+
+    bool actual() const { return m_actuality; }
+    void make_inactual()
+    {
+        m_actuality = false;
+        ++m_changes;
+    }
+    u32 changes() const { return m_changes; }
+    bool failed() const { return m_failed; }
+    void reset() { m_failed = false; }
+
+    bool completed() const { return m_intermediate_index == u32(m_path.size()) - 1; }
+    u32 intermediate_index() const { return m_intermediate_index; }
+
+    // What a search came to; the nodes it had are left in `path`. `wanted`: nothing has changed since it was done.
+    void adopt(xr_vector<u32>& path, bool found, bool wanted)
+    {
+        m_path.swap(path);
+        set_found(found, wanted);
+    }
+    void set_found(bool found, bool wanted)
+    {
+        m_failed = !found;
+        m_actuality = found && wanted;
+        m_intermediate_index = found ? u32(m_path.size()) - 1 : u32(-1);
+    }
+    void set_intermediate_index(u32 index) { m_intermediate_index = index; }
+};

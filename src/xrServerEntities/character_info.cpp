@@ -89,7 +89,7 @@ void CCharacterInfo::SetReputation(CHARACTER_REPUTATION_VALUE reputation) { m_Cu
 void CCharacterInfo::SetCommunity(CHARACTER_COMMUNITY_INDEX community)
 {
     m_CurrentCommunity.set(community);
-    m_Sympathy = m_CurrentCommunity.sympathy(m_CurrentCommunity.index());
+    m_Sympathy = factions().sympathy(m_CurrentCommunity.index());
 }
 
 const shared_str& CCharacterInfo::IconName() const

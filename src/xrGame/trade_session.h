@@ -3,7 +3,6 @@
 #pragma once
 
 #include "xrCommon/xr_hash_map.h"
-#include "xrScriptEngine/Functor.hpp"
 
 #include <array>
 #include <optional>
@@ -47,8 +46,6 @@ private:
     CInventoryOwner& m_trader;
     CInventoryOwner& m_customer;
     float m_usual_exponent;
-    luabind::functor<float> m_ask_extra;
-    std::array<luabind::functor<float>, 2> m_ask_discount; // for what he sells and what he buys
     xr_flat_hash_map<u16, Answer> m_answers;
     std::array<std::optional<float>, 2> m_discounts;
 };

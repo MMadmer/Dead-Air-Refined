@@ -5,13 +5,10 @@
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "animation_blend.h"
 #include "Include/xrRender/KinematicAnimatedDefs.h"
-#include "Include/xrRender/KinematicsAddBoneTransform.hpp" //--#SM+#--
 
 class IKinematics;
 class CBlend;
 class CKinematicsAnimated;
-class CBoneInstanceAnimated;
-struct CKey;
 class CInifile;
 class IKinematicsAnimated;
 class IRenderVisual;
@@ -24,14 +21,6 @@ struct IUpdateTracksCallback
     virtual bool operator()(float dt, IKinematicsAnimated& k) = 0;
 };
 
-struct SKeyTable
-{
-    CKey keys[MAX_CHANNELS][MAX_BLENDED]; // all keys
-    CBlend* blends[MAX_CHANNELS][MAX_BLENDED]; // blend pointers
-    int chanel_blend_conts[MAX_CHANNELS]; // channel counts
-    SKeyTable() { std::fill_n(chanel_blend_conts, MAX_CHANNELS, 0); }
-};
-
 class XR_NOVTABLE IKinematicsAnimated
 {
 public:
@@ -42,7 +31,7 @@ public:
     virtual void OnCalculateBones() = 0;
 
 #ifdef DEBUG
-    virtual std::pair<LPCSTR, LPCSTR> LL_MotionDefName_dbg(MotionID ID) = 0;
+    virtual std::pair<pcstr, pcstr> LL_MotionDefName_dbg(MotionID ID) = 0;
     virtual void LL_DumpBlends_dbg() = 0;
 #endif
 
@@ -54,14 +43,13 @@ public:
     virtual const shared_motions& LL_MotionsSlot(u16 idx) = 0;
 
     virtual CMotionDef* LL_GetMotionDef(MotionID id) = 0;
-    virtual CMotion* LL_GetRootMotion(MotionID id) = 0;
-    virtual CMotion* LL_GetMotion(MotionID id, u16 bone_id) = 0;
-    // interface for procedural animations :)
-    virtual void LL_BuldBoneMatrixDequatize(const CBoneData* bd, u8 channel_mask, SKeyTable& keys) = 0;
-    virtual void LL_BoneMatrixBuild(CBoneInstance& bi, const Fmatrix* parent, const SKeyTable& keys) = 0;
-
-    virtual void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset) = 0; //--#SM+#--
-    virtual void LL_ClearAdditionalTransform(u16 bone_id) = 0; //--#SM+#--
+    // How many frames the motion has, SAMPLE_FPS of them a second: none when the model has no such motion.
+    virtual u32 LL_MotionFrames(MotionID id) = 0;
+    // Where a motion that plays alone has every bone of the model at a moment of its own time.
+    virtual void LL_MotionPose(MotionID id, float seconds, xr_vector<Fmatrix>& places) = 0;
+    // Where this motion alone has the bone about its parent. False when it does not move the bone any more: a bone takes
+    // MAX_BLENDED motions and lets the weakest go.
+    virtual bool LL_MotionPlace(const CBlend& motion, u16 bone, Fmatrix& place) = 0;
 
     virtual IBlendDestroyCallback* GetBlendDestroyCallback() = 0;
     virtual void SetBlendDestroyCallback(IBlendDestroyCallback* cb) = 0;
@@ -69,13 +57,13 @@ public:
     virtual IUpdateTracksCallback* GetUpdateTracksCalback() = 0;
 
     // Low level interface
-    virtual MotionID LL_MotionID(LPCSTR B) = 0;
-    virtual u16 LL_PartID(LPCSTR B) = 0;
+    virtual MotionID LL_MotionID(pcstr B) = 0;
+    virtual u16 LL_PartID(pcstr B) = 0;
 
     virtual CBlend* LL_PlayCycle(u16 partition, MotionID motion, BOOL bMixing, float blendAccrue, float blendFalloff,
-        float Speed, BOOL noloop, PlayCallback Callback, LPVOID CallbackParam, u8 channel = 0) = 0;
+        float Speed, BOOL noloop, PlayCallback Callback, void* CallbackParam, u8 channel = 0) = 0;
     virtual CBlend* LL_PlayCycle(
-        u16 partition, MotionID motion, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam, u8 channel = 0) = 0;
+        u16 partition, MotionID motion, BOOL bMixIn, PlayCallback Callback, void* CallbackParam, u8 channel = 0) = 0;
     virtual void LL_CloseCycle(u16 partition, u8 mask_channel = (1 << 0)) = 0;
     virtual void LL_SetChannelFactor(u16 channel, float factor) = 0;
     // The global minimum blend time (animation_blend_min_time) smooths world rigs; a first-person
@@ -87,22 +75,22 @@ public:
     virtual void LL_UpdateTracks(float dt, bool b_force, bool leave_blends) = 0; // Update motions
 
     // cycles
-    virtual MotionID ID_Cycle(LPCSTR N) = 0;
-    virtual MotionID ID_Cycle_Safe(LPCSTR N) = 0;
+    virtual MotionID ID_Cycle(pcstr N) = 0;
+    virtual MotionID ID_Cycle_Safe(pcstr N) = 0;
     virtual MotionID ID_Cycle(shared_str N) = 0;
     virtual MotionID ID_Cycle_Safe(shared_str N) = 0;
     virtual CBlend* PlayCycle(
-        LPCSTR N, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr, LPVOID CallbackParam = nullptr, u8 channel = 0) = 0;
+        pcstr N, BOOL bMixIn = true, PlayCallback Callback = nullptr, void* CallbackParam = nullptr, u8 channel = 0) = 0;
     virtual CBlend* PlayCycle(
-        MotionID M, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr, LPVOID CallbackParam = nullptr, u8 channel = 0) = 0;
-    virtual CBlend* PlayCycle(u16 partition, MotionID M, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr,
-        LPVOID CallbackParam = nullptr, u8 channel = 0) = 0;
+        MotionID M, BOOL bMixIn = true, PlayCallback Callback = nullptr, void* CallbackParam = nullptr, u8 channel = 0) = 0;
+    virtual CBlend* PlayCycle(u16 partition, MotionID M, BOOL bMixIn = true, PlayCallback Callback = nullptr,
+        void* CallbackParam = nullptr, u8 channel = 0) = 0;
 
     // fx'es
-    virtual MotionID ID_FX(LPCSTR N) = 0;
-    virtual MotionID ID_FX_Safe(LPCSTR N) = 0;
+    virtual MotionID ID_FX(pcstr N) = 0;
+    virtual MotionID ID_FX_Safe(pcstr N) = 0;
 
-    virtual CBlend* PlayFX(LPCSTR N, float power_scale) = 0;
+    virtual CBlend* PlayFX(pcstr N, float power_scale) = 0;
     virtual CBlend* PlayFX(MotionID M, float power_scale) = 0;
 
     virtual CBlend* PlayFX_Safe(cpcstr N, float power_scale) = 0;

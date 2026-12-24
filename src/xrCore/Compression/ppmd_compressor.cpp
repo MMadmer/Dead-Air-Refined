@@ -10,7 +10,7 @@ using stream = compression::ppmd::stream;
 
 extern compression::ppmd::stream* trained_model;
 
-void _STDCALL PrintInfo(_PPMD_FILE* DecodedFile, _PPMD_FILE* EncodedFile) {}
+void PrintInfo(_PPMD_FILE* DecodedFile, _PPMD_FILE* EncodedFile) {}
 
 static xr_unique_ptr<Lock> PPMD_Lock; // XXX: can cause crashes on launch/exit due to alloc/free
 

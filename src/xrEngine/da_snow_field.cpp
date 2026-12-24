@@ -16,6 +16,7 @@
 #include "XR_IOConsole.h"
 #include "xr_ioc_cmd.h"
 
+#include <atomic>
 #include <limits>
 #include <mutex>
 #include <shared_mutex>
@@ -320,8 +321,9 @@ float hash01(u32 x)
 // ---- State --------------------------------------------------------------------------------------------
 
 SSnowField s_field;
-bool s_field_valid = false;
-u32 s_field_stamp = 0;
+// (Asked by the loading's main line while a job bakes the field.)
+std::atomic<bool> s_field_valid{};
+std::atomic<u32> s_field_stamp{};
 // The readers off the main thread (da_snow_field_read_begin) against a new field or its reset.
 std::shared_mutex s_field_readers;
 float s_share[da_snow_classes]{}; // class shares of the snow-receiving texels

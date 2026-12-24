@@ -55,8 +55,9 @@ int play_scenes(const std::vector<std::string>& scenes, const std::string& outpu
         }
         const std::string name = fs::path(scene).stem().string();
         printf("%s: %s", name.c_str(), text(measure(recording), recording).c_str());
-        printf("a second takes the engine %.2f ms, the mixer %.2f ms; %u voices at most\n\n", cost.engine_ms,
-            cost.mixer_ms, cost.voices);
+        printf("a second takes the engine %.2f ms, %.2f ms its longest update, %u rays, and the mixer %.2f ms; %u voices at "
+               "most\n\n",
+            cost.engine_ms, cost.longest_ms, cost.rays, cost.mixer_ms, cost.voices);
         if (wave.empty())
             continue;
         fs::create_directories(wave);

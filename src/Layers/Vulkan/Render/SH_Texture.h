@@ -19,7 +19,6 @@ public:
     {
         //	Actually these values are 128
         mtMaxPixelShaderTextures = 16,
-        // The mesh shaders bind as the vertex stage.
         mtMaxVertexShaderTextures = 16,
         mtMaxGeometryShaderTextures = 16,
         mtMaxHullShaderTextures = 16,

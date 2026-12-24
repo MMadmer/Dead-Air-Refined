@@ -1,6 +1,6 @@
 /////////////////////////////////////////////////////////////////////////////////////////////////
 #include "StdAfx.h"
-#include "PHCharacter.h"
+#include "PHCharacterBase.h"
 #include "Physics.h"
 #include "ExtendedGeom.h"
 #include "PHCapture.h"
@@ -16,7 +16,7 @@ extern class CPHWorld* ph_world;
 bool can_capture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object)
 {
     if (!a_taget_object || !a_taget_object->ObjectPPhysicsShell() ||
-        !a_taget_object->ObjectPPhysicsShell()->isActive() || !a_character || !a_character->b_exist ||
+        !a_taget_object->ObjectPPhysicsShell()->isActive() || !a_character || !a_character->Exists() ||
         !a_character->PhysicsRefObject() ||
         //! a_character->PhysicsRefObject()->ObjectVisual( )
         !a_character->PhysicsRefObject()->ObjectKinematics())
@@ -39,7 +39,7 @@ bool can_capture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object,
 
     IKinematics* K = a_taget_object->ObjectKinematics();
 
-    if (!K || a_taget_element >= K->LL_BoneCount() || !K->LL_GetBoneInstance(a_taget_element).callback_param())
+    if (!K || a_taget_element >= K->LL_BoneCount() || !K->LL_GetBoneInstance(a_taget_element).body())
         return false;
     return true;
 }
@@ -62,7 +62,8 @@ static CBoneInstance* get_capture_bone(CPHCharacter* a_character)
 
 CPHCapture::CPHCapture(
     CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object, NearestToPointCallback* cb /*=0*/)
-    : m_joint(nullptr), m_ajoint(nullptr), m_body(nullptr), m_taget_object(a_taget_object), m_character(a_character),
+    : m_joint(nullptr), m_ajoint(nullptr), m_body(nullptr), m_taget_object(a_taget_object),
+      m_character(static_cast<CPHCharacterBase*>(a_character)),
       b_disabled(false), b_character_feedback(false), e_state(cstFree),
       ///////////////////////////////////////////////////////////////
       m_taget_element(nullptr),
@@ -89,7 +90,7 @@ CPHCapture::CPHCapture(
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 CPHCapture::CPHCapture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object, u16 a_taget_element)
     : m_joint(nullptr), m_ajoint(nullptr), m_body(nullptr), b_disabled(false), b_character_feedback(false),
-      m_taget_object(a_taget_object), m_character(a_character), e_state(cstFree),
+      m_taget_object(a_taget_object), m_character(static_cast<CPHCharacterBase*>(a_character)), e_state(cstFree),
 
       ///////////////////////////////////////////////////////////////
       m_taget_element(nullptr),
@@ -109,9 +110,7 @@ CPHCapture::CPHCapture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_o
     VERIFY(K);
 
     CBoneInstance& tag_bone = K->LL_GetBoneInstance(a_taget_element);
-    VERIFY(tag_bone.callback_param());
-
-    m_taget_element = (CPhysicsElement*)tag_bone.callback_param();
+    m_taget_element = static_cast<CPhysicsElement*>(tag_bone.body());
     VERIFY(m_taget_element);
 
     Init();

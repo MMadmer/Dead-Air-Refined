@@ -61,17 +61,19 @@
 #include "script_game_object.h"
 #include "game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
+#include "xrScriptEngine/script_function.hpp"
 #include "InventoryBox.h"
 #include "location_manager.h"
 #include "player_hud.h"
 #include "hazard_sense.h"
+#include "player/CameraClearance.h"
 #include "ui/UIDamageIndicator.h"
 #include "da_snow_deformers.h"
 #include "da_ice_game.h"
 #include "da_script_cam.h"
 #include "da_water_actor.h"
 #include "PHMovementControl.h"
-#include "xrEngine/xr_ioconsole.h"
+#include "xrEngine/XR_IOConsole.h"
 #include "ai/monsters/basemonster/base_monster.h"
 
 
@@ -134,6 +136,7 @@ int psActorSleepTime = 1;
 CActor::CActor() : CEntityAlive()
 {
     m_hazards = std::make_unique<HazardSense>();
+    m_around_eye = std::make_unique<CameraClearance>();
 
     encyclopedia_registry = xr_new<CEncyclopediaRegistryWrapper>();
     game_news_registry = xr_new<CGameNewsRegistryWrapper>();
@@ -166,8 +169,6 @@ CActor::CActor() : CEntityAlive()
     fPrevCamPos = 0.0f;
     vPrevCamDir.set(0.f, 0.f, 1.f);
     fCurAVelocity = 0.0f;
-    // эффекторы
-    pCamBobbing = nullptr;
 
     r_torso.yaw = 0;
     r_torso.pitch = 0;
@@ -209,8 +210,6 @@ CActor::CActor() : CEntityAlive()
     m_pVehicleWeLookingAt = nullptr;
     m_pObjectWeLookingAt = nullptr;
     m_bPickupMode = false;
-
-    m_pActorEffector = nullptr;
 
     SetZoomAimingMode(false);
 
@@ -266,8 +265,6 @@ CActor::~CActor()
     m_HeavyBreathSnd.destroy();
     m_BloodSnd.destroy();
     m_DangerSnd.destroy();
-
-    xr_delete(m_pActorEffector);
 
     xr_delete(m_pPhysics_support);
 
@@ -721,12 +718,9 @@ void CActor::Hit(SHit* pHDS)
         tLuaHit.m_tHitType = HDS.hit_type;
         tLuaHit.m_tpDraftsman = CGameObject::lua_game_object(HDS.who);
 
-        luabind::functor<bool> funct;
-        if (GEnv.ScriptEngine->functor("_G.CActor__BeforeHitCallback", funct))
-        {
-            if (!funct(smart_cast<CGameObject*>(this->lua_game_object()), &tLuaHit, HDS.boneID))
-                return;
-        }
+        static CScriptFunction<bool> before_hit("_G.CActor__BeforeHitCallback");
+        if (before_hit.find() && !before_hit(smart_cast<CGameObject*>(this->lua_game_object()), &tLuaHit, HDS.boneID))
+            return;
 
         HDS.power = tLuaHit.m_fPower;
         HDS.impulse = tLuaHit.m_fImpulse;
@@ -734,13 +728,9 @@ void CActor::Hit(SHit* pHDS)
         HDS.hit_type = (ALife::EHitType)(tLuaHit.m_tHitType);
 
         /* AVO: send script callback*/
-        callback(GameObject::eHit)(
-            this->lua_game_object(),
-            HDS.damage(),
-            HDS.direction(),
-            CGameObject::lua_game_object(HDS.who),
-            HDS.boneID
-        );
+        if (const auto& listener = callback(GameObject::eHit))
+            listener(this->lua_game_object(), HDS.damage(), HDS.direction(), CGameObject::lua_game_object(HDS.who),
+                HDS.boneID);
     }
     // the health a hit takes is the condition's to apply later: what is due, before and after
     const float due = conditions().GetHealth() + conditions().PendingHealthDelta();
@@ -924,11 +914,13 @@ void CActor::SwitchOutBorder(bool new_border_state)
 {
     if (new_border_state)
     {
-        callback(GameObject::eExitLevelBorder)(lua_game_object());
+        if (const auto& listener = callback(GameObject::eExitLevelBorder))
+            listener(lua_game_object());
     }
     else
     {
-        callback(GameObject::eEnterLevelBorder)(lua_game_object());
+        if (const auto& listener = callback(GameObject::eEnterLevelBorder))
+            listener(lua_game_object());
     }
     m_bOutBorder = new_border_state;
 }
@@ -953,7 +945,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
     {
         const float k = clampr(m_fall_roll.time / m_fall_roll.duration, 0.f, 1.f);
         const float speed = m_fall_roll.speed_start + (m_fall_roll.speed_end - m_fall_roll.speed_start) * k;
-        Fvector dir = cameras[eacFirstEye]->vDirection;
+        Fvector dir = cameras[eacFirstEye]->pose.forward();
         dir.y = 0.f;
         if (dir.square_magnitude() > EPS_S)
             dir.normalize();
@@ -966,7 +958,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
     {
         if (mstate_real & mcClimb && !cameras[eacFirstEye]->bClampYaw)
             accel.set(0.f, 0.f, 0.f);
-        character_physics_support()->movement()->Calculate(accel, cameras[cam_active]->vDirection, 0, jump, dt, false);
+        character_physics_support()->movement()->Calculate(accel, cameras[cam_active]->pose.forward(), 0, jump, dt, false);
         bool new_border_state = character_physics_support()->movement()->isOutBorder();
         if (m_bOutBorder != new_border_state && Level().CurrentEntity() == this)
         {
@@ -1490,16 +1482,8 @@ void CActor::UpdateCL()
 
     }
 
-    Fmatrix trans;
-    if (cam_Active() == cam_FirstEye())
-    {
-        Cameras().hud_camera_Matrix(trans);
-    }
-    else
-        Cameras().camera_Matrix(trans);
-
     if (IsFocused())
-        g_player_hud->update(trans);
+        g_player_hud->update(Cameras().hands().matrix());
     else
         g_hud_mirror = 1.f; // no first-person hud while the view is elsewhere
 
@@ -1591,6 +1575,7 @@ void CActor::shedule_Update(u32 DT)
         g_cl_CheckControls(mstate_wishful, NET_SavedAccel, NET_Jump, dt);
         g_cl_Orientate(mstate_real, dt);
         g_Orientate(mstate_real, dt);
+        RenewLookTurns();
 
         g_Physics(NET_SavedAccel, NET_Jump, dt);
 
@@ -1636,12 +1621,13 @@ void CActor::shedule_Update(u32 DT)
     inherited::shedule_Update(DT);
 
     //эффектор включаемый при ходьбе
-    if (!pCamBobbing)
+    auto* bobbing = smart_cast<CEffectorBobbing*>(Cameras().GetCamEffector(eCEBobbing));
+    if (!bobbing)
     {
-        pCamBobbing = xr_new<CEffectorBobbing>();
-        Cameras().AddCamEffector(pCamBobbing);
+        bobbing = xr_new<CEffectorBobbing>();
+        Cameras().AddCamEffector(bobbing);
     }
-    pCamBobbing->SetState(mstate_real, conditions().IsLimping(), IsZoomAimingMode());
+    bobbing->SetState(mstate_real, conditions().IsLimping(), IsZoomAimingMode());
 
     //звук тяжелого дыхания при уталости и хромании
     if (this == Level().CurrentEntity())
@@ -2516,24 +2502,23 @@ void CActor::On_SetEntity()
 
 bool CActor::unlimited_ammo() { return !!psActorFlags.test(AF_UNLIMITEDAMMO); }
 
+CDaScriptCamEffector* CActor::script_cam()
+{
+    return smart_cast<CDaScriptCamEffector*>(Cameras().GetCamEffector(cefScriptOverride));
+}
+
 CDaScriptCamEffector* CActor::script_cam_init()
 {
-    if (m_script_cam)
-        return m_script_cam;
+    if (CDaScriptCamEffector* there = script_cam())
+        return there;
 
-    m_script_cam = xr_new<CDaScriptCamEffector>();
-    m_script_cam->m_on_b_remove_callback = MakeDelegate<&CActor::script_cam_forget>(this);
-    Cameras().AddCamEffector(m_script_cam);
-    return m_script_cam;
+    auto* camera = xr_new<CDaScriptCamEffector>();
+    Cameras().AddCamEffector(camera);
+    return camera;
 }
 
 void CActor::script_cam_remove()
 {
-    if (!m_script_cam)
-        return;
-    // By type: the manager has no removal by pointer, and AddCamEffector keeps one effector per
-    // type. The removal callback clears the handle.
-    Cameras().RemoveCamEffector(cefScriptOverride);
+    if (script_cam())
+        Cameras().RemoveCamEffector(cefScriptOverride);
 }
-
-void CActor::script_cam_forget() { m_script_cam = nullptr; }

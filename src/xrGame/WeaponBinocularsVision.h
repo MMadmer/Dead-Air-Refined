@@ -1,8 +1,7 @@
 #pragma once
 #include "xrUICore/Static/UIStatic.h"
 #include "HudSound.h"
-
-class IGameObject;
+#include "xrEngine/ObjectRef.h"
 
 enum
 {
@@ -14,8 +13,7 @@ struct SBinocVisibleObj
 {
     SBinocVisibleObj() = default;
 
-    IGameObject* m_object{}
-    ;
+    ObjectRef<IGameObject> m_object;
     CUIStatic m_lt{ "left top" };
     CUIStatic m_lb{ "left bottom" };
     CUIStatic m_rt{ "right top" };
@@ -28,10 +26,6 @@ struct SBinocVisibleObj
     void create_default(u32 color);
     void Draw();
     void Update();
-    bool operator<(const SBinocVisibleObj& other) const
-    {
-        return m_flags.test(flVisObjNotValid) < other.m_flags.test(flVisObjNotValid);
-    } // move non-actual to tail
 };
 
 class CBinocularsVision
@@ -45,7 +39,6 @@ public:
     ~CBinocularsVision();
     void Update();
     void Draw();
-    void remove_links(IGameObject* object);
 
 protected:
     Fcolor m_frame_color;

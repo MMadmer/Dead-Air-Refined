@@ -100,6 +100,28 @@ class cl_material : public R_constant_setup
 
 static cl_material binder_material;
 
+class cl_pass_material : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.hemi.set_c_pass_material(C); }
+};
+
+static cl_pass_material binder_pass_material;
+
+// The records of the draws of a call (R_Backend_draws.h).
+class cl_draw_places : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.draws.set_c_places(C); }
+};
+
+static cl_draw_places binder_draw_places;
+
+class cl_draw_records : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.draws.set_c_records(C); }
+};
+
+static cl_draw_records binder_draw_records;
+
 class cl_texgen : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
@@ -1218,6 +1240,9 @@ void CBlender_Compile::SetMapping()
     r_Constant("m_WVP_prev", &binder_wvp_prev);
     r_Constant("m_W_prev", &binder_w_prev);
 
+    r_Constant("da_draw_places", &binder_draw_places);
+    r_Constant("da_draw_records", &binder_draw_records);
+
     r_Constant("m_xform_v", &tree_binder_m_xform_v);
     r_Constant("m_xform", &tree_binder_m_xform);
     r_Constant("consts", &tree_binder_consts);
@@ -1233,6 +1258,7 @@ void CBlender_Compile::SetMapping()
 
     // hemi cube
     r_Constant("L_material", &binder_material);
+    r_Constant("da_pass_material", &binder_pass_material);
     r_Constant("hemi_cube_pos_faces", &binder_hemi_cube_pos_faces);
     r_Constant("hemi_cube_neg_faces", &binder_hemi_cube_neg_faces);
 
