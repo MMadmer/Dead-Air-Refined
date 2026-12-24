@@ -206,8 +206,10 @@ void CActor::PickupModeUpdate_COD()
         if (A.distance_to_sqr(Position()) > 4)
             continue;
 
-        tmp.sub(A, cam_Active()->vPosition);
-        B.mad(cam_Active()->vPosition, cam_Active()->vDirection, tmp.dotproduct(cam_Active()->vDirection));
+        const CameraPose& view = cam_Active()->pose;
+        const Fvector forward = view.forward();
+        tmp.sub(A, view.position);
+        B.mad(view.position, forward, tmp.dotproduct(forward));
         float len = B.distance_to_sqr(A);
         if (len > 1)
             continue;

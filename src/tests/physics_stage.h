@@ -193,11 +193,8 @@ public:
     IPHCapture* PHCapture() override { return capture; }
     bool IsInventoryItem() override { return false; }
     bool IsActor() override { return false; }
-    bool IsStalker() override { return false; }
     bool IsCollideWithBullets() override { return true; }
-    bool IsCollideWithActorCamera() override { return true; }
     void HideAllWeapons(bool) override {}
-    void MovementCollisionEnable(bool) override {}
     CPHSoundPlayer* ObjectPhSoundPlayer() override { return nullptr; }
     ICollisionDamageReceiver* ObjectPhCollisionDamageReceiver() override { return nullptr; }
     void BonceDamagerCallback(float&) override {}

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "xrEngine/CameraManager.h"
+#include "xrEngine/camera/CameraRig.h"
 #include "xrEngine/Effector.h"
 #include "xrEngine/EffectorPP.h"
 
@@ -20,8 +20,7 @@
 #define effPoltergeistTeleDetectStartEffect 2048
 // warning: ~50 constants after effPoltergeistTeleDetectStartEffect are reserved for poltergeists
 
-#define effCustomEffectorStartID 10000
-// warning: constants after effCustomEffectorStartID are reserved
+// warning: constants from effCustomEffectorStartID (10000) on are reserved
 
 #define eCEFall ((ECamEffectorType)(cefNext + 1))
 #define eCENoise ((ECamEffectorType)(cefNext + 2))

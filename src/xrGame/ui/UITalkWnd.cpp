@@ -175,7 +175,7 @@ void UpdateCameraDirection(CGameObject* pTo)
     pTo->Center(des_pt);
     des_pt.y += pTo->Radius() * 0.5f;
 
-    des_dir.sub(des_pt, cam->vPosition);
+    des_dir.sub(des_pt, cam->pose.position);
 
     float p, h;
     des_dir.getHP(h, p);

@@ -45,6 +45,8 @@ target_sources(xrGame PRIVATE
     ActorBackpack.cpp
     ActorBackpack.h
     ActorInput.cpp
+    player/CameraClearance.cpp
+    player/CameraClearance.h
     player/PlayerCommand.cpp
     player/PlayerCommand.h
     actor_input_handler.cpp
@@ -1182,8 +1184,6 @@ target_sources(xrGame PRIVATE
     space_restrictor.h
     space_restrictor_inline.h
     space_restrictor_script.cpp
-    spectator_camera_first_eye.cpp
-    spectator_camera_first_eye.h
     squad_hierarchy_holder.cpp
     squad_hierarchy_holder.h
     squad_hierarchy_holder_inline.h
