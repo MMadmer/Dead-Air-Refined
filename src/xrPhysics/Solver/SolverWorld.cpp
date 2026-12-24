@@ -1,0 +1,445 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "StdAfx.h"
+
+#include "SolverWorld.h"
+
+#include "SolverContacts.h"
+#include "SolverJobs.h"
+#include "SolverLayers.h"
+#include "SolverLevel.h"
+#include "SolverRecord.h"
+#include "SolverShape.h"
+
+#include "xrCDB/xrCDB.h"
+#include "xrCommon/xr_smart_pointers.h"
+
+#include <Jolt/Core/Factory.h>
+#include <Jolt/Core/TempAllocator.h>
+#include <Jolt/Physics/Body/BodyActivationListener.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/BroadPhase/BroadPhaseQuery.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/RegisterTypes.h>
+
+#include <algorithm>
+#include <cstdarg>
+#include <cstdio>
+
+namespace Solver
+{
+namespace
+{
+constexpr JPH::uint most_bodies = 16384;
+constexpr JPH::uint most_pairs = 16384;
+constexpr JPH::uint most_contacts = 10240;
+constexpr JPH::uint scratch_size = 16 * 1024 * 1024; // of a step; more is taken from the heap
+// How far round a body that went away others are taken to have lain on it.
+constexpr float neighbour_gap = 0.05f;
+
+void trace_solver(const char* format, ...)
+{
+    string1024 line;
+    va_list arguments;
+    va_start(arguments, format);
+    std::vsnprintf(line, sizeof(line), format, arguments);
+    va_end(arguments);
+    Msg("* [physics] %s", line);
+}
+
+#ifdef JPH_ENABLE_ASSERTS
+bool solver_assert(const char* expression, const char* message, const char* file, JPH::uint line)
+{
+    Msg("! [physics] %s:%u: %s %s", file, line, expression, message ? message : "");
+    return true;
+}
+#endif
+
+// The library's own state, for as long as there is a world.
+class Library
+{
+public:
+    Library()
+    {
+        if (s_worlds++)
+            return;
+        JPH::Allocate = [](size_t size) { return Memory.mem_alloc(size); };
+        JPH::Reallocate = [](void* block, size_t, size_t size) { return Memory.mem_realloc(block, size); };
+        JPH::Free = [](void* block) { Memory.mem_free(block); };
+        JPH::AlignedAllocate = [](size_t size, size_t alignment) { return Memory.mem_alloc(size, alignment); };
+        JPH::AlignedFree = [](void* block) { Memory.mem_free(block); };
+        JPH::Trace = trace_solver;
+        JPH_IF_ENABLE_ASSERTS(JPH::AssertFailed = solver_assert;)
+        JPH::Factory::sInstance = new JPH::Factory;
+        JPH::RegisterTypes();
+        LevelShape::register_type();
+    }
+    ~Library()
+    {
+        if (--s_worlds)
+            return;
+        JPH::UnregisterTypes();
+        delete JPH::Factory::sInstance;
+        JPH::Factory::sInstance = nullptr;
+    }
+
+private:
+    static inline u32 s_worlds = 0;
+};
+
+// Told by the jobs of a step too: a body another one woke begins to rest anew.
+class Waking final : public JPH::BodyActivationListener
+{
+public:
+    void OnBodyActivated(const JPH::BodyID&, JPH::uint64 record) override { reinterpret_cast<Record*>(record)->stirred = true; }
+    void OnBodyDeactivated(const JPH::BodyID&, JPH::uint64) override {}
+};
+
+JPH::PhysicsSettings solver_settings()
+{
+    JPH::PhysicsSettings settings;
+    settings.mPenetrationSlop = 0.005f;
+    // The contacts decide what bounces (SolverContacts.h) and the world what may rest: a body allowed to sleep has
+    // rested already, so it sleeps in the next step with whatever it touches.
+    settings.mMinVelocityForRestitution = 0.f;
+    settings.mTimeBeforeSleep = 1.0e-6f;
+    settings.mPointVelocitySleepThreshold = 1.0e12f;
+    return settings;
+}
+
+JPH::EMotionType motion_type(Motion motion)
+{
+    switch (motion)
+    {
+    case Motion::still: return JPH::EMotionType::Static;
+    case Motion::led: return JPH::EMotionType::Kinematic;
+    default: return JPH::EMotionType::Dynamic;
+    }
+}
+
+JPH::MassProperties mass_properties(const Mass& mass)
+{
+    const Fmatrix33& inertia = mass.inertia;
+    JPH::MassProperties properties;
+    properties.mMass = mass.amount;
+    properties.mInertia = JPH::Mat44(JPH::Vec4(to_jolt(inertia.i), 0.f), JPH::Vec4(to_jolt(inertia.j), 0.f),
+        JPH::Vec4(to_jolt(inertia.k), 0.f), JPH::Vec4(0.f, 0.f, 0.f, 1.f));
+    return properties;
+}
+
+bool one_material(std::span<const Part> parts)
+{
+    return std::ranges::all_of(parts, [&parts](const Part& part) { return part.material == parts.front().material; });
+}
+
+JPH::BodyID body_id(BodyId id) { return JPH::BodyID(u32(id)); }
+Fmatrix place_of(const JPH::Body& body) { return to_engine(body.GetPosition(), body.GetRotation()); }
+
+// What the air and the ground hold back of a body's motion, and its rest. The forces act in the next step.
+void slow_and_rest(JPH::Body& body, Record& record)
+{
+    const Air& air = record.air;
+    const JPH::Vec3 velocity = body.GetLinearVelocity() / air.linear_scale;
+    const JPH::Vec3 turning = body.GetAngularVelocity() / air.angular_scale;
+    body.SetLinearVelocity(velocity);
+    body.SetAngularVelocity(turning);
+
+    if (!record.stirred)
+    {
+        const bool rests = record.rest.update(place_of(body), to_engine(velocity), to_engine(turning));
+        if (rests != body.GetAllowSleeping())
+            body.SetAllowSleeping(rests);
+    }
+
+    // No force takes more than the whole velocity.
+    const float speed = velocity.Length();
+    const float most = 1.f / (body.GetMotionProperties()->GetInverseMass() * fixed_step);
+    body.AddTorque(-air.angular * turning);
+    body.AddForce(-std::min(air.linear * speed, most) * velocity);
+
+    Record::Ground& ground = record.ground;
+    if (ground.hold > 0.f)
+    {
+        const float hold = 10000.f * ground.hold * ground.hold;
+        JPH::Vec3 force = -std::min(hold * speed, most) * velocity;
+        if (!ground.passable)
+        {
+            const JPH::Vec3 normal = to_jolt(ground.normal);
+            force -= force.Dot(normal) * normal;
+        }
+        body.AddForce(force);
+        ground = {};
+    }
+}
+} // namespace
+
+struct World::Inside
+{
+    Library library;
+    Jobs jobs;
+    JPH::TempAllocatorImplWithMallocFallback scratch{scratch_size};
+    Trees trees;
+    LayerMeetsTree layer_meets_tree;
+    LayersMeet layers_meet;
+    Contacts contacts;
+    Waking waking;
+    xr_vector<xr_unique_ptr<Record>> records; // by the index of the body
+    JPH::PhysicsSystem system;
+
+    const CDB::MODEL& level;
+    JPH::BodyID level_body;
+    u32 terrain;
+    float gravity{};
+    u32 failed_steps{};
+
+    explicit Inside(const CDB::MODEL& level_model);
+
+    JPH::BodyInterface& bodies() { return system.GetBodyInterfaceNoLock(); }
+    JPH::Body& body(BodyId id) const
+    {
+        JPH::Body* const found = system.GetBodyLockInterfaceNoLock().TryGetBody(body_id(id));
+        R_ASSERT2(found, "a body the solver does not know");
+        return *found;
+    }
+
+    template <typename Visit>
+    void each_awake(Visit&& visit)
+    {
+        const u32 count = system.GetNumActiveBodies(JPH::EBodyType::RigidBody);
+        const JPH::BodyID* const awake = system.GetActiveBodiesUnsafe(JPH::EBodyType::RigidBody);
+        for (u32 i = 0; i < count; ++i)
+        {
+            JPH::Body& body = *system.GetBodyLockInterfaceNoLock().TryGetBody(awake[i]);
+            visit(body, *record_of(body));
+        }
+    }
+
+    void stir(JPH::Body& body);
+    void stir_in(JPH::AABox box);
+    void follow_terrain();
+    void begin_step();
+    void report(JPH::EPhysicsUpdateError error);
+};
+
+World::Inside::Inside(const CDB::MODEL& level_model) : level(level_model), terrain(level_model.terrain_serial())
+{
+    records.resize(most_bodies);
+    system.Init(most_bodies, 0, most_pairs, most_contacts, trees, layer_meets_tree, layers_meet);
+    system.SetPhysicsSettings(solver_settings());
+    system.SetContactListener(&contacts);
+    system.SetBodyActivationListener(&waking);
+
+    JPH::BodyCreationSettings settings(
+        new LevelShape(level), JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, level_layer);
+    // Every triangle has a material of its own, and a body slides over the edges between them.
+    settings.mUseManifoldReduction = false;
+    settings.mEnhancedInternalEdgeRemoval = true;
+    level_body = bodies().CreateAndAddBody(settings, JPH::EActivation::DontActivate);
+}
+
+// Whatever happens to a body from outside lets it move at least until it has rested anew.
+void World::Inside::stir(JPH::Body& body)
+{
+    if (body.IsStatic())
+        return;
+    record_of(body)->stirred = true;
+    bodies().ActivateBody(body.GetID());
+}
+
+void World::Inside::stir_in(JPH::AABox box)
+{
+    box.ExpandBy(JPH::Vec3::sReplicate(neighbour_gap));
+    JPH::AllHitCollisionCollector<JPH::CollideShapeBodyCollector> found;
+    system.GetBroadPhaseQuery().CollideAABox(box, found);
+    // The level is always among them, and is passed over like all that stands still.
+    for (const JPH::BodyID& id : found.mHits)
+        stir(*system.GetBodyLockInterfaceNoLock().TryGetBody(id));
+}
+
+// The contacts of a step are kept for bodies that hardly moved; over another ground they are asked for again.
+void World::Inside::follow_terrain()
+{
+    const u32 serial = level.terrain_serial();
+    if (serial == terrain)
+        return;
+    terrain = serial;
+    bodies().InvalidateContactCache(level_body);
+}
+
+void World::Inside::begin_step()
+{
+    each_awake([](JPH::Body& body, Record& record) {
+        if (body.IsKinematic())
+        {
+            if (!record.told)
+            {
+                body.SetLinearVelocity(JPH::Vec3::sZero());
+                body.SetAngularVelocity(JPH::Vec3::sZero());
+            }
+            body.SetAllowSleeping(!record.told);
+            record.told = false;
+        }
+        else if (record.stirred.exchange(false))
+        {
+            body.SetAllowSleeping(false);
+            record.rest.restart(place_of(body), to_engine(body.GetLinearVelocity()), to_engine(body.GetAngularVelocity()));
+        }
+    });
+    contacts.begin_step(Fvector().set(0.f, -gravity * fixed_step, 0.f));
+}
+
+void World::Inside::report(JPH::EPhysicsUpdateError error)
+{
+    if (error == JPH::EPhysicsUpdateError::None)
+        return;
+    ++failed_steps;
+    if (failed_steps <= 5 || failed_steps % 500 == 0)
+        Msg("! [physics] more contacts than a step can hold (%u): some were left out (case %u)", u32(error), failed_steps);
+}
+
+World::World(const CDB::MODEL& level) : m_inside(std::make_unique<Inside>(level)) { set_gravity(default_world_gravity); }
+World::~World() = default;
+
+BodyId World::add(const BodyDesc& desc)
+{
+    Inside& in = *m_inside;
+    auto record = xr_make_unique<Record>(desc);
+    const Fmatrix& place = desc.place;
+    JPH::BodyCreationSettings settings(shape_of(desc.parts, desc.mass.center), to_jolt(place.c),
+        turn_of(place.i, place.j, place.k), motion_type(desc.motion), layer_of(desc.classes, desc.group));
+    settings.mUserData = reinterpret_cast<JPH::uint64>(record.get());
+    settings.mAllowDynamicOrKinematic = true;
+    settings.mUseManifoldReduction = one_material(desc.parts);
+    settings.mApplyGyroscopicForce = true;
+    settings.mMotionQuality = JPH::EMotionQuality::LinearCast;
+    settings.mAllowSleeping = false;
+    settings.mLinearDamping = settings.mAngularDamping = 0.f;
+    settings.mMaxLinearVelocity = desc.air.linear_limit;
+    settings.mMaxAngularVelocity = desc.air.angular_limit;
+    settings.mGravityFactor = desc.falls ? 1.f : 0.f;
+    settings.mOverrideMassProperties = JPH::EOverrideMassProperties::MassAndInertiaProvided;
+    settings.mMassPropertiesOverride = mass_properties(desc.mass);
+
+    const JPH::Body* const body = in.bodies().CreateBody(settings);
+    if (!body)
+    {
+        Msg("! [physics] no room for another body: %u is the most", most_bodies);
+        return BodyId::none;
+    }
+    const JPH::BodyID id = body->GetID();
+    in.records[id.GetIndex()] = std::move(record);
+    in.bodies().AddBody(id, desc.motion == Motion::still ? JPH::EActivation::DontActivate : JPH::EActivation::Activate);
+    return BodyId(id.GetIndexAndSequenceNumber());
+}
+
+void World::remove(BodyId id)
+{
+    Inside& in = *m_inside;
+    const JPH::BodyID gone = body_id(id);
+    const JPH::AABox bounds = in.body(id).GetWorldSpaceBounds();
+    in.bodies().RemoveBody(gone);
+    in.bodies().DestroyBody(gone);
+    in.records[gone.GetIndex()].reset();
+    in.stir_in(bounds);
+}
+
+void World::step()
+{
+    Inside& in = *m_inside;
+    in.follow_terrain();
+    in.begin_step();
+    in.jobs.open();
+    const JPH::EPhysicsUpdateError error = in.system.Update(fixed_step, 1, &in.scratch, &in.jobs);
+    in.jobs.close();
+    in.report(error);
+    in.each_awake([](JPH::Body& body, Record& record) {
+        if (body.IsDynamic())
+            slow_and_rest(body, record);
+    });
+}
+
+void World::set_gravity(float gravity)
+{
+    m_inside->gravity = gravity;
+    m_inside->system.SetGravity(JPH::Vec3(0.f, -gravity, 0.f));
+}
+
+void World::level_changed(const Fbox& where)
+{
+    m_inside->bodies().InvalidateContactCache(m_inside->level_body);
+    m_inside->stir_in(JPH::AABox(to_jolt(where.vMin), to_jolt(where.vMax)));
+}
+
+Fmatrix World::place(BodyId id) const { return place_of(m_inside->body(id)); }
+
+void World::set_place(BodyId id, const Fmatrix& place)
+{
+    Inside& in = *m_inside;
+    JPH::Body& body = in.body(id);
+    const JPH::AABox left = body.GetWorldSpaceBounds();
+    in.bodies().SetPositionAndRotation(
+        body.GetID(), to_jolt(place.c), turn_of(place.i, place.j, place.k), JPH::EActivation::Activate);
+    in.stir(body);
+    in.stir_in(left);
+}
+
+void World::lead(BodyId id, const Fmatrix& place)
+{
+    JPH::Body& body = m_inside->body(id);
+    VERIFY(body.IsKinematic());
+    record_of(body)->told = true;
+    m_inside->bodies().MoveKinematic(body.GetID(), to_jolt(place.c), turn_of(place.i, place.j, place.k), fixed_step);
+}
+
+Fvector World::velocity(BodyId id) const { return to_engine(m_inside->body(id).GetLinearVelocity()); }
+Fvector World::turning(BodyId id) const { return to_engine(m_inside->body(id).GetAngularVelocity()); }
+
+void World::set_velocity(BodyId id, const Fvector& velocity, const Fvector& turning)
+{
+    JPH::Body& body = m_inside->body(id);
+    if (body.IsStatic())
+        return;
+    body.SetLinearVelocityClamped(to_jolt(velocity));
+    body.SetAngularVelocityClamped(to_jolt(turning));
+    m_inside->stir(body);
+}
+
+void World::push(BodyId id, const Fvector& impulse, const Fvector& at)
+{
+    JPH::Body& body = m_inside->body(id);
+    if (!body.IsDynamic())
+        return;
+    body.AddImpulse(to_jolt(impulse), to_jolt(at));
+    m_inside->stir(body);
+}
+
+void World::set_motion(BodyId id, Motion motion)
+{
+    Inside& in = *m_inside;
+    JPH::Body& body = in.body(id);
+    in.bodies().SetMotionType(body.GetID(), motion_type(motion), JPH::EActivation::Activate);
+    in.stir(body);
+}
+
+void World::set_classes(BodyId id, CLClassBits classes, CGID group)
+{
+    Inside& in = *m_inside;
+    JPH::Body& body = in.body(id);
+    in.bodies().SetObjectLayer(body.GetID(), layer_of(classes, group));
+    in.stir(body);
+    in.stir_in(body.GetWorldSpaceBounds());
+}
+
+void World::set_air(BodyId id, const Air& air)
+{
+    JPH::Body& body = m_inside->body(id);
+    record_of(body)->air = air;
+    JPH::MotionProperties& motion = *body.GetMotionPropertiesUnchecked();
+    motion.SetMaxLinearVelocity(air.linear_limit);
+    motion.SetMaxAngularVelocity(air.angular_limit);
+}
+
+bool World::awake(BodyId id) const { return m_inside->body(id).IsActive(); }
+u32 World::awake_count() const { return m_inside->system.GetNumActiveBodies(JPH::EBodyType::RigidBody); }
+} // namespace Solver

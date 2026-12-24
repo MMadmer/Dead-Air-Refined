@@ -298,10 +298,31 @@ alone. So a creature nobody poses asks for no ground, and a foot meets the groun
 every creature out before the collision is asked for: a pose never waits for the pose of another creature. A new
 creature brings bones and contacts, not a solver.
 
-**The solver of the physics is `xrPhysics`' own.** The build gives its headers to no other module, so none of its types,
+**The solver of the physics is `xrPhysics`' own.** The build gives the headers of the library to no other module, so none of its types,
 macros or functions can be named outside. The rest of the engine knows shells, elements and joints (`PhysicsShell.h`), the
 shapes they carry (`xrEngine/IPhysicsGeometry.h`), characters (`PHCharacter.h`), the world (`IPHWorld.h`) and contacts
 (`PhysicsContact.h`), all in the engine's vectors and numbers.
+
+**The solver of rigid bodies is Jolt Physics** (`Externals/jolt`), behind `Solver::World` (`src/xrPhysics/Solver`): bodies of
+boxes, balls and cylinders in the engine's own types, over the level. Its public headers are `SolverWorld.h` and
+`SolverBody.h`; what is said below stays in that folder. Shells, joints, characters and vehicles come over to it one kind
+after another; a kind that has not yet lives in the world of ODE (`CPHWorld`), and nothing lives in both.
+
+- **The level is one body** that holds no triangle: every question goes to the static collision of `xrCDB`, a voxel terrain
+  in it included, so nothing is built or kept twice. A triangle is solid on the side it is seen from. What bodies pass
+  through (water, bushes) is met by a body that touches it, to be slowed down, and by no ray and no body in full flight.
+  Whoever changes the ground tells the world (`level_changed`): what lay there wakes.
+- **What meets what** is the rule of the classes and groups of `CollideClasses.h`; a body's layer is its classes and its group.
+- **How two materials meet** (`SolverContacts.cpp`): the friction is the product of the two; they bounce when both may and one
+  of the points closes in faster than the greater of the two starts, by the lesser of the two bounces; the ice of the season
+  stands in for the water it covers. The solver's contacts are hard: `fPHSpring` and `fPHDamping` of a material, which let a
+  body stand less than a millimetre deep, have no say in it.
+- **The air and the ground** hold a body back by forces found after a step, which act in the next one: the scale, the
+  resistance and the limits of `Air`, the flotation of a ground that slows down.
+- **Rest** (`SolverRest.h`): a body rests by its own `disable` limits; a group of bodies that touch sleeps once all of them
+  rest, costs nothing then, and wakes by a touch, a push, a change of the ground or of what it lies on.
+- **The steps** run as jobs of the engine, all of them done when `step` returns. The same calls give the same bits on any
+  number of threads and under every compiler: `src/tests/solver_tests.cpp` holds it to that.
 
 A contact is judged by the callbacks of its two shapes. Each sees the contact from its own side: `own` is the shape the
 callback belongs to, `other` what it met, the normal points into `own`; the level's triangles are an `other` with a material
