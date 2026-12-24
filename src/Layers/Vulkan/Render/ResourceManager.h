@@ -12,6 +12,9 @@
 #include "xrCommon/xr_hash_map.h"
 #include "xrScriptEngine/script_engine.hpp"
 
+#include <unordered_map>
+#include <utility>
+
 struct DaSeasonLatch;
 namespace gvk::shader
 {
@@ -31,6 +34,66 @@ const DaSeasonLatch* texture_season();
 // then the common one (seasons\<folder>\<name>.dds). False when the category wears the base set or
 // there is no overlay; `fn` is scratch then.
 bool texture_season_overlay(pcstr name, const DaSeasonLatch* latch, string_path& fn);
+
+// The textures of what the main thread creates meanwhile come over the loaders (docs/dead-air/ASSETS.md): a model whose
+// textures are on their way is drawn from the frame they have come (da_texture_stream_there).
+class TexturesAhead
+{
+public:
+    TexturesAhead() { ++s_depth; }
+    ~TexturesAhead() { --s_depth; }
+    TexturesAhead(const TexturesAhead&) = delete;
+    TexturesAhead& operator=(const TexturesAhead&) = delete;
+    static bool on() { return s_depth != 0; }
+
+private:
+    static inline u32 s_depth{};
+};
+
+// What is made once per content, a table of any size: found by the hash of the content, which each one keeps.
+template <typename T>
+class ByContent
+{
+public:
+    template <typename Same>
+    T* find(u64 content, Same&& same) const
+    {
+        for (auto [it, end] = m_all.equal_range(content); it != end; ++it)
+            if (same(*it->second))
+                return it->second;
+        return nullptr;
+    }
+    T* add(u64 content, T* made)
+    {
+        made->dwFlags |= xr_resource_flagged::RF_REGISTERED;
+        made->content = content;
+        m_all.emplace(content, made);
+        return made;
+    }
+    bool remove(const T* gone)
+    {
+        for (auto [it, end] = m_all.equal_range(gone->content); it != end; ++it)
+        {
+            if (it->second != gone)
+                continue;
+            m_all.erase(it);
+            return true;
+        }
+        return false;
+    }
+    // All of them again, for `change` makes other contents of theirs; it answers the new hash.
+    template <typename Change>
+    void change_all(Change&& change)
+    {
+        const auto before = std::exchange(m_all, {});
+        for (const auto& [content, one] : before)
+            m_all.emplace(one->content = change(*one), one);
+    }
+    size_t size() const { return m_all.size(); }
+
+private:
+    std::unordered_multimap<u64, T*> m_all;
+};
 
 // defs
 class CResourceManager
@@ -78,18 +141,18 @@ private:
 
     xr_vector<SState*> v_states;
     xr_vector<SDeclaration*> v_declarations;
-    xr_vector<SGeometry*> v_geoms;
+    ByContent<SGeometry> v_geoms;
     xr_vector<R_constant_table*> v_constant_tables;
 
     xr_vector<CConstantBuffer*> v_constant_buffer[R__NUM_CONTEXTS];
     xr_vector<SInputSignature*> v_input_signature;
 
     // lists
-    xr_vector<STextureList*> lst_textures;
+    ByContent<STextureList> lst_textures;
     // main shader-array
-    xr_vector<SPass*> v_passes;
-    xr_vector<ShaderElement*> v_elements;
-    xr_vector<Shader*> v_shaders;
+    ByContent<SPass> v_passes;
+    ByContent<ShaderElement> v_elements;
+    ByContent<Shader> v_shaders;
     Lock v_shaders_lock;
 
     xr_vector<ref_texture> m_necessary;
@@ -170,10 +233,8 @@ public:
 
     SDeclaration* _CreateDecl(const VertexElement* dcl);
     void _DeleteDecl(const SDeclaration* dcl);
-    // The declaration of base plus one per-instance u32 GDREF in slot 1 (GPU-driven trees), and a
-    // geometry over it; cached like their plain counterparts.
+    // The declaration of base plus one per-instance u32 GDREF in slot 1 (GPU-driven trees), cached like the plain ones.
     SDeclaration* _CreateDeclGD(const SDeclaration* base);
-    SGeometry* CreateGeomGD(SDeclaration* dcl, VertexBufferHandle vb, IndexBufferHandle ib, u32 vb_stride);
 
     STextureList* _CreateTextureList(STextureList& L);
     void _DeleteTextureList(const STextureList* L);
@@ -181,6 +242,7 @@ public:
     ShaderElement* _CreateElement(ShaderElement&& L);
     void _DeleteElement(const ShaderElement* L);
 
+    Shader* _CreateShader(Shader&& S);
     Shader* _cpp_Create(LPCSTR s_shader, LPCSTR s_textures = nullptr);
     Shader* _cpp_Create(
         IBlender* B, LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr);
@@ -214,10 +276,13 @@ public:
         v_constant_setup.emplace_back(shared_str(name), s);
     }
 
+    SGeometry* CreateGeom(SDeclaration* dcl, VertexBufferHandle vb, IndexBufferHandle ib, u32 vb_stride);
     SGeometry* CreateGeom(const VertexElement* decl, VertexBufferHandle vb, IndexBufferHandle ib);
     SGeometry* CreateGeom(u32 FVF, VertexBufferHandle vb, IndexBufferHandle ib);
 
     void DeleteGeom(const SGeometry* VS);
+    // The dynamic buffers were made again.
+    void RemarkGeoms();
     void DeferredLoad(BOOL E) { bDeferredLoad = E; }
     void BeginDeferredUpload();
     void DeferredUpload();
@@ -238,7 +303,6 @@ public:
         for (const auto& [name, texture] : m_textures)
             f(texture);
     }
-    static void ShutdownTextureUploadPool();
     void StoreNecessaryTextures();
     void DestroyNecessaryTextures();
     void Dump(bool bBrief);

@@ -32,6 +32,7 @@ void SetCurrentThreadPriorityLevel(priority_level prio);
 void SetCurrentProcessPriorityClass(priority_class cls);
 
 void SetCurrentThreadName(cpcstr name);
+xr_string GetCurrentThreadName();
 
 template <typename Function, typename... Args>
 [[nodiscard]] std::thread RunThread(cpcstr name, Function&& function, Args&&... args)

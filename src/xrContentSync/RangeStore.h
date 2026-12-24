@@ -10,10 +10,13 @@
 // the asset they are, a line per run, written after the bytes. Nothing here vouches for them -
 // whoever reads a record checks its hash, and gives back what was wrong with Forget.
 
-#include "HttpClient.h"
 
+#include "xrNet/Client.h"
+
+#include <atomic>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <vector>
@@ -32,17 +35,17 @@ class RangeStore
 {
 public:
     // `key` names the asset for good: a file of another content has another key.
-    RangeStore(std::filesystem::path folder, std::string key, std::wstring url, std::uint64_t size);
+    RangeStore(std::filesystem::path folder, std::string key, std::string url, std::uint64_t size);
 
-    const std::wstring& Url() const { return m_url; }
+    const std::string& Url() const { return m_url; }
     std::uint64_t Size() const { return m_size; }
 
     // Bytes of the range that are not here yet.
     std::uint64_t Missing(ByteRange range) const;
 
     // Fetches what is not here of the range. `progress` counts the bytes as they arrive.
-    HttpClient::Outcome Fetch(HttpClient::Session& session, ByteRange range, std::atomic<std::uint64_t>* progress,
-        const std::atomic_bool& cancel, std::string& error);
+    Net::Outcome Fetch(Net::Client& client, ByteRange range, std::atomic<std::uint64_t>* progress,
+        const std::stop_token& cancel, std::string& error);
 
     // Hands a range that is here to `sink`, in order.
     bool Read(ByteRange range, const std::function<bool(const std::uint8_t* data, std::size_t size)>& sink) const;
@@ -67,7 +70,7 @@ private:
 
     std::filesystem::path m_folder;
     std::string m_key;
-    std::wstring m_url;
+    std::string m_url;
     std::uint64_t m_size{};
 
     mutable std::mutex m_mutex;

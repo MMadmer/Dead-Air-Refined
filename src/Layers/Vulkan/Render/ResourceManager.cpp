@@ -5,8 +5,6 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#include "xrCore/Threading/ParallelFor.hpp"
-
 #include "ResourceManager.h"
 #include "tss.h"
 #include "Blender.h"
@@ -18,8 +16,6 @@
 
 #include "xrEngine/da_season.h"
 
-#include <chrono>
-#include <condition_variable>
 #include <optional>
 #include "da_texture_stream.h"
 
@@ -71,141 +67,6 @@ void clear()
 
 namespace
 {
-class TextureUploadPool final
-{
-public:
-    TextureUploadPool()
-    {
-        workers.reserve(maximumWorkers);
-        for (size_t workerIndex = 0; workerIndex < maximumWorkers; ++workerIndex)
-            workers.emplace_back(&TextureUploadPool::WorkerMain, this, workerIndex);
-    }
-
-    ~TextureUploadPool()
-    {
-        {
-            std::lock_guard lock(mutex);
-            stopping = true;
-        }
-        workAvailable.notify_all();
-
-        for (auto& worker : workers)
-            worker.join();
-    }
-
-    void Start(xr_vector<CTexture*>&& batch, size_t requestedWorkers, pcstr label)
-    {
-        std::unique_lock lock(mutex);
-        VERIFY(!workersRemaining);
-
-        textures = std::move(batch);
-        workerLimit = std::min(requestedWorkers, maximumWorkers);
-        workersRemaining = workerLimit;
-        nextTexture.store(0, std::memory_order_relaxed);
-        da_texload_batch_begin(label, textures.size(), workerLimit);
-        ++generation;
-        workAvailable.notify_all();
-    }
-
-    // The joining thread reports the batch ([texload] line) with how long it was blocked.
-    void Wait()
-    {
-        float waitedMs = 0.f;
-        {
-            std::unique_lock lock(mutex);
-            if (workersRemaining)
-            {
-                const auto started = std::chrono::steady_clock::now();
-                completed.wait(lock, [this] { return !workersRemaining; });
-                textures.clear();
-                waitedMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - started).count();
-            }
-        }
-        da_texload_batch_joined(waitedMs);
-    }
-
-    bool IsRunning()
-    {
-        std::lock_guard lock(mutex);
-        return workersRemaining != 0;
-    }
-
-    void Run(xr_vector<CTexture*>&& batch, size_t requestedWorkers, pcstr label)
-    {
-        Start(std::move(batch), requestedWorkers, label);
-        Wait();
-    }
-
-private:
-    void WorkerMain(size_t workerIndex)
-    {
-        da_texload_batch_worker();
-        size_t observedGeneration{};
-        for (;;)
-        {
-            std::unique_lock lock(mutex);
-            workAvailable.wait(lock, [this, observedGeneration]
-            {
-                return stopping || generation != observedGeneration;
-            });
-
-            if (stopping)
-                return;
-
-            observedGeneration = generation;
-            if (workerIndex >= workerLimit)
-                continue;
-
-            const auto* batch = &textures;
-            lock.unlock();
-
-            for (size_t index = nextTexture.fetch_add(1, std::memory_order_relaxed);
-                 index < batch->size();
-                 index = nextTexture.fetch_add(1, std::memory_order_relaxed))
-            {
-                (*batch)[index]->Load();
-            }
-
-            lock.lock();
-            if (!--workersRemaining)
-            {
-                da_texload_batch_end();
-                completed.notify_one();
-            }
-        }
-    }
-
-private:
-    static constexpr size_t maximumWorkers = 4;
-
-    xr_vector<std::thread> workers;
-    std::mutex mutex;
-    std::condition_variable workAvailable;
-    std::condition_variable completed;
-    xr_vector<CTexture*> textures;
-    std::atomic_size_t nextTexture{};
-    size_t workerLimit{};
-    size_t workersRemaining{};
-    size_t generation{};
-    bool stopping{};
-};
-
-TextureUploadPool*& texture_upload_pool()
-{
-    static TextureUploadPool* pool{};
-    return pool;
-}
-
-size_t texture_upload_worker_count(size_t textureCount)
-{
-    constexpr size_t taskMemoryBudget = 128 * 1024 * 1024;
-    constexpr size_t maximumLoaderBudget = 512 * 1024 * 1024;
-    const auto memory = Memory.statistics();
-    const size_t availableBudget = std::min(memory.largestFreeBlock / 8, maximumLoaderBudget);
-    const size_t budgetedWorkers = std::clamp(availableBudget / taskMemoryBudget, size_t{2}, size_t{4});
-    return std::min(budgetedWorkers, textureCount);
-}
-
 xr_vector<CTexture*> collect_unloaded_textures(const CResourceManager::map_Texture& resources)
 {
     xr_vector<CTexture*> textures;
@@ -221,8 +82,8 @@ xr_vector<CTexture*> collect_unloaded_textures(const CResourceManager::map_Textu
 }
 
 // The season folders the resolver serves; null until the first sync, when only base textures resolve.
-// Moved by SyncTextureSeason with the upload pool idle; read by every texture load, the upload workers'
-// included.
+// Moved by SyncTextureSeason, after which every load begun before it is asked for again; read by every texture load, the
+// loaders' included.
 std::atomic<const DaSeasonLatch*> textureSeason{};
 
 // The current level's folder name, "" before one is set: the last component of the $level$ alias.
@@ -363,24 +224,35 @@ ShaderElement* CResourceManager::_CreateElement(ShaderElement&& S)
     if (S.passes.empty())
         return nullptr;
 
-    // Search equal in shaders array
-    for (ShaderElement* elem : v_elements)
-        if (S.equal(*elem))
-            return elem;
-
-    // Create _new_ entry
-    ShaderElement* N = v_elements.emplace_back(xr_new<ShaderElement>(std::move(S)));
-    N->dwFlags |= xr_resource_flagged::RF_REGISTERED;
-    return N;
+    u64 parts[SHADER_PASSES_MAX + 1] = {};
+    for (u32 i = 0; i < S.passes.size(); ++i)
+        parts[i] = u64(S.passes[i]._get());
+    const u64 content = xr_hash_bytes(parts, sizeof(parts));
+    if (ShaderElement* elem = v_elements.find(content, [&](ShaderElement& other) { return S.equal(other); }))
+        return elem;
+    return v_elements.add(content, xr_new<ShaderElement>(std::move(S)));
 }
 
 void CResourceManager::_DeleteElement(const ShaderElement* S)
 {
     if (0 == (S->dwFlags & xr_resource_flagged::RF_REGISTERED))
         return;
-    if (reclaim(v_elements, S))
+    if (v_elements.remove(S))
         return;
     Msg("! ERROR: Failed to find compiled 'shader-element'");
+}
+
+Shader* CResourceManager::_CreateShader(Shader&& S)
+{
+    // The elements are made once per content themselves; the sixth tells no shaders apart (Shader::equal).
+    u64 parts[5];
+    for (u32 i = 0; i < std::size(parts); ++i)
+        parts[i] = u64(S.E[i]._get());
+    const u64 content = xr_hash_bytes(parts, sizeof(parts));
+    ScopeLock scope(&v_shaders_lock);
+    if (Shader* shader = v_shaders.find(content, [&](Shader& other) { return S.equal(&other); }))
+        return shader;
+    return v_shaders.add(content, xr_new<Shader>(std::move(S)));
 }
 
 Shader* CResourceManager::_cpp_Create(
@@ -454,15 +326,7 @@ Shader* CResourceManager::_cpp_Create(
         S.E[5] = _CreateElement(std::move(E));
     }
 
-    // Search equal in shaders array
-    for (u32 it = 0; it < v_shaders.size(); it++)
-        if (S.equal(v_shaders[it]))
-            return v_shaders[it];
-
-    // Create _new_ entry
-    Shader* N = v_shaders.emplace_back(xr_new<Shader>(std::move(S)));
-    N->dwFlags |= xr_resource_flagged::RF_REGISTERED;
-    return N;
+    return _CreateShader(std::move(S));
 }
 
 Shader* CResourceManager::_cpp_Create(LPCSTR s_shader, LPCSTR s_textures)
@@ -566,7 +430,7 @@ void CResourceManager::Delete(const Shader* S)
 {
     if (0 == (S->dwFlags & xr_resource_flagged::RF_REGISTERED))
         return;
-    if (reclaim(v_shaders, S))
+    if (v_shaders.remove(S))
         return;
     Msg("! ERROR: Failed to find complete shader");
 }
@@ -576,19 +440,9 @@ void CResourceManager::BeginDeferredUpload()
     if (!Device.b_is_Ready)
         return;
 
-    auto*& uploadPool = texture_upload_pool();
-    if (!uploadPool)
-        uploadPool = xr_new<TextureUploadPool>();
-    if (uploadPool->IsRunning())
-        return;
-
-    auto textures = collect_unloaded_textures(m_textures);
-    if (textures.empty())
-        return;
-
-    const size_t workerCount = texture_upload_worker_count(textures.size());
-    Msg("* Early texture upload: %zu textures, %zu workers", textures.size(), workerCount);
-    uploadPool->Start(std::move(textures), workerCount, "early");
+    const auto textures = collect_unloaded_textures(m_textures);
+    if (!textures.empty())
+        da_texture_stream_batch(textures, "early");
 }
 
 void CResourceManager::DeferredUpload()
@@ -597,30 +451,18 @@ void CResourceManager::DeferredUpload()
         return;
 
     const u64 uploadStart = da_texload_ticks();
-    auto*& uploadPool = texture_upload_pool();
-    if (!uploadPool)
-        uploadPool = xr_new<TextureUploadPool>();
-    uploadPool->Wait();
+    da_texture_stream_join();
 
-    auto textures = collect_unloaded_textures(m_textures);
+    const auto textures = collect_unloaded_textures(m_textures);
     if (!textures.empty())
     {
-        const size_t workerCount = texture_upload_worker_count(textures.size());
-        Msg("* Final texture upload: %zu textures, %zu workers", textures.size(), workerCount);
-        uploadPool->Run(std::move(textures), workerCount, "final");
+        da_texture_stream_batch(textures, "final");
+        da_texture_stream_join();
     }
-    // The level's batches are resident; later loads are synchronous (the rest of the load, then play).
+    // The level's batches are resident; what the rest of the load brings comes over the loaders, and play loads at once
+    // only what nobody announced.
     if (g_pWorld)
         da_texload_game_begin(da_texload_ms_since(uploadStart));
-}
-
-void CResourceManager::ShutdownTextureUploadPool()
-{
-    da_texload_game_end();
-    auto*& uploadPool = texture_upload_pool();
-    if (uploadPool)
-        uploadPool->Wait();
-    xr_delete(uploadPool);
 }
 
 void CResourceManager::LogTextureUse() const
@@ -682,9 +524,6 @@ void CResourceManager::DeferredUnload()
     if (!Device.b_is_Ready)
         return;
 
-    auto*& uploadPool = texture_upload_pool();
-    if (uploadPool)
-        uploadPool->Wait();
     for (auto& texture : m_textures)
         texture.second->Unload();
 }
@@ -705,9 +544,6 @@ void CResourceManager::BeginLevelTextureTracking()
 void CResourceManager::UnloadLevelTextures()
 {
     da_texload_game_end();
-    auto*& uploadPool = texture_upload_pool();
-    if (uploadPool)
-        uploadPool->Wait();
 
     u32 unloaded_count = 0;
     u64 unloaded_memory = 0;
@@ -726,7 +562,12 @@ void CResourceManager::UnloadLevelTextures()
 
         texture_residency::exclude(resource);
         if (!resource->flags.bLoaded)
+        {
+            // One on its way is not waited for.
+            if (resource->m_filePending.load(std::memory_order_relaxed))
+                resource->Unload();
             continue;
+        }
 
         unloaded_memory += resource->flags.MemoryUsage;
         resource->Unload();
@@ -748,11 +589,6 @@ void CResourceManager::SyncTextureSeason()
     CTimer timer;
     timer.Start();
 
-    auto*& uploadPool = texture_upload_pool();
-    // Its batch resolves against the old season and completes before the switch.
-    if (uploadPool)
-        uploadPool->Wait();
-
     // A texture that is loaded or on its way changes file when its category moved to another folder and either folder
     // has an overlay of it; the categories that kept their folder are not even looked up. $user$ and the other
     // engine-made names have no file: their owners set their surfaces.
@@ -772,45 +608,35 @@ void CResourceManager::SyncTextureSeason()
     // Every load from here on resolves against the new season, the later ones of cold wrappers included.
     textureSeason.store(target, std::memory_order_release);
 
-    // A picture's new file is loaded on the stream's workers and takes the old one's place between frames: the old
-    // season is drawn until then, and the change costs the frame nothing. The old file goes as the new one comes.
+    // A picture's new file comes over the loaders and takes the old one's place between frames: the old season is drawn
+    // until then, and the change costs the frame nothing. The old file goes as the new one comes. What the passes ask for
+    // meanwhile comes first.
     for (CTexture* texture : streamed)
-        da_texture_stream_file(texture);
+        da_texture_stream_file(texture, Assets::Priority::Visible);
 
-    // In chunks, each keeping the views it drops alive until its new ones exist: a new view never takes the
-    // address of the one it replaces, which is how the ray tracing tables tell a reloaded texture. They move
-    // to the new views before the old ones go (da_rt_textures_replaced): a released view still named by a
-    // bindless slot would read null for a frame. The chunk also bounds the memory both copies take at once.
-    constexpr size_t chunkSize = 128;
-    if (!textures.empty() && !uploadPool)
-        uploadPool = xr_new<TextureUploadPool>();
-    xr_vector<gvk::ShaderResourceView*> held;
-    held.reserve(chunkSize);
-    for (size_t first = 0; first < textures.size(); first += chunkSize)
+    // What is no picture - a sequence, a video - is opened here. The views it drops stay alive until the new ones exist: a new
+    // view never takes the address of the one it replaces, which is how the ray tracing tables tell a reloaded texture. They
+    // move to the new views before the old ones go (da_rt_textures_replaced): a released view still named by a bindless
+    // slot would read null for a frame.
+    if (!textures.empty())
     {
-        xr_vector<CTexture*> chunk;
-        chunk.reserve(chunkSize);
-        for (size_t index = first; index < textures.size() && index < first + chunkSize; ++index)
+        xr_vector<gvk::ShaderResourceView*> held;
+        for (CTexture* texture : textures)
         {
-            CTexture* texture = textures[index];
             if (gvk::ShaderResourceView* view = texture->get_SRView())
             {
                 view->AddRef();
                 held.push_back(view);
             }
             texture->Unload();
-            chunk.push_back(texture);
+            texture->Load();
         }
-        const size_t workerCount = texture_upload_worker_count(chunk.size());
-        uploadPool->Run(std::move(chunk), workerCount, "season");
         da_rt_textures_replaced();
         for (gvk::ShaderResourceView* view : held)
             view->Release();
-        held.clear();
-    }
-    // TAA and the upscalers would blend the old season into the first frames of the new one.
-    if (!textures.empty())
+        // TAA and the upscalers would blend the old season into the first frames of the new one.
         da_history_request_reset("texture season");
+    }
 
     // The first sync of a session only names the folders; a reload is worth a line either way.
     if (current || !textures.empty() || !streamed.empty())

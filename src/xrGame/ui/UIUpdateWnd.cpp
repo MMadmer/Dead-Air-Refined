@@ -7,6 +7,7 @@
 #include "UIHelper.h"
 #include "UIXmlInit.h"
 #include "xrCore/ProductVersion.h"
+#include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_input.h"
 #include "xrUICore/Buttons/UI3tButton.h"
 #include "xrUICore/ProgressBar/UIProgressBar.h"
@@ -125,8 +126,8 @@ void CUIUpdateWnd::OnAction(CUIWindow*, void*)
     const UpdateService::State state = UpdateService::GetSnapshot().state;
     if (state == UpdateService::State::Available || state == UpdateService::State::DownloadFailed)
         UpdateService::StartDownload();
-    else if (state == UpdateService::State::Ready || state == UpdateService::State::ApplyFailed)
-        UpdateService::RestartAndApply();
+    else if ((state == UpdateService::State::Ready || state == UpdateService::State::ApplyFailed) && UpdateService::RestartAndApply())
+        Console->Execute("quit");
 }
 
 void CUIUpdateWnd::OnCancel(CUIWindow*, void*)

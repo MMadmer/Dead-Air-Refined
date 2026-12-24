@@ -4,6 +4,7 @@
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "xrCore/FMesh.hpp"
 #include "Common/LevelStructure.hpp"
+#include "xrAssets/Lane.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_level_edits.h"
@@ -69,6 +70,7 @@ void CRender::level_Load(IReader* fs)
     // on) and snaps its day; the change applies before the level's textures.
     da_season_relatch();
     Resources->SyncTextureSeason();
+    Models->OnLevelLoad();
     Resources->BeginLevelTextureTracking();
 
     // Begin
@@ -402,11 +404,7 @@ void CRender::level_Unload()
     //*** Shaders
     Shaders.clear();
     b_loaded = FALSE;
-    if (ps_r__clear_models_on_unload)
-    {
-        Models->DeleteQueue();
-        Models->ClearPool(true);
-    }
+    Models->OnLevelUnload();
 
     // The level's textures always go with it, wherever the renderer can drop them.
     for (auto& context : contexts_pool)
@@ -947,7 +945,7 @@ constexpr float piece_margin = 50.f;
 constexpr float piece_leave_factor = 1.25f;
 constexpr u32 piece_keep_ms = 5000;
 constexpr u32 piece_check_frames = 8;
-// The pieces a task has read are made together: when nothing more is to be read, when so many wait, or after so many
+// The pieces the loaders have read are made together: when nothing more is to be read, when so many wait, or after so many
 // frames. Every change of the tree makes the trees' registry, the ray tracing scene and the lamps' caches again, so a
 // queue of pieces - the far plane moved, the camera jumped - is a few such changes and not one a frame.
 constexpr size_t piece_batch = 8;
@@ -1017,7 +1015,7 @@ struct CRender::LevelPieces
         u16 sector;
     };
 
-    // What a task reads and makes off the main thread; the safe point takes it over.
+    // What a loader reads and makes; the safe point takes it over.
     struct Load
     {
         xr_vector<u8> file; // `piece`: its visuals are read from it at the safe point
@@ -1042,15 +1040,14 @@ struct CRender::LevelPieces
         bool attached{};
         u32 attached_at{};
         u32 buffers{};
-        std::atomic<bool> reading{};
-        Load* load{};
+        Assets::Ticket asked; // of the loaders
+        Load* load{}; // read, to be made
         PieceTables tables;
         xr_vector<overlay_visual> links; // a root and the sector root it hangs on
         xr_vector<xr_string> textures; // the renamed ones
     };
 
     xr_vector<Piece*> pieces;
-    Piece* reading{}; // the one piece a task reads, at most
     xr_vector<u32> ready; // read, waiting to be made with the others
     u32 ready_frame{}; // when the first of them was read
     u32 next_check{};
@@ -1414,15 +1411,14 @@ bool piece_check_visual(IReader& chunk, u32 index, u32 shaders, const PieceGeom&
     return true;
 }
 
-// The task's part: the files, every check, the device buffers. Runs on a worker, or on the main thread when the
-// piece loads with the level.
-void piece_read(const PieceState& piece, PieceLoad& out)
+// The loader's part: the files, every check, the device buffers.
+void piece_read(const xr_string& folder, PieceLoad& out)
 {
     CTimer timer;
     timer.Start();
     const auto path = [&](pcstr file) {
         string_path p;
-        strconcat(p, piece.folder.c_str(), file);
+        strconcat(p, folder.c_str(), file);
         return xr_string(p);
     };
 
@@ -1501,7 +1497,7 @@ void piece_read(const PieceState& piece, PieceLoad& out)
             if (!first)
                 renamed += ',';
             string_path file_name;
-            strconcat(file_name, piece.folder.c_str(), texture.c_str(), ".dds");
+            strconcat(file_name, folder.c_str(), texture.c_str(), ".dds");
             for (char* p = file_name; *p; ++p)
                 if (*p == '/')
                     *p = _DELIMITER;
@@ -1572,6 +1568,42 @@ void piece_read(const PieceState& piece, PieceLoad& out)
     if (has_fast)
         piece_create_buffers(fast, true, out.tables);
     out.task_ms = timer.GetElapsed_sec() * 1000.f;
+}
+
+class PieceWork final : public Assets::Work
+{
+public:
+    PieceWork(CRender::LevelPieces& pieces, u32 index)
+        : m_pieces(pieces), m_index(index), m_folder(pieces.pieces[index]->folder), m_load(xr_new<PieceLoad>())
+    {
+    }
+    ~PieceWork() override { piece_free_load(m_load); }
+    void load() override { piece_read(m_folder, *m_load); }
+    bool finish() override
+    {
+        m_pieces.pieces[m_index]->load = std::exchange(m_load, nullptr);
+        if (m_pieces.ready.empty())
+            m_pieces.ready_frame = Device.dwFrame;
+        m_pieces.ready.push_back(m_index);
+        return true;
+    }
+
+private:
+    CRender::LevelPieces& m_pieces;
+    const u32 m_index;
+    const xr_string m_folder;
+    PieceLoad* m_load;
+};
+
+void piece_ask(CRender::LevelPieces& pieces, u32 index, Assets::Priority priority, float distance = 0.f)
+{
+    pieces.pieces[index]->asked = Assets::lane().add(std::make_unique<PieceWork>(pieces, index),
+        {.priority = priority, .need = -distance, .owner = &pieces});
+}
+
+bool piece_absent(const PieceState& piece)
+{
+    return !piece.attached && !piece.failed && !piece.load && !Assets::lane().pending(piece.asked);
 }
 } // namespace
 
@@ -1701,14 +1733,13 @@ void CRender::LoadPieces()
 
     // What is not streamed loads with the level; the rest at the first frame, where the camera stands.
     for (u32 i = 0; i < m_pieces->pieces.size(); ++i)
-    {
-        LevelPieces::Piece& piece = *m_pieces->pieces[i];
-        if (piece.stream && ps_r__pieces_stream)
-            continue;
-        piece.load = xr_new<LevelPieces::Load>();
-        piece_read(piece, *piece.load);
+        if (!m_pieces->pieces[i]->stream || !ps_r__pieces_stream)
+            piece_ask(*m_pieces, i, Assets::Priority::Blocking);
+    Assets::lane().finish_all_of(m_pieces);
+    xr_vector<u32> read = std::exchange(m_pieces->ready, {});
+    std::sort(read.begin(), read.end());
+    for (const u32 i : read)
         AttachPiece(*m_pieces, i);
-    }
 }
 
 // The safe point's part: the shaders, the textures, the visuals and the links into the sector roots. The caller
@@ -1744,6 +1775,7 @@ bool CRender::AttachPiece(LevelPieces& pieces, u32 index)
         m_piece_textures_count.store(u32(m_piece_textures.size()), std::memory_order_release);
     }
 
+    const TexturesAhead ahead;
     tables.shaders.resize(load->shaders.size());
     for (size_t i = 0; i < load->shaders.size(); ++i)
     {
@@ -1754,7 +1786,7 @@ bool CRender::AttachPiece(LevelPieces& pieces, u32 index)
         tables.shaders[i] = Resources->Create(entry.substr(0, slash).c_str(), entry.substr(slash + 1).c_str());
     }
 
-    // While the visuals load, every id they name is the piece's (checked by the task).
+    // While the visuals load, every id they name is the piece's (checked as it was read).
     {
         IReader file(load->file.data(), load->file.size());
         IReader* visuals = file.open_chunk(fsL_VISUALS);
@@ -1886,17 +1918,6 @@ void CRender::PiecesFrame()
     };
 
     xr_vector<u32> leaving, arriving;
-    // A finished task: its piece waits for the others being read.
-    if (P.reading && !P.reading->reading.load(std::memory_order_acquire))
-    {
-        const auto it = std::find(P.pieces.begin(), P.pieces.end(), P.reading);
-        const u32 index = u32(it - P.pieces.begin());
-        P.reading = nullptr;
-        if (P.ready.empty())
-            P.ready_frame = Device.dwFrame;
-        P.ready.push_back(index);
-    }
-
     const bool first = P.first_frame;
     if (first || Device.dwFrame >= P.next_check)
     {
@@ -1905,40 +1926,28 @@ void CRender::PiecesFrame()
         for (u32 i = 0; i < P.pieces.size(); ++i)
         {
             LevelPieces::Piece& piece = *P.pieces[i];
-            if (piece.attached && !wanted(piece))
-                leaving.push_back(i);
+            if (!wanted(piece))
+            {
+                if (piece.attached)
+                    leaving.push_back(i);
+                Assets::lane().drop(piece.asked);
+            }
+            else if (piece_absent(piece))
+            {
+                piece_ask(P, i, first ? Assets::Priority::Blocking : Assets::Priority::Announced,
+                    camera.distance_to(piece.center) - piece.radius);
+            }
         }
         // The first frame of the level takes every piece it can see at once: the level starts whole.
         if (first)
-        {
-            if (P.reading)
-            {
-                while (P.reading->reading.load(std::memory_order_acquire))
-                    std::this_thread::yield();
-                arriving.push_back(u32(std::find(P.pieces.begin(), P.pieces.end(), P.reading) - P.pieces.begin()));
-                P.reading = nullptr;
-            }
-            for (u32 i = 0; i < P.pieces.size(); ++i)
-            {
-                LevelPieces::Piece& piece = *P.pieces[i];
-                if (piece.attached || piece.failed || piece.load || !wanted(piece))
-                    continue;
-                piece.load = xr_new<LevelPieces::Load>();
-                piece_read(piece, *piece.load);
-                arriving.push_back(i);
-            }
-        }
+            Assets::lane().finish_all_of(&P);
     }
 
     // What was read is made together (piece_batch): now, when no other piece is waiting to be read.
     if (!P.ready.empty())
     {
-        bool more = !!P.reading;
-        for (size_t i = 0; !more && i < P.pieces.size(); ++i)
-        {
-            const LevelPieces::Piece& piece = *P.pieces[i];
-            more = !piece.attached && !piece.failed && !piece.load && wanted(piece);
-        }
+        const bool more = std::any_of(P.pieces.begin(), P.pieces.end(),
+            [](const LevelPieces::Piece* piece) { return Assets::lane().pending(piece->asked); });
         if (first || !more || P.ready.size() >= piece_batch || Device.dwFrame >= P.ready_frame + piece_batch_frames)
         {
             for (const u32 i : P.ready)
@@ -1966,34 +1975,6 @@ void CRender::PiecesFrame()
             AttachPiece(P, i);
         NotifyPieces(false, seen);
     }
-
-    // The next task: the nearest piece wanted and not there.
-    if (!P.reading)
-    {
-        LevelPieces::Piece* next = nullptr;
-        float best = flt_max;
-        for (LevelPieces::Piece* piece : P.pieces)
-        {
-            if (piece->attached || piece->failed || piece->load || !wanted(*piece))
-                continue;
-            const float distance = camera.distance_to(piece->center);
-            if (distance < best)
-            {
-                best = distance;
-                next = piece;
-            }
-        }
-        if (next)
-        {
-            next->load = xr_new<LevelPieces::Load>();
-            next->reading.store(true, std::memory_order_release);
-            P.reading = next;
-            TaskScheduler->AddTask([next] {
-                piece_read(*next, *next->load);
-                next->reading.store(false, std::memory_order_release);
-            });
-        }
-    }
 }
 
 void CRender::UnloadPieces()
@@ -2001,13 +1982,7 @@ void CRender::UnloadPieces()
     if (!m_pieces)
         return;
     LevelPieces& P = *m_pieces;
-    // A task still reading owns its piece's load until it ends.
-    if (P.reading)
-    {
-        while (P.reading->reading.load(std::memory_order_acquire))
-            std::this_thread::yield();
-        P.reading = nullptr;
-    }
+    Assets::lane().drop_of(&P);
     for (u32 i = 0; i < P.pieces.size(); ++i)
     {
         LevelPieces::Piece* piece = P.pieces[i];

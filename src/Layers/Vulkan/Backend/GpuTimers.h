@@ -204,6 +204,7 @@ private:
         u8 issued[Count]{};
         gvk::Query* stats[StatSlots]{};
         u8 stats_state[StatSlots]{}; // 0 none, 1 begun, 2 ended
+        u32 frame{};
         bool pending{};
         bool detail{}; // the slots from FirstDetail on were written
     };
@@ -220,6 +221,8 @@ private:
 
     // Resolve the oldest frame if its results are ready; returns without waiting otherwise.
     void Resolve(FrameQueries& f);
+    // The passes of a resolved frame, for the profiler's line of time.
+    void TellHistory(u32 frame, double to_ms) const;
     // The anatomy of a resolved frame that logged: every slot inside its parent, every parent's time no child covers.
     void ResolveAnatomy(double to_ms);
     // The lines after "[gpu]": [gpu.scene], [gpu.sun], [gpu.combine], [gpu.rt], [gpu.rest].
@@ -243,6 +246,7 @@ private:
     bool m_enabled{};
     bool m_in_frame{};
     bool m_detail{}; // this frame writes the slots from FirstDetail on
+    bool m_zones[Count]{}; // the slots whose zones the profiler's recording has open
     bool m_frame_closed{}; // the Frame slot ended, the After slot runs until FramePresent
 };
 

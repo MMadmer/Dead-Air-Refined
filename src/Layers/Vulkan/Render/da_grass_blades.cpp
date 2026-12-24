@@ -2996,6 +2996,7 @@ void da_grass_frame_ensure_latch()
     // Calculate has joined the occlusion raster by now: the groups are built beside the views' walks.
     if (g.active && !g_expand_task)
         g_expand_task = &TaskScheduler->AddTask([dm] {
+            const Prof::Zone zone("grass: groups");
             dm->WaitForCalc();
             expand_tiles();
         });

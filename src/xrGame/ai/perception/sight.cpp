@@ -235,16 +235,15 @@ void Sight::look(Asked& asked) const
     for (ISpatial* thing : met)
         if (IGameObject* object = thing->dcast_GameObject(); object && object != eye.m_owner)
             eye.m_met.push_back(object);
-    using Met = ObjectRef<IGameObject>;
-    std::sort(eye.m_met.begin(), eye.m_met.end(), [](const Met& a, const Met& b) { return a.handle().id < b.handle().id; });
-    eye.m_met.erase(std::unique(eye.m_met.begin(), eye.m_met.end(),
-        [](const Met& a, const Met& b) { return a.handle() == b.handle(); }), eye.m_met.end());
+    const auto id_of = [](const ObjectRef<IGameObject>& object) { return object.handle().id; };
+    std::ranges::sort(eye.m_met, {}, id_of);
+    const auto repeated = std::ranges::unique(eye.m_met, {}, id_of);
+    eye.m_met.erase(repeated.begin(), repeated.end());
 }
 
 void Sight::choose(Asked& asked)
 {
     Eye& eye = *asked.eye;
-    eye.drop_gone();
     if (asked.looks)
     {
         eye.m_kin.clear();
@@ -342,7 +341,8 @@ void Sight::cast(const Asked& asked) const
             cast_at(eye, target, asked.from, rays, random);
 }
 
-void Sight::cast_at(Eye& eye, Eye::Target& target, const Fvector& from, const Watcher::Rays& rays, RandomStream& random) const
+void Sight::cast_at(Eye& eye, Eye::Target& target, const Fvector& from, const Watcher::Rays& rays,
+    RandomStream& random) const
 {
     const Body& body = body_of(target);
     target.seen = false;
