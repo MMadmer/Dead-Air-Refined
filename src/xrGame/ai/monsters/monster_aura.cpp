@@ -32,10 +32,8 @@ monster_aura::~monster_aura() { remove_pp_effector(); }
 float monster_aura::override_if_debug([[maybe_unused]] pcstr var_name, float const value) const
 {
 #ifdef DEBUG
-    char* full_var_name;
-    STRCONCAT(full_var_name, m_name, var_name);
-
-    return m_object->override_if_debug(full_var_name, value);
+    string256 full_var_name;
+    return m_object->override_if_debug(strconcat(full_var_name, m_name, var_name), value);
 #else // DEBUG
     return value;
 #endif // DEBUG
@@ -71,42 +69,20 @@ float monster_aura::calculate() const
 void monster_aura::load_from_ini(CInifile const* ini, pcstr const section, bool enable_for_dead_default)
 {
     using namespace ::detail::monster_aura;
-    char* pp_effector_name_string = nullptr;
-    STRCONCAT(pp_effector_name_string, m_name, s_pp_effector_name_string);
+    string256 key;
+    const auto read = [&]<typename T>(pcstr const name, T const otherwise) {
+        return ini->read_if_exists<T>(section, strconcat(key, m_name, name), otherwise);
+    };
 
-    char* pp_highest_at_string = nullptr;
-    STRCONCAT(pp_highest_at_string, m_name, s_pp_highest_at_string);
-
-    char* linear_factor_string = nullptr;
-    STRCONCAT(linear_factor_string, m_name, s_linear_factor_string);
-
-    char* quadratic_factor_string = nullptr;
-    STRCONCAT(quadratic_factor_string, m_name, s_quadratic_factor_string);
-
-    char* max_power_string = nullptr;
-    STRCONCAT(max_power_string, m_name, s_max_power_string);
-
-    char* max_distance_string = nullptr;
-    STRCONCAT(max_distance_string, m_name, s_max_distance_string);
-
-    char* sound_string = nullptr;
-    STRCONCAT(sound_string, m_name, s_sound_string);
-
-    char* detect_sound_string = nullptr;
-    STRCONCAT(detect_sound_string, m_name, s_detect_sound_string);
-
-    char* enable_for_dead_string = nullptr;
-    STRCONCAT(enable_for_dead_string, m_name, s_enable_for_dead_string);
-
-    m_pp_effector_name = READ_IF_EXISTS(ini, r_string, section, pp_effector_name_string, nullptr);
-    m_pp_highest_at = READ_IF_EXISTS(ini, r_float, section, pp_highest_at_string, 1.f);
-    m_linear_factor = READ_IF_EXISTS(ini, r_float, section, linear_factor_string, 0.f);
-    m_quadratic_factor = READ_IF_EXISTS(ini, r_float, section, quadratic_factor_string, 0.f);
-    m_max_power = READ_IF_EXISTS(ini, r_float, section, max_power_string, 0.f);
-    m_max_distance = READ_IF_EXISTS(ini, r_float, section, max_distance_string, 0.f);
-    m_enable_for_dead = !!READ_IF_EXISTS(ini, r_bool, section, enable_for_dead_string, enable_for_dead_default);
-    pcstr const sound_name = READ_IF_EXISTS(ini, r_string, section, sound_string, nullptr);
-    pcstr const detect_sound_name = READ_IF_EXISTS(ini, r_string, section, detect_sound_string, nullptr);
+    m_pp_effector_name = read(s_pp_effector_name_string, pcstr(nullptr));
+    m_pp_highest_at = read(s_pp_highest_at_string, 1.f);
+    m_linear_factor = read(s_linear_factor_string, 0.f);
+    m_quadratic_factor = read(s_quadratic_factor_string, 0.f);
+    m_max_power = read(s_max_power_string, 0.f);
+    m_max_distance = read(s_max_distance_string, 0.f);
+    m_enable_for_dead = read(s_enable_for_dead_string, enable_for_dead_default);
+    pcstr const sound_name = read(s_sound_string, pcstr(nullptr));
+    pcstr const detect_sound_name = read(s_detect_sound_string, pcstr(nullptr));
 
     if (sound_name)
         m_sound.create(sound_name, st_Effect, sg_SourceType);

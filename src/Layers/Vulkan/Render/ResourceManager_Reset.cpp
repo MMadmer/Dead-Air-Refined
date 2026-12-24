@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#include "xrCore/buffer_vector.h"
+#include "xrCore/Memory/Scratch.h"
 
 #include "ResourceManager.h"
 #include "Layers/Vulkan/Deferred/da_texload.h"
@@ -46,8 +46,8 @@ void CResourceManager::reset_end()
     // create RTs in the same order as them was first created
     {
         // RT
-        const size_t buffer_size = m_rtargets.size() * sizeof(CRT*);
-        buffer_vector<CRT*> sorted_rts(xr_alloca(buffer_size), m_rtargets.size());
+        const ScratchScope scratch;
+        ScratchVector<CRT*> sorted_rts(scratch, m_rtargets.size());
         for (auto& rt_pair : m_rtargets)
             sorted_rts.push_back(rt_pair.second);
 

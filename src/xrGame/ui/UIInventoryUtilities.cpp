@@ -15,6 +15,7 @@
 #include "Include/xrRender/UIShader.h"
 #include "UIPdaLayout.h"
 #include "UIItemPicture.h"
+#include "xrCore/Memory/Scratch.h"
 
 #define BUY_MENU_TEXTURE "ui" DELIMITER "ui_mp_buy_menu"
 #define EQUIPMENT_ICONS  "ui" DELIMITER "ui_icon_equipment"
@@ -105,16 +106,14 @@ bool InventoryUtilities::GreaterRoomInRuck(PIItem item1, PIItem item2)
 
 bool InventoryUtilities::FreeRoom_inBelt(TIItemContainer item_list, PIItem _item, int width, int height)
 {
-    bool* ruck_room = (bool*)xr_alloca(width * height);
+    const ScratchScope scratch;
+    ScratchVector<bool> ruck_room(scratch);
+    ruck_room.resize(width * height);
 
     int i, j, k, m;
     int place_row = 0, place_col = 0;
     bool found_place;
     bool can_place;
-
-    for (i = 0; i < height; ++i)
-        for (j = 0; j < width; ++j)
-            ruck_room[i * width + j] = false;
 
     item_list.push_back(_item);
     std::sort(item_list.begin(), item_list.end(), GreaterRoomInRuck);

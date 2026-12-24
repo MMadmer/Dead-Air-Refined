@@ -134,7 +134,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `configs` | The configs Dead Air itself shipped, read by our reader: every section with what it inherits. They never change, so what the reader makes of them never does either; the golden holds a hash for each family of sections (wpn_, ammo_, ...). | golden, gamedata | 1 | `configs/original.txt` |
 | `console` | What a player's user.ltx, a mod's configs and scripts say to the engine by name: console commands with their defaults and limits, game actions with their ids, keys. | golden | 4 | `console/actions.txt`, `console/commands.txt`, `console/keys.txt` |
 | `cooked` | The store of cooked data (xrAssets/Cooked.h): a piece is the one that was given or none at all, whatever happened to its file, and the folder stays within its room. | unit | 6 | - |
-| `core` | The tasks and the containers of xrCore: loops within loops, waiting threads, and vectors and maps of a fixed size against their edges. | unit | 5 | - |
+| `core` | The tasks and the containers of xrCore: loops within loops, waiting threads, and vectors and maps of a fixed size against their edges. | unit | 4 | - |
 | `corpus` | Every reader of foreign files (fuzz/fuzz.h) reads its seeds, small whole files, and what once broke it (corpus/<target>). | unit | 1 | - |
 | `crash` | This program starts itself to die in every way a game does, and reads what its reporter made of it. | unit | 9 | - |
 | `creature` | The heading and the pitch a creature is drawn with between its updates. | golden | 1 | `creature/drawn_turn.txt` |
@@ -210,7 +210,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `saves_memory_bench` | Whole saves (docs/dead-air/SAVE_COMPATIBILITY.md): what a load says of one that is damaged or whose files are of different saves, and what a save and a load cost by their stages. With --game the saves of that installation take part. They are only read: what is damaged is a copy in the scratch folder. | bench | 1 | - |
 | `scheduler` | The turns of the objects (xrEngine/xrSheduler.h): the periods the configs ask for, who goes first, what happens when there is more to do than a frame has. | unit | 11 | - |
 | `scheduler_bench` | the times of `scheduler` | bench | 1 | - |
-| `scratch` | Scratch memory: lists that grow, scopes within scopes, blocks that come and go, and a thread lent out inside a scope. | unit | 7 | - |
+| `scratch` | Scratch memory: lists that grow, scopes within scopes, blocks that come and go, and a thread lent out inside a scope. | unit | 8 | - |
 | `script_method` | Which calls of a script class's virtual functions end in the C++ class's own: what ScriptMethod says of a class, and that what it says is what a call through the scripts does; and which function such a call finds. | unit | 8 | - |
 | `script_method_bench` | the times of `script_method` | bench | 1 | - |
 | `seats` | Seats: how a section says one, where a person gets out, and how a gunner turns a mounted weapon and fires it. | unit | 10 | - |

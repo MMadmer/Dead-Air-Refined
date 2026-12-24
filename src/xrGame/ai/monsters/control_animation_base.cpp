@@ -147,9 +147,8 @@ bool CControlAnimationBase::get_animation_info(EMotionAnim anim, u32 index, Moti
         return false;
     }
 
-    char index_string_buffer[128];
-    char* animation_name_buffer;
-    STRCONCAT(animation_name_buffer, anim_it->target_name, xr_itoa(index, index_string_buffer, 10));
+    string256 animation_name;
+    xr_sprintf(animation_name, "%s%u", anim_it->target_name.c_str(), index);
 
     IKinematicsAnimated* animated = smart_cast<IKinematicsAnimated*>(m_object->Visual());
     if (!animated)
@@ -157,7 +156,7 @@ bool CControlAnimationBase::get_animation_info(EMotionAnim anim, u32 index, Moti
         return false;
     }
 
-    motion = animated->ID_Cycle_Safe(animation_name_buffer);
+    motion = animated->ID_Cycle_Safe(animation_name);
 
     length = animated->get_animation_length(motion);
     return true;

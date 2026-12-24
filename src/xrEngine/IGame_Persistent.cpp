@@ -19,6 +19,7 @@
 #include "da_loading_presenter.h"
 #include "xrAssets/Lane.h"
 #include "xrCore/ReadAhead.h"
+#include "xrCore/Memory/Scratch.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 
 #include <SDL3/SDL_events.h>
@@ -607,16 +608,16 @@ void IGame_Persistent::destroy_particles(const bool& all_particles)
     }
     else
     {
-        u32 active_size = ps_active.size();
-        CPS_Instance** I = (CPS_Instance**)xr_alloca(active_size * sizeof(CPS_Instance*));
-        std::copy(ps_active.begin(), ps_active.end(), I);
-
-        CPS_Instance** E = std::remove_if(I, I + active_size, [](CPS_Instance* const& object)
+        // An instance that is deleted leaves the list of the active ones.
+        const ScratchScope scratch;
+        ScratchVector<CPS_Instance*> deleted(scratch);
+        for (CPS_Instance* psi : ps_active)
         {
-            return (!object->destroy_on_game_load());
-        });
-        for (; I != E; ++I)
-            (*I)->PSI_internal_delete();
+            if (psi->destroy_on_game_load())
+                deleted.push_back(psi);
+        }
+        for (CPS_Instance* psi : deleted)
+            psi->PSI_internal_delete();
     }
 
     VERIFY(ps_needtoplay.empty() && ps_destroy.empty() && (!all_particles || ps_active.empty()));

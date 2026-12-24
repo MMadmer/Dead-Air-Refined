@@ -172,11 +172,9 @@ bool actor::update_doors(doors_type const& detected_doors, float const average_s
     m_detected_doors = detected_doors;
 #endif // #ifdef DEBUG
 
-    u32 const detected_doors_count = detected_doors.size();
-    temp_doors_type new_doors_to_open(
-        xr_alloca(detected_doors_count * sizeof(doors_type::value_type)), detected_doors_count);
-    temp_doors_type new_doors_to_close(
-        xr_alloca(detected_doors_count * sizeof(doors_type::value_type)), detected_doors_count);
+    ScratchScope const scratch;
+    temp_doors_type new_doors_to_open(scratch);
+    temp_doors_type new_doors_to_close(scratch);
 
     for (door* const door : detected_doors)
     {

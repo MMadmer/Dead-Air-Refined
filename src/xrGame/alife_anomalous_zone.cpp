@@ -55,11 +55,8 @@ void CSE_ALifeAnomalousZone::spawn_artefacts()
     }
     n /= 2;
 
-    using Weight = std::pair<shared_str, float>;
-    using Weights = buffer_vector<Weight>;
-    Weights weights(xr_alloca(n * sizeof(Weight)), n);
-
-    u32 missing_artefacts = 0;
+    xr_vector<std::pair<shared_str, float>> weights;
+    weights.reserve(n);
     for (u32 i = 0; i < n; ++i)
     {
         string256 temp0, temp1;
@@ -67,31 +64,24 @@ void CSE_ALifeAnomalousZone::spawn_artefacts()
         if (!pSettings->section_exist(temp0))
         {
             Msg("! [%s] wants to spawn artefact [%s] with missing INI section.", name(), temp0);
-            ++missing_artefacts;
             continue;
         }
         _GetItem(artefacts, 2 * i + 1, temp1);
-        weights.push_back(
-            std::make_pair(
-                temp0,
-                (float)atof(temp1)
-                )
-            );
+        weights.emplace_back(temp0, (float)atof(temp1));
     }
-    n -= missing_artefacts;
 
     for (u32 i = 0; i < artefact_count; ++i)
     {
         const float fProbability = Random.randF();
         float fSum = 0.f;
         u32 p = 0;
-        for (; p < n; ++p)
+        for (; p < weights.size(); ++p)
         {
             fSum += weights[p].second;
             if (fSum > fProbability)
                 break;
         }
-        if (p < n)
+        if (p < weights.size())
         {
             CSE_Abstract* l_tpSE_Abstract = alife().spawn_item(weights[p].first.c_str(), position(), m_tNodeID, m_tGraphID, 0xffff);
             R_ASSERT3(l_tpSE_Abstract, "Can't spawn artefact ", weights[p].first.c_str());

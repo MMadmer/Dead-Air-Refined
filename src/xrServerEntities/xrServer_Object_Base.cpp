@@ -113,11 +113,7 @@ CSE_Abstract::CSE_Abstract(LPCSTR caSection)
 
         if (config)
         {
-            const size_t size = config->length() * sizeof(char);
-            pstr temp = (pstr)xr_alloca(size + 1);
-            memcpy(temp, config->pointer(), size);
-            temp[size] = 0;
-            m_ini_string = temp;
+            m_ini_string = xr_string(static_cast<pcstr>(config->pointer()), config->length()).c_str();
 
             if (!ai().get_alife())
             {

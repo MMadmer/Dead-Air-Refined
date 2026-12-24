@@ -335,15 +335,10 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
                                  "Try to lower or reset the video settings.");
         }
 
-        // Duplicate and zero-terminate
-        const auto size = file->length();
-        char* const data = (pstr)xr_alloca(size + 1);
-        memcpy(data, file->pointer(), size);
-        data[size] = 0;
-
         // Select target
+        const xr_string source(static_cast<pcstr>(file->pointer()), file->length());
         pcstr c_target, c_entry;
-        ShaderTypeTraits<T>::GetCompilationTarget(c_target, c_entry, data);
+        ShaderTypeTraits<T>::GetCompilationTarget(c_target, c_entry, source.c_str());
 #ifdef NDEBUG
         flags |= gvk::COMPILE_PACK_MATRIX_ROW_MAJOR | gvk::COMPILE_OPTIMIZATION_LEVEL3;
 #else

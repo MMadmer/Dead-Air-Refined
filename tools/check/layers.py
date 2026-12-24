@@ -115,8 +115,10 @@ WORDS = [
          "work is given to TaskScheduler; a thread of one's own waits on a device or the system"),
     Rule("system-type", "DWORD HANDLE TCHAR LPTSTR LPCTSTR HMODULE HINSTANCE LARGE_INTEGER", ["src/*"], PLATFORM + OWN_PROGRAMS,
          "sizes are spelled u32 and s64, and a handle of the system stays in src/xrCore/Platform"),
-    Rule("compiler", "__try __except __forceinline _alloca", ["src/*"], PLATFORM + OWN_PROGRAMS,
+    Rule("compiler", "__try __except __forceinline", ["src/*"], PLATFORM + OWN_PROGRAMS,
          "the compiler's own words stand behind the names of src/Common/Compiler.inl"),
+    Rule("stack", "alloca _alloca _malloca", ["src/*"], [],
+         "a list whose length is known only while the engine runs lies in a ScratchScope (src/xrCore/Memory/Scratch.h)"),
 ]
 MACHINE = re.compile(r"(?i)\b[A-Z]:[\\/]{1,2}(?:Games|Users|Work|Projects|Tools|Program Files)\b")
 MACHINE_WHY = "where a thing lies on this machine is asked of tools/places.py"

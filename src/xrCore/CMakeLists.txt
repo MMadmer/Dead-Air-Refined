@@ -402,14 +402,6 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrCore
-    NAME "Math\\Extensions\\buffer_vector"
-    FILES
-    buffer_vector.h
-    buffer_vector_inline.h
-)
-
-target_sources_grouped(
-    TARGET xrCore
     NAME "Math\\RNG"
     FILES
     Math/matrix.cpp
@@ -470,9 +462,7 @@ target_sources_grouped(
     NAME "shared memory/string library"
     FILES
     crc32.cpp
-    string_concatenations.cpp
     string_concatenations.h
-    string_concatenations_inline.h
     xr_resource.h
     InternPool.h
     xrsharedmem.cpp

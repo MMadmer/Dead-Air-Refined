@@ -23,6 +23,7 @@
 #include "Level.h"
 #include "save_extension_gameplay.h"
 #include "ai_trace.h"
+#include "xrCore/Memory/Scratch.h"
 
 #ifdef DEBUG
 #include "alife_simulator_base_inline.h"
@@ -293,20 +294,14 @@ void CALifeSimulatorBase::release(CSE_Abstract* abstract, bool alife_query)
 
     if (!object->children.empty())
     {
-        u32 children_count = object->children.size();
-        u32 bytes = children_count * sizeof(ALife::_OBJECT_ID);
-        ALife::_OBJECT_ID* children = (ALife::_OBJECT_ID*)xr_alloca(bytes);
-        memcpy(children, &*object->children.begin(), bytes);
-
-        ALife::_OBJECT_ID* I = children;
-        ALife::_OBJECT_ID* E = children + children_count;
-        for (; I != E; ++I)
+        // A child that is released leaves the list of its parent.
+        const ScratchScope scratch;
+        ScratchVector<ALife::_OBJECT_ID> children(scratch);
+        children.append_range(object->children);
+        for (const ALife::_OBJECT_ID id : children)
         {
-            CSE_ALifeDynamicObject* child = objects().object(*I, true);
-            if (!child)
-                continue;
-
-            release(child, alife_query);
+            if (CSE_ALifeDynamicObject* child = objects().object(id, true))
+                release(child, alife_query);
         }
     }
 

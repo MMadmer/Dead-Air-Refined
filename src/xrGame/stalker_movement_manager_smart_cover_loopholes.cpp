@@ -24,7 +24,6 @@
 #include "ai/perception/transparency.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrScriptEngine/Functor.hpp"
-#include "xrCore/buffer_vector.h"
 
 namespace smart_cover
 {
@@ -330,6 +329,7 @@ void stalker_movement_manager_smart_cover::build_exit_path_to_cover()
     Fvector target_position;
     target_cover.get_object().XFORM().transform_tiny(target_position, target_loophole.fov_position());
 
+    LoopholePath exit_path;
     using Loopholes = smart_cover::cover::Loopholes;
     Loopholes const& loopholes = current_cover.get_description()->loopholes();
     Loopholes::const_iterator I = loopholes.begin();
@@ -340,8 +340,8 @@ void stalker_movement_manager_smart_cover::build_exit_path_to_cover()
             continue;
 
         shared_str const& exitable_loophole_id = (*I)->id();
-        loophole_path(current_cover, current_loophole.id(), exitable_loophole_id, m_temp_loophole_path);
-        VERIFY(!m_temp_loophole_path.empty());
+        loophole_path(current_cover, current_loophole.id(), exitable_loophole_id, exit_path);
+        VERIFY(!exit_path.empty());
 
         float new_value = ai().graph_engine().string_algorithm().data_storage().get_best().g();
         float exit_edge = current_cover.get_description()
@@ -356,8 +356,6 @@ void stalker_movement_manager_smart_cover::build_exit_path_to_cover()
         smart_cover::transitions::action const& current_action = nearest_action(current_cover, exitable_loophole_id,
             smart_cover::transform_vertex("", false), target_position, exit_position, exit_vertex_id, &exit_body_state);
 
-        buffer_vector<shared_str> temp(xr_alloca(sizeof(shared_str) * m_temp_loophole_path.size()), m_temp_loophole_path.size(),
-            m_temp_loophole_path.begin(), m_temp_loophole_path.end());
         new_value += enter_path(nullptr, exit_position, exit_vertex_id, target_cover,
             (target_loophole.enterable() ? target_loophole : nearest_enterable_loophole()).id());
 
@@ -366,7 +364,7 @@ void stalker_movement_manager_smart_cover::build_exit_path_to_cover()
 
         selected_action = &current_action;
         value = new_value;
-        m_path.assign(temp.begin(), temp.end());
+        m_path.swap(exit_path);
     }
 
     VERIFY(!m_path.empty());

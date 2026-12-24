@@ -14,6 +14,7 @@
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/graph_engine.h"
+#include "xrCore/Memory/Scratch.h"
 
 #ifdef DEBUG
 #include "Level.h"
@@ -84,7 +85,8 @@ void CSpaceRestrictionComposition::initialize()
             return;
     }
 
-    Fsphere* spheres = (Fsphere*)xr_alloca(n * sizeof(Fsphere));
+    const ScratchScope scratch;
+    ScratchVector<Fsphere> spheres(scratch, n);
     for (u32 i = 0; i < n; ++i)
     {
         SpaceRestrictionHolder::CBaseRestrictionPtr restriction =
@@ -92,7 +94,7 @@ void CSpaceRestrictionComposition::initialize()
 
         merge(restriction);
 
-        spheres[i] = restriction->sphere();
+        spheres.push_back(restriction->sphere());
     }
 
     // computing almost minimum sphere which covers all the almost minimum spheres

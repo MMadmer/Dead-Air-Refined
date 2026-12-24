@@ -437,12 +437,11 @@ void CRender::LoadBuffers(IReader* base_fs, bool alternative)
         };
         xr_vector<Vertices> sources(count);
 
-        constexpr size_t buffer_size = (gvk::MAX_DECL_LENGTH + 1) * sizeof(VertexElement);
         for (u32 i = 0; i < count; i++)
         {
             // decl
-            VertexElement* dcl = (VertexElement*)xr_alloca(buffer_size);
-            fs->peek(dcl, buffer_size);
+            VertexElement dcl[gvk::MAX_DECL_LENGTH + 1];
+            fs->peek(dcl, sizeof(dcl));
 
             const u32 dcl_len = GetDeclLength(dcl) + 1;
             decls[i].resize(dcl_len);

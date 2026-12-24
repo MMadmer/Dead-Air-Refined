@@ -14,6 +14,7 @@
 #include "space_restriction_shape.h"
 #include "space_restriction_composition.h"
 #include "restriction_space.h"
+#include "xrCore/Memory/Scratch.h"
 
 CSpaceRestrictionHolder::~CSpaceRestrictionHolder() { clear(); }
 void CSpaceRestrictionHolder::clear()
@@ -27,61 +28,35 @@ void CSpaceRestrictionHolder::clear()
 
 shared_str CSpaceRestrictionHolder::normalize_string(shared_str space_restrictors)
 {
-    u32 n = xr_strlen(space_restrictors);
-    if (!n)
+    if (!xr_strlen(space_restrictors))
         return ("");
 
-    // 1. parse the string, copying to temp buffer with leading zeroes, storing pointers in vector
-    pstr* strings = (pstr*)xr_alloca(MAX_RESTRICTION_PER_TYPE_COUNT * sizeof(pstr));
-    pstr* string_current = strings;
-
-    pstr temp_string = (pstr)xr_alloca((n + 1) * sizeof(char));
-    LPCSTR I = space_restrictors.c_str();
-    pstr i = temp_string, j = i;
-    for (; *I; ++I, ++i)
+    // The names between the commas, put in order.
+    xr_string text = space_restrictors.c_str();
+    const ScratchScope scratch;
+    ScratchVector<pcstr> names(scratch);
+    names.push_back(text.c_str());
+    for (char& sign : text)
     {
-        if (*I != ',')
-        {
-            *i = *I;
+        if (sign != ',')
             continue;
-        }
-
-        *i = 0;
-        VERIFY(u32(string_current - strings) < MAX_RESTRICTION_PER_TYPE_COUNT);
-        *string_current = j;
-        ++string_current;
-        j = i + 1;
+        sign = 0;
+        names.push_back(&sign + 1);
     }
-    if (string_current == strings)
+    if (names.size() == 1)
         return (space_restrictors);
 
-    *i = 0;
-    VERIFY(u32(string_current - strings) < MAX_RESTRICTION_PER_TYPE_COUNT);
-    *string_current = j;
-    ++string_current;
+    std::sort(names.begin(), names.end(), pred_str());
 
-    // 2. sort the vector (svector???)
-    std::sort(strings, string_current, pred_str());
-
-    // 3. copy back to another temp string, based on sorted vector
-    pstr result_string = (pstr)xr_alloca((n + 1) * sizeof(char));
-    pstr pointer = result_string;
+    xr_string result;
+    result.reserve(text.size() + 1);
+    for (const pcstr name : names)
     {
-        pstr* I = strings;
-        pstr* E = string_current;
-        for (; I != E; ++I)
-        {
-            for (pstr i = *I; *i; ++i, ++pointer)
-                *pointer = *i;
-
-            *pointer = ',';
-            ++pointer;
-        }
+        result += name;
+        result += ',';
     }
-    *(pointer - 1) = 0;
-
-    // 4. finally, dock shared_str
-    return (result_string);
+    result.pop_back();
+    return (result.c_str());
 }
 
 SpaceRestrictionHolder::CBaseRestrictionPtr CSpaceRestrictionHolder::restriction(shared_str space_restrictors)
