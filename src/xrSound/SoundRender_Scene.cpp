@@ -48,6 +48,7 @@ void CSoundRender_Scene::set_handler(sound_event* E) { sound_event_handler = E; 
 
 void CSoundRender_Scene::set_geometry_occ(CDB::MODEL* M, const Fbox& /*aabb*/)
 {
+    ScopeLock world(&SoundRender->world_lock());
     ScopeLock lock(&SoundRender->update_lock());
     m_geometry.set_walls(M);
     SoundRender->level_changed();
@@ -55,18 +56,19 @@ void CSoundRender_Scene::set_geometry_occ(CDB::MODEL* M, const Fbox& /*aabb*/)
 
 void CSoundRender_Scene::set_geometry_som(IReader* I)
 {
-    ScopeLock lock(&SoundRender->update_lock());
+    ScopeLock world(&SoundRender->world_lock());
     m_geometry.set_veils(I);
 }
 
 void CSoundRender_Scene::set_obstacles(std::span<const SoundObstacle> obstacles, const Fvector& around, float reach)
 {
-    ScopeLock lock(&SoundRender->update_lock());
+    ScopeLock world(&SoundRender->world_lock());
     m_geometry.set_obstacles(obstacles, around, reach);
 }
 
 void CSoundRender_Scene::set_geometry_env(IReader* I)
 {
+    ScopeLock world(&SoundRender->world_lock());
     xr_delete(geom_ENV);
     if (!I)
         return;
@@ -204,100 +206,22 @@ CSoundRender_Emitter* CSoundRender_Scene::i_play(ref_sound& S, const CSound_sour
     return s_emitters.emplace_back(E);
 }
 
-size_t CSoundRender_Scene::update()
-{
-    for (size_t i = 0; i < s_events.size(); ++i)
-        sound_event_handler(s_events[i].first, s_events[i].second);
-    const size_t told = s_events.size();
-    s_events.clear();
-    return told;
-}
-
 float CSoundRender_Scene::get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt, float dispersion)
 {
-    float occ_value = 1.f;
-
-    if (const CDB::MODEL* veils = m_geometry.veils())
-    {
-        // Calculate RAY params
-        Fvector pos, dir;
-        pos.random_dir();
-        pos.mul(dispersion);
-        pos.add(snd_pt);
-        dir.sub(pos, hear_pt);
-        const float range = dir.magnitude();
-        dir.div(range);
-
-        geom_DB.ray_query(CDB::OPT_CULL, veils, hear_pt, dir, range);
-        const auto r_cnt = geom_DB.r_count();
-        CDB::RESULT* begin = geom_DB.r_begin();
-        if (0 != r_cnt)
-        {
-            for (size_t k = 0; k < r_cnt; k++)
-            {
-                CDB::RESULT* R = begin + k;
-                occ_value *= *reinterpret_cast<float*>(&R->dummy);
-            }
-        }
-    }
-    return occ_value;
+    Fvector way;
+    way.random_dir().mul(dispersion).add(snd_pt).sub(hear_pt);
+    const float length = way.magnitude();
+    return length > EPS_L ? m_geometry.veiled(hear_pt, way.div(length), length) : 1.f;
 }
 
-void CSoundRender_Scene::set_user_env(CSound_environment* E)
+const CSoundRender_Environment* CSoundRender_Scene::authored_environment(const Fvector& P) const
 {
-    if (!E && !bUserEnvironment)
-        return;
-
-    if (E)
-    {
-        s_user_environment = *((CSoundRender_Environment*)E);
-        bUserEnvironment = true;
-    }
-    else
-    {
-        bUserEnvironment = false;
-    }
-    SoundRender->env_apply();
-}
-
-CSound_environment* CSoundRender_Scene::get_environment(const Fvector& P)
-{
-    static CSoundRender_Environment identity;
-
-    if (auto* env = authored_environment(P))
-        return env;
-    identity.set_identity();
-    return &identity;
-}
-
-CSoundRender_Environment* CSoundRender_Scene::authored_environment(const Fvector& P)
-{
-    if (bUserEnvironment)
-    {
-        return &s_user_environment;
-    }
-    if (geom_ENV)
-    {
-        constexpr Fvector dir = { 0, -1, 0 };
-        geom_DB.ray_query(CDB::OPT_ONLYNEAREST, geom_ENV, P, dir, 1000.f);
-        if (geom_DB.r_count())
-        {
-            const auto envLib = SoundRender->Parent.get_env_library();
-
-            const CDB::RESULT* r = geom_DB.r_begin();
-            const CDB::TRI* T = geom_ENV->get_tris() + r->id;
-            const Fvector* V = geom_ENV->get_verts();
-            Fvector tri_norm;
-            tri_norm.mknormal(V[T->verts[0]], V[T->verts[1]], V[T->verts[2]]);
-            const float dot = dir.dotproduct(tri_norm);
-            if (dot < 0)
-            {
-                const u16 id_front = (u16)((T->dummy & 0x0000ffff) >> 0); //	front face
-                return envLib->Get(id_front);
-            }
-            const u16 id_back = (u16)((T->dummy & 0xffff0000) >> 16); //	back face
-            return envLib->Get(id_back);
-        }
-    }
-    return nullptr;
+    constexpr Fvector down = { 0, -1, 0 };
+    CDB::RAY_HIT hit;
+    if (!geom_ENV || !CDB::ray_nearest(0, *geom_ENV, P, down, 1000.f, nullptr, nullptr, hit))
+        return nullptr;
+    Fvector normal;
+    normal.mknormal(hit.verts[0], hit.verts[1], hit.verts[2]);
+    const u32 zones = geom_ENV->get_tris()[hit.id].dummy; // of its front and of its back
+    return SoundRender->Parent.get_env_library()->Get(down.dotproduct(normal) < 0 ? zones & 0xffff : zones >> 16);
 }

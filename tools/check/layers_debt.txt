@@ -137,7 +137,6 @@ layer src/xrPhysics/StdAfx.h src/xrEngine/Engine.h
 layer src/xrPhysics/ph_ice.cpp src/xrEngine/Environment.h
 layer src/xrPhysics/ph_ice.cpp src/xrEngine/IGame_Persistent.h
 layer src/xrPhysics/ph_ice.cpp src/xrEngine/da_ice.h
-layer src/xrSound/SoundRender_Core.cpp src/xrEngine/IGameFont.hpp
 layer src/xrSound/stdafx.h src/xrCDB/xrCDB.h
 system-type src/Layers/Vulkan/Backend/HW.cpp 1
 system-type src/Layers/Vulkan/Core/gvk_loading.cpp 6

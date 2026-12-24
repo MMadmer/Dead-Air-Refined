@@ -414,13 +414,7 @@ void SoundMixer::tell_report(double now, double took)
     m_counters.voices = 0;
     each_voice([this](const SoundVoice& voice) { m_counters.voices += voice.sounding() ? 1 : 0; });
     m_counters.leaving = u32(m_leaving.size());
-    m_counters.busy = float(took * 1000.);
-    if (now >= m_longest_until)
-    {
-        m_longest_until = now + 1.;
-        m_counters.longest = 0.f;
-    }
-    m_counters.longest = std::max(m_counters.longest, m_counters.busy);
+    m_counters.cost.add(took, now);
     m_counters.cache = m_cache.counters();
     m_counters.mix = m_mix->meters();
 

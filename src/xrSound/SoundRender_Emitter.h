@@ -151,7 +151,10 @@ public:
     void update(float real_dt, float stood, const SoundAir& air);
     // then those that are late look for their ways to the listener, side by side,
     [[nodiscard]] float lateness() const; // against how often they are to: 1 is due, nothing for who needs none
-    void look(u32 tries);
+    [[nodiscard]] float straight_volume() const { return carried() * own_volume(); } // without what stands in between
+    [[nodiscard]] SoundPath::Ends ends() const;
+    // Beside whatever the game does with the sound meanwhile; without any tries it only glances.
+    void look(const SoundPath::Ends& from, u32 tries);
     // and what of it he hears is known.
     void hear();
     // Loud enough to be heard, and worth it.

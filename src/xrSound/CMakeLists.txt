@@ -47,6 +47,7 @@ target_sources_grouped(
     SoundAcoustics.h
     SoundGeometry.cpp
     SoundGeometry.h
+    SoundPace.h
     SoundPath.cpp
     SoundPath.h
     SoundRender_Environment.cpp

@@ -40,8 +40,7 @@ public:
         u32 streams{};
         u32 cut{};     // since the start: taken before they had faded
         u32 dry{};     // streams that ran out of samples
-        float busy{};  // milliseconds of the last tick
-        float longest{}; // of a tick in the last second
+        SoundCost cost; // of a tick
         SoundCache::Counters cache;
         SoundMix::Meters mix;
     };
@@ -136,7 +135,6 @@ private:
     double m_lead{ -std::numeric_limits<double>::infinity() }; // of the device's clock over ours
     float m_volume{ 1.f };
     Counters m_counters;
-    double m_longest_until{};
 
     bool create();
     void run();

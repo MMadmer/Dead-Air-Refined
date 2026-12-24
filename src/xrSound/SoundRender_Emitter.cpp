@@ -253,13 +253,13 @@ bool CSoundRender_Emitter::heard_by_the_world() const { return owner_data->g_typ
 void CSoundRender_Emitter::propagate()
 {
     m_to_event = ::Random.randF(EVENT_PULSE - EVENT_PULSE_SPREAD, EVENT_PULSE + EVENT_PULSE_SPREAD);
-    if (!heard_by_the_world() || !scene->get_events_handler())
+    if (!heard_by_the_world() || !scene->handler())
         return;
 
     VERIFY(_valid(p_source.volume));
     const float range = p_source.max_ai_distance * std::min(p_source.heard_volume(), 1.f);
     if (range >= .1f)
-        scene->get_events().emplace_back(owner_data, range);
+        SoundRender->tell_world(*scene->handler(), owner_data, range);
 }
 
 float CSoundRender_Emitter::slider() const { return SoundRender->volume(m_bus); }
@@ -444,23 +444,31 @@ bool CSoundRender_Emitter::advance(float dt)
 float CSoundRender_Emitter::lateness() const
 {
     if (!m_moving || m_cut || !muffled() || !arrives() || beyond() || slider() < EPS_S ||
-        carried() * own_volume() < psSoundCull)
+        straight_volume() < psSoundCull)
         return 0.f;
     if (!m_path.looked())
         return flt_max;
     return m_since_look / std::clamp(LOOK_PERIOD * m_distance / NEAR_BY, LOOK_PERIOD, LOOK_PERIOD_FAR);
 }
 
-void CSoundRender_Emitter::look(u32 tries)
+SoundPath::Ends CSoundRender_Emitter::ends() const
+{
+    return { SoundRender->listener_position(), p_source.position, size() };
+}
+
+void CSoundRender_Emitter::look(const SoundPath::Ends& from, u32 tries)
 {
     m_since_look = 0.f;
-    m_path.look(scene->geometry(), SoundRender->routes(*scene),
-        { SoundRender->listener_position(), p_source.position, size() }, tries);
+    if (tries)
+        m_path.look(scene->geometry(), SoundRender->routes(*scene), from, tries);
+    else
+        m_path.glance(scene->geometry(), from);
 }
 
 void CSoundRender_Emitter::hear()
 {
-    if (!m_moving)
+    // (It may have been stopped while the ways were looked for.)
+    if (!m_moving || !isPlaying())
         return;
     m_audible = listen(m_dt);
     if (m_stopping && arrives() && (!m_audible || fis_zero(fade_volume)))

@@ -237,6 +237,23 @@ bool SoundGeometry::Obstacle::stands(
     return in < out && in > 0.f && out < length;
 }
 
+float SoundGeometry::veiled(const Fvector& from, const Fvector& way, float length) const
+{
+    if (!m_veils)
+        return 1.f;
+    struct Query
+    {
+        const CDB::TRI* sheets;
+        float share;
+    } query{ m_veils->get_tris(), 1.f };
+    CDB::ray_visit(CDB::OPT_CULL, *m_veils, from, way, length, [](void* context, const CDB::RAY_HIT& hit) {
+        auto& [sheets, share] = *static_cast<Query*>(context);
+        share *= std::bit_cast<float>(sheets[hit.id].dummy);
+        return true;
+    }, &query);
+    return query.share;
+}
+
 SoundGeometry::Crossing SoundGeometry::cross(const Fvector& from, const Fvector& to) const
 {
     Crossing crossing;
@@ -249,17 +266,7 @@ SoundGeometry::Crossing SoundGeometry::cross(const Fvector& from, const Fvector&
 
     if (m_veils)
     {
-        struct Query
-        {
-            const CDB::TRI* sheets;
-            float share;
-        } query{ m_veils->get_tris(), 1.f };
-        CDB::ray_visit(CDB::OPT_CULL, *m_veils, from, way, length, [](void* context, const CDB::RAY_HIT& hit) {
-            auto& [sheets, share] = *static_cast<Query*>(context);
-            share *= std::bit_cast<float>(sheets[hit.id].dummy);
-            return true;
-        }, &query);
-        const float loss = -gain_to_decibels(query.share);
+        const float loss = -gain_to_decibels(veiled(from, way, length));
         crossing.loss = { loss, loss, loss };
     }
     const auto block = [&crossing](float in, float out) {
@@ -373,26 +380,17 @@ bool SoundGeometry::nearest(const Fvector& from, const Fvector& direction, float
             if (hit.normal.dotproduct(direction) > 0.f)
                 hit.normal.invert();
         }
-    if (!m_walls)
-        return hit.surface;
-    struct Query
+    const auto stops = [](const void* geometry, u32 material) {
+        return !static_cast<const SoundGeometry*>(geometry)->surface(material).passes;
+    };
+    if (CDB::RAY_HIT met; m_walls && CDB::ray_nearest(0, *m_walls, from, direction, hit.range, stops, this, met))
     {
-        const SoundGeometry& geometry;
-        const Fvector& direction;
-        Hit& hit;
-    } query{ *this, direction, hit };
-    CDB::ray_visit(0, *m_walls, from, direction, range, [](void* context, const CDB::RAY_HIT& met) {
-        auto& [geometry, along, found] = *static_cast<Query*>(context);
-        const Surface& surface = geometry.surface(met.material);
-        if (surface.passes || met.range >= found.range)
-            return true;
-        found.range = met.range;
-        found.surface = &surface;
-        found.normal.mknormal(met.verts[0], met.verts[1], met.verts[2]);
-        if (found.normal.dotproduct(along) > 0.f)
-            found.normal.invert();
-        return true;
-    }, &query);
+        hit.range = met.range;
+        hit.surface = &surface(met.material);
+        hit.normal.mknormal(met.verts[0], met.verts[1], met.verts[2]);
+        if (hit.normal.dotproduct(direction) > 0.f)
+            hit.normal.invert();
+    }
     return hit.surface;
 }
 

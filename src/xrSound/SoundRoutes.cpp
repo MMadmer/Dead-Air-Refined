@@ -20,8 +20,10 @@ constexpr float SPACING = 1.2f, SPACING_GROWS = .06f; // metres between points; 
 constexpr float LEVEL_RISE = .3f, STEEP_RISE = .9f; // rooms lie beside each other more than over
 constexpr u32 STEEP_ONE_IN = 4;
 
-// What an update does.
+// Tries in an update at most, and in a second.
 constexpr u32 GROWS = 6, GROWS_OF_A_CHANGE = 32, CHECKS = 8, CHECKS_OF_A_CHANGE = 48;
+constexpr float UPDATES_A_SECOND = 62.5f;
+constexpr float QUIET_AFTER = 3.f, QUIET_SHARE = .25f; // seconds after which so much of them is enough
 constexpr u32 UNKNOWN = 1200; // tries to go on after a change: of three rooms in a row they find the last one
 constexpr u32 CANDIDATES = 6;
 constexpr float METRES_A_TRY = 6.f;
@@ -53,9 +55,10 @@ struct Least
 };
 } // namespace
 
-void SoundRoutes::update(const SoundGeometry& geometry, const Fvector& listener)
+void SoundRoutes::update(const SoundGeometry& geometry, const Fvector& listener, float dt)
 {
     m_rays = 0;
+    m_quiet += dt;
     if (!geometry)
     {
         m_points.clear();
@@ -67,6 +70,7 @@ void SoundRoutes::update(const SoundGeometry& geometry, const Fvector& listener)
         m_points.push_back({ .at = listener });
         m_checked = m_to_check = 0;
         m_to_grow = UNKNOWN;
+        m_quiet = 0.f;
     }
     if (m_points[ROOT].at.distance_to(listener) > STEP)
     {
@@ -77,14 +81,20 @@ void SoundRoutes::update(const SoundGeometry& geometry, const Fvector& listener)
                 point.before = left;
         m_points.push_back({ .at = m_points[ROOT].at, .before = ROOT, .left_behind = true });
         m_points[ROOT] = { .at = listener };
+        m_quiet = 0.f;
     }
 
     if (const u32 state = geometry.state(); std::exchange(m_state, state) != state)
     {
         m_to_check = u32(m_points.size());
         m_to_grow = UNKNOWN;
+        m_quiet = 0.f;
     }
-    const u32 checks = m_to_check ? CHECKS_OF_A_CHANGE : CHECKS, grows = m_to_grow ? GROWS_OF_A_CHANGE : GROWS;
+    const auto take = [dt, share = m_quiet > QUIET_AFTER ? QUIET_SHARE : 1.f](SoundPace& pace, u32 most) {
+        return pace.take(dt * share, UPDATES_A_SECOND * float(most), most);
+    };
+    const u32 checks = take(m_checking, m_to_check ? CHECKS_OF_A_CHANGE : CHECKS);
+    const u32 grows = take(m_growing, m_to_grow ? GROWS_OF_A_CHANGE : GROWS);
     m_to_check -= std::min(m_to_check, checks);
     m_to_grow -= std::min(m_to_grow, grows);
     check(geometry, checks);

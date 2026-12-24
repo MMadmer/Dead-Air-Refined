@@ -65,7 +65,8 @@ public:
     [[nodiscard]] bool has_sky() const { return m_has_sky; }
     // The share of it that is open over a place.
     [[nodiscard]] float sky_over(const Fvector& at) const;
-    [[nodiscard]] const CDB::MODEL* veils() const { return m_veils.get(); }
+    // The share of a sound's volume that the author's sheets leave on a way of `length` metres.
+    [[nodiscard]] float veiled(const Fvector& from, const Fvector& way, float length) const;
 
     // What all that stands between two points takes together.
     [[nodiscard]] Crossing cross(const Fvector& from, const Fvector& to) const;

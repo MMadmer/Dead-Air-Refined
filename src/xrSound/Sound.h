@@ -26,7 +26,6 @@ class ISoundScene;
 class CSound_params;
 class CSound_source;
 class CSound_emitter;
-class CSound_environment;
 class SoundEnvironment_LIB; // editor only ref
 class CSound_stats_ext;
 struct xr_token;
@@ -133,10 +132,6 @@ public:
 
 inline CSound_source::~CSound_source() = default;
 
-/// definition (Sound Source)
-class CSound_environment
-{};
-
 /// definition (Sound Params)
 class CSound_params
 {
@@ -183,15 +178,33 @@ inline CSound_emitter::~CSound_emitter() = default;
 class CSound_stats
 {
 public:
-    u32 _rendered;
-    u32 _simulated;
-    u32 _events;
-    u32 _streams;
-    u32 _dry; // streams that ran out of samples, since the start
-    u32 _looks; // for the ways of sounds round what stands between, in the last update
-    u32 _rays;  // to measure the rooms, in the last update
-    u32 _cut; // voices taken before they had faded, since the start
-    float _mixer; // milliseconds: the longest look of the mixer in the last second
+    // The last update of the engine.
+    u32 _rendered{};
+    u32 _simulated{};
+    u32 _events{};
+    u32 _looks{}; // for the ways of sounds round what stands between
+    u32 _rays{};  // of the rooms, the ways through them and the open air
+    float _update{}, _update_longest{}; // milliseconds; the longest of the last second
+
+    // The mixer.
+    u32 _leaving{}; // voices that fade out after their sounds are over
+    u32 _streams{};
+    u32 _dry{}; // streams that ran out of samples, since the start
+    u32 _cut{}; // voices taken before they had faded, since the start
+    float _mixer{}, _mixer_longest{};
+    u32 _decoded{}; // sounds that are kept, how often one was there when it played and how often not
+    u64 _decoded_bytes{};
+    u32 _hits{}, _misses{};
+
+    // The mix.
+    struct Bus
+    {
+        pcstr name{}; // none after the last one
+        float loudness{}; // LUFS
+        float ducked{};   // decibels it steps back by
+    };
+    std::array<Bus, 16> _buses{};
+    float _held_back{}; // decibels, by the ceiling
 };
 
 using ref_sound = resptr_core<CSound, resptrcode_sound>;
@@ -245,9 +258,6 @@ public:
     virtual void set_obstacles(std::span<const SoundObstacle> obstacles, const Fvector& around, float reach) = 0;
     // How much of the sky there is over a place: 0 under a roof and on a level without one, 1 in a field.
     [[nodiscard]] virtual float open_sky(const Fvector& at) const = 0;
-
-    virtual void set_user_env(CSound_environment* E) = 0;
-    virtual CSound_environment* get_environment(const Fvector& P) = 0;
 
     virtual float get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt, float dispersion = 0.2f) = 0;
 };
@@ -325,7 +335,6 @@ public:
     // Once a frame on any thread: everything that plays moves on, and the mixer is told.
     virtual void update() = 0;
     virtual void statistic(CSound_stats* s0, CSound_stats_ext* s1) = 0;
-    virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) = 0;
 
     virtual const Fvector& listener_position() = 0;
     // On the thread of the frame's sound or between two of them.
@@ -395,7 +404,6 @@ public:
 
     void env_load();
     void env_unload();
-    void refresh_env_library();
     SoundEnvironment_LIB* get_env_library() const;
 };
 

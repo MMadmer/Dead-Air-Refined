@@ -86,10 +86,14 @@ frame.
 
 **One frame.** `listen` (the camera's phase): where the player listens from, and the sound events that play turn the
 numbers they were told into the volumes and speeds of their loops. `update` (beside the renderer): every
-emitter moves on, those that are due look for their ways side by side on the job system, the voices are given out, the
-rooms glide, the mixer gets its frame, the sounds the NPCs hear are told.
+emitter moves on, those that are due look for their ways side by side on the job system, the
+rooms glide, the voices are given out, the mixer gets its frame, the sounds the NPCs hear are told.
+
 What plays is under one lock, `update_lock`: the NPCs' sound players start sounds from tasks that run side by side, and
-the main thread may pause them while the update runs.
+the main thread may pause them while the update runs. The update takes it twice, each time for as long as it goes through
+the sounds once. In between it casts its rays - by the places the sounds and the listener had at its beginning - under
+`world_lock`, which is of the scenes and what stands in them and is wanted by a level that loads, never by a sound that
+starts. Whoever hears a sound is told when both are free. Whoever needs both takes `world_lock` first.
 
 **The mixer's thread** looks every ten milliseconds, every four while something fades, and at once when a frame comes or
 a sound is decoded. It is why a sound goes on through whatever the game does: a level loads for twenty seconds without a
@@ -188,7 +192,7 @@ steps would howl. The voices of creatures go with their own frame (`CSoundPlayer
 material swallows and scattering as it says; out of when and from where the energy comes back - and of what goes out
 through the openings - come the level, delay and direction of the early reflections, the reverberation, its length in the
 lows and highs. The listener's room is measured anew when he has gone three quarters of a metre, and glides; a zone with
-a room of its own (`level.snd_env`) or a script's environment stands in for it. A sound in another room is heard with that
+a room of its own (`level.snd_env`) stands in for it. A sound in another room is heard with that
 room's reverb too, coming from the opening it is heard through: the three loudest such rooms sound beside the listener's.
 Ninety-six places are remembered.
 
@@ -200,13 +204,22 @@ under the ground, which has no sky, muffles nothing of the kind; one with a voxe
 `ISoundManager::roof` tells the game what is over the listener; the rain on it is the game's sound (`RainSound.cpp`), a
 sheet of metal drums, concrete is nearly silent.
 
-**What it costs is bounded.** An update looks for the ways of 40 sounds at most, besides those that begin in it, four to
-a job; of these 24 try many ways. The rooms take 32 first rays a frame, the open air 14. For a moment after a level begins, the listener
-is put elsewhere or a door moves, the tree of ways through the rooms tries 32 new points a frame and looks at 48 old ones.
-How often a sound looks goes by its distance: every 0.08 s within 15 m, every 0.3 s far away. `rs_stats` counts the sounds that looked and the rays of the rooms, the tree and the
-open air ("Ways, rays"). Measured with 48 looped sounds round the listener (`GrizzlySound play`, a Dev build, a processor
-busy with other work): 0.5 ms an update in `l10u_bunker`, 0.13 ms on `l01_escape`, on the thread beside the picture and
-its jobs; the mixer's thread took 11 % of a core.
+**What it costs is bounded.** An update looks for the ways of 40 sounds at most, four to a job. Those that begin go
+first, the loudest before the others, and 24 of them try many ways; 16 places are kept for the sounds that have looked
+before. When more begin at once, the rest are heard through what stands on the straight line, one ray each, until it is
+their turn. How often a sound looks goes by its distance: every 0.08 s within 15 m, every 0.3 s far away.
+
+What is asked all the time goes by time and not by frames (`SoundPace`), so that 240 frames in a second cost what 60 do:
+the tree of ways through the rooms tries 375 new points and looks at 500 old ones in a second - 2,000 and 3,000 for a
+moment after a level begins, the listener is put elsewhere or a door moves, a quarter of it once nothing has changed for
+three seconds -, the rooms send out 1,000 first rays each way, the open air 875, and 220 while the listener stands.
+
+`rs_stats` shows the last update and the longest of the last second, the sounds that looked and the rays of the rooms, the
+tree and the open air ("Ways, rays"), and the same two times of the mixer. The cost was measured once, before the layers
+of shots, the rules of the kinds and the limits above were there, with 48 looped sounds round the listener (`GrizzlySound
+play`, a Dev build, a processor busy with other work): 0.5 ms an update on average in `l10u_bunker`, 0.13 ms on
+`l01_escape`, on the thread beside the picture and its jobs; the mixer's thread took 11 % of a core. **Not measured
+since**, the longest update neither: `play` prints both.
 
 **Near, far and after.** A recording is made next to a weapon in some open place, and there it is right. What it is
 beside that is data, `dead_air_x64_sounds.ltx`: one section for shots, one for explosions, played over every weapon and
