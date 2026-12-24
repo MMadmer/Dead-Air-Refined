@@ -10,7 +10,6 @@
 
 #include "Include/xrRender/DrawUtils.h" // for CStats::OnRender
 #include "xr_input.h"
-#include "xrCore/cdecl_cast.hpp"
 #include "PerformanceAlert.hpp"
 #include "xrCore/Threading/TaskManager.hpp"
 
@@ -165,7 +164,7 @@ void CStats::OnDeviceCreate()
             auto& stats = *static_cast<CStats*>(ctx);
             stats.FilteredLog(s);
         };
-        SetLogCB(LogCallback(cdecl_cast(cb), this));
+        SetLogCB(LogCallback(+cb, this));
     }
 #endif
 }

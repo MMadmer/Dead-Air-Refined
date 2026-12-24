@@ -4,8 +4,7 @@
 // What the game takes from modules (docs/dead-air/MODDING.md is the contract, and what a module ships is read for ever):
 // the small game of src/tests/small_game holds a module that uses every reader, one that changes the same things after it
 // and two that must stay out. All the readers made of them is a golden.
-#include "xrEngine/stdafx.h"
-
+#include "xrCore/xrCore.h"
 #include "xrCore/XML/XMLDocument.hpp"
 #include "xrCore/XMS/xms_assets.h"
 #include "xrCore/XMS/xms_core.h"
@@ -20,6 +19,8 @@
 #include <format>
 #include <fstream>
 #include <string>
+
+extern CInifile* pGameIni;
 
 namespace
 {
@@ -75,7 +76,7 @@ std::string triple(const Fvector& v) { return std::format("{:g} {:g} {:g}", v.x,
 std::string inside_scratch(const xr_string& path)
 {
     const std::string& root = tests::scratch_folder();
-    return _strnicmp(path.c_str(), root.c_str(), root.size()) ? path.c_str() : path.c_str() + root.size() + 1;
+    return xr_strnicmp(path.c_str(), root.c_str(), root.size()) ? path.c_str() : path.c_str() + root.size() + 1;
 }
 
 // The binary overlays of a level (XMS_ARCHITECTURE.md 8.4).
@@ -111,11 +112,11 @@ struct SmallGame
 const SmallGame& start_small_game()
 {
     static const SmallGame game = [] {
-        const fs::path root = tests::scratch_folder();
+        const fs::path root = tests::scratch_path();
         fs::copy(fs::path(tests::golden_folder()).parent_path() / "small_game", root, fs::copy_options::recursive);
         write_level_edits(root / "modules" / "first" / "levels" / "l_small");
         tests::start_file_system();
-        return SmallGame((root / "gamedata" / "configs" / "system.ltx").string());
+        return SmallGame(tests::scratch_folder() + "\\gamedata\\configs\\system.ltx");
     }();
     return game;
 }
@@ -292,7 +293,7 @@ TEST(xms, configs_after_the_modules)
 
     // The strings, the characters and their trade are files the game makes for its own loaders.
     std::vector<fs::path> made;
-    const fs::path generated = fs::path(tests::scratch_folder()) / "appdata" / "xms_generated";
+    const fs::path generated = tests::scratch_path() / "appdata" / "xms_generated";
     for (const auto& entry : fs::recursive_directory_iterator(generated))
     {
         if (entry.is_regular_file())
@@ -304,7 +305,12 @@ TEST(xms, configs_after_the_modules)
         r.head("made: " + fs::relative(path, generated).generic_string());
         std::ifstream file(path);
         for (std::string line; std::getline(file, line);)
+        {
+            // (The game ends a line of a file it makes as Windows does, and only there a stream takes that away.)
+            if (line.ends_with('\r'))
+                line.pop_back();
             r.line(Report::plain(line.c_str()));
+        }
     }
     tests::golden("xms/configs.txt", r.text);
 }

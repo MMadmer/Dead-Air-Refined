@@ -88,7 +88,6 @@ private:
     u32 m_count;
 };
 
-void check_stack_overflow(u32 stack_increment);
 
 } // namespace detail
 } // namespace core

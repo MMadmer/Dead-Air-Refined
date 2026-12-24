@@ -152,7 +152,7 @@ BOOL BasicPostProcessAnimator::Process(float dt, SPPInfo& PPInfo)
     PPInfo = m_EffectorParams;
     //	PPInfo.lerp				(pp_identity, m_EffectorParams, m_factor);
 
-    return TRUE;
+    return true;
 }
 
 void BasicPostProcessAnimator::Create()

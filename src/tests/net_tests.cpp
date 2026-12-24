@@ -203,7 +203,7 @@ TEST(net, a_digest_does_not_know_how_its_bytes_came)
 
 TEST(net, a_file_is_hashed_whole_or_by_its_beginning)
 {
-    const std::filesystem::path path = std::filesystem::path(tests::scratch_folder()) / "hash.bin";
+    const std::filesystem::path path = tests::scratch_path() / "hash.bin";
     const std::string text(3'000'000, 'x');
     std::ofstream(path, std::ios::binary) << text;
     CHECK(Net::HashFile(path) == Net::HashText(text.data(), text.size()));

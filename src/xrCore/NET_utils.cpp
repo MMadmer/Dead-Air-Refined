@@ -92,7 +92,7 @@ void NET_Packet::w_chunk_close16(u32 position)
 void NET_Packet::w_seek(u32 pos, const void* p, u32 count)
 {
     R_ASSERT2(pos <= B.count && count <= B.count - pos, "NET_Packet write over what is not written yet");
-    CopyMemory(&B.data[pos], p, count);
+    std::memcpy(&B.data[pos], p, count);
 }
 
 // reading
@@ -114,7 +114,7 @@ void NET_Packet::r(void* p, u32 count)
     VERIFY(p && count);
     if (count > r_elapsed())
         packet_overflow("read", r_pos, count, B.count);
-    CopyMemory(p, &B.data[r_pos], count);
+    std::memcpy(p, &B.data[r_pos], count);
     r_pos += count;
 }
 
@@ -141,7 +141,7 @@ void NET_Packet::read_string(pstr dest, u32 size)
     u32 length;
     const pcstr string = read_string(length);
     R_ASSERT2(length < size, "buffer overrun");
-    CopyMemory(dest, string, length + 1);
+    std::memcpy(dest, string, length + 1);
 }
 
 // reading - utilities

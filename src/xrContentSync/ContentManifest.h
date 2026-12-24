@@ -12,6 +12,7 @@
 // It therefore depends on nothing but the standard library - no xrCore types, no allocators.
 
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -84,7 +85,7 @@ bool Parse(std::string_view text, Manifest& manifest, std::string& error);
 
 // Convenience: read the file at `path` and parse it. Missing file, unreadable file and
 // malformed content are all failures, distinguished only by `error`.
-bool ParseFile(const std::wstring& path, Manifest& manifest, std::string& error);
+bool ParseFile(const std::filesystem::path& path, Manifest& manifest, std::string& error);
 
 // Lowercase hex check, used by every consumer that accepts a hash from data.
 bool IsSha256Hex(std::string_view value);

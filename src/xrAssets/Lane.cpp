@@ -95,10 +95,10 @@ void Lane::run()
         ++m_loading;
         m_spare += spare;
         if (spare)
-            Threading::SetCurrentThreadPriorityLevel(Threading::priority_level::below_normal);
+            Platform::set_thread_priority(Platform::ThreadPriority::below_normal);
         load(place, guard);
         if (spare)
-            Threading::SetCurrentThreadPriorityLevel(Threading::priority_level::normal);
+            Platform::set_thread_priority(Platform::ThreadPriority::normal);
         m_spare -= spare;
         --m_loading;
     }
