@@ -3,6 +3,7 @@
 #include "inventory_item_object.h"
 #include "HudSound.h"
 #include "light_fixture.h"
+#include "xrEngine/ObjectRef.h"
 
 class CLAItem;
 class CNightVisionEffector;
@@ -151,7 +152,7 @@ private:
 
 class CNightVisionEffector
 {
-    CActor* m_pActor;
+    ObjectRef<CActor> m_pActor;
     HUD_SOUND_COLLECTION m_sounds;
 
 public:

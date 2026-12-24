@@ -326,7 +326,7 @@ protected:
     void SpawnArtefact() const;
 
 protected:
-    xr_vector<CArtefact*> m_SpawnedArtefacts;
+    xr_vector<ObjectRef<CArtefact>> m_SpawnedArtefacts;
 
     //вероятность того, что артефакт засповниться при единичном
     //срабатывании аномалии

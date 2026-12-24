@@ -89,7 +89,7 @@ private:
     };
     xr_vector<weapon_bone_fix> m_weapon_bone_fixes;
     CPhysicsElement* m_weapon_attach_bone{};
-    CPhysicsShellHolder* m_active_item_obj{};
+    ObjectRef<CPhysicsShellHolder> m_active_item_obj;
     SHit m_sv_hit;
     ObjectRef<IGameObject> m_sv_hit_by; // a hit of one that is gone is no hit to die of
     u32 m_hit_valide_time{ u32(-1) };

@@ -189,7 +189,7 @@ void CGrenade::Throw()
     if (!m_fake_missile)
         return;
 
-    CGrenade* pGrenade = smart_cast<CGrenade*>(m_fake_missile);
+    CGrenade* pGrenade = smart_cast<CGrenade*>(m_fake_missile.get());
     VERIFY(pGrenade);
 
     u32 destroyTime = m_dwDestroyTimeMax;
@@ -334,7 +334,7 @@ void CGrenade::DeactivateItem()
     {
         if (m_fake_missile)
         {
-            CGrenade* pGrenade = smart_cast<CGrenade*>(m_fake_missile);
+            CGrenade* pGrenade = smart_cast<CGrenade*>(m_fake_missile.get());
             if (pGrenade)
             {
                 if (m_pInventory->GetOwner())

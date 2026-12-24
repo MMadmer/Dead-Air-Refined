@@ -427,7 +427,11 @@ void CUIMainIngameWnd::AnimateContacts(bool b_snd)
         HUD_SOUND_ITEM::PlaySound(m_contactSnd, Fvector().set(0, 0, 0), nullptr, true);
 }
 
-void CUIMainIngameWnd::SetPickUpItem(CInventoryItem* PickUpItem) { m_pPickUpItem = PickUpItem; };
+void CUIMainIngameWnd::SetPickUpItem(CInventoryItem* PickUpItem)
+{
+    m_pPickUpItem = {PickUpItem, PickUpItem ? &PickUpItem->object() : nullptr};
+}
+
 void CUIMainIngameWnd::UpdatePickUpItem()
 {
     if (!m_pPickUpItem || !Level().CurrentViewEntity() || !smart_cast<CActor*>(Level().CurrentViewEntity()) ||

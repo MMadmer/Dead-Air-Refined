@@ -692,7 +692,7 @@ void CCharacterPhysicsSupport::ActivateShell(IGameObject* who)
 }
 bool CCharacterPhysicsSupport::has_shell_collision_place(const CPhysicsShellHolder* obj) const
 {
-    return m_active_item_obj && obj == m_active_item_obj;
+    return obj && m_active_item_obj == obj;
 }
 void CCharacterPhysicsSupport::on_child_shell_activate(CPhysicsShellHolder* obj)
 {

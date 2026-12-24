@@ -174,8 +174,11 @@ void CCustomRocket::ObjectContactCallback(bool& do_collide, SPHContact& contact)
         return;
 
     CCustomRocket* rocket = smart_cast<CCustomRocket*>(contact.own.holder);
-    if (!rocket || rocket->m_contact.contact || !rocket->m_pOwner ||
-        smart_cast<CGameObject*>(contact.other.holder) == rocket->m_pOwner)
+    // A rocket outlives whoever launched it, and one that nobody has launched hits nothing.
+    if (!rocket || rocket->m_contact.contact || !rocket->m_pOwner.handle())
+        return;
+    const CGameObject* struck = smart_cast<CGameObject*>(contact.other.holder);
+    if (struck && rocket->m_pOwner == struck)
         return;
 
     Fvector position = rocket->Position();

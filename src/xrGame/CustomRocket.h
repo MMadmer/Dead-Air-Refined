@@ -7,6 +7,7 @@
 
 #include "light_fixture.h"
 #include "physic_item.h"
+#include "xrEngine/ObjectRef.h"
 #include "xrPhysics/PHUpdateObject.h"
 
 class CRocketLauncher;
@@ -59,7 +60,6 @@ public:
     //////////////////////////////////////////////////////////////////////////
 public:
 #ifdef DEBUG
-    CGameObject* owner() { return m_pOwner; }
 #endif
     virtual void StartEngine();
     virtual void StopEngine();
@@ -75,7 +75,7 @@ public:
 
 protected:
     //указатель на владельца RocketLauncher - который стреляет ракету
-    CGameObject* m_pOwner;
+    ObjectRef<CGameObject> m_pOwner;
 
     SRoketContact m_contact;
     //параметры которые задаются RocketLauncher-ом перед пуском
