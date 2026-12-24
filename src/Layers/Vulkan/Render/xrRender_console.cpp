@@ -220,7 +220,7 @@ int ps_r__gtao_temporal = 1;
 float ps_r__gtao_blend = 0.12f;
 // The local lights' inverse-square falloff (da_light_falloff.h), look constants: its share, core and gain.
 float ps_r__light_falloff = 1.f;
-// The decals' normal and gloss (da_wmark_gbuf.ps), look constants: on, the bump of their coverage, the gloss of blood and
+// The decals' normal and gloss (da_decal_surface.ps), look constants: on, the bump of their coverage, the gloss of blood and
 // of the rest.
 int ps_r__wmark_gbuf = 1;
 float ps_r__wmark_bump = 3.f;

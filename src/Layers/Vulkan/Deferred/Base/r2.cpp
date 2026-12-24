@@ -11,6 +11,7 @@
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "Layers/Vulkan/Render/SkeletonCustom.h"
 #include "Layers/Vulkan/Render/Skinning.h"
+#include "Layers/Vulkan/Render/da_decals.h"
 #include "Layers/Vulkan/Render/dxWallMarkArray.h"
 #include "Layers/Vulkan/Render/dxUIShader.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -500,7 +501,7 @@ static class cl_da_light_falloff : public R_constant_setup
     }
 } binder_da_light_falloff;
 
-// The decals' G-buffer pass (da_wmark_gbuf.ps): the bump of their coverage, the gloss of blood and of the rest, the
+// The marks' normal and gloss (da_decal_surface.ps): the bump of their coverage, the gloss of blood and of the rest, the
 // frame's turn of the dither.
 static class cl_da_wmark : public R_constant_setup
 {
@@ -840,6 +841,7 @@ void CRender::destroy()
     // the resource manager after it was gone).
     da_lv_reset();
     da_light_grid_reset();
+    da_decals_reset();
     da_grass_destroy();
     da_hzb_destroy();
     da_clusters_destroy();
@@ -1112,9 +1114,7 @@ void CRender::add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::
     if (T->suppress_wm)
         return;
     VERIFY2(_valid(P) && _valid(s) && verts && (s > EPS_L), "Invalid static wallmark params");
-    if (!Wallmarks)
-        return;
-    Wallmarks->AddStaticWallmark(T, verts, P, &*S, s);
+    da_decals_add(S, *T, verts, P, s);
 }
 
 void CRender::add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float s, CDB::TRI* T, Fvector* V)
@@ -1131,30 +1131,15 @@ void CRender::add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, 
     add_StaticWallmark(pShader->hShader, P, s, T, V);
 }
 
-void CRender::clear_static_wallmarks()
-{
-    if (Wallmarks)
-        Wallmarks->clear();
-}
-void CRender::add_SkeletonWallmark(intrusive_ptr<CSkeletonWallmark> wm)
-{
-    if (Wallmarks)
-        Wallmarks->AddSkeletonWallmark(wm);
-}
-void CRender::add_SkeletonWallmark(
-    const Fmatrix* xf, CKinematics* obj, ref_shader& sh, const Fvector& start, const Fvector& dir, float size)
-{
-    if (!Wallmarks)
-        return;
-    Wallmarks->AddSkeletonWallmark(xf, obj, sh, start, dir, size);
-}
+void CRender::clear_static_wallmarks() { da_decals_clear(); }
+void CRender::remove_static_wallmarks(const Fbox& changed) { da_decals_remove(changed); }
+
 void CRender::add_SkeletonWallmark(
     const Fmatrix* xf, IKinematics* obj, IWallMarkArray* pArray, const Fvector& start, const Fvector& dir, float size)
 {
-    dxWallMarkArray* pWMA = (dxWallMarkArray*)pArray;
-    ref_shader* pShader = pWMA->dxGenerateWallmark();
-    if (pShader)
-        add_SkeletonWallmark(xf, (CKinematics*)obj, *pShader, start, dir, size);
+    ref_shader* shader = static_cast<dxWallMarkArray*>(pArray)->dxGenerateWallmark();
+    if (shader && obj)
+        da_decals_add(*shader, *static_cast<CKinematics*>(obj), *xf, start, dir, size);
 }
 
 void CRender::rmNear(CBackend& cmd_list)

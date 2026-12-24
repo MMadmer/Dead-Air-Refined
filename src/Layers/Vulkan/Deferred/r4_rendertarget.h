@@ -136,11 +136,6 @@ public:
     ref_geom g_smap_cache_quad;
     // The cache's quad over the viewport: xy the slot's corner, z the face size, w 1 = clear (da_smap_cache.cpp).
     void phase_smap_cache_quad(CBackend& cmd_list, float x, float y, float size, float clear);
-    // The decals' G-buffer pass (WallmarksEngine.cpp): the albedo's gloss and the normal channels as targets.
-    void phase_wallmarks_gbuf();
-    void phase_wallmarks_gbuf_masks();
-    bool wallmarks_gbuf_ready() const { return m_wmark_gbuf_ok; }
-    bool m_wmark_gbuf_ok = false;
     ref_rt rt_smap_rain;
     // The sun's exact early-out (r4_rendertarget_accum_direct.cpp, render_phase_sun.cpp): the 8x8
     // blocks' depth range of a cascade, the ranges over 3x3 blocks of the three cascades one under the other, and the
@@ -395,6 +390,10 @@ public:
     void phase_hdao();
     void phase_downsamp();
     void phase_wallmarks();
+    // The targets of the marks (da_decals.cpp): the albedo, or the gloss and the normal, whose masks are set after each
+    // draw's element.
+    void phase_decals(CBackend& cmd_list, bool surface);
+    void phase_decals_masks(CBackend& cmd_list);
 
     void phase_smap_direct(CBackend& cmd_list, light *L, u32 sub_phase);
     void phase_smap_direct_tsh(CBackend& cmd_list, light *L, u32 sub_phase);

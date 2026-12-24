@@ -104,6 +104,7 @@ void OnChanged(const Fbox& box)
     Nav::Queue(box, s_loading);
     if (s_loading)
         return;
+    GEnv.Render->remove_static_wallmarks(box);
     // What lay on the ground or in it finds its place again.
     constexpr float reach = 1.f;
     CObjectList& objects = g_pGameLevel->Objects;

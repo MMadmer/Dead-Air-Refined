@@ -100,7 +100,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         RImplementation.Vertex.Unlock(3, g_combine_2UV->vb_stride);
         RCache.set_Geometry(g_combine_2UV);
 
-        // The models that wet themselves (k_model_wet_stencil) are left out while they do.
+        // The models that wet themselves (k_stencil_model) are left out while they do.
         const u32 mask = da_wet_detail() ? 0x03 : 0x01;
 
         //	Use for intermediate results

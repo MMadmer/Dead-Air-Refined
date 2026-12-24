@@ -470,10 +470,8 @@ void R_dsgraph_structure::add_leafs_dynamic(IRenderable* root, dxRender_Visual* 
         else
         {
             pV->CalculateBones(TRUE);
-            if (o.phase == CRender::PHASE_NORMAL)
-            {
-                pV->CalculateWallmarks(root ? root->renderable_HUD() : false); //. bug?
-            }
+            if (o.phase == CRender::PHASE_NORMAL && !(root && root->renderable_HUD()))
+                pV->shown_frame = Device.dwFrame;
             for (auto& i : pV->children)
             {
                                                              // [use shader data from parent model, rather than it childrens]

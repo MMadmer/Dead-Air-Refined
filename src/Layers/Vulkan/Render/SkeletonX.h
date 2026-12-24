@@ -86,6 +86,16 @@ public:
     void AfterLoad(CKinematics* parent, u16 child_idx);
     void EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id);
     BOOL PickBone(IKinematics::pick_result& r, float dist, const Fvector& start, const Fvector& dir, u16 bone_id);
-    void FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size, u16 bone_id);
+
+    // A face of the skin a ray met.
+    struct PickedFace
+    {
+        SkinVertex face[3];
+        Fvector tri[3]; // in the pose the skeleton stands in now
+        float u, v; // the shares of the second and the third vertex
+        float range;
+    };
+    // The nearest of the bone's faces the ray meets, no farther than `nearest.range`: clothes fold over one another.
+    bool PickFace(PickedFace& nearest, const Fvector& start, const Fvector& dir, u16 bone_id);
 };
 } // namespace xray::render

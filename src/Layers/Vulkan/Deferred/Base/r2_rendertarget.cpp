@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "xrEngine/Environment.h"
 #include "Layers/Vulkan/Render/ResourceManager.h"
+#include "Layers/Vulkan/Render/blenders/uber_deffer.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_occq.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_mask.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_direct.h"
@@ -494,10 +495,6 @@ CRenderTarget::CRenderTarget()
         // The light volumes' buffer and shader are made again at the next draw.
         da_lv_reset();
         da_light_grid_reset();
-        // The decals' G-buffer pass ships its shader with the content as well.
-        IReader* wmark_ps = open_shader("da_wmark_gbuf.ps");
-        m_wmark_gbuf_ok = wmark_ps != nullptr;
-        FS.r_close(wmark_ps);
         FS.r_close(smap_cache_ps);
         rt_smap_rain.create(r2_RT_smap_rain, options.rain_smapsize, options.rain_smapsize, depth_format);
         // The sun's exact early-out (r4_rendertarget.h): only for the single-sampled hardware maps of the new cascades.
@@ -873,7 +870,7 @@ CRenderTarget::~CRenderTarget()
 
 void CRenderTarget::reset_light_marker(CBackend& cmd_list, bool bResetStencil)
 {
-    dwLightMarkerID = 5;
+    dwLightMarkerID = k_stencil_light;
     if (bResetStencil)
     {
         u32 Offset;

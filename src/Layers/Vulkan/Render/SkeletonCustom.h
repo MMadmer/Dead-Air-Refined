@@ -2,6 +2,7 @@
 
 #include "FHierrarhyVisual.h"
 #include "BoneSet.h"
+#include "da_decal_marks.h"
 #include "SkinVertex.h"
 #include "Skinning.h"
 #include "xrCore/Animation/Bone.hpp"
@@ -28,61 +29,6 @@ struct UCalc_mtlock
     UCalc_mtlock() { UCalc_Mutex.Enter(); }
     ~UCalc_mtlock() { UCalc_Mutex.Leave(); }
 };
-
-#pragma warning(push)
-#pragma warning(disable : 4275)
-class CSkeletonWallmark : public intrusive_base // 4+4+4+12+4+16+16 = 60 + 4 = 64
-{
-#pragma warning(pop)
-    CKinematics* m_Parent; // 4
-    const Fmatrix* m_XForm; // 4
-    ref_shader m_Shader; // 4
-    Fvector3 m_ContactPoint; // 12      model space
-    float m_fTimeStart; // 4
-public:
-#ifdef DEBUG
-    u32 used_in_render;
-#endif
-    Fsphere m_LocalBounds; // 16        model space
-    struct WMFace
-    {
-        SkinVertex vert[3];
-        Fvector2 uv[3];
-    };
-    using WMFacesVec = xr_vector<WMFace>;
-    WMFacesVec m_Faces; // 16
-public:
-    Fsphere m_Bounds; // 16     world space
-public:
-    CSkeletonWallmark(CKinematics* p, const Fmatrix* m, ref_shader s, const Fvector& cp, float ts)
-        : m_Parent(p), m_XForm(m), m_Shader(s), m_ContactPoint(cp), m_fTimeStart(ts)
-    {
-#ifdef DEBUG
-        used_in_render = u32(-1);
-#endif
-    }
-    ~CSkeletonWallmark()
-#ifdef DEBUG
-    ;
-#else
-    {
-    }
-#endif
-
-    CKinematics* Parent() { return m_Parent; }
-    u32 VCount() { return m_Faces.size() * 3; }
-
-    bool Similar(ref_shader& sh, const Fvector& cp, float eps)
-    {
-        return (m_Shader == sh) && m_ContactPoint.similar(cp, eps);
-    }
-
-    float TimeStart() { return m_fTimeStart; }
-    const Fmatrix* XFORM() { return m_XForm; }
-    const Fvector3& ContactPoint() { return m_ContactPoint; }
-    ref_shader Shader() { return m_Shader; }
-};
-using SkeletonWMVec = xr_vector<intrusive_ptr<CSkeletonWallmark>>;
 
 // sanity check
 #ifdef DEBUG
@@ -136,9 +82,6 @@ public:
     dxRender_Visual* m_lod;
 
 protected:
-    SkeletonWMVec wallmarks;
-    u32 wm_frame;
-
     xr_vector<dxRender_Visual*> children_invisible;
 
     // Globals
@@ -178,11 +121,19 @@ public:
     void* Update_Callback_Param;
 
 public:
-    // wallmarks
-    void AddWallmark(const Fmatrix* parent, const Fvector3& start, const Fvector3& dir, ref_shader shader, float size);
-    void CalculateWallmarks(bool hud);
-    void RenderWallmark(intrusive_ptr<CSkeletonWallmark> wm, FVF::LIT*& verts);
-    void ClearWallmarks();
+    // The frame the main view last listed it in, not in the hands of anybody: what its marks are drawn by (da_decals.h).
+    u32 shown_frame{u32(-1)};
+    // It has carried marks since it was spawned (da_decals.cpp).
+    bool marked{};
+
+    // Where a ray of the world meets the skin, in the pose it stands in: the place and the way of the ray in the space of
+    // the model, and what the place holds on to.
+    struct SkinHit
+    {
+        Fvector point, normal, direction;
+        DecalHold hold;
+    };
+    bool PickSkin(const Fmatrix& parent_xform, const Fvector& start, const Fvector& dir, SkinHit& hit);
 
 public:
     bool PickBone(const Fmatrix& parent_xform, IKinematics::pick_result& r, float dist, const Fvector& start,
