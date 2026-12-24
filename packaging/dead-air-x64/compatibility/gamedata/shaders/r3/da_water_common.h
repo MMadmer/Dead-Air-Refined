@@ -19,21 +19,21 @@
 
 //	x = significant wave height Hs (m), y = peak wavelength (m),
 //	z = Cox-Munk total mean square slope, w = the 10 m wind in m/s, time-filtered.
-uniform float4 da_water_sea;
+static const float4 da_water_sea = da_frame.da_water_sea;
 //	x = mean depth of this level's water body (m), y = the fetch it was solved with (m),
 //	z = reserved, w = how many wave rows carry an amplitude.
-uniform float4 da_water_body;
+static const float4 da_water_body = da_frame.da_water_body;
 //	Two optical profiles, because a level may carry two water materials at once (a clear stream
 //	and a green standing pool). Which one a surface reads is decided at compile time by its own
 //	.s script - that is the only per-material channel the lua shader API gives us.
 //	xyz = extinction sigma_t per channel (1/m), w = the profile's wave damping 0..1: a factor on
 //	the slope variance of everything the wind raises, waves, detail and roughness alike.
-uniform float4 da_water_iop;
-uniform float4 da_water_iopb;
+static const float4 da_water_iop = da_frame.da_water_iop;
+static const float4 da_water_iopb = da_frame.da_water_iopb;
 //	xyz = irradiance reflectance of the water column - what the body glows,
 //	w = surface scum / duckweed coverage 0..1.
-uniform float4 da_water_iop2;
-uniform float4 da_water_iop2b;
+static const float4 da_water_iop2 = da_frame.da_water_iop2;
+static const float4 da_water_iop2b = da_frame.da_water_iop2b;
 
 //	Where the EYE is: x = metres it is below the surface, y = that surface's world Y, z reserved,
 //	w = 1 while it is submerged. All four are zero above water. Bound by cl_da_underwater.
@@ -44,14 +44,14 @@ uniform float4 da_water_iop2b;
 //	they each kept a private copy they were free to decide it differently. They did: one flipped
 //	on a hard boolean at first contact and the other ramped over the first 20 cm, so for that
 //	whole band the two halves of the transition disagreed about which side you were on.
-uniform float4 da_underwater;
+static const float4 da_underwater = da_frame.da_underwater;
 
 //	The water quality ladder, published as a constant rather than a compile-time option
 //	because r__water_underwater and r__water_caustics are CCC_RuntimeInteger - they change
 //	live, and a shader-cache key would not follow them.
 //	x = underwater tier 1..4 (1 tint, 2 +fog, 3 +warp, 4 full)
 //	y = 1 when caustics are on for this preset, z/w reserved.
-uniform float4 da_water_qual;
+static const float4 da_water_qual = da_frame.da_water_qual;
 
 //	Metres of submersion the whole underwater stack ramps in over. Breaking the surface has to be
 //	a transition and not a cut: there is a TAA pass downstream and a hard switch ghosts across it.
@@ -75,8 +75,8 @@ float da_uw_amount()
 //	Eight waves, pre-transposed on the CPU like the wind motors and the impact slots.
 //	Row = (theta, k, A, phi): heading in world XZ radians, wavenumber 2pi/lambda, amplitude in
 //	metres, phase offset. Dispersion and the depth cut are evaluated here, per pixel.
-uniform float4x4 da_water_wave0;
-uniform float4x4 da_water_wave1;
+#define da_water_wave0 da_frame.da_water_wave0
+#define da_water_wave1 da_frame.da_water_wave1
 
 #define DA_W_G 9.81f
 

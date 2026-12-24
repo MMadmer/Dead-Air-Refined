@@ -284,3 +284,10 @@ ALint64SOFT SoundDevice::end_of(ALuint source, double seconds) const
     m_get_offset(source, AL_SEC_OFFSET_CLOCK_SOFT, offset);
     return ALint64SOFT((offset[1] + seconds - offset[0]) * 1e9);
 }
+
+double SoundDevice::until_heard(ALuint source, double seconds) const
+{
+    ALdouble offset[2]{}; // in the queue, and how long the device takes to play what it was given
+    m_get_offset(source, AL_SEC_OFFSET_LATENCY_SOFT, offset);
+    return seconds - offset[0] + offset[1];
+}

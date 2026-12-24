@@ -1,6 +1,5 @@
 [CmdletBinding()]
 param(
-    [string]$PortVersion = "1.7.0",
     [string]$ConverterPath = (& "$PSScriptRoot\..\place.ps1" converter),
     [switch]$CompatibilityArchiveOnly,
     [switch]$SkipArchive,
@@ -15,18 +14,16 @@ param(
     # so there is no default: content is never optional. (Only a release needs it: the
     # compatibility archive alone is built before it is read.)
     [string]$ContentManifest,
+    # The files of Dead Air itself (tools\package\game_files.py list).
+    [string]$GameFiles = (Join-Path $PSScriptRoot "..\..\packaging\dead-air-x64\content\game-files.txt"),
     # Where the installer, the archives and the payload trees land. A QA build against a
     # synthetic content set points this elsewhere, so it can never overwrite the release
-    # build of the same version.
+    # build of the same version. Such a build is no release: it needs no profile and leaves no record.
     [string]$ArtifactDirectory
 )
 
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "dead_air_x64_compatibility_archive.ps1")
-
-if ($PortVersion -notmatch '^\d+\.\d+\.\d+$') {
-    throw "PortVersion must use numeric SemVer format, for example 1.0.1."
-}
 
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $productVersionHeader = Join-Path $repositoryRoot "src\xrCore\ProductVersion.h"
@@ -35,18 +32,17 @@ $productVersionMatch = [regex]::Match(
     $productVersionSource,
     '(?m)^#define\s+DAR_VERSION_STRING\s+"(?<version>\d+\.\d+\.\d+)"\s*$'
 )
-if (-not $productVersionMatch.Success -or $PortVersion -ne $productVersionMatch.Groups['version'].Value) {
-    throw "PortVersion must match the version compiled into the game."
+if (-not $productVersionMatch.Success) {
+    throw "DAR_VERSION_STRING was not found in $productVersionHeader."
 }
+$PortVersion = $productVersionMatch.Groups['version'].Value
 
 $artifactRoot = if ($ArtifactDirectory) { [IO.Path]::GetFullPath($ArtifactDirectory) }
     else { Join-Path $repositoryRoot "artifacts" }
 $packageName = "Dead-Air-Refined-$PortVersion"
 $outputRoot = Join-Path $artifactRoot "$packageName-installer-files"
-$rawOutputRoot = Join-Path $artifactRoot "$packageName-update-files"
+$payloadRoot = Join-Path $artifactRoot "$packageName-update-files"
 $officialModulesRoot = Join-Path $artifactRoot "$packageName-official-modules"
-# Inno Setup extracts a dontcopy file under its source name, which the script asks for.
-$officialFilesList = Join-Path $officialModulesRoot "official-files.txt"
 # The complete payload: the manual install and the fallback every installation can always take.
 # The name is the one every client since 1.0 looks for - renaming it would hide every later
 # release from the installations already in the field. The pack beside it holds the same files
@@ -56,12 +52,13 @@ $packPath = Join-Path $artifactRoot "$packageName-Update.pack"
 $runtimeRoot = Join-Path $repositoryRoot "bin\x64\Release"
 $installerSource = Join-Path $repositoryRoot "packaging\dead-air-x64\installer\DeadAir-x64.iss"
 $runtimeManifestPath = Join-Path $repositoryRoot "packaging\dead-air-x64\installer\runtime-files.txt"
-$launcherSource = Join-Path $repositoryRoot "packaging\dead-air-x64\installer\UninstallLauncher.cpp"
-$launcherOutputRoot = Join-Path $repositoryRoot "build\installer"
-$launcherOutput = Join-Path $launcherOutputRoot "Uninstall Dead Air x64.exe"
-$launcherObject = Join-Path $launcherOutputRoot "UninstallLauncher.obj"
-$updaterOutput = Join-Path $launcherOutputRoot "DeadAirUpdater.exe"
-$contentFetcherOutput = Join-Path $launcherOutputRoot "DeadAirContent.exe"
+$releaseTool = Join-Path $PSScriptRoot "release.py"
+$workRoot = Join-Path $repositoryRoot "build\installer"
+# The programs of an installation that run without the game's files (packaging\dead-air-x64\installer\CMakeLists.txt).
+$launcher = Join-Path $runtimeRoot "Uninstall Dead Air Refined.exe"
+$updater = Join-Path $runtimeRoot "DeadAirUpdater.exe"
+$contentFetcher = Join-Path $workRoot "DeadAirContent.exe"
+$listsRoot = Join-Path $workRoot "lists"
 # The wizard's liveness probe must open the very mutex the fetcher creates. The name lives in
 # one place - ContentPaths.h - and is read from there, never retyped: the Setup first published
 # for 1.4.0 carried a hand-copied spelling that did not match and reported every real download
@@ -73,9 +70,9 @@ if (-not $contentMutexMatch.Success) {
     throw "FetchMutexName was not found in $contentPathsHeader."
 }
 $contentMutexName = $contentMutexMatch.Groups['name'].Value -replace '\\\\', '\'
-$maintenanceOutputRoot = Join-Path $launcherOutputRoot "maintenance"
+$maintenanceOutputRoot = Join-Path $workRoot "maintenance"
 $maintenanceOutput = Join-Path $maintenanceOutputRoot "Dead-Air-Refined-Maintenance.exe"
-$compatibilityArchive = Join-Path $launcherOutputRoot "xtra_dead_air_x64.xdb0"
+$compatibilityArchive = Join-Path $workRoot "xtra_dead_air_x64.xdb0"
 $innoRoot = Join-Path $repositoryRoot "tools\third_party\inno-setup"
 $innoCompilerRoot = Join-Path $innoRoot "compiler"
 $innoCompiler = Join-Path $innoCompilerRoot "ISCC.exe"
@@ -128,25 +125,11 @@ function Initialize-InnoSetupCompiler {
     }
 }
 
-function Build-NativeHelpers {
-    New-Item -ItemType Directory -Path $launcherOutputRoot -Force | Out-Null
-    $developerPrompt = & (Join-Path $PSScriptRoot "..\build\developer_prompt.ps1")
-    $command =
-        $developerPrompt + ' && ' +
-        'cl.exe /nologo /O2 /EHsc /std:c++23 /utf-8 /MT /W4 /WX /DUNICODE /D_UNICODE ' +
-        '/Fo:"' + $launcherObject + '" /Fe:"' + $launcherOutput + '" "' + $launcherSource + '" ' +
-        '/link /SUBSYSTEM:WINDOWS shell32.lib user32.lib'
-    & cmd.exe /d /s /c $command
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $launcherOutput)) {
-        throw "The uninstaller launcher build failed."
+function Invoke-ReleaseTool {
+    & python $releaseTool @args | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        throw "tools\package\release.py $($args[0]) failed."
     }
-
-    & (Join-Path $PSScriptRoot "build_updater.ps1") -Out $updaterOutput
-
-    # The installer's content fetcher IS the updater - the mode comes from the command line. A
-    # byte copy rather than a second link keeps one binary and removes any possibility of the
-    # two drifting apart.
-    Copy-Item -LiteralPath $updaterOutput -Destination $contentFetcherOutput -Force
 }
 
 # The official modules (docs/dead-air/MOD_UPDATES.md 4.1): built from addons\ by the Grizzly Editor,
@@ -160,11 +143,22 @@ function Build-OfficialModules {
         Remove-Item -LiteralPath $officialModulesRoot -Recurse -Force
     }
     & (Join-Path $PSScriptRoot "build_official_modules.ps1") -Out $officialModulesRoot -List
+}
+
+# What Setup keeps in order: the files of the runtime and of the official modules. (Inno Setup extracts a file it does not
+# install under its own name, which the script asks for.)
+function New-FileLists {
+    if (Test-Path -LiteralPath $listsRoot) {
+        Remove-Item -LiteralPath $listsRoot -Recurse -Force
+    }
+    New-Item -ItemType Directory -Path $listsRoot -Force | Out-Null
     $modules = Join-Path $officialModulesRoot "modules"
-    $files = @(Get-ChildItem -LiteralPath $modules -Recurse -File |
-        ForEach-Object { "modules\" + $_.FullName.Substring($modules.Length + 1) } |
-        Sort-Object)
-    [IO.File]::WriteAllLines($officialFilesList, [string[]]$files)
+    [string[]]$files = Get-ChildItem -LiteralPath $modules -Recurse -File |
+        ForEach-Object { "modules\" + $_.FullName.Substring($modules.Length + 1) }
+    [Array]::Sort($files, [StringComparer]::Ordinal)
+    [IO.File]::WriteAllLines((Join-Path $listsRoot "official-files.txt"), $files)
+    Copy-Item -LiteralPath $runtimeManifestPath -Destination $listsRoot
+    Invoke-ReleaseTool stamp (Join-Path $listsRoot "official-files.txt") (Join-Path $listsRoot "runtime-files.txt")
 }
 
 function Build-MaintenanceInstaller {
@@ -176,10 +170,7 @@ function Build-MaintenanceInstaller {
         "/DRepoRoot=$repositoryRoot",
         "/DPortVersion=$PortVersion",
         "/DOutputDirectory=$maintenanceOutputRoot",
-        "/DLauncherPath=$launcherOutput",
-        "/DCompatibilityArchive=$compatibilityArchive",
-        "/DUpdaterPath=$updaterOutput",
-        "/DOfficialFilesList=$officialFilesList",
+        "/DListsRoot=$listsRoot",
         "/DMaintenanceOnly=1",
         $installerSource
     )
@@ -189,67 +180,39 @@ function Build-MaintenanceInstaller {
     }
 }
 
+# The files of the installation, once: Setup, the manual archive and the update pack are made from this folder.
+function New-Payload {
+    Assert-PathInside -Parent $artifactRoot -Child $payloadRoot
+    if (Test-Path -LiteralPath $payloadRoot) {
+        Remove-Item -LiteralPath $payloadRoot -Recurse -Force
+    }
+    foreach ($folder in "database", ".dead-air-x64", "appdata\savedgames") {
+        New-Item -ItemType Directory -Path (Join-Path $payloadRoot $folder) -Force | Out-Null
+    }
+
+    foreach ($file in $manifestFiles) {
+        Copy-Item -LiteralPath (Join-Path $runtimeRoot $file) -Destination $payloadRoot
+    }
+    Copy-Item -LiteralPath $launcher, $updater -Destination $payloadRoot
+    Copy-Item -LiteralPath $compatibilityArchive -Destination (Join-Path $payloadRoot "database\xtra_dead_air_x64.xdb0")
+    Copy-Item -LiteralPath $maintenanceOutput -Destination (Join-Path $payloadRoot ".dead-air-x64\Dead-Air-Refined-Maintenance.exe")
+    Copy-Item -LiteralPath $runtimeManifestPath -Destination (Join-Path $payloadRoot ".dead-air-x64\runtime-files.txt")
+    # The trust root travels with the payload. Without it a manual extraction produces an
+    # installation that cannot say what content it should have, comes up in recovery, and cannot
+    # even repair itself - the repair needs a manifest to repair against.
+    Copy-Item -LiteralPath $contentManifestStaged -Destination (Join-Path $payloadRoot ".dead-air-x64\content-manifest.txt")
+    # The official modules travel as files of the game: the update's manifest names every one of
+    # them, so a file a new version of a module dropped goes with the update.
+    Copy-Item -LiteralPath (Join-Path $officialModulesRoot "modules") -Destination (Join-Path $payloadRoot "modules") -Recurse
+    Invoke-ReleaseTool payload $payloadRoot
+}
+
 function New-UpdateArchive {
     if ($SkipArchive) {
         return
     }
-
-    Assert-PathInside -Parent $artifactRoot -Child $rawOutputRoot
     Assert-PathInside -Parent $artifactRoot -Child $archivePath
-    if (Test-Path -LiteralPath $rawOutputRoot) {
-        Remove-Item -LiteralPath $rawOutputRoot -Recurse -Force
-    }
-    if (Test-Path -LiteralPath $archivePath) {
-        Remove-Item -LiteralPath $archivePath -Force
-    }
-    New-Item -ItemType Directory -Path $rawOutputRoot -Force | Out-Null
-    New-Item -ItemType Directory -Path (Join-Path $rawOutputRoot "database") -Force | Out-Null
-    New-Item -ItemType Directory -Path (Join-Path $rawOutputRoot ".dead-air-x64") -Force | Out-Null
-    New-Item -ItemType Directory -Path (Join-Path $rawOutputRoot "appdata\savedgames") -Force | Out-Null
-
-    foreach ($file in $manifestFiles) {
-        Copy-Item -LiteralPath (Join-Path $runtimeRoot $file) -Destination $rawOutputRoot
-    }
-    Copy-Item -LiteralPath $compatibilityArchive -Destination (Join-Path $rawOutputRoot "database\xtra_dead_air_x64.xdb0")
-    Copy-Item -LiteralPath $launcherOutput -Destination (Join-Path $rawOutputRoot "Uninstall Dead Air Refined.exe")
-    Copy-Item -LiteralPath $updaterOutput -Destination (Join-Path $rawOutputRoot "DeadAirUpdater.exe")
-    Copy-Item -LiteralPath $maintenanceOutput -Destination (Join-Path $rawOutputRoot ".dead-air-x64\Dead-Air-Refined-Maintenance.exe")
-    Copy-Item -LiteralPath $runtimeManifestPath -Destination (Join-Path $rawOutputRoot ".dead-air-x64\runtime-files.txt")
-    # The trust root travels with the payload. Without it a manual extraction produces an
-    # installation that cannot say what content it should have, comes up in recovery, and cannot
-    # even repair itself - the repair needs a manifest to repair against.
-    Copy-Item -LiteralPath $contentManifestStaged -Destination (Join-Path $rawOutputRoot ".dead-air-x64\content-manifest.txt")
-    # The official modules travel as files of the game: the update's manifest names every one of
-    # them, so a file a new version of a module dropped goes with the update.
-    Copy-Item -LiteralPath (Join-Path $officialModulesRoot "modules") -Destination (Join-Path $rawOutputRoot "modules") -Recurse
-
-    $manifest = [Collections.Generic.List[string]]::new()
-    $manifest.Add("schema=dead-air-refined.update/1")
-    $manifest.Add("version=$PortVersion")
-    Get-ChildItem -LiteralPath $rawOutputRoot -Recurse -File |
-        Sort-Object { $_.FullName.Substring($rawOutputRoot.Length + 1) } |
-        ForEach-Object {
-            $relative = $_.FullName.Substring($rawOutputRoot.Length + 1).Replace('\', '/')
-            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            $manifest.Add("$hash`t$($_.Length)`t$relative")
-        }
-    [IO.File]::WriteAllText(
-        (Join-Path $rawOutputRoot "update-manifest.txt"),
-        [string]::Join("`n", $manifest) + "`n",
-        [Text.UTF8Encoding]::new($false)
-    )
-
-    $sevenZip = (Get-Command 7z.exe -ErrorAction Stop).Source
-    Push-Location $rawOutputRoot
-    try {
-        & $sevenZip a -tzip -mx=9 $archivePath "*"
-        if ($LASTEXITCODE -ne 0) {
-            throw "7-Zip failed with exit code $LASTEXITCODE."
-        }
-    }
-    finally {
-        Pop-Location
-    }
+    Invoke-ReleaseTool zip $payloadRoot $archivePath
 }
 
 function New-UpdatePack {
@@ -286,7 +249,8 @@ function Build-CompatibilityArchive {
     $arguments = @{
         RepositoryRoot = $repositoryRoot
         ConverterPath = $ConverterPath
-        WorkRoot = $launcherOutputRoot
+        WorkRoot = $workRoot
+        Release = -not $CompatibilityArchiveOnly -and -not $ArtifactDirectory
     }
     New-DeadAirCompatibilityArchive @arguments
 }
@@ -297,30 +261,30 @@ if ($CompatibilityArchiveOnly) {
     return
 }
 
-if (-not (Test-Path -LiteralPath (Join-Path $runtimeRoot "xrEngine.exe"))) {
-    throw "Build the x64 Release runtime before creating the installer."
+$ownPrograms = "xrEngine.exe", "xrVoxel.dll", "DeadAirUpdater.exe", "Uninstall Dead Air Refined.exe" |
+    ForEach-Object { Join-Path $runtimeRoot $_ }
+foreach ($program in $ownPrograms) {
+    if (-not (Test-Path -LiteralPath $program -PathType Leaf)) {
+        throw "There is no ${program}: run tools\build\build_x64.ps1 -Clean first."
+    }
 }
 
 $manifestFiles = Get-Content -LiteralPath $runtimeManifestPath |
     ForEach-Object Trim |
     Where-Object { $_ }
-# Build-time tools land in the same output directory as the runtime but never ship: the delta
-# cutter and the archive packer are consumed by the packaging scripts on the release machine only.
-$buildOnlyTools = @("GrizzlyDelta.exe", "GrizzlyPack.exe")
+# (The build's own tools and the tests land in the same folder: what is held to the list are the game and its libraries.)
 $actualRuntimeFiles = Get-ChildItem -LiteralPath $runtimeRoot -File |
-    Where-Object { ($_.Extension -in ".exe", ".dll" -or $_.Name -eq "ThirdPartyLicenses.txt") -and $_.Name -notin $buildOnlyTools } |
-    Sort-Object Name |
+    Where-Object { $_.Extension -eq ".dll" -or $_.Name -in "xrEngine.exe", "ThirdPartyLicenses.txt" } |
     ForEach-Object Name
 $manifestDifference = Compare-Object $manifestFiles $actualRuntimeFiles
 if ($manifestDifference) {
     throw "runtime-files.txt does not match the x64 Release output:`n$($manifestDifference | Out-String)"
 }
 
-Initialize-InnoSetupCompiler
-Build-NativeHelpers
-Build-CompatibilityArchive
-Build-OfficialModules
-Build-MaintenanceInstaller
+Invoke-ReleaseTool programs $updater $launcher
+if (-not $ArtifactDirectory) {
+    Invoke-ReleaseTool profile
+}
 
 # The content manifest is the trust root: it ships inside every payload and everything afterwards
 # measures the installation against it. No default and no fallback - a build that cannot find it
@@ -331,7 +295,8 @@ if (-not $ContentManifest) {
 if (-not (Test-Path -LiteralPath $ContentManifest -PathType Leaf)) {
     throw "The content manifest was not found: $ContentManifest. Build the content bundles first."
 }
-$contentManifestStaged = Join-Path $launcherOutputRoot "content-manifest.txt"
+$contentManifestStaged = Join-Path $workRoot "content-manifest.txt"
+New-Item -ItemType Directory -Path $workRoot -Force | Out-Null
 Copy-Item -LiteralPath $ContentManifest -Destination $contentManifestStaged -Force
 
 # Sized from the manifest itself so it cannot go stale: the sum of every declared bundle, plus a
@@ -351,7 +316,31 @@ if ($contentBytes -le 0) {
 }
 $contentBytes = [int64]($contentBytes * 1.1)
 
-New-Item -ItemType Directory -Path $artifactRoot -Force | Out-Null
+# The files of the game itself, which an installation into an empty folder downloads as well.
+$gameFilesStaged = Join-Path $workRoot "game-files.txt"
+Copy-Item -LiteralPath $GameFiles -Destination $gameFilesStaged -Force
+$gameBytes = [int64]0
+foreach ($line in [IO.File]::ReadAllLines($gameFilesStaged)) {
+    $fields = $line -split "`t"
+    if ($fields.Count -eq 3) { $gameBytes += [int64]$fields[1] }
+}
+if ($gameBytes -le 0) {
+    throw "The list of the game's files names none: $GameFiles"
+}
+$gameBytes = [int64]($gameBytes * 1.02)
+
+# The installer's fetcher of the content is the updater - the mode comes from the command line -, under the name it is
+# extracted by.
+Copy-Item -LiteralPath $updater -Destination $contentFetcher -Force
+Invoke-ReleaseTool stamp $contentFetcher $contentManifestStaged $gameFilesStaged
+
+Initialize-InnoSetupCompiler
+Build-CompatibilityArchive
+Build-OfficialModules
+New-FileLists
+Build-MaintenanceInstaller
+New-Payload
+
 Assert-PathInside -Parent $artifactRoot -Child $outputRoot
 Assert-PathInside -Parent $artifactRoot -Child $archivePath
 if (Test-Path -LiteralPath $outputRoot) {
@@ -366,16 +355,14 @@ $compilerArguments = @(
     "/DRepoRoot=$repositoryRoot",
     "/DPortVersion=$PortVersion",
     "/DOutputDirectory=$outputRoot",
-    "/DLauncherPath=$launcherOutput",
-    "/DCompatibilityArchive=$compatibilityArchive",
-    "/DUpdaterPath=$updaterOutput",
-    "/DMaintenancePath=$maintenanceOutput",
+    "/DListsRoot=$listsRoot",
+    "/DPayloadRoot=$payloadRoot",
     "/DContentBytes=$contentBytes",
     "/DContentManifestPath=$contentManifestStaged",
-    "/DContentFetcherPath=$contentFetcherOutput",
+    "/DGameBytes=$gameBytes",
+    "/DGameFilesPath=$gameFilesStaged",
+    "/DContentFetcherPath=$contentFetcher",
     "/DContentMutexName=$contentMutexName",
-    "/DOfficialModulesRoot=$(Join-Path $officialModulesRoot "modules")",
-    "/DOfficialFilesList=$officialFilesList",
     $installerSource
 )
 & $innoCompiler @compilerArguments
@@ -393,11 +380,17 @@ New-UpdatePack
 Copy-Item -LiteralPath $contentManifestStaged `
     -Destination (Join-Path $outputRoot "$packageName-content-manifest.txt") -Force
 
-$checksumFiles = @(Get-ChildItem -LiteralPath $outputRoot -File)
+$assets = @(Get-ChildItem -LiteralPath $outputRoot -File)
 if (-not $SkipArchive) {
-    $checksumFiles += Get-Item -LiteralPath $archivePath, $packPath
+    $assets += Get-Item -LiteralPath $archivePath, $packPath
 }
-$checksums = $checksumFiles |
+# What the release was made from, and the symbols its crash reports are read with. Neither is published.
+if (-not $ArtifactDirectory) {
+    Invoke-ReleaseTool symbols @ownPrograms
+    Invoke-ReleaseTool record (Join-Path $artifactRoot "$packageName-release.json") @($assets.FullName) --payload $payloadRoot
+}
+
+$checksums = $assets |
     Sort-Object Name |
     ForEach-Object {
         "{0} *{1}" -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash, $_.Name

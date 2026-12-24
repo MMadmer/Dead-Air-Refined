@@ -2,6 +2,8 @@
 #ifndef DA_WATER_FIELD_H
 #define DA_WATER_FIELD_H
 
+#include "shared\frame_constants.h"
+
 //	The baked water field, and the ripple window that rides on top of it.
 //	This is the shared reader: every consumer - the surface, the underwater pass, the caustics,
 //	the puddles - asks the same four questions here and gets the same answers, so they cannot
@@ -30,12 +32,12 @@
 
 //	xy = the level AABB's min corner (world X, Z), zw = 1/extent, so
 //	uv = (wp.xz - da_water_map.xy) * da_water_map.zw. All zero when the level has no field.
-uniform float4 da_water_map;
+static const float4 da_water_map = da_frame.da_water_map;
 //	x = metres per texel, y/z = the level's min/max Y, w = 1 when the field is valid.
-uniform float4 da_water_map2;
+static const float4 da_water_map2 = da_frame.da_water_map2;
 //	xy = the ripple window's centre (world XZ, snapped), z = its size in metres, w = one texel
 //	in uv (1/texels). All zero when the tier runs no field at all.
-uniform float4 da_water_rip;
+static const float4 da_water_rip = da_frame.da_water_rip;
 
 //	The absorbing band inside the window's rim, metres. The sim damps a wave out over it, every
 //	reader lets go of the field over the same band, and the analytic rings fade in over it - so

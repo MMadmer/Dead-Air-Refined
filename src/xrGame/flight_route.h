@@ -34,6 +34,9 @@ public:
     // the picture is drawn it is asked from any thread, for one flyer from one at a time.
     Nav::Aim aim(const Place& place, const Fvector& goal, float ahead);
 
+    // Whether nothing is known to stand between two places.
+    bool free(const Fvector& from, const Fvector& to) const;
+
 private:
     const Nav::AirSpace* m_space{}; // while it is in the air
     Place m_place{}; // when it was last said

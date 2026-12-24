@@ -8,6 +8,7 @@ class light;
 // The state of a feature lane behind one pointer, defined in the lane's own file so that this header does not change with the lane's work.
 struct DaVrsTargets;
 struct DaRtTargets;
+class FrameMemory;
 
 class CRenderTarget
 {
@@ -29,6 +30,9 @@ public:
     xr_vector<Fplane> dbg_planes;
 #endif
 
+    // What the targets of a part of the frame lie in (Render/FrameTargets.h names them).
+    xr_unique_ptr<FrameMemory> frame_memory;
+
     // Base targets: the finished picture and the interface, in a display's codes. The swap chain's own buffer, but with an
     // HDR output half floats that go above 1, and the swap chain's buffer is rt_Output (phase_output).
     xr_vector<ref_rt> rt_Base;
@@ -38,9 +42,7 @@ public:
 
     // MRT-path
     ref_rt rt_Depth; // Z-buffer like - initial depth
-    // The frame of the spatial and temporal passes; before them, from the sky to the exposure meter, the exposed light
-    // (the second output of tonemap(), a seventh of it).
-    ref_rt rt_Generic;
+    ref_rt rt_Generic; // what the spatial and temporal passes draw the scene into; its image then becomes rt_Generic_0's
     ref_rt rt_Position; // 64bit: the normal's xy, the view depth, the material and the hemisphere
     ref_rt rt_Color; // 64/32bit,fat	(r,g,b,specular-gloss)	(or decompressed MET-8-8-8-8)
 
@@ -54,7 +56,7 @@ public:
     ref_rt rt_Generic_1; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
     //	Igor: for volumetric lights
     ref_rt rt_Generic_2; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
-    ref_rt rt_SSR; // scene grab taken right before the forward pass, sampled by the water SSLR
+    ref_rt rt_SSR; // the scene as combine_1 left it, for what the forward passes read and what is told against them
     // The baked, level-wide water map is deliberately NOT here. Nothing in the frame renders
     // into it, so it is not a render target: it is a CPU bake uploaded as a plain immutable
     // texture under "$user$water_field" by r4_water_field.cpp.
@@ -91,13 +93,14 @@ public:
     ref_rt rt_Render_Depth;
     ref_rt rt_Reactive; // R8, render size: how much the transparent passes changed each pixel
     ref_rt rt_Upscaled; // RGBA16F + UAV, display size: the upscaler's output
-    ref_rt rt_PostDisplay; // RGBA8, display size: combine_2 and the flares, phase_pp's input
+    // The display's size, RGBA8, RGBA16F with an HDR output: combine_2 and the flares, phase_pp's input.
+    ref_rt rt_PostDisplay;
     ref_texture t_velocity; // "$user$velocity": the motion vectors, when the velocity pass made them
     // The motion vectors (shaders/r3/da_velocity.h): NDC(current) - NDC(previous), unjittered,
     // y up, RG16F at render size. MRT 2 of the G-buffer on the frames that want them.
     ref_rt rt_Velocity;
-    // The exposure meter (r4_rendertarget_phase_exposure.cpp): the exposed light at 256x256, blurred for the distortions
-    // that blur, the blur's second target, and the mean luminance of the picture's blocks.
+    // The exposure meter (r4_rendertarget_phase_exposure.cpp): the exposed light at 256x256, blurred while a distortion
+    // that blurs is in the frame, the blur's second target, and the mean luminance of the picture's blocks.
     ref_rt rt_Bloom_1;
     ref_rt rt_Bloom_2;
     ref_rt rt_da_meter;
@@ -431,13 +434,12 @@ public:
     void accum_reflected(CBackend& cmd_list, light* L);
 
     void da_exposure_create();
-    void phase_exposure();
+    void phase_exposure(bool blurred); // blurred: the final pass reads the meter's picture
     void da_save_picture_create();
     // The finished frame reduced to the picture of a save; the target keeps the texture.
     gvk::Resource* phase_save_picture();
     void da_bloom_create();
-    bool da_bloom_wanted() const; // the pyramid runs this frame (it wants the opaque scene grab)
-    void phase_da_bloom(bool opaque_grab);
+    void phase_da_bloom();
     void da_local_exposure_create();
     void phase_da_local_exposure();
     void da_mblur_create();

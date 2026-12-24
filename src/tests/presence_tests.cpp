@@ -25,14 +25,12 @@ TEST(presence, a_body_that_was_put_somewhere_has_no_speed)
     CHECK(presence::velocity_of(from, {1.1f, 2.f, 3.f}, 0.f, 15.f).square_magnitude() == 0.f);
 }
 
-TEST(presence, only_a_strong_wind_pushes_and_a_wall_takes_the_most_of_it)
+TEST(presence, only_a_strong_wind_pushes)
 {
-    const Fvector gale{0.f, 0.f, 11.f};
-    CHECK_NEAR(presence::drag(gale, 1.f).z, 0.46f * 121.f, 1e-3f);
-    CHECK(presence::drag({0.f, 0.f, 4.f}, 1.f).square_magnitude() == 0.f);
-    CHECK(presence::drag(gale, 0.35f).square_magnitude() == 0.f);
-    CHECK_NEAR(presence::drag({20.f, 0.f, 0.f}, 0.35f).x, 0.46f * 49.f, 1e-3f);
-    CHECK(presence::drag(gale, 0.f).square_magnitude() == 0.f);
+    CHECK_NEAR(presence::drag({0.f, 0.f, 11.f}).z, 0.46f * 121.f, 1e-3f);
+    CHECK_NEAR(presence::drag({-7.f, 0.f, 0.f}).x, -0.46f * 49.f, 1e-3f);
+    CHECK(presence::drag({0.f, 0.f, 4.f}).square_magnitude() == 0.f);
+    CHECK(presence::drag({}).square_magnitude() == 0.f);
 }
 
 TEST(rumble, the_hands_feel_what_the_released_game_gave_them)

@@ -471,9 +471,9 @@ void CAI_Stalker::debug_text()
                     VPUSH(agent_manager().member().member(this).cover()->position()));
             }
 
-            if (agent_manager().member().member(this).member_death_reaction().m_processing)
-                DBG_OutText("%react on death : %s", indent,
-                    agent_manager().member().member(this).member_death_reaction().m_member->cName().c_str());
+            const CMemberOrder::CMemberDeathReaction& death = agent_manager().member().member(this).member_death_reaction();
+            if (death.m_processing && !death.lost())
+                DBG_OutText("%react on death : %s", indent, death.m_member->cName().c_str());
 
             if (agent_manager().member().member(this).grenade_reaction().m_processing)
                 DBG_OutText("%react on grenade : %s", indent,
@@ -1253,17 +1253,13 @@ static void fill_bones(CAI_Stalker& self, Fmatrix const& transform, IKinematicsA
     else
         start_transform = controller->start_transform();
 
-    u32 buffer_size = u32(bone_count) * sizeof(Fmatrix);
-    Fmatrix* buffer = (Fmatrix*)xr_alloca(buffer_size);
-    buffer_vector<Fmatrix> bones(buffer, bone_count);
+    g_stalker_skeleton.resize(bone_count);
     for (u16 i = 0; i < bone_count; ++i)
     {
         Fmatrix matrix;
         kinematics->Bone_GetAnimPos(matrix, i, 1 << 0, true, layers);
-        bones.push_back(local ? matrix : Fmatrix().mul_43(start_transform, matrix));
+        g_stalker_skeleton[i] = local ? matrix : Fmatrix().mul_43(start_transform, matrix);
     }
-
-    g_stalker_skeleton.assign(bones.begin(), bones.end());
 }
 
 #ifdef DEBUG_RENDER

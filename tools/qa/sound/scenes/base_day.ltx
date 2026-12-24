@@ -1,0 +1,56 @@
+; A base by day: the air of the place, wind, birds, a fire, a generator behind the houses, a radio over the yard. Somebody
+; tells a joke by the fire, and every word of it is heard.
+[scene]
+seconds     = 14
+game_tables = on
+room        = on
+
+[material.soil]
+absorption   = 0.25, 0.55, 0.65
+transmission = 0, 0, 0
+scattering   = 0.6
+[wall.ground]
+from     = -400, -2, -400
+to       = 400, -1.7, 400
+material = soil
+
+[sound.air]
+file   = ambient\background\bkg_day
+flat   = on
+looped = on
+[sound.wind]
+file     = nature\new_wind2a
+position = -14, 3, 10
+open_air = on
+[sound.birds]
+file     = ambient\rnd_outdoor\ambient_birds_new_1
+position = 30, 8, 25
+open_air = on
+[sound.more_birds]
+file     = ambient\rnd_outdoor\ambient_birds_new_2
+position = -35, 8, -20
+open_air = on
+start    = 6
+[sound.fire]
+file     = ambient\fire2
+position = 1, -1, 3
+looped   = on
+[sound.generator]
+file     = ambient\special\esc_generator
+position = 40, 0, -30
+looped   = on
+[sound.radio]
+file     = radio\01\music_01
+position = -14, 0, 6
+from     = 20
+[sound.joke]
+file     = characters_voice\human_01\stalker\talk\jokes\joke_1
+position = -0.5, 0, 3
+start    = 6
+stop     = 13
+
+[expect]
+loudness       = -25, -16
+peak_below     = -0.5
+level.place    = 1, 5, all, -30, -17
+level.joke     = 7, 12.5, all, -25, -13

@@ -22,15 +22,15 @@
 
 #include "da_flash.h"
 
-uniform float4 da_fog;      // x sky share, y sky mip, z height density, w height falloff
-uniform float4 da_fog2;     // x density ceiling, y layer base altitude, z horizon flattening
-uniform float4 da_sky_tint; // rgb the weather's own sky colour
+static const float4 da_fog = da_frame.da_fog;      // x sky share, y sky mip, z height density, w height falloff
+static const float4 da_fog2 = da_frame.da_fog2;     // x density ceiling, y layer base altitude, z horizon flattening
+static const float4 da_sky_tint = da_frame.da_sky_tint; // rgb the weather's own sky colour
 
 // The rain, as the weather constant the engine already solves it into (binder_da_rain2):
 // x = rain rate R in mm/h, y = extinction sigma_ext = 0.312*R^0.67 per KILOMETRE,
 // z = the rain quality tier, w reserved. Declared here rather than per-shader because rain
 // extinction belongs to the haze: it is what makes a downpour close the distance in.
-uniform float4 da_rain2;
+static const float4 da_rain2 = da_frame.da_rain2;
 
 // Rain is extinction like any other. Falling water is a suspension of drops with a real
 // scattering cross-section, so a 25 mm/h storm removes ~2.7 per km - a third of the far end of

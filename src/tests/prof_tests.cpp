@@ -156,6 +156,39 @@ TEST(prof, a_ring_that_wraps_keeps_the_last_and_whole_events)
         writer.join();
 }
 
+// The scheduler alone has 62 threads on a processor of 32.
+TEST(prof, no_thread_is_left_out)
+{
+    constexpr size_t threads = 100;
+    static constexpr pcstr crowd = "crowd";
+    const Recording recording;
+    const u64 from = CPU::QPC();
+    std::atomic<size_t> written{};
+    std::atomic<bool> read_all{};
+    xr_vector<std::thread> writers;
+    for (size_t i = 0; i < threads; ++i)
+    {
+        writers.emplace_back([&] {
+            {
+                const Prof::Zone zone(crowd);
+            }
+            ++written;
+            while (!read_all)
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        });
+    }
+    while (written < threads)
+        std::this_thread::yield();
+    xr_vector<Lane> lanes;
+    Prof::read(from, CPU::QPC(), lanes);
+    const auto wrote = [](const Lane& lane) { return std::ranges::contains(lane.events, crowd, &Event::zone); };
+    const size_t found = std::ranges::count_if(lanes, wrote);
+    CHECK(found == threads, "%zu of %zu", found, threads);
+    read_all = true;
+    for (std::thread& writer : writers)
+        writer.join();
+}
+
 TEST(prof, zones_become_bars_whatever_end_is_missing)
 {
     const xr_vector<Lane> lanes{

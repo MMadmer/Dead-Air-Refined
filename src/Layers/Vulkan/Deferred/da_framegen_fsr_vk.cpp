@@ -279,7 +279,7 @@ fsr_vk_swapchain_provider g_fsr_vk_swapchain;
 VkFormat fsr_fg_backbuffer_format()
 {
     gvk::SwapChainDesc desc{};
-    if (!HW.m_pSwapChain || FAILED(HW.m_pSwapChain->GetDesc(&desc)))
+    if (!HW.m_pSwapChain || gvk::Failed(HW.m_pSwapChain->GetDesc(&desc)))
         return VK_FORMAT_R8G8B8A8_UNORM;
     switch (desc.BufferDesc.Format)
     {

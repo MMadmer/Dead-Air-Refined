@@ -22,7 +22,9 @@ float da_light_att_of( float x2, float stock, float4 falloff )
 
 // A pass with constants of its own (the traced rays') defines DA_LIGHT_FALLOFF_PASSED and passes the falloff itself.
 #ifndef DA_LIGHT_FALLOFF_PASSED
-uniform float4 da_light_falloff;
+#include "shared\frame_constants.h"
+
+static const float4 da_light_falloff = da_frame.da_light_falloff;
 
 float da_light_att( float x2, float stock ) { return da_light_att_of( x2, stock, da_light_falloff ); }
 

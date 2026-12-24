@@ -2,13 +2,15 @@
 #include "ai/monsters/state.h"
 #include "player/HandsHold.h"
 
-class CAI_Bloodsucker;
+class CBaseMonster;
+class Vampirism;
 
 class CStateBloodsuckerVampireExecute : public CState
 {
     using inherited = CState;
 
-    CAI_Bloodsucker* const object;
+    CBaseMonster* const object;
+    Vampirism& m_vampirism;
 
     enum
     {

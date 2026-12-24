@@ -143,8 +143,9 @@ void play_own_voice(const SurfaceContact& contact, SGameMtlPair& pair)
     auto* holder = smart_cast<CPhysicsShellHolder*>(Level().Objects.net_Find(contact.object));
     if (!holder || holder->getDestroy() || (!holder->m_pPhysicsShell && !holder->character_physics_support()))
         return;
+    // What throws up dust is heard in full, what is dragged through grass a third of it.
     if (CPHSoundPlayer* voice = holder->ph_sound_player(); voice && !pair.CollideSounds.empty())
-        voice->Play(&pair, contact.point);
+        voice->Play(pair, contact.point, clampr(_sqrt(contact.power / rules_of(contact.kind).dust), 0.33f, 1.f));
 }
 
 // A ring where something meets water, a puddle of the rain or the bottom under a surface, and the splash the pair of

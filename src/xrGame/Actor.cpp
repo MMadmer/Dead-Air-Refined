@@ -1496,11 +1496,11 @@ void CActor::CollectWorn(xr_vector<vitals::Worn>& worn) const
         if (!artefact)
             continue;
         const float condition = artefact->GetCondition();
-        worn.push_back({.bleeding = artefact->m_fBleedingRestoreSpeed * condition,
-            .health = artefact->m_fHealthRestoreSpeed * condition,
-            .power = artefact->m_fPowerRestoreSpeed * condition,
-            .satiety = artefact->m_fSatietyRestoreSpeed * condition,
-            .radiation = artefact->m_fRadiationRestoreSpeed * condition,
+        worn.push_back({.bleeding = artefact->GetBleedingPower() * condition,
+            .health = artefact->GetHealthPower() * condition,
+            .power = artefact->GetPowerPower() * condition,
+            .satiety = artefact->GetSatietyPower() * condition,
+            .radiation = artefact->GetRadiationPower() * condition,
             .held_off = true});
     }
 
@@ -1523,12 +1523,12 @@ float CActor::HitArtefactsOnBelt(float hit_power, ALife::EHitType hit_type)
     {
         const auto artefact = smart_cast<CArtefact*>(it);
         if (artefact)
-            hit_power -= artefact->m_ArtefactHitImmunities.AffectHit(1.0f, hit_type);
+            hit_power -= artefact->ArtefactHitImmunity(hit_type);
     }
 
     const auto slot_artefact = smart_cast<CArtefact*>(inventory().ItemFromSlot(BACKPACK_SLOT));
     if (slot_artefact)
-        hit_power -= slot_artefact->m_ArtefactHitImmunities.AffectHit(1.0f, hit_type);
+        hit_power -= slot_artefact->ArtefactHitImmunity(hit_type);
 
     clamp(hit_power, 0.0f, flt_max);
 
@@ -1542,12 +1542,12 @@ float CActor::GetProtection_ArtefactsOnBelt(ALife::EHitType hit_type) const
     {
         const auto artefact = smart_cast<CArtefact*>(it);
         if (artefact)
-            sum += artefact->m_ArtefactHitImmunities.AffectHit(1.0f, hit_type) * artefact->GetCondition();
+            sum += artefact->ArtefactHitImmunity(hit_type) * artefact->GetCondition();
     }
 
     const auto slot_artefact = smart_cast<CArtefact*>(inventory().ItemFromSlot(BACKPACK_SLOT));
     if (slot_artefact)
-        sum += slot_artefact->m_ArtefactHitImmunities.AffectHit(1.0f, hit_type) * slot_artefact->GetCondition();
+        sum += slot_artefact->ArtefactHitImmunity(hit_type) * slot_artefact->GetCondition();
 
     return sum;
 }
@@ -1702,7 +1702,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         {
             const auto artefact = smart_cast<CArtefact*>(it);
             if (artefact)
-                res += artefact->m_fHealthRestoreSpeed * artefact->GetCondition();
+                res += artefact->GetHealthPower() * artefact->GetCondition();
         }
 
         const auto outfit = GetOutfit();
@@ -1721,7 +1721,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         {
             const auto artefact = smart_cast<CArtefact*>(it);
             if (artefact)
-                res += artefact->m_fRadiationRestoreSpeed * artefact->GetCondition();
+                res += artefact->GetRadiationPower() * artefact->GetCondition();
         }
 
         const auto outfit = GetOutfit();
@@ -1742,7 +1742,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         {
             const auto artefact = smart_cast<CArtefact*>(it);
             if (artefact)
-                res += artefact->m_fSatietyRestoreSpeed * artefact->GetCondition();
+                res += artefact->GetSatietyPower() * artefact->GetCondition();
         }
 
         const auto outfit = GetOutfit();
@@ -1763,7 +1763,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         {
             const auto artefact = smart_cast<CArtefact*>(it);
             if (artefact)
-                res += artefact->m_fPowerRestoreSpeed * artefact->GetCondition();
+                res += artefact->GetPowerPower() * artefact->GetCondition();
         }
         const auto helmet = smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT));
         if (helmet)
@@ -1792,7 +1792,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         {
             const auto artefact = smart_cast<CArtefact*>(it);
             if (artefact)
-                res += artefact->m_fBleedingRestoreSpeed * artefact->GetCondition();
+                res += artefact->GetBleedingPower() * artefact->GetCondition();
         }
 
         const auto outfit = GetOutfit();

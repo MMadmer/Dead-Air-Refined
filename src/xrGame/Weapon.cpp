@@ -190,14 +190,21 @@ void CWeapon::UpdateXForm()
 
 void CWeapon::follow_hands()
 {
-    if (Device.dwFrame != dwXF_Frame)
+    if (!H_Parent())
+    {
+        m_sounds.SetPosition(get_LastFP());
+        return;
+    }
+    if (!GetHUDmode() && Device.dwFrame != dwXF_Frame)
         put_in_hands(false);
     GameFrame::carried.add<&CWeapon::settle_in_hands>(this);
 }
 
 void CWeapon::settle_in_hands()
 {
-    UpdateXForm();
+    // In the first-person hands its muzzle is on their model.
+    if (!GetHUDmode())
+        UpdateXForm();
     m_sounds.SetPosition(get_LastFP());
 }
 

@@ -305,11 +305,10 @@ uint64_t AbilityOf(uint32_t capability);
 enum CompileFlags : uint32_t
 {
     CompileDebugInfo = 1u << 0,        // -Zi
-    Compile16BitTypes = 1u << 1,       // -enable-16bit-types
-    CompileWarningsAsErrors = 1u << 2, // -WX
-    CompileSkipOptimization = 1u << 3, // -Od
-    CompileOptimizeMore = 1u << 4,     // -O3
-    CompilePreprocessOnly = 1u << 5,   // -P: `text` receives the preprocessed source, no module
+    CompileWarningsAsErrors = 1u << 1, // -WX
+    CompileSkipOptimization = 1u << 2, // -Od
+    CompileOptimizeMore = 1u << 3,     // -O3
+    CompilePreprocessOnly = 1u << 4,   // -P: `text` receives the preprocessed source, no module
 };
 
 struct Define
@@ -355,6 +354,8 @@ const wchar_t* const* CompileArguments(uint32_t& count);
 bool LoadCompiler(const wchar_t* folder, std::string& reason);
 // "1.10.2611.19"-style version of the loaded compiler, "" without one.
 const char* CompilerVersion();
+// What the compiler is run with for a request: the source's name, then the arguments in their order.
+std::vector<std::wstring> CommandOf(const CompileRequest& request);
 // Thread-safe; one DXC instance per thread. False with the compiler's messages on failure.
 bool Compile(const CompileRequest& request, CompileResult& result);
 

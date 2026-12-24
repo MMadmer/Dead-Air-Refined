@@ -12,9 +12,10 @@ road and next to a bare bulb). Section 3 is what remains of its chain.
 
 The pyramid (`r4_rendertarget_phase_da_bloom.cpp`, `da_bloom*.ps`, `blender_da_bloom.h`):
 
-- **Light:** combine_1's second target (`rt_Generic`: the exposed HDR, up to 7) plus what the forward passes added after it -
-  fire, muzzle flashes, glowing particles, reflections, volumetric light: the finished scene against the opaque
-  grab (`$user$ssr`), both linear light (`OUTPUT_TRANSFORM.md`).
+- **Light:** the finished scene, exposed linear light (`$user$generic0`), held to 7. Against the opaque grab
+  (`$user$ssr`) the shader tells what the forward passes added - fire, muzzle flashes, glowing particles, reflections,
+  volumetric light - and what they covered: smoke before a lamp takes its glow with its light. The sky and its clouds
+  count by the colour a display shows of them (`OUTPUT_TRANSFORM.md`, section 1).
 - **Bright pass** at half the render size: DOOM's 13-texel downsample (centre and four taps turned 30 degrees),
   each tap weighed down by its brightness (Karis) so one firefly cannot light a texel, then DOOM's soft knee
   `c * smoothstep(0, 1, (max(c) - threshold) / knee)`.
@@ -60,11 +61,11 @@ neighbourhood does not move returns at once).
 
 ## 3. The exposure meter
 
-`r4_rendertarget_phase_exposure.cpp`, `blender_da_exposure.h`, `da_exposure_*.cs`: three compute shaders after the forward
-passes, before the bloom.
+`r4_rendertarget_phase_exposure.cpp`, `blender_da_exposure.h`, `da_exposure_*.cs`: two compute shaders after the forward
+passes, before the bloom, and a third on the frames that show its result.
 
-- **Source:** the second output of combine_1's and the sky's `tonemap()`, the exposed light over seven, held to 1, in
-  `rt_Generic`, which the anti-aliasing takes over later in the frame, so it costs no memory. The
+- **Source:** the opaque scene before the forward passes (`$user$ssr`) with the light in the air added
+  (`$user$generic2`, while there is any), held to 7, the sky and its clouds by the colour a display shows of them. The
   distortion mask (`rt_Generic_1`) stays eight bits.
 - **Meter** (`da_exposure_meter.cs`): a 256x256 picture, four bilinear taps a texel, twice the mean light and therefore
   saturated at an exposed 3.5, and the mean luminance of each 8x8 block with the weights of the original meter.
@@ -72,7 +73,8 @@ passes, before the bloom.
   `x / (luminance * y + z)` by this frame's share, `r2_tonemap_*` as ever, times the night vision's gain, held to 0.7 .. 20.
 - **The distortion's glow** (`da_exposure_blur.cs`): the picture blurred by a separable Gaussian (`r2_ls_bloom_kernel_g`,
   the gain is fixed, so the bloom slider moves neither it nor the exposure). combine_2 shows it through a distortion
-  that blurs what is behind it. The texture is `$user$bloom1`.
+  that blurs what is behind it. The texture is `$user$bloom1`. It is blurred on the frames whose final pass reads it: the
+  engine's reads it only while something in the frame distorts, a mod's `combine_2_naa.ps` whenever it names `s_bloom`.
 
 Against the original raster chain, which read an eight-bit source through an eight-bit picture (synthetic frames,
 computed): the exposure of a day, a dusk and a wall in the face differs by less than 0.5 %, of a night by 2.8 % and of a

@@ -1,14 +1,13 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The exposure meter (docs/dead-air/BLOOM_MOTION_BLUR.md, "The exposure meter"): the exposed light of the sky and
-// combine_1 reduced to a 256x256 picture and the mean luminance of its blocks, the next frame's exposure made of that
-// mean, and the picture blurred for the distortions that blur what is behind them.
+// The exposure meter (docs/dead-air/BLOOM_MOTION_BLUR.md, "The exposure meter"): the exposed light of the opaque scene and
+// of the air reduced to a 256x256 picture and the mean luminance of its blocks, the next frame's exposure made of that
+// mean, and the picture blurred on the frames whose final pass shows it: distortions that blur what is behind them.
 
 #include "stdafx.h"
 
 #include "Layers/Vulkan/Render/blenders/blender_da_exposure.h"
-#include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/NightVision.h"
 
 namespace xray::render
@@ -59,7 +58,7 @@ void CRenderTarget::da_exposure_create()
     u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
 }
 
-void CRenderTarget::phase_exposure()
+void CRenderTarget::phase_exposure(bool blurred)
 {
     PIX_EVENT(phase_exposure);
 
@@ -71,11 +70,7 @@ void CRenderTarget::phase_exposure()
 
     auto* context = HW.get_context(RCache.context_id);
     const auto dispatch = [&](u32 element, const ref_rt& first, const ref_rt& second, u32 groups, const auto& constants) {
-        SPass& pass = *s_da_exposure->E[element]->passes[0];
-        RCache.set_States(pass.state);
-        RCache.set_CS(pass.cs);
-        RCache.set_Constants(pass.constants);
-        RCache.set_Textures(pass.T);
+        RCache.set_Element(s_da_exposure->E[element]);
         constants();
         gvk::UnorderedAccessView* targets[2] = {first->pUAView, second ? second->pUAView : nullptr};
         const UINT counts[2] = {~0u, ~0u};
@@ -86,7 +81,7 @@ void CRenderTarget::phase_exposure()
     };
 
     dispatch(da_exposure_e_meter, rt_Bloom_1, rt_da_meter, kBlocks,
-        [] { RCache.set_c("da_meter", ps_r2_ls_bloom_threshold, 0.f, 0.f, 0.f); });
+        [this] { RCache.set_c("da_meter", ps_r2_ls_bloom_threshold, m_bHasActiveVolumetric ? 1.f : 0.f, 0.f, 0.f); });
 
     dispatch(da_exposure_e_adapt, rt_LUM_pool[1], ref_rt{}, 1, [this] {
         // The share of the way to the new exposure this frame covers: 1 - exp(-dt * rate) is the same adaptation at any
@@ -101,10 +96,7 @@ void CRenderTarget::phase_exposure()
         m_nv_gain = gain;
     });
 
-    // A menu over the world shows no glow of it.
-    if (g_pGamePersistent && g_pGamePersistent->OnRenderPPUI_query())
-        RCache.ClearRT(rt_Bloom_1, {});
-    else
+    if (blurred)
     {
         const auto blur = [&](u32 element, const ref_rt& target, float sigma, bool vertical) {
             dispatch(element, target, ref_rt{}, kBlocks, [sigma, vertical] {

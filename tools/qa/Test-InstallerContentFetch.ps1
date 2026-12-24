@@ -7,9 +7,10 @@
 # the start grace. So this test throttles the mock until the fetch outlasts the grace window
 # and runs Setup itself - silently, over a skeleton of an original installation - end to end.
 #
-# Three cases: a slow fetch survives the wizard's poll loop; a fetcher left running by an
+# Four cases: a slow fetch survives the wizard's poll loop; a fetcher left running by an
 # earlier attempt is stopped before the new one starts; the fetcher refuses to run beside
-# another one. Nothing outside the work root is touched except the per-user uninstall key
+# another one; an installation into an empty folder brings the game itself, and its removal takes
+# the game away and leaves the saves. Nothing outside the work root is touched except the per-user uninstall key
 # Setup writes, which is removed (and any earlier value restored) at the end.
 [CmdletBinding()]
 param(
@@ -28,6 +29,7 @@ $ErrorActionPreference = "Stop"
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $mockScript = Join-Path $PSScriptRoot "Start-ContentAssetMock.ps1"
 $manifest = Join-Path $SyntheticRoot "content-manifest.txt"
+$gameFiles = Join-Path $SyntheticRoot "game-files.txt"
 $assetRoot = Join-Path $SyntheticRoot "cache"
 $engine = Join-Path $repositoryRoot "bin\x64\Release\xrEngine.exe"
 $game = Join-Path $WorkRoot "game"
@@ -157,7 +159,7 @@ function Start-StaleFetcher {
 
 # --- arrange ---------------------------------------------------------------------------------
 
-if (-not (Test-Path -LiteralPath $manifest)) {
+if (-not (Test-Path -LiteralPath $manifest) -or -not (Test-Path -LiteralPath $gameFiles)) {
     Write-Host "== building the synthetic content set"
     & (Join-Path $PSScriptRoot "New-SyntheticContent.ps1") -WorkRoot $SyntheticRoot | Out-Host
 }
@@ -168,14 +170,14 @@ $version = Get-PortVersion
 if (-not $Setup) {
     Write-Host "== building a QA Setup $version against the synthetic manifest"
     $artifacts = Join-Path $WorkRoot "artifacts"
-    & (Join-Path $repositoryRoot "tools\package\build_dead_air_x64_installer.ps1") -PortVersion $version `
-        -ContentManifest $manifest -SkipArchive -ArtifactDirectory $artifacts | Out-Host
+    & (Join-Path $repositoryRoot "tools\package\build_dead_air_x64_installer.ps1") `
+        -ContentManifest $manifest -GameFiles $gameFiles -SkipArchive -ArtifactDirectory $artifacts | Out-Host
     $Setup = Join-Path $artifacts "Dead-Air-Refined-$version-installer-files\Dead-Air-Refined-$version-Setup.exe"
 }
 if (-not (Test-Path -LiteralPath $Setup)) { throw "Setup was not found: $Setup" }
 # The fetcher is the updater under another name.
 if (-not (Test-Path -LiteralPath $Fetcher)) {
-    Copy-Item -LiteralPath (Join-Path (Split-Path $Fetcher) "DeadAirUpdater.exe") -Destination $Fetcher
+    Copy-Item -LiteralPath (Join-Path $repositoryRoot "bin\x64\Release\DeadAirUpdater.exe") -Destination $Fetcher
 }
 $Fetcher = (Resolve-Path $Fetcher).Path
 
@@ -221,6 +223,47 @@ try {
     Assert-That (-not $first.HasExited) "double : the first fetcher kept going"
     Set-Content -LiteralPath $cancelFlag -Value "cancel"
     Assert-That ($first.WaitForExit(30000)) "double : the first fetcher stopped on its cancel flag"
+
+    # --- case 4: an empty folder gets the whole game ------------------------------------------
+    Write-Host "== case 4: a whole installation and its removal"
+    Remove-Item -LiteralPath $game -Recurse -Force
+    New-Item -ItemType Directory -Path $game | Out-Null
+    Set-Content -LiteralPath (Join-Path $game "notes.txt") -Value "of somebody else"
+    $run = Invoke-Setup -LogPath (Join-Path $WorkRoot "setup-foreign.log")
+    Assert-That ($run.ExitCode -ne 0 -and @(Get-ChildItem -LiteralPath $game -Force).Count -eq 1) "whole : a folder with other files is refused and stays as it was"
+    Remove-Item -LiteralPath $game -Recurse -Force
+
+    $run = Invoke-Setup -LogPath (Join-Path $WorkRoot "setup-whole.log")
+    Assert-Installed -Case "whole" -Run $run
+    $files = @([IO.File]::ReadAllLines($gameFiles) | ForEach-Object { , ($_ -split "`t") } | Where-Object Count -eq 3)
+    foreach ($file in $files) {
+        $path = Join-Path $game $file[2]
+        $ok = (Test-Path -LiteralPath $path) -and ((Get-FileHash -LiteralPath $path).Hash -ieq $file[0])
+        Assert-That $ok "whole : $($file[2]) is there, byte for byte"
+    }
+    Assert-That (Test-Path -LiteralPath (Join-Path $game ".dead-air-x64\game-files.txt")) "whole : the installation answers for the files of the game"
+    Assert-That (-not (Test-Path -LiteralPath (Join-Path $cache "pending-game.txt"))) "whole : nothing is pending"
+
+    # A second Setup over it brings back what is missing and leaves alone what a mod replaced.
+    Remove-Item -LiteralPath (Join-Path $game "database\levels.xdb0")
+    Set-Content -LiteralPath (Join-Path $game "database\configs.xdb0") -Value "of a mod"
+    $run = Invoke-Setup -LogPath (Join-Path $WorkRoot "setup-again.log")
+    Assert-Installed -Case "again" -Run $run
+    $levels = $files | Where-Object { $_[2] -eq "database/levels.xdb0" }
+    Assert-That ((Get-FileHash -LiteralPath (Join-Path $game "database\levels.xdb0")).Hash -ieq $levels[0]) "again : the missing archive is back"
+    Assert-That ((Get-Content -LiteralPath (Join-Path $game "database\configs.xdb0")) -eq "of a mod") "again : the archive of a mod stayed"
+
+    $save = Join-Path $game "appdata\savedgames\mine.scop"
+    New-Item -ItemType Directory -Force -Path (Split-Path $save) | Out-Null
+    Set-Content -LiteralPath $save -Value "a save"
+    $removal = Get-ChildItem -LiteralPath (Join-Path $game ".dead-air-x64") -Filter "unins*.exe" | Select-Object -First 1
+    $process = Start-Process -FilePath $removal.FullName -PassThru -Wait -WindowStyle Hidden -ArgumentList @(
+        "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/ACTION=remove")
+    Assert-That ($process.ExitCode -eq 0) "removed : the removal exited 0 (got $($process.ExitCode))"
+    foreach ($file in $files) {
+        Assert-That (-not (Test-Path -LiteralPath (Join-Path $game $file[2]))) "removed : $($file[2]) is gone"
+    }
+    Assert-That (Test-Path -LiteralPath $save) "removed : the save is still there"
 }
 finally {
     # Only what this run started: a fetcher that is still up here is ours, and a cancel flag is

@@ -69,19 +69,25 @@ public:
     explicit Labels(FrontContext* owner) : m_owner(owner) {}
     void BeginEvent(const char* name) override
     {
-        if (Wanted())
+        if (Wanted(m_open++))
             m_owner->m_stream->Run([name](Context& c) { c.PushLabel(name); });
     }
     void EndEvent() override
     {
-        if (Wanted())
+        if (m_open && Wanted(--m_open))
             m_owner->m_stream->Run([](Context& c) { c.PopLabel(); });
     }
 
 private:
-    // Labels for capture tools, the scopes of -vkstats and the marks of a hanging card's account; nothing else reads them.
-    bool Wanted() const { return m_owner->m_device->labels || m_owner->m_device->stats || m_owner->m_device->trail.On(); }
+    // Labels for capture tools and the scopes of -vkstats are of every scope, the marks for a hanging card's account of
+    // the outer ones; nothing else reads them.
+    bool Wanted(const u32 depth) const
+    {
+        const Device& device = *m_owner->m_device;
+        return device.labels || device.stats || (device.trail.On() && depth < xraccount::ScopeTrail::kMarkedDepth);
+    }
     FrontContext* m_owner;
+    u32 m_open = 0;
 };
 
 // ---- lifetime -----------------------------------------------------------------------------------
@@ -163,19 +169,15 @@ void FrontContext::SetConstants(const gvk::ConstantBinding* bindings, UINT count
     m_stream->Commit(cmd, bytes);
 }
 
-// Class instances are not supported by the layer: the shader alone goes over.
-#define XRVK_FRONT_SHADER(Name, Type)                                                                                 \
-    void FrontContext::Name(Type* shader, gvk::ClassInstance* const*, UINT)                       \
-    {                                                                                                                \
-        m_stream->Run([shader](Context& c) { c.Context::Name(shader, nullptr, 0); });                                \
-    }
-XRVK_FRONT_SHADER(VSSetShader, gvk::VertexShader)
-XRVK_FRONT_SHADER(PSSetShader, gvk::PixelShader)
-XRVK_FRONT_SHADER(GSSetShader, gvk::GeometryShader)
-XRVK_FRONT_SHADER(HSSetShader, gvk::HullShader)
-XRVK_FRONT_SHADER(DSSetShader, gvk::DomainShader)
-XRVK_FRONT_SHADER(CSSetShader, gvk::ComputeShader)
-#undef XRVK_FRONT_SHADER
+void FrontContext::SetProgram(gvk::Program* program)
+{
+    m_stream->Run([program](Context& c) { c.Context::SetProgram(program); });
+}
+
+void FrontContext::CSSetShader(gvk::ComputeShader* shader)
+{
+    m_stream->Run([shader](Context& c) { c.Context::CSSetShader(shader); });
+}
 
 void FrontContext::IASetInputLayout(gvk::InputLayout* layout)
 {
@@ -438,34 +440,34 @@ void FrontContext::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk:
     }
 }
 
-HRESULT FrontContext::Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags,
+gvk::Result FrontContext::Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags,
     gvk::MappedSubresource* mapped)
 {
     if (mapped)
         *mapped = {};
     if (!resource || !mapped)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     m_device->Count(Device::StatMaps);
     Resource* r = Resource::From(resource);
     if (!r)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     try
     {
         if (r->usage == gvk::USAGE_DYNAMIC && r->IsBuffer())
         {
             if (subresource)
-                return E_INVALIDARG;
+                return gvk::Result::InvalidArgument;
             const u64 size = r->byteWidth;
             if (type == gvk::MAP_WRITE_NO_OVERWRITE && r->csCurrent.alloc.cpu)
             {
                 FillMapped(mapped, r->csCurrent.alloc.cpu, size, size);
-                return S_OK;
+                return gvk::Result::Ok;
             }
             if (type != gvk::MAP_WRITE_DISCARD && type != gvk::MAP_WRITE_NO_OVERWRITE)
             {
                 static constexpr char kFormat[] = "Map of a dynamic buffer with type %u refused (only DISCARD/NO_OVERWRITE are allowed)";
                 LogOnce(kFormat, kFormat, unsigned(type));
-                return E_INVALIDARG;
+                return gvk::Result::InvalidArgument;
             }
             // DISCARD renames: draws written so far keep the old version, later ones read the new one. The recording
             // thread takes the version in order and retires the old one there.
@@ -478,12 +480,12 @@ HRESULT FrontContext::Map(gvk::Resource* resource, UINT subresource, gvk::Map ty
                 LogOnce(kFormat, kFormat);
                 alloc = AllocateFrame(size, 256);
                 if (!alloc.cpu)
-                    return E_OUTOFMEMORY;
+                    return gvk::Result::OutOfMemory;
             }
             r->csCurrent = {alloc, heap, r->csCurrent.version + 1};
             m_stream->Run([r, alloc, heap](Context& c) { c.SetVersion(r, alloc, heap); });
             FillMapped(mapped, alloc.cpu, size, size);
-            return S_OK;
+            return gvk::Result::Ok;
         }
         if (r->usage == gvk::USAGE_DYNAMIC)
         {
@@ -491,14 +493,14 @@ HRESULT FrontContext::Map(gvk::Resource* resource, UINT subresource, gvk::Map ty
             {
                 static constexpr char kFormat[] = "Map of a dynamic texture with type %u refused (only WRITE_DISCARD is allowed)";
                 LogOnce(kFormat, kFormat, unsigned(type));
-                return E_INVALIDARG;
+                return gvk::Result::InvalidArgument;
             }
             if (!r->image || subresource >= r->footprints.size())
-                return E_INVALIDARG;
+                return gvk::Result::InvalidArgument;
             const Resource::Footprint& f = r->footprints[subresource];
             const UploadAlloc alloc = AllocateFrame(VkDeviceSize(f.depthPitch) * f.depth, 16);
             if (!alloc.cpu)
-                return E_OUTOFMEMORY;
+                return gvk::Result::OutOfMemory;
             TextureMap* entry = nullptr;
             for (TextureMap& m : m_textureMaps)
             {
@@ -514,21 +516,22 @@ HRESULT FrontContext::Map(gvk::Resource* resource, UINT subresource, gvk::Map ty
             entry->subresource = subresource;
             entry->alloc = alloc;
             FillMapped(mapped, alloc.cpu, f.rowPitch, f.depthPitch);
-            return S_OK;
+            return gvk::Result::Ok;
         }
         if (r->usage == gvk::USAGE_STAGING)
             return MapStaging(resource, r, subresource, type, flags, mapped);
         static constexpr char kFormat[] = "Map of a resource with usage %u refused (not DYNAMIC or STAGING)";
         LogOnce(kFormat, kFormat, unsigned(r->usage));
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
     catch (const std::bad_alloc&)
     {
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     }
 }
 
-HRESULT FrontContext::MapStaging(gvk::Resource* resource, Resource* r, UINT sub, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped)
+gvk::Result FrontContext::MapStaging(gvk::Resource* resource, Resource* r, UINT sub, gvk::Map type, UINT flags,
+    gvk::MappedSubresource* mapped)
 {
     // A CPU write into staging memory orders against everything recorded: rare, done on the synchronised context.
     if (type != gvk::MAP_READ)
@@ -537,7 +540,7 @@ HRESULT FrontContext::MapStaging(gvk::Resource* resource, Resource* r, UINT sub,
     {
         static constexpr char kFormat[] = "Map of a staging resource with type %u refused (CPU access 0x%X)";
         LogOnce(kFormat, kFormat, unsigned(type), r->cpuAccess);
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
     // The copy into it has to reach a submission before its timeline value means anything. Every Direct3D 11 copy into
     // staging memory is a command of the stream (a native section records Vulkan alone), so its position says it.
@@ -546,7 +549,7 @@ HRESULT FrontContext::MapStaging(gvk::Resource* resource, Resource* r, UINT sub,
     {
         RequestSubmit(position);
         if (flags & gvk::MAP_FLAG_DO_NOT_WAIT)
-            return gvk::ERR_WAS_STILL_DRAWING;
+            return gvk::Result::StillDrawing;
         m_device->Count(Device::StatMapSubmits);
         m_stream->WaitSubmitted(position);
     }
@@ -555,14 +558,14 @@ HRESULT FrontContext::MapStaging(gvk::Resource* resource, Resource* r, UINT sub,
     if (written && !dev->timeline.IsComplete(dev->vk, written))
     {
         if (flags & gvk::MAP_FLAG_DO_NOT_WAIT)
-            return gvk::ERR_WAS_STILL_DRAWING;
+            return gvk::Result::StillDrawing;
         dev->Count(Device::StatMapWaits);
         if (!dev->WaitFor(dev->timeline, written))
-            return gvk::ERR_DEVICE_REMOVED;
+            return gvk::Result::DeviceLost;
     }
     const Allocation& memory = r->IsBuffer() ? r->memory : r->linearMemory;
     if (!memory.cpu)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     if (!dev->memory.IsCoherent(memory.type))
     {
         VkMappedMemoryRange range{VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE};
@@ -574,13 +577,13 @@ HRESULT FrontContext::MapStaging(gvk::Resource* resource, Resource* r, UINT sub,
     if (r->IsBuffer())
     {
         FillMapped(mapped, memory.cpu, r->byteWidth, r->byteWidth);
-        return S_OK;
+        return gvk::Result::Ok;
     }
     if (sub >= r->footprints.size())
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     const Resource::Footprint& f = r->footprints[sub];
     FillMapped(mapped, memory.cpu + f.offset, f.rowPitch, f.depthPitch);
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
 void FrontContext::Unmap(gvk::Resource* resource, UINT subresource)
@@ -650,18 +653,18 @@ void FrontContext::End(gvk::Asynchronous* async)
         m_stream->Flush();
 }
 
-HRESULT FrontContext::GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags)
+gvk::Result FrontContext::GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags)
 {
     if (!async)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     Query* q = AsQuery(async);
     const UINT expected = q->GetDataSize();
     if (data ? size != expected : size != 0)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     if (m_device->lost)
-        return gvk::ERR_DEVICE_REMOVED;
+        return gvk::Result::DeviceLost;
     if (!q->csEnded || q->csActive)
-        return gvk::ERR_INVALID_CALL;
+        return gvk::Result::InvalidCall;
     if (q->csEndPosition > m_stream->SubmittedThrough())
     {
         if (!(flags & gvk::ASYNC_GETDATA_DONOTFLUSH))
@@ -670,7 +673,7 @@ HRESULT FrontContext::GetData(gvk::Asynchronous* async, void* data, UINT size, U
             RequestSubmit(q->csEndPosition);
         }
         m_device->Count(Device::StatQueryNotReady);
-        return S_FALSE;
+        return gvk::Result::NotReady;
     }
     return ReadQueryResult(m_device, q, data, size);
 }
@@ -709,12 +712,12 @@ void FrontContext::Flush()
     m_stream->Flush();
 }
 
-HRESULT FrontContext::FinishCommandList(BOOL, gvk::CommandList** list)
+gvk::Result FrontContext::FinishCommandList(BOOL, gvk::CommandList** list)
 {
     if (!list)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     *list = nullptr;
-    return gvk::ERR_INVALID_CALL;
+    return gvk::Result::InvalidCall;
 }
 
 // ---- contexts of the native API -----------------------------------------------------------------

@@ -7,6 +7,7 @@
 # that must shadow the packed Dead Air copies, and the cp1251 text fix-ups. Neither may ever
 # run over a content bundle, which is why they are not in the shared builder.
 . (Join-Path $PSScriptRoot "dead_air_x64_archive.ps1")
+. (Join-Path $PSScriptRoot "dead_air_x64_shaders.ps1")
 
 function New-DeadAirCompatibilityArchive {
     [CmdletBinding()]
@@ -16,7 +17,9 @@ function New-DeadAirCompatibilityArchive {
         [Parameter(Mandatory)]
         [string]$ConverterPath,
         [Parameter(Mandatory)]
-        [string]$WorkRoot
+        [string]$WorkRoot,
+        # A release goes out with the compiled shaders of its own shaders or not at all.
+        [switch]$Release
     )
 
     $ErrorActionPreference = "Stop"
@@ -45,23 +48,33 @@ function New-DeadAirCompatibilityArchive {
     New-Item -ItemType Directory -Path $compatibilityStageGameRoot -Force | Out-Null
     Get-ChildItem -LiteralPath $compatibilityGameRoot | Copy-Item -Destination $compatibilityStageGameRoot -Recurse
 
-    # The release's compiled shaders (build_shader_pack.ps1), read where the player's cache has none valid.
-    $shaderPack = Join-Path $RepositoryRoot "artifacts\shader_pack"
-    if (Test-Path -LiteralPath $shaderPack) {
-        $packTarget = Join-Path $compatibilityStageGameRoot "shaders_cache_pack"
-        New-Item -ItemType Directory -Path $packTarget -Force | Out-Null
-        Get-ChildItem -LiteralPath $shaderPack | Copy-Item -Destination $packTarget -Recurse
-        $packFiles = @(Get-ChildItem -LiteralPath $packTarget -Recurse -File)
-        Write-Host ("shader pack: {0} files" -f $packFiles.Count)
-        # The converter skips a file whose path passes MAX_PATH without a word: the pack's names are long, so the
-        # work root has to be short (the installer's build\installer is).
-        $longest = ($packFiles | ForEach-Object { $_.FullName.Length } | Measure-Object -Maximum).Maximum
-        if ($longest -ge 255) {
-            throw "the shader pack's paths reach $longest characters under ${WorkRoot}: use a shorter -WorkRoot"
+    # The release's compiled shaders (build_shader_pack.ps1). The engine takes from them what was made of the very shaders
+    # beside them, so a pack of other shaders does no harm but to the first start, which compiles.
+    $shaderPack = Get-ShaderPack -RepositoryRoot $RepositoryRoot
+    $wrong = if (-not (Test-Path -LiteralPath (Join-Path $shaderPack "shaders.index"))) {
+        "there are no compiled shaders in $shaderPack"
+    } else {
+        try {
+            if ((Invoke-GrizzlyShaders -Mode check -RepositoryRoot $RepositoryRoot) -ne 0) {
+                "the compiled shaders in $shaderPack are not of these shaders"
+            }
+        } catch {
+            "the compiled shaders in $shaderPack were not compared with these: $($_.Exception.Message)"
         }
     }
-    else {
-        Write-Warning "no shader pack (tools\package\build_shader_pack.ps1): the first start compiles every shader"
+    if ($wrong) {
+        if ($Release) {
+            throw "$wrong (tools\package\build_shader_pack.ps1)"
+        }
+        Write-Warning "$wrong (tools\package\build_shader_pack.ps1). The first start compiles what is missing."
+    }
+    if (Test-Path -LiteralPath $shaderPack) {
+        $packTarget = Join-Path $compatibilityStageGameRoot "shaders_cache_pack"
+        New-Item -ItemType Directory -Path $packTarget | Out-Null
+        Copy-Item -LiteralPath $shaderPack -Destination $packTarget -Recurse
+        $packFiles = @(Get-ChildItem -LiteralPath $packTarget -Recurse -File)
+        Write-Host ("shader pack: {0} files, {1:N1} MB" -f $packFiles.Count,
+            (($packFiles | Measure-Object -Property Length -Sum).Sum / 1MB))
     }
 
     # These core scripts must shadow the original packed Dead Air copies.
@@ -117,5 +130,6 @@ function New-DeadAirCompatibilityArchive {
         -OutputPath $compatibilityArchive `
         -UserDataPath $compatibilityUserData `
         -ConverterPath $converter `
+        -Compress ".gzv" `
         -VerifyRoot $compatibilityVerifyRoot
 }

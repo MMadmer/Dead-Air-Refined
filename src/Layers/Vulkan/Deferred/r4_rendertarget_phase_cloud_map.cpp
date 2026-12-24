@@ -116,7 +116,7 @@ void CRenderTarget::phase_cloud_map()
                 ctx->CopySubresourceRegion(cloud_readback[slot], 0, 0, 0, 0, rt_cloud_map->pSurface, 0, &box);
                 // The other slot holds last frame's texel: read it without waiting.
                 gvk::MappedSubresource mapped{};
-                if (SUCCEEDED(ctx->Map(cloud_readback[slot ^ 1], 0, gvk::MAP_READ, gvk::MAP_FLAG_DO_NOT_WAIT, &mapped)))
+                if (gvk::Succeeded(ctx->Map(cloud_readback[slot ^ 1], 0, gvk::MAP_READ, gvk::MAP_FLAG_DO_NOT_WAIT, &mapped)))
                 {
                     const u8 a = static_cast<const u8*>(mapped.pData)[3];
                     ctx->Unmap(cloud_readback[slot ^ 1], 0);
@@ -155,14 +155,14 @@ bool read_back(gvk::Texture2D* source, img::Image& out)
     description.MiscFlags = 0;
 
     gvk::Texture2D* staging = nullptr;
-    if (FAILED(HW.pDevice->CreateTexture2D(&description, nullptr, &staging)))
+    if (gvk::Failed(HW.pDevice->CreateTexture2D(&description, nullptr, &staging)))
         return false;
 
     gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
     context->CopySubresourceRegion(staging, 0, 0, 0, 0, source, 0, nullptr);
     bool copied = false;
     gvk::MappedSubresource mapped;
-    if (SUCCEEDED(context->Map(staging, 0, gvk::MAP_READ, 0, &mapped)))
+    if (gvk::Succeeded(context->Map(staging, 0, gvk::MAP_READ, 0, &mapped)))
     {
         const img::ImageView view{ to_image_format(description.Format), description.Width, description.Height,
             mapped.RowPitch, static_cast<const u8*>(mapped.pData) };

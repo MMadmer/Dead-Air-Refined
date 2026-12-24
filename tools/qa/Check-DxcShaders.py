@@ -3,14 +3,14 @@
 
 Built on tools/qa/Check-ShaderLinkage.py: the same shader tree (the unpacked archive's r3 folder, the loose
 overlay on top), the same pipelines (C++ r_Pass, .s scripts, uber_deffer), the same
-permutations (the preset ladder x bare/+game x skinning) and the same compile (da_dxc_compile_engine: DXC's
-own preprocessor with the engine's includer, the shader library's SPIR-V arguments, the GRIZZLY_* macros).
+permutations (the presets of gvk_shader_options.inl x bare/+game x skinning) and the same compile (the shader
+library's: DXC's own preprocessor with the engine's includer, its SPIR-V arguments, the GRIZZLY_* macros).
 The jobs:
 
   * every stage of every pipeline in every permutation, with the options its name carries;
   * every other shader file of the tree in every permutation (compute shaders, overrides, shaders content names);
-  * with --console-extras, all of them again on Extreme+game with each console-only switch;
-  * the native passes of the ray tracing lane (NATIVE_PASSES: da_dxc_compile_native, cs_6_5, HLSL 2021);
+  * with --console-extras, all of them again on Extreme+game with every other value of each option;
+  * the renderer's native passes (da_dxc_compile_native, cs_6_5, HLSL 2021) as the list of options declares them;
   * with --loading, every pixel shader as the loading screen compiles one (gvk_loading.cpp: no engine
     macros, no optimisation flag).
 
@@ -45,30 +45,28 @@ _spec.loader.exec_module(L)
 
 EXTS = ("vs", "ps", "gs", "hs", "ds", "cs")
 
-# Switches of the console that no preset sets (xrRender_console.cpp, r4_shaders.cpp), one set at a time.
-CONSOLE_EXTRAS = (
-    ("USE_R2_STATIC_SUN=1",), ("FORCE_GLOSS=0.500000",), ("SUN_SHAFTS_QUALITY=1",),
-    ("USE_TECHICOLOR=1", "USE_VIGNETTE=1", "USE_FILMGRAIN=1"),
-)
-
-# The skinning (Render/Skinning.cpp), the ray tracing lane's passes (da_rt_passes.cpp, da_rt_device.cpp's probe) and their
-# defines.
-NATIVE_PASSES = (
-    ("da_skinning.hlsl", ()), ("da_skinning.hlsl", ("SKIN_QUANTISED",)),
-    ("rt/rt_sun_shadow.hlsl", ("RT_SUN_SETTLED",)), ("rt/rt_sun_shadow.hlsl", ("RT_SUN_DIRECT",)),
-    ("rt/rt_temporal.hlsl", ()), ("rt/rt_atrous.hlsl", ("RT_ATROUS_FIRST",)), ("rt/rt_atrous.hlsl", ()),
-    ("rt/rt_ao.hlsl", ("RT_AO_HALF",)), ("rt/rt_ao.hlsl", ("RT_AO_INTERLEAVED",)), ("rt/rt_ao_temporal.hlsl", ()),
-    ("rt/rt_guide.hlsl", ()), ("rt/rt_ao_upsample.hlsl", ()), ("rt/rt_ao_filter.hlsl", ()),
-    ("rt/rt_reflections.hlsl", ()), ("rt/rt_gloss.hlsl", ()), ("rt/rt_gloss_temporal.hlsl", ()), ("rt/rt_gi.hlsl", ()),
-    ("rt/rt_gi_temporal.hlsl", ()), ("rt/rt_gi_filter.hlsl", ()), ("rt/rt_light_shadow.hlsl", ()),
-    ("rt/rt_gi_cache.hlsl", ()), ("rt/rt_air_lamps.hlsl", ()), ("rt/rt_debug.hlsl", ()), ("rt/rt_probe.hlsl", ()),
-)
+# Every value of a setting or a switch that Extreme does not have, one at a time.
+CONSOLE_EXTRAS = tuple((option, value) for option in L.OPTIONS.of("SETTING", "NUMBER", "SWITCH")
+                       for place, value in enumerate(option.values)
+                       if place != L.OPTIONS.pick("Extreme", option))
 
 
-def collect_jobs(tree, args, perms):
+def console_defines(base, option, value):
+    """The defines of a permutation with one option set to another value."""
+    return tuple(d for d in base if d.split("=")[0] not in option.macros) + value
+
+
+def native_passes(builder):
+    """(path, defines) of every pass of the renderer's own in every permutation the list of options declares."""
+    for path in builder.tree.passes():
+        for defines in L.OPTIONS.native(builder.tokens(path).__contains__):
+            yield path, defines
+
+
+def collect_jobs(builder, args, perms):
     """key -> (kind, stage, name, defines). A key names the file and the defines in words that do not depend on
     the tree, so two trees' runs line up."""
-    jobs = {}
+    tree, jobs = builder.tree, {}
     wanted = (lambda name: args.filter.lower() in name.lower()) if args.filter else (lambda name: True)
 
     def path_of(stage, name):
@@ -90,8 +88,9 @@ def collect_jobs(tree, args, perms):
         base = next(d for label, _perm, d in L.variants(p, tree, extreme) if label == "Extreme+game")
         for stage, name in p.stages.items():
             named.add(path_of(stage, name))
-            for extra in CONSOLE_EXTRAS if args.console_extras else ():
-                add(stage, name, "Extreme+game+" + "+".join(extra) + extras, base + extra)
+            for option, value in CONSOLE_EXTRAS if args.console_extras else ():
+                add(stage, name, f"Extreme+game, {option.id}: {' '.join(value) or 'off'}{extras}",
+                    console_defines(base, option, value))
     # The files no pipeline names: compute shaders, overrides, shaders content names.
     files = [n for n in tree.files if n.rsplit(".", 1)[-1] in EXTS and not n.startswith(("rt/", "native/"))]
     base = next(d for label, _perm, d in L.define_sets(extreme) if label == "Extreme+game")
@@ -99,11 +98,11 @@ def collect_jobs(tree, args, perms):
         name, stage = path.rsplit(".", 1)
         for label, _perm, defines in L.define_sets(perms):
             add(stage, name, label, defines)
-        for extra in CONSOLE_EXTRAS if args.console_extras else ():
-            add(stage, name, "Extreme+game+" + "+".join(extra), base + extra)
+        for option, value in CONSOLE_EXTRAS if args.console_extras else ():
+            add(stage, name, f"Extreme+game, {option.id}: {' '.join(value) or 'off'}", console_defines(base, option, value))
     if not args.no_native:
-        for path, defines in NATIVE_PASSES:
-            if wanted(path) and tree.lookup(path):
+        for path, defines in native_passes(builder):
+            if wanted(path):
                 jobs[f"native {path} [{','.join(defines)}]"] = ("native", "cs", path, defines)
     if args.loading:
         for path in sorted(n for n in tree.files if n.endswith(".ps")):
@@ -137,7 +136,7 @@ def same(a, b):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--unpack", type=pathlib.Path, default=L.find("unpacked"))
+    ap.add_argument("--unpack", type=pathlib.Path, help="instead of the place \"unpacked\" (tools/places.py)")
     ap.add_argument("--loose", type=pathlib.Path, default=L.DEFAULT_LOOSE)
     ap.add_argument("--filter", default="", help="only files with this in the path")
     ap.add_argument("--perm", default="", help="only this permutation (Check-ShaderLinkage.PERMS names)")
@@ -146,15 +145,16 @@ def main():
     ap.add_argument("--wave-lanes", type=int, default=32, help="GRIZZLY_WAVE_LANES (0 = a device without wave ops)")
     ap.add_argument("--plain", action="store_true", help="the -dxc_plain session: no wave path")
     ap.add_argument("--dxc-dir", type=pathlib.Path, default=L.DEFAULT_DXC_DIR)
-    ap.add_argument("--console-extras", action="store_true", help="also every console-only switch, one at a time")
-    ap.add_argument("--no-native", action="store_true", help="leave out the ray tracing lane's passes")
+    ap.add_argument("--console-extras", action="store_true", help="also every other value of each option, one at a time")
+    ap.add_argument("--no-native", action="store_true", help="leave out the native passes")
     ap.add_argument("--loading", action="store_true", help="also every pixel shader as the loading screen compiles it")
     ap.add_argument("--out", type=pathlib.Path, help="write every module (spirv\\<sha256>.spv) and index.txt here")
     ap.add_argument("--against", type=pathlib.Path, help="compare with the index.txt an earlier run wrote there")
     args = ap.parse_args()
-    tree = L.Tree(args.unpack, args.loose)
+    unpack = args.unpack or L.find("unpacked")
+    tree = L.Tree(unpack, args.loose)
     if not tree.files:
-        sys.exit(f"no shader tree under {args.unpack} / {args.loose}")
+        sys.exit(f"no shader tree under {unpack} / {args.loose}")
     perms = [p for p in L.PERMS if not args.perm or p[0].lower() == args.perm.lower()]
     on_spirv = None
     if args.out:
@@ -170,7 +170,7 @@ def main():
     dxc = L.Dxc(tree, args.dxc_dir)
     model = L.session_model(args.sm)
     builder = L.Builder(dxc, tree, model, 0 if args.plain else args.wave_lanes, on_spirv)
-    jobs = collect_jobs(tree, args, perms)
+    jobs = collect_jobs(builder, args, perms)
     print(f"{len(jobs)} job(s); DXC {args.dxc_dir}, SM {model >> 4}.{model & 0xF}" +
           (", plain" if args.plain else f", {args.wave_lanes} wave lanes"), flush=True)
     started = time.time()

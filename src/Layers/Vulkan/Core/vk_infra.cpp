@@ -993,6 +993,22 @@ bool MemoryAllocator::Allocate(const VkMemoryRequirements& req, MemoryClass cls,
     return true;
 }
 
+bool MemoryAllocator::AllocateShared(VkDeviceSize size, u32 typeBits, Allocation& out)
+{
+    // Without the room in video memory it lies in system memory, as Allocate does it.
+    for (const u32 type : {TypeFor(MemoryClass::Device, typeBits), SystemTypeFor(typeBits)})
+    {
+        out = {};
+        if (type == ~0u || !FromDriver(size, type, 1.0f, nullptr, out.memory, out.cpu))
+            continue;
+        out.size = size;
+        out.type = type;
+        return true;
+    }
+    out = {};
+    return false;
+}
+
 MemoryAllocator::Pool& MemoryAllocator::PoolOf(u32 type, u32 kind)
 {
     for (const auto& pool : m_pools)
@@ -2217,7 +2233,15 @@ bool LayoutCache::Init(Device* device)
 {
     m_device = device;
     m_empty = Set(Stage::VS, {});
-    return m_empty != nullptr;
+    std::vector<SetBinding> shared(kSharedBlockCount);
+    for (u32 i = 0; i < kSharedBlockCount; ++i)
+    {
+        shared[i].binding = u8(i);
+        shared[i].type = u8(VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC);
+        shared[i].viewType = 0xFF;
+    }
+    m_shared = Make(VK_SHADER_STAGE_ALL_GRAPHICS, shared, false);
+    return m_empty && m_shared;
 }
 
 void LayoutCache::Shutdown()
@@ -2237,13 +2261,22 @@ void LayoutCache::Shutdown()
     }
     m_layouts.clear();
     m_sets.clear();
-    m_empty = nullptr;
+    m_empty = m_shared = nullptr;
 }
 
 const SetLayout* LayoutCache::Set(Stage stage, const std::vector<SetBinding>& bindings, bool bindless)
 {
-    // The stage is part of the key: stageFlags are part of the layout.
-    const u64 hash = Hash64(bindings.data(), bindings.size() * sizeof(SetBinding), (bindless ? 0xb1du : 0x5e7u) + u64(stage));
+    return Make(stage == Stage::CS ? VK_SHADER_STAGE_COMPUTE_BIT :
+            stage == Stage::VS ? VK_SHADER_STAGE_VERTEX_BIT :
+            stage == Stage::GS ? VK_SHADER_STAGE_GEOMETRY_BIT :
+            stage == Stage::HS ? VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT :
+            stage == Stage::DS ? VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT : VK_SHADER_STAGE_FRAGMENT_BIT,
+        bindings, bindless);
+}
+
+const SetLayout* LayoutCache::Make(VkShaderStageFlags stages, const std::vector<SetBinding>& bindings, bool bindless)
+{
+    const u64 hash = Hash64(bindings.data(), bindings.size() * sizeof(SetBinding), u64(stages) << 1 | u64(bindless));
     std::lock_guard lock(m_lock);
     if (const auto it = m_sets.find(hash); it != m_sets.end())
         return it->second;
@@ -2254,33 +2287,27 @@ const SetLayout* LayoutCache::Set(Stage stage, const std::vector<SetBinding>& bi
     set->bindings = bindings;
     set->bindless = bindless;
     set->hash = hash;
-    const VkShaderStageFlags stageFlags = stage == Stage::CS ? VK_SHADER_STAGE_COMPUTE_BIT :
-        stage == Stage::VS ? VK_SHADER_STAGE_VERTEX_BIT :
-        stage == Stage::GS ? VK_SHADER_STAGE_GEOMETRY_BIT :
-        stage == Stage::HS ? VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT :
-        stage == Stage::DS ? VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT : VK_SHADER_STAGE_FRAGMENT_BIT;
 
     std::vector<VkDescriptorSetLayoutBinding> vkBindings;
     std::vector<VkDescriptorUpdateTemplateEntry> entries;
     vkBindings.reserve(bindings.size());
     entries.reserve(bindings.size());
-    for (size_t i = 0; i < bindings.size(); ++i)
+    size_t items = 0;
+    for (const SetBinding& b : bindings)
     {
-        const SetBinding& b = bindings[i];
         VkDescriptorSetLayoutBinding& vb = vkBindings.emplace_back();
         vb.binding = b.binding;
         vb.descriptorType = VkTypeOf(b.type);
-        vb.descriptorCount = 1;
-        vb.stageFlags = stageFlags;
+        vb.descriptorCount = b.count;
+        vb.stageFlags = stages;
         VkDescriptorUpdateTemplateEntry& e = entries.emplace_back();
         e.dstBinding = b.binding;
         e.dstArrayElement = 0;
-        e.descriptorCount = 1;
+        e.descriptorCount = b.count;
         e.descriptorType = vb.descriptorType;
-        e.offset = i * sizeof(DescriptorData);
+        e.offset = items * sizeof(DescriptorData);
         e.stride = sizeof(DescriptorData);
-        if (vb.descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
-            ++set->dynamicCount;
+        items += b.count;
     }
     VkDescriptorSetLayoutCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     info.bindingCount = u32(vkBindings.size());
@@ -2335,11 +2362,12 @@ const PipelineLayout* LayoutCache::Graphics(const SetLayout* const (&sets)[kGrap
     if (!layout)
         return nullptr;
     VkDescriptorSetLayout handles[kGraphicsBindlessSet + 1];
+    handles[kSharedSet] = m_shared->layout;
     for (u32 i = 0; i < kGraphicsStages; ++i)
     {
         // A library's layout leaves the other part's sets null (independent sets).
         layout->sets[i] = sets[i] ? sets[i] : (partial ? nullptr : m_empty);
-        handles[i] = layout->sets[i] ? layout->sets[i]->layout : VK_NULL_HANDLE;
+        handles[kFirstStageSet + i] = layout->sets[i] ? layout->sets[i]->layout : VK_NULL_HANDLE;
         layout->bindless |= layout->sets[i] && layout->sets[i]->bindless;
     }
     // Trailing empty sets are left out (fewer sets to bind).
@@ -2352,7 +2380,7 @@ const PipelineLayout* LayoutCache::Graphics(const SetLayout* const (&sets)[kGrap
     // With pipeline libraries every graphics layout has independent sets: library and linked layouts must agree.
     if (m_device->caps.pipelineLibrary)
         info.flags = VK_PIPELINE_LAYOUT_CREATE_INDEPENDENT_SETS_BIT_EXT;
-    info.setLayoutCount = count;
+    info.setLayoutCount = kFirstStageSet + count;
     if (layout->bindless)
     {
         handles[kGraphicsBindlessSet] = m_device->bindless.layout;

@@ -12,6 +12,11 @@ namespace xray::render
 {
 // XXX: render scripts should call these destructors before resource manager gets destroyed
 STextureList::~STextureList() { RImplementation.Resources->_DeleteTextureList(this); }
+SProgram::~SProgram()
+{
+    RImplementation.Resources->_DeleteProgram(this);
+    _RELEASE(sh);
+}
 SPass::~SPass() { RImplementation.Resources->_DeletePass(this); }
 ShaderElement::~ShaderElement() { RImplementation.Resources->_DeleteElement(this); }
 SGeometry::~SGeometry() { RImplementation.Resources->DeleteGeom(this); }
@@ -41,19 +46,25 @@ void resptrcode_geom::create(const VertexElement* decl, VertexBufferHandle vb, I
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
+bool SProgram::equal(const SProgram& other) const
+{
+    return vs == other.vs && ps == other.ps && gs == other.gs && hs == other.hs && ds == other.ds;
+}
+
+void SProgram::clear()
+{
+    vs = nullptr;
+    ps = nullptr;
+    gs = nullptr;
+    hs = nullptr;
+    ds = nullptr;
+}
+
 bool SPass::equal(const SPass& other) const
 {
     if (state != other.state)
         return false;
-    if (ps != other.ps)
-        return false;
-    if (vs != other.vs)
-        return false;
-    if (gs != other.gs)
-        return false;
-    if (hs != other.hs)
-        return false;
-    if (ds != other.ds)
+    if (program != other.program)
         return false;
     if (cs != other.cs)
         return false;

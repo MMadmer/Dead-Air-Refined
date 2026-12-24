@@ -15,6 +15,7 @@
 #include "Platform/System.h"
 #include "Threading/TaskManager.hpp"
 
+#include <ctime>
 #include <deque>
 #include <mutex>
 #include <ranges>
@@ -328,9 +329,12 @@ void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
         SaveVfsIndexCache(cachePath, A, chunkSize, chunkCrc, entries);
     }
 
+    // One string for every entry: an archive holds tens of thousands of them.
+    xr_string full = fs_entry_point;
     for (const VfsIndexEntry& entry : entries)
     {
-        const xr_string full = fs_entry_point + entry.name.data();
+        full.resize(fs_entry_point.size());
+        full += entry.name;
         if (full.size() >= sizeof(string_path))
         {
             Msg("! '%s': the name of a file is too long: %s", A.path.c_str(), entry.name.data());
@@ -340,6 +344,7 @@ void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
     }
     if (cache)
         r_close(cache);
+    m_configs_mounted.fetch_add(1, std::memory_order_relaxed);
 } //-V773
 
 void CLocatorAPI::archive::open()
@@ -531,6 +536,7 @@ void CLocatorAPI::unload_archive(CLocatorAPI::archive& A)
             m_files->remove(*entry);
     }
     A.close();
+    m_configs_mounted.fetch_add(1, std::memory_order_relaxed);
 }
 
 bool ignore_name(const char* _name)
@@ -1273,35 +1279,39 @@ void CLocatorAPI::file_copy(pcstr src, pcstr dest)
     {
         if (IReader* source = r_open(src))
         {
-            replace_file(dest, source->begin(), source->length(), false);
+            // A file that holds the bytes already is not touched, and who asks for its age has just had it copied.
+            if (replace_file(dest, source->begin(), source->length(), false))
+                set_file_age(dest, u32(std::time(nullptr)));
             r_close(source);
         }
     }
 }
 
-void CLocatorAPI::file_rename(pcstr src, pcstr dest, bool overwrite)
+bool CLocatorAPI::file_rename(pcstr src, pcstr dest, bool overwrite)
 {
     if (!xr_stricmp(src, dest))
-        return;
+        return true;
 
-    if (file* source = find_file(src))
+    file* const source = find_file(src);
+    if (!source || (find_file(dest) && !overwrite))
+        return false;
+
+    VerifyPath(dest);
+    if (const std::error_code error = Platform::rename(DiskName(src), DiskName(dest), overwrite))
     {
-        if (find_file(dest) && !overwrite)
-            return;
-
-        VerifyPath(dest);
-        if (Platform::rename(DiskName(src), DiskName(dest), overwrite))
-            return;
-
-        string_path new_name;
-        xr_strcpy(new_name, dest);
-        file renamed_file = *source;
-        renamed_file.name = xr_strlwr(new_name);
-        m_files->remove(*source);
-        bool added = false;
-        m_files->add(renamed_file, added);
-        m_files_added.fetch_add(1, std::memory_order_relaxed);
+        Msg("! '%s' is not renamed to '%s': %s", src, dest, Platform::error_text(error.value()).c_str());
+        return false;
     }
+
+    string_path new_name;
+    xr_strcpy(new_name, dest);
+    file renamed_file = *source;
+    renamed_file.name = xr_strlwr(new_name);
+    m_files->remove(*source);
+    bool added = false;
+    m_files->add(renamed_file, added);
+    m_files_added.fetch_add(1, std::memory_order_relaxed);
+    return true;
 }
 
 int CLocatorAPI::file_length(pcstr src)
@@ -1394,6 +1404,13 @@ void CLocatorAPI::rescan_path(pcstr full_path, bool bRecurse)
     Recurse(full_path);
     // re-assert module overlays that the erase pass above dropped
     XMS::OnRescanPath(full_path);
+
+    if (FS_Path* configs = nullptr; get_path("$game_config$", &configs))
+    {
+        const std::string_view scanned{full_path}, folder{configs->m_Path};
+        if (scanned.starts_with(folder) || folder.starts_with(scanned))
+            m_configs_mounted.fetch_add(1, std::memory_order_relaxed);
+    }
 }
 
 void CLocatorAPI::rescan_pathes()

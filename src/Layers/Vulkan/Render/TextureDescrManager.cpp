@@ -10,7 +10,7 @@ namespace xray::render
 {
 // eye-params
 float r__dtex_range = 50;
-class cl_dt_scaler : public R_constant_setup
+class cl_dt_scaler : public R_draw_setup
 {
 public:
     float scale;

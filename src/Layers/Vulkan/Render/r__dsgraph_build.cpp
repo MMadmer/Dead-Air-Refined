@@ -122,7 +122,7 @@ void R_dsgraph_structure::insert_dynamic(const ScenePart& part, IRenderable* roo
     VERIFY(pVisual->shader._get());
     const Shader* vis_sh = pVisual->shader._get();
     // Whole from its first frame. What is held in the hands does not wait: a pass that binds its texture loads it.
-    if (vis_sh && !hud && !da_texture_stream_there(*vis_sh, pVisual->vis.sphere.R, distSQ, o.phase == CRender::PHASE_NORMAL))
+    if (vis_sh && !hud && !da_texture_stream_there(*vis_sh, pVisual->vis.sphere.R, Center, distSQ, o.phase == CRender::PHASE_NORMAL))
         return;
     ShaderElement* sh_d = vis_sh ? vis_sh->E[4]._get() : nullptr; // 4=L_special
     if (sh_d)
@@ -142,7 +142,7 @@ void R_dsgraph_structure::insert_dynamic(const ScenePart& part, IRenderable* roo
         return;
     // The mips its textures need at this size on the screen (da_texture_stream.h); the first-person ones all of them.
     if (o.phase == CRender::PHASE_NORMAL)
-        da_texture_stream_want(*sh, pVisual->vis.sphere.R, hud ? 0.f : distSQ);
+        da_texture_stream_want(*sh, pVisual->vis.sphere.R, Center, hud ? 0.f : distSQ);
 
     if (hud)
     {
@@ -219,7 +219,8 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
     VERIFY(pVisual->shader._get());
     const Shader* vis_sh = pVisual->shader._get();
     // A piece of the level that streams in: whole from its first frame.
-    if (vis_sh && !da_texture_stream_there(*vis_sh, pVisual->vis.sphere.R, distSQ, o.phase == CRender::PHASE_NORMAL))
+    const Fsphere& sphere = pVisual->vis.sphere;
+    if (vis_sh && !da_texture_stream_there(*vis_sh, sphere.R, sphere.P, distSQ, o.phase == CRender::PHASE_NORMAL))
         return;
     ShaderElement* sh_d = vis_sh ? vis_sh->E[4]._get() : nullptr; // 4=L_special
     if (sh_d)
@@ -238,7 +239,7 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
         return;
     // The mips its textures need at this size on the screen (da_texture_stream.h).
     if (o.phase == CRender::PHASE_NORMAL)
-        da_texture_stream_want(*sh, pVisual->vis.sphere.R, distSQ);
+        da_texture_stream_want(*sh, sphere.R, sphere.P, distSQ);
     // The lamp shadow cache holds this face's opaque statics (da_smap_cache.h); the swaying trees are drawn live, and
     // the fill notes them for the frames that skip the walk.
     const bool tree = pVisual->Type == MT_TREE_ST || pVisual->Type == MT_TREE_PM;
@@ -368,12 +369,7 @@ void R_dsgraph_structure::add_leafs_dynamic(const ScenePart& part, IRenderable* 
         {
             pV->CalculateBones(TRUE);
             if (o.phase == CRender::PHASE_NORMAL && !(part.flags & ScenePart::Hands))
-            {
-                Fvector centre;
-                part.xform.transform_tiny(centre, pV->vis.sphere.P);
-                const float distance = Device.vCameraPosition.distance_to(centre) - pV->vis.sphere.R;
-                pV->show(part.xform, 0.5f * float(Device.dwHeight) * Device.mProject._22 / std::max(distance, VIEWPORT_NEAR));
-            }
+                pV->shown_frame = Device.dwFrame;
             for (auto& i : pV->children)
             {
                                                              // [use shader data from parent model, rather than it childrens]

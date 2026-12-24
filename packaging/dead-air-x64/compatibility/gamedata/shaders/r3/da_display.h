@@ -14,19 +14,17 @@
 #include "da_local_exposure.h"
 #include "da_night_vision.h"
 #include "da_output.h"
+#include "shared\frame_constants.h"
 
 // The brightest a toned colour gets before the film curve, which makes 0.804 of it: the tone curve reaches 1 at its white
 // point, and past that an sRGB picture is white and an HDR one has its highlights.
 #define DA_TONED_CEILING	1.0f
 
 // x = 1/gamma, y = brightness/2, z = contrast/2, w = 1 when no hardware ramp applies them (windowed, borderless).
-uniform float4 da_gamma;
+static const float4 da_gamma = da_frame.da_gamma;
 
 // 128x128, two independent tiles of blue noise (gtao_noise.h).
 Texture2D<float2> s_blue_noise;
-
-// The scene as the final pass reads it: an upscaler's reconstruction overshoots the range both ways.
-float3 da_display_scene(float3 c) { return clamp(c, 0.0f, DA_SCENE_PEAK); }
 
 // The scene's light toned and graded, before the film curve.
 float3 da_display_toned(float3 scene) { return min(da_scene_to_display(scene), DA_TONED_CEILING); }

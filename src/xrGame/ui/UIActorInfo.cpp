@@ -22,7 +22,7 @@ CUIActorInfoWnd::CUIActorInfoWnd() : CUIWindow(CUIActorInfoWnd::GetDebugType()) 
 bool CUIActorInfoWnd::Init()
 {
     CUIXml uiXml;
-    if (!uiXml.Load(CONFIG_PATH, UI_PATH, ACTOR_STATISTIC_XML, false))
+    if (!uiXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, ACTOR_STATISTIC_XML, false))
         return false;
 
     CUIXmlInit::InitWindow(uiXml, "main_wnd", 0, this);
@@ -95,7 +95,7 @@ void CUIActorInfoWnd::Show(bool status)
 void CUIActorInfoWnd::FillPointsInfo()
 {
     CUIXml uiXml;
-    uiXml.Load(CONFIG_PATH, UI_PATH,ACTOR_STATISTIC_XML);
+    uiXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, ACTOR_STATISTIC_XML);
 
     UIMasterList->Clear();
 
@@ -171,7 +171,7 @@ void CUIActorInfoWnd::FillPointsDetail(const shared_str& id)
 {
     UIDetailList->Clear();
     CUIXml uiXml;
-    uiXml.Load(CONFIG_PATH, UI_PATH,ACTOR_STATISTIC_XML);
+    uiXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, ACTOR_STATISTIC_XML);
     uiXml.SetLocalRoot(uiXml.NavigateToNode("actor_stats_wnd", 0));
 
     string512 path;

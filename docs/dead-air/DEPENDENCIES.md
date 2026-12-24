@@ -120,7 +120,7 @@ These components cannot be replaced with an unrelated modern library without cha
 
 | Component | State | Reason |
 | --- | --- | --- |
-| ODE | X-Ray compatibility fork | Dead Air uses a heavily modified solver, collision layer and ABI. ODE 0.16.6 is not a drop-in update. The fork is compiled with warnings treated as errors. |
+| ODE | X-Ray compatibility fork | Characters, the placing of things and ladders, by a heavily modified solver, collision layer and ABI; every other body is Jolt's. ODE 0.16.6 is not a drop-in update. The fork is compiled with warnings treated as errors. |
 | Diagnostic reports | Engine-native implementation | BugTrap was removed from the runtime. Dead Air: Refined now creates compact anonymous session and crash reports without an external crash-handler DLL. |
 
 The Discord status is the engine's own client of Discord's local pipe (`src/xrEngine/discord_presence.cpp`): no SDK
@@ -210,20 +210,21 @@ the NVIDIA ones because the installer has no licence page:
 
 ## Content system components
 
-The content asset system and the network add two first-party static libraries, the system libraries they stand on and two build-time tools. The libraries are written against the standard library alone, because the same translation units have to run in three places: inside `xrCore` before the engine exists, inside `xrGame`, and inside the standalone updater, which is compiled straight from the sources rather than linked against a CMake artefact. One implementation, three linkers, and no second parser to drift away from the first.
+The content asset system and the network add two first-party static libraries, the system libraries they stand on and two build-time tools. The libraries are written against the standard library alone, because the same translation units have to run in three places: inside `xrCore` before the engine exists, inside `xrGame`, and inside the updater, which runs without the game's files and links a second build of them with the static runtime (`cmake/XRay.Alone.cmake`). One implementation, three users, and no second parser to drift away from the first.
 
 | Component | Kind | Notes |
 | --- | --- | --- |
-| `xrContentSync` | In-repo static library | `src/xrContentSync`. Manifest format, the state files, and the resolve/fetch/commit pipeline. No dependency on `xrCore` and no engine types. `xrCore`, `xrServices`, `xrGame` and `xr_3da` link the CMake target; `build_dead_air_x64_installer.ps1` compiles the same `.cpp` files into `DeadAirUpdater.exe`, which is byte-copied to `DeadAirContent.exe` so the installer's fetcher and the updater can never drift apart. |
-| `xrNet` | In-repo static library | `src/xrNet`. The one network module of the engine: HTTP requests with allowed addresses, limits, ranges that go on where they were cut, redirects and cancellation; SHA-256, ECDSA P-256 verification, AES-256-GCM, base64url, form encoding and JSON. No dependency on `xrCore`: the updates, the Mod Browser, the content, the remote documents, the bug reports and the network of the modules' scripts all ask through it, and `build_updater.ps1` compiles the same sources into `DeadAirUpdater.exe`. The system's part is a file per system: `WinHttpTransport.cpp` and `CryptoCng.cpp` on Windows, `CurlTransport.cpp` and `CryptoOpenSsl.cpp` elsewhere. |
-| `bcrypt` | Windows system library | Hashes, signatures, sealed documents and random bytes of `xrNet` (`CryptoCng.cpp`). Linked by `xrNet`; the updater's link line names it. |
-| `winhttp` | Windows system library | The transport of `xrNet` (`WinHttpTransport.cpp`), with the system's proxies and certificates. Linked by `xrNet`; the updater's link line names it. |
+| `xrContentSync` | In-repo static library | `src/xrContentSync`. Manifest format, the state files, and the resolve/fetch/commit pipeline. No dependency on `xrCore` and no engine types. `xrCore`, `xrServices`, `xrGame` and `xr_3da` link the CMake target; `DeadAirUpdater.exe` links its second build, `xrContentSync_alone`, and is byte-copied to `DeadAirContent.exe` so the installer's fetcher and the updater can never drift apart. |
+| `xrNet` | In-repo static library | `src/xrNet`. The one network module of the engine: HTTP requests with allowed addresses, limits, ranges that go on where they were cut, redirects and cancellation; SHA-256, ECDSA P-256 verification, AES-256-GCM, base64url, form encoding and JSON. No dependency on `xrCore`: the updates, the Mod Browser, the content, the remote documents, the bug reports and the network of the modules' scripts all ask through it, and `DeadAirUpdater.exe` links its second build, `xrNet_alone`. The system's part is a file per system: `WinHttpTransport.cpp` and `CryptoCng.cpp` on Windows, `CurlTransport.cpp` and `CryptoOpenSsl.cpp` elsewhere. |
+| `bcrypt` | Windows system library | Hashes, signatures, sealed documents and random bytes of `xrNet` (`CryptoCng.cpp`). Linked by `xrNet`. |
+| `winhttp` | Windows system library | The transport of `xrNet` (`WinHttpTransport.cpp`), with the system's proxies and certificates. Linked by `xrNet`. |
 | `ncrypt` | Windows system library | The player's review identity: a key of the Windows key store that signs reviews and never leaves it (`ModCatalog.cpp`). |
 | `libcurl` 7.85+ | System library outside Windows | The transport of `xrNet` (`CurlTransport.cpp`), found by CMake. A build for Windows neither needs nor ships it. |
 | `OpenSSL` 3 (`libcrypto`) | System library outside Windows | The cryptography of `xrNet` (`CryptoOpenSsl.cpp`), found by CMake. A build for Windows neither needs nor ships it. |
 | `converter.exe` (AXRToolset) | External build-time tool | Unpacks `.xdb0`: reads back and checks every archive `GrizzlyPack.exe` writes. Used by `dead_air_x64_content_bundles.ps1` and by the compatibility archive script; `-ConverterPath` overrides where this machine keeps it (`tools/places.py`, `converter`). Not redistributed and not needed to build or run the engine, only to build archives. |
 | `GrizzlyPack.exe` | Build-time tool from repo source | Packs a tree into an `.xdb0` archive and compresses the kinds `[compress]` of `groups.ltx` names. `src/utils/GrizzlyPack/GrizzlyPack.cpp`, linked against `xrCore` (the index record, the checksum, the index coder and the decompressor are the engine's own) and the LZO library the engine already links, produced by the normal engine build into `bin\x64\<configuration>\GrizzlyPack.exe`. `New-XdbArchive` runs it for the content bundles and the compatibility archive and refuses to start without it. It never ships. |
 | `GrizzlyDelta.exe` | Build-time tool from repo source | Cuts the chunk map (`<bundle>.chunks`) published beside every content bundle. An ordinary CMake target rather than a packaging-script helper: `src/utils/GrizzlyDelta/GrizzlyDelta.cpp`, linked against `xrContentSync` (for the one chunker the clients share) and `xrNet`, produced by the normal engine build (`tools\build\build_x64.ps1`) into `bin\x64\<configuration>\GrizzlyDelta.exe`. `dead_air_x64_content_bundles.ps1` runs it for every bundle and finds it through `-DeltaTool`, which defaults to `bin\x64\Release\GrizzlyDelta.exe` and refuses the run outright when nothing is there. It is a build-side tool only: rebuilding a bundle from its map is `xrContentSync`'s job on the client. |
+| `GrizzlyShaders.exe` | Build-time tool from repo source | Compiles every shader permutation the renderer's list of options declares into the pack a release brings, and says whether a pack is of the shaders at hand (`docs/dead-air/vulkan-native/SHADERS.md`, section 6). `src/utils/GrizzlyShaders/GrizzlyShaders.cpp`, linked against `xrVulkanShader`, the renderer's own shader library, and run by `build_shader_pack.ps1` and by the installer's script with the `dxcompiler.dll` the game ships. It never ships. |
 
 A rebuild from a chunk map is an optimisation on top of the bundle format, never a substitute for it: a bundle without a map is downloaded whole, and a rebuilt bundle is accepted only when its hash matches the manifest.
 
@@ -246,9 +247,11 @@ A rebuild from a chunk map is an optimisation on top of the bundle format, never
 - Temporary downloads remain outside tracked source. Bootstrapped local tools
   live under ignored `tools/third_party`; build and package output lives under
   ignored `build` and `artifacts`.
-- `tools/build/sweep.py` runs after every build of `build_x64.ps1`: objects no configuration makes any more, folders and
-  build files of configurations the presets no longer have and debug files without their program go, and a build folder
-  over 40 GB (`--cap-gb`) loses the configuration built longest ago.
+- `tools/build/sweep.py` runs after every build of `build_x64.ps1` over the folder it built: objects no configuration makes
+  any more, folders and build files of configurations the presets no longer have and debug files without their program go, and
+  a build folder over 40 GB (`--cap-gb`) loses the configuration built longest ago.
+- One build runs on a machine at a time, and none beside a measurement: `build_x64.ps1` and `Check-Compile.ps1` take the lock
+  `ninja` that the stand's measurements hold (`tools/qa/stand/StandLocks.ps1`).
 - The content bundle cache is not build output and the rule above does not apply
   to it. A published bundle can never be replaced, and a repack is not guaranteed
   to reproduce the published bytes, so losing the cache while a release is still

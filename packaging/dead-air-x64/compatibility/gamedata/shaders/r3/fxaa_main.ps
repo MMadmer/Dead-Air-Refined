@@ -7,7 +7,7 @@
 // bilinear tap between them would be all sky beside a bright sky.
 
 Texture2D s_base0;
-uniform float4 screen_res;
+static const float4 screen_res = da_frame.screen_res;
 
 #define FXAA_SUBPIX		0.35f	// how much of a lone bright or dark texel is taken away
 #define FXAA_THRESHOLD	0.166f	// the least contrast of an edge, a share of the brightest luma round the pixel

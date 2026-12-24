@@ -125,6 +125,10 @@ the first try failed (`lock_waits`, `src/xrCore/Threading/Lock.hpp`), and a lock
 through code of no module, the scripts' machine code, is taken up again at the first address above that a call returns
 to.
 
+When no reporter runs or it does not answer, there is no report, and the watchdog tells the log itself
+(`! [watchdog] no frame for 15 s: the game has stopped. No diagnostic report ...`): how long no frame has come, and what
+the main thread is at with its stack, read in the game's own process (`LogStackTrace`).
+
 A graphics card that keeps the game waiting for ten seconds, or is lost, leaves an account of its own in the log
 (`! the passes the card began and did not finish`, `! the driver's account of the fault`; `vulkan-native/ARCHITECTURE.md`
 section 5.5), written before the game ends. It names passes and buffers of the engine, addresses of the card's memory and
@@ -133,7 +137,7 @@ the driver's codes: nothing of the player, and no attachment the hub does not kn
 ## The log
 
 A message costs the thread that says it the formatting, a lock held for a copy and that copy (`src/xrCore/log.cpp`): no
-file, no memory of the heap, no console.
+file, no memory of the heap, no console. The suite `log_bench` of the unit tests measures it, alone and among others.
 
 - **The ring** is the last 256 KB of the log in the block the reporter sees (`CrashReporter::LogMemory`). Every byte lies
   at its number since the start of the program modulo the size, and the file is the same stream from `file_start` on. So
@@ -144,8 +148,11 @@ file, no memory of the heap, no console.
   belongs to the system and outlives the program; `FlushLog` writes the rest on the calling thread and waits for no disk.
   `-force_flushlog` does so for every message, for tools that read the log while the game runs.
 - **The console** shows the last 40000 lines, taken from the ring when it asks.
-- **A line begins with its own text**: `!` and `~` are marks people and tools look for. The time stands in lines of its
-  own, `[time] 83.2 s` since the start, at most one a second and only where something is said.
+- **A line begins with its own text**: `!` and `~` are marks people and tools look for. When it was said and by whom stands
+  in a line of its own before it, `[time] 83.214 s, Primary thread 5312`: the seconds since the start, the name of the
+  thread and its number. The line comes when a tenth of a second has passed since the last one or another thread speaks, so
+  what follows is of that thread and at most a tenth of a second later. A mark in every line would cost each of them the
+  same and hide the text people and tools look for.
 - `<name>.log` is the log of this run, `.bkp` that of the last one, `.bkp2` to `.bkp5` those before it. `-unique_logs`
   gives every run a name of its own, `-nolog` writes no file.
 

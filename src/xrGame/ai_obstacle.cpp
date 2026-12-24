@@ -13,6 +13,7 @@
 #include "PhysicObject.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
+#include "xrCore/Memory/Scratch.h"
 
 #include <mutex>
 
@@ -29,8 +30,6 @@ std::mutex g_obstacle_compute_lock;
 static const Fvector local_points[8] = {Fvector().set(-1.f, -1.f, -1.f), Fvector().set(-1.f, -1.f, +1.f),
     Fvector().set(-1.f, +1.f, +1.f), Fvector().set(-1.f, +1.f, -1.f), Fvector().set(+1.f, +1.f, +1.f),
     Fvector().set(+1.f, +1.f, -1.f), Fvector().set(+1.f, -1.f, +1.f), Fvector().set(+1.f, -1.f, -1.f)};
-
-extern MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint);
 
 IC bool ai_obstacle::inside(const Fvector& position, const float& radius) const
 {
@@ -88,8 +87,8 @@ void ai_obstacle::compute_matrix(Fmatrix& result, const Fvector& additional)
     Fvector last_half_size = Fvector().set(flt_max, flt_max, flt_max);
     Fmatrix before_scale_matrix = Fidentity;
     Fmatrix xform = m_object->XFORM();
-    Fvector* points = (Fvector*)xr_alloca(visible_bone_count * 8 * sizeof(Fvector));
-    Fvector* I = points;
+    const ScratchScope scratch;
+    ScratchVector<Fvector> points(scratch, size_t(visible_bone_count) * 8);
     for (u16 i = 0; i < bone_count; ++i)
     {
         if (!kinematics->LL_GetBoneVisible(i))
@@ -98,7 +97,6 @@ void ai_obstacle::compute_matrix(Fmatrix& result, const Fvector& additional)
         const Fobb& obb = kinematics->LL_GetData(i).obb;
         if (fis_zero(obb.m_halfsize.square_magnitude()))
         {
-            VERIFY(visible_bone_count > 1);
             --visible_bone_count;
             continue;
         }
@@ -114,33 +112,38 @@ void ai_obstacle::compute_matrix(Fmatrix& result, const Fvector& additional)
         last_half_size = obb.m_halfsize;
         result.mulB_43(Fmatrix().scale(obb.m_halfsize));
 
-        for (u32 i = 0; i < 8; ++i, ++I)
-            result.transform_tiny(*I, local_points[i]);
+        for (const Fvector& point : local_points)
+            result.transform_tiny(points.emplace_back(), point);
     }
 
-    VERIFY(visible_bone_count);
+    if (!visible_bone_count)
+    {
+        result.scale(0.f, 0.f, 0.f);
+        return;
+    }
     if (visible_bone_count == 1)
     {
         result.mul_43(before_scale_matrix, Fmatrix().scale(last_half_size.add(additional)));
         return;
     }
 
-    VERIFY((I - points) == (visible_bone_count * 8));
-    MagicBox3 min_box = MagicMinBox(visible_bone_count * 8, points);
-    min_box.ComputeVertices(points);
+    VERIFY(points.size() == size_t(visible_bone_count) * 8);
+    MagicBox3 min_box = MagicMinBox(int(points.size()), points.data());
+    Fvector corners[8];
+    min_box.ComputeVertices(corners);
 
     result.identity();
 
     result.c = min_box.Center();
 
-    result.i.sub(points[3], points[2]).normalize();
-    result.j.sub(points[2], points[1]).normalize();
-    result.k.sub(points[2], points[6]).normalize();
+    result.i.sub(corners[3], corners[2]).normalize();
+    result.j.sub(corners[2], corners[1]).normalize();
+    result.k.sub(corners[2], corners[6]).normalize();
 
     Fvector scale;
-    scale.x = points[3].distance_to(points[2]) * .5f + additional.x;
-    scale.y = points[2].distance_to(points[1]) * .5f + additional.y;
-    scale.z = points[2].distance_to(points[6]) * .5f + additional.z;
+    scale.x = corners[3].distance_to(corners[2]) * .5f + additional.x;
+    scale.y = corners[2].distance_to(corners[1]) * .5f + additional.y;
+    scale.z = corners[2].distance_to(corners[6]) * .5f + additional.z;
     result.mulB_43(Fmatrix().scale(scale));
 }
 

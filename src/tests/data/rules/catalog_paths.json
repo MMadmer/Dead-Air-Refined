@@ -1,0 +1,31 @@
+{
+"rule": "Whether a module of the catalog may hold a file of this path (docs/dead-air/MOD_CATALOG.md, section 8).",
+"cases": [
+{"path": "mod.ltx", "allowed": true},
+{"path": "gamedata/scripts/a.script", "allowed": true},
+{"path": "gamedata/configs/a b.ltx", "allowed": true},
+{"path": "gamedata/configs/A.LTX", "allowed": true},
+{"path": "gamedata/textures/ui/a.dds", "allowed": true},
+{"path": "sounds/engine.sndevent", "allowed": true},
+{"path": "sounds/a.sndasset", "allowed": true},
+{"path": "models/hut.meshasset", "allowed": true},
+{"path": "screens/night.mp4", "allowed": true},
+{"path": "screens/page.html", "allowed": true},
+{"path": "levels/new/level.voxels", "allowed": true},
+{"path": "levels/new/overlay.things", "allowed": true},
+{"path": "LICENSE", "allowed": true},
+{"path": "bin/a.exe", "allowed": false},
+{"path": "bin/a.EXE", "allowed": false},
+{"path": "a.dll", "allowed": false},
+{"path": "a.ltx.bat", "allowed": false},
+{"path": "gamedata/a.db0", "allowed": false},
+{"path": "releases/a.zip", "allowed": false},
+{"path": ".git/config", "allowed": false},
+{"path": "gamedata/.hidden", "allowed": false},
+{"path": "gamedata/../../a.ltx", "allowed": false},
+{"path": "/mod.ltx", "allowed": false},
+{"path": "a\\b.ltx", "allowed": false},
+{"path": "c:/a.ltx", "allowed": false},
+{"path": "", "allowed": false}
+]
+}

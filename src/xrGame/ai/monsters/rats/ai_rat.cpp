@@ -34,7 +34,7 @@
 
 using namespace RatSpace;
 
-CAI_Rat::CAI_Rat() : m_behaviour_manager(nullptr)
+CAI_Rat::CAI_Rat()
 {
     init();
 }

@@ -41,12 +41,14 @@
 #include "InventoryOwner.h"
 #include "Inventory.h"
 #include "HudItem.h"
+#include "triggers/LevelTriggers.h"
+#include "triggers/TriggerWorld.h"
 
-extern MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint);
 
 #ifdef DEBUG
 #include "debug_renderer.h"
 #include "PHDebug.h"
+#include "xrCore/Memory/Scratch.h"
 #endif
 
 static const float base_spu_epsP = 0.05f;
@@ -151,8 +153,12 @@ void CGameObject::setEnabled(bool _enabled)
     if (_enabled)
     {
         Props.bEnabled = 1;
-        if (CForm)
+        if (CForm && !(spatial.type & STYPE_COLLIDEABLE))
+        {
             spatial.type |= STYPE_COLLIDEABLE;
+            if (spatial_registered())
+                LevelTriggers::moved(*this, spatial.sphere);
+        }
     }
     else
     {
@@ -305,6 +311,9 @@ void CGameObject::net_Destroy()
         smart_cast<IKinematics*>(Visual())->Callback(nullptr, nullptr);
     //
     VERIFY(getDestroy());
+    // The volume it watches is the collision form's.
+    if (TriggerVolume* volume = cast_trigger_volume())
+        volume->stop_watching();
     // Leave the spatial base before deleting the collision form: ray and sphere queries were
     // still finding this object in the window between the two, then touched the freed form.
     // spatial_unregister only detaches the spatial node, it never reads the form or visual.
@@ -830,9 +839,16 @@ void CGameObject::spatial_register()
     Center(spatial.sphere.P);
     spatial.sphere.R = Radius();
     SpatialBase::spatial_register();
+    LevelTriggers::moved(*this, spatial.sphere);
 }
 
-void CGameObject::spatial_unregister() { SpatialBase::spatial_unregister(); }
+void CGameObject::spatial_unregister()
+{
+    if (spatial_registered())
+        LevelTriggers::moved(*this, spatial.sphere);
+    SpatialBase::spatial_unregister();
+}
+
 void CGameObject::spatial_move()
 {
     if (H_Parent())
@@ -840,9 +856,12 @@ void CGameObject::spatial_move()
     else if (Visual())
         validate_ai_locations();
     //
+    const Fsphere from = spatial.sphere;
     Center(spatial.sphere.P);
     spatial.sphere.R = Radius();
     SpatialBase::spatial_move();
+    if (spatial_registered())
+        LevelTriggers::moved(*this, from);
 }
 
 void CGameObject::spatial_update(float eps_P, float eps_R)
@@ -1316,8 +1335,8 @@ void render_box(
         return;
 
     Fmatrix matrix;
-    Fvector* points = (Fvector*)xr_alloca(visible_bone_count * 8 * sizeof(Fvector));
-    Fvector* I = points;
+    const ScratchScope scratch;
+    ScratchVector<Fvector> points(scratch, size_t(visible_bone_count) * 8);
     for (u16 i = 0; i < bone_count; ++i)
     {
         if (!kinematics->LL_GetBoneVisible(i))
@@ -1326,7 +1345,6 @@ void render_box(
         const Fobb& obb = kinematics->LL_GetData(i).obb;
         if (fis_zero(obb.m_halfsize.square_magnitude()))
         {
-            VERIFY(visible_bone_count > 1);
             --visible_bone_count;
             continue;
         }
@@ -1348,34 +1366,36 @@ void render_box(
             Fvector().set(-1.f, +1.f, +1.f), Fvector().set(-1.f, +1.f, -1.f), Fvector().set(+1.f, +1.f, +1.f),
             Fvector().set(+1.f, +1.f, -1.f), Fvector().set(+1.f, -1.f, +1.f), Fvector().set(+1.f, -1.f, -1.f)};
 
-        for (u32 i = 0; i < 8; ++i, ++I)
-            matrix.transform_tiny(*I, local_points[i]);
+        for (const Fvector& point : local_points)
+            matrix.transform_tiny(points.emplace_back(), point);
     }
 
-    VERIFY(visible_bone_count);
+    if (!visible_bone_count)
+        return;
     if (visible_bone_count == 1)
     {
         renderer.draw_obb(matrix, color);
         return;
     }
 
-    VERIFY((I - points) == (visible_bone_count * 8));
-    MagicBox3 box = MagicMinBox(visible_bone_count * 8, points);
-    box.ComputeVertices(points);
+    VERIFY(points.size() == size_t(visible_bone_count) * 8);
+    MagicBox3 box = MagicMinBox(int(points.size()), points.data());
+    Fvector corners[8];
+    box.ComputeVertices(corners);
 
     Fmatrix result;
     result.identity();
 
     result.c = box.Center();
 
-    result.i.sub(points[3], points[2]).normalize();
-    result.j.sub(points[2], points[1]).normalize();
-    result.k.sub(points[2], points[6]).normalize();
+    result.i.sub(corners[3], corners[2]).normalize();
+    result.j.sub(corners[2], corners[1]).normalize();
+    result.k.sub(corners[2], corners[6]).normalize();
 
     Fvector scale;
-    scale.x = points[3].distance_to(points[2]) * .5f;
-    scale.y = points[2].distance_to(points[1]) * .5f;
-    scale.z = points[2].distance_to(points[6]) * .5f;
+    scale.x = corners[3].distance_to(corners[2]) * .5f;
+    scale.y = corners[2].distance_to(corners[1]) * .5f;
+    scale.z = corners[2].distance_to(corners[6]) * .5f;
     result.mulB_43(Fmatrix().scale(scale));
 
     renderer.draw_obb(result, color);

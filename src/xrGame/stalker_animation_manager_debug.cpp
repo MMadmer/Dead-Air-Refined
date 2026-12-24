@@ -11,6 +11,7 @@
 #ifdef DEBUG
 #include "stalker_animation_manager.h"
 #include "ai/stalker/ai_stalker.h"
+#include "xrCore/Memory/Scratch.h"
 
 using ANIMATION_ID = std::pair<shared_str, shared_str>;
 
@@ -41,7 +42,6 @@ struct animation_stats
     }
 };
 
-using ANIMATION_STATS_PAIR = std::pair<ANIMATION_ID, animation_stats>;
 using ANIMATION_STATS = xr_map<ANIMATION_ID, animation_stats, animation_id_predicate>;
 static ANIMATION_STATS g_animation_stats;
 
@@ -65,65 +65,55 @@ struct blend_id_predicate
     IC bool operator()(const BLEND_ID& _1, const BLEND_ID& _2) const { return (less(_1, _2)); }
 };
 
-using BLEND_STATS_PAIR = std::pair<BLEND_ID, u32>;
 using BLEND_STATS = xr_map<BLEND_ID, u32, blend_id_predicate>;
 static BLEND_STATS g_blend_stats;
 
 void show_animations()
 {
-    u32 animation_count = g_animation_stats.size();
-    const ANIMATION_STATS_PAIR** const animations =
-        (ANIMATION_STATS_PAIR const**)xr_alloca(animation_count * sizeof(ANIMATION_STATS_PAIR*));
-    const ANIMATION_STATS_PAIR** i = animations;
-    ANIMATION_STATS::const_iterator I = g_animation_stats.begin();
-    ANIMATION_STATS::const_iterator E = g_animation_stats.end();
-    for (; I != E; ++I, ++i)
-        *i = (const ANIMATION_STATS_PAIR*)&(*I).first;
+    const ScratchScope scratch;
+    ScratchVector<const ANIMATION_STATS::value_type*> animations(scratch, g_animation_stats.size());
+    for (const auto& stats : g_animation_stats)
+        animations.push_back(&stats);
 
     struct predicate
     {
-        static IC bool frame_count(const ANIMATION_STATS_PAIR* const& _1, const ANIMATION_STATS_PAIR* const& _2)
+        static IC bool frame_count(const ANIMATION_STATS::value_type* _1, const ANIMATION_STATS::value_type* _2)
         {
             return (_1->second.m_frame_count < _2->second.m_frame_count);
         }
     };
 
-    const ANIMATION_STATS_PAIR** const e = animations + animation_count;
-    std::sort(animations, e, &predicate::frame_count);
+    std::sort(animations.begin(), animations.end(), &predicate::frame_count);
 
     Msg("frames starts animation                        animation_set");
-    for (i = animations; i != e; ++i)
-        Msg("%6d %6d %-32s %s", (*i)->second.m_frame_count, (*i)->second.m_start_count, (*i)->first.first.c_str(),
-            (*i)->first.second.c_str());
+    for (const auto* const stats : animations)
+        Msg("%6d %6d %-32s %s", stats->second.m_frame_count, stats->second.m_start_count, stats->first.first.c_str(),
+            stats->first.second.c_str());
 }
 
 void show_blends()
 {
-    u32 blend_count = g_blend_stats.size();
-    const BLEND_STATS_PAIR** const blends = (BLEND_STATS_PAIR const**)xr_alloca(blend_count * sizeof(BLEND_STATS_PAIR*));
-    const BLEND_STATS_PAIR** i = blends;
-    BLEND_STATS::const_iterator I = g_blend_stats.begin();
-    BLEND_STATS::const_iterator E = g_blend_stats.end();
-    for (; I != E; ++I, ++i)
-        *i = (const BLEND_STATS_PAIR*)&(*I).first;
+    const ScratchScope scratch;
+    ScratchVector<const BLEND_STATS::value_type*> blends(scratch, g_blend_stats.size());
+    for (const auto& stats : g_blend_stats)
+        blends.push_back(&stats);
 
     struct predicate
     {
-        static IC bool blend_count(const BLEND_STATS_PAIR* const& _1, const BLEND_STATS_PAIR* const& _2)
+        static IC bool blend_count(const BLEND_STATS::value_type* _1, const BLEND_STATS::value_type* _2)
         {
             return (_1->second < _2->second);
         }
     };
 
-    const BLEND_STATS_PAIR** const e = blends + blend_count;
-    std::sort(blends, e, &predicate::blend_count);
+    std::sort(blends.begin(), blends.end(), &predicate::blend_count);
 
     Msg("       animation_set1                                  animation1    count     animation2                     "
         "    "
         "         animation_set2");
-    for (i = blends; i != e; ++i)
-        Msg("%-32s %32s ->[%6d]-> %-32s %32s", (*i)->first.second.second.c_str(), (*i)->first.second.first.c_str(), (*i)->second,
-            (*i)->first.first.first.c_str(), (*i)->first.first.second.c_str());
+    for (const auto* const stats : blends)
+        Msg("%-32s %32s ->[%6d]-> %-32s %32s", stats->first.second.second.c_str(), stats->first.second.first.c_str(),
+            stats->second, stats->first.first.first.c_str(), stats->first.first.second.c_str());
 }
 
 void show_animation_stats()

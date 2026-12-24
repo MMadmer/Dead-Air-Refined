@@ -13,7 +13,7 @@
 
 // da_wet_film (cl_da_wet_film): x the film on the ground under the open sky, 0 while there is none or the preset
 // leaves the glint out; yzw the world's up in view space.
-uniform float4 da_wet_film;
+static const float4 da_wet_film = da_frame.da_wet_film;
 
 // The film on the pixel a light pass is shading (da_wet_film_pixel, called by da_pbr_pixel).
 static float da_px_film = 0.0f;

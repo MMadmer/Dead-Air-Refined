@@ -4,12 +4,14 @@
 #include "xrCore/Platform/Program.h"
 
 #include <windows.h>
+#include <objbase.h>
 #include <shellapi.h>
 
 #include <cstddef>
 #include <string>
 #include <vector>
 
+#pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "shell32.lib")
 
 namespace Platform
@@ -120,6 +122,11 @@ bool start_again(const std::filesystem::path& folder) { return start_line(nullpt
 bool open_address(const std::string_view address)
 {
     const std::filesystem::path wide(std::u8string(address.begin(), address.end()));
-    return reinterpret_cast<intptr_t>(ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+    // The browser may stand behind an object of COM: the shell wants the thread in an apartment for that.
+    const HRESULT entered = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    const auto answer = reinterpret_cast<intptr_t>(ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+    if (SUCCEEDED(entered))
+        CoUninitialize();
+    return answer > 32;
 }
 } // namespace Platform

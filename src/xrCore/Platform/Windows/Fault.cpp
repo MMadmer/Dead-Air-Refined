@@ -150,4 +150,23 @@ void leave_thread()
 #endif
 }
 
+bool look_at_thread(const u32 id, void (*look)(const ThreadState&, u64, void*), void* context)
+{
+    const HANDLE thread = id != GetCurrentThreadId() ? OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT, FALSE, id) : nullptr;
+    if (!thread)
+        return false;
+    CONTEXT registers;
+    registers.ContextFlags = CONTEXT_FULL;
+    bool known = false;
+    // (Nothing here may wait for a lock: the thread that stands still may hold it.)
+    if (SuspendThread(thread) != DWORD(-1))
+    {
+        known = GetThreadContext(thread, &registers) != FALSE;
+        ResumeThread(thread);
+    }
+    CloseHandle(thread);
+    if (known)
+        look(state_of(registers), registers.Rip, context);
+    return known;
+}
 } // namespace Platform

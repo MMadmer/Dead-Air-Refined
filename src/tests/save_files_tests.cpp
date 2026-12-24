@@ -330,8 +330,9 @@ TEST(save_files, a_folder_is_settled_whole)
 
     const std::string old_draft = folder + "gone.scov.00000000000000ff.tmp", young_draft = folder + "gone.scoc.00000000000000ff.tmp";
     const std::string kept = folder + "gone.scoc.00000000000000ff.preserved";
+    const std::string of_marker = folder + "gone.scop.txn.tmp";
     const std::string foreign = folder + "notes.tmp", foreign_number = folder + "notes.txt.00000000000000ff.tmp";
-    for (const std::string& path : {old_draft, young_draft, kept, foreign, foreign_number, broken.draft(World, next.id)})
+    for (const std::string& path : {old_draft, young_draft, kept, of_marker, foreign, foreign_number, broken.draft(World, next.id)})
     {
         put(path, bytes("a draft"));
         if (path != young_draft)
@@ -342,8 +343,38 @@ TEST(save_files, a_folder_is_settled_whole)
     CHECK(swept.settled && swept.stuck);
     CHECK(stands(names, last) && stands(other, last) && !is_there(other.marker()));
     CHECK(is_there(broken.marker()) && is_there(broken.draft(World, next.id)), "what is stuck keeps its files");
-    CHECK(!is_there(old_draft) && !is_there(kept) && is_there(young_draft), "a draft may be of a game that runs beside this one");
+    CHECK(!is_there(old_draft) && !is_there(kept) && !is_there(of_marker) && is_there(young_draft),
+        "a draft may be of a game that runs beside this one");
     CHECK(is_there(foreign) && is_there(foreign_number), "a file of somebody else's is none");
+}
+
+// Whatever ends the program, what it leaves has a name `settle_folder` knows: nothing is written beside a draft first.
+TEST(save_files, a_draft_is_written_under_its_own_name)
+{
+    constexpr u64 kId = 7;
+    const Names names = new_folder();
+    const xr_vector<u8> contents = bytes("what a part holds"), scripts = bytes("the last scripts");
+    const Platform::Bytes part = Platform::bytes_of(contents);
+    // A folder lies where a draft of a draft would.
+    const auto block = [](const std::string& path) {
+        std::filesystem::create_directories(Platform::native_path((path + ".tmp").c_str()));
+    };
+    for (const Part which : kParts)
+    {
+        const std::string draft = names.draft(which, kId);
+        block(draft);
+        CHECK(!write_draft(draft, {&part, 1}) && file(draft) == contents, "%s", draft.c_str());
+    }
+    discard(names, kId);
+
+    put(names[Scripts], scripts);
+    block(names[Scripts] + ".0000000000000007.preserved");
+    bool written = true;
+    CHECK(!lend_scripts(names, kId) && !take_scripts(names, kId, written));
+    CHECK(file(names.draft(Scripts, kId)) == scripts && file(names[Scripts]) == scripts);
+
+    const std::string deeper = names[World].substr(0, names[World].rfind('\\')) + "\\not there yet\\save.scop";
+    CHECK(!write_draft(deeper, {&part, 1}) && file(deeper) == contents, "the folder of a player who has never saved");
 }
 
 TEST(save_files, a_world_is_read_from_its_start)

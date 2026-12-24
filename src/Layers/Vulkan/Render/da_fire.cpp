@@ -441,7 +441,7 @@ bool CDaFireEffect::fluid_voxelize()
     init.SysMemSlicePitch = UINT(W * H);
 
     _RELEASE(m_fluid_obst);
-    if (FAILED(HW.pDevice->CreateTexture3D(&desc, &init, &m_fluid_obst)))
+    if (gvk::Failed(HW.pDevice->CreateTexture3D(&desc, &init, &m_fluid_obst)))
         return false;
     //  How much of the bed the flame can actually take hold on: an empty cell with a solid one
     //  within two below it, inside the disc and the bed's height. A pile of sticks at this
@@ -559,7 +559,7 @@ bool CDaFireEffect::fluid_ground()
     init.SysMemSlicePitch = UINT(W * H);
 
     _RELEASE(m_fluid_obst);
-    return SUCCEEDED(HW.pDevice->CreateTexture3D(&desc, &init, &m_fluid_obst));
+    return gvk::Succeeded(HW.pDevice->CreateTexture3D(&desc, &init, &m_fluid_obst));
 }
 
 // Everything the passes read, converted from metres and seconds into cells and steps.
@@ -1086,7 +1086,7 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
     //  As far as an effect is drawn at all (r__particle_dist), and a fifth further for a fire that holds a grid:
     //  building one means voxelising the level, and a player standing on the boundary should not pay for that
     //  twice a second.
-    const float reach = (ps_r__particle_dist > 0 ? float(ps_r__particle_dist) : 1000.f) * (m_fluid ? 1.2f : 1.f);
+    const float reach = (ps_r__particle_dist > 0 ? float(ps_r__particle_dist) : 1000.f) * (m_fluid ? farthest_reach : 1.f);
     //  A fire that is going out keeps the grid it already has - that is where the flame it
     //  still has to burn out lives - but it never claims a new one.
     //  Only a fire drawn in the last few seconds: one behind a wall or out of the view would hold a grid that is never
@@ -1327,7 +1327,7 @@ void CDaFireEffect::Render(CBackend& cmd_list, float, bool)
         return;
     // As far as the sprite effects (r__particle_dist), a fifth further for a fire that holds a grid: as far as it keeps
     // the grid (OnFrame).
-    const float fade = distance_fade(origin(), m_fluid ? 1.2f : 1.f);
+    const float fade = distance_fade(origin(), m_fluid ? farthest_reach : 1.f);
     if (fade <= 0.f)
         return;
     m_seen = Device.fTimeGlobal;

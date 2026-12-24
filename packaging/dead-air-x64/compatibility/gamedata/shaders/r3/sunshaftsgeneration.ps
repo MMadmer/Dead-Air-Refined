@@ -2,12 +2,13 @@
 #include "common.h"
 #include "da_flash.h"
 #include "MrProperCommon.h" // [FX to mrmnwar] Cheking includes, please
+
 // Dead Air x64: the stock shaft generation with the sun's own direction. The engine lends
 // sun_dir to a lightning bolt while it flashes; shafts radiating from the bolt's screen
 // position swept the whole frame with every discharge.
 
 
-uniform float4		screen_res;
+static const float4 screen_res = da_frame.screen_res;
 #define NUM_SAMPLES int(11)
 //////////////////////////////////////////////////////////////////////////////////////////
 //

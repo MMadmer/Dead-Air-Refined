@@ -177,8 +177,8 @@ bool ready(const ref_shader& s, bool ps)
 {
     if (!s || !s->E[0] || s->E[0]->passes.empty())
         return false;
-    const ref_pass& p = s->E[0]->passes[0];
-    return p->vs && p->vs->sh && (!ps || (p->ps && p->ps->sh));
+    const SProgram& program = *s->E[0]->passes[0]->program;
+    return program.sh && (!ps || (program.ps && program.ps->sh));
 }
 
 const CVoxelTerrain* terrain()
@@ -196,7 +196,7 @@ bool create_mesh_buffer(u32 bytes, bool index, gvk::Buffer*& buf, gvk::ShaderRes
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = gvk::BIND_SHADER_RESOURCE | (index ? gvk::BIND_INDEX_BUFFER : gvk::BIND_VERTEX_BUFFER);
     desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
-    if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &buf)))
+    if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, nullptr, &buf)))
         return false;
     buf->SetDebugName(index ? "voxel terrain indices" : "voxel terrain vertices");
     if (!srv)
@@ -206,7 +206,7 @@ bool create_mesh_buffer(u32 bytes, bool index, gvk::Buffer*& buf, gvk::ShaderRes
     view.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
     view.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
     view.BufferEx.NumElements = bytes / 4;
-    return SUCCEEDED(HW.pDevice->CreateShaderResourceView(buf, &view, srv));
+    return gvk::Succeeded(HW.pDevice->CreateShaderResourceView(buf, &view, srv));
 }
 
 // Room for a mesh: a full buffer grows by half and keeps what it held.
@@ -312,19 +312,19 @@ bool create_map(Map& t, gvk::Format format, u32 mips, pcstr name)
     desc.SampleDesc.Count = 1;
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
-    if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &t.tex)))
+    if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, nullptr, &t.tex)))
         return false;
     t.tex->SetDebugName(name);
     if (format != gvk::FORMAT_R8_TYPELESS)
-        return SUCCEEDED(HW.pDevice->CreateShaderResourceView(t.tex, nullptr, &t.srv));
+        return gvk::Succeeded(HW.pDevice->CreateShaderResourceView(t.tex, nullptr, &t.srv));
     gvk::ShaderResourceViewDesc view{};
     view.ViewDimension = gvk::SRV_DIMENSION_TEXTURE2D;
     view.Texture2D.MipLevels = mips;
     view.Format = gvk::FORMAT_R8_UINT;
-    if (FAILED(HW.pDevice->CreateShaderResourceView(t.tex, &view, &t.srv)))
+    if (gvk::Failed(HW.pDevice->CreateShaderResourceView(t.tex, &view, &t.srv)))
         return false;
     view.Format = gvk::FORMAT_R8_UNORM;
-    return SUCCEEDED(HW.pDevice->CreateShaderResourceView(t.tex, &view, &t.unorm));
+    return gvk::Succeeded(HW.pDevice->CreateShaderResourceView(t.tex, &view, &t.unorm));
 }
 
 // The most frequent of four; of four strangers one by its place, so a border keeps its mixture.

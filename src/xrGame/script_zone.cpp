@@ -9,103 +9,44 @@
 #include "pch_script.h"
 #include "script_zone.h"
 #include "script_game_object.h"
-#include "xrServer_Objects_ALife_Monsters.h"
-#include "xrEngine/xr_collide_form.h"
+#include "triggers/LevelTriggers.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "game_object_space.h"
 
 #ifdef DEBUG
 #include "Level.h"
 #include "debug_renderer.h"
+#include "xrEngine/xr_collide_form.h"
 #endif
 
-CScriptZone::CScriptZone() {}
-CScriptZone::~CScriptZone() {}
-void CScriptZone::reinit() { inherited::reinit(); }
-bool CScriptZone::net_Spawn(CSE_Abstract* DC)
-{
-    feel_touch_clear();
-
-    if (!inherited::net_Spawn(DC))
-        return (FALSE);
-
-    return (TRUE);
-}
-
-void CScriptZone::net_Destroy() { inherited::net_Destroy(); }
+// The scripts of the zone have their turn first: they are ready for who is inside from the beginning.
 void CScriptZone::shedule_Update(u32 dt)
 {
     inherited::shedule_Update(dt);
-
-    const Fsphere& s = GetCForm()->getSphere();
-    Fvector P;
-    XFORM().transform_tiny(P, s.P);
-    feel_touch_update(P, s.R);
+    LevelTriggers::look(*this);
 }
 
-void CScriptZone::feel_touch_new(IGameObject* tpObject)
+void CScriptZone::entered(IGameObject* thing) { tell(GameObject::eZoneEnter, thing); }
+void CScriptZone::left(IGameObject* thing) { tell(GameObject::eZoneExit, thing); }
+
+void CScriptZone::tell(GameObject::ECallbackType event, IGameObject* thing)
 {
-    CGameObject* l_tpGameObject = smart_cast<CGameObject*>(tpObject);
-    if (!l_tpGameObject)
-        return;
-
-    if (const auto& listener = callback(GameObject::eZoneEnter))
-        listener(lua_game_object(), l_tpGameObject->lua_game_object());
+    CGameObject* object = smart_cast<CGameObject*>(thing);
+    if (const auto& listener = callback(event); listener && object)
+        listener(lua_game_object(), object->lua_game_object());
 }
 
-void CScriptZone::feel_touch_delete(IGameObject* tpObject)
-{
-    CGameObject* l_tpGameObject = smart_cast<CGameObject*>(tpObject);
-
-    if (!l_tpGameObject)
-        return;
-
-    if (const auto& listener = callback(GameObject::eZoneExit))
-        listener(lua_game_object(), l_tpGameObject->lua_game_object());
-}
-
-bool CScriptZone::feel_touch_contact(IGameObject* O) { return (((CCF_Shape*)GetCForm())->Contact(O)); }
 #ifdef DEBUG
 void CScriptZone::OnRender()
 {
     if (!bDebug)
         return;
     GEnv.DRender->OnFrameEnd();
-    Fvector l_half;
-    l_half.set(.5f, .5f, .5f);
-    Fmatrix l_ball, l_box;
-    xr_vector<CCF_Shape::shape_def>& l_shapes = ((CCF_Shape*)GetCForm())->Shapes();
-    xr_vector<CCF_Shape::shape_def>::iterator l_pShape;
-
-    for (l_pShape = l_shapes.begin(); l_shapes.end() != l_pShape; ++l_pShape)
-    {
-        switch (l_pShape->type)
-        {
-        case 0:
-        {
-            Fsphere& l_sphere = l_pShape->data.sphere;
-            l_ball.scale(l_sphere.R, l_sphere.R, l_sphere.R);
-            Fvector l_p;
-            XFORM().transform(l_p, l_sphere.P);
-            l_ball.translate_add(l_p);
-            Level().debug_renderer().draw_ellipse(l_ball, color_xrgb(0, 255, 255));
-        }
-        break;
-        case 1:
-        {
-            l_box.mul(XFORM(), l_pShape->data.box);
-            Level().debug_renderer().draw_obb(l_box, l_half, color_xrgb(0, 255, 255));
-        }
-        break;
-        }
-    }
+    Level().debug_renderer().draw_volume(XFORM(),
+        static_cast<const CCF_Shape*>(GetCForm())->volume(), color_xrgb(0, 255, 255));
 }
 #endif
 
 bool CScriptZone::active_contact(u16 id) const
 {
-    for (IGameObject* object : feel_touch)
-        if (object->ID() == id)
-            return (true);
-    return (false);
+    return std::ranges::any_of(visitors(), [=](const IGameObject* object) { return object->ID() == id; });
 }

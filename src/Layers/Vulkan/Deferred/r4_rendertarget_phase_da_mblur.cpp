@@ -9,20 +9,16 @@
 
 #include "stdafx.h"
 
+#include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/blenders/blender_da_mblur.h"
-#include "xrEngine/IGame_Persistent.h"
 
 namespace xray::render
 {
-namespace
-{
-// The tile size in render pixels, which is also the longest half motion (the reach of one neighbouring tile).
-constexpr u32 kTile = 20;
-} // namespace
-
-// The targets are made by the first frame that blurs: with the blur off they spend no memory (30 MB at 1440p).
 void CRenderTarget::da_mblur_create()
 {
+    rt_da_mblur_vz.create(*frame_memory, FrameTarget::BlurMotion);
+    rt_da_mblur_tile.create(*frame_memory, FrameTarget::BlurTiles);
+    rt_da_mblur_near.create(*frame_memory, FrameTarget::BlurNear);
     CBlender_da_mblur blender;
     s_da_mblur.create(&blender, "r2" DELIMITER "da_mblur");
 }
@@ -31,16 +27,8 @@ void CRenderTarget::phase_da_mblur(const Fmatrix& previous)
 {
     m_da_mblur_ran = false;
     m_da_mblur_prev = previous;
-    if (!ps_r__mblur || ps_r__mblur_shutter <= 0.f || !s_da_mblur ||
-        (g_pGamePersistent && g_pGamePersistent->OnRenderPPUI_query()))
+    if (!ps_r__mblur || ps_r__mblur_shutter <= 0.f || !s_da_mblur)
         return;
-    if (!rt_da_mblur_vz || rt_da_mblur_vz->dwWidth != Device.dwRenderWidth || rt_da_mblur_vz->dwHeight != Device.dwRenderHeight)
-    {
-        rt_da_mblur_vz.create(r2_RT_da_mblur_vz, Device.dwRenderWidth, Device.dwRenderHeight, gvk::FMT_A16B16G16R16F, 1);
-        const u32 w = (Device.dwRenderWidth + kTile - 1) / kTile, h = (Device.dwRenderHeight + kTile - 1) / kTile;
-        rt_da_mblur_tile.create(r2_RT_da_mblur_tile, w, h, gvk::FMT_G16R16F, 1);
-        rt_da_mblur_near.create(r2_RT_da_mblur_near, w, h, gvk::FMT_G16R16F, 1);
-    }
     if (!rt_da_mblur_vz->pRT || !rt_da_mblur_near->pRT || !rt_da_mblur_tile->pRT)
         return;
     PIX_EVENT(phase_da_mblur);
@@ -75,7 +63,7 @@ void CRenderTarget::phase_da_mblur(const Fmatrix& previous)
 void CRenderTarget::set_da_mblur_constants(bool on)
 {
     const float w = float(Device.dwRenderWidth), h = float(Device.dwRenderHeight);
-    RCache.set_c("da_mblur", on ? ps_r__mblur_shutter : 0.f, float(kTile), velocity_ready() && t_velocity ? 1.f : 0.f, 0.f);
+    RCache.set_c("da_mblur", on ? ps_r__mblur_shutter : 0.f, float(frame_blur_tile), velocity_ready() && t_velocity ? 1.f : 0.f, 0.f);
     RCache.set_c("da_mblur_size", w, h, 1.f / w, 1.f / h);
     RCache.set_c("m_da_mblur_prev", m_da_mblur_prev);
 }

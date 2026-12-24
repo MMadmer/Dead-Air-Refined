@@ -365,6 +365,7 @@ public:
     void see_through(const CCameraBase& camera);
     IC CCameraBase* cam_Active() { return cameras[cam_active]; }
     IC CCameraBase* cam_FirstEye() { return cameras[eacFirstEye]; }
+    IC CCameraBase* cam_LookAt() { return cameras[eacLookAt]; }
 
     // Script-owned camera (the ledge climb, scenes): the one there is, and the one there is or a new one.
     CDaScriptCamEffector* script_cam();

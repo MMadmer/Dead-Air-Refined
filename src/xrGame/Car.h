@@ -85,7 +85,6 @@ private:
     bool CanRemoveObject() override;
     ////////////////////////////////////////////////////////////////////////
     static BONE_P_MAP bone_map; // interface for PhysicsShell
-    static void ActorObstacleCallback(bool& do_collide, SPHContact& contact);
     void PhDataUpdate(float step) override;
     void PhTune(float step) override;
     /////////////////////////////////////////////////////////////////////////
@@ -150,15 +149,7 @@ public:
         float radius;
         CPhysicsJoint* joint;
         CCar* car;
-        struct SWheelCollisionParams
-        {
-            float spring_factor;
-            float damping_factor;
-            float mu_factor;
-            SWheelCollisionParams();
-        } collision_params;
-
-        static void WheellCollisionCallback(bool& do_collide, SPHContact& contact);
+        float grip{1.f}; // by the friction of the wheel and of the ground
 
         void Init(); // asumptions: bone_map is 1. ini parsed 2. filled in 3. bone_id is set
         void Load(LPCSTR section);

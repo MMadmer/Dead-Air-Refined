@@ -9,8 +9,8 @@
 #include "Level.h"
 #include "PHMovementControl.h"
 #include "PhysicsShellHolder.h"
-#include "ai/monsters/poltergeist/poltergeist.h"
-#include "ai/monsters/pseudodog/psy_dog.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/parts/phantom.h"
 #include "da_ice_game.h"
 #include "da_snow_deformers.h"
 #include "da_water_actor.h"
@@ -52,10 +52,10 @@ struct Known
     const IKinematics* model{};
     CLASS_ID kind{};
     u16 bones{};
+    bool illusion{};
     u32 feet_count{};
     u16 feet[Presence::feet_max]{};
     float soles[Presence::feet_max]{};
-    bool treads{};
 
     bool feet_seen{}; // in the last frame
     Fvector places[Presence::feet_max]{};
@@ -104,6 +104,12 @@ void find_feet(const CPhysicsShellHolder& object, IKinematics& model, Known& kno
     }
 }
 
+bool in_the_air(CPhysicsShellHolder& object)
+{
+    const CBaseMonster* const creature = object.cast_base_monster();
+    return creature && creature->drive().frame().support == SupportKind::Air;
+}
+
 void smooth(Fvector2& way, const Fvector& velocity, const float share)
 {
     way.x += (velocity.x - way.x) * share;
@@ -118,15 +124,16 @@ void find_out(Presence& body, CPhysicsShellHolder& object)
     if (known.time < 0.f || known.model != model || known.kind != object.CLS_ID || known.bones != bones)
     {
         known = {.model = model, .kind = object.CLS_ID, .bones = bones};
-        known.treads = !smart_cast<CPsyDogPhantom*>(&object) && !smart_cast<CPoltergeist*>(&object);
         if (model && body.kind != Presence::Kind::Vehicle)
             find_feet(object, *model, known);
+        const CBaseMonster* const creature = object.cast_base_monster();
+        known.illusion = creature && creature->part<Phantom>();
     }
 
     const float now = Device.fTimeGlobal;
     const float since = known.time < 0.f ? 0.f : now - known.time;
     body.elapsed = since > silence ? 0.f : std::max(since, 0.f);
-    body.treads = known.treads;
+    body.treads = !known.illusion && !in_the_air(object);
     body.was = body.fresh() ? body.place : known.place;
     const float fastest = body.kind == Presence::Kind::Vehicle ? fastest_vehicle : fastest_on_foot;
     body.velocity = velocity_of(body.was, body.place, body.elapsed, fastest);
@@ -184,16 +191,13 @@ void press_grass(const Presence& body, CPhysicsShellHolder& /*object*/)
 // The friction of the ground eats the most of it: running against a gale is a touch heavier, and a jump drifts.
 void push_by_wind(const Presence& body, CPhysicsShellHolder& object)
 {
-    const env::EnvironmentFrame& air = env::frame();
-    if (body.kind == Presence::Kind::Vehicle || air.wind.SpeedMs() <= strong_wind * 0.75f)
+    if (body.kind == Presence::Kind::Vehicle)
         return;
     CCharacterPhysicsSupport* const support = object.character_physics_support();
     if (!support || !support->movement())
         return;
-    const float exposure = air.WindExposure(body.place);
-    if (exposure <= 0.f)
-        return;
-    if (const Fvector force = drag(air.wind.At(body.place, chest), exposure); force.square_magnitude() > 0.f)
+    // Not only in a wind: a blast, a rotor or an anomaly moves the air in a calm as well.
+    if (const Fvector force = drag(env::frame().WindAt(body.place, chest)); force.square_magnitude() > 0.f)
         support->movement()->ApplySteadyForce(force);
 }
 
@@ -297,13 +301,10 @@ Fvector velocity_of(const Fvector& from, const Fvector& to, const float seconds,
     return velocity;
 }
 
-Fvector drag(const Fvector& wind, const float exposure)
+Fvector drag(const Fvector& wind)
 {
-    Fvector force{};
-    const float speed = wind.magnitude() * exposure;
-    if (speed > strong_wind)
-        force.mul(wind, drag_of_man * speed * exposure);
-    return force;
+    const float speed = wind.magnitude();
+    return speed > strong_wind ? Fvector().mul(wind, drag_of_man * speed) : Fvector{};
 }
 
 void tell(const Presence& body) { told.push_back(body); }

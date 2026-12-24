@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "ai/monsters/group_states/group_state_rest_idle.h"
 #include "ai/monsters/state_monster.h"
-#include "ai/monsters/dog/dog.h"
 #include "ai/monsters/states/state_move_to_point.h"
 #include "ai/monsters/states/state_look_point.h"
 #include "cover_point.h"
@@ -24,7 +23,7 @@ void CStateGroupRestIdle::initialize()
 
     m_target_node = u32(-1);
 
-    if (object->b_end_state_eat)
+    if (scenes.fed)
     {
         m_target_node = object->Home->get_place_in_min_home();
 
@@ -51,8 +50,6 @@ void CStateGroupRestIdle::initialize()
         }
     }
 
-    m_move_type = 0;
-
     CMonsterSquad* squad = monster_squad().get_squad(object);
     squad->hold_cover(object, m_target_node);
 }
@@ -74,9 +71,9 @@ void CStateGroupRestIdle::critical_finalize()
 
 void CStateGroupRestIdle::reselect_state()
 {
-    if (object->saved_state == eStateRest_LookOpenPlace)
+    if (scenes.state_to_resume == eStateRest_LookOpenPlace)
     {
-        object->saved_state = u32(-1);
+        scenes.state_to_resume = u32(-1);
         select_state(eStateRest_WalkGraphPoint);
         return;
     }
@@ -89,15 +86,15 @@ void CStateGroupRestIdle::reselect_state()
 
     if ((prev_substate == eStateRest_WalkToCover) || (prev_substate == u32(-1)))
     {
-        object->saved_state = eStateRest_LookOpenPlace;
-        if (object->b_end_state_eat)
+        scenes.state_to_resume = eStateRest_LookOpenPlace;
+        if (scenes.fed)
         {
-            object->set_current_animation(8);
-            object->b_end_state_eat = false;
+            scenes.choose(PackScenes::SitDown);
+            scenes.fed = false;
         }
         else
         {
-            object->set_current_animation(object->random_anim());
+            scenes.choose(scenes.any());
         }
         select_state(eStateCustom);
         return;
@@ -119,26 +116,8 @@ void CStateGroupRestIdle::setup_substates()
             data.vertex = object->ai_location().level_vertex_id();
         }
         data.point = ai().level_graph().vertex_position(data.vertex);
-        if (object->Position().distance_to(data.point) > 8.f)
-        {
-            m_move_type = 1;
-            object->m_start_smelling = u32(-1);
-        }
-        else
-        {
-            if (object->m_start_smelling == u32(-1) || object->m_start_smelling > u32(4) + object->m_smelling_count)
-            {
-                m_move_type = (Random.randI(2));
-                object->m_start_smelling = m_move_type ? u32(1) : u32(-1);
-                object->m_smelling_count = Random.randI(3);
-            }
-            else
-            {
-                m_move_type = 0;
-                object->m_start_smelling = object->m_start_smelling + u32(1);
-            }
-        }
-        data.action.action = m_move_type ? ACT_WALK_FWD : ACT_HOME_WALK_SMELLING;
+        const bool far_away = object->Position().distance_to(data.point) > 8.f;
+        data.action.action = scenes.walks_on(far_away) ? ACT_WALK_FWD : ACT_HOME_WALK_SMELLING;
         data.action.time_out = 0; // do not use time out
         data.completion_dist = 0.f; // get exactly to the point
         data.time_to_rebuild = 0; // do not rebuild
@@ -160,26 +139,8 @@ void CStateGroupRestIdle::setup_substates()
             data.vertex = object->ai_location().level_vertex_id();
         }
         data.point = ai().level_graph().vertex_position(data.vertex);
-        if (object->Position().distance_to(data.point) > 8.f)
-        {
-            m_move_type = 1;
-            object->m_start_smelling = u32(-1);
-        }
-        else
-        {
-            if (object->m_start_smelling == u32(-1) || object->m_start_smelling > u32(4) + object->m_smelling_count)
-            {
-                m_move_type = (Random.randI(2));
-                object->m_start_smelling = m_move_type ? u32(1) : u32(-1);
-                object->m_smelling_count = Random.randI(3);
-            }
-            else
-            {
-                m_move_type = 0;
-                object->m_start_smelling = object->m_start_smelling + u32(1);
-            }
-        }
-        data.action.action = m_move_type ? ACT_WALK_FWD : ACT_HOME_WALK_SMELLING;
+        const bool far_away = object->Position().distance_to(data.point) > 8.f;
+        data.action.action = scenes.walks_on(far_away) ? ACT_WALK_FWD : ACT_HOME_WALK_SMELLING;
         data.action.time_out = 0; // do not use time out
         data.completion_dist = 0.f; // get exactly to the point
         data.time_to_rebuild = 0; // do not rebuild
@@ -216,7 +177,7 @@ void CStateGroupRestIdle::setup_substates()
 
         data.action = ACT_STAND_IDLE;
         data.time_out = 0; // do not use time out
-        if (object->get_number_animation() == u32(6))
+        if (scenes.scene() == PackScenes::Growl)
         {
             data.sound_type = MonsterSound::eMonsterSoundThreaten;
         }

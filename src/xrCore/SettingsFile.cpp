@@ -6,7 +6,6 @@
 #include "SettingsFile.h"
 #include "DiskFiles.h"
 #include "LocatorAPI.h"
-#include "XMS/xms_core.h"
 
 #include <filesystem>
 #include <string_view>
@@ -19,6 +18,7 @@ constexpr pcstr kFirstLine = "; the settings of the game, written by the game: t
 constexpr pcstr kLastLine = "; the settings of the game, written by the game: the last line";
 
 xr_string before(pcstr path) { return xr_string(path) + ".bak"; }
+xr_string written(pcstr path) { return xr_string(path) + ".new"; }
 
 // (The file system remembers the name of a file that somebody has deleted since.)
 IReader* file_there(pcstr path) { return FS.exist(path, FSType::External) ? FS.r_open(path) : nullptr; }
@@ -38,24 +38,30 @@ bool whole(const IReader& file)
 
 bool save(pcstr path, const CMemoryWriter& text)
 {
+    bool good = false;
     if (IReader* now = file_there(path))
     {
         const bool same = now->length() == text.size() && !memcmp(now->begin(), text.pointer(), text.size());
-        const bool good = whole(*now);
+        good = whole(*now);
         FS.r_close(now);
         if (same)
             return true;
-        if (good && !XMS::LayerOfPath(path))
-        {
-            std::error_code error;
-            std::filesystem::permissions(Platform::native_path(DiskName(path)), std::filesystem::perms::owner_write, std::filesystem::perm_options::add, error);
-            error = Platform::rename(DiskName(path), before(path).c_str(), true);
-            if (error)
-                Msg("! '%s' of before is not kept: %s", path, error.message().c_str());
-        }
     }
+
+    // The file of before gives its name away and is not copied: its bytes are on the disk, those of a copy would not be yet.
+    // Between the two names there is no file, and what lies beside it tells open() that nobody deleted it.
+    const xr_string next = written(path);
+    if (good && FS.replace_file(next.c_str(), text.pointer(), text.size(), false))
+    {
+        std::error_code error;
+        std::filesystem::permissions(Platform::native_path(DiskName(path)), std::filesystem::perms::owner_write, std::filesystem::perm_options::add, error);
+        if (FS.file_rename(path, before(path).c_str()))
+            FS.file_rename(next.c_str(), path);
+    }
+    // Where there was nothing to keep, or another program lets nobody rename the file. What is there already stays untouched.
     if (!FS.replace_file(path, text.pointer(), text.size(), false))
         return false;
+    FS.file_delete(next.c_str());
     Platform::flush_behind(DiskName(path));
     return true;
 }
@@ -65,11 +71,16 @@ IReader* open(pcstr path)
     IReader* file = file_there(path);
     if (file && whole(*file))
         return file;
-    if (IReader* copy = file_there(before(path).c_str()))
+    if (!file && !FS.exist(written(path).c_str(), FSType::External))
+        return nullptr;
+    for (const xr_string& other : {written(path), before(path)})
     {
+        IReader* copy = file_there(other.c_str());
+        if (!copy)
+            continue;
         if (whole(*copy))
         {
-            Msg("! '%s' is %s: the settings of before it are taken", path, file ? "cut" : "not there");
+            Msg("! '%s' is %s: '%s' is taken", path, file ? "cut" : "not there", other.c_str());
             FS.r_close(file);
             return copy;
         }

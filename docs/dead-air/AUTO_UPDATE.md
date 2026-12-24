@@ -479,8 +479,8 @@ and one more command-line flag.
 ## Build and QA tooling
 
 `tools/package/build_dead_air_x64_installer.ps1` builds every asset a release
-carries. `-PortVersion` must equal the version compiled into
-`src/xrCore/ProductVersion.h` or the build refuses to start. `-ContentManifest`
+carries, out of the programs `tools/build/build_x64.ps1` built; it compiles nothing.
+The version is the one of `src/xrCore/ProductVersion.h`. `-ContentManifest`
 points at the manifest produced for this release; it is mandatory and has no
 default at all, and a manifest that is missing or declares no bundles is a hard
 failure rather than a Setup that installs no content. The declared bundle sizes
@@ -497,13 +497,41 @@ an archive that exists.
 
 `-ArtifactDirectory` sends the installer, the archives and the payload
 trees somewhere other than `artifacts\`, which is how a QA build against a
-synthetic manifest avoids overwriting a release build of the same version. The
-native-helpers step compiles the updater with `tools/package/build_updater.ps1`,
-which a test may run alone: against the static CRT, with the shared core of the
-content system, the zlib and minizip pieces and the Zstandard decoder compiled
-into it — the fetcher runs out of Setup's temporary directory, where the app-local
-runtime is not present — and it fails if the result imports `vcruntime` or
-`msvcp`.
+synthetic manifest avoids overwriting a release build of the same version.
+
+The updater and the uninstaller's launcher are CMake targets, `DeadAirUpdater` and
+`DeadAirLauncher` (`packaging/dead-air-x64/installer/CMakeLists.txt`), of the Release
+preset. They run where the app-local runtime is not present — the fetcher out of
+Setup's temporary directory — so they carry the C runtime in themselves and link a
+second build of the content system's shared core, `xrNet`, zlib and the Zstandard
+decoder made for it (`cmake/XRay.Alone.cmake`). The packaging refuses either of them
+when it imports a library of the compiler or states another version.
+
+### Repeatable releases
+
+One commit gives one release, whenever it is packaged:
+
+- the installation is laid out once, in `artifacts\Dead-Air-Refined-<version>-update-files`;
+  Setup, `Update.zip` and `Update.pack` are made from that folder, so they cannot hold
+  different files;
+- every file of it has the time of the commit, and `Update.zip` is written in the order of
+  its names (`tools/package/release.py`). A release has a time of its own, because an
+  installation tells a changed file by its size and time first. With changes that are no
+  commit the time is the present one, and the build says that it is not a release;
+- the Release programs are linked with `/Brepro`: the time in their header is a hash of what
+  they hold, not the hour of the build, and the path of their symbols is only a name. The day
+  the log and a report give is the commit's. Two builds of one commit are not promised to be
+  the same byte for byte: the texts of the engine's checks carry the folder it was built in.
+  Which programs went out is said by the two files below.
+
+Two files stay with the author, in `artifacts`:
+
+- `Dead-Air-Refined-<version>-release.json` says what the release was made from - the commit,
+  what differed from it, the submodules, the compiler, the profile - and the SHA-256 of every
+  asset, of every file of the installation and of the symbols;
+- `symbols` keeps the programs and their `.pdb` of every release, each under its identity, the
+  way a symbol server lays them out. `tools/qa/name_report_stack.py` finds the ones a crash
+  report was made with there; a debugger takes the folder as a symbol path.
 
 `tools/package/dead_air_x64_content_bundles.ps1` builds the bundles and the
 content manifest. `-SourceRoot`, `-BundleCache`, `-OutputManifest`,
@@ -523,9 +551,7 @@ it expects at
 `bin\x64\Release\GrizzlyDelta.exe` and which `-DeltaTool` points elsewhere for any
 other configuration. `GrizzlyDelta` is a CMake target at `src/utils/GrizzlyDelta`, so
 the ordinary engine build (`tools\build\build_x64.ps1`) produces it under
-`bin\x64\<configuration>\`; the installer build's native-helpers step has
-nothing to do with it — that step compiles the uninstaller launcher, the updater
-and the content fetcher, and nothing else. `GrizzlyPack.exe`, which writes the bundles
+`bin\x64\<configuration>\`. `GrizzlyPack.exe`, which writes the bundles
 and the compatibility archive, comes from the same build (`src/utils/GrizzlyPack`).
 
 `tools/package/publish_dead_air_x64_content.ps1` uploads what that manifest
@@ -611,9 +637,13 @@ QA scripts, all under `tools/qa`; those that are checks run by `python tools/che
 The order below is the release procedure, and steps 5 and 6 are ordered on
 purpose.
 
-1. Clean build, with `src/xrCore/ProductVersion.h` bumped. The installer build
-   refuses to run when `-PortVersion` disagrees with it. The same build produces
-   `bin\x64\Release\GrizzlyPack.exe` and `GrizzlyDelta.exe`, which the next step needs.
+1. Clean build (`tools\build\build_x64.ps1 -Clean`) of the commit that is released, with
+   `src/xrCore/ProductVersion.h` bumped and the profile `tools/build/profile.txt` names in
+   `build/profile`. The same build produces the updater, the launcher and
+   `bin\x64\Release\GrizzlyPack.exe`, `GrizzlyDelta.exe` and `GrizzlyShaders.exe`, which the next steps need.
+   Then `build_shader_pack.ps1`: the compiled shaders and the journal of pipelines the release brings
+   (`vulkan-native/SHADERS.md`, section 6). The installer of step 3 refuses a pack that is not of the
+   release's shaders.
 2. `dead_air_x64_content_bundles.ps1` — new bundles, their chunk maps, their packs and the new
    `content-manifest.txt`. Review the `groups.ltx` diff before anything else:
    the builder appends an `[assign]` line for every new content directory, and

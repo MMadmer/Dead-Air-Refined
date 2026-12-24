@@ -183,10 +183,11 @@ protected:
     void reset_selected_tip();
 
     IConsole_Command* find_next_cmd(pcstr in_str, shared_str& out_str);
-    bool add_next_cmds(pcstr in_str, vecTipsEx& out_v);
     bool add_internal_cmds(pcstr in_str, vecTipsEx& out_v);
 
     void update_tips();
+    // The line becomes what the tip says.
+    void take_tip(pcstr tip);
     void select_for_filter(pcstr filter_str, const vecTips& in_v, vecTipsEx& out_v);
 
 private:

@@ -57,6 +57,6 @@ void level_unload();
 
 // Of a move in so many seconds: how fast it was, and none when nothing on foot goes so far - it was put there.
 Fvector velocity_of(const Fvector& from, const Fvector& to, float seconds, float fastest);
-// The force of moving air on a body that stands or falls, in newtons; `exposure` is the share of the wind that gets there.
-Fvector drag(const Fvector& wind, float exposure);
+// The force of moving air on a body that stands or falls, in newtons. A breeze is none.
+Fvector drag(const Fvector& wind);
 } // namespace presence

@@ -176,5 +176,3 @@ inline bool _valid(const Fsphere& s)
 {
     return _valid(s.P) && _valid(s.R);
 }
-
-void Fsphere_compute(Fsphere& dest, const Fvector* verts, int count);

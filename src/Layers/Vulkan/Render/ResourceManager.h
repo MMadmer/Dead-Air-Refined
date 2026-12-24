@@ -150,6 +150,7 @@ private:
     // lists
     ByContent<STextureList> lst_textures;
     // main shader-array
+    ByContent<SProgram> v_programs;
     ByContent<SPass> v_passes;
     ByContent<ShaderElement> v_elements;
     ByContent<Shader> v_shaders;
@@ -205,7 +206,8 @@ public:
     SInputSignature* _CreateInputSignature(const void* container, size_t size);
     void _DeleteInputSignature(const SInputSignature* pSignature);
 
-    CRT* _CreateRT(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount = 1, u32 slices_num = 1, Flags32 flags = {});
+    CRT* _CreateRT(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num = 1, Flags32 flags = {},
+        const TargetPlace& place = {});
     void _DeleteRT(const CRT* RT);
 
 
@@ -227,6 +229,9 @@ public:
 
     SVS* _CreateVS(cpcstr shader, u32 flags = 0);
     void _DeleteVS(const SVS* VS);
+
+    SProgram* _CreateProgram(const SProgram& proto);
+    void _DeleteProgram(const SProgram* program);
 
     SPass* _CreatePass(const SPass& proto);
     void _DeletePass(const SPass* P);

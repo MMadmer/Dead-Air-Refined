@@ -13,7 +13,9 @@
 #include "xrSound/SoundAcoustics.h"
 #include "xrSound/SoundCatalog.h"
 #include "xrSound/SoundEvent.h"
+#include "xrSound/SoundFindings.h"
 #include "xrSound/SoundMix.h"
+#include "xrSound/SoundRules.h"
 #include "xrSound/SoundSelection.h"
 #include "xrCore/AnyButLast.h"
 
@@ -23,11 +25,15 @@
 #include <filesystem>
 #include <fstream>
 #include <numbers>
+#include <optional>
+#include <span>
 
 using namespace sound_check;
 
 namespace
 {
+constexpr char TABLES[] = GRIZZLY_TESTS_FOLDER "/../../packaging/dead-air-x64/compatibility/gamedata/configs";
+
 std::string scene(const char* name) { return std::string(GRIZZLY_TESTS_FOLDER "/data/sound/") + name + ".ltx"; }
 
 Recording sines(std::initializer_list<float> levels, double hz, double seconds, double phase = 0.)
@@ -46,12 +52,22 @@ SoundMixTable table_of(std::string text)
     return SoundMixTable(CInifile(&reader));
 }
 
+SoundRules rules_of(std::string text, const SoundMixTable& mix)
+{
+    IReader reader(text.data(), text.size());
+    return SoundRules(CInifile(&reader), mix);
+}
+
 // The tests share one engine with the scenes: what the program itself may have there stays.
 struct Bench
 {
     ISoundManager* sound{GEnv.Sound};
     ISoundScene* scene{DefaultSoundScene};
-    Bench() { use_sounds_of(GRIZZLY_TESTS_FOLDER "/data/sound"); }
+    Bench()
+    {
+        use_sounds_of(GRIZZLY_TESTS_FOLDER "/data/sound");
+        use_tables_of(TABLES);
+    }
     ~Bench()
     {
         GEnv.Sound = sound;
@@ -172,30 +188,195 @@ TEST(sound, voices_do_not_go_to_and_fro)
     CHECK(changes == 1, "%u", changes);
 }
 
-// Which bus a sound is on: by the word of a description, else by the closest name, else by the closest type, else with
-// the rest; music and what is no music never change places.
-TEST(sound, a_sound_goes_to_the_bus_that_names_it_closest)
+// Which bus a sound is on: the first anybody asks for, music on one of the music's and nothing else there.
+TEST(sound, a_sound_is_on_the_first_bus_that_fits)
 {
-    const SoundMixTable table = table_of("[mix]\nbuses = weapons, body, songs, world, spare\nrest = world\n"
-                                         "[bus_weapons]\nnames = weapons\\*\ntypes = weapon\n"
-                                         "[bus_body]\nnames = weapons\\knife\\*\ntypes = weapon_recharging, item\n"
-                                         "[bus_songs]\nparent = music\nnames = music\\*\n[bus_world]\n"
-                                         "[bus_spare]\nparent = nobody\n");
-    const auto bus = [&table](pcstr name, u32 type, pcstr described = "", bool music = false) {
-        return table.buses()[table.route(table.named(name, described), type, music)].name;
+    const SoundMixTable table = table_of("[mix]\nbuses = weapons, songs, spare\nplaces = hands\n[bus_weapons]\n"
+                                         "[bus_songs]\nparent = music\n[bus_spare]\nparent = nobody\n[place_hands]\n");
+    const auto bus = [&table](std::initializer_list<u8> asked, bool music = false) {
+        return table.buses()[table.route(asked, music)].name;
     };
-    CHECK(bus("weapons\\ak\\shot", SOUND_TYPE_ITEM_USING) == "weapons");
-    CHECK(bus("weapons\\knife\\draw", SOUND_TYPE_WEAPON_SHOOTING) == "body");
-    CHECK(bus("mods\\shot", SOUND_TYPE_WEAPON_SHOOTING) == "weapons");
-    CHECK(bus("mods\\reload", SOUND_TYPE_WEAPON_RECHARGING) == "body");
-    CHECK(bus("mods\\hum", SOUND_TYPE_NO_SOUND) == "world");
-    CHECK(bus("mods\\shot", SOUND_TYPE_WEAPON_SHOOTING, "body") == "body");
-    CHECK(bus("mods\\shot", SOUND_TYPE_WEAPON_SHOOTING, "none") == "weapons");
-    CHECK(bus("music\\menu", SOUND_TYPE_NO_SOUND, "", true) == "songs");
-    CHECK(bus("music\\menu", SOUND_TYPE_NO_SOUND) == "world");
-    CHECK(bus("mods\\menu", SOUND_TYPE_WEAPON, "", true) == "music");
-    CHECK(table.buses()[table.find("spare")].parent == SoundMixTable::EFFECTS);
-    CHECK(table.find("none") == SoundMixTable::NONE);
+    constexpr u8 NONE = SoundMixTable::NONE;
+    const u8 weapons = table.find("weapons"), songs = table.find("songs"), spare = table.find("spare");
+    CHECK(bus({ NONE, weapons, spare }) == "weapons");
+    CHECK(bus({ spare, weapons }) == "spare");
+    CHECK(bus({ songs, weapons }) == "weapons");
+    CHECK(bus({ NONE, songs }) == "effects");
+    CHECK(bus({ weapons, songs }, true) == "songs");
+    CHECK(bus({ weapons, NONE }, true) == "music");
+    CHECK(table.buses()[spare].parent == SoundMixTable::EFFECTS);
+    CHECK(table.find("none") == NONE && table.find_place("none") == NONE && table.find_place("hands") != NONE);
+}
+
+TEST(sound, a_sound_follows_the_rule_that_says_the_most_of_it)
+{
+    const SoundMixTable mix = table_of("[mix]\nbuses = weapons\n[bus_weapons]\n");
+    const SoundRules rules = rules_of("[rule_shot]\nbus = weapons\n[rule_blade]\nbus = none\n[rule_reload]\n[rule_world]\n"
+                                      "[names]\nweapons\\* = shot\nweapons\\knife\\* = blade\nweapons\\knife\\hum = world\n"
+                                      "mods\\* = nobody\n[types]\nweapon = shot\nweapon_recharging = reload\n[otherwise]\n"
+                                      "* = world\n",
+        mix);
+    const auto name = [&rules](u8 rule) {
+        return rule == SoundRules::NONE ? xr_string("none") : rules.rules()[rule].name;
+    };
+    CHECK(name(rules.named("weapons\\ak\\reload")) == "shot");
+    CHECK(name(rules.named("weapons\\knife\\draw")) == "blade");
+    CHECK(name(rules.named("mods\\shot")) == "none");
+    CHECK(name(rules.own("weapons\\knife\\hum")) == "world");
+    CHECK(name(rules.own("weapons\\knife\\draw")) == "none");
+    CHECK(name(rules.typed(SOUND_TYPE_WEAPON_SHOOTING)) == "shot");
+    CHECK(name(rules.typed(SOUND_TYPE_WEAPON_RECHARGING)) == "reload");
+    CHECK(name(rules.typed(SOUND_TYPE_NO_SOUND)) == "none");
+    CHECK(name(rules.otherwise("mods\\shot")) == "world");
+    CHECK(rules.rules()[rules.find("shot")].bus == mix.find("weapons"));
+    CHECK(rules.rules()[rules.find("blade")].bus == SoundMixTable::NONE);
+    CHECK(rules.find("") == SoundRules::NONE);
+
+    // Without a table every sound has the one rule that changes nothing.
+    const SoundRules nothing;
+    CHECK(nothing.otherwise("mods\\shot") == 0 && nothing.rules().size() == 1);
+    CHECK(nothing.rules()[0].change(-40.f, .1f) == 0.f);
+    CHECK(nothing.rules()[0].whole.hold(3.f) == 3.f && nothing.rules()[0].silent.hold(300.f) == 300.f);
+}
+
+TEST(sound, a_rule_brings_a_recording_no_farther_than_it_needs)
+{
+    const SoundRules rules = rules_of("[limits]\nraise = 10\nhighest = -1\nsilence = -60\n[rule_a]\nloudness = -20, 3\n"
+                                      "min_distance = 4, 2\nmax_distance = 1, 50\n[rule_b]\nloudness = -20\n[rule_c]\n",
+        SoundMixTable());
+    const SoundRule &a = rules.rules()[rules.find("a")], &b = rules.rules()[rules.find("b")];
+    CHECK_NEAR(a.change(-18.f, 1.f), 0.f, 1e-3f);
+    CHECK_NEAR(a.change(-10.f, 1.f), -7.f, 1e-3f);
+    CHECK_NEAR(a.change(-28.f, .1f), 5.f, 1e-3f);
+    // By no more than the limits let it be raised: the decibels, and the wave's highest point.
+    CHECK_NEAR(a.change(-50.f, .01f), 10.f, 1e-3f);
+    CHECK_NEAR(a.change(-28.f, .7079f), 2.f, .01f);
+    CHECK_NEAR(a.change(-28.f, 2.f), 0.f, 1e-3f);
+    CHECK_NEAR(a.change(-70.f, .001f), 0.f, 1e-3f);
+    CHECK_NEAR(b.change(-18.f, .1f), -2.f, 1e-3f);
+    CHECK_NEAR(rules.rules()[rules.find("c")].change(-50.f, .1f), 0.f, 1e-3f);
+    // Bounds that contradict one another are what the first of them says.
+    CHECK(a.whole.hold(1.f) == 4.f && a.whole.hold(9.f) == 4.f);
+    CHECK(a.silent.hold(1.f) == 4.f && a.silent.hold(99.f) == 50.f);
+}
+
+TEST(sound, what_is_not_there_has_its_like_and_what_is_broken_is_cut)
+{
+    const SoundRules rules = rules_of("[cuts]\na\\b = 0.5\na\\* = 0, 0.25\n[instead]\nold\\one = new\\two\n"
+                                      "old\\many\\* = new\\*\nold\\gone* = $no_sound\n",
+        SoundMixTable());
+    CHECK(rules.cut("a\\b").head == .5f && rules.cut("a\\b").tail == 0.f);
+    CHECK(rules.cut("a\\c").head == 0.f && rules.cut("a\\c").tail == .25f);
+    CHECK(rules.cut("b\\c").head == 0.f && rules.cut("b\\c").tail == 0.f);
+    CHECK(rules.instead("old\\one") == "new\\two");
+    CHECK(rules.instead("old\\many\\three_1") == "new\\three_1");
+    CHECK(rules.instead("old\\gone_1") == "$no_sound");
+    CHECK(rules.instead("old\\two").empty());
+}
+
+// The tables the game ships: what the engine asks of them by name is there, and the sounds of a kind are of that kind,
+// those the game does not have yet too.
+TEST(sound, the_tables_of_the_game_are_whole)
+{
+    const auto text = [](const char* name) {
+        std::ifstream file(std::string(TABLES) + "/" + name, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(file), {});
+    };
+    const SoundMixTable mix = table_of(text("dead_air_x64_sound_mix.ltx"));
+    const SoundRules rules = rules_of(text("dead_air_x64_sound_rules.ltx"), mix);
+    for (const pcstr name : { "shot", "shot_suppressed", "launch", "explosion", "reload", "draw", "holster", "handling", "click",
+             "blade", "layer" })
+        CHECK(rules.find(name) != SoundRules::NONE, "%s", name);
+    for (const SoundRule& rule : std::span(rules.rules()).subspan(1))
+        CHECK(rule.bus != SoundMixTable::NONE, "%s", rule.name.c_str());
+
+    const auto kind = [&rules](pcstr sound, u32 type = SOUND_TYPE_NO_SOUND) {
+        for (const u8 rule : { rules.own(sound), rules.named(sound), rules.typed(type) })
+            if (rule != SoundRules::NONE)
+                return rules.rules()[rule].name;
+        return rules.rules()[rules.otherwise(sound)].name;
+    };
+    constexpr std::pair<pcstr, pcstr> kinds[] = {
+        { "characters_voice\\human_01\\stalker\\talk\\intros\\intro_1", "voice" },
+        { "characters_voice\\human_01\\bandit\\fight\\attack\\attack_1", "voice_fight" },
+        { "characters_voice\\human_01\\bandit\\fight\\death\\death_1", "voice_hurt" },
+        { "monsters\\boar\\boar_idle_1", "creature" },
+        { "monsters\\boar\\boar_eat_1", "creature_quiet" },
+        { "material\\monsters\\giant_step1", "giant_step" },
+        { "material\\human\\step\\grass1", "step" },
+        { "weapons\\ak74\\ak74_shoot", "shot" },
+        { "weapons\\ak74\\ak74_shot_sil", "shot_suppressed" },
+        { "weapons\\ak74\\ak74_reload", "reload" },
+        { "weapons\\ak74\\ak74_draw", "draw" },
+        { "weapons\\ak74\\ak74_holster", "holster" },
+        { "nature\\thunder_1", "thunder" },
+        { "ambient\\background\\background_day", "bed" },
+        { "anomaly\\electra_blast", "anomaly" },
+    };
+    for (const auto& [sound, rule] : kinds)
+        CHECK(kind(sound) == rule, "%s follows %s", sound, kind(sound).c_str());
+    CHECK(kind("mods\\boom", SOUND_TYPE_WEAPON_SHOOTING) == "shot");
+    CHECK(kind("mods\\growl", SOUND_TYPE_MONSTER_ATTACKING) == "creature");
+    CHECK(kind("mods\\hum") == "world");
+}
+
+// What is found in a recording is what the meter makes of it, where it is loud.
+TEST(sound, a_recording_is_as_loud_as_its_loud_places)
+{
+    Recording r = sines({ -20 }, 997, 2);
+    r.samples.resize(r.samples.size() * 3);
+    const auto found = [&r] {
+        std::vector<SoundLevel> slices(size_t(r.seconds() / SoundLevels::SLICE + .5));
+        SoundLevels meter;
+        meter.start(r.rate, 1);
+        meter.measure(r.samples, slices);
+        return SoundFindings::of(r.samples, r.rate, 1, slices);
+    };
+    CHECK_NEAR(found().loudness, -23.01f, .1f);
+    CHECK_NEAR(found().peak, .1f, 1e-3f);
+    CHECK_NEAR(found().ends, 0.f, 1e-3f);
+
+    // A tenth of a second is as loud as with silence after it: a quarter of what it is by itself.
+    r = sines({ -20 }, 997, .1);
+    CHECK_NEAR(found().loudness, -23.01f - 6.02f, .3f);
+}
+
+// A step at an end is let go and nothing else is touched.
+TEST(sound, a_step_at_an_end_is_let_go)
+{
+    std::vector<float> samples(400, .5f);
+    const float step[] = { .5f };
+    SoundEdge::take_from_start(samples, 1, step);
+    CHECK_NEAR(samples[0], 0.f, 1e-6f);
+    CHECK(samples[SoundEdge::FRAMES] == .5f && samples.back() == .5f);
+    SoundEdge::take_from_end(samples, 1, step);
+    CHECK_NEAR(samples.back(), 0.f, 1e-6f);
+    CHECK(samples[200] == .5f);
+    for (size_t i = 1; i < samples.size(); ++i)
+        CHECK(std::abs(samples[i] - samples[i - 1]) < .01f);
+
+    // One shorter than the way out of a step stays within it.
+    std::vector<float> few(20, .5f);
+    SoundEdge::take_from_start(few, 2, std::array{ .5f, .5f }.data());
+    CHECK_NEAR(few[0], 0.f, 1e-6f);
+    CHECK_NEAR(few[1], 0.f, 1e-6f);
+}
+
+// What an editor has left at the ends of a file is found, and nothing is where there is nothing of the kind.
+TEST(sound, broken_ends_are_found)
+{
+    const Bench bench;
+    const auto ends = [](pcstr name) {
+        string_path path;
+        SoundFile file;
+        CHECK(file.open(FS.update_path(path, "$game_sounds$", name)), "%s", name);
+        return broken_ends(file);
+    };
+    const SoundCut cut = ends("broken.ogg");
+    CHECK(cut.head >= 40 && cut.head < 48, "%u", u32(cut.head));
+    CHECK(cut.tail >= 40 && cut.tail < 48, "%u", u32(cut.tail));
+    for (const pcstr whole : { "tone.ogg", "noise.ogg", "burst.ogg", "stereo.ogg", "cut_wave.ogg" })
+        CHECK(ends(whole) == SoundCut(), "%s", whole);
 }
 
 // The loudness and the peak a sound is known by before it is heard are those of the meter.
@@ -359,6 +540,9 @@ TEST(sound, catalog_keeps_what_the_files_say)
         {
             CHECK(catalog.describe(files[i].c_str(), told[i]), "%s", files[i].c_str());
             CHECK(told[i].frames && told[i].rate && (told[i].channels == 1 || told[i].channels == 2));
+            // Of all but the last something is found.
+            if (i + 1 < files.size())
+                catalog.learn(files[i].c_str(), { .loudness = -float(i), .cut = { u16(i), 0 } });
         }
         SoundHeader none;
         CHECK(!catalog.describe((files[0] + ".none").c_str(), none));
@@ -371,8 +555,12 @@ TEST(sound, catalog_keeps_what_the_files_say)
         for (size_t i = 0; i < files.size(); ++i)
         {
             SoundHeader header;
-            CHECK(catalog.describe(files[i].c_str(), header));
+            std::optional<SoundFindings> found;
+            CHECK(catalog.describe(files[i].c_str(), header, &found));
             CHECK(!std::memcmp(&header, &told[i], sizeof(header)), "%s", files[i].c_str());
+            CHECK(found.has_value() == (i + 1 < files.size()), "%s", files[i].c_str());
+            if (found)
+                CHECK(found->loudness == -float(i) && found->cut.head == i, "%s", files[i].c_str());
         }
         catalog.close();
     }
@@ -387,6 +575,19 @@ TEST(sound, catalog_keeps_what_the_files_say)
 }
 
 // A check that cannot fail proves nothing: one scene held to what another expects.
+// Where a description's values were written into the file, another comment names what the recording said before.
+TEST(sound, a_recording_keeps_its_own_word_beside_a_description)
+{
+    const Bench bench;
+    SoundCatalog catalog;
+    string_path path;
+    SoundHeader said, silent;
+    CHECK(catalog.describe(FS.update_path(path, "$game_sounds$", "recorded_said.ogg"), said));
+    CHECK(!said.stated && said.recorded_min == 2.f && said.recorded_max == 40.f && said.recorded_volume == 0.5f);
+    CHECK(catalog.describe(FS.update_path(path, "$game_sounds$", "burst.ogg"), silent));
+    CHECK(silent.stated ? silent.recorded_max == silent.max_distance : std::isnan(silent.recorded_max));
+}
+
 TEST(sound, a_wrong_scene_is_told)
 {
     const Bench bench;

@@ -64,6 +64,7 @@ void da_rt_sun_pass(CBackend& cmd_list);    // before the sun accumulation
 bool da_rt_ao_pass(CBackend& cmd_list);     // the AO slot: true = RTAO ran instead of GTAO/SSAO
 void da_rt_gloss_pass(CBackend& cmd_list);  // after the AO slot, before combine_1: glossy reflections
 void da_rt_gi_pass(CBackend& cmd_list);     // after the AO slot, before combine_1: diffuse global illumination
+void da_rt_debug_pass();                    // after both: r__rt_debug's view of what the passes so far made
 // The glossy reflections' frame copy for combine_1's third target (the previous frame's linear colour their rays reuse);
 // null when not wanted.
 const ref_rt* da_rt_gloss_scene_target();
@@ -93,7 +94,6 @@ bool da_rt_air_lamps_live();
 void da_rt_air_lamps_pass(const Fvector4& grid, const Fvector4& range, const Fvector4& ray, gvk::UnorderedAccessView* out);
 
 // What the rest of the frame has to do for it.
-bool da_rt_wants_scene_grab();
 bool da_rt_skip_static_casters(); // the near and middle cascades leave static casters to the rays
 // The moving objects (and the player's first-person shadow model) the sun's rays trace this frame: the near and middle
 // cascades leave them out (chosen in da_rt_frame_collect, before the cascades are drawn).
@@ -105,6 +105,8 @@ bool da_rt_traces_actor();
 bool da_rt_wants_motion();
 bool da_rt_needs_ao_targets();
 
+// What a renderer made now traces with (FrameOption): the effects switched on, at the quality set.
+u32 da_rt_frame_options();
 // With the render targets (after the vrs targets) and before they go.
 void da_rt_targets_create(CRenderTarget& target);
 void da_rt_targets_destroy(CRenderTarget& target);

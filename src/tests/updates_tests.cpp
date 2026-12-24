@@ -6,6 +6,10 @@
 
 #include "net_server.h"
 
+#include "xrContentSync/ContentCommit.h"
+#include "xrContentSync/ContentManifest.h"
+#include "xrContentSync/ContentPaths.h"
+#include "xrContentSync/ContentResolver.h"
 #include "xrContentSync/ImagePatch.h"
 #include "xrContentSync/RangeStore.h"
 #include "xrContentSync/UpdateFiles.h"
@@ -653,4 +657,71 @@ TEST(updates, a_journal_names_one_snapshot)
     }
     UpdateJournal::End(root);
     CHECK(!UpdateJournal::Unfinished(root));
+}
+
+std::string hash_of(std::string_view bytes) { return Net::HashText(bytes.data(), bytes.size()); }
+
+// The list of the game's own files, each with the bytes it is made of.
+std::string game_list(const std::vector<std::pair<std::string, std::string>>& files)
+{
+    std::string text = std::string("schema=") + ContentManifest::SchemaGame + "\ngame=0.98b\nrelease=game-0.98b\n[files]\n";
+    for (const auto& [place, bytes] : files)
+        text += hash_of(bytes) + "\t" + std::to_string(bytes.size()) + "\t" + place + "\n";
+    return text;
+}
+
+TEST(updates, the_files_of_the_game_are_beside_the_bundles)
+{
+    ContentManifest::Manifest manifest;
+    std::string error;
+    CHECK(ContentManifest::AddGame(game_list({{"database/levels.xdb0", "levels"}, {"fsgame.ltx", "paths"}}), manifest, error), "%s", error.c_str());
+    REQUIRE(manifest.bundles.size() == 2);
+    CHECK(manifest.bundles[0].OfGame() && manifest.bundles[0].name == "levels.xdb0" && manifest.bundles[0].releaseTag == "game-0.98b");
+    CHECK(manifest.bundles[1].place == "fsgame.ltx" && manifest.bundles[1].size == 5);
+
+    const std::string bundle = "xtra_dead_air_x64_content_sounds_01_0123456789abcdef.xdb0";
+    for (const std::string& place : {std::string("../levels.xdb0"), std::string("database/../../levels.xdb0"), std::string("/levels.xdb0"),
+             std::string("C:/levels.xdb0"), std::string("database\\levels.xdb0"), std::string("database//levels.xdb0"), std::string("database/"),
+             std::string(".dead-air-x64/content-manifest.txt"), std::string(""), std::string("other/fsgame.ltx"), "database/" + bundle})
+    {
+        CHECK(!ContentManifest::AddGame(game_list({{place, "bytes"}}), manifest, error), "%s", place.c_str());
+        CHECK(manifest.bundles.size() == 2);
+    }
+    CHECK(!ContentManifest::AddGame(game_list({}), manifest, error));
+
+    // A game of the player's own has no such list.
+    CHECK(ContentManifest::AddGameFile(tests::scratch_path() / "updates" / "no-such-list.txt", manifest, error) && manifest.bundles.size() == 2);
+}
+
+TEST(updates, a_file_of_the_game_is_put_where_there_is_none)
+{
+    const std::filesystem::path root = tests::scratch_path() / "updates" / "game";
+    std::filesystem::remove_all(root);
+    const ContentPaths::Layout paths{root};
+    const std::string levels = made_bytes(4000), sounds = made_bytes(3000, 8), list = "paths";
+    ContentManifest::Manifest manifest;
+    std::string error;
+    CHECK(ContentManifest::AddGame(
+        game_list({{"database/levels.xdb0", levels}, {"database/sounds.xdb0", sounds}, {"fsgame.ltx", list}}), manifest, error));
+
+    // The levels are a mod's, the sounds are not there, the paths came down before.
+    put(root / "database" / "levels.xdb0", "of a mod");
+    put(paths.Cache() / hash_of(list), list);
+    ContentResolver::Plan plan;
+    CHECK(ContentResolver::Resolve(manifest, paths, {}, plan, error));
+    REQUIRE(plan.jobs.size() == 2);
+    CHECK(plan.satisfied.size() == 1 && plan.jobs[0].bundle.name == "sounds.xdb0" && !plan.jobs[0].cached && plan.jobs[1].cached);
+    CHECK(plan.bytesToFetch == sounds.size() && plan.bytesToMove == list.size());
+
+    put(paths.Cache() / hash_of(sounds), sounds);
+    CHECK(ContentResolver::Resolve(manifest, paths, {}, plan, error) && plan.bytesToFetch == 0);
+    const ContentCommit::Result result = ContentCommit::Run(manifest, plan, paths, {});
+    CHECK(result.ok && result.installed == 2, "%s", result.error.c_str());
+    CHECK(content_of(root / "database" / "sounds.xdb0") == sounds && content_of(root / "fsgame.ltx") == list);
+    CHECK(content_of(root / "database" / "levels.xdb0") == "of a mod");
+
+    // A check the player asks for looks at the bytes.
+    ContentResolver::Options whole;
+    whole.checkGame = true;
+    CHECK(ContentResolver::Resolve(manifest, paths, whole, plan, error) && plan.jobs.size() == 1);
 }

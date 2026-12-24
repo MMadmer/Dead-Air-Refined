@@ -1,132 +1,25 @@
 #pragma once
-#include "inventory_item_object.h"
-#include "xrEngine/Feel_Touch.h"
-#include "HudSound.h"
-#include "CustomZone.h"
-#include "Artefact.h"
-#include "xrSound/SoundTypes.h"
+#include "detect_list.h"
+#include "detector_def.h"
+#include "hud_item_object.h"
 #include "light_fixture.h"
-
-class CCustomZone;
-class CInventoryOwner;
-
-struct ITEM_TYPE
-{
-    Fvector2 freq; // min,max
-    HUD_SOUND_ITEM detect_snds;
-
-    shared_str zone_map_location;
-    shared_str nightvision_particle;
-};
-
-//описание зоны, обнаруженной детектором
-struct ITEM_INFO
-{
-    ITEM_TYPE* curr_ref;
-    float snd_time;
-    //текущая частота работы датчика
-    float cur_period;
-    // particle for night-vision mode
-    CParticlesObject* pParticle;
-
-    ITEM_INFO();
-    ~ITEM_INFO();
-};
-
-template <typename K>
-class CDetectList : public Feel::Touch
-{
-protected:
-    using TypesMap = xr_map<shared_str, ITEM_TYPE>;
-    using TypesMapIt = typename TypesMap::iterator;
-    TypesMap m_TypesMap;
-
-public:
-    using ItemsMap = xr_map<K*, ITEM_INFO>;
-    using ItemsMapIt = typename ItemsMap::iterator;
-    ItemsMap m_ItemInfos;
-
-protected:
-    void feel_touch_new(IGameObject* O) override
-    {
-        K* pK = smart_cast<K*>(O);
-        R_ASSERT(pK);
-        TypesMapIt it = m_TypesMap.find(O->cNameSect());
-        R_ASSERT(it != m_TypesMap.end());
-        m_ItemInfos[pK].snd_time = 0.0f;
-        m_ItemInfos[pK].curr_ref = &(it->second);
-    }
-    void feel_touch_delete(IGameObject* O) override
-    {
-        K* pK = smart_cast<K*>(O);
-        R_ASSERT(pK);
-        m_ItemInfos.erase(pK);
-    }
-
-public:
-    void destroy()
-    {
-        TypesMapIt it = m_TypesMap.begin();
-        for (; it != m_TypesMap.end(); ++it)
-            HUD_SOUND_ITEM::DestroySound(it->second.detect_snds);
-    }
-    void clear()
-    {
-        m_ItemInfos.clear();
-        feel_touch_clear();
-    }
-    virtual void load(LPCSTR sect, LPCSTR prefix)
-    {
-        u32 i = 1;
-        string256 temp;
-        do
-        {
-            xr_sprintf(temp, "%s_class_%d", prefix, i);
-            if (pSettings->line_exist(sect, temp))
-            {
-                shared_str item_sect = pSettings->r_string(sect, temp);
-
-                m_TypesMap.insert(std::make_pair(item_sect, ITEM_TYPE()));
-                ITEM_TYPE& item_type = m_TypesMap[item_sect];
-
-                xr_sprintf(temp, "%s_freq_%d", prefix, i);
-                item_type.freq = pSettings->r_fvector2(sect, temp);
-
-                xr_sprintf(temp, "%s_sound_%d_", prefix, i);
-                HUD_SOUND_ITEM::LoadSound(sect, temp, item_type.detect_snds, SOUND_TYPE_ITEM);
-
-                ++i;
-            }
-            else
-                break;
-
-        } while (true);
-    }
-};
-
-class CAfList : public CDetectList<CArtefact>
-{
-protected:
-    bool feel_touch_contact(IGameObject* O) override;
-
-public:
-    CAfList() : m_af_rank(0) {}
-    int m_af_rank;
-};
 
 class CUIArtefactDetectorBase;
 
+// An instrument for the left hand: a detector of artefacts, or a lamp or a glowstick held like one. It works while it is in
+// the hands of the one the player looks through.
 class CCustomDetector : public CHudItemObject
 {
     using inherited = CHudItemObject;
 
-protected:
-    CUIArtefactDetectorBase* m_ui;
-    bool m_bFastAnimMode;
-    bool m_bNeedActivation;
-
 public:
-    CCustomDetector();
+    enum EDetectorStates
+    {
+        eIdleZoom = eLastBaseState + 1,
+    };
+
+    // It finds artefacts of this rank and below.
+    explicit CCustomDetector(u8 rank);
     ~CCustomDetector() override;
 
     bool net_Spawn(CSE_Abstract* DC) override;
@@ -141,11 +34,11 @@ public:
 
     bool IsWorking();
 
-    void OnMoveToSlot(const SInvItemPlace& prev) override;
     void OnMoveToRuck(const SInvItemPlace& prev) override;
 
-    void OnActiveItem() override;
-    void OnHiddenItem() override;
+    // Taking it into the hands and putting it away is what a detector does by itself, whatever is active.
+    void OnActiveItem() override {}
+    void OnHiddenItem() override {}
     void OnStateSwitch(u32 S, u32 oldState) override;
     void OnAnimationEnd(u32 state) override;
     void UpdateXForm() override;
@@ -153,52 +46,67 @@ public:
     void ToggleDetector(bool bFastMode);
     void HideDetector(bool bFastMode);
     void ShowDetector(bool bFastMode);
-    float m_fAfDetectRadius;
     bool CheckCompatibility(CHudItem* itm) override;
 
-    enum EDetectorStates
-    {
-        eIdleZoom = eLastBaseState + 1,
-    };
+    float Reach() const { return m_detector_def->reach; }
 
     u32 ef_detector_type() const override { return 1; };
+
 protected:
+    struct NearestArtefact
+    {
+        const CArtefact* artefact{}; // or none in reach
+        float share{}; // of the reach: how far it is
+        bool signalled{}; // it was heard just now
+    };
+
+    // Calls `visit(found, distance)` for every artefact in reach that nobody holds. One that keeps out of sight comes out
+    // when the detector is near enough.
+    template <typename Visit>
+    void EachArtefact(Visit&& visit)
+    {
+        for (ArtefactsInReach::Found& found : m_artefacts)
+        {
+            if (found.thing->H_Parent())
+                continue;
+            const float distance = Position().distance_to(found.thing->Position());
+            if (distance < m_detector_def->reveal_reach)
+                found.thing->SwitchVisibility(true);
+            visit(found, distance);
+        }
+    }
+
+    // Sounds for the nearest artefact when its time comes.
+    NearestArtefact ListenForArtefacts();
+
+    // What it shows of the artefacts, every frame it works.
+    virtual void UpdateAf() {}
+    virtual void CreateUI() {}
+
+    const DetectorDef* m_detector_def{};
+    xr_unique_ptr<CUIArtefactDetectorBase> m_ui;
+
+private:
     bool CheckCompatibilityInt(CHudItem* itm, u16* slot_to_activate);
     void TurnDetectorInternal(bool b);
-    void UpdateNightVisionMode(bool b_off);
     void UpdateVisibility();
     void LeaveHand(bool at_once);
-    virtual void UpfateWork();
-    virtual void UpdateAf(){};
-    virtual void CreateUI(){};
 
-    bool m_bWorking;
-    float m_fAfVisRadius;
-    float m_fDecayRate; //Alundaio
-    CAfList m_artefacts;
+    void SwitchLampOn();
+    Fmatrix LampPlace();
+    bool TorchShinesInstead();
+
+    void StartWorldParticles();
+    void ShowHudParticles(bool on);
+    void MoveHudParticles();
+
+    ArtefactsInReach m_artefacts;
+    bool m_bWorking{};
+    bool m_bFastAnimMode{};
+    bool m_bNeedActivation{};
 
     LightFixture m_light;
     u16 m_light_bone{u16(-1)};
-    bool m_light_enabled;
-
-    bool m_particles_enabled;
-    bool m_hud_particles_enabled;
-    u16 m_particles_bone;
-    shared_str m_particles_bone_name;
-    shared_str m_particles_name;
-    CParticlesObject* m_hud_particles;
-
-    void UpdateHudParticles(bool active);
-    void UpdateDeviceEffects();
-    Fmatrix LightPlace();
-    bool UsesActorTorchLightProxy();
-};
-
-class CZoneList : public CDetectList<CCustomZone>
-{
-protected:
-    bool feel_touch_contact(IGameObject* O) override;
-
-public:
-    ~CZoneList() override;
+    u16 m_particles_bone{u16(-1)};
+    CParticlesObject* m_hud_particles{};
 };

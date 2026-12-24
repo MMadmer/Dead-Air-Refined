@@ -35,6 +35,7 @@ public:
             m_time = 0;
             m_processing = false;
         }
+        bool lost() const { return m_member.lost(); }
     };
 
     struct CGrenadeReaction
@@ -54,6 +55,7 @@ public:
             m_time = 0;
             m_processing = false;
         }
+        bool lost() const { return m_game_object.lost() || m_thrower.lost(); }
     };
 
 protected:
@@ -76,9 +78,10 @@ public:
     IC bool processed() const;
     IC u32 selected_enemy() const;
     IC const CCoverPoint* cover() const;
+    IC CMemberDeathReaction& member_death_reaction();
+    IC CGrenadeReaction& grenade_reaction();
     // A reaction ends with whom it is about: a member, a grenade or the one who threw it.
-    CMemberDeathReaction& member_death_reaction();
-    CGrenadeReaction& grenade_reaction();
+    void forget_lost();
     IC xr_vector<u32>& enemies();
     IC void cover(const CCoverPoint* object_cover) const;
     IC void probability(float probability);

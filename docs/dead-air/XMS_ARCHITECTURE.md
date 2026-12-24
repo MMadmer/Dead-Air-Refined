@@ -643,7 +643,7 @@ trees draw as models.
 **Streaming.** A manager looks at the distances every 8 frames: a piece is wanted while the camera
 is nearer than the weather's far plane plus its radius plus 50 m, and leaves at 1.25 times that,
 after 5 seconds attached at least. The distance is the least the camera comes to on the way it goes
-while a piece is read (`PieceApproach`: its speed, and the time pieces have lately taken to come),
+while a piece is read (`CameraApproach`: its speed, and the time pieces have lately taken to come),
 so whoever drives is asked for more of what lies ahead than whoever stands. The files are read,
 checked and the device buffers made by the loaders (ASSETS.md): what should be in the picture
 already first, then the nearest by that distance, and a piece that waits moves forward as the camera
@@ -692,8 +692,8 @@ overlay.aiedit  "XAE1"  u32 version (1)  u32 count
 ```
 
 **The clip** (`xms_cut_clip.cpp`, `XMS::Cut::ClipTriangle`) is normative; the authoring tool's
-preview implements the same steps, in single precision, and `GrizzlyTests cuts` (`src/tests/cuts_tests.cpp`)
-holds four cases both sides share:
+preview implements the same steps, in single precision, and both sides are held to the cases of
+`src/tests/data/rules/level_cuts.json` (here by `GrizzlyTests rules`):
 
 1. A vertex's local coordinates: with `d = p - centre`, `x' = d.x cos(yaw) - d.z sin(yaw)`,
    `z' = d.x sin(yaw) + d.z cos(yaw)` (the point turned by `-yaw` about +Y); its height stays the
@@ -804,7 +804,7 @@ read is kept while the level and the files are the same, so a problem is said on
 | `[model:<name>]` | `visual` (a model of the game's `meshes`, said from there without `.ogf`), `position`, `rotation = heading, pitch, bank`, `scale` (1; kept between 0.01 and 100), `motion` (a cycle of the model's own, played over and over), `speed` (1; 0 to 10), `parent` (another model of the file) with `bone` (a bone of it) | a model drawn where it stands, casting and taking shadows, its motion played by the game's clock; one with a parent hangs on that model's bone and moves with it (a guitar in the hands, a pot over a fire). Nothing collides with it and nothing saves it: it is decor. A model the game has not, a parent the file has not (or one that hangs on its own child) and a bone the parent has not leave the model out, said in the log; on a parent `position` and `rotation` are the model's place against the bone |
 | `[camera:<name>]` | `position`, `direction` (where it looks), `fov` (55; 5 to 140), `bank` (radians about the direction; 0) | a place to look from: a screen that stands on this level under the main menu names it (MODDING.md, "A level under the main menu"); a game's level has no use for it |
 | `[trodden:<name>]` | `position`, `radius` (0.3 to 50 m), `to` (left out: `position`) | snow trodden down - a camp, a path: the disc of `radius` round `position`, swept to `to` for a path. While the level has snow the game packs it there as feet pack it (WINTER.md, the stamps), inside an outline that wanders a little in and out - nobody treads a true circle - with a few prints out past it; the same patch keeps the same edge every time. Where there is no snow it does nothing |
-| `[link:<name>]` | `position` (where it begins), `to` (where it ends), `kind = jump \| drop \| ladder \| door \| takeoff \| climb`, `cost` (the metres of walking it is worth, 0.1 to 1000; left out: its length), `both = true` (passable back as well) | a way over the AI map that is no step to the next node (`level_graph_links.h`). Both ends are held to the floor under them: a place with no AI node within a metre of its height leaves the link out and is said. A path goes by a link only when its search names the link's kind; a search that names none finds the paths it found before there were links. A creature's search names the kinds of `nav_links` in its section (MODDING.md, "Ways over a gap"); a game that reads the line states `level-links` |
+| `[link:<name>]` | `position` (where it begins), `to` (where it ends), `kind = jump \| drop \| ladder \| door \| takeoff \| climb`, `cost` (the metres of walking it is worth, 0.1 to 1000; left out: its length), `both = true` (passable back as well) | a way over the AI map that is no step to the next node (`level_graph_links.h`). Both ends are held to the floor under them: a place with no AI node within a metre of its height leaves the link out and is said - but for a `takeoff`, which may end in the air: who walks passes such a one by, and with `both` it is a perch for who flies (`LevelAir::take_perch`). A path goes by a link only when its search names the link's kind; a search that names none finds the paths it found before there were links. A creature's search names the kinds of `nav_links` in its section (MODDING.md, "Ways over a gap"); a game that reads the line states `level-links` |
 
 A box is the unit cube scaled by `size`, turned by `rotation` and moved to `position`; a size is
 kept between a centimetre and 4000 m. The names of a texture, a shader, an environment are names of

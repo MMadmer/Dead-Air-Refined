@@ -12,10 +12,11 @@
 // The donor used the identical swizzle on its scaled_screen_res.
 
 #include "common.h"
+#include "shared\frame_constants.h"
 
     #define SMAA_HLSL_4_1
 
-uniform float4 screen_res; // x=W, y=H, z=1/W, w=1/H
+static const float4 screen_res = da_frame.screen_res; // x=W, y=H, z=1/W, w=1/H
 #define SMAA_RT_METRICS screen_res.zwxy
 
 #define SMAA_PRESET_ULTRA

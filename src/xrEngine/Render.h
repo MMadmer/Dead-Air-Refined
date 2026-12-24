@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <span>
 
 #include "xrEngine/Engine.h"
 #include "xrCDB/Frustum.h"
@@ -35,13 +36,6 @@ namespace Assets
 struct Order;
 struct Ticket;
 } // namespace Assets
-
-// What a model is wanted for.
-enum class ModelUse : u8
-{
-    World,
-    Hands, // the player's: with the motions the game adds to them
-};
 
 extern const float fLightSmoothFactor;
 //////////////////////////////////////////////////////////////////////////
@@ -275,10 +269,12 @@ public:
 
     // Models
     virtual IRenderVisual* model_CreateParticles(pcstr name) = 0;
-    virtual IRenderVisual* model_Create(pcstr name, ModelUse use = ModelUse::World) = 0;
+    // An animated one may be given motions beside those its file names: files of them, the last one looked into first.
+    virtual IRenderVisual* model_Create(pcstr name, std::span<const shared_str> motions = {}) = 0;
     // From any thread: the model will be created soon and is read meanwhile (docs/dead-air/ASSETS.md). It is there once
     // Assets::lane().pending(the ticket) is false; created before that, it comes at once.
-    virtual Assets::Ticket model_Announce(pcstr name, const Assets::Order& order, ModelUse use = ModelUse::World) = 0;
+    virtual Assets::Ticket model_Announce(
+        pcstr name, const Assets::Order& order, std::span<const shared_str> motions = {}) = 0;
     virtual void model_Delete(IRenderVisual*& V, bool bDiscard = false) = 0;
     virtual void models_Prefetch() = 0;
     virtual void models_Clear(bool b_complete) = 0;
@@ -341,6 +337,8 @@ public:
     virtual void OnCameraUpdated() = 0;
     // The particles' stage of the frame is over: what they look like is taken for the picture.
     virtual void OnParticlesUpdated() = 0;
+    // m from the camera, beyond which no particles are seen; 0 when they are seen from anywhere.
+    virtual float ParticlesReach() const = 0;
     virtual void Begin() = 0;
     virtual void Clear() = 0;
     virtual void End() = 0;
@@ -373,7 +371,8 @@ public:
     // limiter holds them.
     virtual u32 VsyncFrameLimit() const { return 0; }
 
-    // The display under the window went into its HDR mode or out of it, or shows its white at another brightness.
+    // The window is on another display, or its display is in another mode, in its HDR mode or out of it, or shows its white
+    // at another brightness.
     virtual void OnDisplayChanged() {}
 
     // Builds in the background the pipelines of earlier sessions whose shaders exist now.

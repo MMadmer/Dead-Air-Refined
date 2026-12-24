@@ -49,9 +49,9 @@ void TellQueue(VkDevice device, const char* what, Timeline& line)
 }
 } // namespace
 
-HRESULT Device::GetDeviceRemovedReason()
+gvk::Result Device::GetDeviceRemovedReason()
 {
-    return lost ? gvk::ERR_DEVICE_REMOVED : S_OK;
+    return lost ? gvk::Result::DeviceLost : gvk::Result::Ok;
 }
 
 void Device::ReportLost(VkResult result)
@@ -100,7 +100,7 @@ void Device::OpenTrail()
     desc.ByteWidth = UINT(xraccount::ScopeTrail::kMarkBytes);
     desc.Usage = gvk::USAGE_STAGING;
     desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
-    if (FAILED(Buffer::Create(this, desc, nullptr, &trailMarks)))
+    if (gvk::Failed(Buffer::Create(this, desc, nullptr, &trailMarks)))
     {
         trailMarks = nullptr;
         return;
@@ -124,7 +124,8 @@ void Device::TellScopes()
     TellQueue(vk, "the uploads on the graphics queue", initGraphics.timeline());
     if (!trail.On())
     {
-        Log("! the driver writes no marks (VK_AMD_buffer_marker): the pass the card stands in is not known");
+        Log("! the pass the card stands in is not known: it marks none (%s)",
+            disabledFeatures & NativeFeatureMarks ? "-vk_no_marks" : "the driver lacks VK_AMD_buffer_marker");
         return;
     }
     u32 count = 0;

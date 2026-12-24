@@ -33,6 +33,8 @@ public:
     static u32 cell_in_tile(const SurfaceCell& cell);
     // What is unknown is asked for by asking. Whoever holds a tile keeps it.
     std::shared_ptr<const SurfaceTile> tile(u32 tile) const;
+    // Whether a body that stands there with this "up" has a surface under it. Where nothing is known there is none.
+    bool holds(const Fvector& place, const Fvector& up) const;
 
     // Grows when surfaces that were known become others.
     u32 changes() const { return m_changes; }

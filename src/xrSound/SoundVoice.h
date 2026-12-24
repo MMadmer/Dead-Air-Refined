@@ -81,6 +81,7 @@ private:
     ALint64SOFT m_due{};
     float m_fade{ 1.f }; // how far it is in,
     float m_fade_time{ FADE }; // of so many seconds
+    float m_level{}; // what its rule makes of the recording; zero until that is known
     float m_range{ 1.f }; // what the dynamic range makes of it
     float m_lag{};
     float m_stood{};
@@ -97,12 +98,14 @@ private:
     struct Parameters
     {
         Fvector position{};
-        float size{}, gain{}, pitch{}, pan{};
+        float size{}, gain{}, pitch{}, pan{}, turn{};
         SoundTone direct;
         std::array<SoundEffects::Send, SoundEffects::SENDS> sends;
         bool relative{}, unfiltered{};
     } m_told;
 
+    [[nodiscard]] u32 channels() const { return m_sampled ? m_sampled->header().channels : m_stream.channels(); }
+    void find_level();
     void fade_over(float seconds);
     void set_parameters(const Tick& tick, const SoundMix::Gains& buses);
 };

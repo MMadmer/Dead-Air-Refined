@@ -117,8 +117,8 @@ bool allocate(WindVolumes& v)
         for (u32 copy = 0; copy < 2 && names[level][copy]; ++copy)
         {
             desc.Height = u32(kVolume[level].bricks_y) * 4;
-            made = made && SUCCEEDED(HW.pDevice->CreateTexture3D(&desc, nullptr, &v.tex[level][copy])) &&
-                SUCCEEDED(HW.pDevice->CreateUnorderedAccessView(v.tex[level][copy], nullptr, &v.uav[level][copy]));
+            made = made && gvk::Succeeded(HW.pDevice->CreateTexture3D(&desc, nullptr, &v.tex[level][copy])) &&
+                gvk::Succeeded(HW.pDevice->CreateUnorderedAccessView(v.tex[level][copy], nullptr, &v.uav[level][copy]));
             v.named[level][copy] = RImplementation.Resources->_CreateTexture(names[level][copy]);
         }
     if (!made)
@@ -318,10 +318,7 @@ void da_wind_local_run(CBackend& cmd)
     const float dt = std::max(Device.fTimeDelta, 0.f);
     const float e = expf(-decay * dt), c = _cos(omega * dt), s = _sin(omega * dt);
 
-    SPass& S = *v.shader->E[0]->passes[0];
-    cmd.set_States(S.state);
-    cmd.set_CS(S.cs);
-    cmd.set_Constants(S.constants);
+    cmd.set_Shader(v.shader);
     cmd.set_c("da_wl_spring", e * (c + decay / omega * s), e * s / omega, -e * s * (omega * omega + decay * decay) / omega,
         e * (c - decay / omega * s));
     cmd.set_c("da_wl_layout", float(kBricksAt), float(kItemsAt), dt > 1e-5f ? 1.f / dt : 0.f, 0.f);

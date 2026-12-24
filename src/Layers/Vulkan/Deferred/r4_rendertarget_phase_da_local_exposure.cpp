@@ -7,26 +7,23 @@
 
 #include "stdafx.h"
 
+#include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/blenders/blender_da_local_exposure.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
-#include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/NightVision.h"
 
 namespace xray::render
 {
 namespace
 {
-constexpr u32 kMapHeight = 90;
 // The share of the way to the new mean in a second, as an exponent: slower than a flicker, quicker than the eye minds.
 constexpr float kMeanRate = 2.5f;
 } // namespace
 
 void CRenderTarget::da_local_exposure_create()
 {
-    const u32 h = kMapHeight;
-    const u32 w = std::max(1u, h * Device.dwRenderWidth / std::max(1u, Device.dwRenderHeight));
-    rt_da_lexp.create(da_lexp_rt, w, h, gvk::FMT_G16R16F, 1);
-    rt_da_lexp_temp.create(da_lexp_temp_rt, w, h, gvk::FMT_G16R16F, 1);
+    rt_da_lexp.create(*frame_memory, FrameTarget::LocalExposure);
+    rt_da_lexp_temp.create(*frame_memory, FrameTarget::LocalExposureTemp);
     rt_da_lexp_mean.create(da_lexp_mean_rt, 1, 1, gvk::FMT_R16F, 1);
     CBlender_da_local_exposure blender;
     s_da_lexp.create(&blender, "r2" DELIMITER "da_local_exposure");
@@ -37,8 +34,7 @@ void CRenderTarget::phase_da_local_exposure()
 {
     // The night vision's tube limits the picture itself: its level takes the local exposure away.
     m_da_lexp_strength = ps_r__local_exposure * (1.f - g_night_vision.Current().level);
-    if (m_da_lexp_strength < 0.01f || !rt_da_lexp_mean || !rt_da_lexp_mean->pRT || !s_da_lexp ||
-        (g_pGamePersistent && g_pGamePersistent->OnRenderPPUI_query()))
+    if (m_da_lexp_strength < 0.01f || !rt_da_lexp_mean || !rt_da_lexp_mean->pRT || !s_da_lexp)
     {
         m_da_lexp_strength = 0.f;
         return;

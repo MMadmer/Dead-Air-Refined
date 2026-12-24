@@ -51,11 +51,15 @@ public:
 
     [[nodiscard]] std::span<const Fvector> points() const { return {m_points.data(), m_count}; }
     [[nodiscard]] bool contains(const Fvector& point) const;
+    [[nodiscard]] const Fvector& middle() const { return m_middle; }
+    // The place of its box nearest to a point: the point itself when the box holds it.
+    [[nodiscard]] Fvector nearest(const Fvector& point) const;
     // The side it shows in that direction against its largest one: over 1 when it stands at an angle.
     [[nodiscard]] float shown(const Fvector& direction) const;
 
 private:
     Fmatrix m_to_box{};
+    Fvector m_middle{};
     Fvector m_axes[3];
     Fvector m_half{};
     Fvector m_faces{}; // the share each side of the box has in shown()

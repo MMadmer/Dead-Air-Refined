@@ -30,15 +30,15 @@ struct LampVisibility::Gpu
         view.Buffer.NumElements = Capacity;
         view.Buffer.Flags = gvk::BUFFER_UAV_FLAG_RAW;
         if (!pass.create("da_lamp_seen", { { "s_depth_copy", r2_RT_depth_copy } }) ||
-            !lamps.reserve(Capacity, sizeof(Record), false) || FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &seen)) ||
-            FAILED(HW.pDevice->CreateUnorderedAccessView(seen, &view, &seen_uav)))
+            !lamps.reserve(Capacity, sizeof(Record), false) || gvk::Failed(HW.pDevice->CreateBuffer(&desc, nullptr, &seen)) ||
+            gvk::Failed(HW.pDevice->CreateUnorderedAccessView(seen, &view, &seen_uav)))
             return false;
         desc.Usage = gvk::USAGE_STAGING;
         desc.BindFlags = 0;
         desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
         desc.MiscFlags = 0;
         return std::ranges::all_of(answers,
-            [&](gvk::Buffer*& buffer) { return SUCCEEDED(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer)); });
+            [&](gvk::Buffer*& buffer) { return gvk::Succeeded(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer)); });
     }
 
     ~Gpu()
@@ -83,11 +83,11 @@ void LampVisibility::take_answers()
             continue;
         gvk::Buffer* answers = m_gpu->answers[at];
         gvk::MappedSubresource mapped{};
-        const HRESULT result = context->Map(answers, 0, gvk::MAP_READ, gvk::MAP_FLAG_DO_NOT_WAIT, &mapped);
-        if (result == gvk::ERR_WAS_STILL_DRAWING)
+        const gvk::Result result = context->Map(answers, 0, gvk::MAP_READ, gvk::MAP_FLAG_DO_NOT_WAIT, &mapped);
+        if (result == gvk::Result::StillDrawing)
             break;
         flight.under_way = false;
-        if (FAILED(result))
+        if (gvk::Failed(result))
             continue;
         const u32* seen = static_cast<const u32*>(mapped.pData);
         for (size_t k = 0; k < flight.lamps.size(); ++k)

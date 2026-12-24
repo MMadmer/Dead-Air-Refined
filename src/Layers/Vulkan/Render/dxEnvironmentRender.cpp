@@ -95,6 +95,8 @@ public:
     void Compile(CBlender_Compile& C) override
     {
         C.r_Pass("sky2", "sky2", FALSE, TRUE, FALSE);
+        // The scene's alpha is the share of the sky, 1 since the clear (CRenderTarget::phase_combine).
+        C.r_ColorWriteEnable(true, true, true, false);
         C.r_dx11Texture("s_sky0", "$null");
         C.r_dx11Texture("s_sky1", "$null");
         C.r_dx11Texture("s_sky_model", da_sky_model_rt);
@@ -324,14 +326,14 @@ void dxEnvironmentRender::RenderClouds(const env::WeatherFrame& weather)
     u32 C1 = color_rgba(iFloor(weather.clouds_color.z * 255.f), iFloor(weather.clouds_color.y * 255.f),
         iFloor(weather.clouds_color.x * 255.f), iFloor(weather.clouds_color.w * 255.f));
 
-    const Fvector* dome;
-    const u16* faces;
-    const u32 dome_count = xrHemisphereVertices(2, dome);
-    const u32 index_count = xrHemisphereIndices(2, faces);
+    const std::span<const Fvector> dome = xrHemisphereVertices();
+    const std::span<const u16> faces = xrHemisphereIndices();
+    const u32 dome_count = u32(dome.size());
+    const u32 index_count = u32(faces.size());
 
     // Fill index buffer
     u16* pib = RImplementation.Index.Lock(index_count, i_offset);
-    memcpy(pib, faces, index_count * sizeof(u16));
+    memcpy(pib, faces.data(), faces.size_bytes());
     RImplementation.Index.Unlock(index_count);
 
     // Fill vertex buffer

@@ -2,26 +2,34 @@
 // Released under the MIT licence, see License.txt
 
 // The arithmetic of the renderer without a device: skinning, the rooms a thing is in, leaves by distance, the record of a draw,
-// the places in a buffer and the sight of a lamp.
+// the places in a buffer, the order of a mesh's triangles, the sight of a lamp and the places of a frame's targets in memory.
 
 #include "xrCore/xrCore.h"
+#include "xrCore/BoneSet.h"
 #include "Layers/Vulkan/Backend/ConstantCache.h"
 #include "Layers/Vulkan/Backend/ConstantNames.h"
 #include "Layers/Vulkan/Backend/SlotBindings.h"
 #include "Layers/Vulkan/Backend/StateManager/EditedState.h"
+#include "Layers/Vulkan/Core/constant_sets.h"
 #include "Layers/Vulkan/Core/descriptor_sets.h"
 #include "Layers/Vulkan/Core/memory_ranges.h"
 #include "Layers/Vulkan/Core/state_words.h"
-#include "xrCore/BoneSet.h"
 #include "Layers/Vulkan/Render/DrawRecord.h"
+#include "Layers/Vulkan/Render/FrameTargets.h"
 #include "Layers/Vulkan/Render/LampSight.h"
 #include "Layers/Vulkan/Render/LeafGroup.h"
 #include "Layers/Vulkan/Render/RangeList.h"
 #include "Layers/Vulkan/Render/SectorVolume.h"
 #include "Layers/Vulkan/Render/SkinVertex.h"
+#include "Layers/Vulkan/Render/VertexCacheOrder.h"
 #include "Layers/Vulkan/Shader/gvk_shader.h"
 
 #include "check.h"
+
+#include <algorithm>
+#include <array>
+#include <span>
+#include <vector>
 
 TEST(render, skin_weights_are_one_in_sum)
 {
@@ -663,6 +671,55 @@ TEST(render, a_draw_reads_the_constants_set_last)
     CHECK(context.read(Stage::VS, 0) == 10 && context.read(Stage::VS, 1) == 21, "the context was cleared by another hand");
 }
 
+TEST(render, a_setup_runs_once_in_its_epoch)
+{
+    using namespace xray::render;
+    using gvk::Stage;
+    constexpr ConstantRate kFrame = ConstantRate::Frame, kView = ConstantRate::View;
+
+    // Two tables read `shared`: the first its member 3, the second that one and member 70.
+    ConstantValues shared(2048, 100), empty(64), light(64, 2);
+    CHECK(shared.member_words() == 2 && !empty.member_words() && light.member_words() == 1);
+    ConstantLayout layout;
+    ConstantValues* bound[ConstantLayout::kStages][ConstantLayout::kSlots]{};
+    bound[u32(Stage::VS)][0] = bound[u32(Stage::PS)][0] = &shared;
+    bound[u32(Stage::VS)][1] = &empty;
+    bound[u32(Stage::PS)][1] = &light;
+    const xr_vector<ConstantValues*> values = layout.build(bound);
+    ConstantCache cache;
+    cache.use(&layout, [&](u32 i) { return values[i]; });
+    // Buffer after buffer in the order of the layout: `shared`, `empty` without a word, `light`.
+    CHECK(values.size() == 3 && values[0] == &shared && values[1] == &empty && values[2] == &light);
+    const u64 first[]{1u << 3, 0, 0}, second[]{1u << 3, 1u << (70 - 64), 1u << 1};
+
+    CHECK(!cache.keeps_all(kFrame, 5, first), "nothing is filled");
+    shared.keep(kFrame, 5, 3);
+    CHECK(cache.keeps_all(kFrame, 5, first) && !cache.keeps_all(kView, 5, first), "each rate has marks of its own");
+    CHECK(!cache.keeps_all(kFrame, 5, second) && shared.keeps(kFrame, 5, 3) && !shared.keeps(kFrame, 5, 70),
+        "the other table finds what the first has filled");
+    shared.keep(kFrame, 5, 70);
+    light.keep(kFrame, 5, 1);
+    CHECK(cache.keeps_all(kFrame, 5, second));
+
+    shared.overwrite(3);
+    CHECK(!cache.keeps_all(kFrame, 5, first) && shared.keeps(kFrame, 5, 70), "a value set by hand");
+    shared.keep(kFrame, 5, 3);
+    CHECK(!cache.keeps_all(kFrame, 6, first), "another epoch");
+    shared.keep(kFrame, 6, 70);
+    CHECK(!shared.keeps(kFrame, 6, 3) && shared.keeps(kFrame, 6, 70), "the marks of the epoch before are gone");
+
+    ConstantEpoch::frame_end();
+    ConstantEpoch::frame_changed();
+    const u64 outside = ConstantEpoch::frame();
+    CHECK(outside && ConstantEpoch::frame() != outside, "nothing is settled outside of a frame");
+    ConstantEpoch::frame_begin();
+    const u64 frame = ConstantEpoch::frame();
+    CHECK(frame > outside && ConstantEpoch::frame() == frame && ConstantEpoch::next() != frame);
+    ConstantEpoch::frame_changed();
+    CHECK(ConstantEpoch::frame() > frame, "a change within the frame");
+    ConstantEpoch::frame_end();
+}
+
 TEST(render, a_constant_is_found_by_its_name)
 {
     using namespace xray::render;
@@ -771,6 +828,43 @@ TEST(render, a_stage_reads_what_its_slot_was_given_last)
             continue;
         flush();
         CHECK(!memcmp(context, wanted, sizeof(context)), "round %u", round);
+    }
+}
+
+TEST(render, a_block_is_shared_by_the_shaders_that_agree_on_it)
+{
+    using namespace gvk::impl;
+    for (u32 i = 0; i < kSharedBlockCount; ++i)
+        CHECK(SharedBlock(kSharedBlocks[i]) == i, "block %u", i);
+    CHECK(SharedBlock("$Globals") == kSharedBlockCount, "the buffer of a shader is its own");
+    CHECK(SharedBlock("") == kSharedBlockCount, "a buffer without a name is of its shader");
+
+    SharedLayouts layouts;
+    CHECK(layouts.Take(0, 11), "the first shader says how the block lies");
+    CHECK(layouts.Take(0, 11), "one that agrees shares it");
+    CHECK(!layouts.Take(0, 13), "one that does not has a block of its own");
+    CHECK(layouts.Take(1, 13), "the blocks are told apart");
+}
+
+TEST(render, offsets_given_with_the_sets_stay_within_the_device)
+{
+    using namespace gvk::impl;
+    constexpr u32 stages = u32(gvk::Stage::CS);
+    constexpr u32 slots = 14;
+    for (u32 limit = 0; limit < 100; ++limit)
+    {
+        const DynamicShares shares = ShareDynamic(limit, slots);
+        u32 sum = 0, most = 0;
+        for (u32 s = 0; s < stages; ++s)
+        {
+            sum += shares[s];
+            most = std::max<u32>(most, shares[s]);
+        }
+        const u32 room = limit > kSharedBlockCount ? limit - kSharedBlockCount : 0;
+        CHECK(sum == std::min(room, stages * slots), "limit %u: %u of %u are given", limit, sum, room);
+        CHECK(most <= slots, "limit %u: a stage has %u", limit, most);
+        CHECK(shares[stages] == std::min(limit, slots), "limit %u: a dispatch has %u", limit, shares[stages]);
+        CHECK(shares[u32(gvk::Stage::VS)] == most, "limit %u: no stage has more than the vertices", limit);
     }
 }
 
@@ -1082,4 +1176,177 @@ TEST(render, a_lamp_goes_out_of_sight_by_three_answers)
     CHECK(sight.hidden(eye, ball, 107), "three misses in a row");
     sight.answer(false, eye, ball, 106 + LampSight::Frames + 1);
     CHECK(!sight.hidden(eye, ball, 106 + LampSight::Frames + 2), "a lamp that was off the screen begins anew");
+}
+
+namespace
+{
+// The corners of every triangle by the vertices' former numbers, from the smallest on, so that its side is kept.
+std::vector<std::array<u32, 3>> triangles_of(std::span<const u16> indices, const xr_vector<u32>* former)
+{
+    std::vector<std::array<u32, 3>> triangles(indices.size() / 3);
+    for (size_t i = 0; i < triangles.size(); ++i)
+    {
+        std::array<u32, 3>& t = triangles[i];
+        for (size_t k = 0; k < 3; ++k)
+            t[k] = former ? (*former)[indices[i * 3 + k]] : indices[i * 3 + k];
+        std::rotate(t.begin(), std::min_element(t.begin(), t.end()), t.end());
+    }
+    std::sort(triangles.begin(), triangles.end());
+    return triangles;
+}
+} // namespace
+
+TEST(render, a_mesh_is_drawn_vertex_by_vertex)
+{
+    using namespace xray::render;
+    constexpr u32 side = 24, cache = 24;
+    tests::Random random;
+    std::vector<std::array<u16, 3>> grid;
+    const auto at = [](u32 x, u32 y) { return u16(y * (side + 1) + x); };
+    for (u32 y = 0; y < side; ++y)
+    {
+        for (u32 x = 0; x < side; ++x)
+        {
+            grid.push_back({at(x, y), at(x + 1, y), at(x, y + 1)});
+            grid.push_back({at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)});
+        }
+    }
+    for (size_t i = grid.size(); i > 1; --i)
+        std::swap(grid[i - 1], grid[random.below(unsigned(i))]);
+    grid.push_back({7, 7, 9}); // a triangle without an area
+    xr_vector<u16> before;
+    for (const auto& t : grid)
+        before.insert(before.end(), t.begin(), t.end());
+
+    constexpr u32 vertices = (side + 1) * (side + 1) + 3; // the last three have no triangle
+    xr_vector<u16> after = before;
+    const xr_vector<u32> former = vertex_cache_order(after, vertices, cache);
+    CHECK(triangles_of(before, nullptr) == triangles_of(after, &former), "the same triangles, each with its side");
+
+    std::vector<u32> numbers(former.begin(), former.end());
+    std::sort(numbers.begin(), numbers.end());
+    CHECK(numbers.size() == vertices);
+    for (u32 i = 0; i < numbers.size(); ++i)
+        CHECK(numbers[i] == i, "vertex %u is numbered once", i);
+    u32 next = 0;
+    for (const u16 index : after)
+    {
+        CHECK(index <= next, "the vertices are numbered as they are drawn");
+        next += index == next;
+    }
+
+    const u32 triangles = u32(before.size() / 3);
+    const u32 misses = vertex_cache_misses(after, cache);
+    CHECK(misses < triangles * 3 / 4, "%u vertices shaded for %u triangles", misses, triangles);
+    CHECK(vertex_cache_misses(before, cache) > triangles * 2, "the shuffled mesh is a bad one");
+}
+
+TEST(render, a_cache_of_vertices_forgets_the_oldest)
+{
+    using namespace xray::render;
+    const std::vector<u16> indices{0, 1, 2, 0, 1, 3, 0, 1, 2};
+    CHECK(vertex_cache_misses(indices, 4) == 4);
+    CHECK(vertex_cache_misses(indices, 3) == 7, "%u", vertex_cache_misses(indices, 3));
+    CHECK(vertex_cache_misses({}, 24) == 0);
+    xr_vector<u16> nothing;
+    CHECK(vertex_cache_order(nothing, 2, 24) == xr_vector<u32>({0, 1}));
+}
+
+namespace frame_memory_tests
+{
+using namespace xray::render;
+
+constexpr u64 page = 64 * 1024;
+constexpr u64 largest_heap = 256ull << 20;
+
+u64 bytes_of(const FrameShape& shape)
+{
+    u64 texel = 8;
+    switch (shape.format)
+    {
+    case gvk::FMT_L8: texel = 1; break;
+    case gvk::FMT_R16F: texel = 2; break;
+    case gvk::FMT_A8R8G8B8:
+    case gvk::FMT_G16R16F:
+    case gvk::FMT_R32F: texel = 4; break;
+    default: break;
+    }
+    return (shape.width * shape.height * texel + page - 1) / page * page;
+}
+} // namespace frame_memory_tests
+
+TEST(render, targets_needed_together_share_no_memory)
+{
+    using namespace frame_memory_tests;
+    constexpr u32 whole_frame = (1u << u32(FramePass::Count)) - 1;
+    const FrameSetup sizes[]{ { 0, 1707, 960, 2560, 1440 }, { 0, 3840, 2160, 3840, 2160 }, { 0, 64, 64, 64, 64 } };
+    for (FrameSetup setup : sizes)
+    {
+        for (setup.options = 0; setup.options < FrameRtGi * 2; ++setup.options)
+        {
+            FrameNeeds needs[frame_target_count]{};
+            u32 lives[frame_target_count]{};
+            u64 apart = 0, together = 0, single = 0;
+            for (u32 i = 0; i < frame_target_count; ++i)
+            {
+                const FrameTarget target{ u8(i) };
+                FrameShape shape;
+                const bool there = frame_target_shape(target, setup, shape);
+                lives[i] = frame_target_life(target, setup.options);
+                CHECK(there == (lives[i] != 0), "%s, options %x", frame_target_name(target), setup.options);
+                CHECK(lives[i] != whole_frame, "%s, options %x: read before it is made", frame_target_name(target), setup.options);
+                if (!there)
+                    continue;
+                CHECK(shape.width && shape.height && shape.format != gvk::FMT_UNKNOWN, "%s", frame_target_name(target));
+                needs[i] = { bytes_of(shape), page, 3 };
+                apart += needs[i].size;
+                single = std::max(single, needs[i].size);
+            }
+
+            const FramePlan plan = plan_frame_memory(setup.options, needs);
+            for (const FramePlan::Heap& heap : plan.heaps)
+            {
+                together += heap.size;
+                CHECK(heap.size <= std::max(largest_heap, single), "options %x: a heap of %llu", setup.options, heap.size);
+            }
+            CHECK(together * 2 < apart, "options %x, %ux%u: %llu of %llu", setup.options, setup.width, setup.height, together, apart);
+            for (u32 i = 0; i < frame_target_count; ++i)
+            {
+                const FramePlace& a = plan.places[i];
+                CHECK((a.heap == FramePlace::own) == !needs[i].size, "%s", frame_target_name(FrameTarget(i)));
+                if (a.heap == FramePlace::own)
+                    continue;
+                CHECK(a.offset % page == 0 && a.offset + needs[i].size <= plan.heaps[a.heap].size, "%s", frame_target_name(FrameTarget(i)));
+                for (u32 k = 0; k < i; ++k)
+                {
+                    const FramePlace& b = plan.places[k];
+                    if (a.heap != b.heap || !(lives[i] & lives[k]))
+                        continue;
+                    CHECK(a.offset + needs[i].size <= b.offset || b.offset + needs[k].size <= a.offset, "options %x: %s and %s",
+                        setup.options, frame_target_name(FrameTarget(i)), frame_target_name(FrameTarget(k)));
+                }
+            }
+        }
+    }
+}
+
+TEST(render, a_target_lies_where_the_device_lets_it)
+{
+    using namespace frame_memory_tests;
+    FrameNeeds needs[frame_target_count]{};
+    needs[u32(FrameTarget::Color)] = { 10 * page, page, 1 };
+    needs[u32(FrameTarget::SmaaEdges)] = { 6 * page, page, 2 };
+    needs[u32(FrameTarget::SmaaBlend)] = { 3 * page + 1, page, 6 };
+    needs[u32(FrameTarget::SunShaftsMask)] = { page, 4 * page, 4 };
+    needs[u32(FrameTarget::Generic0)] = { 8 * page, page, 7, true };
+    const FramePlan plan = plan_frame_memory(0, needs);
+    const auto place = [&](FrameTarget target) { return plan.places[u32(target)]; };
+    CHECK(plan.heaps.size() == 3, "%zu heaps", plan.heaps.size());
+    CHECK(place(FrameTarget::Color).heap != place(FrameTarget::SmaaEdges).heap, "no memory suits both");
+    CHECK(place(FrameTarget::SmaaBlend).heap == place(FrameTarget::SmaaEdges).heap, "both are needed at once, one memory suits them");
+    CHECK(place(FrameTarget::SmaaBlend).offset == 6 * page, "%llu", place(FrameTarget::SmaaBlend).offset);
+    CHECK(plan.heaps[place(FrameTarget::SmaaEdges).heap].memory_types == 2, "the memory both can lie in");
+    CHECK(place(FrameTarget::SunShaftsMask).heap != place(FrameTarget::SmaaBlend).heap, "the heap is of the other's memory now");
+    CHECK(place(FrameTarget::Generic0).heap == FramePlace::own, "it asks for memory of its own");
+    CHECK(place(FrameTarget::Bloom0).heap == FramePlace::own, "nothing is known of it");
 }

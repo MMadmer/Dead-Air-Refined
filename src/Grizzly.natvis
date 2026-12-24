@@ -98,12 +98,20 @@
     <DisplayString>{p_->cName}, Size: {p_->m_width}x{p_->m_height}, Format: {p_->desc.Format}</DisplayString>
   </Type>
 
+  <Type Name="SProgram">
+    <DisplayString>PS: {ps}, VS: {vs}, GS: {gs}, HS: {hs}, DS: {ds}</DisplayString>
+  </Type>
+  <Type Name="resptr_base&lt;SProgram&gt;">
+    <DisplayString Condition="p_ == 0">nullptr</DisplayString>
+    <DisplayString>PS: {p_->ps}, VS: {p_->vs}, GS: {p_->gs}, HS: {p_->hs}, DS: {p_->ds}</DisplayString>
+  </Type>
+
   <Type Name="SPass">
-    <DisplayString>PS: {ps}, VS: {vs}, GS: {gs}, HS: {hs}, DS: {ds}, CS: {cs}</DisplayString>
+    <DisplayString>{program}, CS: {cs}</DisplayString>
   </Type>
   <Type Name="resptr_base&lt;SPass&gt;">
     <DisplayString Condition="p_ == 0">nullptr</DisplayString>
-    <DisplayString>PS: {p_->ps}, VS: {p_->vs}, GS: {p_->gs}, HS: {p_->hs}, DS: {p_->ds}, CS: {p_->cs}</DisplayString>
+    <DisplayString>{p_->program}, CS: {p_->cs}</DisplayString>
   </Type>
 
   <Type Name="ShaderElement::Sflags">

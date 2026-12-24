@@ -2,12 +2,14 @@
 
     python tools\\qa\\render\\lamp_air.py
 
-Three checks, exit code 1 when one fails:
+Four checks, exit code 1 when one fails:
   - the stretch of a view ray a lamp lights (shaders/r3/da_air_lamp.h: its reach, its cone) against a sum over fine steps;
   - the light a volumetric spot adds along a view ray against the stack of slices its authored intensities were made for
     (a hundred planes across the sphere about the cone, a fortieth of the light each, times the mean of their noise), with
     the gain of da_air_lamp (r4_rendertarget_phase_froxels.cpp);
-  - the round picture the traced pass has for the stock spot's projector against that texture's mean by the radius.
+  - the round picture the traced pass has for the stock spot's projector against that texture's mean by the radius;
+  - a froxel group's test of a point lamp's cube face (shaders/r3/da_froxel_lamps.cs): no group is refused a face one of
+    its points falls in.
 """
 import math
 import pathlib
@@ -19,6 +21,7 @@ import numpy as np
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 PHASE = ROOT / "src/Layers/Vulkan/Deferred/r4_rendertarget_phase_froxels.cpp"
 HEADER = ROOT / "packaging/dead-air-x64/compatibility/gamedata/shaders/r3/da_air_lamp.h"
+LAMPS = ROOT / "packaging/dead-air-x64/compatibility/gamedata/shaders/r3/da_froxel_lamps.cs"
 
 SLICES = 100
 SLICE_SHARE = 1.0 / 40.0
@@ -148,15 +151,38 @@ def check_picture():
     return np.sum(fit * r) / np.sum(true * r), np.max(np.abs(fit - true))
 
 
+def check_faces(rng, groups=20000, points=64):
+    """The groups refused a face that one of their points falls in, and the faces of six a group takes on average."""
+    slack = float(re.search(r"across - ahead <= radius \* ([\d.]+)f", LAMPS.read_text(encoding="utf-8")).group(1))
+    centre = rng.uniform(-8.0, 8.0, (groups, 3))
+    radius = rng.uniform(0.1, 3.0, groups)
+    inside = rng.normal(size=(groups, points, 3))
+    inside *= radius[:, None, None] / np.linalg.norm(inside, axis=2, keepdims=True)
+    p = centre[:, None, :] + inside
+    wide = np.abs(p)
+    major = np.argmax(wide, axis=2)
+    lost = taken = 0
+    for face in range(6):
+        axis, sign = face >> 1, -1.0 if face & 1 else 1.0
+        across = np.max(np.delete(np.abs(centre), axis, axis=1), axis=1)
+        takes = across - sign * centre[:, axis] <= radius * slack
+        falls = np.any((major == axis) & (sign * p[:, :, axis] > 0.0), axis=1)
+        lost += int(np.sum(falls & ~takes))
+        taken += int(np.sum(takes))
+    return lost, taken / groups
+
+
 def main():
     rng = np.random.default_rng(7)
     worst, met = check_spans(rng)
     ratio = check_beam(rng)
     light, off = check_picture()
+    lost, faces = check_faces(rng)
     print(f"spans: {met} rays met their lamp, the lit share is off by {worst:.4f} at most")
     print(f"beam: the volume adds {ratio:.3f} of the slices' light")
     print(f"picture: {light:.3f} of the projector's light, off by {off:.3f} at most")
-    if worst > 0.002 or abs(ratio - 1.0) > 0.03 or abs(light - 1.0) > 0.05 or off > 0.12:
+    print(f"faces: a group takes {faces:.2f} of a point lamp's six, {lost} refused where a froxel falls in one")
+    if worst > 0.002 or abs(ratio - 1.0) > 0.03 or abs(light - 1.0) > 0.05 or off > 0.12 or lost:
         print("FAILED")
         return 1
     return 0

@@ -6,27 +6,45 @@
 #include "DiskFiles.h"
 #include "Platform/Memory.h"
 #include "Threading/TaskManager.hpp"
-#include "xrCommon/xr_deque.h"
 
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
-#include <iterator>
 #include <mutex>
 
 namespace
 {
 constexpr size_t MB = size_t(1) << 20;
-constexpr size_t WISHES_AT_ONCE = 256;
 // What the system is asked for in one call: enough to keep a disk of any kind busy, little enough for a pause not to wait
 // for long.
 constexpr size_t STEP = 16 * MB;
+// The wishes that are met together, unless fewer of them name a step: enough for the first bytes of their files to come at
+// once, few enough for a more urgent wish not to wait for long.
+constexpr size_t WISHES_AT_ONCE = 64;
 // With less than this left in the memory what is brought would drive out what is needed.
 constexpr size_t MEMORY_LEFT = 512 * MB;
 
+struct Queued
+{
+    ReadAhead::Rank rank;
+    u64 turn;
+    ReadAhead::Wish wish;
+
+    // The greatest of a heap goes first.
+    bool operator<(const Queued& other) const
+    {
+        if (rank.place != other.rank.place)
+            return rank.place > other.rank.place;
+        if (rank.need != other.rank.need)
+            return rank.need < other.rank.need;
+        return turn > other.turn;
+    }
+};
+
 std::mutex s_lock;
 std::condition_variable s_at_rest;
-xr_deque<ReadAhead::Wish> s_wishes;
+xr_vector<Queued> s_wishes; // a heap
+u64 s_turn{};
 bool s_job_sent{};
 bool s_at_work{};
 std::atomic<u32> s_pauses{};
@@ -73,12 +91,23 @@ void send_job()
 {
     s_job_sent = !s_wishes.empty() && !s_pauses;
     if (s_job_sent)
-        TaskScheduler->AddJob(JobPriority::High, "read ahead", meet_wishes);
+        TaskScheduler->AddServiceJob(JobPriority::High, "read ahead", meet_wishes);
+}
+
+// The most urgent one. Empty: there is none, or a pause is wanted.
+ReadAhead::Wish next_wish()
+{
+    const std::lock_guard guard(s_lock);
+    if (s_pauses || s_wishes.empty())
+        return {};
+    std::pop_heap(s_wishes.begin(), s_wishes.end());
+    ReadAhead::Wish wish = std::move(s_wishes.back().wish);
+    s_wishes.pop_back();
+    return wish;
 }
 
 void meet_wishes()
 {
-    xr_vector<ReadAhead::Wish> wishes;
     {
         const std::lock_guard guard(s_lock);
         if (s_pauses)
@@ -86,15 +115,17 @@ void meet_wishes()
             s_job_sent = false;
             return;
         }
-        const auto last = s_wishes.begin() + std::min(s_wishes.size(), WISHES_AT_ONCE);
-        wishes.assign(std::make_move_iterator(s_wishes.begin()), std::make_move_iterator(last));
-        s_wishes.erase(s_wishes.begin(), last);
-        s_at_work = !wishes.empty();
+        s_at_work = true;
     }
     {
         ReadAhead::Batch batch;
-        for (const ReadAhead::Wish& wish : wishes)
+        for (size_t met = 0; met < WISHES_AT_ONCE && batch.named() < STEP; ++met)
+        {
+            const ReadAhead::Wish wish = next_wish();
+            if (!wish)
+                break;
             wish(batch);
+        }
         batch.bring();
     }
     const std::lock_guard guard(s_lock);
@@ -108,6 +139,8 @@ namespace ReadAhead
 {
 void Batch::file(pcstr name, size_t first, More more)
 {
+    if (s_pauses.load(std::memory_order_relaxed))
+        return;
     const CLocatorAPI::Place place = FS.place_of(name);
     Platform::Bytes bytes = place.archived;
     if (place.on_disk)
@@ -117,7 +150,7 @@ void Batch::file(pcstr name, size_t first, More more)
     }
     if (bytes.empty())
         return;
-    m_parts.push_back(place.packed ? bytes : bytes.first(std::min(bytes.size(), first)));
+    part(place.packed ? bytes : bytes.first(std::min(bytes.size(), first)));
     if (more && !place.packed)
         m_more.emplace_back(bytes, std::move(more));
 }
@@ -126,6 +159,7 @@ void Batch::bring()
 {
     while (!m_parts.empty())
     {
+        m_named = 0;
         xr_vector<Platform::Bytes> parts = std::exchange(m_parts, {});
         const xr_vector<std::pair<Platform::Bytes, More>> asked = std::exchange(m_more, {});
         if (!fetch_all(parts))
@@ -135,10 +169,11 @@ void Batch::bring()
     }
 }
 
-void add(Wish wish)
+void add(const Rank& rank, Wish wish)
 {
     const std::lock_guard guard(s_lock);
-    s_wishes.push_back(std::move(wish));
+    s_wishes.push_back({rank, ++s_turn, std::move(wish)});
+    std::push_heap(s_wishes.begin(), s_wishes.end());
     if (!s_job_sent)
         send_job();
 }
@@ -147,8 +182,9 @@ Pause::Pause()
 {
     std::unique_lock guard(s_lock);
     ++s_pauses;
-    s_wishes.clear();
     s_at_rest.wait(guard, [] { return !s_at_work; });
+    // With those the last wish has left.
+    s_wishes.clear();
 }
 
 Pause::~Pause()

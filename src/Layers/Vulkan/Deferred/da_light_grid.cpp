@@ -62,7 +62,7 @@ bool make_structured(u32 stride, u32 count, u32 extra_bind, pcstr name, gvk::Buf
     desc.BindFlags = gvk::BIND_SHADER_RESOURCE | extra_bind;
     desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_STRUCTURED;
     desc.StructureByteStride = stride;
-    if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer)))
+    if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer)))
         return false;
     named = RImplementation.Resources->_CreateTexture(name);
     named->surface_set(buffer);
@@ -79,7 +79,7 @@ bool grid_ready(LightGrid& g)
         !make_structured(sizeof(u32) * 4, light_grid::kLevels * light_grid::kCells * light_grid::kWords / 4,
             gvk::BIND_UNORDERED_ACCESS, "$user$da_light_grid", g.cells, g.cells_named) ||
         !g.bin.create("da_light_grid", {{"s_da_lights", "$user$da_lights"}}) ||
-        FAILED(HW.pDevice->CreateUnorderedAccessView(g.cells, nullptr, &g.cells_uav)))
+        gvk::Failed(HW.pDevice->CreateUnorderedAccessView(g.cells, nullptr, &g.cells_uav)))
     {
         Msg("! [light grid] its buffers or its shader could not be made: the particles, the water and the rays' hits take no lamps");
         release_grid(g);
@@ -135,7 +135,7 @@ light_grid::Light make_grid_light(const light& L, bool seen)
     return out;
 }
 
-class cl_da_light_grid : public R_constant_setup
+class cl_da_light_grid : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -143,12 +143,12 @@ class cl_da_light_grid : public R_constant_setup
     }
 } binder_da_light_grid;
 
-class cl_da_light_grid_inner : public R_constant_setup
+class cl_da_light_grid_inner : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_light_grid_frame().inner); }
 } binder_da_light_grid_inner;
 
-class cl_da_light_grid_outer : public R_constant_setup
+class cl_da_light_grid_outer : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_light_grid_frame().outer); }
 } binder_da_light_grid_outer;

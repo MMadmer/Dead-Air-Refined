@@ -20,7 +20,7 @@
 #include "PHMovementControl.h"
 #include "physics_shell_animated.h"
 #include "PHCollisionDamageReceiver.h"
-#include "xrEngine/IPhysicsShell.h"
+#include "xrPhysics/IPhysicsShell.h"
 #ifdef DEBUG
 #include "xrEngine/ObjectDump.h"
 
@@ -187,7 +187,7 @@ void CPhysicsShellHolder::correct_spawn_pos()
     Fmatrix trans;
     trans.identity();
     trans.c.sub(ap, c);
-    PPhysicsShell()->TransformPosition(trans, mh_clear);
+    PPhysicsShell()->TransformPosition(trans);
     PPhysicsShell()->GetGlobalTransformDynamic(&XFORM());
 }
 
@@ -294,17 +294,6 @@ CPHSynchronize* CPhysicsShellHolder::PHGetSyncItem(u16 item)
         return m_pPhysicsShell->get_ElementSync(item);
     else
         return nullptr;
-}
-void CPhysicsShellHolder::PHUnFreeze()
-{
-    if (m_pPhysicsShell)
-        m_pPhysicsShell->UnFreeze();
-}
-
-void CPhysicsShellHolder::PHFreeze()
-{
-    if (m_pPhysicsShell)
-        m_pPhysicsShell->Freeze();
 }
 
 void CPhysicsShellHolder::OnChangeVisual()

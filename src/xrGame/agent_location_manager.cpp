@@ -105,6 +105,8 @@ bool CAgentLocationManager::suitable(CAI_Stalker* object, const CCoverPoint* loc
         CAgentEnemyManager::ENEMIES::const_iterator E = this->object().enemy().enemies().end();
         for (; I != E; ++I)
         {
+            if ((*I).m_object.lost())
+                continue;
             // F2: a stalker keeps its cover away from the enemies it knows of, at their believed positions.
             Fvector enemy_position = (*I).m_enemy_position;
             if (bool known{}; DaAi::Tactics::cover_enemy_position(*object, (*I).m_object, known, enemy_position) &&

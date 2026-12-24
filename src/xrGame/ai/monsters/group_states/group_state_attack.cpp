@@ -3,7 +3,6 @@
 #include "ai/monsters/state_monster.h"
 #include "ai/monsters/states/monster_state_attack_on_run.h"
 #include "ai/monsters/states/monster_state_home_point_attack.h"
-#include "ai/monsters/dog/dog.h"
 #include "ai/monsters/states/monster_state_attack_melee.h"
 #include "ai/monsters/states/monster_state_attack_run_attack.h"
 #include "ai/monsters/states/state_hide_from_point.h"
@@ -213,9 +212,9 @@ void CStateGroupAttack::execute()
         {
             if (aggressive)
             {
-                if (object->get_custom_anim_state())
+                if (scenes.playing())
                 {
-                    object->anim_end_reinit();
+                    scenes.stop();
                 }
 
                 select_state(can_attack_on_move ? eStateAttack_Attack_On_Run : eStateAttack_Run);
@@ -248,13 +247,13 @@ void CStateGroupAttack::execute()
                 case eStateCustom:
                     if (get_state_current()->check_completion())
                     {
-                        if (object->get_custom_anim_state())
+                        if (scenes.playing())
                         {
                             return;
                         }
 
-                        object->set_current_animation(6);
-                        object->b_state_check = false;
+                        scenes.choose(PackScenes::Growl);
+                        scenes.take_up();
                         m_time_start_drive_out = Device.dwTimeGlobal;
                         select_state(eStateAttack_ControlFire);
                     }
@@ -270,14 +269,14 @@ void CStateGroupAttack::execute()
 
                 case eStateAttack_ControlFire:
                     if (object->Position().distance_to(enemy_pos) > 7.f + m_delta_distance ||
-                        Device.dwTimeGlobal - m_time_start_drive_out > object->m_drive_out_time)
+                        Device.dwTimeGlobal - m_time_start_drive_out > scenes.drive_out_time)
                     {
-                        if (object->get_custom_anim_state())
+                        if (scenes.playing())
                         {
-                            object->anim_end_reinit();
+                            scenes.stop();
                         }
 
-                        if (Device.dwTimeGlobal - m_time_start_drive_out > object->m_drive_out_time)
+                        if (Device.dwTimeGlobal - m_time_start_drive_out > scenes.drive_out_time)
                         {
                             m_drive_out = true;
                         }
@@ -286,13 +285,13 @@ void CStateGroupAttack::execute()
                     }
                     else
                     {
-                        if (object->get_custom_anim_state())
+                        if (scenes.playing())
                         {
                             return;
                         }
 
-                        object->set_current_animation(6);
-                        object->b_state_check = false;
+                        scenes.choose(PackScenes::Growl);
+                        scenes.take_up();
                         select_state(eStateAttack_ControlFire);
                     }
                     break;

@@ -81,7 +81,7 @@ void WithdrawReady(const Device* device) // g_devicesLock held
 // ---- COM helpers ----------------------------------------------------------------------------
 
 template <class Body>
-HRESULT Guarded(Body&& body) noexcept
+gvk::Result Guarded(Body&& body) noexcept
 {
     try
     {
@@ -89,26 +89,26 @@ HRESULT Guarded(Body&& body) noexcept
     }
     catch (const std::bad_alloc&)
     {
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     }
     catch (...)
     {
-        return E_FAIL;
+        return gvk::Result::Failed;
     }
 }
 
 template <class Object, class Iface>
-HRESULT HandOut(Object* object, Iface** out)
+gvk::Result HandOut(Object* object, Iface** out)
 {
     if (!object)
-        return E_FAIL;
+        return gvk::Result::Failed;
     if (!out)
     {
         object->Release();
-        return S_FALSE;
+        return gvk::Result::Ok;
     }
     *out = object;
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
 void Unsupported(const char* what)
@@ -231,11 +231,11 @@ VkSamplerAddressMode AddressMode(gvk::TextureAddressMode mode)
 }
 
 template <class State, class Key, class Create, class Iface>
-HRESULT CachedState(std::mutex& lock, ByHash<State*>& cache, const Key& key, u64 seed, Create&& create,
+gvk::Result CachedState(std::mutex& lock, ByHash<State*>& cache, const Key& key, u64 seed, Create&& create,
     Iface** out)
 {
     const u64 hash = Hash64(key.data(), key.size() * sizeof(key[0]), seed);
-    return Guarded([&]() -> HRESULT {
+    return Guarded([&]() -> gvk::Result {
         std::lock_guard guard(lock);
         if (const auto it = cache.find(hash); it != cache.end())
         {
@@ -243,21 +243,21 @@ HRESULT CachedState(std::mutex& lock, ByHash<State*>& cache, const Key& key, u64
             {
                 it->second->AddRef();
                 *out = it->second;
-                return S_OK;
             }
-            return S_FALSE;
+            return gvk::Result::Ok;
         }
         State* object = nullptr;
-        const HRESULT hr = create(object);
-        if (FAILED(hr) || !object)
-            return FAILED(hr) ? hr : E_FAIL;
+        const gvk::Result made = create(object);
+        if (gvk::Failed(made) || !object)
+            return gvk::Failed(made) ? made : gvk::Result::Failed;
         // The cache keeps one reference: identical descriptions return the same object (Direct3D 11 does too).
         cache.emplace(hash, object);
-        if (!out)
-            return S_FALSE;
-        object->AddRef();
-        *out = object;
-        return S_OK;
+        if (out)
+        {
+            object->AddRef();
+            *out = object;
+        }
+        return gvk::Result::Ok;
     });
 }
 
@@ -661,49 +661,49 @@ ULONG Device::Release()
 namespace
 {
 template <class Object, class Desc, class Iface>
-HRESULT CreateResource(Device* device, const Desc* desc, const gvk::SubresourceData* data, Iface** out)
+gvk::Result CreateResource(Device* device, const Desc* desc, const gvk::SubresourceData* data, Iface** out)
 {
     if (out)
         *out = nullptr;
     if (!desc)
-        return E_INVALIDARG;
-    return Guarded([&]() -> HRESULT {
+        return gvk::Result::InvalidArgument;
+    return Guarded([&]() -> gvk::Result {
         Object* object = nullptr;
-        const HRESULT hr = Object::Create(device, *desc, data, &object);
-        if (FAILED(hr))
-            return hr;
+        const gvk::Result made = Object::Create(device, *desc, data, &object);
+        if (gvk::Failed(made))
+            return made;
         return HandOut(object, out);
     });
 }
 
 template <class Object, class Desc, class Iface>
-HRESULT CreateView(Device* device, gvk::Resource* resource, const Desc* desc, Iface** out)
+gvk::Result CreateView(Device* device, gvk::Resource* resource, const Desc* desc, Iface** out)
 {
     if (out)
         *out = nullptr;
     if (!resource)
-        return E_INVALIDARG;
-    return Guarded([&]() -> HRESULT {
+        return gvk::Result::InvalidArgument;
+    return Guarded([&]() -> gvk::Result {
         Object* object = nullptr;
-        const HRESULT hr = Object::Create(device, resource, desc, &object);
-        if (FAILED(hr))
-            return hr;
+        const gvk::Result made = Object::Create(device, resource, desc, &object);
+        if (gvk::Failed(made))
+            return made;
         return HandOut(object, out);
     });
 }
 
 template <class Object, class Iface>
-HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage,
+gvk::Result CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage,
     Iface** out)
 {
     if (out)
         *out = nullptr;
     if (!bytecode || !size)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     if (linkage)
     {
         Unsupported("shader class linkage");
-        return E_NOTIMPL;
+        return gvk::Result::NotImplemented;
     }
     gvk::shader::ContainerView view;
     std::string error;
@@ -711,9 +711,9 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
     {
         static constexpr char kFormat[] = "! a shader that is no container v2 was created (%s): refused";
         LogOnce(&kFormat, kFormat, error.c_str());
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
-    return Guarded([&]() -> HRESULT {
+    return Guarded([&]() -> gvk::Result {
         Object* shader = new Object(device);
         try
         {
@@ -723,18 +723,19 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
                 const u8* bytes = static_cast<const u8*>(bytecode);
                 shader->signature.assign(bytes, bytes + size);
             }
-            if (!PrepareShader(view, stage, shader->spirv, shader->iface, shader->entry, error))
+            if (!PrepareShader(view, stage, device->dynamicShares, device->sharedLayouts, shader->spirv, shader->iface,
+                    shader->entry, error))
             {
                 Log("! a shader was refused: %s", error.c_str());
                 shader->Release();
-                return E_INVALIDARG;
+                return gvk::Result::InvalidArgument;
             }
             if (shader->iface.bindless && !device->bindless.layout)
             {
                 static constexpr char kFormat[] = "! a shader reads the bindless set the device lacks: refused";
                 LogOnce(&kFormat, kFormat);
                 shader->Release();
-                return E_INVALIDARG;
+                return gvk::Result::InvalidArgument;
             }
             const std::string missing = MissingAbilities(device, view.reflection.abilities);
             if (!missing.empty())
@@ -742,7 +743,7 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
                 static constexpr char kFormat[] = "! a shader needs capabilities the device lacks (%s): refused";
                 LogOnce(&kFormat, kFormat, missing.c_str());
                 shader->Release();
-                return E_INVALIDARG;
+                return gvk::Result::InvalidArgument;
             }
             shader->hash = Hash64(shader->spirv.data(), shader->spirv.size() * 4, 0x5badu + u64(stage));
             shader->setLayout = device->layouts.Set(stage, shader->iface.bindings, stage == Stage::PS && shader->iface.bindless);
@@ -750,7 +751,7 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
             {
                 Log("! a shader was refused: its descriptor set layout could not be made");
                 shader->Release();
-                return E_INVALIDARG;
+                return gvk::Result::InvalidArgument;
             }
             if (stage == Stage::CS)
                 shader->computeLayout =
@@ -768,69 +769,71 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
 }
 } // namespace
 
-HRESULT Device::CreateBuffer(const gvk::BufferDesc* desc, const gvk::SubresourceData* data, gvk::Buffer** buffer)
+gvk::Result Device::CreateBuffer(const gvk::BufferDesc* desc, const gvk::SubresourceData* data, gvk::Buffer** buffer)
 {
-    const HRESULT result = CreateResource<Buffer>(this, desc, data, buffer);
-    if (SUCCEEDED(result) && *buffer)
+    const gvk::Result result = CreateResource<Buffer>(this, desc, data, buffer);
+    if (gvk::Succeeded(result) && *buffer)
         static_cast<Buffer*>(*buffer)->creator = _ReturnAddress();
     return result;
 }
 
-HRESULT Device::CreateTexture1D(const gvk::Texture1DDesc* desc, const gvk::SubresourceData* data, gvk::Texture1D** texture)
+gvk::Result Device::CreateTexture1D(const gvk::Texture1DDesc* desc, const gvk::SubresourceData* data, gvk::Texture1D** texture)
 {
-    const HRESULT result = CreateResource<Texture1D>(this, desc, data, texture);
-    if (SUCCEEDED(result) && *texture)
+    const gvk::Result result = CreateResource<Texture1D>(this, desc, data, texture);
+    if (gvk::Succeeded(result) && *texture)
         static_cast<Texture1D*>(*texture)->creator = _ReturnAddress();
     return result;
 }
 
-HRESULT Device::CreateTexture2D(const gvk::Texture2DDesc* desc, const gvk::SubresourceData* data, gvk::Texture2D** texture)
+gvk::Result Device::CreateTexture2D(const gvk::Texture2DDesc* desc, const gvk::SubresourceData* data, gvk::Texture2D** texture)
 {
-    const HRESULT result = CreateResource<Texture2D>(this, desc, data, texture);
-    if (SUCCEEDED(result) && *texture)
+    const gvk::Result result = CreateResource<Texture2D>(this, desc, data, texture);
+    if (gvk::Succeeded(result) && *texture)
         static_cast<Texture2D*>(*texture)->creator = _ReturnAddress();
     return result;
 }
 
-HRESULT Device::CreateTexture3D(const gvk::Texture3DDesc* desc, const gvk::SubresourceData* data, gvk::Texture3D** texture)
+gvk::Result Device::CreateTexture3D(const gvk::Texture3DDesc* desc, const gvk::SubresourceData* data, gvk::Texture3D** texture)
 {
-    const HRESULT result = CreateResource<Texture3D>(this, desc, data, texture);
-    if (SUCCEEDED(result) && *texture)
+    const gvk::Result result = CreateResource<Texture3D>(this, desc, data, texture);
+    if (gvk::Succeeded(result) && *texture)
         static_cast<Texture3D*>(*texture)->creator = _ReturnAddress();
     return result;
 }
 
-HRESULT Device::CreateShaderResourceView(gvk::Resource* resource, const gvk::ShaderResourceViewDesc* desc, gvk::ShaderResourceView** view)
+gvk::Result Device::CreateShaderResourceView(gvk::Resource* resource, const gvk::ShaderResourceViewDesc* desc,
+    gvk::ShaderResourceView** view)
 {
     return CreateView<ShaderResourceView>(this, resource, desc, view);
 }
 
-HRESULT Device::CreateUnorderedAccessView(gvk::Resource* resource, const gvk::UnorderedAccessViewDesc* desc, gvk::UnorderedAccessView** view)
+gvk::Result Device::CreateUnorderedAccessView(gvk::Resource* resource, const gvk::UnorderedAccessViewDesc* desc,
+    gvk::UnorderedAccessView** view)
 {
     return CreateView<UnorderedAccessView>(this, resource, desc, view);
 }
 
-HRESULT Device::CreateRenderTargetView(gvk::Resource* resource, const gvk::RenderTargetViewDesc* desc, gvk::RenderTargetView** view)
+gvk::Result Device::CreateRenderTargetView(gvk::Resource* resource, const gvk::RenderTargetViewDesc* desc, gvk::RenderTargetView** view)
 {
     return CreateView<RenderTargetView>(this, resource, desc, view);
 }
 
-HRESULT Device::CreateDepthStencilView(gvk::Resource* resource, const gvk::DepthStencilViewDesc* desc, gvk::DepthStencilView** view)
+gvk::Result Device::CreateDepthStencilView(gvk::Resource* resource, const gvk::DepthStencilViewDesc* desc, gvk::DepthStencilView** view)
 {
     return CreateView<DepthStencilView>(this, resource, desc, view);
 }
 
-HRESULT Device::CreateQuery(const gvk::QueryDesc* desc, gvk::Query** query)
+gvk::Result Device::CreateQuery(const gvk::QueryDesc* desc, gvk::Query** query)
 {
     if (query)
         *query = nullptr;
     if (!desc)
-        return E_INVALIDARG;
-    return Guarded([&]() -> HRESULT {
+        return gvk::Result::InvalidArgument;
+    return Guarded([&]() -> gvk::Result {
         Query* object = nullptr;
-        const HRESULT hr = Query::Create(this, *desc, &object);
-        if (FAILED(hr))
-            return hr;
+        const gvk::Result made = Query::Create(this, *desc, &object);
+        if (gvk::Failed(made))
+            return made;
         return HandOut(object, query);
     });
 }
@@ -839,13 +842,13 @@ HRESULT Device::CreateQuery(const gvk::QueryDesc* desc, gvk::Query** query)
 // Input layouts
 // ============================================================================================
 
-HRESULT Device::CreateInputLayout(const gvk::InputElementDesc* elements, UINT count, const void* bytecode,
+gvk::Result Device::CreateInputLayout(const gvk::InputElementDesc* elements, UINT count, const void* bytecode,
     SIZE_T size, gvk::InputLayout** layout)
 {
     if (layout)
         *layout = nullptr;
     if (!count || !elements || count > gvk::IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT || !bytecode || !size)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
 
     // The signature is the vertex shader's container: its reflection names the inputs the shader reads.
     gvk::shader::ContainerView view;
@@ -854,32 +857,32 @@ HRESULT Device::CreateInputLayout(const gvk::InputElementDesc* elements, UINT co
     {
         static constexpr char kFormat[] = "! CreateInputLayout: the signature is no shader container (%s)";
         LogOnce(&kFormat, kFormat, error.c_str());
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
     for (UINT i = 0; i < count; ++i)
     {
         const gvk::InputElementDesc& e = elements[i];
         if (!e.SemanticName || !*e.SemanticName || e.InputSlot >= kMaxVBs)
-            return E_INVALIDARG;
+            return gvk::Result::InvalidArgument;
         if (e.InputSlotClass == gvk::INPUT_PER_VERTEX_DATA)
         {
             if (e.InstanceDataStepRate)
-                return E_INVALIDARG;
+                return gvk::Result::InvalidArgument;
         }
         else if (e.InputSlotClass != gvk::INPUT_PER_INSTANCE_DATA)
-            return E_INVALIDARG;
+            return gvk::Result::InvalidArgument;
         const FormatInfo& fmt = Format(e.Format);
         if (fmt.format == VK_FORMAT_UNDEFINED || fmt.compressed || fmt.depth)
-            return E_INVALIDARG;
+            return gvk::Result::InvalidArgument;
         VkFormatProperties props{};
         g_vk.vkGetPhysicalDeviceFormatProperties(physical, fmt.format, &props);
         if (!(props.bufferFeatures & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT))
-            return E_INVALIDARG;
+            return gvk::Result::InvalidArgument;
         for (UINT j = 0; j < i; ++j)
         {
             if (elements[j].SemanticIndex == e.SemanticIndex &&
                 SemanticEquals(elements[j].SemanticName, e.SemanticName, u32(std::strlen(e.SemanticName))))
-                return E_INVALIDARG;
+                return gvk::Result::InvalidArgument;
         }
     }
     for (const gvk::shader::Signature& input : view.reflection.inputs)
@@ -894,13 +897,13 @@ HRESULT Device::CreateInputLayout(const gvk::InputElementDesc* elements, UINT co
                 found = elements[j].SemanticIndex == input.index + k &&
                     SemanticEquals(elements[j].SemanticName, input.semantic.c_str(), u32(input.semantic.size()));
             if (!found)
-                return E_INVALIDARG;
+                return gvk::Result::InvalidArgument;
         }
     }
     if (!layout)
-        return S_FALSE;
+        return gvk::Result::Ok;
 
-    return Guarded([&]() -> HRESULT {
+    return Guarded([&]() -> gvk::Result {
         InputLayout* object = new InputLayout(this);
         try
         {
@@ -957,48 +960,75 @@ HRESULT Device::CreateInputLayout(const gvk::InputElementDesc* elements, UINT co
 // Shaders
 // ============================================================================================
 
-HRESULT Device::CreateVertexShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::VertexShader** shader)
+gvk::Result Device::CreateVertexShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::VertexShader** shader)
 {
     return CreateShader<VertexShader>(this, Stage::VS, bytecode, size, linkage, shader);
 }
 
-HRESULT Device::CreateGeometryShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::GeometryShader** shader)
+gvk::Result Device::CreateGeometryShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::GeometryShader** shader)
 {
     return CreateShader<GeometryShader>(this, Stage::GS, bytecode, size, linkage, shader);
 }
 
-HRESULT Device::CreatePixelShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::PixelShader** shader)
+gvk::Result Device::CreatePixelShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::PixelShader** shader)
 {
     return CreateShader<PixelShader>(this, Stage::PS, bytecode, size, linkage, shader);
 }
 
-HRESULT Device::CreateHullShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::HullShader** shader)
+gvk::Result Device::CreateHullShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::HullShader** shader)
 {
     return CreateShader<HullShader>(this, Stage::HS, bytecode, size, linkage, shader);
 }
 
-HRESULT Device::CreateDomainShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::DomainShader** shader)
+gvk::Result Device::CreateDomainShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::DomainShader** shader)
 {
     return CreateShader<DomainShader>(this, Stage::DS, bytecode, size, linkage, shader);
 }
 
-HRESULT Device::CreateComputeShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::ComputeShader** shader)
+gvk::Result Device::CreateComputeShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::ComputeShader** shader)
 {
     return CreateShader<ComputeShader>(this, Stage::CS, bytecode, size, linkage, shader);
+}
+
+gvk::Result Device::CreateProgram(const gvk::ProgramDesc& desc, gvk::Program** program)
+{
+    if (program)
+        *program = nullptr;
+    return Guarded([&]() -> gvk::Result {
+        Program* made = new Program(this);
+        bool whole = false;
+        try
+        {
+            whole = made->Make(desc);
+        }
+        catch (...)
+        {
+            made->Release();
+            throw;
+        }
+        if (!whole)
+        {
+            Log("! a program was refused (vs %s, ps %s)", desc.vs ? ShaderName(static_cast<VertexShader*>(desc.vs)).c_str() : "-",
+                desc.ps ? ShaderName(static_cast<PixelShader*>(desc.ps)).c_str() : "-");
+            made->Release();
+            return gvk::Result::InvalidArgument;
+        }
+        return HandOut(made, program);
+    });
 }
 
 // ============================================================================================
 // State objects
 // ============================================================================================
 
-HRESULT Device::CreateBlendState(const gvk::BlendDesc* desc, gvk::BlendState** state)
+gvk::Result Device::CreateBlendState(const gvk::BlendDesc* desc, gvk::BlendState** state)
 {
     if (state)
         *state = nullptr;
     if (!desc)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     return CachedState(stateLock, blendStates, WordsOf(*desc), kSeedBlend,
-        [&](BlendState*& out) -> HRESULT {
+        [&](BlendState*& out) -> gvk::Result {
             BlendState* object = new BlendState(this);
             object->desc11 = *desc;
             object->alphaToCoverage = desc->AlphaToCoverageEnable != FALSE;
@@ -1024,19 +1054,19 @@ HRESULT Device::CreateBlendState(const gvk::BlendDesc* desc, gvk::BlendState** s
             }
             object->hash = Hash64(object->attachments, sizeof(object->attachments), kSeedBlend + object->alphaToCoverage);
             out = object;
-            return S_OK;
+            return gvk::Result::Ok;
         },
         state);
 }
 
-HRESULT Device::CreateDepthStencilState(const gvk::DepthStencilDesc* desc, gvk::DepthStencilState** state)
+gvk::Result Device::CreateDepthStencilState(const gvk::DepthStencilDesc* desc, gvk::DepthStencilState** state)
 {
     if (state)
         *state = nullptr;
     if (!desc)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     return CachedState(stateLock, depthStates, WordsOf(*desc), kSeedDepth,
-        [&](DepthStencilState*& out) -> HRESULT {
+        [&](DepthStencilState*& out) -> gvk::Result {
             DepthStencilState* object = new DepthStencilState(this);
             object->desc11 = *desc;
             object->depthTest = desc->DepthEnable != FALSE;
@@ -1055,19 +1085,19 @@ HRESULT Device::CreateDepthStencilState(const gvk::DepthStencilDesc* desc, gvk::
             face(desc->FrontFace, object->front);
             face(desc->BackFace, object->back);
             out = object;
-            return S_OK;
+            return gvk::Result::Ok;
         },
         state);
 }
 
-HRESULT Device::CreateRasterizerState(const gvk::RasterizerDesc* desc, gvk::RasterizerState** state)
+gvk::Result Device::CreateRasterizerState(const gvk::RasterizerDesc* desc, gvk::RasterizerState** state)
 {
     if (state)
         *state = nullptr;
     if (!desc)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     return CachedState(stateLock, rasterStates, WordsOf(*desc), kSeedRaster,
-        [&](RasterizerState*& out) -> HRESULT {
+        [&](RasterizerState*& out) -> gvk::Result {
             RasterizerState* object = new RasterizerState(this);
             object->desc11 = *desc;
             object->polygon = desc->FillMode == gvk::FILL_WIREFRAME ? VK_POLYGON_MODE_LINE : VK_POLYGON_MODE_FILL;
@@ -1082,19 +1112,19 @@ HRESULT Device::CreateRasterizerState(const gvk::RasterizerDesc* desc, gvk::Rast
             const u32 key[2] = {u32(object->polygon), u32(object->depthClamp)};
             object->hash = Hash64(key, sizeof(key), kSeedRaster);
             out = object;
-            return S_OK;
+            return gvk::Result::Ok;
         },
         state);
 }
 
-HRESULT Device::CreateSamplerState(const gvk::SamplerDesc* desc, gvk::SamplerState** state)
+gvk::Result Device::CreateSamplerState(const gvk::SamplerDesc* desc, gvk::SamplerState** state)
 {
     if (state)
         *state = nullptr;
     if (!desc || desc->MaxAnisotropy > u32(gvk::REQ_MAXANISOTROPY))
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     return CachedState(stateLock, samplerStates, WordsOf(*desc), kSeedSampler,
-        [&](SamplerState*& out) -> HRESULT {
+        [&](SamplerState*& out) -> gvk::Result {
             const u32 filter = u32(desc->Filter);
             const bool anisotropic = (filter & 0x40) != 0;
             const bool comparison = (filter & 0x180) == 0x80;
@@ -1141,7 +1171,7 @@ HRESULT Device::CreateSamplerState(const gvk::SamplerDesc* desc, gvk::SamplerSta
             if (result != VK_SUCCESS)
             {
                 Log("! vkCreateSampler failed: %s", ResultText(result));
-                return E_OUTOFMEMORY;
+                return gvk::Result::OutOfMemory;
             }
             SamplerState* object = nullptr;
             try
@@ -1157,7 +1187,7 @@ HRESULT Device::CreateSamplerState(const gvk::SamplerDesc* desc, gvk::SamplerSta
             object->sampler = sampler;
             object->id = nextSamplerId.fetch_add(1, std::memory_order_relaxed);
             out = object;
-            return S_OK;
+            return gvk::Result::Ok;
         },
         state);
 }
@@ -1174,12 +1204,12 @@ void SamplerState::Destroy()
 // Contexts
 // ============================================================================================
 
-HRESULT Device::CreateDeferredContext(UINT, gvk::Context** context)
+gvk::Result Device::CreateDeferredContext(UINT, gvk::Context** context)
 {
     if (!context)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     *context = nullptr;
-    return Guarded([&]() -> HRESULT {
+    return Guarded([&]() -> gvk::Result {
         u32 index = 0;
         {
             std::lock_guard lock(g_devicesLock);
@@ -1187,7 +1217,7 @@ HRESULT Device::CreateDeferredContext(UINT, gvk::Context** context)
                 index = record->nextDeferred++;
         }
         *context = new Context(this, true, index);
-        return S_OK;
+        return gvk::Result::Ok;
     });
 }
 
@@ -1206,14 +1236,14 @@ void Device::GetImmediateContext(gvk::Context** context)
 // Capabilities
 // ============================================================================================
 
-HRESULT Device::CheckFormatSupport(gvk::Format format, UINT* support)
+gvk::Result Device::CheckFormatSupport(gvk::Format format, UINT* support)
 {
     if (!support)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     *support = 0;
     const FormatInfo& fmt = Format(format);
     if (fmt.format == VK_FORMAT_UNDEFINED)
-        return E_FAIL;
+        return gvk::Result::Failed;
     VkFormatProperties props{};
     g_vk.vkGetPhysicalDeviceFormatProperties(physical, fmt.format, &props);
     const VkFormatFeatureFlags opt = props.optimalTilingFeatures;
@@ -1260,47 +1290,47 @@ HRESULT Device::CheckFormatSupport(gvk::Format format, UINT* support)
         format == gvk::FORMAT_R8G8B8A8_UNORM_SRGB || format == gvk::FORMAT_B8G8R8A8_UNORM_SRGB)
         s |= gvk::FORMAT_SUPPORT_DISPLAY;
     *support = s;
-    return s ? S_OK : E_FAIL;
+    return s ? gvk::Result::Ok : gvk::Result::Failed;
 }
 
-HRESULT Device::CheckFeatureSupport(gvk::Feature feature, void* data, UINT size)
+gvk::Result Device::CheckFeatureSupport(gvk::Feature feature, void* data, UINT size)
 {
     if (!data)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     switch (feature)
     {
     case gvk::FEATURE_THREADING:
     {
         if (size != sizeof(gvk::FeatureDataThreading))
-            return E_INVALIDARG;
+            return gvk::Result::InvalidArgument;
         auto* out = static_cast<gvk::FeatureDataThreading*>(data);
         out->DriverConcurrentCreates = TRUE;
         out->DriverCommandLists = TRUE;
-        return S_OK;
+        return gvk::Result::Ok;
     }
     case gvk::FEATURE_DOUBLES:
     {
         if (size != sizeof(gvk::FeatureDataDoubles))
-            return E_INVALIDARG;
+            return gvk::Result::InvalidArgument;
         static_cast<gvk::FeatureDataDoubles*>(data)->DoublePrecisionFloatShaderOps = shaderFeatures.float64;
-        return S_OK;
+        return gvk::Result::Ok;
     }
     case gvk::FEATURE_FORMAT_SUPPORT:
     {
         if (size != sizeof(gvk::FeatureDataFormatSupport))
-            return E_INVALIDARG;
+            return gvk::Result::InvalidArgument;
         auto* out = static_cast<gvk::FeatureDataFormatSupport*>(data);
         return CheckFormatSupport(out->InFormat, &out->OutFormatSupport);
     }
     case gvk::FEATURE_FORMAT_SUPPORT2:
     {
         if (size != sizeof(gvk::FeatureDataFormatSupport2))
-            return E_INVALIDARG;
+            return gvk::Result::InvalidArgument;
         auto* out = static_cast<gvk::FeatureDataFormatSupport2*>(data);
         out->OutFormatSupport2 = 0;
         const FormatInfo& fmt = Format(out->InFormat);
         if (fmt.format == VK_FORMAT_UNDEFINED)
-            return E_FAIL;
+            return gvk::Result::Failed;
         VkFormatProperties props{};
         g_vk.vkGetPhysicalDeviceFormatProperties(physical, fmt.format, &props);
         if (props.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_ATOMIC_BIT)
@@ -1310,28 +1340,28 @@ HRESULT Device::CheckFeatureSupport(gvk::Feature feature, void* data, UINT size)
                 gvk::FORMAT_SUPPORT2_UAV_ATOMIC_UNSIGNED_MIN_OR_MAX;
         if ((props.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) && shaderFeatures.readWithoutFormat)
             out->OutFormatSupport2 |= gvk::FORMAT_SUPPORT2_UAV_TYPED_LOAD | gvk::FORMAT_SUPPORT2_UAV_TYPED_STORE;
-        return S_OK;
+        return gvk::Result::Ok;
     }
     case gvk::FEATURE_HARDWARE_OPTIONS:
     {
         if (size != sizeof(gvk::FeatureDataHardwareOptions))
-            return E_INVALIDARG;
+            return gvk::Result::InvalidArgument;
         static_cast<gvk::FeatureDataHardwareOptions*>(data)->ComputeShaders_Plus_RawAndStructuredBuffers_Via_Shader_4_x = TRUE;
-        return S_OK;
+        return gvk::Result::Ok;
     }
     case gvk::FEATURE_OPTIONS:
     {
         if (size != sizeof(gvk::FeatureDataOptions))
-            return E_INVALIDARG;
+            return gvk::Result::InvalidArgument;
         // What this layer implements: no 11.1 context API.
         auto* out = static_cast<gvk::FeatureDataOptions*>(data);
         std::memset(out, 0, sizeof(*out));
         out->SAD4ShaderInstructions = TRUE;
         out->ExtendedDoublesShaderInstructions = shaderFeatures.float64;
-        return S_OK;
+        return gvk::Result::Ok;
     }
     default:
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
 }
 
@@ -1354,7 +1384,7 @@ void Device::Name(VkObjectType type, u64 handle, const char* name)
 // Creation
 // ============================================================================================
 
-HRESULT Device::Init(const DeviceCreateInfo& info)
+gvk::Result Device::Init(const DeviceCreateInfo& info)
 {
     createInfo = info;
     disabledFeatures = info.disabledFeatures;
@@ -1366,7 +1396,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     if (!g_vk.LoadLoader())
     {
         Log("! vulkan-1.dll is not available");
-        return gvk::ERR_UNSUPPORTED;
+        return gvk::Result::Unsupported;
     }
     // An SDK sharing the device (Streamline) tells what the instance and the device must have.
     ExternalRequirements external;
@@ -1380,7 +1410,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     if (loaderVersion < VK_API_VERSION_1_3)
     {
         Log("! the Vulkan loader is %s, 1.3 is required", VersionText(loaderVersion).c_str());
-        return gvk::ERR_UNSUPPORTED;
+        return gvk::Result::Unsupported;
     }
     ExtensionList instanceExtensions;
     {
@@ -1395,7 +1425,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         if (!instanceExtensions.Has(name))
         {
             Log("! the Vulkan instance lacks %s", name);
-            return gvk::ERR_UNSUPPORTED;
+            return gvk::Result::Unsupported;
         }
     }
     for (const char* name : {VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME,
@@ -1462,7 +1492,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     if (result != VK_SUCCESS)
     {
         Log("! vkCreateInstance failed: %s", ResultText(result));
-        return gvk::ERR_UNSUPPORTED;
+        return gvk::Result::Unsupported;
     }
     g_vk.LoadInstance(instance);
     if (!layers.empty() && g_vk.vkCreateDebugUtilsMessengerEXT)
@@ -1480,7 +1510,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     if (!physical)
     {
         Log("! no Vulkan 1.3 device");
-        return gvk::ERR_UNSUPPORTED;
+        return gvk::Result::Unsupported;
     }
     ExtensionList ext;
     {
@@ -1492,7 +1522,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     if (!ext.Has(VK_KHR_SWAPCHAIN_EXTENSION_NAME))
     {
         Log("! the device has no VK_KHR_swapchain");
-        return gvk::ERR_UNSUPPORTED;
+        return gvk::Result::Unsupported;
     }
 
     // Properties.
@@ -1524,10 +1554,11 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     g_vk.vkGetPhysicalDeviceProperties2(physical, &props2);
     props = props2.properties;
     limits = props.limits;
+    dynamicShares = ShareDynamic(limits.maxDescriptorSetUniformBuffersDynamic, kMaxCBs);
     if (props.apiVersion < VK_API_VERSION_1_3)
     {
         Log("! %s offers Vulkan %s, 1.3 is required (update the driver)", props.deviceName, VersionText(props.apiVersion).c_str());
-        return gvk::ERR_UNSUPPORTED;
+        return gvk::Result::Unsupported;
     }
 
     // Features: query what exists, then enable the subset the layer uses.
@@ -1631,7 +1662,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
             have.shaderStorageImageReadWithoutFormat && have.shaderStorageImageWriteWithoutFormat ? "" : "storageImageWithoutFormat ",
             f12.bufferDeviceAddress ? "" : "bufferDeviceAddress ", have.shaderInt64 ? "" : "shaderInt64");
         Log("! %s lacks features the Vulkan renderer needs: %s", props.deviceName, missing);
-        return gvk::ERR_UNSUPPORTED;
+        return gvk::Result::Unsupported;
     }
 
     // Enabled set. Core features: the Direct3D 11 feature level 11_1 equivalents.
@@ -1904,7 +1935,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     fFault.deviceFaultVendorBinary = VK_FALSE;
     if (deviceFault)
         dext.push_back(VK_EXT_DEVICE_FAULT_EXTENSION_NAME);
-    bufferMarkers = ext.Has(VK_AMD_BUFFER_MARKER_EXTENSION_NAME);
+    bufferMarkers = ext.Has(VK_AMD_BUFFER_MARKER_EXTENSION_NAME) && !(disabledFeatures & NativeFeatureMarks);
     if (bufferMarkers)
         dext.push_back(VK_AMD_BUFFER_MARKER_EXTENSION_NAME);
     if (hasStencilExport)
@@ -1959,7 +1990,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     if (graphicsFamily == ~0u)
     {
         Log("! the device has no graphics queue");
-        return gvk::ERR_UNSUPPORTED;
+        return gvk::Result::Unsupported;
     }
     if (disabledFeatures & NativeFeatureAsyncCompute)
         computeFamily = ~0u;
@@ -2064,7 +2095,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     if (result != VK_SUCCESS)
     {
         Log("! vkCreateDevice failed: %s", ResultText(result));
-        return gvk::ERR_UNSUPPORTED;
+        return gvk::Result::Unsupported;
     }
     g_vk.LoadDevice(vk);
     g_vk.vkGetDeviceQueue(vk, graphicsFamily, 0, &graphicsQueue);
@@ -2155,25 +2186,25 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
 
     // ---- infrastructure ----
     if (!timeline.Init(vk))
-        return E_FAIL;
+        return gvk::Result::Failed;
     releaser.Init(this, &timeline);
     if (!memory.Init(this))
-        return E_FAIL;
+        return gvk::Result::Failed;
     frameMemory.Init(this);
     {
         const bool transfer = transferQueue != VK_NULL_HANDLE;
         if (!init.Init(this, transfer ? transferFamily : graphicsFamily, transfer ? transferQueue : graphicsQueue,
                 transfer ? &transferQueueLock : &graphicsQueueLock, transfer))
-            return E_FAIL;
+            return gvk::Result::Failed;
         // Clears and depth uploads cannot run on a transfer queue: their own uploader on the graphics queue.
         if (transfer && !initGraphics.Init(this, graphicsFamily, graphicsQueue, &graphicsQueueLock, false))
-            return E_FAIL;
+            return gvk::Result::Failed;
     }
     creationHeap = new (std::nothrow) DynamicHeap(this);
     if (!creationHeap)
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     if (!layouts.Init(this))
-        return E_FAIL;
+        return gvk::Result::Failed;
     // The bindless set (a device without it traces nothing and draws no voxel terrain).
     if (bindlessIndexing)
     {
@@ -2195,19 +2226,19 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         pool.poolSizeCount = 1;
         pool.pPoolSizes = &size;
         if (g_vk.vkCreateDescriptorPool(vk, &pool, nullptr, &emptyPool) != VK_SUCCESS)
-            return E_FAIL;
+            return gvk::Result::Failed;
         const VkDescriptorSetLayout empty = layouts.Empty()->layout;
         VkDescriptorSetAllocateInfo alloc{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
         alloc.descriptorPool = emptyPool;
         alloc.descriptorSetCount = 1;
         alloc.pSetLayouts = &empty;
         if (g_vk.vkAllocateDescriptorSets(vk, &alloc, &emptySet) != VK_SUCCESS)
-            return E_FAIL;
+            return gvk::Result::Failed;
     }
     if (!nulls.Init(this))
     {
         Log("! null resources could not be created");
-        return E_FAIL;
+        return gvk::Result::Failed;
     }
     pipelines.Init(this, info.pipelineCachePath);
     queryPools.Init(this);
@@ -2226,7 +2257,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     }
     catch (...)
     {
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     }
     if (info.recordingThread)
     {
@@ -2258,7 +2289,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         if (!record || !PublishReady(this, front))
         {
             Log("! too many Vulkan devices at once");
-            return E_FAIL;
+            return gvk::Result::Failed;
         }
         record->ready = true;
     }
@@ -2278,7 +2309,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         caps.antiLag ? "yes" : "no", codeInStages ? "yes" : "no",
         Format(gvk::FORMAT_D24_UNORM_S8_UINT).format == VK_FORMAT_D24_UNORM_S8_UINT ? "native" : "as D32S8",
         deviceFault ? "yes" : "no", trail.On() ? "yes" : "no");
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
 void Device::Shutdown()
@@ -2501,7 +2532,7 @@ void Device::WaitIdle()
 // Public API (vk_api.h)
 // ============================================================================================
 
-HRESULT CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Context** immediate,
+gvk::Result CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Context** immediate,
     gvk::FeatureLevel* featureLevel)
 {
     if (device)
@@ -2509,7 +2540,7 @@ HRESULT CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Co
     if (immediate)
         *immediate = nullptr;
     if (!device)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     if (info.log)
         SetLogSink(info.log);
     SetHoldUps(info.holdUps);
@@ -2521,13 +2552,13 @@ HRESULT CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Co
     }
     catch (...)
     {
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     }
-    const HRESULT hr = created->Init(info);
-    if (FAILED(hr))
+    const gvk::Result made = created->Init(info);
+    if (gvk::Failed(made))
     {
         created->Release();
-        return hr;
+        return made;
     }
     if (featureLevel)
         *featureLevel = created->GetFeatureLevel();
@@ -2538,7 +2569,7 @@ HRESULT CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Co
         g_renderer = created;
     }
     *device = created;
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
 bool ProbeAdapter(const LUID& adapterLuid, char* reason, size_t reasonSize)

@@ -293,30 +293,14 @@ void door::on_change_state(door_state const state)
 LPCSTR door::get_name() const { return m_object.cName().c_str(); }
 shared_str door::get_initiators_ids() const
 {
-    u32 buffer_size = 1;
-    actors_type::const_iterator i = m_initiators.begin();
-    actors_type::const_iterator const e = m_initiators.end();
-    for (; i != e; ++i)
-        buffer_size += xr_strlen((*i)->get_name()) + 2;
-
-    pstr const result = (pstr)xr_alloca(buffer_size);
-    *result = 0;
-    pstr j = result;
-    u32 left_size = buffer_size;
-    for (i = m_initiators.begin(); i != e; ++i)
+    xr_string result;
+    for (actor const* const initiator : m_initiators)
     {
-        u32 const length = xr_strlen((*i)->get_name());
-        memcpy(j, (*i)->get_name(), length);
-        j += length;
-        *j++ = ',';
-        *j++ = ' ';
-        left_size = buffer_size - (j - result);
+        if (!result.empty())
+            result += ", ";
+        result += initiator->get_name();
     }
-
-    if (buffer_size > 1)
-        result[buffer_size - 2] = 0;
-
-    return result;
+    return result.c_str();
 }
 
 bool door::check_initiator(actor const* const initiator) const

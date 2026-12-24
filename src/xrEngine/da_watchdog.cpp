@@ -5,6 +5,7 @@
 #include "da_watchdog.h"
 
 #include "xrCore/Debug/CrashReport.h"
+#include "xrCore/Debug/StackTrace.h"
 #include "xrCore/Platform/System.h"
 #include "xrCore/Platform/Thread.h"
 
@@ -53,7 +54,15 @@ void run()
             continue;
         reported = true;
         lock.unlock();
-        CrashReporter::WriteHang(g_main_thread, now - last);
+        if (!CrashReporter::WriteHang(g_main_thread, now - last))
+        {
+            Msg("! [watchdog] no frame for %llu s: the game has stopped. No diagnostic report: nobody runs who could write one",
+                (now - last) / 1000);
+            // (To read a stack may wait for a lock that the thread holds: what is known is in the file before.)
+            FlushLog();
+            if (!LogStackTrace(g_main_thread, "[watchdog] main thread"))
+                Msg("! [watchdog] what the main thread is at cannot be read");
+        }
         FlushLog();
         lock.lock();
     }

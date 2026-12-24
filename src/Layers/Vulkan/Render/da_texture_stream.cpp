@@ -11,6 +11,7 @@
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Deferred/da_texload.h"
 #include "da_temporal.h"
+#include "CameraApproach.h"
 #include "xrAssets/Lane.h"
 #include "xrCore/Hitches.h"
 #include "xrEngine/da_media.h"
@@ -83,6 +84,8 @@ struct DaTextureRequest
     gvk::ShaderResourceView* baseView{};
     DaTextureTail tail;
     u32 mem = 0;
+    // When it was asked for in play, by the device's continual time; behind the loading screen zero.
+    u32 asked = 0;
     Assets::Ticket ticket;
 };
 
@@ -101,6 +104,12 @@ struct Stream
     u32 lastScan = 0;
     // A unit of an object's radius over its distance, in pixels of its diameter on the screen.
     float pxPerUnit = 0.f;
+    // Where the camera will be when a level asked for now has come.
+    CameraApproach approach{0.02f, 2.f, 0.1f};
+    // The scan found the video memory short.
+    bool short_of_memory = false;
+    // The levels of this frame are asked for by the way ahead.
+    bool ahead = false;
 } g;
 
 void release(gvk::Resource*& surface, gvk::ShaderResourceView*& view)
@@ -129,7 +138,7 @@ void load_chain(DaTextureRequest& job, UINT streamed = 1)
     gvk::StreamedAllocations(0);
     if (!job.surface)
         return;
-    if (FAILED(HW.pDevice->CreateShaderResourceView(job.surface, nullptr, &job.view)))
+    if (gvk::Failed(HW.pDevice->CreateShaderResourceView(job.surface, nullptr, &job.view)))
     {
         _RELEASE(job.surface);
         return;
@@ -159,7 +168,7 @@ void load_file(DaTextureRequest& job, UINT streamed = 1)
         job.base = RImplementation.texture_load(job.name.c_str(), job.mem, &job.tail);
         if (!job.base)
             return;
-        if (FAILED(HW.pDevice->CreateShaderResourceView(job.base, nullptr, &job.baseView)))
+        if (gvk::Failed(HW.pDevice->CreateShaderResourceView(job.base, nullptr, &job.baseView)))
         {
             _RELEASE(job.base);
             return;
@@ -254,8 +263,16 @@ Assets::Ticket part(CTexture* t)
     return job->ticket;
 }
 
-// The lock is held; what is answered is to be dropped outside of it.
-Assets::Ticket place_request(CTexture* t, Ask ask, u32 level, Assets::Priority priority, float need, bool batch = false)
+// What is left to do outside of the lock.
+struct Placed
+{
+    Assets::Ticket stale; // to be dropped
+    Assets::Ticket made; // whose file is to be read ahead,
+    u32 top{}; // from this mip on
+};
+
+// The lock is held.
+Placed place_request(CTexture* t, Ask ask, u32 level, Assets::Priority priority, float need, bool batch = false)
 {
     // The level a pass needs comes with the file on its way and takes the place of a step down; a batch waits for a file
     // on its way. Another season's file takes the place of all.
@@ -268,7 +285,8 @@ Assets::Ticket place_request(CTexture* t, Ask ask, u32 level, Assets::Priority p
             Assets::lane().raise(under_way->ticket, order);
         return {};
     }
-    const Assets::Ticket stale = part(t);
+    Placed placed;
+    placed.stale = part(t);
     auto job = std::make_unique<DaTextureRequest>();
     DaTextureRequest* const made = job.get();
     made->texture = t;
@@ -277,41 +295,50 @@ Assets::Ticket place_request(CTexture* t, Ask ask, u32 level, Assets::Priority p
     made->level = level;
     made->batch = batch;
     made->first = ask == Ask::File && !t->flags.bLoaded;
+    made->asked = Device.dwPrecacheFrame ? 0 : Device.dwTimeContinual;
     t->m_request = made;
     // (A loader that takes it at once waits for the lock.)
     made->ticket = Assets::lane().add(std::make_unique<TextureWork>(std::move(job)), order);
 
-    u32 top = level;
+    placed.made = made->ticket;
+    placed.top = level;
     if (ask == Ask::Level)
-        top = t->m_askedTop.load(std::memory_order_relaxed);
+        placed.top = t->m_askedTop.load(std::memory_order_relaxed);
     else if (ask == Ask::File && da_texture_streams(t->cName.c_str()))
-        top = std::max({da_texture_tail_top, t->m_askedTop.load(std::memory_order_relaxed),
+        placed.top = std::max({da_texture_tail_top, t->m_askedTop.load(std::memory_order_relaxed),
             t->m_residentTop.load(std::memory_order_relaxed)});
-    texture_read_ahead(t->cName, top);
-    return stale;
+    return placed;
+}
+
+// The lock is not held.
+void follow(const CTexture& t, const Placed& placed)
+{
+    Assets::lane().drop(placed.stale);
+    if (placed.made)
+        texture_read_ahead(placed.made, t.cName, placed.top);
 }
 
 void request(CTexture* t, Ask ask, u32 level, Assets::Priority priority, float need = 0.f, bool batch = false)
 {
-    Assets::Ticket stale;
+    Placed placed;
     {
         const std::lock_guard guard(g.lock);
-        stale = place_request(t, ask, level, priority, need, batch);
+        placed = place_request(t, ask, level, priority, need, batch);
     }
-    Assets::lane().drop(stale);
+    follow(*t, placed);
 }
 
 // The first file of a texture nobody asked for: by one of the threads that miss it.
 void request_missing(CTexture* t)
 {
-    Assets::Ticket stale;
+    Placed placed;
     {
         const std::lock_guard guard(g.lock);
         if (t->flags.bLoaded || t->m_filePending.exchange(true, std::memory_order_relaxed))
             return;
-        stale = place_request(t, Ask::File, 0, Assets::Priority::Visible, 0.f);
+        placed = place_request(t, Ask::File, 0, Assets::Priority::Visible, 0.f);
     }
-    Assets::lane().drop(stale);
+    follow(*t, placed);
 }
 
 struct Retired
@@ -450,6 +477,8 @@ bool swap_done(Retired& retired)
             {
                 take = job->top > resident;
                 t->m_askedTop.store(0, std::memory_order_relaxed);
+                if (job->asked && !Device.dwPrecacheFrame)
+                    g.approach.came(job->asked, Device.dwTimeContinual);
             }
         }
         if (take)
@@ -540,22 +569,28 @@ u32 top_for(float radius, float dist_sq)
     const float px = da_screen_pixels(radius, dist_sq) * kTexelsPerPixel;
     return px >= 65536.f ? 65536u : std::max(da_texture_tail_top, u32(1) << u32(std::ceil(std::log2(std::max(px, 1.f)))));
 }
+
+// The least square of the distance until what is asked for now has come.
+float dist_sq_ahead(const Fvector& place, float dist_sq)
+{
+    return g.ahead ? std::min(dist_sq, g.approach.nearest_square(place)) : dist_sq;
+}
 } // namespace
 
 float da_screen_pixels(float radius, float dist_sq) { return radius * g.pxPerUnit / _sqrt(std::max(dist_sq, EPS_S)); }
 
-void da_texture_stream_want(const ShaderElement& sh, float radius, float dist_sq)
+void da_texture_stream_want(const ShaderElement& sh, float radius, const Fvector& place, float dist_sq)
 {
     if (!g.pxPerUnit)
         return;
-    const u32 top = top_for(radius, dist_sq);
+    const u32 top = top_for(radius, dist_sq_ahead(place, dist_sq));
     each_texture(sh, [top](const CTexture& texture) {
         if (texture.m_stream.load(std::memory_order_relaxed))
             texture.stream_want(top);
     });
 }
 
-bool da_texture_stream_there(const Shader& shader, float radius, float dist_sq, bool seen)
+bool da_texture_stream_there(const Shader& shader, float radius, const Fvector& place, float dist_sq, bool seen)
 {
     const u32 unloaded = g.unloaded.load(std::memory_order_relaxed);
     std::atomic_ref whole_at(shader.whole_at);
@@ -570,7 +605,7 @@ bool da_texture_stream_there(const Shader& shader, float radius, float dist_sq, 
         if (!texture.m_filePending.load(std::memory_order_relaxed))
             request_missing(&texture);
         if (seen)
-            texture.stream_ask(top_for(radius, dist_sq), Assets::Priority::Missing);
+            texture.stream_ask(top_for(radius, dist_sq_ahead(place, dist_sq)), Assets::Priority::Missing);
     });
     if (there)
         whole_at.store(unloaded, std::memory_order_relaxed);
@@ -672,9 +707,9 @@ void scan(Retired& retired)
 {
     xr_vector<Idle> idle;
     // What gives memory back: when it is short, before every larger level.
-    const bool short_of_memory = collect_idle(idle);
-    const Assets::Priority priority = short_of_memory ? Assets::Priority::Visible : Assets::Priority::Announced;
-    const float need = short_of_memory ? std::numeric_limits<float>::max() : 0.f;
+    g.short_of_memory = collect_idle(idle);
+    const Assets::Priority priority = g.short_of_memory ? Assets::Priority::Visible : Assets::Priority::Announced;
+    const float need = g.short_of_memory ? std::numeric_limits<float>::max() : 0.f;
     xr_vector<std::pair<CTexture*, u32>> down;
     {
         const std::lock_guard guard(g.lock);
@@ -742,6 +777,8 @@ void da_texture_stream_frame()
         g.lastScan = frame;
         scan(retired);
     }
+    g.approach.look(Device.vCameraPosition, Device.dwTimeContinual);
+    g.ahead = g.approach.moves() && !g.short_of_memory;
     let_go(retired, first);
 }
 

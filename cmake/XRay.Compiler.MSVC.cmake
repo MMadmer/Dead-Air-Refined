@@ -18,6 +18,11 @@ add_compile_options(
     /wd4201 # nonstandard extension used : nameless struct/union
 )
 
+# The time in the head of a Release program is a hash of what it holds, not the hour of its build, and the path of its symbols
+# is their name.
+add_compile_options("$<$<AND:$<CONFIG:Release>,$<COMPILE_LANGUAGE:C,CXX>>:/Brepro>")
+add_link_options("$<$<CONFIG:Release>:/Brepro;/PDBALTPATH:%_PDB%>")
+
 set(CMAKE_EXE_LINKER_FLAGS_DEV "/INCREMENTAL")
 set(CMAKE_SHARED_LINKER_FLAGS_DEV "/INCREMENTAL")
 set(CMAKE_EXE_LINKER_FLAGS_RELEASE "/INCREMENTAL:NO")

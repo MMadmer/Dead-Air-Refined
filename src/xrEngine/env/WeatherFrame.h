@@ -81,6 +81,7 @@ struct WeatherFrame
 // The discharge of EnvironmentFrame::lightning (Lightning.h): a light of its own beside the sun.
 struct LightningFrame
 {
+    bool storm{}; // discharges come and go now
     bool active{};
     bool hidden{}; // it stays in the cloud: its light comes from the whole sky about it
     u32 number{}; // one more with every discharge

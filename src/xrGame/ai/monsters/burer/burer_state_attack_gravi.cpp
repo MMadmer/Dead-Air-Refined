@@ -1,7 +1,12 @@
 #include "StdAfx.h"
 #include "ai/monsters/burer/burer_state_attack_gravi.h"
 #include "ai/monsters/state_monster.h"
-#include "ai/monsters/burer/burer.h"
+#include "ai/monsters/parts/gravi_wave.h"
+
+CStateBurerAttackGravi::CStateBurerAttackGravi(CBaseMonster* monster)
+    : inherited(monster), m_wave(monster->part<GraviWave>())
+{
+}
 
 void CStateBurerAttackGravi::initialize()
 {
@@ -9,16 +14,16 @@ void CStateBurerAttackGravi::initialize()
     m_action = ACTION_GRAVI_STARTED;
     m_time_gravi_started = 0;
     m_anim_end_tick = 0;
-    m_next_gravi_allowed_tick = xr_current_time() + object->m_gravi.cooldown;
-    object->set_force_gravi_attack(false);
+    m_next_gravi_allowed_tick = xr_current_time() + m_wave->numbers().rest;
+    m_wave->order(false);
     object->set_script_capture(false);
 }
 
 void CStateBurerAttackGravi::execute()
 {
-    object->face_enemy();
+    face_enemy();
 
-    const bool triple = object->m_use_three_gravi_anims;
+    const bool triple = m_wave->in_three();
 
     switch (m_action)
     {
@@ -31,7 +36,7 @@ void CStateBurerAttackGravi::execute()
             float const time = object->anim().get_animation_length(eAnimGraviFire, 0);
             m_anim_end_tick = xr_current_time() + TTime(time * 1000);
             m_time_gravi_started = Device.dwTimeGlobal;
-            object->StartGraviPrepare();
+            m_wave->prepare();
         }
         if (triple && xr_current_time() <= m_anim_end_tick)
             break;
@@ -46,9 +51,10 @@ void CStateBurerAttackGravi::execute()
 
         const float dist = object->Position().distance_to(object->EnemyMan.known_position());
 
-        float time_to_hold = (abs(dist - object->m_gravi.min_dist) / object->m_gravi.min_dist);
+        const GraviWave::Numbers& numbers = m_wave->numbers();
+        float time_to_hold = (abs(dist - numbers.nearest) / numbers.nearest);
         clamp(time_to_hold, 0.f, 1.f);
-        time_to_hold *= float(object->m_gravi.time_to_hold);
+        time_to_hold *= float(numbers.hold);
 
         if (m_time_gravi_started + u32(time_to_hold) >= Device.dwTimeGlobal)
             break;
@@ -69,16 +75,7 @@ void CStateBurerAttackGravi::execute()
         const u32 anim_idx = triple ? 2 : 0;
         object->anim().set_override_animation(eAnimGraviFire, anim_idx);
 
-        Fvector from_pos = object->Position();
-        from_pos.y += 0.5f;
-
-        Fvector target_pos = object->EnemyMan.known_position();
-        target_pos.y += 0.5f;
-
-        object->m_gravi_object.activate(object->EnemyMan.get_enemy(), from_pos, target_pos);
-
-        object->StopGraviPrepare();
-        object->sound().play(CBurer::eMonsterSoundGraviAttack);
+        m_wave->send();
 
         m_action = ACTION_WAIT_ANIM_END;
         break;
@@ -105,20 +102,22 @@ void CStateBurerAttackGravi::critical_finalize()
 {
     inherited::critical_finalize();
 
-    object->StopGraviPrepare();
+    m_wave->stop_preparing();
     object->set_script_capture(false);
 }
 
 bool CStateBurerAttackGravi::check_start_conditions()
 {
-    if (object->get_force_gravi_attack())
+    if (!m_wave)
+        return false;
+    if (m_wave->ordered())
         return true;
     float dist = object->Position().distance_to(object->EnemyMan.known_position());
     if (xr_current_time() < m_next_gravi_allowed_tick)
         return false;
-    if (dist < object->m_gravi.min_dist)
+    if (dist < m_wave->numbers().nearest)
         return false;
-    if (dist > object->m_gravi.max_dist)
+    if (dist > m_wave->numbers().farthest)
         return false;
     if (!object->EnemyMan.see_enemy_now())
         return false;

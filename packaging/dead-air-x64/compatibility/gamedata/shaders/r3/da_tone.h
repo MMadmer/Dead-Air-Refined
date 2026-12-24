@@ -10,15 +10,16 @@
 #define DA_TONE_H
 
 #include "da_light_units.h"
+#include "shared\frame_constants.h"
 
 // The tone curve (bound in r2.cpp): x = the toned luminance that has turned white, y = the white point, z = the share of
 // the curve that runs on the luminance and keeps the hue, w = the power at which the brightest colours turn white.
-uniform float4 da_tonemap_params;
+static const float4 da_tonemap_params = da_frame.da_tonemap_params;
 
 // The grade of the toned colour (bound in r2.cpp): x = saturation, y = an extra saturation factor for green-dominant
 // colour, z = the pull of green toward olive (a share of the green channel handed to red), w = contrast around linear
 // middle grey. A zero constant leaves the colour as it is.
-uniform float4 da_grade_params;
+static const float4 da_grade_params = da_frame.da_grade_params;
 
 // The brightest light the scene's targets keep (CRenderTarget::kSceneFormat holds more): past it the display's shoulder
 // is flat whatever the display, and a stray highlight would outweigh every filter that crosses it.
@@ -114,6 +115,20 @@ float3 da_ungrade(float3 c)
 // The scene's light as the toned, graded picture before the film curve, and such a colour as the scene's light.
 float3 da_scene_to_display(float3 c) { return da_grade(da_tone(c)); }
 float3 da_scene_from_display(float3 c) { return min(da_untone(da_ungrade(max(c, 0.0f))), DA_SCENE_PEAK); }
+
+// The opaque scene ($user$ssr) as the exposure meter and the bloom weigh it. Its alpha is the share of the sky in a
+// pixel. The sky's cube is a picture, not a radiance: as light it would outweigh the ground it lights, so it counts by
+// the colour a display shows of it.
+float3 da_scene_measured(float4 opaque)
+{
+	const float sky = saturate(opaque.a);
+	[branch] if (sky > 0.001f)
+		opaque.rgb = lerp(opaque.rgb, da_scene_to_display(opaque.rgb), sky);
+	return opaque.rgb;
+}
+
+// The scene as the final pass reads it: an upscaler's reconstruction overshoots the range both ways.
+float3 da_display_scene(float3 c) { return clamp(c, 0.0f, DA_SCENE_PEAK); }
 
 // The space the filters of the linear scene work in (the temporal history, the edges' blend, the sharpening): a lone
 // bright texel weighs no more there than a dim one, and every channel stays under 1.

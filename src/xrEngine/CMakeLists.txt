@@ -230,6 +230,7 @@ target_sources_grouped(
     env/Sky.h
     env/SunLight.cpp
     env/SunLight.h
+    env/TopRaster.h
     env/Timeline.cpp
     env/Timeline.h
     env/Visor.h
@@ -384,8 +385,6 @@ target_sources_grouped(
     FILES
     IObjectPhysicsCollision.h
     IPHdebug.h
-    IPhysicsGeometry.h
-    IPhysicsShell.h
     phdebug.cpp
 )
 
@@ -443,6 +442,8 @@ target_sources_grouped(
     FILES
     tntQAVI.cpp
     tntQAVI.h
+    VideoTexels.cpp
+    VideoTexels.h
     xrTheora_Stream.cpp
     xrTheora_Stream.h
     xrTheora_Surface.cpp
@@ -533,19 +534,7 @@ target_link_libraries(xrEngine
     SDL3::SDL3
     vfw32
     windowscodecs
-    mfplat
-    mfreadwrite
-    mfuuid
-    delayimp
     setupapi
-)
-
-# Media Foundation is loaded on first use: a Windows N without its Media Feature Pack has none, and the engine
-# must start there all the same (da_media.cpp and da_loading_presenter.cpp check for it first).
-target_link_options(xrEngine
-    INTERFACE
-    /DELAYLOAD:mfplat.dll
-    /DELAYLOAD:mfreadwrite.dll
 )
 
 target_precompile_headers(xrEngine

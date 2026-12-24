@@ -126,9 +126,9 @@ bool make_texture(Pyramid& p, u32 w, u32 h, u32 most, gvk::Format format)
     desc.SampleDesc.Count = 1;
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = gvk::BIND_SHADER_RESOURCE | gvk::BIND_UNORDERED_ACCESS;
-    if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &p.tex)) ||
-        FAILED(HW.pDevice->CreateShaderResourceView(p.tex, nullptr, &p.srv)) ||
-        FAILED(HW.pDevice->CreateUnorderedAccessView(p.tex, nullptr, &p.uav)))
+    if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, nullptr, &p.tex)) ||
+        gvk::Failed(HW.pDevice->CreateShaderResourceView(p.tex, nullptr, &p.srv)) ||
+        gvk::Failed(HW.pDevice->CreateUnorderedAccessView(p.tex, nullptr, &p.uav)))
     {
         release_texture(p);
         return false;
@@ -150,8 +150,8 @@ bool make_shared()
     gvk::SubresourceData data{};
     data.pSysMem = &zero;
     data.SysMemPitch = sizeof(zero);
-    if (FAILED(HW.pDevice->CreateTexture2D(&desc, &data, &g.count_tex)) ||
-        FAILED(HW.pDevice->CreateUnorderedAccessView(g.count_tex, nullptr, &g.count_uav)))
+    if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, &data, &g.count_tex)) ||
+        gvk::Failed(HW.pDevice->CreateUnorderedAccessView(g.count_tex, nullptr, &g.count_uav)))
     {
         _RELEASE(g.count_tex);
         return false;
@@ -180,15 +180,11 @@ bool build(CBackend& cmd, Pyramid& p, pcstr cs)
         xr_sprintf(name, "r2" DELIMITER "%s", cs);
         p.shader.create(&blender, name);
     }
-    SPass& pass = *p.shader->E[0]->passes[0];
     const u32 gx = (u32(p.lv[0].z) + 63) / 64, gy = (u32(p.lv[0].w) + 63) / 64;
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     const UINT initial[2] = {~0u, ~0u};
     gvk::UnorderedAccessView* none[2]{};
-    cmd.set_States(pass.state);
-    cmd.set_CS(pass.cs);
-    cmd.set_Constants(pass.constants);
-    cmd.set_Textures(pass.T);
+    cmd.set_Shader(p.shader);
     cmd.set_c("da_hzb_spd", float(p.levels), float(gx * gy), float(p.w), float(p.h));
     for (u32 k = 0; k < kLevels; ++k)
         cmd.set_ca("da_hzb_spd_lv", k, p.lv[k]);
@@ -256,8 +252,8 @@ void da_hzb_keep_previous(CBackend& cmd)
         gvk::Texture2DDesc desc;
         g.cull.tex->GetDesc(&desc);
         desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
-        if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &g.prev_tex)) ||
-            FAILED(HW.pDevice->CreateShaderResourceView(g.prev_tex, nullptr, &g.prev_srv)))
+        if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, nullptr, &g.prev_tex)) ||
+            gvk::Failed(HW.pDevice->CreateShaderResourceView(g.prev_tex, nullptr, &g.prev_srv)))
         {
             release_previous();
             return;

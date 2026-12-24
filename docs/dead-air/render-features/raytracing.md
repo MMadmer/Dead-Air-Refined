@@ -153,7 +153,7 @@ layer's texture-write generation changed (`gvk::TextureWriteGeneration`).
 - Grass is an AO receiver, not an occluder (not in the TLAS); crowns neither (they sway).
 
 ### 3.7 RT reflections (water and puddles)
-Order inside `phase_combine`: combine_1 -> scene grab (condition extended by `da_rt_wants_scene_grab()`) ->
+Order inside `phase_combine`: combine_1 -> scene grab ->
 **`da_rt_reflections_pass()`** -> `phase_da_puddle_refl` -> forward.
 1. **Requests** into `rt_rt_refl_req` RGBA16F (cleared to 0): xy = octahedral world reflection direction, z = view
    depth of the reflecting surface, w = kind (1 puddle, 2 water).
@@ -257,7 +257,11 @@ The characters, the player and every moving object are in every effect, the sun'
   at full, `GT_TILE`) are loaded once into group memory with their surfaces and tonemapped colours; the surfaces come
   from the guide (3.16). It also writes the world cache (3.15).
 - **Filter** (`rt/rt_gi_filter.hlsl`): `gi_filter` a-trous passes of a 3x3 tent (steps 1, 3, 6), weighted by the depth
-  plane, the normal and the luminance.
+  plane, the normal and the luminance. Whether the sequence of 3.17 leaves one of them nothing to do is not measured, so
+  the tiers keep their counts. The measurement: a fixed camera and a pinned weather, the variance of the filtered light
+  after 12, 24 and 48 frames with the tier's passes and with one fewer, and the slots `rt_gi_filter1` to `3` for what a
+  pass costs; a pass goes from a tier whose variance grows by less than a tenth. The occlusion has no such pass: one
+  guided filter follows its accumulation (3.6).
 - The fog and the haze come after, in the combine, as for every surface.
 
 ### 3.12 Ray traced lamp shadows
@@ -440,7 +444,7 @@ to it that stops short of the fixture as the surfaces' does (`da_rt_lamp_fixture
 | `r__rtao` | integer 0/1 | default 0 | applied at `vid_restart` |
 | `r__rt_gi` | integer 0/1 | default 0 | applied at `vid_restart`, global illumination (3.11) |
 | `r__rt_quality` | token | `st_rt_low` 0, `st_rt_medium` 1, `st_rt_high` 2, `st_rt_ultra` 3; default medium | applied at `vid_restart` |
-| `r__rt_debug` | runtime integer 0..9 | 0 off, 1 sun mask, 2 AO, 3 reflections, 4 primary-ray albedo vs G-buffer, 5 glossy reflections, 6-9 (3.15) | QA diagnostic, not saved |
+| `r__rt_debug` | runtime integer 0..9 | 0 off, 1 sun mask, 2 AO, 3 reflections, 4 primary-ray albedo vs G-buffer, 5 glossy reflections, 6-9 (3.15) | QA diagnostic, not saved; every view but 3 is taken before the scene is combined, all are drawn over it before the forward passes |
 | `r__caps` | + `rt=` (RT usable this session), `rt_tier=` (11 with ray queries, else 0) | | |
 
 `-vk_no_rt` on the command line makes the device without ray queries (troubleshooting). Effects switch on and off through
@@ -465,6 +469,10 @@ unavailable, saved values are switched off at start with one log line.
 | GI: raw, z, history x2, aux x2, temp, result; world cache | RGBA16F / R32F (half), RGBA16F / RG16F (full); 16 MB buffer | renderer |
 | `$user$rt_lamps` | R32G32_UINT, render size | renderer |
 | filters' guide | one texel a render pixel (3.16) | renderer |
+
+What a frame makes for itself - all of the render targets above but the histories, the GI's aux pair and the glossy
+reflections' scene copy - lies in the memory such targets share (`VULKAN_RENDERER.md` 13): a pass that comes to read one is
+a line in the table of `Render/FrameTargets.cpp`.
 
 Bindings: inputs t0-t15, the scene at t16 (an SRV over the top level's storage), outputs u0-u7, constants b0 (one
 256-byte-aligned buffer written per dispatch), samplers s0 linear wrap (anisotropic 4), s1 point clamp, s2 linear

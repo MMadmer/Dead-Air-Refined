@@ -25,6 +25,8 @@ public:
 
     // Once the shapes of the library are registered.
     static void register_type();
+    // The number the static collision gives the triangle.
+    static u32 triangle_of(const JPH::SubShapeID& id);
 
     const CDB::MODEL& level() const { return m_level; }
 

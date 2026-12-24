@@ -1,0 +1,21 @@
+{
+"rule": "What a line of overlay.things may hold: `name` is a name of the game's own, said without its extension, `file` a file under a folder of the game with its extension. A longer name than 127 signs is never written.",
+"cases": [
+{"text": "ambient\\wind_1", "name": true, "file": true},
+{"text": "ambient/wind-1", "name": true, "file": true},
+{"text": "$user$glow", "name": true, "file": false},
+{"text": "two words", "name": true, "file": false},
+{"text": "models\\hut.ogf", "name": false, "file": true},
+{"text": "\\models\\hut", "name": true, "file": false},
+{"text": "/models/hut", "name": true, "file": false},
+{"text": "..\\hut.ogf", "name": false, "file": false},
+{"text": "models\\..\\hut.ogf", "name": false, "file": false},
+{"text": "a..b", "name": false, "file": false},
+{"text": "", "name": false, "file": false},
+{"text": "c:\\hut", "name": false, "file": false},
+{"text": "hut;1", "name": false, "file": false},
+{"text": "hut\n1", "name": false, "file": false},
+{"text": "hut=1", "name": false, "file": false},
+{"text": "изба", "name": false, "file": false}
+]
+}

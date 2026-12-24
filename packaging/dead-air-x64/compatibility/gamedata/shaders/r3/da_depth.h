@@ -9,10 +9,12 @@
 #ifndef DA_DEPTH_H
 #define DA_DEPTH_H
 
+#include "shared\frame_constants.h"
+
 // The depth buffer as the G-buffer left it (CRenderTarget::copy_depth). The engine binds it to every pass that reads it.
 Texture2D s_depth_copy;
 // 1 / view depth = (1 - depth) * x + y, for the scene's own projection.
-uniform float4 da_depth_project;
+static const float4 da_depth_project = da_frame.da_depth_project;
 
 // Metres from which the hardware depth takes over; from twice as far it is the depth alone.
 #define DA_DEPTH_NEAR	16.0f

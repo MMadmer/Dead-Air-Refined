@@ -3,98 +3,31 @@
 #include "ui/ArtefactDetectorUI.h"
 #include "Include/xrRender/Kinematics.h"
 #include "player_hud.h"
-#include "game_object_space.h"
 
-CAdvancedDetector::CAdvancedDetector() { m_artefacts.m_af_rank = 2; }
-CAdvancedDetector::~CAdvancedDetector() {}
 void CAdvancedDetector::CreateUI()
 {
-    R_ASSERT(!m_ui);
-    m_ui = xr_new<CUIArtefactDetectorAdv>();
+    m_ui.reset(xr_new<CUIArtefactDetectorAdv>());
     ui().construct(this);
 }
 
-CUIArtefactDetectorAdv& CAdvancedDetector::ui() { return *((CUIArtefactDetectorAdv*)m_ui); }
+CUIArtefactDetectorAdv& CAdvancedDetector::ui() { return static_cast<CUIArtefactDetectorAdv&>(*m_ui); }
+
 void CAdvancedDetector::UpdateAf()
 {
-    ui().SetValue(0.0f, Fvector().set(0, 0, 0));
-    if (m_artefacts.m_ItemInfos.size() == 0)
-        return;
-
-    CAfList::ItemsMapIt it_b = m_artefacts.m_ItemInfos.begin();
-    CAfList::ItemsMapIt it_e = m_artefacts.m_ItemInfos.end();
-    CAfList::ItemsMapIt it = it_b;
-    float min_dist = flt_max;
-
-    Fvector detector_pos = Position();
-    for (; it_b != it_e; ++it_b) // only nearest
-    {
-        CArtefact* pAf = it_b->first;
-        if (pAf->H_Parent())
-            continue;
-
-        float d = detector_pos.distance_to(pAf->Position());
-        if (d < min_dist)
-        {
-            min_dist = d;
-            it = it_b;
-        }
-
-        if (pAf->CanBeInvisible())
-        {
-            if (d < m_fAfVisRadius)
-                pAf->SwitchVisibility(true);
-        }
-    }
-
-    ITEM_INFO& af_info = it->second;
-    ITEM_TYPE* item_type = af_info.curr_ref;
-    CArtefact* pCurrentAf = it->first;
-
-    float dist = min_dist;
-    float fRelPow = (dist / m_fAfDetectRadius);
-    clamp(fRelPow, 0.f, 1.f);
-
-    // direction
-    Fvector dir_to_artefact;
-    dir_to_artefact.sub(pCurrentAf->Position(), Device.vCameraPosition);
-    dir_to_artefact.normalize();
-    float _ang_af = dir_to_artefact.getH();
-    float _ang_cam = Device.vCameraDirection.getH();
-
-    float _diff = angle_difference_signed(_ang_af, _ang_cam);
-
-    // sounds
-    af_info.cur_period = item_type->freq.x + (item_type->freq.y - item_type->freq.x) * (fRelPow * fRelPow);
-
-    float min_snd_freq = 0.9f;
-    float max_snd_freq = 1.4f;
-
-    float snd_freq = min_snd_freq + (max_snd_freq - min_snd_freq) * (1.0f - fRelPow);
-
-    if (af_info.snd_time > af_info.cur_period)
-    {
-        af_info.snd_time = 0;
-        HUD_SOUND_ITEM::PlaySound(item_type->detect_snds, Fvector().set(0, 0, 0), this, true, false);
-        if (item_type->detect_snds.m_activeSnd)
-            item_type->detect_snds.m_activeSnd->snd.set_frequency(snd_freq);
-    }
-    else
-        af_info.snd_time += Device.fTimeDelta;
-
-    ui().SetValue(_diff, dir_to_artefact);
+    Fvector direction{};
+    if (const CArtefact* const nearest = ListenForArtefacts().artefact)
+        direction.sub(nearest->Position(), Device.vCameraPosition).normalize_safe();
+    ui().PointAt(direction);
 }
 
 void CUIArtefactDetectorAdv::construct(CAdvancedDetector* p)
 {
     m_parent = p;
     m_target_dir.set(0, 0, 0);
-    m_curr_ang_speed = 0.0f;
     m_cur_y_rot = 0.0f;
     m_bid = u16(-1);
 }
 
-void CUIArtefactDetectorAdv::SetValue(const float val1, const Fvector& val2) { m_target_dir = val2; }
 void CUIArtefactDetectorAdv::update()
 {
     if (!m_parent->HudItemData() || m_bid == u16(-1))

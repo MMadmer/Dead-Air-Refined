@@ -4,6 +4,12 @@
 
 #include "common.h"
 
+// The renderer names the side of the map (gvk_shader_options.inl). Here and not in a header of every shader: a shader is
+// compiled anew for each size when it can read this.
+#ifndef SMAP_size
+#define SMAP_size        4096
+#endif
+
 // The shadow maps are texture arrays (the sun's cascades are its slices); the view bound starts at the pass's own slice.
 Texture2DArray	s_smap : register(ps,t0);
 #define SMAP_TC(tc) float3(tc, 0)

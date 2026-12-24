@@ -11,9 +11,6 @@
 
 #include <SDL3/SDL.h>
 
-#include "Compression/compression_ppmd_stream.h"
-extern compression::ppmd::stream* trained_model;
-
 xrCore Core;
 
 static u32 init_counter = 0;
@@ -31,7 +28,7 @@ static u32 init_counter = 0;
 
 void SDLLogOutput(void* userdata, int category, SDL_LogPriority priority, const char* message);
 
-const pcstr xrCore::buildDate = __DATE__;
+const pcstr xrCore::buildDate = GIT_INFO_CURRENT_DATE;
 const pcstr xrCore::buildCommit = GIT_INFO_CURRENT_COMMIT;
 const pcstr xrCore::buildBranch = GIT_INFO_CURRENT_BRANCH;
 
@@ -198,12 +195,6 @@ void xrCore::_destroy()
         FS._destroy();
         xr_FS = nullptr;
 
-        if (trained_model)
-        {
-            void* buffer = trained_model->buffer();
-            xr_free(buffer);
-            xr_delete(trained_model);
-        }
         TaskScheduler = nullptr;
         xr_free(Params);
         Memory._destroy();

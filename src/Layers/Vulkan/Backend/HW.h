@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Layers/Vulkan/Backend/ResultCheck.h"
 #include "Layers/Vulkan/Core/gvk.h"
 #include "Layers/Vulkan/Core/gvk_system.h"
 
@@ -82,7 +83,8 @@ public:
     bool OutputIsHdr() const { return m_output != display_output::Kind::SDR; }
     display_output::Levels OutputLevels() const;
     const display_output::Display& WindowDisplay() const { return m_display; }
-    // The display went into its HDR mode or out of it, or shows its white at another brightness.
+    // The window is on another display, or its display is in another mode, in its HDR mode or out of it, or shows its
+    // white at another brightness.
     void OnDisplayChanged();
 
     // The taskbar's preview of a minimized window wants a picture now; TakeBackgroundPreview copies it, 8 bits a channel.
@@ -101,9 +103,10 @@ public:
 private:
     bool CreateSwapChain2(HWND hwnd);
     bool UpdateChainDesc();
+    void ReadDisplay();
     void ChooseOutput();
-    HRESULT ResizeChain(u32 width, u32 height);
-    HRESULT SettleOutput();
+    gvk::Result ResizeChain(u32 width, u32 height);
+    gvk::Result SettleOutput();
 
     bool ThisInstanceIsGlobal() const;
 
@@ -142,9 +145,6 @@ public:
     gvk::SwapChain* m_pSwapChain = nullptr;
     gvk::FeatureLevel FeatureLevel;
     bool Valid = true;
-    bool DoublePrecisionFloatShaderOps{};
-    bool SAD4ShaderInstructions{};
-    bool ExtendedDoublesShaderInstructions{};
 
     gvk::Context* d3d_contexts_pool[R__NUM_CONTEXTS]{};
 

@@ -79,28 +79,18 @@ private:
     R_constant_table* ctable;
     u32 ctable_id;
     R_constant* lmaterial_base_constant;
+    // The state of this context's view for the constants that follow it, and the frame's when it was numbered; 0: another
+    // view was set since.
+    u64 view_epoch{};
+    u64 view_frame{};
 
-    // Shaders/State
-    CRenderState* state;
-    gvk::PixelShader* ps;
-    gvk::VertexShader* vs;
-    gvk::GeometryShader* gs;
-    gvk::HullShader* hs;
-    gvk::DomainShader* ds;
-    gvk::ComputeShader* cs;
+    // The program of the draws; null: they have no vertex shader and draw nothing.
+    gvk::Program* program{};
+    gvk::ComputeShader* cs{};
 
-    // The vertex shader name is needed in RELEASE too: a failed input-layout creation
-    // makes an object invisible silently, and without the culprit's name the failure has
-    // to be hunted by elimination. Costs one pointer assignment per shader change.
+    // The vertex shader of the program: an object whose input layout could not be made is not drawn, and the name says
+    // which one it is.
     LPCSTR vs_name{ nullptr };
-
-#ifdef DEBUG
-    LPCSTR ps_name;
-    LPCSTR gs_name;
-    LPCSTR hs_name;
-    LPCSTR ds_name;
-    LPCSTR cs_name;
-#endif // DEBUG
 
     RenderViewport viewport_cache{};
     bool viewport_valid{};
@@ -136,11 +126,7 @@ public:
             u32 groups_y;
             u32 groups_z;
         } compute;
-        u32 vs;
-        u32 ps;
-        u32 gs;
-        u32 hs;
-        u32 ds;
+        u32 programs;
         u32 cs;
         u32 pp;
         u32 decl;
@@ -183,6 +169,7 @@ public:
     IC void set_xform_world(const Fmatrix& M);
     IC void set_xform_view(const Fmatrix& M);
     IC void set_xform_project(const Fmatrix& M);
+    void view_changed() { view_epoch = 0; }
     IC const Fmatrix& get_xform_world();
     IC const Fmatrix& get_xform_view();
     IC const Fmatrix& get_xform_project();
@@ -193,6 +180,8 @@ public:
     IC void set_pass_targets(const ref_rt& mrt0, const ref_rt& mrt1, const ref_rt& mrt2, const ref_rt& zb);
 
     IC void set_RT(gvk::RenderTargetView* RT, u32 ID = 0);
+    // Hears that the first target is another one, while anybody needs to (SceneOutput.cpp).
+    static inline void (*first_target_changed)(CBackend& cmd_list) = nullptr;
     IC void set_ZB(gvk::DepthStencilView* ZB);
     IC void get_ZB_dimensions(gvk::DepthStencilView* ZB, u32& width, u32& height);
     IC gvk::RenderTargetView* get_RT(u32 ID = 0);
@@ -220,6 +209,7 @@ public:
     // The slots past the array, and those of an invalid handle, read the context's default sampler.
     void set_Samplers(gvk::Stage stage, const CSamplerStateCache::HArray& handles);
 
+    // Everything the pass binds. A compute pass leaves the program and the states of the draws as they are.
     IC void set_Pass(SPass* P);
     void set_Pass(ref_pass& P) { set_Pass(&*P); }
 
@@ -229,43 +219,19 @@ public:
     ICF void set_Shader(Shader* S, u32 pass = 0);
     void set_Shader(ref_shader& S, u32 pass = 0) { set_Shader(&*S, pass); }
 
-    ICF void set_States(SState* _state);
-    ICF void set_States(ref_state& _state) { set_States(&*_state); }
-
     ICF void set_Format(SDeclaration* _decl);
 
 private:
-    ICF void set_PS(gvk::PixelShader* _ps, LPCSTR _n = nullptr);
-    // True once after Invalidate for this stage bit: the set binds even when the cache matches.
-    ICF bool stage_forced(u8 stage);
-
-    ICF void set_PS(ref_ps& _ps) { set_PS(_ps->sh, _ps->cName.c_str()); }
-
-    ICF void set_GS(ref_gs& _gs) { set_GS(_gs->sh, _gs->cName.c_str()); }
-
-    ICF void set_GS(gvk::GeometryShader* _gs, LPCSTR _n = nullptr);
-
-    ICF void set_HS(gvk::HullShader* _hs, LPCSTR _n = nullptr);
-    ICF void set_HS(ref_hs& _hs) { set_HS(_hs->sh, _hs->cName.c_str()); }
-
-    ICF void set_DS(gvk::DomainShader* _ds, LPCSTR _n = nullptr);
-    ICF void set_DS(ref_ds& _ds) { set_DS(_ds->sh, _ds->cName.c_str()); }
-
-    ICF void set_VS(ref_vs& _vs);
-
-    ICF void set_VS(SVS* _vs);
-
-    ICF void set_VS(gvk::VertexShader* _vs, LPCSTR _n = nullptr);
+    IC void set_Program(const SProgram& P);
+    ICF void set_CS(const SCS& shader);
 
 public:
-    ICF void set_CS(gvk::ComputeShader* _cs, LPCSTR _n = nullptr);
-    ICF void set_CS(ref_cs& _cs) { set_CS(_cs->sh, _cs->cName.c_str()); }
     ICF void Compute(u32 ThreadGroupCountX, u32 ThreadGroupCountY, u32 ThreadGroupCountZ);
     // A dispatch whose group counts a compute pass wrote (three u32 at offset in args).
     ICF void ComputeIndirect(gvk::Buffer* args, u32 offset);
 
 public:
-    ICF bool is_TessEnabled();
+    ICF bool is_TessEnabled() const { return m_tessellated; }
     ICF bool vs_position_only() const { return m_bVSPositionOnly; }
 
     ICF void set_Vertices(VertexBufferHandle _vb, u32 _vb_stride);
@@ -446,15 +412,17 @@ private:
 private:
     const xr_vector<u8>* m_pInputSignature{ nullptr };
     bool m_bVSPositionOnly{ false };
+    bool m_tessellated{};
     gvk::Buffer* m_secondStream{};
     u32 m_secondStride{};
     gvk::Texture2D* m_shadingRateImage{};
     u8 m_shadingRateBase{};
     u8 m_shadingRateCombiner{};
     bool m_shadingRateValid{};
-    // Shader stages Invalidate left unknown: another backend (a pooled one recording on the immediate
-    // context) may have bound anything there, and the next set of a stage must reach the context.
-    u8 m_stagesUnknown{};
+    // False since Invalidate: another backend (a pooled one recording on the immediate context) may have bound another
+    // one, and the next one set reaches the context.
+    bool m_programKnown{};
+    bool m_computeKnown{};
     // The context pAnnotation marks: a pooled backend recording on the immediate context re-points it.
     u32 m_annotationContext{ u32(-1) };
     void rebind_annotation();

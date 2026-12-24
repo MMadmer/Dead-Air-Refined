@@ -73,7 +73,7 @@ void CStateMonsterEat::reselect_state()
 
     if (prev_substate == eStateEat_CheckCorpse)
     {
-        if (object->ability_can_drag())
+        if (object->kind().traits.drags_corpses)
         {
             select_state(eStateEat_Drag);
         }

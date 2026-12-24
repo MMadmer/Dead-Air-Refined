@@ -10,11 +10,10 @@
 #include "PHDestroyable.h"
 #include "Explosive.h"
 #include "light_fixture.h"
-#include "flight_route.h"
+#include "flight.h"
 #include "xrSound/SoundEvent.h"
 
 class CScriptGameObject;
-class CHelicopterMovManager;
 class CHelicopter;
 
 enum EHeliHuntState
@@ -46,25 +45,21 @@ enum EHeliBodyState
 };
 struct SHeliBodyState
 {
-    CHelicopter* parent;
     EHeliBodyState type;
-    // settings, constants
-    float model_pitch_k;
-    float model_bank_k;
-    float model_angSpeedBank;
-    float model_angSpeedPitch;
-
-    // runtime params
-    Fvector currBodyHPB;
-
     bool b_looking_at_point;
     Fvector looking_point;
-    void reinit();
+
+    explicit SHeliBodyState(CFlight& flight) : m_flight(flight) {}
+
+    void Load(LPCSTR section);
+    void reinit(const Fmatrix& place);
     void LookAtPoint(Fvector point, bool do_it);
 
     void save(NET_Packet& output_packet);
     void load(IReader& input_packet);
-    void Load(LPCSTR section);
+
+private:
+    CFlight& m_flight;
 };
 
 enum EHeilMovementState
@@ -76,74 +71,54 @@ enum EHeilMovementState
     eMovLanding,
     eMovTakeOff
 };
+// Where it is sent. What tells of its motion goes into a save with it.
 struct SHeliMovementState
 {
-    struct STmpPt
-    {
-        Fvector point;
-        float dir_h;
-        STmpPt(const Fvector& p, const float h) : point(p), dir_h(h){};
-    };
-    ~SHeliMovementState();
-    CHelicopter* parent;
     EHeilMovementState type;
-    // specified path
-    const CPatrolPath* currPatrolPath;
-    const CPatrolPath::CVertex* currPatrolVertex;
-
-    int patrol_begin_idx;
-    shared_str patrol_path_name;
-    bool need_to_del_path;
-    float safe_altitude_add;
-    float maxLinearSpeed;
-    float LinearAcc_fw;
-    float LinearAcc_bk;
-    float isAdnAcc;
-
-protected:
-    float HeadingSpK, HeadingSpB;
-    float PitchSpK, PitchSpB, AngSP, AngSH;
-    float speedInDestPoint;
-    void SetPointFlags(u32 idx, u32 new_flags);
-
-public:
-    float min_altitude;
-    // runtime values
     Fvector desiredPoint;
-
-    float curLinearSpeed;
-    float curLinearAcc;
-
-    Fvector currP;
-    float currPathH;
-    float currPathP;
-
-    Fvector round_center;
-    float round_radius;
-    bool round_reverse;
-
     float onPointRangeDist;
-    float GetSpeedInDestPoint();
-    void SetSpeedInDestPoint(float);
-    float GetAngSpeedPitch(float speed);
-    float GetAngSpeedHeading(float speed);
-    float GetTurnRadius(float speed);
+    float speedInDestPoint;
 
-    float GetSafeAltitude();
-    void reinit();
+    SHeliMovementState(CHelicopter& owner, CFlight& flight) : m_owner(owner), m_flight(flight) {}
+
+    void Load(LPCSTR section);
+    void reinit(const Fmatrix& place);
+    // A frame: the points it has come to are passed, and it flies on to the next.
     void Update();
-    void UpdateMovToPoint();
-    void UpdatePatrolPath();
-    bool AlreadyOnPoint();
-    void goByRoundPath(Fvector center, float radius, bool clockwise);
-    float GetDistanceToDestPosition();
-    void SetDestPosition(Fvector* pos);
+
+    void SetDestPosition(const Fvector& pos);
     void goPatrolByPatrolPath(LPCSTR path_name, int start_idx);
-    void CreateRoundPoints(Fvector center, float radius, float start_h, float end_h, xr_vector<STmpPt>& round_points);
+    // Told again while it goes round, it turns about.
+    void goByRoundPath(const Fvector& center, float radius, bool clockwise);
+
+    float GetDistanceToDestPosition() const;
+    float GetSpeedInDestPoint() const;
+    float GetSafeAltitude() const;
+
     void save(NET_Packet& output_packet);
     void load(IReader& input_packet);
-    void Load(LPCSTR section);
-    void net_Destroy();
+
+private:
+    CHelicopter& m_owner;
+    CFlight& m_flight;
+    u32 m_orders{};
+    float m_safe_altitude_add;
+
+    shared_str m_patrol_name;
+    int m_patrol_begins;
+    const CPatrolPath* m_patrol;
+    const CPatrolPath::CVertex* m_patrol_vertex;
+
+    Fvector m_round_center;
+    float m_round_radius;
+    bool m_round_reverse;
+    xr_vector<Fvector> m_round;
+    u32 m_round_at{}; // the point it flies to
+    bool m_round_enters{}; // it comes to its first point and stops there
+
+    bool AlreadyOnPoint() const;
+    void PassPoint();
+    bool BuildRound(const Fvector& center, float radius, bool clockwise);
 };
 
 class CHelicopter : public CEntity,
@@ -178,8 +153,6 @@ public:
     u32 m_time_between_rocket_attack;
     bool m_syncronize_rocket;
     float m_barrel_dir_tolerance;
-    // Turned further than this from the way, it slows down.
-    float m_magic_angle;
     HUD_SOUND_ITEM m_sndShotRocket;
 
     CTurretMount m_mount;
@@ -218,8 +191,9 @@ public:
 
 protected:
     SHeliEnemy m_enemy;
-    SHeliBodyState m_body;
-    SHeliMovementState m_movement;
+    CFlight m_flight;
+    SHeliBodyState m_body{m_flight};
+    SHeliMovementState m_movement{*this, m_flight};
 
     // on death...
     Fvector m_death_ang_vel;
@@ -230,8 +204,9 @@ protected:
 
     // sound, light, particles...
     SoundEvent m_engineSound;
-    u32 m_engine_speed{ SoundEvent::NONE }, m_engine_climb{ SoundEvent::NONE }, m_engine_load{ SoundEvent::NONE };
+    FlightNumbers m_engine_numbers;
     ref_sound m_brokenSound;
+    ref_sound m_explosionSound;
     LightFixture m_searchlight;
     u16 m_smoke_bone;
     shared_str m_smoke_particle;
@@ -260,16 +235,6 @@ protected:
 
     xr_map<s16, float> m_hitBones;
     using bonesIt = xr_map<s16, float>::iterator;
-    float m_stepRemains;
-    // The state before the last step: a frame shows the helicopter between the two.
-    Fvector m_previous_position{};
-    Fvector m_previous_hpb{};
-    bool m_stepped{};
-
-    Nav::AirBody m_air_body{};
-    CFlightRoute m_route;
-    CFlightRoute::Place FlightPlace() const;
-
     void UpdateState();
 
     // The air under the rotor: its radius, the height over the ground and when that was measured.
@@ -314,7 +279,6 @@ public:
     void OnEvent(const GameEvent& event) override;
     void UpdateCL() override;
     void shedule_Update(u32 time_delta) override;
-    void MoveStep();
 
     void Hit(SHit* pHDS) override;
     void PHHit(SHit& H) override;

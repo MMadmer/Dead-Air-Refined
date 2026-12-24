@@ -27,8 +27,13 @@ EnvironmentFrame::DirectLight EnvironmentFrame::KeyLight() const
 
 Fvector EnvironmentFrame::AirAt(const Fvector& pos, float height_above_ground) const
 {
+    return WindAt(pos, height_above_ground).add(wind.TouchPushAt(pos));
+}
+
+Fvector EnvironmentFrame::WindAt(const Fvector& pos, float height_above_ground) const
+{
     const float sky = openness.Sky(pos);
-    Fvector air = wind.StirAt(pos, sky).add(wind.TouchPushAt(pos));
+    Fvector air = wind.StirAt(pos, sky);
     if (const float exposure = openness.Wind(pos, wind.dir, sky); exposure > 0.f)
         air.mad(wind.BreezeAt(pos, height_above_ground), exposure);
     return air;

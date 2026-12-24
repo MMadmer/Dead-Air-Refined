@@ -88,7 +88,7 @@ void CHelicopter::ExplodeHelicopter()
 
 void CHelicopter::SetDestPosition(Fvector* pos)
 {
-    m_movement.SetDestPosition(pos);
+    m_movement.SetDestPosition(*pos);
     if (bDebug)
         Msg("---SetDestPosition %f %f %f", pos->x, pos->y, pos->z);
 }
@@ -107,19 +107,19 @@ void CHelicopter::SetEnemy(Fvector* pos)
     m_enemy.destEnemyPos = *pos;
 }
 
-float CHelicopter::GetCurrVelocity() { return m_movement.curLinearSpeed; }
-void CHelicopter::SetMaxVelocity(float v) { m_movement.maxLinearSpeed = v; }
-float CHelicopter::GetMaxVelocity() { return m_movement.maxLinearSpeed; }
+float CHelicopter::GetCurrVelocity() { return m_flight.speed(); }
+void CHelicopter::SetMaxVelocity(float v) { m_flight.body.model.fastest = v; }
+float CHelicopter::GetMaxVelocity() { return m_flight.body.model.fastest; }
 //////////////////////Start By JoHnY///////////////////////
 void CHelicopter::SetLinearAcc(float LAcc_fw, float LAcc_bw)
 {
-    m_movement.LinearAcc_fw = LAcc_fw; //ускорение разгона
-    m_movement.LinearAcc_bk = LAcc_bw; //ускорение торможения
+    m_flight.body.model.thrust = LAcc_fw; //ускорение разгона
+    m_flight.body.model.brake = LAcc_bw; //ускорение торможения
 }
 //////////////////////End By JoHnY/////////////////////////
 void CHelicopter::SetSpeedInDestPoint(float sp)
 {
-    m_movement.SetSpeedInDestPoint(sp);
+    m_movement.speedInDestPoint = sp;
     if (bDebug)
         Msg("---SetSpeedInDestPoint %f", sp);
 }
@@ -199,10 +199,8 @@ void CHelicopter::PHHit(SHit& H)
 #include "team_hierarchy_holder.h"
 #include "squad_hierarchy_holder.h"
 
-static void CollisionCallbackDead(bool& do_collide, SPHContact& contact)
+static void on_wreck_contact(const SPHContactEvent& contact)
 {
-    do_collide = true;
-
     CHelicopter* helicopter = smart_cast<CHelicopter*>(contact.own.holder);
     if (helicopter && !helicopter->m_exploded)
         helicopter->m_ready_explode = true;
@@ -236,7 +234,11 @@ void CHelicopter::DieHelicopter()
 
         /// PPhysicsShell()=P_build_Shell	(this,false);
         PPhysicsShell()->EnabledCallbacks(TRUE);
-        PPhysicsShell()->set_ObjectContactCallback(CollisionCallbackDead);
+        PPhysicsShell()->change_contact_rules([](SPHContactRules& rules) {
+            rules.ghost = false;
+            rules.all_obstacles = true;
+        });
+        PPhysicsShell()->add_ContactEvent(on_wreck_contact);
         PPhysicsShell()->set_ContactCallback(ContactShotMark);
     }
     Fvector lin_vel;
@@ -322,18 +324,21 @@ void CHelicopter::UseFireTrail(bool val)
 
 void SHeliBodyState::Load(LPCSTR section)
 {
-    model_angSpeedBank = pSettings->r_float(section, "model_angular_sp_bank");
-    model_angSpeedPitch = pSettings->r_float(section, "model_angular_sp_pitch");
-    model_pitch_k = pSettings->r_float(section, "model_pitch_koef");
-    model_bank_k = pSettings->r_float(section, "model_bank_koef");
+    Nav::FlightModel& model = m_flight.body.model;
+    model.rotor = true;
+    model.bank_rate = pSettings->r_float(section, "model_angular_sp_bank");
+    model.dip_rate = pSettings->r_float(section, "model_angular_sp_pitch");
+    model.dip_by_speed = pSettings->r_float(section, "model_pitch_koef");
+    model.bank_by_aim = pSettings->r_float(section, "model_bank_koef");
 }
 
-void SHeliBodyState::reinit()
+void SHeliBodyState::reinit(const Fmatrix& place)
 {
     type = eBodyByPath;
     b_looking_at_point = false;
     looking_point.set(0.0f, 0.0f, 0.0f);
-    parent->XFORM().getHPB(currBodyHPB.x, currBodyHPB.y, currBodyHPB.z);
+    Fvector& hpb = m_flight.body.state().hpb;
+    place.getHPB(hpb.x, hpb.y, hpb.z);
 }
 
 void SHeliBodyState::LookAtPoint(Fvector point, bool do_it)
@@ -345,51 +350,20 @@ void SHeliBodyState::LookAtPoint(Fvector point, bool do_it)
 
 void SHeliBodyState::save(NET_Packet& output_packet)
 {
+    const Fvector& hpb = m_flight.body.now().hpb;
     output_packet.w_s16((s16)type);
     output_packet.w_u8(b_looking_at_point ? 1 : 0);
-    output_packet.w_float(currBodyHPB.x);
-    output_packet.w_float(currBodyHPB.y);
-    output_packet.w_float(currBodyHPB.z);
+    output_packet.w_float(hpb.x);
+    output_packet.w_float(hpb.y);
+    output_packet.w_float(hpb.z);
 }
 
 void SHeliBodyState::load(IReader& input_packet)
 {
+    Fvector& hpb = m_flight.body.state().hpb;
     type = (EHeliBodyState)input_packet.r_s16();
     b_looking_at_point = !!input_packet.r_u8();
-    currBodyHPB.x = input_packet.r_float();
-    currBodyHPB.y = input_packet.r_float();
-    currBodyHPB.z = input_packet.r_float();
-}
-
-float t_xx(float V0, float V1, float a0, float a1, float d, float fSign)
-{
-    return (V1 + _sqrt(V1 * V1 - (a1 / (a1 - a0)) * (V1 * V1 - V0 * V0 - 2 * a0 * d)) * fSign) / a1;
-}
-
-float t_1(float t10, float t11)
-{
-    if (t10 < 0)
-        return t11;
-    else if (t11 < 0)
-        return t10;
-    else
-        return std::min(t10, t11);
-}
-
-float t_0(float V0, float V1, float a0, float a1, float t1) { return (V1 - V0 - a1 * t1) / a0; }
-float getA(float t0, float a1, float a0)
-{
-    float eps = 0.001f;
-    return (t0 < eps) ? a1 : a0;
-}
-
-float GetCurrAcc(float V0, float V1, float dist, float a0, float a1)
-{
-    float t10, t11, t0, t1;
-
-    t10 = t_xx(V0, V1, a0, a1, dist, 1.0f);
-    t11 = t_xx(V0, V1, a0, a1, dist, -1.0f);
-    t1 = t_1(t10, t11);
-    t0 = t_0(V0, V1, a0, a1, t1);
-    return getA(t0, a1, a0);
+    hpb.x = input_packet.r_float();
+    hpb.y = input_packet.r_float();
+    hpb.z = input_packet.r_float();
 }

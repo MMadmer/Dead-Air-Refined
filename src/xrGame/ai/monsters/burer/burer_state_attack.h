@@ -6,7 +6,7 @@ class CStateBurerAttack : public CBurerState
     using inherited = CBurerState;
 
 public:
-    using inherited::inherited;
+    explicit CStateBurerAttack(CBaseMonster* monster);
     static std::span<const StateNode> tree();
 
     void initialize() override;
@@ -21,4 +21,8 @@ private:
     bool m_allow_anti_aim{};
     float m_last_health{};
     TTime m_next_runaway_allowed_tick{};
+
+    // Nearer than the first it runs away, farther than the second it comes up, m.
+    float m_runaway_distance;
+    float m_normal_distance;
 };

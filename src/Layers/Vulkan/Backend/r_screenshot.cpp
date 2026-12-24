@@ -118,8 +118,8 @@ public:
         capture->kind = kind;
 
         const gvk::QueryDesc event{ gvk::QUERY_EVENT, 0 };
-        if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &capture->staging)) ||
-            FAILED(HW.pDevice->CreateQuery(&event, &capture->copied)))
+        if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, nullptr, &capture->staging)) ||
+            gvk::Failed(HW.pDevice->CreateQuery(&event, &capture->copied)))
             return false;
 
         gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
@@ -134,7 +134,7 @@ public:
     {
         gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
         while (!m_copying.empty() &&
-            context->GetData(m_copying.front()->copied, nullptr, 0, gvk::ASYNC_GETDATA_DONOTFLUSH) != S_FALSE)
+            context->GetData(m_copying.front()->copied, nullptr, 0, gvk::ASYNC_GETDATA_DONOTFLUSH) != gvk::Result::NotReady)
             HandOver(context);
 
         xr_vector<std::unique_ptr<Capture>> written;
@@ -164,7 +164,7 @@ private:
         m_copying.pop_front();
 
         gvk::MappedSubresource mapped;
-        if (FAILED(context->Map(capture->staging, 0, gvk::MAP_READ, 0, &mapped)))
+        if (gvk::Failed(context->Map(capture->staging, 0, gvk::MAP_READ, 0, &mapped)))
         {
             Msg("! '%s' is not written: the picture cannot be read back", capture->path.c_str());
             return;

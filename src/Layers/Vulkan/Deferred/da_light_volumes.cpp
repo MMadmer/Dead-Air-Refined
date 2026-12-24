@@ -22,7 +22,7 @@ namespace xray::render
 {
 namespace
 {
-constexpr u32 kMaxLights = 2048; // records per frame
+constexpr u32 kMaxLights = 2048; // records per frame, a bit each in da_froxel_lamps.cs
 constexpr u32 kProjectorSlots = 11; // t18..t28 (da_light_volume.ps)
 constexpr u32 kRtMasks = 1; // t29: the ray traced lamps' visibility (an array, four lamps a slice)
 constexpr u32 kFirstSlot = 16; // t16: the records
@@ -128,8 +128,8 @@ bool ensure_resources()
     view.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
     view.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
     view.BufferEx.NumElements = desc.ByteWidth / 4;
-    if (!g.shader || !g.shader->E[kInside] || !g.shader->E[kOutside] || FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &g.buf)) ||
-        FAILED(HW.pDevice->CreateShaderResourceView(g.buf, &view, &g.srv)))
+    if (!g.shader || !g.shader->E[kInside] || !g.shader->E[kOutside] || gvk::Failed(HW.pDevice->CreateBuffer(&desc, nullptr, &g.buf)) ||
+        gvk::Failed(HW.pDevice->CreateShaderResourceView(g.buf, &view, &g.srv)))
     {
         Msg("! [light volumes] the shader or the lamp buffer could not be made: the local lamps light nothing");
         release_all();

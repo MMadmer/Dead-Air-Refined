@@ -108,6 +108,8 @@ void CBlender_combine::Compile(CBlender_Compile& C)
     case 0: // combine
         C.r_Pass("combine_1", "combine_1_nomsaa", FALSE, FALSE, FALSE, TRUE, gvk::LEGACY_BLEND_INVSRCALPHA,
             gvk::LEGACY_BLEND_SRCALPHA); //. MRT-blend?
+        // The scene's alpha is the share of the sky in the pixel (da_scene_measured).
+        C.RS.SetRS(gvk::RS_SRCBLENDALPHA, gvk::LEGACY_BLEND_ZERO);
         C.r_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0xff, 0x00); // stencil should be >= 1
         C.r_StencilRef(0x01);
 

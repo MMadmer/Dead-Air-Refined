@@ -36,9 +36,9 @@ void CWeaponKnife::Load(LPCSTR section)
     // verify class
     inherited::Load(section);
 
-    m_sounds.LoadSound(section, "snd_draw", "sndShow", true, SOUND_TYPE_WEAPON_RECHARGING);
-    m_sounds.LoadSound(section, "snd_holster", "sndHide", true, SOUND_TYPE_WEAPON_RECHARGING);
-    m_sounds.LoadSound(section, "snd_shoot", "sndShot", false, SOUND_TYPE_WEAPON_SHOOTING);
+    m_sounds.LoadSound(section, "snd_draw", "sndShow", true, HudSoundUse(SOUND_TYPE_WEAPON_RECHARGING, "draw"));
+    m_sounds.LoadSound(section, "snd_holster", "sndHide", true, HudSoundUse(SOUND_TYPE_WEAPON_RECHARGING, "holster"));
+    m_sounds.LoadSound(section, "snd_shoot", "sndShot", false, HudSoundUse(SOUND_TYPE_WEAPON_SHOOTING, "blade"));
 
     m_knife = &def_of<KnifeDef>(section);
     m_blow = &m_knife->light;
@@ -85,7 +85,9 @@ void CWeaponKnife::KnifeStrike(const Fvector& pos, const Fvector& dir)
         return;
     }
 
-    shot_targets_t dest_hits(xr_alloca(sizeof(Fvector) * m_blow->hits), m_blow->hits);
+    const ScratchScope scratch;
+    // All its room at once: it is filled inside a scope of the search.
+    shot_targets_t dest_hits(scratch, m_blow->hits);
 
     if (SelectHitsToShot(dest_hits, pos))
     {
@@ -366,22 +368,6 @@ void CWeaponKnife::GetVictimPos(CEntityAlive* victim, Fvector& pos_dest)
 {
 }
 
-u32 CWeaponKnife::get_entity_bones_count(CEntityAlive const* entity)
-{
-    VERIFY(entity);
-    if (!entity)
-        return 0;
-    IKinematics* tmp_kinem = smart_cast<IKinematics*>(entity->Visual());
-    if (!tmp_kinem)
-        return 0;
-
-    IKinematics::accel* tmp_accel = tmp_kinem->LL_Bones();
-    if (!tmp_accel)
-        return 0;
-
-    return tmp_accel->size();
-};
-
 void CWeaponKnife::fill_shapes_list(
     CEntityAlive const* entity, Fvector const& camera_endpos, victims_shapes_list_t& dest_shapes)
 {
@@ -407,23 +393,17 @@ void CWeaponKnife::fill_shapes_list(
         tmp_pos.mul(basis_vector);
         float bone_dist = tmp_pos.distance_to_sqr(camendpos2);
         if (bone_dist < max_dist)
-        {
-            victim_bone_data tmp_bone_data;
-            tmp_bone_data.m_bone_element = &shape;
-            tmp_bone_data.m_victim_id = entity->ID();
-            tmp_bone_data.m_shots_count = 0;
-            dest_shapes.push_back(std::make_pair(tmp_bone_data, bone_dist));
-        }
+            dest_shapes.push_back({&shape, bone_dist, entity->ID()});
     }
 }
 
 void CWeaponKnife::fill_shots_list(
-    victims_shapes_list_t& victims_shapres, Fsphere const& query, shot_targets_t& dest_shots)
+    victims_shapes_list_t const& victims_shapes, Fsphere const& query, shot_targets_t& dest_shots)
 {
     m_victims_hits_count.clear();
-    for (victims_shapes_list_t::iterator i = victims_shapres.begin(), ie = victims_shapres.end(); i != ie; ++i)
+    for (victim_shape const& victim : victims_shapes)
     {
-        if (dest_shots.capacity() <= dest_shots.size())
+        if (dest_shots.size() >= m_blow->hits)
             return;
 
         bool intersect_res = false;
@@ -431,14 +411,14 @@ void CWeaponKnife::fill_shots_list(
 #ifdef DEBUG
         m_dbg_data.m_target_boxes.clear();
 #endif
-        victim_bone_data& curr_bone = i->first;
-        switch (curr_bone.m_bone_element->type)
+        SkeletonCollider::Shape const& shape = *victim.m_shape;
+        switch (shape.type)
         {
         case SBoneShape::stBox:
         {
             Fobb tmp_obb;
-            tmp_obb.xform_set(curr_bone.m_bone_element->b_frame);
-            tmp_obb.m_halfsize = curr_bone.m_bone_element->b_hsize;
+            tmp_obb.xform_set(shape.b_frame);
+            tmp_obb.m_halfsize = shape.b_hsize;
 #ifdef DEBUG
             m_dbg_data.m_target_boxes.push_back(tmp_obb);
 #endif
@@ -447,23 +427,23 @@ void CWeaponKnife::fill_shots_list(
         };
         case SBoneShape::stSphere:
         {
-            intersect_res = intersect(curr_bone.m_bone_element->s_sphere, query);
+            intersect_res = intersect(shape.s_sphere, query);
             break;
         }
         break;
         case SBoneShape::stCylinder:
         {
-            intersect_res = intersect(curr_bone.m_bone_element->c_cylinder, query);
+            intersect_res = intersect(shape.c_cylinder, query);
             break;
         }
         break;
         }; // switch (tmp_bone_data.shape.type)*/
         if (intersect_res)
         {
-            victims_hits_count_t::iterator tmp_vhits_iter = m_victims_hits_count.find(curr_bone.m_victim_id);
+            victims_hits_count_t::iterator tmp_vhits_iter = m_victims_hits_count.find(victim.m_victim_id);
             if (m_blow->hits_per_victim && (tmp_vhits_iter == m_victims_hits_count.end()))
             {
-                m_victims_hits_count.insert_or_assign(curr_bone.m_victim_id, u16(1));
+                m_victims_hits_count.insert_or_assign(victim.m_victim_id, u16(1));
             }
             else if (m_blow->hits_per_victim && (tmp_vhits_iter->second < m_blow->hits_per_victim))
             {
@@ -473,25 +453,9 @@ void CWeaponKnife::fill_shots_list(
             {
                 continue;
             }
-            target_pos = curr_bone.m_bone_element->center();
+            target_pos = shape.center();
             dest_shots.push_back(target_pos);
         }
-    }
-}
-
-void CWeaponKnife::create_victims_list(spartial_base_t spartial_result, victims_list_t& victims_dest)
-{
-    for (spartial_base_t::const_iterator i = spartial_result.begin(), ie = spartial_result.end(); i != ie; ++i)
-    {
-        IGameObject* tmp_obj = (*i)->dcast_GameObject();
-        VERIFY(tmp_obj);
-        if (!tmp_obj)
-            continue;
-        CEntityAlive* tmp_entity = smart_cast<CEntityAlive*>(tmp_obj);
-        if (!tmp_entity)
-            continue;
-        VERIFY(victims_dest.capacity() > victims_dest.size());
-        victims_dest.push_back(tmp_entity);
     }
 }
 
@@ -526,19 +490,6 @@ u32 CWeaponKnife::SelectHitsToShot(shot_targets_t& dst_dirs, Fvector const& f_po
     if (!SelectBestHitVictim(f_pos, parent_xform, fendpos, query_sphere))
         return 0;
 
-    victims_list_t tmp_victims_list(
-        xr_alloca(m_spartial_query_res.size() * sizeof(CEntityAlive*)), m_spartial_query_res.size());
-
-    create_victims_list(m_spartial_query_res, tmp_victims_list);
-
-    u32 summ_shapes_count = 0;
-    for (victims_list_t::const_iterator i = tmp_victims_list.begin(), ie = tmp_victims_list.end(); i != ie; ++i)
-    {
-        summ_shapes_count += get_entity_bones_count(*i);
-    }
-    victims_shapes_list_t tmp_shapes_list(
-        xr_alloca(summ_shapes_count * sizeof(victims_shapes_list_t::value_type)), summ_shapes_count);
-
     Fvector basis_vector;
     if (AsLight())
     {
@@ -552,11 +503,17 @@ u32 CWeaponKnife::SelectHitsToShot(shot_targets_t& dst_dirs, Fvector const& f_po
     parent_xform.transform_dir(basis_vector);
     basis_vector.normalize();
 
-    for (victims_list_t::const_iterator i = tmp_victims_list.begin(), ie = tmp_victims_list.end(); i != ie; ++i)
+    const ScratchScope scratch;
+    victims_shapes_list_t tmp_shapes_list(scratch);
+    for (ISpatial* const spatial : m_spartial_query_res)
     {
-        fill_shapes_list(*i, fendpos, tmp_shapes_list);
+        IGameObject* const tmp_obj = spatial->dcast_GameObject();
+        VERIFY(tmp_obj);
+        if (CEntityAlive const* const victim = smart_cast<CEntityAlive*>(tmp_obj))
+            fill_shapes_list(victim, fendpos, tmp_shapes_list);
     }
-    std::sort(tmp_shapes_list.begin(), tmp_shapes_list.end(), shapes_compare_predicate);
+    std::sort(tmp_shapes_list.begin(), tmp_shapes_list.end(),
+        [](victim_shape const& left, victim_shape const& right) { return left.m_distance < right.m_distance; });
     fill_shots_list(tmp_shapes_list, query_sphere, dst_dirs);
 
     return static_cast<u32>(dst_dirs.size());

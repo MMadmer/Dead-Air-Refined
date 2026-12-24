@@ -87,8 +87,9 @@ void Lane::send(Kind kind)
         return;
     std::erase_if(m_jobs, [](const TaskHandle job) { return TaskScheduler->IsFinished(job); });
     // Whatever is loaded may be waited for before it has come, so its thread gives way to nobody.
-    m_jobs.push_back(kind == Loaders ? TaskScheduler->AddJob(JobPriority::High, "loader", [this] { run(Loaders); }) :
-                                       TaskScheduler->AddJob(JobPriority::Low, "maker", [this] { run(Makers); }));
+    m_jobs.push_back(kind == Loaders ?
+            TaskScheduler->AddServiceJob(JobPriority::High, "loader", [this] { run(Loaders); }) :
+            TaskScheduler->AddServiceJob(JobPriority::Low, "maker", [this] { run(Makers); }));
 }
 
 void Lane::run(Kind kind)
@@ -117,6 +118,12 @@ Lane::Slot* Lane::slot_of(Ticket ticket)
     if (!ticket || ticket.place >= m_slots.size() || m_slots[ticket.place].generation != ticket.generation)
         return nullptr;
     return &m_slots[ticket.place];
+}
+
+const Lane::Slot* Lane::waiting(Ticket ticket)
+{
+    const Slot* const slot = slot_of(ticket);
+    return slot && slot->state == State::Queued ? slot : nullptr;
 }
 
 void Lane::enqueue(Heap& heap, u32 place, State state)
@@ -254,6 +261,26 @@ bool Lane::pending(Ticket ticket) const
     const Guard guard(m_lock);
     const Slot* const slot = const_cast<Lane*>(this)->slot_of(ticket);
     return slot && !slot->dropped;
+}
+
+void Lane::read_ahead(Ticket ticket, ReadAhead::Wish wish)
+{
+    ReadAhead::Rank rank;
+    {
+        const Guard guard(m_lock);
+        const Slot* const slot = waiting(ticket);
+        if (!slot)
+            return;
+        rank = {u32(slot->order.priority), slot->order.need};
+    }
+    ReadAhead::add(rank, [this, ticket, wish = std::move(wish)](ReadAhead::Batch& batch) {
+        {
+            const Guard guard(m_lock);
+            if (!waiting(ticket))
+                return;
+        }
+        wish(batch);
+    });
 }
 
 template <typename Which>

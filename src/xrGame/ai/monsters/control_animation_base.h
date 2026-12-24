@@ -2,6 +2,7 @@
 
 #include "control_combase.h"
 #include "ai_monster_defs.h"
+#include "motion_set.h"
 #include "xrCDB/xr_collide_defs.h"
 
 struct SEventVelocityBounce : public ControlCom::IEventData
@@ -24,8 +25,6 @@ protected:
     // Acceleration
     struct
     {
-        VELOCITY_CHAIN_VEC chain;
-
         bool active;
         bool enable_braking; // не использовать при торможении
 
@@ -35,10 +34,9 @@ protected:
         float aggressive;
     } m_accel;
 
+    // What the model has of the motions of its creature.
+    const MotionSet* m_set{};
     xr_vector<SAnimItem*> m_anim_storage;
-
-    // анимации подмены
-    xr_vector<SReplacedAnim> m_tReplacedAnims;
 
 public:
     EAction m_tAction;
@@ -59,15 +57,18 @@ protected:
     bool braking_mode;
     // ---------------------------------------------------------------------------------------
 
-    xr_map<EAction, SMotionItem> m_tMotions; // карта соответсвий EAction к SMotionItem
-    xr_vector<STransition> m_tTransitions; // вектор переходов из одной анимации в другую
     xr_vector<SAAParam> m_attack_anims; // работа с анимациями атаки
 
 protected:
     void init_anim_storage();
     void free_anim_storage();
 
+    [[nodiscard]] EMotionAnim motion_of(EAction action) const;
+    [[nodiscard]] bool replaces(MotionSet::When when) const;
+
 public:
+    [[nodiscard]] bool has(EMotionAnim motion) const { return motion < eAnimCount && m_anim_storage[motion]; }
+
     CControlAnimationBase();
     virtual ~CControlAnimationBase();
 
@@ -88,22 +89,10 @@ public:
 
     bool AddAnim(EMotionAnim ma, pcstr tn, int s_id, SVelocityParam* vel, EPState p_s, const SAnimItem::Effects& fxs, bool required = true);
 
-    // -------------------------------------
-
-    // добавить анимацию перехода (A - Animation, S - Position)
-    void AddTransition(EMotionAnim from, EMotionAnim to, EMotionAnim trans, bool chain, bool skip_aggressive = false);
-    void AddTransition(EMotionAnim from, EPState to, EMotionAnim trans, bool chain, bool skip_aggressive = false);
-    void AddTransition(EPState from, EMotionAnim to, EMotionAnim trans, bool chain, bool skip_aggressive = false);
-    void AddTransition(EPState from, EPState to, EMotionAnim trans, bool chain, bool skip_aggressive = false);
-
-    // -------------------------------------
-
-    void LinkAction(EAction act, EMotionAnim pmt_motion, EMotionAnim pmt_left, EMotionAnim pmt_right, float pmt_angle);
-    void LinkAction(EAction act, EMotionAnim pmt_motion);
-
-    // -------------------------------------
-
-    void AddReplacedAnim(bool* b_flag, EMotionAnim pmt_cur_anim, EMotionAnim pmt_new_anim);
+    // The motions of the creature of this section, once its speeds are read. The set outlives it.
+    void take(const MotionSet& set, pcstr section, bool effects = true);
+    // The name of what the model plays in this place, without its number; empty: it has nothing.
+    [[nodiscard]] pcstr prefix(EMotionAnim motion) const;
 
     // -------------------------------------
     bool CheckTransition(EMotionAnim from, EMotionAnim to);
@@ -154,19 +143,6 @@ protected:
 
     void stop_now();
 
-protected:
-    //////////////////////////////////////////////////////////////////////////
-    // DEBUG
-
-    [[nodiscard]]
-    pcstr GetAnimationName(EMotionAnim anim) const;
-
-    [[nodiscard]]
-    static pcstr GetActionName(EAction action);
-
-    // end DEBUG
-    //////////////////////////////////////////////////////////////////////////
-
 public:
     //-------------------------------------------------------------------------------
     // Acceleration
@@ -191,9 +167,10 @@ public:
         return (val == eAV_Accel) ? m_accel.active : m_accel.enable_braking;
     }
 
-    void accel_chain_add(EMotionAnim anim1, EMotionAnim anim2);
     bool accel_chain_get(float cur_speed, EMotionAnim target_anim, EMotionAnim& new_anim, float& a_speed);
-    bool accel_chain_test();
+#ifdef DEBUG
+    void accel_chain_test() const;
+#endif
 
     bool accel_check_braking(float before_interval, float nominal_speed);
 

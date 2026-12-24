@@ -2,22 +2,13 @@
   #error RepoRoot must point to the DeadAir-x64 repository.
 #endif
 #ifndef PortVersion
-  #define PortVersion "1.7.0"
+  #error PortVersion must be the version of src\xrCore\ProductVersion.h.
 #endif
 #ifndef OutputDirectory
   #define OutputDirectory AddBackslash(RepoRoot) + "artifacts\installer"
 #endif
-#ifndef LauncherPath
-  #define LauncherPath AddBackslash(RepoRoot) + "build\installer\Uninstall Dead Air x64.exe"
-#endif
-#ifndef CompatibilityArchive
-  #define CompatibilityArchive AddBackslash(RepoRoot) + "build\installer\xtra_dead_air_x64.xdb0"
-#endif
-#ifndef UpdaterPath
-  #define UpdaterPath AddBackslash(RepoRoot) + "build\installer\DeadAirUpdater.exe"
-#endif
-#ifndef MaintenancePath
-  #define MaintenancePath AddBackslash(RepoRoot) + "build\installer\maintenance\Dead-Air-Refined-Maintenance.exe"
+#ifndef ListsRoot
+  #error ListsRoot must be the folder of runtime-files.txt and official-files.txt.
 #endif
 #ifndef ApplicationId
   #define ApplicationId "{{9732DFF1-E40D-4B23-B215-6D28B1DD0DE0}"
@@ -26,8 +17,18 @@
 ; Content is never optional, so there is deliberately no default here: a build that forgot to
 ; pass these must fail loudly rather than quietly produce a contentless Setup.
 #ifndef MaintenanceOnly
+  #ifndef PayloadRoot
+    #error PayloadRoot must be the folder that holds the files of the installation.
+  #endif
   #ifndef ContentBytes
     #error ContentBytes must be the total packed size of the content bundles.
+  #endif
+  ; The files of Dead Air itself, which an installation into an empty folder downloads as well.
+  #ifndef GameBytes
+    #error GameBytes must be the total size of the files of the game itself.
+  #endif
+  #ifndef GameFilesPath
+    #error GameFilesPath must point to packaging\dead-air-x64\content\game-files.txt.
   #endif
   #ifndef ContentManifestPath
     #error ContentManifestPath must point to the built content-manifest.txt.
@@ -47,8 +48,6 @@
 
 #define ProductName "Dead Air: Refined"
 #define ProductVersion PortVersion
-#define RuntimeRoot AddBackslash(RepoRoot) + "bin\x64\Release"
-#define InstallerRoot AddBackslash(RepoRoot) + "packaging\dead-air-x64\installer"
 
 [Setup]
 AppId={#ApplicationId}
@@ -61,6 +60,8 @@ VersionInfoDescription={#ProductName} installer
 DefaultDirName={code:GetDefaultDirName}
 DefaultGroupName=Dead Air Refined
 DisableProgramGroupPage=yes
+; Which folder will do is this script's to say (ValidateUpgradeDirectory): most often it is there already, with a game in it.
+DirExistsWarning=no
 AllowNoIcons=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog commandline
@@ -108,32 +109,36 @@ ExtraDiskSpaceRequired={#ContentBytes}
 [Languages]
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 
+[Messages]
+SelectDirLabel3=Укажите папку с Dead Air 0.98b или Dead Air Revolution II: программа установит [name] поверх неё.%n%nЕсли игра не установлена, укажите пустую папку: игра будет загружена целиком.
+
 [Tasks]
 Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; GroupDescription: "Дополнительные ярлыки:"; Flags: unchecked
 
 [Files]
 #ifndef MaintenanceOnly
-Source: "{#RuntimeRoot}\*.exe"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall
-Source: "{#RuntimeRoot}\*.dll"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall
-Source: "{#RuntimeRoot}\ThirdPartyLicenses.txt"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall
-Source: "{#CompatibilityArchive}"; DestDir: "{app}\database"; Flags: ignoreversion
-Source: "{#LauncherPath}"; DestDir: "{app}"; DestName: "Uninstall Dead Air Refined.exe"; Flags: ignoreversion
-Source: "{#UpdaterPath}"; DestDir: "{app}"; DestName: "DeadAirUpdater.exe"; Flags: ignoreversion
-Source: "{#MaintenancePath}"; DestDir: "{app}\.dead-air-x64"; DestName: "Dead-Air-Refined-Maintenance.exe"; Flags: ignoreversion
-; dontcopy extracts under the SOURCE basename, so these two files must already be named
-; DeadAirContent.exe and content-manifest.txt on disk.
+; The payload is the manual archive's too (build_dead_air_x64_installer.ps1, New-Payload). What lies at its root is the runtime,
+; which the uninstaller takes away by its own list, but for the two programs of the installation and the manifest an update reads.
+Source: "{#PayloadRoot}\*"; Excludes: "\Uninstall Dead Air Refined.exe,\DeadAirUpdater.exe,\update-manifest.txt"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall
+Source: "{#PayloadRoot}\Uninstall Dead Air Refined.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PayloadRoot}\DeadAirUpdater.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PayloadRoot}\database\*"; DestDir: "{app}\database"; Flags: ignoreversion
+; The maintenance program, the list of the runtime, and the trust root: content-manifest.txt arrives inside the hash-verified
+; Setup and is what the commit and every later launch measure the installation against.
+Source: "{#PayloadRoot}\.dead-air-x64\*"; DestDir: "{app}\.dead-air-x64"; Flags: ignoreversion
+; The official modules (docs/dead-air/MOD_UPDATES.md 4.1), built from addons\ by build_official_modules.ps1.
+Source: "{#PayloadRoot}\modules\*"; DestDir: "{app}\modules"; Flags: ignoreversion recursesubdirs createallsubdirs
+; dontcopy extracts under the SOURCE basename, so these three files must already be named
+; DeadAirContent.exe, content-manifest.txt and game-files.txt on disk.
 Source: "{#ContentFetcherPath}"; Flags: dontcopy
 Source: "{#ContentManifestPath}"; Flags: dontcopy
-; The trust root. It arrives inside the hash-verified Setup payload and is what the commit and
-; every later launch measure the installation against.
-Source: "{#ContentManifestPath}"; DestDir: "{app}\.dead-air-x64"; DestName: "content-manifest.txt"; Flags: ignoreversion
-; The official modules (docs/dead-air/MOD_UPDATES.md 4.1), built from addons\ by build_official_modules.ps1.
-Source: "{#OfficialModulesRoot}\*"; DestDir: "{app}\modules"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#GameFilesPath}"; Flags: dontcopy
+#else
+Source: "{#ListsRoot}\runtime-files.txt"; DestDir: "{app}\.dead-air-x64"; Flags: ignoreversion
 #endif
-Source: "{#InstallerRoot}\runtime-files.txt"; Flags: dontcopy
-; The files of the official modules: managed files like the runtime's (build_official_modules.ps1).
-Source: "{#OfficialFilesList}"; Flags: dontcopy
-Source: "{#InstallerRoot}\runtime-files.txt"; DestDir: "{app}\.dead-air-x64"; Flags: ignoreversion
+; The managed files: the runtime's and those of the official modules.
+Source: "{#ListsRoot}\runtime-files.txt"; Flags: dontcopy
+Source: "{#ListsRoot}\official-files.txt"; Flags: dontcopy
 
 [Dirs]
 Name: "{app}\appdata\savedgames"; Flags: uninsneveruninstall
@@ -261,7 +266,57 @@ begin
   Result := '"' + Value + '"';
 end;
 
+// Whether a game stands in the folder: Dead Air 0.98b, Dead Air Revolution II, or an installation of this mod.
+function GameStands(DirectoryName: String): Boolean;
+begin
+  Result :=
+    FileExists(AddBackslash(DirectoryName) + 'xrEngine.exe') and
+    FileExists(AddBackslash(DirectoryName) + 'fsgame.ltx') and
+    FileExists(AddBackslash(DirectoryName) + 'database\configs.xdb0');
+end;
+
+// The list of the game's own files, in an installation that downloaded them.
+function GameFilesList(DirectoryName: String): String;
+begin
+  Result := AddBackslash(DirectoryName) + '.dead-air-x64\game-files.txt';
+end;
+
 #ifndef MaintenanceOnly
+// Whether the installation downloads the game itself: where no game stands, and again over one it made that way.
+function WholeGame(DirectoryName: String): Boolean;
+begin
+  Result := FileExists(GameFilesList(DirectoryName)) or not GameStands(DirectoryName);
+end;
+
+// Whether the folder is free for a game: it is not there, or holds only what a removed or an interrupted installation
+// leaves and what a player keeps beside the game - saves, modules, mods.
+function FolderIsFree(DirectoryName: String): Boolean;
+var
+  Records: TFindRec;
+  Name: String;
+begin
+  Result := True;
+  if not FindFirst(AddBackslash(DirectoryName) + '*', Records) then
+    exit;
+  try
+    repeat
+      Name := Lowercase(Records.Name);
+      if (Name <> '.') and (Name <> '..') and (Name <> '.dead-air-x64') and (Name <> 'appdata') and
+         (Name <> 'database') and (Name <> 'gamedata') and (Name <> 'modules') and (Name <> 'mods') then
+        Result := False;
+    until not Result or not FindNext(Records);
+  finally
+    FindClose(Records);
+  end;
+end;
+
+function BytesToInstall(DirectoryName: String): Int64;
+begin
+  Result := {#ContentBytes};
+  if WholeGame(DirectoryName) then
+    Result := Result + {#GameBytes};
+end;
+
 function ContentCacheDirectory(GameDirectory: String): String;
 begin
   Result := AddBackslash(GameDirectory) + '.dead-air-x64\content-cache';
@@ -269,22 +324,25 @@ end;
 
 // The only disk check that runs BEFORE the download. ExtraDiskSpaceRequired fires at the
 // transition into the install, by which point the bandwidth has already been spent.
-function ContentFreeSpaceOk(GameDirectory: String; var FreeBytes: Int64): Boolean;
+function ContentFreeSpaceOk(GameDirectory: String; Needed: Int64; var FreeBytes: Int64): Boolean;
 var
   Total: Int64;
   TotalFree: Int64;
   Root: String;
 begin
   FreeBytes := 0;
-  Root := AddBackslash(GameDirectory);
-  if not GetDiskFreeSpaceEx(Root, FreeBytes, Total, TotalFree) then
+  // A folder that is not there yet has no answer: the nearest one that is there has.
+  Root := RemoveBackslashUnlessRoot(GameDirectory);
+  while not DirExists(Root) and (ExtractFileDir(Root) <> Root) do
+    Root := ExtractFileDir(Root);
+  if not GetDiskFreeSpaceEx(AddBackslash(Root), FreeBytes, Total, TotalFree) then
   begin
     // The volume would not answer. That is "unknown", not "full", and refusing the install on
     // it would be worse than letting the fetcher's own check decide.
     Result := True;
     exit;
   end;
-  Result := FreeBytes >= {#ContentBytes};
+  Result := FreeBytes >= Needed;
 end;
 
 // The fetcher rewrites this file through a temporary, so a torn read is not expected - but a
@@ -441,6 +499,7 @@ begin
   try
     ExtractTemporaryFile('DeadAirContent.exe');
     ExtractTemporaryFile('content-manifest.txt');
+    ExtractTemporaryFile('game-files.txt');
   except
     Result := 'Не удалось распаковать средство загрузки контента.';
     exit;
@@ -450,6 +509,13 @@ begin
     AddBackslash(CacheDirectory) + 'pending-manifest.txt', False) then
   begin
     Result := 'Не удалось подготовить список контента.';
+    exit;
+  end;
+  DeleteFile(AddBackslash(CacheDirectory) + 'pending-game.txt');
+  if WholeGame(GameDirectory) and not FileCopy(ExpandConstant('{tmp}\game-files.txt'),
+    AddBackslash(CacheDirectory) + 'pending-game.txt', False) then
+  begin
+    Result := 'Не удалось подготовить список файлов игры.';
     exit;
   end;
 
@@ -616,9 +682,18 @@ var
   BinaryType: Cardinal;
 begin
   Result := '';
-  if not FileExists(AddBackslash(DirectoryName) + 'xrEngine.exe') or
-     not FileExists(AddBackslash(DirectoryName) + 'fsgame.ltx') or
-     not FileExists(AddBackslash(DirectoryName) + 'database\configs.xdb0') then
+#ifndef MaintenanceOnly
+  if WholeGame(DirectoryName) then
+  begin
+    if not FileExists(GameFilesList(DirectoryName)) and not FolderIsFree(DirectoryName) then
+      Result :=
+        'В выбранной папке нет Dead Air, но есть другие файлы.' + #13#10 +
+        'Укажите корневую папку Dead Air 0.98b или Dead Air Revolution II либо пустую папку.';
+    exit;
+  end;
+#endif
+
+  if not GameStands(DirectoryName) then
   begin
     Result :=
       'В выбранной папке не найдена установленная Dead Air 0.98b или Dead Air Revolution II.' + #13#10 +
@@ -673,10 +748,10 @@ begin
 
 #ifndef MaintenanceOnly
     // Before the download, not after it.
-    if Result and not ContentFreeSpaceOk(WizardDirValue, FreeBytes) then
+    if Result and not ContentFreeSpaceOk(WizardDirValue, BytesToInstall(WizardDirValue), FreeBytes) then
     begin
       SuppressibleMsgBox('На выбранном диске недостаточно места. Нужно около ' +
-        IntToStr({#ContentBytes} / 1073741824 + 1) + ' ГБ, доступно ' +
+        IntToStr(BytesToInstall(WizardDirValue) / 1073741824 + 1) + ' ГБ, доступно ' +
         IntToStr(FreeBytes / 1073741824) + ' ГБ.', mbError, MB_OK, IDOK);
       Result := False;
     end;
@@ -932,6 +1007,15 @@ begin
     'reason=install-commit'#10 +
     'time=0'#10,
     False);
+
+  // From here on the installation answers for the files of the game as well: the commit, a repair and the removal read them
+  // out of this list.
+  if WholeGame(WizardDirValue) and not FileCopy(ExpandConstant('{tmp}\game-files.txt'),
+    GameFilesList(WizardDirValue), False) then
+  begin
+    Result := 'Не удалось записать список файлов игры.';
+    exit;
+  end;
 #endif
 
   // The original x86 game is backed up unconditionally: it is the only restore target that
@@ -989,6 +1073,7 @@ begin
   DeleteFile(AddBackslash(ControlDirectory) + 'port-version.txt');
   DeleteFile(AddBackslash(ControlDirectory) + 'managed-files.txt');
   DeleteFile(AddBackslash(ControlDirectory) + 'content-manifest.txt');
+  DeleteFile(AddBackslash(ControlDirectory) + 'game-files.txt');
   DeleteFile(AddBackslash(ControlDirectory) + 'content-state.txt');
   DeleteFile(AddBackslash(ControlDirectory) + 'content-incomplete.txt');
   DeleteFile(AddBackslash(ControlDirectory) + 'rejected-deltas.txt');
@@ -1237,6 +1322,44 @@ begin
   DelTree(AddBackslash(GameDirectory) + '.dead-air-x64\content-cache', True, True, True);
 end;
 
+// The files of the game itself, where the installation brought them: a game of the player's own has no such list and stays.
+function RemoveGameFiles(GameDirectory: String; var Remaining: String): Boolean;
+var
+  Rows: TArrayOfString;
+  Index: Integer;
+  Place: String;
+  Target: String;
+begin
+  Result := True;
+  if not LoadStringsFromFile(GameFilesList(GameDirectory), Rows) then
+    exit;
+  for Index := 0 to GetArrayLength(Rows) - 1 do
+  begin
+    Place := Trim(Rows[Index]);
+    // Of a row <hash> <size> <place>, parted by tabs; the lines above the rows have none.
+    if Pos(#9, Place) <> 65 then
+      Continue;
+    Place := Copy(Place, 66, Length(Place) - 65);
+    Place := Copy(Place, Pos(#9, Place) + 1, Length(Place));
+    StringChangeEx(Place, '/', '\', True);
+    if (Place = '') or (Pos(#9, Place) > 0) or (Pos('..', Place) > 0) or (Pos(':', Place) > 0) or (Copy(Place, 1, 1) = '\') then
+      Continue;
+    Target := AddBackslash(GameDirectory) + Place;
+    if (CompareText(ExtractFileDir(Target), RemoveBackslashUnlessRoot(GameDirectory)) <> 0) and
+       IsReparsePoint(ExtractFileDir(Target)) then
+      Continue;
+    if not FileExists(Target) or DeleteFile(Target) then
+      Continue;
+    if not MoveFileExDeleteW(Target, 0, MoveFileDelayUntilReboot) then
+    begin
+      Remaining := Remaining + Target + #13#10;
+      Result := False;
+    end;
+  end;
+  // Only an empty folder goes: whatever else is there is the player's.
+  RemoveDir(AddBackslash(GameDirectory) + 'database');
+end;
+
 procedure LayoutMaintenanceForm(Sender: TObject);
 var
   Dpi: Cardinal;
@@ -1341,8 +1464,12 @@ begin
     DescriptionLabel.AutoSize := False;
     DescriptionLabel.Color := clWhite;
     DescriptionLabel.WordWrap := True;
-    DescriptionLabel.Caption :=
-      'Dead Air: Refined {#PortVersion} будет удалён вместе с загруженным игровым контентом.';
+    if FileExists(GameFilesList(ExpandConstant('{app}'))) then
+      DescriptionLabel.Caption :=
+        'Dead Air: Refined {#PortVersion} будет удалена вместе с файлами игры. Сохранения и установленные моды останутся.'
+    else
+      DescriptionLabel.Caption :=
+        'Dead Air: Refined {#PortVersion} будет удалена вместе с загруженным игровым контентом.';
 
     ActionLabel := TNewStaticText.Create(ActionForm);
     ActionLabel.Parent := ContentPanel;
@@ -1449,6 +1576,7 @@ begin
   end;
 
   DeleteFile(AddBackslash(ContentCacheDirectory(ExpandConstant('{app}'))) + 'pending-manifest.txt');
+  DeleteFile(AddBackslash(ContentCacheDirectory(ExpandConstant('{app}'))) + 'pending-game.txt');
 #endif
 end;
 
@@ -1513,6 +1641,8 @@ begin
   // leave gigabytes behind that nothing can name. The restore failure below exits early, and
   // that is harmless now precisely because content has already been dealt with.
   ContentRemoved := RemoveContentBundles(GameDirectory, Remaining);
+  if not RemoveGameFiles(GameDirectory, Remaining) then
+    ContentRemoved := False;
 
   if RestoreOriginalX86OnUninstall then
   begin

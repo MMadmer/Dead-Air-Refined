@@ -71,19 +71,28 @@ the system's file cache then, where the loader finds them.
 - **A wish is a function the job calls**: it looks up the names, so it costs the one who leaves it nothing, on the game
   thread too. It names whole files or their first bytes; once those are there it may read them and name more - the levels of a
   texture its header places, the motions a model names. A file that lies packed in an archive comes whole and is not looked into.
+- **The most urgent wish is met first**: a wish has the place and the need of the work it is for, by the order of the lane,
+  and up to 64 are met together, fewer if they name 16 MB. Who knows many files at once leaves a wish for each, so that a
+  texture on the screen waits for some of them and not for all.
+- **Work of the lane leaves its wish by `Lane::read_ahead`**, after it was added: the wish goes by its ticket. Once a loader
+  has taken the work it reads the files itself, and nothing is looked up or opened for it a second time.
 - **Nothing rests on it.** A wish that comes too late, a file that is not there, a machine with less than 512 MB of memory to
   spare: the file is read as it is opened. No answer, no handle and no error comes back.
 - **What the names mean changes under a `ReadAhead::Pause`** beside the lane's: it forgets what was wished for, waits for
-  the step of 16 MB under way and lets nothing begin.
+  the one wish or the step of 16 MB under way and lets nothing begin.
+- **What it brings is measured** by the suite `files_bench` of the unit tests: two loaders over 400 files, in an archive and
+  loose, with and without the wishes, once from the disk (`Platform::forget_cached_file`) and once from the memory. A wish for
+  a loose file opens it a second time, which is what the last of these numbers shows; run it where a virus scanner looks at
+  every open too.
 
 | Who wishes | For what |
 |---|---|
 | a texture's request (`texture_read_ahead`) | the header, then the levels the load will copy |
 | `IRender::model_Announce` | the model, then the files of motions it names that are not in the memory |
-| who comes online (`Spawner`) | the recordings his section and his voice name; their sources are prepared, not read |
-| `IGame_Persistent::Level_Set` | `level` and every `level.*` of the level, which its loading takes one after another |
+| who comes online (`Spawner`) | the recordings his section and his voice name, after everything that will be seen; their sources are prepared, not read |
+| `IGame_Persistent::Level_Set` | `level` and every `level.*` of the level, which its loading takes one after another, before all else |
 
-New work of the lane that reads files leaves its wish where it is queued.
+New work of the lane that reads files leaves its wish right after it is added.
 
 There is no second way of reading beside the mappings. A direct read into the memory of an upload would need every level
 of a texture to lie at a multiple of its blocks' size from a sector of the disk, and in an archive the files follow one
@@ -160,8 +169,9 @@ its instances: copies that share its buffers, its bones and its motions and have
 - **Who announces**: an entity the level is to make an object of (`Spawner`), an item the player gets - the model his
   hands would hold, an outfit's models and its hands -, the casings of the weapons, the models of the item pictures, the
   objects of `-prefetch`.
-- **The hands of the player are a model of their own** (`ModelUse::Hands`): the same file with the motions the game adds
-  to it, under a key of its own.
+- **The game may add files of motions to those a model names**, with the request for it. It is then a model of its own,
+  under a key of its own. The hands of the player are asked for so, and which files they get only the game knows
+  (`hands_motions`, `src/xrGame/da_hud_hands.h`). A model does without an added file that is not there; the log says so.
 - **References** are the instances in the game, the work on its way and the models the game's settings keep
   (`prefetch_visuals_<game type>` with `-prefetch`). An instance that is let go of is kept for the next who asks, four of a model
   at most.
@@ -194,6 +204,10 @@ file share it (`Render/MotionSets.h`).
 - **What belongs to a model is the model's** (`CKinematicsAnimated::Rig`): of every set which track moves which bone, the
   parts its cycles play on, from its first set or from its own `<model>.ltx`, and the pose it is bound in. A bone that a set
   or a motion does not tell stands as it is bound.
+- **A set that fits a model in part is told in the log** when the model is read: the set, the model, how many bones have no
+  track and the first of them. A model of the world plays it. The hands and what they hold (`LL_KeepAuthoredBlends`) do not
+  play a cycle that leaves out the root or a bone of its part: they keep the motion they have, for a limb that falls back to
+  where it is bound is seen at once there.
 - **A damaged file is told in the log, by its name and the motion's**, and what can be read of it plays: a motion without
   keys leaves the model as it is bound, tracks of bones the model has not move nothing. A model has 256 bones at most; one
   whose bones do not make a tree, or an animated one without a motion, is refused like any other model that does not load.

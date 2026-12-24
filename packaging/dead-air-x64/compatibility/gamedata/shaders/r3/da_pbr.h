@@ -26,7 +26,7 @@
 
 // da_pbr (cl_da_pbr): x the hue a stock material's reflection takes per unit of its metal slices' share, y the f0 of
 // a set's dielectric, z the frame & 63 (the dither of a set's metal bit), w unused.
-uniform float4 da_pbr;
+static const float4 da_pbr = da_frame.da_pbr;
 
 // (1 - c)^5 of Schlick's Fresnel.
 float da_pow5(float c)

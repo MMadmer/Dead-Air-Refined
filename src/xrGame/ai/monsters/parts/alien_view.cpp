@@ -1,0 +1,250 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "StdAfx.h"
+
+#include "ai/monsters/parts/alien_view.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "Common/math/Damp.h"
+#include "Actor.h"
+#include "ActorEffector.h"
+#include "HudItem.h"
+#include "Inventory.h"
+#include "Level.h"
+#include "sound_player.h"
+#include "xrEngine/CustomHUD.h"
+
+namespace
+{
+constexpr u32 sound_of_view = MonsterSound::eMonsterSoundCustom | 7;
+}
+
+////////////////////////////////////////////////////////////////////////////////////
+// CAlienEffectorPP
+////////////////////////////////////////////////////////////////////////////////////
+class CAlienEffectorPP : public CEffectorPP
+{
+    using inherited = CEffectorPP;
+
+    SPPInfo state;
+    float factor;
+    float target_factor;
+
+public:
+    CAlienEffectorPP(const SPPInfo& ppi, EEffectorPPType type);
+    ~CAlienEffectorPP() override;
+
+    void Update(float new_factor) { factor = new_factor; }
+    void Destroy();
+
+private:
+    bool Process(SPPInfo& pp) override;
+};
+
+CAlienEffectorPP::CAlienEffectorPP(const SPPInfo& ppi, EEffectorPPType type) : CEffectorPP(type, flt_max, false)
+{
+    state = ppi;
+    factor = 0.f;
+    target_factor = 1.f;
+}
+
+CAlienEffectorPP::~CAlienEffectorPP() {}
+#define PERIOD_SPEED 0.3f
+
+bool CAlienEffectorPP::Process(SPPInfo& pp)
+{
+    inherited::Process(pp);
+
+    if (fsimilar(factor, target_factor))
+    {
+        target_factor = (target_factor > 0.5f) ? .3f : .6f;
+    }
+
+    def_lerp(factor, target_factor, PERIOD_SPEED, Device.fTimeDelta);
+    pp.lerp(pp_identity, state, factor);
+
+    return TRUE;
+}
+
+void CAlienEffectorPP::Destroy()
+{
+    fLifeTime = 0.f;
+    CAlienEffectorPP* self = this;
+    xr_delete(self);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Alien Camera Effector
+//////////////////////////////////////////////////////////////////////////
+
+class CAlienEffector final : public CEffectorCam
+{
+    static constexpr float DELTA_ANGLE_X = 10.f * PI / 180;
+    static constexpr float DELTA_ANGLE_Y = 10.f * PI / 180;
+    static constexpr float DELTA_ANGLE_Z = 10.f * PI / 180.f;
+    static constexpr float ANGLE_SPEED = 0.2f;
+
+    static constexpr float MIN_FOV = 70.f;
+    static constexpr float MAX_FOV = 175.f;
+    static constexpr float FOV_SPEED = 80.f;
+    static constexpr float MAX_CAMERA_DIST = 3.5f;
+
+private:
+    using inherited = CEffectorCam;
+
+    Fvector dangle_target;
+    Fvector dangle_current;
+
+    CBaseMonster* monster;
+
+    float m_current_fov;
+    Fmatrix m_prev_eye_matrix;
+    float m_inertion;
+
+public:
+    CAlienEffector(ECamEffectorType type, CBaseMonster* obj);
+    bool ProcessCam(CameraPose& view) override;
+};
+
+CAlienEffector::CAlienEffector(ECamEffectorType type, CBaseMonster* obj) : inherited(type, flt_max)
+{
+    dangle_target.set(angle_normalize(Random.randFs(DELTA_ANGLE_X)), angle_normalize(Random.randFs(DELTA_ANGLE_Y)),
+        angle_normalize(Random.randFs(DELTA_ANGLE_Z)));
+    dangle_current.set(0.f, 0.f, 0.f);
+
+    monster = obj;
+
+    m_prev_eye_matrix.c = get_head_position(monster);
+    m_prev_eye_matrix.k = monster->Direction();
+    Fvector::generate_orthonormal_basis(m_prev_eye_matrix.k, m_prev_eye_matrix.j, m_prev_eye_matrix.i);
+    m_inertion = 1.f;
+    m_current_fov = MIN_FOV;
+}
+
+bool CAlienEffector::ProcessCam(CameraPose& view)
+{
+    // set angle
+    if (angle_lerp(dangle_current.x, dangle_target.x, ANGLE_SPEED, Device.fTimeDelta))
+    {
+        dangle_target.x = angle_normalize(Random.randFs(DELTA_ANGLE_X));
+    }
+
+    if (angle_lerp(dangle_current.y, dangle_target.y, ANGLE_SPEED, Device.fTimeDelta))
+    {
+        dangle_target.y = angle_normalize(Random.randFs(DELTA_ANGLE_Y));
+    }
+
+    if (angle_lerp(dangle_current.z, dangle_target.z, ANGLE_SPEED, Device.fTimeDelta))
+    {
+        dangle_target.z = angle_normalize(Random.randFs(DELTA_ANGLE_Z));
+    }
+
+    // update inertion
+    Fmatrix cur_matrix;
+    cur_matrix.k = monster->Direction();
+    cur_matrix.c = get_head_position(monster);
+
+    float rel_dist = m_prev_eye_matrix.c.distance_to(cur_matrix.c) / MAX_CAMERA_DIST;
+    clamp(rel_dist, 0.f, 1.f);
+
+    def_lerp(m_inertion, 1 - rel_dist, rel_dist, Device.fTimeDelta);
+
+    // set pos and dir with inertion
+    const float left = Damp::left_of_share(m_inertion, Device.fTimeDelta);
+    m_prev_eye_matrix.c.inertion(cur_matrix.c, left);
+    m_prev_eye_matrix.k.inertion(cur_matrix.k, left);
+    Fvector::generate_orthonormal_basis_normalized(m_prev_eye_matrix.k, m_prev_eye_matrix.j, m_prev_eye_matrix.i);
+
+    view.look(m_prev_eye_matrix.k, m_prev_eye_matrix.j);
+    view.position = m_prev_eye_matrix.c;
+
+    // set fov
+    float rel_speed = monster->m_fCurSpeed / 15.f;
+    clamp(rel_speed, 0.f, 1.f);
+
+    float m_target_fov = MIN_FOV + (MAX_FOV - MIN_FOV) * rel_speed;
+    def_lerp(m_current_fov, m_target_fov, FOV_SPEED, Device.fTimeDelta);
+
+    view.fov = m_current_fov;
+    //////////////////////////////////////////////////////////////////////////
+
+    // Установить углы смещения
+    view.turn(dangle_current.x, dangle_current.y, dangle_current.z);
+
+    return TRUE;
+}
+
+void AlienView::load(pcstr section) { m_picture = read_picture(pSettings->r_string(section, "vampire_effector")); }
+
+void AlienView::reload()
+{
+    add_sound("Sound_Alien", MonsterSound::eCriticalPriority, u32(MonsterSound::eCaptureAllChannels), sound_of_view);
+}
+
+void AlienView::reinit()
+{
+    m_player.reinit();
+    m_open = false;
+    m_crosshair = false;
+}
+
+void AlienView::update()
+{
+    if (m_open)
+        body.sound().play(sound_of_view);
+}
+
+void AlienView::open()
+{
+    // The actor can be gone while the creature is still being updated (death, level change).
+    if (m_open || !Actor())
+        return;
+    m_player.install(Actor());
+    m_player.dont_need_turn();
+
+    if (!body.EnemyMan.get_enemy())
+        body.EnemyMemory.learn(*Actor(), Perception::Source::script);
+
+    m_hands.take({.owner = hands::Owner::Beast});
+
+    m_crosshair = !!psHUD_Flags.is(HUD_CROSSHAIR_RT);
+    if (m_crosshair)
+        psHUD_Flags.set(HUD_CROSSHAIR_RT, FALSE);
+
+    CameraRig& cameras = Actor()->Cameras();
+    m_picture_id = cameras.RequestPPEffectorId();
+    m_effector_pp = xr_new<CAlienEffectorPP>(m_picture, m_picture_id);
+    cameras.AddPPEffector(m_effector_pp);
+
+    m_camera_id = cameras.RequestCamEffectorId();
+    cameras.AddCamEffector(xr_new<CAlienEffector>(m_camera_id, &body));
+
+    body.state_invisible = true;
+    body.setVisible(false);
+    m_open = true;
+}
+
+void AlienView::close()
+{
+    if (!m_open)
+        return;
+
+    if (m_player.is_controlling())
+        m_player.release();
+    m_hands.give_back();
+    if (m_crosshair)
+        psHUD_Flags.set(HUD_CROSSHAIR_RT, TRUE);
+
+    // Without the actor the rest is still to be done.
+    if (Actor())
+    {
+        Actor()->Cameras().RemoveCamEffector(m_camera_id);
+        Actor()->Cameras().RemovePPEffector(m_picture_id);
+    }
+    if (m_effector_pp)
+        m_effector_pp->Destroy();
+    m_effector_pp = nullptr;
+
+    m_open = false;
+    body.state_invisible = false;
+    body.setVisible(true);
+}

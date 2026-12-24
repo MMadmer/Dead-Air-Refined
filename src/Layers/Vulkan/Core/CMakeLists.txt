@@ -4,9 +4,11 @@
 add_library(xrVulkanCore STATIC)
 
 target_sources(xrVulkanCore PRIVATE
+    constant_sets.h
     descriptor_sets.h
     gvk.h
     gvk_format.h
+    gvk_result.h
     gvk_system.h
     gvk_types.h
     gvk_vertex.h
@@ -21,6 +23,7 @@ target_sources(xrVulkanCore PRIVATE
     vk_prewarm.cpp
     vk_device.cpp
     vk_objects.cpp
+    vk_transient.cpp
     vk_context_state.cpp
     vk_context_ops.cpp
     vk_stream.h

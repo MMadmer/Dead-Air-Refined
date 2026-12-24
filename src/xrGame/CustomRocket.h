@@ -60,8 +60,6 @@ public:
     //	Rocket Properties
     //////////////////////////////////////////////////////////////////////////
 public:
-#ifdef DEBUG
-#endif
     virtual void StartEngine();
     virtual void StopEngine();
     virtual void UpdateEngine();
@@ -108,7 +106,7 @@ protected:
     //обработка столкновения
     virtual void Contact(const Fvector& pos, const Fvector& normal);
     void PlayContact();
-    static void ObjectContactCallback(bool& do_collide, SPHContact& contact);
+    static void on_contact(const SPHContactEvent& contact);
 
     //////////////////////////////////////////////////////////////////////////
     //	Lights

@@ -8,7 +8,7 @@ Ninja and the compiler remove nothing they stopped needing. Removed here:
   - the build files and the folders of configurations CMakePresets.json no longer has;
   - debug and link databases whose program is gone;
   - over the cap, the whole of the configuration that was built longest ago, never the newest.
-Nothing outside of the build folder and bin/x64 is touched, so a build after a sweep has nothing to do again.
+Nothing outside of the build folder and the folder of its programs is touched, so a build after a sweep has nothing to do again.
 """
 import argparse
 import json
@@ -31,7 +31,9 @@ def configurations():
 
 class Sweep:
     def __init__(self, build, dry):
-        self.build, self.programs, self.dry = build, REPO / "bin" / "x64", dry
+        # A tree that keeps its programs to itself has them in bin (cmake/XRay.Build.cmake).
+        own = build / "bin"
+        self.build, self.programs, self.dry = build, own if own.is_dir() else REPO / "bin" / "x64", dry
         self.count = self.bytes = 0
         cache = (build / "CMakeCache.txt").read_text(encoding="utf-8", errors="replace")
         self.ninja = re.search(r"^CMAKE_MAKE_PROGRAM:\w+=(.+)$", cache, re.M)[1]

@@ -37,8 +37,7 @@ struct ImGuiVkTexture
 
 struct ImGuiVk
 {
-    gvk::VertexShader* vs{};
-    gvk::PixelShader* ps{};
+    gvk::Program* program{};
     gvk::InputLayout* layout{};
     gvk::Buffer* vertices{};
     gvk::Buffer* indices{};
@@ -78,9 +77,16 @@ bool imgui_create_objects()
 {
     gvk::Device* device = HW.pDevice;
     xr_vector<u8> vs, ps;
-    if (!imgui_shader("imgui_vs.hlsl", imgui_vs, "vs_6_0", vs) || !imgui_shader("imgui_ps.hlsl", imgui_ps, "ps_6_0", ps) ||
-        FAILED(device->CreateVertexShader(vs.data(), vs.size(), nullptr, &g_imgui.vs)) ||
-        FAILED(device->CreatePixelShader(ps.data(), ps.size(), nullptr, &g_imgui.ps)))
+    gvk::ProgramDesc shaders;
+    const bool made = imgui_shader("imgui_vs.hlsl", imgui_vs, "vs_6_0", vs) &&
+        imgui_shader("imgui_ps.hlsl", imgui_ps, "ps_6_0", ps) &&
+        gvk::Succeeded(device->CreateVertexShader(vs.data(), vs.size(), nullptr, &shaders.vs)) &&
+        gvk::Succeeded(device->CreatePixelShader(ps.data(), ps.size(), nullptr, &shaders.ps)) &&
+        gvk::Succeeded(device->CreateProgram(shaders, &g_imgui.program));
+    // The program holds them.
+    imgui_release(shaders.vs);
+    imgui_release(shaders.ps);
+    if (!made)
     {
         Msg("! [imgui] the Vulkan renderer's ImGui shaders could not be made");
         return false;
@@ -160,8 +166,7 @@ void imgui_destroy_objects()
     imgui_release(g_imgui.indices);
     imgui_release(g_imgui.vertices);
     imgui_release(g_imgui.layout);
-    imgui_release(g_imgui.ps);
-    imgui_release(g_imgui.vs);
+    imgui_release(g_imgui.program);
     g_imgui.vertex_capacity = g_imgui.index_capacity = 0;
 }
 
@@ -224,13 +229,9 @@ void imgui_setup_state(const ImDrawData* data, gvk::Context* context)
     context->IASetVertexBuffers(0, 1, &g_imgui.vertices, &stride, &offset);
     context->IASetIndexBuffer(g_imgui.indices, sizeof(ImDrawIdx) == 2 ? gvk::FORMAT_R16_UINT : gvk::FORMAT_R32_UINT, 0);
     context->IASetPrimitiveTopology(gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->VSSetShader(g_imgui.vs, nullptr, 0);
+    context->SetProgram(g_imgui.program);
     context->SetConstants(&constants, 1);
-    context->PSSetShader(g_imgui.ps, nullptr, 0);
     context->SetSamplers(gvk::Stage::PS, 0, 1, &g_imgui.linear);
-    context->GSSetShader(nullptr, nullptr, 0);
-    context->HSSetShader(nullptr, nullptr, 0);
-    context->DSSetShader(nullptr, nullptr, 0);
     const float factor[4]{};
     context->OMSetBlendState(g_imgui.blend, factor, 0xffffffff);
     context->OMSetDepthStencilState(g_imgui.depth, 0);
@@ -248,12 +249,12 @@ bool imgui_grow(gvk::Buffer*& buffer, int& capacity, int needed, int spare, UINT
     desc.Usage = gvk::USAGE_DYNAMIC;
     desc.BindFlags = bind;
     desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
-    return SUCCEEDED(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer));
+    return gvk::Succeeded(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer));
 }
 
 void imgui_render(ImDrawData* data)
 {
-    if (data->DisplaySize.x <= 0.f || data->DisplaySize.y <= 0.f || !g_imgui.vs)
+    if (data->DisplaySize.x <= 0.f || data->DisplaySize.y <= 0.f || !g_imgui.program)
         return;
     if (data->Textures)
     {
@@ -270,9 +271,9 @@ void imgui_render(ImDrawData* data)
         return;
     gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
     gvk::MappedSubresource vtx{}, idx{};
-    if (FAILED(context->Map(g_imgui.vertices, 0, gvk::MAP_WRITE_DISCARD, 0, &vtx)))
+    if (gvk::Failed(context->Map(g_imgui.vertices, 0, gvk::MAP_WRITE_DISCARD, 0, &vtx)))
         return;
-    if (FAILED(context->Map(g_imgui.indices, 0, gvk::MAP_WRITE_DISCARD, 0, &idx)))
+    if (gvk::Failed(context->Map(g_imgui.indices, 0, gvk::MAP_WRITE_DISCARD, 0, &idx)))
     {
         context->Unmap(g_imgui.vertices, 0);
         return;
@@ -339,7 +340,7 @@ void dxImGuiRender::SetState(ImDrawData* data)
 
 void dxImGuiRender::Frame()
 {
-    if (!g_imgui.vs)
+    if (!g_imgui.program)
         imgui_create_objects();
 }
 

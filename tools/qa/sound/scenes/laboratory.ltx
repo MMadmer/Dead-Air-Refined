@@ -1,0 +1,65 @@
+; An underground laboratory: a corridor of concrete that opens into a hall, a machine there, water somewhere, the place
+; itself. Something growls behind the corner, and it is louder than all of them.
+[scene]
+seconds     = 10
+game_tables = on
+room        = on
+[material.concrete]
+absorption   = 0.01, 0.02, 0.03
+transmission = 0, 0, 0
+scattering   = 0.1
+[wall.floor]
+from     = -2, -2, -10
+to       = 12, -1.7, 24
+material = concrete
+[wall.ceiling]
+from     = -2, 1.3, -10
+to       = 12, 1.6, 24
+material = concrete
+[wall.left]
+from     = -2.3, -2, -10
+to       = -2, 1.6, 24
+material = concrete
+[wall.back]
+from     = -2.3, -2, -10.3
+to       = 12, 1.6, -10
+material = concrete
+[wall.front]
+from     = -2.3, -2, 24
+to       = 12, 1.6, 24.3
+material = concrete
+[wall.corner]
+from     = 2, -2, -10
+to       = 12, 1.6, 7
+material = concrete
+[wall.end]
+from     = 12, -2, 7
+to       = 12.3, 1.6, 24
+material = concrete
+
+[sound.air]
+file   = ambient\background\underground_bkg_1
+flat   = on
+looped = on
+[sound.far_off]
+file     = ambient\ugrnd\rnd_ugrnd_amb_1
+position = 5, 0, 22
+start    = 0.3
+[sound.machine]
+file     = ambient\transformer_hum1
+position = -1.5, 0, 12
+looped   = on
+[sound.water]
+file     = ambient\ugrnd\ugrnd_drip_2
+position = 1, -1.5, 6
+start    = 1
+[sound.growl]
+file     = monsters\bloodsucker\sucker_growl_1
+position = 5, -1, 9
+start    = 6
+
+[expect]
+loudness       = -28, -15
+peak_below     = -0.5
+level.place    = 2.5, 5.5, all, -36, -18
+level.growl    = 6.1, 8, all, -30, -9

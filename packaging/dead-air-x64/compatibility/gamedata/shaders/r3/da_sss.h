@@ -2,6 +2,8 @@
 #ifndef da_sss_h_included
 #define da_sss_h_included
 
+#include "shared\frame_constants.h"
+
 // Screen-space contact shadows (ported from the sibling engine, d13e266).
 //
 // The sun shadow map covers tens of metres at one resolution, so anything thinner than a
@@ -18,7 +20,7 @@
 //     thickness: a depth gap larger than it counts as "the ray passed BEHIND the object".
 
 // x = strength (0 = off), y = ray length in metres, z = thickness, w = step count.
-uniform float4 da_sss;
+static const float4 da_sss = da_frame.da_sss;
 
 // Screen point from a view-space position, using the same pair of numbers
 // gbuffer_load_data uses to reconstruct the position. No projection matrix needed:

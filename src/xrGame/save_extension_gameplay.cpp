@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "save_extension_gameplay.h"
+#include "save_bytes.h"
 #include "save_components.h"
 #include "xms_game.h"
 
@@ -19,10 +20,8 @@
 #include "player/Adrenaline.h"
 #include "voxel_terrain_game.h"
 
-#include <bit>
 #include <cmath>
 #include <limits>
-#include <type_traits>
 
 namespace SaveExtensionGameplay
 {
@@ -39,52 +38,16 @@ constexpr size_t helmetRecordSize = 2 * sizeof(u16) + sizeof(u32);
 constexpr size_t artefactRecordSize = 2 * sizeof(u16) + 2 * sizeof(u32) +
     artefactOverrideValueCount * sizeof(float);
 constexpr u32 maxObjectRecords = std::numeric_limits<u16>::max();
-constexpr u32 artefactKnownMask = (1u << artefactOverrideValueCount) - 1u;
 
 // An id is somebody else's after that many others, whenever the game is saved and loaded in between.
 constexpr size_t maxGivenBackIds = 4096;
 xr_vector<u16> givenBackIds;
 
-template <typename T>
-void write_value(u8*& cursor, const T& value)
+// Whether the payload is a count and that many records of this size, which are what is left to read then.
+bool read_count(SaveBytes::Reader& payload, size_t recordSize, u32& count)
 {
-    static_assert(std::is_unsigned_v<T>);
-    for (size_t index = 0; index < sizeof(value); ++index)
-        cursor[index] = static_cast<u8>(value >> (index * 8));
-    cursor += sizeof(value);
-}
-
-void write_value(u8*& cursor, float value)
-{
-    write_value(cursor, std::bit_cast<u32>(value));
-}
-
-template <typename T>
-void read_value(const u8*& cursor, T& value)
-{
-    static_assert(std::is_unsigned_v<T>);
-    value = 0;
-    for (size_t index = 0; index < sizeof(value); ++index)
-        value |= static_cast<T>(cursor[index]) << (index * 8);
-    cursor += sizeof(value);
-}
-
-void read_value(const u8*& cursor, float& value)
-{
-    u32 bits = 0;
-    read_value(cursor, bits);
-    value = std::bit_cast<float>(bits);
-}
-
-bool decode_count(const xr_vector<u8>& payload, size_t recordSize, u32& count, const u8*& cursor)
-{
-    if (payload.size() < countSize)
-        return false;
-
-    cursor = payload.data();
-    read_value(cursor, count);
-    return count <= maxObjectRecords &&
-        payload.size() == countSize + static_cast<size_t>(count) * recordSize;
+    payload.read(count);
+    return payload.good() && count <= maxObjectRecords && payload.left() == static_cast<size_t>(count) * recordSize;
 }
 
 template <typename T>
@@ -130,39 +93,40 @@ bool add_records(ChunkMutationList& mutations, u32 type, const xr_vector<Record>
     if (records.size() > maxObjectRecords)
         return false;
 
-    xr_vector<u8> payload(countSize + records.size() * recordSize);
-    u8* cursor = payload.data();
-    write_value(cursor, static_cast<u32>(records.size()));
+    xr_vector<u8> payload;
+    payload.reserve(countSize + records.size() * recordSize);
+    SaveBytes::Writer writer(payload);
+    writer.write(static_cast<u32>(records.size()));
     for (size_t index = 0; index < records.size(); ++index)
     {
         const Record& record = records[index];
-        if (record.objectId == u16(-1) || (index && record.objectId <= records[index - 1].objectId) || !encoder(record, cursor))
+        if (record.objectId == u16(-1) || (index && record.objectId <= records[index - 1].objectId) || !encoder(record, writer))
             return false;
     }
     add_mutation(mutations, type, std::move(payload), !records.empty());
     return true;
 }
 
-bool encode_fouling_record(const SWeaponFoulingSaveState& record, u8*& cursor)
+bool encode_fouling_record(const SWeaponFoulingSaveState& record, SaveBytes::Writer& writer)
 {
     if (record.reserved || (!record.fouling && !record.stress && !record.wear && !record.foulingStage))
         return false;
 
-    write_value(cursor, record.objectId);
-    write_value(cursor, record.reserved);
-    write_value(cursor, record.sectionChecksum);
-    write_value(cursor, record.fouling);
-    write_value(cursor, record.stress);
-    write_value(cursor, record.wear);
-    write_value(cursor, record.foulingStage);
+    writer.write(record.objectId);
+    writer.write(record.reserved);
+    writer.write(record.sectionChecksum);
+    writer.write(record.fouling);
+    writer.write(record.stress);
+    writer.write(record.wear);
+    writer.write(record.foulingStage);
     return true;
 }
 
 bool decode_fouling_chunk(const xr_vector<u8>& payload, xr_vector<SWeaponFoulingSaveState>& records)
 {
     u32 count = 0;
-    const u8* cursor = nullptr;
-    if (!decode_count(payload, weaponFoulingRecordSize, count, cursor))
+    SaveBytes::Reader reader(payload);
+    if (!read_count(reader, weaponFoulingRecordSize, count))
         return false;
 
     records.clear();
@@ -171,13 +135,8 @@ bool decode_fouling_chunk(const xr_vector<u8>& payload, xr_vector<SWeaponFouling
     for (u32 i = 0; i < count; ++i)
     {
         SWeaponFoulingSaveState record;
-        read_value(cursor, record.objectId);
-        read_value(cursor, record.reserved);
-        read_value(cursor, record.sectionChecksum);
-        read_value(cursor, record.fouling);
-        read_value(cursor, record.stress);
-        read_value(cursor, record.wear);
-        read_value(cursor, record.foulingStage);
+        reader.read(record.objectId, record.reserved, record.sectionChecksum, record.fouling, record.stress, record.wear,
+            record.foulingStage);
         if (record.objectId == u16(-1) || record.reserved ||
             (!record.fouling && !record.stress && !record.wear && !record.foulingStage))
         {
@@ -191,23 +150,23 @@ bool decode_fouling_chunk(const xr_vector<u8>& payload, xr_vector<SWeaponFouling
     return true;
 }
 
-bool encode_actor_record(const SActorAdrenalineSaveState& record, u8*& cursor)
+bool encode_actor_record(const SActorAdrenalineSaveState& record, SaveBytes::Writer& writer)
 {
     if (!std::isfinite(record.remaining) || record.remaining <= 0.f)
         return false;
 
-    write_value(cursor, record.objectId);
-    write_value(cursor, u16{});
-    write_value(cursor, record.sectionChecksum);
-    write_value(cursor, record.remaining);
+    writer.write(record.objectId);
+    writer.write(u16{});
+    writer.write(record.sectionChecksum);
+    writer.write(record.remaining);
     return true;
 }
 
 bool decode_actor_chunk(const xr_vector<u8>& payload, xr_vector<SActorAdrenalineSaveState>& records)
 {
     u32 count = 0;
-    const u8* cursor = nullptr;
-    if (!decode_count(payload, actorRecordSize, count, cursor))
+    SaveBytes::Reader reader(payload);
+    if (!read_count(reader, actorRecordSize, count))
         return false;
 
     records.clear();
@@ -217,10 +176,7 @@ bool decode_actor_chunk(const xr_vector<u8>& payload, xr_vector<SActorAdrenaline
     {
         SActorAdrenalineSaveState record;
         u16 reserved = 0;
-        read_value(cursor, record.objectId);
-        read_value(cursor, reserved);
-        read_value(cursor, record.sectionChecksum);
-        read_value(cursor, record.remaining);
+        reader.read(record.objectId, reserved, record.sectionChecksum, record.remaining);
         if (record.objectId == u16(-1) || reserved || !std::isfinite(record.remaining) || record.remaining <= 0.f)
         {
             ++skipped;
@@ -233,19 +189,19 @@ bool decode_actor_chunk(const xr_vector<u8>& payload, xr_vector<SActorAdrenaline
     return true;
 }
 
-bool encode_helmet_record(const SHelmetFilterSaveState& record, u8*& cursor)
+bool encode_helmet_record(const SHelmetFilterSaveState& record, SaveBytes::Writer& writer)
 {
-    write_value(cursor, record.objectId);
-    write_value(cursor, record.elapsed);
-    write_value(cursor, record.sectionChecksum);
+    writer.write(record.objectId);
+    writer.write(record.elapsed);
+    writer.write(record.sectionChecksum);
     return true;
 }
 
 bool decode_helmet_chunk(const xr_vector<u8>& payload, xr_vector<SHelmetFilterSaveState>& records)
 {
     u32 count = 0;
-    const u8* cursor = nullptr;
-    if (!decode_count(payload, helmetRecordSize, count, cursor))
+    SaveBytes::Reader reader(payload);
+    if (!read_count(reader, helmetRecordSize, count))
         return false;
 
     records.clear();
@@ -254,9 +210,7 @@ bool decode_helmet_chunk(const xr_vector<u8>& payload, xr_vector<SHelmetFilterSa
     for (u32 i = 0; i < count; ++i)
     {
         SHelmetFilterSaveState record;
-        read_value(cursor, record.objectId);
-        read_value(cursor, record.elapsed);
-        read_value(cursor, record.sectionChecksum);
+        reader.read(record.objectId, record.elapsed, record.sectionChecksum);
         if (record.objectId == u16(-1))
         {
             ++skipped;
@@ -269,39 +223,25 @@ bool decode_helmet_chunk(const xr_vector<u8>& payload, xr_vector<SHelmetFilterSa
     return true;
 }
 
-bool artefact_record_valid(const SArtefactOverrideSaveState& record)
+bool encode_artefact_record(const SArtefactOverrideSaveState& record, SaveBytes::Writer& writer)
 {
-    const u32 knownMask = record.changedMask & artefactKnownMask;
-    if (record.objectId == u16(-1) || !knownMask)
+    if (!record.valid())
         return false;
 
-    for (u32 index = 0; index < artefactOverrideValueCount; ++index)
-    {
-        if ((knownMask & (1u << index)) && !std::isfinite(record.values[index]))
-            return false;
-    }
-    return true;
-}
-
-bool encode_artefact_record(const SArtefactOverrideSaveState& record, u8*& cursor)
-{
-    if (!artefact_record_valid(record))
-        return false;
-
-    write_value(cursor, record.objectId);
-    write_value(cursor, u16{});
-    write_value(cursor, record.sectionChecksum);
-    write_value(cursor, record.changedMask & artefactKnownMask);
+    writer.write(record.objectId);
+    writer.write(u16{});
+    writer.write(record.sectionChecksum);
+    writer.write(record.changedMask & SArtefactOverrideSaveState::known_mask);
     for (const float value : record.values)
-        write_value(cursor, value);
+        writer.write(value);
     return true;
 }
 
 bool decode_artefact_chunk(const xr_vector<u8>& payload, xr_vector<SArtefactOverrideSaveState>& records)
 {
     u32 count = 0;
-    const u8* cursor = nullptr;
-    if (!decode_count(payload, artefactRecordSize, count, cursor))
+    SaveBytes::Reader reader(payload);
+    if (!read_count(reader, artefactRecordSize, count))
         return false;
 
     records.clear();
@@ -311,14 +251,11 @@ bool decode_artefact_chunk(const xr_vector<u8>& payload, xr_vector<SArtefactOver
     {
         SArtefactOverrideSaveState record;
         u16 reserved = 0;
-        read_value(cursor, record.objectId);
-        read_value(cursor, reserved);
-        read_value(cursor, record.sectionChecksum);
-        read_value(cursor, record.changedMask);
+        reader.read(record.objectId, reserved, record.sectionChecksum, record.changedMask);
         for (float& value : record.values)
-            read_value(cursor, value);
-        record.changedMask &= artefactKnownMask;
-        if (reserved || !artefact_record_valid(record))
+            reader.read(value);
+        record.changedMask &= SArtefactOverrideSaveState::known_mask;
+        if (reserved || !record.valid())
         {
             ++skipped;
             continue;
@@ -340,12 +277,12 @@ const SaveExtensionContainer::Chunk* supported_chunk(
 bool decode_ids(const xr_vector<u8>& payload, xr_vector<u16>& ids)
 {
     u32 count = 0;
-    const u8* cursor = nullptr;
-    if (!decode_count(payload, sizeof(u16), count, cursor) || count > maxGivenBackIds)
+    SaveBytes::Reader reader(payload);
+    if (!read_count(reader, sizeof(u16), count) || count > maxGivenBackIds)
         return false;
     ids.resize(count);
     for (u16& id : ids)
-        read_value(cursor, id);
+        reader.read(id);
     return true;
 }
 
@@ -381,19 +318,19 @@ bool capture(const CALifeObjectRegistry& world, ChunkMutationList& mutations)
     const float season = g_pGamePersistent ? g_pGamePersistent->Environment().season : 0.f;
     if (!std::isfinite(season))
         return false;
-    xr_vector<u8> seasonPayload(sizeof(season));
-    u8* cursor = seasonPayload.data();
-    write_value(cursor, season);
+    xr_vector<u8> seasonPayload;
+    SaveBytes::Writer(seasonPayload).write(season);
     add_mutation(mutations, environmentSeasonChunkType, std::move(seasonPayload), season != 0.f);
 
     if (ai().get_alife())
     {
         const xr_vector<u16> ids = ai().alife().server().Ids().GivenBack(maxGivenBackIds);
-        xr_vector<u8> payload(countSize + ids.size() * sizeof(u16));
-        cursor = payload.data();
-        write_value(cursor, u32(ids.size()));
+        xr_vector<u8> payload;
+        payload.reserve(countSize + ids.size() * sizeof(u16));
+        SaveBytes::Writer writer(payload);
+        writer.write(u32(ids.size()));
         for (const u16 id : ids)
-            write_value(cursor, id);
+            writer.write(id);
         add_mutation(mutations, SaveExtensionChunkIds::GivenBackIds, std::move(payload), !ids.empty());
     }
 
@@ -495,13 +432,9 @@ void stage_chunks(const SaveExtensionContainer::ChunkList& chunks)
 
     if (const auto* chunk = supported_chunk(chunks, environmentSeasonChunkType))
     {
-        float season = 0.f;
-        if (chunk->payload.size() == sizeof(season))
-        {
-            const u8* cursor = chunk->payload.data();
-            read_value(cursor, season);
-        }
-        if (chunk->payload.size() == sizeof(season) && std::isfinite(season) && g_pGamePersistent)
+        SaveBytes::Reader reader(chunk->payload);
+        const float season = reader.read<float>();
+        if (reader.good() && reader.finished() && std::isfinite(season) && g_pGamePersistent)
             g_pGamePersistent->Environment().SetSeason(season);
         else
             report_invalid_chunk("SEA1");

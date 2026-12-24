@@ -5,6 +5,7 @@
 #pragma once
 
 #include "entity_alive.h"
+#include "creature_drive.h"
 #include "creature_pose.h"
 #include "script_entity.h"
 #include "ai/perception/eye.h"
@@ -87,7 +88,6 @@ public:
     float m_fCurSpeed;
 
     Fvector m_tEyeShift;
-    float m_fEyeShiftYaw;
 
     Fvector tWatchDirection;
 
@@ -108,7 +108,6 @@ public:
     virtual bool feel_touch_on_contact(IGameObject*);
     virtual bool feel_touch_contact(IGameObject*);
     // utils
-    void mk_orientation(Fvector& dir, Fmatrix& mR);
     void mk_rotation(Fvector& dir, SRotation& R);
 
     // stream executors
@@ -123,6 +122,31 @@ public:
     Rays eye_rays() override;
 
     virtual void UpdateCamera();
+
+private:
+    xr_vector<xr_unique_ptr<CreatureDrive>> m_drives;
+    CreatureDrive* m_drive{};
+
+protected:
+    // The ways its body moves, known once it is loaded; it begins with the first one.
+    virtual std::span<const CreatureDrives::Kind* const> drive_kinds() const;
+
+public:
+    // The one its body moves by now.
+    [[nodiscard]] CreatureDrive& drive() const { return *m_drive; }
+
+    template <class Drive>
+    [[nodiscard]] Drive* drive_of() const
+    {
+        for (const xr_unique_ptr<CreatureDrive>& own : m_drives)
+        {
+            if (Drive* const found = dynamic_cast<Drive*>(own.get()))
+                return found;
+        }
+        return nullptr;
+    }
+
+    void move_by(CreatureDrive& drive);
 
 public:
     CCustomMonster();
@@ -170,8 +194,6 @@ public:
     ///////////////////////////////////////////////////////////////////////
     virtual u16 PHGetSyncItemsNumber() { return inherited::PHGetSyncItemsNumber(); }
     virtual CPHSynchronize* PHGetSyncItem(u16 item) { return inherited::PHGetSyncItem(item); }
-    virtual void PHUnFreeze() { return inherited::PHUnFreeze(); }
-    virtual void PHFreeze() { return inherited::PHFreeze(); }
     ///////////////////////////////////////////////////////////////////////
 public:
     virtual void Load(LPCSTR section);
@@ -250,7 +272,6 @@ public:
     void update_sound_player();
     virtual void on_restrictions_change();
 
-    virtual bool should_wait_to_use_corspe_visual() { return true; }
     virtual LPCSTR visual_name(CSE_Abstract* server_entity);
 
 public:

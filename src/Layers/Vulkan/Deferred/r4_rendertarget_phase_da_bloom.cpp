@@ -6,9 +6,9 @@
 
 #include "stdafx.h"
 
+#include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/blenders/blender_da_bloom.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
-#include "xrEngine/IGame_Persistent.h"
 
 namespace xray::render
 {
@@ -17,22 +17,24 @@ namespace
 // The levels' shares of the halo, half the render size first: a tight core and a long tail. They sum to one, so the
 // pyramid spreads the light past the knee without adding to it.
 constexpr float kLevelWeight[da_bloom_levels] = {0.35f, 0.22f, 0.15f, 0.12f, 0.09f, 0.07f};
-
-u32 level_size(u32 size, u32 level) { return std::max(1u, (size + (2u << level) - 1) / (2u << level)); }
+constexpr FrameTarget kBloomLevels[] = {FrameTarget::Bloom0, FrameTarget::Bloom1, FrameTarget::Bloom2, FrameTarget::Bloom3,
+    FrameTarget::Bloom4, FrameTarget::Bloom5};
+constexpr FrameTarget kBloomTemps[] = {FrameTarget::BloomTemp0, FrameTarget::BloomTemp1, FrameTarget::BloomTemp2,
+    FrameTarget::BloomTemp3, FrameTarget::BloomTemp4, FrameTarget::BloomTemp5};
+static_assert(std::size(kBloomLevels) == da_bloom_levels && std::size(kBloomTemps) == da_bloom_levels);
 } // namespace
 
 void CRenderTarget::da_bloom_create()
 {
     static_assert(std::extent_v<decltype(rt_da_bloom)> == da_bloom_levels);
     static_assert(std::extent_v<decltype(s_da_bloom)> == da_bloom_shaders);
-    const u32 w = Device.dwRenderWidth, h = Device.dwRenderHeight;
     for (u32 i = 0; i < da_bloom_levels; ++i)
     {
-        rt_da_bloom[i].create(da_bloom_level_rt[i], level_size(w, i), level_size(h, i), gvk::FMT_A16B16G16R16F, 1);
-        rt_da_bloom_temp[i].create(da_bloom_temp_rt[i], level_size(w, i), level_size(h, i), gvk::FMT_A16B16G16R16F, 1);
+        rt_da_bloom[i].create(*frame_memory, kBloomLevels[i]);
+        rt_da_bloom_temp[i].create(*frame_memory, kBloomTemps[i]);
     }
     for (u32 i = 0; i < 2; ++i)
-        rt_da_bloom_hist[i].create(da_bloom_hist_rt[i], level_size(w, 0), level_size(h, 0), gvk::FMT_A16B16G16R16F, 1);
+        rt_da_bloom_hist[i].create(da_bloom_hist_rt[i], rt_da_bloom[0]->dwWidth, rt_da_bloom[0]->dwHeight, rt_da_bloom[0]->fmt, 1);
     for (u32 i = 0; i < da_bloom_shaders; ++i)
     {
         CBlender_da_bloom blender(i * 6);
@@ -43,16 +45,11 @@ void CRenderTarget::da_bloom_create()
     m_da_bloom_frame = 0;
 }
 
-bool CRenderTarget::da_bloom_wanted() const
-{
-    return ps_r__bloom > 0.f && rt_da_bloom[0] && rt_da_bloom[0]->pRT && rt_da_bloom_hist[1] &&
-        rt_da_bloom_hist[1]->pRT && s_da_bloom[0] && !(g_pGamePersistent && g_pGamePersistent->OnRenderPPUI_query());
-}
-
-void CRenderTarget::phase_da_bloom(bool opaque_grab)
+void CRenderTarget::phase_da_bloom()
 {
     m_da_bloom_ran = false;
-    if (!da_bloom_wanted())
+    const bool ready = rt_da_bloom[0] && rt_da_bloom[0]->pRT && rt_da_bloom_hist[1] && rt_da_bloom_hist[1]->pRT && s_da_bloom[0];
+    if (ps_r__bloom <= 0.f || !ready)
         return;
     PIX_EVENT(phase_da_bloom);
 
@@ -82,7 +79,7 @@ void CRenderTarget::phase_da_bloom(bool opaque_grab)
     const float src_w = float(Device.dwRenderWidth), src_h = float(Device.dwRenderHeight);
     pass(rt_da_bloom[0], rt_da_bloom_hist[m_da_bloom_hist], da_bloom_e_prefilter + m_da_bloom_hist, [&]
     {
-        RCache.set_c("da_bloom_src", 1.f / src_w, 1.f / src_h, opaque_grab ? 1.f : 0.f, 0.f);
+        RCache.set_c("da_bloom_src", 1.f / src_w, 1.f / src_h, 0.f, 0.f);
         RCache.set_c("da_bloom_knee", ps_r__bloom_threshold, ps_r__bloom_knee, history ? 1.f : 0.f, src_w);
     });
 

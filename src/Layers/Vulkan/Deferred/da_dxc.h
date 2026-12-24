@@ -6,6 +6,8 @@
 // the statistics line. Every object here is a container v2: SPIR-V with its reflection.
 #pragma once
 
+#include "gvk_shader_permutation.h"
+
 namespace xray::render
 {
 // After the device exists (CHW::CreateDevice): shader model choice, "[dxc]" setup line, native self-test.
@@ -20,16 +22,13 @@ u32 da_dxc_native_model();
 u32 da_dxc_compiler_model();
 // "[dxc] shaders: ..." at the end of a level's load and at shutdown.
 void da_dxc_log_stats();
+// The shader files may have changed on the disk: the next keys are made of what lies there.
+void da_dxc_forget_sources();
 
 struct DaDxcDefine
 {
     pcstr name;
     pcstr value; // null = "1"
-};
-
-enum DaDxcNativeFlags : u32
-{
-    DaDxcNative16BitTypes = 1u << 0, // -enable-16bit-types; ignored where the device has no native fp16
 };
 
 struct DaDxcNative
@@ -40,14 +39,13 @@ struct DaDxcNative
     pcstr target{}; // "cs_6_5", "vs_6_6", ...
     const DaDxcDefine* defines{};
     u32 define_count{};
-    u32 flags{}; // DaDxcNativeFlags
 };
 
 // A native pass shader: HLSL 2021, row-major matrices like every engine shader, DXC's own preprocessor
 // with #include through the file system (relative to the including file first, then the shader
 // root), always defined GRIZZLY_DXC, GRIZZLY_VULKAN, GRIZZLY_SM (of the target), GRIZZLY_WAVE_LANES (with wave
-// ops) and SMAP_ARRAY. Cached under
-// shaders_cache_grizzly/r6_v2/<tag>/native/<path>.<entry>.<target>/<defines hash>. Thread-safe.
+// ops) and SMAP_ARRAY. Taken from the player's cache or the release's pack when one has it: what a new pass is compiled
+// with goes into gvk_shader_options.inl (GVK_NATIVE) to be packed. Thread-safe.
 // false without the compiler, for a target above da_dxc_native_model(), for a library (no entry) or on a compile
 // error (logged with the first error). `bytecode` receives the container v2.
 bool da_dxc_compile_native(const DaDxcNative& request, xr_vector<u8>& bytecode);
@@ -57,25 +55,19 @@ bool da_dxc_compile_native(pcstr path, pcstr entry, pcstr target, const DaDxcDef
 
 // ---- engine path (r4_shaders.cpp) ----
 
-// "r6_v2\<tag>\" under shaders_cache_grizzly ("-plain" appended under -dxc_plain), "" without the compiler.
-pcstr da_dxc_cache_dir();
-// "r6_spirv\<tag>\" of the release's pack (gamedata\shaders_cache_pack) for this device class, "" when the pack has
-// none. The pack's tag is the one it was built with: its files are the release's own, each checked by its source CRC.
-pcstr da_dxc_pack_dir();
-
-// One engine shader through DXC: the source with the engine's includer and macros (plus the GRIZZLY_* macros),
-// DXC's own preprocessor, the engine's arguments. `target` is the engine's ("vs_5_0", "cs_6_5"): the stage letters
-// are kept, the model becomes the session's; a shader states its language itself (HLSL 2018 when it does not).
+// What the caches know a permutation by. Its path is a gvk::shader::SourcePath.
+gvk::shader::PermutationKey da_dxc_key(const gvk::shader::Permutation& permutation);
+// "combine_1.ps\0123456789abcdef": the name in the player's cache, the log and the layer's reports.
+xr_string da_dxc_name(const gvk::shader::Permutation& permutation, const gvk::shader::PermutationKey& key);
+// The container from the player's cache (shaders_cache_grizzly\r6_v3), else from the release's pack
+// (gamedata\shaders_cache_pack\r6, none with -no_shader_pack).
+bool da_dxc_load(const gvk::shader::Permutation& permutation, const gvk::shader::PermutationKey& key, xr_vector<u8>& object);
+void da_dxc_store(const gvk::shader::Permutation& permutation, const gvk::shader::PermutationKey& key,
+    const xr_vector<u8>& object);
 // `object` receives the container v2; on failure `error` holds the first error line.
-bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const gvk::ShaderMacro* macros, pcstr entry,
-    pcstr target, xr_vector<u8>& object, xr_string& error);
+bool da_dxc_compile_engine(const gvk::shader::Permutation& permutation, xr_vector<u8>& object, xr_string& error);
 
-// Cache file of an engine shader: the container v2, validated by the source CRC and a CRC of the contents. A hit
-// counts as "cached".
-bool da_dxc_cache_load(pcstr file, u32 source_crc, xr_vector<u8>& object);
-void da_dxc_cache_store(pcstr file, u32 source_crc, const xr_vector<u8>& object);
-
-// A permutation DXC or the device refused this session (its cache file and source CRC) is not compiled again.
-bool da_dxc_refused(pcstr file, u32 source_crc);
-void da_dxc_note_refusal(pcstr file, u32 source_crc);
+// A permutation DXC or the device refused this session, or the release's pack knows not to compile, is not compiled.
+bool da_dxc_refused(const gvk::shader::Permutation& permutation, const gvk::shader::PermutationKey& key);
+void da_dxc_note_refusal(const gvk::shader::PermutationKey& key);
 } // namespace xray::render

@@ -13,6 +13,8 @@
 
 #include <dxcapi.h>
 
+#include "xrCore/Platform/WideText.h"
+
 #include "gvk_shader.h"
 #include "gvk_spirv_reflect.h"
 
@@ -154,34 +156,6 @@ bool ThreadInstances(Instances*& out)
     return t_instances.compiler && t_instances.utils;
 }
 
-std::wstring Widen(const char* text)
-{
-    std::wstring out;
-    if (!text)
-        return out;
-    const int length = MultiByteToWideChar(CP_UTF8, 0, text, -1, nullptr, 0);
-    if (length > 1)
-    {
-        out.resize(size_t(length - 1));
-        MultiByteToWideChar(CP_UTF8, 0, text, -1, out.data(), length);
-    }
-    return out;
-}
-
-std::string Narrow(const wchar_t* text)
-{
-    std::string out;
-    if (!text)
-        return out;
-    const int length = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
-    if (length > 1)
-    {
-        out.resize(size_t(length - 1));
-        WideCharToMultiByte(CP_UTF8, 0, text, -1, out.data(), length, nullptr, nullptr);
-    }
-    return out;
-}
-
 // DXC reads UTF-8. Text that is not (cp1251 comments in shader files) gets every byte from 0x80 replaced; the
 // identifiers are ASCII.
 void MakeUtf8(std::string& text)
@@ -239,7 +213,7 @@ public:
         *includeSource = nullptr;
         try
         {
-            const std::string path = NormalizePath(Narrow(fileName));
+            const std::string path = NormalizePath(Platform::Narrow(fileName));
             std::string text;
             if (path.empty() || !m_request.include(m_request.user, path.c_str(), text))
                 return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
@@ -358,28 +332,19 @@ uint32_t StatedLanguage(const CompileRequest& request)
     return 2021;
 }
 
-// One DXC run with the fixed arguments up to `fixedCount`.
-bool Run(const CompileRequest& request, uint32_t fixedCount, CompileResult& result)
+// CommandOf with the fixed arguments up to `fixedCount`.
+std::vector<std::wstring> Command(const CompileRequest& request, uint32_t fixedCount)
 {
-    Instances* dxc = nullptr;
-    if (!ThreadInstances(dxc))
-    {
-        result.messages = "no DXC instance on this thread";
-        return false;
-    }
-    std::string source(request.source, request.size);
-    MakeUtf8(source);
-
     std::vector<std::wstring> text;
     text.reserve(16 + 2 * size_t(request.defineCount) + fixedCount + request.argCount);
-    text.push_back(Widen(request.name ? request.name : "shader.hlsl"));
+    text.push_back(Platform::Widen(request.name ? request.name : "shader.hlsl"));
     if (request.entry)
     {
         text.push_back(L"-E");
-        text.push_back(Widen(request.entry));
+        text.push_back(Platform::Widen(request.entry));
     }
     text.push_back(L"-T");
-    text.push_back(Widen(request.target));
+    text.push_back(Platform::Widen(request.target));
     text.push_back(L"-HV");
     text.push_back(std::to_wstring(request.hlsl ? request.hlsl : StatedLanguage(request)));
     for (uint32_t i = 0; i < request.defineCount; ++i)
@@ -388,14 +353,12 @@ bool Run(const CompileRequest& request, uint32_t fixedCount, CompileResult& resu
         if (!define.name)
             continue;
         text.push_back(L"-D");
-        text.push_back(Widen(define.name) + L"=" + (define.value ? Widen(define.value) : std::wstring(L"1")));
+        text.push_back(Platform::Widen(define.name) + L"=" + (define.value ? Platform::Widen(define.value) : std::wstring(L"1")));
     }
     for (uint32_t i = 0; i < fixedCount; ++i)
         text.emplace_back(kArguments[i]);
     if (request.flags & CompileDebugInfo)
         text.push_back(L"-Zi");
-    if (request.flags & Compile16BitTypes)
-        text.push_back(L"-enable-16bit-types");
     if (request.flags & CompileWarningsAsErrors)
         text.push_back(L"-WX");
     if (request.flags & CompileSkipOptimization)
@@ -409,6 +372,22 @@ bool Run(const CompileRequest& request, uint32_t fixedCount, CompileResult& resu
         if (request.args[i])
             text.emplace_back(request.args[i]);
     }
+    return text;
+}
+
+// One DXC run with the fixed arguments up to `fixedCount`.
+bool Run(const CompileRequest& request, uint32_t fixedCount, CompileResult& result)
+{
+    Instances* dxc = nullptr;
+    if (!ThreadInstances(dxc))
+    {
+        result.messages = "no DXC instance on this thread";
+        return false;
+    }
+    std::string source(request.source, request.size);
+    MakeUtf8(source);
+
+    const std::vector<std::wstring> text = Command(request, fixedCount);
     std::vector<LPCWSTR> args;
     args.reserve(text.size());
     for (const std::wstring& arg : text)
@@ -479,6 +458,11 @@ const wchar_t* const* CompileArguments(uint32_t& count)
 {
     count = uint32_t(std::size(kArguments));
     return kArguments;
+}
+
+std::vector<std::wstring> CommandOf(const CompileRequest& request)
+{
+    return Command(request, uint32_t(std::size(kArguments)));
 }
 
 bool LoadCompiler(const wchar_t* folder, std::string& reason)

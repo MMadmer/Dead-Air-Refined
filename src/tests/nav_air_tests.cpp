@@ -383,7 +383,7 @@ TEST(nav_air, two_flyers_pass_each_other)
     BoxedAir air(Low, High, Bird);
     constexpr float speed = 10.f, step = .05f;
     const Fvector goals[2]{{40.f, 20.f, 0.f}, {-40.f, 20.f, 0.f}};
-    Nav::Flyer flyers[2]{{goals[1], {speed, 0.f, 0.f}, 2.f}, {goals[0], {-speed, 0.f, 0.f}, 2.f}};
+    Nav::Traveller flyers[2]{{goals[1], {speed, 0.f, 0.f}, 2.f}, {goals[0], {-speed, 0.f, 0.f}, 2.f}};
     const Fvector alone = Nav::evade(*air.space, flyers[0], goals[0], {});
     CHECK(alone.x == goals[0].x && alone.y == goals[0].y && alone.z == goals[0].z, "nobody changes nothing");
 
@@ -391,7 +391,7 @@ TEST(nav_air, two_flyers_pass_each_other)
     u32 steps = 0;
     for (; steps < 400 && (flyers[0].position.distance_to(goals[0]) > 1.f || flyers[1].position.distance_to(goals[1]) > 1.f); ++steps)
     {
-        const Nav::Flyer before[2]{flyers[0], flyers[1]};
+        const Nav::Traveller before[2]{flyers[0], flyers[1]};
         for (u32 i = 0; i < 2; ++i)
         {
             if (before[i].position.distance_to(goals[i]) <= 1.f)

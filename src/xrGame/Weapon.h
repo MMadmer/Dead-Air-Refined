@@ -440,7 +440,8 @@ protected:
     virtual void UpdateFireDependencies_internal();
     virtual void UpdatePosition(const Fmatrix& transform); //.
     virtual void UpdateXForm();
-    // In its turn it goes along with the hands of the last pose; it settles in them once the jobs have made the next one.
+    // In its turn it goes along with the hands of the last pose, which scripts and AI may read; it settles in them, with its
+    // sounds, once the jobs have made the next one.
     void follow_hands();
     virtual void UpdateHudAdditonal(Fmatrix&);
     IC void UpdateFireDependencies()

@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "control_animation_base.h"
+#include "control_movement_base.h"
 #include "basemonster/base_monster.h"
 
 bool CControlAnimationBase::AddAnim(EMotionAnim ma, pcstr tn, int s_id, SVelocityParam* vel, EPState p_s,
@@ -46,113 +47,37 @@ bool CControlAnimationBase::AddAnim(EMotionAnim ma, pcstr tn, int s_id, SVelocit
     if (fx_exist(fxs.right))
         new_item->fxs.right = fxs.right;
 
+    xr_delete(m_anim_storage[ma]);
     m_anim_storage[ma] = new_item;
     return true;
 }
 
-void CControlAnimationBase::AddTransition(
-    EMotionAnim from, EMotionAnim to, EMotionAnim trans, bool chain, bool skip_aggressive)
+void CControlAnimationBase::take(const MotionSet& set, pcstr section, bool effects)
 {
-    STransition new_item;
+    m_set = &set;
+    accel_load(section);
 
-    new_item.from.state_used = false;
-    new_item.from.anim = from;
+    for (u32 place = 0; place < eAnimCount; ++place)
+    {
+        for (const MotionSet::Motion& motion : set.motions(EMotionAnim(place)))
+        {
+            SVelocityParam own;
+            if (!motion.own_gait.empty())
+                own.Load(section, motion.own_gait.c_str());
+            SVelocityParam& gait = motion.own_gait.empty() ? m_object->move().get_velocity(motion.gait) : own;
 
-    new_item.target.state_used = false;
-    new_item.target.anim = to;
+            if (AddAnim(EMotionAnim(place), motion.prefix.c_str(), motion.number, &gait, motion.pose,
+                    effects && motion.effects ? set.effects() : SAnimItem::Effects{}, !motion.optional))
+                break;
+        }
+    }
 
-    new_item.anim_transition = trans;
-    new_item.chain = chain;
-
-    new_item.skip_if_aggressive = skip_aggressive;
-
-    m_tTransitions.emplace_back(new_item);
+#ifdef DEBUG
+    accel_chain_test();
+#endif
 }
 
-void CControlAnimationBase::AddTransition(
-    EMotionAnim from, EPState to, EMotionAnim trans, bool chain, bool skip_aggressive)
+pcstr CControlAnimationBase::prefix(EMotionAnim motion) const
 {
-    STransition new_item;
-
-    new_item.from.state_used = false;
-    new_item.from.anim = from;
-
-    new_item.target.state_used = true;
-    new_item.target.state = to;
-
-    new_item.anim_transition = trans;
-    new_item.chain = chain;
-    new_item.skip_if_aggressive = skip_aggressive;
-
-    m_tTransitions.emplace_back(new_item);
-}
-
-void CControlAnimationBase::AddTransition(
-    EPState from, EMotionAnim to, EMotionAnim trans, bool chain, bool skip_aggressive)
-{
-    STransition new_item;
-
-    new_item.from.state_used = true;
-    new_item.from.state = from;
-
-    new_item.target.state_used = false;
-    new_item.target.anim = to;
-
-    new_item.anim_transition = trans;
-    new_item.chain = chain;
-    new_item.skip_if_aggressive = skip_aggressive;
-
-    m_tTransitions.emplace_back(new_item);
-}
-
-void CControlAnimationBase::AddTransition(EPState from, EPState to, EMotionAnim trans, bool chain, bool skip_aggressive)
-{
-    STransition new_item;
-
-    new_item.from.state_used = true;
-    new_item.from.state = from;
-
-    new_item.target.state_used = true;
-    new_item.target.state = to;
-
-    new_item.anim_transition = trans;
-    new_item.chain = chain;
-    new_item.skip_if_aggressive = skip_aggressive;
-
-    m_tTransitions.emplace_back(new_item);
-}
-
-void CControlAnimationBase::LinkAction(
-    EAction act, EMotionAnim pmt_motion, EMotionAnim pmt_left, EMotionAnim pmt_right, float pmt_angle)
-{
-    SMotionItem new_item;
-
-    new_item.anim = pmt_motion;
-    new_item.is_turn_params = true;
-    new_item.turn.anim_left = pmt_left;
-    new_item.turn.anim_right = pmt_right;
-    new_item.turn.min_angle = pmt_angle;
-
-    m_tMotions.emplace(act, new_item);
-}
-
-void CControlAnimationBase::LinkAction(EAction act, EMotionAnim pmt_motion)
-{
-    SMotionItem new_item;
-
-    new_item.anim = pmt_motion;
-    new_item.is_turn_params = false;
-
-    m_tMotions.emplace(act, new_item);
-}
-
-void CControlAnimationBase::AddReplacedAnim(bool* b_flag, EMotionAnim pmt_cur_anim, EMotionAnim pmt_new_anim)
-{
-    SReplacedAnim ra;
-
-    ra.flag = b_flag;
-    ra.cur_anim = pmt_cur_anim;
-    ra.new_anim = pmt_new_anim;
-
-    m_tReplacedAnims.emplace_back(ra);
+    return has(motion) ? m_anim_storage[motion]->target_name.c_str() : "";
 }

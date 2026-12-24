@@ -139,7 +139,7 @@ const Fmatrix& CPHCharacterBase::XFORM() const
 }
 void CPHCharacterBase::get_LinearVel(Fvector& velocity) const { GetVelocity(velocity); }
 void CPHCharacterBase::get_AngularVel(Fvector& velocity) const { velocity.set(0, 0, 0); }
-const Fvector& CPHCharacterBase::mass_Center() const { return cast_fv(dBodyGetPosition(m_body)); }
+Fvector CPHCharacterBase::mass_Center() const { return cast_fv(dBodyGetPosition(m_body)); }
 void CPHCharacterBase::get_body_position(Fvector& p)
 {
     VERIFY(b_exist);

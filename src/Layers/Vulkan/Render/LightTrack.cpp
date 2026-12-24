@@ -5,6 +5,7 @@
 #include "stdafx.h"
 #include "LightTrack.h"
 #include "Include/xrRender/RenderVisual.h"
+#include "xrCore/Memory/Scratch.h"
 #include "xrEngine/xr_object.h"
 
 #include "xrEngine/IGame_Persistent.h"
@@ -432,7 +433,8 @@ void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)
         // Select nearest lights
         Fvector bb_size = {radius, radius, radius};
 
-        static xr_vector<ISpatial*> lstSpatial;
+        const ScratchScope scratch;
+        ScratchVector<ISpatial*> lstSpatial(scratch);
         g_pGamePersistent->SpatialSpace.q_box(lstSpatial, STYPE_LIGHTSOURCEHEMI, position, bb_size);
         for (u32 o_it = 0; o_it < lstSpatial.size(); o_it++)
         {

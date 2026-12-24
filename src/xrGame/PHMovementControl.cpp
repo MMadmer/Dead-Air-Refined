@@ -1223,16 +1223,6 @@ CPHSynchronize* CPHMovementControl::GetSyncItem()
     else
         return nullptr;
 }
-void CPHMovementControl::Freeze()
-{
-    if (m_character)
-        m_character->Freeze();
-}
-void CPHMovementControl::UnFreeze()
-{
-    if (m_character)
-        m_character->UnFreeze();
-}
 
 void CPHMovementControl::ActivateBox(u32 id, BOOL Check /*false*/)
 {

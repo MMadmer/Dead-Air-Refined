@@ -42,7 +42,7 @@ public:
     static constexpr float FADE = .8f; // seconds
 
     SoundMusic(const SoundDevice& device, SoundCache& cache, SoundEffects& effects)
-        : m_device(device), m_decks{ { { cache, effects }, { cache, effects } } }
+        : m_device(device), m_cache(cache), m_decks{ { { cache, effects }, { cache, effects } } }
     {
     }
 
@@ -87,6 +87,7 @@ private:
     static constexpr size_t NONE = size_t(-1);
 
     const SoundDevice& m_device;
+    SoundCache& m_cache;
     std::array<Deck, 2> m_decks;
     Deck* m_current{};
     Deck* m_next{}; // waits for the end of the current one
@@ -97,5 +98,7 @@ private:
     u32 m_last_id{};
 
     [[nodiscard]] Deck* free_deck();
-    void begin(Deck& deck, double now, ALint64SOFT due);
+    // Whose turn it is; none until everything of it is known, so that both its sides begin at the same sample.
+    [[nodiscard]] const SoundMusicQueue::Track* next_track();
+    void begin(Deck& deck, const SoundMusicQueue::Track& track, double now, ALint64SOFT due);
 };

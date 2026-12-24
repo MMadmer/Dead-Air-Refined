@@ -32,6 +32,19 @@ def noise(seconds, level, seed):
     return [max(-1.0, min(1.0, dice.gauss(0, amplitude))) for _ in range(int(seconds * RATE))]
 
 
+def cut_wave(seconds, hz, level):
+    """A tone that begins and ends in the middle of its wave: a click at either end, and another where it is repeated."""
+    amplitude = 10 ** (level / 20) * math.sqrt(2)
+    return [amplitude * math.cos(2 * math.pi * hz * i / RATE) for i in range(int(seconds * RATE))]
+
+
+def broken(samples, frames, seed):
+    """What an editor leaves at the ends of a recording: a few frames far over the full scale."""
+    dice = random.Random(seed)
+    burst = [dice.choice((-3.0, 3.0)) for _ in range(2 * frames)]
+    return burst[:frames] + samples[frames:-frames] + burst[frames:]
+
+
 def silence(seconds):
     return [0.0] * int(seconds * RATE)
 
@@ -127,6 +140,9 @@ def main():
     write(ffmpeg, "tail", [sine(.5, 2000, -20)])
     write(ffmpeg, "stereo", [sine(1, 500, -20), sine(1, 2000, -20)])
     write(ffmpeg, "stereo_long", [sine(5, 500, -20), sine(5, 2000, -20)])
+    write(ffmpeg, "left", [sine(1, 1000, -20), silence(1)])
+    write(ffmpeg, "cut_wave", [cut_wave(1.3, 437.3, -20)])
+    write(ffmpeg, "broken", [broken(sine(1, 1000, -20), 40, 3)])
 
 
 if __name__ == "__main__":

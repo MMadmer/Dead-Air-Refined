@@ -35,8 +35,6 @@ struct SControlAnimationData : public ControlCom::IComData
     };
     IC float get_speed() { return _speed; };
     SAnimationPart global;
-    SAnimationPart legs;
-    SAnimationPart torso;
 };
 
 struct SAnimationSignalEventData : public ControlCom::IEventData
@@ -69,8 +67,6 @@ class CControlAnimation : public CControl_ComPure<SControlAnimationData>
 
 public:
     bool m_global_animation_end;
-    bool m_legs_animation_end;
-    bool m_torso_animation_end;
 
 public:
     virtual void reinit();
@@ -81,13 +77,9 @@ public:
 
     BlendRef current_blend() const { return m_data.global.blend; }
 
-    // How far the motions have come. Another model goes on from there.
-    struct Moments
-    {
-        float global, legs, torso;
-    };
-    Moments moments() const;
-    void restart(const Moments& from);
+    // How far the motion has come: another model goes on from there. Asked while the model is still the old one.
+    float moment() const;
+    void restart(float from = 0.f);
 
     // Services
     float motion_time(MotionID motion_id, IRenderVisual* visual);

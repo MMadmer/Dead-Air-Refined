@@ -4,6 +4,9 @@
 #include "stdafx.h"
 #include "grizzly_splash.h"
 
+#include "xrCore/Platform/Library.h"
+#include "xrCore/Platform/Program.h"
+
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -11,6 +14,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <string>
 #include <thread>
 #include <vector>
@@ -277,13 +281,12 @@ bool run_gdi(SDL_Window* window, const std::atomic_bool& should_exit)
         return false;
 
     // A frame per composition of the desktop, as a swap chain presenting with a sync interval of one would.
-    using DwmFlushFunction = HRESULT(WINAPI*)();
-    const HMODULE dwm = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    const auto dwm_flush = dwm ? reinterpret_cast<DwmFlushFunction>(GetProcAddress(dwm, "DwmFlush")) : nullptr;
+    const Platform::Library dwm("dwmapi.dll");
+    const auto dwm_flush = dwm.find<long(WINAPI*)()>("DwmFlush");
 
     const float lit = lit_at();
-    // (the command line straight from Windows: the engine has not parsed it yet)
-    const bool captures = strstr(GetCommandLineA(), "-splash_capture") != nullptr;
+    // (The line as the system keeps it: the engine has not read it yet.)
+    const bool captures = Platform::command_line().contains(std::filesystem::path("-splash_capture").native());
     const float capture_at[] = { 0.45f, 0.9f, lit - 0.05f, lit + 0.1f, lit + 1.0f };
     u32 captured = 0;
     const auto started = std::chrono::steady_clock::now();
@@ -295,14 +298,12 @@ bool run_gdi(SDL_Window* window, const std::atomic_bool& should_exit)
         canvas.show(brightness(t, lit));
         if (captures && captured < std::size(capture_at) && t >= capture_at[captured])
             canvas.capture(capture_at[captured++]);
-        if (!dwm_flush || FAILED(dwm_flush()))
+        if (!dwm_flush || dwm_flush() < 0)
             std::this_thread::sleep_until(now + std::chrono::microseconds(16667));
         // (Once lit, a breath at a few frames a second is all it shows: the loading behind gets the machine.)
         if (t > lit + 0.6f)
             std::this_thread::sleep_for(std::chrono::milliseconds(30));
     }
-    if (dwm)
-        FreeLibrary(dwm);
     return true;
 }
 

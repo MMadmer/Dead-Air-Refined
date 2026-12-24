@@ -11,6 +11,7 @@
 #include "Level.h"
 #include "voxel_terrain_game.h"
 #include "level_air.h"
+#include "level_roads.h"
 #include "level_surfaces.h"
 #include "script_game_object.h"
 #include "da_shells.h"
@@ -105,6 +106,7 @@ CLevel::~CLevel()
     VoxelGame::OnLevelUnload();
     LevelAir::unload();
     LevelSurfaces::unload();
+    LevelRoads::unload();
     GamepadFeel::Rest();
     xr_delete(g_player_hud);
     xr_delete(pHUD);
@@ -161,13 +163,6 @@ CLevel::~CLevel()
         g_tutorial->m_pStoredInputReceiver = nullptr;
     if (g_tutorial2 && g_tutorial2->m_pStoredInputReceiver == this)
         g_tutorial2->m_pStoredInputReceiver = nullptr;
-    if (g_pGamePersistent)
-    {
-        g_pGamePersistent->Environment().water.Reset();
-        g_pGamePersistent->Environment().openness.Reset();
-        g_pGamePersistent->Environment().Publish();
-        da_snow_field_reset();
-    }
     CScriptGameObject::ReleaseRetired(true);
     da_shells::level_unload();
     debris::level_unload();

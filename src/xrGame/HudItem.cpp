@@ -129,7 +129,7 @@ void CHudItem::Load(cpcstr section)
     else // if it doesn't, then crash if line is missing from config
         m_animation_slot = pSettings->r_u32(section, "animation_slot");
 
-    m_sounds.LoadSound(section, "snd_bore", "sndBore", true);
+    m_sounds.LoadSound(section, "snd_bore", "sndBore", true, HudSoundUse(sg_SourceType, "handling"));
 
     if (hud_sect.size())
         m_hud_ui_tag = pSettings->read_if_exists<pcstr>(hud_sect, "hud_ui_xml_tag_name", nullptr);

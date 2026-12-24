@@ -8,6 +8,7 @@
 #include "ai/monsters/brain_rows.h"
 #include "ai/monsters/brains.h"
 #include "ai/monsters/controlled_entity.h"
+#include "ai/monsters/creature_kind.h"
 #include "ai/monsters/monster_home.h"
 #include "ai/monsters/state_monster.h"
 #include "Actor.h"
@@ -137,6 +138,12 @@ void CMonsterBrain::execute_script_state()
         state->execute();
 }
 
+void CMonsterBrain::entered()
+{
+    if (current_substate == eStateAttack)
+        object->com_man().attack_begins();
+}
+
 bool CMonsterBrain::holds(const Skills::Condition& condition)
 {
     using Skills::Word;
@@ -153,8 +160,8 @@ bool CMonsterBrain::holds(const Skills::Condition& condition)
     switch (condition.word)
     {
     case Word::controlled: return object->m_controlled && object->m_controlled->is_under_control();
-    case Word::enemy:
-    case Word::engaged: return enemy;
+    case Word::enemy: return enemy;
+    case Word::engaged: return object->engages_enemy();
     case Word::enemy_is_actor: return enemy && smart_cast<const CActor*>(enemy);
     case Word::enemy_unseen: return object->EnemyMan.get_enemy_time_last_seen() + u32(value) < now;
     case Word::enemy_nearer:
@@ -170,11 +177,12 @@ bool CMonsterBrain::holds(const Skills::Condition& condition)
     case Word::health_below: return object->conditions().GetHealth() < value;
     case Word::at_home: return object->Home->at_home();
     case Word::attacks_on_move: return object->can_attack_on_move();
-    case Word::runs_attack: return object->ability_run_attack();
+    case Word::runs_attack: return object->kind().traits.charges;
     case Word::rest_ordered: return told(SC_REST);
     case Word::follow_ordered: return told(SC_FOLLOW);
     case Word::role: return told(SC_ATTACK, condition.name);
     case Word::chance: return Random.randF() < value;
+    case Word::busy: return object->com_man().ta_is_active();
     // What only one species or one choice knows.
     default: return false;
     }

@@ -2,7 +2,7 @@
 
 #include "WeaponCustomPistol.h"
 #include "xrEngine/xr_collide_form.h"
-#include "xrCore/buffer_vector.h"
+#include "xrCore/Memory/Scratch.h"
 
 class CWeaponKnife : public CWeapon
 {
@@ -63,7 +63,7 @@ public:
 #endif
 
 private:
-    using shot_targets_t = buffer_vector<Fvector>;
+    using shot_targets_t = ScratchVector<Fvector>;
 #ifdef DEBUG
     struct dbg_draw_data
     {
@@ -89,15 +89,14 @@ private:
     collide::rq_results m_ray_query_results;
 
     using spartial_base_t = xr_vector<ISpatial*>;
-    using victims_list_t = buffer_vector<CEntityAlive*>;
-    struct victim_bone_data
+    struct victim_shape
     {
-        SkeletonCollider::Shape const* m_bone_element;
+        SkeletonCollider::Shape const* m_shape;
+        float m_distance;
         u16 m_victim_id;
-        u16 m_shots_count;
-    }; // struct	victim_bone_data
+    };
     using victims_hits_count_t = xr_flat_map<u16, u16>;
-    using victims_shapes_list_t = buffer_vector<std::pair<victim_bone_data, float>>;
+    using victims_shapes_list_t = ScratchVector<victim_shape>;
 
     spartial_base_t m_spartial_query_res;
     victims_hits_count_t m_victims_hits_count;
@@ -136,17 +135,9 @@ private:
         spartial_base_t::value_type& m_dest_result;
     }; // class best_victim_selector
 
-    static bool shapes_compare_predicate(
-        victims_shapes_list_t::value_type const& left, victims_shapes_list_t::value_type const& right)
-    {
-        return left.second < right.second;
-    }
-
-    static void create_victims_list(spartial_base_t spartial_result, victims_list_t& victims_dest);
-    static u32 get_entity_bones_count(CEntityAlive const* entity);
     void fill_shapes_list(CEntityAlive const* entity, Fvector const& camera_endpos, victims_shapes_list_t& dest_shapes);
     void make_hit_sort_vectors(Fvector& basis_hit_specific, float& max_dist);
-    void fill_shots_list(victims_shapes_list_t& victims_shapres, Fsphere const& query, shot_targets_t& dest_shots);
+    void fill_shots_list(victims_shapes_list_t const& victims_shapes, Fsphere const& query, shot_targets_t& dest_shots);
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CWeapon);

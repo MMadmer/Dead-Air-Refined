@@ -25,7 +25,7 @@ Texture2D s_taa_history;
 Texture2D s_da_taa_velocity;
 
 uniform float4x4 m_taa_previous;
-uniform float4 screen_res;
+static const float4 screen_res = da_frame.screen_res;
 // x: 1 when the motion vectors were rendered this frame, y: 1 on a history reset (level load,
 // teleport, back from the menu), zw: this frame's jitter in uv, y down.
 uniform float4 da_taa_params;

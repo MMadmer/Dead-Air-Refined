@@ -2,6 +2,8 @@
 
 #include "ResourceManager.h"
 
+#include "gvk_shader_permutation.h"
+
 namespace xray::render
 {
 
@@ -16,7 +18,7 @@ struct ShaderTypeTraits<SVS>
     using LinkageType = gvk::ClassLinkage*;
     using HWShaderType = gvk::VertexShader*;
     using BufferType = DWORD const*;
-    using ResultType = HRESULT;
+    using ResultType = gvk::Result;
 
     static inline const char* GetShaderExt() { return ".vs"; }
 
@@ -27,21 +29,8 @@ struct ShaderTypeTraits<SVS>
 
     static void GetCompilationTarget(const char*& target, const char*& entry, const char* data)
     {
-        entry = "main";
-
-        if (strstr(data, "main_vs_1_1"))
-        {
-            target = "vs_1_1";
-            entry = "main_vs_1_1";
-        }
-        else if (strstr(data, "main_vs_2_0"))
-        {
-            target = "vs_2_0";
-            entry = "main_vs_2_0";
-        }
-        {
-            target = GetCompilationTarget();
-        }
+        target = GetCompilationTarget();
+        entry = gvk::shader::EntryPoint('v', data);
     }
 
     static inline ResultType CreateHWShader(BufferType buffer, size_t size, HWShaderType& sh,
@@ -66,7 +55,7 @@ struct ShaderTypeTraits<SPS>
     using LinkageType = gvk::ClassLinkage*;
     using HWShaderType = gvk::PixelShader*;
     using BufferType = DWORD const*;
-    using ResultType = HRESULT;
+    using ResultType = gvk::Result;
 
     static inline const char* GetShaderExt() { return ".ps"; }
 
@@ -77,35 +66,8 @@ struct ShaderTypeTraits<SPS>
 
     static void GetCompilationTarget(const char*& target, const char*& entry, const char* data)
     {
-        entry = "main";
-        if (strstr(data, "main_ps_1_1"))
-        {
-            target = "ps_1_1";
-            entry = "main_ps_1_1";
-        }
-        else if (strstr(data, "main_ps_1_2"))
-        {
-            target = "ps_1_2";
-            entry = "main_ps_1_2";
-        }
-        else if (strstr(data, "main_ps_1_3"))
-        {
-            target = "ps_1_3";
-            entry = "main_ps_1_3";
-        }
-        else if (strstr(data, "main_ps_1_4"))
-        {
-            target = "ps_1_4";
-            entry = "main_ps_1_4";
-        }
-        else if (strstr(data, "main_ps_2_0"))
-        {
-            target = "ps_2_0";
-            entry = "main_ps_2_0";
-        }
-        {
-            target = GetCompilationTarget();
-        }
+        target = GetCompilationTarget();
+        entry = gvk::shader::EntryPoint('p', data);
     }
 
     static inline ResultType CreateHWShader(BufferType buffer, size_t size, HWShaderType& sh,
@@ -130,7 +92,7 @@ struct ShaderTypeTraits<SGS>
     using LinkageType = gvk::ClassLinkage*;
     using HWShaderType = gvk::GeometryShader*;
     using BufferType = DWORD const*;
-    using ResultType = HRESULT;
+    using ResultType = gvk::Result;
 
     static inline const char* GetShaderExt() { return ".gs"; }
 
@@ -167,7 +129,7 @@ struct ShaderTypeTraits<SHS>
     using LinkageType = gvk::ClassLinkage*;
     using HWShaderType = gvk::HullShader*;
     using BufferType = DWORD const*;
-    using ResultType = HRESULT;
+    using ResultType = gvk::Result;
 
     static inline const char* GetShaderExt() { return ".hs"; }
 
@@ -204,7 +166,7 @@ struct ShaderTypeTraits<SDS>
     using LinkageType = gvk::ClassLinkage*;
     using HWShaderType = gvk::DomainShader*;
     using BufferType = DWORD const*;
-    using ResultType = HRESULT;
+    using ResultType = gvk::Result;
 
     static inline const char* GetShaderExt() { return ".ds"; }
 
@@ -241,7 +203,7 @@ struct ShaderTypeTraits<SCS>
     using LinkageType = gvk::ClassLinkage*;
     using HWShaderType = gvk::ComputeShader*;
     using BufferType = DWORD const*;
-    using ResultType = HRESULT;
+    using ResultType = gvk::Result;
 
     static inline const char* GetShaderExt() { return ".cs"; }
 
@@ -373,15 +335,10 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
                                  "Try to lower or reset the video settings.");
         }
 
-        // Duplicate and zero-terminate
-        const auto size = file->length();
-        char* const data = (pstr)xr_alloca(size + 1);
-        memcpy(data, file->pointer(), size);
-        data[size] = 0;
-
         // Select target
+        const xr_string source(static_cast<pcstr>(file->pointer()), file->length());
         pcstr c_target, c_entry;
-        ShaderTypeTraits<T>::GetCompilationTarget(c_target, c_entry, data);
+        ShaderTypeTraits<T>::GetCompilationTarget(c_target, c_entry, source.c_str());
 #ifdef NDEBUG
         flags |= gvk::COMPILE_PACK_MATRIX_ROW_MAJOR | gvk::COMPILE_OPTIMIZATION_LEVEL3;
 #else

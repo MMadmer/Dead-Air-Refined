@@ -2,17 +2,17 @@
 
 #include "ai/monsters/monster_brain.h"
 
-class CAI_Dog;
+class PackScenes;
 
 class CDogBrain : public CMonsterBrain
 {
     using inherited = CMonsterBrain;
 
-    CAI_Dog* const object;
+    PackScenes& m_scenes;
     bool m_engaged{};
 
 public:
-    explicit CDogBrain(CAI_Dog* monster);
+    CDogBrain(CBaseMonster* monster, PackScenes& scenes);
 
     void execute() override;
     bool holds(const Skills::Condition& condition) override;

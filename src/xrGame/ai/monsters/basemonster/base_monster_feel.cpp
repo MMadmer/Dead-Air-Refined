@@ -19,6 +19,7 @@
 #include "game_object_space.h"
 #include "ai_monster_space.h"
 #include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/creature_kind.h"
 #include "GameUI.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrAICore/Navigation/ai_object_location.h"
@@ -28,7 +29,7 @@
 void CBaseMonster::feel_sound_new(IGameObject* who, int eType, const CSound_UserDataPtr& user_data,
     const Fvector& position, float power)
 {
-    if (!g_Alive())
+    if (!g_Alive() || !kind().traits.hearing)
         return;
 
     // ignore my sounds
@@ -80,6 +81,9 @@ void CBaseMonster::feel_sound_new(IGameObject* who, int eType, const CSound_User
 void CBaseMonster::HitEntity(
     const CEntity* pEntity, float fDamage, float impulse, Fvector& dir, ALife::EHitType hit_type, bool draw_hit_marks)
 {
+    for (const auto& part : m_parts)
+        part->on_blow(pEntity, impulse);
+
     if (!g_Alive())
         return;
     if (!pEntity || pEntity->getDestroy())
@@ -211,7 +215,7 @@ Perception::Notice CBaseMonster::eye_notices(IGameObject& object)
 {
     using Perception::Notice;
 
-    if (m_bSleep || !object.cast_entity())
+    if (m_bSleep || !kind().traits.sight || !object.cast_entity())
         return Notice::Nothing;
 
     // Of the living only the enemies are looked at; from its own kind it learns whom they fight.

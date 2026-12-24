@@ -19,6 +19,7 @@
 namespace ContentManifest
 {
 inline constexpr char SchemaContent[] = "dead-air-refined.content/1";
+inline constexpr char SchemaGame[] = "dead-air-refined.game/1";
 inline constexpr char SchemaState[] = "dead-air-refined.content-state/1";
 inline constexpr char SchemaIncomplete[] = "dead-air-refined.content-incomplete/1";
 
@@ -33,6 +34,12 @@ struct Bundle
     std::string name;      // file name, no path
     std::string releaseTag;
     std::uint64_t size{};
+
+    // Of a file of the game the mod stands on (AddGame): where it lies below the installation, with '/'. A bundle
+    // has none: it lies in `database\` under its name.
+    std::string place;
+
+    bool OfGame() const { return !place.empty(); }
 };
 
 struct Manifest
@@ -50,7 +57,7 @@ struct Manifest
     // from "file we have never heard of", and those deserve different diagnostics.
     const Bundle* FindBySlot(std::string_view group, std::string_view shard) const;
 
-    // Recomputes content-id from the bundle list and compares it against the declared one. A
+    // Recomputes content-id from the bundles, without the files of the game, and compares it against the declared one. A
     // manifest whose own id does not match has been edited by hand, and every claim in it is
     // then worth exactly nothing.
     bool ContentIdMatches() const;
@@ -86,6 +93,12 @@ bool Parse(std::string_view text, Manifest& manifest, std::string& error);
 // Convenience: read the file at `path` and parse it. Missing file, unreadable file and
 // malformed content are all failures, distinguished only by `error`.
 bool ParseFile(const std::filesystem::path& path, Manifest& manifest, std::string& error);
+
+// Adds the files of the game itself, which an installation made from nothing downloads as well: the archives of
+// Dead Air, byte for byte (docs/dead-air/CONTENT_BUNDLES.md, "The game itself"). An installation laid over a Dead Air of
+// the player's own has no such list, and that is no failure: `path` naming no file adds nothing.
+bool AddGame(std::string_view text, Manifest& manifest, std::string& error);
+bool AddGameFile(const std::filesystem::path& path, Manifest& manifest, std::string& error);
 
 // Lowercase hex check, used by every consumer that accepts a hash from data.
 bool IsSha256Hex(std::string_view value);

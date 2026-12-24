@@ -325,7 +325,7 @@ void CFluidManager::CreateRTTextureAndViews(size_t rtIndex, gvk::Texture3DDesc T
 
     CHK_DX(HW.pDevice->CreateRenderTargetView(pRT, &DescRT, &pRenderTargetViews[rtIndex]));
     // Without the view the step keeps its draws (ComputeReady).
-    if (storage && FAILED(HW.pDevice->CreateUnorderedAccessView(pRT, nullptr, &pUAViews[rtIndex])))
+    if (storage && gvk::Failed(HW.pDevice->CreateUnorderedAccessView(pRT, nullptr, &pUAViews[rtIndex])))
         pUAViews[rtIndex] = nullptr;
 
     pRTTextures[rtIndex]->surface_set(pRT);
@@ -801,11 +801,7 @@ bool CFluidManager::ComputeReady() const
 //	One kernel over the cells the slice draws cover (1..size-2 on every axis), four by four by four.
 void CFluidManager::DispatchKernel(ComputeKernel kernel, size_t target, const std::function<void()>& setup, u32 brick)
 {
-    SPass& P = *m_ComputeKernel[kernel]->E[0]->passes[0];
-    RCache.set_States(P.state);
-    RCache.set_CS(P.cs);
-    RCache.set_Constants(P.constants);
-    RCache.set_Textures(P.T);
+    RCache.set_Shader(m_ComputeKernel[kernel]);
     if (setup)
         setup();
 

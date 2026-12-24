@@ -1,0 +1,20 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The scene's targets hold linear light at the frame's exposure (docs/dead-air/OUTPUT_TRANSFORM.md). A pixel shader that
+// states "#pragma hlsl 2021" writes that light itself; one that does not - the original game's, a mod's - writes the colour a
+// display shows, and its result is taken into the scene as the light the output transform makes the same colour of
+// (da_scene_output.h).
+#pragma once
+
+#include <string>
+#include <string_view>
+
+namespace gvk::shader
+{
+// The source of a shader that writes a display's colour, its result passed through da_scene_output - or through
+// da_scene_output_light, where the shader takes that result from the engine's tonemap(), which gives light. False, and
+// `out` is left as it is, for a shader that states the scene's light or whose entry is not a function of one colour.
+// `out` may be the text `source` looks into. The renderer and GrizzlyShaders compile, and name in the caches, the result.
+bool TakeIntoScene(std::string_view source, std::string& out);
+} // namespace gvk::shader
