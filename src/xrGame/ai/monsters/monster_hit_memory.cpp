@@ -21,6 +21,8 @@ bool CMonsterHitMemory::is_hit(const IGameObject* pO)
 
 void CMonsterHitMemory::add_hit(IGameObject* who, EHitSide side)
 {
+    forget_lost();
+
     SMonsterHit new_hit_info
     {
         .object = who,
@@ -48,11 +50,11 @@ struct predicate_old_hit
 
     IC bool operator()(const SMonsterHit& hit_info) const
     {
-        if ((mem_time + hit_info.time) < cur_time)
+        if (hit_info.object.lost() || (mem_time + hit_info.time) < cur_time)
             return true;
         if (hit_info.object)
         {
-            CEntityAlive* entity = smart_cast<CEntityAlive*>(hit_info.object);
+            CEntityAlive* entity = smart_cast<CEntityAlive*>(hit_info.object.get());
             if (entity && !entity->g_Alive())
                 return true;
         }
@@ -118,7 +120,6 @@ TTime CMonsterHitMemory::get_last_hit_time() const
 IGameObject* CMonsterHitMemory::get_last_hit_object() const
 {
     SMonsterHit last_hit;
-    last_hit.object = nullptr;
     last_hit.time = 0;
 
     for (u32 i = 0; i < m_hits.size(); i++)
@@ -157,3 +158,5 @@ void CMonsterHitMemory::remove_hit_info(const IGameObject* obj)
 {
     m_hits.erase(std::remove_if(m_hits.begin(), m_hits.end(), predicate_old_info(obj)), m_hits.end());
 }
+
+void CMonsterHitMemory::forget_lost() { erase_lost(m_hits, &SMonsterHit::object); }

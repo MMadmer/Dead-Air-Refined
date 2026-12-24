@@ -7,7 +7,7 @@ class CMonsterCorpseManager
 {
     CBaseMonster* monster;
 
-    const CEntityAlive* corpse;
+    ObjectRef<const CEntityAlive> corpse;
 
     Fvector position;
     u32 vertex;
@@ -32,5 +32,4 @@ public:
     u32 get_corpse_vertex() { return vertex; }
     TTime get_corpse_time_last_seen() { return time_last_seen; }
     void reinit();
-    void remove_links(const IGameObject* O);
 };

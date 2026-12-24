@@ -8,8 +8,8 @@ class CMonsterEnemyManager
 {
     CBaseMonster* monster{};
 
-    const CEntityAlive* enemy{};
-    const CEntityAlive* prev_enemy{};
+    ObjectRef<const CEntityAlive> enemy;
+    ObjectRef<const CEntityAlive> prev_enemy;
 
     // The last word of the enemy and, for a mutant that goes by what it knows, where that word leads now.
     Perception::Belief m_belief;
@@ -83,14 +83,12 @@ public:
     [[nodiscard]] u32 see_enemy_duration() const;
 
 private:
-    const CEntityAlive* m_script_enemy{};
+    ObjectRef<const CEntityAlive> m_script_enemy;
 
 public:
     const CEntityAlive* get_script_enemy() const { return m_script_enemy; }
     void script_enemy();
     void script_enemy(const CEntityAlive& enemy);
-
-    void remove_links(const IGameObject* O);
 
 private:
     void recall();

@@ -96,7 +96,6 @@ public:
     void net_Save(NET_Packet& P) override;
     bool net_SaveRelevant() override;
     void net_Export(NET_Packet& P) override;
-    void net_Relcase(IGameObject* O) override;
 
     // save/load server serialization
     void save(NET_Packet& output_packet) override { inherited::save(output_packet); }
@@ -260,7 +259,7 @@ public:
     CMonsterEnemyManager EnemyMan;
     CMonsterCorpseManager CorpseMan;
 
-    const CEntityAlive* EatedCorpse;
+    ObjectRef<const CEntityAlive> EatedCorpse;
     // Lain: added
     bool check_eated_corpse_draggable();
     bool is_base_monster_with_enemy() const override { return EnemyMan.get_enemy() != nullptr; }

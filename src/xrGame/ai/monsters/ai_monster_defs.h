@@ -2,6 +2,7 @@
 
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrEngine/camera/CameraRig.h"
+#include "xrEngine/ObjectRef.h"
 
 using TTime = u32;
 
@@ -492,7 +493,7 @@ enum EAccelValue : u8
 
 struct SMonsterHit
 {
-    IGameObject* object;
+    ObjectRef<IGameObject> object;
     Fvector position;
     TTime time;
     EHitSide side;

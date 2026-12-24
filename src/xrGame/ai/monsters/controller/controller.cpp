@@ -438,7 +438,6 @@ void CController::net_Destroy()
     FreeFromControl();
 }
 
-void CController::net_Relcase(IGameObject* O) { inherited::net_Relcase(O); }
 void CController::FreeFromControl()
 {
     for (u32 i = 0; i < m_controlled_objects.size(); i++)

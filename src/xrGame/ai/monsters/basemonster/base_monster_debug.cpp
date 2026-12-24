@@ -396,7 +396,7 @@ void add_debug_info(debug::text_tree& root_s, SoundElem& sound_elem, bool danger
     root_s.add_line("Val", sound_elem.value);
 
     debug::text_tree& src_s = root_s.add_line("Src");
-    add_debug_info(src_s, smart_cast<const CEntity*>(sound_elem.who));
+    add_debug_info(src_s, smart_cast<const CEntity*>(sound_elem.who.get()));
 
     root_s.add_line("Dangerous", dangerous);
 }

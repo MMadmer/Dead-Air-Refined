@@ -29,5 +29,5 @@ void CStateMonsterControlledAttack::critical_finalize()
 
 const CEntityAlive* CStateMonsterControlledAttack::get_enemy()
 {
-    return smart_cast<const CEntityAlive*>(object->m_controlled->get_data().m_object);
+    return smart_cast<const CEntityAlive*>(object->m_controlled->get_data().m_object.get());
 }

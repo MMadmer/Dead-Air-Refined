@@ -29,12 +29,11 @@ public:
 
         u32 time_last_update;
 
-        const CEntityAlive* enemy;
+        ObjectRef<const CEntityAlive> enemy;
 
         GraviObject() : time_last_update(0)
         {
             active = false;
-            enemy = nullptr;
         }
 
         void activate(const CEntityAlive* e, const Fvector& cp, const Fvector& tp)
@@ -131,7 +130,6 @@ public:
     void PostLoad(LPCSTR section) override;
 
     void net_Destroy() override;
-    void net_Relcase(IGameObject* O) override;
     void shedule_Update(u32 dt) override;
     void UpdateCL() override;
     void Hit(SHit* pHDS) override;

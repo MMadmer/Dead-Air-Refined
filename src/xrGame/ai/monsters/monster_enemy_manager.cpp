@@ -275,7 +275,7 @@ bool CMonsterEnemyManager::enemy_see_me_now() const
         return Actor()->memory().visual().visible_right_now(monster);
     }
 
-    if (const CCustomMonster* cm = const_cast<CEntityAlive*>(enemy)->cast_custom_monster())
+    if (const CCustomMonster* cm = const_cast<CEntityAlive*>(enemy.get())->cast_custom_monster())
     {
         return cm->memory().visual().visible_right_now(monster);
     }
@@ -336,16 +336,4 @@ void CMonsterEnemyManager::script_enemy()
 void CMonsterEnemyManager::script_enemy(const CEntityAlive& enemy)
 {
     m_script_enemy = &enemy;
-}
-
-void CMonsterEnemyManager::remove_links(const IGameObject* O)
-{
-    if (enemy == O)
-        enemy = nullptr;
-
-    if (prev_enemy == O)
-        prev_enemy = nullptr;
-
-    if (m_script_enemy == O)
-        m_script_enemy = nullptr;
 }

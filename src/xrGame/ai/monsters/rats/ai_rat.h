@@ -226,7 +226,7 @@ protected:
         u32 dwTime;
         float fPower;
         Fvector tSavedPosition;
-        CEntityAlive* tpEntity;
+        ObjectRef<CEntityAlive> tpEntity;
     };
 
     float m_fMaxSpeed;

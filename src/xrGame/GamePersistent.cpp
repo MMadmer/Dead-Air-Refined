@@ -10,7 +10,6 @@
 #include "xrUICore/Cursor/UICursor.h"
 #include "game_base_space.h"
 #include "Level.h"
-#include "ai/monsters/basemonster/base_monster.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
 #include "ai/stalker/ai_stalker.h"
 #include "ParticlesObject.h"
@@ -341,18 +340,6 @@ void CGamePersistent::update_game_loaded()
     xr_delete(m_intro);
     load_screen_renderer.Stop();
     start_game_intro();
-}
-
-void CGamePersistent::OnObjectsRelcaseBatchComplete()
-{
-    const u32 objectCount = Level().Objects.o_count();
-    for (u32 i = 0; i < objectCount; ++i)
-    {
-        IGameObject* object = Level().Objects.o_get_by_iterator(i);
-        CBaseMonster* monster = object->cast_base_monster();
-        if (monster && monster->g_Alive())
-            monster->UpdateMemory();
-    }
 }
 
 void CGamePersistent::start_game_intro()

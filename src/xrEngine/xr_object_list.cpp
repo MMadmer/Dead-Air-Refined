@@ -297,9 +297,6 @@ void CObjectList::DestroyFirst(const size_t count)
 
     tell_listeners();
 
-    if (g_pGamePersistent)
-        g_pGamePersistent->OnObjectsRelcaseBatchComplete();
-
     for (IGameObject* destroyed : m_destroying)
         if (net_Find(destroyed->ID()) == destroyed)
             g_objects.tell(destroyed->ID(), destroyed);

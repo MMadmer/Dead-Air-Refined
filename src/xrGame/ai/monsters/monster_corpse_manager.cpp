@@ -6,7 +6,6 @@
 CMonsterCorpseManager::CMonsterCorpseManager(): vertex(0), time_last_seen(0)
 {
     monster = nullptr;
-    corpse = nullptr;
     forced = false;
 }
 
@@ -32,7 +31,7 @@ void CMonsterCorpseManager::recall()
 {
     const Perception::Belief* belief = monster->CorpseMemory.nearest();
     corpse = belief ? MonsterBeliefs::creature(*belief) : nullptr;
-    if (corpse && const_cast<CEntityAlive*>(corpse)->is_locked_corpse())
+    if (corpse && const_cast<CEntityAlive*>(corpse.get())->is_locked_corpse())
         corpse = nullptr;
     if (!corpse)
         return;
@@ -62,12 +61,4 @@ void CMonsterCorpseManager::reinit()
     corpse = nullptr;
     forced = false;
     time_last_seen = 0;
-}
-
-void CMonsterCorpseManager::remove_links(const IGameObject* O)
-{
-    if (corpse == O)
-    {
-        corpse = nullptr;
-    }
 }

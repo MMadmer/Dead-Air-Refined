@@ -282,13 +282,16 @@ comparison, from any thread; empty once the object is gone, whoever has its id s
 object's class or a part of it. **What has to react to an end** keeps an `ObjectWatch` with whom to call: only the
 watches of the objects that went are told, once, in the order the objects were queued and the latest watch first, with
 the object still whole. A module that stands below the table keeps the handle and is told whom to ask about it: a sound
-knows whose it is by `SoundOwners`. `IGameObject::net_Relcase` is the old way, a call to every listener for every destroyed object:
-it reaches the classes that answer `hears_farewells` and the script binders whose class defines it, and a class that
-keeps references and watches instead overrides neither. Of the engine's own only the creatures are left there
-(`CEntityAlive` and what is made of it, and a car with a memory), because what they remember of others
-(`CMemoryManager`, the enemies, the corpses, the groups) is made of pointers: whoever makes it of references takes them
-off, and nothing new joins them. The binders stay: `net_Relcase` of a Lua class is a promise to mods. Handles are never
-saved.
+knows whose it is by `SoundOwners`. **A list of what is remembered of others** (`CMemoryManager`: what a creature saw,
+heard, was hit by and fears; what a mutant holds of enemies and bodies; `CAgentManager`: the enemies, the fallen and the
+grenades of a group) is a list of references: its owner takes the lost ones out at the start of a turn, before a save
+and before a script reads it (`erase_lost`), and whoever reads it in between passes over an empty one. An object goes
+only when the objects' phase ends, so nothing is lost in the middle of a turn. `IGameObject::net_Relcase` is the old
+way, a call to every listener for every destroyed object: it reaches the classes that answer `hears_farewells` and the
+script binders whose class defines it, and a class that keeps references and watches instead overrides neither. Of the
+engine's own only `CEntityAlive` and `CAI_Stalker` are left there, because the sight and the movement of people are made
+of pointers: whoever makes them of references takes them off, and nothing new joins them. The binders stay: `net_Relcase`
+of a Lua class is a promise to mods. Handles are never saved.
 
 **A creature** is a body (physics character, `BodyFrame`), a locomotion (`Walk`, `Surface`, `Fly`, `Wheels`...), a
 navigation space, senses, a brain and abilities. The navigation spaces - the level's graph for the ground, a volume for
