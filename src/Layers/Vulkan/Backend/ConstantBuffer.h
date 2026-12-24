@@ -45,6 +45,9 @@ public:
 
 private:
     ConstantValues& CreateValues(u32 contextId);
+    // A shader is free to declare a name of the engine's matrix as something else: it keeps what it holds, and the name
+    // is said once.
+    static void RefuseMatrix(const R_constant& constant);
 
     shared_str m_strBufferName;
     u32 m_eBufferType;

@@ -103,7 +103,8 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
         _result = create_shader(buffer, buffer_size, reflection, file_name, (SDS*&)result);
         break;
     default:
-        NODEFAULT;
+        Msg("! %s: there are no shaders of target [%s]", file_name, pTarget);
+        return E_FAIL;
     }
 
     // The module as it is (spirv-dis or RenderDoc read it).
