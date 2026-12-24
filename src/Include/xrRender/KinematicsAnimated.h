@@ -5,7 +5,6 @@
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "animation_blend.h"
 #include "Include/xrRender/KinematicAnimatedDefs.h"
-#include "Include/xrRender/KinematicsAddBoneTransform.hpp" //--#SM+#--
 
 class IKinematics;
 class CBlend;
@@ -28,6 +27,7 @@ struct SKeyTable
 {
     CKey keys[MAX_CHANNELS][MAX_BLENDED]; // all keys
     CBlend* blends[MAX_CHANNELS][MAX_BLENDED]; // blend pointers
+    float amounts[MAX_CHANNELS][MAX_BLENDED]; // how much of each blend there is at the moment of the keys
     int chanel_blend_conts[MAX_CHANNELS]; // channel counts
     SKeyTable() { std::fill_n(chanel_blend_conts, MAX_CHANNELS, 0); }
 };
@@ -57,11 +57,9 @@ public:
     virtual CMotion* LL_GetRootMotion(MotionID id) = 0;
     virtual CMotion* LL_GetMotion(MotionID id, u16 bone_id) = 0;
     // interface for procedural animations :)
-    virtual void LL_BuldBoneMatrixDequatize(const CBoneData* bd, u8 channel_mask, SKeyTable& keys) = 0;
+    virtual void LL_BuldBoneMatrixDequatize(
+        const CBoneData* bd, u8 channel_mask, SKeyTable& keys, float ahead = 0.f) = 0;
     virtual void LL_BoneMatrixBuild(CBoneInstance& bi, const Fmatrix* parent, const SKeyTable& keys) = 0;
-
-    virtual void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset) = 0; //--#SM+#--
-    virtual void LL_ClearAdditionalTransform(u16 bone_id) = 0; //--#SM+#--
 
     virtual IBlendDestroyCallback* GetBlendDestroyCallback() = 0;
     virtual void SetBlendDestroyCallback(IBlendDestroyCallback* cb) = 0;

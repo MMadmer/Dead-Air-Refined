@@ -391,9 +391,12 @@ save made by a stranger is trusted no further than the original game trusts one.
 ## Capture and commit
 
 A save is one moment of the world. It is taken at the start of a frame, whole, and no frame passes between two of its
-parts: the online objects write themselves into their server objects, the scripts answer for `.scoc`, the objects of
-the simulation and its registries are written, and the extension's records are collected. What asks for a save out of
-the middle of a frame (the console, a script) gets it at the start of the next one.
+parts. The online objects bring their server objects up to date: with their states (`CLevel::StatesToServer`: places,
+health, the rounds of a box), which go once a second otherwise, with what the creatures said in their last run, and with
+what a save keeps of them (`CLevel::ClientSave`). An entity whose object is still to be made is written as it is. Then
+the scripts answer for `.scoc`, the objects of the simulation and its registries are written, and the extension's records
+are collected. What asks for a save out of the middle of a frame (the console, a script) gets it at the start of the next
+one.
 
 - **The objects** (`ALifeObjectSnapshot`) are written by all threads at once, each object by its own C++ class, while
   the Lua machine rests. An object whose `STATE_Write` or `can_save` a script really overrides, and one that is a

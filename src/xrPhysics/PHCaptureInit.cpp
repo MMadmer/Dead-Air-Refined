@@ -39,7 +39,7 @@ bool can_capture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object,
 
     IKinematics* K = a_taget_object->ObjectKinematics();
 
-    if (!K || a_taget_element >= K->LL_BoneCount() || !K->LL_GetBoneInstance(a_taget_element).callback_param())
+    if (!K || a_taget_element >= K->LL_BoneCount() || !K->LL_GetBoneInstance(a_taget_element).body())
         return false;
     return true;
 }
@@ -109,9 +109,7 @@ CPHCapture::CPHCapture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_o
     VERIFY(K);
 
     CBoneInstance& tag_bone = K->LL_GetBoneInstance(a_taget_element);
-    VERIFY(tag_bone.callback_param());
-
-    m_taget_element = (CPhysicsElement*)tag_bone.callback_param();
+    m_taget_element = static_cast<CPhysicsElement*>(tag_bone.body());
     VERIFY(m_taget_element);
 
     Init();

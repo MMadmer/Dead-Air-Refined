@@ -15,16 +15,6 @@ inline void aimers::base::fill_bones(u32 const (&bones)[bone_count0], u16 const 
 {
     static_assert(bone_count0 <= bone_count1, "Invalid arrays passed.");
 
-    u16 const root_bone_id = m_kinematics.LL_GetBoneRoot();
-    CBoneInstance& root_bone = m_kinematics.LL_GetBoneInstance(root_bone_id);
-    const auto callback_type = root_bone.callback_type();
-    const auto callback_overwrite = root_bone.callback_overwrite();
-    BoneCallback callback = root_bone.callback();
-    void* callback_params = root_bone.callback_param();
-
-    if (!m_animation_start || !m_object.animation_movement() || !m_object.animation_movement()->IsBlending())
-        root_bone.set_callback(bctCustom, nullptr, nullptr);
-
     u32 const channel_id = 1;
     u32 const channel_mask = 1 << channel_id;
 
@@ -59,7 +49,7 @@ inline void aimers::base::fill_bones(u32 const (&bones)[bone_count0], u16 const 
         for (; i != e; ++i)
         {
             VERIFY(*i < bone_count1);
-            m_kinematics.Bone_GetAnimPos(local_bones[*i], bones_ids[*i], channel_mask, false);
+            m_kinematics.Bone_GetAnimPos(local_bones[*i], bones_ids[*i], channel_mask, true, m_layers);
 
             VERIFY(_valid(local_bones[*i]));
             VERIFY(_valid(m_start_transform));
@@ -70,8 +60,6 @@ inline void aimers::base::fill_bones(u32 const (&bones)[bone_count0], u16 const 
 
     for (u16 i = 0; i < MAX_PARTS; ++i)
         m_animated.LL_CloseCycle(i, channel_mask);
-
-    root_bone.set_callback(callback_type, callback, callback_params, callback_overwrite);
 }
 
 #endif // #ifndef AIMERS_BASE_INLINE_H_INCLUDED

@@ -67,7 +67,8 @@ struct WindVolumes
     bool planned{}; // not run yet
 
     // The frame's plan as the shader reads it.
-    xr_vector<u32> pairs; // slot << 16 | row
+    xr_vector<u32> pairs; // slot << 16 | row, as they are found
+    u32 first[kSlots + 1]{}; // of a slot's items
     xr_vector<u32> bricks; // four words each
     xr_vector<u32> items;
     u32 rows{};
@@ -132,51 +133,66 @@ bool allocate(WindVolumes& v)
     return true;
 }
 
-// The bricks of the volumes' window (its first one: `origin`) a source pushes this frame.
-template <typename Fn>
-void bricks_of(const env::WindSourceRow& row, const BrickPlace (&origin)[volCount], const Fn& fn)
-{
-    const float bound = row.Bound();
-    const bool blast = row.shape == float(env::WindSource::Shape::blast);
-    for (u32 level = 0; level < volCount; ++level)
-    {
-        const float sx = kVolume[level].brick, sy = kVolume[level].brick_y;
-        const BrickPlace& o = origin[level];
-        const auto range = [bound](float at, float size, int first, int count)
-        {
-            return std::pair{std::max(iFloor((at - bound) / size), first), std::min(iFloor((at + bound) / size), first + count - 1)};
-        };
-        const auto [x0, x1] = range(row.pos.x, sx, o.x, kBricksXZ);
-        const auto [y0, y1] = range(row.pos.y, sy, o.y, kVolume[level].bricks_y);
-        const auto [z0, z1] = range(row.pos.z, sx, o.z, kBricksXZ);
-        for (int z = z0; z <= z1; ++z)
-            for (int y = y0; y <= y1; ++y)
-                for (int x = x0; x <= x1; ++x)
-                {
-                    const Fvector lo{float(x) * sx, float(y) * sy, float(z) * sx};
-                    float nearest = 0.f, farthest = 0.f;
-                    for (const auto [at, from, size] : {std::tuple{row.pos.x, lo.x, sx}, std::tuple{row.pos.y, lo.y, sy},
-                             std::tuple{row.pos.z, lo.z, sx}})
-                    {
-                        nearest += _sqr(std::max({from - at, at - from - size, 0.f}));
-                        farthest += _sqr(std::max(_abs(from - at), _abs(from + size - at)));
-                    }
-                    if (nearest >= _sqr(bound))
-                        continue;
-                    // (A front's push on a spring is over two of its widths away from it; the air swings on behind it.)
-                    if (blast && (_sqrt(nearest) > row.to + 2.5f * row.size ||
-                            (level != volAir && _sqrt(farthest) < row.from - 2.5f * row.size)))
-                        continue;
-                    fn(level, BrickPlace{x, y, z});
-                }
-    }
-}
-
 u32 slot_of(u32 level, const BrickPlace& b)
 {
     const VolumeShape& volume = kVolume[level];
     return volume.first +
         u32((((b.z & (kBricksXZ - 1)) * volume.bricks_y) + (b.y & (volume.bricks_y - 1))) * kBricksXZ + (b.x & (kBricksXZ - 1)));
+}
+
+// The bricks of a window a sphere may touch, along one axis: the squares of the least and of the most way into each.
+struct BrickSpan
+{
+    float from, size; // of the first brick, from the sphere's middle
+    int first, count;
+    float nearest[kBricksXZ], farthest[kBricksXZ];
+
+    BrickSpan(float middle, float bound, float brick, int window, int bricks)
+        : size(brick), first(std::max(iFloor((middle - bound) / brick), window)),
+          count(std::min(iFloor((middle + bound) / brick), window + bricks - 1) - first + 1)
+    {
+        from = float(first) * brick - middle;
+    }
+    void Measure()
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            const float lo = from + float(i) * size, hi = lo + size;
+            nearest[i] = _sqr(std::max(std::max(lo, -hi), 0.f));
+            farthest[i] = _sqr(std::max(-lo, hi));
+        }
+    }
+};
+
+// Calls fn(slot) for the bricks of the volumes' windows (the first brick of each: `origin`) a source pushes this frame.
+template <typename Fn>
+void bricks_of(const env::WindSourceRow& row, const BrickPlace (&origin)[volCount], const Fn& fn)
+{
+    const bool blast = row.shape == float(env::WindSource::Shape::blast);
+    // (A front's push on a spring is over two of its widths away from it; the air swings on behind it.)
+    const float margin = 2.5f * row.size;
+    const float bound = blast ? std::min(row.Bound(), row.to + margin) : row.Bound();
+    for (u32 level = 0; level < volCount; ++level)
+    {
+        const VolumeShape& volume = kVolume[level];
+        const BrickPlace& o = origin[level];
+        const float passed = blast && level != volAir ? _sqr(std::max(row.from - margin, 0.f)) : 0.f;
+        BrickSpan x(row.pos.x, bound, volume.brick, o.x, kBricksXZ);
+        BrickSpan y(row.pos.y, bound, volume.brick_y, o.y, volume.bricks_y);
+        BrickSpan z(row.pos.z, bound, volume.brick, o.z, kBricksXZ);
+        if (x.count <= 0 || y.count <= 0 || z.count <= 0)
+            continue;
+        for (BrickSpan* span : {&x, &y, &z})
+            span->Measure();
+        for (int k = 0; k < z.count; ++k)
+            for (int j = 0; j < y.count; ++j)
+            {
+                const float nearest = z.nearest[k] + y.nearest[j], farthest = z.farthest[k] + y.farthest[j];
+                for (int i = 0; i < x.count; ++i)
+                    if (nearest + x.nearest[i] < _sqr(bound) && farthest + x.farthest[i] >= passed)
+                        fn(slot_of(level, {x.first + i, y.first + j, z.first + k}));
+            }
+    }
 }
 } // namespace
 
@@ -219,20 +235,29 @@ void da_wind_local_begin()
     // Who pushes what: the nearest sources first, so past the lists' room the farthest go.
     v.rows = u32(rows.size());
     v.pairs.clear();
+    std::fill(std::begin(v.first), std::end(v.first), 0u);
     for (u32 i = 0; i < v.rows; ++i)
-        bricks_of(rows[i], origin, [&](u32 level, const BrickPlace& b)
+        bricks_of(rows[i], origin, [&](u32 slot)
         {
-            if (v.pairs.size() < kMaxItems)
-                v.pairs.push_back(slot_of(level, b) << 16 | i);
+            if (v.pairs.size() == kMaxItems)
+                return;
+            ++v.first[slot];
+            v.pairs.push_back(slot << 16 | i);
         });
-    std::sort(v.pairs.begin(), v.pairs.end());
+    // Dealt out from the last, so that a slot's sources keep their order.
+    u32 total = 0;
+    for (u32& first : v.first)
+    {
+        total += first;
+        first = total;
+    }
     v.items.resize(v.pairs.size());
-    std::transform(v.pairs.begin(), v.pairs.end(), v.items.begin(), [](u32 pair) { return pair & 0xFFFFu; });
+    for (size_t i = v.pairs.size(); i--;)
+        v.items[--v.first[v.pairs[i] >> 16]] = v.pairs[i] & 0xFFFFu;
 
     v.bricks.clear();
     v.dirty = false;
     const float now = Device.fTimeGlobal;
-    u32 first = 0;
     bool any[volCount]{};
     for (u32 level = 0; level < volCount; ++level)
     {
@@ -246,10 +271,7 @@ void da_wind_local_begin()
             const BrickPlace b{o.x + ((sx - o.x) & (kBricksXZ - 1)), o.y + ((sy - o.y) & (layers - 1)),
                 o.z + ((sz - o.z) & (kBricksXZ - 1))};
             const u64 key = b.key();
-            u32 last = first;
-            while (last < v.pairs.size() && v.pairs[last] >> 16 == slot)
-                ++last;
-            const u32 pushed = last - first;
+            const u32 first = v.first[slot], pushed = v.first[slot + 1] - first;
 
             const bool spring = level < kSprings;
             u64& holds = v.holds[spring ? v.cur : 0][slot];
@@ -266,7 +288,6 @@ void da_wind_local_begin()
             }
             any[level] |= moves;
             v.dirty |= is_brick(holds) || is_brick(was);
-            first = last;
         }
     }
     v.planned = !v.bricks.empty();

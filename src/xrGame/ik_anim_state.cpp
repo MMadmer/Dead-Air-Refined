@@ -52,9 +52,7 @@ void ik_anim_state::update(IKinematicsAnimated* K, const CBlend* b, u16 i)
 {
     VERIFY(K);
     is_step = false;
-    is_idle = false;
     do_glue = false;
-    is_blending = false;
     if (!b)
     {
         current_blend = nullptr;
@@ -67,10 +65,8 @@ void ik_anim_state::update(IKinematicsAnimated* K, const CBlend* b, u16 i)
 
     if (b_is_blending(current_blend, b))
     {
-        is_blending = true;
         CMotionDef& m_def_cur = *K->LL_GetMotionDef(current_blend->motionID);
         bool is_cur_step = (m_def_cur.marks.size() > i) && blend_in(*current_blend, m_def_cur.marks[i]);
-        is_idle = !!(m_def_new.flags & esmIdle) && !!(m_def_cur.flags & esmIdle);
         bool any_idle = (m_def_cur.flags & esmIdle) || (m_def_new.flags & esmIdle);
         bool is_new_step = blend_in(*b, m_def_new.marks[i]);
         bool any_step = is_cur_step || is_new_step;
@@ -83,7 +79,6 @@ void ik_anim_state::update(IKinematicsAnimated* K, const CBlend* b, u16 i)
     {
         is_step = blend_in(*b, m_def_new.marks[i]);
         current_blend = b;
-        is_idle = !!(m_def_new.flags & esmIdle);
         do_glue = true;
     }
 }

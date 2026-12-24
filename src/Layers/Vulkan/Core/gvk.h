@@ -95,6 +95,14 @@ struct PassDesc
     PassRate rate;
 };
 
+// Triangles of the geometry that is bound (DrawIndexedRanges).
+struct DrawRange
+{
+    UINT firstIndex = 0;
+    UINT indexCount = 0;
+    INT baseVertex = 0;
+};
+
 // The root of the core's objects: a count of references kept in the object; the last Release destroys it.
 class Object
 {

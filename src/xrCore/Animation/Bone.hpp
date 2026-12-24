@@ -20,10 +20,24 @@ class IWriter;
 #define OGF_IKDATA_VERSION 0x0001
 
 
-class CBoneInstance;
-// callback
-using BoneCallbackFunction = void(CBoneInstance* P);
-using BoneCallback = BoneCallbackFunction*;
+// A body of the physics as a bone sees it.
+class XR_NOVTABLE IBoneBody
+{
+public:
+    // Takes the place the motions give the bone in its model, gives the place the body stands at.
+    virtual void pose_bone(Fmatrix& place) = 0;
+
+protected:
+    ~IBoneBody() = default;
+};
+
+enum class BodyLink : u8
+{
+    None,
+    Carried, // the body is moved by the bone, or is the one of a bone above
+    Settling, // the body moves the bone, once it is told where the motions have it
+    Driving, // the body moves the bone
+};
 
 //*** Bone Instance *******************************************************************************
 #pragma pack(push, 8)
@@ -33,35 +47,32 @@ public:
     // data
     Fmatrix mTransform; // final x-form matrix (local to model)
 private:
-    BoneCallback Callback;
-    void* Callback_Param;
-    BOOL Callback_overwrite; // performance hint - don't calc anims
-    u32 Callback_type;
+    IBoneBody* m_body;
+    float m_body_share;
+    BodyLink m_body_link;
 
 public:
-    IC BoneCallback callback() { return Callback; }
-    IC void* callback_param() { return Callback_Param; }
-    [[nodiscard]] IC BOOL callback_overwrite() const { return Callback_overwrite; } // performance hint - don't calc anims
-    [[nodiscard]] IC u32 callback_type() const { return Callback_type; }
-public:
-    IC void construct();
+    IBoneBody* body() const { return m_body; }
+    BodyLink body_link() const { return m_body_link; }
+    bool body_moves_it() const { return m_body_link >= BodyLink::Settling; }
+    // How far from the motions to the body the bone stands.
+    float body_share() const { return m_body_share; }
+    // The place of the bone comes from the body alone.
+    bool body_hides_motions() const { return m_body_link == BodyLink::Driving && m_body_share >= 1.f; }
 
-    void set_callback(u32 Type, BoneCallback C, void* Param, BOOL overwrite = FALSE)
+    void construct()
     {
-        Callback = C;
-        Callback_Param = Param;
-        Callback_overwrite = overwrite;
-        Callback_type = Type;
+        mTransform.identity();
+        unlink_body();
     }
 
-    void reset_callback()
+    void link_body(IBoneBody* body, BodyLink link, float share = 1.f)
     {
-        Callback = nullptr;
-        Callback_Param = nullptr;
-        Callback_overwrite = FALSE;
-        Callback_type = 0;
+        m_body = body;
+        m_body_link = body ? link : BodyLink::None;
+        m_body_share = share;
     }
-    void set_callback_overwrite(BOOL v) { Callback_overwrite = v; }
+    void unlink_body() { link_body(nullptr, BodyLink::None); }
     u32 mem_usage() { return sizeof(*this); }
 };
 #pragma pack(pop)
@@ -486,22 +497,5 @@ public:
         return sz;
     }
 };
-
-enum EBoneCallbackType : u32
-{
-    bctDummy,
-    bctPhysics,
-    bctCustom,
-};
-
-IC void CBoneInstance::construct()
-{
-    mTransform.identity();
-
-    Callback = nullptr;
-    Callback_Param = nullptr;
-    Callback_overwrite = FALSE;
-    Callback_type = 0;
-}
 
 #endif

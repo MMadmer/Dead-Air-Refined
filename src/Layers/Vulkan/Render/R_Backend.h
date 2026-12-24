@@ -4,11 +4,13 @@
 #define PGO(a)
 
 #include "Layers/Vulkan/Render/BufferUtils.h"
+
 #include "R_DStreams.h"
 #include "r_constants_cache.h"
 #include "R_Backend_xform.h"
 #include "R_Backend_hemi.h"
 #include "R_Backend_tree.h"
+#include "R_Backend_draws.h"
 
 #include "Layers/Vulkan/Deferred/R_Backend_LOD.h"
 #include "Layers/Vulkan/Backend/StateManager/StateManager.h"
@@ -60,6 +62,7 @@ public:
     R_hemi hemi;
     R_tree tree;
     R_LOD LOD;
+    R_draws draws;
 
     ref_cbuffer m_aVertexConstants[MaxCBuffers];
     ref_cbuffer m_aPixelConstants[MaxCBuffers];
@@ -153,7 +156,7 @@ private:
     // Lists-expanded
     CTexture* textures_ps[CTexture::mtMaxPixelShaderTextures]; // stages
     //CTexture* textures_vs[5]; // dmap + 4 vs
-    CTexture* textures_vs[CTexture::mtMaxVertexShaderTextures]; // vs (and the mesh shaders)
+    CTexture* textures_vs[CTexture::mtMaxVertexShaderTextures]; // vs
     CTexture* textures_gs[CTexture::mtMaxGeometryShaderTextures]; // 4 vs
     s8 last_texture_ps;
     s8 last_texture_vs;
@@ -231,6 +234,7 @@ public:
     float o_hemi_cube[/*CROS_impl::NUM_FACES*/6];
     float o_sun;
     float o_wet{}; // the rain on the object (CROS_impl::get_wet)
+    float pass_material{}; // the material of the pass's base texture (apply_lmaterial)
 
     void apply_lmaterial();
 
@@ -385,6 +389,7 @@ public:
     {
         if (!C)
             return;
+        draws.flush();
         constants.set(C, std::forward<Args>(args)...);
     }
 
@@ -393,6 +398,7 @@ public:
     {
         if (!C)
             return;
+        draws.flush();
         constants.seta(C, std::forward<Args>(args)...);
     }
 
@@ -456,12 +462,6 @@ public:
         image = m_shadingRateImage;
         return m_shadingRateValid;
     }
-    // A mesh-shader dispatch with the bound mesh (VS slot), amplification (GS slot) and pixel
-    // shaders; false = the layer refused the pipeline and the caller draws its vertex path.
-    bool RenderMesh(u32 x, u32 y, u32 z);
-    // The same with the group counts read from `args` at `offset` (three words).
-    bool RenderMeshIndirect(gvk::Buffer* args, u32 offset);
-
     ICF void submit() { execute(finish()); }
 
     // submit() in two halves: the thread that recorded the list closes it, the immediate context's thread executes it.
@@ -518,6 +518,7 @@ public:
         , tree(*this)
         , hemi(*this)
         , LOD(*this)
+        , draws(*this)
         , constants(*this)
         , StateManager(*this)
     {
@@ -550,6 +551,9 @@ private:
         m_shadingRateValid = false;
     }
     void ApplyPrimitieTopology(gvk::PrimitiveTopology Topology);
+    // The draws that waited (R_draws), as one call.
+    friend class R_draws;
+    void RenderRanges(const gvk::DrawRange* ranges, u32 count, u32 vertices, u32 triangles);
     bool UpdateConstantBuffers(ref_cbuffer current[MaxCBuffers], u32& currentCount,
         const R_constant_table::cb_stage_binding& desired, u32& uiMin, u32& uiMax);
 

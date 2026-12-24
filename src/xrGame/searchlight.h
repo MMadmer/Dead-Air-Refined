@@ -2,13 +2,11 @@
 
 #include "script_object.h"
 #include "light_fixture.h"
+#include "mounted_turn.h"
 
 class CProjector : public CScriptObject
 {
     using inherited = CScriptObject;
-
-    friend void BoneCallbackX(CBoneInstance* B);
-    friend void BoneCallbackY(CBoneInstance* B);
 
     LightFixture m_light;
 
@@ -37,8 +35,8 @@ public:
 
 private:
     // Rotation routines
-    static void BoneCallbackX(CBoneInstance* B);
-    static void BoneCallbackY(CBoneInstance* B);
+    MountedTurn m_turn;
+    void Aim();
 
     void SetTarget(const Fvector& target_pos);
 };

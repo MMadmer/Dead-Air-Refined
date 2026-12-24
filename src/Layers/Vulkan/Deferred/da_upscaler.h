@@ -90,13 +90,11 @@ struct UpscalerCaps
     u32 vrs_tier{};    // variable rate shading tier 0/1/2
     u32 vrs_tile{};    // tier 2: the rate image's tile size
     bool vrs{};        // variable rate shading runs
-    bool ms{};         // mesh shaders tier 1 and DXC with SM 6.5
     u32 sm{};          // min(device, DXC) shader model as 60..69, 50 without DXC
     u32 wave{};        // wave lanes when wave operations run, else 0
     bool fp16{};       // native 16-bit shader operations
     bool acq{};        // compute-queue jobs run on their own queue
     bool dxc{};        // engine shaders are compiled by DXC this session
-    bool gd{};         // the GPU-driven vegetation registry is live
 };
 using UpscalerCapsHook = void (*)(UpscalerCaps& caps);
 void da_upscaler_register_caps_hook(UpscalerCapsHook hook);

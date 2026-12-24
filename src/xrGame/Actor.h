@@ -39,7 +39,6 @@ void ConfigureActorCameraYawRotation(float speedDegreesPerSecond, float duration
 void ConfigureActorCameraPitchRotation(float speedDegreesPerSecond, float durationSeconds);
 // refs
 class CCameraBase;
-class CBoneInstance;
 class CBlend;
 class CWeaponList;
 class CEffectorBobbing;
@@ -125,11 +124,6 @@ public:
 
     // First-person world shadow. The visible model is a legs-only mesh, so the caster is a
     // separate full-body copy driven by the very same skeleton.
-    struct shadow_bone
-    {
-        IKinematics* source;
-        u16 source_id;
-    };
     void update_shadow_caster(bool enabled);
     // Its parts: the model, then the weapon and the gear; none while there is no such shadow.
     std::span<const ScenePart> shadow_parts() const { return m_shadow_parts.all(); }
@@ -311,6 +305,12 @@ protected:
     void ActorUse();
     void ActorCarry();
 
+    enum class LookTurns : u8
+    {
+        Torso, // the spine and the head share the turn away from the legs
+        Head, // a driver turns the head alone
+    };
+
 protected:
     BOOL m_bAnimTorsoPlayed;
     static void AnimTorsoPlayCallBack(CBlend* B);
@@ -325,6 +325,8 @@ protected:
     float r_model_yaw_dest;
     float r_model_yaw; // orientation of model
     float r_model_yaw_delta; // effect on multiple "strafe"+"something"
+    poses::LayerId m_look_turns[4]{}; // the spine from below, then the head
+    LookTurns m_look_turns_kind{};
 
 public:
     SActorMotions* m_anims;
@@ -341,17 +343,11 @@ public:
     float m_legs_cycle_phase;
     u32 m_legs_cycle_phase_time;
 
-    // callback на анимации модели актера
-    void SetCallbacks();
-    void ResetCallbacks();
-    static void Spin0Callback(CBoneInstance*);
-    static void Spin1Callback(CBoneInstance*);
-    static void ShoulderCallback(CBoneInstance*);
-    static void HeadCallback(CBoneInstance*);
-    static void VehicleHeadCallback(CBoneInstance*);
+    void DeclareLookTurns(LookTurns turns);
+    void RenewLookTurns(); // after whatever changes where the actor looks
 
     virtual const SRotation Orientation() const { return r_torso; };
-    SRotation& Orientation() { return r_torso; };
+    void LookFromHolder(float yaw, float pitch);
     void g_SetAnimation(u32 mstate_rl);
     void g_SetSprintAnimation(u32 mstate_rl, MotionID& head, MotionID& torso, MotionID& legs);
 
@@ -757,7 +753,6 @@ protected:
     // and the world items that ride along with it. All of it exists only while the setting is on.
     IRenderVisual* m_shadow_caster{};
     shared_str m_shadow_caster_name;
-    xr_vector<shadow_bone> m_shadow_bones;
     SceneParts m_shadow_parts; // of this frame
 
     shared_str shadow_caster_visual() const;

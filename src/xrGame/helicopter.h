@@ -180,6 +180,7 @@ public:
     float m_magic_angle;
     HUD_SOUND_ITEM m_sndShotRocket;
 
+    CTurretMount m_mount;
     // Where the rockets hang: the left one and the right one.
     CBoneMount m_rocket_pods[2];
     u16 m_last_launched_rocket;

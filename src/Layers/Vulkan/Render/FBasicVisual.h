@@ -52,6 +52,16 @@ private:
     void operator=(const IRender_Mesh& other);
 };
 
+// Triangles of a geometry that one visual is.
+struct VisualDraw
+{
+    SGeometry* geometry{};
+    u32 base_vertex{};
+    u32 vertex_count{};
+    u32 start_index{};
+    u32 primitive_count{};
+};
+
 // The class itself
 class dxRender_Visual : public IRenderVisual
 {

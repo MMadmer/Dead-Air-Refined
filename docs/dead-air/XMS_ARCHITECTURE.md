@@ -632,8 +632,8 @@ keeps what the terrain's texture has.
 **Attach and detach** happen at the frame's safe point, the top of `CRender::Calculate`, before any
 view walks the sectors: the root joins its sector root's children, and the views' static scene takes
 the trees in anew (VULKAN_RENDERER.md section 18). The other systems that keep the visual tree are
-told the way `da_veg_apply_switch` tells them: the GPU-driven trees' registry and the ray tracing
-scene let go before the change and gather the tree again after; the lamps' cached static shadow
+told the way `da_veg_apply_switch` tells them: the ray tracing scene lets go before
+the change and gathers the tree again after; the lamps' cached static shadow
 slices are dropped (they hold what they drew, and a piece's trees by pointer); when the camera can see
 the piece, the temporal history starts over. The clusters keep only the level's own
 visuals and draw what the views list, so they need nothing. The vegetation's census (the procedural
@@ -646,10 +646,10 @@ nearer than the weather's far plane plus its radius plus 50 m, and leaves at 1.2
 (ASSETS.md), the nearest piece first; its textures come over them too, and a visual is drawn once its
 textures are there; the shaders and visuals are made at the safe point, and the pieces that
 were read are made together - when no other is waiting to be read, when eight wait, or after thirty
-frames - because every change of the tree makes the trees' registry, the ray tracing scene and the
+frames - because every change of the tree makes the ray tracing scene and the
 lamps' caches again: a far plane that moved is a few such changes, not one a frame. `stream = false` and the
 console's `r__pieces_stream 0` load the pieces with the level (`CRender::level_Load`'s step after the
-vegetation's census, before the GPU registry and the clusters) and keep them; the streamed ones the
+vegetation's census, before the clusters) and keep them; the streamed ones the
 camera can reach when the level starts are loaded in its first frame, all at once, so the level never
 starts with a hole. `level_Unload` lets go of what is still asked for and frees every piece before the level's
 own tables. A level without pieces pays one pointer test a frame.

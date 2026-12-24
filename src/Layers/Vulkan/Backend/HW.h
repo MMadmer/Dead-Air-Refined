@@ -46,7 +46,6 @@ struct CHWNativeCaps
     u32 vrsTier{}; // 0, 1, 2
     u32 vrsTileSize{}; // tier 2: 8, 16 or 32
     bool vrsAdditionalRates{};
-    u32 meshShaderTier{}; // 0 or 10
     u32 shaderModel{}; // the device's highest gvk::ShaderModel (0x60..0x69), 0 = none of SM 6
     u32 dxcShaderModel{}; // what the loaded DXC targets, 0 = no DXC
     bool waveOps{};

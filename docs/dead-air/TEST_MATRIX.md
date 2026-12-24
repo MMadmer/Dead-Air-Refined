@@ -232,16 +232,15 @@ measured with is in `VULKAN_RENDERER.md` (sections 5 and 7).
 
 ## Render features
 
-GPU-driven trees, mesh-shader grass, variable rate shading and ray tracing came with DirectX 12 in 1.5.0 and run
+Variable rate shading and ray tracing came with DirectX 12 in 1.5.0 and run
 on Vulkan since 1.7.0; designs, the 1.5.0 test phase and its measurements are in
-`docs\dead-air\render-features\` (`gpudriven.md`, `mesh.md`, `vrs.md`, `raytracing.md`), the Vulkan side in
+`docs\dead-air\render-features\` (`vrs.md`, `raytracing.md`), the Vulkan side in
 `VULKAN_RENDERER.md` (section 8 for ray tracing). Async compute (`render-features/async.md`) has no Vulkan path.
 Parity is judged with the calibrated "equal" of `tools\qa\Compare-Frames.py` (99.9 % of static pixels within
 2/255, no cluster over 16 px beyond the noise floor).
 
 | Gate | Content/runtime | Result |
 | --- | --- | --- |
-| GPU-driven trees are look-neutral | `gd_check` (`tools\qa\water\gd_check.lua`): lossless shots with `r__gpu_driven` off, on and off again, the wind frozen | Pass only when the "on" shots equal the floor the "off" shots set, and the crowns' shadows keep swaying with the switch on |
 | Ray tracing (RTX category) | `rtx_check` on `qa_pedro`, `fogqa`, `foliage` and a tree stand | Pass only when every shot is free of black, NaN or garbage pixels; RTAO darkens contacts, the traced sun shadows keep the static shadows without loss or doubling, the ponds reflect, `r__rt_debug 4` traced albedo matches the G-buffer without a seam, and plant shadows keep swaying with traced shadows on |
 
 ## NPC AI
@@ -503,7 +502,7 @@ models above. The records stay for the figures the models were judged against.
 
 | Gate | Content/runtime | Result |
 | --- | --- | --- |
-| The stock bushes are replaced | QA rig, Cordon load, Extreme; `r__shrubs_stats`, then `r__shrubs 0` and `1` live | Pass: `[shrubs] 2078 bushes of 2078 placements, 121 templates, 1779181 elements (63653 KB)`, built in 0.8-1.8 s; 28 stock models kept for their tree size; `r__shrubs 0` brings the stock bushes back (the GPU-driven registry and the ray tracing scene rebuilt, the temporal history reset) and `1` the procedural ones, no stock card left standing in either view |
+| The stock bushes are replaced | QA rig, Cordon load, Extreme; `r__shrubs_stats`, then `r__shrubs 0` and `1` live | Pass: `[shrubs] 2078 bushes of 2078 placements, 121 templates, 1779181 elements (63653 KB)`, built in 0.8-1.8 s; 28 stock models kept for their tree size; `r__shrubs 0` brings the stock bushes back (the ray tracing scene rebuilt, the temporal history reset) and `1` the procedural ones, no stock card left standing in either view |
 | Bushes, not trees | QA rig, the data (`[shrub_species_N]`, `[shrub_policy]`) and the species galleries | Pass: 33 shrub species, no pine, birch, aspen, oak, alder, rowan or fruit tree among them; a conifer bush above 4.7 m (a young pine) and any bush scaled into a tree crown stay stock for the trees' own replacement |
 | Every species reads as itself | QA rig, July noon, every bush pinned to one species after another (`r__shrubs_species_pin`, 33 species in two galleries), the bush 4 m from the quicksave, then juniper, broom and sea buckthorn from 3 and 7 m with `r__dbg_shrubs` isolating wood, leaves and fruit | Pass: form, size and colour distinct per species (the low rosemary willow and dewberry low, the vase willows, the column juniper); juniper shaded as one volume with the crown's darker inside showing between the needle streaks; broom's July pods dark and pod-shaped; sea buckthorn silvery; no rectangular leaves; no burst of shoots from a twig's tip |
 | The colours are the real ones | QA rig, July noon, calm, five views from 8 to 95 m, each shot as drawn, without the shrubs' shadow passes and without shrubs (the shrub pixel mask in sRGB steps, the meadow sampled without the shrubs' shadows); a pack of 27 real summer photos (36 bushes next to their meadows: Volhynian Polesie, the Chornobyl zone, the Polesie and Narew parks, hedgerows, willow carr) measured alike; a visual and a code review | Pass: bush median / meadow median 0.26 (photos 0.40, quartiles 0.25-0.60), lit tenth / meadow 1.12 (1.59), crown median / lit tenth 0.28 (0.27), hue +10 degrees over the meadow (+8, +1..+16), saturation 0.91 of the meadow's (0.91), linear blue / green 0.38 (0.38); the darkest tenth a ninth of the lit one (photos a twentieth: the engine's flat ambient floor). Before: 0.61, 1.47, 0.45, +14, 1.28, 0.24 - the acid bushes standing out light and flat against the grass. Both reviews satisfied after two rounds (frosted sunlit tops, May no fresher than July, the spring crown too dark, the distance thinning eating the crown's lower side, a near-black sea buckthorn, one dark green for every species - all fixed) |

@@ -7,6 +7,7 @@
 
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
+#include "Actor.h"
 #include "Level.h"
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
@@ -15,6 +16,7 @@
 #include "xrCDB/xrCDB.h"
 #include "xrCDB/Frustum.h"
 #include "xrEngine/device.h"
+#include "xrEngine/xr_level_controller.h"
 
 #include <algorithm>
 
@@ -216,7 +218,117 @@ private:
 
 static frame_sampler g_frame_sampler;
 
-void da_opt_bench_frame() { g_frame_sampler.sample(); }
+// The way from a key to the picture. The player stands still, the key of a step forward goes into the queue of the devices
+// at the end of a frame, and the frames are counted until the body and the eye have moved; the first is the one that hears
+// the key.
+class StepSampler
+{
+    static constexpr u32 LongestWait = 30;
+    static constexpr float Seen = 0.0005f; // metres
+
+    enum class State
+    {
+        Off,
+        Asked,
+        Still, // the places are taken down, the player is seen to stand
+        Pressed,
+    } m_state{};
+    int m_key{};
+    u32 m_frames{}, m_body{}, m_eye{};
+    Fvector m_body_place{}, m_eye_place{};
+
+public:
+    void start()
+    {
+        const int key = GetActionDik(kFWD, 0);
+        if (key <= SDL_SCANCODE_UNKNOWN || key >= SDL_SCANCODE_COUNT)
+            Msg("! [optbench] dar_bench_step: a step forward has no key of the keyboard");
+        else if (m_state == State::Off)
+        {
+            m_key = key;
+            m_state = State::Asked;
+        }
+    }
+
+    void sample()
+    {
+        if (m_state == State::Off)
+            return;
+        if (!g_actor)
+        {
+            if (m_state == State::Pressed)
+                press(false);
+            m_state = State::Off;
+            return;
+        }
+
+        const bool body = g_actor->Position().distance_to_xz(m_body_place) > Seen;
+        const bool eye = Device.vCameraPosition.distance_to_xz(m_eye_place) > Seen;
+        switch (m_state)
+        {
+        case State::Asked:
+            if (Console && Console->bVisible) // it takes the keys
+                return;
+            m_body_place = g_actor->Position();
+            m_eye_place = Device.vCameraPosition;
+            m_state = State::Still;
+            break;
+
+        case State::Still:
+            if (body || eye)
+            {
+                Msg("! [optbench] dar_bench_step: the player does not stand still");
+                m_state = State::Off;
+                break;
+            }
+            m_frames = m_body = m_eye = 0;
+            press(true);
+            m_state = State::Pressed;
+            break;
+
+        case State::Pressed:
+            ++m_frames;
+            if (body && !m_body)
+                m_body = m_frames;
+            if (eye && !m_eye)
+                m_eye = m_frames;
+            if ((!m_body || !m_eye) && m_frames < LongestWait)
+                break;
+            press(false);
+            Msg("~ [optbench] step body=%u eye=%u (frames from the one that hears the key, which is 1; 0 is never)", m_body, m_eye);
+            m_state = State::Off;
+            break;
+
+        default: break;
+        }
+    }
+
+private:
+    void press(bool down) const
+    {
+        SDL_Event event{};
+        event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+        event.key.scancode = SDL_Scancode(m_key);
+        event.key.down = down;
+        SDL_PushEvent(&event);
+    }
+};
+
+static StepSampler g_step_sampler;
+
+class CCC_BenchStep : public IConsole_Command
+{
+public:
+    CCC_BenchStep(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+
+    void Execute(pcstr) override
+    {
+        if (g_actor)
+            g_step_sampler.start();
+        else
+            Msg("! [optbench] dar_bench_step: there is no player");
+    }
+};
 
 class CCC_BenchFrame : public IConsole_Command
 {
@@ -367,10 +479,17 @@ public:
 };
 } // namespace
 
+void da_opt_bench_frame()
+{
+    g_frame_sampler.sample();
+    g_step_sampler.sample();
+}
+
 void da_opt_bench_register()
 {
     CMD1(CCC_BenchCDB, "dar_bench_cdb");
     CMD1(CCC_BenchPath, "dar_bench_path");
     CMD1(CCC_PathLog, "dar_path_log");
     CMD1(CCC_BenchFrame, "dar_bench_frame");
+    CMD1(CCC_BenchStep, "dar_bench_step");
 }

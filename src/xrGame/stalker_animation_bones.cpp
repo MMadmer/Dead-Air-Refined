@@ -1,0 +1,91 @@
+////////////////////////////////////////////////////////////////////////////
+//	Module 		: stalker_animation_bones.cpp
+//	Created 	: 25.02.2003
+//  Modified 	: 19.11.2004
+//	Author		: Dmitriy Iassenev
+//	Description : Stalker animation manager : bones the sight turns
+////////////////////////////////////////////////////////////////////////////
+
+#include "StdAfx.h"
+#include "stalker_animation_manager.h"
+#include "ai/stalker/ai_stalker.h"
+#include "sight_manager.h"
+#include "stalker_movement_manager_smart_cover.h"
+#include "EffectorShot.h"
+
+void CStalkerAnimationManager::declare_bone_turns()
+{
+    IKinematics* kinematics = smart_cast<IKinematics*>(m_visual);
+    VERIFY(kinematics);
+
+    pcstr section = object().cNameSect().c_str();
+    constexpr pcstr keys[] = {"bone_spin", "bone_shoulder", "bone_head"};
+    static_assert(std::size(keys) == std::size(decltype(m_bone_turns){}));
+    for (size_t i = 0; i < std::size(keys); ++i)
+    {
+        pcstr bone_name = pSettings->r_string(section, keys[i]);
+        kinematics->RemoveLayer(m_bone_turns[i]);
+        m_bone_turns[i] = kinematics->AddLayer(
+            {.bone = kinematics->LL_BoneID(bone_name), .kind = poses::LayerKind::ModelTurn});
+        if (m_bone_turns[i])
+            continue;
+
+        static u32 hits = 0;
+        ++hits;
+        if (hits <= 10 || (hits % 500) == 0)
+            Msg("! %s: bone '%s' (%s) is not in the model, rotation not assigned (case %u)", section, bone_name, keys[i],
+                hits);
+    }
+    weigh_bone_turns(poses::LayerWeight::Constant);
+}
+
+void CStalkerAnimationManager::weigh_bone_turns(poses::LayerWeight weigh_by)
+{
+    m_bone_turns_weigh_by = weigh_by;
+    renew_bone_turns();
+}
+
+void CStalkerAnimationManager::renew_bone_turns()
+{
+    IKinematics* kinematics = smart_cast<IKinematics*>(m_visual);
+    VERIFY(kinematics);
+
+    const CSightManager& sight = object().sight();
+    Fmatrix turns[] = {
+        sight.current_spine_rotation(), sight.current_shoulder_rotation(), sight.current_head_rotation()};
+
+    // On the way into a pose of a cover and out of it the turns follow the motion, else the sight and the shots of the
+    // weapon in the hands.
+    if (m_bone_turns_weigh_by == poses::LayerWeight::Constant)
+    {
+        CWeaponShotEffector& effector = object().weapon_shot_effector();
+        if (!sight.enabled())
+            std::fill(std::begin(turns), std::end(turns), Fidentity);
+        else if (effector.IsActive())
+        {
+            Fvector angles;
+            effector.GetDeltaAngle(angles);
+            angles.x = angle_normalize_signed(angles.x);
+            angles.y = angle_normalize_signed(angles.y);
+            angles.z = angle_normalize_signed(angles.z);
+            angles.mul(object().movement().current_params().cover() ? 0.f : .1f);
+
+            Fmatrix recoil;
+            recoil.setXYZ(angles);
+            for (Fmatrix& turn : turns)
+                turn.mulA_43(recoil);
+        }
+    }
+
+    for (size_t i = 0; i < std::size(turns); ++i)
+    {
+        kinematics->SetLayer(m_bone_turns[i], turns[i]);
+        kinematics->WeighLayer(m_bone_turns[i], m_bone_turns_weigh_by, global().blend());
+    }
+}
+
+void CStalkerAnimationManager::settle_bone_turns()
+{
+    if (m_bone_turns_weigh_by != poses::LayerWeight::Constant)
+        weigh_bone_turns(poses::LayerWeight::Constant);
+}
