@@ -120,8 +120,7 @@ struct xrImTextureData
 enum class DeviceState
 {
     Normal = 0,
-    Lost,
-    NeedReset
+    Lost
 };
 
 class IRender

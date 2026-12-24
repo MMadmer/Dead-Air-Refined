@@ -26,10 +26,12 @@ target_sources(xrVulkanCore PRIVATE
     vk_front.cpp
     vk_swapchain.cpp
     vk_native.cpp
+    vk_diagnostics.cpp
     vk_raytracing.cpp
     vk_system.cpp
     gvk_loading.h
     gvk_loading.cpp
+    device_account.h
     present_pacing.h
     submit_fifo.h
 )

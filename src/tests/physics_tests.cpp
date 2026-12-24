@@ -213,6 +213,19 @@ TEST(physics, falls)
     stage.holds("box_asleep", !box.shell->isEnabled());
     stage.holds("drum_asleep", !drum.shell->isEnabled());
     stage.holds("ball_asleep", !ball.shell->isEnabled());
+
+    // Something moves a shell that sleeps, after it was looked at several times.
+    Fmatrix seen, aside = Fidentity;
+    aside.c.x = 1.f;
+    for (int look = 0; look < 3; ++look)
+        box.shell->InterpolateGlobalTransform(&seen);
+    const Fvector moved_to = Fvector().add(seen.c, aside.c);
+    box.shell->TransformPosition(aside, mh_clear);
+    for (int look = 0; look < 3; ++look)
+    {
+        box.shell->InterpolateGlobalTransform(&seen);
+        CHECK_NEAR(seen.c.distance_to(moved_to), 0.f, 1e-3f, "look %d", look);
+    }
 }
 
 TEST(physics, tumbling_box_comes_to_rest)

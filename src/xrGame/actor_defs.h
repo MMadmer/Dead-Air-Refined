@@ -45,12 +45,10 @@ enum EMoveCommand
     mcLLookout = (1ul << 13ul),
     mcRLookout = (1ul << 14ul),
     // Water over ankle height under the feet. Not an input: the movement control owns the
-    // depth and sets this from the baked water field, so it never appears in mstate_wishful.
+    // depth and tells it from the baked water field, so nobody wishes for it.
     // Bit 15 is the last one the network packing keeps (Actor_Network.cpp masks to 0xffff).
     mcWade = (1ul << 15ul),
     mcAnyMove = (mcFwd | mcBack | mcLStrafe | mcRStrafe),
-    mcAnyAction = (mcAnyMove | mcJump | mcFall | mcLanding | mcLanding2), // mcTurn|
-    mcAnyState = (mcCrouch | mcAccel | mcClimb | mcSprint),
     mcLookout = (mcLLookout | mcRLookout),
 };
 
@@ -78,21 +76,5 @@ enum EActorSleep
     easEnemies
 };
 */
-
-//---------------------------------------------
-// ввод с клавиатуры и мыши
-struct net_input
-{
-    u32 m_dwTimeStamp;
-
-    u32 mstate_wishful;
-
-    u8 cam_mode;
-    float cam_yaw;
-    float cam_pitch;
-    float cam_roll;
-
-    bool operator<(const u32 Time) { return m_dwTimeStamp < Time; };
-};
 
 }; // namespace ACTOR_DEFS

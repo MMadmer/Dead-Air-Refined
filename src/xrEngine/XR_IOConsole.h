@@ -9,8 +9,7 @@ class IConsole_Command;
 
 class CConsole :
     public IInputReceiver,
-    public IEventReceiver,
-    public IUserConfigHandler
+    public IEventReceiver
 {
 public:
     struct TipString
@@ -107,8 +106,6 @@ public:
     void IR_OnKeyboardRelease(int key) override;
     void IR_OnKeyboardHold(int key) override;
     void IR_OnTextInput(pcstr text) override;
-
-    pcstr GetUserConfigFileName() override { return ConfigFile; }
 
     string64 ConfigFile;
     bool bVisible{};

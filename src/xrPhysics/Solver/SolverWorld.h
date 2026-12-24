@@ -1,0 +1,68 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The solver of the physics: rigid bodies over the static collision of a level, stepped by the engine's jobs. What it is
+// made of stays in this folder (docs/dead-air/ENGINE_ARCHITECTURE.md, section 5).
+
+#pragma once
+
+#include "SolverBody.h"
+
+#include <memory>
+
+namespace CDB
+{
+class MODEL;
+}
+
+namespace Solver
+{
+// Called by one thread at a time and never from inside a step. The same calls give the same bits on any number of
+// threads. A question about `none` is a mistake of the caller.
+class World
+{
+public:
+    // The level belongs to the caller and outlives the world. What the world is built over may change (level_changed).
+    explicit World(const CDB::MODEL& level);
+    ~World();
+    World(const World&) = delete;
+    World& operator=(const World&) = delete;
+
+    // `none` when the world is full.
+    BodyId add(const BodyDesc& desc);
+    void remove(BodyId id);
+
+    // One step of `fixed_step`.
+    void step();
+
+    // Down, in m/s2.
+    void set_gravity(float gravity);
+    // The triangles in the box are others now, or their materials meet otherwise: what lies there moves again.
+    void level_changed(const Fbox& where);
+
+    // The body's own frame, not its center of mass.
+    Fmatrix place(BodyId id) const;
+    // At once; the velocities stay. What lay on the body moves again.
+    void set_place(BodyId id, const Fmatrix& place);
+    // Where a led body is after the next step. One nobody leads stands.
+    void lead(BodyId id, const Fmatrix& place);
+
+    Fvector velocity(BodyId id) const; // of the center of mass
+    Fvector turning(BodyId id) const;
+    void set_velocity(BodyId id, const Fvector& velocity, const Fvector& turning);
+    // An impulse in N s at a point of the world.
+    void push(BodyId id, const Fvector& impulse, const Fvector& at);
+
+    void set_motion(BodyId id, Motion motion);
+    void set_classes(BodyId id, CLClassBits classes, CGID group);
+    void set_air(BodyId id, const Air& air);
+
+    // False for a body at rest: it costs nothing until something touches it.
+    bool awake(BodyId id) const;
+    u32 awake_count() const;
+
+private:
+    struct Inside;
+    std::unique_ptr<Inside> m_inside;
+};
+} // namespace Solver

@@ -42,6 +42,7 @@
 #include "player_hud.h"
 #include "da_script_cam.h"
 #include "da_gamepad_feedback.h"
+#include "player/LedgeSearch.h"
 #include "xrPhysics/console_vars.h"
 #include "xrUICore/ui_defs.h"
 #include "ui/UIMainIngameWnd.h"
@@ -1082,6 +1083,26 @@ void CLevel::script_register(lua_State* luaState)
             .def_readonly("material_flags", &script_rq_result::material_flags)
             .def_readonly("material_shoot_factor", &script_rq_result::material_shoot_factor)
             .def(constructor<>()),
+        class_<LedgeSearch>("ledge_search")
+            .def(constructor<>())
+            .def_readwrite("lowest", &LedgeSearch::lowest)
+            .def_readwrite("highest", &LedgeSearch::highest)
+            .def_readwrite("depth", &LedgeSearch::depth)
+            .def_readwrite("steps", &LedgeSearch::steps)
+            .def_readwrite("headroom", &LedgeSearch::headroom)
+            .def_readwrite("by_gaze", &LedgeSearch::by_gaze)
+            .def_readwrite("wide", &LedgeSearch::wide)
+            .def("find", +[](LedgeSearch* self, CScriptGameObject* who)
+            {
+                CActor* actor = who ? smart_cast<CActor*>(&who->object()) : nullptr;
+                return actor && actor->FindLedge(*self);
+            })
+            .def_readonly("top", &LedgeSearch::top)
+            .def_readonly("normal", &LedgeSearch::normal)
+            .def_readonly("wall", &LedgeSearch::wall)
+            .def_readonly("pass", &LedgeSearch::pass)
+            .def_readonly("height", &LedgeSearch::height)
+            .def_readonly("miss", &LedgeSearch::miss),
         class_<EnumCallbackType<collide::rq_target>>("rq_target")
             .enum_("targets")
             [
@@ -1113,7 +1134,7 @@ void CLevel::script_register(lua_State* luaState)
         {
             if (!g_actor)
                 return 0;
-            return g_actor->GetBodyState();
+            return g_actor->MovingState();
         }),
         def("get_actor_body_state_wishful", +[]() -> u32
         {

@@ -134,7 +134,7 @@ bool CUIBugReportWnd::IsCrashReportPromptShown() const
 
 void CUIBugReportWnd::Show(bool status)
 {
-    if (status && BugReportService::GetState() != BugReportService::State::Sending)
+    if (status && !IsBusy())
     {
         BugReportService::Reset();
         BugReportService::CheckAvailability();
@@ -146,6 +146,7 @@ void CUIBugReportWnd::Show(bool status)
     inherited::Show(status);
     if (!status)
     {
+        m_collecting = false;
         m_crashReportMode = false;
         m_crashReportPath.clear();
     }
@@ -173,14 +174,24 @@ void CUIBugReportWnd::Update()
         m_serverStatus->SetTextColor(theme_color("sys_bad", color_rgba(230, 80, 80, 255)));
     }
 
+    if (m_collecting && CrashReporter::GetSession() != CrashReporter::Session::Writing)
+    {
+        m_collecting = false;
+        if (CrashReporter::GetSession() == CrashReporter::Session::Written)
+            Send(CrashReporter::LatestReportPath());
+        else
+            ShowResult(false, "Diagnostic report creation failed");
+    }
+
     const BugReportService::State state = BugReportService::GetState();
-    const bool sending = state == BugReportService::State::Sending;
-    m_submit->Enable(!sending && InputIsValid());
-    m_cancel->Enable(!sending);
-    m_title->Enable(!sending);
-    m_description->Enable(!sending);
-    m_attachDump->Enable(!sending && !m_crashReportMode);
-    m_status->SetText(sending ? StringTable().translate("st_bug_report_sending").c_str() : "");
+    const bool busy = IsBusy();
+    m_submit->Enable(!busy && InputIsValid());
+    m_cancel->Enable(!busy);
+    m_title->Enable(!busy);
+    m_description->Enable(!busy);
+    m_attachDump->Enable(!busy && !m_crashReportMode);
+    const pcstr status = m_collecting ? "st_bug_report_collecting" : "st_bug_report_sending";
+    m_status->SetText(busy ? StringTable().translate(status).c_str() : "");
 
     if (state == BugReportService::State::Succeeded)
     {
@@ -205,8 +216,7 @@ void CUIBugReportWnd::SendMessage(CUIWindow* window, s16 message, void* data)
 
 bool CUIBugReportWnd::OnKeyboardAction(int dik, EUIMessages keyboardAction)
 {
-    if (keyboardAction == WINDOW_KEY_PRESSED && IsBinded(kQUIT, dik) &&
-        BugReportService::GetState() != BugReportService::State::Sending)
+    if (keyboardAction == WINDOW_KEY_PRESSED && IsBinded(kQUIT, dik) && !IsBusy())
     {
         AcknowledgeCrashReport();
         HideDialog();
@@ -217,28 +227,32 @@ bool CUIBugReportWnd::OnKeyboardAction(int dik, EUIMessages keyboardAction)
 
 void CUIBugReportWnd::OnSubmit(CUIWindow*, void*)
 {
-    if (!InputIsValid() || BugReportService::GetState() == BugReportService::State::Sending)
+    if (!InputIsValid() || IsBusy())
         return;
 
-    xr_string attachment = m_crashReportPath;
-    if (!m_crashReportMode && m_attachDump->GetCheck())
-    {
-        m_status->SetText(StringTable().translate("st_bug_report_collecting").c_str());
-        if (!CrashReporter::WriteSession())
-        {
-            ShowResult(false, "Diagnostic report creation failed");
-            return;
-        }
-        attachment = CrashReporter::LatestReportPath();
-    }
+    if (m_crashReportMode || !m_attachDump->GetCheck())
+        Send(m_crashReportPath.c_str());
+    // (One the console asked for is as good.)
+    else if (CrashReporter::GetSession() == CrashReporter::Session::Writing || CrashReporter::BeginSession())
+        m_collecting = true;
+    else
+        ShowResult(false, "Diagnostic report creation failed");
+}
 
-    if (!BugReportService::Submit(m_title->GetText(), m_description->GetText(), attachment.c_str()))
+void CUIBugReportWnd::Send(pcstr attachment)
+{
+    if (!BugReportService::Submit(m_title->GetText(), m_description->GetText(), attachment))
         ShowResult(false, "The upload could not be started");
+}
+
+bool CUIBugReportWnd::IsBusy() const
+{
+    return m_collecting || BugReportService::GetState() == BugReportService::State::Sending;
 }
 
 void CUIBugReportWnd::OnCancel(CUIWindow*, void*)
 {
-    if (BugReportService::GetState() != BugReportService::State::Sending)
+    if (!IsBusy())
     {
         AcknowledgeCrashReport();
         HideDialog();

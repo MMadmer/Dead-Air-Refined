@@ -29,22 +29,42 @@ struct CrashGpuMemory
     u64 nonLocalUsage{};
 };
 
-// The active renderer's figures for the adapter of these ids (0: whichever it uses), false when it has none. Called while
-// a report is written, in a crashed process too: it takes no lock and makes no call that may wait on the graphics driver.
+// The active renderer's figures for the adapter of these ids (0: whichever it uses), false when it has none. Called once a
+// second and by a thread that has failed: it takes no lock and makes no call that may wait on the graphics driver.
 using CrashGpuMemoryProvider = bool (*)(u32 vendorId, u32 deviceId, CrashGpuMemory& figures);
 
 namespace Platform
 {
 struct Fault;
-struct ThreadState;
 } // namespace Platform
 
+// The reports of a failure, of a freeze and of a running game (docs/dead-air/DIAGNOSTIC_REPORTS.md). A process of its own
+// makes them, the same program started with a switch: what has failed only says that it has.
 namespace CrashReporter
 {
+// The first thing in a program that has a reporter. True in the reporter itself: its work is done, it ends with `code`.
+[[nodiscard]] bool Serve(int& code);
+
 void Initialize();
+// Starts the reporter ahead: it also tells of an end that asks for no report. A failure without one starts it first.
+void Start();
+// Ends it: of a game that has ended nothing runs.
+void Finalize();
+
 // The renderer that runs says where the report's video memory lines come from; without one a report has none.
 void SetGpuMemoryProvider(CrashGpuMemoryProvider provider);
 void OnFilesystemInitialized();
+// The player's configuration, a full path or a name in the folder of the app data.
+void SetUserConfig(pcstr name);
+void SetLogFile(pcstr path);
+// Every line the log gets, from under its lock. The file may still lack the last ones when the game ends.
+void NoteLogLine(pcstr line);
+
+// The content's state as the mount gate found it. What was noted of archives before is forgotten.
+void SetContent(pcstr state_folder, bool manifest);
+void NoteArchive(pcstr path, u64 size, u32 time);
+void NoteSkippedBundle(pcstr name);
+
 void SetRenderer(pcstr renderer);
 void SetGpuInfo(pcstr name, u32 vendorId, u32 deviceId, u64 dedicatedBytes, u64 sharedBytes,
     u32 featureLevel, u64 driverVersion);
@@ -54,11 +74,27 @@ void BeginOperation(pcstr operation);
 void EndOperation();
 void UpdateTelemetry(const CrashRuntimeTelemetry& telemetry);
 void SamplePerformance(float fps, float frameMilliseconds, float renderMilliseconds);
-bool WriteCrash(Platform::Fault& fault);
-bool WriteSession();
-// A report of a game that stopped drawing, the stack of the frozen thread's context (the engine's watchdog).
-bool WriteHang(const Platform::ThreadState& frozenThread);
+
+// Of the calling thread, which waits for it; the log is told what was found out. `tell_stack`: it has not told the stack of
+// the failure. False when there was no reporter to ask.
+bool WriteCrash(Platform::Fault& fault, bool tell_stack);
+// Of a game that has made no frame for so long: what every thread is at and who waits for whom, `thread` (which makes the
+// frames) first. The caller waits for it, and the log is told.
+bool WriteHang(u32 thread, u64 silent_ms);
+
+// Of the running game, which goes on meanwhile. False when none can be made now.
+bool BeginSession();
+enum class Session : u8
+{
+    None,
+    Writing,
+    Written, // LatestReportPath
+    Failed,
+};
+// What became of it: the frames ask, and the log is told the first time.
+Session GetSession();
+
 pcstr LatestReportPath();
 pcstr PendingCrashReportPath();
 bool MarkCrashReportHandled(pcstr reportPath);
-}
+} // namespace CrashReporter

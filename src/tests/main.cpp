@@ -8,6 +8,7 @@
 // --log prints the engine's log as it is written; without it, only the end of it when the engine stops on an error.
 // Ends with 0, with 1 when a test failed, 2 when none was found and 77 when every one of them was skipped.
 #include "xrCore/xrCore.h"
+#include "xrCore/Debug/CrashReport.h"
 #include "xrCore/Debug/StackTrace.h"
 #include "xrCore/Platform/Fault.h"
 #include "xrCore/Platform/File.h"
@@ -39,6 +40,8 @@ namespace
 namespace fs = std::filesystem;
 
 Test* g_first;
+Role* g_first_role;
+std::string g_program;
 std::atomic<int> g_failures{0};
 const char* g_skipped;
 std::string g_game, g_path_log;
@@ -54,6 +57,13 @@ Test::Test(const char* suite_, const char* name_, void (*run_)()) : suite(suite_
 {
     g_first = this;
 }
+
+Role::Role(const char* name_, int (*run_)(int argc, char** argv)) : name(name_), run(run_), next(g_first_role)
+{
+    g_first_role = this;
+}
+
+const std::string& this_program() { return g_program; }
 
 void fail(const char* file, int line, const char* expression, const char* format, ...)
 {
@@ -417,6 +427,15 @@ static int run_suites(const std::vector<const Test*>& chosen, const std::string&
 
 static int run(int argc, char** argv)
 {
+    g_program = argv[0];
+    if (argc > 2 && !strcmp(argv[1], "--as"))
+    {
+        for (const Role* role = g_first_role; role; role = role->next)
+            if (!strcmp(role->name, argv[2]))
+                return role->run(argc - 3, argv + 3);
+        return broken;
+    }
+
     std::vector<std::string> asked;
     bool list = false;
     for (int i = 1; i < argc; ++i)
@@ -483,4 +502,9 @@ static int run(int argc, char** argv)
 }
 } // namespace tests
 
-int main(int argc, char** argv) { return tests::run(argc, argv); }
+int main(int argc, char** argv)
+{
+    // The reporter of a test of failures is this program too, as the game's is the game.
+    int code = 0;
+    return CrashReporter::Serve(code) ? code : tests::run(argc, argv);
+}
