@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Layers/Vulkan/Render/RenderBase.h"
-#include "Layers/Vulkan/Render/r__occlusion.h"
 #include "Layers/Vulkan/Render/r__sync_point.h"
 
 #include "Layers/Vulkan/Render/PSLibrary.h"
@@ -13,6 +12,7 @@
 
 #include "Layers/Vulkan/Render/HOM.h"
 #include "Layers/Vulkan/Render/StaticScene.h"
+#include "Layers/Vulkan/Render/LampVisibility.h"
 #include "Layers/Vulkan/Render/DetailManager.h"
 #include "Layers/Vulkan/Render/ModelPool.h"
 #include "Layers/Vulkan/Render/WallmarksEngine.h"
@@ -316,7 +316,6 @@ public:
     CHOM HOM;
     StaticScene Statics;
     Task* ProcessHOMTask;
-    R_occlusion HWOCC;
 
     // Headlamp projector warmup. After a clean start the FIRST torch press lit nothing:
     // light::set_texture creates the projector shader for the texture name (light.cpp:86)
@@ -346,12 +345,10 @@ public:
 
     CRenderTarget* Target; // Render-target
 
+    LampVisibility Lamps; // which lamps show; a lamp tells it that it goes, so it stands before whoever holds them
     CLight_DB Lights;
     CLight_Compute_XFORM_and_VIS LR;
     SMAP_Allocator LP_smap_pool;
-    light_Package LP_normal;
-    light_Package LP_pending;
-
 
     R_sync_point q_sync_point;
 
@@ -472,16 +469,6 @@ public:
     VertexStagingBuffer* getVB(int id, bool alternative = false);
     IndexStagingBuffer* getIB(int id, bool alternative = false);
     FSlideWindowItem* getSWI(int id);
-
-    // HW-occlusion culling
-    u32 occq_begin(u32& ID) { return HWOCC.occq_begin(ID); }
-    void occq_end(u32& ID) { HWOCC.occq_end(ID); }
-    bool occq_try_get(u32& ID, R_occlusion::occq_result& fragments)
-    {
-        return HWOCC.occq_try_get(ID, fragments);
-    }
-    auto occq_get(u32& ID) { return HWOCC.occq_get(ID); }
-    void occq_cancel(u32& ID) { HWOCC.occq_cancel(ID); }
 
     ICF void apply_object(CBackend& cmd_list, IRenderable* O)
     {

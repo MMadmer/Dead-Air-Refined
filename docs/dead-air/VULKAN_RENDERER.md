@@ -819,7 +819,8 @@ The main view, the sun's cascades, the rain's map and every lamp's face walk the
   the level's largest sector too. A set of more than seven sectors is all of them. The sectors of what moved are found
   once a frame before the views (`refresh_sectors`), with rays only for what moved a quarter of a metre or passed a
   portal.
-- **A lamp's face** starts its walk in the sector under the lamp.
+- **A lamp's face** starts its walk in the sector under the lamp. A lamp whose light the main view does not show has no
+  face to draw: the depth of the frames before tells (`LIGHT_VOLUMES.md`, section 9).
 - **The level's own geometry is flat** (`Render/StaticScene.h`, `CRender::Statics`): the leaves of every sector's tree in
   the order of the tree, sixty-four to a group, their spheres and boxes side by side (`Render/LeafGroup.h`). A leaf
   decides alone; no hierarchy above it is asked. A tree with an impostor (`FLOD`) is one leaf with a list of its parts.

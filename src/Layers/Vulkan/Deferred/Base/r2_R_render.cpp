@@ -26,6 +26,7 @@
 #include "Layers/Vulkan/Deferred/da_vrs.h"
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Deferred/da_light_grid.h"
+#include "Layers/Vulkan/Deferred/da_air_lamps.h"
 #include "Layers/Vulkan/Deferred/da_grass_mesh.h"
 #include "Layers/Vulkan/Deferred/da_offload.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
@@ -428,22 +429,12 @@ void CRender::Render()
 
     GpuTimers.End(CGpuTimers::Scene);
 
-    //******* Occlusion testing of volume-limited light-sources
-    {
-        CGpuTimerScope gpu_occlusion(CGpuTimers::Occlusion);
-        Target->phase_occq();
-    }
-    LP_normal.clear();
-    LP_pending.clear();
-    if (o.msaa)
-    {
-        dsgraph.cmd_list.set_ZB(Target->rt_MSAADepth->pZRT[dsgraph.cmd_list.context_id]);
-    }
+    //******* The lamps in sight, and which of them get shadow maps
     demoted_shadow_guard demoted;
     {
-        PIX_EVENT(DEFER_TEST_LIGHT_VIS);
-        CGpuTimerScope gpu_occlusion(CGpuTimers::Occlusion);
+        PIX_EVENT(DEFER_LAMPS);
         light_Package& LP = Lights.package;
+        Lamps.cull(LP, [](const light& lamp) { return da_air_lamp(lamp, lamp.flags.bShadow).gain > 0.f; });
 
         // Keep only the most prominent shadow-map faces and demote the rest to unshadowed
         // lighting for this frame. Per face, not per lamp group - exact reference behavior:
@@ -516,44 +507,8 @@ void CRender::Render()
         Stats.l_unshadowed = LP.v_point.size() + LP.v_spot.size();
         Stats.l_total = Stats.l_shadowed + Stats.l_unshadowed;
 
-        // perform tests
-        size_t count = 0;
-        count = _max(count, LP.v_point.size());
-        count = _max(count, LP.v_spot.size());
-        count = _max(count, LP.v_shadowed.size());
-        for (size_t it = 0; it < count; it++)
-        {
-            if (it < LP.v_point.size())
-            {
-                light* L = LP.v_point[it];
-                L->vis_prepare(dsgraph.cmd_list);
-                if (L->vis.pending)
-                    LP_pending.v_point.push_back(L);
-                else
-                    LP_normal.v_point.push_back(L);
-            }
-            if (it < LP.v_spot.size())
-            {
-                light* L = LP.v_spot[it];
-                L->vis_prepare(dsgraph.cmd_list);
-                if (L->vis.pending)
-                    LP_pending.v_spot.push_back(L);
-                else
-                    LP_normal.v_spot.push_back(L);
-            }
-            if (it < LP.v_shadowed.size())
-            {
-                light* L = LP.v_shadowed[it];
-                L->vis_prepare(dsgraph.cmd_list);
-                if (L->vis.pending)
-                    LP_pending.v_shadowed.push_back(L);
-                else
-                    LP_normal.v_shadowed.push_back(L);
-            }
-        }
+        LP.sort();
     }
-    LP_normal.sort();
-    LP_pending.sort();
 
     //******* Main render :: PART-1 (second)
     if (split_the_scene_to_minimize_wait)
@@ -595,6 +550,10 @@ void CRender::Render()
     {
         CGpuTimerScope gpu_depth(CGpuTimers::DepthCopy);
         Target->copy_depth(RCache);
+    }
+    {
+        CGpuTimerScope gpu_occlusion(CGpuTimers::Occlusion);
+        Lamps.test(RCache);
     }
 
     r_rain.sync();
@@ -690,18 +649,11 @@ void CRender::Render()
     }
 
     GpuTimers.Begin(CGpuTimers::Lights);
-    // The lamps round the camera for what is lit in the world and not on the screen, before the packages are consumed.
-    da_light_grid_build(dsgraph.cmd_list, {&LP_normal, &LP_pending});
-    // Lighting, non dependant on OCCQ
+    // The lamps round the camera for what is lit in the world and not on the screen, before the package is consumed.
+    da_light_grid_build(dsgraph.cmd_list, Lights.package);
     {
-        PIX_EVENT(DEFER_LIGHT_NO_OCCQ);
-        render_lights(LP_normal);
-    }
-
-    // Lighting, dependant on OCCQ
-    {
-        PIX_EVENT(DEFER_LIGHT_OCCQ);
-        render_lights(LP_pending);
+        PIX_EVENT(DEFER_LIGHT);
+        render_lights(Lights.package);
     }
     // The light in the air, every light in its volume.
     {

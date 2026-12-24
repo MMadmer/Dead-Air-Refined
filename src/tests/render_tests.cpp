@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
 #include "Layers/Vulkan/Render/BoneSet.h"
+#include "Layers/Vulkan/Render/LampSight.h"
 #include "Layers/Vulkan/Render/LeafGroup.h"
 #include "Layers/Vulkan/Render/SectorVolume.h"
 #include "Layers/Vulkan/Render/SkinVertex.h"
@@ -260,4 +261,102 @@ TEST(render, a_leaf_passes_its_distance_over_time)
     CHECK(!group.fading, "until it is gone");
     group.take(0b111, 12.f, 0.f);
     CHECK(group.drawn == 0b111 && !group.fading, "without a span it is there at once");
+}
+
+TEST(render, a_lamps_place_on_the_screen_holds_all_it_lights)
+{
+    using namespace xray::render;
+    tests::Random random{0x1A3B};
+    constexpr u32 width = 1920, height = 1080;
+    constexpr float grow = 0.25f;
+    u32 placed = 0;
+    for (u32 round = 0; round < 4000; ++round)
+    {
+        const Fvector eye{ random(-50.f, 50.f), random(-10.f, 10.f), random(-50.f, 50.f) };
+        const Fvector ahead = Fvector{ random(-1.f, 1.f), random(-.6f, .6f), random(-1.f, 1.f) }.normalize();
+        Fmatrix view, project;
+        view.build_camera_dir(eye, ahead, { 0.f, 1.f, 0.f });
+        project.build_projection(deg2rad(random(20.f, 90.f)), float(height) / float(width), 0.2f, 500.f);
+
+        const float range = random(0.5f, 20.f);
+        const Fvector position = Fvector{ random(-20.f, 20.f), random(-15.f, 15.f), random(-20.f, 20.f) }
+            .mad(eye, 1.f).mad(ahead, random(0.f, 60.f));
+        LampVolume volume;
+        volume.ball = { position, range };
+        volume.pyramid = !!random.below(3);
+        Fvector depth{}, side{}, up{};
+        if (volume.pyramid)
+        {
+            depth = Fvector{ random(-1.f, 1.f), random(-1.f, 1.f), random(-1.f, 1.f) }.normalize();
+            side.crossproduct(depth, Fvector{ .3f, .5f, .1f }).normalize();
+            up.crossproduct(side, depth);
+            const float half = range * tanf(deg2rad(random(10.f, 90.f)) / 2.f);
+            depth.mul(range);
+            side.mul(half);
+            up.mul(half);
+            volume.corners[0] = position;
+            for (u32 i = 0; i < 4; ++i)
+                volume.corners[i + 1].add(position, depth).mad(side, i & 1 ? 1.f : -1.f).mad(up, i & 2 ? 1.f : -1.f);
+        }
+        LampOutline outline;
+        if (!lamp_outline(volume, view, project, width, height, grow, outline))
+            continue;
+        ++placed;
+        CHECK(outline.x0 <= outline.x1 && outline.x1 < width && outline.y0 <= outline.y1 && outline.y1 < height,
+            "round %u: %u..%u, %u..%u", round, outline.x0, outline.x1, outline.y0, outline.y1);
+        for (u32 k = 0; k < 64; ++k)
+        {
+            // A point the lamp lights, and as far off it as the volume is grown.
+            Fvector point = Fvector{ random(-1.f, 1.f), random(-1.f, 1.f), random(-1.f, 1.f) }.normalize();
+            if (volume.pyramid)
+            {
+                const float deep = random(0.f, 1.f);
+                point.mul(depth, deep).mad(side, deep * random(-1.f, 1.f)).mad(up, deep * random(-1.f, 1.f));
+                if (point.magnitude() > range)
+                    continue;
+            }
+            else
+                point.mul(random(0.f, range));
+            point.add(position);
+            point.mad(Fvector{ random(-1.f, 1.f), random(-1.f, 1.f), random(-1.f, 1.f) }.normalize(), random(0.f, grow));
+            Fvector seen;
+            view.transform_tiny(seen, point);
+            CHECK(seen.z >= outline.nearest - 0.001f, "round %u: %.3f before %.3f", round, seen.z, outline.nearest);
+            const float x = (.5f + .5f * seen.x / seen.z * project._11) * float(width);
+            const float y = (.5f - .5f * seen.y / seen.z * project._22) * float(height);
+            CHECK(x >= float(outline.x0) && x <= float(outline.x1 + 1) && y >= float(outline.y0) && y <= float(outline.y1 + 1),
+                "round %u: %.1f %.1f outside %u..%u, %u..%u", round, x, y, outline.x0, outline.x1, outline.y0, outline.y1);
+        }
+    }
+    CHECK(placed > 400, "%u lamps lay on the screen whole", placed);
+}
+
+TEST(render, a_lamp_goes_out_of_sight_by_three_answers)
+{
+    using namespace xray::render;
+    const Fvector eye{ 1.f, 2.f, 3.f };
+    const Fsphere ball{ { 10.f, 0.f, 0.f }, 4.f };
+    LampSight sight;
+    CHECK(!sight.hidden(eye, ball, 100), "nothing was asked");
+    for (u32 frame = 100; frame < 103; ++frame)
+    {
+        CHECK(!sight.hidden(eye, ball, frame + 1), "frame %u", frame);
+        sight.answer(false, eye, ball, frame);
+    }
+    CHECK(sight.hidden(eye, ball, 104), "three misses in a row");
+    CHECK(!sight.hidden(eye, ball, 102 + LampSight::Frames + 1), "an old answer says nothing");
+    CHECK(!sight.hidden({ 1.f, 2.2f, 3.f }, ball, 104), "the eye has moved");
+    CHECK(!sight.hidden(eye, { { 10.2f, 0.f, 0.f }, 4.f }, 104), "the lamp has moved");
+    CHECK(!sight.hidden(eye, { { 10.f, 0.f, 0.f }, 4.2f }, 104), "the lamp has grown");
+
+    sight.answer(true, eye, ball, 103);
+    CHECK(!sight.hidden(eye, ball, 104), "one sight of it is enough");
+    sight.answer(false, eye, ball, 104);
+    CHECK(!sight.hidden(eye, ball, 105), "the count begins anew");
+
+    sight.answer(false, eye, ball, 105);
+    sight.answer(false, eye, ball, 106);
+    CHECK(sight.hidden(eye, ball, 107), "three misses in a row");
+    sight.answer(false, eye, ball, 106 + LampSight::Frames + 1);
+    CHECK(!sight.hidden(eye, ball, 106 + LampSight::Frames + 2), "a lamp that was off the screen begins anew");
 }

@@ -160,7 +160,6 @@ public:
     {
         CStatTimer Culling; // portal traversal, frustum culling, the objects telling what they show
         CStatTimer Primitives; // actual primitive rendering
-        CStatTimer Wait; // ...waiting something back (queries results, etc.)
         CStatTimer WaitS; // ...frame-limit sync
         CStatTimer RenderTargets; // ...render-targets
         CStatTimer DetailVisibility; // ...details visibility detection
@@ -177,14 +176,13 @@ public:
         CStatTimer Projectors; // ...projectors building
         CStatTimer ShadowsCalc; // ...shadows building
         CStatTimer ShadowsRender; // ...shadows render
-        u32 OcclusionQueries;
-        u32 OcclusionCulled;
+        u32 LampsTested; // against the depth of the frames before
+        u32 LampsHidden;
 
         void FrameStart()
         {
             Culling.FrameStart();
             Primitives.FrameStart();
-            Wait.FrameStart();
             WaitS.FrameStart();
             RenderTargets.FrameStart();
             DetailVisibility.FrameStart();
@@ -201,15 +199,14 @@ public:
             Projectors.FrameStart();
             ShadowsCalc.FrameStart();
             ShadowsRender.FrameStart();
-            OcclusionQueries = 0;
-            OcclusionCulled = 0;
+            LampsTested = 0;
+            LampsHidden = 0;
         }
 
         void FrameEnd()
         {
             Culling.FrameEnd();
             Primitives.FrameEnd();
-            Wait.FrameEnd();
             WaitS.FrameEnd();
             RenderTargets.FrameEnd();
             DetailVisibility.FrameEnd();

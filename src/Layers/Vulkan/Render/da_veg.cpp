@@ -160,8 +160,7 @@ struct State
     xr_vector<u32> rec_inst;
     xr_vector<LightDraw> lights;
     xr_vector<LightSize> light_sizes;
-    // Both light packages of a frame (the normal and the occlusion-pending one) add to the list; the stats count the
-    // shadowed lights offered and those near enough.
+    // The frame the list is of; the stats count the shadowed lights offered and those near enough.
     u32 lights_frame = u32(-1), lights_offered{}, lights_near{};
     double clock{}; // the shaders' wrapped clock, s
     // The sun cascades that asked for the vegetation before this frame's build (the frame is built before the sun task

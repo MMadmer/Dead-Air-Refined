@@ -108,12 +108,12 @@ rewritten, comments and diagnostics replaced; nothing was merged wholesale):
   rebuilt on the vanilla Dead Air base extracted from `configs.xdb0`;
 - OpenGL renderer removal — layout from `71011c8d` (build/link/module
   plumbing; the sources stayed in the tree until 1.7.0 deleted them);
-- local-light visibility stabilization — from `a2373dfe`
-  (`light_vis.cpp`, `light.h`): screen-edge-clipped volumes are treated
-  as visible instead of queried (edge-clipped occlusion queries report
-  false zeroes), OMNIPART faces measure the parent point-light sphere,
-  and a miss-streak hysteresis extinguishes a light only after three
-  consecutive negative queries; the reference's water stencil rework and
+- local-light visibility stabilization — from `a2373dfe`: screen-edge-clipped
+  volumes are treated as visible, OMNIPART faces measure the parent
+  point-light sphere, and a light goes out only after three misses in a
+  row. The rules hold in the test over the depth pyramid that stands in
+  for the occlusion queries since 1.7.0 (`LIGHT_VOLUMES.md`, section 9);
+  the reference's water stencil rework and
   its shadow-visibility begin(graph_id) removal are not applicable here;
 - temporal upscaler renderer — documented as an RFC only
   (`docs/dead-air/TEMPORAL_UPSCALER_RFC.md`), no code adapted.

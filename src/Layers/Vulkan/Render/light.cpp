@@ -33,15 +33,6 @@ light::light() : SpatialBase(g_pGamePersistent->SpatialSpace)
 
     ZeroMemory(omnipart, sizeof(omnipart));
     omnipart_owner = nullptr;
-    vis.frame2test = 0; // xffffffff;
-    vis.query_id = u32(-1);
-    vis.query_order = 0;
-    vis.query_frame = 0;
-    vis.query_camera_position.set(0.f, 0.f, 0.f);
-    vis.query_camera_direction.set(0.f, 0.f, 1.f);
-    vis.visible = true;
-    vis.pending = false;
-    vis.miss_streak = 0;
 }
 
 light::~light()
@@ -49,6 +40,7 @@ light::~light()
     for (auto& f : omnipart)
         xr_delete(f);
     da_smap_cache_release(this);
+    RImplementation.Lamps.forget(this);
     set_active(false);
 
 // remove from Lights_LastFrame
@@ -127,13 +119,6 @@ void light::set_active(bool a)
     }
     else
     {
-        if (vis.pending)
-        {
-            RImplementation.occq_cancel(vis.query_id);
-            vis.pending = false;
-            vis.visible = true;
-            vis.frame2test = 0;
-        }
         if (!flags.bActive)
             return;
         flags.bActive = false;
@@ -179,11 +164,7 @@ void light::set_rotation(const Fvector& D, const Fvector& R)
 
 void light::spatial_move()
 {
-    if (vis.pending)
-        RImplementation.occq_cancel(vis.query_id);
-    vis.pending = false;
-    vis.visible = true;
-    vis.frame2test = 0;
+    m_xform_frame = 0;
 
     switch (flags.type)
     {
@@ -317,6 +298,25 @@ void light::xform_calc()
     break;
     default: m_xform.identity(); break;
     }
+}
+
+LampVolume light::volume()
+{
+    // A face of a point lamp lies outside its own sphere at the corners: the lamp's one holds it.
+    const bool face = flags.type == IRender_Light::OMNIPART;
+    LampVolume result;
+    result.ball = face ? Fsphere{ position, range } : spatial.sphere;
+    result.pyramid = face || flags.type == IRender_Light::SPOT;
+    if (result.pyramid)
+    {
+        xform_calc();
+        // The transform is of a volume one unit deep and wide for a spot, half a unit for a face.
+        const Fvector middle = Fvector().mad(m_xform.c, m_xform.k, face ? .5f : 1.f);
+        result.corners[0] = m_xform.c;
+        for (u32 i = 0; i < 4; ++i)
+            result.corners[i + 1].mad(middle, m_xform.i, i & 1 ? .5f : -.5f).mad(m_xform.j, i & 2 ? .5f : -.5f);
+    }
+    return result;
 }
 
 //                           +X,                -X,                +Y,                 -Y,                +Z,                -Z

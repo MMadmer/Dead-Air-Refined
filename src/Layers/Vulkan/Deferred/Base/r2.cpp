@@ -806,7 +806,7 @@ void CRender::create()
     Models = xr_new<CModelPool>();
     PSLibrary.OnCreate();
     Quads.Create();
-    HWOCC.occq_create(occq_size);
+    Lamps.create();
 
     rmNormal(RCache);
     q_sync_point.Create();
@@ -825,7 +825,7 @@ void CRender::destroy()
     da_texture_stream_shutdown();
     FluidManager.Destroy();
     q_sync_point.Destroy();
-    HWOCC.occq_destroy();
+    Lamps.destroy();
     // (Before the model pool: the pictures under way hold models of it.)
     da_item_pictures_destroy();
     xr_delete(Models);
@@ -892,16 +892,16 @@ void CRender::reset_begin()
     // no back buffer view is left, so frame generation may rebuild the swap chain here, before
     // HW.Reset resizes it and reset_end wraps its buffers again.
     da_framegen_switch();
-    HWOCC.occq_destroy();
+    Lamps.destroy();
     q_sync_point.Destroy();
 }
 
 void CRender::reset_end()
 {
     q_sync_point.Create();
-    HWOCC.occq_create(occq_size);
 
     create_main_target();
+    Lamps.create();
     GpuTimers.OnDeviceCreate();
 
     //AVO: let's reload details while changed details options on vid_restart

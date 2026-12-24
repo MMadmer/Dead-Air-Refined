@@ -175,7 +175,7 @@ public:
 
 private:
     // OCCq
-    ref_shader s_occq;
+    ref_shader s_light_marker;
 
     // Accum
     ref_shader s_accum_mask;
@@ -390,7 +390,6 @@ public:
     // (its list executes inside phase_scene_begin/phase_scene_end of the immediate context).
     void phase_scene_begin_parallel(CBackend& cmd_list, bool velocity);
     void phase_scene_end();
-    void phase_occq();
     void phase_ssao();
     void phase_gtao(CBackend& cmd_list);
     void phase_hdao();
