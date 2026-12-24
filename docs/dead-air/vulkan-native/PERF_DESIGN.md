@@ -44,7 +44,7 @@ immediate context before any list draws vegetation. They depend on the wind and 
 1. `veg_cut`: the view's cut (`mesh_cut`, `r3/da_tree_mesh_cut.cs`: every run of the view in one dispatch, the
    survivors' counts written into the draws' arguments), when the clusters' second pass has not already run it
    (`da_veg_cut_view`); it reads the stage's one depth pyramid (`da_hzb_build_stage`, `da_hzb.cpp`:
-   `CRenderTarget::copy_depth`, then one `da_hzb.cs` dispatch per level);
+   one dispatch of `da_hzb_spd.cs` over the depth attachment);
 2. `veg_wood`, `veg_wood_far`, `veg_leaf`, `veg_leaf_far`, `veg_bloom`: the view's draws merged by pipeline, one
    indirect multi-draw a group with a record a draw (`draw_plan`), lists by their nearest item and items near to far,
    into the G-buffer (`f_deffer`: position/normal, colour/gloss, velocity).
@@ -96,7 +96,7 @@ not of the frame; the wood's fade test for the many instances whose fade is 1.
 
 ### 2.3 Proposals
 
-**V1. One cheap pyramid: no depth copy, one dispatch.** Replace `da_hzb_build` on Vulkan by a single-dispatch
+**V1. One cheap pyramid: no depth copy, one dispatch.** (Done: `da_hzb_spd.cs`.) Replace `da_hzb_build` by a single-dispatch
 downsampler (the single-pass mip chain technique: each group reduces a 64x64 tile, the last group alive reduces the
 tile results; global atomic counter) that samples the depth attachment directly in
 `VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL` (depth aspect view) instead of `copy_depth`. Changes:

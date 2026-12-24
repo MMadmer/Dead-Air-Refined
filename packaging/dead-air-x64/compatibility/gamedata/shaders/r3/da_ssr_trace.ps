@@ -8,6 +8,11 @@
 // parallax in da_ssr_temporal.ps).
 
 Texture2D s_ssr_scene;	// the previous frame's linear colour, after the fog (combine_1's third target)
+Texture2D<float2> s_march_range;	// the finished depth's pyramid (da_hzb.cpp da_hzb_range)
+
+#define DA_MARCH_DEPTH(p)	s_depth_copy.Load(int3(p, 0)).x
+#define DA_MARCH_RANGE(p)	s_march_range.Load(int3(p, 0))
+#include "da_march.h"
 
 // The longest ray in metres: a glossy surface's image is blurred by its roughness and fogged by its distance.
 #define DA_SSR_REACH 250.0f
@@ -31,12 +36,8 @@ float3 da_ssr_cone_dir(float3 d, float tan_r, float2 u)
 	return normalize(d + t * (r * cos(phi)) + b * (r * sin(phi)));
 }
 
-// The view z the frame shows at uv; the sky is infinitely far.
-float da_ssr_z(float2 uv)
-{
-	const float z = gbuffer_view_z(uv, s_position.SampleLevel(smp_nofilter, uv, 0).z);
-	return z > 0.0001f ? z : 1e6f;
-}
+// The view z the frame shows at a pixel, by the depth the march walks.
+float da_ssr_z(int2 pixel) { return da_depth_to_view(s_depth_copy.Load(int3(pixel, 0)).x); }
 
 // 1 inside the frame, falling to 0 over the band at its border (past the border nothing is known).
 float da_ssr_edge(float2 uv)
@@ -46,65 +47,21 @@ float da_ssr_edge(float2 uv)
 	return saturate(min(edge.x, edge.y));
 }
 
-// Where p + d * s leaves [0, 1] on one axis.
-float da_ssr_exit(float p, float d)
-{
-	return d > 1e-7f ? (1.0f - p) / d : (d < -1e-7f ? -p / d : 1e30f);
-}
-
 // The first surface the frame shows in the way of the view-space ray o + d t, t up to t_end: its uv (xy) and weight
-// (z, 0 = none). Uniform steps on the screen with 1/z linear along them (perspective-correct); a step that takes the
-// ray behind the frame's depth is bisected, and the crossing counts where the ray meets that surface within its
-// thickness: a ray passing well behind a post goes on (rt/rt_reflect.hlsli rf_march). `offset`, in [0, 1), shifts the
-// strides: another one for every pixel and frame breaks their banding.
-float3 da_ssr_march(float3 o, float3 d, float t_end, float offset)
+// (z, 0 = none).
+float3 da_ssr_march(float3 o, float3 d, float t_end)
 {
-	// A ray coming toward the camera stops short of it: behind the camera the projection flips.
-	[flatten] if (d.z < 0.0f)
-		t_end = min(t_end, (min(0.2f, 0.5f * o.z) - o.z) / d.z);
-	[branch] if (t_end <= 0.0f)
+	const float2 size = pos_decompression_params2.xy;
+	const float3 e = o + d * da_march_reach(o.z, d.z, t_end);
+	DaMarchFrame f;
+	f.size = size;
+	f.inv_z = float2(da_depth_project.x + da_depth_project.y, -da_depth_project.x);
+	f.hud = da_hud_light2.x;
+	float2 at;
+	[branch] if (!da_march(float3(da_ssr_uv(o) * size, o.z), float3(da_ssr_uv(e) * size, e.z), f, uint(da_ssr_gloss.w), at))
 		return 0.0f;
-	const float3 e = o + d * t_end;
-	const float3 p0 = float3(da_ssr_uv(o), 1.0f / o.z);
-	const float3 dp = float3(da_ssr_uv(e), 1.0f / e.z) - p0;
-	const float s_end = min(1.0f, min(da_ssr_exit(p0.x, dp.x), da_ssr_exit(p0.y, dp.y)));
-	const float pixels = length(dp.xy * pos_decompression_params2.xy) * s_end;
-	[branch] if (s_end <= 0.0f || pixels < 2.0f)
-		return 0.0f;
-	const uint steps = clamp(uint(pixels * 0.25f), 4u, max(uint(da_ssr_gloss.w), 4u));
-	const float ds = s_end / float(steps);
-	// Clear of the origin's own pixel.
-	const float s_first = 1.5f * s_end / pixels;
-	float s_prev = 0.0f;
-	bool front = true;
-	[loop] for (uint i = 0u; i < steps; ++i)
-	{
-		const float s = min(s_first + ds * (float(i) + offset), s_end);
-		const float3 p = p0 + dp * s;
-		const bool behind = da_ssr_z(p.xy) < 1.0f / p.z;
-		[branch] if (behind && front)
-		{
-			float lo = s_prev, hi = s;
-			[unroll] for (uint k = 0u; k < 5u; ++k)
-			{
-				const float m = 0.5f * (lo + hi);
-				const float3 pm = p0 + dp * m;
-				[flatten] if (da_ssr_z(pm.xy) < 1.0f / pm.z)
-					hi = m;
-				else
-					lo = m;
-			}
-			const float3 ph = p0 + dp * hi;
-			const float zr = 1.0f / ph.z;
-			const float zs = da_ssr_z(ph.xy);
-			// The first-person HUD, far nearer than the reflecting surface, is never in a ray's way.
-			[branch] if (zr - zs < 0.05f + 0.01f * zr && zs > 0.5f * o.z)
-				return float3(ph.xy, da_ssr_edge(ph.xy));
-		}
-		front = !behind;
-		s_prev = s;
-	}
-	return 0.0f;
+	const float2 uv = at / size;
+	return float3(uv, da_ssr_edge(uv));
 }
 
 ssr_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position)
@@ -120,6 +77,8 @@ ssr_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position)
 	[branch] if (da_ssr_skips(pixel, P.z, C.w, mtl))
 		return o;
 
+	// Where the depth has the surface: the position target's relief would start the ray behind it.
+	P *= da_ssr_z(int2(pixel)) / P.z;
 	const float3 n = normalize(N);
 	float3 dir = reflect(normalize(P), n);
 	// A rough surface spreads its mirror image (the ray traced reflections' spread); a ray that would leave below the
@@ -133,12 +92,12 @@ ssr_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position)
 		dir = normalize(dir + n * (0.02f - rise));
 
 	const float3 origin = P + n * (0.02f + 0.001f * P.z);
-	const float3 seen = da_ssr_march(origin, dir, DA_SSR_REACH, da_sample1(pixel, visit, 0u, 1u, 0u));
+	const float3 seen = da_ssr_march(origin, dir, DA_SSR_REACH);
 	[branch] if (seen.z <= 0.0f)
 		return o;
 
 	// The hit's colour where the previous frame showed it.
-	const float3 hit = da_ssr_view(seen.xy, da_ssr_z(seen.xy));
+	const float3 hit = da_ssr_view(seen.xy, da_ssr_z(int2(seen.xy * pos_decompression_params2.xy)));
 	const float4 prev = mul(m_ssr_reproj, float4(hit, 1.0f));
 	[branch] if (prev.w <= 0.05f)
 		return o;

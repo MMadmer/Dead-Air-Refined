@@ -18,7 +18,7 @@ cbuffer rt_gloss_constants : register( b0 )
 	RtView	view;
 	RtShade	shade;
 	float4	refl;		// x TMax, y cone spread per metre, z screen-edge margin in pixels, w off-screen sun rays (0/1)
-	uint4	refl_mask;	// x instance mask of the rays, y most screen-space steps of a ray, zw trace size
+	uint4	refl_mask;	// x instance mask of the rays, y most looks of a screen-space march, zw trace size
 	float4	gloss;		// x lowest gloss traced, y gloss of the full weight, z roughness spread, w HDR of the frame copy
 	RtClouds clouds;
 	RtLights lights;
@@ -33,12 +33,14 @@ TextureCube			gl_env1		: register( t5 );
 TextureCube			gl_sky0		: register( t6 );
 TextureCube			gl_sky1		: register( t7 );
 Texture2D<float4>	rf_clouds	: register( t8 );
+Texture2D<float2>	rf_range	: register( t9 );
 
 RWTexture2D<float4>	gl_out		: register( u0 );
 RWTexture2D<float>	gl_dist		: register( u1 );
 
 #define RF_CLOUDS
 #define RF_LIGHTS
+#define RF_MARCH
 #include "rt_reflect.hlsli"
 
 // The pixel of a 2x2 block this frame traces (rt_gloss_temporal.hlsl takes the same); every pixel when the trace is
@@ -204,8 +206,7 @@ void main( uint3 id : SV_DispatchThreadID )
 
 	// What this frame shows in the ray's way short of the traced hit: grass and swaying crowns, which the scene
 	// lacks or holds at rest; their colour is the previous frame's at the same point.
-	const float3 seen_at = hud ? 0.0f : rf_march( origin, dir, traced ? t - max( 0.05f, 0.01f * t ) : t,
-		da_sample1( pixel, visit, 0u, 1u, RT_STREAM_GLOSS ) );
+	const float3 seen_at = hud ? 0.0f : rf_march( origin, dir, traced ? t - max( 0.05f, 0.01f * t ) : t );
 
 	float3 color = 0.0f;
 	float alpha = 0.0f;

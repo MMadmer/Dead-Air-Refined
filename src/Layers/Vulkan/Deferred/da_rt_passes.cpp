@@ -17,6 +17,7 @@
 #include "da_light_grid.h"
 
 #include "Layers/Vulkan/Render/light.h"
+#include "Layers/Vulkan/Render/da_hzb.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -218,18 +219,20 @@ constexpr float kGiPlane = 0.02f, kGiNormal = 32.f, kGiLuma = 4.f;
 // The glossy reflections (raytracing.md 3.9): the lowest gloss traced, the gloss of the full weight, the spread of a
 // rough surface's rays (tangent per roughness squared), the history clip in sigmas, the least fresh share.
 constexpr float kGlossMin = 0.03f, kGlossFull = 0.12f, kGlossSpread = 0.35f, kGlossClip = 1.5f, kGlossFresh = 0.1f;
-// The glossy rays' reach in metres and their screen-space steps at most.
+// The glossy rays' reach in metres and the looks of their screen-space march at most.
 constexpr float kGlossReach = 250.f;
-constexpr u32 kGlossSteps = 16u;
+constexpr u32 kGlossLooks = 48u;
+// The input the marching passes read the depth's pyramid from (r3\rt\rt_reflect.hlsli rf_range).
+constexpr u32 kMarchRange = 9u;
 
 // The tiers of r__rt_quality (raytracing.md 10): Low, Medium, High, Ultra. The sun disc is the real one; a bulb's radius.
 constexpr float kSunDisc = kSunDiscTan;
 constexpr float kLampBulb = 0.05f;
 constexpr DaRtTier kTiers[4] = {
-    {false, false, true, 1.0f, 16.f, 250.f, false, false, 40.f, 20.f, 6u, 4u, 16u, false, 1u, 0.f, false, 1u, 25.f, 24.f, 2u, false, 0u, 1u, 0.f, false},
-    {true, true, true, 1.5f, 32.f, 400.f, true, true, 60.f, 30.f, 12u, 8u, 24u, true, 1u, kSunDisc, false, 1u, 35.f, 32.f, 2u, true, 8u, 1u, kLampBulb, true},
-    {true, true, false, 2.0f, 32.f, 1000.f, true, true, 80.f, 40.f, 16u, 12u, 32u, true, 1u, kSunDisc, false, 1u, 50.f, 32.f, 3u, true, 16u, 1u, kLampBulb, true},
-    {true, true, false, 2.5f, 48.f, 1500.f, true, true, 120.f, 60.f, 24u, 16u, 48u, true, 2u, kSunDisc, true, 2u, 60.f, 48.f, 3u, true, 32u, 2u, kLampBulb, true},
+    {false, false, true, 1.0f, 16.f, 250.f, false, false, 40.f, 20.f, 6u, 4u, 48u, false, 1u, 0.f, false, 1u, 25.f, 24.f, 2u, false, 0u, 1u, 0.f, false},
+    {true, true, true, 1.5f, 32.f, 400.f, true, true, 60.f, 30.f, 12u, 8u, 56u, true, 1u, kSunDisc, false, 1u, 35.f, 32.f, 2u, true, 8u, 1u, kLampBulb, true},
+    {true, true, false, 2.0f, 32.f, 1000.f, true, true, 80.f, 40.f, 16u, 12u, 64u, true, 1u, kSunDisc, false, 1u, 50.f, 32.f, 3u, true, 16u, 1u, kLampBulb, true},
+    {true, true, false, 2.5f, 48.f, 1500.f, true, true, 120.f, 60.f, 24u, 16u, 96u, true, 2u, kSunDisc, true, 2u, 60.f, 48.f, 3u, true, 32u, 2u, kLampBulb, true},
 };
 
 gvk::ShaderResourceView* da_rt_srv(const ref_rt& rt) { return rt && rt->pTexture ? rt->pTexture->get_SRView() : nullptr; }
@@ -721,7 +724,6 @@ const ref_rt* da_rt_gloss_scene_target()
 
 void da_rt_gloss_pass(CBackend& cmd_list)
 {
-    UNUSED(cmd_list);
     DaRtTargets* rt = da_rt_targets();
     const u32 frame = Device.dwFrame;
     // The previous frame's linear colour is what the screen answers with: without it the frame keeps the cube.
@@ -743,7 +745,7 @@ void da_rt_gloss_pass(CBackend& cmd_list)
         tier.refl_sun_rays ? 1.f : 0.f);
     // Ultra's rays see the crowns too.
     c.mask[0] = tier.gloss_foliage ? 0xFFu : 0xFBu;
-    c.mask[1] = std::min(tier.refl_steps, kGlossSteps);
+    c.mask[1] = std::min(tier.refl_looks, kGlossLooks);
     c.mask[2] = rt->gloss_width;
     c.mask[3] = rt->gloss_height;
     c.gloss.set(kGlossMin, kGlossFull, kGlossSpread, 1.f);
@@ -765,6 +767,9 @@ void da_rt_gloss_pass(CBackend& cmd_list)
     bool done;
     {
         CGpuTimerScope gpu(CGpuTimers::RtGloss);
+        trace_in[kMarchRange] = da_hzb_range(cmd_list);
+        if (!trace_in[kMarchRange])
+            return;
         DaRtSection section;
         if (!section)
             return;
@@ -1194,7 +1199,7 @@ void da_rt_reflections_pass(CBackend& cmd_list)
             c.refl.set(std::min(tier.refl_tmax, std::max(c.shade.fog_params.z, 50.f)), pixel_angle, 8.f,
                 tier.refl_sun_rays ? 1.f : 0.f);
             c.mask[0] = tier.refl_foliage ? 0xFFu : 0xFBu;
-            c.mask[1] = tier.refl_steps;
+            c.mask[1] = tier.refl_looks;
             da_rt_cloud_constants(c.clouds, c.clouds2, c.cloud_map);
             DaRtLitInputs inputs = {da_rt_srv(rt->refl_req), da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_SSR),
                 da_rt_srv(t.rt_LUM_pool[1]), da_rt_srv(rt->t_env0), da_rt_srv(rt->t_env1), da_rt_srv(rt->t_sky0),
@@ -1218,10 +1223,11 @@ void da_rt_reflections_pass(CBackend& cmd_list)
             bool traced;
             {
                 CGpuTimerScope gpu(CGpuTimers::RtRefl);
+                inputs[kMarchRange] = da_hzb_range(cmd_list);
                 DaRtSection section;
                 if (section)
                     da_rt_require_geometry(section);
-                traced = section && section.dispatch(d);
+                traced = inputs[kMarchRange] && section && section.dispatch(d);
             }
             // The consumers never read a stale mirror: nothing reflected rather than last frame's.
             if (!traced)

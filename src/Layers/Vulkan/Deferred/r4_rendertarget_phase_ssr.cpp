@@ -10,6 +10,7 @@
 #include "stdafx.h"
 
 #include "Layers/Vulkan/Render/blenders/blender_da_ssr.h"
+#include "Layers/Vulkan/Render/da_hzb.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -37,8 +38,8 @@ namespace
 // The ray traced reflections' thresholds (da_rt_passes.cpp): the lowest gloss traced, the gloss of the full weight, the
 // spread of the mirror image by roughness.
 constexpr float kGlossMin = 0.03f, kGlossFull = 0.12f, kGlossSpread = 0.35f;
-// The most steps of a ray by tier: Low, High.
-constexpr u32 kSteps[2] = {12u, 20u};
+// The most looks of a ray into the depth and its pyramid (r3\da_march.h) by tier: Low, High.
+constexpr u32 kLooks[2] = {40u, 64u};
 
 bool allocate(DaSsr& s)
 {
@@ -130,6 +131,8 @@ void CRenderTarget::phase_ssr(CBackend& cmd_list)
     DaSsr& s = *m_ssr;
     PIX_EVENT_CTX(cmd_list, phase_ssr);
     CGpuTimerScope gpu(CGpuTimers::Ssr);
+    if (!da_hzb_range(cmd_list))
+        return;
 
     s.phase = (s.phase + 1) & 0xFFFFFFu;
     const bool history = s.hist_frame && s.hist_frame + 1 == Device.dwFrame && !da_history_reset();
@@ -139,7 +142,7 @@ void CRenderTarget::phase_ssr(CBackend& cmd_list)
     const auto constants = [&]
     {
         cmd_list.set_c("da_ssr_frame", float(s.phase), history ? 1.f : 0.f, float(tw), float(th));
-        cmd_list.set_c("da_ssr_gloss", kGlossMin, kGlossFull, kGlossSpread, float(kSteps[ps_r__ssr > 1 ? 1 : 0]));
+        cmd_list.set_c("da_ssr_gloss", kGlossMin, kGlossFull, kGlossSpread, float(kLooks[ps_r__ssr > 1 ? 1 : 0]));
         cmd_list.set_c("m_ssr_reproj", reproj);
     };
     const auto pass = [&](const ref_rt& target, const ref_rt& second, u32 element)

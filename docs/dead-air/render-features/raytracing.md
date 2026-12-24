@@ -167,8 +167,8 @@ Order inside `phase_combine`: combine_1 -> scene grab (condition extended by `da
    request depth, offset along the reflection; TMax = min(fog end, the tier's reach: 250 / 400 / 1000 / 1500 m);
    mask `RT_RAYS_REFLECTION`; the candidate loop alpha-tests `FOLIAGE` (from Medium) and `STATIC_ALPHA` against the
    albedo alpha (mip from a ray cone). Hit resolve, shared with the glossy rays (`rt/rt_reflect.hlsli`):
-   - **On-screen reuse**: a screen-space march short of the traced hit; a hit the frame shows (8-pixel edge margin,
-     depth within max(0.05, 0.01 z)) takes its colour from `rt_SSR` (the lit, fogged, tonemapped frame).
+   - **On-screen reuse**: a screen-space march short of the traced hit (`da_march.h`, SSR.md 3; the looks of a ray by
+     tier, 3.14); a hit the frame shows (8-pixel edge margin, depth within max(0.05, 0.01 z)) takes its colour from `rt_SSR` (the lit, fogged, tonemapped frame).
    - **Off-screen shading**: albedo, vertex normal, sun = `L_sun_color * DA_LIGHT_DIFFUSE * N.L *` its own shadow ray (from Medium) and
      the clouds' shadow (3.13), the lamps of 3.15, ambient = hemi x `L_hemi_color` + `L_ambient`, emissive materials
      added; then the combine_1 fog (camera to hit) and tonemap with the current exposure, so both paths are in the
@@ -295,6 +295,7 @@ atlas packing; the mask target exists while `r__rt_shadows` is on and the tier t
 | Sun: jitter, denoise, rays a pixel | no, no, 1 hard | yes, yes, 1 | yes, yes, 1 | yes, yes, 2 in a penumbra |
 | AO: resolution, reach, history | half, 1 m, 16 | half, 1.5 m, 32 | interleaved full, 2 m, 32 | interleaved full, 2.5 m, 48 |
 | Reflections: reach, crowns, sun rays | 250 m, no, no | 400 m, yes, yes | 1000 m, yes, yes | 1500 m, yes, yes |
+| Screen-space march of a mirror ray, looks at most: water, glossy | 48, off | 56, 48 | 64, 48 | 96, 48 |
 | Glossy surfaces | off | half resolution | half resolution | half resolution, the crowns too |
 | Moving objects: rigid / characters | 40 m / 20 m, 6 | 60 m / 30 m, 12 | 80 m / 40 m, 16 | 120 m / 60 m, 24 |
 | GI: resolution, rays, reach, history, filter, canopy | half, 1, 25 m, 24, 2, no | half, 1, 35 m, 32, 2, yes | half, 1, 50 m, 32, 3, yes | half, 2, 60 m, 48, 3, yes |
@@ -385,7 +386,7 @@ traced shadows, the occlusion and the global illumination are not ready without 
 
 Every random number of the averaging passes comes from `da_sampling.h` (the screen-space reflections' too). A pixel walks
 one low-discrepancy sequence: R2 (the plastic number) for a direction or a point of a light, the golden ratio for a third
-number - a lamp picked, the steps of a march. It advances by one a ray, `visit * rays + ray`, where a visit is a frame that
+number - a lamp picked, a depth inside a slice of the air. It advances by one a ray, `visit * rays + ray`, where a visit is a frame that
 traces the pixel: `frame` where every pixel is traced, `frame >> 2` where the four pixels of a 2x2 block take turns
 (the interleaved occlusion, the global illumination and the glossy reflections at half resolution). A sequence stepped by
 the frame number in such a pass, or by the ray in a pass of two rays, repeats itself: four R2 steps move the first number
