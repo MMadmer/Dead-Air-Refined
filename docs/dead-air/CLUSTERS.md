@@ -108,16 +108,18 @@ whose vertex shader reads the position alone takes the visual's fast hierarchy.
   plane is near), the last open; a perspective view's depth is its clip w, an orthographic one's its clip z.
 - **The draws' arguments** (`da_cluster_args.cs`): one group lays the view's draws out in the frame's index pool (their
   counts summed in order, the view's whole taken from the pool's top at once), turns each draw's band counters into the
-  bands' places in its list, nearest band first, writes each draw's DrawIndexedInstanced arguments and the expansion's
-  dispatch.
+  bands' places in its list, nearest band first, writes each draw's index count and first index and the expansion's
+  dispatch. The instance, the first vertex and the first instance of a draw are written with the view's instances.
 - **The indices** (`da_cluster_expand.cs`): a group a kept cluster, a lane two of its triangles, writes their six 16-bit
-  indices - each corner's byte in the cluster's vertex table, the table's word the vertex's place in the level's vertex
-  buffer - into its draw's list at its band's start plus its place in the band. So a draw's triangles run near to far
-  by band, and the depth test turns away the farther ones a nearer cluster hides.
+  indices - each corner's byte in the cluster's vertex table, the table's word the vertex's place in the vertex buffer
+  of `level.geom` - into its draw's list at its band's start plus its place in the band. So a draw's triangles run near
+  to far by band, and the depth test turns away the farther ones a nearer cluster hides.
 - **The bands came with the Vulkan renderer.** The DirectX renderers, which shared the three kernels until 1.7.0
   removed them, kept one counter a draw and a list in the order the clusters were kept.
 - **The draws**: `render_graph` draws a pass's cluster draws right after the pass is set, one indirect draw a vertex
-  buffer over the level's own buffer and the frame's index pool, then the visuals left on the list as before. A lamp's
+  buffer over the level's own vertices and the frame's index pool, then the visuals left on the list as before. The
+  vertex buffers of one format stand in one page (VULKAN_RENDERER.md, "The GPU scene"), a draw's first vertex says which
+  it is, and the draws of a pass lie in the order they are drawn in: those of one page are one indirect call. A lamp's
   shadow cache fill draws them into the light's slot and the live map's call after it draws none of them again.
 - **The two passes** (`r__clusters_hzb`): in the main view the first pass tests the clusters against the last frame's
   depth pyramid with its own camera (`da_hzb_keep_previous`); the hidden go to a second list, tested again against the

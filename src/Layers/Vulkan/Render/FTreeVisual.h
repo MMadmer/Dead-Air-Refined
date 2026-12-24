@@ -19,15 +19,6 @@ struct FTreeVisualInstanceData
 };
 static_assert(sizeof(FTreeVisualInstanceData) == FTreeVisualInstanceVectorCount * sizeof(Fvector4));
 
-struct FTreeVisualInstancedDraw
-{
-    SGeometry* geometry{};
-    u32 base_vertex{};
-    u32 vertex_count{};
-    u32 start_index{};
-    u32 primitive_count{};
-};
-
 // The static lighting of one tree visual as loaded (before ps_r__Tree_SBC): rgb + hemi, and sun.
 struct FTreeVisualColors
 {
@@ -107,7 +98,7 @@ public:
     // Index windows of the geometry: 1 for a stripified tree, the slide windows of a progressive
     // one (0 = full detail); false for a window the visual does not have.
     virtual u32 window_count() const { return 1; }
-    virtual bool window(u32 index, FTreeVisualInstancedDraw& draw) const;
+    virtual bool window(u32 index, VisualDraw& draw) const;
     // The registry's instance index of this visual, u32(-1) while it is not registered.
     u32 gd_instance{u32(-1)};
     // The level vertex and index buffers it draws from (level.geom chunks fsL_VB / fsL_IB): the plants
@@ -116,7 +107,7 @@ public:
     u32 ib_id() const { return m_ib_id; }
 
     void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
-    virtual bool GetInstancedDraw(float LOD, FTreeVisualInstancedDraw& draw);
+    virtual bool GetInstancedDraw(float LOD, VisualDraw& draw);
     void FillInstanceData(CBackend& cmd_list, FTreeVisualInstanceData& data) const;
     static void SetupInstancedGlobals(CBackend& cmd_list);
     void Load(LPCSTR N, IReader* data, u32 dwFlags) override;
@@ -136,7 +127,7 @@ public:
     ~FTreeVisual_ST() override;
 
     void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
-    bool GetInstancedDraw(float LOD, FTreeVisualInstancedDraw& draw) override;
+    bool GetInstancedDraw(float LOD, VisualDraw& draw) override;
     void Load(LPCSTR N, IReader* data, u32 dwFlags) override;
     void Copy(dxRender_Visual* pFrom) override;
     void Release() override;
@@ -160,9 +151,9 @@ public:
     ~FTreeVisual_PM() override;
 
     void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
-    bool GetInstancedDraw(float LOD, FTreeVisualInstancedDraw& draw) override;
+    bool GetInstancedDraw(float LOD, VisualDraw& draw) override;
     u32 window_count() const override;
-    bool window(u32 index, FTreeVisualInstancedDraw& draw) const override;
+    bool window(u32 index, VisualDraw& draw) const override;
     void Load(LPCSTR N, IReader* data, u32 dwFlags) override;
     void Copy(dxRender_Visual* pFrom) override;
     void Release() override;

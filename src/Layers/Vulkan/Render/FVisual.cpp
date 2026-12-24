@@ -37,6 +37,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
         VERIFY(nullptr == p_rm_Vertices);
         p_rm_Vertices = RImplementation.getVB(ID);
         p_rm_Vertices->AddRef();
+        vBase += p_rm_Vertices->First();
 
         vFormat = RImplementation.getVB_Format(ID);
         loaded_v = true;
@@ -50,6 +51,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
         VERIFY(nullptr == p_rm_Indices);
         p_rm_Indices = RImplementation.getIB(ID);
         p_rm_Indices->AddRef();
+        iBase += p_rm_Indices->First();
         // check for fast-vertices
         if (RImplementation.IsFastGeomSupported() && data->find_chunk(OGF_FASTPATH))
         {
@@ -68,6 +70,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             VERIFY(nullptr == m_fast->p_rm_Vertices);
             m_fast->p_rm_Vertices = RImplementation.getVB(ID, true);
             m_fast->p_rm_Vertices->AddRef();
+            m_fast->vBase += m_fast->p_rm_Vertices->First();
 
             fmt = RImplementation.getVB_Format(ID, true);
 
@@ -80,6 +83,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             VERIFY(nullptr == m_fast->p_rm_Indices);
             m_fast->p_rm_Indices = RImplementation.getIB(ID, true);
             m_fast->p_rm_Indices->AddRef();
+            m_fast->iBase += m_fast->p_rm_Indices->First();
 
             // geom
             m_fast->rm_geom.create(fmt, *m_fast->p_rm_Vertices, *m_fast->p_rm_Indices);
@@ -99,23 +103,21 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             VERIFY(nullptr == p_rm_Vertices);
             p_rm_Vertices = RImplementation.getVB(ID);
             p_rm_Vertices->AddRef();
+            vBase += p_rm_Vertices->First();
 
             vFormat = RImplementation.getVB_Format(ID);
         }
         else
         {
             R_ASSERT(data->find_chunk(OGF_VERTICES));
-            vBase = 0;
             fvf = data->r_u32();
             vCount = data->r_u32();
 
             VERIFY(nullptr == p_rm_Vertices);
             vStride = GetFVFVertexSize(fvf);
             p_rm_Vertices = xr_new<VertexStagingBuffer>();
-            p_rm_Vertices->Create(vCount * vStride);
-            u8* bytes = static_cast<u8*>(p_rm_Vertices->Map());
-            CopyMemory(bytes, data->pointer(), vCount * vStride);
-            p_rm_Vertices->Unmap(true); // upload vertex data
+            p_rm_Vertices->CreateInPool(RImplementation.ModelGeometry, data->pointer(), vCount, vStride);
+            vBase = p_rm_Vertices->First();
         }
     }
 
@@ -133,20 +135,20 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             VERIFY(nullptr == p_rm_Indices);
             p_rm_Indices = RImplementation.getIB(ID);
             p_rm_Indices->AddRef();
+            iBase += p_rm_Indices->First();
         }
         else
         {
             R_ASSERT(data->find_chunk(OGF_INDICES));
-            iBase = 0;
             iCount = data->r_u32();
             dwPrimitives = iCount / 3;
 
             VERIFY(nullptr == p_rm_Indices);
             p_rm_Indices = xr_new<IndexStagingBuffer>();
-            p_rm_Indices->Create(iCount * 2, true); // indices are read in model-wallmarks code
-            u8* bytes = static_cast<u8*>(p_rm_Indices->Map());
-            CopyMemory(bytes, data->pointer(), iCount * 2);
-            p_rm_Indices->Unmap(true); // upload index data
+            // The model-wallmarks code reads the indices back.
+            p_rm_Indices->CreateInPool(
+                RImplementation.ModelGeometry, static_cast<const u16*>(data->pointer()), iCount, true);
+            iBase = p_rm_Indices->First();
         }
     }
 
@@ -158,24 +160,27 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
         rm_geom.create(vFormat, *p_rm_Vertices, *p_rm_Indices);
 }
 
-void Fvisual::Render(CBackend& cmd_list, float, bool use_fast_geo)
+void Fvisual::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
+{
+    VisualDraw draw;
+    if (!plain_draw(cmd_list, LOD, use_fast_geo, draw))
+        return;
+    cmd_list.set_Geometry(draw.geometry);
+    cmd_list.Render(
+        gvk::PT_TRIANGLELIST, draw.base_vertex, 0, draw.vertex_count, draw.start_index, draw.primitive_count);
+    cmd_list.stat.r.s_static.add(draw.vertex_count);
+}
+
+bool Fvisual::plain_draw(CBackend& cmd_list, float, bool use_fast_geo, VisualDraw& draw)
 {
     // The fast (position-only) geometry can stand in only for a vertex shader that reads
     // nothing but the position: an alpha-tested shadow caster samples its texture in the
     // shadow pass too, and the stripped format cannot even build an input layout for it.
-    if (m_fast &&
-        (ps_r1_force_geomx || use_fast_geo && !cmd_list.is_TessEnabled() && cmd_list.vs_position_only()))
-    {
-        cmd_list.set_Geometry(m_fast->rm_geom);
-        cmd_list.Render(gvk::PT_TRIANGLELIST, m_fast->vBase, 0, m_fast->vCount, m_fast->iBase, m_fast->dwPrimitives);
-        cmd_list.stat.r.s_static.add(m_fast->vCount);
-    }
-    else
-    {
-        cmd_list.set_Geometry(rm_geom);
-        cmd_list.Render(gvk::PT_TRIANGLELIST, vBase, 0, vCount, iBase, dwPrimitives);
-        cmd_list.stat.r.s_static.add(vCount);
-    }
+    const bool fast = m_fast &&
+        (ps_r1_force_geomx || use_fast_geo && !cmd_list.is_TessEnabled() && cmd_list.vs_position_only());
+    const IRender_Mesh& mesh = fast ? *m_fast : *this;
+    draw = {&*mesh.rm_geom, mesh.vBase, mesh.vCount, mesh.iBase, mesh.dwPrimitives};
+    return true;
 }
 
 #define PCOPY(a) a = pFrom->a

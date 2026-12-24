@@ -15,8 +15,10 @@
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "xrCore/FMesh.hpp"
 
+#include <array>
 #include <atomic>
 #include <cmath>
+#include <memory>
 #include <thread>
 
 namespace xray::render
@@ -75,7 +77,7 @@ struct VisualRec
     u32 fast_first{}, fast_count{}, fast_vb{};
 };
 
-// A visual's geometry in the level's buffers (level.geom, or level.geomX for the fast one).
+// A visual's geometry in the buffers of the level's file (level.geom, or level.geomX for the fast one).
 struct Mesh
 {
     u32 vb{}, vbase{}, vcount{};
@@ -130,6 +132,8 @@ public:
     }
 };
 
+// A pass's clusters of one of the level's vertex buffers. The buffers of one format stand in one page
+// (GeometryPool.h): their draws differ in the first vertex alone, and those that follow each other go as one call.
 struct DrawRec
 {
     SPass* pass;
@@ -157,6 +161,8 @@ struct ViewState
     // Scratch of the gather.
     xr_vector<u32> inst;
     xr_vector<u32> table;
+    xr_vector<u32> place; // of each draw in the sorted order
+    xr_vector<std::array<u32, 5>> args;
 };
 
 struct State
@@ -171,7 +177,13 @@ struct State
     std::atomic<int> build_state{0}; // 0 none, 1 building, 2 built (waiting for the GPU), 3 on the GPU, -1 failed
     Built built;
     xr_vector<VisualRec> visuals; // by source, on the GPU
-    xr_vector<ref_geom> geoms[2]; // full and fast, by vertex buffer: its declaration, the buffer, the index pool
+    // Full and fast, by vertex buffer: its declaration, its page and the index pool; its first vertex in the page.
+    struct Geom
+    {
+        ref_geom geometry;
+        u32 first_vertex{};
+    };
+    xr_vector<Geom> geoms[2];
     GpuBuffer clusters_b, tris_b, verts_b;
     u32 cluster_count{};
 
@@ -761,7 +773,7 @@ void release_level_gpu()
     g.cluster_count = 0;
 }
 
-// The finished hierarchy to the GPU: the three buffers, a geometry for each vertex buffer over the index pool, each
+// The finished hierarchy to the GPU: the three buffers, a geometry of each vertex buffer over the index pool, each
 // visual's slot.
 void upload()
 {
@@ -794,16 +806,22 @@ void upload()
     }
     g.geoms[0].resize(vb_count[0]);
     g.geoms[1].resize(vb_count[1]);
+    const auto want = [](u32 vb, bool fast) {
+        State::Geom& geom = g.geoms[fast][vb];
+        if (geom.geometry)
+            return;
+        const VertexStagingBuffer& vertices = *RImplementation.getVB(vb, fast);
+        geom.geometry.create(RImplementation.getVB_Format(vb, fast), vertices, g.indices);
+        geom.first_vertex = vertices.First();
+    };
     for (u32 i = 0; i < g.visuals.size(); ++i)
     {
         const VisualRec& v = g.visuals[i];
         if (!v.count)
             continue;
-        if (!g.geoms[0][v.vb])
-            g.geoms[0][v.vb].create(RImplementation.getVB_Format(v.vb), *RImplementation.getVB(v.vb), g.indices);
-        if (v.fast_count && !g.geoms[1][v.fast_vb])
-            g.geoms[1][v.fast_vb].create(
-                RImplementation.getVB_Format(v.fast_vb, true), *RImplementation.getVB(v.fast_vb, true), g.indices);
+        want(v.vb, false);
+        if (v.fast_count)
+            want(v.fast_vb, true);
         g.source_visuals[i]->da_cluster = i;
     }
     u64 tris = 0;
@@ -899,14 +917,15 @@ void da_clusters_level_load()
             continue;
         Source s;
         s.index = i;
-        s.full = {u32(vb), f->vBase, f->vCount, u32(ib), f->iBase, f->dwPrimitives * 3, true};
+        const u32 ibase = f->iBase - f->p_rm_Indices->First();
+        s.full = {u32(vb), f->vBase - f->p_rm_Vertices->First(), f->vCount, u32(ib), ibase, f->dwPrimitives * 3, true};
         // A progressive visual's full detail: its first window.
         if (v->Type == MT_PROGRESSIVE)
         {
             const FSlideWindowItem& w = static_cast<const FProgressive*>(v)->windows();
             if (!w.count || !w.sw)
                 continue;
-            s.full.ibase = f->iBase + w.sw[0].offset;
+            s.full.ibase = ibase + w.sw[0].offset;
             s.full.icount = u32(w.sw[0].num_tris) * 3;
             s.full.vcount = w.sw[0].num_verts;
         }
@@ -925,13 +944,15 @@ void da_clusters_level_load()
                     fib = int(k);
             if (fvb >= 0 && fib >= 0)
             {
-                s.fast = {u32(fvb), m->vBase, m->vCount, u32(fib), m->iBase, m->dwPrimitives * 3, true};
+                const u32 fast_ibase = m->iBase - m->p_rm_Indices->First();
+                s.fast = {u32(fvb), m->vBase - m->p_rm_Vertices->First(), m->vCount, u32(fib), fast_ibase,
+                    m->dwPrimitives * 3, true};
                 if (v->Type == MT_PROGRESSIVE)
                 {
                     const FSlideWindowItem* w = static_cast<const FProgressive*>(v)->windows_fast();
                     if (w && w->count && w->sw)
                     {
-                        s.fast.ibase = m->iBase + w->sw[0].offset;
+                        s.fast.ibase = fast_ibase + w->sw[0].offset;
                         s.fast.icount = u32(w->sw[0].num_tris) * 3;
                         s.fast.vcount = w->sw[0].num_verts;
                     }
@@ -1180,11 +1201,6 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
                     items[kept++] = items[i];
             items.resize(kept);
         }
-    for (DrawRec& d : V.draws)
-        d.index += draw_first;
-    // Each instance's draw as the pool's index.
-    for (u32 i = 0; i < n_inst; ++i)
-        V.inst[i * 4 + 2] = V.draws[V.inst[i * 4 + 2]].index;
     std::sort(V.draws.begin(), V.draws.end(), [](const DrawRec& a, const DrawRec& b) {
         if (a.pass_index != b.pass_index)
             return a.pass_index < b.pass_index;
@@ -1192,6 +1208,20 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
             return a.pass < b.pass;
         return a.ssa > b.ssa;
     });
+    // The pool's draws stand in the order they are drawn in: a run of them is one call. What the CPU knows of a draw's
+    // arguments goes in now, for both passes; the passes over the clusters say the indices (r3\da_cluster_args.cs).
+    V.place.resize(n_draws);
+    V.args.resize(size_t(n_draws) * slots);
+    for (u32 d = 0; d < n_draws; ++d)
+    {
+        DrawRec& draw = V.draws[d];
+        V.place[draw.index] = d;
+        draw.index = draw_first + d;
+        for (u32 s = 0; s < slots; ++s)
+            V.args[s * n_draws + d] = {0, 1, 0, g.geoms[draw.fast][draw.vb].first_vertex, 0};
+    }
+    for (u32 i = 0; i < n_inst; ++i)
+        V.inst[i * 4 + 2] = draw_first + V.place[V.inst[i * 4 + 2]];
     V.slot = slot;
     V.second_slot = slots > 1 ? slot + 1 : u32(-1);
     V.draw_first = draw_first;
@@ -1212,6 +1242,7 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     update(ctx, g.inst_b.buf, inst_first * 16, V.inst.data(), n_inst * 16);
     update(ctx, g.table_b.buf, table_first * 8, V.table.data(), n_table * 8);
+    update(ctx, g.args_b.buf, kArgsDraws + draw_first * 20, V.args.data(), n_draws * slots * 20);
 
     // The view's constants.
     Fmatrix vp;
@@ -1316,6 +1347,24 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     }
 }
 
+namespace
+{
+// Draws of one pass that follow each other in the pool: a call for each run of one geometry. offset: what lies between a
+// draw's place in the pool and its arguments' (the second pass's follow the first's).
+void draw_runs(CBackend& cmd, const DrawRec* draws, size_t count, u32 offset)
+{
+    const auto geometry = [](const DrawRec& d) { return g.geoms[d.fast][d.vb].geometry._get(); };
+    for (size_t i = 0, end; i < count; i = end)
+    {
+        SGeometry* geom = geometry(draws[i]);
+        for (end = i + 1; end < count && geometry(draws[end]) == geom;)
+            ++end;
+        cmd.set_Geometry(geom);
+        cmd.RenderIndirect(g.args_b.buf, kArgsDraws + (draws[i].index + offset) * 20, u32(end - i));
+    }
+}
+} // namespace
+
 void da_clusters_draw_pass(R_dsgraph_structure& g_, CBackend& cmd, SPass* pass, u32 pass_index)
 {
     ViewState& V = g.views[g_.context_id];
@@ -1326,14 +1375,9 @@ void da_clusters_draw_pass(R_dsgraph_structure& g_, CBackend& cmd, SPass* pass, 
         [](const DrawRec& d, const std::pair<u32, SPass*>& k) {
             return d.pass_index != k.first ? d.pass_index < k.first : d.pass < k.second;
         });
-    for (auto it = lo; it != V.draws.end() && it->pass_index == pass_index && it->pass == pass; ++it)
-    {
-        xr_vector<ref_geom>& geoms = g.geoms[it->fast ? 1 : 0];
-        if (it->vb >= geoms.size() || !geoms[it->vb])
-            continue;
-        cmd.set_Geometry(geoms[it->vb]);
-        cmd.RenderIndirect(g.args_b.buf, kArgsDraws + it->index * 20, 1);
-    }
+    const auto hi = std::find_if(
+        lo, V.draws.end(), [&](const DrawRec& d) { return d.pass_index != pass_index || d.pass != pass; });
+    draw_runs(cmd, std::to_address(lo), size_t(hi - lo), 0);
 }
 
 void da_clusters_view_end(R_dsgraph_structure& g_)
@@ -1409,20 +1453,15 @@ void da_clusters_second_pass(R_dsgraph_structure& g_)
     // The G-buffer's targets back, then the second pass's draws pass by pass (they follow the first's in the pool by the
     // view's draw count).
     RImplementation.Target->phase_scene_begin_parallel(cmd, cmd.xforms.m_motion_pass);
-    SPass* last = nullptr;
-    for (const DrawRec& d : V.draws)
+    for (size_t i = 0, end; i < V.draws.size(); i = end)
     {
-        xr_vector<ref_geom>& geoms = g.geoms[d.fast ? 1 : 0];
-        if (d.vb >= geoms.size() || !geoms[d.vb])
-            continue;
-        if (d.pass != last)
-        {
-            cmd.set_Pass(d.pass);
-            cmd.apply_lmaterial();
-            last = d.pass;
-        }
-        cmd.set_Geometry(geoms[d.vb]);
-        cmd.RenderIndirect(g.args_b.buf, kArgsDraws + (d.index + V.draw_count) * 20, 1);
+        const DrawRec& first = V.draws[i];
+        for (end = i + 1;
+             end < V.draws.size() && V.draws[end].pass == first.pass && V.draws[end].pass_index == first.pass_index;)
+            ++end;
+        cmd.set_Pass(first.pass);
+        cmd.apply_lmaterial();
+        draw_runs(cmd, &first, end - i, V.draw_count);
     }
 }
 

@@ -54,6 +54,36 @@ void DrawInstancedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT o
     Record(context, [=](Context* c) { c->IndirectCount(false, args, offset, maxCount, count, countOffset); });
 }
 
+void DrawIndexedRanges(gvk::Context* context, const DrawRange* ranges, UINT count)
+{
+    struct Cmd final : StreamCommand
+    {
+        UINT count;
+        DrawRange ranges[1];
+        static void Exec(Context& c, StreamCommand* self)
+        {
+            const auto* cmd = static_cast<Cmd*>(self);
+            c.IndexedRanges(cmd->ranges, cmd->count);
+        }
+    };
+    static_assert(sizeof(Cmd) + kMaxDrawRanges * sizeof(DrawRange) <= CommandStream::kChunkBytes);
+    if (!ranges || !count || count > kMaxDrawRanges)
+        return;
+    const ContextRef ref = ResolveContext(context);
+    if (ref.front && ref.device->Ahead())
+    {
+        CommandStream* stream = ref.front->Stream();
+        const size_t bytes = sizeof(Cmd) + size_t(count - 1) * sizeof(DrawRange);
+        auto* cmd = new (stream->Reserve(bytes)) Cmd();
+        cmd->run = &Cmd::Exec;
+        cmd->count = count;
+        std::memcpy(cmd->ranges, ranges, count * sizeof(DrawRange));
+        stream->Commit(cmd, bytes);
+    }
+    else if (Context* c = ref.front ? ref.front->Target() : ref.direct)
+        c->IndexedRanges(ranges, count);
+}
+
 bool DispatchMesh(gvk::Context* context, UINT x, UINT y, UINT z)
 {
     const ContextRef ref = ResolveContext(context);

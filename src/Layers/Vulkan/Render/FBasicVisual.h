@@ -49,6 +49,16 @@ private:
     void operator=(const IRender_Mesh& other);
 };
 
+// Triangles of a geometry that one visual is.
+struct VisualDraw
+{
+    SGeometry* geometry{};
+    u32 base_vertex{};
+    u32 vertex_count{};
+    u32 start_index{};
+    u32 primitive_count{};
+};
+
 // The class itself
 class dxRender_Visual : public IRenderVisual
 {
@@ -72,6 +82,9 @@ public:
     u32 da_cluster{u32(-1)};
 
     virtual void Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo) {} // LOD - Level Of Detail  [0..1], Ignored
+    // What the pass that is set draws of a visual which sets nothing of its own before its draw: such draws follow each
+    // other as one call. False: the visual is drawn by Render alone.
+    virtual bool plain_draw(CBackend& /*cmd_list*/, float /*LOD*/, bool /*use_fast_geo*/, VisualDraw& /*draw*/) { return false; }
     virtual void Load(const char* N, IReader* data, u32 dwFlags);
     virtual void Release(); // Shared memory release
     virtual void Copy(dxRender_Visual* from);

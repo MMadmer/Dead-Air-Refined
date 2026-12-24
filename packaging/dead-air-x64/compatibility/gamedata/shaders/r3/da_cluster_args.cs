@@ -76,8 +76,9 @@ void	main	(uint3 tid : SV_GroupThreadID)
 			c += band;
 		}
 		const uint a = uint(da_cl_view2.y) + (first + d) * 20u;
-		da_cl_args.Store4(a, uint4(fits ? c : 0u, 1u, fits ? start : 0u, 0u));
-		da_cl_args.Store(a + 16u, 0u);
+		// (The instance, the first vertex and the first instance stand there: da_clusters.cpp.)
+		da_cl_args.Store(a, fits ? c : 0u);
+		da_cl_args.Store(a + 8u, fits ? start : 0u);
 		start += c;
 	}
 	if (tid.x == 0u)

@@ -250,7 +250,7 @@ bool skinning_place(CKinematics& skeleton, SkinPart& part, SkinPlace& place)
                 pose.palette_previous = pose.palette;
             else if (pose.palette_previous == kNone)
                 pose.palette_previous = add_palette(pose.previous);
-            claim.source = gvk::BufferAddress(part.source);
+            claim.source = gvk::BufferAddress(part.source) + u64(part.first) * sizeof(SkinVertex);
             claim.vertices = part.vertices;
             claim.palette = pose.palette;
             claim.palette_previous = pose.palette_previous;

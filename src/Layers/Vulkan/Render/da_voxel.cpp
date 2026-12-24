@@ -12,6 +12,7 @@
 #include "da_voxel.h"
 #include "da_veg.h"
 #include "da_veg_internal.h"
+#include "RangeList.h"
 #include "SH_Texture.h"
 #include "xrRender_console.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -52,51 +53,6 @@ struct DrawRecord
     u32 level;
 };
 static_assert(sizeof(DrawRecord) == 32);
-
-// The free parts of a buffer, in elements, sorted by their place.
-class Ranges
-{
-    struct Part
-    {
-        u32 at, count;
-    };
-    xr_vector<Part> m_free;
-
-public:
-    void clear() { m_free.clear(); }
-    u32 take(u32 count)
-    {
-        const auto it = std::find_if(m_free.begin(), m_free.end(), [count](const Part& p) { return p.count >= count; });
-        if (it == m_free.end())
-            return kNone;
-        const u32 at = it->at;
-        it->at += count;
-        it->count -= count;
-        if (!it->count)
-            m_free.erase(it);
-        return at;
-    }
-    void give(u32 at, u32 count)
-    {
-        if (!count)
-            return;
-        auto next = std::lower_bound(m_free.begin(), m_free.end(), at, [](const Part& p, u32 v) { return p.at < v; });
-        const bool joins_next = next != m_free.end() && at + count == next->at;
-        if (next != m_free.begin() && (next - 1)->at + (next - 1)->count == at)
-        {
-            (next - 1)->count += count + (joins_next ? next->count : 0);
-            if (joins_next)
-                m_free.erase(next);
-        }
-        else if (joins_next)
-        {
-            next->at = at;
-            next->count += count;
-        }
-        else
-            m_free.insert(next, {at, count});
-    }
-};
 
 struct Chunk
 {
@@ -180,7 +136,7 @@ struct State
     gvk::Buffer *vb{}, *ib{};
     gvk::ShaderResourceView* vb_srv{};
     u32 vb_cap{}, ib_cap{};
-    Ranges vb_free, ib_free;
+    RangeList vb_free, ib_free;
     xr_vector<Chunk> chunks; // by the mesh's id
     u32 chunk_serial{};
     // The backend wants a geometry; the vertex shader reads none of its stream.
@@ -256,7 +212,7 @@ bool create_mesh_buffer(u32 bytes, bool index, gvk::Buffer*& buf, gvk::ShaderRes
 // Room for a mesh: a full buffer grows by half and keeps what it held.
 u32 take_room(gvk::Context* ctx, bool index, u32 count)
 {
-    Ranges& free = index ? g.ib_free : g.vb_free;
+    RangeList& free = index ? g.ib_free : g.vb_free;
     if (const u32 at = free.take(count); at != kNone)
         return at;
     gvk::Buffer*& held = index ? g.ib : g.vb;

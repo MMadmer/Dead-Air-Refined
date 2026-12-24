@@ -13,7 +13,8 @@ public:
     IRender_Mesh* m_fast;
 
 public:
-    void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored ?
+    void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override;
+    bool plain_draw(CBackend& cmd_list, float LOD, bool use_fast_geo, VisualDraw& draw) override;
     void Load(LPCSTR N, IReader* data, u32 dwFlags) override;
     void Copy(dxRender_Visual* pFrom) override;
     void Release() override;

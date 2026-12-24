@@ -451,7 +451,7 @@ bool visual_eligible(FTreeVisual* tree)
 {
     if (!tree->wind_root() || !tree->shader || !tree->window_count())
         return false;
-    FTreeVisualInstancedDraw draw;
+    VisualDraw draw;
     for (u32 w = 0; w < tree->window_count(); ++w)
         if (!tree->window(w, draw) || !draw.geometry)
             return false;
@@ -1036,7 +1036,7 @@ void build_registry()
             if (tree->world().c.x == sample.x && tree->world().c.z == sample.z)
                 instance.flags |= kInstFlagSampleRoot;
 
-            FTreeVisualInstancedDraw draw;
+            VisualDraw draw;
             tree->window(0, draw);
             const auto key = std::make_tuple(static_cast<const SGeometry*>(draw.geometry), draw.base_vertex,
                 draw.start_index, draw.primitive_count, tree->window_count());

@@ -1807,10 +1807,13 @@ public:
         float vb_system = mem_usage[gvk::POOL_SYSTEMMEM] / MiB;
         Msg("vertex buffer      \t \t %f \t %f \t %f ", vb_video, vb_managed, vb_system);
 
+        mem_usage = HW.stats_manager.memory_usage_summary[enum_stats_buffer_type_index];
         float ib_video = mem_usage[gvk::POOL_DEFAULT] / MiB;
         float ib_managed = mem_usage[gvk::POOL_MANAGED] / MiB;
         float ib_system = mem_usage[gvk::POOL_SYSTEMMEM] / MiB;
         Msg("index buffer      \t \t %f \t %f \t %f ", ib_video, ib_managed, ib_system);
+        RImplementation.LevelGeometry.log_stats("level");
+        RImplementation.ModelGeometry.log_stats("models");
 
         float textures_video = (m_base+m_lmaps)/MiB;
         Msg("textures          \t \t %f \t %f \t %f ", textures_video, 0.f, 0.f);

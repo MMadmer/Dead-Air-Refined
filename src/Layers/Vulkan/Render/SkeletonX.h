@@ -42,7 +42,7 @@ protected:
     struct Faces
     {
         Fvisual& mesh;
-        u32 first_index;
+        u32 first_index; // in the host's copy of the mesh's indices
         u32 index_count;
     };
 
@@ -56,7 +56,7 @@ protected:
     void _Copy(CSkeletonX* V);
     SkeletonFileVertices _Load(const char* N, IReader* data, u32& vCount);
     void _Load_hw(Fvisual& V);
-    void _Render(CBackend& cmd_list, SGeometry* geom, u32 vCount, u32 iOffset, u32 pCount);
+    void _Render(CBackend& cmd_list, const VisualDraw& draw);
 
     // The triangles the part draws at its full detail.
     virtual Faces _Faces() = 0;

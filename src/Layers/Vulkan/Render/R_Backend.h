@@ -4,6 +4,16 @@
 #define PGO(a)
 
 #include "Layers/Vulkan/Render/BufferUtils.h"
+
+namespace gvk
+{
+namespace impl
+{
+struct DrawRange;
+}
+using impl::DrawRange;
+} // namespace gvk
+
 #include "R_DStreams.h"
 #include "r_constants_cache.h"
 #include "R_Backend_xform.h"
@@ -443,6 +453,8 @@ public:
     // maxCount indexed instanced triangle-list draws, 20-byte records of args from offset, with the
     // draw prologue of RenderInstanced.
     void RenderIndirect(gvk::Buffer* args, u32 offset, u32 maxCount);
+    // Triangles of the geometry that is set, at several places of it: one call (gvk::DrawIndexedRanges).
+    void RenderRanges(const gvk::DrawRange* ranges, u32 count, u32 vertices, u32 triangles);
     // The shading rate of the draws that follow: a gvk::ShadingRate, the image combiner and the
     // rate image (null = none). Cached per context, forgotten by Invalidate.
     void set_ShadingRate(u8 base, u8 combiner, gvk::Texture2D* image);

@@ -178,15 +178,14 @@ void VertexStagingBuffer::Create(size_t size, bool allowReadBack /*= false*/)
     AddRef();
 }
 
-void VertexStagingBuffer::CreateFromData(const void* data, size_t size)
+void VertexStagingBuffer::CreateInPool(GeometryPool& pool, const void* vertices, u32 count, u32 stride)
 {
-    VERIFY(data && size && size <= std::numeric_limits<u32>::max());
-    m_Size = size;
+    VERIFY(!m_DeviceBuffer);
+    m_Size = size_t(count) * stride;
     m_AllowReadBack = false;
-    R_CHK(CreateVertexBuffer(&m_DeviceBuffer, data, static_cast<u32>(size), false));
-    VERIFY(m_DeviceBuffer);
+    m_Place = pool.take_vertices(vertices, count, stride);
+    m_DeviceBuffer = GeometryPool::buffer(m_Place);
     AddRef();
-    HW.stats_manager.increment_stats_vb(m_DeviceBuffer);
 }
 
 bool VertexStagingBuffer::IsValid() const
@@ -239,6 +238,12 @@ void VertexStagingBuffer::Destroy()
     DiscardHostBuffer();
     m_Size = 0;
 
+    if (m_Place.page)
+    {
+        m_DeviceBuffer = nullptr;
+        GeometryPool::give(m_Place);
+        return;
+    }
     HW.stats_manager.decrement_stats_vb(m_DeviceBuffer);
     _RELEASE(m_DeviceBuffer);
 }
@@ -256,6 +261,8 @@ size_t VertexStagingBuffer::GetSystemMemoryUsage() const
 
 size_t VertexStagingBuffer::GetVideoMemoryUsage() const
 {
+    if (m_Place.page)
+        return m_Size;
     if (m_DeviceBuffer)
     {
         gvk::BufferDesc desc;
@@ -281,15 +288,19 @@ void IndexStagingBuffer::Create(size_t size, bool allowReadBack /*= false*/, boo
     AddRef();
 }
 
-void IndexStagingBuffer::CreateFromData(const void* data, size_t size)
+void IndexStagingBuffer::CreateInPool(GeometryPool& pool, const u16* indices, u32 count, bool allowReadBack /*= false*/)
 {
-    VERIFY(data && size && size <= std::numeric_limits<u32>::max());
-    m_Size = size;
-    m_AllowReadBack = false;
-    R_CHK(CreateIndexBuffer(&m_DeviceBuffer, data, static_cast<u32>(size), false));
-    VERIFY(m_DeviceBuffer);
+    VERIFY(!m_DeviceBuffer);
+    m_Size = size_t(count) * sizeof(u16);
+    m_AllowReadBack = allowReadBack;
+    if (allowReadBack)
+    {
+        m_HostBuffer = xr_alloc<u8>(m_Size);
+        CopyMemory(m_HostBuffer, indices, m_Size);
+    }
+    m_Place = pool.take_indices(indices, count);
+    m_DeviceBuffer = GeometryPool::buffer(m_Place);
     AddRef();
-    HW.stats_manager.increment_stats_ib(m_DeviceBuffer);
 }
 
 bool IndexStagingBuffer::IsValid() const
@@ -342,6 +353,12 @@ void IndexStagingBuffer::Destroy()
     DiscardHostBuffer();
     m_Size = 0;
 
+    if (m_Place.page)
+    {
+        m_DeviceBuffer = nullptr;
+        GeometryPool::give(m_Place);
+        return;
+    }
     HW.stats_manager.decrement_stats_ib(m_DeviceBuffer);
     _RELEASE(m_DeviceBuffer);
 }
@@ -359,6 +376,8 @@ size_t IndexStagingBuffer::GetSystemMemoryUsage() const
 
 size_t IndexStagingBuffer::GetVideoMemoryUsage() const
 {
+    if (m_Place.page)
+        return m_Size;
     if (m_DeviceBuffer)
     {
         gvk::BufferDesc desc;

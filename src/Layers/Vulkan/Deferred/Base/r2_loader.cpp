@@ -431,6 +431,12 @@ void CRender::LoadBuffers(IReader* base_fs, bool alternative)
         const u32 count = fs->r_u32();
         decls.resize(count);
         vbuffers.resize(count);
+        struct Vertices
+        {
+            const void* data;
+            u32 count, stride;
+        };
+        xr_vector<Vertices> sources(count);
 
         constexpr size_t buffer_size = (gvk::MAX_DECL_LENGTH + 1) * sizeof(VertexElement);
         for (u32 i = 0; i < count; i++)
@@ -448,14 +454,13 @@ void CRender::LoadBuffers(IReader* base_fs, bool alternative)
             const u32 vSize = GetDeclVertexSize(dcl, 0);
             Msg("* [Loading VB] %d verts, %d Kb", vCount, (vCount * vSize) / 1024);
 
-            // Create and fill
-            //  TODO: Check fragmentation.
-            //  Check if buffer is less then 2048 kb
-            const size_t dataSize = size_t(vCount) * vSize;
-            const void* data = fs->r_view(dataSize);
+            const void* data = fs->r_view(size_t(vCount) * vSize);
             R_ASSERT2(data, "Could not load geometry. File 'level.geom?' corrupted.");
-            vbuffers[i].CreateFromData(data, dataSize);
+            sources[i] = {data, vCount, vSize};
+            LevelGeometry.expect_vertices(vSize, vCount);
         }
+        for (u32 i = 0; i < count; i++)
+            vbuffers[i].CreateInPool(LevelGeometry, sources[i].data, sources[i].count, sources[i].stride);
         fs->close();
     }
 
@@ -466,19 +471,19 @@ void CRender::LoadBuffers(IReader* base_fs, bool alternative)
         IReader* fs = base_fs->open_chunk(fsL_IB);
         const u32 count = fs->r_u32();
         ibuffers.resize(count);
+        xr_vector<std::pair<const u16*, u32>> sources(count);
         for (u32 i = 0; i < count; i++)
         {
             const u32 iCount = fs->r_u32();
             Msg("* [Loading IB] %d indices, %d Kb", iCount, (iCount * 2) / 1024);
 
-            // Create and fill
-            //  TODO: Check fragmentation.
-            //  Check if buffer is less then 2048 kb
-            const size_t dataSize = size_t(iCount) * 2;
-            const void* data = fs->r_view(dataSize);
+            const void* data = fs->r_view(size_t(iCount) * 2);
             R_ASSERT2(data, "Could not load geometry. File 'level.geom?' corrupted.");
-            ibuffers[i].CreateFromData(data, dataSize);
+            sources[i] = {static_cast<const u16*>(data), iCount};
+            LevelGeometry.expect_indices(iCount);
         }
+        for (u32 i = 0; i < count; i++)
+            ibuffers[i].CreateInPool(LevelGeometry, sources[i].first, sources[i].second);
         fs->close();
     }
 }
@@ -1220,10 +1225,16 @@ void piece_create_buffers(const PieceGeom& geom, bool fast, CRender::PieceTables
     // Sized once: the buffers never move after the device holds them.
     vbs.resize(geom.vbs.size());
     ibs.resize(geom.ibs.size());
+    GeometryPool& pool = RImplementation.LevelGeometry;
+    const auto stride = [](const PieceGeom::Buffer& vb) { return u32(vb.size / vb.count); };
+    for (const PieceGeom::Buffer& vb : geom.vbs)
+        pool.expect_vertices(stride(vb), vb.count);
+    for (const PieceGeom::Buffer& ib : geom.ibs)
+        pool.expect_indices(ib.count);
     for (size_t i = 0; i < geom.vbs.size(); ++i)
-        vbs[i].CreateFromData(geom.vbs[i].data, geom.vbs[i].size);
+        vbs[i].CreateInPool(pool, geom.vbs[i].data, geom.vbs[i].count, stride(geom.vbs[i]));
     for (size_t i = 0; i < geom.ibs.size(); ++i)
-        ibs[i].CreateFromData(geom.ibs[i].data, geom.ibs[i].size);
+        ibs[i].CreateInPool(pool, reinterpret_cast<const u16*>(geom.ibs[i].data), geom.ibs[i].count);
 }
 
 bool piece_check_range(const PieceGeom& geom, IReader& chunk, xr_string& error, u32 index, bool fast,
@@ -2247,7 +2258,7 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
     {
         Fvisual* visual;
         u32 vb, ib;
-        u32 ibase, icount; // its full detail
+        u32 vbase, ibase, icount; // in the file's buffers; its full detail
     };
     xr_vector<Candidate> candidates;
     for (dxRender_Visual* v : Visuals)
@@ -2265,8 +2276,8 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
         if (f->p_rm_Vertices < nVB.data() || f->p_rm_Vertices >= nVB.data() + nVB.size() ||
             f->p_rm_Indices < nIB.data() || f->p_rm_Indices >= nIB.data() + nIB.size())
             continue;
-        Candidate c{f, u32(f->p_rm_Vertices - nVB.data()), u32(f->p_rm_Indices - nIB.data()), f->iBase,
-            f->dwPrimitives * 3};
+        Candidate c{f, u32(f->p_rm_Vertices - nVB.data()), u32(f->p_rm_Indices - nIB.data()),
+            f->vBase - f->p_rm_Vertices->First(), f->iBase - f->p_rm_Indices->First(), f->dwPrimitives * 3};
         if (v->Type == MT_PROGRESSIVE)
         {
             const FSlideWindowItem& w = static_cast<const FProgressive*>(v)->windows();
@@ -2341,11 +2352,11 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
         const xr_vector<u8>& source_vb = vb_bytes[c.vb];
         const xr_vector<u8>& source_ib = ib_bytes[c.ib];
         if (format.position < 0 || !stride || stride > max_stride ||
-            (size_t(v.vBase) + v.vCount) * stride > source_vb.size() || (size_t(c.ibase) + c.icount) * 2 > source_ib.size())
+            (size_t(c.vbase) + v.vCount) * stride > source_vb.size() || (size_t(c.ibase) + c.icount) * 2 > source_ib.size())
             continue;
 
-        xr_vector<u8> vertices(source_vb.begin() + size_t(v.vBase) * stride,
-            source_vb.begin() + (size_t(v.vBase) + v.vCount) * stride);
+        xr_vector<u8> vertices(source_vb.begin() + size_t(c.vbase) * stride,
+            source_vb.begin() + (size_t(c.vbase) + v.vCount) * stride);
         xr_vector<u16> indices(c.icount);
         memcpy(indices.data(), source_ib.data() + size_t(c.ibase) * 2, size_t(c.icount) * 2);
         if (std::any_of(indices.begin(), indices.end(), [&](u16 i) { return i >= v.vCount; }))
@@ -2423,8 +2434,8 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
 
         const u32 verts = u32(vertices.size() / stride);
         cut_geometry* geometry = xr_new<cut_geometry>();
-        geometry->vb.CreateFromData(vertices.data(), vertices.size());
-        geometry->ib.CreateFromData(indices.data(), indices.size() * 2);
+        geometry->vb.CreateInPool(LevelGeometry, vertices.data(), verts, stride);
+        geometry->ib.CreateInPool(LevelGeometry, indices.data(), u32(indices.size()));
         m_cut_geometry.push_back(geometry);
 
         v.rm_geom.destroy();
@@ -2434,9 +2445,9 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
         v.p_rm_Vertices->AddRef();
         v.p_rm_Indices = &geometry->ib;
         v.p_rm_Indices->AddRef();
-        v.vBase = 0;
+        v.vBase = geometry->vb.First();
         v.vCount = verts;
-        v.iBase = 0;
+        v.iBase = geometry->ib.First();
         v.iCount = tris * 3;
         v.dwPrimitives = tris;
         v.rm_geom.create(nDC[c.vb].begin(), geometry->vb, geometry->ib);

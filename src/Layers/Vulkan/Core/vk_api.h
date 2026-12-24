@@ -329,6 +329,16 @@ void DrawIndexedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT off
 void DrawInstancedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT offset, UINT maxCount,
     gvk::Buffer* count, UINT countOffset);
 
+// Indexed draws that share every binding, in their order, as one call where the device has VK_EXT_multi_draw.
+struct DrawRange
+{
+    UINT firstIndex = 0;
+    UINT indexCount = 0;
+    INT baseVertex = 0;
+};
+constexpr UINT kMaxDrawRanges = 1024; // of a call: what every device takes
+void DrawIndexedRanges(gvk::Context* context, const DrawRange* ranges, UINT count);
+
 // Mesh draw with the bound mesh shader (VS slot), task shader (GS slot) and pixel shader. False when the
 // pipeline was refused, so the caller can draw its vertex path instead.
 bool DispatchMesh(gvk::Context* context, UINT x, UINT y, UINT z);
@@ -404,6 +414,10 @@ HRESULT CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const
 // Writes a part of a buffer created without data, before its first use: a large one is made and filled piece by piece,
 // so its bytes never stand in memory all at once. Any thread; offsets and sizes are multiples of four.
 void FillNewBuffer(gvk::Buffer* buffer, UINT64 offset, const void* data, UINT64 size);
+// Calls `action(object)` once no command written so far can still read or write what `object` stands for: the recording
+// thread has passed it and the device has completed it. Any thread may ask; the call comes on a thread of the layer's
+// choosing and must neither wait nor draw.
+void AfterUse(gvk::Device* device, void* object, void (*action)(void*));
 // The device address of a buffer's bytes; 0 for dynamic buffers (their bytes move).
 UINT64 BufferAddress(gvk::Buffer* buffer);
 // Upload memory of the context's frame with its device address (shader reads, build inputs), valid until the
@@ -569,6 +583,9 @@ using impl::NativeCaps;
 using impl::GetNativeCaps;
 using impl::DrawIndexedIndirectCount;
 using impl::DrawInstancedIndirectCount;
+using impl::DrawRange;
+using impl::kMaxDrawRanges;
+using impl::DrawIndexedRanges;
 using impl::DispatchMesh;
 using impl::DispatchMeshIndirect;
 using impl::WaitQuery;
@@ -596,6 +613,7 @@ using impl::SaveComputeSection;
 using impl::RestoreComputeSection;
 using impl::CreateRtBuffer;
 using impl::FillNewBuffer;
+using impl::AfterUse;
 using impl::BufferAddress;
 using impl::UploadSpan;
 using impl::AllocateUpload;

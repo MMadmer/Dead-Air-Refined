@@ -1564,6 +1564,7 @@ public:
     void UnbindSrvsOf(Resource* resource, const SubRange& range);
     bool IsBoundAsOutput(Resource* resource, const SubRange& range) const;
     void IndirectCount(bool indexed, gvk::Buffer* args, UINT offset, UINT maxCount, gvk::Buffer* count, UINT countOffset);
+    void IndexedRanges(const DrawRange* ranges, UINT count);
     // A mesh draw whose group counts stand in `args` (three words). False = the pipeline was refused.
     bool MeshDirect(UINT x, UINT y, UINT z);
     bool MeshIndirect(gvk::Buffer* args, UINT offset);

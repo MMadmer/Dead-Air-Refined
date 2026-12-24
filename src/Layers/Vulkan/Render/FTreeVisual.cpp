@@ -155,6 +155,7 @@ void FTreeVisual::Load(const char* N, IReader* data, u32 dwFlags)
         VERIFY(!p_rm_Vertices);
         p_rm_Vertices = RImplementation.getVB(ID);
         p_rm_Vertices->AddRef();
+        vBase += p_rm_Vertices->First();
 
         // indices
         dwPrimitives = 0;
@@ -167,6 +168,7 @@ void FTreeVisual::Load(const char* N, IReader* data, u32 dwFlags)
         VERIFY(!p_rm_Indices);
         p_rm_Indices = RImplementation.getIB(ID);
         p_rm_Indices->AddRef();
+        iBase += p_rm_Indices->First();
     }
 
     // load tree-def
@@ -441,7 +443,7 @@ void FTreeVisual::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo)
     cmd_list.tree.set_c_tree_prev(wind_prev_row());
 }
 
-bool FTreeVisual::GetInstancedDraw(float /*LOD*/, FTreeVisualInstancedDraw& /*draw*/) { return false; }
+bool FTreeVisual::GetInstancedDraw(float /*LOD*/, VisualDraw& /*draw*/) { return false; }
 
 void FTreeVisual::SetupInstancedGlobals(CBackend& cmd_list)
 {
@@ -534,7 +536,7 @@ FTreeVisualWind FTreeVisual::wind_state() const
     return wind;
 }
 
-bool FTreeVisual::window(u32 index, FTreeVisualInstancedDraw& draw) const
+bool FTreeVisual::window(u32 index, VisualDraw& draw) const
 {
     if (!rm_geom || index)
         return false;
@@ -560,7 +562,7 @@ void FTreeVisual_ST::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
     cmd_list.Render(gvk::PT_TRIANGLELIST, vBase, 0, vCount, iBase, dwPrimitives);
     cmd_list.stat.r.s_flora.add(vCount);
 }
-bool FTreeVisual_ST::GetInstancedDraw(float /*LOD*/, FTreeVisualInstancedDraw& draw)
+bool FTreeVisual_ST::GetInstancedDraw(float /*LOD*/, VisualDraw& draw)
 {
     if (!rm_geom)
         return false;
@@ -611,7 +613,7 @@ void FTreeVisual_PM::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
     cmd_list.Render(gvk::PT_TRIANGLELIST, vBase, 0, SW.num_verts, iBase + SW.offset, SW.num_tris);
     cmd_list.stat.r.s_flora.add(SW.num_verts);
 }
-bool FTreeVisual_PM::GetInstancedDraw(float LOD, FTreeVisualInstancedDraw& draw)
+bool FTreeVisual_PM::GetInstancedDraw(float LOD, VisualDraw& draw)
 {
     if (!rm_geom || !pSWI || !pSWI->count)
         return false;
@@ -627,7 +629,7 @@ bool FTreeVisual_PM::GetInstancedDraw(float LOD, FTreeVisualInstancedDraw& draw)
 
 u32 FTreeVisual_PM::window_count() const { return pSWI ? pSWI->count : 0; }
 
-bool FTreeVisual_PM::window(u32 index, FTreeVisualInstancedDraw& draw) const
+bool FTreeVisual_PM::window(u32 index, VisualDraw& draw) const
 {
     if (!rm_geom || !pSWI || index >= pSWI->count)
         return false;

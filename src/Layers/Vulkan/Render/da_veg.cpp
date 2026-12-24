@@ -811,7 +811,7 @@ Census& census()
                     const auto [it, fresh] = part_of.try_emplace(tree, u32(C.parts.size()));
                     if (fresh)
                     {
-                        FTreeVisualInstancedDraw w;
+                        VisualDraw w;
                         if (!tree->window(0, w))
                         {
                             part_of.erase(it);
@@ -822,9 +822,9 @@ Census& census()
                         P.visual = tree;
                         P.vb = tree->vb_id();
                         P.ib = tree->ib_id();
-                        P.vbase = w.base_vertex;
+                        P.vbase = w.base_vertex - tree->p_rm_Vertices->First();
                         P.vcount = w.vertex_count;
-                        P.ibase = w.start_index;
+                        P.ibase = w.start_index - tree->p_rm_Indices->First();
                         P.tris = w.primitive_count;
                         P.shader = tree->level_shader < names.size() ? names[tree->level_shader].c_str() : nullptr;
                         C.parts.push_back(std::move(P));

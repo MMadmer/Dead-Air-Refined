@@ -1473,6 +1473,21 @@ void Context::DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex)
         g_vk.vkCmdDrawIndexed(m_cmd, indexCount, 1, startIndex, baseVertex, 0);
 }
 
+void Context::IndexedRanges(const DrawRange* ranges, UINT count)
+{
+    static_assert(sizeof(DrawRange) == sizeof(VkMultiDrawIndexedInfoEXT) &&
+        offsetof(DrawRange, indexCount) == offsetof(VkMultiDrawIndexedInfoEXT, indexCount) &&
+        offsetof(DrawRange, baseVertex) == offsetof(VkMultiDrawIndexedInfoEXT, vertexOffset));
+    if (!PrepareDraw(true))
+        return;
+    if (count > 1 && m_device->caps.multiDraw)
+        g_vk.vkCmdDrawMultiIndexedEXT(m_cmd, count, reinterpret_cast<const VkMultiDrawIndexedInfoEXT*>(ranges), 1, 0,
+            sizeof(VkMultiDrawIndexedInfoEXT), nullptr);
+    else
+        for (UINT i = 0; i < count; ++i)
+            g_vk.vkCmdDrawIndexed(m_cmd, ranges[i].indexCount, 1, ranges[i].firstIndex, ranges[i].baseVertex, 0);
+}
+
 void Context::Draw(UINT vertexCount, UINT startVertex)
 {
     if (vertexCount && PrepareDraw(false))

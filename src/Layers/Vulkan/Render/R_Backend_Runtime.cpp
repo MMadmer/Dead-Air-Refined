@@ -167,6 +167,23 @@ void CBackend::RenderIndirect(gvk::Buffer* args, u32 offset, u32 maxCount)
     gvk::DrawIndexedIndirectCount(HW.get_context(context_id), args, offset, maxCount, nullptr, 0);
 }
 
+void CBackend::RenderRanges(const gvk::DrawRange* ranges, u32 count, u32 vertices, u32 triangles)
+{
+    stat.render.calls += count;
+    stat.render.verts += vertices;
+    stat.render.polys += triangles;
+
+    ApplyPrimitieTopology(
+        hs || ds ? gvk::PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST : gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    SRVSManager.Apply(context_id);
+    ApplyRTandZB();
+    if (!ApplyVertexLayout())
+        return;
+    StateManager.Apply();
+    constants.flush();
+    gvk::DrawIndexedRanges(HW.get_context(context_id), ranges, count);
+}
+
 void CBackend::set_ShadingRate(u8 base, u8 combiner, gvk::Texture2D* image)
 {
     if (m_shadingRateValid && base == m_shadingRateBase && combiner == m_shadingRateCombiner &&

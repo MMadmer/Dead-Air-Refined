@@ -65,17 +65,15 @@ void FProgressive::Load(const char* N, IReader* data, u32 dwFlags)
     }
 }
 
-void FProgressive::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
+bool FProgressive::plain_draw(CBackend& cmd_list, float LOD, bool use_fast_geo, VisualDraw& draw)
 {
-    // same rule as Fvisual::Render - the stripped format only feeds a position-only shader
+    // same rule as Fvisual::plain_draw - the stripped format only feeds a position-only shader
     if (m_fast && use_fast_geo && cmd_list.vs_position_only())
     {
         int lod_id = iFloor((1.f - clampr(LOD, 0.f, 1.f)) * float(xSWI->count - 1) + 0.5f);
         VERIFY(lod_id >= 0 && lod_id < int(xSWI->count));
-        FSlideWindow& SW = xSWI->sw[lod_id];
-        cmd_list.set_Geometry(m_fast->rm_geom);
-        cmd_list.Render(gvk::PT_TRIANGLELIST, m_fast->vBase, 0, SW.num_verts, m_fast->iBase + SW.offset, SW.num_tris);
-        cmd_list.stat.r.s_static.add(SW.num_verts);
+        const FSlideWindow& SW = xSWI->sw[lod_id];
+        draw = {&*m_fast->rm_geom, m_fast->vBase, SW.num_verts, m_fast->iBase + SW.offset, SW.num_tris};
     }
     else
     {
@@ -87,11 +85,10 @@ void FProgressive::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
             last_lod = lod_id;
         }
         VERIFY(lod_id >= 0 && lod_id < int(nSWI.count));
-        FSlideWindow& SW = nSWI.sw[lod_id];
-        cmd_list.set_Geometry(rm_geom);
-        cmd_list.Render(gvk::PT_TRIANGLELIST, vBase, 0, SW.num_verts, iBase + SW.offset, SW.num_tris);
-        cmd_list.stat.r.s_static.add(SW.num_verts);
+        const FSlideWindow& SW = nSWI.sw[lod_id];
+        draw = {&*rm_geom, vBase, SW.num_verts, iBase + SW.offset, SW.num_tris};
     }
+    return true;
 }
 
 void FProgressive::KeepOneWindow(u16 tris, u16 verts)

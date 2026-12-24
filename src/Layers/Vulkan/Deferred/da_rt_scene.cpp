@@ -131,6 +131,8 @@ struct DaRtMesh
     gvk::Buffer* ib{};
     u32 ib_offset{}; // bytes to the first index
     u32 index_count{};
+    // What stands at those places (GeometryPool.h): a page gives a place to another mesh once the first is gone.
+    u32 vb_serial{}, ib_serial{};
     u32 layout{}, layout2{0xFFFFu};
     ref_texture albedo;
     u32 flags{}; // kGeom*
@@ -140,10 +142,10 @@ struct DaRtMeshKey
 {
     const void* vb;
     const void* ib;
-    u32 vb_offset, stride, vertex_count, ib_offset, index_count, flags;
+    u32 vb_offset, stride, vertex_count, ib_offset, index_count, flags, vb_serial, ib_serial;
     bool operator==(const DaRtMeshKey& o) const { return !memcmp(this, &o, sizeof(*this)); }
 };
-static_assert(sizeof(DaRtMeshKey) == 40); // no padding: compared and hashed as bytes
+static_assert(sizeof(DaRtMeshKey) == 48); // no padding: compared and hashed as bytes
 struct DaRtMeshKeyHash
 {
     size_t operator()(const DaRtMeshKey& k) const
@@ -167,6 +169,8 @@ DaRtMeshKey da_rt_key(const DaRtMesh& m)
     k.ib_offset = m.ib_offset;
     k.index_count = m.index_count;
     k.flags = m.flags;
+    k.vb_serial = m.vb_serial;
+    k.ib_serial = m.ib_serial;
     return k;
 }
 
@@ -296,6 +300,8 @@ bool da_rt_engine_mesh(Fvisual* v, ShaderElement* element, DaRtMesh& mesh)
     mesh.stride = v->rm_geom->vb_stride;
     mesh.vb = *v->p_rm_Vertices;
     mesh.ib = *v->p_rm_Indices;
+    mesh.vb_serial = v->p_rm_Vertices->Serial();
+    mesh.ib_serial = v->p_rm_Indices->Serial();
     mesh.vb_offset = v->vBase * mesh.stride;
     mesh.vertex_count = v->vCount;
     u32 first = v->iBase, count = v->dwPrimitives * 3;
@@ -322,7 +328,7 @@ bool da_rt_engine_mesh(Fvisual* v, ShaderElement* element, DaRtMesh& mesh)
 
 bool da_rt_tree_mesh(FTreeVisual* tree, ShaderElement* element, DaRtMesh& mesh)
 {
-    FTreeVisualInstancedDraw draw;
+    VisualDraw draw;
     if (!tree->window(0, draw) || !draw.geometry || !draw.geometry->vb || !draw.geometry->ib)
         return false;
     if (!da_rt_layout(draw.geometry, mesh.layout, mesh.layout2))
@@ -330,6 +336,8 @@ bool da_rt_tree_mesh(FTreeVisual* tree, ShaderElement* element, DaRtMesh& mesh)
     mesh.stride = draw.geometry->vb_stride;
     mesh.vb = draw.geometry->vb;
     mesh.ib = draw.geometry->ib;
+    mesh.vb_serial = tree->p_rm_Vertices->Serial();
+    mesh.ib_serial = tree->p_rm_Indices->Serial();
     mesh.vb_offset = draw.base_vertex * mesh.stride;
     mesh.vertex_count = draw.vertex_count;
     mesh.ib_offset = draw.start_index * 2;
@@ -425,7 +433,7 @@ struct DaRtSkinned
     u32 last_frame{};
     bool built{};
     // What the structure was built from: a refit needs the same topology.
-    gvk::Buffer* index_buffer{};
+    u32 indices_serial{}; // IndexStagingBuffer::Serial
     u32 vertices{}, first{}, count{}, flags{};
     DaRtGeometryRecord record{};
 };
@@ -1366,17 +1374,17 @@ u32 da_rt_dynamic_texture(const ref_texture& t)
     return index;
 }
 
-// The index window of a model part (a skeleton child draws from index 0, or from its slide window).
+// The index window of a model part: all of them, or its slide window.
 bool da_rt_part_window(Fvisual* v, u32& first, u32& count)
 {
-    first = 0;
+    first = v->iBase;
     count = v->dwPrimitives * 3;
     if (auto* pm = smart_cast<FProgressive*>(v))
     {
         const FSlideWindowItem& swi = DaRtProgressiveAccess::windows(*pm);
         if (swi.count && swi.sw)
         {
-            first = swi.sw[0].offset;
+            first += swi.sw[0].offset;
             count = u32(swi.sw[0].num_tris) * 3;
         }
     }
@@ -1479,9 +1487,12 @@ void da_rt_collect_dynamic(xr_vector<DaRtRigidCandidate>& rigid, xr_vector<DaRtS
             if (!da_rt_part_window(f, first, count))
                 return lost(child);
             c.mesh.vb = *f->p_rm_Vertices;
+            c.mesh.vb_offset = f->vBase * f->vStride;
+            c.mesh.vb_serial = f->p_rm_Vertices->Serial();
             c.mesh.stride = f->vStride;
             c.mesh.vertex_count = f->vCount;
             c.mesh.ib = *f->p_rm_Indices;
+            c.mesh.ib_serial = f->p_rm_Indices->Serial();
             c.mesh.ib_offset = first * 2;
             c.mesh.index_count = count;
             c.mesh.layout = kSkinnedLayout | f->vStride;
@@ -1965,12 +1976,12 @@ void da_rt_update_dynamic(DaRtSection& section)
         DaRtSkinned& entry = g_scene.skinned[c.mesh];
         entry.last_frame = frame_index;
         // Another part at a reused visual address: a structure sized and built anew, never refitted.
-        if (entry.index_buffer != index_buffer || entry.vertices != c.mesh->vCount || entry.first != first ||
+        if (entry.indices_serial != c.mesh->p_rm_Indices->Serial() || entry.vertices != c.mesh->vCount || entry.first != first ||
             entry.count != count || entry.flags != flags)
         {
             da_rt_release(entry.as);
             entry.built = false;
-            entry.index_buffer = index_buffer;
+            entry.indices_serial = c.mesh->p_rm_Indices->Serial();
             entry.vertices = c.mesh->vCount;
             entry.first = first;
             entry.count = count;

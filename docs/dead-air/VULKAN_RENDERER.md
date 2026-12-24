@@ -836,3 +836,29 @@ The main view, the sun's cascades, the rain's map and every lamp's face walk the
   and the reeds that stand in for the stock ones, the registry of the GPU-driven trees. The next frame takes the trees in
   again, and a leaf that stayed keeps its verdict and its passage. A skeleton or a particle system in a sector's tree is
   not static and is left out with a line in the log.
+
+## 19. The GPU scene (1.7.0)
+
+- **Geometry that stands still lives in shared pages** (`Render/GeometryPool.h`). A visual's vertices and indices have a
+  place in a page of their vertex size, or of 16-bit indices; the visual's `vBase` and `iBase` are places in the page.
+  Two pools (`CRenderBase`): `LevelGeometry` for `level.geom`, `level.geomX`, the pieces of a level and what cuts left of
+  the visuals, `ModelGeometry` for everything a model brings. A page is made to the measure of what is announced before it
+  is asked for (`expect_vertices`, `expect_indices`), 4 MB otherwise, never over 128 MB: what every device lets a storage
+  buffer be. A page with nothing left in it is closed.
+- **A place given back is taken again only after its last reader.** `gvk::AfterUse` calls back when the recording thread
+  has passed and the device has completed every command written so far. Whatever is made of the bytes and kept - the
+  acceleration structures and the bindless entries of the rays - is known by the place's serial
+  (`VertexStagingBuffer::Serial`), which no other place of the run has.
+- **`level.geom` counts from its own buffers' beginnings.** Who reads the file again (the clusters, the cuts, the plants
+  that stand in for the stock ones) subtracts `First()` of the visual's buffer.
+- **A visual tells its draw** (`dxRender_Visual::plain_draw`): the geometry and the window of it a pass draws, when the
+  visual sets nothing of its own. The items of a static pass that follow each other from one geometry are one
+  `vkCmdDrawMultiIndexedEXT` (`CBackend::RenderRanges`, `gvk::DrawIndexedRanges`), nearest first as before; without
+  VK_EXT_multi_draw the layer draws them one by one. An item that fades, a pass with tessellation (a level of detail of
+  its own for each item) and a visual without a plain draw end the run and go alone. The view, the lamps' faces, the
+  sun's cascades and the parallel recording share the one function (`render_static_items`).
+- **The clusters' draws of a pass** are one indirect call for each run of vertex buffers in one page (CLUSTERS.md).
+- **What culls where**: the clusters, the trees and the plants on the GPU, where a unit is thousands of triangles or
+  thousands of instances; the flat leaves of the level and the parts of objects on the CPU (section 18), where a view is a
+  few hundred of them, their lists decide what the passes set, and their order is what the depth test lives on.
+- `stat_memory` lists the pages of both pools: their size, what is held, and the free parts.

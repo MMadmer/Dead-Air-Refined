@@ -1,5 +1,7 @@
 #pragma once
 
+#include "GeometryPool.h"
+
 namespace xray::render
 {
 u32 GetFVFVertexSize(u32 FVF);
@@ -41,6 +43,9 @@ HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 DataSize);
  *    In this case unmap operation doesn't discard heap storage content which can be accessed in order
  *    to read the data back. Mapping with read flag can be done multiple times but you won't be able to
  *    modify anything. The intermediate storage can be discarded explicitly to reclaim host memory.
+ *
+ * The buffer is one of its own, or a place in a pool's shared page (`CreateInPool`): the handle is the page's then, and
+ * `First()` is where in it the data begins, in vertices or indices.
  */
 
 class VertexStagingBuffer
@@ -49,7 +54,10 @@ public:
     ~VertexStagingBuffer();
 
     void Create(size_t size, bool allowReadBack = false);
-    void CreateFromData(const void* data, size_t size);
+    void CreateInPool(GeometryPool& pool, const void* vertices, u32 count, u32 stride);
+    u32 First() const { return m_Place.first; }
+    // What the vertices are known by: other data at the same place of the same buffer has another serial.
+    u32 Serial() const { return m_Place.serial; }
     bool IsValid() const;
     void* Map(size_t offset = 0, size_t size = 0, bool read = false);
     void Unmap(bool doFlush = false);
@@ -92,6 +100,7 @@ private:
 
     VertexBufferHandle m_DeviceBuffer{};
     HostBufferHandle m_HostBuffer{};
+    GeometryPool::Place m_Place;
     size_t m_Size{};
     u32 m_RefCounter{};
     bool m_AllowReadBack{}; // specifies whether host will want to have the data back (e.g. skinning code)
@@ -103,7 +112,10 @@ public:
     ~IndexStagingBuffer();
 
     void Create(size_t size, bool allowReadBack = false, bool managed = true);
-    void CreateFromData(const void* data, size_t size);
+    void CreateInPool(GeometryPool& pool, const u16* indices, u32 count, bool allowReadBack = false);
+    u32 First() const { return m_Place.first; }
+    // What the indices are known by, like the vertices'.
+    u32 Serial() const { return m_Place.serial; }
     bool IsValid() const;
     void* Map(size_t offset = 0, size_t size = 0, bool read = false);
     void Unmap(bool doFlush = false);
@@ -146,6 +158,7 @@ private:
 
     IndexBufferHandle m_DeviceBuffer{};
     HostBufferHandle m_HostBuffer{};
+    GeometryPool::Place m_Place;
     size_t m_Size{};
     u32 m_RefCounter{};
     bool m_AllowReadBack{}; // specifies whether host will want to have the data back (e.g. skinning code)

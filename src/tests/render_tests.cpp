@@ -4,6 +4,7 @@
 #include "Layers/Vulkan/Render/BoneSet.h"
 #include "Layers/Vulkan/Render/LampSight.h"
 #include "Layers/Vulkan/Render/LeafGroup.h"
+#include "Layers/Vulkan/Render/RangeList.h"
 #include "Layers/Vulkan/Render/SectorVolume.h"
 #include "Layers/Vulkan/Render/SkinVertex.h"
 
@@ -261,6 +262,54 @@ TEST(render, a_leaf_passes_its_distance_over_time)
     CHECK(!group.fading, "until it is gone");
     group.take(0b111, 12.f, 0.f);
     CHECK(group.drawn == 0b111 && !group.fading, "without a span it is there at once");
+}
+
+TEST(render, places_of_a_buffer_never_lie_over_each_other)
+{
+    constexpr u32 kSize = 4096;
+    xray::render::RangeList free;
+    free.give(0, kSize);
+    xr_vector<bool> taken(kSize);
+    struct Place
+    {
+        u32 at, count;
+    };
+    xr_vector<Place> places;
+    u32 seed = 12345;
+    const auto next = [&seed](u32 below) { return (seed = seed * 1664525u + 1013904223u) / 65536u % below; };
+    const auto give = [&](u32 index) {
+        const Place p = places[index];
+        places[index] = places.back();
+        places.pop_back();
+        std::fill_n(taken.begin() + p.at, p.count, false);
+        free.give(p.at, p.count);
+    };
+    for (u32 step = 0; step < 4000; ++step)
+    {
+        if (!places.empty() && next(5) < 2)
+        {
+            give(next(u32(places.size())));
+            continue;
+        }
+        const u32 count = 1 + next(200);
+        // The first run of free elements that is long enough, counted one by one.
+        u32 wanted = xray::render::RangeList::none;
+        for (u32 at = 0, run = 0; at < kSize; ++at)
+            if ((run = taken[at] ? 0 : run + 1) == count)
+            {
+                wanted = at + 1 - count;
+                break;
+            }
+        const u32 at = free.take(count);
+        CHECK(at == wanted, "step %u: %u elements at %u, wanted at %u", step, count, at, wanted);
+        if (at != wanted || at == xray::render::RangeList::none)
+            continue;
+        std::fill_n(taken.begin() + at, count, true);
+        places.push_back({at, count});
+    }
+    while (!places.empty())
+        give(next(u32(places.size())));
+    CHECK(free.parts() == 1 && free.take(kSize) == 0, "what was given back whole is one part again");
 }
 
 TEST(render, a_lamps_place_on_the_screen_holds_all_it_lights)

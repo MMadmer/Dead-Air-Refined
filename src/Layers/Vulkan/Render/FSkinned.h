@@ -18,11 +18,12 @@ public:
     CSkeletonX_ST() {}
     ~CSkeletonX_ST() override;
     void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override;
+    bool plain_draw(CBackend&, float, bool, VisualDraw&) override { return false; }
     void Load(const char* N, IReader* data, u32 dwFlags) override;
     void Copy(dxRender_Visual* pFrom) override;
 
 protected:
-    Faces _Faces() override { return {*this, iBase, iCount}; }
+    Faces _Faces() override { return {*this, iBase - p_rm_Indices->First(), iCount}; }
 
 private:
     // The automatic levels of detail (da_autolod.h): the chain its copies share, this instance's choice.
@@ -42,11 +43,15 @@ class CSkeletonX_PM : public FProgressive, public CSkeletonX
 public:
     CSkeletonX_PM() {}
     void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override;
+    bool plain_draw(CBackend&, float, bool, VisualDraw&) override { return false; }
     void Load(const char* N, IReader* data, u32 dwFlags) override;
     void Copy(dxRender_Visual* pFrom) override;
 
 protected:
-    Faces _Faces() override { return {*this, iBase + nSWI.sw[0].offset, u32(nSWI.sw[0].num_tris) * 3}; }
+    Faces _Faces() override
+    {
+        return {*this, iBase - p_rm_Indices->First() + nSWI.sw[0].offset, u32(nSWI.sw[0].num_tris) * 3};
+    }
 
 private:
     CSkeletonX_PM(const CSkeletonX_PM& other);

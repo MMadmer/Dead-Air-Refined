@@ -17,6 +17,7 @@
 #include "dxUIRender.h"
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 
 extern float psHUD_FOV;
 
@@ -55,7 +56,7 @@ constexpr u32 TreeInstanceBatchCapacity = 64;
 struct TreeBatchItem
 {
     FTreeVisual* visual{};
-    FTreeVisualInstancedDraw draw{};
+    VisualDraw draw{};
     float lod{};
     u32 lod_bucket{};
     size_t original_order{};
@@ -184,7 +185,7 @@ bool render_tree_batches(CBackend& cmd_list, mapNormalItems& items, bool fade)
             continue;
 
         const float lod = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
-        FTreeVisualInstancedDraw draw;
+        VisualDraw draw;
         if (!tree->GetInstancedDraw(lod, draw))
             continue;
 
@@ -576,6 +577,64 @@ int ps_r__mt_static = 1;
 
 namespace
 {
+// Draws of a pass that follow each other from one geometry, held back until something else has to be set: they go out as
+// one call, in their order.
+class DrawRun
+{
+    CBackend& m_cmd;
+    SGeometry* m_geometry{};
+    u32 m_count{}, m_vertices{}, m_triangles{};
+    gvk::DrawRange m_ranges[128];
+
+public:
+    explicit DrawRun(CBackend& cmd) : m_cmd(cmd) {}
+    ~DrawRun() { VERIFY(!m_count); }
+
+    void add(const VisualDraw& draw)
+    {
+        if (draw.geometry != m_geometry || m_count == std::size(m_ranges))
+            flush();
+        m_geometry = draw.geometry;
+        m_ranges[m_count++] = {draw.start_index, draw.primitive_count * 3, INT(draw.base_vertex)};
+        m_vertices += draw.vertex_count;
+        m_triangles += draw.primitive_count;
+        m_cmd.stat.r.s_static.add(draw.vertex_count);
+    }
+    void flush()
+    {
+        if (!m_count)
+            return;
+        m_cmd.set_Geometry(m_geometry);
+        m_cmd.RenderRanges(m_ranges, m_count, m_vertices, m_triangles);
+        m_count = m_vertices = m_triangles = 0;
+    }
+};
+
+// The items of a pass that is set, near first. fade: whether the view's items cross their draw distance by a dither.
+void render_static_items(CBackend& cmd, const mapNormalDirect& items, bool fade, bool use_fast_geo)
+{
+    DrawRun run(cmd);
+    for (const _NormalItem& item : items)
+    {
+        const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
+        const float cover = fade ? fade_cover(item.pVisual) : 1.f;
+        VisualDraw draw;
+        if (cover >= 1.f && !cmd.LOD.c_LOD && item.pVisual->plain_draw(cmd, LOD, use_fast_geo, draw))
+        {
+            run.add(draw);
+            continue;
+        }
+        run.flush();
+        cmd.LOD.set_LOD(LOD);
+        if (cover < 1.f)
+            cmd.LOD.set_fade(cover);
+        item.pVisual->Render(cmd, LOD, use_fast_geo);
+        if (cover < 1.f)
+            cmd.LOD.set_fade(1.f);
+    }
+    run.flush();
+}
+
 constexpr u32 kStaticChunks = 4;
 // The lists' setup costs the game thread about 0.2 ms: fewer draws than this are not worth it.
 constexpr size_t kStaticChunkMinWeight = 256;
@@ -695,17 +754,7 @@ void R_dsgraph_structure::render_static_parallel(bool fade)
                     cmd.set_Pass(run.pass);
                     cmd.apply_lmaterial();
                     da_clusters_draw_pass(*this, cmd, run.pass, run.pass_index);
-                    for (const auto& item : *run.items)
-                    {
-                        const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
-                        cmd.LOD.set_LOD(LOD);
-                        const float cover = fade ? fade_cover(item.pVisual) : 1.f;
-                        if (cover < 1.f)
-                            cmd.LOD.set_fade(cover);
-                        item.pVisual->Render(cmd, LOD, false);
-                        if (cover < 1.f)
-                            cmd.LOD.set_fade(1.f);
-                    }
+                    render_static_items(cmd, *run.items, fade, false);
                 }
             }
             SSManager.UseSceneBias(cmd.context_id, false);
@@ -810,19 +859,16 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                 // slot; the swaying trees stay for the live map's call.
                 if (o.smap_draw == 1)
                 {
-                    size_t kept = 0;
-                    for (const auto& item : items)
-                    {
-                        if (item.pVisual->Type == MT_TREE_ST || item.pVisual->Type == MT_TREE_PM)
-                        {
-                            items[kept++] = item;
-                            continue;
-                        }
-                        const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
-                        cmd_list.LOD.set_LOD(LOD);
-                        item.pVisual->Render(cmd_list, LOD, o.phase == CRender::PHASE_SMAP);
-                    }
-                    items.resize(kept);
+                    static thread_local mapNormalDirect trees;
+                    trees.clear();
+                    std::erase_if(items, [](const _NormalItem& item) {
+                        const bool tree = item.pVisual->Type == MT_TREE_ST || item.pVisual->Type == MT_TREE_PM;
+                        if (tree)
+                            trees.push_back(item);
+                        return tree;
+                    });
+                    render_static_items(cmd_list, items, false, o.phase == CRender::PHASE_SMAP);
+                    items.assign(trees.begin(), trees.end());
                     continue;
                 }
 
@@ -836,21 +882,8 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                 }
                 if (render_tree_batches(cmd_list, items, fade) && items.empty())
                     continue;
-                for (const auto& item : items)
-                {
-                    const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
-                    cmd_list.LOD.set_LOD(LOD);
-                    const float cover = fade ? fade_cover(item.pVisual) : 1.f;
-                    if (cover < 1.f)
-                        cmd_list.LOD.set_fade(cover);
-                    // --#SM+#-- Обновляем шейдерные данные модели [update shader values for this model]
-
-                    item.pVisual->Render(cmd_list, LOD, o.phase == CRender::PHASE_SMAP);
-                    if (cover < 1.f)
-                        cmd_list.LOD.set_fade(1.f);
-                }
+                render_static_items(cmd_list, items, fade, o.phase == CRender::PHASE_SMAP);
                 items.clear();
-
             }
             nrmPasses.clear();
             if (o.smap_draw == 1)

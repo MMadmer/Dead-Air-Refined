@@ -127,6 +127,10 @@ public:
     ref_shader m_PortalFadeShader;
     ref_geom   m_PortalFadeGeom;
 
+    // The geometry that stands still: what came with models, and the level's with its pieces.
+    GeometryPool ModelGeometry;
+    GeometryPool LevelGeometry;
+
     // Dynamic geometry streams
     _VertexStream Vertex;
     _IndexStream Index;
