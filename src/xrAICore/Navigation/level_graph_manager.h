@@ -11,6 +11,16 @@ class CLevelGraphManager
     bool m_compatibility_mode{};
 
 private:
+    // How many of the nodes the file holds: the rest of a file cut short are nodes that lead nowhere.
+    template <typename Node>
+    static size_t nodes_there(const IReader& stream, size_t vertex_count)
+    {
+        const size_t there = std::min(vertex_count, size_t(stream.elapsed()) / sizeof(Node));
+        if (there < vertex_count)
+            Msg("! The AI map is cut short: %zu nodes of %zu", there, vertex_count);
+        return there;
+    }
+
     template <typename OldNodes>
     CLevelVertex* convert_nodes(IReader* stream, size_t vertex_count, xrAI_Versions version)
     {
@@ -19,10 +29,9 @@ private:
         auto* nodes = xr_alloc<NodeCompressed>(vertex_count + 1); // additional one, so we don't trigger access violation
         const auto* oldNodes = static_cast<OldNodes*>(stream->pointer());
 
+        const size_t there = nodes_there<OldNodes>(*stream, vertex_count);
         for (size_t i = 0; i < vertex_count; ++i)
-        {
-            nodes[i] = oldNodes[i];
-        }
+            nodes[i] = i < there ? oldNodes[i] : OldNodes{};
 
         // Mark end node
         // so we can spot that in debugger, if we need
@@ -47,6 +56,13 @@ private:
     }
 
 public:
+    static void copy_nodes(const IReader& stream, CLevelVertex* nodes, size_t vertex_count)
+    {
+        const size_t there = nodes_there<CLevelVertex>(stream, vertex_count);
+        std::memcpy(nodes, stream.pointer(), there * sizeof(CLevelVertex));
+        std::memset(nodes + there, 0, (vertex_count - there) * sizeof(CLevelVertex));
+    }
+
     // XMS: adopt an already-built heap array (base nodes + overlay appended)
     CLevelGraphManager(CLevelVertex* owned_nodes, size_t vertex_count)
         : m_nodes(owned_nodes), m_vertex_count(vertex_count), m_compatibility_mode(true)
@@ -60,7 +76,14 @@ public:
         case XRAI_CURRENT_VERSION:
             static_assert(XRAI_CURRENT_VERSION == XRAI_VERSION_SKYLOADER,
                 "If you have changed the xrAI version, don't forget to add backward compatibility with older versions.");
-            m_nodes = static_cast<CLevelVertex*>(stream->pointer());
+            if (size_t(stream->elapsed()) / sizeof(CLevelVertex) >= vertex_count)
+                m_nodes = static_cast<CLevelVertex*>(stream->pointer());
+            else
+            {
+                m_nodes = xr_alloc<CLevelVertex>(vertex_count);
+                m_compatibility_mode = true;
+                copy_nodes(*stream, m_nodes, vertex_count);
+            }
             break;
 
         case XRAI_VERSION_BORSHT_BIG:

@@ -153,39 +153,34 @@ void build_index()
 }
 
 // path segment: tag, tag#index, tag[attr=value]
-XmlNode* find_child(XmlNode* parent, pcstr segment)
+XmlNode* find_child(XmlNode* parent, xr_string tag)
 {
-    string256 tag;
-    xr_strcpy(tag, segment);
     int wanted_index = 0;
-    string256 attr_name = "", attr_value = "";
+    xr_string attr_name, attr_value;
 
-    if (char* hash = strchr(tag, '#'))
+    if (const size_t hash = tag.find('#'); hash != xr_string::npos)
     {
-        wanted_index = atoi(hash + 1);
-        *hash = 0;
+        wanted_index = atoi(tag.c_str() + hash + 1);
+        tag.resize(hash);
     }
-    else if (char* bracket = strchr(tag, '['))
+    else if (const size_t bracket = tag.find('['); bracket != xr_string::npos)
     {
-        *bracket = 0;
-        char* spec = bracket + 1;
-        if (char* close = strchr(spec, ']'))
-            *close = 0;
-        if (char* eq = strchr(spec, '='))
+        const xr_string spec = tag.substr(bracket + 1, tag.find(']', bracket) - bracket - 1);
+        tag.resize(bracket);
+        if (const size_t eq = spec.find('='); eq != xr_string::npos)
         {
-            *eq = 0;
-            xr_strcpy(attr_name, spec);
-            xr_strcpy(attr_value, eq + 1);
+            attr_name = spec.substr(0, eq);
+            attr_value = spec.substr(eq + 1);
         }
     }
 
     int index = 0;
-    for (XmlNode* child = parent->FirstElement(tag); child; child = child->NextElement(tag))
+    for (XmlNode* child = parent->FirstElement(tag.c_str()); child; child = child->NextElement(tag.c_str()))
     {
-        if (attr_name[0])
+        if (!attr_name.empty())
         {
-            pcstr value = child->Attribute(attr_name);
-            if (!value || 0 != xr_strcmp(value, attr_value))
+            pcstr value = child->Attribute(attr_name.c_str());
+            if (!value || attr_value != value)
                 continue;
             return child;
         }
@@ -199,15 +194,11 @@ XmlNode* resolve_path(XmlNode* root, pcstr path)
 {
     if (!path || !path[0])
         return root;
-    string512 buffer;
-    xr_strcpy(buffer, path);
     XmlNode* node = root;
-    for (char* cursor = buffer; cursor && *cursor && node;)
+    for (pcstr cursor = path; cursor && *cursor && node;)
     {
-        char* colon = strchr(cursor, ':');
-        if (colon)
-            *colon = 0;
-        node = find_child(node, cursor);
+        pcstr colon = strchr(cursor, ':');
+        node = find_child(node, colon ? xr_string(cursor, colon) : xr_string(cursor));
         cursor = colon ? colon + 1 : nullptr;
     }
     return node;

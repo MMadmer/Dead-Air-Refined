@@ -392,7 +392,7 @@ bool CSMotion::Load(IReader& F)
         fAccrue = F.r_float();
         fFalloff = F.r_float();
         fPower = F.r_float();
-        bone_mots.resize(F.r_u32());
+        bone_mots.resize(F.fits(F.r_u32(), sizeof(u32)));
         string64 temp_buf;
         for (auto bm_it = bone_mots.begin(); bm_it != bone_mots.end(); ++bm_it)
         {
@@ -415,7 +415,7 @@ bool CSMotion::Load(IReader& F)
             fAccrue = F.r_float();
             fFalloff = F.r_float();
             fPower = F.r_float();
-            bone_mots.resize(F.r_u32());
+            bone_mots.resize(F.fits(F.r_u32(), sizeof(u32)));
             string64 buf;
             for (auto bm_it = bone_mots.begin(); bm_it != bone_mots.end(); ++bm_it)
             {
@@ -439,7 +439,7 @@ bool CSMotion::Load(IReader& F)
                 fAccrue = F.r_float();
                 fFalloff = F.r_float();
                 fPower = F.r_float();
-                bone_mots.resize(F.r_u16());
+                bone_mots.resize(F.fits(F.r_u16(), 2 * sizeof(u8)));
                 string64 buf;
                 for (auto bm_it = bone_mots.begin(); bm_it != bone_mots.end(); ++bm_it)
                 {
@@ -457,7 +457,7 @@ bool CSMotion::Load(IReader& F)
     }
     if (vers >= 0x0007)
     {
-        const size_t sz = F.r_u32();
+        const size_t sz = F.fits(F.r_u32(), sizeof(u32));
         if (sz > 0)
         {
             marks.resize(sz);

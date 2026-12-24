@@ -136,24 +136,21 @@ bool xms_load_xcform_overlays(pcstr level_name, u32 base_verts, XcformMerge& out
         if (raw.size() < 16)
             continue;
 
-        const u8* cursor = raw.data();
-        const u8* end = raw.data() + raw.size();
-        const auto read_u32 = [&]() { u32 v; memcpy(&v, cursor, 4); cursor += 4; return v; };
-        const auto read_u16 = [&]() { u16 v; memcpy(&v, cursor, 2); cursor += 2; return v; };
-        if (read_u32() != 0x31464358 /*XCF1*/)
+        IReader file(raw.data(), raw.size());
+        if (file.r_u32() != 0x31464358 /*XCF1*/)
         {
             Msg("! XMS: bad xcform header [%s]", path);
             continue;
         }
-        const u32 xcform_version = read_u32();
+        const u32 xcform_version = file.r_u32();
         if (xcform_version != 1 && xcform_version != 2)
         {
             Msg("! XMS: unsupported xcform version %u [%s]", xcform_version, path);
             continue;
         }
-        const u16 sector = read_u16();
-        read_u16(); // reserved
-        const u32 material_count = read_u32();
+        const u16 sector = file.r_u16();
+        file.r_u16(); // reserved
+        const size_t material_count = file.fits(file.r_u32(), 1);
         const u16 default_material = XMS::ResolveMaterial("default");
         if (default_material == u16(-1))
         {
@@ -163,32 +160,24 @@ bool xms_load_xcform_overlays(pcstr level_name, u32 base_verts, XcformMerge& out
         }
         xr_vector<u16> materials;
         materials.reserve(material_count);
-        for (u32 i = 0; i < material_count && cursor < end; ++i)
+        for (size_t i = 0; i < material_count; ++i)
         {
-            pcstr name = (pcstr)cursor;
-            cursor += xr_strlen(name) + 1;
-            const u16 game_id = XMS::ResolveMaterial(name);
+            xr_string name;
+            file.r_stringZ(name);
+            const u16 game_id = XMS::ResolveMaterial(name.c_str());
             if (game_id == u16(-1))
-                Msg("! XMS: unknown game material [%s] in %s, using default", name, path);
+                Msg("! XMS: unknown game material [%s] in %s, using default", name.c_str(), path);
             materials.push_back(game_id == u16(-1) ? default_material : game_id);
         }
-        if (cursor + 4 > end)
-            continue;
-        const u32 vertex_count = read_u32();
-        if (cursor + size_t(vertex_count) * sizeof(Fvector) + 4 > end)
+        const u32 vertex_count = file.r_u32();
+        const auto* file_verts = static_cast<const Fvector*>(file.r_view(size_t(vertex_count) * sizeof(Fvector)));
+        const u32 tri_count = file_verts ? file.r_u32() : 0;
+        const auto* file_tris = static_cast<const XcformTri*>(file.r_view(size_t(tri_count) * sizeof(XcformTri)));
+        if (!file_verts || !file_tris)
         {
             Msg("! XMS: truncated xcform [%s]", path);
             continue;
         }
-        const Fvector* file_verts = (const Fvector*)cursor;
-        cursor += size_t(vertex_count) * sizeof(Fvector);
-        const u32 tri_count = read_u32();
-        if (cursor + size_t(tri_count) * sizeof(XcformTri) > end)
-        {
-            Msg("! XMS: truncated xcform tris [%s]", path);
-            continue;
-        }
-        const XcformTri* file_tris = (const XcformTri*)cursor;
 
         out.verts.insert(out.verts.end(), file_verts, file_verts + vertex_count);
         for (u32 i = 0; i < tri_count; ++i)
@@ -207,24 +196,19 @@ bool xms_load_xcform_overlays(pcstr level_name, u32 base_verts, XcformMerge& out
             tri.sector = sector;
             out.tris.emplace_back(tri);
         }
-        cursor += size_t(tri_count) * sizeof(XcformTri);
-
-        u32 cut_count = 0;
-        if (xcform_version >= 2 && cursor + 4 <= end)
+        size_t cut_count = 0;
+        if (xcform_version >= 2 && !file.eof())
         {
-            cut_count = read_u32();
-            const auto read_float = [&]() { float v; memcpy(&v, cursor, 4); cursor += 4; return v; };
-            for (u32 i = 0; i < cut_count && cursor + 24 <= end; ++i)
+            cut_count = file.fits(file.r_u32(), 2 * sizeof(Fvector));
+            for (size_t i = 0; i < cut_count; ++i)
             {
-                Fvector centre, extent;
-                centre.x = read_float(); centre.y = read_float(); centre.z = read_float();
-                extent.x = read_float(); extent.y = read_float(); extent.z = read_float();
+                const Fvector centre = file.r_vec3(), extent = file.r_vec3();
                 out.cuts.emplace_back().setb(centre, extent); // setb takes half-extents
             }
         }
 
         vertex_cursor = base_verts + u32(out.verts.size());
-        Msg("* XMS: collision overlay [%s]: %u verts, %u tris, %u cut(s) (module %s)", level_name, vertex_count,
+        Msg("* XMS: collision overlay [%s]: %u verts, %u tris, %zu cut(s) (module %s)", level_name, vertex_count,
             tri_count, cut_count, m.id.c_str());
     }
     return !out.tris.empty() || !out.cuts.empty();
@@ -311,11 +295,16 @@ void CObjectSpace::Load(CDB::build_callback* by_number, CDB::remapping_materials
     // A file with a tree of its own numbers its materials by the list in front of that; the tree is made here.
     xr_map<u16, shared_str> materials;
     bool named = false;
-    F->advance(size_t(H.vertcount) * sizeof(Fvector) + size_t(H.facecount) * sizeof(CDB::TRI));
+    const size_t mesh_size = size_t(H.vertcount) * sizeof(Fvector) + size_t(H.facecount) * sizeof(CDB::TRI);
+    R_ASSERT2(mesh_size <= size_t(F->elapsed()), "The level's collision is cut short: level.cform");
+    const bool whole = std::all_of(tris, tris + H.facecount,
+        [&](const CDB::TRI& tri) { return std::max({ tri.verts[0], tri.verts[1], tri.verts[2] }) < H.vertcount; });
+    R_ASSERT2(whole, "A triangle of the level's collision names a vertex that is not there: level.cform");
+    F->advance(mesh_size);
     if (F->elapsed() > sizeof(u32) && F->r_u32() == CFORM_CACHE_CURRENT_VERSION)
     {
         named = true;
-        for (u32 left = F->r_u32(); left; --left)
+        for (size_t left = F->fits(F->r_u32(), sizeof(u16) + sizeof(char)); left; --left)
         {
             const u16 number = F->r_u16();
             F->r_stringZ(materials[number]);

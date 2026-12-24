@@ -170,8 +170,7 @@ void CEnvelope::Load_1(IReader& F)
 {
     Clear();
     F.r(behavior, sizeof(int) * 2);
-    int y = F.r_u32();
-    keys.resize(y);
+    keys.resize(F.fits(F.r_u32(), 10 * sizeof(float)));
     for (u32 i = 0; i < keys.size(); i++)
     {
         keys[i] = xr_new<st_Key>();
@@ -184,7 +183,7 @@ void CEnvelope::Load_2(IReader& F)
     Clear();
     behavior[0] = F.r_u8();
     behavior[1] = F.r_u8();
-    keys.resize(F.r_u16());
+    keys.resize(F.fits(F.r_u16(), 2 * sizeof(float) + sizeof(u8)));
     for (u32 i = 0; i < keys.size(); i++)
     {
         keys[i] = xr_new<st_Key>();
@@ -202,8 +201,7 @@ void CEnvelope::LoadA(IReader& F)
     if (strstr(buf, "{ Envelope"))
     {
         F.r_string(buf, sizeof(buf));
-        int nkeys = atoi(buf);
-        keys.resize(nkeys);
+        keys.resize(F.fits(std::max(atoi(buf), 0), 1));
         for (u32 i = 0; i < keys.size(); i++)
         {
             keys[i] = xr_new<st_Key>();

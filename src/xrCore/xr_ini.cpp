@@ -7,6 +7,8 @@
 #include "xrCore/XMS/xms_inherit.h"
 #include "xrCore/XMS/xms_ltx.h"
 
+#include <format>
+
 CInifile const* pSettings = nullptr;
 CInifile const* pSettingsGrizzly = nullptr;
 
@@ -44,7 +46,7 @@ bool _parse(pstr dest, pcstr src)
                     continue;
                 }
 
-                while (*src && isspace(*src))
+                while (*src && isspace((u8)*src))
                     ++src;
 
                 continue;
@@ -60,32 +62,21 @@ bool _parse(pstr dest, pcstr src)
     return bInsideSTR;
 }
 
-void _decorate(pstr dest, pcstr src)
+// A value as it is written: a space after every comma outside quotes.
+static xr_string decorated(std::string_view value)
 {
-    if (src)
+    xr_string text;
+    text.reserve(value.size() + 16);
+    bool quoted = false;
+    for (const char c : value)
     {
-        bool bInsideSTR = false;
-        while (*src)
-        {
-            if (*src == ',')
-            {
-                if (bInsideSTR)
-                    *dest++ = *src++;
-                else
-                {
-                    *dest++ = *src++;
-                    *dest++ = ' ';
-                }
-
-                continue;
-            }
-            if (*src == '"')
-                bInsideSTR = !bInsideSTR;
-
-            *dest++ = *src++;
-        }
+        text += c;
+        if (c == '"')
+            quoted = !quoted;
+        else if (c == ',' && !quoted)
+            text += ' ';
     }
-    *dest = 0;
+    return text;
 }
 //------------------------------------------------------------------------------
 
@@ -570,15 +561,10 @@ CInifile::Sect* CInifile::find_section(pcstr section) const
     return found != m_sectionIndex.end() ? *found : nullptr;
 }
 
-IC bool is_empty_line_now(IReader* F)
+static bool is_empty_line_now(const IReader& file)
 {
-    char* a0 = (char*)F->pointer() - 4;
-    char* a1 = (char*)F->pointer() - 3;
-    char* a2 = (char*)F->pointer() - 2;
-    char* a3 = (char*)F->pointer() - 1;
-
-    return *a0 == 13 && *a1 == 10 && *a2 == 13 && *a3 == 10;
-};
+    return file.tell() >= 4 && !std::memcmp(static_cast<const char*>(file.pointer()) - 4, "\r\n\r\n", 4);
+}
 
 void CInifile::Load(IReader* F, pcstr path)
 {
@@ -643,6 +629,7 @@ void CInifile::Load(IReader* F, pcstr path)
             if (_GetItem(str, 1, inc_name, '"'))
             {
                 string_path fn, inc_path, folder;
+                R_ASSERT3(xr_strlen(path) + xr_strlen(inc_name) < sizeof(fn), "The path of an include file is too long:", inc_name);
                 strconcat(sizeof(fn), fn, path, inc_name);
                 xr_split_folder(fn, inc_path, folder);
                 xr_strcat(inc_path, sizeof(inc_path), folder);
@@ -755,26 +742,18 @@ void CInifile::Load(IReader* F, pcstr path)
                         string4096 prevStr;
                         xr_strcpy(prevStr, str2);
 
-                        bool incorrectFormat = false;
                         const size_t prevPos = F->tell();
                         while (bInsideSTR)
                         {
-                            xr_strcat(value_raw, sizeof value_raw, "\r\n");
+                            constexpr size_t line_end = 2;
+                            const bool last = F->eof();
                             string4096 str_add_raw;
                             F->r_string(str_add_raw, sizeof str_add_raw);
 
-                            cpstr sectionNameTester = strchr(str_add_raw, '[');
-                            if (sectionNameTester)
-                            {
-                                if (strchr(sectionNameTester, ']'))
-                                {
-                                    // That's a new section name! This is 100% error!
-                                    incorrectFormat = true;
-                                }
-                            }
-
-                            if (!(xr_strlen(value_raw) + xr_strlen(str_add_raw) < sizeof value_raw)
-                                || incorrectFormat)
+                            // The value never closes: the file ends, a section begins, or there is more text than a value holds.
+                            const pcstr bracket = strchr(str_add_raw, '[');
+                            if (last || (bracket && strchr(bracket, ']')) ||
+                                xr_strlen(value_raw) + line_end + xr_strlen(str_add_raw) >= sizeof value_raw)
                             {
                                 Msg("! Incorrect inifile format: section[%s], variable[%s]. Odd number of quotes "
                                     "(\") found, but "
@@ -786,13 +765,11 @@ void CInifile::Load(IReader* F, pcstr path)
                                 break;
                             }
 
+                            xr_strcat(value_raw, sizeof value_raw, "\r\n");
                             xr_strcat(value_raw, sizeof value_raw, str_add_raw);
                             bInsideSTR = _parse(str2, value_raw);
-                            if (bInsideSTR)
-                            {
-                                if (is_empty_line_now(F))
-                                    xr_strcat(value_raw, sizeof value_raw, "\r\n");
-                            }
+                            if (bInsideSTR && is_empty_line_now(*F) && xr_strlen(value_raw) + line_end < sizeof value_raw)
+                                xr_strcat(value_raw, sizeof value_raw, "\r\n");
                         }
                     }
                 }
@@ -828,53 +805,35 @@ void CInifile::Load(IReader* F, pcstr path)
 
 void CInifile::save_as(IWriter& writer, bool bcheck) const
 {
-    string4096 temp, val;
     for (const auto& include : m_includes)
-    {
-        strconcat(temp, "#include \"", include.c_str(), "\"");
-        writer.w_string(temp);
-    }
+        writer.w_string(std::format("#include \"{}\"", include.c_str()).c_str());
 
     if (!m_includes.empty())
         writer.w_string(" ");
 
     for (auto r_it = DATA.begin(); r_it != DATA.end(); ++r_it)
     {
-        xr_sprintf(temp, sizeof temp, "[%s]", (*r_it)->Name.c_str());
-        writer.w_string(temp);
+        writer.w_string(std::format("[{}]", (*r_it)->Name.c_str() ? (*r_it)->Name.c_str() : "").c_str());
         if (bcheck)
         {
-            xr_sprintf(temp, sizeof temp, "; %d %d %d", (*r_it)->Name._get()->dwHash,
-                (*r_it)->Name._get()->dwReference.load(std::memory_order_relaxed),
-                (*r_it)->Name._get()->dwLength);
-            writer.w_string(temp);
+            const str_value& name = *(*r_it)->Name._get();
+            writer.w_string(std::format("; {} {} {}", int(name.dwHash), int(name.dwReference.load(std::memory_order_relaxed)), int(name.dwLength)).c_str());
         }
 
         for (auto s_it = (*r_it)->Data.begin(); s_it != (*r_it)->Data.end(); ++s_it)
         {
             const Item& I = *s_it;
-            if (I.first.c_str())
-            {
-                if (I.second.c_str())
-                {
-                    _decorate(val, I.second.c_str());
-                    // only name and value
-                    xr_sprintf(temp, sizeof temp, "%8s%-32s = %-32s", " ", I.first.c_str(), val);
-                }
-                else
-                {
-                    // only name
-                    xr_sprintf(temp, sizeof temp, "%8s%-32s = ", " ", I.first.c_str());
-                }
-            }
-            else
-            {
-                // no name, so no value
-                temp[0] = 0;
-            }
-            _TrimRight(temp);
-            if (temp[0])
-                writer.w_string(temp);
+            if (!I.first.c_str())
+                continue;
+            constexpr size_t margin = 8, names = 32;
+            xr_string line(margin, ' ');
+            line += I.first.c_str();
+            line.resize(std::max(line.size(), margin + names), ' ');
+            line += " = ";
+            if (I.second.c_str())
+                line += decorated(I.second.c_str());
+            _TrimRight(line);
+            writer.w_string(line.c_str());
         }
         writer.w_string(" ");
     }
@@ -934,8 +893,16 @@ CInifile::Sect& CInifile::r_section(pcstr S) const
     const pcstr fileName = m_file_name.empty() ? "<memory>" : m_file_name.c_str();
     CHECK_OR_EXIT(S && S[0], make_string("Can't read an unnamed section from '%s'.", fileName));
 
-    char section[256];
-    xr_strcpy(section, sizeof section, S);
+    string256 place;
+    xr_string longer;
+    pstr section = place;
+    if (const size_t length = xr_strlen(S); length < sizeof place)
+        std::memcpy(place, S, length + 1);
+    else
+    {
+        longer = S;
+        section = longer.data();
+    }
     xr_strlwr(section);
     Sect* found = find_section(section);
     CHECK_OR_EXIT(found, make_string("Can't find section '%s' in '%s'.", S, fileName));
@@ -961,16 +928,12 @@ shared_str CInifile::r_string_wb(pcstr S, pcstr L) const
     if (!_base)
         return shared_str(nullptr);
 
-    string4096 _original;
-    xr_strcpy(_original, sizeof _original, _base);
-    u32 _len = xr_strlen(_original);
-    if (0 == _len)
-        return shared_str("");
-    if ('"' == _original[_len - 1])
-        _original[_len - 1] = 0; // skip end
-    if ('"' == _original[0])
-        return shared_str(&_original[0] + 1); // skip begin
-    return shared_str(_original);
+    std::string_view value = _base;
+    if (value.ends_with('"'))
+        value.remove_suffix(1);
+    if (value.starts_with('"'))
+        value.remove_prefix(1);
+    return shared_str(xr_string(value).c_str());
 }
 
 u8 CInifile::r_u8(pcstr S, pcstr L) const
@@ -1095,9 +1058,11 @@ bool CInifile::r_bool(pcstr S, pcstr L) const
 {
     pcstr C = r_string(S, L);
     VERIFY2(C && xr_strlen(C) <= 5, make_string("\"%s\" is not a valid bool value, section[%s], line[%s]", C, S, L));
-    char B[8];
-    xr_strcpy(B, 7, C);
-    B[7] = 0;
+    char B[8]{};
+    // A longer text is no word for the truth.
+    if (!C || xr_strlen(C) >= sizeof B)
+        return false;
+    xr_strcpy(B, C);
     xr_strlwr(B);
     return isBool(B);
 }
@@ -1147,34 +1112,37 @@ void CInifile::w_string(pcstr S, pcstr L, pcstr V, pcstr comment)
     R_ASSERT(!m_flags.test(eReadOnly));
 
     // section
-    string256 sect;
-    _parse(sect, S);
-    xr_strlwr(sect);
+    const auto parsed = [](pcstr text)
+    {
+        xr_string result(text ? xr_strlen(text) : 0, '\0');
+        _parse(result.data(), text);
+        return xr_string(result.c_str());
+    };
+    xr_string sect = parsed(S);
+    xr_strlwr(sect.data());
 
-    if (!section_exist(sect))
+    if (!section_exist(sect.c_str()))
     {
         Sect* NEW = xr_new<Sect>();
-        NEW->Name = sect;
+        NEW->Name = sect.c_str();
         insert_section(NEW);
     }
 
     // parse line/value
-    string4096 line;
-    _parse(line, L);
-    string4096 value;
-    _parse(value, V);
+    const xr_string line = parsed(L);
+    const xr_string value = parsed(V);
 
     // duplicate & insert
     Item I;
-    Sect& data = r_section(sect);
-    I.first = line[0] ? line : nullptr;
-    I.second = value[0] ? value : nullptr;
+    Sect& data = r_section(sect.c_str());
+    I.first = line.empty() ? nullptr : line.c_str();
+    I.second = value.empty() ? nullptr : value.c_str();
 
     const u32 existing = data.find_line(I.first.c_str());
     if (existing != Sect::NO_LINE)
     {
         bool b = m_flags.test(eOverrideNames);
-        R_ASSERT2(b, make_string("name[%s] already exist in section[%s]", line, sect).c_str());
+        R_ASSERT2(b, make_string("name[%s] already exist in section[%s]", line.c_str(), sect.c_str()).c_str());
         data.Data[existing] = I;
         data.rebuild_index();
     }

@@ -294,7 +294,7 @@ void IReader::tell_overrun(pcstr action, size_t cnt)
         return;
     m_overrun_told = true;
     Msg("! IReader: %s of %zu at %zu leaves the stream of %zu bytes", action, cnt, Pos, Size);
-    xrDebug::LogStackTrace("IReader overflow");
+    xrDebug::LogStackTraceOnce("IReader overflow");
 }
 
 void IReader::r_past_end(void* p, size_t cnt)

@@ -14,6 +14,7 @@
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <stacktrace>
 
 #   include <dbghelp.h>
 #   include <direct.h>
@@ -116,6 +117,20 @@ bool xrDebug::ErrorAfterDialog = false;
 bool xrDebug::ShowErrorMessage = true;
 
 Lock xrDebug::failLock;
+
+void xrDebug::LogStackTraceOnce(const char* header)
+{
+    constexpr size_t most = 16;
+    static Lock lock;
+    static xr_set<size_t> told;
+    const size_t place = std::hash<std::stacktrace>()(std::stacktrace::current());
+    {
+        ScopeLock guard(&lock);
+        if (told.size() >= most || !told.insert(place).second)
+            return;
+    }
+    LogStackTrace(header);
+}
 
 void xrDebug::LogStackTrace(const char* header)
 {

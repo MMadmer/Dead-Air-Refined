@@ -237,6 +237,15 @@ public:
         Pos += cnt;
         return view;
     }
+    // How many of the `count` records a file speaks of, each of `record` bytes at least, begin inside the stream.
+    [[nodiscard]] size_t fits(size_t count, size_t record)
+    {
+        const size_t there = (Size - Pos + record - 1) / record;
+        if (count <= there) [[likely]]
+            return count;
+        tell_overrun("a count", count);
+        return there;
+    }
     // The bytes ahead, the stream left where it is; zeroes past the end.
     void peek(void* p, size_t cnt) const
     {

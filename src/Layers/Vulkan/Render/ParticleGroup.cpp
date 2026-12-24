@@ -52,7 +52,7 @@ BOOL CPGDef::Load(IReader& F)
     bool dont_calc_timelimit = m_fTimeLimit > 0.0f;
     if (F.find_chunk(PGD_CHUNK_EFFECTS))
     {
-        m_Effects.resize(F.r_u32());
+        m_Effects.resize(F.fits(F.r_u32(), 4 * sizeof(char) + 3 * sizeof(u32)));
         for (auto& e : m_Effects)
         {
             e = xr_new<SEffect>();

@@ -113,6 +113,9 @@ public:
     static AssertionResult ShowMessage(pcstr title, pcstr message, bool simpleMode = true);
 
     static void LogStackTrace(const char* header);
+    // For what a broken file causes: a mod may bring a thousand of them, and the names of one stack take a tenth of a second.
+    // Every stack is told once, and no more than the first 16 of a run.
+    static void LogStackTraceOnce(const char* header);
     // Another thread's stack from its context (taken while it was suspended): the hang watchdog's.
     static void LogStackTrace(const char* header, PCONTEXT threadContext);
 

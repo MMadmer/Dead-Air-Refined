@@ -33,7 +33,10 @@ CPatrolPath& CPatrolPath::load_raw(
         u16 vertex0 = stream.r_u16();
         u16 vertex1 = stream.r_u16();
         float probability = stream.r_float();
-        add_edge(vertex0, vertex1, probability);
+        if (vertex0 < vertex_count && vertex1 < vertex_count)
+            add_edge(vertex0, vertex1, probability);
+        else
+            Msg("! A way joins the points %u and %u of %u", vertex0, vertex1, vertex_count);
     }
 
     return (*this);
