@@ -30,6 +30,7 @@ class CActor;
 class CPhysicsShellHolder;
 class CParticlesPlayer;
 class CCustomZone;
+class TriggerVolume;
 class IInputReceiver;
 class CArtefact;
 class CCustomMonster;
@@ -192,6 +193,7 @@ public:
     }
     [[nodiscard]] ObjectParts* parts() const { return m_parts.get(); }
     virtual CCustomZone* cast_custom_zone() override { return nullptr; }
+    virtual TriggerVolume* cast_trigger_volume() { return nullptr; }
     virtual CPhysicsShellHolder* cast_physics_shell_holder() override { return nullptr; }
     virtual IInputReceiver* cast_input_receiver() override { return nullptr; }
     virtual CParticlesPlayer* cast_particles_player() override { return nullptr; }

@@ -22,6 +22,7 @@
 #include "Inventory.h"
 #include "da_artefact_container.h"
 #include "CustomZone.h"
+#include "triggers/LevelTriggers.h"
 #include "patrol_path_manager.h"
 #include "object_handler_planner.h"
 #include "object_handler_space.h"
@@ -1624,18 +1625,22 @@ u8 CScriptGameObject::GetMaxUses()
 
 void CScriptGameObject::IterateFeelTouch(luabind::functor<void> functor)
 {
-    if (Feel::Touch* touch = smart_cast<Feel::Touch*>(&object()))
-    {
-        for (const auto& game_object : touch->feel_touch)
-        {
-            functor(game_object->ID());
-        }
-    }
+    const Feel::Touched* touched = nullptr;
+    if (const TriggerVolume* volume = object().cast_trigger_volume())
+        touched = &volume->visitors();
+    else if (const Feel::Touch* touch = smart_cast<Feel::Touch*>(&object()))
+        touched = &touch->feel_touch;
+    if (!touched)
+        return;
+    for (const IGameObject* game_object : *touched)
+        functor(game_object->ID());
 }
 
 void CScriptGameObject::SetSpatialType(u32 sptype)
 {
     object().spatial.type = sptype;
+    if (object().spatial_registered())
+        LevelTriggers::moved(object(), object().spatial.sphere);
 }
 
 u32 CScriptGameObject::GetSpatialType()

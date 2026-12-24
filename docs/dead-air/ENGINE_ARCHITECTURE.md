@@ -128,7 +128,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 |---|---|
 | Input | the clock; devices are pumped to the last event; the player's command of the frame is made. A frame waits for the card ahead of all this, not in the middle, wherever that costs no frames (VULKAN_RENDERER.md, section 9) |
 | Time | the console, the streams' finished work, the weather snapshot |
-| Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents |
+| Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents; then the zones hear who came and who left |
 | PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
 | PostPhysics | interpolated poses are published, the player's place first of all; where the movers are is read off their bodies; debris takes its steps |
@@ -604,6 +604,26 @@ and never changed, so any thread asks it without a lock and an object that moves
 far its surface is from a point and which part is the nearest, whether a sphere touches it, where a ray meets it and
 what holds the whole; the object's collision form (`CCF_Shape`) takes places of the world into its space. Nobody builds
 planes, corners or distances of a shape of his own.
+
+**Who is inside** of an anomaly, a script zone or a passage to another level is known to one place
+(`src/xrGame/triggers`). Such an object is a `TriggerVolume` (`CGameObject::cast_trigger_volume`): it says whom it takes
+and is told who came and who left; it searches for nobody. Every move the spatial index hears of goes to the
+`TriggerWorld` as well, which tries the thing against the boxes of all the volumes and then against the volumes
+themselves; a volume at rest costs its turn a look at the few it knows, and only one that is new or has moved asks the
+index for what is around it.
+
+- **When.** Once a frame, after the turns of the scheduler (`LevelTriggers::update`), so a thing is met in the frame it
+  comes in and not with the next turn of the zone. The zone's own turn decides what it does to those inside, and asks
+  again whether it still takes them: who has died or cannot be met any more is out of it then.
+- **Order.** By the ids of the volumes; each hears first of all who came, then of all who left, by the ids of the things.
+  What it answers with - a move, a spawn, another place for itself - is told of in the next frame.
+- **Between two frames.** Who went through a volume within one frame came and left. A step longer than 4 m is no way: the
+  thing was put there, and nothing between hears of it.
+- **Beginning and end.** A volume listens from the first turn of its object on, when its scripts are there, and is told
+  of all it stands among; after a load too, for nobody inside is saved. A thing that is destroyed leaves first, whole
+  still. A zone that is switched off or destroyed stops listening and is told of nobody.
+
+A restrictor listens to nobody: it is asked, by those who look for a way.
 
 **An anomaly** is its section, a clock, a kernel and a show (`src/xrGame/anomaly`). The section is read once for all of
 its kind (`anomaly::Archetype`). The clock (`Cycle.h`) leads it through its phases - idle, awaking, blowout, accumulate,

@@ -82,6 +82,10 @@ target_sources(xrGame PRIVATE
     seats/SeatOccupant.h
     seats/SeatScript.cpp
     seats/SeatScript.h
+    triggers/LevelTriggers.cpp
+    triggers/LevelTriggers.h
+    triggers/TriggerWorld.cpp
+    triggers/TriggerWorld.h
     actor_input_handler.cpp
     actor_input_handler.h
     actor_memory.cpp

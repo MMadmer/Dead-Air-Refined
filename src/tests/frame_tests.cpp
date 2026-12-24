@@ -200,7 +200,7 @@ TEST(frame, the_frame_of_the_game_is_in_order)
     constexpr pcstr expected[]{
         "Input: clock", "Input: input",
         "Time: seasons", "Time: assets", "Time: renderer", "Time: events", "Time: persistent", "Time: console",
-        "Schedule: scheduler", "Schedule: ambience",
+        "Schedule: scheduler", "Schedule: triggers", "Schedule: ambience",
         "Physics: physics",
         "PostPhysics: player's body", "PostPhysics: movers", "PostPhysics: debris",
         "Objects: world",
@@ -211,7 +211,7 @@ TEST(frame, the_frame_of_the_game_is_in_order)
         "Render: picture",
         "Beside: sight", "Beside: creatures", "Beside: bullets", "Beside: level sounds",
         "Beside: network", "Beside: sound",
-        "End: paths", "End: air", "End: scripts' memory", "End: frame bench", "End: late motion ends",
+        "End: paths", "End: air", "End: surfaces", "End: scripts' memory", "End: frame bench", "End: late motion ends",
     };
     const std::span<const Schedule::Entry> entries = schedule.entries();
     CHECK(entries.size() == std::size(expected), "%zu", entries.size());

@@ -174,6 +174,14 @@ public:
         bool m_slanted{};
     };
 
+    // A point of the world in the space of an object that stands there: objects turn and move, and never stretch.
+    static Fvector to_space_of(const Fmatrix& place, const Fvector& point)
+    {
+        Fvector way;
+        way.sub(point, place.c);
+        return { way.dotproduct(place.i), way.dotproduct(place.j), way.dotproduct(place.k) };
+    }
+
     void add(const Part& part)
     {
         m_parts.push_back(part);
