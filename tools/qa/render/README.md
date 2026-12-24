@@ -64,6 +64,7 @@ is off:
   formula the engine uses, the plants' springs at 30, 60 and 144 frames a second, the pass by the number of sources;
   `--out` draws the shapes from above;
 - `stirred_air.py` - what flies in that air: that the haze goes with it and keeps its density, that rain and snow lean
-  and are carried only where a source reaches, and what both cost; `--out` draws the haze round a vortex.
+  and are carried only where a source reaches, and what both cost; and that a roof in the rain's map of the sky keeps
+  the drops and their splashes out from under it; `--out` draws the haze round a vortex.
 
 The times are those of the card's own timestamps; run them while nothing else uses the card.

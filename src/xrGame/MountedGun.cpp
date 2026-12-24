@@ -8,8 +8,9 @@
 
 CMountedGun::~CMountedGun() { HUD_SOUND_ITEM::DestroySound(m_sndShot); }
 
-void CMountedGun::LoadGun(LPCSTR section)
+void CMountedGun::LoadGun(LPCSTR section, CBoneMount& mount)
 {
+    m_gun_mount = &mount;
     CShootingObject::Load(def_of<GunDef>(section));
     HUD_SOUND_ITEM::LoadSound(section, "snd_shoot", m_sndShot, SOUND_TYPE_WEAPON_SHOOTING);
     m_cartridge.Load(pSettings->r_string(section, "ammo_class"), 0);
@@ -35,10 +36,10 @@ void CMountedGun::Shoot(const combat::Line& line)
 {
     FireBullets(line, m_stats.dispersion, m_cartridge,
         {
-            .shooter = m_mount.shooter(),
-            .weapon = m_mount.platform().ID(),
+            .shooter = m_gun_mount->shooter(),
+            .weapon = m_gun_mount->platform().ID(),
             .number = ::Random.randI(0, 30),
-            .carried = m_mount.carried(),
+            .carried = m_gun_mount->carried(),
         });
 
     StartShotParticles();
@@ -47,11 +48,11 @@ void CMountedGun::Shoot(const combat::Line& line)
 
     const Fvector& muzzle = get_CurrentFirePoint();
     StartFlameParticles();
-    StartSmokeParticles(muzzle, m_mount.carried());
+    StartSmokeParticles(muzzle, m_gun_mount->carried());
     if (m_drops_shells)
-        OnShellDrop(muzzle, m_mount.carried());
+        OnShellDrop(muzzle, m_gun_mount->carried());
 
-    const IGameObject* shooter = Level().Objects.net_Find(m_mount.shooter());
+    const IGameObject* shooter = Level().Objects.net_Find(m_gun_mount->shooter());
     HUD_SOUND_ITEM::PlaySound(m_sndShot, muzzle, shooter, shooter && shooter == Level().CurrentEntity());
 }
 
