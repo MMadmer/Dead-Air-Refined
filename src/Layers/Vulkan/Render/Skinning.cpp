@@ -4,6 +4,7 @@
 
 #include "Skinning.h"
 #include "SkeletonCustom.h"
+#include "SkinPalettes.h"
 #include "SkinVertex.h"
 #include "da_temporal.h"
 
@@ -32,19 +33,11 @@ struct Chunk
     u32 last_frame{};
 };
 
-// A skeleton's bones as rows of g_skinning.rows, and where the last flush that needed them put them.
-struct Palette
-{
-    u32 first_row, rows;
-    u32 flush;
-    u64 address;
-};
-
 struct Claim
 {
     u64 source;
     u32 chunk, base, vertices;
-    u32 palette, palette_previous;
+    u32 palette, palette_previous; // of g_skinning.palettes
 };
 
 // What da_skinning.hlsl reads of a part.
@@ -62,13 +55,11 @@ struct Skinning
     gvk::ComputeShader* shader{};
     u32 frame{kNone};
     u32 ticket{};
-    u32 flush{};
     u32 chunk{}; // the one being filled
     u32 chunk_count{};
     bool full{}; // said once
     Chunk chunks[kMaxChunks];
-    xr_vector<Fvector4> rows;
-    xr_vector<Palette> palettes;
+    SkinPalettes palettes;
     xr_vector<Claim> claims;
 };
 Skinning g_skinning;
@@ -108,7 +99,6 @@ void begin_frame()
     g_skinning.pending.store(false, std::memory_order_relaxed);
     g_skinning.claims.clear();
     g_skinning.palettes.clear();
-    g_skinning.rows.clear();
     g_skinning.chunk = 0;
     for (u32 i = 0; i < g_skinning.chunk_count; ++i)
         g_skinning.chunks[i].used = 0;
@@ -174,19 +164,6 @@ u32 pose_ticket(CKinematics& skeleton)
     return g_skinning.ticket;
 }
 
-u32 add_palette(const xr_vector<Fmatrix>& bones)
-{
-    const u32 index = u32(g_skinning.palettes.size());
-    g_skinning.palettes.push_back({u32(g_skinning.rows.size()), u32(bones.size()) * 3, 0, 0});
-    for (const Fmatrix& m : bones)
-    {
-        g_skinning.rows.push_back({m._11, m._21, m._31, m._41});
-        g_skinning.rows.push_back({m._12, m._22, m._32, m._42});
-        g_skinning.rows.push_back({m._13, m._23, m._33, m._43});
-    }
-    return index;
-}
-
 constexpr u64 kNoRoom = kNone; // the low half of a place: the pose of the ticket found no room
 
 bool read_place(u64 value, SkinPlace& place)
@@ -245,11 +222,11 @@ bool skinning_place(CKinematics& skeleton, SkinPart& part, SkinPlace& place)
         if (take_room(part.vertices, claim.chunk, claim.base))
         {
             if (pose.palette == kNone)
-                pose.palette = add_palette(pose.bones);
+                pose.palette = g_skinning.palettes.add(pose.bones);
             if (pose.still)
                 pose.palette_previous = pose.palette;
             else if (pose.palette_previous == kNone)
-                pose.palette_previous = add_palette(pose.previous);
+                pose.palette_previous = g_skinning.palettes.add(pose.previous);
             claim.source = gvk::BufferAddress(part.source) + u64(part.first) * sizeof(SkinVertex);
             claim.vertices = part.vertices;
             claim.palette = pose.palette;
@@ -294,23 +271,17 @@ void skinning_flush()
         return;
 
     // One piece of upload memory: the parts, their palettes, the part of each group.
-    ++g_skinning.flush;
-    const u64 part_bytes = (claims.size() * sizeof(PartRecord) + 15) & ~u64(15);
-    u64 palette_bytes = 0;
+    SkinPalettes& palettes = g_skinning.palettes;
+    palettes.begin_flush();
     u32 groups = 0;
     for (const Claim& claim : claims)
     {
-        for (const u32 index : {claim.palette, claim.palette_previous})
-        {
-            Palette& palette = g_skinning.palettes[index];
-            if (palette.flush == g_skinning.flush)
-                continue;
-            palette.flush = g_skinning.flush;
-            palette.address = palette_bytes;
-            palette_bytes += u64(palette.rows) * sizeof(Fvector4);
-        }
+        palettes.place(claim.palette);
+        palettes.place(claim.palette_previous);
         groups += (claim.vertices + kGroupVertices - 1) / kGroupVertices;
     }
+    const u64 part_bytes = (claims.size() * sizeof(PartRecord) + 15) & ~u64(15);
+    const u64 palette_bytes = palettes.placed_bytes();
     gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
     const gvk::UploadSpan upload =
         gvk::AllocateUpload(context, part_bytes + palette_bytes + u64(groups) * sizeof(u32), 16);
@@ -322,6 +293,8 @@ void skinning_flush()
     u8* bytes = static_cast<u8*>(upload.cpu);
     auto* records = reinterpret_cast<PartRecord*>(bytes);
     auto* group_part = reinterpret_cast<u32*>(bytes + part_bytes + palette_bytes);
+    palettes.write(reinterpret_cast<Fvector4*>(bytes + part_bytes));
+    const auto palette_address = [&](u32 index) { return upload.address + part_bytes + palettes.offset(index); };
 
     CGpuTimerScope gpu(CGpuTimers::Skinning);
     gvk::SaveComputeSection(context, 0, 2);
@@ -335,13 +308,8 @@ void skinning_flush()
         for (; i < claims.size() && claims[i].chunk == chunk; ++i)
         {
             const Claim& claim = claims[i];
-            const auto palette = [&](u32 index) {
-                const Palette& p = g_skinning.palettes[index];
-                std::copy_n(&g_skinning.rows[p.first_row], p.rows, reinterpret_cast<Fvector4*>(bytes + part_bytes + p.address));
-                return upload.address + part_bytes + p.address;
-            };
-            records[i] = {claim.source, palette(claim.palette), palette(claim.palette_previous), claim.base, claim.vertices,
-                group - first_group, 0};
+            records[i] = {claim.source, palette_address(claim.palette), palette_address(claim.palette_previous), claim.base,
+                claim.vertices, group - first_group, 0};
             const u32 count = (claim.vertices + kGroupVertices - 1) / kGroupVertices;
             std::fill_n(group_part + group, count, i);
             group += count;

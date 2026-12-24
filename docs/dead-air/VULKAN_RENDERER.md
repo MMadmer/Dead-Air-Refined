@@ -886,9 +886,10 @@ shadow maps, the forward passes, the motion vectors and the rays (`Render/Skinni
   view gets the same place. The places are cut from chunks of 128 thousand vertices, made when the frame needs them
   and given back after 120 idle frames.
 - **The dispatch.** `skinning_flush()` skins what was claimed since the last one: a palette per pose and frame in upload
-  memory, a dispatch per chunk, groups of 64 vertices. It runs before the ray tracing scene or the first pass of the
-  frame, whichever comes first, and before every command list (`CBackend::execute`) and every immediate draw that could
-  need it, so a part claimed late (an item picture, a late view) is skinned before it is drawn. The timer is `skinning`.
+  memory, written once however many parts read it (`Render/SkinPalettes.h`), a dispatch per chunk, groups of 64
+  vertices. It runs before the ray tracing scene or the first pass of the frame, whichever comes first, and before every
+  command list (`CBackend::execute`) and every immediate draw that could need it, so a part claimed late (an item
+  picture, a late view) is skinned before it is drawn. The timer is `skinning`.
 - **What a draw reads.** Stream 0: the position in the model's space, the packed directions, the texture coordinates (32
   bytes). Stream 1: the position in the previous frame's pose (`POSITION1`) and the bind pose's (`POSITION2`), which
   only the G-buffer shaders take. Vertex shaders see one kind of skeleton vertex, `SKIN_0` (`v_model_skinned_0`,
