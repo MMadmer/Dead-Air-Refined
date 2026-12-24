@@ -338,6 +338,36 @@ TEST(save_parts, a_record_its_class_cannot_read)
     }
 }
 
+// The number of an object is what its place in the world and its children go by.
+TEST(save_parts, objects_of_one_number)
+{
+    start();
+    const std::string rounds = record_of(object<CSE_ALifeItemAmmo>("rounds", 7));
+    const std::string last = record_of(object<CSE_ALifeInventoryBox>("box", 8));
+    const std::string other = record_of(object<CSE_ALifeItemAmmo>("mag", 9));
+    // Behind the name: two bytes, the place and the angles, the time of a respawn.
+    const size_t number = other.find("object_9") + sizeof("object_9") + 2 * sizeof(u8) + 2 * sizeof(Fvector) + sizeof(u16);
+    const auto with_number = [&](const u16 id) {
+        std::string record = other;
+        std::memcpy(record.data() + number, &id, sizeof(id));
+        return record;
+    };
+    const CSE_ALifeItemAmmo* const moved = rounds_of(with_number(10));
+    CHECK(moved && moved->ID == 10);
+
+    CMemoryWriter world;
+    world.open_chunk(OBJECT_CHUNK_DATA);
+    world.w_u32(4);
+    for (const std::string& record : {rounds, with_number(7), with_number(u16(-1)), last})
+        world.w(record.data(), record.size());
+    world.close_chunk();
+    CALifeObjectRegistry& read = *xr_new<CALifeObjectRegistry>("alife");
+    IReader file(world.pointer(), world.size());
+    CHECK(read.load(file) == 2, "the second of a number and the one without are left out");
+    CHECK(read.objects().size() == 2 && read.object(8, true));
+    CHECK(read.object(7, true) && !xr_strcmp(read.object(7, true)->s_name, "rounds"), "the first keeps its number");
+}
+
 TEST(save_parts, the_points_of_a_spawn_file)
 {
     start();

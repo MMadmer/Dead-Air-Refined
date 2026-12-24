@@ -51,10 +51,8 @@ bool is_there(const std::string& path) { return Platform::file_info(path.c_str()
 Set make_set(const std::string& said, const u64 id, const bool scripts)
 {
     Set set{id};
-    std::string world = said;
-    for (u32 i = 0; i < 50; ++i)
-        world += " of the world, " + std::to_string(i);
-    set.files[World] = tests::pack_world(bytes(world));
+    tests::Random random{u32(id)};
+    set.files[World] = tests::pack_world(tests::make_world(random, 20 + u32(said.size()), 10).bytes);
     if (scripts)
         set.files[Scripts] = bytes(said + " of the scripts");
 
@@ -459,6 +457,10 @@ TEST(save_files, a_load_gets_the_files_of_one_save)
     put(names[World], broken);
     const auto damaged = SavedGroups::get("a load");
     CHECK(damaged && damaged->read == Read::Done && !damaged->world);
+
+    // A stream says nothing of what it holds: bytes that are no world are told from one before anything is loaded of them.
+    put(names[World], tests::pack_world(bytes("a stream that is whole, of something else than a world")));
+    CHECK(!SavedGroups::get("a load")->world);
 
     // The file of the older games counts when there is no other.
     put(folder + "a load.sav", *first.files[World]);

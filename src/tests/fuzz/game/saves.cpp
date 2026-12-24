@@ -11,6 +11,8 @@
 #include "save_extension_container.h"
 #include "saved_world.h"
 
+#include "../../made_world.h"
+
 #include <algorithm>
 #include <array>
 #include <string>
@@ -93,9 +95,30 @@ FUZZ(save)
 }
 SEEDS(save)
 {
+    tests::Random random{3};
+    seeds.add(fuzz::Bytes(SavedWorld::pack(tests::make_world(random, 4, 2).bytes)));
     std::string world = "The world of a save: ";
     for (u32 i = 0; i < 40; ++i)
         world += "one object and another, " + std::to_string(i * i) + "; ";
     const SavedWorld::File file = SavedWorld::pack({reinterpret_cast<const u8*>(world.data()), world.size()});
     seeds.add(fuzz::Bytes(file));
+}
+
+// A world that passes is read as far as a load reads it before the first object is made: the count of its objects is true.
+FUZZ(saved_world)
+{
+    if (!SavedWorld::spawn_of(bytes))
+        return;
+    IReader world(const_cast<u8*>(bytes.data()), bytes.size());
+    if (!world.find_chunk(OBJECT_CHUNK_DATA))
+        std::abort();
+    for (u64 packets = u64{2} * world.r_u32(); packets; --packets)
+        if (!world.r_view(world.r_u16()))
+            std::abort();
+}
+SEEDS(saved_world)
+{
+    tests::Random random{5};
+    const xr_vector<u8> world = tests::make_world(random, 4, 2).bytes;
+    seeds.add(fuzz::Bytes(world));
 }

@@ -325,22 +325,32 @@ bool capture_script_file(pcstr saveIdText, AsyncSaveJob& job)
     job.customDataExpected = job.customDraftWritten;
     return true;
 }
-// What a save cannot be loaded without: a companion that is there and cannot be read, or whose bytes are damaged, would be
-// lost with the next save.
+
+// Says why when not.
 bool can_be_loaded(const SavedGroups::Group& group)
 {
+    using SavedGroups::Obstacle;
     const SaveFiles::Names names(group.path);
-    if (group.read != SaveFiles::Read::Done)
-        Msg("! Cannot read saved game '%s'", group.path.c_str());
-    else if (!group.world)
+    switch (SavedGroups::obstacle(group))
+    {
+    case Obstacle::None: break;
+    case Obstacle::Unreadable: Msg("! Cannot read saved game '%s'", group.path.c_str()); return false;
+    case Obstacle::World:
         Msg("! Saved game version mismatch or saved game is corrupted [%s]", group.path.c_str());
-    else if (group.scripts.read == SaveFiles::Read::Refused || group.last_scripts.read == SaveFiles::Read::Refused)
+        return false;
+    case Obstacle::Scripts:
         Msg("! Cannot read custom save companion '%s'", names[SaveFiles::Scripts].c_str());
-    else if (group.extension.read == SaveFiles::Read::Refused ||
-        group.belongs == SaveExtensionContainer::LoadResult::Invalid)
+        return false;
+    case Obstacle::Extension:
         Msg("! Cannot load save extensions '%s'", names[SaveFiles::Extension].c_str());
-    else
+        return false;
+    }
+
+    string_path spawn;
+    if (FS.exist(spawn, "$game_spawn$", group.spawn.c_str(), ".spawn"))
         return true;
+    Msg("! Saved game '%s' is of the spawn file '%s', which this game does not have", group.path.c_str(),
+        group.spawn.c_str());
     return false;
 }
 } // namespace

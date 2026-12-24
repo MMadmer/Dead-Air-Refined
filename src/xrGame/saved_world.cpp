@@ -5,6 +5,7 @@
 
 #include "alife_space.h"
 #include "xrCore/Compression/rt_compressor_prefix.h"
+#include "xrCore/net_utils.h"
 
 #include <algorithm>
 #include <cstring>
@@ -46,12 +47,14 @@ public:
 
     [[nodiscard]] size_t needed() const { return m_needed; }
 
-    // The chunk of this number among those that lie from `at` to `end`: where its bytes begin and end.
+    // The chunk of this number among those that lie from `at` to `end`: where its bytes begin and end. The chunks of a world
+    // are not packed one by one, and what says so of itself is damaged.
     struct Place
     {
         size_t begin{};
         size_t end{};
         explicit operator bool() const { return end; }
+        [[nodiscard]] size_t size() const { return end - begin; }
     };
     Place chunk(const u32 number, size_t at, const size_t end)
     {
@@ -61,8 +64,9 @@ public:
             const Place place{at + kHead, at + kHead + number_at<u32>(m_world, at + sizeof(u32))};
             if (place.end > end)
                 break;
-            if (number_at<u32>(m_world, at) == number)
-                return place;
+            const u32 type = number_at<u32>(m_world, at);
+            if ((type & ~CFS_CompressMark) == number)
+                return type == number ? place : Place{};
             at = place.end;
         }
         return {};
@@ -73,6 +77,13 @@ public:
             return true;
         m_needed = end;
         return false;
+    }
+
+    // The name at the start of the spawn file's chunk, whose place this is.
+    [[nodiscard]] std::string name(const Place& spawn) const
+    {
+        const auto* const text = reinterpret_cast<const char*>(m_world.data() + spawn.begin);
+        return {text, strnlen(text, spawn.end - spawn.begin)};
     }
 
 private:
@@ -87,7 +98,7 @@ std::optional<Start> find_start(const std::span<const u8> world, const size_t si
     const auto found = [&]() -> std::optional<Start> {
         Start start;
         const Walk::Place time = walk.chunk(GAME_TIME_CHUNK_DATA, 0, size);
-        if (!time || time.end - time.begin < sizeof(start.time) || !walk.has(time.end))
+        if (time.size() < sizeof(start.time) || !walk.has(time.end))
             return std::nullopt;
         start.time = number_at<u64>(world, time.begin);
 
@@ -95,8 +106,7 @@ std::optional<Start> find_start(const std::span<const u8> world, const size_t si
         const Walk::Place spawn = spawns ? walk.chunk(0, spawns.begin, spawns.end) : Walk::Place{};
         if (!spawn || !walk.has(spawn.end))
             return std::nullopt;
-        const auto* const name = reinterpret_cast<const char*>(world.data() + spawn.begin);
-        start.spawn.assign(name, strnlen(name, spawn.end - spawn.begin));
+        start.spawn = walk.name(spawn);
 
         // The count, then the actor: a size and the bytes of his spawn, and the same of his update.
         const Walk::Place objects = walk.chunk(OBJECT_CHUNK_DATA, 0, size);
@@ -176,6 +186,35 @@ bool whole(const std::span<const u8> file)
     if (!open(file, world))
         return false;
     return world.protectedEnd || unpack(world, std::make_unique_for_overwrite<u8[]>(world.size).get());
+}
+
+std::optional<std::string> spawn_of(const std::span<const u8> world)
+{
+    Walk walk(world);
+    const Walk::Place version = walk.chunk(ALIFE_CHUNK_DATA, 0, world.size());
+    const Walk::Place spawns = walk.chunk(SPAWN_CHUNK_DATA, 0, world.size());
+    const Walk::Place spawn = spawns ? walk.chunk(0, spawns.begin, spawns.end) : Walk::Place{};
+    const Walk::Place objects = walk.chunk(OBJECT_CHUNK_DATA, 0, world.size());
+    const Walk::Place time = walk.chunk(GAME_TIME_CHUNK_DATA, 0, world.size());
+    const Walk::Place registries = walk.chunk(REGISTRY_CHUNK_DATA, 0, world.size());
+    if (version.size() < sizeof(u32) || number_at<u32>(world, version.begin) < ALIFE_VERSION || !spawn.size() ||
+        !time.size() || !registries.size() || objects.size() < sizeof(u32))
+        return std::nullopt;
+
+    // The count of the objects, the actor among them; for each a size and the bytes of its spawn, and the same of its
+    // update.
+    std::span<const u8> left = world.subspan(objects.begin, objects.size());
+    u64 packets = u64{2} * number_at<u32>(left, 0);
+    if (!packets)
+        return std::nullopt;
+    for (left = left.subspan(sizeof(u32)); packets; --packets)
+    {
+        const size_t size = left.size() < sizeof(u16) ? NET_PacketSizeLimit : number_at<u16>(left, 0);
+        if (size >= NET_PacketSizeLimit || left.size() < sizeof(u16) + size)
+            return std::nullopt;
+        left = left.subspan(sizeof(u16) + size);
+    }
+    return left.empty() ? std::optional(walk.name(spawn)) : std::nullopt;
 }
 
 size_t unpack_start(const std::span<const u8> file, std::span<u8> out)

@@ -67,6 +67,13 @@ void read_files(Group& group)
         group.world.reset();
         return;
     }
+    std::optional<std::string> spawn = SavedWorld::spawn_of({group.world.get(), world.size});
+    if (!spawn)
+    {
+        group.world.reset();
+        return;
+    }
+    group.spawn = std::move(*spawn);
     group.world_size = world.size;
     group.save_id = world.saveId;
     group.protected_end = world.protectedEnd;
@@ -113,6 +120,20 @@ bool stands(const Group& group)
             group.extension.read != Read::Refused);
 }
 } // namespace
+
+Obstacle obstacle(const Group& group)
+{
+    using SaveFiles::Read;
+    if (group.read != Read::Done)
+        return Obstacle::Unreadable;
+    if (!group.world)
+        return Obstacle::World;
+    if (group.scripts.read == Read::Refused || group.last_scripts.read == Read::Refused)
+        return Obstacle::Scripts;
+    if (group.extension.read == Read::Refused || group.belongs == SaveExtensionContainer::LoadResult::Invalid)
+        return Obstacle::Extension;
+    return Obstacle::None;
+}
 
 std::string path_of(const pcstr save_name, const pcstr extension)
 {

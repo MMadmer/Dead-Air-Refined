@@ -44,6 +44,9 @@ struct File
 [[nodiscard]] bool unpack(const Packed& world, u8* out);
 // True when the file holds a world to its last byte.
 [[nodiscard]] bool whole(std::span<const u8> file);
+// The spawn file that an unpacked world is of. None: the world lacks a part no load goes without, or its objects do not end
+// where that part does. The stream sums to nothing, so that damage may unpack as well as a world does.
+[[nodiscard]] std::optional<std::string> spawn_of(std::span<const u8> world);
 
 // What a list of saves says of one: all of it lies at the start of the world, before the hundreds of other objects.
 struct Start

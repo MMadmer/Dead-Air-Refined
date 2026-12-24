@@ -23,4 +23,11 @@ pwsh -NoProfile -File .\tools\qa\Run-SerializerCompatibilityQa.ps1 `
 
 What a program that is cut off, a disk that refuses, or a released game leaves of a
 save, and how it is ended or taken back, is the suite `save_files` of `GrizzlyTests`:
-it runs the engine's own commit and stops it after every step.
+it runs the engine's own commit and stops it after every step. What a load says of
+damaged and mixed files is the suite `saves`, and what each stage costs is
+`saves_bench` and `saves_memory_bench`. All of it is one command; the saves of the
+game are only read:
+
+```powershell
+GrizzlyTests --game <a game's folder> "save*"
+```

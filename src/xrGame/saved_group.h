@@ -28,6 +28,7 @@ struct Group
     SaveFiles::Read read{SaveFiles::Read::Missing}; // that file
     std::unique_ptr<u8[]> world; // none when the file does not hold one
     size_t world_size{};
+    std::string spawn; // the spawn file it is of
     u64 save_id{}; // 0 when the file does not say it
     bool protected_end{};
 
@@ -36,6 +37,18 @@ struct Group
     SaveExtensionContainer::LoadResult belongs{SaveExtensionContainer::LoadResult::Missing};
     SaveExtensionContainer::Container container;
 };
+
+// What a save cannot be loaded for. A companion that is there and cannot be read, or whose bytes are damaged, would be lost
+// with the next save; one of another save is only left out.
+enum class Obstacle
+{
+    None,
+    Unreadable,
+    World,
+    Scripts,
+    Extension,
+};
+[[nodiscard]] Obstacle obstacle(const Group& group);
 
 // A file of the folder of the saves.
 [[nodiscard]] std::string path_of(pcstr save_name, pcstr extension);

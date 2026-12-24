@@ -369,9 +369,13 @@ bool CSE_Abstract::read_spawn_head(NET_Packet& tNetPacket, u16& state_size)
     }
 
     tNetPacket.r_u16(state_size);
-    bool b1 = (m_tClassID == CLSID_SPECTATOR);
-    bool b2 = state_size > sizeof(state_size);
-    R_ASSERT3((b1 || b2), "cannot read object, which is not successfully saved :(", name_replace());
+    if (m_tClassID != CLSID_SPECTATOR && state_size <= sizeof(state_size))
+    {
+        // The record is one its class cannot read (NET_Packet::r_good).
+        Msg("! The record of object [%s] holds no state", name_replace());
+        tNetPacket.r_advance(tNetPacket.r_elapsed() + 1);
+        return false;
+    }
     return true;
 }
 

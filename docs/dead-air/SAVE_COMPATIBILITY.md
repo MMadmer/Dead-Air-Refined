@@ -262,7 +262,8 @@ class cannot read either is left out of the world with its line. What a reader a
 the end of a record comes as zeros, the record stands at its end from there on (a reader
 that looks for an optional tail finds none) and says that it was not whole
 (`NET_Packet::r_good`). A record that is damaged - no spawn packet at all, or an update that is
-none - goes the same two ways. Every rule holds for a section whose class a mod's own config changed too; the
+none - goes the same two ways. An object whose number is none or is another's of the same file,
+and one of a class the world keeps no objects of, is left out with its line. Every rule holds for a section whose class a mod's own config changed too; the
 line then names no module. From then on the object is the module's (above): the next save
 writes it into the module's chunk of `.scov` and a placeholder into `.scop`, and it comes
 back from there with the module's class. QA: `tools/qa/water/class_change_save.lua`.
@@ -471,6 +472,19 @@ current world and prevents damaged or temporarily unavailable extension data
 from being silently cleared on the next save. A structurally valid sidecar
 whose original-file signatures no longer match is stale rather than damaged;
 it is ignored so an original 0.98b load-and-save round trip remains compatible.
+
+An ordinary `.scop` has no sum of its own, so that damaged bytes may unpack and be
+no world. Before anything is unloaded the world is gone over
+(`SavedWorld::spawn_of`): the chunks of the version, the time, the spawns, the
+objects and the registries are there and not empty, the packets of the objects are
+as many as their count says and end where their chunk does, and the spawn file the
+save names is in the game. Otherwise the load is refused with a line in the log and
+the game goes on. A changed value inside a record that still reads is told by the
+signature alone: the extension belongs to another `.scop` then and is not used.
+
+The suite `saves` of `GrizzlyTests` cuts and changes every file of a save, mixes the files
+of several, and does the same to copies of a game's own with `--game`: a load refuses,
+knows that the files do not belong together, or takes the parts that are as they were.
 
 ## Loading
 
