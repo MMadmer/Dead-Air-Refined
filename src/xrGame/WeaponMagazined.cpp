@@ -535,7 +535,7 @@ void CWeaponMagazined::UpdateCL()
         case eHiding:
         case eReload:
         case eIdle:
-            m_fire_clock.advance(dt, false);
+            m_core.advance(dt, false);
             break;
         case eFire: { state_Fire(dt);
         }
@@ -597,40 +597,22 @@ float CWeaponMagazined::IntervalAfterShot()
 
 void CWeaponMagazined::state_Fire(float dt)
 {
-    const auto queue_open = [this] { return m_iQueueSize < 0 || m_iShotNum < m_iQueueSize; };
-    const auto trigger_down = [this] { return IsWorking() || m_bFireSingleShot; };
-    m_fire_clock.advance(dt, trigger_down() && queue_open());
+    const auto fires = [this] {
+        return (IsWorking() || m_bFireSingleShot) && (m_iQueueSize < 0 || m_iShotNum < m_iQueueSize);
+    };
+    m_core.advance(dt, fires());
 
     if (iAmmoElapsed > 0)
     {
         VERIFY(fOneShotTime > 0.f);
 
-        CEntity* shooter = smart_cast<CEntity*>(H_Parent());
-        CInventoryOwner* io = smart_cast<CInventoryOwner*>(H_Parent());
-        if (!shooter || !io)
+        if (!H_Parent())
         {
             StopShooting();
             return;
         }
-        if (nullptr == io->inventory().ActiveItem())
-        {
-            Log("current_state", GetState());
-            Log("next_state", GetNextState());
-            Log("item_sect", cNameSect().c_str());
-            Log("H_Parent", H_Parent()->cNameSect().c_str());
-            StopShooting();
-            return; //Alundaio: This is not supposed to happen but it does. GSC was aware but why no return here? Known to cause crash on game load if NPC immediately enters combat.
-        }
-
-        Fvector pos = get_LastFP(), dir = get_LastFD();
-        shooter->g_fireParams(this, pos, dir);
-        AimAlong(pos, dir);
-
-        if (!shooter->g_stateFire())
-            StopShooting();
-        // [ai:core] hook: an AI stalker's round leaves only at a target in its sight or as suppression; the single
-        // shot a fire state always owes is cancelled too.
-        if (!da_ai_may_fire(*shooter))
+        // The single shot a fire state always owes is cancelled too.
+        if (combat::IWeaponMount* mount = hands(); mount && !mount->may_fire())
         {
             m_bFireSingleShot = false;
             StopShooting();
@@ -638,20 +620,17 @@ void CWeaponMagazined::state_Fire(float dt)
 
         VERIFY(!m_magazine.empty());
 
-        while (!m_magazine.empty() && m_fire_clock.due() && trigger_down() && queue_open())
-        {
-            LineOfShot(pos, dir);
+        bool jammed = false;
+        m_core.fire(LineOfFire(), [&](const combat::Line& line) {
+            if (m_magazine.empty() || !fires())
+                return 0.f;
             if (m_iShotNum == 0)
-            {
-                m_vStartPos = pos;
-                m_vStartDir = dir;
-            }
+                m_first_line = line;
 
             if (CheckForMisfire())
             {
-                StopShooting();
-                OnEmptyClick();
-                return;
+                jammed = true;
+                return 0.f;
             }
 
             m_bFireSingleShot = false;
@@ -661,13 +640,14 @@ void CWeaponMagazined::state_Fire(float dt)
             TryAddConditionFailure();
 
             OnShot();
-
-            if (m_iShotNum > m_iBaseDispersionedBulletsCount)
-                FireTrace(pos, dir);
-            else
-                FireTrace(m_vStartPos, m_vStartDir);
-
-            m_fire_clock.shot(interval);
+            FireTrace(m_iShotNum > m_iBaseDispersionedBulletsCount ? line : m_first_line);
+            return interval;
+        });
+        if (jammed)
+        {
+            StopShooting();
+            OnEmptyClick();
+            return;
         }
 
         if (m_iShotNum == m_iQueueSize)
@@ -676,7 +656,7 @@ void CWeaponMagazined::state_Fire(float dt)
         UpdateSounds();
     }
 
-    if (m_fire_clock.due())
+    if (m_core.due())
     {
         if (iAmmoElapsed == 0)
             OnMagazineEmpty();

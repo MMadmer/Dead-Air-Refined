@@ -20,7 +20,7 @@
 // it fires and collapses the fault divisors in TryAddConditionFailure to one, which is a
 // guaranteed jam every shot - the original divided by it outright. Zero is the floor.
 float CWeapon::GetWeaponDeterioration() { return _max(0.f, conditionDecreasePerShot); };
-void CWeapon::FireTrace(const Fvector& P, const Fvector& D)
+void CWeapon::FireTrace(const combat::Line& line)
 {
     VERIFY(m_magazine.size());
 
@@ -48,8 +48,13 @@ void CWeapon::FireTrace(const Fvector& P, const Fvector& D)
     const float fire_disp = GetFireDispersion(true);
 
     //выстерлить пулю (с учетом возможной стрельбы дробью)
-    FireBullets(P, D, fire_disp, l_cartridge, H_Parent()->ID(), ID(), iAmmoElapsed,
-        u32(std::max(l_cartridge.param_s.buckShot, 0)));
+    FireBullets(line, fire_disp, l_cartridge,
+        {
+            .shooter = H_Parent()->ID(),
+            .weapon = ID(),
+            .number = iAmmoElapsed,
+            .pellets = u32(std::max(l_cartridge.param_s.buckShot, 0)),
+        });
 
     StartShotParticles();
 
@@ -72,7 +77,7 @@ void CWeapon::StopShooting()
     if (m_pFlameParticles && m_pFlameParticles->IsLooped())
         StopFlameParticles();
 
-    bWorking = false;
+    m_core.release();
 }
 
 void CWeapon::FireEnd()

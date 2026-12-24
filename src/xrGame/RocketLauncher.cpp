@@ -5,10 +5,12 @@
 
 #include "StdAfx.h"
 #include "RocketLauncher.h"
-#include "CustomRocket.h"
+#include "ExplosiveRocket.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "Level.h"
 #include "xrAICore/Navigation/ai_object_location.h"
+#include "xrPhysics/IPHWorld.h"
+#include "xrPhysics/MathUtils.h"
 #include "xrEngine/IGame_Persistent.h"
 
 CRocketLauncher::CRocketLauncher()
@@ -84,12 +86,39 @@ void CRocketLauncher::DetachRocket(u16 rocket_id, bool bLaunch)
     }
 }
 
-void CRocketLauncher::LaunchRocket(const Fmatrix& xform, const Fvector& vel, const Fvector& angular_vel)
+void CRocketLauncher::LaunchRocket(const CGameObject& launcher, const combat::Line& line, const u16 initiator)
 {
-    VERIFY2(_valid(xform), "CRocketLauncher::LaunchRocket. Invalid xform argument!");
-    getCurrentRocket()->SetLaunchParams(xform, vel, angular_vel);
+    CCustomRocket* rocket = getCurrentRocket();
+    VERIFY(rocket);
 
-    m_launched_rockets.push_back(getCurrentRocket());
+    Fmatrix start{Fidentity};
+    start.k.normalize(line.direction);
+    Fvector::generate_orthonormal_basis(start.k, start.j, start.i);
+    start.c = line.position;
+    VERIFY2(_valid(start), "CRocketLauncher::LaunchRocket. Invalid line of fire!");
+    rocket->SetLaunchParams(start, Fvector().mul(start.k, m_fLaunchSpeed), zero_vel);
+    m_launched_rockets.push_back(rocket);
+
+    if (CExplosiveRocket* explosive = smart_cast<CExplosiveRocket*>(rocket))
+        explosive->SetInitiator(initiator);
+
+    NET_Packet P;
+    CGameObject::u_EventGen(P, GE_LAUNCH_ROCKET, launcher.ID());
+    P.w_u16(rocket->ID());
+    CGameObject::u_EventSend(P);
+}
+
+Fvector CRocketLauncher::LobbedDirection(const combat::Line& line) const
+{
+    constexpr float reach = 300.f;
+    collide::rq_result target;
+    if (!Level().ObjectSpace.RayPick(line.position, line.direction, reach, collide::rqtStatic, target, nullptr))
+        return line.direction;
+
+    Fvector ways[2];
+    const Fvector way = Fvector().mul(line.direction, target.range);
+    const float gravity = physics_world()->Gravity();
+    return TransferenceAndThrowVelToThrowDir(way, m_fLaunchSpeed, gravity, ways) ? ways[0] : line.direction;
 }
 
 CCustomRocket* CRocketLauncher::getCurrentRocket()

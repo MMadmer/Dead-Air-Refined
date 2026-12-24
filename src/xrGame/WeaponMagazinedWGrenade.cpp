@@ -11,12 +11,7 @@
 #include "Level.h"
 #include "Common/object_broker.h"
 #include "game_base_space.h"
-#include "xrPhysics/MathUtils.h"
 #include "player_hud.h"
-
-#ifdef DEBUG
-#include "PHDebug.h"
-#endif
 
 CWeaponMagazinedWGrenade::CWeaponMagazinedWGrenade(ESoundTypes eSoundType) : CWeaponMagazined(eSoundType)
 {
@@ -267,86 +262,22 @@ void CWeaponMagazinedWGrenade::LaunchGrenade()
     if (!getRocketCount())
         return;
     R_ASSERT(m_bGrenadeMode);
-    {
-        Fvector p1, d;
-        p1.set(get_LastFP2());
-        d.set(get_LastFD());
-        CEntity* E = smart_cast<CEntity*>(H_Parent());
 
-        if (E)
-        {
-            CInventoryOwner* io = smart_cast<CInventoryOwner*>(H_Parent());
-            if (!io->inventory().ActiveItem())
-            {
-                Log("current_state", GetState());
-                Log("next_state", GetNextState());
-                Log("item_sect", cNameSect().c_str());
-                Log("H_Parent", H_Parent()->cNameSect().c_str());
-            }
-            E->g_fireParams(this, p1, d);
-        }
-        p1.set(get_LastFP2());
-        // the grenade leaves from where the launcher is held, not from where a wall has turned it
-        if (const attachable_hud_item* hud_item = HudItemData())
-            hud_item->m_obstacle.undo(p1);
+    combat::Line line = LineOfFire();
+    line.position = get_LastFP2();
+    // the grenade leaves from where the launcher is held, not from where a wall has turned it
+    if (const attachable_hud_item* hud_item = HudItemData())
+        hud_item->m_obstacle.undo(line.position);
+    if (IsZoomed() && ParentIsActor())
+        line.direction = LobbedDirection(line);
 
-        Fmatrix launch_matrix;
-        launch_matrix.identity();
-        launch_matrix.k.set(d);
-        Fvector::generate_orthonormal_basis(launch_matrix.k, launch_matrix.j, launch_matrix.i);
+    VERIFY(m_magazine.size());
+    m_magazine.pop_back();
+    --iAmmoElapsed;
+    WeightChanged();
+    VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
-        launch_matrix.c.set(p1);
-
-        if (IsZoomed() && smart_cast<CActor*>(H_Parent()))
-        {
-            H_Parent()->setEnabled(FALSE);
-            setEnabled(FALSE);
-
-            collide::rq_result RQ;
-            BOOL HasPick = Level().ObjectSpace.RayPick(p1, d, 300.0f, collide::rqtStatic, RQ, this);
-
-            setEnabled(TRUE);
-            H_Parent()->setEnabled(TRUE);
-
-            if (HasPick)
-            {
-                Fvector Transference;
-                Transference.mul(d, RQ.range);
-                Fvector res[2];
-#ifdef DEBUG
-#endif
-                u8 canfire0 = TransferenceAndThrowVelToThrowDir(
-                    Transference, CRocketLauncher::m_fLaunchSpeed, EffectiveGravity(), res);
-#ifdef DEBUG
-#endif
-
-                if (canfire0 != 0)
-                {
-                    d = res[0];
-                };
-            }
-        };
-
-        d.normalize();
-        d.mul(CRocketLauncher::m_fLaunchSpeed);
-        VERIFY2(_valid(launch_matrix), "CWeaponMagazinedWGrenade::SwitchState. Invalid launch_matrix!");
-        CRocketLauncher::LaunchRocket(launch_matrix, d, zero_vel);
-
-        CExplosiveRocket* pGrenade = smart_cast<CExplosiveRocket*>(getCurrentRocket());
-        VERIFY(pGrenade);
-        pGrenade->SetInitiator(H_Parent()->ID());
-
-        VERIFY(m_magazine.size());
-        m_magazine.pop_back();
-        --iAmmoElapsed;
-        WeightChanged();
-        VERIFY((u32)iAmmoElapsed == m_magazine.size());
-
-        NET_Packet P;
-        u_EventGen(P, GE_LAUNCH_ROCKET, ID());
-        P.w_u16(getCurrentRocket()->ID());
-        u_EventSend(P);;
-    }
+    LaunchRocket(*this, line, H_Parent()->ID());
 }
 
 void CWeaponMagazinedWGrenade::FireEnd()

@@ -34,7 +34,7 @@ float shot_interval(const float roundsPerMinute, LPCSTR section, LPCSTR key)
 CShootingObject::CShootingObject()
 {
     m_fStartBulletSpeed = 1000.f;
-    m_spread = combat::RandomStream(u32(::Random.randI()), reinterpret_cast<uintptr_t>(this) >> 4);
+    m_core = combat::WeaponCore({u32(::Random.randI()), reinterpret_cast<uintptr_t>(this) >> 4});
 
     reinit();
 }
@@ -416,59 +416,38 @@ void CShootingObject::RenderLight()
     }
 }
 
-void CShootingObject::FireBullets(const Fvector& pos, const Fvector& shot_dir, float fire_disp,
-    const CCartridge& cartridge, u16 parent_id, u16 weapon_id, int shot_number, u32 count /*= 1*/)
+void CShootingObject::FireBullets(
+    const combat::Line& line, const float dispersion, const CCartridge& cartridge, const Shot& shot)
 {
-    m_vCurrentShootPos = pos;
-    m_iCurrentParentID = parent_id;
+    const float late = m_core.late();
+    const bool rested = m_core.rested(Device.fTimeGlobal - late, m_fTimeToAim);
+    const bool aimed = m_bUseAimBullet && rested && ParentIsActor();
 
-    const float shot_time = Device.fTimeGlobal - m_fire_clock.age();
-    const bool aimed = m_bUseAimBullet && ParentMayHaveAimBullet() &&
-        (m_fPredBulletTime == 0.f || shot_time - m_fPredBulletTime >= m_fTimeToAim);
-    m_fPredBulletTime = shot_time;
-
+    const Fvector ahead = Fvector().normalize(line.direction);
     const float power = fvHitPower[ParentIsActor() ? g_SingleGameDifficulty : egdMaster];
     const SVolley volley{
-        .position = pos,
+        .position = line.position,
         .cartridge = cartridge,
-        .speed = m_fStartBulletSpeed * cur_silencer_koef.bullet_speed,
+        .speed = combat::speed_along(ahead, shot.carried, m_fStartBulletSpeed * cur_silencer_koef.bullet_speed),
         .power = power * cur_silencer_koef.hit_power,
         .impulse = fHitImpulse * cur_silencer_koef.hit_impulse,
         .max_dist = fireDistance,
-        .parent_id = parent_id,
-        .weapon_id = weapon_id,
+        .parent_id = shot.shooter,
+        .weapon_id = shot.weapon,
         .air_resistance = m_air_resistance_factor,
-        .aimed = !aimed ? 0 : m_fTimeToAim > 0.f ? 1 : count,
-        .number = shot_number,
-        .late = m_fire_clock.age(),
+        .aimed = !aimed ? 0 : m_fTimeToAim > 0.f ? 1 : shot.pellets,
+        .number = shot.number,
+        .late = late,
     };
-    const Fvector ahead = Fvector().normalize(shot_dir);
-    Level().BulletManager().AddBullets(
-        volley, count, [&](u32) { return m_vCurrentShootDir = combat::scatter(ahead, fire_disp, m_spread); });
+    m_last_bullet.position = line.position;
+    Level().BulletManager().AddBullets(volley, shot.pellets,
+        [&](u32) { return m_last_bullet.direction = m_core.scattered(ahead, dispersion); });
 }
 
-void CShootingObject::AimAlong(const Fvector& pos, const Fvector& dir)
-{
-    if (m_line.frame != Device.dwFrame)
-        m_last_line = m_line;
-    m_line = { pos, dir, Device.dwFrame };
-}
-
-void CShootingObject::LineOfShot(Fvector& pos, Fvector& dir) const
-{
-    pos = m_line.pos;
-    dir = m_line.dir;
-    if (m_last_line.frame + 1 != m_line.frame || Device.fTimeDelta <= EPS)
-        return;
-    const float back = _min(m_fire_clock.age() / Device.fTimeDelta, 1.f);
-    pos.lerp(m_line.pos, m_last_line.pos, back);
-    dir.lerp(m_line.dir, m_last_line.dir, back).normalize_safe(m_line.dir);
-}
-
-void CShootingObject::FireStart() { bWorking = true; }
-void CShootingObject::FireEnd() { bWorking = false; }
+void CShootingObject::FireStart() { m_core.pull(); }
+void CShootingObject::FireEnd() { m_core.release(); }
 void CShootingObject::StartShotParticles()
 {
     CParticlesObject* pSmokeParticles = nullptr;
-    StartParticles(pSmokeParticles, m_sShotParticles.c_str(), m_vCurrentShootPos, m_vCurrentShootDir, true);
+    StartParticles(pSmokeParticles, m_sShotParticles.c_str(), m_last_bullet.position, m_last_bullet.direction, true);
 }

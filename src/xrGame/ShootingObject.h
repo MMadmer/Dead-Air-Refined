@@ -8,8 +8,7 @@
 
 #include "alife_space.h"
 #include "xrEngine/Render.h"
-#include "combat/Ballistics.h"
-#include "combat/FireClock.h"
+#include "combat/WeaponCore.h"
 
 class CCartridge;
 class CParticlesObject;
@@ -30,35 +29,35 @@ protected:
     void reload(LPCSTR section){};
     void Load(LPCSTR section);
 
-    Fvector m_vCurrentShootDir{};
-    Fvector m_vCurrentShootPos{};
-
 private:
     float m_air_resistance_factor;
-
-protected:
-    // ID персонажа который иницировал действие
-    u16 m_iCurrentParentID{ 0xFFFF };
+    // The way of the last bullet that left.
+    combat::Line m_last_bullet;
 
     //////////////////////////////////////////////////////////////////////////
     // Fire Params
     //////////////////////////////////////////////////////////////////////////
 protected:
     virtual void LoadFireParams(LPCSTR section); //сила выстрела
-    // `count` pellets of one cartridge.
-    void FireBullets(const Fvector& pos, const Fvector& dir, float fire_disp, const CCartridge& cartridge, u16 parent_id,
-        u16 weapon_id, int shot_number, u32 count = 1);
+    // Whose shot it is and how it leaves.
+    struct Shot
+    {
+        u16 shooter{};
+        u16 weapon{};
+        int number{};
+        u32 pellets{1};
+        Fvector carried{}; // how the muzzle moves
+    };
+    void FireBullets(const combat::Line& line, float dispersion, const CCartridge& cartridge, const Shot& shot);
     virtual void FireStart();
     virtual void FireEnd();
 
 public:
-    IC BOOL IsWorking() const { return bWorking; }
+    bool IsWorking() const { return m_core.firing(); }
     float ShotTime() const { return fOneShotTime; }
-    virtual BOOL ParentMayHaveAimBullet() { return FALSE; }
     virtual BOOL ParentIsActor() { return FALSE; }
 protected:
-    // Weapon fires now
-    bool bWorking{};
+    combat::WeaponCore m_core;
 
     float fOneShotTime{};
     float fModeShotTime;
@@ -76,25 +75,6 @@ protected:
 
     //рассеивание во время стрельбы
     float fireDispersionBase;
-
-    // When the next shot leaves. FireBullets sends a bullet off as late as the clock says the shot is.
-    combat::FireClock m_fire_clock;
-    combat::RandomStream m_spread;
-
-    // The line of fire of the current frame, told every frame of firing.
-    void AimAlong(const Fvector& pos, const Fvector& dir);
-    // The line of the shot being fired: a shot that is late against its frame leaves along the line of its own moment.
-    void LineOfShot(Fvector& pos, Fvector& dir) const;
-
-private:
-    struct FireLine
-    {
-        Fvector pos{};
-        Fvector dir{};
-        u32 frame{ u32(-1) };
-    };
-    FireLine m_line;
-    FireLine m_last_line;
 
 protected:
     struct SilencerKoeffs // value *= koef;
@@ -189,7 +169,6 @@ protected:
 
 public:
     Fvector vLoadedShellPoint;
-    float m_fPredBulletTime{};
     float m_fTimeToAim{};
     bool m_bUseAimBullet{};
 

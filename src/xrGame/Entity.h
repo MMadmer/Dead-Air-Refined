@@ -11,7 +11,11 @@ class IKinematics;
 class CBoneInstance;
 class CWeaponList;
 class CPHMovementControl;
-class CHudItem;
+
+namespace combat
+{
+class IWeaponMount;
+}
 
 class CEntity : public CPhysicsShellHolder, public CDamageManager
 {
@@ -100,8 +104,8 @@ public:
     virtual void OnEvent(NET_Packet& P, u16 type);
 
     virtual bool IsVisibleForHUD() { return !!g_Alive(); }
-    virtual void g_fireParams(const CHudItem*, Fvector&, Fvector&){};
-    virtual bool g_stateFire() { return true; }
+    // The hands that aim and fire a weapon it carries; none: the weapon fires along its own barrel.
+    virtual combat::IWeaponMount* weapon_mount() { return nullptr; }
     // time of entity death
     u32 m_level_death_time;
     ALife::_TIME_ID m_game_death_time;

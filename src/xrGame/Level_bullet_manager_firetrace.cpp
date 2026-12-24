@@ -77,7 +77,7 @@ bool CBulletManager::MayStrike(const collide::ray_defs& rd, IGameObject* object,
 {
     const SObjectQuery& query = *static_cast<SObjectQuery*>(params);
     const SBullet& bullet = query.bullet;
-    if (object->ID() == bullet.shot.parent_id)
+    if (object->ID() == bullet.shot.parent_id || object->ID() == bullet.shot.weapon_id)
         return bullet.bounced || bullet.fly_dist >= parent_ignore_distance;
 
     const CEntity* entity = smart_cast<const CEntity*>(object);

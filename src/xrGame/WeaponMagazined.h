@@ -118,7 +118,8 @@ protected:
     int m_iShotNum;
     //после какого патрона, при непрерывной стрельбе, начинается отдача (сделано из-за Абакана)
     int m_iBaseDispersionedBulletsCount;
-    Fvector m_vStartPos, m_vStartDir;
+    // The line of the first shot of the queue.
+    combat::Line m_first_line;
     //флаг того, что мы остановились после того как выстреляли
     //ровно столько патронов, сколько было задано в m_iQueueSize
     bool m_bStopedAfterQueueFired;

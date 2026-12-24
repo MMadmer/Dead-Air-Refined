@@ -305,11 +305,8 @@ void CWeaponKnife::OnKnifeStrike(u32 state)
 
     if (H_Parent())
     {
-        Fvector p1, d;
-        p1.set(get_LastFP());
-        d.set(get_LastFD());
-        smart_cast<CEntity*>(H_Parent())->g_fireParams(this, p1, d);
-        KnifeStrike(p1, d);
+        const combat::Line line = LineOfFire();
+        KnifeStrike(line.position, line.direction);
     }
 }
 

@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "Missile.h"
+#include "combat/WeaponMount.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "Actor.h"
 #include "xrEngine/CameraBase.h"
@@ -382,31 +383,17 @@ void CMissile::setup_throw_params()
     VERIFY(entity);
     CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(H_Parent());
     VERIFY(inventory_owner);
+
+    combat::Line line{XFORM().c, XFORM().k};
+    combat::IWeaponMount* hands = entity->weapon_mount();
+    if (hands && this == inventory_owner->inventory().ActiveItem())
+        line = hands->aim(throw_point_offset());
+
     Fmatrix trans;
     trans.identity();
-    Fvector FirePos, FireDir;
-    if (this == inventory_owner->inventory().ActiveItem())
-    {
-        CInventoryOwner* io = smart_cast<CInventoryOwner*>(H_Parent());
-        if (!io->inventory().ActiveItem())
-        {
-            Log("current_state", GetState());
-            Log("next_state", GetNextState());
-            Log("state_time", m_dwStateTime);
-            Log("item_sect", cNameSect().c_str());
-            Log("H_Parent", H_Parent()->cNameSect().c_str());
-        }
-
-        entity->g_fireParams(this, FirePos, FireDir);
-    }
-    else
-    {
-        FirePos = XFORM().c;
-        FireDir = XFORM().k;
-    }
-    trans.k.set(FireDir);
+    trans.k.set(line.direction);
     Fvector::generate_orthonormal_basis(trans.k, trans.j, trans.i);
-    trans.c.set(FirePos);
+    trans.c.set(line.position);
     m_throw_matrix.set(trans);
     m_throw_direction.set(trans.k);
 }

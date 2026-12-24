@@ -344,16 +344,7 @@ bool CHelicopter::UseFireTrail() { return m_enemy.bUseFireTrail; }
 void CHelicopter::UseFireTrail(bool val)
 {
     m_enemy.bUseFireTrail = val;
-    if (val)
-    {
-        fireDispersionBase = pSettings->r_float(cNameSect().c_str(), "fire_dispersion_null");
-        fireDispersionBase = deg2rad(fireDispersionBase);
-    }
-    else
-    {
-        fireDispersionBase = pSettings->r_float(cNameSect().c_str(), "fire_dispersion_base");
-        fireDispersionBase = deg2rad(fireDispersionBase);
-    }
+    fireDispersionBase = val ? m_trail_dispersion : m_dispersion;
 }
 
 void SHeliBodyState::Load(LPCSTR section)

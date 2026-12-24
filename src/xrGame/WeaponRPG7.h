@@ -17,7 +17,7 @@ public:
     void ReloadMagazine() override;
     void Load(LPCSTR section) override;
     void switch2_Fire() override;
-    void FireTrace(const Fvector& P, const Fvector& D) override;
+    void FireTrace(const combat::Line& line) override;
     void on_a_hud_attach() override;
 
     void FireStart() override;

@@ -365,23 +365,30 @@ void CWeapon::UpdateFireDependencies_internal()
     }
 }
 
+combat::IWeaponMount* CWeapon::hands()
+{
+    CEntity* holder = smart_cast<CEntity*>(H_Parent());
+    return holder ? holder->weapon_mount() : nullptr;
+}
+
+combat::Line CWeapon::LineOfFire()
+{
+    if (combat::IWeaponMount* mount = hands())
+        return mount->aim();
+    return {get_LastFP(), get_LastFD()};
+}
+
 void CWeapon::ForceUpdateFireParticles()
 {
     if (!GetHUDmode())
     { // update particlesXFORM real bullet direction
 
-        if (!H_Parent())
+        combat::IWeaponMount* mount = hands();
+        if (!mount)
             return;
-
-        CEntity* parent = smart_cast<CEntity*>(H_Parent());
-        if (!parent)
-            return;
-
-        Fvector p, d;
-        parent->g_fireParams(this, p, d);
 
         Fmatrix _pxf = Fidentity;
-        _pxf.k = d;
+        _pxf.k = mount->aim().direction;
         Fvector::generate_orthonormal_basis_normalized(_pxf.k, _pxf.j, _pxf.i);
         _pxf.c = XFORM().c;
 
@@ -848,7 +855,7 @@ void CWeapon::net_Destroy()
 BOOL CWeapon::IsUpdating()
 {
     bool bIsActiveItem = m_pInventory && m_pInventory->ActiveItem() == this;
-    return bIsActiveItem || bWorking; // || IsPending() || getVisible();
+    return bIsActiveItem || IsWorking(); // || IsPending() || getVisible();
 }
 
 void CWeapon::net_Export(NET_Packet& P)
@@ -2561,8 +2568,6 @@ float CWeapon::GetConditionToShow() const
 {
     return (GetCondition()); // powf(GetCondition(),4.0f));
 }
-
-BOOL CWeapon::ParentMayHaveAimBullet() { return ParentIsActor(); }
 
 BOOL CWeapon::ParentIsActor()
 {

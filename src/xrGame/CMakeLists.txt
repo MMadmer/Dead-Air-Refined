@@ -1044,8 +1044,19 @@ target_sources(xrGame PRIVATE
     combat/Damage.cpp
     combat/Damage.h
     combat/FireClock.h
+    combat/Turret.cpp
+    combat/Turret.h
     combat/Volley.cpp
     combat/Volley.h
+    combat/WeaponCore.cpp
+    combat/WeaponCore.h
+    combat/WeaponMount.cpp
+    combat/WeaponMount.h
+    BoneMount.cpp
+    BoneMount.h
+    HandsMount.h
+    MountedGun.cpp
+    MountedGun.h
     PdaAnimatorItem.cpp
     PdaAnimatorItem.h
     ShootingObject.cpp

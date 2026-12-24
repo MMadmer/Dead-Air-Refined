@@ -511,7 +511,11 @@ protected:
     }
 
     //трассирование полета пули
-    virtual void FireTrace(const Fvector& P, const Fvector& D);
+    virtual void FireTrace(const combat::Line& line);
+    // The hands that aim it, if there are any.
+    combat::IWeaponMount* hands();
+    // The line its shots leave along now: where the hands aim, or where its own barrel points when there are none.
+    combat::Line LineOfFire();
     virtual float GetWeaponDeterioration();
 
     virtual void FireStart() { CShootingObject::FireStart(); }
@@ -741,7 +745,6 @@ public:
     virtual bool use_crosshair() const { return true; }
     bool show_crosshair();
     bool show_indicators();
-    virtual BOOL ParentMayHaveAimBullet();
     virtual BOOL ParentIsActor();
 
 private:

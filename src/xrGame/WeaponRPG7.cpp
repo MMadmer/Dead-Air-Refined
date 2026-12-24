@@ -2,10 +2,8 @@
 #include "WeaponRPG7.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "ExplosiveRocket.h"
-#include "Entity.h"
 #include "Level.h"
 #include "player_hud.h"
-#include "HUDManager.h"
 
 CWeaponRPG7::CWeaponRPG7() {}
 CWeaponRPG7::~CWeaponRPG7() {}
@@ -20,9 +18,9 @@ void CWeaponRPG7::Load(LPCSTR section)
 }
 
 bool CWeaponRPG7::AllowBore() { return inherited::AllowBore() && 0 != iAmmoElapsed; }
-void CWeaponRPG7::FireTrace(const Fvector& P, const Fvector& D)
+void CWeaponRPG7::FireTrace(const combat::Line& line)
 {
-    inherited::FireTrace(P, D);
+    inherited::FireTrace(line);
     UpdateMissileVisibility();
 }
 
@@ -81,63 +79,23 @@ void CWeaponRPG7::ReloadMagazine()
 
 void CWeaponRPG7::SwitchState(u32 S) { inherited::SwitchState(S); }
 void CWeaponRPG7::FireStart() { inherited::FireStart(); }
-#include "Inventory.h"
-#include "InventoryOwner.h"
 void CWeaponRPG7::switch2_Fire()
 {
     m_iShotNum = 0;
     m_bFireSingleShot = true;
-    bWorking = false;
+    m_core.release();
 
     if (GetState() == eFire && getRocketCount())
     {
-        Fvector p1, d1, p;
-        Fvector p2, d2, d;
-        p1.set(get_LastFP());
-        // the rocket leaves from where the launcher is held, not from where a wall has turned it
-        if (const attachable_hud_item* hud_item = HudItemData())
-            hud_item->m_obstacle.undo(p1);
-        d1.set(get_LastFD());
-        p = p1;
-        d = d1;
-        CEntity* E = smart_cast<CEntity*>(H_Parent());
-        if (E)
+        combat::Line line = LineOfFire();
+        if (IsHudModeNow())
         {
-            E->g_fireParams(this, p2, d2);
-            p = p2;
-            d = d2;
-
-            if (IsHudModeNow())
-            {
-                Fvector p0;
-                float dist = HUD().GetCurrentRayQuery().range;
-                p0.mul(d2, dist);
-                p0.add(p1);
-                p = p1;
-                d.sub(p0, p1);
-                d.normalize_safe();
-            }
+            line.position = get_LastFP();
+            // the rocket leaves from where the launcher is held, not from where a wall has turned it
+            if (const attachable_hud_item* hud_item = HudItemData())
+                hud_item->m_obstacle.undo(line.position);
         }
-
-        Fmatrix launch_matrix;
-        launch_matrix.identity();
-        launch_matrix.k.set(d);
-        Fvector::generate_orthonormal_basis(launch_matrix.k, launch_matrix.j, launch_matrix.i);
-        launch_matrix.c.set(p);
-
-        d.normalize();
-        d.mul(m_fLaunchSpeed);
-
-        CRocketLauncher::LaunchRocket(launch_matrix, d, zero_vel);
-
-        CExplosiveRocket* pGrenade = smart_cast<CExplosiveRocket*>(getCurrentRocket());
-        VERIFY(pGrenade);
-        pGrenade->SetInitiator(H_Parent()->ID());
-
-        NET_Packet P;
-        u_EventGen(P, GE_LAUNCH_ROCKET, ID());
-        P.w_u16(u16(getCurrentRocket()->ID()));
-        u_EventSend(P);
+        LaunchRocket(*this, line, H_Parent()->ID());
     }
 }
 
