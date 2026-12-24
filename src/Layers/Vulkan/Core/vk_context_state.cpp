@@ -251,42 +251,16 @@ void SetShader(Context& c, Stage stage, gvk::DeviceChild* shader, UINT numInstan
     }
 }
 
+// The first `num` of a stage's slots, each AddRef'd.
 template <class T>
-void GetRange(T* const* src, u32 limit, UINT start, UINT num, T** out)
+void GetRange(T* const* src, UINT num, T** out)
 {
-    if (!out)
-        return;
     for (UINT i = 0; i < num; ++i)
     {
-        const u64 slot = u64(start) + i;
-        T* p = slot < limit ? src[slot] : nullptr;
-        if (p)
-            p->AddRef();
-        out[i] = p;
+        if (src[i])
+            src[i]->AddRef();
+        out[i] = src[i];
     }
-}
-
-template <class Iface>
-void GetShader(const StageBindings& sb, Iface** shader, UINT* numInstances)
-{
-    if (shader)
-    {
-        *shader = static_cast<Iface*>(sb.shaderIface);
-        if (*shader)
-            (*shader)->AddRef();
-    }
-    if (numInstances)
-        *numInstances = 0;
-}
-
-template <class T>
-void GetInterface(T* src, T** out)
-{
-    if (!out)
-        return;
-    if (src)
-        src->AddRef();
-    *out = src;
 }
 
 void UnbindCsUavsOf(Context& c, Resource* resource, const SubRange& range)
@@ -1579,45 +1553,6 @@ void Context::IASetPrimitiveTopology(gvk::PrimitiveTopology newTopology)
     topology = newTopology;
 }
 
-void Context::IAGetInputLayout(gvk::InputLayout** layout)
-{
-    GetInterface(inputLayout, layout);
-}
-
-void Context::IAGetVertexBuffers(UINT start, UINT num, gvk::Buffer** buffers, UINT* strides, UINT* offsets)
-{
-    for (UINT i = 0; i < num; ++i)
-    {
-        const u64 slot = u64(start) + i;
-        const VertexBufferBinding* vb = slot < kMaxVBs ? &vbs[slot] : nullptr;
-        if (buffers)
-        {
-            buffers[i] = vb ? vb->buffer : nullptr;
-            if (buffers[i])
-                buffers[i]->AddRef();
-        }
-        if (strides)
-            strides[i] = vb ? vb->stride : 0;
-        if (offsets)
-            offsets[i] = vb ? vb->offset : 0;
-    }
-}
-
-void Context::IAGetIndexBuffer(gvk::Buffer** buffer, gvk::Format* format, UINT* offset)
-{
-    GetInterface(indexBuffer, buffer);
-    if (format)
-        *format = indexFormat;
-    if (offset)
-        *offset = indexOffset;
-}
-
-void Context::IAGetPrimitiveTopology(gvk::PrimitiveTopology* outTopology)
-{
-    if (outTopology)
-        *outTopology = topology;
-}
-
 // ================================================================================================
 // Shader stages
 // ================================================================================================
@@ -1690,27 +1625,6 @@ void Context::CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAcce
     }
 }
 
-void Context::VSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::VS)].cb, kMaxCBs, start, num, buffers); }
-void Context::CSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::CS)].cb, kMaxCBs, start, num, buffers); }
-
-void Context::PSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::PS)].srv, kMaxSRVs, start, num, views); }
-void Context::CSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::CS)].srv, kMaxSRVs, start, num, views); }
-
-void Context::PSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::PS)].samplers, kMaxSamplers, start, num, samplers); }
-void Context::CSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::CS)].samplers, kMaxSamplers, start, num, samplers); }
-
-void Context::VSGetShader(gvk::VertexShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::VS)], shader, numInst); }
-void Context::HSGetShader(gvk::HullShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::HS)], shader, numInst); }
-void Context::DSGetShader(gvk::DomainShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::DS)], shader, numInst); }
-void Context::GSGetShader(gvk::GeometryShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::GS)], shader, numInst); }
-void Context::PSGetShader(gvk::PixelShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::PS)], shader, numInst); }
-void Context::CSGetShader(gvk::ComputeShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::CS)], shader, numInst); }
-
-void Context::CSGetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView** uavs)
-{
-    GetRange(csUavs, kMaxUAVs, start, num, uavs);
-}
-
 // ================================================================================================
 // Rasterizer
 // ================================================================================================
@@ -1762,39 +1676,6 @@ void Context::RSSetScissorRects(UINT num, const gvk::Rect* rects)
         std::memcpy(scissors, rects, num * sizeof(gvk::Rect));
     numScissors = num;
     applied.viewportDirty = true;
-}
-
-void Context::RSGetState(gvk::RasterizerState** state)
-{
-    GetInterface(rasterState, state);
-}
-
-void Context::RSGetViewports(UINT* num, gvk::Viewport* outViewports)
-{
-    if (!num)
-        return;
-    if (outViewports)
-    {
-        for (UINT i = 0; i < *num; ++i)
-            outViewports[i] = i < numViewports ? viewports[i] : gvk::Viewport{};
-        *num = (std::min)(*num, numViewports);
-    }
-    else
-        *num = numViewports;
-}
-
-void Context::RSGetScissorRects(UINT* num, gvk::Rect* rects)
-{
-    if (!num)
-        return;
-    if (rects)
-    {
-        for (UINT i = 0; i < *num; ++i)
-            rects[i] = i < numScissors ? scissors[i] : gvk::Rect{};
-        *num = (std::min)(*num, numScissors);
-    }
-    else
-        *num = numScissors;
 }
 
 // ================================================================================================
@@ -2001,22 +1882,6 @@ void Context::OMSetDepthStencilState(gvk::DepthStencilState* state, UINT ref)
     }
 }
 
-void Context::OMGetBlendState(gvk::BlendState** state, FLOAT factor[4], UINT* mask)
-{
-    GetInterface(blendState, state);
-    if (factor)
-        std::memcpy(factor, blendFactor, sizeof(blendFactor));
-    if (mask)
-        *mask = sampleMask;
-}
-
-void Context::OMGetDepthStencilState(gvk::DepthStencilState** state, UINT* ref)
-{
-    GetInterface(depthState, state);
-    if (ref)
-        *ref = stencilRef;
-}
-
 // ================================================================================================
 // Stream output, predication, context type
 // ================================================================================================
@@ -2033,11 +1898,14 @@ void Context::SaveSection(UINT srvs, UINT uavs)
     SavedSection& s = sections.emplace_back();
     s.srvCount = (std::min)(srvs, kMaxSRVs);
     s.uavCount = (std::min)(uavs, kMaxUAVs);
-    CSGetShader(&s.shader, nullptr, nullptr);
-    CSGetShaderResources(0, s.srvCount, s.srvs.data());
-    CSGetUnorderedAccessViews(0, s.uavCount, s.uavs.data());
-    CSGetConstantBuffers(0, 1, &s.constants);
-    CSGetSamplers(0, UINT(s.samplers.size()), s.samplers.data());
+    const StageBindings& cs = stages[u32(Stage::CS)];
+    s.shader = static_cast<gvk::ComputeShader*>(cs.shaderIface);
+    if (s.shader)
+        s.shader->AddRef();
+    GetRange(cs.srv, s.srvCount, s.srvs.data());
+    GetRange(csUavs, s.uavCount, s.uavs.data());
+    GetRange(cs.cb, 1, &s.constants);
+    GetRange(cs.samplers, UINT(s.samplers.size()), s.samplers.data());
     for (u32 i = 0; i < kMaxRTVs; ++i)
     {
         s.rtvs[i] = rtvs[i];

@@ -303,53 +303,6 @@ void imgui_render(ImDrawData* data)
     context->Unmap(g_imgui.vertices, 0);
     context->Unmap(g_imgui.indices, 0);
 
-    // The engine's state comes back as it was: its backend caches what it set on the context.
-    struct Saved
-    {
-        UINT scissor_count = gvk::VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
-        UINT viewport_count = gvk::VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
-        gvk::Rect scissors[gvk::VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE]{};
-        gvk::Viewport viewports[gvk::VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE]{};
-        gvk::RasterizerState* raster{};
-        gvk::BlendState* blend{};
-        FLOAT factor[4]{};
-        UINT mask{};
-        UINT stencil_ref{};
-        gvk::DepthStencilState* depth{};
-        gvk::ShaderResourceView* srv{};
-        gvk::SamplerState* sampler{};
-        gvk::PixelShader* ps{};
-        gvk::VertexShader* vs{};
-        gvk::GeometryShader* gs{};
-        gvk::HullShader* hs{};
-        gvk::DomainShader* ds{};
-        gvk::Buffer* vs_cb{};
-        gvk::PrimitiveTopology topology{};
-        gvk::Buffer* ib{};
-        gvk::Format ib_format{};
-        UINT ib_offset{};
-        gvk::Buffer* vb{};
-        UINT vb_stride{}, vb_offset{};
-        gvk::InputLayout* layout{};
-    } old;
-    context->RSGetScissorRects(&old.scissor_count, old.scissors);
-    context->RSGetViewports(&old.viewport_count, old.viewports);
-    context->RSGetState(&old.raster);
-    context->OMGetBlendState(&old.blend, old.factor, &old.mask);
-    context->OMGetDepthStencilState(&old.depth, &old.stencil_ref);
-    context->PSGetShaderResources(0, 1, &old.srv);
-    context->PSGetSamplers(0, 1, &old.sampler);
-    context->PSGetShader(&old.ps, nullptr, nullptr);
-    context->VSGetShader(&old.vs, nullptr, nullptr);
-    context->GSGetShader(&old.gs, nullptr, nullptr);
-    context->HSGetShader(&old.hs, nullptr, nullptr);
-    context->DSGetShader(&old.ds, nullptr, nullptr);
-    context->VSGetConstantBuffers(0, 1, &old.vs_cb);
-    context->IAGetPrimitiveTopology(&old.topology);
-    context->IAGetIndexBuffer(&old.ib, &old.ib_format, &old.ib_offset);
-    context->IAGetVertexBuffers(0, 1, &old.vb, &old.vb_stride, &old.vb_offset);
-    context->IAGetInputLayout(&old.layout);
-
     imgui_setup_state(data, context);
     g_imgui.drawing = context;
     int idx_offset = 0, vtx_offset = 0;
@@ -381,37 +334,8 @@ void imgui_render(ImDrawData* data)
     }
     g_imgui.drawing = nullptr;
 
-    context->RSSetScissorRects(old.scissor_count, old.scissors);
-    context->RSSetViewports(old.viewport_count, old.viewports);
-    context->RSSetState(old.raster);
-    context->OMSetBlendState(old.blend, old.factor, old.mask);
-    context->OMSetDepthStencilState(old.depth, old.stencil_ref);
-    context->PSSetShaderResources(0, 1, &old.srv);
-    context->PSSetSamplers(0, 1, &old.sampler);
-    context->PSSetShader(old.ps, nullptr, 0);
-    context->VSSetShader(old.vs, nullptr, 0);
-    context->GSSetShader(old.gs, nullptr, 0);
-    context->HSSetShader(old.hs, nullptr, 0);
-    context->DSSetShader(old.ds, nullptr, 0);
-    context->VSSetConstantBuffers(0, 1, &old.vs_cb);
-    context->IASetPrimitiveTopology(old.topology);
-    context->IASetIndexBuffer(old.ib, old.ib_format, old.ib_offset);
-    context->IASetVertexBuffers(0, 1, &old.vb, &old.vb_stride, &old.vb_offset);
-    context->IASetInputLayout(old.layout);
-    imgui_release(old.raster);
-    imgui_release(old.blend);
-    imgui_release(old.depth);
-    imgui_release(old.srv);
-    imgui_release(old.sampler);
-    imgui_release(old.ps);
-    imgui_release(old.vs);
-    imgui_release(old.gs);
-    imgui_release(old.hs);
-    imgui_release(old.ds);
-    imgui_release(old.vs_cb);
-    imgui_release(old.ib);
-    imgui_release(old.vb);
-    imgui_release(old.layout);
+    // The backend sets everything anew from here: what it knows of the context is not there any more.
+    RCache.Invalidate();
 }
 } // namespace
 

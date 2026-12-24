@@ -88,8 +88,6 @@ public:
     SDeclaration* m_pInputLayoutDecl;
     const xr_vector<u8>* m_pInputLayoutSignature;
     u32 texture_slice_epoch{};
-    u32 dummy1; // Padding to avoid warning
-    u32 dummy2; // Padding to avoid warning
 private:
     // The pass of the draws that follow: four colour targets, the depth and the rate.
     gvk::PassDesc m_pass;
@@ -143,7 +141,6 @@ private:
     u32 cull_mode;
     u32 z_enable;
     u32 z_func;
-    u32 alpha_ref;
     RenderViewport viewport_cache{};
     bool viewport_valid{};
     Irect scissor_cache{};
@@ -266,21 +263,10 @@ public:
     IC void ClearZB(gvk::DepthStencilView* zb, float depth);
     IC void ClearZB(gvk::DepthStencilView* zb, float depth, u8 stencil);
 
-    IC bool ClearRTRect(gvk::RenderTargetView* rt, const Fcolor& color, size_t numRects, const Irect* rects);
-    IC bool ClearZBRect(gvk::DepthStencilView* zb, float depth, size_t numRects, const Irect* rects);
-
     ICF void ClearRT(ref_rt& rt, const Fcolor& color) { ClearRT(rt->pRT, color); }
-    ICF bool ClearRTRect(ref_rt& rt, const Fcolor& color, size_t numRects, const Irect* rects)
-    {
-        return ClearRTRect(rt->pRT, color, numRects, rects);
-    }
 
     ICF void ClearZB(ref_rt& zb, float depth) { ClearZB(zb->pZRT[context_id], depth); }
     ICF void ClearZB(ref_rt& zb, float depth, u8 stencil) { ClearZB(zb->pZRT[context_id], depth, stencil); }
-    ICF bool ClearZBRect(ref_rt& zb, float depth, size_t numRects, const Irect* rects)
-    {
-        return ClearZBRect(zb->pZRT[context_id], depth, numRects, rects);
-    }
 
     IC void set_Constants(R_constant_table* C);
     void set_Constants(ref_ctable& C) { set_Constants(&*C); }
@@ -347,7 +333,6 @@ public:
                         u32 _zfail = gvk::LEGACY_STENCILOP_KEEP);
     IC void set_Z(u32 _enable);
     IC void set_ZFunc(u32 _func);
-    IC void set_AlphaRef(u32 _value);
     IC void set_ColorWriteEnable(
         u32 _mask = gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN | gvk::COLORWRITEENABLE_BLUE |
             gvk::COLORWRITEENABLE_ALPHA);
@@ -360,9 +345,6 @@ public:
     IC void set_FillMode(u32 _mode);
     IC void set_Scissor(const Irect* rect = nullptr);
     IC void SetViewport(const RenderViewport& viewport);
-
-    IC void SetTextureFactor(u32 factor) const;
-    IC void SetAmbient(u32 ambient) const;
 
     // Which table set_Constants last bound. A caller that resolves the same handful of
     // constants for every element can tell from this when its answers went stale.

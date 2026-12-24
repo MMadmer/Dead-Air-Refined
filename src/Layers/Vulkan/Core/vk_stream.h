@@ -289,23 +289,6 @@ public:
     void CSSetShader(gvk::ComputeShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
     void CSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
     void CSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
-    void VSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) override;
-    void PSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) override;
-    void PSGetShader(gvk::PixelShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
-    void PSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) override;
-    void VSGetShader(gvk::VertexShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
-    void IAGetInputLayout(gvk::InputLayout** layout) override;
-    void IAGetVertexBuffers(UINT start, UINT num, gvk::Buffer** buffers, UINT* strides, UINT* offsets) override;
-    void IAGetIndexBuffer(gvk::Buffer** buffer, gvk::Format* format, UINT* offset) override;
-    void GSGetShader(gvk::GeometryShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
-    void IAGetPrimitiveTopology(gvk::PrimitiveTopology* topology) override;
-    void OMGetBlendState(gvk::BlendState** state, FLOAT factor[4], UINT* sampleMask) override;
-    void OMGetDepthStencilState(gvk::DepthStencilState** state, UINT* stencilRef) override;
-    void RSGetState(gvk::RasterizerState** state) override;
-    void RSGetViewports(UINT* num, gvk::Viewport* viewports) override;
-    void RSGetScissorRects(UINT* num, gvk::Rect* rects) override;
-    void HSGetShader(gvk::HullShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
-    void DSGetShader(gvk::DomainShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
     void ClearState() override;
     void Flush() override;
     gvk::DeviceContextType GetType() override { return gvk::DEVICE_CONTEXT_IMMEDIATE; }

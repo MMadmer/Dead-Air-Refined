@@ -131,11 +131,6 @@ IC void CBackend::ClearZB(gvk::DepthStencilView* zb, float depth, u8 stencil)
         HW.get_context(context_id)->ClearView(zb, gvk::CLEAR_DEPTH | gvk::CLEAR_STENCIL, depth, stencil);
 }
 
-// The Vulkan device has no ClearView: the callers clear the rectangles by a draw.
-IC bool CBackend::ClearRTRect(gvk::RenderTargetView*, const Fcolor&, size_t, const Irect*) { return false; }
-
-IC bool CBackend::ClearZBRect(gvk::DepthStencilView*, float, size_t, const Irect*) { return false; }
-
 ICF void CBackend::set_Format(SDeclaration* _decl)
 {
     if (decl != _decl)
@@ -534,12 +529,6 @@ IC void CBackend::set_ZFunc(u32 _func)
     StateManager.SetDepthFunc(_func);
 }
 
-IC void CBackend::set_AlphaRef(u32 _value)
-{
-    //  TODO: Implement rasterizer state update to support alpha ref
-    VERIFY(!"Not implemented.");
-}
-
 IC void CBackend::set_ColorWriteEnable(u32 _rt, u32 _mask)
 {
     draws.flush();
@@ -570,16 +559,6 @@ ICF void CBackend::set_FillMode(u32 _mode)
 {
     draws.flush();
     StateManager.SetFillMode(_mode);
-}
-
-ICF void CBackend::SetTextureFactor(u32 /*factor*/) const
-{
-    // Not supported
-}
-
-ICF void CBackend::SetAmbient(u32 /*factor*/) const
-{
-    // Not supported
 }
 
 IC bool CBackend::ApplyVertexLayout()

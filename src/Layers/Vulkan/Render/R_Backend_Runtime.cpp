@@ -73,7 +73,6 @@ void CBackend::Invalidate()
     fill_mode = u32(-1);
     z_enable = u32(-1);
     z_func = u32(-1);
-    alpha_ref = u32(-1);
     colorwrite_mask = u32(-1);
 
     // Since constant buffers are unmapped (for DirecX 10)
