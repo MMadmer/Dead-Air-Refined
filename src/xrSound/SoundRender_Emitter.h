@@ -57,6 +57,11 @@ private:
     float m_distance{};   // to the listener
     float m_away{};       // metres a second it goes away from him
     SoundPath m_path;
+    u8 m_bus{};
+    const SoundPlace* m_on_body{}; // of the player's own, while it is flat
+    const IGameObject* m_whose{};  // whoever it plays or played for: a name, nothing more
+    float m_detuned{ 1.f };        // this playing against the recording
+    bool m_was_heard{};
     float m_voiced{}; // for how long it has had its voice, in seconds
     float m_stood{};  // of what the voice has told, already taken off
     double m_place{}; // in the sound, in seconds of the sound itself; below zero it is still to begin
@@ -68,7 +73,7 @@ private:
     bool m_cut{};         // it has come there
     SoundChain m_chain;
 
-    [[nodiscard]] float slider() const;
+    [[nodiscard]] float slider() const; // what the player's volumes and the table make of its bus
     [[nodiscard]] float size() const;
     // What the distance leaves of it, and what of that its way does.
     [[nodiscard]] float carried() const;
@@ -78,11 +83,12 @@ private:
     // Seconds it is on its way to the listener.
     [[nodiscard]] float travel(const SoundAir& air) const;
     [[nodiscard]] float time_factor() const { return bIgnoringTimeFactor ? 1.f : psSoundTimeFactor; }
-    [[nodiscard]] double speed() const { return std::clamp(p_source.freq * pitch_shift, EPS_L, 100.f); }
+    [[nodiscard]] double speed() const { return std::clamp(p_source.freq * m_detuned * pitch_shift, EPS_L, 100.f); }
     [[nodiscard]] bool short_one() const;
     [[nodiscard]] bool arrives() const;
     [[nodiscard]] bool beyond() const;
     [[nodiscard]] bool muffled() const;
+    void vary();
     void begin(const SoundAir& air);
     void move(float dt, const SoundAir& air);
     [[nodiscard]] bool advance(float dt);
@@ -99,9 +105,15 @@ public:
     [[nodiscard]] const SoundChain& chain() const { return m_chain; }
     [[nodiscard]] bool isPlaying() const { return m_state != stStopped; }
     [[nodiscard]] bool has_voice() const { return place != NO_PLACE; }
-    // The room is heard on what sounds in the world, a weapon in the player's hands among it; music and the interface
-    // are in no room.
-    [[nodiscard]] bool in_room() const { return !b2D || (owner_data->g_object && owner_data->s_type != st_Music); }
+    [[nodiscard]] u8 bus() const { return m_bus; }
+    // As loud as it is on its bus.
+    [[nodiscard]] float heard_volume() const { return smooth_volume * slider(); }
+    // Two that play for the same one, one after the other: a radio and its next track.
+    [[nodiscard]] bool goes_on_from(const CSoundRender_Emitter& other) const
+    {
+        return m_bus == other.m_bus && m_whose == other.m_whose && b2D == other.b2D && (m_whose || b2D);
+    }
+    [[nodiscard]] bool was_heard() const { return m_was_heard; }
     // It came to its end by itself: the voice still has the last of it to play.
     [[nodiscard]] bool ended() const { return !isPlaying() && m_place >= m_length; }
     // Seconds for which the listener still hears what has been stopped.
@@ -128,7 +140,7 @@ public:
     void miss() { m_missed = m_missed || (short_one() && !m_paused); }
     // The voice begins, or begins anew, as playing `id`.
     [[nodiscard]] bool voice_begins() const { return !has_voice() || m_restart; }
-    void begin_voice(u32 id, double now);
+    void begin_voice(u32 id, double now, float fade_in);
     void tell_voice(SoundRooms& rooms, const SoundAir& air);
     void tell_held() { voice.held = m_paused; }
 
@@ -141,6 +153,11 @@ public:
     void set_volume(float vol) override;
     void set_priority(float p) override { priority_scale = p; }
     void set_size(float radius) override { m_size = _valid(radius) ? std::max(radius, 0.f) : -1.f; }
+    void set_ai_hearing(float metres, float volume) override
+    {
+        p_source.max_ai_distance = _valid(metres) ? std::max(metres, 0.f) : 0.f;
+        p_source.ai_volume = _valid(volume) ? std::max(volume, 0.f) : 0.f;
+    }
     void set_time(float t) override;
     void stop(bool isDeffered) override;
     void set_ignore_time_factor(bool ignore) override { bIgnoringTimeFactor = ignore; }

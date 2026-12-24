@@ -499,6 +499,22 @@
             <options_item entry="snd_volume_eff" group="mm_opt_sound"/>
         </track_master_volume>
 
+        <track_voices_volume x="205" y="4" width="135" height="16">
+            <options_item entry="snd_volume_voices" group="mm_opt_sound"/>
+        </track_voices_volume>
+
+        <track_ambience_volume x="205" y="4" width="135" height="16">
+            <options_item entry="snd_volume_ambience" group="mm_opt_sound"/>
+        </track_ambience_volume>
+
+        <track_radio_volume x="205" y="4" width="135" height="16">
+            <options_item entry="snd_volume_radio" group="mm_opt_sound"/>
+        </track_radio_volume>
+
+        <track_interface_volume x="205" y="4" width="135" height="16">
+            <options_item entry="snd_volume_interface" group="mm_opt_sound"/>
+        </track_interface_volume>
+
         <track_music_volume x="205" y="4" width="135" height="16">
             <options_item entry="snd_volume_music" group="mm_opt_sound"/>
         </track_music_volume>
@@ -520,6 +536,15 @@
                 <d r="70" g="70" b="70"/>
             </text_color>
         </list_snd_headphones>
+
+        <list_dynamic_range x="200" y="2" width="190" height="20" list_length="4" always_show_scroll="0">
+            <options_item entry="snd_dynamic_range" group="mm_opt_sound"/>
+            <list_font r="170" g="170" b="170" font="letterica16"/>
+            <text_color>
+                <e r="170" g="170" b="170"/>
+                <d r="70" g="70" b="70"/>
+            </text_color>
+        </list_dynamic_range>
 
         <check_eax x="355" y="0" width="35" height="29" stretch="1">
             <texture>ui_inGame2_checkbox</texture>

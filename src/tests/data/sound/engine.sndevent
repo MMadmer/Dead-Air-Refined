@@ -1,0 +1,17 @@
+return {
+  sndevent = 1,
+  settles = { rpm = 0.05 },
+  min_distance = 20,
+  max_distance = 200,
+  layers = {
+    { sound = [[Tone_Long.ogg]], start = "random",
+      fade = { by = "rpm", to = { 2000, 3000 } },
+      pitch = { by = "rpm", { 2000, 1 }, { 0, 0.5 } } },
+    { sound = "tone",
+      fade = { by = "rpm", from = { 2000, 3000 } },
+      pitch = { by = "RPM", { 3000, 1.5 }, { 5000, 2.5 } } },
+  },
+  moments = {
+    { when = "gear", sounds = { "burst", "tail" }, gain = 0.5, vary = { pitch = 0.05, level = 3 } },
+  },
+}

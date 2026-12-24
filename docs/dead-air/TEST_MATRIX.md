@@ -108,14 +108,14 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | Suite | Holds | Labels | Tests | Goldens |
 | --- | --- | --- | --- | --- |
 | `alife` | The pace of the offline world: the same at any frame rate, owed when a pass is cut short, never more than a round; the time a pass of it takes; and which objects the player's distance brings online and sends away. | unit | 4 | - |
-| `animation` | Skeletons under test: the game's own models without their meshes, posed by their own motions. | golden, gamedata | 16 | `animation_poses.txt`, `animation_timing.txt` |
+| `animation` | Skeletons under test: the game's own models without their meshes, posed by their own motions. | golden, gamedata | 21 | `animation_poses.txt`, `animation_timing.txt` |
 | `assets` | The loader every kind of asset goes through (xrAssets): what is needed sooner comes first, a ticket names one work, a frame finishes what it has time for, and a store keeps what is used and lets go of the rest. | unit | 11 | - |
 | `belief` | What a creature takes to be so (src/xrGame/ai/perception/beliefs.h): which of two estimates is kept and how one ages. | unit | 7 | - |
 | `bindings` | Everything the engine gives to scripts, by the names and the kinds of values Lua sees: a script written for any earlier version calls these. What a C++ type is called and how a value reaches the engine is no part of it. | golden | 2 | `bindings/class_ids.txt`, `bindings/scripts.txt` |
 | `brains` | How a mutant chooses what to do (src/xrGame/ai/monsters/skills.h): the rows of every species against its rules written out as code, over all the facts they ask for. | unit | 7 | - |
 | `camera` | The view of an actor (xrEngine/camera): a pose and the matrix of it, dampers that do not see the frame rate, effects over it, another camera come to without a jump, and the box that keeps it out of walls. | unit | 16 | - |
 | `card` | What is kept for the account of a card that hangs or is lost, with this program as the card. | unit | 5 | - |
-| `clips` | The store of the keys of motions and the mix of them, over made up clips: no game is needed. | unit | 6 | - |
+| `clips` | The store of the keys of motions and the mix of them, over made up clips: no game is needed. | unit | 7 | - |
 | `clips_bench` | the times of `clips` | bench | 1 | - |
 | `clock` | The clock shaders and animations read (xrCore/FrameClock.h): waves and milliseconds stay exact after a day of play. | unit | 3 | - |
 | `clusters` | The cluster hierarchy of a mesh (docs/dead-air/CLUSTERS.md): every cluster holds its bounds, the error and the sphere of a parent cover its children's, and a cut chosen by the error on the screen has no crack from wherever it is looked at. | unit | 5 | - |
@@ -156,7 +156,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `items_bench` | the times of `items` | bench | 1 | - |
 | `jobs` | The scheduler: tasks of the frame, jobs of the background, what follows what, and who runs it. | unit | 15 | - |
 | `kernel` | The small types of xrCore: strings and shared memory kept once, readers against damaged bytes, packets. | unit | 12 | - |
-| `layers` | What stands over the motions of a skeleton, without a skeleton: the order of the layers, their weights, their end. | unit | 3 | - |
+| `layers` | What stands over the motions of a skeleton, without a skeleton: the order of the layers, their weights, their end. | unit | 4 | - |
 | `limbs` | The legs of anything, without a game: two bones that reach a place, a foot on a slope, a step, a wall and a ceiling, and the way of a foot between the motion and the ground. | unit | 15 | - |
 | `load` | The graph of a level's loading (xrEngine/Load/LoadGraph.h) without a game: the order of the main line, needs and marks, a loading given up or dropped, a table that cannot be run, the report. | unit | 7 | - |
 | `lua` | What saves and scripts take for granted of the Lua runtime: the order in which pairs() walks a table (a script writes a save with one walk and reads it with another) and the bytes of marshal, which the .scoc of a save is made of. | golden, gamedata | 8 | `lua/marshal.txt`, `lua/table_order.txt` |
@@ -199,7 +199,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `script_method_bench` | the times of `script_method` | bench | 1 | - |
 | `services` | What the services make of the files a release publishes. The files come from outside: whatever they hold, nothing of them reaches a path or a package that the author did not name. | unit | 4 | - |
 | `solver` | The solver of rigid bodies (src/xrPhysics/Solver, docs/dead-air/ENGINE_ARCHITECTURE.md, section 5), without the game's objects: bodies over a ground of triangles. | unit | 14 | - |
-| `sound` | The sound engine without a device: the meter against known signals, and the scenes of data/sound played twice into a recording. | unit | 9 | - |
+| `sound` | The sound engine without a device: the meter against known signals, and the scenes of data/sound played twice into a recording. | unit | 15 | - |
 | `sound_bench` | the times of `sound` | bench | 1 | - |
 | `spare_time` | What a frame has to spare: told by what the frames before it waited, never more than they did. | unit | 2 | - |
 | `spatial` | The octree of the level's objects (xrCDB/ISpatial.h): its answers are those of the released engine, in one order, while other threads ask and things move. | golden | 7 | `spatial_answers.txt` |

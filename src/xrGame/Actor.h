@@ -2,6 +2,7 @@
 
 #include "xrEngine/Feel_Touch.h"
 #include "xrEngine/Feel_Sound.h"
+#include "xrCore/AnyButLast.h"
 #include "xrEngine/IInputReceiver.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Actor_Flags.h"
@@ -254,6 +255,7 @@ protected:
     // media
     SndShockEffector* m_sndShockEffector;
     xr_vector<ref_sound> sndHit[ALife::eHitTypeMax];
+    AnyButLast m_hit_takes[ALife::eHitTypeMax];
     ref_sound sndDie[SND_DIE_COUNT];
 
     float m_fCamHeightFactor;
@@ -333,9 +335,8 @@ public:
     SActorMotions* m_anims;
     SActorVehicleAnims* m_vehicle_anims;
 
-    CBlend* m_current_legs_blend;
-    CBlend* m_current_torso_blend;
-    CBlend* m_current_jump_blend;
+    BlendRef m_current_legs_blend;
+    BlendRef m_current_torso_blend;
     MotionID m_current_legs;
     MotionID m_current_torso;
     MotionID m_current_head;

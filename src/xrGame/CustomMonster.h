@@ -308,7 +308,7 @@ private:
     bool m_movement_enabled_before_animation_controller;
 
 public:
-    virtual void create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation);
+    virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation);
     virtual void destroy_anim_mov_ctrl();
     virtual void ForceTransform(Fmatrix const& m);
 

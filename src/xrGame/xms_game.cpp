@@ -8,6 +8,7 @@
 #include "xms_world.h"
 #include "xms_pda.h"
 #include "xms_screens.h"
+#include "xms_sound_event.h"
 #include "save_extension_gameplay.h"
 #include "save_extension_chunk_ids.h"
 #include "dialog_definitions.h"
@@ -3245,12 +3246,20 @@ end
 
 -- The streamer mode and the radio's music of the modules (docs/dead-air/MODDING.md, "Streamer mode",
 -- "Screens and music"; docs/dead-air/RADIO.md); feature-test with xms.sound_api.
-xms.sound_api = 1
+xms.sound_api = 2
 xms.streamer_mode = xms_native_streamer_mode           -- () -> true while snd_streamer_mode is on
 xms.sound_copyrighted = xms_native_sound_copyrighted   -- (sound name) -> true when it is copyrighted
 xms.sound_replacement = xms_native_sound_replacement   -- (sound name) -> what plays in its place in the mode | nil
 xms.radio = xms_native_radio                           -- () -> { only, tracks = {...}, playlists = {...} }
 xms.music_next = xms_native_music_next                 -- (key, { { name, weight }, ... }, in_order) -> row | nil
+-- (name of a sound event or a sound, object [, offset [, bone]]) -> a sound that goes with the object and follows the
+-- numbers it is told, nil when there is none of that name: MODDING.md, "A sound event"
+function xms.sound_event(name, object, offset, bone)
+    if not object or not xms_native_sound_event_exists(name) then return nil end
+    local event = xms_sound_event(name, object)
+    if offset or bone then event:hang(offset or vector():set(0, 0, 0), bone or "") end
+    return event
+end
 
 -- Console commands of the modules (docs/dead-air/MODDING.md, "Console commands"); feature-test
 -- with xms.commands_api. mod.ltx [commands] name = <script>.<function>: the engine calls
@@ -3531,6 +3540,7 @@ void xms_registrator::script_register(lua_State* luaState)
     ];
     XmsWorld::ScriptRegister(luaState);
     XmsPda::ScriptRegister(luaState);
+    XmsSoundEvent::script_register(luaState);
 
     // defer the bootstrap to the end of CScriptEngine::init - the base Lua
     // libraries are not open yet while export_all is running

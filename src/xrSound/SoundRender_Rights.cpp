@@ -3,6 +3,7 @@
 
 #include "stdafx.h"
 
+#include "SoundNames.h"
 #include "SoundRender_Core.h"
 #include "SoundRender_Emitter.h"
 #include "SoundRender_Scene.h"
@@ -48,49 +49,6 @@ Rights& rights()
     return state;
 }
 
-// The game's name of a sound: lower case, back slashes, no leading slash, no .ogg.
-xr_string normal(pcstr name)
-{
-    xr_string out = name ? name : "";
-    for (char& c : out)
-        c = c == '/' ? '\\' : char(tolower(u8(c)));
-    const size_t first = out.find_first_not_of(" \t\\");
-    const size_t last = out.find_last_not_of(" \t");
-    out = first == xr_string::npos ? xr_string() : out.substr(first, last - first + 1);
-    if (out.size() > 4 && out.ends_with(".ogg"))
-        out.resize(out.size() - 4);
-    return out;
-}
-
-bool matches(pcstr mask, pcstr name)
-{
-    pcstr star = nullptr;
-    pcstr resume = nullptr;
-    while (*name)
-    {
-        if (*mask == '*')
-        {
-            star = mask++;
-            resume = name;
-        }
-        else if (*mask == *name)
-        {
-            ++mask;
-            ++name;
-        }
-        else if (star)
-        {
-            mask = star + 1;
-            name = ++resume;
-        }
-        else
-            return false;
-    }
-    while (*mask == '*')
-        ++mask;
-    return !*mask;
-}
-
 // Whether the sound is marked, and the replacement the one that marks it names.
 bool marked(const xr_string& name, xr_string* replacement)
 {
@@ -101,7 +59,7 @@ bool marked(const xr_string& name, xr_string* replacement)
         return true;
     }
     for (const ListLine& line : rights().list)
-        if (matches(line.mask.c_str(), name.c_str()))
+        if (SoundNames::matches(line.mask.c_str(), name.c_str()))
         {
             if (replacement)
                 *replacement = line.replacement;
@@ -112,7 +70,7 @@ bool marked(const xr_string& name, xr_string* replacement)
 
 const Verdict& verdict(pcstr raw)
 {
-    const xr_string name = normal(raw);
+    const xr_string name = SoundNames::normal(raw);
     Rights& r = rights();
     std::lock_guard guard(r.lock);
     if (const auto it = r.verdicts.find(name); it != r.verdicts.end())
@@ -153,7 +111,8 @@ void snd_rights_read()
             if (ini.section_exist(kListSection))
                 for (const auto& item : ini.r_section(kListSection).Data)
                     if (item.first.size())
-                        r.list.push_back({ normal(item.first.c_str()), normal(item.second.c_str()) });
+                        r.list.push_back(
+                            { SoundNames::normal(item.first.c_str()), SoundNames::normal(item.second.c_str()) });
         }
     }
     u32 described = 0;

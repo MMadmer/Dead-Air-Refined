@@ -1,5 +1,7 @@
 #pragma once
 
+#include "xrCore/Animation/Blends.h"
+
 class IKinematicsAnimated;
 class CBlend;
 class CGameObject;
@@ -14,6 +16,6 @@ private:
 
 public:
     anim_script_callback() : on_end(false), on_begin(false), is_set(false) {}
-    CBlend* play_cycle(IKinematicsAnimated* sa, const shared_str& anim);
+    BlendRef play_cycle(IKinematicsAnimated* sa, const shared_str& anim);
     void update(CGameObject& O);
 };

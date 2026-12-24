@@ -659,7 +659,7 @@ void CEntityAlive::net_Relcase(IGameObject* object)
 
 Fvector CEntityAlive::predict_position(const float& time_to_check) const { return (Position()); }
 Fvector CEntityAlive::target_position() const { return (Position()); }
-void CEntityAlive::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
+void CEntityAlive::create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation)
 {
     bool b_animation_movement_controlled = animation_movement_controlled();
     inherited::create_anim_mov_ctrl(b, start_pose, local_animation);

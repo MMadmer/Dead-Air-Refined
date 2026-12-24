@@ -47,24 +47,17 @@ void character_hit_animation_controller::SetupHitMotions(IKinematicsAnimated& ca
 
     base_bone = smart_cast<IKinematics*>(&ca)->LL_BoneID("bip01_spine1"); // bip01_spine1
     for (u16 i = 0; num_anims > i; ++i)
-        block_blends[i] = nullptr;
+        block_blends[i] = {};
 }
 
-IC void set_blend_params(CBlend* B)
-{
-    if (!B)
-        return;
-    B->blendAmount = 1.0;
-}
-
-IC void play_cycle(IKinematicsAnimated* CA, const MotionID& m, u8 channel, CBlend*& blend_block, float base_power)
+IC void play_cycle(IKinematicsAnimated* CA, const MotionID& m, u8 channel, BlendRef& blend_block, float base_power)
 {
     if (!m.valid())
         return;
 
     const BOOL mixin = TRUE;
     float power = base_power;
-    if (blend_block && blend_block->blend_state() != CBlend::eFREE_SLOT)
+    if (blend_block)
     {
         float blend_pecent = blend_block->timeCurrent / blend_block->timeTotal;
         if (blend_pecent < g_params.block_blend)
@@ -72,14 +65,13 @@ IC void play_cycle(IKinematicsAnimated* CA, const MotionID& m, u8 channel, CBlen
         if (blend_pecent < g_params.reduce_blend)
             power *= g_params.reduce_power_factor;
     }
-    CBlend* B = (CA->PlayCycle(m, mixin, nullptr, nullptr, channel));
-    if (B)
+    blend_block = CA->PlayCycle(m, mixin, nullptr, nullptr, channel);
+    if (blend_block)
     {
         // Hit channels own their power and falloff independently from normal cycles.
-        B->blendAmount = power;
-        B->blendPower = power;
+        blend_block->blendAmount = power;
+        blend_block->blendPower = power;
     }
-    blend_block = B;
 }
 
 void character_hit_animation_controller::PlayHitMotion(

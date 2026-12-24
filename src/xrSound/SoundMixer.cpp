@@ -22,6 +22,13 @@ constexpr double SOON = .001; // what begins no later than that begins at once
 // has stood still.
 constexpr double CLOCK_DRIFT = 2e-4;
 constexpr double CLOCK_BREAK = .1;
+
+// The volume of the world is not the music's.
+SoundVoice::Tick music_tick(SoundVoice::Tick tick)
+{
+    tick.volume = 1.f;
+    return tick;
+}
 } // namespace
 
 bool SoundMixer::open(pcstr device, SoundDevice::Headphones headphones)
@@ -66,6 +73,9 @@ bool SoundMixer::create()
         m_free.push_back(voice.get());
         m_voices.push_back(std::move(voice));
     }
+    m_mix.emplace(m_table);
+    for (SoundFrame& frame : m_frames)
+        frame.volumes = m_table.volumes();
     m_opened = std::chrono::steady_clock::now();
     m_ticked = now();
     return true;
@@ -204,6 +214,9 @@ u32 SoundMixer::tick()
     const SoundVoice::Tick step{
         .dt = dt, .clock = m_device.clock(), .volume = m_volume, .effects = frame.effects };
 
+    mix_buses(step);
+    const SoundMix::Gains& buses = m_mix->gains();
+
     m_device.begin_changes();
     if (fresh)
     {
@@ -219,14 +232,14 @@ u32 SoundMixer::tick()
     }
     for (SoundVoice* voice : m_playing)
         if (voice)
-            (void)voice->update(step);
-    std::erase_if(m_leaving, [this, &step](SoundVoice* voice) {
-        if (voice->update(step))
+            (void)voice->update(step, buses);
+    std::erase_if(m_leaving, [this, &step, &buses](SoundVoice* voice) {
+        if (voice->update(step, buses))
             return false;
         m_free.push_back(voice);
         return true;
     });
-    m_music.update(frame, dt, begun);
+    m_music.update(frame, music_tick(step), buses, begun);
     start_ready(begun);
     m_device.end_changes();
 
@@ -237,7 +250,24 @@ u32 SoundMixer::tick()
     bool restless = false;
     each_voice([&restless](const SoundVoice& voice) { restless = restless || voice.restless(); });
     tell_report(begun, now() - begun);
-    return more ? 0 : restless || m_volume != frame.volume ? REST_RESTLESS : REST;
+    return more ? 0 : restless || m_volume != frame.volume || m_mix->restless() ? REST_RESTLESS : REST;
+}
+
+// What every voice is about to sound like, and what the buses make of all of it.
+void SoundMixer::mix_buses(const SoundVoice::Tick& tick)
+{
+    const SoundFrame& frame = *m_heard;
+    const SoundRanges range = frame.range != SoundRanges::Auto ? frame.range :
+        m_device.on_headphones()                               ? SoundRanges::Headphones :
+                                                                 SoundRanges::Speakers;
+    m_mix->begin(frame.volumes, tick.dt);
+    for (SoundVoice* voice : m_playing)
+        if (voice)
+            voice->measure(*m_mix, range, tick);
+    for (SoundVoice* voice : m_leaving)
+        voice->measure(*m_mix, range, tick);
+    m_music.each_voice([&](SoundVoice& voice) { voice.measure(*m_mix, range, music_tick(tick)); });
+    m_mix->finish(m_table.range(range));
 }
 
 // What the game and the system have asked for since the last tick; true when there is a new frame.
@@ -311,7 +341,7 @@ void SoundMixer::place_voices(double now)
         else if (parting->ended)
             voice->finish();
         else
-            voice->leave(SoundVoice::FADE, parting->lag);
+            voice->leave(std::max(parting->fade, SoundVoice::FADE), parting->lag);
         m_leaving.push_back(std::exchange(voice, nullptr));
     }
     for (size_t place = 0; place < frame.voices.size(); ++place)
@@ -392,6 +422,7 @@ void SoundMixer::tell_report(double now, double took)
     }
     m_counters.longest = std::max(m_counters.longest, m_counters.busy);
     m_counters.cache = m_cache.counters();
+    m_counters.mix = m_mix->meters();
 
     ScopeLock lock(&m_lock);
     for (size_t place = 0; place < m_playing.size(); ++place)

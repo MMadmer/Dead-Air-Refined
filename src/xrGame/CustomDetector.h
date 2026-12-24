@@ -4,7 +4,7 @@
 #include "HudSound.h"
 #include "CustomZone.h"
 #include "Artefact.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "light_fixture.h"
 
 class CCustomZone;

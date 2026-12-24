@@ -10,7 +10,6 @@ using TTime = u32;
 #define COLOR_GREEN COLOR(0, 255, 0)
 #define COLOR_BLUE COLOR(0, 0, 255)
 
-class CBlend;
 
 // специальные параметры анимаций (animation spec params)
 #define ASP_MOVE_BKWD (1 << 0)
@@ -386,7 +385,6 @@ private:
 
 public:
     shared_str name;
-    CBlend* blend;
 
     struct
     {

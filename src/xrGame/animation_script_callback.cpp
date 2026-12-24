@@ -6,27 +6,27 @@
 #include "game_object_space.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 
-CBlend* PlayMotionByParts(
+BlendRef PlayMotionByParts(
     IKinematicsAnimated* sa, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam)
 {
-    CBlend* ret = nullptr;
+    BlendRef ret;
     CMotionDef* md = sa->LL_GetMotionDef(motion_ID);
     if (!md)
-        return nullptr;
+        return ret;
 
     if (md->bone_or_part != BI_NONE)
         return sa->LL_PlayCycle(md->bone_or_part, motion_ID, bMixIn, Callback, CallbackParam);
 
     for (u16 i = 0; i < MAX_PARTS; ++i)
     {
-        CBlend* blend = sa->LL_PlayCycle(i, motion_ID, bMixIn, Callback, CallbackParam);
+        const BlendRef blend = sa->LL_PlayCycle(i, motion_ID, bMixIn, Callback, CallbackParam);
         if (blend && !ret)
             ret = blend;
     }
     return ret;
 }
 
-CBlend* anim_script_callback::play_cycle(IKinematicsAnimated* sa, const shared_str& anim)
+BlendRef anim_script_callback::play_cycle(IKinematicsAnimated* sa, const shared_str& anim)
 {
     MotionID m = sa->LL_MotionID(anim.c_str());
     R_ASSERT(m.valid());

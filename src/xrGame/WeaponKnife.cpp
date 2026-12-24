@@ -10,7 +10,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Level_Bullet_Manager.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "player_hud.h"
 #include "ActorEffector.h"

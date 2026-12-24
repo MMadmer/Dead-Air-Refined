@@ -668,8 +668,7 @@ static LPCSTR name_bool(BOOL v)
 
 static LPCSTR name_blend_type(CBlend::ECurvature blend)
 {
-    static xr_token token_blend[] = {{"eFREE_SLOT", int(CBlend::eFREE_SLOT)}, {"eAccrue", int(CBlend::eAccrue)},
-        {"eFalloff", int(CBlend::eFalloff)}};
+    static xr_token token_blend[] = {{"eAccrue", int(CBlend::eAccrue)}, {"eFalloff", int(CBlend::eFalloff)}};
     return get_token_name(token_blend, blend);
 }
 /*
@@ -699,7 +698,7 @@ void DBG_AnimBlend(IKinematicsAnimated& ka, const CBlend& B)
         DBG_OutText("motion : name %s, set: %s ", motion.first, motion.second);
     }
     if (dbg_track_obj_flags.test(dbg_track_obj_blends_time))
-        DBG_OutText("time current: %f, time total: %f, frame %d ", B.timeCurrent, B.timeTotal, B.dwFrame);
+        DBG_OutText("time current: %f, time total: %f ", B.timeCurrent, B.timeTotal);
 
     if (dbg_track_obj_flags.test(dbg_track_obj_blends_ammount))
         DBG_OutText("ammount: %f, power: %f  ", B.blendAmount, B.blendPower);

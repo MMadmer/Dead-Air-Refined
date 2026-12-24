@@ -9,7 +9,7 @@
 #pragma once
 
 #include "script_abstract_action.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "ai_monster_space.h"
 #include "script_sound.h"
 #include "ai/monsters/monster_sound_defs.h"
