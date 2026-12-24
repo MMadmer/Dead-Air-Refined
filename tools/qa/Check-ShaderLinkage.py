@@ -13,8 +13,8 @@ It assembles the shader tree the game reads (the unpacked archive's r3 folder, t
 packaging/dead-air-x64/compatibility/gamedata/shaders/r3 on top) and collects every stage combination the
 module's sources can ask for: string literals in the C++ its sources.cmake compiles (r_Pass, r_TessPass,
 PassSET_Shaders), the Lua shader scripts (:begin), the names uber_deffer / uber_shadow put together at run
-time (mirrored, tessellation included), the few variables pinned down in DYNAMIC_PASSES and the passes built
-in code (EXTRA_PIPELINES). A name with no file is linked with stub_default in its place, as CreateShader
+time (mirrored, tessellation included), and the few variables pinned down in DYNAMIC_PASSES.
+A name with no file is linked with stub_default in its place, as CreateShader
 does. Each stage is compiled the way da_dxc_compile_engine compiles it: DXC (Externals/dxc) with its own
 preprocessor and the engine's includer, the shader library's SPIR-V arguments (gvk_shader_compile.cpp), the
 GRIZZLY_* macros, in every permutation of the preset ladder (plus the console-only MSAA alpha-test modes),
@@ -29,8 +29,7 @@ interfaces are read straight out of the SPIR-V.
     python tools\\qa\\Check-ShaderLinkage.py --plain           # the -dxc_plain session (no wave ops, no min16)
 
 A stage name may carry engine options, "name(OPT_A,OPT_B,)": they become defines, as when the blender adds
-them with addShaderOption. Mesh pipelines (a "#ms" vertex slot, an optional "#as" geometry slot) link the
-mesh shader to the pixel shader over its vertex and primitive outputs. tools/qa/Check-DxcShaders.py compiles
+them with addShaderOption. tools/qa/Check-DxcShaders.py compiles
 every shader of the tree with the same code and compares two trees' SPIR-V.
 
 Exit code 1 when a pipeline does not link. Type warnings and
@@ -104,9 +103,8 @@ for _perm in ("MSAA4-atoc", "MSAA4-opt-atoc", "MSAA4-opt-native"):
 # Compile failures that are not linkage problems (permutation names match as shell patterns).
 KNOWN_UNBUILDABLE = {("gather.ps", "*"), ("gtao_render.ps", "MSAA4*")}
 
-# Pipeline order. "as"/"ms" are the amplification and mesh stages.
-STAGES = ("as", "ms", "vs", "hs", "ds", "gs", "ps")
-MESH_STAGES = ("as", "ms")
+# Pipeline order.
+STAGES = ("vs", "hs", "ds", "gs", "ps")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -194,7 +192,6 @@ NATIVE_ARGS = ("-Wno-unknown-pragmas", "-I", ".")
 # A release build's flags (CompileOptimizeMore).
 OPTIMIZE = ("-O3",)
 ENGINE_MODEL_CAP = 0x66
-MESH_MIN_MODEL = 0x65
 
 
 def engine_macros(model, wave_lanes, min16):
@@ -402,13 +399,13 @@ def first_error(msg):
 # The stage interface of a SPIR-V module, read as gvk_spirv_reflect.cpp reads it
 
 
-EXECUTION_MODELS = {0: "vs", 1: "hs", 2: "ds", 3: "gs", 4: "ps", 5: "cs", 5267: "as", 5268: "ms", 5364: "as", 5365: "ms"}
-DEC_BUILTIN, DEC_LOCATION, DEC_PATCH, DEC_PER_PRIMITIVE = 11, 30, 15, 5271
+EXECUTION_MODELS = {0: "vs", 1: "hs", 2: "ds", 3: "gs", 4: "ps", 5: "cs"}
+DEC_BUILTIN, DEC_LOCATION, DEC_PATCH = 11, 30, 15
 SC_INPUT, SC_OUTPUT = 1, 3
 
 
 class Var:
-    __slots__ = ("semantic", "index", "location", "locations", "components", "kind", "patch", "builtin", "primitive")
+    __slots__ = ("semantic", "index", "location", "locations", "components", "kind", "patch", "builtin")
 
     def label(self):
         return f"{self.semantic}{self.index}" if self.builtin is None else f"builtin {self.builtin}"
@@ -416,7 +413,6 @@ class Var:
     def describe(self):
         place = f"loc {self.location}" + (f"+{self.locations - 1}" if self.locations > 1 else "")
         flags = " patch" if self.patch else ""
-        flags += " primitive" if self.primitive else ""
         return f"{self.label():<22} {place:<8} {self.kind}{self.components}{flags}"
 
 
@@ -467,7 +463,6 @@ def spirv_interface(blob):
         d = decos.get(vid, {})
         v = Var()
         v.patch = DEC_PATCH in d
-        v.primitive = DEC_PER_PRIMITIVE in d
         v.builtin = d.get(DEC_BUILTIN)
         v.location = d.get(DEC_LOCATION, -1)
         if v.builtin is None and v.location < 0:
@@ -480,7 +475,7 @@ def spirv_interface(blob):
         v.semantic, v.index = m.group(1).upper(), int(m.group(2) or 0)
         element = types.get(ptr, (0, 0, 0))[2]
         arrayed = not v.patch and ((is_input and out.stage in ("hs", "ds", "gs")) or
-                                   (not is_input and out.stage in ("hs", "ms")))
+                                   (not is_input and out.stage == "hs"))
         if arrayed and types.get(element, (0,))[0] in (28, 29):
             element = types[element][1]
         v.locations, v.components, v.kind = 1, 1, "?"
@@ -530,7 +525,7 @@ def link(producer, outputs, consumer, inputs):
 
 def split_name_options(name):
     """"file(OPT_A,OPT_B,)" -> ("file", ("OPT_A", "OPT_B")): the options-in-name form the blenders use
-    next to addShaderOption (uber_deffer.cpp's tessellation, gpudriven.md's DA_TREE_GD)."""
+    next to addShaderOption (uber_deffer.cpp's tessellation)."""
     base, sep, rest = name.partition("(")
     if not sep:
         return name, ()
@@ -540,20 +535,6 @@ def split_name_options(name):
 class Pipeline:
     def __init__(self, stages, extras=(), origin="", dynamic=False):
         stages = {k: v for k, v in stages.items() if v and v.lower() != "null"}
-        # The engine's mesh names: the mesh shader in the vertex slot ("name#ms"), the amplification
-        # shader in the geometry slot ("name#as"). Options follow the suffix as CreateShader expects
-        # them ("name#ms(OPT,)"); "name(OPT,)#ms" is accepted too.
-        for slot, suffix, stage in (("vs", "#ms", "ms"), ("gs", "#as", "as")):
-            name = stages.get(slot, "")
-            base, sep, rest = name.partition("(")
-            if base.lower().endswith(suffix):
-                name = base[: -len(suffix)] + sep + rest
-            elif name.lower().endswith(suffix):
-                name = name[: -len(suffix)]
-            else:
-                continue
-            del stages[slot]
-            stages[stage] = name
         options = []
         for s in list(stages):
             base, opts = split_name_options(stages[s])
@@ -759,36 +740,6 @@ FORWARDERS = ("blender_recorder", "resourcemanager_scripting", "uber_deffer.cpp"
 
 TESS_METHODS = (("TESS_PN",), ("TESS_HM",), ("TESS_PN", "TESS_HM"))
 
-# Pipelines built in code the collectors cannot read (names put together at run time, passes created by
-# a feature's own file).
-EXTRA_PIPELINES = []
-# The GPU-driven trees (da_gpu_trees.cpp) pair every tree pass's pixel shader with its vertex shader
-# compiled again with DA_TREE_GD; the outputs are the same as the plain variant's.
-# Every tree pipeline of Blender_tree_deferred.cpp (uber_deffer: flat/bump, detail, HQ; base, aref,
-# atoc; steep and detail-bump pixel shaders) and its two shadow casters.
-_gd_pairs = [("shadow_direct_tree", "null"), ("shadow_direct_tree_aref", "shadow_direct_base_aref")]
-for _pspec in ("base", "base_aref", "base_atoc", "base_atoc_aref"):
-    for _d in ("", "_d"):
-        _gd_pairs.append((f"deffer_tree_flat{_d}", f"deffer_{_pspec}_flat{_d}"))
-    _gd_pairs.append(("deffer_tree_bump", f"deffer_{_pspec}_bump"))
-    for _kind in ("bump", "steep"):
-        _gd_pairs.append(("deffer_tree_bump-hq", f"deffer_{_pspec}_{_kind}-hq"))
-        for _d in ("_d", "_db"):
-            _gd_pairs.append(("deffer_tree_bump_d-hq", f"deffer_{_pspec}_{_kind}{_d}-hq"))
-# Put together like uber_deffer's names: a combination the content never builds has no file (dynamic).
-for _vs, _ps in _gd_pairs:
-    EXTRA_PIPELINES.append(Pipeline({"vs": f"{_vs}(DA_TREE_GD,)", "ps": _ps}, (), "da_gpu_trees.cpp", dynamic=True))
-# Mesh-shader grass (Blender_detail_still_deferred.cpp, uber_deffer.cpp): detail elements 2 (wave) and 3
-# (still) pair the grass mesh shader and its amplification shader with the detail pixel shader, the names as
-# the engine spells them.
-for _ms in ("deffer_detail_mesh#ms(DETAIL_WAVE,)", "deffer_detail_mesh#ms"):
-    EXTRA_PIPELINES.append(Pipeline({"vs": _ms, "gs": "deffer_detail_cull#as", "ps": "deffer_base_aref_flat"}, (),
-                                    "Blender_detail_still_deferred.cpp"))
-# Elements 4 (wave) and 5 (still): the shadow-pass variants with the depth-only pixel shader.
-for _ms in ("deffer_detail_mesh#ms(DETAIL_WAVE,DETAIL_DEPTH,)", "deffer_detail_mesh#ms(DETAIL_DEPTH,)"):
-    EXTRA_PIPELINES.append(Pipeline({"vs": _ms, "gs": "deffer_detail_cull#as", "ps": "deffer_detail_mesh_depth"}, (),
-                                    "Blender_detail_still_deferred.cpp"))
-
 
 def lightmapped(tree, vspec):
     """Only level geometry carries a lightmap (a third texture named lmap*); a spec the content
@@ -933,7 +884,7 @@ def collect_cpp(tree, macros, unresolved):
                 if not vspecs or not pspecs:
                     unresolved.append(f"{origin}: uber_deffer({', '.join(args)})")
                     continue
-                variant = (names_of[args[9]],) if len(args) > 9 else ()
+                variant = (names_of[args[8]],) if len(args) > 8 else ()
                 for hq in cpp_bool(args[1]):
                     for aref in cpp_bool(args[4]):
                         for vspec in vspecs:
@@ -1138,12 +1089,9 @@ class Builder:
         return digest
 
     def _compile(self, path, text, entry, stage, pairs):
-        mesh = stage in MESH_STAGES
-        if mesh and self.model < MESH_MIN_MODEL:
-            return Built(error="mesh and amplification shaders need shader model 6.5")
         leaf = path.rsplit("/", 1)[-1]
         spirv, msg = self.dxc.compile(text, leaf, entry, engine_target(stage, self.model),
-                                      2021 if mesh else self.language(path), pairs + self.macros, ENGINE_ARGS)
+                                      self.language(path), pairs + self.macros, ENGINE_ARGS)
         if spirv is None:
             return Built(error=first_error(msg))
         try:
@@ -1212,21 +1160,15 @@ def variants(pipeline, tree, perms):
 
 
 def check_pipeline(builder, pipeline, label, perm, defines):
-    """-> (issues, compile problems, missing files, files replaced by the stub, note). note is None or
-    (kind, text): "unavailable" a mesh pipeline the session's shader model cannot build."""
+    """-> (issues, compile problems, missing files, files replaced by the stub)"""
     order = [s for s in STAGES if s in pipeline.stages]
-    mesh = any(s in MESH_STAGES for s in order)
-    if mesh and builder.model < MESH_MIN_MODEL:
-        return [], [], [], [], ("unavailable", f"shader model {builder.model >> 4}.{builder.model & 0xF} "
-                                               "has no mesh shaders")
     built = {s: builder.build(s, pipeline.stages[s], defines) for s in order}
-    # CreateShader falls back to stub_default.<stage> for a file that is not there (mesh stages have no
-    # stand-in), so a name the source spells out still makes a pipeline - with the stub in it. Put-together
-    # names with no file are combinations the content never asks for.
+    # CreateShader falls back to stub_default.<stage> for a file that is not there, so a name the source
+    # spells out still makes a pipeline - with the stub in it. Put-together names with no file are combinations the content never asks for.
     stubbed = []
     if not pipeline.dynamic:
         for s in order:
-            if built[s].missing and s not in MESH_STAGES:
+            if built[s].missing:
                 stubbed.append(f"{pipeline.stages[s]}.{s}")
                 built[s] = builder.build(s, "stub_default", defines)
     missing = [f"{pipeline.stages[s]}.{s}" for s in order if built[s].missing]
@@ -1239,16 +1181,13 @@ def check_pipeline(builder, pipeline, label, perm, defines):
                 continue
             problems.append(f"{pipeline.stages[s]}.{s}: {b.error}")
     if missing or any(built[s].iface is None for s in order):
-        return [], problems, missing, stubbed, None
+        return [], problems, missing, stubbed
     issues = []
     for a, b in zip(order, order[1:]):
-        # An amplification shader hands the mesh shader a payload, not an interface.
-        if a == "as":
-            continue
         tag = f"{a.upper()}->{b.upper()}" + ("(stub)" if {a, b} & {x.rsplit(".", 1)[1] for x in stubbed} else "")
         for issue in link(a, built[a].iface.outputs, b, built[b].iface.inputs):
             issues.append((tag,) + issue)
-    return issues, problems, missing, stubbed, None
+    return issues, problems, missing, stubbed
 
 
 def compress_labels(labels, run):
@@ -1281,7 +1220,7 @@ def compress_labels(labels, run):
 def collect(tree):
     """Every pipeline of the module, one entry per stage combination with all its origins."""
     unresolved = []
-    sources = collect_cpp(tree, {"NDEBUG": "1"}, unresolved) + collect_lua(tree, unresolved) + EXTRA_PIPELINES
+    sources = collect_cpp(tree, {"NDEBUG": "1"}, unresolved) + collect_lua(tree, unresolved)
     pipelines = {}
     for p in sources:
         k = p.key()
@@ -1321,7 +1260,7 @@ def main():
         sys.exit(f"no shader tree under {args.unpack} / {args.loose}")
     pipelines, unresolved = collect(tree)
     selected = [p for p in pipelines.values()
-                if ("ps" in p.stages or "ms" in p.stages) and
+                if "ps" in p.stages and
                 (not args.filter or any(args.filter.lower() in n.lower() for n in p.stages.values()))]
     if args.list:
         for p in sorted(selected, key=lambda p: p.title().lower()):
@@ -1368,14 +1307,12 @@ def main():
     order = [label for _, label, _, _ in jobs]
     order = sorted(set(order), key=order.index)
     errors = 0
-    broken, warned, compile_fail, missing_literal, missing_dynamic, notes = [], [], {}, {}, {}, {}
+    broken, warned, compile_fail, missing_literal, missing_dynamic = [], [], {}, {}, {}
     for p in selected:
         per = results.get(p.key(), [])
         run = sorted((label for label, _ in per), key=order.index)
         grouped = {}
-        for label, (issues, problems, missing, stubbed, note) in per:
-            if note:
-                notes.setdefault((p.title(), note[1]), [[], run])[0].append(label)
+        for label, (issues, problems, missing, stubbed) in per:
             for issue in issues:
                 grouped.setdefault(issue, []).append(label)
             for prob in problems:
@@ -1415,10 +1352,6 @@ def main():
         print("\n== Warnings (the pipeline links, but the data is reinterpreted)")
         for p, issues, run in sorted(warned, key=lambda t: t[0].title().lower()):
             show(p, issues, run)
-    if notes:
-        print("\n== Mesh pipelines this shader model cannot build (the engine draws the vertex path)")
-        for (title, why), (labels, run) in sorted(notes.items()):
-            print(f"{title}\n    {why}\n    in {compress_labels(labels, run)}")
     if compile_fail:
         print("\n== Shaders that do not compile in a permutation (no linkage verdict for those)")
         for (title, prob), (labels, run) in sorted(compile_fail.items()):

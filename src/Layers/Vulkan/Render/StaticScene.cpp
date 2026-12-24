@@ -5,7 +5,6 @@
 
 #include "FHierrarhyVisual.h"
 #include "r__sector.h"
-#include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "xrCommon/xr_hash_map.h"
 
 namespace xray::render
@@ -43,7 +42,6 @@ float reach_of(float radius, u32 quality)
 void StaticScene::clear()
 {
     m_sectors.clear();
-    m_nodes_drawn.clear();
     m_outdated = true;
 }
 
@@ -66,7 +64,6 @@ void StaticScene::flatten(const xr_vector<CSector*>& level)
 
     m_sectors.clear();
     m_sectors.resize(level.size());
-    u32 nodes = 0;
     for (size_t id = 0; id < level.size(); ++id)
     {
         Sector& sector = m_sectors[id];
@@ -101,12 +98,6 @@ void StaticScene::flatten(const xr_vector<CSector*>& level)
                 add_parts(add_parts, static_cast<FHierrarhyVisual*>(visual));
                 group.part_count[i] = u32(sector.parts.size()) - group.first_part[i];
             }
-            if (const u32 node = da_gpu_trees_node(visual); node != u32(-1))
-            {
-                group.registered |= bit;
-                group.nodes[i] = node;
-                nodes = std::max(nodes, node + 1);
-            }
             if (const auto it = known.find(visual); it != known.end())
             {
                 const auto& [from, k] = it->second;
@@ -136,7 +127,6 @@ void StaticScene::flatten(const xr_vector<CSector*>& level)
         if (dxRender_Visual* root = level[id]->root())
             walk(walk, root);
     }
-    m_nodes_drawn.assign((nodes + 31) / 32, 0);
     m_outdated = false;
 }
 
@@ -160,7 +150,6 @@ void StaticScene::frame(const xr_vector<CSector*>& level)
     m_frame = Device.dwFrame;
     m_camera = Device.vCameraPosition;
 
-    std::fill(m_nodes_drawn.begin(), m_nodes_drawn.end(), 0u);
     const LeafDistance distance{ m_camera, _sqr(Device.fFOV / 67.f), r_ssaDISCARD };
     for (Sector& sector : m_sectors)
     {
@@ -172,11 +161,6 @@ void StaticScene::frame(const xr_vector<CSector*>& level)
                 group.fading = 0;
             }
             group.take(group.measure(distance), Device.fTimeGlobal, ps_r__fade_time);
-            for (u64 left = group.registered & group.drawn; left; left &= left - 1)
-            {
-                const u32 node = group.nodes[std::countr_zero(left)];
-                m_nodes_drawn[node / 32] |= 1u << node % 32;
-            }
         }
     }
 }

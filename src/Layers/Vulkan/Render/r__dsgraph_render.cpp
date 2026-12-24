@@ -15,7 +15,6 @@
 #include "LightTrack.h"
 #include "FSkinned.h"
 #include "dxUIRender.h"
-#include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 
@@ -24,13 +23,6 @@ extern float psHUD_FOV;
 namespace xray::render
 {
 using namespace R_dsgraph;
-
-// Batching does not just draw differently - it SORTS the draw list and REMOVES whatever
-// it drew in batches. Any change that alters the draw list composition must carry a kill
-// switch: without one, "an object vanished at a certain angle" has to be debugged by
-// reasoning instead of by flipping a single value. Outside the anonymous namespace: the
-// console handle links against it.
-int ps_r__tree_batch = 1;
 
 extern float r_ssaHZBvsTEX;
 extern float r_ssaGLOD_start, r_ssaGLOD_end;
@@ -161,9 +153,6 @@ bool get_tree_instance_constants(CBackend& cmd_list, R_constant*& instance_data,
 
 bool render_tree_batches(CBackend& cmd_list, mapNormalItems& items, bool fade)
 {
-    if (!ps_r__tree_batch)
-        return false;
-
     R_constant* instance_data{};
     R_constant* instance_control{};
     if (!get_tree_instance_constants(cmd_list, instance_data, instance_control))
@@ -674,7 +663,7 @@ void R_dsgraph_structure::render_static_parallel(bool fade)
         sort_pass_items(list);
         for (auto* pass : list)
         {
-            // Trees batch, wind and go through ExecuteIndirect on the immediate context.
+            // Trees batch and take their wind on the immediate context.
             const bool plain = pass_binds_anywhere(pass->first) &&
                 std::all_of(pass->second.begin(), pass->second.end(), [](const _NormalItem& item) {
                     return item.pVisual->Type == MT_NORMAL || item.pVisual->Type == MT_PROGRESSIVE;
@@ -831,9 +820,6 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                     if (item.pVisual->Type == MT_TREE_ST || item.pVisual->Type == MT_TREE_PM)
                     {
                         auto* tree = static_cast<FTreeVisual*>(item.pVisual);
-                        // The GPU-driven trees integrate their roots at the frame's start.
-                        if (da_gpu_trees_draws(tree))
-                            continue;
                         if (tree->NeedsWindUpdate())
                             windVisuals.push_back(tree);
                     }
@@ -875,14 +861,6 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                     continue;
                 }
 
-                // The registered trees of this pass through ExecuteIndirect; the rest as before.
-                if (da_gpu_trees_draw_pass(cmd_list, it->first, items, o.phase))
-                {
-                    if (items.empty())
-                        continue;
-                    cmd_list.set_Pass(it->first);
-                    cmd_list.apply_lmaterial();
-                }
                 if (render_tree_batches(cmd_list, items, fade) && items.empty())
                     continue;
                 render_static_items(cmd_list, items, fade, o.phase == CRender::PHASE_SMAP);
@@ -966,14 +944,6 @@ void R_dsgraph_structure::render_graph(u32 _priority)
     }
     if (timed)
         GpuTimers.End(CGpuTimers::SceneDynamic);
-
-    // The GPU-driven trees of this view after every CPU-drawn object of priority 0: the depth already
-    // holds the occluders when the crowns rasterise (and when the main view's Hi-Z is built).
-    if (_priority == 0 && gd_view)
-    {
-        CGpuTimerScope gpu_gd_trees(CGpuTimers::SceneGdTrees, timed);
-        da_gpu_trees_view_render(*this);
-    }
 
     RImplementation.BasicStats.Primitives.End(); // XXX: Refactor a bit later
 }

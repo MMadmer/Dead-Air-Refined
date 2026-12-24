@@ -47,7 +47,6 @@ UINT xrRender_vulkan_disabled_features()
         {"-vk_no_vertex_input", gvk::NativeFeatureVertexInput},
         {"-vk_no_rebar", gvk::NativeFeatureRebar},
         {"-vk_no_vrs", gvk::NativeFeatureShadingRate},
-        {"-vk_no_ms", gvk::NativeFeatureMeshShaders},
         {"-vk_no_gpl", gvk::NativeFeaturePipelineLibrary},
         {"-vk_no_multidraw", gvk::NativeFeatureMultiDraw},
         {"-vk_no_d24", gvk::NativeFeatureDepth24},

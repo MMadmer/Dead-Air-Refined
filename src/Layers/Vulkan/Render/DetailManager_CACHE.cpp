@@ -56,9 +56,6 @@ void CDetailManager::cache_Task(int gx, int gz, Slot* D)
         // the new one.
         for (InstanceRowVec& rows : part.r_rows)
             rows.clear();
-        // The mesh path's GPU copy of the old place goes too.
-        ++part.gen;
-        ms_Release(part);
     }
     // Refresh at the first visibility pass instead of the old place's schedule.
     D->frame = 0;

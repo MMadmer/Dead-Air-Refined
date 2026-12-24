@@ -43,8 +43,6 @@
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_reeds.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
-#include "Layers/Vulkan/Deferred/da_gpu_trees.h"
-#include "Layers/Vulkan/Deferred/da_offload.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Deferred/da_dxc.h"
 #include "Layers/Vulkan/Deferred/da_texload.h"
@@ -156,11 +154,8 @@ void CRender::level_Load(IReader* fs)
     // XMS: module-added geometry goes in right after the sectors exist
     LoadOverlayVisuals();
 
-    // The offloads' auto choice measures the new level from scratch; its path decides whether the GPU
-    // registry (built below in auto either way) is applied from the first frame.
-    da_offload_level_load();
     g_pGamePersistent->LoadPump();
-    // The stock bushes and trees the procedural vegetation stands in for, before the GPU registry leaves them out.
+    // The stock bushes and trees the procedural vegetation stands in for.
     da_veg_level_load();
     g_pGamePersistent->LoadPump();
     // The voxel terrain's maps, which the ground window, the snow and the blades read beside the collision mesh.
@@ -176,7 +171,7 @@ void CRender::level_Load(IReader* fs)
     g_pGamePersistent->LoadPump();
     da_grass_level_load();
     g_pGamePersistent->LoadPump();
-    // The stock reeds the blades' reed beds stand in for (the same census), before the GPU registry leaves them out.
+    // The stock reeds the blades' reed beds stand in for (the same census).
     da_reeds_level_load();
     g_pGamePersistent->LoadPump();
     // The stock path's vegetation whose billboard cells the bake draws again (the census of da_veg_level_load).
@@ -187,8 +182,6 @@ void CRender::level_Load(IReader* fs)
     // counted) and before everything below that walks the finished tree.
     LoadPieces();
 
-    // Every tree of the level is known now, module overlays included: the GPU registry.
-    da_gpu_trees_level_load();
     // The level's static visuals by clusters: their hierarchy from the disk cache or built on worker threads while the
     // game starts; the stock draws stand in until it is on the GPU.
     da_clusters_level_load();
@@ -308,7 +301,6 @@ void CRender::level_Unload()
 
     // First the GPU users of the level's geometry: ray tracing waits for its work and frees the scene.
     da_rt_level_unload();
-    da_gpu_trees_level_unload();
     da_clusters_level_unload();
     Statics.clear();
 
@@ -1887,15 +1879,13 @@ void CRender::ReleasePiece(LevelPieces& pieces, u32 index)
 
 void CRender::NotifyPieces(bool before, bool visible)
 {
-    // As the vegetation's switches do (da_veg_apply_switch): the GPU-driven trees and the ray tracing scene let go of
-    // the tree before it changes and gather it again after.
+    // As the vegetation's switches do (da_veg_apply_switch): the ray tracing scene lets go of the tree before it changes
+    // and gathers it again after.
     if (before)
     {
-        da_gpu_trees_level_unload();
         da_rt_level_unload();
         return;
     }
-    da_gpu_trees_level_load();
     da_rt_level_load();
     Statics.outdate();
     // The lamps' cached static slices and the rain's map hold the casters they drew, and their lists of a piece's

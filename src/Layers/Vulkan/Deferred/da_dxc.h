@@ -37,7 +37,7 @@ struct DaDxcNative
     pcstr path{};   // file under the shader root, e.g. "rt/rt_ao.hlsl"; names `source` when that is set
     pcstr source{}; // embedded text instead of the file (includes still resolve through the file system)
     pcstr entry{};
-    pcstr target{}; // "cs_6_5", "ms_6_5", ...
+    pcstr target{}; // "cs_6_5", "vs_6_6", ...
     const DaDxcDefine* defines{};
     u32 define_count{};
     u32 flags{}; // DaDxcNativeFlags
@@ -64,9 +64,9 @@ pcstr da_dxc_cache_dir();
 pcstr da_dxc_pack_dir();
 
 // One engine shader through DXC: the source with the engine's includer and macros (plus the GRIZZLY_* macros),
-// DXC's own preprocessor, the engine's arguments. `target` is the engine's ("vs_5_0", "ms_6_5"): the stage letters
-// are kept, the model becomes the session's. Mesh and amplification shaders compile at HLSL 2021, everything else at
-// 2018. `object` receives the container v2; on failure `error` holds the first error line.
+// DXC's own preprocessor, the engine's arguments. `target` is the engine's ("vs_5_0", "cs_6_5"): the stage letters
+// are kept, the model becomes the session's; a shader states its language itself (HLSL 2018 when it does not).
+// `object` receives the container v2; on failure `error` holds the first error line.
 bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const gvk::ShaderMacro* macros, pcstr entry,
     pcstr target, xr_vector<u8>& object, xr_string& error);
 

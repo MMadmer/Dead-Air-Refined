@@ -12,13 +12,13 @@ namespace xray::render
 struct R_dsgraph_structure;
 class dxRender_Visual;
 
-// level_Load after da_veg_level_load (its census of the stock models) and before the bake and the GPU-driven
-// registry: the stock reed models leave their hierarchies and the blades grow their beds. level_Unload before the
+// level_Load after da_veg_level_load (its census of the stock models) and before the bake:
+// the stock reed models leave their hierarchies and the blades grow their beds. level_Unload before the
 // vegetation core's: they come back.
 void da_reeds_level_load();
 void da_reeds_level_unload();
 // Top of CRender::Calculate, before any view walks the graph: a changed r__reeds (QA) takes the stock models out of
-// their hierarchies or puts them back (the GPU-driven registry and the ray tracing scene rebuilt).
+// their hierarchies or puts them back (the ray tracing scene rebuilt).
 void da_reeds_apply_switch();
 // CRender::Calculate, main thread, right after the main view's graph is built: the billboards of the replaced models
 // past the blades' radius into its LOD list, fading in over the last part of it as the blades fade out.

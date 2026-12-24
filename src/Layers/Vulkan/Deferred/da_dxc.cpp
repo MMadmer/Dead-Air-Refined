@@ -697,13 +697,6 @@ bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const gv
         error = "DXC is off";
         return false;
     }
-    const bool mesh = (target[0] == 'm' || target[0] == 'a') && target[1] == 's';
-    if (mesh && g_dxc.engine_model < 0x65)
-    {
-        ++g_stats.failed;
-        error = "mesh and amplification shaders need shader model 6.5";
-        return false;
-    }
     const u64 start = da_dxc_now_us();
 
     // The engine's macros and the session's; DXC's own preprocessor with the engine's includer.
@@ -740,8 +733,6 @@ bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const gv
     compile.defines = defines.data();
     compile.defineCount = u32(defines.size());
     compile.flags = g_dxc.flags;
-    // New-only extensions (mesh, amplification) are written for 2021; any other shader states its language.
-    compile.hlsl = mesh ? 2021 : 0;
     compile.args = k_engine_args;
     compile.argCount = u32(std::size(k_engine_args));
     compile.include = &da_dxc_engine_include;

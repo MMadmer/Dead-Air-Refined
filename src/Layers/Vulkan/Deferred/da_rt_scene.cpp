@@ -20,7 +20,6 @@
 #include "da_rt_device.h"
 
 
-#include "da_gpu_trees.h"
 #include "Layers/Vulkan/Render/FHierrarhyVisual.h"
 #include "Layers/Vulkan/Render/FLOD.h"
 #include "Layers/Vulkan/Render/FProgressive.h"
@@ -716,8 +715,6 @@ void da_rt_collect()
         da_rt_collect_visual(v, visited, true, da_veg_stand_in(v, info) ? &info : nullptr);
     }
     g_scene.collected = true;
-    // GD's shadow-map cull honours the flags of the static casters it draws.
-    da_gpu_trees_refresh_flags();
     if (g_rt_retry.tries < kRetryLogged)
         Msg("* [rt] level: %u static meshes, %u multiple-use models collected (%.1f ms)", u32(g_scene.statics.size()),
         u32(g_scene.trees.size()), timer.GetElapsed_sec() * 1000.f);

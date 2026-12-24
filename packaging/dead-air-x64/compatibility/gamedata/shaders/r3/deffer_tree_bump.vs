@@ -3,9 +3,6 @@
 #include "tree_instance.h"
 #include "da_wind_field.h"
 #include "da_tree_bend.h"
-#ifdef DA_TREE_GD
-#include "da_gd_tree.h"
-#endif
 
 uniform float3x4 m_xform;
 uniform float3x4 m_xform_v;
@@ -18,11 +15,7 @@ uniform float4 c_tree;
 uniform float4 wind_prev, wave_prev;
 uniform float4 c_tree_prev;
 
-v2p_bumped main(v_tree I, uint instance_id : SV_InstanceID
-#ifdef DA_TREE_GD
-    , uint gd_ref : GDREF
-#endif
-)
+v2p_bumped main(v_tree I, uint instance_id : SV_InstanceID)
 {
     I.Nh = unpack_D3DCOLOR(I.Nh);
     I.T = unpack_D3DCOLOR(I.T);
@@ -35,19 +28,6 @@ v2p_bumped main(v_tree I, uint instance_id : SV_InstanceID
     float4 local_c_sun = c_sun;
     float4 local_c_tree = c_tree;
     float4 local_c_prev = c_tree_prev;
-#ifdef DA_TREE_GD
-    {
-        // GPU-driven trees: the instance's rows from the registry (da_gd_tree.h).
-        const da_gd_rows gd = da_gd_tree_rows(gd_ref);
-        local_xform = gd.xform;
-        local_xform_v = gd.xform_v;
-        local_c_scale = gd.c_scale;
-        local_c_bias = gd.c_bias;
-        local_c_sun = gd.c_sun;
-        local_c_tree = gd.c_tree;
-        local_c_prev = gd.c_prev;
-    }
-#else
     if (tree_instance_control.x > 0.5f)
     {
         local_xform = tree_instance_xform(instance_id);
@@ -58,7 +38,6 @@ v2p_bumped main(v_tree I, uint instance_id : SV_InstanceID
         local_c_tree = tree_instance_tree(instance_id);
         local_c_prev = tree_instance_prev(instance_id);
     }
-#endif
 
     float3 pos = mul(local_xform, I.P);
     float base = local_xform._24;

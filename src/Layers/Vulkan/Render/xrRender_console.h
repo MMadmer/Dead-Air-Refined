@@ -180,9 +180,6 @@ extern float ps_r__vrs_threshold;
 extern int ps_r__vrs_force;
 extern int ps_r__vrs_debug;
 extern int ps_r__vrs_log;
-// The GPU-driven vegetation and the mesh grass
-extern int ps_r__gpu_driven; // r__gpu_driven: the GPU-driven trees (-1 auto, 0 off, 1 on, 2 CPU cull)
-extern int ps_r__grass_mesh; // r__grass_mesh: mesh grass (-1 auto, 0 off, 1 on)
 extern int ps_r__shrubs; // r__shrubs (QA): 0 = no bushes are drawn
 extern int ps_r__trees; // r__trees (QA): 0 = the stock trees and bushes in place of the plants
 extern int ps_r__dbg_trees; // r__dbg_trees (QA): draws of the plants left out (da_trees.cpp skip_draw)
@@ -205,7 +202,6 @@ extern int ps_r__dbg_wood; // r__dbg_wood (QA): the wood's bark in false colour 
 extern float ps_r__trees_lod_scale; // r__trees_lod_scale (QA): the plants' level and billboard distances scaled (da_trees.cpp frame_begin)
 extern int ps_r__trees_st_lod; // r__trees_st_lod (QA): every SpeedTree model on one level, -1 by its height (da_trees.cpp mesh_level)
 extern int ps_r__trees_st_far; // r__trees_st_far: a SpeedTree model's leaves from this level on without their flutter (da_trees.cpp draw_lists)
-extern int ps_r__dbg_grass_ab; // r__dbg_grass_ab: one A/B of the grass paths next frame
 extern int ps_r__dbg_snow; // r__dbg_snow: the QA view of the snow passes (0 off, 1 paths, 2 no grid cuts)
 extern float ps_r__snow_glint; // r__snow_glint: the glints' strength (QA, 1 as built)
 extern int ps_r__snow_shells; // r__snow_shells: the snow shells (QA, 1 as built)
@@ -217,13 +213,6 @@ extern int ps_r__snow_shadow; // r__snow_shadow: the snow grid in the near sun c
 // far record one blade (no copies), 8192 a middle lane's stem leaves as strips (none as a triangle).
 extern int ps_r__dbg_grass;
 extern float ps_r__dbg_grass_eye; // QA: the blades' level-of-detail point ahead of the eye (m)
-// The auto value of r__gpu_driven and r__grass_mesh (da_offload.h): its thresholds.
-extern float ps_r__offload_margin; // how much slower the bottleneck side is, 0.1 = 10 %
-extern float ps_r__offload_agree; // seconds the verdict holds before a switch
-extern float ps_r__offload_dwell; // seconds a switch holds at least
-extern float ps_r__offload_recall; // seconds a path left stays remembered
-extern float ps_r__offload_smooth; // seconds of the timings' smoothing
-extern float ps_r__offload_warmup; // seconds of a level (or of a return to auto) not measured
 // Ray tracing: the RTX category of the Video tab: never written by a preset.
 extern int ps_r__rt_reflections;
 extern int ps_r__rt_shadows;

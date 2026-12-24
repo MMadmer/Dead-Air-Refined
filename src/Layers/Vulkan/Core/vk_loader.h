@@ -198,9 +198,6 @@ namespace gvk::impl
     X(vkCmdSetRasterizationSamplesEXT) \
     X(vkCmdSetDepthClipEnableEXT) \
     X(vkCmdSetFragmentShadingRateKHR) \
-    X(vkCmdDrawMeshTasksEXT) \
-    X(vkCmdDrawMeshTasksIndirectEXT) \
-    X(vkCmdDrawMeshTasksIndirectCountEXT) \
     X(vkCmdDrawMultiEXT) \
     X(vkCmdDrawMultiIndexedEXT) \
     X(vkWaitForPresentKHR) \

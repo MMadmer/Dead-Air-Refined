@@ -89,14 +89,14 @@ VkImageLayout DepthLayout(const View* v)
     return VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
 }
 
-VkPipelineStageFlags2 StageMask(Stage stage, bool mesh)
+VkPipelineStageFlags2 StageMask(Stage stage)
 {
     switch (stage)
     {
-    case Stage::VS: return mesh ? VK_PIPELINE_STAGE_2_MESH_SHADER_BIT_EXT : VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT;
+    case Stage::VS: return VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT;
     case Stage::HS: return VK_PIPELINE_STAGE_2_TESSELLATION_CONTROL_SHADER_BIT;
     case Stage::DS: return VK_PIPELINE_STAGE_2_TESSELLATION_EVALUATION_SHADER_BIT;
-    case Stage::GS: return mesh ? VK_PIPELINE_STAGE_2_TASK_SHADER_BIT_EXT : VK_PIPELINE_STAGE_2_GEOMETRY_SHADER_BIT;
+    case Stage::GS: return VK_PIPELINE_STAGE_2_GEOMETRY_SHADER_BIT;
     case Stage::PS: return VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
     default: return VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
     }
@@ -704,7 +704,7 @@ void Context::ReleaseBindings()
 // Draw and dispatch preparation
 // ================================================================================================
 
-bool Context::PrepareDraw(bool indexed, bool mesh)
+bool Context::PrepareDraw(bool indexed)
 {
     if (m_device->lost)
         return false;
@@ -712,10 +712,9 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
     ++workSinceSubmit;
     StageBindings& vsb = stages[u32(Stage::VS)];
     Shader* vs = vsb.shader;
-    if (!vs || vs->mesh != mesh)
+    if (!vs)
     {
-        if (!vs)
-            Once("~ a draw without a vertex shader was skipped");
+        Once("~ a draw without a vertex shader was skipped");
         return false;
     }
     if (!numViewports)
@@ -790,7 +789,7 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
             StageBindings& sb = stages[u32(s)];
             if (!sb.shader)
                 continue;
-            const VkPipelineStageFlags2 mask = StageMask(s, mesh);
+            const VkPipelineStageFlags2 mask = StageMask(s);
             for (u32 m = sb.shader->iface.srvMask; m; m &= m - 1)
             {
                 const u32 slot = u32(std::countr_zero(m));
@@ -823,17 +822,14 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
                     RequireImage(r, v->range, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, rw);
             }
         }
-        if (!mesh)
+        for (const VertexBufferBinding& vb : vbs)
         {
-            for (const VertexBufferBinding& vb : vbs)
-            {
-                if (vb.buffer && AsResource(vb.buffer)->gpuWritten)
-                    RequireBuffer(AsResource(vb.buffer), VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT,
-                        VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT);
-            }
-            if (indexed && indexBuffer && AsResource(indexBuffer)->gpuWritten)
-                RequireBuffer(AsResource(indexBuffer), VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT, VK_ACCESS_2_INDEX_READ_BIT);
+            if (vb.buffer && AsResource(vb.buffer)->gpuWritten)
+                RequireBuffer(AsResource(vb.buffer), VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT,
+                    VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT);
         }
+        if (indexed && indexBuffer && AsResource(indexBuffer)->gpuWritten)
+            RequireBuffer(AsResource(indexBuffer), VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT, VK_ACCESS_2_INDEX_READ_BIT);
         applied.hazardsDirty = false;
     }
     if (BarriersPending())
@@ -848,17 +844,17 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
 
     // ---- pipeline ----
     u32 patchPoints = 0;
-    const VkPrimitiveTopology vkTopology = mesh ? VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST : VkTopology(topology, patchPoints);
-    if (!mesh && vkTopology == VK_PRIMITIVE_TOPOLOGY_MAX_ENUM)
+    const VkPrimitiveTopology vkTopology = VkTopology(topology, patchPoints);
+    if (vkTopology == VK_PRIMITIVE_TOPOLOGY_MAX_ENUM)
     {
         Once("~ a draw without a primitive topology was skipped");
         return false;
     }
-    if (!mesh && TopologyClass(vkTopology) != TopologyClass(applied.vkTopology) && !dev->topologyUnrestricted)
+    if (TopologyClass(vkTopology) != TopologyClass(applied.vkTopology) && !dev->topologyUnrestricted)
         applied.pipelineDirty = true;
-    if (!mesh && patchPoints != applied.patchPoints && !dev->patchControlPointsDynamic)
+    if (patchPoints != applied.patchPoints && !dev->patchControlPointsDynamic)
         applied.pipelineDirty = true;
-    if (applied.pipelineDirty || applied.pipelineGeneration != dev->pipelines.Generation() || applied.meshPipeline != mesh)
+    if (applied.pipelineDirty || applied.pipelineGeneration != dev->pipelines.Generation())
     {
         GraphicsPipelineDesc d;
         d.vs = vs;
@@ -866,7 +862,7 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
         d.ds = stages[u32(Stage::DS)].shader;
         d.gs = stages[u32(Stage::GS)].shader;
         d.ps = stages[u32(Stage::PS)].shader;
-        if (!dev->vertexInputDynamic && !mesh)
+        if (!dev->vertexInputDynamic)
             d.inputLayout = inputLayout ? static_cast<InputLayout*>(inputLayout) : nullptr;
         if (!dev->eds3Blend)
             d.blend = blendState ? static_cast<BlendState*>(blendState) : nullptr;
@@ -875,8 +871,6 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
         d.sampleMask = dev->eds3SampleMask ? 0xffffffff : sampleMask;
         d.alphaToCoverage = !dev->eds3AlphaToCoverage && blendState && static_cast<BlendState*>(blendState)->alphaToCoverage;
         d.topologyClass = dev->topologyUnrestricted ? VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST : TopologyClass(vkTopology);
-        if (mesh)
-            d.topologyClass = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
         d.patchPoints = dev->patchControlPointsDynamic ? (vkTopology == VK_PRIMITIVE_TOPOLOGY_PATCH_LIST ? 3 : 0) : patchPoints;
         if (d.hs && !dev->patchControlPointsDynamic)
             d.patchPoints = patchPoints;
@@ -917,7 +911,7 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
         // stages' set layouts follow their shaders): nothing to look up.
         const u64 content = d.Content();
         if (applied.pipeline && applied.layout && d == applied.desc && content == applied.descContent &&
-            applied.pipelineGeneration == dev->pipelines.Generation() && applied.meshPipeline == mesh)
+            applied.pipelineGeneration == dev->pipelines.Generation())
             applied.pipelineDirty = false;
         else
         {
@@ -933,12 +927,6 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
                 g_vk.vkCmdBindPipeline(m_cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
                 Stat(Device::StatPipelineBinds);
                 applied.pipeline = pipeline;
-                // Mesh and vertex pipelines differ in what they make dynamic.
-                if (applied.meshPipeline != mesh)
-                {
-                    applied.vertexInputDirty = true;
-                    applied.topologyDirty = true;
-                }
             }
             if (layout != applied.layout)
             {
@@ -950,7 +938,6 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
             applied.desc = d;
             applied.descContent = content;
             applied.pipelineGeneration = dev->pipelines.Generation();
-            applied.meshPipeline = mesh;
             applied.pipelineDirty = false;
         }
     }
@@ -1087,22 +1074,19 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
         }
         applied.multisampleDirty = false;
     }
-    if (!mesh)
+    const bool restart = indexed && IsStrip(vkTopology);
+    if (applied.topologyDirty || vkTopology != applied.vkTopology || restart != applied.restart)
     {
-        const bool restart = indexed && IsStrip(vkTopology);
-        if (applied.topologyDirty || vkTopology != applied.vkTopology || restart != applied.restart)
-        {
-            g_vk.vkCmdSetPrimitiveTopology(m_cmd, vkTopology);
-            g_vk.vkCmdSetPrimitiveRestartEnable(m_cmd, restart ? VK_TRUE : VK_FALSE);
-            applied.vkTopology = vkTopology;
-            applied.restart = restart;
-        }
-        if (dev->patchControlPointsDynamic && vkTopology == VK_PRIMITIVE_TOPOLOGY_PATCH_LIST &&
-            (applied.topologyDirty || patchPoints != applied.patchPoints))
-            g_vk.vkCmdSetPatchControlPointsEXT(m_cmd, patchPoints);
-        applied.patchPoints = patchPoints;
-        applied.topologyDirty = false;
+        g_vk.vkCmdSetPrimitiveTopology(m_cmd, vkTopology);
+        g_vk.vkCmdSetPrimitiveRestartEnable(m_cmd, restart ? VK_TRUE : VK_FALSE);
+        applied.vkTopology = vkTopology;
+        applied.restart = restart;
     }
+    if (dev->patchControlPointsDynamic && vkTopology == VK_PRIMITIVE_TOPOLOGY_PATCH_LIST &&
+        (applied.topologyDirty || patchPoints != applied.patchPoints))
+        g_vk.vkCmdSetPatchControlPointsEXT(m_cmd, patchPoints);
+    applied.patchPoints = patchPoints;
+    applied.topologyDirty = false;
     if (dev->caps.shadingRate)
     {
         // The rate values: log2(width) << 2 | log2(height), the same encoding as a rate image.
@@ -1136,100 +1120,97 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
     }
 
     // ---- vertex input ----
-    if (!mesh)
+    InputLayout* il = inputLayout ? static_cast<InputLayout*>(inputLayout) : nullptr;
+    if (dev->vertexInputDynamic)
     {
-        InputLayout* il = inputLayout ? static_cast<InputLayout*>(inputLayout) : nullptr;
-        if (dev->vertexInputDynamic)
-        {
-            u64 key = HashCombine(il ? il->hash : 0, vs->hash);
-            for (u32 i = 0; i < kMaxVBs; ++i)
-            {
-                if (il && (il->slotMask & (1u << i)))
-                    key = HashCombine(key, vbs[i].stride);
-            }
-            if (applied.vertexInputDirty || key != applied.vertexInputKey)
-            {
-                VkVertexInputBindingDescription2EXT bindings[kMaxVBs];
-                VkVertexInputAttributeDescription2EXT attributes[32];
-                u32 bindingCount = 0, attributeCount = 0, used = 0;
-                if (il)
-                {
-                    for (const ShaderInterface::Var& in : vs->iface.inputs)
-                    {
-                        for (const InputLayout::Element& e : il->elements)
-                        {
-                            if (e.index != in.index || e.semantic != in.semantic)
-                                continue;
-                            if (attributeCount < 32)
-                            {
-                                attributes[attributeCount++] = {VK_STRUCTURE_TYPE_VERTEX_INPUT_ATTRIBUTE_DESCRIPTION_2_EXT,
-                                    nullptr, in.location, e.slot, e.format, e.offset};
-                                used |= 1u << e.slot;
-                            }
-                            break;
-                        }
-                    }
-                    for (u32 slot = 0; slot < kMaxVBs; ++slot)
-                    {
-                        if (!(used & (1u << slot)))
-                            continue;
-                        bindings[bindingCount++] = {VK_STRUCTURE_TYPE_VERTEX_INPUT_BINDING_DESCRIPTION_2_EXT, nullptr, slot,
-                            vbs[slot].stride, il->slotInstance[slot] ? VK_VERTEX_INPUT_RATE_INSTANCE : VK_VERTEX_INPUT_RATE_VERTEX, 1};
-                    }
-                }
-                g_vk.vkCmdSetVertexInputEXT(m_cmd, bindingCount, bindings, attributeCount, attributes);
-                applied.vertexInputKey = key;
-                applied.vertexInputDirty = false;
-            }
-        }
-        // Vertex buffers (versions of dynamic buffers move their offset).
-        VkBuffer buffers[kMaxVBs];
-        VkDeviceSize offsets[kMaxVBs];
-        VkDeviceSize strides[kMaxVBs];
-        u32 count = 0;
-        bool changed = applied.vbDirty;
+        u64 key = HashCombine(il ? il->hash : 0, vs->hash);
         for (u32 i = 0; i < kMaxVBs; ++i)
         {
-            const VertexBufferBinding& vb = vbs[i];
-            Resource* r = vb.buffer ? AsResource(vb.buffer) : nullptr;
-            buffers[i] = r ? r->BufferHandle(ahead) : VK_NULL_HANDLE;
-            offsets[i] = r ? r->BufferBase(ahead) + vb.offset : 0;
-            strides[i] = vb.stride;
-            if (!buffers[i])
-            {
-                buffers[i] = dev->nullDescriptor ? VK_NULL_HANDLE : dev->nulls.buffer;
-                offsets[i] = 0;
-            }
-            if (vb.buffer)
-                count = i + 1;
-            changed |= buffers[i] != applied.vbBuffers[i] || offsets[i] != applied.vbOffsets[i];
+            if (il && (il->slotMask & (1u << i)))
+                key = HashCombine(key, vbs[i].stride);
         }
-        if (changed && count)
+        if (applied.vertexInputDirty || key != applied.vertexInputKey)
         {
-            g_vk.vkCmdBindVertexBuffers2(m_cmd, 0, count, buffers, offsets, nullptr,
-                dev->vertexInputDynamic ? nullptr : strides);
-            std::memcpy(applied.vbBuffers, buffers, sizeof(buffers));
-            std::memcpy(applied.vbOffsets, offsets, sizeof(offsets));
+            VkVertexInputBindingDescription2EXT bindings[kMaxVBs];
+            VkVertexInputAttributeDescription2EXT attributes[32];
+            u32 bindingCount = 0, attributeCount = 0, used = 0;
+            if (il)
+            {
+                for (const ShaderInterface::Var& in : vs->iface.inputs)
+                {
+                    for (const InputLayout::Element& e : il->elements)
+                    {
+                        if (e.index != in.index || e.semantic != in.semantic)
+                            continue;
+                        if (attributeCount < 32)
+                        {
+                            attributes[attributeCount++] = {VK_STRUCTURE_TYPE_VERTEX_INPUT_ATTRIBUTE_DESCRIPTION_2_EXT,
+                                nullptr, in.location, e.slot, e.format, e.offset};
+                            used |= 1u << e.slot;
+                        }
+                        break;
+                    }
+                }
+                for (u32 slot = 0; slot < kMaxVBs; ++slot)
+                {
+                    if (!(used & (1u << slot)))
+                        continue;
+                    bindings[bindingCount++] = {VK_STRUCTURE_TYPE_VERTEX_INPUT_BINDING_DESCRIPTION_2_EXT, nullptr, slot,
+                        vbs[slot].stride, il->slotInstance[slot] ? VK_VERTEX_INPUT_RATE_INSTANCE : VK_VERTEX_INPUT_RATE_VERTEX, 1};
+                }
+            }
+            g_vk.vkCmdSetVertexInputEXT(m_cmd, bindingCount, bindings, attributeCount, attributes);
+            applied.vertexInputKey = key;
+            applied.vertexInputDirty = false;
         }
-        applied.vbDirty = false;
-        if (indexed)
+    }
+    // Vertex buffers (versions of dynamic buffers move their offset).
+    VkBuffer buffers[kMaxVBs];
+    VkDeviceSize offsets[kMaxVBs];
+    VkDeviceSize strides[kMaxVBs];
+    u32 count = 0;
+    bool changed = applied.vbDirty;
+    for (u32 i = 0; i < kMaxVBs; ++i)
+    {
+        const VertexBufferBinding& vb = vbs[i];
+        Resource* r = vb.buffer ? AsResource(vb.buffer) : nullptr;
+        buffers[i] = r ? r->BufferHandle(ahead) : VK_NULL_HANDLE;
+        offsets[i] = r ? r->BufferBase(ahead) + vb.offset : 0;
+        strides[i] = vb.stride;
+        if (!buffers[i])
         {
-            Resource* r = indexBuffer ? AsResource(indexBuffer) : nullptr;
-            if (!r)
-            {
-                Once("~ an indexed draw without an index buffer was skipped");
-                return false;
-            }
-            const VkBuffer buffer = r->BufferHandle(ahead);
-            const VkDeviceSize offset = r->BufferBase(ahead) + indexOffset;
-            if (applied.ibDirty || buffer != applied.ibBuffer || offset != applied.ibOffset)
-            {
-                g_vk.vkCmdBindIndexBuffer(m_cmd, buffer, offset,
-                    indexFormat == gvk::FORMAT_R32_UINT ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
-                applied.ibBuffer = buffer;
-                applied.ibOffset = offset;
-                applied.ibDirty = false;
-            }
+            buffers[i] = dev->nullDescriptor ? VK_NULL_HANDLE : dev->nulls.buffer;
+            offsets[i] = 0;
+        }
+        if (vb.buffer)
+            count = i + 1;
+        changed |= buffers[i] != applied.vbBuffers[i] || offsets[i] != applied.vbOffsets[i];
+    }
+    if (changed && count)
+    {
+        g_vk.vkCmdBindVertexBuffers2(m_cmd, 0, count, buffers, offsets, nullptr,
+            dev->vertexInputDynamic ? nullptr : strides);
+        std::memcpy(applied.vbBuffers, buffers, sizeof(buffers));
+        std::memcpy(applied.vbOffsets, offsets, sizeof(offsets));
+    }
+    applied.vbDirty = false;
+    if (indexed)
+    {
+        Resource* r = indexBuffer ? AsResource(indexBuffer) : nullptr;
+        if (!r)
+        {
+            Once("~ an indexed draw without an index buffer was skipped");
+            return false;
+        }
+        const VkBuffer buffer = r->BufferHandle(ahead);
+        const VkDeviceSize offset = r->BufferBase(ahead) + indexOffset;
+        if (applied.ibDirty || buffer != applied.ibBuffer || offset != applied.ibOffset)
+        {
+            g_vk.vkCmdBindIndexBuffer(m_cmd, buffer, offset,
+                indexFormat == gvk::FORMAT_R32_UINT ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
+            applied.ibBuffer = buffer;
+            applied.ibOffset = offset;
+            applied.ibDirty = false;
         }
     }
 
@@ -1561,33 +1542,6 @@ void Context::IndirectCount(bool indexed, gvk::Buffer* args, UINT offset, UINT m
         g_vk.vkCmdDrawIndexedIndirect(m_cmd, buffer, at, maxCount, stride);
     else
         g_vk.vkCmdDrawIndirect(m_cmd, buffer, at, maxCount, stride);
-}
-
-// Vulkan allows no statistics of the vertex stages around a mesh draw: those queries alone step aside for it.
-bool Context::MeshDirect(UINT x, UINT y, UINT z)
-{
-    if (!PrepareDraw(false, true))
-        return false;
-    SuspendQueries(true);
-    g_vk.vkCmdDrawMeshTasksEXT(m_cmd, x, y, z);
-    ResumeQueries();
-    return true;
-}
-
-bool Context::MeshIndirect(gvk::Buffer* args, UINT offset)
-{
-    VkBuffer buffer;
-    VkDeviceSize at;
-    // (Nothing to draw from is no refusal of the pipeline.)
-    if (!Cmd() || !ArgumentBuffer(*this, args, offset, sizeof(VkDrawMeshTasksIndirectCommandEXT), buffer, at))
-        return true;
-    applied.hazardsDirty = true;
-    if (!PrepareDraw(false, true))
-        return false;
-    SuspendQueries(true);
-    g_vk.vkCmdDrawMeshTasksIndirectEXT(m_cmd, buffer, at, 1, sizeof(VkDrawMeshTasksIndirectCommandEXT));
-    ResumeQueries();
-    return true;
 }
 
 // ================================================================================================

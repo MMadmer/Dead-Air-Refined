@@ -65,9 +65,8 @@ upstream, and where the untouched code that actually runs is.
   and drifts with the wind, at a third of the old shafts' cost.
 - Physically based specular on every surface (GGX, Fresnel, an environment
   BRDF): highlights in the light's own colour, wet ground that mirrors the sky.
-- Features for GPUs that support them: trees culled and drawn by the GPU,
-  mesh-shader grass, and variable rate shading on the High and Extreme
-  presets.
+- Variable rate shading on the High and Extreme presets, on GPUs that support
+  it.
 - Hardware ray tracing in its own "RTX" section of the video options:
   reflections on water, puddles and glossy or wet surfaces, sun shadows and
   ambient occlusion, with three quality levels. No quality preset turns it
@@ -346,8 +345,6 @@ versions and compatibility pins are recorded in
   what was refused.
 - [`DOOM_STUDY.md`](docs/dead-air/vulkan-native/DOOM_STUDY.md) — a frame of DOOM Eternal, read.
 - [`raytracing.md`](docs/dead-air/render-features/raytracing.md) — ray tracing.
-- [`gpudriven.md`](docs/dead-air/render-features/gpudriven.md) — vegetation driven by the graphics card.
-- [`mesh.md`](docs/dead-air/render-features/mesh.md) — mesh-shader grass.
 - [`async.md`](docs/dead-air/render-features/async.md) — asynchronous compute.
 - [`vrs.md`](docs/dead-air/render-features/vrs.md) — variable rate shading.
 - [`CLUSTERS.md`](docs/dead-air/CLUSTERS.md) — clusters and automatic levels of detail.

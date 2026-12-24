@@ -28,7 +28,7 @@ struct FTreeVisualColors
     float sun_bias;
 };
 
-// One root's wind as the draw paths feed it this frame (the GPU-driven trees upload it).
+// One root's wind as the draw paths feed it this frame.
 struct FTreeVisualWind
 {
     Fvector4 now; // state, frequency factor, root gust, root deviation
@@ -85,22 +85,16 @@ public:
     // foliage it carries, and no procedural plant stands in for it.
     bool lying() const;
 
-    // Read accessors for the GPU-driven registry and the ray tracing scene (gpudriven.md 3.2).
+    // What the plants and the ray tracing scene read of a tree.
     const Fmatrix& world() const { return xform; }
     FTreeVisualColors colors() const;
-    // The wind root shared by every visual of this tree (null: none); its height above the root.
-    const TreeWindShared* wind_root() const { return m_shared; }
+    // The height of the wind root shared by every visual of this tree; 0 without one.
     float wind_height() const;
-    // The root's natural angular frequency (rad/s, from its height); 0 without a root.
-    float wind_omega() const;
     // Integrates the root for this frame when nobody has yet, then reads what a draw would use.
     FTreeVisualWind wind_state() const;
-    // Index windows of the geometry: 1 for a stripified tree, the slide windows of a progressive
-    // one (0 = full detail); false for a window the visual does not have.
-    virtual u32 window_count() const { return 1; }
+    // An index window of the geometry: a stripified tree has one, a progressive one its slide windows (0 = full
+    // detail); false for a window the visual does not have.
     virtual bool window(u32 index, VisualDraw& draw) const;
-    // The registry's instance index of this visual, u32(-1) while it is not registered.
-    u32 gd_instance{u32(-1)};
     // The level vertex and index buffers it draws from (level.geom chunks fsL_VB / fsL_IB): the plants
     // read the stock models' geometry back from the file to key them (da_veg.cpp).
     u32 vb_id() const { return m_vb_id; }
@@ -152,7 +146,6 @@ public:
 
     void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
     bool GetInstancedDraw(float LOD, VisualDraw& draw) override;
-    u32 window_count() const override;
     bool window(u32 index, VisualDraw& draw) const override;
     void Load(LPCSTR N, IReader* data, u32 dwFlags) override;
     void Copy(dxRender_Visual* pFrom) override;

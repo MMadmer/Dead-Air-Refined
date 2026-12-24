@@ -3,7 +3,6 @@
 
 #include "Blender_detail_still.h"
 #include "uber_deffer.h"
-#include "Layers/Vulkan/Deferred/da_grass_mesh.h"
 
 namespace xray::render
 {
@@ -53,7 +52,7 @@ void CBlender_Detail_Still::Compile(CBlender_Compile& C)
     switch (C.iElement)
     {
     case SE_R2_NORMAL_HQ: // deffer wave
-        uber_deffer(C, false, "detail_w", "base", true, nullptr, true, true, nullptr, k_stock_detail);
+        uber_deffer(C, false, "detail_w", "base", true, nullptr, true, true, k_stock_detail);
         detail_bind_snow(C);
         C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         C.r_StencilRef(k_stencil_grass);
@@ -61,63 +60,12 @@ void CBlender_Detail_Still::Compile(CBlender_Compile& C)
         C.r_End();
         break;
     case SE_R2_NORMAL_LQ: // deffer still
-        uber_deffer(C, false, "detail_s", "base", true, nullptr, true, true, nullptr, k_stock_detail);
+        uber_deffer(C, false, "detail_s", "base", true, nullptr, true, true, k_stock_detail);
         detail_bind_snow(C);
         C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         C.r_StencilRef(k_stencil_grass);
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
         C.r_End();
-        break;
-    // Mesh-shader grass (mesh.md 3.6): elements 2 (wave) and 3 (still) are the vertex elements with
-    // the grass mesh and amplification shaders; empty where the session has no mesh grass.
-    case 2:
-    case 3:
-        if (da_grass_mesh_blender())
-        {
-            const bool wave = C.iElement == 2;
-            // The option reaches the waving variant's compile; created here, the pass finds it by name.
-            if (wave)
-                RImplementation.addShaderOption("DETAIL_WAVE", "1");
-            constexpr pcstr wave_ms = "deffer_detail_mesh#ms(DETAIL_WAVE,)";
-            constexpr pcstr still_ms = "deffer_detail_mesh#ms";
-            const ref_vs ms = RImplementation.Resources->_CreateVS(wave ? wave_ms : still_ms);
-            RImplementation.clearAllShaderOptions();
-            if (ms->sh &&
-                uber_deffer(C, false, wave ? "detail_w" : "detail_s", "base", true, nullptr, true, true, wave ? wave_ms : still_ms,
-                    k_stock_detail))
-            {
-                detail_bind_snow(C);
-                C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-                C.r_StencilRef(k_stencil_grass);
-                C.r_CullMode(gvk::LEGACY_CULL_NONE);
-                C.r_End();
-            }
-        }
-        break;
-    // The shadow-pass variants of 2 and 3 (mesh.md 3.10): the same tufts, sway and alpha test, without
-    // the G-buffer outputs no shadow pass binds.
-    case 4:
-    case 5:
-        if (da_grass_mesh_blender())
-        {
-            const bool wave = C.iElement == 4;
-            RImplementation.addShaderOption("DETAIL_DEPTH", "1");
-            if (wave)
-                RImplementation.addShaderOption("DETAIL_WAVE", "1");
-            constexpr pcstr wave_ms = "deffer_detail_mesh#ms(DETAIL_WAVE,DETAIL_DEPTH,)";
-            constexpr pcstr still_ms = "deffer_detail_mesh#ms(DETAIL_DEPTH,)";
-            const ref_vs ms = RImplementation.Resources->_CreateVS(wave ? wave_ms : still_ms);
-            RImplementation.clearAllShaderOptions();
-            if (ms->sh)
-            {
-                uber_detail_mesh_depth(C, wave ? wave_ms : still_ms);
-                detail_bind_snow(C);
-                C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-                C.r_StencilRef(k_stencil_grass);
-                C.r_CullMode(gvk::LEGACY_CULL_NONE);
-                C.r_End();
-            }
-        }
         break;
     }
 }

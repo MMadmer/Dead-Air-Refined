@@ -59,11 +59,9 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
         extension = ".ps";
         _result = create_shader(buffer, buffer_size, reflection, file_name, (SPS*&)result);
         break;
-    // A mesh shader rides the vertex slot (the layer knows it by its program kind).
     case 'v':
-    case 'm':
     {
-        extension = pTarget[0] == 'm' ? ".ms" : ".vs";
+        extension = ".vs";
         SVS* svs_result = (SVS*)result;
         _result = create_shader(buffer, buffer_size, reflection, file_name, svs_result);
         if (SUCCEEDED(_result))
@@ -91,10 +89,8 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
         }
         break;
     }
-    // An amplification shader rides the geometry slot.
     case 'g':
-    case 'a':
-        extension = pTarget[0] == 'a' ? ".as" : ".gs";
+        extension = ".gs";
         _result = create_shader(buffer, buffer_size, reflection, file_name, (SGS*&)result);
         break;
     case 'c':

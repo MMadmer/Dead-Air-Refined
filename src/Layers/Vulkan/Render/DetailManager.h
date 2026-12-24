@@ -62,28 +62,12 @@ public:
     struct Slot;
     struct SlotPart;
 
-    // Where the rows of one wave group of a part live in the mesh path's GPU pool
-    // (DetailManager_MS.cpp): a block of the pool, current while `gen` equals the part's.
-    struct GpuRows
-    {
-        u32 gen{};
-        u32 last_frame{};
-        u32 first_unit{};
-        u32 order{u32(-1)}; // log2 of the block's units; -1 = not resident
-        u32 live_index{};   // in the pool's list of live blocks (eviction)
-    };
-
     struct VisiblePart
     {
         InstanceRowVec* rows;
         // The slot rather than just its bounds: the frustum answer depends only on the
         // slot, and one slot yields a part per object id per wave group.
         Slot* slot;
-        // Mesh path: the part and, this frame, its entries in the row list (count 0 = the part is
-        // not resident and the vertex path draws it).
-        SlotPart* part;
-        u32 index_first;
-        u32 index_count;
     };
 
     struct SlotPart
@@ -93,10 +77,6 @@ public:
         // What the last refresh of the slot found worth drawing, a list per wind group, packed as uploaded: the
         // upload is a copy of straight memory.
         InstanceRowVec r_rows[3];
-        // Mesh path: bumped whenever r_rows change (slot refresh, re-targeting); the GPU copy of
-        // a wave group is current while its gen matches.
-        u32 gen{};
-        GpuRows gpu[3];
     };
 
     enum SlotType : u8
@@ -240,10 +220,9 @@ public:
     void hw_Unload();
     void hw_Render(CBackend& cmd_list, bool collectStats, const CFrustum* frustum, u32 dumps = all_dumps);
     // wave_prev/wind_prev: the same pair as the previous frame drew with it (motion vectors).
-    // hybrid: only the parts the mesh path does not draw this frame (DetailManager_MS.cpp).
     void hw_Render_dump(CBackend& cmd_list, const Fvector4& consts, const Fvector4& wave,
         const Fvector4& wind, const Fvector4& wave_prev, const Fvector4& wind_prev, u32 var_id, u32 lod_id,
-        bool collectStats, const CFrustum* frustum, bool hybrid = false);
+        bool collectStats, const CFrustum* frustum);
     // The per-dump inputs of hw_Render: the constants, this and the previous frame's wave and wind
     // of dump d (0 wave 1, 1 wave 2, 2 still) and the group and element it draws.
     struct DumpInputs
@@ -253,14 +232,9 @@ public:
     };
     DumpInputs hw_DumpInputs(u32 dump) const;
 
-    // Mesh-shader grass (DetailManager_MS.cpp; docs/dead-air/render-features/mesh.md 3.2-3.8). m_mesh_frame is latched once per frame by UpdateRenderState: the calc task, the frame
-    // prep and every pass of the frame use that value.
-    struct MeshPath;
-    MeshPath* m_mesh{};
-    bool m_mesh_frame{};
     // Seasons of the stock classes (docs/dead-air/GRASS.md): no rebuild, no reload - every draw carries
-    // its class's keep, height and burial rule for this and the previous frame, and the vertex, mesh and
-    // amplification shaders apply them (da_detail_common.h). Season class 0 is the generic grass of
+    // its class's keep, height and burial rule for this and the previous frame, and the vertex
+    // shaders apply them (da_detail_common.h). Season class 0 is the generic grass of
     // unknown keys (and of the blade classes while the stock path draws them), 1..7 forb .. decal.
     static constexpr u32 season_class_count = 8;
     // x keep, y height, z hide_rel, w hide_margin of each season class, this and the previous frame.
@@ -279,22 +253,6 @@ public:
     // The three constants of an object's draws: stock_season, stock_season_prev, stock_obj.
     void StockSeasonConstants(u32 object_id, Fvector4& cur, Fvector4& prev, Fvector4& obj) const;
     void StockSeasonUpdate();
-    void ms_Load();
-    void ms_Unload();
-    bool ms_Latch();
-    // Calc task, after UpdateVisibleM: pool blocks, uploads and the chunk list of the frame.
-    void ms_Calc();
-    // cache_Task: the part's pool blocks go back.
-    void ms_Release(SlotPart& part);
-    // Render thread, top of the frame: the frame's uploads into the pool and the row list.
-    void ms_FramePrepare(CBackend& cmd_list);
-    void ms_Render(CBackend& cmd_list, bool collectStats, const CFrustum* frustum, u32 dumps);
-    // False: the part is drawn by the vertex path this frame.
-    bool ms_Resident(u32 object_id, const VisiblePart& part) const;
-    // r__dbg_grass_ab: this context draws its grass through the vertex path for the A/B's first half.
-    bool ms_ForceVertex(u32 context_id) const;
-    bool ms_HasHybrid(u32 var_id, u32 object_id) const;
-    void ms_Stats();
     bool IsPartVisible(const VisiblePart& part, const CFrustum* frustum, u32 context_id);
 
     // get unpacked slot

@@ -17,7 +17,7 @@
 //   vk_context_ops.cpp     Context: command buffers, barriers and layouts, rendering, Map/Unmap, copies,
 //                          clears, resolves, queries, ClearState, Flush, command list execution
 //   vk_swapchain.cpp       SwapChain (gvk::SwapChain) over VkSwapchainKHR, back buffer proxy, present
-//   vk_native.cpp          capabilities and the Direct3D 11-path extensions (indirect count, mesh, shading rate)
+//   vk_native.cpp          capabilities and the Direct3D 11-path extensions (indirect count, shading rate)
 #pragma once
 
 #include "vk_api.h"
@@ -113,7 +113,7 @@ constexpr u32 kGraphicsStages = 5;
 // The device's bindless set in the layouts of pixel shaders that read it: after the stages' own.
 constexpr u32 kGraphicsBindlessSet = kGraphicsStages;
 inline u32 SetOf(Stage stage) { return stage == Stage::CS ? 0u : u32(stage); }
-VkShaderStageFlagBits VkStageOf(Stage stage, bool mesh);
+VkShaderStageFlagBits VkStageOf(Stage stage);
 
 // Memory pages.
 constexpr u64 kEmergencyFrameBytes = 512ull << 20; // frame memory without a Present before a frame is forced
@@ -1078,7 +1078,7 @@ struct ShaderInterface
     };
     std::vector<Var> inputs;    // VS: vertex attributes
     std::vector<Var> outputs;   // PS: render targets
-    u32 localSize[3]{1, 1, 1};  // compute / mesh / task workgroup size
+    u32 localSize[3]{1, 1, 1};  // compute workgroup size
     bool sampleShading = false; // reads SV_SampleIndex or interpolates at sample
     bool bindless = false;      // compute, pixel: declares the device's bindless arrays (kBindlessSet)
     u32 pushConstants = 0;      // compute: bytes of its push-constant block (kRtPushConstantBytes at most)
@@ -1088,7 +1088,6 @@ class Shader
 {
 public:
     Stage stage = Stage::VS;
-    bool mesh = false;      // a mesh shader in the VS slot, a task shader in the GS slot
     std::vector<u32> spirv; // patched: the stage's descriptor set, semantic locations, no reflection decorations
     std::vector<u8> signature; // a vertex shader's container (its input signature for CreateInputLayout)
     ShaderInterface iface;
@@ -1179,7 +1178,7 @@ public:
 // and its SPIR-V with every descriptor set of space 0 moved to the stage's and the bindless set to the compute
 // layout's. The bindings stay as compiled: class base plus register.
 bool PrepareShader(const gvk::shader::ContainerView& view, Stage stage, std::vector<u32>& out, ShaderInterface& iface,
-    std::string& entry, bool& mesh, std::string& error);
+    std::string& entry, std::string& error);
 // A copy of `consumer`'s SPIR-V whose inputs sit at the locations `producer` writes the same semantics to;
 // false (and `out` untouched) when they already agree.
 bool RelinkInputs(const Shader& producer, const Shader& consumer, std::vector<u32>& out);
@@ -1571,15 +1570,12 @@ public:
     static VkImageLayout TransferLayout(const Resource* r, bool dst);
 
     // vk_context_state.cpp: draw preparation
-    bool PrepareDraw(bool indexed, bool mesh = false);
+    bool PrepareDraw(bool indexed);
     bool PrepareDispatch();
     void UnbindSrvsOf(Resource* resource, const SubRange& range);
     bool IsBoundAsOutput(Resource* resource, const SubRange& range) const;
     void IndirectCount(bool indexed, gvk::Buffer* args, UINT offset, UINT maxCount, gvk::Buffer* count, UINT countOffset);
     void IndexedRanges(const DrawRange* ranges, UINT count);
-    // A mesh draw whose group counts stand in `args` (three words). False = the pipeline was refused.
-    bool MeshDirect(UINT x, UINT y, UINT z);
-    bool MeshIndirect(gvk::Buffer* args, UINT offset);
     void ReleaseBindings();
 
     // ---- Direct3D 11-level state ----
@@ -1665,7 +1661,6 @@ public:
         u64 descContent = 0;                        // and the content of its objects (an address may come back)
         u64 pipelineHash = 0;
         u64 pipelineGeneration = 0;
-        bool meshPipeline = false;
         VkPipeline computePipeline = VK_NULL_HANDLE;
         const PipelineLayout* computeLayout = nullptr;
         VkDescriptorSet sets[kGraphicsStages]{};    // bound graphics sets
@@ -1842,7 +1837,7 @@ private:
     void ReadProbes();
     void OpenCmd();
     // Queries open across a rendering instance: ended in it, continued in the next (parts).
-    void SuspendQueries(bool statisticsOnly = false);
+    void SuspendQueries();
     void ResumeQueries();
     bool m_queriesSuspended = false;
     friend class Device;
@@ -1919,7 +1914,6 @@ public:
     std::mutex transferQueueLock;
     std::mutex computeQueueLock;
     bool surfaceMaintenance = false, swapchainMaintenance = false, mutableSwapchain = false;
-    VkPhysicalDeviceMeshShaderPropertiesEXT meshProperties{};
     VkPhysicalDeviceFragmentShadingRatePropertiesKHR shadingRateProperties{};
     Timeline timeline;            // the graphics queue's submissions
     // Submits and presents off the game thread.
@@ -1975,7 +1969,7 @@ public:
              cubeArray = false, sampleRate = false, minLod = false, storageExtended = false, geometryStreams = false,
              readWithoutFormat = false, writeWithoutFormat = false, multiViewport = false, outputLayer = false,
              outputViewport = false, drawParameters = false, rayQuery = false, stencilExport = false,
-             viewportLayer = false, fullyCovered = false, mesh = false, interlock = false;
+             viewportLayer = false, fullyCovered = false, interlock = false;
     } shaderFeatures;
     bool memoryPriority = false;  // VK_EXT_memory_priority (+ pageable device local memory)
     bool cubeArray = false;
@@ -2071,8 +2065,6 @@ public:
     // Waits until the GPU passed `value`; false when it did not (the device is lost, or hangs for ten seconds).
     bool WaitFor(Timeline& line, u64 value);
     bool lost = false;
-    // A mesh draw's pipeline was refused: DispatchMesh answers false from then on (the caller's vertex path).
-    std::atomic<bool> meshRefused{false};
 
     DeviceCreateInfo createInfo;
     VkSurfaceKHR TakeSurface(HWND hwnd);

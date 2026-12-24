@@ -771,14 +771,9 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
                 const u8* bytes = static_cast<const u8*>(bytecode);
                 shader->signature.assign(bytes, bytes + size);
             }
-            if (!PrepareShader(view, stage, shader->spirv, shader->iface, shader->entry, shader->mesh, error))
+            if (!PrepareShader(view, stage, shader->spirv, shader->iface, shader->entry, error))
             {
                 Log("! a shader was refused: %s", error.c_str());
-                shader->Release();
-                return E_INVALIDARG;
-            }
-            if (shader->mesh && !device->caps.meshShaders)
-            {
                 shader->Release();
                 return E_INVALIDARG;
             }
@@ -1595,7 +1590,6 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     VkPhysicalDeviceExtendedDynamicState3PropertiesEXT pEds3{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_PROPERTIES_EXT};
     VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT pGpl{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_PROPERTIES_EXT};
     VkPhysicalDeviceFragmentShadingRatePropertiesKHR pVrs{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_PROPERTIES_KHR};
-    VkPhysicalDeviceMeshShaderPropertiesEXT pMesh{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_PROPERTIES_EXT};
     VkPhysicalDeviceCustomBorderColorPropertiesEXT pBorder{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_PROPERTIES_EXT};
     VkPhysicalDeviceAccelerationStructurePropertiesKHR pAccel{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR};
     VkPhysicalDeviceProperties2 props2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &p13};
@@ -1609,12 +1603,10 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     const bool hasEds3 = ext.Has(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
     const bool hasGpl = ext.Has(VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME) && ext.Has(VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME);
     const bool hasVrs = ext.Has(VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME);
-    const bool hasMesh = ext.Has(VK_EXT_MESH_SHADER_EXTENSION_NAME);
     const bool hasBorder = ext.Has(VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME);
     chainProps(hasEds3, pEds3);
     chainProps(hasGpl, pGpl);
     chainProps(hasVrs, pVrs);
-    chainProps(hasMesh, pMesh);
     chainProps(hasBorder, pBorder);
     chainProps(ext.Has(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME), pAccel);
     g_vk.vkGetPhysicalDeviceProperties2(physical, &props2);
@@ -1640,7 +1632,6 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     VkPhysicalDeviceMemoryPriorityFeaturesEXT fPriority{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PRIORITY_FEATURES_EXT};
     VkPhysicalDevicePageableDeviceLocalMemoryFeaturesEXT fPageable{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PAGEABLE_DEVICE_LOCAL_MEMORY_FEATURES_EXT};
     VkPhysicalDeviceFragmentShadingRateFeaturesKHR fVrs{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR};
-    VkPhysicalDeviceMeshShaderFeaturesEXT fMesh{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT};
     VkPhysicalDeviceAccelerationStructureFeaturesKHR fAccel{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR};
     VkPhysicalDeviceRayQueryFeaturesKHR fRayQuery{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
     VkPhysicalDevicePresentIdFeaturesKHR fPresentId{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR};
@@ -1693,7 +1684,6 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     chain(hasPriority, fPriority);
     chain(hasPageable, fPageable);
     chain(hasVrs, fVrs);
-    chain(hasMesh, fMesh);
     chain(hasAccel, fAccel);
     chain(hasAccel, fRayQuery);
     chain(hasPresentWait, fPresentId);
@@ -1918,16 +1908,6 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     }
     else
         fVrs = VkPhysicalDeviceFragmentShadingRateFeaturesKHR{fVrs.sType, fVrs.pNext};
-    const bool mesh = hasMesh && fMesh.meshShader && fMesh.taskShader && !(disabledFeatures & NativeFeatureMeshShaders);
-    if (mesh)
-    {
-        fMesh.multiviewMeshShader = VK_FALSE;
-        fMesh.primitiveFragmentShadingRateMeshShader = VK_FALSE;
-        fMesh.meshShaderQueries = VK_FALSE;
-        dext.push_back(VK_EXT_MESH_SHADER_EXTENSION_NAME);
-    }
-    else
-        fMesh = VkPhysicalDeviceMeshShaderFeaturesEXT{fMesh.sType, fMesh.pNext};
     // The bindless set (descriptor indexing with updates after bind); the RT lane binds through it and by device address.
     const bool bindlessIndexing = s12.runtimeDescriptorArray && s12.descriptorBindingPartiallyBound &&
         s12.descriptorBindingSampledImageUpdateAfterBind && s12.descriptorBindingStorageBufferUpdateAfterBind &&
@@ -2202,7 +2182,6 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     shaderFeatures.stencilExport = hasStencilExport;
     shaderFeatures.viewportLayer = f12.shaderOutputLayer && f12.shaderOutputViewportIndex;
     shaderFeatures.fullyCovered = false;
-    shaderFeatures.mesh = mesh;
     shaderFeatures.interlock = caps.fragmentShaderInterlock;
     cubeArray = en.imageCubeArray;
     depthBiasClamp = en.depthBiasClamp;
@@ -2226,7 +2205,6 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     caps.shadingRate = vrs;
     caps.shadingRateTexel = vrs ? (std::max)(pVrs.minFragmentShadingRateAttachmentTexelSize.width, 8u) : 0;
     caps.shadingRateLarge = vrs && pVrs.maxFragmentSize.width >= 4 && pVrs.maxFragmentSize.height >= 4;
-    caps.meshShaders = mesh;
     caps.rayQuery = rayQuery;
     caps.float16 = f12.shaderFloat16;
     caps.int16 = en.shaderInt16;
@@ -2244,7 +2222,6 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
             (p11.subgroupSupportedStages & stagesNeeded) == stagesNeeded;
     }
     caps.timestampPeriod = limits.timestampPeriod;
-    meshProperties = pMesh;
     shadingRateProperties = pVrs;
 
     // ---- infrastructure ----
@@ -2365,9 +2342,9 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         caps.rebar ? "resizable BAR" : "system memory for dynamic data", caps.dynamicState3 ? "yes" : "no",
         vertexInputDynamic ? "yes" : "no", gpl ? "libraries with fast linking" : "monolithic");
     Log("* commands: %s", stream ? "recorded on a thread of their own" : "recorded on the game thread");
-    Log("* features: null descriptors %s, push descriptors %s, VRS %s, mesh shaders %s, ray query %s, present wait %s, "
+    Log("* features: null descriptors %s, push descriptors %s, VRS %s, ray query %s, present wait %s, "
         "multi draw %s, anti-lag %s, D24S8 %s",
-        nullDescriptor ? "yes" : "no", pushDescriptors ? "yes" : "no", vrs ? "yes" : "no", mesh ? "yes" : "no",
+        nullDescriptor ? "yes" : "no", pushDescriptors ? "yes" : "no", vrs ? "yes" : "no",
         rayQuery ? "yes" : "no", caps.presentWait ? "yes" : "no", caps.multiDraw ? "yes" : "no",
         caps.antiLag ? "yes" : "no",
         Format(gvk::FORMAT_D24_UNORM_S8_UINT).format == VK_FORMAT_D24_UNORM_S8_UINT ? "native" : "as D32S8");

@@ -159,7 +159,7 @@ exactly one translation unit per module includes it.
 
 ## Shader compiler
 
-The Vulkan renderer compiles the engine's HLSL shaders, ray tracing and mesh shaders included, to
+The Vulkan renderer compiles the engine's HLSL shaders, ray tracing included, to
 SPIR-V with the DirectX Shader Compiler. It is a plain vendor drop under `Externals/dxc`, not a
 submodule; its `README.md` records the source, the SHA-256 of the archive and of every file, and what
 was left out (the release's `dxil.dll`, which only Direct3D 12 needs). The renderer loads

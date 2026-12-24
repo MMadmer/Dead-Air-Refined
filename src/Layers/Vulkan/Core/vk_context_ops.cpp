@@ -1239,7 +1239,7 @@ void Context::EndRendering()
     m_rendering = false;
 }
 
-void Context::SuspendQueries(bool statisticsOnly)
+void Context::SuspendQueries()
 {
     Device* dev = m_device;
     if (openStatistics.pool)
@@ -1257,7 +1257,7 @@ void Context::SuspendQueries(bool statisticsOnly)
     }
     for (Query* q : activeQueries)
     {
-        if (!q->begun || (statisticsOnly && q->m_desc.Query != gvk::QUERY_PIPELINE_STATISTICS))
+        if (!q->begun)
             continue;
         g_vk.vkCmdEndQuery(m_cmd, q->slot.pool, q->slot.index);
         q->begun = false;

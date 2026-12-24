@@ -142,31 +142,6 @@ SDeclaration* CResourceManager::_CreateDecl(const gvk::VertexElement* dcl)
     return D;
 }
 
-// The GPU-driven vegetation's declarations
-SDeclaration* CResourceManager::_CreateDeclGD(const SDeclaration* base)
-{
-    // The D3D9 code only tells declarations apart: the base's elements and a marker in stream 1 that
-    // no D3D9 usage can produce.
-    constexpr BYTE gdref_usage = 0xE7;
-    xr_vector<VertexElement> code(base->dcl_code.begin(), base->dcl_code.end() - 1);
-    code.push_back({1, 0, gvk::DECLTYPE_UNUSED, gvk::DECLMETHOD_DEFAULT, gdref_usage, 0});
-    code.push_back(gvk::DECL_END());
-
-    for (SDeclaration* D : v_declarations)
-    {
-        if (dcl_equal(code.data(), &D->dcl_code.front()))
-            return D;
-    }
-
-    SDeclaration* D = v_declarations.emplace_back(xr_new<SDeclaration>());
-    D->dcl_code = std::move(code);
-    D->dx11_dcl_code.assign(base->dx11_dcl_code.begin(), base->dx11_dcl_code.end() - 1);
-    D->dx11_dcl_code.push_back({"GDREF", 0, gvk::FORMAT_R32_UINT, 1, 0, gvk::INPUT_PER_INSTANCE_DATA, 1});
-    D->dx11_dcl_code.push_back({});
-    D->dwFlags |= xr_resource_flagged::RF_REGISTERED;
-    return D;
-}
-
 //--------------------------------------------------------------------------------------------------------------
 CConstantBuffer* CResourceManager::_CreateConstantBuffer(u32 context_id, const gvk::shader::ConstantBuffer& table, u32 kind)
 {

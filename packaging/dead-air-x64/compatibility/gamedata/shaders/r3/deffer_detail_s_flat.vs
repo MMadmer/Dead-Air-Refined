@@ -17,7 +17,7 @@ cbuffer DetailInstances
 	uniform float4 		array[61*4];
 };
 
-// The grass maths lives in da_detail_common.h, shared with the DirectX 12 mesh-shader path.
+// The grass maths lives in da_detail_common.h.
 v2p_flat 	main (v_detail v, uint instance_id : SV_InstanceID)
 {
 	// The instance index comes from the draw call, not from the vertex: the buffer holds

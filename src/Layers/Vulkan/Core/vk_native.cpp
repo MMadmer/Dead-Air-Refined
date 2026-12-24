@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The Direct3D 11-path extensions of vk_api.h: indirect draws with a GPU count, mesh draws, variable rate
+// The Direct3D 11-path extensions of vk_api.h: indirect draws with a GPU count, variable rate
 // shading and the UAV overlap hint. Engine draws keep using the Direct3D 11 API; these change how they execute.
 #include "vk_layer.h"
 
@@ -82,50 +82,6 @@ void DrawIndexedRanges(gvk::Context* context, const DrawRange* ranges, UINT coun
     }
     else if (Context* c = ref.front ? ref.front->Target() : ref.direct)
         c->IndexedRanges(ranges, count);
-}
-
-bool DispatchMesh(gvk::Context* context, UINT x, UINT y, UINT z)
-{
-    const ContextRef ref = ResolveContext(context);
-    Device* d = ref.device;
-    if (!d || !d->caps.meshShaders || !x || !y || !z || d->meshRefused.load(std::memory_order_relaxed))
-        return false;
-    const auto draw = [x, y, z](Context* c) {
-        if (c->MeshDirect(x, y, z))
-            return true;
-        c->Owner()->meshRefused.store(true, std::memory_order_relaxed);
-        return false;
-    };
-    // Written ahead, the refusal reaches the caller with its next call: one frame late.
-    if (ref.front && d->Ahead())
-    {
-        ref.front->Stream()->Run([draw](Context& c) { draw(&c); });
-        return true;
-    }
-    Context* c = ref.front ? ref.front->Target() : ref.direct;
-    return c && draw(c);
-}
-
-bool DispatchMeshIndirect(gvk::Context* context, gvk::Buffer* args, UINT offset)
-{
-    const ContextRef ref = ResolveContext(context);
-    Device* d = ref.device;
-    if (!d || !d->caps.meshShaders || !args || !g_vk.vkCmdDrawMeshTasksIndirectEXT || d->meshRefused.load(std::memory_order_relaxed))
-        return false;
-    const auto draw = [args, offset](Context* c) {
-        if (c->MeshIndirect(args, offset))
-            return true;
-        c->Owner()->meshRefused.store(true, std::memory_order_relaxed);
-        return false;
-    };
-    // Written ahead, the refusal reaches the caller with its next call: one frame late.
-    if (ref.front && d->Ahead())
-    {
-        ref.front->Stream()->Run([draw](Context& c) { draw(&c); });
-        return true;
-    }
-    Context* c = ref.front ? ref.front->Target() : ref.direct;
-    return c && draw(c);
 }
 
 bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs)

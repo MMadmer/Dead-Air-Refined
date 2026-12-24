@@ -18,14 +18,14 @@ bool da_veg_available();
 bool da_veg_active();
 // xrRender_sync_preset_derived: the columns of preset 0..4 (minimum..extreme), from the next frame.
 void da_veg_apply_preset(u32 preset);
-// level_Load after LoadOverlayVisuals and before the GPU-driven registry: the census of the stock models, the plants'
+// level_Load after LoadOverlayVisuals: the census of the stock models, the plants'
 // placements and templates, the replaced models out of their hierarchies. level_Unload before the
 // details; renderer destruction.
 void da_veg_level_load();
 void da_veg_level_unload();
 void da_veg_destroy();
 // Top of CRender::Calculate (main thread, before any view walks the graph): a changed r__trees takes the
-// stock models out of their hierarchies or puts them back (the GPU-driven registry and the ray tracing scene rebuilt).
+// stock models out of their hierarchies or puts them back (the ray tracing scene rebuilt).
 void da_veg_apply_switch();
 // CRender::Calculate, main thread, once the occlusion task is joined and the sun's and rain's phases are set up: the
 // frame's instances in the view, the sun cascades and the rain map are picked on a worker while the main view culls.

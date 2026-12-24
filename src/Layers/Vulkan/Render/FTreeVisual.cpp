@@ -522,8 +522,6 @@ FTreeVisualColors FTreeVisual::colors() const
 
 float FTreeVisual::wind_height() const { return m_shared ? m_shared->top : 0.f; }
 
-float FTreeVisual::wind_omega() const { return m_shared ? m_shared->omega : 0.f; }
-
 FTreeVisualWind FTreeVisual::wind_state() const
 {
     // The rows FillInstanceData writes, taken apart per root: rows 8 (zw), 9 (xyz) and 10.
@@ -627,8 +625,6 @@ bool FTreeVisual_PM::GetInstancedDraw(float LOD, VisualDraw& draw)
     draw.primitive_count = window.num_tris;
     return true;
 }
-
-u32 FTreeVisual_PM::window_count() const { return pSWI ? pSWI->count : 0; }
 
 bool FTreeVisual_PM::window(u32 index, VisualDraw& draw) const
 {

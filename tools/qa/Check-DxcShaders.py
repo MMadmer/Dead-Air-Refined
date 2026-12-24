@@ -2,7 +2,7 @@
 (docs/dead-air/VULKAN_RENDERER.md, section 3), and compare two shader trees byte for byte.
 
 Built on tools/qa/Check-ShaderLinkage.py: the same shader tree (the unpacked archive's r3 folder, the loose
-overlay on top), the same pipelines (C++ r_Pass, .s scripts, uber_deffer, EXTRA_PIPELINES), the same
+overlay on top), the same pipelines (C++ r_Pass, .s scripts, uber_deffer), the same
 permutations (the preset ladder x bare/+game x skinning) and the same compile (da_dxc_compile_engine: DXC's
 own preprocessor with the engine's includer, the shader library's SPIR-V arguments, the GRIZZLY_* macros).
 The jobs:
@@ -45,7 +45,7 @@ _spec = importlib.util.spec_from_file_location("shader_linkage", pathlib.Path(__
 L = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(L)
 
-EXTS = ("vs", "ps", "gs", "hs", "ds", "cs", "ms", "as")
+EXTS = ("vs", "ps", "gs", "hs", "ds", "cs")
 
 # Switches of the console that no preset sets (xrRender_console.cpp, r4_shaders.cpp), one set at a time.
 CONSOLE_EXTRAS = (

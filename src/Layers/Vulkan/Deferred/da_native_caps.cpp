@@ -10,7 +10,6 @@
 #include "da_upscaler.h"
 #include "da_dxc.h"
 #include "da_vrs.h"
-#include "da_gpu_trees.h"
 #include "da_rt.h"
 
 #include "Layers/Vulkan/Core/vk_api.h"
@@ -31,14 +30,12 @@ void da_native_caps_hook(UpscalerCaps& caps)
     caps.rt_tier = n.raytracingTier;
     caps.vrs_tier = n.vrsTier;
     caps.vrs_tile = n.vrsTier >= 2 ? n.vrsTileSize : 0;
-    caps.ms = n.meshShaderTier >= 10 && caps.sm >= 65;
     caps.wave = n.waveOps && caps.sm >= 60 ? n.waveLanesMax : 0;
     caps.fp16 = n.native16Bit && caps.sm >= 62;
     caps.acq = n.asyncCompute;
     caps.rt = da_rt_available();
     caps.vrs = da_vrs_supported();
     caps.dxc = da_dxc_active();
-    caps.gd = da_gpu_trees_live();
 }
 
 const struct da_native_caps_registrar
@@ -52,14 +49,13 @@ void da_native_caps_on_device(gvk::Device* device)
 {
     CHWNativeCaps caps{};
     // The Vulkan device in the tiers the render code reads: attachment and pipeline rates are VRS tier 2,
-    // VK_EXT_mesh_shader is mesh tier 1.0, ray queries are ray tracing tier 1.1 (inline only).
+    // ray queries are ray tracing tier 1.1 (inline only).
     if (const gvk::NativeCaps* native = device ? gvk::GetNativeCaps(device) : nullptr)
     {
         caps.raytracingTier = native->rayQuery ? 11 : 0;
         caps.vrsTier = native->shadingRate ? 2 : 0;
         caps.vrsTileSize = native->shadingRateTexel;
         caps.vrsAdditionalRates = native->shadingRateLarge;
-        caps.meshShaderTier = native->meshShaders ? 10 : 0;
         // DXC's SPIR-V back end takes SM 6.6 HLSL; the device side is Vulkan 1.3 with the layer's features.
         caps.shaderModel = 0x66;
         caps.dxcShaderModel = da_dxc_compiler_model();

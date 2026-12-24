@@ -340,43 +340,16 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
             shName[size] = 0;
         }
 
-        // Mesh and amplification shaders (mesh.md 3.6): "name#ms" in the vertex slot
-        // and "name#as" in the geometry slot are name.ms / name.as. They have no stand-in: a failure
-        // leaves sh null for the caller to see.
-        pcstr extension = ShaderTypeTraits<T>::GetShaderExt();
-        pcstr mesh_target = nullptr;
-        if (const size_t length = xr_strlen(shName); length > 3 && shName[length - 3] == '#')
-        {
-            const u32 dest = ShaderTypeTraits<T>::GetShaderDest();
-            if (dest == RC_dest_vertex && !xr_stricmp(shName + length - 3, "#ms"))
-            {
-                extension = ".ms";
-                mesh_target = "ms_6_5";
-            }
-            else if (dest == RC_dest_geometry && !xr_stricmp(shName + length - 3, "#as"))
-            {
-                extension = ".as";
-                mesh_target = "as_6_5";
-            }
-            if (mesh_target)
-                shName[length - 3] = 0;
-        }
-
         // Open file
         string_path cname;
-        strconcat(cname, RImplementation.getShaderPath(), shName, extension);
+        strconcat(cname, RImplementation.getShaderPath(), shName, ShaderTypeTraits<T>::GetShaderExt());
         FS.update_path(cname, "$game_shaders$", cname);
 
         // Try to open
         IReader* file = FS.r_open(cname);
-        if (!file && mesh_target)
-        {
-            Msg("! CreateShader: %s is missing", cname);
-            return sh;
-        }
 
         // Here we can fallback to "stub_default"
-        bool fallback = m_shader_fallback_allowed && !mesh_target;
+        bool fallback = m_shader_fallback_allowed;
         if (!file && fallback)
         {
         fallback:
@@ -409,11 +382,6 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
         // Select target
         pcstr c_target, c_entry;
         ShaderTypeTraits<T>::GetCompilationTarget(c_target, c_entry, data);
-        if (mesh_target)
-        {
-            c_target = mesh_target;
-            c_entry = "main";
-        }
 #ifdef NDEBUG
         flags |= gvk::COMPILE_PACK_MATRIX_ROW_MAJOR | gvk::COMPILE_OPTIMIZATION_LEVEL3;
 #else
@@ -424,9 +392,6 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
         HRESULT const _hr = RImplementation.shader_compile(name, file, c_entry, c_target, flags, (void*&)sh);
 
         FS.r_close(file);
-
-        if (FAILED(_hr) && mesh_target)
-            return sh;
 
         VERIFY(SUCCEEDED(_hr));
 

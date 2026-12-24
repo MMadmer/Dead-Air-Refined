@@ -18,7 +18,6 @@
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_vrs.h"
-#include "Layers/Vulkan/Deferred/da_grass_mesh.h"
 #include "Layers/Vulkan/Deferred/da_texload.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
@@ -521,13 +520,6 @@ float ps_r__vrs_threshold = 1.f;
 int ps_r__vrs_force = 0;
 int ps_r__vrs_debug = 0;
 int ps_r__vrs_log = 0;
-// The GPU-driven vegetation: 0 CPU path, 1 GPU-driven (wind, cull and draw on the GPU), 2 QA: CPU cull, GPU draw (G1/G2 path),
-// -1 auto (da_offload.h), the default: the GPU path saves CPU time and costs GPU time, so it runs only
-// while the CPU is the frame's bottleneck (gpudriven.md 3.13).
-int ps_r__gpu_driven = -1;
-// Mesh-shader grass: 0 the vertex path, 1 mesh, -1 auto (the default, as r__gpu_driven): mesh grass cuts
-// the CPU grass work from 8.6 to 1.8 ms a frame on the foliage save and costs 0.4-0.6 ms of GPU (mesh.md).
-int ps_r__grass_mesh = -1;
 // QA: 0 draws no bushes - the plants' cost without them (SHRUBS.md).
 int ps_r__shrubs = 1;
 // QA: 0 draws the stock reed models again in place of the blades' reed beds (GRASS.md, reed beds).
@@ -568,7 +560,6 @@ int ps_r__dbg_wood = 0;
 float ps_r__trees_lod_scale = 1.f;
 int ps_r__trees_st_lod = -1;
 int ps_r__trees_st_far = 2;
-int ps_r__dbg_grass_ab = 0;
 // The QA view of the snow passes (da_snow_common.h): 0 off, 1 the paths in colour, 2 also without the grid's cuts.
 int ps_r__dbg_snow = 0;
 // The snow's glints (da_snow_layer.ps): 1 as built, 0 none.
@@ -580,13 +571,6 @@ int ps_r__dbg_grass = 0;
 // QA: how far ahead of the eye (metres) the blades' density and levels of detail are worked out. Moved under a still
 // camera, it shows what of the grass steps in or out as one walks and nothing else (tools/qa/water/shadow_motion.lua).
 float ps_r__dbg_grass_eye = 0.f;
-// The automatic choice of the GPU offloads (da_offload.h)
-float ps_r__offload_margin = 0.1f;
-float ps_r__offload_agree = 3.f;
-float ps_r__offload_dwell = 10.f;
-float ps_r__offload_recall = 120.f;
-float ps_r__offload_smooth = 1.f;
-float ps_r__offload_warmup = 30.f;
 // Ray tracing
 int ps_r__rt_reflections = 0;
 int ps_r__rt_shadows = 0;
@@ -1058,13 +1042,13 @@ public:
         // snprintf: a status that grew past TStatus is cut and reported once, never a crash.
         const int length = std::snprintf(S, sizeof(TStatus),
             "dlss=%d;dlssg=%d;dlssg_max=%u;dlssg_next=%d;fsr=%d;fsrfg=%d;xess=%d;hags=%d;lowlat=%u;rt=%d;rt_tier=%u;"
-            "vrs_tier=%u;vrs_tile=%u;vrs=%d;ms=%d;sm=%u;wave=%u;fp16=%d;acq=%d;dxc=%d;gd=%d",
+            "vrs_tier=%u;vrs_tile=%u;vrs=%d;sm=%u;wave=%u;fp16=%d;acq=%d;dxc=%d",
             caps.dlss ? 1 : 0, caps.dlssg ? 1 : 0, caps.dlssg_max,
             caps.dlssg_next ? 1 : 0, caps.fsr ? 1 : 0,
             caps.fsrfg ? 1 : 0, caps.xess ? 1 : 0, caps.hags ? 1 : 0, caps.lowlat,
             caps.rt ? 1 : 0, caps.rt_tier, caps.vrs_tier, caps.vrs_tile,
-            caps.vrs ? 1 : 0, caps.ms ? 1 : 0, caps.sm, caps.wave, caps.fp16 ? 1 : 0,
-            caps.acq ? 1 : 0, caps.dxc ? 1 : 0, caps.gd ? 1 : 0);
+            caps.vrs ? 1 : 0, caps.sm, caps.wave, caps.fp16 ? 1 : 0,
+            caps.acq ? 1 : 0, caps.dxc ? 1 : 0);
         static bool reported = false;
         if (length >= int(sizeof(TStatus)) && !reported)
         {
@@ -1513,19 +1497,13 @@ void xrRender_sync_preset_derived()
     // frame is pixel-bound (Extreme 1440p +3.9 %) and costs its rate image on the light presets
     // (Low aggressive -1.9 %, Default conservative -1 %; vrs.md, final test phase).
     static constexpr int vrs_by_preset[] = {0, 0, 0, 1, 1};
-    // The grass radius when mesh grass runs this session (mesh.md 3.9): what the same frame cost buys through mesh
-    // shaders, set by the mesh lane's ladder sweep (M10), at the one density above.
-    static constexpr int detail_radius_mesh_by_tier[] = {60, 90, 105, 133, 200};
-
     if (ps_Preset >= std::size(budget_by_preset))
         return;
 
-    const bool mesh_grass = da_grass_mesh_expected();
     // The radius is the grass distance row's, not the quality preset's.
     if (ps_r__grass_distance > 4)
         ps_r__grass_distance = ps_Preset;
-    const int detail_radius =
-        mesh_grass ? detail_radius_mesh_by_tier[ps_r__grass_distance] : detail_radius_by_tier[ps_r__grass_distance];
+    const int detail_radius = detail_radius_by_tier[ps_r__grass_distance];
     ps_r__vrs = vrs_by_preset[ps_Preset];
 
     ps_r__light_shadow_budget = budget_by_preset[ps_Preset];
@@ -1634,10 +1612,10 @@ void xrRender_sync_preset_derived()
     // too close - shadows, reflections, grass - is answered by these five numbers, and until
     // now answering it meant reading this function.
     const int vrs_mode = da_vrs_preset_mode();
-    Msg("* [preset] %u: sun shadows=%.0f m (cascades 20/%.0f/%.0f, map %u), grass_shadow=%d m, grass=%d m%s, "
+    Msg("* [preset] %u: sun shadows=%.0f m (cascades 20/%.0f/%.0f, map %u), grass_shadow=%d m, grass=%d m, "
         "grass distance=%u, refl_tier=%u, puddles=%d m, wet=%.0f m, vrs=%d",
         ps_Preset, ps_r__sun_shadow_fade, ps_r__sun_cascade_mid, ps_r__sun_cascade_far, ps_r2_smapsize,
-        ps_r__grass_shadow_dist, detail_radius, mesh_grass ? " (mesh)" : "", ps_r__grass_distance, ps_r_water_reflection,
+        ps_r__grass_shadow_dist, detail_radius, ps_r__grass_distance, ps_r_water_reflection,
         ps_r__puddles_dist, ps_r3_dyn_wet_surf_far, vrs_mode);
     string_path ssao_cmd;
     strconcat(sizeof(ssao_cmd), ssao_cmd, "r2_ssao_mode ", ssao_mode_by_preset[ps_Preset]);
@@ -2115,11 +2093,6 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeFloat, "r__spec_f0_max", &ps_r__spec_f0_max, 0.02f, 1.f);
     CMD4(CCC_RuntimeFloat, "r__spec_smooth", &ps_r__spec_smooth, 0.f, 8.f);
     {
-        // kill switch for batched tree rendering - it reorders and consumes the draw list
-        extern int ps_r__tree_batch;
-        CMD4(CCC_RuntimeInteger, "r__tree_batch", &ps_r__tree_batch, 0, 1);
-    }
-    {
         // QA: the main view's moving objects on deferred contexts or on the immediate one
         extern int ps_r__mt_dynamic;
         CMD4(CCC_RuntimeInteger, "r__mt_dynamic", &ps_r__mt_dynamic, 0, 1);
@@ -2311,8 +2284,7 @@ void xrRender_initconsole()
     CMD1(CCC_RenderCaps, "r__caps");
     CMD1(CCC_GpuCapture, "r__gpu_capture");
 
-    // Async compute, variable rate shading, the GPU-driven vegetation, the mesh grass, the offloads' choice and ray
-    // tracing. Nothing here is written by a preset except r__vrs's ladder (xrRender_sync_preset_derived).
+    // Async compute, variable rate shading and ray tracing. Nothing here is written by a preset except r__vrs's ladder (xrRender_sync_preset_derived).
     CMD4(CCC_RuntimeInteger, "r__submit_thread", &ps_r__submit_thread, 0, 1);
     CMD2(CCC_DaCall, "r__async_verify", &da_async_verify_request);
     CMD4(CCC_RuntimeInteger, "r__vrs", &ps_r__vrs_override, -1, 2);
@@ -2324,10 +2296,6 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeInteger, "r__vrs_passes", &ps_r__vrs_passes, 0, (1 << int(VrsPass::Count)) - 1);
     // QA: scales the depth ratio a silhouette needs (k_jump, calibration).
     CMD4(CCC_RuntimeFloat, "r__vrs_edge", &ps_r__vrs_edge, 0.25f, 4.f);
-    CMD4(CCC_RuntimeInteger, "r__gpu_driven", &ps_r__gpu_driven, -1, 2);
-    CMD4(CCC_RuntimeInteger, "r__grass_mesh", &ps_r__grass_mesh, -1, 1);
-    CMD2(CCC_DaCall, "r__grass_stats", &da_grass_mesh_stats);
-    CMD4(CCC_RuntimeInteger, "r__dbg_grass_ab", &ps_r__dbg_grass_ab, 0, 1);
     // QA: the state of the blade grass and of the snow passes in the log (GRASS.md, SNOW.md).
     CMD2(CCC_DaCall, "r__grass_blades_stats", &da_grass_stats);
     CMD2(CCC_DaCallArg, "r__grass_species_pin", &da_grass_pin_species);
@@ -2382,12 +2350,6 @@ void xrRender_initconsole()
     // every billboard baked again.
     CMD2(CCC_DaCall, "r__trees_bb_dump", &da_trees_bake_dump);
     CMD2(CCC_DaCall, "r__trees_bb_rebake", &da_trees_bake_rebake);
-    CMD4(CCC_RuntimeFloat, "r__offload_margin", &ps_r__offload_margin, 0.f, 1.f);
-    CMD4(CCC_RuntimeFloat, "r__offload_agree", &ps_r__offload_agree, 0.f, 60.f);
-    CMD4(CCC_RuntimeFloat, "r__offload_dwell", &ps_r__offload_dwell, 0.f, 600.f);
-    CMD4(CCC_RuntimeFloat, "r__offload_recall", &ps_r__offload_recall, 0.f, 3600.f);
-    CMD4(CCC_RuntimeFloat, "r__offload_smooth", &ps_r__offload_smooth, 0.05f, 10.f);
-    CMD4(CCC_RuntimeFloat, "r__offload_warmup", &ps_r__offload_warmup, 0.f, 120.f);
     CMD2(CCC_DaCall, "r__texload_stats", &da_texload_log_stats);
     CMD4(CCC_Integer, "r__rt_reflections", &ps_r__rt_reflections, 0, 1);
     CMD4(CCC_Integer, "r__rt_shadows", &ps_r__rt_shadows, 0, 1);

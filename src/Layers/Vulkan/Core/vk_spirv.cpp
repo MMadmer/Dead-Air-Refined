@@ -80,9 +80,9 @@ bool StageFits(gs::Stage module, Stage slot)
 {
     switch (slot)
     {
-    case Stage::VS: return module == gs::Stage::Vertex || module == gs::Stage::Mesh;
+    case Stage::VS: return module == gs::Stage::Vertex;
     case Stage::PS: return module == gs::Stage::Pixel;
-    case Stage::GS: return module == gs::Stage::Geometry || module == gs::Stage::Task;
+    case Stage::GS: return module == gs::Stage::Geometry;
     case Stage::HS: return module == gs::Stage::Hull;
     case Stage::DS: return module == gs::Stage::Domain;
     case Stage::CS: return module == gs::Stage::Compute;
@@ -126,17 +126,15 @@ void AddVars(const std::vector<gs::Signature>& from, std::vector<ShaderInterface
 } // namespace
 
 bool PrepareShader(const gvk::shader::ContainerView& view, Stage stage, std::vector<u32>& out, ShaderInterface& iface,
-    std::string& entry, bool& mesh, std::string& error)
+    std::string& entry, std::string& error)
 {
     const gs::Reflection& r = view.reflection;
     iface = {};
-    mesh = false;
     if (!StageFits(view.stage, stage))
     {
         error = "the module's entry point is for another stage";
         return false;
     }
-    mesh = view.stage == gs::Stage::Mesh || view.stage == gs::Stage::Task;
     entry = r.entry;
     out.assign(view.spirv, view.spirv + view.spirvWords);
 
@@ -328,7 +326,6 @@ std::string MissingAbilities(Device* device, u64 abilities)
     need(gs::AbilityStencilExport, f.stencilExport, "StencilExport");
     need(gs::AbilityViewportIndexLayer, f.viewportLayer, "ShaderViewportIndexLayer");
     need(gs::AbilityFullyCovered, f.fullyCovered, "FragmentFullyCovered");
-    need(gs::AbilityMeshShading, f.mesh, "MeshShading");
     need(gs::AbilityInterlock, f.interlock, "FragmentShaderInterlock");
     return missing;
 }

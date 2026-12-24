@@ -200,30 +200,6 @@ void CBackend::set_ShadingRate(u8 base, u8 combiner, gvk::Texture2D* image)
     m_bChangedRTorZB = true;
 }
 
-bool CBackend::RenderMesh(u32 x, u32 y, u32 z)
-{
-    stat.render.calls++;
-    SRVSManager.Apply(context_id);
-    ApplyRTandZB();
-    StateManager.Apply();
-    //  State manager may alter constants
-    constants.flush();
-    return gvk::DispatchMesh(HW.get_context(context_id), x, y, z);
-}
-
-bool CBackend::RenderMeshIndirect(gvk::Buffer* args, u32 offset)
-{
-    if (!args)
-        return false;
-    stat.render.calls++;
-    SRVSManager.Apply(context_id);
-    ApplyRTandZB();
-    StateManager.Apply();
-    //  State manager may alter constants
-    constants.flush();
-    return gvk::DispatchMeshIndirect(HW.get_context(context_id), args, offset);
-}
-
 void CBackend::set_Textures(STextureList* textures_list)
 {
     if (T == textures_list)

@@ -34,7 +34,6 @@
 #include "Common/LevelStructure.hpp"
 #include "xrCommon/xr_hash_map.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
-#include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 
@@ -1595,12 +1594,10 @@ void da_veg_apply_switch()
     Population& P = plants();
     if (!P.loaded || P.detached == P.wanted())
         return;
-    // The GPU-driven registry and the ray tracing scene hold the hierarchies' trees: they let go of them first and
-    // gather them again after the stock models left (or rejoined) their parents.
-    da_gpu_trees_level_unload();
+    // The ray tracing scene holds the hierarchies' trees: it lets go of them first and gathers them again after the
+    // stock models left (or rejoined) their parents.
     da_rt_level_unload();
     P.set_detached(P.wanted(), true);
-    da_gpu_trees_level_load();
     da_rt_level_load();
     da_history_request_reset("r__trees");
 }

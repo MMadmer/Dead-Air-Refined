@@ -53,10 +53,10 @@ meshes re-dressed with the bush card families).
   stock root, 0.96 of the stock top and 0.86 of its box), and a group's or a thicket's clumps are filled with bushes
   about `spacing` (2.6 m) apart, each on the ground under it.
 - **Out of every pass at no cost per frame.** While the bushes stand (`r__shrubs 1`), a replaced bush's FLOD is
-  taken out of its parent hierarchy at level load (`da_veg_level_load`, before the GPU-driven registry): every
+  taken out of its parent hierarchy at level load (`da_veg_level_load`): every
   consumer - the views, the sun cascades, the local lights' faces, the rain map, the LOD billboards, the
-  GPU-driven registry, the ray tracing scene - walks the sector hierarchies, so it is gone from all of them.
-  `r__trees 0` puts them back live with the stock trees (the registry and the ray tracing scene rebuilt, the temporal
+  ray tracing scene - walks the sector hierarchies, so it is gone from all of them.
+  `r__trees 0` puts them back live with the stock trees (the ray tracing scene rebuilt, the temporal
   history reset); `r__shrubs 0` only leaves the new ones undrawn.
 
 ## Species and communities

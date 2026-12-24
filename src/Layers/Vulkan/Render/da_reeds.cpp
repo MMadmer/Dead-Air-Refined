@@ -18,7 +18,6 @@
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrMaterialSystem/GameMtlLib.h"
-#include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 
 namespace xray::render
@@ -130,7 +129,7 @@ s32 card_community(const Data& d, pcstr texture)
 }
 
 // The replaced models leave (or rejoin) their hierarchies, as the plants' do (da_trees.cpp set_detached): every view,
-// shadow, the GPU-driven registry and the ray tracing scene walk the hierarchies. The blades grow the beds while they
+// shadow and the ray tracing scene walk the hierarchies. The blades grow the beds while they
 // are away (reload: set the blades up again now; not while the level goes).
 void set_detached(bool detach, bool reload)
 {
@@ -230,12 +229,10 @@ void da_reeds_apply_switch()
 {
     if (!s.loaded || s.detached == (ps_r__reeds != 0))
         return;
-    // The GPU-driven registry and the ray tracing scene hold the hierarchies' models: they let go of them first and
-    // gather them again after the reeds left (or rejoined) their parents.
-    da_gpu_trees_level_unload();
+    // The ray tracing scene holds the hierarchies' models: it lets go of them first and gathers them again after the
+    // reeds left (or rejoined) their parents.
     da_rt_level_unload();
     set_detached(ps_r__reeds != 0, true);
-    da_gpu_trees_level_load();
     da_rt_level_load();
     Msg("* [reeds] %s", s.detached ? "the reed beds of the blades stand in for the stock reeds" : "the stock reeds are back (QA)");
 }

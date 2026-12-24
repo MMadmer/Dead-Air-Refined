@@ -76,7 +76,7 @@ void da_frame_pace_limit(CStatTimer& waits)
     waits.accum += std::exchange(s_pace.before_input, {});
 }
 
-bool da_frame_pace_done(FrameTimes& times)
+void da_frame_pace_done()
 {
     const u64 now = CPU::QPC();
     const u64 start = std::exchange(s_pace.start, 0);
@@ -84,20 +84,20 @@ bool da_frame_pace_done(FrameTimes& times)
         !g_pGamePersistent || g_pGamePersistent->MainMenuActiveOrLevelNotExist())
     {
         s_pace.late.reset();
-        return false;
+        return;
     }
 
     const double to_ms = 1000.0 / double(CPU::qpc_freq);
-    const u64 whole = now - start;
-    times.whole = float(double(whole) * to_ms);
-    times.cpu = float(double(whole - std::min(s_pace.waited, whole)) * to_ms);
-    times.gpu = std::min(GpuTimers.ms(CGpuTimers::Frame), times.whole);
+    // What the main thread worked, what the card did (no more than the whole), and the whole from the frame's start to
+    // the engine's limiter.
+    const u64 span = now - start;
+    const float whole = float(double(span) * to_ms);
+    const float cpu = float(double(span - std::min(s_pace.waited, span)) * to_ms);
+    const float gpu = std::min(GpuTimers.ms(CGpuTimers::Frame), whole);
     const float tail = float(double(gvk::FrameTail(HW.pDevice)) * 1e-6);
-    s_pace.late.frame(times.cpu, tail, times.gpu);
+    s_pace.late.frame(cpu, tail, gpu);
 
     if (ps_r__gpu_log > 0 && Device.dwFrame % u32(ps_r__gpu_log) == 0)
-        Msg("* [pace] cpu=%.3f tail=%.3f gpu=%.3f frame=%.3f ms late=%d", times.cpu, tail, times.gpu, times.whole,
-            s_pace.late.on());
-    return true;
+        Msg("* [pace] cpu=%.3f tail=%.3f gpu=%.3f frame=%.3f ms late=%d", cpu, tail, gpu, whole, s_pace.late.on());
 }
 } // namespace xray::render

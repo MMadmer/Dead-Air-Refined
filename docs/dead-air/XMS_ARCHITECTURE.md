@@ -632,8 +632,8 @@ keeps what the terrain's texture has.
 **Attach and detach** happen at the frame's safe point, the top of `CRender::Calculate`, before any
 view walks the sectors: the root joins its sector root's children, and the views' static scene takes
 the trees in anew (VULKAN_RENDERER.md section 18). The other systems that keep the visual tree are
-told the way `da_veg_apply_switch` tells them: the GPU-driven trees' registry and the ray tracing
-scene let go before the change and gather the tree again after; the lamps' cached static shadow
+told the way `da_veg_apply_switch` tells them: the ray tracing scene lets go before
+the change and gathers the tree again after; the lamps' cached static shadow
 slices are dropped (they hold what they drew, and a piece's trees by pointer); when the camera can see
 the piece, the temporal history starts over. The clusters keep only the level's own
 visuals and draw what the views list, so they need nothing. The vegetation's census (the procedural
