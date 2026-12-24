@@ -19,7 +19,6 @@ CPHFracturesHolder::~CPHFracturesHolder()
     m_has_breaks = false;
     m_fractures.clear();
     m_impacts.clear();
-    m_feedbacks.clear();
 }
 void CPHFracturesHolder::ApplyImpactsToElement(CPHElement* E)
 {
@@ -150,12 +149,8 @@ void CPHFracturesHolder::InitNewElement(CPHElement* element, const Fmatrix& shif
 
 void CPHFracturesHolder::PhTune(dBodyID body)
 {
-    // iterate through all body's joints and set joints feedbacks where is not already set
-    // contact feedbacks stored in global storage - ContactFeedBacks wich cleared on each step
-    // breacable joints already has their feedbacks,
-    // feedbacks for rest noncontact joints stored in m_feedbacks in runtime in this function and
-    // and killed by destructor
-
+    // The load of a contact goes to the storage of the step, that of a shell's joint to the joint. What is neither, the
+    // joint of a capture, reports to its owner.
     int num = dBodyGetNumJoints(body);
     for (int i = 0; i < num; ++i)
     {
@@ -165,12 +160,8 @@ void CPHFracturesHolder::PhTune(dBodyID body)
         {
             dJointSetFeedback(joint, ContactFeedBacks.add());
         }
-        else
-        {
-            CPHJoint* ph_joint = (CPHJoint*)dJointGetData(joint);
-            if (!(ph_joint && ph_joint->JointDestroyInfo()))
-                dJointSetFeedback(joint, ContactFeedBacks.add());
-        }
+        else if (CPHJoint* ph_joint = static_cast<CPHJoint*>(dJointGetData(joint)))
+            ph_joint->ReportLoad();
     }
 }
 bool CPHFracturesHolder::PhDataUpdate(CPHElement* element)
@@ -280,8 +271,6 @@ bool CPHFracture::Update(CPHElement* element)
     {
         bool applied_to_second = false;
         dJointID joint = dBodyGetJoint(body, i);
-        dJointFeedback* feedback = dJointGetFeedback(joint);
-        VERIFY2(feedback, "Feedback was not set!!!");
         dxJoint* b_joint = (dxJoint*)joint;
         bool b_body_second = (b_joint->node[1].body == body);
         Fvector joint_position;
@@ -322,7 +311,7 @@ bool CPHFracture::Update(CPHElement* element)
         {
             CPHJoint* J = (CPHJoint*)dJointGetData(joint);
             if (!J)
-                continue; // hack..
+                continue; // the joint of a capture: which of the parts it holds is not known
             J->PSecondElement()->InterpolateGlobalPosition(&joint_position);
             CODEGeom* root_geom = J->RootGeom();
             if (root_geom)
@@ -333,6 +322,8 @@ bool CPHFracture::Update(CPHElement* element)
                     applied_to_second = true;
             }
         }
+        const dJointFeedback* feedback = dJointGetFeedback(joint);
+        VERIFY2(feedback, "Feedback was not set!!!");
         // accomulate forces applied by joints to first and second parts
         Fvector body_to_joint;
         body_to_joint.sub(joint_position, body_global_pos);

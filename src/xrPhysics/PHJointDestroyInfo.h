@@ -2,20 +2,19 @@
 
 #include <ode/common.h>
 
+// What a breakable joint bears and which parts it holds.
 class CPHJointDestroyInfo
 {
     friend class CPHShellSplitterHolder;
     friend class CPHShell;
-    dJointFeedback m_joint_feedback;
     float m_sq_break_force;
-    float m_sq_break_torque;
     u16 m_end_element;
     u16 m_end_joint;
     bool m_breaked;
 
 public:
-    CPHJointDestroyInfo(float break_force, float break_torque);
-    IC dJointFeedback* JointFeedback() { return &m_joint_feedback; }
+    CPHJointDestroyInfo(float break_force);
     IC bool Breaked() { return m_breaked; };
-    bool Update();
+    // Whether a load of the last step has broken the joint.
+    bool Update(const dJointFeedback& load);
 };

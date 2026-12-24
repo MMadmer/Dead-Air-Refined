@@ -664,7 +664,7 @@ void CPHShell::AddElementRecursive(
                     if (breakable)
                     {
                         setEndJointSplitter();
-                        J->SetBreakable(joint_data.break_force, joint_data.break_torque);
+                        J->SetBreakable(joint_data.break_force);
                     }
                 }
             }

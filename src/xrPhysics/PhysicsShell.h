@@ -257,7 +257,7 @@ public:
     virtual void SetHiLimitDynamic(int axis_num, float limit) = 0;
     virtual void SetLoLimitDynamic(int axis_num, float limit) = 0;
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    virtual void SetBreakable(float force, float torque) = 0;
+    virtual void SetBreakable(float force) = 0;
     virtual CPHJointDestroyInfo* JointDestroyInfo() = 0;
     virtual bool isBreakable() = 0;
     virtual void SetForceAndVelocity(const float force, const float velocity = 0.f, const int axis_num = -1) = 0;
