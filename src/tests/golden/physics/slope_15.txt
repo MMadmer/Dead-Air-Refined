@@ -1,0 +1,4 @@
+ball_speed                           2.4917 +- 0.1246
+box_slid                             0.0708 +- 0.3000
+box_speed                            0.0000 +- 0.1000
+trace b064719f9f26ba38

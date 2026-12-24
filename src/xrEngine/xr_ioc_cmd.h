@@ -67,6 +67,7 @@ public:
     pcstr Name() { return cName; }
     void InvalidSyntax();
     virtual void Execute(pcstr args) = 0;
+    // Asked at any time, in the main menu too: a text is always written, an empty one where there is no value.
     virtual void GetStatus(TStatus& S) { S[0] = 0; }
     virtual void Info(TInfo& I) { xr_strcpy(I, "(no arguments)"); }
     virtual void Save(IWriter* F)

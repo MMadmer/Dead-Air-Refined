@@ -1,4 +1,5 @@
 #pragma once
+#include "xrServerEntities/alife_space.h"
 
 class ICollisionHitCallback;
 

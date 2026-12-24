@@ -84,7 +84,6 @@ void CStats::Show()
         {
             g_pGamePersistent->DumpStatistics(font, alertPtr);
             DumpSpatialStatistics(font, g_pGamePersistent->SpatialSpace);
-            DumpSpatialStatistics(font, g_pGamePersistent->SpatialSpacePhysic);
         }
         font.OutSet(200, 0);
         GEnv.Render->DumpStatistics(font, alertPtr);

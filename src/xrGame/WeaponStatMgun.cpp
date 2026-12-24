@@ -94,8 +94,7 @@ void CWeaponStatMgun::UpdateCL()
     if (OwnerActor() && OwnerActor()->IsMyCamera())
     {
         cam_Update(Device.fTimeDelta, g_fov);
-        OwnerActor()->Cameras().UpdateFromCamera(Camera());
-        OwnerActor()->Cameras().ApplyDevice();
+        OwnerActor()->see_through(*Camera());
     }
 }
 
@@ -132,7 +131,6 @@ void CWeaponStatMgun::cam_Update(float dt, float fov)
     }
 
     Camera()->Update(P, Da);
-    Level().Cameras().UpdateFromCamera(Camera());
 }
 
 void CWeaponStatMgun::renderable_Drawn()

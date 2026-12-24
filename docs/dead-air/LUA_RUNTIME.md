@@ -33,8 +33,16 @@ puts it back and stops pacing that state.
 
 ## A frame budget
 
-`luaJIT_gcframe(L, usec)` is called once a frame (1000 us). The collector's implicit steps, those an allocation
-triggers, stop for the frame once they have taken that long, and the rest of the cycle goes on in the next frames.
+A cycle under way gets a millisecond of a frame, and first of all of the time the frame waits anyway. The primary thread
+waits for the card, at the start of a frame, and for the frame limit, at its end: `Device.spare_time`
+(`src/xrEngine/Frame/SpareTime.h`) holds half of what the shorter of the last two frames waited, what was done in place of
+waiting included. In the End phase, when nothing else runs and no script does, `luaJIT_gcspare(L, usec)` makes the
+steps of a cycle that is under way or due for as long; the atomic phase, which is one piece, mostly falls there.
+
+What the spare time lacks of the millisecond is left to the collector's implicit steps, those an allocation triggers:
+`luaJIT_gcframe(L, usec)` is told of it once a frame. A frame that waits for nothing leaves them all of it, one that
+waits long enough a single step. They stop for the frame once they have taken that long, and the rest of the cycle goes
+on in the next frames.
 Without it the work landed in whichever frame allocated most: the JIT counts a full step for every allocation of a
 trace, and a loop over the NPCs could run a dozen milliseconds of sweep in one frame. Two things are never held back:
 `lua_gc()` requests (`collectgarbage("step")`, `"collect"`, the timeout mode), and a heap that has grown past half
@@ -116,9 +124,6 @@ What a script pays for a call into the engine is luabind's glue around the C++ f
   its metatable, the function at [1], a pop); LuaJIT answers it in one (`luaJIT_udata_instance`).
 - A C++ object luabind hands out is found among the classes by its type. The lookup hashed the type's name every time;
   it finds the type by the address of its `type_info` first now.
-- A method a script class overrides (an evaluator's `evaluate`, a binder's `update`) is looked up on every call from
-  C++, and asking whether the value found is luabind's own read the debug information of the script's function. A Lua
-  function is never luabind's: the question is answered without it.
 - `self.object` of an evaluator, an action, a planner and a binder kept the evaluator alive from the game object it
   returned (the `dependency` policy every member of a class type gets): a table of its own for every userdata, made
   on every read. The game object does not belong to them, and the policy is off for these four.
@@ -139,6 +144,26 @@ What a script pays for a call into the engine is luabind's glue around the C++ f
   function that does anything else than hand its arguments on. The question may be asked on any thread while the virtual
   machine rests, which is how a save writes the world on all of them (`SAVE_COMPATIBILITY.md`, "Capture and commit").
   (The suite `script_method` of `src/tests` holds the cases.)
+
+## Calls into the scripts
+
+- **What the scripts listen to on an object** (`set_callback`, `ObjectCallbacks`) is told only to a listener, and what it
+  is told is made only for one: `if (const auto& listener = object.callback(type)) listener(...)`. Most hits, items and
+  steps have none, and a question for a type nobody has set is one test of a bit. A callback keeps its place for the life
+  of the object, so a handler may set and clear others, its own among them, while it runs. (The suite `object_callbacks`
+  holds the cases.)
+- **A function a script class overrides** (`call_script_method<"update">(*this, delta)`, `script_call.hpp`) is found by
+  the tables themselves: the object by its number, the function by a name that is interned once for the life of the
+  machine, in the object's own table and then in its class's. luabind's `call_member` interned the name twice for a
+  call and went through the metamethod of the instance and the registry four times. The function found is the one a
+  script would find at that moment. The wrappers of the engine's classes use it; the edges of a planner's search
+  (`weight`), planners inside planners and script windows, which hardly any script overrides, end in the C++ function
+  without the virtual machine.
+- **A protected call** gets its error handler from a fixed place of the machine's registry. The renderer's shader scripts
+  run in a machine of their own, and every callback of a machine finds its engine in the place beside it.
+- **A function named by a string** (`functor("bind_stalker.actor_init", f)`) is one lookup in its script's table; it was
+  a walk over the table that compared the names, thousands of them in `_G`. What is called every frame is a
+  `CScriptFunction`, which keeps the names interned as well.
 
 ## Global misses
 

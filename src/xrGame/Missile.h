@@ -1,9 +1,8 @@
 #pragma once
 #include "hud_item_object.h"
 #include "HudSound.h"
+#include "xrEngine/ObjectRef.h"
 
-struct dContact;
-struct SGameMtl;
 class CMissile : public CHudItemObject
 {
     using inherited = CHudItemObject;
@@ -28,8 +27,6 @@ public:
     virtual void Load(LPCSTR section);
     virtual bool net_Spawn(CSE_Abstract* DC);
     virtual void net_Destroy();
-    virtual void net_Relcase(IGameObject* O);
-    bool hears_farewells() override { return true; }
 
     virtual void UpdateCL();
     virtual void shedule_Update(u32 dt);
@@ -96,6 +93,11 @@ public:
     virtual void create_physic_shell();
     IC void set_destroy_time(u32 delta_destroy_time) { m_dwDestroyTime = delta_destroy_time + Device.dwTimeGlobal; }
 
+private:
+    // The one it flies out of without touching him.
+    ObjectWatch m_thrower;
+    void ThrowerGone(IGameObject* thrower);
+
 protected:
     u32 m_ef_weapon_type;
 
@@ -103,6 +105,5 @@ public:
     virtual u32 ef_weapon_type() const;
     IC u32 destroy_time() const { return m_dwDestroyTime; }
     IC int time_from_begin_throw() const { return (Device.dwTimeGlobal + m_dwDestroyTimeMax - m_dwDestroyTime); }
-    static void ExitContactCallback(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
+    static void ExitContactCallback(bool& do_collide, SPHContact& contact);
 };

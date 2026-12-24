@@ -173,15 +173,11 @@ bool CCar::net_Spawn(CSE_Abstract* DC)
     return (CScriptEntity::net_Spawn(DC) && R);
 }
 
-void CCar::ActorObstacleCallback(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+void CCar::ActorObstacleCallback(bool& do_collide, SPHContact& contact)
 {
-    if (!do_colide)
-    {
-        if (material_1 && material_1->Flags.test(SGameMtl::flActorObstacle))
-            do_colide = true;
-        if (material_2 && material_2->Flags.test(SGameMtl::flActorObstacle))
-            do_colide = true;
-    }
+    if (contact.own.material->Flags.test(SGameMtl::flActorObstacle) ||
+        contact.other.material->Flags.test(SGameMtl::flActorObstacle))
+        do_collide = true;
 }
 
 void CCar::SpawnInitPhysics(CSE_Abstract* D)
@@ -351,8 +347,7 @@ void CCar::UpdateEx(float fov)
     if (OwnerActor() && OwnerActor()->IsMyCamera())
     {
         cam_Update(Device.fTimeDelta, fov);
-        OwnerActor()->Cameras().UpdateFromCamera(Camera());
-        OwnerActor()->Cameras().ApplyDevice();
+        OwnerActor()->see_through(*Camera());
     }
 }
 
@@ -1657,9 +1652,7 @@ float CCar::RefWheelCurTorque()
 }
 void CCar::net_Relcase(IGameObject* O)
 {
-    CExplosive::net_Relcase(O);
     inherited::net_Relcase(O);
-    inventory->net_Relcase(O);
     if (m_memory)
         m_memory->remove_links(O);
 }

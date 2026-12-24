@@ -1,6 +1,9 @@
 # Goldens are compared line by line with what a test makes.
 src/tests/golden/** text eol=lf
 
+# A patch is applied to a library whatever its lines end with on this disk.
+patches/*.patch text eol=lf
+
 # Auto detect text files and perform LF normalization
 * text=auto
 

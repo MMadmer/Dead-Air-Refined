@@ -46,7 +46,7 @@ private:
     static void animation_end_callback(CBlend* B);
 
 private:
-    IGameObject* m_enemy;
+    ObjectRef<IGameObject> m_enemy;
 
     float fSpeed;
     float fASpeed;
@@ -69,8 +69,6 @@ public:
     void Load(LPCSTR section) override;
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
-    void net_Relcase(IGameObject* O) override;
-    bool hears_farewells() override { return true; }
 
     void net_Export(NET_Packet& P) override;
     void save(NET_Packet& output_packet) override;

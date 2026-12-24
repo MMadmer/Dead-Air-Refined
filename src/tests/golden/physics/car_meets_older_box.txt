@@ -1,0 +1,6 @@
+car_speed                            5.0593 +- 0.3000
+car_went                            27.8349 +- 1.0000
+box_pushed                          10.2341 +- 1.5000
+lean                                 0.1028 +- 2.0000
+rest_speed                           0.0000 +- 0.1000
+trace 3fb51ba86f5ba4e7

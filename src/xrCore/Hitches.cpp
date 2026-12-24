@@ -256,6 +256,8 @@ void Hitches::frame_begins(u32 frame)
     s_now.began = now();
 }
 
+s64 Hitches::waited(For what) { return s_now.waited[size_t(what)]; }
+
 pcstr Hitches::frame_ends(bool in_play)
 {
     const s64 took = now() - s_now.began;

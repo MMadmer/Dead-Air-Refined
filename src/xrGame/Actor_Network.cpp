@@ -12,7 +12,6 @@
 #include "ActorEffector.h"
 
 #include "xrPhysics/IPHWorld.h"
-#include "xrPhysics/ActorCameraCollision.h"
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
 #include "game_cl_base.h"
@@ -159,10 +158,6 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
         g_da_block_all_except_movement = false;
     }
 
-    VERIFY(!m_pActorEffector);
-
-    m_pActorEffector = xr_new<CActorCameraManager>();
-
     // motions
     m_bAnimTorsoPlayed = false;
     m_current_legs_blend = nullptr;
@@ -301,8 +296,7 @@ void CActor::net_Destroy()
     m_pPhysics_support->in_NetDestroy();
 
     xr_delete(m_sndShockEffector);
-    xr_delete(m_pActorEffector);
-    pCamBobbing = nullptr;
+    Cameras().drop_effects();
 
     processing_deactivate();
     m_holder = nullptr;
@@ -318,9 +312,6 @@ void CActor::net_Destroy()
         g_actor = nullptr;
 
     Engine.Sheduler.Unregister(this);
-
-    if (actor_camera_shell && actor_camera_shell->get_ElementByStoreOrder(0)->PhysicsRefObject() == this)
-        destroy_physics_shell(actor_camera_shell);
 }
 
 void CActor::net_Relcase(IGameObject* O)

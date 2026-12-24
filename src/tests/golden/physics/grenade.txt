@@ -1,0 +1,5 @@
+farthest                             6.5902 +- 0.1000
+rest_z                               6.5859 +- 1.0000
+rest_height                          0.0485 +- 0.0300
+rest_speed                           0.0000 +- 0.2000
+trace 9196c7f3bf86b76f
