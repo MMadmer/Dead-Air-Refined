@@ -1009,7 +1009,7 @@ void Device::SetSubmitThread(bool enabled)
     try
     {
         if (enabled)
-            submitter.Start([this](SubmitJob& job) { RunSubmitJob(job); }, L"xrVulkan submit");
+            submitter.Start([this](SubmitJob& job) { RunSubmitJob(job); }, "xrVulkan submit");
         else
             submitter.Stop();
     }
