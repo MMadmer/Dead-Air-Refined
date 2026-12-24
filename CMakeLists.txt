@@ -32,4 +32,7 @@ unset(_ipo)
 
 enable_testing()
 add_subdirectory(src)
+if (WIN32)
+    add_subdirectory(packaging/dead-air-x64/installer)
+endif()
 include(XRay.Tests)

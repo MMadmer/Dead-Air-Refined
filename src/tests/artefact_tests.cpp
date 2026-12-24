@@ -1,5 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+//
+// Artefacts and detectors: what a section says of an artefact, the overrides scripts leave for one, a detector's signal
+// and lamp.
 #include "xrCore/xrCore.h"
 
 #include "xrGame/artefact_def.h"

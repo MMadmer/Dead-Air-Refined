@@ -298,13 +298,13 @@ bool CMovementManager::can_use_distributed_computations(u32 option) const
     return (!m_build_at_once && g_mt_config.test(option) && !object().getDestroy());
 }
 
-void CMovementManager::on_frame(CPHMovementControl* movement_control, Fvector& dest_position)
+Fvector CMovementManager::on_frame(GroundDrive& drive, float time_delta)
 {
     if (enabled() && (m_path_state != ePathStatePathVerification) && (m_path_state != ePathStatePathCompleted))
         update_path();
 
     m_waits = false;
-    move_along_path(movement_control, dest_position, object().client_update_fdelta());
+    return move_along_path(drive, time_delta);
 }
 
 void CMovementManager::on_travel_point_change(const u32& previous_travel_point_index)

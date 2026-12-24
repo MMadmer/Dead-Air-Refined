@@ -312,8 +312,6 @@ void CHUDManager::UpdateGameUI()
         pUIGame->OnFrame();
 }
 
-
-
 CDialogHolder* CurrentDialogHolder()
 {
     if (MainMenu()->IsActive())

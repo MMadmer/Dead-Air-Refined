@@ -411,6 +411,8 @@ bool CUIActorMenu::OnItemFocusedUpdate(CUICellItem* itm)
 
 bool CUIActorMenu::OnMouseAction(float x, float y, EUIMessages mouse_action)
 {
+    PruneDeadCells();
+
     // The comparison is modal: the menu under it takes nothing.
     if (m_compare_wnd && m_compare_wnd->IsShown())
     {
@@ -452,6 +454,7 @@ bool CUIActorMenu::OnMouseAction(float x, float y, EUIMessages mouse_action)
 
 bool CUIActorMenu::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 {
+    PruneDeadCells();
     InfoCurItem(nullptr);
 
     // The comparison takes the keys while it is up; a way out closes it alone.

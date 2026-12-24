@@ -201,8 +201,10 @@ public:
     bool dir_delete(pcstr full_path, bool remove_files) { return dir_delete(nullptr, full_path, remove_files); }
     void file_delete(pcstr path, pcstr nm);
     void file_delete(pcstr full_path) { file_delete(nullptr, full_path); }
+    // The copy is of now, also where a file of the same bytes lay.
     void file_copy(pcstr src, pcstr dest);
-    void file_rename(pcstr src, pcstr dest, bool overwrite = true);
+    // False when the file has not got the name, with the reason in the log when it is the disk's.
+    bool file_rename(pcstr src, pcstr dest, bool overwrite = true);
     int file_length(pcstr src);
 
     u32 get_file_age(pcstr nm);

@@ -33,7 +33,7 @@ constexpr size_t LinesCut = 4000;
 constexpr size_t PageBytes = 64 * 1024;
 // How long the writer rests after a write. The first line after a rest is written at once.
 constexpr u32 WriterRest = 20;
-constexpr std::chrono::seconds TimeTold{1};
+constexpr std::chrono::milliseconds TimeTold{100};
 constexpr int OlderLogs = 5;
 constexpr std::string_view LineEnd = "\r\n";
 
@@ -176,7 +176,9 @@ Story& story()
 }
 
 Lock s_end_lock;
-std::optional<std::chrono::steady_clock::time_point> s_start, s_time_told;
+std::optional<std::chrono::steady_clock::time_point> s_start;
+std::chrono::steady_clock::time_point s_time_told;
+u32 s_speaker{}; // the thread of the last line
 
 Lock s_file_lock;
 std::FILE* s_file{};
@@ -213,17 +215,22 @@ void put(std::string_view bytes)
     }
 }
 
-// The time stands in lines of its own: tools and people know a line by its first characters. Under s_end_lock.
-void tell_time()
+// The time and the thread stand in lines of their own: tools and people know a line by its first characters. Under
+// s_end_lock.
+void tell_time_and_thread()
 {
     const auto now = std::chrono::steady_clock::now();
     if (!s_start)
-        s_start = s_time_told = now;
-    if (now - *s_time_told < TimeTold)
+        s_start = now;
+    const u32 speaker = Platform::thread_id();
+    if (speaker == s_speaker && now - s_time_told < TimeTold)
         return;
+    s_speaker = speaker;
     s_time_told = now;
-    string64 line;
-    xr_sprintf(line, "[time] %.1f s", std::chrono::duration<double>(now - *s_start).count());
+    const u64 passed = u64(std::chrono::duration_cast<std::chrono::milliseconds>(now - *s_start).count());
+    const pcstr name = Platform::given_thread_name();
+    string128 line;
+    xr_sprintf(line, "[time] %llu.%03u s, %s %u", passed / 1000, u32(passed % 1000), *name ? name : "thread", speaker);
     put(line);
     put(LineEnd);
 }
@@ -308,7 +315,7 @@ void Log(pcstr s)
     const std::string_view text = s;
     {
         ScopeLock scope(&s_end_lock);
-        tell_time();
+        tell_time_and_thread();
         for_lines(text, [](const std::string_view line) {
             put(line);
             put(LineEnd);

@@ -3,6 +3,8 @@
 #include "Grenade.h"
 #include "xrEngine/ObjectRef.h"
 
+class TelekinesisPart;
+
 class CStateBurerAttackTele : public CBurerState
 {
     using inherited = CBurerState;
@@ -10,6 +12,9 @@ class CStateBurerAttackTele : public CBurerState
     static constexpr u32 MAX_TIME_CHECK_FAILURE = 6000;
 
 private:
+    // Nothing for a creature without it: it never comes to this state.
+    TelekinesisPart* const m_tele;
+
     xr_vector<ObjectRef<CPhysicsShellHolder>> tele_objects;
     ObjectRef<CPhysicsShellHolder> selected_object;
     xr_vector<IGameObject*> m_nearest;
@@ -26,7 +31,7 @@ private:
     } m_action;
 
 public:
-    using inherited::inherited;
+    explicit CStateBurerAttackTele(CBaseMonster* monster);
 
     void initialize() override;
     void execute() override;

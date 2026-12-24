@@ -203,6 +203,15 @@ struct LevelThings
     }
 };
 
+// What a line of the file may hold: a name of the game's own - letters, digits and the few signs its file names use, no dot,
+// for a name is said without its extension and the sound engine cuts one at its last dot - and a file under a folder of the
+// game, its extension with it, whose dots never step up.
+bool PlainThingName(pcstr name);
+bool PlainThingFile(pcstr name);
+// Whether a config is a profile a volume of fog flows by: its loader reads the keys without asking, and one that is missing
+// stops the game. `why` says what it lacks.
+bool FogProfileReads(const CInifile& profile, xr_string& why);
+
 // `level` is the level's folder name. A file that is too large, or a block that does not read,
 // is left out with one log line.
 void ReadLevelThings(pcstr level, LevelThings& out);

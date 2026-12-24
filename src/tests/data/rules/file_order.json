@@ -1,0 +1,12 @@
+{
+"rule": "The order a module's files are taken in: by the bytes of their paths in Windows-1251, Latin capitals as small letters, a folder's sign as '/', a path before what goes on from it. `in_order` stands in that order.",
+"cases": [
+{"in_order": ["a.ltxp", "b.ltxp", "c.ltxp"]},
+{"in_order": ["A.ltxp", "b.ltxp", "C.ltxp"]},
+{"in_order": ["patch/10.ltxp", "patch/2.ltxp", "patch/_first.ltxp", "patch/a.ltxp"]},
+{"in_order": ["items-old/x.itemasset", "items.itemasset", "items/x.itemasset", "items0/x.itemasset"]},
+{"in_order": ["weapons", "weapons/ak", "weapons/ak74", "weapons\\ak74\\b", "weapons_new"]},
+{"in_order": ["z.ltxp", "~.ltxp", "ё.ltxp", "А.ltxp", "Я.ltxp", "а.ltxp", "я.ltxp"]},
+{"in_order": ["предмет 1.itemasset", "предмет 2.itemasset", "предмет_1.itemasset"]}
+]
+}

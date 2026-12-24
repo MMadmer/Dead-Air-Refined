@@ -60,8 +60,6 @@ public:
     //	Rocket Properties
     //////////////////////////////////////////////////////////////////////////
 public:
-#ifdef DEBUG
-#endif
     virtual void StartEngine();
     virtual void StopEngine();
     virtual void UpdateEngine();

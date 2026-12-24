@@ -154,6 +154,11 @@ shares out the ways to an enemy by roles, rows of the same kind (`pack.h`).
 `src/tests/brain_tests.cpp` and `pack_tests.cpp` hold the rows of every species and
 the roles to their rules.
 
+What a monster is made of is rows too: its motions, leaps, senses, habits, mind and
+parts (`creature_kind.h`, the species in `creature_rows.cpp`; MODDING.md, "What a
+mutant is made of"; `src/tests/creature_kind_tests.cpp`). Every species is
+a line of `species.h`: a name for scripts and for the factory of objects.
+
 ### 2. Physics - `xrPhysics`, 20005 LOC stock, 66% untouched
 
 `PHShell.cpp` (1531), `PHWorld.cpp` (604), the ODE collider set

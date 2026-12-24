@@ -538,7 +538,7 @@ void CCustomZone::bear_artefact()
     erase_lost(m_artefacts, std::identity{});
     if (!kind().births || m_artefacts.empty() || ::Random.randF(0.f, 1.f) > kind().births->chance)
         return;
-    CArtefact* artefact = m_artefacts.back();
+    CArtefact* artefact = m_artefacts.back().get();
     m_artefacts.pop_back();
     Level().Post({ GE_OWNERSHIP_REJECT, ID(), GameEvent::Release{ artefact->ID() } });
 }

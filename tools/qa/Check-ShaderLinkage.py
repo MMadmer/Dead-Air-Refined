@@ -15,11 +15,11 @@ module's sources can ask for: string literals in the C++ its sources.cmake compi
 PassSET_Shaders), the Lua shader scripts (:begin), the names uber_deffer / uber_shadow put together at run
 time (mirrored, tessellation included), and the few variables pinned down in DYNAMIC_PASSES.
 A name with no file is linked with stub_default in its place, as CreateShader
-does. Each stage is compiled the way da_dxc_compile_engine compiles it: DXC (Externals/dxc) with its own
-preprocessor and the engine's includer, the shader library's SPIR-V arguments (gvk_shader_compile.cpp), the
-GRIZZLY_* macros, in every permutation of the preset ladder,
-bare and with the defines the game adds ("+game"), a model vertex shader in every skinning mode. The stage
-interfaces are read straight out of the SPIR-V.
+does. Each stage is compiled the way the shader library compiles it (gvk_shader_permutation.cpp): DXC
+(Externals/dxc) with its own preprocessor and the engine's includer, the shader library's SPIR-V arguments
+(gvk_shader_compile.cpp), the GRIZZLY_* macros, in every quality preset of the list of options
+(gvk_shader_options.inl), bare and with the rest of what the preset sets ("+game"), a model vertex shader in
+every skinning mode. The stage interfaces are read straight out of the SPIR-V.
 
     python tools\\qa\\Check-ShaderLinkage.py                   # everything
     python tools\\qa\\Check-ShaderLinkage.py --filter sunshafts
@@ -32,8 +32,9 @@ A stage name may carry engine options, "name(OPT_A,OPT_B,)": they become defines
 them with addShaderOption. tools/qa/Check-DxcShaders.py compiles
 every shader of the tree with the same code and compares two trees' SPIR-V.
 
-Exit code 1 when a pipeline does not link. Type warnings and
-shaders that fail to compile are reported without failing the run.
+Exit code 1 when a pipeline does not link, and when a pass compiles a shader with a macro the list of options
+does not give it: the release's compiled shaders would lack that one. Type warnings and shaders that fail to
+compile are reported without failing the run.
 """
 import argparse
 import concurrent.futures
@@ -50,41 +51,23 @@ from ctypes import POINTER, byref, c_long, c_size_t, c_uint, c_ulong, c_void_p, 
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import shader_options  # noqa: E402
 from places import find  # noqa: E402
 
 DEFAULT_LOOSE = REPO / "packaging" / "dead-air-x64" / "compatibility" / "gamedata" / "shaders" / "r3"
 ARCHIVE_LAYERS = ("configs", "xtra", "ours")
 VULKAN_SOURCES = REPO / "src" / "Layers" / "Vulkan"
 
-# r4_shaders.cpp sets these for every shader whatever the quality tier; the permutations are the ones the preset
-# ladder produces.
-ALWAYS = (("SMAP_size", "2048"),) + tuple((macro, "1") for macro in (
-    "FP16_FILTER", "FP16_BLEND", "USE_HWSMAP", "USE_HWSMAP_PCF", "USE_BRANCHING", "USE_VTF", "SM_5", "SMAP_ARRAY",
-    "GBUFFER_OPTIMIZATION", "USE_GTAO"))
-PERMS = (
-    ("Extreme", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=4", "SSR_JITTER=1")),
-    ("High", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=3")),
-    ("Default", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=2")),
-    ("Low", ("USE_REFLECTIONS=1", "SSR_QUALITY=1")),
-    ("Minimum", ()),
-)
-SKINS = ("SKIN_NONE", "SKIN_0")
-
-# The rest of what r4_shaders.cpp defines in the game: the advanced post-process and what each preset of the ladder
-# switches on (rspec_*.ltx plus the *_by_preset tables in xrRender_console.cpp). Some of these change interfaces -
-# USE_SOFT_PARTICLES adds an input to the particle pixel shaders - so every permutation is also checked with them,
-# labelled "+game".
-GAME_COMMON = ("USE_LENS_DIRT=1", "USE_DOF=1")
-GAME = {
-    "Extreme": ("USE_SOFT_PARTICLES=1", "ALLOW_STEEPPARALLAX=1", "SUN_SHAFTS_QUALITY=3", "SUN_QUALITY=4", "USE_SSHAFTS=1",
-                "USE_LENS_WATER=1"),
-    "High": ("USE_SOFT_PARTICLES=1", "ALLOW_STEEPPARALLAX=1", "SUN_SHAFTS_QUALITY=2", "SUN_QUALITY=3", "USE_SSHAFTS=1",
-             "USE_LENS_WATER=1"),
-    "Default": ("USE_SOFT_PARTICLES=1", "ALLOW_STEEPPARALLAX=1", "SUN_SHAFTS_QUALITY=1", "SUN_QUALITY=2", "USE_SSHAFTS=1",
-                "USE_LENS_WATER=1"),
-    "Low": ("SUN_QUALITY=1",),
-    "Minimum": (),
-}
+# What the renderer compiles a shader with, by the one list of it (gvk_shader_options.inl): the macros of every shader, and
+# those of each quality preset. A preset is checked bare - with the water and its reflections alone - and with all it
+# sets, labelled "+game": some change interfaces, USE_SOFT_PARTICLES adds an input to the particle pixel shaders.
+OPTIONS = shader_options.load()
+ALWAYS = tuple(tuple(word.split("=")) for word in OPTIONS.constants)
+BARE = ("SoftWater", "Reflections", "ReflectionJitter", "ShadowMap")
+PERMS = tuple((name, OPTIONS.preset(name, only=BARE)) for name in OPTIONS.presets)
+GAME = {name: OPTIONS.preset(name, without=BARE) for name in OPTIONS.presets}
+SKINS = tuple(value[0].split("=")[0] for value in OPTIONS.options["Skinning"].values)
 
 # Pipeline order.
 STAGES = ("vs", "hs", "ds", "gs", "ps")
@@ -144,7 +127,7 @@ def make_utf8(data):
 
 
 def normalize(path):
-    """da_dxc_normalize: forward slashes, "." dropped, ".." folded."""
+    """The library's SourcePath but for the case: forward slashes, "." dropped, ".." folded."""
     parts = []
     for part in path.replace("\\", "/").split("/"):
         if part == "..":
@@ -168,7 +151,7 @@ LIBRARY_ARGS = ("-spirv", "-fspv-target-env=vulkan1.3", "-fvk-use-dx-layout", "-
                 "-fvk-b-shift", "1000", "0", "-fvk-t-shift", "2000", "0", "-fvk-s-shift", "3000", "0",
                 "-fvk-u-shift", "4000", "0", "-Zpr", "-D", "GRIZZLY_SPIRV=1", "-Wno-vk-ignored-features",
                 "-Wno-vk-emulated-features", "-fspv-use-unknown-image-format")
-# da_dxc.cpp k_engine_args and k_native_args.
+# gvk_shader_permutation.cpp kEngineArguments and kNativeArguments.
 ENGINE_ARGS = ("-Wno-conversion", "-Wno-for-redefinition", "-Wno-effects-syntax", "-Wno-unknown-pragmas",
                "-I", ".")
 NATIVE_ARGS = ("-Wno-unknown-pragmas", "-I", ".")
@@ -178,7 +161,7 @@ ENGINE_MODEL_CAP = 0x66
 
 
 def engine_macros(model, wave_lanes):
-    """The macros da_dxc_compile_engine appends to the engine's own (the wave path is off with -dxc_plain)."""
+    """The macros of the session (gvk_shader_permutation.cpp, DefinesOf; the wave path is off with -dxc_plain)."""
     macros = [("GRIZZLY_DXC", "1"), ("GRIZZLY_VULKAN", "1"), ("GRIZZLY_SM", f"{model:X}")]
     if wave_lanes:
         macros.append(("GRIZZLY_WAVE_LANES", str(wave_lanes)))
@@ -251,12 +234,11 @@ class IncludeObj(ctypes.Structure):
 
 
 class IncludeHandler:
-    """The engine's includers. DXC offers the name relative to the including file first, then from the root
-    ("-I ."); da_dxc_engine_include opens it under r3, else under the shader root itself, and
-    da_dxc_native_include under r3 only."""
+    """The engine's includer. DXC offers the name relative to the including file first, then from the root
+    ("-I ."); da_dxc_read_source opens it under r3, else under the shader root itself."""
 
-    def __init__(self, tree, utils, native):
-        self.tree, self.utils, self.native = tree, utils, native
+    def __init__(self, tree, utils):
+        self.tree, self.utils = tree, utils
         self._qi = QI_FN(lambda this, riid, ppv: self._query(this, ppv))
         self._ref = REF_FN(lambda _this: 1)
         self._load = LOAD_FN(self._on_load)
@@ -274,7 +256,7 @@ class IncludeHandler:
             return None
         if self.tree.lookup(path):
             return path
-        if not self.native and path.lower().startswith("r3/") and self.tree.lookup(path[3:]):
+        if path.lower().startswith("r3/") and self.tree.lookup(path[3:]):
             return path[3:]
         return None
 
@@ -990,6 +972,7 @@ class Once:
 INCLUDE = re.compile(rb'^[ \t]*#[ \t]*include[ \t]*["<]([^">\r\n]+)[">]', re.M)
 PRAGMA_2021 = re.compile(rb'^[ \t]*#[ \t]*pragma[ \t]+hlsl[ \t]+2021\b', re.M)
 IDENT = re.compile(rb"[A-Za-z_]\w*")
+COMMENT = re.compile(rb"//[^\n]*|/\*.*?\*/", re.S)
 
 
 class Builder:
@@ -1002,7 +985,7 @@ class Builder:
         self._built = Once()
 
     def tokens(self, path, native=False):
-        """Every identifier of the file and of every file it can include (conditions ignored): a define named
+        """Every identifier of the file and of every file it can include (conditions and comments aside): a define named
         nowhere in them cannot change what the file compiles to."""
         return self._tokens.get((path, native), lambda: self._closure(path, native))[0]
 
@@ -1021,9 +1004,10 @@ class Builder:
             data = self.tree.text(p)
             if data is None:
                 continue
-            words.update(IDENT.findall(data))
             if not PRAGMA_2021.search(data):
                 language = 2018
+            data = COMMENT.sub(b" ", data)
+            words.update(IDENT.findall(data))
             folder = p.rsplit("/", 1)[0] + "/" if "/" in p else ""
             for inc in INCLUDE.findall(data):
                 name = inc.decode("latin-1")
@@ -1031,7 +1015,7 @@ class Builder:
                     if self.tree.lookup(candidate):
                         todo.append(candidate.lower())
                         break
-                    if not native and candidate.lower().startswith("r3/") and self.tree.lookup(candidate[3:]):
+                    if candidate.lower().startswith("r3/") and self.tree.lookup(candidate[3:]):
                         todo.append(candidate[3:].lower())
                         break
         return frozenset(w.decode() for w in words), language
@@ -1114,6 +1098,21 @@ class Builder:
         return Built(digest=self._digest(spirv)) if spirv is not None else Built(error=first_error(msg))
 
 
+def undeclared(builder, pipelines):
+    """(file, macro) -> the pipelines that compile a file with a macro no pass of the list of options gives it."""
+    found = {}
+    for p in pipelines:
+        for stage, name in p.stages.items():
+            path = f"{name.split('(')[0]}.{stage}".replace("\\", "/").lower()
+            if not builder.tree.lookup(path):
+                continue
+            declared = {m for o in OPTIONS.of("PASS") if not o.files or path.startswith(o.files) for m in o.macros}
+            for macro in p.extras:
+                if macro not in declared and macro in builder.tokens(path):
+                    found.setdefault((path, macro), []).append(p)
+    return found
+
+
 def uses_skinning(tree, vs):
     hit = tree.lookup(vs.split("(")[0] + ".vs")
     if not hit:
@@ -1126,7 +1125,7 @@ def define_sets(perms, skins=SKINS[:1], extras=()):
     """(label, permutation, defines) for every permutation x (bare, +game) x skinning mode."""
     for perm, perm_defs in perms:
         for game in (False, True):
-            game_defs = GAME_COMMON + GAME[perm] if game else ()
+            game_defs = GAME[perm] if game else ()
             for skin in skins:
                 defines = tuple(f"{k}={v}" for k, v in ALWAYS) + perm_defs + game_defs + \
                     (f"{skin}=1",) + tuple(f"{e}=1" for e in extras)
@@ -1268,6 +1267,7 @@ def main():
             print(", ".join(labels))
             print(text)
         return 0
+    outside = undeclared(builder, selected)
     jobs = []
     for p in selected:
         for label, perm, defines in variants(p, tree, perms):
@@ -1333,6 +1333,10 @@ def main():
         print("\n== Shaders that do not compile in a permutation (no linkage verdict for those)")
         for (title, prob), (labels, run) in sorted(compile_fail.items()):
             print(f"{title}\n    {prob}\n    in {compress_labels(labels, run)}")
+    if outside:
+        print("\n== Macros of a pass that gvk_shader_options.inl does not give the file")
+        for (path, macro), passes in sorted(outside.items()):
+            print(f"{path}: {macro}, in {len(passes)} pipeline(s), e.g. {passes[0].title()}")
     if missing_literal:
         print("\n== Named in the source, but no such shader file (linked with stub_default in its place, as the engine does)")
         for title, files in sorted(missing_literal.items()):
@@ -1348,7 +1352,7 @@ def main():
     print(f"\n{len(selected)} pipeline(s), {len(broken)} that do not link ({errors} problem(s)), "
           f"{len(warned)} with warnings, "
           f"{len(unresolved)} unresolved call site(s)")
-    return 1 if broken else 0
+    return 1 if broken or outside else 0
 
 
 if __name__ == "__main__":

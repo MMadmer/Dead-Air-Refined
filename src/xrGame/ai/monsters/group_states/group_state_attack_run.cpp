@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "ai/monsters/group_states/group_state_attack_run.h"
 #include "ai/monsters/state_monster.h"
-#include "ai/monsters/dog/dog.h"
 #include "ai/monsters/monster_velocity_space.h"
 
 void CStateGroupAttackRun::initialize()

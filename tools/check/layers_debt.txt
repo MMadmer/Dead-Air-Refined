@@ -153,7 +153,7 @@ system-type src/Layers/Vulkan/Deferred/da_ffx_vk.cpp 5
 system-type src/Layers/Vulkan/Deferred/da_streamline.cpp 5
 system-type src/Layers/Vulkan/Deferred/da_texload.cpp 2
 system-type src/Layers/Vulkan/Deferred/da_xess.cpp 3
-system-type src/Layers/Vulkan/Deferred/r4_shaders.cpp 4
+system-type src/Layers/Vulkan/Deferred/r4_shaders.cpp 3
 system-type src/Layers/Vulkan/Render/RenderBase.cpp 1
 system-type src/Layers/Vulkan/Render/ShaderResourceTraits.h 6
 system-type src/Layers/Vulkan/Shader/gvk_shader_compile.cpp 4

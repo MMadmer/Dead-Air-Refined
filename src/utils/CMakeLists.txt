@@ -1,3 +1,4 @@
 add_subdirectory(GrizzlyDelta)
 add_subdirectory(GrizzlyPack)
+add_subdirectory(GrizzlyShaders)
 add_subdirectory(GrizzlySound)

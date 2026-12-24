@@ -1,14 +1,39 @@
 #include "pch_script.h"
 #include "script_game_object.h"
 #include "script_game_object_impl.h"
-#include "ai/monsters/bloodsucker/bloodsucker.h"
-#include "ai/monsters/poltergeist/poltergeist.h"
-#include "ai/monsters/burer/burer.h"
-#include "ai/monsters/zombie/zombie.h"
+#include "ai/monsters/parts/alien_view.h"
+#include "ai/monsters/parts/carry_off.h"
+#include "ai/monsters/parts/detection.h"
+#include "ai/monsters/parts/gravi_wave.h"
+#include "ai/monsters/parts/veil.h"
+#include "ai/monsters/species.h"
+#include "ai/monsters/parts/fake_death.h"
 #include "script_sound_info.h"
 #include "script_monster_hit_info.h"
 #include "ai/monsters/monster_home.h"
 #include "ai/monsters/control_animation_base.h"
+
+namespace
+{
+// Without the part the script is told what it cannot do.
+template <class Part>
+Part* part_of(CGameObject& object, pcstr asked)
+{
+    CBaseMonster* const monster = object.cast_base_monster();
+    Part* const part = monster ? monster->part<Part>() : nullptr;
+    if (!part)
+        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "%s : the object cannot do it!", asked);
+    return part;
+}
+
+CAI_Bloodsucker* as_bloodsucker(CGameObject& object, pcstr asked)
+{
+    CAI_Bloodsucker* const monster = smart_cast<CAI_Bloodsucker*>(&object);
+    if (!monster)
+        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "%s : the object is not a bloodsucker!", asked);
+    return monster;
+}
+} // namespace
 
 //////////////////////////////////////////////////////////////////////////
 // Burer
@@ -39,28 +64,14 @@ bool CScriptGameObject::get_force_anti_aim()
 
 void CScriptGameObject::burer_set_force_gravi_attack(bool force)
 {
-    CBurer* monster = smart_cast<CBurer*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "object is not CBurer to call burer_set_force_gravi_attack");
-        return;
-    }
-
-    monster->set_force_gravi_attack(force);
+    if (GraviWave* const wave = part_of<GraviWave>(object(), "burer_set_force_gravi_attack"))
+        wave->order(force);
 }
 
 bool CScriptGameObject::burer_get_force_gravi_attack()
 {
-    CBurer* monster = smart_cast<CBurer*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "object is not CBurer to call burer_set_force_gravi_attack");
-        return false;
-    }
-
-    return monster->get_force_gravi_attack();
+    const GraviWave* const wave = part_of<GraviWave>(object(), "burer_get_force_gravi_attack");
+    return wave && wave->ordered();
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -68,57 +79,26 @@ bool CScriptGameObject::burer_get_force_gravi_attack()
 
 void CScriptGameObject::poltergeist_set_actor_ignore(bool ignore)
 {
-    CPoltergeist* monster = smart_cast<CPoltergeist*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "object is not Poltergeist to call poltergeist_set_actor_ignore");
-        return;
-    }
-
-    monster->set_actor_ignore(ignore);
+    if (Detection* const sense = part_of<Detection>(object(), "poltergeist_set_actor_ignore"))
+        sense->ignore_player(ignore);
 }
 
 bool CScriptGameObject::poltergeist_get_actor_ignore()
 {
-    CPoltergeist* monster = smart_cast<CPoltergeist*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "object is not Poltergeist to call poltergeist_get_actor_ignore");
-        return false;
-    }
-
-    return monster->get_actor_ignore();
+    const Detection* const sense = part_of<Detection>(object(), "poltergeist_get_actor_ignore");
+    return sense && sense->ignores_player();
 }
-
-//////////////////////////////////////////////////////////////////////////
-// CAI_Bloodsucker
 
 void CScriptGameObject::force_visibility_state(int state)
 {
-    CAI_Bloodsucker* monster = smart_cast<CAI_Bloodsucker*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CAI_Bloodsucker : cannot access class member force_visibility_state!");
-        return;
-    }
-
-    monster->force_visibility_state(state);
+    if (Veil* const veil = part_of<Veil>(object(), "force_visibility_state"))
+        veil->force(Veil::State(state));
 }
 
 int CScriptGameObject::get_visibility_state()
 {
-    CAI_Bloodsucker* monster = smart_cast<CAI_Bloodsucker*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CAI_Bloodsucker : cannot access class member get_visibility_state!");
-        return CAI_Bloodsucker::full_visibility;
-    }
-
-    return monster->get_visibility_state();
+    const Veil* const veil = part_of<Veil>(object(), "get_visibility_state");
+    return int(veil ? veil->state() : Veil::State::Seen);
 }
 
 void CScriptGameObject::set_override_animation(pcstr anim_name)
@@ -147,127 +127,63 @@ void CScriptGameObject::clear_override_animation()
 
 void CScriptGameObject::force_stand_sleep_animation(u32 index)
 {
-    CAI_Bloodsucker* monster = smart_cast<CAI_Bloodsucker*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CAI_Bloodsucker : cannot access class member force_stand_sleep_animation!");
-        return;
-    }
-
-    monster->force_stand_sleep_animation(index);
+    if (CAI_Bloodsucker* const monster = as_bloodsucker(object(), "force_stand_sleep_animation"))
+        monster->anim().set_override_animation(eAnimSleepStanding, index);
 }
 
 void CScriptGameObject::release_stand_sleep_animation()
 {
-    CAI_Bloodsucker* monster = smart_cast<CAI_Bloodsucker*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CAI_Bloodsucker : cannot access class member release_stand_sleep_animation!");
-        return;
-    }
-
-    monster->release_stand_sleep_animation();
+    if (CAI_Bloodsucker* const monster = as_bloodsucker(object(), "release_stand_sleep_animation"))
+        monster->anim().clear_override_animation();
 }
 
 void CScriptGameObject::set_invisible(bool val)
 {
-    CAI_Bloodsucker* monster = smart_cast<CAI_Bloodsucker*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CAI_Bloodsucker : cannot access class member set_invisible!");
-        return;
-    }
-
-    val ? monster->manual_activate() : monster->manual_deactivate();
+    if (Veil* const veil = part_of<Veil>(object(), "set_invisible"))
+        veil->vanish(val);
 }
 
-void CScriptGameObject::set_manual_invisibility(bool val)
-{
-    CAI_Bloodsucker* monster = smart_cast<CAI_Bloodsucker*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CAI_Bloodsucker : cannot access class member set_manual_invisible!");
-        return;
-    }
-    val ? monster->set_manual_control(true) : monster->set_manual_control(false);
-}
+// It is always the script's to say: there is nothing to switch.
+void CScriptGameObject::set_manual_invisibility(bool /*val*/) { part_of<Veil>(object(), "set_manual_invisibility"); }
 
 void CScriptGameObject::bloodsucker_drag_jump(CScriptGameObject* e, LPCSTR e_str, const Fvector& position, float factor)
 {
-    CAI_Bloodsucker* monster = smart_cast<CAI_Bloodsucker*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CScriptGameObject : cannot process drag, anim, jump for CAI_Bloodsucker!");
-        return;
-    }
-
-    CGameObject* game_object = &e->object();
-    CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(game_object);
-
-    monster->set_drag_jump(entity_alive, e_str, position, factor);
+    if (CarryOff* const carries = part_of<CarryOff>(object(), "bloodsucker_drag_jump"))
+        carries->send(smart_cast<CEntityAlive*>(&e->object()), e_str, position, factor);
 }
 
 void CScriptGameObject::set_enemy(CScriptGameObject* e)
 {
-    CAI_Bloodsucker* monster = smart_cast<CAI_Bloodsucker*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CAI_Bloodsucker : cannot access class member set_enemy!");
-        return;
-    }
-    CGameObject* game_object = &e->object();
-    CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(game_object);
-    monster->SetEnemy(entity_alive);
+    if (CAI_Bloodsucker* const monster = as_bloodsucker(object(), "set_enemy"))
+        monster->SetEnemy(smart_cast<CEntityAlive*>(&e->object()));
 }
 
 void CScriptGameObject::set_vis_state(float val)
 {
-    CAI_Bloodsucker* monster = smart_cast<CAI_Bloodsucker*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CAI_Bloodsucker : cannot access class member set_vis_state!");
+    Veil* const veil = part_of<Veil>(object(), "set_vis_state");
+    if (!veil)
         return;
-    }
-    if (val == 1)
-    {
-        monster->set_vis();
-    }
-    if (val == -1)
-    {
-        monster->set_invis();
-    }
+    if (val == 1.f)
+        veil->order_to_show();
+    else if (val == -1.f)
+        veil->order_to_hide();
 }
 
 void CScriptGameObject::off_collision(bool val)
 {
-    CAI_Bloodsucker* monster = smart_cast<CAI_Bloodsucker*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CAI_Bloodsucker : cannot access class member set_vis_state!");
-        return;
-    }
-    monster->set_collision_off(val);
+    if (CarryOff* const carries = part_of<CarryOff>(object(), "off_collision"))
+        carries->pass_through(val);
 }
 
 void CScriptGameObject::set_alien_control(bool val)
 {
-    CAI_Bloodsucker* monster = smart_cast<CAI_Bloodsucker*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CAI_Bloodsucker : cannot access class member alien_control_activate!");
+    AlienView* const view = part_of<AlienView>(object(), "set_alien_control");
+    if (!view)
         return;
-    }
-
-    monster->set_alien_control(val);
+    if (val)
+        view->open();
+    else
+        view->close();
 }
 
 CScriptSoundInfo CScriptGameObject::GetSoundInfo()
@@ -350,27 +266,29 @@ void CScriptGameObject::remove_home()
 
 bool CScriptGameObject::fake_death_fall_down()
 {
-    CZombie* monster = smart_cast<CZombie*>(&object());
-    if (!monster)
+    const CBaseMonster* const monster = smart_cast<CBaseMonster*>(&object());
+    FakeDeath* const fake_death = monster ? monster->part<FakeDeath>() : nullptr;
+    if (!fake_death)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CZombie : cannot access class member fake_death_fall_down!");
         return false;
     }
 
-    return monster->fake_death_fall_down();
+    return fake_death->fall_down();
 }
 void CScriptGameObject::fake_death_stand_up()
 {
-    CZombie* monster = smart_cast<CZombie*>(&object());
-    if (!monster)
+    const CBaseMonster* const monster = smart_cast<CBaseMonster*>(&object());
+    FakeDeath* const fake_death = monster ? monster->part<FakeDeath>() : nullptr;
+    if (!fake_death)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CZombie : cannot access class member fake_death_fall_down!");
         return;
     }
 
-    monster->fake_death_stand_up();
+    fake_death->stand_up();
 }
 
 void CScriptGameObject::berserk()

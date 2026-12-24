@@ -152,38 +152,6 @@ bool truth(const Block& b, pcstr key)
     return v && (0 == xr_strcmp(v, "true") || 0 == xr_strcmp(v, "on") || 0 == xr_strcmp(v, "1"));
 }
 
-// A name of the game's own: letters, digits and the few signs its file names use. No dot: a
-// name is said without its extension, and the sound engine cuts one at its last dot.
-bool plain_name(pcstr name)
-{
-    if (!name || !name[0] || xr_strlen(name) >= max_name)
-        return false;
-    for (pcstr c = name; *c; ++c)
-    {
-        const bool ok = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') ||
-            *c == '_' || *c == '-' || *c == '\\' || *c == '/' || *c == '$' || *c == ' ';
-        if (!ok)
-            return false;
-    }
-    return true;
-}
-
-// A name of a file under a folder of the game, its extension with it: a plain name with dots that
-// never step up.
-bool plain_file(pcstr name)
-{
-    if (!name || !name[0] || xr_strlen(name) >= max_name || strstr(name, ".."))
-        return false;
-    for (pcstr c = name; *c; ++c)
-    {
-        const bool ok = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') ||
-            *c == '_' || *c == '-' || *c == '\\' || *c == '/' || *c == '.';
-        if (!ok)
-            return false;
-    }
-    return name[0] != '\\' && name[0] != '/';
-}
-
 // A box: `position` (read by the caller), `rotation` and `size`, each optional.
 void read_box(const Block& b, const Fvector& position, LevelBox& out)
 {
@@ -214,7 +182,7 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
     {
         LevelSound s;
         pcstr name = b.value("name");
-        if (!plain_name(name))
+        if (!PlainThingName(name))
             return "no sound name";
         s.name = name;
         s.position = position;
@@ -232,7 +200,7 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
     {
         LevelParticles p;
         pcstr name = b.value("name");
-        if (!plain_name(name))
+        if (!PlainThingName(name))
             return "no effect name";
         p.name = name;
         p.position = position;
@@ -299,13 +267,13 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
         LevelGlow g;
         g.position = position;
         pcstr texture = b.value("texture");
-        if (!plain_name(texture))
+        if (!PlainThingName(texture))
             return "no texture name";
         g.texture = texture;
         // a shader said empty is a shader not said
         if (pcstr shader = b.value("shader"); shader && shader[0])
         {
-            if (!plain_name(shader))
+            if (!PlainThingName(shader))
                 return "a shader name that is none";
             g.shader = shader;
         }
@@ -327,7 +295,7 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
             return "one fog volume too many for a module's level";
         LevelFog f;
         pcstr profile = b.value("profile");
-        if (!plain_file(profile))
+        if (!PlainThingFile(profile))
             return "no profile name";
         f.profile = profile;
         read_box(b, position, f.box);
@@ -354,13 +322,13 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
     {
         LevelModel m;
         pcstr visual = b.value("visual");
-        if (!plain_file(visual))
+        if (!PlainThingFile(visual))
             return "no visual";
         m.name = b.name;
         m.visual = visual;
         if (pcstr motion = b.value("motion"); motion && motion[0])
         {
-            if (!plain_name(motion))
+            if (!PlainThingName(motion))
                 return "a motion name that is none";
             m.motion = motion;
         }
@@ -373,7 +341,7 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
         if (pcstr parent = b.value("parent"); parent && parent[0])
         {
             pcstr bone = b.value("bone");
-            if (!plain_name(parent) || !plain_name(bone))
+            if (!PlainThingName(parent) || !PlainThingName(bone))
                 return "a parent without a bone";
             m.parent = parent;
             m.bone = bone;
@@ -434,7 +402,7 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
         LevelSoundEnv e;
         pcstr inner = b.value("inner");
         pcstr outer = b.value("outer");
-        if (!plain_name(inner) || !plain_name(outer))
+        if (!PlainThingName(inner) || !PlainThingName(outer))
             return "no environment names";
         e.inner = inner;
         e.outer = outer;
@@ -516,6 +484,75 @@ void read_file(const Module& m, pcstr level, const xr_string& path, LevelThings&
     Msg("* [level things] %s: %u things of %s", level, u32(taken), m.id.c_str());
 }
 } // namespace
+
+bool PlainThingName(pcstr name)
+{
+    if (!name || !name[0] || xr_strlen(name) >= max_name)
+        return false;
+    for (pcstr c = name; *c; ++c)
+    {
+        const bool ok = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') ||
+            *c == '_' || *c == '-' || *c == '\\' || *c == '/' || *c == '$' || *c == ' ';
+        if (!ok)
+            return false;
+    }
+    return true;
+}
+
+bool PlainThingFile(pcstr name)
+{
+    if (!name || !name[0] || xr_strlen(name) >= max_name || strstr(name, ".."))
+        return false;
+    for (pcstr c = name; *c; ++c)
+    {
+        const bool ok = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') ||
+            *c == '_' || *c == '-' || *c == '\\' || *c == '/' || *c == '.';
+        if (!ok)
+            return false;
+    }
+    return name[0] != '\\' && name[0] != '/';
+}
+
+bool FogProfileReads(const CInifile& profile, xr_string& why)
+{
+    // a volume simulates every emitter each frame: more than this is no profile of a fog
+    constexpr u32 max_emitters = 64;
+    if (!profile.section_exist("volume") || !profile.line_exist("volume", "EmittersNum"))
+    {
+        why = "it has no [volume] with EmittersNum";
+        return false;
+    }
+    const u32 count = profile.r_u32("volume", "EmittersNum");
+    if (count > max_emitters)
+    {
+        why = "it names more emitters than a volume takes";
+        return false;
+    }
+    static constexpr pcstr always[] = {
+        "Type", "Radius", "Sigma", "FlowDirection", "FlowSpeed", "Density", "ApplyDensity", "ApplyImpulse"};
+    static constexpr pcstr draught[] = {"DraughtPeriod", "DraughtPhase", "DraughtAmp"};
+    for (u32 i = 0; i < count; ++i)
+    {
+        string32 section;
+        xr_sprintf(section, "emitter%02u", i);
+        const auto lacks = [&](pcstr key) {
+            if (profile.line_exist(section, key))
+                return false;
+            why = xr_string("[") + section + "] has no " + key;
+            return true;
+        };
+        if (!profile.section_exist(section))
+        {
+            why = xr_string("it has no [") + section + "]";
+            return false;
+        }
+        if (std::ranges::any_of(always, lacks) || (!profile.line_exist(section, "Position") && lacks("WorldPosition")))
+            return false;
+        if (0 == xr_stricmp(profile.r_string(section, "Type"), "SimpleDraught") && std::ranges::any_of(draught, lacks))
+            return false;
+    }
+    return true;
+}
 
 bool LevelLinkKind(pcstr word, ELevelLink& kind)
 {

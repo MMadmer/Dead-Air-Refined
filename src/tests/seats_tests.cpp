@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+//
+// Seats: how a section says one, where a person gets out, and how a gunner turns a mounted weapon and fires it.
 #include "xrCore/xrCore.h"
 
 #include "Common/world/ControlIntent.h"

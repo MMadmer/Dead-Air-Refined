@@ -187,8 +187,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "FS"
     FILES
-    FileCRC32.cpp
-    FileCRC32.h
     FileSystem.h
     FS.cpp
     FS.h
@@ -264,6 +262,7 @@ target_sources_grouped(
     Platform/Shortcuts.h
     Platform/System.h
     Platform/Thread.h
+    Platform/WideText.h
 )
 
 # The system's side of it. A file of its own each: the system's headers and macros stay in it.
@@ -289,6 +288,7 @@ if (WIN32)
         Platform/Windows/System.cpp
         Platform/Windows/Thread.cpp
         Platform/Windows/ThreadState.h
+        Platform/Windows/WideText.cpp
     )
 else()
     set(XRAY_PLATFORM_SOURCES
@@ -549,6 +549,7 @@ target_link_libraries(xrCore
 set_property(SOURCE xrCore.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     "GIT_INFO_CURRENT_COMMIT=\"${XRAY_GIT_SHA}\""
     "GIT_INFO_CURRENT_BRANCH=\"${XRAY_GIT_BRANCH}\""
+    "GIT_INFO_CURRENT_DATE=\"${XRAY_GIT_DATE}\""
 )
 
 if (MEMORY_ALLOCATOR STREQUAL "mimalloc")

@@ -1,0 +1,17 @@
+{
+"rule": "The exact cut of a triangle by a region of overlay.cut. `gives` is the number of triangles that replace it, none left whole and unchanged when it is null; `area` is what is left of it seen from above, in square metres.",
+"cases": [
+{"says": "over the edge: what is beyond it stays",
+ "region": {"kind": 1, "centre": [0, 0, 0], "half": [10, 5, 4], "yaw": 1.5707964, "tolerance": 0.5, "columns": 2, "rows": 2, "heights": [0, 0, 0, 0]},
+ "triangle": [[2, 0, -2], [8, 0, 0], [2, 0, 2]], "gives": 1, "area": 5.3333333},
+{"says": "on the old ground: gone",
+ "region": {"kind": 1, "centre": [0, 0, 0], "half": [10, 5, 4], "yaw": 1.5707964, "tolerance": 0.5, "columns": 2, "rows": 2, "heights": [0, 0, 0, 0]},
+ "triangle": [[-1, 0.2, -1], [1, 0.2, -1], [-1, 0.2, 1]], "gives": 0, "area": 0},
+{"says": "beside the region: whole",
+ "region": {"kind": 1, "centre": [0, 0, 0], "half": [10, 5, 4], "yaw": 1.5707964, "tolerance": 0.5, "columns": 2, "rows": 2, "heights": [0, 0, 0, 0]},
+ "triangle": [[20, 0, 20], [22, 0, 20], [20, 0, 22]], "gives": null, "area": 2},
+{"says": "off the band of the old ground: whole",
+ "region": {"kind": 1, "centre": [0, 0, 0], "half": [10, 5, 4], "yaw": 1.5707964, "tolerance": 0.5, "columns": 2, "rows": 2, "heights": [0, 0, 0, 0]},
+ "triangle": [[-1, 2, -1], [1, 2, -1], [-1, 2, 1]], "gives": null, "area": 2}
+]
+}

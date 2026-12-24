@@ -471,9 +471,9 @@ void CAI_Stalker::debug_text()
                     VPUSH(agent_manager().member().member(this).cover()->position()));
             }
 
-            if (agent_manager().member().member(this).member_death_reaction().m_processing)
-                DBG_OutText("%react on death : %s", indent,
-                    agent_manager().member().member(this).member_death_reaction().m_member->cName().c_str());
+            const CMemberOrder::CMemberDeathReaction& death = agent_manager().member().member(this).member_death_reaction();
+            if (death.m_processing && !death.lost())
+                DBG_OutText("%react on death : %s", indent, death.m_member->cName().c_str());
 
             if (agent_manager().member().member(this).grenade_reaction().m_processing)
                 DBG_OutText("%react on grenade : %s", indent,

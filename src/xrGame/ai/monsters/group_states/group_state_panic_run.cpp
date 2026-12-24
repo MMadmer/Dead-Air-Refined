@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "ai/monsters/group_states/group_state_panic_run.h"
 #include "ai/monsters/state_monster.h"
-#include "ai/monsters/dog/dog.h"
 
 void CStateGroupPanicRun::initialize()
 {

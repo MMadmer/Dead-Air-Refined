@@ -1,0 +1,124 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "StdAfx.h"
+
+#include "ai/monsters/parts/stomp.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/ai_monster_effector.h"
+#include "Actor.h"
+#include "ActorEffector.h"
+#include "CharacterPhysicsSupport.h"
+#include "Level.h"
+#include "da_snow_deformers.h"
+#include "xrEngine/CameraBase.h"
+#include "xrEngine/xr_level_controller.h"
+
+namespace
+{
+constexpr float throws_within = 15.f; // m
+constexpr float throw_speed = 20.f; // m/s
+constexpr float crater_radius = 6.f; // m
+constexpr float push_speed = 80.f; // m/s, of the player's body at its full mass
+} // namespace
+
+void Stomp::load(pcstr section)
+{
+    body.load_effector(section, "threaten_effector", m_effector);
+
+    m_hit_sound.create(pSettings->r_string(section, "sound_threaten_hit"), st_Effect, SOUND_TYPE_WORLD);
+    m_start_sound.create(
+        pSettings->r_string(section, "sound_threaten_start"), st_Effect, SOUND_TYPE_MONSTER_ATTACKING);
+
+    m_damage = pSettings->r_float(section, "HugeKick_Damage");
+    m_particles = pSettings->r_string(section, "HugeKick_Particles");
+    read_distance(section, "HugeKick_MinMaxDist", m_min_distance, m_max_distance);
+    read_delay(section, "HugeKick_MinMaxDelay", m_min_delay, m_max_delay);
+    m_slow_down = pSettings->r_u32(section, "HugeKick_Time_SlowDown");
+}
+
+void Stomp::reinit() { m_next = 0; }
+
+bool Stomp::may_start(ControlCom::EControlType move)
+{
+    if (move != ControlCom::eControlThreaten)
+        return true;
+    if (m_next > time() || !body.EnemyMan.get_enemy())
+        return false;
+
+    const float distance = body.EnemyMan.known_position().distance_to(body.Position());
+    return distance >= m_min_distance && distance <= m_max_distance;
+}
+
+void Stomp::on_start(ControlCom::EControlType move)
+{
+    if (move != ControlCom::eControlThreaten)
+        return;
+    m_start_sound.play_at_pos(&body, get_head_position(&body));
+    m_next = time() + Random.randI(m_min_delay, m_max_delay);
+}
+
+void Stomp::on_threat()
+{
+    throw_objects();
+
+    const Fvector place = Fvector().mad(body.Position(), body.drive().frame().up, 0.1f);
+    m_hit_sound.play_at_pos(&body, place);
+    body.PlayParticles(m_particles, place, body.Direction());
+    // The stomp leaves a crater in the snow (only where it lands on the ground with snow under it).
+    da_snow_deform_crater(body.Position(), crater_radius);
+
+    CActor* const actor = const_cast<CActor*>(smart_cast<const CActor*>(body.EnemyMan.get_enemy()));
+    if (actor && !(actor->MovingState() & (ACTOR_DEFS::mcJump | ACTOR_DEFS::mcFall)))
+        strike(*actor);
+}
+
+void Stomp::throw_objects()
+{
+    const Fvector up = body.drive().frame().up;
+    m_nearest.clear();
+    Level().ObjectSpace.GetNearest(m_nearest, body.Position(), throws_within, nullptr);
+    for (IGameObject* const near_by : m_nearest)
+    {
+        CPhysicsShellHolder* const object = smart_cast<CPhysicsShellHolder*>(near_by);
+        if (!object || !object->m_pPhysicsShell)
+            continue;
+
+        Fvector direction = Fvector().mad(object->Position(), up, 2.f);
+        direction.sub(body.Position());
+        direction.normalize();
+        object->m_pPhysicsShell->applyImpulse(direction, throw_speed * object->m_pPhysicsShell->getMass());
+    }
+}
+
+void Stomp::strike(CActor& actor)
+{
+    const float distance = actor.Position().distance_to(body.Position());
+    float power = m_damage - m_damage * distance / m_max_distance;
+    clamp(power, 0.f, 1.f);
+
+    Actor()->Cameras().AddCamEffector(xr_new<CMonsterEffectorHit>(m_effector.ce_time, m_effector.ce_amplitude * power,
+        m_effector.ce_period_number, m_effector.ce_power * power));
+    Actor()->Cameras().AddPPEffector(xr_new<CMonsterEffector>(
+        m_effector.ppi, m_effector.time, m_effector.time_attack, m_effector.time_release, power));
+
+    if (CCameraBase* const camera = actor.cam_Active())
+    {
+        camera->Move(Random.randI(2) ? kRIGHT : kLEFT, Random.randF(0.3f * power));
+        camera->Move(Random.randI(2) ? kUP : kDOWN, Random.randF(0.3f * power));
+    }
+
+    Actor()->lock_accel_for(m_slow_down);
+
+    SHit hit;
+    hit.whoID = body.ID();
+    hit.weaponID = body.ID();
+    const BodyFrame frame = body.drive().frame();
+    hit.dir.add(frame.flat(Fvector().sub(actor.Position(), body.Position())), frame.up);
+    hit.dir.normalize_safe();
+    hit.power = power;
+    hit.boneID = smart_cast<IKinematics*>(actor.Visual())->LL_GetBoneRoot();
+    hit.p_in_bone_space.set(0.f, 0.f, 0.f);
+    hit.impulse = push_speed * actor.character_physics_support()->movement()->GetMass();
+    hit.hit_type = ALife::eHitTypeExplosion;
+    Level().Post(GameEvent::Hit(actor.ID(), hit));
+}

@@ -62,21 +62,20 @@ void CAgentMemberManager::remove(CEntity* member)
     m_members.erase(I);
 }
 
-void CAgentMemberManager::update() {}
-
-CMemberOrder::CMemberDeathReaction& CMemberOrder::member_death_reaction()
+void CAgentMemberManager::update()
 {
-    if (m_member_death_reaction.m_member.lost())
+    for (CMemberOrder* member : m_members)
+        member->forget_lost();
+}
+
+void CMemberOrder::forget_lost()
+{
+    if (m_member_death_reaction.lost())
         m_member_death_reaction.clear();
-    return m_member_death_reaction;
+    if (m_grenade_reaction.lost())
+        m_grenade_reaction.clear();
 }
 
-CMemberOrder::CGrenadeReaction& CMemberOrder::grenade_reaction()
-{
-    if (m_grenade_reaction.m_game_object.lost() || m_grenade_reaction.m_thrower.lost())
-        m_grenade_reaction.clear();
-    return m_grenade_reaction;
-}
 void CAgentMemberManager::register_in_combat(const CAI_Stalker* object)
 {
 

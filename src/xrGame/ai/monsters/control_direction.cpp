@@ -2,6 +2,7 @@
 #include "control_direction.h"
 #include "basemonster/base_monster.h"
 #include "control_manager.h"
+#include "creature_kind.h"
 #include "detail_path_manager.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "ai_space.h"
@@ -96,14 +97,8 @@ void CControlDirection::update_frame()
     m_man->path_builder().m_body.current.pitch = m_pitch.current_angle;
     m_man->path_builder().m_body.target.pitch = m_pitch.current_angle;
 
-    // save object position
-    Fvector P = m_object->Position();
-    // set angles
     if (!m_object->animation_movement_controlled())
-        m_object->XFORM().setHPB(
-            -m_man->path_builder().m_body.current.yaw, -m_man->path_builder().m_body.current.pitch, 0);
-    // restore object position
-    m_object->Position() = P;
+        m_object->drive().face(m_heading.current_angle, m_pitch.current_angle);
 
     // if there is an event
     if (event_data.angle)
@@ -112,7 +107,7 @@ void CControlDirection::update_frame()
 
 void CControlDirection::pitch_correction()
 {
-    if (!m_object->ability_pitch_correction())
+    if (m_object->kind().traits.keeps_level)
         return;
 
     // extended feature to pitch by path (wall climbing)

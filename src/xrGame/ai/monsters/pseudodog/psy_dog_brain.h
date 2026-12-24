@@ -2,16 +2,16 @@
 
 #include "ai/monsters/monster_brain.h"
 
-class CPsyDog;
+class Phantoms;
 
 class CPsyDogBrain : public CMonsterBrain
 {
     using inherited = CMonsterBrain;
 
-    CPsyDog* const object;
+    const Phantoms& m_phantoms;
 
 public:
-    explicit CPsyDogBrain(CPsyDog* monster);
+    CPsyDogBrain(CBaseMonster* monster, const Phantoms& phantoms);
 
     bool holds(const Skills::Condition& condition) override;
 };

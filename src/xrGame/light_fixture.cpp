@@ -252,10 +252,7 @@ public:
     {
         if (!std::exchange(m_known, true))
         {
-            // The device puts its own full transform together only after the level's frame.
-            Fmatrix full;
-            full.mul(Device.mProject, Device.mView);
-            m_view.CreateFromMatrix(full, FRUSTUM_P_LRTB | FRUSTUM_P_FAR);
+            m_view.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB | FRUSTUM_P_FAR);
         }
         return m_view.testSphere_dirty(center, radius);
     }
@@ -274,7 +271,7 @@ void LightFixture::follow_owner(Picture& picture)
         return;
     IKinematics* model = smart_cast<IKinematics*>(m_owner->Visual());
     if (model && (pose_moves || !m_animated))
-        model->CalculateBones();
+        model->CalculateBones(TRUE);
     place(m_owner->XFORM(), model);
 }
 

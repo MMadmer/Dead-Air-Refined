@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "ai/monsters/burer/burer_state_attack_melee.h"
 #include "ai/monsters/state_monster.h"
-#include "ai/monsters/burer/burer.h"
 
 static constexpr float burer_melee_from = 5.f; // m
 static constexpr float burer_melee_until = 9.f; // m

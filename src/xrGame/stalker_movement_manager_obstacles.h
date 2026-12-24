@@ -23,10 +23,7 @@ private:
 
 public:
     stalker_movement_manager_obstacles(CAI_Stalker* object);
-    virtual void move_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
-
-private:
-    using CMovementManager::move_along_path;
+    Fvector move_along_path(GroundDrive& drive, float time_delta) override;
 
 private:
     using AREA = obstacles_query::AREA;
@@ -42,7 +39,7 @@ private:
     bool apply_border(const obstacles_query& query);
     void remove_border(const obstacles_query& query);
     void rebuild_path();
-    void move_along_path_impl(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
+    Fvector move_past_obstacles(GroundDrive& drive, float time_delta);
 
 public:
     bool can_build_restricted_path(const obstacles_query& query);
