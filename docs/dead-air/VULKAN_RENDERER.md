@@ -696,6 +696,9 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   side is at most 128 texels, a few kilobytes - and a pass that binds it asks for the chain its nearest draw needs. As
   the scene is gathered, every object drawn tells its textures its size on the screen (its bounding sphere over its
   distance) and they want the mip that gives it four texels a pixel (the room an atlas or a stretched mapping needs);
+  while the camera moves the distance is the least on the way it goes until a level asked for now has come
+  (`CameraApproach`: one speed and one mean time of a load for all), so what a driver comes to is sharp when he is there -
+  not while the memory is short, not after a jump of the camera, and nothing for whoever stands;
   a pass with no gathered object behind it (a particle, a decal, a pass of its own) wants the whole chain. The loaders
   (ASSETS.md) load the chains asked for from the same files (any format the loader reads), the ones with the most missing
   texels on the screen first, and the main thread swaps them in between frames, a few frames' worth at a time; until then the texture draws with the mips it has - a blur for a

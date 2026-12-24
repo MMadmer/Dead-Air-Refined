@@ -1,17 +1,23 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Which piece of a level the camera comes to first (docs/dead-air/XMS_ARCHITECTURE.md 8.3, "Streaming").
+// How near the camera comes while something loads: the pieces of a level (docs/dead-air/XMS_ARCHITECTURE.md 8.3,
+// "Streaming") and the levels of the textures (docs/dead-air/VULKAN_RENDERER.md, "Texture streaming").
 #include "xrCore/xrCore.h"
 
-#include "Layers/Vulkan/Deferred/Base/piece_approach.h"
+#include "Layers/Vulkan/Render/CameraApproach.h"
 
 #include "check.h"
 
+using xray::render::CameraApproach;
+
 namespace
 {
+CameraApproach of_pieces() { return {0.25f, 5.f, 1.f}; }
+CameraApproach of_textures() { return {0.02f, 2.f, 0.1f}; }
+
 // Goes on for some seconds, looked at eight times each.
-void go(PieceApproach& approach, Fvector& camera, u32& now, const Fvector& speed, float seconds)
+void go(CameraApproach& approach, Fvector& camera, u32& now, const Fvector& speed, float seconds)
 {
     for (float gone = 0.f; gone < seconds; gone += 0.125f)
     {
@@ -24,7 +30,7 @@ void go(PieceApproach& approach, Fvector& camera, u32& now, const Fvector& speed
 
 TEST(pieces, whoever_stands_is_near_what_is_near)
 {
-    PieceApproach approach;
+    CameraApproach approach = of_pieces();
     Fvector camera{10.f, 0.f, 0.f};
     u32 now = 1000;
     approach.look(camera, now);
@@ -36,7 +42,7 @@ TEST(pieces, whoever_stands_is_near_what_is_near)
 
 TEST(pieces, whoever_drives_is_nearer_to_what_lies_ahead)
 {
-    PieceApproach approach;
+    CameraApproach approach = of_pieces();
     Fvector camera{};
     u32 now = 1000;
     approach.look(camera, now);
@@ -58,7 +64,7 @@ TEST(pieces, whoever_drives_is_nearer_to_what_lies_ahead)
 
 TEST(pieces, a_camera_set_down_elsewhere_goes_nowhere)
 {
-    PieceApproach approach;
+    CameraApproach approach = of_pieces();
     Fvector camera{};
     u32 now = 1000;
     approach.look(camera, now);
@@ -73,7 +79,7 @@ TEST(pieces, a_camera_set_down_elsewhere_goes_nowhere)
 // However long a piece took, the way ahead is no longer than five seconds.
 TEST(pieces, the_way_ahead_has_an_end)
 {
-    PieceApproach approach;
+    CameraApproach approach = of_pieces();
     Fvector camera{};
     u32 now = 100000;
     approach.look(camera, now);
@@ -81,4 +87,37 @@ TEST(pieces, the_way_ahead_has_an_end)
     for (u32 piece = 0; piece < 60; ++piece)
         approach.came(now - 60000, now);
     CHECK_NEAR(approach.nearest(Fvector().add(camera, {300.f, 0.f, 0.f})), 250.f, 1.f);
+}
+
+// Frame by frame at two hundred of them a second, with a texture on the screen a fifth of a second after it was asked for.
+TEST(pieces, a_texture_is_asked_for_by_the_way_until_it_comes)
+{
+    CameraApproach approach = of_textures();
+    Fvector camera{};
+    u32 now = 5000;
+    approach.look(camera, now);
+    CHECK(!approach.moves());
+    for (u32 frame = 0; frame < 600; ++frame)
+    {
+        now += 5;
+        camera.x += 0.1f;
+        approach.look(camera, now);
+        if (frame % 10 == 0)
+            approach.came(now - 200, now);
+    }
+    // Twenty metres a second: four metres of way.
+    CHECK(approach.moves());
+    CHECK_NEAR(_sqrt(approach.nearest_square(Fvector().add(camera, {8.f, 0.f, 0.f}))), 4.f, 0.05f);
+    CHECK_NEAR(_sqrt(approach.nearest_square(Fvector().add(camera, {-8.f, 0.f, 0.f}))), 8.f, 1e-2f);
+    // What is reached before it comes needs all it has.
+    CHECK_NEAR(approach.nearest_square(Fvector().add(camera, {2.f, 0.f, 0.f})), 0.f, 1e-3f);
+
+    // Whoever has stopped asks for nothing ahead within a few seconds, and whoever is set down elsewhere at once.
+    CameraApproach stopped = approach;
+    for (u32 frame = 0; frame < 600; ++frame)
+        stopped.look(camera, now + frame * 5);
+    CHECK(!stopped.moves());
+    camera.x += 900.f;
+    approach.look(camera, now + 5);
+    CHECK(!approach.moves());
 }
