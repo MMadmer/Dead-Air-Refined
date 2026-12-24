@@ -61,6 +61,9 @@ struct FolderEntry
 // the text page cannot say is left out: nothing could open the file by it.
 [[nodiscard]] std::vector<FolderEntry> folder_entries(pcstr folder);
 
+// Marked by the system as hidden or as its own, or a link to another place.
+[[nodiscard]] bool set_apart(const std::filesystem::path& path);
+
 // True when the folder is there afterwards; the one it lies in has to exist.
 bool make_folder(pcstr path);
 bool remove_file(pcstr path);

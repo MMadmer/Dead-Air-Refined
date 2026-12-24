@@ -38,10 +38,14 @@ bool content_range(std::string_view value, std::uint64_t& start, std::uint64_t& 
 // A header is one line: whatever a value was made of, it adds no other.
 bool one_line(std::string_view text) { return text.find_first_of(std::string_view("\r\n\0", 3)) == std::string_view::npos; }
 
-Net::Failure read_whole(Net::Response& response, std::size_t limit, std::string& body)
+// The answer to a HEAD says the length of a body it does not carry.
+bool carries_body(const Net::Request& request) { return request.method != "HEAD"; }
+
+// `carried`: the length the answer names is of the body that follows.
+Net::Failure read_whole(Net::Response& response, bool carried, std::size_t limit, std::string& body)
 {
     body.clear();
-    if (response.ContentLength() > limit)
+    if (carried && response.ContentLength() > limit)
         return Net::Failure::TooLarge;
     while (true)
     {
@@ -135,12 +139,14 @@ Net::Failure Net::Exchange(
     Client& client, Request request, std::size_t limit, Answer& answer, const std::stop_token& cancel)
 {
     Failure failure{};
+    const bool carried = carries_body(request);
     const std::unique_ptr<Response> response = client.Send(std::move(request), cancel, failure);
     if (!response)
         return failure;
+    failure = read_whole(*response, carried, limit, answer.body);
     answer.status = response->status;
     answer.headers = std::move(response->headers);
-    return read_whole(*response, limit, answer.body);
+    return failure;
 }
 
 Net::Fetch Net::FetchText(Client& client, Request request, std::size_t limit, std::string& body, std::string& error,
@@ -148,6 +154,7 @@ Net::Fetch Net::FetchText(Client& client, Request request, std::size_t limit, st
 {
     body.clear();
     Failure failure{};
+    const bool carried = carries_body(request);
     const std::unique_ptr<Response> response = client.Send(std::move(request), cancel, failure);
     if (response && response->status == 404)
         return Fetch::NotFound;
@@ -157,7 +164,7 @@ Net::Fetch Net::FetchText(Client& client, Request request, std::size_t limit, st
         return Fetch::Failed;
     }
     if (response)
-        failure = read_whole(*response, limit, body);
+        failure = read_whole(*response, carried, limit, body);
     error = Describe(failure);
     return failure == Failure::None ? Fetch::Ok : Fetch::Failed;
 }
@@ -169,10 +176,11 @@ Net::Outcome Net::FetchRange(Client& client, Asset& asset, std::uint64_t begin, 
     if (asset.size)
         end = std::min(end, asset.size);
     unsigned failures = 0;
+    bool refused = false; // the last attempt was answered, and not with the asset
     while (begin < end)
     {
         if (failures == MaximumAttempts)
-            return Outcome::Failed;
+            return refused ? Outcome::Refused : Outcome::Failed;
         if (cancel.stop_requested() || (failures && !client.Pause(failures, cancel)))
         {
             error = Describe(Failure::Cancelled);
@@ -187,6 +195,7 @@ Net::Outcome Net::FetchRange(Client& client, Asset& asset, std::uint64_t begin, 
         {
             error = Describe(failure);
             asset.direct.clear();
+            refused = false;
             ++failures;
             continue;
         }
@@ -213,6 +222,7 @@ Net::Outcome Net::FetchRange(Client& client, Asset& asset, std::uint64_t begin, 
                 return Outcome::NoRanges;
             if (response->status == 404)
                 return Outcome::NotFound;
+            refused = true;
             ++failures;
             continue;
         }
@@ -228,6 +238,7 @@ Net::Outcome Net::FetchRange(Client& client, Asset& asset, std::uint64_t begin, 
             if (failure != Failure::None || piece.empty())
             {
                 error = Describe(Failure::Transfer);
+                refused = false;
                 ++failures;
                 break;
             }

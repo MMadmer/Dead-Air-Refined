@@ -167,11 +167,18 @@ int check_pack(int count, wchar_t** argv)
             }
             ok = ok && digest.Finish() == record.target;
         }
+        else if (record.way == UpdatePack::Way::Whole)
+        {
+            Net::Sha256 digest;
+            ok = UpdatePack::UnpackWhole(record, [&](const UpdatePack::Sink& feed) { return feed(data.data(), data.size()); },
+                     [&](const std::uint8_t* bytes, std::size_t size) { digest.Append(bytes, size); return true; }) &&
+                digest.Finish() == record.target;
+        }
         else
         {
             std::vector<std::uint8_t> base;
             const auto from = files.find(record.from);
-            if (!record.from.empty() && (from == files.end() || !read_file(from->second, base)))
+            if (from == files.end() || !read_file(from->second, base))
             {
                 std::fwprintf(stderr, L"%hs: the file it starts from is not under the folders\n", record.from.c_str());
                 return 4;

@@ -8,7 +8,7 @@ They are plain files kept out of git - by default the folder `remote` of the mai
                 (docs/dead-air/MOD_UPDATES.md 4.1); published signed with official.xkey beside it, whose
                 public half the game carries (ModUpdateService.cpp, kOfficialKey)
 They are published encrypted (AES-256-GCM) to the branch `remote` of origin as menu.dar and services.dar,
-and the game keeps a copy of them in appdata\\remote. The key is src/xrGame/ui/RemoteConfigSecrets.local.h,
+and the game keeps a copy of them in appdata\\remote. The key is src/xrServices/RemoteConfigSecrets.local.h,
 out of git like BugReportSecrets.local.h; a build without it reads no documents.
 
 usage:
@@ -33,7 +33,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, '..', '..'))
-SECRETS_REL = os.path.join('src', 'xrGame', 'ui', 'RemoteConfigSecrets.local.h')
+SECRETS_REL = os.path.join('src', 'xrServices', 'RemoteConfigSecrets.local.h')
 BRANCH = 'remote'
 FORMAT = 1
 # the document ids of RemoteConfig::Document
