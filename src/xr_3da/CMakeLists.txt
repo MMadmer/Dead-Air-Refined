@@ -12,6 +12,7 @@ if (NOT WIN32)
     target_link_libraries(xr_3da PRIVATE ${XRAY_PROGRAM_MODULES})
     set_target_properties(xr_3da PROPERTIES OUTPUT_NAME "xrEngine")
     xray_stage_runtime(xr_3da)
+    xray_split_symbols(xr_3da)
     return()
 endif()
 

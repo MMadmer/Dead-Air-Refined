@@ -5,6 +5,8 @@
     python tools/package/release.py stamp <file> ...          the time of the release on files that go into an installer
     python tools/package/release.py payload <folder>          its update-manifest.txt, and that time on all of its files
     python tools/package/release.py zip <folder> <archive>    the payload as the archive for a manual installation
+    python tools/package/release.py linux <folder> <programs> <archive>
+                                                              the package for Linux: the payload with the programs built there
     python tools/package/release.py profile                   the profile of the Release program is the committed one
     python tools/package/release.py programs <program> ...    programs that run alone import no library of the compiler
     python tools/package/release.py symbols <program> ...     programs and their .pdb, kept in artifacts/symbols
@@ -16,14 +18,18 @@ changed. With changes that are no commit it is the present time, and the record 
 """
 import argparse
 import functools
+import gzip
 import hashlib
+import io
 import json
 import os
 import platform
 import re
 import shutil
+import struct
 import subprocess
 import sys
+import tarfile
 import time
 import zipfile
 import zlib
@@ -101,6 +107,56 @@ def archive(options):
                 shutil.copyfileobj(source, target, 1 << 20)
     os.replace(part, options.archive)
     print(f"{options.archive.name}: {options.archive.stat().st_size} bytes")
+
+
+def picture(icon):
+    """The largest picture of an icon as a PNG, which the menus of Linux show."""
+    data = icon.read_bytes()
+    entries = (struct.unpack_from("<4B2H2I", data, 6 + 16 * index) for index in range(struct.unpack_from("<3H", data)[2]))
+    width, height, _, _, _, bits, _, start = max((entry for entry in entries if entry[5] == 32), key=lambda entry: entry[0])
+    start += struct.unpack_from("<I", data, start)[0]
+    rows = bytearray()
+    for row in reversed(range(height)):
+        line = data[start + row * width * bits // 8:][:width * 4]
+        rows += b"\0" + b"".join(line[at + 2:at + 3] + line[at + 1:at + 2] + line[at:at + 1] + line[at + 3:at + 4]
+                                 for at in range(0, len(line), 4))
+
+    def chunk(name, body):
+        return struct.pack(">I", len(body)) + name + body + struct.pack(">I", zlib.crc32(name + body))
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">2I5B", width, height, 8, 6, 0, 0, 0)) +
+            chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b""))
+
+
+def linux(options):
+    """What the two systems share comes from the payload; what only Windows runs or reads stays out of it."""
+    top = f"Dead-Air-Refined-{version()}-Linux"
+    here = ROOT / "packaging/dead-air-x64"
+    held = {f"files/{name}": path for name, path in files_of(options.folder)
+            if path.suffix not in (".exe", ".dll") and name not in (MANIFEST, ".dead-air-x64/runtime-files.txt")}
+    programs = {f"files/{name}": options.programs / name for name in ("xrEngine", "libxrVoxel.so", "libdxcompiler.so")}
+    programs["dead-air-setup"] = options.programs / "dead-air-setup"
+    held |= programs | {"game-files.txt": options.game_files, "README.txt": here / "linux/README.txt"}
+    held["files/.dead-air-x64/port-version.txt"] = f"{version()}\n".encode()
+    held["files/.dead-air-x64/dead-air-refined.png"] = picture(ROOT / "src/xr_3da/Platform/Windows/stalker_cop.ico")
+    for path in programs.values():
+        with open(path, "rb") as file:
+            if file.read(4) != b"\x7fELF":
+                raise SystemExit(f"{path} is no program of Linux")
+
+    part = options.archive.with_name(options.archive.name + ".part")
+    with (open(part, "wb") as raw, gzip.GzipFile("", "wb", 6, raw, moment()) as packed,
+          tarfile.open(fileobj=packed, mode="w", format=tarfile.PAX_FORMAT) as made):
+        for name in sorted(held):
+            entry = tarfile.TarInfo(f"{top}/{name}")
+            entry.mtime = moment()
+            entry.mode = 0o755 if name in programs else 0o644
+            with io.BytesIO(held[name]) if isinstance(held[name], bytes) else open(held[name], "rb") as source:
+                entry.size = source.seek(0, os.SEEK_END)
+                source.seek(0)
+                made.addfile(entry, source)
+    os.replace(part, options.archive)
+    print(f"{options.archive.name}: {len(held)} files, {options.archive.stat().st_size} bytes")
 
 
 @functools.lru_cache(None)
@@ -200,6 +256,12 @@ def main():
     mode.add_argument("folder", type=Path)
     mode.add_argument("archive", type=Path)
     mode.set_defaults(run=archive)
+    mode = modes.add_parser("linux")
+    mode.add_argument("folder", type=Path)
+    mode.add_argument("programs", type=Path)
+    mode.add_argument("archive", type=Path)
+    mode.add_argument("--game-files", type=Path, default=ROOT / "packaging/dead-air-x64/content/game-files.txt")
+    mode.set_defaults(run=linux)
     modes.add_parser("profile").set_defaults(run=lambda options: profile())
     for name, run in (("programs", programs), ("symbols", symbols)):
         mode = modes.add_parser(name)

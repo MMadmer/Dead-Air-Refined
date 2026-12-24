@@ -32,6 +32,12 @@
 
 namespace ContentDownload
 {
+// The assets repository, pinned in shipped code: what a manifest says of its own is informational, and taking the host from a
+// downloaded file would let whoever wrote it choose where the next gigabytes come from.
+inline constexpr char AssetsRepository[] = "MMadmer/Dead-Air-Refined_Assets";
+// The most a collected cache holds: a full set and the one before it, so an update that is reverted costs nothing.
+inline constexpr std::uint64_t CacheCapBytes = 6ull * 1024 * 1024 * 1024;
+
 struct Progress
 {
     std::uint64_t done{};
@@ -42,8 +48,7 @@ struct Progress
 
 struct Options
 {
-    // owner/name of the assets repository. Pinned in shipped code, never taken from a
-    // network-fetched manifest - a mirror change is a code change.
+    // owner/name of the repository: AssetsRepository.
     std::string repo;
 
     // QA only: an alternative base URL, accepted solely for loopback addresses. It redirects

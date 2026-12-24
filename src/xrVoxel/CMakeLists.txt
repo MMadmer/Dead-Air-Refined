@@ -20,6 +20,10 @@ if (WIN32)
     set_property(SOURCE version.rc APPEND PROPERTY OBJECT_DEPENDS
         "${CMAKE_SOURCE_DIR}/src/xrCore/ProductVersion.h"
     )
+else()
+    target_link_options(xrVoxel PRIVATE "LINKER:--version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map")
+    set_property(TARGET xrVoxel APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/exports.map")
+    xray_split_symbols(xrVoxel)
 endif()
 
 target_include_directories(xrVoxel PUBLIC "${CMAKE_SOURCE_DIR}/src")

@@ -690,6 +690,8 @@ and every bundle name goes through the existing `Sanitizer`. See
 
 ## Install, update and uninstall
 
+(On Linux the setup is another program with the same order of steps: [`LINUX.md`](LINUX.md).)
+
 **Install** (`packaging/dead-air-x64/installer/DeadAir-x64.iss`). `DeadAirContent.exe` — the
 updater binary under another name — and `content-manifest.txt` are carried as `dontcopy`
 payload. Ordering is the whole point:

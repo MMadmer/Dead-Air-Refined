@@ -119,8 +119,9 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 | libtheora | `28fd5ec7` | Pinned upstream revision, rebuilt with the dynamic MSVC runtime. |
 | LZO | 2.10 | Packaged compatibility build using the dynamic MSVC runtime. On Linux the system's `liblzo2`, with the headers of `sdk`. |
 
-What the `linux-x64` preset takes from the distribution: Clang 21, CMake, Ninja, `liblzo2` and the development files of
-`libcurl` and OpenSSL 3 (`xrNet` below). DXC's own Linux library lies in `Externals/dxc/bin/linux-x64`. Everything else is built from the
+What the `linux-x64` preset takes from the distribution: Clang 21, CMake, Ninja, and the libraries with their development files -
+LZO, OpenAL, Ogg, Vorbis, Theora, Pango with Cairo and HarfBuzz, `libcurl` and OpenSSL 3 (`xrNet` below); [`LINUX.md`](LINUX.md)
+says what a player's system has to have. DXC's own Linux library lies in `Externals/dxc/bin/linux-x64`. Everything else is built from the
 same pinned sources as on Windows; SDL is built with its Vulkan part there (the renderer asks it for a surface), and LuaJIT
 with `Externals/LuaJIT-proj/script_files.h`, by which a script's `io.open` finds the files a Windows name means (`cmake/XRay.Dependencies.cmake`; what differs by the system is in
 `XRay.Dependencies.Windows.cmake` and `XRay.Dependencies.Linux.cmake`). The preset looks for libraries in the

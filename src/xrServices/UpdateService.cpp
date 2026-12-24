@@ -5,6 +5,7 @@
 #include "UpdateService.h"
 #include "GameClient.h"
 #include "ModOptOut.h"
+#include "Platform/Update.h"
 #include "UpdaterProgram.h"
 
 #include "xrCore/Platform/Program.h"
@@ -55,7 +56,6 @@ constexpr pcstr UpdateAssetPrefix = "Dead-Air-Refined-";
 // lacks out of it by range (EngineUpdate.h). The name is the one every client since 1.0 has looked
 // for; it is what keeps an installation on any earlier 1.x build able to find the next release
 // at all, so it is not renamed.
-constexpr pcstr FullAssetSuffix = "-Update.zip";
 // The ways from other files to the ones of the full archive (UpdatePack.h), for the clients that
 // know them. An update without it fetches whole files.
 constexpr pcstr PackAssetSuffix = "-Update.pack";
@@ -67,10 +67,6 @@ constexpr double DeltaWorthRatio = 0.9;
 // asset a client reads before deciding anything, which is why it cannot live only inside a
 // payload the client has not applied yet.
 constexpr pcstr ContentManifestAssetSuffix = "-content-manifest.txt";
-// The assets repository, pinned in shipped code - a manifest's own repo= line is
-// informational, and taking the download host from a downloaded file would let whoever
-// wrote it choose where the next gigabytes come from.
-constexpr pcstr AssetsRepository = "MMadmer/Dead-Air-Refined_Assets";
 constexpr size_t MaximumApiResponseBytes = 4 * 1024 * 1024;
 constexpr u64 MaximumManifestBytes = 16 * 1024 * 1024;
 
@@ -402,7 +398,7 @@ std::optional<UpdateChoice> select_update(const std::vector<Release>& releases, 
 
         // The full archive is what makes a release offerable at all: every installation can
         // take it.
-        const ReleaseAsset* full = find_asset(release, FullAssetSuffix);
+        const ReleaseAsset* full = find_asset(release, Platform::kUpdateAsset);
         if (!full)
             continue;
 
@@ -463,6 +459,13 @@ std::shared_ptr<const UpdateService::Texts> current_texts()
     ServiceState& instance = service();
     std::lock_guard lock(instance.mutex);
     return instance.texts;
+}
+
+// Only ever a page of GitHub, straight from the answer that is trusted already.
+void open_release_page(const xr_string& address)
+{
+    if (address.starts_with("https://github.com/"))
+        Platform::open_address(address);
 }
 
 void set_state(UpdateService::State state, std::string_view message = {})
@@ -569,6 +572,25 @@ void check_worker(const std::stop_token& stop)
     }
 
     const UpdateChoice& choice = *update;
+    change_texts([&](UpdateService::Texts& texts)
+    {
+        const std::string& body = choice.release.body;
+        texts.version = choice.release.tag;
+        texts.themeEn = extract_release_theme(body, "## EN", "## Theme");
+        texts.themeRu = Utf8ToPage(extract_release_theme(body, "## RU", "## Тема"));
+        texts.changesEn = extract_release_changes(body, "## EN", "## Changes", "## Theme");
+        texts.changesRu = Utf8ToPage(extract_release_changes(body, "## RU", "## Изменения", "## Тема"));
+        texts.message.clear();
+        if (!Platform::kUpdatesItself)
+            texts.page = choice.release.url;
+    });
+    if (!Platform::kUpdatesItself)
+    {
+        Msg("* Update available: %s -> %s, installed by its package", DeadAirRefined::Version, choice.release.tag.c_str());
+        set_state(UpdateService::State::Available);
+        return;
+    }
+
     const std::filesystem::path root = Platform::program_folder();
     auto payload = UpdateService::Payload::Full;
     sweep_update_cache(root, choice.release.tag);
@@ -598,16 +620,6 @@ void check_worker(const std::stop_token& stop)
     instance.fullDigest = choice.full.digest;
     instance.fullName = choice.full.name;
     instance.contentBytes = 0;
-    change_texts([&](UpdateService::Texts& texts)
-    {
-        const std::string& body = choice.release.body;
-        texts.version = choice.release.tag;
-        texts.themeEn = extract_release_theme(body, "## EN", "## Theme");
-        texts.themeRu = Utf8ToPage(extract_release_theme(body, "## RU", "## Тема"));
-        texts.changesEn = extract_release_changes(body, "## EN", "## Changes", "## Theme");
-        texts.changesRu = Utf8ToPage(extract_release_changes(body, "## RU", "## Изменения", "## Тема"));
-        texts.message.clear();
-    });
     instance.payload.store(payload, std::memory_order_release);
     instance.totalBytes.store(payloadBytes, std::memory_order_release);
     instance.downloadedBytes.store(0, std::memory_order_release);
@@ -701,7 +713,7 @@ u64 estimate_content(const std::stop_token& stop, const std::filesystem::path& r
         return 0;
 
     ContentDownload::Options download;
-    download.repo = AssetsRepository;
+    download.repo = ContentDownload::AssetsRepository;
     download.qaBaseUrl = ContentDownload::QaBaseUrl();
     download.cancel = stop;
     const u64 bytes = ContentDownload::Estimate(plan, paths, download);
@@ -787,7 +799,7 @@ void prefetch_content(const std::stop_token& stop, const std::filesystem::path& 
         static_cast<unsigned long long>(plan.bytesToFetch), version.c_str());
 
     ContentDownload::Options download;
-    download.repo = AssetsRepository;
+    download.repo = ContentDownload::AssetsRepository;
     download.qaBaseUrl = ContentDownload::QaBaseUrl();
     download.cancel = stop;
     download.onLog = [](const std::string& line) { Msg("* [content] %s", line.c_str()); };
@@ -987,6 +999,12 @@ bool UpdateService::StartDownload()
     const State current = instance.state.load(std::memory_order_acquire);
     if (current != State::Available && current != State::DownloadFailed)
         return false;
+    if (const std::shared_ptr<const Texts> texts = current_texts(); !texts->page.empty())
+    {
+        open_release_page(texts->page);
+        Dismiss();
+        return true;
+    }
     instance.downloadedBytes.store(0, std::memory_order_release);
     instance.spaceRequired.store(0, std::memory_order_relaxed);
     set_state(State::Downloading);
@@ -1032,9 +1050,7 @@ void UpdateService::DismissMajor() { service().majorDismissed.store(true, std::m
 
 void UpdateService::OpenMajorReleasePage()
 {
-    // Only ever a GitHub release page, straight from the API response we already trust.
-    if (const std::shared_ptr<const Texts> texts = current_texts(); texts->majorUrl.starts_with("https://github.com/"))
-        Platform::open_address(texts->majorUrl);
+    open_release_page(current_texts()->majorUrl);
 }
 
 UpdateService::Snapshot UpdateService::GetSnapshot()

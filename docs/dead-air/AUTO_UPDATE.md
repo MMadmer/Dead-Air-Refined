@@ -26,6 +26,10 @@ Version in `MAJOR.MINOR.PATCH` form. The release contains these assets:
   cut against the version they run. From 1.6.1 on no patch is published - the
   clients that would need one no longer exist on the 1.6 line, and every newer
   client builds its own;
+- `Dead-Air-Refined-MAJOR.MINOR.PATCH-Linux.tar.gz` — from 1.7.0 on: the package
+  for Linux ([`LINUX.md`](LINUX.md)). The game there offers a release that has it
+  and opens the page of the release: the player installs it by its setup. What
+  follows in this document is the update on Windows;
 - `Dead-Air-Refined-MAJOR.MINOR.PATCH-content-manifest.txt` — the content
   manifest of that version: the same file the payload installs as
   `.dead-air-x64\content-manifest.txt`. It is published on its own so a player
@@ -654,7 +658,8 @@ purpose.
    releases.
 3. `build_dead_air_x64_installer.ps1`, with `-ContentManifest` from step 2 and
    `-PreviousReleases`. This produces Setup, `Update.zip`, `Update.pack` and
-   `SHA256SUMS.txt`. Keep every `Update.zip` and `Update.pack` that was published:
+   `SHA256SUMS.txt`. `release.py linux` makes the package for Linux out of the same
+   files ([`LINUX.md`](LINUX.md), "Building the package"). Keep every `Update.zip` and `Update.pack` that was published:
    the next release's pack is made from them.
    `SHA256SUMS.txt` covers the distribution files only —
    bundles are covered by the per-bundle SHA-256 in the content manifest and by

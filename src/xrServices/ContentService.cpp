@@ -230,15 +230,6 @@ void verify_worker(const std::stop_token& stop, bool ignoreCache)
     }
 }
 
-// The assets repository, pinned in shipped code. A manifest's own `repo=` line is
-// informational: taking the download host from a downloaded file would let whoever wrote it
-// choose where the next gigabytes come from.
-constexpr pcstr AssetsRepository = "MMadmer/Dead-Air-Refined_Assets";
-
-// Keep at most this much finished content in the cache - a full set plus its predecessor, so
-// an update that is reverted costs nothing to put back.
-constexpr u64 ContentCacheCapBytes = 6ull * 1024 * 1024 * 1024;
-
 void repair_worker(const std::stop_token& stop)
 {
     using ContentService::Failure;
@@ -309,7 +300,7 @@ void repair_worker(const std::stop_token& stop)
         instance.stage.store(Stage::Planning, std::memory_order_release);
 
         ContentDownload::Options download;
-        download.repo = AssetsRepository;
+        download.repo = ContentDownload::AssetsRepository;
         download.qaBaseUrl = ContentDownload::QaBaseUrl();
         download.cancel = stop;
         download.onProgress = [&](const ContentDownload::Progress& progress)
@@ -350,7 +341,7 @@ void repair_worker(const std::stop_token& stop)
         return;
     }
 
-    ContentResolver::CollectCache(paths, manifest, ready, ContentCacheCapBytes);
+    ContentResolver::CollectCache(paths, manifest, ready, ContentDownload::CacheCapBytes);
 
     Msg("* [content] repair installed %u bundle(s), retired %u", committed.installed, committed.demoted);
     instance.stage.store(Stage::Done, std::memory_order_release);

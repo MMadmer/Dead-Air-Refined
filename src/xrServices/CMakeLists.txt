@@ -25,6 +25,7 @@ target_sources(xrServices PRIVATE
     UpdateService.h
     UpdaterProgram.cpp
     UpdaterProgram.h
+    Platform/Update.h
 )
 
 if (WIN32)

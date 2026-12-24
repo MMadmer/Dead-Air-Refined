@@ -984,15 +984,6 @@ constexpr int ContentExitOk = 0;
 constexpr int ContentExitFailed = 26;   // the work could not be completed
 constexpr int ContentExitUnusable = 27; // the installation cannot be worked on at all
 
-// The assets repository is pinned here, in shipped code. A manifest's own `repo=` line is
-// informational: taking the download host from a downloaded file would let whoever wrote it
-// choose where the next gigabytes come from.
-constexpr std::string_view AssetsRepository = "MMadmer/Dead-Air-Refined_Assets";
-
-// Keep at most this much finished content in the cache. Sized so a full set plus its
-// predecessor survives, which is what makes an update that reverts cost nothing.
-constexpr std::uint64_t ContentCacheCapBytes = 6ull * 1024 * 1024 * 1024;
-
 struct ContentSession
 {
     ContentPaths::Layout paths;
@@ -1182,7 +1173,7 @@ int content_fetch(const Arguments& arguments)
         else
         {
             ContentDownload::Options options;
-            options.repo = std::string(AssetsRepository);
+            options.repo = ContentDownload::AssetsRepository;
             options.qaBaseUrl = ContentDownload::QaBaseUrl();
             options.cancel = cancel.get_token();
             options.onProgress = [&](const ContentDownload::Progress& progress)
@@ -1259,7 +1250,7 @@ int content_commit(const Arguments& arguments)
         return ContentExitFailed;
     }
 
-    ContentResolver::CollectCache(session.paths, session.manifest, plan, ContentCacheCapBytes);
+    ContentResolver::CollectCache(session.paths, session.manifest, plan, ContentDownload::CacheCapBytes);
     write_content_result(session.paths, ContentExitOk,
         "installed " + std::to_string(result.installed) + ", retired " + std::to_string(result.demoted));
     return ContentExitOk;

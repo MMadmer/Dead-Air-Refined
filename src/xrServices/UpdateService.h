@@ -42,6 +42,8 @@ struct Texts
     xr_string themeRu;
     xr_string changesEn;
     xr_string changesRu;
+    // Where the player takes the update, on a system where the game does not install it itself. Empty otherwise.
+    xr_string page;
 
     // A release with a HIGHER MAJOR than the installed one. It is not an update: a new major
     // breaks compatibility with saves and mods, so it is announced separately and installed
@@ -72,6 +74,7 @@ struct Snapshot
 };
 
 void StartCheck();
+// Where the player installs the update (Texts::page) it opens that page, and the offer is dismissed.
 bool StartDownload();
 // Starts the updater, which waits for this game to end. True when it was started: the caller quits the game.
 bool RestartAndApply();

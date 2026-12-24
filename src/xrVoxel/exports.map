@@ -1,0 +1,6 @@
+# What the library shows and what it takes from the program: its C interface, and nothing. A template both are made with would
+# otherwise be the program's, whose memory is not the library's.
+{
+    global: vox_*;
+    local: *;
+};
