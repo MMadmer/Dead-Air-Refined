@@ -1,5 +1,7 @@
 taken                                1.0000 +- 0.0200
 worst_error                          0.0000 +- 0.0300
 went_to                              8.0000 +- 0.2000
-stopped_at                           7.4000 +- 0.1000
-trace 3613eec1014a5b7a
+through_a_wall_to                    7.4000 +- 0.1000
+leap_refused                         1.0000 +- 0.0000
+leapt_to                             2.8000 +- 0.0500
+trace 219d6fd10b92f044

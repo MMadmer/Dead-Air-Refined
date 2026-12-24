@@ -139,7 +139,7 @@ const Fmatrix& CPHCharacterBase::XFORM() const
 }
 void CPHCharacterBase::get_LinearVel(Fvector& velocity) const { GetVelocity(velocity); }
 void CPHCharacterBase::get_AngularVel(Fvector& velocity) const { velocity.set(0, 0, 0); }
-const Fvector& CPHCharacterBase::mass_Center() const { return cast_fv(dBodyGetLinearVel(m_body)); }
+const Fvector& CPHCharacterBase::mass_Center() const { return cast_fv(dBodyGetPosition(m_body)); }
 void CPHCharacterBase::get_body_position(Fvector& p)
 {
     VERIFY(b_exist);
@@ -152,7 +152,7 @@ void virtual_move_collide_callback(bool& do_collide, SPHContact& contact)
     if (!do_collide)
         return;
     do_collide = false;
-    if (contact.own.material->Flags.test(SGameMtl::flPassable))
+    if (contact.other.material->Flags.test(SGameMtl::flPassable))
         return;
     if (contact.other.shape && contact.other.holder == contact.own.holder)
         return;

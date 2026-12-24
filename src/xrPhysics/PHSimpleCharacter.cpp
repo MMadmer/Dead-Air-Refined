@@ -1415,11 +1415,6 @@ void CPHSimpleCharacter::InitContact(dContact* c, bool& do_collide, u16 material
         is_contact = true;
     }
     u16 foot_material_idx = ((dxGeomUserData*)dGeomGetData(m_wheel))->tri_material;
-    if (!tri_material)
-    {
-        do_collide = false;
-        return;
-    }
     // The season's ice over the water: what the feet stand on there reads as the ice (ph_ice.h) - the steps sound of
     // it, the water's dose stays in the water. (Only the reported materials: the contact itself keeps its own.)
     Fvector feet;

@@ -1201,7 +1201,7 @@ TEST(physics, stalker_walks_by_places)
         stage.value("went_to", walker.position().z, 0.2f);
         stage.forget();
     }
-    // A path through a wall is not walked.
+    // The level's own walls are the path's care: a step by places does not ask for them.
     {
         Walker walker(Walker::ai, vec(12.f, 0.f, 1.f), 1.7f);
         stage.watch(walker);
@@ -1210,7 +1210,20 @@ TEST(physics, stalker_walks_by_places)
             stage.frame();
             walker.place(Fvector().add(walker.position(), vec(0.f, 0.f, 1.6f * frame_time)));
         }
-        stage.value("stopped_at", walker.position().z, 0.1f);
+        stage.value("through_a_wall_to", walker.position().z, 0.1f);
+        stage.forget();
+    }
+    // A body in the way refuses the place, and the walker stays where it met it.
+    {
+        Body crate;
+        one_box(crate, vec(1.f, 1.f, 1.f), 500.f);
+        crate.build(vec(-12.f, 1.f, 4.f));
+        stage.run(1.f);
+        Walker walker(Walker::ai, vec(-12.f, 0.f, 1.f), 1.7f);
+        stage.watch(walker);
+        stage.frame();
+        stage.holds("leap_refused", !walker.place(vec(-12.f, 0.f, 3.65f)));
+        stage.value("leapt_to", walker.position().z, 0.05f);
         stage.forget();
     }
 }

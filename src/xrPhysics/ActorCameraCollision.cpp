@@ -30,7 +30,7 @@ static void cammera_shell_collide_callback_common(bool& do_collide, SPHContact& 
     if (!do_collide)
         return;
     do_collide = false;
-    if (contact.own.material->Flags.test(SGameMtl::flPassable))
+    if (contact.other.material->Flags.test(SGameMtl::flPassable))
         return;
 
     if (contact.other.shape && contact.other.holder == contact.own.holder)
