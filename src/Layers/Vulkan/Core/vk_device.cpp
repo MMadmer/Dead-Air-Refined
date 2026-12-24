@@ -2231,8 +2231,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     releaser.Init(this, &timeline);
     if (!memory.Init(this))
         return E_FAIL;
-    uploadPages.Init(this, MemoryClass::Upload);
-    readbackPages.Init(this, MemoryClass::Readback);
+    frameMemory.Init(this);
     {
         const bool transfer = transferQueue != VK_NULL_HANDLE;
         if (!init.Init(this, transfer ? transferFamily : graphicsFamily, transfer ? transferQueue : graphicsQueue,
@@ -2417,8 +2416,7 @@ void Device::Shutdown()
         emptyPool = VK_NULL_HANDLE;
         emptySet = VK_NULL_HANDLE;
         layouts.Shutdown();
-        uploadPages.Shutdown();
-        readbackPages.Shutdown();
+        frameMemory.Shutdown();
         releaser.Collect(true);
         lateHandles.Collect(vk, 0, true);
         memory.Shutdown();
@@ -2450,8 +2448,7 @@ void Device::Shutdown()
 void Device::EndFrame(u64 lastValue)
 {
     const u64 current = frame.load(std::memory_order_relaxed);
-    uploadPages.EndFrame(current, lastValue);
-    readbackPages.EndFrame(current, lastValue);
+    frameMemory.EndFrame(current, lastValue);
     frameValues[current % kFramesInFlight] = lastValue;
     const u64 next = current + 1;
     frame.store(next, std::memory_order_release);
@@ -2466,8 +2463,7 @@ void Device::EndFrame(u64 lastValue)
             Count(StatFrameWaitUs, u64(std::chrono::duration_cast<std::chrono::microseconds>(
                 std::chrono::steady_clock::now() - waitStart).count()));
     }
-    uploadPages.Recycle();
-    readbackPages.Recycle();
+    frameMemory.Recycle();
     init.Recycle();
     initGraphics.Recycle();
     releaser.Collect(false);

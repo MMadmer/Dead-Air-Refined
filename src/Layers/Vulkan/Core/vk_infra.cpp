@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // Infrastructure of xrVulkan: logging, hashing, formats, the hazard state machine, the timeline, deferred
-// release, the memory suballocator, upload pages, dynamic buffer heaps, creation-time uploads, descriptor
+// release, the memory suballocator, frame memory, dynamic buffer heaps, creation-time uploads, descriptor
 // set layouts and pools, null resources and query pools.
 #include "vk_layer.h"
 
@@ -21,9 +21,8 @@ namespace
 {
 constexpr u64 kMB = 1ull << 20;
 constexpr u64 kInitAutoFlushBytes = 64 * kMB;   // pending creation-time copies before a forced submit
-constexpr size_t kMaxFreeUploadPages = 64;      // pooled frame pages kept after a spike (512 MB)
 constexpr size_t kMaxFreeInitPages = 4;
-constexpr u64 kIdlePageFrames = 600;            // an upload page nobody has asked for this long goes back to the driver
+constexpr u64 kIdleBlockFrames = 600;           // upload memory nobody has asked for this long goes back to the driver
 constexpr u64 kDynamicGrowthWarning = 1024 * kMB;
 constexpr VkDeviceSize kLargeGranularity = 64 * 1024;
 constexpr size_t kMaxFreeLarge = 32;
@@ -1332,12 +1331,12 @@ bool CreateHostBuffer(Device* device, MemoryClass cls, VkDeviceSize size, VkBuff
     return true;
 }
 
-UploadPage* CreatePage(Device* device, MemoryClass cls, VkDeviceSize size)
+UploadPage* CreatePage(Device* device, VkDeviceSize size)
 {
     auto* page = new (std::nothrow) UploadPage();
     if (!page)
         return nullptr;
-    if (!CreateHostBuffer(device, cls, size, kUploadUsage, page->buffer, page->memory))
+    if (!CreateHostBuffer(device, MemoryClass::Staging, size, kUploadUsage, page->buffer, page->memory))
     {
         delete page;
         return nullptr;
@@ -1356,61 +1355,74 @@ void DestroyPage(Device* device, UploadPage* page)
 }
 } // namespace
 
-bool UploadPagePool::Init(Device* device, MemoryClass cls)
+bool UploadPool::AddBlock(VkDeviceSize size)
 {
-    m_device = device;
-    m_class = cls;
+    size_t index = 0;
+    while (index < m_blocks.size() && m_blocks[index].buffer)
+        ++index;
+    if (index == m_blocks.size())
+        m_blocks.emplace_back();
+    Block block;
+    if (!CreateHostBuffer(m_device, MemoryClass::Upload, size, kUploadUsage, block.buffer, block.memory))
+        return false;
+    block.size = size;
+    block.first = m_ranges.Add(u32(index), size);
+    m_blocks[index] = block;
     return true;
 }
 
-void UploadPagePool::Shutdown()
+void UploadPool::DropBlock(Block& block)
 {
-    std::lock_guard lock(m_lock);
-    for (UploadPage* page : m_free)
-        DestroyPage(m_device, page);
-    for (UploadPage* page : m_used)
-        DestroyPage(m_device, page);
-    m_free.clear();
-    m_used.clear();
-    m_frameValues.clear();
+    m_ranges.Remove(block.first);
+    m_device->DestroyLate(block.buffer);
+    m_device->memory.Free(block.memory);
+    block = {};
 }
 
-UploadPage* UploadPagePool::Acquire(VkDeviceSize minSize, u64 frame)
+void UploadPool::Shutdown()
 {
     std::lock_guard lock(m_lock);
-    const bool dedicated = minSize > kUploadPageSize;
-    UploadPage* page = nullptr;
-    if (!dedicated)
+    for (Block& block : m_blocks)
     {
-        // The last page freed: the ones at the front stay idle and are given back (Recycle).
-        if (!m_free.empty())
-        {
-            page = m_free.back();
-            m_free.pop_back();
-        }
+        if (!block.buffer)
+            continue;
+        m_device->DestroyLate(block.buffer);
+        m_device->memory.Free(block.memory);
     }
-    if (!page)
-    {
-        page = CreatePage(m_device, m_class, dedicated ? AlignUp(minSize, kLargeGranularity) : kUploadPageSize);
-        if (!page)
-            return nullptr;
-        page->dedicated = dedicated;
-    }
-    page->frame = frame;
-    m_bytesInUse.fetch_add(page->size, std::memory_order_relaxed);
+    m_blocks.clear();
+    m_ranges = {};
+    m_pieces.clear();
+    m_frameValues.clear();
+    m_bytesInUse = 0;
+}
+
+bool UploadPool::Take(VkDeviceSize size, u64 frame, UploadAlloc& out)
+{
+    out = {};
     try
     {
-        m_used.push_back(page);
+        std::lock_guard lock(m_lock);
+        size = MemoryRanges::Rounded((std::max)(size, VkDeviceSize(kUploadPieceSize)));
+        if (m_pieces.size() == m_pieces.capacity())
+            m_pieces.reserve((std::max)(m_pieces.size() * 2, size_t(64)));
+        MemoryRanges::Place place;
+        if (!m_ranges.Take(size, 0, place) &&
+            (!AddBlock((std::max)(AlignUp(size, kLargeGranularity), VkDeviceSize(kUploadBlockSize))) || !m_ranges.Take(size, 0, place)))
+            return false;
+        m_pieces.push_back({frame, place.range, place.block, size});
+        Block& block = m_blocks[place.block];
+        block.idle = false;
+        m_bytesInUse.fetch_add(size, std::memory_order_relaxed);
+        out = {block.buffer, place.offset, block.memory.cpu + place.offset, size};
+        return true;
     }
-    catch (...)
+    catch (const std::bad_alloc&)
     {
-        DestroyPage(m_device, page);
-        return nullptr;
+        return false;
     }
-    return page;
 }
 
-void UploadPagePool::EndFrame(u64 frame, u64 timelineValue)
+void UploadPool::EndFrame(u64 frame, u64 timelineValue)
 {
     std::lock_guard lock(m_lock);
     try
@@ -1422,13 +1434,11 @@ void UploadPagePool::EndFrame(u64 frame, u64 timelineValue)
     }
 }
 
-void UploadPagePool::Recycle()
+void UploadPool::Recycle()
 {
     std::lock_guard lock(m_lock);
-    if (m_used.empty())
-        return;
     const u64 completed = m_device->timeline.Completed(m_device->vk);
-    // The newest frame whose last submission completed: its pages and every older one are free.
+    // The newest frame whose last submission completed: its pieces and every older one are free.
     u64 doneFrame = 0;
     size_t drop = 0;
     for (size_t i = 0; i < m_frameValues.size(); ++i)
@@ -1441,66 +1451,52 @@ void UploadPagePool::Recycle()
     m_frameValues.erase(m_frameValues.begin(), m_frameValues.begin() + drop);
     if (!doneFrame)
         return;
-    size_t keep = 0;
-    for (size_t i = 0; i < m_used.size(); ++i)
-    {
-        UploadPage* page = m_used[i];
-        if (page->frame <= doneFrame)
-        {
-            m_bytesInUse.fetch_sub(page->size, std::memory_order_relaxed);
-            if (page->dedicated || m_free.size() >= kMaxFreeUploadPages)
-                DestroyPage(m_device, page);
-            else
-                m_free.push_back(page);
-        }
-        else
-            m_used[keep++] = page;
-    }
-    m_used.resize(keep);
+    std::erase_if(m_pieces, [&](const Piece& piece) {
+        if (piece.frame > doneFrame)
+            return false;
+        m_bytesInUse.fetch_sub(piece.size, std::memory_order_relaxed);
+        Block& block = m_blocks[piece.block];
+        block.idle = m_ranges.Give(piece.range);
+        block.idleSince = doneFrame;
+        return true;
+    });
     // One a frame: what a load took and the game does not need comes back over the seconds after it.
-    if (!m_free.empty() && m_free.front()->frame + kIdlePageFrames < doneFrame)
+    for (Block& block : m_blocks)
     {
-        DestroyPage(m_device, m_free.front());
-        m_free.erase(m_free.begin());
+        if (!block.buffer || !block.idle || block.idleSince + kIdleBlockFrames >= doneFrame)
+            continue;
+        DropBlock(block);
+        break;
     }
 }
 
 UploadAlloc UploadAllocator::Allocate(VkDeviceSize size, VkDeviceSize alignment, u64 frame)
 {
-    UploadAlloc out{};
     if (!m_pool || !size)
-        return out;
+        return {};
     alignment = (std::max)(alignment, VkDeviceSize(16));
     if (m_frame != frame)
     {
-        // Pages of a frame are tagged with it; a new frame starts a new page.
-        m_page = nullptr;
+        // A piece is tagged with its frame; a new frame starts a new one.
+        m_piece = {};
+        m_used = 0;
         m_frame = frame;
     }
-    VkDeviceSize start = m_page ? AlignUp(m_offset, alignment) : 0;
-    if (!m_page || start + size > m_page->size)
+    VkDeviceSize start = AlignUp(m_piece.offset + m_used, alignment);
+    if (!m_piece.buffer || start + size > m_piece.offset + m_piece.size)
     {
-        UploadPage* page = m_pool->Acquire(size, frame);
-        if (!page)
-            return out;
-        if (page->dedicated)
-        {
-            out.buffer = page->buffer;
-            out.offset = 0;
-            out.cpu = page->memory.cpu;
-            out.size = size;
-            return out;
-        }
-        m_page = page;
-        m_offset = 0;
-        start = 0;
+        // A piece begins at a multiple of the grain; another alignment needs room before it.
+        UploadAlloc piece;
+        if (!m_pool->Take(size + (MemoryRanges::kGrain % alignment ? alignment : 0), frame, piece))
+            return {};
+        start = AlignUp(piece.offset, alignment);
+        // The rest of the piece at hand is kept when it is the larger one.
+        if (m_piece.buffer && m_piece.size - m_used > piece.offset + piece.size - (start + size))
+            return {piece.buffer, start, piece.cpu + (start - piece.offset), size};
+        m_piece = piece;
     }
-    out.buffer = m_page->buffer;
-    out.offset = start;
-    out.cpu = m_page->memory.cpu + start;
-    out.size = size;
-    m_offset = start + size;
-    return out;
+    m_used = start + size - m_piece.offset;
+    return {m_piece.buffer, start, m_piece.cpu + (start - m_piece.offset), size};
 }
 
 // ---- dynamic buffer heaps -----------------------------------------------------------------------
@@ -1635,9 +1631,9 @@ bool DynamicHeap::Allocate(VkDeviceSize size, UploadAlloc& out, const UploadAllo
             else
             {
                 const VkDeviceSize classSize = 256ull << cls;
-                if (!m_page.buffer || m_pageUsed + classSize > kUploadPageSize)
+                if (!m_page.buffer || m_pageUsed + classSize > kDynamicPageSize)
                 {
-                    if (!CreateBlock(kUploadPageSize, m_page))
+                    if (!CreateBlock(kDynamicPageSize, m_page))
                         return false;
                     m_pageUsed = 0;
                 }
@@ -1806,7 +1802,7 @@ void InitUploader::Recycle()
         return;
     if (TakeFinishedPages())
         m_idleFrames = 0;
-    else if (++m_idleFrames > kIdlePageFrames)
+    else if (++m_idleFrames > kIdleBlockFrames)
     {
         for (UploadPage* page : m_freePages)
             DestroyPage(m_device, page);
@@ -1870,7 +1866,7 @@ UploadAlloc InitUploader::Staging(VkDeviceSize size, VkDeviceSize alignment)
     if (size > kInitUploadPageSize)
     {
         // One page for the whole request; it lives until the submission that reads it completes.
-        UploadPage* page = CreatePage(m_device, MemoryClass::Staging, AlignUp(size, kLargeGranularity));
+        UploadPage* page = CreatePage(m_device, AlignUp(size, kLargeGranularity));
         if (!page)
             return out;
         page->dedicated = true;
@@ -1899,7 +1895,7 @@ UploadAlloc InitUploader::Staging(VkDeviceSize size, VkDeviceSize alignment)
             m_freePages.pop_back();
         }
         else
-            m_page = CreatePage(m_device, MemoryClass::Staging, kInitUploadPageSize);
+            m_page = CreatePage(m_device, kInitUploadPageSize);
         if (!m_page)
             return out;
         m_pageOffset = 0;

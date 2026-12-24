@@ -80,7 +80,7 @@ renderers are removed. The documents of its features are in `render-features/`.
   (`DeviceCreateInfo::presentQueues`) and one for the loading screen's presenter (`DeviceCreateInfo::loadingQueue`).
   Creation-time uploads go through the transfer queue. The compute queue carries AMD FSR frame generation; the
   engine's own compute passes run on the graphics queue (section 9).
-- **Frames.** One timeline semaphore; three frames in flight (`kFramesInFlight`). Pools, upload pages,
+- **Frames.** One timeline semaphore; three frames in flight (`kFramesInFlight`). Pools, frame memory,
   dynamic buffer versions and deferred releases are tagged with the frame and recycled when its value
   completed.
 - **Command recording.** The immediate context records one command buffer, submitted at the engine's
@@ -163,7 +163,10 @@ renderers are removed. The documents of its features are in `render-features/`.
   are a pool. Its free ranges hang in bins by size (`memory_ranges.h`, whole grains of 256 bytes), and a request takes
   the tightest range of the first bin with room, so the large ranges stay whole for the large resources and a search
   does not grow with the blocks. The driver is asked for a block, and given it back, outside the allocator's lock: only
-  a thread that found no room in the same pool waits for it. What holds the memory is section 13.
+  a thread that found no room in the same pool waits for it. What a context writes for one frame (constants, tables,
+  staging copies) lies in host-visible buffers of 32 MB that every context shares: it takes a piece of 512 KB or more,
+  tagged with the frame, and fills it from the start. The buffers stay from frame to frame, so a descriptor set that
+  names one does too; one nothing has used for 600 frames goes back to the driver. What holds the memory is section 13.
 - **Native API (`vk_api.h`).** Indirect draws with a GPU count, variable rate shading,
   persistent staging pointers, video memory budget, and the image/command buffer
   handoff an SDK records on (`PrepareNativeImage`, `BeginNative`, `EndNative`, `GetNativeDevice`).
@@ -492,7 +495,7 @@ objects and characters (the frame's skinned vertices, section 17), traced by inl
   occlusion then took every pixel for sky and traced nothing).
 - **Objects.** Every acceleration structure in a buffer of its own (256-byte aligned, as the scratch), compacted
   sizes through a query pool, the empty scene a built top level without instances, frame data (instances,
-  per-frame tables) in the context's upload pages by address. Vertex and index buffers carry the
+  per-frame tables) in the context's frame memory by address. Vertex and index buffers carry the
   build-input and storage usages, so the level's own buffers feed the builds and the bindless slots as they are.
 - **The passes' own shapes** (raytracing.md 3.3, 3.5, 3.6, 3.9, 3.15, 3.16): the filters' guide (`rt/rt_guide.hlsl`),
   the occlusion traced on one pixel of each 2x2 block on High and Ultra and rebuilt by `rt/rt_ao_temporal.hlsl`, its

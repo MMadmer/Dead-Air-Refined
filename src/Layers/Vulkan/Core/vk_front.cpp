@@ -114,7 +114,7 @@ private:
 FrontContext::FrontContext(Device* device, Context* target, CommandStream* stream)
     : m_device(device), m_target(target), m_stream(stream)
 {
-    m_upload.Init(&device->uploadPages);
+    m_upload.Init(&device->frameMemory);
     m_annotation = new (std::nothrow) Labels(this);
 }
 

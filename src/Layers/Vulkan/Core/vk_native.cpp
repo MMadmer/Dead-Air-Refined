@@ -399,9 +399,9 @@ void LogMemoryCensus(gvk::Device* device)
     u64 blocks = 0, used = 0, own = 0;
     d->memory.Census(blocks, used, own);
     Log("* [vram] budget %.0f MB, the process %.0f MB; resources %.0f MB in %u, allocator blocks %.0f MB (%.0f MB used), "
-        "allocations of their own %.0f MB, upload pages %.0f MB",
+        "allocations of their own %.0f MB, frame memory %.0f MB",
         budget / kMB, usage / kMB, total / kMB, u32(rows.size()), blocks / kMB, used / kMB, own / kMB,
-        d->uploadPages.BytesInUse() / kMB);
+        d->frameMemory.BytesInUse() / kMB);
     Log("* [vram] system memory the card reads: %.0f MB, creation-time pages %.0f MB of it", d->memory.SystemBytes() / kMB,
         (d->init.PageBytes() + d->initGraphics.PageBytes()) / kMB);
     {

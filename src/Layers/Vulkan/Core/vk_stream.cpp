@@ -104,7 +104,7 @@ void CommandStream::Rotate()
 
 void CommandStream::EndFrameIfLong()
 {
-    if (m_chunksSinceFrame < kFrameEndChunks || m_device->uploadPages.BytesInUse() <= kEmergencyFrameBytes)
+    if (m_chunksSinceFrame < kFrameEndChunks || m_device->frameMemory.BytesInUse() <= kEmergencyFrameBytes)
         return;
     Run([](Context& c) {
         static constexpr char kFormat[] = "~ no Present for a long time: frame memory is recycled at a submission";

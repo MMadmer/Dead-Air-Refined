@@ -7,7 +7,7 @@
 //
 // Ownership of the implementation files:
 //   vk_loader.cpp          vulkan-1.dll and the function table
-//   vk_infra.cpp           log, hashing, formats, memory, upload pages, deferred releaser, descriptor layouts
+//   vk_infra.cpp           log, hashing, formats, memory, frame memory, deferred releaser, descriptor layouts
 //                          and pools, null resources, pipeline cache, query pools
 //   vk_spirv.cpp           a shader's interface from its container's reflection, stage linking, device abilities
 //   vk_device.cpp          Device (gvk::Device), instance/device creation, frames, state object caches,
@@ -113,7 +113,9 @@ VkShaderStageFlagBits VkStageOf(Stage stage);
 
 // Memory pages.
 constexpr u64 kEmergencyFrameBytes = 512ull << 20; // frame memory without a Present before a frame is forced
-constexpr u64 kUploadPageSize = 8ull << 20;      // per-context linear pages (constants, dynamic data, staging)
+constexpr u64 kUploadBlockSize = 32ull << 20;    // the buffers frame memory lies in
+constexpr u64 kUploadPieceSize = 512ull << 10;   // and what a context takes of them at a time, at least
+constexpr u64 kDynamicPageSize = 8ull << 20;     // versions of dynamic buffers
 constexpr u64 kInitUploadPageSize = 32ull << 20; // creation-time data
 // Device memory blocks of the suballocator. The last block of each kind is partly empty and a level's textures leave holes
 // as they come and go: at 256 MB blocks that was half a gigabyte of an 8 GB card that held nothing (the census, 1440p).
@@ -355,15 +357,14 @@ private:
     std::atomic<bool> m_heapFull[VK_MAX_MEMORY_HEAPS]{};
 };
 
-// A host-visible VkBuffer page: constants, dynamic data and staging copies of one frame.
+// A host-visible VkBuffer of creation-time data.
 struct UploadPage
 {
     VkBuffer buffer = VK_NULL_HANDLE;
     Allocation memory;
     VkDeviceSize size = 0;
-    u64 frame = 0;           // frame of the data in it
+    u64 frame = 0;           // the timeline value it waits for
     bool dedicated = false;  // sized for one big request, destroyed instead of pooled
-    VkDeviceAddress address = 0;
 };
 
 struct UploadAlloc
@@ -374,38 +375,58 @@ struct UploadAlloc
     VkDeviceSize size = 0;
 };
 
-// Pool of upload pages. Pages of a frame come back once that frame's timeline value completed. Thread-safe.
-class UploadPagePool
+// Frame memory: constants, tables and staging copies of one frame lie in a few large host-visible buffers, and a context
+// takes a piece of them at a time. A piece comes back once its frame's timeline value completed. The buffers stay, so a
+// descriptor set that names one is right in the next frame too. Thread-safe.
+class UploadPool
 {
 public:
-    bool Init(Device* device, MemoryClass cls);
+    void Init(Device* device) { m_device = device; }
     void Shutdown();
-    UploadPage* Acquire(VkDeviceSize minSize, u64 frame);
+    // Room for `size` bytes and some more. Nothing in `out` when there is no memory.
+    bool Take(VkDeviceSize size, u64 frame, UploadAlloc& out);
     void EndFrame(u64 frame, u64 timelineValue);
     void Recycle();
     u64 BytesInUse() const { return m_bytesInUse.load(std::memory_order_relaxed); }
 
 private:
+    struct Block
+    {
+        VkBuffer buffer = VK_NULL_HANDLE; // none: the place is free
+        Allocation memory;
+        VkDeviceSize size = 0;
+        u32 first = 0;      // its first range
+        bool idle = true;   // nothing of it is taken
+        u64 idleSince = 0;  // frame
+    };
+    struct Piece
+    {
+        u64 frame = 0;
+        u32 range = 0, block = 0;
+        VkDeviceSize size = 0;
+    };
+    bool AddBlock(VkDeviceSize size);
+    void DropBlock(Block& block);
     std::atomic<u64> m_bytesInUse{0};
     Device* m_device = nullptr;
-    MemoryClass m_class = MemoryClass::Upload;
     std::mutex m_lock;
-    std::vector<UploadPage*> m_free;
-    std::vector<UploadPage*> m_used;
+    MemoryRanges m_ranges;
+    std::vector<Block> m_blocks;
+    std::vector<Piece> m_pieces;
     std::vector<std::pair<u64, u64>> m_frameValues; // frame -> timeline value
 };
 
-// Per-context linear allocator over UploadPagePool pages (not thread-safe).
+// A context's linear allocator over pieces of the pool (not thread-safe).
 class UploadAllocator
 {
 public:
-    void Init(UploadPagePool* pool) { m_pool = pool; }
+    void Init(UploadPool* pool) { m_pool = pool; }
     UploadAlloc Allocate(VkDeviceSize size, VkDeviceSize alignment, u64 frame);
 
 private:
-    UploadPagePool* m_pool = nullptr;
-    UploadPage* m_page = nullptr;
-    VkDeviceSize m_offset = 0;
+    UploadPool* m_pool = nullptr;
+    UploadAlloc m_piece;
+    VkDeviceSize m_used = 0;
     u64 m_frame = ~0ull;
 };
 
@@ -1913,8 +1934,7 @@ public:
     void RunSubmitJob(SubmitJob& job);
     DeferredReleaser releaser;
     MemoryAllocator memory;
-    UploadPagePool uploadPages;    // Upload class: per-context frame data
-    UploadPagePool readbackPages;  // Readback class
+    UploadPool frameMemory;
     InitUploader init;             // creation-time data: the transfer queue where there is one
     InitUploader initGraphics;     // what a transfer queue cannot do (clears, depth uploads); unused without one
     InitUploader& GraphicsInit() { return transferQueue ? initGraphics : init; }

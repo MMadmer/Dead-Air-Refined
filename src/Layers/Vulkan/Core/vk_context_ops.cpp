@@ -577,7 +577,7 @@ void StateTracker::Reset()
 Context::Context(Device* device, bool deferred, u32 index) : DeviceChild(device), m_deferred(deferred), m_index(index)
 {
     descriptors.Init(device);
-    upload.Init(&device->uploadPages);
+    upload.Init(&device->frameMemory);
     tracker.Init(this, deferred);
     dynamicHeap = new (std::nothrow) DynamicHeap(device);
     listSerial = device->listSerials.fetch_add(1, std::memory_order_relaxed);
@@ -983,7 +983,7 @@ u64 Context::Submit(VkSemaphore waitAcquire, VkSemaphore signalPresent)
     // recording thread the writer ends such frames itself: it tags its memory with the frames it counts.
     if (dev->stream)
         dev->stream->NoteSubmit();
-    else if (!signalPresent && dev->uploadPages.BytesInUse() > kEmergencyFrameBytes)
+    else if (!signalPresent && dev->frameMemory.BytesInUse() > kEmergencyFrameBytes)
     {
         Once("~ no Present for a long time: frame memory is recycled at a submission");
         dev->EndFrame(value);
