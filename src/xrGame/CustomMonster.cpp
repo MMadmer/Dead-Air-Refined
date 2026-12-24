@@ -481,6 +481,7 @@ void CCustomMonster::HitSignal(float /**perc**/, Fvector& /**vLocalDir**/, IGame
 void CCustomMonster::Die(IGameObject* who)
 {
     inherited::Die(who);
+    movement().on_death();
     SetActorVisibility(ID(), 0.f);
 }
 

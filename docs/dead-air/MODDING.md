@@ -2094,7 +2094,11 @@ What follows from it:
   1.4 seconds before they reach it, for a door that takes longer as much sooner as it takes, up to 4 seconds. Who goes
   through the doorway asks for the door to be opened, who only passes where the open leaf would stand for it to be shut.
   The door itself is moved by its script in `use_callback`, as before.
-- **People wait** for a leaf, a gate or a platform on its way that would meet them within a second and a half.
+- **Other creatures do so with `can_open_doors = true`** in their section; without it (the default) a shut door is a wall
+  to them, as before. The script of the door gets the creature in `use_callback` as the one who uses it: a script that
+  takes its user for a person has to ask who it is before a creature that opens doors meets it.
+- **People and creatures wait** for a leaf, a gate or a platform on its way that would meet them within a second and a half,
+  for six seconds at most.
 - **Whoever stands on a platform goes along with it**, turns with it, walks and jumps relative to it and keeps its speed
   when jumping off: the player, people, creatures. So does whoever stands on a thing at least four times as heavy, the
   roof of a car included.

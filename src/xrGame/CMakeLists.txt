@@ -688,6 +688,7 @@ target_sources(xrGame PRIVATE
     movement_manager.h
     movement_manager_inline.h
     movement_manager_level.cpp
+    movement_manager_movers.cpp
     movement_manager_patrol.cpp
     movement_manager_physic.cpp
     movement_manager_space.h

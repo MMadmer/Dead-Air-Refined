@@ -47,12 +47,6 @@ door::door(CPhysicObject& object)
     : m_object(object), m_reach(g_door_length), m_state(door_state_open), m_previous_state(door_state_open),
       m_target_state(door_state_open), m_registered_position(object.Position()), m_locked(false)
 {
-    if (Mover const* const leaves = mover())
-        m_reach = reach_of(*leaves, m_registered_position);
-    else
-        Msg("! [%s] is registered as a door, but its model [%s] has no bone [door] on a hinge or a slide: nobody will open it",
-            object.cName().c_str(), object.cNameVisual().c_str());
-
     m_object.spatial.type |= STYPE_VISIBLEFORAI;
 }
 
@@ -71,6 +65,15 @@ door::~door()
 #ifdef DEBUG
     m_initiators.clear();
 #endif // #ifdef DEBUG
+}
+
+void door::measure()
+{
+    if (Mover const* const leaves = mover())
+        m_reach = reach_of(*leaves, m_registered_position);
+    else
+        Msg("! [%s] is registered as a door, but its model [%s] has no bone [door] on a hinge or a slide: nobody will open it",
+            m_object.cName().c_str(), m_object.cNameVisual().c_str());
 }
 
 Fvector const& door::position() const

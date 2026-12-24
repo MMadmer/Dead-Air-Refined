@@ -279,9 +279,14 @@ How many pieces may lie about is the quality preset's (`r__debris`): past it the
 (`src/Common/world/Mover.h`): its leaves, each a box on a hinge, a slide or the keys of an animation, over one phase from
 0 to 1. It answers where a leaf is and will be, and where somebody who walks a segment in a given time meets it. Whoever
 moves it - a script, a motor, an animation - goes on doing so; one pass of PostPhysics (`src/xrGame/movers.h`) reads the
-phase and its rate off the bodies, and only what moves costs anything.
+phase and its rate off the bodies, and only what moves costs anything. A mover whose object is not updated stands, whatever
+the speed of its animation.
 A door is a mover that creatures open and shut on their way (`src/xrGame/doors_*.h`): the doors keep who holds them, the
-shapes and the times are the mover's. A person who would be met by a moving one waits for it.
+shapes and the times are the mover's, measured when it is made. A creature is asked about the doors within the distance a
+usual door is noticed at; the few wider and slower ones are a list of their own, each with its own distance.
+Whoever walks along a path (`CMovementManager`, people and other creatures alike) stands before a mover that would meet him
+and before a door he has asked for, for six seconds in a row at most, and is patient again once his way has been free for a
+second. Who may ask is a word of his section (`can_open_doors`; people always may).
 
 **A character's movement is reckoned against what bears it.** The body under its feet - led by an animation, or four
 times its weight - is its support (`CPHCharacter::SupportVelocity`, `SupportTurn`): it goes along with it, its walk, its

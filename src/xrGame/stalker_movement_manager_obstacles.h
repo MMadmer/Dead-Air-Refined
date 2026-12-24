@@ -14,12 +14,6 @@
 #include "static_obstacles_avoider.h"
 #include "dynamic_obstacles_avoider.h"
 
-namespace doors
-{
-class actor;
-} // namespace doors
-struct Mover;
-
 class CRestrictedObjectObstacle;
 
 class stalker_movement_manager_obstacles : public stalker_movement_manager_base
@@ -29,13 +23,9 @@ private:
 
 public:
     stalker_movement_manager_obstacles(CAI_Stalker* object);
-    virtual ~stalker_movement_manager_obstacles();
     virtual void move_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
     virtual void remove_links(IGameObject* object);
     virtual void Load(LPCSTR section);
-    // Whether the way ahead, within this distance, leads a body this thick into a leaf of a mover that stands at this phase.
-    bool is_going_into(Mover const& mover, float phase, float max_distance, float body) const;
-    void on_death();
 
 private:
     using CMovementManager::move_along_path;
@@ -58,9 +48,6 @@ private:
     void process_query_impl();
     void process_query(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
     void move_along_path_impl(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
-    template <typename Visitor>
-    bool look_along_path(float max_distance, Visitor const& visitor) const;
-    bool waits_for_mover(float time_delta);
 
 public:
     bool can_build_restricted_path(const obstacles_query& query);
@@ -76,10 +63,6 @@ private:
 public:
     virtual void build_level_path();
     virtual const float& prediction_speed() const;
-#ifdef DEBUG
-    inline doors::actor const& get_doors_actor() const { return *m_doors_actor; }
-#endif // #ifdef DEBUG
-
 #ifdef DEBUG
 private:
     using STravelPoint = CDetailPathManager::STravelPoint;
@@ -97,7 +80,6 @@ private:
     u32 m_detail_last_patrol_point;
     obstacles_query m_saved_current_iteration;
     const CGameObject* m_last_query_object;
-    doors::actor* m_doors_actor;
 
 private:
     CRestrictedObjectObstacle* m_restricted_object;
@@ -107,7 +89,6 @@ private:
     u32 m_last_fail_time;
     xr_vector<u32> m_temp_path;
     bool m_failed_to_build_path;
-    float m_waited{}; // seconds, for a mover on its way
 }; // class stalker_movement_manager_obstacles
 
 #include "stalker_movement_manager_obstacles_inline.h"

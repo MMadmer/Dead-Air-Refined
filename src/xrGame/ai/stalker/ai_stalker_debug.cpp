@@ -1644,7 +1644,7 @@ void CAI_Stalker::OnRender()
     }
 
     if (g_Alive())
-        movement().get_doors_actor().render();
+        movement().doors_actor()->render();
 
 }
 
