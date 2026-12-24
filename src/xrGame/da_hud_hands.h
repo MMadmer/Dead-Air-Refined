@@ -32,6 +32,29 @@ float match_cycle_start(IKinematicsAnimated& model, const MotionID& motion, floa
 BlendRef play_hud_cycle(pcstr name, IKinematicsAnimated& model, u16 part, const MotionID& motion, bool mix, float speed,
     float start = 0.f);
 
+// The files of motions the game adds to a model of hands, beside those the model names.
+class hands_motion_files
+{
+public:
+    // pda: the configuration of the 3D PDA, when there is one.
+    hands_motion_files(const CInifile& settings, const CInifile* pda);
+
+    // For the model of this name, in the order they are added: a motion is looked for in the last one first.
+    [[nodiscard]]
+    xr_vector<shared_str> of(pcstr visual) const;
+
+private:
+    using rules = xr_vector<std::pair<shared_str, shared_str>>;
+
+    xr_vector<shared_str> m_all;
+    rules m_by_part;  // part of a name = a file that takes the place of those for all: rigs with another bind pose
+    rules m_by_model; // name of a model without its folder = a file or a pattern of files
+};
+
+// Those of the game as it is configured.
+[[nodiscard]]
+xr_vector<shared_str> hands_motions(pcstr visual);
+
 // The hands of the first-person view: one model with both arms, posed once a frame.
 //
 // Each hand has motions and a space of its own. The right hand's are those of the model: the trunk, the right arm, the bone

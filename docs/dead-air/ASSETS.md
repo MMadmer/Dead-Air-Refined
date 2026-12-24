@@ -160,8 +160,9 @@ its instances: copies that share its buffers, its bones and its motions and have
 - **Who announces**: an entity the level is to make an object of (`Spawner`), an item the player gets - the model his
   hands would hold, an outfit's models and its hands -, the casings of the weapons, the models of the item pictures, the
   objects of `-prefetch`.
-- **The hands of the player are a model of their own** (`ModelUse::Hands`): the same file with the motions the game adds
-  to it, under a key of its own.
+- **The game may add files of motions to those a model names**, with the request for it. It is then a model of its own,
+  under a key of its own. The hands of the player are asked for so, and which files they get only the game knows
+  (`hands_motions`, `src/xrGame/da_hud_hands.h`). A model does without an added file that is not there; the log says so.
 - **References** are the instances in the game, the work on its way and the models the game's settings keep
   (`prefetch_visuals_<game type>` with `-prefetch`). An instance that is let go of is kept for the next who asks, four of a model
   at most.

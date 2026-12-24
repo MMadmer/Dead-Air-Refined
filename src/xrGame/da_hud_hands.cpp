@@ -6,6 +6,9 @@
 
 #include "xrCore/Animation/Motion.hpp"
 
+#include <optional>
+#include <string_view>
+
 int g_hud_cycle_match = 1;
 
 namespace
@@ -154,6 +157,76 @@ BlendRef play_hud_cycle(pcstr name, IKinematicsAnimated& model, u16 part, const 
     if (cycle && start > 0.f)
         cycle->timeCurrent = cycle->timeTotal > EPS_S ? _min(start, cycle->timeTotal - EPS_S) : start;
     return cycle;
+}
+
+hands_motion_files::hands_motion_files(const CInifile& settings, const CInifile* pda)
+{
+    const auto read = [](const CInifile& ini, pcstr section, const auto& take)
+    {
+        if (!ini.section_exist(section))
+            return;
+        for (const auto& [key, value] : ini.r_section(section).Data)
+            if (key.size() && value.size())
+                take(key, value);
+    };
+    if (pda)
+    {
+        read(*pda, "player_hud_extra_omf", [&](const shared_str&, const shared_str& file) { m_all.push_back(file); });
+        read(*pda, "player_hud_extra_omf_variants",
+            [&](const shared_str& part, const shared_str& file) { m_by_part.emplace_back(part, file); });
+    }
+    read(settings, "da_hud_animations",
+        [&](const shared_str& model, const shared_str& files) { m_by_model.emplace_back(model, files); });
+    Msg("* [hud-anim] motions added to the hands: %zu file(s) for all, %zu for some rigs, %zu line(s) for single models",
+        m_all.size(), m_by_part.size(), m_by_model.size());
+}
+
+xr_vector<shared_str> hands_motion_files::of(pcstr visual) const
+{
+    string_path name;
+    xr_strcpy(name, visual);
+    xr_strlwr(name);
+    if (pstr extension = strext(name))
+        *extension = 0;
+
+    xr_vector<shared_str> files;
+    for (const auto& [part, file] : m_by_part)
+        if (strstr(name, part.c_str()))
+            files.push_back(file);
+    if (files.empty())
+        files = m_all;
+
+    const pcstr model = name + (std::string_view(name).find_last_of("\\/") + 1);
+    for (const auto& [named, file] : m_by_model)
+    {
+        if (xr_stricmp(model, named.c_str()))
+            continue;
+        if (!strchr(file.c_str(), '*'))
+        {
+            files.push_back(file);
+            continue;
+        }
+        FS_FileSet found;
+        FS.file_list(found, "$game_meshes$", FS_ListFiles, file.c_str());
+        if (found.empty())
+            Msg("! [hud-anim] no file of motions is like %s, asked for the hands %s", file.c_str(), model);
+        for (const auto& one : found)
+            files.emplace_back(one.name.c_str());
+    }
+    return files;
+}
+
+xr_vector<shared_str> hands_motions(pcstr visual)
+{
+    static const hands_motion_files files = []
+    {
+        string_path path;
+        std::optional<CInifile> pda;
+        if (FS.exist(path, "$game_config$", "dead_air_x64_pda3d.ltx"))
+            pda.emplace(path);
+        return hands_motion_files(*pSettings, pda ? &*pda : nullptr);
+    }();
+    return files.of(visual);
 }
 
 void hud_hands::take(pcstr name, IKinematicsAnimated* hands, IKinematicsAnimated* left_motions)

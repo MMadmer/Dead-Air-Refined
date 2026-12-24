@@ -12,9 +12,6 @@
 #include "xrCore/Animation/Motion.hpp"
 
 player_hud* g_player_hud = nullptr;
-extern xr_vector<shared_str> g_player_hud_extra_omf;
-extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
-extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
 
 // Scene knobs (console, console_commands.cpp): the scene item seat corrections laid over the
 // section values, the seat slide speeds (in slow so the hand does not peck at the start, out
@@ -25,42 +22,6 @@ float g_hud_scene_item_scale_adj = 1.f;
 float g_hud_scene_seat_in = 2.5f;
 float g_hud_scene_seat_out = 9.f;
 int g_hud_scene_dbg = 0;
-
-// Data-driven lists of extra hand-animation omfs. Loaded once; the render side appends them to
-// every model of the hands (ModelUse::Hands). The 3D PDA set comes from its own
-// config, the animation module's per-model sets from [da_hud_animations] in system.ltx.
-static void fill_player_hud_extra_omf()
-{
-    static bool done = false;
-    if (done)
-        return;
-    done = true;
-    string_path path;
-    FS.update_path(path, "$game_config$", "dead_air_x64_pda3d.ltx");
-    if (FS.exist(path))
-    {
-        CInifile ini(path, TRUE);
-        if (ini.section_exist("player_hud_extra_omf"))
-            for (const auto& [key, value] : ini.r_section("player_hud_extra_omf").Data)
-                if (value.size())
-                    g_player_hud_extra_omf.emplace_back(value);
-        // Variants: "substring = path". A hands model whose path contains the substring gets
-        // the matching file(s) INSTEAD of the base list - the exo rig family carries its own
-        // bind pose and needs its own retargeted animations.
-        if (ini.section_exist("player_hud_extra_omf_variants"))
-            for (const auto& [key, value] : ini.r_section("player_hud_extra_omf_variants").Data)
-                if (key.size() && value.size())
-                    g_player_hud_extra_omf_variants.emplace_back(key, value);
-    }
-    if (pSettings->section_exist("da_hud_animations"))
-        for (const auto& [key, value] : pSettings->r_section("da_hud_animations").Data)
-            if (key.size() && value.size())
-                g_player_hud_extra_omf_by_model.emplace_back(key, value);
-    if (!g_player_hud_extra_omf.empty() || !g_player_hud_extra_omf_by_model.empty())
-        Msg("* [hud-anim] %u extra hud omf(s) registered (+%u variant(s), %u per-model set(s))",
-            u32(g_player_hud_extra_omf.size()), u32(g_player_hud_extra_omf_variants.size()),
-            u32(g_player_hud_extra_omf_by_model.size()));
-}
 
 float CalcMotionSpeed(const shared_str& anim_name, const float anim_speed)
 {
@@ -678,11 +639,10 @@ void player_hud::load(const shared_str& player_hud_sect)
     if (pSettings->section_exist(m_sect_name))
     {
         const shared_str& model_name = pSettings->r_string(m_sect_name, "visual");
-        fill_player_hud_extra_omf();
-        // Both are hands: the extra motion sets must reach the left hand's motions as well, or a scene's cycle exists on
-        // one hand only.
+        // The left hand's motions are the same model: a cycle of a scene is there for both hands or for none.
+        const xr_vector<shared_str> motions = hands_motions(model_name.c_str());
         const auto create = [&]
-        { return smart_cast<IKinematicsAnimated*>(GEnv.Render->model_Create(model_name.c_str(), ModelUse::Hands)); };
+        { return smart_cast<IKinematicsAnimated*>(GEnv.Render->model_Create(model_name.c_str(), motions)); };
         IKinematicsAnimated* const model = create();
         m_hands.take(model_name.c_str(), model, create());
         R_ASSERT3(m_hands, "The hands have no motions", model_name.c_str());
@@ -1093,8 +1053,8 @@ void player_hud::announce_hands(const shared_str& sect)
 {
     if (!pSettings->section_exist(sect))
         return;
-    fill_player_hud_extra_omf();
-    GEnv.Render->model_Announce(pSettings->r_string(sect, "visual"), {}, ModelUse::Hands);
+    const pcstr visual = pSettings->r_string(sect, "visual");
+    GEnv.Render->model_Announce(visual, {}, hands_motions(visual));
 }
 
 // A scene's hands sit where its section says, by the form of the screen's shape or, tuned on one kind of screen, by the

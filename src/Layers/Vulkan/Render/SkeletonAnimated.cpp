@@ -19,10 +19,6 @@
 #include <algorithm>
 #include <utility>
 
-extern xr_vector<shared_str> g_player_hud_extra_omf;
-extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
-extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
-
 namespace xray::render
 {
 // Motion control
@@ -752,7 +748,7 @@ void CKinematicsAnimated::check_described_motions(pcstr model_name) const
     }
 }
 
-void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
+void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags, std::span<const shared_str> motions)
 {
     inherited::Load(N, data, dwFlags);
 
@@ -767,23 +763,29 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
     }
     Update_LastTime = 0;
 
-    bool found_all = true;
-    const auto loadOMF = [&](LPCSTR _path)
+    // False when there is no such file.
+    const auto add_file = [&](pcstr file)
     {
-        string_path fn;
-        if (!FS.exist(fn, "$level$", _path) && !FS.exist(fn, "$game_meshes$", _path))
-        {
-            found_all = false;
-            ModelRest::fail("Can't find motion file '%s'\nmodel '%s'", _path, N);
-        }
-        else if (shared_motions set = motion_sets::of_file(_path, fn, *bones))
+        string_path path;
+        if (!FS.exist(path, "$level$", file) && !FS.exist(path, "$game_meshes$", file))
+            return false;
+        if (shared_motions set = motion_sets::of_file(file, path, *bones))
             m_rig->add(std::move(set), *bones);
         else
-            Msg("! error in model [%s]. Unable to load motion file '%s'.", N, _path);
+            Msg("! error in model [%s]. Unable to load motion file '%s'.", N, file);
+        return true;
+    };
+    bool found_all = true;
+    const auto add_named = [&](pcstr file)
+    {
+        if (add_file(file))
+            return;
+        found_all = false;
+        ModelRest::fail("Can't find motion file '%s'\nmodel '%s'", file, N);
     };
 
     // Load animation
-    if (!motion_sets::each_named(*data, loadOMF))
+    if (!motion_sets::each_named(*data, add_named))
     {
         string_path nm;
         strconcat(sizeof(nm), nm, N, ".ogf");
@@ -791,59 +793,11 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
             m_rig->add(std::move(set), *bones);
     }
 
-    // The player HANDS model takes EXTRA motion files on top of its authored refs (the 3D PDA
-    // hand set lives in its own .omf, and the hands models list their omfs explicitly); a missing
-    // file only logs - loadOMF's own failure is reserved for refs authored into the model.
-    if (dwFlags & VLOAD_HANDS)
+    // A model does without one the game adds.
+    for (const shared_str& file : motions)
     {
-        // Rig-family variants first: a hands model whose path matches a variant substring
-        // (the exo family has its own bind pose) loads the matching retargeted file(s)
-        // INSTEAD of the base list.
-        xr_vector<shared_str> matched;
-        for (const auto& [match, path] : g_player_hud_extra_omf_variants)
-            if (strstr(N, match.c_str()))
-                matched.push_back(path);
-        const auto& list = matched.empty() ? g_player_hud_extra_omf : matched;
-        for (const auto& extra : list)
-        {
-            string_path fn;
-            if (FS.exist(fn, "$game_meshes$", extra.c_str()) || FS.exist(fn, "$level$", extra.c_str()))
-                loadOMF(extra.c_str());
-            else
-                Msg("! [pda3d] extra hud omf not found: %s", extra.c_str());
-        }
-
-        // Per-model sets (the animation module): matched on the model file stem, a glob takes
-        // every file of the directory. Added on top of the lists above.
-        if (!g_player_hud_extra_omf_by_model.empty())
-        {
-            pcstr stem = N;
-            for (pcstr p = N; *p; ++p)
-                if (*p == '\\' || *p == '/')
-                    stem = p + 1;
-            for (const auto& [model, path] : g_player_hud_extra_omf_by_model)
-            {
-                if (0 != xr_stricmp(stem, model.c_str()))
-                    continue;
-                if (strstr(path.c_str(), "*"))
-                {
-                    FS_FileSet fset;
-                    FS.file_list(fset, "$game_meshes$", FS_ListFiles, path.c_str());
-                    for (const auto& f : fset)
-                        loadOMF(f.name.c_str());
-                    if (fset.empty())
-                        Msg("! [hud-anim] no omf matches %s for hands model %s", path.c_str(), stem);
-                }
-                else
-                {
-                    string_path fn;
-                    if (FS.exist(fn, "$game_meshes$", path.c_str()) || FS.exist(fn, "$level$", path.c_str()))
-                        loadOMF(path.c_str());
-                    else
-                        Msg("! [hud-anim] extra omf not found: %s (hands model %s)", path.c_str(), stem);
-                }
-            }
-        }
+        if (!add_file(file.c_str()))
+            Msg("! model [%s]: there is no file of motions '%s', which the game adds to it", N, file.c_str());
     }
 
     if (!found_all)

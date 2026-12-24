@@ -22,6 +22,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <span>
 #include <sstream>
 #include <utility>
 #include <vector>
@@ -72,7 +73,7 @@ void step_frame(u32 ms = frame_ms)
 
 // The model's file without what needs a device: the meshes, the texture, the level of detail. Named as another model, it
 // takes the parts of its motions from that one's settings.
-std::unique_ptr<Skeleton> load_original(const char* name, const char* named)
+std::unique_ptr<Skeleton> load_original(const char* name, const char* named, std::span<const shared_str> motions = {})
 {
     string_path file;
     if (!FS.exist(file, "$game_meshes$", name, ".ogf"))
@@ -101,7 +102,7 @@ std::unique_ptr<Skeleton> load_original(const char* name, const char* named)
     if (header.type != MT_SKELETON_ANIM)
         return nullptr;
     auto model = std::make_unique<Skeleton>();
-    model->Load(named, &reader, 0);
+    model->Load(named, &reader, 0, motions);
     return model;
 }
 
@@ -1400,6 +1401,54 @@ Fmatrix stands(float heading, float pitch, const Fvector& at, bool mirrored = fa
     return place;
 }
 } // namespace
+
+// Which files of motions the game adds to a model of hands: those for all or, in their place, those for its rig, and then
+// those for the model itself.
+TEST(animation, the_game_adds_motions_to_its_hands)
+{
+    const auto read = [](std::string text) {
+        IReader reader(text.data(), text.size());
+        return std::make_unique<CInifile>(&reader, "");
+    };
+    const auto pda = read("[player_hud_extra_omf]\r\npda = hands\\pda.omf\r\n"
+                          "[player_hud_extra_omf_variants]\r\nhand_exo = hands\\pda_exo.omf\r\n");
+    const auto settings = read("[da_hud_animations]\r\nhand_novice = hands\\scenes.omf\r\n"
+                               "hand_exo_light = hands\\scenes_exo.omf\r\n");
+    const hands_motion_files files(*settings, pda.get());
+    const auto are = [](const xr_vector<shared_str>& is, std::initializer_list<const char*> must) {
+        return std::ranges::equal(is, must, [](const shared_str& a, const char* b) { return !xr_strcmp(a.c_str(), b); });
+    };
+    CHECK(are(files.of("weapons\\hand_novice"), {"hands\\pda.omf", "hands\\scenes.omf"}));
+    CHECK(are(files.of("Weapons\\Hand_Novice.ogf"), {"hands\\pda.omf", "hands\\scenes.omf"}));
+    CHECK(are(files.of("weapons\\hand_novice_2"), {"hands\\pda.omf"}));
+    CHECK(are(files.of("hand_exo_light"), {"hands\\pda_exo.omf", "hands\\scenes_exo.omf"}));
+    CHECK(are(files.of("weapons\\hand_exo"), {"hands\\pda_exo.omf"}));
+    CHECK(are(hands_motion_files(*settings, nullptr).of("weapons\\hand_novice"), {"hands\\scenes.omf"}));
+    CHECK(hands_motion_files(*settings, nullptr).of("weapons\\hand_exo").empty());
+}
+
+// The motions given with a request for a model come after its own and are found before them. One without its file is left
+// out.
+TEST(animation, added_motions_come_after_the_models_own)
+{
+    if (!mount())
+        return;
+    Model hands(player_hands);
+    CHECK(hands);
+    if (!hands)
+        return;
+    const u16 own = hands->LL_MotionsSlotCount();
+    const shared_str again = hands->LL_MotionsSlot(0).id();
+    const shared_str added[] = {again, "no\\such\\motions.omf"};
+    const auto with = load_original(player_hands, player_hands, added);
+    CHECK(with && with->LL_MotionsSlotCount() == own + 1);
+    if (!with)
+        return;
+    CHECK(with->LL_MotionsSlot(own).id() == again);
+    for (const auto& [name, index] : *hands->LL_MotionsSlot(0).cycle())
+        CHECK(with->ID_Cycle_Safe(name).slot == own, "%s", name.c_str());
+    with->Release();
+}
 
 // Two hands of one model play motions of their own in spaces of their own, whether or not the motions have a part for each.
 TEST(animation, each_arm_follows_its_own_hand)

@@ -167,7 +167,9 @@ public:
     const CPartition& partitions() const override { return m_rig->parts; }
     // General "Visual" stuff
     void Copy(dxRender_Visual* pFrom) override;
-    void Load(const char* N, IReader* data, u32 dwFlags) override;
+    void Load(const char* N, IReader* data, u32 dwFlags) override { Load(N, data, dwFlags, {}); }
+    // With files of motions beside those the model names.
+    void Load(const char* N, IReader* data, u32 dwFlags, std::span<const shared_str> motions);
     void Release() override;
     void Spawn() override;
     void Depart() override;
