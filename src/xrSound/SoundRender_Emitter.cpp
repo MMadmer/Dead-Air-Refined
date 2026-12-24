@@ -102,7 +102,8 @@ void CSoundRender_Emitter::switch_to_2D()
 
 void CSoundRender_Emitter::settle(bool two_channels, u32 flags, const Fvector* at)
 {
-    const bool of_a_place = !(flags & sm_2D) && m_rule->spread >= 0.f && at && at->square_magnitude() > EPS_S;
+    const bool of_a_place =
+        !(flags & sm_2D) && m_known && m_rule->spread >= 0.f && at && at->square_magnitude() > EPS_S;
     m_placed = !two_channels || flags & sm_Point || of_a_place;
     if (flags & sm_2D || !m_placed)
         switch_to_2D();
@@ -122,6 +123,7 @@ void CSoundRender_Emitter::start(const ref_sound& owner, const CSoundRender_Sour
     m_whose = owner_data->g_object;
 
     m_rule = &SoundRender->rules().rules()[named.rule(owner_data->rule, u32(owner_data->g_type))];
+    m_known = named.known();
     m_bus = SoundRender->mix().route({ owner_data->bus, named.bus(), m_rule->bus }, owner_data->s_type == st_Music);
 
     const SoundHeader& header = source()->header();
@@ -145,6 +147,19 @@ void CSoundRender_Emitter::start(const ref_sound& owner, const CSoundRender_Sour
     m_state = stStarting;
 }
 
+void CSoundRender_Emitter::follow_on(const CSoundRender_Emitter& last)
+{
+    if (last.b2D)
+        switch_to_2D();
+    // How loud the recording is differs from playing to playing.
+    const float recorded = p_source.base_volume;
+    p_source = last.p_source;
+    p_source.base_volume = recorded;
+    priority_scale = last.priority_scale;
+    m_size = last.m_size;
+    m_paused = last.m_paused;
+}
+
 void CSoundRender_Emitter::set_part(const SoundPart& part)
 {
     m_from = std::clamp(double(part.from), 0., m_length);
@@ -159,10 +174,18 @@ void CSoundRender_Emitter::attach(CSoundRender_Source* tail)
     m_restart = has_voice();
 }
 
-void CSoundRender_Emitter::rewind()
+bool CSoundRender_Emitter::make_room()
 {
-    m_stopping = false;
-    m_seek = 0.;
+    if (m_chain.count < SoundChain::MAX_PARTS)
+        return true;
+    double& at = m_seek < 0. ? m_place : m_seek;
+    const double played = m_chain.parts[0]->seconds();
+    if (m_looped || at < played)
+        return false;
+    m_chain.drop_front();
+    m_length -= played;
+    at -= played;
+    return true;
 }
 
 void CSoundRender_Emitter::pause(bool paused, int id)
@@ -173,28 +196,56 @@ void CSoundRender_Emitter::pause(bool paused, int id)
         m_paused = 0;
 }
 
-// The sound no longer plays: its owner holds no emitter, and a sound a replacement of the streamer mode played in
-// the place of is itself again.
-void CSoundRender_Emitter::release_owner()
+// The owner holds no emitter any more, and a sound a replacement of the streamer mode played in the place of is itself
+// again.
+void CSoundRender_Emitter::give_up_owner()
 {
     VERIFY(this == owner_data->feedback);
-    m_state = stStopped;
     owner_data->feedback = nullptr;
     if (owner_data->own_handle)
         owner_data->handle = std::exchange(owner_data->own_handle, nullptr);
     owner_data = nullptr;
 }
 
+// For the game it is over, and the world hears no more of it; for the listener it goes on, as a sound of nobody's.
+void CSoundRender_Emitter::leave_owner()
+{
+    ref_sound alone;
+    alone._set(xr_new<CSound>(owner_data->handle));
+    alone->s_type = owner_data->s_type;
+    alone->g_type = owner_data->g_type;
+    alone->feedback = this;
+    give_up_owner();
+    owner_data = alone;
+}
+
+void CSoundRender_Emitter::end()
+{
+    if (!owner_data)
+        return;
+    m_state = stStopped;
+    give_up_owner();
+}
+
 void CSoundRender_Emitter::stop(bool isDeffered)
 {
+    if (!owner_data)
+        return;
     // Where the bus has a sound go out slowly its voice does so by itself, and the sound is over at once.
-    if (isDeffered && SoundRender->mix().buses()[m_bus].fade_out <= 0.f)
+    const bool fades = isDeffered && SoundRender->mix().buses()[m_bus].fade_out <= 0.f;
+    if (!fades && !on_its_way())
     {
-        if (!std::exchange(m_stopping, true))
-            m_to_fade = lag(SoundRender->air());
+        end();
+        return;
     }
-    else if (owner_data)
-        release_owner();
+    if (!m_stopping)
+    {
+        const SoundAir& air = SoundRender->air();
+        m_to_fade = on_its_way() ? travel(air) : lag(air);
+        m_stopping = true;
+    }
+    if (!fades)
+        leave_owner();
 }
 
 bool CSoundRender_Emitter::heard_by_the_world() const { return owner_data->g_type && SoundRender->owned(*owner_data); }
@@ -202,13 +253,13 @@ bool CSoundRender_Emitter::heard_by_the_world() const { return owner_data->g_typ
 void CSoundRender_Emitter::propagate()
 {
     m_to_event = ::Random.randF(EVENT_PULSE - EVENT_PULSE_SPREAD, EVENT_PULSE + EVENT_PULSE_SPREAD);
-    if (!heard_by_the_world() || !scene->get_events_handler())
+    if (!heard_by_the_world() || !scene->handler())
         return;
 
     VERIFY(_valid(p_source.volume));
     const float range = p_source.max_ai_distance * std::min(p_source.heard_volume(), 1.f);
     if (range >= .1f)
-        scene->get_events().emplace_back(owner_data, range);
+        SoundRender->tell_world(*scene->handler(), owner_data, range);
 }
 
 float CSoundRender_Emitter::slider() const { return SoundRender->volume(m_bus); }
@@ -253,7 +304,9 @@ float CSoundRender_Emitter::travel(const SoundAir& air) const
 
 float CSoundRender_Emitter::lag(const SoundAir& air) const
 {
-    return ended() || m_cut || m_paused ? 0.f : std::min(travel(air), LAG_MOST);
+    if (ended() || m_cut || m_paused)
+        return 0.f;
+    return m_stopping ? std::max(m_to_fade, 0.f) : std::min(travel(air), LAG_MOST);
 }
 
 bool CSoundRender_Emitter::arrives() const { return m_place > m_from - AHEAD * speed(); }
@@ -280,8 +333,8 @@ void CSoundRender_Emitter::update(float real_dt, float stood, const SoundAir& ai
     if (m_paused || (m_stopping && m_state != stPlaying))
     {
         m_audible = has_voice();
-        if (m_stopping)
-            stop(false);
+        if (m_stopping && !on_its_way())
+            end();
         return;
     }
 
@@ -310,7 +363,7 @@ void CSoundRender_Emitter::update(float real_dt, float stood, const SoundAir& ai
         m_to_fade -= real_dt;
         if (!advance(dt))
         {
-            release_owner();
+            end();
             return;
         }
         break;
@@ -320,9 +373,9 @@ void CSoundRender_Emitter::update(float real_dt, float stood, const SoundAir& ai
 
 void CSoundRender_Emitter::find_level()
 {
-    m_levelled = m_chain.parts[0]->findings();
+    m_levelled = m_chain.first->findings();
     if (m_levelled)
-        m_level = m_chain.parts[0]->level(*m_rule);
+        m_level = m_chain.first->level(*m_rule);
 }
 
 // The same recording played again is not the same sound again, where its bus says so. What goes on and on has nothing to
@@ -391,31 +444,39 @@ bool CSoundRender_Emitter::advance(float dt)
 float CSoundRender_Emitter::lateness() const
 {
     if (!m_moving || m_cut || !muffled() || !arrives() || beyond() || slider() < EPS_S ||
-        carried() * own_volume() < psSoundCull)
+        straight_volume() < psSoundCull)
         return 0.f;
     if (!m_path.looked())
         return flt_max;
     return m_since_look / std::clamp(LOOK_PERIOD * m_distance / NEAR_BY, LOOK_PERIOD, LOOK_PERIOD_FAR);
 }
 
-void CSoundRender_Emitter::look(u32 tries)
+SoundPath::Ends CSoundRender_Emitter::ends() const
+{
+    return { SoundRender->listener_position(), p_source.position, size() };
+}
+
+void CSoundRender_Emitter::look(const SoundPath::Ends& from, u32 tries)
 {
     m_since_look = 0.f;
-    m_path.look(scene->geometry(), SoundRender->routes(*scene),
-        { SoundRender->listener_position(), p_source.position, size() }, tries);
+    if (tries)
+        m_path.look(scene->geometry(), SoundRender->routes(*scene), from, tries);
+    else
+        m_path.glance(scene->geometry(), from);
 }
 
 void CSoundRender_Emitter::hear()
 {
-    if (!m_moving)
+    // (It may have been stopped while the ways were looked for.)
+    if (!m_moving || !isPlaying())
         return;
     m_audible = listen(m_dt);
-    if (m_stopping && (!m_audible || fis_zero(fade_volume)))
+    if (m_stopping && arrives() && (!m_audible || fis_zero(fade_volume)))
     {
-        stop(false);
+        end();
         return;
     }
-    if (m_to_event <= 0.f)
+    if (m_to_event <= 0.f && !m_stopping)
         propagate();
 }
 
@@ -507,7 +568,7 @@ void CSoundRender_Emitter::tell_voice(SoundRooms& rooms, const SoundAir& air)
     const SoundBands swallowed = air.loss() * m_distance;
     voice.position = Fvector(SoundRender->listener_position()).mad(from, m_distance);
     voice.size = std::max(size(), SIZE_LEAST);
-    if (source()->channels_num() == 2)
+    if (m_chain.parts[0]->channels_num() == 2)
         place_channels();
     voice.direct = SoundTone(lost + swallowed);
     voice.direct.gain *= left;

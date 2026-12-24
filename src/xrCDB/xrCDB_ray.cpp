@@ -114,43 +114,16 @@ protected:
         return true;
     }
 
-public:
-    ICF u32 meets(const Node& node) const
-    {
-        __m128 enter;
-        return slabs.meets(node, range, enter);
-    }
-};
-
-template <bool bCull, bool bFirst, bool bNearest>
-class ray_collider : public ray_triangles<bCull>
-{
-    using base = ray_triangles<bCull>;
-    using base::slabs, base::tris, base::verts, base::range, base::hits;
-
-    COLLIDER& dest;
-
-    // The nearest hit so far, written out once the walk is over.
-    u32 best = Node::none;
-    float best_u = 0.f, best_v = 0.f;
-    bool any_hit = false;
-
-    ICF void store(u32 number, float r, float u, float v)
+    [[nodiscard]] ICF RAY_HIT met(u32 number, float r) const
     {
         const TRI& T = tris[number];
-        RESULT& R = dest.r_add();
-        R.id = int(number);
-        R.range = r;
-        R.u = u;
-        R.v = v;
-        R.verts[0] = verts[T.verts[0]];
-        R.verts[1] = verts[T.verts[1]];
-        R.verts[2] = verts[T.verts[2]];
-        R.dummy = T.dummy;
+        return {{verts[T.verts[0]], verts[T.verts[1]], verts[T.verts[2]]}, number, T.material, r};
     }
 
     // The closest branch first: the boxes behind a hit are never opened.
-    void walk_nearest(const Node* nodes)
+    // `triangle` is told the number of every one the ray may meet, and shortens the range with what it takes.
+    template <typename Triangle>
+    ICF void walk_nearest(const Node* nodes, Triangle&& triangle)
     {
         struct Branch
         {
@@ -192,6 +165,41 @@ class ray_collider : public ray_triangles<bCull>
     }
 
 public:
+    ICF u32 meets(const Node& node) const
+    {
+        __m128 enter;
+        return slabs.meets(node, range, enter);
+    }
+};
+
+template <bool bCull, bool bFirst, bool bNearest>
+class ray_collider : public ray_triangles<bCull>
+{
+    using base = ray_triangles<bCull>;
+    using base::tris, base::verts, base::range, base::hits;
+
+    COLLIDER& dest;
+
+    // The nearest hit so far, written out once the walk is over.
+    u32 best = Node::none;
+    float best_u = 0.f, best_v = 0.f;
+    bool any_hit = false;
+
+    ICF void store(u32 number, float r, float u, float v)
+    {
+        const TRI& T = tris[number];
+        RESULT& R = dest.r_add();
+        R.id = int(number);
+        R.range = r;
+        R.u = u;
+        R.v = v;
+        R.verts[0] = verts[T.verts[0]];
+        R.verts[1] = verts[T.verts[1]];
+        R.verts[2] = verts[T.verts[2]];
+        R.dummy = T.dummy;
+    }
+
+public:
     ray_collider(COLLIDER& dest, const Fvector* verts, const TRI* tris, const Fvector& start, const Fvector& dir, float range)
         : base(verts, tris, start, dir, range), dest(dest)
     {
@@ -222,7 +230,7 @@ public:
     void run(const Node* nodes)
     {
         if constexpr (bNearest && !bFirst)
-            walk_nearest(nodes);
+            this->walk_nearest(nodes, [this](u32 number) { triangle(number); });
         else
             walk(nodes, *this);
         if constexpr (bNearest)
@@ -238,7 +246,7 @@ template <bool bCull>
 class ray_teller : public ray_triangles<bCull>
 {
     using base = ray_triangles<bCull>;
-    using base::tris, base::verts, base::range, base::hits;
+    using base::tris, base::range, base::hits, base::met;
 
     ray_visitor* const visitor;
     void* const context;
@@ -255,10 +263,45 @@ public:
 
     ICF void triangle(u32 number)
     {
-        const TRI& T = tris[number];
         float u, v, r;
-        if (hits(T.verts, u, v, r) && r > 0 && r <= range)
-            ended = !visitor(context, {{verts[T.verts[0]], verts[T.verts[1]], verts[T.verts[2]]}, number, T.material, r});
+        if (hits(tris[number].verts, u, v, r) && r > 0 && r <= range)
+            ended = !visitor(context, met(number, r));
+    }
+};
+
+// Finds the nearest of the triangles a filter takes.
+template <bool bCull>
+class ray_finder : public ray_triangles<bCull>
+{
+    using base = ray_triangles<bCull>;
+    using base::tris, base::range, base::hits, base::met;
+
+    ray_filter* const takes;
+    const void* const context;
+
+public:
+    ray_finder(const Fvector* verts, const TRI* tris, const Fvector& start, const Fvector& dir, float range,
+        ray_filter* takes, const void* context)
+        : base(verts, tris, start, dir, range), takes(takes), context(context)
+    {
+    }
+
+    bool run(const Node* nodes, RAY_HIT& hit)
+    {
+        u32 best = Node::none;
+        this->walk_nearest(nodes, [this, &best](u32 number) {
+            const TRI& T = tris[number];
+            float u, v, r;
+            if (!hits(T.verts, u, v, r) || r <= 0 || r > range || (best != Node::none && r == range && number > best) ||
+                (takes && !takes(context, T.material)))
+                return;
+            best = number;
+            range = r;
+        });
+        if (best == Node::none)
+            return false;
+        hit = met(best, range);
+        return true;
     }
 };
 
@@ -300,6 +343,16 @@ void terrain_ray(u32 mode, COLLIDER& dest, vox_collider* terrain, const Fvector&
                 c.put(c.dest.r_add(), hits[i]);
         },
         &context);
+}
+
+RAY_HIT met_of(const vox_hit& h)
+{
+    TRI face;
+    face.dummy = h.dummy;
+    RAY_HIT hit{{}, h.id, face.material, h.range};
+    for (int corner = 0; corner < 3; ++corner)
+        hit.verts[corner].set(h.v[corner][0], h.v[corner][1], h.v[corner][2]);
+    return hit;
 }
 } // namespace
 
@@ -353,16 +406,54 @@ void ray_visit(u32 ray_mode, const MODEL& model, const Fvector& start, const Fve
         [](void* ctx, const vox_hit* hits, uint32_t count) {
             Terrain& t = *static_cast<Terrain*>(ctx);
             for (u32 i = 0; i < count && !t.ended; ++i)
-            {
-                const vox_hit& h = hits[i];
-                TRI face;
-                face.dummy = h.dummy;
-                RAY_HIT hit{{}, h.id, face.material, h.range};
-                for (int corner = 0; corner < 3; ++corner)
-                    hit.verts[corner].set(h.v[corner][0], h.v[corner][1], h.v[corner][2]);
-                t.ended = !t.visitor(t.context, hit);
-            }
+                t.ended = !t.visitor(t.context, met_of(hits[i]));
         },
         &terrain);
+}
+
+bool ray_nearest(u32 ray_mode, const MODEL& model, const Fvector& start, const Fvector& dir, float range,
+    ray_filter* takes, const void* context, RAY_HIT& hit)
+{
+    bool found = false;
+    if (const Node* nodes = model.tree.root())
+    {
+        const auto run = [&]<bool Cull>() {
+            return ray_finder<Cull>(model.verts, model.tris, start, dir, range, takes, context).run(nodes, hit);
+        };
+        found = ray_mode & OPT_CULL ? run.operator()<true>() : run.operator()<false>();
+    }
+    vox_hit ground;
+    if (!model.terrain ||
+        !vox_ray(model.terrain, &start.x, &dir.x, found ? hit.range : range, (ray_mode & OPT_CULL) | OPT_ONLYNEAREST,
+            &ground))
+        return found;
+    const RAY_HIT first = met_of(ground);
+    if (!takes || takes(context, first.material))
+    {
+        hit = first;
+        return true;
+    }
+    // Behind what the ray goes through there may be what it does not.
+    struct Terrain
+    {
+        ray_filter* takes;
+        const void* context;
+        RAY_HIT& hit;
+        bool found;
+    } terrain{takes, context, hit, found};
+    vox_ray_all(
+        model.terrain, &start.x, &dir.x, found ? hit.range : range, ray_mode & OPT_CULL,
+        [](void* ctx, const vox_hit* hits, uint32_t count) {
+            Terrain& t = *static_cast<Terrain*>(ctx);
+            for (u32 i = 0; i < count; ++i)
+                if (const RAY_HIT met = met_of(hits[i]);
+                    (!t.found || met.range < t.hit.range) && t.takes(t.context, met.material))
+                {
+                    t.hit = met;
+                    t.found = true;
+                }
+        },
+        &terrain);
+    return terrain.found;
 }
 } // namespace CDB

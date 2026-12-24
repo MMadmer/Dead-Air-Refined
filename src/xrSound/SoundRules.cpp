@@ -91,6 +91,7 @@ void SoundRules::read_rule(const CInifile& ini, pcstr section, const SoundMixTab
     SoundTable::read_bounded(ini, section, "priority", rule.priority, 0.f, 100.f);
     SoundTable::read_bounded(ini, section, "occlusion", rule.occlusion, 0.f, 1.f);
     SoundTable::read_bounded(ini, section, "spread", rule.spread, 0.f, 100.f);
+    rule.shared = ini.read_if_exists<bool>(section, "shared", false);
     rule.layers = SoundTable::read_word(ini, section, "layers");
 
     const auto listed = [&](pcstr key, u8& index, auto&& find) {
@@ -177,6 +178,16 @@ SoundRules::Cut SoundRules::cut(pcstr sound) const
 {
     const auto* line = closest(m_cuts, sound);
     return line ? line->second : Cut();
+}
+
+bool SoundRules::replaces(std::string_view beginning) const
+{
+    return std::ranges::any_of(m_instead, [beginning](const auto& line) {
+        const std::string_view mask = line.first;
+        const size_t star = mask.find('*');
+        const std::string_view plain = mask.substr(0, star);
+        return plain.starts_with(beginning) || (star != mask.npos && beginning.starts_with(plain));
+    });
 }
 
 xr_string SoundRules::instead(pcstr sound) const

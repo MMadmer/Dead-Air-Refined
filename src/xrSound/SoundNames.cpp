@@ -7,6 +7,8 @@
 
 #include "xrSound/SoundTypes.h"
 
+#include <charconv>
+
 namespace SoundNames
 {
 xr_string normal(pcstr name)
@@ -49,6 +51,16 @@ bool matches(pcstr mask, pcstr name)
     while (*mask == '*')
         ++mask;
     return !*mask;
+}
+
+std::optional<u32> number_of(std::string_view rest)
+{
+    u32 number;
+    const auto [end, error] = std::from_chars(rest.data(), rest.data() + rest.size(), number);
+    const size_t digits = size_t(end - rest.data());
+    if (error != std::errc() || rest.substr(digits) != ".ogg" || (rest.front() == '0' && digits > 1))
+        return {};
+    return number;
 }
 
 bool type_of(const xr_string& word, u32& type)

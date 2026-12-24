@@ -54,7 +54,25 @@ SoundBands loss_of(const SoundBands& energy)
         energy, { SILENCE, SILENCE, SILENCE });
 }
 
+Fvector lifted(const Fvector& source, const Fvector& line, float distance)
+{
+    return Fvector(source).mad(line, -std::min(LIFTED, distance * .5f));
+}
 } // namespace
+
+void SoundPath::glance(const SoundGeometry& geometry, const Ends& ends)
+{
+    Fvector line;
+    line.sub(ends.source, ends.listener);
+    const float distance = line.magnitude();
+    m_loss = {};
+    if (distance > EPS_L && geometry)
+        m_loss = geometry.cross(ends.listener, lifted(ends.source, line.div(distance), distance)).loss;
+    m_aim = m_loss;
+    m_turn.set(0.f, 0.f, 0.f);
+    m_turn_aim = m_turn;
+    m_followed = true;
+}
 
 void SoundPath::look(const SoundGeometry& geometry, const SoundRoutes* routes, const Ends& ends, u32 tries)
 {
@@ -75,7 +93,7 @@ void SoundPath::look(const SoundGeometry& geometry, const SoundRoutes* routes, c
         return;
     }
     line.div(distance);
-    to.source.mad(line, -std::min(LIFTED, distance * .5f));
+    to.source = lifted(ends.source, line, distance);
 
     // Straight on: to the middle of the source and, of a large one, to points all over it.
     const SoundGeometry::Crossing middle = geometry.cross(to.listener, to.source);

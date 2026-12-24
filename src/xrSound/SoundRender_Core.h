@@ -3,13 +3,15 @@
 #include "SoundRender.h"
 #include "SoundCatalog.h"
 #include "SoundMixer.h"
+#include "SoundPace.h"
+#include "SoundPath.h"
+#include "SoundRoom.h"
 #include "SoundRoutes.h"
 #include "SoundSelection.h"
 #include "SoundSky.h"
 
 #include "xrCommon/xr_hash_map.h"
 #include "xrCommon/xr_smart_pointers.h"
-#include "xrCore/FTimer.h"
 
 #include <condition_variable>
 #include <mutex>
@@ -37,8 +39,11 @@ private:
     u32 m_headphones{};
 
     // Of everything that plays: sounds start from tasks that run side by side, and the main thread may pause them while
-    // the update runs beside it.
+    // the update runs beside it. The update has it for as long as it goes through the sounds, never while it casts rays
+    // and never while the world is told.
     Lock m_update_lock;
+    // Of the scenes and of what stands in them: whoever changes that waits for an update to end. Taken before the other.
+    Lock m_world_lock;
     xr_vector<CSoundRender_Scene*> m_scenes;
     // One whose place is empty is being read by somebody: the next who asks for it waits for him.
     std::mutex m_sources_lock;
@@ -60,10 +65,29 @@ private:
     xr_vector<SoundSelection::Claim> m_claims;
     struct Look
     {
-        float lateness{};
+        float lateness{}, volume{};
         CSoundRender_Emitter* emitter{};
+        SoundPath::Ends ends;
+        u32 tries{};
     };
     xr_vector<Look> m_looks;
+    // What the rays of an update go by, while the game may do with the sounds what it likes.
+    struct Moment
+    {
+        Fvector listener{};
+        SoundAir air;
+        float dt{};
+        bool ask_zone{};
+        CSound_stats counts;
+    };
+    // The sounds of an update that the world hears.
+    struct Told
+    {
+        sound_event* handler{};
+        ref_sound sound;
+        float range{};
+    };
+    xr_vector<Told> m_told;
     u32 m_last_voice{};
 
     SoundMixTable::Gains m_volumes{}; // of the buses, in this update
@@ -75,6 +99,7 @@ private:
     std::atomic<float> m_world_volume{ 1.f };
     SoundAir m_air;
     SoundRooms m_rooms;
+    std::array<SoundRoom, SoundRooms::HEARD> m_rooms_heard; // by the last update
     SoundRoutes m_routes;
     SoundSky m_sky;
     bool m_zone_stale{ true };
@@ -84,17 +109,22 @@ private:
     // Who the music plays for and what, and how many pauses there were when it began: one that is older is not its.
     const void* m_music_owner{};
     SoundMusicList m_music;
+    u32 m_music_asked{}; // how many times
     int m_music_pauses{};
 
-    CStatTimer m_update_timer;
-    CSound_stats m_counts{};
+    SoundCost m_cost;
+    CSound_stats m_counts;
     int m_streamer_mode{}; // the last update saw
 
     [[nodiscard]] bool opened(bool device);
     void update(double real_dt);
     void follow_choice();
-    void look_for_ways();
-    void update_rooms(float dt);
+    void follow_streamer_mode();
+    [[nodiscard]] Moment advance(double real_dt);
+    void cast_rays(Moment& now);
+    [[nodiscard]] u32 look_for_ways();
+    void listen_to_rooms(const CSoundRender_Scene& scene, const Moment& now);
+    void hear(Moment& now);
     void part_with(CSoundRender_Emitter* emitter);
     [[nodiscard]] float take_over(const CSoundRender_Emitter& emitter);
     void select_voices();
@@ -105,6 +135,7 @@ public:
     explicit CSoundRender_Core(CSoundManager& parent);
     ~CSoundRender_Core() override;
 
+    // `catalog` is the file of the catalog; without one nothing is kept of what is read.
     void open(pcstr device, pcstr catalog);
     void open_offline(u32 rate, u32 speakers);
     // Offline: the next frame of the game, `seconds` after the last, and the next of the mix.
@@ -126,12 +157,9 @@ public:
 
     void _restart() override;
 
-    void prepare(pcstr name) override
-    {
-        if (bPresent)
-            i_create_source(name);
-    }
+    pcstr prepare(pcstr name) override;
     [[nodiscard]] bool exists(pcstr name) const override;
+    [[nodiscard]] xr_vector<xr_string> series(pcstr name, u32 count) const override;
     CSound* create(pcstr fName, esound_type sound_type, u32 game_type) override;
     [[nodiscard]] u8 bus(pcstr name) const override;
     [[nodiscard]] u8 rule(pcstr name) const override;
@@ -152,9 +180,9 @@ public:
     void listen(const Fvector& P, const Fvector& D, const Fvector& N) override;
     void update() override;
     void statistic(CSound_stats* dest, CSound_stats_ext* ext) override;
-    void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
 
     [[nodiscard]] Lock& update_lock() { return m_update_lock; }
+    [[nodiscard]] Lock& world_lock() { return m_world_lock; }
     const Fvector& listener_position() override { return m_listener.position; }
     [[nodiscard]] const Fvector& listener_ahead() const { return m_listener.ahead; }
     [[nodiscard]] const Fvector& listener_up() const { return m_listener.up; }
@@ -171,8 +199,12 @@ public:
         return &scene == DefaultSoundScene ? &m_routes : nullptr;
     }
     const SoundRoof& roof() const override { return m_sky.roof(); }
-    void env_apply() { m_zone_stale = true; }
     void level_changed();
+    // A sound of this update that the world hears within `range` metres.
+    void tell_world(sound_event& handler, const ref_sound& sound, float range)
+    {
+        m_told.push_back({ &handler, sound, range });
+    }
 
     // Of a sound that starts: the older ones have the lower numbers.
     [[nodiscard]] u32 number_start() { return m_starts.fetch_add(1, std::memory_order_relaxed); }

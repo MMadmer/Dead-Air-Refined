@@ -48,8 +48,10 @@ void measure(std::span<const float> samples, const SoundHeader& header, SoundSam
 }
 } // namespace
 
-bool SoundCache::takes(const CSoundRender_Source& source, bool looped)
+bool SoundCache::takes(const CSoundRender_Source& source, bool looped, bool shared)
 {
+    if (shared && source.length_sec() <= LONGEST_SHARED)
+        return true;
     if (source.length_sec() > LONGEST)
         return false;
     const SoundFindings* found = source.findings();

@@ -9,8 +9,8 @@
 
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "xrCore/Threading/ScopeLock.hpp"
-#include "xrEngine/IGameFont.hpp"
 
+#include <chrono>
 #include <numeric>
 
 Flags32 psSoundFlags = { ss_EFX };
@@ -33,12 +33,10 @@ namespace
 {
 constexpr double ZONE_PERIOD = .2; // seconds between two looks at the zone the listener is in
 
-// Looks for the ways of sounds in one update: of those that have looked before, and of new ones those that try many
-// ways at once - the others go on as if they had looked before.
+// Looks for the ways of sounds in one update, those that are kept for the sounds that have looked before when many begin
+// at once, and those of new ones that try many ways.
 constexpr size_t LOOKS = 40, LOOKS_KEPT = 16, THOROUGH = 24;
 constexpr size_t LOOKS_OF_A_TASK = 4;
-
-constexpr float BUS_SILENT = -70.f; // LUFS: a quieter bus is not worth a line
 
 // The game's name of a sound, whatever extension it is asked for with.
 xr_string id_of(pcstr name)
@@ -63,7 +61,10 @@ CSoundRender_Core::~CSoundRender_Core()
 void CSoundRender_Core::open(pcstr device, pcstr catalog)
 {
     if (catalog)
-        m_catalog.open(catalog);
+    {
+        string_path sounds;
+        m_catalog.open(catalog, FS.update_path(sounds, "$game_sounds$", ""));
+    }
     m_device_choice = snd_device_id;
     m_headphones = psSoundHeadphones;
     bPresent = opened(m_mixer.open(device, SoundDevice::Headphones(m_headphones)));
@@ -81,11 +82,13 @@ bool CSoundRender_Core::opened(bool device)
 
 ISoundScene* CSoundRender_Core::create_scene()
 {
+    ScopeLock lock(&m_update_lock);
     return m_scenes.emplace_back(xr_new<CSoundRender_Scene>());
 }
 
 void CSoundRender_Core::destroy_scene(ISoundScene*& sound_scene)
 {
+    ScopeLock world(&m_world_lock);
     ScopeLock lock(&m_update_lock);
     std::erase(m_scenes, sound_scene);
     xr_delete(sound_scene);
@@ -124,8 +127,9 @@ int CSoundRender_Core::pause_emitters(bool pauseState)
 
 void CSoundRender_Core::_restart()
 {
+    ScopeLock lock(&m_update_lock);
     m_device_choice = u32(-1);
-    env_apply();
+    m_zone_stale = true;
 }
 
 Fvector CSoundRender_Core::on_listener(const SoundPlace& place) const
@@ -187,6 +191,51 @@ bool CSoundRender_Core::exists(pcstr name) const
     return file_of(id_of(name).c_str(), path);
 }
 
+// The files of a series are listed at once, by the beginning of their names. Name by name is asked only for what the
+// table of the rules may have another sound for, and where a dot in the name makes an extension of the number.
+xr_vector<xr_string> CSoundRender_Core::series(pcstr name, u32 count) const
+{
+    xr_vector<xr_string> found;
+    if (exists(name))
+        found.emplace_back(name);
+
+    const auto numbered = [name](u32 number) {
+        string16 digits;
+        return xr_string(name) + xr_itoa(int(number), digits, 10);
+    };
+    xr_string beginning = id_of(numbered(0).c_str());
+    beginning.pop_back();
+    if (strext(name) || rules().replaces(beginning))
+    {
+        for (u32 number = 0; number < count; ++number)
+            if (xr_string one = numbered(number); exists(one.c_str()))
+                found.push_back(std::move(one));
+        return found;
+    }
+
+    xr_vector<u32> numbers;
+    for (const pcstr folder : { "$level$", "$game_sounds$" })
+    {
+        string_path path;
+        FS.update_path(path, folder, beginning.c_str());
+        const size_t length = xr_strlen(path);
+        for (const pcstr file : FS.names_beginning_with(path))
+            if (const auto number = SoundNames::number_of(file + length); number && *number < count)
+                numbers.push_back(*number);
+    }
+    std::ranges::sort(numbers);
+    const auto again = std::ranges::unique(numbers);
+    numbers.erase(again.begin(), again.end());
+    std::ranges::transform(numbers, std::back_inserter(found), numbered);
+    return found;
+}
+
+pcstr CSoundRender_Core::prepare(pcstr name)
+{
+    const CSoundRender_Source* source = bPresent ? i_create_source(name) : nullptr;
+    return source ? source->path() : nullptr;
+}
+
 CSound* CSoundRender_Core::create(pcstr fName, esound_type sound_type, u32 game_type)
 {
     CSoundRender_Source* source = bPresent ? i_create_source(fName) : nullptr;
@@ -204,16 +253,22 @@ void CSoundRender_Core::attach_tail(CSound& snd, pcstr fName)
     CSoundRender_Source* tail = bPresent ? i_create_source(fName) : nullptr;
     if (!tail)
         return;
-    const auto place = std::ranges::find(snd.tails, nullptr);
-    if (place == std::end(snd.tails))
+    CSoundRender_Source* const plays = streamer_choice(tail);
+    ScopeLock lock(&m_update_lock);
+    auto* emitter = snd.own_handle ? nullptr : static_cast<CSoundRender_Emitter*>(snd.feedback);
+    auto place = std::ranges::find(snd.tails, nullptr);
+    // A list goes on for as long as somebody adds to it: the one played the longest ago gives its place.
+    if (place == snd.tails.end() && emitter && emitter->make_room())
+        place = std::shift_left(snd.tails.begin(), snd.tails.end(), 1);
+    if (place == snd.tails.end())
     {
         Msg("! SOUND: %s has as many sounds after it as it takes, %s is left out", snd.handle->file_name(),
             tail->file_name());
         return;
     }
     *place = tail;
-    if (snd.feedback && !snd.own_handle)
-        static_cast<CSoundRender_Emitter*>(snd.feedback)->attach(streamer_choice(tail));
+    if (emitter)
+        emitter->attach(plays);
 }
 
 void CSoundRender_Core::destroy(CSound& S)
@@ -284,39 +339,112 @@ void CSoundRender_Core::step(const Fvector& P, const Fvector& D, const Fvector& 
 
 void CSoundRender_Core::update(double real_dt)
 {
+    const auto begun = std::chrono::steady_clock::now();
+    m_catalog.update(m_now);
+    follow_streamer_mode();
+    {
+        ScopeLock world(&m_world_lock);
+        Moment now = advance(real_dt);
+        cast_rays(now);
+        hear(now);
+    }
+    // Who hears a sound may start and stop sounds: the next frame's.
+    for (const Told& told : m_told)
+        told.handler(told.sound, told.range);
+    m_told.clear();
+
     ScopeLock lock(&m_update_lock);
-    m_update_timer.Begin();
+    m_cost.add(std::chrono::duration<double>(std::chrono::steady_clock::now() - begun).count(), m_now);
+}
+
+// What may no longer play when the mode has come on stops before the update.
+void CSoundRender_Core::follow_streamer_mode()
+{
+    if (std::exchange(m_streamer_mode, psSoundStreamerMode) == psSoundStreamerMode)
+        return;
+    if (m_streamer_mode)
+    {
+        ScopeLock lock(&m_update_lock);
+        streamer_stop_copyrighted();
+    }
+    give_music();
+}
+
+// Everything that plays moves on, and those that are to look for their ways are known.
+CSoundRender_Core::Moment CSoundRender_Core::advance(double real_dt)
+{
+    ScopeLock lock(&m_update_lock);
     m_now += real_dt;
     m_volumes = mix().volumes();
-    m_catalog.update(m_now);
-
-    // the streamer mode has changed: what may no longer play stops before this update
-    if (std::exchange(m_streamer_mode, psSoundStreamerMode) != psSoundStreamerMode)
-    {
-        if (m_streamer_mode)
-            streamer_stop_copyrighted();
-        give_music();
-    }
-
-    const float dt = float(real_dt);
     const SoundMixer::Report report = m_mixer.report();
-    m_counts = { ._rendered = report.counters.voices };
+    Moment now{ .listener = m_listener.position, .air = m_air, .dt = float(real_dt) };
+    now.counts._rendered = report.counters.voices;
+    if (m_zone_stale && m_now >= m_next_zone)
+    {
+        m_zone_stale = false;
+        m_next_zone = m_now + ZONE_PERIOD;
+        now.ask_zone = true;
+    }
     m_looks.clear();
     for (CSoundRender_Scene* scene : m_scenes)
         for (CSoundRender_Emitter* emitter : scene->get_emitters())
         {
             const SoundMixer::Stood stood =
                 emitter->has_voice() ? report.stood[emitter->place] : SoundMixer::Stood{};
-            emitter->update(dt, stood.id == emitter->voice.id ? stood.seconds : 0.f, m_air);
+            emitter->update(now.dt, stood.id == emitter->voice.id ? stood.seconds : 0.f, now.air);
             if (const float late = emitter->lateness(); late >= 1.f)
-                m_looks.push_back({ late, emitter });
+                m_looks.push_back({ late, emitter->straight_volume(), emitter, emitter->ends() });
         }
-    if (auto* scene = static_cast<CSoundRender_Scene*>(DefaultSoundScene))
+    return now;
+}
+
+// The ways of the sounds, the rooms and the open air: all that goes by the level and nothing that the game may change
+// meanwhile. (An emitter lives until this update has let it go.)
+void CSoundRender_Core::cast_rays(Moment& now)
+{
+    const auto* scene = static_cast<const CSoundRender_Scene*>(DefaultSoundScene);
+    if (scene)
     {
-        m_routes.update(scene->geometry(), m_listener.position);
-        m_sky.update(scene->geometry(), m_listener.position, dt);
+        m_routes.update(scene->geometry(), now.listener, now.dt);
+        m_sky.update(scene->geometry(), now.listener, now.dt);
+        now.counts._rays = m_routes.rays() + m_sky.rays();
     }
-    look_for_ways();
+    now.counts._looks = look_for_ways();
+    if (scene && psSoundFlags.test(ss_EFX))
+    {
+        listen_to_rooms(*scene, now);
+        now.counts._rays += m_rooms.rays();
+    }
+}
+
+// Every sound that begins looks before it is heard, the others in turns. When more begin than can look at once, the
+// loudest do, and of the others only the straight way is known until it is their turn.
+u32 CSoundRender_Core::look_for_ways()
+{
+    const auto looked = std::partition(
+        m_looks.begin(), m_looks.end(), [](const Look& look) { return look.lateness == flt_max; });
+    const size_t fresh = size_t(looked - m_looks.begin()), known = m_looks.size() - fresh;
+    const size_t first = std::min(fresh, LOOKS - std::min(known, LOOKS_KEPT));
+    const size_t again = std::min(known, LOOKS - first);
+    std::partial_sort(m_looks.begin(), m_looks.begin() + first, looked,
+        [](const Look& a, const Look& b) { return a.volume > b.volume; });
+    std::partial_sort(looked, looked + again, m_looks.end(),
+        [](const Look& a, const Look& b) { return a.lateness > b.lateness; });
+    for (size_t i = 0; i < fresh + again; ++i)
+        m_looks[i].tries = i < std::min(first, THOROUGH) ? SoundPath::FIRST_TRIES :
+            i < first || i >= fresh                      ? SoundPath::TRIES :
+                                                           0;
+    const TaskRange<size_t> all(0, fresh + again, LOOKS_OF_A_TASK);
+    xr_parallel_for("sound: ways", all, [this](const TaskRange<size_t>& part) {
+        for (size_t i = part.begin(); i != part.end(); ++i)
+            m_looks[i].emitter->look(m_looks[i].ends, m_looks[i].tries);
+    });
+    return u32(first + again);
+}
+
+void CSoundRender_Core::hear(Moment& now)
+{
+    ScopeLock lock(&m_update_lock);
     m_claims.clear();
     for (CSoundRender_Scene* scene : m_scenes)
     {
@@ -333,29 +461,14 @@ void CSoundRender_Core::update(double real_dt)
                 take_voice(*emitter);
             return false;
         });
-        m_counts._simulated += u32(scene->get_emitters().size());
+        now.counts._simulated += u32(scene->get_emitters().size());
     }
-    update_rooms(dt);
     select_voices();
+    for (u32 slot = 0; slot < SoundRooms::HEARD; ++slot)
+        m_rooms_heard[slot] = m_rooms.heard(slot);
+    now.counts._events = u32(m_told.size());
+    m_counts = now.counts;
     publish();
-    // Who hears a sound may start and stop sounds: the next frame's.
-    for (CSoundRender_Scene* scene : m_scenes)
-        m_counts._events += u32(scene->update());
-    m_update_timer.End();
-}
-
-// Every sound that begins looks before it is heard, the others in turns.
-void CSoundRender_Core::look_for_ways()
-{
-    const auto later = [](const Look& a, const Look& b) { return a.lateness > b.lateness; };
-    const size_t fresh = size_t(std::ranges::count(m_looks, flt_max, &Look::lateness));
-    const size_t count = std::min(m_looks.size(), std::max(fresh + LOOKS_KEPT, LOOKS));
-    std::partial_sort(m_looks.begin(), m_looks.begin() + count, m_looks.end(), later);
-    m_counts._looks = u32(count);
-    xr_parallel_for("sound: ways", TaskRange<size_t>(0, count, LOOKS_OF_A_TASK), [this, fresh](const TaskRange<size_t>& part) {
-        for (size_t i = part.begin(); i != part.end(); ++i)
-            m_looks[i].emitter->look(i < std::min(fresh, THOROUGH) ? SoundPath::FIRST_TRIES : SoundPath::TRIES);
-    });
 }
 
 void CSoundRender_Core::select_voices()
@@ -441,7 +554,7 @@ void CSoundRender_Core::publish()
     frame.music_held = m_pauses > m_music_pauses;
     frame.effects = psSoundFlags.test(ss_EFX);
     for (u32 slot = 0; slot < SoundRooms::HEARD; ++slot)
-        frame.rooms[slot] = m_rooms.heard(slot);
+        frame.rooms[slot] = m_rooms_heard[slot];
     frame.cache_budget = u64(psSoundCacheSizeMB) << 20;
     frame.voices.resize(m_voices.size());
     for (size_t place = 0; place < m_voices.size(); ++place)
@@ -484,22 +597,13 @@ void CSoundRender_Core::level_changed()
     m_zone_stale = true;
 }
 
-void CSoundRender_Core::update_rooms(float dt)
+void CSoundRender_Core::listen_to_rooms(const CSoundRender_Scene& scene, const Moment& now)
 {
-    m_counts._rays = m_routes.rays() + m_sky.rays();
-    if (!psSoundFlags.test(ss_EFX))
-        return;
-    auto* scene = static_cast<CSoundRender_Scene*>(DefaultSoundScene);
-    if (!scene)
-        return;
-
     // The authored zone or, outside one, the room the geometry forms. A zone with the room off (identity, open_space)
     // authors no room either.
-    if (m_zone_stale && m_now >= m_next_zone)
+    if (now.ask_zone)
     {
-        m_zone_stale = false;
-        m_next_zone = m_now + ZONE_PERIOD;
-        const auto* env = scene->authored_environment(m_listener.position);
+        const auto* env = scene.authored_environment(now.listener);
         if (env && (env->Room > -9999.f || !psSoundGeomReverb))
         {
             const SoundRoom room = SoundRoom::authored(*env);
@@ -510,19 +614,21 @@ void CSoundRender_Core::update_rooms(float dt)
         else
             m_rooms.set_authored(nullptr);
     }
-    m_rooms.set_listener(m_listener.position);
-    m_rooms.update(scene->geometry(), m_air, dt, psSoundGeomReverb != 0, psSoundGeomReverb > 1);
-    m_counts._rays += m_rooms.rays();
+    m_rooms.set_listener(now.listener);
+    m_rooms.update(scene.geometry(), now.air, now.dt, psSoundGeomReverb != 0, psSoundGeomReverb > 1);
 }
 
 void CSoundRender_Core::play_music(const void* owner, const SoundMusicList& list)
 {
     if (!bPresent)
         return;
-    ScopeLock lock(&m_update_lock);
-    m_music_owner = owner;
-    m_music = list;
-    m_music_pauses = m_pauses;
+    {
+        ScopeLock lock(&m_update_lock);
+        m_music_owner = owner;
+        m_music = list;
+        m_music_pauses = m_pauses;
+        ++m_music_asked;
+    }
     give_music();
 }
 
@@ -534,6 +640,7 @@ void CSoundRender_Core::stop_music(const void* owner)
     if (m_music_owner != owner)
         return;
     m_music_owner = nullptr;
+    ++m_music_asked;
     m_mixer.stop_music();
 }
 
@@ -556,30 +663,43 @@ std::shared_ptr<SoundFeed> CSoundRender_Core::play_film(u32 rate, u32 channels, 
 }
 
 // With the streamer mode on, a copyrighted track gives way to its replacement or is passed over; nothing left is
-// silence.
+// silence. (The files are opened while nobody waits for the sounds.)
 void CSoundRender_Core::give_music()
 {
-    if (!m_music_owner)
-        return;
-    SoundMusicQueue queue;
-    queue.order_key = m_music.order_key;
-    queue.next_track = m_music.next_track;
-    queue.in_order = m_music.in_order;
-    for (const SoundMusicTrack& asked : m_music.tracks)
+    SoundMusicList list;
+    u32 asked;
     {
-        SoundMusicQueue::Track track{ .volume = asked.volume };
-        if (exists(asked.name.c_str()))
-            track.sounds[0] = streamer_choice(i_create_source(asked.name.c_str()));
-        else if (exists((asked.name + "_l").c_str()) && exists((asked.name + "_r").c_str()))
-            track.sounds = { streamer_choice(i_create_source((asked.name + "_l").c_str())),
-                streamer_choice(i_create_source((asked.name + "_r").c_str())) };
+        ScopeLock lock(&m_update_lock);
+        if (!m_music_owner)
+            return;
+        list = m_music;
+        asked = m_music_asked;
+    }
+    SoundMusicQueue queue;
+    queue.order_key = list.order_key;
+    queue.next_track = list.next_track;
+    queue.in_order = list.in_order;
+    for (const SoundMusicTrack& track_asked : list.tracks)
+    {
+        const xr_string& name = track_asked.name;
+        SoundMusicQueue::Track track{ .volume = track_asked.volume };
+        if (exists(name.c_str()))
+            track.sounds[0] = streamer_choice(i_create_source(name.c_str()));
+        else if (exists((name + "_l").c_str()) && exists((name + "_r").c_str()))
+            track.sounds = { streamer_choice(i_create_source((name + "_l").c_str())),
+                streamer_choice(i_create_source((name + "_r").c_str())) };
         else
-            Msg("! SOUND: there is no music '%s'", asked.name.c_str());
+            Msg("! SOUND: there is no music '%s'", name.c_str());
         if (!track.sounds[0])
             continue;
         queue.tracks.push_back(track);
-        queue.order.push_back({ asked.name, asked.weight });
+        queue.order.push_back({ name, track_asked.weight });
     }
+
+    ScopeLock lock(&m_update_lock);
+    // Another list was asked for meanwhile, or none.
+    if (asked != m_music_asked)
+        return;
     if (queue.tracks.empty())
         m_mixer.stop_music();
     else
@@ -593,10 +713,22 @@ void CSoundRender_Core::statistic(CSound_stats* dest, CSound_stats_ext* ext)
     {
         const SoundMixer::Counters mixer = m_mixer.report().counters;
         *dest = m_counts;
+        dest->_update = m_cost.last;
+        dest->_update_longest = m_cost.longest;
+        dest->_leaving = mixer.leaving;
         dest->_streams = mixer.streams;
         dest->_dry = mixer.dry;
         dest->_cut = mixer.cut;
-        dest->_mixer = mixer.longest;
+        dest->_mixer = mixer.cost.last;
+        dest->_mixer_longest = mixer.cost.longest;
+        dest->_decoded = mixer.cache.sounds;
+        dest->_decoded_bytes = mixer.cache.bytes;
+        dest->_hits = mixer.cache.hits;
+        dest->_misses = mixer.cache.misses;
+        dest->_held_back = mixer.mix.held_back;
+        static_assert(SoundMixTable::BUSES == std::tuple_size_v<decltype(dest->_buses)>);
+        for (size_t i = 0; i < mix().buses().size(); ++i)
+            dest->_buses[i] = { mix().buses()[i].name.c_str(), mixer.mix.buses[i].loudness, mixer.mix.buses[i].ducked };
     }
     if (!ext)
         return;
@@ -617,26 +749,4 @@ void CSoundRender_Core::statistic(CSound_stats* dest, CSound_stats_ext* ext)
             }
             ext->append(item);
         }
-}
-
-void CSoundRender_Core::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
-{
-    ScopeLock lock(&m_update_lock);
-    const SoundMixer::Counters mixer = m_mixer.report().counters;
-    m_update_timer.FrameEnd();
-    font.OutNext("*** SOUND:    %2.2fms", m_update_timer.result);
-    font.OutNext("Playing:      %d", m_counts._simulated);
-    font.OutNext("Voices:       %d, %d fade out", mixer.voices, mixer.leaving);
-    font.OutNext("Streams:      %d, dry %d", mixer.streams, mixer.dry);
-    font.OutNext("Cut:          %d", mixer.cut);
-    font.OutNext("Ways, rays:   %d, %d", m_counts._looks, m_counts._rays);
-    font.OutNext("Events:       %d", m_counts._events);
-    font.OutNext("Decoded:      %d, %d MB", mixer.cache.sounds, int(mixer.cache.bytes >> 20));
-    font.OutNext("    HIT/MISS: %d/%d", mixer.cache.hits, mixer.cache.misses);
-    font.OutNext("MIXER:        %2.2fms, up to %2.2fms", mixer.busy, mixer.longest);
-    font.OutNext("HELD BACK:    %2.1f dB", mixer.mix.held_back);
-    for (size_t i = 0; i < mix().buses().size(); ++i)
-        if (const SoundMix::Meters::Bus& bus = mixer.mix.buses[i]; bus.loudness > BUS_SILENT)
-            font.OutNext("%12s: %3.1f LUFS, %2.1f dB", mix().buses()[i].name.c_str(), bus.loudness, bus.ducked);
-    m_update_timer.FrameStart();
 }
