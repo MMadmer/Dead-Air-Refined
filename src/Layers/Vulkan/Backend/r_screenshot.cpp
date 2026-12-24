@@ -21,7 +21,7 @@ img::Format to_image_format(gvk::Format format) { return static_cast<img::Format
 
 enum class PictureKind : u8
 {
-    Thumbnail, // of a save: DDS, 128 x 128, BC1
+    Thumbnail, // of a save, reduced already (CRenderTarget::phase_save_picture): DDS, BC1
     Photo,     // JPEG
     Footage,   // JPEG for an editor of films: near-lossless, full chroma
     Lossless,  // TGA
@@ -34,11 +34,8 @@ img::Result encode(const img::ImageView& picture, PictureKind kind, std::vector<
     {
     case PictureKind::Thumbnail:
     {
-        constexpr u32 size = 128;
-        img::Image small, blocks;
-        if (const img::Result resized = img::resize_box(picture, size, size, small); !resized)
-            return resized;
-        if (const img::Result compressed = img::compress_bc1(small.view(), blocks); !compressed)
+        img::Image blocks;
+        if (const img::Result compressed = img::compress_bc1(picture, blocks); !compressed)
             return compressed;
         const img::DdsWriteInfo info{ blocks.format, img::Dimension::Tex2D, blocks.width, blocks.height };
         return img::write_dds(info, { blocks.view() }, img::DdsHeaderStyle::LegacyOnly, file);
@@ -248,20 +245,18 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
 {
     UIRenderImpl.Flush();
 
-    gvk::Resource* source;
-    Target->get_base_rt()->GetResource(&source);
-
-    const auto take = [source](PictureKind kind, pcstr path) {
-        if (!screenshots().Take(source, kind, path))
+    const auto take = [](gvk::Resource* picture, PictureKind kind, pcstr path) {
+        if (!screenshots().Take(picture, kind, path))
             Msg("! '%s' is not written: the picture cannot be copied", path);
     };
+    gvk::Resource* const frame = Target->rt_Base[HW.CurrentBackBuffer]->pSurface;
 
     string_path file, path;
     switch (mode)
     {
     case SM_FOR_GAMESAVE:
         VERIFY(name);
-        take(PictureKind::Thumbnail, name);
+        take(Target->phase_save_picture(), PictureKind::Thumbnail, name);
         break;
     case SM_NORMAL:
     {
@@ -269,11 +264,11 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
         timestamp(stamp);
         const pcstr place = g_pWorld ? g_pWorld->name().c_str() : "mainmenu";
         xr_sprintf(file, "ss_%s_%s_(%s).jpg", Core.UserName, stamp, place);
-        take(PictureKind::Photo, FS.update_path(path, "$screenshots$", file));
+        take(frame, PictureKind::Photo, FS.update_path(path, "$screenshots$", file));
         if (strstr(Core.Params, "-ss_tga"))
         {
             xr_sprintf(file, "ssq_%s_%s_(%s).tga", Core.UserName, stamp, place);
-            take(PictureKind::Lossless, FS.update_path(path, "$screenshots$", file));
+            take(frame, PictureKind::Lossless, FS.update_path(path, "$screenshots$", file));
         }
         break;
     }
@@ -281,11 +276,9 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
     case SM_FOR_CUBEMAP:
         VERIFY(name);
         strconcat(file, name, ".tga");
-        take(PictureKind::Square, FS.update_path(path, "$screenshots$", file));
+        take(frame, PictureKind::Square, FS.update_path(path, "$screenshots$", file));
         break;
     }
-
-    _RELEASE(source);
 }
 
 void CRender::ProcessScreenshots()

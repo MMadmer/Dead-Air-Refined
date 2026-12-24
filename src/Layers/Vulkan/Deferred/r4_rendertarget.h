@@ -99,6 +99,8 @@ public:
     ref_rt rt_Bloom_1;
     ref_rt rt_Bloom_2;
     ref_rt rt_da_meter;
+    // The picture of a save, 128x128 (r4_rendertarget_phase_save_picture.cpp).
+    ref_rt rt_Save_Picture;
     // The bloom pyramid (r4_rendertarget_phase_da_bloom.cpp, blender_da_bloom.h): RGBA16F levels from half the
     // render size down to 1/64, the horizontal blur's targets, the bright pass's history pair.
     ref_rt rt_da_bloom[6];
@@ -212,6 +214,7 @@ private:
     void phase_gtao_temporal(CBackend& cmd_list);
 
     ref_shader s_da_exposure;
+    ref_shader s_da_save_picture;
 
     // Combine
     ref_geom g_combine;
@@ -426,6 +429,9 @@ public:
 
     void da_exposure_create();
     void phase_exposure();
+    void da_save_picture_create();
+    // The finished frame reduced to the picture of a save; the target keeps the texture.
+    gvk::Resource* phase_save_picture();
     void da_bloom_create();
     bool da_bloom_wanted() const; // the pyramid runs this frame (it wants the opaque scene grab)
     void phase_da_bloom(bool opaque_grab);

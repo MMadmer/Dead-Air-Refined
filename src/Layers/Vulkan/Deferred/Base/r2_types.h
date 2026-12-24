@@ -5,6 +5,7 @@ namespace xray::render
 // Base targets
 #define     r2_RT_base          "$user$base_"
 #define     r2_RT_base_depth    "$user$base_depth"
+#define     r2_RT_save_picture  "$user$da_save_picture"
 
 // r3xx code-path (MRT)
 #define     r2_RT_depth         "$user$depth"       // MRT
