@@ -144,6 +144,15 @@ the sun stands now.
 With `dynamic_sun_dir = false` in the `[environment]` section the sun stands as the keys say, and the pictures and the colours
 are as written.
 
+What the model does not reach:
+
+- **The air between the eye and a far thing** has no volume of its own light: how thick the haze is comes from the weather's
+  fog, its colour from the blurred cube of the sky behind the thing (`da_fog_mix_sky`), the same at a hundred metres as at
+  the horizon. Such a volume (Hillaire 2020: 32 x 32 x 32 cells) is a pass of the renderer's, to be read by the combine, the
+  water and the particles alike in the place of that sample.
+- **The clouds** (`da_cloud_lights`) and the lit air (`r4_rendertarget_phase_froxels.cpp`) take the sun with what the air has
+  left of it, for it is `sun_color`; the clouds' light from the sky is the key's `fog_color` and not the cube's.
+
 Code: `src/Layers/Vulkan/Render/da_sky.{h,cpp}`, `src/xrEngine/env/SunLight.{h,cpp}`, `env::SkySun`. Check:
 `python tools\qa\render\sky_model.py`.
 

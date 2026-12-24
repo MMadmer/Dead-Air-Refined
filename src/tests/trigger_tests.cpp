@@ -368,3 +368,62 @@ TEST(trigger, a_crowd_is_where_asking_everybody_finds_it)
     }
     CHECK(!differ, "%zu lists of 74000", differ);
 }
+
+// What a frame costs by the number of volumes: people who walk among them and a few volumes that go about. The search around
+// a volume is a walk over everybody here, not the game's index.
+TEST(trigger_bench, a_frame_of_a_level)
+{
+    constexpr u16 people = 120;
+    constexpr u32 frames = 2000, on_the_way = 10;
+    constexpr float side = 150.f;
+    for (const u32 count : {50u, 200u, 800u})
+    {
+        tests::Random random;
+        const auto somewhere = [&] { return Fvector{random(-side, side), 0.f, random(-side, side)}; };
+        Crowd crowd(people);
+        TriggerWorld world(crowd);
+        xr_vector<std::unique_ptr<Listener>> zones;
+        for (u32 id = 0; id < count; ++id)
+        {
+            const Fvector at = somewhere();
+            zones.push_back(Listener::ball(u16(id), at, random(2.f, 12.f)));
+            zones.back()->look(world);
+        }
+        xr_vector<Fvector> steps(people);
+        for (u16 id = 0; id < people; ++id)
+        {
+            crowd.put(world, id, somewhere());
+            steps[id].setHP(random(0.f, PI_MUL_2), 0.f).mul(0.05f);
+        }
+        told(world);
+
+        double moving = 0., looking = 0., telling = 0.;
+        size_t events = 0;
+        for (u32 frame = 0; frame < frames; ++frame)
+        {
+            const tests::Stopwatch by_people;
+            for (u16 id = 0; id < people; ++id)
+            {
+                const Fvector& at = crowd.all[id].ball.P;
+                if (_abs(at.x) > side || _abs(at.z) > side)
+                    steps[id].invert();
+                crowd.put(world, id, Fvector().add(at, steps[id]));
+            }
+            moving += by_people.ms();
+            const tests::Stopwatch by_volumes;
+            for (u32 id = 0; id < on_the_way; ++id)
+            {
+                zones[id]->place.c.add(steps[id]);
+                zones[id]->look(world);
+            }
+            looking += by_volumes.ms();
+            const tests::Stopwatch by_events;
+            events += size_t(std::ranges::count(told(world), ' '));
+            telling += by_events.ms();
+        }
+        CHECK(events, "nobody met a volume");
+        const auto of_a_frame = [](const double ms) { return ms * 1000. / frames; };
+        printf("        %3u volumes: %u who walk %.1f us a frame, %u volumes on their way %.1f us, settled in %.1f us; %zu came or left\n",
+            count, u32(people), of_a_frame(moving), on_the_way, of_a_frame(looking), of_a_frame(telling), events);
+    }
+}
