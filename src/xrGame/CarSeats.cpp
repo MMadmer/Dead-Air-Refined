@@ -12,6 +12,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
 #include "entity_alive.h"
+#include "seats/SeatGunner.h"
 #include "xrEngine/CameraBase.h"
 
 // Who sits in the car, how he gets in and out, and what his controls reach.

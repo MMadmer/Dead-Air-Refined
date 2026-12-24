@@ -864,7 +864,11 @@ void CAI_Stalker::wounded(bool value)
         return;
 
     if (value)
+    {
         notify_on_wounded_or_killed();
+        // A wounded man lies on the ground.
+        sitting().leave(SeatManner::Forced);
+    }
 
     m_wounded = value;
 

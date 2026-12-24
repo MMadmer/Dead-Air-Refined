@@ -18,6 +18,7 @@ class IKinematicsAnimated;
 class IGameObject;
 class SeatHost;
 struct ControlIntent;
+struct SeatGun;
 
 namespace Parts
 {
@@ -87,14 +88,6 @@ struct SeatLook
     Fvector middle; // of his body
 };
 
-// The line of a seat's weapon.
-struct SeatGun
-{
-    Fvector muzzle;
-    Fvector barrel; // where it points
-    Fvector wanted; // where it is told to point
-};
-
 // What an object does for those who sit on it. An object whose class has nothing to say is served as it is written here;
 // a class that has - a car with its engine and doors, a turret with its gun - is the host of its own seats. For scripts it
 // is "holder".
@@ -152,7 +145,7 @@ namespace Parts
 // has one, described by its own section.
 class Seats final : public ObjectPart, public SaveComponents::State
 {
-    // Somebody a save says sits here, until he is on the level.
+    // Somebody who sits here, a save says or he did when he left the level, until he is on it.
     struct Awaited
     {
         u16 seat;
@@ -194,6 +187,8 @@ public:
 
     // Everybody gets out, wherever that is.
     void clear();
+    // Who sat there has left the level, and the seat is his when he is back beside it.
+    void await(const Seat& seat, u16 who);
 
     void load(pcstr section) override;
     void spawned() override;

@@ -87,4 +87,3 @@ struct SActorMotions
     SActorSprintState m_sprint;
     void Create(IKinematicsAnimated* K);
 };
-

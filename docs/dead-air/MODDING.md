@@ -1164,9 +1164,12 @@ exit_points = 0, 0, -4
   others, then the top of it. A point counts when his body has room there, there is ground within three metres under it
   and no wall between him and it. With no such point he stays in the seat, and the player is told so. An object that is
   destroyed, or a creature that dies, lets everybody out wherever that is.
-- **An NPC in a seat** does not think of a walk: he sits, looks at his enemy and does what the script orders. In a
-  gunner's seat he turns the weapon to the enemy he sees and fires by himself. His model needs a motion of `seat_pose`,
-  or he keeps the one he had.
+- **An NPC in a seat** does not think of a walk: he sits, his own weapon put away whatever `allow_weapon` says, looks at
+  an enemy before him and does what the script orders. In a gunner's seat he turns the weapon to his enemy, or to where
+  he saw him last, and fires in bursts while he sees him and nobody he would not shoot at stands in the line. His model
+  needs a motion of `seat_pose`; without one a person stands idle in the seat and a creature keeps the motion it had. Who
+  is wounded, stands in a smart cover or is moved by an animation does not sit down. The seat of an NPC who has left the
+  level is his again when he comes back within four metres of it.
 - Who sits where is kept in the extension save (SAVE_COMPATIBILITY.md, component 3).
 
 Scripts:

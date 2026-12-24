@@ -245,8 +245,12 @@ bool CEntityAlive::net_Spawn(CSE_Abstract* DC)
 
 void CEntityAlive::net_Destroy()
 {
+    const Seat* const seat = m_sitting.seat();
     m_sitting.drop();
     inherited::net_Destroy();
+    // Once the level finds him by his id no more: he is awaited like anybody who is not there yet.
+    if (seat)
+        seat->seats().await(*seat, ID());
 }
 void CEntityAlive::HitImpulse(float /**amount**/, Fvector& /**vWorldDir**/, Fvector& /**vLocalDir**/)
 {

@@ -199,6 +199,8 @@ public:
     // From now on it has the doors on its way opened and shut.
     void open_doors();
     void on_death();
+    // The body is carried by something else from here on: a new way begins where it is put down.
+    void on_carried_away();
     const doors::actor* doors_actor() const { return m_doors_actor.get(); }
     // Whether it stood in the last frame for a door or a mover. Its desirable speed stays the one it came with.
     bool waits() const { return m_waits; }

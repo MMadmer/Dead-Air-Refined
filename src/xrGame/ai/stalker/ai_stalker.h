@@ -639,6 +639,21 @@ public:
     void on_danger_location_remove(const CDangerLocation& location);
 
 public:
+    [[nodiscard]] bool can_sit() const override;
+    void sat_down(Seat& seat) override;
+    void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity) override;
+    void seat_pose_changed(Seat& seat) override;
+
+protected:
+    void think_in_seat() override;
+    void ride() override;
+
+private:
+    MotionID m_seat_pose;
+
+    MotionID seat_motion(bool& moves_body);
+
+public:
     void wounded(bool value);
     bool wounded(const CRestrictedObject* object) const;
     IC bool wounded() const;

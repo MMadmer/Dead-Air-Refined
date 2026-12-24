@@ -74,6 +74,8 @@ target_sources(xrGame PRIVATE
     seats/Seat.h
     seats/SeatDef.cpp
     seats/SeatDef.h
+    seats/SeatGunner.cpp
+    seats/SeatGunner.h
     seats/SeatOccupant.cpp
     seats/SeatOccupant.h
     seats/SeatScript.cpp
@@ -325,6 +327,7 @@ target_sources(xrGame PRIVATE
     CustomMonster.h
     CustomMonster_inline.h
     CustomMonster_VCPU.cpp
+    CustomMonsterSeat.cpp
     CustomOutfit_script.cpp
     CustomOutfit.cpp
     CustomOutfit.h
@@ -1821,6 +1824,7 @@ target_sources(xrGame PRIVATE
     ai/stalker/ai_stalker_impl.h
     ai/stalker/ai_stalker_inline.h
     ai/stalker/ai_stalker_misc.cpp
+    ai/stalker/ai_stalker_seat.cpp
     ai/stalker/ai_stalker_script.cpp
     ai/stalker/ai_stalker_script_entity.cpp
     ai/stalker/ai_stalker_space.h

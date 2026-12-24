@@ -103,6 +103,7 @@ public:
     void load(IReader& input_packet) override { inherited::load(input_packet); }
     void UpdateCL() override;
     void shedule_Update(u32 dt) override;
+    void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity) override;
 
     virtual void InitThink() {}
     void Think() override;

@@ -9,6 +9,7 @@
 #include "xrEngine/xr_level_controller.h"
 #include "game_object_space.h"
 #include "Level.h"
+#include "seats/SeatGunner.h"
 
 CWeaponStatMgun::CWeaponStatMgun() : SeatHost(*part<Parts::Seats>()) {}
 

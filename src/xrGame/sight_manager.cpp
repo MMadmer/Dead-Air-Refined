@@ -97,7 +97,7 @@ void CSightManager::Exec_Look(float time_delta)
     SBoneRotation& body = object().movement().m_body;
     SBoneRotation& head = object().movement().m_head;
 
-    if (object().animation_movement_controlled())
+    if (object().body_carried())
         body.target = body.current;
 
     // normalizing torso angles
@@ -168,7 +168,7 @@ void CSightManager::Exec_Look(float time_delta)
             body.current.yaw, body.target.yaw, head.current.yaw, head.target.yaw);
 #endif // #ifdef DEBUG
 
-    if (object().animation_movement_controlled())
+    if (object().body_carried())
         return;
 
     Fmatrix& m = m_object->XFORM();

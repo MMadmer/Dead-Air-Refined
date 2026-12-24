@@ -766,7 +766,8 @@ void CAI_Stalker::UpdateCL()
 
         Exec_Look(client_update_fdelta());
 
-        CStepManager::update(false);
+        if (!sitting())
+            CStepManager::update(false);
 
         if (weapon_shot_effector().IsActive())
             weapon_shot_effector().Update();
@@ -820,7 +821,9 @@ void CAI_Stalker::shedule_Update(u32 DT)
         VERIFY(_valid(Position()));
         m_fTimeUpdateDelta = dt;
         Level().AIStats.Think.Begin();
-        if (GetScriptControl())
+        if (sitting())
+            think_in_seat();
+        else if (GetScriptControl())
             ProcessScripts();
         else
 #ifdef DEBUG

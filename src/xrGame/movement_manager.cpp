@@ -284,6 +284,15 @@ void CMovementManager::on_restrictions_change()
     route().forget_unreachable();
 }
 
+void CMovementManager::on_carried_away()
+{
+    route().drop();
+    m_crossing.reset();
+    m_path_actuality = false;
+    m_waits = false;
+    m_speed = 0.f;
+}
+
 bool CMovementManager::can_use_distributed_computations(u32 option) const
 {
     return (!m_build_at_once && g_mt_config.test(option) && !object().getDestroy());

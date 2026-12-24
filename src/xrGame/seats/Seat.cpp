@@ -12,6 +12,9 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Level.h"
 #include "PhysicsShellHolder.h"
+#include "ai_space.h"
+#include "alife_object_registry.h"
+#include "alife_simulator.h"
 #include "client_spawn_manager.h"
 #include "entity_alive.h"
 #include "seats/SeatOccupant.h"
@@ -20,7 +23,7 @@
 namespace
 {
 constexpr pcstr plain_view = "actor_firsteye_cam";
-// Whom a save says to sit here and who is further away by now has gone somewhere else since.
+// Who is awaited here and is further away by now has gone somewhere else since.
 constexpr float restored_reach = 4.f;
 
 u16 bone_of(const CGameObject& object, const shared_str& name)
@@ -317,6 +320,15 @@ void Seats::leaving()
     SaveComponents::detach(*this);
     m_awaited.clear();
     clear();
+}
+
+void Seats::await(const Seat& seat, const u16 who)
+{
+    // Who is no more in the world is not coming.
+    if (!ai().get_alife() || !ai().alife().objects().object(who, true))
+        return;
+    m_awaited.push_back({seat.index(), who});
+    Level().client_spawn_manager().add(who, object().ID(), MakeDelegate<&Seats::sit_down>(this));
 }
 
 void Seats::sit_down(IGameObject* const who)
