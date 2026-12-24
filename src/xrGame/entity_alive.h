@@ -195,4 +195,11 @@ public:
     IC void is_start_attack(bool const& value);
 };
 
+[[nodiscard]] inline Fvector middle_of(const CEntityAlive& body)
+{
+    Fvector middle;
+    body.Center(middle);
+    return middle;
+}
+
 #include "entity_alive_inline.h"

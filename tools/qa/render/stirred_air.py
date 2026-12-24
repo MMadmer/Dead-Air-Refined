@@ -71,13 +71,15 @@ class Rain:
     def __init__(self, gpu):
         self.gpu, self.shader = gpu, gpu.shader("da_rain_sheet")
         self.args = gpu.buffer(np.zeros(15, np.uint32))
-        self.rows = gpu.buffer(np.zeros((3, self.COUNT, 8), np.float32))
+        # (Four vertices a streak, four a flake, one a crown, whose mesh here is a point.)
+        self.vertices = gpu.buffer(np.zeros((9 * self.COUNT, 6), np.float32))
         flat = gpu.image((8, 8, 4))
         self.given = {name: flat for name, (_, kind) in self.shader.resources.items() if kind == 2}  # sampled pictures
         self.given |= {name: gpu.sampler() for name, (_, kind) in self.shader.resources.items() if kind == 0}
         self.cover = gpu.image((self.SIDE, self.SIDE, 1), "f4")
         self.roof(None)
-        self.given |= {"s_rain_cover": self.cover, "u_rain_args": self.args, "u_rain_rows": self.rows}
+        self.given |= {"s_rain_cover": self.cover, "u_rain_args": self.args,
+                       "u_rain_vertices": self.vertices, "da_rs_mesh": gpu.buffer(np.zeros(5, np.float32))}
 
     def roof(self, box):
         """The map with one roof, ((from x, z), (to x, z), its height), as the renderer lays it (r3_R_rain.cpp, rain_view):
@@ -91,8 +93,8 @@ class Rain:
         self.cover.write(((self.ABOVE - height) / self.ABOVE)[..., None])
 
     def fall(self, air, moves, what=STREAKS, time=0.0, wind=0.0):
-        """Place and alpha, then a streak's way and length, a flake's half width or a crown's slant and size, of all that
-        is drawn; the milliseconds. wind: the drops' way along x for a metre of their fall."""
+        """Place and alpha, then a streak's way and length or a flake's half width, of all that is drawn; the
+        milliseconds. wind: the drops' way along x for a metre of their fall."""
         flakes = what == FLAKES
         speed = np.linspace(0.6, 1.5, 32) if flakes else np.linspace(40, 80, 32)
         buckets = np.zeros((4, 32, 8), np.float32)
@@ -100,7 +102,7 @@ class Rain:
         buckets[..., 4] = wind * speed
         buckets[..., 2] = np.linspace(0, 1, 32, endpoint=False)
         self.args.array[:] = 0
-        self.rows.array[:] = 0
+        self.vertices.array[:] = 0
         ends = [self.COUNT if of >= what else 0 for of in (STREAKS, FLAKES, FLAKES, CROWNS)]
         ms = self.shader.run((self.COUNT // 64, 1, 1), {
             "da_rs_eye": (0, 2, 0, 25), "da_rs_first": ends,
@@ -108,10 +110,23 @@ class Rain:
             "da_rs_look": (0.012, 0.9, 0.9, 0.9), "da_rs_room": (self.COUNT, self.COUNT, time, 1 / 8),
             "da_rs_planes": ((0, 0, 0, -1),) * 6, "da_rs_map": (0, 0, 0.5 / self.HALF, self.ABOVE),
             "da_rs_map2": (self.SIDE, self.ABOVE, 2 * self.HALF / self.SIDE, 0),
+            "da_rs_right": (1, 0, 0, 0.01), "da_rs_top": (0, 1, 0, 0), "da_rs_tint": ((1, 0.5, 0, 0),) * 3, "da_rs_crown": (1, 3, 0, 0),
             "da_wind_air": (0, 0, 0, float(moves))},
             {**self.given, "da_rs_buckets": self.gpu.buffer(buckets), "s_wind_air": air})
-        drawn = int(self.args.array[11]) if what == CROWNS else int(self.args.array[5 * what]) // 6
-        return self.rows.array[what, :drawn].copy(), ms
+        size, indices = (1, 3) if what == CROWNS else (4, 6)
+        first, drawn = 4 * self.COUNT * what, int(self.args.array[5 * what]) // indices
+        shapes = self.vertices.array[first:first + drawn * size].reshape(drawn, size, 6).copy()
+        self.corners = shapes
+        rows = np.zeros((drawn, 8), np.float32)
+        rows[:, 3] = (shapes[:, -1, 3].copy().view(np.uint32) >> 24) / 255
+        if what == STREAKS:
+            tail, head = shapes[:, :2, :3].mean(1), shapes[:, 2:, :3].mean(1)
+            rows[:, :3], rows[:, 7] = head, np.linalg.norm(head - tail, axis=1)
+            rows[:, 4:7] = (head - tail) / rows[:, 7:]
+        else:
+            rows[:, :3] = shapes[:, :, :3].mean(1)
+            rows[:, 4] = np.linalg.norm(shapes[:, -1, :3] - shapes[:, 0, :3], axis=1) / 8 ** 0.5
+        return rows, ms
 
 
 def main():
@@ -170,6 +185,15 @@ def main():
         calm, calm_ms = rain.fall(wind.air, True, of)
         idle, idle_ms = rain.fall(wind.air, False, of)
         check(len(calm) > 500 and np.array_equal(order(calm), order(idle)), f"{len(calm)} {what}: still air leaves them alone")
+        # What a shader of a mod's reads: the texture's four corners, the colour as D3DCOLOR, a streak's tail at a third.
+        corners = rain.corners
+        colour = corners[:, :, 3].copy().view(np.uint32)
+        alpha = (colour >> 24).astype(int)
+        check(all(len(np.unique(quad, axis=0)) == 4 for quad in corners[:200, :, 4:]) and np.isin(corners[:, :, 4:], (0, 1)).all(),
+              "each shows its whole texture")
+        check((colour & 0xffffff == 0xff8000).all(), "in the colour of the weather")
+        fades = np.abs(alpha[:, 0] - (0.35 if of == STREAKS else 1) * alpha[:, 2]).max() <= 1 and (alpha[:, 0] == alpha[:, 1]).all()
+        check(fades, "its tail faded" if of == STREAKS else "of one alpha")
         wind.run([source], (AIR,))
         blown, blown_ms = rain.fall(wind.air, True, of)
         # (Past the source's reach and the way of one walk nothing may change.)

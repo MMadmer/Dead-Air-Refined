@@ -257,7 +257,9 @@ another level take the states of all of them first (`StatesToServer`), because t
 What an object can do beside what its class is, is a part: an `ObjectPart` (`src/xrGame/parts/object_parts.h`), a small
 class that knows the object as a `CGameObject`, has keys of its own in the object's section and is asked for by its type,
 `object.part<Parts::Leaping>()`. A new ability is a part and never a class between two others; two abilities of one thing
-are two parts.
+are two parts. What only a creature can do, by its mind and its motions, is a `CreaturePart` (below): it knows its body as
+a `CBaseMonster`, takes its numbers from the kind of it and is played by its control. What any object may have - seats, a
+chassis, a hiding place - is an `ObjectPart`, in a creature too. `part<>()` of a creature answers for both.
 
 - **Where parts come from.** The class gives them (`WithParts<CArtefact, Parts::Rolling>`), or the section names them
   (`object_parts`, the table is `parts/part_kinds.cpp`), any object of the level alike. An object has one part of a kind,
@@ -395,7 +397,9 @@ way: of the ground it takes the end alone (`CreatureDrive::finds_own_way()`, ask
 flyer for a while - `Swoop` an attack, `Wings` a landing, after which the creature goes over to its feet. `ClimbDrive`
 takes the end alone too and goes there over walls and ceilings (below). A drive with
 a space of its own finds its way by itself in `move()`; when nothing leads to a node (`leads_nowhere()`) the brain hears
-of it as of a way over the ground that is not there.
+of it as of a way over the ground that is not there. A `GroundDrive` that has looked in vain says so once
+(`leads_nowhere_to()`): the node is taken for out of reach for some seconds and looked for again after them. A flyer looks
+as it comes near: high over the end of its way there may be no room where a way leads to the end itself.
 
 **A creature thinks in the angles of its own level.** All its yaws and pitches are those it would have if what bears it
 were level ground. The drive translates: `to_level()` before a heading or a pitch is taken of a direction, `from_level()`
@@ -410,8 +414,8 @@ the other. `CreatureDrive::leap_to()` answers the least one the body can do from
 **A body on a wall** is a `Nav::ClimbBody` (`src/xrNav/ClimbBody.h`): a place, its "up" and how it got there in the frame,
 held by a surface or in the air on a leap. It knows no game, so a crawler is proven on a level drawn in a test
 (`src/tests/climb_tests.cpp`). `ClimbDrive` gives it the steps of its `CSurfaceRoute` and asks `Nav::Foothold` the rest of
-the level's collision: what is the nearest surface with room for it, whether one bears it still, what is under it, whether
-a leap is clear. It lets go where its way drops and as it dies. The surface it is on is found again wherever the body is
+the level's collision: what is the nearest surface with room for it, whether one bears it still - once for a place, until
+it or the ground is another one -, what is under it, whether a leap is clear. It lets go where its way drops and as it dies. The surface it is on is found again wherever the body is
 put - by a load, a script, the end of a scene -, so a save knows nothing of it. Its kind is `SupportKind::Surface`, and
 what is of the ground alone - snow, grass, prints, a run straight ahead - asks for that.
 
@@ -494,11 +498,12 @@ with its tree of cubes of 64 children (`Nav::AirColumn`).
   up from there (`Nav::Touch`, over a link of the kind takeoff), an attack out of a dive (`Nav::Stoop`).
 
 `CFlightRoute` is the way of one who flies. While nothing stands between a flyer and its goal, while its way is not found
-yet and where there is none, it flies straight at the goal. `CFlight` (`src/xrGame/flight.h`) puts the body, the way and
-the figures together and is what the helicopter and the crows fly by: it is told to go somewhere, to stay about a place,
-to go round it, to land, to attack, and does so until it is told something else. The perches of a level, the links of the
-kind takeoff that go both ways, are kept by `LevelAir`, each for one at a time. What scripts are told and what a save
-holds stays the flyer's own; nothing of a route is saved. A sound of flight goes by `FlightNumbers`.
+yet and where there is none, it flies straight at the goal; `leads_nowhere()` tells the one from the other. `CFlight`
+(`src/xrGame/flight.h`) puts the body, the way and the figures together and is what the helicopter and the crows fly by:
+it is told to go somewhere, to stay about a place, to go round it, to land, to attack, and does so until it is told
+something else. The perches of a level, the links of the kind takeoff that go both ways, are kept by `LevelAir`, each for
+one at a time. What scripts are told and what a save holds stays the flyer's own; nothing of a route is saved. A sound of
+flight goes by `FlightNumbers`.
 
 **The surfaces** of a level (`Nav::SurfaceSpace`) are a graph of surfels for a body of one size, a ball that rides on what
 it is on. A surfel is a place on the collision with the way it looks there: floors, walls and ceilings are of one kind.
@@ -546,12 +551,15 @@ A narrow vehicle and a wide one ask the same space for the room they need.
 under the driver's restrictions, has the next section found before the last one ends, and answers with the `ControlIntent` of
 a frame. Nothing of it is saved, and it knows no class of vehicle.
 - Of two places in a row it goes by the first without a stop: the way to the second is found from the end of the way to the
-  first and put after it. When there is none, the vehicle stops at the first and looks for it from there.
+  first and put after it. When there is none, the vehicle stops at the first and looks for it from there. What is known of
+  the places is `Nav::DriveGoals`: a driver who is told something new, or passes a place over for having no way there, keeps
+  of it only what is true of the place he goes to next.
 - It is no faster than it can stop on the ground its driver has seen (`Nav::speed_within`): he looks along the line from his
   eyes, through what is transparent and as far as the fog and the light let him, some looks a frame, and what he has seen he
   knows. So a corner, a crest and the dark slow it down by themselves.
 - A vehicle that pushes and does not get on is stopped by something nobody told it of. It takes that for an obstacle right
-  before it and looks for another way; stuck so about one place several times, it leads nowhere.
+  before it and looks for another way; stuck so about one place several times, it leads nowhere. After the rest of who found
+  no way it looks again, as if nothing had stood there.
 
 **The air, the surfaces and the roads are kept one way.** A level nobody asks about costs nothing, and nothing of them is
 kept on the disk.
@@ -599,11 +607,11 @@ actor, an NPC and a turret's gunner sit in it the same way, and no code of the a
   the room (`ExitSearch` over an `ExitRoom`, which the native tests make up), puts the body where the seat is in every
   frame, and tells the body (`sat_down`, `got_up`) and the scripts. Whoever sits hands the seat a `ControlIntent` a turn:
   the player's comes from his keys, an NPC's from the order of a script and from `SeatGunner`, which aims a seat's weapon.
-- `SeatDriver` is whoever drives without a hand on the keys: to a place, along a patrol path, after another one. It puts the
-  places it goes by into a `DriveCourse`, which knows the way to look at each of them, hands them two at a time to its
-  `CDriveRoute`, keeps the engine and the lights, and tells what came of it. What it drives it knows by `SeatDrive` alone,
-  which the host fills from the chassis (`SeatHost::drive_of`), a car with its headlights. The errand ends with the seat,
-  and nothing of it is saved: whoever gave it gives it again.
+- `SeatDriver` is whoever drives without a hand on the keys: to a place, to where a script moves a point, along a patrol
+  path, after another one. It puts the places it goes by into a `DriveCourse`, which knows the way to look at each of them,
+  hands them two at a time to its `CDriveRoute`, keeps the engine and the lights, and tells what came of it. What it drives
+  it knows by `SeatDrive` alone, which the host fills from the chassis (`SeatHost::drive_of`), a car with its headlights.
+  The errand ends with the seat, and nothing of it is saved: whoever gave it gives it again.
 - `SeatGunner` lays the weapon on the place its bullet meets the target at (`combat::meeting`): the target runs on, and what
   the seat is of carries the muzzle. His pace is that of his look in the world, so a platform that turns under him takes no
   aim away. Whom he fires at is the enemy his memory has chosen, or the nearest he sees when the hinges of the mount
@@ -835,14 +843,21 @@ the up of that frame, and no component y is read.
   of a step it does not go through the level by.
 - **A step** goes in three parts. In `Tune` it reads what it stands at, what bears it, what its owner wants of it, and makes
   a force of that; in `Go` the force, its weight and its contacts make its velocity; the bodies move; in `Arrive` it goes
-  its way, and finds what it stands at now. A character that no longer goes anywhere rests, and wakes by a will, a push
-  or a change of what it stands on.
+  its way, and finds what it stands at now. A character that no longer goes anywhere rests, and wakes by a will, a push,
+  a blow or a change of what it stands on. One that stands at free bodies rests as one of them: the solver lets them all
+  sleep in the same step, or none.
+- **Free bodies it meets** are told to it by the solver in its part of the step (`Meet`), whether it goes, rests or is
+  led; they are ground, wall and blow to it like anything else. The solver holds the two apart, and the friction between
+  them is the character's. One of four times its mass or more bears it: it goes along with that.
 - **Whether it holds on** to walls and ceilings is the word of its locomotion: a `MotionTarget` with `Locomotion::Surface`
   says so (`CPHMovementControl::SetLocomotion`). Then its up is that of the surface: it turns onto a wall that stands in
   its way, round an edge and along a ceiling, about the middle of its foot, and its weight presses it to where it goes. What
   has had nothing to hold on to for 0.2 s falls, and falls on its feet.
 - **Led from place to place** by its path it does not go by steps at all (`TryPosition`): the bodies in the way are asked,
-  the level is the path's care, and its up is the path's.
+  the level is the path's care, and its up is the path's. The place is refused, and it goes by the steps, while a blow
+  waits for its owner to ask about it, while a free body touches it, and where the actor holds it off.
+- **The actor keeps his distance** to the others by their types (`KeepApart`), at the beginning of every step and at rest
+  too: whoever comes nearer moves him, and is moved himself by the share of his mass when he gives way to the actor.
 - **A change of its box** - crouching, standing up - is a question (`TryBox`): the new box is taken where it stands or a
   little aside, or not at all. Things that take a shape of their own for the first time ask in the same way
   (`IActivationShape.h`).

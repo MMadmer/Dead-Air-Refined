@@ -154,7 +154,7 @@ The flakes of the sheet (WEATHER.md, "What falls"): a flake sinks at 0.6-1.5 m/s
 the whole wind (slant `atan(wind / fall)`, capped at 75 degrees), swings 5-20 cm round its line at 1-3 rad/s,
 is born in a 14 m column under the same map of the sky as the drops (no snow indoors or under roofs, crowns let
 it through), and lands without a crown or a sound. Flakes keep to the inner 60 % of the sheet's disc (past some 8 m
-one is under a pixel) and are camera-facing quads of 2-4.5 cm (`da_rain_flake.vs`), drawn by
+one is under a pixel) and are camera-facing quads of 2-4.5 cm (`da_rain.vs`, as the streaks), drawn by
 `da_rain_flake.ps`: a soft disc with a denser core, lit like the streaks with ice's
 forward scatter, fogged and soft against the scene - no texture asset. The count follows the heavier of the
 rain and snow rates on the same `r__rain_quality` ladder.

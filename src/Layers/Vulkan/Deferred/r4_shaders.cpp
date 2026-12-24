@@ -176,8 +176,12 @@ bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     permutation.source = {static_cast<pcstr>(fs->pointer()), size_t(fs->length())};
     // A shader that writes a display's colour is compiled, and known by its text, with the way into the linear scene.
     std::string wrapped;
-    if (pTarget[0] == 'p' && gs::TakeIntoScene(permutation.source, wrapped))
-        permutation.source = wrapped;
+    if (pTarget[0] == 'p')
+    {
+        static_cast<SPS*>(result)->states_light = gs::StatesLight(permutation.source, da_dxc_sources());
+        if (gs::TakeIntoScene(permutation.source, da_dxc_sources(), wrapped))
+            permutation.source = wrapped;
+    }
     permutation.entry = pFunctionName;
     permutation.target = pTarget;
 

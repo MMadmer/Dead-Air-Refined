@@ -22,13 +22,6 @@ namespace
 {
 constexpr float remembered_middle = 1.f; // of somebody whose feet alone are remembered
 
-Fvector middle_of(const CEntityAlive& body)
-{
-    Fvector middle;
-    body.Center(middle);
-    return middle;
-}
-
 // Who sits moves with what he sits on.
 Fvector velocity_of(CEntityAlive& body, const Fvector& middle)
 {

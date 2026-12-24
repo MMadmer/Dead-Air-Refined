@@ -2,7 +2,18 @@
 #ifndef DA_VISOR_H
 #define DA_VISOR_H
 
-#include "da_display.h"
+#include "da_tone.h"
+
+//	The curves between the frame the drops look at (img) and the pixel they are laid over (scene). A shader that states
+//	no light names the one it has put on its picture, or none.
+#ifndef DA_VISOR_TONE
+	#ifdef DA_SCENE_DISPLAYED
+		#define DA_VISOR_TONE(x) (x)
+	#else
+		#include "da_display.h"
+		#define DA_VISOR_TONE(x) da_display_tone(x)
+	#endif
+#endif
 
 //	The water standing on the actor's visor, drawn. The field it reads is solved elsewhere
 //	(da_visor_drops.ps, a fixed step into $user$visor_drops0); this is the optics of looking
@@ -267,7 +278,7 @@ float3 da_visor_water(Texture2D img, float2 uv, float3 scene)
 		const float2 fg = float2(-(tx1.y - tx0.y), (ty1.y - ty0.y)) * inv2mm;
 		const float2 foff = fg * (DA_VS_FILM_BEND * 0.004f);
 		//	img is the scene's light and scene the finished picture. The bend and the blur are
-		//	carried over as the difference the curves (da_display_tone) make of the
+		//	carried over as the difference the curves (DA_VISOR_TONE) make of the
 		//	bent, blurred sample and the plain one, so the finished pixel stays the base: returning
 		//	the raw sample itself put an untoned - darker - copy of the frame wherever there was any
 		//	film at all. Carried as their ratio, clamped to 0.5-2, a bright pixel beside a dark one
@@ -277,7 +288,7 @@ float3 da_visor_water(Texture2D img, float2 uv, float3 scene)
 		const float thick = smoothstep(DA_VS_FILM_ON, DA_VS_FILM_FULL, film);
 		const float3 bent = da_visor_gather(img, saturate(uv + foff), 0.0005f + 0.005f * thick);
 		const float3 plain = img.SampleLevel(smp_rtlinear, uv, 0).rgb;
-		const float3 through = max(scene + da_display_tone(bent) - da_display_tone(plain), 0.0f);
+		const float3 through = max(scene + DA_VISOR_TONE(bent) - DA_VISOR_TONE(plain), 0.0f);
 		const float haze = thick * DA_VS_FILM_HAZE;
 		const float lum = dot(through, float3(0.30f, 0.59f, 0.11f));
 		//	Wet glass scatters forward: contrast drops, the blacks lift a little and the colour goes

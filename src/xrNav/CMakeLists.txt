@@ -26,6 +26,7 @@ target_sources_grouped(
     "ClimbBody.h"
     "Crossing.cpp"
     "Crossing.h"
+    "DriveGoals.h"
     "FlightBody.cpp"
     "FlightBody.h"
     "FlightFigures.cpp"

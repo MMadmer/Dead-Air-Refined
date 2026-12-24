@@ -12,18 +12,20 @@
 //   jump.led             = on: of a pack only the leader is the one to jump
 //   jump.up_at           = <metres>: whom stands higher by so much is jumped at by any of them, at any angle
 //   turn_jump.<name>     = <left>[ > <then>], <right>[ > <then>], <degrees>[, stops_at_once][, once]
-//   run_attack           = on | unless <a key of the creature's section>
+//   run_attack           = <motion>[, <motion>...]: strikes as it runs, with any of them
 //   threaten             = <motion>, <seconds until it tells>[, <percent>]: with the chance, once an attack has begun
 //                          and with a cry
 //   on.<event>           = once <place> | hold <place>[, last]: plays the motion through, or for as long as it lasts
 //
-// A motion is named as in the model, a place and a gait as in motion_set.h. "off" takes a row out.
+// A motion is named as in the model, a place and a gait as in motion_set.h. "off" takes a row out. A move whose
+// motion the model lacks is not made.
 #pragma once
 
 #include "ai_monster_defs.h"
 #include "row_text.h"
 
 #include <array>
+#include <functional>
 
 struct CreatureMoves
 {
@@ -90,11 +92,13 @@ struct CreatureMoves
     Jump jump;
     xr_vector<TurnJump> turn_jumps;
     Threat threat;
-    bool run_attack{};
-    shared_str run_attack_unless; // a key of the creature's section
+    xr_vector<shared_str> run_attacks;
     std::array<Reaction, size_t(Event::Count)> reactions;
 
     RowText::Reading read(const RowText::Row& row, xr_string& mistake);
+
+    // Leaves what a model with these motions can do: a move that waits for the end of a motion nobody plays never ends.
+    void keep_playable(const std::function<bool(const shared_str&)>& has);
 
     // The event a state asks a motion of its own for (ASP_...).
     static u32 asked_by(Event event);

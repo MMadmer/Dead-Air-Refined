@@ -359,29 +359,34 @@ void repair_worker(const std::stop_token& stop)
 // A file that cannot be reached and a failed allocation end the pass, not the process: the installation counts as
 // incomplete, and the window offers to try again.
 template <class Pass>
+bool guarded(const Pass& pass)
+{
+    try
+    {
+        pass();
+        return true;
+    }
+    catch (const std::exception& reason)
+    {
+        using ContentService::Failure;
+        using ContentService::Stage;
+        ServiceState& instance = service();
+        Msg("! [content] the work was given up: %s", reason.what());
+        const Stage stage = instance.stage.exchange(Stage::None, std::memory_order_acq_rel);
+        instance.failure.store(stage == Stage::Downloading ? Failure::Download :
+                stage == Stage::Installing                 ? Failure::Install :
+                                                             Failure::Check,
+            std::memory_order_release);
+        instance.verifyStarted.store(false, std::memory_order_release);
+        instance.state.store(ContentService::State::Incomplete, std::memory_order_release);
+        return false;
+    }
+}
+
+template <class Pass>
 std::jthread start_pass(Pass pass)
 {
-    return std::jthread([pass = std::move(pass)](const std::stop_token& stop)
-    {
-        try
-        {
-            pass(stop);
-        }
-        catch (const std::exception& reason)
-        {
-            using ContentService::Failure;
-            using ContentService::Stage;
-            ServiceState& instance = service();
-            Msg("! [content] the work was given up: %s", reason.what());
-            const Stage stage = instance.stage.exchange(Stage::None, std::memory_order_acq_rel);
-            instance.failure.store(stage == Stage::Downloading ? Failure::Download :
-                    stage == Stage::Installing                 ? Failure::Install :
-                                                                 Failure::Check,
-                std::memory_order_release);
-            instance.verifyStarted.store(false, std::memory_order_release);
-            instance.state.store(ContentService::State::Incomplete, std::memory_order_release);
-        }
-    });
+    return std::jthread([pass = std::move(pass)](const std::stop_token& stop) { guarded([&] { pass(stop); }); });
 }
 
 // The cheap pass, split out from the public entry point so that every early return still gets
@@ -578,7 +583,7 @@ void ContentService::Initialize()
     if (instance.state.load(std::memory_order_acquire) != State::Unknown)
         return;
 
-    run_initial_pass(instance);
+    guarded([&] { run_initial_pass(instance); });
     instance.initialProblems = instance.problems.size();
 
     // Not left to the main menu. A launch that goes straight into a level - `-start`, or the
@@ -634,8 +639,10 @@ void ContentService::ForceVerify()
     instance.latchedOnly.store(false, std::memory_order_release);
     instance.checkGame.store(true, std::memory_order_release);
     instance.failure.store(Failure::None, std::memory_order_release);
-    run_initial_pass(instance);
+    const bool examined = guarded([&] { run_initial_pass(instance); });
     instance.initialProblems = instance.problems.size();
+    if (!examined)
+        return;
 
     if (instance.state.load(std::memory_order_acquire) == State::Recovery)
     {

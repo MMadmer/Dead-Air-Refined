@@ -264,9 +264,15 @@ static cl_environment<[](const env::EnvironmentFrame& e)
     { return of_color(e.lightning.direction, e.lightning.active ? 1.f : 0.f); }> binder_da_flash_dir;
 static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.color); }> binder_da_flash_color;
 static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.sky); }> binder_da_flash_sky;
-static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.deck[0]); }> binder_da_flash_a;
+static cl_environment<[](const env::EnvironmentFrame& e)
+    { return of_color(e.lightning.deck[0], e.lightning.active ? 1.f : 0.f); }> binder_da_flash_a;
 static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.deck[1]); }> binder_da_flash_m;
 static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.deck[2]); }> binder_da_flash_b;
+// What the flash adds to the fog and to the light of the sky's source.
+static cl_environment<[](const env::EnvironmentFrame& e)
+    { return of_color(Fvector().sub(e.FogColor(), e.weather.fog_color)); }> binder_da_flash_fog;
+static cl_environment<[](const env::EnvironmentFrame& e)
+    { return e.lightning.active ? of_color(Fvector().sub(e.KeyLight().color, e.weather.sun_color)) : Fvector4{}; }> binder_da_flash_sun;
 
 // The sun over the sky's pictures (da_sky_relight.h).
 static cl_environment<[](const env::EnvironmentFrame& e) { return da_sky_sun(e.weather); }> binder_da_sky_sun;
@@ -1225,6 +1231,15 @@ void CBlender_Compile::SetMapping()
     r_Constant("da_flash_a", &binder_da_flash_a);
     r_Constant("da_flash_m", &binder_da_flash_m);
     r_Constant("da_flash_b", &binder_da_flash_b);
+    // The names the sky's shaders of a mod may read the flash by.
+    r_Constant("da_lightning_a", &binder_da_flash_a);
+    r_Constant("da_lightning_m", &binder_da_flash_m);
+    r_Constant("da_lightning_b", &binder_da_flash_b);
+    r_Constant("da_lightning2", &binder_da_flash_color);
+    r_Constant("da_lightning_fog", &binder_da_flash_fog);
+    r_Constant("da_lightning_sun", &binder_da_flash_sun);
+    r_Constant("da_sun_dir_real", &binder_da_sun_dir);
+    r_Constant("da_lightning_sky", &binder_da_flash_sky);
     r_Constant("da_sky_sun", &binder_da_sky_sun);
     r_Constant("da_sky_drawn", &binder_da_sky_drawn);
     r_Constant("da_cloud_debug", &binder_da_cloud_debug);

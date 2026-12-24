@@ -1,5 +1,6 @@
 #pragma once
 #include "control_combase.h"
+#include "Include/xrRender/KinematicsAnimated.h"
 
 class CControlRunAttack : public CControl_ComCustom<>
 {
@@ -11,7 +12,11 @@ class CControlRunAttack : public CControl_ComCustom<>
 
     u32 m_time_next_attack{};
 
+    xr_vector<MotionID> m_motions; // it does not run at anybody without one
+
 public:
+    void take(xr_vector<MotionID> motions) { m_motions = std::move(motions); }
+
     void load(LPCSTR section) override;
     void reinit() override;
 

@@ -66,9 +66,9 @@ lights' specular in red and the sky's in green, after the tone map), `r__spec_f0
 
 ## 5. Glass
 
-The blended env-mapped models - windows of vehicles and machines (`models_xwindows.s`), the EbB blender's
-transparent models - are drawn forward over the tone-mapped frame (`model_env_lq.vs/.ps`), after DOOM Eternal's
-glass:
+The blended env-mapped models - windows of vehicles and machines (`models_xwindows.s`), the Monolith's
+crystal (`models_xmonolith.s`), the EbB blender's transparent models - are drawn forward over the tone-mapped
+frame (`model_env_lq.vs/.ps`), after DOOM Eternal's glass:
 
 - **What was there:** a fixed daylight cube (`sky\sky_5_cube`) blended into the texture by its alpha, lit by the R1
   hemisphere: a car's windows shone with the day at night and never took the weather's sky.

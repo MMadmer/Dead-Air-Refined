@@ -32,7 +32,7 @@ void CDetailManager::cache_Task(int gx, int gz, Slot* D)
 {
     int sx = cg2w_X(gx);
     int sz = cg2w_Z(gz);
-    DetailSlot& DS = QueryDB(sx, sz);
+    const DetailSlot DS = QueryDB(sx, sz);
 
     D->empty = (DS.id0 == DetailSlot::ID_Empty) && (DS.id1 == DetailSlot::ID_Empty) &&
         (DS.id2 == DetailSlot::ID_Empty) && (DS.id3 == DetailSlot::ID_Empty);
@@ -244,23 +244,18 @@ void CDetailManager::cache_Update(int v_x, int v_z, Fvector& view)
     }
 }
 
-DetailSlot& CDetailManager::QueryDB(int sx, int sz)
+// The slot of a place, empty past the edges of the grid. Of a model the level does not have nothing grows.
+DetailSlot CDetailManager::QueryDB(int sx, int sz) const
 {
-    int db_x = sx + dtH.x_offs();
-    int db_z = sz + dtH.z_offs();
-    if ((db_x >= 0) && (db_x < int(dtH.x_size())) && (db_z >= 0) && (db_z < int(dtH.z_size())))
+    const int db_x = sx + dtH.x_offs();
+    const int db_z = sz + dtH.z_offs();
+    const bool inside = db_x >= 0 && db_x < int(dtH.x_size()) && db_z >= 0 && db_z < int(dtH.z_size());
+    DetailSlot slot = inside ? dtSlots[db_z * dtH.x_size() + db_x] : DetailSlot{};
+    for (u32 i = 0; i < dm_obj_in_slot; ++i)
     {
-        u32 linear_id = db_z * dtH.x_size() + db_x;
-        return dtSlots[linear_id];
+        if (!inside || slot.r_id(i) >= objects.size())
+            slot.w_id(i, DetailSlot::ID_Empty);
     }
-    else
-    {
-        // Empty slot
-        DS_empty.w_id(0, DetailSlot::ID_Empty);
-        DS_empty.w_id(1, DetailSlot::ID_Empty);
-        DS_empty.w_id(2, DetailSlot::ID_Empty);
-        DS_empty.w_id(3, DetailSlot::ID_Empty);
-        return DS_empty;
-    }
+    return slot;
 }
 } // namespace xray::render

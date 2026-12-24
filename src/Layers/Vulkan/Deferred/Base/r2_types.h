@@ -27,6 +27,7 @@ namespace xray::render
 
 // 3D PDA: the whole PDA dialog rasterized once per frame; the pda screen material samples it.
 #define     r2_RT_ui            "$user$ui"
+#define     r2_RT_SSR_display   "$user$ssr_display" // --- the same in display colours, for shaders that state no light
 #define     r2_RT_generic0      "$user$generic0"
 
 #define     r2_RT_generic1      "$user$generic1"
@@ -47,6 +48,7 @@ namespace xray::render
 #define     r2_RT_taa_resolve   "$user$taa_resolve"  // camera-TAA resolve MRT1: this frame's history before the copy
 #define     r2_RT_reactive      "$user$reactive"     // upscaler reactive mask, R8, render size
 #define     r2_RT_upscaled      "$user$upscaled"     // upscaler output, RGBA16F + UAV, display size
+#define     r2_RT_upscaled_display "$user$upscaled_display" // the same in display colours, for a last pass that states no light
 #define     r2_RT_post_display  "$user$post_display" // combine_2 and the flares at display size, read by phase_pp
 #define     r2_RT_velocity      "$user$velocity"     // motion vectors, RG16F, render size: G-buffer MRT 2
 #define     r2_RT_da_mblur_vz   "$user$da_mblur_vz"   // motion blur: half motion and depth per render pixel, RGBA16F

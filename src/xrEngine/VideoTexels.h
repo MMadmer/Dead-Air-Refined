@@ -9,6 +9,9 @@
 
 namespace VideoTexels
 {
+// No surface is wider or higher: a film that is larger is refused before room is made for its pictures.
+constexpr u32 LARGEST = 16384;
+
 struct Plane
 {
     const u8* samples{};

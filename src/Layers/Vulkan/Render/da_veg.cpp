@@ -186,13 +186,13 @@ struct CpuSpan
 // ======================================================================================================
 namespace da_veg
 {
-bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav, bool srv, u32 misc, pcstr name)
+bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav, bool srv, u32 misc, pcstr name, u32 bind)
 {
     b.release();
     gvk::BufferDesc desc{};
     desc.ByteWidth = std::max((bytes + 15) & ~15u, 16u);
     desc.Usage = gvk::USAGE_DEFAULT;
-    desc.BindFlags = (srv ? gvk::BIND_SHADER_RESOURCE : 0u) | (uav ? gvk::BIND_UNORDERED_ACCESS : 0u);
+    desc.BindFlags = bind | (srv ? gvk::BIND_SHADER_RESOURCE : 0u) | (uav ? gvk::BIND_UNORDERED_ACCESS : 0u);
     desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS | misc;
     xr_vector<u8> padded;
     gvk::SubresourceData data{};

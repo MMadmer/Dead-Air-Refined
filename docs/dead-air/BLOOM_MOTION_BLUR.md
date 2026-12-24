@@ -74,7 +74,8 @@ passes, before the bloom, and a third on the frames that show its result.
 - **The distortion's glow** (`da_exposure_blur.cs`): the picture blurred by a separable Gaussian (`r2_ls_bloom_kernel_g`,
   the gain is fixed, so the bloom slider moves neither it nor the exposure). combine_2 shows it through a distortion
   that blurs what is behind it. The texture is `$user$bloom1`. It is blurred on the frames whose final pass reads it: the
-  engine's reads it only while something in the frame distorts, a mod's `combine_2_naa.ps` whenever it names `s_bloom`.
+  engine's reads it only while something in the frame distorts, a mod's `combine_2_naa.ps` whenever it names `s_bloom`
+  (what such a pass is given of the scene: `OUTPUT_TRANSFORM.md`, section 3).
 
 Against the original raster chain, which read an eight-bit source through an eight-bit picture (synthetic frames,
 computed): the exposure of a day, a dusk and a wall in the face differs by less than 0.5 %, of a night by 2.8 % and of a

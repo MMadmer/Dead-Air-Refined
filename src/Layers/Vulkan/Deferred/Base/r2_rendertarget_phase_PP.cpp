@@ -64,6 +64,9 @@ void CRenderTarget::u_calc_tc_duality_ss(Fvector2& r0, Fvector2& r1, Fvector2& l
     l1.set(p1.x, p1.y);
 }
 
+// combine_2 writes rt_PostDisplay where there is one, else rt_Color.
+const ref_shader& CRenderTarget::post_process() const { return rt_PostDisplay ? s_postprocess_display : s_postprocess; }
+
 bool CRenderTarget::u_need_PP()
 {
     // Below this no value moves a pixel of the display by half a step.
@@ -72,7 +75,9 @@ bool CRenderTarget::u_need_PP()
     const Fvector& add = param_color_add;
     return param_blur > seen || param_gray > seen || param_noise > seen || param_duality_h > seen || param_duality_v > seen ||
         subst_alpha(param_color_base, 0) != neutral_base || _abs(add.x) > seen || _abs(add.y) > seen || _abs(add.z) > seen ||
-        ps_r1_pps_u != 0.f || ps_r1_pps_v != 0.f || u_need_CM();
+        ps_r1_pps_u != 0.f || ps_r1_pps_v != 0.f || u_need_CM() ||
+        // The original game runs its post process on every frame: one made for it may hold a look of its own.
+        !states_light(*post_process()->E[0]);
 }
 
 bool CRenderTarget::u_need_CM()
@@ -105,9 +110,7 @@ void CRenderTarget::phase_pp()
     //	Element 0 for for normal post-process
     //	Element 4 for color map post-process
     bool bCMap = u_need_CM();
-    // combine_2 writes rt_PostDisplay where there is one, else rt_Color.
-    const ref_shader& postprocess = rt_PostDisplay ? s_postprocess_display : s_postprocess;
-    RCache.set_Element(postprocess->E[bCMap ? 4 : 0]);
+    RCache.set_Element(post_process()->E[bCMap ? 4 : 0]);
 
     int gblend = clampr(iFloor((1 - param_gray) * 255.f), 0, 255);
     int nblend = clampr(iFloor((1 - param_noise) * 255.f), 0, 255);

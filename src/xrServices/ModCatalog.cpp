@@ -36,6 +36,7 @@
 namespace
 {
 using ModCatalog::Entry;
+using ModCatalog::PostFailure;
 using ModCatalog::PostState;
 using ModCatalog::Snapshot;
 using ModCatalog::Status;
@@ -348,7 +349,7 @@ Net::Fetch fetch_from_mirrors(Net::Client& client, std::string_view name, size_t
     for (const xr_string& mirror : mirrors())
     {
         last = Net::FetchText(client, {.url = std::string(mirror).append(name)}, limit, body, error, service().stop.get_token());
-        if (last != Net::Fetch::Failed)
+        if (last == Net::Fetch::Ok || last == Net::Fetch::NotFound)
             return last;
     }
     return last;
@@ -712,7 +713,7 @@ void run_reviews(Net::Client& client, const xr_string& id)
     reviews->id = id;
     std::string body, error;
     const Net::Fetch fetched = fetch_from_mirrors(client, "reviews/" + id + ".txt", SmallFileLimit, body, error);
-    if (fetched == Net::Fetch::Failed)
+    if (fetched != Net::Fetch::Ok && fetched != Net::Fetch::NotFound)
     {
         reviews->status = Status::Failed;
         reviews->error = error;
@@ -971,12 +972,18 @@ private:
     xr_string m_id;
 };
 
-void set_post(PostState state, xr_string error = {})
+void set_post(PostState state, PostFailure failure = PostFailure::None)
 {
     CatalogService& s = service();
     std::lock_guard lock(s.mutex);
     s.post.state = state;
-    s.post.error = std::move(error);
+    s.post.failure = failure;
+}
+
+void fail_post(const xr_string& id, PostFailure failure, pcstr reason)
+{
+    Msg("! [catalog] the review of [%s] was not sent: %s", id.c_str(), reason);
+    set_post(PostState::Failed, failure);
 }
 
 // The identity's proof of work is paid once: the nonce is kept next to the catalog, where no
@@ -1026,19 +1033,19 @@ void run_post(Net::Client& client, const ReviewDraft& draft)
     const std::shared_ptr<const XMS::Catalog::Index> index = XMS::Catalog::Current();
     if (!index || index->reviews.inboxUrl.empty() || index->reviews.inboxField.empty())
     {
-        set_post(PostState::Failed, "reviews cannot be written in this catalog");
+        fail_post(draft.id, PostFailure::Closed, "reviews cannot be written in this catalog");
         return;
     }
     Identity identity;
     xr_string error, identityNonce;
     if (!identity.Open(error))
     {
-        set_post(PostState::Failed, error);
+        fail_post(draft.id, PostFailure::Identity, error.c_str());
         return;
     }
     if (!identity_proof(identity, index->reviews.identityBits, identityNonce))
     {
-        set_post(PostState::Failed, "cancelled");
+        fail_post(draft.id, PostFailure::Unexpected, "no proof of work");
         return;
     }
     set_post(PostState::Working);
@@ -1059,14 +1066,14 @@ void run_post(Net::Client& client, const ReviewDraft& draft)
     u64 nonce = 0;
     if (!proof_of_work("xms-review|" + body, index->reviews.reviewBits, nonce, service().stop.get_token()))
     {
-        set_post(PostState::Failed, "cancelled");
+        fail_post(draft.id, PostFailure::Unexpected, "no proof of work");
         return;
     }
     body += "pow = " + xr_string(std::to_string(nonce).c_str()) + "\n";
     u8 signature[64];
     if (!identity.Sign(body, signature))
     {
-        set_post(PostState::Failed, "the review could not be signed");
+        fail_post(draft.id, PostFailure::Identity, "the review could not be signed");
         return;
     }
     body += "[signature]\nkey = " + identity.Public() + "\nsig = " + identity.Id() + ":";
@@ -1080,9 +1087,10 @@ void run_post(Net::Client& client, const ReviewDraft& draft)
         .body = std::string(index->reviews.inboxField) + "=" + Net::EncodeForm(body)}, 1024 * 1024, answer, service().stop.get_token());
     if (failure != Net::Failure::None || answer.status < 200 || answer.status >= 400)
     {
-        error = failure != Net::Failure::None ? Net::Describe(failure) : ("HTTP " + std::to_string(answer.status)).c_str();
-        Msg("! [catalog] the review of [%s] was not sent: %s", draft.id.c_str(), error.c_str());
-        set_post(PostState::Failed, std::move(error));
+        if (failure != Net::Failure::None)
+            fail_post(draft.id, PostFailure::Network, Net::Describe(failure));
+        else
+            fail_post(draft.id, PostFailure::Server, ("HTTP " + std::to_string(answer.status)).c_str());
         return;
     }
     Msg("* [catalog] review of [%s] %s sent (%u star(s), identity %s)", draft.id.c_str(), draft.version.c_str(), draft.stars,
@@ -1233,25 +1241,22 @@ std::shared_ptr<const ModCatalog::Reviews> ModCatalog::GetReviews(pcstr id)
 
 bool ModCatalog::HasVirusTotalKey() { return !vt_key().empty(); }
 
-bool ModCatalog::SetVirusTotalKey(pcstr key, xr_string& error)
+ModCatalog::KeyKept ModCatalog::SetVirusTotalKey(pcstr key)
 {
     const xr_string value = xr_lowered(trim(key ? key : ""));
     if (!is_hex64(value))
-    {
-        error = "a VirusTotal key is 64 hexadecimal characters";
-        return false;
-    }
+        return KeyKept::Malformed;
     if (XMS::Catalog::QaMode())
     {
-        error = "the QA run takes its key from DAR_QA_VT_KEY";
-        return false;
+        Msg("! [catalog] the VirusTotal key was not stored: a QA run takes its key from DAR_QA_VT_KEY");
+        return KeyKept::NotStored;
     }
     if (!KeyStore::Keep(VtCredential, value))
     {
-        error = "the key could not be stored";
-        return false;
+        Msg("! [catalog] the VirusTotal key was not stored: the system's key storage did not take it");
+        return KeyKept::NotStored;
     }
-    return true;
+    return KeyKept::Yes;
 }
 
 void ModCatalog::ForgetVirusTotalKey()
@@ -1297,32 +1302,48 @@ size_t ModCatalog::TextLength(std::string_view utf8)
     return static_cast<size_t>(std::ranges::count_if(utf8, [](char c) { return (static_cast<u8>(c) & 0xC0) != 0x80; }));
 }
 
-bool ModCatalog::PostReview(pcstr id, u32 stars, const xr_string& text, const xr_string& name, xr_string& error)
+pcstr ModCatalog::Advice(PostFailure failure)
+{
+    switch (failure)
+    {
+    case PostFailure::None: break;
+    case PostFailure::Closed: return "st_mods_review_fail_closed";
+    case PostFailure::Draft: return "st_mods_review_fail_draft";
+    case PostFailure::Busy: return "st_mods_review_fail_busy";
+    case PostFailure::Identity: return "st_mods_review_fail_identity";
+    case PostFailure::Network: return "st_mods_review_fail_network";
+    case PostFailure::Server: return "st_mods_review_fail_server";
+    case PostFailure::Unexpected: return "st_mods_review_fail_unexpected";
+    }
+    return "";
+}
+
+ModCatalog::PostFailure ModCatalog::PostReview(pcstr id, u32 stars, const xr_string& text, const xr_string& name)
 {
     const std::shared_ptr<const Snapshot> snapshot = Current();
-    const XMS::Module* module = id ? XMS::FindModule(id) : nullptr;
+    const XMS::Module* module = XMS::FindModule(id);
     const xr_string body(trim(text));
     const size_t length = TextLength(body);
+    const auto refuse = [id](PostFailure failure, pcstr reason)
+    {
+        Msg("! [catalog] review of [%s] not sent: %s", id, reason);
+        return failure;
+    };
     if (!snapshot->reviewsWritable)
-        error = "reviews cannot be written in this catalog";
+        return refuse(PostFailure::Closed, "reviews cannot be written in this catalog");
     // the catalog's module, not another author's under the same id
-    else if (!module || !XMS::Catalog::IsCatalogModule(*module) || !snapshot->Find(id))
-        error = "only an installed module of the catalog can be reviewed";
-    else if (stars < 1 || stars > 5)
-        error = "pick from one to five stars";
-    else if (length < ReviewMinimum || length > ReviewMaximum)
-        error = "a review is 30 to 2000 characters long";
-    if (!error.empty())
-        return false;
+    if (!module || !XMS::Catalog::IsCatalogModule(*module) || !snapshot->Find(id))
+        return refuse(PostFailure::Closed, "only an installed module of the catalog can be reviewed");
+    if (stars < 1 || stars > 5)
+        return refuse(PostFailure::Draft, "pick from one to five stars");
+    if (length < ReviewMinimum || length > ReviewMaximum)
+        return refuse(PostFailure::Draft, "a review is 30 to 2000 characters long");
 
     CatalogService& s = service();
     {
         std::lock_guard lock(s.mutex);
         if (s.post.state == PostState::Identity || s.post.state == PostState::Working || s.post.state == PostState::Sending)
-        {
-            error = "a review is being sent";
-            return false;
-        }
+            return refuse(PostFailure::Busy, "a review is being sent");
         s.post = {};
         s.post.state = PostState::Working;
         s.post.id = id;
@@ -1348,8 +1369,8 @@ bool ModCatalog::PostReview(pcstr id, u32 stars, const xr_string& text, const xr
     }
     draft.name = xr_string(trim(plain_text(shortName, false)));
     enqueue([draft](Net::Client& client) { run_post(client, draft); },
-        [](pcstr reason) { set_post(PostState::Failed, reason); });
-    return true;
+        [reviewed = draft.id](pcstr reason) { fail_post(reviewed, PostFailure::Unexpected, reason); });
+    return PostFailure::None;
 }
 
 ModCatalog::PostStatus ModCatalog::GetPostStatus()

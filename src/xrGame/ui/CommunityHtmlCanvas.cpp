@@ -392,9 +392,17 @@ bool CommunityHtmlCanvas::read_local(const char* src, xr_vector<u8>& bytes) cons
 
 void CommunityHtmlCanvas::import_css(litehtml::string& text, const litehtml::string& url, litehtml::string&)
 {
+    // litehtml follows an import as deep as it leads, and a sheet may bring in itself under any of its names.
+    constexpr u32 most = 64;
     xr_vector<u8> bytes;
-    if (read_local(url.c_str(), bytes))
-        text.assign(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    if (m_sheets > most || !read_local(url.c_str(), bytes))
+        return;
+    if (++m_sheets > most)
+    {
+        Msg("! [screens] %s: a page has at most %u style sheets, the rest is left out", m_folder.c_str(), most);
+        return;
+    }
+    text.assign(reinterpret_cast<const char*>(bytes.data()), bytes.size());
 }
 
 void CommunityHtmlCanvas::load_image(const char* src, const char*, bool)

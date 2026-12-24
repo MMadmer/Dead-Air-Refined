@@ -1,13 +1,21 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// What the services make of the files a release publishes. The files come from outside: whatever they hold, nothing of them
-// reaches a path or a package that the author did not name.
+// What the services make of the files a release publishes, and what they tell the player of a failure. The files come from outside:
+// whatever they hold, nothing of them reaches a path or a package that the author did not name.
 
 #include "xrCore/xrCore.h"
+#include "xrServices/BugReportService.h"
+#include "xrServices/ModCatalog.h"
 #include "xrServices/ModRelease.h"
+#include "xrServices/ModUpdateService.h"
 
 #include "rule_cases.h"
+
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <set>
 
 namespace
 {
@@ -34,6 +42,26 @@ bool index_read(std::string_view records, xr_string& error)
 xr_string file(std::string_view numbers, std::string_view path)
 {
     return "file " + xr_string(Digest) + " " + xr_string(numbers) + " " + xr_string(path) + "\n";
+}
+
+// Every kind of failure up to `last` has a string of its own in both languages.
+template <class Failure>
+void check_advice(pcstr (*advice)(Failure), Failure last, pcstr table)
+{
+    const std::filesystem::path tables =
+        std::filesystem::path(GRIZZLY_TESTS_FOLDER) / "../../packaging/dead-air-x64/compatibility/gamedata/configs/text";
+    for (pcstr language : {"eng", "rus"})
+    {
+        std::ifstream file(tables / language / table, std::ios::binary);
+        const std::string text{std::istreambuf_iterator<char>(file), {}};
+        std::set<std::string> ids;
+        for (int kind = 1; kind <= static_cast<int>(last); ++kind)
+        {
+            const std::string id = advice(static_cast<Failure>(kind));
+            CHECK(!id.empty() && ids.insert(id).second, "%s: kind %d", table, kind);
+            CHECK(text.find("<string id=\"" + id + "\">") != std::string::npos, "%s/%s: %s", language, table, id.c_str());
+        }
+    }
 }
 } // namespace
 
@@ -62,6 +90,19 @@ TEST(services, a_release_names_its_index_and_packages)
     CHECK(!ModRelease::ParseDescriptor(descriptor_text() + "AUTHOR.MOD-1.2.0.ZIP = 5, " + xr_string(Digest) + "\r\n", descriptor, error));
 }
 
+TEST(services, a_release_is_of_a_module_that_names_a_folder)
+{
+    for (const std::string_view id : {"..", "author.mod.", "...", "Author.mod", "a/b"})
+    {
+        xr_string text = descriptor_text();
+        text.replace(text.find("author.mod"), 10, id);
+        ModRelease::Descriptor descriptor;
+        xr_string error;
+        CHECK(!ModRelease::ValidModuleId(id) && !ModRelease::ParseDescriptor(text, descriptor, error), "%s", text.c_str());
+    }
+    CHECK(ModRelease::ValidModuleId("author.mod") && ModRelease::ValidModuleId("_x-"));
+}
+
 TEST(services, an_index_stays_inside_its_packages)
 {
     xr_string error;
@@ -87,4 +128,11 @@ TEST(services, a_path_of_a_release_is_a_plain_one)
     xr_string why;
     for (const Net::Json& row : tests::rule_cases("catalog_paths"))
         CHECK(ModRelease::CatalogPathAllowed(row.Text("path"), why) == row.Bool("allowed"), "%s", row.Text("path").c_str());
+}
+
+TEST(services, a_failure_tells_the_player_what_to_do)
+{
+    check_advice(BugReportService::Advice, BugReportService::Failure::Unexpected, "dead_air_x64.xml");
+    check_advice(ModUpdateService::Advice, ModUpdateService::Failure::Unexpected, "dead_air_x64_mods.xml");
+    check_advice(ModCatalog::Advice, ModCatalog::PostFailure::Unexpected, "dead_air_x64_mods.xml");
 }

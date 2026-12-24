@@ -39,6 +39,7 @@ namespace xray::render
 {
 class CRenderTarget;
 class dxRender_Visual;
+struct VisualTables;
 
 // TODO: move it into separate file.
 struct i_render_phase
@@ -381,7 +382,8 @@ private:
 
     void LoadOverlayVisuals();
     void UnloadOverlayVisuals();
-    bool AttachOverlayVisual(const XMS::Module& module, pcstr level_name, pcstr rel_file, int forced_sector);
+    bool AttachOverlayVisual(
+        const XMS::Module& module, pcstr level_name, pcstr rel_file, int forced_sector, const VisualTables& level);
     u32 HideOverlayGeometry(const Fbox& region, bool overlap, int forced_sector);
 
     // XMS visual overlays: module-supplied world-space .ogf parented to a sector root.
@@ -522,6 +524,8 @@ public:
     // tail (da_texture_stream.h): asks for the resident tail of a streamed texture instead of its whole chain.
     gvk::Resource* texture_load(pcstr fname, u32& msize, DaTextureTail* tail = nullptr);
 
+    // A loaded shader states no light and reads the copy of the scene: pass_grab makes one in display colours too.
+    std::atomic<bool> scene_copy_displayed{};
     bool shader_compile(pcstr name, IReader* fs,
         pcstr pFunctionName, pcstr pTarget, u32 Flags, void*& result) override;
 

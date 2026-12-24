@@ -131,7 +131,8 @@ Touch::Side Contacts::side_of(const Met& met, JPH::Vec3Arg point, JPH::Vec3Arg n
     side.bone = met.bone;
     side.middle = to_engine(middle_of(body, met.part));
     side.energy = mass * half_square(std::max(0.f, -(body.GetLinearVelocity() - fall).Dot(normal)));
-    side.impact = _abs((body.GetPointVelocity(point) - fall).Dot(normal)) * _sqrt(mass);
+    side.comes = -(body.GetPointVelocity(point) - fall).Dot(normal);
+    side.impact = _abs(side.comes) * _sqrt(mass);
     return side;
 }
 

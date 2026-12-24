@@ -127,12 +127,34 @@ float3 da_scene_measured(float4 opaque)
 	return opaque.rgb;
 }
 
+// What a shader reads of the scene, as the toned, graded picture. A pixel shader that states no light is given the scene
+// as that picture (DA_SCENE_DISPLAYED, docs/dead-air/OUTPUT_TRANSFORM.md, section 3).
+float3 da_scene_shown(float3 c)
+{
+#ifdef DA_SCENE_DISPLAYED
+	return c;
+#else
+	return da_scene_to_display(c);
+#endif
+}
+
+// The brightest a toned colour gets before the film curve, which makes 0.804 of it: the tone curve reaches 1 at its white
+// point, and past that an sRGB picture is white and an HDR one has its highlights.
+#define DA_TONED_CEILING	1.0f
+
+float3 da_display_toned(float3 scene) { return min(da_scene_shown(scene), DA_TONED_CEILING); }
+
 // The scene as the final pass reads it: an upscaler's reconstruction overshoots the range both ways.
 float3 da_display_scene(float3 c) { return clamp(c, 0.0f, DA_SCENE_PEAK); }
 
 // The space the filters of the linear scene work in (the temporal history, the edges' blend, the sharpening): a lone
-// bright texel weighs no more there than a dim one, and every channel stays under 1.
+// bright texel weighs no more there than a dim one, and every channel stays under 1. The toned picture is such a space.
+#ifdef DA_SCENE_DISPLAYED
+float3 da_scene_fold(float3 c) { return c; }
+float3 da_scene_unfold(float3 c) { return c; }
+#else
 float3 da_scene_fold(float3 c) { return c / (1.0f + max(c.r, max(c.g, c.b))); }
 float3 da_scene_unfold(float3 c) { return c / max(1.0f - max(c.r, max(c.g, c.b)), 1.0f / (1.0f + DA_SCENE_PEAK)); }
+#endif
 
 #endif // DA_TONE_H

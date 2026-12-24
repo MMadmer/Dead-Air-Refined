@@ -295,11 +295,12 @@ TEST(net, a_length_is_judged_where_a_body_follows_it)
 
 TEST(net, a_text_is_there_missing_or_wrong)
 {
-    Server server{kAsset, {{.status = 200}, {.status = 404}, {.status = 500}, {.status = 200, .breaks = 8}}};
+    Server server{kAsset, {{.status = 200}, {.status = 404}, {.status = 500}, {.status = 200}, {.status = 200, .breaks = 8}}};
     Net::Client client = client_of(server);
     std::string body, error;
     CHECK(Net::FetchText(client, {.url = kUrl}, 100, body, error) == Net::Fetch::Ok && body == kAsset);
     CHECK(Net::FetchText(client, {.url = kUrl}, 100, body, error) == Net::Fetch::NotFound);
-    CHECK(Net::FetchText(client, {.url = kUrl}, 100, body, error) == Net::Fetch::Failed && error == "HTTP 500");
+    CHECK(Net::FetchText(client, {.url = kUrl}, 100, body, error) == Net::Fetch::Refused && error == "HTTP 500");
+    CHECK(Net::FetchText(client, {.url = kUrl}, 10, body, error) == Net::Fetch::Refused && body.empty());
     CHECK(Net::FetchText(client, {.url = kUrl}, 100, body, error) == Net::Fetch::Failed && body.empty());
 }

@@ -100,13 +100,6 @@ bool mod_all_of(std::string_view text, std::string_view extra)
     });
 }
 
-bool mod_valid_id(std::string_view id)
-{
-    return !id.empty() && std::ranges::all_of(id, [](char c)
-    {
-        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-';
-    });
-}
 
 bool mod_valid_asset_name(std::string_view name, std::string_view extension)
 {
@@ -340,7 +333,7 @@ bool ModRelease::CatalogFileAllowed(const std::filesystem::path& file, xr_string
     return true;
 }
 
-bool ModRelease::ValidModuleId(std::string_view id) { return mod_valid_id(id); }
+bool ModRelease::ValidModuleId(std::string_view id) { return XMS::ValidModuleId(id) && XMS::ValidFolderName(id); }
 
 ModRelease::Version ModRelease::ParseVersion(std::string_view text)
 {
@@ -426,7 +419,7 @@ bool ModRelease::ParseDescriptor(std::string_view text, Descriptor& out, xr_stri
     });
 
     out.schema = static_cast<u32>(std::min<u64>(schema, std::numeric_limits<u32>::max()));
-    if (!out.schema || !mod_valid_id(out.id) || out.version.size() > 32 || !mod_all_of(out.version, "._+-") ||
+    if (!out.schema || !ValidModuleId(out.id) || out.version.size() > 32 || !mod_all_of(out.version, "._+-") ||
         !ParseVersion(out.version).valid)
     {
         error = "descriptor has no valid schema, id or version";

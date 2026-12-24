@@ -7,16 +7,6 @@
 #include "ai/monsters/basemonster/base_monster.h"
 #include "drives/fly_drive.h"
 
-namespace
-{
-Fvector middle_of(const CEntityAlive& prey)
-{
-    Fvector place;
-    prey.Center(place);
-    return place;
-}
-} // namespace
-
 void Swoop::load(pcstr section)
 {
     read_distance(section, "swoop_distance", m_min_distance, m_max_distance);

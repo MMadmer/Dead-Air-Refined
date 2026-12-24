@@ -250,6 +250,7 @@ struct detail_heightmap
     static constexpr float slot_size = 2.f; // DETAIL_SLOT_SIZE
 
     IReader* file{};
+    IReader* body{}; // the slots lie in it
     const u8* slots{};
     u32 slot_count{};
     int size_x{}, size_z{}, offs_x{}, offs_z{};
@@ -283,20 +284,21 @@ struct detail_heightmap
         if (!ok)
             return;
 
-        // The slot pointer outlives the sub-reader but not the file, exactly as
-        // CDetailManager::Load keeps dtSlots past its own close().
-        if (IReader* body = file->open_chunk(2))
+        body = file->open_chunk(2);
+        if (body)
         {
             slots = static_cast<const u8*>(body->pointer());
             slot_count = u32(body->length() / slot_bytes);
-            body->close();
         }
     }
 
     void close()
     {
+        if (body)
+            body->close();
         if (file)
             FS.r_close(file);
+        body = nullptr;
         file = nullptr;
         slots = nullptr;
     }

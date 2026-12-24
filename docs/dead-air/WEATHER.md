@@ -191,7 +191,9 @@ Blowing snow is also seen: low, nearly level streams of fine grains round knee t
 
 The streaks, the flakes, the blown grains and the splash crowns round the camera are placed, sheltered and culled by one
 compute pass a frame (`src/Layers/Vulkan/Render/da_rain_sheet.cpp`, `shaders/r3/da_rain_sheet.cs`) and drawn by three
-indirect draws. Nothing is kept of a drop:
+indirect draws, each with a script a mod may replace (`effects_rain.s`, `effects_rain_flake.s`, `effects_rain_splash.s`:
+MODDING.md, "Mod shaders on the Vulkan renderer"). The pass leaves their vertices, in the format those scripts always had.
+Nothing is kept of a drop:
 
 - A class is a few thousand numbers in 32 buckets, a bucket a fall speed and a share of the wind. The processor keeps how
   far each bucket has fallen and been carried, and uploads that: 4 KB a frame.

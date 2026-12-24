@@ -1,4 +1,6 @@
 #pragma hlsl 2021
+#include "da_tone.h"
+
 /* --- Settings --- */
 
 // -- Sharpening --

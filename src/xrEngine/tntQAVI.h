@@ -45,7 +45,12 @@ protected:
     u8* m_pDecompressedBuf;
 
     BITMAPINFOHEADER m_biOutFormat;
-    BITMAPINFOHEADER m_biInFormat;
+    // What the decoder is told of the film: the header, then the palette or the decoder's own words.
+    struct
+    {
+        BITMAPINFOHEADER header;
+        u8 rest[4096];
+    } m_inFormat;
 
     float m_fRate; // стандартная скорость, fps
     float m_fCurrentRate; // текущая скорость, fps
@@ -56,6 +61,7 @@ protected:
 
     u32 CalcFrame();
 
+    bool Decompress(u32 frame, u32 flags);
     bool DecompressFrame(u32 dwFrameNum);
     void PreRoll(u32 dwFrameNum);
 

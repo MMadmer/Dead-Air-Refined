@@ -669,17 +669,17 @@ slot_0		string with up to 32 characters
 slot_1		string with up to 32 characters
 slot_2		string with up to 32 characters
 slot_3		string with up to 32 characters
-snd_acceleration	on	'on/off' or '1/0'
-snd_cache_size	32	integer value in range [4,64]
+snd_acceleration		has no effect
+snd_cache_size	96	integer value in range [64,512]
 snd_device	(asks the machine or the running game)	
 snd_efx	on	'on/off' or '1/0'
 snd_geom_reverb	1	integer value in range [0,2]
 snd_occlusion_hf	2000.	float value in range [0.000,6000.000]
-snd_precache_all	off	off/on
+snd_precache_all		has no effect
 snd_restart		(no arguments)
 snd_streamer_mode	0	integer value in range [0,1]
 snd_targets	256	integer value in range [4,256]
-snd_use_float32	on	'on/off' or '1/0'
+snd_use_float32		has no effect
 snd_volume_eff	1.	float value in range [0.000,1.000]
 snd_volume_music	1.	float value in range [0.000,1.000]
 start		(no arguments)

@@ -70,7 +70,22 @@
         <text>Отчёт об ошибке отправлен.</text>
     </string>
     <string id="st_bug_report_failed">
-        <text>Не удалось отправить отчёт об ошибке.</text>
+        <text>Не удалось отправить отчёт об ошибке. %s</text>
+    </string>
+    <string id="st_bug_report_fail_dump">
+        <text>Не удалось подготовить анонимный дамп. Перезапустите игру и повторите попытку.</text>
+    </string>
+    <string id="st_bug_report_fail_network">
+        <text>Проверьте подключение к интернету и повторите попытку.</text>
+    </string>
+    <string id="st_bug_report_fail_server">
+        <text>Сервер его не принял. Повторите попытку позже.</text>
+    </string>
+    <string id="st_bug_report_fail_build">
+        <text>Эта сборка игры не может отправлять отчёты. Установите опубликованную версию.</text>
+    </string>
+    <string id="st_bug_report_fail_unexpected">
+        <text>Непредвиденная ошибка. Перезапустите игру и повторите попытку.</text>
     </string>
     <string id="st_update_available_caption">
         <text>Доступно обновление</text>

@@ -179,6 +179,8 @@ object id -> community table, the collision triangles that can be grass ground (
 bucketed into 4 m cells over the slots that grow blade grass, the push field, the record buffers, the
 index buffer, and the grass cover map of the ground tint (`$user$grass_cover`). The collision mesh comes
 from `da_ground_cdb()` (one upload for snow and grass); without it an upload of its own in the same format.
+A `level.details` that lacks a model it counts or a slot of its grid is refused with a line in the log, and the
+level loads without it; of a model that is not in the file nothing grows (`sound_details`, `QueryDB`).
 
 Per frame:
 

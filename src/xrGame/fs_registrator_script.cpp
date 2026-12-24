@@ -266,8 +266,19 @@ static void file_delete_script(CLocatorAPI* fs, const xr_string& path)
 
 static void dir_delete_script(CLocatorAPI* fs, const xr_string& path, int remove_files)
 {
-    if (!fs_allowed("dir_delete", path, XMS::Protect::Access::WriteDir))
+    using XMS::Protect::Access;
+    const bool folder = path.ends_with(_DELIMITER);
+    if (!fs_allowed("dir_delete", path, folder ? Access::WriteDir : Access::Write))
         return;
+    // A file goes with its folder where it may go by itself.
+    if (folder && remove_files && XMS::Catalog::ProtectedMode())
+    {
+        FS_FileSet files;
+        fs->file_list(files, path.c_str(), FS_ListFiles);
+        for (const FS_File& file : files)
+            if (!fs_allowed("dir_delete", path + file.name, Access::Write))
+                return;
+    }
     finish_saves_at(path);
     fs->dir_delete(path.c_str(), remove_files);
 }

@@ -30,6 +30,7 @@ public:
     void load(pcstr section) override;
     void reload() override;
     void reinit() override;
+    void on_destroy() override { close(); }
     void update() override;
 
     void open();

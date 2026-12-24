@@ -11,6 +11,11 @@ class CUIEditBox;
 class CUIStatic;
 class CUIXml;
 
+namespace ModCatalog
+{
+enum class PostFailure : u8;
+}
+
 // A question in the Mods window's own look: a caption, a text, an optional line of input and two
 // buttons. Escape is Cancel, and so is Enter unless the prompt asks for nothing that loses data.
 class CUIModsPrompt final : public CUIDialogWnd, public CUIWndCallback
@@ -97,6 +102,7 @@ public:
 private:
     void OnSend(CUIWindow*, void*);
     void OnCancel(CUIWindow*, void*);
+    void ShowFailure(ModCatalog::PostFailure failure);
     bool Valid() const;
 
     CUIStatic* m_caption{};

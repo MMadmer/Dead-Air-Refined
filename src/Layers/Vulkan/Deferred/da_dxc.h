@@ -24,6 +24,8 @@ u32 da_dxc_compiler_model();
 void da_dxc_log_stats();
 // The shader files may have changed on the disk: the next keys are made of what lies there.
 void da_dxc_forget_sources();
+// The shader folder as the compiler reads it.
+const gvk::shader::Sources& da_dxc_sources();
 
 struct DaDxcDefine
 {

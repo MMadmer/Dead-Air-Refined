@@ -10,7 +10,6 @@
 
 #include "xrAssets/Lane.h"
 
-#include <array>
 #include <memory>
 #include <type_traits>
 
@@ -75,8 +74,6 @@ public:
     }
 
 private:
-    using Faces = xr_vector<std::array<Fvector, 3>>;
-
     template <typename Make>
     class Work final : public Assets::Work
     {
@@ -85,7 +82,7 @@ private:
         const u32 m_tile;
         const LevelFaces::Water m_water;
         const Make m_make;
-        std::invoke_result_t<const Make&, const Faces&> m_made;
+        std::invoke_result_t<const Make&, const LevelFaces::Faces&> m_made;
 
     public:
         Work(Space& space, const u32 tile, const LevelFaces::Water water, Make make)
@@ -93,7 +90,12 @@ private:
         {
         }
 
-        void load() override { m_made = m_make(LevelFaces::in(m_level, m_space.box_of(m_tile), m_water)); }
+        void load() override
+        {
+            LevelFaces::Faces faces;
+            LevelFaces::in(m_level, m_space.box_of(m_tile), m_water, faces);
+            m_made = m_make(faces);
+        }
 
         bool finish() override
         {

@@ -378,6 +378,13 @@ bool ValidLink(LinkKind kind, pcstr url);
 // "owner/repo" in GitHub's own character set.
 bool ValidGithubRepo(pcstr repo);
 
+// A module's id: [a-z0-9_.-]+, not dots alone and not one of the engine's own ("xms.").
+bool ValidModuleId(std::string_view id);
+
+// Whether a folder may be called so, and ready.ltx name it. What is fetched and staged of a module lies in a folder
+// named by its id, and an id may end with a dot, which the file system drops: "a." would be the folder of "a".
+bool ValidFolderName(std::string_view name);
+
 // <game>\modules\.staged\ with a trailing delimiter; empty until the file system is up. A
 // downloaded update is unpacked to <id>\payload\ under it and swapped in by the next start.
 xr_string StagedRoot();

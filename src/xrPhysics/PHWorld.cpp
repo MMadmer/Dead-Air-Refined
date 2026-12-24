@@ -186,6 +186,9 @@ void CPHWorld::Step()
     ++m_steps_num;
 
     stats.Characters.Begin();
+    // Somebody may come up to one that rests.
+    for (CPHCharacter* const character : m_characters)
+        character->KeepApart();
     EachCharacter([](CPHCharacter& character) { character.Tune(); });
     EachCharacter([](CPHCharacter& character) { character.Go(); });
     stats.Characters.End();

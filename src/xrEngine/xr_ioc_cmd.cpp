@@ -894,6 +894,26 @@ public:
     void Save(IWriter*) override {}
 };
 
+// A size whose range has moved since players' files were written: a line with a number outside it gives the nearest bound.
+class CCC_ClampedInteger final : public CCC_Integer
+{
+public:
+    CCC_ClampedInteger(pcstr name, int* target, int minimum, int maximum)
+        : CCC_Integer(name, target, minimum, maximum)
+    {
+    }
+
+    void Execute(pcstr args) override
+    {
+        char* end{};
+        const long wanted = std::strtol(args, &end, 10);
+        if (end == args)
+            InvalidSyntax();
+        else
+            *value = static_cast<int>(std::clamp<long>(wanted, min, max));
+    }
+};
+
 void CCC_Register()
 {
     // General
@@ -1029,7 +1049,7 @@ void CCC_Register()
     CMD4(CCC_RuntimeInteger, "snd_geom_reverb", &psSoundGeomReverb, 0, 2);
     CMD4(CCC_RuntimeFloat, "snd_occlusion_hf", &psSoundOcclusionHF, 0.f, 6000.f);
     CMD4(CCC_Integer, "snd_targets", &psSoundTargets, 4, 256);
-    CMD4(CCC_Integer, "snd_cache_size", &psSoundCacheSizeMB, 64, 512);
+    CMD4(CCC_ClampedInteger, "snd_cache_size", &psSoundCacheSizeMB, 64, 512);
     CMD1(CCC_Retired, "snd_acceleration");
     CMD1(CCC_Retired, "snd_use_float32");
     CMD1(CCC_Retired, "snd_precache_all");

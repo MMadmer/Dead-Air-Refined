@@ -107,6 +107,7 @@ void CPHCharacter::Enable()
         return;
     m_active = true;
     m_look = true;
+    m_may_sleep = false;
     m_from = m_frame.position;
     m_wish = m_frame.velocity;
     m_rest.restart(m_frame.matrix(), m_frame.velocity, {});
@@ -120,6 +121,8 @@ void CPHCharacter::Disable()
     m_lost_control = false;
     m_support.turn = 0.f;
     ForgetContacts();
+    m_met.clear();
+    m_aside = {};
     Show();
     Bodies().put_to_rest(m_presence);
 }
@@ -258,13 +261,17 @@ void CPHCharacter::Stand(const Fvector& at)
     m_frame.position = at;
     Center();
     m_walker->stand(at, m_frame.up);
+    m_may_sleep = false;
     Carry({});
     if (!m_active)
         Bodies().put_to_rest(m_presence);
     m_look = true;
 }
 
-void CPHCharacter::Carry(const Fvector& fall) { Bodies().carry(m_presence, m_frame.matrix(), m_frame.velocity, fall); }
+void CPHCharacter::Carry(const Fvector& fall)
+{
+    Bodies().carry(m_presence, m_frame.matrix(), m_frame.velocity, fall, m_may_sleep);
+}
 
 void CPHCharacter::Show()
 {
@@ -295,12 +302,17 @@ bool CPHCharacter::TryPosition(const Fvector& pos)
     Solver::World& bodies = Bodies();
     if ((m_support.body != nobody && bodies.has(m_support.body)) || bodies.sunk(m_presence) > 0.f)
         return false;
+    // So does what has struck it or lies against it.
+    if (m_damage.Waits() || std::ranges::any_of(m_held, &Contact::loose))
+        return false;
 
     const Fvector from = m_frame.position;
     const Fvector way = Fvector().sub(pos, from);
     const float seconds = ph_world->FrameSeconds();
     if (fis_zero(way.magnitude()) || fis_zero(seconds))
         return true;
+    if (HeldOff(way))
+        return false;
     const Fvector free = bodies.free_way({&m_presence, 1}, way);
     const bool all = free.similar(way, EPS_L);
     SetPosition(all ? pos : Fvector().add(from, free));
@@ -309,7 +321,6 @@ bool CPHCharacter::TryPosition(const Fvector& pos)
         Disable();
     else
         Enable();
-    m_damage.Forget();
     return all;
 }
 

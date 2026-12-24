@@ -46,7 +46,7 @@ float reach_of_sight(const SeatDrive& drive)
 }
 } // namespace
 
-void SeatDriver::begin(const Errand errand, const float fastest)
+void SeatDriver::begin(const Errand errand, const Fvector& place, const u32 id, const float fastest)
 {
     // The last word holds: what he was told to hold before, the hand brake among it, he lets go of.
     m_body.sitting().order({});
@@ -55,13 +55,26 @@ void SeatDriver::begin(const Errand errand, const float fastest)
     m_fastest = fastest > 0.f ? fastest : flt_max;
     m_missed = 0;
     m_course.clear();
+    m_course.add(place, id);
+    if (m_route)
+        m_route->turn_to(place);
 }
 
 void SeatDriver::go_to(const Fvector& place, const std::optional<Fvector>& ahead_there, const float fastest)
 {
-    begin(Errand::Place, fastest);
-    m_course.add(place, 0);
+    begin(Errand::Place, place, 0, fastest);
     m_course.look_there(ahead_there);
+}
+
+bool SeatDriver::go_to_point(const pcstr path, const float fastest)
+{
+    const CPatrolPath* const found = ai().patrol_paths().path(path, true);
+    const CPatrolPath::CVertex* const point = found ? found->vertex(0) : nullptr;
+    if (!point)
+        return false;
+    begin(Errand::Point, point->data().position(), 0, fastest);
+    m_path = found;
+    return true;
 }
 
 bool SeatDriver::go_along(const pcstr path, const float fastest)
@@ -70,21 +83,19 @@ bool SeatDriver::go_along(const pcstr path, const float fastest)
     const CPatrolPath::CVertex* const nearest = found ? found->point(m_body.Position()) : nullptr;
     if (!nearest)
         return false;
-    begin(Errand::Path, fastest);
+    begin(Errand::Path, nearest->data().position(), nearest->vertex_id(), fastest);
     m_path = found;
     m_last = nearest->vertex_id();
     m_before_last = DriveCourse::NoPlace;
-    m_course.add(nearest->data().position(), m_last);
     return true;
 }
 
 void SeatDriver::go_after(const CGameObject& leader, const float gap, const float fastest)
 {
-    begin(Errand::Follow, fastest);
+    begin(Errand::Follow, leader.Position(), 0, fastest);
     m_leader = leader.ID();
     m_gap = std::max(gap, 0.f);
     m_track = leader.Position();
-    m_course.add(m_track, 0);
 }
 
 void SeatDriver::stop()
@@ -92,6 +103,14 @@ void SeatDriver::stop()
     m_errand = Errand::None;
     m_state = State::Rests;
     m_route.reset();
+}
+
+void SeatDriver::look_at_point()
+{
+    const Fvector& place = m_path->vertex(0)->data().position();
+    m_course.stop(0).place = place;
+    if (const CPatrolPath::CVertex* const seen = m_path->vertex(1))
+        m_course.look_there(Fvector().sub(seen->data().position(), place));
 }
 
 void SeatDriver::look_along_path()
@@ -127,7 +146,7 @@ CPhysicsShellHolder* SeatDriver::look_after_leader()
         m_track = leader->Position();
         m_course.add(m_track, 0);
         if (m_course.left() > most)
-            m_course.pass(false);
+            pass_over();
     }
     return leader->cast_physics_shell_holder();
 }
@@ -148,16 +167,24 @@ float SeatDriver::pace_after(CPhysicsShellHolder& leader, const SeatDrive& drive
 void SeatDriver::turn_to_next()
 {
     constexpr u32 most_missed = 12;
-    if (m_route->take_passed() || m_route->is_there() && m_course.left() > 1)
+    if (m_course.left() < 2)
+        return;
+    if (m_route->take_passed() || m_route->is_there())
     {
         m_course.pass(true);
         m_missed = 0;
     }
-    else if (m_route->leads_nowhere() && m_course.left() > 1 && m_missed < most_missed)
+    else if (m_route->leads_nowhere() && m_missed < most_missed)
     {
-        m_course.pass(false);
+        pass_over();
         ++m_missed;
     }
+}
+
+void SeatDriver::pass_over()
+{
+    m_course.pass(false);
+    m_route->turn_to(m_course.stop(0).place);
 }
 
 // The engine runs, and the lights burn when it is dark.
@@ -189,7 +216,9 @@ void SeatDriver::drive(const Seat& seat, ControlIntent& intent)
     }
 
     float fastest = m_fastest;
-    if (m_errand == Errand::Path)
+    if (m_errand == Errand::Point)
+        look_at_point();
+    else if (m_errand == Errand::Path)
         look_along_path();
     else if (m_errand == Errand::Follow)
         if (CPhysicsShellHolder* const leader = look_after_leader())

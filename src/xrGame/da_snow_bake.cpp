@@ -564,6 +564,7 @@ float value_noise2(float x, float z, u32 seed)
 struct SDetailSlots
 {
     IReader* file{};
+    IReader* body{}; // the slots lie in it
     const u8* slots{};
     u32 count{};
     int size_x{}, size_z{}, offs_x{}, offs_z{};
@@ -592,18 +593,21 @@ struct SDetailSlots
             head->close();
         }
         if (ok)
-            if (IReader* body = file->open_chunk(2))
-            {
-                slots = static_cast<const u8*>(body->pointer());
-                count = u32(body->length() / 16);
-                body->close();
-            }
+            body = file->open_chunk(2);
+        if (body)
+        {
+            slots = static_cast<const u8*>(body->pointer());
+            count = u32(body->length() / 16);
+        }
         return ok && slots;
     }
     void close()
     {
+        if (body)
+            body->close();
         if (file)
             FS.r_close(file);
+        body = nullptr;
         file = nullptr;
         slots = nullptr;
     }

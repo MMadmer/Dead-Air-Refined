@@ -8,9 +8,9 @@
 
 struct v2p
 {
-	float3	factor	: COLOR0;		// tonemap-prescaled sky colour
-	float3	dir		: TEXCOORD0;
-	float	scale	: TEXCOORD1;
+	float4	factor	: COLOR0;		// tonemap-prescaled sky colour
+	float3	dir		: TEXCOORD2;
+	float	scale	: TEXCOORD3;
 };
 TextureCube	s_sky0;
 TextureCube	s_sky1;
@@ -23,7 +23,7 @@ float4 main(v2p I) : SV_Target
 	const float3	at1	= da_sky_dome(da_sky_picture(1, dir, light1));
 	const float3	tex	= lerp(s_sky0.SampleLevel(smp_rtlinear, at0, 0).rgb * light0,
 		s_sky1.SampleLevel(smp_rtlinear, at1, 0).rgb * light1, da_sky_sun.w);
-	const float3	factor	= I.factor + da_flash_glow(dir) * I.scale;
+	const float3	factor	= I.factor.rgb + da_flash_glow(dir) * I.scale;
 	const float3	sky	= factor * tex * 0.33f;
 
 	// The cube is a picture of the sky as a display shows it; the scene is linear light (da_tone.h). The alpha, the share

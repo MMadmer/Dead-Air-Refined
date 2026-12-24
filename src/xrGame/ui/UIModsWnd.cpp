@@ -39,6 +39,12 @@ xr_string mods_with(pcstr id, const xr_string& value)
     return text;
 }
 
+// What went no further, and what the player can do about it.
+xr_string mods_advised(pcstr id, ModUpdateService::Failure failure)
+{
+    return mods_with(id, mods_text(ModUpdateService::Advice(failure)).c_str());
+}
+
 // "3.2 MB", or kilobytes for a release small enough to read as "0.0 MB"
 xr_string mods_size(u64 bytes)
 {
@@ -1125,7 +1131,7 @@ void CUIModsWnd::RefreshDetails()
                                               StringTable().Format("st_mods_status_blocked", status->version.c_str(), status->requiresGame.c_str());
         color = m_badColor;
         break;
-    case State::Refused: text = StringTable().Format("st_mods_status_refused", status->message.c_str()), color = m_badColor; break;
+    case State::Refused: text = mods_advised("st_mods_status_refused", status->failure), color = m_badColor; break;
     case State::CheckFailed: text = mods_text("st_mods_status_check_failed").c_str(), color = m_badColor; break;
     case State::Queued: text = mods_text("st_mods_status_queued").c_str(), color = m_accentColor; break;
     case State::Downloading:
@@ -1140,7 +1146,7 @@ void CUIModsWnd::RefreshDetails()
         text = StringTable().Format(installed ? "st_mods_status_staged" : "st_mods_status_install_staged", status->version.c_str());
         color = m_accentColor;
         break;
-    case State::Failed: text = StringTable().Format("st_mods_status_failed", status->message.c_str()), color = m_badColor; break;
+    case State::Failed: text = mods_advised("st_mods_status_failed", status->failure), color = m_badColor; break;
     }
     // installed by hand and not byte for byte a release of the browser: "up to date" would claim too much
     if (installed && status && status->handModified && state == State::Current)
@@ -1502,12 +1508,11 @@ void CUIModsWnd::OnPrimary(CUIWindow* window, void*)
             ModUpdateService::StartUpdate(item->id.c_str());
         return;
     }
-    xr_string error;
-    if (!ModUpdateService::StartInstall(item->id.c_str(), error))
+    if (const auto refusal = ModUpdateService::StartInstall(item->id.c_str()); refusal != ModUpdateService::Failure::None)
     {
         CUIModsPrompt::Question question;
         question.caption = StringTable().Format("st_mods_install_caption", item->name.c_str());
-        question.text = StringTable().Format("st_mods_install_refused", error.c_str());
+        question.text = mods_advised("st_mods_install_refused", refusal);
         m_prompt->Ask(std::move(question));
         m_prompt->SetWindowName("install_refused");
     }
@@ -1560,12 +1565,12 @@ void CUIModsWnd::OnVtCheck(CUIWindow* window, void*)
     // the key prompt answers with no window: store what was typed, then look up
     if (!window && m_prompt->Input() && *m_prompt->Input())
     {
-        xr_string error;
-        if (!ModCatalog::SetVirusTotalKey(m_prompt->Input(), error))
+        if (const auto kept = ModCatalog::SetVirusTotalKey(m_prompt->Input()); kept != ModCatalog::KeyKept::Yes)
         {
+            const pcstr advice = kept == ModCatalog::KeyKept::Malformed ? "st_mods_vt_key_malformed" : "st_mods_vt_key_not_stored";
             CUIModsPrompt::Question question;
             question.caption = mods_text("st_mods_vt_key_caption").c_str();
-            question.text = StringTable().Format("st_mods_vt_key_refused", error.c_str());
+            question.text = mods_with("st_mods_vt_key_refused", mods_text(advice).c_str());
             m_prompt->Ask(std::move(question));
             return;
         }

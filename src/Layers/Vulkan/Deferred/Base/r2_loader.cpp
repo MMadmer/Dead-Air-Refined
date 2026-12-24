@@ -22,7 +22,6 @@
 
 #include "Layers/Vulkan/Render/FHierrarhyVisual.h"
 #include "Layers/Vulkan/Render/FProgressive.h"
-#include "Layers/Vulkan/Render/FLOD.h"
 #include "Layers/Vulkan/Render/FTreeVisual.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/WindVegSound.h"
@@ -30,6 +29,7 @@
 #include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
 #include "Layers/Vulkan/Render/r__sector.h"
+#include "Layers/Vulkan/Render/VisualCheck.h"
 
 #include "Layers/Vulkan/Backend/3DFluid/FluidVolume.h"
 #include "Layers/Vulkan/Backend/3DFluid/FluidManager.h"
@@ -616,7 +616,7 @@ void CRender::LoadSWIs(IReader* base_fs)
     if (base_fs->find_chunk(fsL_SWIS))
     {
         IReader* fs = base_fs->open_chunk(fsL_SWIS);
-        u32 item_count = fs->r_u32();
+        const u32 item_count = fs->whole(fs->r_u32(), 5 * sizeof(u32));
 
         for (auto& SWI : SWIs)
             xr_free(SWI.sw);
@@ -631,7 +631,7 @@ void CRender::LoadSWIs(IReader* base_fs)
             swi.reserved[1] = fs->r_u32();
             swi.reserved[2] = fs->r_u32();
             swi.reserved[3] = fs->r_u32();
-            swi.count = fs->r_u32();
+            swi.count = fs->whole(fs->r_u32(), sizeof(FSlideWindow));
             VERIFY(!swi.sw);
             swi.sw = xr_alloc<FSlideWindow>(swi.count);
             fs->r(swi.sw, sizeof(FSlideWindow) * swi.count);
@@ -670,7 +670,8 @@ bool xms_read_physical(pcstr path, xr_vector<u8>& out)
 }
 } // namespace
 
-bool CRender::AttachOverlayVisual(const XMS::Module& module, pcstr level_name, pcstr rel_file, int forced_sector)
+bool CRender::AttachOverlayVisual(
+    const XMS::Module& module, pcstr level_name, pcstr rel_file, int forced_sector, const VisualTables& level)
 {
     string_path path;
     xr_sprintf(path, "%slevels" DELIMITER "%s" DELIMITER "%s", module.root.c_str(), level_name, rel_file);
@@ -705,6 +706,11 @@ bool CRender::AttachOverlayVisual(const XMS::Module& module, pcstr level_name, p
     case MT_TREE_PM: break;
     default:
         Msg("! XMS: overlay visual type %d is not static [%s]", H.type, path);
+        return false;
+    }
+    if (xr_string why; !sound_visual_file(reader, level, why))
+    {
+        Msg("! XMS: the overlay visual %s [%s]", why.c_str(), path);
         return false;
     }
 
@@ -860,9 +866,24 @@ void CRender::LoadOverlayVisuals()
     for (const HideEntry& entry : hides)
         hidden += HideOverlayGeometry(entry.region, entry.overlap, entry.sector);
 
+    // What a visual may name of the level.
+    const auto counts = [](const auto& vertices, const auto& indices)
+    {
+        VisualTables::Geometry held;
+        for (const VertexStagingBuffer& buffer : vertices)
+            held.vertices.push_back(buffer.Count());
+        for (const IndexStagingBuffer& buffer : indices)
+            held.indices.push_back(buffer.Count());
+        return held;
+    };
+    VisualTables level{
+        .shaders = u32(Shaders.size()), .visuals = u32(Visuals.size()), .geometry = counts(nVB, nIB), .windows = SWIs};
+    if (IsFastGeomSupported())
+        level.fast = counts(xVB, xIB);
+
     u32 attached = 0;
     for (const AddEntry& entry : adds)
-        attached += AttachOverlayVisual(*entry.module, level_name, entry.file.c_str(), entry.sector) ? 1 : 0;
+        attached += AttachOverlayVisual(*entry.module, level_name, entry.file.c_str(), entry.sector, level) ? 1 : 0;
 
     if (attached || hidden)
         Msg("* [XMS] visual overlays on [%s]: %d attached, %d base visual(s) hidden", level_name, attached, hidden);
@@ -995,20 +1016,6 @@ void piece_level_name(string_path& out)
         if (*p == _DELIMITER || *p == '/')
             name = p + 1;
     xr_strcpy(out, name);
-}
-
-bool piece_visual_type(u8 type)
-{
-    switch (type)
-    {
-    case MT_NORMAL:
-    case MT_PROGRESSIVE:
-    case MT_HIERRARHY:
-    case MT_LOD:
-    case MT_TREE_ST:
-    case MT_TREE_PM: return true;
-    default: return false;
-    }
 }
 } // namespace
 
@@ -1236,192 +1243,14 @@ void piece_create_buffers(const PieceGeom& geom, bool fast, CRender::PieceTables
         ibs[i].CreateInPool(pool, reinterpret_cast<const u16*>(geom.ibs[i].data), geom.ibs[i].count);
 }
 
-bool piece_check_range(const PieceGeom& geom, IReader& chunk, xr_string& error, u32 index, bool fast,
-    u32* vertices = nullptr, u32* indices = nullptr)
+VisualTables::Geometry piece_counts(const PieceGeom& geom)
 {
-    if (chunk.elapsed() < 24)
-    {
-        piece_fail(error, "visual %u: its geometry record is cut short", index);
-        return false;
-    }
-    const u32 vb = chunk.r_u32(), vbase = chunk.r_u32(), vcount = chunk.r_u32();
-    const u32 ib = chunk.r_u32(), ibase = chunk.r_u32(), icount = chunk.r_u32();
-    if (vb >= geom.vbs.size() || u64(vbase) + vcount > geom.vbs[vb].count || ib >= geom.ibs.size() ||
-        u64(ibase) + icount > geom.ibs[ib].count)
-    {
-        piece_fail(error, "visual %u: its %sgeometry lies outside the piece's buffers", index, fast ? "fast " : "");
-        return false;
-    }
-    if (vertices)
-        *vertices = vcount;
-    if (indices)
-        *indices = icount;
-    return true;
-}
-
-// Sliding windows against the geometry they draw from: one at least, and each inside the visual's own indices
-// and vertices - the renderer draws a window without looking at it again.
-bool piece_check_windows(IReader& from, u32 count, u32 vertices, u32 indices)
-{
-    if (!count || size_t(count) * sizeof(FSlideWindow) > size_t(from.elapsed()))
-        return false;
-    for (u32 i = 0; i < count; ++i)
-    {
-        FSlideWindow window;
-        from.r(&window, sizeof(window));
-        if (u64(window.offset) + u64(window.num_tris) * 3 > indices || window.num_verts > vertices)
-            return false;
-    }
-    return true;
-}
-
-// The windows a progressive visual carries itself (OGF_SWIDATA): sixteen reserved bytes, the count, the windows.
-bool piece_check_swidata(IReader& chunk, size_t size, u32 vertices, u32 indices)
-{
-    if (size < 20 || size_t(chunk.elapsed()) < size)
-        return false;
-    chunk.advance(16);
-    const u32 count = chunk.r_u32();
-    return size_t(count) <= (size - 20) / sizeof(FSlideWindow) && piece_check_windows(chunk, count, vertices, indices);
-}
-
-// Every id a visual names, against the piece's own tables: a visual of a piece can never reach the level's.
-bool piece_check_visual(IReader& chunk, u32 index, u32 shaders, const PieceGeom& geom, const PieceGeom* fast,
-    const xr_vector<FSlideWindowItem>& swis, xr_string& error)
-{
-    ogf_header H;
-    if (chunk.find_chunk(OGF_HEADER) != sizeof(H))
-    {
-        piece_fail(error, "visual %u has no header", index);
-        return false;
-    }
-    chunk.r(&H, sizeof(H));
-    if (H.format_version != xrOGF_FormatVersion || !piece_visual_type(H.type))
-    {
-        piece_fail(error, "visual %u is of type %u (format %u): not a static visual", index, H.type,
-            H.format_version);
-        return false;
-    }
-    if (H.shader_id >= shaders)
-    {
-        piece_fail(error, "visual %u names shader %u, the piece has %u", index, H.shader_id, shaders);
-        return false;
-    }
-    // Containers a level visual never carries; their readers would reach past the piece.
-    if (chunk.find_chunk(OGF_VCONTAINER) || chunk.find_chunk(OGF_ICONTAINER) || chunk.find_chunk(OGF_CHILDREN))
-    {
-        piece_fail(error, "visual %u carries a container a static visual does not", index);
-        return false;
-    }
-    const bool drawn = H.type == MT_NORMAL || H.type == MT_PROGRESSIVE || H.type == MT_TREE_ST || H.type == MT_TREE_PM;
-    const bool parent = H.type == MT_HIERRARHY || H.type == MT_LOD;
-    u32 vertices = 0, indices = 0;
-    const bool geometry = chunk.find_chunk(OGF_GCONTAINER);
-    if (geometry && !piece_check_range(geom, chunk, error, index, false, &vertices, &indices))
-        return false;
-    // A visual that is drawn draws from the piece's buffers: one that carries its own vertices would be read by
-    // counts nothing here has looked at.
-    if (drawn && !geometry)
-    {
-        piece_fail(error, "visual %u has no geometry in the piece's buffers", index);
-        return false;
-    }
-    // The tree's definition: its matrix and the two colour scales, as the tree reads them.
-    if ((H.type == MT_TREE_ST || H.type == MT_TREE_PM) &&
-        chunk.find_chunk(OGF_TREEDEF2) < sizeof(Fmatrix) + 2 * (sizeof(Fvector) + 2 * sizeof(float)))
-    {
-        piece_fail(error, "visual %u: a tree without its definition, or with one cut short", index);
-        return false;
-    }
-    if (H.type == MT_PROGRESSIVE)
-    {
-        const size_t size = chunk.find_chunk(OGF_SWIDATA);
-        if (!piece_check_swidata(chunk, size, vertices, indices))
-        {
-            piece_fail(error, "visual %u: a progressive visual without its windows, or with windows outside it",
-                index);
-            return false;
-        }
-    }
-    // Eight faces of four vertices each, as the LOD reads them.
-    if (H.type == MT_LOD && chunk.find_chunk(OGF_LODDEF2) < 8 * sizeof(FLOD::_face::v))
-    {
-        piece_fail(error, "visual %u: a LOD without its definition, or with one cut short", index);
-        return false;
-    }
-    if (chunk.find_chunk(OGF_FASTPATH))
-    {
-        u32 fast_vertices = 0, fast_indices = 0;
-        IReader* path = chunk.open_chunk(OGF_FASTPATH);
-        IReader* def = path ? path->open_chunk(OGF_GCONTAINER) : nullptr;
-        bool ok = def && fast && piece_check_range(*fast, *def, error, index, true, &fast_vertices, &fast_indices);
-        if (def)
-            def->close();
-        // A progressive visual's fast geometry has windows of its own.
-        bool windows = true;
-        if (ok && H.type == MT_PROGRESSIVE)
-        {
-            const size_t size = path->find_chunk(OGF_SWIDATA);
-            windows = piece_check_swidata(*path, size, fast_vertices, fast_indices);
-        }
-        if (path)
-            path->close();
-        if (!ok)
-        {
-            if (error.empty())
-                piece_fail(error, "visual %u has fast geometry and the piece no piece.geomx", index);
-            return false;
-        }
-        if (!windows)
-        {
-            piece_fail(error, "visual %u: its fast geometry has no windows, or windows outside it", index);
-            return false;
-        }
-    }
-    if (H.type == MT_TREE_PM)
-    {
-        const u32 id = chunk.find_chunk(OGF_SWICONTAINER) >= 4 ? chunk.r_u32() : u32(-1);
-        if (id >= swis.size())
-        {
-            piece_fail(error, "visual %u names a sliding window the piece does not have", index);
-            return false;
-        }
-        // The piece's window item against this tree's own geometry.
-        const FSlideWindowItem& item = swis[id];
-        bool inside = item.count > 0 && item.sw;
-        for (u32 i = 0; inside && i < item.count; ++i)
-            inside = u64(item.sw[i].offset) + u64(item.sw[i].num_tris) * 3 <= indices && item.sw[i].num_verts <= vertices;
-        if (!inside)
-        {
-            piece_fail(error, "visual %u: its sliding windows lie outside its geometry", index);
-            return false;
-        }
-    }
-    // A hierarchy and a LOD are their children: without the list their loader stops the game.
-    if (parent && !chunk.find_chunk(OGF_CHILDREN_L))
-    {
-        piece_fail(error, "visual %u: a hierarchy without its children", index);
-        return false;
-    }
-    if (const size_t size = chunk.find_chunk(OGF_CHILDREN_L))
-    {
-        const u32 count = size >= 4 ? chunk.r_u32() : u32(-1);
-        if (count == u32(-1) || size_t(count) * 4 + 4 > size)
-        {
-            piece_fail(error, "visual %u: its children are cut short", index);
-            return false;
-        }
-        for (u32 i = 0; i < count; ++i)
-        {
-            // A child loads before its parent, as in the level: it is an earlier visual of the piece.
-            if (chunk.r_u32() >= index)
-            {
-                piece_fail(error, "visual %u names a child that is not an earlier visual of the piece", index);
-                return false;
-            }
-        }
-    }
-    return true;
+    VisualTables::Geometry counts;
+    for (const PieceGeom::Buffer& vb : geom.vbs)
+        counts.vertices.push_back(vb.count);
+    for (const PieceGeom::Buffer& ib : geom.ibs)
+        counts.indices.push_back(ib.count);
+    return counts;
 }
 
 // The loader's part: the files, every check, the device buffers.
@@ -1533,7 +1362,11 @@ void piece_read(const xr_string& folder, PieceLoad& out)
     }
     shaders->close();
 
-    // The visuals, every one checked before anything of them is made.
+    // The visuals, every one checked before anything of them is made. A child loads before its parent, as in the level: it
+    // is an earlier visual of the piece.
+    VisualTables named{.shaders = shader_count, .geometry = piece_counts(geom), .windows = out.tables.swis};
+    if (has_fast)
+        named.fast = piece_counts(fast);
     IReader* visuals = file.open_chunk(fsL_VISUALS);
     if (!visuals)
     {
@@ -1545,11 +1378,13 @@ void piece_read(const xr_string& folder, PieceLoad& out)
         IReader* chunk = visuals->open_chunk(index);
         if (!chunk)
             break;
-        const bool ok = piece_check_visual(*chunk, index, shader_count, geom, has_fast ? &fast : nullptr,
-            out.tables.swis, out.error);
+        named.visuals = index;
+        xr_string why;
+        const bool ok = sound_visual(*chunk, named, why);
         chunk->close();
         if (!ok)
         {
+            piece_fail(out.error, "visual %u %s", index, why.c_str());
             visuals->close();
             return;
         }

@@ -76,8 +76,9 @@ public:
     Fvector velocity_at(BodyId id, const Fvector& point) const;
     void set_velocity(BodyId id, const Fvector& velocity, const Fvector& turning);
     // A body somebody carries from step to step (SolverWalker.h): where it stands and what it has for the step, `fall`
-    // of it given by its own weight. Nothing beside it is woken.
-    void carry(BodyId id, const Fmatrix& place, const Fvector& velocity, const Fvector& fall);
+    // of it given by its own weight. Nothing beside it is woken. One that may sleep does so once it rests, together with
+    // the free bodies it touches: put to rest alone it would be woken by them.
+    void carry(BodyId id, const Fmatrix& place, const Fvector& velocity, const Fvector& fall, bool may_sleep);
     // An impulse in N s at a point of the world.
     void push(BodyId id, const Fvector& impulse, const Fvector& at);
 

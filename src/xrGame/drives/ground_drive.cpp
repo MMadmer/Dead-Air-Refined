@@ -6,7 +6,22 @@
 #include "CharacterPhysicsSupport.h"
 #include "CustomMonster.h"
 #include "PHMovementControl.h"
+#include "level_path_manager.h"
 #include "movement_manager.h"
+
+void GroundDrive::update()
+{
+    if (Device.dwTimeGlobal > m_nowhere_until)
+        m_nowhere = Nowhere;
+}
+
+void GroundDrive::leads_nowhere_to(const u32 node)
+{
+    constexpr u32 looks_again = 5000; // ms
+    m_nowhere_until = Device.dwTimeGlobal + looks_again;
+    m_nowhere = node;
+    body.movement().level_path().make_inactual();
+}
 
 Fvector GroundDrive::move(float dt) { return body.movement().on_frame(*this, dt); }
 

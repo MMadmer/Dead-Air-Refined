@@ -544,7 +544,7 @@ bool EngineUpdate::Write(std::size_t index, Archive& archive, std::string& error
 EngineUpdate::Result EngineUpdate::Build(const std::string& installed, const std::filesystem::path& archive, std::string& digest,
     UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error)
 {
-    if (!m_files.Fetch(m_files.Files(), progress, cancel, error))
+    if (m_files.Fetch(m_files.Files(), progress, cancel, error) != Net::Outcome::Done)
         return Result::Interrupted;
 
     std::error_code ignored;
@@ -569,7 +569,7 @@ EngineUpdate::Result EngineUpdate::Build(const std::string& installed, const std
                 UpdateFiles::File& file = m_files.Files()[index];
                 if (!out.Ok() || (attempt && file.how == UpdateFiles::File::How::Record))
                     return Result::Failed;
-                if (!m_files.FetchAgain(file, attempt != 0, progress, cancel, error))
+                if (m_files.FetchAgain(file, attempt != 0, progress, cancel, error) != Net::Outcome::Done)
                     return Result::Interrupted;
             }
         }
@@ -608,7 +608,7 @@ bool EngineUpdate::FetchWhole(const std::filesystem::path& archive, std::atomic<
     std::filesystem::create_directories(archive.parent_path(), ignored);
     for (unsigned attempt = 0; attempt != 2; ++attempt)
     {
-        if (!m_files.FetchWhole(*m_archive, progress, cancel, error))
+        if (m_files.FetchWhole(*m_archive, progress, cancel, error) != Net::Outcome::Done)
             return false;
         Net::Sha256 digest;
         std::ofstream file(archive, std::ios::binary | std::ios::trunc);

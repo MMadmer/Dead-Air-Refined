@@ -137,6 +137,19 @@ bool IsSha256Hex(std::string_view value)
     });
 }
 
+std::string PlainName(const std::filesystem::path& path)
+{
+    const std::filesystem::path file = path.filename();
+    std::string name;
+    for (const auto letter : file.native())
+    {
+        if (letter < 0x20 || letter > 0x7e)
+            return {};
+        name += static_cast<char>(letter);
+    }
+    return name;
+}
+
 bool SplitBundleName(std::string_view name, BundleName& parts)
 {
     constexpr std::string_view prefix = "xtra_dead_air_x64_content_";

@@ -146,6 +146,7 @@ void fetch_all(const std::stop_token& stop)
                 Msg("* [remote] %s: no longer offered", name);
             }
             break;
+        case Net::Fetch::Refused:
         case Net::Fetch::Failed:
             if (!stop.stop_requested())
                 Msg("~ [remote] %s: GitHub out of reach (%s), the kept copy serves", name, error.c_str());
