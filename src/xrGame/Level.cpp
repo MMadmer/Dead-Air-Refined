@@ -10,6 +10,7 @@
 #include "ParticlesObject.h"
 #include "Level.h"
 #include "voxel_terrain_game.h"
+#include "level_air.h"
 #include "script_game_object.h"
 #include "da_shells.h"
 #include "debris.h"
@@ -97,6 +98,7 @@ CLevel::~CLevel()
     AiTrace::on_level_unload();
     da_ai_level_unload();
     VoxelGame::OnLevelUnload();
+    LevelAir::unload();
     GamepadFeel::Rest();
     xr_delete(g_player_hud);
     xr_delete(pHUD);

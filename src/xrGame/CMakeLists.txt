@@ -421,6 +421,8 @@ target_sources(xrGame PRIVATE
     fire_disp_controller.h
     flare.cpp
     flare.h
+    flight_route.cpp
+    flight_route.h
     fs_registrator_script.cpp
     game_base_kill_type.h
     game_cl_base.cpp
@@ -563,6 +565,8 @@ target_sources(xrGame PRIVATE
     Level_Bullet_Manager.cpp
     Level_bullet_manager_firetrace.cpp
     Level_Bullet_Manager.h
+    level_air.cpp
+    level_air.h
     level_changer.cpp
     level_changer.h
     Level.cpp
