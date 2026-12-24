@@ -2,7 +2,6 @@
 compiler src/Layers/Vulkan/Core/vk_pipeline.cpp 2
 compiler src/Layers/Vulkan/Shader/gvk_shader_compile.cpp 2
 compiler src/xrGame/da_profiler.cpp 2
-compiler src/xr_3da/entry_point.cpp 2
 directx src/xrGame/ui/CommunityHtmlCanvas.cpp 11
 directx src/xrGame/ui/CommunityHtmlCanvas.cpp <wincodec.h>
 directx src/xrGame/ui/CommunityHtmlCanvas.h 4
