@@ -25,6 +25,7 @@ void Lane::start(u32 loaders)
 {
     R_ASSERT(m_loaders.empty());
     m_stopping = false;
+    m_started = loaders;
     m_loaders.reserve(loaders);
     for (u32 i = 0; i < loaders; ++i)
         m_loaders.emplace_back(Threading::RunThread("Loader", [this] { run(); }));
@@ -73,16 +74,32 @@ Lane::Pause::~Pause()
     m_lane.m_wake.notify_all();
 }
 
+bool Lane::may_begin()
+{
+    if (m_pauses || m_loading >= m_allowed || !any(m_queued))
+        return false;
+    return m_queued.front().order.priority != Priority::Prefetch ||
+        m_spare < std::max(1u, std::min(m_allowed, m_started) - 1);
+}
+
 void Lane::run()
 {
     Guard guard(m_lock);
     for (;;)
     {
-        m_wake.wait(guard, [this] { return m_stopping || (!m_pauses && m_loading < m_allowed && any(m_queued)); });
+        m_wake.wait(guard, [this] { return m_stopping || may_begin(); });
         if (m_stopping)
             return;
+        const u32 place = take(m_queued);
+        const bool spare = m_slots[place].order.priority == Priority::Prefetch;
         ++m_loading;
-        load(take(m_queued), guard);
+        m_spare += spare;
+        if (spare)
+            Threading::SetCurrentThreadPriorityLevel(Threading::priority_level::below_normal);
+        load(place, guard);
+        if (spare)
+            Threading::SetCurrentThreadPriorityLevel(Threading::priority_level::normal);
+        m_spare -= spare;
         --m_loading;
     }
 }

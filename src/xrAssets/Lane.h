@@ -21,7 +21,7 @@ enum class Priority : u8
     Blocking, // the game stands until it comes
     Visible, // it is in the picture, something stands in for it
     Announced, // it will be needed in a moment
-    Prefetch, // it may be needed
+    Prefetch, // it may be needed; always leaves a loader for the others
 };
 
 struct Order
@@ -152,6 +152,7 @@ private:
     [[nodiscard]] Slot* slot_of(Ticket ticket);
     void enqueue(Heap& heap, u32 place, State state);
     bool any(Heap& heap);
+    bool may_begin();
     u32 take(Heap& heap);
     void load(u32 place, Guard& guard);
     // Until its end or, given one, until that moment.
@@ -171,7 +172,10 @@ private:
     Heap m_loaded;
     u64 m_turn{};
     xr_vector<std::thread> m_loaders;
+    u32 m_started{};
     u32 m_loading{};
+    // Those of m_loading that were only prefetched as they began.
+    u32 m_spare{};
     u32 m_allowed{IN_PLAY};
     u32 m_pauses{};
     bool m_stopping{};

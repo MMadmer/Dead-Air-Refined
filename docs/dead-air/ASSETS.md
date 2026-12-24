@@ -28,6 +28,7 @@ thing sooner raises the ticket. Work that nobody needs is dropped by its ticket,
 level (`drop_level`); what a loader holds at that moment is let go of when it comes.
 
 There are half as many loaders as the machine has threads, from two to six. All of them work while a level loads, two in play.
+What is only prefetched never has the last of them, and it is loaded below the priority of the game's own threads.
 The frame finishes what came in the system `assets` (`src/xrEngine/Frame/FrameSystems.cpp`): a millisecond of a frame in play,
 a tenth of a second behind the loading screen.
 
@@ -44,6 +45,7 @@ that has, and finishes it; a store's `take` does the same for the asset itself. 
 |---|---|---|
 | a texture's first file, its levels, the next season's file | `Render/da_texture_stream.cpp`, VULKAN_RENDERER.md section 13 | a model is not drawn; a level or a season: the ones it has |
 | a model: its file, its motions, its buffers, then its shaders and geometries one by one | `Render/ModelPool.cpp` | whoever creates it before it has come waits (below) |
+| the automatic levels of detail of a model (CLUSTERS.md) | `Render/da_autolod.cpp` | the full mesh is drawn |
 | a piece of a level: its files, their checks, its buffers | `Deferred/Base/r2_loader.cpp`, XMS_ARCHITECTURE.md 8.3 | it is loaded before it can be seen |
 
 ## The stores

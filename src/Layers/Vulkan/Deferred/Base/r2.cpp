@@ -15,7 +15,6 @@
 #include "Layers/Vulkan/Render/dxUIShader.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
-#include "Layers/Vulkan/Render/da_autolod.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 
 #include "Layers/Vulkan/Backend/3DFluid/FluidManager.h"
@@ -847,8 +846,6 @@ void CRender::destroy()
     da_grass_destroy();
     da_hzb_destroy();
     da_clusters_destroy();
-    // (After the model pool: the models gave their chains back.)
-    da_autolod_destroy();
     skinning_destroy();
     da_snow_destroy();
     da_menu_frame_destroy();

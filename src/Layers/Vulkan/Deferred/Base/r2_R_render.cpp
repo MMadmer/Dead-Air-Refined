@@ -17,7 +17,6 @@
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/Skinning.h"
-#include "Layers/Vulkan/Render/da_autolod.h"
 #include "Layers/Vulkan/Render/da_ui_picture.h"
 #include "Layers/Vulkan/Render/dxUIRender.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
@@ -332,8 +331,6 @@ void CRender::Render()
         CGpuTimerScope gpu_scene_prep(CGpuTimers::ScenePrep);
         // The cluster hierarchy's frame: a finished build to the GPU, the frame's pools empty (before any view culls).
         da_clusters_frame_begin(RCache);
-        // The models' finished automatic levels of detail to the GPU.
-        da_autolod_frame_begin();
         da_ui_picture_frame();
         Target->phase_scene_prepare();
     }

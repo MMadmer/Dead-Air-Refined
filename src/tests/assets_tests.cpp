@@ -313,6 +313,36 @@ TEST(assets, many_threads_ask_and_drop)
     CHECK(counts.gone == THREADS * EACH + 100, "a lane that ends leaves nothing");
 }
 
+TEST(assets, what_may_be_needed_leaves_a_loader_for_what_is)
+{
+    Told told;
+    Lane lane;
+    std::atomic<bool> open{};
+    std::atomic<u32> at_work{};
+    const auto long_one = [&] {
+        ++at_work;
+        while (!open)
+            sleep_ms(1);
+    };
+    for (char name = 'a'; name < 'd'; ++name)
+        lane.add(std::make_unique<Letter>(told, name, 1, long_one), order(Priority::Prefetch));
+    lane.start(2);
+    const tests::Stopwatch watch;
+    while (!at_work && watch.ms() < 10000.)
+        sleep_ms(1);
+    const Assets::Ticket seen = lane.add(std::make_unique<Letter>(told, 'z'), order(Priority::Visible));
+    while (lane.pending(seen) && watch.ms() < 10000.)
+    {
+        lane.pump(1000);
+        sleep_ms(1);
+    }
+    CHECK(told.finished == "z" && at_work == 1, "%s, %u at work", told.finished.c_str(), at_work.load());
+    open = true;
+    drain(lane);
+    CHECK(told.finished.size() == 4, "%s", told.finished.c_str());
+    lane.stop();
+}
+
 TEST(assets, a_pause_waits_for_the_loaders_and_holds_them)
 {
     Told told;
