@@ -82,7 +82,8 @@ bool CHangingLamp::net_Spawn(CSE_Abstract* DC)
     IRender_Light& light = m_light.create(
         lamp->flags.is(CSE_ALifeObjectHangingLamp::flTypeSpot) ? IRender_Light::SPOT : IRender_Light::POINT);
     m_light.set_bulb();
-    m_light.follow(*this, !!smart_cast<IKinematicsAnimated*>(Visual()));
+    m_light.follow(*this,
+        lamp->flags.is(CSE_ALifeObjectHangingLamp::flPhysic) || !!smart_cast<IKinematicsAnimated*>(Visual()));
     if (Visual())
     {
         IKinematics* K = smart_cast<IKinematics*>(Visual());
@@ -103,7 +104,7 @@ bool CHangingLamp::net_Spawn(CSE_Abstract* DC)
         }
     }
     light.set_shadow(!!lamp->flags.is(CSE_ALifeObjectHangingLamp::flCastShadow));
-    light.set_range(lamp->range);
+    m_light.set_range(lamp->range);
     light.set_virtual_size(lamp->m_virtual_size);
     light.set_cone(lamp->spot_cone_angle);
     light.set_texture(lamp->light_texture.c_str());
@@ -115,30 +116,35 @@ bool CHangingLamp::net_Spawn(CSE_Abstract* DC)
     const float configVolumetricDistance = _min(lamp->range, 10.f) / _max(lamp->range, EPS);
     light.set_volumetric_distance(serverVolumetric ? lamp->m_volumetric_distance : configVolumetricDistance);
 
+    const CLAItem* track = LALib.FindItem(lamp->color_animator.c_str());
+    float brightness = lamp->brightness;
     if (lamp->flags.is(CSE_ALifeObjectHangingLamp::flPointAmbient))
     {
         IRender_Light& ambient = m_light.create_ambient(lamp->m_ambient_power);
         ambient.set_shadow(false);
-        ambient.set_range(lamp->m_ambient_radius);
+        m_light.set_ambient_range(lamp->m_ambient_radius);
         ambient.set_texture(lamp->m_ambient_texture.c_str());
     }
     else if (m_useExtraLight)
     {
-        IRender_Light& bounce = m_light.create_ambient(.35f);
+        // The beam of a lamp of one colour is a fifth of it, whether the light round it burns or not; one with a colour
+        // track shines with all of it. (MODDING.md, use_extra_light)
+        const float beam = track ? 1.f : .2f;
+        brightness *= beam;
+        IRender_Light& bounce = m_light.create_ambient(.35f / beam, 3.f);
         bounce.set_shadow(m_extraLightShadow);
-        bounce.set_range(lamp->range * 3.f);
         bounce.set_texture(lamp->light_texture.c_str());
         light.set_cone(lamp->spot_cone_angle * .5f);
-        m_light.set_bounce(.2f);
+        m_light.set_bounce(1.f);
     }
 
-    if (const CLAItem* track = LALib.FindItem(lamp->color_animator.c_str()))
-        m_light.set_color(track, lamp->brightness);
+    if (track)
+        m_light.set_color(track, brightness);
     else
     {
         Fcolor color(lamp->color);
         color.a = 1.f;
-        m_light.set_color(color.mul_rgb(lamp->brightness));
+        m_light.set_color(color.mul_rgb(brightness));
     }
 
     fHealth = lamp->m_health;
@@ -212,12 +218,6 @@ void CHangingLamp::UpdateCL()
 
     if (m_pPhysicsShell)
         m_pPhysicsShell->InterpolateGlobalTransform(&XFORM());
-
-    if (IKinematics* K = smart_cast<IKinematics*>(Visual()); K && m_light.burns())
-    {
-        K->CalculateBones();
-        m_light.place(XFORM(), K);
-    }
 }
 
 void CHangingLamp::TurnOn()

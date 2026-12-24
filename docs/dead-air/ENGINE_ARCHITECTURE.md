@@ -335,27 +335,45 @@ looks past, closer at once and away again smoothly. What a body walks through do
 comes so near to a person that it sees into him.
 
 **A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
-light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
-and coloured in one pass of Camera, once everything stands; an object neither reads a track nor moves a light in its own update.
+light, where it stands (a bone, the object itself, or a place the owner works out when it is asked), a colour or a track,
+a light round it - and switches it on and off. What burns is placed and coloured in one pass of Camera, once everything
+stands; an object neither reads a track nor moves a light in its own update. What flickers, a fire above all, says how
+its colour, its range and its place differ from the described ones at this moment. The bones of an owner are not computed
+for a light that falls on nothing in the picture. The torch, the lamps, the zones' glow, the trails of artefacts and
+rockets, the flare and the devices in the hands are fixtures. Outside stay the flashes, which last a moment at a point
+and fade by a curve of their own - a shot (`CShootingObject`), an explosion (`CExplosive`), a zone's discharge
+(`CCustomZone::m_pLight`) -, the lights a module adds to a level (`xms_level_dress`), which belong to no object, and the
+light of the loading screen's first frames.
 
 **A contact with a surface** - a foot that comes down, a body, a thing or a piece of debris that knocks against the
 level - is a `SurfaceContact` (`src/xrGame/surface_fx.h`). Whoever finds it hands it over, from any thread; one pass of
 Camera lets the creatures hear the steps and gives sounds, dust, marks and rings on water by the pair of the two
-materials, the nearest first and each kind within its budget. What a ray finds under a thing - the point, the normal,
+materials, the nearest first and each kind within its budget. A contact that will get no answer is refused where it is
+handed over; the steps have a list of their own, and of more contacts than there is room for the farthest are left out
+and counted in the log. What a ray finds under a thing - the point, the normal,
 the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
 
 **What a broken thing falls into** is debris (`src/xrGame/debris.h`), not objects of the level: boxes that fall, slide
-and rest by two or three short rays a step, in one pass of PostPhysics, and cost nothing while they lie. Whatever only
-looks and sounds - a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object.
+and rest, in one pass of PostPhysics. A body that moves looks about once a frame with two or three short rays, 192 bodies
+a frame at the most - past that the pieces take turns and make up for the time; a piece that lies is tested against the
+creatures that walk near, one sphere for all of it, and against the object it lies on. Whatever only looks and sounds -
+a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object, and so is a part
+whose model had not come yet when the thing broke. What debris and cartridge cases have in common - what one lies on,
+which of too many goes - is `src/xrGame/loose_things.h`.
 How many pieces may lie about is the quality preset's (`r__debris`): past it the farthest resting one fades away.
 
 **What goes a way of its own and carries or blocks others** - a door, a gate, a lift, a platform - is a `Mover`
 (`src/Common/world/Mover.h`): its leaves, each a box on a hinge, a slide or the keys of an animation, over one phase from
 0 to 1. It answers where a leaf is and will be, and where somebody who walks a segment in a given time meets it. Whoever
 moves it - a script, a motor, an animation - goes on doing so; one pass of PostPhysics (`src/xrGame/movers.h`) reads the
-phase and its rate off the bodies, and only what moves costs anything.
+phase and its rate off the bodies, and only what moves costs anything. A mover whose object is not updated stands, whatever
+the speed of its animation.
 A door is a mover that creatures open and shut on their way (`src/xrGame/doors_*.h`): the doors keep who holds them, the
-shapes and the times are the mover's. A person who would be met by a moving one waits for it.
+shapes and the times are the mover's, measured when it is made. A creature is asked about the doors within the distance a
+usual door is noticed at; the few wider and slower ones are a list of their own, each with its own distance.
+Whoever walks along a path (`CMovementManager`, people and other creatures alike) stands before a mover that would meet him
+and before a door he has asked for, for six seconds in a row at most, and is patient again once his way has been free for a
+second. Who may ask is a word of his section (`can_open_doors`; people always may).
 
 **A character's movement is reckoned against what bears it.** The body under its feet - led by an animation, or four
 times its weight - is its support (`CPHCharacter::SupportVelocity`, `SupportTurn`): it goes along with it, its walk, its

@@ -492,6 +492,8 @@ target_sources(xrGame PRIVATE
     surface_trace.h
     walkers.cpp
     walkers.h
+    loose_things.cpp
+    loose_things.h
     Helicopter2.cpp
     Helicopter.cpp
     helicopter.h
@@ -696,6 +698,7 @@ target_sources(xrGame PRIVATE
     movement_manager.h
     movement_manager_inline.h
     movement_manager_level.cpp
+    movement_manager_movers.cpp
     movement_manager_patrol.cpp
     movement_manager_physic.cpp
     movement_manager_space.h

@@ -11,8 +11,11 @@
 #include "xrEngine/device.h"
 #include "xrGame/debris_body.h"
 #include "xrGame/light_fixture.h"
+#include "xrGame/loose_things.h"
 #include "xrGame/surface_fx.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+
+#include <optional>
 
 namespace
 {
@@ -67,6 +70,9 @@ struct TestLight final : IRender_Light
     void set_hud_mode(bool) override {}
     bool get_hud_mode() override { return false; }
 };
+
+// Where a hand holds the light of the tests.
+Fvector hand;
 
 TestLight& give_light(LightFixture::Light& to)
 {
@@ -168,11 +174,6 @@ TEST(fx, a_fixture_shows_what_it_was_told)
     fixture.set(true);
     CHECK(main.active && fixture.burns());
 
-    Fmatrix place;
-    place.translate(1.f, 2.f, 3.f);
-    fixture.place(place);
-    CHECK_NEAR(main.position.y, 2.f, 0.001f);
-
     CLAItem track;
     track.Bake(10.f, 10, {{0, 0xff000000}, {9, 0xffffffff}});
     fixture.set_color(&track, 2.f);
@@ -193,6 +194,51 @@ TEST(fx, a_fixture_shows_what_it_was_told)
     LightFixture::update_all();
     CHECK_NEAR(main.color.r, 1.f, 0.01f);
     CHECK_NEAR(other.color.r, 0.11f, 0.01f);
+    Device.fTimeGlobal = time;
+}
+
+TEST(fx, a_fixture_stands_where_its_owner_says)
+{
+    LightFixture fixture;
+    TestLight& light = give_light(fixture.main);
+    fixture.follow([] { return Fmatrix().translate(hand); });
+    hand.set(1.f, 2.f, 3.f);
+    fixture.set(true);
+    CHECK_NEAR(light.position.y, 2.f, 0.001f, "it is lit in its place");
+
+    hand.set(1.f, 5.f, 3.f);
+    fixture.set_offset({0.f, 0.5f, 0.f});
+    LightFixture::update_all();
+    CHECK_NEAR(light.position.y, 5.5f, 0.001f);
+
+    fixture.set(false);
+    hand.set(0.f, 0.f, 0.f);
+    LightFixture::update_all();
+    CHECK_NEAR(light.position.y, 5.5f, 0.001f, "one that is out is not asked for");
+}
+
+TEST(fx, a_flicker_lies_over_the_colour_track)
+{
+    CLAItem track;
+    track.Bake(10.f, 10, {{0, 0xff000000}, {9, 0xffffffff}});
+    LightFixture fixture;
+    TestLight& light = give_light(fixture.main);
+    fixture.set_color(&track, 1.f);
+    fixture.set_tint(Fcolor(0.5f, 1.f, 0.f, 1.f));
+    fixture.set(true);
+
+    const float time = std::exchange(Device.fTimeGlobal, 0.45f);
+    LightFixture::update_all();
+    CHECK_NEAR(light.color.r, 0.25f, 0.01f);
+    CHECK_NEAR(light.color.g, 0.5f, 0.01f);
+    CHECK_NEAR(light.color.b, 0.f, 0.001f);
+
+    // the track is taken off: this moment's colour stays, and the flicker goes on over it
+    fixture.hold_color();
+    Device.fTimeGlobal = 0.9f;
+    fixture.set_tint(Fcolor(1.f, 1.f, 1.f, 1.f));
+    LightFixture::update_all();
+    CHECK_NEAR(light.color.r, 0.5f, 0.01f);
     Device.fTimeGlobal = time;
 }
 
@@ -256,10 +302,65 @@ TEST(fx, a_contact_answers_by_its_power_and_its_surface)
     CHECK(at_hand(Kind::Step, 1.f, SGameMtl::flPassable).sound);
 
     // far away nothing but the marks and the rings, which have a reach of their own
-    const auto far_away = surface_fx::answer(contact_of(Kind::Thing, 200.f), 0, _sqr(71.f));
+    constexpr surface_fx::Rings rings{.reach = 100.f, .thing = 1.5f};
+    const auto far_away = surface_fx::answer(contact_of(Kind::Thing, 200.f), 0, _sqr(71.f), rings);
     CHECK(!far_away.sound && !far_away.dust && far_away.mark && far_away.ring);
     CHECK(!surface_fx::answer(contact_of(Kind::Step, 1.f), 0, _sqr(21.f)).sound);
-    CHECK(!at_hand(Kind::Body, 200.f).ring);
+}
+
+TEST(fx, a_ring_is_asked_for_only_where_water_answers)
+{
+    using Kind = Contact::Kind;
+    constexpr surface_fx::Rings rings{.reach = 45.f, .thing = 1.5f};
+    const auto ring = [&](Kind kind, float power, float away) {
+        return surface_fx::answer(contact_of(kind, power), 0, _sqr(away), rings).ring;
+    };
+    CHECK(ring(Kind::Thing, 2.f, 44.f) && !ring(Kind::Thing, 2.f, 46.f));
+    CHECK(!ring(Kind::Thing, 1.4f, 1.f) && ring(Kind::Step, 0.2f, 44.f) && !ring(Kind::Step, 0.2f, 46.f));
+    CHECK(!ring(Kind::Body, 200.f, 1.f));
+    // A soft touch beside the eye and one out of every reach ask for nothing at all.
+    CHECK(!surface_fx::answer(contact_of(Kind::Thing, 1.f), 0, 1.f, rings).any());
+    CHECK(!surface_fx::answer(contact_of(Kind::Thing, 25.f), 0, _sqr(71.f), rings).any());
+}
+
+// What lies goes before what still moves, the farthest first; of what moves the oldest.
+TEST(fx, the_farthest_thing_that_rests_is_given_up_first)
+{
+    const auto of = [](std::initializer_list<std::optional<loose::Lying>> things) {
+        return loose::to_give_up(u32(things.size()), [&](u32 i) { return things.begin()[i]; });
+    };
+    using loose::Lying;
+    CHECK(of({Lying{false, 900.f, 1.f}, Lying{true, 4.f, 5.f}, Lying{true, 9.f, 6.f}, Lying{true, 1.f, 0.f}}) == 2);
+    CHECK(of({Lying{false, 4.f, 3.f}, Lying{false, 900.f, 2.f}, Lying{false, 9.f, 4.f}}) == 1);
+    CHECK(of({std::nullopt, Lying{false, 4.f, 3.f}, std::nullopt}) == 1);
+    CHECK(of({std::nullopt, std::nullopt}) == u32(-1) && of({}) == u32(-1));
+}
+
+// A pile that falls in one frame takes the room of nothing that is nearer, and none of the steps'.
+TEST(fx, of_too_many_contacts_the_nearest_stay_and_every_step)
+{
+    using surface_fx::Gathering;
+    constexpr u32 count = Gathering::contacts_max * 3;
+    const auto gathering = std::make_unique<Gathering>();
+    std::vector<Contact> taken(Gathering::contacts_max);
+    for (int frame = 0; frame < 2; ++frame)
+    {
+        for (u32 i = 0; i < count; ++i) // from far to near, and among the last a step
+        {
+            const float away = 0.01f * float(count - i);
+            gathering->add(contact_of(Contact::Kind::Thing, 50.f, away), _sqr(away));
+            if (i == count - 2)
+                gathering->add(contact_of(Contact::Kind::Step, 1.f, 500.f), _sqr(500.f));
+        }
+        const Gathering::Taken got = gathering->take(taken.data());
+        CHECK(got.steps == 1 && taken[0].kind == Contact::Kind::Step);
+        CHECK(got.contacts == 1 + Gathering::knocks_max, "%u", got.contacts);
+        CHECK(got.left_out == count - Gathering::knocks_max, "%u", got.left_out);
+        for (u32 i = 1; i < got.contacts; ++i)
+            CHECK(taken[i].point.x <= 0.01f * float(Gathering::knocks_max) + 1e-3f, "%f", taken[i].point.x);
+    }
+    const Gathering::Taken nothing = gathering->take(taken.data());
+    CHECK(!nothing.contacts && !nothing.left_out);
 }
 
 TEST(fx, the_nearest_contacts_come_first)
