@@ -5,17 +5,15 @@
 // places people walk.
 #include "xrEngine/stdafx.h"
 
-#include "Common/LevelStructure.hpp"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrEngine/env/Openness.h"
-#include "xrMaterialSystem/GameMtlLib.h"
 
 #include "check.h"
+#include "level_collision.h"
 
 #include <algorithm>
 #include <array>
 #include <format>
-#include <map>
 #include <string>
 
 namespace
@@ -25,74 +23,20 @@ using Kind = env::OpennessSource::Kind;
 constexpr const char* Levels[] = {"l01_escape", "l05_bar", "zaton", "pripyat", "l03u_agr_underground"};
 constexpr u32 Points = 4000; // of each
 
-// What the game's materials do to what falls and blows. (The library itself makes the materials' sounds as it loads.)
-struct Materials
+// A level's static collision, and what its materials do to what falls and blows.
+struct Collision : tests::LevelCollision
 {
-    std::map<u32, Kind> by_number;
-    std::map<std::string, Kind, std::less<>> by_name;
-
-    bool load()
-    {
-        IReader* file = FS.r_open("$game_data$", GAMEMTL_FILENAME);
-        if (!file)
-            return false;
-        if (IReader* all = file->open_chunk(GAMEMTLS_CHUNK_MTLS))
-        {
-            u32 count;
-            for (IReader* one = all->open_chunk_iterator(count); one; one = all->open_chunk_iterator(count, one))
-            {
-                SGameMtl material;
-                material.Load(*one);
-                if (material.Flags.test(SGameMtl::flPassable))
-                    by_number[u32(material.GetID())] = by_name[material.m_Name.c_str()] =
-                        material.Flags.test(SGameMtl::flLiquid) ? Kind::nothing : Kind::crown;
-            }
-            all->close();
-        }
-        FS.r_close(file);
-        return true;
-    }
-};
-
-// A level's static collision, its triangles' materials numbered as in the file.
-struct Collision
-{
-    CDB::MODEL model;
-    Fbox bounds;
     xr_vector<Kind> kinds;
 
-    bool load(const std::string& level, const Materials& materials)
+    bool load(const std::string& level, const tests::LevelMaterials& materials)
     {
-        IReader* file = FS.r_open("$game_data$", ("levels\\" + level + "\\level.cform").c_str());
-        if (!file)
+        if (!LevelCollision::load(level, materials))
             return false;
-        hdrCFORM header;
-        file->r(&header, sizeof(header));
-        bounds = header.aabb;
-        const auto* vertices = static_cast<const Fvector*>(file->pointer());
-        const auto* triangles = reinterpret_cast<const CDB::TRI*>(vertices + header.vertcount);
-        model.build(vertices, header.vertcount, triangles, header.facecount);
-        file->advance(size_t(header.vertcount) * sizeof(Fvector) + size_t(header.facecount) * sizeof(CDB::TRI));
-
-        // The materials go by their numbers in the library or, in front of a tree the file carries, by their names.
-        std::map<u32, Kind> passable = materials.by_number;
-        if (file->elapsed() > int(sizeof(u32)) && file->r_u32() == CFORM_CACHE_CURRENT_VERSION)
-        {
-            passable.clear();
-            for (u32 left = file->r_u32(); left; --left)
-            {
-                const u32 number = file->r_u16();
-                shared_str name;
-                file->r_stringZ(name);
-                if (const auto known = materials.by_name.find(name.c_str()); known != materials.by_name.end())
-                    passable[number] = known->second;
-            }
-        }
-        FS.r_close(file);
-
-        kinds.resize(passable.empty() ? 0 : passable.rbegin()->first + 1, Kind::solid);
-        for (const auto [number, kind] : passable)
-            kinds[number] = kind;
+        kinds.reserve(flags.size());
+        for (const u32 material : flags)
+            kinds.push_back(!(material & SGameMtl::flPassable) ? Kind::solid :
+                    material & SGameMtl::flLiquid              ? Kind::nothing :
+                                                                 Kind::crown);
         return true;
     }
 
@@ -135,7 +79,7 @@ TEST(openness, holds_to_rays_over_the_levels)
 {
     if (!tests::mount_game())
         return;
-    Materials materials;
+    tests::LevelMaterials materials;
     if (!materials.load())
         return tests::skip("the game has no materials");
 

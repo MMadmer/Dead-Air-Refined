@@ -4,6 +4,8 @@
 
 #include "Path.h"
 
+#include "xrCore/_vector3d_ext.h"
+
 namespace Nav
 {
 Step advance(const PathView path, const Fvector& from, u32& point, const float distance)
@@ -47,8 +49,22 @@ MotionTarget target_of(const Step& step, const PathView path, const u32 point, c
     target.point.add(step.position, step.motion());
     target.up = path[next].up;
     target.speed = speed;
+    target.mode = path[next].mode;
     target.last = next + 1 == path.size();
     return target;
+}
+
+Fvector up_at(const PathView path, const u32 point, const Fvector& place)
+{
+    const u32 next = point + 1;
+    if (next >= path.size())
+        return path.back().up;
+    const Fvector way = path[next].position - path[point].position;
+    const float length = way.square_magnitude();
+    const float part = length > EPS ? std::clamp(way.dotproduct(place - path[point].position) / length, 0.f, 1.f) : 1.f;
+    const Fvector up = Fvector().lerp(path[point].up, path[next].up, part);
+    const float size = up.magnitude();
+    return size > EPS_L ? up / size : path[next].up;
 }
 
 Fvector ahead(const PathView path, const Fvector& from, u32& point, float distance)
