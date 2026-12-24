@@ -3,21 +3,6 @@
 set(LUAJIT_DIR "${CMAKE_SOURCE_DIR}/Externals/LuaJIT/src")
 set(LUAJIT_GEN "${CMAKE_CURRENT_BINARY_DIR}")
 
-# The changes the pinned revision does not hold yet (docs/dead-air/DEPENDENCIES.md), each told by a word it brings: a
-# checkout without one is stopped here, and not by a linker or by a script that behaves differently.
-function(luajit_has_change source word patch)
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LUAJIT_DIR}/${source}")
-    file(STRINGS "${LUAJIT_DIR}/${source}" _lines REGEX "${word}" LIMIT_COUNT 1)
-    if (NOT _lines)
-        message(FATAL_ERROR
-            "Externals/LuaJIT lacks a change the engine is built with. In the root of the repository run:\n"
-            "git -C Externals/LuaJIT apply ../../patches/${patch}.patch"
-        )
-    endif()
-endfunction()
-luajit_has_change(lj_bcdump.h BCDUMP_P_BITOP luajit-bitop-flag)
-luajit_has_change(luajit_rolling.h luaJIT_gcspare luajit-gc-spare)
-
 set(LUAJIT_DEFINITIONS LUAJIT_DISABLE_GC64 LUAJIT_TARGET=LUAJIT_ARCH_x64)
 if (WIN32)
     list(APPEND LUAJIT_DEFINITIONS _CRT_SECURE_NO_DEPRECATE)

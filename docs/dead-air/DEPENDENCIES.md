@@ -7,27 +7,19 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 | Component | Revision | Notes |
 | --- | --- | --- |
 | Dear ImGui | `v1.93.1-docking` (`144727fad`) | The docking branch's release tag. |
-| litehtml | `v0.10` (`9bc84b8b`) | Static HTML/CSS layout (BSD-3-Clause) for the menus' community panel; drawn by `src/xrGame/ui/CommunityHtmlCanvas.cpp` with Direct2D and DirectWrite. |
-| LuaJIT | `6d58017aca` (upstream v2.1 `b82d612f`, 2026-11-28) | Dead Air fork of the upstream rolling release, see [LuaJIT](#luajit). Linked into `xrEngine.exe`. |
-| Luabind | `81eb960` | Dead Air integration revision; its changes to the collector's work, the glue of a call and the size of a registration are in `LUA_RUNTIME.md`. |
+| litehtml | `a54eb599` (upstream `v0.10`, `9bc84b8b`) | One change on top, on the branch `dependencies/litehtml`: a table's rows and columns start with pixels, not with whole numbers. Static HTML/CSS layout (BSD-3-Clause) for the menus' community panel; drawn by `src/xrGame/ui/CommunityHtmlCanvas.cpp` with Direct2D and DirectWrite. |
+| LuaJIT | `64b89d7910` (upstream v2.1 `b82d612f`, 2026-11-28) | Dead Air fork of the upstream rolling release, see [LuaJIT](#luajit). Linked into `xrEngine.exe`. |
+| Luabind | `d31d7e4` | Dead Air integration revision; its changes to the collector's work, the glue of a call and the size of a registration are in `LUA_RUNTIME.md`. |
 | mimalloc | `v3.7.2` (`d152301e37`) | Static allocator built from pinned source for each configuration. |
 | SDL3 | `3.4.22` (`release-3.4.22`, `4efb4a0d95`) | Static, built from pinned source, without the subsystems the engine does not use (`Externals/CMakeLists.txt`). |
 | zlib | `v1.4` (`99623ef70`) | Built with warnings enabled and treated as errors. |
 
 A change of LuaJIT, Luabind or litehtml that has no commit on its branch yet is a file of `patches/`, one for each
-change, and is applied to a checked out submodule with `git -C Externals/LuaJIT apply ../../patches/<name>.patch`. When it
-is committed to the branch the revision above goes up, and the file goes with its line of
-`Externals/LuaJIT-proj/CMakeLists.txt`: a build over a checkout that lacks a change stops there and names the command.
+change, and is applied to a checked out submodule with `git -C Externals/<library> apply ../../patches/<name>.patch`. When it
+is committed to the branch the revision above goes up, and the file goes.
 The check `submodules` of `tools/check.py` asks the servers for every pinned revision, those inside another submodule
 too, and names the patches that are left: until it passes, nobody but this machine can build the commit.
 `git config push.recurseSubmodules check` makes git itself refuse a push that is ahead of its submodules.
-
-| Patch | Library |
-| --- | --- |
-| `luajit-bitop-flag.patch` | LuaJIT |
-| `luajit-gc-spare.patch` | LuaJIT |
-| `luabind-storage.patch` | Luabind |
-| `litehtml-pixels.patch` | litehtml |
 
 ## The libraries of the scripts
 
@@ -42,7 +34,7 @@ and the answers of LuaFileSystem 1.8.0 over `src/xrCore/Platform`, so a script's
 ## LuaJIT
 
 The engine runs upstream LuaJIT v2.1 with a short list of changes on top, each of them a separate
-commit on the `dependencies/luajit` branch. LuaJIT and Luabind are taken from the `dependencies/*`
+commit on the `dependencies/luajit` branch. LuaJIT, Luabind and litehtml are taken from the `dependencies/*`
 branches of this project's repository: a revision named here is pushed there before the commit that names it.
 
 LuaJIT is built without `LJ_GC64` (`LUAJIT_DISABLE_GC64`), and that is a compatibility decision, not

@@ -19,4 +19,4 @@
 	url = https://github.com/microsoft/mimalloc.git
 [submodule "Externals/litehtml"]
 	path = Externals/litehtml
-	url = https://github.com/litehtml/litehtml.git
+	url = https://github.com/MMadmer/Dead-Air-Refined.git
