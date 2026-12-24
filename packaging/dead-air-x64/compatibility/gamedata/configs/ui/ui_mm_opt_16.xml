@@ -354,6 +354,23 @@
 			</text_color>
 		</list_low_latency>
 
+		<list_hdr x="125" y="1" width="160" height="21" list_length="3" always_show_scroll="0">
+			<options_item entry="r__hdr_output" group="mm_opt_video" depend="vid"/>
+			<list_font r="170" g="170" b="170" font="letterica16"/>
+			<text_color>
+				<e r="170" g="170" b="170"/>
+				<d r="70" g="70" b="70"/>
+			</text_color>
+		</list_hdr>
+
+		<track_hdr_paper_white x="150" y="1" width="100" height="21" step="10">
+			<options_item entry="r__hdr_paper_white" group="mm_opt_video" depend="runtime"/>
+		</track_hdr_paper_white>
+
+		<track_hdr_peak x="150" y="1" width="100" height="21" step="50">
+			<options_item entry="r__hdr_peak" group="mm_opt_video" depend="runtime"/>
+		</track_hdr_peak>
+
 		<list_preset x="125" y="1" width="160" height="21" list_length="5" always_show_scroll="0">
 			<options_item entry="_preset" group="mm_opt_video_preset" depend="restart"/>
 			<list_font r="170" g="170" b="170" font="letterica16"/>

@@ -476,7 +476,7 @@ void CRenderTarget::phase_combine()
     // and the distortion mask are read by uv, and the viewport has to follow the size.
     const bool post_process = u_need_PP();
     if (post_process)
-        u_setrt(RCache, upscaling ? rt_PostDisplay : rt_Color, nullptr, nullptr, rt_Base_Depth);
+        u_setrt(RCache, rt_PostDisplay ? rt_PostDisplay : rt_Color, nullptr, nullptr, rt_Base_Depth);
     else
         u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
     if (upscaling)

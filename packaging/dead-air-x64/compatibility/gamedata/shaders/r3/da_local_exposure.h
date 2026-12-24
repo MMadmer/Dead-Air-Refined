@@ -24,10 +24,11 @@ uniform float4 da_lexp_step;
 // The consumer (combine_2): x - strength, 0 off.
 uniform float4 da_lexp;
 
-float3 da_local_exposure(float3 c, float2 uv)
+// What the toned colour c is multiplied by.
+float da_local_exposure(float3 c, float2 uv)
 {
 	[branch] if (da_lexp.x < 0.01f)
-		return c;
+		return 1.0f;
 	const float2 m = s_da_lexp.SampleLevel(smp_rtlinear, uv, 0).xy;
 	const float frame = s_da_lexp_mean.SampleLevel(smp_rtlinear, float2(0.5f, 0.5f), 0).x;
 	const float spread = max(m.y - m.x * m.x, 0.0f);
@@ -40,7 +41,7 @@ float3 da_local_exposure(float3 c, float2 uv)
 	const float lit = saturate((frame + 1.0f) * 0.4f);
 	const float lift = min(max(beyond, 0.0f) * 0.26f, 0.75f) * saturate((around + 4.0f) * 0.5f);
 	const float hold = min(max(-beyond, 0.0f) * 0.13f, 0.45f);
-	return c * exp2((lift - hold) * lit * da_lexp.x);
+	return exp2((lift - hold) * lit * da_lexp.x);
 }
 
 #endif

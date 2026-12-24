@@ -292,15 +292,19 @@ void CRenderBase::Clear()
 void CRenderBase::End()
 {
     UIRenderImpl.Flush();
-    get_imm_context().cmd_list.OnFrameEnd();
-
-    // we're done with rendering
-    cleanup_contexts();
-
     {
         CGpuTimerScope gpu_present_prep(CGpuTimers::PresentPrep);
+        gvk::Texture2D* preview = HW.BackgroundPreviewDue() ? RImplementation.Target->sdr_picture() : nullptr;
+        RImplementation.Target->phase_output();
+        get_imm_context().cmd_list.OnFrameEnd();
+
+        // we're done with rendering
+        cleanup_contexts();
+
         // the game's frame under the pause menu ($user$game_frame), as it is about to be shown
         da_menu_frame_capture();
+        if (preview)
+            HW.TakeBackgroundPreview(preview);
         // A frame nothing prepared (menu, loading screen) is shown without a generated one.
         da_framegen_present();
     }
@@ -328,6 +332,8 @@ bool CRenderBase::OwnFrameLimit(u32 /*fpsLimit*/)
 }
 
 u32 CRenderBase::VsyncFrameLimit() const { return da_streamline_vsync_limit(); }
+
+void CRenderBase::OnDisplayChanged() { HW.OnDisplayChanged(); }
 
 void CRenderBase::ResourcesDestroyNecessaryTextures()
 {

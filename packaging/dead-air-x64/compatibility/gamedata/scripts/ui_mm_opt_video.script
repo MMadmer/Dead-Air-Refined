@@ -146,6 +146,15 @@ function opt_video:InitStates()
 		end
 	end
 
+	-- HDR needs a display that is in its HDR mode now.
+	local hdr = self.rows.hdr
+	if (hdr) then
+		if (caps.hdr ~= 1) then
+			hdr.off_hint = "st_da_x64_video_hint_hdr_unsupported"
+		end
+		hdr.ctrl:SetCurrentOptValue()
+	end
+
 	-- Ray tracing needs a card with hardware ray tracing.
 	if (caps.rt ~= 1) then
 		for _, id in ipairs(RT_ROWS) do
@@ -275,6 +284,15 @@ function opt_video:Refresh()
 	local latency = self.rows.low_latency
 	if (latency) then
 		self:SetState("low_latency", latency.off_hint == nil, latency.off_hint)
+	end
+
+	-- The HDR levels only mean something with the output on.
+	local hdr = self.rows.hdr
+	if (hdr) then
+		self:SetState("hdr", hdr.off_hint == nil, hdr.off_hint)
+		local level_hint = hdr.off_hint or (not self:IsOn("hdr") and "st_da_x64_video_hint_hdr_level_off") or nil
+		self:SetState("hdr_paper_white", level_hint == nil, level_hint)
+		self:SetState("hdr_peak", level_hint == nil, level_hint)
 	end
 
 	-- The ray tracing quality only means something while an effect is ticked.

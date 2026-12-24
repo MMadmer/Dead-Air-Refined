@@ -5,6 +5,8 @@ namespace xray::render
 // Base targets
 #define     r2_RT_base          "$user$base_"
 #define     r2_RT_base_depth    "$user$base_depth"
+#define     r2_RT_output        "$user$output_"     // an HDR output: the swap chain's buffer
+#define     r2_RT_output_sdr    "$user$output_sdr"  // an HDR output: the picture as the captures keep it
 
 // r3xx code-path (MRT)
 #define     r2_RT_depth         "$user$depth"       // MRT

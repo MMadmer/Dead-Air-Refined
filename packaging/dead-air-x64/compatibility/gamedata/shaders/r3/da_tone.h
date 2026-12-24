@@ -11,8 +11,8 @@
 
 #include "da_light_units.h"
 
-// The tone curve (bound in r2.cpp): y = the white point, z = the share of the curve that runs on the luminance and keeps
-// the hue, w = the power at which the brightest colours turn white.
+// The tone curve (bound in r2.cpp): x = the toned luminance that has turned white, y = the white point, z = the share of
+// the curve that runs on the luminance and keeps the hue, w = the power at which the brightest colours turn white.
 uniform float4 da_tonemap_params;
 
 // The grade of the toned colour (bound in r2.cpp): x = saturation, y = an extra saturation factor for green-dominant
@@ -42,8 +42,8 @@ float3 da_untone_channels(float3 t)
 }
 
 // How much of a colour of toned luminance lt has turned white: overexposure ends in white, or the sun's disc and the
-// highlights come out coloured and acid.
-float da_tone_bleach(float lt) { return pow(saturate(lt), max(da_tonemap_params.w, 1.0f)); }
+// highlights come out coloured and acid. An sRGB picture ends at 1, an HDR one goes on.
+float da_tone_bleach(float lt) { return pow(saturate(lt / max(da_tonemap_params.x, 1.0f)), max(da_tonemap_params.w, 1.0f)); }
 
 float3 da_tone(float3 c)
 {

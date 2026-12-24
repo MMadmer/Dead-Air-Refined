@@ -489,6 +489,17 @@ const xr_token qframegen_token[] =
     { "st_fg_dlss_x6", 6 },
     { nullptr, 0 }
 };
+// The display's output (Backend/DisplayOutput.h).
+u32 ps_r__hdr_output = 0;
+const xr_token qhdr_output_token[] =
+{
+    { "st_hdr_off", 0 },
+    { "st_hdr_hdr10", 1 },
+    { "st_hdr_scrgb", 2 },
+    { nullptr, 0 }
+};
+float ps_r__hdr_paper_white = 0.f;
+float ps_r__hdr_peak = 0.f;
 // The low latency mode (da_low_latency.cpp).
 u32 ps_r__low_latency = 1;
 const xr_token qlow_latency_token[] =
@@ -1029,13 +1040,13 @@ public:
         // snprintf: a status that grew past TStatus is cut and reported once, never a crash.
         const int length = std::snprintf(S, sizeof(TStatus),
             "dlss=%d;dlssg=%d;dlssg_max=%u;dlssg_next=%d;fsr=%d;fsrfg=%d;xess=%d;hags=%d;lowlat=%u;rt=%d;rt_tier=%u;"
-            "vrs_tier=%u;vrs_tile=%u;vrs=%d;sm=%u;wave=%u;fp16=%d;acq=%d;dxc=%d",
+            "vrs_tier=%u;vrs_tile=%u;vrs=%d;sm=%u;wave=%u;fp16=%d;acq=%d;dxc=%d;hdr=%d",
             caps.dlss ? 1 : 0, caps.dlssg ? 1 : 0, caps.dlssg_max,
             caps.dlssg_next ? 1 : 0, caps.fsr ? 1 : 0,
             caps.fsrfg ? 1 : 0, caps.xess ? 1 : 0, caps.hags ? 1 : 0, caps.lowlat,
             caps.rt ? 1 : 0, caps.rt_tier, caps.vrs_tier, caps.vrs_tile,
             caps.vrs ? 1 : 0, caps.sm, caps.wave, caps.fp16 ? 1 : 0,
-            caps.acq ? 1 : 0, caps.dxc ? 1 : 0);
+            caps.acq ? 1 : 0, caps.dxc ? 1 : 0, HW.WindowDisplay().hdr ? 1 : 0);
         static bool reported = false;
         if (length >= int(sizeof(TStatus)) && !reported)
         {
@@ -2214,6 +2225,9 @@ void xrRender_initconsole()
     }
     CMD3(CCC_Token, "r__dlss_model", &ps_r__dlss_model, qdlss_model_token);
     CMD3(CCC_Token, "r__framegen", &ps_r__framegen, qframegen_token);
+    CMD3(CCC_Token, "r__hdr_output", &ps_r__hdr_output, qhdr_output_token);
+    CMD4(CCC_Float, "r__hdr_paper_white", &ps_r__hdr_paper_white, 0.f, 500.f);
+    CMD4(CCC_Float, "r__hdr_peak", &ps_r__hdr_peak, 0.f, 4000.f);
     CMD3(CCC_Token, "r__low_latency", &ps_r__low_latency, qlow_latency_token);
     CMD4(CCC_Float, "r__upscale_sharpness", &ps_r__upscale_sharpness, 0.f, 1.f);
     CMD1(CCC_RenderCaps, "r__caps");

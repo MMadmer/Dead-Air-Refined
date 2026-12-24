@@ -29,9 +29,12 @@ public:
     xr_vector<Fplane> dbg_planes;
 #endif
 
-    // Base targets
+    // Base targets: the finished picture and the interface, in a display's codes. The swap chain's own buffer, but with an
+    // HDR output half floats that go above 1, and the swap chain's buffer is rt_Output (phase_output).
     xr_vector<ref_rt> rt_Base;
     ref_rt rt_Base_Depth;
+    ref_rt rt_Output;
+    ref_rt rt_OutputSdr; // made by the first capture
 
     // MRT-path
     ref_rt rt_Depth; // Z-buffer like - initial depth
@@ -255,8 +258,9 @@ private:
 
 public:
     ref_shader s_postprocess;
-    ref_shader s_postprocess_display; // phase_pp reading rt_PostDisplay (upscaling)
+    ref_shader s_postprocess_display; // phase_pp reading rt_PostDisplay
     ref_geom g_postprocess;
+    ref_shader s_output; // da_output.s, with an HDR output
     ref_shader s_menu;
     ref_shader s_menu_display; // the menu over the display-size targets (upscaling)
     ref_geom g_menu;
@@ -446,6 +450,12 @@ public:
     void phase_combine();
     void phase_combine_volumetric();
     void phase_pp();
+    // The picture as the display takes it (r4_rendertarget_phase_output.cpp): into the swap chain's buffer at the frame's
+    // end, into a target of that buffer's size and format, and with 8 bits a channel in sRGB for whatever keeps it.
+    void phase_output();
+    void copy_output(const ref_rt& target);
+    gvk::Texture2D* sdr_picture();
+    void output_pass(const ref_rt& target, u32 element);
     // The upscale slot (r4_rendertarget_phase_upscale.cpp).
     bool upscale_ready() const; // the targets and shaders it needs exist
     void phase_reactive(); // rt_Reactive from the opaque scene grab against the finished scene

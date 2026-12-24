@@ -116,7 +116,7 @@ public:
         HzbBuild, // the depth pyramid's builds (da_hzb.cpp), every one of the frame, inside the slots that ask for them
         After, // outside the frame: from the end of CRender::Render to the present (the UI above all)
         AfterHzb, // the temporal state and the depth pyramid kept for the next frame
-        PresentPrep, // the pause menu's capture and frame generation's present
+        PresentPrep, // an HDR output's last pass, the captures of the finished picture, frame generation's present
         // The ray tracing slots' dispatches (Deferred/da_rt_passes.cpp, da_rt_scene.cpp), inside their parents.
         RtSceneBlas, // the moving objects' new structures and the characters' refits
         RtSceneTlas, // the top level

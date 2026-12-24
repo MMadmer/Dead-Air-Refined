@@ -1,9 +1,12 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
+#include "Layers/Vulkan/Backend/DisplayOutput.h"
 #include "Layers/Vulkan/Render/SceneOutput.h"
 
 #include "check.h"
+
+#include <cmath>
 
 using namespace xray::render;
 
@@ -66,4 +69,49 @@ TEST(output, a_share_is_not_light)
     CHECK(takes_share(gvk::LEGACY_BLEND_DESTCOLOR, gvk::LEGACY_BLEND_ZERO), "multiplied");
     CHECK(takes_share(gvk::LEGACY_BLEND_DESTCOLOR, gvk::LEGACY_BLEND_SRCCOLOR), "multiplied by two");
     CHECK(takes_share(gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_INVSRCCOLOR), "screened");
+}
+
+TEST(output, the_display_decides_what_it_is_given)
+{
+    using namespace display_output;
+    const Display sdr{ false, 200.f, 800.f };
+    const Display hdr{ true, 200.f, 800.f };
+    for (const Kind wanted : { Kind::SDR, Kind::HDR10, Kind::ScRGB })
+    {
+        CHECK(Choose(wanted, sdr, false) == Kind::SDR, "%s without an HDR display", Name(wanted));
+        CHECK(Choose(wanted, hdr, false) == wanted, "%s on an HDR display", Name(wanted));
+    }
+    CHECK(Choose(Kind::ScRGB, hdr, true) == Kind::HDR10, "DLSS frame generation takes no scRGB");
+    CHECK(Choose(Kind::HDR10, hdr, true) == Kind::HDR10, "it takes HDR10");
+    CHECK(Choose(Kind::SDR, hdr, true) == Kind::SDR, "it turns no HDR on");
+}
+
+TEST(output, the_levels_are_the_players_or_the_displays)
+{
+    using namespace display_output;
+    const Display display{ true, 200.f, 800.f };
+    Levels levels = ChooseLevels(0.f, 0.f, display);
+    CHECK(levels.paper_nits == 200.f && levels.peak_nits == 800.f, "the display's: %f, %f", levels.paper_nits, levels.peak_nits);
+    levels = ChooseLevels(120.f, 1500.f, display);
+    CHECK(levels.paper_nits == 120.f && levels.peak_nits == 1500.f, "the player's: %f, %f", levels.paper_nits, levels.peak_nits);
+    levels = ChooseLevels(300.f, 250.f, display);
+    CHECK(levels.peak_nits == levels.paper_nits, "nothing is darker than white: %f, %f", levels.paper_nits, levels.peak_nits);
+    levels = ChooseLevels(5.f, 0.f, display);
+    CHECK(levels.paper_nits == 80.f, "white stays readable: %f", levels.paper_nits);
+}
+
+TEST(output, the_highlights_leave_the_film_curve_at_its_own_slope)
+{
+    using namespace display_output;
+    CHECK(WhiteTone(Kind::SDR, { 200.f, 800.f }) == 1.f, "an sRGB picture ends at 1");
+    CHECK(WhiteTone(Kind::HDR10, { 200.f, 200.f }) == 1.f, "so does an HDR one without headroom");
+
+    // ACESFilm of sweetfx.h, as the light a display makes of its code.
+    const auto light = [](double x) {
+        return std::pow((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 2.2);
+    };
+    const double slope = (light(1.0) - light(0.999)) / 0.001;
+    // At twice the paper white, white is reached where that slope makes half of it more.
+    const double stated = 0.5 / (WhiteTone(Kind::HDR10, { 200.f, 400.f }) - 1.0);
+    CHECK(std::abs(slope - stated) < 0.002, "the curve's %f, stated %f", slope, stated);
 }

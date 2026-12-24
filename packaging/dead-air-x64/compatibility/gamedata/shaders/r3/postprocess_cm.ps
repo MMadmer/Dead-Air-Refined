@@ -1,0 +1,17 @@
+#pragma hlsl 2021
+#include "common.h"
+#include "da_postprocess.h"
+
+// The post process with a colour map: the picture's brightness looked up in one gradient turning into another.
+Texture2D 	s_grad0;
+Texture2D 	s_grad1;
+uniform float4 		c_colormap;	// x = the map's share, y = the second gradient's
+
+float4 main( p_postpr I ) : SV_Target
+{
+	float ceiling;
+	const float3 image = da_pp_picture( I, ceiling );
+	const float2 grey = float2( dot( image, (0.3333f).xxx ), 0.5f );
+	const float3 mapped = lerp( s_grad0.Sample( smp_rtlinear, grey ).rgb, s_grad1.Sample( smp_rtlinear, grey ).rgb, c_colormap.y );
+	return da_pp_effects( lerp( image, mapped, c_colormap.x ), ceiling, I );
+}

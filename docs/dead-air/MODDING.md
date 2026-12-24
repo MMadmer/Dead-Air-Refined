@@ -1749,8 +1749,8 @@ What follows from that, for anyone shipping a preset file or a menu page of thei
   `r2_fxaa`, `r__smaa` and `r__taa`, which a preset file must not set. A saved profile without an
   `r__aa` line takes the one its preset used to give, once. AMD FSR (`r__fsr`) and NVIDIA DLSS
   (`r__dlss`) replace anti-aliasing while either runs and switch each other off; frame generation
-  is `r__framegen`, the low latency mode `r__low_latency` (1.7.0): the player's own choices too,
-  which no preset touches. See `VULKAN_RENDERER.md` section 6 for the whole console contract.
+  is `r__framegen`, the low latency mode `r__low_latency` (1.7.0), the HDR output `r__hdr_output` with its two
+  levels (1.7.0, `OUTPUT_TRANSFORM.md` section 4): the player's own choices too, which no preset touches. See `VULKAN_RENDERER.md` section 6 for the whole console contract.
 - `appdata\qa_autoexec.ltx`, the measurement hook, still executes last of all.
 - Every node of the old basic and advanced pages is still in `ui_mm_opt.xml` and
   `ui_mm_opt_16.xml` (`tab_video`, `video_adv`), next to the new `video_page`. An addon that ships

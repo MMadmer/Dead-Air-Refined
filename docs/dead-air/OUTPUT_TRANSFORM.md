@@ -34,7 +34,7 @@ blur, the depth of field, the sharpening and the water's medium, which all mix l
 2. the grade, `da_grade` (`r__grade_*`);
 3. the local exposure (`r__local_exposure`) or the night vision's tube;
 4. the light the lens scatters (`da_bloom_glow`), added before the film curve so that it rolls off with what it surrounds;
-5. the film curve, `ACESFilm`, and the vibrance;
+5. the film curve, `ACESFilm`, and the vibrance; with an HDR output the highlights above them (section 4);
 6. the visor's drops, the dirt, the grain, the player's gamma, the dither.
 
 The rays' hits (`rt/rt_material.hlsli`) and every forward pass stop before step 1: `da_tone.h` is the one copy of the
@@ -72,4 +72,48 @@ float4 main(v2p I) : SV_Target
 What a transparent surface looks like over a bright background differs a little from a frame blended in display colours:
 light is mixed as light.
 
-The conversion's text work and the table of blends are `GrizzlyTests output`.
+## 4. The display's output
+
+`r__hdr_output` (Video > Screen, "HDR output"; read when the swap chain is made and at every reset) says what the display is
+given: sRGB (`st_hdr_off`, the default), HDR10 (`st_hdr_hdr10`: Rec. 2020 primaries, the ST 2084 curve, 10 bits) or scRGB
+(`st_hdr_scrgb`: linear light in half floats, 1.0 = 80 nits). `Backend/DisplayOutput.h` holds the choice, `CHW` keeps it:
+
+- HDR is given only to a display in its HDR mode; to any other, and to a surface without the colours, goes sRGB, with a
+  line in the log. When the display enters or leaves the mode, or the window moves to another one, the renderer is reset for
+  the new output by itself (`IRender::OnDisplayChanged`).
+- DLSS frame generation takes HDR10 and no scRGB: with it the choice of scRGB gives HDR10.
+- The colours of the swap chain follow the format of its back buffer (`gvk::CarriesOutput`).
+
+**The picture's codes stay what they are.** With an HDR output `$user$base_0` is an RGBA16F target of its own, and so is
+`$user$post_display`; both go on holding a display's codes, a gamma of 2.2 whose 1 is the **paper white**, and the
+highlights lie above 1. The interface, the console, the item pictures and every shader of a mod draw into it and mix with
+it as they do in sRGB, and what they draw as white is the paper white. The last pass of the frame
+(`CRenderTarget::phase_output`, `da_output.ps`) makes the display's codes of it in the swap chain's buffer, dithered for
+its 10 bits.
+
+- **The levels**, in nits, change at once: `r__hdr_paper_white` (0: the brightness Windows shows the white of standard content
+  at; held to 80..500) and `r__hdr_peak` (0: what the display reports, 1000 where it reports nothing; never under the paper
+  white). Nothing is brighter than the peak.
+- **The highlights** (`da_display_highlights`, `da_output.h`). Up to a toned 1 the curves are those of an sRGB picture. What
+  the tone curve has above 1 is added after the film curve, in light, at the slope that curve ends with, and bends
+  exponentially to the peak: no step, no second curve for the picture's body. The local exposure and the night vision
+  apply to it as to the rest.
+- **The bleaching** of the brightest colours (`r__tonemap_desat`) ends half way to the peak instead of at 1, so the sun, fire
+  and lamps keep their colour as long as the display can show it (`da_tonemap_params.x`).
+- **What is laid over the picture** - lens flares, additive interface elements - may add up to more than the paper white, never
+  to more than the peak. The game's post process (`postprocess.ps`, `postprocess_cm.ps`) makes nothing brighter than white, or
+  than the picture was.
+- **No HDR metadata** is sent: the picture already ends at the display's own peak, and there is nothing left for the display
+  to map.
+- **Frame generation** gets the frame without the interface in the same codes as the swap chain's buffer
+  (`CRenderTarget::copy_output`) and is told the curve and the peak.
+
+**What is kept is sRGB**: screenshots, the saves' pictures, `r__capture`, `r__screenshot_every` and the taskbar's preview take
+`CRenderTarget::sdr_picture()`, with an HDR output an 8-bit copy in which whatever is brighter than the paper white is white.
+
+A shader that draws into the finished picture may read more than 1 from `$user$base_0`, `$user$post_display` and
+`$user$game_frame`, and writes codes, not light. `da_output` (x = 1 with an HDR output, y the paper white and z the peak in
+nits, w = 1 for scRGB) is there for one that has to know.
+
+The conversion of section 3, the table of blends, the choice of the output and its levels, and the slope the highlights begin
+with are `GrizzlyTests output`.

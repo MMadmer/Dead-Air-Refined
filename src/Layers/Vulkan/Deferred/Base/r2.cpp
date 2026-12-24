@@ -426,15 +426,28 @@ static class cl_da_sky_tint : public R_constant_setup
     }
 } binder_da_sky_tint;
 
-// The tone curve of the output transform (da_tone.h): y = white point, z = luminance-tonemap share, w = late-desaturation
-// power.
+// The tone curve of the output transform (da_tone.h): x = the toned luminance that has turned white, y = white point,
+// z = luminance-tonemap share, w = late-desaturation power.
 static class cl_da_tonemap_params : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, 0.f, ps_r__tonemap_white, ps_r__tonemap_hue, ps_r__tonemap_desat);
+        cmd_list.set_c(C, display_output::WhiteTone(HW.Output(), HW.OutputLevels()), ps_r__tonemap_white, ps_r__tonemap_hue,
+            ps_r__tonemap_desat);
     }
 } binder_da_tonemap_params;
+
+// What the display is given (da_output.h): x = 1 for an HDR output, y = the paper white and z = the brightest light in
+// nits, w = 1 for scRGB.
+static class cl_da_output : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const display_output::Levels levels = HW.OutputLevels();
+        cmd_list.set_c(C, HW.OutputIsHdr() ? 1.f : 0.f, levels.paper_nits, levels.peak_nits,
+            HW.Output() == display_output::Kind::ScRGB ? 1.f : 0.f);
+    }
+} binder_da_output;
 
 // The GGX specular of the stock materials (lmodel.h): on, f0 per unit of gloss, its ceiling, smoothness per unit of gloss.
 static class cl_da_spec : public R_constant_setup
@@ -682,6 +695,7 @@ void CRender::create()
     Resources->RegisterConstantSetup("da_fog2", &binder_da_fog2);
     Resources->RegisterConstantSetup("da_sky_tint", &binder_da_sky_tint);
     Resources->RegisterConstantSetup("da_tonemap_params", &binder_da_tonemap_params);
+    Resources->RegisterConstantSetup("da_output", &binder_da_output);
     Resources->RegisterConstantSetup("da_spec", &binder_da_spec);
     Resources->RegisterConstantSetup("da_pbr", &binder_da_pbr);
     Resources->RegisterConstantSetup("da_dither", &binder_da_dither);

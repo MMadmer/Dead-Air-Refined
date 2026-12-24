@@ -20,18 +20,41 @@ namespace
 {
 constexpr u64 kPresentWaitNs = 100ull * 1000 * 1000;
 
-VkFormat SurfaceFormatFor(gvk::Format format)
+// What a surface may hold a back buffer in: its own format, else the one with the channels in another order (the copy into
+// the image reorders them), and the colours the format stands for (CarriesOutput, vk_api.h).
+struct SurfaceOutput
+{
+    VkFormat formats[2];
+    VkColorSpaceKHR colours;
+};
+
+SurfaceOutput OutputOf(gvk::Format format)
 {
     switch (format)
     {
     case gvk::FORMAT_R8G8B8A8_UNORM:
-    case gvk::FORMAT_R8G8B8A8_UNORM_SRGB: return VK_FORMAT_R8G8B8A8_UNORM;
-    case gvk::FORMAT_B8G8R8A8_UNORM:
-    case gvk::FORMAT_B8G8R8A8_UNORM_SRGB: return VK_FORMAT_B8G8R8A8_UNORM;
-    case gvk::FORMAT_R10G10B10A2_UNORM: return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
-    case gvk::FORMAT_R16G16B16A16_FLOAT: return VK_FORMAT_R16G16B16A16_SFLOAT;
-    default: return VK_FORMAT_B8G8R8A8_UNORM;
+    case gvk::FORMAT_R8G8B8A8_UNORM_SRGB:
+        return {{VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_B8G8R8A8_UNORM}, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
+    case gvk::FORMAT_R10G10B10A2_UNORM:
+        return {{VK_FORMAT_A2B10G10R10_UNORM_PACK32, VK_FORMAT_A2R10G10B10_UNORM_PACK32}, VK_COLOR_SPACE_HDR10_ST2084_EXT};
+    case gvk::FORMAT_R16G16B16A16_FLOAT:
+        return {{VK_FORMAT_R16G16B16A16_SFLOAT, VK_FORMAT_R16G16B16A16_SFLOAT}, VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT};
+    default: return {{VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM}, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
     }
+}
+
+// Null where the surface has no such pair.
+const VkSurfaceFormatKHR* FindOutput(const std::vector<VkSurfaceFormatKHR>& formats, const SurfaceOutput& output)
+{
+    for (const VkFormat wanted : output.formats)
+    {
+        for (const VkSurfaceFormatKHR& f : formats)
+        {
+            if (f.format == wanted && f.colorSpace == output.colours)
+                return &f;
+        }
+    }
+    return nullptr;
 }
 
 VkFormat SrgbOf(VkFormat format)
@@ -191,28 +214,15 @@ HRESULT SwapChain::CreateNative(UINT syncInterval)
     g_vk.vkGetPhysicalDeviceSurfaceFormatsKHR(dev->physical, m_surface, &count, nullptr);
     std::vector<VkSurfaceFormatKHR> formats(count);
     g_vk.vkGetPhysicalDeviceSurfaceFormatsKHR(dev->physical, m_surface, &count, formats.data());
-    const VkFormat wanted = SurfaceFormatFor(m_desc.Format);
-    VkSurfaceFormatKHR chosen{VK_FORMAT_UNDEFINED, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
-    for (const VkSurfaceFormatKHR& f : formats)
-    {
-        if (f.format == wanted && f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
-            chosen = f;
-    }
-    // RGBA and BGRA hold the same colours: the image's own format is what views use.
-    if (chosen.format == VK_FORMAT_UNDEFINED)
-    {
-        for (const VkSurfaceFormatKHR& f : formats)
-        {
-            if ((f.format == VK_FORMAT_B8G8R8A8_UNORM || f.format == VK_FORMAT_R8G8B8A8_UNORM) &&
-                f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
-            {
-                chosen = f;
-                break;
-            }
-        }
-    }
-    if (chosen.format == VK_FORMAT_UNDEFINED && !formats.empty())
-        chosen = formats[0];
+    const SurfaceOutput output = OutputOf(m_desc.Format);
+    const VkSurfaceFormatKHR* found = FindOutput(formats, output);
+    m_outputLost.store(!found && output.colours != VK_COLOR_SPACE_SRGB_NONLINEAR_KHR, std::memory_order_release);
+    if (!found)
+        found = FindOutput(formats, OutputOf(gvk::FORMAT_R8G8B8A8_UNORM));
+    if (!found && !formats.empty())
+        found = &formats[0];
+    // The image's own format is what its views use.
+    const VkSurfaceFormatKHR chosen = found ? *found : VkSurfaceFormatKHR{VK_FORMAT_UNDEFINED, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
     m_vkFormat = chosen.format;
 
     count = 0;
@@ -376,7 +386,9 @@ HRESULT SwapChain::CreateNative(UINT syncInterval)
     m_acquired = false;
     m_outOfDate = false;
     m_generation.fetch_add(1, std::memory_order_release);
-    Log("* swap chain: %ux%u, %u images, %s, %s", m_extent.width, m_extent.height, count,
+    Log("* swap chain: %ux%u, %u images, %s, %s, %s", m_extent.width, m_extent.height, count,
+        chosen.colorSpace == VK_COLOR_SPACE_HDR10_ST2084_EXT ? "HDR10" :
+        chosen.colorSpace == VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT ? "scRGB" : "sRGB",
         m_mode == VK_PRESENT_MODE_FIFO_KHR ? "vsync" : m_mode == VK_PRESENT_MODE_FIFO_RELAXED_KHR ? "adaptive vsync" :
         m_mode == VK_PRESENT_MODE_IMMEDIATE_KHR ? "tearing" : "mailbox",
         m_switchModes ? "mode switches in place" : "mode switches recreate it");
@@ -747,6 +759,7 @@ HRESULT SwapChain::ResizeBuffers(UINT count, UINT width, UINT height, gvk::Forma
         m_desc.BufferCount = count;
     m_desc.Flags = flags;
     DestroyNative();
+    m_outputLost = false; // a minimized window makes no chain that would tell
     const HRESULT hr = CreateNative(m_syncInterval);
     if (FAILED(hr))
         return hr;
@@ -873,6 +886,12 @@ void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token)
     }
     s->m_marker = marker;
     s->m_markerToken = token;
+}
+
+bool CarriesOutput(gvk::SwapChain* chain)
+{
+    const SwapChain* s = LayerChain(chain);
+    return !s || !s->m_outputLost.load(std::memory_order_acquire);
 }
 
 UINT SwapChainGeneration(gvk::SwapChain* chain)
