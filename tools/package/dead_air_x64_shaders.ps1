@@ -14,7 +14,7 @@ function Get-ShaderPack {
 function Get-ShaderFolders {
     param([Parameter(Mandatory)][string]$RepositoryRoot)
     $unpacked = & "$PSScriptRoot\..\place.ps1" unpacked
-    $folders = "configs\shaders\r3", "xtra\shaders\r3", "r3" | ForEach-Object { Join-Path $unpacked $_ } |
+    $folders = "configs\shaders\r3", "xtra\shaders\r3" | ForEach-Object { Join-Path $unpacked $_ } |
         Where-Object { Test-Path -LiteralPath $_ -PathType Container }
     if (-not $folders) {
         throw "The original game's shaders are not under ${unpacked}: unpack its archives there first."

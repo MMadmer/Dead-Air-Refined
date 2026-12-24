@@ -88,10 +88,9 @@ doc/doxygen/html/*
 /docs/index.bleve/
 
 # QA run artefacts: logs, engine dumps and captured frames of a local NQ run
-/tools/qa/nq/results/
+/tools/qa/*/results/
 
 # QA run artefacts of a local mod update run
-/tools/qa/mods/results/
 
 # QA working folders of local runs
 /_work/

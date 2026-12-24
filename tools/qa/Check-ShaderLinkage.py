@@ -86,9 +86,6 @@ class Tree:
         self.files, self.folders = {}, []
         for layer in ARCHIVE_LAYERS if unpack else ():
             self._add(unpack / layer / "shaders" / "r3", layer)
-        # A flat extraction of the archives' merged folder serves as well as the layers.
-        if unpack:
-            self._add(unpack / "r3", "flat")
         self._add(loose, "loose")
         self._texts = {}
         self._lock = threading.Lock()
