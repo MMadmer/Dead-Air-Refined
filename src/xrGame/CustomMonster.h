@@ -220,7 +220,6 @@ public:
     void sat_down(Seat& seat) override;
     void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity) override;
     void seat_vacated() override;
-    void seat_pose_changed(Seat& seat) override;
     // Who drives for it when a script tells it where to; without a word he does nothing.
     [[nodiscard]] SeatDriver& seat_driver();
     void OnChangeVisual() override;

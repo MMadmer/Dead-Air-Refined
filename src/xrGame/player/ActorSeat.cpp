@@ -123,13 +123,6 @@ void CActor::got_up(Seat& seat, const Fvector& feet, const Fvector& velocity)
     m_seat_hands.give_back();
 }
 
-void CActor::seat_pose_changed(Seat& seat)
-{
-    IKinematicsAnimated* const model = smart_cast<IKinematicsAnimated*>(Visual());
-    if (const MotionID pose = seat.pose(*model))
-        model->PlayCycle(pose);
-}
-
 void CActor::seat_view_changed(Seat& /*seat*/)
 {
     if (!character_physics_support()->IsRemoved())

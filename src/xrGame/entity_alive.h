@@ -45,7 +45,8 @@ public:
     // He is in his seat no more: he gets up, goes over to another one, or one of the two leaves the level.
     virtual void seat_vacated() {}
     virtual void seat_view_changed(Seat& /*seat*/) {}
-    virtual void seat_pose_changed(Seat& /*seat*/) {}
+    // He is held as the seat says for the way it is steered.
+    virtual void seat_pose_changed(Seat& seat);
 
     // General
     CEntityAlive();
