@@ -2562,7 +2562,7 @@ own: every explosion; an anomaly of a section with `blowout_wind`, which draws t
 
 There may be hundreds: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
 air of a place (`EnvironmentFrame::AirAt`: bodies, bullets, flames and their smoke) gets the weather's wind as
-far as it reaches there and the local sources from an index of the ground by cells of 8 m. A source moves the
+far as it reaches there and the local sources from an index of the ground by cells of 16 m. A source moves the
 air on its own side of a roof: a grenade in a house blows about what is in the house. The sprites of an effect
 with a wind share (`[particle_wind]`) drift in one wind, asked a few times a second; near a source each of
 them asks for the air at its own place, and is lifted and pressed down besides. On the graphics card a compute
