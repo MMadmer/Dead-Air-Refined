@@ -2223,7 +2223,8 @@ from `shadow.h` instead of a bare `float2`.
 - **The last pass, the sun shafts and the edge filters** (`combine_2_naa.ps`, `combine_2_aa.ps` and their `_d` forms,
   `sunshaftsmask.ps`, `sunshaftsdisplay.ps`, `fxaa_main.ps`, `smaa_*.ps`) made for the original game or for Refined up to
   1.6.8 read the scene in `s_image`, `sScene` or `s_base0` as they did there: the picture after the tone curve and before
-  `ACESFilm`, 0 to 1. The same holds for the copy of the scene a water's or a puddle's shader reads (`$user$ssr`). One
+  `ACESFilm`, 0 to 1. The same holds for the copy of the scene a water's or a puddle's shader reads (`$user$ssr`), for the
+  traced reflections (`$user$rt_refl`), and for a header brought alone, such as `ogse_reflections.h` or `visor.h`. One
   that says `#pragma hlsl 2021` in its first line reads linear light at the frame's exposure, up to 64, in all of them, and
   a last pass makes the picture of it itself: `da_display` in `da_display.h` (`OUTPUT_TRANSFORM.md`, sections 2 and 3).
 - **What falls** is drawn by three scripts, and a mod's copy of one takes its place: `effects_rain.s` the rain's streaks

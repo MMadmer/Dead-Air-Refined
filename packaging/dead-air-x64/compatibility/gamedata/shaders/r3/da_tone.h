@@ -127,16 +127,25 @@ float3 da_scene_measured(float4 opaque)
 	return opaque.rgb;
 }
 
-// What a shader reads of the scene, as the toned, graded picture. A pixel shader that states no light is given the scene
-// as that picture (DA_SCENE_DISPLAYED, docs/dead-air/OUTPUT_TRANSFORM.md, section 3).
-float3 da_scene_shown(float3 c)
-{
+// What a shader reads of the scene. A pixel shader that states no light, or includes a header that reads the scene and
+// states none, is given the scene as the toned, graded picture (DA_SCENE_DISPLAYED, docs/dead-air/OUTPUT_TRANSFORM.md,
+// section 3).
+//	da_scene_shown - what was read, as that picture; da_scene_unshown - a colour of that picture, as what was read
+//	da_scene_lit - what was read, as light
+//	da_scene_toned, da_scene_untoned - there and back for a mix made on the tone curve
 #ifdef DA_SCENE_DISPLAYED
-	return c;
+float3 da_scene_shown(float3 c) { return c; }
+float3 da_scene_unshown(float3 c) { return c; }
+float3 da_scene_lit(float3 c) { return da_scene_from_display(c); }
+float3 da_scene_toned(float3 c) { return c; }
+float3 da_scene_untoned(float3 c) { return c; }
 #else
-	return da_scene_to_display(c);
+float3 da_scene_shown(float3 c) { return da_scene_to_display(c); }
+float3 da_scene_unshown(float3 c) { return da_scene_from_display(c); }
+float3 da_scene_lit(float3 c) { return c; }
+float3 da_scene_toned(float3 c) { return da_tone(c); }
+float3 da_scene_untoned(float3 c) { return da_untone(c); }
 #endif
-}
 
 // The brightest a toned colour gets before the film curve, which makes 0.804 of it: the tone curve reaches 1 at its white
 // point, and past that an sRGB picture is white and an HDR one has its highlights.

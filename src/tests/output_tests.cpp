@@ -133,6 +133,36 @@ TEST(output, the_file_with_the_entry_decides)
     CHECK(!StatesLight(with_helper, folder({ { "ssao.ps", "#pragma hlsl 2021\nfloat ao() { return 1; }\n" } })), "its own entry");
 }
 
+TEST(output, a_header_that_reads_the_scene_decides_what_the_shader_reads)
+{
+    using gvk::shader::StatesLight;
+    using gvk::shader::TakeIntoScene;
+    const std::string water = "#pragma hlsl 2021\n#include \"common.h\"\n#include \"OGSE_Reflections.h\"\n"
+                              "float4 main(p2f I) : SV_Target { return float4(mirror(I.tc), 1); }\n";
+    const std::string reads = "float3 mirror(float2 uv) { return s_image.SampleLevel(smp_rtlinear, uv, 0).rgb; }\n";
+    const auto with = [](const std::string& header) {
+        return folder({ { "common.h", "Texture2D s_image;\nTexture2D sScene : register(t1);\n" }, { "ogse_reflections.h", header } });
+    };
+    std::string out = "kept";
+    CHECK(StatesLight(water, with("#pragma hlsl 2021\n" + reads)), "the game's own header");
+    CHECK(!TakeIntoScene(water, with("#pragma hlsl 2021\n" + reads), out) && out == "kept", "nothing to tell it");
+
+    CHECK(!StatesLight(water, with(reads)), "a mod's header in its place");
+    CHECK(TakeIntoScene(water, with(reads), out), "what it includes is told");
+    CHECK(out == "#define DA_SCENE_DISPLAYED\n#line 1\n" + water, "the entry writes its light as before: %s", out.c_str());
+    CHECK(!StatesLight(water, folder({ { "common.h", "#include \"shared\\more.h\"\n" }, { "shared/more.h", reads } })), "behind another");
+    CHECK(!StatesLight(water, with("float4 traced(int3 at) { return s_rt_refl.Load(at); }\n")), "what the rays found of the scene");
+
+    for (const char* header : { "Texture2D s_image;\n", "// s_image.Load(0)\n", "float2 s_image_size() { return 1; }\n",
+             "float3 my_s_image(float3 c) { return c; }\n" })
+        CHECK(StatesLight(water, with(header)), "%s", header);
+
+    // A display's entry beside one of light: the picture is one for both.
+    CHECK(!StatesLight("#include \"a.ps\"\n#include \"b.ps\"\n",
+              folder({ { "a.ps", "#pragma hlsl 2021\nfloat4 main() : SV_Target { return 1; }\n" },
+                  { "b.ps", "float4 main() : SV_Target { return 0; }\n" } })), "two setups in one");
+}
+
 TEST(output, a_shader_that_takes_its_light_from_the_engine_is_not_led_back)
 {
     std::string out;

@@ -8,6 +8,8 @@
 #include <cctype>
 #include <cstring>
 #include <initializer_list>
+#include <iterator>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -18,6 +20,8 @@ namespace
 constexpr std::string_view kStatesLinear = "#pragma hlsl 2021";
 constexpr const char* kEntry = "da_display_main";
 constexpr int kIncludeDepth = 8; // of shaders that set one another up
+// The names by which the scene is read, and what the traced reflections found in it.
+constexpr std::string_view kPictures[] = { "s_image", "sScene", "s_rt_refl" };
 
 bool states_linear(std::string_view text) { return text.find(kStatesLinear) != std::string_view::npos; }
 
@@ -252,7 +256,35 @@ std::vector<IncludedShader> included_shaders(std::string_view text, const Source
     return found;
 }
 
-// Empty for a text that leads to no entry.
+// Whether a text without its comments reads a picture of the scene; one that only declares it does not.
+bool reads_picture(std::string_view text)
+{
+    for (const std::string_view name : kPictures)
+    {
+        for (size_t at = 0; (at = text.find(name, at)) != std::string_view::npos; at += name.size())
+        {
+            const size_t next = skip_space(text, at + name.size());
+            if ((!at || !is_word(text[at - 1])) && word_at(text, at) == name && next < text.size() && text[next] != ';' &&
+                text[next] != ':')
+                return true;
+        }
+    }
+    return false;
+}
+
+// Whether a file the shader includes, conditions aside, reads the scene and states no light.
+bool includes_read_displayed(std::string_view source, const Sources& sources)
+{
+    const std::vector<std::shared_ptr<const SourceFile>> files = sources.closure({}, source);
+    return std::any_of(files.begin() + 1, files.end(), [&sources](const std::shared_ptr<const SourceFile>& file) {
+        const auto named = [&file](std::string_view picture) { return file->names(picture); };
+        std::string text;
+        return std::any_of(std::begin(kPictures), std::end(kPictures), named) && sources.read(file->path, text) &&
+            !states_linear(text) && reads_picture(without_comments(text));
+    });
+}
+
+// Whether every entry the text leads to states light. Empty for a text that leads to none.
 std::optional<bool> states_light(std::string_view source, const Sources& sources, int depth)
 {
     const std::string text = without_comments(source);
@@ -260,12 +292,13 @@ std::optional<bool> states_light(std::string_view source, const Sources& sources
         return states_linear(source);
     if (depth == kIncludeDepth)
         return {};
+    std::optional<bool> all;
     for (const IncludedShader& shader : included_shaders(text, sources))
     {
         if (const std::optional<bool> stated = states_light(shader.source, sources, depth + 1))
-            return stated;
+            all = *stated && all.value_or(true);
     }
-    return {};
+    return all;
 }
 
 // The text with a new entry around its own.
@@ -386,14 +419,18 @@ bool take_into_scene(std::string_view source, const Sources& sources, std::strin
 
 bool StatesLight(std::string_view source, const Sources& sources)
 {
-    return states_light(source, sources, 0).value_or(states_linear(source));
+    return states_light(source, sources, 0).value_or(states_linear(source)) && !includes_read_displayed(source, sources);
 }
 
 bool TakeIntoScene(std::string_view source, const Sources& sources, std::string& out)
 {
     std::string converted;
     if (!take_into_scene(source, sources, converted, 0))
-        return false;
+    {
+        if (!includes_read_displayed(source, sources))
+            return false;
+        converted.assign(source);
+    }
     out = "#define DA_SCENE_DISPLAYED\n#line 1\n" + converted;
     return true;
 }

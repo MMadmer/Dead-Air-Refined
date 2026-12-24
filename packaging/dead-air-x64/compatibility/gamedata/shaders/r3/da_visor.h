@@ -5,9 +5,9 @@
 #include "da_tone.h"
 
 //	The curves between the frame the drops look at (img) and the pixel they are laid over (scene). A shader that states
-//	no light names the one it has put on its picture, or none.
+//	no light names the one it has put on its picture, or none; one that makes its picture by da_display.h has that one.
 #ifndef DA_VISOR_TONE
-	#ifdef DA_SCENE_DISPLAYED
+	#if defined(DA_SCENE_DISPLAYED) && !defined(DA_DISPLAY_H)
 		#define DA_VISOR_TONE(x) (x)
 	#else
 		#include "da_display.h"

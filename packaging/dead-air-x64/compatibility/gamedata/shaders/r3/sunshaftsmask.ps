@@ -7,7 +7,7 @@
 float4 main(AntiAliasingStruct INStruct) : SV_Target
 {
 	const float2 uv = INStruct.texCoord0.xy;
-	const float3 scene = saturate(da_tone(sScene.SampleLevel(smp_nofilter, uv, 0).rgb));
+	const float3 scene = saturate(da_scene_toned(sScene.SampleLevel(smp_nofilter, uv, 0).rgb));
 #ifdef USE_SSHAFTS
 	const float near_share = NormalizeDepth(sPosition.SampleLevel(smp_nofilter, uv, 0).z) * 1000.0f;
 	return float4(scene * (1.0f - near_share), near_share);

@@ -29,7 +29,7 @@ float3 da_display_beyond(float3 toned) { return max(toned - DA_TONED_CEILING, 0.
 // The curves alone, for what is laid over the finished pixel (da_visor.h).
 float3 da_display_tone(float3 scene)
 {
-	const float3 toned = da_scene_to_display(scene);
+	const float3 toned = da_scene_shown(scene);
 	const float3 c = min(toned, DA_TONED_CEILING);
 	return da_display_highlights(ACESFilm(da_nv0.x > 0.0f ? lerp(c, da_nv_phosphor(c), da_nv0.x) : c), da_display_beyond(toned));
 }
@@ -38,7 +38,7 @@ float3 da_display_tone(float3 scene)
 // of it the eye sees past the night vision's tube.
 float3 da_display(float3 scene, inout float3 glow, float2 uv, float2 screen_uv)
 {
-	const float3 toned = da_scene_to_display(scene);
+	const float3 toned = da_scene_shown(scene);
 	float3 c = min(toned, DA_TONED_CEILING);
 	const float exposure = da_local_exposure(c, uv);
 	c *= exposure;

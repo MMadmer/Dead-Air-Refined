@@ -53,7 +53,7 @@ float4 da_puddle_sky(float3 rdir_w)
 		{
 			const gbuffer_data g = gbuffer_load_data(uv, uv * pos_decompression_params2.xy);
 			[branch] if (g.P.z < 0.01f)
-				sky = s_image.SampleLevel(smp_rtlinear, uv, 0).rgb;
+				sky = da_scene_lit(s_image.SampleLevel(smp_rtlinear, uv, 0).rgb);
 		}
 	}
 	return float4(sky, saturate(da_puddle_refl.w));
@@ -107,7 +107,7 @@ float4 da_puddle_march(float3 pos_w, float3 vreflect)
 	// исчезать, иначе последняя выборка размазывается полосой.
 	const float2 d = abs(hit.xy - 0.5f) * 2.0f;
 	const float edge = saturate((1.0f - max(d.x, d.y)) * 5.0f);
-	return float4(s_image.SampleLevel(smp_rtlinear, hit.xy, 0).xyz, edge);
+	return float4(da_scene_lit(s_image.SampleLevel(smp_rtlinear, hit.xy, 0).xyz), edge);
 }
 
 struct vf
@@ -205,7 +205,7 @@ float4 main(vf I) : SV_Target
 			// into the sky.
 			const float4 rt = s_rt_refl.Load(px);
 			const float4 sky = da_puddle_sky(normalize(vreflect));
-			refl = rt.a > 0.0f ? lerp(sky, float4(rt.rgb / rt.a, 1.0f), saturate(rt.a)) : sky;
+			refl = rt.a > 0.0f ? lerp(sky, float4(da_scene_lit(rt.rgb / rt.a), 1.0f), saturate(rt.a)) : sky;
 			rt_refl = true;
 		}
 	}

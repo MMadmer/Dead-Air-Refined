@@ -264,7 +264,7 @@ SourceFile ScanSource(std::string_view text)
     return file;
 }
 
-std::shared_ptr<const SourceFile> Sources::file(const std::string& path)
+std::shared_ptr<const SourceFile> Sources::file(const std::string& path) const
 {
     {
         std::lock_guard lock(m_lock);
@@ -272,14 +272,17 @@ std::shared_ptr<const SourceFile> Sources::file(const std::string& path)
             return found->second;
     }
     std::string text;
-    std::shared_ptr<const SourceFile> file;
+    std::shared_ptr<SourceFile> file;
     if (!path.empty() && m_read(path, text))
-        file = std::make_shared<const SourceFile>(ScanSource(text));
+    {
+        file = std::make_shared<SourceFile>(ScanSource(text));
+        file->path = path;
+    }
     std::lock_guard lock(m_lock);
     return m_files.try_emplace(path, std::move(file)).first->second;
 }
 
-std::vector<std::shared_ptr<const SourceFile>> Sources::closure(const std::string& folder, std::string_view source)
+std::vector<std::shared_ptr<const SourceFile>> Sources::closure(const std::string& folder, std::string_view source) const
 {
     std::vector<std::shared_ptr<const SourceFile>> files{std::make_shared<const SourceFile>(ScanSource(source))};
     std::vector<std::string> folders{folder};
