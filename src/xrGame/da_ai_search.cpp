@@ -15,7 +15,7 @@
 #include "agent_manager.h"
 #include "agent_member_manager.h"
 #include "ai_space.h"
-#include "character_community.h"
+#include "factions.h"
 #include "cover_manager.h"
 #include "cover_point.h"
 #include "danger_manager.h"
@@ -314,7 +314,7 @@ shared_str community_name(const CGameObject& object)
     const auto* owner = smart_cast<const CInventoryOwner*>(&object);
     if (!owner)
         return {};
-    const shared_str name = CHARACTER_COMMUNITY::IndexToId(owner->Community(), nullptr, true);
+    const shared_str name = factions().communities.name(owner->Community());
     return alias(name.c_str());
 }
 

@@ -104,13 +104,6 @@ void load(Part& part, const CMemoryWriter& written)
     part.load(file);
 }
 
-SRelation relation(int goodwill)
-{
-    SRelation made;
-    made.SetGoodwill(goodwill);
-    return made;
-}
-
 template <typename Registry>
 void add(CALifeRegistryContainer& container, u16 id, typename Registry::_data data)
 {
@@ -125,10 +118,8 @@ CALifeRegistryContainer& registries()
     infos.Add("first_info");
     infos.Add("second_info");
     add<CInfoPortionRegistry>(made, 0, infos);
-    RELATION_DATA relations;
-    relations.personal[7] = relation(-1000);
-    relations.communities[2] = relation(500);
-    add<CRelationRegistry>(made, 0, relations);
+    made.get<Relations>().set_person(0, 7, -1000);
+    made.get<Relations>().set_community(2, 0, 500);
     GAME_NEWS_DATA news;
     news.m_type = GAME_NEWS_DATA::eTalk;
     news.news_caption = "a_caption";

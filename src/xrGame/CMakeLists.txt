@@ -267,17 +267,11 @@ target_sources(xrGame PRIVATE
     CarWeapon.cpp
     CarWeapon.h
     CarWheels.cpp
-    character_community.cpp
-    character_community.h
     character_hit_animations.cpp
     character_hit_animations.h
     character_hit_animations_params.h
     CharacterPhysicsSupport.cpp
     CharacterPhysicsSupport.h
-    character_rank.cpp
-    character_rank.h
-    character_reputation.cpp
-    character_reputation.h
     character_shell_control.cpp
     character_shell_control.h
     client_spawn_manager.cpp
@@ -422,6 +416,8 @@ target_sources(xrGame PRIVATE
     ExplosiveRocket.h
     ExplosiveScript.cpp
     F1.h
+    factions.cpp
+    factions.h
     FadedBall.cpp
     FadedBall.h
     firedeps.h
@@ -552,8 +548,6 @@ target_sources(xrGame PRIVATE
     InfoDocument.h
     InfoPortion.cpp
     InfoPortion.h
-    ini_id_loader.h
-    ini_table_loader.h
     interactive_animation.cpp
     interactive_animation.h
     interactive_motion.cpp
@@ -671,8 +665,6 @@ target_sources(xrGame PRIVATE
     min_obb.cpp
     Missile.cpp
     Missile.h
-    monster_community.cpp
-    monster_community.h
     MosquitoBald.cpp
     MosquitoBald.h
     MosquitoBald_script.cpp
@@ -822,12 +814,12 @@ target_sources(xrGame PRIVATE
     raypick.h
     refreshable_obstacles_query.h
     refreshable_obstacles_query_inline.h
-    relation_registry_actions.cpp
     relation_registry.cpp
-    relation_registry_defs.h
-    relation_registry_fights.cpp
     relation_registry.h
-    relation_registry_inline.h
+    relation_rules.cpp
+    relation_rules.h
+    relations.cpp
+    relations.h
     restricted_object.cpp
     restricted_object.h
     restricted_object_inline.h

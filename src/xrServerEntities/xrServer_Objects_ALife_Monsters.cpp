@@ -442,7 +442,7 @@ shared_str CSE_ALifeTraderAbstract::character_profile() { return m_sCharacterPro
 //для работы с relation system
 u16 CSE_ALifeTraderAbstract::object_id() const { return base()->ID; }
 CHARACTER_COMMUNITY_INDEX CSE_ALifeTraderAbstract::Community() const { return m_community_index; }
-LPCSTR CSE_ALifeTraderAbstract::CommunityName() const { return CHARACTER_COMMUNITY::IndexToId(m_community_index).c_str(); }
+LPCSTR CSE_ALifeTraderAbstract::CommunityName() const { return factions().communities.name(m_community_index).c_str(); }
 CHARACTER_RANK_VALUE CSE_ALifeTraderAbstract::Rank()
 {
     specific_character();

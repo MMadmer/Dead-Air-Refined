@@ -15,14 +15,11 @@
 
 #include "character_info.h"
 #include "specific_character.h"
-#include "character_community.h"
-#include "monster_community.h"
-#include "character_rank.h"
-#include "character_reputation.h"
+#include "factions.h"
 
 
 #include "sound_collection_storage.h"
-#include "relation_registry.h"
+#include "relation_rules.h"
 #include "upgrade_rules.h"
 
 
@@ -70,10 +67,8 @@ void init_game_globals()
     CPhraseDialog::InitInternal();;
     CCharacterInfo::InitInternal();
     CSpecificCharacter::InitInternal();
-    CHARACTER_COMMUNITY::InitInternal();
-    CHARACTER_RANK::InitInternal();
-    CHARACTER_REPUTATION::InitInternal();
-    MONSTER_COMMUNITY::InitInternal();
+    read_factions();
+    read_relation_rules();
     read_upgrade_graph();
 
     warmup_character_descriptions();
@@ -104,10 +99,7 @@ void clean_game_globals()
     CSpecificCharacter::DeleteSharedData();
     CSpecificCharacter::DeleteIdToIndexData();
 
-    CHARACTER_COMMUNITY::DeleteIdToIndexData();
-    CHARACTER_RANK::DeleteIdToIndexData();
-    CHARACTER_REPUTATION::DeleteIdToIndexData();
-    MONSTER_COMMUNITY::DeleteIdToIndexData();
+    forget_factions();
 
     // static shader for blood
     CEntityAlive::UnloadBloodyWallmarks();
@@ -117,6 +109,4 @@ void clean_game_globals()
     InventoryUtilities::ClearCharacterInfoStrings();
 
     xr_delete(g_sound_collection_storage);
-
-    RELATION_REGISTRY::clear_relation_registry();
 }

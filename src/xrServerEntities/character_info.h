@@ -12,9 +12,7 @@
 #include "specific_character.h"
 
 #include "PhraseDialogDefs.h"
-#include "character_community.h"
-#include "character_rank.h"
-#include "character_reputation.h"
+#include "factions.h"
 
 class NET_Packet;
 class CSE_ALifeTraderAbstract;

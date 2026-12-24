@@ -10,6 +10,7 @@
 
 #include "script_ini_file.h"
 #include "Inventory.h"
+#include "relation_rules.h"
 #include "upgrade_rules.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrScriptEngine/script_protect.hpp"
@@ -67,6 +68,7 @@ CScriptIniFile* reload_system_ini()
     pSettings = xr_new<CInifile>(fname);
     reread_section_defs();
     CInventory::RereadRules();
+    read_relation_rules();
     read_upgrade_graph();
     return (CScriptIniFile*)pSettings;
 }

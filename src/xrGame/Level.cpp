@@ -43,6 +43,7 @@
 #include "level_sounds.h"
 #include "Car.h"
 #include "trade_parameters.h"
+#include "relation_registry.h"
 #include "MainMenu.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "Actor.h"
@@ -144,6 +145,7 @@ CLevel::~CLevel()
     // and I didn't find better place to put this code in
     // XXX nitrocaster: find better place for this clean()
     CTradeParameters::clean();
+    RELATION_REGISTRY::ForgetLevel();
     if (g_tutorial && g_tutorial->m_pStoredInputReceiver == this)
         g_tutorial->m_pStoredInputReceiver = nullptr;
     if (g_tutorial2 && g_tutorial2->m_pStoredInputReceiver == this)

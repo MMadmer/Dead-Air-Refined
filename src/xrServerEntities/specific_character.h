@@ -10,7 +10,7 @@
 #include "xml_str_id_loader.h"
 
 #include "PhraseDialogDefs.h"
-#include "character_community.h"
+#include "factions.h"
 
 //////////////////////////////////////////////////////////////////////////
 // SSpecificCharacterData: данные о конкретном персонаже

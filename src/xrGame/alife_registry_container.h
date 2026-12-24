@@ -7,7 +7,7 @@
 #include "PdaMsg.h"
 #include "encyclopedia_article_defs.h"
 #include "character_info_defs.h"
-#include "relation_registry_defs.h"
+#include "relations.h"
 #include "GameTaskDefs.h"
 #include "game_news.h"
 #include "map_location_list.h"
@@ -16,7 +16,6 @@
 
 // What the simulation remembers by the id of whom it is about.
 using CInfoPortionRegistry = CALifeAbstractRegistry<u16, KnownInfos>; // the infos everybody knows
-using CRelationRegistry = CALifeAbstractRegistry<u16, RELATION_DATA>; // the relations of everybody
 using CKnownContactsRegistry = CALifeAbstractRegistry<u16, TALK_CONTACT_VECTOR>; // whom the actor talked to
 using CEncyclopediaRegistry = CALifeAbstractRegistry<u16, ARTICLE_VECTOR>; // the articles the actor knows
 using CGameNewsRegistry = CALifeAbstractRegistry<u16, NewsLog>; // the news the actor received
@@ -40,7 +39,7 @@ struct CALifeRegistrySet : Registries...
 
 // The order of the list is the order of the registries in a save.
 using CALifeRegistries =
-    CALifeRegistrySet<CInfoPortionRegistry, CRelationRegistry, CKnownContactsRegistry, CEncyclopediaRegistry,
+    CALifeRegistrySet<CInfoPortionRegistry, Relations, CKnownContactsRegistry, CEncyclopediaRegistry,
         CGameNewsRegistry, CSpecificCharacterRegistry, CMapLocationRegistry, CGameTaskRegistry, CActorStatisticRegistry>;
 
 class CALifeObjectRegistry;
