@@ -9,6 +9,7 @@
 #include "pch_script.h"
 #include "script_game_object.h"
 #include "script_game_object_impl.h"
+#include "script_enum.h"
 #include "da_ai_knowledge.h"
 #include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -124,7 +125,8 @@ const xr_vector<MemorySpace::CVisibleObject>& CScriptGameObject::memory_visible_
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CGameObject : cannot access class member memory_visible_objects!");
-        NODEFAULT;
+        static const xr_vector<MemorySpace::CVisibleObject> nothing;
+        return nothing;
     }
     monster->memory().forget_lost();
     // [ai:know] begin memory_visible_objects
@@ -141,7 +143,8 @@ const xr_vector<MemorySpace::CSoundObject>& CScriptGameObject::memory_sound_obje
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CGameObject : cannot access class member memory_sound_objects!");
-        NODEFAULT;
+        static const xr_vector<MemorySpace::CSoundObject> nothing;
+        return nothing;
     }
     monster->memory().forget_lost();
     // [ai:know] begin memory_sound_objects
@@ -158,7 +161,8 @@ const xr_vector<MemorySpace::CHitObject>& CScriptGameObject::memory_hit_objects(
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CGameObject : cannot access class member memory_hit_objects!");
-        NODEFAULT;
+        static const xr_vector<MemorySpace::CHitObject> nothing;
+        return nothing;
     }
     monster->memory().forget_lost();
     // [ai:know] begin memory_hit_objects
@@ -496,7 +500,15 @@ void CScriptGameObject::set_patrol_path(
     if (!stalker)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CAI_Stalker : cannot access class member movement!");
     else
-        stalker->movement().patrol().set_path(path_name, patrol_start_type, patrol_route_type, random);
+    {
+        const bool start_known = script_value_known("CAI_Stalker : start of set_patrol_path", patrol_start_type,
+            { ePatrolStartTypeFirst, ePatrolStartTypeLast, ePatrolStartTypeNearest, ePatrolStartTypePoint,
+                ePatrolStartTypeNext });
+        const bool route_known = script_value_known("CAI_Stalker : route of set_patrol_path", patrol_route_type,
+            { ePatrolRouteTypeStop, ePatrolRouteTypeContinue });
+        stalker->movement().patrol().set_path(path_name, start_known ? patrol_start_type : ePatrolStartTypeNearest,
+            route_known ? patrol_route_type : ePatrolRouteTypeContinue, random);
+    }
 }
 
 void CScriptGameObject::inactualize_patrol_path()
@@ -582,7 +594,9 @@ void CScriptGameObject::set_movement_selection_type(ESelectionType selection_typ
     if (!stalker)
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member set_movement_selection_type!");
-    stalker->movement().game_selector().set_selection_type(selection_type);
+    else if (script_value_known("CAI_Stalker : set_movement_selection_type", selection_type,
+                 { eSelectionTypeMask, eSelectionTypeRandomBranching }))
+        stalker->movement().game_selector().set_selection_type(selection_type);
 }
 
 CHARACTER_RANK_VALUE CScriptGameObject::GetRank()
@@ -652,11 +666,10 @@ void CScriptGameObject::set_desired_direction(const Fvector* desired_direction)
 
 void CScriptGameObject::set_body_state(EBodyState body_state)
 {
-    THROW((body_state == eBodyStateStand) || (body_state == eBodyStateCrouch));
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
     if (!stalker)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CAI_Stalker : cannot access class member movement!");
-    else
+    else if (script_value_known("CAI_Stalker : set_body_state", body_state, { eBodyStateCrouch, eBodyStateStand }))
         stalker->movement().set_body_state(body_state);
 }
 
@@ -665,7 +678,8 @@ void CScriptGameObject::set_movement_type(EMovementType movement_type)
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
     if (!stalker)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CAI_Stalker : cannot access class member movement!");
-    else
+    else if (script_value_known("CAI_Stalker : set_movement_type", movement_type,
+                 { eMovementTypeWalk, eMovementTypeRun, eMovementTypeStand }))
         stalker->movement().set_movement_type(movement_type);
 }
 
@@ -674,10 +688,9 @@ void CScriptGameObject::set_mental_state(EMentalState mental_state)
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
     if (!stalker)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CAI_Stalker : cannot access class member movement!");
-    else
-    {
+    else if (script_value_known("CAI_Stalker : set_mental_state", mental_state,
+                 { eMentalStateDanger, eMentalStateFree, eMentalStatePanic }))
         stalker->movement().set_mental_state(mental_state);
-    }
 }
 
 void CScriptGameObject::set_path_type(MovementManager::EPathType path_type)
@@ -685,7 +698,9 @@ void CScriptGameObject::set_path_type(MovementManager::EPathType path_type)
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
     if (!stalker)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CAI_Stalker : cannot access class member movement!");
-    else
+    else if (script_value_known("CAI_Stalker : set_path_type", path_type,
+                 { MovementManager::ePathTypeGamePath, MovementManager::ePathTypeLevelPath,
+                     MovementManager::ePathTypePatrolPath, MovementManager::ePathTypeNoPath }))
         stalker->movement().set_path_type(path_type);
 }
 
@@ -694,7 +709,9 @@ void CScriptGameObject::set_detail_path_type(DetailPathManager::EDetailPathType 
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
     if (!stalker)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CAI_Stalker : cannot access class member movement!");
-    else
+    else if (script_value_known("CAI_Stalker : set_detail_path_type", detail_path_type,
+                 { DetailPathManager::eDetailPathTypeSmooth, DetailPathManager::eDetailPathTypeSmoothDodge,
+                     DetailPathManager::eDetailPathTypeSmoothCriteria }))
         stalker->movement().set_detail_path_type(detail_path_type);
 }
 
@@ -798,7 +815,7 @@ void CScriptGameObject::set_sight(SightManager::ESightType sight_type, Fvector* 
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSightManager : cannot access class member set_sight!");
     }
-    else
+    else if (script_sight_known("CSightManager : set_sight", sight_type))
     {
         const bool check_for_norm = sight_type == SightManager::eSightTypeDirection && vector3d;
         if (check_for_norm)
@@ -819,7 +836,7 @@ void CScriptGameObject::set_sight(SightManager::ESightType sight_type, bool tors
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
     if (!stalker)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSightManager : cannot access class member set_sight!");
-    else
+    else if (script_sight_known("CSightManager : set_sight", sight_type))
         stalker->sight().setup(sight_type, torso_look, path);
 }
 
@@ -831,7 +848,7 @@ void CScriptGameObject::set_sight(SightManager::ESightType sight_type, Fvector& 
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSightManager : cannot access class member set_sight!");
     }
-    else
+    else if (script_sight_known("CSightManager : set_sight", sight_type))
     {
         const bool check_for_norm = sight_type == SightManager::eSightTypeDirection;
         if (check_for_norm)
@@ -854,7 +871,7 @@ void CScriptGameObject::set_sight(SightManager::ESightType sight_type, Fvector* 
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSightManager : cannot access class member set_sight!");
     }
-    else
+    else if (script_sight_known("CSightManager : set_sight", sight_type))
     {
         const bool check_for_norm = sight_type == SightManager::eSightTypeDirection && vector3d;
         if (check_for_norm)

@@ -207,7 +207,6 @@ CHelicopter* CScriptGameObject::get_helicopter()
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CGameObject : cannot access class member get_helicopter!");
-        NODEFAULT;
     }
     return helicopter;
 }
@@ -218,7 +217,6 @@ CHangingLamp* CScriptGameObject::get_hanging_lamp()
     if (!lamp)
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CGameObject : it is not a lamp!");
-        NODEFAULT;
     }
     return lamp;
 }

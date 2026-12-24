@@ -12,6 +12,7 @@
 #include "detail_path_manager_space.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_params.h"
 #include "ai_monster_space.h"
+#include "script_enum.h"
 
 CScriptMovementAction::CScriptMovementAction(MonsterSpace::EScriptMonsterMoveAction tAct,
     CPatrolPathParams* tPatrolPathParams, float dist_to_end, MonsterSpace::EScriptMonsterSpeedParam speed_param)
@@ -112,5 +113,47 @@ void CScriptMovementAction::SetObjectToGo(CScriptGameObject* tpObjectToGo)
     else
         m_tpObjectToGo = nullptr;
     m_tGoalType = eGoalTypeObject;
+    m_bCompleted = false;
+}
+
+void CScriptMovementAction::SetBodyState(const MonsterSpace::EBodyState tBodyState)
+{
+    if (script_value_known("move : body", tBodyState,
+            { MonsterSpace::eBodyStateCrouch, MonsterSpace::eBodyStateStand }))
+        m_tBodyState = tBodyState;
+    m_bCompleted = false;
+}
+
+void CScriptMovementAction::SetMovementType(const MonsterSpace::EMovementType tMovementType)
+{
+    if (script_value_known("move : move", tMovementType,
+            { MonsterSpace::eMovementTypeWalk, MonsterSpace::eMovementTypeRun, MonsterSpace::eMovementTypeStand }))
+        m_tMovementType = tMovementType;
+    m_bCompleted = false;
+}
+
+void CScriptMovementAction::SetPathType(const DetailPathManager::EDetailPathType tPathType)
+{
+    if (script_value_known("move : path", tPathType,
+            { DetailPathManager::eDetailPathTypeSmooth, DetailPathManager::eDetailPathTypeSmoothDodge,
+                DetailPathManager::eDetailPathTypeSmoothCriteria }))
+        m_tPathType = tPathType;
+    m_bCompleted = false;
+}
+
+void CScriptMovementAction::SetPatrolStart(EPatrolStartType tPatrolPathStart)
+{
+    if (script_value_known("patrol : start", tPatrolPathStart,
+            { ePatrolStartTypeFirst, ePatrolStartTypeLast, ePatrolStartTypeNearest, ePatrolStartTypePoint,
+                ePatrolStartTypeNext }))
+        m_tPatrolPathStart = tPatrolPathStart;
+    m_bCompleted = false;
+}
+
+void CScriptMovementAction::SetPatrolStop(EPatrolRouteType tPatrolPathStop)
+{
+    if (script_value_known("patrol : stop", tPatrolPathStop,
+            { ePatrolRouteTypeStop, ePatrolRouteTypeContinue }))
+        m_tPatrolPathStop = tPatrolPathStop;
     m_bCompleted = false;
 }

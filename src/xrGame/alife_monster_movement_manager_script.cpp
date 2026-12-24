@@ -12,6 +12,7 @@
 #include "alife_monster_movement_manager.h"
 #include "alife_monster_detail_path_manager.h"
 #include "alife_monster_patrol_path_manager.h"
+#include "script_enum.h"
 
 void CALifeMonsterMovementManager::script_register(lua_State* luaState)
 {
@@ -22,8 +23,13 @@ void CALifeMonsterMovementManager::script_register(lua_State* luaState)
         class_<CALifeMonsterMovementManager>("CALifeMonsterMovementManager")
             .def("detail", +[](const CALifeMonsterMovementManager* self) { return (&self->detail()); })
             .def("patrol", +[](const CALifeMonsterMovementManager* self) { return (&self->patrol()); })
-            .def("path_type", (void (CALifeMonsterMovementManager::*)(const MovementManager::EPathType&))(
-                                  &CALifeMonsterMovementManager::path_type))
+            .def("path_type", +[](CALifeMonsterMovementManager* self, const MovementManager::EPathType& type)
+            {
+                if (script_value_known("CALifeMonsterMovementManager : path_type", type,
+                        { MovementManager::ePathTypeGamePath, MovementManager::ePathTypePatrolPath,
+                            MovementManager::ePathTypeNoPath }))
+                    self->path_type(type);
+            })
             .def("path_type", (const MovementManager::EPathType& (CALifeMonsterMovementManager::*)()
                                       const)(&CALifeMonsterMovementManager::path_type))
             .def("actual", &CALifeMonsterMovementManager::actual)

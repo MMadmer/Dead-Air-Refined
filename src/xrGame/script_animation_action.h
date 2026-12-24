@@ -10,6 +10,7 @@
 
 #include "script_abstract_action.h"
 #include "ai_monster_space.h"
+#include "script_enum.h"
 
 class CScriptAnimationAction : public CScriptAbstractAction
 {

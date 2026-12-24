@@ -31,8 +31,9 @@ public:
     virtual bool feel_touch_on_contact(IGameObject*) { return FALSE; }
     virtual bool use(CGameObject* who_use) { return false; }
     virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void UpdateCL();
-    virtual void shedule_Update(u32 dt);
+    // nothing of a smart cover changes with time
+    virtual void UpdateCL() {}
+    virtual void shedule_Update(u32) {}
     virtual bool IsVisibleForZones() { return false; }
     virtual bool UsedAI_Locations() { return true; }
     virtual bool can_validate_position_on_spawn() { return false; }

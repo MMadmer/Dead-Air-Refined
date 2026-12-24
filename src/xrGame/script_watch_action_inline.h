@@ -46,12 +46,6 @@ IC CScriptWatchAction::CScriptWatchAction(CScriptGameObject* tpObjectToWatch, fl
     m_bCompleted = false;
 }
 
-IC void CScriptWatchAction::SetWatchType(SightManager::ESightType tWatchType)
-{
-    m_tWatchType = tWatchType;
-    m_bCompleted = false;
-}
-
 IC void CScriptWatchAction::SetWatchDirection(const Fvector& tDirection)
 {
     m_tWatchVector = tDirection;

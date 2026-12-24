@@ -889,6 +889,7 @@ target_sources(xrGame PRIVATE
     script_entity.h
     script_entity_inline.h
     script_entity_space.h
+    script_enum.h
     script_game_object2.cpp
     script_game_object3.cpp
     script_game_object4.cpp

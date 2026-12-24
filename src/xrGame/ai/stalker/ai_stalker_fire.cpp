@@ -1147,11 +1147,9 @@ bool CAI_Stalker::can_cry_enemy_is_wounded() const
     case DaAi::Ids::op_search_sweep:
     case DaAi::Ids::op_search_overwatch: return (false);
     // [ai:core] end da_operators
-    default: NODEFAULT;
+    // an operator a script gave the planner
+    default: return (false);
     }
-#ifdef DEBUG
-    return (false);
-#endif // DEBUG
 }
 
 void CAI_Stalker::on_critical_wound_initiator(const CAI_Stalker* critically_wounded)
