@@ -1670,7 +1670,6 @@ void Context::BeginPass(const gvk::PassDesc& desc)
         applied.hazardsDirty = true;
         applied.depthDirty = true;     // depth test follows whether a DSV is bound
         applied.blendDirty = true;     // attachment count
-        applied.multisampleDirty = true;
     }
     SetPassRate(desc.rate);
     for (u32 i = 0; i < count; ++i)
@@ -1740,7 +1739,6 @@ void Context::EndPass()
         applied.hazardsDirty = true;
         applied.depthDirty = true;
         applied.blendDirty = true;
-        applied.multisampleDirty = true;
     }
     // Nothing of the rate outlives its pass; the command buffer's rate is set again only when a draw needs another.
     shadingRate = 0;
