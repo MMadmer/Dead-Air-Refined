@@ -6,6 +6,8 @@
 // with what the game thread did and waited for in it.
 #pragma once
 
+#include "Prof.h"
+
 namespace Hitches
 {
 enum class Work : u8
@@ -19,6 +21,7 @@ enum class Work : u8
     Script,
     Spawn,
     Destroy,
+    Save,
     File, // counted only where nothing else says what the file is read for
     Count
 };
@@ -26,6 +29,7 @@ enum class Work : u8
 enum class For : u8
 {
     Tasks,
+    Loads, // what a loader's thread reads
     Graphics, // the card or the thread that feeds it
     Count
 };
@@ -61,6 +65,7 @@ private:
     pcstr m_name;
     Work m_work;
     bool m_counts;
+    Prof::Zone m_zone;
 };
 
 class Wait final : Span
@@ -71,6 +76,7 @@ public:
 
 private:
     For m_what;
+    Prof::Zone m_zone;
 };
 
 // A frame in play is told when it takes longer than this and twice as long as the frames before it. 0: none is told.

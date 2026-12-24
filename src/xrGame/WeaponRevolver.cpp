@@ -5,7 +5,6 @@
 
 CWeaponRevolver::CWeaponRevolver()
 {
-    m_eSoundClose = ESoundTypes(SOUND_TYPE_WEAPON_RECHARGING);
     SetPending(false);
 }
 
@@ -17,11 +16,13 @@ void CWeaponRevolver::net_Destroy()
 }
 
 
-void CWeaponRevolver::Load(LPCSTR section)
+bool CWeaponRevolver::TakeSounds(const shared_str& section, bool test)
 {
-    inherited::Load(section);
-
-    m_sounds.LoadSound(section, "snd_close", "sndClose", false, m_eSoundClose);
+    static constexpr SoundLine lines[] = {
+        {.key = "snd_close", .alias = "sndClose", .noise = SOUND_TYPE_WEAPON_RECHARGING, .exclusive = false},
+    };
+    const bool common = inherited::TakeSounds(section, test);
+    return ReadSounds(lines, section, test) || common;
 }
 
 void CWeaponRevolver::OnH_B_Chield()
@@ -135,10 +136,4 @@ void CWeaponRevolver::OnAnimationEnd(u32 state)
 void CWeaponRevolver::OnShot()
 {
     inherited::OnShot(); //Alundaio: not changed from inherited, so instead of copying changes from weaponmagazined, we just do this
-}
-
-void CWeaponRevolver::UpdateSounds()
-{
-    inherited::UpdateSounds();
-    m_sounds.SetPosition("sndClose", get_LastFP());
 }

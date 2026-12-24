@@ -67,11 +67,6 @@ bool CPhantom::net_Spawn(CSE_Abstract* DC)
         u32 cnt = _GetItemCount(visuals);
         string256 tmp;
         OBJ->set_visual(_GetItem(visuals, Random.randI(cnt), tmp));
-        // inform server
-        NET_Packet P;
-        u_EventGen(P, GE_CHANGE_VISUAL, OBJ->ID);
-        P.w_stringZ(tmp);
-        u_EventSend(P);
     }
 
     SwitchToState(stBirth); // initial state (changed on load method in inherited::)
@@ -343,20 +338,16 @@ void CPhantom::UpdatePosition(const Fvector& tgt_pos)
 
 void CPhantom::PsyHit(const IGameObject* object, float value)
 {
-    NET_Packet P;
     SHit HS;
-    HS.GenHeader(GE_HIT, object->ID()); //				//	u_EventGen		(P,GE_HIT, object->ID());
-    HS.whoID = (ID()); // own			//	P.w_u16			(object->ID());
-    HS.weaponID = (ID()); // own			//	P.w_u16			(object->ID());
-    HS.dir = (Fvector().set(0.f, 1.f, 0.f)); // direction	//	P.w_dir			(Fvector().set(0.f,1.f,0.f));
-    HS.power = (value); // hit value	//	P.w_float		(value);
-    HS.boneID = (BI_NONE); // bone			//	P.w_s16			(BI_NONE);
-    HS.p_in_bone_space = (Fvector().set(0.f, 0.f, 0.f)); //	P.w_vec3		(Fvector().set(0.f,0.f,0.f));
-    HS.impulse = (0.f); //	P.w_float		(0.f);
-    HS.hit_type = (ALife::eHitTypeTelepatic); //	P.w_u16			(u16(ALife::eHitTypeTelepatic));
-    HS.Write_Packet(P);
-
-    u_EventSend(P);
+    HS.whoID = ID();
+    HS.weaponID = ID();
+    HS.dir = Fvector().set(0.f, 1.f, 0.f);
+    HS.power = value;
+    HS.boneID = BI_NONE;
+    HS.p_in_bone_space = Fvector().set(0.f, 0.f, 0.f);
+    HS.impulse = 0.f;
+    HS.hit_type = ALife::eHitTypeTelepatic;
+    Level().Post(GameEvent::Hit(object->ID(), HS));
 }
 
 //---------------------------------------------------------------------

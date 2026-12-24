@@ -492,9 +492,7 @@ void CAI_Stalker::Die(IGameObject* who)
                 weapon->m_ammoTypes.end())
                 continue;
 
-            NET_Packet packet;
-            u_EventGen(packet, GE_DESTROY, (*I)->object().ID());
-            u_EventSend(packet);
+            Level().Post({ GE_DESTROY, (*I)->object().ID() });
         }
     }
 }
@@ -751,6 +749,13 @@ void CAI_Stalker::UpdateCL()
     if (g_Alive())
     {
         VERIFY(!m_pPhysicsShell);
+        // A platform that turns takes who stands on it along; a yaw is a heading inverted.
+        if (const float turned = character_physics_support()->movement()->SupportTurn() * client_update_fdelta(); !fis_zero(turned))
+            for (MonsterSpace::SBoneRotation* part : {&movement().m_body, &movement().m_head})
+            {
+                part->current.yaw = angle_normalize_signed(part->current.yaw - turned);
+                part->target.yaw = angle_normalize_signed(part->target.yaw - turned);
+            }
         try
         {
             sight().update();
@@ -767,6 +772,8 @@ void CAI_Stalker::UpdateCL()
 
         if (weapon_shot_effector().IsActive())
             weapon_shot_effector().Update();
+
+        animation().renew_bone_turns();
     }
 #ifdef DEBUG
     debug_text();

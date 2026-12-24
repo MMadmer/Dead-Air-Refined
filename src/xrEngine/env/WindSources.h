@@ -2,9 +2,9 @@
 // Released under the MIT licence, see License.txt
 //
 // The local sources of the wind (docs/dead-air/MODDING.md, "Wind"): the air that a blast, an anomaly, a rotor or a fan
-// moves about a place. The engine asks them through WindFrame::At; the renderer keeps the plants' answer to them in a
-// field round the camera (src/Layers/Vulkan/Render/da_wind_local.cpp). Both read one text of the shapes
-// (r3\da_wind_source.h).
+// moves about a place. The engine asks them through EnvironmentFrame::AirAt; the renderer keeps the plants' answer to them
+// and the air they move in volumes round the camera (src/Layers/Vulkan/Render/da_wind_local.cpp). Both read one text of
+// the shapes (r3\da_wind_source.h).
 #pragma once
 
 #include "xrCore/_vector3d.h"
@@ -62,21 +62,43 @@ struct WindField
     static constexpr u32 max_rows = 512;
 
     xr_vector<WindSourceRow> rows;
+    // Of every row, how much sky there is over it (OpennessFrame::Sky); empty where nobody has asked.
+    xr_vector<float> skies;
 
-    // The push of the air at a point, in units of strength.
-    Fvector PushAt(const Fvector& pos) const;
-    bool Reaches(const Fvector& pos) const;
+    // The push of the air at a point, in units of strength. A source moves the air on its own side of a roof: `sky` is
+    // the point's own; less than nothing takes every source for one of the same side.
+    Fvector PushAt(const Fvector& pos, float sky = -1.f) const;
+    // Whether a source moves the air anywhere within a radius of a point.
+    bool Reaches(const Fvector& pos, float radius = 0.f) const;
     // Which rows a place has to ask: after `rows` are set.
     void Index();
 
 private:
-    // Cells of the ground, wrapped: a cell's rows are m_items[m_first[cell] .. m_first[cell + 1]).
-    static constexpr int cells = 32;
-    static constexpr float cell_size = 8.f;
-    static u32 CellOf(float x, float z);
+    // A row as a cell keeps it: the sphere past which it gives nothing.
+    struct Item
+    {
+        Fvector pos;
+        float bound;
+        bool Holds(const Fvector& p, float radius = 0.f) const { return pos.distance_to_sqr(p) < _sqr(bound + radius); }
+    };
+    // Cells of the ground, wrapped, and after them one for the wide sources, which every place asks: a cell's items are
+    // [m_first[cell], m_first[cell + 1]).
+    static constexpr int cells = 16;
+    static constexpr float cell_size = 16.f;
+    static constexpr u32 wide_cell = u32(cells * cells);
+    static constexpr float wide = 2.f * cell_size;
+
+    static int CellAt(float x) { return iFloor(x * (1.f / cell_size)); }
+    static u32 Cell(int x, int z) { return u32((z & (cells - 1)) * cells + (x & (cells - 1))); }
+    // Calls fn(cell) for the cells of the ground a square about a point touches.
+    template <typename Fn>
+    static void ForCells(const Fvector& pos, float reach, const Fn& fn);
+    template <typename Fn>
+    void ForItems(u32 cell, const Fn& fn) const;
 
     xr_vector<u32> m_first;
-    xr_vector<u16> m_items;
+    xr_vector<Item> m_items;
+    xr_vector<u16> m_rows; // of every item
 };
 
 class WindSources
@@ -94,14 +116,30 @@ private:
     struct Live
     {
         WindSource what;
-        u32 owner{};
-        bool held{};
         float start{};
-        float said{}; // a held one: last
-        float level{}; // a held one: the share of its strength it has risen to
         float front{}; // a blast: where the last frame left it
     };
-    xr_vector<Live> m_live;
+    struct Held : Live
+    {
+        u32 owner{};
+        float said{}; // last
+        float level{}; // the share of its strength it has risen to
+    };
+    static void Begin(Live& live, const WindSource& source);
+    // The row of a source at a share of its strength.
+    static WindSourceRow Row(Live& live, float share, float time);
+
+    xr_vector<Live> m_timed; // in the order they were said
+    xr_vector<Held> m_held; // by their owners
     float m_time{-1.f};
+
+    // Of the frame being packed: every row, and the order they go in.
+    struct Place
+    {
+        float distance2;
+        u32 row;
+    };
+    xr_vector<WindSourceRow> m_packed;
+    xr_vector<Place> m_order;
 };
 } // namespace env

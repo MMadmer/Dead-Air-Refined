@@ -95,7 +95,7 @@ void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const IGameO
     }
 
     object().callback(GameObject::eHit)(m_object->lua_game_object(), amount, vLocalDir,
-        smart_cast<const CGameObject*>(who)->lua_game_object(), element);
+        CGameObject::lua_game_object(who), element);
 
     Fvector direction;
     m_object->XFORM().transform_dir(direction, vLocalDir);

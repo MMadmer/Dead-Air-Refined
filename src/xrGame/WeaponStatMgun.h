@@ -1,30 +1,22 @@
 #pragma once
 
 #include "holder_custom.h"
-#include "ShootingObject.h"
+#include "MountedGun.h"
 #include "PhysicsShellHolder.h"
-#include "HudSound.h"
-class CCartridge;
 class CCameraBase;
 
 #define DESIRED_DIR 1
 
-class CWeaponStatMgun : public CPhysicsShellHolder, public CHolderCustom, public CShootingObject
+class CWeaponStatMgun : public CPhysicsShellHolder, public CHolderCustom, public CMountedGun
 {
 private:
     using inheritedPH = CPhysicsShellHolder;
     using inheritedHolder = CHolderCustom;
-    using inheritedShooting = CShootingObject;
+    using inheritedShooting = CMountedGun;
 
 private:
     CCameraBase* camera;
-    //
-    static void BoneCallbackX(CBoneInstance* B);
-    static void BoneCallbackY(CBoneInstance* B);
-    void SetBoneCallbacks();
-    void ResetBoneCallbacks();
-
-    HUD_SOUND_COLLECTION m_sounds;
+    bool m_trigger{}; // held by the gunner
 
     // casts
 public:
@@ -46,18 +38,9 @@ public:
 
     // shooting
 private:
-    u16 m_rotate_x_bone, m_rotate_y_bone, m_fire_bone, m_camera_bone;
-    float m_tgt_x_rot, m_tgt_y_rot, m_cur_x_rot, m_cur_y_rot, m_bind_x_rot, m_bind_y_rot;
-    Fvector m_bind_x, m_bind_y;
-    Fvector m_fire_dir, m_fire_pos;
-
-    Fmatrix m_i_bind_x_xform, m_i_bind_y_xform, m_fire_bone_xform;
-    Fvector2 m_lim_x_rot, m_lim_y_rot; // in bone space
-    CCartridge* m_Ammo;
-    float m_barrel_speed;
-    Fvector2 m_dAngle;
+    CTurretMount m_mount;
+    u16 m_camera_bone;
     Fvector m_destEnemyDir;
-    bool m_allow_fire;
     float camRelaxSpeed;
     float camMaxAngle;
 
@@ -71,43 +54,25 @@ private:
 	CParticlesObject* p_overheat{};
 
 protected:
-    void UpdateBarrelDir();
-    const Fvector& get_CurrentFirePoint() override;
-    const Fmatrix& get_ParticlesXFORM() override;
-
     void FireStart() override;
     void FireEnd() override;
-    virtual void UpdateFire();
-    virtual void OnShot();
+    void UpdateFire();
+    void UpdateHeat(float dt);
+    void StopOverheatParticles();
+    void Shoot(const combat::Line& line) override;
     void AddShotEffector();
     void RemoveShotEffector();
     void SetDesiredDir(float h, float p);
-    bool IsHudModeNow() override { return false; };
 
 public:
     // HolderCustom
     bool Use(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos) override { return !Owner(); };
 
-    void OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX, bool invertY);
-    void GamepadTurn(const ControllerAxisState& stick);
-    CGamepadLook m_gamepad_look;
-
-    void OnMouseMove(int x, int y) override;
-
-    void OnKeyboardPress(int dik) override;
-    void OnKeyboardRelease(int dik) override;
-    void OnKeyboardHold(int dik) override;
-
-    void OnControllerPress(int cmd, const ControllerAxisState& state) override;
-    void OnControllerHold(int cmd, const ControllerAxisState& state) override;
-    void OnControllerRelease(int cmd, const ControllerAxisState& state) override;
-
-    void OnControllerAttitudeChange(Fvector change) override;
-
+    void Control(const ControlIntent& intent) override;
     CInventory* GetInventory() override { return nullptr; };
     void cam_Update(float dt, float fov = 90.0f) override;
 
-    void renderable_Render(u32 context_id, IRenderable* root) override;
+    void renderable_Drawn() override;
 
     bool attach_Actor(CGameObject* actor) override;
     void detach_Actor() override;

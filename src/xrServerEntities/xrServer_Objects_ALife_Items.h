@@ -15,7 +15,6 @@
 #include "inventory_space.h"
 
 #include "character_info_defs.h"
-#include "InfoPortionDefs.h"
 
 #pragma warning(push)
 #pragma warning(disable : 4005)
@@ -227,7 +226,6 @@ public:
 
     CSE_ALifeItemWeapon(LPCSTR caSection);
     virtual ~CSE_ALifeItemWeapon();
-    void OnEvent(NET_Packet& P, u16 type) override;
     virtual u32 ef_main_weapon_type() const;
     virtual u32 ef_weapon_type() const;
     u8 get_slot();

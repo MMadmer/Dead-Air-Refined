@@ -13,11 +13,6 @@ class CHolderEntityObject final : public CPhysicsShellHolder, public CHolderCust
 private:
     CCameraBase* camera;
 
-    static void BoneCallbackX(CBoneInstance* B);
-    static void BoneCallbackY(CBoneInstance* B);
-    void SetBoneCallbacks();
-    void ResetBoneCallbacks();
-
 public:
     //casts
     CHolderCustom* cast_holder_custom() override { return this; }
@@ -49,18 +44,10 @@ private:
 public:
     //HolderCustom
     bool Use(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos) override { return !Owner(); };
-    void OnMouseMove(int x, int y) override;
-    void OnKeyboardPress(int dik) override;
-    void OnKeyboardRelease(int dik) override;
-    void OnKeyboardHold(int dik) override;
-    void OnControllerPress(int cmd, const ControllerAxisState& state) override;
-    void OnControllerRelease(int cmd, const ControllerAxisState& state) override;
-    void OnControllerHold(int cmd, const ControllerAxisState& state) override;
-    void OnControllerAttitudeChange(Fvector change) override;
+    void Control(const ControlIntent& intent) override { TurnCamera(intent); }
     CInventory* GetInventory() override { return nullptr; };
     void cam_Update(float dt, float fov = 90.0f) override;
 
-    void renderable_Render(u32 context_id, IRenderable* root) override;
 
     void attach_actor_script(bool bForce = false);
     void detach_actor_script(bool bForce = false);

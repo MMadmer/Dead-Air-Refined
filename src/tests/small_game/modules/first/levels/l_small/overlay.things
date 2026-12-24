@@ -1,0 +1,81 @@
+[things]
+version = 1
+
+[sound:drip]
+name = ambient\drip
+position = 1, 2, 3
+volume = 0.5
+frequency = 1.25
+active = 1000, 2000
+play = 10, 20
+pause = 30, 40
+
+[particles:smoke]
+name = effects\smoke
+position = 4, 5, 6
+rotation = 0.5, 0, 0
+
+[light:lamp]
+type = spot
+position = 1, 3, 1
+direction = 0, -1, 0.5
+color = 1, 0.5, 0.25
+range = 12
+cone = 0.75
+shadows = true
+
+[light:fire]
+position = 2, 0, 2
+flicker = fire
+fire_size = 0.8
+
+[env:haze]
+position = 0, 0, 0
+radius = 20
+power = 0.5
+far_plane = 200
+fog_color = 0.5, 0.5, 0.5
+
+[glow:lamp]
+position = 1, 3, 1
+texture = glow\glow_yellow
+radius = 0.25
+fixed = true
+
+[fog:cellar]
+profile = fluid.ltx
+position = 5, -2, 5
+size = 4, 2, 4
+occluder = 5, -2, 5, 0, 0, 0, 1, 2, 1
+
+[sound_env:cellar]
+position = 5, -2, 5
+size = 4, 2, 4
+inner = cellar
+outer = yard
+
+[model:flag]
+visual = things\flag
+position = 0, 0, 1
+motion = wave
+speed = 0.5
+
+[model:lamp]
+visual = things\lamp
+parent = flag
+bone = top
+scale = 0.5
+
+[camera:gate]
+position = 0, 2, -10
+direction = 0, 0, 1
+fov = 60
+bank = 0.1
+
+[trodden:path]
+position = 0, 0, 0
+to = 0, 0, 20
+radius = 1.5
+
+[light:broken]
+position = 1, 2

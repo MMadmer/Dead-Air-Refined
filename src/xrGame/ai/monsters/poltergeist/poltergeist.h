@@ -2,12 +2,12 @@
 #include "ai/monsters/basemonster/base_monster.h"
 #include "ai/monsters/telekinesis.h"
 #include "ai/monsters/energy_holder.h"
+#include "light_fixture.h"
 
 class CPhysicsShellHolder;
 class CPoltergeisMovementManager;
 class CPolterSpecialAbility;
 class CPolterTele;
-class CLAItem;
 
 //////////////////////////////////////////////////////////////////////////
 
@@ -75,7 +75,6 @@ public:
     bool detected_enemy();
     float get_fly_around_distance() const { return m_fly_around_distance; }
     float get_fly_around_change_direction_time() const { return m_fly_around_change_direction_time; }
-    void renderable_Render(u32 context_id, IRenderable* root) override;
 
     IC CPolterSpecialAbility* ability() { return (m_flame ? m_flame : m_tele); }
     IC bool is_hidden() { return state_invisible; }
@@ -129,15 +128,7 @@ private:
     float get_detection_success_level();
     float get_post_process_factor() const;
 
-    ref_light m_light_render;
-    CLAItem* m_lanim = nullptr;
-    u16 m_light_bone = BI_NONE;
-    float m_light_range = 0.f;
-    float m_light_brightness = 0.f;
-    float m_light_angle = 0.f;
-    bool m_light_volumetric = false;
-    bool m_light_shadow = false;
-    Fcolor m_light_color;
+    LightFixture m_light;
 
 public:
 #ifdef DEBUG

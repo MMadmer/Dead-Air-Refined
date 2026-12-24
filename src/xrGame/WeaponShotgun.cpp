@@ -8,12 +8,6 @@
 #include "Level.h"
 #include "Actor.h"
 
-CWeaponShotgun::CWeaponShotgun()
-{
-    m_eSoundClose = ESoundTypes(SOUND_TYPE_WEAPON_RECHARGING);
-    m_eSoundAddCartridge = ESoundTypes(SOUND_TYPE_WEAPON_RECHARGING);
-}
-
 CWeaponShotgun::~CWeaponShotgun() {}
 
 bool CWeaponShotgun::net_Spawn(CSE_Abstract* DC)
@@ -43,22 +37,15 @@ bool CWeaponShotgun::net_Spawn(CSE_Abstract* DC)
 }
 
 void CWeaponShotgun::net_Destroy() { inherited::net_Destroy(); }
-void CWeaponShotgun::Load(LPCSTR section)
+bool CWeaponShotgun::TakeSounds(const shared_str& section, bool test)
 {
-    inherited::Load(section);
-
-    if (pSettings->line_exist(section, "tri_state_reload"))
-    {
-        m_bTriStateReload = !!pSettings->r_bool(section, "tri_state_reload");
+    static constexpr SoundLine lines[] = {
+        {.key = "snd_open_weapon", .alias = "sndOpen", .noise = SOUND_TYPE_WEAPON_RECHARGING, .exclusive = false},
+        {.key = "snd_add_cartridge", .alias = "sndAddCartridge", .noise = SOUND_TYPE_WEAPON_RECHARGING, .exclusive = false},
+        {.key = "snd_close_weapon", .alias = "sndClose", .noise = SOUND_TYPE_WEAPON_RECHARGING, .exclusive = false},
     };
-    if (m_bTriStateReload)
-    {
-        m_sounds.LoadSound(section, "snd_open_weapon", "sndOpen", false, m_eSoundOpen);
-
-        m_sounds.LoadSound(section, "snd_add_cartridge", "sndAddCartridge", false, m_eSoundAddCartridge);
-
-        m_sounds.LoadSound(section, "snd_close_weapon", "sndClose", false, m_eSoundClose);
-    };
+    const bool common = inherited::TakeSounds(section, test);
+    return (IsTriStateReload() && ReadSounds(lines, section, test)) || common;
 }
 
 void CWeaponShotgun::switch2_Fire()
@@ -71,7 +58,7 @@ bool CWeaponShotgun::Action(u16 cmd, u32 flags)
     if (inherited::Action(cmd, flags))
         return true;
 
-    if (m_bTriStateReload && GetState() == eReload && cmd == kWPN_FIRE && flags & CMD_START &&
+    if (IsTriStateReload() && GetState() == eReload && cmd == kWPN_FIRE && flags & CMD_START &&
         m_sub_state == eSubstateReloadInProcess) //остановить перезагрузку
     {
         AddCartridge(1);
@@ -83,7 +70,7 @@ bool CWeaponShotgun::Action(u16 cmd, u32 flags)
 
 void CWeaponShotgun::OnAnimationEnd(u32 state)
 {
-    if (!m_bTriStateReload || IsMisfire() || state != eReload)
+    if (!IsTriStateReload() || IsMisfire() || state != eReload)
     {
         m_sub_state = eSubstateReloadBegin;
         return inherited::OnAnimationEnd(state);
@@ -121,7 +108,7 @@ void CWeaponShotgun::Reload()
 {
     if (IsMisfire())
         inherited::Reload();
-    else if (m_bTriStateReload)
+    else if (IsTriStateReload())
     {
         TriStateReload();
     }
@@ -134,7 +121,7 @@ void CWeaponShotgun::TriStateReload()
     // >= rather than ==: a magazine that already holds more than its size (a bad save or a
     // mod-side edit) must still count as full, or the tri-state loop adds one shell per
     // cycle for as long as the inventory lasts (141 rounds in a reported protecta).
-    if (m_magazine.size() >= (u32)iMagazineSize || !HaveCartridgeInInventory(1))
+    if (m_magazine.size() >= (u32)GetAmmoMagSize() || !HaveCartridgeInInventory(1))
         return;
     CWeapon::Reload();
     m_sub_state = eSubstateReloadBegin;
@@ -143,7 +130,7 @@ void CWeaponShotgun::TriStateReload()
 
 void CWeaponShotgun::OnStateSwitch(u32 S, u32 oldState)
 {
-    if (!m_bTriStateReload || IsMisfire() || S != eReload)
+    if (!IsTriStateReload() || IsMisfire() || S != eReload)
     {
         inherited::OnStateSwitch(S, oldState);
         return;
@@ -151,7 +138,7 @@ void CWeaponShotgun::OnStateSwitch(u32 S, u32 oldState)
 
     CWeapon::OnStateSwitch(S, oldState);
 
-    if (m_magazine.size() >= (u32)iMagazineSize || !HaveCartridgeInInventory(1))
+    if (m_magazine.size() >= (u32)GetAmmoMagSize() || !HaveCartridgeInInventory(1))
     {
         switch2_EndReload();
         m_sub_state = eSubstateReloadEnd;
@@ -259,7 +246,7 @@ u8 CWeaponShotgun::AddCartridge(u8 cnt)
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
     if (m_DefaultCartridge.m_LocalAmmoType != m_ammoType)
-        m_DefaultCartridge.Load(m_ammoTypes[m_ammoType].c_str(), m_ammoType);
+        m_DefaultCartridge.Load(m_ammoTypes[m_ammoType], m_ammoType);
 
     CCartridge l_cartridge = m_DefaultCartridge;
     while (cnt)

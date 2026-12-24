@@ -11,7 +11,6 @@ extern BOOL debug_destroy;
 #endif
 
 class IGameObject;
-class NET_Packet;
 
 class CObjectList
 {
@@ -53,7 +52,9 @@ private:
     IdMarks<no_id> m_listeners;
     // What the walks over the objects go through: a call may activate, put to sleep or queue an object meanwhile.
     Objects update_snapshot;
+    xr_vector<u16> m_last; // by id: the destroyed ones go before their turn
     Objects m_destroying;
+    float m_destroy_cost{ 0.0001f }; // seconds: what the last ones took, each
     ObjectUpdateStatistics stats;
     u32 statsFrame;
 
@@ -81,15 +82,21 @@ public:
 private:
     void SingleUpdate(IGameObject* O);
     void tell_listeners();
+    // What a frame has time for, in the order they were told to go.
+    void DestroyDue();
+    void DestroyFirst(size_t count);
 
 public:
-    void Update(bool bForce);
+    // The frame update of the objects that asked for one, by their ids, a carrier before what it carries. `last` with all
+    // it carries waits for UpdateLast. Those who were told to go are not updated, and go when the others are done.
+    void Update(IGameObject* last = nullptr);
+    [[nodiscard]] bool LastWaits() const { return !m_last.empty(); }
+    void UpdateLast();
+    // All who were told to go, at once.
     void ProcessDestroyQueue();
 
     void net_Register(IGameObject* O);
     void net_Unregister(IGameObject* O);
-
-    u32 net_Export(NET_Packet* P, u32 _start, u32 _count); // return next start
 
     ICF IGameObject* net_Find(u16 ID) const { return g_objects.find(ID); }
 

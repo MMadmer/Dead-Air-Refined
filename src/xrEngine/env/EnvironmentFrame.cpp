@@ -18,6 +18,22 @@ u32 filled{};
 Feedback renderer_feedback;
 } // namespace
 
+Fvector EnvironmentFrame::AirAt(const Fvector& pos, float height_above_ground) const
+{
+    const float sky = openness.Sky(pos);
+    Fvector air = wind.StirAt(pos, sky).add(wind.TouchPushAt(pos));
+    if (const float exposure = openness.Wind(pos, wind.dir, sky); exposure > 0.f)
+        air.mad(wind.BreezeAt(pos, height_above_ground), exposure);
+    return air;
+}
+
+Fvector EnvironmentFrame::StirAt(const Fvector& pos) const
+{
+    if (!wind.sources.Reaches(pos))
+        return {0.f, 0.f, 0.f};
+    return wind.StirAt(pos, openness.Sky(pos));
+}
+
 const EnvironmentFrame& frame() { return frames[current.load(std::memory_order_acquire)]; }
 
 const EnvironmentFrame& previous_frame()
@@ -34,7 +50,6 @@ EnvironmentFrame& next_frame()
         filled = (filled + 1) % frame_count;
     while (filled == now || filled == before);
     EnvironmentFrame& next = frames[filled];
-    next = frames[now];
     next.device_frame = Device.dwFrame;
     next.shader_time = Device.clock.waves[0];
     return next;

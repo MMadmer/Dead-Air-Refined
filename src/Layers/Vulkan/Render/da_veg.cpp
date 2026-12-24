@@ -160,8 +160,7 @@ struct State
     xr_vector<u32> rec_inst;
     xr_vector<LightDraw> lights;
     xr_vector<LightSize> light_sizes;
-    // Both light packages of a frame (the normal and the occlusion-pending one) add to the list; the stats count the
-    // shadowed lights offered and those near enough.
+    // The frame the list is of; the stats count the shadowed lights offered and those near enough.
     u32 lights_frame = u32(-1), lights_offered{}, lights_near{};
     double clock{}; // the shaders' wrapped clock, s
     // The sun cascades that asked for the vegetation before this frame's build (the frame is built before the sun task
@@ -634,7 +633,7 @@ namespace
 // The parts' content keys, read back from $level$\level.geom (the GPU buffers keep no CPU copy): every vertex as its
 // position in millimetres and its uv wrapped into one tile, every triangle by its three vertex hashes sorted, the part by
 // its shader string, its triangle count and the wrapping sum of its triangle hashes - the same model hashes the same
-// however xrLC ordered it in a level (BUSHES_ENGINE.md 1.3). The instances of a model share its geometry ranges: each
+// however xrLC ordered it in a level. The instances of a model share its geometry ranges: each
 // distinct range is keyed once.
 bool read_part_keys(xr_vector<StockPart>& parts)
 {
@@ -1121,6 +1120,7 @@ bool walk_fits(const Population& P, bool cascades)
 void walk_parallel(Population& P, bool cascades)
 {
     xr_parallel_for(TaskRange<u32>(0, kFrameSinks, 1), [&](const TaskRange<u32>& range) {
+        const Prof::Zone zone("vegetation: walk");
         for (u32 k = range.begin(); k != range.end(); ++k)
         {
             const u64 n = cascades ? P.cascade_order.size() : P.view_order.size();
@@ -1627,7 +1627,10 @@ void da_veg_frame_begin()
         return;
     // It reads the camera, the environment, the occlusion raster and the sun's and rain's decisions, and writes only
     // the vegetation's own frame: the main view's walk beside it touches none of that.
-    g_frame_task = &TaskScheduler->AddTask([] { frame_pick(); });
+    g_frame_task = &TaskScheduler->AddTask([] {
+        const Prof::Zone zone("vegetation: choose");
+        frame_pick();
+    });
 }
 
 void da_veg_frame_prepare(CBackend& cmd)

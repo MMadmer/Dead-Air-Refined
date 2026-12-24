@@ -10,7 +10,7 @@
 #include "ai_obstacle.h"
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "GameObject.h"
+#include "PhysicObject.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
 
@@ -144,15 +144,10 @@ void ai_obstacle::compute_matrix(Fmatrix& result, const Fvector& additional)
     result.mulB_43(Fmatrix().scale(scale));
 }
 
-void ai_obstacle::prepare_inside(Fvector& min, Fvector& max)
+void ai_obstacle::prepare_inside(const Fmatrix& matrix, Fvector& min, Fvector& max)
 {
     min = Fvector().set(flt_max, flt_max, flt_max);
     max = Fvector().set(flt_min, flt_min, flt_min);
-
-    Fmatrix matrix;
-    float half_cell_size = (use_additional_radius ? 1.f : 0.f) * ai().level_graph().header().cell_size() * .5f;
-    Fvector half_size = Fvector().set(half_cell_size, half_cell_size, half_cell_size);
-    compute_matrix(matrix, half_size);
 
     Fvector points[8];
     for (int i = 0; i < 8; ++i)
@@ -189,12 +184,44 @@ void ai_obstacle::correct_position(Fvector& position)
 
 void ai_obstacle::compute_impl()
 {
+    const float grown = (use_additional_radius ? 1.f : 0.f) * ai().level_graph().header().cell_size() * .5f;
+    const Fvector half_size = Fvector().set(grown, grown, grown);
+    m_area.clear();
+    const CPhysicObject* physic_object = smart_cast<const CPhysicObject*>(m_object);
+    if (physic_object && physic_object->mover())
+    {
+        // The parts of a mover go ways of their own: one box around them all would shut a gate that stands open.
+        IKinematics& kinematics = *m_object->Visual()->dcast_PKinematics();
+        for (u16 i = 0; i < kinematics.LL_BoneCount(); ++i)
+        {
+            const Fobb& obb = kinematics.LL_GetData(i).obb;
+            if (!kinematics.LL_GetBoneVisible(i) || fis_zero(obb.m_halfsize.square_magnitude()))
+                continue;
+            Fmatrix box;
+            obb.xform_get(box);
+            box.mulA_43(kinematics.LL_GetBoneInstance(i).mTransform);
+            box.mulA_43(m_object->XFORM());
+            add_area(box.mulB_43(Fmatrix().scale(Fvector(obb.m_halfsize).add(half_size))));
+        }
+        std::sort(m_area.begin(), m_area.end());
+        m_area.erase(std::unique(m_area.begin(), m_area.end()), m_area.end());
+    }
+    else
+    {
+        Fmatrix box;
+        compute_matrix(box, half_size);
+        add_area(box);
+    }
+    m_crc = m_area.empty() ? 0 : crc32(&*m_area.begin(), m_area.size() * sizeof(m_area[0]));
+}
 
+void ai_obstacle::add_area(const Fmatrix& box)
+{
     using CPosition = CLevelGraph::CPosition;
 
     Fvector min_position;
     Fvector max_position;
-    prepare_inside(min_position, max_position);
+    prepare_inside(box, min_position, max_position);
 
     correct_position(min_position);
     correct_position(max_position);
@@ -209,19 +236,11 @@ void ai_obstacle::compute_impl()
     u32 x_max, z_max;
     level_graph.unpack_xz(max_vertex_position, x_max, z_max);
 
-    m_area.clear();
     for (u32 x = x_min; x <= x_max; ++x)
         for (u32 z = z_min; z <= z_max; ++z)
             for (const u32 vertex_id : level_graph.cell_vertices(int(x), int(z)))
                 if (inside(vertex_id))
                     m_area.emplace_back(vertex_id);
-
-    if (m_area.empty())
-    {
-        m_crc = 0;
-        return;
-    }
-    m_crc = crc32(&*m_area.begin(), m_area.size() * sizeof(m_area[0]));
 }
 
 void ai_obstacle::compute_locked()
@@ -240,6 +259,6 @@ void ai_obstacle::compute_locked()
     m_actual.store(true, std::memory_order_release);
 }
 
-// Only UpdateCL invalidates, on the main thread, never while the parallel frame tasks read the area.
+// Only UpdateCL and the pass of the movers invalidate, on the main thread, never while the parallel frame tasks read the area.
 void ai_obstacle::on_move() { m_actual.store(false, std::memory_order_relaxed); }
 float ai_obstacle::distance_to(const Fvector& position) const { return (position.distance_to(m_object->Position())); }

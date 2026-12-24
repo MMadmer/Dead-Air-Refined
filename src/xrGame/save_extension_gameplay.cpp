@@ -10,6 +10,9 @@
 #include "ActorHelmet.h"
 #include "Artefact.h"
 #include "Weapon.h"
+#include "ai_space.h"
+#include "alife_simulator.h"
+#include "xrServer.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "da_ai_knowledge.h"
 #include "da_ai_profile.h"
@@ -36,6 +39,10 @@ constexpr size_t artefactRecordSize = 2 * sizeof(u16) + 2 * sizeof(u32) +
     artefactOverrideValueCount * sizeof(float);
 constexpr u32 maxObjectRecords = std::numeric_limits<u16>::max();
 constexpr u32 artefactKnownMask = (1u << artefactOverrideValueCount) - 1u;
+
+// An id is somebody else's after that many others, whenever the game is saved and loaded in between.
+constexpr size_t maxGivenBackIds = 4096;
+xr_vector<u16> givenBackIds;
 
 template <typename T>
 void write_value(u8*& cursor, const T& value)
@@ -329,31 +336,46 @@ const SaveExtensionContainer::Chunk* supported_chunk(
     return chunk && chunk->version == chunkVersion && !chunk->flags ? chunk : nullptr;
 }
 
+bool decode_ids(const xr_vector<u8>& payload, xr_vector<u16>& ids)
+{
+    u32 count = 0;
+    const u8* cursor = nullptr;
+    if (!decode_count(payload, sizeof(u16), count, cursor) || count > maxGivenBackIds)
+        return false;
+    ids.resize(count);
+    for (u16& id : ids)
+        read_value(cursor, id);
+    return true;
+}
+
 void report_invalid_chunk(pcstr name)
 {
     Msg("! Ignored semantically invalid save-extension chunk '%s'", name);
 }
 }
 
-bool capture(ChunkMutationList& mutations)
+bool encode(const ObjectRecords& records, ChunkMutationList& mutations)
 {
-    xr_vector<SWeaponExtendedSaveState> weapons;
-    xr_vector<SWeaponFoulingSaveState> fouling;
-    CWeapon::CollectExtendedSaveState(weapons, fouling);
-    xr_vector<u8> weaponPayload;
-    if (!CWeapon::EncodeExtendedSaveState(weapons, weaponPayload))
+    xr_vector<u8> weapons;
+    if (!CWeapon::EncodeExtendedSaveState(records.weapons, weapons))
         return false;
-    add_mutation(mutations, weaponExtendedSaveChunkType, std::move(weaponPayload), !weapons.empty());
-    if (!add_records(mutations, weaponFoulingSaveChunkType, fouling, weaponFoulingRecordSize, encode_fouling_record) ||
-        !add_records(mutations, actorAdrenalineChunkType, CActor::CollectAdrenalineSaveState(), actorRecordSize,
-            encode_actor_record) ||
-        !add_records(mutations, SaveExtensionContainer::legacyHelmetFilterChunkType, CHelmet::CollectFilterSaveState(),
-            helmetRecordSize, encode_helmet_record) ||
-        !add_records(mutations, artefactOverrideChunkType, CArtefact::CollectOverrideSaveState(), artefactRecordSize,
-            encode_artefact_record))
-    {
+    add_mutation(mutations, weaponExtendedSaveChunkType, std::move(weapons), !records.weapons.empty());
+    return add_records(mutations, weaponFoulingSaveChunkType, records.fouling, weaponFoulingRecordSize, encode_fouling_record) &&
+        add_records(mutations, actorAdrenalineChunkType, records.actors, actorRecordSize, encode_actor_record) &&
+        add_records(mutations, SaveExtensionContainer::legacyHelmetFilterChunkType, records.helmets, helmetRecordSize,
+            encode_helmet_record) &&
+        add_records(mutations, artefactOverrideChunkType, records.artefacts, artefactRecordSize, encode_artefact_record);
+}
+
+bool capture(const CALifeObjectRegistry& world, ChunkMutationList& mutations)
+{
+    ObjectRecords records;
+    CWeapon::CollectExtendedSaveState(records.weapons, records.fouling);
+    records.actors = CActor::CollectAdrenalineSaveState();
+    records.helmets = CHelmet::CollectFilterSaveState();
+    records.artefacts = CArtefact::CollectOverrideSaveState();
+    if (!encode(records, mutations))
         return false;
-    }
 
     const float season = g_pGamePersistent ? g_pGamePersistent->Environment().season : 0.f;
     if (!std::isfinite(season))
@@ -362,6 +384,17 @@ bool capture(ChunkMutationList& mutations)
     u8* cursor = seasonPayload.data();
     write_value(cursor, season);
     add_mutation(mutations, environmentSeasonChunkType, std::move(seasonPayload), season != 0.f);
+
+    if (ai().get_alife())
+    {
+        const xr_vector<u16> ids = ai().alife().server().Ids().GivenBack(maxGivenBackIds);
+        xr_vector<u8> payload(countSize + ids.size() * sizeof(u16));
+        cursor = payload.data();
+        write_value(cursor, u32(ids.size()));
+        for (const u16 id : ids)
+            write_value(cursor, id);
+        add_mutation(mutations, SaveExtensionChunkIds::GivenBackIds, std::move(payload), !ids.empty());
+    }
 
     // XMS: the modules of the save and their own data, then their objects and what the game's objects carry of them
     XmsGame::CollectSaveMutations(mutations);
@@ -376,7 +409,7 @@ bool capture(ChunkMutationList& mutations)
     add_mutation(mutations, SaveExtensionChunkIds::AiTraits, std::move(traits), traitsPresent);
 
     VoxelGame::CaptureSaved(mutations);
-    SaveComponents::capture(mutations);
+    SaveComponents::capture(world, mutations);
     return true;
 }
 
@@ -473,6 +506,12 @@ void stage_chunks(const SaveExtensionContainer::ChunkList& chunks)
             report_invalid_chunk("SEA1");
     }
 
+    if (const auto* chunk = supported_chunk(chunks, SaveExtensionChunkIds::GivenBackIds))
+    {
+        if (!decode_ids(chunk->payload, givenBackIds))
+            report_invalid_chunk("IDS1");
+    }
+
     // [ai:know] begin stage
     if (const auto* chunk = supported_chunk(chunks, SaveExtensionChunkIds::AiKnowledge))
     {
@@ -499,6 +538,7 @@ void clear_state()
     CWeapon::ClearExtendedSaveState();
     if (g_pGamePersistent)
         g_pGamePersistent->Environment().SetSeason(0.f);
+    givenBackIds.clear();
     // [ai:know] begin clear_state
     DaAi::Know::clear_staged();
     // [ai:know] end clear_state
@@ -520,4 +560,6 @@ void forget_object(const CSE_Abstract& serverObject)
     XmsSaves::ForgetObject(serverObject.ID);
     SaveComponents::forget(serverObject.ID);
 }
+
+std::span<const u16> given_back_ids() { return givenBackIds; }
 }

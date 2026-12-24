@@ -7,8 +7,8 @@
 // copies its parents' keys when it is read, so a later change of a parent reaches them only through
 // this. Every section that names the changed one as a parent - directly, or through a chain - and
 // does not say the key itself takes the value of its LAST parent that has the key (a later parent
-// wins, as `[a] : b, c` reads), or loses the key when none has it. Free of the engine's types, for
-// tools/qa/ltx.
+// wins, as `[a] : b, c` reads), or loses the key when none has it. Free of the engine's types: its
+// cases (src/tests/modules_tests.cpp) ask it of a config of their own.
 //
 // `Model` is the config:
 //   Name                                   a section's or a key's name

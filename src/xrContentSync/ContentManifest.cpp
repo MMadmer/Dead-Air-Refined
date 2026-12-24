@@ -3,7 +3,7 @@
 
 #include "ContentManifest.h"
 
-#include "ContentHash.h"
+#include "xrNet/Hash.h"
 
 #include <algorithm>
 #include <charconv>
@@ -179,7 +179,7 @@ bool Manifest::ContentIdMatches() const
         blob += bundle->hash;
         blob += '\n';
     }
-    return ContentHash::Buffer(blob.data(), blob.size()) == contentId;
+    return Net::HashText(blob.data(), blob.size()) == contentId;
 }
 
 bool Parse(std::string_view text, Manifest& manifest, std::string& error)

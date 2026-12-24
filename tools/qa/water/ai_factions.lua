@@ -1,4 +1,4 @@
--- R2 ai-factions (docs\dead-air\ai\PLAN.md 7.3): three simultaneous fights around the actor, each within 150 m
+-- R2 ai-factions: three simultaneous fights around the actor, each within 150 m
 -- of him and at least 150 m from the others - army vs bandit novices (two of them on double-barrels), Monolith vs
 -- loners, mercs vs Duty - with every squad topped up to 4, so at least 24 stalkers fight. The actor is ignored
 -- (ai_ignore_actor 1). This run is also the performance pass (p_* counters, r__fps_log 5).

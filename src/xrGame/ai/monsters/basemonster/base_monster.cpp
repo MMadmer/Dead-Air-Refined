@@ -847,19 +847,17 @@ bool CBaseMonster::check_start_conditions(ControlCom::EControlType type)
     return true;
 }
 
-void CBaseMonster::OnEvent(NET_Packet& P, u16 type)
+void CBaseMonster::OnEvent(const GameEvent& event)
 {
-    inherited::OnEvent(P, type);
-    CInventoryOwner::OnEvent(P, type);
+    inherited::OnEvent(event);
+    CInventoryOwner::OnEvent(event);
 
-    u16 id;
-    switch (type)
+    switch (event.type)
     {
     case GE_TRADE_BUY:
     case GE_OWNERSHIP_TAKE:
     {
-        P.r_u16(id);
-        IGameObject* O = Level().Objects.net_Find(id);
+        IGameObject* O = Level().Objects.net_Find(event.as<GameEvent::Object>().id);
         VERIFY(O);
 
         CGameObject* GO = smart_cast<CGameObject*>(O);
@@ -874,12 +872,11 @@ void CBaseMonster::OnEvent(NET_Packet& P, u16 type)
     case GE_TRADE_SELL:
     case GE_OWNERSHIP_REJECT:
     {
-        P.r_u16(id);
+        const auto& [id, just_before_destroy, position] = event.as<GameEvent::Release>();
         IGameObject* O = Level().Objects.net_Find(id);
         VERIFY(O);
 
-        const bool just_before_destroy = !P.r_eof() && P.r_u8();
-        const bool dont_create_shell = (type == GE_TRADE_SELL) || just_before_destroy;
+        const bool dont_create_shell = (event.type == GE_TRADE_SELL) || just_before_destroy;
 
         O->SetTmpPreDestroy(just_before_destroy);
         if (inventory().DropItem(smart_cast<CGameObject*>(O), just_before_destroy, dont_create_shell) &&
@@ -891,16 +888,8 @@ void CBaseMonster::OnEvent(NET_Packet& P, u16 type)
     }
 
     case GE_KILL_SOMEONE:
-        P.r_u16(id);
-        IGameObject* O = Level().Objects.net_Find(id);
-
-        if (O)
-        {
-            CEntity* pEntity = smart_cast<CEntity*>(O);
-            if (pEntity)
-                on_kill_enemy(pEntity);
-        }
-
+        if (const CEntity* victim = smart_cast<CEntity*>(Level().Objects.net_Find(event.as<GameEvent::Object>().id)))
+            on_kill_enemy(victim);
         break;
     }
 }

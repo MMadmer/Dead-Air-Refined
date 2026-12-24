@@ -216,6 +216,9 @@
     <string id="kb_grp_aiming">
         <text>While aiming</text>
     </string>
+    <string id="kb_grp_driving">
+        <text>Driving</text>
+    </string>
     <string id="kb_crouch_toggle">
         <text>Toggle crouch</text>
     </string>
@@ -281,6 +284,42 @@
     </string>
     <string id="kb_aim_wpn_next_hint">
         <text>Switches the ammunition type while aiming.</text>
+    </string>
+    <string id="kb_vehicle_throttle">
+        <text>Throttle</text>
+    </string>
+    <string id="kb_vehicle_throttle_hint">
+        <text>Accelerates the vehicle forward.</text>
+    </string>
+    <string id="kb_vehicle_brake">
+        <text>Brake and reverse</text>
+    </string>
+    <string id="kb_vehicle_brake_hint">
+        <text>Brakes and, once the vehicle has stopped, drives it backward.</text>
+    </string>
+    <string id="kb_vehicle_gear_up">
+        <text>Gear up</text>
+    </string>
+    <string id="kb_vehicle_gear_up_hint">
+        <text>Shifts to the next higher gear.</text>
+    </string>
+    <string id="kb_vehicle_gear_down">
+        <text>Gear down</text>
+    </string>
+    <string id="kb_vehicle_gear_down_hint">
+        <text>Shifts to the next lower gear.</text>
+    </string>
+    <string id="kb_vehicle_engine">
+        <text>Engine</text>
+    </string>
+    <string id="kb_vehicle_engine_hint">
+        <text>Starts and stops the engine.</text>
+    </string>
+    <string id="kb_vehicle_camera">
+        <text>Vehicle camera</text>
+    </string>
+    <string id="kb_vehicle_camera_hint">
+        <text>Switches to the next view of the vehicle.</text>
     </string>
     <!-- The buttons as the gamepad in use names them: Xbox, PlayStation (ps), Nintendo (nx). -->
     <string id="st_key_gpA">

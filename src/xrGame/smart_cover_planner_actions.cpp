@@ -48,7 +48,7 @@ bool action_base::is_animated_action() { return (true); }
 void action_base::setup_orientation()
 {
     object().sight().enable(true);
-    object().animation().assign_bone_callbacks();
+    object().animation().weigh_bone_turns(poses::LayerWeight::Constant);
 }
 
 //////////////////////////////////////////////////////////////////////////

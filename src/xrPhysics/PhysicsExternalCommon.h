@@ -11,13 +11,10 @@ namespace CDB
 {
 class TRI;
 }
-class CBoneInstance;
 
 using ContactCallbackFun = void (CDB::TRI* T, dContactGeom* c);
 using ObjectContactCallbackFun = void (
     bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
-
-using BoneCallbackFun = void (CBoneInstance* B);
 
 struct dxGeomUserData;
 struct dContactGeom;

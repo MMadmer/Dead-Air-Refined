@@ -19,6 +19,8 @@ namespace
 constexpr float silent_after = 0.15f;
 // After the front has reached the rim the air of a blast still swings this long.
 constexpr float blast_tail = 0.85f;
+// Of those that live by their times, more than any frame carries; past it the oldest goes.
+constexpr size_t max_timed = 4 * WindField::max_rows;
 
 float blast_life(const WindSource& s) { return s.radius / DA_WS_BLAST_SPEED + blast_tail; }
 float blast_width(float age) { return 1.f + age * 1.5f; }
@@ -33,6 +35,17 @@ float envelope(const WindSource& s, float age)
         return 1.f;
     return past < s.fall ? 1.f - past / s.fall : -1.f;
 }
+
+// Leaves the elements `lives` says yes to, in their order; it is asked once of each and may change it.
+template <typename T, typename Fn>
+void keep_if(xr_vector<T>& list, const Fn& lives)
+{
+    size_t kept = 0;
+    for (T& one : list)
+        if (lives(one))
+            list[kept++] = one;
+    list.resize(kept);
+}
 } // namespace
 
 float WindSourceRow::Bound() const
@@ -42,32 +55,40 @@ float WindSourceRow::Bound() const
     return reach;
 }
 
-u32 WindField::CellOf(float x, float z)
+template <typename Fn>
+void WindField::ForCells(const Fvector& pos, float reach, const Fn& fn)
 {
-    const int cx = iFloor(x * (1.f / cell_size)) & (cells - 1);
-    const int cz = iFloor(z * (1.f / cell_size)) & (cells - 1);
-    return u32(cz * cells + cx);
+    const int x0 = CellAt(pos.x - reach), x1 = std::min(CellAt(pos.x + reach), x0 + cells - 1);
+    const int z0 = CellAt(pos.z - reach), z1 = std::min(CellAt(pos.z + reach), z0 + cells - 1);
+    for (int z = z0; z <= z1; ++z)
+        for (int x = x0; x <= x1; ++x)
+            fn(Cell(x, z));
+}
+
+template <typename Fn>
+void WindField::ForItems(u32 cell, const Fn& fn) const
+{
+    for (u32 i = m_first[cell]; i < m_first[cell + 1]; ++i)
+        fn(i);
 }
 
 void WindField::Index()
 {
     m_items.clear();
+    m_rows.clear();
     if (rows.empty())
         return;
-    const auto for_cells = [](const WindSourceRow& row, const auto& fn)
+    const auto for_cells = [](const Item& item, const auto& fn)
     {
-        const float bound = row.Bound();
-        const int x0 = iFloor((row.pos.x - bound) * (1.f / cell_size)), z0 = iFloor((row.pos.z - bound) * (1.f / cell_size));
-        const int nx = std::min(iFloor((row.pos.x + bound) * (1.f / cell_size)) - x0 + 1, cells);
-        const int nz = std::min(iFloor((row.pos.z + bound) * (1.f / cell_size)) - z0 + 1, cells);
-        for (int z = 0; z < nz; ++z)
-            for (int x = 0; x < nx; ++x)
-                fn(u32(((z0 + z) & (cells - 1)) * cells + ((x0 + x) & (cells - 1))));
+        if (item.bound > wide)
+            fn(wide_cell);
+        else
+            ForCells(item.pos, item.bound, fn);
     };
-    // Counted, summed, dealt out: a cell's rows keep the order of `rows`.
-    m_first.assign(size_t(cells) * cells + 1, 0u);
+    // Counted, summed, dealt out: a cell's items keep the order of `rows`.
+    m_first.assign(size_t(wide_cell) + 2, 0u);
     for (const WindSourceRow& row : rows)
-        for_cells(row, [&](u32 cell) { ++m_first[cell]; });
+        for_cells({row.pos, row.Bound()}, [&](u32 cell) { ++m_first[cell]; });
     u32 total = 0;
     for (u32& first : m_first)
     {
@@ -75,149 +96,182 @@ void WindField::Index()
         first = total;
     }
     m_items.resize(total);
+    m_rows.resize(total);
     for (size_t i = rows.size(); i--;)
-        for_cells(rows[i], [&](u32 cell) { m_items[--m_first[cell]] = u16(i); });
+    {
+        const Item item{rows[i].pos, rows[i].Bound()};
+        for_cells(item, [&](u32 cell)
+        {
+            const u32 at = --m_first[cell];
+            m_items[at] = item;
+            m_rows[at] = u16(i);
+        });
+    }
 }
 
-Fvector WindField::PushAt(const Fvector& pos) const
+Fvector WindField::PushAt(const Fvector& pos, float sky) const
 {
     Fvector out{0.f, 0.f, 0.f};
     if (rows.empty())
         return out;
-    const u32 cell = CellOf(pos.x, pos.z);
-    for (u32 i = m_first[cell]; i < m_first[cell + 1]; ++i)
+    const bool sides = sky >= 0.f && skies.size() == rows.size();
+    const auto add = [&](u32 i)
     {
-        const WindSourceRow& row = rows[m_items[i]];
+        if (!m_items[i].Holds(pos))
+            return;
+        const u32 at = m_rows[i];
+        const WindSourceRow& row = rows[at];
         const da_wind_push push = da_wind_source_push(std::bit_cast<da_wind_src>(row), pos.x, pos.y, pos.z);
         const float when = row.shape == DA_WS_BLAST ? da_ws_blast_air(row.pos.distance_to(pos), row.to, row.size) : 1.f;
-        out.mad(Fvector{push.x, push.y, push.z}, when);
-    }
+        out.mad(Fvector{push.x, push.y, push.z}, sides ? when * (1.f - _abs(sky - skies[at])) : when);
+    };
+    ForItems(Cell(CellAt(pos.x), CellAt(pos.z)), add);
+    ForItems(wide_cell, add);
     return out;
 }
 
-bool WindField::Reaches(const Fvector& pos) const
+bool WindField::Reaches(const Fvector& pos, float radius) const
 {
     if (rows.empty())
         return false;
-    const u32 cell = CellOf(pos.x, pos.z);
-    for (u32 i = m_first[cell]; i < m_first[cell + 1]; ++i)
-    {
-        const WindSourceRow& row = rows[m_items[i]];
-        if (row.pos.distance_to_sqr(pos) < _sqr(row.Bound()))
-            return true;
-    }
-    return false;
+    bool found = false;
+    const auto look = [&](u32 i) { found = found || m_items[i].Holds(pos, radius); };
+    ForItems(wide_cell, look);
+    // Over a wide place the rows are fewer than the cells.
+    if (radius > wide)
+        return found || std::ranges::any_of(rows, [&](const WindSourceRow& row) { return Item{row.pos, row.Bound()}.Holds(pos, radius); });
+    if (!found)
+        ForCells(pos, radius, [&](u32 cell) { ForItems(cell, look); });
+    return found;
+}
+
+void WindSources::Begin(Live& live, const WindSource& source)
+{
+    live.what = source;
+    live.start = Device.fTimeGlobal;
+    // (The front starts out of sight behind the centre: the middle of the blast gets all of it too.)
+    live.front = -2.f * blast_width(0.f);
 }
 
 void WindSources::Submit(const WindSource& source)
 {
     if (source.radius <= 0.f || fis_zero(source.strength))
         return;
-    Live live;
-    live.what = source;
-    live.start = Device.fTimeGlobal;
-    // (The front starts out of sight behind the centre: the middle of the blast gets all of it too.)
-    live.front = -2.f * blast_width(0.f);
-    m_live.push_back(live);
+    if (m_timed.size() == max_timed)
+        m_timed.erase(m_timed.begin());
+    Begin(m_timed.emplace_back(), source);
 }
 
 void WindSources::Hold(u32 owner, const WindSource& source)
 {
     if (source.radius <= 0.f)
         return;
-    const auto same = [&](const Live& live)
+    auto it = std::ranges::lower_bound(m_held, owner, {}, &Held::owner);
+    const auto other = [&](const Held& held)
     {
-        if (!live.held || live.owner != owner)
-            return false;
-        return owner || (live.what.shape == source.shape &&
-            live.what.pos.distance_to_sqr(source.pos) < _sqr(std::max(1.f, 0.5f * source.radius)));
+        return !owner && (held.what.shape != source.shape ||
+            held.what.pos.distance_to_sqr(source.pos) >= _sqr(std::max(1.f, 0.5f * source.radius)));
     };
-    auto it = std::find_if(m_live.begin(), m_live.end(), same);
-    if (it == m_live.end())
+    while (it != m_held.end() && it->owner == owner && other(*it))
+        ++it;
+    if (it == m_held.end() || it->owner != owner)
     {
-        it = m_live.emplace(m_live.end());
+        it = m_held.emplace(it);
         it->owner = owner;
-        it->held = true;
-        it->start = Device.fTimeGlobal;
+        Begin(*it, source);
     }
     it->what = source;
     it->said = Device.fTimeGlobal;
+}
+
+WindSourceRow WindSources::Row(Live& live, float share, float time)
+{
+    const WindSource& s = live.what;
+    const float age = time - live.start;
+    WindSourceRow row;
+    row.pos = s.pos;
+    row.axis = s.axis;
+    row.axis.normalize_safe();
+    row.shape = float(s.shape);
+    row.reach = s.radius;
+    row.amplitude = s.strength * share;
+    switch (s.shape)
+    {
+    case WindSource::Shape::blast:
+        row.amplitude = s.strength;
+        row.size = blast_width(age);
+        row.from = live.front;
+        row.to = live.front = DA_WS_BLAST_SPEED * age;
+        break;
+    case WindSource::Shape::push:
+        // The width of a bump that has nothing left at the reach.
+        row.reach = 1.6f * s.radius;
+        row.size = 0.55f * s.radius;
+        break;
+    case WindSource::Shape::pull: break;
+    case WindSource::Shape::vortex: row.size = std::max(s.height, 0.5f); break;
+    case WindSource::Shape::downwash:
+        row.reach = 3.f * s.radius;
+        row.size = std::max(s.height, 0.f);
+        // The column widens and slows on its way down: from four radii up half of it is left.
+        row.amplitude /= 1.f + _sqr(row.size / (4.f * s.radius));
+        row.from = s.radius;
+        row.to = fmodf(time * 11.f, PI_MUL_2);
+        break;
+    case WindSource::Shape::jet: row.size = std::max(s.height, 0.f) / s.radius; break;
+    }
+    return row;
 }
 
 void WindSources::Pack(float time, const Fvector& eye, WindField& field)
 {
     const float delta = m_time < 0.f ? 0.f : clampr(time - m_time, 0.f, 0.1f);
     m_time = time;
-    field.rows.clear();
-    if (m_live.empty())
+    m_packed.clear();
+    m_order.clear();
+    const auto add = [&](const WindSourceRow& row)
     {
-        field.Index();
-        return;
-    }
-
-    for (Live& live : m_live)
-    {
-        const WindSource& s = live.what;
-        if (time - live.said < silent_after)
-            live.level = s.rise > 0.f ? std::min(live.level + delta / s.rise, 1.f) : 1.f;
-        else
-            live.level = s.fall > 0.f ? live.level - delta / s.fall : 0.f;
-    }
-    std::erase_if(m_live, [&](const Live& live)
+        if (_abs(row.amplitude) <= 0.001f)
+            return;
+        m_order.push_back({row.pos.distance_to_sqr(eye), u32(m_packed.size())});
+        m_packed.push_back(row);
+    };
+    keep_if(m_timed, [&](Live& live)
     {
         const float age = time - live.start;
-        if (live.held)
-            return live.level <= 0.f && time - live.said >= silent_after;
-        return live.what.shape == WindSource::Shape::blast ? age > blast_life(live.what) : envelope(live.what, age) < 0.f;
+        const float share = live.what.shape == WindSource::Shape::blast ? (age > blast_life(live.what) ? -1.f : 1.f) :
+                                                                         envelope(live.what, age);
+        if (share < 0.f)
+            return false;
+        add(Row(live, share, time));
+        return true;
+    });
+    keep_if(m_held, [&](Held& held)
+    {
+        const WindSource& s = held.what;
+        const bool said = time - held.said < silent_after;
+        if (said)
+            held.level = s.rise > 0.f ? std::min(held.level + delta / s.rise, 1.f) : 1.f;
+        else
+            held.level = s.fall > 0.f ? held.level - delta / s.fall : 0.f;
+        if (held.level <= 0.f)
+            return said;
+        add(Row(held, held.level, time));
+        return true;
     });
 
     // Past the number the frame carries, the farthest are left out.
-    std::sort(m_live.begin(), m_live.end(), [&](const Live& a, const Live& b)
+    const auto nearer = [](const Place& a, const Place& b) { return a.distance2 < b.distance2; };
+    if (m_order.size() > WindField::max_rows)
     {
-        return a.what.pos.distance_to_sqr(eye) < b.what.pos.distance_to_sqr(eye);
-    });
-    if (m_live.size() > WindField::max_rows)
-        m_live.resize(WindField::max_rows);
-
-    for (Live& live : m_live)
-    {
-        const WindSource& s = live.what;
-        const float age = time - live.start;
-        WindSourceRow row;
-        row.pos = s.pos;
-        row.axis = s.axis;
-        row.axis.normalize_safe();
-        row.shape = float(s.shape);
-        row.reach = s.radius;
-        row.amplitude = s.strength * (live.held ? live.level : std::max(envelope(s, age), 0.f));
-        switch (s.shape)
-        {
-        case WindSource::Shape::blast:
-            row.amplitude = s.strength;
-            row.size = blast_width(age);
-            row.from = live.front;
-            row.to = live.front = DA_WS_BLAST_SPEED * age;
-            break;
-        case WindSource::Shape::push:
-            // The width of a bump that has nothing left at the reach.
-            row.reach = 1.6f * s.radius;
-            row.size = 0.55f * s.radius;
-            break;
-        case WindSource::Shape::pull: break;
-        case WindSource::Shape::vortex: row.size = std::max(s.height, 0.5f); break;
-        case WindSource::Shape::downwash:
-            row.reach = 3.f * s.radius;
-            row.size = std::max(s.height, 0.f);
-            // The column widens and slows on its way down: from four radii up half of it is left.
-            row.amplitude /= 1.f + _sqr(row.size / (4.f * s.radius));
-            row.from = s.radius;
-            row.to = fmodf(time * 11.f, PI_MUL_2);
-            break;
-        case WindSource::Shape::jet: row.size = std::max(s.height, 0.f) / s.radius; break;
-        }
-        if (_abs(row.amplitude) > 0.001f)
-            field.rows.push_back(row);
+        std::ranges::nth_element(m_order, m_order.begin() + WindField::max_rows, nearer);
+        m_order.resize(WindField::max_rows);
     }
+    std::ranges::sort(m_order, nearer);
+    field.rows.clear();
+    field.skies.clear();
+    for (const Place& place : m_order)
+        field.rows.push_back(m_packed[place.row]);
     field.Index();
 }
 } // namespace env

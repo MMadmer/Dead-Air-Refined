@@ -1,9 +1,9 @@
 # Vulkan-native renderer: where the frame's time on the graphics card can be cut
 
-A record: the study of the reference frame (`ARCHITECTURE.md` section 11) for the speed tasks P1...P6 of `PLAN.md`,
+A record: the study of the reference frame (`ARCHITECTURE.md` section 11) for the speed tasks P1...P6,
 written on 2026-12-08 before the wave; section 10 is what the wave returned. Its sources, comparisons with DirectX 11
 and proposals are as they stood then (the DirectX renderers and the shared tree were removed in 1.7.0). It read
-the sources of the time (`src\Layers\xrRender`, `xrRender_R2`, `xrRenderPC_R4`, `xrRenderDX11`, `xrRenderVK`) and the
+the sources of the time (`xrRender`, `xrRender_R2`, `xrRenderPC_R4`, `xrRenderDX11`, `xrRenderVK`) and the
 shaders of `packaging\dead-air-x64\compatibility\gamedata\shaders\r3\`; every change proposed lands in the Vulkan
 renderer only (a shader change behind `GVK`). What the code does is stated as fact with the function that does it;
 every number of a saving is an estimate with its reasoning and the measurement that must confirm it first.
@@ -404,7 +404,7 @@ measurements decide early whether the plan holds.
 
 ## 10. What the wave returned
 
-The wave is closed (`PLAN.md`, section 3). The reference scene in the player's mode - the quick save of the first
+The wave is closed. The reference scene in the player's mode - the quick save of the first
 measurement at 2560x1440, FXAA, no upscaler, no frame generation, the GPU log off - runs at 43.7 FPS on Vulkan
 against DirectX 11's 35.9 (1.22; the goal was 1.20). Before the wave Vulkan ran 34.7 against 36.0.
 

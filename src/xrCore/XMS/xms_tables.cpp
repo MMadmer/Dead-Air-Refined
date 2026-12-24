@@ -5,11 +5,9 @@
 
 #include "xms_items.h"
 
-#ifndef XMS_LUADATA_STANDALONE
 #include "xms_characters.h"
 #include "xms_core.h"
 #include "xrCore/xr_ini.h"
-#endif
 
 #include <cmath>
 #include <cstdio>
@@ -35,9 +33,9 @@ constexpr const char* kDeathChances = "misc\\death_items_by_communities.ltx";
 constexpr double kMaxRecipeCount = 1000;
 
 // The rows of a file: the list under `key`. False when the key holds anything else.
-bool rows_of(const Value& a, const char* key, const LuaVector<Value>*& out)
+bool rows_of(const Value& a, const char* key, const xr_vector<Value>*& out)
 {
-    static const LuaVector<Value> none;
+    static const xr_vector<Value> none;
     out = &none;
     const Value* list = a.get(key);
     if (!list)
@@ -49,14 +47,14 @@ bool rows_of(const Value& a, const char* key, const LuaVector<Value>*& out)
 }
 
 // The section a row is about, lower case; empty when the key is missing or names none.
-LuaString section_of(const Value& row, const char* key)
+xr_string section_of(const Value& row, const char* key)
 {
     const Value* v = row.type == Value::Table ? row.get(key) : nullptr;
-    const LuaString name = v && v->type == Value::String ? Lower(v->s) : LuaString();
-    return PlainName(name) ? name : LuaString();
+    const xr_string name = v && v->type == Value::String ? Lower(v->s) : xr_string();
+    return PlainName(name) ? name : xr_string();
 }
 
-bool plan_trade(const Value& a, TablePlan& p, LuaString& why)
+bool plan_trade(const Value& a, TablePlan& p, xr_string& why)
 {
     const Value* trader = a.get("trader");
     if (!trader || trader->type != Value::String || trader->s.empty())
@@ -64,15 +62,15 @@ bool plan_trade(const Value& a, TablePlan& p, LuaString& why)
         why = "a trader file names the trader: trader";
         return false;
     }
-    const LuaString name = Lower(trader->s);
+    const xr_string name = Lower(trader->s);
     const bool path = name.size() > 4 && name.compare(name.size() - 4, 4, ".ltx") == 0;
-    const LuaString file = ConfigPath(path ? name : "misc\\trade\\" + name + ".ltx");
-    if (file.empty() || file.find(':') != LuaString::npos || !PlainValue(file))
+    const xr_string file = ConfigPath(path ? name : "misc\\trade\\" + name + ".ltx");
+    if (file.empty() || file.find(':') != xr_string::npos || !PlainValue(file))
     {
         why = "trader is a trader's config (trade_military), or a config's path under configs";
         return false;
     }
-    const LuaVector<Value>* rows = nullptr;
+    const xr_vector<Value>* rows = nullptr;
     if (!rows_of(a, "stock", rows))
     {
         why = "stock is a list of { item, supplies, count, chance }";
@@ -81,13 +79,13 @@ bool plan_trade(const Value& a, TablePlan& p, LuaString& why)
     Lists out{p.lists};
     for (const Value& row : *rows)
     {
-        const LuaString item = section_of(row, "item");
+        const xr_string item = section_of(row, "item");
         if (item.empty())
         {
             why = "a row of stock names its item: item";
             return false;
         }
-        LuaVector<LuaString> supplies;
+        xr_vector<xr_string> supplies;
         const Value* count = row.get("count");
         const Value* chance = row.get("chance");
         if (!Names(row.get("supplies"), supplies))
@@ -100,26 +98,26 @@ bool plan_trade(const Value& a, TablePlan& p, LuaString& why)
             supplies.push_back("supplies_1");
         // a count of 0 takes the item off the shelf
         const bool gone = count && count->n == 0;
-        const LuaString line = NumberText(count ? count->n : 1.0) + ", " + NumberText(chance ? chance->n : 1.0);
-        for (const LuaString& s : supplies)
+        const xr_string line = NumberText(count ? count->n : 1.0) + ", " + NumberText(chance ? chance->n : 1.0);
+        for (const xr_string& s : supplies)
         {
-            const LuaString section = Lower(s);
+            const xr_string section = Lower(s);
             if (!PlainName(section))
             {
                 why = "stock.supplies names a section no config can hold";
                 return false;
             }
             out.header(file, section);
-            out.line(gone ? LtxDirective::RemoveKey : LtxDirective::Set, item, gone ? LuaString() : line);
+            out.line(gone ? LtxDirective::RemoveKey : LtxDirective::Set, item, gone ? xr_string() : line);
         }
         ++p.rows;
     }
     return true;
 }
 
-bool plan_loot(const Value& a, TablePlan& p, LuaString& why)
+bool plan_loot(const Value& a, TablePlan& p, xr_string& why)
 {
-    const LuaVector<Value>* rows = nullptr;
+    const xr_vector<Value>* rows = nullptr;
     if (!rows_of(a, "drops", rows))
     {
         why = "drops is a list of { item, count, chance, by }";
@@ -128,7 +126,7 @@ bool plan_loot(const Value& a, TablePlan& p, LuaString& why)
     Lists out{p.lists};
     for (const Value& row : *rows)
     {
-        const LuaString item = section_of(row, "item");
+        const xr_string item = section_of(row, "item");
         if (item.empty())
         {
             why = "a row of drops names its item: item";
@@ -136,7 +134,7 @@ bool plan_loot(const Value& a, TablePlan& p, LuaString& why)
         }
         if (const Value* count = row.get("count"))
         {
-            LuaString text;
+            xr_string text;
             if (count->type == Value::Number)
                 text = NumberText(count->n);
             else if (count->type == Value::Table && count->keys.empty() && count->arr.size() == 2 &&
@@ -170,7 +168,7 @@ bool plan_loot(const Value& a, TablePlan& p, LuaString& why)
             }
             for (size_t i = 0; i < by->keys.size(); ++i)
             {
-                const LuaString who = Lower(by->keys[i]);
+                const xr_string who = Lower(by->keys[i]);
                 if (!PlainName(who) || by->vals[i].type != Value::Number)
                 {
                     why = "drops.by is { <community or community_rank> = chance }";
@@ -185,9 +183,9 @@ bool plan_loot(const Value& a, TablePlan& p, LuaString& why)
     return true;
 }
 
-bool plan_recipes(const Value& a, TablePlan& p, LuaString& why)
+bool plan_recipes(const Value& a, TablePlan& p, xr_string& why)
 {
-    const LuaVector<Value>* rows = nullptr;
+    const xr_vector<Value>* rows = nullptr;
     if (!rows_of(a, "recipes", rows))
     {
         why = "recipes is a list of { makes, count, at, parts }";
@@ -211,7 +209,7 @@ bool plan_recipes(const Value& a, TablePlan& p, LuaString& why)
         if (!why.empty())
             return false;
         r.count = count ? int(count->n) : 1;
-        for (LuaString& part : r.parts)
+        for (xr_string& part : r.parts)
         {
             part = Lower(part);
             if (!PlainName(part))
@@ -228,7 +226,7 @@ bool plan_recipes(const Value& a, TablePlan& p, LuaString& why)
 } // namespace
 } // namespace tableasset
 
-bool PlanTable(TableKind kind, const LuaValue& asset, TablePlan& out, LuaString& why)
+bool PlanTable(TableKind kind, const LuaValue& asset, TablePlan& out, xr_string& why)
 {
     using namespace tableasset;
     out = TablePlan();
@@ -245,11 +243,6 @@ bool PlanTable(TableKind kind, const LuaValue& asset, TablePlan& out, LuaString&
     default: return plan_recipes(asset, out, why);
     }
 }
-} // namespace XMS
-
-#ifndef XMS_LUADATA_STANDALONE
-namespace XMS
-{
 namespace tableasset
 {
 namespace
@@ -377,4 +370,3 @@ bool BuildTables(const Module& m, CInifile& settings, xr_vector<LtxDirective>& l
     return all > 0;
 }
 } // namespace XMS
-#endif

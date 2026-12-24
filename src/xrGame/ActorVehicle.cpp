@@ -38,7 +38,6 @@ void CActor::attach_Vehicle(CHolderCustom* vehicle)
     IRenderVisual* pVis = Visual();
     IKinematicsAnimated* V = smart_cast<IKinematicsAnimated*>(pVis);
     R_ASSERT(V);
-    IKinematics* pK = smart_cast<IKinematics*>(pVis);
 
     if (!m_holder->attach_Actor(this))
     {
@@ -51,12 +50,10 @@ void CActor::attach_Vehicle(CHolderCustom* vehicle)
     SVehicleAnimCollection& anims = m_vehicle_anims->m_vehicles_type_collections[anim_type];
     V->PlayCycle(anims.idles[0], false);
 
-    ResetCallbacks();
-    u16 head_bone = pK->LL_BoneID("bip01_head");
-    pK->LL_GetBoneInstance(u16(head_bone)).set_callback(bctPhysics, VehicleHeadCallback, this);
+    DeclareLookTurns(LookTurns::Head);
 
     character_physics_support()->movement()->DestroyCharacter();
-    mstate_wishful = 0;
+    EndMovement();
     m_holderID = car->ID();
 
     SetWeaponHideState(INV_STATE_CAR, true);
@@ -83,6 +80,11 @@ void CActor::detach_Vehicle()
         return;
     }
     car->PPhysicsShell()->SplitterHolderActivate();
+    leave_vehicle(car);
+}
+
+void CActor::leave_vehicle(CCar* car)
+{
     m_holder->detach_Actor(); //
 
     // Real Wolf: колбек на высадку из машины. 01.08.2014.
@@ -95,7 +97,8 @@ void CActor::detach_Vehicle()
     r_torso.yaw = r_model_yaw;
     r_model_yaw_dest = r_model_yaw;
     m_holder = nullptr;
-    SetCallbacks();
+    ForgetMovement();
+    DeclareLookTurns(LookTurns::Torso);
     IKinematicsAnimated* V = smart_cast<IKinematicsAnimated*>(Visual());
     R_ASSERT(V);
     V->PlayCycle(m_anims->m_normal.legs_idle);
@@ -103,6 +106,26 @@ void CActor::detach_Vehicle()
     m_holderID = u16(-1);
 
     SetWeaponHideState(INV_STATE_CAR, false);
+}
+
+// The holder is going, whether it lets him out or not.
+void CActor::lose_holder()
+{
+    CCar* car = smart_cast<CCar*>(m_holder);
+    if (!car)
+    {
+        leave_holder();
+        return;
+    }
+
+    car->FindExit();
+    detach_Vehicle();
+    if (m_holder) // no room for him beside it
+    {
+        if (!PPhysicsShell())
+            character_physics_support()->movement()->CreateCharacter();
+        leave_vehicle(car);
+    }
 }
 
 bool CActor::use_Vehicle(CHolderCustom* object)

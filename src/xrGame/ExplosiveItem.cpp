@@ -32,12 +32,10 @@ void CExplosiveItem::Hit(SHit* pHDS)
     if (CDelayedActionFuse::isActive())
         pHDS->power = 0.f;
     inherited::Hit(pHDS);
-    VERIFY(pHDS->who);
-    if (!CDelayedActionFuse::isActive() &&
-        CDelayedActionFuse::CheckCondition(GetCondition() && pHDS->who) /*&&CExplosive::Initiator()==u16(-1)*/)
+    if (!CDelayedActionFuse::isActive() && CDelayedActionFuse::CheckCondition(GetCondition()))
     {
         //запомнить того, кто взорвал вещь
-        SetInitiator(pHDS->who->ID());
+        SetInitiator(pHDS->who ? pHDS->who->ID() : ID());
     }
 }
 void CExplosiveItem::StartTimerEffects()
@@ -45,10 +43,10 @@ void CExplosiveItem::StartTimerEffects()
     CParticlesPlayer::StartParticles(
         pSettings->r_string(cNameSect().c_str(), "set_timer_particles"), Fvector().set(0, 1, 0), ID());
 }
-void CExplosiveItem::OnEvent(NET_Packet& P, u16 type)
+void CExplosiveItem::OnEvent(const GameEvent& event)
 {
-    CExplosive::OnEvent(P, type);
-    inherited::OnEvent(P, type);
+    CExplosive::OnEvent(event);
+    inherited::OnEvent(event);
 }
 void CExplosiveItem::UpdateCL()
 {

@@ -6,7 +6,7 @@
 #include "alife_space.h"
 #include "xrCore/xrDebug.h"
 #include "xrServer.h"
-#include "packet_queue.h"
+#include "message_queue.h"
 #include "game_cl_base.h"
 #include "GlobalFeelTouch.hpp"
 
@@ -22,6 +22,7 @@ class CLevelDebug;
 class LevelGraphDebugRender;
 class CLevelSoundManager;
 class CGameTaskManager;
+class Spawner;
 
 #ifdef DEBUG
 class CDebugRenderer;
@@ -92,29 +93,32 @@ protected:
 private:
     struct ClientStatistics
     {
-        CStatTimer ClientSend;
+        CStatTimer States;
         CStatTimer ClientRecv;
         CStatTimer BulletManagerCommit;
 
         ClientStatistics() { FrameStart(); }
         void FrameStart()
         {
-            ClientSend.FrameStart();
+            States.FrameStart();
             ClientRecv.FrameStart();
             BulletManagerCommit.FrameStart();
         }
 
         void FrameEnd()
         {
-            ClientSend.FrameEnd();
+            States.FrameEnd();
             ClientRecv.FrameEnd();
             BulletManagerCommit.FrameEnd();
         }
     };
     ClientStatistics stats;
 
-    PacketQueue m_messages; // what the server says, from any thread, heard once a frame
-    u32 m_next_send{};
+    MessageQueue m_messages; // what the server says, from any thread, heard once a frame
+    MessageQueue m_held; // what creatures said while they acted at the same time
+    Spawner* m_spawner{};
+    u32 m_states_time{};
+    u16 m_states_id{};
 
     shared_str m_name;
     shared_str m_caServerOptions;
@@ -145,6 +149,12 @@ public:
     void SetAmbientVolume(float volume);
 
 private:
+    void MakeObject(CSE_Abstract& entity);
+
+    // An object's state goes to its entity; the packet is only the memory it is written in.
+    void StateToServer(IGameObject& object, NET_Packet& P);
+    void StatesOfFrameToServer();
+
     // The steps of a start, one a frame: the loading screen is drawn between them.
     bool StartServer();
     bool StartWorld();
@@ -153,7 +163,7 @@ private:
     bool LoadTextures();
     bool JoinWorld();
     bool FinishStart();
-    void MakeReconnect();
+    void Restart(const LevelRestart& restart);
 
 public:
     // sounds
@@ -173,12 +183,15 @@ public:
 
     // Events
     void OnEvent(EVENT E, u64 P1, u64 P2) override;
-    void OnFrame(void) override;
+    void OnFrame() override;
+    void OnViewed() override;
     void OnTerrainChanged(const Fbox& box) override;
     void OnRender() override;
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
-    void cl_Process_Event(u16 dest, u16 type, NET_Packet& P);
-    void cl_Process_Spawn(NET_Packet& P);
+    void cl_Process_Event(const GameEvent& event);
+    // Makes the object of an entity that was announced, after its holder's. Nothing, when the entity is gone or was
+    // announced again.
+    void cl_Process_Spawn(const SpawnNotice& spawn);
 
     // Input
     void IR_OnKeyboardPress(int key) override;
@@ -190,7 +203,7 @@ public:
     void IR_OnMousePress(int btn) override;
     void IR_OnMouseRelease(int btn) override;
     void IR_OnMouseHold(int btn) override;
-    void IR_OnMouseMove(int, int) override;
+    void IR_OnMouseMove(float dx, float dy) override;
     void IR_OnMouseWheel(float x, float y) override;
 
     void IR_OnControllerPress(int key, const ControllerAxisState& state) override;
@@ -204,18 +217,30 @@ public:
     void IR_OnActivate() override;
     void IR_OnDeactivate() override;
 
-    // The two ends of the talk between the player's side and the server.
-    void Send(NET_Packet& P) { Server->OnMessage(P); }
-    void OnMessage(const NET_Packet& P) { m_messages.Push(P); }
+    // What happens to an object: the server's side of it changes at once, the object hears of it with the next messages.
+    // What creatures that act at the same time say waits until all of them are done, and is said in their order.
+    void Post(const GameEvent& event);
+    // A packet to the server: a spawn, the state of the level's objects, whatever a script says.
+    void Send(NET_Packet& P);
+    // The server's answers: an event, an object to make, a restart.
+    template <typename Message>
+    void Hear(const Message& message)
+    {
+        m_messages.Push(message);
+    }
+    void ChangeLevel(u16 game_vertex, u32 level_vertex, const Fvector& position, const Fvector& angles);
+private:
+    Fvector2 m_script_mouse{}; // moved and not told of to the scripts, which hear of whole steps
+
+public:
     [[nodiscard]] u32 timeServer() const { return Device.GetTimerGlobal()->GetElapsed_ms(); }
 
     void ClientReceive();
-    void ClientReceive(NET_Packet& P);
-    void ClientSend();
+    // The states of all objects at once, for a save or the way to another level.
+    void StatesToServer();
     void ClientSave();
     u32 Objects_net_Save(NET_Packet* _Packet, u32 start, u32 count);
     void g_cl_Spawn(LPCSTR name, u8 rp, u16 flags, Fvector pos); // only ask server
-    void g_sv_Spawn(CSE_Abstract* E); // server reply/command spawning
 
     IC CSpaceRestrictionManager& space_restriction_manager();
     IC CSeniorityHierarchyHolder& seniority_holder();

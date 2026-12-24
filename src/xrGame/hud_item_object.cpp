@@ -31,10 +31,10 @@ void CHudItemObject::OnMoveToRuck(const SInvItemPlace& prev)
     CHudItem::OnMoveToRuck(prev);
 }
 
-void CHudItemObject::OnEvent(NET_Packet& P, u16 type)
+void CHudItemObject::OnEvent(const GameEvent& event)
 {
-    CInventoryItemObject::OnEvent(P, type);
-    CHudItem::OnEvent(P, type);
+    CInventoryItemObject::OnEvent(event);
+    CHudItem::OnEvent(event);
 }
 
 void CHudItemObject::OnH_A_Chield()
@@ -80,5 +80,9 @@ void CHudItemObject::UpdateCL()
     CHudItem::UpdateCL();
 }
 
-void CHudItemObject::renderable_Render(u32 context_id, IRenderable* root) { CHudItem::renderable_Render(context_id, root); }
-void CHudItemObject::on_renderable_Render(u32 context_id, IRenderable* root) { CInventoryItemObject::renderable_Render(context_id, root); }
+void CHudItemObject::renderable_Parts(SceneParts& parts)
+{
+    cast_hud_item()->UpdateXForm();
+    if (ShownInWorld())
+        CInventoryItemObject::renderable_Parts(parts);
+}

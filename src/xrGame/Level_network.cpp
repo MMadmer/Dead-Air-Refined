@@ -4,9 +4,11 @@
 #include "ai_space.h"
 #include "alife_storage_manager.h"
 #include "client_spawn_manager.h"
+#include "frame_systems.h"
 #include "saved_game_wrapper.h"
 #include "seniority_hierarchy_holder.h"
 #include "space_restriction_manager.h"
+#include "spawner.h"
 #include "stalker_animation_data_storage.h"
 #include "GameUI.h"
 #include "ui/UIGameTutorial.h"
@@ -21,9 +23,8 @@ extern CUISequencer* g_tutorial2;
 
 namespace
 {
-constexpr int max_objects_size = 2 * 1024;
 constexpr int max_objects_size_in_save = 8 * 1024;
-constexpr u32 send_period = 1000; // ms: how often the server hears where the objects of the level have come to
+constexpr u32 state_period = 1000; // ms: how often an entity hears of its object
 } // namespace
 
 void CLevel::remove_objects()
@@ -39,7 +40,8 @@ void CLevel::remove_objects()
         snd_Events.clear();
         ++Device.dwFrame; // an object is updated once a frame
         ClientReceive();
-        Objects.Update(false);
+        Objects.Update();
+        Objects.ProcessDestroyQueue();
         if (pass && !Objects.o_count())
             break;
     }
@@ -117,58 +119,59 @@ void CLevel::net_Stop()
 #endif
 }
 
+void CLevel::Post(const GameEvent& event)
+{
+    if (const std::optional<u32> creature = GameFrame::WorkQueue::CurrentGroup())
+        m_held.Push(event, *creature);
+    else
+        Server->Apply(event);
+}
+
+void CLevel::Send(NET_Packet& P)
+{
+    if (const std::optional<u32> creature = GameFrame::WorkQueue::CurrentGroup())
+        m_held.Push(P, *creature);
+    else
+        Server->OnMessage(P);
+}
+
 void CLevel::ClientReceive()
 {
-    m_messages.Drain([this](NET_Packet& P) { ClientReceive(P); });
+    m_held.Drain([this](const GameEvent& event) { Server->Apply(event); },
+        [this](NET_Packet& P) { Server->OnMessage(P); });
+    m_messages.Drain(
+        [this](const GameEvent& event)
+        {
+            m_spawner->Before(event.dest);
+            cl_Process_Event(event);
+        },
+        [this](const SpawnNotice& spawn) { m_spawner->Announced(spawn); },
+        [this](const LevelRestart& restart) { Restart(restart); });
+    m_spawner->Update();
 }
 
-void CLevel::ClientReceive(NET_Packet& P)
+// Scripts read the way from the packet before the level is left, and may have written it themselves.
+void CLevel::ChangeLevel(u16 game_vertex, u32 level_vertex, const Fvector& position, const Fvector& angles)
 {
-    u16 type;
-    P.r_begin(type);
-    switch (type)
-    {
-    case M_SPAWN: cl_Process_Spawn(P); break;
-
-    case M_EVENT:
-    {
-        P.r_u32(); // the server's time
-        const u16 event = P.r_u16();
-        const u16 dest = P.r_u16();
-        cl_Process_Event(dest, event, P);
-        break;
-    }
-    case M_EVENT_PACK:
-    {
-        NET_Packet event;
-        while (!P.r_eof())
-        {
-            event.B.count = P.r_u8();
-            P.r(event.B.data, event.B.count);
-            ClientReceive(event);
-        }
-        break;
-    }
-    case M_LOAD_GAME:
-    {
-        // A saved game of this very level is loaded over it.
-        string256 saved_name;
-        P.r_stringZ_s(saved_name);
-        if (xr_strlen(saved_name) && ai().get_alife() &&
-            CSavedGameWrapper(saved_name).level_id() == ai().level_graph().level_id())
-        {
-            Engine.Event.Defer("Game:QuickLoad", size_t(xr_strdup(saved_name)), 0);
-            break;
-        }
-        [[fallthrough]];
-    }
-    case M_RELOAD_GAME:
-    case M_CHANGE_LEVEL: MakeReconnect(); break;
-    }
+    NET_Packet P;
+    P.w_begin(M_CHANGE_LEVEL);
+    P.w_u16(game_vertex);
+    P.w_u32(level_vertex);
+    P.w_vec3(position);
+    P.w_vec3(angles);
+    Send(P);
 }
 
-void CLevel::MakeReconnect()
+void CLevel::Restart(const LevelRestart& restart)
 {
+    // A saved game of this very level is loaded over it.
+    if (restart.saved_game.size() && ai().get_alife() &&
+        CSavedGameWrapper(restart.saved_game.c_str()).level_id() == ai().level_graph().level_id())
+    {
+        Engine.Event.Defer("Game:QuickLoad", size_t(xr_strdup(restart.saved_game.c_str())), 0);
+        return;
+    }
+
     if (Engine.Event.Peek("KERNEL:disconnect"))
         return;
 
@@ -177,16 +180,44 @@ void CLevel::MakeReconnect()
     Engine.Event.Defer("KERNEL:start", options(m_caServerOptions), options(m_caClientOptions));
 }
 
-void CLevel::ClientSend()
+void CLevel::StateToServer(IGameObject& object, NET_Packet& P)
+{
+    if (object.getDestroy())
+        return;
+    CSE_Abstract* const entity = Server->ID_to_entity(object.ID());
+    if (!entity || entity->spawn_ticket)
+        return;
+    P.w_begin(M_UPDATE);
+    object.net_Export(P);
+    u16 type;
+    P.r_begin(type);
+    xrServer::ReadState(*entity, P, P.B.count - sizeof(type));
+}
+
+void CLevel::StatesToServer()
 {
     NET_Packet P;
-    for (u32 start = 0;;)
+    for (u32 i = 0; IGameObject* const object = Objects.o_get_by_iterator(i); ++i)
+        StateToServer(*object, P);
+}
+
+// Every id has its turn once a period. Those in use lie close together: the steps between the turns are long, so that
+// every frame meets as many of them.
+void CLevel::StatesOfFrameToServer()
+{
+    constexpr u32 ids = 0x10000;
+    constexpr u16 step = 40503; // odd, so that no id is left out
+
+    const u32 now = timeServer();
+    const u32 passed = std::min(now - m_states_time, state_period);
+    m_states_time = now;
+
+    NET_Packet P;
+    for (u32 turns = passed * ids / state_period; turns; --turns)
     {
-        P.w_begin(M_UPDATE);
-        start = Objects.net_Export(&P, start, max_objects_size);
-        if (P.B.count <= sizeof(u16))
-            break;
-        Send(P);
+        m_states_id += step;
+        if (IGameObject* const object = Objects.net_Find(m_states_id))
+            StateToServer(*object, P);
     }
 }
 
@@ -245,12 +276,11 @@ void CLevel::net_Update()
     if (!Server)
         return;
 
-    if (const u32 now = timeServer(); m_configured && now >= m_next_send)
+    if (m_configured)
     {
-        m_next_send = now + send_period;
-        stats.ClientSend.Begin();
-        ClientSend();
-        stats.ClientSend.End();
+        stats.States.Begin();
+        StatesOfFrameToServer();
+        stats.States.End();
     }
     Server->Update();
 }

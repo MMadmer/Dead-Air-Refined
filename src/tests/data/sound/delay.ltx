@@ -1,0 +1,18 @@
+; A sound that is to begin later begins when it is to, whatever the frames of the game are.
+[scene]
+seconds = 3
+step    = 0.07
+[sound.1]
+file  = burst
+delay = 0.333
+[sound.2]
+file  = burst
+delay = 0.9
+[sound.3]
+file  = burst
+delay = 1.75
+[expect]
+start.1 = 0.333, 0.002
+start.2 = 0.9, 0.002
+start.3 = 1.75, 0.002
+starts  = 3

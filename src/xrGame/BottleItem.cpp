@@ -24,11 +24,11 @@ void CBottleItem::Load(LPCSTR section)
         sndBreaking.create(pSettings->r_string(section, "break_sound"), st_Effect, sg_SourceType);
 }
 
-void CBottleItem::OnEvent(NET_Packet& P, u16 type)
+void CBottleItem::OnEvent(const GameEvent& event)
 {
-    inherited::OnEvent(P, type);
+    inherited::OnEvent(event);
 
-    switch (type)
+    switch (event.type)
     {
     case GE_GRENADE_EXPLODE: BreakToPieces(); break;
     }
@@ -59,8 +59,6 @@ void CBottleItem::Hit(SHit* pHDS)
     if (pHDS->damage() > bottleBreakPower)
     {
         // Generate Expode event
-        NET_Packet P;
-        u_EventGen(P, GE_GRENADE_EXPLODE, ID());
-        u_EventSend(P);;
+        Level().Post({ GE_GRENADE_EXPLODE, ID() });
     }
 }

@@ -3,21 +3,27 @@
 
 #include "StdAfx.h"
 #include "Actor.h"
-#include "attachable_item.h"
 #include "CustomOutfit.h"
-#include "HudItem.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Inventory.h"
 #include "Level.h"
 
+// The left-handed hud's sign (xr_ioc_cmd.cpp).
+extern float g_hud_mirror;
+
 namespace
 {
-// The caster is a different mesh on the same rig, so every bone takes its matrix straight from
-// the actor's own skeleton. No second animation is played and the two poses cannot drift apart.
-void shadow_bone_callback(CBoneInstance* bone)
+// With the left-handed hud he casts as a left-hander: a reflection through the plane of the body's right axis is a
+// mirror of the body's own x, and the weapon and gear move to the other hand with it.
+void mirror(Fmatrix& m, const Fmatrix& body)
 {
-    const auto* link = static_cast<const CActor::shadow_bone*>(bone->callback_param());
-    bone->mTransform.set(link->source->LL_GetTransform(link->source_id));
+    Fvector n = body.i;
+    n.normalize_safe();
+    const float plane = body.c.dotproduct(n);
+    m.i.mad(n, -2.f * m.i.dotproduct(n));
+    m.j.mad(n, -2.f * m.j.dotproduct(n));
+    m.k.mad(n, -2.f * m.k.dotproduct(n));
+    m.c.mad(n, -2.f * (m.c.dotproduct(n) - plane));
 }
 
 // Visual names reach the engine both with and without the extension, so comparing two of them
@@ -69,50 +75,9 @@ void CActor::bind_shadow_caster(IKinematics* body)
         return;
     }
 
-    const u16 count = caster->LL_BoneCount();
-    m_shadow_bones.resize(count);
-    for (u16 bone_id = 0; bone_id < count; ++bone_id)
-        m_shadow_bones[bone_id] = { body, body->LL_BoneID(caster->LL_BoneName_dbg(bone_id)) };
-
-    // The links are handed out by address, so the callbacks are only assigned once the vector
-    // holds its final storage. A bone the actor's rig does not have keeps its own bind pose and
-    // simply follows its parent.
-    for (u16 bone_id = 0; bone_id < count; ++bone_id)
-    {
-        if (m_shadow_bones[bone_id].source_id == BI_NONE)
-            continue;
-
-        caster->LL_GetBoneInstance(bone_id).set_callback(
-            bctCustom, shadow_bone_callback, &m_shadow_bones[bone_id], TRUE);
-    }
+    // The caster is a different mesh on the same rig: its bones stand where the actor's of the same names do. A bone the
+    // actor's rig does not have simply follows its parent.
     caster->FollowPose(body);
-}
-
-void CActor::collect_shadow_items()
-{
-    m_shadow_items.clear();
-
-    // Item transforms are baked here rather than inside the passes: shadow maps are built from
-    // several contexts at once and a pass must not write to shared object state.
-    if (PIItem active = inventory().ActiveItem())
-    {
-        CHudItem* hud_item = active->cast_hud_item();
-        if (hud_item && !hud_item->IsHidden())
-        {
-            hud_item->UpdateXForm();
-            if (IRenderVisual* visual = active->object().Visual())
-                m_shadow_items.push_back({ visual, active->object().XFORM() });
-        }
-    }
-
-    // Attached gear rides on bones the refresh above has just recalculated, so its world
-    // transform is current and nothing is left hanging at a stale pose.
-    for (const auto* attached : attached_objects())
-    {
-        IGameObject& object = attached->item().object();
-        if (IRenderVisual* visual = object.Visual())
-            m_shadow_items.push_back({ visual, object.XFORM() });
-    }
 }
 
 void CActor::update_shadow_caster(bool enabled)
@@ -148,22 +113,17 @@ void CActor::update_shadow_caster(bool enabled)
         bind_shadow_caster(body);
     }
 
-    collect_shadow_items();
-    m_shadow_ready = true;
+    // The matrices are taken here rather than inside the passes: shadow maps are built from several contexts at once,
+    // and the gear rides on the bones just calculated.
+    m_shadow_parts.clear();
+    SceneParts& parts = m_shadow_parts;
+    parts.add(*this, m_shadow_caster ? m_shadow_caster : Visual(), XFORM());
+    CInventoryOwner::renderable_Parts(parts);
+    if (g_hud_mirror < 0.f)
+        parts.place([this](Fmatrix& xform) { mirror(xform, XFORM()); });
 }
 
-void CActor::shadow_casters(xr_vector<std::pair<IRenderVisual*, Fmatrix>>& out) const
-{
-    out.clear();
-    if (!m_shadow_ready)
-        return;
-    if (IRenderVisual* body = m_shadow_caster ? m_shadow_caster : Visual())
-        out.emplace_back(body, XFORM());
-    for (const auto& item : m_shadow_items)
-        out.emplace_back(item.visual, item.xform);
-}
-
-void CActor::render_shadow_caster(u32 context_id, IRenderable* root, const Fvector& source, bool carried_light)
+std::span<const ScenePart> CActor::shadow_parts(const Fvector& source, bool carried_light) const
 {
     // A light sitting on the actor itself - the torch above all - cannot be shadowed by the body
     // carrying it, and letting it try only paints the beam with the player's own silhouette.
@@ -176,28 +136,19 @@ void CActor::render_shadow_caster(u32 context_id, IRenderable* root, const Fvect
     constexpr float k_carried_light_r = 0.8f;
     Fvector center;
     Center(center);
-    if (center.distance_to_sqr(source) < k_carried_light_r * k_carried_light_r)
-        return;
-
-    IRenderVisual* body = m_shadow_caster ? m_shadow_caster : Visual();
-    if (body)
-        GEnv.Render->add_Visual(context_id, root, body, XFORM());
+    const auto parts = m_shadow_parts.all();
+    if (parts.empty() || center.distance_to_sqr(source) < k_carried_light_r * k_carried_light_r)
+        return {};
 
     // A lamp he carries sits among the shadow model's weapon and gear (a glowstick held out, the lighter at the
     // face): a few centimetres off it they blotted out whole faces of its shadow map. The body keeps casting -
     // that shadow on the walls around is the point of the feature.
-    if (carried_light)
-        return;
-
-    for (auto& item : m_shadow_items)
-        GEnv.Render->add_Visual(context_id, root, item.visual, item.xform);
+    return carried_light ? parts.first(1) : parts;
 }
 
 void CActor::drop_shadow_caster()
 {
-    m_shadow_ready = false;
-    m_shadow_bones.clear();
-    m_shadow_items.clear();
+    m_shadow_parts.clear();
     m_shadow_caster_name = nullptr;
 
     if (m_shadow_caster)

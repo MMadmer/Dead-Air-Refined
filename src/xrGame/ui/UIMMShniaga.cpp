@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "UIMMShniaga.h"
-#include "ModOptOut.h"
+#include "xrServices/ModOptOut.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/ScrollView/UIScrollView.h"
@@ -403,8 +403,6 @@ void CUIMMShniaga::Update()
     if (m_start_time > Device.dwTimeContinual - m_run_time * 10 / 100)
         ProcessEvent(E_Finilize);
 
-    ProcessEvent(E_Update);
-
     CUIWindow::Update();
 }
 
@@ -613,6 +611,5 @@ void CUIMMShniaga::ProcessEvent(EVENT ev)
             m_flags.set(fl_MovingStoped, TRUE);
         }
         break;
-    case E_Update: m_sound->music_Update(); break;
     }
 }

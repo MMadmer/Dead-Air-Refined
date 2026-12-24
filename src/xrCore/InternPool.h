@@ -32,18 +32,10 @@ public:
     [[nodiscard]] Node* dock(u32 hash, const void* bytes, u32 length, size_t tail)
     {
         Part& part = m_parts[hash % PARTS];
-        const auto take = [&]() -> Node*
-        {
-            Node* const known = part.find(hash, bytes, length);
-            if (known)
-                known->dwReference.fetch_add(1, std::memory_order_relaxed);
-            return known;
-        };
-
         size_t chains = 0;
         {
             const std::shared_lock guard(part.lock);
-            if (Node* const known = take())
+            if (Node* const known = part.take(hash, bytes, length))
                 return known;
             if (part.count >= part.chains.size())
                 chains = std::max<size_t>(64, part.chains.size() * 2);
@@ -59,7 +51,7 @@ public:
         Node* known;
         {
             const std::unique_lock guard(part.lock);
-            known = take();
+            known = part.take(hash, bytes, length);
             if (!known)
                 part.insert(added, wider);
         }
@@ -67,6 +59,14 @@ public:
             return added;
         xr_free(added);
         return known;
+    }
+
+    // The same for a block that is there already; nothing is made of one that is not.
+    [[nodiscard]] Node* find(u32 hash, const void* bytes, u32 length)
+    {
+        Part& part = m_parts[hash % PARTS];
+        const std::shared_lock guard(part.lock);
+        return part.take(hash, bytes, length);
     }
 
     // Frees the blocks without references: how many went and how many are left.
@@ -131,6 +131,14 @@ private:
                     return node;
             }
             return nullptr;
+        }
+
+        Node* take(u32 hash, const void* bytes, u32 length)
+        {
+            Node* const known = find(hash, bytes, length);
+            if (known)
+                known->dwReference.fetch_add(1, std::memory_order_relaxed);
+            return known;
         }
 
         void insert(Node* node, xr_vector<Node*>& wider)

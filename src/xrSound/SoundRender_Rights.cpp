@@ -13,8 +13,8 @@
 #include <mutex>
 
 // The streamer mode. One lookup decides for every sound, by its name: the sound's description (a module's
-// .sndasset: `copyrighted`, `streamer`), else the game's list. The sound engine, the music thread and the scripts
-// all ask it. Contract: docs/dead-air/MODDING.md, "Streamer mode".
+// .sndasset: `copyrighted`, `streamer`), else the game's list. The sound engine and the scripts ask it. Contract:
+// docs/dead-air/MODDING.md, "Streamer mode".
 int psSoundStreamerMode = 0;
 
 namespace
@@ -166,12 +166,6 @@ void snd_rights_read()
 bool snd_copyrighted(pcstr name) { return verdict(name).copyrighted; }
 
 xr_string snd_replacement(pcstr name) { return verdict(name).replacement; }
-
-bool snd_playable(pcstr name)
-{
-    const Verdict& v = verdict(name);
-    return !v.copyrighted || !v.replacement.empty();
-}
 
 // A source's word, worked out the first time the mode asks and kept on the source.
 CSoundRender_Source* CSoundRender_Core::streamer_choice(CSoundRender_Source* own)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xrCore/_flags.h"
+#include "xrCore/Animation/Bone.hpp"
 #include "xrEngine/IPhysicsShell.h"
 
 #include "PHDefs.h"
@@ -128,7 +129,7 @@ public:
 
 // ABSTRACT:
 // Element is fully Rigid and consists of one or more forms, such as sphere, box, cylinder, etc.
-class CPhysicsElement : public CPhysicsBase, public IPhysicsElement
+class CPhysicsElement : public CPhysicsBase, public IPhysicsElement, public IBoneBody
 {
 public:
     u16 m_SelfID;
@@ -155,7 +156,6 @@ public:
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual void set_BoxMass(const Fobb& box, float mass) = 0;
     virtual void setInertia(const dMass& M) = 0;
-    virtual void addInertia(const dMass& M) = 0;
     virtual void setMassMC(float M, const Fvector& mass_center) = 0;
     virtual void applyImpulseVsMC(const Fvector& pos, const Fvector& dir, float val) = 0;
     virtual void applyImpulseVsGF(const Fvector& pos, const Fvector& dir, float val) = 0;
@@ -173,7 +173,6 @@ public:
     virtual float getRadius() = 0;
     virtual void GetGlobalTransformDynamic(Fmatrix* m) const = 0;
     virtual dMass* getMassTensor() = 0;
-    virtual void get_MaxAreaDir(Fvector& dir) = 0;
     virtual ObjectContactCallbackFun* get_ObjectContactCallback() = 0;
     virtual void Fix() = 0;
     virtual void ReleaseFixed() = 0;
@@ -346,8 +345,6 @@ public:
     virtual void applyImpulseTrace(const Fvector& pos, const Fvector& dir, float val, const u16 id) = 0;
     virtual void applyHit(
         const Fvector& pos, const Fvector& dir, float val, const u16 id, ALife::EHitType hit_type) = 0;
-    virtual BoneCallbackFun* GetBonesCallback() = 0;
-    virtual BoneCallbackFun* GetStaticObjectBonesCallback() = 0;
     virtual void Update() = 0;
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual void get_LinearVel(Fvector& velocity) const = 0;
@@ -356,8 +353,6 @@ public:
     virtual void setMass1(float M) = 0;
     virtual void SmoothElementsInertia(float k) = 0;
     virtual void setEquelInertiaForEls(const dMass& M) = 0;
-    virtual void addEquelInertiaToEls(const dMass& M) = 0;
-    virtual void MassAddBox(float mass, const Fvector& full_size) = 0;
     virtual ELEMENT_STORAGE& Elements() = 0;
     virtual CPhysicsElement* get_Element(u16 bone_id) = 0;
     virtual CPhysicsElement* get_Element(const shared_str& bone_name) = 0;
@@ -388,7 +383,6 @@ public:
     virtual void preBuild_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map = nullptr) = 0;
     virtual void Build(bool disable = false) = 0;
     virtual void ActivatingBonePoses(IKinematics& K) = 0;
-    virtual void SetMaxAABBRadius(float size){};
 
     virtual void AddTracedGeom(u16 element = 0, u16 geom = 0) = 0;
     virtual void SetAllGeomTraced() = 0;
@@ -405,7 +399,6 @@ public:
     virtual void EnabledCallbacks(BOOL val) = 0;
     virtual void ToAnimBonesPositions(motion_history_state history_state) = 0;
     virtual bool AnimToVelocityState(float dt, float l_limit, float a_limit) = 0;
-    virtual void SetBonesCallbacksOverwrite(bool v) = 0;
     virtual Fmatrix& ObjectInRoot() = 0;
     virtual void ObjectToRootForm(const Fmatrix& form) = 0;
     virtual void SetPrefereExactIntegration() = 0;
@@ -426,7 +419,6 @@ CPhysicsJoint* P_create_Joint(
     CPhysicsJoint::enumType type, CPhysicsElement* first, CPhysicsElement* second);
 CPhysicsElement* P_create_Element();
 CPhysicsShell* P_create_Shell();
-CPhysicsShell* P_create_splited_Shell();
 CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, LPCSTR fixed_bones);
 CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, xr_vector<u16>& fixed_bones);
 CPhysicsShell* P_build_Shell(

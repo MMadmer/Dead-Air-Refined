@@ -3,7 +3,7 @@
 #include "xms_menu_world.h"
 #include "xrCore/FMesh.hpp"
 #include "xrEngine/XR_IOConsole.h"
-#include "xrEngine/x_ray.h"
+#include "xrEngine/Start/StartupProfile.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Include/xrRender/Kinematics.h"
 #include "MainMenu.h"
@@ -101,7 +101,7 @@ void CGamePersistent::OnAppStart()
 {
     // load game materials
     GMLib.Load(); // XXX: not ready to be loaded in parallel. Crashes on Linux, rare crashes on Windows and bugs with water became mercury on Windows.
-    StartupProfileCheckpoint("Game materials loaded");
+    StartupProfileCheckpoint("the materials");
 
     // init game globals
     const auto& initializeGlobals = TaskScheduler->AddTask(init_game_globals);
@@ -110,13 +110,13 @@ void CGamePersistent::OnAppStart()
     GEnv.UI->Focus().RegisterDebuggable();
     m_pMainMenu = xr_new<CMainMenu>();
     m_pLoadingScreen = xr_new<UILoadingScreen>();
-    StartupProfileCheckpoint("Game UI and main menu created");
+    StartupProfileCheckpoint("the interface and the main menu");
 
     inherited::OnAppStart();
-    StartupProfileCheckpoint("Environment initialized");
+    StartupProfileCheckpoint("the weather");
 
     TaskScheduler->Wait(initializeGlobals);
-    StartupProfileCheckpoint("Game globals initialized");
+    StartupProfileCheckpoint("the game's globals");
 }
 
 void CGamePersistent::OnAppEnd()
@@ -477,10 +477,11 @@ void CGamePersistent::OnFrame()
                         Actor()->SetDbgUpdateFrame(0);
                         Actor()->GetSchedulerData().dbg_update_shedule = 0;
 #endif
-                        Device.dwTimeDelta = 0;
-                        Device.fTimeDelta = 0.01f;
-                        Actor()->UpdateCL();
+                        // The flight has a time of its own; for all else the frame stays a paused one.
+                        const u32 frame_ms = std::exchange(Device.dwTimeDelta, 0u);
+                        const float frame_seconds = std::exchange(Device.fTimeDelta, 0.01f);
                         Actor()->shedule_Update(0);
+                        Actor()->UpdateCL();
 #ifdef DEBUG
                         Actor()->SetDbgUpdateFrame(0);
                         Actor()->GetSchedulerData().dbg_update_shedule = 0;
@@ -508,6 +509,8 @@ void CGamePersistent::OnFrame()
 #endif
                             }
                         }
+                        Device.dwTimeDelta = frame_ms;
+                        Device.fTimeDelta = frame_seconds;
                     }
                 }
             }

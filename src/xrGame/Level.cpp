@@ -12,6 +12,8 @@
 #include "voxel_terrain_game.h"
 #include "script_game_object.h"
 #include "da_shells.h"
+#include "debris.h"
+#include "surface_fx.h"
 #include "da_gamepad_feedback.h"
 #include "HUDManager.h"
 #include "xrServer.h"
@@ -33,6 +35,7 @@
 #include "seniority_hierarchy_holder.h"
 #include "space_restrictor.h"
 #include "client_spawn_manager.h"
+#include "spawner.h"
 #include "ClimableObject.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "mt_config.h"
@@ -76,6 +79,7 @@ CLevel::CLevel()
     m_level_sound_manager = xr_new<CLevelSoundManager>();
     m_space_restriction_manager = xr_new<CSpaceRestrictionManager>();
     m_client_spawn_manager = xr_new<CClientSpawnManager>();
+    m_spawner = xr_new<Spawner>(*this);
 #ifdef DEBUG
     m_debug_renderer = xr_new<CDebugRenderer>();
     levelGraphDebugRender = xr_new<LevelGraphDebugRender>();
@@ -122,6 +126,7 @@ CLevel::~CLevel()
     xr_delete(m_space_restriction_manager);
     xr_delete(m_seniority_hierarchy_holder);
     xr_delete(m_client_spawn_manager);
+    xr_delete(m_spawner);
 #ifdef DEBUG
     xr_delete(levelGraphDebugRender);
     xr_delete(m_debug_renderer);
@@ -155,6 +160,8 @@ CLevel::~CLevel()
     }
     CScriptGameObject::ReleaseRetired(true);
     da_shells::level_unload();
+    debris::level_unload();
+    surface_fx::level_unload();
 }
 
 void CLevel::PrefetchSound(LPCSTR name)
@@ -179,23 +186,23 @@ void CLevel::SetAmbientVolume(float volume)
         m_level_sound_manager->SetVolume(volume);
 }
 
-void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
+void CLevel::cl_Process_Event(const GameEvent& event)
 {
-    IGameObject* O = Objects.net_Find(dest);
+    IGameObject* O = Objects.net_Find(event.dest);
     if (!O)
     {
 #ifdef DEBUG
-        Msg("* WARNING: c_EVENT[%d] to [%d]: unknown dest", type, dest);
+        Msg("* WARNING: c_EVENT[%d] to [%d]: unknown dest", event.type, event.dest);
 #endif
         return;
     }
     CGameObject* GO = smart_cast<CGameObject*>(O);
     if (!GO)
     {
-        Msg("! ERROR: c_EVENT[%d] : non-game-object", dest);
+        Msg("! ERROR: c_EVENT[%d] : non-game-object", event.dest);
         return;
     }
-    GO->OnEvent(P, type);
+    GO->OnEvent(event);
 }
 
 void CLevel::OnTerrainChanged(const Fbox& box) { VoxelGame::OnChanged(box); }
@@ -212,27 +219,51 @@ void CLevel::OnFrame()
     m_feel_deny.feel_touch_update(temp_vector, 0.f);
     psDeviceFlags.set(rsDisableObjectsAsCrows, false);
     // commit events from bullet manager from prev-frame
-    stats.BulletManagerCommit.Begin();
-    BulletManager().CommitEvents();
-    stats.BulletManagerCommit.End();
-    stats.ClientRecv.Begin();
-    ClientReceive();
-    stats.ClientRecv.End();
-    MapManager().Update();
+    {
+        const Prof::Zone zone("bullets: hits");
+        stats.BulletManagerCommit.Begin();
+        BulletManager().CommitEvents();
+        stats.BulletManagerCommit.End();
+    }
+    {
+        const Prof::Zone zone("server messages");
+        stats.ClientRecv.Begin();
+        ClientReceive();
+        stats.ClientRecv.End();
+    }
+    {
+        const Prof::Zone zone("map");
+        MapManager().Update();
+    }
     if (Device.dwPrecacheFrame == 0)
     {
+        const Prof::Zone zone("tasks of the player");
         GameTaskManager().UpdateTasks();
     }
     // Inherited update
     inherited::OnFrame();
     VoxelGame::OnFrame();
     g_pGamePersistent->Environment().weather.SetClock(GetEnvironmentGameDayTimeSec(), game->GetGameTimeFactor());
-    GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
-    m_ph_commander->update();
-    m_ph_commander_scripts->update();
-    stats.BulletManagerCommit.Begin();
-    BulletManager().CommitRenderSet();
-    stats.BulletManagerCommit.End();
+}
+
+void CLevel::OnViewed()
+{
+    inherited::OnViewed();
+    {
+        const Prof::Zone zone("level scripts");
+        GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
+    }
+    {
+        const Prof::Zone zone("physics commands");
+        m_ph_commander->update();
+        m_ph_commander_scripts->update();
+    }
+    {
+        const Prof::Zone zone("bullets: tracers");
+        stats.BulletManagerCommit.Begin();
+        BulletManager().CommitRenderSet();
+        stats.BulletManagerCommit.End();
+    }
     // after the objects: the shots of this frame are in, and the camera is where this frame draws it
     da_shells::update();
     // update static sounds
@@ -266,6 +297,7 @@ u32 ps_lua_gc_method = 1;
 
 void CLevel::script_gc()
 {
+    const Prof::Zone zone("scripts' memory");
     AIStats.LuaGC.Begin();
 
     switch (ps_lua_gc_method)
@@ -422,7 +454,7 @@ void CLevel::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     stats.FrameEnd();
     font.OutNext("Client:");
     font.OutNext("- receive:    %2.2fms, %d", stats.ClientRecv.result, stats.ClientRecv.count);
-    font.OutNext("- send:       %2.2fms, %d", stats.ClientSend.result, stats.ClientSend.count);
+    font.OutNext("- states:     %2.2fms, %d", stats.States.result, stats.States.count);
     font.OutNext("- bmcommit:   %2.2fms, %d", stats.BulletManagerCommit.result, stats.BulletManagerCommit.count);
     stats.FrameStart();
     if (Server)

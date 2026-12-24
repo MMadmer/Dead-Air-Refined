@@ -60,11 +60,6 @@ CCar::CCar()
     e_state_steer = idle;
     e_state_drive = neutral;
     m_current_gear_ratio = phInfinity;
-    rsp = false;
-    lsp = false;
-    fwp = false;
-    bkp = false;
-    brp = false;
     ///////////////////////////////
     //////////////////////////////
     /////////////////////////////
@@ -119,24 +114,6 @@ void CCar::reload(LPCSTR section)
     CEntity::reload(section);
     if (m_memory)
         m_memory->reload(section);
-}
-
-void CCar::cb_Steer(CBoneInstance* B)
-{
-    VERIFY2(fsimilar(DET(B->mTransform), 1.f, DET_CHECK_EPS), "Bones receive returns 0 matrix");
-    CCar* C = static_cast<CCar*>(B->callback_param());
-    Fmatrix m;
-
-    m.rotateZ(C->m_steer_angle);
-
-    B->mTransform.mulB_43(m);
-#ifdef DEBUG
-    if (!fsimilar(DET(B->mTransform), 1.f, DET_CHECK_EPS))
-    {
-        Log("RotatingZ angle=", C->m_steer_angle);
-        VERIFY2(0, "Bones callback returns BAD!!! matrix");
-    }
-#endif
 }
 
 // Core events
@@ -230,10 +207,7 @@ void CCar::net_Destroy()
 #endif
     SaveComponents::detach(*this);
     IKinematics* pKinematics = smart_cast<IKinematics*>(Visual());
-    if (m_bone_steer != BI_NONE)
-    {
-        pKinematics->LL_GetBoneInstance(m_bone_steer).reset_callback();
-    }
+    pKinematics->RemoveLayer(m_steer_turn);
     CScriptEntity::net_Destroy();
     inherited::net_Destroy();
     CExplosive::net_Destroy();
@@ -374,7 +348,6 @@ void CCar::UpdateEx(float fov)
     DbgUbdateCl();
 #endif
 
-    VisualUpdate(fov);
     if (OwnerActor() && OwnerActor()->IsMyCamera())
     {
         cam_Update(Device.fTimeDelta, fov);
@@ -386,6 +359,7 @@ void CCar::UpdateEx(float fov)
 bool CCar::AlwaysTheCrow() { return (m_car_weapon && m_car_weapon->IsActive()); }
 void CCar::UpdateCL()
 {
+    VisualUpdate();
     inherited::UpdateCL();
     CExplosive::UpdateCL();
     if (m_car_weapon)
@@ -398,13 +372,11 @@ void CCar::UpdateCL()
     ASCUpdate();
     if (Owner())
         return;
-    //	UpdateEx			(g_fov);
-    VisualUpdate(90);
     if (GetScriptControl())
         ProcessScripts();
 }
 
-void CCar::VisualUpdate(float fov)
+void CCar::VisualUpdate()
 {
     m_pPhysicsShell->InterpolateGlobalTransform(&XFORM());
 
@@ -420,17 +392,16 @@ void CCar::VisualUpdate(float fov)
     {
         if (m_pPhysicsShell->isEnabled())
         {
-            Owner()->XFORM().mul_43(XFORM(), m_sits_transforms[0]);
+            Owner()->XFORM().mul_43(XFORM(), m_driver_place);
         }
     }
 
     UpdateExhausts();
-    m_lights.Update();
 }
 
-void CCar::renderable_Render(u32 context_id, IRenderable* root)
+void CCar::renderable_Drawn()
 {
-    inherited::renderable_Render(context_id, root);
+    inherited::renderable_Drawn();
     if (m_car_weapon)
         m_car_weapon->Render_internal();
 }
@@ -440,7 +411,7 @@ void CCar::net_Export(NET_Packet& P)
     inherited::net_Export(P);
 }
 
-void CCar::OnHUDDraw(u32 context_id, CCustomHUD* /*hud*/, IRenderable* /*root*/)
+void CCar::OnHUDDraw(SceneParts& /*hands*/)
 {
 #ifdef DEBUG
     Fvector velocity;
@@ -558,7 +529,7 @@ bool CCar::attach_Actor(CGameObject* actor)
         id = K->LL_GetBoneRoot();
     }
     CBoneInstance& instance = K->LL_GetBoneInstance(u16(id));
-    m_sits_transforms.push_back(instance.mTransform);
+    m_driver_place = instance.mTransform;
     OnCameraChange(ectFirst);
     PPhysicsShell()->Enable();
     PPhysicsShell()->add_ObjectContactCallback(ActorObstacleCallback);
@@ -609,6 +580,14 @@ bool CCar::Enter(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos
             return true;
     }
     return false;
+}
+
+void CCar::FindExit()
+{
+    if (!m_doors.empty())
+        m_doors.begin()->second.GetExitPosition(m_exit_position);
+    else
+        m_exit_position.set(Position());
 }
 
 bool CCar::Exit(const Fvector& pos, const Fvector& dir)
@@ -717,9 +696,7 @@ void CCar::ParseDefinitions()
     m_fuel_consumption /= 100000.f;
     if (ini->line_exist("car_definition", "exhaust_particles"))
         m_exhaust_particles = ini->r_string("car_definition", "exhaust_particles");
-    ///////////////////////////////lights///////////////////////////////////////////////////
-    m_lights.Init(this);
-    m_lights.ParseDefinitions();
+    m_lights.Load(*this);
 
     if (ini->section_exist("animations"))
     {
@@ -776,7 +753,9 @@ void CCar::Init()
     {
         m_bone_steer = pKinematics->LL_BoneID(ini->r_string("car_definition", "steer"));
         VERIFY2(fsimilar(DET(pKinematics->LL_GetTransform(m_bone_steer)), 1.f, EPS_L), "BBADD MTX");
-        pKinematics->LL_GetBoneInstance(m_bone_steer).set_callback(bctPhysics, cb_Steer, this);
+        CBoneInstance& steer = pKinematics->LL_GetBoneInstance(m_bone_steer);
+        steer.link_body(steer.body(), BodyLink::Carried);
+        m_steer_turn = pKinematics->AddLayer({.bone = m_bone_steer, .kind = poses::LayerKind::BoneTurn});
     }
     m_steer_angle = 0.f;
     m_ref_radius = ini->r_float("car_definition", "reference_radius"); // ref_wheel.radius;
@@ -1040,28 +1019,6 @@ void CCar::StopBreaking()
         Drive();
     b_breaks = false;
 }
-void CCar::PressRight()
-{
-    if (lsp)
-    {
-        if (!fwp)
-            Steer(0.0f);
-    }
-    else
-        Steer(1.0f);
-    rsp = true;
-}
-void CCar::PressLeft()
-{
-    if (rsp)
-    {
-        if (!fwp)
-            Steer(0.0f);
-    }
-    else
-        Steer(-1.0f);
-    lsp = true;
-}
 void CCar::PressForward()
 {
     if (bkp)
@@ -1112,22 +1069,6 @@ void CCar::DriveForward()
     if (1 == CurrentTransmission() || 0 == CurrentTransmission())
         Starter();
     Drive();
-}
-void CCar::ReleaseRight()
-{
-    if (lsp)
-        Steer(-1.0f);
-    else
-        Steer(0.0f);
-    rsp = false;
-}
-void CCar::ReleaseLeft()
-{
-    if (rsp)
-        Steer(1.0f);
-    else
-        Steer(0.0f);
-    lsp = false;
 }
 void CCar::ReleaseForward()
 {
@@ -1501,24 +1442,21 @@ void CCar::ResetKeys()
 {
     bkp = false;
     fwp = false;
-    lsp = false;
-    rsp = false;
+    brp = false;
 }
 
-void CCar::OnEvent(NET_Packet& P, u16 type)
+void CCar::OnEvent(const GameEvent& event)
 {
-    inherited::OnEvent(P, type);
-    CExplosive::OnEvent(P, type);
+    inherited::OnEvent(event);
+    CExplosive::OnEvent(event);
 
     //обработка сообщений, нужных для работы с багажником машины
-    u16 id;
-    switch (type)
+    switch (event.type)
     {
     case GE_TRADE_BUY:
     case GE_OWNERSHIP_TAKE:
     {
-        P.r_u16(id);
-        IGameObject* O = Level().Objects.net_Find(id);
+        IGameObject* O = Level().Objects.net_Find(event.as<GameEvent::Object>().id);
         if (!O)
             break;
         if (CInventoryItem* item = smart_cast<CInventoryItem*>(O); item && GetInventory()->CanTakeItem(item))
@@ -1528,23 +1466,19 @@ void CCar::OnEvent(NET_Packet& P, u16 type)
         }
         else
         {
-            NET_Packet P2;
-            u_EventGen(P2, GE_OWNERSHIP_REJECT, ID());
-            P2.w_u16(u16(O->ID()));
-            u_EventSend(P2);
+            Level().Post({ GE_OWNERSHIP_REJECT, ID(), GameEvent::Release{ O->ID() } });
         }
     }
     break;
     case GE_TRADE_SELL:
     case GE_OWNERSHIP_REJECT:
     {
-        P.r_u16(id);
+        const auto& [id, just_before_destroy, position] = event.as<GameEvent::Release>();
         IGameObject* O = Level().Objects.net_Find(id);
         if (!O)
             break;
 
-        const bool just_before_destroy = !P.r_eof() && P.r_u8();
-        const bool dont_create_shell = (type == GE_TRADE_SELL) || just_before_destroy;
+        const bool dont_create_shell = (event.type == GE_TRADE_SELL) || just_before_destroy;
         O->SetTmpPreDestroy(just_before_destroy);
         GetInventory()->DropItem(smart_cast<CGameObject*>(O), just_before_destroy, dont_create_shell);
     }
@@ -1590,6 +1524,7 @@ void CCar::PhDataUpdate(float step)
     }
 
     m_steer_angle = m_steering_wheels.begin()->GetSteerAngle() * 0.1f + m_steer_angle * 0.9f;
+    Visual()->dcast_PKinematics()->SetLayer(m_steer_turn, Fmatrix().rotateZ(m_steer_angle));
     VERIFY(_valid(m_steer_angle));
 }
 
@@ -1611,10 +1546,7 @@ void CCar::CarExplode()
     CActor* A = OwnerActor();
     if (A)
     {
-        if (!m_doors.empty())
-            m_doors.begin()->second.GetExitPosition(m_exit_position);
-        else
-            m_exit_position.set(Position());
+        FindExit();
         A->detach_Vehicle();
         if (A->g_Alive() <= 0.f)
             A->character_physics_support()->movement()->DestroyCharacter();

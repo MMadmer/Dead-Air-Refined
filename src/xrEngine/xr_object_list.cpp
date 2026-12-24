@@ -150,7 +150,7 @@ void CObjectList::SingleUpdate(IGameObject* O)
         return;
     }
 
-    if (!O->processing_enabled())
+    if (!O->processing_enabled() || O->getDestroy())
     {
 #ifdef DEBUG
 #endif // #ifdef DEBUG
@@ -163,7 +163,10 @@ void CObjectList::SingleUpdate(IGameObject* O)
     stats.Updated++;
     O->SetUpdateFrame(Device.dwFrame);
 
-    O->UpdateCL();
+    {
+        const Prof::Zone zone(typeid(*O));
+        O->UpdateCL();
+    }
 
     VERIFY3(O->GetDbgUpdateFrame() == Device.dwFrame, "Broken sequence of calls to 'UpdateCL'", O->cName().c_str());
     if (O->H_Parent() && (O->H_Parent()->getDestroy() || O->H_Root()->getDestroy()))
@@ -177,45 +180,58 @@ void CObjectList::SingleUpdate(IGameObject* O)
 #endif // #ifdef DEBUG
 }
 
-void CObjectList::Update(bool bForce)
+void CObjectList::Update(IGameObject* last)
 {
+    m_last.clear();
     if (statsFrame != Device.dwFrame)
     {
         statsFrame = Device.dwFrame;
         stats.FrameStart();
     }
 
-    if (!Device.Paused() || bForce)
+    if (!Device.Paused() && Device.fTimeDelta > EPS_S)
     {
-        // Clients
-        if (Device.fTimeDelta > EPS_S || bForce)
+        stats.Updated = 0;
+        stats.Update.Begin();
+        stats.Active = objects_active.size();
+        stats.Total = objects_active.size() + objects_sleeping.size();
+
+        // The marks go before the updates: an object asks for its next update out of this one.
+        update_snapshot.clear();
+        m_crows.take([this](const size_t id)
         {
-            stats.Updated = 0;
-            stats.Update.Begin();
-            stats.Active = objects_active.size();
-            stats.Total = objects_active.size() + objects_sleeping.size();
+            if (IGameObject* object = net_Find(u16(id)))
+                update_snapshot.push_back(object);
+        });
+        stats.Crows = update_snapshot.size();
+        if (psDeviceFlags.test(rsDisableObjectsAsCrows))
+            update_snapshot.assign(objects_active.begin(), objects_active.end());
 
-            // The marks go before the updates: an object asks for its next update out of this one.
-            update_snapshot.clear();
-            m_crows.take([this](const size_t id)
-            {
-                if (IGameObject* object = net_Find(u16(id)))
-                    update_snapshot.push_back(object);
-            });
-            stats.Crows = update_snapshot.size();
-            if (psDeviceFlags.test(rsDisableObjectsAsCrows))
-                update_snapshot.assign(objects_active.begin(), objects_active.end());
-
-            for (IGameObject* object : update_snapshot)
-            {
+        for (IGameObject* object : update_snapshot)
+        {
+            if (last && object->H_Root() == last)
+                m_last.push_back(object->ID());
+            else
                 SingleUpdate(object);
-            }
-
-            stats.Update.End();
         }
+
+        stats.Update.End();
     }
 
-    ProcessDestroyQueue();
+    if (!LastWaits())
+        DestroyDue();
+}
+
+void CObjectList::UpdateLast()
+{
+    stats.Update.Begin();
+    for (const u16 id : m_last)
+        if (IGameObject* object = net_Find(id))
+            SingleUpdate(object);
+    stats.Update.End();
+    m_last.clear();
+
+    DestroyDue();
 }
 
 void CObjectList::tell_listeners()
@@ -243,14 +259,42 @@ void CObjectList::tell_listeners()
 
 void CObjectList::ProcessDestroyQueue()
 {
+    DestroyFirst(destroy_queue.size());
+}
+
+void CObjectList::DestroyDue()
+{
+    constexpr float frame_share = 0.002f; // seconds
+
     if (destroy_queue.empty())
+        return;
+
+    size_t count = std::clamp<size_t>(size_t(frame_share / m_destroy_cost), 1, destroy_queue.size());
+    // Those one of them still holds stand right behind it, and go with it.
+    while (count < destroy_queue.size() && destroy_queue[count]->H_Parent())
+        ++count;
+
+    CTimer clock;
+    clock.Start();
+    DestroyFirst(count);
+    m_destroy_cost = std::max(clock.GetElapsed_sec() / float(count), 1.e-6f);
+}
+
+void CObjectList::DestroyFirst(const size_t count)
+{
+    if (!count)
         return;
 
     const Hitches::Scope work(Hitches::Work::Destroy, "links to what goes");
 
     // What the farewells below queue is destroyed the next time: the list they go through stays as it is.
     R_ASSERT(m_destroying.empty());
-    m_destroying.swap(destroy_queue);
+    {
+        std::unique_lock lock(objectStateMutex);
+        const auto last = destroy_queue.begin() + count;
+        m_destroying.assign(destroy_queue.begin(), last);
+        destroy_queue.erase(destroy_queue.begin(), last);
+    }
 
     // Process shared links once before individual objects handle the destruction batch.
     if (g_pGamePersistent)
@@ -313,50 +357,6 @@ void CObjectList::net_Unregister(IGameObject* O)
         m_listeners.unmark(O->ID());
     }
 }
-
-int g_Dump_Export_Obj = 0;
-
-u32 CObjectList::net_Export(NET_Packet* _Packet, u32 start, u32 max_object_size)
-{
-    if (g_Dump_Export_Obj)
-        Msg("---- net_export --- ");
-
-    NET_Packet& Packet = *_Packet;
-    u32 position;
-    for (; IGameObject* P = o_get_by_iterator(start); start++)
-    {
-        if (!P->getDestroy())
-        {
-            Packet.w_u16(u16(P->ID()));
-            Packet.w_chunk_open8(position);
-            P->net_Export(Packet);
-
-#ifdef DEBUG
-            {
-                u32 size = u32(Packet.w_tell() - position) - sizeof(u8);
-                if (size >= 256)
-                {
-                    xrDebug::Fatal(DEBUG_INFO, "Object [%s][%d] exceed network-data limit\n size=%d, Pend=%d, Pstart=%d",
-                    P->cName().c_str(), P->ID(), size, Packet.w_tell(), position);
-                }
-            }
-#endif
-            if (g_Dump_Export_Obj)
-            {
-                u32 size = u32(Packet.w_tell() - position) - sizeof(u8);
-                Msg("* %s : %d", P->cNameSect().c_str(), size);
-            }
-            Packet.w_chunk_close8(position);
-            if (max_object_size >= (NET_PacketSizeLimit - Packet.w_tell()))
-                break;
-        }
-    }
-    if (g_Dump_Export_Obj)
-        Msg("------------------- ");
-    return start + 1;
-}
-
-int g_Dump_Import_Obj = 0;
 
 void CObjectList::Load()
 {

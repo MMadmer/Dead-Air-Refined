@@ -10,7 +10,9 @@
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "xrMaterialSystem/GameMtlLib.h"
 
+#include <algorithm>
 #include <atomic>
+#include <span>
 
 namespace env
 {
@@ -26,6 +28,8 @@ constexpr float lee_whole = 5.f, lee_gone = 15.f;
 constexpr float lee_range = 12.f;
 constexpr float lee_wind = 0.35f;
 constexpr float leaves_wind = 0.45f;
+// A slit under what stands on the ground that lets no wind through, m.
+constexpr float slit = 0.3f;
 
 // Texel centres stand at whole numbers of a grid.
 struct RasterGrid
@@ -126,6 +130,13 @@ void lower(Height& cell, Height value)
 
 float share(float value) { return std::clamp(value, 0.f, 1.f); }
 
+// The whole number at or under a value no greater than an int holds.
+int whole(float value)
+{
+    const int cut = int(value);
+    return cut - int(value < float(cut));
+}
+
 // The terrain's surface at a place; far below everything beside it.
 float terrain_height(const OpennessFrame& frame, float x, float z)
 {
@@ -166,10 +177,11 @@ void OpennessMap::Bake(const OpennessSource& source)
     const auto pack = [&](float y) { return Height(std::clamp(iFloor((y - base) / step + 0.5f), 0, 65533) + 1); };
 
     roof.assign(size_t(width) * size_t(depth), 0);
-    // What a block is made of: the highest underside, the foot and the top of the walls, the top of the leaves.
+    xr_vector<Height> ceiling(roof.size(), 0); // the highest underside
+    // What stands in a block: the foot and the top of its walls, the top of the leaves.
     struct Parts
     {
-        Height ceiling, foot, wall, crown;
+        Height foot, wall, crown;
     };
     xr_vector<Parts> parts(size_t(block_width) * size_t(block_depth), Parts{});
     xr_parallel_for(TaskRange<u32>(0, source.count), [&](const TaskRange<u32>& range) {
@@ -191,11 +203,14 @@ void OpennessMap::Bake(const OpennessSource& source)
             const float length = normal.magnitude();
             if (length < 1e-8f)
                 continue;
-            raster_inside(fine, {fine, a, b, c}, [&](size_t at, float y) { raise(roof[at], pack(y)); });
             const float up = normal.y / length;
-            if (up < -0.3f)
-                raster_inside(coarse, {coarse, a, b, c}, [&](size_t at, float y) { raise(parts[at].ceiling, pack(y)); });
-            else if (up < 0.3f)
+            const bool under = up < -0.3f;
+            raster_inside(fine, {fine, a, b, c}, [&](size_t at, float y) {
+                raise(roof[at], pack(y));
+                if (under)
+                    raise(ceiling[at], pack(y));
+            });
+            if (!under && up < 0.3f)
             {
                 const Height foot = pack(std::min({a.y, b.y, c.y})), top = pack(std::max({a.y, b.y, c.y}));
                 raster_touched(coarse, {coarse, a, b, c}, [&](size_t at) {
@@ -207,7 +222,13 @@ void OpennessMap::Bake(const OpennessSource& source)
     });
 
     // The wind is held by the walls and by all matter between the topmost surface and the highest hollow under it: the
-    // whole ground, or no more than the deck of a bridge. Two spans apart are the lower one, where people live.
+    // whole ground, or no more than the deck of a bridge. What touches is one span; of the spans apart the two lowest are
+    // kept, where people live.
+    struct Span
+    {
+        Height low, high;
+    };
+    const int clear = iCeil(slit / step);
     blocks.resize(parts.size());
     xr_parallel_for(TaskRange<int>(0, block_depth), [&](const TaskRange<int>& rows) {
         for (int z = rows.begin(); z != rows.end(); ++z)
@@ -215,87 +236,104 @@ void OpennessMap::Bake(const OpennessSource& source)
             {
                 const Parts& p = parts[coarse.At(x, z)];
                 const size_t at = fine.At(x * 2, z * 2);
-                Height low = p.ceiling;
-                Height high = std::max({roof[at], roof[at + 1], roof[at + width], roof[at + width + 1]});
+                Span spans[5];
+                int count = 0;
+                for (const size_t texel_at : {at, at + 1, at + width, at + width + 1})
+                    if (roof[texel_at])
+                        spans[count++] = {ceiling[texel_at], roof[texel_at]};
                 if (p.wall)
+                    spans[count++] = {p.foot, p.wall};
+                std::sort(spans, spans + count, [](const Span& a, const Span& b) { return a.low < b.low; });
+
+                Span first{}, second{};
+                for (const Span& span : std::span(spans, size_t(count)))
                 {
-                    const bool apart = !high || p.foot > high || low > p.wall;
-                    const bool wall_first = apart && (!high || p.foot <= low);
-                    if (wall_first)
-                    {
-                        low = p.foot;
-                        high = p.wall;
-                    }
-                    else if (!apart)
-                    {
-                        low = std::min(low, p.foot);
-                        high = std::max(high, p.wall);
-                    }
+                    Span& last = second.high ? second : first;
+                    if (!last.high)
+                        last = span;
+                    else if (int(span.low) <= int(last.high) + clear)
+                        last.high = std::max(last.high, span.high);
+                    else if (!second.high)
+                        second = span;
+                    else
+                        break;
                 }
-                blocks[coarse.At(x, z)] = {low, high, p.crown};
+                blocks[coarse.At(x, z)] = second.high ? Block{second.low, second.high, first.high, p.crown} :
+                                                        Block{first.low, first.high, 0, p.crown};
             }
     });
 }
 
-float OpennessMap::CoverAt(float x, float y, float z) const
+float OpennessMap::CoverAt(const Fvector& pos) const
 {
-    const float fx = (x - corner.x) / texel, fz = (z - corner.y) / texel;
-    const float ix = floorf(fx), iz = floorf(fz);
-    if (!(ix >= -1.f && iz >= -1.f && ix < float(width) && iz < float(depth)))
+    const float fx = (pos.x - corner.x) / texel, fz = (pos.z - corner.y) / texel;
+    if (!(fx >= -1.f && fz >= -1.f && fx < float(width) && fz < float(depth)))
         return 0.f;
-    const float tx = fx - ix, tz = fz - iz;
-    const auto covered = [&](int cx, int cz) {
-        if (cx < 0 || cz < 0 || cx >= width || cz >= depth)
+    const int cx = whole(fx), cz = whole(fz);
+    const float tx = fx - float(cx), tz = fz - float(cz);
+    const auto covered = [&](int x, int z) {
+        if (x < 0 || z < 0 || x >= width || z >= depth)
             return 0.f;
-        const Height value = roof[size_t(cz) * size_t(width) + size_t(cx)];
-        return value ? share((Unpack(value) - y) / cover_softness) : 0.f;
+        const Height value = roof[size_t(z) * size_t(width) + size_t(x)];
+        return value ? share((Unpack(value) - pos.y) / cover_softness) : 0.f;
     };
-    const int cx = int(ix), cz = int(iz);
     return (covered(cx, cz) * (1.f - tx) + covered(cx + 1, cz) * tx) * (1.f - tz) +
         (covered(cx, cz + 1) * (1.f - tx) + covered(cx + 1, cz + 1) * tx) * tz;
 }
 
-const OpennessMap::Block* OpennessMap::BlockAt(float x, float z) const
+Fvector2 OpennessMap::BlockPlace(float x, float z) const
 {
-    const float fx = floorf((x - corner.x) / (2.f * texel) + 0.25f), fz = floorf((z - corner.y) / (2.f * texel) + 0.25f);
-    if (!(fx >= 0.f && fz >= 0.f && fx < float(block_width) && fz < float(block_depth)))
+    return {(x - corner.x) / (2.f * texel) + 0.25f, (z - corner.y) / (2.f * texel) + 0.25f};
+}
+
+const OpennessMap::Block* OpennessMap::BlockAt(const Fvector2& place) const
+{
+    if (!(place.x >= 0.f && place.y >= 0.f && place.x < float(block_width) && place.y < float(block_depth)))
         return nullptr;
-    return &blocks[size_t(fz) * size_t(block_width) + size_t(fx)];
+    return &blocks[size_t(place.y) * size_t(block_width) + size_t(place.x)];
 }
 
 float OpennessFrame::Sky(const Fvector& pos) const
 {
     if (!map)
         return 0.f;
-    const float y = pos.y + sky_above;
-    return 1.f - std::max(map->CoverAt(pos.x, y, pos.z), share((terrain_height(*this, pos.x, pos.z) - y) / cover_softness));
+    const Fvector at{pos.x, pos.y + sky_above, pos.z};
+    const float cover = map->CoverAt(at);
+    return 1.f - (terrain ? std::max(cover, share((terrain_height(*this, at.x, at.z) - at.y) / cover_softness)) : cover);
 }
 
-float OpennessFrame::Wind(const Fvector& pos, float heading) const
+float OpennessFrame::Wind(const Fvector& pos, float heading, float sky) const
 {
-    const float sky = Sky(pos);
     if (sky <= 0.f)
         return 0.f;
 
-    // Upwind from the point: whatever holds the wind at its height.
+    // Upwind from the point, a block at a time: whatever holds the wind at its height.
     const float y = pos.y + wind_above;
     const float dx = -_sin(heading), dz = -_cos(heading);
     const float stride = 2.f * map->texel;
+    const Fvector2 here = map->BlockPlace(pos.x, pos.z);
+    const float level = map->Pack(y);
     float shelter = 0.f;
     const auto stand = [&](float top, float distance) {
         shelter = std::max(shelter, share((lee_gone - distance / std::max(top - y, 1e-3f)) / (lee_gone - lee_whole)));
     };
-    for (float distance = 0.5f * stride; distance < lee_range && shelter < 1.f; distance += stride)
+    for (float step = 0.5f; step * stride < lee_range && shelter < 1.f; step += 1.f)
     {
-        const float x = pos.x + dx * distance, z = pos.z + dz * distance;
-        if (const OpennessMap::Block* block = map->BlockAt(x, z); block && block->high)
-            if (const float top = map->Unpack(block->high); top > y && map->Unpack(block->low) < y)
-                stand(top, distance);
-        if (const float top = terrain_height(*this, x, z); top > y)
+        const float distance = step * stride;
+        if (const OpennessMap::Block* block = map->BlockAt({here.x + dx * step, here.y + dz * step}))
+        {
+            if (block->ground && float(block->ground) > level)
+                stand(map->Unpack(block->ground), distance);
+            else if (block->high && float(block->high) > level && (!block->low || float(block->low) < level))
+                stand(map->Unpack(block->high), distance);
+        }
+        if (!terrain)
+            continue;
+        if (const float top = terrain_height(*this, pos.x + dx * distance, pos.z + dz * distance); top > y)
             stand(top, distance);
     }
 
-    const OpennessMap::Block* over = map->BlockAt(pos.x, pos.z);
+    const OpennessMap::Block* over = map->BlockAt(here);
     const bool leaves = over && over->crown && map->Unpack(over->crown) > y + 1.f;
     return sky * (1.f + (lee_wind - 1.f) * shelter) * (leaves ? leaves_wind : 1.f);
 }

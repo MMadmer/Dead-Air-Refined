@@ -9,9 +9,9 @@
 #include "GameObject.h"
 #include "PhysicsShellHolder.h"
 #include "PHSkeleton.h"
+#include "light_fixture.h"
 
 // refs
-class CLAItem;
 class CPhysicsElement;
 class CSE_ALifeObjectHangingLamp;
 class CPHElement;
@@ -20,31 +20,20 @@ class CHangingLamp : public CPhysicsShellHolder, public CPHSkeleton
     using inherited = CPhysicsShellHolder;
 
 private:
-    u16 light_bone;
-    u16 ambient_bone;
-
-    ref_light light_render;
-    ref_light light_ambient;
-    CLAItem* lanim;
-    float ambient_power;
-    BOOL m_bState;
+    LightFixture m_light;
+    bool m_bState; // switched on; saved
     bool m_useExtraLight{};
     bool m_extraLightShadow{};
     bool m_configVolumetricEnabled{};
-    bool m_volumetricRequested{};
-    bool m_qualityGatedAmbient{};
-    u32 m_appliedLightingQuality{u32(-1)};
     float m_configVolumetricQuality{.5f};
     float m_configVolumetricIntensity{.5f};
 
-    ref_glow glow_render;
     ref_sound m_idle_sound;
     ref_sound m_break_sound;
 
     float fHealth;
-    float fBrightness;
+    void Switch(bool on);
     void CreateBody(CSE_ALifeObjectHangingLamp* lamp);
-    void Init();
     void RespawnInit();
     bool Alive() { return fHealth > 0.f; }
 public:
@@ -52,7 +41,7 @@ public:
     ~CHangingLamp() override;
     void TurnOn();
     void TurnOff();
-    bool IsOn() const { return light_render && light_render->get_active(); }
+    bool IsOn() const { return m_light.burns(); }
     void Load(LPCSTR section) override;
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;

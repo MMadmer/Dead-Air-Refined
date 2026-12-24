@@ -672,7 +672,7 @@ void CDemoRecord::OnAxisMove(float x, float y, float scaleX, float scaleY, bool 
     update_whith_timescale(m_vR, vR_delta);
 }
 
-void CDemoRecord::IR_OnMouseMove(int dx, int dy)
+void CDemoRecord::IR_OnMouseMove(float dx, float dy)
 {
     if (m_b_redirect_input_to_level)
     {
@@ -681,7 +681,7 @@ void CDemoRecord::IR_OnMouseMove(int dx, int dy)
     }
 
     const float scale = .5f; // psMouseSens;
-    OnAxisMove(float(dx), float(dy), scale, scale, false, psMouseInvert.test(1));
+    OnAxisMove(dx, dy, scale, scale, false, psMouseInvert.test(1));
 }
 
 void CDemoRecord::IR_OnMouseHold(int btn)

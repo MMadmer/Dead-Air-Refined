@@ -14,8 +14,12 @@ target_sources_grouped(
     Animation/Motion.hpp
     Animation/AnimationBlendSettings.hpp
     Animation/SkeletonMotionDefs.hpp
+    Animation/Limbs.cpp
+    Animation/Limbs.h
     Animation/LoopSeam.cpp
     Animation/LoopSeam.h
+    Animation/PoseLayers.cpp
+    Animation/PoseLayers.h
     Animation/PosePhase.cpp
     Animation/PosePhase.h
     Animation/SkeletonMotions.cpp
@@ -136,6 +140,8 @@ target_sources_grouped(
     Debug/CrashReport.h
     Hitches.cpp
     Hitches.h
+    Prof.cpp
+    Prof.h
     xrDebug.cpp
     xrDebug.h
     xrDebug_macros.h
@@ -475,11 +481,11 @@ target_link_libraries(xrCore
 
     PRIVATE
     xrContentSync
+    xrNet
     ZLIB::ZLIBSTATIC
     MINIZIP::minizipstatic
     $<$<STREQUAL:${MEMORY_ALLOCATOR},mimalloc>:mimalloc>
     LZO::LZO
-    bcrypt
 )
 
 # On the one file that says them: a commit compiles nothing else again.

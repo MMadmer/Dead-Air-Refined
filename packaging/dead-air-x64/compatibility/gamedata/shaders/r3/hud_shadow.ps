@@ -6,7 +6,9 @@
 // modulated in (ZERO / SRCCOLOR) and darkens sunlight only.
 //
 // Deliberately standalone: including common.h would drag in the deferred sampler set, whose
-// position target changes type under MSAA. Everything this pass needs is declared here.
+// position target changes type under MSAA. The rest of what this pass needs is declared here.
+
+#include "gbuffer_pack.h"
 
 Texture2D               s_position;     // deferred position: .z is eye-space depth
 Texture2D               s_normal;       // only bound apart when the g-buffer is not packed
@@ -16,17 +18,6 @@ SamplerComparisonState  smp_smap;
 uniform float4x4        m_hud_shadow;       // eye space -> self-shadow texel space
 uniform float4          hud_pos_decompress; // HorzTan, VertTan, 2*HorzTan/w, 2*VertTan/h
 uniform float4          hud_smap_size;      // size, 1/size, normal offset (m), slope allowance
-
-// Mirrors gbuf_pack_normal in the deferred pack: z verbatim, x folded into the sign of y.
-// Inlined rather than included for the reason in the header comment above.
-float3 hud_unpack_normal(float2 n)
-{
-    float3 res;
-    res.z = n.x;
-    res.x = (2.0f * abs(n.y)) - 1.0f;
-    res.y = (n.y < 0.0f ? -1.0f : 1.0f) * sqrt(abs(1.0f - res.x * res.x - res.z * res.z));
-    return res;
-}
 
 float4 main(float2 tc0 : TEXCOORD0, float4 col : COLOR, float4 pos2d : SV_POSITION) : SV_Target
 {
@@ -40,7 +31,7 @@ float4 main(float2 tc0 : TEXCOORD0, float4 col : COLOR, float4 pos2d : SV_POSITI
     float3 Pe = float3(Pz * (pos2d.xy * hud_pos_decompress.zw - hud_pos_decompress.xy), Pz);
 
 #ifdef GBUFFER_OPTIMIZATION
-    float3 N = hud_unpack_normal(P.xy);
+    float3 N = gbuf_unpack_normal(P.xy);
 #else
     float3 N = s_normal.Load(int3(pos2d.xy, 0)).xyz;
 #endif

@@ -1,83 +1,65 @@
 #include "StdAfx.h"
 #include "xrServer.h"
-#include "xrMessages.h"
+#include "game_event.h"
 #include "xrServer_Objects.h"
 #include "game_sv_base.h"
 
-CSE_Abstract* xrServer::Process_spawn(NET_Packet& P, CSE_Abstract* existing)
+CSE_Abstract* xrServer::Process_spawn(NET_Packet& P)
 {
-    CSE_Abstract* E = existing;
-    if (!E)
+    string64 s_name;
+    P.r_stringZ(s_name);
+    CSE_Abstract* E = entity_Create(s_name);
+    R_ASSERT3(E, "Can't create entity.", s_name);
+    E->Spawn_Read(P);
+    if (!E->m_gameType.MatchType(eGameIDSingle) || !E->match_configuration())
     {
-        string64 s_name;
-        P.r_stringZ_s(s_name);
-        E = entity_Create(s_name);
-        R_ASSERT3(E, "Can't create entity.", s_name);
-        E->Spawn_Read(P);
-        if (!E->m_gameType.MatchType(eGameIDSingle) || !E->match_configuration())
-        {
-            Msg("- SERVER: Entity [%s] incompatible with current game type.", E->s_name.c_str());
-            F_entity_Destroy(E);
-            return nullptr;
-        }
+        Msg("- SERVER: Entity [%s] incompatible with current game type.", E->s_name.c_str());
+        F_entity_Destroy(E);
+        return nullptr;
     }
-    else
-        VERIFY(E->m_bALifeControl);
 
-    CSE_Abstract* parent{};
-    if (E->ID_Parent != 0xffff)
+    CSE_Abstract* const parent = ID_to_entity(E->ID_Parent);
+    if (!parent && E->ID_Parent != 0xffff)
     {
-        parent = ID_to_entity(E->ID_Parent);
-        if (!parent)
-        {
-            R_ASSERT(!existing);
-            F_entity_Destroy(E);
-            return nullptr;
-        }
+        F_entity_Destroy(E);
+        return nullptr;
     }
 
     E->ID = PerformIDgen(E->ID);
-    E->owner = m_client.get();
-    entities.emplace(E->ID, E);
-    if (m_client && E->s_flags.is(M_SPAWN_OBJECT_ASPLAYER))
-        m_client->owner = E;
     E->s_RP = 0xFE; // the position is the packet's own
-
-    if (!existing)
+    Enter(*E);
+    game->OnCreate(E->ID);
+    if (parent)
     {
-        game->OnCreate(E->ID);
-        if (parent)
-        {
-            game->OnTouch(E->ID_Parent, E->ID);
-            parent->children.push_back(E->ID);
-        }
+        game->OnTouch(E->ID_Parent, E->ID);
+        parent->children.push_back(E->ID);
     }
-
-    if (m_client)
-    {
-        NET_Packet packet;
-        E->Spawn_Write(packet, TRUE);
-        if (E->s_flags.is(M_SPAWN_UPDATE))
-            E->UPDATE_Write(packet);
-        Send(packet);
-    }
+    Announce(*E, true);
     return E;
 }
 
-void xrServer::Perform_reject(CSE_Abstract* what, CSE_Abstract* from, int delta)
+void xrServer::BringOnline(CSE_Abstract& entity)
+{
+    VERIFY(entity.m_bALifeControl);
+    R_ASSERT(entity.ID_Parent == 0xffff || ID_to_entity(entity.ID_Parent));
+    if (ID_to_entity(entity.ID))
+    {
+        Msg("! [%s][%u] comes to the level and is there already", entity.name_replace(), entity.ID);
+        return;
+    }
+
+    entity.s_RP = 0xFE;
+    Enter(entity);
+    Announce(entity, false);
+}
+
+void xrServer::Perform_reject(CSE_Abstract* what, CSE_Abstract* from)
 {
     R_ASSERT(what && from);
     R_ASSERT(what->ID_Parent == from->ID);
 
-    NET_Packet P;
-    P.w_begin(M_EVENT);
-    P.w_u32(Device.dwTimeGlobal - delta);
-    P.w_u16(GE_OWNERSHIP_REJECT);
-    P.w_u16(from->ID);
-    P.w_u16(what->ID);
-    P.w_u8(1);
-
-    Process_event_reject(P, from->ID, what->ID);
+    if (Reject(from->ID, what->ID))
+        Tell(GameEvent{ GE_OWNERSHIP_REJECT, from->ID, GameEvent::Release{ what->ID, true } });
 }
 
 void xrServer::Perform_destroy(CSE_Abstract* object)
@@ -94,19 +76,15 @@ void xrServer::Perform_destroy(CSE_Abstract* object)
             object->children.pop_back();
             continue;
         }
-        Perform_reject(child, object, 2 * NET_Latency);
+        Perform_reject(child, object);
         Perform_destroy(child);
     }
 
     const u16 object_id = object->ID;
+    const bool has_object = !object->spawn_ticket;
     entity_Destroy(object);
-
-    NET_Packet P;
-    P.w_begin(M_EVENT);
-    P.w_u32(Device.dwTimeGlobal - 2 * NET_Latency);
-    P.w_u16(GE_DESTROY);
-    P.w_u16(object_id);
-    Send(P);
+    if (has_object)
+        Tell(GameEvent{ GE_DESTROY, object_id });
 }
 
 void xrServer::SLS_Default()

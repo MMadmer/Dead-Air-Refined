@@ -1,5 +1,6 @@
 #pragma once
 #include "xrUICore/Windows/UIFrameLineWnd.h"
+#include "light_fixture.h"
 
 class CUIStatic;
 class CUIFrameLineWnd;
@@ -8,8 +9,6 @@ class CSimpleDetector;
 class CAdvancedDetector;
 class CEliteDetector;
 class CUIXml;
-class CLAItem;
-class CBoneInstance;
 
 class XR_NOVTABLE CUIArtefactDetectorBase
 {
@@ -48,10 +47,8 @@ class CUIArtefactDetectorSimple final : public CUIArtefactDetectorBase
     u32 m_turn_off_flash_time;
     bool m_lights_initialized{};
 
-    ref_light m_flash_light;
-    ref_light m_on_off_light;
-    CLAItem* m_pOnOfLAnim{};
-    CLAItem* m_pFlashLAnim{};
+    LightFixture m_flash_light;
+    LightFixture m_on_off_light;
     void setup_internals();
 
 public:
@@ -104,13 +101,14 @@ class CUIArtefactDetectorAdv final : public CUIArtefactDetectorBase
     float m_cur_y_rot;
     float m_curr_ang_speed;
     u16 m_bid;
+    poses::LayerId m_needle{};
 
 public:
     void update() override;
     void construct(CAdvancedDetector* p);
     void SetValue(const float v1, const Fvector& v2);
     float CurrentYRotation() const;
-    static void BoneCallback(CBoneInstance* B);
-    void ResetBoneCallbacks();
-    void SetBoneCallbacks();
+    void DeclareNeedle();
+    void TurnNeedle();
+    void ReleaseNeedle();
 };

@@ -38,49 +38,89 @@ in milliseconds of the processor for a second of sound:
 | 5.1 | 12 | 40 | 110 | 53 |
 | 7.1 | 12 | 41 | 113 | 51 |
 
-The mixer works on the thread of the device, never on the game's. The engine's own share - 256 sounds that play,
-followed 60 times a second - is 5 ms of that second, less than a tenth of a millisecond a frame. What is bounded is the
-number of voices that sound, not of sounds that play.
+The library mixes on the thread of the device, never on the game's. What is bounded is the number of voices that sound,
+not of sounds that play.
 
 ## The parts
 
-| Part | Files | What it does |
+The game's side knows sounds; the mixer's side knows voices. The parts of the first table run on the game's threads, those
+of the second on the mixer's, and the second alone speaks to OpenAL.
+
+| The game's side | Files | What it does |
 |---|---|---|
-| `SoundDevice` | `SoundDevice.{h,cpp}` | the output: opened with explicit settings, follows the system's device, comes back to the chosen one, offline a mixer that is asked for its samples |
-| `CSoundRender_Core` | `SoundRender_Core.{h,cpp}` | one update and one render a frame, the sounds by name, who gets a voice, the listener's room |
+| `CSoundRender_Core` | `SoundRender_Core.{h,cpp}` | the sounds by name, one update a frame, who gets a voice, the listener's room, the choice of the device, whose music plays |
 | `CSoundRender_Emitter` | `SoundRender_Emitter.{h,cpp}` | one playing of a sound: where in the sound it is, how loud it reaches the listener, when the NPCs hear it - with a voice or without |
-| `CSoundRender_Target` | `SoundRender_Target.{h,cpp}` | a voice: one source of OpenAL |
-| `SoundCache`, `SoundStream` | | the samples of a voice: a short sound decoded whole and shared, a long one in blocks |
-| `SoundCatalog`, `SoundFile` | | what a file says of itself, kept between runs; the Vorbis reader |
-| `SoundEffects` | `SoundRender_Effects.{h,cpp}` | the reverb of the room and the filter of the walls (EFX) |
 | `CSoundRender_Scene` | `SoundRender_Scene.{h,cpp}` | the emitters of a level or of the menu, occlusion and the room by the level's collision |
+| `SoundSelection` | `SoundSelection.{h,cpp}` | which of the sounds that ask for a voice get one |
 | The streamer mode | `SoundRender_Rights.cpp` | which sounds may play in a broadcast |
-| The loading screen's music | `da_thread_music.cpp` | a thread and a context of its own on the same device |
 
-**One frame.** `update` (main thread): the device and the player's choice of it, every emitter moves on, the most
-important sounds without a voice take one, the room glides, the sounds the NPCs hear are told. `render` (a task beside
-the renderer's): all of it goes to the mixer between two calls that make it be heard together. Nothing in either waits
-for a disk, a decoder or the device; the NPCs' sound players start and stop sounds from tasks of their own at the same
-time, so voices are changed under `voices_lock`.
+| The mixer's side | Files | What it does |
+|---|---|---|
+| `SoundMixer` | `SoundMixer.{h,cpp}` | the thread `Sound`: takes the game's frames, gives sounds their voices, keeps the streams full |
+| `SoundVoice` | `SoundVoice.{h,cpp}` | one source of OpenAL: starts, fades, pauses, what the source is told |
+| `SoundMusic` | `SoundMusic.{h,cpp}` | the music of the menu and of the loading screens |
+| `SoundCache`, `SoundStream` | | the samples of a voice: a short sound decoded whole and shared, a long one in blocks |
+| `SoundEffects` | `SoundRender_Effects.{h,cpp}` | the reverb of the room and the filter of the walls (EFX) |
+| `SoundDevice` | `SoundDevice.{h,cpp}` | the output: opened with explicit settings, follows the system's device, comes back to the chosen one, offline a mixer that is asked for its samples |
 
-**Time.** The place of an emitter is kept in seconds of the sound itself and moves by the clock of the game times its
-speed, also without a voice: a sound that comes back into earshot goes on where it would be. A voice that waits for its
-first samples holds the emitter still, and a stream that ran dry in a long stall tells it where it goes on, so what is
-heard and what the emitter believes never drift apart.
+`SoundCatalog` and `SoundFile` serve both: what a file says of itself, kept between runs; the Vorbis reader.
 
-**Voices.** `snd_targets` (256) of them. An emitter asks for one while it is audible: louder than a hundredth of the full
-scale by its own numbers - the player's volume makes everything quieter alike and hides nothing -, and within its
-greatest distance. When all are taken, the least important of the sounding ones gives its voice to a more important one:
-importance is the volume at the listener times the priority the game gives.
+**Between the two** goes one thing, `SoundFrame`: where the listener is, the room, the volumes, and for every voice what it
+plays and how it is to be heard. It is a whole picture, not a list of changes: the latest one counts, a missed one is
+missed by nobody, and until there is another everything sounds on as it says. Three of them go round under a lock that
+is held for a swap of pointers, so neither side waits for the other. Back comes `SoundMixer::Report`: for how long a
+voice has stood still, and the counters. Pausing, stopping and the end of a level's scene are told at once, without a
+frame.
+
+**One frame.** `listen` (the camera's phase): where the player listens from. `update` (beside the renderer): every
+emitter moves on, the voices are given out, the room glides, the mixer gets its frame, the sounds the NPCs hear are told.
+What plays is under one lock, `update_lock`: the NPCs' sound players start sounds from tasks that run side by side, and
+the main thread may pause them while the update runs.
+
+**The mixer's thread** looks every ten milliseconds, every four while something fades, and at once when a frame comes or
+a sound is decoded. It is why a sound goes on through whatever the game does: a level loads for twenty seconds without a
+frame, and what plays plays on.
+
+**Time.** The place of an emitter is kept in seconds of the sound itself and moves by the mixer's clock times its speed
+and the game's time factor, also without a voice: a sound that comes back into earshot goes on where it would be. What a
+voice stood still for - its first samples, a stream that ran dry - it reports, and the emitter takes it off, so what is
+heard and what the emitter believes never drift apart. A sound that is to begin later is handed over a tenth of a second
+before its time and begins by the clock of the device, to the sample, whatever the frames are; two sounds told to begin
+together do. A paused sound, or one whose speed is below a hundredth, stands still in silence.
+
+**Voices.** `snd_targets` (4 to 256) of them, and sixteen more for what fades out while others are in its place.
+
+- A sound asks for a voice while it is audible: louder than a hundredth of the full scale by its own numbers - the
+  player's volume makes everything quieter alike and hides nothing -, and within its greatest distance. One that went
+  out of hearing asks again 3 dB above the limit, or at 97 % of the distance.
+- When more ask than there are, the most important get them. Importance is the volume at the listener times the priority
+  the game gives; a short sound loses half of it towards its end, a paused one has none. Who has a voice counts 3 dB
+  more and keeps a new one for 150 ms at least, and of two alike the older goes first: voices do not go to and fro.
+- Of what falls and rolls no more than 12 sound at once, of the steps of others no more than 16 (`SoundSelection::MOST`),
+  whatever room there is: more of them are a noise, not more sounds.
+- A short sound (below) that got none when it mattered stays out; a long or looped one comes in when there is room.
+- Nothing begins or ends with a step in the wave. A voice that is taken, stopped, paused or moved within its sound fades
+  for 30 ms, one that begins halfway fades in. Only a sound that ends by itself is heard to its last sample.
+- What the NPCs hear does not depend on voices.
+
+**The walls** are asked for every sound that is audible twenty times a second: one ray against the level's collision, the
+triangle that muffled it last first.
+
+**The music** of the menu and of the loading screens (`ISoundManager::play_music`) belongs to no scene and to no frame: a
+list plays for whoever asked last. The list that plays already goes on where it is when it is asked for again, another
+one takes over by a crossfade of 0.8 s, and `keep_music` hands what plays on to the next owner: the menu's music plays
+through the load of a level unless a module's loading screen has its own. The next track of a list begins at the very
+sample the last one ends at. A pause of the game that is older than the music does not hold it. Its volume is
+`snd_volume_music` alone.
 
 ## The samples
 
 - **A sound of 3 seconds or less is decoded whole, once**, by a task, into 16 bits with a dither, and every voice that
   plays it uses that one buffer; the mixer loops it by itself, to the sample. `snd_cache_size` (96 MB, 64 to 512) bounds
   them: over it, those not played for longest go until a tenth of it is free. A sound that plays is never one of them.
-- **A longer one, or a chain of a sound and its tails, is streamed**: ten blocks of a tenth of a second in floats, kept
-  full by a task. The first is heard as soon as it is decoded; the second of sound behind it is longer than any stall of
-  a frame.
+- **A longer one, or a chain of a sound and its tails, is streamed**: fifteen blocks of a tenth of a second in floats,
+  decoded by the mixer's thread, the stream that has the least left first. The first is heard as soon as it is decoded;
+  the second and a half behind it covers a disk that is busy with something else.
 - **Nothing is decoded ahead of the first play.** A short sound takes a worker a few milliseconds, less than a frame,
   and a level names several thousand sounds of which an hour of play uses some hundreds: decoding at the name would cost
   more memory than the budget holds and evict what is played.
@@ -96,6 +136,9 @@ being opened, and a start of the game opens only what is new. The file is derive
 made again; another version of the format or a wrong checksum is no file. It is written by a task when nothing new has
 come for ten seconds, and at the end. There is no search of all sounds in the background: each is read when the game
 first names it, and most never are.
+
+`ISoundManager::prepare` names a sound ahead from any thread, so that its first `create` opens nothing. The level does it
+for every sound the section of an object to come names (`Spawner`), the numbered ones and the owner's voice included.
 
 A module's description of a sound (`.sndasset`) is laid over what the catalog answers, so it is never kept in it.
 
@@ -121,30 +164,35 @@ the world from there. Rooms
 are heard on what sounds in the world, the player's own weapon included; music and the interface are in none. A user's
 `alsoft.ini` still overrides the library's own settings.
 
-A change of the output, the player's or the system's, is made by a task while the sounds go on; the frame does not wait
-for it. A game that starts on a computer with no output at all stays silent until its next start.
+A change of the output, the player's or the system's, is made by the mixer's thread; the frame does not wait for it. A
+game that starts on a computer with no output at all stays silent until its next start.
 
 ## The check without a device
 
-The engine's own emitters, voices and mixer play a scene written as text into a recording, and the recording is measured:
-no device, no window, no game, the same samples at every run. It is how a change of the sound engine is proved.
+The engine's own emitters, voices and mixer, without its thread, play a scene written as text into a recording, and the
+recording is measured: no device, no window, no game, the same samples at every run. It is how a change of the sound
+engine is proved.
 
     GrizzlySound check src\tests\data\sound
     GrizzlySound play  src\tests\data\sound\wall.ltx --output 7.1 --wave <folder>
+    GrizzlySound listen src\tests\data\sound\hitch_long.ltx
     GrizzlySound list  weapons\ --game "<game>\fsgame.ltx"
 
 `GrizzlySound` (`src/utils/GrizzlySound`, `cmake --build ... --target GrizzlySound`) is a program of a few modules, a
 matter of seconds to build. `check` plays every scene twice, wants the same samples both times and what the scene expects;
-the suite `sound` of `GrizzlyTests` does the same (`src/tests/sound_tests.cpp`). `list` prints a row for every sound of a
-game with its length, parameters, loudness and peak; it writes nothing into the game.
+the suite `sound` of `GrizzlyTests` does the same (`src/tests/sound_tests.cpp`). `listen` plays scenes aloud: on the
+system's device, in their own time and with the mixer's thread, as the game does; with `ALSOFT_DRIVERS=null` in the
+environment nobody hears it and the thread is exercised all the same. `list` prints a row for every sound of a game with
+its length, parameters, loudness and peak; it writes nothing into the game.
 
 **A scene** (`src/tests/data/sound/*.ltx`; the test sounds are made by `tools/qa/sound/make_test_sounds.py`):
 
 | Section | Keys |
 |---|---|
-| `[scene]` | `seconds`; `output` headphones, stereo, quad, 5.1, 7.1; `rate` (48000); `step` seconds of a frame; `hitch` = when, how long a frame takes that long; `room` on for the reverb and the muffling |
+| `[scene]` | `seconds`; `output` headphones, stereo, quad, 5.1, 7.1; `rate` (48000); `step` seconds of a frame; `hitch` = when, how long a frame takes that long; `pause` = from, to; `voices` how many there are; `room` on for the reverb and the muffling |
 | `[listener]` | `position`, `velocity`, `direction`, `turn` in degrees a second to the right |
-| `[sound]`, `[sound.<name>]` | `file`, `tail`; `start`, `stop`, `fades`; `position` (without one the sound is flat), `velocity`; `flat`, `looped`, `music`; `volume`, `speed`, `from` seconds into the sound; `count` and `radius` of a circle of them |
+| `[sound]`, `[sound.<name>]` | `file`, `tail`; `start`, `stop`, `fades`; `delay` the engine is to begin it after; `position` (without one the sound is flat), `velocity`; `flat`, `looped`, `music`; `volume`, `speed`, `from` seconds into the sound; `count` and `radius` of a circle of them |
+| `[music]` | `tracks`, `next_track`, `start`, `stop` |
 | `[wall]`, `[wall.<name>]` | `from`, `to`: two corners of a solid box |
 | `[expect]` | below; every key may be followed by a point and a name |
 

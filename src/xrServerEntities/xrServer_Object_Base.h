@@ -83,7 +83,7 @@ private:
 
 public:
     BOOL net_Ready;
-    BOOL net_Processed; // Internal flag for connectivity-graph
+    u32 spawn_ticket{}; // which announcement the level is still to make its object by, 0 for none
 
     u16 m_wVersion;
     u16 m_script_version;
@@ -126,7 +126,6 @@ public:
 
     CSE_Abstract(LPCSTR caSection);
     virtual ~CSE_Abstract();
-    virtual void OnEvent(NET_Packet& /*tNetPacket*/, u16 /*type*/) {}
 
     virtual BOOL Net_Relevant() { return FALSE; } // !!!! WARNING!!!
     //

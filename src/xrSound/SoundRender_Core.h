@@ -1,28 +1,18 @@
 #pragma once
 
 #include "SoundRender.h"
-#include "SoundCache.h"
 #include "SoundCatalog.h"
-#include "SoundDevice.h"
-#include "SoundRender_Effects.h"
-#include "SoundRender_Environment.h"
+#include "SoundMixer.h"
+#include "SoundSelection.h"
 
 #include "xrCommon/xr_hash_map.h"
 #include "xrCommon/xr_smart_pointers.h"
 #include "xrCore/FTimer.h"
 
+// The game's side of the sound engine: the sounds by name, everything that plays, what of it the listener hears and in
+// which room. Once a frame it leaves the mixer (SoundMixer.h) what is to sound and never waits for it.
 class CSoundRender_Core final : public ISoundManager
 {
-    struct SoundStatistics
-    {
-        CStatTimer Update;
-        CStatTimer Render;
-
-        SoundStatistics() { FrameStart(); }
-        void FrameStart() { Update.FrameStart(); Render.FrameStart(); }
-        void FrameEnd() { Update.FrameEnd(); Render.FrameEnd(); }
-    };
-
     struct Listener
     {
         Fvector position{};
@@ -33,76 +23,101 @@ class CSoundRender_Core final : public ISoundManager
 public:
     CSoundManager& Parent;
     bool bPresent{};
-    // Of the voices and the decoded sounds they play: the sound players of the NPCs start and stop sounds from tasks of
-    // their own.
-    Lock voices_lock;
 
 private:
-    SoundDevice m_device;
-    SoundEffects m_effects;
+    SoundMixer m_mixer;
     SoundCatalog m_catalog;
-    SoundCache m_cache;
     u32 m_device_choice{};
     u32 m_headphones{};
 
+    // Of everything that plays: sounds start from tasks that run side by side, and the main thread may pause them while
+    // the update runs beside it.
+    Lock m_update_lock;
     xr_vector<CSoundRender_Scene*> m_scenes;
     Lock m_sources_lock;
     xr_flat_hash_map<xr_string, xr_unique_ptr<CSoundRender_Source>, xr_string_hash, std::equal_to<>> m_sources;
-    xr_vector<xr_unique_ptr<CSoundRender_Target>> m_targets;
-    xr_vector<CSoundRender_Emitter*> m_waiting; // for a voice, in one update
+    std::atomic<u32> m_starts{};
 
-    // In seconds of the player's time.
-    CTimer m_timer;
-    double m_now{};
+    // The voices by their places: whose each is.
+    std::array<CSoundRender_Emitter*, SoundMixer::VOICES> m_voices{};
+    xr_vector<u32> m_free_places;
+    xr_vector<u32> m_ended; // the voices of the sounds that came to their end since the last frame was given out
+    xr_vector<SoundSelection::Claim> m_claims;
+    u32 m_last_voice{};
+
+    double m_now{}; // by the mixer's clock, or the time the offline steps have made
 
     Listener m_listener;
+    std::atomic<float> m_world_volume{ 1.f };
     CSoundRender_Environment m_room, m_room_aim;
     bool m_room_stale{ true };
     double m_next_room{};
 
-    SoundStatistics m_statistics;
-    bool m_locked{};
+    int m_pauses{};
+    // Who the music plays for and what, and how many pauses there were when it began: one that is older is not its.
+    const void* m_music_owner{};
+    SoundMusicList m_music;
+    int m_music_pauses{};
+
+    CStatTimer m_update_timer;
+    CSound_stats m_counts{};
     int m_streamer_mode{}; // the last update saw
 
-    void create_voices(u32 count);
-    void give_voices();
+    [[nodiscard]] bool opened(bool device);
+    void update(double real_dt);
     void follow_choice();
     void update_room(float dt);
+    void select_voices();
+    void publish();
+    void give_music();
 
 public:
     explicit CSoundRender_Core(CSoundManager& parent);
     ~CSoundRender_Core() override;
 
     void open(pcstr device, pcstr catalog);
-    void open_offline(u32 rate, ALCenum channels, SoundDevice::Headphones headphones);
+    void open_offline(u32 rate, u32 speakers);
+    // Offline: the next frame of the game, `seconds` after the last, and the next of the mix.
+    void step(const Fvector& P, const Fvector& D, const Fvector& N, double seconds);
+    void mix(float* samples, u32 frames) { m_mixer.render(samples, frames); }
 
-    [[nodiscard]] SoundDevice& device() { return m_device; }
-    [[nodiscard]] SoundCache::Counters samples() const { return m_cache.counters(); }
+    [[nodiscard]] SoundMixer::Counters counters() const { return m_mixer.report().counters; }
 
     ISoundScene* create_scene() override;
     void destroy_scene(ISoundScene*&) override;
 
     void _restart() override;
-    bool i_locked() override { return m_locked; }
 
+    void prepare(pcstr name) override
+    {
+        if (bPresent)
+            i_create_source(name);
+    }
     CSound* create(pcstr fName, esound_type sound_type, u32 game_type) override;
     void attach_tail(CSound& S, pcstr fName) override;
     void destroy(CSound& S) override;
 
     void stop_emitters() override;
     int pause_emitters(bool pauseState) override;
-    void set_master_volume(float f) override;
+    void set_master_volume(float f) override { m_world_volume = f; }
 
-    void update(const Fvector& P, const Fvector& D, const Fvector& N, const Fvector& R) override;
-    // The same, `real_dt` seconds of the player's time after the last.
-    void update(const Fvector& P, const Fvector& D, const Fvector& N, double real_dt);
-    void render() override;
+    void play_music(const void* owner, const SoundMusicList& list) override;
+    void stop_music(const void* owner) override;
+    void keep_music(const void* owner) override;
+
+    void listen(const Fvector& P, const Fvector& D, const Fvector& N) override;
+    void update() override;
     void statistic(CSound_stats* dest, CSound_stats_ext* ext) override;
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
 
+    [[nodiscard]] Lock& update_lock() { return m_update_lock; }
     const Fvector& listener_position() override { return m_listener.position; }
-    void refresh_sources() override;
     void env_apply() { m_room_stale = true; }
+
+    // Of a sound that starts: the older ones have the lower numbers.
+    [[nodiscard]] u32 number_start() { return m_starts.fetch_add(1, std::memory_order_relaxed); }
+    // The voice is free for another sound; what it plays fades out, or is still heard to its end.
+    void take_voice(CSoundRender_Emitter& emitter);
 
     CSoundRender_Source* i_create_source(pcstr name);
 

@@ -22,89 +22,85 @@
 #include "IKLimbsController.h"
 #include "player_hud.h"
 
-static const float y_spin0_factor = 0.0f;
-static const float y_spin1_factor = 0.4f;
-static const float y_shoulder_factor = 0.4f;
-static const float y_head_factor = 0.2f;
-static const float p_spin0_factor = 0.0f;
-static const float p_spin1_factor = 0.2f;
-static const float p_shoulder_factor = 0.7f;
-static const float p_head_factor = 0.1f;
-static const float r_spin0_factor = 0.3f;
-static const float r_spin1_factor = 0.3f;
-static const float r_shoulder_factor = 0.2f;
-static const float r_head_factor = 0.2f;
+namespace
+{
+// The share of the look that a bone takes.
+struct LookTurn
+{
+    pcstr bone;
+    float yaw, pitch, roll;
+};
+constexpr LookTurn look_turns[] = {
+    {"bip01_spine", 0.f, 0.f, 0.3f},
+    {"bip01_spine1", 0.4f, 0.2f, 0.3f},
+    {"bip01_spine2", 0.4f, 0.7f, 0.2f},
+    {"bip01_head", 0.2f, 0.1f, 0.2f},
+};
+constexpr LookTurn driver_head_turn{"bip01_head", 0.75f, 0.75f, 0.2f};
+constexpr size_t head_turn = std::size(look_turns) - 1;
+} // namespace
 
 CBlend* PlayMotionByParts(
     IKinematicsAnimated* sa, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam);
 
-void CActor::Spin0Callback(CBoneInstance* B)
+void CActor::DeclareLookTurns(const LookTurns turns)
 {
-    CActor* A = static_cast<CActor*>(B->callback_param());
-    VERIFY(A);
+    IKinematics* model = smart_cast<IKinematics*>(Visual());
+    VERIFY(model);
+    if (!model)
+        return;
 
-    Fmatrix spin;
-    float bone_yaw = angle_normalize_signed(A->r_torso.yaw - A->r_model_yaw - A->r_model_yaw_delta) * y_spin0_factor;
-    float bone_pitch = angle_normalize_signed(A->r_torso.pitch) * p_spin0_factor;
-    float bone_roll = angle_normalize_signed(A->r_torso.roll) * r_spin0_factor;
-    Fvector c = B->mTransform.c;
-    spin.setXYZ(-bone_pitch, bone_yaw, bone_roll);
-    B->mTransform.mulA_43(spin);
-    B->mTransform.c = c;
-}
-void CActor::Spin1Callback(CBoneInstance* B)
-{
-    CActor* A = static_cast<CActor*>(B->callback_param());
-    VERIFY(A);
+    static_assert(std::size(look_turns) == std::size(decltype(m_look_turns){}));
+    m_look_turns_kind = turns;
+    for (size_t i = 0; i < std::size(look_turns); ++i)
+    {
+        model->RemoveLayer(m_look_turns[i]);
+        if (turns == LookTurns::Head && i != head_turn)
+            continue;
+        m_look_turns[i] =
+            model->AddLayer({.bone = model->LL_BoneID(look_turns[i].bone), .kind = poses::LayerKind::ModelTurn});
+        if (m_look_turns[i])
+            continue;
 
-    Fmatrix spin;
-    float bone_yaw = angle_normalize_signed(A->r_torso.yaw - A->r_model_yaw - A->r_model_yaw_delta) * y_spin1_factor;
-    float bone_pitch = angle_normalize_signed(A->r_torso.pitch) * p_spin1_factor;
-    float bone_roll = angle_normalize_signed(A->r_torso.roll) * r_spin1_factor;
-    Fvector c = B->mTransform.c;
-    spin.setXYZ(-bone_pitch, bone_yaw, bone_roll);
-    B->mTransform.mulA_43(spin);
-    B->mTransform.c = c;
-}
-void CActor::ShoulderCallback(CBoneInstance* B)
-{
-    CActor* A = static_cast<CActor*>(B->callback_param());
-    VERIFY(A);
-    Fmatrix spin;
-    float bone_yaw = angle_normalize_signed(A->r_torso.yaw - A->r_model_yaw - A->r_model_yaw_delta) * y_shoulder_factor;
-    float bone_pitch = angle_normalize_signed(A->r_torso.pitch) * p_shoulder_factor;
-    float bone_roll = angle_normalize_signed(A->r_torso.roll) * r_shoulder_factor;
-    Fvector c = B->mTransform.c;
-    spin.setXYZ(-bone_pitch, bone_yaw, bone_roll);
-    B->mTransform.mulA_43(spin);
-    B->mTransform.c = c;
-}
-void CActor::HeadCallback(CBoneInstance* B)
-{
-    CActor* A = static_cast<CActor*>(B->callback_param());
-    VERIFY(A);
-    Fmatrix spin;
-    float bone_yaw = angle_normalize_signed(A->r_torso.yaw - A->r_model_yaw - A->r_model_yaw_delta) * y_head_factor;
-    float bone_pitch = angle_normalize_signed(A->r_torso.pitch) * p_head_factor;
-    float bone_roll = angle_normalize_signed(A->r_torso.roll) * r_head_factor;
-    Fvector c = B->mTransform.c;
-    spin.setXYZ(-bone_pitch, bone_yaw, bone_roll);
-    B->mTransform.mulA_43(spin);
-    B->mTransform.c = c;
+        static u32 hits = 0;
+        ++hits;
+        if (hits <= 10 || (hits % 500) == 0)
+            Msg("! Actor model: no bone '%s', it does not turn with the look (case %u)", look_turns[i].bone, hits);
+    }
+    RenewLookTurns();
 }
 
-void CActor::VehicleHeadCallback(CBoneInstance* B)
+void CActor::RenewLookTurns()
 {
-    CActor* A = static_cast<CActor*>(B->callback_param());
-    VERIFY(A);
-    Fmatrix spin;
-    float bone_yaw = angle_normalize_signed(A->r_torso.yaw) * 0.75f;
-    float bone_pitch = angle_normalize_signed(A->r_torso.pitch) * 0.75f;
-    float bone_roll = angle_normalize_signed(A->r_torso.roll) * r_head_factor;
-    Fvector c = B->mTransform.c;
-    spin.setHPB(bone_yaw, bone_pitch, -bone_roll);
-    B->mTransform.mulA_43(spin);
-    B->mTransform.c = c;
+    IKinematics* model = smart_cast<IKinematics*>(Visual());
+    if (!model)
+        return;
+
+    Fmatrix turn;
+    if (m_look_turns_kind == LookTurns::Head)
+    {
+        turn.setHPB(angle_normalize_signed(r_torso.yaw) * driver_head_turn.yaw,
+            angle_normalize_signed(r_torso.pitch) * driver_head_turn.pitch,
+            -angle_normalize_signed(r_torso.roll) * driver_head_turn.roll);
+        model->SetLayer(m_look_turns[head_turn], turn);
+        return;
+    }
+
+    const float yaw = angle_normalize_signed(r_torso.yaw - r_model_yaw - r_model_yaw_delta);
+    const float pitch = angle_normalize_signed(r_torso.pitch);
+    const float roll = angle_normalize_signed(r_torso.roll);
+    for (size_t i = 0; i < std::size(look_turns); ++i)
+    {
+        turn.setXYZ(-pitch * look_turns[i].pitch, yaw * look_turns[i].yaw, roll * look_turns[i].roll);
+        model->SetLayer(m_look_turns[i], turn);
+    }
+}
+
+void CActor::LookFromHolder(const float yaw, const float pitch)
+{
+    r_torso.yaw = yaw;
+    r_torso.pitch = pitch;
+    RenewLookTurns();
 }
 
 void STorsoWpn::Create(IKinematicsAnimated* K, LPCSTR base0, LPCSTR base1)
@@ -273,20 +269,13 @@ void SVehicleAnimCollection::Create(IKinematicsAnimated* V, u16 num)
 
 void CActor::steer_Vehicle(float angle)
 {
-    if (!m_holder)
+    CCar* car = smart_cast<CCar*>(m_holder);
+    if (!car)
         return;
 
-    //Alundaio: Re-enable Car
-    CCar* car = smart_cast<CCar*>(m_holder);
-    u16 anim_type = car->DriverAnimationType();
-    SVehicleAnimCollection& anims = m_vehicle_anims->m_vehicles_type_collections[anim_type];
-    if (angle == 0.f)
-        smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(anims.idles[0]);
-    else if (angle > 0.f)
-        smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(anims.steer_right);
-    else
-        smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(anims.steer_left);
-    //-Alundaio
+    const SVehicleAnimCollection& anims = m_vehicle_anims->m_vehicles_type_collections[car->DriverAnimationType()];
+    const MotionID motion = fis_zero(angle) ? anims.idles[0] : angle > 0.f ? anims.steer_right : anims.steer_left;
+    smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(motion);
 }
 
 void legs_play_callback(CBlend* blend)

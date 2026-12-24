@@ -1,0 +1,1 @@
+return { loot = 1, drops = { { item = "bread", count = { 1, 2 }, chance = 0.25, by = { bandit = 0.75 } } } }

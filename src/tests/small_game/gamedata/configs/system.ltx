@@ -1,0 +1,19 @@
+; A game of a few sections, for the suites that read modules.
+#include "weapons.ltx"
+#include "items.ltx"
+
+[string_table]
+language = rus
+font_prefix =
+
+[profiles]
+files = base_profiles
+specific_characters_files = base_characters
+
+[stalker]
+$spawn = "stalkers\stalker"
+class = AI_STL_S
+visual = actors\base
+
+[online_offline_group]
+class = ON_OFF_S

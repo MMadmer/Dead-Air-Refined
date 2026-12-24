@@ -114,16 +114,15 @@ float CAI_Stalker::GetWeaponAccuracy() const
         return (base * m_disp_stand_crouch_zoom);
 }
 
-void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
+combat::Line CAI_Stalker::line_of_fire(const Fvector&)
 {
+    combat::Line line;
+    Fvector& P = line.position;
+    Fvector& D = line.direction;
     if (!inventory().ActiveItem())
     {
-#ifdef DEBUG
-        Msg("! CAI_Stalker::g_fireParams() : VERIFY(inventory().ActiveItem())");
-#endif // DEBUG
         P = Position();
-        D = Fvector().set(0.f, 0.f, 1.f);
-        return;
+        return line;
     }
 
     CWeapon* weapon = smart_cast<CWeapon*>(inventory().ActiveItem());
@@ -136,7 +135,7 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
             P = m_throw_position;
             D = Fvector().set(m_throw_velocity).normalize();
             VERIFY(!fis_zero(D.square_magnitude()));
-            return;
+            return line;
         }
 
         P = eye_matrix.c;
@@ -146,7 +145,7 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
             D = weapon_shot_effector_direction(D);
 
         VERIFY(!fis_zero(D.square_magnitude()));
-        return;
+        return line;
     }
 
     if (!g_Alive())
@@ -154,7 +153,7 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
         P = weapon->get_LastFP();
         D = weapon->get_LastFD();
         VERIFY(!fis_zero(D.square_magnitude()));
-        return;
+        return line;
     }
 
     if (!animation().script_animations().empty() || animation().global_selector())
@@ -167,7 +166,7 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
             D = weapon->get_LastFD();
         VERIFY(!fis_zero(D.square_magnitude()));
 
-        return;
+        return line;
     }
 
     switch (movement().body_state())
@@ -196,7 +195,7 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
         if (sniper_fire_mode())
             D.setHP(-movement().m_head.target.yaw, -movement().m_head.target.pitch);
 
-        return;
+        return line;
     }
     case eBodyStateCrouch:
     {
@@ -210,17 +209,15 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
         if (sniper_fire_mode())
             D.setHP(-movement().m_head.target.yaw, -movement().m_head.target.pitch);
 
-        return;
+        return line;
     }
     default: NODEFAULT;
     }
-
-#ifdef DEBUG
-    P = weapon->get_LastFP();
-    D = weapon->get_LastFD();
-    VERIFY(!fis_zero(D.square_magnitude()));
-#endif
+    return line;
 }
+
+// A round leaves only at a target in sight or as suppression.
+bool CAI_Stalker::may_fire() { return inventory().ActiveItem() && da_ai_may_fire(*this); }
 
 void CAI_Stalker::g_WeaponBones(int& L, int& R1, int& R2)
 {
@@ -297,8 +294,7 @@ void CAI_Stalker::Hit(SHit* pHDS)
         lua_hit.m_fImpulse = HDS.impulse;
         lua_hit.m_tDirection = HDS.direction();
         lua_hit.m_tHitType = HDS.hit_type;
-        const CGameObject* draftsman = smart_cast<const CGameObject*>(HDS.who);
-        lua_hit.m_tpDraftsman = draftsman ? draftsman->lua_game_object() : nullptr;
+        lua_hit.m_tpDraftsman = CGameObject::lua_game_object(HDS.who);
 
         static CScriptFunction<bool> before_hit("_G.CAI_Stalker__BeforeHitCallback");
         if (before_hit.find() && !before_hit(lua_game_object(), &lua_hit, HDS.boneID))
@@ -702,10 +698,9 @@ void CAI_Stalker::update_can_kill_info()
     m_can_kill_member = false;
     m_can_kill_enemy = false;
 
-    Fvector position, direction;
     VERIFY(inventory().ActiveItem());
-    g_fireParams(nullptr, position, direction);
-    can_kill_entity_from(position, direction, start_pick_distance());
+    const combat::Line line = line_of_fire();
+    can_kill_entity_from(line.position, line.direction, start_pick_distance());
 }
 
 bool CAI_Stalker::undetected_anomaly()

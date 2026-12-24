@@ -37,20 +37,22 @@ extern float psSoundVFactor;
 extern float psSoundVMusic;
 extern float psSoundRolloff;
 
-// Music on a thread of its own, for what has to sound while the game's frames and its sound engine stand still: the
-// loading screen's. `next_track`: a track that ends gives way to another of the list, else it starts again.
-struct DaThreadMusicTrack
+// The music of the menu and of the loading screens. It belongs to no scene: it plays on while a level loads and the
+// game's frames stand still.
+struct SoundMusicTrack
 {
-    xr_string name; // relative to sounds\, no extension
-    float weight{1.f};
-    float volume{1.f};
+    // Relative to sounds\, no extension. A track may be two sounds of one channel, <name>_l and <name>_r.
+    xr_string name;
+    float weight{ 1.f };
+    float volume{ 1.f };
 };
-// `order_key` names the list where its place is kept across runs of the game (XMS::NextInOrder); `in_order` plays it
-// as written instead of shuffled.
-void da_thread_music_play(
-    const xr_vector<DaThreadMusicTrack>& tracks, bool next_track, const xr_string& order_key, bool in_order);
-void da_thread_music_stop(); // fades out
-void da_thread_music_shutdown();
+struct SoundMusicList
+{
+    xr_vector<SoundMusicTrack> tracks;
+    xr_string order_key; // names the list where its place is kept across runs of the game (XMS::NextInOrder)
+    bool next_track{};   // a track that ends gives way to another of the list, else it starts again
+    bool in_order{};     // plays as written instead of shuffled
+};
 
 // The streamer mode (snd_streamer_mode): while it is on, a copyrighted sound does not start, or the sound named to play
 // in its place starts instead. A sound is copyrighted when its description (a module's .sndasset) says so, else when
@@ -64,8 +66,6 @@ void snd_rights_read();
 bool snd_copyrighted(pcstr name);
 // What plays in its place while the mode is on: a sound that exists and is not copyrighted itself; "" for none.
 xr_string snd_replacement(pcstr name);
-// Whether the mode lets it play: free, or copyrighted with a replacement.
-bool snd_playable(pcstr name);
 
 extern float psSoundOcclusionScale;
 // The room the geometry forms around the listener where no zone is authored (0 off, 2 logs the probes), and the highs
@@ -166,6 +166,10 @@ public:
     u32 _rendered;
     u32 _simulated;
     u32 _events;
+    u32 _streams;
+    u32 _dry; // streams that ran out of samples, since the start
+    u32 _cut; // voices taken before they had faded, since the start
+    float _mixer; // milliseconds: the longest look of the mixer in the last second
 };
 
 using ref_sound = resptr_core<CSound, resptrcode_sound>;
@@ -225,25 +229,36 @@ protected:
 public:
     virtual ~ISoundManager() = default;
 
+    // From any thread: the sound of that name will be created in a moment, what there is to know of it is read now.
+    virtual void prepare(pcstr name) = 0;
+
     virtual ISoundScene* create_scene() = 0;
     virtual void destroy_scene(ISoundScene*&) = 0;
 
     virtual void _restart() = 0;
-    virtual bool i_locked() = 0;
 
     virtual void stop_emitters() = 0;
     virtual int pause_emitters(bool pauseState) = 0;
 
+    // Of everything but the music.
     virtual void set_master_volume(float f = 1.f) = 0;
 
-    virtual void update(const Fvector& P, const Fvector& D, const Fvector& N, const Fvector& R) = 0;
-    virtual void render() = 0;
+    // One list plays at a time, for whoever asked last. The list that plays already goes on where it is; another one
+    // takes over, and an empty one is silence.
+    virtual void play_music(const void* owner, const SoundMusicList& list) = 0;
+    // Fades it out if it is still the owner's.
+    virtual void stop_music(const void* owner) = 0;
+    // What plays or is just fading out goes on, for the new owner. Silence stays silence.
+    virtual void keep_music(const void* owner) = 0;
+
+    // Once a frame on the main thread: where the player listens from.
+    virtual void listen(const Fvector& P, const Fvector& D, const Fvector& N) = 0;
+    // Once a frame on any thread: everything that plays moves on, and the mixer is told.
+    virtual void update() = 0;
     virtual void statistic(CSound_stats* s0, CSound_stats_ext* s1) = 0;
     virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) = 0;
 
     virtual const Fvector& listener_position() = 0;
-
-    virtual void refresh_sources() = 0;
 };
 
 // The sound without a device: the mixer is asked for its samples (docs/dead-air/SOUND.md).
@@ -280,9 +295,11 @@ public:
 
     void Create();
     void CreateOffline(const SoundOffline& output);
+    // For a tool: on the system's device, with nothing of the game's.
+    void CreateAloud();
     void Destroy();
 
-    // Offline: the sound engine's update and render `seconds` after the last ones, and the next of the mix.
+    // Offline: the sound engine's next frame, `seconds` after the last, and the next of the mix.
     void StepOffline(const Fvector& position, const Fvector& ahead, const Fvector& up, float seconds);
     void MixOffline(float* samples, u32 frames);
 
@@ -371,7 +388,6 @@ struct resptrcode_sound : public resptr_base<CSound>
 
     ICF bool create(pcstr name, esound_type sound_type, u32 game_type)
     {
-        VerSndUnlocked();
         if (auto* feedback = _feedback())
             feedback->stop(false);
         _set(GEnv.Sound->create(name, sound_type, game_type));
@@ -380,7 +396,6 @@ struct resptrcode_sound : public resptr_base<CSound>
 
     ICF void destroy()
     {
-        VerSndUnlocked();
         if (auto* feedback = _feedback())
             feedback->stop(false);
         _set(nullptr);
@@ -388,7 +403,6 @@ struct resptrcode_sound : public resptr_base<CSound>
 
     ICF void attach_tail(pcstr name) const
     {
-        VerSndUnlocked();
         if (!p_)
             return;
         GEnv.Sound->attach_tail(*p_, name);
@@ -398,7 +412,6 @@ struct resptrcode_sound : public resptr_base<CSound>
     {
         if (!from._get())
             return;
-        VerSndUnlocked();
         if (auto* feedback = _feedback())
             feedback->stop(false);
         // a copy of the sound itself, not of a replacement playing in its place
@@ -412,7 +425,6 @@ struct resptrcode_sound : public resptr_base<CSound>
     {
         if (!p_ || !DefaultSoundScene)
             return;
-        VerSndUnlocked();
         DefaultSoundScene->play(static_cast<ref_sound&>(*this), O, flags, delay);
     }
 
@@ -420,7 +432,6 @@ struct resptrcode_sound : public resptr_base<CSound>
     {
         if (!p_ || !DefaultSoundScene)
             return;
-        VerSndUnlocked();
         DefaultSoundScene->play_at_pos(static_cast<ref_sound&>(*this), O, pos, flags, delay);
     }
 
@@ -429,30 +440,27 @@ struct resptrcode_sound : public resptr_base<CSound>
     {
         if (!p_ || !DefaultSoundScene)
             return;
-        VerSndUnlocked();
         DefaultSoundScene->play_no_feedback(static_cast<ref_sound&>(*this), O, flags, delay, pos, vol, freq, range, gain);
     }
 
-    ICF void stop()                           const { VerSndUnlocked(); if (_feedback()) _feedback()->stop(false); }
-    ICF void stop_deferred()                  const { VerSndUnlocked(); if (_feedback()) _feedback()->stop(true ); }
+    ICF void stop()                           const { if (_feedback()) _feedback()->stop(false); }
+    ICF void stop_deferred()                  const { if (_feedback()) _feedback()->stop(true ); }
 
-    ICF void set_position(const Fvector& pos) const { VerSndUnlocked(); if (_feedback()) _feedback()->set_position(pos); }
-    ICF void set_frequency(float freq)        const { VerSndUnlocked(); if (_feedback()) _feedback()->set_frequency(freq); }
-    ICF void set_range(float min, float max)  const { VerSndUnlocked(); if (_feedback()) _feedback()->set_range(min, max); }
-    ICF void set_volume(float vol)            const { VerSndUnlocked(); if (_feedback()) _feedback()->set_volume(vol); }
-    ICF void set_priority(float p)            const { VerSndUnlocked(); if (_feedback()) _feedback()->set_priority(p); }
-    ICF void set_time(float t)                const { VerSndUnlocked(); if (_feedback()) _feedback()->set_time(t); }; //--#SM+#--
+    ICF void set_position(const Fvector& pos) const { if (_feedback()) _feedback()->set_position(pos); }
+    ICF void set_frequency(float freq)        const { if (_feedback()) _feedback()->set_frequency(freq); }
+    ICF void set_range(float min, float max)  const { if (_feedback()) _feedback()->set_range(min, max); }
+    ICF void set_volume(float vol)            const { if (_feedback()) _feedback()->set_volume(vol); }
+    ICF void set_priority(float p)            const { if (_feedback()) _feedback()->set_priority(p); }
+    ICF void set_time(float t)                const { if (_feedback()) _feedback()->set_time(t); }; //--#SM+#--
 
     [[nodiscard]]
     ICF const CSound_params* get_params() const
     {
-        VerSndUnlocked();
         return _feedback() ? _feedback()->get_params() : nullptr;
     }
 
     ICF void set_params(CSound_params* p) const
     {
-        VerSndUnlocked();
         if (CSound_emitter* const feedback = _feedback())
         {
             feedback->set_position(p->position);
@@ -464,11 +472,6 @@ struct resptrcode_sound : public resptr_base<CSound>
 
     [[nodiscard]]
     ICF float get_length_sec() const { return p_ ? p_->length_sec() : 0.0f; }
-
-    static void VerSndUnlocked()
-    {
-        VERIFY(!GEnv.Sound->i_locked());
-    }
 };
 
 class CSound_stats_ext

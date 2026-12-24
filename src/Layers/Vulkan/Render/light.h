@@ -2,6 +2,7 @@
 
 #include "xrCDB/ISpatial.h"
 
+#include "LampSight.h"
 #include "Light_Package.h"
 #include "light_gi.h"
 
@@ -38,7 +39,7 @@ public:
     float cone;
     Fcolor color;
 
-    vis_data hom;
+    u32 next_test{}; // the frame of its next occlusion test
     u32 frame_render;
 
     float m_volumetric_quality;
@@ -56,7 +57,6 @@ public:
     light* omnipart_owner;
     xr_vector<light_indirect> indirect;
     u32 indirect_photons;
-
 
     // The lamp shadow cache (da_smap_cache.cpp): the atlas slot (-1: none), the transform and face size its depth was
     // drawn for, the last frame's transform and how many frames it has held, and this frame's mode.
@@ -78,24 +78,11 @@ public:
     // Set in place of the projector where the texture is a stock torch cookie.
     TorchBeam beam = TorchBeam::none;
 
-    u32 m_xform_frame;
+    u32 m_xform_frame{};
     Fmatrix m_xform;
 
-    struct _vis
-    {
-        u32 frame2test; // frame the test is sheduled to
-        u32 query_id; // ID of occlusion query
-        u32 query_order; // order of occlusion query
-        u32 query_frame;
-        Fvector query_camera_position;
-        Fvector query_camera_direction;
-        bool visible; // visible/invisible
-        bool pending; // test is still pending
-        // Consecutive "not seen" verdicts; a light dies only after several misses in a row,
-        // because a single near-threshold zero is jitter, not disappearance.
-        u8 miss_streak;
-        u16 smap_ID;
-    } vis;
+    LampSight sight; // what the frames' depth tells of it (LampVisibility.h)
+    u16 smap_ID{}; // the atlas of the frame its shadow map lies in
 
     union _xform
     {
@@ -181,12 +168,11 @@ public:
     Fvector spatial_sector_point() override;
 
     IRender_Light* dcast_Light() override { return this; }
-    vis_data& get_homdata();
+    Fbox bounds() const;
 
     void gi_generate();
     void xform_calc();
-    void vis_prepare(CBackend& cmd_list);
-    void vis_update();
+    LampVolume volume(); // what it lights
     void Export(light_Package& dest);
     void set_attenuation_params(float a0, float a1, float a2, float fo);
 

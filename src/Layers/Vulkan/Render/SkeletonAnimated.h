@@ -56,15 +56,14 @@ private:
 public:
     // Calculation
 private:
-    void LL_BuldBoneMatrixDequatize(const CBoneData* bd, u8 channel_mask, SKeyTable& keys) override;
+    void LL_BuldBoneMatrixDequatize(
+        const CBoneData* bd, u8 channel_mask, SKeyTable& keys, float ahead = 0.f) override;
     void LL_BoneMatrixBuild(CBoneInstance& bi, const Fmatrix* parent, const SKeyTable& keys) override;
     void BuildBoneMatrix(
-        const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel = (1 << 0)) override;
+        const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel,
+        std::span<const poses::Layer> layers, float ahead) override;
 
 public:
-    void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset) override; //--#SM+#--
-    void LL_ClearAdditionalTransform(u16 bone_id = BI_NONE) override; //--#SM+#--
-
     void OnCalculateBones() override;
     void pose_settle() override;
 
@@ -76,14 +75,23 @@ private:
     struct SMotionsSlot
     {
         shared_motions motions;
-        BoneMotionsVec bone_motions;
-        bool tracks_refused{}; // a cycle of this set was refused for a missing bone track (said once)
+        BoneMotionsVec bone_motions; // of every bone of the model
     };
     using MotionsSlotVec = xr_vector<SMotionsSlot>;
     MotionsSlotVec m_Motions;
     bool m_blend_min_time{true};
 
-    CPartition* m_Partition{};
+    // What the model has beside the motions it shares: the parts its cycles play on, and the tracks of the bones that a
+    // file of motions does not know - they stand in their bind pose. The instances use the ones of the model they are
+    // copies of.
+    struct Rig
+    {
+        CPartition parts;
+        xr_vector<xr_unique_ptr<MotionVec>> standing;
+
+        MotionVec* stand(const CBoneData& bone, const xr_vector<u32>& frames);
+    };
+    Rig* m_rig{};
 
     IBlendDestroyCallback* m_blend_destroy_callback{};
     IUpdateTracksCallback* m_update_tracks_callback{};
@@ -107,7 +115,7 @@ private:
         float blendFalloff, float Speed, BOOL noloop, PlayCallback Callback, LPVOID CallbackParam);
     void IFXBlendSetup(
         CBlend& B, MotionID motion_ID, float blendAccrue, float blendFalloff, float Power, float Speed, u16 bone);
-    void describe_motions(pcstr model_name);
+    void check_described_motions(pcstr model_name) const;
     //.	bool						LoadMotions				(LPCSTR N, IReader *data);
 public:
 #if defined(DEBUG)
@@ -127,7 +135,6 @@ public:
     // Rejects ids that would index m_Motions or its motion defs out of bounds, with a log line
     // naming the caller; every entry point taking a MotionID from the game layer goes through it.
     bool motion_id_usable(MotionID motion_ID, pcstr caller);
-    bool motion_tracks_complete(u16 part, MotionID motion_ID);
 
     ICF CMotionDef* LL_GetMotionDef(MotionID id) override
     {
@@ -138,9 +145,7 @@ public:
     ICF CMotion* LL_GetRootMotion(MotionID id) override { return &m_Motions[id.slot].bone_motions[iRoot]->at(id.idx); }
     ICF CMotion* LL_GetMotion(MotionID id, u16 bone_id) override
     {
-        // A bone the motion set has no track for (a set made for another rig) is null here.
-        MotionVec* track = m_Motions[id.slot].bone_motions[bone_id];
-        return track ? &track->at(id.idx) : nullptr;
+        return &m_Motions[id.slot].bone_motions[bone_id]->at(id.idx);
     }
     IBlendDestroyCallback* GetBlendDestroyCallback() override;
     void SetBlendDestroyCallback(IBlendDestroyCallback* cb) override;
@@ -189,7 +194,7 @@ public:
 
     CBlend* PlayFX_Safe(cpcstr N, float power_scale) override;
 
-    const CPartition& partitions() const override { return *m_Partition; };
+    const CPartition& partitions() const override { return m_rig->parts; }
     // General "Visual" stuff
     void Copy(dxRender_Visual* pFrom) override;
     void Load(const char* N, IReader* data, u32 dwFlags) override;

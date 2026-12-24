@@ -1,0 +1,752 @@
+_preset	Default	Minimum/Low/Default/High/Extreme
+ai_aim_max_angle	0.7854	float value in range [0.000,31.416]
+ai_aim_min_angle	0.19635	float value in range [0.000,31.416]
+ai_aim_min_speed	0.24	float value in range [0.000,31.416]
+ai_aim_predict_time	0.4	float value in range [0.000,10.000]
+ai_aim_use_smooth_aim	1	integer value in range [0,1]
+ai_dead_vision_ms	1000	integer value in range [0,10000]
+ai_die_in_anomaly	0	integer value in range [0,1]
+ai_feature		<feature|all> <0|1>, see ai_features
+ai_features		(no arguments)
+ai_ignore_actor	off	'on/off' or '1/0'
+ai_log_period	0	integer value in range [0,600000]
+ai_obstacles_avoiding	on	'on/off' or '1/0'
+ai_obstacles_avoiding_static	off	'on/off' or '1/0'
+ai_smart_factor	1.	float value in range [0.000,1000000.000]
+ai_stats		(no arguments)
+ai_trace	0	integer value in range [0,1]
+ai_use_old_vision	0	integer value in range [0,1]
+ai_use_smart_covers	on	'on/off' or '1/0'
+ai_use_smart_covers_animation_slots	off	'on/off' or '1/0'
+ai_use_torch_dynamic_lights	on	'on/off' or '1/0'
+al_objects_per_update		(no arguments)
+al_process_time		(no arguments)
+al_switch_distance		(no arguments)
+al_switch_factor		(no arguments)
+al_time_factor	(asks the machine or the running level)	
+animation_blend_curve	smooth	linear/smooth
+animation_blend_min_time	0.2	float value in range [0.000,10.000]
+auto_continue_on_load	1	integer value in range [0,1]
+bind		(no arguments)
+bind_console		(no arguments)
+bind_gpad		(no arguments)
+bind_gpad_layout		(no arguments)
+bind_list		(no arguments)
+bind_sec		(no arguments)
+cam_inert	0.	float value in range [0.000,1.000]
+cam_pitch_rotate		speed_deg_per_second [duration_seconds=-1]
+cam_slide_inert	0.25	float value in range [0.000,1.000]
+cam_yaw_rotate		speed_deg_per_second [duration_seconds=-1]
+cfg_load		(no arguments)
+cfg_save		(no arguments)
+cl_dynamiccrosshair	on	'on/off' or '1/0'
+clear_log		(no arguments)
+con_sensitive	0.15	float value in range [0.010,1.000]
+dar_bench_cdb		(no arguments)
+dar_bench_frame		(no arguments)
+dar_bench_path		(no arguments)
+dar_community_links	1	integer value in range [0,1]
+dar_content_repair		download and install whatever content is missing
+dar_content_state		dump the content installation state to the log
+dar_content_verify		re-hash every content bundle and report the result
+dar_damage_indicator	1	integer value in range [0,1]
+dar_debug_menu	0	integer value in range [0,1]
+dar_debug_menu_do		(no arguments)
+dar_debug_menu_open		(no arguments)
+dar_dialog_position	1	integer value in range [0,2]
+dar_instant_inventory	0	integer value in range [0,1]
+dar_major_update_notice	1	integer value in range [0,1]
+dar_pad		(no arguments)
+dar_profile_callers		(no arguments)
+dar_profile_lines		(no arguments)
+dar_profile_start		(no arguments)
+dar_profile_stop		(no arguments)
+dar_rain_douses_fires	1	integer value in range [0,1]
+dar_save_indicator_demo		(no arguments)
+dar_ui_click		(no arguments)
+dar_ui_colors		(no arguments)
+dar_ui_cursor		(no arguments)
+dar_ui_cursor_item		(no arguments)
+dar_ui_dialog		(no arguments)
+dar_ui_hold		(no arguments)
+dar_ui_key		(no arguments)
+dar_ui_media		(no arguments)
+dar_ui_open	inventory|trade|talk|upgrade|loot|stash|mutant	(no arguments)
+dar_update		download | install | state of the offered update
+dar_watchdog	1	integer value in range [0,1]
+dbg_cleanup_tasks		(no arguments)
+default_controls		(no arguments)
+demo_play		(no arguments)
+demo_record		(no arguments)
+demo_set_cam_position	(0.000000, 0.000000, 0.000000)	vector3 in range [-3.402823e+38,-3.402823e+38,-3.402823e+38]-[3.402823e+38,3.402823e+38,3.402823e+38]
+disable_lens_flare	0	integer value in range [0,1]
+disconnect		(no arguments)
+dump_resources		(no arguments)
+env_time_pin		env_time_pin [h:m[:s]|-1] - hold or release the weather clock
+fall_roll_test		(no arguments)
+flush		(no arguments)
+fov	67.5	float value in range [5.000,180.000]
+g_autopickup	on	'on/off' or '1/0'
+g_backrun	on	'on/off' or '1/0'
+g_crouch_toggle	off	'on/off' or '1/0'
+g_dynamic_music	off	'on/off' or '1/0'
+g_finite_bolts	off	'on/off' or '1/0'
+g_first_person_death	0	integer value in range [0,1]
+g_game_difficulty	gd_stalker	game difficulty
+g_god	off	'on/off' or '1/0'
+g_important_save	on	'on/off' or '1/0'
+g_infinite_bolts	1	integer value in range [0,1]
+g_inv_highlight_equipped	0	integer value in range [0,1]
+g_language	eng	eng
+g_language_ltx	eng	string with up to 32 characters
+g_loading_stages	off	'on/off' or '1/0'
+g_multi_item_pickup	on	'on/off' or '1/0'
+g_no_clip		(no arguments)
+g_normalize_mouse_sens	0	integer value in range [0,1]
+g_normalize_upgrade_mouse_sens	0	integer value in range [0,1]
+g_open_scopes	off	'on/off' or '1/0'
+g_pause_in_background	0	integer value in range [0,1]
+g_sleep_time	1	integer value in range [1,24]
+g_spawn		valid name of an entity or item that can be spawned
+g_spawn_to_inventory		valid name of an item that can be spawned
+g_unlimitedammo	off	'on/off' or '1/0'
+g_unload_ammo_after_pick_up	0	integer value in range [0,1]
+g_use_tracers	on	'on/off' or '1/0'
+gamepad_aim_assist	assist_full	assist_off/assist_light/assist_full
+gamepad_aim_look	0.6	float value in range [0.200,1.500]
+gamepad_cursor_autohide_time	1.5	float value in range [0.500,3.000]
+gamepad_glyphs	glyphs_auto	glyphs_auto/glyphs_xbox/glyphs_playstation/glyphs_nintendo
+gamepad_gyro	off	off/gyro_aiming/gyro_always
+gamepad_gyro_sens	1.5	float value in range [0.200,6.000]
+gamepad_invert_x	off	'on/off' or '1/0'
+gamepad_invert_y	off	'on/off' or '1/0'
+gamepad_light	on	'on/off' or '1/0'
+gamepad_look_curve	1.7	float value in range [1.000,3.000]
+gamepad_look_x	190.	float value in range [40.000,500.000]
+gamepad_look_y	120.	float value in range [40.000,400.000]
+gamepad_stick_inner_deadzone	0.12	float value in range [0.000,0.500]
+gamepad_stick_outer_deadzone	0.96	float value in range [0.500,1.000]
+gamepad_trigger_effects	on	'on/off' or '1/0'
+gamepad_vibration	1.	float value in range [0.000,1.000]
+help		(no arguments)
+hide		hide console
+hud_crosshair	on	'on/off' or '1/0'
+hud_crosshair_dist	off	'on/off' or '1/0'
+hud_crosshair_dot	off	'on/off' or '1/0'
+hud_crosshair_item	off	'on/off' or '1/0'
+hud_crosshair_nearest	on	'on/off' or '1/0'
+hud_crosshair_weapon	on	'on/off' or '1/0'
+hud_cycle_match	1	integer value in range [0,2]
+hud_draw	on	'on/off' or '1/0'
+hud_draw_info	on	'on/off' or '1/0'
+hud_draw_map	on	'on/off' or '1/0'
+hud_fov	0.375	float value in range [0.100,1.000]
+hud_info	on	'on/off' or '1/0'
+hud_left_handed	off	'on/off' or '1/0'
+hud_scene_dbg	0	integer value in range [0,1]
+hud_scene_item_dump		(no arguments)
+hud_scene_item_pos	(0.000000, 0.000000, 0.000000)	vector3 in range [-2.000000e+00,-2.000000e+00,-2.000000e+00]-[2.000000e+00,2.000000e+00,2.000000e+00]
+hud_scene_item_rot	(0.000000, 0.000000, 0.000000)	vector3 in range [-3.600000e+02,-3.600000e+02,-3.600000e+02]-[3.600000e+02,3.600000e+02,3.600000e+02]
+hud_scene_item_scale	1.	float value in range [0.050,20.000]
+hud_scene_seat_in	2.5	float value in range [0.500,20.000]
+hud_scene_seat_out	9.	float value in range [0.500,40.000]
+hud_wall_reaction	1	integer value in range [0,1]
+hud_weapon	on	'on/off' or '1/0'
+input_exclusive_mode		(no arguments)
+jump_to_level		(no arguments)
+keypress_on_start	1	integer value in range [0,1]
+list_actions		(no arguments)
+load		(no arguments)
+load_last_save		(no arguments)
+loading_screen_async	1	integer value in range [0,1]
+loading_screen_capture	0	integer value in range [0,400]
+lua_debug	off	'on/off' or '1/0'
+lua_dump_depth	0	integer value in range [0,16]
+lua_gc_method	gc_step	gc_disable/gc_step/gc_timeout/gc_full
+lua_gc_timeout	1000	integer value in range [1000,16000]
+lua_gcstep	100	integer value in range [1,1000]
+lua_profiler_log		integer value : log lua script profiling stats, limit entries with argument
+lua_profiler_reset		no arguments : reset lua script profiling stats
+lua_profiler_save		no arguments : save lua script profiling stats in a file
+lua_profiler_start		integer value in range [0,2] : start lua script profiling in provided mode
+lua_profiler_start_hook_mode		no arguments : start lua script profiling in hook mode
+lua_profiler_start_sampling_mode		integer value in range [1,1000] : start lua script profiling in sampling mode with provided sampling interval
+lua_profiler_status		no arguments : print lua profiler status
+lua_profiler_stop		no arguments : stop lua script profiling
+main_menu		(no arguments)
+mods_any_game_version	0	integer value in range [0,1]
+mouse_invert	off	'on/off' or '1/0'
+mouse_sens	0.12	float value in range [0.001,0.600]
+mt_ai_vision	on	'on/off' or '1/0'
+mt_alife	on	'on/off' or '1/0'
+mt_bullets	on	'on/off' or '1/0'
+mt_detail_path	on	'on/off' or '1/0'
+mt_level_path	on	'on/off' or '1/0'
+mt_level_sounds	on	'on/off' or '1/0'
+mt_map	on	'on/off' or '1/0'
+mt_object_handler	on	'on/off' or '1/0'
+mt_script_gc	on	'on/off' or '1/0'
+mt_sound_player	on	'on/off' or '1/0'
+net_dbg_dump_export_obj		has no effect
+net_dbg_dump_import_obj		has no effect
+nq		NQ quest-graph runtime console; `nq help` lists subcommands
+pda3d_dbg	0	integer value in range [0,2]
+ph_frequency	100.	float value in range [50.000,200.000]
+ph_ik_dist	0.	float value in range [0.000,300.000]
+ph_iterations	18	integer value in range [15,50]
+psp_cam_offset	(0.000000, 0.000000, 0.000000)	vector3 in range [-1.000000e+03,-1.000000e+03,-1.000000e+03]-[1.000000e+03,1.000000e+03,1.000000e+03]
+qa_climate_force		qa_climate_force <sky|off> [precip 0..1] [air C] (QA, never saved)
+qa_climate_state		print the climate of this moment: sky, air, snowpack, ice (QA)
+qa_hands_bone		(no arguments)
+qa_hands_rig		(no arguments)
+qa_hands_state		(no arguments)
+qa_hud_motion		(no arguments)
+qa_ice		qa_ice <still m> [running m] (QA)
+qa_ice_bullet		(no arguments)
+qa_ice_goto		(no arguments)
+qa_ice_probe		(no arguments)
+qa_map_hints		(no arguments)
+qa_npc_ground		(no arguments)
+qa_rain_column		(no arguments)
+qa_rain_shelter		(no arguments)
+qa_rain_state		(no arguments)
+qa_season_pin		qa_season_pin <0..365|calendar|january..december|off> - hold the season day
+qa_season_state		qa_season_state - print the season day, the choice and the texture folders
+qa_season_year		qa_season_year [seconds=60] [from=<month|day>] [loop] | stop - run the season year in wall seconds
+qa_shells		(no arguments)
+qa_snow_fire_melt		(no arguments)
+qa_snow_objects		(no arguments)
+qa_snow_probe		(no arguments)
+qa_snow_shot		(no arguments)
+qa_snowpack		qa_snowpack <depth m> [fresh m] (QA)
+qa_visor_blob		(no arguments)
+qa_visor_state		(no arguments)
+qa_visor_wet		(no arguments)
+qa_water_dive		(no arguments)
+qa_water_dry_under		(no arguments)
+qa_water_goto		(no arguments)
+qa_water_ring		(no arguments)
+qa_water_state		(no arguments)
+quit		(no arguments)
+r1_detail_textures	off	'on/off' or '1/0'
+r1_dlights	on	'on/off' or '1/0'
+r1_dlights_clip	40.	float value in range [10.000,150.000]
+r1_dynamic_lights	1	integer value in range [0,1]
+r1_ffp	off	'on/off' or '1/0'
+r1_ffp_lightmaps	off	'on/off' or '1/0'
+r1_force_geomx	0	integer value in range [0,1]
+r1_glows_per_frame	16	integer value in range [2,32]
+r1_pps_u	0.	float value in range [-1.000,1.000]
+r1_pps_v	0.	float value in range [-1.000,1.000]
+r1_tf_mipbias	0.	float value in range [-3.000,3.000]
+r2_aa	off	'on/off' or '1/0'
+r2_aa_break	(0.800000, 0.100000, 0.000000)	vector3 in range [0.000000e+00,0.000000e+00,0.000000e+00]-[1.000000e+00,1.000000e+00,1.000000e+00]
+r2_aa_kernel	0.5	float value in range [0.300,0.700]
+r2_aa_weight	(0.250000, 0.250000, 0.000000)	vector3 in range [0.000000e+00,0.000000e+00,0.000000e+00]-[1.000000e+00,1.000000e+00,1.000000e+00]
+r2_aberration	0.	float value in range [0.000,1.000]
+r2_aberration_val	0.	float value in range [0.000,1.000]
+r2_allow_r1_lights	off	'on/off' or '1/0'
+r2_detail_bump	on	'on/off' or '1/0'
+r2_dhemi_count	5	integer value in range [4,25]
+r2_dhemi_light_flow	0.1	float value in range [0.000,1.000]
+r2_dhemi_light_scale	0.2	float value in range [0.000,100.000]
+r2_dhemi_sky_scale	0.08	float value in range [0.000,100.000]
+r2_dhemi_smooth	4.	float value in range [0.000,10.000]
+r2_dof	-1.250000,1.400000,600.000000	vector3 in range [-10000.000000,-10000.000000,0.000000]-[10000.000000,10000.000000,10000.000000]
+r2_dof_diff_far	70	integer value in range [-10000,10000]
+r2_dof_diff_near	-70	integer value in range [-10000,10000]
+r2_dof_enable	on	'on/off' or '1/0'
+r2_dof_far	600.	float value in range [0.000,10000.000]
+r2_dof_focus	1.4	float value in range [-10000.000,10000.000]
+r2_dof_kernel	5.	float value in range [0.000,10.000]
+r2_dof_near	-1.25	float value in range [-10000.000,10000.000]
+r2_dof_pickable	0	integer value in range [0,1]
+r2_dof_sky	30.	float value in range [-10000.000,10000.000]
+r2_dof_time	0.05	float value in range [0.000,10.000]
+r2_dynamic_wet_surfaces	on	'on/off' or '1/0'
+r2_dynamic_wet_surfaces_far	20.	float value in range [20.000,100.000]
+r2_dynamic_wet_surfaces_near	5.	float value in range [5.000,70.000]
+r2_dynamic_wet_surfaces_sm_res	256	integer value in range [64,2048]
+r2_exp_donttest_shad	off	'on/off' or '1/0'
+r2_filmgrain	0	integer value in range [0,1]
+r2_fxaa	0	integer value in range [0,1]
+r2_gi	off	'on/off' or '1/0'
+r2_gi_clip	0.001	float value in range [0.000,0.100]
+r2_gi_depth	1	integer value in range [1,5]
+r2_gi_photons	16	integer value in range [8,256]
+r2_gi_refl	0.9	float value in range [0.001,0.990]
+r2_gloss_factor	4.	float value in range [0.000,10.000]
+r2_lens_var_w	0.	float value in range [-1.000,1.000]
+r2_lens_var_x	0.	float value in range [-1.000,1.000]
+r2_lens_var_y	0.	float value in range [-1.000,1.000]
+r2_lens_var_z	0.	float value in range [-1.000,1.000]
+r2_lensdirt	1	integer value in range [0,1]
+r2_lensdirt_val	0.	float value in range [0.000,1.000]
+r2_lenswater	1	integer value in range [0,1]
+r2_lenswater_val	0.	float value in range [0.000,1.000]
+r2_lighting_quality	st_opt_ultra	st_opt_lowest/st_opt_low/st_opt_medium/st_opt_high/st_opt_ultra
+r2_ls_bloom_fast	off	'on/off' or '1/0'
+r2_ls_bloom_kernel_b	0.7	float value in range [0.010,1.000]
+r2_ls_bloom_kernel_g	3.	float value in range [1.000,20.000]
+r2_ls_bloom_kernel_scale	0.7	float value in range [0.500,2.000]
+r2_ls_bloom_speed	100.	float value in range [0.000,100.000]
+r2_ls_bloom_threshold	0.00001	float value in range [0.000,1.000]
+r2_ls_depth_bias	-0.0003	float value in range [-0.500,0.500]
+r2_ls_depth_scale	1.00001	float value in range [0.500,1.500]
+r2_ls_dsm_kernel	0.7	float value in range [0.100,3.000]
+r2_ls_psm_kernel	0.7	float value in range [0.100,3.000]
+r2_ls_squality	1.	float value in range [0.500,1.000]
+r2_ls_ssm_kernel	0.7	float value in range [0.100,3.000]
+r2_lumasharpen	0.	float value in range [0.000,1.000]
+r2_mt_calculate	1	integer value in range [0,1]
+r2_mt_render	1	integer value in range [0,1]
+r2_parallax_h	0.02	float value in range [0.000,0.500]
+r2_postprocess_var_w	0.	float value in range [-1.000,1.000]
+r2_postprocess_var_x	0.	float value in range [-1.000,1.000]
+r2_postprocess_var_y	-1.	float value in range [-1.000,1.000]
+r2_postprocess_var_z	-1.	float value in range [-1.000,1.000]
+r2_reflections	0	integer value in range [0,2]
+r2_shadow_cascede_old	off	'on/off' or '1/0'
+r2_shadow_cascede_zcul	off	'on/off' or '1/0'
+r2_shadow_map_size	2048	256/512/1024/1032/1536/2048/2560/3072/3584/4096/5120/6144/7168/8192/9216/10240/11264/12288/13312/14336/15360/16384
+r2_slight_fade	0.5	float value in range [0.200,1.000]
+r2_smap_size	2048	256/512/1024/1032/1536/2048/2560/3072/3584/4096/5120/6144/7168/8192/9216/10240/11264/12288/13312/14336/15360/16384
+r2_soft_particles	on	'on/off' or '1/0'
+r2_soft_water	on	'on/off' or '1/0'
+r2_ssa_lod_a	64.	float value in range [16.000,96.000]
+r2_ssa_lod_b	48.	float value in range [32.000,64.000]
+r2_ssao	st_opt_high	st_opt_off/st_opt_low/st_opt_medium/st_opt_high/st_opt_ultra
+r2_ssao_blur	off	'on/off' or '1/0'
+r2_ssao_half_data	on	'on/off' or '1/0'
+r2_ssao_hbao	off	'on/off' or '1/0'
+r2_ssao_hdao	off	'on/off' or '1/0'
+r2_ssao_mode	default	disabled/default/hdao/hbao/gtao
+r2_ssao_opt_data	off	'on/off' or '1/0'
+r2_sss_blend	0.066	float value in range [0.010,1.000]
+r2_sss_enable	0	integer value in range [0,1]
+r2_sss_intensity	1.	float value in range [0.000,2.000]
+r2_sss_phase0	0.09	float value in range [0.010,0.200]
+r2_sss_phase1	0.09	float value in range [0.010,0.200]
+r2_sss_phase2	0.03	float value in range [0.010,0.200]
+r2_sss_radius	1.56	float value in range [0.500,2.000]
+r2_steep_parallax	on	'on/off' or '1/0'
+r2_sun	on	'on/off' or '1/0'
+r2_sun_complex	1	integer value in range [0,1]
+r2_sun_depth_far_bias	-0.00002	float value in range [-0.500,0.500]
+r2_sun_depth_far_scale	1.	float value in range [0.500,1.500]
+r2_sun_depth_near_bias	0.00001	float value in range [-0.500,0.500]
+r2_sun_depth_near_scale	1.	float value in range [0.500,1.500]
+r2_sun_details	st_opt_off	st_opt_off/st_opt_medium/st_opt_high/off/on/0/1
+r2_sun_far	100.	float value in range [51.000,500.000]
+r2_sun_focus	on	'on/off' or '1/0'
+r2_sun_lumscale	1.	float value in range [-1.000,3.000]
+r2_sun_lumscale_amb	1.	float value in range [0.000,3.000]
+r2_sun_lumscale_hemi	1.	float value in range [0.000,3.000]
+r2_sun_near	20.	float value in range [1.000,150.000]
+r2_sun_near_border	0.75	float value in range [0.500,1.000]
+r2_sun_quality	st_opt_medium	st_opt_low/st_opt_medium/st_opt_high/st_opt_ultra/st_opt_extreme
+r2_sun_shafts	st_opt_medium	st_opt_off/st_opt_low/st_opt_medium/st_opt_high
+r2_sun_shafts_value	0.	float value in range [0.000,0.400]
+r2_sun_tsm	on	'on/off' or '1/0'
+r2_sun_tsm_bias	-0.2	float value in range [-0.500,0.500]
+r2_sun_tsm_proj	0.3	float value in range [0.001,0.800]
+r2_technicolor	0	integer value in range [0,1]
+r2_tf_mipbias	0.	float value in range [-3.000,3.000]
+r2_tmp_w	0.	float value in range [-1.000,1.000]
+r2_tmp_x	0.	float value in range [-1.000,1.000]
+r2_tmp_y	0.	float value in range [-1.000,1.000]
+r2_tmp_z	0.	float value in range [-1.000,1.000]
+r2_tonemap	on	'on/off' or '1/0'
+r2_tonemap_adaptation	1.	float value in range [0.010,10.000]
+r2_tonemap_amount	0.7	float value in range [0.000,1.000]
+r2_tonemap_lowlum	0.0001	float value in range [0.000,1.000]
+r2_tonemap_middlegray	1.	float value in range [0.000,2.000]
+r2_vibrance_val	0.	float value in range [-1.000,1.000]
+r2_vignette	0	integer value in range [0,1]
+r2_volumetric_lights	on	'on/off' or '1/0'
+r2_wait_sleep	0	integer value in range [0,1]
+r2_wait_timeout	500	integer value in range [100,1000]
+r2em	0.	float value in range [0.000,4.000]
+r3_dynamic_wet_surfaces	on	'on/off' or '1/0'
+r3_dynamic_wet_surfaces_far	20.	float value in range [20.000,100.000]
+r3_dynamic_wet_surfaces_near	5.	float value in range [5.000,70.000]
+r3_dynamic_wet_surfaces_sm_res	256	integer value in range [64,2048]
+r3_fog_reload		(no arguments)
+r3_gbuffer_opt	on	'on/off' or '1/0'
+r3_msaa	st_opt_off	st_opt_off/2x/4x/8x
+r3_msaa_alphatest	st_opt_off	st_opt_off/st_opt_atest_msaa_dx10_0/st_opt_atest_msaa_dx10_1
+r3_use_dx10_1	off	'on/off' or '1/0'
+r3_volumetric_smoke	on	'on/off' or '1/0'
+r3_water_refl	st_opt_high	st_opt_off/st_opt_low/st_opt_medium/st_opt_high/st_opt_ultra
+r3_water_refl_half_depth	on	'on/off' or '1/0'
+r3_water_refl_jitter	on	'on/off' or '1/0'
+r4_enable_tessellation	on	'on/off' or '1/0'
+r4_wireframe	off	'on/off' or '1/0'
+r__aa	?	st_aa_off/st_aa_fxaa/st_aa_smaa/st_aa_taa
+r__actor_shadow	0	integer value in range [0,1]
+r__aref_quality	128	integer value in range [64,255]
+r__async_verify		(no arguments)
+r__autolod	1	integer value in range [0,1]
+r__autolod_min_tris	400	integer value in range [64,65535]
+r__autolod_px	2.	float value in range [0.250,32.000]
+r__autolod_scale	1.	float value in range [0.050,20.000]
+r__autolod_stats		(no arguments)
+r__bloom	0.3	float value in range [0.000,4.000]
+r__bloom_knee	0.5	float value in range [0.050,8.000]
+r__bloom_threshold	0.5	float value in range [0.000,8.000]
+r__caps	dlss=0;dlssg=0;dlssg_max=0;dlssg_next=0;fsr=1;fsrfg=0;xess=0;hags=0;lowlat=0;rt=0;rt_tier=0;vrs_tier=0;vrs_tile=0;vrs=0;ms=0;sm=50;wave=0;fp16=0;acq=0;dxc=0;gd=0	(no arguments)
+r__capture		record a frame sequence: <seconds> [fps]
+r__clear_models_on_unload	1	integer value in range [0,1]
+r__cloud_map_dump		(no arguments)
+r__clouds_cover	-1.	float value in range [-1.000,1.000]
+r__clouds_debug	0	integer value in range [0,3]
+r__clouds_quality	-1	integer value in range [-1,3]
+r__clouds_temporal	0.85	float value in range [0.000,0.950]
+r__clusters	1	integer value in range [0,1]
+r__clusters_fast	1	integer value in range [0,1]
+r__clusters_hzb	0	integer value in range [0,1]
+r__clusters_min_tris	0	integer value in range [0,4096]
+r__clusters_px	1.	float value in range [0.250,16.000]
+r__clusters_shadow_px	2.	float value in range [0.250,32.000]
+r__clusters_stats		(no arguments)
+r__clusters_views	1	integer value in range [0,7]
+r__color_add_b	0.	float value in range [-0.500,0.500]
+r__color_add_g	0.	float value in range [-0.500,0.500]
+r__color_add_r	0.	float value in range [-0.500,0.500]
+r__color_base_b	0.5	float value in range [0.300,0.800]
+r__color_base_g	0.5	float value in range [0.300,0.800]
+r__color_base_r	0.5	float value in range [0.300,0.800]
+r__dbg_grass	0	integer value in range [0,16383]
+r__dbg_grass_ab	0	integer value in range [0,1]
+r__dbg_grass_eye	0.	float value in range [-50.000,50.000]
+r__dbg_snow	0	integer value in range [0,19]
+r__dbg_sun_cascades	0	integer value in range [0,1]
+r__dbg_trees	0	integer value in range [0,262143]
+r__dbg_wood	0	integer value in range [0,6]
+r__detail_density	0.6	float value in range [0.100,1.000]
+r__detail_height	1.	float value in range [0.100,2.000]
+r__detail_radius	49	integer value in range [49,300]
+r__detail_scale_on_fade	0	integer value in range [0,1]
+r__dlss	st_dlss_off	st_dlss_off/st_dlss_dlaa/st_dlss_quality/st_dlss_balanced/st_dlss_performance/st_dlss_ultra_performance
+r__dtex_range	50.	float value in range [5.000,175.000]
+r__fade_qa	0.	float value in range [0.000,1.000]
+r__fade_stats	0	integer value in range [0,600]
+r__fade_time	0.35	float value in range [0.000,2.000]
+r__fire_fluid_grids	6	integer value in range [1,6]
+r__fire_fluid_rate	60	integer value in range [20,60]
+r__fog	1.	float value in range [0.000,1.000]
+r__fog_dist	1.	float value in range [0.100,8.000]
+r__fog_follow_vis	1.	float value in range [0.000,2.000]
+r__fog_height	0.5	float value in range [0.000,4.000]
+r__fog_height_base	-15.	float value in range [-500.000,500.000]
+r__fog_height_falloff	0.02	float value in range [0.001,0.500]
+r__fog_max	0.95	float value in range [0.000,1.000]
+r__fog_sky	0.8	float value in range [0.000,1.000]
+r__fog_sky_flat	0.8	float value in range [0.000,1.000]
+r__fog_sky_mip	6.	float value in range [0.000,10.000]
+r__foliage_debleach	0.6	float value in range [0.000,1.000]
+r__foliage_gloss	0.	float value in range [0.000,1.000]
+r__foliage_vibrance	1.1	float value in range [0.000,3.000]
+r__fps_log	0	integer value in range [0,60]
+r__framegen	st_fg_off	st_fg_off/st_fg_fsr/st_fg_dlss/st_fg_dlss_x3/st_fg_dlss_x4/st_fg_dlss_x5/st_fg_dlss_x6
+r__froxel_strength	1.	float value in range [0.000,100.000]
+r__froxel_torch	1.	float value in range [0.000,100.000]
+r__fsr	st_fsr_off	st_fsr_off/st_fsr_native/st_fsr_quality/st_fsr_balanced/st_fsr_performance/st_fsr_ultra_performance
+r__geometry_lod	0.75	float value in range [0.100,2.000]
+r__gpu_capture		(no arguments)
+r__gpu_driven	-1	integer value in range [-1,2]
+r__gpu_log	0	integer value in range [0,100000]
+r__gpu_stats		(no arguments)
+r__grade_contrast	1.05	float value in range [0.500,2.000]
+r__grade_green	0.8	float value in range [0.000,2.000]
+r__grade_olive	0.3	float value in range [0.000,1.000]
+r__grade_sat	0.9	float value in range [0.000,2.000]
+r__grass_blades_stats		(no arguments)
+r__grass_distance	?	grass_distance_minimum/grass_distance_low/grass_distance_medium/grass_distance_high/grass_distance_maximum
+r__grass_fade_flat	0.	float value in range [0.000,1.000]
+r__grass_fade_start	0.	float value in range [0.000,0.950]
+r__grass_mesh	-1	integer value in range [-1,1]
+r__grass_occlusion	7	integer value in range [0,7]
+r__grass_shadow_dist	40	integer value in range [8,150]
+r__grass_shadow_fade	10	integer value in range [0,50]
+r__grass_species_pin		(no arguments)
+r__grass_stats		(no arguments)
+r__grass_tint	0.12	float value in range [0.000,1.000]
+r__grass_tint_base	1.	float value in range [0.000,4.000]
+r__grass_tint_scale	12.	float value in range [1.000,64.000]
+r__gtao_blend	0.12	float value in range [0.020,1.000]
+r__gtao_slices	3	integer value in range [1,4]
+r__gtao_temporal	1	integer value in range [0,1]
+r__hud_shadow	0	integer value in range [0,1]
+r__hud_shadow_normal_offset	0.01	float value in range [0.000,0.300]
+r__hud_shadow_slope_bias	0.003	float value in range [0.000,0.050]
+r__light_details	0	integer value in range [0,1]
+r__light_dyn_shared	1	integer value in range [0,1]
+r__light_falloff	1.	float value in range [0.000,1.000]
+r__light_falloff_core	4.	float value in range [0.000,64.000]
+r__light_falloff_gain	1.7	float value in range [0.100,10.000]
+r__light_shadow_budget	0	integer value in range [0,64]
+r__light_shadow_cache	1	integer value in range [0,2]
+r__local_exposure	1.	float value in range [0.000,1.000]
+r__lod_bright	1.	float value in range [0.200,2.000]
+r__lod_hemi	2.	float value in range [0.000,2.000]
+r__lod_sat	1.4	float value in range [0.000,3.000]
+r__low_latency	st_low_latency_on	st_low_latency_off/st_low_latency_on/st_low_latency_boost
+r__macro_relief	0.1	float value in range [0.000,2.000]
+r__macro_tint	0.6	float value in range [0.000,1.000]
+r__macro_var	0.5	float value in range [0.000,1.000]
+r__macro_var_end	250.	float value in range [10.000,1000.000]
+r__macro_var_scale	16.	float value in range [2.000,64.000]
+r__macro_var_start	40.	float value in range [0.000,300.000]
+r__mask_jitter	0.005	float value in range [0.000,0.050]
+r__mblur	0	integer value in range [0,1]
+r__mblur_shutter	0.5	float value in range [0.000,1.000]
+r__motion_vectors	0	integer value in range [0,1]
+r__mt_dynamic	1	integer value in range [0,1]
+r__mt_static	1	integer value in range [0,1]
+r__npc_torch_shadow	0	integer value in range [0,1]
+r__offload_agree	3.	float value in range [0.000,60.000]
+r__offload_dwell	10.	float value in range [0.000,600.000]
+r__offload_margin	0.1	float value in range [0.000,1.000]
+r__offload_recall	120.	float value in range [0.000,3600.000]
+r__offload_smooth	1.	float value in range [0.050,10.000]
+r__offload_warmup	30.	float value in range [0.000,120.000]
+r__optimize_static_geom	st_optimize_med	st_optimize_off/st_optimize_low/st_optimize_med/st_optimize_high
+r__parallax_debug	0	integer value in range [0,3]
+r__parallax_depth	0.0105	float value in range [0.000,0.200]
+r__parallax_force	1	integer value in range [0,1]
+r__parallax_samples	32	integer value in range [4,64]
+r__parallax_samples_min	2	integer value in range [1,16]
+r__parallax_shadow	4.	float value in range [0.000,16.000]
+r__parallax_shadow_samples	8	integer value in range [2,32]
+r__parallax_start	8.	float value in range [0.000,300.000]
+r__parallax_stop	12.	float value in range [0.000,300.000]
+r__particle_dist	150	integer value in range [0,1000]
+r__particle_light	1	integer value in range [0,3]
+r__pbr_metal	0.5	float value in range [0.000,1.000]
+r__pieces_stream	1	integer value in range [0,1]
+r__puddle_fill	1	integer value in range [0,1]
+r__puddles	1	integer value in range [0,1]
+r__puddles_buildup	90.	float value in range [5.000,600.000]
+r__puddles_damp	0.1	float value in range [0.000,1.000]
+r__puddles_dark	0.65	float value in range [0.200,1.000]
+r__puddles_debug	0	integer value in range [0,3]
+r__puddles_dist	20	integer value in range [5,200]
+r__puddles_dry	4.	float value in range [0.500,20.000]
+r__puddles_edge	0.3	float value in range [0.000,1.000]
+r__puddles_facing	0.03	float value in range [0.000,1.000]
+r__puddles_force	0.	float value in range [0.000,1.000]
+r__puddles_gbuf	0	integer value in range [0,1]
+r__puddles_gloss	1.	float value in range [0.000,1.000]
+r__puddles_refl	1	integer value in range [0,2]
+r__puddles_refl_power	1.	float value in range [0.000,4.000]
+r__puddles_rim	0.72	float value in range [0.000,1.000]
+r__puddles_rim_width	0.22	float value in range [0.010,1.000]
+r__puddles_ripple	1.	float value in range [0.000,4.000]
+r__puddles_size	0.6	float value in range [0.000,1.000]
+r__puddles_sky	1.	float value in range [0.000,1.000]
+r__rain_bright	2.2	float value in range [0.500,6.000]
+r__rain_drops	6000	integer value in range [500,20000]
+r__rain_len	2.	float value in range [0.200,8.000]
+r__rain_quality	2	integer value in range [1,4]
+r__rain_radius	14.	float value in range [5.000,40.000]
+r__rain_splash	1.	float value in range [0.000,1.000]
+r__rain_splash_bright	0.9	float value in range [0.100,4.000]
+r__rain_splash_time	0.1	float value in range [0.060,0.200]
+r__rain_width	0.2	float value in range [0.020,0.500]
+r__reeds	1	integer value in range [0,1]
+r__rt_debug	0	integer value in range [0,9]
+r__rt_gi	0	integer value in range [0,1]
+r__rt_quality	st_rt_medium	st_rt_low/st_rt_medium/st_rt_high/st_rt_ultra
+r__rt_reflections	0	integer value in range [0,1]
+r__rt_shadows	0	integer value in range [0,1]
+r__rtao	0	integer value in range [0,1]
+r__screenshot_every	0	integer value in range [0,100000]
+r__season	calendar	calendar/game/january/february/march/april/may/june/july/august/september/october/november/december
+r__season_day	15	integer value in range [1,31]
+r__season_daylight	on	'on/off' or '1/0'
+r__season_weather	on	'on/off' or '1/0'
+r__shells	128	integer value in range [0,1024]
+r__shrubs	1	integer value in range [0,1]
+r__shrubs_species_pin		(no arguments)
+r__smaa	0	integer value in range [0,1]
+r__smap_depth_bias	1	integer value in range [0,256]
+r__smap_slope_bias	2.	float value in range [0.000,8.000]
+r__snow_glint	1.	float value in range [0.000,4.000]
+r__snow_shadow	1	integer value in range [0,1]
+r__snow_shells	1	integer value in range [0,1]
+r__snow_stats		(no arguments)
+r__snow_window_probe		(no arguments)
+r__spec_f0	0.8	float value in range [0.000,4.000]
+r__spec_f0_max	0.16	float value in range [0.020,1.000]
+r__spec_ggx	1	integer value in range [0,4]
+r__spec_smooth	3.	float value in range [0.000,8.000]
+r__ssr	2	integer value in range [0,2]
+r__sss	0.	float value in range [0.000,1.000]
+r__sss_len	0.35	float value in range [0.050,2.000]
+r__sss_steps	8.	float value in range [2.000,32.000]
+r__sss_thick	0.5	float value in range [0.050,3.000]
+r__submit_thread	1	integer value in range [0,1]
+r__sun_cache_ms	0	integer value in range [0,1000]
+r__sun_cascade_blend	0.2	float value in range [0.000,0.500]
+r__sun_cascade_far	160.	float value in range [60.000,800.000]
+r__sun_cascade_mid	40.	float value in range [20.000,200.000]
+r__sun_shadow_fade	140.	float value in range [20.000,800.000]
+r__supersample	1	integer value in range [1,8]
+r__taa	0	integer value in range [0,1]
+r__terrain_blend	1.	float value in range [0.000,1.000]
+r__texload_stats		(no arguments)
+r__tf_aniso	16	integer value in range [1,16]
+r__tonemap_desat	8.	float value in range [1.000,32.000]
+r__tonemap_hue	1.	float value in range [0.000,1.000]
+r__tonemap_white	1.7	float value in range [0.000,8.000]
+r__tree_batch	1	integer value in range [0,1]
+r__trees	1	integer value in range [0,1]
+r__trees_bb_dump		(no arguments)
+r__trees_bb_rebake		(no arguments)
+r__trees_cut	1	integer value in range [0,1]
+r__trees_kind_pin		(no arguments)
+r__trees_lod_scale	1.	float value in range [0.050,20.000]
+r__trees_occlusion	1	integer value in range [0,1]
+r__trees_probe		(no arguments)
+r__trees_species_pin		(no arguments)
+r__trees_st_far	2	integer value in range [0,8]
+r__trees_st_lod	-1	integer value in range [-1,7]
+r__trees_stats		(no arguments)
+r__upscale_sharpness	0.3	float value in range [0.000,1.000]
+r__veg_discard	0.5	float value in range [0.200,16.000]
+r__veg_mt	1	integer value in range [0,1]
+r__visor_drops	512	integer value in range [0,1024]
+r__visor_drops_stats		(no arguments)
+r__voxel_detail	1.	float value in range [0.500,4.000]
+r__vram_census		(no arguments)
+r__vrs	-1	integer value in range [-1,2]
+r__vrs_debug	0	integer value in range [0,1]
+r__vrs_edge	1.	float value in range [0.250,4.000]
+r__vrs_force	0	integer value in range [0,2]
+r__vrs_log	0	integer value in range [0,100000]
+r__vrs_passes	255	integer value in range [0,255]
+r__vrs_threshold	1.	float value in range [0.250,4.000]
+r__wallmark_ttl	50.	float value in range [1.000,600.000]
+r__wallmarks_on_skeleton	0	integer value in range [0,1]
+r__water_caustics	0	integer value in range [0,1]
+r__water_ripple	512	integer value in range [0,1024]
+r__water_ripple_stats		(no arguments)
+r__water_underwater	3	integer value in range [1,4]
+r__water_waves	8	integer value in range [0,8]
+r__wet_detail	2	integer value in range [0,2]
+r__wmark_bump	3.	float value in range [0.000,16.000]
+r__wmark_gbuf	1	integer value in range [0,2]
+r__wmark_gloss	0.	float value in range [0.000,1.000]
+r__wmark_gloss_blood	0.2	float value in range [0.000,1.000]
+r__xess	st_xess_off	st_xess_off/st_xess_native/st_xess_ultra_quality_plus/st_xess_ultra_quality/st_xess_quality/st_xess_balanced/st_xess_performance/st_xess_ultra_performance
+render_memory_stats		(no arguments)
+renderer	?	renderer_r6
+rs_always_active	off	'on/off' or '1/0'
+rs_c_brightness	1.	float value in range [0.500,1.500]
+rs_c_contrast	1.	float value in range [0.500,1.500]
+rs_c_gamma	1.	float value in range [0.500,1.500]
+rs_cam_pos	off	'on/off' or '1/0'
+rs_detail	on	'on/off' or '1/0'
+rs_editor		(no arguments)
+rs_fps	off	'on/off' or '1/0'
+rs_fps_graph	off	'on/off' or '1/0'
+rs_fps_limit	0	integer value in range [0,501]
+rs_fullscreen	off	'on/off' or '1/0'
+rs_hom_depth_draw	off	'on/off' or '1/0'
+rs_render_dynamics	on	'on/off' or '1/0'
+rs_render_particles	on	'on/off' or '1/0'
+rs_render_statics	on	'on/off' or '1/0'
+rs_skeleton_update	32	integer value in range [2,128]
+rs_stats	off	'on/off' or '1/0'
+rs_v_sync	off	'on/off' or '1/0'
+rs_vis_distance	1.	float value in range [0.400,1.500]
+rs_vsync	st_vsync_off	st_vsync_off/st_vsync_on/st_vsync_adaptive
+rs_wireframe	off	'on/off' or '1/0'
+run_script	<script_name> (Specify script name!)	(no arguments)
+run_string	<script_name.function()> (Specify script and function name!)	(no arguments)
+save		(no arguments)
+save_silent		(no arguments)
+screenshot		(no arguments)
+session_report		(no arguments)
+shaders_var_w	0.	float value in range [-1.000,1.000]
+shaders_var_x	0.	float value in range [-1.000,1.000]
+shaders_var_y	0.	float value in range [-1.000,1.000]
+shaders_var_z	0.	float value in range [-1.000,1.000]
+slot_0		string with up to 32 characters
+slot_1		string with up to 32 characters
+slot_2		string with up to 32 characters
+slot_3		string with up to 32 characters
+snd_acceleration	on	'on/off' or '1/0'
+snd_cache_size	32	integer value in range [4,64]
+snd_device	(asks the machine or the running level)	
+snd_efx	on	'on/off' or '1/0'
+snd_geom_reverb	1	integer value in range [0,2]
+snd_occlusion_hf	2000.	float value in range [0.000,6000.000]
+snd_precache_all	off	off/on
+snd_restart		(no arguments)
+snd_streamer_mode	0	integer value in range [0,1]
+snd_targets	256	integer value in range [4,256]
+snd_use_float32	on	'on/off' or '1/0'
+snd_volume_eff	1.	float value in range [0.000,1.000]
+snd_volume_music	1.	float value in range [0.000,1.000]
+start		(no arguments)
+start_time_single	1.1.1 12:0:0.0	(no arguments)
+stat_memory		(no arguments)
+stat_motions		(no arguments)
+stat_textures		(no arguments)
+sv_dedicated_server_update_rate	100	integer value in range [1,1000]
+texture_lod	1	integer value in range [0,4]
+time_dilation_inventory	off	'on/off' or '1/0'
+time_dilation_pda	off	'on/off' or '1/0'
+time_factor	1.000000	[0.001 - 1000.0]
+time_factor_single	10.	float value in range [0.000,1000.000]
+ui_color_accent	default	#rrggbb | default
+ui_color_main	default	#rrggbb | default
+ui_cursor_sens	1.	float value in range [0.100,10.000]
+ui_icons_3d	1	integer value in range [0,1]
+ui_inv_hotkeys	0	integer value in range [0,1]
+ui_inv_sort	default	default/type/name/weight/price/condition
+ui_restart		(no arguments)
+ui_style	(asks the machine or the running level)	
+ui_time_factor	1.000000	[0.001 - 1.0]
+unbind		(no arguments)
+unbind_console		(no arguments)
+unbind_gpad		(no arguments)
+unbind_sec		(no arguments)
+unbindall		(no arguments)
+vid_fps_limit	st_opt_fps_unlimited	st_opt_fps_unlimited/30/60/75/90/120/144/165/240
+vid_mode	(asks the machine or the running level)	
+vid_monitor	(asks the machine or the running level)	
+vid_restart		(no arguments)
+vid_window_mode	st_opt_fullscreen_borderless	st_opt_windowed/st_opt_fullscreen_borderless/st_opt_fullscreen
+visor_rate		(no arguments)
+visor_wipe		(no arguments)
+visor_worn		(no arguments)
+weather_list		(no arguments)
+wind_dbg	0	integer value in range [0,3]
+wind_force		wind_force [0..1.25|-1] - pin or release the wind ceiling
+wind_freeze		wind_freeze [0|1] - hold the wind field still
+wind_seed		wind_seed [N] - show or pin the wind service seed
+wpn_aim_toggle	0	integer value in range [0,1]
+wpn_fault_dbg	0	integer value in range [0,1]
+xms_catalog		the mod catalog: refresh | thumbs | vt <id> | reviews <id> | review <id> <stars> <text> | after <command>; no argument lists it
+xms_conflicts		(no arguments)
+xms_disable		switch an XMS module off (next start)
+xms_enable		switch an XMS module back on (next start)
+xms_forget		drop what the game in progress keeps of an absent module (its objects and saved data)
+xms_install		install a module the mod catalog lists (next start)
+xms_level_dress		(no arguments)
+xms_list		(no arguments)
+xms_modes		show or set active XMS game modes (comma list, 'none' to clear)
+xms_mods		open the Mods window of the main menu; xms_mods help lists what it can do there
+xms_protect		whether scripts run in protected mode, and why (MOD_CATALOG 9)
+xms_remove		remove an XMS module (next start); xms_remove_cancel takes it back
+xms_remove_cancel		keep a module whose removal was requested
+xms_screens		(no arguments)
+xms_screens_force		(no arguments)
+xms_seasonal_screens	1	integer value in range [0,1]
+xms_update		check an XMS module (or 'all') for a release and download it
+xms_update_status		list XMS modules with the state of their updates
+xms_why		explain which XMS module provides or overrides a path/section/key
+xms_world		show or change the mode's world: rules, area, closed transitions

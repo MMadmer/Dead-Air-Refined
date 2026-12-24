@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "xrServer.h"
-#include "xrMessages.h"
+#include "game_event.h"
 #include "xrServer_Objects.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "xrServer_Objects_ALife_Monsters.h"
@@ -13,21 +13,6 @@
 
 namespace
 {
-void begin_event(NET_Packet& P, u16 type, u16 destination)
-{
-    P.w_begin(M_EVENT);
-    P.w_u32(Level().timeServer());
-    P.w_u16(type);
-    P.w_u16(destination);
-}
-
-// One of the events of an M_EVENT_PACK: its size, its bytes.
-void pack_event(NET_Packet& pack, const NET_Packet& event)
-{
-    pack.w_u8(u8(event.B.count));
-    pack.w(&event.B.data, event.B.count);
-}
-
 bool lives_in_level(u16 id)
 {
     IGameObject* object = Level().Objects.net_Find(id);
@@ -38,151 +23,142 @@ bool lives_in_level(u16 id)
 }
 } // namespace
 
-void xrServer::Process_event(NET_Packet& P)
+void xrServer::Apply(const GameEvent& event)
 {
-    u32 timestamp;
-    u16 type;
-    u16 destination;
-    P.r_u32(timestamp);
-    P.r_u16(type);
-    P.r_u16(destination);
-
-    CSE_Abstract* receiver = ID_to_entity(destination);
-    if (receiver)
+    CSE_Abstract* const receiver = ID_to_entity(event.dest);
+    switch (event.type)
     {
-        R_ASSERT(receiver->owner);
-        receiver->OnEvent(P, type);
-    }
-
-    switch (type)
-    {
-    case GE_INFO_TRANSFER:
-    case GE_WPN_STATE_CHANGE:
-    case GE_ZONE_STATE_CHANGE:
-    case GE_ACTOR_JUMPING:
-    case GEG_PLAYER_ATTACH_HOLDER:
-    case GEG_PLAYER_DETACH_HOLDER:
-    case GEG_PLAYER_ITEM2SLOT:
-    case GEG_PLAYER_ITEM2BELT:
-    case GEG_PLAYER_ITEM2RUCK:
-    case GE_GRENADE_EXPLODE:
-    case GE_ADDON_ATTACH:
-    case GE_ADDON_DETACH:
-    case GE_INV_ACTION:
-    case GE_CHANGE_POS:
-    case GEG_PLAYER_DISABLE_SPRINT:
-    case GEG_PLAYER_WEAPON_HIDE_STATE:
-    case GEG_PLAYER_ACTIVATE_SLOT:
-    case GEG_PLAYER_ITEM_EAT: Send(P); break;
-
-    case GEG_PLAYER_ACTIVATEARTEFACT: Process_event_activate(P, destination, P.r_u16()); break;
-
     case GE_TRADE_BUY:
-    case GE_OWNERSHIP_TAKE: Process_event_ownership(P, destination); break;
+    case GE_OWNERSHIP_TAKE:
+        if (Take(event.dest, event.as<GameEvent::Object>().id))
+            Tell(event);
+        break;
 
     case GE_TRADE_SELL:
     case GE_OWNERSHIP_REJECT:
-    case GE_LAUNCH_ROCKET: Process_event_reject(P, destination, P.r_u16()); break;
+    case GE_LAUNCH_ROCKET:
+        if (Reject(event.dest, event.as<GameEvent::Release>().item))
+            Tell(event);
+        break;
 
-    case GE_DESTROY: Process_event_destroy(P, destination, nullptr); break;
+    case GE_DESTROY: Destroy(event.dest); break;
 
-    case GE_HIT:
-    case GE_HIT_STATISTIC: m_hits.Push(P); break;
+    case GE_DIE:
+        if (const u16 killer = event.as<GameEvent::Object>().id; Die(event.dest, killer))
+        {
+            Tell(event);
+            Tell(GameEvent{ GE_KILL_SOMEONE, killer, GameEvent::Object{ event.dest } });
+        }
+        break;
 
-    case GE_DIE: Process_event_die(P, timestamp, destination); break;
+    case GEG_PLAYER_ACTIVATEARTEFACT:
+        if (MayActivate(event.dest, event.as<GameEvent::Object>().id))
+            Tell(event);
+        break;
 
+    case GE_WPN_STATE_CHANGE:
+        if (CSE_ALifeItemWeapon* weapon = smart_cast<CSE_ALifeItemWeapon*>(receiver))
+            weapon->wpn_state = event.as<GameEvent::ItemState>().state;
+        Tell(event);
+        break;
+
+    // What the server alone keeps.
     case GE_ASSIGN_KILLER:
-    {
         // The hit may come before the entity's destruction is known: there is nobody to mark then.
-        const u16 id_src = P.r_u16();
         if (CSE_ALifeCreatureAbstract* creature = smart_cast<CSE_ALifeCreatureAbstract*>(receiver))
-            creature->set_killer_id(id_src);
+            creature->set_killer_id(event.as<GameEvent::Object>().id);
         break;
-    }
+
     case GE_CHANGE_VISUAL:
-    {
-        CSE_Visual* visual = smart_cast<CSE_Visual*>(receiver);
-        VERIFY(visual);
-        string256 name;
-        P.r_stringZ_s(name);
-        visual->set_visual(name);
+        if (CSE_Visual* visual = smart_cast<CSE_Visual*>(receiver))
+            visual->set_visual(event.as<GameEvent::Name>().name.c_str());
         break;
-    }
+
     case GE_INSTALL_UPGRADE:
-    {
-        shared_str upgrade_id;
-        P.r_stringZ(upgrade_id);
         if (CSE_ALifeInventoryItem* item = smart_cast<CSE_ALifeInventoryItem*>(receiver))
-            item->add_upgrade(upgrade_id);
+            item->add_upgrade(event.as<GameEvent::Name>().name);
         break;
-    }
+
     case GE_INV_BOX_STATUS:
-    {
-        const bool can_take = P.r_u8() == 1;
-        const bool closed = P.r_u8() == 1;
-        shared_str tip_text;
-        P.r_stringZ(tip_text);
         if (CSE_ALifeInventoryBox* box = smart_cast<CSE_ALifeInventoryBox*>(receiver))
         {
-            box->m_can_take = can_take;
-            box->m_closed = closed;
-            box->m_tip_text = tip_text;
+            const auto& status = event.as<GameEvent::BoxStatus>();
+            box->m_can_take = status.can_take;
+            box->m_closed = status.closed;
+            box->m_tip_text = status.tip;
         }
         break;
-    }
+
     case GE_INV_OWNER_STATUS:
-    {
-        const bool can_take = P.r_u8() == 1;
-        const bool closed = P.r_u8() == 1;
         if (CSE_ALifeTraderAbstract* owner = smart_cast<CSE_ALifeTraderAbstract*>(receiver))
         {
-            owner->m_deadbody_can_take = can_take;
-            owner->m_deadbody_closed = closed;
+            const auto& status = event.as<GameEvent::CorpseStatus>();
+            owner->m_deadbody_can_take = status.can_take;
+            owner->m_deadbody_closed = status.closed;
         }
         break;
-    }
-    case GE_MONEY: smart_cast<CSE_ALifeTraderAbstract*>(receiver)->m_dwMoney = P.r_u32(); break;
 
-    case GE_TELEPORT_OBJECT: game->teleport_object(P, destination); break;
-    case GE_ADD_RESTRICTION: game->add_restriction(P, destination); break;
-    case GE_REMOVE_RESTRICTION: game->remove_restriction(P, destination); break;
-    case GE_REMOVE_ALL_RESTRICTIONS: game->remove_all_restrictions(P, destination); break;
+    case GE_MONEY:
+        if (CSE_ALifeTraderAbstract* owner = smart_cast<CSE_ALifeTraderAbstract*>(receiver))
+            owner->m_dwMoney = event.as<GameEvent::Money>().amount;
+        else
+            Msg("! Money for [%u], who is gone or carries none", event.dest);
+        break;
 
-    default: Msg("! SV: event [%d] to [%d] is not one the server knows", type, destination); break;
+    case GE_TELEPORT_OBJECT:
+        if (ai().get_alife())
+        {
+            const auto& to = event.as<GameEvent::Teleport>();
+            game->alife().teleport_object(event.dest, to.game_vertex, to.level_vertex, to.position);
+        }
+        break;
+
+    case GE_ADD_RESTRICTION:
+        if (ai().get_alife())
+        {
+            const auto& restriction = event.as<GameEvent::Restriction>();
+            game->alife().add_restriction(event.dest, restriction.restrictor, restriction.type);
+        }
+        break;
+
+    case GE_REMOVE_RESTRICTION:
+        if (ai().get_alife())
+        {
+            const auto& restriction = event.as<GameEvent::Restriction>();
+            game->alife().remove_restriction(event.dest, restriction.restrictor, restriction.type);
+        }
+        break;
+
+    case GE_REMOVE_ALL_RESTRICTIONS:
+        if (ai().get_alife())
+            game->alife().remove_all_restrictions(event.dest, event.as<GameEvent::Restrictions>().type);
+        break;
+
+    default: Tell(event); break;
     }
 
     VERIFY(verify_entities());
 }
 
-void xrServer::Process_event_die(NET_Packet& P, u32 timestamp, u16 id_dest)
+bool xrServer::Die(u16 id, u16 id_killer)
 {
-    const u16 id_src = P.r_u16();
-
     // The hit event may come before the destroy event.
-    CSE_Abstract* e_dest = ID_to_entity(id_dest);
+    CSE_Abstract* e_dest = ID_to_entity(id);
     if (!e_dest)
-        return;
+        return false;
 
-    CSE_Abstract* e_src = ID_to_entity(id_src);
+    CSE_Abstract* e_src = ID_to_entity(id_killer);
     VERIFY(e_src);
     if (!e_src)
     {
         Msg("! ERROR: SV: src killer not exist.");
-        return;
+        return false;
     }
     game->on_death(e_dest, e_src);
-
-    Send(P);
-
-    P.w_begin(M_EVENT);
-    P.w_u32(timestamp);
-    P.w_u16(GE_KILL_SOMEONE);
-    P.w_u16(id_src);
-    P.w_u16(id_dest);
-    Send(P);
+    return true;
 }
 
-void xrServer::Process_event_activate(NET_Packet& P, u16 id_parent, u16 id_entity)
+bool xrServer::MayActivate(u16 id_parent, u16 id_entity) const
 {
     const CSE_Abstract* e_parent = ID_to_entity(id_parent);
     const CSE_Abstract* e_entity = ID_to_entity(id_entity);
@@ -193,48 +169,49 @@ void xrServer::Process_event_activate(NET_Packet& P, u16 id_parent, u16 id_entit
     R_ASSERT2(e_entity,
         make_string("entity not found. id_parent=%d id_entity=%d frame=%d", id_parent, id_entity, Device.dwFrame));
 
-    if (e_entity->ID_Parent == 0xffff)
-    {
-        Msg("~ ERROR: can't activate independant object. entity[%s:%d], parent[%s:%d], section[%s]",
-            e_entity->name_replace(), id_entity, e_parent->name_replace(), id_parent, e_entity->s_name.c_str());
-        return;
-    }
-    Send(P);
+    if (e_entity->ID_Parent != 0xffff)
+        return true;
+
+    Msg("~ ERROR: can't activate independant object. entity[%s:%d], parent[%s:%d], section[%s]",
+        e_entity->name_replace(), id_entity, e_parent->name_replace(), id_parent, e_entity->s_name.c_str());
+    return false;
 }
 
-void xrServer::Process_event_ownership(NET_Packet& P, u16 id_parent)
+// True when the parent holds the entity now and did not before, and the parent's object is to hear of it: one that is
+// still to be made is given to it as it is made.
+bool xrServer::Take(u16 id_parent, u16 id_entity)
 {
-    const u16 id_entity = P.r_u16();
     CSE_Abstract* e_parent = ID_to_entity(id_parent);
     CSE_Abstract* e_entity = ID_to_entity(id_entity);
     if (!e_parent)
     {
         Msg("! ERROR on ownership: parent not found. parent_id = [%d], entity_id = [%d], frame = [%d].", id_parent,
             id_entity, Device.dwFrame);
-        return;
+        return false;
     }
     if (!e_entity)
-        return;
+        return false;
 
-    for (const u16 id : { id_parent, id_entity })
+    for (const CSE_Abstract* entity : { e_parent, e_entity })
     {
-        if (lives_in_level(id))
+        if (entity->spawn_ticket || lives_in_level(entity->ID))
             continue;
         Msg("! ERROR on ownership: %s object is not valid on sv client. parent_id = [%d], entity_id = [%d], frame = [%d]",
-            id == id_parent ? "parent" : "entity", id_parent, id_entity, Device.dwFrame);
-        return;
+            entity == e_parent ? "parent" : "entity", id_parent, id_entity, Device.dwFrame);
+        return false;
     }
 
     if (e_entity->ID_Parent != 0xffff)
-        return;
+        return false;
 
     game->OnTouch(id_parent, id_entity);
     e_entity->ID_Parent = id_parent;
     e_parent->children.push_back(id_entity);
-    Send(P);
+    return !e_entity->spawn_ticket;
 }
 
-bool xrServer::Process_event_reject(NET_Packet& P, u16 id_parent, u16 id_entity, bool send_message)
+// True when the parent held the entity and holds it no more, and their objects are to hear of it.
+bool xrServer::Reject(u16 id_parent, u16 id_entity)
 {
     CSE_Abstract* e_parent = ID_to_entity(id_parent);
     CSE_Abstract* e_entity = ID_to_entity(id_entity);
@@ -271,62 +248,59 @@ bool xrServer::Process_event_reject(NET_Packet& P, u16 id_parent, u16 id_entity,
     game->OnDetach(id_parent, id_entity);
     e_entity->ID_Parent = 0xffff;
     children.erase(child);
+    if (!e_entity->spawn_ticket)
+        return true;
 
-    if (send_message)
-        Send(P);
-    return true;
+    // Its object is still to be made: by itself then, where the holder stands.
+    const IGameObject* const holder = Level().Objects.net_Find(id_parent);
+    e_entity->o_Position = holder ? holder->Position() : e_parent->o_Position;
+    return false;
 }
 
-// What an entity holds goes with it: the whole family leaves in one pack of events, the children first.
-void xrServer::Process_event_destroy(NET_Packet& P, u16 id_dest, NET_Packet* pack)
+// What an entity holds goes with it, the children first.
+void xrServer::Destroy(u16 id)
 {
 #ifdef DEBUG
     if (dbg_net_Draw_Flags.test(dbg_destroy))
-        Msg("sv destroy object [%d] [%d]", id_dest, Device.dwFrame);
+        Msg("sv destroy object [%d] [%d]", id, Device.dwFrame);
 #endif
 
-    CSE_Abstract* e_dest = ID_to_entity(id_dest);
+    CSE_Abstract* e_dest = ID_to_entity(id);
     if (!e_dest)
     {
-        Msg("! SV:ge_destroy: [%d] not found on server", id_dest);
+        Msg("! SV:ge_destroy: [%d] not found on server", id);
         return;
-    }
-    const u16 parent_id = e_dest->ID_Parent;
-
-    const bool own_pack = !pack;
-    NET_Packet family;
-    if (own_pack && (parent_id != 0xffff || !e_dest->children.empty()))
-    {
-        family.w_begin(M_EVENT_PACK);
-        pack = &family;
     }
 
     while (!e_dest->children.empty())
-        Process_event_destroy(P, e_dest->children.front(), pack);
-
-    if (pack)
     {
-        NET_Packet event;
-        if (parent_id != 0xffff && Process_event_reject(P, parent_id, id_dest, false))
-        {
-            begin_event(event, GE_OWNERSHIP_REJECT, parent_id);
-            event.w_u16(id_dest);
-            event.w_u8(1);
-            pack_event(*pack, event);
-        }
-        begin_event(event, GE_DESTROY, id_dest);
-        pack_event(*pack, event);
-
-        if (own_pack)
-            Send(*pack);
+        const u16 child = e_dest->children.front();
+        Destroy(child);
+        std::erase(e_dest->children, child); // one that is not the server's any more, or another's
     }
-    else
-        Send(P);
 
-    if (e_dest->m_bALifeControl && ai().get_alife() && ai().alife().objects().object(id_dest, true))
+    const u16 parent_id = e_dest->ID_Parent;
+    if (parent_id != 0xffff && Reject(parent_id, id))
+        Tell(GameEvent{ GE_OWNERSHIP_REJECT, parent_id, GameEvent::Release{ id, true } });
+    if (!e_dest->spawn_ticket)
+        Tell(GameEvent{ GE_DESTROY, id });
+
+    if (e_dest->m_bALifeControl && ai().get_alife() && ai().alife().objects().object(id, true))
         game->alife().release(e_dest, false);
 
     entity_Destroy(e_dest);
+}
+
+void xrServer::ReadState(CSE_Abstract& entity, NET_Packet& P, const u32 size)
+{
+    const u32 start = P.r_tell();
+    entity.UPDATE_Read(P);
+    if (P.r_tell() - start == size)
+        return;
+    string16 clsid;
+    CLSID2TEXT(entity.m_tClassID, clsid);
+    xrDebug::Fatal(DEBUG_INFO, "UPDATE_Read of '%s' [%s][%u] reads %u bytes of a state of %u", clsid,
+        entity.name_replace(), entity.ID, P.r_tell() - start, size);
 }
 
 void xrServer::Process_update(NET_Packet& P)
@@ -335,25 +309,11 @@ void xrServer::Process_update(NET_Packet& P)
     {
         const u16 ID = P.r_u16();
         const u8 size = P.r_u8();
-        const u32 start = P.r_tell();
 
-        CSE_Abstract* E = ID_to_entity(ID);
-        if (!E)
-        {
+        if (CSE_Abstract* const entity = ID_to_entity(ID))
+            ReadState(*entity, P, size);
+        else
             P.r_advance(size);
-            continue;
-        }
-
-        E->UPDATE_Read(P);
-        if (P.r_tell() - start != size)
-        {
-            string16 clsid;
-            CLSID2TEXT(E->m_tClassID, clsid);
-            xrDebug::Fatal(DEBUG_INFO,
-                "Size from '%s' CSE_* UPDATE_Read does not match its net_Export: "
-                "r_tell() = %d, pos = %d, objectID = %d, expected = %u, actual = %u",
-                clsid, P.r_tell(), start, E->ID, size, P.r_tell() - start);
-        }
     }
 }
 

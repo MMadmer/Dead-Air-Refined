@@ -1,7 +1,6 @@
 #pragma once
 
-#include "id_generator.h"
-#include "packet_queue.h"
+#include "object_ids.h"
 #include "xrCommon/xr_unordered_map.h"
 #include "xrCore/client_id.h"
 #include "xrCore/FTimer.h"
@@ -9,8 +8,9 @@
 class CSE_Abstract;
 class NET_Packet;
 class game_sv_GameState;
-
-constexpr u32 NET_Latency = 50; // time in (ms)
+struct GameEvent;
+struct LevelRestart;
+struct SpawnNotice;
 
 using xrS_entities = xr_unordered_map<u16, CSE_Abstract*>;
 
@@ -23,17 +23,6 @@ struct xrClientData
 
 class xrServer
 {
-    using id_generator_type = CID_Generator<u32, // time identifier type
-        u8, // compressed id type
-        u16, // id type
-        u8, // block id type
-        u16, // chunk id type
-        0, // min value
-        u16(-2), // max value
-        256, // block size
-        u16(-1) // invalid id
-        >;
-
     struct ServerStatistics
     {
         CStatTimer Update;
@@ -44,37 +33,65 @@ class xrServer
     };
 
     xrS_entities entities;
-    id_generator_type m_tID_Generator;
+    ObjectIds m_ids;
     xr_unique_ptr<xrClientData> m_client;
     game_sv_GameState* game{};
-    PacketQueue m_hits; // told to the player with the server's next update
     ServerStatistics stats;
+    u32 m_last_ticket{};
+
+public:
+    // Holds an entity while the level makes its object: one that is destroyed meanwhile goes when this does.
+    class Held
+    {
+        friend xrServer;
+        xrServer& m_server;
+        CSE_Abstract* m_entity;
+        bool m_destroyed{};
+
+    public:
+        Held(xrServer& server, CSE_Abstract& entity);
+        ~Held();
+        Held(const Held&) = delete;
+        Held& operator=(const Held&) = delete;
+    };
+
+private:
+    Held* m_held{};
 
 public:
     ~xrServer();
 
     void Connect(shared_str& options);
-    // The player joins: the whole world is sent, and from here on every change of it.
+    // The player joins: the level is told of the whole world, and from here on of every change of it.
     void ConnectPlayer();
     void Disconnect();
     void Update();
     void SLS_Default();
     void SLS_Clear();
 
-    // What the player says.
+    // What a packet says: a spawn, the state of the level's objects, or anything a script writes.
     void OnMessage(NET_Packet& P);
-    // To the player, once there is one.
-    void Send(const NET_Packet& P);
+    // What happens to an object of the level: its entity changes at once, and the level is told what the object itself
+    // has to hear.
+    void Apply(const GameEvent& event);
+    // The game of that name in place of the one there is.
+    void LoadGame(const shared_str& name);
 
     [[nodiscard]] game_sv_GameState* GetGameState() const { return game; }
 
-    void clear_ids() { m_tID_Generator = id_generator_type(); }
-    u16 PerformIDgen(u16 ID) { return m_tID_Generator.tfGetID(ID); }
-    void FreeID(u16 ID, u32 time) { m_tID_Generator.vfFreeID(ID, time); }
+    void clear_ids() { m_ids.Reset(); }
+    // The very id that is asked for, which nobody may have, or the next one for 0xffff.
+    u16 PerformIDgen(u16 ID);
+    void FreeID(u16 ID) { m_ids.GiveBack(ID); }
+    [[nodiscard]] ObjectIds& Ids() { return m_ids; }
 
-    // Makes an entity of a spawn packet, or brings the simulator's own (`existing`) online.
-    CSE_Abstract* Process_spawn(NET_Packet& P, CSE_Abstract* existing = nullptr);
-    void Perform_reject(CSE_Abstract* what, CSE_Abstract* from, int delta);
+    // Makes an entity of a spawn packet.
+    CSE_Abstract* Process_spawn(NET_Packet& P);
+    // An entity of the simulator's own comes to the level.
+    void BringOnline(CSE_Abstract& entity);
+    // What an object of the level says of itself, for its entity.
+    static void ReadState(CSE_Abstract& entity, NET_Packet& P, u32 size);
+    void Perform_reject(CSE_Abstract* what, CSE_Abstract* from);
     void Perform_destroy(CSE_Abstract* object);
 
     CSE_Abstract* entity_Create(pcstr name);
@@ -91,17 +108,24 @@ public:
 #endif
 
 private:
-    void SendHits();
-    void Perform_connect_spawn(CSE_Abstract* E, NET_Packet& P);
+    // To the level, once the player has joined.
+    void Tell(const GameEvent& event);
+    void Tell(const SpawnNotice& spawn);
+    void Tell(const LevelRestart& restart);
+
+    // An entity becomes the server's, and the player's when it is the one he plays.
+    void Enter(CSE_Abstract& entity);
+    // The level is to make its object, once the player has joined.
+    void Announce(CSE_Abstract& entity, bool at_once);
 
     void Process_update(NET_Packet& P);
     void Process_save(NET_Packet& P);
-    void Process_event(NET_Packet& P);
-    void Process_event_ownership(NET_Packet& P, u16 id_parent);
-    bool Process_event_reject(NET_Packet& P, u16 id_parent, u16 id_entity, bool send_message = true);
-    void Process_event_destroy(NET_Packet& P, u16 id_dest, NET_Packet* pack);
-    void Process_event_activate(NET_Packet& P, u16 id_parent, u16 id_entity);
-    void Process_event_die(NET_Packet& P, u32 timestamp, u16 id_dest);
+
+    bool Take(u16 id_parent, u16 id_entity);
+    bool Reject(u16 id_parent, u16 id_entity);
+    void Destroy(u16 id);
+    bool Die(u16 id, u16 id_killer);
+    bool MayActivate(u16 id_parent, u16 id_entity) const;
 };
 
 #ifdef DEBUG

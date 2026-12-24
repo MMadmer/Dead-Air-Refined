@@ -2,13 +2,16 @@
 
 #include "PhysicsShell.h"
 #include "PhysicsShellAnimatorBoneData.h"
-class animation_movement_controller;
-class CPhysicsShellAnimator
+#include "PHUpdateObject.h"
+
+// Leads the bodies of a shell by the animation of its model. The animation is read once a frame and gone through step by
+// step, so that the velocity of the bodies is the one of the animation; a shell whose animation stands is left to sleep.
+class CPhysicsShellAnimator final : public CPHUpdateObject
 {
-    friend class CPhysicsShellAnimatorBoneData;
     xr_vector<CPhysicsShellAnimatorBoneData> m_bones_data;
     CPhysicsShell* m_pPhysicsShell;
     Fmatrix m_StartXFORM;
+    float m_ahead{}; // seconds from where the bodies are held to the targets
     bool m_callbacks_reset{};
 
     void CreateJoints(LPCSTR controled);
@@ -16,6 +19,8 @@ class CPhysicsShellAnimator
 
 public:
     CPhysicsShellAnimator(CPhysicsShell* _pPhysicsShell, CInifile const* ini, LPCSTR section);
-    ~CPhysicsShellAnimator();
+    ~CPhysicsShellAnimator() override;
     void OnFrame();
+    void PhTune(float step) override;
+    void PhDataUpdate(float) override {}
 };

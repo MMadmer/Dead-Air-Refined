@@ -86,10 +86,7 @@ void CTrade::TransferItem(CInventoryItem* pItem, bool bBuying, bool bFree /*= fa
     if (!bBuying)
         std::swap(O1, O2);
 
-    NET_Packet P;
-    O1->u_EventGen(P, GE_TRADE_SELL, O1->ID());
-    P.w_u16(pItem->object().ID());
-    O1->u_EventSend(P);
+    Level().Post({ GE_TRADE_SELL, O1->ID(), GameEvent::Release{ pItem->object().ID() } });
 
     if (bBuying)
         pPartner.inv_owner->set_money(pPartner.inv_owner->get_money() + dwTransferMoney, false);
@@ -97,9 +94,7 @@ void CTrade::TransferItem(CInventoryItem* pItem, bool bBuying, bool bFree /*= fa
         pThis.inv_owner->set_money(pThis.inv_owner->get_money() + dwTransferMoney, false);
 
     // взять у партнера
-    O2->u_EventGen(P, GE_TRADE_BUY, O2->ID());
-    P.w_u16(pItem->object().ID());
-    O2->u_EventSend(P);
+    Level().Post({ GE_TRADE_BUY, O2->ID(), GameEvent::Object{ pItem->object().ID() } });
 
     if (bBuying)
         pThis.inv_owner->set_money(pThis.inv_owner->get_money() - dwTransferMoney, false);

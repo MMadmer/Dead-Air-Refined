@@ -46,6 +46,8 @@ public:
 
     // The string with a reference taken for the caller.
     str_value* dock(std::string_view text) const;
+    // The same for a string the pool holds; null when nobody has set one yet.
+    str_value* find(std::string_view text) const;
     void clean() const;
     void verify() const;
     // Non-fatal integrity sweep: how many pooled strings no longer match their own hash/length,
@@ -129,6 +131,16 @@ public:
     {
     }
     ~shared_str() { _dec(); }
+
+    // The string if the pool holds it, else none: to look a name up that may be nobody's without keeping it.
+    [[nodiscard]]
+    static shared_str Known(pcstr text)
+    {
+        shared_str known;
+        known.p_ = text ? g_pStringContainer->find(text) : nullptr;
+        return known;
+    }
+
     // assignment & accessors
     shared_str& operator=(pcstr rhs)
     {

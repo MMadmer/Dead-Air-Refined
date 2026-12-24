@@ -11,14 +11,6 @@
 
 #include "xrPhysics/PhysicsShell.h"
 
-void CHolderEntityObject::BoneCallbackX(CBoneInstance* B)
-{
-}
-
-void CHolderEntityObject::BoneCallbackY(CBoneInstance* B)
-{
-}
-
 CHolderEntityObject::CHolderEntityObject()
     : camera(xr_new<CCameraFirstEye>(this, CCameraBase::flRelativeLink | CCameraBase::flPositionRigid | CCameraBase::flDirectionRigid))
 {
@@ -28,16 +20,6 @@ CHolderEntityObject::CHolderEntityObject()
 CHolderEntityObject::~CHolderEntityObject()
 {
     xr_delete(camera);
-}
-
-void CHolderEntityObject::SetBoneCallbacks()
-{
-    m_pPhysicsShell->EnabledCallbacks(false);
-}
-
-void CHolderEntityObject::ResetBoneCallbacks()
-{
-    m_pPhysicsShell->EnabledCallbacks(true);
 }
 
 void CHolderEntityObject::Load(LPCSTR section)
@@ -117,18 +99,12 @@ void CHolderEntityObject::cam_Update(float dt, float fov)
     if (OwnerActor())
     {
         // rotate head
-        OwnerActor()->Orientation().yaw = -Camera()->yaw;
-        OwnerActor()->Orientation().pitch = -Camera()->pitch;
+        OwnerActor()->LookFromHolder(-Camera()->yaw, -Camera()->pitch);
     }
 
     Camera()->f_fov = fov;
     Camera()->Update(P, m_camera_angle);
     Level().Cameras().UpdateFromCamera(Camera());
-}
-
-void CHolderEntityObject::renderable_Render(u32 context_id, IRenderable* root)
-{
-    inheritedPH::renderable_Render(context_id, root);
 }
 
 void CHolderEntityObject::Action(u16 id, u32 flags)
@@ -144,66 +120,12 @@ void CHolderEntityObject::SetParam(int id, Fvector2 val)
 bool CHolderEntityObject::attach_Actor(CGameObject* actor)
 {
     inheritedHolder::attach_Actor(actor);
-    SetBoneCallbacks();
+    m_pPhysicsShell->EnabledCallbacks(false);
     return true;
 }
 
 void CHolderEntityObject::detach_Actor()
 {
     inheritedHolder::detach_Actor();
-    ResetBoneCallbacks();
-}
-
-void CHolderEntityObject::OnMouseMove(int dx, int dy)
-{
-    CCameraBase* C = camera;
-    float scale = (C->f_fov / g_fov) * psMouseSens * psMouseSensScale / 50.f;
-    if (dx)
-    {
-        const float d = float(dx) * scale;
-        C->Move((d < 0) ? kLEFT : kRIGHT, _abs(d));
-    }
-    if (dy)
-    {
-        const float d = ((psMouseInvert.test(1)) ? -1 : 1) * float(dy) * scale * 3.f / 4.f;
-        C->Move((d > 0) ? kUP : kDOWN, _abs(d));
-    }
-}
-
-void CHolderEntityObject::OnKeyboardPress(int dik)
-{
-    switch (dik)
-    {
-    case kWPN_FIRE:
-        break;
-    }
-}
-
-void CHolderEntityObject::OnKeyboardRelease(int dik)
-{
-    switch (dik)
-    {
-    case kWPN_FIRE:
-        break;
-    }
-}
-
-void CHolderEntityObject::OnKeyboardHold(int dik)
-{
-}
-
-void CHolderEntityObject::OnControllerPress(int cmd, const ControllerAxisState& state)
-{
-}
-
-void CHolderEntityObject::OnControllerRelease(int cmd, const ControllerAxisState& state)
-{
-}
-
-void CHolderEntityObject::OnControllerHold(int cmd, const ControllerAxisState& state)
-{
-}
-
-void CHolderEntityObject::OnControllerAttitudeChange(Fvector change)
-{
+    m_pPhysicsShell->EnabledCallbacks(true);
 }

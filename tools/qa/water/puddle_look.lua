@@ -1,4 +1,4 @@
--- Wet ground after a rain (docs/dead-air/WATER.md, puddles): a September noon, a shower of qa_rain_s seconds with a
+-- Wet ground after a rain: a September noon, a shower of qa_rain_s seconds with a
 -- fast buildup, then the sky of qa_after; from the save's eye the camera looks flat and from qa_up metres over it
 -- steeply down. Each step of qa_plan ("base" or console commands split by "|") takes both shots, announced as
 -- "[qa] puddle shot <n> <view> <step>".

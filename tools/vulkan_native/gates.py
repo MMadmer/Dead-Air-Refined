@@ -47,7 +47,7 @@ FORBIDDEN_IMPORTS = ("d3d9.dll", "d3d10.dll", "d3d11.dll", "d3d12.dll", "dxgi.dl
                      "dxil.dll", "nvapi64.dll", "amd_ags_x64.dll", "dstorage.dll", "windowscodecs.dll")
 STRING = re.compile(r'"(?:\\.|[^"\\\n])*"')
 # The translation units of the renderer and of the three libraries of its own.
-UNIT_TARGETS = re.compile(r"(?i)/(?:xrRenderPC_R6|xrVulkanCore|xrVulkanShader|xrVulkanImage)\.dir/")
+UNIT_TARGETS = re.compile(r"(?i)/(?:xrRender|xrVulkanCore|xrVulkanShader|xrVulkanImage)\.dir/")
 INCLUDE_LINE = re.compile(r'\s*#\s*include\s*[<"]([^>"]+)[>"]')
 
 

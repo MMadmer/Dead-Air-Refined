@@ -46,10 +46,12 @@ struct OpennessMap
     int width{}, depth{}; // texels, z by rows
     xr_vector<Height> roof; // the topmost solid surface at a texel's centre
 
-    // Over two by two of those texels: the span of what stands there and holds the wind, and the top of the leaves.
+    // Over two by two of those texels: the span of what stands there and holds the wind, the ground when that hangs clear
+    // of it - the edge of a bridge, a fence on legs -, and the top of the leaves.
     struct Block
     {
         Height low, high;
+        Height ground;
         Height crown;
     };
     int block_width{}, block_depth{};
@@ -59,10 +61,13 @@ struct OpennessMap
     bool Valid() const { return !roof.empty(); }
 
     // The share of the point covered from above, 0..1, soft over a texel.
-    float CoverAt(float x, float y, float z) const;
-    // The block a point falls into; null off the map.
-    const Block* BlockAt(float x, float z) const;
+    float CoverAt(const Fvector& pos) const;
+    // A place in blocks from the map's corner, and the block it falls into; null off the map.
+    Fvector2 BlockPlace(float x, float z) const;
+    const Block* BlockAt(const Fvector2& place) const;
     float Unpack(Height value) const { return value ? base + float(value - 1) * step : -flt_max; }
+    // A height on the scale of the kept ones that are not 0.
+    float Pack(float y) const { return (y - base) / step + 1.f; }
 };
 
 // The openness as one frame has it (EnvironmentFrame::openness).
@@ -79,7 +84,9 @@ struct OpennessFrame
     float Sky(const Fvector& pos) const;
     // How much of the wind reaches a point: the sky's share, less in the lee of a wall or a bank (0.35 close behind it)
     // and under leaves. heading: where the wind blows to, WindFrame::dir.
-    float Wind(const Fvector& pos, float heading) const;
+    float Wind(const Fvector& pos, float heading) const { return Wind(pos, heading, Sky(pos)); }
+    // The same where Sky(pos) is known.
+    float Wind(const Fvector& pos, float heading, float sky) const;
 };
 
 // The owner of the maps.

@@ -258,6 +258,8 @@ TEST(env, openness)
     level.box({10.f, 0.f, 40.f}, {50.f, 4.f, 40.2f});
     level.box({30.f, 4.f, 10.f}, {50.f, 4.4f, 14.f});
     level.box({3.f, 4.f, 48.f}, {11.f, 9.f, 56.f}, 1);
+    level.box({54.f, 0.5f, 30.f}, {59.f, 2.5f, 30.1f});
+    level.box({54.f, 2.5f, 20.f}, {59.f, 4.5f, 20.1f});
 
     env::OpennessMap map;
     CHECK(!map.Valid());
@@ -288,7 +290,10 @@ TEST(env, openness)
     CHECK_NEAR(open.Wind({30.f, 0.f, 37.f}, 0.f), 1.f, 1e-3f, "in front of the wall");
     CHECK_NEAR(open.Wind({30.f, 0.f, 37.f}, PI), 0.35f, 1e-3f, "in front of it with the wind turned");
     CHECK_NEAR(open.Wind({40.f, 0.f, 17.f}, 0.f), 1.f, 1e-3f, "behind the bridge");
+    CHECK_NEAR(open.Wind({40.f, 0.f, 15.f}, 0.f), 1.f, 1e-3f, "beside the bridge");
     CHECK_NEAR(open.Wind({7.f, 0.f, 52.f}, 0.f), 0.45f, 1e-3f, "under the tree");
+    CHECK_NEAR(open.Wind({57.f, 0.f, 33.f}, 0.f), 0.35f, 1e-3f, "behind a fence on legs");
+    CHECK_NEAR(open.Wind({57.f, 0.f, 23.f}, 0.f), 1.f, 1e-3f, "behind a sign over the head");
 }
 
 // What each source does to the air: out, in, round, down and along; a held one comes and goes with its owner; past the
@@ -406,7 +411,55 @@ TEST(env, wind_sources)
         }
         CHECK(field.PushAt(p).distance_to(sum) < 1e-3f);
         CHECK(field.Reaches(p) == reached);
+        CHECK(field.Reaches(p, 0.f) == reached);
+        CHECK(!reached || field.Reaches(p, 3.f));
     }
+}
+
+// The air of a place: nothing of the weather's wind under a roof, and a local source on its own side of it alone.
+TEST(env, air_under_a_roof)
+{
+    Blocks level;
+    level.box({0.f, -1.f, 0.f}, {40.f, 0.f, 40.f});
+    level.box({10.f, 3.f, 10.f}, {20.f, 3.2f, 20.f});
+    env::OpennessMap map;
+    env::OpennessSource source;
+    source.vertices = level.vertices.data();
+    source.triangles = level.triangles.data();
+    source.count = u32(level.triangles.size());
+    source.bounds.set({0.f, -1.f, 0.f}, {40.f, 4.f, 40.f});
+    source.kinds = {env::OpennessSource::Kind::solid, env::OpennessSource::Kind::crown};
+    map.Bake(source);
+
+    auto now = std::make_unique<env::EnvironmentFrame>();
+    now->openness.map = &map;
+    now->wind.norm = 0.5f;
+    const Fvector inside{12.f, 1.f, 15.f}, outside{8.f, 1.f, 15.f};
+    CHECK(now->AirAt(inside).magnitude() == 0.f);
+    CHECK(now->AirAt(outside).distance_to(now->wind.BreezeAt(outside).mul(now->WindExposure(outside))) < 1e-4f);
+
+    env::WindField& field = now->wind.sources;
+    const auto blow_from = [&](const Fvector& pos)
+    {
+        env::WindSource press;
+        press.shape = env::WindSource::Shape::push;
+        press.pos = pos;
+        press.radius = 8.f;
+        press.hold = 1.f;
+        env::WindSources sources;
+        Device.fTimeGlobal = 50.f;
+        sources.Submit(press);
+        sources.Pack(50.5f, {0.f, 0.f, 0.f}, field);
+        field.skies.assign(1, now->openness.Sky(field.rows.front().pos));
+    };
+    blow_from({14.f, 1.f, 15.f});
+    CHECK(now->StirAt(inside).x < -1.f);
+    CHECK(now->StirAt(outside).magnitude() == 0.f);
+    CHECK(now->wind.StirAt(outside).x < -0.5f);
+    CHECK(now->AirAt(inside).distance_to(now->StirAt(inside)) < 1e-4f);
+    blow_from({6.f, 1.f, 15.f});
+    CHECK(now->StirAt(inside).magnitude() == 0.f);
+    CHECK(now->StirAt(outside).x > 1.f);
 }
 
 TEST(env, wind_and_water)
@@ -519,7 +572,7 @@ TEST(env, wind_and_water)
         for (int n = 0; n < 3; ++n)
         {
             const Fvector p{random(-40.f, 60.f), random(-3.f, 1.f), random(-40.f, 60.f)};
-            const Fvector all = air.At(p, 1.5f), far_ones = air.At(p, 4.f, false);
+            const Fvector all = air.At(p, 1.5f), far_ones = air.BreezeAt(p, 4.f).add(air.StirAt(p));
             float surface = 0.f, bed = 0.f;
             const bool wet = now.map->At(p, surface, bed);
             // (The air of a blast is wind_sources' to check.)
@@ -531,4 +584,95 @@ TEST(env, wind_and_water)
         }
     }
     tests::golden("env/wind_and_water.txt", text);
+}
+
+// What the local sources cost the processor: a frame of their upkeep and a question, by their number.
+TEST(env_bench, local_sources)
+{
+    constexpr float side = 400.f;
+    tests::Random random;
+    Blocks level;
+    level.box({0.f, -1.f, 0.f}, {side, 0.f, side});
+    for (int i = 0; i < 300; ++i)
+    {
+        const Fvector at{random(0.f, side - 20.f), 0.f, random(0.f, side - 20.f)};
+        level.box(at, {at.x + random(4.f, 20.f), random(3.f, 12.f), at.z + random(4.f, 20.f)});
+    }
+    env::OpennessMap map;
+    env::OpennessSource source;
+    source.vertices = level.vertices.data();
+    source.triangles = level.triangles.data();
+    source.count = u32(level.triangles.size());
+    source.bounds.set({0.f, -1.f, 0.f}, {side, 13.f, side});
+    source.kinds = {env::OpennessSource::Kind::solid, env::OpennessSource::Kind::crown};
+    map.Bake(source);
+
+    auto now = std::make_unique<env::EnvironmentFrame>();
+    now->openness.map = &map;
+    now->wind.norm = 0.5f;
+    env::WindField& field = now->wind.sources;
+    const Fvector eye{0.5f * side, 1.5f, 0.5f * side};
+    for (const u32 count : {4u, 64u, 512u})
+    {
+        // The sources of a level: about the camera, half of them on the ground of the nearest hundred metres.
+        xr_vector<env::WindSource> said(count);
+        for (u32 i = 0; i < count; ++i)
+        {
+            env::WindSource& s = said[i];
+            const float spread = i % 2 ? 50.f : 150.f;
+            s.shape = env::WindSource::Shape(1 + i % 5);
+            s.pos.set(eye.x + random(-spread, spread), random(0.f, 2.f), eye.z + random(-spread, spread));
+            s.radius = random(2.f, 9.f);
+            s.height = random(2.f, 8.f);
+            s.rise = s.fall = 0.3f;
+        }
+        env::WindSources sources;
+        constexpr u32 frames = 2000;
+        double hold = 0., pack = 0.;
+        for (u32 frame = 0; frame < frames; ++frame)
+        {
+            Device.fTimeGlobal = 100.f + 0.016f * float(frame);
+            const tests::Stopwatch holding;
+            for (u32 i = 0; i < count; ++i)
+                sources.Hold(i + 1, said[i]);
+            hold += holding.ms();
+            const tests::Stopwatch packing;
+            sources.Pack(Device.fTimeGlobal, {eye.x + 0.05f * float(frame % 100), eye.y, eye.z}, field);
+            pack += packing.ms();
+        }
+        CHECK(field.rows.size() == count);
+        const tests::Stopwatch covering;
+        for (u32 frame = 0; frame < frames; ++frame)
+        {
+            field.skies.resize(field.rows.size());
+            std::transform(field.rows.begin(), field.rows.end(), field.skies.begin(),
+                [&](const env::WindSourceRow& row) { return now->openness.Sky(row.pos); });
+        }
+        const double sky = covering.ms();
+
+        // What asks: a third at the sources, as their particles do, the rest anywhere.
+        xr_vector<Fvector> places(30000);
+        for (size_t i = 0; i < places.size(); ++i)
+        {
+            const Fvector& at = i % 3 ? eye : said[random.below(count)].pos;
+            const float spread = i % 3 ? 100.f : 4.f;
+            places[i].set(at.x + random(-spread, spread), random(0.f, 4.f), at.z + random(-spread, spread));
+        }
+        const auto ask = [&](const auto& question)
+        {
+            float sum = 0.f;
+            const tests::Stopwatch watch;
+            for (const Fvector& place : places)
+                sum += question(place);
+            CHECK(sum == sum);
+            return watch.ms() * 1e6 / double(places.size());
+        };
+        const double push = ask([&](const Fvector& p) { return field.PushAt(p).x; });
+        const double stir = ask([&](const Fvector& p) { return now->StirAt(p).x; });
+        const double air = ask([&](const Fvector& p) { return now->AirAt(p).x; });
+        const double reaches = ask([&](const Fvector& p) { return field.Reaches(p, 1.5f) ? 1.f : 0.f; });
+        printf("        %3u sources: a frame said in %.1f us, packed in %.1f us, their skies %.1f us; a question: push %.0f ns,"
+               " stir %.0f ns, air %.0f ns, whether an effect is reached %.0f ns\n",
+            count, hold * 1000. / frames, pack * 1000. / frames, sky * 1000. / frames, push, stir, air, reaches);
+    }
 }

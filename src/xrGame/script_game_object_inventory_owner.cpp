@@ -160,18 +160,8 @@ bool CScriptGameObject::HasInfo(LPCSTR info_id)
     return pInventoryOwner->HasInfo(info_id);
 }
 
-xrTime CScriptGameObject::GetInfoTime(LPCSTR info_id)
-{
-    CInventoryOwner* pInventoryOwner = smart_cast<CInventoryOwner*>(&object());
-    if (!pInventoryOwner)
-        return xrTime(0);
-
-    INFO_DATA info_data;
-    if (pInventoryOwner->GetInfo(info_id, info_data))
-        return xrTime(info_data.receive_time);
-    else
-        return xrTime(0);
-}
+// The time an info came is kept nowhere: the format of a save has no place for it.
+xrTime CScriptGameObject::GetInfoTime(LPCSTR) { return xrTime(0); }
 
 bool CScriptGameObject::DontHasInfo(LPCSTR info_id)
 {
@@ -397,20 +387,14 @@ void CScriptGameObject::DropItem(CScriptGameObject* pItem)
         return;
     }
 
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GE_OWNERSHIP_REJECT, object().ID());
-    P.w_u16(pItem->object().ID());
-    CGameObject::u_EventSend(P);
+    Level().Post({ GE_OWNERSHIP_REJECT, object().ID(), GameEvent::Release{ pItem->object().ID() } });
 }
 
 void CScriptGameObject::DropItemAndTeleport(CScriptGameObject* pItem, Fvector position)
 {
     DropItem(pItem);
 
-    NET_Packet PP;
-    CGameObject::u_EventGen(PP, GE_CHANGE_POS, pItem->object().ID());
-    PP.w_vec3(position);
-    CGameObject::u_EventSend(PP);
+    Level().Post({ GE_CHANGE_POS, pItem->object().ID(), GameEvent::Place{ position } });
 }
 
 void CScriptGameObject::MakeItemActive(CScriptGameObject* pItem)
@@ -421,21 +405,13 @@ void CScriptGameObject::MakeItemActive(CScriptGameObject* pItem)
 
     CInventoryItem* item_in_slot = owner->inventory().ItemFromSlot(slot);
 
-    NET_Packet P;
     if (item_in_slot)
     {
-        CGameObject::u_EventGen(P, GEG_PLAYER_ITEM2RUCK, owner->object_id());
-        P.w_u16(item_in_slot->object().ID());
-        CGameObject::u_EventSend(P);
+        Level().Post({ GEG_PLAYER_ITEM2RUCK, owner->object_id(), GameEvent::Object{ item_in_slot->object().ID() } });
     }
-    CGameObject::u_EventGen(P, GEG_PLAYER_ITEM2SLOT, owner->object_id());
-    P.w_u16(item->object().ID());
-    P.w_u16(slot);
-    CGameObject::u_EventSend(P);
+    Level().Post({ GEG_PLAYER_ITEM2SLOT, owner->object_id(), GameEvent::ItemToSlot{ item->object().ID(), slot } });
 
-    CGameObject::u_EventGen(P, GEG_PLAYER_ACTIVATE_SLOT, owner->object_id());
-    P.w_u16(slot);
-    CGameObject::u_EventSend(P);
+    Level().Post({ GEG_PLAYER_ACTIVATE_SLOT, owner->object_id(), GameEvent::Slot{ slot } });
 }
 
 //передаче вещи из своего инвентаря в инвентарь партнера
@@ -456,15 +432,10 @@ void CScriptGameObject::TransferItem(CScriptGameObject* pItem, CScriptGameObject
     }
 
     // выбросить у себя
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GE_TRADE_SELL, object().ID());
-    P.w_u16(pIItem->object().ID());
-    CGameObject::u_EventSend(P);
+    Level().Post({ GE_TRADE_SELL, object().ID(), GameEvent::Release{ pIItem->object().ID() } });
 
     // отдать партнеру
-    CGameObject::u_EventGen(P, GE_TRADE_BUY, pForWho->object().ID());
-    P.w_u16(pIItem->object().ID());
-    CGameObject::u_EventSend(P);
+    Level().Post({ GE_TRADE_BUY, pForWho->object().ID(), GameEvent::Object{ pIItem->object().ID() } });
 }
 
 u32 CScriptGameObject::Money()
@@ -1961,55 +1932,73 @@ bool CScriptGameObject::death_sound_enabled() const
     return (stalker->death_sound_enabled());
 }
 
-void CScriptGameObject::register_door()
+namespace
 {
-    VERIFY2(!m_door, make_string("object %s has been registered as a door already", m_game_object->cName().c_str()));
-    m_door = ai().doors().register_door(*smart_cast<CPhysicObject*>(&object()));
-    //	Msg									( "registering door 0x%-08x", m_door );
+CPhysicObject* thing_with_door(CGameObject& object, pcstr function)
+{
+    CPhysicObject* const thing = smart_cast<CPhysicObject*>(&object);
+    if (!thing)
+        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CPhysicObject : cannot access class member %s! [%s] is no physic object",
+            function, object.cName().c_str());
+    return thing;
 }
+
+// What a script tells of a door makes it one, whether it was registered before or not.
+doors::door* told_door(CGameObject& object, pcstr function)
+{
+    CPhysicObject* const thing = thing_with_door(object, function);
+    return thing ? thing->register_door() : nullptr;
+}
+
+doors::door const* asked_door(CGameObject& object, pcstr function)
+{
+    CPhysicObject const* const thing = thing_with_door(object, function);
+    return thing ? thing->door() : nullptr;
+}
+} // namespace
+
+void CScriptGameObject::register_door() { told_door(object(), "register_door_for_npc"); }
 
 void CScriptGameObject::unregister_door()
 {
-    VERIFY2(m_door, make_string("object %s is not a door", m_game_object->cName().c_str()));
-    //	Msg									( "UNregistering door 0x%-08x", m_door );
-    ai().doors().unregister_door(m_door);
-    m_door = nullptr;
+    if (CPhysicObject* const thing = thing_with_door(object(), "unregister_door_for_npc"))
+        thing->unregister_door();
 }
 
 void CScriptGameObject::on_door_is_open()
 {
-    VERIFY2(m_door, make_string("object %s hasn't been registered as a door already", m_game_object->cName().c_str()));
-    ai().doors().on_door_is_open(m_door);
+    if (doors::door* const door = told_door(object(), "on_door_is_open"))
+        ai().doors().on_door_is_open(door);
 }
 
 void CScriptGameObject::on_door_is_closed()
 {
-    VERIFY2(m_door, make_string("object %s hasn't been registered as a door already", m_game_object->cName().c_str()));
-    ai().doors().on_door_is_closed(m_door);
+    if (doors::door* const door = told_door(object(), "on_door_is_closed"))
+        ai().doors().on_door_is_closed(door);
 }
 
 bool CScriptGameObject::is_door_locked_for_npc() const
 {
-    VERIFY2(m_door, make_string("object %s hasn't been registered as a door already", m_game_object->cName().c_str()));
-    return ai().doors().is_door_locked(m_door);
+    doors::door const* const door = asked_door(object(), "is_door_locked_for_npc");
+    return door && ai().doors().is_door_locked(door);
 }
 
 void CScriptGameObject::lock_door_for_npc()
 {
-    VERIFY2(m_door, make_string("object %s hasn't been registered as a door already", m_game_object->cName().c_str()));
-    ai().doors().lock_door(m_door);
+    if (doors::door* const door = told_door(object(), "lock_door_for_npc"))
+        ai().doors().lock_door(door);
 }
 
 void CScriptGameObject::unlock_door_for_npc()
 {
-    VERIFY2(m_door, make_string("object %s hasn't been registered as a door already", m_game_object->cName().c_str()));
-    ai().doors().unlock_door(m_door);
+    if (doors::door* const door = told_door(object(), "unlock_door_for_npc"))
+        ai().doors().unlock_door(door);
 }
 
 bool CScriptGameObject::is_door_blocked_by_npc() const
 {
-    VERIFY2(m_door, make_string("object %s hasn't been registered as a door already", m_game_object->cName().c_str()));
-    return ai().doors().is_door_blocked(m_door);
+    doors::door const* const door = asked_door(object(), "is_door_blocked_by_npc");
+    return door && ai().doors().is_door_blocked(door);
 }
 
 //Alundaio: Methods for exporting the ability to detach/attach addons for magazined weapons
@@ -2634,10 +2623,7 @@ void CScriptGameObject::MoveItemToRuck(CScriptGameObject* pItem)
     if (!item || !owner->inventory().CanPutInRuck(item))
         return;
 
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GEG_PLAYER_ITEM2RUCK, owner->object_id());
-    P.w_u16(item->object().ID());
-    CGameObject::u_EventSend(P);
+    Level().Post({ GEG_PLAYER_ITEM2RUCK, owner->object_id(), GameEvent::Object{ item->object().ID() } });
 }
 
 void CScriptGameObject::MoveItemToSlot(CScriptGameObject* pItem, u16 slot_id)
@@ -2655,18 +2641,12 @@ void CScriptGameObject::MoveItemToSlot(CScriptGameObject* pItem, u16 slot_id)
         return;
 
     // An occupied slot is vacated first, or the item silently does not land.
-    NET_Packet P;
     if (CInventoryItem* in_slot = owner->inventory().ItemFromSlot(slot_id))
     {
-        CGameObject::u_EventGen(P, GEG_PLAYER_ITEM2RUCK, owner->object_id());
-        P.w_u16(in_slot->object().ID());
-        CGameObject::u_EventSend(P);
+        Level().Post({ GEG_PLAYER_ITEM2RUCK, owner->object_id(), GameEvent::Object{ in_slot->object().ID() } });
     }
 
-    CGameObject::u_EventGen(P, GEG_PLAYER_ITEM2SLOT, owner->object_id());
-    P.w_u16(item->object().ID());
-    P.w_u16(slot_id);
-    CGameObject::u_EventSend(P);
+    Level().Post({ GEG_PLAYER_ITEM2SLOT, owner->object_id(), GameEvent::ItemToSlot{ item->object().ID(), slot_id } });
 }
 
 void CScriptGameObject::UnblockAllSlots()

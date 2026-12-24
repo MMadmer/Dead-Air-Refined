@@ -26,30 +26,6 @@ constexpr u32 kShapeFormat = gvk::FVF_XYZRHW | gvk::FVF_DIFFUSE | gvk::FVF_SPECU
 // The quads one call of the shared index buffer reaches (CRenderBase::CreateQuadIB).
 constexpr u32 kQuadsACall = 4 * 1024;
 
-// The vertex shaders of the interface that put a corner where it is given and nowhere else.
-bool keeps_corners(const SPass& pass)
-{
-    if ((pass.gs && pass.gs->sh) || (pass.hs && pass.hs->sh) || (pass.ds && pass.ds->sh) || !pass.vs || !pass.vs->source)
-        return false;
-    for (const pcstr name : {"stub_notransform_t", "stub_notransform_t_m2", "stub_notransform_t_m4", "hud_crosshair",
-             "xms_ui_shape"})
-        if (!xr_strcmp(pass.vs->source, name))
-            return true;
-    return false;
-}
-
-const shared_str& rect_name()
-{
-    static const shared_str name("xms_ui_rect");
-    return name;
-}
-
-const shared_str& uv_name()
-{
-    static const shared_str name("xms_ui_uv");
-    return name;
-}
-
 FVF::TL* write(FVF::TL* to, const UIVertex* from, u32 count)
 {
     for (const UIVertex* end = from + count; from != end; ++from, ++to)
@@ -99,11 +75,10 @@ void dxUIRender::DestroyUIGeom()
 {
     m_list.Clear();
     m_states.clear();
-    m_studied = nullptr;
-    for (Page& page : m_pages)
+    for (Pages& pages : m_pages)
     {
-        page.texture = nullptr;
-        _RELEASE(page.surface);
+        pages.texture = nullptr;
+        _RELEASE(pages.surface);
     }
     m_pages.clear();
     hGeom_TL = nullptr;
@@ -134,33 +109,22 @@ LPCSTR dxUIRender::UpdateShaderName(LPCSTR tex_name, LPCSTR sh_name)
         return sh_name;
 }
 
-void dxUIRender::Study(const ref_shader& shader)
-{
-    if (m_studied == shader)
-        return;
-    m_studied = shader;
-    const SPass& pass = *shader->E[0]->passes[0];
-    m_in_place = keeps_corners(pass);
-    m_windowed = pass.constants && (pass.constants->get(rect_name()) || pass.constants->get(uv_name()));
-}
-
 void dxUIRender::Record(
-    const ref_shader& shader, UIDrawList::Key key, const UIDrawList::Bounds& bounds, u32 first, u32 count)
+    const dxUIShader& shader, UIDrawList::Key key, const UIDrawList::Bounds& bounds, u32 first, u32 count)
 {
-    key.shader = shader._get();
-    key.alone = m_windowed;
+    key.shader = shader.Get()._get();
+    key.alone = shader.Windowed();
     const u32 run = m_list.Add(key, bounds, first, count);
     if (run == m_states.size())
-        m_states.push_back({shader, g_da_ui_shader.rect, g_da_ui_shader.uv});
+        m_states.push_back({shader.Get(), g_da_ui_shader.rect, g_da_ui_shader.uv});
 }
 
 void dxUIRender::DrawVertices(
-    const ref_shader& shader, std::span<const UIVertex> vertices, UIDrawList::Kind kind, ePointType type)
+    const dxUIShader& shader, std::span<const UIVertex> vertices, UIDrawList::Kind kind, ePointType type)
 {
-    VERIFY(shader);
+    VERIFY(shader.Get());
     if (vertices.empty())
         return;
-    Study(shader);
 
     UIDrawList::Key key;
     key.kind = kind;
@@ -170,7 +134,7 @@ void dxUIRender::DrawVertices(
         VERIFY(!m_planes.empty());
         key.world = u32(m_planes.size());
     }
-    else if (m_in_place)
+    else if (shader.InPlace())
     {
         // The vertex shader adds half a pixel; a line covers the pixels beside it.
         const float grow = kind == UIDrawList::Kind::Lines ? 1.f : 0.f;
@@ -198,20 +162,19 @@ void dxUIRender::DrawVertices(
 void dxUIRender::DrawQuads(IUIShader& shader, std::span<const UIVertex> corners, ePointType type)
 {
     VERIFY(corners.size() % 4 == 0);
-    DrawVertices(static_cast<dxUIShader&>(shader).hShader, corners, UIDrawList::Kind::Quads, type);
+    DrawVertices(static_cast<dxUIShader&>(shader), corners, UIDrawList::Kind::Quads, type);
 }
 
 void dxUIRender::DrawLines(IUIShader& shader, std::span<const UIVertex> ends, ePointType type)
 {
     VERIFY(ends.size() % 2 == 0);
-    DrawVertices(static_cast<dxUIShader&>(shader).hShader, ends, UIDrawList::Kind::Lines, type);
+    DrawVertices(static_cast<dxUIShader&>(shader), ends, UIDrawList::Kind::Lines, type);
 }
 
 void dxUIRender::DrawShapes(IUIShader& shader, std::span<const UIShapeQuad> shapes)
 {
-    const ref_shader& own = static_cast<dxUIShader&>(shader).hShader;
-    VERIFY(own);
-    Study(own);
+    const dxUIShader& own = static_cast<dxUIShader&>(shader);
+    VERIFY(own.Get());
 
     // Each on its own: a list of them may lie half inside the scissor.
     for (const UIShapeQuad& s : shapes)
@@ -239,7 +202,7 @@ void dxUIRender::DrawShapes(IUIShader& shader, std::span<const UIShapeQuad> shap
 bool dxUIRender::DrawModelPicture(const UIModelPicture& model, const Irect& rect, bool upright, u32 color)
 {
     const u32 w = u32(std::max(rect.width(), 0)), h = u32(std::max(rect.height(), 0));
-    const ref_shader* shader = upright ? da_item_picture(model, h, w) : da_item_picture(model, w, h);
+    const dxUIShader* shader = upright ? da_item_picture(model, h, w) : da_item_picture(model, w, h);
     if (!shader)
         return false;
 
@@ -254,44 +217,48 @@ bool dxUIRender::DrawModelPicture(const UIModelPicture& model, const Irect& rect
     return true;
 }
 
-void dxUIRender::MakePage(pcstr name, u32 side)
+bool dxUIRender::MakePages(pcstr name, u32 side, u32 count)
 {
-    auto it = std::find_if(m_pages.begin(), m_pages.end(), [name](const Page& page) { return page.name == name; });
+    VERIFY(count > 1);
+    auto it = std::find_if(m_pages.begin(), m_pages.end(), [name](const Pages& pages) { return pages.name == name; });
     if (it == m_pages.end())
     {
         it = m_pages.emplace(m_pages.end());
         it->name = name;
         it->texture.create(name);
     }
-    _RELEASE(it->surface);
 
     gvk::Texture2DDesc desc{};
     desc.Width = desc.Height = side;
-    desc.MipLevels = desc.ArraySize = 1;
+    desc.MipLevels = 1;
+    desc.ArraySize = count;
     desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
     desc.SampleDesc.Count = 1;
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
-    const xr_vector<u32> empty(size_t(side) * side);
-    gvk::SubresourceData data{};
-    data.pSysMem = empty.data();
-    data.SysMemPitch = side * sizeof(u32);
-    if (FAILED(HW.pDevice->CreateTexture2D(&desc, &data, &it->surface)))
+    gvk::Texture2D* surface{};
+    if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &surface)))
     {
-        Msg("! [ui] no memory for the page [%s]", name);
-        it->surface = nullptr;
+        Msg("! [ui] no memory for %u pages of [%s]", count, name);
+        return false;
     }
-    it->texture->surface_set(it->surface);
+    for (u32 page = 0; page < std::min(it->count, count); ++page)
+        HW.get_context(CHW::IMM_CTX_ID)->CopySubresourceRegion(surface, page, 0, 0, 0, it->surface, page, nullptr);
+    _RELEASE(it->surface);
+    it->surface = surface;
+    it->count = count;
+    it->texture->surface_set(surface);
+    return true;
 }
 
-void dxUIRender::UpdatePage(pcstr name, const Irect& rect, std::span<const u32> texels)
+void dxUIRender::UpdatePage(pcstr name, u32 page, const Irect& rect, std::span<const u32> texels)
 {
     VERIFY(texels.size() == size_t(rect.width()) * rect.height());
-    const auto it = std::find_if(m_pages.begin(), m_pages.end(), [name](const Page& page) { return page.name == name; });
-    if (it == m_pages.end() || !it->surface)
+    const auto it = std::find_if(m_pages.begin(), m_pages.end(), [name](const Pages& pages) { return pages.name == name; });
+    if (it == m_pages.end() || page >= it->count)
         return;
     const gvk::Box box{u32(rect.x1), u32(rect.y1), 0, u32(rect.x2), u32(rect.y2), 1};
-    HW.get_context(CHW::IMM_CTX_ID)->UpdateSubresource(it->surface, 0, &box, texels.data(), rect.width() * sizeof(u32), 0);
+    HW.get_context(CHW::IMM_CTX_ID)->UpdateSubresource(it->surface, page, &box, texels.data(), rect.width() * sizeof(u32), 0);
 }
 
 void dxUIRender::DrawRun(const UIDrawList::Run& run)
@@ -360,7 +327,6 @@ void dxUIRender::Flush()
     {
         if (m_planes.size() > 1)
             m_planes.erase(m_planes.begin(), m_planes.end() - 1);
-        m_studied = nullptr;
     };
     if (m_list.Empty())
     {
@@ -395,8 +361,8 @@ void dxUIRender::Flush()
         RCache.set_Shader(state.shader._get());
         if (run.key.alone)
         {
-            RCache.set_c(rect_name(), state.rect);
-            RCache.set_c(uv_name(), state.uv);
+            RCache.set_c(ui_rect_name(), state.rect);
+            RCache.set_c(ui_uv_name(), state.uv);
         }
         DrawRun(run);
     }
