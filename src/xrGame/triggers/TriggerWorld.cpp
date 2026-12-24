@@ -17,6 +17,8 @@ namespace
 constexpr float longest_step = 4.f;
 // A thing that creeps is said to have moved once it is so far from the place it was last said to be at.
 constexpr float creep = 0.3f;
+// How far a volume goes before it is looked around it again.
+constexpr float roam = 2.f;
 
 Fbox box_round(const Fsphere& ball)
 {
@@ -24,6 +26,14 @@ Fbox box_round(const Fsphere& ball)
     Fbox box;
     box.setb(ball.P, {reach, reach, reach});
     return box;
+}
+
+// All that a shape takes at a place, whichever way it is turned.
+Fsphere ball_round(const Volume& shape, const Fmatrix& place)
+{
+    Fsphere ball = shape.ball();
+    place.transform_tiny(ball.P);
+    return ball;
 }
 } // namespace
 
@@ -42,6 +52,11 @@ void TriggerVolume::stop_watching()
 bool TriggerVolume::touches(const Fsphere& ball, const float spare) const
 {
     return m_shape->touches({Volume::to_space_of(m_place, ball.P), ball.R + spare});
+}
+
+bool TriggerVolume::is_near(const Fsphere& ball) const
+{
+    return m_roams ? m_looked.P.distance_to(ball.P) <= m_looked.R + ball.R : touches(ball, creep);
 }
 
 bool TriggerVolume::crossed(const Fvector& from, const Fvector& to) const
@@ -102,9 +117,12 @@ void TriggerWorld::each_in(const Fbox& reach, const Function& function) const
 void TriggerWorld::look(TriggerVolume& volume, const u16 id, const Volume& shape, const Fmatrix& place)
 {
     VERIFY(!volume.m_world || volume.m_world == this);
-    const bool stays = volume.m_world && volume.m_shape == &shape && !std::memcmp(&volume.m_place, &place, sizeof(place));
-    if (stays)
+    Fsphere ball = ball_round(shape, place);
+    const bool known = volume.m_world && volume.m_shape == &shape;
+    if (known && (!std::memcmp(&volume.m_place, &place, sizeof(place)) ||
+            (volume.m_roams && volume.m_looked.P.distance_to(ball.P) <= roam)))
     {
+        volume.m_place = place;
         if (!volume.m_near.empty())
             m_looks.push_back({&volume, false});
         return;
@@ -120,10 +138,15 @@ void TriggerWorld::look(TriggerVolume& volume, const u16 id, const Volume& shape
     volume.m_id = id;
     volume.m_shape = &shape;
     volume.m_place = place;
+    volume.m_roams = known;
+    ball.R += known ? creep + roam : creep;
+    volume.m_looked = ball;
 
     Fbox box;
     box.invalidate();
-    if (!shape.parts().empty())
+    if (known)
+        box = box_round(ball);
+    else if (!shape.parts().empty())
         box.modify(shape.box(), place);
     m_boxes[volume.m_lane / 4].set(volume.m_lane % 4, box);
     m_looks.push_back({&volume, true});
@@ -198,7 +221,7 @@ void TriggerWorld::follow(const Way& way)
     const bool here = m_things.ball_of(thing, ball);
     const bool walked = here && way.from.P.distance_to(ball.P) <= longest_step;
     const auto meet = [&](TriggerVolume& volume) {
-        const bool near_by = here && volume.touches(ball, creep);
+        const bool near_by = here && volume.is_near(ball);
         const bool passed = walked && !volume.touches(ball) && !volume.touches(way.from) &&
             volume.crossed(way.from.P, ball.P);
         if (near_by || passed || std::ranges::find(volume.m_near, way.thing) != volume.m_near.end())
@@ -215,30 +238,39 @@ void TriggerWorld::follow(const Way& way)
 
 void TriggerWorld::look_round(TriggerVolume& volume, const bool around)
 {
-    for (const ObjectHandle thing : volume.m_near)
-        m_meetings.push_back({&volume, volume.m_id, thing, false});
-    if (!around)
-        return;
-
-    Fsphere ball = volume.m_shape->ball();
-    volume.m_place.transform_tiny(ball.P);
-    ball.R += creep;
-    m_found.clear();
-    m_things.around(ball, m_found);
-    for (const ObjectHandle found : m_found)
+    Fsphere ball;
+    if (around)
     {
-        IGameObject* thing = g_objects.find(found);
-        if (thing && m_things.ball_of(thing, ball) && volume.touches(ball, creep))
-            m_meetings.push_back({&volume, volume.m_id, found, false});
+        m_found.clear();
+        m_things.around(volume.m_looked, m_found);
+        for (const ObjectHandle found : m_found)
+        {
+            IGameObject* thing = g_objects.find(found);
+            if (thing && m_things.ball_of(thing, ball) && volume.is_near(ball) &&
+                std::ranges::find(volume.m_near, found) == volume.m_near.end())
+                volume.m_near.push_back(found);
+        }
+    }
+    for (const ObjectHandle known : volume.m_near)
+    {
+        IGameObject* thing = g_objects.find(known);
+        const bool only_near = thing && m_things.ball_of(thing, ball) && volume.is_near(ball) && !volume.touches(ball) &&
+            !volume.holds(thing);
+        if (!only_near)
+            m_meetings.push_back({&volume, volume.m_id, known, false});
     }
 }
 
 // All of them of one volume. Where a thing is by now is asked each time: who is told of one may move another.
 void TriggerWorld::tell(const std::span<const Meeting> meetings)
 {
-    const auto touches = [this](const TriggerVolume& volume, IGameObject* thing, const float spare = 0.f) {
+    const auto touches = [this](const TriggerVolume& volume, IGameObject* thing) {
         Fsphere ball;
-        return m_things.ball_of(thing, ball) && volume.touches(ball, spare);
+        return m_things.ball_of(thing, ball) && volume.touches(ball);
+    };
+    const auto is_near = [this](const TriggerVolume& volume, IGameObject* thing) {
+        Fsphere ball;
+        return m_things.ball_of(thing, ball) && volume.is_near(ball);
     };
 
     for (const Meeting& met : meetings)
@@ -247,7 +279,7 @@ void TriggerWorld::tell(const std::span<const Meeting> meetings)
         if (!thing)
             continue;
         TriggerVolume& volume = *met.volume;
-        if (touches(volume, thing, creep) && std::ranges::find(volume.m_near, met.thing) == volume.m_near.end())
+        if (is_near(volume, thing) && std::ranges::find(volume.m_near, met.thing) == volume.m_near.end())
             volume.m_near.push_back(met.thing);
         if ((met.passed || touches(volume, thing)) && !volume.holds(thing) && volume.takes(thing))
         {
@@ -262,7 +294,7 @@ void TriggerWorld::tell(const std::span<const Meeting> meetings)
             continue;
         TriggerVolume& volume = *met.volume;
         IGameObject* thing = g_objects.find(met.thing);
-        if (!thing || !touches(volume, thing, creep))
+        if (!thing || !is_near(volume, thing))
             std::erase(volume.m_near, met.thing);
         if (thing && volume.holds(thing) && !(touches(volume, thing) && volume.takes(thing)))
             volume.gone(thing);

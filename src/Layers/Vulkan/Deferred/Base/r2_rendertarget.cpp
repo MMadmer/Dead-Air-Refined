@@ -408,14 +408,8 @@ CRenderTarget::CRenderTarget()
         da_lv_reset();
         da_light_grid_reset();
         FS.r_close(smap_cache_ps);
-        rt_smap_rain.create(r2_RT_smap_rain, options.rain_smapsize, options.rain_smapsize, depth_format);
-        rt_smap_rain_static.create(r2_RT_smap_rain_static, options.rain_smapsize, options.rain_smapsize, depth_format);
-        rt_smap_rain_cover.create(r2_RT_smap_rain_cover, options.rain_smapsize, options.rain_smapsize, depth_format);
-        RImplementation.r_rain.forget();
+        // The maps of the rain and of a discharge are made by the weather that needs them (render_rain, render_flash).
         {
-            constexpr u32 flash_smapsize = 1024;
-            rt_smap_flash.create(r2_RT_smap_flash, flash_smapsize, flash_smapsize, depth_format);
-            RImplementation.r_flash.forget();
             CBlender_da_flash b_flash;
             s_flash.create(&b_flash, "null");
         }

@@ -1116,7 +1116,6 @@ void CActor::UpdateCL()
         // The grass under the feet. The strength lays a tuft flat (r3\da_wind_motors.h turns it into an arc). The radius
         // is no reach: the shader builds a gaussian of sigma 0.55 of it, so tufts bend out to one and a half sigma - with
         // this one inside a body's own footprint.
-        const env::WindFrame& air = env::frame().wind;
         g_pGamePersistent->Environment().wind.Press(Position(), 0.55f, 1.15f, true);
 
         // The actor's feet on the snow and in the grass, and once a frame the resting objects round
@@ -1131,22 +1130,14 @@ void CActor::UpdateCL()
         // (running upwind just gets a touch heavier), but airborne - a jump, a fall - the
         // same force genuinely drifts you. Nobody gets carried away in a breeze: below a
         // stiff wind the force is single-digit newtons and the threshold skips it entirely.
-        // The local wind at chest height: the gust field, the eddy, the height profile and any
-        // blast ring are all in it; exposure kills it under a roof and thirds it behind a wall.
-        if (air.SpeedMs() > 3.f && character_physics_support() && character_physics_support()->movement())
+        // The wind at chest height as it is at this very place: of the weather's no more than
+        // comes round the walls and under the roof, and what a blast, a rotor or an anomaly
+        // moves here, in a calm as well.
+        if (character_physics_support() && character_physics_support()->movement())
         {
-            const float exposure = env::frame().WindExposure(Position());
-            if (exposure > 0.f)
-            {
-                Fvector wind_v = air.At(Position(), 1.2f);
-                const float w_ms = wind_v.magnitude();
-                if (w_ms > 4.f)
-                {
-                    Fvector wind_f = wind_v;
-                    wind_f.mul(0.46f * w_ms * exposure);
-                    character_physics_support()->movement()->ApplySteadyForce(wind_f);
-                }
-            }
+            const Fvector wind = env::frame().WindAt(Position(), 1.2f);
+            if (const float speed = wind.magnitude(); speed > 4.f)
+                character_physics_support()->movement()->ApplySteadyForce(Fvector().mul(wind, 0.46f * speed));
         }
     }
 

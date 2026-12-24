@@ -238,7 +238,7 @@ item	holder_fov_modifier	float	0		*	0	0		xrGame/item_def.cpp:82
 item	holder_range_modifier	float	0		*	0	0		xrGame/item_def.cpp:81
 item	hud	section	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/HudItem.cpp:124
 item	hud_fov_addition_modifier	float	0	0	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/Weapon.cpp:543
-item	hud_particles_enabled	bool	0	false	detector	0	0		xrGame/detector_def.cpp:32
+item	hud_particles_enabled	bool	0	false	detector	0	0		xrGame/detector_def.cpp:28
 item	icons_texture	texture	0		*	0	0		xrGame/item_def.cpp:96
 item	idle_light_shadow	bool	0	false	artefact	0	0		xrGame/artefact_def.cpp:48
 item	ignore_slots_blocked	bool	0	false	*	0	0		xrGame/item_def.cpp:71
@@ -280,7 +280,7 @@ item	launch_speed	float	WP_AK74,WP_GROZA,WP_RG6,WP_RPG7,WP_USP45,WP_VAL,WP_VINT,
 item	light_angle	float	1		detector	0	0		xrGame/light_fixture.cpp:45
 item	light_bone	string	0		detector	0	0		xrGame/detector_def.cpp:17
 item	light_brightness	float	1		detector	0	0		xrGame/light_fixture.cpp:49
-item	light_by_torch	bool	0		detector	0	0		xrGame/detector_def.cpp:26
+item	light_by_torch	bool	0	false	detector	0	0		xrGame/detector_def.cpp:22
 item	light_color	vec3	DET_ADVA,DET_ELIT,DET_SCIE,DET_SIMP,D_ADVANC,D_ELITE,D_SCIENT,D_SIMDET,G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		detector,device,grenade,item,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/light_fixture.cpp:54
 item	light_color_animmator	string	1		detector	0	0		xrGame/light_fixture.cpp:50
 item	light_disable_from_idle	bool	0		detector	0	0		xrGame/detector_def.cpp:21
@@ -330,7 +330,7 @@ item	parent_section	section	0		*	0	0		xrServerEntities/object_factory_spawner.cp
 item	particle	particles	0		*	0	0		xrGame/parts/artefact_parts.cpp:68
 item	particles	particles	0		artefact,detector	0	0		xrGame/artefact_def.cpp:46
 item	particles_bone	particles	0		artefact,detector	0	0		xrGame/artefact_def.cpp:68
-item	particles_enabled	bool	0	false	detector	0	0		xrGame/detector_def.cpp:31
+item	particles_enabled	bool	0	false	detector	0	0		xrGame/detector_def.cpp:27
 item	physic_strike_protection	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp:73
 item	placeable_section	section	0		*	0	0		_work/da_unpack/xtra/scripts/itms_manager.script:532
 item	play_function	string	0		pda	0	0		xrGame/PDA.cpp:47

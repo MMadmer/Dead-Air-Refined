@@ -230,6 +230,7 @@ target_sources_grouped(
     env/Sky.h
     env/SunLight.cpp
     env/SunLight.h
+    env/TopRaster.h
     env/Timeline.cpp
     env/Timeline.h
     env/Visor.h

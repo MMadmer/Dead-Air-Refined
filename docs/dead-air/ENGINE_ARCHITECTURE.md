@@ -136,7 +136,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
 | Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the view the first-person hands hang on, the weapon; what follows all of them: contacts with surfaces, the listener |
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
-| Pose | the first-person hands and all they hold are placed and posed, once; the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; the weapons settle in the hands of others and the light fixtures at the bones that hold them; from here to End a pose stands still |
+| Pose | who came or went among the restrictors is put into the lists of the creatures; the first-person hands and all they hold are placed and posed, once; the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; the weapons settle in the hands of others and the light fixtures at the bones that hold them; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, what the entities hear of their objects |
 | End | queues are swapped; what is due but in no hurry takes the time the frame has to spare |
@@ -411,11 +411,13 @@ a space of its own finds its way by itself in `move()`.
 - `Nav::Crossing` is a body's place on a link by the time since it began. The line of a way ends where a link begins; the
   body is led over it and asks for the line past it (`CMovementManager::begin_crossing`).
 - What the restrictors a creature minds come to is a `CRestrictionSnapshot`: the places and the nodes it may be at, the nodes
-  its ways may not go over, the nearest place it may be at. It is made whole once and does not change, so workers ask it
-  without a lock; the background begins it as soon as a creature minds the list, and who asks earlier makes it himself.
-  Creatures that mind the same restrictors share one. The game thread puts another in its place, while no worker asks: when
-  a creature's list changes, and when a restrictor comes, goes or becomes of another type. While one of a list is not on the
-  level, the list holds nobody (`CSpaceRestrictionManager`).
+  its ways may not go over, the nearest place it may be at. It is made whole once and does not change, so once it is made
+  workers ask it without a lock; whoever asks before that makes it, and whoever asks while it is made waits for it.
+  Creatures that mind the same restrictors share one. The game thread puts another in its place, while no worker asks: a
+  creature's own list as it changes, and what everybody minds once a frame, in Pose - however many restrictors came or went,
+  the lists are put together once and the background is given what they come to (`CSpaceRestrictionManager::settle`). As a
+  level is left nothing is put together any more. While one of a list is not on the level, the list holds nobody. In a
+  profile it is `restrictors: made` and `restrictors: waited for`.
 - The nodes of a restrictor - those it touches, those it holds whole, those its edge goes through - are sets of bits
   (`LevelGraph::CNodeSet`), read off its `Volume` once for all who mind it. Whether a node is open is a bit or two, and the
   border of a way is closed and opened in the mask of a worker (`LevelGraph::CNodeMask`) by words of 64 nodes.
@@ -725,8 +727,8 @@ planes, corners or distances of a shape of his own.
 (`src/xrGame/triggers`). Such an object is a `TriggerVolume` (`CGameObject::cast_trigger_volume`): it says whom it takes
 and is told who came and who left; it searches for nobody. Every move the spatial index hears of goes to the
 `TriggerWorld` as well, which tries the thing against the boxes of all the volumes and then against the volumes
-themselves; a volume at rest costs its turn a look at the few it knows, and only one that is new or has moved asks the
-index for what is around it.
+themselves; a volume at rest costs its turn a look at the few it knows. Only one that is new asks the index for what is
+around it, and one that moves does so every two metres of its way: it is told of what is that far ahead of it.
 
 - **When.** Once a frame, after the turns of the scheduler (`LevelTriggers::update`), so a thing is met in the frame it
   comes in and not with the next turn of the zone. The zone's own turn decides what it does to those inside, and asks

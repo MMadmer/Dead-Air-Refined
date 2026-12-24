@@ -94,6 +94,7 @@ public:
         SunAccum0, // a sun cascade's accumulation (the near one with its min-max map)
         SunAccum1,
         SunAccum2,
+        FlashMap, // a lightning discharge's shadow map, in the one frame it is drawn (da_flash.cpp)
         SunHudShadow, // the first-person self-shadow on the sun term
         SunBlend, // the sun term blended into the accumulator
         SunFroxels, // the froxel volume of a frame without the sun's pass

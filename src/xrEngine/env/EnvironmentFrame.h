@@ -47,6 +47,8 @@ struct EnvironmentFrame
     // The air as it moves at a point, m/s: the weather's wind as far as it reaches there, and what the local sources, the
     // walkers and the shots' wakes add to it.
     Fvector AirAt(const Fvector& pos, float height_above_ground = 1.5f) const;
+    // The same without the walkers and the shots: what blows on a walker, whose own steps stir the air he stands in.
+    Fvector WindAt(const Fvector& pos, float height_above_ground = 1.5f) const;
     // The local sources' part of it: each moves the air on its own side of a roof.
     Fvector StirAt(const Fvector& pos) const;
     // How much of a puddle there is at a point, 0..1: the mask of r3\da_puddles.h. ground_ny is the y of the ground's normal.
