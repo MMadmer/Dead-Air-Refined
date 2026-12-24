@@ -8,6 +8,7 @@
 
 #include "tests/sound/SoundScene.h"
 #include "xrEngine/EngineAPI.h"
+#include "xrSound/Sound.h"
 #include "xrSound/SoundCatalog.h"
 #include "xrSound/SoundFile.h"
 
@@ -27,6 +28,8 @@ int usage()
          "\n"
          "  GrizzlySound play <scene.ltx>... [--output headphones|stereo|quad|5.1|7.1] [--wave <folder>]\n"
          "      plays scenes and prints what they sound like\n"
+         "  GrizzlySound listen <scene.ltx>...\n"
+         "      plays scenes aloud, on the system's device and with the mixer's thread\n"
          "  GrizzlySound check <folder>\n"
          "      plays every scene of a folder twice: both must be the same and what the scene expects\n"
          "  GrizzlySound list [<part of a name>]\n"
@@ -61,6 +64,25 @@ int play_scenes(const std::vector<std::string>& scenes, const std::string& outpu
         if (!write_wave(path, recording))
         {
             printf("%s cannot be written\n", path.c_str());
+            ++failed;
+        }
+    }
+    return failed ? 1 : 0;
+}
+
+int listen_to_scenes(const std::vector<std::string>& scenes)
+{
+    int failed = 0;
+    for (const std::string& scene : scenes)
+    {
+        CSound_stats stats{};
+        if (listen(scene.c_str(), stats))
+            printf("%s: at the end %u voices, %u of them from streams; %u streams ran dry, %u voices were cut off; a look "
+                   "of the mixer took %.2f ms at most\n",
+                scene.c_str(), stats._rendered, stats._streams, stats._dry, stats._cut, stats._mixer);
+        else
+        {
+            printf("%s: cannot be played\n", scene.c_str());
             ++failed;
         }
     }
@@ -169,6 +191,7 @@ int main(int argc, char** argv)
 
     const std::vector<std::string> rest(words.begin() + 1, words.end());
     const int code = words[0] == "play" ? play_scenes(rest, output, wave) :
+        words[0] == "listen"            ? listen_to_scenes(rest) :
         words[0] == "check"             ? check(rest[0]) :
         words[0] == "list"              ? list(rest.empty() ? "" : rest[0]) :
                                           usage();

@@ -1518,6 +1518,8 @@ target_sources(xrGame PRIVATE
     ai/monsters/melee_checker_inline.h
     ai/monsters/monster_aura.cpp
     ai/monsters/monster_aura.h
+    ai/monsters/monster_beliefs.cpp
+    ai/monsters/monster_beliefs.h
     ai/monsters/monster_corpse_manager.cpp
     ai/monsters/monster_corpse_manager.h
     ai/monsters/monster_corpse_memory.cpp
@@ -1867,6 +1869,14 @@ target_sources(xrGame PRIVATE
     ai/monsters/zombie/zombie_state_attack_run_inline.h
     ai/monsters/zombie/zombie_state_manager.cpp
     ai/monsters/zombie/zombie_state_manager.h
+    ai/perception/beliefs.cpp
+    ai/perception/beliefs.h
+    ai/perception/body_points.cpp
+    ai/perception/body_points.h
+    ai/perception/eye.cpp
+    ai/perception/eye.h
+    ai/perception/sight.cpp
+    ai/perception/sight.h
     ai/phantom/phantom.cpp
     ai/phantom/phantom.h
     ai/stalker/ai_stalker_cover.cpp

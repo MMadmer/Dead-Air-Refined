@@ -205,7 +205,7 @@ void CBloodsuckerAlien::activate()
     m_object->CControlledActor::dont_need_turn();
 
     if (!m_object->EnemyMan.get_enemy())
-        m_object->EnemyMan.add_enemy(Actor());
+        m_object->EnemyMemory.learn(*Actor(), Perception::Source::script);
 
     Actor()->SetWeaponHideState(INV_STATE_BLOCK_ALL, true);
 

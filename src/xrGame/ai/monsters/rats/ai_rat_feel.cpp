@@ -12,14 +12,11 @@
 #include "enemy_manager.h"
 #include "xrServerEntities/ai_sounds.h"
 
-bool CAI_Rat::feel_vision_isRelevant(IGameObject* O)
+Perception::Notice CAI_Rat::eye_notices(IGameObject& object)
 {
-    CEntityAlive* E = smart_cast<CEntityAlive*>(O);
-    if (!E)
-        return false;
-    if ((E->g_Team() == g_Team()) && (E->g_Alive()))
-        return false;
-    return true;
+    const CEntityAlive* creature = object.cast_entity_alive();
+    const bool matters = creature && (creature->g_Team() != g_Team() || !creature->g_Alive());
+    return matters ? Perception::Notice::Look : Perception::Notice::Nothing;
 }
 
 void CAI_Rat::feel_sound_new(IGameObject* who, int eType, const CSound_UserDataPtr& user_data,

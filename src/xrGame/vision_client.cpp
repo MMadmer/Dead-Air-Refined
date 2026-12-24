@@ -10,6 +10,7 @@
 #include "vision_client.h"
 #include "Entity.h"
 #include "visual_memory_manager.h"
+#include "frame_systems.h"
 
 IC const CEntity& vision_client::object() const
 {
@@ -17,13 +18,11 @@ IC const CEntity& vision_client::object() const
     return (*m_object);
 }
 
-vision_client::vision_client(CEntity* object, const u32& update_interval) : Feel::Vision(object), m_object(object)
+vision_client::vision_client(CEntity* object, const u32& update_interval) : m_object(object), m_eye(object, *this)
 {
     VERIFY(m_object);
 
     m_visual = xr_new<CVisualMemoryManager>(this);
-
-    m_state = 0;
 
     shedule.t_min = update_interval;
     shedule.t_max = shedule.t_min;
@@ -36,36 +35,25 @@ vision_client::~vision_client()
     xr_delete(m_visual);
 }
 
-void vision_client::eye_pp_s01()
+bool vision_client::eye_open() const { return object().g_Alive(); }
+
+Fvector vision_client::eye_place()
 {
-    Level().AIStats.VisQuery.Begin();
-
-    Fvector c, k, j;
-    float field_of_view, aspect_ratio, near_plane, far_plane;
-    camera(c, k, j, field_of_view, aspect_ratio, near_plane, far_plane);
-
-    Fmatrix mProject, mFull, mView;
-    mView.build_camera_dir(c, k, j);
-    m_position = c;
-    mProject.build_projection(field_of_view, aspect_ratio, near_plane, far_plane);
-    mFull.mul(mProject, mView);
-
-    feel_vision_query(mFull, c);
-
-    Level().AIStats.VisQuery.End();
+    View& v = m_view;
+    camera(v.position, v.direction, v.normal, v.field_of_view, v.aspect_ratio, v.near_plane, v.far_plane);
+    return v.position;
 }
 
-void vision_client::eye_pp_s2()
+Fmatrix vision_client::eye_view()
 {
-    Level().AIStats.VisRayTests.Begin();
-
-    u32 dwTime = Device.dwTimeGlobal;
-    u32 dwDT = dwTime - m_time_stamp;
-    m_time_stamp = dwTime;
-    feel_vision_update(m_object, m_position, float(dwDT) / 1000.f, visual().transparency_threshold());
-
-    Level().AIStats.VisRayTests.End();
+    Fmatrix project, view, full;
+    view.build_camera_dir(m_view.position, m_view.direction, m_view.normal);
+    project.build_projection(m_view.field_of_view, m_view.aspect_ratio, m_view.near_plane, m_view.far_plane);
+    full.mul(project, view);
+    return full;
 }
+
+Perception::Watcher::Rays vision_client::eye_rays() { return {visual().transparency_threshold(), CDB::OPT_CULL}; }
 
 float vision_client::shedule_Scale() const { return (0.f); }
 void vision_client::shedule_Update(u32 dt)
@@ -75,32 +63,12 @@ void vision_client::shedule_Update(u32 dt)
     if (!object().g_Alive())
         return;
 
-    switch (m_state)
-    {
-    case 0:
-    {
-        m_state = 1;
-        eye_pp_s01();
-        break;
-    }
-    case 1:
-    {
-        m_state = 0;
-        eye_pp_s2();
-        break;
-    }
-    default: NODEFAULT;
-    }
-
+    // What the last look found, then the next one: a whole one, for there are few such eyes.
     visual().update(float(dt) / 1000.f);
+    GameFrame::sight.ask(m_eye, Perception::Glance::Whole);
 }
 
 bool vision_client::shedule_Needed() { return (true); }
-float vision_client::feel_vision_mtl_transp(IGameObject* O, u32 element)
-{
-    return (visual().feel_vision_mtl_transp(O, element));
-}
-
 void vision_client::reinit() { visual().reinit(); }
 void vision_client::reload(LPCSTR section) { visual().reload(section); }
 void vision_client::remove_links(IGameObject* object) { visual().remove_links(object); }

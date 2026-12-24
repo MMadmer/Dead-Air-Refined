@@ -1,0 +1,14 @@
+; Music that goes from one track to the next has no gap between them, whatever the game does meanwhile.
+[scene]
+seconds = 8
+hitch   = 1, 4
+[music]
+tracks     = tone, tone
+next_track = on
+stop       = 6
+[expect]
+level.first = 0.2, 0.95, front left, -25, -24
+level.seam  = 0.98, 1.02, front left, -27, -24
+level.later = 1.05, 1.95, front left, -25, -24
+level.far   = 4.05, 4.95, front left, -25, -24
+level.over  = 7.0, 8.0, all, -120, -90

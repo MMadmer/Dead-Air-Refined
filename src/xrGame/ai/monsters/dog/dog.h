@@ -23,6 +23,7 @@ public:
     bool ability_can_drag() override { return true; }
     u32 get_attack_rebuild_time() override;
     bool can_use_agressive_jump(const IGameObject*) override;
+    void on_enemy_at_hand() override;
     pcstr get_monster_class_name() override { return "dog"; }
 
 public:

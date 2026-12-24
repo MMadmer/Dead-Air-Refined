@@ -1,7 +1,8 @@
 #pragma once
 
+#include "SoundFrame.h"
 #include "SoundRender.h"
-#include "SoundStream.h"
+#include "SoundSelection.h"
 
 // The triangle that muffled a sound last: the first to be asked the next time.
 struct SoundOccluder
@@ -11,20 +12,14 @@ struct SoundOccluder
 };
 
 // One playing of a sound: how far it is in the sound, how loud the listener would hear it and when the world does,
-// whether a voice (CSoundRender_Target) sounds it at the moment or not.
+// whether it has a voice at the moment or not. It is changed from anywhere in the frame and told to the mixer by the
+// sound engine's update alone.
 class CSoundRender_Emitter final : public CSound_emitter
 {
 public:
-    enum State : u8
-    {
-        stStopped,
-        stDelayed,
-        stStarting,
-        stPlaying,
-    };
+    static constexpr u32 NO_PLACE = u32(-1);
 
     CSoundRender_Scene* scene{};
-    CSoundRender_Target* target{};
     ref_sound owner_data;
 
     CSound_params p_source{};
@@ -35,58 +30,81 @@ public:
     bool b2D{};
     bool bIgnoringTimeFactor{};
 
+    u32 place{ NO_PLACE }; // of its voice among the voices, which the core gives and takes
+    SoundVoiceState voice;
+
 private:
+    enum State : u8
+    {
+        stStopped,
+        stStarting,
+        stDelayed,
+        stPlaying,
+    };
+
     State m_state{ stStopped };
     bool m_looped{};
     bool m_stopping{};
     bool m_audible{};
+    bool m_restart{};  // the voice plays what is no longer to be heard
+    bool m_missed{};   // had no voice when it mattered
+    bool m_unheard{};  // lost its voice for being too quiet
     int m_paused{};
+    u32 m_number{};
     float m_delay{};
     float m_to_event{};
-    double m_place{};      // in the sound, in seconds of the sound itself
+    float m_to_ray{};
+    float m_let_through{ 1.f }; // by the walls, as the last ray found it
+    float m_voiced{}; // for how long it has had its voice, in seconds
+    float m_stood{};  // of what the voice has told, already taken off
+    double m_place{}; // in the sound, in seconds of the sound itself; below zero it is still to begin
     double m_length{};
-    double m_played{};     // seconds since the start, whatever the speed
-    double m_seek{ -1. };  // where it is to go on from, none below zero
+    double m_played{}; // seconds since the start, whatever the speed
+    double m_seek{ -1. }; // where it is to go on from, none below zero
     SoundChain m_chain;
     SoundOccluder m_occluder;
 
     [[nodiscard]] float slider() const;
     [[nodiscard]] float attenuation() const;
-    [[nodiscard]] float occlusion();
+    [[nodiscard]] float occlusion(float dt);
+    [[nodiscard]] float time_factor() const { return bIgnoringTimeFactor ? 1.f : psSoundTimeFactor; }
     [[nodiscard]] double speed() const { return std::clamp(p_source.freq, EPS_L, 100.f); }
+    [[nodiscard]] bool short_one() const;
+    void begin();
     [[nodiscard]] bool advance(float dt);
     [[nodiscard]] bool listen(float dt);
     void propagate();
-    void release_voice();
     void release_owner();
 
 public:
-    explicit CSoundRender_Emitter(CSoundRender_Scene* scene) : scene(scene) {}
-    ~CSoundRender_Emitter() override { forget_events(); }
+    explicit CSoundRender_Emitter(CSoundRender_Scene* scene, u32 number) : scene(scene), m_number(number) {}
 
     [[nodiscard]] CSoundRender_Source* source() const { return (CSoundRender_Source*)owner_data->handle; }
     [[nodiscard]] const SoundChain& chain() const { return m_chain; }
-    [[nodiscard]] double place() const { return m_place; }
-    [[nodiscard]] bool looped() const { return m_looped; }
     [[nodiscard]] bool isPlaying() const { return m_state != stStopped; }
+    [[nodiscard]] bool has_voice() const { return place != NO_PLACE; }
     // The room is heard on what sounds in the world, a weapon in the player's hands among it; music and the interface
     // are in no room.
     [[nodiscard]] bool in_room() const { return !b2D || (owner_data->g_object && owner_data->s_type != st_Music); }
-    [[nodiscard]] float priority() const;
-    // Loud enough for a voice, and without one.
-    [[nodiscard]] bool wants_voice() const { return m_audible && !target; }
+    // It came to its end by itself: the voice still has the last of it to play.
+    [[nodiscard]] bool ended() const { return !isPlaying() && m_place >= m_length; }
 
     void start(const ref_sound& owner, u32 flags, float delay);
-    // `dt` in seconds of the sound's own time, which the time factor slows, `real_dt` in the player's.
-    void update(float dt, float real_dt);
     void attach(CSoundRender_Source* tail);
     void rewind();
     void pause(bool paused, int id);
-    // The voice goes to a more important sound.
-    void cancel() { release_voice(); }
-    // The voice ran dry and goes on from there.
-    void resumed_at(double place) { m_place = place; }
-    void forget_events();
+
+    // Once a frame, with what its voice has told of how long it stood.
+    void update(float real_dt, float stood);
+    // Loud enough to be heard, and worth it.
+    [[nodiscard]] bool wants_voice() const { return m_audible && !m_missed; }
+    [[nodiscard]] SoundSelection::Claim claim();
+    // It is not among those that are heard.
+    void miss() { m_missed = m_missed || (short_one() && !m_paused); }
+    // The voice begins, or begins anew, as playing `id`.
+    [[nodiscard]] bool voice_begins() const { return !has_voice() || m_restart; }
+    void begin_voice(u32 id, double now);
+    void tell_voice();
 
     bool is_2D() override { return b2D; }
     void switch_to_2D() override;
