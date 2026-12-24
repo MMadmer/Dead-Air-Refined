@@ -1,19 +1,28 @@
-////////////////////////////////////////////////////////////////////////////
-//	Module 		: space_restriction_manager.cpp
-//	Created 	: 17.08.2004
-//  Modified 	: 27.08.2004
-//	Author		: Dmitriy Iassenev
-//	Description : Space restriction manager
-////////////////////////////////////////////////////////////////////////////
-
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #include "StdAfx.h"
-#include "space_restriction.h"
-#include "restriction_space.h"
+
 #include "space_restriction_manager.h"
-#include "space_restriction_bridge.h"
-#include "Common/object_broker.h"
-#include "ai_space.h"
-#include "xrAICore/Navigation/level_graph.h"
+
+#include "space_restriction_shape.h"
+#include "space_restrictor.h"
+
+namespace
+{
+constexpr u32 KeepUnminded = 300000; // ms
+
+xr_vector<shared_str> restrictor_names(const shared_str& list)
+{
+    xr_vector<shared_str> names;
+    _SequenceToList(names, list.c_str());
+    return names;
+}
+
+bool is_named(const xr_vector<shared_str>& names, const shared_str& name)
+{
+    return std::find(names.begin(), names.end(), name) != names.end();
+}
+} // namespace
 
 std::recursive_mutex& space_restriction_lock()
 {
@@ -21,358 +30,160 @@ std::recursive_mutex& space_restriction_lock()
     return lock;
 }
 
-struct CSpaceRestrictionManager::CClientRestriction
-{
-    CRestrictionPtr m_restriction;
-    shared_str m_base_out_restrictions;
-    shared_str m_base_in_restrictions;
-};
-
-CSpaceRestrictionManager::CSpaceRestrictionManager() { m_clients = xr_new<CLIENT_RESTRICTIONS>(); }
-CSpaceRestrictionManager::~CSpaceRestrictionManager()
-{
-    xr_delete(m_clients);
-    delete_data(m_space_restrictions);
-}
-
-void show_restriction(const shared_str& restrictions)
-{
-    string256 temp;
-    for (int i = 0, n = _GetItemCount(restrictions.c_str()); i < n; ++i)
-        Msg("     %s", _GetItem(restrictions.c_str(), i, temp));
-}
-
-using CRestrictionPtr = intrusive_ptr<CSpaceRestriction, RestrictionSpace::CTimeIntrusiveBase>;
-void show_restriction(const CRestrictionPtr& restriction)
-{
-    Msg("out");
-    show_restriction(restriction->out_restrictions());
-    Msg("in");
-    show_restriction(restriction->in_restrictions());
-}
+CSpaceRestrictionManager::CSpaceRestrictionManager() = default;
+CSpaceRestrictionManager::~CSpaceRestrictionManager() { clear(); }
 
 void CSpaceRestrictionManager::clear()
 {
-    std::lock_guard lock(space_restriction_lock());
-
-    m_clients->clear();
-    delete_data(m_space_restrictions);
-
-    CSpaceRestrictionHolder::clear();
+    for (Client* client : m_clients)
+    {
+        client->m_manager = nullptr;
+        client->m_restriction = nullptr;
+    }
+    m_clients.clear();
+    m_combinations.clear();
+    m_restrictors.clear();
+    m_default_out.clear();
+    m_default_in.clear();
 }
 
-void CSpaceRestrictionManager::remove_border(ALife::_OBJECT_ID id)
-{
-    std::lock_guard lock(space_restriction_lock());
+// ---- The restrictors of the level ----
 
-    CRestrictionPtr client_restriction = restriction(id);
-    if (client_restriction)
-        client_restriction->remove_border();
+const IRestrictor* CSpaceRestrictionManager::restrictor(const shared_str& name) const
+{
+    const auto found = m_restrictors.find(name);
+    return found != m_restrictors.end() ? found->second.get() : nullptr;
 }
 
-shared_str CSpaceRestrictionManager::in_restrictions(ALife::_OBJECT_ID id)
+void CSpaceRestrictionManager::register_restrictor(
+    CSpaceRestrictor* restrictor, const RestrictionSpace::ERestrictorTypes& type)
 {
-    CRestrictionPtr client_restriction = restriction(id);
-    if (client_restriction)
-        return (client_restriction->in_restrictions());
-    return ("");
+    const shared_str name = restrictor->cName();
+    m_restrictors[name] = std::make_unique<CSpaceRestrictionShape>(*restrictor);
+
+    bool everybody_minds = std::erase(m_default_out, name) + std::erase(m_default_in, name) != 0;
+    if (type != RestrictionSpace::eDefaultRestrictorTypeNone)
+    {
+        // This preserves the optimized Dead Air x86 behavior for every nonzero legacy type.
+        (type == RestrictionSpace::eDefaultRestrictorTypeOut ? m_default_out : m_default_in).push_back(name);
+        everybody_minds = true;
+    }
+    on_restrictor_change(name, everybody_minds);
 }
 
-shared_str CSpaceRestrictionManager::out_restrictions(ALife::_OBJECT_ID id)
+void CSpaceRestrictionManager::unregister_restrictor(CSpaceRestrictor* restrictor)
 {
-    CRestrictionPtr client_restriction = restriction(id);
-    if (client_restriction)
-        return (client_restriction->out_restrictions());
-    return ("");
+    const shared_str name = restrictor->cName();
+    if (!m_restrictors.erase(name))
+        return;
+    on_restrictor_change(name, std::erase(m_default_out, name) + std::erase(m_default_in, name) != 0);
 }
 
-shared_str CSpaceRestrictionManager::base_in_restrictions(ALife::_OBJECT_ID id)
+void CSpaceRestrictionManager::on_restrictor_change(const shared_str& name, const bool everybody_minds)
 {
-    std::lock_guard lock(space_restriction_lock());
-
-    CLIENT_RESTRICTIONS::iterator I = m_clients->find(id);
-    VERIFY(m_clients->end() != I);
-    if (m_clients->end() == I) // reads through end() once VERIFY compiles out
-        return shared_str();
-    return ((*I).second.m_base_in_restrictions);
+    for (auto& [lists, combination] : m_combinations)
+        combination.on_restrictor_change(name);
+    if (everybody_minds)
+        for (Client* client : m_clients)
+            restrict(*client, client->m_base_out, client->m_base_in);
 }
 
-shared_str CSpaceRestrictionManager::base_out_restrictions(ALife::_OBJECT_ID id)
-{
-    std::lock_guard lock(space_restriction_lock());
+shared_str CSpaceRestrictionManager::default_out_restrictions() const { return _ListToSequence(m_default_out); }
+shared_str CSpaceRestrictionManager::default_in_restrictions() const { return _ListToSequence(m_default_in); }
 
-    CLIENT_RESTRICTIONS::iterator I = m_clients->find(id);
-    VERIFY(m_clients->end() != I);
-    if (m_clients->end() == I)
-        return shared_str();
-    return ((*I).second.m_base_out_restrictions);
+// ---- Who minds them ----
+
+void CSpaceRestrictionManager::restrict(Client& client, const shared_str& out, const shared_str& in)
+{
+    client.m_base_out = out;
+    client.m_base_in = in;
+
+    // What it may not enter by its own list does not hold it in, and the other way round.
+    RestrictorNames all_out = restrictor_names(out), all_in = restrictor_names(in);
+    const size_t own_out = all_out.size(), own_in = all_in.size();
+    const auto add_defaults = [](RestrictorNames& names, const RestrictorNames& defaults, const RestrictorNames& others, const size_t own) {
+        for (const shared_str& name : defaults)
+            if (!is_named(names, name) && std::find(others.begin(), others.begin() + own, name) == others.begin() + own)
+                names.push_back(name);
+    };
+    add_defaults(all_out, m_default_out, all_in, own_in);
+    add_defaults(all_in, m_default_in, all_out, own_out);
+
+    Combination* minded = combination(all_out, all_in);
+    if (minded)
+        ++minded->clients;
+    release(client.m_restriction);
+    client.m_restriction = minded;
+    if (!client.m_manager)
+    {
+        client.m_manager = this;
+        m_clients.push_back(&client);
+    }
+    collect_garbage();
 }
 
-CSpaceRestrictionManager::CRestrictionPtr CSpaceRestrictionManager::restriction(ALife::_OBJECT_ID id)
+void CSpaceRestrictionManager::unrestrict(Client& client)
 {
-    std::lock_guard lock(space_restriction_lock());
+    if (!client.m_manager)
+        return;
+    release(client.m_restriction);
+    client.m_restriction = nullptr;
+    client.m_manager = nullptr;
+    std::erase(m_clients, &client);
+    collect_garbage();
+}
 
-    CLIENT_RESTRICTIONS::iterator I = m_clients->find(id);
-    VERIFY(m_clients->end() != I);
-    if (m_clients->end() == I)
+void CSpaceRestrictionManager::add_restrictions(Client& client, const shared_str& out, const shared_str& in)
+{
+    const auto joined = [](const shared_str& list, const shared_str& more) {
+        RestrictorNames names = restrictor_names(list);
+        for (const shared_str& name : restrictor_names(more))
+            if (!is_named(names, name))
+                names.push_back(name);
+        return _ListToSequence(names);
+    };
+    restrict(client, joined(client.m_base_out, out), joined(client.m_base_in, in));
+}
+
+void CSpaceRestrictionManager::remove_restrictions(Client& client, const shared_str& out, const shared_str& in)
+{
+    const auto without = [](const shared_str& list, const shared_str& less) {
+        const RestrictorNames gone = restrictor_names(less);
+        RestrictorNames names = restrictor_names(list);
+        std::erase_if(names, [&](const shared_str& name) { return is_named(gone, name); });
+        return _ListToSequence(names);
+    };
+    restrict(client, without(client.m_base_out, out), without(client.m_base_in, in));
+}
+
+bool CSpaceRestrictionManager::restriction_presented(const shared_str& restrictions, const shared_str& restriction)
+{
+    return is_named(restrictor_names(restrictions), restriction);
+}
+
+// ---- What is minded together ----
+
+CSpaceRestrictionManager::Combination* CSpaceRestrictionManager::combination(RestrictorNames& out, RestrictorNames& in)
+{
+    if (out.empty() && in.empty())
         return nullptr;
+    const auto by_text = [](const shared_str& a, const shared_str& b) { return xr_strcmp(a, b) < 0; };
+    std::sort(out.begin(), out.end(), by_text);
+    std::sort(in.begin(), in.end(), by_text);
+    const std::pair lists{_ListToSequence(out), _ListToSequence(in)};
+    return &m_combinations.try_emplace(lists, *this, lists.first, lists.second).first->second;
+}
 
-    // An unregistered client used to read straight through the end() iterator once VERIFY
-    // compiled out. Every caller here already treats a null restriction as "unrestricted",
-    // so report that instead of walking off the map.
-    if (m_clients->end() == I)
-        return nullptr;
-
-    return ((*I).second.m_restriction);
+void CSpaceRestrictionManager::release(Combination* combination)
+{
+    if (combination && !--combination->clients)
+        combination->left_at = Device.dwTimeGlobal;
 }
 
 void CSpaceRestrictionManager::collect_garbage()
 {
-    std::lock_guard lock(space_restriction_lock());
-
-    SPACE_RESTRICTIONS::iterator I = m_space_restrictions.begin(), J;
-    SPACE_RESTRICTIONS::iterator E = m_space_restrictions.end();
-    for (; I != E;)
-    {
-        if ((*I).second->released() &&
-            Device.dwTimeGlobal >= (*I).second->m_last_time_dec + TIME_TO_REMOVE_GARBAGE)
-        {
-            J = I;
-            ++I;
-            xr_delete((*J).second);
-            m_space_restrictions.erase(J);
-        }
-        else
-            ++I;
-    }
-}
-
-void CSpaceRestrictionManager::restrict(ALife::_OBJECT_ID id, shared_str out_restrictors, shared_str in_restrictors)
-{
-    std::lock_guard lock(space_restriction_lock());
-
-    shared_str merged_out_restrictions = out_restrictors;
-    shared_str merged_in_restrictions = in_restrictors;
-    shared_str _default_out_restrictions = default_out_restrictions();
-    shared_str _default_in_restrictions = default_in_restrictions();
-
-    difference_restrictions(_default_out_restrictions, merged_in_restrictions);
-    difference_restrictions(_default_in_restrictions, merged_out_restrictions);
-
-    join_restrictions(merged_out_restrictions, _default_out_restrictions);
-    join_restrictions(merged_in_restrictions, _default_in_restrictions);
-
-    [[maybe_unused]] auto I = m_clients->find(id);
-    VERIFY2((m_clients->end() == I) || !(*I).second.m_restriction || !(*I).second.m_restriction->applied(),
-        "Restriction cannot be changed since its border is still applied!");
-    (*m_clients)[id].m_restriction = restriction(merged_out_restrictions, merged_in_restrictions);
-    (*m_clients)[id].m_base_out_restrictions = out_restrictors;
-    (*m_clients)[id].m_base_in_restrictions = in_restrictors;
-
-    collect_garbage();
-}
-
-void CSpaceRestrictionManager::unrestrict(ALife::_OBJECT_ID id)
-{
-    std::lock_guard lock(space_restriction_lock());
-
-    CLIENT_RESTRICTIONS::iterator I = m_clients->find(id);
-    VERIFY(I != m_clients->end());
-    m_clients->erase(I);
-    collect_garbage();
-}
-
-bool CSpaceRestrictionManager::accessible(ALife::_OBJECT_ID id, const Fsphere& sphere)
-{
-    std::lock_guard lock(space_restriction_lock());
-
-    CRestrictionPtr client_restriction = restriction(id);
-    if (client_restriction)
-        return (client_restriction->accessible(sphere));
-    return (true);
-}
-
-bool CSpaceRestrictionManager::accessible(ALife::_OBJECT_ID id, u32 level_vertex_id, float radius)
-{
-    std::lock_guard lock(space_restriction_lock());
-
-    CRestrictionPtr client_restriction = restriction(id);
-    if (client_restriction)
-        return (client_restriction->accessible(level_vertex_id, radius));
-    return (true);
-}
-
-CSpaceRestrictionManager::CRestrictionPtr CSpaceRestrictionManager::restriction(
-    shared_str out_restrictors, shared_str in_restrictors)
-{
-    std::lock_guard lock(space_restriction_lock());
-
-    string4096 m_temp;
-    if (!xr_strlen(out_restrictors) && !xr_strlen(in_restrictors))
-        return (nullptr);
-
-    out_restrictors = normalize_string(out_restrictors);
-    in_restrictors = normalize_string(in_restrictors);
-
-    strconcat(sizeof(m_temp), m_temp, out_restrictors.c_str(), "\x01", in_restrictors.c_str());
-    shared_str space_restrictions = m_temp;
-
-    SPACE_RESTRICTIONS::const_iterator I = m_space_restrictions.find(space_restrictions);
-    if (I != m_space_restrictions.end())
-        return ((*I).second);
-
-    CSpaceRestriction* client_restriction = xr_new<CSpaceRestriction>(this, out_restrictors, in_restrictors);
-    m_space_restrictions.insert(std::make_pair(space_restrictions, client_restriction));
-    return (client_restriction);
-}
-
-u32 CSpaceRestrictionManager::accessible_nearest(ALife::_OBJECT_ID id, const Fvector& position, Fvector& result)
-{
-    std::lock_guard lock(space_restriction_lock());
-
-    CRestrictionPtr client_restriction = restriction(id);
-    VERIFY(client_restriction);
-
-    // Callers only get here after accessible() said no, and accessible() answers yes for an
-    // unrestricted client - so reaching this with no restriction means it was dropped between
-    // the two calls. This was the only member of the class dereferencing the pointer behind a
-    // debug-only VERIFY, which ended the session in release; an unrestricted client can keep
-    // the position it asked about.
-    if (!client_restriction)
-    {
-        static std::atomic<bool> reported{};
-        if (!reported.exchange(true))
-            Msg("! Space restriction for object [%u] vanished mid-query, position kept as accessible", u32(id));
-
-        result = position;
-        return (ai().level_graph().vertex_id(position));
-    }
-
-    return (client_restriction->accessible_nearest(position, result));
-}
-
-bool CSpaceRestrictionManager::restriction_presented(shared_str restrictions, shared_str restriction) const
-{
-    string4096 m_temp;
-    for (u32 i = 0, n = _GetItemCount(restrictions.c_str()); i < n; ++i)
-        if (!xr_strcmp(restriction, _GetItem(restrictions.c_str(), i, m_temp)))
-            return (true);
-    return (false);
-}
-
-void CSpaceRestrictionManager::join_restrictions(shared_str& restrictions, shared_str update)
-{
-    string4096 m_temp1;
-    string4096 m_temp2;
-    xr_strcpy(m_temp2, restrictions.c_str());
-    for (u32 i = 0, n = _GetItemCount(update.c_str()), count = xr_strlen(m_temp2); i < n; ++i)
-        if (!restriction_presented(m_temp2, _GetItem(update.c_str(), i, m_temp1)))
-        {
-            if (count)
-                xr_strcat(m_temp2, ",");
-            xr_strcat(m_temp2, m_temp1);
-            ++count;
-        }
-    restrictions = shared_str(m_temp2);
-}
-
-void CSpaceRestrictionManager::difference_restrictions(shared_str& restrictions, shared_str update)
-{
-    string4096 m_temp1;
-    string4096 m_temp2;
-    xr_strcpy(m_temp2, "");
-    for (u32 i = 0, n = _GetItemCount(restrictions.c_str()), count = 0; i < n; ++i)
-        if (!restriction_presented(update, _GetItem(restrictions.c_str(), i, m_temp1)))
-        {
-            if (count)
-                xr_strcat(m_temp2, ",");
-            xr_strcat(m_temp2, m_temp1);
-            ++count;
-        }
-    restrictions = shared_str(m_temp2);
-}
-
-void CSpaceRestrictionManager::add_restrictions(
-    ALife::_OBJECT_ID id, shared_str add_out_restrictions, shared_str add_in_restrictions)
-{
-    std::lock_guard lock(space_restriction_lock());
-
-    CRestrictionPtr _client_restriction = restriction(id);
-    if (!_client_restriction)
-    {
-        restrict(id, add_out_restrictions, add_in_restrictions);
-        return;
-    }
-
-    VERIFY(!_client_restriction->applied());
-
-    CClientRestriction& client_restriction = (*m_clients)[id];
-
-    shared_str new_out_restrictions = client_restriction.m_base_out_restrictions;
-    shared_str new_in_restrictions = client_restriction.m_base_in_restrictions;
-
-    join_restrictions(new_out_restrictions, add_out_restrictions);
-    join_restrictions(new_in_restrictions, add_in_restrictions);
-
-    restrict(id, new_out_restrictions, new_in_restrictions);
-}
-
-void CSpaceRestrictionManager::remove_restrictions(
-    ALife::_OBJECT_ID id, shared_str remove_out_restrictions, shared_str remove_in_restrictions)
-{
-    std::lock_guard lock(space_restriction_lock());
-
-    CRestrictionPtr _client_restriction = restriction(id);
-    if (!_client_restriction)
-        return;
-
-    VERIFY(!_client_restriction->applied());
-
-    CClientRestriction& client_restriction = (*m_clients)[id];
-
-    shared_str new_out_restrictions = client_restriction.m_base_out_restrictions;
-    shared_str new_in_restrictions = client_restriction.m_base_in_restrictions;
-
-    difference_restrictions(new_out_restrictions, remove_out_restrictions);
-    difference_restrictions(new_in_restrictions, remove_in_restrictions);
-
-    restrict(id, new_out_restrictions, new_in_restrictions);
-}
-
-void CSpaceRestrictionManager::change_restrictions(ALife::_OBJECT_ID id, shared_str add_out_restrictions,
-    shared_str add_in_restrictions, shared_str remove_out_restrictions, shared_str remove_in_restrictions)
-{
-    std::lock_guard lock(space_restriction_lock());
-
-    CRestrictionPtr _client_restriction = restriction(id);
-    if (!_client_restriction)
-    {
-        restrict(id, add_out_restrictions, add_in_restrictions);
-        return;
-    }
-
-    VERIFY(!_client_restriction->applied());
-
-    CClientRestriction& client_restriction = (*m_clients)[id];
-
-    shared_str new_out_restrictions = client_restriction.m_base_out_restrictions;
-    shared_str new_in_restrictions = client_restriction.m_base_in_restrictions;
-
-    difference_restrictions(new_out_restrictions, remove_out_restrictions);
-    difference_restrictions(new_in_restrictions, remove_in_restrictions);
-
-    join_restrictions(new_out_restrictions, add_out_restrictions);
-    join_restrictions(new_in_restrictions, add_in_restrictions);
-
-    restrict(id, new_out_restrictions, new_in_restrictions);
-}
-
-void CSpaceRestrictionManager::on_default_restrictions_changed()
-{
-    std::lock_guard lock(space_restriction_lock());
-
-    CLIENT_RESTRICTIONS::const_iterator I = m_clients->begin();
-    CLIENT_RESTRICTIONS::const_iterator E = m_clients->end();
-    for (; I != E; ++I)
-        restrict((*I).first, (*I).second.m_base_out_restrictions, (*I).second.m_base_in_restrictions);
+    std::erase_if(m_combinations, [](const auto& entry) {
+        const Combination& combination = entry.second;
+        return !combination.clients && Device.dwTimeGlobal >= combination.left_at + KeepUnminded;
+    });
 }

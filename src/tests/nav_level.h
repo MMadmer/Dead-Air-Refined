@@ -114,6 +114,12 @@ public:
 
     // As a creature's way is searched.
     bool search(const Query& query, xr_vector<u32>& path) const { return ground().search({query.from, query.to}, path); }
+    // Node by node alone, which gives up a goal that is too far.
+    bool search_nodes(const Query& query, xr_vector<u32>& path) const
+    {
+        const GraphEngineSpace::CBaseParameters parameters;
+        return graph_engine().search(graph(), query.from, query.to, &path, parameters);
+    }
 };
 
 // The queries a log of a game holds (path_query_log.h).
@@ -156,16 +162,16 @@ struct QueryLog
     {
         static const xr_vector<u32> none;
         const xr_vector<u32>& shut = query.closed ? closed.at(query.closed) : none;
-        xr_vector<bool>& open = graph.access_mask();
+        LevelGraph::CNodeMask& open = graph.access_mask();
         for (const u32 id : shut)
-            open[id] = false;
+            open.close(id);
         xr_vector<u32> path;
         GraphEngineSpace::CLinkedPathParameters parameters(query.links);
         parameters.max_range = query.range;
         parameters.max_visited_node_count = query.visited_limit;
         const bool found = ai().graph_engine().search(graph, query.start, query.goal, &path, parameters);
         for (const u32 id : shut)
-            open[id] = true;
+            open.open(id);
         return found ? PathQueryLog::hash_of(path) : 0;
     }
 };

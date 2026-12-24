@@ -29,9 +29,7 @@
 #include "CustomMonster.h"
 #include "ai/stalker/ai_stalker.h"
 #include "space_restriction_manager.h"
-#include "space_restriction.h"
 #include "space_restrictor.h"
-#include "space_restriction_base.h"
 #include "detail_path_manager.h"
 #include "memory_manager.h"
 #include "enemy_manager.h"
@@ -489,27 +487,21 @@ void LevelGraphDebugRender::DrawNodes()
 
 void LevelGraphDebugRender::DrawRestrictions()
 {
-    CSpaceRestrictionManager& spaceRestrictionMgr = Level().space_restriction_manager();
     CDebugRenderer& debugRenderer = Level().debug_renderer();
     LegacyRandom random;
     const float halfR = 0.05f;
     const float yOffset = 0.1;
-    for (auto& pair : spaceRestrictionMgr.restrictions())
-    {
-        if (pair.second->released())
-            continue;
-        if (!pair.second->initialized())
-            continue;
+    Level().space_restriction_manager().for_each_border([&](const xr_vector<u32>& border) {
         u8 b = u8(random.randI(255));
         u8 g = u8(random.randI(255));
         u8 r = u8(random.randI(255));
-        for (u32 vid : pair.second->border())
+        for (u32 vid : border)
         {
             Fvector temp = levelGraph->vertex_position(vid);
             temp.y += yOffset;
             debugRenderer.draw_aabb(temp, halfR, halfR, halfR, color_xrgb(r, g, b));
         }
-    }
+    });
 }
 
 void LevelGraphDebugRender::DrawCovers()

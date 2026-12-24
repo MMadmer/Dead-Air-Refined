@@ -549,8 +549,8 @@ void CScriptGameObject::set_dest_level_vertex_id(u32 level_vertex_id)
             GEnv.ScriptEngine->script_log(LuaMessageType::Error,
                 "! you are trying to setup destination for the stalker %s, which is not accessible by its restrictors "
                 "in[%s] out[%s]",
-                stalker->cName().c_str(), Level().space_restriction_manager().in_restrictions(stalker->ID()).c_str(),
-                Level().space_restriction_manager().out_restrictions(stalker->ID()).c_str());
+                stalker->cName().c_str(), stalker->movement().restrictions().in_restrictions().c_str(),
+                stalker->movement().restrictions().out_restrictions().c_str());
             return;
         }
         stalker->movement().set_level_dest_vertex(level_vertex_id);
@@ -1663,6 +1663,8 @@ void CScriptGameObject::SetRestrictionType(u8 type)
         restr->m_space_restrictor_type = type;
         if (type != RestrictionSpace::eRestrictorTypeNone)
             Level().space_restriction_manager().register_restrictor(restr, RestrictionSpace::ERestrictorTypes(type));
+        else
+            Level().space_restriction_manager().unregister_restrictor(restr);
     }
 }
 

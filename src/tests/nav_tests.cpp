@@ -12,6 +12,7 @@
 #include "xrGame/detail_path_builder.h"
 #include "xrGame/detail_path_manager.h"
 
+#include <array>
 #include <atomic>
 #include <format>
 #include <memory>
@@ -110,7 +111,7 @@ TEST(nav, paths_are_as_recorded)
                 xr_vector<u32> path;
                 for (size_t i = first; i < std::min(first + 20, queries.size()); ++i)
                 {
-                    const bool ok = level.search(queries[i], path);
+                    const bool ok = level.search_nodes(queries[i], path);
                     visited += ai().graph_engine().algorithm().data_storage().get_visited_node_count();
                     found += ok;
                     hash.add(ok);
@@ -198,7 +199,7 @@ std::string detail_paths(nav::Level& level, u32 velocities, u32 desirable, bool 
                 xr_vector<u32> path;
                 const float yaw = random(0.f, PI_MUL_2), end_yaw = random(0.f, PI_MUL_2);
                 const Fvector shift = {random(-.3f, .3f), 0.f, random(-.3f, .3f)};
-                if (!level.search(queries[i], path))
+                if (!level.search_nodes(queries[i], path))
                     continue;
                 DetailPath detail;
                 detail.add_velocity(Stand, {0.f, PI_MUL_2});
@@ -689,6 +690,116 @@ TEST(nav, a_path_goes_by_the_links_its_search_names)
     CHECK(graph.links().empty() && !find(away, aloft, ~0u, path));
 }
 
+// A level cut into rooms by walls with a gap at one end, so that a way through many of them is longer than a search by
+// nodes sees. Whether there is a way is what a look at every node says, and a way that search does find stays as it was.
+TEST(nav, a_long_way_is_found_when_there_is_one)
+{
+    tests::start_file_system();
+    nav::make_level("rooms", 440, .1f, 41);
+    if (IWriter* terrain = FS.w_open("$game_data$", "levels\\rooms\\level.voxels"))
+        FS.w_close(terrain);
+    nav::Level* level = nav::open_level("rooms");
+    if (!level)
+        return;
+    CLevelGraph& graph = level->graph();
+    LevelGraph::CNodeMask& open = graph.access_mask();
+    const u32 count = graph.header().vertex_count();
+    constexpr int room = 24, gap = 7;
+    const auto for_wall = [&](int x, auto&& found) {
+        const bool at_start = x / room % 2;
+        for (int z = 0; z < int(graph.row_length()); ++z)
+            if (at_start ? z >= gap : z < int(graph.row_length()) - gap)
+                for (const u32 id : graph.cell_vertices(x, z))
+                    found(id);
+    };
+
+    tests::Random random{43};
+    const auto check = [&](const char* what) {
+        u32 beyond = 0, none = 0, wrong = 0, broken = 0, other = 0;
+        for (int i = 0; i < 12; ++i)
+        {
+            u32 from = random.below(count);
+            if (i % 3 == 0) // a creature's own node may be closed to it
+                open.for_closed([&](u32 id) { from = random.below(40) ? from : id; });
+            std::vector<bool> reached(count);
+            std::vector<u32> front{from};
+            reached[from] = true;
+            while (!front.empty())
+            {
+                const u32 id = front.back();
+                front.pop_back();
+                for (u8 side = 0; side < 4; ++side)
+                    if (const u32 to = graph.vertex(id)->link(side); graph.valid_vertex_id(to) && open[to] && !reached[to])
+                        reached[to] = true, front.push_back(to);
+            }
+            for (int k = 0; k < 5; ++k)
+            {
+                const nav::Query query{from, random.below(count)};
+                xr_vector<u32> path{7, 7}, plain;
+                const bool found = level->search(query, path);
+                wrong += found != reached[query.to];
+                none += !found;
+                if (!found)
+                {
+                    broken += path != xr_vector<u32>{7, 7};
+                    continue;
+                }
+                broken += path.front() != query.from || path.back() != query.to;
+                for (size_t n = 1; n < path.size(); ++n)
+                {
+                    const auto* node = graph.vertex(path[n - 1]);
+                    const bool step = node->link(0) == path[n] || node->link(1) == path[n] || node->link(2) == path[n] || node->link(3) == path[n];
+                    broken += !step || !open[path[n]];
+                }
+                if (level->search_nodes(query, plain))
+                    other += path != plain;
+                else
+                    ++beyond;
+            }
+        }
+        CHECK(!wrong && !broken && !other, "%s: %u answers are wrong, %u steps lead nowhere, %u ways are other ones", what, wrong, broken, other);
+        CHECK(beyond > 5 && none > 5, "%s: %u ways beyond a search by nodes, %u goals nobody reaches", what, beyond, none);
+    };
+
+    // Walls a search alone goes round.
+    for (int x = room; x < int(graph.column_length()); x += room)
+        for_wall(x, [&](u32 id) { open.close(id); });
+    check("closed nodes");
+    open.open_all(count);
+
+    // Walls of the level. Every other step through them is left one way.
+    xr_vector<std::array<u32, 3>> cut; // a node, its side, where it led
+    for (int x = room; x < int(graph.column_length()); x += room)
+        for_wall(x, [&](u32 id) {
+            constexpr u32 side = 2, back = 0;
+            const u32 to = graph.vertex(id)->link(side);
+            if (!graph.valid_vertex_id(to))
+                return;
+            cut.push_back({id, side, to});
+            if (const bool one_way = x / room % 5 == 4 && id % 64 == 0; !one_way)
+                cut.push_back({to, back, id});
+        });
+    for (const auto& [id, side, to] : cut)
+        graph.set_vertex_link(id, side, u32(-1));
+    check("cut links");
+    for (int x = room / 2; x < int(graph.column_length()); x += room * 3)
+        for_wall(x, [&](u32 id) { open.close(id); });
+    check("cut links and closed nodes");
+    open.open_all(count);
+
+    // Made as they were, the pieces give the ways of a level nobody cut.
+    for (const auto& [id, side, to] : cut)
+        graph.set_vertex_link(id, side, to);
+    for (int i = 0; i < 60; ++i)
+    {
+        const nav::Query query{random.below(count), random.below(count)};
+        xr_vector<u32> path, anew;
+        const bool found = level->search(query, path);
+        graph.build_pieces();
+        CHECK(level->search(query, anew) == found && path == anew);
+    }
+}
+
 // What a log holds is asked again with the same answers, on one worker and on all of them at once.
 TEST(nav, a_saved_log_of_paths_is_answered_the_same)
 {
@@ -698,7 +809,7 @@ TEST(nav, a_saved_log_of_paths_is_answered_the_same)
     if (!level)
         return;
     const CLevelGraph& graph = level->graph();
-    xr_vector<bool>& open = graph.access_mask();
+    LevelGraph::CNodeMask& open = graph.access_mask();
     tests::Random random{19};
     PathQueryLog::start("path_log");
     xr_vector<u32> path;
@@ -706,17 +817,17 @@ TEST(nav, a_saved_log_of_paths_is_answered_the_same)
     {
         // Every other search has a disk of the level closed to it.
         const Fvector middle = graph.vertex_position(random.below(graph.header().vertex_count()));
-        const auto close = [&](bool state) {
+        const auto for_disk = [&](void (LevelGraph::CNodeMask::*turn)(u32)) {
             for (u32 id = 0; id < graph.header().vertex_count(); ++id)
                 if (graph.vertex_position(id).distance_to_xz_sqr(middle) < 100.f)
-                    open[id] = state;
+                    (open.*turn)(id);
         };
         if (i % 2)
-            close(false);
+            for_disk(&LevelGraph::CNodeMask::close);
         const nav::Query query{random.below(graph.header().vertex_count()), random.below(graph.header().vertex_count())};
-        level->search(query, path);
+        level->search_nodes(query, path);
         if (i % 2)
-            close(true);
+            for_disk(&LevelGraph::CNodeMask::open);
     }
     PathQueryLog::stop();
     CHECK(!PathQueryLog::is_on());
@@ -829,14 +940,21 @@ TEST(nav_bench, lookups_paths_and_covers)
             for (const nav::Query& query : queries)
             {
                 const tests::Stopwatch watch;
-                sink += level->search(query, path);
+                sink += level->search_nodes(query, path);
                 times.push_back(watch.ms() * 1000.);
                 visited += ai().graph_engine().algorithm().data_storage().get_visited_node_count();
             }
             std::ranges::sort(times);
             printf("    %-22s path %-9s  p50 %9.1f  p90 %9.1f  p99 %9.1f us, %llu nodes each\n", name, distance.name, times[times.size() / 2],
                 times[times.size() * 9 / 10], times[times.size() * 99 / 100], visited / queries.size());
+            u32 more = 0;
+            const tests::Stopwatch watch;
+            for (const nav::Query& query : queries)
+                more += level->search(query, path);
+            printf("    %-22s way  %-9s  %9.1f us each, %u of %zu found\n", name, distance.name, watch.ms() * 1000. / double(queries.size()), more,
+                queries.size());
         }
+        time("the pieces of the level", 1, [&] { level->graph().build_pieces(); });
         CCoverManager& covers = level->covers();
         time("covers within 20 m", spots.size(), [&] {
             for (const Fvector& at : spots)

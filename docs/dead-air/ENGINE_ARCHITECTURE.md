@@ -386,6 +386,13 @@ by itself in `move()`.
   see - with the nodes of the way. The ground of a level is `CGroundSpace` (`ai().ground()`), over the level's graph;
   another space with nodes is another class, and what asks does not change. The air and the surfaces are made as somebody
   goes there and are asked otherwise (below).
+- **There is a way over the ground exactly when nodes lead there**, however far. A way is searched node by node; past the
+  nodes one search may see (`Nav::Query::AllowedVisits`) it is planned over the level's pieces (`LevelGraph::CPieces`): the
+  nodes of a cluster of 32 x 32 cells that reach each other inside of it, with the crossings between them. The plan is cut
+  into legs of clusters a search does see whole, and each is searched node by node. What is closed to the one who asks,
+  the links it goes by and steps that lead one way count in the plan as they do in a search. A goal on another island than
+  the start is refused without a search. The pieces are made as the level loads; where links change, the clusters there
+  are made anew before the next search.
 - `Nav::Profile` is what a creature is to the ways: its space and the kinds of links it goes by (`nav_links` of its
   section; none unless it says so).
 - `Nav::Service` holds the questions (`GameFrame::paths`). A creature has one `Nav::Agent` for each thing it asks for: it
@@ -401,6 +408,11 @@ by itself in `move()`.
   a path and moving a body know nothing of each other.
 - `Nav::Crossing` is a body's place on a link by the time since it began. The line of a way ends where a link begins; the
   body is led over it and asks for the line past it (`CMovementManager::begin_crossing`).
+- What the restrictors a creature minds come to is a `CRestrictionSnapshot`: the places and the nodes it may be at, the nodes
+  its ways may not go over, the nearest place it may be at. It is made whole by the first who asks and does not change, so
+  workers ask it without a lock. Creatures that mind the same restrictors share one. The game thread puts another in its
+  place, while no worker asks: when a creature's list changes, and when a restrictor comes, goes or becomes of another type.
+  While one of a list is not on the level, the list holds nobody (`CSpaceRestrictionManager`).
 
 `CGroundRoute` puts these together for what walks: the nodes from the ground's space, the line over them from
 `CDetailPathBuilder`, both on the worker, both taken at once. The goal is read when the way is asked for, the wish when
