@@ -11,11 +11,9 @@
 #include "stdafx.h"
 
 #include "os_clipboard.h"
-#include "Text/StringConversion.hpp"
+#include "Text/CodePage.h"
 
 #include <SDL3/SDL.h>
-
-#include <locale>
 
 void os_clipboard::copy_to_clipboard(pcstr buf, bool alreadyUTF8 /*= false*/)
 {
@@ -26,9 +24,7 @@ void os_clipboard::copy_to_clipboard(pcstr buf, bool alreadyUTF8 /*= false*/)
     }
     else
     {
-        static std::locale locale("");
-        xr_string string = StringToUTF8(buf, locale);
-        copied = SDL_SetClipboardText(string.c_str());
+        copied = SDL_SetClipboardText(PageToUtf8(buf).c_str());
     }
     if (!copied)
     {
@@ -53,8 +49,7 @@ void os_clipboard::paste_from_clipboard(pstr buffer, size_t buffer_size)
         return;
     }
 
-    static std::locale locale("");
-    const xr_string string = StringFromUTF8(clipData, locale);
+    const xr_string string = Utf8ToPage(clipData);
     SDL_free(clipData);
 
     strncpy_s(buffer, buffer_size, string.c_str(), buffer_size - 1);
@@ -62,11 +57,10 @@ void os_clipboard::paste_from_clipboard(pstr buffer, size_t buffer_size)
     const size_t length = xr_strlen(buffer);
     for (size_t i = 0; i < length; ++i)
     {
-        const char c = buffer[i];
-        if ((std::isprint(c, locale) == 0 && c != char(-1)) || c == '\t' || c == '\n') // "я" = -1
-        {
+        const u8 c = u8(buffer[i]);
+        constexpr u8 no_break_space = 0xA0;
+        if (c < ' ' || c == 0x7F || c == no_break_space)
             buffer[i] = ' ';
-        }
     }
 }
 
@@ -93,8 +87,7 @@ void os_clipboard::update_clipboard(pcstr string)
         return;
     }
 
-    static std::locale locale("");
-    const xr_string stringInUTF8 = StringToUTF8(string, locale);
+    const xr_string stringInUTF8 = PageToUtf8(string);
 
     const size_t clipLength = xr_strlen(clipData);
     const size_t stringLength = stringInUTF8.size();

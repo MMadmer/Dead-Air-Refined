@@ -5,9 +5,7 @@
 #include "IInputReceiver.h"
 #include "GameFont.h"
 #include "XR_IOConsole.h"
-#include "xrCore/Text/StringConversion.hpp"
-
-#include <locale>
+#include "xrCore/Text/CodePage.h"
 
 CInput* pInput = nullptr;
 
@@ -671,14 +669,12 @@ void CInput::HoldController(const ControllerState& before)
 
 bool KbdKeyToButtonName(const int dik, xr_string& result)
 {
-    static std::locale locale("");
-
     if (dik >= 0)
     {
         cpcstr name = SDL_GetKeyName(SDL_GetKeyFromScancode(static_cast<SDL_Scancode>(dik), SDL_KMOD_NONE, false));
         if (name && name[0])
         {
-            result = StringFromUTF8(name, locale);
+            result = Utf8ToPage(name);
             return true;
         }
     }

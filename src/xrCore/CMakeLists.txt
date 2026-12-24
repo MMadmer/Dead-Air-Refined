@@ -425,8 +425,6 @@ target_sources_grouped(
     FILES
     Text/CodePage.cpp
     Text/CodePage.h
-    Text/StringConversion.cpp
-    Text/StringConversion.hpp
 )
 
 target_sources_grouped(
