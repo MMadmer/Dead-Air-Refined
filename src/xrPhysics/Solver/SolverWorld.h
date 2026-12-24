@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "SolverBody.h"
+#include "SolverJoint.h"
 #include "SolverTouch.h"
 
 #include <memory>
@@ -61,6 +61,24 @@ public:
     const SPHContactRules& rules(BodyId id) const;
     void set_rules(BodyId id, const SPHContactRules& rules);
     void set_air(BodyId id, const Air& air);
+
+    // Joints of a body are taken away before it is. What they hold together meets all the same: the bodies of one thing
+    // pass each other by their rules.
+    JointId join(const JointDesc& desc);
+    void unjoin(JointId id);
+    // The joint holds the second body to this one from now on, where it is; the pose its angles are counted from stays.
+    void rejoin(JointId id, BodyId first);
+    void set_limits(JointId id, u32 axis, const JointLimits& limits);
+    void set_drive(JointId id, u32 axis, const JointDrive& drive);
+    // Of the second body against the first one, in the units of JointLimits.
+    float position(JointId id, u32 axis) const;
+    float speed(JointId id, u32 axis) const;
+    // In the world: where the first body is held, and an axis of the joint.
+    Fvector point(JointId id) const;
+    Fvector direction(JointId id, u32 axis) const;
+
+    // Of the last step; nothing for a body that slept through it, stands or is led.
+    const Load& load(BodyId id) const;
 
     // False for a body at rest: it costs nothing until something touches it.
     bool awake(BodyId id) const;

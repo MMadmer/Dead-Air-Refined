@@ -446,9 +446,10 @@ shapes they carry (`xrEngine/IPhysicsGeometry.h`), characters (`PHCharacter.h`),
 (`PhysicsContact.h`), all in the engine's vectors and numbers.
 
 **The solver of rigid bodies is Jolt Physics** (`Externals/jolt`), behind `Solver::World` (`src/xrPhysics/Solver`): bodies of
-boxes, balls and cylinders in the engine's own types, over the level. Its public headers are `SolverWorld.h`, `SolverBody.h`
-and `SolverTouch.h`; what is said below stays in that folder. Shells, joints, characters and vehicles come over to it one kind
-after another; a kind that has not yet lives in the world of ODE (`CPHWorld`), and nothing lives in both.
+boxes, balls and cylinders in the engine's own types, over the level. Its public headers are `SolverWorld.h`, `SolverBody.h`,
+`SolverJoint.h` and `SolverTouch.h`; what is said below stays in that folder. Shells, joints, characters and vehicles come
+over to it one kind after another; a kind that has not yet lives in the world of ODE (`CPHWorld`), and nothing lives in
+both.
 
 - **The level is one body** that holds no triangle: every question goes to the static collision of `xrCDB`, a voxel terrain
   in it included, so nothing is built or kept twice. A triangle is solid on the side it is seen from. What bodies pass
@@ -464,6 +465,11 @@ after another; a kind that has not yet lives in the world of ODE (`CPHWorld`), a
   of the points closes in faster than the greater of the two starts, by the lesser of the two bounces; the ice of the season
   stands in for the water it covers. The solver's contacts are hard: `fPHSpring` and `fPHDamping` of a material, which let a
   body stand less than a millimetre deep, have no say in it.
+- **Joints** (`SolverJoint.h`): a ball, a hinge or a slider holds two bodies, or one to the world. An axis it leaves has limits,
+  which are hard, and a drive: a speed and the most torque or force it is kept with. Angles and ways are counted from the
+  pose the joint was made in, the second body against the first.
+- **What a body bears** (`World::load`): the force and the torque its contacts and joints together gave it in a step, found
+  from its change of motion, and the number of points it was held at. What breaks is judged by it.
 - **The air and the ground** hold a body back by forces found after a step, which act in the next one: the scale, the
   resistance and the limits of `Air`, the flotation of a ground that slows down.
 - **Rest** (`SolverRest.h`): a body rests by its own `disable` limits; a group of bodies that touch sleeps once all of them

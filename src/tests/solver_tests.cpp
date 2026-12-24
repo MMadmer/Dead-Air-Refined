@@ -595,6 +595,186 @@ TEST(solver, an_obstacle_for_the_actor_holds_what_is_told_so)
     bush.Flags.set(SGameMtl::flActorObstacle, false);
 }
 
+TEST(solver, a_hinge_keeps_a_leaf_between_its_stops)
+{
+    const Arena arena(wide_floor());
+    // A leaf of a door 1 m wide, held along its edge at x = 0.
+    const Part leaf = box_part(vec(0.5f, 1.f, 0.03f), mWoodBox, vec(0.5f, 0.f, 0.f));
+    const BodyId door = arena.add(leaf, 30.f, vec(0.f, 1.5f, 0.f));
+    Solver::JointDesc desc;
+    desc.kind = Solver::JointKind::hinge;
+    desc.second = door;
+    desc.at = vec(0.f, 1.5f, 0.f);
+    desc.along = vec(0.f, 1.f, 0.f);
+    desc.axes[0].limits = {-0.2f, 1.2f};
+    const Solver::JointId hinge = arena.world->join(desc);
+    CHECK_NEAR(arena.world->position(hinge, 0), 0.f, 1e-4f);
+
+    float farthest = 0.f;
+    const auto swing = [&](float turning) {
+        arena.world->set_velocity(door, {}, vec(0.f, turning, 0.f));
+        farthest = 0.f;
+        arena.run(3.f, [&] {
+            const float angle = arena.world->position(hinge, 0);
+            farthest = _abs(angle) > _abs(farthest) ? angle : farthest;
+            CHECK(angle > -0.25f && angle < 1.25f);
+            CHECK(arena.at(door).distance_to(vec(0.f, 1.5f, 0.f)) < 0.02f);
+        });
+    };
+    swing(3.f);
+    CHECK_NEAR(farthest, 1.2f, 0.05f);
+    swing(-6.f);
+    CHECK_NEAR(farthest, -0.2f, 0.05f);
+    CHECK_NEAR(arena.world->direction(hinge, 0).y, 1.f, 1e-3f);
+
+    // Brought to a speed by a motor strong enough, held in its place by the same one.
+    arena.world->set_limits(hinge, 0, Solver::JointLimits::none());
+    arena.world->set_drive(hinge, 0, {2.f, 1000.f});
+    arena.run(0.5f);
+    CHECK_NEAR(arena.world->speed(hinge, 0), 2.f, 0.05f);
+    arena.world->set_drive(hinge, 0, {0.f, 1000.f});
+    arena.run(0.2f);
+    const float held = arena.world->position(hinge, 0);
+    arena.world->push(door, vec(0.f, 0.f, 5.f), vec(1.f, 1.5f, 0.f));
+    arena.run(0.5f);
+    CHECK_NEAR(arena.world->position(hinge, 0), held, 0.01f);
+    // A weak one gives way.
+    arena.world->set_drive(hinge, 0, {5.f, 0.1f});
+    arena.run(0.5f);
+    CHECK(arena.world->speed(hinge, 0) < 0.1f);
+
+    // Shut wherever the stops are put.
+    arena.world->set_drive(hinge, 0, {});
+    arena.world->set_limits(hinge, 0, {0.7f, 0.7f});
+    arena.run(2.f);
+    CHECK_NEAR(arena.world->position(hinge, 0), 0.7f, 0.01f);
+
+    arena.world->unjoin(hinge);
+    arena.run(1.f);
+    CHECK(arena.at(door).y < 1.2f);
+}
+
+TEST(solver, a_slider_slides_and_turns)
+{
+    const Arena arena(wide_floor());
+    const BodyId cabin = arena.add(box_part(vec(0.5f, 0.5f, 0.5f), mWoodBox), 50.f, vec(0.f, 3.f, 0.f));
+    Solver::JointDesc desc;
+    desc.kind = Solver::JointKind::slider;
+    desc.second = cabin;
+    desc.at = vec(0.f, 3.f, 0.f);
+    desc.along = vec(0.f, 1.f, 0.f);
+    desc.axes[0] = {{-1.f, 1.f}, {1.f, 5000.f}};
+    const Solver::JointId rail = arena.world->join(desc);
+    arena.run(0.5f);
+    CHECK_NEAR(arena.world->speed(rail, 0), 1.f, 0.05f);
+    arena.run(2.f);
+    CHECK_NEAR(arena.at(cabin).y, 4.f, 0.02f);
+    CHECK_NEAR(arena.world->position(rail, 0), 1.f, 0.02f);
+    arena.world->set_drive(rail, 0, {});
+    arena.run(2.f);
+    CHECK_NEAR(arena.at(cabin).y, 2.f, 0.02f);
+    CHECK_NEAR(arena.at(cabin).x, 0.f, 0.01f);
+
+    // Its turn is locked until it is let go.
+    arena.world->push(cabin, vec(0.f, 0.f, 100.f), vec(0.5f, 2.f, 0.f));
+    arena.run(0.2f);
+    CHECK_NEAR(arena.world->position(rail, 1), 0.f, 0.01f);
+    arena.world->set_limits(rail, 1, {-0.5f, 0.5f});
+    arena.world->push(cabin, vec(0.f, 0.f, 100.f), vec(0.5f, 2.f, 0.f));
+    arena.run(1.f);
+    CHECK(_abs(arena.world->position(rail, 1)) > 0.3f && _abs(arena.world->position(rail, 1)) < 0.55f);
+}
+
+TEST(solver, limbs_bend_as_far_as_their_joints)
+{
+    const Arena arena(wide_floor());
+    SPHContactRules whole;
+    whole.whole = &arena;
+    // Three limbs in a row along x, thrown down on the floor.
+    std::array<BodyId, 3> limbs;
+    for (size_t i = 0; i < limbs.size(); ++i)
+        limbs[i] = arena.add(box_part(vec(0.25f, 0.06f, 0.06f), mWoodBox), 5.f, vec(0.5f * float(i), 2.f, 0.f),
+            [&](BodyDesc& desc) { desc.rules = whole; });
+    std::array<Solver::JointId, 2> joints;
+    for (size_t i = 0; i < joints.size(); ++i)
+    {
+        Solver::JointDesc desc;
+        desc.first = limbs[i];
+        desc.second = limbs[i + 1];
+        desc.at = vec(0.5f * float(i) + 0.25f, 2.f, 0.f);
+        desc.axes[0] = {{-0.3f, 0.3f}, {0.f, 0.5f}};
+        desc.axes[1] = {{-0.1f, 0.4f}, {0.f, 0.5f}};
+        desc.axes[2] = {{-1.f, 0.f}, {0.f, 0.5f}};
+        joints[i] = arena.world->join(desc);
+    }
+    arena.world->set_velocity(limbs[0], vec(0.f, 3.f, 4.f), vec(5.f, 4.f, -3.f));
+    arena.run(6.f, [&] {
+        for (const Solver::JointId joint : joints)
+        {
+            // A blow may drive it past a stop for a moment.
+            const float slack = arena.world->awake(limbs[0]) ? 0.5f : 0.03f;
+            CHECK(_abs(arena.world->position(joint, 0)) < 0.3f + slack);
+            CHECK(arena.world->position(joint, 1) > -0.1f - slack && arena.world->position(joint, 1) < 0.4f + slack);
+            CHECK(arena.world->position(joint, 2) > -1.f - slack && arena.world->position(joint, 2) < slack);
+        }
+    });
+    CHECK(arena.world->awake_count() == 0);
+    for (size_t i = 0; i < joints.size(); ++i)
+    {
+        const Fmatrix before = arena.world->place(limbs[i]), after = arena.world->place(limbs[i + 1]);
+        Fvector end, start;
+        before.transform_tiny(end, vec(0.25f, 0.f, 0.f));
+        after.transform_tiny(start, vec(-0.25f, 0.f, 0.f));
+        CHECK(end.distance_to(start) < 0.01f);
+        CHECK(arena.world->point(joints[i]).distance_to(end) < 0.01f);
+        CHECK(arena.at(limbs[i]).y > 0.04f);
+    }
+
+    // The last limb goes over to the first one, and bends as it did.
+    const float bent = arena.world->position(joints[1], 2);
+    const BodyId other = arena.add(box_part(vec(0.05f, 0.05f, 0.05f), mWoodBox), 5.f, arena.at(limbs[1]),
+        [&](BodyDesc& desc) { desc.rules = whole, desc.place = arena.world->place(limbs[1]); });
+    arena.world->rejoin(joints[1], other);
+    CHECK_NEAR(arena.world->position(joints[1], 2), bent, 1e-3f);
+    arena.world->unjoin(joints[0]);
+    arena.world->remove(limbs[1]);
+    arena.run(1.f);
+    CHECK(arena.world->point(joints[1]).distance_to(arena.at(other)) < 0.3f);
+}
+
+TEST(solver, a_body_tells_what_it_bears)
+{
+    const Arena arena(wide_floor());
+    const Part crate = box_part(vec(0.25f, 0.25f, 0.25f), mWoodBox);
+    const BodyId lying = arena.add(crate, 20.f, vec(0.f, 0.25f, 0.f));
+    const BodyId hung = arena.add(crate, 20.f, vec(5.f, 3.f, 0.f));
+    Solver::JointDesc desc;
+    desc.second = hung;
+    desc.at = vec(5.f, 3.2f, 0.f);
+    desc.axes.fill({Solver::JointLimits::none(), {}});
+    const Solver::JointId rope = arena.world->join(desc);
+    const float weight = 20.f * default_world_gravity;
+    arena.run(0.02f); // before they rest
+    for (const BodyId id : {lying, hung})
+    {
+        const Solver::Load& load = arena.world->load(id);
+        CHECK_NEAR(load.force.y, weight, 0.02f * weight);
+        CHECK_NEAR(load.force.x, 0.f, 1.f);
+        CHECK_NEAR(load.torque.magnitude(), 0.f, 1.f);
+    }
+    CHECK(arena.world->load(lying).holds >= 3);
+    CHECK(arena.world->load(hung).holds == 1);
+
+    // Free of the joint it bears nothing until it lands, and then many times its weight.
+    arena.world->unjoin(rope);
+    arena.run(0.3f, [&] { CHECK(arena.world->load(hung).force.magnitude() < 0.02f * weight); });
+    float blow = 0.f;
+    arena.run(4.f, [&] { blow = std::max(blow, arena.world->load(hung).force.y); });
+    CHECK(blow > 10.f * weight);
+    CHECK(!arena.world->awake(hung));
+    CHECK(arena.world->load(hung).force.magnitude() == 0.f);
+}
+
 TEST(solver, same_bits_on_any_number_of_threads)
 {
     // A heap of everything, as numbers of its places and velocities.

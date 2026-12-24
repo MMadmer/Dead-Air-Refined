@@ -382,6 +382,9 @@ target_sources_grouped(
     Solver/SolverContacts.h
     Solver/SolverJobs.cpp
     Solver/SolverJobs.h
+    Solver/SolverJoint.h
+    Solver/SolverJoints.cpp
+    Solver/SolverJoints.h
     Solver/SolverJolt.h
     Solver/SolverLayers.h
     Solver/SolverLevel.cpp
@@ -398,7 +401,8 @@ target_sources_grouped(
 
 # The headers of Jolt do not meet the macros the sources of ODE bring into a batch.
 set_source_files_properties(
-    Solver/SolverContacts.cpp Solver/SolverJobs.cpp Solver/SolverLevel.cpp Solver/SolverShape.cpp Solver/SolverWorld.cpp
+    Solver/SolverContacts.cpp Solver/SolverJobs.cpp Solver/SolverJoints.cpp Solver/SolverLevel.cpp Solver/SolverShape.cpp
+    Solver/SolverWorld.cpp
     PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 
 target_sources_grouped(

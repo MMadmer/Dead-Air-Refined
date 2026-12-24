@@ -135,11 +135,6 @@ Touch::Side Contacts::side_of(const Met& met, JPH::Vec3Arg point, JPH::Vec3Arg n
 
 void Contacts::tell(const Met& met1, const Met& met2, const JPH::ContactManifold& contact, bool held)
 {
-    // A shape near another one is told of in the step the two come together in.
-    const float gap = -contact.mPenetrationDepth;
-    if (gap > touch_gap && gap > closing_speed(met1.body, met2.body, contact) * fixed_step)
-        return;
-
     const JPH::uint points = contact.mRelativeContactPointsOn1.size();
     const u32 call = m_told.fetch_add(points, std::memory_order_relaxed);
     if (call >= m_slots.size())
@@ -200,7 +195,8 @@ void Contacts::meet(
         settings.mIsSensor = true;
         const u32 count = ++m_unknown;
         if (count <= 5 || count % 500 == 0)
-            Msg("! Collision: material not found (%u / %u) - contact skipped (case %u)", met1.material, met2.material, count);
+            Msg("! Collision: material not found (%u / %u) - contact skipped (case %u)", met1.material, met2.material,
+                count);
         return;
     }
 
@@ -220,16 +216,26 @@ void Contacts::meet(
             held = false;
     }
 
-    if (rules1.heard || rules2.heard)
+    // Shapes near each other have met once they come together in this step.
+    const float closing = closing_speed(body1, body2, contact);
+    const float gap = -contact.mPenetrationDepth;
+    const bool touch = gap <= touch_gap || gap <= closing * fixed_step;
+    if (touch && (rules1.heard || rules2.heard))
         tell(met1, met2, contact, held);
     settings.mIsSensor = !held;
     if (!held)
         return;
 
+    if (touch)
+    {
+        for (const Met* const met : {&met1, &met2})
+            if (met->record)
+                met->record->held_at.fetch_add(contact.mRelativeContactPointsOn1.size(), std::memory_order_relaxed);
+    }
     settings.mCombinedFriction = material1->fPHFriction * material2->fPHFriction * rules1.grip * rules2.grip;
     settings.mCombinedRestitution = 0.f;
     if (material1->Flags.test(SGameMtl::flBounceable) && material2->Flags.test(SGameMtl::flBounceable) &&
-        closing_speed(body1, body2, contact) > std::max(material1->fPHBounceStartVelocity, material2->fPHBounceStartVelocity))
+        closing > std::max(material1->fPHBounceStartVelocity, material2->fPHBounceStartVelocity))
     {
         settings.mCombinedRestitution = std::min(material1->fPHBouncing, material2->fPHBouncing);
     }

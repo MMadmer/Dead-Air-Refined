@@ -6,6 +6,7 @@
 
 #include "SolverContacts.h"
 #include "SolverJobs.h"
+#include "SolverJoints.h"
 #include "SolverLayers.h"
 #include "SolverLevel.h"
 #include "SolverRecord.h"
@@ -89,7 +90,7 @@ private:
     static inline u32 s_worlds = 0;
 };
 
-// Told by the jobs of a step too. A body another one woke begins to rest anew, and one that sleeps lies on no ground.
+// Told by the jobs of a step too. A body another one woke begins to rest anew, and one that sleeps bears nothing.
 class Waking final : public JPH::BodyActivationListener
 {
 public:
@@ -99,7 +100,11 @@ public:
     }
     void OnBodyDeactivated(const JPH::BodyID&, JPH::uint64 record) override
     {
-        reinterpret_cast<Record*>(record)->ground = {};
+        Record& asleep = *reinterpret_cast<Record*>(record);
+        asleep.ground = {};
+        asleep.load = {};
+        asleep.before = {};
+        asleep.held_at = 0;
     }
 };
 
@@ -143,6 +148,29 @@ bool all_alike(std::span<const Part> parts)
 
 JPH::BodyID body_id(BodyId id) { return JPH::BodyID(u32(id)); }
 Fmatrix place_of(const JPH::Body& body) { return to_engine(body.GetPosition(), body.GetRotation()); }
+
+void begin_load(const JPH::Body& body, Record& record)
+{
+    record.before = {body.GetLinearVelocity(), body.GetAngularVelocity(), body.GetAccumulatedForce(),
+        body.GetAccumulatedTorque(), body.GetMotionProperties()->GetGravityFactor()};
+}
+
+// What nothing else can have done to the motion was done by the contacts and the joints.
+void end_load(const JPH::Body& body, Record& record, JPH::Vec3Arg gravity)
+{
+    const Record::Before& before = record.before;
+    const JPH::MotionProperties& motion = *body.GetMotionProperties();
+    const float mass = 1.f / motion.GetInverseMass();
+    const auto inertia_by = [&](JPH::Vec3Arg v) {
+        const JPH::Quat axes = body.GetRotation() * motion.GetInertiaRotation();
+        return axes * (motion.GetInverseInertiaDiagonal().Reciprocal() * axes.InverseRotate(v));
+    };
+    const JPH::Vec3 pushed = mass / fixed_step * (body.GetLinearVelocity() - before.velocity);
+    const JPH::Vec3 turned = inertia_by((body.GetAngularVelocity() - before.turning) / fixed_step);
+    record.load.force = to_engine(pushed - before.force - mass * before.weight * gravity);
+    record.load.torque = to_engine(turned - before.torque + before.turning.Cross(inertia_by(before.turning)));
+    record.load.holds = record.held_at + record.joints;
+}
 
 // What the air and the ground hold back of a body's motion, and its rest. The forces act in the next step.
 void slow_and_rest(JPH::Body& body, Record& record)
@@ -195,6 +223,7 @@ struct World::Inside
     Records records;
     PassedBy passed_by{records};
     JPH::PhysicsSystem system;
+    Joints joints{system};
 
     const CDB::MODEL& level;
     JPH::BodyID level_body;
@@ -225,6 +254,7 @@ struct World::Inside
     }
 
     void stir(JPH::Body& body);
+    void stir(JointId id);
     void stir_in(JPH::AABox box);
     void follow_terrain();
     void begin_step();
@@ -254,6 +284,12 @@ void World::Inside::stir(JPH::Body& body)
         return;
     record_of(body)->stirred = true;
     bodies().ActivateBody(body.GetID());
+}
+
+void World::Inside::stir(JointId id)
+{
+    for (JPH::Body* const body : {joints[id].GetBody1(), joints[id].GetBody2()})
+        stir(*body);
 }
 
 void World::Inside::stir_in(JPH::AABox box)
@@ -295,6 +331,9 @@ void World::Inside::begin_step()
             record.rest.restart(
                 place_of(body), to_engine(body.GetLinearVelocity()), to_engine(body.GetAngularVelocity()));
         }
+        record.held_at = 0;
+        if (body.IsDynamic())
+            begin_load(body, record);
     });
     contacts.begin_step(Fvector().set(0.f, -gravity * fixed_step, 0.f));
 }
@@ -353,6 +392,7 @@ void World::remove(BodyId id)
     Inside& in = *m_inside;
     const JPH::BodyID gone = body_id(id);
     const JPH::AABox bounds = in.body(id).GetWorldSpaceBounds();
+    R_ASSERT2(!record_of(in.body(id))->joints, "a body leaves the solver before its joints");
     in.bodies().RemoveBody(gone);
     in.bodies().DestroyBody(gone);
     in.records[gone.GetIndex()].reset();
@@ -367,9 +407,11 @@ void World::step()
     JPH::EPhysicsUpdateError error{};
     in.jobs.run([&] { error = in.system.Update(fixed_step, 1, &in.scratch, &in.jobs); });
     in.report(error, in.contacts.end_step());
-    in.each_awake([](JPH::Body& body, Record& record) {
-        if (body.IsDynamic())
-            slow_and_rest(body, record);
+    in.each_awake([gravity = in.system.GetGravity()](JPH::Body& body, Record& record) {
+        if (!body.IsDynamic())
+            return;
+        end_load(body, record, gravity);
+        slow_and_rest(body, record);
     });
 }
 
@@ -435,6 +477,7 @@ void World::set_motion(BodyId id, Motion motion)
     Inside& in = *m_inside;
     JPH::Body& body = in.body(id);
     in.bodies().SetMotionType(body.GetID(), motion_type(motion), JPH::EActivation::Activate);
+    record_of(body)->load = {};
     in.stir(body);
 }
 
@@ -466,6 +509,59 @@ void World::set_air(BodyId id, const Air& air)
     motion.SetMaxLinearVelocity(air.linear_limit);
     motion.SetMaxAngularVelocity(air.angular_limit);
 }
+
+JointId World::join(const JointDesc& desc)
+{
+    Inside& in = *m_inside;
+    JPH::Body& first = desc.first == BodyId::none ? JPH::Body::sFixedToWorld : in.body(desc.first);
+    JPH::Body& second = in.body(desc.second);
+    const JointId id = in.joints.add(desc, first, second);
+    for (const JPH::Body* const body : {&first, &second})
+        if (Record* const record = record_of(*body))
+            ++record->joints;
+    in.stir(id);
+    return id;
+}
+
+void World::unjoin(JointId id)
+{
+    Inside& in = *m_inside;
+    in.stir(id);
+    for (const JPH::Body* const body : {in.joints[id].GetBody1(), in.joints[id].GetBody2()})
+        if (Record* const record = record_of(*body))
+            --record->joints;
+    in.joints.remove(id);
+}
+
+void World::rejoin(JointId id, BodyId first)
+{
+    Inside& in = *m_inside;
+    if (Record* const record = record_of(*in.joints[id].GetBody1()))
+        --record->joints;
+    ++record_of(in.body(first))->joints;
+    in.stir(id);
+    in.joints.move(id, in.body(first));
+    in.stir(id);
+}
+
+void World::set_limits(JointId id, u32 axis, const JointLimits& limits)
+{
+    m_inside->joints.set_limits(id, axis, limits);
+    m_inside->stir(id);
+}
+
+void World::set_drive(JointId id, u32 axis, const JointDrive& drive)
+{
+    m_inside->joints.set_drive(id, axis, drive);
+    m_inside->stir(id);
+}
+
+float World::position(JointId id, u32 axis) const { return m_inside->joints.position(id, axis); }
+float World::speed(JointId id, u32 axis) const { return m_inside->joints.speed(id, axis); }
+Fvector World::point(JointId id) const { return m_inside->joints.point(id); }
+Fvector World::direction(JointId id, u32 axis) const { return m_inside->joints.direction(id, axis); }
+
+const Load& World::load(BodyId id) const { return record_of(m_inside->body(id))->load; }
 
 bool World::awake(BodyId id) const { return m_inside->body(id).IsActive(); }
 u32 World::awake_count() const { return m_inside->system.GetNumActiveBodies(JPH::EBodyType::RigidBody); }
