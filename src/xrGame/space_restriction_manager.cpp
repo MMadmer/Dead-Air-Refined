@@ -7,6 +7,8 @@
 #include "space_restriction_shape.h"
 #include "space_restrictor.h"
 
+#include <utility>
+
 namespace
 {
 constexpr u32 KeepUnminded = 300000; // ms
@@ -39,6 +41,8 @@ void CSpaceRestrictionManager::clear()
     m_restrictors.clear();
     m_default_out.clear();
     m_default_in.clear();
+    m_defaults_changed = false;
+    m_changed = false;
 }
 
 // ---- The restrictors of the level ----
@@ -55,15 +59,14 @@ void CSpaceRestrictionManager::register_restrictor(
     const shared_str name = restrictor->cName();
     change_restrictor(name, std::make_unique<CSpaceRestrictionShape>(*restrictor));
 
-    bool everybody_minds = std::erase(m_default_out, name) + std::erase(m_default_in, name) != 0;
+    if (std::erase(m_default_out, name) + std::erase(m_default_in, name) != 0)
+        m_defaults_changed = true;
     if (type != RestrictionSpace::eDefaultRestrictorTypeNone)
     {
         // This preserves the optimized Dead Air x86 behavior for every nonzero legacy type.
         (type == RestrictionSpace::eDefaultRestrictorTypeOut ? m_default_out : m_default_in).push_back(name);
-        everybody_minds = true;
+        m_defaults_changed = true;
     }
-    if (everybody_minds)
-        restrict_everybody();
 }
 
 void CSpaceRestrictionManager::unregister_restrictor(CSpaceRestrictor* restrictor)
@@ -73,7 +76,7 @@ void CSpaceRestrictionManager::unregister_restrictor(CSpaceRestrictor* restricto
         return;
     change_restrictor(name, nullptr);
     if (std::erase(m_default_out, name) + std::erase(m_default_in, name) != 0)
-        restrict_everybody();
+        m_defaults_changed = true;
 }
 
 void CSpaceRestrictionManager::change_restrictor(
@@ -88,17 +91,22 @@ void CSpaceRestrictionManager::change_restrictor(
         m_restrictors.erase(name);
     for (auto& [lists, combination] : m_combinations)
         if (combination.minds(name))
-        {
             combination.meet();
-            if (combination.clients)
-                combination.make_ahead();
-        }
+    m_changed = true;
 }
 
-void CSpaceRestrictionManager::restrict_everybody()
+void CSpaceRestrictionManager::settle()
 {
-    for (Client* client : m_clients)
-        restrict(*client, client->m_base_out, client->m_base_in);
+    const bool defaults_changed = std::exchange(m_defaults_changed, false);
+    if (!std::exchange(m_changed, false))
+        return;
+    if (defaults_changed)
+        for (Client* client : m_clients)
+            compose(*client);
+    for (auto& [lists, combination] : m_combinations)
+        if (combination.clients)
+            combination.make_ahead();
+    collect_garbage(defaults_changed);
 }
 
 shared_str CSpaceRestrictionManager::default_out_restrictions() const { return _ListToSequence(m_default_out); }
@@ -110,9 +118,19 @@ void CSpaceRestrictionManager::restrict(Client& client, const shared_str& out, c
 {
     client.m_base_out = out;
     client.m_base_in = in;
+    compose(client);
+    if (!client.m_manager)
+    {
+        client.m_manager = this;
+        m_clients.push_back(&client);
+    }
+    m_changed = true;
+}
 
+void CSpaceRestrictionManager::compose(Client& client)
+{
     // What it may not enter by its own list does not hold it in, and the other way round.
-    RestrictorNames all_out = restrictor_names(out), all_in = restrictor_names(in);
+    RestrictorNames all_out = restrictor_names(client.m_base_out), all_in = restrictor_names(client.m_base_in);
     const size_t own_out = all_out.size(), own_in = all_in.size();
     const auto add_defaults = [](RestrictorNames& names, const RestrictorNames& defaults, const RestrictorNames& others, const size_t own) {
         for (const shared_str& name : defaults)
@@ -124,18 +142,9 @@ void CSpaceRestrictionManager::restrict(Client& client, const shared_str& out, c
 
     Combination* minded = combination(all_out, all_in);
     if (minded)
-    {
         ++minded->clients;
-        minded->make_ahead();
-    }
     release(client.m_restriction);
     client.m_restriction = minded;
-    if (!client.m_manager)
-    {
-        client.m_manager = this;
-        m_clients.push_back(&client);
-    }
-    collect_garbage();
 }
 
 void CSpaceRestrictionManager::unrestrict(Client& client)
@@ -146,7 +155,7 @@ void CSpaceRestrictionManager::unrestrict(Client& client)
     client.m_restriction = nullptr;
     client.m_manager = nullptr;
     std::erase(m_clients, &client);
-    collect_garbage();
+    m_changed = true;
 }
 
 void CSpaceRestrictionManager::add_restrictions(Client& client, const shared_str& out, const shared_str& in)
@@ -196,10 +205,12 @@ void CSpaceRestrictionManager::release(Combination* combination)
         combination->left_at = Device.dwTimeGlobal;
 }
 
-void CSpaceRestrictionManager::collect_garbage()
+// A creature often comes back to a list it had, but not to one with other restrictors of everybody in it.
+void CSpaceRestrictionManager::collect_garbage(const bool defaults_changed)
 {
-    std::erase_if(m_combinations, [](const auto& entry) {
+    std::erase_if(m_combinations, [&](const auto& entry) {
         const Combination& combination = entry.second;
-        return !combination.clients && Device.dwTimeGlobal >= combination.left_at + KeepUnminded;
+        return !combination.clients && !combination.is_being_made() &&
+            (defaults_changed || Device.dwTimeGlobal >= combination.left_at + KeepUnminded);
     });
 }
