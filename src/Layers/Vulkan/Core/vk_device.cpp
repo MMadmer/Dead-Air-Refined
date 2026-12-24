@@ -1904,7 +1904,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     fFault.deviceFaultVendorBinary = VK_FALSE;
     if (deviceFault)
         dext.push_back(VK_EXT_DEVICE_FAULT_EXTENSION_NAME);
-    bufferMarkers = ext.Has(VK_AMD_BUFFER_MARKER_EXTENSION_NAME);
+    bufferMarkers = ext.Has(VK_AMD_BUFFER_MARKER_EXTENSION_NAME) && !(disabledFeatures & NativeFeatureMarks);
     if (bufferMarkers)
         dext.push_back(VK_AMD_BUFFER_MARKER_EXTENSION_NAME);
     if (hasStencilExport)

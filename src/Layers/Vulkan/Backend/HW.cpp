@@ -51,6 +51,7 @@ UINT xrRender_vulkan_disabled_features()
         {"-vk_no_multidraw", gvk::NativeFeatureMultiDraw},
         {"-vk_no_d24", gvk::NativeFeatureDepth24},
         {"-vk_no_rt", gvk::NativeFeatureRayQuery},
+        {"-vk_no_marks", gvk::NativeFeatureMarks},
     };
     UINT bits = 0;
     for (const Switch& s : switches)

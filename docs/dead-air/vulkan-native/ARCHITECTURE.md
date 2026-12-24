@@ -198,12 +198,18 @@ first call that answers `VK_ERROR_DEVICE_LOST` (`Device::ReportLost`) writes the
 (`Device::WaitFor`) writes the first two parts of it once, while the card may still go on.
 
 - **The queues**: how many submissions of the frames and of the uploads finished.
-- **The passes** the card began and did not finish, and the last one it finished. Every scope of
+- **The passes** the card began and did not finish, and the last one it finished. A scope of
   `gvk::UserDefinedAnnotation` - `PIX_EVENT` and `CGpuTimerScope` - has a number; the card writes it where the scope
   begins (top of the pipe) and where all of it is done (bottom of the pipe) into coherent system memory
   (`VK_AMD_buffer_marker`, which NVIDIA offers too), and `xraccount::ScopeTrail` keeps the names of the last 4096. A
-  scope of a list that never ran has no mark and is not named. A name is a literal: it goes through the command
-  stream as a pointer.
+  scope that never ran has no mark and is not named. A name is a literal: it goes through the command stream as a
+  pointer.
+- **Which scopes**: those of the frame's own list, four deep (`ScopeTrail::kMarkedDepth`): a pass and its parts, down to
+  one cascade of the sun. A list recorded on the side - a lamp's shadow map, a cascade's casters - has no marks: it runs
+  inside a scope of the frame that has, `SHADOWED_LIGHTS` or the cascade's. So the number of marks does not grow with
+  the lamps. A marked scope costs two writes of the card and two entries of the command stream; the other scopes cost
+  neither. **`-vk_no_marks`** leaves the marks out: that is how their price is measured, with `r__gpu_log` and the time
+  of the recording thread on one saved place with the weather held still, runs with the key and without it in turn.
 - **The driver's account** (`VK_EXT_device_fault`): its description, the addresses of the fault with the precision
   they are known to, its codes. The driver's own dump is not asked for.
 - **What an address is**: the buffer that stands there, and the last one that stood there with the number of frames

@@ -337,8 +337,8 @@ protected:
 class UserDefinedAnnotation
 {
 public:
-    // The engine's scopes on the card, one inside another: labels for capture tools, the lines of -vkstats and the
-    // passes the account of a hanging card names. A name lives as long as the program.
+    // The engine's scopes on the card, one inside another: labels for capture tools, the lines of -vkstats and, the outer
+    // ones of the frame, the passes the account of a hanging card names. A name lives as long as the program.
     virtual void BeginEvent(const char* name) = 0;
     virtual void EndEvent() = 0;
 
