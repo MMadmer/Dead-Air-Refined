@@ -411,7 +411,7 @@ static LexToken lex_scan(LexState *ls, TValue *tv)
         while (!lex_iseol(ls) && ls->c != LEX_EOF)
           lex_next(ls);
         continue;
-      } else if (ls->c == '*') { /* Long comment /* =*[...]=* */
+      } else if (ls->c == '*') { /* Long comment, as C has them. */
         lex_next(ls);
         while (ls->c != LEX_EOF) {
           if (ls->c == '*') {

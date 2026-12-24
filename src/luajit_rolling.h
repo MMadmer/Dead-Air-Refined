@@ -87,6 +87,9 @@ LUA_API int luaJIT_lowmem(luaJIT_LowMem *info);
 /* The time the collector's implicit steps may take in a frame, in microseconds (0: no limit). Call once a frame. */
 LUA_API void luaJIT_gcframe(lua_State *L, int budget_usec);
 
+/* Steps of a cycle under way or due, for as long as a frame has time to spare. Returns the microseconds taken. */
+LUA_API int luaJIT_gcspare(lua_State *L, int spare_usec);
+
 /* The userdata at idx needs no finalizer. Call right after creating it. */
 LUA_API void luaJIT_udata_nofinalize(lua_State *L, int idx);
 

@@ -918,7 +918,26 @@ int lj_gc_step_forced(lua_State *L)
   return res;
 }
 
-/* Ditto, but fix the stack top first. */
+/* What a game has to spare between two frames goes to a cycle that is under way or due. Returns the microseconds
+** taken: 0 between two cycles, while the collector is stopped and until luaJIT_gcframe() has calibrated the clock.
+*/
+LUA_API int luaJIT_gcspare(lua_State *L, int spare_usec)
+{
+  global_State *g = G(L);
+  uint64_t start = gcb_clock(), taken;
+  uint64_t spare = spare_usec > 0 ? (uint64_t)(spare_usec * gcb.ticks_us) : 0;
+  if (!spare || g->gc.threshold == LJ_MAX_MEM ||
+      (g->gc.state == GCSpause && g->gc.total < g->gc.threshold))
+    return 0;
+  do {
+    int ended = lj_gc_step_forced(L) > 0;
+    taken = gcb_clock() - start;
+    if (ended) break;
+  } while (taken < spare);
+  return (int)((double)taken / gcb.ticks_us);
+}
+
+/* lj_gc_step(), but fix the stack top first. */
 void LJ_FASTCALL lj_gc_step_fixtop(lua_State *L)
 {
   if (curr_funcisL(L)) L->top = curr_topL(L);
