@@ -293,6 +293,17 @@ alone. So a creature nobody poses asks for no ground, and a foot meets the groun
 every creature out before the collision is asked for: a pose never waits for the pose of another creature. A new
 creature brings bones and contacts, not a solver.
 
+**The solver of the physics is `xrPhysics`' own.** The build gives its headers to no other module, so none of its types,
+macros or functions can be named outside. The rest of the engine knows shells, elements and joints (`PhysicsShell.h`), the
+shapes they carry (`xrEngine/IPhysicsGeometry.h`), characters (`PHCharacter.h`), the world (`IPHWorld.h`) and contacts
+(`PhysicsContact.h`), all in the engine's vectors and numbers.
+
+A contact is judged by the callbacks of its two shapes. Each sees the contact from its own side: `own` is the shape the
+callback belongs to, `other` what it met, the normal points into `own`; the level's triangles are an `other` with a material
+and nothing else. A callback decides whether the two collide, how (friction, softness, correction) and who gives way
+(`SPHContact::EResponse`); it runs inside a step, so it creates and destroys nothing in the world. What a body does to the
+level - marks, sounds, splashes - hears of it by `SPHLevelContact`.
+
 **A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
 light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
 and coloured in one pass of Camera, once everything stands; an object neither reads a track nor moves a light in its own update.
@@ -342,6 +353,12 @@ animation leads its bodies step by step of the physics, so that they have the ve
 from the engine as released under `src/tests/golden`. What must not change - bytes of saves, the names Lua sees, console
 commands, resolved configs - is a golden; what must stay within a tolerance - speeds, jump heights, reload times - is a
 corpus with tolerances. A run of the game proves a picture, a feel or a whole; everything else is proven here.
+
+The physics has such a corpus (`physics`, `src/tests/physics_tests.cpp` over `physics_stage.h`): a scene builds its ground,
+materials, bodies and characters in code, runs the world by frames and names what it measured, each number with the
+tolerance it is held to. The last line of a record, `trace`, is a hash of every state of the scene: it stays the same as
+long as the solver and its input do, so a change that only moves code keeps it. A change of the solver records the scenes
+again and answers for every number that left its tolerance.
 
 Where the time of a frame goes is read, not guessed: a scope names itself by a zone (`src/xrCore/Prof.h`), and the
 editor's Profiler window and `dar_trace` (`src/xrEngine/Profile`) show the zones of every thread and the passes of the card

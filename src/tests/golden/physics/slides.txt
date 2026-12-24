@@ -1,0 +1,5 @@
+distance_concrete                    0.7462 +- 0.1500
+settled_after_concrete               0.3000 +- 1.0000
+distance_slippery                    0.4464 +- 0.1500
+settled_after_slippery               0.3167 +- 1.0000
+trace 8b4f4ad29bed0682

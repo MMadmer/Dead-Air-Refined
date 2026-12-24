@@ -3,23 +3,7 @@
 #include "xrCore/xr_types.h"
 #include "xrCore/_matrix.h"
 #include "MathUtils.h"
-
-struct dContactGeom;
-struct dContact;
-struct SGameMtl;
-namespace CDB
-{
-class TRI;
-}
-
-using ContactCallbackFun = void (CDB::TRI* T, dContactGeom* c);
-using ObjectContactCallbackFun = void (
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
-
-struct dxGeomUserData;
-struct dContactGeom;
-bool ContactShotMarkGetEffectPars(
-    dContactGeom* c, dxGeomUserData*& data, float& vel_cret, bool& b_invert_normal);
+#include "PhysicsContact.h"
 
 template <typename geom_type>
 void t_get_box(const geom_type* shell, const Fmatrix& form, Fvector& sz, Fvector& c)

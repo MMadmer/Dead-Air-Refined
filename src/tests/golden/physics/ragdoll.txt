@@ -1,0 +1,16 @@
+stands_settled_after                 1.2833 +- 3.0000
+stands_asleep                        1.0000 +- 0.0000
+stands_height                        0.1094 +- 0.1500
+stands_moved                         0.2463 +- 0.6000
+stands_reach                         0.7266 +- 0.3500
+high_settled_after                   2.5500 +- 3.0000
+high_asleep                          1.0000 +- 0.0000
+high_height                          0.1809 +- 0.1500
+high_moved                           1.5808 +- 0.6000
+high_reach                           0.7559 +- 0.3500
+stairs_settled_after                 1.9333 +- 3.0000
+stairs_asleep                        1.0000 +- 0.0000
+stairs_height                        1.0437 +- 0.1500
+stairs_moved                         1.3230 +- 0.6000
+stairs_reach                         0.8817 +- 0.3500
+trace 597ed52bec97c805

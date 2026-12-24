@@ -1,0 +1,3 @@
+opened                              99.9856 +- 10.0000
+speed                                0.0000 +- 0.1000
+trace 4a324ced8ef9a37c

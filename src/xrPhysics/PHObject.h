@@ -18,9 +18,6 @@ class IPhysicsShellHolder;
 #endif
 class CPHObject : public SpatialBase
 {
-#ifdef DEBUG
-    friend struct SPHObjDBGDraw;
-#endif
     DECLARE_PHLIST_ITEM(CPHObject)
 
     Flags8 m_flags;
@@ -107,6 +104,7 @@ public:
     virtual void vis_update_deactivate() {}
 #ifdef DEBUG
     virtual IPhysicsShellHolder* ref_object() = 0;
+    void dbg_draw_aabb() const;
 #endif
 
     IC CLBits& collide_bits() { return m_collide_bits; }
