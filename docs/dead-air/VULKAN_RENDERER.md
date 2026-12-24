@@ -943,7 +943,8 @@ The main view, the sun's cascades, the rain's map and every lamp's face walk the
 
 A level's `level.hom` is a rough mesh of its walls and ground (HOM). Every frame a job draws it as the player sees it into a
 picture of depth (`Render/OcclusionBuffer.h`, held by `CHOM`), and the main view, the portals, the grass, the reeds and the
-plants ask whether a box or an opening is hidden behind it.
+plants ask whether a box or an opening is hidden behind it. The occluders are rougher than the walls they stand for, so a
+portal's opening is asked for with 1/128 of the screen round it.
 
 - **The picture** is 256x144 floats, whatever the screen, in tiles of 8x8 with the farthest depth of each. It belongs to its
   object. The questions change nothing and take no lock: any number of threads may ask once the frame's job is done.

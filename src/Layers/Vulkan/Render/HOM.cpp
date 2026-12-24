@@ -195,14 +195,6 @@ BOOL CHOM::visible(const Fbox3& B) const
     return visible_box(B);
 }
 
-BOOL CHOM::visible_opening(const Fbox2& B, float depth) const
-{
-    if (!m_enabled)
-        return TRUE;
-    constexpr float round = 1.f / 128.f;
-    return !m_buffer.hidden(B.min.x - round, B.min.y - round, B.max.x + round, B.max.y + round, depth);
-}
-
 // What was seen is seen for some frames more; what was hidden is asked about again in the next one.
 BOOL CHOM::visible(const Fbox& box, u32& next_test) const
 {
@@ -214,7 +206,7 @@ BOOL CHOM::visible(const Fbox& box, u32& next_test) const
     return result;
 }
 
-BOOL CHOM::visible(const sPoly& P) const
+BOOL CHOM::visible_opening(const sPoly& P) const
 {
     if (!m_enabled)
         return TRUE;
@@ -233,7 +225,8 @@ BOOL CHOM::visible(const sPoly& P) const
             (p.x * m._12 + p.y * m._22 + p.z * m._32 + m._42) * iw});
         depth = std::min(depth, z * iw);
     }
-    return !m_buffer.hidden(area.min.x, area.min.y, area.max.x, area.max.y, depth);
+    constexpr float round = 1.f / 128.f;
+    return !m_buffer.hidden(area.min.x - round, area.min.y - round, area.max.x + round, area.max.y + round, depth);
 }
 
 void CHOM::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)

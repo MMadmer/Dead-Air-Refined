@@ -46,10 +46,8 @@ public:
 
     BOOL visible(const Fbox& box, u32& next_test) const;
     BOOL visible(const Fbox3& B) const;
-    BOOL visible(const sPoly& P) const;
-    // An opening in viewport space (0..1). The occluders are rougher than the walls they stand for: it is asked for with a
-    // little of the screen round it.
-    BOOL visible_opening(const Fbox2& B, float depth) const;
+    // The occluders are rougher than the walls they stand for: an opening is asked for with a little of the screen round it.
+    BOOL visible_opening(const sPoly& P) const;
 
     CHOM();
     ~CHOM();

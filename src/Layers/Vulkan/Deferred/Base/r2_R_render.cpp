@@ -111,7 +111,7 @@ struct parallel_details
             executed = true;
         }
         // ExecuteCommandList(..., FALSE) cleared the immediate context: its cached state goes too,
-        // and the viewport comes back - the wallmarks after the split scene set none of their own.
+        // and the viewport comes back - the wallmarks set none of their own.
         if (executed)
         {
             imm.Invalidate();
@@ -350,11 +350,7 @@ void CRender::Render()
         dsgraph.add_viewer_parts(g_pWorld->pHUD->Body_Parts());
     }
 
-    BOOL split_the_scene_to_minimize_wait = FALSE;
-    if (ps_r2_ls_flags.test(R2FLAG_EXP_SPLIT_SCENE))
-        split_the_scene_to_minimize_wait = TRUE;
-
-    //******* Main render :: PART-0	-- first
+    //******* Main render
     GpuTimers.Begin(CGpuTimers::Scene);
     // The G-buffer grass, once per frame, the mesh/vertex A/B tool around it: the stock detail
     // cards, then the blades, then the near snow grid over both (contract order, before
@@ -385,10 +381,8 @@ void CRender::Render()
         CGpuTimerScope gpu_snow(CGpuTimers::SnowGrid);
         da_snow_render_grid(dsgraph.cmd_list);
     };
-    if (!split_the_scene_to_minimize_wait)
     {
-        PIX_EVENT(DEFER_PART0_NO_SPLIT);
-        // level, DO NOT SPLIT
+        PIX_EVENT(DEFER_SCENE);
         // The main view's clusters culled before its targets are set (da_clusters.h).
         {
             CGpuTimerScope gpu_cull(CGpuTimers::SceneCull);
@@ -399,11 +393,11 @@ void CRender::Render()
             Target->phase_scene_begin();
         }
         details_job.start();
+        dsgraph.render_graph(0);
         {
             CGpuTimerScope gpu_hud(CGpuTimers::SceneHud);
             dsgraph.render_hud();
         }
-        dsgraph.render_graph(0);
         {
             CGpuTimerScope gpu_lods(CGpuTimers::SceneLods);
             dsgraph.render_lods(true, true);
@@ -411,21 +405,6 @@ void CRender::Render()
         render_details();
         CGpuTimerScope gpu_targets(CGpuTimers::SceneTargets);
         Target->phase_scene_end();
-    }
-    else
-    {
-        PIX_EVENT(DEFER_PART0_SPLIT);
-        // level, SPLIT
-        {
-            CGpuTimerScope gpu_cull(CGpuTimers::SceneCull);
-            da_clusters_cull(dsgraph, da_clusters_main_view());
-        }
-        {
-            CGpuTimerScope gpu_targets(CGpuTimers::SceneTargets);
-            Target->phase_scene_begin();
-        }
-        details_job.start();
-        dsgraph.render_graph(0);
     }
 
     GpuTimers.End(CGpuTimers::Scene);
@@ -509,17 +488,6 @@ void CRender::Render()
         Stats.l_total = Stats.l_shadowed + Stats.l_unshadowed;
 
         LP.sort();
-    }
-
-    //******* Main render :: PART-1 (second)
-    if (split_the_scene_to_minimize_wait)
-    {
-        PIX_EVENT(DEFER_PART1_SPLIT);
-        Target->phase_scene_begin();
-        dsgraph.render_hud();
-        dsgraph.render_lods(true, true);
-        render_details();
-        Target->phase_scene_end();
     }
 
     if (g_pWorld->pHUD && g_pWorld->pHUD->RenderActiveItemUIQuery())

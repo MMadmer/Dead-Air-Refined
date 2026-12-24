@@ -305,8 +305,7 @@ private:
     bool m_da_mblur_ran{}; // the motion blur's tiles are this frame's: combine_2 gathers along them
     Fmatrix m_da_mblur_prev{}; // this frame's view space to the previous frame's clip space
 
-    // The frame the motion vectors were cleared and bound on (phase_scene_begin runs twice in a
-    // split scene: only the first call clears).
+    // The frame the motion vectors were cleared and bound on.
     u32 m_velocity_frame{ u32(-1) };
     // r__motion_vectors: made on first use, only when the shader ships with the content.
     ref_shader s_velocity_debug;
