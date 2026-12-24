@@ -9,7 +9,7 @@ class CPHSoundPlayer
     CPhysicsShellHolder* m_object;
 
 public:
-    void Play(SGameMtlPair* mtl_pair, const Fvector& pos);
+    void Play(SGameMtlPair& pair, const Fvector& pos, float volume);
     CPHSoundPlayer(CPhysicsShellHolder* m_object);
     virtual ~CPHSoundPlayer();
 
