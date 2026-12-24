@@ -7,9 +7,7 @@
 
 #include "xrNav/AirPilot.h"
 #include "xrNav/AirSearch.h"
-#include "xrNav/Service.h"
-
-#include <optional>
+#include "xrNav/Pursuit.h"
 
 class CGameObject;
 
@@ -43,22 +41,21 @@ private:
     float m_place_time{};
 
     // the question
+    Nav::Pursuit m_pursuit;
     Fvector m_from{};
-    Fvector m_goal{};
     float m_turn{};
     u32 m_from_point{};
-    std::optional<u32> m_asked_at; // for this goal
 
     // the answer; without points the way is straight
     xr_vector<Nav::PathPoint> m_line;
     u32 m_point{}; // the last one it has passed
-    u32 m_changes{}; // of the air the line was found in
+    u32 m_since{}; // the changes of the air the line was found with
 
     // what is found
     Nav::AirSearch m_search;
     bool m_kept{};
 
-    bool holds() const;
+    bool holds();
     Fvector pass_others(const Place& place, const Fvector& aim, const Fvector& goal) const;
 
     Nav::Outcome solve(bool begins) override;

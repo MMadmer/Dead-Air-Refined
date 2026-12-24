@@ -439,11 +439,8 @@ with its tree of cubes of 64 children (`Nav::AirColumn`).
 
 - A voxel is 1 m, half of that on a level under 300 m, and larger for a large body, never more than its radius or half its
   height. What lies below the lowest solid voxel is solid; round the level and over it the air is free.
-- A column is made when somebody first looks there: `LevelAir` (`src/xrGame/level_air.*`) takes what was asked for at the end
-  of the frame to the loaders' lane, where the level's collision is read, and adopts it on the game thread. A level nobody
-  flies over costs nothing, and nothing is kept on the disk. What a body flies through is what lets one through, water
-  and the walls of the player alone excepted. Where the ground changes, the columns there are made anew; until then they
-  are what they were.
+- `LevelAir` (`src/xrGame/level_air.*`) has the columns made out of the level's collision. What a body flies through is what
+  lets one through, water and the walls of the player alone excepted.
 - `Nav::AirSearch` finds a way from cube to cube by the straightest line the air allows (Lazy Theta*), draws it tight and
   rounds it for the body's turn. It works in slices and waits for the air it does not know. An end without room for the
   body - a place on the ground - is reached from the nearest place that has it.
@@ -472,8 +469,7 @@ it is on. A surfel is a place on the collision with the way it looks there: floo
   in the 26 cells around it to which the ball gets without losing the surface: straight - over even ground, a gap narrower
   than half the body, through the corner of a room - or over a bend: round the edge of a wall or a roof, round a sheet
   without thickness, onto a step. It also knows what is under it, no deeper than 6 m, for who lets go.
-- They are kept in tiles of 32 cells a side (`Nav::SurfaceTile`), made when somebody first looks there. Those nobody has
-  looked at for the longest go when they outgrow their room. Two tiles come to the same on both sides of their border.
+- They are kept in tiles of 32 cells a side (`Nav::SurfaceTile`). Two tiles come to the same on both sides of their border.
 - The ground stays the level's graph. `Nav::SurfaceFloor` is that graph to a crawler: a surfel that stands on a node of it is
   where one leaves the ground or comes back to it, and over the ground itself nobody goes from surfel to surfel.
 - `Nav::SurfaceSearch` finds a way over both by what a creature likes (`Nav::SurfaceTaste`: what a metre of wall or of
@@ -481,9 +477,8 @@ it is on. A surfel is a place on the collision with the way it looks there: floo
   not, or the creature climbs by choice, the surfaces along the ground are looked at too. A place above the ground belongs to
   the node under it, and one the creature may not be at closes what is over it. The line is straight wherever an even
   surface is whole around it, and the body leans over an edge.
-- `LevelSurfaces` (`src/xrGame/level_surfaces.*`) keeps a space for each size of body and has its tiles made on the loaders'
-  lane, like the columns of the air. What a body goes through is no surface, water among it; where the ground changes, the
-  tiles there are made anew.
+- `LevelSurfaces` (`src/xrGame/level_surfaces.*`) keeps a space for each size of body. What a body goes through is no
+  surface, water among it.
 
 `CSurfaceRoute` puts these together for what climbs: it is told where the creature is and where it goes, asks as the others
 do, under the creature's restrictions, and answers with the `MotionTarget` of a step. What holds a body on a wall is the
@@ -494,9 +489,9 @@ the distance to the nearest thing that stops a body of one height, a byte a node
 wall, what hangs lower than its top, a step higher than its wheels take, ground too steep for it and the graph's own edge.
 A narrow vehicle and a wide one ask the same space for the room they need.
 
-- It is kept in tiles of 32 nodes a side, made when somebody first looks there, out of the nodes and the collision.
-  `LevelRoads` (`src/xrGame/level_roads.*`) keeps a space for each height of body, and has the tiles made anew where the
-  graph changes. Storeys are apart: room is measured from node to node as they are linked.
+- It is kept in tiles of 32 nodes a side, made out of the nodes and the collision. `LevelRoads`
+  (`src/xrGame/level_roads.*`) keeps a space for each height of body. Storeys are apart: room is measured from node to node
+  as they are linked.
 - `Nav::Vehicle` is what the search and the driver know of a vehicle: its size, its axles, its tightest arc, how fast its
   wheels turn, how it gains and loses speed. Its place is the middle of its rear axle, which never goes sideways.
 - `Nav::RoadSearch` looks for a way in two parts. The first goes over the nodes with room for the width, to the goal however
@@ -512,13 +507,29 @@ A narrow vehicle and a wide one ask the same space for the room they need.
 under the driver's restrictions, has the next section found before the last one ends, and answers with the `ControlIntent` of
 a frame. Nothing of it is saved, and it knows no class of vehicle.
 
+**The air, the surfaces and the roads are kept one way.** A level nobody asks about costs nothing, and nothing of them is
+kept on the disk.
+
+- `Nav::TileStore` holds what is known of a level in tiles. One is made when somebody first looks there, and made anew where
+  the level changes; until then it is what it was. Every tile knows when it became another: a search and a line remember what
+  they were found with and ask the tiles they go by, so a change stops only those whose way lies there. The tiles nobody
+  has looked at for the longest go when they outgrow their room, 24 MB for the air or the surfaces of one body; those a
+  question looked at in the last round stay whatever they take. The roads are a byte a node and all stay.
+- `CLevelTiles` (`src/xrGame/level_tiles.h`) is their owner in the game. At the end of the frame it hands what was asked for,
+  the longest waiting first and no more than some tiles in a frame, to the loaders' lane, where the level's collision is
+  read, and it adopts them on the game thread. The nodes of a road's tile are read on the game thread, where digging changes
+  them.
+- `Nav::Pursuit` says when a way is looked for again: at once for another place, now and then for one that moves a little or
+  a way that is good no longer, and not while the last question is being worked at.
+
 **Those who meet pass each other** by `Nav::Avoidance` (ORCA): the velocity nearest to the wanted one that keeps clear of the
 others for some seconds, each side giving way by half. Flyers look for it in space, who is on a surface along the surface.
 It is the same for everybody, needs no word between them, and where they stand in each other's way alike they go round by the
 right. What stands still is no part of it: whoever asks looks along the velocity it was given and holds it back that way.
-Crawlers and vehicles know of each other by `CRoadUser`, flyers by `LevelAir::flights`. A vehicle cannot step aside: who
-crawls goes round it, and its driver brakes for whoever is on its line and plans a way round one who stays there. People and beasts on foot mind each
-other by rules of their own (`moving_objects.h`), which are not these.
+Crawlers know of each other and of the vehicles by `CRoadUser`, flyers by `LevelAir::flights`. A vehicle cannot step aside:
+who crawls goes round it, and its driver brakes for every body that is on its line or comes onto it - people, beasts, other
+vehicles, what stands or lies about and is higher than a step (`bodies_in`) - and plans a way round what stays there. People
+and beasts on foot mind each other by rules of their own (`moving_objects.h`), which are not these.
 
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
 to any object: a place with a role, views, a pose of the occupant, controls, a weapon and exits (`src/xrGame/seats`). The

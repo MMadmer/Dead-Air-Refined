@@ -2,10 +2,11 @@
 // Released under the MIT licence, see License.txt
 //
 // Where on the ground a vehicle has room: for every node of the level's graph how far it is to the nearest thing that stops
-// a body of one height. A narrow and a wide one share it, each asks for the room it needs. It is known by tiles, made when
-// somebody first looks there.
+// a body of one height. A narrow and a wide one share it, each asks for the room it needs. It is known by tiles
+// (TileStore.h); what they hold is a byte a node, which stays.
 #pragma once
 
+#include "TileStore.h"
 #include "Vehicle.h"
 
 #include "xrCore/xrCore.h"
@@ -13,10 +14,9 @@
 #include "xrCommon/xr_vector.h"
 
 #include <array>
-#include <atomic>
-#include <memory>
 #include <optional>
 #include <span>
+#include <variant>
 
 namespace Nav
 {
@@ -65,51 +65,44 @@ public:
     {
         if (const u8 known = m_rooms[node]; known != Unknown)
             return float(known) / Parts;
-        want(m_tiles[tile_at(place)]);
+        m_tiles.want(tile_at(place));
         return std::nullopt;
     }
-    // Grows when ground that was known becomes another.
-    u32 changes() const { return m_changes; }
+    // Grows whenever ground somebody may go by has become another.
+    u32 changes() const { return m_tiles.changes(); }
+    // Whether the ground in a box, by x and z, is still what it was when there had been so many changes.
+    bool is_same(const Fbox2& box, u32 since) const;
 
     // ---- The owner's, on the game thread ----
 
-    // The tiles somebody has asked for since. They are the owner's to make and to adopt.
-    void take_wanted(xr_vector<u32>& tiles);
+    void take_wanted(xr_vector<u32>& tiles, const u32 most = u32(-1)) { m_tiles.take_wanted(tiles, most); }
     // The nodes and the level a tile is made of: those with their middles in the box.
     Fbox box_of(u32 tile) const;
     void adopt(u32 tile, const Rooms& rooms);
-    // The nodes are others there, by x and z. The room stays as it was until the tiles are made again.
+    // The nodes are others there, by x and z.
     void changed(const Fbox2& box);
 
     // On any thread, out of the nodes and the triangles in the tile's box.
     Rooms make(u32 tile, std::span<const RoadNode> nodes, std::span<const RoadTriangle> level) const;
 
-    u32 known() const { return m_known; } // tiles
-    size_t memory() const { return m_rooms.size() + size_t(m_size[0] * m_size[1]) * sizeof(Tile); }
+    u32 known() const { return m_tiles.known(); }
+    size_t memory() const { return m_rooms.size(); }
 
 private:
     static constexpr u8 Unknown = 255;
     static constexpr float Parts = 63.f; // of a metre
 
-    struct Tile
-    {
-        mutable std::atomic<bool> wanted{};
-        bool being_made{};
-        bool known{};
-    };
-
     const RoadBody m_body;
     const float m_cell;
     const Fvector2 m_corner; // the middle of the first node
     const float m_lowest, m_highest; // what a body may meet
-    s32 m_size[2]; // tiles
-    std::unique_ptr<Tile[]> m_tiles;
-    mutable std::atomic<bool> m_wanted{};
+    const std::array<s32, 2> m_size; // tiles
+    TileStore<std::monostate> m_tiles;
     xr_vector<u8> m_rooms;
-    u32 m_known{};
-    u32 m_changes{};
 
     u32 tile_at(const Fvector& place) const;
-    void want(const Tile& tile) const;
+    // Calls `visit` for the tiles a box touches while it answers true; whether it did for all.
+    template <typename Visit>
+    bool all_in(const Fbox2& box, const Visit& visit) const;
 };
 } // namespace Nav

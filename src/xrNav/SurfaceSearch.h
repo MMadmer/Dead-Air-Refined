@@ -47,8 +47,8 @@ public:
     // What was found, the ends among it. A body that goes from point to point with its "up" turning evenly meets nothing
     // but the surface it is on.
     xr_vector<PathPoint>& line() { return m_line; }
-    // Those of the space it was found in.
-    u32 changes() const { return m_changes; }
+    // The changes of the space it was found with.
+    u32 since() const { return m_since; }
 
 private:
     // A node of the ground, or a surfel of a tile that is held.
@@ -115,7 +115,7 @@ private:
     SurfaceTaste m_taste;
     SurfacePlace m_from{}, m_to{};
     Stage m_stage{};
-    u32 m_changes{}; // of the space when the search was begun
+    u32 m_since{}; // the changes of the space the tiles that are held were taken with
     Node m_start{}, m_goal{};
     bool m_wide{}; // surfaces are looked for along all of the ground
     float m_greed{};
