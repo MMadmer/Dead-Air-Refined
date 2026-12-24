@@ -272,12 +272,6 @@ void CGrenade::OnAnimationEnd(u32 state)
 {
     switch (state)
     {
-    case eThrow:
-        // A long frame can step over the mark that releases the grenade.
-        if (m_motion_marks_available && !m_throw && H_Parent())
-            Throw();
-        inherited::OnAnimationEnd(state);
-        break;
     case eThrowEnd: SwitchState(eHidden); break;
     default: inherited::OnAnimationEnd(state);
     }

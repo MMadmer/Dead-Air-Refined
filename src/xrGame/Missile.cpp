@@ -253,8 +253,6 @@ void CMissile::State(u32 state, u32 oldState)
         SetPending(TRUE);
         m_throw = false;
         PlayHUDMotion("anm_throw", "anim_throw_act", TRUE, this, GetState());
-        // XXX: could check it once at initialization stage (could use something like CHudItem::isHUDAnimationExist())
-        m_motion_marks_available = m_current_motion_def && !m_current_motion_def->marks.empty();
     }
     break;
     case eThrowEnd:
@@ -300,14 +298,7 @@ void CMissile::OnAnimationEnd(u32 state)
             SwitchState(eReady);
     }
     break;
-    case eThrow:
-    {
-        SwitchState(eThrowEnd);
-        if (!m_motion_marks_available && !m_throw)
-        {
-            if (H_Parent())
-                Throw();
-        }
+    case eThrow: { SwitchState(eThrowEnd);
     }
     break;
     case eThrowEnd: { SwitchState(eShowing);
@@ -317,14 +308,11 @@ void CMissile::OnAnimationEnd(u32 state)
     }
 }
 
-void CMissile::OnMotionMark(u32 state, const motion_marks& M)
+void CMissile::OnStateAct(u32 state)
 {
-    inherited::OnMotionMark(state, M);
-    if (state == eThrow && !m_throw)
-    {
-        if (H_Parent())
-            Throw();
-    }
+    inherited::OnStateAct(state);
+    if (state == eThrow && !m_throw && H_Parent() && m_timeline.given(combat::Moment::Act) == 1)
+        Throw();
 }
 
 void CMissile::UpdatePosition(const Fmatrix& trans) { XFORM().mul(trans, offset()); }
@@ -455,6 +443,12 @@ void CMissile::OnEvent(const GameEvent& event)
 void CMissile::Destroy()
 {
     DestroyObject();
+}
+
+// The key that winds the throw up also says when to let go.
+bool CMissile::Listens(u16 cmd) const
+{
+    return inherited::Listens(cmd) || (cmd == kWPN_ZOOM && (GetState() == eThrowStart || GetState() == eReady));
 }
 
 bool CMissile::Action(u16 cmd, u32 flags)

@@ -4128,16 +4128,10 @@ group = motion
 title = Anim Add Cartridge
 
 [hud.anim_close]
-families = shotgun, weapon
-type = motion
-group = motion
-title = Anim Close
-
-[hud.anim_close_weapon]
 families = launcher, shotgun
 type = motion
 group = motion
-title = Anim Close Weapon
+title = Anim Close
 
 [hud.anim_draw]
 families = device, knife, launcher, pda, shotgun, weapon
@@ -4254,16 +4248,10 @@ group = motion
 title = Anim Idle Sprint
 
 [hud.anim_open]
-families = shotgun
-type = motion
-group = motion
-title = Anim Open
-
-[hud.anim_open_weapon]
 families = launcher, shotgun
 type = motion
 group = motion
-title = Anim Open Weapon
+title = Anim Open
 
 [hud.anim_reload]
 families = device, launcher, pda, shotgun, weapon
@@ -5264,6 +5252,14 @@ group = hud
 title = First-Person Model
 common = true
 help = The model of the item in the hands, a path under meshes without the extension.
+
+[hud.marks_motion]
+families = grenade, knife, launcher, shotgun, weapon
+type = string
+group = motion
+title = Moments of a Motion
+pattern = marks_<motion>
+help = What happens within the motion anm_<motion> and when, in parts of its length: act 0.62 is the moment the rounds are in, the blade strikes or the grenade leaves the hand, fire, aim, reload and sprint are the moments from which on that action of the player ends the motion. Left out, the act is at the end and nothing ends the motion early.
 
 [hud.onoff_light_range]
 families = detector

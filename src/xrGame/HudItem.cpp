@@ -10,6 +10,8 @@
 #include "inventory_item.h"
 #include "xrEngine/CameraBase.h"
 #include "player_hud.h"
+#include "hud_marks_def.h"
+#include "xrEngine/xr_level_controller.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "xrCore/Animation/Motion.hpp"
 
@@ -101,7 +103,6 @@ CHudItem::CHudItem()
     m_animation_slot = u32(-1);
     EnableHudInertion(TRUE);
     AllowHudInertion(TRUE);
-    m_bStopAtEndAnimIsRunning = false;
     m_current_motion_def = nullptr;
     m_started_rnd_anim_idx = u8(-1);
 }
@@ -247,40 +248,123 @@ void CHudItem::UpdateCL()
     if (m_hud_ui)
         m_hud_ui->Update();
 
-    // A cycle the hands do not carry has no definition and no marks, only the time it was given.
-    if (m_bStopAtEndAnimIsRunning)
+    UpdateTimeline();
+}
+
+namespace
+{
+// A press a busy item keeps for a moment, and the moment of a state from which on it may end that state.
+struct KeptCommand
+{
+    u16 command;
+    combat::Moment ends;
+};
+constexpr KeptCommand kept_commands[] = {
+    {kWPN_FIRE, combat::Moment::Fire},
+    {kWPN_ZOOM, combat::Moment::Aim},
+    {kWPN_RELOAD, combat::Moment::Reload},
+};
+} // namespace
+
+bool CHudItem::Action(u16 cmd, u32 flags)
+{
+    const bool kept = std::ranges::contains(kept_commands, cmd, &KeptCommand::command);
+    if (kept && flags & CMD_START)
     {
-        if (m_current_motion_def && !m_current_motion_def->marks.empty())
+        m_input.forget(cmd);
+        if (!Listens(cmd) && smart_cast<CActor*>(object().H_Parent()))
+            m_input.press(cmd, Device.dwTimeGlobal);
+    }
+    else if (kept)
+        m_input.release(cmd, TapCounts(cmd));
+    return false;
+}
+
+void CHudItem::UpdateTimeline()
+{
+    bool ended = false;
+    if (m_timeline.running())
+    {
+        m_timeline.move_to(Device.dwTimeGlobal);
+        Act();
+        if (!m_timeline.over() && CutByPlayer())
         {
-            const float motion_prev_time = ((float)m_dwMotionCurrTm - (float)m_dwMotionStartTm) / 1000.0f;
-            const float motion_curr_time = ((float)Device.dwTimeGlobal - (float)m_dwMotionStartTm) / 1000.0f;
-
-            for (const motion_marks& M : m_current_motion_def->marks)
-            {
-                if (M.is_empty())
-                    continue;
-
-                const motion_marks::interval* Iprev = M.pick_mark(motion_prev_time);
-                const motion_marks::interval* Icurr = M.pick_mark(motion_curr_time);
-                if (!Iprev && Icurr)
-                    OnMotionMark(m_startedMotionState, M);
-            }
+            m_timeline.finish();
+            Act();
         }
-
-        m_dwMotionCurrTm = Device.dwTimeGlobal;
-        if (m_dwMotionCurrTm > m_dwMotionEndTm)
+        ended = m_timeline.over();
+        if (ended)
         {
-            m_current_motion_def = nullptr;
-            m_dwMotionStartTm = 0;
-            m_dwMotionEndTm = 0;
-            m_dwMotionCurrTm = 0;
-            m_bStopAtEndAnimIsRunning = false;
-            // a sprint transition hands over to the idle cycle the movement calls for now
-            if (std::exchange(m_transition_running, false) && GetState() == eIdle)
-                PlayAnimIdle();
-            else
-                OnAnimationEnd(m_startedMotionState);
+            m_input.wait(std::min(Device.dwTimeGlobal, m_timeline.till()));
+            EndMotion();
         }
+    }
+    if (m_input.empty())
+        return;
+
+    GiveKeptPress();
+    // The state after the one that has ended comes with the next frame.
+    if (!ended)
+        m_input.wait(Device.dwTimeGlobal);
+}
+
+void CHudItem::Act()
+{
+    while (const auto moment = m_timeline.next())
+    {
+        if (*moment == combat::Moment::Act)
+            OnStateAct(m_startedMotionState);
+    }
+}
+
+void CHudItem::EndMotion()
+{
+    m_timeline.stop();
+    m_current_motion_def = nullptr;
+    // a sprint transition hands over to the idle cycle the movement calls for now
+    if (std::exchange(m_transition_running, false) && GetState() == eIdle)
+        PlayAnimIdle();
+    else
+        OnAnimationEnd(m_startedMotionState);
+}
+
+void CHudItem::FinishState()
+{
+    m_timeline.finish();
+    Act();
+    if (m_timeline.running())
+        EndMotion();
+    else
+        OnAnimationEnd(GetState());
+}
+
+// The player asks for an action that may end the state from here on.
+bool CHudItem::CutByPlayer() const
+{
+    if (m_input.any([this](u16 cmd) {
+            return m_timeline.given(std::ranges::find(kept_commands, cmd, &KeptCommand::command)->ends);
+        }))
+        return true;
+
+    if (!m_timeline.given(combat::Moment::Sprint))
+        return false;
+    const CActor* actor = smart_cast<const CActor*>(object().H_Parent());
+    return actor && actor->MovingState() & ACTOR_DEFS::mcSprint;
+}
+
+void CHudItem::GiveKeptPress()
+{
+    if (IsHidden() || IsHiding() || !item().m_pInventory || item().m_pInventory->ActiveItem() != &item())
+    {
+        m_input.clear();
+        return;
+    }
+    if (const auto press = m_input.take([this](u16 cmd) { return Listens(cmd); }))
+    {
+        CInventory& inventory = *item().m_pInventory;
+        inventory.Action(press->action, CMD_START);
+        if (press->released)
+            inventory.Action(press->action, CMD_STOP);
     }
 }
 
@@ -351,30 +435,76 @@ u32 CHudItem::PlayHUDMotion(const shared_str& M, BOOL bMixIn, CHudItem* W, u32 s
     // A movement change that lands on the cycle already playing (another direction, the walk key)
     // keeps it running: replayed, it started over from its first frame against itself.
     if (m_movement_reselect && M == m_current_motion && m_current_motion_def && !(m_current_motion_def->flags & esmStopAtEnd) &&
-        !m_bStopAtEndAnimIsRunning)
+        !m_timeline.running())
         return 0;
 
     const shared_str transition = state == eIdle && HudItemData() ? SprintTransition(M) : shared_str{};
     const shared_str& motion = transition.size() ? transition : M;
-    u32 anim_time = PlayHUDMotion_noCB(motion, bMixIn);
+    u32 anim_time = SaidLength(motion);
+    if (anim_time && !isHUDAnimationExist(motion.c_str()))
+    {
+        m_current_motion = motion;
+        m_current_motion_def = nullptr;
+        m_started_rnd_anim_idx = 0;
+    }
+    else
+        anim_time = PlayHUDMotion_noCB(motion, bMixIn);
     m_transition_running = transition.size() && anim_time;
     // A cycle the section names but the hands do not carry plays nothing (a mod's hud section, a rig
     // swapped under the item). A draw, a holster or a reload left without its end kept the item pending
     // for good; such a state ends after the 100 ms an item out of sight gets for a missing motion.
     if (!anim_time && !StateOutlivesMotion(state) && HudCycleMissing(motion))
         anim_time = 100;
-    if (anim_time > 0)
-    {
-        m_bStopAtEndAnimIsRunning = true;
-        m_dwMotionStartTm = Device.dwTimeGlobal;
-        m_dwMotionCurrTm = m_dwMotionStartTm;
-        m_dwMotionEndTm = m_dwMotionStartTm + anim_time;
-        m_startedMotionState = state;
-    }
-    else
-        m_bStopAtEndAnimIsRunning = false;
 
+    if (!anim_time)
+    {
+        m_timeline.stop();
+        return 0;
+    }
+    m_startedMotionState = state;
+    m_timeline.start(Device.dwTimeGlobal, anim_time);
+    MarkTimeline();
     return anim_time;
+}
+
+// How long the state of a motion the hands do not have lasts, by the hud section; 0: it does not say.
+u32 CHudItem::SaidLength(const shared_str& motion) const
+{
+    const HudMarks* said = def_of<HudMarksDef>(HudSection()).of(motion);
+    return said ? u32(said->length * 1000.f) : 0;
+}
+
+// The hud section has the first word on a moment, the marks of the motion the second.
+void CHudItem::MarkTimeline()
+{
+    using combat::Moment;
+    u32 named = 0;
+    if (const HudMarks* said = def_of<HudMarksDef>(HudSection()).of(m_current_motion))
+    {
+        for (const auto& [moment, part] : said->marks)
+        {
+            m_timeline.add(moment, u32(part * float(m_timeline.till() - m_timeline.from())));
+            named |= 1u << u32(moment);
+        }
+    }
+    if (!m_current_motion_def)
+        return;
+    for (const motion_marks& mark : m_current_motion_def->marks)
+    {
+        std::optional<Moment> moment = combat::moment_named(mark.name.size() ? mark.name.c_str() : "");
+        if (!moment && EveryMarkActs(m_startedMotionState))
+            moment = Moment::Act;
+        if (!moment || named & 1u << u32(*moment))
+            continue;
+        // Intervals that touch are one mark.
+        float till = -1.f;
+        for (const auto& [from, to] : mark.all())
+        {
+            if (from > till)
+                m_timeline.add(*moment, u32(iCeil(std::max(from, 0.f) * 1000.f)));
+            till = std::max(till, to);
+        }
+    }
 }
 
 u32 CHudItem::PlayHUDMotion(const shared_str& M, const shared_str& M2, BOOL bMixIn, CHudItem* W, u32 state)
@@ -386,7 +516,7 @@ u32 CHudItem::PlayHUDMotion(const shared_str& M, const shared_str& M2, BOOL bMix
     else if (isHUDAnimationExist(M2.c_str()))
         time = PlayHUDMotion(M2, bMixIn, W, state);
     // named by the section, absent from the hands: played as nothing, so that the state still ends
-    else if (HudCycleMissing(M))
+    else if (HudCycleMissing(M) || SaidLength(M))
         time = PlayHUDMotion(M, bMixIn, W, state);
     else if (HudCycleMissing(M2))
         time = PlayHUDMotion(M2, bMixIn, W, state);
@@ -427,10 +557,7 @@ u32 CHudItem::PlayHUDMotion_noCB(const shared_str& motion_name, BOOL bMixIn)
 
 void CHudItem::StopCurrentAnimWithoutCallback()
 {
-    m_dwMotionStartTm = 0;
-    m_dwMotionEndTm = 0;
-    m_dwMotionCurrTm = 0;
-    m_bStopAtEndAnimIsRunning = false;
+    m_timeline.stop();
     m_current_motion_def = nullptr;
 }
 
@@ -534,7 +661,7 @@ void CHudItem::PlayAnimIdleSprint()
 
 void CHudItem::OnMovementChanged(ACTOR_DEFS::EMoveCommand cmd)
 {
-    if (GetState() == eIdle && !m_bStopAtEndAnimIsRunning)
+    if (GetState() == eIdle && !m_timeline.running())
     {
         if ((cmd == ACTOR_DEFS::mcSprint) || (cmd == ACTOR_DEFS::mcAnyMove))
         {

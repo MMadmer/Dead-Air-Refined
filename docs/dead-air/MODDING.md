@@ -1000,6 +1000,29 @@ return {
   cycle again. A cycle that takes over from another one starts at the frame whose pose and motion
   are nearest the hands as they are, for every section, nothing to add (`hud_cycle_match 0` turns
   it off, `2` logs each choice).
+- **The moments of a motion**: when, within a motion of an item in the hands, the thing it is for
+  happens, and from when on the player may cut the rest of it short. `marks_<motion>` of the HUD
+  section speaks of the motion `anm_<motion>`; the numbers are parts of its length, 0 to 1:
+
+  ```ini
+  [ak74_hud]
+  marks_reload        = act 0.62, sprint 0.65, fire 0.8
+  marks_add_cartridge = act 0.5, fire 0.55
+  ```
+
+  - `act` - the rounds are in the magazine, a shell is in, the blade strikes, the grenade leaves the
+    hand. A reload interrupted after it keeps the rounds. Named more than once, a blade strikes and a
+    shell goes in as many times; a magazine is filled and a grenade is thrown by the first.
+  - `fire`, `aim`, `reload`, `sprint` - from here on that action of the player ends the motion at once
+    and goes ahead. An act that has not come yet comes first.
+  - `length <seconds>` - how long the state lasts when the hands have no such motion; left out, 0.1 s.
+
+  A motion that names no act has it at its end, and one that names no window runs to its end, so a
+  section without these keys plays as it always did; the length of a motion never changes. The same
+  words may name marks of the motion itself in its `.omf`, for a motion the section says nothing of.
+  In the swing of a knife and the throw of a grenade a mark by any other name is an act too.
+- **A key pressed a moment early**: fire, aim or reload pressed within 150 ms before the item is free
+  is acted on as soon as it is. Nothing to add.
 - **Left-handed**: the Game tab's Left-handed option (`hud_left_handed`) mirrors the whole hud: the
   hands, the weapon in the left hand, the detector and other items in the right, shells, throws,
   lean and the actor's shadow with them. The 3D PDA's screen and every hud UI canvas (an item's

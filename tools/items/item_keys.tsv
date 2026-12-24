@@ -403,11 +403,11 @@ item	single_handed	bool	0	true	device,knife,launcher,pda,shotgun,weapon	0	0		xrG
 item	slot	int	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		*	0	0		xrGame/item_def.cpp:63
 item	smoke_particles	particles	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/ShootingObject.cpp:76
 item	snd	string	0		*	0	0		gamedata/scripts/da_backpack_anim.script:291
-item	snd_add_cartridge	sound	0		launcher,shotgun	0	0		xrGame/WeaponAutomaticShotgun.cpp:59
+item	snd_add_cartridge	sound	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp:47
 item	snd_bore	sound	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/HudItem.cpp:131
 item	snd_checkout	sound	0		grenade	0	0		xrGame/Grenade.cpp:28
 item	snd_close	sound	0		weapon	0	0		xrGame/WeaponPistol.cpp:18
-item	snd_close_weapon	sound	0		launcher,shotgun	0	0		xrGame/WeaponAutomaticShotgun.cpp:61
+item	snd_close_weapon	sound	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp:48
 item	snd_draw	sound	0		detector,device,grenade,knife,launcher,pda,shotgun,weapon	0	0		xrGame/CustomDetector.cpp:360
 item	snd_empty	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp:87
 item	snd_explode	sound	0		grenade,item,other	0	0		xrGame/Explosive.cpp:126
@@ -418,7 +418,7 @@ item	snd_night_vision_broken	sound	0		torch	0	0		xrGame/Torch.cpp:805
 item	snd_night_vision_idle	sound	0		torch	0	0		xrGame/Torch.cpp:804
 item	snd_night_vision_off	sound	0		torch	0	0		xrGame/Torch.cpp:803
 item	snd_night_vision_on	sound	0		torch	0	0		xrGame/Torch.cpp:802
-item	snd_open_weapon	sound	0		launcher,shotgun	0	0		xrGame/WeaponAutomaticShotgun.cpp:57
+item	snd_open_weapon	sound	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp:46
 item	snd_pump	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp:91
 item	snd_reload	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp:88
 item	snd_reload_1	sound	0		shotgun	0	0		xrGame/weaponBM16.cpp:8
@@ -474,7 +474,7 @@ item	tracers	bool	0	true	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/We
 item	tracers_color_ID	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/Weapon.cpp:699
 item	trail_light_color	list	0		artefact,other	0	0		xrGame/Artefact.cpp:207
 item	trail_light_range	float	0		artefact,other	0	0		xrGame/Artefact.cpp:209
-item	tri_state_reload	bool	0		launcher,shotgun	0	0		xrGame/WeaponAutomaticShotgun.cpp:51
+item	tri_state_reload	bool	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp:51
 item	ui_p	vec3	0		detector	0	0		xrGame/EliteDetector.cpp:124
 item	ui_r	vec3	0		detector	0	0		xrGame/EliteDetector.cpp:125
 item	up_throw_factor	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/Explosive.cpp:111
@@ -528,9 +528,8 @@ hud	aim_hud_offset_pos_16x9	vec3	0		artefact,detector,device,grenade,knife,launc
 hud	aim_hud_offset_rot	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp:345
 hud	aim_hud_offset_rot_16x9	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp:345
 hud	anim_activate	motion	0		artefact	0	0		xrGame/Artefact.cpp:848
-hud	anim_add_cartridge	motion	0		launcher,shotgun	0	0		xrGame/WeaponAutomaticShotgun.cpp:206
-hud	anim_close	motion	0		shotgun,weapon	0	0		xrGame/WeaponAutomaticShotgun.cpp:189
-hud	anim_close_weapon	motion	0		launcher,shotgun	0	0		xrGame/WeaponShotgun.cpp:193
+hud	anim_add_cartridge	motion	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp:155
+hud	anim_close	motion	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp:166
 hud	anim_draw	motion	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weaponBM16.cpp:32
 hud	anim_draw_empty	motion	0		weapon	0	0		xrGame/WeaponPistol.cpp:27
 hud	anim_draw_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp:618
@@ -550,8 +549,7 @@ hud	anim_idle_g_aim	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp:678
 hud	anim_idle_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp:743
 hud	anim_idle_gl_aim	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp:680
 hud	anim_idle_sprint	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp:748
-hud	anim_open	motion	0		shotgun	0	0		xrGame/WeaponAutomaticShotgun.cpp:201
-hud	anim_open_weapon	motion	0		launcher,shotgun	0	0		xrGame/WeaponShotgun.cpp:205
+hud	anim_open	motion	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp:146
 hud	anim_reload	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/weaponBM16.cpp:68
 hud	anim_reload_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp:66
 hud	anim_reload_empty	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp:1477
@@ -577,7 +575,7 @@ hud	anim_zoomed_idle_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp:103
 hud	anim_zoomedidle_2	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp:106
 hud	anm_<name>	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	1	0		xrGame/player_hud.cpp:117
 hud	anm_activate	motion	0		artefact	0	0		xrGame/Artefact.cpp:848
-hud	anm_add_cartridge	motion	0		launcher,shotgun	0	0		xrGame/WeaponAutomaticShotgun.cpp:206
+hud	anm_add_cartridge	motion	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp:155
 hud	anm_attack	motion	0		knife	0	0		xrGame/WeaponKnife.cpp:365
 hud	anm_attack2	motion	0		knife	0	0		xrGame/WeaponKnife.cpp:367
 hud	anm_attack2_end	motion	0		knife	0	0		xrGame/WeaponKnife.cpp:337
@@ -589,7 +587,7 @@ hud	anm_bore_2	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp:54
 hud	anm_bore_empty	motion	0		weapon	0	0		xrGame/WeaponPistol.cpp:35
 hud	anm_bore_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp:806
 hud	anm_bore_w_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp:808
-hud	anm_close	motion	0		launcher,shotgun	0	0		xrGame/WeaponAutomaticShotgun.cpp:189
+hud	anm_close	motion	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp:163
 hud	anm_drop	motion	0		device	0	0		xrGame/flare.cpp:72
 hud	anm_headlamp	motion	0		pda	0	0		xrGame/PdaAnimatorItem.cpp:383
 hud	anm_headlamp_aim	motion	0		pda	0	0		xrGame/PdaAnimatorItem.cpp:383
@@ -639,7 +637,7 @@ hud	anm_idle_sprint_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp:7
 hud	anm_idle_sprint_w_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp:748
 hud	anm_idle_w_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp:743
 hud	anm_idle_w_gl_aim	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp:680
-hud	anm_open	motion	0		launcher,shotgun	0	0		xrGame/WeaponAutomaticShotgun.cpp:201
+hud	anm_open	motion	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp:146
 hud	anm_reload	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp:1480
 hud	anm_reload_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp:66
 hud	anm_reload_2	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp:68
@@ -710,6 +708,7 @@ hud	inertion_tendto_speed	float	0		artefact,detector,device,grenade,knife,launch
 hud	item_orientation	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp:303
 hud	item_position	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp:302
 hud	item_visual	visual	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp:463
+hud	marks_<motion>	string	0		grenade,knife,launcher,shotgun,weapon	1	0		xrGame/hud_marks_def.cpp:13
 hud	onoff_light_range	float	0		detector	0	0		xrGame/SimpleDetector.cpp:129
 hud	orientation	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp:368
 hud	pitch_offset_forward	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp:435

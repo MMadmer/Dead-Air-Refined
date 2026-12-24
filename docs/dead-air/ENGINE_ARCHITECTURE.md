@@ -206,6 +206,12 @@ that is part of a model is a `CMountedGun` on either of the last two: a creature
 the car's and the helicopter's have a turret with one solver (`combat::Turret`), which works in the space of what the gun
 stands on. A platform may lean, and the speed of its muzzle goes with the bullet.
 
+What an item in the hands is doing is a state with a timeline (`combat::StateTimeline`). It lasts as long as its motion, and
+what the state is for - the rounds are in, the blade strikes, the grenade leaves the hand - is an act at a moment of it
+(`CHudItem::OnStateAct`), never the end of the motion as such: `OnAnimationEnd` only says what state comes next. The moments
+and the windows in which the player may end the state early are data (`hud_marks_def.h`). A press the item cannot act on yet
+waits in `combat::InputBuffer`; whether it can is `CHudItem::Listens`.
+
 What a weapon is comes from definitions, each section read once (`weapon_def.h`, `ammo_def.h`, a table per kind in
 `section_defs.h`): the weapon, its ammunition, the scopes, silencers and launchers it takes, the upgrades. An object keeps two
 values of its own, the numbers it shoots by (`combat::WeaponStats`) and what it is put together of (`WeaponFit`): those of its
