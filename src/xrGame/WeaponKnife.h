@@ -94,7 +94,7 @@ private:
     using victims_list_t = buffer_vector<CEntityAlive*>;
     struct victim_bone_data
     {
-        CCF_Skeleton::SElement const* m_bone_element;
+        SkeletonCollider::Shape const* m_bone_element;
         u16 m_victim_id;
         u16 m_shots_count;
     }; // struct	victim_bone_data

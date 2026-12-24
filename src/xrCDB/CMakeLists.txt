@@ -6,6 +6,8 @@ target_sources_grouped(
     FILES
     ISpatial.cpp
     ISpatial.h
+    SkeletonCollider.cpp
+    SkeletonCollider.h
     SpatialIndex.cpp
     SpatialIndex.h
     xr_area.cpp
