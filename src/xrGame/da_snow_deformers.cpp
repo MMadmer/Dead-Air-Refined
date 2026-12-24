@@ -515,9 +515,12 @@ void da_snow_deform_entity(CEntityAlive& e)
     const Fvector& pos = e.Position();
     if (!in_window(pos))
         return;
-    if (CBaseMonster* const monster = e.cast_base_monster();
-        monster && monster->drive().frame().support == SupportKind::Air)
-        return;
+    if (CBaseMonster* const monster = e.cast_base_monster())
+    {
+        const SupportKind support = monster->drive().frame().support;
+        if (support == SupportKind::Air || support == SupportKind::Surface)
+            return;
+    }
     IKinematics* K = smart_cast<IKinematics*>(e.Visual());
     if (!K)
         return;

@@ -328,7 +328,11 @@ void CCustomMonster::UpdateCL()
         // the visible bend roughly 1.5 * 0.55 * radius, so this is a body, not a clearing.
         // A touch wider than the actor's - this covers boars and bloodsuckers too.
         if (Position().distance_to_sqr(Device.vCameraPosition) < 30.f * 30.f)
-            g_pGamePersistent->Environment().wind.Press(Position(), 0.6f, 1.0f);
+        {
+            const SupportKind support = drive().frame().support;
+            if (support != SupportKind::Air && support != SupportKind::Surface)
+                g_pGamePersistent->Environment().wind.Press(Position(), 0.6f, 1.0f);
+        }
 
         // Feet and body on the snow and in the grass (stamps for the trail and push maps).
         da_snow_deform_entity(*this);
