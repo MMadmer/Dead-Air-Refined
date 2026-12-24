@@ -664,7 +664,6 @@ target_sources(xrGame PRIVATE
     material_manager.cpp
     material_manager.h
     material_manager_inline.h
-    #MathUtils.h
     member_corpse.h
     member_corpse_inline.h
     member_enemy.h
@@ -706,7 +705,6 @@ target_sources(xrGame PRIVATE
     object_actions.cpp
     object_actions.h
     object_actions_inline.h
-    #ObjectDump.h
     object_callbacks.cpp
     object_callbacks.h
     object_handler.cpp
@@ -802,7 +800,6 @@ target_sources(xrGame PRIVATE
     property_storage_script.cpp
     quadtree.h
     quadtree_inline.h
-    queued_async_method.h
     rat_state_base.cpp
     rat_state_base.h
     rat_state_base_inline.h
@@ -2014,7 +2011,6 @@ target_sources(xrGame PRIVATE
     ../xrServerEntities/game_base_space.h
     ../xrServerEntities/gametype_chooser.h
     ../xrServerEntities/inventory_space.h
-    ../xrServerEntities/ItemListTypes.h
     ../xrServerEntities/object_factory.cpp
     ../xrServerEntities/object_factory.h
     ../xrServerEntities/object_factory_impl.h
@@ -2052,12 +2048,6 @@ target_sources(xrGame PRIVATE
     ../xrServerEntities/script_token_list.cpp
     ../xrServerEntities/script_token_list.h
     ../xrServerEntities/script_token_list_script.cpp
-    ../xrServerEntities/script_value.h
-    ../xrServerEntities/script_value_inline.h
-    ../xrServerEntities/script_value_container.h
-    ../xrServerEntities/script_value_container_impl.h
-    ../xrServerEntities/script_value_wrapper.h
-    ../xrServerEntities/script_value_wrapper_inline.h
     ../xrServerEntities/ShapeData.h
     ../xrServerEntities/xrMessages.h
     ../xrServerEntities/xrServer_Factory.cpp

@@ -8,7 +8,6 @@ target_sources_grouped(
     Animation/Blends.h
     Animation/Bone.cpp
     Animation/Bone.hpp
-    Animation/BoneEditor.cpp
     Animation/BoneTree.cpp
     Animation/BoneTree.h
     Animation/ClipSet.cpp
@@ -77,49 +76,8 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Compression\\lzo"
     FILES
-    Compression/lzo_compressor.cpp
-    Compression/lzo_compressor.h
     Compression/rt_compressor.cpp
     Compression/rt_compressor.h
-)
-
-target_sources_grouped(
-    TARGET xrCore
-    NAME "Compression\\ppmd"
-    FILES
-    Compression/ppmd_compressor.cpp
-    Compression/ppmd_compressor.h
-)
-
-target_sources_grouped(
-    TARGET xrCore
-    NAME "Compression\\ppmd\\common"
-    FILES
-    Compression/PPMd.h
-    Compression/PPMdType.h
-)
-
-target_sources_grouped(
-    TARGET xrCore
-    NAME "Compression\\ppmd\\core"
-    FILES
-    Compression/Coder.hpp
-    Compression/Model.cpp
-)
-
-target_sources_grouped(
-    TARGET xrCore
-    NAME "Compression\\ppmd\\core\\allocator"
-    FILES
-    Compression/SubAlloc.hpp
-)
-
-target_sources_grouped(
-    TARGET xrCore
-    NAME "Compression\\ppmd\\stream"
-    FILES
-    Compression/compression_ppmd_stream.h
-    Compression/compression_ppmd_stream_inline.h
 )
 
 target_sources_grouped(
@@ -371,7 +329,6 @@ target_sources_grouped(
     _random.h
     AnyButLast.h
     _rect.h
-    _sphere.cpp
     _sphere.h
     _vector2.h
     _vector3d.h
@@ -388,7 +345,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Math\\Extensions"
     FILES
-    #ChooseTypes.H
     _std_extensions.cpp
     _std_extensions.h
     clsid.cpp

@@ -20,7 +20,6 @@ class CPathManager
 //		path manager parameters
 #include "xrAICore/Navigation/PathManagers/path_manager_params.h"
 #include "xrAICore/Navigation/PathManagers/path_manager_params_flooder.h"
-#include "xrAICore/Navigation/PathManagers/path_manager_params_straight_line.h"
 #include "xrAICore/Navigation/PathManagers/path_manager_params_nearest_vertex.h"
 
 //		path manager specializations
