@@ -14,6 +14,8 @@ inline constexpr u32 previousMainPresent = 1u << 1;
 inline constexpr u32 previousCustomPresent = 1u << 2;
 inline constexpr u32 previousSidecarPresent = 1u << 3;
 inline constexpr u32 legacyCustomCapture = 1u << 4;
+// The files of the last set became the backups. Without it the backups are copies of all of them, made before the marker.
+inline constexpr u32 filesMoved = 1u << 5;
 
 struct State
 {

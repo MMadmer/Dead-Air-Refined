@@ -504,6 +504,8 @@ CRenderTarget::CRenderTarget()
         da_mblur_create();
     }
 
+    da_save_picture_create();
+
     // AMBIENT OCCLUSION
     if (ps_r_ssao_mode != ssao_mode_off || da_rt_needs_ao_targets())
         ao_create();

@@ -51,17 +51,9 @@ struct Container
     u32 skippedChunks{};
 };
 
-enum class SignatureResult
-{
-    Missing,
-    Valid,
-    Error
-};
-
 enum class LoadResult
 {
     Missing,
-    IoError,
     Valid,
     Invalid,
     SignatureMismatch
@@ -76,11 +68,8 @@ enum class UpdateResult
 };
 
 [[nodiscard]] FileSignature make_signature(std::span<const u8> contents);
-[[nodiscard]] SignatureResult read_file_signature(pcstr path, FileSignature& result);
 [[nodiscard]] LoadResult load(std::span<const u8> contents,
     const FileSignature& actualScop, const FileSignature& actualScoc, Container& result);
-[[nodiscard]] LoadResult load(
-    pcstr path, const FileSignature& actualScop, const FileSignature& actualScoc, Container& result);
 // A structurally valid container whatever .scop it is bound to: the binding is filled in for the
 // caller to judge. Only the module chunk families are ever taken from a sidecar read this way.
 [[nodiscard]] LoadResult load_detached(std::span<const u8> contents, Container& result);

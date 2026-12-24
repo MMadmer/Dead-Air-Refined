@@ -677,7 +677,9 @@ again and answers for every number that left its tolerance.
 
 A file may come from anywhere: an old mod, a module, a download that was cut. Its reader takes every count for what the
 file claims, not for what it holds: `IReader::fits(count, record)` and `IReader::whole` (`src/xrCore/FS.h`) say how many
-records are there. A reader clamps, leaves out what cannot be and says so in the log; it does not begin to refuse what was
+records are there. What is asked for past the end of an `IReader` or a `NET_Packet` comes as zeros, leaves it at its end and is
+told once; whoever has to know whether a record was whole asks `NET_Packet::r_good`. A reader clamps, leaves out what cannot be
+and says so in the log; it does not begin to refuse what was
 read before. A new reader comes with a target of the fuzzer (`src/tests/fuzz/fuzz.h`), and an input that broke one stays in
 `src/tests/corpus`, which every build of the tests reads (`TESTING.md`, "Files from anywhere").
 

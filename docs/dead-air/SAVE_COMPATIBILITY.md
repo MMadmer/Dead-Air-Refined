@@ -259,10 +259,12 @@ the `STATE` the classes of a kind share - its live state (a physics pose, a weap
 and fire mode, a shotgun's cartridge list) at its class's defaults, with one line naming
 the object, both classes and the module (`! Saved object [id] of [section]: its saved state
 is not its class's (...); it is made from its spawn data`). An object whose spawn data its
-class cannot read either is left out of the world with its line. The records are read from
-copies zero-padded past their end, as the spawn file's are, and the record's own size says
-whether a reader ran past it: until 1.6.7 that read ended the game (`NET_Packet read
-overflow`). Every rule holds for a section whose class a mod's own config changed too; the
+class cannot read either is left out of the world with its line. What a reader asks for past
+the end of a record comes as zeros, the record stands at its end from there on (a reader
+that looks for an optional tail finds none) and says that it was not whole
+(`NET_Packet::r_good`). A record that is damaged - no spawn packet at all, or an update that is
+none - goes the same two ways. An object whose number is none or is another's of the same file,
+and one of a class the world keeps no objects of, is left out with its line. Every rule holds for a section whose class a mod's own config changed too; the
 line then names no module. From then on the object is the module's (above): the next save
 writes it into the module's chunk of `.scov` and a placeholder into `.scop`, and it comes
 back from there with the module's class. QA: `tools/qa/water/class_change_save.lua`.
@@ -415,27 +417,47 @@ the start of the next one.
 
 A save is committed as one group:
 
-1. Write and flush unique `.scop`, optional `.scoc`, and `.scov` temporary files.
-2. Copy and flush every component of the previous complete group to `.bak`.
-3. Write and flush `.scop.txn` with the transaction ID, expected companions,
-   and previous-component presence bits.
-4. Remove the old `.scop` commit marker.
-5. Install `.scoc` and `.scov`.
-6. Install `.scop` last.
-7. Remove the transaction marker.
+1. Write the new `.scop`, `.scoc` (when the scripts keep anything) and `.scov` beside the last ones, as drafts named
+   `<file>.<transaction id>.tmp`. The disk takes each while the next is made. Then see all of them on the disk.
+2. Write and flush `.scop.txn`: the transaction ID, which companions the new group has and which files the last one had.
+   A `.bak` whose file the last group lacks goes before that, so a backup is always of the last group.
+3. Rename the last `.scop` to `.bak`. From here on there is no save of this name until step 5.
+4. Rename the last `.scoc` and `.scov` to `.bak`, the new ones to their names.
+5. Rename the new `.scop` to its name. The new group stands.
+6. Remove the marker.
 
-Failure rolls the complete previous group back with companions first and
-`.scop` last. Startup and save-list enumeration wait for the writer, then use a
-valid transaction marker to recover an interrupted overwrite or finish a first
-save from its already-flushed unique temporary files. A missing main file is
+Nothing is copied and no file is written over: every step gives one file its name or takes a name away, and the next step
+is worked out from what lies on the disk. So a program that is cut off between any two steps, and one that is cut off again
+while it puts that right, both leave a group that can be ended or taken back (`save_files.h`):
+
+- the new `.scop` has its name and unpacks: the new group stands, the marker goes;
+- else the last group had a `.scop`: every file of it gets its name back, companions first, `.scop` last;
+- else there was no save of this name: the new group is ended when every part of it is whole and signed for the others,
+  and never was when not.
+
+A disk that refuses a step for good leads the same way back at once. A file that a scanner holds, or that is marked read
+only, is asked for again for a quarter of a second first. When neither way is open, the marker and every file stay as they
+are, the save is not loaded, and the next start, load or save of that name tries again.
+
+A marker of a released game, whose last group was copied to `.bak` and not renamed, is ended by the same rules. The marker
+of this protocol says that its backups are the files themselves (flag `1 << 5`); a released game does not take such a group
+back: it refuses the save as long as its `.scop` is away, and drops the marker when it stands.
+
+The game settles the whole folder once, as it starts, and a name before it loads or writes it. A missing main file is
 never resurrected from an unmarked stale `.bak`; this preserves deletions made
 by original 0.98b. If power is lost while the marker itself is being created,
 an incomplete marker is discarded only when the still-present main save passes
 the original validation; without a valid main save it remains a hard recovery
-failure. The older destructive Lua `before_save` path is guarded by the same
-durable marker. Its previous `.scoc` stays visible to the callback, the exact
-post-callback result (including an empty file or deletion) is staged in the
-unique transaction file, and the previous final is restored until commit.
+failure. Drafts without a marker belong to a save that was cut off before step 2, and go an hour after they were written.
+
+The older destructive Lua `before_save` path is guarded by the same durable marker. The last `.scoc` is copied to
+`.scoc.<transaction id>.preserved` before the marker is written and stays visible to the callback; the exact
+post-callback result (including an empty file or deletion) becomes the draft, and the last file has its name again before
+the capture goes on.
+
+The suite `save_files` of `GrizzlyTests` runs this commit and stops it after every step, and stops the settling after every
+step as well, for every kind of last group and new one, for files that are held or read only, and for what a released game
+leaves.
 
 `alife_storage_manager.CALifeStorageManager_capture_save(name)` is asked once for the
 scripts' part: `nil` means that `.scoc` is intentionally absent, any string
@@ -452,26 +474,31 @@ from being silently cleared on the next save. A structurally valid sidecar
 whose original-file signatures no longer match is stale rather than damaged;
 it is ignored so an original 0.98b load-and-save round trip remains compatible.
 
-## Prepared loading and file identity
+An ordinary `.scop` has no sum of its own, so that damaged bytes may unpack and be
+no world. Before anything is unloaded the world is gone over
+(`SavedWorld::spawn_of`): the chunks of the version, the time, the spawns, the
+objects and the registries are there and not empty, the packets of the objects are
+as many as their count says and end where their chunk does, and the spawn file the
+save names is in the game. Otherwise the load is refused with a line in the log and
+the game goes on. A changed value inside a record that still reads is told by the
+signature alone: the extension belongs to another `.scop` then and is not used.
 
-The load path opens the selected `.scop` once, records its file identity, and
-decompresses an immutable snapshot. Reusing a prepared snapshot requires the
-same normalized path, size, storage ID, file ID, creation time, write time, and
-change time. Filesystems without a strong file ID additionally require the
-complete CRC-32 to match. A legacy `.sav` name is considered only when `.scop`
-is physically missing; access, sharing, and identity failures never trigger a
-fallback to another file.
+The suite `saves` of `GrizzlyTests` cuts and changes every file of a save, mixes the files
+of several, and does the same to copies of a game's own with `--game`: a load refuses,
+knows that the files do not belong together, or takes the parts that are as they were.
 
-On Windows, the final load lease normally prevents replacement of the selected
-`.scop` and every existing `.scoc`, `.scoc.bak`, and `.scov` companion until the
-native and Lua load callbacks finish. If another process already has a
-delete-capable handle that makes the strict lease incompatible, loading retains
-verified handle-backed compatibility snapshots instead of treating the valid
-save as missing. The decompressed source and mapped companion bytes are shared
-directly with the native and Lua readers for that lifetime, so `.scoc`,
-`.scoc.bak`, and `.scov` cannot drift away from the verified group. Existing
-public vector-based helpers remain available and copy the source before
-releasing the same lease.
+## Loading
+
+The files of a save are read whole at one moment (`saved_group.h`): `.scop`, `.scoc` with its `.bak` and `.scov`, while no
+file of a save changes its name (`SaveFiles::Still`; the renames of a commit and of a settling are what waits for the
+reader, or the reader for them). A loader's thread does it as soon as a load is foreseen, unpacks the world and matches the
+extension's signatures against the bytes it has read. The check behind the Load button, the check of the companions and the
+load itself take these same bytes, so none of them can see another group than the others, and the scripts are given their
+part from there. What was read stands while the size and the time of the four files do and the game has renamed none; what
+no load came for goes ten seconds after it was last asked about.
+
+`.sav` is looked at only when there is no `.scop` of that name. A file that is there and cannot be opened or read is asked
+for again for an eighth of a second and then refuses the load: another file never takes its place.
 
 The world is made again on the game thread, behind the loading screen, and the log tells what each stage took ("The world
 is loaded in"). The scripts take their `.scoc`, then come the spawn file's points with the game graph, the objects, their
@@ -489,8 +516,7 @@ registration, the registries and `on_register`, each in the order of the records
 - **The spawn points are made again on every load**, a quickload among them: the entities of the scripts' classes end
   with the Lua machine, which starts anew, and the modules and the mode of the save change points and links in place.
 
-Engine-managed transaction targets and backups are made writable when an
-existing save group carries the Windows read-only attribute. A level transition
+A level transition
 whose conventional autosave still cannot be committed retries once with a
 unique destination name. If both commits fail, the transition remains latched
 instead of submitting the same failing save every frame.
@@ -504,3 +530,23 @@ supplies it instead. Without either source, the original zero-ID and raw
 Deleting a save from the Refined UI removes the complete group, backups,
 recovery files, durable marker, unique transaction files, preserved legacy Lua
 capture, and thumbnail.
+
+## The list of saves
+
+The list of the saves is the files of the folder and waits for nothing: neither for a save that is being written nor for a
+settling. While a save is given its names the list is the one of a moment ago.
+
+What it says of a save - the time of the game, the level, the health of the actor - is read by a loader's thread from the
+first part of the file (`SaveCatalog`, `SavedWorld::read_start`): the chunks of the time, of the spawn file's name and of
+the first object, who is the actor, lie before everything else, so half a megabyte of the world is unpacked and not all of
+it. The newest files of a list are read ahead, and so is a save that was just written. A line stands while the size and
+the time of its file do. It is no part of any file: every save, of whatever game, is shown by the same words.
+
+The level's name is the one of the game graph in the spawn file the save names; the graph of the running game is taken when
+it is of that file, and knows the levels of the modules too.
+
+The picture beside a save is a DDS of 128x128 in BC1. The finished frame is reduced to it on the graphics card
+(`CRenderTarget::phase_save_picture`): 64 KB come back in place of the frame, and a worker packs and writes them.
+
+The suite `save_files` holds the first part of a world to the whole of it, files that were cut or changed among them, and
+what a load is given to the files of one save.

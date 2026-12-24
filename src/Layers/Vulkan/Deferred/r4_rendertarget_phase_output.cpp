@@ -62,16 +62,16 @@ void CRenderTarget::copy_output(const ref_rt& target)
     HW.get_context(CHW::IMM_CTX_ID)->CopyResource(target->pSurface, rt_Base[HW.CurrentBackBuffer]->pSurface);
 }
 
-gvk::Texture2D* CRenderTarget::sdr_picture()
+const ref_rt& CRenderTarget::sdr_picture()
 {
     if (!rt_Output)
-        return rt_Base[HW.CurrentBackBuffer]->pSurface;
+        return rt_Base[HW.CurrentBackBuffer];
     PIX_EVENT(sdr_picture);
     if (!rt_OutputSdr)
         rt_OutputSdr.create(r2_RT_output_sdr, Device.dwWidth, Device.dwHeight, gvk::FMT_A8R8G8B8, 1);
     output_pass(rt_OutputSdr, kToSdr);
     // Whatever is drawn on the picture next finds it bound.
     u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
-    return rt_OutputSdr->pSurface;
+    return rt_OutputSdr;
 }
 } // namespace xray::render

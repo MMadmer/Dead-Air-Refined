@@ -169,7 +169,8 @@ void CLevel::ChangeLevel(u16 game_vertex, u32 level_vertex, const Fvector& posit
 
 void CLevel::Restart(const LevelRestart& restart)
 {
-    // A saved game of this very level is loaded over it.
+    // A saved game of this very level is loaded over it. (It may be the one that is being written.)
+    CALifeStorageManager::wait_for_pending_saves();
     if (restart.saved_game.size() && ai().get_alife() &&
         CSavedGameWrapper(restart.saved_game.c_str()).level_id() == ai().level_graph().level_id())
     {
