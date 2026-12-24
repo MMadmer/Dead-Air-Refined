@@ -670,6 +670,109 @@ TEST(physics, blow_breaks_a_part_off)
     }
 }
 
+// The least speed of a landing that breaks a thing: a crate that comes down on its bottom, an edge, a corner or its plank,
+// and two boards on a joint. The strengths are the commonest of the game's.
+TEST(physics, landing_breaks_things)
+{
+    Stage stage("breaks_by_landing", plain());
+    const auto crate = [](Skeleton& s) {
+        Skeleton::box(s.add("trunk", -1, vec(0.f, 0.f, 0.f), 14.f, mWoodBox), vec(0.25f, 0.25f, 0.25f));
+        CBoneData& plank = s.add("plank", 0, vec(0.f, 0.25f, 0.f), 6.f, mWoodBox);
+        Skeleton::box(plank, vec(0.25f, 0.02f, 0.25f), vec(0.f, 0.02f, 0.f));
+        plank.IK_data.ik_flags.set(SJointIKData::flBreakable, true);
+        plank.IK_data.break_force = 100.f;
+        plank.IK_data.break_torque = 500.f;
+    };
+    const auto boards = [](Skeleton& s) {
+        Skeleton::box(s.add("board", -1, vec(0.f, 0.f, 0.f), 15.f, mWoodBox), vec(0.5f, 0.03f, 0.1f), vec(-0.5f, 0.f, 0.f));
+        CBoneData& other = s.add("other", 0, vec(0.f, 0.f, 0.f), 15.f, mWoodBox);
+        Skeleton::box(other, vec(0.5f, 0.03f, 0.1f), vec(0.52f, 0.f, 0.f));
+        Skeleton::joint(other, jtJoint);
+        for (int axis = 0; axis < 3; ++axis)
+            Skeleton::limit(other, axis, -5.f, 5.f);
+        other.IK_data.ik_flags.set(SJointIKData::flBreakable, true);
+        other.IK_data.break_force = 2500.f;
+        other.IK_data.break_torque = 10000.f;
+    };
+    struct Landing
+    {
+        pcstr name;
+        bool is_crate;
+        float pitch, roll;
+    };
+    for (const Landing& landing : {Landing{"crate_on_its_bottom", true, 0.f, 0.f}, Landing{"crate_on_an_edge", true, 0.f, 45.f},
+             Landing{"crate_on_a_corner", true, 35.f, 45.f}, Landing{"crate_on_its_plank", true, 180.f, 0.f},
+             Landing{"boards_flat", false, 0.f, 0.f}, Landing{"boards_on_an_end", false, 0.f, 60.f}})
+    {
+        // A millimetre over the ground: what it falls by itself adds nothing to its speed.
+        Fmatrix turned;
+        turned.setHPB(0.3f, deg2rad(landing.pitch), deg2rad(landing.roll));
+        Fbox size;
+        landing.is_crate ? size.set(-0.25f, -0.25f, -0.25f, 0.25f, 0.29f, 0.25f) : size.set(-1.f, -0.03f, -0.1f, 1.02f, 0.03f, 0.1f);
+        turned.c = vec(2.f, 0.001f - size.xform(turned).vMin.y, 2.f);
+
+        float least = 0.f;
+        for (float speed = 0.05f; !least && speed < 60.f; speed *= 1.04f)
+        {
+            Body body;
+            landing.is_crate ? crate(body.skeleton) : boards(body.skeleton);
+            body.build(turned.c);
+            body.shell->SetGlTransformDynamic(turned);
+            body.throw_at(vec(0.f, -speed, 0.f));
+            stage.run(0.2f);
+            if (body.shell->isFractured())
+                least = speed;
+        }
+        stage.value(landing.name, least, least * 0.08f);
+    }
+}
+
+// The least blow that tears the leaf of a gate off its hinge, at its free edge: the way it opens, against its stop and
+// from above. The leaf is the heaviest of the game's breakable ones. The last one hangs on a joint of three axes, which the
+// solver holds by a ball and a motor.
+TEST(physics, blow_tears_a_gate_off)
+{
+    Stage stage("breaks_a_gate", plain());
+    struct Blow
+    {
+        pcstr name;
+        Fvector way;
+        bool three_axes;
+    };
+    for (const Blow& blow : {Blow{"opening", vec(0.f, 0.f, 1.f), false}, Blow{"against_the_stop", vec(0.f, 0.f, -1.f), false},
+             Blow{"from_above", vec(0.f, -1.f, 0.f), false}, Blow{"three_axes_opening", vec(0.f, 0.f, 1.f), true}})
+    {
+        float least = 0.f;
+        for (float impulse = 50.f; !least && impulse < 1000000.f; impulse *= 1.05f)
+        {
+            Body gate;
+            Skeleton& s = gate.skeleton;
+            Skeleton::box(s.add("post", -1, vec(0.f, 0.f, 0.f), 100.f, mMetal), vec(0.05f, 1.2f, 0.05f), vec(-0.1f, 1.4f, 0.f));
+            CBoneData& leaf = s.add("leaf", 0, vec(0.f, 0.f, 0.f), 200.f, mMetal);
+            Skeleton::box(leaf, vec(2.2f, 1.1f, 0.05f), vec(2.27f, 1.4f, 0.f));
+            Skeleton::joint(leaf, jtJoint);
+            Skeleton::limit(leaf, 1, -100.f, 0.f);
+            if (blow.three_axes)
+            {
+                Skeleton::limit(leaf, 0, -5.f, 5.f);
+                Skeleton::limit(leaf, 2, -5.f, 5.f);
+            }
+            leaf.IK_data.ik_flags.set(SJointIKData::flBreakable, true);
+            leaf.IK_data.break_force = 10000.f;
+            leaf.IK_data.break_torque = 2500.f;
+            gate.build(vec(0.f, 0.f, 0.f));
+            gate.part("post").Fix();
+            gate.shell->SetPrefereExactIntegration();
+            stage.run(0.1f);
+            gate.part("leaf").applyImpulseTrace(vec(4.4f, 1.4f, 0.f), blow.way, impulse, 1);
+            stage.run(0.2f);
+            if (gate.shell->isFractured())
+                least = impulse;
+        }
+        stage.value(blow.name, least, least * 0.08f);
+    }
+}
+
 //
 // Ragdolls
 //
@@ -1479,11 +1582,19 @@ TEST(physics, placement_in_tight_places)
 //
 // Holding
 //
-TEST(physics, capture)
+static void carries(pcstr scene, bool breakable)
 {
-    Stage stage("capture", plain());
+    Stage stage(scene, plain());
     Body box;
-    one_box(box, vec(0.25f, 0.25f, 0.25f), 25.f);
+    one_box(box, vec(0.25f, breakable ? 0.23f : 0.25f, 0.25f), breakable ? 20.f : 25.f);
+    if (breakable)
+    {
+        CBoneData& lid = box.skeleton.add("lid", 0, vec(0.f, 0.23f, 0.f), 5.f, mWoodBox);
+        Skeleton::box(lid, vec(0.25f, 0.02f, 0.25f), vec(0.f, 0.02f, 0.f));
+        lid.IK_data.ik_flags.set(SJointIKData::flBreakable, true);
+        lid.IK_data.break_force = 5500.f;
+        lid.IK_data.break_torque = 10000.f;
+    }
     box.build(vec(0.f, 0.25f, 1.f));
     Walker walker(Walker::actor, vec(0.f, 0.f, 0.f));
     // The section of the actor's own model.
@@ -1515,6 +1626,18 @@ TEST(physics, capture)
     stage.holds("still_held", !walker.body.capture->Failed());
     stage.value("carried_to", box.position().z, 0.4f);
     stage.value("actor_at", walker.position().z, 0.4f);
+    if (breakable)
+    {
+        // What is pulled harder than the hands hold comes out of them.
+        for (int i = 0; i < 30 && !walker.body.capture->Failed(); ++i)
+        {
+            box.shell->applyForce(0.f, 0.f, 12000.f);
+            walker.ask({});
+            stage.frame();
+        }
+        stage.holds("torn_out", walker.body.capture->Failed());
+        return;
+    }
     phcapture_destroy(walker.body.capture);
     for (int i = 0; i < 120; ++i)
     {
@@ -1523,6 +1646,11 @@ TEST(physics, capture)
     }
     stage.value("let_go_height", box.position().y, 0.05f);
 }
+
+TEST(physics, capture) { carries("capture", false); }
+
+// A thing that breaks is held by the same hands with the same strength.
+TEST(physics, capture_of_a_breakable_thing) { carries("capture_breakable", true); }
 
 // A frame of the game that takes long brings the world as far as short ones do.
 TEST(physics, long_frames)
