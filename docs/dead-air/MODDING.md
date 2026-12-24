@@ -1211,6 +1211,7 @@ Scripts:
 | `get_attached_vehicle()`, `get_current_holder()` | The object he sits on, and its `holder`. |
 | `seat_count()`, `seat_occupant(index)` | Of the object: how many seats it has, and who is in one (nil: nobody). |
 | `order_seat(order)` | What an NPC does in his seat until he is told otherwise. |
+| `seat_place(object, index, place)` | Of who is to get in: true and `place`, a `vector` it writes to, is where he stands to do it, on the points of the seat's `exit` first; false when there is no room beside the object. |
 
 `force` passes the locks; a script never asks for room. The callbacks are `callback.attach_vehicle` and
 `callback.detach_vehicle` of the one who sits. An order is a `seat_order`:
@@ -1221,6 +1222,30 @@ order.throttle = 1                      -- 0 to 1; also brake, and steer (-1 lef
 order:press(seat_order.engine)          -- once: engine, lights, gear_up, gear_down, next_seat
 order:hold(seat_order.fire)             -- until order:let_go(seat_order.fire): fire, handbrake
 npc:order_seat(order)
+```
+
+**An NPC who drives** is told where to, and does the rest: he starts the engine, keeps to where the vehicle has room by its
+size and by what it climbs, slows down for bends and for what he cannot see round, in the fog and in the dark, burns his
+lights at night, brakes for whoever is on his way, goes round what stands there and turns in a lane too narrow for one arc.
+He keeps to his restrictors like on foot. The functions work in a driver's seat and answer false anywhere else; the last word
+holds, an order of `order_seat` among them, and out of the seat it is forgotten. Speeds are in metres a second, and 0 is as
+fast as the vehicle goes.
+
+| Function of `game_object` | Where he drives |
+|---|---|
+| `drive_to(place, speed)`, `drive_to(place, speed, ahead)` | To a place in the world, or as near to it as there is room; `ahead` is a wish for the way he looks there. |
+| `drive_along(path, speed)` | By the points of a patrol path from the nearest one on, without a stop, as an NPC walks one: by the weights of its links, back only where there is nowhere else. He stops at a point that leads nowhere, and passes over one he cannot get to. False: the level has no such path. |
+| `drive_after(object, gap, speed)` | In the tracks of another vehicle, a creature or the player, on foot or in a seat, so many metres behind; he stands when that one does. |
+| `drive_stop()` | He stops where he is and holds the hand brake. |
+| `drive_state()` | `seat_driver.rests` (he was told nothing), `drives`, `is_there` (he is where he was told to and holds the brake), `no_way` (there is none now; he goes on once there is), `cannot_drive` (the vehicle does not go). |
+| `drive_point()` | The number of the point of his path he was at last, -1 for none. |
+
+```lua
+local place = vector()
+if npc:seat_place(car, 0, place) then   -- where he walks to first
+    npc:take_seat(car, 0, false)
+    npc:drive_along("esc_patrol_road", 12)
+end
 ```
 
 A game that does this states `seats` in its version resources' `EngineAbilities`; an older one has the seats of

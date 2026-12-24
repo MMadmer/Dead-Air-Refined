@@ -19,6 +19,7 @@ class IKinematicsAnimated;
 class IGameObject;
 class SeatHost;
 struct ControlIntent;
+struct SeatDrive;
 struct SeatGun;
 
 namespace Parts
@@ -116,6 +117,8 @@ public:
     virtual void describe_seat(SeatDef& /*seat*/, u16 /*index*/) const {}
     // It moves by what whoever sits in the driver's seat wants.
     [[nodiscard]] virtual bool drives() const { return false; }
+    // What a driver who is no player goes by; false: it does not go now.
+    virtual bool drive_of(SeatDrive& /*drive*/) const { return false; }
     // There is something left to sit on.
     [[nodiscard]] virtual bool holds_together() const;
     // So far from his eyes the player gets hold of the object from the outside, in metres.

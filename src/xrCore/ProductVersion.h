@@ -60,8 +60,8 @@
 //   "A sound event").
 // - object-parts: a section's `object_parts` names what the object does by itself beside its class (MODDING.md,
 //   "Parts of an object").
-// - seats: any object may have seats, for the player and NPCs alike; scripts say who sits in them and give an NPC in one
-//   its orders (MODDING.md, "Seats").
+// - seats: any object may have seats, for the player and NPCs alike; scripts say who sits in them, give an NPC in one its
+//   orders and tell one at the wheel where to drive (MODDING.md, "Seats").
 #define DAR_ENGINE_ABILITIES \
     "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds font-faces level-links sound-events object-parts seats"
 

@@ -8,6 +8,7 @@
 #include "Common/world/ControlIntent.h"
 #include "xrGame/combat/WeaponMount.h"
 #include "xrGame/seats/ControlPace.h"
+#include "xrGame/seats/DriveCourse.h"
 #include "xrGame/seats/ExitSearch.h"
 #include "xrGame/seats/SeatDef.h"
 #include "xrGame/seats/SeatGunner.h"
@@ -315,6 +316,35 @@ TEST(seats, gunner_turns_the_short_way)
     for (int frame = 0; frame < 30; ++frame)
         gunner_frame(gunner, gun, &target, false);
     CHECK(gunner_off(gun, target.point) > 0.9999f);
+}
+
+TEST(seats, driver_looks_between_the_places_he_goes_by)
+{
+    DriveCourse course;
+    course.add({0.f, 0.f, 0.f}, 4);
+    CHECK(!course.ahead_at(0), "the way he looks at the last place is as it comes");
+    course.add({10.f, 3.f, 0.f}, 5);
+    course.add({10.f, 3.f, 10.f}, 6);
+    // From nowhere towards the next, and round the corner by its middle.
+    CHECK(course.ahead_at(0)->distance_to({1.f, 0.f, 0.f}) < 1e-4f);
+    CHECK(course.ahead_at(1)->distance_to(Fvector{1.f, 0.f, 1.f}.normalize()) < 1e-4f);
+    CHECK(!course.ahead_at(2));
+
+    CHECK(course.passed() == DriveCourse::NoPlace);
+    course.pass(true);
+    CHECK(course.passed() == 4 && course.left() == 2 && course.stop(0).id == 5);
+    CHECK(course.ahead_at(0)->distance_to(Fvector{1.f, 0.f, 1.f}.normalize()) < 1e-4f, "he comes from where he was");
+    // A place he found no way to is none he was at.
+    course.pass(false);
+    CHECK(course.passed() == 4 && course.stop(0).id == 6);
+    // He goes back the way he came.
+    course.add({0.f, 0.f, 0.f}, 4);
+    CHECK(!course.ahead_at(0));
+
+    course.look_there(Fvector{0.f, 0.f, 1.f});
+    CHECK(course.ahead_at(1)->z == 1.f);
+    course.clear();
+    CHECK(course.left() == 0 && course.passed() == DriveCourse::NoPlace);
 }
 
 TEST(seats, gunner_leads_who_runs)

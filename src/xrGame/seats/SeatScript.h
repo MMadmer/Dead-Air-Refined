@@ -28,6 +28,18 @@ bool take_seat(CScriptGameObject* who, CScriptGameObject* object, u32 index, boo
 bool leave_seat(CScriptGameObject* who, bool force);
 // What he does with his seat until the next order. The player has his own hands.
 void order_seat(CScriptGameObject* who, const ControlIntent& order);
+// Where he stands to get into a seat; false: there is no room for him.
+bool seat_place(CScriptGameObject* who, CScriptGameObject* object, u32 index, Fvector& place);
+
+// What an NPC in a driver's seat does by himself, until another word or until he is out of the seat; false: he sits in
+// none, or there is nothing to go by. Speeds in metres a second, 0: as fast as it goes.
+bool drive_to(CScriptGameObject* who, const Fvector& place, float fastest);
+bool drive_to(CScriptGameObject* who, const Fvector& place, float fastest, const Fvector& ahead);
+bool drive_along(CScriptGameObject* who, pcstr path, float fastest);
+bool drive_after(CScriptGameObject* who, CScriptGameObject* leader, float gap, float fastest);
+void drive_stop(CScriptGameObject* who); // where he is
+int drive_state(CScriptGameObject* who); // SeatDriver::State
+int drive_point(CScriptGameObject* who); // of his path, -1: he has been at none
 
 // On the object.
 int seat_count(CScriptGameObject* object);

@@ -13,10 +13,11 @@
 #include "memory_space.h"
 #include "movement_manager.h"
 #include "seats/Seat.h"
+#include "seats/SeatDriver.h"
 #include "visual_memory_manager.h"
 #include "xrEngine/CameraBase.h"
 
-// A creature in a seat: it is carried, does what it was told, and aims what the seat has at its enemy.
+// A creature in a seat: it is carried, does what it was told, drives, and aims what the seat has at its enemy.
 
 namespace
 {
@@ -55,6 +56,20 @@ void CCustomMonster::got_up(Seat& seat, const Fvector& feet, const Fvector& velo
     inherited::got_up(seat, feet, velocity);
     setVisible(true);
     turn_with_body();
+}
+
+// Where it drives to is told in the seat and for it.
+void CCustomMonster::seat_vacated()
+{
+    if (m_seat_driver)
+        m_seat_driver->stop();
+}
+
+SeatDriver& CCustomMonster::seat_driver()
+{
+    if (!m_seat_driver)
+        m_seat_driver = xr_make_unique<SeatDriver>(*this);
+    return *m_seat_driver;
 }
 
 // A new model sits by a motion of its own.
@@ -156,6 +171,8 @@ void CCustomMonster::ride()
     seat->look(g_fov);
 
     ControlIntent intent = sitting().take_order();
+    if (m_seat_driver)
+        m_seat_driver->drive(*seat, intent);
     if (SeatGun gun; seat->host().gun(*seat, gun))
     {
         SeatTarget target;

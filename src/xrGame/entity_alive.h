@@ -42,6 +42,8 @@ public:
     [[nodiscard]] virtual bool can_sit() const;
     virtual void sat_down(Seat& seat);
     virtual void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity);
+    // He is in his seat no more: he gets up, goes over to another one, or one of the two leaves the level.
+    virtual void seat_vacated() {}
     virtual void seat_view_changed(Seat& /*seat*/) {}
     virtual void seat_pose_changed(Seat& /*seat*/) {}
 
