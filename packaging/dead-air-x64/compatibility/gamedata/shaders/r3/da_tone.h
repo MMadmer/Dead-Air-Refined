@@ -116,6 +116,20 @@ float3 da_ungrade(float3 c)
 float3 da_scene_to_display(float3 c) { return da_grade(da_tone(c)); }
 float3 da_scene_from_display(float3 c) { return min(da_untone(da_ungrade(max(c, 0.0f))), DA_SCENE_PEAK); }
 
+// The opaque scene ($user$ssr) as the exposure meter and the bloom weigh it. Its alpha is the share of the sky in a
+// pixel. The sky's cube is a picture, not a radiance: as light it would outweigh the ground it lights, so it counts by
+// the colour a display shows of it.
+float3 da_scene_measured(float4 opaque)
+{
+	const float sky = saturate(opaque.a);
+	[branch] if (sky > 0.001f)
+		opaque.rgb = lerp(opaque.rgb, da_scene_to_display(opaque.rgb), sky);
+	return opaque.rgb;
+}
+
+// The scene as the final pass reads it: an upscaler's reconstruction overshoots the range both ways.
+float3 da_display_scene(float3 c) { return clamp(c, 0.0f, DA_SCENE_PEAK); }
+
 // The space the filters of the linear scene work in (the temporal history, the edges' blend, the sharpening): a lone
 // bright texel weighs no more there than a dim one, and every channel stays under 1.
 float3 da_scene_fold(float3 c) { return c / (1.0f + max(c.r, max(c.g, c.b))); }

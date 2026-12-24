@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Layers/Vulkan/Render/SceneOutput.h"
+
 namespace xray::render
 {
 IC void CBackend::set_RT(gvk::RenderTargetView* RT, u32 ID)
@@ -14,6 +16,8 @@ IC void CBackend::set_RT(gvk::RenderTargetView* RT, u32 ID)
         if (m_passOpen)
             end_pass();
         m_bChangedRTorZB = true;
+        if (!ID)
+            scene_output::target_changed(*this);
     }
 }
 

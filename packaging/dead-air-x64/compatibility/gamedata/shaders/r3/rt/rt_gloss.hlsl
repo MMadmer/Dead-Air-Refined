@@ -4,7 +4,7 @@
 // pixel of each 2x2 block per frame, the block's four pixels in turn (DOOM's per-frame sub-pixel offset);
 // rt_gloss_temporal.hlsl rebuilds the full resolution. Runs before combine_1, which puts the result in place of the
 // cube in its specular term, so everything here is linear: what the screen shows comes from the previous frame's
-// HDR colour (combine_1's high target, copied at the scene grab), an off-screen hit is shaded as the water's are,
+// linear colour (combine_1's third target), an off-screen hit is shaded as the water's are,
 // without the tonemap. A rough surface spreads its rays by its roughness; the temporal pass averages them.
 // Output premultiplied by its confidence (0 = the ray missed: the cube stays). An off-screen hit takes the frame's lamps
 // and the light the world cache holds around it (raytracing.md 3.15); the first-person hands and what they hold reflect the

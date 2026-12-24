@@ -420,7 +420,7 @@ gvk::ShaderResourceView* da_rt_guide(DaRtSection& section, DaRtTargets& rt)
     if (rt.guide_frame == Device.dwFrame)
         return da_rt_srv(rt.guide);
     if (!rt.guide)
-        rt.guide.create("$user$rt_guide", rt.width, rt.height, FMT_G32R32UI, 1, 1, Flags32{CRT::CreateUAV});
+        rt.guide.create("$user$rt_guide", rt.width, rt.height, FMT_G32R32UI, 1, Flags32{CRT::CreateUAV});
     if (!rt.guide || !rt.guide->pUAView || !g_rt_passes.guide)
         return nullptr;
     CRenderTarget& t = *RImplementation.Target;

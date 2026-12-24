@@ -7,11 +7,16 @@ for a display's colours goes on working.
 ## 1. The scene's space
 
 `$user$generic0`, its pair `$user$generic` and the grab `$user$ssr` (`CRenderTarget::kSceneFormat`, RGBA16F) hold
-**linear light times the frame's exposure**, Rec. 709 primaries, alpha as before. A value of 1 is a white surface at the
+**linear light times the frame's exposure**, Rec. 709 primaries. A value of 1 is a white surface at the
 exposure's middle; `DA_SCENE_PEAK` (64) is the most anything writes.
 
-- `tonemap()` (`common_functions.h`) is the exposure alone: `low` is the light, `high` the same over `def_hdr`, held to 1,
-  for the exposure meter and the bloom.
+- `da_scene_light(c, exposure)` (`common_functions.h`) is the exposure alone. `tonemap()`, which the shaders of the archive
+  and of mods call, gives the same as `low`; its `high` was the original's second target, and the scene has none: what a
+  shader writes there goes nowhere.
+- The alpha is the **share of the sky** in the pixel until the forward passes: 1 where the frame is cleared, multiplied by
+  what the fog of `combine_1` lets through. The grab keeps it. The exposure meter and the bloom weigh the sky by the
+  colour a display shows of it (`da_scene_measured`, `da_tone.h`), everything else by its light: the sky's cube is a
+  picture, and taken as a radiance it would darken the ground under it and glow four times as much.
 - What has a radiance of its own multiplies it by the exposure (`s_tonemap`) and writes it.
 - A colour that is a display's already - the sky's cube, a screen, a picture shown as it is - goes in through
   `da_scene_from_display(c)`, the exact way back through the grade and the tone curve: the transform makes the same
@@ -47,10 +52,15 @@ shader, and its target held them to 1. They go on working as they are.
 
 - A pixel shader of the game's own states `#pragma hlsl 2021` in its first line and writes the scene's light (section 1).
 - A pixel shader **without that line** whose `main` returns one `float4` is converted as it is compiled
-  (`Render/SceneOutput.cpp`): its entry becomes a function, and a new entry hands the result to `da_scene_output`
-  (`da_scene_output.h`). While the scene is being drawn (`scene_output::Stage`: from the sky to the volumetric light) the
-  result is held to 1 and taken into the scene by `da_scene_from_display`; everywhere else - the interface, the
-  shadows, the post process - it passes unchanged.
+  (`TakeIntoScene`, `Shader/gvk_shader_display.cpp`): its entry becomes a function, and a new entry hands the result to `da_scene_output`
+  (`da_scene_output.h`). While the scene is being drawn (`scene_output::Stage`: from the sky to the volumetric light) and
+  the pass's first target is the scene's, the result is held to 1 and taken into the scene by `da_scene_from_display`.
+  Everywhere else it passes unchanged: the interface, the shadows, the post process, and what a pass of the scene draws
+  into a target of its own, such as the ray data of a volume of smoke. The answer follows the target
+  (`CBackend::set_RT`), not the order in which a pass sets its shader and its target.
+- One that calls the engine's `tonemap()` in its own text and defines no function of that name has light in its hands
+  already: its result is held to the scene's range and nothing more (`da_scene_output_light`). The call is looked for in
+  the shader's file, not in what it includes.
 - A pass whose blend multiplies its target (`destcolor`, `invdestcolor`, `srccolor` as the destination's factor, ...) writes a
   share, not light: its result is held to 1 and nothing more.
 - A shader with several targets, or one whose parameter list has a preprocessor directive in it, is not converted. One
@@ -115,5 +125,21 @@ A shader that draws into the finished picture may read more than 1 from `$user$b
 `$user$game_frame`, and writes codes, not light. `da_output` (x = 1 with an HDR output, y the paper white and z the peak in
 nits, w = 1 for scRGB) is there for one that has to know.
 
-The conversion of section 3, the table of blends, the choice of the output and its levels, and the slope the highlights begin
-with are `GrizzlyTests output`.
+## 5. Cost
+
+Not measured yet. What to measure, with `r__gpu_log` (VULKAN_RENDERER.md 6.3) at 2560x1440:
+
+- **The way back in the forward passes.** Every pixel a converted shader draws pays for `da_scene_from_display` - the grade
+  solved in two steps, the tone curve inverted -, and smoke and fire draw one pixel many times over. The slots are `forward`
+  and within it `fwd_level`, `fwd_sorted`, `fwd_rain` and `fire`. The pair is one build with a loose `da_scene_output.h`
+  whose functions return their argument, a smoking campfire filling the view.
+- **The transform itself** is `post_final`.
+
+**There is no table of the transform.** A 48-cubed one in log space was considered. Steps 2 and 5 are arithmetic without a
+fetch, steps 3 and 4 between them differ from pixel to pixel, and a table would have to be made again at every change of a
+setting, once more for an HDR output, and would band where the curves bend. The way back is the one place it could pay:
+its colours lie within 1 and it depends on nothing but the settings. If the pair above shows more than 0.3 ms in `forward`,
+`da_scene_from_display` reads a table; otherwise this stays as it is.
+
+The conversion of section 3, the targets it holds for, the table of blends, the choice of the output and its levels, and
+the slope the highlights begin with are `GrizzlyTests output`.

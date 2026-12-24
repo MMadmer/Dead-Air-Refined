@@ -138,7 +138,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `crash` | This program starts itself to die in every way a game does, and reads what its reporter made of it. | unit | 9 | - |
 | `creature` | The heading and the pitch a creature is drawn with between its updates. | golden | 1 | `creature/drawn_turn.txt` |
 | `creature_kind` | What a creature is, as rows (src/xrGame/ai/monsters/creature_kind.h): the ones of the engine are read whole, and what they lead to is there to be played. | unit | 18 | - |
-| `decal` | Marks on surfaces and bodies (Render/da_decal_marks.h): the box one is thrown through, the bones that carry it, whose place a new one takes and how an old one fades. | unit | 6 | - |
+| `decal` | Marks on surfaces and bodies (Render/da_decal_marks.h): the box one is thrown through, the pane its picture rests on, the bones that carry it, whose place a new one takes and how an old one fades. | unit | 7 | - |
 | `definitions` | What configs\gameplay says of infos, articles, dialogs, persons and tasks. The original game's files are told whole: their golden is the word of the released engine, against which this file compiles as well. | golden, gamedata | 5 | - |
 | `detector` | Artefacts and detectors: what a section says of an artefact, the overrides scripts leave for one, a detector's signal and lamp. | unit | 4 | - |
 | `entities` | The packets of every class of server entity: what a save, all.spawn and a module's spawn layer hold of an object. Each class is made from settings of its own, its fields get values no two of which are alike, and the bytes are the golden. | golden | 2 | `entities/packets.txt` |

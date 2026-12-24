@@ -95,6 +95,8 @@ public:
     void Compile(CBlender_Compile& C) override
     {
         C.r_Pass("sky2", "sky2", FALSE, TRUE, FALSE);
+        // The scene's alpha is the share of the sky, 1 since the clear (CRenderTarget::phase_combine).
+        C.r_ColorWriteEnable(true, true, true, false);
         C.r_dx11Texture("s_sky0", "$null");
         C.r_dx11Texture("s_sky1", "$null");
         C.r_dx11Texture("s_sky_model", da_sky_model_rt);

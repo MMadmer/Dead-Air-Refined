@@ -138,6 +138,8 @@ public:
     struct SkinHit
     {
         Fvector point, normal, direction;
+        float range;
+        u32 child; // of the model
         DecalHold hold;
     };
     bool PickSkin(const Fmatrix& parent_xform, const Fvector& start, const Fvector& dir, SkinHit& hit);

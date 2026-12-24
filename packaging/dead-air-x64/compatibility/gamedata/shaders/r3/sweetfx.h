@@ -2,6 +2,8 @@
 #ifndef PPS_SWEETFX_H
 #define PPS_SWEETFX_H
 
+#include "da_tone.h"
+
 static float3x3 RGB =
 {
 	2.67147117265996,-1.26723605786241,-0.410995602172227,
@@ -80,6 +82,8 @@ float3 VignettePass( float3 img, float2 center )
 	return img;
 }
 
+float3 da_aberration_tap( float2 tex ) { return da_scene_fold(da_display_scene(s_image.Sample(smp_rtlinear, tex).rgb)); }
+
 float3 ChromaticAberrationBase( float3 colorInput, float2 tex, float val)
 {
 	// Fixed: the stock version sampled a shifted red, then overwrote blue with the input (a
@@ -94,16 +98,16 @@ float3 ChromaticAberrationBase( float3 colorInput, float2 tex, float val)
 	const float2 rot_g = float2(-0.5f,  0.8660254f);
 	const float2 rot_b = float2(-0.5f, -0.8660254f);
 
+	// The image is the scene's linear light. The channels are mixed folded (da_tone.h): in light, one tap on the sky would
+	// colour a dark edge whole.
 	float3 color;
-	color.r = s_image.Sample(smp_rtlinear, tex + shift).r;
-	color.g = s_image.Sample(smp_rtlinear, tex + float2(shift.x * rot_g.x - shift.y * rot_g.y,
-	                                                    shift.x * rot_g.y + shift.y * rot_g.x)).g;
-	color.b = s_image.Sample(smp_rtlinear, tex + float2(shift.x * rot_b.x - shift.y * rot_b.y,
-	                                                    shift.x * rot_b.y + shift.y * rot_b.x)).b;
+	color.r = da_aberration_tap(tex + shift).r;
+	color.g = da_aberration_tap(tex + float2(shift.x * rot_g.x - shift.y * rot_g.y,
+	                                         shift.x * rot_g.y + shift.y * rot_g.x)).g;
+	color.b = da_aberration_tap(tex + float2(shift.x * rot_b.x - shift.y * rot_b.y,
+	                                         shift.x * rot_b.y + shift.y * rot_b.x)).b;
 
-	colorInput.rgb = lerp(colorInput.rgb, color, val);
-
-	return saturate(colorInput);
+	return da_scene_unfold(saturate(lerp(da_scene_fold(da_display_scene(colorInput)), color, val)));
 }
 
 float3 ChromaticAberration( float3 colorInput, float2 texcoord, float val)

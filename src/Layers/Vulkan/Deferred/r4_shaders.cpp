@@ -1,10 +1,10 @@
 #include "stdafx.h"
 #include "r2.h"
-#include "Layers/Vulkan/Render/SceneOutput.h"
 #include "Layers/Vulkan/Render/ShaderResourceTraits.h"
 #include "da_dxc.h"
 #include "xrEngine/da_watchdog.h"
 
+#include "gvk_shader_display.h"
 #include "gvk_shader_options.h"
 
 namespace xray::render
@@ -180,8 +180,8 @@ bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     permutation.path = gs::SourcePath(std::string(name, strcspn(name, "(")) + "." + std::string(pTarget, 2));
     permutation.source = {static_cast<pcstr>(fs->pointer()), size_t(fs->length())};
     // A shader that writes a display's colour is compiled, and known by its text, with the way into the linear scene.
-    xr_string wrapped;
-    if (pTarget[0] == 'p' && scene_output::wrap(permutation.source, wrapped))
+    std::string wrapped;
+    if (pTarget[0] == 'p' && gs::TakeIntoScene(permutation.source, wrapped))
         permutation.source = wrapped;
     permutation.entry = pFunctionName;
     permutation.target = pTarget;

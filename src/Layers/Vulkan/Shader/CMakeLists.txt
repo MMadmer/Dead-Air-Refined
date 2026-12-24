@@ -13,6 +13,8 @@ target_sources(xrVulkanShader PRIVATE
     gvk_shader_container.h
     gvk_shader_container.cpp
     gvk_shader_compile.cpp
+    gvk_shader_display.h
+    gvk_shader_display.cpp
     gvk_shader_permutation.h
     gvk_shader_permutation.cpp
     gvk_shader_options.h

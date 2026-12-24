@@ -2024,6 +2024,17 @@ The renderer runs the `shaders\r3` files with one extra define, `SMAP_ARRAY`: th
 sun's shadow map is a `Texture2DArray`, so a shader that samples `s_smap` goes through `SMAP_TC(uv)`
 from `shadow.h` instead of a bare `float2`.
 
+- **Always defined**, for shaders that ask: `SM_5`, `FP16_FILTER`, `FP16_BLEND`, `USE_HWSMAP`, `USE_HWSMAP_PCF`,
+  `USE_BRANCHING`, `USE_VTF`, `SAD4_SUPPORTED`, `GBUFFER_OPTIMIZATION`, `USE_GTAO`, `SSAO_QUALITY` 3. **Never defined**, as what
+  they stood for is gone: `USE_MSAA` with its kin, `USE_HBAO`, `HDAO`, `USE_SSAO_BLUR`, `SM_4_1`, `USE_TSHADOWS`, `DOUBLE_PRECISION`,
+  `EXTENDED_DOUBLES`. A shader takes its branch without them.
+- **Ambient occlusion.** The engine makes it before the combine, ray traced or GTAO by the player's settings, and
+  `combine_1.ps` reads the finished one: `Texture2D<float> s_occ`, `s_occ.Load(int3(pixel, 0))`, 1 where nothing is
+  occluded. A `combine_1.ps` made from the original's (`#include "ssao.ps"`, `calc_ssao`) still computes that shader's own,
+  whatever the settings say; with `s_occ` in its place it takes the player's choice and costs one read.
+- **The scene has one target.** The second output of `tonemap()`, `high`, was the original's bright pass. A shader may go on
+  writing it to `SV_Target1`; nothing is bound there. The bloom and the exposure read the scene itself.
+
 ### The compiler: DXC to SPIR-V
 
 Every engine shader, a loose override of a mod included, is compiled by Microsoft's DXC into SPIR-V
@@ -2271,7 +2282,8 @@ a config or a material pair names textures, `effects\wallmark` draws them. Of a 
 renderer takes the first texture and the blend: a mod that gives `effects_wallmark.s` another blend
 has it, a pixel shader of its own in it is not run. The marks lie on what is drawn, so a mark needs
 no bias; a model shader of a mod's own (`.s`) takes a body's marks when it states the stencil
-reference 3, as the game's do.
+reference 3, as the game's do. A blended surface - a shader sorted into the forward pass, as glass is -
+takes its marks as flat pictures over what is seen through it, without the normal and the gloss below.
 
 After the albedo each picture is drawn again into the G-buffer's normal and gloss
 (`da_decal_surface.ps`), after DOOM Eternal's decals with normal and gloss. No mark has a normal map,

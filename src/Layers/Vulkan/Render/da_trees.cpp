@@ -2484,8 +2484,8 @@ public:
         Flags32 mips{};
         if (da_trees_bake_available())
             mips.assign(CRT::CreateMips | (bb_mips() << CRT::MipsShift));
-        bb_d.create(kBbAlbedo, bb_w, bb_h, gvk::FMT_A8R8G8B8, 1, 1, mips);
-        bb_nm.create(kBbNormal, bb_w, bb_h, gvk::FMT_A8R8G8B8, 1, 1, mips);
+        bb_d.create(kBbAlbedo, bb_w, bb_h, gvk::FMT_A8R8G8B8, 1, mips);
+        bb_nm.create(kBbNormal, bb_w, bb_h, gvk::FMT_A8R8G8B8, 1, mips);
         if (!bb_d || !bb_d->valid() || !bb_nm || !bb_nm->valid())
             return false;
         // The facets draw with the stock billboard shaders (lod.vs; da_tree_lod.ps: lod.ps writing the foliage material of

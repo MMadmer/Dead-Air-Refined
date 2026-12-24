@@ -915,7 +915,10 @@ The main view, the sun's cascades, the rain's map and every lamp's face walk the
   detail of the occlusion and the contact shadows; from 32 m it is the hardware depth, within the stored value's own
   step, so a pass without the copy errs no more than the target did. `gbuffer_load_*` return positions made of it, and
   the marches (contact shadows, GTAO, the screen and water reflections, the snow layer) compare against the same
-  function on both sides. `s_position.z` stays written for a mod's own shaders.
+  function on both sides. `s_position.z` stays written for a mod's own shaders. The price is not measured: beyond 16 m
+  every read is one more fetch and a position made anew, for each lamp whose volume covers the pixel and for each sample of
+  GTAO. The slots are `light_vol` and `ao` (6.3); the pair is one build with a loose `da_depth.h` whose `DA_DEPTH_NEAR` lies
+  beyond the far plane, on an open level at night with many lamps.
 - **`s_depth_copy`**, the depth buffer as the G-buffer left it, is bound by the recorder (`CBlender_Compile::SetMapping`)
   to every pass whose shader reads it: a blender or a `.s` script names nothing. `da_depth_project` inverts the scene's
   projection for it.
@@ -938,12 +941,20 @@ the copy of its depth, before the wet and the snow passes.
 - **What takes it.** The stencil says what a pixel shows (`uber_deffer.h`): 1 the level, 3 a model, 5 grass, the lights'
   markers from 7. The level's marks are drawn on 1, a body's on 3, grass takes none, the first-person hands none by their
   slice of the depth. A mark never climbs from the ground onto the body lying on it.
+- **Panes.** The glass of a window is drawn in the forward pass and is not in the G-buffer. A mark made on one is drawn a
+  second time, as the middle plane of its box (`da_decal_pane.ps`): against the scene's depth, into the albedo of what is
+  seen through the pane, wherever the G-buffer holds nothing in the box, and seen from the side it was made on. Over the
+  sky it shows nothing, and it leaves the normal and the gloss alone. Of a body the face the shot met says whether it is a
+  pane, by its shader (`iPriority` of the forward pass). The level keeps no geometry on the processor, so there it is the
+  bounds of the forward pass's visuals that hold the point, asked when the mark is first drawn. The plane is not drawn when
+  a corner of the picture would hang over an open edge (`decal_rests`); beside a frame, which hides that corner, it is.
 - **The pixel** (`da_decal.h`). The place comes from the depth buffer, the normal from the nearer neighbour along each
   axis, the picture's footprint from the plane of the two, so no edge of the geometry shows in the mark and the picture is
   filtered at a grazing angle. A surface turned more than 70 degrees from the mark's begins to lose it and at 81 has
   none; the last quarter of the depth fades too.
 - **The draws.** One instanced draw of boxes per picture, surface and side of the near plane, twice: the albedo under the
-  blend of the mark's own shader, then the normal and the gloss (MODDING.md, "Decals with normal and gloss").
+  blend of the mark's own shader, then the normal and the gloss (MODDING.md, "Decals with normal and gloss"). The marks on
+  panes are one draw more per picture.
 - **The shader of a mark** gives its first texture and its blend; its programs are not run. A mark that multiplies fades to
   the colour that changes nothing, one laid over by its alpha fades its alpha, and a shader without a blend lies over by
   its alpha.

@@ -34,7 +34,7 @@ public:
         CloudsMarch, // the volumetric march at half resolution
         Combine, // combine + post-processing + AA
         // Parts of Combine
-        CombineAO, // ambient occlusion (GTAO/HDAO/SSAO)
+        CombineAO, // ambient occlusion: the traced one or GTAO with its filter
         CombineForward, // forward geometry: water, particles, sorted, volumetric light
         CombineBloom,
         CombineAA, // SMAA/FXAA/TAA

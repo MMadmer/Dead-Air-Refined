@@ -6,23 +6,25 @@
 #include "xrCore/xrCore.h"
 #include "Layers/Vulkan/Backend/DisplayOutput.h"
 #include "Layers/Vulkan/Render/SceneOutput.h"
+#include "gvk_shader_display.h"
 
 #include "check.h"
 
 #include <cmath>
+#include <string>
 
 using namespace xray::render;
 
 namespace
 {
-bool wrapped(const char* source, xr_string& out) { return scene_output::wrap(source, out); }
+bool wrapped(const char* source, std::string& out) { return gvk::shader::TakeIntoScene(source, out); }
 
-bool has(const xr_string& text, const char* part) { return text.find(part) != xr_string::npos; }
+bool has(const std::string& text, const char* part) { return text.find(part) != std::string::npos; }
 }
 
 TEST(output, a_shader_that_writes_light_is_left_alone)
 {
-    xr_string out = "kept";
+    std::string out = "kept";
     CHECK(!wrapped("#pragma hlsl 2021\nfloat4 main() : SV_Target { return 1; }", out), "it states the scene's light");
     CHECK(!wrapped("struct f { float4 c : SV_Target; };\nf main(p2f I) { f o; return o; }", out), "several targets");
     CHECK(!wrapped("float main() : SV_Target { return 1; }", out), "no colour");
@@ -34,13 +36,15 @@ TEST(output, a_shader_that_writes_light_is_left_alone)
 
 TEST(output, a_display_shader_hands_its_colour_over)
 {
-    xr_string out;
+    std::string out;
     CHECK(wrapped("#include \"common.h\"\nstruct v2p { float2 tc : TEXCOORD0; };\nfloat4 main( v2p I ) : SV_Target\n{\n\treturn I.tc.xyxy;\n}\n",
               out), "one colour");
     CHECK(has(out, "#include \"da_scene_output.h\"\n#line 1\n#include \"common.h\"\n"), "%s", out.c_str());
     CHECK(has(out, "float4 da_display_main( v2p I );"), "%s", out.c_str());
     CHECK(has(out, "float4 main( v2p I ) : SV_Target { return da_scene_output(da_display_main(I)); } float4 da_display_main( v2p I )\n{"),
         "%s", out.c_str());
+    std::string in_place = "float4 main(p2f I) : SV_Target { return 0; }";
+    CHECK(gvk::shader::TakeIntoScene(in_place, in_place) && has(in_place, "da_scene_output("), "%s", in_place.c_str());
 
     CHECK(wrapped("half4 main(void) : COLOR0 { return 0; }", out), "an empty list");
     CHECK(has(out, "da_scene_output(da_display_main())"), "%s", out.c_str());
@@ -52,7 +56,7 @@ TEST(output, a_display_shader_hands_its_colour_over)
 
 TEST(output, every_branch_of_a_display_shader_is_converted)
 {
-    xr_string out;
+    std::string out;
     CHECK(wrapped("float4 tint;\n#ifdef A\nfloat4 main(p2f I) : SV_Target\n#else\nfloat4 main(p2f I, uint s : SV_SampleIndex) : SV_Target\n"
                   "#endif\n{\n\treturn tint;\n}\n", out), "two entries of one body");
     CHECK(has(out, "#ifdef A\nfloat4 da_display_main(p2f I);"), "%s", out.c_str());
@@ -61,6 +65,36 @@ TEST(output, every_branch_of_a_display_shader_is_converted)
 
     CHECK(!wrapped("float4 main(p2f I\n#ifdef A\n, uint s : SV_SampleIndex\n#endif\n) : SV_Target { return 0; }", out),
         "a list with a directive in it cannot be handed on");
+}
+
+TEST(output, a_shader_that_takes_its_light_from_the_engine_is_not_led_back)
+{
+    std::string out;
+    CHECK(wrapped("float4 main(p2f I) : SV_Target\n{\n\tfloat4 low, high;\n\ttonemap (low, high, I.c, 1);\n\treturn low;\n}\n", out),
+        "it states no light");
+    CHECK(has(out, "return da_scene_output_light(da_display_main(I)); }"), "%s", out.c_str());
+
+    // The name in a comment, in a longer one, or defined by the shader itself: the colour is a display's.
+    for (const char* source : { "// tonemap(low)\nfloat4 main(p2f I) : SV_Target { return 0; }",
+             "float4 main(p2f I) : SV_Target { return my_tonemap(I.c) + s_tonemap.Load(0); }",
+             "float3 tonemap(float3 c) { return c / (1 + c); }\nfloat4 main(p2f I) : SV_Target { return float4(tonemap(I.c), 1); }",
+             "#define tonemap(c) saturate(c)\nfloat4 main(p2f I) : SV_Target { return tonemap(I.c); }" })
+    {
+        CHECK(wrapped(source, out), "%s", source);
+        CHECK(has(out, "return da_scene_output(da_display_main(I)); }"), "%s", out.c_str());
+    }
+}
+
+TEST(output, only_the_scenes_target_takes_light)
+{
+    using scene_output::into_scene;
+    static const char views[2]{};
+    const auto* scene = reinterpret_cast<const gvk::RenderTargetView*>(&views[0]);
+    const auto* own = reinterpret_cast<const gvk::RenderTargetView*>(&views[1]);
+    CHECK(into_scene(scene, scene), "the scene's target");
+    CHECK(!into_scene(own, scene), "a pass's own target: unchanged");
+    CHECK(!into_scene(nullptr, scene), "depth alone");
+    CHECK(!into_scene(scene, nullptr) && !into_scene(nullptr, nullptr), "no stage is open");
 }
 
 TEST(output, a_share_is_not_light)

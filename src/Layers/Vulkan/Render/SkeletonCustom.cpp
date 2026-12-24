@@ -711,10 +711,14 @@ bool CKinematics::PickSkin(const Fmatrix& parent_xform, const Fvector& start, co
         if (!CDB::TestRayOBB(from, hit.direction, box))
             continue;
         for (u32 i = 0; i < children.size(); ++i)
-            LL_GetChild(i)->PickFace(nearest, from, hit.direction, k);
+        {
+            if (LL_GetChild(i)->PickFace(nearest, from, hit.direction, k))
+                hit.child = i;
+        }
     }
     if (nearest.range == flt_max)
         return false;
+    hit.range = nearest.range;
     hit.point.mad(from, hit.direction, nearest.range);
     hit.normal.mknormal(nearest.tri[0], nearest.tri[1], nearest.tri[2]);
     hit.hold = DecalHold::of(nearest.face, {1.f - nearest.u - nearest.v, nearest.u, nearest.v});

@@ -142,9 +142,6 @@ public:
     gvk::SwapChain* m_pSwapChain = nullptr;
     gvk::FeatureLevel FeatureLevel;
     bool Valid = true;
-    bool DoublePrecisionFloatShaderOps{};
-    bool SAD4ShaderInstructions{};
-    bool ExtendedDoublesShaderInstructions{};
 
     gvk::Context* d3d_contexts_pool[R__NUM_CONTEXTS]{};
 
