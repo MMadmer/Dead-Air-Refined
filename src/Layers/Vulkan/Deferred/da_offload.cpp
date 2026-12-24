@@ -3,10 +3,11 @@
 //
 // The offloads' auto choice (da_offload.h, gpudriven.md 3.13).
 //
-// CPU side: the main thread's work of a frame, from the engine's SimulationStart marker to OwnFrameLimit
+// CPU side: the main thread's work of a frame, from the engine's FrameStart marker to OwnFrameLimit
 // (the parallel sequence joined, the engine's limiter not yet waited), minus its waits on the GPU - the
-// CPU/GPU sync point and Present (the swap chain and the layer's frame fence). GPU side: the Frame slot
-// of the GPU timers, bounded by that frame (a CPU-bound frame's timestamps may span a submission gap).
+// vendor's low latency sleep, the CPU/GPU sync point and Present (the swap chain and the layer's frame
+// fence). GPU side: the Frame slot of the GPU timers, bounded by that frame (a CPU-bound frame's
+// timestamps may span a submission gap). Both come from da_frame_pace.h.
 // Both are smoothed over r__offload_smooth seconds; the first r__offload_warmup seconds of a level (its
 // streaming and first updates keep the main thread busy for a while) are not measured.
 //
@@ -26,7 +27,6 @@
 #include "da_offload.h"
 
 #include "Layers/Vulkan/Backend/GpuTimers.h"
-#include "xrEngine/IGame_Persistent.h"
 
 #include <cmath>
 
@@ -43,9 +43,6 @@ enum Path : u32
 // Main thread only.
 struct Controller
 {
-    // The frame being timed: its start, an open Present, its waits on the GPU so far (QPC ticks).
-    u64 start{}, present{}, waited{};
-    bool rendered{};
     // The previous frame was measured: the time since it counts.
     u64 last_sample{};
     // Seconds of measured frames still to skip.
@@ -111,11 +108,10 @@ void switch_to(Path path, bool trial, bool recheck)
     c.agree = 0.f;
 }
 
-void sample(u64 start, u64 waited, u64 now)
+void sample(const FrameTimes& times, u64 now)
 {
     Controller& c = g_auto;
-    const double to_ms = 1000.0 / double(CPU::qpc_freq);
-    const float dt = c.last_sample ? float(double(now - c.last_sample) * to_ms * 0.001) : 0.f;
+    const float dt = c.last_sample ? float(double(now - c.last_sample) / double(CPU::qpc_freq)) : 0.f;
     c.last_sample = now;
     if (c.warmup > 0.f)
     {
@@ -123,16 +119,12 @@ void sample(u64 start, u64 waited, u64 now)
         return;
     }
 
-    const u64 span = now - start;
-    const float frame = float(double(span) * to_ms);
-    const float cpu = float(double(span - std::min(waited, span)) * to_ms);
-    const float gpu = std::min(GpuTimers.ms(CGpuTimers::Frame), frame);
     // Time-weighted smoothing; a long frame weighs at most one smoothing period.
     const float tau = ps_r__offload_smooth;
     const float k = c.primed ? 1.f - std::exp(-std::min(dt, tau) / tau) : 1.f;
-    c.cpu += (cpu - c.cpu) * k;
-    c.gpu += (gpu - c.gpu) * k;
-    c.frame += (frame - c.frame) * k;
+    c.cpu += (times.cpu - c.cpu) * k;
+    c.gpu += (times.gpu - c.gpu) * k;
+    c.frame += (times.whole - c.frame) * k;
     c.primed = true;
     c.since_switch += dt;
     c.left_age[PathCpu] += dt;
@@ -199,43 +191,9 @@ void da_offload_level_load()
     restart_measuring();
 }
 
-void da_offload_frame_marker(IRender::FrameMarker marker)
+void da_offload_frame_done(const FrameTimes* times)
 {
     Controller& c = g_auto;
-    switch (marker)
-    {
-    case IRender::FrameMarker::SimulationStart:
-        c.start = CPU::QPC();
-        c.present = 0;
-        c.waited = 0;
-        c.rendered = false;
-        break;
-    case IRender::FrameMarker::PresentStart:
-        c.present = CPU::QPC();
-        break;
-    case IRender::FrameMarker::PresentEnd:
-        if (c.present)
-            c.waited += CPU::QPC() - c.present;
-        c.present = 0;
-        c.rendered = true;
-        break;
-    default:
-        break;
-    }
-}
-
-void da_offload_sync_wait(u64 ticks)
-{
-    g_auto.waited += ticks;
-}
-
-void da_offload_frame_done()
-{
-    Controller& c = g_auto;
-    const u64 now = CPU::QPC();
-    const u64 start = std::exchange(c.start, 0);
-    const u64 waited = std::exchange(c.waited, 0);
-    const bool rendered = std::exchange(c.rendered, false);
     const auto skip = [&c] { c.last_sample = 0; };
     // A switch set back to -1 takes the last decision at once and measures from scratch.
     const bool in_use = auto_in_use();
@@ -259,16 +217,14 @@ void da_offload_frame_done()
         }
         return skip();
     }
-    // Level frames the renderer drew past the loading screen's precache, with a resolved GPU frame.
-    if (!start || start > now || !rendered || Device.dwPrecacheFrame || !GpuTimers.valid() || Device.Paused() ||
-        !g_pGamePersistent || g_pGamePersistent->MainMenuActiveOrLevelNotExist())
+    if (!times)
         return skip();
     if (!c.announced)
     {
         c.announced = true;
         announce("start", false);
     }
-    sample(start, waited, now);
+    sample(*times, CPU::QPC());
     // r__gpu_log: the smoothed times the decisions see, on the [gpu] line's cadence.
     if (ps_r__gpu_log > 0 && Device.dwFrame % u32(ps_r__gpu_log) == 0)
     {

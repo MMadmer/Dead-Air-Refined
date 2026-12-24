@@ -3,8 +3,8 @@
 
 #include "ContentCommit.h"
 
-#include "ContentHash.h"
 #include "ContentState.h"
+#include "xrNet/Hash.h"
 
 #include <algorithm>
 
@@ -16,8 +16,6 @@
 
 namespace
 {
-const std::atomic_bool g_never{};
-
 // A bundle that has just been written is exactly the file a real-time scanner is most likely
 // to still have open. Retrying briefly turns a guaranteed failure into a pause nobody notices.
 constexpr unsigned MoveAttempts = 5;
@@ -79,7 +77,7 @@ Result Run(const ContentManifest::Manifest& manifest, const ContentResolver::Pla
         }
 
         const std::filesystem::path staged = paths.Cache() / job.bundle.hash;
-        if (ContentHash::File(staged.wstring(), g_never) != job.bundle.hash)
+        if (Net::HashFile(staged) != job.bundle.hash)
         {
             result.error = job.bundle.name + " does not match its hash in the content cache";
             return result;
@@ -131,7 +129,7 @@ Result Run(const ContentManifest::Manifest& manifest, const ContentResolver::Pla
             continue;
         }
         const std::filesystem::path installed = paths.Database() / name;
-        const std::string hash = ContentHash::File(installed.wstring(), g_never);
+        const std::string hash = Net::HashFile(installed);
         if (hash.empty())
         {
             // A file the commit cannot read is a file the cache collector could never reclaim

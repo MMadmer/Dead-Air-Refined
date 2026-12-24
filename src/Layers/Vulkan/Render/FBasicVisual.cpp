@@ -7,6 +7,7 @@
 
 #include "FBasicVisual.h"
 #include "FHierrarhyVisual.h"
+#include "ModelRest.h"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/XMS/xms_assets.h"
 
@@ -47,8 +48,6 @@ void dxRender_Visual::Load(const char* N, IReader* data, u32)
         R_ASSERT2(hdr.format_version == xrOGF_FormatVersion, "Invalid visual version");
         Type = hdr.type;
         level_shader = hdr.shader_id;
-        if (hdr.shader_id)
-            shader = RImplementation.getShader(hdr.shader_id);
         vis.box.set(hdr.bb.min, hdr.bb.max);
         vis.sphere.set(hdr.bs.c, hdr.bs.r);
     }
@@ -71,8 +70,10 @@ void dxRender_Visual::Load(const char* N, IReader* data, u32)
             if (!surface->shader.empty())
                 xr_strcpy(fnS, surface->shader.c_str());
         }
-        shader.create(fnS, fnT);
+        ModelRest::surface(shader, fnS, fnT);
     }
+    else if (hdr.shader_id)
+        ModelRest::level_surface(shader, hdr.shader_id);
 
 // desc
 }

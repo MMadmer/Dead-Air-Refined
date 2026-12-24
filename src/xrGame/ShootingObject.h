@@ -8,8 +8,8 @@
 
 #include "alife_space.h"
 #include "xrEngine/Render.h"
-#include "combat/Ballistics.h"
-#include "combat/FireClock.h"
+#include "combat/WeaponCore.h"
+#include "weapon_def.h"
 
 class CCartridge;
 class CParticlesObject;
@@ -28,113 +28,51 @@ protected:
 
     void reinit();
     void reload(LPCSTR section){};
-    void Load(LPCSTR section);
-
-    Fvector m_vCurrentShootDir{};
-    Fvector m_vCurrentShootPos{};
+    void Load(const GunDef& def);
 
 private:
-    float m_air_resistance_factor;
-
-protected:
-    // ID персонажа который иницировал действие
-    u16 m_iCurrentParentID{ 0xFFFF };
+    // The way of the last bullet that left.
+    combat::Line m_last_bullet;
 
     //////////////////////////////////////////////////////////////////////////
     // Fire Params
     //////////////////////////////////////////////////////////////////////////
 protected:
-    virtual void LoadFireParams(LPCSTR section); //сила выстрела
-    // `count` pellets of one cartridge.
-    void FireBullets(const Fvector& pos, const Fvector& dir, float fire_disp, const CCartridge& cartridge, u16 parent_id,
-        u16 weapon_id, int shot_number, u32 count = 1);
+    // Whose shot it is and how it leaves.
+    struct Shot
+    {
+        u16 shooter{};
+        u16 weapon{};
+        int number{};
+        u32 pellets{1};
+        Fvector carried{}; // how the muzzle moves
+    };
+    void FireBullets(const combat::Line& line, float dispersion, const CCartridge& cartridge, const Shot& shot);
     virtual void FireStart();
     virtual void FireEnd();
 
 public:
-    IC BOOL IsWorking() const { return bWorking; }
-    float ShotTime() const { return fOneShotTime; }
-    virtual BOOL ParentMayHaveAimBullet() { return FALSE; }
+    bool IsWorking() const { return m_core.firing(); }
+    const combat::WeaponStats& Stats() const { return m_stats; }
+    const SilencerDef& Silencing() const { return m_silencing; }
     virtual BOOL ParentIsActor() { return FALSE; }
 protected:
-    // Weapon fires now
-    bool bWorking{};
+    combat::WeaponCore m_core;
 
-    float fOneShotTime{};
-    float fModeShotTime;
-    bool bCycleDown;
-    float GetActorShotTime() const;
-    void SetActorShotTime(float shotTime);
-    Fvector4 fvHitPower{};
-    Fvector4 fvHitPowerCritical{};
-    float fHitImpulse;
-
-    //скорость вылета пули из ствола
-    float m_fStartBulletSpeed;
-    //максимальное расстояние стрельбы
-    float fireDistance;
-
-    //рассеивание во время стрельбы
-    float fireDispersionBase;
-
-    // When the next shot leaves. FireBullets sends a bullet off as late as the clock says the shot is.
-    combat::FireClock m_fire_clock;
-    RandomStream m_spread;
-
-    // The line of fire of the current frame, told every frame of firing.
-    void AimAlong(const Fvector& pos, const Fvector& dir);
-    // The line of the shot being fired: a shot that is late against its frame leaves along the line of its own moment.
-    void LineOfShot(Fvector& pos, Fvector& dir) const;
-
-private:
-    struct FireLine
-    {
-        Fvector pos{};
-        Fvector dir{};
-        u32 frame{ u32(-1) };
-    };
-    FireLine m_line;
-    FireLine m_last_line;
+    const GunDef* m_gun_def{};
+    // Of the section, with what upgrades changed.
+    combat::WeaponStats m_stats;
+    // What the silencer on the muzzle does to a shot, if there is one.
+    SilencerDef m_silencing;
+    // The look of a shot now.
+    MuzzleLook m_muzzle;
 
 protected:
-    struct SilencerKoeffs // value *= koef;
-    {
-        float hit_power;
-        float hit_impulse;
-        float bullet_speed;
-        float fire_dispersion;
-        float cam_dispersion;
-        float cam_disper_inc;
-
-        SilencerKoeffs() { Reset(); }
-        IC void Reset()
-        {
-            hit_power = 1.0f;
-            hit_impulse = 1.0f;
-            bullet_speed = 1.0f;
-            fire_dispersion = 1.0f;
-            cam_dispersion = 1.0f;
-            cam_disper_inc = 1.0f;
-        }
-    }; // SilencerKoeffs
-    SilencerKoeffs m_silencer_koef;
-
-public:
-    SilencerKoeffs cur_silencer_koef;
-
-protected:
-    Fcolor light_base_color;
-    float light_base_range;
     Fcolor light_build_color;
-    float light_build_range;
+    float light_build_range{};
     ref_light light_render;
-    float light_var_color;
-    float light_var_range;
-    float light_lifetime;
-    u32 light_frame;
-    float light_time;
-    //включение подсветки во время выстрела
-    bool m_bLightShotEnabled;
+    u32 light_frame{};
+    float light_time{-1.f};
 
 protected:
     void Light_Create();
@@ -143,7 +81,6 @@ protected:
     void Light_Start();
     void Light_Render(const Fvector& P);
 
-    virtual void LoadLights(LPCSTR section, LPCSTR prefix);
     virtual void RenderLight();
     virtual void UpdateLight();
     virtual void StopLight();
@@ -164,9 +101,6 @@ protected:
     void StopParticles(CParticlesObject*& pParticles);
     void UpdateParticles(CParticlesObject*& pParticles, const Fvector& pos, const Fvector& vel = zero_vel);
 
-    void LoadShellParticles(LPCSTR section, LPCSTR prefix);
-    void LoadFlameParticles(LPCSTR section, LPCSTR prefix);
-
     ////////////////////////////////////////////////
     //спецефические функции для партиклов
     //партиклы огня
@@ -184,29 +118,6 @@ protected:
     void OnShellDrop(const Fvector& play_pos, const Fvector& parent_vel);
 
 protected:
-    //имя пратиклов для гильз
-    shared_str m_sShellParticles;
-
-public:
-    Fvector vLoadedShellPoint;
-    float m_fPredBulletTime{};
-    float m_fTimeToAim{};
-    bool m_bUseAimBullet{};
-
-protected:
-    //имя пратиклов для огня
-    shared_str m_sFlameParticlesCurrent;
-    //для выстрела 1м и 2м видом стрельбы
-    shared_str m_sFlameParticles;
     //объект партиклов огня
     CParticlesObject* m_pFlameParticles;
-
-    //имя пратиклов для дыма
-    shared_str m_sSmokeParticlesCurrent;
-    shared_str m_sSmokeParticles;
-
-    //имя партиклов следа от пули
-    shared_str m_sShotParticles;
-
-public:
 };

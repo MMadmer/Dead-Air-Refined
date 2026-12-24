@@ -5,6 +5,8 @@
 #include "Include/xrRender/RenderVisual.h"
 
 #define VLOAD_NOVERTICES (1 << 0)
+// The hands of the player: the motions the game adds to them come with their own.
+#define VLOAD_HANDS (1 << 1)
 
 class IParticleCustom;
 
@@ -13,6 +15,7 @@ namespace xray::render
 // The class itself
 class CKinematicsAnimated;
 class CKinematics;
+struct ModelBase;
 
 struct IRender_Mesh
 {
@@ -68,6 +71,8 @@ public:
     // The level shader it was compiled with (the index into the level's shader table, 0 = none): the procedural
     // plants key the stock models by their shader strings (da_veg.cpp).
     u16 level_shader{};
+    // The model it is an instance of, for the pool (ModelPool.h).
+    ModelBase* base{};
     // Its slot in the level's cluster hierarchy (da_clusters.cpp), u32(-1) while it draws as a whole.
     u32 da_cluster{u32(-1)};
 

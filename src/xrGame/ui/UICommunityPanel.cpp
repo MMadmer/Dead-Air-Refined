@@ -3,7 +3,7 @@
 
 #include "StdAfx.h"
 #include "UICommunityPanel.h"
-#include "RemoteConfig.h"
+#include "xrServices/RemoteConfig.h"
 
 int g_dar_community_links = 1;
 

@@ -10,6 +10,21 @@ void SetCurrentThreadName(cpcstr name)
     SetThreadDescription(GetCurrentThread(), description);
 }
 
+xr_string GetCurrentThreadName()
+{
+    xr_string name;
+    wchar_t* description;
+    if (FAILED(GetThreadDescription(GetCurrentThread(), &description)))
+        return name;
+    if (const int size = WideCharToMultiByte(CP_UTF8, 0, description, -1, nullptr, 0, nullptr, nullptr); size > 1)
+    {
+        name.resize(size - 1);
+        WideCharToMultiByte(CP_UTF8, 0, description, -1, name.data(), size, nullptr, nullptr);
+    }
+    LocalFree(description);
+    return name;
+}
+
 priority_level GetCurrentThreadPriorityLevel()
 {
     switch (GetThreadPriority(GetCurrentThread()))

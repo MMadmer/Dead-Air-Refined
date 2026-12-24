@@ -1,0 +1,30 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "StdAfx.h"
+#include "combat/WeaponMount.h"
+
+namespace combat
+{
+Fvector speed_of(const Fvector& point, const Fmatrix& before, const Fmatrix& now, const float dt)
+{
+    // m/s; nothing that carries a gun is faster
+    constexpr float fastest = 150.f;
+
+    Fvector from, to;
+    before.transform_tiny(from, point);
+    now.transform_tiny(to, point);
+    const Fvector way = to.sub(from);
+    if (dt <= EPS_S || way.magnitude() > fastest * dt)
+        return {};
+    return Fvector().div(way, dt);
+}
+
+float speed_along(const Fvector& direction, const Fvector& carried, const float speed)
+{
+    if (fis_zero(carried.square_magnitude()))
+        return speed;
+    const float along = carried.dotproduct(direction);
+    const float across_sqr = carried.square_magnitude() - _sqr(along);
+    return std::max(along + _sqrt(std::max(_sqr(speed) - across_sqr, 0.f)), EPS_L);
+}
+} // namespace combat

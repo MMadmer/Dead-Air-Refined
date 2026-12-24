@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "ModCatalog.h"
-#include "ModUpdateService.h"
+#include "xrServices/ModCatalog.h"
+#include "xrServices/ModUpdateService.h"
 #include "UIDialogWnd.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
 #include "xrUICore/Static/UIShape.h"

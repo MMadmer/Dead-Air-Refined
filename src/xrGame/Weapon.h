@@ -10,10 +10,7 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "firedeps.h"
 #include "game_cl_base.h"
-#include "first_bullet_controller.h"
 #include "save_extension_chunk_ids.h"
-
-#include "CameraRecoil.h"
 
 class CEntity;
 class CMotionDef;
@@ -203,13 +200,9 @@ public:
     virtual ALife::_TIME_ID TimePassedAfterIndependant() const;
 
 protected:
-    //время удаления оружия
-    ALife::_TIME_ID m_dwWeaponRemoveTime;
     ALife::_TIME_ID m_dwWeaponIndependencyTime;
 
     virtual bool IsHudModeNow();
-    void LoadScope(const shared_str& section);
-    shared_str GetScopeTextureName(pcstr section) const;
 
 public:
     void signal_HideComplete();
@@ -286,11 +279,17 @@ public:
         return m_ammoType < m_ammoTypes.size() ? m_ammoTypes[m_ammoType].c_str() : nullptr;
     }
 
-    BOOL AutoSpawnAmmo() const { return m_bAutoSpawnAmmo; };
-    bool IsTriStateReload() const { return m_bTriStateReload; }
+    BOOL AutoSpawnAmmo() const { return m_weapon_def->auto_spawn_ammo; }
+    bool IsTriStateReload() const { return m_weapon_def->tri_state_reload; }
     EWeaponSubStates GetReloadState() const { return (EWeaponSubStates)m_sub_state; }
+    const WeaponDef& Definition() const { return *m_weapon_def; }
 protected:
-    bool m_bTriStateReload;
+    // What it is, what was put on it since, and what it is put together of now.
+    const WeaponDef* m_weapon_def{};
+    xr_vector<const WeaponUpgradeDef*> m_installed;
+    WeaponFit m_fit;
+    // What is looked through now, by the addons on it; none without a scope.
+    const ScopeDef* m_optic{};
 
     // a misfire happens, you'll need to rearm weapon
     bool bMisfire;
@@ -313,7 +312,6 @@ protected:
     void RestoreFoulingState(u16 objectId, u32 sectionChecksum, pcstr sectionName);
     void ParkFoulingState();
 
-    BOOL m_bAutoSpawnAmmo;
     virtual bool AllowBore();
 
 public:
@@ -341,58 +339,51 @@ public:
 
     void on_b_hud_detach() override;
 
-    //для отоброажения иконок апгрейдов в интерфейсе
-    int GetScopeX() { return pSettings->r_s32(m_scopes[m_cur_scope], "scope_x"); }
-    int GetScopeY() { return pSettings->r_s32(m_scopes[m_cur_scope], "scope_y"); }
-    int GetSilencerX() { return m_iSilencerX; }
-    int GetSilencerY() { return m_iSilencerY; }
-    int GetGrenadeLauncherX() { return m_iGrenadeLauncherX; }
-    int GetGrenadeLauncherY() { return m_iGrenadeLauncherY; }
-    const shared_str& GetGrenadeLauncherName() const { return m_sGrenadeLauncherName; }
-    const shared_str GetScopeName() const { return pSettings->r_string(m_scopes[m_cur_scope], "scope_name"); }
-    const shared_str& GetSilencerName() const { return m_sSilencerName; }
+    // The names of the addons and their places on the icon of the weapon.
+    int GetScopeX() const { return ChosenScope().x; }
+    int GetScopeY() const { return ChosenScope().y; }
+    int GetSilencerX() const { return m_fit.silencer.x; }
+    int GetSilencerY() const { return m_fit.silencer.y; }
+    int GetGrenadeLauncherX() const { return m_fit.launcher.x; }
+    int GetGrenadeLauncherY() const { return m_fit.launcher.y; }
+    const shared_str& GetScopeName() const { return ChosenScope().name; }
+    const shared_str& GetSilencerName() const { return m_fit.silencer.name; }
+    const shared_str& GetGrenadeLauncherName() const { return m_fit.launcher.name; }
     u8 GetAddonsState() const { return m_flagsAddOnState; };
     void SetAddonsState(u8 st) { m_flagsAddOnState = st; } // dont use!!! for buy menu only!!!
 protected:
     //состояние подключенных аддонов
     u8 m_flagsAddOnState;
 
-    //возможность подключения различных аддонов
-    ALife::EWeaponAddonStatus m_eScopeStatus;
-    ALife::EWeaponAddonStatus m_eSilencerStatus;
-    ALife::EWeaponAddonStatus m_eGrenadeLauncherStatus;
+    // The scope that is on the weapon, or would be; one without a name when there is none.
+    const ScopeMount& ChosenScope() const;
+    // The place on the weapon a scope of this section takes; none: the end of the list.
+    size_t ScopePlace(const shared_str& name) const;
+    const ScopeDef* FittedScope() const;
+    // The field of view of the scope that is on.
+    virtual float ScopeZoom(const ScopeDef& scope) const;
 
-    //названия секций подключаемых аддонов
-    shared_str m_sScopeName;
-    shared_str m_sSilencerName;
-    shared_str m_sGrenadeLauncherName;
-
-    //смещение иконов апгрейдов в инвентаре
-    int m_iScopeX, m_iScopeY;
-    int m_iSilencerX, m_iSilencerY;
-    int m_iGrenadeLauncherX, m_iGrenadeLauncherY;
+    // Works the numbers and the fit out anew, by the section and all that was put on.
+    void Refit();
+    // The rounds of the fit are the ones it is loaded with.
+    virtual void TakeAmmoTypes();
+    virtual void TakeFirstAmmoType();
+    virtual void PutOn(const WeaponUpgradeDef& upgrade);
 
 protected:
     struct SZoomParams
     {
-        bool m_bZoomEnabled; //разрешение режима приближения
-        bool m_bHideCrosshairInZoom;
-        bool m_bZoomDofEnabled;
-
         bool m_bIsZoomModeNow; //когда режим приближения включен
         float m_fCurrentZoomFactor; //текущий фактор приближения
-        float m_fZoomRotateTime; //время приближения
 
-        float m_fIronSightZoomFactor; //коэффициент увеличения прицеливания
-        float m_fScopeZoomFactor; //коэффициент увеличения прицела
+        // Fields of view of the iron sight and of the scope, with the word of the upgrades.
+        float m_fIronSightZoomFactor{};
+        float m_fScopeZoomFactor{};
 
         float m_fZoomRotationFactor;
 
-        Fvector m_ZoomDof;
-        Fvector4 m_ReloadDof;
-        Fvector4 m_ReloadEmptyDof;
-
-        bool m_bUseDynamicZoom;
+        // Of the scope that is on.
+        bool m_bUseDynamicZoom{};
         shared_str m_sUseZoomPostprocess;
         shared_str m_sUseBinocularVision;
         CBinocularsVision* m_pVision;
@@ -400,11 +391,16 @@ protected:
 
     } m_zoom_params;
 
-    float m_fRTZoomFactor; // run-time zoom factor
+    float m_fRTZoomFactor{}; // run-time zoom factor
     CUIWindow* m_UIScope;
+    // The window's name in scopes.xml.
+    shared_str m_reticle;
+
+    void ResolveSights();
+    void SetReticle(const shared_str& reticle);
 
 public:
-    IC bool IsZoomEnabled() const { return m_zoom_params.m_bZoomEnabled; }
+    IC bool IsZoomEnabled() const { return m_stats.zoom; }
     virtual void ZoomInc();
     virtual void ZoomDec();
     virtual void OnZoomIn();
@@ -412,7 +408,7 @@ public:
     IC bool IsZoomed() const { return m_zoom_params.m_bIsZoomModeNow; };
     CUIWindow* ZoomTexture();
 
-    bool ZoomHideCrosshair() { return m_zoom_params.m_bHideCrosshairInZoom || ZoomTexture(); }
+    bool ZoomHideCrosshair() { return m_weapon_def->crosshair_hidden_in_zoom || ZoomTexture(); }
     IC float GetZoomFactor() const { return m_zoom_params.m_fCurrentZoomFactor; }
     IC void SetZoomFactor(float f) { m_zoom_params.m_fCurrentZoomFactor = f; }
     virtual float CurrentZoomFactor();
@@ -424,29 +420,15 @@ public:
     virtual u32 Cost() const;
 
 public:
-    virtual EHandDependence HandDependence() const { return eHandDependence; }
-    bool IsSingleHanded() const { return m_bIsSingleHanded; }
+    virtual EHandDependence HandDependence() const { return EHandDependence(m_weapon_def->hands); }
+    bool IsSingleHanded() const { return m_weapon_def->single_handed; }
 public:
-    IC LPCSTR strap_bone0() const { return m_strap_bone0; }
-    IC LPCSTR strap_bone1() const { return m_strap_bone1; }
+    IC LPCSTR strap_bone0() const { return m_weapon_def->strap_bones[0].c_str(); }
+    IC LPCSTR strap_bone1() const { return m_weapon_def->strap_bones[1].c_str(); }
     IC void strapped_mode(bool value) { m_strapped_mode = value; }
     IC bool strapped_mode() const { return m_strapped_mode; }
 protected:
-    LPCSTR m_strap_bone0;
-    LPCSTR m_strap_bone1;
-    Fmatrix m_StrapOffset;
     bool m_strapped_mode;
-    bool m_can_be_strapped;
-
-    Fmatrix m_Offset;
-    // 0-используется без участия рук, 1-одна рука, 2-две руки
-    EHandDependence eHandDependence;
-    bool m_bIsSingleHanded;
-
-public:
-    //загружаемые параметры
-    Fvector vLoadedFirePoint;
-    Fvector vLoadedFirePoint2;
 
 private:
     firedeps m_current_firedeps;
@@ -462,8 +444,6 @@ protected:
             return;
         UpdateFireDependencies_internal();
     };
-
-    virtual void LoadFireParams(LPCSTR section);
 
 public:
     IC const Fvector& get_LastFP()
@@ -508,7 +488,11 @@ protected:
     }
 
     //трассирование полета пули
-    virtual void FireTrace(const Fvector& P, const Fvector& D);
+    virtual void FireTrace(const combat::Line& line);
+    // The hands that aim it, if there are any.
+    combat::IWeaponMount* hands();
+    // The line its shots leave along now: where the hands aim, or where its own barrel points when there are none.
+    combat::Line LineOfFire();
     virtual float GetWeaponDeterioration();
 
     virtual void FireStart() { CShootingObject::FireStart(); }
@@ -551,57 +535,14 @@ public:
     };
     virtual SCompareStats CompareStats() const;
 
-public:
-    CameraRecoil cam_recoil; // simple mode (walk, run)
-    CameraRecoil zoom_cam_recoil; // using zoom =(ironsight or scope)
-
 protected:
-    //фактор увеличения дисперсии при максимальной изношености
-    //(на сколько процентов увеличится дисперсия)
-    float fireDispersionConditionFactor;
-
-    //вероятность осечки при максимальной изношености
-    float misfireProbability;
-    float misfireConditionK;
-    // modified by Peacemaker [17.10.08]
-    bool  misfireUseOldFormula{};
-    float misfireStartCondition; //изношенность, при которой появляется шанс осечки
-    float misfireEndCondition; //изношеность при которой шанс осечки становится константным
-    float misfireStartProbability; //шанс осечки при изношености больше чем misfireStartCondition
-    float misfireEndProbability; //шанс осечки при изношености больше чем misfireEndCondition
-    //износ, выше которого осечек не бывает вообще (misfire_condition_ceiling)
-    float misfireConditionCeiling{ 1.f };
-    float conditionDecreasePerQueueShot; //увеличение изношености при выстреле очередью
-    float conditionDecreasePerShot; //увеличение изношености при одиночном выстреле
-
-    // Fault rework tuning (fault_* keys: engine default, then [inventory], then the weapon section).
-    float faultFoulingRounds{ 50.f };
-    float faultFoulingRepeat{ 0.5f };
-    float faultDeformRounds{ 100.f };
-    float faultBreakRounds{ 250.f };
-    // (condition_shot_dec + 0.0001) * 1000, the wear scale every fault interval divides by. The
-    // single-shot rate on purpose: the burst rate would move the threshold inside a burst.
-    float ScaledDeterioration() const { return (_max(0.f, conditionDecreasePerShot) + 0.0001f) * 1000.f; }
+    // The wear every interval between two faults is divided by, always that of a single shot: the wear of a queue
+    // would move the interval inside a burst.
+    float ScaledDeterioration() const { return (_max(0.f, m_stats.wear) + 0.0001f) * 1000.f; }
 
 public:
-    // Capped like GetConditionMisfireProbability does, so the HUD warning appears exactly
-    // when misfires actually become possible.
-    float GetMisfireStartCondition() const { return _min(misfireStartCondition, misfireConditionCeiling); }
-    float GetMisfireEndCondition() const { return _min(misfireEndCondition, GetMisfireStartCondition()); }
-
-protected:
-    struct SPDM
-    {
-        float m_fPDM_disp_base;
-        float m_fPDM_disp_vel_factor;
-        float m_fPDM_disp_accel_factor;
-        float m_fPDM_disp_crouch;
-        float m_fPDM_disp_crouch_no_acc;
-    };
-    SPDM m_pdm;
-
-    float m_crosshair_inertion;
-    first_bullet_controller m_first_bullet_controller;
+    float GetMisfireStartCondition() const { return m_stats.misfire.starts(); }
+    float GetMisfireEndCondition() const { return m_stats.misfire.ends(); }
 
 protected:
     //для отдачи оружия
@@ -614,7 +555,6 @@ protected:
     void UpdateFlameParticles2();
 
 protected:
-    shared_str m_sFlameParticles2;
     //объект партиклов для стрельбы из 2-го ствола
     CParticlesObject* m_pFlameParticles2;
 
@@ -625,7 +565,7 @@ protected:
 
 public:
     IC int GetAmmoElapsed() const { return /*int(m_magazine.size())*/ iAmmoElapsed; }
-    IC int GetAmmoMagSize() const { return iMagazineSize; }
+    virtual int GetAmmoMagSize() const { return m_stats.magazine; }
     int GetSuitableAmmoTotal(bool use_item_to_spawn = false) const;
 
     void SetAmmoElapsed(int ammo_count);
@@ -634,16 +574,15 @@ public:
     void SpawnAmmo(u32 boxCurr = 0xffffffff, LPCSTR ammoSect = nullptr, u32 ParentID = 0xffffffff);
     bool SwitchAmmoType(u32 flags);
 
-    virtual float Get_PDM_Base() const { return m_pdm.m_fPDM_disp_base; };
-    virtual float Get_PDM_Vel_F() const { return m_pdm.m_fPDM_disp_vel_factor; };
-    virtual float Get_PDM_Accel_F() const { return m_pdm.m_fPDM_disp_accel_factor; };
-    virtual float Get_PDM_Crouch() const { return m_pdm.m_fPDM_disp_crouch; };
-    virtual float Get_PDM_Crouch_NA() const { return m_pdm.m_fPDM_disp_crouch_no_acc; };
-    virtual float GetCrosshairInertion() const { return m_crosshair_inertion; };
-    float GetFirstBulletDisp() const { return m_first_bullet_controller.get_fire_dispertion(); };
+    virtual float Get_PDM_Base() const { return m_stats.unsteadiness.standing; }
+    virtual float Get_PDM_Vel_F() const { return m_stats.unsteadiness.moving; }
+    virtual float Get_PDM_Accel_F() const { return m_stats.unsteadiness.accelerating; }
+    virtual float Get_PDM_Crouch() const { return m_stats.unsteadiness.crouching; }
+    virtual float Get_PDM_Crouch_NA() const { return m_stats.unsteadiness.crouching_still; }
+    virtual float GetCrosshairInertion() const { return m_weapon_def->crosshair_inertion; }
+    float GetFirstBulletDisp() const { return m_weapon_def->first_bullet_dispersion; }
 protected:
     int iAmmoElapsed; // ammo in magazine, currently
-    int iMagazineSize; // size (in bullets) of magazine
 
     bool m_bAmmoWasSpawned;
 
@@ -652,28 +591,14 @@ protected:
 public:
     xr_vector<shared_str> m_ammoTypes;
 
-    using SCOPES_VECTOR = xr_vector<shared_str>;
-    SCOPES_VECTOR m_scopes;
+    // The place of the scope that is on.
     u8 m_cur_scope;
 
-    // HUD bones driven by the scope keys, resolved from the ltx once: UpdateHUDAddonsVisibility
-    // runs every frame, and set_bone_visible takes a shared_str, so parsing there would intern a
-    // string per bone per frame. Parallel to m_scopes, rebuilt when an upgrade grows that list.
-    struct SScopeBones
-    {
-        xr_vector<shared_str> hide;
-        xr_vector<shared_str> show;
-    };
-
-    shared_str m_scopes_hide_bone;
-    xr_vector<SScopeBones> m_scope_bones;
-    bool m_scope_bones_used{};
     // Last applied state, so the per-frame path costs three comparisons.
     const void* m_scope_bones_target{};
     u8 m_scope_bones_scope{ u8(-1) };
     bool m_scope_bones_attached{};
 
-    void CacheScopeBones();
     void UpdateScopeBonesVisibility();
     void ResetScopeBonesVisibility();
     void ShowScopeBones();
@@ -681,29 +606,15 @@ public:
 
     CWeaponAmmo* m_pCurrentAmmo;
     u8 m_ammoType;
-    //-	shared_str				m_ammoName; <== deleted
-    bool m_bHasTracers;
-    u8 m_u8TracerColorID;
     u8 m_set_next_ammoType_on_reload;
     // Multitype ammo support
     xr_vector<CCartridge> m_magazine;
     CCartridge m_DefaultCartridge;
     float m_fCurrentCartirdgeDisp;
-    float m_hud_fov_add_mod;
-    // Per-item hud fov multipliers (Gunslinger's hud_fov_factor / hud_fov_zoom_factor):
-    // hip and aimed values, lerped by the zoom rotation factor. Both default to 1.0, so
-    // items without the keys render bit-exactly as before.
-    float m_hud_fov_factor;
-    float m_hud_fov_zoom_factor;
-    float m_hud_fov_absolute{}; // degrees, 0 = the factor path
-    float m_nearwall_dist_max;
-    float m_nearwall_dist_min;
     float m_nearwall_last_hud_fov;
-    float m_nearwall_target_hud_fov;
-    float m_nearwall_speed_mod;
 
     bool unlimited_ammo() const;
-    IC bool can_be_strapped() const { return m_can_be_strapped; };
+    IC bool can_be_strapped() const { return m_weapon_def->can_be_strapped; }
 
     float GetMagazineWeight(const decltype(m_magazine)& mag) const;
 
@@ -723,37 +634,23 @@ public:
     u8 GetAmmoType() { return m_ammoType; }
     //-Alundaio
 
-protected:
-    // This is because when scope is attached we can't ask scope for these params
-    // therefore we should hold them by ourself :-((
-    float m_addon_holder_range_modifier;
-    float m_addon_holder_fov_modifier;
-
 public:
     virtual void modify_holder_params(float& range, float& fov) const;
     virtual bool use_crosshair() const { return true; }
     bool show_crosshair();
     bool show_indicators();
-    virtual BOOL ParentMayHaveAimBullet();
     virtual BOOL ParentIsActor();
 
 private:
     void UpdateScopeDofRadius();
     void ResetScopeDofRadius();
 
-    virtual bool install_upgrade_ammo_class(LPCSTR section, bool test);
-    bool install_upgrade_disp(LPCSTR section, bool test);
-    bool install_upgrade_hit(LPCSTR section, bool test);
-    bool install_upgrade_addon(LPCSTR section, bool test);
-
 protected:
     virtual bool install_upgrade_impl(LPCSTR section, bool test);
 
-private:
-    float m_hit_probability[egdCount];
-
 public:
-    const float& hit_probability() const;
+    // Whether a bullet from afar may hit the actor.
+    float hit_probability() const { return m_weapon_def->far_hit_chance; }
 
 private:
     Fvector m_overriden_activation_speed;

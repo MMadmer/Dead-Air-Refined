@@ -16,8 +16,8 @@ class CInifile;
 namespace XMS
 {
 // Applies every enabled module's items, tables, config overlays and .ltxp patches to the
-// given ini, in module load order. Called once right after InitSettings
-// builds pSettings. No-op when XMS is inactive.
+// given ini, in module load order. Called once by ComposeGameConfig (xrEngine/Start/GameConfig.h)
+// while it builds pSettings. No-op when XMS is inactive.
 void ApplyConfigStage(CInifile* ini);
 
 // ---- patches of other configs (`#file`) --------------------------------------

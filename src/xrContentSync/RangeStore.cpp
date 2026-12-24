@@ -28,7 +28,7 @@ std::vector<ByteRange> MergeRanges(std::vector<ByteRange> ranges, std::uint64_t 
     return merged;
 }
 
-RangeStore::RangeStore(std::filesystem::path folder, std::string key, std::wstring url, std::uint64_t size)
+RangeStore::RangeStore(std::filesystem::path folder, std::string key, std::string url, std::uint64_t size)
     : m_folder(std::move(folder)), m_key(std::move(key)), m_url(std::move(url)), m_size(size)
 {
     std::error_code error;
@@ -152,20 +152,20 @@ bool RangeStore::Note()
     return true;
 }
 
-HttpClient::Outcome RangeStore::Fetch(HttpClient::Session& session, ByteRange range, std::atomic<std::uint64_t>* progress,
-    const std::atomic_bool& cancel, std::string& error)
+Net::Outcome RangeStore::Fetch(Net::Client& client, ByteRange range, std::atomic<std::uint64_t>* progress,
+    const std::stop_token& cancel, std::string& error)
 {
     std::vector<ByteRange> absent;
     {
         std::lock_guard guard(m_mutex);
         absent = Absent(range);
     }
-    HttpClient::Asset asset{m_url, m_size, {}};
-    HttpClient::Outcome outcome = HttpClient::Outcome::Done;
+    Net::Asset asset{m_url, m_size, {}};
+    Net::Outcome outcome = Net::Outcome::Done;
     const auto fetch = [&](ByteRange part)
     {
         std::uint64_t position = part.begin;
-        return HttpClient::FetchRange(session, asset, part.begin, part.end, [&](const std::uint8_t* data, std::size_t size)
+        return Net::FetchRange(client, asset, part.begin, part.end, [&](const std::uint8_t* data, std::size_t size)
         {
             if (!Append(position, data, size))
                 return false;
@@ -178,19 +178,19 @@ HttpClient::Outcome RangeStore::Fetch(HttpClient::Session& session, ByteRange ra
     for (const ByteRange& part : absent)
     {
         outcome = fetch(part);
-        if (outcome != HttpClient::Outcome::Done)
+        if (outcome != Net::Outcome::Done)
             break;
     }
-    if (outcome == HttpClient::Outcome::NoRanges && !range.begin && range.end == m_size)
+    if (outcome == Net::Outcome::NoRanges && !range.begin && range.end == m_size)
     {
         Forget(range);
         outcome = fetch(range);
     }
     std::lock_guard guard(m_mutex);
-    if (outcome == HttpClient::Outcome::Rejected || !Note())
+    if (outcome == Net::Outcome::Rejected || !Note())
     {
         error = "the update cache could not be written";
-        return HttpClient::Outcome::Rejected;
+        return Net::Outcome::Rejected;
     }
     return outcome;
 }

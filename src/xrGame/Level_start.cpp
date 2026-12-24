@@ -5,7 +5,7 @@
 #include "GameUI.h"
 #include "physics_game.h"
 #include "saved_game_wrapper.h"
-#include "ui/ContentService.h"
+#include "xrServices/ContentService.h"
 #include "xrCore/Debug/CrashReport.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/XR_IOConsole.h"

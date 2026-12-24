@@ -9,8 +9,8 @@
 // - and its screen sizes from each level's deviation (the size at which the deviation is the pixel error's share of a
 // 1920 x 1080 view of 90 degrees). A model takes the coarsest level whose size its own still reaches; a change crosses
 // over a dithered half second in the G-buffer (the two levels' pixels complementary), the shadow maps take the camera's
-// level. Built on worker threads after the model loads and kept on disk; only the indices are new (every level reuses the
-// model's vertices, bones and weights).
+// level. Built on the loaders' threads after the model loads and kept on disk; only the indices are new (every level reuses
+// the model's vertices, bones and weights).
 #pragma once
 
 namespace xray::render
@@ -19,8 +19,7 @@ class CBackend;
 struct DaAutoLod;
 
 // A model mesh's data for its chain: the bind pose (three floats a vertex), the attributes (the normal, tangent and
-// binormal, the texture coordinates: eleven floats a vertex), each vertex's strongest bone, the triangles, the drawing
-// geometry (its declaration and vertex buffer, borrowed for the levels' own geometry).
+// binormal, the texture coordinates: eleven floats a vertex), each vertex's strongest bone, the triangles.
 struct DaAutoLodSource
 {
     const float* positions{};
@@ -29,16 +28,15 @@ struct DaAutoLodSource
     u32 vertex_count{};
     const u16* indices{};
     u32 index_count{};
-    const SGeometry* geom{};
     float radius{};
 };
 
-// A new chain for the mesh (one reference, the caller's), or nullptr for a mesh too small to reduce.
+// A new chain for the mesh (one reference, the caller's), or nullptr for a mesh too small to reduce. From any thread.
 DaAutoLod* da_autolod_request(const DaAutoLodSource& source);
+// The game thread's: gives it to the lane (docs/dead-air/ASSETS.md). The mesh's drawing geometry lends the levels its declaration and vertex buffer.
+void da_autolod_start(DaAutoLod* lod, const SGeometry& geometry);
 void da_autolod_addref(DaAutoLod* lod);
 void da_autolod_release(DaAutoLod* lod);
-// The frame's start: finished chains to the GPU.
-void da_autolod_frame_begin();
 
 // A model's choice and its crossfade, per instance.
 struct DaAutoLodState
@@ -59,5 +57,4 @@ struct DaAutoLodDraw
 // scene's G-buffer pass moves the choice and its crossfade; every other pass takes the current level.
 bool da_autolod_choose(DaAutoLod* lod, CBackend& cmd, const Fsphere& sphere, DaAutoLodState& state, DaAutoLodDraw& out);
 void da_autolod_stats();
-void da_autolod_destroy();
 } // namespace xray::render

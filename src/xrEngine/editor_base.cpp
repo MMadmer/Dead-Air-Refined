@@ -139,6 +139,11 @@ bool ide::is_shown() const
     return false;
 }
 
+bool ide::holds_world() const
+{
+    return std::ranges::any_of(m_tools, [](const ide_tool* tool) { return tool->is_open() && tool->holds_world(); });
+}
+
 void ide::SetState(visible_state state)
 {
     if (m_state == state)
@@ -148,6 +153,9 @@ void ide::SetState(visible_state state)
     switch (m_state)
     {
     case visible_state::hidden:
+        for (ide_tool* tool : m_tools)
+            tool->on_tool_hidden();
+        [[fallthrough]];
     case visible_state::light:
         IR_Release();
         break;

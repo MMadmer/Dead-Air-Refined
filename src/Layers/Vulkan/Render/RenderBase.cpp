@@ -9,6 +9,7 @@
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "da_temporal.h"
 #include "da_texture_stream.h"
+#include "Layers/Vulkan/Deferred/da_frame_pace.h"
 #include "Layers/Vulkan/Deferred/da_low_latency.h"
 #include "Layers/Vulkan/Deferred/da_streamline.h"
 #include "Layers/Vulkan/Deferred/da_framegen.h"
@@ -313,15 +314,18 @@ void CRenderBase::End()
 
 void CRenderBase::OnFrameMarker(FrameMarker marker)
 {
-    da_offload_frame_marker(marker);
+    da_frame_pace_marker(marker);
     da_low_latency_frame_marker(marker);
     da_streamline_frame_marker(marker);
+    if (marker == FrameMarker::FrameStart)
+        da_frame_pace_start();
 }
 
 // Once per frame, after the frame's work and before the engine's limiter.
 bool CRenderBase::OwnFrameLimit(u32 /*fpsLimit*/)
 {
-    da_offload_frame_done();
+    FrameTimes times;
+    da_offload_frame_done(da_frame_pace_done(times) ? &times : nullptr);
     return false;
 }
 

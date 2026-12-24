@@ -93,5 +93,12 @@ const BodyPart& pick_part(const BodyPart* parts, u32 count, RandomStream& random
     return *found;
 }
 
-RandomStream random_of(u32 who, u32 turn) { return RandomStream(turn, who); }
+RandomStream random_of(u32 who, u32 turn)
+{
+    // Neighbours in who or turn have to be torn apart before they seed the stream: its first number follows the seed.
+    u64 seed = (u64(who) << 32 | turn) + 0x9e3779b97f4a7c15ull;
+    seed = (seed ^ seed >> 30) * 0xbf58476d1ce4e5b9ull;
+    seed = (seed ^ seed >> 27) * 0x94d049bb133111ebull;
+    return RandomStream(seed ^ seed >> 31);
+}
 } // namespace Perception

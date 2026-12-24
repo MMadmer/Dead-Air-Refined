@@ -28,12 +28,12 @@ public:
     struct Asset
     {
         std::string name;
-        std::wstring url;
+        std::string url;
         std::uint64_t size{};
         std::string sha256; // lowercase hex
     };
     // Where an asset of another release lies; empty when there is no telling.
-    using Elsewhere = std::function<std::wstring(const std::string& tag, const std::string& asset)>;
+    using Elsewhere = std::function<std::string(const std::string& tag, const std::string& asset)>;
     using Sink = std::function<bool(const std::uint8_t* data, std::size_t size)>;
 
     struct File
@@ -73,9 +73,9 @@ public:
     void Add(File file) { m_files.push_back(std::move(file)); }
 
     // Reads the pack's index. Without a pack every file comes out of its archive.
-    bool ReadPack(const Asset& pack, const Elsewhere& elsewhere, const std::atomic_bool& cancel);
+    bool ReadPack(const Asset& pack, const Elsewhere& elsewhere, const std::stop_token& cancel);
     // Chooses the way of every file.
-    void Choose(const std::atomic_bool& cancel);
+    void Choose(const std::stop_token& cancel);
 
     std::vector<File>& Files() { return m_files; }
     const std::vector<File>& Files() const { return m_files; }
@@ -86,12 +86,12 @@ public:
 
     // Fetches what the files need. A way whose pack is no longer published is chosen anew, and of a
     // server that answers no ranges the archives are asked for whole.
-    bool Fetch(std::span<File> files, Progress progress, const std::atomic_bool& cancel, std::string& error);
+    bool Fetch(std::span<File> files, Progress progress, const std::stop_token& cancel, std::string& error);
     // What came out wrong is fetched once more, and after that the file comes out of its archive,
     // which is the release itself.
-    bool FetchAgain(File& file, bool archive, Progress progress, const std::atomic_bool& cancel, std::string& error);
+    bool FetchAgain(File& file, bool archive, Progress progress, const std::stop_token& cancel, std::string& error);
     // An archive of the release as it is, going on from whatever of it is here.
-    bool FetchWhole(RangeStore& archive, std::atomic<std::uint64_t>& done, const std::atomic_bool& cancel, std::string& error);
+    bool FetchWhole(RangeStore& archive, std::atomic<std::uint64_t>& done, const std::stop_token& cancel, std::string& error);
 
     // Makes a file whose way leads through a pack. What the sink got counts only when this is true:
     // then it was the content the release names.
@@ -112,11 +112,11 @@ private:
     std::vector<Need> Needs(std::span<const File> files) const;
     std::uint64_t Missing(std::span<const File> files) const;
 
-    void Choose(File& file, const std::atomic_bool& cancel);
+    void Choose(File& file, const std::stop_token& cancel);
     RangeStore* Store(std::uint32_t source) const;
     std::uint64_t Cost(const RangeStore* store, ByteRange range) const;
     std::uint64_t Cost(const UpdatePack::Record& record) const;
-    HttpClient::Outcome Load(const std::vector<Need>& needs, std::atomic<std::uint64_t>& done, const std::atomic_bool& cancel,
+    Net::Outcome Load(const std::vector<Need>& needs, std::atomic<std::uint64_t>& done, const std::stop_token& cancel,
         RangeStore*& failed, std::string& error) const;
 
     bool MakeRoute(const File& file, const Sink& sink, std::string& error) const;

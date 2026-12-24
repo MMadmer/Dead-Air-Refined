@@ -15,6 +15,7 @@
 #include "PHMovementControl.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "InventoryOwner.h"
+#include "HandsMount.h"
 #include "xrEngine/StatGraph.h"
 #include "PhraseDialogManager.h"
 #include "xrUICore/ui_defs.h"
@@ -451,6 +452,8 @@ public:
     void g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Jump, float dt);
     void g_cl_ValidateMState(float dt, u32 mstate_wf);
     void g_cl_Orientate(u32 mstate_rl, float dt);
+    // The torso looks where the camera does.
+    void LookWithCamera();
     void g_sv_Orientate(u32 mstate_rl, float dt);
     void g_Orientate(u32 mstate_rl, float dt);
     bool g_LadderOrient();
@@ -622,10 +625,14 @@ private:
         bool needs_update;
     } m_controller_feedback{};
 
+private:
+    CHandsMount<CActor> m_hands{*this};
+
 public:
     virtual void g_WeaponBones(int& L, int& R1, int& R2);
-    virtual void g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D);
-    virtual bool g_stateFire() { return true; }
+    combat::IWeaponMount* weapon_mount() override { return &m_hands; }
+    combat::Line line_of_fire(const Fvector& reach);
+    bool may_fire() const;
     virtual BOOL g_State(SEntityState& state) const;
     virtual float GetWeaponAccuracy() const;
     bool IsZoomAimingMode() const { return m_bZoomAimingMode; }
@@ -712,6 +719,8 @@ protected:
     //////////////////////////////////////////////////////////////////////////
 public:
     void g_Physics(Fvector& accel, float jump, float dt);
+    // The place the step of this frame left the body at, for the camera and for whoever looks at the player after it.
+    void FollowBody();
     virtual void ForceTransform(const Fmatrix& m);
     void ForceTransformAndDirection(const Fmatrix& m) override;
     void SetPhPosition(const Fmatrix& pos);

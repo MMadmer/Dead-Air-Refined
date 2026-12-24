@@ -18,7 +18,6 @@
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/Skinning.h"
-#include "Layers/Vulkan/Render/da_autolod.h"
 #include "Layers/Vulkan/Render/da_ui_picture.h"
 #include "Layers/Vulkan/Render/dxUIRender.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
@@ -29,7 +28,7 @@
 #include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_air_lamps.h"
 #include "Layers/Vulkan/Deferred/da_grass_mesh.h"
-#include "Layers/Vulkan/Deferred/da_offload.h"
+#include "Layers/Vulkan/Deferred/da_frame_pace.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
@@ -78,6 +77,7 @@ struct parallel_details
             batches[i].context = id;
             const u32 dumps = 1u << i;
             batches[i].task = &TaskScheduler->AddTask([id, velocity, dumps] {
+                const Prof::Zone zone("grass: draw");
                 CRender& render = RImplementation;
                 CBackend& cmd_list = render.get_context(id).cmd_list;
                 render.Target->phase_scene_begin_parallel(cmd_list, velocity);
@@ -290,14 +290,8 @@ void CRender::Render()
     //*******
     // Sync point. Ahead of the GPU timers' frame: the event submits what was recorded so
     // far, and a frame timestamp riding with it would count the GPU idling until the frame's own work
-    // arrives (the offloads' auto choice compares that frame with the CPU's, da_offload.h).
-    BasicStats.WaitS.Begin();
-    {
-        const u64 wait_start = CPU::QPC();
-        q_sync_point.Wait(ps_r2_wait_sleep, ps_r2_wait_timeout);
-        da_offload_sync_wait(CPU::QPC() - wait_start);
-    }
-    BasicStats.WaitS.End();
+    // arrives (what reads the frame's times compares it with the main thread's, da_frame_pace.h).
+    da_frame_pace_limit(BasicStats.WaitS);
     q_sync_point.End();
 
     GpuTimers.FrameBegin();
@@ -352,8 +346,6 @@ void CRender::Render()
         CGpuTimerScope gpu_scene_prep(CGpuTimers::ScenePrep);
         // The cluster hierarchy's frame: a finished build to the GPU, the frame's pools empty (before any view culls).
         da_clusters_frame_begin(RCache);
-        // The models' finished automatic levels of detail to the GPU.
-        da_autolod_frame_begin();
         da_ui_picture_frame();
         Target->phase_scene_prepare();
     }

@@ -3,6 +3,7 @@
 #include "IGame_Persistent.h"
 #include "IGame_ObjectPool.h"
 #include "xr_object.h"
+#include "xrAssets/Lane.h"
 
 namespace
 {
@@ -31,24 +32,22 @@ void IGame_ObjectPool::prefetch()
 {
     R_ASSERT(m_PrefetchObjects.empty());
 
-    int p_count = 0;
-    GEnv.Render->model_Logging(false);
-
     string256 section;
     // prefetch objects
     strconcat(sizeof(section), section, "prefetch_objects_", g_pGamePersistent->m_game_params.m_game_type);
     CInifile::Sect const& sect = pSettings->r_section(section);
     for (const auto& item : sect.Data)
     {
-        p_count++;
+        if (pSettings->line_exist(item.first, "visual"))
+            GEnv.Render->model_Announce(pSettings->r_string(item.first, "visual"), {Assets::Priority::Prefetch});
+    }
+    for (const auto& item : sect.Data)
+    {
         auto* pObject = create_prefab_instance(item.first.c_str());
         pObject->Load(item.first.c_str());
         VERIFY2(pObject->cNameSect().c_str(), item.first.c_str());
         m_PrefetchObjects.push_back(pObject);
     }
-
-    // out statistic
-    GEnv.Render->model_Logging(true);
 }
 
 void IGame_ObjectPool::clear()

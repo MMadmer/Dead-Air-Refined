@@ -10,6 +10,8 @@
 #include <span>
 #include <type_traits>
 
+class CALifeObjectRegistry;
+
 // What a spawned object keeps beside the base game's record of it. A part of an object names its component and gets a
 // record of its own in the extension save, without a chunk, an index and a binding by hand
 // (docs/dead-air/SAVE_COMPATIBILITY.md, "Components").
@@ -99,7 +101,8 @@ void attach(const Component& component, u16 object, pcstr section, State& state)
 // The object leaves the level: its record keeps the state until it is back, unless the object is gone for good.
 void detach(State& state);
 
-void capture(SaveExtensionGameplay::ChunkMutationList& mutations);
+// The records of the objects this world holds, each as its object is now.
+void capture(const CALifeObjectRegistry& world, SaveExtensionGameplay::ChunkMutationList& mutations);
 void stage(const SaveExtensionContainer::ChunkList& chunks);
 void forget(u16 object);
 void clear();

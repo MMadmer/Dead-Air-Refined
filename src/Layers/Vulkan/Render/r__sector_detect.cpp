@@ -155,6 +155,7 @@ void R_dsgraph_structure::refresh_sectors()
     std::erase_if(moved, [](ISpatial* spatial) { return !spatial->GetSpatialData().place.outdated; });
     xr_parallel_for(TaskRange<size_t>(0, moved.size(), 16), [&](const TaskRange<size_t>& range)
     {
+        const Prof::Zone zone("objects: sectors");
         for (size_t i = range.begin(); i != range.end(); ++i)
             find_place(*moved[i]);
     });

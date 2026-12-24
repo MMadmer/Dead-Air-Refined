@@ -1,77 +1,55 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #pragma once
 
+// What Windows sets off by the keys a game is played with: Sticky Keys by five presses of Shift, Filter Keys by a held
+// one, Toggle Keys by a held Num Lock. The shortcuts are off while the game runs; a feature the player has switched on
+// stays on.
 class AccessibilityShortcuts
 {
-    bool screensaverState;
-    STICKYKEYS stickyKeys;
-    FILTERKEYS filterKeys;
-    TOGGLEKEYS toggleKeys;
-    DWORD stickyKeysFlags;
-    DWORD filterKeysFlags;
-    DWORD toggleKeysFlags;
+    template <typename Keys>
+    class Shortcut
+    {
+        Keys m_own{sizeof(Keys)};
+        UINT m_changed{}; // the action that sets it, once it has been set
+
+    public:
+        void Disable(const UINT get, const UINT set, const DWORD feature, const DWORD keys)
+        {
+            if (!SystemParametersInfo(get, sizeof(m_own), &m_own, 0) || m_own.dwFlags & feature || !(m_own.dwFlags & keys))
+                return;
+            Keys quiet = m_own;
+            quiet.dwFlags &= ~keys;
+            if (SystemParametersInfo(set, sizeof(quiet), &quiet, 0))
+                m_changed = set;
+        }
+
+        void Restore()
+        {
+            if (m_changed)
+                SystemParametersInfo(m_changed, sizeof(m_own), &m_own, 0);
+            m_changed = 0;
+        }
+    };
+
+    Shortcut<STICKYKEYS> m_sticky;
+    Shortcut<FILTERKEYS> m_filter;
+    Shortcut<TOGGLEKEYS> m_toggle;
 
 public:
-    AccessibilityShortcuts()
-        : screensaverState(false),
-          stickyKeys{ sizeof(stickyKeys) }, filterKeys{ sizeof(filterKeys) }, toggleKeys{ sizeof(toggleKeys) },
-          stickyKeysFlags(0), filterKeysFlags(0), toggleKeysFlags(0)
-    {
-    }
-
     void Disable()
     {
-        SystemParametersInfo(SPI_GETSCREENSAVEACTIVE, 0, &screensaverState, 0);
-
-        SystemParametersInfo(SPI_GETSTICKYKEYS, sizeof(stickyKeys), &stickyKeys, 0);
-        SystemParametersInfo(SPI_GETFILTERKEYS, sizeof(filterKeys), &filterKeys, 0);
-        SystemParametersInfo(SPI_GETTOGGLEKEYS, sizeof(toggleKeys), &toggleKeys, 0);
-
-        if (screensaverState)
-            SystemParametersInfo(SPI_SETSCREENSAVEACTIVE, FALSE, nullptr, 0);
-
-        if (stickyKeys.dwFlags & SKF_AVAILABLE)
-        {
-            stickyKeysFlags = stickyKeys.dwFlags;
-            stickyKeys.dwFlags = 0;
-            SystemParametersInfo(SPI_SETSTICKYKEYS, sizeof(stickyKeys), &stickyKeys, 0);
-        }
-
-        if (filterKeys.dwFlags & FKF_AVAILABLE)
-        {
-            filterKeysFlags = filterKeys.dwFlags;
-            filterKeys.dwFlags = 0;
-            SystemParametersInfo(SPI_SETFILTERKEYS, sizeof(filterKeys), &filterKeys, 0);
-        }
-
-        if (toggleKeys.dwFlags & TKF_AVAILABLE)
-        {
-            toggleKeysFlags = toggleKeys.dwFlags;
-            toggleKeys.dwFlags = 0;
-            SystemParametersInfo(SPI_SETTOGGLEKEYS, sizeof(toggleKeys), &toggleKeys, 0);
-        }
+        m_sticky.Disable(SPI_GETSTICKYKEYS, SPI_SETSTICKYKEYS, SKF_STICKYKEYSON, SKF_HOTKEYACTIVE | SKF_CONFIRMHOTKEY);
+        m_filter.Disable(SPI_GETFILTERKEYS, SPI_SETFILTERKEYS, FKF_FILTERKEYSON, FKF_HOTKEYACTIVE | FKF_CONFIRMHOTKEY);
+        m_toggle.Disable(SPI_GETTOGGLEKEYS, SPI_SETTOGGLEKEYS, TKF_TOGGLEKEYSON, TKF_HOTKEYACTIVE | TKF_CONFIRMHOTKEY);
     }
 
-    ~AccessibilityShortcuts()
+    void Restore()
     {
-        if (screensaverState)
-            SystemParametersInfo(SPI_SETSCREENSAVEACTIVE, TRUE, nullptr, 0);
-
-        if (stickyKeysFlags)
-        {
-            stickyKeys.dwFlags = stickyKeysFlags;
-            SystemParametersInfo(SPI_SETSTICKYKEYS, sizeof(stickyKeys), &stickyKeys, 0);
-        }
-
-        if (filterKeysFlags)
-        {
-            filterKeys.dwFlags = filterKeysFlags;
-            SystemParametersInfo(SPI_SETFILTERKEYS, sizeof(filterKeys), &filterKeys, 0);
-        }
-
-        if (toggleKeysFlags)
-        {
-            toggleKeys.dwFlags = toggleKeysFlags;
-            SystemParametersInfo(SPI_SETTOGGLEKEYS, sizeof(toggleKeys), &toggleKeys, 0);
-        }
+        m_sticky.Restore();
+        m_filter.Restore();
+        m_toggle.Restore();
     }
+
+    ~AccessibilityShortcuts() { Restore(); }
 };

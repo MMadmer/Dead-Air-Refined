@@ -82,6 +82,9 @@ public:
             skinned_place(place);
     }
 
+    // What it keeps for the processor, shared by its instances.
+    size_t mem_usage() const { return Vertices.size() * sizeof(SkinVertex) + BonesUsed.size() * sizeof(u16); }
+
     void SetParent(CKinematics* K) { Parent = K; }
     void AfterLoad(CKinematics* parent, u16 child_idx);
     void EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id);

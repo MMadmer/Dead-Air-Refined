@@ -137,25 +137,7 @@ const ItemDef::Texts& ItemDef::texts() const
     return m_texts;
 }
 
-const ItemDef& ItemDefTable::operator[](const shared_str& section)
-{
-    return m_defs.try_emplace(section, *pSettings, section).first->second;
-}
-
-void ItemDefTable::reread()
-{
-    for (auto& [section, def] : m_defs)
-    {
-        if (pSettings->section_exist(section))
-            def = ItemDef(*pSettings, section);
-    }
-}
-
-ItemDefTable& item_defs()
-{
-    static ItemDefTable table;
-    return table;
-}
+ItemDefTable& item_defs() { return section_defs<ItemDef>(); }
 
 const ItemIcon& item_icon(const shared_str& section)
 {

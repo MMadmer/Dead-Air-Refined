@@ -87,7 +87,10 @@ public:
     virtual void Load_GameSpecific_CFORM(CDB::TRI* T, u32 count) = 0;
     virtual void Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& gameMtls) = 0;
 
+    // The world's part of the frame: its objects, all but the one the player looks through and what that one carries.
     virtual void OnFrame();
+    // What a game's level does once the view of the frame is made: the HUD, and all that follows the eye or the shots.
+    virtual void OnViewed();
     // The voxel terrain changed within `box` (an edit of the running game, a save's): the collision is the new one already.
     virtual void OnTerrainChanged(const Fbox& box) {}
     virtual void OnRender();

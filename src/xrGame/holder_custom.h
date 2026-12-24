@@ -35,7 +35,8 @@ public:
         m_ownerActor = nullptr;
     }
     virtual ~CHolderCustom() { ; }
-    virtual void UpdateEx(float fov){}; // called by owner
+    // The view from the seat, asked for by the one in it once the seat has been updated.
+    virtual void UpdateEx(float fov){};
     virtual CHolderCustom* cast_holder_custom() { return this; }
     bool Engaged() { return m_owner != nullptr; }
 

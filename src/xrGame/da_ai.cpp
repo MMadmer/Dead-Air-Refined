@@ -444,10 +444,9 @@ void da_ai_update_cl(CAI_Stalker& npc)
     Tactics::prepare_fire(npc);
 }
 
-bool da_ai_may_fire(IGameObject& owner)
+bool da_ai_may_fire(const CAI_Stalker& npc)
 {
-    CAI_Stalker* npc = smart_cast<CAI_Stalker*>(&owner);
-    const NpcState* state = npc ? npc->da_ai() : nullptr;
+    const NpcState* state = npc.da_ai();
     if (!state || state->dead)
         return true;
 
@@ -455,14 +454,14 @@ bool da_ai_may_fire(IGameObject& owner)
     // the target in between: a round leaves only at a target in own sight or as honest suppression (F4, F5), and not
     // at one that has left the weapon's band since (r2e: a pistol round at 41 m against engage_max 40). In engine
     // combat no round leaves without a selected enemy; scripted scenes outside it shoot as stock.
-    if (!Know::active(*npc))
+    if (!Know::active(npc))
         return true;
-    const CEntityAlive* enemy = npc->memory().enemy().selected();
+    const CEntityAlive* enemy = npc.memory().enemy().selected();
     if (!enemy)
-        return !Tactics::engine_combat(*npc);
-    if (Know::sees_now(*npc, enemy))
-        return !Tactics::beyond_band(*npc, *enemy);
-    return Tactics::fire_mode(*npc, enemy) == Tactics::FireMode::suppress;
+        return !Tactics::engine_combat(npc);
+    if (Know::sees_now(npc, enemy))
+        return !Tactics::beyond_band(npc, *enemy);
+    return Tactics::fire_mode(npc, enemy) == Tactics::FireMode::suppress;
 }
 
 void da_ai_on_hit(CAI_Stalker& npc, const SHit& hit)

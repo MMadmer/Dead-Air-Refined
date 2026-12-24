@@ -11,6 +11,7 @@
 #include "CustomMonster.h"
 #include "InventoryOwner.h"
 #include "script_entity.h"
+#include "HandsMount.h"
 #include "sound_player.h"
 #include "AI_PhraseDialogManager.h"
 
@@ -57,7 +58,9 @@ public:
     void Hit(SHit* pHDS) override { inherited::Hit(pHDS); }
     void UpdateCL() override;
 
-    void g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D) override;
+    combat::IWeaponMount* weapon_mount() override { return &m_hands; }
+    combat::Line line_of_fire(const Fvector& reach);
+    bool may_fire() const { return true; }
     void g_WeaponBones(int& L, int& R1, int& R2) override;
     float ffGetFov() const override { return 150.f; }
     float ffGetRange() const override { return 30.f; }
@@ -124,6 +127,7 @@ public:
     void dialog_sound_stop();
 
 private:
+    CHandsMount<CAI_Trader> m_hands{*this};
     CTraderAnimation* AnimMan;
 
 public:

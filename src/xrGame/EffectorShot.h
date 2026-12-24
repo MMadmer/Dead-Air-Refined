@@ -7,7 +7,7 @@
 #include "CameraEffector.h"
 #include "xrEngine/CameraManager.h"
 #include "Actor.h"
-#include "CameraRecoil.h"
+#include "combat/CameraRecoil.h"
 
 class CWeapon;
 

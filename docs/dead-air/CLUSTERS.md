@@ -128,8 +128,8 @@ whose vertex shader reads the position alone takes the visual's fast hierarchy.
 ## The automatic levels of detail
 
 A skinned or rigid model mesh (`CSkeletonX_ST`: one without the sliding windows of a progressive mesh) of 400 triangles
-or more (`r__autolod_min_tris`) gets a chain on worker threads after its load: each level reduced from the full one, not
-from the last, to a half, a quarter and an eighth of its triangles (a floor of 64; a level that saves under a tenth over
+or more (`r__autolod_min_tris`) gets a chain on the loaders' threads after its load (ASSETS.md): each level reduced from the
+full one, not from the last, to a half, a quarter and an eighth of its triangles (a floor of 64; a level that saves under a tenth over
 the last ends the chain) by the reducer's weights - a normal 16, the tangent and binormal 0.1, the texture set 0.5 over
 its range - in centimetres, the border lines 512 times their length, the degree penalty 100 past 24, the bones' regions
 kept apart (a triangle's seam id its first corner's strongest bone); every level the mesh's own vertices, bones and

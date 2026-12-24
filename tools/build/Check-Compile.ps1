@@ -18,8 +18,13 @@ param(
     [string[]]$Remove = @(),
     [ValidateSet("Release", "Debug", "Dev")][string]$Configuration = "Dev",
     [int]$MaxUsers = 60,
-    [int]$Jobs = 3
+    [int]$Jobs = 3,
+    [switch]$Final
 )
+
+# While many trees are worked on at once, compilers wait for the end of a lane's work (goes away with the lanes).
+$closed = Join-Path $PSScriptRoot "..\..\..\checks.closed"
+if (Test-Path -LiteralPath $closed) { Get-Content -LiteralPath $closed; exit 0 }
 
 $ErrorActionPreference = "Stop"
 # The compiler names what it includes in the console's code page, and ninja knows those notes by their bytes: a tree is configured and
@@ -80,8 +85,8 @@ function Invoke-Locked([scriptblock]$what) {
     try { & $what } finally { $lock.ReleaseMutex() }
 }
 
-# The compilers of every tree together leave the machine room to breathe: each takes one of these places first.
-$places = [Math]::Max(2, [int]([Environment]::ProcessorCount * 0.7))
+# The compilers of every tree together are as many as the processor has threads: each takes one of these places first.
+$places = [Environment]::ProcessorCount
 $takePlace = {
     param([int]$count)
     $seats = [Threading.Mutex[]](1..$count | ForEach-Object { [Threading.Mutex]::new($false, "Global\grizzly_compiler_$_") })

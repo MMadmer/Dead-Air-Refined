@@ -6,6 +6,11 @@
 
 #pragma once
 
+#include <atomic>
+#ifdef DEBUG
+#include <mutex>
+#endif
+
 namespace xray::render
 {
 enum enum_stats_buffer_type
@@ -31,7 +36,8 @@ public:
     void decrement_stats_vb(gvk::Buffer* buff);
     void decrement_stats_ib(gvk::Buffer* buff);
 
-    u32 memory_usage_summary[enum_stats_buffer_type_COUNT][4];
+    // Buffers are made on the loaders' threads too.
+    std::atomic<u32> memory_usage_summary[enum_stats_buffer_type_COUNT][4];
 
 private:
     void increment_stats(u32 size, enum_stats_buffer_type type, gvk::Pool location, void* buff_ptr);
@@ -46,6 +52,7 @@ private:
         gvk::Pool location;
     }; // stats_item
 
+    std::mutex m_buffers_lock;
     xr_vector<stats_item> m_buffers_list;
 #endif
 }; // class stats_manager

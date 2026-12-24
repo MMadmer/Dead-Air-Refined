@@ -25,6 +25,7 @@ class CSE_Abstract;
 
 #include "check.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -154,30 +155,53 @@ std::string text_of(const std::map<std::string, Tally>& tallies)
     return text;
 }
 
+// The objects of a save's world, each with what it holds.
+struct SavedWorld
+{
+    CALifeObjectRegistry registry{""};
+
+    // False when the installation has no such save.
+    bool read(pcstr name)
+    {
+        xr_vector<u8> payload;
+        if (!read_payload(name, payload))
+            return tests::skip("the installation has no such save"), false;
+        IReader source(payload.data(), payload.size());
+        registry.load(source);
+        for (const auto& [id, object] : registry.objects())
+        {
+            if (object->ID_Parent == 0xffff)
+                continue;
+            if (CSE_ALifeDynamicObject* parent = registry.object(object->ID_Parent, true))
+                parent->children.push_back(id);
+        }
+        // How long somebody has been dead is asked of the simulation's clock.
+        for (const auto& [id, object] : registry.objects())
+            if (CSE_ALifeCreatureAbstract* creature = object->cast_creature_abstract())
+                creature->m_game_death_time = 0;
+        return true;
+    }
+
+    // (A group lets its members go through the simulation, which is not here: it stays.)
+    ~SavedWorld()
+    {
+        for (const auto& [id, object] : registry.objects())
+            if (CSE_Abstract* entity = object; !object->cast_online_offline_group())
+                F_entity_Destroy(entity);
+        registry.objects().clear();
+    }
+};
+
 // The world of a save read again and written again: a line per class of objects, and one for the whole chunk with the
 // order of its records.
 void rewrite(pcstr name)
 {
     if (!Installation::start())
         return;
-    xr_vector<u8> payload;
-    if (!read_payload(name, payload))
-        return tests::skip("the installation has no such save");
-
-    CALifeObjectRegistry registry("");
-    IReader source(payload.data(), payload.size());
-    registry.load(source);
-    for (const auto& [id, object] : registry.objects())
-    {
-        if (object->ID_Parent == 0xffff)
-            continue;
-        if (CSE_ALifeDynamicObject* parent = registry.object(object->ID_Parent, true))
-            parent->children.push_back(id);
-    }
-    // How long somebody has been dead is asked of the simulation's clock.
-    for (const auto& [id, object] : registry.objects())
-        if (CSE_ALifeCreatureAbstract* creature = object->cast_creature_abstract())
-            creature->m_game_death_time = 0;
+    SavedWorld world;
+    if (!world.read(name))
+        return;
+    CALifeObjectRegistry& registry = world.registry;
 
     std::map<std::string, Tally> tallies;
     NET_Packet packet;
@@ -196,11 +220,6 @@ void rewrite(pcstr name)
     tallies["(the objects' chunk)"].add(written.pointer(), written.size());
 
     tests::golden((std::string("world_records/") + name + ".txt").c_str(), text_of(tallies));
-    // (A group lets its members go through the simulation, which is not here: it stays.)
-    for (const auto& [id, object] : registry.objects())
-        if (CSE_Abstract* entity = object; !object->cast_online_offline_group())
-            F_entity_Destroy(entity);
-    registry.objects().clear();
 }
 
 // The released engine writes these of a fresh object as the memory was.
@@ -220,6 +239,32 @@ void set_what_was_left_to_the_memory(CSE_ALifeDynamicObject* object)
 TEST(world_records, world_of_an_inventory_full_of_items) { rewrite("qa_inv"); }
 TEST(world_records, world_of_escape) { rewrite("bugreport_font_0919"); }
 TEST(world_records, world_of_pripyat) { rewrite("pripyat"); }
+
+// How long the frame of a save stands still for the objects of the world.
+TEST(world_records_bench, the_objects_of_a_save)
+{
+    if (!Installation::start())
+        return;
+    for (const pcstr name : {"qa_inv", "bugreport_font_0919", "pripyat"})
+    {
+        SavedWorld world;
+        if (!world.read(name))
+            continue;
+        double first = 0., best = 1e9;
+        for (u32 i = 0; i < 20; ++i)
+        {
+            CMemoryWriter written;
+            const tests::Stopwatch watch;
+            world.registry.save(written);
+            const double ms = watch.ms();
+            if (!i)
+                first = ms;
+            best = std::min(best, ms);
+        }
+        printf("    %s: %zu objects, %.1f ms the first time, %.1f ms the best of twenty\n", name,
+            world.registry.objects().size(), first, best);
+    }
+}
 
 // Every class the scripts register, as it is when it is made. A person is left out: who he is, his name, his money and
 // what he prefers are drawn as he is made, and the worlds hold many of them.

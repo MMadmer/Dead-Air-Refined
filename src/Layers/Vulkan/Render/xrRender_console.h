@@ -295,7 +295,6 @@ extern float ps_r__ssaHZBvsTEX;
 extern int ps_r__tf_Anisotropic;
 extern float ps_r__tf_Mipbias;
 
-extern int ps_r__clear_models_on_unload;
 
 // The r1_ settings
 extern float ps_r1_dlights_clip;

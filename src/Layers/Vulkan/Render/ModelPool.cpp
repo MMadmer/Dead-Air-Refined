@@ -1,28 +1,196 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The models by their names (ModelPool.h).
 #include "stdafx.h"
-#include <atomic>
-
 #include "ModelPool.h"
 
-#include "xrCore/Hitches.h"
-#include "xrMaterialSystem/GameMtlLib.h"
-
-#include "xrEngine/IGame_Persistent.h"
-#include "xrCore/FMesh.hpp"
 #include "FHierrarhyVisual.h"
-#include "SkeletonAnimated.h"
-#include "FVisual.h"
+#include "FLOD.h"
 #include "FProgressive.h"
 #include "FSkinned.h"
-#include "FLOD.h"
 #include "FTreeVisual.h"
-#include "ParticleGroup.h"
-#include "da_fire.h"
+#include "FVisual.h"
+#include "MotionSets.h"
 #include "ParticleEffect.h"
+#include "ParticleGroup.h"
+#include "SkeletonAnimated.h"
+#include "da_fire.h"
+
+#include "xrCore/FMesh.hpp"
+#include "xrCore/Hitches.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "xrMaterialSystem/GameMtlLib.h"
 
 extern std::atomic<bool> g_bRendering;
 
 namespace xray::render
 {
+namespace
+{
+// Instances of one model kept for the next who asks.
+constexpr size_t IDLE_MOST = 4;
+// What the models and the motions may weigh, used or not, before the unused ones go, and how long one stays unused first.
+constexpr size_t MODEL_ROOM = size_t(1024) << 20, MOTION_ROOM = size_t(512) << 20;
+constexpr u32 KEEP_MS = 60'000, ROOM_PERIOD_MS = 2'000;
+
+// Bones whose material the game does not know take the default one of the moving things.
+void find_bone_materials(pcstr name, CKinematics& model)
+{
+    const u16 def_idx = GMLib.GetMaterialIdx("default_object");
+    const SGameMtl* def_mtl = GMLib.GetMaterialByIdx(def_idx);
+    R_ASSERT2(def_mtl && def_mtl->Flags.is(SGameMtl::flDynamic), "'default_object' - must be dynamic");
+    for (u16 k = 0; k < model.LL_BoneCount(); ++k)
+    {
+        CBoneData& bone = model.LL_GetData(k);
+        bone.game_mtl_idx = def_idx;
+        if (!bone.game_mtl_name.c_str())
+            continue;
+        const u16 idx = GMLib.GetMaterialIdx(bone.game_mtl_name.c_str());
+        if (const SGameMtl* material = GMLib.GetMaterialByIdx(idx))
+        {
+            R_ASSERT2(material->Flags.is(SGameMtl::flDynamic), "Required dynamic game material");
+            bone.game_mtl_idx = idx;
+        }
+        else
+            Msg("! Model '%s': bone material is unknown, default_object taken", name);
+    }
+}
+
+dxRender_Visual* load_visual(pcstr name, IReader& data, u32 flags)
+{
+    ogf_header header;
+    data.r_chunk_safe(OGF_HEADER, &header, sizeof(header));
+    dxRender_Visual* const visual = CModelPool::Instance_Create(header.type);
+    visual->Load(name, &data, flags);
+    return visual;
+}
+
+dxRender_Visual* load_file(pcstr name, pcstr file, u32 flags)
+{
+    static const bool extra_log = strstr(Core.Params, "-extralog");
+    if (extra_log)
+        Msg("- Uncached model loading: %s", file);
+
+    IReader* data = FS.r_open(file);
+    dxRender_Visual* const visual = load_visual(name, *data, flags);
+    FS.r_close(data);
+    if (CKinematics* skeleton = PCKinematics(visual))
+        find_bone_materials(name, *skeleton);
+    return visual;
+}
+
+void weigh(dxRender_Visual* visual, ModelBase& base)
+{
+    if (auto* parts = smart_cast<FHierrarhyVisual*>(visual))
+    {
+        for (dxRender_Visual* part : parts->children)
+            weigh(part, base);
+    }
+    if (auto* mesh = smart_cast<Fvisual*>(visual))
+    {
+        if (mesh->p_rm_Vertices)
+        {
+            base.system += mesh->p_rm_Vertices->GetSystemMemoryUsage();
+            base.video += mesh->p_rm_Vertices->GetVideoMemoryUsage();
+        }
+        if (mesh->p_rm_Indices)
+        {
+            base.system += mesh->p_rm_Indices->GetSystemMemoryUsage();
+            base.video += mesh->p_rm_Indices->GetVideoMemoryUsage();
+        }
+    }
+    if (const CSkeletonX* skin = skeleton_part(visual))
+        base.system += skin->mem_usage();
+    if (CKinematics* skeleton = PCKinematics(visual))
+    {
+        base.system += skeleton->mem_usage(false);
+        if (skeleton->m_lod)
+            weigh(skeleton->m_lod, base);
+    }
+}
+
+// Beside what it shares with its model.
+size_t instance_bytes(const ModelBase& base)
+{
+    CKinematics* const skeleton = PCKinematics(base.visual);
+    return skeleton ? skeleton->mem_usage(true) + skeleton->LL_BoneCount() * (sizeof(CBoneInstance) + sizeof(Fmatrix)) : 0;
+}
+} // namespace
+
+void ModelTraits::destroy(ModelBase* base)
+{
+    for (dxRender_Visual* instance : base->idle)
+        xr_delete(instance);
+    if (base->visual)
+    {
+        base->visual->Release();
+        xr_delete(base->visual);
+    }
+    xr_delete(base);
+}
+
+// A model on its way over the lane.
+class CModelPool::Coming final : public Assets::Work
+{
+public:
+    Coming(CModelPool& pool, Named model) : m_pool(pool), m_model(std::move(model)) {}
+    ~Coming() override
+    {
+        if (m_base)
+            m_base->users.fetch_sub(1, std::memory_order_release);
+    }
+
+    void load() override { m_base = m_pool.take(m_model); }
+    bool finish() override
+    {
+        if (m_base->whole)
+            return true;
+        if (!m_base->rest.failure().empty())
+        {
+            Msg("! %s", m_base->rest.failure().c_str());
+            return true;
+        }
+        const Hitches::Scope work(Hitches::Work::Model, m_model.name.c_str());
+        m_base->whole = m_base->rest.step();
+        return m_base->whole;
+    }
+
+private:
+    CModelPool& m_pool;
+    Named m_model;
+    ModelBase* m_base{};
+};
+
+CModelPool::Named::Named(pcstr given, ModelUse as) : use(as)
+{
+    string_path low, file_name, found;
+    VERIFY(xr_strlen(given) < sizeof(low));
+    xr_strcpy(low, given);
+    xr_strlwr(low);
+    if (pstr extension = strext(low))
+        *extension = 0;
+    name = low;
+    strconcat(sizeof(file_name), file_name, low, ".ogf");
+    if (FS.exist(given))
+        file = given;
+    else if ((of_level = FS.exist(found, "$level$", file_name)) || FS.exist(found, "$game_meshes$", file_name))
+        file = found;
+    // Two levels may have different models of one name, and the hands are not the same model without their motions.
+    const xr_string& known_by = of_level ? file : name;
+    key = use == ModelUse::Hands ? ("hands:" + known_by).c_str() : known_by.c_str();
+}
+
+CModelPool::~CModelPool()
+{
+    DeleteQueue();
+    ClearPool(true);
+    m_bases.for_each([](const shared_str& name, const ModelBase& base) {
+        Msg("! The game left %u instances of the model '%s'", base.users.load(), name.c_str());
+    });
+    motion_sets::clear();
+}
+
 dxRender_Visual* CModelPool::Instance_Create(u32 type)
 {
     dxRender_Visual* V = nullptr;
@@ -59,292 +227,110 @@ dxRender_Visual* CModelPool::Instance_Duplicate(dxRender_Visual* V)
     dxRender_Visual* N = Instance_Create(V->Type);
     N->Copy(V);
     N->Spawn();
-    // inc ref counter
-    for (xr_vector<ModelDef>::iterator I = Models.begin(); I != Models.end(); ++I)
-        if (I->model == V)
-        {
-            I->refs++;
-            break;
-        }
     return N;
 }
 
-dxRender_Visual* CModelPool::Instance_Load(const char* N, BOOL allow_register)
+dxRender_Visual* CModelPool::LoadPart(pcstr name, IReader* data) { return load_visual(name, *data, 0); }
+
+dxRender_Visual* CModelPool::LoadLod(pcstr name)
 {
-    const Hitches::Scope work(Hitches::Work::Model, N);
-    string_path fn;
-    string_path name;
+    const Named model(name, ModelUse::World);
+    if (!model.file.empty())
+        return load_file(model.name.c_str(), model.file.c_str(), 0);
+    Msg("! Can't find model file '%s.ogf'", model.name.c_str());
+    return nullptr;
+}
 
-    // Add default ext if no ext at all
-    if (nullptr == strext(N))
-        strconcat(sizeof(name), name, N, ".ogf");
-    else
-        xr_strcpy(name, sizeof(name), N);
-
-    // Load data from MESHES or LEVEL
-    if (!FS.exist(N))
-    {
-        if (!FS.exist(fn, "$level$", name))
-            if (!FS.exist(fn, "$game_meshes$", name))
-            {
-                xrDebug::Fatal(DEBUG_INFO, "Can't find model file '%s'.", name);
-            }
-    }
+ModelBase* CModelPool::read(const Named& model)
+{
+    const Hitches::Scope work(Hitches::Work::Model, model.name.c_str());
+    auto* base = xr_new<ModelBase>();
+    base->of_level = model.of_level;
+    const ModelRest::Open open(base->rest);
+    if (model.file.empty())
+        ModelRest::fail("Can't find model file '%s.ogf'.", model.name.c_str());
     else
     {
-        xr_strcpy(fn, N);
+        base->visual = load_file(model.name.c_str(), model.file.c_str(), model.use == ModelUse::Hands ? VLOAD_HANDS : 0);
+        weigh(base->visual, *base);
     }
+    return base;
+}
 
-    static const bool extraLog = strstr(Core.Params, "-extralog");
-#ifdef DEBUG
-    if (bLogging || extraLog)
-#else
-    if (extraLog)
-#endif
-        Msg("- Uncached model loading: %s", fn);
+ModelBase* CModelPool::take(const Named& model)
+{
+    return m_bases.take(model.key, [&model] { return read(model); });
+}
 
-    IReader* data = FS.r_open(fn);
-    ogf_header H;
-    data->r_chunk_safe(OGF_HEADER, &H, sizeof(H));
-    dxRender_Visual* V = Instance_Create(H.type);
-    V->Load(N, data, 0);
-    FS.r_close(data);
-
-    // Register material
-    switch (H.type)
+dxRender_Visual* CModelPool::Create(pcstr name, ModelUse use)
+{
+    const Named model(name, use);
+    ModelBase* const base = take(model);
+    if (!base->whole)
     {
-    case MT_SKELETON_ANIM:
-    case MT_SKELETON_RIGID:
-    {
-        const u16 def_idx = GMLib.GetMaterialIdx("default_object");
-        const SGameMtl* def_mtl = GMLib.GetMaterialByIdx(def_idx);
-        R_ASSERT2(def_mtl && def_mtl->Flags.is(SGameMtl::flDynamic), "'default_object' - must be dynamic");
-        auto* K = static_cast<CKinematics*>(V);
-        VERIFY(K);
-        const u16 cnt = K->LL_BoneCount();
-        for (u16 k = 0; k < cnt; k++)
-        {
-            CBoneData& bd = K->LL_GetData(k);
-            if (bd.game_mtl_name.c_str())
-            {
-                bd.game_mtl_idx = GMLib.GetMaterialIdx(bd.game_mtl_name.c_str());
-                const SGameMtl* bone_mtl = GMLib.GetMaterialByIdx(bd.game_mtl_idx);
-                if (!bone_mtl)
-                {
-                    // unknown bone material name in a mod model - fall back to default
-                    Msg("! Model '%s': bone material is unknown, default_object taken", N);
-                    bd.game_mtl_idx = def_idx;
-                }
-                else
-                {
-                    R_ASSERT2(bone_mtl->Flags.is(SGameMtl::flDynamic), "Required dynamic game material");
-                }
-            }
-            else
-            {
-                bd.game_mtl_idx = def_idx;
-            }
-        }
+        if (!base->rest.failure().empty())
+            xrDebug::Fatal(DEBUG_INFO, "%s", base->rest.failure().c_str());
+        const Hitches::Scope work(Hitches::Work::Model, model.name.c_str());
+        while (!base->rest.step())
+            ;
+        base->whole = true;
     }
-    break;
-    } // switch (V->getType())
-
-    // Registration
-    if (allow_register)
-        Instance_Register(N, V);
-
-    return V;
-}
-
-dxRender_Visual* CModelPool::Instance_Load(LPCSTR name, IReader* data, BOOL allow_register)
-{
-    dxRender_Visual* V;
-
-    ogf_header H;
-    data->r_chunk_safe(OGF_HEADER, &H, sizeof(H));
-    V = Instance_Create(H.type);
-    V->Load(name, data, 0);
-
-    // Registration
-    if (allow_register)
-        Instance_Register(name, V);
-    return V;
-}
-
-void CModelPool::Instance_Register(LPCSTR N, dxRender_Visual* V)
-{
-    // Registration
-    ModelDef M;
-    M.name = N;
-    M.model = V;
-    Models.push_back(M);
-}
-
-void CModelPool::Destroy()
-{
-    // Pool
-    Pool.clear();
-
-    // Registry
-    while (!Registry.empty())
+    if (base->idle.empty())
     {
-        REGISTRY_IT it = Registry.begin();
-        dxRender_Visual* V = (dxRender_Visual*)it->first;
-#ifdef _DEBUG
-        Msg("ModelPool: Destroy object: '%s'", V->dbg_name.c_str());
-#endif
-        DeleteInternal(V, TRUE);
+        dxRender_Visual* const instance = Instance_Duplicate(base->visual);
+        instance->base = base;
+        return instance;
     }
-
-    // Base/Reference
-    for (auto& md : Models)
-    {
-        md.model->Release();
-        xr_delete(md.model);
-    }
-
-    Models.clear();
-
-    // cleanup motions container
-    g_pMotionsContainer->clean(false);
+    dxRender_Visual* const instance = base->idle.back();
+    base->idle.pop_back();
+    instance->Spawn();
+    return instance;
 }
 
-CModelPool::CModelPool()
+Assets::Ticket CModelPool::Announce(pcstr name, const Assets::Order& order, ModelUse use)
 {
-    bLogging = TRUE;
-    bForceDiscard = FALSE;
-    bAllowChildrenDuplicate = TRUE;
-    g_pMotionsContainer = xr_new<motions_container>();
-}
-
-CModelPool::~CModelPool()
-{
-    Destroy();
-    xr_delete(g_pMotionsContainer);
-}
-
-dxRender_Visual* CModelPool::Instance_Find(LPCSTR N)
-{
-    dxRender_Visual* Model = nullptr;
-    xr_vector<ModelDef>::iterator I;
-    for (I = Models.begin(); I != Models.end(); ++I)
+    Named model(name, use);
+    if (ModelBase* base = m_bases.find(model.key))
     {
-        if (I->name[0] && 0 == xr_strcmp(I->name.c_str(), N))
-        {
-            Model = I->model;
-            break;
-        }
+        const bool whole = base->whole;
+        base->users.fetch_sub(1, std::memory_order_release);
+        if (whole)
+            return {};
     }
-    return Model;
+    const std::lock_guard guard(m_asked_lock);
+    Assets::Ticket& ticket = m_asked[model.key];
+    if (!Assets::lane().raise(ticket, order))
+        ticket = Assets::lane().add(std::make_unique<Coming>(*this, std::move(model)), order);
+    return ticket;
 }
 
-dxRender_Visual* CModelPool::Create(const char* name, IReader* data)
-{
-    string_path low_name;
-    VERIFY(xr_strlen(name) < sizeof(low_name));
-    xr_strcpy(low_name, name);
-    xr_strlwr(low_name);
-    if (strext(low_name))
-        *strext(low_name) = 0;
-    //	Msg						("-CREATE %s",low_name);
-
-    // 0. Search POOL
-    POOL_IT it = Pool.find(low_name);
-    if (it != Pool.end())
-    {
-        // 1. Instance found
-        dxRender_Visual* Model = it->second;
-        Model->Spawn();
-        Pool.erase(it);
-        return Model;
-    }
-    else
-    {
-        // 1. Search for already loaded model (reference, base model)
-        dxRender_Visual* Base = Instance_Find(low_name);
-
-        if (nullptr == Base)
-        {
-            // 2. If not found
-            bAllowChildrenDuplicate = FALSE;
-            if (data)
-                Base = Instance_Load(low_name, data, TRUE);
-            else
-                Base = Instance_Load(low_name, TRUE);
-            bAllowChildrenDuplicate = TRUE;
-        }
-        // 3. If found - return (cloned) reference
-        dxRender_Visual* Model = Instance_Duplicate(Base);
-        Registry.emplace(Model, low_name);
-        return Model;
-    }
-}
-
-dxRender_Visual* CModelPool::CreateChild(LPCSTR name, IReader* data)
-{
-    string256 low_name;
-    VERIFY(xr_strlen(name) < 256);
-    xr_strcpy(low_name, name);
-    xr_strlwr(low_name);
-    if (strext(low_name))
-        *strext(low_name) = 0;
-
-    // 1. Search for already loaded model
-    dxRender_Visual* Base = Instance_Find(low_name);
-    if (nullptr == Base)
-    {
-        if (data)
-            Base = Instance_Load(low_name, data, FALSE);
-        else
-            Base = Instance_Load(low_name, FALSE);
-    }
-
-    dxRender_Visual* Model = bAllowChildrenDuplicate ? Instance_Duplicate(Base) : Base;
-    return Model;
-}
-
-void CModelPool::DeleteInternal(dxRender_Visual*& V, BOOL bDiscard)
+void CModelPool::let_go(dxRender_Visual* V, bool discard)
 {
     VERIFY(!g_bRendering);
-    if (!V)
-        return;
     V->Depart();
-    if (bDiscard || bForceDiscard)
-    {
-        Discard(V, TRUE);
-    }
+    ModelBase* const base = V->base;
+    if (base && !discard && base->idle.size() < IDLE_MOST)
+        base->idle.push_back(V);
     else
+        xr_delete(V);
+    if (base)
     {
-        //
-        REGISTRY_IT it = Registry.find(V);
-        if (it != Registry.end())
-        {
-            // Registry entry found - move it to pool
-            Pool.emplace(it->second, V);
-        }
-        else
-        {
-            // Registry entry not-found - just special type of visual / particles / etc.
-            xr_delete(V);
-        }
+        VERIFY(base->users);
+        base->users.fetch_sub(1, std::memory_order_release);
     }
-    V = nullptr;
 }
 
-void CModelPool::Delete(dxRender_Visual*& V, BOOL bDiscard)
+void CModelPool::Delete(dxRender_Visual*& V, bool discard)
 {
-    if (nullptr == V)
+    if (!V)
         return;
     if (g_bRendering)
     {
-        VERIFY(!bDiscard);
+        VERIFY(!discard);
         DeleteLater(V);
     }
     else
-    {
-        DeleteInternal(V, bDiscard);
-    }
-    V = nullptr;
+        let_go(std::exchange(V, nullptr), discard);
 }
 
 void CModelPool::DeleteLater(dxRender_Visual*& V)
@@ -358,90 +344,93 @@ void CModelPool::DeleteQueue()
 {
     VERIFY(!g_bRendering);
     ScopeLock lock{ &ModelsToDeleteLock };
-    for (u32 it = 0; it < ModelsToDelete.size(); it++)
+    // One that goes may queue more.
+    for (size_t i = 0; i < ModelsToDelete.size(); ++i)
     {
-        // DeleteInternal takes a dxRender_Visual*& and can push_back into this very
-        // vector; a reallocation left the reference dangling and the final null-write
-        // corrupted the heap - hand it a copy
-        dxRender_Visual* victim = ModelsToDelete[it];
-        DeleteInternal(victim);
+        if (dxRender_Visual* const visual = ModelsToDelete[i])
+            let_go(visual, false);
     }
     ModelsToDelete.clear();
 }
 
-void CModelPool::Discard(dxRender_Visual*& V, BOOL b_complete)
-{
-    //
-    REGISTRY_IT it = Registry.find(V);
-    if (it != Registry.end())
-    {
-        // Pool - OK
-
-        // Base
-        const shared_str& name = it->second;
-        xr_vector<ModelDef>::iterator I = Models.begin();
-        xr_vector<ModelDef>::iterator I_e = Models.end();
-
-        for (; I != I_e; ++I)
-        {
-            if (I->name == name)
-            {
-                if (b_complete || strchr(name.c_str(), '#'))
-                {
-                    VERIFY(I->refs > 0);
-                    I->refs--;
-                    if (0 == I->refs)
-                    {
-                        bForceDiscard = TRUE;
-                        I->model->Release();
-                        xr_delete(I->model);
-                        Models.erase(I);
-                        bForceDiscard = FALSE;
-                    }
-                    break;
-                }
-                else
-                {
-                    if (I->refs > 0)
-                        I->refs--;
-                    break;
-                }
-            }
-        }
-        // Registry
-        xr_delete(V);
-        //.		xr_free			(name);
-        Registry.erase(it);
-    }
-    else
-    {
-        // Registry entry not-found - just special type of visual / particles / etc.
-        xr_delete(V);
-    }
-    V = nullptr;
-}
-
 void CModelPool::Prefetch()
 {
-    Logging(FALSE);
-    // prefetch visuals
     string256 section;
     strconcat(sizeof(section), section, "prefetch_visuals_", g_pGamePersistent->m_game_params.m_game_type);
     const CInifile::Sect& sect = pSettings->r_section(section);
-    for (auto I = sect.Data.cbegin(); I != sect.Data.cend(); ++I)
+    for (const CInifile::Item& item : sect.Data)
+        Announce(item.first.c_str(), {Assets::Priority::Prefetch, 0.f, this});
+    Assets::lane().finish_all_of(this);
+    for (const CInifile::Item& item : sect.Data)
     {
-        const CInifile::Item& item = *I;
-        dxRender_Visual* V = Create(item.first.c_str());
-        Delete(V, FALSE);
+        if (ModelBase* base = m_bases.find(Named(item.first.c_str(), ModelUse::World).key))
+            m_kept.push_back(base);
     }
-    Logging(TRUE);
 }
 
-void CModelPool::ClearPool(BOOL b_complete)
+void CModelPool::drop_idle()
 {
-    for (auto& v : Pool)
-        Discard(v.second, b_complete);
-    Pool.clear();
+    m_bases.for_each([](const shared_str&, ModelBase& base) {
+        for (dxRender_Visual* instance : base.idle)
+            xr_delete(instance);
+        base.idle.clear();
+    });
+}
+
+void CModelPool::ClearPool(bool complete)
+{
+    drop_idle();
+    if (complete)
+    {
+        for (ModelBase* base : m_kept)
+            base->users.fetch_sub(1, std::memory_order_release);
+        m_kept.clear();
+    }
+    m_bases.drop_unused([complete](const shared_str&, const ModelBase& base) { return complete || base.of_level; });
+}
+
+// A shader is made for the settings of its time: the models kept from before a change of them are read again.
+void CModelPool::OnLevelLoad()
+{
+    if (m_settings.Changed().empty())
+        return;
+    const bool kept = !m_kept.empty();
+    ClearPool(true);
+    m_settings.Remember();
+    if (kept)
+        Prefetch();
+}
+
+void CModelPool::make_room(u32 keep_ms)
+{
+    const u32 now = Device.dwTimeContinual;
+    m_bases.sweep(now, MODEL_ROOM, keep_ms);
+    motion_sets::sweep(now, MOTION_ROOM, keep_ms);
+    m_room_made_ms = now;
+
+    const std::lock_guard guard(m_asked_lock);
+    for (auto it = m_asked.begin(); it != m_asked.end();)
+    {
+        const auto one = it++;
+        if (!Assets::lane().pending(one->second))
+            m_asked.erase(one);
+    }
+}
+
+void CModelPool::OnFrame()
+{
+    DeleteQueue();
+    if (Device.dwTimeContinual - m_room_made_ms >= ROOM_PERIOD_MS)
+        make_room(KEEP_MS);
+}
+
+void CModelPool::OnLevelUnload()
+{
+    DeleteQueue();
+    ClearPool(false);
+    // The first call finds what is unused now, the second lets go of it.
+    make_room(0);
+    make_room(0);
 }
 
 // A particle group spawns its child effects from OnFrame, which the parallel graph-build
@@ -475,84 +464,48 @@ dxRender_Visual* CModelPool::CreatePG(PS::CPGDef* source)
 
 void CModelPool::dump()
 {
+    u32 count = 0;
     Log("--- model pool --- begin:");
-    u32 sz = 0;
-    u32 k = 0;
-    for (xr_vector<ModelDef>::iterator I = Models.begin(); I != Models.end(); ++I)
-    {
-        CKinematics* K = PCKinematics(I->model);
-        if (K)
-        {
-            u32 cur = K->mem_usage(false);
-            sz += cur;
-            Msg("#%3d: [%3d/%5d Kb] - %s", k++, I->refs, cur / 1024, I->name.c_str());
-        }
-    }
-    Msg("--- models: %d, mem usage: %d Kb ", k, sz / 1024);
-    sz = 0;
-    k = 0;
-    int free_cnt = 0;
-    for (REGISTRY_IT it = Registry.begin(); it != Registry.end(); ++it)
-    {
-        CKinematics* K = PCKinematics((dxRender_Visual*)it->first);
-        VERIFY(K);
-        if (K)
-        {
-            u32 cur = K->mem_usage(true);
-            sz += cur;
-            bool b_free = (Pool.find(it->second) != Pool.end());
-            if (b_free)
-                ++free_cnt;
-            Msg("#%3d: [%s] [%5d Kb] - %s", k++, (b_free) ? "free" : "used", cur / 1024, it->second.c_str());
-        }
-    }
-    Msg("--- instances: %d, free %d, mem usage: %d Kb ", k, free_cnt, sz / 1024);
+    m_bases.for_each([&count](const shared_str& name, const ModelBase& base) {
+        Msg("#%3u: [%3u used, %zu idle] [%5zu + %5zu Kb] - %s", count++, base.users.load(), base.idle.size(),
+            base.system / 1024, base.video / 1024, name.c_str());
+    });
     Log("--- model pool --- end.");
+    report();
 }
 
-void CModelPool::memory_stats(u32& vb_mem_video, u32& vb_mem_system, u32& ib_mem_video, u32& ib_mem_system)
+void CModelPool::report()
 {
-    vb_mem_video = 0;
-    vb_mem_system = 0;
-    ib_mem_video = 0;
-    ib_mem_system = 0;
-
-    for (auto& md : Models)
-    {
-        dxRender_Visual* ptr = md.model;
-        Fvisual* vis_ptr = smart_cast<Fvisual*>(ptr);
-
-        if (!vis_ptr || !vis_ptr->m_fast || !vis_ptr->m_fast->p_rm_Indices || !vis_ptr->m_fast->p_rm_Vertices)
-            continue;
-
-        ib_mem_video += vis_ptr->m_fast->p_rm_Indices->GetVideoMemoryUsage();
-        ib_mem_system += vis_ptr->m_fast->p_rm_Indices->GetSystemMemoryUsage();
-        vb_mem_video += vis_ptr->m_fast->p_rm_Vertices->GetVideoMemoryUsage();
-        vb_mem_system += vis_ptr->m_fast->p_rm_Vertices->GetSystemMemoryUsage();
-    }
+    u32 models = 0, unused = 0, coming = 0, users = 0;
+    size_t idle = 0, system = 0, video = 0, unused_bytes = 0;
+    m_bases.for_each([&](const shared_str&, const ModelBase& base) {
+        const u32 now = base.users;
+        ++models;
+        coming += !base.whole;
+        users += now;
+        idle += base.idle.size();
+        system += base.system;
+        video += base.video;
+        if (!now)
+        {
+            ++unused;
+            unused_bytes += ModelTraits::bytes(base);
+        }
+    });
+    constexpr size_t MB = size_t(1) << 20;
+    Msg("* models: %u, %zu MB in memory and %zu MB on the card (room %zu MB); %u references, %zu idle instances", models,
+        system / MB, video / MB, MODEL_ROOM / MB, users, idle);
+    Msg("* models: %u unreferenced, %zu MB; %u not whole yet; %zu kept by the settings", unused, unused_bytes / MB, coming,
+        m_kept.size());
+    Msg("* motions: %zu MB (room %zu MB)", motion_sets::bytes() / MB, MOTION_ROOM / MB);
 }
 
 size_t CModelPool::memory_usage()
 {
-    size_t result = 0;
-    for (const auto& model : Models)
-    {
-        if (CKinematics* kinematics = PCKinematics(model.model))
-            result += kinematics->mem_usage(false);
-    }
-    for (const auto& instance : Registry)
-    {
-        if (CKinematics* kinematics = PCKinematics(instance.first))
-            result += kinematics->mem_usage(true);
-    }
-
-    u32 vertexVideo = 0;
-    u32 vertexSystem = 0;
-    u32 indexVideo = 0;
-    u32 indexSystem = 0;
-    memory_stats(vertexVideo, vertexSystem, indexVideo, indexSystem);
-    result += vertexVideo + vertexSystem + indexVideo + indexSystem;
-    return result;
+    size_t instances = 0;
+    m_bases.for_each([&instances](const shared_str&, const ModelBase& base) {
+        instances += (base.users + base.idle.size()) * instance_bytes(base);
+    });
+    return m_bases.bytes() + instances;
 }
-
 } // namespace xray::render

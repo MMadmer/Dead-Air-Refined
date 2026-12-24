@@ -53,6 +53,7 @@ private:
     IdMarks<no_id> m_listeners;
     // What the walks over the objects go through: a call may activate, put to sleep or queue an object meanwhile.
     Objects update_snapshot;
+    xr_vector<u16> m_last; // by id: the destroyed ones go before their turn
     Objects m_destroying;
     ObjectUpdateStatistics stats;
     u32 statsFrame;
@@ -83,7 +84,11 @@ private:
     void tell_listeners();
 
 public:
-    void Update(bool bForce);
+    // The frame update of the objects that asked for one, by their ids, a carrier before what it carries. `last` with all
+    // it carries waits for UpdateLast. Either ends with the destroyed ones gone.
+    void Update(IGameObject* last = nullptr);
+    [[nodiscard]] bool LastWaits() const { return !m_last.empty(); }
+    void UpdateLast();
     void ProcessDestroyQueue();
 
     void net_Register(IGameObject* O);

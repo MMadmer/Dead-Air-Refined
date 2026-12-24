@@ -28,6 +28,7 @@ public:
         }
         m_busy.store(true, std::memory_order_relaxed);
         m_task = &TaskScheduler->AddTask([this, work = std::forward<Function>(work)] {
+            const Prof::Zone zone("sound");
             work();
             m_busy.store(false, std::memory_order_release);
         });

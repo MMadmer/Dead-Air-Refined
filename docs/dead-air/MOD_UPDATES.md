@@ -461,7 +461,7 @@ before its version on the card - only when its files are, byte for byte, a relea
 names:
 
 - the list is the remote document `official` (`official.dar` on the branch `remote`, the one that
-  carries the menu's community panel; `src/xrGame/ui/RemoteConfig.cpp`), the copy the last start kept
+  carries the menu's community panel; `src/xrServices/RemoteConfig.cpp`), the copy the last start kept
   serving until a newer one comes. Its text is a signed text file (MOD_CATALOG 3.1) whose body is
   the content digests of every release of every official module, one a line, and nothing else - no
   module ids, no versions: a module is official when its digest is among them. The signing key's public half

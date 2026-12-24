@@ -50,6 +50,7 @@ VkDeviceSize AlignUp(VkDeviceSize value, VkDeviceSize alignment)
 
 std::atomic<LogSink> g_logSink{nullptr};
 HoldUps g_holdUps;
+Zones g_zones;
 std::mutex g_logLock;
 std::mutex g_onceLock;
 
@@ -318,6 +319,19 @@ HoldUp::~HoldUp()
 {
     if (g_holdUps.end)
         g_holdUps.end(m_place, m_pipeline);
+}
+
+void SetZones(const Zones& zones)
+{
+    g_zones = zones;
+}
+
+Zone::Zone(const char* name) : m_on(g_zones.begin && g_zones.begin(name)) {}
+
+Zone::~Zone()
+{
+    if (m_on)
+        g_zones.end();
 }
 
 void Log(const char* fmt, ...)

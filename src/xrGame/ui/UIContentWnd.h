@@ -4,7 +4,7 @@
 #pragma once
 
 #include "UIDialogWnd.h"
-#include "ContentService.h"
+#include "xrServices/ContentService.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
 
 class CUIStatic;

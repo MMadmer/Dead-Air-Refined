@@ -6,6 +6,7 @@
 
 #include <mutex>
 #include <optional>
+#include <typeinfo>
 
 namespace xray::frame
 {
@@ -25,7 +26,7 @@ public:
     template <auto Method, typename T>
     void add(T* object, const void* key = nullptr)
     {
-        add({&invoke<Method, T>, object, key});
+        add({&invoke<Method, T>, object, key, &typeid(T)});
     }
 
     template <auto Method, typename T>
@@ -52,6 +53,7 @@ private:
         void (*run)(void*);
         void* object;
         const void* key;
+        const std::type_info* type{}; // names the work for the profiler
 
         [[nodiscard]] bool same(const Work& other) const { return run == other.run && object == other.object; }
     };

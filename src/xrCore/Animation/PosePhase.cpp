@@ -52,6 +52,7 @@ void Phase::publish()
     m_turn.fetch_add(1, std::memory_order_acq_rel);
 
     xr_parallel_for(TaskRange<size_t>(0, m_making.size(), 1), [this](const TaskRange<size_t>& part) {
+        const Prof::Zone zone("poses: bones");
         for (size_t i = part.begin(); i != part.end(); ++i)
             if (m_making[i])
                 m_making[i]->pose_make();

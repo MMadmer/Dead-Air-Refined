@@ -2,135 +2,80 @@
 #include "WeaponStatMgun.h"
 #include "Level.h"
 #include "entity_alive.h"
-#include "HudSound.h"
 #include "Actor.h"
 #include "ActorEffector.h"
 #include "EffectorShot.h"
 #include "Weapon.h"
 
-const Fvector& CWeaponStatMgun::get_CurrentFirePoint() { return m_fire_pos; }
-const Fmatrix& CWeaponStatMgun::get_ParticlesXFORM() { return m_fire_bone_xform; }
 void CWeaponStatMgun::FireStart()
 {
-    if (m_firing_disabled)
-        return;
-
-    m_dAngle.set(0.0f, 0.0f);
-    inheritedShooting::FireStart();
+    if (!m_firing_disabled)
+        inheritedShooting::FireStart();
 }
 
 void CWeaponStatMgun::FireEnd()
 {
-    m_dAngle.set(0.0f, 0.0f);
     inheritedShooting::FireEnd();
-    StopFlameParticles();
     RemoveShotEffector();
 }
 
 void CWeaponStatMgun::UpdateFire()
 {
-    // The section's heat numbers are per frame of a game that runs at 60 of them.
-    const float frames = Device.fTimeDelta * 60.f;
-
-    inheritedShooting::UpdateFlameParticles();
-    inheritedShooting::UpdateLight();
-
+    if (Owner() || IsWorking())
+        m_mount.update(Device.fTimeDelta);
     if (m_overheat_enabled)
-    {
-        m_overheat_value -= m_overheat_decr_quant * frames;
-        if (m_overheat_value < 100.f)
-        {
-            if (p_overheat)
-            {
-                if (p_overheat->IsPlaying())
-                    p_overheat->Stop(false);
-                CParticlesObject::Destroy(p_overheat);
-            }
-            if (m_firing_disabled)
-                m_firing_disabled = false;
-        }
-        else {
-            if (p_overheat)
-            {
-                Fmatrix pos;
-                pos.set(get_ParticlesXFORM());
-                pos.c.set(get_CurrentFirePoint());
-                p_overheat->SetXFORM(pos);
-            }
-        }
-    }
-
-    if (!IsWorking())
-    {
-        m_fire_clock.advance(Device.fTimeDelta, false);
-        clamp(m_overheat_value, 0.0f, m_overheat_threshold);
-        return;
-    }
-
-    if (m_overheat_enabled)
-    {
-        m_overheat_value += m_overheat_time_quant * frames;
-        clamp(m_overheat_value, 0.0f, m_overheat_threshold);
-
-        if (m_overheat_value >= 100.f)
-        {
-            if (!p_overheat)
-            {
-                p_overheat = CParticlesObject::Create(m_overheat_particles.c_str(),FALSE);
-                Fmatrix pos;
-                pos.set(get_ParticlesXFORM());
-                pos.c.set(get_CurrentFirePoint());
-                p_overheat->SetXFORM(pos);
-                p_overheat->Play(false);
-            }
-
-            if (m_overheat_value >= m_overheat_threshold)
-            {
-                m_firing_disabled = true;
-                FireEnd();
-                m_fire_clock.advance(Device.fTimeDelta, false);
-                return;
-            }
-        }
-    }
-
-    m_fire_clock.advance(Device.fTimeDelta, true);
-    AimAlong(m_fire_pos, m_fire_dir);
-    if (!m_fire_clock.due())
-    {
-        angle_lerp(m_dAngle.x, 0.f, 5.f, Device.fTimeDelta);
-        angle_lerp(m_dAngle.y, 0.f, 5.f, Device.fTimeDelta);
-    }
-    while (IsWorking() && m_fire_clock.due())
-    {
-        OnShot();
-        m_fire_clock.shot(fOneShotTime);
-    }
+        UpdateHeat(Device.fTimeDelta);
+    UpdateGun(Device.fTimeDelta, IsWorking());
 }
 
-void CWeaponStatMgun::OnShot()
+void CWeaponStatMgun::UpdateHeat(const float dt)
 {
-    VERIFY(Owner());
+    // The section's heat numbers are per frame of a game that runs at 60 of them.
+    const float frames = dt * 60.f;
+    // Smoke is seen from here on, and an overheated gun fires again below it.
+    constexpr float hot = 100.f;
 
-    Fvector pos, dir;
-    LineOfShot(pos, dir);
-    FireBullets(pos, dir, fireDispersionBase, *m_Ammo, Owner()->ID(), ID(), ::Random.randI(0,30));
+    m_overheat_value -= m_overheat_decr_quant * frames;
+    if (m_overheat_value < hot)
+    {
+        StopOverheatParticles();
+        m_firing_disabled = false;
+    }
+    if (IsWorking())
+        m_overheat_value += m_overheat_time_quant * frames;
+    clamp(m_overheat_value, 0.f, m_overheat_threshold);
 
-    StartShotParticles();
+    if (IsWorking() && m_overheat_value >= hot)
+    {
+        if (!p_overheat)
+        {
+            p_overheat = CParticlesObject::Create(m_overheat_particles.c_str(), FALSE);
+            p_overheat->SetXFORM(m_mount.muzzle());
+            p_overheat->Play(false);
+        }
+        if (m_overheat_value >= m_overheat_threshold)
+        {
+            m_firing_disabled = true;
+            FireEnd();
+        }
+    }
+    if (p_overheat)
+        p_overheat->SetXFORM(m_mount.muzzle());
+}
 
-    if (m_bLightShotEnabled)
-        Light_Start();
+void CWeaponStatMgun::StopOverheatParticles()
+{
+    if (!p_overheat)
+        return;
+    if (p_overheat->IsPlaying())
+        p_overheat->Stop(false);
+    CParticlesObject::Destroy(p_overheat);
+}
 
-    StartFlameParticles();
-    StartSmokeParticles(m_fire_pos, zero_vel);
-    OnShellDrop(m_fire_pos, zero_vel);
-
-    bool b_hud_mode = (Level().CurrentEntity() == smart_cast<IGameObject*>(Owner()));
-    m_sounds.PlaySound("sndShot", m_fire_pos, Owner(), b_hud_mode);
-
+void CWeaponStatMgun::Shoot(const combat::Line& line)
+{
+    inheritedShooting::Shoot(line);
     AddShotEffector();
-    m_dAngle.set(::Random.randF(-fireDispersionBase, fireDispersionBase),
-        ::Random.randF(-fireDispersionBase, fireDispersionBase));
 }
 
 void CWeaponStatMgun::AddShotEffector()

@@ -1021,6 +1021,7 @@ void Device::RunSubmitJob(SubmitJob& job)
         submit.pSignalSemaphoreInfos = job.signals;
         VkResult result;
         {
+            const Zone zone("submits");
             std::lock_guard lock(graphicsQueueLock);
             result = g_vk.vkQueueSubmit2(graphicsQueue, 1, &submit, VK_NULL_HANDLE);
         }

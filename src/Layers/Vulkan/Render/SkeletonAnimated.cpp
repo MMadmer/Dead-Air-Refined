@@ -5,6 +5,8 @@
 #include "SkeletonAnimated.h"
 
 #include "AnimationKeyCalculate.h"
+#include "ModelRest.h"
+#include "MotionSets.h"
 #include "SkeletonX.h"
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
 #include "xrCore/FMesh.hpp"
@@ -15,11 +17,9 @@
 #include "xrCore/dump_string.h"
 #endif
 
-extern shared_str current_player_hud_sect;
 extern xr_vector<shared_str> g_player_hud_extra_omf;
 extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
 extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
-extern int g_player_hud_model_loading;
 
 namespace xray::render
 {
@@ -162,11 +162,11 @@ MotionID CKinematicsAnimated::LL_MotionID(LPCSTR B)
 }
 u16 CKinematicsAnimated::LL_PartID(LPCSTR B)
 {
-    if (!m_Partition)
+    if (!m_rig)
         return BI_NONE;
     for (u16 id = 0; id < MAX_PARTS; id++)
     {
-        CPartDef& P = (*m_Partition)[id];
+        const CPartDef& P = m_rig->parts.part(id);
         if (!P.Name)
             continue;
         if (0 == xr_stricmp(B, P.Name.c_str()))
@@ -264,43 +264,6 @@ void CKinematicsAnimated::LL_CloseCycle(u16 part, u8 mask_channel /*= (1<<0)*/)
 // far out of bounds; the garbage then explodes inside shared_motions::motion_def - the top
 // crash signature of the combat reports. The same hole exists upstream, so refuse the id
 // loudly here instead of dereferencing garbage.
-// A motion set attached to a rig it was not made for (a mod's hands model, a foreign omf in
-// [player_hud_extra_omf]) resolves its cycle names, but the bones the omf never heard of carry
-// no track: the blend then dereferences a null track at the first bone calculation. Such a
-// cycle is refused here, once per motion set, instead of crashing the frame.
-bool CKinematicsAnimated::motion_tracks_complete(u16 part, MotionID motion_ID)
-{
-    if (!motion_id_usable(motion_ID, "LL_PlayCycle"))
-        return false;
-    SMotionsSlot& slot = m_Motions[motion_ID.slot];
-    const auto has_track = [&](u32 bone) {
-        return bone < slot.bone_motions.size() && slot.bone_motions[bone] &&
-            motion_ID.idx < slot.bone_motions[bone]->size();
-    };
-    const CPartDef& P = (*m_Partition)[part];
-    u32 missing = has_track(LL_GetBoneRoot()) ? u32(-1) : u32(LL_GetBoneRoot());
-    for (u32 i = 0; missing == u32(-1) && i < P.bones.size(); ++i)
-        if (!has_track(P.bones[i]))
-            missing = P.bones[i];
-    if (missing == u32(-1))
-        return true;
-    if (!slot.tracks_refused)
-    {
-        slot.tracks_refused = true;
-        pcstr motion_name = "?";
-        for (const auto& [name, idx] : *slot.motions.motion_map())
-            if (idx == motion_ID.idx)
-            {
-                motion_name = name.c_str();
-                break;
-            }
-        Msg("! MODEL: cycle [%s] of motion set [%s] has no track for bone [%s] - the set belongs to another rig, "
-            "its cycles are not played",
-            motion_name, slot.motions.id().c_str(), missing < bones->size() ? (*bones)[missing]->name.c_str() : "?");
-    }
-    return false;
-}
-
 bool CKinematicsAnimated::motion_id_usable(MotionID motion_ID, pcstr caller)
 {
     if (motion_ID.valid() && motion_ID.slot < m_Motions.size() &&
@@ -406,9 +369,9 @@ CBlend* CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bMi
     }
     if (part >= MAX_PARTS)
         return nullptr;
-    if (!m_Partition->part(part).Name)
+    if (!m_rig->parts.part(part).Name)
         return nullptr;
-    if (!motion_tracks_complete(part, motion_ID))
+    if (!motion_id_usable(motion_ID, "LL_PlayCycle"))
         return nullptr;
 
     float effective_minimum_time = m_blend_min_time ? AnimationBlend::g_min_time : 0.f;
@@ -437,7 +400,7 @@ CBlend* CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bMi
         else
             LL_CloseCycle(part, 1 << channel);
     }
-    CPartDef& P = (*m_Partition)[part];
+    const CPartDef& P = m_rig->parts.part(part);
     CBlend* B = IBlend_Create();
 
     _DBG_SINGLE_USE_MARKER;
@@ -560,7 +523,7 @@ void CKinematicsAnimated::DestroyCycle(CBlend& B)
     if (GetBlendDestroyCallback())
         GetBlendDestroyCallback()->BlendDestroy(B);
     B.set_free_state();
-    const CPartDef& P = m_Partition->part(B.bone_or_part);
+    const CPartDef& P = m_rig->parts.part(B.bone_or_part);
     for (u32 i = 0; i < P.bones.size(); i++)
         Bone_Motion_Stop_IM((*bones)[P.bones[i]], &B);
 }
@@ -577,7 +540,7 @@ void CKinematicsAnimated::LL_UpdateTracks(float dt, bool b_force, bool leave_ble
     // Cycles
     for (u16 part = 0; part < MAX_PARTS; part++)
     {
-        if (!m_Partition->part(part).Name)
+        if (!m_rig->parts.part(part).Name)
             continue;
         I = blend_cycles[part].begin();
         E = blend_cycles[part].end();
@@ -689,7 +652,7 @@ void CKinematicsAnimated::UpdateTracks()
 
 void CKinematicsAnimated::Release()
 {
-
+    xr_delete(m_rig);
     inherited::Release();
 }
 
@@ -721,7 +684,7 @@ void CKinematicsAnimated::Copy(dxRender_Visual* P)
 
     CKinematicsAnimated* pFrom = (CKinematicsAnimated*)P;
     PCOPY(m_Motions);
-    PCOPY(m_Partition);
+    PCOPY(m_rig);
 
     IBlend_Startup();
 }
@@ -780,10 +743,18 @@ CBlend* CKinematicsAnimated::IBlend_Create()
     FATAL("Too many blended motions requisted");
     return nullptr;
 }
-// A module's description of the model sets its named animations' speed and flags. Motions are shared by
-// the file they come from, so only the model's own are changed: the ones inside it and its own
-// <model>.omf; a motion of another file would change for every model that uses that file.
-void CKinematicsAnimated::describe_motions(pcstr model_name)
+MotionVec* CKinematicsAnimated::Rig::stand(const CBoneData& bone, const xr_vector<u32>& frames)
+{
+    MotionVec& tracks = *standing.emplace_back(xr_make_unique<MotionVec>(frames.size()));
+    for (size_t i = 0; i < frames.size(); ++i)
+        tracks[i].stand(bone.bind_transform, frames[i]);
+    return &tracks;
+}
+
+// A module's description of the model sets the speed and the flags of the model's own motions as they are read
+// (motions_value::load): the ones inside it and its own <model>.omf. A motion of another file would change for every model
+// that uses that file, so it keeps its own.
+void CKinematicsAnimated::check_described_motions(pcstr model_name) const
 {
     const XMS::Assets::Model* described = XMS::Assets::FindModel(model_name);
     if (!described || described->animations.empty())
@@ -793,31 +764,21 @@ void CKinematicsAnimated::describe_motions(pcstr model_name)
     {
         const shared_str name = row.name.c_str();
         pcstr shared_from = nullptr;
-        bool done = false;
+        bool own = false;
         for (const SMotionsSlot& slot : m_Motions)
         {
-            u16 index = u16(-1);
-            for (const accel_map* map : {slot.motions.cycle(), slot.motions.fx()})
-                if (const auto it = map->find(name); it != map->end())
-                    index = it->second;
-            if (index == u16(-1))
+            if (!slot.motions.motion_map()->contains(name))
                 continue;
             pcstr id = slot.motions.id().c_str();
             if (xr_stricmp(id, own_inside.c_str()) && xr_stricmp(id, own_file.c_str()))
-            {
                 shared_from = id;
-                continue;
-            }
-            CMotionDef* def = slot.motions.motion_def(index);
-            if (row.has_speed)
-                def->speed = def->Quantize(row.speed);
-            def->flags = u16((def->flags | row.set) & ~row.clear);
-            done = true;
+            else
+                own = true;
         }
-        if (!done && shared_from)
+        if (!own && shared_from)
             Msg("! %s: animation '%s' comes from %s, which other models share - it keeps its speed and flags",
                 described->file.c_str(), row.name.c_str(), shared_from);
-        else if (!done)
+        else if (!own)
             Msg("! %s: the model has no animation '%s'", described->file.c_str(), row.name.c_str());
     }
 }
@@ -828,36 +789,22 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
 
     // Globals
     blend_instances = nullptr;
-    m_Partition = nullptr;
+    m_rig = xr_new<Rig>();
     Update_LastTime = 0;
 
+    bool found_all = true;
     const auto loadOMF = [&](LPCSTR _path)
     {
         string_path fn;
-        if (!FS.exist(fn, "$level$", _path))
+        if (!FS.exist(fn, "$level$", _path) && !FS.exist(fn, "$game_meshes$", _path))
         {
-            if (!FS.exist(fn, "$game_meshes$", _path))
-            {
-                xrDebug::Fatal(DEBUG_INFO, "Can't find motion file '%s'\nsection '%s'\nmodel '%s'", _path, current_player_hud_sect.c_str(), N);
-            }
+            found_all = false;
+            ModelRest::fail("Can't find motion file '%s'\nmodel '%s'", _path, N);
         }
-
-        // Check compatibility
-        m_Motions.push_back(SMotionsSlot());
-        bool create_res = true;
-        if (!g_pMotionsContainer->has(_path)) //optimize fs operations
-        {
-            IReader* MS = FS.r_open(fn);
-            create_res = m_Motions.back().motions.create(_path, MS, bones);
-            FS.r_close(MS);
-        }
-        if (create_res)
-            m_Motions.back().motions.create(_path, nullptr, bones);
+        else if (shared_motions set = motion_sets::of_file(_path, fn, *bones))
+            m_Motions.push_back({std::move(set)});
         else
-        {
-            m_Motions.pop_back();
-            Msg("! error in model [%s]. Unable to load motion file '%s', section '%s'.", N, _path, current_player_hud_sect.c_str());
-        }
+            Msg("! error in model [%s]. Unable to load motion file '%s'.", N, _path);
     };
 
     // Load animation
@@ -866,7 +813,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
         string_path items_nm;
         data->r_stringZ(items_nm, sizeof(items_nm));
         u32 set_cnt = _GetItemCount(items_nm);
-        R_ASSERT2(set_cnt < MAX_ANIM_SLOT, make_string("section '%s'\nmodel '%s'", current_player_hud_sect.c_str(), N).c_str());
+        R_ASSERT2(set_cnt < MAX_ANIM_SLOT, make_string("model '%s'", N).c_str());
         m_Motions.reserve(set_cnt);
         string_path nm;
         for (u32 k = 0; k < set_cnt; ++k)
@@ -925,15 +872,14 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
     {
         string_path nm;
         strconcat(sizeof(nm), nm, N, ".ogf");
-        m_Motions.push_back(SMotionsSlot());
-        m_Motions.back().motions.create(nm, data, bones);
+        if (shared_motions set = motion_sets::of_model(nm, *data, *bones))
+            m_Motions.push_back({std::move(set)});
     }
 
     // The player HANDS model takes EXTRA motion files on top of its authored refs (the 3D PDA
-    // hand set lives in its own .omf, and the hands models list their omfs explicitly). Gated
-    // by the load flag so ordinary models skip the loop entirely; a missing file only logs -
-    // loadOMF's own Fatal is reserved for refs authored into the model.
-    if (g_player_hud_model_loading)
+    // hand set lives in its own .omf, and the hands models list their omfs explicitly); a missing
+    // file only logs - loadOMF's own failure is reserved for refs authored into the model.
+    if (dwFlags & VLOAD_HANDS)
     {
         // Rig-family variants first: a hands model whose path matches a variant substring
         // (the exo family has its own bind pose) loads the matching retargeted file(s)
@@ -985,24 +931,23 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
         }
     }
 
-    R_ASSERT2(m_Motions.size(), make_string("section '%s'\nmodel '%s'", current_player_hud_sect.c_str(), N).c_str());
+    if (!found_all)
+        return;
+    R_ASSERT2(m_Motions.size(), make_string("model '%s'", N).c_str());
 
-    m_Partition = m_Motions[0].motions.partition();
-    m_Partition->load(this, N);
+    m_rig->parts.load(this, N, m_Motions[0].motions.parts());
 
-    // initialize motions
-    for (auto &m_it : m_Motions)
+    for (SMotionsSlot& slot : m_Motions)
     {
-        SMotionsSlot& MS = m_it;
-        MS.bone_motions.resize(bones->size());
-        for (u32 i = 0; i < bones->size(); i++)
+        slot.bone_motions.reserve(bones->size());
+        for (const CBoneData* bone : *bones)
         {
-            CBoneData* BD = (*bones)[i];
-            MS.bone_motions[i] = MS.motions.bone_motions(BD->name);
+            MotionVec* const tracks = slot.motions.bone_motions(bone->name);
+            slot.bone_motions.push_back(tracks ? tracks : m_rig->stand(*bone, slot.motions.frames()));
         }
     }
 
-    describe_motions(N);
+    check_described_motions(N);
 
     // Init blend pool
     IBlend_Startup();
@@ -1025,10 +970,7 @@ void CKinematicsAnimated::LL_BuldBoneMatrixDequatize(const CBoneData* bd, u8 cha
         int& b_count = keys.chanel_blend_conts[channel];
         CKey* D = &keys.keys[channel][b_count];
         keys.blends[channel][b_count] = B;
-        CMotion* motion = LL_GetMotion(B->motionID, SelfID);
-        if (!motion)
-            continue;
-        CMotion& M = *motion;
+        CMotion& M = *LL_GetMotion(B->motionID, SelfID);
         Dequantize(*D, *B, M);
 
         if (channels.rule(channel).extern_ == animation::add)

@@ -99,7 +99,6 @@ public:
     virtual void Initialize();
     virtual void Destroy();
 
-    virtual void OnDeviceInitialize() {}
 
     void OnFrame();
     void OnEvent(EVENT E, u64 P1, u64 P2) override;

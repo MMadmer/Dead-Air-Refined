@@ -8,9 +8,9 @@ class CWeaponBM16 : public CWeaponShotgun
 
 public:
     ~CWeaponBM16() override;
-    void Load(LPCSTR section) override;
 
 protected:
+    bool TakeSounds(const shared_str& section, bool test) override;
     void PlayAnimShoot() override;
     void PlayAnimReload() override;
     void PlayReloadSound() override;

@@ -200,8 +200,8 @@ void da_ai_pre_memory(CAI_Stalker& npc, float dt);
 void da_ai_post_memory(CAI_Stalker& npc, float dt);
 // Every frame on the main thread (UpdateCL), before the object handler is queued for a worker thread.
 void da_ai_update_cl(CAI_Stalker& npc);
-// Asked by a firing weapon each update (main thread): false stops the queue. True for everyone but AI stalkers.
-bool da_ai_may_fire(IGameObject& owner);
+// Asked by a firing weapon each update (main thread): false stops the queue.
+bool da_ai_may_fire(const CAI_Stalker& npc);
 
 void da_ai_on_hit(CAI_Stalker& npc, const SHit& hit);
 void da_ai_on_death(CAI_Stalker& npc, IGameObject* who);

@@ -360,9 +360,10 @@ post_upscale post_mblur post_final post_pp`), the registered fields (`trees_cpu`
 `grass_cpu`, `grass_mesh`), `frames=` and `named=` (the share of the frame some slot covers). The anatomy follows in
 `[gpu.scene]`, `[gpu.sun]`, `[gpu.combine]`, `[gpu.rt]` and `[gpu.rest]` lines (every slot inside its parent, the time
 no child covers), then the geometry counts of the G-buffer, the sun and the local lights. `frame` is `CRender::Render`
-from the CPU/GPU sync point on, its first timestamp riding with the frame's own work. No timer runs while
-`r__gpu_log` is 0; a slot costs two timestamps. On the same cadence GPU-driven trees print
-`* [gd] instances main=.. shadow=.. draws=.. records=.. views=..` and the offloads' auto choice
+from the CPU/GPU sync point on, its first timestamp riding with the frame's own work. A slot costs two timestamps;
+with `r__gpu_log` 0 only `frame` and the passes ahead of the anatomy are timed. On the same cadence GPU-driven trees print
+`* [gd] instances main=.. shadow=.. draws=.. records=.. views=..`, the frame's pace `* [pace]` (section 9) and the
+offloads' auto choice
 `* [offload] path= cpu= gpu= frame= ms warmup= s` (`render-features/gpudriven.md` 3.13).
 `tools/qa/stand/Invoke-StandPerf.ps1` parses every `key=<number>`.
 
@@ -524,6 +525,14 @@ objects and characters (the frame's skinned vertices, section 17), traced by inl
 - **Anti-Lag.** With `VK_AMD_anti_lag` (the `antiLag` feature) `vkAntiLagUpdateAMD` is called before the frame's input
   is read and before its present, with the same frame index (`gvk::AntiLagUpdate`). Off hands the control back to
   AMD's driver and its own setting. The extension has no boost: On is all the row offers.
+- **The late start**, with the mode or without and on any card (`Deferred/da_frame_pace.cpp`, `LateStart.h`). A frame
+  may not draw before the card has finished the frame before the last. While a frame gets from its input to the card in
+  2.5 ms less than the card needs for one - the main thread's work and what the recording thread takes longer than it,
+  the longest of the last seconds -, the frame waits for that at its start, ahead of the input, and not ahead of the
+  drawing: the input is younger by the time of the wait, up to a whole frame of the card, and no frame is lost,
+  because the card still has a frame to work on. Under 1.5 ms the wait goes back to the drawing. With `r__gpu_log N`
+  the log says `* [pace] cpu= tail= gpu= frame= ms late=`: the main thread's work, the recording thread's rest
+  (`gvk::FrameTail`), the card's work, and whether the wait is at the start.
 - **Async compute.** The engine's own compute passes (GTAO, the water ripple solver) run on the graphics queue at their
   places in the frame; nothing of the engine's is submitted to the compute queue, which AMD FSR frame generation uses
   (`render-features/async.md`). The Video options have no Async Compute row and no console command chooses a path.
@@ -641,9 +650,9 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   side is at most 128 texels, a few kilobytes - and a pass that binds it asks for the chain its nearest draw needs. As
   the scene is gathered, every object drawn tells its textures its size on the screen (its bounding sphere over its
   distance) and they want the mip that gives it four texels a pixel (the room an atlas or a stretched mapping needs);
-  a pass with no gathered object behind it (a particle, a decal, a pass of its own) wants the whole chain. Two workers
-  load the chains asked for from the same files (any format the loader reads), and the main thread swaps them in
-  between frames, a few frames' worth at a time; until then the texture draws with the mips it has - a blur for a
+  a pass with no gathered object behind it (a particle, a decal, a pass of its own) wants the whole chain. The loaders
+  (ASSETS.md) load the chains asked for from the same files (any format the loader reads), the ones with the most missing
+  texels on the screen first, and the main thread swaps them in between frames, a few frames' worth at a time; until then the texture draws with the mips it has - a blur for a
   moment, never a stall. A part of a chain that does not load is asked for whole once; a whole chain that does not
   load leaves the texture with the mips it has. A level no draw
   needed for 20 seconds steps one level down, a chain no pass bound for two minutes gives way to the tail at once
@@ -655,12 +664,21 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   back. Not streamed: the interface, fonts, the sky, the lightmaps, the terrain, the details, cube maps and volumes,
   and the engine's own textures; a consumer that keeps a texture's view or surface itself (a projector, a colour
   grading map, a ray traced pass's own texture) pins its whole chain (`CTexture::Pin`).
-- **A file known of ahead** (`CTexture::LoadAhead`): a texture somebody will need in a while - the next sky and its clouds,
-  half a minute before their hour (`env::Sky`) - is loaded by the same workers and is there between two frames; until
-  then the wrapper is empty and its owner draws something else.
+- **The first file** (`CTexture::LoadAhead`). Until it comes a texture has nothing: no size, no view.
+  - Behind the loading screen every file goes over the loaders: the level's textures as two batches
+    (`da_texture_stream_batch`), what a model or a window names later one by one, and the next frame of the screen begins when
+    all of it has come (`da_texture_stream_join`).
+  - In play the textures of a model that is loaded, or of a piece of the level that streams in, are asked for with it
+    (`TexturesAhead`). It is drawn from the first frame all of them are there, never with some of them missing
+    (`da_texture_stream_there`, as the scene is gathered); a model that is seen meanwhile raises its files before all others and
+    has them come with the level it needs.
+  - What somebody will need in a while - the next sky and its clouds, half a minute before their hour (`env::Sky`) - is
+    announced; until it is there its owner draws something else.
+  - A pass that binds a texture whose file has not come loads it there and then (`CTexture::apply_load`): the hands, the
+    interface, an effect of a script's. The account of slow frames names such a file.
 - **A file without mips** has no tail: it loads as a placeholder - one texel, one block of a block format, of its
   colour averaged over a sample of the file, its alpha 0, so a sprite or a cut-out draws nothing - and the first frame
-  a pass binds it the workers bring the whole file, which goes back to the placeholder after two minutes unbound
+  a pass binds it the loaders bring the whole file, which goes back to the placeholder after two minutes unbound
   (`DaTextureTail::placeholder`, `CTexture::m_noLevels`). A format whose channels the loader does not average (BC6H,
   BC7, the 16-bit and float ones) loads whole.
 - **The streamed chains' blocks** (`gvk::StreamedAllocations`): the chains the stream swaps in and out live in 16 MB
@@ -669,7 +687,7 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   holes - never into a new block or system memory, and only when a fit of every one of them was found first - and the
   empty block goes back to the driver (`StreamedEvacuation`). The census lists the blocks by kind.
 - **A season's change** (`CResourceManager::SyncTextureSeason`, `da_texture_stream_file`): a picture texture whose
-  file the season moves is loaded on the stream's workers - its new tail and the level that was bound - and takes the
+  file the season moves comes over the loaders - its new tail and the level that was bound - and takes the
   old file's place between frames; the old season is drawn until then, the old file goes with the swap, and the
   temporal history starts over. The stream loads nothing else for it meanwhile; a consumer that needs its whole chain
   at once loads the new file then, and one that can wait asks for it (`CTexture::Prepare`: the stock path's far tree
@@ -703,12 +721,11 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
 
 `Deferred/da_texload.cpp` times every texture load (wall time; read = archive open and LZO inflate; create = the
 resource's creation; codec; bytes), whatever path took it, and keeps three groups apart:
-- **The upload pool's batches** (`ResourceManager.cpp`): one line per batch, written by the first thread that joins
-  it - `* [texload] batch <label>: N textures queued, M loads, MB, wall ms, wait ms, create ms, read ms, codec ms cpu,
-  K workers`; `* [texload] final upload call <ms>` when the level's final upload returns.
-- **A level's synchronous loads** outside the pool, split into its load (until the level is ready and its precache
-  frames are over) and its play: count, MB, total, max and p95. The stream's workers (section 13) are no game load
-  and are not counted.
+- **A level's batches** (`da_texture_stream_batch`): one line per batch, written when it is joined
+  - `* [texload] batch <label>: N textures queued, M loads, MB, wall ms, wait ms, create ms, read ms, codec ms cpu`; `* [texload] final upload call <ms>` when the level's final upload returns.
+- **A level's synchronous loads** outside the batches, split into its load (until the level is ready and its precache
+  frames are over) and its play: count, MB, total, max and p95. What the stream loads (section 13) is no game load
+  and is not counted.
 - **Geometry**: `* [texload] geometry <file>: <ms> (cpu)` for `CRender::LoadBuffers`.
 
 `r__texload_stats` prints the last batches, both synchronous groups and `live textures` (every `CTexture` alive: the

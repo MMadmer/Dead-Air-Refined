@@ -1,0 +1,43 @@
+# What the game does over the network, without its windows: the updates of the game and of modules, the Mod Browser's catalog, the
+# content, the remote documents and the bug reports. A window polls a service through its snapshot and acts for it on the engine
+# (the console, the quit); the services know neither.
+add_library(xrServices OBJECT)
+
+target_sources(xrServices PRIVATE
+    BugReportConfig.h
+    BugReportService.cpp
+    BugReportService.h
+    ContentService.cpp
+    ContentService.h
+    GameClient.h
+    ModCatalog.cpp
+    ModCatalog.h
+    ModOptOut.cpp
+    ModOptOut.h
+    ModRelease.cpp
+    ModRelease.h
+    ModUpdateService.cpp
+    ModUpdateService.h
+    RemoteConfig.cpp
+    RemoteConfig.h
+    UpdateService.cpp
+    UpdateService.h
+)
+
+target_include_directories(xrServices
+    PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_SOURCE_DIR}/src"
+)
+
+target_link_libraries(xrServices
+    PRIVATE
+    xrContentSync
+    xrCore
+    xrNet
+)
+
+target_precompile_headers(xrServices
+    PRIVATE
+    stdafx.h
+)

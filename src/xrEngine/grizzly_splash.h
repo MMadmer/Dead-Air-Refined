@@ -3,18 +3,13 @@
 
 #pragma once
 
-#include <atomic>
-
-struct SDL_Window;
-
 // The engine's splash: the Grizzly emblem (tools/branding/grizzly_emblem.py) in neon lines on black, drawn on the CPU at
 // the window's own resolution, so it is sharp on any screen. The neon lights up stroke by stroke, catches with a flicker
 // and then breathes. It opens before the game's renderer and needs no graphics device: on Windows the frames go to the
 // window through GDI, whichever renderer the player chose; elsewhere the finished frame is drawn once by the same
 // formula.
 
-// The splash window's size for the desktop it opens on: a share of the display's height, 16:10.
-void grizzly_splash_size(int& width, int& height);
-
-// Draws into the window on the calling thread until should_exit is set.
-void grizzly_splash_run(SDL_Window* window, const std::atomic_bool& should_exit);
+// Opens the window and draws in it on a thread of its own until the splash is hidden.
+void grizzly_splash_show(bool topmost);
+// Nothing when there is none.
+void grizzly_splash_hide();

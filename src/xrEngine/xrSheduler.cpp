@@ -7,6 +7,7 @@
 #include "GameFont.h"
 #include "ISheduled.h"
 #include "PerformanceAlert.hpp"
+#include "xrCore/Prof.h"
 #include "xrCore/Threading/ScopeLock.hpp"
 
 #include <algorithm>
@@ -189,6 +190,7 @@ void CSheduler::RunRealtime(const u32 now)
             ScopeOpenLock open{m_lock};
             if (!object->shedule_Needed())
                 continue;
+            const Prof::Zone zone(*m_kinds[kind].type);
             object->shedule_Update(elapsed);
         }
         Note(kind, take_lap(time, m_clock()), 0);
@@ -267,6 +269,7 @@ void CSheduler::RunDue(const u32 now)
             if (object->shedule_Needed())
             {
                 SchedulerData& data = object->GetSchedulerData();
+                const Prof::Zone zone(*m_kinds[kind].type);
                 object->shedule_Update(clampr(elapsed, 1u, _max(data.t_max, 1000u)));
                 if (m_turn.load(std::memory_order_relaxed))
                     period = data.Period(object->shedule_Scale());
@@ -359,11 +362,8 @@ void CSheduler::Report()
     Msg("- %-32s %7s %8s %9s %8s %8s %8s %9s", "class", "objects", "turns", "total ms", "mean us", "max us", "late ms", "latest ms");
     for (const Kind* const kind : kinds)
     {
-        pcstr name = kind->type->name();
-        if (const pcstr space = strchr(name, ' '))
-            name = space + 1;
         const u32 turns = _max(kind->turns, 1u);
-        Msg("- %-32s %7u %8u %9.1f %8.1f %8.1f %8.1f %9u", name, kind->objects, kind->turns, to_ms(kind->spent),
+        Msg("- %-32s %7u %8u %9.1f %8.1f %8.1f %8.1f %9u", Prof::name_of(*kind->type), kind->objects, kind->turns, to_ms(kind->spent),
             to_ms(kind->spent / turns) * 1000.f, to_ms(kind->longest) * 1000.f, float(kind->late) / float(turns), kind->latest);
     }
 

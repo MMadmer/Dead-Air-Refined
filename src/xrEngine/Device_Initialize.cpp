@@ -61,6 +61,14 @@ void CRenderDevice::Initialize()
 #endif
 }
 
+void CRenderDevice::Finalize()
+{
+    CleanupVideoModes();
+    xrDebug::SetWindowHandler(nullptr);
+    SDL_DestroyWindow(m_sdlWnd);
+    m_sdlWnd = nullptr;
+}
+
 void CRenderDevice::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 {
     font.OutNext("*** ENGINE:   %2.2fms", stats.EngineTotal.result);

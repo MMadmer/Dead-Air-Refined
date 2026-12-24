@@ -449,11 +449,10 @@ bool read_value(const SParam& param, CInventoryItem& item, const price_function&
     else if (weapon && source == "ammo_cost")
     {
         // what a round of the weapon's first ammunition costs
-        cpcstr ammo = !weapon->m_ammoTypes.empty() ? weapon->m_ammoTypes[0].c_str() : nullptr;
-        if (!ammo)
+        if (weapon->m_ammoTypes.empty())
             return false;
-        const float box = std::max(1.0f, pSettings->read_if_exists<float>(ammo, "box_size", 1.0f));
-        value = pSettings->read_if_exists<float>(ammo, "cost", 0.0f) / box;
+        const shared_str& ammo = weapon->m_ammoTypes[0];
+        value = float(item_defs()[ammo].cost) / std::max<float>(1.0f, def_of<AmmoDef>(ammo).box_size);
     }
     else if (0 == strncmp(id, "prot_", 5) || source == "armor")
     {
@@ -539,7 +538,7 @@ bool read_value(const SParam& param, CInventoryItem& item, const price_function&
         if (source == "rounds")
             value = float(ammo->m_boxCurr);
         else
-            value = pSettings->read_if_exists<float>(item.object().cNameSect(), "cost", 0.0f) / std::max<float>(1.0f, ammo->m_boxSize);
+            value = float(item_defs()[item.object().cNameSect()].cost) / std::max<float>(1.0f, ammo->m_boxSize);
     }
     else
         return false;

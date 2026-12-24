@@ -5,6 +5,7 @@
 #include "FrameSchedule.h"
 
 #include "xrCore/Cpu.h"
+#include "xrCore/Prof.h"
 
 #include <algorithm>
 
@@ -12,8 +13,8 @@ namespace xray::frame
 {
 namespace
 {
-constexpr std::array<pcstr, size_t(Phase::Count)> phase_names{"Input", "Time", "Schedule", "Objects", "PrePhysics", "Physics",
-    "PostPhysics", "Camera", "Interface", "Pose", "Render", "Beside", "End"};
+constexpr std::array<pcstr, size_t(Phase::Count)> phase_names{"Input", "Time", "Schedule", "PrePhysics", "Physics",
+    "PostPhysics", "Objects", "Camera", "Interface", "Pose", "Render", "Beside", "End"};
 
 constexpr std::array data_names{"Clock", "Devices", "Weather", "Scripts", "Offline", "Objects", "Carried", "Poses", "Minds",
     "Bodies", "Bullets", "Tracers", "Map", "Sounds", "Windows", "View", "Picture"};
@@ -132,6 +133,7 @@ void Schedule::run(const Phase first, const Phase last)
     for (size_t i = m_first[size_t(first)]; i < m_first[size_t(last) + 1]; ++i)
     {
         Entry& entry = m_entries[i];
+        const Prof::Zone zone(entry.system.name);
         const u64 start = CPU::QPC();
         entry.system.run();
         const float ms = float(double(CPU::QPC() - start) * 1000.0 / double(CPU::qpc_freq));

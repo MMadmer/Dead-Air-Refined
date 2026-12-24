@@ -13,9 +13,9 @@
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_netmark.h"
-#include "ModHttp.h"
 
 #include <shellapi.h>
+#include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrUICore/EditBox/UIEditBox.h"
@@ -1355,7 +1355,7 @@ static void mods_open_link(XMS::LinkKind kind, const xr_string& url)
 {
     if (!XMS::ValidLink(kind, url.c_str()))
         return;
-    ShellExecuteW(nullptr, L"open", ModHttp::Widen(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 // What the player is told before a module whose code works with the network comes onto the disk.
@@ -1516,7 +1516,11 @@ void CUIModsWnd::OnProtect(CUIWindow* window, void*)
         Msg("! [mods] protected mode not switched: %s", error.c_str());
 }
 
-void CUIModsWnd::OnVersions(CUIWindow*, void*) { ModUpdateService::SetAnyGameVersion(!ModUpdateService::AnyGameVersion()); }
+void CUIModsWnd::OnVersions(CUIWindow*, void*)
+{
+    ModUpdateService::SetAnyGameVersion(!ModUpdateService::AnyGameVersion());
+    Console->Execute("cfg_save");
+}
 
 void CUIModsWnd::OnSort(CUIWindow*, void*)
 {
@@ -1664,7 +1668,9 @@ void CUIModsWnd::OnBack(CUIWindow*, void*) { HideDialog(); }
 
 void CUIModsWnd::OnRestart(CUIWindow*, void*)
 {
-    if (!ModUpdateService::RestartGame())
+    if (ModUpdateService::RestartGame())
+        Console->Execute("quit");
+    else
         Msg("! [mods] could not restart the game - the updates are applied by the next start");
 }
 

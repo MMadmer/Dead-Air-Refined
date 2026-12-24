@@ -1,0 +1,107 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "xrCore/xrCore.h"
+
+#include "Layers/Vulkan/Deferred/LateStart.h"
+
+#include "check.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace
+{
+using xray::render::LateStart;
+
+struct Pace
+{
+    double period; // of a frame, ms
+    double age;    // of the input as the card begins with the frame, ms
+    bool late;
+};
+
+// A main thread that simulates and draws, a thread that records what is drawn and may be one frame behind, and a card
+// that begins a frame 1 ms after all of it is recorded. The main thread never draws while the card has more than one
+// frame left.
+Pace play(const float simulate, const float draw, const float record, const float card, const float jitter, const bool by_rule)
+{
+    constexpr int Frames = 2000, Settled = 200;
+    tests::Random random{7};
+    LateStart rule;
+    double done[2]{}, recorded = 0, now = 0, began = 0, age = 0;
+    for (int i = 0; i < Frames; ++i)
+    {
+        if (i == Settled)
+            began = done[1];
+        if (by_rule && rule.on())
+            now = std::max(now, done[0]);
+        const double input = now;
+        const float simulated = simulate + random(0.f, jitter);
+        const double drawing = std::max(now + simulated, done[0]);
+        const double drawn = drawing + draw;
+        now = std::max(drawn, recorded);
+        recorded = std::max(std::max(drawing, recorded) + record, drawn);
+        const double begins = std::max(recorded + 1.0, done[1]);
+        if (i >= Settled)
+            age += begins - input;
+        done[0] = std::exchange(done[1], begins + card);
+        rule.frame(simulated + draw, float(recorded - drawn), card);
+    }
+    return {(done[1] - began) / (Frames - Settled), age / (Frames - Settled), rule.on()};
+}
+} // namespace
+
+TEST(pace, an_input_read_after_the_wait_is_younger_and_costs_no_frames)
+{
+    for (const float card : {6.f, 9.f, 12.f, 16.f, 25.f})
+    {
+        for (const float work : {0.3f, 0.6f, 0.8f, 0.95f, 1.2f, 2.f})
+        {
+            for (const float recording : {0.5f, 1.f, 2.f})
+            {
+                for (const float jitter : {0.f, 1.f, 3.f})
+                {
+                    const float simulate = card * work * 0.4f, draw = card * work * 0.6f, record = draw * recording;
+                    const Pace before = play(simulate, draw, record, card, jitter, false);
+                    const Pace after = play(simulate, draw, record, card, jitter, true);
+                    CHECK(after.period <= before.period * 1.005, "card %.0f, work %.2f, recording %.1f, jitter %.0f: %.3f ms after %.3f ms",
+                        card, work, recording, jitter, after.period, before.period);
+                    CHECK(after.age <= before.age + 0.01, "card %.0f, work %.2f, recording %.1f, jitter %.0f: %.3f ms old after %.3f ms",
+                        card, work, recording, jitter, after.age, before.age);
+                    if (after.late)
+                        CHECK(after.age < before.age - 1.0, "card %.0f, work %.2f, recording %.1f, jitter %.0f: %.3f ms old after %.3f ms",
+                            card, work, recording, jitter, after.age, before.age);
+                }
+            }
+        }
+    }
+    CHECK(play(4.f, 5.f, 5.f, 14.f, 1.f, true).late);
+    CHECK(!play(4.f, 5.f, 9.f, 14.f, 1.f, true).late);
+    CHECK(!play(5.f, 6.f, 6.f, 12.f, 1.f, true).late);
+}
+
+TEST(pace, a_long_frame_brings_the_wait_back_to_the_middle_for_a_while)
+{
+    LateStart rule;
+    CHECK(!rule.on());
+    for (int i = 0; i < 100; ++i)
+        rule.frame(6.f, 0.f, 12.f);
+    CHECK(rule.on());
+    rule.frame(30.f, 0.f, 12.f);
+    CHECK(!rule.on());
+    for (int i = 0; i < 20; ++i)
+        rule.frame(6.f, 0.f, 12.f);
+    CHECK(!rule.on());
+    for (int i = 0; i < 200; ++i)
+        rule.frame(6.f, 0.f, 12.f);
+    CHECK(rule.on());
+
+    // what lies between the two thresholds changes nothing
+    for (int i = 0; i < 400; ++i)
+        rule.frame(10.f, 0.f, 12.f);
+    CHECK(rule.on());
+    rule.reset();
+    for (int i = 0; i < 400; ++i)
+        rule.frame(10.f, 0.f, 12.f);
+    CHECK(!rule.on());
+}

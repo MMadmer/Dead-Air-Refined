@@ -435,6 +435,11 @@ void CTexture::Ready()
 
 bool CTexture::Prepare(u32 top)
 {
+    if (!flags.bLoaded && m_filePending.load(std::memory_order_relaxed))
+    {
+        stream_ask(top);
+        return false;
+    }
     if (!flags.bLoaded)
         Load();
     if (!m_stream.load(std::memory_order_relaxed))
@@ -449,31 +454,30 @@ bool CTexture::Prepare(u32 top)
     return false;
 }
 
-bool CTexture::LoadAhead()
+bool CTexture::LoadAhead(Assets::Priority priority)
 {
     if (flags.bLoaded)
         return true;
     if (!Device.b_is_Ready || m_filePending.load(std::memory_order_relaxed))
         return false;
-    string_path fn;
-    const DaMediaKind media = da_media_resolve(cName.c_str(), fn);
-    if (cName[0] == '$' || (media != DaMediaKind::None && media != DaMediaKind::Image))
+    if (cName[0] == '$')
     {
         Load();
         return true;
     }
-    da_texture_stream_file(this);
+    da_texture_stream_file(this, priority);
     return false;
 }
 
 void CTexture::stream_ask(u32 top) const
 {
     u32 asked = m_askedTop.load(std::memory_order_relaxed);
-    while (top > asked && !m_askedTop.compare_exchange_weak(asked, top, std::memory_order_relaxed))
+    do
     {
-    }
-    if (!asked)
-        da_texture_stream_ask(const_cast<CTexture*>(this));
+        if (top <= asked)
+            return;
+    } while (!m_askedTop.compare_exchange_weak(asked, top, std::memory_order_relaxed));
+    da_texture_stream_ask(const_cast<CTexture*>(this));
 }
 
 void CTexture::stream_floor(u32 top) const
@@ -860,6 +864,7 @@ void CTexture::Unload()
 #endif // DEBUG
 
     flags.bLoaded = FALSE;
+    m_askedTop.store(0, std::memory_order_relaxed);
     if (m_stream.load(std::memory_order_relaxed) || m_tail || m_filePending.load(std::memory_order_relaxed))
     {
         da_texture_stream_forget(this);

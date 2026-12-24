@@ -3,6 +3,7 @@
 #include "Render.h"
 #include "xr_input.h"
 #include "IGame_Persistent.h"
+#include "xrAssets/Lane.h"
 
 void CRenderDevice::Destroy()
 {
@@ -11,6 +12,8 @@ void CRenderDevice::Destroy()
 
     Log("Destroying Render...");
     b_is_Ready = false;
+    // What is still being loaded belongs to the renderer.
+    Assets::lane().stop();
     Statistic->OnDeviceDestroy();
     GEnv.Render->OnDeviceDestroy(false);
     Memory.mem_compact();
@@ -20,8 +23,6 @@ void CRenderDevice::Destroy()
     seqAppDeactivate.Clear();
     seqDeviceReset.Clear();
     xr_delete(Statistic);
-
-    SDL_DestroyWindow(m_sdlWnd);
 }
 
 void CRenderDevice::Reset(pcstr what_for, bool precache /*= true*/)

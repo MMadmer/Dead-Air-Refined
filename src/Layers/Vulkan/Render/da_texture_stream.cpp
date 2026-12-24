@@ -1,20 +1,23 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Mip streaming of the world's textures (da_texture_stream.h). Two workers load the whole chains passes asked for; the
-// main thread swaps them in between frames, a few frames' worth at a time, and gives the chains no pass has bound for
-// long back to their tails: after two minutes, or after fifteen seconds while the video memory is short.
+// Mip streaming of the world's textures (da_texture_stream.h). The loaders (docs/dead-air/ASSETS.md) bring the files and
+// the chains passes asked for; the main thread swaps them in between frames, a few frames' worth at a time, and gives the
+// chains no pass has bound for long back to their tails: after two minutes, or after fifteen seconds while the video memory
+// is short.
 #include "stdafx.h"
 #include "da_texture_stream.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Deferred/da_texload.h"
 #include "da_temporal.h"
+#include "xrAssets/Lane.h"
+#include "xrCore/Hitches.h"
+#include "xrEngine/da_media.h"
 
-#include <condition_variable>
-#include <deque>
+#include <bit>
+#include <memory>
 #include <mutex>
-#include <thread>
 
 namespace xray::render
 {
@@ -34,55 +37,65 @@ constexpr u64 kReliefMb = 1536;
 // Finished loads are swapped in every kSwapFrames frames; the idle scan runs every kScanFrames.
 constexpr u32 kSwapFrames = 4;
 constexpr u32 kScanFrames = 60;
-constexpr u32 kWorkers = 2;
 // The holes in the streamed chains' blocks past which the emptiest block is emptied.
 constexpr u64 kEvacuateSlackMb = 48;
 // The texels a draw is given per pixel of its object's screen size: the room an atlas or a stretched mapping needs.
 constexpr float kTexelsPerPixel = 4.0f;
 
-struct Job
+enum class Ask : u8
+{
+    // The level its draws need above the bound one.
+    Level,
+    // One level down, for no draw needs the bound one.
+    Down,
+    // The bound level again, out of a block being emptied.
+    Move,
+    // Its file: the new season's, or the first one.
+    File,
+};
+} // namespace
+
+// One thing a texture waits for. The texture knows it (CTexture::m_request) from the request until it is bound, and it knows
+// the texture until then or until the texture forgets it; both under the stream's lock.
+struct DaTextureRequest
 {
     CTexture* texture;
     shared_str name;
-    // The level asked for (0: whole); what came, its top mip's larger side.
-    u32 ask = 0;
+    Ask ask;
+    // Of a batch of a level's load (the journal's).
+    bool batch = false;
+    // Its first file: until it comes the texture has none.
+    bool first = false;
+    // Known once a loader took it.
+    bool begun = false;
+    // The level wanted (0: whole); what came, its top mip's larger side.
+    u32 level = 0;
     u32 top = 0;
-    // A step down, not a request of a pass; a move of the bound level out of a block being emptied.
-    bool down = false;
-    bool move = false;
     gvk::Resource* surface{};
     gvk::ShaderResourceView* view{};
-    // The texture's file of the new season, or its first one (da_texture_stream_file): `base` its tail or whole chain,
-    // `surface` the level that was bound (`ask`, the whole chain for a pinned texture) when the tail is the base.
-    bool season = false;
+    // A file: `base` its tail or whole chain, `surface` the level above its tail that was bound or is needed already
+    // (`level`, the whole chain for a pinned texture). One that is no picture is the main thread's to open.
     bool pinned = false;
     bool whole = false;
+    bool picture = true;
     gvk::Resource* base{};
     gvk::ShaderResourceView* baseView{};
     DaTextureTail tail;
     u32 mem = 0;
+    Assets::Ticket ticket;
 };
 
-struct Request
+namespace
 {
-    CTexture* texture;
-    // 0: the level the texture asks for when the request is taken; else a step down to this level, or the level to
-    // load again elsewhere (`move`).
-    u32 down;
-    bool move = false;
-    bool season = false;
-};
-
 struct Stream
 {
     std::mutex lock;
-    std::condition_variable wake;
-    std::deque<Request> asked;
-    xr_vector<Job*> running;
-    xr_vector<Job*> done;
-    std::thread workers[kWorkers];
-    bool started = false;
-    bool stopping = false;
+    // Loaded, to be bound between frames.
+    xr_vector<std::unique_ptr<DaTextureRequest>> done;
+    // Textures without a file yet: while there are none, a draw need not ask.
+    std::atomic<u32> without_file{0};
+    // One came: it is bound at once, for its model waits to be drawn.
+    bool first_came = false;
     u32 lastSwap = 0;
     u32 lastScan = 0;
     // A unit of an object's radius over its distance, in pixels of its diameter on the screen.
@@ -95,19 +108,25 @@ void release(gvk::Resource*& surface, gvk::ShaderResourceView*& view)
     _RELEASE(surface);
 }
 
-void release(Job& job)
+// The end of a request, bound or not.
+void dispose(DaTextureRequest& job)
 {
     release(job.surface, job.view);
     release(job.base, job.baseView);
+    if (job.first)
+        g.without_file.fetch_sub(1, std::memory_order_relaxed);
+    if (job.texture && job.texture->m_request == &job)
+        job.texture->m_request = nullptr;
 }
 
-// The chain a texture's Load would make, from the mip whose larger side fits the job's level.
-void load_chain(Job& job, UINT streamed = 1)
+// The chain a texture's Load would make, from the mip whose larger side fits the level.
+void load_chain(DaTextureRequest& job, UINT streamed = 1)
 {
+    const Hitches::Scope work(Hitches::Work::Texture, job.name.c_str());
     u32 bytes = 0;
-    DaTextureTail level{job.ask};
-    gvk::StreamedAllocations(job.move ? 2 : streamed);
-    job.surface = RImplementation.texture_load(job.name.c_str(), bytes, job.ask ? &level : nullptr);
+    DaTextureTail level{job.level};
+    gvk::StreamedAllocations(job.ask == Ask::Move ? 2 : streamed);
+    job.surface = RImplementation.texture_load(job.name.c_str(), bytes, job.level ? &level : nullptr);
     gvk::StreamedAllocations(0);
     if (!job.surface)
         return;
@@ -122,109 +141,152 @@ void load_chain(Job& job, UINT streamed = 1)
     job.surface->SetDebugName(job.name.c_str());
 }
 
-// The new season's file, or the first one, as a texture's Load makes it, and the level that was bound above its tail;
+// The new season's file, or the first one, as a texture's Load makes it, and the level that is needed above its tail;
 // `streamed` as for load_chain.
-void load_season(Job& job, UINT streamed = 1)
+void load_file(DaTextureRequest& job, UINT streamed = 1)
 {
+    if (job.first)
+    {
+        string_path fn;
+        const DaMediaKind media = da_media_resolve(job.name.c_str(), fn);
+        job.picture = media == DaMediaKind::None || media == DaMediaKind::Image;
+        if (!job.picture)
+            return;
+    }
     job.tail = DaTextureTail{da_texture_streams(job.name.c_str()) ? da_texture_tail_top : 0u};
     job.tail.placeholder = true;
-    job.base = RImplementation.texture_load(job.name.c_str(), job.mem, &job.tail);
-    if (!job.base)
-        return;
-    if (FAILED(HW.pDevice->CreateShaderResourceView(job.base, nullptr, &job.baseView)))
     {
-        _RELEASE(job.base);
-        return;
+        const Hitches::Scope work(Hitches::Work::Texture, job.name.c_str());
+        job.base = RImplementation.texture_load(job.name.c_str(), job.mem, &job.tail);
+        if (!job.base)
+            return;
+        if (FAILED(HW.pDevice->CreateShaderResourceView(job.base, nullptr, &job.baseView)))
+        {
+            _RELEASE(job.base);
+            return;
+        }
+        job.base->SetDebugName(job.name.c_str());
     }
-    job.base->SetDebugName(job.name.c_str());
     if (!job.tail.tail)
         return;
     gvk::Texture2DDesc d;
     static_cast<gvk::Texture2D*>(job.base)->GetDesc(&d);
     const u32 full = std::max(job.tail.width, job.tail.height);
-    if (!job.whole && job.ask <= std::max(d.Width, d.Height))
+    if (!job.whole && job.level <= std::max(d.Width, d.Height))
         return;
-    job.ask = job.whole || job.ask >= full ? 0 : job.ask;
+    job.level = job.whole || job.level >= full ? 0 : job.level;
     load_chain(job, job.pinned ? 0 : streamed);
 }
 
-// Takes the next request off the queue as a running job; the lock is held.
-Job* take_job()
+// What the texture needs now, as its request is taken; the lock is held. False: nothing any more.
+bool begin(DaTextureRequest& job)
 {
-    while (!g.asked.empty())
+    const CTexture* const t = job.texture;
+    if (!t)
+        return false;
+    const bool streams = t->m_stream.load(std::memory_order_relaxed);
+    const u32 asked = t->m_askedTop.load(std::memory_order_relaxed);
+    if (job.ask == Ask::File)
     {
-        const Request r = g.asked.front();
-        g.asked.pop_front();
-        CTexture* t = r.texture;
-        if (r.season)
-        {
-            Job* job = xr_new<Job>();
-            job->texture = t;
-            job->name = t->cName;
-            job->season = true;
-            job->pinned = job->whole = !t->m_stream.load(std::memory_order_relaxed) && t->stream_has_tail();
-            const u32 resident = t->m_residentTop.load(std::memory_order_relaxed);
-            job->ask = t->m_stream.load(std::memory_order_relaxed) && resident > t->m_tailTop ? resident : 0;
-            g.running.push_back(job);
-            return job;
-        }
-        // A texture whose new season is on its way takes what it asked for after it (swap_done).
-        if (!t->m_stream.load(std::memory_order_relaxed) || t->m_filePending.load(std::memory_order_relaxed))
-            continue;
-        const u32 ask = r.down ? r.down : t->m_askedTop.load(std::memory_order_relaxed);
-        if (!ask)
-            continue;
-        Job* job = xr_new<Job>();
-        job->texture = t;
-        job->name = t->cName;
-        job->ask = t->m_noLevels || ask >= t->m_fullTop ? 0 : ask;
-        job->down = r.down != 0 && !r.move;
-        job->move = r.move;
-        g.running.push_back(job);
-        return job;
+        job.pinned = job.whole = !streams && t->stream_has_tail();
+        const u32 resident = t->m_residentTop.load(std::memory_order_relaxed);
+        job.level = job.first ? asked : streams && resident > t->m_tailTop ? resident : 0;
     }
-    return nullptr;
-}
-
-void finish_job(Job* job)
-{
-    std::lock_guard guard(g.lock);
-    g.running.erase(std::find(g.running.begin(), g.running.end(), job));
-    g.done.push_back(job);
-}
-
-void worker()
-{
-    for (;;)
+    else
     {
-        Job* job;
-        {
-            std::unique_lock guard(g.lock);
-            g.wake.wait(guard, [] { return g.stopping || !g.asked.empty(); });
-            if (g.stopping)
-                return;
-            job = take_job();
-        }
-        if (job)
-        {
-            job->season ? load_season(*job) : load_chain(*job);
-            finish_job(job);
-        }
+        if (!streams)
+            return false;
+        if (job.ask == Ask::Level)
+            job.level = asked;
+        if (!job.level)
+            return false;
+        if (t->m_noLevels || job.level >= t->m_fullTop)
+            job.level = 0;
     }
+    return true;
 }
 
-void start()
+class TextureWork final : public Assets::Work
 {
-    if (g.started)
-        return;
-    g.started = true;
-    g.stopping = false;
-    for (std::thread& w : g.workers)
-        w = std::thread([] {
-            SetThreadDescription(GetCurrentThread(), L"Texture stream");
-            da_texload_stream_worker();
-            worker();
-        });
+public:
+    explicit TextureWork(std::unique_ptr<DaTextureRequest> job) : m_job(std::move(job)) {}
+    ~TextureWork() override
+    {
+        if (!m_job)
+            return;
+        const std::lock_guard guard(g.lock);
+        dispose(*m_job);
+    }
+
+    void load() override
+    {
+        {
+            const std::lock_guard guard(g.lock);
+            m_job->begun = begin(*m_job);
+        }
+        if (!m_job->begun)
+            return;
+        const DaTexloadScope counted(m_job->batch ? DaTexloadOf::Batch : DaTexloadOf::Stream);
+        m_job->ask == Ask::File ? load_file(*m_job) : load_chain(*m_job);
+    }
+
+    bool finish() override
+    {
+        if (m_job->begun)
+        {
+            const std::lock_guard guard(g.lock);
+            g.first_came |= m_job->first;
+            g.done.push_back(std::move(m_job));
+        }
+        return true;
+    }
+
+private:
+    std::unique_ptr<DaTextureRequest> m_job;
+};
+
+// Parts the texture from what it waits for; the lock is held. What is answered is to be dropped outside of it.
+Assets::Ticket part(CTexture* t)
+{
+    DaTextureRequest* const job = std::exchange(t->m_request, nullptr);
+    if (!job)
+        return {};
+    job->texture = nullptr;
+    return job->ticket;
+}
+
+void request(CTexture* t, Ask ask, u32 level, Assets::Priority priority, float need = 0.f, bool batch = false)
+{
+    Assets::Ticket stale;
+    {
+        const std::lock_guard guard(g.lock);
+        // The level a pass needs comes with the file on its way and takes the place of a step down; a batch waits for a file
+        // on its way. Another season's file takes the place of all.
+        const DaTextureRequest* const under_way = t->m_request;
+        const Assets::Order order{.priority = priority, .need = need, .owner = &g};
+        const bool file_comes = under_way && under_way->ask == Ask::File;
+        if (batch ? file_comes : under_way && ask != Ask::File && (ask != Ask::Level || under_way->ask == Ask::Level || file_comes))
+        {
+            if (ask == Ask::Level || batch)
+                Assets::lane().raise(under_way->ticket, order);
+            return;
+        }
+        stale = part(t);
+        auto job = std::make_unique<DaTextureRequest>();
+        DaTextureRequest* const made = job.get();
+        made->texture = t;
+        made->name = t->cName;
+        made->ask = ask;
+        made->level = level;
+        made->batch = batch;
+        made->first = ask == Ask::File && !t->flags.bLoaded;
+        if (made->first)
+            g.without_file.fetch_add(1, std::memory_order_relaxed);
+        t->m_request = made;
+        // (A loader that takes it at once waits for the lock.)
+        made->ticket = Assets::lane().add(std::make_unique<TextureWork>(std::move(job)), order);
+    }
+    Assets::lane().drop(stale);
 }
 
 struct Retired
@@ -258,10 +320,9 @@ struct Retired
 // What a synchronous load replaced in the middle of a frame, for the next frame's step; the lock is held.
 Retired g_retired;
 
-// The new season's file takes the texture's place, or the first one is the texture's; the lock is held. What the texture
-// asked for meanwhile is asked again. True when another picture was there before. One that did not load leaves the texture
-// with the old season's file, or with none.
-bool season_done(Job& job, Retired& retired)
+// The new season's file takes the texture's place, or the first one is the texture's; the lock is held. True when another
+// picture was there before. One that did not load leaves the texture with the old season's file, or with none.
+bool file_done(DaTextureRequest& job, Retired& retired)
 {
     CTexture* t = job.texture;
     const bool first = !t->flags.bLoaded;
@@ -271,7 +332,6 @@ bool season_done(Job& job, Retired& retired)
         Msg("! [stream] %s: its file could not be loaded", t->cName.c_str());
         t->flags.bLoaded = true;
         t->PostLoad();
-        release(job);
         return false;
     }
     if (!job.baseView)
@@ -280,7 +340,6 @@ bool season_done(Job& job, Retired& retired)
         Msg("! [stream] %s: the new season's file could not be loaded, the texture keeps the old one", t->cName.c_str());
         t->m_askedTop.store(0, std::memory_order_relaxed);
         t->m_stream.store(0, std::memory_order_relaxed);
-        release(job);
         return false;
     }
     gvk::Resource *s = nullptr, *ts = nullptr;
@@ -299,40 +358,52 @@ bool season_done(Job& job, Retired& retired)
         retired.add(s, v);
     if (ts)
         retired.add(ts, tv);
-    if (t->m_stream.load(std::memory_order_relaxed) && t->m_askedTop.load(std::memory_order_relaxed))
-    {
-        g.asked.push_back({t, 0});
-        g.wake.notify_one();
-    }
+    // The level it came with was asked for; a greater one is asked for again.
+    if (first && t->m_askedTop.load(std::memory_order_relaxed) <= t->m_residentTop.load(std::memory_order_relaxed))
+        t->m_askedTop.store(0, std::memory_order_relaxed);
     return !first;
 }
 
-// Swaps the finished chains in; the lock is held. A request brings its level unless one is bound already; a step down
-// comes only while the bound level is still unneeded.
-void swap_done(Retired& retired)
+// Binds what has come. A request brings its level unless one is bound already; a step down comes only while the bound level
+// is still unneeded. True when a texture got its first file: the ray tracing tables hold none for it.
+bool swap_done(Retired& retired)
 {
     const u32 now = Device.dwTimeGlobal;
-    bool season = false;
-    for (Job* job : g.done)
+    bool season = false, first = false;
+    xr_vector<CTexture*> again, not_pictures;
+    std::unique_lock guard(g.lock);
+    for (const std::unique_ptr<DaTextureRequest>& job : g.done)
     {
         CTexture* t = job->texture;
-        if (job->season)
+        const auto end = [&] { dispose(*job); };
+        if (!t)
         {
-            if (t)
-                season |= season_done(*job, retired);
-            release(*job);
-            xr_delete(job);
+            end();
             continue;
         }
+        if (job->ask == Ask::File)
+        {
+            if (!job->picture)
+                not_pictures.push_back(t);
+            else
+            {
+                season |= file_done(*job, retired);
+                first |= job->first;
+                if (t->m_stream.load(std::memory_order_relaxed) && t->m_askedTop.load(std::memory_order_relaxed))
+                    again.push_back(t);
+            }
+            end();
+            continue;
+        }
+        const bool streams = t->m_stream.load(std::memory_order_relaxed);
         // A part of the chain that did not load is asked for whole once; a whole chain that did not load leaves the
         // texture with the mips it has.
-        if (t && !job->view && !job->down && !job->move && t->m_stream.load(std::memory_order_relaxed))
+        if (!job->view && job->ask == Ask::Level && streams)
         {
-            if (job->ask)
+            if (job->level)
             {
                 t->m_askedTop.store(t->m_fullTop, std::memory_order_relaxed);
-                g.asked.push_back({t, 0});
-                g.wake.notify_one();
+                again.push_back(t);
             }
             else
             {
@@ -342,13 +413,13 @@ void swap_done(Retired& retired)
                 t->m_stream.store(0, std::memory_order_relaxed);
             }
         }
-        bool take = t && job->view && t->m_stream.load(std::memory_order_relaxed);
+        bool take = job->view && streams;
         if (take)
         {
             const u32 resident = t->m_residentTop.load(std::memory_order_relaxed);
-            if (job->move)
+            if (job->ask == Ask::Move)
                 take = job->top == resident;
-            else if (job->down)
+            else if (job->ask == Ask::Down)
                 take = job->top < resident && now - t->m_needMs.load(std::memory_order_relaxed) >= kPressureLevelIdleMs;
             else
             {
@@ -360,24 +431,23 @@ void swap_done(Retired& retired)
         {
             gvk::Resource* s = nullptr;
             gvk::ShaderResourceView* v = nullptr;
-            t->stream_swap(job->surface, job->view, job->top, s, v);
+            t->stream_swap(std::exchange(job->surface, nullptr), std::exchange(job->view, nullptr), job->top, s, v);
             retired.add(s, v);
         }
-        else
-            release(job->surface, job->view);
-        xr_delete(job);
+        end();
     }
     g.done.clear();
+    g.first_came = false;
+    guard.unlock();
+
+    for (CTexture* t : not_pictures)
+        t->Load();
+    for (CTexture* t : again)
+        da_texture_stream_ask(t);
     // TAA and the upscalers would blend the old season into the first frames of the new one.
     if (season)
         da_history_request_reset("texture season");
-}
-
-void drop_job_texture(xr_vector<Job*>& jobs, const CTexture* t)
-{
-    for (Job* job : jobs)
-        if (job->texture == t)
-            job->texture = nullptr;
+    return first;
 }
 
 struct Idle
@@ -436,52 +506,84 @@ bool da_texture_streams(pcstr name)
     return true;
 }
 
-void da_texture_stream_want(const ShaderElement& sh, float radius, float dist_sq)
+namespace
 {
-    if (!g.pxPerUnit)
-        return;
+// The level that gives an object its texels.
+u32 top_for(float radius, float dist_sq)
+{
     const float px = dist_sq > 0.f ? radius * g.pxPerUnit / _sqrt(dist_sq) * kTexelsPerPixel : 65536.f;
-    const u32 top = px >= 65536.f ? 65536u : std::max(da_texture_tail_top, u32(1) << u32(std::ceil(std::log2(std::max(px, 1.f)))));
+    return px >= 65536.f ? 65536u : std::max(da_texture_tail_top, u32(1) << u32(std::ceil(std::log2(std::max(px, 1.f)))));
+}
+
+template <typename Each>
+void each_texture(const ShaderElement& sh, Each&& each)
+{
     for (const auto& pass : sh.passes)
     {
         if (!pass || !pass->T)
             continue;
         for (const auto& [stage, texture] : *pass->T)
-            if (texture && texture->m_stream.load(std::memory_order_relaxed))
-                texture->stream_want(top);
+            if (texture)
+                each(*texture);
     }
+}
+} // namespace
+
+void da_texture_stream_want(const ShaderElement& sh, float radius, float dist_sq)
+{
+    if (!g.pxPerUnit)
+        return;
+    const u32 top = top_for(radius, dist_sq);
+    each_texture(sh, [top](const CTexture& texture) {
+        if (texture.m_stream.load(std::memory_order_relaxed))
+            texture.stream_want(top);
+    });
+}
+
+bool da_texture_stream_there(const Shader& shader, float radius, float dist_sq, bool seen)
+{
+    if (!g.without_file.load(std::memory_order_relaxed))
+        return true;
+    bool there = true;
+    for (const ref_selement& element : shader.E)
+    {
+        if (!element)
+            continue;
+        each_texture(*element, [&](const CTexture& texture) {
+            if (texture.flags.bLoaded || !texture.m_filePending.load(std::memory_order_relaxed))
+                return;
+            there = false;
+            if (seen)
+                texture.stream_ask(top_for(radius, dist_sq));
+        });
+    }
+    return there;
 }
 
 void da_texture_stream_ask(CTexture* t)
 {
-    {
-        std::lock_guard guard(g.lock);
-        start();
-        g.asked.push_back({t, 0});
-    }
-    g.wake.notify_one();
+    // The texels that are missing on the screen: what is large there and coarse comes first.
+    const u32 asked = t->m_askedTop.load(std::memory_order_relaxed);
+    const u32 resident = std::max(t->m_residentTop.load(std::memory_order_relaxed), 1u);
+    const float need = float(std::bit_width(asked / resident)) * float(std::min(asked, 8192u));
+    request(t, Ask::Level, 0, Assets::Priority::Visible, need);
 }
 
-void da_texture_stream_file(CTexture* t)
+void da_texture_stream_file(CTexture* t, Assets::Priority priority)
 {
-    // A load that began before the season's switch may bring the old season's file.
-    da_texture_stream_forget(t);
+    // (A load that began before the season's switch may bring the old season's file: it is forgotten.)
     t->m_filePending.store(true, std::memory_order_relaxed);
-    {
-        std::lock_guard guard(g.lock);
-        start();
-        g.asked.push_front({t, 0, false, true});
-    }
-    g.wake.notify_one();
+    request(t, Ask::File, 0, priority);
 }
 
 void da_texture_stream_forget(CTexture* t)
 {
-    std::lock_guard guard(g.lock);
-    g.asked.erase(std::remove_if(g.asked.begin(), g.asked.end(), [t](const Request& r) { return r.texture == t; }),
-        g.asked.end());
-    drop_job_texture(g.running, t);
-    drop_job_texture(g.done, t);
+    Assets::Ticket stale;
+    {
+        const std::lock_guard guard(g.lock);
+        stale = part(t);
+    }
+    Assets::lane().drop(stale);
 }
 
 namespace
@@ -493,18 +595,17 @@ void whole_now(CTexture* t, bool streamed)
     // The new season's file now, with its whole chain.
     if (t->m_filePending.load(std::memory_order_relaxed))
     {
-        Job job{t, t->cName};
-        job.season = true;
-        job.whole = true;
-        load_season(job, streamed ? 1 : 0);
+        DaTextureRequest job{.texture = t, .name = t->cName, .ask = Ask::File, .whole = true};
+        load_file(job, streamed ? 1 : 0);
         std::lock_guard guard(g.lock);
-        if (season_done(job, g_retired))
+        if (file_done(job, g_retired))
             da_history_request_reset("texture season");
-        release(job);
+        release(job.surface, job.view);
+        release(job.base, job.baseView);
     }
     if (t->m_stream.load(std::memory_order_relaxed) && t->m_residentTop.load(std::memory_order_relaxed) < t->m_fullTop)
     {
-        Job job{t, t->cName};
+        DaTextureRequest job{.texture = t, .name = t->cName, .ask = Ask::Level};
         load_chain(job, streamed ? 1 : 0);
         std::lock_guard guard(g.lock);
         if (job.view && t->m_stream.load(std::memory_order_relaxed))
@@ -530,28 +631,29 @@ void da_texture_stream_pin(CTexture* t)
     t->m_stream.store(0, std::memory_order_relaxed);
 }
 
-void da_texture_stream_frame()
+namespace
 {
-    g.pxPerUnit = float(Device.dwHeight) / std::tan(deg2rad(Device.fFOV) * 0.5f);
-    Retired retired;
+void let_go(Retired& retired, bool first)
+{
     {
-        std::lock_guard guard(g.lock);
+        const std::lock_guard guard(g.lock);
         retired.take(g_retired);
     }
-    const u32 frame = Device.dwFrame;
-    if (g.started && frame - g.lastSwap >= kSwapFrames)
+    if (retired.empty() && !first)
+        return;
+    // The ray tracing tables take the new views before the old ones go.
+    da_rt_textures_replaced();
+    retired.release_all();
+}
+
+// The chains idle for long step down, the emptiest block of the streamed ones is emptied.
+void scan(Retired& retired)
+{
+    xr_vector<Idle> idle;
+    collect_idle(idle);
+    xr_vector<std::pair<CTexture*, u32>> down;
     {
-        g.lastSwap = frame;
-        std::lock_guard guard(g.lock);
-        swap_done(retired);
-    }
-    if (g.started && frame - g.lastScan >= kScanFrames)
-    {
-        g.lastScan = frame;
-        xr_vector<Idle> idle;
-        collect_idle(idle);
-        bool queued = false;
-        std::lock_guard guard(g.lock);
+        const std::lock_guard guard(g.lock);
         for (const Idle& i : idle)
         {
             CTexture* t = i.texture;
@@ -564,100 +666,107 @@ void da_texture_stream_frame()
                 t->stream_to_tail(s, v);
                 retired.add(s, v);
             }
-            else if (std::none_of(g.asked.begin(), g.asked.end(), [t](const Request& r) { return r.texture == t; }))
-            {
-                g.asked.push_back({t, t->m_residentTop.load(std::memory_order_relaxed) / 2});
-                queued = true;
-            }
+            else
+                down.emplace_back(t, t->m_residentTop.load(std::memory_order_relaxed) / 2);
         }
-        // The streamed chains' blocks keep the holes of the chains that went: the emptiest block's chains are loaded
-        // again elsewhere, and the empty block goes back to the driver.
-        UINT64 block = gvk::StreamedEvacuation(HW.pDevice);
-        if (const UINT64 candidate = block ? 0 : gvk::StreamedEvacuationCandidate(HW.pDevice, kEvacuateSlackMb << 20))
-        {
-            xr_vector<UINT64> sizes;
-            RImplementation.Resources->ForEachTexture([&](CTexture* t) {
-                if (t->m_stream.load(std::memory_order_relaxed) && gvk::ResourceBlock(t->stream_surface()) == candidate)
-                    sizes.push_back(gvk::ResourceBytes(t->stream_surface()));
-            });
-            if (gvk::StartStreamedEvacuation(HW.pDevice, candidate, sizes.data(), UINT(sizes.size())))
-                block = candidate;
-        }
-        if (block)
-        {
-            RImplementation.Resources->ForEachTexture([&](CTexture* t) {
-                if (!t->m_stream.load(std::memory_order_relaxed) || t->m_askedTop.load(std::memory_order_relaxed) ||
-                    gvk::ResourceBlock(t->stream_surface()) != block ||
-                    std::any_of(g.asked.begin(), g.asked.end(), [t](const Request& r) { return r.texture == t; }) ||
-                    std::any_of(g.running.begin(), g.running.end(), [t](const Job* j) { return j->texture == t; }))
-                    return;
-                g.asked.push_back({t, t->m_residentTop.load(std::memory_order_relaxed), true});
-                queued = true;
-            });
-        }
-        if (queued)
-            g.wake.notify_all();
     }
-    if (retired.empty())
+    for (const auto& [t, level] : down)
+        request(t, Ask::Down, level, Assets::Priority::Prefetch);
+
+    // The streamed chains' blocks keep the holes of the chains that went: the emptiest block's chains are loaded
+    // again elsewhere, and the empty block goes back to the driver.
+    UINT64 block = gvk::StreamedEvacuation(HW.pDevice);
+    if (const UINT64 candidate = block ? 0 : gvk::StreamedEvacuationCandidate(HW.pDevice, kEvacuateSlackMb << 20))
+    {
+        xr_vector<UINT64> sizes;
+        RImplementation.Resources->ForEachTexture([&](CTexture* t) {
+            if (t->m_stream.load(std::memory_order_relaxed) && gvk::ResourceBlock(t->stream_surface()) == candidate)
+                sizes.push_back(gvk::ResourceBytes(t->stream_surface()));
+        });
+        if (gvk::StartStreamedEvacuation(HW.pDevice, candidate, sizes.data(), UINT(sizes.size())))
+            block = candidate;
+    }
+    if (!block)
         return;
-    // The ray tracing tables take the new views before the old ones go.
-    da_rt_textures_replaced();
-    retired.release_all();
+    RImplementation.Resources->ForEachTexture([&](CTexture* t) {
+        if (t->m_stream.load(std::memory_order_relaxed) && !t->m_askedTop.load(std::memory_order_relaxed) &&
+            gvk::ResourceBlock(t->stream_surface()) == block)
+        {
+            request(t, Ask::Move, t->m_residentTop.load(std::memory_order_relaxed), Assets::Priority::Prefetch);
+        }
+    });
+}
+} // namespace
+
+void da_texture_stream_frame()
+{
+    // Behind the loading screen a frame has everything the one before it asked for.
+    if (Device.dwPrecacheFrame)
+        da_texture_stream_join();
+
+    g.pxPerUnit = float(Device.dwHeight) / std::tan(deg2rad(Device.fFOV) * 0.5f);
+    Retired retired;
+    bool first = false;
+    const u32 frame = Device.dwFrame;
+    if (g.first_came || frame - g.lastSwap >= kSwapFrames)
+    {
+        g.lastSwap = frame;
+        first = swap_done(retired);
+    }
+    if (frame - g.lastScan >= kScanFrames)
+    {
+        g.lastScan = frame;
+        scan(retired);
+    }
+    let_go(retired, first);
+}
+
+void da_texture_stream_batch(const xr_vector<CTexture*>& textures, pcstr label)
+{
+    da_texload_batch_begin(label, textures.size());
+    for (CTexture* t : textures)
+    {
+        if (t->cName[0] == '$')
+        {
+            t->Load();
+            continue;
+        }
+        t->m_filePending.store(true, std::memory_order_relaxed);
+        request(t, Ask::File, 0, Assets::Priority::Blocking, 0.f, true);
+    }
+}
+
+void da_texture_stream_join()
+{
+    const u64 began = da_texload_ticks();
+    Assets::lane().finish_all_of(&g);
+    da_texload_batch_joined(da_texload_ms_since(began));
+    Retired retired;
+    const bool first = swap_done(retired);
+    let_go(retired, first);
 }
 
 void da_texture_stream_flush()
 {
-    if (!g.started)
-        return;
-    // The main thread loads what is queued itself, inside the frame the precache ends with: the workers are not waited
-    // for, their loads may need that frame to end. What they hold comes a few frames later.
-    for (;;)
-    {
-        Job* job;
-        {
-            std::lock_guard guard(g.lock);
-            job = take_job();
-        }
-        if (!job)
-            break;
-        job->season ? load_season(*job) : load_chain(*job);
-        finish_job(job);
-    }
+    // Within the frame the precache ends with the loaders are not waited for: their loads may need that frame to end. What
+    // they hold comes a few frames later.
+    Assets::lane().finish_all_of(&g, false);
     Retired retired;
-    {
-        std::lock_guard guard(g.lock);
-        swap_done(retired);
-        retired.take(g_retired);
-    }
-    if (retired.empty())
-        return;
-    da_rt_textures_replaced();
-    retired.release_all();
+    const bool first = swap_done(retired);
+    let_go(retired, first);
 }
 
 void da_texture_stream_shutdown()
 {
+    Assets::lane().drop_of(&g);
+    const std::lock_guard guard(g.lock);
+    g_retired.release_all();
+    for (const std::unique_ptr<DaTextureRequest>& job : g.done)
     {
-        std::lock_guard guard(g.lock);
-        g_retired.release_all();
-        if (!g.started)
-            return;
-        g.stopping = true;
-        g.asked.clear();
-    }
-    g.wake.notify_all();
-    for (std::thread& w : g.workers)
-        if (w.joinable())
-            w.join();
-    std::lock_guard guard(g.lock);
-    for (Job* job : g.done)
-    {
-        if (job->texture && job->season)
+        if (job->texture && job->ask == Ask::File)
             job->texture->m_filePending.store(false, std::memory_order_relaxed);
-        release(*job);
-        xr_delete(job);
+        dispose(*job);
     }
     g.done.clear();
-    g.started = false;
 }
 } // namespace xray::render

@@ -250,6 +250,7 @@ Task& CHOM::DispatchMTRender()
 {
     return TaskScheduler->AddTask([this]
     {
+        const Prof::Zone zone("occlusion");
         CFrustum ViewBase;
         ViewBase.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
         Enable();

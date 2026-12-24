@@ -3,8 +3,9 @@
 
 #include "UpdateFiles.h"
 
-#include "ContentHash.h"
+#include "AssetClient.h"
 #include "Inflater.h"
+#include "xrNet/Hash.h"
 
 #include <algorithm>
 #include <mutex>
@@ -12,7 +13,7 @@
 
 namespace
 {
-using HttpClient::Outcome;
+using Net::Outcome;
 
 // What a request of its own is worth in bytes: a way that saves less is not taken for it, and ranges
 // closer together than this are fetched in one.
@@ -47,22 +48,22 @@ bool read_whole(const std::filesystem::path& path, std::vector<std::uint8_t>& by
 }
 } // namespace
 
-bool UpdateFiles::ReadPack(const Asset& pack, const Elsewhere& elsewhere, const std::atomic_bool& cancel)
+bool UpdateFiles::ReadPack(const Asset& pack, const Elsewhere& elsewhere, const std::stop_token& cancel)
 {
     if (pack.name.empty() || pack.size <= UpdatePack::HeadBytes)
         return false;
     auto store = std::make_unique<RangeStore>(m_cache, "pack-" + pack.sha256.substr(0, 16), pack.url, pack.size);
-    HttpClient::Session session;
+    Net::Client client = AssetClient();
     std::string ignored;
     std::vector<std::uint8_t> bytes;
     ByteRange range{0, std::min<std::uint64_t>(FirstPackBytes, pack.size)};
     std::uint32_t packed = 0;
     std::uint32_t unpacked = 0;
-    if (store->Fetch(session, range, nullptr, cancel, ignored) != Outcome::Done || !store->Read(range, bytes) ||
+    if (store->Fetch(client, range, nullptr, cancel, ignored) != Outcome::Done || !store->Read(range, bytes) ||
         !UpdatePack::ParseHead(bytes, packed, unpacked) || packed > pack.size - UpdatePack::HeadBytes)
         return false;
     range = {UpdatePack::HeadBytes, UpdatePack::HeadBytes + static_cast<std::uint64_t>(packed)};
-    if (store->Fetch(session, range, nullptr, cancel, ignored) != Outcome::Done || !store->Read(range, bytes))
+    if (store->Fetch(client, range, nullptr, cancel, ignored) != Outcome::Done || !store->Read(range, bytes))
         return false;
     if (!UpdatePack::ParseIndex(bytes, unpacked, pack.size, m_index, ignored))
     {
@@ -75,7 +76,7 @@ bool UpdateFiles::ReadPack(const Asset& pack, const Elsewhere& elsewhere, const 
     for (std::size_t source = 1; source != m_index.sources.size(); ++source)
     {
         const UpdatePack::Source& other = m_index.sources[source];
-        const std::wstring url = elsewhere ? elsewhere(other.tag, other.asset) : std::wstring{};
+        const std::string url = elsewhere ? elsewhere(other.tag, other.asset) : std::string{};
         m_packs.push_back(url.empty() ? nullptr :
                                         std::make_unique<RangeStore>(m_cache, "pack-" + other.tag + "-" + std::to_string(other.size), url, other.size));
     }
@@ -95,7 +96,7 @@ std::uint64_t UpdateFiles::Cost(const UpdatePack::Record& record) const
     return Cost(Store(record.source), {record.offset, record.offset + record.packed});
 }
 
-void UpdateFiles::Choose(File& file, const std::atomic_bool& cancel)
+void UpdateFiles::Choose(File& file, const std::stop_token& cancel)
 {
     file.how = File::How::Record;
     if (!m_ranged)
@@ -122,7 +123,7 @@ void UpdateFiles::Choose(File& file, const std::atomic_bool& cancel)
         RangeStore* const store = Store(record.source);
         if (record.way != UpdatePack::Way::Chunks || !store || Cost(record) >= best)
             continue;
-        HttpClient::Session session;
+        Net::Client client = AssetClient();
         std::string ignored;
         std::vector<std::uint8_t> table;
         const ByteRange range{record.offset, record.offset + record.packed};
@@ -131,7 +132,7 @@ void UpdateFiles::Choose(File& file, const std::atomic_bool& cancel)
         std::vector<std::filesystem::path> bases;
         if (local)
             bases.push_back(file.local);
-        if (store->Fetch(session, range, nullptr, cancel, ignored) != Outcome::Done || !store->Read(range, table) ||
+        if (store->Fetch(client, range, nullptr, cancel, ignored) != Outcome::Done || !store->Read(range, table) ||
             !UpdatePack::ParseChunks(record, table, store->Size(), *chunks, ignored) ||
             !ContentChunks::PlanTarget(chunks->map, bases, 0, plan, cancel, ignored))
             continue;
@@ -149,7 +150,7 @@ void UpdateFiles::Choose(File& file, const std::atomic_bool& cancel)
     }
 }
 
-void UpdateFiles::Choose(const std::atomic_bool& cancel)
+void UpdateFiles::Choose(const std::stop_token& cancel)
 {
     for (File& file : m_files)
         Choose(file, cancel);
@@ -216,7 +217,7 @@ std::string UpdateFiles::Describe() const
     return text;
 }
 
-Outcome UpdateFiles::Load(const std::vector<Need>& needs, std::atomic<std::uint64_t>& done, const std::atomic_bool& cancel,
+Outcome UpdateFiles::Load(const std::vector<Need>& needs, std::atomic<std::uint64_t>& done, const std::stop_token& cancel,
     RangeStore*& failed, std::string& error) const
 {
     std::vector<Need> pieces;
@@ -234,11 +235,11 @@ Outcome UpdateFiles::Load(const std::vector<Need>& needs, std::atomic<std::uint6
     Outcome result = Outcome::Done;
     const auto work = [&]
     {
-        HttpClient::Session session;
+        Net::Client client = AssetClient();
         for (std::size_t index = next++; index < pieces.size() && !stop.load(std::memory_order_acquire); index = next++)
         {
             std::string reason;
-            const Outcome outcome = pieces[index].store->Fetch(session, pieces[index].range, &done, cancel, reason);
+            const Outcome outcome = pieces[index].store->Fetch(client, pieces[index].range, &done, cancel, reason);
             if (outcome == Outcome::Done)
                 continue;
             stop.store(true, std::memory_order_release);
@@ -258,7 +259,7 @@ Outcome UpdateFiles::Load(const std::vector<Need>& needs, std::atomic<std::uint6
     return result;
 }
 
-bool UpdateFiles::Fetch(std::span<File> files, Progress progress, const std::atomic_bool& cancel, std::string& error)
+bool UpdateFiles::Fetch(std::span<File> files, Progress progress, const std::stop_token& cancel, std::string& error)
 {
     while (true)
     {
@@ -279,7 +280,7 @@ bool UpdateFiles::Fetch(std::span<File> files, Progress progress, const std::ato
     }
 }
 
-bool UpdateFiles::FetchAgain(File& file, bool archive, Progress progress, const std::atomic_bool& cancel, std::string& error)
+bool UpdateFiles::FetchAgain(File& file, bool archive, Progress progress, const std::stop_token& cancel, std::string& error)
 {
     for (const Need& need : Needs(file))
         need.store->Forget(need.range);
@@ -289,7 +290,7 @@ bool UpdateFiles::FetchAgain(File& file, bool archive, Progress progress, const 
     return Fetch({&file, 1}, progress, cancel, error);
 }
 
-bool UpdateFiles::FetchWhole(RangeStore& archive, std::atomic<std::uint64_t>& done, const std::atomic_bool& cancel,
+bool UpdateFiles::FetchWhole(RangeStore& archive, std::atomic<std::uint64_t>& done, const std::stop_token& cancel,
     std::string& error)
 {
     while (true)
@@ -381,9 +382,13 @@ bool UpdateFiles::MakeChunks(const File& file, const Sink& sink, std::string& er
 bool UpdateFiles::Make(const File& file, const Sink& sink, std::string& error) const
 {
     error.clear();
-    ContentHash::Stream digest;
-    const Sink checked = [&](const std::uint8_t* data, std::size_t size) { return digest.Append(data, size) && sink(data, size); };
-    const bool made = digest.Open() && (file.how == File::How::Route ? MakeRoute(file, checked, error) : MakeChunks(file, checked, error));
+    Net::Sha256 digest;
+    const Sink checked = [&](const std::uint8_t* data, std::size_t size)
+    {
+        digest.Append(data, size);
+        return sink(data, size);
+    };
+    const bool made = (file.how == File::How::Route ? MakeRoute(file, checked, error) : MakeChunks(file, checked, error));
     if (made && digest.Finish() == file.sha256)
         return true;
     if (error.empty())
@@ -394,15 +399,16 @@ bool UpdateFiles::Make(const File& file, const Sink& sink, std::string& error) c
 bool UpdateFiles::ReadRecord(const RangeStore& archive, ByteRange data, bool deflated, std::uint64_t size,
     const std::string& sha256, const Sink& raw, const Sink& plain)
 {
-    ContentHash::Stream digest;
+    Net::Sha256 digest;
     Inflater inflater;
     std::uint64_t unpacked = 0;
     const auto take = [&](const std::uint8_t* bytes, std::size_t length)
     {
         unpacked += length;
-        return unpacked <= size && digest.Append(bytes, length) && (!plain || plain(bytes, length));
+        digest.Append(bytes, length);
+        return unpacked <= size && (!plain || plain(bytes, length));
     };
-    return digest.Open() && archive.Read(data, [&](const std::uint8_t* bytes, std::size_t length)
+    return archive.Read(data, [&](const std::uint8_t* bytes, std::size_t length)
     {
         return (!raw || raw(bytes, length)) && (deflated ? inflater.Feed(bytes, length, take) : take(bytes, length));
     }) && (!deflated || inflater.Ended()) && unpacked == size && digest.Finish() == sha256;

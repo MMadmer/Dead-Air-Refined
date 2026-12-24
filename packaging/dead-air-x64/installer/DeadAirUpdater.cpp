@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
-#include <atomic>
 #include <charconv>
 #include <cwctype>
 #include <filesystem>
@@ -33,12 +32,12 @@ extern "C"
 // to guarantee that is to give them the same translation units.
 #include "xrContentSync/ContentCommit.h"
 #include "xrContentSync/ContentDownload.h"
-#include "xrContentSync/ContentHash.h"
 #include "xrContentSync/ContentManifest.h"
 #include "xrContentSync/ContentPaths.h"
 #include "xrContentSync/ContentResolver.h"
 #include "xrContentSync/ContentState.h"
 #include "xrContentSync/UpdateJournal.h"
+#include "xrNet/Hash.h"
 
 #pragma comment(lib, "bcrypt.lib")
 #pragma comment(lib, "shell32.lib")
@@ -327,8 +326,7 @@ std::string wide_to_utf8(std::wstring_view value)
 // exactly the drift the shared library exists to prevent.
 bool hash_matches(const std::filesystem::path& path, std::wstring_view expected)
 {
-    static const std::atomic_bool never{};
-    const std::string actual = ContentHash::File(path.wstring(), never);
+    const std::string actual = Net::HashFile(path);
     const std::wstring_view hexadecimal = expected.substr(std::wstring_view(L"sha256:").size());
     if (actual.size() != hexadecimal.size())
         return false;
@@ -546,12 +544,11 @@ bool matches_payload(const std::filesystem::path& path, const PayloadFile& file)
     if (std::filesystem::file_size(path, error) != file.size || error)
         return false;
 
-    // ContentHash emits lowercase hex. The UPDATE manifest parser accepts either case - unlike
+    // A hash is written in lowercase hex. The UPDATE manifest parser accepts either case - unlike
     // the content one, which enforces lowercase on parse - so compare case-insensitively: an
     // uppercase manifest hash used to match nothing at all, and a patch would report itself
     // unpatchable against a perfectly good installation.
-    static const std::atomic_bool never{};
-    const std::string actual = ContentHash::File(path.wstring(), never);
+    const std::string actual = Net::HashFile(path);
     return actual.size() == file.hash.size() &&
         std::ranges::equal(actual, file.hash, [](unsigned char left, unsigned char right)
         { return std::tolower(left) == std::tolower(right); });
@@ -1104,18 +1101,18 @@ int content_fetch(const Arguments& arguments)
         "Dead Air: Refined keeps downloaded content here while it is being installed.\r\n"
         "It is safe to delete when the game is not running; the files will be fetched again.\r\n");
 
-    std::atomic_bool cancel{false};
-    std::thread watchdog;
+    std::stop_source cancel;
+    std::jthread watchdog;
     if (!arguments.cancelFlag.empty())
     {
-        watchdog = std::thread([&]
+        watchdog = std::jthread([&](const std::stop_token& ended)
         {
-            while (!cancel.load(std::memory_order_acquire))
+            while (!ended.stop_requested())
             {
                 std::error_code flagError;
                 if (std::filesystem::exists(arguments.cancelFlag, flagError))
                 {
-                    cancel.store(true, std::memory_order_release);
+                    cancel.request_stop();
                     return;
                 }
                 Sleep(200);
@@ -1125,7 +1122,7 @@ int content_fetch(const Arguments& arguments)
 
     ContentResolver::Options resolveOptions;
     resolveOptions.verifyHashes = false;
-    resolveOptions.cancel = &cancel;
+    resolveOptions.cancel = cancel.get_token();
     ContentResolver::Plan plan;
     int code = ContentExitOk;
     std::string message;
@@ -1154,7 +1151,7 @@ int content_fetch(const Arguments& arguments)
             ContentDownload::Options options;
             options.repo = std::string(AssetsRepository);
             options.qaBaseUrl = ContentDownload::QaBaseUrl();
-            options.cancel = &cancel;
+            options.cancel = cancel.get_token();
             options.onProgress = [&](const ContentDownload::Progress& progress)
             {
                 // Written on every tick whether or not a byte moved, and through a temporary so
@@ -1183,9 +1180,7 @@ int content_fetch(const Arguments& arguments)
         }
     }
 
-    cancel.store(true, std::memory_order_release);
-    if (watchdog.joinable())
-        watchdog.join();
+    watchdog = {};
 
     write_content_result(session.paths, code, message);
     if (liveness)

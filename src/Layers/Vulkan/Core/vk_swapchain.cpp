@@ -560,6 +560,8 @@ HRESULT SwapChain::PresentNow(UINT syncInterval, UINT flags)
     }
     // The frame goes to the GPU first and waits for nothing of the display.
     const u64 frameValue = imm->Submit();
+    if (dev->stream && dev->stream->OnRecordingThread())
+        dev->stream->NoteFrameSubmitted();
     if (!Acquire())
     {
         // Minimized: the frame's work ran and its memory is recycled.

@@ -536,7 +536,7 @@ bool CActor::g_LadderOrient()
     return true;
 }
 // ****************************** Update actor orientation according to camera orientation
-void CActor::g_cl_Orientate(u32 mstate_rl, float dt)
+void CActor::LookWithCamera()
 {
     // capture camera into torso (only for FirstEye & LookAt cameras)
     if (eacFreeLook != cam_active)
@@ -562,6 +562,11 @@ void CActor::g_cl_Orientate(u32 mstate_rl, float dt)
         r_torso.yaw = unaffected_r_torso.yaw + dangle.y;
         r_torso.pitch = unaffected_r_torso.pitch + dangle.x;
     }
+}
+
+void CActor::g_cl_Orientate(u32 mstate_rl, float dt)
+{
+    LookWithCamera();
 
     // если есть движение - выровнять модель по камере
     if (mstate_rl & mcAnyMove)

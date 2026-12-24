@@ -15,13 +15,18 @@ public:
     ide_tool();
     virtual ~ide_tool();
 
+    // Every frame of the visible states, whether the tool's window is open or not.
     virtual void on_tool_frame() = 0;
+    // The windows have been hidden.
+    virtual void on_tool_hidden() {}
 
     virtual pcstr tool_name() const = 0;
 
     bool& get_open_state() { return is_opened; }
     bool is_open() const { return is_opened; }
     virtual bool is_active() const { return is_opened; }
+    // Whether the game's scripts leave the weather and the time alone while the tool is open, and the pause key is its.
+    virtual bool holds_world() const { return true; }
 
     ImGuiWindowFlags get_default_window_flags() const;
 
@@ -57,6 +62,8 @@ public:
 
     [[nodiscard]]
     bool is_shown() const;
+    [[nodiscard]]
+    bool holds_world() const;
 
     [[nodiscard]]
     auto GetState() const { return m_state; }

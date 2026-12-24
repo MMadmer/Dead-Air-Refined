@@ -9,8 +9,6 @@ public:
     CWeaponPistol();
     ~CWeaponPistol() override;
 
-    void Load(LPCSTR section) override;
-
     void switch2_Reload() override;
 
     void OnAnimationEnd(u32 state) override;
@@ -27,9 +25,7 @@ public:
     void PlayAnimBore() override;
     void PlayAnimAim() override;
 
-    void UpdateSounds() override;
-
 protected:
     bool AllowFireWhileWorking() override { return true; }
-    ESoundTypes m_eSoundClose;
+    bool TakeSounds(const shared_str& section, bool test) override;
 };

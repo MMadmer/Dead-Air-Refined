@@ -450,7 +450,7 @@ u32 CWeaponAmmoCount::dwfGetDiscreteValue(u32 dwDiscretizationValue)
         {
             string32 S;
             _GetItem(l_tpALifeItemWeapon->m_caAmmoSections, 0, S);
-            u32 l_dwBoxSize = pSettings->r_s32(S, "box_size");
+            u32 l_dwBoxSize = def_of<AmmoDef>(S).box_size;
             if (fTemp <= 3 * l_dwBoxSize)
                 return (iFloor(1 * float(dwDiscretizationValue) / 10 + .5f));
             return (iFloor(2 * float(dwDiscretizationValue) / 10 + .5f));

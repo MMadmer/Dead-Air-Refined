@@ -27,32 +27,17 @@ protected:
 
     virtual void KnifeStrike(const Fvector& pos, const Fvector& dir);
 
-    float fWallmarkSize;
+    const KnifeDef* m_knife{};
     u16 knife_material_idx;
+
+    // The blow that is being struck, and as whose it is dealt: blows of one kind of hit are dealt alike.
+    const KnifeBlow* m_blow{};
+    bool AsLight() const { return m_blow->type == m_knife->light.type; }
+    bool AsHeavy() const { return m_blow->type == m_knife->heavy.type; }
 
 protected:
     bool attackStarted;
     bool attackMotionMarksAvailable;
-    bool oldStrikeMethod;
-
-    ALife::EHitType m_eHitType;
-
-    ALife::EHitType m_eHitType_1;
-    Fvector4 fvHitPower_1;
-    Fvector4 fvHitPowerCritical_1;
-    float fHitImpulse_1;
-
-    ALife::EHitType m_eHitType_2;
-    Fvector4 fvHitPower_2;
-    Fvector4 fvHitPowerCritical_2;
-    float fHitImpulse_2;
-
-    float fCurrentHit;
-
-    float fHitImpulse_cur;
-
-protected:
-    void LoadFireParams(LPCSTR section) override;
 
 public:
     SCompareStats CompareStats() const override;
@@ -93,28 +78,6 @@ private:
     };
     dbg_draw_data m_dbg_data;
 #endif
-    float m_Hit1Distance;
-    float m_Hit2Distance;
-
-    Fvector3 m_Hit1SpashDir;
-    Fvector3 m_Hit2SpashDir;
-
-    float m_Hit1SplashRadius;
-    float m_Hit2SplashRadius;
-
-    shared_str m_SplashHitBone;
-
-    u32 m_Splash1HitsCount;
-    u32 m_Splash1PerVictimsHCount;
-    u32 m_Splash2HitsCount;
-    float m_NextHitDivideFactor;
-
-    float m_hit_dist;
-    Fvector3 m_splash_dir;
-    float m_splash_radius;
-    u32 m_hits_count;
-    u32 m_perv_hits_count;
-
     void MakeShot(Fvector const& pos, Fvector const& dir, float const k_hit = 1.0f);
     void GetVictimPos(CEntityAlive* victim, Fvector& pos_dest);
     u32 SelectHitsToShot(shot_targets_t& dst_dirs, Fvector const& f_pos);

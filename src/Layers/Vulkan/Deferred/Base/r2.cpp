@@ -16,7 +16,6 @@
 #include "Layers/Vulkan/Render/dxUIShader.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
-#include "Layers/Vulkan/Render/da_autolod.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 
 #include "Layers/Vulkan/Backend/3DFluid/FluidManager.h"
@@ -831,8 +830,6 @@ void CRender::destroy()
     da_grass_destroy();
     da_hzb_destroy();
     da_clusters_destroy();
-    // (After the model pool: the models gave their chains back.)
-    da_autolod_destroy();
     skinning_destroy();
     da_snow_destroy();
     da_menu_frame_destroy();
@@ -948,15 +945,17 @@ void CRender::OnFrame()
     ProcessScreenshots();
     VideoCaptureTick();
 
-    Models->DeleteQueue();
+    Models->OnFrame();
 }
 
 // Implementation
 IRender_ObjectSpecific* CRender::ros_create(IRenderable* parent) { return xr_new<CROS_impl>(); }
 void CRender::ros_destroy(IRender_ObjectSpecific*& p) { xr_delete(p); }
-IRenderVisual* CRender::model_Create(LPCSTR name, IReader* data) { return Models->Create(name, data); }
-IRenderVisual* CRender::model_CreateChild(LPCSTR name, IReader* data) { return Models->CreateChild(name, data); }
-IRenderVisual* CRender::model_Duplicate(IRenderVisual* V) { return Models->Instance_Duplicate((dxRender_Visual*)V); }
+IRenderVisual* CRender::model_Create(pcstr name, ModelUse use) { return Models->Create(name, use); }
+Assets::Ticket CRender::model_Announce(pcstr name, const Assets::Order& order, ModelUse use)
+{
+    return Models->Announce(name, order, use);
+}
 
 void CRender::model_Delete(IRenderVisual*& V, bool bDiscard)
 {

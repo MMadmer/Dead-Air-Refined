@@ -16,7 +16,7 @@ CWeaponShotEffector::CWeaponShotEffector()
 
 void CWeaponShotEffector::Initialize(const CameraRecoil& cam_recoil)
 {
-    m_cam_recoil.Clone(cam_recoil);
+    m_cam_recoil = cam_recoil;
     Reset();
 }
 
@@ -58,8 +58,8 @@ void CWeaponShotEffector::Shot(CWeapon* weapon)
     if (condition & mediumRecoilMask)
         conditionRecoil += 0.4f;
 
-    float angle = m_cam_recoil.Dispersion * weapon->cur_silencer_koef.cam_dispersion;
-    angle += m_cam_recoil.DispersionInc * weapon->cur_silencer_koef.cam_disper_inc * (float)m_shot_numer;
+    float angle = m_cam_recoil.Dispersion * weapon->Silencing().recoil;
+    angle += m_cam_recoil.DispersionInc * weapon->Silencing().recoil_growth * (float)m_shot_numer;
     Shot2(angle * conditionRecoil);
 }
 

@@ -743,6 +743,7 @@ void CDetailManager::DispatchMTCalc()
 
     m_calc_task.store(&TaskScheduler->AddTask([this, eye]
     {
+        const Prof::Zone zone("grass: cells");
         EYE = eye;
 
         const int s_x = iFloor(EYE.x / dm_slot_size + .5f);

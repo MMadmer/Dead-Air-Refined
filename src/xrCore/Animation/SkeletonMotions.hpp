@@ -7,6 +7,9 @@
 #include "xrCore/_quaternion.h"
 #include "xrCore/_vector3d.h"
 
+#include <atomic>
+#include <utility>
+
 // fwd. decl.
 class CKinematicsAnimated;
 class CBlend;
@@ -84,7 +87,10 @@ public:
 
     [[nodiscard]] float GetLength() const { return float(_count) * SAMPLE_SPF; }
 
-    [[nodiscard]] u32 mem_usage()
+    // The track of a bone that stands in this pose for so many frames.
+    void stand(const Fmatrix& pose, u32 frames);
+
+    [[nodiscard]] u32 mem_usage() const
     {
         u32 sz = sizeof(*this);
         if (_keysR.size())
@@ -158,6 +164,13 @@ using MotionVec = xr_vector<CMotion>;
 using BoneMotionsVec = xr_vector<MotionVec*>;
 using BoneMotionMap = xr_map<shared_str, MotionVec>;
 
+// A part as a file of motions has it: its bones by name.
+struct motion_part
+{
+    shared_str name;
+    xr_vector<shared_str> bones;
+};
+
 // partition
 class CPartDef
 {
@@ -178,7 +191,8 @@ public:
     IC const CPartDef& part(u16 id) const { return P[id]; }
     [[nodiscard]] u16 part_id(const shared_str& name) const;
     [[nodiscard]] u32 mem_usage() const { return P[0].mem_usage() * MAX_PARTS; }
-    void load(IKinematics* V, pcstr model_name);
+    // The parts of the model's motions, or what the model's own <model>.ltx has in their place.
+    void load(IKinematics* V, pcstr model_name, const xr_vector<motion_part>& parts);
 
     [[nodiscard]] u8 count() const
     {
@@ -190,89 +204,58 @@ public:
     };
 };
 
-// shared motions
+// The motions of one file, shared by the models that name it. What it holds is the file's alone: of the skeleton it is
+// loaded with it takes the bones' parents, to close a loop, and the bind pose of a track that a legacy file cut off.
 struct motions_value
 {
     accel_map m_motion_map; // motion associations
     accel_map m_cycle; // motion data itself (shared)
     accel_map m_fx; // motion data itself (shared)
-    CPartition m_partition; // partition
-    u32 m_dwReference;
-    BoneMotionMap m_motions;
+    xr_vector<motion_part> m_parts;
+    BoneMotionMap m_motions; // by the bones the file knows
     MotionDefVec m_mdefs;
+    xr_vector<u32> m_frames; // of each motion
 
     shared_str m_id;
+    size_t m_bytes{};
+    std::atomic<u32> m_users{};
 
-    BOOL load(pcstr N, IReader* data, vecBones* bones);
+    bool load(pcstr N, IReader& data, const vecBones& bones);
     MotionVec* bone_motions(const shared_str& bone_name);
-
-    u32 mem_usage()
-    {
-        u32 sz = sizeof(*this) + m_motion_map.size() * 6 + m_partition.mem_usage();
-        for (auto it = m_mdefs.begin(); it != m_mdefs.end(); ++it)
-            sz += it->mem_usage();
-        for (auto bm_it = m_motions.begin(); bm_it != m_motions.end(); ++bm_it)
-            for (auto m_it = bm_it->second.begin(); m_it != bm_it->second.end(); ++m_it)
-                sz += m_it->mem_usage();
-        return sz;
-    }
+    [[nodiscard]] size_t mem_usage() const;
 };
 
-class motions_container
-{
-    using SharedMotionsMap = xr_map<shared_str, motions_value*>;
-    SharedMotionsMap container;
-
-public:
-    motions_container();
-    ~motions_container();
-    bool has(shared_str key);
-    motions_value* dock(shared_str key, IReader* data, vecBones* bones);
-    void dump();
-    void clean(bool force_destroy);
-};
-
-extern motions_container* g_pMotionsContainer;
-
+// One user of a set of motions.
 class shared_motions
 {
-    motions_value* p_;
-
-protected:
-    // ref-counting
-    void destroy()
-    {
-        if (!p_)
-            return;
-        p_->m_dwReference--;
-        if (0 == p_->m_dwReference)
-            p_ = nullptr;
-    }
+    motions_value* p_{};
 
 public:
-    bool create(shared_str key, IReader* data, vecBones* bones); //{ motions_value* v =
-    bool create(
-        shared_motions const& rhs); // { motions_value* v = rhs.p_; if (0!=v) v->m_dwReference++; destroy(); p_ = v; }
-public:
-    // construction
-    shared_motions() { p_ = nullptr; }
-    shared_motions(shared_motions const& rhs)
+    shared_motions() = default;
+    // Takes over a use that is counted already.
+    explicit shared_motions(motions_value* taken) : p_(taken) {}
+    shared_motions(const shared_motions& rhs) : p_(rhs.p_)
     {
-        p_ = nullptr;
-        create(rhs);
+        if (p_)
+            p_->m_users.fetch_add(1, std::memory_order_relaxed);
     }
-    ~shared_motions() { destroy(); }
-
-    // assignment & accessors
-    shared_motions& operator=(shared_motions const& rhs)
+    shared_motions(shared_motions&& rhs) noexcept : p_(std::exchange(rhs.p_, nullptr)) {}
+    shared_motions& operator=(shared_motions rhs) noexcept
     {
-        create(rhs);
+        std::swap(p_, rhs.p_);
         return *this;
     }
-    bool operator==(shared_motions const& rhs) const { return (p_ == rhs.p_); }
+    ~shared_motions()
+    {
+        if (p_)
+            p_->m_users.fetch_sub(1, std::memory_order_acq_rel);
+    }
 
-    // misc func
-    [[nodiscard]] MotionVec* bone_motions(shared_str bone_name) const
+    explicit operator bool() const { return p_ != nullptr; }
+    bool operator==(const shared_motions& rhs) const { return p_ == rhs.p_; }
+
+    // Null: the file has no tracks for the bone.
+    [[nodiscard]] MotionVec* bone_motions(const shared_str& bone_name) const
     {
         VERIFY(p_);
         return p_->bone_motions(bone_name);
@@ -296,10 +279,16 @@ public:
         return &p_->m_fx;
     }
 
-    [[nodiscard]] CPartition* partition() const
+    [[nodiscard]] const xr_vector<motion_part>& parts() const
     {
         VERIFY(p_);
-        return &p_->m_partition;
+        return p_->m_parts;
+    }
+
+    [[nodiscard]] const xr_vector<u32>& frames() const
+    {
+        VERIFY(p_);
+        return p_->m_frames;
     }
 
     [[nodiscard]] MotionDefVec* motion_defs() const

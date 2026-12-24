@@ -25,9 +25,9 @@
 #include "ContentPaths.h"
 #include "ContentResolver.h"
 
-#include <atomic>
 #include <cstdint>
 #include <functional>
+#include <stop_token>
 #include <string>
 
 namespace ContentDownload
@@ -54,7 +54,7 @@ struct Options
     unsigned concurrency{3};
     std::function<void(const Progress&)> onProgress;
     std::function<void(const std::string&)> onLog;
-    const std::atomic_bool* cancel{};
+    std::stop_token cancel;
 };
 
 struct Result
