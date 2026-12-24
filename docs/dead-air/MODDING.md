@@ -2316,6 +2316,10 @@ section, where the sun stands as the keys say, every picture does.
 - A dome of a mod's own (`sky2.ps`) that samples `s_sky0` and `s_sky1` gets the pictures as they were painted. To show the sky
   the reflections and the haze have, include `da_sky_relight.h`: `da_sky_picture(i, dir, light)` gives the look into picture
   `i` for a direction of the world and what its colour is multiplied by.
+- `sky2.vs` and `sky2.ps` may be replaced one without the other. Between them go `COLOR0` (rgb the colour by the tonemap's
+  scale, a the second picture's weight), `TEXCOORD0` and `TEXCOORD1` (the look into either picture), as in the original, then
+  `TEXCOORD2` (the direction in the world) and `TEXCOORD3` (the tonemap's scale). The game's own `sky2.ps` reads `COLOR0.rgb`
+  alone.
 
 ## How far things are drawn
 
