@@ -15,15 +15,11 @@
 #include "character_definitions.h"
 #include "factions.h"
 
-
 #include "sound_collection_storage.h"
 #include "relation_rules.h"
+#include "story_ids.h"
+#include "task_definitions.h"
 #include "upgrade_rules.h"
-
-
-using STORY_PAIRS = xr_vector<std::pair<shared_str, int>>;
-extern STORY_PAIRS story_ids;
-extern STORY_PAIRS spawn_story_ids;
 
 extern void InitHudSoundSettings();
 
@@ -35,6 +31,7 @@ void init_game_globals()
     read_infos();
     read_articles();
     read_dialogs();
+    read_tasks();
     read_factions();
     read_characters();
     read_relation_rules();
@@ -56,6 +53,7 @@ void clean_game_globals()
     forget_infos();
     forget_articles();
     forget_dialogs();
+    forget_tasks();
     forget_characters();
     forget_factions();
 

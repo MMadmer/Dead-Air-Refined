@@ -1295,6 +1295,9 @@ target_sources(xrGame PRIVATE
     step_manager.cpp
     step_manager_defs.h
     step_manager.h
+    story_ids.h
+    task_definitions.cpp
+    task_definitions.h
     task_round.h
     team_hierarchy_holder.cpp
     team_hierarchy_holder.h
