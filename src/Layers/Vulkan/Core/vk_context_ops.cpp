@@ -188,8 +188,9 @@ public:
         const u32 depth = m_owner->openScopeCount++;
         if (depth >= kOpenScopes)
             return;
+        // What a list of its own is recorded for runs inside a scope of the frame's: a lamp's shadow map has no marks.
         OpenScope& scope = m_owner->openScopes[depth];
-        scope = {name, m_owner->device()->trail.Take(name, depth), false};
+        scope = {name, m_owner->IsDeferred() ? 0 : m_owner->device()->trail.Take(name, depth), false};
         if (m_owner->HasOpenCmd())
             Begin(m_owner->Cmd(), scope);
     }
@@ -1009,7 +1010,7 @@ void Device::SetSubmitThread(bool enabled)
     try
     {
         if (enabled)
-            submitter.Start([this](SubmitJob& job) { RunSubmitJob(job); }, L"xrVulkan submit");
+            submitter.Start([this](SubmitJob& job) { RunSubmitJob(job); }, "xrVulkan submit");
         else
             submitter.Stop();
     }

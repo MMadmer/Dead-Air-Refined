@@ -12,8 +12,8 @@ class IKinematics;
 
 // A light an object carries: a lamp, a torch, a searchlight, a headlight, a creature's or an anomaly's glow, a trail. One
 // light of the renderer, or two, burn together in one colour, constant or read from a colour track, and stand at bones of
-// the object's model. The owner describes the fixture once and switches it. In one pass a frame, once the objects have moved,
-// whatever burns follows its owner and its track, and the lighting quality is applied.
+// the object's model. The owner describes the fixture once and switches it. In one pass a frame, once the skeletons are
+// posed, whatever burns follows its owner and its track, and the lighting quality is applied.
 class LightFixture final : Noncopyable
 {
 public:

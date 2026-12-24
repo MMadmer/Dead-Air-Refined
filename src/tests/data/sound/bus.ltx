@@ -1,14 +1,17 @@
-; A sound is as loud as its bus and the one that belongs to make it: by its name, or by the word of whoever plays it.
+; A sound is as loud as its bus and the one that belongs to make it: the one its rule names, or whoever plays it.
 [scene]
 seconds = 3
 [mix]
 buses = near, far
 [bus_near]
-names  = tone
 volume = -6
 [bus_far]
 parent = near
 volume = -4
+[rule_close]
+bus = near
+[names]
+tone = close
 [sound.named]
 file = tone
 [sound.told]

@@ -92,7 +92,7 @@ void OnLevelLoaded()
     // The save's own chunks hold the edits of every other level.
     for (auto& [name, level] : s_saved)
         level.edits = {};
-    Nav::Process(flt_max);
+    Nav::Finish();
 }
 
 void OnLevelUnload()

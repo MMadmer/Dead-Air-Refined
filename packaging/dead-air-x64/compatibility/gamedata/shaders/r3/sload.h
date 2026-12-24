@@ -3,6 +3,7 @@
 #define SLOAD_H
 
 #include "common.h"
+#include "shared\frame_constants.h"
 
 #define GLOSS_MUL 2//.1f
 
@@ -20,11 +21,11 @@ struct	surface_bumped
 
 // Steep parallax knobs (r__parallax_*): x = full-strength distance (m), y = end distance,
 // z = depth, w = self-shadow strength.
-uniform float4 da_parallax;
+static const float4 da_parallax = da_frame.da_parallax;
 // x = max search steps, y = min steps, z = sun-ray steps, w = debug mode.
-uniform float4 da_parallax2;
+static const float4 da_parallax2 = da_frame.da_parallax2;
 // x = 1 / (the samplers' anisotropy, r__tf_aniso)^2.
-uniform float4 da_parallax3;
+static const float4 da_parallax3 = da_frame.da_parallax3;
 
 // Relief self-shadow. ONE means "nothing shaded" - exactly what shaders compiled WITHOUT
 // steep parallax see, so multiplying by it is unconditionally safe.
@@ -45,7 +46,7 @@ float4 tbase( float2 tc )
 // Relief self-shadow: a ray from the found point towards the sun over the same height map.
 // Without it parallax reads as "the texture swims" - depth with no shade in the groove is
 // scored by the eye as a defect. The largest single visual gain available in this shader,
-// for one loop of samples. L_sun_dir_e comes from static_globals (shared/common.h), present
+// for one loop of samples. L_sun_dir_e comes from the view's block (shared/common.h), present
 // in every shader including the G-buffer pass; it points ALONG the rays, hence the minus.
 // The result goes into the ALBEDO - there is no free G-buffer channel (the packed fourth
 // component of rt_Position holds hemi+mtl) - see deffer_base_bump.ps.

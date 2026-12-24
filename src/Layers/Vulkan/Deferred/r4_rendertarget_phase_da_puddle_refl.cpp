@@ -11,7 +11,7 @@ extern float g_da_rain_wetness;
 // World reflections in rain puddles: one fullscreen pass over the lit frame.
 //
 // The spot in the frame is chosen, not incidental. The pass sits RIGHT AFTER the frame copy
-// taken for the water SSR and BEFORE the forward pass that draws water:
+// taken for what reads the opaque scene and BEFORE the forward pass that draws water:
 //   * after the copy - the thing to reflect is the lit picture, and the copy is it;
 //   * before water - otherwise puddles would reflect water that then gets drawn on top,
 //     giving a reflection of a reflection on every lake shore.
@@ -27,7 +27,7 @@ void CRenderTarget::phase_da_puddle_refl()
     // G-buffer load per pixel to output nothing. The same threshold the mask math uses.
     if (g_da_rain_wetness < 0.01f)
         return;
-    if (!s_puddle_refl || !rt_SSR)
+    if (!s_puddle_refl)
         return;
 
     PIX_EVENT(DA_phase_puddle_reflections);

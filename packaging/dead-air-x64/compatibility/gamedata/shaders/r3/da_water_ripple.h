@@ -69,11 +69,11 @@ uniform float4 da_ripple_sim3;
 //	Wading wakes, one per moving foot: pos rows are (xyz, the leg's radius), par rows (enveloped
 //	strength, the foot's velocity in world XZ, m/s). Pre-transposed on the CPU like the wind
 //	motors and the impact slots; info.x is the live count, so a dry world walks nothing.
-uniform float4x4 da_water_wake0;
-uniform float4x4 da_water_wake1;
-uniform float4x4 da_water_wakep0;
-uniform float4x4 da_water_wakep1;
-uniform float4 da_water_wakei;
+#define da_water_wake0 da_frame.da_water_wake0
+#define da_water_wake1 da_frame.da_water_wake1
+#define da_water_wakep0 da_frame.da_water_wakep0
+#define da_water_wakep1 da_frame.da_water_wakep1
+static const float4 da_water_wakei = da_frame.da_water_wakei;
 
 #define DA_RIP_EDGE_DAMP	0.92f	// damping at the very rim of the absorbing band
 //	The dimple an impact digs: this deep per metre of cavity radius, between the two limits. A

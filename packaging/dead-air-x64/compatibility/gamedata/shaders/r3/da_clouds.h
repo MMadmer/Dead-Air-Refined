@@ -30,11 +30,11 @@
 // da_cloud_map     (cl_da_cloud_map):     xy = map centre (world XZ), z = edge length, w = 1/z.
 // da_cloud_front   (cl_da_cloud_front):   a front of the weather: xy, z take a world XZ to 0..3 along its way, and
 //                   da_cloud_front_deck says how far it has closed the deck at 0, 1, 2 and 3.
-uniform float4 da_cloud_params;
-uniform float4 da_cloud_params2;
+static const float4 da_cloud_params = da_frame.da_cloud_params;
+static const float4 da_cloud_params2 = da_frame.da_cloud_params2;
 uniform float4 da_cloud_map;
-uniform float4 da_cloud_front;
-uniform float4 da_cloud_front_deck;
+static const float4 da_cloud_front = da_frame.da_cloud_front;
+static const float4 da_cloud_front_deck = da_frame.da_cloud_front_deck;
 
 // ---- Noise ----------------------------------------------------------------------------------
 float da_cl_hash(float2 p)

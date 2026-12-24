@@ -245,6 +245,33 @@ static bool fs_allowed(pcstr what, const xr_string& path, XMS::Protect::Access a
     return false;
 }
 
+// A save that is being written gives its files their names behind the game: they would come back after a script that
+// deletes or renames them, and a copy would be of the last save. So it ends before a script touches what lies there, or a
+// folder that holds it.
+static void finish_saves_at(const xr_string& path)
+{
+    const std::string saves = Platform::full_path(FS.get_path("$game_saves$")->m_Path);
+    const std::string touched = Platform::full_path(path.c_str());
+    if (!xr_strnicmp(saves.c_str(), touched.c_str(), std::min(saves.size(), touched.size())))
+        CALifeStorageManager::wait_for_pending_saves();
+}
+
+static void file_delete_script(CLocatorAPI* fs, const xr_string& path)
+{
+    if (!fs_allowed("file_delete", path, XMS::Protect::Access::Write))
+        return;
+    finish_saves_at(path);
+    fs->file_delete(path.c_str());
+}
+
+static void dir_delete_script(CLocatorAPI* fs, const xr_string& path, int remove_files)
+{
+    if (!fs_allowed("dir_delete", path, XMS::Protect::Access::WriteDir))
+        return;
+    finish_saves_at(path);
+    fs->dir_delete(path.c_str(), remove_files);
+}
+
 // exist() with a type that asks the disk: a file the game lists answers without it, any other
 // path is a read - of a network path too, which would hand the player's credentials to its server.
 static FileStatus exist_on_disk(CLocatorAPI* fs, const xr_string& path, FSType type)
@@ -255,17 +282,6 @@ static FileStatus exist_on_disk(CLocatorAPI* fs, const xr_string& path, FSType t
     return fs->exist(path.c_str(), type);
 }
 
-void dir_delete_script_2(CLocatorAPI* fs, LPCSTR path, LPCSTR nm, int remove_files)
-{
-    if (fs_allowed("dir_delete", fs_physical(fs, path, nm), XMS::Protect::Access::WriteDir))
-        fs->dir_delete(path, nm, remove_files);
-}
-
-void dir_delete_script(CLocatorAPI* fs, LPCSTR full_path, int remove_files)
-{
-    if (fs_allowed("dir_delete", full_path, XMS::Protect::Access::WriteDir))
-        fs->dir_delete(full_path, remove_files);
-}
 LPCSTR get_file_age_str(CLocatorAPI* fs, LPCSTR nm)
 {
     time_t t = fs->get_file_age(nm);
@@ -359,28 +375,31 @@ void fs_registrator::script_register(lua_State* luaState)
 
             .def("file_delete", +[](CLocatorAPI* fs, LPCSTR path, LPCSTR nm)
             {
-                if (fs_allowed("file_delete", fs_physical(fs, path, nm), XMS::Protect::Access::Write))
-                {
-                    // The files of a save that is being written would come back.
-                    if (!xr_strcmp(path, "$game_saves$"))
-                        CALifeStorageManager::wait_for_pending_saves();
-                    fs->file_delete(path, nm);
-                }
+                file_delete_script(fs, fs_physical(fs, path, nm));
             })
             .def("file_delete", +[](CLocatorAPI* fs, LPCSTR full_path)
             {
-                if (fs_allowed("file_delete", full_path, XMS::Protect::Access::Write))
-                    fs->file_delete(full_path);
+                file_delete_script(fs, fs_physical(fs, nullptr, full_path));
             })
 
-            .def("dir_delete", &dir_delete_script)
-            .def("dir_delete", &dir_delete_script_2)
+            .def("dir_delete", +[](CLocatorAPI* fs, LPCSTR full_path, int remove_files)
+            {
+                dir_delete_script(fs, fs_physical(fs, nullptr, full_path), remove_files);
+            })
+            .def("dir_delete", +[](CLocatorAPI* fs, LPCSTR path, LPCSTR nm, int remove_files)
+            {
+                dir_delete_script(fs, fs_physical(fs, path, nm), remove_files);
+            })
 
             .def("file_rename", +[](CLocatorAPI* fs, LPCSTR src, LPCSTR dest, bool overwrite)
             {
-                if (fs_allowed("file_rename", src, XMS::Protect::Access::Write) &&
-                    fs_allowed("file_rename", dest, XMS::Protect::Access::Write))
-                    fs->file_rename(src, dest, overwrite);
+                const xr_string from = fs_physical(fs, nullptr, src), to = fs_physical(fs, nullptr, dest);
+                if (!fs_allowed("file_rename", from, XMS::Protect::Access::Write) ||
+                    !fs_allowed("file_rename", to, XMS::Protect::Access::Write))
+                    return;
+                finish_saves_at(from);
+                finish_saves_at(to);
+                fs->file_rename(from.c_str(), to.c_str(), overwrite);
             })
             .def("file_length", +[](CLocatorAPI* fs, LPCSTR path) -> int
             {
@@ -392,9 +411,13 @@ void fs_registrator::script_register(lua_State* luaState)
             })
             .def("file_copy", +[](CLocatorAPI* fs, LPCSTR src, LPCSTR dest)
             {
-                if (fs_allowed("file_copy", src, XMS::Protect::Access::Read) &&
-                    fs_allowed("file_copy", dest, XMS::Protect::Access::Write))
-                    fs->file_copy(src, dest);
+                const xr_string from = fs_physical(fs, nullptr, src), to = fs_physical(fs, nullptr, dest);
+                if (!fs_allowed("file_copy", from, XMS::Protect::Access::Read) ||
+                    !fs_allowed("file_copy", to, XMS::Protect::Access::Write))
+                    return;
+                finish_saves_at(from);
+                finish_saves_at(to);
+                fs->file_copy(from.c_str(), to.c_str());
             })
 
             .def("exist", &CLocatorAPI::GetFileDesc)

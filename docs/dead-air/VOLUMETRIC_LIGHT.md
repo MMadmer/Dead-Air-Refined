@@ -98,12 +98,15 @@ them with `r2_sun_shafts` off and without a sun too, on the Low tier's grid.
   tap).
 - **Where the shadows are maps** (`da_froxel_lamps.cs`): a dispatch after every batch of the lamps' shadow atlas, while its
   maps are in the atlas, over the light volumes' own records (`LIGHT_VOLUMES.md`), limited to the box of the volume the
-  batch's lamps reach; a group of 4 x 4 x 4 froxels first takes the lamps that touch it.
+  batch's lamps reach. A group of 4 x 4 x 4 froxels first takes the records that touch it: a spot by its cone, a shadowed
+  point lamp, which is a record for each cube face with a map, by the quarter of space of that face. A record is a bit of
+  the group's list, so none is left out where many lamps meet, and their light is summed in the same order every frame.
 - **Where the shadows are rays** (`rt/rt_air_lamps.hlsl`, `render-features/raytracing.md` 3.18): one dispatch over the
   whole volume, the lamps of a froxel from the world light grid, one of them drawn by its share of the light there and one
   shadow ray to it; every other froxel in turn, its history kept at 0.81 for the two frames.
 - **Check**: `python tools\qa\render\lamp_air.py` holds the stretch to a sum over fine steps (within 0.0004 of the slice)
-  and the gain to the slices' light (0.997 of it over 3000 rays through spots of many shapes).
+  and the gain to the slices' light (0.997 of it over 3000 rays through spots of many shapes); it also holds a group's
+  test of a cube face to the froxels that fall in that face.
 
 Limits: the volume ends at 200 m, the traced lamps at the world light grid's 128 m; the traced pass gives every projector
 the round picture of the stock spot (`lights\lights_spot01`); the plants, which are no part of the rays' scene, cast no

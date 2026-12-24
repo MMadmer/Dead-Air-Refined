@@ -185,7 +185,7 @@ void FTreeVisual::Load(const char* N, IReader* data, u32 dwFlags)
     bool foliage = false;
     if (shader && shader->E[0] && !shader->E[0]->passes.empty())
     {
-        const ref_ps& ps = shader->E[0]->passes[0]->ps;
+        const ref_ps& ps = shader->E[0]->passes[0]->program->ps;
         foliage = ps && ps->cName.c_str() && strstr(ps->cName.c_str(), "_aref");
     }
     const bool toppled = xform.j.y < 0.5f * xform.j.magnitude();

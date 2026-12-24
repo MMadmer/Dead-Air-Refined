@@ -3,12 +3,10 @@
 
 #pragma once
 
+#include "save_bytes.h"
 #include "save_extension_gameplay.h"
 
 #include <array>
-#include <bit>
-#include <span>
-#include <type_traits>
 
 class CALifeObjectRegistry;
 
@@ -29,57 +27,8 @@ inline constexpr Component Seats{3, 1};
 
 inline constexpr std::array registered{Vehicle, ShownBones, Seats};
 
-class Writer
-{
-    xr_vector<u8>& m_bytes;
-
-public:
-    explicit Writer(xr_vector<u8>& bytes) : m_bytes(bytes) {}
-
-    template <typename T>
-    void write(T value)
-    {
-        static_assert(std::is_arithmetic_v<T> && !std::is_same_v<T, bool> && std::endian::native == std::endian::little);
-        const auto bytes = std::bit_cast<std::array<u8, sizeof(T)>>(value);
-        m_bytes.insert(m_bytes.end(), bytes.begin(), bytes.end());
-    }
-    void write(std::span<const u8> bytes) { m_bytes.insert(m_bytes.end(), bytes.begin(), bytes.end()); }
-};
-
-// Reads inside its bytes alone: past their end every value is zero and good() is false from then on.
-class Reader
-{
-    std::span<const u8> m_left;
-    bool m_good{true};
-
-public:
-    explicit Reader(std::span<const u8> bytes) : m_left(bytes) {}
-
-    [[nodiscard]] bool good() const { return m_good; }
-    [[nodiscard]] bool finished() const { return m_left.empty(); }
-
-    std::span<const u8> bytes(size_t size)
-    {
-        if (!m_good || size > m_left.size())
-        {
-            m_good = false;
-            return {};
-        }
-        const std::span<const u8> result = m_left.first(size);
-        m_left = m_left.subspan(size);
-        return result;
-    }
-
-    template <typename T>
-    T read()
-    {
-        static_assert(std::is_arithmetic_v<T> && !std::is_same_v<T, bool> && std::endian::native == std::endian::little);
-        const std::span<const u8> source = bytes(sizeof(T));
-        std::array<u8, sizeof(T)> value{};
-        std::copy(source.begin(), source.end(), value.begin());
-        return std::bit_cast<T>(value);
-    }
-};
+using SaveBytes::Reader;
+using SaveBytes::Writer;
 
 // The state of one component of a spawned object: a base or a member of what holds it.
 class State

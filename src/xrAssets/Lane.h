@@ -7,6 +7,7 @@
 #pragma once
 
 #include "xrCommon/xr_vector.h"
+#include "xrCore/ReadAhead.h"
 #include "xrCore/Threading/Task.hpp"
 
 #include <algorithm>
@@ -98,6 +99,10 @@ public:
     // ticket is of nothing any more.
     bool raise(Ticket ticket, const Order& order);
     [[nodiscard]] bool pending(Ticket ticket) const;
+    // Has the files the work will read brought before a loader comes to it, the ones of the work that comes first before the
+    // others. Nothing is looked up for work a loader has taken by then, which reads them itself. A ReadAhead::Pause comes
+    // between the last wish and the end of the lane.
+    void read_ahead(Ticket ticket, ReadAhead::Wish wish);
     // Work being loaded is let go of when it comes.
     void drop(Ticket ticket);
     void drop_of(const void* owner);
@@ -180,6 +185,7 @@ private:
     // Sends the next one if there is something for it. It sends the one after it as it begins.
     void send(Kind kind);
     [[nodiscard]] Slot* slot_of(Ticket ticket);
+    [[nodiscard]] const Slot* waiting(Ticket ticket);
     void enqueue(Heap& heap, u32 place, State state);
     bool any(Heap& heap);
     bool may_begin(Kind kind);

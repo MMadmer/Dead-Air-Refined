@@ -18,14 +18,6 @@
 #include "da_ai_knowledge.h"
 #include "ai_trace.h"
 
-struct CFindPredicate
-{
-    const CDangerObject* m_object;
-
-    IC CFindPredicate(const CDangerObject& object) { m_object = &object; }
-    IC bool operator()(const CDangerObject& object) const { return (*m_object == object); }
-};
-
 struct CRemoveByTimePredicate
 {
     u32 m_time_line;
@@ -104,9 +96,9 @@ void CDangerManager::update()
 
 void CDangerManager::remove(const CDangerObject& object)
 {
-    if (m_selected && m_selected == &object)
-        m_selected = nullptr;
-    m_objects.erase(std::remove_if(m_objects.begin(), m_objects.end(), CFindPredicate(object)), m_objects.end());
+    // The selected one points into the list; the one to remove may be of the list too.
+    m_selected = nullptr;
+    std::erase_if(m_objects, [removed = object](const CDangerObject& danger) { return danger == removed; });
     update();
 }
 
@@ -298,7 +290,7 @@ void CDangerManager::add(const CDangerObject& object)
     if (!is_useful(object))
         return;
 
-    OBJECTS::iterator I = std::find_if(m_objects.begin(), m_objects.end(), CFindPredicate(object));
+    OBJECTS::iterator I = std::find(m_objects.begin(), m_objects.end(), object);
     if (I != m_objects.end())
     {
         *I = object;

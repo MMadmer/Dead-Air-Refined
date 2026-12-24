@@ -8,25 +8,14 @@
 #include "xrCore/_vector3d.h"
 
 #include <array>
+#include <initializer_list>
 
 class CInifile;
-
-// Which sounds a row of the table is about: by masks of their names or by the types the NPCs know them by.
-struct SoundSelector
-{
-    xr_vector<xr_string> names;
-    xr_vector<u32> types;
-
-    // How closely it says the sound: the more of the name it gives, the more of the type. 0 is not at all.
-    [[nodiscard]] u32 by_name(pcstr name) const;
-    [[nodiscard]] u32 by_type(u32 type) const;
-};
 
 // Sounds that are turned up and down, muted and heard in rooms together.
 struct SoundBus
 {
     xr_string name;
-    SoundSelector sounds;
     u8 parent{};            // stands before it in the table
     float volume{ 1.f };    // the table's own, beside the player's
     const float* slider{};  // the player's, if he has one for it
@@ -73,11 +62,9 @@ enum class SoundRanges : u32
 struct SoundPlace
 {
     xr_string name;
-    SoundSelector sounds;
-    Fvector at{};   // to the right, up and ahead of the head, in metres
+    Fvector at{}; // to the right, up and ahead of the head, in metres
     float size{ .3f };
-    bool with_view{};   // turns with his eyes, as what he holds does, not with his body
-    bool in_the_head{}; // has no place: is heard as it was recorded, like the interface
+    bool with_view{}; // turns with his eyes, as what he holds does, not with his body
 };
 
 // The mix as a table: the buses with their routing, what steps back for what, the ranges, the places on the body. Read
@@ -104,13 +91,12 @@ public:
 
     // NONE when there is no bus of that name.
     [[nodiscard]] u8 find(const xr_string& bus) const;
-    // The bus a sound is on by its name, or by its own word when a module's description of it names one; NONE when its
-    // type tells.
-    [[nodiscard]] u8 named(pcstr sound, pcstr described) const;
-    // The bus of one playing. Music is on the music's, whatever else claims it, and nothing else is.
-    [[nodiscard]] u8 route(u8 named, u32 type, bool music) const;
-    // Where on him what the player does himself is heard, none for in the head.
-    [[nodiscard]] const SoundPlace* place(pcstr sound, u32 type) const;
+    // The bus of one playing: the first of those asked for that there is and that fits. Music is on a bus of the
+    // music's, whatever is asked for, and nothing else is.
+    [[nodiscard]] u8 route(std::initializer_list<u8> asked, bool music) const;
+    // NONE when there is no place of that name.
+    [[nodiscard]] u8 find_place(const xr_string& place) const;
+    [[nodiscard]] const SoundPlace& place(u8 index) const { return m_places[index]; }
 
     // What the table and the player's sliders make of every bus, its parents included.
     [[nodiscard]] Gains volumes() const;
@@ -120,7 +106,6 @@ private:
     xr_vector<SoundDuck> m_ducks;
     xr_vector<SoundPlace> m_places;
     std::array<SoundRange, u32(SoundRanges::Night) + 1> m_ranges;
-    u8 m_rest{ EFFECTS }; // of what no bus claims
 
     [[nodiscard]] bool musical(u8 bus) const;
     void read_bus(const CInifile& ini, const xr_string& name);

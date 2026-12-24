@@ -58,6 +58,7 @@ enum NativeFeature : UINT
     NativeFeatureMultiDraw = 1u << 7,      // -vk_no_multidraw
     NativeFeatureDepth24 = 1u << 8,        // -vk_no_d24: D32S8 for every D24S8 depth
     NativeFeatureRayQuery = 1u << 9,       // -vk_no_rt: no ray queries, no ray traced effects
+    NativeFeatureMarks = 1u << 10,         // -vk_no_marks: the card marks no passes for the account of a hang
 };
 
 // What an SDK sharing the device (NVIDIA Streamline) needs the instance and the device to have. Features are

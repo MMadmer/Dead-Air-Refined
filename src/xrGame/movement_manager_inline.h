@@ -23,9 +23,9 @@ IC void CMovementManager::set_desirable_speed(float speed) { m_old_desirable_spe
 IC void CMovementManager::set_body_orientation(const CBoneRotation& orientation) { m_body = orientation; }
 IC const CMovementManager::CBoneRotation& CMovementManager::body_orientation() const { return (m_body); }
 template <typename T>
-IC bool CMovementManager::accessible(T position_or_vertex_id, float radius) const
+IC bool CMovementManager::accessible(T position_or_vertex_id) const
 {
-    return (restrictions().accessible(position_or_vertex_id, radius));
+    return (restrictions().accessible(position_or_vertex_id));
 }
 
 IC void CMovementManager::extrapolate_path(bool value)

@@ -30,6 +30,9 @@ template <typename _dist_type, typename _index_type, typename _iteration_type>
 struct SLinkedPath;
 
 template <typename _dist_type, typename _index_type, typename _iteration_type>
+struct SConfinedPath;
+
+template <typename _dist_type, typename _index_type, typename _iteration_type>
 struct SStraightLineParams;
 
 template <typename _dist_type, typename _index_type, typename _iteration_type>
@@ -82,6 +85,8 @@ using CBaseParameters = SBaseParameters<_dist_type, _index_type, _iteration_type
 using CFlooder = SFlooder<_dist_type, _index_type, _iteration_type>;
 
 using CLinkedPathParameters = SLinkedPath<_dist_type, _index_type, _iteration_type>;
+
+using CConfinedPathParameters = SConfinedPath<_dist_type, _index_type, _iteration_type>;
 
 using CStraightLineParams = SStraightLineParams<_dist_type, _index_type, _iteration_type>;
 

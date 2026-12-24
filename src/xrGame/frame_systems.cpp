@@ -20,6 +20,7 @@
 #include "surface_fx.h"
 
 #include "ai/perception/transparency.h"
+#include "triggers/LevelTriggers.h"
 
 #include "xrEngine/EngineAPI.h"
 #include "xrPhysics/IPHWorld.h"
@@ -117,6 +118,8 @@ constexpr u32 rules = Data::Scripts | Data::Offline | Data::Objects | Data::Carr
     Data::Map | Data::Sounds | Data::Windows;
 
 constexpr System game_systems[]{
+    {"triggers", Phase::Schedule, &LevelTriggers::update, Data::Clock | Data::Weather | Data::Devices,
+        rules | Data::Bodies | Data::View | Data::Picture, "scheduler"},
     {"ambience", Phase::Schedule, &run_ambience, Data::Clock | Data::Objects | Data::View, Data::Weather | Data::Sounds | Data::Picture,
         "scheduler"},
 
@@ -126,8 +129,6 @@ constexpr System game_systems[]{
     {"debris", Phase::PostPhysics, &debris::update, Data::Clock | Data::Objects | Data::Bodies, Data::Poses | Data::Picture},
     {"surface contacts", Phase::Camera, &surface_fx::play, Data::Clock | Data::Objects | Data::Bodies,
         Data::Minds | Data::Sounds | Data::Picture, "player"},
-    {"light fixtures", Phase::Camera, &LightFixture::update_all, Data::Clock | Data::Objects | Data::View,
-        Data::Poses | Data::Picture, "player"},
 
     {"level", Phase::Interface, &run_level, Data::Clock | Data::Devices,
         rules | Data::Bodies | Data::View | Data::Weather | Data::Tracers | Data::Picture},
@@ -137,6 +138,8 @@ constexpr System game_systems[]{
 
     {"hands", Phase::Pose, &run_hands, Data::Clock | Data::Objects | Data::View, Data::Carried | Data::Poses},
     {"carried", Phase::Pose, [] { carried.run(); }, Data::Clock | Data::Objects | Data::Poses, Data::Carried | Data::Sounds, "poses"},
+    {"light fixtures", Phase::Pose, &LightFixture::update_all, Data::Clock | Data::Objects | Data::Carried | Data::View,
+        Data::Poses | Data::Picture, "carried"},
 
     {"sight", Phase::Beside, &run_sight, Data::Clock | Data::Weather | Data::Objects | Data::Poses, Data::Minds},
     {"creatures", Phase::Beside, [] { creatures.run(); }, Data::Clock | Data::Objects | Data::Poses,

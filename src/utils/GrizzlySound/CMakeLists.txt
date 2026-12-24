@@ -5,6 +5,8 @@ add_executable(GrizzlySound EXCLUDE_FROM_ALL)
 set(_cdb "${CMAKE_SOURCE_DIR}/src/xrCDB")
 set(_checks "${CMAKE_SOURCE_DIR}/src/tests/sound")
 target_sources(GrizzlySound PRIVATE
+    Audit.cpp
+    Audit.h
     GrizzlySound.cpp
     "${_checks}/SoundMeter.cpp"
     "${_checks}/SoundMeter.h"

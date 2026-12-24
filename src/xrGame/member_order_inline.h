@@ -28,6 +28,8 @@ IC CAI_Stalker& CMemberOrder::object() const
 IC float CMemberOrder::probability() const { return (m_probability); }
 IC void CMemberOrder::probability(float probability) { m_probability = probability; }
 IC xr_vector<u32>& CMemberOrder::enemies() { return (m_enemies); }
+IC CMemberOrder::CMemberDeathReaction& CMemberOrder::member_death_reaction() { return (m_member_death_reaction); }
+IC CMemberOrder::CGrenadeReaction& CMemberOrder::grenade_reaction() { return (m_grenade_reaction); }
 IC bool CMemberOrder::processed() const { return (m_processed); }
 IC void CMemberOrder::processed(bool processed) { m_processed = processed; }
 IC u32 CMemberOrder::selected_enemy() const { return (m_selected_enemy); }

@@ -261,7 +261,7 @@ an ordinary rebuild is incremental and a repeated run does no work.
 
 A Release build uses the profile of the game at work when the tree has one (`build\profile\xrEngine.pgd`, made by
 `tools\build\train_profile.ps1` on a machine with the game installed). Without it the program is the same, only laid
-out as the compiler guesses.
+out as the compiler guesses; a release is packaged only with the profile whose hash `tools\build\profile.txt` names.
 
 `python tools/check.py` proves a change: every check of the repository, of which it runs those whose files changed.
 
@@ -272,7 +272,7 @@ be built without a content manifest:
 tools\package\dead_air_x64_content_bundles.ps1 -SourceRoot <authored gamedata> `
     -BundleCache <bundle cache> -OutputManifest <manifest> `
     -PortVersion 1.5.0 -ReleaseTag <content tag>
-tools\package\build_dead_air_x64_installer.ps1 -PortVersion 1.5.0 `
+tools\package\build_dead_air_x64_installer.ps1 `
     -ContentManifest <manifest>
 ```
 
@@ -327,8 +327,8 @@ checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person 
 - [`LUA_RUNTIME.md`](docs/dead-air/LUA_RUNTIME.md) — the collector, the JIT and the bindings.
 - [`OPTIMIZATION_PLAN.md`](docs/dead-air/OPTIMIZATION_PLAN.md) — what was made faster, how it was measured and what
   was refused.
-- [`SOUND.md`](docs/dead-air/SOUND.md) — the sound engine: mixing and placing, the device, the samples, the catalog and
-  the check without a device.
+- [`SOUND.md`](docs/dead-air/SOUND.md) — the sound engine: mixing and placing, the rules of every kind of sounds, the device,
+  the samples, the catalog and the check without a device.
 - [`DEBUG_MENU.md`](docs/dead-air/DEBUG_MENU.md) — the debug menu.
 
 **The game**

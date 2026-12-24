@@ -177,8 +177,8 @@ bool ready(const ref_shader& s, bool ps)
 {
     if (!s || !s->E[0] || s->E[0]->passes.empty())
         return false;
-    const ref_pass& p = s->E[0]->passes[0];
-    return p->vs && p->vs->sh && (!ps || (p->ps && p->ps->sh));
+    const SProgram& program = *s->E[0]->passes[0]->program;
+    return program.sh && (!ps || (program.ps && program.ps->sh));
 }
 
 const CVoxelTerrain* terrain()

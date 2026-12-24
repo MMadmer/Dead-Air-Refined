@@ -2,13 +2,23 @@
 #include "SoundLayers.h"
 #include "xrCore/AnyButLast.h"
 
+// What a sound is for: what the creatures take it for, and the rule of its use (dead_air_x64_sound_rules.ltx). Without
+// one its name and type tell.
+struct HudSoundUse
+{
+    int type;
+    pcstr rule;
+
+    HudSoundUse(int type = sg_SourceType, pcstr rule = "") : type(type), rule(rule) {}
+};
+
 struct HUD_SOUND_ITEM
 {
     HUD_SOUND_ITEM() : m_activeSnd(nullptr), m_b_exclusive(false) {}
-    static void LoadSound(LPCSTR section, LPCSTR line, ref_sound& hud_snd, int type = sg_SourceType,
+    static void LoadSound(LPCSTR section, LPCSTR line, ref_sound& hud_snd, HudSoundUse use = {},
         float* volume = nullptr, float* delay = nullptr, const CInifile& ini = *pSettings);
 
-    static void LoadSound(LPCSTR section, LPCSTR line, HUD_SOUND_ITEM& hud_snd, int type = sg_SourceType,
+    static void LoadSound(LPCSTR section, LPCSTR line, HUD_SOUND_ITEM& hud_snd, HudSoundUse use = {},
         const CInifile& ini = *pSettings);
 
     static void DestroySound(HUD_SOUND_ITEM& hud_snd);
@@ -70,7 +80,7 @@ public:
 
     void StopSound(LPCSTR alias);
 
-    void LoadSound(LPCSTR section, LPCSTR line, LPCSTR alias, bool exclusive = false, int type = sg_SourceType,
+    void LoadSound(LPCSTR section, LPCSTR line, LPCSTR alias, bool exclusive = false, HudSoundUse use = {},
         const CInifile& ini = *pSettings);
 
     // Moves what plays in the world.
@@ -100,10 +110,11 @@ public:
     void StopSound(pcstr alias);
     void StopAllSounds();
 
-    void LoadSound(pcstr section, pcstr line, pcstr alias, bool exclusive = false, int type = sg_SourceType);
+    void LoadSound(pcstr section, pcstr line, pcstr alias, bool exclusive = false, HudSoundUse use = {});
     void LoadSound(CInifile const* ini, pcstr section, pcstr line, pcstr alias,
-        bool exclusive = false, int type = sg_SourceType);
-    // `kind` is the section of CSoundLayers it is of, unless the line `<line>_layers` beside names another one.
-    void LoadAround(CInifile const* ini, pcstr section, pcstr line, pcstr alias, pcstr kind);
+        bool exclusive = false, HudSoundUse use = {});
+    // The section of CSoundLayers it is of is its rule's, unless the line `<line>_layers` beside names another one or
+    // `named` does.
+    void LoadAround(CInifile const* ini, pcstr section, pcstr line, pcstr alias, pcstr named = nullptr);
 };
 //-Alundaio

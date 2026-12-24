@@ -14,6 +14,8 @@ IC void CBackend::set_RT(gvk::RenderTargetView* RT, u32 ID)
         if (m_passOpen)
             end_pass();
         m_bChangedRTorZB = true;
+        if (!ID && first_target_changed)
+            first_target_changed(*this);
     }
 }
 
@@ -137,101 +139,33 @@ ICF void CBackend::set_Format(SDeclaration* _decl)
     }
 }
 
-ICF bool CBackend::stage_forced([[maybe_unused]] u8 stage)
+IC void CBackend::set_Program(const SProgram& P)
 {
-    const bool forced = m_stagesUnknown & stage;
-    m_stagesUnknown &= ~stage;
-    return forced;
+    if (m_programKnown && program == P.sh)
+        return;
+
+    PGO(Msg("PGO:program:%x", P.sh));
+    stat.programs++;
+    m_programKnown = true;
+    program = P.sh;
+    m_tessellated = P.tessellated;
+    const SVS* vertex = program ? P.vs._get() : nullptr;
+    m_pInputSignature = vertex ? &vertex->signature->signature : nullptr;
+    m_bVSPositionOnly = vertex && vertex->signature->position_only;
+    vs_name = vertex ? vertex->cName.c_str() : nullptr;
+    HW.get_context(context_id)->SetProgram(program);
 }
 
-ICF void CBackend::set_PS(gvk::PixelShader* _ps, LPCSTR _n)
+ICF void CBackend::set_CS(const SCS& shader)
 {
-    if (stage_forced(1u << 0) || ps != _ps)
-    {
-        PGO(Msg("PGO:Pshader:%x", _ps));
-        stat.ps++;
-        ps = _ps;
-        HW.get_context(context_id)->PSSetShader(ps, 0, 0);
+    if (m_computeKnown && cs == shader.sh)
+        return;
 
-#ifdef DEBUG
-        ps_name = _n;
-#endif
-    }
-}
-
-ICF void CBackend::set_GS(gvk::GeometryShader* _gs, LPCSTR _n)
-{
-    if (stage_forced(1u << 1) || gs != _gs)
-    {
-        PGO(Msg("PGO:Gshader:%x", _ps));
-        stat.gs++;
-        gs = _gs;
-        HW.get_context(context_id)->GSSetShader(gs, 0, 0);
-
-#ifdef DEBUG
-        gs_name = _n;
-#endif
-    }
-}
-
-ICF void CBackend::set_HS(gvk::HullShader* _hs, LPCSTR _n)
-{
-    if (stage_forced(1u << 2) || hs != _hs)
-    {
-        PGO(Msg("PGO:Hshader:%x", _ps));
-        stat.hs++;
-        hs = _hs;
-        HW.get_context(context_id)->HSSetShader(hs, 0, 0);
-
-#ifdef DEBUG
-        hs_name = _n;
-#endif
-    }
-}
-
-ICF void CBackend::set_DS(gvk::DomainShader* _ds, LPCSTR _n)
-{
-    if (stage_forced(1u << 3) || ds != _ds)
-    {
-        PGO(Msg("PGO:Dshader:%x", _ps));
-        stat.ds++;
-        ds = _ds;
-        HW.get_context(context_id)->DSSetShader(ds, 0, 0);
-
-#ifdef DEBUG
-        ds_name = _n;
-#endif
-    }
-}
-
-ICF void CBackend::set_CS(gvk::ComputeShader* _cs, LPCSTR _n)
-{
-    if (stage_forced(1u << 4) || cs != _cs)
-    {
-        PGO(Msg("PGO:Cshader:%x", _ps));
-        stat.cs++;
-        cs = _cs;
-        HW.get_context(context_id)->CSSetShader(cs, 0, 0);
-
-#ifdef DEBUG
-        cs_name = _n;
-#endif
-    }
-}
-
-ICF bool CBackend::is_TessEnabled() { return ds != 0 || hs != 0; }
-
-ICF void CBackend::set_VS(gvk::VertexShader* _vs, LPCSTR _n)
-{
-    if (stage_forced(1u << 5) || vs != _vs)
-    {
-        PGO(Msg("PGO:Vshader:%x", _vs));
-        stat.vs++;
-        vs = _vs;
-        HW.get_context(context_id)->VSSetShader(vs, 0, 0);
-
-        vs_name = _n; // release too - the input-layout failure report needs the culprit
-    }
+    PGO(Msg("PGO:Cshader:%x", shader.sh));
+    stat.cs++;
+    m_computeKnown = true;
+    cs = shader.sh;
+    HW.get_context(context_id)->CSSetShader(cs);
 }
 
 ICF void CBackend::set_Vertices(gvk::Buffer* _vb, u32 _vb_stride)
@@ -362,7 +296,7 @@ IC void CBackend::Render(gvk::PrimitiveType T, u32 baseV, u32 startV, u32 countV
     u32 iIndexCount = GetIndexCount(T, PC);
 
 //!!! HACK !!!
-    if (hs != 0 || ds != 0)
+    if (m_tessellated)
     {
         R_ASSERT(Topology == gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         Topology = gvk::PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST;
@@ -406,7 +340,7 @@ IC void CBackend::RenderInstanced(
     gvk::PrimitiveTopology topology = TranslateTopology(T);
     const u32 indexCount = GetIndexCount(T, PC);
 
-    if (hs || ds)
+    if (m_tessellated)
     {
         R_ASSERT(topology == gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         topology = gvk::PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST;
@@ -564,7 +498,8 @@ ICF void CBackend::set_FillMode(u32 _mode)
 
 IC bool CBackend::ApplyVertexLayout()
 {
-    VERIFY(vs);
+    if (!program)
+        return false;
     VERIFY(decl);
     VERIFY(m_pInputSignature);
 
@@ -680,20 +615,6 @@ IC bool CBackend::ApplyVertexLayout()
     return !!m_pInputLayout;
 }
 
-ICF void CBackend::set_VS(ref_vs& _vs)
-{
-    m_pInputSignature = &_vs->signature->signature;
-    m_bVSPositionOnly = _vs->signature->position_only;
-    set_VS(_vs->sh, _vs->cName.c_str());
-}
-
-ICF void CBackend::set_VS(SVS* _vs)
-{
-    m_pInputSignature = &_vs->signature->signature;
-    m_bVSPositionOnly = _vs->signature->position_only;
-    set_VS(_vs->sh, _vs->cName.c_str());
-}
-
 IC void CBackend::set_Constants(R_constant_table* C)
 {
     // caching
@@ -716,9 +637,20 @@ IC void CBackend::set_Constants(R_constant_table* C)
 
     PGO(Msg("PGO:c-table"));
 
-    // process constant-loaders
-    for (R_constant* Cs : C->get_handlers())
-        Cs->handler->setup(*this, Cs);
+    const auto setup = [this](R_constant* Cs) { Cs->handler->setup(*this, Cs); };
+    const u64 frame = ConstantEpoch::frame();
+    constants.fill(*C, ConstantRate::Frame, frame, setup);
+    if (!C->get_setups(ConstantRate::View).constants.empty())
+    {
+        if (!view_epoch || view_frame != frame)
+        {
+            view_epoch = ConstantEpoch::next();
+            view_frame = frame;
+        }
+        constants.fill(*C, ConstantRate::View, view_epoch, setup);
+    }
+    for (R_constant* Cs : C->get_setups(ConstantRate::Draw).constants)
+        setup(Cs);
 }
 
 ICF void CBackend::ApplyRTandZB()

@@ -9,6 +9,8 @@
 
 namespace
 {
+constexpr float SEAM = .01f; // of the full scale: a smaller step where a loop begins again is not heard
+
 // Sixteen bits hide their steps behind a noise of one step (a triangular dither): half the memory of floats, and what
 // is left of the error is a hiss at -93 dB instead of a rasp on every tail.
 void to_16_bits(std::span<const float> from, s16* to)
@@ -46,7 +48,13 @@ void measure(std::span<const float> samples, const SoundHeader& header, SoundSam
 }
 } // namespace
 
-bool SoundCache::takes(const CSoundRender_Source& source) { return source.length_sec() <= LONGEST; }
+bool SoundCache::takes(const CSoundRender_Source& source, bool looped)
+{
+    if (source.length_sec() > LONGEST)
+        return false;
+    const SoundFindings* found = source.findings();
+    return !looped || (found && found->ends <= SEAM);
+}
 
 void SoundCache::acquire(CSoundRender_Source& source)
 {
@@ -71,22 +79,64 @@ void SoundCache::release(CSoundRender_Source& source)
     --source.sample.voices;
 }
 
+bool SoundCache::examine(CSoundRender_Source& source)
+{
+    if (source.findings())
+        return true;
+    if (source.examination.busy())
+        return false;
+    if (std::ranges::find(m_examinations, &source.examination) == m_examinations.end())
+        m_examinations.push_back(&source.examination);
+    source.examination.start(JobPriority::High, "sound: examine", [this, &source] {
+        SoundFile file;
+        source.learn(file.open(source.path()) ? SoundFindings::of(file, source.asked_cut()) : SoundFindings());
+        m_decoded.raise();
+    });
+    return source.findings();
+}
+
 void SoundCache::decode(CSoundRender_Source& source)
 {
+    const u32 frames = source.header().frames, rate = source.header().rate, channels = source.header().channels;
     SoundSample& sample = source.sample;
-    const u32 count = source.header().frames * source.header().channels;
-    xr_vector<float> samples(count);
+    xr_vector<float> samples(size_t(frames) * channels);
     SoundFile file;
-    const bool read = file.open(source.path()) && file.read(samples.data(), source.header().frames);
+    bool read = file.open(source.path());
     if (read)
     {
+        const SoundFindings* known = source.findings();
+        SoundFindings found;
+        found.cut = known ? known->cut : broken_ends(file).with(source.asked_cut());
+        file.cut(found.cut);
+        file.seek(0);
+        read = file.read(samples.data(), frames);
+        // What it begins and ends with is a step out of silence and into it.
+        std::array<float, SoundFile::MAX_CHANNELS> first{}, last{};
+        std::copy_n(samples.begin(), channels, first.begin());
+        std::copy_n(samples.end() - channels, channels, last.begin());
+        SoundEdge::take_from_start(samples, channels, first.data());
+        SoundEdge::take_from_end(samples, channels, last.data());
         measure(samples, source.header(), sample);
+        if (read && !known)
+        {
+            const SoundCut cut = found.cut;
+            found = SoundFindings::of(samples, rate, channels, sample.levels);
+            for (const auto& end : { first, last })
+                for (const float value : end)
+                    found.ends = std::max(found.ends, std::abs(value));
+            found.cut = cut;
+            found.asked = source.asked_cut();
+            source.learn(found);
+        }
+    }
+    if (read)
+    {
         if (sample.scale > 1.f)
             for (float& value : samples)
                 value /= sample.scale;
-        sample.samples.resize(count);
+        sample.samples.resize(samples.size());
         to_16_bits(samples, sample.samples.data());
-        sample.bytes = count * sizeof(s16);
+        sample.bytes = u32(samples.size() * sizeof(s16));
         m_bytes.fetch_add(sample.bytes, std::memory_order_relaxed);
     }
     sample.state.store(read ? SoundSample::Decoded : SoundSample::Failed, std::memory_order_release);
@@ -142,6 +192,9 @@ void SoundCache::forget(CSoundRender_Source& source)
 
 void SoundCache::clear()
 {
+    for (const SoundJob* examination : m_examinations)
+        examination->wait();
+    m_examinations.clear();
     for (CSoundRender_Source* source : m_listed)
     {
         source->sample.job.wait();

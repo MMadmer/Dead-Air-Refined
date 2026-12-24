@@ -69,19 +69,25 @@ public:
     explicit Labels(FrontContext* owner) : m_owner(owner) {}
     void BeginEvent(const char* name) override
     {
-        if (Wanted())
+        if (Wanted(m_open++))
             m_owner->m_stream->Run([name](Context& c) { c.PushLabel(name); });
     }
     void EndEvent() override
     {
-        if (Wanted())
+        if (m_open && Wanted(--m_open))
             m_owner->m_stream->Run([](Context& c) { c.PopLabel(); });
     }
 
 private:
-    // Labels for capture tools, the scopes of -vkstats and the marks of a hanging card's account; nothing else reads them.
-    bool Wanted() const { return m_owner->m_device->labels || m_owner->m_device->stats || m_owner->m_device->trail.On(); }
+    // Labels for capture tools and the scopes of -vkstats are of every scope, the marks for a hanging card's account of
+    // the outer ones; nothing else reads them.
+    bool Wanted(const u32 depth) const
+    {
+        const Device& device = *m_owner->m_device;
+        return device.labels || device.stats || (device.trail.On() && depth < xraccount::ScopeTrail::kMarkedDepth);
+    }
     FrontContext* m_owner;
+    u32 m_open = 0;
 };
 
 // ---- lifetime -----------------------------------------------------------------------------------
@@ -163,19 +169,15 @@ void FrontContext::SetConstants(const gvk::ConstantBinding* bindings, UINT count
     m_stream->Commit(cmd, bytes);
 }
 
-// Class instances are not supported by the layer: the shader alone goes over.
-#define XRVK_FRONT_SHADER(Name, Type)                                                                                 \
-    void FrontContext::Name(Type* shader, gvk::ClassInstance* const*, UINT)                       \
-    {                                                                                                                \
-        m_stream->Run([shader](Context& c) { c.Context::Name(shader, nullptr, 0); });                                \
-    }
-XRVK_FRONT_SHADER(VSSetShader, gvk::VertexShader)
-XRVK_FRONT_SHADER(PSSetShader, gvk::PixelShader)
-XRVK_FRONT_SHADER(GSSetShader, gvk::GeometryShader)
-XRVK_FRONT_SHADER(HSSetShader, gvk::HullShader)
-XRVK_FRONT_SHADER(DSSetShader, gvk::DomainShader)
-XRVK_FRONT_SHADER(CSSetShader, gvk::ComputeShader)
-#undef XRVK_FRONT_SHADER
+void FrontContext::SetProgram(gvk::Program* program)
+{
+    m_stream->Run([program](Context& c) { c.Context::SetProgram(program); });
+}
+
+void FrontContext::CSSetShader(gvk::ComputeShader* shader)
+{
+    m_stream->Run([shader](Context& c) { c.Context::CSSetShader(shader); });
+}
 
 void FrontContext::IASetInputLayout(gvk::InputLayout* layout)
 {

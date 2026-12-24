@@ -81,8 +81,6 @@ Fvector4 da_rt_gi_constants()
     return {1.f, kRtGiOcclusion, kRtGiFloor, kRtGiGain};
 }
 
-bool da_rt_wants_scene_grab() { return da_rt_live(RtEffect::Reflections); }
-
 bool da_rt_skip_static_casters() { return da_rt_live(RtEffect::Shadows); }
 
 // The denoisers reproject with the motion vectors.

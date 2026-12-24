@@ -191,11 +191,7 @@ template <size_t outputs>
 void sky_dispatch(CBackend& cmd, SkyElement element, gvk::UnorderedAccessView* const (&out)[outputs], u32 x, u32 y, u32 z,
     const auto& constants)
 {
-    SPass& P = *g_sky_now.shader->E[element]->passes[0];
-    cmd.set_States(P.state);
-    cmd.set_CS(P.cs);
-    cmd.set_Constants(P.constants);
-    cmd.set_Textures(P.T);
+    cmd.set_Element(g_sky_now.shader->E[element]);
     constants();
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     gvk::UnorderedAccessView* none[outputs]{};

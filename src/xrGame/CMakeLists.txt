@@ -82,6 +82,10 @@ target_sources(xrGame PRIVATE
     seats/SeatOccupant.h
     seats/SeatScript.cpp
     seats/SeatScript.h
+    triggers/LevelTriggers.cpp
+    triggers/LevelTriggers.h
+    triggers/TriggerWorld.cpp
+    triggers/TriggerWorld.h
     actor_input_handler.cpp
     actor_input_handler.h
     actor_memory.cpp
@@ -684,8 +688,6 @@ target_sources(xrGame PRIVATE
     min_obb.cpp
     Missile.cpp
     Missile.h
-    monster_community.cpp
-    monster_community.h
     mounted_turn.h
     movement_manager.cpp
     movement_manager_game.cpp
@@ -836,6 +838,7 @@ target_sources(xrGame PRIVATE
     RocketLauncher.h
     safe_map_iterator.h
     safe_map_iterator_inline.h
+    save_bytes.h
     save_catalog.cpp
     save_catalog.h
     save_components.cpp
@@ -1161,29 +1164,14 @@ target_sources(xrGame PRIVATE
     sound_player.h
     sound_player_inline.h
     sound_user_data_visitor.h
-    space_restriction_abstract.h
-    space_restriction_abstract_inline.h
-    space_restriction_base.cpp
-    space_restriction_base.h
-    space_restriction_base_inline.h
-    space_restriction_bridge.cpp
-    space_restriction_bridge.h
-    space_restriction_bridge_inline.h
-    space_restriction_composition.cpp
-    space_restriction_composition.h
-    space_restriction_composition_inline.h
     space_restriction.cpp
     space_restriction.h
-    space_restriction_holder.cpp
-    space_restriction_holder.h
-    space_restriction_holder_inline.h
-    space_restriction_inline.h
     space_restriction_manager.cpp
     space_restriction_manager.h
-    space_restriction_manager_inline.h
     space_restriction_shape.cpp
     space_restriction_shape.h
-    space_restriction_shape_inline.h
+    space_restriction_snapshot.cpp
+    space_restriction_snapshot.h
     space_restrictor.cpp
     space_restrictor.h
     space_restrictor_inline.h
@@ -1511,8 +1499,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/control_threaten.cpp
     ai/monsters/control_threaten.h
     ai/monsters/controlled_entity.cpp
-    ai/monsters/corpse_cover.cpp
-    ai/monsters/corpse_cover.h
     ai/monsters/creature_kind.cpp
     ai/monsters/creature_kind.h
     ai/monsters/creature_moves.cpp
@@ -1849,6 +1835,7 @@ target_sources(xrGame PRIVATE
     ui/map_hint.h
     ui/MMSound.cpp
     ui/MMSound.h
+    ui/PdaButton.h
     ui/TeamInfo.cpp
     ui/TeamInfo.h
     ui/UIAchievements.cpp

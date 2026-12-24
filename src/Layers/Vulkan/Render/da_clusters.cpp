@@ -997,13 +997,6 @@ void planes_of(const Fmatrix& m, Fvector4 (&out)[6])
             p.mul(1.f / l);
     }
 }
-
-void set_pass(CBackend& cmd, ref_shader& s)
-{
-    SPass& S = *s->E[0]->passes[0];
-    cmd.set_CS(S.cs);
-    cmd.set_Constants(S.constants);
-}
 } // namespace
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1223,7 +1216,10 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     };
     // A shadow map's pass that reads the position alone takes the fast geometry, as the stock draws do.
     const auto fast_pass = [&](SPass* pass) {
-        return ps_r__clusters_fast && desc.shadow && pass && pass->vs && pass->vs->signature && pass->vs->signature->position_only && !pass->hs._get();
+        if (!ps_r__clusters_fast || !desc.shadow || !pass || pass->program->tessellated)
+            return false;
+        const ref_vs& vs = pass->program->vs;
+        return vs && vs->signature && vs->signature->position_only;
     };
     const auto range = [&](dxRender_Visual* v, bool fast, u32& first, u32& count, u32& vb) {
         const VisualRec& r = g.visuals[v->da_cluster];
@@ -1390,7 +1386,7 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     const UINT initial[4] = {~0u, ~0u, ~0u, ~0u};
     // The cull.
     {
-        set_pass(cmd, g.s_cull);
+        cmd.set_Shader(g.s_cull);
         for (u32 k = 0; k < 6; ++k)
         {
             const Fvector4& p = k < plane_count ? planes[k] : Fvector4{0.f, 0.f, 0.f, 1.f};
@@ -1416,7 +1412,7 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     }
     // The draws' arguments and the dispatches.
     {
-        set_pass(cmd, g.s_args);
+        cmd.set_Shader(g.s_args);
         cmd.set_c("da_cl_view", float(draw_first), float(n_draws), float(kPoolIndices), float(slot));
         cmd.set_c("da_cl_view2", float(kCountsHead), float(kArgsDraws), float(candidates), float(V.second_room));
         gvk::UnorderedAccessView* uavs[2] = {g.counts_b.uav, g.args_b.uav};
@@ -1425,7 +1421,7 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     }
     // The indices.
     {
-        set_pass(cmd, g.s_expand);
+        cmd.set_Shader(g.s_expand);
         cmd.set_c("da_cl_view", float(visible_first), float(candidates), float(kArgsDraws), float(slot));
         cmd.set_c("da_cl_view2", float(kCountsHead), 0.f, 0.f, 0.f);
         cmd.set_Resource(gvk::Stage::CS, 0, g.clusters_b.srv);
@@ -1503,7 +1499,7 @@ void da_clusters_second_pass(R_dsgraph_structure& g_)
     const UINT initial[4] = {~0u, ~0u, ~0u, ~0u};
     const u32 slot = V.second_slot;
     {
-        set_pass(cmd, g.s_cull);
+        cmd.set_Shader(g.s_cull);
         cmd.set_c("da_cl_view", 0.f, 0.f, 65535.f, float(slot));
         cmd.set_c("da_cl_view2", float(kCountsHead), float(V.visible_first), float(V.visible_room), 5.f);
         cmd.set_c("da_cl_view3", float(V.second_first), float(V.second_room), float(V.slot), float(V.draw_count));
@@ -1516,7 +1512,7 @@ void da_clusters_second_pass(R_dsgraph_structure& g_)
         cmd.ComputeIndirect(g.args_b.buf, V.slot * 32 + 16);
     }
     {
-        set_pass(cmd, g.s_args);
+        cmd.set_Shader(g.s_args);
         cmd.set_c("da_cl_view", float(V.draw_first + V.draw_count), float(V.draw_count), float(kPoolIndices), float(slot));
         cmd.set_c("da_cl_view2", float(kCountsHead), float(kArgsDraws), float(V.visible_room), 0.f);
         gvk::UnorderedAccessView* uavs[2] = {g.counts_b.uav, g.args_b.uav};
@@ -1524,7 +1520,7 @@ void da_clusters_second_pass(R_dsgraph_structure& g_)
         cmd.Compute(1, 1, 1);
     }
     {
-        set_pass(cmd, g.s_expand);
+        cmd.set_Shader(g.s_expand);
         cmd.set_c("da_cl_view", float(V.visible_first), float(V.visible_room), float(kArgsDraws), float(slot));
         cmd.set_c("da_cl_view2", float(kCountsHead), 0.f, 0.f, 0.f);
         cmd.set_Resource(gvk::Stage::CS, 0, g.clusters_b.srv);

@@ -75,10 +75,7 @@ void R_constant_table::merge(R_constant_table* T)
         {
             C->destination |= src->destination;
             VERIFY(C->type == src->type);
-            R_constant_load& sL = src->get_load(src->destination);
-            R_constant_load& dL = C->get_load(src->destination);
-            dL.index = sL.index;
-            dL.cls = sL.cls;
+            C->get_load(src->destination) = src->get_load(src->destination);
         }
     }
 
@@ -111,13 +108,28 @@ void R_constant_table::clear()
     rebuildConstantBufferBindings();
 }
 
-void R_constant_table::refresh_handlers()
+void R_constant_table::collect_setups()
 {
-    m_handlers.clear();
+    u32 first[ConstantLayout::kBuffers + 1]{};
+    for (size_t i = 0; i < m_buffers.size(); ++i)
+        first[i + 1] = first[i] + ConstantValues::member_words(m_buffers[i]->Members());
+    for (Setups& setups : m_setups)
+    {
+        setups.constants.clear();
+        setups.members.assign(first[m_buffers.size()], 0);
+    }
+
     for (const ref_constant& C : table)
     {
-        if (C->handler)
-            m_handlers.push_back(C._get());
+        if (!C->handler)
+            continue;
+        Setups& setups = m_setups[u32(C->handler->rate)];
+        setups.constants.push_back(C._get());
+        C->each_place([&](gvk::Stage stage, u32 slot, const R_constant_load& L) {
+            const u8 buffer = m_layout.index[u32(stage)][slot];
+            if (buffer != ConstantLayout::kNone)
+                setups.members[first[buffer] + L.member / 64] |= u64(1) << L.member % 64;
+        });
     }
 }
 
@@ -129,7 +141,6 @@ void R_constant_table::refresh_cached_lookups()
                 table[other]->name.c_str()).c_str());
     });
     m_base_constant = find("s_base");
-    refresh_handlers();
 }
 
 void R_constant_table::rebuildConstantBufferBindings()

@@ -53,6 +53,36 @@ float4 da_decal_sample( DaDecal d, float2 shift )
 	return s_base.SampleGrad( smp_da_decal, d.uv + shift, d.dx, d.dy );
 }
 
+// The picture at a point of a surface with the normal N, `strength` of it.
+DaDecal da_decal_at( v2p_decal I, float3 P, float3 N, float strength )
+{
+	const float plane = dot( N, P );
+	const float3 px = da_decal_on_plane( I.hpos.xy + float2( 1.0f, 0.0f ), N, plane ) - P;
+	const float3 py = da_decal_on_plane( I.hpos.xy + float2( 0.0f, 1.0f ), N, plane ) - P;
+	DaDecal d;
+	d.uv = 0.5f + 0.5f * float2( dot( P - I.c.xyz, I.x.xyz ), -dot( P - I.c.xyz, I.y.xyz ) );
+	d.dx = 0.5f * float2( dot( px, I.x.xyz ), -dot( px, I.y.xyz ) );
+	d.dy = 0.5f * float2( dot( py, I.x.xyz ), -dot( py, I.y.xyz ) );
+	d.N = N;
+
+	const float4 t = da_decal_sample( d, 0.0f );
+	d.cover = da_decal_cover( t, I ) * strength;
+	d.mark = float4( lerp( t.rgb, I.x.www, ( 1.0f - strength ) * I.y.w ), t.a * lerp( 1.0f, strength, I.z.w ) );
+	return d;
+}
+
+// The place of the scene a pixel shows, and that place in the box: -1..1 every way where the box holds it.
+float3 da_decal_scene( float2 pixel, float depth )
+{
+	const float z = da_depth_to_view( depth );
+	return float3( z * ( pixel * pos_decompression_params.zw - pos_decompression_params.xy ), z );
+}
+
+float3 da_decal_in_box( v2p_decal I, float3 P )
+{
+	return float3( dot( P - I.c.xyz, I.x.xyz ), dot( P - I.c.xyz, I.y.xyz ), dot( P - I.c.xyz, I.z.xyz ) );
+}
+
 // False where the box holds no surface of this pixel's.
 bool da_decal( v2p_decal I, out DaDecal d )
 {
@@ -61,10 +91,8 @@ bool da_decal( v2p_decal I, out DaDecal d )
 	const float depth = s_depth_copy.Load( int3( pixel, 0 ) ).x;
 	if ( da_first_person_depth( depth ) )
 		return false;
-	const float4 params = pos_decompression_params;
-	const float z = da_depth_to_view( depth );
-	const float3 P = float3( z * ( I.hpos.xy * params.zw - params.xy ), z );
-	const float3 b = float3( dot( P - I.c.xyz, I.x.xyz ), dot( P - I.c.xyz, I.y.xyz ), dot( P - I.c.xyz, I.z.xyz ) );
+	const float3 P = da_decal_scene( I.hpos.xy, depth );
+	const float3 b = da_decal_in_box( I, P );
 	if ( any( abs( b ) > 1.0f ) )
 		return false;
 
@@ -73,10 +101,8 @@ bool da_decal( v2p_decal I, out DaDecal d )
 		s_depth_copy.Load( int3( pixel - int2( 0, 1 ), 0 ) ).x, s_depth_copy.Load( int3( pixel + int2( 0, 1 ), 0 ) ).x );
 	const float4 off = abs( beside - depth );
 	const float2 side = float2( off.x < off.y ? -1.0f : 1.0f, off.z < off.w ? -1.0f : 1.0f );
-	const float zx = da_depth_to_view( side.x < 0.0f ? beside.x : beside.y );
-	const float zy = da_depth_to_view( side.y < 0.0f ? beside.z : beside.w );
-	const float3 dx = float3( zx * ( ( I.hpos.xy + float2( side.x, 0.0f ) ) * params.zw - params.xy ), zx ) - P;
-	const float3 dy = float3( zy * ( ( I.hpos.xy + float2( 0.0f, side.y ) ) * params.zw - params.xy ), zy ) - P;
+	const float3 dx = da_decal_scene( I.hpos.xy + float2( side.x, 0.0f ), side.x < 0.0f ? beside.x : beside.y ) - P;
+	const float3 dy = da_decal_scene( I.hpos.xy + float2( 0.0f, side.y ), side.y < 0.0f ? beside.z : beside.w ) - P;
 	const float3 across = cross( dx, dy );
 	const float3 N = normalize( dot( across, P ) > 0.0f ? -across : across );
 
@@ -85,18 +111,7 @@ bool da_decal( v2p_decal I, out DaDecal d )
 	const float strength = I.c.w * smoothstep( DA_DECAL_EDGE, DA_DECAL_FACING, facing ) * saturate( ( 1.0f - abs( b.z ) ) * 4.0f );
 	if ( strength <= 0.0f )
 		return false;
-
-	const float plane = dot( N, P );
-	const float3 px = da_decal_on_plane( I.hpos.xy + float2( 1.0f, 0.0f ), N, plane ) - P;
-	const float3 py = da_decal_on_plane( I.hpos.xy + float2( 0.0f, 1.0f ), N, plane ) - P;
-	d.uv = 0.5f + 0.5f * float2( b.x, -b.y );
-	d.dx = 0.5f * float2( dot( px, I.x.xyz ), -dot( px, I.y.xyz ) );
-	d.dy = 0.5f * float2( dot( py, I.x.xyz ), -dot( py, I.y.xyz ) );
-	d.N = N;
-
-	const float4 t = da_decal_sample( d, 0.0f );
-	d.cover = da_decal_cover( t, I ) * strength;
-	d.mark = float4( lerp( t.rgb, I.x.www, ( 1.0f - strength ) * I.y.w ), t.a * lerp( 1.0f, strength, I.z.w ) );
+	d = da_decal_at( I, P, N, strength );
 	return true;
 }
 

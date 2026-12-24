@@ -620,7 +620,7 @@ void PipelineCache::SendPrewarm()
     const size_t most = std::clamp<size_t>(threads > 2 ? threads - 2 : 1, 1, kMaxAtOnce);
     for (; !j->stop && !j->queue.empty() && j->busy < most; ++j->busy)
     {
-        j->jobs.push_back(TaskScheduler->AddJob(
+        j->jobs.push_back(TaskScheduler->AddServiceJob(
             JobPriority::Normal, "pipeline prewarm", [this, key = j->queue.front()] { PrewarmNext(key); }));
         j->queue.pop_front();
     }
@@ -738,14 +738,8 @@ void PipelineCache::PrewarmOne(u64 key)
             d.samples = f.samples;
             d.alphaToCoverage = f.alphaToCoverage != 0;
             d.shadingRate = f.shadingRate != 0;
-            // The layout from the stages' set layouts, in the context's order.
-            const SetLayout* sets[kGraphicsStages]{};
-            const Shader* order[kGraphicsStages] = {d.vs, d.ps, d.gs, d.hs, d.ds};
-            for (u32 i = 0; i < kGraphicsStages; ++i)
-                sets[i] = order[i] ? order[i]->setLayout : nullptr;
-            const PipelineLayout* pipelineLayout = made ? m_device->layouts.Graphics(sets) : nullptr;
             // The same key or nothing: another build of the layer keys its pipelines otherwise.
-            if (pipelineLayout && HashCombine(d.Hash(), pipelineLayout->hash) == key && Graphics(d, key, pipelineLayout))
+            if (made && d.Resolve(m_device->layouts) && d.Hash() == key && Graphics(d, key))
                 ++j->built;
             else
                 ++j->refused;

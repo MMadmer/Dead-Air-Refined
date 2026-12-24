@@ -29,9 +29,32 @@ Two facts read differently on purpose, and the render code takes them as they ar
   `parseConstants` treats BOOL and INT alike (4 bytes, set with an integer).
 - **`min16float` reads as `float`** with `RelaxedPrecision`; the layout is a float's in both.
 
+### 1.1 Where a constant lies
+
+The render code binds every constant by its name, in whichever buffer the reflection finds it. The game's shaders put
+them where their rate is:
+
+| Rate | Buffer | Set by |
+|---|---|---|
+| frame | `da_frame` (`shared\frame_constants.h`) | setups of the frame's rate, once an epoch in a context |
+| view | `da_view` (the same file) | the view and the projection of the context, setups of the view's rate |
+| pass | the shader's own uniforms (`$Globals`), `dynamic_light` | the pass, by hand |
+| draw | `dynamic_transforms`, `shader_params`, the arrays of instances | the draw |
+
+- `da_frame` and `da_view` have one layout in every shader, so they are one buffer of a context each: a pass that reads
+  a member nobody has read this epoch adds it, every other pass finds it there. A member no code reads costs nothing.
+- A header gives a member the name shaders know: `static const float4 da_fog = da_frame.da_fog;`, for an array or a
+  matrix `#define da_ice_holes da_frame.da_ice_holes`.
+- A new constant of the frame that several shaders read is a member of the block, a name in the header it belongs to and
+  a setup (`R_frame_setup`) under that name. One that a single shader reads stays a uniform of the shader.
+- A value a pass sets by hand is no member. The combine pass is the exception (`L_ambient`, `fog_color`): the setups give
+  the members back at the next table.
+- A mod's shader declares what it reads as a uniform or in a buffer of its own, under any of these names, and gets it.
+
 ## 2. Registers and bindings
 
-One descriptor set per stage; inside it a binding range per register class (`gvk_shader.h`):
+One descriptor set per stage and one more that all the stages of a draw share; inside a stage's set a binding range per
+register class (`gvk_shader.h`):
 
 | Class | Base | Registers |
 |---|---|---|
@@ -60,6 +83,22 @@ is the one the Direct3D compiler gives the resource under the engine's arguments
 The descriptor set of space 0 in a module is 0 as compiled; the renderer patches it to the stage's set when it
 creates the module (`Resource::setWord`). `bindingWord` and `Signature::locationWord` give the word of the literal
 for such patches.
+
+The sets of a graphics pipeline layout (`vk_layer.h`, `constant_sets.h`), seven at most:
+
+| Set | Holds |
+|---|---|
+| 0 | the shared blocks: `da_view` at 0, `da_frame` at 1 |
+| 1 to 5 | what the vertex, pixel, geometry, hull and domain shader binds; sets of absent stages past the last one are left out |
+| 6 | the bindless arrays, for a pixel shader that reads them |
+
+- Every graphics layout begins with the same set 0, so it stays bound from pipeline to pipeline and is bound again only
+  when a block moves. A block is told by its name and by its layout: the first shader that names it says how it lies,
+  and a shader with another layout of it (a mod's copy of the header) has it in the set of its stage.
+- The shared blocks and as many buffers of the stages as the device allows
+  (`maxDescriptorSetUniformBuffersDynamic`, 8 at least, `ShareDynamic`) take their offsets as the set is bound. The
+  others of a stage, the last by register, have the offset in the descriptor: a new range is a new set.
+- A dispatch has the set of its shader at 0, with all its buffers, and the bindless arrays at 1.
 
 **How the compile gets there** (`gvk_shader_compile.cpp`, `spirv::AssignRegisters` in `gvk_spirv_reflect.cpp`). DXC's
 own choice for a resource without a register follows no class order (`-fvk-auto-shift-bindings` gives `$Globals`
@@ -102,11 +141,11 @@ unread resource variables with their names, decorations and places in the entry 
 
 `LoadCompiler(folder, reason)` loads `dxcompiler.dll` by absolute path (the executable's folder by default) on the
 first compile; `CompilerVersion()` names it. `Compile(request, result)` takes the source, its name, the entry, the
-target, the defines, the flags (`CompileDebugInfo` -Zi, `Compile16BitTypes` -enable-16bit-types,
-`CompileWarningsAsErrors` -WX, `CompileSkipOptimization` -Od, `CompileOptimizeMore` -O3, `CompilePreprocessOnly` -P),
-the HLSL version (2018 unless the request says otherwise; `gvk_shader.h`'s language rule: 2021 when the source and
-every file it can include carry `#pragma hlsl 2021`, which the game's own shaders do and a mod's need not; the
-same line says that a pixel shader writes the scene's light, `../OUTPUT_TRANSFORM.md`), extra
+target, the defines, the flags (`CompileDebugInfo` -Zi, `CompileWarningsAsErrors` -WX, `CompileSkipOptimization` -Od,
+`CompileOptimizeMore` -O3, `CompilePreprocessOnly` -P), the HLSL version (2018 unless the request says otherwise;
+`gvk_shader.h`'s language rule: 2021 when the source and every file it can include carry `#pragma hlsl 2021`, which the
+game's own shaders do and a mod's need not; the same line says that a pixel shader writes the scene's light,
+`../OUTPUT_TRANSFORM.md`), extra
 arguments and an include callback that resolves
 names as the engine does. Instances are per thread. The fixed arguments (`CompileArguments`):
 
@@ -125,6 +164,11 @@ names as the engine does. Instances are per thread. The fixed arguments (`Compil
 
 A compile that fails on `OpImageTexelPointer` (an image atomic needs its format in the module) is compiled once more
 without `-fspv-use-unknown-image-format`. No DXIL is produced and `dxil.dll` is not needed.
+
+`CompilePermutation(session, sources, permutation, container, messages)` (`gvk_shader_permutation.h`) is the compile
+of the renderer and of the release's pack alike: a permutation is a source, its entry point, its target and its
+macros, a session what all of them share (the shader model, the wave lanes, the flags), `Sources` the shader folder it
+reads. It adds the `GRIZZLY_*` macros and the arguments of an engine shader or of a native pass.
 
 ## 5. Container v2
 
@@ -157,6 +201,39 @@ out of range, whose block does not end exactly where the SPIR-V starts, or whose
 module's own `OpEntryPoint` states. Every converted file of the pack reads; every truncation, every single changed
 byte and every header field changed with a valid checksum is refused.
 
-The pack keeps its cache file around the container: `DXL1`, the source CRC, the object size, a reflection size of 0,
-CRC-32 (zlib) of the object, the object (container v2). The paths stay those of the present pack
-(`gamedata\shaders_cache_pack\r6_spirv\<device class>\...`).
+## 6. Options, permutations and the pack
+
+**One list.** `gvk_shader_options.inl` declares every macro a shader is compiled with: the constants, the player's
+settings with their values, the console's switches, what a pass adds to files of its own, what a native pass is
+compiled with, the properties of the graphics card, and the quality presets. The renderer takes its macros from it
+(`AddConstants`, `AddOption`, `AddNumber`), so a value the list does not hold cannot be compiled by a setting;
+`GrizzlyShaders` compiles the pack by it, and `tools/qa/shader_options.py` reads it for `Check-DxcShaders.py` and
+`Check-ShaderLinkage.py`. A macro a blender adds (`addShaderOption`) or a native pass defines gets its line there: the
+linkage check fails on a pass whose shader reads a macro the list does not give it.
+
+**What a release brings** (`DeclaredPermutations`): of an engine shader every quality preset, each of them with every
+setting changed alone to each of its values, in every value of what its passes add and for every kind of graphics card;
+of a native pass every value of its options for every kind of card. Only the options the source or a file it includes
+names make permutations. A pixel shader that writes a display's colour is compiled, here as in the renderer, with the way
+into the linear scene around it (`TakeIntoScene`, OUTPUT_TRANSFORM.md section 3): its key is of that text. What a player composes of several changed settings is compiled on his computer, once.
+
+**The key** (`KeyOf`): the entry, the target, the flags and those macros the sources name (`name`), and the text of the
+sources, the compiler's version and its arguments (`source`). A macro nothing reads is no part of it: a setting makes
+anew the shaders that read it and no other. A name counts when it is written whole outside a comment, so a macro put
+together with `##` is not seen - do not write one.
+
+**The player's cache**: `appdata\shaders_cache_grizzly\r6_v3\<file>\<name>`, one file: `DXL2`, a zero word, `source` (64
+bits), the container. An edited source has the same `name` and another `source`, so the file is written over, and the
+cache does not grow with the edits.
+
+**The pack**: `gamedata\shaders_cache_pack\r6\shaders.index` - the magic `GZSP`, the version, the count, then pairs of
+a key (both halves digested) and a module, sorted by the key - and `modules\<digest>.gzv`, a container for all the
+permutations that give the same bytes. Module 0 is a permutation that does not compile. A mod's shader has another
+`source`, so the pack never answers for it. The renderer looks into the player's cache, then into the pack, then
+compiles; `-no_shader_pack` leaves the pack out, and the line `[dxc] shaders:` of the log counts all three.
+
+`tools/package/build_shader_pack.ps1` makes the pack: `GrizzlyShaders pack` compiles the list without a game, the QA
+rig then runs the presets over it for the journal of pipelines (`VULKAN_RENDERER.md`), and a shader the game had to
+compile meanwhile is a permutation the list lacks and fails the script. `GrizzlyShaders check` compiles nothing and
+says whether a pack is of these shaders and this compiler; the installer's script refuses a release without such a one.
+The suite `shaders` of `GrizzlyTests` holds the keys, the index and the declared set.

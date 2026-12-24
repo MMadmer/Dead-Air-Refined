@@ -25,7 +25,7 @@
 //   y - porous saturation, water taken up INSIDE  (rises in ~90 s, gone in ~6 min)
 //   z - standing water, filled at the rain rate   (drains over ~10 min)
 //   w - rain falling right now, 0..1
-uniform float4 da_wetness;
+static const float4 da_wetness = da_frame.da_wetness;
 
 // x - fill-map placement on/off (r__puddle_fill), y - rain ring layers (r__rain_quality),
 // z - ripple amplitude (r__puddles_ripple), w - the ring clock IN RING CYCLES, wrapped on the
@@ -37,7 +37,7 @@ uniform float4 da_wetness;
 // reason the ripple travel phases are accumulated on the CPU rather than multiplied out of
 // absolute time. Everything below therefore ticks off this clock and NOT off timers, and every
 // rate applied to it is a whole number of cycles per wrap, so the wrap itself is seamless.
-uniform float4 da_wet_params;
+static const float4 da_wet_params = da_frame.da_wet_params;
 
 // A raindrop ring is a gravity-capillary wave packet: the visible front runs at about
 // 0.35 m/s and the packet is dead by 0.25 m, so one ring's whole life is 0.25/0.35 s - which

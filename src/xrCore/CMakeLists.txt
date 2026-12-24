@@ -187,8 +187,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "FS"
     FILES
-    FileCRC32.cpp
-    FileCRC32.h
     FileSystem.h
     FS.cpp
     FS.h
@@ -551,6 +549,7 @@ target_link_libraries(xrCore
 set_property(SOURCE xrCore.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     "GIT_INFO_CURRENT_COMMIT=\"${XRAY_GIT_SHA}\""
     "GIT_INFO_CURRENT_BRANCH=\"${XRAY_GIT_BRANCH}\""
+    "GIT_INFO_CURRENT_DATE=\"${XRAY_GIT_DATE}\""
 )
 
 if (MEMORY_ALLOCATOR STREQUAL "mimalloc")

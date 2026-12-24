@@ -16,20 +16,20 @@
 //                  z = fade start (m), w = fade end (m).
 // da_macro_var2:   x = far hue tint to detail mix, y = far macro relief, z = height-based
 //                  layer blend, w = mask uv jitter.
-uniform float4	da_macro_var;
-uniform float4	da_macro_var2;
+static const float4 da_macro_var = da_frame.da_macro_var;
+static const float4 da_macro_var2 = da_frame.da_macro_var2;
 
 // Season tint of the ground (docs/dead-air/GRASS.md): the blade grass carries the season only as far as it
 // is drawn, and the terrain sets barely change brightness between seasons, so the ground under the grass
 // takes the canopy colour of the day - lightly between the near blades, fully where they have faded out.
 // The grass cover map is baked per level from the detail slots (da_grass_blades.cpp); da_gtint.y = 0 is off.
-uniform float3x4	m_v2w;
-uniform float4	da_gcover_xf;		// world xz -> cover map uv: xy scale, zw offset
-uniform float4	da_gtint;			// x near strength, y far strength, z fade start (m), w fade end (m)
-uniform float4	da_gtint2;			// xy where the blades' basal pairs fade out (m: from d1 to halfway to d2), z where their
+static const float3x4 m_v2w = da_view.m_v2w;
+static const float4 da_gcover_xf = da_frame.da_gcover_xf;		// world xz -> cover map uv: xy scale, zw offset
+static const float4 da_gtint = da_frame.da_gtint;			// x near strength, y far strength, z fade start (m), w fade end (m)
+static const float4 da_gtint2 = da_frame.da_gtint2;			// xy where the blades' basal pairs fade out (m: from d1 to halfway to d2), z where their
 									// cover starts to thin (d2), w 1 / the thinning's scale (da_grass_gen.cs grass_taper)
-uniform float4	da_gcanopy[16];		// rgb canopy of each blade community at the day (albedo space), w = grass_visible
-uniform float4	da_gcanopy_ref[16];	// rgb canopy at the reference day of the latched terrain folder, w = shade under the blades
+#define da_gcanopy da_frame.da_gcanopy		// rgb canopy of each blade community at the day (albedo space), w = grass_visible
+#define da_gcanopy_ref da_frame.da_gcanopy_ref	// rgb canopy at the reference day of the latched terrain folder, w = shade under the blades
 Texture2D		s_grass_cover;		// r blade grass, g herbs, b shrubs, a dominant blade community / 15
 // Row c, the clumps of community c's graminoids (da_grass_blades.cpp fill_clumps): texel 0 its patch size, scattered
 // share, species count and mean occlusion of the ground (the rest is da_grass_tufts.cs's).

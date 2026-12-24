@@ -6,9 +6,10 @@
 //
 // Bindings. Every resource of space 0 is compiled at class base plus its Direct3D register (Shader/, spirv::
 // AssignRegisters), so the engine's Direct3D 11 slots mean the same in the module; the layer only moves set 0 to
-// the stage's set. Stage I/O. DXC gives locations in declaration order per stage; a vertex shader and the pixel
-// shader it feeds may declare their structs differently. Inputs are matched by semantic at pipeline creation
-// (RelinkInputs), like Direct3D 11 matches signatures.
+// the stage's set, and the blocks all the stages of a draw share (constant_sets.h) to a set of theirs. Stage I/O. DXC
+// gives locations in declaration order per stage; a vertex shader and the pixel shader it feeds may declare their
+// structs differently. Inputs are matched by semantic at pipeline creation (RelinkInputs), like Direct3D 11 matches
+// signatures.
 #include "vk_layer.h"
 
 #include <algorithm>
@@ -123,10 +124,29 @@ void AddVars(const std::vector<gs::Signature>& from, std::vector<ShaderInterface
         to.push_back(std::move(var));
     }
 }
+
+// What two shaders have to agree on to read one range of a block: its members by name, place and type. Never 0 for a
+// buffer of the module.
+u64 LayoutOf(const gs::Reflection& r, size_t resource)
+{
+    for (const gs::ConstantBuffer& buffer : r.cbuffers)
+    {
+        if (buffer.resource != resource)
+            continue;
+        u64 hash = buffer.size;
+        for (const gs::Member& m : buffer.members)
+        {
+            const u32 place[] = {m.offset, m.size, u32(m.cls), u32(m.type), m.rows, m.columns, m.elements, m.members};
+            hash = Hash64(m.name.data(), m.name.size(), Hash64(place, sizeof(place), hash));
+        }
+        return hash | 1;
+    }
+    return 0;
+}
 } // namespace
 
-bool PrepareShader(const gvk::shader::ContainerView& view, Stage stage, std::vector<u32>& out, ShaderInterface& iface,
-    std::string& entry, std::string& error)
+bool PrepareShader(const gvk::shader::ContainerView& view, Stage stage, const DynamicShares& shares, SharedLayouts& shared,
+    std::vector<u32>& out, ShaderInterface& iface, std::string& entry, std::string& error)
 {
     const gs::Reflection& r = view.reflection;
     iface = {};
@@ -158,12 +178,14 @@ bool PrepareShader(const gvk::shader::ContainerView& view, Stage stage, std::vec
     }
 
     const u32 set = SetOf(stage);
+    u32 items = 0;
     auto patch = [&](u32 word, u32 value) {
         if (word && word < out.size())
             out[word] = value;
     };
-    for (const gs::Resource& res : r.resources)
+    for (size_t i = 0; i < r.resources.size(); ++i)
     {
+        const gs::Resource& res = r.resources[i];
         // The bindless arrays: the device's set, at the bindings they declare.
         if (res.set == kBindlessSet)
         {
@@ -181,6 +203,20 @@ bool PrepareShader(const gvk::shader::ContainerView& view, Stage stage, std::vec
             error = "a resource in descriptor set " + std::to_string(res.set) + " (" + res.name + ")";
             return false;
         }
+        if (stage != Stage::CS && res.cls == gs::ResourceClass::CBuffer && res.count == 1 && res.reg < kMaxCBs)
+        {
+            const u32 block = SharedBlock(res.name);
+            const u64 layout = block < kSharedBlockCount ? LayoutOf(r, i) : 0;
+            if (layout && shared.Take(block, layout))
+            {
+                patch(res.setWord, kSharedSet);
+                patch(res.bindingWord, block);
+                iface.sharedBlocks |= u8(1u << block);
+                iface.sharedSlots[block] = u8(res.reg);
+                iface.sharedMask |= u16(1u << res.reg);
+                continue;
+            }
+        }
         patch(res.setWord, set);
         // Another view of a buffer at the same binding (da_raw_buffer.h) is one descriptor with it.
         if (res.aliasOf >= 0)
@@ -190,11 +226,12 @@ bool PrepareShader(const gvk::shader::ContainerView& view, Stage stage, std::vec
             error = "unbounded resource arrays are not supported on the Direct3D 11 path";
             return false;
         }
-        if (res.binding > 255 || res.count > 255)
+        if (res.binding > 255 || res.count > kMaxSetItems - items)
         {
             error = "a resource binding past the layer's range (" + res.name + ")";
             return false;
         }
+        items += res.count;
 
         SetBinding b;
         b.binding = u8(res.binding);
@@ -238,6 +275,21 @@ bool PrepareShader(const gvk::shader::ContainerView& view, Stage stage, std::vec
             error = "two resources share a binding";
             return false;
         }
+    }
+    // The buffers past the stage's share keep their offsets in the descriptors.
+    u32 share = shares[size_t(stage)];
+    for (SetBinding& b : iface.bindings)
+    {
+        if (b.type != u8(VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC))
+            continue;
+        if (b.count > share)
+        {
+            b.type = u8(VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER);
+            continue;
+        }
+        share -= b.count;
+        if (b.cls == kClassCB)
+            iface.dynamicMask |= u16(((1u << b.count) - 1) << b.slot);
     }
     return true;
 }

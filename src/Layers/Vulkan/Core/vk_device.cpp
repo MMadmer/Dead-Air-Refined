@@ -723,7 +723,8 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
                 const u8* bytes = static_cast<const u8*>(bytecode);
                 shader->signature.assign(bytes, bytes + size);
             }
-            if (!PrepareShader(view, stage, shader->spirv, shader->iface, shader->entry, error))
+            if (!PrepareShader(view, stage, device->dynamicShares, device->sharedLayouts, shader->spirv, shader->iface,
+                    shader->entry, error))
             {
                 Log("! a shader was refused: %s", error.c_str());
                 shader->Release();
@@ -985,6 +986,33 @@ HRESULT Device::CreateDomainShader(const void* bytecode, SIZE_T size, gvk::Class
 HRESULT Device::CreateComputeShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::ComputeShader** shader)
 {
     return CreateShader<ComputeShader>(this, Stage::CS, bytecode, size, linkage, shader);
+}
+
+HRESULT Device::CreateProgram(const gvk::ProgramDesc& desc, gvk::Program** program)
+{
+    if (program)
+        *program = nullptr;
+    return Guarded([&]() -> HRESULT {
+        Program* made = new Program(this);
+        bool whole = false;
+        try
+        {
+            whole = made->Make(desc);
+        }
+        catch (...)
+        {
+            made->Release();
+            throw;
+        }
+        if (!whole)
+        {
+            Log("! a program was refused (vs %s, ps %s)", desc.vs ? ShaderName(static_cast<VertexShader*>(desc.vs)).c_str() : "-",
+                desc.ps ? ShaderName(static_cast<PixelShader*>(desc.ps)).c_str() : "-");
+            made->Release();
+            return E_INVALIDARG;
+        }
+        return HandOut(made, program);
+    });
 }
 
 // ============================================================================================
@@ -1524,6 +1552,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     g_vk.vkGetPhysicalDeviceProperties2(physical, &props2);
     props = props2.properties;
     limits = props.limits;
+    dynamicShares = ShareDynamic(limits.maxDescriptorSetUniformBuffersDynamic, kMaxCBs);
     if (props.apiVersion < VK_API_VERSION_1_3)
     {
         Log("! %s offers Vulkan %s, 1.3 is required (update the driver)", props.deviceName, VersionText(props.apiVersion).c_str());
@@ -1904,7 +1933,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     fFault.deviceFaultVendorBinary = VK_FALSE;
     if (deviceFault)
         dext.push_back(VK_EXT_DEVICE_FAULT_EXTENSION_NAME);
-    bufferMarkers = ext.Has(VK_AMD_BUFFER_MARKER_EXTENSION_NAME);
+    bufferMarkers = ext.Has(VK_AMD_BUFFER_MARKER_EXTENSION_NAME) && !(disabledFeatures & NativeFeatureMarks);
     if (bufferMarkers)
         dext.push_back(VK_AMD_BUFFER_MARKER_EXTENSION_NAME);
     if (hasStencilExport)

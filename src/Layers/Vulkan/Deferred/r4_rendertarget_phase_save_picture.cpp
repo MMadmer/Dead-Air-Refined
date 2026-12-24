@@ -48,11 +48,7 @@ gvk::Resource* CRenderTarget::phase_save_picture()
     RCache.set_ZB(nullptr);
     RCache.end_pass();
 
-    SPass& pass = *s_da_save_picture->E[0]->passes[0];
-    RCache.set_States(pass.state);
-    RCache.set_CS(pass.cs);
-    RCache.set_Constants(pass.constants);
-    RCache.set_Textures(pass.T);
+    RCache.set_Element(s_da_save_picture->E[0]);
     RCache.set_Resource(gvk::Stage::CS, 0, frame->pTexture->get_SRView());
 
     auto* context = HW.get_context(RCache.context_id);

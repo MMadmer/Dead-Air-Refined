@@ -24,6 +24,9 @@ enum class ThreadPriority
 // Of the calling thread. The name is UTF-8; a debugger and a profiler show it (Linux keeps its first fifteen bytes).
 void set_thread_name(pcstr name);
 [[nodiscard]] std::string thread_name();
+// What the thread was named by set_thread_name, up to 63 bytes, or "": asks neither the heap nor the system, so a thread that
+// fails may ask as well.
+[[nodiscard]] pcstr given_thread_name() noexcept;
 void set_thread_priority(ThreadPriority priority);
 // Fast: the calling thread's work is waited for, and the system keeps it off the economical cores and clocks.
 // Economical: it is there for them.

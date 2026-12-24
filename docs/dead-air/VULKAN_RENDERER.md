@@ -129,13 +129,16 @@ renderers are removed. The documents of its features are in `render-features/`.
   pipeline cache it was in is neither used nor saved any more. A failure is never journalled, a pipeline is stamped
   at a context's first draw with it, and one no context drew for 48 sessions is left out of the next save; the
   release's journal `gamedata/shaders_cache_pack/r6/` is merged in once per device. QA (the meadow without
-  `pipelines.bin`): 175 pipelines built by the contexts during the load, 41 with the journal. A context looks its
-  layouts and pipelines up in small direct-mapped tables of its own (the device's caches take a lock), and a
-  description equal to the bound pipeline's - shaders, state objects and their contents - needs no lookup.
+  `pipelines.bin`): 175 pipelines built by the contexts during the load, 41 with the journal. The layout of a draw and
+  the shaders' part of its pipeline's hash come with the program (`gvk::Program`), which a pass has since it was made. A
+  context looks its pipelines up in a small direct-mapped table of its own (the device's cache takes a lock), and a
+  description equal to the bound pipeline's - program, state objects and their contents - needs no lookup.
   A rate image going away keeps the rendering (it stays attached, the combiner ignores it): a lamp's
   stencil mask and its light pass used to end and begin one twice per lamp.
-- **Bindings.** One descriptor set per shader stage, written through an update template; constant
-  buffers are dynamic uniform buffers over the frame's memory, so constants written again only move an offset. Sets with the
+- **Bindings.** One descriptor set per shader stage, written through an update template, and one for the constants of
+  the frame and of the view, which every stage reads and which stays bound from pipeline to pipeline
+  (`constant_sets.h`, `vulkan-native/SHADERS.md` section 2); constant buffers are dynamic uniform buffers over the
+  frame's memory, as many as the device has room for, so constants written again only move an offset. Sets with the
   same contents are reused across frames: a context finds them by content (`descriptor_sets.h`), and what is released
   meanwhile costs the other sets nothing. The handle of a dead view, sampler, buffer or acceleration structure is
   destroyed 62 frames after the card was done with it (`Device::DestroyLate`; its memory goes back at once), and a set
@@ -145,7 +148,7 @@ renderers are removed. The documents of its features are in `render-features/`.
   What a stage reads stays in its slots from work to work and nothing has to be let go of before it is written: a view
   whose resource the same draw or dispatch writes reads as null there, and the next work reads it again. The backend
   keeps one record of the slots of a list (`SlotBindings.h`), whoever filled them - a pass's texture list, a view set by
-  hand (`CBackend::set_Resource`), the samplers of a state object - and tells the context right before a draw or a
+  hand (`CBackend::set_Resource`), the samplers of the pass's states - and tells the context right before a draw or a
   dispatch what changed since the last one. A texture list lets go of the slots of the list before it that it does not name;
   a view set by hand stays until its slot is set again. A texture whose view changes (streaming, a slice, a season) moves
   `CTexture::view_epoch`, by which a list bound again knows to look.
@@ -417,6 +420,7 @@ with `r__gpu_log` 0 only `frame` and the passes ahead of the anatomy are timed. 
 | `-vkstats` | the layer's work counters per frame and per engine scope (`PIX_EVENT`, `CGpuTimerScope`), target creation flags, and the GPU's working time against its idle time between submissions (timestamps at the start and the end of every submission) |
 | `-vklabels` | debug labels for capture tools |
 | `-vk_no_async`, `-vk_no_transfer`, `-vk_no_eds3`, `-vk_no_vertex_input`, `-vk_no_rebar`, `-vk_no_vrs`, `-vk_no_rt`, `-vk_no_gpl`, `-vk_no_multidraw`, `-vk_no_d24`, `-vk_no_rthread` | switch a capability off to test its fallback |
+| `-vk_no_marks` | the card marks no passes: the account of a hang does not name the pass it stands in, and the marks' price can be measured (`vulkan-native/ARCHITECTURE.md`, 5.5) |
 | `-dxc_plain`, `-dxc_debug` | engine shaders without the wave and 16-bit paths; with debug information (section 3) |
 | `-no_streamline` | Streamline is not started: no DLSS, DLSS frame generation or Reflex |
 | `-vsync_strict` | every vsync'd present waits for the previous one (for pacing comparisons) |
@@ -912,7 +916,10 @@ The main view, the sun's cascades, the rain's map and every lamp's face walk the
   detail of the occlusion and the contact shadows; from 32 m it is the hardware depth, within the stored value's own
   step, so a pass without the copy errs no more than the target did. `gbuffer_load_*` return positions made of it, and
   the marches (contact shadows, GTAO, the screen and water reflections, the snow layer) compare against the same
-  function on both sides. `s_position.z` stays written for a mod's own shaders.
+  function on both sides. `s_position.z` stays written for a mod's own shaders. The price is not measured: beyond 16 m
+  every read is one more fetch and a position made anew, for each lamp whose volume covers the pixel and for each sample of
+  GTAO. The slots are `light_vol` and `ao` (6.3); the pair is one build with a loose `da_depth.h` whose `DA_DEPTH_NEAR` lies
+  beyond the far plane, on an open level at night with many lamps.
 - **`s_depth_copy`**, the depth buffer as the G-buffer left it, is bound by the recorder (`CBlender_Compile::SetMapping`)
   to every pass whose shader reads it: a blender or a `.s` script names nothing. `da_depth_project` inverts the scene's
   projection for it.
@@ -931,16 +938,24 @@ the copy of its depth, before the wet and the snow passes.
 - **What it lies on.** A mark of the level lies in the world. A mark on a body - a door, a crate, a car, a creature -
   keeps its box in the pose the skin was made in, with the strongest bones of the face the shot met; each frame the
   bones' blended matrix and the body's own transform carry it. It is drawn in the frames its visual is, and goes with
-  it. `r__wallmarks_on_skeleton` lets creatures take bullet marks; things always take them.
+  it. `r__wallmarks_on_skeleton` lets creatures take bullet marks; things always take them, blood and scorch with them.
 - **What takes it.** The stencil says what a pixel shows (`uber_deffer.h`): 1 the level, 3 a model, 5 grass, the lights'
   markers from 7. The level's marks are drawn on 1, a body's on 3, grass takes none, the first-person hands none by their
   slice of the depth. A mark never climbs from the ground onto the body lying on it.
+- **Panes.** The glass of a window is drawn in the forward pass and is not in the G-buffer. A mark made on one is drawn a
+  second time, as the middle plane of its box (`da_decal_pane.ps`): against the scene's depth, into the albedo of what is
+  seen through the pane, wherever the G-buffer holds nothing in the box, and seen from the side it was made on. Over the
+  sky it shows nothing, and it leaves the normal and the gloss alone. Of a body the face the shot met says whether it is a
+  pane, by its shader (`iPriority` of the forward pass). The level keeps no geometry on the processor, so there it is the
+  bounds of the forward pass's visuals that hold the point, asked when the mark is first drawn. The plane is not drawn when
+  a corner of the picture would hang over an open edge (`decal_rests`); beside a frame, which hides that corner, it is.
 - **The pixel** (`da_decal.h`). The place comes from the depth buffer, the normal from the nearer neighbour along each
   axis, the picture's footprint from the plane of the two, so no edge of the geometry shows in the mark and the picture is
   filtered at a grazing angle. A surface turned more than 70 degrees from the mark's begins to lose it and at 81 has
   none; the last quarter of the depth fades too.
 - **The draws.** One instanced draw of boxes per picture, surface and side of the near plane, twice: the albedo under the
-  blend of the mark's own shader, then the normal and the gloss (MODDING.md, "Decals with normal and gloss").
+  blend of the mark's own shader, then the normal and the gloss (MODDING.md, "Decals with normal and gloss"). The marks on
+  panes are one draw more per picture.
 - **The shader of a mark** gives its first texture and its blend; its programs are not run. A mark that multiplies fades to
   the colour that changes nothing, one laid over by its alpha fades its alpha, and a shader without a blend lies over by
   its alpha.

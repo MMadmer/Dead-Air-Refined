@@ -2,6 +2,8 @@
 
 #include "ResourceManager.h"
 
+#include "gvk_shader_permutation.h"
+
 namespace xray::render
 {
 
@@ -27,21 +29,8 @@ struct ShaderTypeTraits<SVS>
 
     static void GetCompilationTarget(const char*& target, const char*& entry, const char* data)
     {
-        entry = "main";
-
-        if (strstr(data, "main_vs_1_1"))
-        {
-            target = "vs_1_1";
-            entry = "main_vs_1_1";
-        }
-        else if (strstr(data, "main_vs_2_0"))
-        {
-            target = "vs_2_0";
-            entry = "main_vs_2_0";
-        }
-        {
-            target = GetCompilationTarget();
-        }
+        target = GetCompilationTarget();
+        entry = gvk::shader::EntryPoint('v', data);
     }
 
     static inline ResultType CreateHWShader(BufferType buffer, size_t size, HWShaderType& sh,
@@ -77,35 +66,8 @@ struct ShaderTypeTraits<SPS>
 
     static void GetCompilationTarget(const char*& target, const char*& entry, const char* data)
     {
-        entry = "main";
-        if (strstr(data, "main_ps_1_1"))
-        {
-            target = "ps_1_1";
-            entry = "main_ps_1_1";
-        }
-        else if (strstr(data, "main_ps_1_2"))
-        {
-            target = "ps_1_2";
-            entry = "main_ps_1_2";
-        }
-        else if (strstr(data, "main_ps_1_3"))
-        {
-            target = "ps_1_3";
-            entry = "main_ps_1_3";
-        }
-        else if (strstr(data, "main_ps_1_4"))
-        {
-            target = "ps_1_4";
-            entry = "main_ps_1_4";
-        }
-        else if (strstr(data, "main_ps_2_0"))
-        {
-            target = "ps_2_0";
-            entry = "main_ps_2_0";
-        }
-        {
-            target = GetCompilationTarget();
-        }
+        target = GetCompilationTarget();
+        entry = gvk::shader::EntryPoint('p', data);
     }
 
     static inline ResultType CreateHWShader(BufferType buffer, size_t size, HWShaderType& sh,

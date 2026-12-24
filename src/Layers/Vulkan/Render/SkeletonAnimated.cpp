@@ -19,10 +19,6 @@
 #include <algorithm>
 #include <utility>
 
-extern xr_vector<shared_str> g_player_hud_extra_omf;
-extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
-extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
-
 namespace xray::render
 {
 // Motion control
@@ -404,6 +400,10 @@ BlendRef CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bM
         return {};
     if (!motion_id_usable(motion_ID, "LL_PlayCycle"))
         return {};
+    // Before the player's eyes a model keeps the motion it has rather than let a limb fall back to where it is bound.
+    const BoneSet& untold = m_rig->slots[motion_ID.slot].untold;
+    if (m_authored_blends && (untold.test(LL_GetBoneRoot()) || !(untold & m_rig->part_bones[part]).empty()))
+        return {};
 
     float effective_minimum_time = m_authored_blends ? 0.f : AnimationBlend::g_min_time;
     const float absolute_speed = _abs(Speed);
@@ -520,14 +520,6 @@ BlendRef CKinematicsAnimated::PlayFX(LPCSTR N, float power_scale)
 {
     MotionID motion_ID = ID_FX(N);
     return PlayFX(motion_ID, power_scale);
-}
-
-BlendRef CKinematicsAnimated::PlayFX_Safe(cpcstr N, float power_scale)
-{
-    MotionID motion_ID = ID_FX_Safe(N);
-    if (motion_ID.valid())
-        return PlayFX(motion_ID, power_scale);
-    return {};
 }
 
 // u16 part,u8 channel, MotionID motion_ID, BOOL  bMixing, float blendAccrue, float blendFalloff, float Speed, BOOL
@@ -711,21 +703,25 @@ void CKinematicsAnimated::give_back_motions()
     m_events.clear();
 }
 
-void CKinematicsAnimated::Rig::add(shared_motions&& motions, const vecBones& bones)
+void CKinematicsAnimated::Rig::add(pcstr model, shared_motions&& motions, const vecBones& bones)
 {
     MotionSlot& slot = slots.emplace_back();
     slot.motions = std::move(motions);
-    BoneSet known;
+    for (const CBoneData* bone : bones)
+        slot.untold.set(bone->GetSelfID());
     for (const shared_str& track : slot.motions.tracks())
     {
         const auto bone = std::ranges::find(bones, track, &CBoneData::name);
         slot.bones.push_back(bone == bones.end() ? ClipSet::nobody : (*bone)->GetSelfID());
         if (bone != bones.end())
-            known.set((*bone)->GetSelfID());
+            slot.untold.set((*bone)->GetSelfID(), false);
     }
-    slot.whole = known.count() == bones.size();
-    if (known.empty())
-        Msg("! %s: the motions of this file are of another skeleton, the model stands still in them", slot.motions.id().c_str());
+    if (slot.untold.empty())
+        return;
+    const auto first = std::ranges::find_if(bones, [&](const CBoneData* bone) { return slot.untold.test(bone->GetSelfID()); });
+    const u32 lacking = slot.untold.count();
+    Msg("%c model [%s]: the motions of '%s' have no track for %u of its %zu bones, '%s' is the first of them",
+        lacking == bones.size() ? '!' : '~', model, slot.motions.id().c_str(), lacking, bones.size(), (*first)->name.c_str());
 }
 
 // A module's description of the model sets the speed and the flags of the model's own motions as they are read
@@ -760,7 +756,7 @@ void CKinematicsAnimated::check_described_motions(pcstr model_name) const
     }
 }
 
-void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
+void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags, std::span<const shared_str> motions)
 {
     inherited::Load(N, data, dwFlags);
 
@@ -775,83 +771,41 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
     }
     Update_LastTime = 0;
 
-    bool found_all = true;
-    const auto loadOMF = [&](LPCSTR _path)
+    // False when there is no such file.
+    const auto add_file = [&](pcstr file)
     {
-        string_path fn;
-        if (!FS.exist(fn, "$level$", _path) && !FS.exist(fn, "$game_meshes$", _path))
-        {
-            found_all = false;
-            ModelRest::fail("Can't find motion file '%s'\nmodel '%s'", _path, N);
-        }
-        else if (shared_motions set = motion_sets::of_file(_path, fn, *bones))
-            m_rig->add(std::move(set), *bones);
+        string_path path;
+        if (!FS.exist(path, "$level$", file) && !FS.exist(path, "$game_meshes$", file))
+            return false;
+        if (shared_motions set = motion_sets::of_file(file, path, *bones))
+            m_rig->add(N, std::move(set), *bones);
         else
-            Msg("! error in model [%s]. Unable to load motion file '%s'.", N, _path);
+            Msg("! error in model [%s]. Unable to load motion file '%s'.", N, file);
+        return true;
+    };
+    bool found_all = true;
+    const auto add_named = [&](pcstr file)
+    {
+        if (add_file(file))
+            return;
+        found_all = false;
+        ModelRest::fail("Can't find motion file '%s'\nmodel '%s'", file, N);
     };
 
     // Load animation
-    if (!motion_sets::each_named(*data, loadOMF))
+    if (!motion_sets::each_named(*data, add_named))
     {
         string_path nm;
         strconcat(sizeof(nm), nm, N, ".ogf");
         if (shared_motions set = motion_sets::of_model(nm, *data, *bones))
-            m_rig->add(std::move(set), *bones);
+            m_rig->add(N, std::move(set), *bones);
     }
 
-    // The player HANDS model takes EXTRA motion files on top of its authored refs (the 3D PDA
-    // hand set lives in its own .omf, and the hands models list their omfs explicitly); a missing
-    // file only logs - loadOMF's own failure is reserved for refs authored into the model.
-    if (dwFlags & VLOAD_HANDS)
+    // A model does without one the game adds.
+    for (const shared_str& file : motions)
     {
-        // Rig-family variants first: a hands model whose path matches a variant substring
-        // (the exo family has its own bind pose) loads the matching retargeted file(s)
-        // INSTEAD of the base list.
-        xr_vector<shared_str> matched;
-        for (const auto& [match, path] : g_player_hud_extra_omf_variants)
-            if (strstr(N, match.c_str()))
-                matched.push_back(path);
-        const auto& list = matched.empty() ? g_player_hud_extra_omf : matched;
-        for (const auto& extra : list)
-        {
-            string_path fn;
-            if (FS.exist(fn, "$game_meshes$", extra.c_str()) || FS.exist(fn, "$level$", extra.c_str()))
-                loadOMF(extra.c_str());
-            else
-                Msg("! [pda3d] extra hud omf not found: %s", extra.c_str());
-        }
-
-        // Per-model sets (the animation module): matched on the model file stem, a glob takes
-        // every file of the directory. Added on top of the lists above.
-        if (!g_player_hud_extra_omf_by_model.empty())
-        {
-            pcstr stem = N;
-            for (pcstr p = N; *p; ++p)
-                if (*p == '\\' || *p == '/')
-                    stem = p + 1;
-            for (const auto& [model, path] : g_player_hud_extra_omf_by_model)
-            {
-                if (0 != xr_stricmp(stem, model.c_str()))
-                    continue;
-                if (strstr(path.c_str(), "*"))
-                {
-                    FS_FileSet fset;
-                    FS.file_list(fset, "$game_meshes$", FS_ListFiles, path.c_str());
-                    for (const auto& f : fset)
-                        loadOMF(f.name.c_str());
-                    if (fset.empty())
-                        Msg("! [hud-anim] no omf matches %s for hands model %s", path.c_str(), stem);
-                }
-                else
-                {
-                    string_path fn;
-                    if (FS.exist(fn, "$game_meshes$", path.c_str()) || FS.exist(fn, "$level$", path.c_str()))
-                        loadOMF(path.c_str());
-                    else
-                        Msg("! [hud-anim] extra omf not found: %s (hands model %s)", path.c_str(), stem);
-                }
-            }
-        }
+        if (!add_file(file.c_str()))
+            Msg("! model [%s]: there is no file of motions '%s', which the game adds to it", N, file.c_str());
     }
 
     if (!found_all)
@@ -877,7 +831,8 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
 poses::PlayedMotion CKinematicsAnimated::played(const MotionID id, const float seconds) const
 {
     const MotionSlot& slot = m_rig->slots[id.slot];
-    return {.clips = &slot.motions.clips(), .bones = slot.bones.data(), .clip = id.idx, .whole = slot.whole, .seconds = seconds};
+    return {.clips = &slot.motions.clips(), .bones = slot.bones.data(), .clip = id.idx, .whole = slot.untold.empty(),
+        .seconds = seconds};
 }
 
 poses::PlayedMotion CKinematicsAnimated::played(const BlendRef& motion, const float ahead) const
@@ -1003,6 +958,5 @@ void CKinematicsAnimated::LL_MotionPlace(const MotionID id, const float seconds,
 }
 
 void CKinematicsAnimated::OnCalculateBones() { UpdateTracks(); }
-IBlendDestroyCallback* CKinematicsAnimated::GetBlendDestroyCallback() { return m_blend_destroy_callback; }
 void CKinematicsAnimated::SetBlendDestroyCallback(IBlendDestroyCallback* cb) { m_blend_destroy_callback = cb; }
 } // namespace xray::render

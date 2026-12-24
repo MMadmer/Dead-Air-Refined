@@ -2,9 +2,10 @@
 
 #include "common.h"
 #include "sload.h"
+#include "shared\frame_constants.h"
 
 // x = hemi share, y = saturation, z = brightness (r__lod_* knobs; 1/1/1 = stock).
-uniform float4	da_lod_tune;
+static const float4 da_lod_tune = da_frame.da_lod_tune;
 
 struct 	vf
 {

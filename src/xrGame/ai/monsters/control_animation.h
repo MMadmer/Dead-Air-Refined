@@ -77,9 +77,9 @@ public:
 
     BlendRef current_blend() const { return m_data.global.blend; }
 
-    // How far the motion has come. Another model goes on from there.
+    // How far the motion has come: another model goes on from there. Asked while the model is still the old one.
     float moment() const;
-    void restart(float from);
+    void restart(float from = 0.f);
 
     // Services
     float motion_time(MotionID motion_id, IRenderVisual* visual);

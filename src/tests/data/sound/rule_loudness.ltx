@@ -1,0 +1,22 @@
+; A recording is brought to the loudness of its rule and no farther than it needs: -20 LUFS to -14, and as it is on a rule
+; that has room for it.
+[scene]
+seconds = 3
+[limits]
+raise   = 12
+highest = 0
+[rule_loud]
+loudness = -12, 2
+[rule_any]
+loudness = -26, 8
+[names]
+t* = loud
+[sound.raised]
+file = tone
+[sound.kept]
+file  = tone
+start = 1.5
+rule  = any
+[expect]
+level.raised = 0.2, 0.9, front left, -19, -18
+level.kept   = 1.7, 2.4, front left, -25, -24

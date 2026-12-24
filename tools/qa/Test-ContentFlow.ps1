@@ -6,7 +6,7 @@
 # server that ignores Range leaves behind for the next stage to find.
 [CmdletBinding()]
 param(
-    [string]$Updater = (Join-Path $PSScriptRoot "..\..\build\installer\DeadAirUpdater.exe"),
+    [string]$Updater = (Join-Path $PSScriptRoot "..\..\bin\x64\Release\DeadAirUpdater.exe"),
     # Directory of bundle files to serve, and the manifest that declares them. Left out, New-SyntheticContent.ps1 makes them.
     [string]$AssetRoot,
     [string]$Manifest,

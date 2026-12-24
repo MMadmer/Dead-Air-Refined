@@ -234,6 +234,16 @@ std::optional<std::uint64_t> Json::Unsigned() const
     return failure == std::errc{} && last == end ? std::optional(value) : std::nullopt;
 }
 
+std::optional<double> Json::Number() const
+{
+    double value = 0;
+    const char* const end = m_text.data() + m_text.size();
+    if (m_type != Type::Number)
+        return std::nullopt;
+    const auto [last, failure] = std::from_chars(m_text.data(), end, value);
+    return failure == std::errc{} && last == end ? std::optional(value) : std::nullopt;
+}
+
 const std::string& Json::Text(std::string_view key) const
 {
     const Json* const member = Find(key);
@@ -250,5 +260,11 @@ std::optional<std::uint64_t> Json::Unsigned(std::string_view key) const
 {
     const Json* const member = Find(key);
     return member ? member->Unsigned() : std::nullopt;
+}
+
+std::optional<double> Json::Number(std::string_view key) const
+{
+    const Json* const member = Find(key);
+    return member ? member->Number() : std::nullopt;
 }
 } // namespace Net

@@ -124,7 +124,8 @@ void Device::TellScopes()
     TellQueue(vk, "the uploads on the graphics queue", initGraphics.timeline());
     if (!trail.On())
     {
-        Log("! the driver writes no marks (VK_AMD_buffer_marker): the pass the card stands in is not known");
+        Log("! the pass the card stands in is not known: it marks none (%s)",
+            disabledFeatures & NativeFeatureMarks ? "-vk_no_marks" : "the driver lacks VK_AMD_buffer_marker");
         return;
     }
     u32 count = 0;

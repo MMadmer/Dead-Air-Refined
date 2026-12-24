@@ -128,10 +128,10 @@ void capture(const CALifeObjectRegistry& world, SaveExtensionGameplay::ChunkMuta
             writer.write(record->second.section);
             writer.write(record->second.version);
             writer.write(static_cast<u32>(record->second.bytes.size()));
-            writer.write(std::span<const u8>(record->second.bytes));
+            writer.write(record->second.bytes);
             ++count;
         }
-        std::copy_n(reinterpret_cast<const u8*>(&count), sizeof(count), payload.begin());
+        writer.write_at(0, count);
         mutations.push_back({{SaveExtensionChunkIds::ComponentFamily | component.id, recordsVersion, 0, std::move(payload)},
             recordsVersion, !count});
     }

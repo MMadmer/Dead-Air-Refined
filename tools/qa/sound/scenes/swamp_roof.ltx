@@ -1,0 +1,143 @@
+; The same swamp from under the roof of a hut: the drops on it over the head, what is outside through the door alone.
+[scene]
+seconds     = 8
+game_tables = on
+room        = on
+
+[material.soil]
+absorption   = 0.25, 0.55, 0.65
+transmission = 0, 0, 0
+scattering   = 0.6
+[wall.ground]
+from     = -400, -2, -400
+to       = 400, -1.7, 400
+material = soil
+[material.boards]
+absorption   = 0.15, 0.1, 0.1
+transmission = 0.03, 0.01, 0.005
+scattering   = 0.3
+[wall.roof]
+from     = -3, 1, -3
+to       = 3, 1.1, 3
+material = boards
+[wall.left]
+from     = -3.1, -1.7, -3
+to       = -3, 1.1, 3
+material = boards
+[wall.right]
+from     = 3, -1.7, -3
+to       = 3.1, 1.1, 3
+material = boards
+[wall.back]
+from     = -3, -1.7, -3.1
+to       = 3, 1.1, -3
+material = boards
+[wall.beside_door]
+from     = -3, -1.7, 3
+to       = 0.5, 1.1, 3.1
+material = boards
+[wall.over_door]
+from     = 0.5, 0.4, 3
+to       = 1.5, 1.1, 3.1
+material = boards
+[wall.behind_door]
+from     = 1.5, -1.7, 3
+to       = 3, 1.1, 3.1
+material = boards
+
+[sound.air]
+file   = ambient\background\marsh_bkg_1
+flat   = on
+looped = on
+[sound.frog]
+file     = ambient\lar_ambients\lar_frog\frog_01
+position = 25, -1, 30
+start    = 1
+[sound.other_frog]
+file     = ambient\lar_ambients\lar_frog\frog_03
+position = -40, -1, 20
+start    = 4
+[sound.rain_1]
+file     = ambient\rain
+position = 0, 8.75, 23.4
+range    = 25, 100
+volume   = 0.82
+point    = on
+open_air = on
+looped   = on
+from     = 0
+[sound.rain_2]
+file     = ambient\rain
+position = 20.3, 8.75, 11.7
+range    = 25, 100
+volume   = 0.82
+point    = on
+open_air = on
+looped   = on
+from     = 1
+[sound.rain_3]
+file     = ambient\rain
+position = 20.3, 8.75, -11.7
+range    = 25, 100
+volume   = 0.82
+point    = on
+open_air = on
+looped   = on
+from     = 2
+[sound.rain_4]
+file     = ambient\rain
+position = 0, 8.75, -23.4
+range    = 25, 100
+volume   = 0.82
+point    = on
+open_air = on
+looped   = on
+from     = 3
+[sound.rain_5]
+file     = ambient\rain
+position = -20.3, 8.75, -11.7
+range    = 25, 100
+volume   = 0.82
+point    = on
+open_air = on
+looped   = on
+from     = 4
+[sound.rain_6]
+file     = ambient\rain
+position = -20.3, 8.75, 11.7
+range    = 25, 100
+volume   = 0.82
+point    = on
+open_air = on
+looped   = on
+from     = 5
+[sound.drops_1]
+file     = ambient\rainonroof
+position = 0, 1.5, 1.5
+range    = 3, 60
+volume   = 1
+point    = on
+looped   = on
+from     = 0
+[sound.drops_2]
+file     = ambient\rainonroof
+position = 1.3, 1.5, -0.75
+range    = 3, 60
+volume   = 1
+point    = on
+looped   = on
+from     = 5
+[sound.drops_3]
+file     = ambient\rainonroof
+position = -1.3, 1.5, -0.75
+range    = 3, 60
+volume   = 1
+point    = on
+looped   = on
+from     = 10
+
+[expect]
+loudness       = -32, -14
+peak_below     = -0.5
+level.drops    = 0.2, 0.9, all, -34, -19
+level.frogs    = 1.4, 5, all, -36, -11

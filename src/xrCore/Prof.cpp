@@ -16,7 +16,9 @@ namespace
 using Prof::Event;
 
 constexpr u64 KEPT = 1 << 17; // events of a thread
-constexpr size_t RINGS = 64;
+// A ring for every thread that writes at once: those of the scheduler on the largest processor it takes, 128, and as many
+// more of their own.
+constexpr size_t RINGS = 256;
 
 struct Cell
 {
@@ -45,6 +47,13 @@ struct Writer
     bool refused;
 
     void take()
+    {
+        find_ring();
+        if (refused)
+            Msg("! [profiler] no ring is left for the thread %s %u: it is not in the profile", Platform::given_thread_name(), Platform::thread_id());
+    }
+
+    void find_ring()
     {
         ScopeLock lock(&s_lock);
         const auto end = s_rings.begin() + s_count;

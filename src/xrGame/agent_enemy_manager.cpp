@@ -142,8 +142,8 @@ void CAgentEnemyManager::fill_enemies()
     m_is_any_wounded = false;
     {
         CAgentMemoryManager& memory = object().memory();
-        ENEMIES::iterator I = enemies().begin();
-        ENEMIES::iterator E = enemies().end();
+        ENEMIES::iterator I = m_enemies.begin();
+        ENEMIES::iterator E = m_enemies.end();
         for (; I != E; ++I)
         {
             if (m_only_wounded_left)
@@ -170,11 +170,11 @@ void CAgentEnemyManager::fill_enemies()
 
     if (!m_only_wounded_left && m_is_any_wounded)
     {
-        enemies().erase(std::remove_if(enemies().begin(), enemies().end(), [](const CMemberEnemy& enemy)
+        std::erase_if(m_enemies, [](const CMemberEnemy& enemy)
         {
             const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>(enemy.m_object.get());
             return stalker && stalker->wounded();
-        }), enemies().end());
+        });
     }
 
     VERIFY(!m_enemies.empty());
@@ -647,13 +647,13 @@ void CAgentEnemyManager::forget_lost()
 
 // The list outlives a distribution until the next one, and the members' cover checks read its objects (F2). Member
 // indices into it are rebuilt per distribution.
-CAgentEnemyManager::ENEMIES& CAgentEnemyManager::enemies()
-{
-    erase_lost(m_enemies, &CMemberEnemy::m_object);
-    return (m_enemies);
-}
+void CAgentEnemyManager::update() { erase_lost(m_enemies, &CMemberEnemy::m_object); }
 
-void CAgentEnemyManager::update() {}
+bool CAgentEnemyManager::several_enemies() const
+{
+    const auto there = [](const CMemberEnemy& enemy) { return !enemy.m_object.lost(); };
+    return std::count_if(m_enemies.begin(), m_enemies.end(), there) > 1;
+}
 
 class find_wounded_predicate
 {

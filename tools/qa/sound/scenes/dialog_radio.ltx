@@ -1,0 +1,32 @@
+; Somebody talks two metres away with a radio playing beside him: the radio steps back for as long as he talks.
+[scene]
+seconds     = 14
+game_tables = on
+room        = on
+
+[material.soil]
+absorption   = 0.25, 0.55, 0.65
+transmission = 0, 0, 0
+scattering   = 0.6
+[wall.ground]
+from     = -400, -2, -400
+to       = 400, -1.7, 400
+material = soil
+
+[sound.radio]
+file     = radio\01\music_01
+position = -3, 0, 0.5
+from     = 20
+[sound.talk]
+file     = characters_voice\human_01\stalker\talk\jokes\joke_1
+position = 1.9, 0, 0.6
+start    = 4
+stop     = 10
+
+[expect]
+loudness       = -21, -12
+peak_below     = -0.5
+level.radio    = 0.5, 3.5, front left, -22, -10
+level.talk     = 5, 9.5, front right, -23, -11
+level.lowered  = 5, 9.5, front left, -30, -17
+level.again    = 11.5, 13.5, front left, -23, -11

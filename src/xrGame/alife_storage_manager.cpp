@@ -446,6 +446,8 @@ bool CALifeStorageManager::take_requested_save()
         return true;
 
     const SaveCaptureScope captureScope;
+    CTimer capture;
+    capture.Start();
     const SaveRequest request = std::move(m_save_requests.front());
     m_save_requests.pop_front();
     {
@@ -455,7 +457,7 @@ bool CALifeStorageManager::take_requested_save()
         Level().StatesToServer();
         Level().ClientSave();
     }
-    return take_save(request.name.c_str(), request.update_name, request.show_status);
+    return take_save(request.name.c_str(), request.update_name, request.show_status, capture);
 }
 
 bool CALifeStorageManager::save(LPCSTR save_name, bool update_name, bool show_status)
@@ -466,10 +468,13 @@ bool CALifeStorageManager::save(LPCSTR save_name, bool update_name, bool show_st
         return false;
     }
     const SaveCaptureScope captureScope;
-    return take_save(save_name, update_name, show_status);
+    CTimer capture;
+    capture.Start();
+    return take_save(save_name, update_name, show_status, capture);
 }
 
-bool CALifeStorageManager::take_save(LPCSTR save_name_no_check, bool update_name, bool show_status)
+bool CALifeStorageManager::take_save(
+    LPCSTR save_name_no_check, bool update_name, bool show_status, const CTimer& capture)
 {
     const DiagnosticOperation operation("save_game");
     pcstr gameSaveExtension = SAVE_EXTENSION;
@@ -509,7 +514,7 @@ bool CALifeStorageManager::take_save(LPCSTR save_name_no_check, bool update_name
     AsyncSaveJob job;
     job.saveName = m_save_name;
     job.showStatus = show_status;
-    const bool taken = capture_world(job);
+    const bool taken = capture_world(job, capture);
     if (!update_name || !taken)
         xr_strcpy(m_save_name, saveBackup);
     if (!taken)
@@ -526,17 +531,16 @@ bool CALifeStorageManager::take_save(LPCSTR save_name_no_check, bool update_name
 }
 
 // Everything of a save, as it is at this moment: no frame passes and no script runs between two parts of it but the ones
-// that are asked for theirs.
-bool CALifeStorageManager::capture_world(AsyncSaveJob& job)
+// that are asked for theirs. The clock runs since the save began to hold the frame up.
+bool CALifeStorageManager::capture_world(AsyncSaveJob& job, const CTimer& capture)
 {
     const Hitches::Scope work(Hitches::Work::Save, job.saveName.c_str());
-    CTimer timer;
-    timer.Start();
     float previous = 0.f;
     const auto stage = [&] {
-        const float now = timer.GetElapsed_sec() * 1000.f;
+        const float now = capture.GetElapsed_sec() * 1000.f;
         return now - std::exchange(previous, now);
     };
+    const float level = stage();
 
     job.saveId = static_cast<u64>(std::chrono::high_resolution_clock::now().time_since_epoch().count());
     string32 saveIdText;
@@ -580,9 +584,9 @@ bool CALifeStorageManager::capture_world(AsyncSaveJob& job)
     const float rest = stage();
 
     job.captureMilliseconds = previous;
-    Msg("* Game %s is taken in %.1f ms: scripts %.1f ms, quests of modules %.1f ms, %u objects %.1f ms (%u by scripts and "
-        "modules), the rest %.1f ms",
-        job.saveName.c_str(), previous, scripts, quests, job.objects->count(), world, job.objects->scripted(), rest);
+    Msg("* Game %s is taken in %.1f ms: the level %.1f ms, scripts %.1f ms, quests of modules %.1f ms, %u objects %.1f ms "
+        "(%u by scripts and modules), the rest %.1f ms",
+        job.saveName.c_str(), previous, level, scripts, quests, job.objects->count(), world, job.objects->scripted(), rest);
     return true;
 }
 

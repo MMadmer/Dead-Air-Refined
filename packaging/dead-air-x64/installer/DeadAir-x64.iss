@@ -2,22 +2,13 @@
   #error RepoRoot must point to the DeadAir-x64 repository.
 #endif
 #ifndef PortVersion
-  #define PortVersion "1.7.0"
+  #error PortVersion must be the version of src\xrCore\ProductVersion.h.
 #endif
 #ifndef OutputDirectory
   #define OutputDirectory AddBackslash(RepoRoot) + "artifacts\installer"
 #endif
-#ifndef LauncherPath
-  #define LauncherPath AddBackslash(RepoRoot) + "build\installer\Uninstall Dead Air x64.exe"
-#endif
-#ifndef CompatibilityArchive
-  #define CompatibilityArchive AddBackslash(RepoRoot) + "build\installer\xtra_dead_air_x64.xdb0"
-#endif
-#ifndef UpdaterPath
-  #define UpdaterPath AddBackslash(RepoRoot) + "build\installer\DeadAirUpdater.exe"
-#endif
-#ifndef MaintenancePath
-  #define MaintenancePath AddBackslash(RepoRoot) + "build\installer\maintenance\Dead-Air-Refined-Maintenance.exe"
+#ifndef ListsRoot
+  #error ListsRoot must be the folder of runtime-files.txt and official-files.txt.
 #endif
 #ifndef ApplicationId
   #define ApplicationId "{{9732DFF1-E40D-4B23-B215-6D28B1DD0DE0}"
@@ -26,6 +17,9 @@
 ; Content is never optional, so there is deliberately no default here: a build that forgot to
 ; pass these must fail loudly rather than quietly produce a contentless Setup.
 #ifndef MaintenanceOnly
+  #ifndef PayloadRoot
+    #error PayloadRoot must be the folder that holds the files of the installation.
+  #endif
   #ifndef ContentBytes
     #error ContentBytes must be the total packed size of the content bundles.
   #endif
@@ -47,8 +41,6 @@
 
 #define ProductName "Dead Air: Refined"
 #define ProductVersion PortVersion
-#define RuntimeRoot AddBackslash(RepoRoot) + "bin\x64\Release"
-#define InstallerRoot AddBackslash(RepoRoot) + "packaging\dead-air-x64\installer"
 
 [Setup]
 AppId={#ApplicationId}
@@ -113,27 +105,27 @@ Name: "desktopicon"; Description: "Создать ярлык на рабочем
 
 [Files]
 #ifndef MaintenanceOnly
-Source: "{#RuntimeRoot}\*.exe"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall
-Source: "{#RuntimeRoot}\*.dll"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall
-Source: "{#RuntimeRoot}\ThirdPartyLicenses.txt"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall
-Source: "{#CompatibilityArchive}"; DestDir: "{app}\database"; Flags: ignoreversion
-Source: "{#LauncherPath}"; DestDir: "{app}"; DestName: "Uninstall Dead Air Refined.exe"; Flags: ignoreversion
-Source: "{#UpdaterPath}"; DestDir: "{app}"; DestName: "DeadAirUpdater.exe"; Flags: ignoreversion
-Source: "{#MaintenancePath}"; DestDir: "{app}\.dead-air-x64"; DestName: "Dead-Air-Refined-Maintenance.exe"; Flags: ignoreversion
+; The payload is the manual archive's too (build_dead_air_x64_installer.ps1, New-Payload). What lies at its root is the runtime,
+; which the uninstaller takes away by its own list, but for the two programs of the installation and the manifest an update reads.
+Source: "{#PayloadRoot}\*"; Excludes: "\Uninstall Dead Air Refined.exe,\DeadAirUpdater.exe,\update-manifest.txt"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall
+Source: "{#PayloadRoot}\Uninstall Dead Air Refined.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PayloadRoot}\DeadAirUpdater.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PayloadRoot}\database\*"; DestDir: "{app}\database"; Flags: ignoreversion
+; The maintenance program, the list of the runtime, and the trust root: content-manifest.txt arrives inside the hash-verified
+; Setup and is what the commit and every later launch measure the installation against.
+Source: "{#PayloadRoot}\.dead-air-x64\*"; DestDir: "{app}\.dead-air-x64"; Flags: ignoreversion
+; The official modules (docs/dead-air/MOD_UPDATES.md 4.1), built from addons\ by build_official_modules.ps1.
+Source: "{#PayloadRoot}\modules\*"; DestDir: "{app}\modules"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; dontcopy extracts under the SOURCE basename, so these two files must already be named
 ; DeadAirContent.exe and content-manifest.txt on disk.
 Source: "{#ContentFetcherPath}"; Flags: dontcopy
 Source: "{#ContentManifestPath}"; Flags: dontcopy
-; The trust root. It arrives inside the hash-verified Setup payload and is what the commit and
-; every later launch measure the installation against.
-Source: "{#ContentManifestPath}"; DestDir: "{app}\.dead-air-x64"; DestName: "content-manifest.txt"; Flags: ignoreversion
-; The official modules (docs/dead-air/MOD_UPDATES.md 4.1), built from addons\ by build_official_modules.ps1.
-Source: "{#OfficialModulesRoot}\*"; DestDir: "{app}\modules"; Flags: ignoreversion recursesubdirs createallsubdirs
+#else
+Source: "{#ListsRoot}\runtime-files.txt"; DestDir: "{app}\.dead-air-x64"; Flags: ignoreversion
 #endif
-Source: "{#InstallerRoot}\runtime-files.txt"; Flags: dontcopy
-; The files of the official modules: managed files like the runtime's (build_official_modules.ps1).
-Source: "{#OfficialFilesList}"; Flags: dontcopy
-Source: "{#InstallerRoot}\runtime-files.txt"; DestDir: "{app}\.dead-air-x64"; Flags: ignoreversion
+; The managed files: the runtime's and those of the official modules.
+Source: "{#ListsRoot}\runtime-files.txt"; Flags: dontcopy
+Source: "{#ListsRoot}\official-files.txt"; Flags: dontcopy
 
 [Dirs]
 Name: "{app}\appdata\savedgames"; Flags: uninsneveruninstall

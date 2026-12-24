@@ -5,8 +5,6 @@
 #include "Include/xrRender/RenderVisual.h"
 
 #define VLOAD_NOVERTICES (1 << 0)
-// The hands of the player: the motions the game adds to them come with their own.
-#define VLOAD_HANDS (1 << 1)
 
 class IParticleCustom;
 

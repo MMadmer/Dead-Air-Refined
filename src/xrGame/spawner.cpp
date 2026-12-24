@@ -21,12 +21,12 @@ class SectionSounds final : public Assets::Work
 
     shared_str m_section;
     shared_str m_voice; // the folder of the owner's voice
+    float m_need;
     xr_vector<xr_string> m_files; // the recordings that were found
 
     bool prepare(pcstr name)
     {
-        string_path path;
-        if (!FS.exist(path, "$game_sounds$", name, ".ogg"))
+        if (!GEnv.Sound->exists(name))
             return false;
         GEnv.Sound->prepare(name);
         m_files.emplace_back(path);
@@ -34,7 +34,10 @@ class SectionSounds final : public Assets::Work
     }
 
 public:
-    SectionSounds(const shared_str& section, const shared_str& voice) : m_section(section), m_voice(voice) {}
+    SectionSounds(const shared_str& section, const shared_str& voice, const float need)
+        : m_section(section), m_voice(voice), m_need(need)
+    {
+    }
 
     void load() override
     {
@@ -64,12 +67,11 @@ public:
                 }
             }
         }
-        // Prepared, a sound is known but not read.
-        if (!m_files.empty())
-            ReadAhead::add([files = std::move(m_files)](ReadAhead::Batch& batch) {
-                for (const xr_string& file : files)
-                    batch.file(file.c_str());
-            });
+        // Prepared, a sound is known but not read. Which of them will be heard nobody knows, so they come after what will be
+        // seen.
+        const ReadAhead::Rank rank{ u32(Assets::Priority::Prefetch), m_need };
+        for (xr_string& file : m_files)
+            ReadAhead::add(rank, [file = std::move(file)](ReadAhead::Batch& batch) { batch.file(file.c_str()); });
     }
 };
 } // namespace
@@ -107,7 +109,7 @@ SpawnQueue::Asked Spawner::Ask(CSE_Abstract& entity, const float need)
     if (first)
     {
         order.owner = this;
-        sounds->second = Assets::lane().add(std::make_unique<SectionSounds>(entity.s_name, voice), order);
+        sounds->second = Assets::lane().add(std::make_unique<SectionSounds>(entity.s_name, voice, need), order);
     }
     asked.sounds = sounds->second;
     return asked;

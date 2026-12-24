@@ -24,6 +24,30 @@ DecalBox decal_box(const Fvector& point, const Fvector& normal, float size, floa
 // box, its size changed by the scale along the picture's width.
 DecalBox decal_carry(const Fmatrix& transform, const DecalBox& box);
 
+// Whether the whole picture lies on a surface: `ray(from, direction, range)` meets one at every corner, from one end of the
+// box to the other, or on the way to the corner, where what it meets hides that part of the picture.
+template <typename Ray>
+bool decal_rests(const DecalBox& box, const Ray& ray)
+{
+    const float depth = box.z.magnitude();
+    Fvector into, above;
+    into.div(box.z, depth);
+    // The way to a corner runs a centimetre before the surface.
+    above.mad(box.c, into, -.01f);
+    for (u32 i = 0; i < 4; ++i)
+    {
+        Fvector way, from;
+        way.mul(box.x, i & 1 ? 1.f : -1.f).mad(box.y, i & 2 ? 1.f : -1.f);
+        from.add(box.c, way).sub(box.z);
+        if (ray(from, into, depth * 2.f))
+            continue;
+        const float length = way.magnitude();
+        if (!ray(above, way.div(length), length))
+            return false;
+    }
+    return true;
+}
+
 // Where a mark on a body holds: up to four bones, by share. One bone and the whole share is a rigid part.
 struct DecalHold
 {
@@ -56,6 +80,15 @@ struct DecalHold
     }
 };
 
+// Whether a mark lies on a surface of the forward pass, which the G-buffer does not hold - the glass of a window: it is
+// drawn on the plane it was made on as well.
+enum class DecalPane : u8
+{
+    unknown,
+    no,
+    yes
+};
+
 struct DecalMark
 {
     // In the world; on a body, in the pose its skin was made in.
@@ -65,6 +98,7 @@ struct DecalMark
     const void* body{}; // whose it is, nothing: the level's
     const Fmatrix* transform{}; // the body's
     DecalHold hold;
+    DecalPane pane{};
     u32 born{};
 };
 

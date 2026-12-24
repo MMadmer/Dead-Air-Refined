@@ -21,6 +21,8 @@ constexpr double HALFWAY = .02; // seconds into a sound from which on its beginn
 constexpr float SLOWEST = EPS_L, FASTEST = 100.f;
 constexpr float LOUDEST = 16.f; // times the full scale: what is quiet may be raised, and a sample may hold less
 
+constexpr float TURN = .01f; // radians: a pair of channels that turns by less stays where it is
+
 constexpr float FORESIGHT = .03f; // seconds the mix hears a voice ahead
 constexpr float RANGE_SETTLES = .3f; // seconds to 63 % of a change
 
@@ -70,16 +72,31 @@ void SoundVoice::start(const SoundVoiceState& state, ALint64SOFT due)
     m_due = due;
     m_fade = state.from > HALFWAY || state.fade_in > 0.f ? 0.f : 1.f;
     m_fade_time = std::max(state.fade_in, FADE);
+    m_level = 0.f;
     m_range = 1.f;
     m_sample = SoundSample::Absent;
     m_lag = m_stood = 0.f;
-    if (state.chain.count == 1 && !state.streamed && SoundCache::takes(*state.chain.parts[0]))
+    if (state.chain.count == 1 && !state.streamed && SoundCache::takes(*state.chain.parts[0], state.looped))
         m_cache.acquire(*(m_sampled = state.chain.parts[0]));
     else
     {
         m_streamed = true;
+        for (u32 i = 0; i < state.chain.count; ++i)
+            m_cache.examine(*state.chain.parts[i]);
         m_stream.open(m_source, state.chain, state.from, state.looped);
     }
+}
+
+// Once everything it plays is known. What follows the first part was made to follow it and is as much louder.
+void SoundVoice::find_level()
+{
+    const SoundChain& chain = m_state.chain;
+    for (u32 i = 0; i < chain.count; ++i)
+        if (!chain.parts[i]->findings())
+            return;
+    if (m_state.beside && !m_state.beside->findings())
+        return;
+    m_level = m_state.rule ? chain.parts[0]->level(*m_state.rule, m_state.beside) : 1.f;
 }
 
 void SoundVoice::leave(float seconds, float lag)
@@ -122,6 +139,8 @@ bool SoundVoice::prepare()
         return false;
     if (m_streamed)
     {
+        if (m_level <= 0.f)
+            return false;
         m_sounding = m_silent = !m_stream.ahead() && !m_stream.feed();
         return !m_silent;
     }
@@ -146,6 +165,8 @@ void SoundVoice::measure(SoundMix& mix, SoundRanges range, const Tick& tick)
 {
     if (m_sampled && !m_sounding)
         m_sample = m_cache.state(*m_sampled);
+    if (m_level <= 0.f)
+        find_level();
     if (m_paused || m_state.held || m_due > tick.clock + ALint64SOFT(FORESIGHT * 1e9))
         return;
     const float ahead = FORESIGHT * std::clamp(m_state.pitch, SLOWEST, FASTEST);
@@ -171,7 +192,7 @@ void SoundVoice::measure(SoundMix& mix, SoundRanges range, const Tick& tick)
         return;
 
     // The range goes by how loud the sound is as a whole: what is loud and quiet in it stays so.
-    float gain = std::clamp(m_state.gain, 0.f, 1.f) * m_state.direct.gain;
+    float gain = std::clamp(m_state.gain, 0.f, 1.f) * m_state.direct.gain * m_level;
     const float aim = decibels_to_gain(mix.range(range, m_state.bus).change(energy_to_loudness(loudest * gain * gain)));
     m_range = m_sounding ? m_range + (aim - m_range) * (1.f - std::exp(-tick.dt / RANGE_SETTLES)) : aim;
     if (m_state.flat && m_state.chain.parts[0]->header().channels == 1)
@@ -275,9 +296,10 @@ void SoundVoice::set_parameters(const Tick& tick, const SoundMix::Gains& buses)
         to.pan = pan.pan;
         to.gain *= pan.nearer;
     }
-    to.gain *= m_range * tick.volume * buses[s.bus] * fade();
+    to.gain *= m_level * m_range * tick.volume * buses[s.bus] * fade();
     if (m_sample == SoundSample::Ready)
         to.gain *= m_sampled->sample.scale;
+    to.turn = s.turn;
     to.pitch = std::clamp(s.pitch, SLOWEST, FASTEST);
     to.direct = s.direct;
     if (tick.effects)
@@ -298,6 +320,15 @@ void SoundVoice::set_parameters(const Tick& tick, const SoundMix::Gains& buses)
         A_CHK(alSourcef(m_source, AL_SOURCE_RADIUS, to.size));
     else
         to.size = was.size;
+    if (two && !s.flat && (all || std::abs(to.turn - was.turn) > TURN))
+    {
+        // Counted to the left from where the listener looks: the left channel's and the right one's.
+        const auto wrapped = [](float angle) { return std::remainder(angle, PI_MUL_2); };
+        const ALfloat angles[] = { wrapped(PI_DIV_2 - to.turn), wrapped(-PI_DIV_2 - to.turn) };
+        A_CHK(alSourcefv(m_source, AL_STEREO_ANGLES, angles));
+    }
+    else
+        to.turn = was.turn;
     if (all || to.relative != was.relative)
         A_CHK(alSourcei(m_source, AL_SOURCE_RELATIVE, to.relative));
     if (all || to.unfiltered != was.unfiltered)

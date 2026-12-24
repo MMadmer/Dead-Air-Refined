@@ -246,12 +246,12 @@ void CUIActorMenu::Draw()
 void CUIActorMenu::Update()
 {
     { // all mode
+        PruneDeadCells();
         m_last_time = Device.dwTimeGlobal;
         m_ActorStateInfo->UpdateActorInfo(m_pActorInvOwner);
         UpdatePendingSort();
         SyncInventoryTools();
         PrunePicks();
-        PruneDeadCells();
     }
 
     switch (m_currMenuMode)

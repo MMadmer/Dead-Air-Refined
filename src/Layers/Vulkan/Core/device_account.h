@@ -20,6 +20,8 @@ class ScopeTrail
 {
 public:
     static constexpr std::uint32_t kScopes = 4096; // the last ones: several frames of them
+    // A scope this deep in others has no marks: every mark is a command of the card, and the pass round it has them.
+    static constexpr std::uint32_t kMarkedDepth = 4;
     static constexpr std::size_t kMarkBytes = std::size_t(kScopes) * 2 * sizeof(std::uint32_t);
     static constexpr std::size_t BeginPlace(std::uint32_t number) { return std::size_t(number % kScopes) * 8; }
     static constexpr std::size_t EndPlace(std::uint32_t number) { return BeginPlace(number) + 4; }
@@ -37,7 +39,7 @@ public:
     // program.
     std::uint32_t Take(const char* name, std::uint32_t depth)
     {
-        if (!m_marks)
+        if (!m_marks || depth >= kMarkedDepth)
             return 0;
         const std::uint32_t number = m_last.fetch_add(1, std::memory_order_relaxed) + 1;
         Scope& scope = m_scopes[number % kScopes];

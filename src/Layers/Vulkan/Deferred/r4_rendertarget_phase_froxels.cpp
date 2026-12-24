@@ -254,11 +254,7 @@ void detach_outputs(CBackend& cmd_list)
 void dispatch(CBackend& cmd_list, ShaderElement* element, gvk::UnorderedAccessView* out, u32 gx, u32 gy, u32 gz,
     const auto& constants)
 {
-    SPass& P = *element->passes[0];
-    cmd_list.set_States(P.state);
-    cmd_list.set_CS(P.cs);
-    cmd_list.set_Constants(P.constants);
-    cmd_list.set_Textures(P.T);
+    cmd_list.set_Element(element);
     constants();
     auto* ctx = HW.get_context(cmd_list.context_id);
     u32 initial = 1;

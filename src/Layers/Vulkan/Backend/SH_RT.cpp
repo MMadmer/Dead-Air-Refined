@@ -14,7 +14,7 @@ CRT::~CRT()
     RImplementation.Resources->_DeleteRT(this);
 }
 
-void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount /*= 1*/, u32 slices_num /*=1*/, Flags32 flags /*= {}*/)
+void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num /*=1*/, Flags32 flags /*= {}*/)
 {
     if (pSurface)
         return;
@@ -25,7 +25,6 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
     dwWidth = w;
     dwHeight = h;
     fmt = f;
-    sampleCount = SampleCount;
     n_slices = slices_num;
 
     // Check width-and-height of render target surface
@@ -105,28 +104,22 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
         desc.Height = dwHeight;
         desc.MipLevels = 1;
         // A chain of levels: the count rides the flags (a reset makes it again with the same).
-        if (flags.test(CreateMips) && !useAsDepth && SampleCount <= 1)
+        if (flags.test(CreateMips) && !useAsDepth)
         {
             desc.MipLevels = std::max((flags.get() >> MipsShift) & 31u, 1u);
             dwFlags |= CreateMips | (desc.MipLevels << MipsShift);
         }
         desc.ArraySize = n_slices;
         desc.Format = dx11FMT;
-        desc.SampleDesc.Count = SampleCount;
+        desc.SampleDesc.Count = 1;
         desc.Usage = gvk::USAGE_DEFAULT;
         desc.BindFlags = gvk::BIND_SHADER_RESOURCE | (useAsDepth ? gvk::BIND_DEPTH_STENCIL : gvk::BIND_RENDER_TARGET);
-
-        if (SampleCount > 1)
-        {
-            desc.SampleDesc.Quality = u32(gvk::STANDARD_MULTISAMPLE_PATTERN);
-        }
 
         if (flags.test(CreateUAV))
         {
             dwFlags |= CreateUAV;
 
-            if (!useAsDepth && SampleCount == 1 &&
-                HW.CheckFormatSupport(dx11FMT, gvk::FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW))
+            if (!useAsDepth && HW.CheckFormatSupport(dx11FMT, gvk::FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW))
             {
                 desc.BindFlags |= gvk::BIND_UNORDERED_ACCESS;
             }
@@ -141,7 +134,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
     if (pSurface)
     {
         HW.stats_manager.increment_stats_rtarget(pSurface);
-        Msg("* created RT(%s), %dx%d, format = %d samples = %d", Name, w, h, desc.Format, SampleCount);
+        Msg("* created RT(%s), %dx%d, format = %d", Name, w, h, desc.Format);
     }
 #endif
 
@@ -150,18 +143,9 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
     {
         gvk::DepthStencilViewDesc ViewDesc{};
 
-        if (SampleCount <= 1)
-        {
-            ViewDesc.ViewDimension = n_slices > 1 ? gvk::DSV_DIMENSION_TEXTURE2DARRAY : gvk::DSV_DIMENSION_TEXTURE2D;
-            if (n_slices > 1)
-                ViewDesc.Texture2DArray.ArraySize = n_slices;
-        }
-        else
-        {
-            ViewDesc.ViewDimension = n_slices > 1 ? gvk::DSV_DIMENSION_TEXTURE2DMSARRAY : gvk::DSV_DIMENSION_TEXTURE2DMS;
-            if (n_slices > 1)
-                ViewDesc.Texture2DMSArray.ArraySize = n_slices;
-        }
+        ViewDesc.ViewDimension = n_slices > 1 ? gvk::DSV_DIMENSION_TEXTURE2DARRAY : gvk::DSV_DIMENSION_TEXTURE2D;
+        if (n_slices > 1)
+            ViewDesc.Texture2DArray.ArraySize = n_slices;
 
         switch (desc.Format)
         {
@@ -197,16 +181,8 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
         dsv_per_slice.resize(n_slices);
         for (u32 idx = 0; idx < n_slices; ++idx)
         {
-            if (SampleCount <= 1)
-            {
-                ViewDesc.Texture2DArray.ArraySize = 1;
-                ViewDesc.Texture2DArray.FirstArraySlice = idx;
-            }
-            else
-            {
-                ViewDesc.Texture2DMSArray.ArraySize = 1;
-                ViewDesc.Texture2DMSArray.FirstArraySlice = idx;
-            }
+            ViewDesc.Texture2DArray.ArraySize = 1;
+            ViewDesc.Texture2DArray.FirstArraySlice = idx;
             CHK_DX(HW.pDevice->CreateDepthStencilView(pSurface, &ViewDesc, &dsv_per_slice[idx]));
 #ifdef DEBUG
             {
@@ -296,11 +272,11 @@ void CRT::swap_surface(CBackend& cmd_list, CRT& other)
 }
 
 void CRT::reset_begin() { destroy(); }
-void CRT::reset_end() { create(cName.c_str(), dwWidth, dwHeight, fmt, sampleCount, n_slices, { dwFlags }); }
+void CRT::reset_end() { create(cName.c_str(), dwWidth, dwHeight, fmt, n_slices, { dwFlags }); }
 
-void resptrcode_crt::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount /*= 1*/, u32 slices_num /*=1*/, Flags32 flags /*= 0*/)
+void resptrcode_crt::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num /*=1*/, Flags32 flags /*= {}*/)
 {
-    _set(RImplementation.Resources->_CreateRT(Name, w, h, f, SampleCount, slices_num, flags));
+    _set(RImplementation.Resources->_CreateRT(Name, w, h, f, slices_num, flags));
 }
 
 } // namespace xray::render

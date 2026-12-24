@@ -2,8 +2,9 @@
 // XMS UI shapes: a corner of a shape's rectangle (dxUIRender's ShapeVertex).
 #include "common.h"
 #include "xms_ui_shape_io.h"
+#include "shared\frame_constants.h"
 
-uniform float4 screen_res; // the size in pixels, one over it
+static const float4 screen_res = da_frame.screen_res; // the size in pixels, one over it
 
 struct v_shape
 {

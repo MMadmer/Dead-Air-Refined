@@ -10,7 +10,7 @@
 
 #include "da_depth.h"
 
-uniform float4 da_hud_light2;	// x: the depth the slice ends at; the rest is da_hud_light.h's
+static const float4 da_hud_light2 = da_frame.da_hud_light2;	// x: the depth the slice ends at; the rest is da_hud_light.h's
 
 // Nothing held reaches farther, metres: beyond it the depth is not read.
 #define DA_FIRST_PERSON_REACH	3.0f

@@ -1,0 +1,19 @@
+; The distances of a recording are held between those of its rule: as loud at four metres as beside the ear, and not heard
+; from ten on.
+[scene]
+seconds = 3
+[rule_close]
+min_distance = 4, 8
+max_distance = 5, 10
+[names]
+tone = close
+[sound.beside]
+file     = tone
+position = 0, 0, 3.9
+[sound.far]
+file     = tone
+position = 0, 0, 10.5
+start    = 1.5
+[expect]
+level.beside = 0.2, 0.9, all, -23, -20
+level.far    = 1.7, 2.4, all, -200, -80

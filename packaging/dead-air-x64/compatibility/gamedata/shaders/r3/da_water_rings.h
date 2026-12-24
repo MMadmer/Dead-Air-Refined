@@ -2,17 +2,19 @@
 #ifndef DA_WATER_RINGS_H
 #define DA_WATER_RINGS_H
 
+#include "shared\frame_constants.h"
+
 // Water impact spots (env::Water::Ring), packed like the wind motors, pre-transposed:
 // a pos row = (xyz, radius), a par row = (amplitude, ring-front radius, 0 ring / 1 drain,
 // crater radius the ripple field dug - zero when the field never saw the ring born), info.x =
 // the live count - a quiet world walks nothing. The envelopes are computed on the CPU, so
 // every spot dies at zero amplitude by construction. Shared by the rain puddles (da_puddles.h)
 // and open water (water.ps): a ring is a ring on any water.
-uniform float4x4 da_wh_pos0;
-uniform float4x4 da_wh_pos1;
-uniform float4x4 da_wh_par0;
-uniform float4x4 da_wh_par1;
-uniform float4 da_wh_info;
+#define da_wh_pos0 da_frame.da_wh_pos0
+#define da_wh_pos1 da_frame.da_wh_pos1
+#define da_wh_par0 da_frame.da_wh_par0
+#define da_wh_par1 da_frame.da_wh_par1
+static const float4 da_wh_info = da_frame.da_wh_info;
 
 // The ripple gradient (world XZ) of every live ring at this point. A ring is a wave packet:
 // the front is the LONGEST wave (the fastest, ~30 cm), behind it a train of crests that

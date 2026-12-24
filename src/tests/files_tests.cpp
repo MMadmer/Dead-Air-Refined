@@ -180,12 +180,12 @@ TEST(files, nothing_is_read_ahead_while_the_names_change)
     std::atomic<int> met{0};
     const auto wish = [&met](ReadAhead::Batch&) { ++met; };
     for (int i = 0; i < 2000; ++i)
-        ReadAhead::add(wish);
+        ReadAhead::add({}, wish);
     int before;
     {
         const ReadAhead::Pause pause;
         before = met;
-        ReadAhead::add(wish);
+        ReadAhead::add({}, wish);
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
         CHECK(met == before);
     }
@@ -194,6 +194,55 @@ TEST(files, nothing_is_read_ahead_while_the_names_change)
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     const ReadAhead::Pause end;
     CHECK(met == before + 1);
+}
+
+TEST(files, a_pause_does_not_wait_for_all_that_is_met_together)
+{
+    constexpr int wishes = 64;
+    std::atomic<int> met{};
+    for (int i = 0; i < wishes; ++i)
+    {
+        ReadAhead::add({}, [&met](ReadAhead::Batch&) {
+            ++met;
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        });
+    }
+    while (!met)
+        std::this_thread::yield();
+    const ReadAhead::Pause pause;
+    CHECK(met < wishes / 2, "%d of %d", met.load(), wishes);
+}
+
+TEST(files, the_most_urgent_wish_is_met_first)
+{
+    std::atomic<bool> held{}, go{};
+    std::atomic<int> left{};
+    std::string met;
+    ReadAhead::add({}, [&](ReadAhead::Batch&) {
+        held = true;
+        while (!go)
+            std::this_thread::yield();
+    });
+    while (!held)
+        std::this_thread::yield();
+    const auto wish = [&](const char name, const ReadAhead::Rank& rank) {
+        ++left;
+        ReadAhead::add(rank, [&, name](ReadAhead::Batch&) {
+            met += name;
+            --left;
+        });
+    };
+    wish('d', {3, 1.f});
+    wish('e', {3, 1.f});
+    wish('c', {3, 2.f});
+    wish('b', {2, 0.f});
+    wish('a', {1, -5.f});
+    go = true;
+    const tests::Stopwatch watch;
+    while (left && watch.ms() < 10000.)
+        std::this_thread::yield();
+    const ReadAhead::Pause end;
+    CHECK(met == "abcde", "%s", met.c_str());
 }
 
 TEST(files, a_file_is_replaced_whole)
@@ -243,10 +292,41 @@ TEST(files, writers_of_one_file_never_mix)
     CHECK(!text.empty() && text == std::string(20000 + text[0], text[0]));
 }
 
+TEST(files, a_copy_is_of_the_moment_it_is_made)
+{
+    const Disk disk;
+    const std::string source = disk.root + "\\source.txt", copy = disk.root + "\\copy.txt";
+    constexpr u32 LONG_AGO = 1000000000;
+    write_file(source, "text", 4);
+    CHECK(read_all(source.c_str()) == "text");
+    FS.file_copy(source.c_str(), copy.c_str());
+    FS.set_file_age(copy.c_str(), LONG_AGO);
+    CHECK(read_all(copy.c_str()) == "text" && FS.get_file_age(copy.c_str()) == LONG_AGO);
+    FS.file_copy(source.c_str(), copy.c_str());
+    const auto there = Platform::file_info(copy.c_str());
+    CHECK(FS.get_file_age(copy.c_str()) > LONG_AGO && there && there->modified > s64(LONG_AGO));
+}
+
+TEST(files, a_link_that_leads_nowhere_has_its_name)
+{
+    const Disk disk;
+    const std::string target = disk.root + "\\target", link = disk.root + "\\link";
+    CHECK(!Platform::name_exists(target.c_str()) && !Platform::name_exists((target + "\\file.txt").c_str()));
+    std::filesystem::create_directory(on_disk(target));
+    CHECK(Platform::name_exists(target.c_str()));
+    std::error_code error;
+    std::filesystem::create_directory_symlink(on_disk(target), on_disk(link), error);
+    if (error)
+        return tests::skip("this user may make no links");
+    CHECK(Platform::name_exists(link.c_str()) && Platform::file_info(link.c_str()));
+    std::filesystem::remove(on_disk(target));
+    CHECK(Platform::name_exists(link.c_str()) && !Platform::file_info(link.c_str()) && Platform::real_path(link.c_str()).empty());
+}
+
 TEST(files, settings_survive_a_file_that_was_cut)
 {
     const Disk disk;
-    const std::string path = disk.root + "\\appdata\\user.ltx", before = path + ".bak";
+    const std::string path = disk.root + "\\appdata\\user.ltx", before = path + ".bak", written = path + ".new";
     const auto settings = [](pcstr line) {
         CMemoryWriter text;
         SettingsFile::begin(text);
@@ -268,8 +348,9 @@ TEST(files, settings_survive_a_file_that_was_cut)
     const std::string first = settings("volume 1"), second = settings("volume 2"), third = settings("volume 3");
     CHECK(opened() == "<none>" && save(first) && opened() == first && !std::filesystem::exists(on_disk(before)));
     CHECK(save(second) && save(second) && opened() == second && read_all(before.c_str()) == first);
+    CHECK(!std::filesystem::exists(on_disk(written)));
 
-    // Cut in the middle, of zeroes, gone: each time the settings of before it.
+    // Cut in the middle or of zeroes: each time the settings of before it.
     write_file(path, second.data(), second.size() / 2);
     CHECK(opened() == first);
     // (What was cut does not take the place of the good copy.)
@@ -277,8 +358,17 @@ TEST(files, settings_survive_a_file_that_was_cut)
     const std::string zeroes(third.size(), '\0');
     write_file(path, zeroes.data(), zeroes.size());
     CHECK(opened() == first);
+
+    // Cut short between the names: what was being written, or the one of before when that did not reach the disk.
     std::filesystem::remove(on_disk(path));
+    write_file(written, third.data(), third.size());
+    CHECK(opened() == third);
+    write_file(written, zeroes.data(), zeroes.size());
     CHECK(opened() == first);
+    // The next save leaves nothing of it, and a file somebody deletes then stays deleted.
+    CHECK(save(second) && opened() == second && !std::filesystem::exists(on_disk(written)));
+    std::filesystem::remove(on_disk(path));
+    CHECK(opened() == "<none>");
 
     const std::string by_hand = "volume 4\r\n";
     write_file(path, by_hand.data(), by_hand.size());
@@ -299,5 +389,88 @@ TEST(files, a_config_is_saved_over_the_one_of_before)
         config.w_string("section", "key", value);
         CHECK(config.save_as());
         CHECK(!xr_strcmp(CInifile(path.c_str()).r_string("section", "key"), value));
+    }
+}
+
+// What the wishes bring two loaders that take one file after another, as they do beside a game in play: once with nothing of
+// the files in the memory, and once with all of it there, where a wish is a second look-up and, of a loose file, a second
+// open.
+TEST(files_bench, read_ahead)
+{
+    constexpr size_t files = 400, size = 200 * 1024;
+    std::vector<Packed> data(files);
+    tests::Random random;
+    for (size_t i = 0; i < files; ++i)
+    {
+        data[i].name = std::format("{}.bin", i);
+        data[i].text.resize(size);
+        for (char& byte : data[i].text)
+            byte = char(random.below(256));
+    }
+
+    for (const bool archived : {true, false})
+    {
+        for (const bool wished : {false, true})
+        {
+            const Disk disk;
+            const std::string root = disk.root + "\\packs\\";
+            std::vector<std::string> names, stored;
+            if (archived)
+            {
+                stored.push_back(root + "all.xdb0");
+                write_archive(stored.back(), "packed\\", data);
+            }
+            for (const Packed& file : data)
+            {
+                names.push_back((archived ? disk.root + "\\packed\\" : root) + file.name);
+                if (archived)
+                    continue;
+                stored.push_back(names.back());
+                write_file(names.back(), file.text.data(), file.text.size());
+            }
+            for (const std::string& file : stored)
+            {
+                Platform::flush_to_disk(file.c_str());
+                Platform::forget_cached_file(file.c_str());
+            }
+            FS.append_path("$packs$", root.c_str(), nullptr, true);
+
+            const auto read = [&] {
+                const tests::Stopwatch watch;
+                if (wished)
+                    for (const std::string& name : names)
+                        ReadAhead::add({}, [&name](ReadAhead::Batch& batch) { batch.file(name.c_str()); });
+                std::atomic<size_t> next{};
+                std::atomic<u32> touched{};
+                {
+                    std::vector<std::jthread> loaders;
+                    for (int i = 0; i < 2; ++i)
+                    {
+                        loaders.emplace_back([&] {
+                            u32 sum{};
+                            for (size_t at; (at = next++) < names.size();)
+                            {
+                                IReader* const file = FS.r_open(names[at].c_str());
+                                if (!file)
+                                    continue;
+                                const u8* const bytes = static_cast<const u8*>(file->pointer());
+                                for (size_t byte = 0; byte < size_t(file->length()); byte += 4096)
+                                    sum += bytes[byte];
+                                FS.r_close(file);
+                            }
+                            touched += sum;
+                        });
+                    }
+                }
+                const double ms = watch.ms();
+                CHECK(touched);
+                // (The names go with this run.)
+                const ReadAhead::Pause rest;
+                return ms;
+            };
+            const double cold = read(), warm = read();
+            printf("    %zu files of %zu KB, %s, %s: %.1f ms from the disk, %.1f from the memory\n", files, size / 1024,
+                archived ? "in an archive" : "loose", wished ? "read ahead" : "read as they are opened", cold, warm);
+        }
     }
 }

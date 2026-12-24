@@ -44,6 +44,7 @@ struct Machine
 [[nodiscard]] std::string error_text(int code);
 [[nodiscard]] int last_error() noexcept;
 
+// May be asked at every step (Linux: the answer is up to a second old).
 [[nodiscard]] bool debugger_present() noexcept;
 void debugger_print(pcstr text) noexcept;
 

@@ -801,11 +801,7 @@ bool CFluidManager::ComputeReady() const
 //	One kernel over the cells the slice draws cover (1..size-2 on every axis), four by four by four.
 void CFluidManager::DispatchKernel(ComputeKernel kernel, size_t target, const std::function<void()>& setup, u32 brick)
 {
-    SPass& P = *m_ComputeKernel[kernel]->E[0]->passes[0];
-    RCache.set_States(P.state);
-    RCache.set_CS(P.cs);
-    RCache.set_Constants(P.constants);
-    RCache.set_Textures(P.T);
+    RCache.set_Shader(m_ComputeKernel[kernel]);
     if (setup)
         setup();
 

@@ -1348,14 +1348,20 @@ piece's own texture (`<name>@piece<n>`) is described as its texture is.
 | Key | Takes | Means |
 |---|---|---|
 | `min_distance`, `max_distance` | metres | where it starts to fade and where it is gone |
-| `volume` | number, `1` | its base volume |
+| `volume` | number, `1` | how loud it is, on top of what its rule makes of the recording |
 | `ai_distance` | metres | how far the AI hears it |
 | `type` | a word or a list of words, ORed | the game's sound type: `weapon_shooting`, `item_picking_up`, `monster_step`, `world_ambient`, `anomaly_idle`, ... - the names of `src/xrSound/SoundTypes.h` without `SOUND_TYPE_`, in lower case; the parts (`weapon`, `shooting`, ...) as well; `no_sound` is none |
 | `copyrighted` | boolean, `false` | it is not played while the [streamer mode](#streamer-mode) is on |
 | `streamer` | a sound name | what plays in its place then: a sound that exists and is not copyrighted itself; left out, nothing does |
-| `bus` | a bus of the mix: `voices`, `radio`, `interface`, `weapons`, `body`, `inner`, `creatures`, `surfaces`, `ambience`, `score`, `vehicles`, `world` | which volume of the player it follows and what it steps back for (SOUND.md, *The mix*); left out, its name and type tell |
+| `rule` | a rule of `configs\dead_air_x64_sound_rules.ltx`: `voice`, `shot`, `reload`, `creature`, `step`, `machine`, `ambience`, `interface`, ... | what kind of a sound it is: how loud, from how far, how wide, on which bus (SOUND.md, *The rules*); left out, its use, name and type tell |
+| `bus` | a bus of the mix: `voices`, `radio`, `interface`, `weapons`, `body`, `inner`, `creatures`, `surfaces`, `ambience`, `score`, `vehicles`, `world` | which volume of the player it follows and what it steps back for (SOUND.md, *The mix*); left out, its rule tells |
 
-`copyrighted`, `streamer` and `bus` are keys added within version 1: a description that has them is still
+**Every sound follows the rule of its kind**, described or not: a shot is as loud as a shot and heard as far, a voice as a
+voice. A plain `.ogg` of a mod needs nothing for it - what it is used for, its name (`weapons\...`, `monsters\...`,
+`characters_voice\...`) and its type tell the kind. A sound that is meant to be another kind says `rule`; one that is meant
+to be louder or quieter than its kind says `volume`, and the distances it says are taken as they are.
+
+`copyrighted`, `streamer`, `rule` and `bus` are keys added within version 1: a description that has them is still
 `snd = 1`, and an older game passes them by.
 
 #### A sound event
@@ -2042,6 +2048,17 @@ The renderer runs the `shaders\r3` files with one extra define, `SMAP_ARRAY`: th
 sun's shadow map is a `Texture2DArray`, so a shader that samples `s_smap` goes through `SMAP_TC(uv)`
 from `shadow.h` instead of a bare `float2`.
 
+- **Always defined**, for shaders that ask: `SM_5`, `FP16_FILTER`, `FP16_BLEND`, `USE_HWSMAP`, `USE_HWSMAP_PCF`,
+  `USE_BRANCHING`, `USE_VTF`, `SAD4_SUPPORTED`, `GBUFFER_OPTIMIZATION`, `USE_GTAO`, `SSAO_QUALITY` 3. **Never defined**, as what
+  they stood for is gone: `USE_MSAA` with its kin, `USE_HBAO`, `HDAO`, `USE_SSAO_BLUR`, `SM_4_1`, `USE_TSHADOWS`, `DOUBLE_PRECISION`,
+  `EXTENDED_DOUBLES`. A shader takes its branch without them.
+- **Ambient occlusion.** The engine makes it before the combine, ray traced or GTAO by the player's settings, and
+  `combine_1.ps` reads the finished one: `Texture2D<float> s_occ`, `s_occ.Load(int3(pixel, 0))`, 1 where nothing is
+  occluded. A `combine_1.ps` made from the original's (`#include "ssao.ps"`, `calc_ssao`) still computes that shader's own,
+  whatever the settings say; with `s_occ` in its place it takes the player's choice and costs one read.
+- **The scene has one target.** The second output of `tonemap()`, `high`, was the original's bright pass. A shader may go on
+  writing it to `SV_Target1`; nothing is bound there. The bloom and the exposure read the scene itself.
+
 ### The compiler: DXC to SPIR-V
 
 Every engine shader, a loose override of a mod included, is compiled by Microsoft's DXC into SPIR-V
@@ -2072,14 +2089,15 @@ to `xrEngine.exe`, and there is no other compiler. What that means for a mod sha
 - A shader DXC cannot build is not made: the log gets `! [dxc] <shader>: <first error>` with the
   defines it was compiled with, and what draws with it draws nothing. There is no second compiler to
   fall back on, so fix the shader.
-- Cache: `appdata\shaders_cache_grizzly\r6_v2\<tag>\` (`-plain` appended under `-dxc_plain`), keyed by
-  the source's CRC, so an edited file recompiles; the release's own shaders come precompiled with
-  the game.
+- Cache: `appdata\shaders_cache_grizzly\r6_v3\<file>\`, keyed by the text of the shader and of every file it
+  includes and by the settings' macros they name, so an edited file recompiles and a setting recompiles only
+  the shaders that read it. A macro is seen when its name is written whole: do not put one together with `##`.
+  The release's own shaders come precompiled with the game.
 - Check without the game: `python tools\qa\Check-DxcShaders.py --filter <name>` compiles a shader
   the way the renderer does, in every permutation; `python tools\qa\Check-ShaderLinkage.py --filter
   <name>` links it against every pass that uses it.
-- `-dxc_plain` on the command line compiles the engine shaders without the wave, quad and 16-bit
-  paths (a driver that mishandles them).
+- `-dxc_plain` on the command line compiles the engine shaders without the wave and quad paths (a
+  driver that mishandles them).
 
 ### Stage linkage
 
@@ -2288,7 +2306,8 @@ a config or a material pair names textures, `effects\wallmark` draws them. Of a 
 renderer takes the first texture and the blend: a mod that gives `effects_wallmark.s` another blend
 has it, a pixel shader of its own in it is not run. The marks lie on what is drawn, so a mark needs
 no bias; a model shader of a mod's own (`.s`) takes a body's marks when it states the stencil
-reference 3, as the game's do.
+reference 3, as the game's do. A blended surface - a shader sorted into the forward pass, as glass is -
+takes its marks as flat pictures over what is seen through it, without the normal and the gloss below.
 
 After the albedo each picture is drawn again into the G-buffer's normal and gloss
 (`da_decal_surface.ps`), after DOOM Eternal's decals with normal and gloss. No mark has a normal map,
@@ -2513,7 +2532,9 @@ What follows from it:
   At the distance `d` from it a thing in the open takes `r*r / (2*d*d + r*r)` of them - all in the middle, a third at
   `blast_r` - by the side it shows to the blast. What stands between lets `1 - k_shoot` (fShootFactor) of its material
   through. A creature is looked at in its largest bones, any other thing in points of its box, and the mean is what it takes.
-  `[explosion_marks]` is one section for all that explodes.
+  `[explosion_marks]` is one section for all that explodes: within `dist` of it a blast scorches up to `max_count` places
+  of the level and every thing it sees - a door, a crate, a car - once, creatures aside.
+- Blood (`[bloody_marks]`) lies on the level and on things whose material takes it (flBloodmark), never on creatures.
 
 ## Colour grade and foliage saturation
 
@@ -4257,8 +4278,8 @@ line of log and then the stack:
 slot, resolved by name once and kept; the model it was resolved against is not part of it. So the
 moment the hands model is replaced - an outfit with its own `player_hud_section`, and up to 1.6.7
 the 3D PDA with its own rig - every id anything is still holding means something else, or nothing
-at all. The ordinary rig here carries 80 motion slots (its own plus the addon OMFs
-`fill_player_hud_extra_omf` appends), the PDA's carried 44, and slot 64 is past the end of it.
+at all. The ordinary rig here carries 80 motion slots (its own plus the OMFs the game adds,
+`hands_motions`), the PDA's carried 44, and slot 64 is past the end of it.
 Since 1.6.8 the PDA plays on the outfit's own hands; an outfit swap is the case left.
 
 The guard on `LL_GetMotionDef` names the caller and refuses the read, which is the log line above.

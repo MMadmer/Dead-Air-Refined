@@ -5,7 +5,7 @@
 #include "ai/monsters/parts/friends.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "InventoryOwner.h"
-#include "character_community.h"
+#include "factions.h"
 #include "xrServerEntities/character_info.h"
 
 namespace

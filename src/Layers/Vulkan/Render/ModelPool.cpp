@@ -20,7 +20,6 @@
 #include "xrAssets/Lane.h"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/Hitches.h"
-#include "xrCore/ReadAhead.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
@@ -59,23 +58,26 @@ void find_bone_materials(pcstr name, CKinematics& model)
     }
 }
 
-dxRender_Visual* load_visual(pcstr name, IReader& data, u32 flags)
+dxRender_Visual* load_visual(pcstr name, IReader& data, std::span<const shared_str> motions = {})
 {
     ogf_header header;
     data.r_chunk_safe(OGF_HEADER, &header, sizeof(header));
     dxRender_Visual* const visual = CModelPool::Instance_Create(header.type);
-    visual->Load(name, &data, flags);
+    if (header.type == MT_SKELETON_ANIM)
+        static_cast<CKinematicsAnimated*>(visual)->Load(name, &data, 0, motions);
+    else
+        visual->Load(name, &data, 0);
     return visual;
 }
 
-dxRender_Visual* load_file(pcstr name, pcstr file, u32 flags)
+dxRender_Visual* load_file(pcstr name, pcstr file, std::span<const shared_str> motions = {})
 {
     static const bool extra_log = strstr(Core.Params, "-extralog");
     if (extra_log)
         Msg("- Uncached model loading: %s", file);
 
     IReader* data = FS.r_open(file);
-    dxRender_Visual* const visual = load_visual(name, *data, flags);
+    dxRender_Visual* const visual = load_visual(name, *data, motions);
     FS.r_close(data);
     if (CKinematics* skeleton = PCKinematics(visual))
         find_bone_materials(name, *skeleton);
@@ -137,9 +139,9 @@ size_t instance_bytes(const ModelBase& base)
 }
 
 // The file of a model on its way, and those of the motions it names that no model has.
-void read_ahead(const xr_string& file)
+void read_ahead(Assets::Ticket coming, const xr_string& file)
 {
-    ReadAhead::add([file](ReadAhead::Batch& batch) {
+    Assets::lane().read_ahead(coming, [file](ReadAhead::Batch& batch) {
         batch.file(file.c_str(), ReadAhead::Batch::WHOLE, [](ReadAhead::Batch& more, Platform::Bytes bytes) {
             IReader model(const_cast<u8*>(bytes.data()), bytes.size());
             motion_sets::each_named(model, [&more](pcstr name) {
@@ -208,7 +210,7 @@ private:
     ModelBase* m_base{};
 };
 
-CModelPool::Named::Named(pcstr given, ModelUse as) : use(as)
+CModelPool::Named::Named(pcstr given, std::span<const shared_str> added) : motions(added.begin(), added.end())
 {
     string_path low, file_name, found;
     VERIFY(xr_strlen(given) < sizeof(low));
@@ -222,33 +224,42 @@ CModelPool::Named::Named(pcstr given, ModelUse as) : use(as)
         file = given;
     else if ((of_level = FS.exist(found, "$level$", file_name)) || FS.exist(found, "$game_meshes$", file_name))
         file = found;
-    // Two levels may have different models of one name, and the hands are not the same model without their motions.
-    const xr_string& known_by = of_level ? file : name;
-    key = use == ModelUse::Hands ? ("hands:" + known_by).c_str() : known_by.c_str();
+    // Two levels may have different models of one name, and with other motions it is another model.
+    xr_string known_by = of_level ? file : name;
+    if (!motions.empty())
+    {
+        u32 list = 0;
+        for (const shared_str& motion : motions)
+            list = crc32(motion.c_str(), u32(motion.size()) + 1, list);
+        string32 mark;
+        xr_sprintf(mark, "+%08x", list);
+        known_by += mark;
+    }
+    key = known_by.c_str();
 }
 
-std::shared_ptr<const CModelPool::Named> CModelPool::named(pcstr given, ModelUse use)
+std::shared_ptr<const CModelPool::Named> CModelPool::named(pcstr given, std::span<const shared_str> motions)
 {
-    Names& names = m_names[size_t(use)];
+    if (!motions.empty())
+        return std::make_shared<const Named>(given, motions);
     {
         const pcstr level = FS.get_path("$level$")->m_Add;
         const std::string_view folder = level ? level : "";
         const std::lock_guard guard(m_names_lock);
         if (m_names_level != folder)
         {
-            for (Names& all : m_names)
-                all.clear();
+            m_names.clear();
             m_names_level = folder;
         }
-        if (const auto it = names.find(std::string_view(given)); it != names.end())
+        if (const auto it = m_names.find(std::string_view(given)); it != m_names.end())
             return it->second;
     }
-    auto found = std::make_shared<const Named>(given, use);
+    auto found = std::make_shared<const Named>(given);
     // One without a file is said so each time.
     if (!found->file.empty())
     {
         const std::lock_guard guard(m_names_lock);
-        names.try_emplace(given, found);
+        m_names.try_emplace(given, found);
     }
     return found;
 }
@@ -256,8 +267,7 @@ std::shared_ptr<const CModelPool::Named> CModelPool::named(pcstr given, ModelUse
 void CModelPool::ForgetNames()
 {
     const std::lock_guard guard(m_names_lock);
-    for (Names& all : m_names)
-        all.clear();
+    m_names.clear();
 }
 
 CModelPool::~CModelPool()
@@ -309,13 +319,13 @@ dxRender_Visual* CModelPool::Instance_Duplicate(dxRender_Visual* V)
     return N;
 }
 
-dxRender_Visual* CModelPool::LoadPart(pcstr name, IReader* data) { return load_visual(name, *data, 0); }
+dxRender_Visual* CModelPool::LoadPart(pcstr name, IReader* data) { return load_visual(name, *data); }
 
 dxRender_Visual* CModelPool::LoadLod(pcstr name)
 {
-    const Named model(name, ModelUse::World);
+    const Named model(name);
     if (!model.file.empty())
-        return load_file(model.name.c_str(), model.file.c_str(), 0);
+        return load_file(model.name.c_str(), model.file.c_str());
     Msg("! Can't find model file '%s.ogf'", model.name.c_str());
     return nullptr;
 }
@@ -330,7 +340,7 @@ ModelBase* CModelPool::read(const Named& model)
         ModelRest::fail("Can't find model file '%s.ogf'.", model.name.c_str());
     else
     {
-        base->visual = load_file(model.name.c_str(), model.file.c_str(), model.use == ModelUse::Hands ? VLOAD_HANDS : 0);
+        base->visual = load_file(model.name.c_str(), model.file.c_str(), model.motions);
         each_visual(base->visual, [base](dxRender_Visual* visual) { weigh(visual, *base); });
     }
     return base;
@@ -341,9 +351,9 @@ ModelBase* CModelPool::take(const Named& model)
     return m_bases.take(model.key, [&model] { return read(model); });
 }
 
-dxRender_Visual* CModelPool::Create(pcstr name, ModelUse use)
+dxRender_Visual* CModelPool::Create(pcstr name, std::span<const shared_str> motions)
 {
-    const std::shared_ptr<const Named> model = named(name, use);
+    const std::shared_ptr<const Named> model = named(name, motions);
     ModelBase* const base = take(*model);
     if (!base->whole)
     {
@@ -367,9 +377,9 @@ dxRender_Visual* CModelPool::Create(pcstr name, ModelUse use)
     return instance;
 }
 
-Assets::Ticket CModelPool::Announce(pcstr name, const Assets::Order& order, ModelUse use)
+Assets::Ticket CModelPool::Announce(pcstr name, const Assets::Order& order, std::span<const shared_str> motions)
 {
-    std::shared_ptr<const Named> model = named(name, use);
+    std::shared_ptr<const Named> model = named(name, motions);
     if (ModelBase* base = m_bases.find(model->key))
     {
         const bool there = base->whole && !base->cold;
@@ -381,9 +391,9 @@ Assets::Ticket CModelPool::Announce(pcstr name, const Assets::Order& order, Mode
     Assets::Ticket& ticket = m_asked[model->key];
     if (!Assets::lane().raise(ticket, order))
     {
+        ticket = Assets::lane().add(std::make_unique<Coming>(*this, model), order);
         if (!model->file.empty())
-            read_ahead(model->file);
-        ticket = Assets::lane().add(std::make_unique<Coming>(*this, std::move(model)), order);
+            read_ahead(ticket, model->file);
     }
     return ticket;
 }
@@ -447,7 +457,7 @@ void CModelPool::Prefetch()
     Assets::lane().finish_all_of(this);
     for (const CInifile::Item& item : sect.Data)
     {
-        if (ModelBase* base = m_bases.find(named(item.first.c_str(), ModelUse::World)->key))
+        if (ModelBase* base = m_bases.find(named(item.first.c_str())->key))
             m_kept.push_back(base);
     }
 }

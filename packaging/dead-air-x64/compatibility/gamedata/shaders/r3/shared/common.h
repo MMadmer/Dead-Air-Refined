@@ -7,6 +7,8 @@
 #ifndef SHARED_COMMON_H
 #define SHARED_COMMON_H
 
+#include "frame_constants.h"
+
 //	Used by VS
 cbuffer	dynamic_transforms
 {
@@ -25,30 +27,27 @@ cbuffer	shader_params
 	float	m_AlphaRef;
 }
 
-cbuffer	static_globals
-{
-	uniform float3x4		m_V;
-	uniform float4x4 	m_P;
-	uniform float4x4 	m_VP;
+static const float3x4	m_V				= da_view.m_V;
+static const float4x4	m_P				= da_view.m_P;
+static const float4x4	m_VP			= da_view.m_VP;
 
-	uniform float4		timers;
+static const float4		timers			= da_frame.timers;
 
-	uniform float4		fog_plane;
-	uniform float4		fog_params;		// x=near*(1/(far-near)), ?,?, w = -1/(far-near)
-	uniform float4		fog_color;
+static const float4		fog_plane		= da_view.fog_plane;
+static const float4		fog_params		= da_frame.fog_params;		// x=near*(1/(far-near)), ?,?, w = -1/(far-near)
+static const float4		fog_color		= da_frame.fog_color;
 
-	uniform float4		L_ambient;		// L_ambient.w = skynbox-lerp-factor
-	uniform float3		L_sun_color;
-	uniform float3		L_sun_dir_w;
-	uniform float4		L_hemi_color;
-	uniform float3		L_sun_dir_e;
+static const float4		L_ambient		= da_frame.L_ambient;		// L_ambient.w = skynbox-lerp-factor
+static const float3		L_sun_color		= da_frame.L_sun_color;
+static const float3		L_sun_dir_w		= da_frame.L_sun_dir_w;
+static const float4		L_hemi_color	= da_frame.L_hemi_color;
+static const float3		L_sun_dir_e		= da_view.L_sun_dir_e;
 
-	uniform float3 		eye_position;
-	uniform float3		eye_direction;
+static const float3		eye_position	= da_frame.eye_position;
+static const float3		eye_direction	= da_frame.eye_direction;
 
-	uniform float4 		pos_decompression_params;
-	uniform float4 		pos_decompression_params2;
-}
+static const float4		pos_decompression_params	= da_frame.pos_decompression_params;
+static const float4		pos_decompression_params2	= da_frame.pos_decompression_params2;
 
 /*
 //

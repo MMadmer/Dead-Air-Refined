@@ -547,8 +547,8 @@ public:
 
     // Models
     IRenderVisual* model_CreateParticles(LPCSTR name) override;
-    IRenderVisual* model_Create(pcstr name, ModelUse use = ModelUse::World) override;
-    Assets::Ticket model_Announce(pcstr name, const Assets::Order& order, ModelUse use = ModelUse::World) override;
+    IRenderVisual* model_Create(pcstr name, std::span<const shared_str> motions = {}) override;
+    Assets::Ticket model_Announce(pcstr name, const Assets::Order& order, std::span<const shared_str> motions = {}) override;
     void model_Delete(IRenderVisual*& V, bool bDiscard) override;
     void models_Prefetch() override;
     void models_Clear(bool b_complete) override;

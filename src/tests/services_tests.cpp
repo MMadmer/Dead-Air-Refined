@@ -7,7 +7,7 @@
 #include "xrCore/xrCore.h"
 #include "xrServices/ModRelease.h"
 
-#include "check.h"
+#include "rule_cases.h"
 
 namespace
 {
@@ -85,7 +85,6 @@ TEST(services, a_path_of_a_release_is_a_plain_one)
         CHECK(!ModRelease::SafeRelativePath(path), "%s", path);
 
     xr_string why;
-    CHECK(ModRelease::CatalogPathAllowed("gamedata/scripts/a.script", why));
-    CHECK(!ModRelease::CatalogPathAllowed("bin/a.exe", why));
-    CHECK(!ModRelease::CatalogPathAllowed(".git/config", why));
+    for (const Net::Json& row : tests::rule_cases("catalog_paths"))
+        CHECK(ModRelease::CatalogPathAllowed(row.Text("path"), why) == row.Bool("allowed"), "%s", row.Text("path").c_str());
 }
