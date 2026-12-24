@@ -49,6 +49,10 @@
 
 #define BCDUMP_F_DETERMINISTIC	0x80000000
 
+/* Prototype flags: as in memory, but for the bit operators, whose place there belongs to the closure counter. */
+#define BCDUMP_P_KNOWN		(PROTO_CHILD|PROTO_VARARG|PROTO_FFI)
+#define BCDUMP_P_BITOP		0x80
+
 /* Type codes for the GC constants of a prototype. Plus length for strings. */
 enum {
   BCDUMP_KGC_CHILD, BCDUMP_KGC_TAB, BCDUMP_KGC_I64, BCDUMP_KGC_U64,

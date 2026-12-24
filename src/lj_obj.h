@@ -401,13 +401,13 @@ typedef struct GCproto {
 #define PROTO_FFI		0x04	/* Uses BC_KCDATA for FFI datatypes. */
 #define PROTO_NOJIT		0x08	/* JIT disabled for this function. */
 #define PROTO_ILOOP		0x10	/* Patched bytecode with ILOOP etc. */
-#define PROTO_BITOP		0x80	/* Uses bit operator bytecodes. */
+#define PROTO_BITOP		0x20	/* Uses bit operator bytecodes. */
 /* Only used during parsing. */
-#define PROTO_HAS_RETURN	0x20	/* Already emitted a return. */
-#define PROTO_FIXUP_RETURN	0x40	/* Need to fixup emitted returns. */
+#define PROTO_HAS_RETURN	0x40	/* Already emitted a return. */
+#define PROTO_FIXUP_RETURN	0x80	/* Need to fixup emitted returns. */
 /* Top bits used for counting created closures. */
-#define PROTO_CLCOUNT		0x20	/* Base of saturating 3 bit counter. */
-#define PROTO_CLC_BITS		3
+#define PROTO_CLCOUNT		0x40	/* Base of saturating 2 bit counter. */
+#define PROTO_CLC_BITS		2
 #define PROTO_CLC_POLY		(3*PROTO_CLCOUNT)  /* Polymorphic threshold. */
 
 #define PROTO_UV_LOCAL		0x8000	/* Upvalue for local slot. */

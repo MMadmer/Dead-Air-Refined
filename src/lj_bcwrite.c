@@ -340,7 +340,8 @@ static void bcwrite_proto(BCWriteCtx *ctx, GCproto *pt)
   p += 5;  /* Leave room for final size. */
 
   /* Write prototype header. */
-  *p++ = (pt->flags & (PROTO_CHILD|PROTO_VARARG|PROTO_FFI|PROTO_BITOP));
+  *p++ = (pt->flags & BCDUMP_P_KNOWN) |
+	 ((pt->flags & PROTO_BITOP) ? BCDUMP_P_BITOP : 0);
   *p++ = pt->numparams;
   *p++ = pt->framesize;
   *p++ = pt->sizeuv;
