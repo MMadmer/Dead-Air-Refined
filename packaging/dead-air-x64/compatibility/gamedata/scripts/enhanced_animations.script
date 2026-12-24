@@ -481,13 +481,8 @@ function mask_hud_switcher()
 end
 
 function ea_restore_actor()
-	-- restore_weapon, not unblock_all_slots. A blocked slot is a COUNTER with more than one
-	-- owner - a ladder, a car, the death effector and a bloodsucker's grab all raise the same
-	-- one - and unblock_all_slots sets every counter to zero, which hands the weapon back to a
-	-- player who is halfway up a ladder and, worse, makes the ladder's own release a no-op that
-	-- leaves the count negative-by-intent, i.e. stuck the next time. restore_weapon takes back
-	-- exactly the one this scene raised, through the same event queue that raised it, so the two
-	-- cannot cross even when a scene is cut short before its block has landed.
+	-- restore_weapon, not unblock_all_slots: that one takes back the words of every script,
+	-- another module's scene among them. restore_weapon takes back exactly this scene's.
 	if held.slots then
 		held.slots = false
 		db.actor:restore_weapon()

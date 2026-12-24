@@ -1,6 +1,7 @@
 #pragma once
 #include "ai/monsters/control_combase.h"
 #include "Include/xrRender/KinematicsAnimated.h"
+#include "player/HandsHold.h"
 
 class CPsyHitEffectorCam;
 class CPsyHitEffectorPP;
@@ -26,9 +27,7 @@ class CControllerPsyHit : public CControl_ComCustom<>
 
     float m_min_tube_dist;
 
-    // internal flag if weapon was hidden
-    bool m_blocked;
-
+    HandsHold m_hands; // of the player he holds
     u32 m_time_last_tube;
 
 public:

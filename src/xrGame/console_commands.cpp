@@ -3311,9 +3311,7 @@ public:
 
 // qa_hands_state: why nothing can be drawn. Every gate between a key press and an item in the
 // hands, in the order the game consults them, because when the hands stay empty the one thing
-// nobody can see is WHICH of them is holding. A blocked slot is a refcount with several owners -
-// a ladder, a car, the death effector, a bloodsucker, a script scene - so the count matters as
-// much as the fact.
+// nobody can see is WHICH of them is holding.
 class CCC_QaHandsState : public IConsole_Command
 {
 public:
@@ -3328,17 +3326,18 @@ public:
         }
 
         CInventory& inv = actor->inventory();
-        string512 blocked;
-        xr_strcpy(blocked, sizeof(blocked), "");
-        for (u16 i = inv.FirstSlot(); i <= inv.LastSlot(); ++i)
-        {
-            string32 one;
-            xr_sprintf(one, sizeof(one), "%s%d", (i == inv.FirstSlot()) ? "" : " ", inv.BlockedCount(i));
-            xr_strcat(blocked, sizeof(blocked), one);
-        }
         Msg("* [qa] hands: slots active %d, next %d, prev %d", inv.GetActiveSlot(), inv.GetNextActiveSlot(),
             inv.GetPrevActiveSlot());
-        Msg("* [qa] hands: blocked per slot [%d..%d] = %s", inv.FirstSlot(), inv.LastSlot(), blocked);
+        if (const hands::Director* const director = player_hands())
+        {
+            Msg("* [qa] hands: right with %s, left with %s, left item %s", name_of(director->holder(hands::Right)),
+                name_of(director->holder(hands::Left)), director->left_item_shut() ? "put away" : "free");
+            for (u8 i = u8(hands::Owner::Script); i < u8(hands::Owner::Count); ++i)
+            {
+                if (const u32 count = director->count(hands::Owner(i)))
+                    Msg("* [qa] hands: asked for by %s, %u", name_of(hands::Owner(i)), count);
+            }
+        }
 
         // A hud item wedged out of eIdle stalls CInventory::Update every frame, and nothing
         // anywhere says so: the slot switch simply never completes.

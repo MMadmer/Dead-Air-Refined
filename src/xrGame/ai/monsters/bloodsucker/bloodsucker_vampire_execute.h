@@ -1,5 +1,6 @@
 #pragma once
 #include "ai/monsters/state.h"
+#include "player/HandsHold.h"
 
 class CAI_Bloodsucker;
 
@@ -21,6 +22,7 @@ class CStateBloodsuckerVampireExecute : public CState
     u32 time_vampire_started{};
 
     bool m_effector_activated{};
+    HandsHold m_hands;
 
 public:
     explicit CStateBloodsuckerVampireExecute(CBaseMonster* monster);

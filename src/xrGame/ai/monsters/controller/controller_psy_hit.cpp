@@ -91,8 +91,6 @@ void CControllerPsyHit::activate()
     m_current_index = 0;
     play_anim();
 
-    m_blocked = false;
-
     set_sound_state(ePrepare);
 }
 
@@ -101,11 +99,7 @@ void CControllerPsyHit::deactivate()
     m_man->release_pure(this);
     m_man->unsubscribe(this, ControlCom::eventAnimationEnd);
 
-    if (m_blocked)
-    {
-        Level().Post(
-            { GEG_PLAYER_WEAPON_HIDE_STATE, Actor()->ID(), GameEvent::SlotsBlock{ INV_STATE_BLOCK_ALL, false } });
-    }
+    m_hands.give_back();
 
     set_sound_state(eNone);
 }
@@ -239,9 +233,7 @@ void CControllerPsyHit::death_glide_start()
 
     set_sound_state(eStart);
 
-    Level().Post({ GEG_PLAYER_WEAPON_HIDE_STATE, Actor()->ID(), GameEvent::SlotsBlock{ INV_STATE_BLOCK_ALL, true } });
-
-    m_blocked = true;
+    m_hands.take({.owner = hands::Owner::Beast});
 
     //////////////////////////////////////////////////////////////////////////
     // set direction

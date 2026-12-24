@@ -1172,6 +1172,7 @@ void CActor::UpdateCL()
     }
 
     UpdateInventoryOwner(Device.dwTimeDelta);
+    g_player_hud->settle();
     EnsureInfiniteBoltRestock(*this);
 
     if (m_feel_touch_characters > 0)
@@ -1661,7 +1662,7 @@ bool CActor::StartFallRoll(bool debug)
     if (!m_movement.AskRoll(m_landing_roll.time))
         return false;
 
-    StowHands();
+    m_roll_hands.take({.owner = hands::Owner::Roll, .left_item = true, .at_once = true});
     Cameras().AddCamEffector(xr_new<CEffectorFallRoll>(m_landing_roll.time));
     // The sound is created here, not in Load: an actor section loaded before the content
     // archives were mounted or without the sound system present kept a dead handle for good.
@@ -1674,56 +1675,6 @@ bool CActor::StartFallRoll(bool debug)
             m_fall_roll_snd._handle() ? "ok" : "none", m_fall_roll_snd.get_length_sec(),
             m_fall_roll_snd._feedback() ? "yes" : "no");
     return true;
-}
-
-// ---- hands that are needed for something else ----------------------------------------------
-
-// They empty at once: the item and the detector go to the ruck through the inventory's own events.
-void CActor::StowHands()
-{
-    m_stowed = {};
-    if (PIItem item = inventory().ActiveItem())
-    {
-        m_stowed.item = item->object().ID();
-        m_stowed.slot = inventory().GetActiveSlot();
-        Level().Post({ GEG_PLAYER_ITEM2RUCK, ID(), GameEvent::Object{ m_stowed.item } });
-    }
-    if (PIItem detector = inventory().ItemFromSlot(DETECTOR_SLOT))
-    {
-        m_stowed.detector = detector->object().ID();
-        Level().Post({ GEG_PLAYER_ITEM2RUCK, ID(), GameEvent::Object{ m_stowed.detector } });
-    }
-}
-
-void CActor::ReturnHands()
-{
-    const StowedHands stowed = std::exchange(m_stowed, {});
-    if (!g_Alive())
-        return;
-
-    const auto put_back = [this](u16 item, u16 slot)
-    {
-        if (item == u16(-1) || slot == NO_ACTIVE_SLOT || !Level().Objects.net_Find(item) || inventory().ItemFromSlot(slot))
-            return false;
-        Level().Post({ GEG_PLAYER_ITEM2SLOT, ID(), GameEvent::ItemToSlot{ item, slot } });
-        return true;
-    };
-    put_back(stowed.detector, DETECTOR_SLOT);
-    if (put_back(stowed.item, stowed.slot))
-    {
-        // A slot change and an activation in one update lose the draw.
-        m_stowed.slot = stowed.slot;
-        m_stowed.draw_in = 3;
-    }
-}
-
-void CActor::DrawStowed()
-{
-    if (!m_stowed.draw_in || --m_stowed.draw_in)
-        return;
-    const u16 slot = std::exchange(m_stowed.slot, NO_ACTIVE_SLOT);
-    if (g_Alive() && inventory().ItemFromSlot(slot))
-        inventory().Activate(slot);
 }
 
 void CActor::renderable_Parts(SceneParts& parts)

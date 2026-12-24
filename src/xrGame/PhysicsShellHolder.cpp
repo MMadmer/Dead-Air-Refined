@@ -524,8 +524,7 @@ bool CPhysicsShellHolder::IsInventoryItem() { return !!cast_inventory_item(); }
 bool CPhysicsShellHolder::IsActor() { return !!cast_actor(); }
 bool CPhysicsShellHolder::IsCollideWithBullets() { return true; }
 
-// void						SetWeaponHideState( u16 State, bool bSet )
-void CPhysicsShellHolder::HideAllWeapons(bool v) {}
+void CPhysicsShellHolder::HideAllWeapons(bool /*hide*/) {}
 
 ICollisionDamageReceiver* CPhysicsShellHolder::ObjectPhCollisionDamageReceiver() { return PHCollisionDamageReceiver(); }
 void CPhysicsShellHolder::BonceDamagerCallback(float& damage_factor)

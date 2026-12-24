@@ -145,6 +145,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `frame` | The frame's schedule (xrEngine/Frame): the systems run by phase in the order of their table, the queues and the call lists hold when what they run changes them. | unit | 11 | - |
 | `fx` | Lights the objects carry: colour tracks keep the author's colours on every frame and are smooth between them, and a fixture shows what it was last told, whatever it was before. Contacts with surfaces: who gets a sound, dust, a mark. Debris: a body comes to rest on its side, stays out of what stands, and gives way to a man by its weight. | unit, gamedata | 18 | - |
 | `hands` | The hands of the first-person view, without a player: how they come after the view. | unit | 3 | - |
+| `hands_director` | Whose the player's hands are (xrGame/player/HandsDirector): every two owners in both orders of coming and going, what is shut meanwhile, and what those who show something in the hands are told. | unit | 7 | - |
 | `hazard` | The detectors' clicks and what an indicator shows, against release 1.6.8. | unit | 3 | - |
 | `hitches` | The story of a slow frame (xrCore/Hitches.h): what it did, what it waited for, and only for a frame unlike the others. | unit | 4 | - |
 | `hitches_bench` | the times of `hitches` | bench | 1 | - |

@@ -36,9 +36,7 @@ void CStateBloodsuckerVampireExecute::initialize()
     HUD().SetRenderable(false);
     if (Actor())
     {
-        Level().Post(
-            { GEG_PLAYER_WEAPON_HIDE_STATE, Actor()->ID(), GameEvent::SlotsBlock{ INV_STATE_BLOCK_ALL, true } });
-
+        m_hands.take({.owner = hands::Owner::Beast});
         Actor()->set_inventory_disabled(true);
     }
 
@@ -107,11 +105,7 @@ void CStateBloodsuckerVampireExecute::execute()
 void CStateBloodsuckerVampireExecute::show_hud()
 {
     HUD().SetRenderable(true);
-    // Reached from net_Destroy -> critical_finalize, where the actor may already be gone; the
-    // state cleanup still has to run.
-    if (!Actor())
-        return;
-    Level().Post({ GEG_PLAYER_WEAPON_HIDE_STATE, Actor()->ID(), GameEvent::SlotsBlock{ INV_STATE_BLOCK_ALL, false } });
+    m_hands.give_back();
 }
 
 void CStateBloodsuckerVampireExecute::cleanup()

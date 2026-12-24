@@ -5,6 +5,7 @@
 
 #include "EntityCondition.h"
 #include "actor_defs.h"
+#include "player/HandsHold.h"
 
 template <typename _return_type>
 class CScriptCallbackEx;
@@ -226,6 +227,7 @@ class CActorDeathEffector
     ref_sound m_death_sound;
     bool m_b_actual;
     float m_start_health;
+    HandsHold m_hands; // a dying man draws nothing
     void OnPPEffectorReleased();
 
 public:

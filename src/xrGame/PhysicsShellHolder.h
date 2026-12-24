@@ -159,7 +159,7 @@ private: // IPhysicsShellHolder
     virtual bool IsInventoryItem();
     virtual bool IsActor();
     virtual bool IsCollideWithBullets(); //--#SM+#--
-    virtual void HideAllWeapons(bool v); //(SetWeaponHideState(INV_STATE_BLOCK_ALL,true))
+    virtual void HideAllWeapons(bool hide);
     virtual CPHSoundPlayer* ObjectPhSoundPlayer() { return ph_sound_player(); }
     virtual ICollisionDamageReceiver* ObjectPhCollisionDamageReceiver();
     virtual void BonceDamagerCallback(float& damage_factor);

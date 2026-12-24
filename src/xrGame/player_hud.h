@@ -5,6 +5,7 @@
 #include "da_hud_hands.h"
 #include "da_hud_lag.h"
 #include "da_hud_obstacle.h"
+#include "player/HandsDirector.h"
 
 #include "xrEngine/device.h"
 
@@ -166,7 +167,7 @@ public:
     u32 anim_play(const shared_str& anim_name, BOOL bMixIn, const CMotionDef*& md, u8& rnd);
 };
 
-class player_hud final : public CUIResetNotifier
+class player_hud final : public CUIResetNotifier, private hands::Guest
 {
 public:
     player_hud() = default;
@@ -174,6 +175,13 @@ public:
     void OnUIReset() override;
     void load(const shared_str& model_name);
     void load_default() { load("actor_hud_05"); };
+    // Whose the hands are: whoever needs them for something else asks here (player/HandsHold.h).
+    hands::Director& director() { return m_director; }
+    const hands::Director& director() const { return m_director; }
+    // Once a frame, before the view: a scene whose time is over gives the hands back, and whoever has got or lost them
+    // is told.
+    void settle();
+
     // The view of this frame. Nothing is posed by it.
     void update(const Fmatrix& trans);
     // Brings the hands and all they hold to where they are now. Once a frame, after everything that moves them; whoever
@@ -228,8 +236,9 @@ public:
     void scene_stop();
     void scene_hold();
     bool scene_active() const;
-    // The ticket of the scene on the hands, 0 when there is none. Several modules play scenes on
-    // the same hands; each keeps the ticket of its own and stops or holds only that one.
+    // The ticket of the scene, 0 when there is none. Several modules play scenes on the same hands; each keeps the
+    // ticket of its own and stops or holds only that one. A scene that has to wait for a stronger owner of the hands
+    // keeps its ticket and its clock.
     u32 scene_id() const { return m_scene_on ? m_scene_id : 0; }
     bool scene_stop(u32 id);
     bool scene_hold(u32 id);
@@ -244,6 +253,10 @@ public:
     void OnMovementChanged(ACTOR_DEFS::EMoveCommand cmd) const;
 
 private:
+    // The scene's: it is a guest of the hands like any other.
+    void hands_given() override;
+    void hands_taken() override;
+
     void load_ancors();
     void release_hands();
     [[nodiscard]]
@@ -255,9 +268,11 @@ private:
     void scene_item_release();
     // The scene item's matrix: the grip bone of the hand that plays, plus the section's own seat.
     void scene_item_calc_transform();
-    // A hands model change: the scene's cycle is laid on the new hands where it left off, or the
-    // scene ends when they do not carry it.
-    void scene_rebind();
+    // The hands it was to play on are free again; the scene itself may still stand.
+    void scene_leave_hands();
+    // There is a scene and the hands are its.
+    bool scene_shown() const { return m_scene_hand != hud_hands::none && scene_active(); }
+    void rest_items();
     player_hud_motion_container& scene_motions(const shared_str& sect);
 
 private:
@@ -271,13 +286,14 @@ private:
     bool m_pose_due{};
     float m_cycle_start{};
 
+    hands::Director m_director;
+
     // Scene state. Motion sets are cached per section: loading walks the config and looks each
     // cycle up in the hands model, and a section is played on every climb or bite.
     xr_map<shared_str, player_hud_motion_container> m_scene_motions;
     u32 m_scene_end{};
     bool m_scene_on{};
-    u32 m_scene_id{};
-    u32 m_scene_serial{};
+    u32 m_scene_id{}; // the ticket the hands gave for it
     // What the scene plays, kept to lay it again on other hands: section, cycle, the variant the
     // cycle picked, the hands, the speed and the moment its frame zero would have been.
     shared_str m_scene_sect;
@@ -286,11 +302,12 @@ private:
     u8 m_scene_plays{ hud_hands::none };
     float m_scene_speed{ 1.f };
     u32 m_scene_started{};
+    bool m_scene_mix{}; // its first pose comes out of the one the hands are in
     Fvector m_scene_hands_pos{};
     Fvector m_scene_hands_rot{}; // degrees
-    // The hand the scene owns. While owned, the items' cycles skip it. The seat of the owned hand
-    // slides toward the scene seat (k 0..1): ownership ends at once while the seat still returns
-    // for a moment - of the hand the scene plays on.
+    // The hand the scene has at this moment. While it has one, the items' cycles skip it. The seat of that hand
+    // slides toward the scene seat (k 0..1): the hand is free at once while the seat still returns for a moment - of
+    // the hand the scene plays on.
     u8 m_scene_hand{ hud_hands::none };
     float m_scene_seat_k{};
     // The scene item (a bottle, a bag): owned here, created on play, deleted on stop. The

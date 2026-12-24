@@ -1316,12 +1316,14 @@ void CScriptGameObject::attachable_item_load_attach(LPCSTR section)
 
 void CScriptGameObject::RestoreWeapon()
 {
-    Actor()->SetWeaponHideState(INV_STATE_BLOCK_ALL, false);
+    if (const CActor* const actor = Actor(); actor && actor->g_Alive())
+        player_hands()->open_slots(hands::Owner::Script, hands::every_slot);
 }
 
 void CScriptGameObject::HideWeapon()
 {
-    Actor()->SetWeaponHideState(INV_STATE_BLOCK_ALL, true);
+    if (const CActor* const actor = Actor(); actor && actor->g_Alive())
+        player_hands()->ask({.owner = hands::Owner::Script, .hands = hands::None});
 }
 
 void CScriptGameObject::HideDetector(bool fast, u16 slot)
@@ -2649,8 +2651,6 @@ void CScriptGameObject::MoveItemToSlot(CScriptGameObject* pItem, u16 slot_id)
 
 void CScriptGameObject::UnblockAllSlots()
 {
-    CInventoryOwner* owner = smart_cast<CInventoryOwner*>(&object());
-    if (!owner)
-        return;
-    owner->inventory().UnblockAllSlots();
+    if (smart_cast<CActor*>(&object()))
+        player_hands()->yield_all(hands::Owner::Script);
 }

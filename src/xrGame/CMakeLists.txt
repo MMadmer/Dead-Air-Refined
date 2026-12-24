@@ -51,6 +51,10 @@ target_sources(xrGame PRIVATE
     player/CameraClearance.h
     player/Gait.cpp
     player/Gait.h
+    player/HandsDirector.cpp
+    player/HandsDirector.h
+    player/HandsHold.cpp
+    player/HandsHold.h
     player/LandingRoll.cpp
     player/LandingRoll.h
     player/LedgeSearch.cpp

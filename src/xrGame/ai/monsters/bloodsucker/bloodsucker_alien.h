@@ -1,5 +1,7 @@
 #pragma once
 
+#include "player/HandsHold.h"
+
 class CAI_Bloodsucker;
 class CAlienEffector;
 class CAlienEffectorPP;
@@ -14,6 +16,7 @@ class CBloodsuckerAlien
     CAlienEffectorPP* m_effector_pp;
 
     bool m_crosshair_show;
+    HandsHold m_hands;
 
 public:
     CBloodsuckerAlien();

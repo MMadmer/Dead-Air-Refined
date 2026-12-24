@@ -193,7 +193,7 @@ void CBloodsuckerAlien::activate()
     if (!m_object->EnemyMan.get_enemy())
         m_object->EnemyMemory.learn(*Actor(), Perception::Source::script);
 
-    Actor()->SetWeaponHideState(INV_STATE_BLOCK_ALL, true);
+    m_hands.take({.owner = hands::Owner::Beast});
 
     // hide crosshair
     m_crosshair_show = !!psHUD_Flags.is(HUD_CROSSHAIR_RT);
@@ -226,8 +226,7 @@ void CBloodsuckerAlien::deactivate()
 
     // deactivate() also runs from the bloodsucker's own destruction, and the actor may already be
     // gone by then; the bookkeeping below still has to complete.
-    if (Actor())
-        Actor()->SetWeaponHideState(INV_STATE_BLOCK_ALL, false);
+    m_hands.give_back();
     if (m_crosshair_show)
         psHUD_Flags.set(HUD_CROSSHAIR_RT, TRUE);
 

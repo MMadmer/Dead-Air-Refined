@@ -160,7 +160,6 @@ void CPHCapture::Init()
     IPhysicsShellHolder* A = (m_character->PhysicsRefObject());
     if (A->IsActor())
     {
-        // A->SetWeaponHideState(INV_STATE_BLOCK_ALL,true);
         A->HideAllWeapons(true);
     }
     CPHUpdateObject::Activate();

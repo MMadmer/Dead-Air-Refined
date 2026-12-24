@@ -167,6 +167,7 @@ protected:
     void TurnDetectorInternal(bool b);
     void UpdateNightVisionMode(bool b_off);
     void UpdateVisibility();
+    void LeaveHand(bool at_once);
     virtual void UpfateWork();
     virtual void UpdateAf(){};
     virtual void CreateUI(){};

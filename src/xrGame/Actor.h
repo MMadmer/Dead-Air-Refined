@@ -25,6 +25,7 @@
 #include "step_manager.h"
 #include "Common/world/BodyFrame.h"
 #include "player/Gait.h"
+#include "player/HandsHold.h"
 #include "player/LandingRoll.h"
 #include "player/PlayerMovement.h"
 
@@ -294,13 +295,13 @@ public:
     virtual bool can_attach(const CInventoryItem* inventory_item) const;
 
 protected:
-    bool m_hands_taken{}; // the seat he is in leaves him no hand for a weapon
+    // What he needs his hands for himself: a seat that leaves him none for a weapon, a ladder, a roll, a load.
+    HandsHold m_seat_hands, m_ladder_hands, m_roll_hands, m_load_hands;
 
     // He asks for a seat of the object, or to be let out, looking where he looks.
     void UseSeats(Parts::Seats& seats);
     void LeaveSeat();
     void FinishHandsState();
-    void TakeHands(bool take);
     void LookFromSeat(Seat& seat, float fov);
     void SitOnSaved(IGameObject* object);
     [[nodiscard]] u16 SavedVehicle() const;
@@ -490,18 +491,6 @@ protected:
     void AnswerMovement(u32 news);
     // The view gives a start with the first step of a new way.
     void ShakeStep(u32 begun, float scale);
-
-    // What was in the hands when they were needed for something else.
-    struct StowedHands
-    {
-        u16 item{u16(-1)};
-        u16 slot{NO_ACTIVE_SLOT};
-        u16 detector{u16(-1)};
-        u8 draw_in{}; // updates until the item is drawn
-    } m_stowed;
-    void StowHands();
-    void ReturnHands();
-    void DrawStowed();
 
 public:
     // The actor in water (DESIGN2 section 4). The depth itself belongs to the movement
@@ -730,11 +719,9 @@ protected:
 
     void Check_for_AutoPickUp();
 
-public:
-    void SetWeaponHideState(u16 State, bool bSet);
-
 private: // IPhysicsShellHolder
-    virtual void HideAllWeapons(bool v) { SetWeaponHideState(INV_STATE_BLOCK_ALL, v); }
+    void HideAllWeapons(bool hide) override;
+
 public:
     void SetCantRunState(bool bSet);
 

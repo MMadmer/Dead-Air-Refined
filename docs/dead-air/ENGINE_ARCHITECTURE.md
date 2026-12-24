@@ -518,6 +518,16 @@ part is one pose and one cycle, however often it changes its mind. The old cycle
 would have faded away, for those who wait for it. The hands of the player are the exception (`LL_KeepAuthoredBlends`):
 their cycles are made to go on together.
 
+**The player's hands have one owner at a time** (`hands::Director`, `src/xrGame/player/HandsDirector.h`; the hands hold
+it). Whoever needs them - a script, a load, a ladder, a seat, a scene, the PDA, a creature, a roll, a death - asks with a
+request: who he is, which hands, which slots stay shut, whether the left hand's item goes away and whether there is time to
+lower anything. He gets a ticket, and a `HandsHold` as a member gives it back with him. The strongest owner has the hands;
+the others stay in the list and have them back when he has gone, in whatever order they came and went. What lies in the
+slots has the hands whenever nobody else asks, and nothing is ever moved out of a slot for it: the inventory follows the
+revision of the list (`CInventory::FollowHands`), the item of the left hand looks at it, and whoever shows something of his
+own is a `Guest`, told once a frame when the hands become his or are taken. Nobody hides the weapon in a way of his own,
+and nobody waits for somebody else by a clock.
+
 **The first-person hands are one model, posed once a frame** (`player_hud::pose`, `src/xrGame/da_hud_hands.h`). Whatever
 moves them - the view, a motion, an item taken or put away, a scene, the place of a seat - says that they have changed;
 the system "hands" at the start of the phase Pose places and poses them, then what hangs on them: the item of a scene, the
