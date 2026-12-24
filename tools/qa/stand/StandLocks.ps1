@@ -1,11 +1,12 @@
-# Shared locks of the stand: one ninja build and one stand run at
-# a time. Dot-source it:
+# Shared locks of the machine: one ninja build and one stand run at a time. Dot-source it:
 #
 #   . tools\qa\stand\StandLocks.ps1
-#   Invoke-Ninja 'xr_3da'
+#   $ninja = Enter-Lock 'ninja'
+#   try { ... } finally { Exit-Lock $ninja }
 #
-# Every tree of the machine takes the locks of one folder (tools\places.py, "locks"). Lock order: ninja.lock before
-# stand.lock, never the other way round.
+# What builds takes the first itself (tools\build\build_x64.ps1, tools\build\Check-Compile.ps1). Every tree of the
+# machine takes the locks of one folder (tools\places.py, "locks"). Lock order: ninja.lock before stand.lock, never the
+# other way round.
 $script:StandLockDir = (& "$PSScriptRoot\..\..\place.ps1" locks)
 $script:StandRepo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..')).Path
 
@@ -69,26 +70,4 @@ function Exit-Lock([string]$path) {
     $waiters = Get-ChildItem -LiteralPath $script:StandLockDir -Filter "$name.wait-*" -File -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -match '\.wait-(\d+)$' -and [int]$Matches[1] -ne $PID -and (Get-Process -Id ([int]$Matches[1]) -ErrorAction SilentlyContinue) }
     if ($waiters) { Start-Sleep -Seconds 7 }
-}
-
-# Runs a command line inside the Visual Studio x64 developer environment; returns its exit code.
-function Invoke-VsCommand([string]$command, [string]$workDir = $script:StandRepo) {
-    $prompt = & "$PSScriptRoot\..\..\build\developer_prompt.ps1"
-    $bat = Join-Path $env:TEMP ('standvs-' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.cmd')
-    # UTF-8 console first: cl prints its localized /showIncludes lines in the console code page, and
-    # under 866 (the Bash tool) ninja matches none of them and records no header dependencies.
-    Set-Content -LiteralPath $bat -Encoding ASCII -Value "@chcp 65001 >nul`r`n@$prompt >nul`r`n@cd /d `"$workDir`"`r`n$command"
-    try {
-        & cmd.exe /d /c "`"$bat`"" 2>&1 | ForEach-Object { Write-Host "$_" }
-        return $LASTEXITCODE
-    } finally { Remove-Item -LiteralPath $bat -Force -ErrorAction SilentlyContinue }
-}
-
-# ninja under ninja.lock (-Held: the caller holds it already). Prints ninja's output, returns the exit
-# code: $code = Invoke-Ninja 'xr_3da'
-function Invoke-Ninja([string]$targets = '', [switch]$Held) {
-    $lock = if ($Held) { $null } else { Enter-Lock 'ninja' }
-    try {
-        return Invoke-VsCommand "ninja -C build\ninja-x64 $targets"
-    } finally { Exit-Lock $lock }
 }

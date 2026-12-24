@@ -294,7 +294,7 @@ They run, show and measure; what they say is read by a person.
 | `tools/qa/stand/Measure-StandThreads.ps1` | Samples the CPU time of the rig's xrEngine.exe once a second until it exits (or -MaxSeconds pass): the whole process and every thread |
 | `tools/qa/stand/Measure-StandVram.ps1` | Samples the dedicated and shared GPU memory of the rig's xrEngine.exe every 2 s until it exits (or -MaxSeconds pass) and writes the peaks, the last value and the samples |
 | `tools/qa/stand/Show-StandRuns.ps1` | One line per stand run |
-| `tools/qa/stand/StandLocks.ps1` | Shared locks of the stand: one ninja build and one stand run at a time |
+| `tools/qa/stand/StandLocks.ps1` | Shared locks of the machine: one ninja build and one stand run at a time |
 | `tools/qa/stand/StandRunStats.ps1` | Reads a stand run folder (Invoke-Stand / Invoke-StandPerf) |
 | `tools/qa/texture-audit/texture_colour_stats.py` | Per-texture colour statistics for a tree of DDS files (DXT1/3/5, uncompressed). usage: tex_stats.py <root> <out.csv> |
 | `tools/qa/trees/tree_model_report.py` | Tables the cost and the pictures of tree_look runs (tools/qa/water/tree_look.lua) |
