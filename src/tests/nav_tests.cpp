@@ -439,6 +439,32 @@ TEST(nav, covers_are_chosen_on_many_threads_at_once)
     CHECK(!low && high > 0, "%u %u", low, high);
 }
 
+namespace
+{
+// A map of four nodes of zeros, every link of which leads to the first, cut in the middle of the third.
+template <typename Node>
+void read_cut_map(const xrAI_Versions version)
+{
+    std::vector<u8> file(2 * sizeof(Node) + sizeof(Node) / 2);
+    IReader stream(file.data(), file.size());
+    LevelGraph::CLevelGraphManager nodes(&stream, 4, version);
+    for (int node = 0; node < 4; ++node)
+        for (int side = 0; side < 4; ++side)
+        {
+            const u32 link = nodes.begin()[node].link(side);
+            CHECK(link == (node < 2 ? 0 : NodeCompressed::LINK_MASK), "version %d: node %d leads to %u", version, node, link);
+        }
+}
+} // namespace
+
+TEST(nav, the_nodes_a_cut_map_lacks_lead_nowhere)
+{
+    read_cut_map<NodeCompressed7>(XRAI_VERSION_SOC);
+    read_cut_map<NodeCompressed10>(XRAI_VERSION_CS_COP);
+    read_cut_map<NodeCompressed12>(XRAI_VERSION_BORSHT_BIG);
+    read_cut_map<NodeCompressed>(XRAI_CURRENT_VERSION);
+}
+
 // Ground that is dug moves, opens and closes nodes in place. The covers around the changed nodes are made anew, and the level
 // has the covers it would have if all of them were; one that stands as it stood keeps its point, which somebody may hold.
 TEST(nav, covers_follow_ground_that_is_dug)
