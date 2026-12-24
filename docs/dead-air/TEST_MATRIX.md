@@ -179,6 +179,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `packet` | NET_Packet: the bytes of every value, which saves and the scripts of old mods hold, and what a copy carries. | unit | 4 | - |
 | `particles` | Effects play as they were authored: every action and every shape of a domain, run over the same random numbers, ends with the particles the engine of 1.6 ended with (golden/particles.txt). | golden | 6 | `particles.txt` |
 | `perception` | What an eye finds (src/xrGame/ai/perception): how much of the light gets through a level, and where on a body it looks. | unit | 6 | - |
+| `perception_bench` | the times of `perception` | bench | 1 | - |
 | `physics` | The scenes the physics is held to (physics_stage.h): what a body, a ragdoll, a door, a car and a character do, in numbers. A speed is held to 2 %, the height of a jump to 2 cm, a place where something comes to rest to what the eye tells apart. | unit | 43 | 60 of `physics/` |
 | `pieces` | Which piece of a level the camera comes to first (docs/dead-air/XMS_ARCHITECTURE.md 8.3, "Streaming"). | unit | 4 | - |
 | `planner` | The action planner over evaluators of both kinds: which evaluators an update asks and in what order, what it makes of no answer, of an answer that is no boolean and of an error, and what it decides. | golden | 1 | `planner/decisions.txt` |
