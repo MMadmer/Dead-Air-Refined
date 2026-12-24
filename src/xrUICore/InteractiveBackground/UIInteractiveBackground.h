@@ -52,7 +52,7 @@ protected:
 template <class T>
 CUIInteractiveBackground<T>::CUIInteractiveBackground() : CUIWindow("CUIInteractiveBackground")
 {
-    ZeroMemory(m_states, S_Total * sizeof(T*));
+    memset(m_states, 0, S_Total * sizeof(T*));
 }
 
 template <class T>

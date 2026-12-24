@@ -52,8 +52,8 @@ void write_update(CMemoryWriter& stream, CSE_ALifeDynamicObject& object, NET_Pac
 
 ALifeObjectSnapshot::ALifeObjectSnapshot(const CALifeObjectRegistry& registry)
 {
-    // Threads that are no workers of the scheduler help it while they wait: they share the last lane, one at a time.
-    const size_t shared = TaskScheduler->GetWorkersCount();
+    // A thread of the scheduler has a lane of its own. Others help while they wait and share the last one, by turns.
+    const size_t shared = TaskScheduler->GetThreadsCount();
     std::mutex shared_in_use;
     m_lanes = std::make_unique<CMemoryWriter[]>(shared + 1);
     const auto lane_of_thread = [shared] { return u32(std::min(TaskManager::GetCurrentWorkerID(), shared)); };
@@ -62,7 +62,7 @@ ALifeObjectSnapshot::ALifeObjectSnapshot(const CALifeObjectRegistry& registry)
     script_server_object_version();
 
     xr_vector<Entry> entries(AllIds);
-    xr_parallel_for(TaskRange<u32>(0, AllIds, IdsOfPart), [&](const TaskRange<u32>& ids) {
+    xr_parallel_for("save: objects", TaskRange<u32>(0, AllIds, IdsOfPart), [&](const TaskRange<u32>& ids) {
         const u32 lane = lane_of_thread();
         std::unique_lock<std::mutex> turn(shared_in_use, std::defer_lock);
         if (lane == shared)

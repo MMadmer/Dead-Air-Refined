@@ -580,7 +580,7 @@ void bake_water_field(CObjectSpace& space, env::WaterMap& map)
     // pond's ray meets its own bottom, the bed the grid gave. The ray starts over the surface (a roof's puddle lies a
     // centimetre over the roof) and passes the liquid faces.
     constexpr float deep_check = 1.5f;
-    xr_parallel_for(TaskRange<size_t>(0, size_t(dim)), [&](const TaskRange<size_t>& rows) {
+    xr_parallel_for("water: beds", TaskRange<size_t>(0, size_t(dim)), [&](const TaskRange<size_t>& rows) {
         CDB::COLLIDER xrc;
         const Fvector down{ 0.f, -1.f, 0.f };
         for (size_t z = rows.begin(); z != rows.end(); ++z)

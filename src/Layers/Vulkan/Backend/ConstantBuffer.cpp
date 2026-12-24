@@ -43,8 +43,8 @@ CConstantBuffer::CConstantBuffer(u32 contextId, const gvk::shader::ConstantBuffe
     VERIFY(m_pBufferData);
     m_pCommittedData = xr_malloc(size);
     VERIFY(m_pCommittedData);
-    ZeroMemory(m_pBufferData, size);
-    ZeroMemory(m_pCommittedData, size);
+    memset(m_pBufferData, 0, size);
+    memset(m_pCommittedData, 0, size);
     m_dirtyEnd = size;
 
 #ifdef DEBUG
@@ -131,7 +131,7 @@ void CConstantBuffer::Update(u16 offset, const void* data, size_t size)
         m_knownDifferent = true;
     }
 
-    CopyMemory(destination, data, size);
+    memcpy(destination, data, size);
     MarkDirty(offset, size);
 }
 
@@ -162,12 +162,12 @@ void CConstantBuffer::Flush(u32 context_id)
     pData = pSubRes.pData;
     VERIFY(pData);
     VERIFY(m_pBufferData);
-    CopyMemory(pData, m_pBufferData, m_uiBufferSize);
+    memcpy(pData, m_pBufferData, m_uiBufferSize);
     context->Unmap(m_pBuffer, 0);
     if (m_hasCommittedData)
-        CopyMemory(static_cast<u8*>(m_pCommittedData) + m_dirtyBegin, currentDirtyData, dirtySize);
+        memcpy(static_cast<u8*>(m_pCommittedData) + m_dirtyBegin, currentDirtyData, dirtySize);
     else
-        CopyMemory(m_pCommittedData, m_pBufferData, m_uiBufferSize);
+        memcpy(m_pCommittedData, m_pBufferData, m_uiBufferSize);
     m_hasCommittedData = true;
     m_bChanged = false;
     m_queuedForFlush = false;

@@ -15,7 +15,6 @@
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
 #include "game_cl_base.h"
-#include "InfoPortion.h"
 #include "alife_registry_wrappers.h"
 #include "Include/xrRender/Kinematics.h"
 #include "client_spawn_manager.h"
@@ -90,7 +89,7 @@ void CActor::ConvState(u32 mstate_rl, string128* buf)
         xr_strcat(*buf, "LLookout ");
     if (mstate_rl & mcRLookout)
         xr_strcat(*buf, "RLookout ");
-    if (m_bJumpKeyPressed)
+    if (m_movement.JumpKeySpent())
         xr_strcat(*buf, "+Jumping ");
 };
 //--------------------------------------------------------------------
@@ -114,7 +113,7 @@ void CActor::net_Export(NET_Packet& P) // export to server
 
     // CSE_ALifeCreatureActor
 
-    u16 ms = (u16)(mstate_real & 0x0000ffff);
+    u16 ms = (u16)(MovingState() & 0x0000ffff);
     P.w_u16(u16(ms));
     P.w_sdir(NET_SavedAccel);
     Fvector v = character_physics_support()->movement()->GetVelocity();
@@ -185,10 +184,10 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
 
     ROS()->force_mode(IRender_ObjectSpecific::TRACE_ALL);
 
-    mstate_wishful = 0;
-    mstate_wishful = E->mstate & (mcCrouch | mcAccel);
-    mstate_old = mstate_real = mstate_wishful;
-    set_state_box(mstate_real);
+    const bool slow = E->mstate & mcAccel;
+    const Stance stance = !(E->mstate & mcCrouch) ? Stance::Upright : slow ? Stance::Low : Stance::Crouched;
+    m_movement.Reset(stance, slow, psActorFlags.test(AF_CROUCH_TOGGLE));
+    character_physics_support()->movement()->ActivateBox(u32(stance), true);
     m_pPhysics_support->in_NetSpawn(e);
 
     if (E->m_holderID != u16(-1))
@@ -215,15 +214,12 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
 
     cam_Active()->Set(-E->o_torso.yaw, E->o_torso.pitch, 0); // E->o_Angle.z);
 
-    m_bJumpKeyPressed = FALSE;
     NET_SavedAccel.set(0, 0, 0);
 
     setEnabled(E->s_flags.is(M_SPAWN_OBJECT_LOCAL));
 
     // In real time, before everybody else: scripts of others read what only the first update of the actor's binder makes.
     Engine.Sheduler.Register(this, TRUE);
-
-    m_hit_slowmo = 0.f;
 
     OnChangeVisual();
     //----------------------------------
@@ -242,8 +238,6 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
     //-------------------------------------
     if (!g_Alive())
     {
-        mstate_wishful &= ~mcAnyMove;
-        mstate_real &= ~mcAnyMove;
         IKinematicsAnimated* K = smart_cast<IKinematicsAnimated*>(Visual());
         K->PlayCycle("death_init");
 
@@ -378,7 +372,7 @@ void CActor::ChangeVisual(shared_str NewVisual)
 
     cNameVisual_set(NewVisual);
 
-    g_SetAnimation(mstate_real);
+    g_SetAnimation(MovingState());
     Visual()->dcast_PKinematics()->CalculateBones_Invalidate();
     Visual()->dcast_PKinematics()->CalculateBones(TRUE);
 };
@@ -507,30 +501,24 @@ void CActor::OnRender_Network()
                 CCF_Skeleton* Skeleton = smart_cast<CCF_Skeleton*>(CForm);
                 if (Skeleton)
                 {
-                    Skeleton->_dbg_refresh();
-
-                    const CCF_Skeleton::ElementVec& Elements = Skeleton->_GetElements();
-                    for (CCF_Skeleton::ElementVec::const_iterator I = Elements.begin(); I != Elements.end(); ++I)
+                    for (const SkeletonCollider::Shape& shape : Skeleton->shapes())
                     {
-                        if (!I->valid())
+                        if (!shape.valid())
                             continue;
-                        switch (I->type)
+                        switch (shape.type)
                         {
                         case SBoneShape::stBox:
                         {
-                            Fmatrix M;
-                            M.invert(I->b_IM);
-                            Fvector h_size = I->b_hsize;
-                            Level().debug_renderer().draw_obb(M, h_size, color_rgba(0, 255, 0, 255));
+                            Level().debug_renderer().draw_obb(shape.b_frame, shape.b_hsize, color_rgba(0, 255, 0, 255));
                         }
                         break;
                         case SBoneShape::stCylinder:
                         {
                             Fmatrix M;
-                            M.c.set(I->c_cylinder.m_center);
-                            M.k.set(I->c_cylinder.m_direction);
+                            M.c.set(shape.c_cylinder.m_center);
+                            M.k.set(shape.c_cylinder.m_direction);
                             Fvector h_size;
-                            h_size.set(I->c_cylinder.m_radius, I->c_cylinder.m_radius, I->c_cylinder.m_height * 0.5f);
+                            h_size.set(shape.c_cylinder.m_radius, shape.c_cylinder.m_radius, shape.c_cylinder.m_height * 0.5f);
                             Fvector::generate_orthonormal_basis(M.k, M.j, M.i);
                             Level().debug_renderer().draw_obb(M, h_size, color_rgba(0, 127, 255, 255));
                         }
@@ -538,8 +526,8 @@ void CActor::OnRender_Network()
                         case SBoneShape::stSphere:
                         {
                             Fmatrix l_ball;
-                            l_ball.scale(I->s_sphere.R, I->s_sphere.R, I->s_sphere.R);
-                            l_ball.translate_add(I->s_sphere.P);
+                            l_ball.scale(shape.s_sphere.R, shape.s_sphere.R, shape.s_sphere.R);
+                            l_ball.translate_add(shape.s_sphere.P);
                             Level().debug_renderer().draw_ellipse(l_ball, color_rgba(0, 255, 0, 255));
                         }
                         break;

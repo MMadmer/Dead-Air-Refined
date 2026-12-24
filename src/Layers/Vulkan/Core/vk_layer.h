@@ -17,12 +17,14 @@
 //   vk_context_ops.cpp     Context: command buffers, barriers and layouts, rendering, Map/Unmap, copies,
 //                          clears, resolves, queries, ClearState, Flush, command list execution
 //   vk_swapchain.cpp       SwapChain (gvk::SwapChain) over VkSwapchainKHR, back buffer proxy, present
+//   vk_diagnostics.cpp     a lost or hanging card: its passes, the driver's account, the buffers of an address
 //   vk_native.cpp          capabilities and the Direct3D 11-path extensions (indirect count, shading rate)
 #pragma once
 
 #include "vk_api.h"
 #include "vk_loader.h"
 #include "gvk_shader.h"
+#include "device_account.h"
 #include "present_pacing.h"
 #include "submit_fifo.h"
 
@@ -35,6 +37,7 @@
 #include <mutex>
 #include <shared_mutex>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
@@ -812,7 +815,7 @@ public:
 
     u64 id = 0; // unique, never reused (keys descriptor caches)
     // The video memory census (LogMemoryCensus): the engine's name of the resource and whether the device counts it.
-    char censusName[48]{};
+    char censusName[xraccount::GoneBuffers::kName]{};
     const void* creator = nullptr; // the engine's code that created it, for a resource without a name
     bool counted = false;
     virtual ~Resource();
@@ -889,6 +892,9 @@ HRESULT InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32
     u32 mips, u32 arraySize, gvk::Format format, u32 samples, gvk::Usage usage, UINT bind, UINT cpu, UINT misc,
     const gvk::SubresourceData* data);
 void ReleaseResourceStorage(Device* device, Resource& r);
+// The program and offset of the code that created an unnamed resource ("xrEngine.exe+0x1A2B3C", resolved offline with
+// its symbols; vk_native.cpp).
+std::string CreatorOf(const void* address);
 
 // ============================================================================================
 // Views (vk_objects.cpp)
@@ -1228,7 +1234,7 @@ public:
     VkPipeline Compute(Shader* cs, const PipelineLayout* layout);
     // A shader object goes: pipelines keyed by its pointer are no longer looked up (their content keys stay).
     void Forget(Shader* shader);
-    // Builds on background threads the graphics pipelines the journal (next to the cache file) and the release's
+    // Builds in the background the graphics pipelines the journal (next to the cache file) and the release's
     // journal (`shipped`, read once per device) hold whose shaders exist now. Returns at once; called as a level's
     // shaders were created and again as its precache ends (vk_prewarm.cpp).
     void Prewarm(const void* shipped, size_t shippedSize);
@@ -1239,12 +1245,13 @@ public:
     u64 Generation() const { return m_generation.load(std::memory_order_acquire); }
 
 private:
-    struct Worker;
+    struct Optimizer;
     VkPipeline CreateGraphics(const GraphicsPipelineDesc& desc, const PipelineLayout* layout);
     VkPipeline LinkGraphics(const GraphicsPipelineDesc& desc, u64 hash, const PipelineLayout* layout);
     VkPipeline Library(ByHash<VkPipeline>& map, u64 key, const std::function<VkPipeline()>& create);
     const PipelineLayout* PartialLayout(const PipelineLayout* full, bool preRaster);
-    void WorkerLoop();
+    void SendLink();
+    void OptimizeNext();
 
     // ---- the journal and the prewarm (vk_prewarm.cpp) ----
     struct Journal;
@@ -1258,7 +1265,8 @@ private:
     void FreeJournal();
     void Record(const GraphicsPipelineDesc& desc, u64 hash);
     void SaveJournal();
-    void PrewarmLoop();
+    void SendPrewarm();
+    void PrewarmNext(u64 key);
     void PrewarmOne(u64 key);
     Device* m_device = nullptr;
     VkPipelineCache m_cache = VK_NULL_HANDLE;
@@ -1268,7 +1276,7 @@ private:
     ByHash<VkPipeline> m_pipelines;
     ByHash<VkPipeline> m_vertexInput, m_preRaster, m_fragment, m_output; // libraries
     std::vector<VkPipeline> m_retired; // fast-linked pipelines an optimized one replaced
-    Worker* m_worker = nullptr;
+    Optimizer* m_optimizer = nullptr;
     std::atomic<u64> m_generation{0};
     std::atomic<u32> m_count{0};
     std::atomic<u64> m_compileNs{0};
@@ -1761,10 +1769,9 @@ public:
     // SaveComputeSection / RestoreComputeSection (vk_api.h).
     void SaveSection(UINT srvs, UINT uavs);
     void RestoreSection();
-    // Debug labels of the recording thread (the writer's gvk::UserDefinedAnnotation).
-    void PushLabel(const wchar_t* name);
+    // The engine's scopes on the recording thread (the writer's gvk::UserDefinedAnnotation).
+    void PushLabel(const char* name);
     void PopLabel();
-    void Marker(const wchar_t* name);
     // Descriptor sets by content, across frames: the same bindings reuse the set (no allocation, no write). They
     // stay until a view, sampler or buffer they may name goes (Device::descriptorEpoch) or the cache fills.
     struct CachedSet
@@ -1794,10 +1801,18 @@ public:
     };
     PipelineSlot pipelineSlots[256];
     VkPipeline GraphicsPipeline(const GraphicsPipelineDesc& d, u64 hash, const PipelineLayout* layout);
-    // Debug labels (gvk::UserDefinedAnnotation), kept balanced per command buffer.
+    // The engine's open scopes (gvk::UserDefinedAnnotation), the outermost first. Deeper ones are counted only.
+    struct OpenScope
+    {
+        const char* name;
+        u32 number; // in Device::trail, 0 without one
+        bool begun; // its beginning is in a command buffer
+    };
     class Labels;
     Labels* annotation = nullptr;
-    std::vector<std::string> openLabels;
+    static constexpr u32 kOpenScopes = 32;
+    std::array<OpenScope, kOpenScopes> openScopes{};
+    u32 openScopeCount = 0;
     void Stat(u32 stat, u64 amount = 1);
     struct Queued
     {
@@ -1960,6 +1975,8 @@ public:
     bool depthClipEnable = false; // VK_EXT_depth_clip_enable (pipeline-static path)
     bool debugUtils = false;
     bool labels = false;          // debug labels of the engine's annotation scopes (-vkdebug / capture tools)
+    bool deviceFault = false;     // VK_EXT_device_fault: the driver's account of a lost device
+    bool bufferMarkers = false;   // VK_AMD_buffer_marker: the scopes the card passes
     bool customBorderColor = false;
     // Shader capabilities the device enabled (MissingAbilities refuses modules that need more).
     struct ShaderFeatures
@@ -2009,11 +2026,11 @@ public:
     }
     // -vkstats: the same counters per innermost engine scope (PIX event) they were counted in.
     std::mutex scopeLock;
-    std::unordered_map<std::string, std::array<u64, StatCount>> scopeStats;
-    void CountScope(const std::vector<std::string>& labels, Stat stat, u64 amount)
+    std::unordered_map<std::string_view, std::array<u64, StatCount>> scopeStats; // by names that live as long as the program
+    void CountScope(const char* scope, Stat stat, u64 amount)
     {
         std::lock_guard lock(scopeLock);
-        scopeStats[labels.empty() ? std::string("(none)") : labels.back()][stat] += amount;
+        scopeStats[scope][stat] += amount;
     }
     // -vkstats: a timestamp before and after every submission of the immediate context, read once it finished: the
     // GPU's working time per frame and the idle gaps between submissions, by their place in the frame.
@@ -2061,10 +2078,18 @@ public:
     u64 frameValues[kFramesInFlight]{};
     void EndFrame(u64 lastValue);
     void WaitIdle();
+    // The result of a call that may meet a lost device. The first to meet it writes the account of it into the log; the
+    // others wait for that.
     void ReportLost(VkResult result);
-    // Waits until the GPU passed `value`; false when it did not (the device is lost, or hangs for ten seconds).
+    // Waits until the GPU passed `value`; false when it did not (the device is lost, or hangs for ten seconds: the first
+    // such wait tells where the card stands).
     bool WaitFor(Timeline& line, u64 value);
-    bool lost = false;
+    std::atomic<bool> lost{false};
+    // The engine's scopes as the card passes them (vk_diagnostics.cpp).
+    xraccount::ScopeTrail trail;
+    Buffer* trailMarks = nullptr;
+    void OpenTrail();
+    void CloseTrail();
 
     DeviceCreateInfo createInfo;
     VkSurfaceKHR TakeSurface(HWND hwnd);
@@ -2077,8 +2102,27 @@ public:
     phmap::flat_hash_set<Resource*> census;
     void Counted(Resource& r);
     void Uncounted(Resource& r);
+    // For the account of a fault (vk_diagnostics.cpp), under censusLock as well: the pages and blocks the processor writes
+    // for the card, and the buffers given back last.
+    struct HostBuffer
+    {
+        VkBuffer buffer;
+        u64 address, size;
+    };
+    static constexpr char kHostBufferName[] = "upload memory";
+    std::vector<HostBuffer> hostBuffers;
+    xraccount::GoneBuffers gone;
+    void HostCounted(VkBuffer buffer, VkDeviceSize size);
+    void HostUncounted(VkBuffer buffer);
 
 private:
+    // Where the card stands, what the driver says of the fault, and which buffers an address of it means.
+    void TellScopes();
+    void TellFault();
+    void TellBuffersAt(u64 address, u64 precision);
+
+    std::once_flag m_lossTold;
+    std::atomic<bool> m_hangTold{false};
     std::atomic<ULONG> m_refs{1};
 };
 

@@ -285,7 +285,7 @@ void CPHMovementControl::UpdateCollisionDamage()
     // exp(-d / fall_water_stop_length). The surface itself hits back with
     // fall_water_surface_impact of the speed it was broken at, so a very high fall into deep
     // water still hurts. The result replaces the contact speed, which is what the stock damage,
-    // the landing roll (CActor::FallRollHealthLost), the camera and the hit callback all read.
+    // the landing roll (LandingRoll::HealthLost), the camera and the hit callback all read.
     if (m_fall_water_depth > 0.f && fContactSpeed > 0.f)
     {
         const SDaWaterActorCfg& wcfg = da_water_actor_cfg();

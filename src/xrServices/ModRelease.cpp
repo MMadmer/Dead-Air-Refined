@@ -4,6 +4,7 @@
 #include "stdafx.h"
 #include "ModRelease.h"
 
+#include "xrCore/Text/CodePage.h"
 #include "xrCore/XMS/xms_core.h"
 
 #include <array>
@@ -161,8 +162,10 @@ bool mod_reserved_device(std::string_view component)
 
 bool mod_valid_utf8(std::string_view text)
 {
-    return text.empty() ||
-        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), static_cast<int>(text.size()), nullptr, 0) > 0;
+    for (size_t at = 0; at != text.size();)
+        if (NextUtf8(text, at) == NotUtf8)
+            return false;
+    return true;
 }
 
 // next space-separated field of an index record; empty when the line has run out

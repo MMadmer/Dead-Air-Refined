@@ -3,7 +3,8 @@
 
 #include "xrCore/Platform/Memory.h"
 
-#include <windows.h>
+#include "ProcessMemory.h"
+
 #include <psapi.h>
 
 #include <algorithm>
@@ -25,11 +26,11 @@ void release_pages(void* pages, size_t /*bytes*/)
         VirtualFree(pages, 0, MEM_RELEASE);
 }
 
-AddressSpace address_space()
+AddressSpace address_space_of(const HANDLE process)
 {
     AddressSpace result;
     MEMORY_BASIC_INFORMATION region{};
-    for (const u8* at = nullptr; VirtualQuery(at, &region, sizeof(region));)
+    for (const u8* at = nullptr; VirtualQueryEx(process, at, &region, sizeof(region));)
     {
         switch (region.State)
         {
@@ -52,13 +53,16 @@ AddressSpace address_space()
     return result;
 }
 
-MemoryUse memory_use()
+MemoryUse memory_use_of(const HANDLE process)
 {
     PROCESS_MEMORY_COUNTERS_EX counters{sizeof(counters)};
-    if (!GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters), sizeof(counters)))
+    if (!GetProcessMemoryInfo(process, reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters), sizeof(counters)))
         return {};
     return {counters.PrivateUsage, counters.WorkingSetSize};
 }
+
+AddressSpace address_space() { return address_space_of(GetCurrentProcess()); }
+MemoryUse memory_use() { return memory_use_of(GetCurrentProcess()); }
 
 void trim_memory() { SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1), static_cast<SIZE_T>(-1)); }
 } // namespace Platform

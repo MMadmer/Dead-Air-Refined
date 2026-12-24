@@ -4,7 +4,6 @@
 
 using STR_VECTOR = xr_vector<shared_str>;
 
-class MONSTER_COMMUNITY;
 class CEntityCondition;
 class CWound;
 class CCharacterPhysicsSupport;
@@ -143,7 +142,7 @@ public:
     virtual ALife::ERelationType tfGetRelationType(const CEntityAlive* tpEntityAlive) const;
     virtual bool is_relation_enemy(const CEntityAlive* tpEntityAlive) const;
 
-    MONSTER_COMMUNITY* monster_community;
+    int m_monster_community{-1}; // the place of the species among the monsters
 
 private:
     CEntityCondition* m_entity_condition;

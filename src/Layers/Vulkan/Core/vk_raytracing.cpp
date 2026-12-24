@@ -502,8 +502,11 @@ Accel* CreateAccel(gvk::Device* device, bool top, UINT64 size, const char* name)
     VkAccelerationStructureDeviceAddressInfoKHR addr{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR};
     addr.accelerationStructure = handle;
     accel->address = g_vk.vkGetAccelerationStructureDeviceAddressKHR(d->vk, &addr);
-    if (name && d->debugUtils)
+    if (name)
+    {
+        storage->SetDebugName(name);
         d->Name(VK_OBJECT_TYPE_ACCELERATION_STRUCTURE_KHR, u64(handle), name);
+    }
     return accel;
 }
 

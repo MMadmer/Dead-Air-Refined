@@ -19,6 +19,7 @@
 // -norange, -drop-after and -throttle produce the failures a healthy connection never reaches;
 // -expire-after makes every storage URL refuse (403) after that many requests, the way a signed
 // GitHub storage URL expires, so a client has to go back through the redirect.
+// -refuse names an asset whose bytes are never given: every request for them answers -refuse-status.
 // Every request is logged to -log as one JSON line with its range and the bytes actually sent,
 // which is how a test measures what a delta downloaded.
 package main
@@ -68,6 +69,8 @@ type options struct {
 	throttle    int64
 	redirect    bool
 	expireAfter int64
+	refuse      string
+	refuseWith  int
 }
 
 var (
@@ -76,8 +79,13 @@ var (
 	storage sync.Map
 )
 
-// expired answers 403 once the storage URL of this request has been used up.
-func expired(opts options, w http.ResponseWriter, r *http.Request) bool {
+// refused answers for an asset that is not given, and once the storage URL of this request has been used up.
+func refused(opts options, w http.ResponseWriter, r *http.Request) bool {
+	if opts.refuse != "" && r.PathValue("asset") == opts.refuse {
+		record(logEntry{Method: r.Method, Path: r.URL.Path, Range: r.Header.Get("Range"), Status: opts.refuseWith})
+		http.Error(w, "the asset is not given", opts.refuseWith)
+		return true
+	}
 	if opts.expireAfter <= 0 {
 		return false
 	}
@@ -264,6 +272,8 @@ func main() {
 	flag.Int64Var(&opts.throttle, "throttle", 0, "bytes per second per request, 0 for unlimited")
 	flag.BoolVar(&opts.redirect, "redirect", true, "send release downloads through a storage redirect, as github.com does")
 	flag.Int64Var(&opts.expireAfter, "expire-after", 0, "refuse a storage URL after this many requests, 0 for never")
+	flag.StringVar(&opts.refuse, "refuse", "", "name of an asset whose bytes are never given")
+	flag.IntVar(&opts.refuseWith, "refuse-status", http.StatusForbidden, "what a request for that asset is answered with")
 	timeout := flag.Duration("timeout", 30*time.Minute, "exit after this long")
 	flag.Parse()
 
@@ -307,13 +317,13 @@ func main() {
 		serveFile(opts, w, r, filepath.Join(opts.content, r.PathValue("asset")))
 	})
 	mux.HandleFunc("GET /storage/releases/{tag}/{asset}", func(w http.ResponseWriter, r *http.Request) {
-		if expired(opts, w, r) {
+		if refused(opts, w, r) {
 			return
 		}
 		serveFile(opts, w, r, filepath.Join(opts.releases, r.PathValue("tag"), r.PathValue("asset")))
 	})
 	mux.HandleFunc("GET /storage/content/{asset}", func(w http.ResponseWriter, r *http.Request) {
-		if expired(opts, w, r) {
+		if refused(opts, w, r) {
 			return
 		}
 		serveFile(opts, w, r, filepath.Join(opts.content, r.PathValue("asset")))

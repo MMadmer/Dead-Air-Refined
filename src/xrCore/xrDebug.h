@@ -11,7 +11,6 @@ struct SDL_Window;
 namespace Platform
 {
 struct Fault;
-struct ThreadState;
 } // namespace Platform
 
 enum class AssertionResult : int
@@ -60,15 +59,6 @@ public:
 
 inline IWindowHandler::~IWindowHandler() = default;
 
-class XR_NOVTABLE IUserConfigHandler
-{
-public:
-    virtual ~IUserConfigHandler() = 0;
-    virtual pcstr GetUserConfigFileName() = 0;
-};
-
-inline IUserConfigHandler::~IUserConfigHandler() = default;
-
 class xrDebug
 {
 public:
@@ -76,7 +66,6 @@ public:
 
 private:
     static IWindowHandler* windowHandler;
-    static IUserConfigHandler* userConfigHandler;
     static OutOfMemoryCallbackFunc OutOfMemoryCallback;
     static bool ErrorAfterDialog;
     static bool ShowErrorMessage;
@@ -95,8 +84,6 @@ public:
 
     static IWindowHandler* GetWindowHandler() { return windowHandler; }
     static void SetWindowHandler(IWindowHandler* handler) { windowHandler = handler; }
-    static IUserConfigHandler* GetUserConfigHandler() { return userConfigHandler; }
-    static void SetUserConfigHandler(IUserConfigHandler* handler) { userConfigHandler = handler; }
     static OutOfMemoryCallbackFunc GetOutOfMemoryCallback() { return OutOfMemoryCallback; }
     static void SetOutOfMemoryCallback(OutOfMemoryCallbackFunc cb) { OutOfMemoryCallback = cb; }
     static bool WouldShowErrorMessage() { return ShowErrorMessage; }
@@ -122,8 +109,6 @@ public:
     // For what a broken file causes: a mod may bring a thousand of them, and the names of one stack take a tenth of a second.
     // Every stack is told once, and no more than the first 16 of a run.
     static void LogStackTraceOnce(const char* header);
-    // Another thread's, from the registers Platform::look_at_thread showed.
-    static void LogStackTrace(const char* header, const Platform::ThreadState& thread);
 
 private:
     static Lock failLock;

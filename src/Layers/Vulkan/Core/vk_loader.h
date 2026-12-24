@@ -186,7 +186,6 @@ namespace gvk::impl
     X(vkSetDebugUtilsObjectNameEXT) \
     X(vkCmdBeginDebugUtilsLabelEXT) \
     X(vkCmdEndDebugUtilsLabelEXT) \
-    X(vkCmdInsertDebugUtilsLabelEXT) \
     X(vkCmdSetVertexInputEXT) \
     X(vkCmdSetColorBlendEnableEXT) \
     X(vkCmdSetColorBlendEquationEXT) \
@@ -202,6 +201,8 @@ namespace gvk::impl
     X(vkCmdDrawMultiIndexedEXT) \
     X(vkWaitForPresentKHR) \
     X(vkAntiLagUpdateAMD) \
+    X(vkGetDeviceFaultInfoEXT) \
+    X(vkCmdWriteBufferMarker2AMD) \
     X(vkGetBufferDeviceAddress) \
     X(vkCreateAccelerationStructureKHR) \
     X(vkDestroyAccelerationStructureKHR) \

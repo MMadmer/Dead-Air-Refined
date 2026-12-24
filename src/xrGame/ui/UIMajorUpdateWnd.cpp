@@ -72,12 +72,12 @@ void CUIMajorUpdateWnd::Show(bool status)
 void CUIMajorUpdateWnd::Preview(const UpdateService::Snapshot& snapshot)
 {
     const bool russian = is_russian_language();
-    const xr_string& changes = russian ? snapshot.majorChangesRu : snapshot.majorChangesEn;
-    const xr_string& theme = russian ? snapshot.majorThemeRu : snapshot.majorThemeEn;
+    const xr_string& changes = russian ? snapshot.texts->majorChangesRu : snapshot.texts->majorChangesEn;
+    const xr_string& theme = russian ? snapshot.texts->majorThemeRu : snapshot.texts->majorThemeEn;
 
     string512 text{};
     xr_sprintf(text, sizeof(text), StringTable().translate("st_update_major_message").c_str(),
-        DeadAirRefined::Version, snapshot.majorVersion.c_str());
+        DeadAirRefined::Version, snapshot.texts->majorVersion.c_str());
     m_message->SetText(text);
     m_theme->SetText(theme.c_str());
     m_theme->Show(!theme.empty());

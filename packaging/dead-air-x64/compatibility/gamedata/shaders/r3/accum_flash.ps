@@ -35,8 +35,7 @@ float da_flash_seen(float3 P, float sky)
 
 float4 main(v2p I) : SV_Target
 {
-	// (Of a multisampled pixel the first sample: a flash is too short for its edges to be looked at.)
-	gbuffer_data gbd = gbuffer_load_data(GLD_P(I.tc0, I.hpos, 0));
+	gbuffer_data gbd = gbuffer_load_data(I.tc0, I.hpos.xy);
 	da_spec_aa(gbd.N);
 	DA_PBR_PIXEL(gbd);
 

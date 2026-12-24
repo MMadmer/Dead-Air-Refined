@@ -27,8 +27,6 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "Inventory.h"
-#include "monster_community.h"
-#include "character_community.h"
 #include "InventoryOwner.h"
 #include "xrServerEntities/character_info.h"
 #include "ai/monsters/controller/controller_psy_hit.h"

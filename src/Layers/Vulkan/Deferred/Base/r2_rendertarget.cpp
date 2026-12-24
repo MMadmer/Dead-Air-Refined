@@ -392,7 +392,7 @@ CRenderTarget::CRenderTarget()
             quad[2].set(1.f, 1.f, 1.f, 1.f, 0u, 0.f, 0.f);
             quad[3].set(1.f, -1.f, 1.f, 0.f, 0u, 0.f, 0.f);
             g_smap_cache_vb.Create(sizeof(quad));
-            CopyMemory(g_smap_cache_vb.Map(), quad, sizeof(quad));
+            memcpy(g_smap_cache_vb.Map(), quad, sizeof(quad));
             g_smap_cache_vb.Unmap(true);
             g_smap_cache_quad.create(FVF::F_TL, g_smap_cache_vb, RImplementation.QuadIB);
         }

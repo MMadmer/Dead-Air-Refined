@@ -5,33 +5,33 @@
 #include "ModCatalog.h"
 
 #include "GameClient.h"
+#include "KeyStore.h"
 #include "ModUpdateService.h"
 
+#include "xrCore/Platform/Program.h"
+#include "xrCore/Platform/System.h"
+#include "xrCore/Threading/TaskManager.hpp"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrNet/Encoding.h"
 #include "xrNet/Hash.h"
 #include "xrNet/Json.h"
 
-#include <ncrypt.h>
-#include <shellapi.h>
-#include <wincred.h>
-
 #include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <condition_variable>
+#include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <deque>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <functional>
 #include <mutex>
 #include <thread>
 #include <unordered_map>
-
-#pragma comment(lib, "ncrypt.lib")
-#pragma comment(lib, "advapi32.lib")
 
 namespace
 {
@@ -126,21 +126,9 @@ xr_string plain_text(std::string_view text, bool lineBreaks)
     return out;
 }
 
-xr_string utf8_of(std::wstring_view wide)
+xr_string now_utc()
 {
-    const int length = WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
-    xr_string out(static_cast<size_t>(std::max(length, 0)), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), out.data(), length, nullptr, nullptr);
-    return out;
-}
-
-xr_string today_utc()
-{
-    SYSTEMTIME now{};
-    GetSystemTime(&now);
-    string64 text{};
-    xr_sprintf(text, "%04u-%02u-%02uT%02u:%02u:%02uZ", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond);
-    return text;
+    return xr_string(std::format("{:%FT%TZ}", std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now())));
 }
 
 xr_string date_of_unix(u64 seconds)
@@ -156,9 +144,8 @@ xr_string date_of_unix(u64 seconds)
 
 xr_string environment(pcstr name)
 {
-    char value[1024]{};
-    const DWORD length = GetEnvironmentVariableA(name, value, sizeof(value));
-    return length && length < sizeof(value) ? xr_string(value, length) : xr_string();
+    const pcstr value = std::getenv(name);
+    return value ? value : "";
 }
 
 // ---- files ---------------------------------------------------------------------------------------
@@ -228,35 +215,33 @@ u32 leading_zero_bits(const Net::Digest& digest)
     return bits;
 }
 
-// The smallest-effort nonce search there is: every thread walks its own residue class, the first
+// The smallest-effort nonce search there is: every thread walks a residue class of its own, the first
 // hit stops them all. False when stopped from outside.
 bool proof_of_work(std::string_view prefix, u32 bits, u64& nonce, const std::stop_token& stop)
 {
     // hashed once: every attempt adds its nonce to a copy
     Net::Sha256 base;
     base.Append(prefix.data(), prefix.size());
-    const u32 threads = std::clamp<u32>(std::thread::hardware_concurrency(), 1, 16);
+    constexpr size_t classes = 16;
     std::atomic_bool found{};
     std::atomic<u64> result{};
-    xr_vector<std::jthread> workers;
-    for (u32 t = 0; t != threads; ++t)
-    {
-        workers.emplace_back([&, t] {
-            char digits[24];
-            Net::Digest digest;
-            for (u64 candidate = t; !found.load(std::memory_order_relaxed) && !stop.stop_requested(); candidate += threads)
-            {
-                const auto end = std::to_chars(std::begin(digits), std::end(digits), candidate).ptr;
-                Net::Sha256 attempt = base;
-                attempt.Append(digits, static_cast<size_t>(end - digits));
-                if (!attempt.Finish(digest))
-                    return;
-                if (leading_zero_bits(digest) >= bits && !found.exchange(true))
-                    result.store(candidate);
-            }
-        });
-    }
-    workers.clear();
+    const auto walk = [&](const size_t first) {
+        char digits[24];
+        Net::Digest digest;
+        for (u64 candidate = first; !found.load(std::memory_order_relaxed) && !stop.stop_requested(); candidate += classes)
+        {
+            const auto end = std::to_chars(std::begin(digits), std::end(digits), candidate).ptr;
+            Net::Sha256 attempt = base;
+            attempt.Append(digits, static_cast<size_t>(end - digits));
+            if (!attempt.Finish(digest))
+                return;
+            if (leading_zero_bits(digest) >= bits && !found.exchange(true))
+                result.store(candidate);
+        }
+    };
+    constexpr pcstr name = "proof of work";
+    TaskScheduler->Wait(TaskScheduler->AddJob(
+        JobPriority::Normal, name, [&walk] { TaskScheduler->ForEachIndex(name, classes, walk); }));
     nonce = result.load();
     return found.load();
 }
@@ -803,18 +788,13 @@ void run_reviews(Net::Client& client, const xr_string& id)
 
 // ---- VirusTotal ----------------------------------------------------------------------------------------------
 
-constexpr wchar_t VtCredential[] = L"DeadAirRefined:VirusTotal";
+constexpr pcstr VtCredential = "DeadAirRefined:VirusTotal";
 
 xr_string vt_key()
 {
     if (XMS::Catalog::QaMode())
         return environment("DAR_QA_VT_KEY");
-    PCREDENTIALW credential = nullptr;
-    if (!CredReadW(VtCredential, CRED_TYPE_GENERIC, 0, &credential))
-        return {};
-    xr_string key(reinterpret_cast<const char*>(credential->CredentialBlob), credential->CredentialBlobSize);
-    CredFree(credential);
-    return key;
+    return xr_string(KeyStore::Read(VtCredential));
 }
 
 xr_string vt_base()
@@ -972,119 +952,52 @@ void run_vt(Net::Client& client, const xr_string& id)
 
 // ---- reviews: identity, hardware, proofs, the post ------------------------------------------------------------------
 
-// SMBIOS type 1 system UUID and Windows' MachineGuid, salted by the catalog: one computer, one
-// value, and neither value recoverable from it (MOD_CATALOG 12.1).
+// The numbers of the computer's board and of its installed system, salted by the catalog: one computer,
+// one value, and neither number recoverable from it (MOD_CATALOG 12.1).
 xr_string hardware_hash(const xr_string& salt)
 {
-    xr_string uuid;
-    const UINT size = GetSystemFirmwareTable('RSMB', 0, nullptr, 0);
-    if (size > 8)
-    {
-        xr_vector<u8> table(size);
-        if (GetSystemFirmwareTable('RSMB', 0, table.data(), size) == size)
-        {
-            u32 length = 0;
-            std::memcpy(&length, table.data() + 4, 4);
-            const u8* data = table.data() + 8;
-            const u8* end = data + std::min<size_t>(length, size - 8);
-            while (data + 4 <= end)
-            {
-                const u8 type = data[0], formatted = data[1];
-                if (formatted < 4 || data + formatted > end)
-                    break;
-                if (type == 1 && formatted >= 0x19)
-                {
-                    uuid = Net::Hex({data + 8, 16});
-                    break;
-                }
-                const u8* strings = data + formatted;
-                while (strings + 1 < end && (strings[0] || strings[1]))
-                    ++strings;
-                data = strings + 2;
-            }
-        }
-    }
-    wchar_t guid[128]{};
-    HKEY cryptography{};
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Cryptography", 0, KEY_QUERY_VALUE | KEY_WOW64_64KEY,
-            &cryptography) == ERROR_SUCCESS)
-    {
-        DWORD type = 0, bytes = sizeof(guid) - sizeof(wchar_t);
-        if (RegQueryValueExW(cryptography, L"MachineGuid", nullptr, &type, reinterpret_cast<LPBYTE>(guid), &bytes) !=
-                ERROR_SUCCESS ||
-            type != REG_SZ)
-            guid[0] = 0;
-        RegCloseKey(cryptography);
-    }
-    const xr_string message = "xms-hw|" + salt + "|" + uuid + "|" + utf8_of(guid);
+    const Platform::Machine machine = Platform::this_machine();
+    xr_string message = "xms-hw|" + salt;
+    message.append("|").append(machine.board).append("|").append(machine.system);
     return Net::HashText(message.data(), message.size()).c_str();
 }
 
 class Identity
 {
 public:
-    ~Identity()
-    {
-        if (m_key)
-            NCryptFreeObject(m_key);
-    }
-
     bool Open(xr_string& error)
     {
-        NCRYPT_PROV_HANDLE provider{};
-        if (NCryptOpenStorageProvider(&provider, MS_KEY_STORAGE_PROVIDER, 0) != ERROR_SUCCESS)
+        switch (m_key.Open(XMS::Catalog::QaMode() ? "DeadAirRefined Review Identity QA" : "DeadAirRefined Review Identity"))
         {
-            error = "the key storage of Windows is not available";
-            return false;
+        case KeyStore::SigningKey::Opened::NoStore: error = "the key storage of Windows is not available"; return false;
+        case KeyStore::SigningKey::Opened::NoKey: error = "the review identity could not be created"; return false;
+        case KeyStore::SigningKey::Opened::Yes: break;
         }
-        const wchar_t* name = XMS::Catalog::QaMode() ? L"DeadAirRefined Review Identity QA" : L"DeadAirRefined Review Identity";
-        SECURITY_STATUS status = NCryptOpenKey(provider, &m_key, name, 0, 0);
-        if (status != ERROR_SUCCESS)
-        {
-            status = NCryptCreatePersistedKey(provider, &m_key, NCRYPT_ECDSA_P256_ALGORITHM, name, 0, 0);
-            if (status == ERROR_SUCCESS)
-                status = NCryptFinalizeKey(m_key, 0);
-        }
-        NCryptFreeObject(provider);
-        if (status != ERROR_SUCCESS)
-        {
-            error = "the review identity could not be created";
-            return false;
-        }
-        struct
-        {
-            BCRYPT_ECCKEY_BLOB header;
-            u8 xy[64];
-        } blob{};
-        DWORD got = 0;
-        if (NCryptExportKey(m_key, 0, BCRYPT_ECCPUBLIC_BLOB, nullptr, reinterpret_cast<PBYTE>(&blob), sizeof(blob), &got, 0) !=
-                ERROR_SUCCESS ||
-            got != sizeof(blob) || blob.header.cbKey != 32)
+        u8 point[64];
+        if (!m_key.Public(point))
         {
             error = "the review identity cannot be read";
             return false;
         }
         m_public = "p256:";
-        m_public += Net::EncodeBase64Url(blob.xy);
+        m_public += Net::EncodeBase64Url(point);
         XMS::Catalog::PublicKey parsed;
         XMS::Catalog::ParsePublicKey(m_public, parsed);
         m_id = parsed.id;
         return true;
     }
 
-    bool Sign(std::string_view message, u8 signature[64]) const
+    bool Sign(std::string_view message, u8 (&signature)[64]) const
     {
         Net::Digest digest;
-        DWORD got = 0;
-        return Net::Hash(message.data(), message.size(), digest) &&
-            NCryptSignHash(m_key, nullptr, digest.data(), 32, signature, 64, &got, 0) == ERROR_SUCCESS && got == 64;
+        return Net::Hash(message.data(), message.size(), digest) && m_key.Sign(digest, signature);
     }
 
     const xr_string& Public() const { return m_public; }
     const xr_string& Id() const { return m_id; }
 
 private:
-    NCRYPT_KEY_HANDLE m_key{};
+    KeyStore::SigningKey m_key;
     xr_string m_public;
     xr_string m_id;
 };
@@ -1166,7 +1079,7 @@ void run_post(Net::Client& client, const ReviewDraft& draft)
     body += "mod = " + draft.id + "\n";
     body += "version = " + draft.version + "\n";
     body += "stars = " + xr_string(std::to_string(draft.stars).c_str()) + "\n";
-    body += "date = " + today_utc() + "\n";
+    body += "date = " + now_utc() + "\n";
     body += "name = " + draft.name + "\n";
     body += "text = ";
     body += text;
@@ -1364,14 +1277,7 @@ bool ModCatalog::SetVirusTotalKey(pcstr key, xr_string& error)
         error = "the QA run takes its key from DAR_QA_VT_KEY";
         return false;
     }
-    CREDENTIALW credential{};
-    credential.Type = CRED_TYPE_GENERIC;
-    credential.TargetName = const_cast<LPWSTR>(VtCredential);
-    credential.UserName = const_cast<LPWSTR>(L"Dead Air Refined");
-    credential.CredentialBlobSize = static_cast<DWORD>(value.size());
-    credential.CredentialBlob = reinterpret_cast<LPBYTE>(const_cast<char*>(value.data()));
-    credential.Persist = CRED_PERSIST_LOCAL_MACHINE;
-    if (!CredWriteW(&credential, 0))
+    if (!KeyStore::Keep(VtCredential, value))
     {
         error = "the key could not be stored";
         return false;
@@ -1382,7 +1288,7 @@ bool ModCatalog::SetVirusTotalKey(pcstr key, xr_string& error)
 void ModCatalog::ForgetVirusTotalKey()
 {
     if (!XMS::Catalog::QaMode())
-        CredDeleteW(VtCredential, CRED_TYPE_GENERIC, 0);
+        KeyStore::Forget(VtCredential);
 }
 
 void ModCatalog::CheckVirusTotal(pcstr id)
@@ -1495,8 +1401,7 @@ bool ModCatalog::OpenVirusTotalReport(pcstr id)
     if (!is_hex64(sha))
         return false;
     // built from the hash alone: nothing a card says reaches the command line
-    const std::wstring url = L"https://www.virustotal.com/gui/file/" + std::wstring(sha.begin(), sha.end());
-    return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+    return Platform::open_address("https://www.virustotal.com/gui/file/" + sha);
 }
 
 bool ModCatalog::OpenWebsite(pcstr id)
@@ -1506,8 +1411,7 @@ bool ModCatalog::OpenWebsite(pcstr id)
     // the allow-list of the manifest holds for a card too (MOD_CATALOG 7)
     if (!entry || !entry->hasCard || !XMS::ValidWebsite(entry->release.card.website.c_str()))
         return false;
-    const xr_string& website = entry->release.card.website;
-    return reinterpret_cast<INT_PTR>(ShellExecuteA(nullptr, "open", website.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+    return Platform::open_address(entry->release.card.website);
 }
 
 std::optional<ModCatalog::Deferred> ModCatalog::Tick()

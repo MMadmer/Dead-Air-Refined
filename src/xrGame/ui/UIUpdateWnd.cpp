@@ -74,8 +74,7 @@ void CUIUpdateWnd::Show(bool status)
     if (status)
     {
         m_lastState = UpdateService::State::Idle;
-        m_lastVersion.clear();
-        m_lastChanges.clear();
+        m_lastTexts.reset();
         m_lastTotal = ~0ull;
         Refresh(Current());
     }
@@ -93,8 +92,7 @@ void CUIUpdateWnd::Preview(const UpdateService::Snapshot& snapshot)
 {
     m_preview = snapshot;
     m_lastState = UpdateService::State::Idle;
-    m_lastVersion.clear();
-    m_lastChanges.clear();
+    m_lastTexts.reset();
     m_lastTotal = ~0ull;
     Refresh(snapshot);
 }
@@ -152,21 +150,20 @@ void CUIUpdateWnd::Refresh(const UpdateService::Snapshot& snapshot)
     const bool failed = snapshot.state == UpdateService::State::DownloadFailed ||
         snapshot.state == UpdateService::State::ApplyFailed;
     const bool russian = is_russian_language();
-    const xr_string& changes = russian ? snapshot.changesRu : snapshot.changesEn;
-    const xr_string& theme = russian ? snapshot.themeRu : snapshot.themeEn;
+    const xr_string& changes = russian ? snapshot.texts->changesRu : snapshot.texts->changesEn;
+    const xr_string& theme = russian ? snapshot.texts->themeRu : snapshot.texts->themeEn;
 
-    if (snapshot.state != m_lastState || snapshot.version != m_lastVersion || changes != m_lastChanges)
+    if (snapshot.state != m_lastState || snapshot.texts != m_lastTexts)
     {
         m_lastState = snapshot.state;
-        m_lastVersion = snapshot.version;
-        m_lastChanges = changes;
+        m_lastTexts = snapshot.texts;
 
         string512 text{};
         if (available)
         {
             m_caption->SetText(StringTable().translate("st_update_available_caption").c_str());
             xr_sprintf(text, sizeof(text), StringTable().translate("st_update_available_message").c_str(),
-                DeadAirRefined::Version, snapshot.version.c_str());
+                DeadAirRefined::Version, snapshot.texts->version.c_str());
             m_message->SetText(text);
             m_action->SetText(StringTable().translate("st_update_download").c_str());
             m_theme->SetText(theme.c_str());
@@ -182,7 +179,15 @@ void CUIUpdateWnd::Refresh(const UpdateService::Snapshot& snapshot)
                 StringTable().translate("st_update_restart").c_str());
         }
 
-        m_error->SetText(failed ? StringTable().translate("st_update_failed").c_str() : "");
+        text[0] = 0;
+        if (failed && snapshot.spaceRequired)
+        {
+            xr_sprintf(text, sizeof(text), StringTable().translate("st_content_fail_space").c_str(),
+                mebibytes(snapshot.spaceRequired) / 1024.0, mebibytes(snapshot.spaceFree) / 1024.0);
+        }
+        else if (failed)
+            xr_strcpy(text, StringTable().translate("st_update_failed").c_str());
+        m_error->SetText(text);
         m_size->Show(available);
         m_theme->Show(available && !theme.empty());
         m_changes->Show(available && !changes.empty());

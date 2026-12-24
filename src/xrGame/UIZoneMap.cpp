@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "UIZoneMap.h"
 
-#include "InfoPortion.h"
 #include "PDA.h"
 
 #include "Grenade.h"

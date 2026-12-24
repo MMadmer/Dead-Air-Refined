@@ -20,7 +20,7 @@
 #include "ef_storage.h"
 #include "ef_primary.h"
 #include "ef_pattern.h"
-#include "trade_parameters.h"
+#include "trade_terms.h"
 #include "clsid_game.h"
 #include "xrCommon/xr_hash_map.h"
 
@@ -85,7 +85,7 @@ bool CAI_Stalker::tradable_item(CInventoryItem* inventory_item, const u16& curre
             return (false);
     }
 
-    return (trade_parameters().enabled(CTradeParameters::action_sell(nullptr), inventory_item->object().cNameSect()));
+    return trade_terms().find(false, inventory_item->object().cNameSect());
 }
 
 u32 CAI_Stalker::fill_items(CInventory& inventory, CGameObject* old_owner, ALife::_OBJECT_ID new_owner_id)
@@ -309,7 +309,7 @@ bool CAI_Stalker::can_sell(CInventoryItem* item)
 bool CAI_Stalker::AllowItemToTrade(CInventoryItem const* item, const SInvItemPlace& place) const
 {
     if (!g_Alive())
-        return (trade_parameters().enabled(CTradeParameters::action_show(nullptr), item->object().cNameSect()));
+        return trade_terms().shows_item(item->object().cNameSect());
 
     return (const_cast<CAI_Stalker*>(this)->can_sell(const_cast<CInventoryItem*>(item)));
 }

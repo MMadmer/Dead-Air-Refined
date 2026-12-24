@@ -1,118 +1,53 @@
-//////////////////////////////////////////////////////////////////////////
-// character_info.h			шаблон, для представления абстрактного песонажа
-//
-//////////////////////////////////////////////////////////////////////////
-
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #pragma once
 
-#include "character_info_defs.h"
-#include "shared_data.h"
-#include "xml_str_id_loader.h"
+#include "character_definitions.h"
+#include "factions.h"
 
-#include "specific_character.h"
-
-#include "PhraseDialogDefs.h"
-#include "character_community.h"
-#include "character_rank.h"
-#include "character_reputation.h"
-
+class CSE_ALifeTraderAbstract;
 class NET_Packet;
-class CSE_ALifeTraderAbstract;
 
-//////////////////////////////////////////////////////////////////////////
-// SCharacterProfile: данные профиля персонажа
-//////////////////////////////////////////////////////////////////////////
-struct SCharacterProfile : CSharedResource
+// Who a person of the world is at the moment: his character, and what has changed of it since he was made.
+class CCharacterInfo
 {
-    //если задано, то выбирается именно такой профиль,
-    //иначе ищется случайно,удовлетворяющее шаблону
-    shared_str m_CharacterId;
-
-    //требуемые параметры персонажа
-    CHARACTER_CLASS m_Class;
-    CHARACTER_RANK_VALUE m_Rank;
-    CHARACTER_REPUTATION_VALUE m_Reputation;
-};
-
-class CInventoryOwner;
-class CSE_ALifeTraderAbstract;
-
-class CCharacterInfo : public CSharedClass<SCharacterProfile, shared_str, false>, public CXML_IdToIndex<CCharacterInfo>
-{
-private:
-    using inherited_shared = CSharedClass<SCharacterProfile, shared_str, false>;
-    using id_to_index = CXML_IdToIndex<CCharacterInfo>;
-
-    friend id_to_index;
-    friend CInventoryOwner;
-    friend CSE_ALifeTraderAbstract;
-
 public:
-    virtual void Load(shared_str id);
+    void Init(CSE_ALifeTraderAbstract* person);
+    void load(IReader& stream);
+    void save(NET_Packet& stream) const;
 
-    void load(IReader&);
-    void save(NET_Packet&);
-
-    //инициализация профиля подразумевает
-    //загрузку соответствующего CSpecificCharacter, по
-    //указанному индексу
-    void Init(CSE_ALifeTraderAbstract* trader);
-    void InitSpecificCharacter(shared_str new_id);
-
-protected:
-    const SCharacterProfile* data() const
+    const shared_str& Profile() const { return m_profile; }
+    const CharacterDefinition& Character() const
     {
-        VERIFY(inherited_shared::get_sd());
-        return inherited_shared::get_sd();
+        VERIFY(m_character);
+        return *m_character;
     }
-    SCharacterProfile* data()
-    {
-        VERIFY(inherited_shared::get_sd());
-        return inherited_shared::get_sd();
-    }
-
-    static void InitXmlIdToIndex();
-
-    //загрузка из XML файла
-    virtual void load_shared(LPCSTR);
-
-    //индекс загруженного профиля
-    shared_str m_ProfileId;
-
-    //индекс данных о конкретном персонаже, который
-    //используется в данном экземпляре класса
-    shared_str m_SpecificCharacterId;
-
-    shared_str m_StartDialog;
-
-    //загруженная информация о конкретном персонаже
-    CSpecificCharacter m_SpecificCharacter;
-
-public:
-    shared_str Profile() const;
-    LPCSTR Name() const;
     shared_str Bio() const;
 
-    const CHARACTER_COMMUNITY& Community() const { return m_CurrentCommunity; }
-    const CHARACTER_RANK& Rank() const { return m_CurrentRank; }
-    const CHARACTER_REPUTATION& Reputation() const { return m_CurrentReputation; }
-    float Sympathy() const { return m_Sympathy; }
-    void SetSympathy(float sympathy) { m_Sympathy = sympathy; }
-    //доступут только у InventoryOwner
-protected:
-    void SetRank(CHARACTER_RANK_VALUE rank);
-    void SetReputation(CHARACTER_REPUTATION_VALUE reputation);
+    const shared_str& IconName() const { return m_icon; }
+    void SetIcon(const shared_str& icon) { m_icon = icon; }
+
+    // What he begins with when the actor comes to talk.
+    const shared_str& StartDialog() const { return m_start_dialog; }
+
+    const CHARACTER_COMMUNITY& Community() const { return m_community; }
+    const CHARACTER_RANK& Rank() const { return m_rank; }
+    const CHARACTER_REPUTATION& Reputation() const { return m_reputation; }
     void SetCommunity(CHARACTER_COMMUNITY_INDEX community);
+    void SetRank(CHARACTER_RANK_VALUE rank) { m_rank.set(rank); }
+    void SetReputation(CHARACTER_REPUTATION_VALUE reputation) { m_reputation.set(reputation); }
 
-public:
-    const shared_str& IconName() const;
+    // How much he takes the troubles of his community to heart, 0 to 1.
+    float Sympathy() const { return m_sympathy; }
+    void SetSympathy(float sympathy) { m_sympathy = sympathy; }
 
-    shared_str StartDialog() const;
-    const DIALOG_ID_VECTOR& ActorDialogs() const;
-
-protected:
-    CHARACTER_RANK m_CurrentRank;
-    CHARACTER_REPUTATION m_CurrentReputation;
-    CHARACTER_COMMUNITY m_CurrentCommunity;
-    float m_Sympathy{}; // % влияния на группировку
+private:
+    const CharacterDefinition* m_character{};
+    shared_str m_profile;
+    shared_str m_icon;
+    shared_str m_start_dialog;
+    CHARACTER_COMMUNITY m_community;
+    CHARACTER_RANK m_rank;
+    CHARACTER_REPUTATION m_reputation;
+    float m_sympathy{};
 };

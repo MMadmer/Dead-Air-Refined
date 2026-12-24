@@ -8,7 +8,7 @@ kept. The kernel is `src/xrAssets`: it knows no format of the game's data; the o
 `Assets::lane()` (`Lane.h`) is the one queue of everything that is loaded beside the game. A piece of work is an
 `Assets::Work`:
 
-- `load()` runs on a loader's thread: the file is read, unpacked and parsed, the objects of the device are made. It touches
+- `load()` runs in a loader, a job of the background: the file is read, unpacked and parsed, the objects of the device are made. It touches
   neither the game's objects nor its scripts.
 - `finish()` runs on the game thread and is a step of what is left - a shader of the model, the exchange of a texture's
   view -, called until it answers true.
@@ -29,8 +29,8 @@ Within a priority the greater `need` goes first, then the older request. A need 
 thing sooner raises the ticket. Work that nobody needs is dropped by its ticket, by its owner (`drop_of`) or with the
 level (`drop_level`); what a loader holds at that moment is let go of when it comes.
 
-There are half as many loaders as the machine has threads, from two to six. All of them work while a level loads, two in play.
-What is only prefetched never has the last of them, and it is loaded below the priority of the game's own threads.
+At most half as many pieces as the machine has threads are loaded at once, from two to six; in play two. What is only
+prefetched never has the last of these places, and its jobs are of normal priority: they give way to the game's own threads.
 The frame finishes what came in the system `assets` (`src/xrEngine/Frame/FrameSystems.cpp`): a millisecond of a frame in play,
 a tenth of a second behind the loading screen.
 
@@ -50,6 +50,7 @@ that has, and finishes it; a store's `take` does the same for the asset itself. 
 | the automatic levels of detail of a model (CLUSTERS.md) | `Render/da_autolod.cpp` | the full mesh is drawn |
 | the clusters of a level, in shares (CLUSTERS.md) | `Render/da_clusters.cpp` | the level is drawn whole |
 | a piece of a level: its files, their checks, its buffers | `Deferred/Base/r2_loader.cpp`, XMS_ARCHITECTURE.md 8.3 | it is loaded before it can be seen |
+| a column of the level's air, out of its collision | `xrGame/level_air.cpp`, ENGINE_ARCHITECTURE.md "The air" | who flies there flies straight |
 
 ## The stores
 

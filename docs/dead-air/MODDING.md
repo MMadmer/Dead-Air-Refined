@@ -2704,7 +2704,9 @@ metres wide at the end). A `strength` of 1 lays the grass down and blows at 6 m/
 the script's own that tells its sources apart: a source that is not said for 0.15 s dies down. The game's
 own: every explosion; an anomaly of a section with `blowout_wind`, which draws the air in while it winds up
 (the mincer turns it) and throws it out as it bursts; every flying helicopter within 200 m of the camera
-(`rotor_radius` of its section, 8.6 m by itself, 0 for none).
+(`rotor_radius` of its section, 8.6 m by itself, 0 for none). The same radius is the room a helicopter keeps to walls and
+to others in the air when it goes round what stands between it and the place it was sent to; with 0 it is half the width
+of its model.
 
 There may be hundreds: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
 air of a place (`EnvironmentFrame::AirAt`: bodies, bullets, flames and their smoke) gets the weather's wind as
@@ -2968,6 +2970,19 @@ described in [`ANIMATIONS.md`](ANIMATIONS.md). What a mod can plug into:
   scene that lasts as long as a window, not a fixed length - and `game.scene_active()` says
   whether one is standing, which is the only way a fresh session can tell that a held scene
   outlived the script state that put it there.
+- **Climbing over a ledge**: `ledge_search()` makes a search, `search:find(db.actor)` says whether there is a ledge before
+  the actor. What is looked for is set beforehand: `lowest` (1.4) and `highest` (2.53) above the feet, `depth` (1.3) along
+  the view in `steps` (15) rays, `headroom` (1.7) above the top, `by_gaze` (true: no higher than the actor looks), `wide`
+  (true: a thin rim before a step is no ledge). The answer: `top`, `normal`, `wall` (the last free point before the wall),
+  `pass` (the point over the edge the way up goes through), `height` (of the top above the feet); without one `miss` says
+  why: `no point`, `no room` (a ceiling, or a top that holds nobody, such as leaves or water), `path blocked`, `busy` (the
+  actor rolls, sits, flies through walls or is dead). Copy the vectors: the next search writes over them.
+  `db.actor:begin_climb()` takes the body from the physics, `climb_to(pos)` places its feet and has to be called every
+  update, `end_climb(pos)` puts it onto the top and gives it back, `end_climb()` lets go of it where it is, and
+  `is_climbing()` says whether it is being carried. Each of the first three answers false when the actor cannot climb or
+  does not climb any more (he died, took a seat, or was not placed for half a second): the scene then gives back the camera,
+  the hands and the input without a landing. `set_actor_position(pos, true)` in a loop still works as it did, but the body
+  falls and lands between two calls.
 - **Intent hooks**: `_G.da_register_before_item_use(function(npc, item, flags) ... end)` sees
   every use before it happens (`flags.ret_value = false` cancels it); `_G.da_before_inventory`
   and `_G.da_before_wear` are single functions - wrap the existing one if you replace it. The
@@ -3686,7 +3701,7 @@ movement (the path `Calculate`) is unchanged.
 Landing with the jump key held turns a survivable fall into a forward roll that takes part of the
 impact - the Mirror's Edge landing, without animations. The engine decides at touchdown
 (`CActor::g_Physics`): the stock fall damage must be non-zero, and the ROLL's damage
-(`FallRollHealthLost`), through the outfit and the immunities, must be less than the current
+(`LandingRoll::HealthLost`), through the outfit and the immunities, must be less than the current
 health (`CActorCondition::PredictHealthLoss`). The first build tested the stock damage instead, so
 at low health a fall the roll would have survived killed the player anyway. The roll's loss then
 replaces the stock one before the landing's single hit is sent, so there is no stock hit and no
@@ -4196,6 +4211,8 @@ their own order. A step that is looked at is looked at whole: fail infos, fail f
 functions, and the first of them that answers ends it. So several steps that end in one frame say so in the order of the
 list. A function is asked again and again until it answers `true`: keep it a question, and put what must happen once
 into `add_on_complete_func` / `add_on_fail_func`. Nothing is asked while the game is paused.
+
+A save keeps a task with the names of its functions, its steps and its infos are not in it.
 
 `get_task(id, true)` is the task in progress; `get_task(id, false)` answers it as well and, when none is, the one that
 was given last under that id.

@@ -6,6 +6,7 @@
 
 #include "GameClient.h"
 
+#include "xrCore/Platform/File.h"
 #include "xrNet/Crypto.h"
 
 #include <array>
@@ -13,8 +14,8 @@
 #include <span>
 #include <thread>
 
-#if __has_include("xrGame/ui/RemoteConfigSecrets.local.h")
-#include "xrGame/ui/RemoteConfigSecrets.local.h"
+#if __has_include("RemoteConfigSecrets.local.h")
+#include "RemoteConfigSecrets.local.h"
 constexpr bool HasKey = true;
 #else
 constexpr bool HasKey = false;
@@ -72,25 +73,17 @@ bool decrypt(std::string_view file, Document document, std::string& text)
     RemoteConfigSecrets::Key(key);
     const bool opened = Net::OpenAes256Gcm(key, bytes.subspan<HeaderSize, NonceSize>(),
         bytes.subspan<HeaderSize + NonceSize, TagSize>(), bytes.first<HeaderSize>(), bytes.subspan(Body), text);
-    SecureZeroMemory(key, sizeof(key));
+    Net::Wipe(key);
     return opened;
 }
 
 bool read_cache(pcstr path, std::string& file)
 {
-    const HANDLE handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (handle == INVALID_HANDLE_VALUE)
+    const Platform::FileMapping kept(path);
+    if (!kept.size() || kept.size() > Limit)
         return false;
-    LARGE_INTEGER size{};
-    bool ok = GetFileSizeEx(handle, &size) && size.QuadPart > 0 && size.QuadPart <= LONGLONG(Limit);
-    if (ok)
-    {
-        file.resize(size_t(size.QuadPart));
-        DWORD read = 0;
-        ok = ReadFile(handle, file.data(), DWORD(file.size()), &read, nullptr) && read == file.size();
-    }
-    CloseHandle(handle);
-    return ok;
+    file.assign(reinterpret_cast<const char*>(kept.data()), kept.size());
+    return true;
 }
 
 void take(Document document, std::string file, std::string text)
@@ -147,7 +140,7 @@ void fetch_all(const std::stop_token& stop)
             // The panel goes when the repository no longer offers it; an address stays as the last one known.
             if (document == Document::Menu)
             {
-                DeleteFileA(cache);
+                Platform::remove_file(cache);
                 take(document, {}, {});
                 Msg("* [remote] %s: no longer offered", name);
             }
@@ -187,7 +180,7 @@ void RemoteConfig::Start()
         else
         {
             Msg("! [remote] %s: the kept copy does not open, dropped", names[i]);
-            DeleteFileA(slot.cache);
+            Platform::remove_file(slot.cache);
         }
     }
     // Anything that escaped the thread would end the process: the kept copies keep serving instead.

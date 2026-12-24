@@ -56,7 +56,8 @@ class CPHElement : public CPhysicsElement,
         flWasEnabledBeforeFreeze = 1 << 3,
         flEnabledOnStep = 1 << 4,
         flFixed = 1 << 5,
-        flAnimated = 1 << 6
+        flAnimated = 1 << 6,
+        flStands = 1 << 7 // the body sleeps and mXFORM is where it stands
     };
 private:
     ////////////////////////////////////////////Interpolation/////////////////////////////////////////////////////////////////////////////////////
@@ -222,6 +223,8 @@ public: //
     void cv2obj_Xfrom(const Fquaternion& q, const Fvector& pos, Fmatrix& xform) override; //
     void cv2bone_Xfrom(const Fquaternion& q, const Fvector& pos, Fmatrix& xform) override; //
     void InterpolateGlobalTransform(Fmatrix* m) override; // called UpdateCL vis influent
+    // mXFORM by the body, unless nothing moved it since.
+    void follow_body();
     void InterpolateGlobalPosition(Fvector* v) override; // aux
     void GetGlobalTransformDynamic(Fmatrix* m) const override; // aux
     IC void InverceLocalForm(Fmatrix&);

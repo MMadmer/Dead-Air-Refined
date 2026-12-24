@@ -4,8 +4,8 @@
 #include "xrUICore/Buttons/UIButton.h"
 #include "xrUICore/EditBox/UIEditBox.h"
 #include "xrUICore/Windows/UIFrameWindow.h"
-#include "PhraseDialogDefs.h"
 #include "xrEngine/ObjectRef.h"
+#include "PhraseDialog.h"
 
 class CActor;
 class CInventoryOwner;

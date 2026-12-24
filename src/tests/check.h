@@ -31,6 +31,19 @@ struct Test
     Test(const char* suite, const char* name, void (*run)());
 };
 
+// A part this program plays for a test that starts it a second time: GrizzlyTests --as <name> [arguments]. Nothing of the
+// tests is set up in it.
+struct Role
+{
+    const char* name;
+    int (*run)(int argc, char** argv); // the arguments after the name
+    Role* next;
+
+    Role(const char* name, int (*run)(int argc, char** argv));
+};
+// The program that runs, for a command line.
+const std::string& this_program();
+
 // Counts a failure and prints it (the first 40 of a run).
 void fail(const char* file, int line, const char* expression, const char* format = "", ...);
 // The test cannot run here: a folder of the game or a level it needs is not given.
@@ -64,6 +77,8 @@ void set_settings(const std::string& text);
 // data. False, with the reason said, without a game. `original` mounts the configs, scripts and spawns Dead Air itself
 // shipped and nothing of ours: data that never changes, for goldens.
 bool mount_game(bool original = false);
+// The game's settings made of the mounted game's system.ltx.
+void read_settings();
 
 // A repeatable random sequence.
 struct Random

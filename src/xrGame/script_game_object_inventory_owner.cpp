@@ -26,7 +26,6 @@
 #include "HudItem.h"
 #include "ui/UITalkWnd.h"
 #include "Inventory.h"
-#include "InfoPortion.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "WeaponMagazined.h"
 #include "ai/stalker/ai_stalker.h"
@@ -49,8 +48,7 @@
 #include "ui/UIMainIngameWnd.h"
 #include "hazard_sense.h"
 //Alundaio
-#include "inventory_upgrade_manager.h"
-#include "inventory_upgrade_root.h"
+#include "upgrade_rules.h"
 #include "inventory_item.h"
 #include "CustomOutfit.h"
 #include "ActorBackpack.h"
@@ -804,7 +802,7 @@ LPCSTR CScriptGameObject::sound_voice_prefix() const
         return nullptr;
     }
 
-    return pInventoryOwner->SpecificCharacter().sound_voice_prefix();
+    return pInventoryOwner->Character().voice.c_str();
 }
 
 #include "GametaskManager.h"
@@ -2047,7 +2045,7 @@ bool CScriptGameObject::AddUpgrade(pcstr upgrade)
     if (!pSettings->section_exist(upgrade))
         return false;
 
-    return ai().alife().inventory_upgrade_manager().upgrade_add(*item, upgrade);
+    return upgrades::add(*item, upgrade);
 }
 
 bool CScriptGameObject::InstallUpgrade(pcstr upgrade)
@@ -2062,7 +2060,7 @@ bool CScriptGameObject::InstallUpgrade(pcstr upgrade)
     if (!pSettings->section_exist(upgrade))
         return false;
 
-    return ai().alife().inventory_upgrade_manager().upgrade_install(*item, upgrade, false);
+    return upgrades::install(*item, upgrade);
 }
 
 bool CScriptGameObject::CanAddUpgrade(pcstr upgrade) const
@@ -2077,7 +2075,7 @@ bool CScriptGameObject::CanAddUpgrade(pcstr upgrade) const
     if (!pSettings->section_exist(upgrade))
         return false;
 
-    return ai().alife().inventory_upgrade_manager().can_add_upgrade(*item, upgrade);
+    return upgrades::can_add(*item, upgrade);
 }
 
 bool CScriptGameObject::CanInstallUpgrade(pcstr upgrade) const
@@ -2092,7 +2090,7 @@ bool CScriptGameObject::CanInstallUpgrade(pcstr upgrade) const
     if (!pSettings->section_exist(upgrade))
         return false;
 
-    return ai().alife().inventory_upgrade_manager().can_install_upgrade(*item, upgrade);
+    return upgrades::can_install(*item, upgrade);
 }
 
 bool CScriptGameObject::HasUpgrade(pcstr upgrade) const
@@ -2480,7 +2478,7 @@ float CScriptGameObject::GetActorJumpSpeed() const
                                         "CActor : cannot access class member GetActorJumpSpeed!");
         return false;
     }
-    return pActor->m_fJumpSpeed;
+    return pActor->m_gait.jump;
 }
 
 void CScriptGameObject::SetActorJumpSpeed(float jump_speed)
@@ -2492,7 +2490,7 @@ void CScriptGameObject::SetActorJumpSpeed(float jump_speed)
                                         "CActor : cannot access class member SetActorJumpSpeed!");
         return;
     }
-    pActor->m_fJumpSpeed = jump_speed;
+    pActor->m_gait.jump = jump_speed;
 }
 
 float CScriptGameObject::GetActorSprintKoef() const
@@ -2504,7 +2502,7 @@ float CScriptGameObject::GetActorSprintKoef() const
                                         "CActor : cannot access class member GetActorJumpSpeed!");
         return false;
     }
-    return pActor->m_fSprintFactor;
+    return pActor->m_gait.sprint;
 }
 
 void CScriptGameObject::SetActorSprintKoef(float sprint_koef)
@@ -2516,7 +2514,7 @@ void CScriptGameObject::SetActorSprintKoef(float sprint_koef)
                                         "CActor : cannot access class member SetActorJumpSpeed!");
         return;
     }
-    pActor->m_fSprintFactor = sprint_koef;
+    pActor->m_gait.sprint = sprint_koef;
 }
 
 float CScriptGameObject::GetActorRunCoef() const
@@ -2528,7 +2526,7 @@ float CScriptGameObject::GetActorRunCoef() const
                                         "CActor : cannot access class member GetActorJumpSpeed!");
         return false;
     }
-    return pActor->m_fRunFactor;
+    return pActor->m_gait.run;
 }
 
 void CScriptGameObject::SetActorRunCoef(float run_coef)
@@ -2540,7 +2538,7 @@ void CScriptGameObject::SetActorRunCoef(float run_coef)
                                         "CActor : cannot access class member SetActorJumpSpeed!");
         return;
     }
-    pActor->m_fRunFactor = run_coef;
+    pActor->m_gait.run = run_coef;
 }
 
 float CScriptGameObject::GetActorRunBackCoef() const
@@ -2552,7 +2550,7 @@ float CScriptGameObject::GetActorRunBackCoef() const
                                         "CActor : cannot access class member GetActorJumpSpeed!");
         return false;
     }
-    return pActor->m_fRunBackFactor;
+    return pActor->m_gait.run_back;
 }
 
 void CScriptGameObject::SetActorRunBackCoef(float run_back_coef)
@@ -2564,7 +2562,7 @@ void CScriptGameObject::SetActorRunBackCoef(float run_back_coef)
                                         "CActor : cannot access class member SetActorJumpSpeed!");
         return;
     }
-    pActor->m_fRunBackFactor = run_back_coef;
+    pActor->m_gait.run_back = run_back_coef;
 }
 
 void CScriptGameObject::SetCharacterIcon(pcstr iconName)
@@ -2576,7 +2574,7 @@ void CScriptGameObject::SetCharacterIcon(pcstr iconName)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "SetCharacterIcon available only for InventoryOwner");
         return;
     }
-    return pInventoryOwner->SetIcon(iconName);
+    pInventoryOwner->SetIcon(iconName);
 }
 //-Alundaio
 

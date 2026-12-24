@@ -25,8 +25,14 @@ enum class ThreadPriority
 void set_thread_name(pcstr name);
 [[nodiscard]] std::string thread_name();
 void set_thread_priority(ThreadPriority priority);
-// The calling thread's work is waited for: the system keeps it off the economical cores and clocks.
-void keep_thread_fast();
+// Fast: the calling thread's work is waited for, and the system keeps it off the economical cores and clocks.
+// Economical: it is there for them.
+enum class ThreadPace
+{
+    fast,
+    economical,
+};
+void set_thread_pace(ThreadPace pace);
 
 [[nodiscard]] u32 thread_id() noexcept;
 

@@ -6,12 +6,12 @@ namespace xray::render
 CShaderResourceStateCache::CShaderResourceStateCache() { ResetDeviceState(); }
 void CShaderResourceStateCache::ResetDeviceState()
 {
-    ZeroMemory(m_PSViews, sizeof(m_PSViews));
-    ZeroMemory(m_GSViews, sizeof(m_GSViews));
-    ZeroMemory(m_VSViews, sizeof(m_VSViews));
-    ZeroMemory(m_HSViews, sizeof(m_HSViews));
-    ZeroMemory(m_DSViews, sizeof(m_DSViews));
-    ZeroMemory(m_CSViews, sizeof(m_CSViews));
+    memset(m_PSViews, 0, sizeof(m_PSViews));
+    memset(m_GSViews, 0, sizeof(m_GSViews));
+    memset(m_VSViews, 0, sizeof(m_VSViews));
+    memset(m_HSViews, 0, sizeof(m_HSViews));
+    memset(m_DSViews, 0, sizeof(m_DSViews));
+    memset(m_CSViews, 0, sizeof(m_CSViews));
 
     m_uiMinPSView = 0xFFFFFFFF;
     m_uiMaxPSView = 0xFFFFFFFF;

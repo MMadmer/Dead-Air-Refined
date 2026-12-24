@@ -115,7 +115,7 @@ CSE_Abstract::CSE_Abstract(LPCSTR caSection)
         {
             const size_t size = config->length() * sizeof(char);
             pstr temp = (pstr)xr_alloca(size + 1);
-            CopyMemory(temp, config->pointer(), size);
+            memcpy(temp, config->pointer(), size);
             temp[size] = 0;
             m_ini_string = temp;
 

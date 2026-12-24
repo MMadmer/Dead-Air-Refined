@@ -476,8 +476,8 @@ predecessor, so a reverted update costs nothing to put back.
 
 - Anything the manifest still declares by hash, or that the current plan is about to use, is
   off limits at any age: deleting it would turn a free move into a fresh download.
-- `.part` files older than 14 days are deleted; younger ones are kept (they are resume state)
-  but their bytes still count towards the cap.
+- `.part` files, and the `.data` and `.ranges` of a pack or a chunk map, older than 14 days are
+  deleted; younger ones are kept (they are resume state) but their bytes still count towards the cap.
 - Files whose name is not 64 hex are ignored — `README.txt` and the fetch progress/result
   files are not the collector's to reclaim.
 - Over the cap, eviction is oldest-write-first. One unreadable entry is skipped rather than
@@ -556,6 +556,10 @@ prefix of the target however it was produced), the length check, the hash check,
 local file that changed under the plan, a packed chunk that does not come out, or a server that
 answers a ranged request with `200`, hands the rest of the bundle to the streaming path from where
 the rebuild stopped. A rebuilt bundle whose hash does not match is retried once, streamed whole.
+
+What is read of a pack before the rebuild - its index and the chunk table - and the chunk map lie
+in the cache as `<sha256>.pack.*` and `<sha256>.chunks.*` (`RangeStore`, as in `AUTO_UPDATE.md`)
+until the bundle is there, so an estimate, the fetch after it and a resume ask for them once.
 
 Neither the pack nor the map is trusted. They only say where to look: a wrong or hostile one costs
 a wasted download, never a file that gets installed, because what is installed is what matched the

@@ -510,7 +510,6 @@ void CCharacterPhysicsSupport::in_UpdateCL()
         m_pPhysicsShell->dbg_draw_geometry(0.2f, color_argb(100, 255, 0, 0));
 #endif
     update_animation_collision();
-    m_character_shell_control.CalculateTimeDelta();
     if (m_pPhysicsShell)
     {
         VERIFY(m_pPhysicsShell->isFullActive());
@@ -523,7 +522,7 @@ void CCharacterPhysicsSupport::in_UpdateCL()
 
         UpdateDeathAnims();
 
-        m_character_shell_control.UpdateFrictionAndJointResistanse(m_pPhysicsShell);
+        m_character_shell_control.Stiffen(*m_pPhysicsShell);
     }
     else if (ik_controller())
     {
@@ -889,6 +888,7 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     R_ASSERT2(m_physics_skeleton, "No skeleton created!!");
     m_pPhysicsShell = m_physics_skeleton;
     m_physics_skeleton = nullptr;
+    m_character_shell_control.BodyFalls();
     m_pPhysicsShell->set_Kinematics(K);
     m_pPhysicsShell->RunSimulation();
     m_pPhysicsShell->mXFORM.set(mXFORM);

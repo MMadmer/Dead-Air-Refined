@@ -6,19 +6,19 @@
 //
 // With VK_EXT_graphics_pipeline_library the four parts of a pipeline (vertex input, pre-rasterization,
 // fragment shader, fragment output) are compiled once each and fast-linked per combination - a new
-// combination costs a link, not a compile - while a worker thread links the optimized pipeline in the
+// combination costs a link, not a compile - while a job links the optimized pipeline in the
 // background and swaps it in (the stutter fix of DXVK, done natively). Without the extension pipelines are
 // compiled whole. Either way the driver's binaries persist in a VkPipelineCache file.
 #include "vk_layer.h"
+#include "xrCore/xrCore.h"
 #include "xrCore/Platform/File.h"
+#include "xrCore/Threading/TaskManager.hpp"
 
 #include <algorithm>
 #include <chrono>
-#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <deque>
-#include <thread>
 
 namespace gvk::impl
 {
@@ -322,20 +322,20 @@ u64 GraphicsPipelineDesc::Hash() const
 // PipelineCache
 // ============================================================================================
 
-struct PipelineCache::Worker
+// The links that wait, made one by one: a job makes one and sends the next.
+struct PipelineCache::Optimizer
 {
-    std::thread thread;
-    std::mutex lock;
-    std::condition_variable wake;
-    struct Job
+    struct Link
     {
         u64 key;
         VkPipeline libraries[4];
-        u32 libraryCount;
         const PipelineLayout* layout;
         bool shadingRate;
     };
-    std::deque<Job> jobs;
+    std::mutex lock;
+    std::deque<Link> links;
+    TaskHandle job; // the last that was sent, and whether it is still at work
+    bool sent = false;
     bool stop = false;
 };
 
@@ -381,21 +381,7 @@ bool PipelineCache::Init(Device* device, const wchar_t* path)
         Log("* pipeline cache: %llu KB from the last session", static_cast<unsigned long long>(initial.size() >> 10));
 
     if (device->caps.pipelineLibrary)
-    {
-        m_worker = new (std::nothrow) Worker();
-        if (m_worker)
-        {
-            try
-            {
-                m_worker->thread = std::thread([this] { WorkerLoop(); });
-            }
-            catch (...)
-            {
-                delete m_worker;
-                m_worker = nullptr;
-            }
-        }
-    }
+        m_optimizer = new (std::nothrow) Optimizer();
     return true;
 }
 
@@ -403,18 +389,18 @@ void PipelineCache::Shutdown()
 {
     // The prewarm first: it hands the optimizer work.
     CloseJournal();
-    if (m_worker)
+    if (m_optimizer)
     {
+        TaskHandle last;
         {
-            std::lock_guard lock(m_worker->lock);
-            m_worker->stop = true;
-            m_worker->jobs.clear();
+            std::lock_guard lock(m_optimizer->lock);
+            m_optimizer->stop = true;
+            m_optimizer->links.clear();
+            last = m_optimizer->job;
         }
-        m_worker->wake.notify_all();
-        if (m_worker->thread.joinable())
-            m_worker->thread.join();
-        delete m_worker;
-        m_worker = nullptr;
+        TaskScheduler->Wait(last);
+        delete m_optimizer;
+        m_optimizer = nullptr;
     }
     Save();
     std::unique_lock lock(m_lock);
@@ -892,14 +878,13 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash, 
     if (g_vk.vkCreateGraphicsPipelines(dev->vk, Handle(), 1, &info, nullptr, &pipeline) != VK_SUCCESS)
         return VK_NULL_HANDLE;
     // The optimized pipeline is linked in the background and replaces this one.
-    if (m_worker)
+    if (m_optimizer)
     {
-        std::lock_guard lock(m_worker->lock);
-        if (!m_worker->stop)
+        std::lock_guard lock(m_optimizer->lock);
+        if (!m_optimizer->stop)
         {
-            Worker::Job job{hash, {vertexInput, preRaster, fragment, output}, 4, layout, d.shadingRate};
-            m_worker->jobs.push_back(job);
-            m_worker->wake.notify_one();
+            m_optimizer->links.push_back({hash, {vertexInput, preRaster, fragment, output}, layout, d.shadingRate});
+            SendLink();
         }
     }
     return pipeline;
@@ -923,57 +908,63 @@ static VkResult LinkOptimized(VkDevice device, VkPipelineCache cache, const VkGr
     }
 }
 
-void PipelineCache::WorkerLoop()
+// The optimizer's lock is held. Below the render thread: the optimized links are filler work (DOOM compiles its manifest
+// the same way).
+void PipelineCache::SendLink()
 {
-    // Below the render thread: the optimized links are filler work (DOOM compiles its manifest the same way).
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-    SetThreadDescription(GetCurrentThread(), L"xrVulkan pipeline optimizer");
-    for (;;)
+    if (m_optimizer->stop || m_optimizer->sent || m_optimizer->links.empty())
+        return;
+    m_optimizer->sent = true;
+    m_optimizer->job = TaskScheduler->AddJob(JobPriority::Normal, "pipeline link", [this] { OptimizeNext(); });
+}
+
+void PipelineCache::OptimizeNext()
+{
+    Optimizer::Link next;
     {
-        Worker::Job job;
-        {
-            std::unique_lock lock(m_worker->lock);
-            m_worker->wake.wait(lock, [&] { return m_worker->stop || !m_worker->jobs.empty(); });
-            if (m_worker->stop)
-                return;
-            job = m_worker->jobs.front();
-            m_worker->jobs.pop_front();
-        }
-        VkPipelineLibraryCreateInfoKHR link{VK_STRUCTURE_TYPE_PIPELINE_LIBRARY_CREATE_INFO_KHR};
-        link.libraryCount = job.libraryCount;
-        link.pLibraries = job.libraries;
-        VkGraphicsPipelineCreateInfo info{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &link};
-        info.flags = VK_PIPELINE_CREATE_LINK_TIME_OPTIMIZATION_BIT_EXT |
-            (job.shadingRate ? VK_PIPELINE_CREATE_RENDERING_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR : 0);
-        info.layout = job.layout->layout;
-        VkPipeline optimized = VK_NULL_HANDLE;
-        bool faulted = false;
-        const VkResult result = LinkOptimized(m_device->vk, Handle(), &info, &optimized, &faulted);
-        if (faulted)
-        {
-            // The cache may be left locked or half-written.
-            m_cacheLost.store(true, std::memory_order_release);
-            Log("! the driver failed while it optimized a pipeline: the fast-linked ones stay for this session");
-            std::lock_guard lock(m_worker->lock);
-            m_worker->stop = true;
-            m_worker->jobs.clear();
+        std::lock_guard lock(m_optimizer->lock);
+        if (m_optimizer->stop)
             return;
-        }
-        if (result != VK_SUCCESS || !optimized)
-            continue;
-        std::unique_lock lock(m_lock);
-        auto it = m_pipelines.find(job.key);
-        if (it == m_pipelines.end())
-        {
-            g_vk.vkDestroyPipeline(m_device->vk, optimized, nullptr);
-            continue;
-        }
-        // The fast-linked one may still be bound or in flight: it stays until the device goes.
-        if (it->second)
-            m_retired.push_back(it->second);
-        it->second = optimized;
-        m_generation.fetch_add(1, std::memory_order_release);
+        next = m_optimizer->links.front();
+        m_optimizer->links.pop_front();
     }
+    VkPipelineLibraryCreateInfoKHR link{VK_STRUCTURE_TYPE_PIPELINE_LIBRARY_CREATE_INFO_KHR};
+    link.libraryCount = u32(std::size(next.libraries));
+    link.pLibraries = next.libraries;
+    VkGraphicsPipelineCreateInfo info{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &link};
+    info.flags = VK_PIPELINE_CREATE_LINK_TIME_OPTIMIZATION_BIT_EXT |
+        (next.shadingRate ? VK_PIPELINE_CREATE_RENDERING_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR : 0);
+    info.layout = next.layout->layout;
+    VkPipeline optimized = VK_NULL_HANDLE;
+    bool faulted = false;
+    const VkResult result = LinkOptimized(m_device->vk, Handle(), &info, &optimized, &faulted);
+    if (faulted)
+    {
+        // The cache may be left locked or half-written.
+        m_cacheLost.store(true, std::memory_order_release);
+        Log("! the driver failed while it optimized a pipeline: the fast-linked ones stay for this session");
+        std::lock_guard lock(m_optimizer->lock);
+        m_optimizer->stop = true;
+        m_optimizer->links.clear();
+        return;
+    }
+    if (result == VK_SUCCESS && optimized)
+    {
+        std::unique_lock lock(m_lock);
+        if (const auto it = m_pipelines.find(next.key); it != m_pipelines.end())
+        {
+            // The fast-linked one may still be bound or in flight: it stays until the device goes.
+            if (it->second)
+                m_retired.push_back(it->second);
+            it->second = optimized;
+            m_generation.fetch_add(1, std::memory_order_release);
+        }
+        else
+            g_vk.vkDestroyPipeline(m_device->vk, optimized, nullptr);
+    }
+    std::lock_guard lock(m_optimizer->lock);
+    m_optimizer->sent = false;
+    SendLink();
 }
 
 const PipelineLayout* PipelineCache::PartialLayout(const PipelineLayout* full, bool preRaster)

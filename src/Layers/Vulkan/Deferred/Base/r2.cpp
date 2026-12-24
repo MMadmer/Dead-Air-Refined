@@ -863,9 +863,8 @@ void CRender::OnCameraUpdated()
 
     // A frame that never reached the sync in Calculate left its occlusion task unjoined:
     // two of them would rasterize into the same HOM buffers at once.
-    if (ProcessHOMTask)
-        TaskScheduler->Wait(*ProcessHOMTask);
-    ProcessHOMTask = &HOM.DispatchMTRender();
+    TaskScheduler->Wait(ProcessHOMTask);
+    ProcessHOMTask = HOM.DispatchMTRender();
     if (Details)
     {
         Details->UpdateRenderState();

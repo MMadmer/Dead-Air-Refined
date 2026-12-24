@@ -235,6 +235,12 @@ public:
     void SetActorPosition(Fvector pos, bool skip_collision_correct);
     void SetActorPosition(Fvector pos, bool skip_collision_correct, bool keep_speed);
     u32 GetActorMovementState();
+    // A climb over a ledge (MODDING.md, "First-person animation scenes").
+    bool BeginClimb();
+    bool ClimbTo(const Fvector& feet);
+    bool EndClimb();
+    bool EndClimb(const Fvector& feet);
+    bool IsClimbing() const;
     void SetActorDirection(float dir);
     void SetNpcPosition(Fvector pos);
     void DisableHitMarks(bool disable);

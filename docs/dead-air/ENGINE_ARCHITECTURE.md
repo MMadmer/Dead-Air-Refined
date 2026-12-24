@@ -58,7 +58,7 @@ frame (`Deferred`: the table of passes).
 
 What the program is made of for the whole of its run is a table of services (`src/xrEngine/Start/EngineServices.cpp`):
 the name, the services it needs, how it starts and how it stops. Nothing else holds the order. A service starts when all
-it needs are up - on the primary thread in the order of the table, or beside it on a worker (`Lane::Beside`: the sound,
+it needs are up - on the primary thread in the order of the table, or beside it as a job (`Lane::Beside`: the sound,
 the input devices, files that wait for the disk) - and the services stop on the primary thread in the reverse of the order
 they came up in, so what a service needs is there until it has stopped. A need that is no service and needs that go round
 in a circle end the start with the names (`src/xrEngine/Start/Services.h`); `src/tests/start_tests.cpp` holds the engine's
@@ -249,11 +249,39 @@ are two parts.
 
 ## 4. Jobs
 
-`TaskScheduler` (`src/xrCore/Threading`) has two lanes. **Frame**: short work somebody waits for within the frame, on
-every core; a wait runs only work of its own group. **Background**: loading, encoding, baking, compiling, on threads of
-low priority that a frame never waits for. A task is named, is referred to by a handle with a generation, and may be the
-continuation of others. A subsystem makes a thread of its own only when it waits on a device or the operating system.
-Lua runs on the thread that owns it.
+`TaskScheduler` (`src/xrCore/Threading/TaskManager.hpp`) has two lanes.
+
+| Lane | Added by | What for | Threads |
+|---|---|---|---|
+| Frame | `AddTask`, `ForEachIndex`, `xr_parallel_for` | short work somebody waits for within the frame | the primary one and a worker for every other processor thread |
+| Background | `AddJob` with a `JobPriority` | loading, encoding, baking, compiling: work of any length that no frame waits for | as many as there are workers, below the threads of the frame |
+
+- **A task has a name and a handle.** The name is its zone in the profiler (section 7), so the work itself needs none. The
+  handle has a generation: it may be kept for as long as anybody likes and never comes to mean another task.
+- **What comes after.** `After{first, second}` begins a task when others have finished, in either lane; nothing blocks for
+  it. Jobs that each follow the last of their owner are a queue: no thread, no lock around the whole, one at a time and in
+  order.
+- **Parts.** A task adds parts to itself by its handle and is finished when they are. A loop within a task is of the task's
+  group too.
+- **A wait** runs what it waits for if nobody has begun it, then what belongs to it, and nothing else: it lasts no longer
+  than its own work. A task of the frame waits for no job.
+- **The background gives way.** `High` is what somebody waits for: it begins at once, whatever else is at work. `Normal`
+  and `Low` never take the last thread, and while the player plays (`SetInPlay`) they share a quarter of the processor, on
+  its economical cores where it has them. A `Low` job nobody has begun when the game ends is left undone. A loop in a job
+  is done by the threads of the background.
+- **Per thread.** What is kept once for a thread - a mask, a solver - has `GetThreadsCount()` places and is found by
+  `GetCurrentWorkerID()`, for both lanes.
+- **The end.** `Stop()` finishes the jobs before the file system and the memory go; what is added later is done on the spot.
+
+A subsystem makes a thread of its own only when it waits on a device, the network or the operating system. Lua runs on the
+thread that owns it. `src/tests/jobs_tests.cpp` holds the rules.
+
+**Scratch memory.** A list that is built, read and forgotten within one call is a `ScratchVector` in a `ScratchScope`
+(`src/xrCore/Memory/Scratch.h`): room in an arena of the calling thread, given back when the scope ends, so what runs per
+frame and on several threads at once asks the heap for nothing. A list kept in a `static` or `thread_local` variable is no
+substitute: a thread that waits may run the same function again before the first call returns. The scopes of a thread end in
+the opposite order to that in which they opened, only the last one opened takes room, and no pointer into it is kept. What is
+handed from one part of the frame to another belongs to the part that made it. `src/tests/scratch_tests.cpp` holds the rules.
 
 `Random` is a stream of numbers of its own on every thread (`src/xrCore/_random.h`), grown from one seed of the process,
 which `-random_seed <number>` sets; the main thread's is stream zero, so its numbers can be repeated. What has to come
@@ -277,6 +305,20 @@ aiming, driving) once, at the press; its holds and its release are of that actio
 given the release. The actor keeps what is asked in a `PlayerCommand` until the next update of the body: on foot it is the
 bits of the movement, in a seat a `ControlIntent`. A seat hears of no key and no device.
 
+**The player moves in one mode at a time** (`src/xrGame/player/PlayerMovement.h`): on the ground, in the air, on a ladder,
+in a landing roll, over a ledge, in a seat, through walls, dead. One table says what leads from which mode to which, and
+the first line that holds is taken. What lies over a mode - a jump, a landing, a crouch, a lean, a sprint, water, the
+slow-down of a hit - is a value of its own. `CActor` gathers what the body and the things around it say (`MoveSense`),
+`Plan` answers which way to go, at what gait, and whether to jump, the physics step is taken, and `Settle` is told how it
+went; what else has to happen (a camera, the hands, a callback) comes back as news and is done in one place,
+`CActor::AnswerMovement`. The machine knows no object of the game, so the native tests go over the whole table. Scripts,
+saves, animations and creatures read the movement as the old bits of `EMoveCommand`, which `Bits()` alone makes: nobody
+sets a bit. How fast a gait is stands in `Gait.h`, the numbers of the roll in `LandingRoll.h`. The body walks, rolls and
+climbs in the frame `CActor::WalkFrame()` answers, the one place the actor's up is taken from.
+Over a ledge the body is placed by whoever began the climb, a script as a rule (`CActor::BeginClimb`, `ClimbTo`,
+`EndClimb`): it neither walks nor falls nor is hurt, and is let go of when he dies, takes a seat or is placed no more for
+half a second. The ledge itself is found by `LedgeSearch`, by rays against the level and with any up.
+
 **One object remembers another** by `ObjectRef<T>` (`src/xrEngine/ObjectRef.h`): one read of the table of ids and one
 comparison, from any thread; empty once the object is gone, whoever has its id since, in the next level too. T is the
 object's class or a part of it. **What has to react to an end** keeps an `ObjectWatch` with whom to call: only the
@@ -294,14 +336,14 @@ mods. Handles are never saved.
 
 **A creature** is a body (physics character, `BodyFrame`), a locomotion (`Walk`, `Surface`, `Fly`, `Wheels`...), a
 navigation space, senses, a brain and abilities. The navigation spaces - the level's graph for the ground, a volume for
-flight, a graph of surfaces for crawlers, clearances for vehicles - answer the same queries with the same tickets and
-hand out `MotionTarget`s. **A flyer, a crawler and a driver are combinations of these parts**, described by a section.
+flight, a graph of surfaces for crawlers, clearances for vehicles - are asked by the same agents with the same tickets and
+answer with the same paths. **A flyer, a crawler and a driver are combinations of these parts**, described by a section.
 
 **A way** is asked for and answered (`src/xrNav`, a module that knows no game):
 
 - `Nav::Space` answers a `Nav::Query` - from a node to a node, the kinds of links it may go by, how many nodes it may
   see - with the nodes of the way. The ground of a level is `CGroundSpace` (`ai().ground()`), over the level's graph;
-  another space is another class, and what asks does not change.
+  another space with nodes is another class, and what asks does not change. The air has none and is asked otherwise (below).
 - `Nav::Profile` is what a creature is to the ways: its space and the kinds of links it goes by (`nav_links` of its
   section; none unless it says so).
 - `Nav::Service` holds the questions (`GameFrame::paths`). A creature has one `Nav::Agent` for each thing it asks for: it
@@ -320,6 +362,27 @@ hand out `MotionTarget`s. **A flyer, a crawler and a driver are combinations of 
 `CGroundRoute` puts these together for what walks: the nodes from the ground's space, the line over them from
 `CDetailPathBuilder`, both on the worker, both taken at once. The goal is read when the way is asked for, the wish when
 the work begins; what a script changes in them after that leaves the answer not actual, and the creature asks again.
+
+**The air** of a level (`Nav::AirSpace`) is a sparse tree of voxels, for a body of one size: a voxel is solid when the body
+in its middle touches something. It is made of columns of 64 voxels a side, from the ground to over the level's top, each
+with its tree of cubes of 64 children (`Nav::AirColumn`).
+
+- A voxel is 1 m, half of that on a level under 300 m, and larger for a large body, never more than its radius or half its
+  height. What lies below the lowest solid voxel is solid; round the level and over it the air is free.
+- A column is made when somebody first looks there: `LevelAir` (`src/xrGame/level_air.*`) takes what was asked for at the end
+  of the frame to the loaders' lane, where the level's collision is read, and adopts it on the game thread. A level nobody
+  flies over costs nothing, and nothing is kept on the disk. What a body flies through is what lets one through, water
+  and the walls of the player alone excepted. Where the ground changes, the columns there are made anew; until then they
+  are what they were.
+- `Nav::AirSearch` finds a way from cube to cube by the straightest line the air allows (Lazy Theta*), draws it tight and
+  rounds it for the body's turn. It works in slices and waits for the air it does not know. An end without room for the
+  body - a place on the ground - is reached from the nearest place that has it.
+- `Nav::aim_along` says where to steer to keep to a line, `Nav::evade` how to pass the others in the air. The body turns and
+  speeds up as it always did.
+
+`CFlightRoute` puts these together for what flies: the helicopter and the crows. While nothing stands between a flyer and
+its goal, while its way is not found yet and where there is none, it flies straight at the goal. The goal, the speeds and
+what scripts are told stay the flyer's own; nothing of a route is saved.
 
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
 to any object: a place with a role, a camera, a pose of the occupant, controls, weapons and exits. The actor, an NPC and a
@@ -372,10 +435,39 @@ alone. So a creature nobody poses asks for no ground, and a foot meets the groun
 every creature out before the collision is asked for: a pose never waits for the pose of another creature. A new
 creature brings bones and contacts, not a solver.
 
-**The solver of the physics is `xrPhysics`' own.** The build gives its headers to no other module, so none of its types,
+**A ray among the things of a level** (`CObjectSpace`, `src/xrCDB/xr_area.h`) finds the bounds it passes in the spatial index
+and asks the form of each. When it wants the nearest hit it goes to them in the order it comes to them, no farther than
+what it has met already: a thing behind that is told by its bounds, and nobody poses it. The shapes of a skeleton's bones
+are a `SkeletonCollider` (`src/xrEngine/SkeletonCollider.h`): they lie in the world, so the ray is the same for all of them; it
+is tested against the box around the body, then against the balls around the shapes, four at a time, then against the
+shapes it may touch. Those last tests alone decide the bone and the distance. The poses that are only read have one set
+of shapes: the first who asks makes it and publishes it, and everybody else reads it without a lock.
+
+**The solver of the physics is `xrPhysics`' own.** The build gives the headers of the library to no other module, so none of its types,
 macros or functions can be named outside. The rest of the engine knows shells, elements and joints (`PhysicsShell.h`), the
 shapes they carry (`xrEngine/IPhysicsGeometry.h`), characters (`PHCharacter.h`), the world (`IPHWorld.h`) and contacts
 (`PhysicsContact.h`), all in the engine's vectors and numbers.
+
+**The solver of rigid bodies is Jolt Physics** (`Externals/jolt`), behind `Solver::World` (`src/xrPhysics/Solver`): bodies of
+boxes, balls and cylinders in the engine's own types, over the level. Its public headers are `SolverWorld.h` and
+`SolverBody.h`; what is said below stays in that folder. Shells, joints, characters and vehicles come over to it one kind
+after another; a kind that has not yet lives in the world of ODE (`CPHWorld`), and nothing lives in both.
+
+- **The level is one body** that holds no triangle: every question goes to the static collision of `xrCDB`, a voxel terrain
+  in it included, so nothing is built or kept twice. A triangle is solid on the side it is seen from. What bodies pass
+  through (water, bushes) is met by a body that touches it, to be slowed down, and by no ray and no body in full flight.
+  Whoever changes the ground tells the world (`level_changed`): what lay there wakes.
+- **What meets what** is the rule of the classes and groups of `CollideClasses.h`; a body's layer is its classes and its group.
+- **How two materials meet** (`SolverContacts.cpp`): the friction is the product of the two; they bounce when both may and one
+  of the points closes in faster than the greater of the two starts, by the lesser of the two bounces; the ice of the season
+  stands in for the water it covers. The solver's contacts are hard: `fPHSpring` and `fPHDamping` of a material, which let a
+  body stand less than a millimetre deep, have no say in it.
+- **The air and the ground** hold a body back by forces found after a step, which act in the next one: the scale, the
+  resistance and the limits of `Air`, the flotation of a ground that slows down.
+- **Rest** (`SolverRest.h`): a body rests by its own `disable` limits; a group of bodies that touch sleeps once all of them
+  rest, costs nothing then, and wakes by a touch, a push, a change of the ground or of what it lies on.
+- **The steps** run as jobs of the engine, all of them done when `step` returns. The same calls give the same bits on any
+  number of threads (`src/tests/solver_tests.cpp`), and Jolt is built to round alike under every compiler.
 
 A contact is judged by the callbacks of its two shapes. Each sees the contact from its own side: `own` is the shape the
 callback belongs to, `other` what it met, the normal points into `own`; the level's triangles are an `other` with a material
@@ -490,14 +582,15 @@ is made of").
 ## 8. Portability
 
 What the operating system does is asked of `src/xrCore/Platform` (threads and their priorities, the processor's
-topology, signals and waits on addresses, pages of memory, files and mapped files, atomic renames, processes, faults and
-the stacks of threads, the local time, libraries loaded by name) and of SDL (windows, input, display modes, the
+topology, signals and waits on addresses, pages of memory, files and mapped files, atomic renames, processes, the programs
+it starts and the names it shares with them, what tells one computer from another, faults and the stacks of threads, the
+local time, libraries loaded by name) and of SDL (windows, input, display modes, the
 clipboard). The headers of the layer are one for both systems; `Platform/Windows` and `Platform/Linux` each implement
 all of them, and CMake takes the folder of the system it builds for. A Windows header, type or macro stays inside a
 `.cpp` of that layer, of the renderer's swapchain, or of a service that has no other form (Media Foundation, the
-installer).
+installer, and `xrServices/KeyStore.cpp`: the secrets Windows keeps for the user and the key it signs a review with).
 `Common.hpp` and `xrCore.h` bring none: a module that still speaks to Windows itself (the engine, the renderer, the
-services, the program) includes `xrCore/Platform/Windows/Headers.h` in its own precompiled header.
+program) includes `xrCore/Platform/Windows/Headers.h` in its own precompiled header.
 
 The preset `linux-x64` builds with Clang what is portable today - `xrCore`, `xrNet`, `xrMaterialSystem`, `xrCDB`,
 `xrVoxel` and the manifests of `xrContentSync` - and the suites of `GrizzlyTests` that need no more than those. They pass there against

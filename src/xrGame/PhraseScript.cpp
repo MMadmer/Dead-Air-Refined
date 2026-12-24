@@ -1,214 +1,139 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
 #include "pch_script.h"
 #include "PhraseScript.h"
-#include "xrScriptEngine/script_engine.hpp"
-#include "ai_space.h"
-#include "GameObject.h"
-#include "script_game_object.h"
-#include "InfoPortion.h"
-#include "InventoryOwner.h"
-#include "ai_debug.h"
-#include "xrUICore/XML/xrUIXmlParser.h"
+
 #include "Actor.h"
+#include "GameObject.h"
+#include "ai_debug.h"
+#include "definitions.h"
+#include "script_game_object.h"
+#include "xrScriptEngine/script_engine.hpp"
 
-//загрузка из XML файла
-void CDialogScriptHelper::Load(CUIXml* uiXml, XML_NODE phrase_node)
+#include <optional>
+
+namespace
 {
-    LoadSequence(uiXml, phrase_node, "precondition", m_Preconditions);
-    LoadSequence(uiXml, phrase_node, "action", m_ScriptActions);
+CScriptGameObject* lua_object_of(const CGameObject* object) { return object ? object->lua_game_object() : nullptr; }
 
-    LoadSequence(uiXml, phrase_node, "has_info", m_HasInfo);
-    LoadSequence(uiXml, phrase_node, "dont_has_info", m_DontHasInfo);
-
-    LoadSequence(uiXml, phrase_node, "give_info", m_GiveInfo);
-    LoadSequence(uiXml, phrase_node, "disable_info", m_DisableInfo);
-}
-
-template <class T>
-void CDialogScriptHelper::LoadSequence(CUIXml* uiXml, XML_NODE phrase_node, LPCSTR tag, T& str_vector)
+// The functions a config names. An error inside of one is reported by the engine of the scripts; the talk goes on.
+template <typename... Args>
+void call_named(const shared_str& name, Args... args)
 {
-    int tag_num = uiXml->GetNodesNum(phrase_node, tag);
-    str_vector.clear();
-    for (int i = 0; i < tag_num; ++i)
+    luabind::functor<void> function;
+    if (!name.size() || !GEnv.ScriptEngine->functor(name.c_str(), function))
     {
-        LPCSTR tag_text = uiXml->Read(phrase_node, tag, i, nullptr);
-        str_vector.push_back(tag_text);
+        Msg("! Cannot find phrase dialog script function: %s, skipped", name.c_str());
+        return;
+    }
+    try
+    {
+        function(args...);
+    }
+    catch (const std::exception&)
+    {
     }
 }
 
-bool CDialogScriptHelper::CheckInfo(const CInventoryOwner* pOwner) const
+template <typename Answer, typename... Args>
+std::optional<Answer> ask_named(pcstr what, const shared_str& name, Args... args)
 {
-    THROW(pOwner);
-
-    for (u32 i = 0; i < m_HasInfo.size(); ++i)
+    luabind::functor<Answer> function;
+    if (!name.size() || !GEnv.ScriptEngine->functor(name.c_str(), function))
     {
-        if (!Actor()->HasInfo(m_HasInfo[i]))
-        {
-#ifdef DEBUG
-            if (psAI_Flags.test(aiDialogs))
-                Msg("----rejected: [%s] has info %s", pOwner->Name(), m_HasInfo[i].c_str());
-#endif
-            return false;
-        }
+        Msg("! Cannot find %s: %s", what, name.c_str());
+        return std::nullopt;
     }
-
-    for (u32 i = 0; i < m_DontHasInfo.size(); i++)
+    try
     {
-        if (Actor()->HasInfo(m_DontHasInfo[i]))
-        {
-#ifdef DEBUG
-            if (psAI_Flags.test(aiDialogs))
-                Msg("----rejected: [%s] dont has info %s", pOwner->Name(), m_DontHasInfo[i].c_str());
-#endif
-            return false;
-        }
+        return function(args...);
     }
-    return true;
+    catch (const std::exception&)
+    {
+        return std::nullopt;
+    }
 }
 
-void CDialogScriptHelper::TransferInfo(const CInventoryOwner* pOwner) const
+// Before the next call into the scripts: the string belongs to them.
+shared_str text_or(const std::optional<pcstr>& answer, const shared_str& text)
 {
-    THROW(pOwner);
+    return answer ? shared_str(*answer) : text;
+}
+} // namespace
 
-    for (u32 i = 0; i < m_GiveInfo.size(); ++i)
-        Actor()->TransferInfo(m_GiveInfo[i], true);
-
-    for (u32 i = 0; i < m_DisableInfo.size(); ++i)
-        Actor()->TransferInfo(m_DisableInfo[i], false);
+void CDialogScriptHelper::Load(const XMLDocument& xml, CONST_XML_NODE node)
+{
+    m_preconditions = read_texts(xml, node, "precondition");
+    m_actions = read_texts(xml, node, "action");
+    m_has_infos = read_texts(xml, node, "has_info");
+    m_lacks_infos = read_texts(xml, node, "dont_has_info");
+    m_gives_infos = read_texts(xml, node, "give_info");
+    m_takes_infos = read_texts(xml, node, "disable_info");
 }
 
-LPCSTR CDialogScriptHelper::GetScriptText(LPCSTR str_to_translate, const CGameObject* pSpeakerGO1,
-    const CGameObject* pSpeakerGO2, LPCSTR dialog_id, LPCSTR phrase_id)
+// The infos are the actor's, whoever speaks.
+bool CDialogScriptHelper::CheckInfos() const
 {
-    if (!m_sScriptTextFunc.size())
-        return str_to_translate;
-
-    luabind::functor<LPCSTR> lua_function;
-    const bool functor_exists = GEnv.ScriptEngine->functor(m_sScriptTextFunc.c_str(), lua_function);
-    // A dialog naming a script function its mod never shipped goes on without it, with a line in the
-    // log: a FATAL here ended the game (Dead Air Survival, the technician's task in the Bar).
-    if (!functor_exists)
-    {
-        Msg("! Cannot find phrase script text: %s, skipped", m_sScriptTextFunc.c_str());
-        return str_to_translate;
-    }
-
-    LPCSTR res = lua_function(pSpeakerGO1->lua_game_object(), pSpeakerGO2->lua_game_object(), dialog_id, phrase_id);
-
-    return res;
+    const auto known = [](const shared_str& info) { return Actor()->HasInfo(info); };
+    return std::ranges::all_of(m_has_infos, known) && std::ranges::none_of(m_lacks_infos, known);
 }
 
-bool CDialogScriptHelper::Precondition(const CGameObject* pSpeakerGO, LPCSTR dialog_id, LPCSTR phrase_id) const
+void CDialogScriptHelper::TransferInfos() const
 {
-    bool predicate_result = true;
+    for (const shared_str& info : m_gives_infos)
+        Actor()->TransferInfo(info, true);
+    for (const shared_str& info : m_takes_infos)
+        Actor()->TransferInfo(info, false);
+}
 
-    if (!CheckInfo(smart_cast<const CInventoryOwner*>(pSpeakerGO)))
+bool CDialogScriptHelper::Precondition(
+    const CGameObject* speaker, const CGameObject* listener, pcstr dialog, pcstr phrase, pcstr next) const
+{
+    pcstr reason = nullptr;
+    if (!CheckInfos())
+        reason = "the infos";
+    // Without its function the phrase stays closed: its actions may hand over what only the function made sure of.
+    for (const shared_str& name : m_preconditions)
     {
-#ifdef DEBUG
-        if (psAI_Flags.test(aiDialogs))
-            Msg("dialog [%s] phrase[%s] rejected by CheckInfo", dialog_id, phrase_id);
-#endif
-        return false;
-    }
-
-    for (u32 i = 0; i < Preconditions().size(); ++i)
-    {
-        luabind::functor<bool> lua_function;
-        THROW(Preconditions()[i].c_str());
-        const bool functor_exists = GEnv.ScriptEngine->functor(Preconditions()[i].c_str(), lua_function);
-        // Missing, it keeps the phrase closed: its actions may hand over what only the precondition made sure of.
-        if (!functor_exists)
-        {
-            Msg("! Cannot find precondition: %s, the phrase stays closed", Preconditions()[i].c_str());
-            return false;
-        }
-        predicate_result = lua_function(pSpeakerGO->lua_game_object());
-        if (!predicate_result)
-        {
-#ifdef DEBUG
-            if (psAI_Flags.test(aiDialogs))
-                Msg("dialog [%s] phrase[%s] rejected by script predicate", dialog_id, phrase_id);
-#endif
+        if (reason)
             break;
-        }
+        if (!ask_named<bool>("phrase precondition", name, lua_object_of(speaker), lua_object_of(listener), dialog, phrase, next)
+                 .value_or(false))
+            reason = name.c_str();
     }
-    return predicate_result;
-}
-
-void CDialogScriptHelper::Action(const CGameObject* pSpeakerGO, LPCSTR dialog_id, LPCSTR phrase_id) const
-{
-    for (u32 i = 0; i < Actions().size(); ++i)
-    {
-        luabind::functor<void> lua_function;
-        THROW(Actions()[i].c_str());
-        const bool functor_exists = GEnv.ScriptEngine->functor(Actions()[i].c_str(), lua_function);
-        if (!functor_exists)
-        {
-            Msg("! Cannot find phrase dialog script function: %s, skipped", Actions()[i].c_str());
-            continue;
-        }
-        lua_function(pSpeakerGO->lua_game_object(), dialog_id);
-    }
-    TransferInfo(smart_cast<const CInventoryOwner*>(pSpeakerGO));
-}
-
-bool CDialogScriptHelper::Precondition(const CGameObject* pSpeakerGO1, const CGameObject* pSpeakerGO2, LPCSTR dialog_id,
-    LPCSTR phrase_id, LPCSTR next_phrase_id) const
-{
-    bool predicate_result = true;
-
-    if (!CheckInfo(smart_cast<const CInventoryOwner*>(pSpeakerGO1)))
-    {
 #ifdef DEBUG
-        if (psAI_Flags.test(aiDialogs))
-            Msg("dialog [%s] phrase[%s] rejected by CheckInfo", dialog_id, phrase_id);
+    if (reason && psAI_Flags.test(aiDialogs))
+        Msg("dialog [%s] phrase [%s] next [%s] rejected by %s", dialog, phrase, next, reason);
 #endif
-        return false;
-    }
-    for (u32 i = 0; i < Preconditions().size(); ++i)
-    {
-        luabind::functor<bool> lua_function;
-        THROW(Preconditions()[i].c_str());
-        const bool functor_exists = GEnv.ScriptEngine->functor(Preconditions()[i].c_str(), lua_function);
-        if (!functor_exists)
-        {
-            Msg("! Cannot find phrase precondition: %s, the phrase stays closed", Preconditions()[i].c_str());
-            return false;
-        }
-        predicate_result = lua_function(
-            pSpeakerGO1->lua_game_object(), pSpeakerGO2->lua_game_object(), dialog_id, phrase_id, next_phrase_id);
-        if (!predicate_result)
-        {
-#ifdef DEBUG
-            if (psAI_Flags.test(aiDialogs))
-                Msg("dialog [%s] phrase[%s] rejected by script predicate", dialog_id, phrase_id);
-#endif
-            break;
-        }
-    }
-    return predicate_result;
+    return !reason;
 }
 
-void CDialogScriptHelper::Action(
-    const CGameObject* pSpeakerGO1, const CGameObject* pSpeakerGO2, LPCSTR dialog_id, LPCSTR phrase_id) const
+void CDialogScriptHelper::Action(const CGameObject* speaker, const CGameObject* listener, pcstr dialog, pcstr phrase) const
 {
-    TransferInfo(smart_cast<const CInventoryOwner*>(pSpeakerGO1));
+    TransferInfos();
+    for (const shared_str& name : m_actions)
+        call_named(name, lua_object_of(speaker), lua_object_of(listener), dialog, phrase);
+}
 
-    for (u32 i = 0; i < Actions().size(); ++i)
-    {
-        luabind::functor<void> lua_function;
-        THROW(Actions()[i].c_str());
-        const bool functor_exists = GEnv.ScriptEngine->functor(Actions()[i].c_str(), lua_function);
-        if (!functor_exists)
-        {
-            Msg("! Cannot find phrase dialog script function: %s, skipped", Actions()[i].c_str());
-            continue;
-        }
-        try
-        {
-            lua_function(pSpeakerGO1->lua_game_object(), pSpeakerGO2->lua_game_object(), dialog_id, phrase_id);
-        }
-        catch (...)
-        {
-        }
-    }
+void CDialogScriptHelper::Action(const CGameObject* owner) const
+{
+    for (const shared_str& name : m_actions)
+        call_named(name, lua_object_of(owner), pcstr(nullptr));
+    TransferInfos();
+}
+
+shared_str CDialogScriptHelper::GetScriptText(
+    const shared_str& text, const CGameObject* first, const CGameObject* second, pcstr dialog, pcstr phrase) const
+{
+    if (!m_text.size())
+        return text;
+    return text_or(
+        ask_named<pcstr>("phrase script text", m_text, lua_object_of(first), lua_object_of(second), dialog, phrase), text);
+}
+
+shared_str phrase_script_text(
+    const shared_str& function, const shared_str& text, const CGameObject* person, pcstr dialog, pcstr phrase)
+{
+    return text_or(ask_named<pcstr>("phrase script text", function, lua_object_of(person), dialog, phrase), text);
 }

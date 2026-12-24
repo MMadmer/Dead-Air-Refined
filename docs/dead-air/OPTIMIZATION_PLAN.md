@@ -59,7 +59,9 @@ something 2% faster. Before a single optimization lands:
 - `dar_bench_cdb` - casts a fixed pseudo-random ray set against the loaded
   level's collision model in each of the four query modes, plus box and frustum
   queries, and reports total time, rays/s, and the hit count (the hit count is
-  the equivalence check: it must not move).
+  the equivalence check: it must not move). The lines `cdb.objects_nearest` and
+  `cdb.objects_all` are rays among the things of the level: their hits are those
+  of the moment they were asked at.
 - `dar_bench_path` - runs a fixed set of level-graph searches between seeded
   vertex pairs and reports time, nodes expanded and path lengths (again, the
   expansion count and path length are the equivalence check). A second line,
