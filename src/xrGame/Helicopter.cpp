@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "helicopter.h"
+#include "carried_sounds.h"
 #include "xrServer_Objects_ALife.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "Level.h"
@@ -97,7 +98,7 @@ void CHelicopter::Load(LPCSTR section)
     CHitImmunity::LoadImmunities(pSettings->r_string(section, "immunities_sect"), pSettings);
 
     // weapons
-    LoadGun(section);
+    LoadGun(section, m_mount);
     m_fire_time = pSettings->read_if_exists<float>(section, "fire_time", -1.f);
     m_no_fire_time = pSettings->read_if_exists<float>(section, "no_fire_time", -1.f);
     m_fire_trace_width = pSettings->read_if_exists<float>(section, "fire_trace_width", 0.f);
@@ -131,12 +132,7 @@ void CHelicopter::Load(LPCSTR section)
 }
 
 void CHelicopter::reload(LPCSTR section) { inherited::reload(section); }
-void CollisionCallbackAlife(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
-{
-    do_colide = false;
-}
-
-void ContactCallbackAlife(CDB::TRI* T, dContactGeom* c) {}
+static void CollisionCallbackAlife(bool& do_collide, SPHContact& /**contact**/) { do_collide = false; }
 bool CHelicopter::net_Spawn(CSE_Abstract* DC)
 {
     SetfHealth(100.0f);
@@ -204,6 +200,8 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
 
     m_engineSound.create(heli->engine_sound.c_str(), st_Effect, sg_SourceType);
     m_engineSound.play_at_pos(nullptr, XFORM().c, sm_Looped);
+    m_engineSound.set_size(Radius() * .5f); // of the rotor
+    carry_sound(m_engineSound, *this);
 
     if (m_gun_def->flashes)
         CShootingObject::Light_Create();
@@ -261,7 +259,7 @@ void CHelicopter::SpawnInitPhysics(CSE_Abstract* D)
     {
         PPhysicsShell()->EnabledCallbacks(FALSE);
         PPhysicsShell()->set_ObjectContactCallback(CollisionCallbackAlife);
-        PPhysicsShell()->set_ContactCallback(ContactCallbackAlife);
+        PPhysicsShell()->set_ContactCallback(nullptr);
         PPhysicsShell()->Disable();
     }
 }
@@ -374,9 +372,6 @@ void CHelicopter::UpdateCL()
         // smoke
         UpdateHeliParticles();
 
-        if (m_brokenSound._feedback())
-            m_brokenSound.set_position(XFORM().c);
-
         return;
     }
     else
@@ -415,9 +410,6 @@ void CHelicopter::UpdateCL()
             m_movement.GetDistanceToDestPosition());
     }
 #endif
-
-    if (m_engineSound._feedback())
-        m_engineSound.set_position(XFORM().c);
 
     m_enemy.Update();
     // weapon
@@ -520,9 +512,4 @@ void CHelicopter::load(IReader& input_packet)
     load_data(m_max_mgun_dist, input_packet);
     load_data(m_time_between_rocket_attack, input_packet);
     load_data(m_syncronize_rocket, input_packet);
-}
-void CHelicopter::net_Relcase(IGameObject* O)
-{
-    CExplosive::net_Relcase(O);
-    inherited::net_Relcase(O);
 }

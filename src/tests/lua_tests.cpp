@@ -10,9 +10,11 @@
 #include <lua.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <thread>
 #include <vector>
 
 extern "C" int luaopen_marshal(lua_State* state);
@@ -200,6 +202,23 @@ TEST(lua, tables_are_walked_in_the_recorded_order)
     )"));
 }
 
+// The fifth byte of a dump tells whether a function in it uses the bit operators, a reader without them refuses it then.
+TEST(lua, a_function_made_many_times_is_dumped_as_what_it_is)
+{
+    Lua lua;
+    const std::string marks = lua.run(R"(
+        local function mark(f) return string.byte(string.dump(f), 5) end
+        local made = {}
+        for i = 1, 20 do made[i] = function(a) return a + i end end
+        local function bits(a) return a | 3 end
+        local function parent() return function(a) return a & 1 end end
+        for i = 1, 20 do parent() end
+        local read = loadstring(string.dump(bits))
+        return string.format("%x %x %x %x %d", mark(made[20]), mark(bits), mark(parent), mark(read), read(4))
+    )");
+    CHECK(marks == "0 10 10 10 7", "%s", marks.c_str());
+}
+
 TEST(lua, marshal_writes_the_recorded_bytes)
 {
     Lua lua;
@@ -342,4 +361,44 @@ TEST(lua, the_storage_of_a_players_save_is_read_and_written_in_steps)
             end
         )", {read_file(save), name});
     }
+}
+
+TEST(lua, the_collector_works_in_the_time_a_frame_spares)
+{
+    Lua lua;
+    lua_State* L = lua.state;
+    const auto spare = [L] {
+        int taken = 0;
+        for (int frame = 0; frame < 10000; ++frame)
+        {
+            const int usec = luaJIT_gcspare(L, 1000);
+            if (!usec)
+                break;
+            taken += usec;
+        }
+        return taken;
+    };
+    // The clock is calibrated over the first quarter of a second.
+    luaJIT_gcframe(L, 1000);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    luaJIT_gcframe(L, 1000);
+
+    lua_gc(L, LUA_GCCOLLECT, 0);
+    const int live = lua_gc(L, LUA_GCCOUNT, 0);
+    CHECK(!luaJIT_gcspare(L, 1000), "a step between two cycles");
+
+    lua_gc(L, LUA_GCSTOP, 0);
+    lua.run("local list = {} for i = 1, 200000 do list[i] = { i } end return ''");
+    lua_settop(L, 0);
+    const int full = lua_gc(L, LUA_GCCOUNT, 0);
+    CHECK(!luaJIT_gcspare(L, 1000), "a step of a stopped collector");
+
+    lua_gc(L, LUA_GCRESTART, 0);
+    CHECK(!luaJIT_gcspare(L, 0));
+    // A cycle may take what was made during it for alive: the second one takes the rest.
+    CHECK(spare() > 0);
+    lua_gc(L, LUA_GCRESTART, 0);
+    spare();
+    const int left = lua_gc(L, LUA_GCCOUNT, 0);
+    CHECK(left < live + (full - live) / 10, "%d KB live, %d with the garbage, %d left", live, full, left);
 }

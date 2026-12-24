@@ -109,15 +109,11 @@ struct CommunityHtmlCanvas::Font
 
 CommunityHtmlCanvas::CommunityHtmlCanvas()
 {
-    // WIC wants COM; the process joins its multithreaded apartment whatever the thread's own is
-    // (Windows 8's CoIncrementMTAUsage: the engine's headers are set for 7, so it is looked up).
+    // WIC wants COM; the process joins its multithreaded apartment whatever the thread's own is.
     static const bool mta = []
     {
-        using Increment = HRESULT(WINAPI*)(void**);
-        HMODULE combase = LoadLibraryExW(L"combase.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        const auto increment = combase ? reinterpret_cast<Increment>(GetProcAddress(combase, "CoIncrementMTAUsage")) : nullptr;
-        void* cookie = nullptr;
-        return increment && SUCCEEDED(increment(&cookie));
+        CO_MTA_USAGE_COOKIE cookie{};
+        return SUCCEEDED(CoIncrementMTAUsage(&cookie));
     }();
     UNUSED(mta);
 

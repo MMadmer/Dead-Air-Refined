@@ -197,10 +197,11 @@ class Gpu:
         self.call(name, *([parent] if parent else []), info, None, handle)
         return handle
 
-    def memory(self, needs, host):
+    def memory(self, needs, host=False, read=False):
+        """read: for what the processor reads back, which is slow out of the card's own memory."""
         flags = vk.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | vk.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT if host else 0
-        local = vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT
-        for wanted in (flags | local, flags):
+        best = vk.VK_MEMORY_PROPERTY_HOST_CACHED_BIT if read else vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT
+        for wanted in (flags | best, flags):
             for i in range(self.memories.memoryTypeCount):
                 if needs.memoryTypeBits >> i & 1 and self.memories.memoryTypes[i].propertyFlags & wanted == wanted:
                     return self.create("vkAllocateMemory", ctypes.c_uint64,
@@ -232,8 +233,8 @@ class Gpu:
         self.call("vkCmdPipelineBarrier", self.commands, stages, stages, 0, 1,
             made("VkMemoryBarrier", srcAccessMask=everything, dstAccessMask=everything), 0, None, 0, None)
 
-    def buffer(self, data):
-        return Buffer(self, data)
+    def buffer(self, data, read=False):
+        return Buffer(self, data, read)
 
     def image(self, shape, kind="f2", layers=False):
         return Image(self, shape, kind, layers)
@@ -252,7 +253,7 @@ class Gpu:
 class Buffer:
     """Memory the processor and the card both see, as an array."""
 
-    def __init__(self, gpu, data):
+    def __init__(self, gpu, data, read=False):
         data = np.ascontiguousarray(data)
         usage = vk.VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | vk.VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | \
             vk.VK_BUFFER_USAGE_TRANSFER_SRC_BIT | vk.VK_BUFFER_USAGE_TRANSFER_DST_BIT
@@ -260,7 +261,7 @@ class Buffer:
             made("VkBufferCreateInfo", size=max(data.nbytes, 16), usage=usage))
         needs = vk.VkMemoryRequirements()
         gpu.call("vkGetBufferMemoryRequirements", gpu.device, self.handle, needs)
-        memory = gpu.memory(needs, True)
+        memory = gpu.memory(needs, True, read)
         gpu.call("vkBindBufferMemory", gpu.device, self.handle, memory, ctypes.c_uint64(0))
         place = ctypes.c_void_p()
         gpu.call("vkMapMemory", gpu.device, memory, ctypes.c_uint64(0), ctypes.c_uint64(needs.size), 0, place)
@@ -287,7 +288,7 @@ class Image:
             samples=vk.VK_SAMPLE_COUNT_1_BIT, usage=usage))
         needs = vk.VkMemoryRequirements()
         gpu.call("vkGetImageMemoryRequirements", gpu.device, self.handle, needs)
-        gpu.call("vkBindImageMemory", gpu.device, self.handle, gpu.memory(needs, False), ctypes.c_uint64(0))
+        gpu.call("vkBindImageMemory", gpu.device, self.handle, gpu.memory(needs), ctypes.c_uint64(0))
         self.whole = vk.VkImageSubresourceRange(vk.VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, self.layers)
         self.view = gpu.create("vkCreateImageView", ctypes.c_uint64, made("VkImageViewCreateInfo", image=self.handle.value,
             viewType=vk.VK_IMAGE_VIEW_TYPE_3D if solid else
@@ -304,7 +305,7 @@ class Image:
             gpu.call("vkCmdClearColorImage", commands, self.handle, vk.VK_IMAGE_LAYOUT_GENERAL, vk.VkClearColorValue(), 1,
                 self.whole)
         gpu.submit(lay)
-        self.staging = gpu.buffer(np.zeros(shape, kind))
+        self.staging = gpu.buffer(np.zeros(shape, kind), read=True)
 
     def _region(self):
         return made("VkBufferImageCopy", imageSubresource=vk.VkImageSubresourceLayers(vk.VK_IMAGE_ASPECT_COLOR_BIT, 0, 0,

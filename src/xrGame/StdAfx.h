@@ -81,7 +81,7 @@
 #include "xrGame/fire_disp_controller.h" // ~220
 #include "xrGame/Actor.h" // ~220
 #include "xrEngine/CameraDefs.h" // ~210
-#include "xrEngine/CameraManager.h" // ~190
+#include "xrEngine/camera/CameraRig.h" // ~190
 #include "xrCore/PostProcess/PPInfo.hpp" // ~190
 #include "xrScriptEngine/script_engine.hpp" // only ~200, VERY heavy! // XXX: See to it this goes to pch_script
 #include "xrCore/_fbox2.h" // ~155

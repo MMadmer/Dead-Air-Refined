@@ -45,7 +45,7 @@ struct BLK_NODE
 struct MEM_BLK : public BLK_NODE
 {
     u32 NU;
-} _PACK_ATTR;
+};
 #pragma pack(pop)
 
 static u8 Indx2Units[N_INDEXES], Units2Indx[128]; // constants
@@ -84,7 +84,7 @@ inline void SplitBlock(void* pv, u32 OldIndx, u32 NewIndx)
     BList[Units2Indx[UDiff - 1]].insert(p, UDiff);
 }
 
-u32 _STDCALL GetUsedMemory()
+u32 GetUsedMemory()
 {
     u32 RetVal = SubAllocatorSize - (HiUnit - LoUnit) - (UnitsStart - pText);
 
@@ -94,7 +94,7 @@ u32 _STDCALL GetUsedMemory()
     return RetVal;
 }
 
-void _STDCALL StopSubAllocator()
+void StopSubAllocator()
 {
     if (SubAllocatorSize)
     {
@@ -103,7 +103,7 @@ void _STDCALL StopSubAllocator()
     }
 }
 
-bool _STDCALL StartSubAllocator(u32 SASize)
+bool StartSubAllocator(u32 SASize)
 {
     u32 t = SASize << 20U;
     if (SubAllocatorSize == t)
@@ -172,7 +172,7 @@ static void GlueFreeBlocks()
     GlueCount = 1 << 13;
 }
 
-static void* _STDCALL AllocUnitsRare(u32 indx)
+static void* AllocUnitsRare(u32 indx)
 {
     u32 i = indx;
     if (!GlueCount)

@@ -359,7 +359,6 @@ shell_root CPHShellSplitterHolder::ElementSingleSplit(
     new_shell_last->set_Kinematics(m_pShell->PKinematics());
     new_shell_last_desc->AfterSetActive();
     new_shell_last->set_Kinematics(nullptr);
-    VERIFY2(split_elem.second.m_bone_id < 64, "strange root");
     VERIFY(_valid(new_shell_last->mXFORM));
     VERIFY(dBodyStateValide(source_element->get_bodyConst()));
     VERIFY(dBodyStateValide(split_elem.first->get_body()));
@@ -464,17 +463,17 @@ void CPHShellSplitterHolder::PhDataUpdate(dReal step)
         case CPHShellSplitter::splElement:
         {
             CPHElement* element = m_pShell->elements[i->m_element];
-            dBodyID body = element->get_body(); //! element->EnabledStateOnStep()
-            if (!dBodyIsEnabled(body))
-                return; //
-            i->m_breaked = (element->FracturesHolder()->PhDataUpdate(element)) || i->m_breaked;
+            // A part that sleeps keeps what it has; the others are looked at: the fixed root of a gate may sleep while
+            // its leaf moves.
+            if (dBodyIsEnabled(element->get_body()))
+                i->m_breaked = (element->FracturesHolder()->PhDataUpdate(element)) || i->m_breaked;
             break;
         }
         case CPHShellSplitter::splJoint:
         {
             CPHJoint* j = m_pShell->joints[i->m_joint];
             // if(j->bActive)
-            i->m_breaked = j->JointDestroyInfo()->Update() || i->m_breaked;
+            i->m_breaked = j->UpdateBreaking() || i->m_breaked;
             break;
         }
         default: NODEFAULT;

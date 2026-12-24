@@ -24,7 +24,6 @@ class CALifeUpdateManager : public CALifeSwitchManager,
                             public ScheduledBase
 {
 private:
-    bool m_first_time;
 
 protected:
     u64 m_max_process_time;

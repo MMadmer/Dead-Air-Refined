@@ -325,6 +325,7 @@ public:
     virtual ~Population() = default;
 
     bool loaded{}, active{}, detached{}, failed{};
+    bool growing{}; // a level loads: what follows of its steps has plants to make
     xr_vector<Template> templates;
     xr_vector<Instance> instances;
     xr_vector<Cell> cells;
@@ -347,12 +348,25 @@ public:
 
     // Run k of the walk merged into the frame's lists.
     virtual void merge_run(u32 k) = 0;
-    // Level load (da_veg.cpp da_veg_level_load): the data, the census's models it takes, their placements and species
-    // (false: nothing to do on this level, or off - with its own log line; shaders: the plants' shader files ship);
-    // then, the core's GPU objects made, the models, instances and grid (it logs its line) and the detach. release:
-    // everything of the level gone, the stock models back first.
-    virtual bool prepare(bool shaders) = 0;
-    virtual void finish_load() = 0;
+    // A level's loading (da_veg.cpp da_veg_level_load), in this order; the ones marked (job) are done beside the main line.
+    // The first that finds nothing to grow, or the plants off, says so in the log and ends the growing.
+    // (job) The data; `shaders`: the plants' shader files ship.
+    virtual void read_kinds(bool shaders) = 0;
+    // (job) The models of the level's own community: they are known by the level's name.
+    virtual void read_own_models() = 0;
+    // The stock models the plants stand in for, from the census.
+    virtual void find_places() = 0;
+    // (job) The models of the other species that may come to stand there.
+    virtual void read_other_models() = 0;
+    // Each place's species. False: nothing grows here.
+    virtual bool choose() = 0;
+    // The meshes and the instances.
+    virtual void grow() = 0;
+    // (job) The level's collision: the stock trees' out, the plants' in.
+    virtual void collide() = 0;
+    // The billboards and the grid; the stock models leave their hierarchies.
+    virtual void take_places() = 0;
+    // Everything of the level gone, the stock models back first.
     virtual void release() = 0;
     // The renderer's end: the species data goes too (its names are pooled strings, and the pool goes before the
     // module's statics).
@@ -506,7 +520,7 @@ u64 fnv_shader(pcstr shader, u64 h);
 struct StockPart
 {
     const FTreeVisual* visual{};
-    u32 vb{}, vbase{}, vcount{}, ib{}, ibase{}, tris{};
+    u32 vb{}, vbase{}, vcount{}, ib{}, ibase{}, tris{}; // the buffers of level.geom and the places in them
     pcstr shader{};
     xr_vector<u16> indices;
     u64 key{};

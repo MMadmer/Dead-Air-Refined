@@ -103,7 +103,7 @@ Fvector CMovementManager::cross(CGroundMover& mover, const float time_delta)
     return mover.carry(place, velocity);
 }
 
-void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta)
+void CMovementManager::walk_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta)
 {
     VERIFY(movement_control);
 

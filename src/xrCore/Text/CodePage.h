@@ -21,6 +21,13 @@ char16_t CharacterOf(u8 byte, CodePage page);
 // False: the page lacks the character.
 bool ByteOf(char32_t character, CodePage page, char& byte);
 
+// The other case of a letter the pages hold; a character without one stays. A letter whose other case the page lacks
+// keeps its byte.
+char16_t LowerOf(char16_t character);
+char16_t UpperOf(char16_t character);
+char LowerOf(char byte, CodePage page);
+char UpperOf(char byte, CodePage page);
+
 constexpr char32_t NotUtf8 = 0xFFFFFFFF;
 // The character at `at`, which moves past it; NotUtf8, and `at` stays, where the bytes are none.
 char32_t NextUtf8(std::string_view text, size_t& at);

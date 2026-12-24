@@ -191,7 +191,6 @@ void CSE_ALifeInventoryBox::add_online(const bool& update_registries)
 {
     CSE_ALifeDynamicObjectVisual* object = (this);
 
-    NET_Packet tNetPacket;
     ALife::OBJECT_IT I = object->children.begin();
     ALife::OBJECT_IT E = object->children.end();
     for (; I != E; ++I)
@@ -199,10 +198,6 @@ void CSE_ALifeInventoryBox::add_online(const bool& update_registries)
         CSE_ALifeDynamicObject* l_tpALifeDynamicObject = ai().alife().objects().object(*I);
         CSE_ALifeInventoryItem* l_tpALifeInventoryItem = smart_cast<CSE_ALifeInventoryItem*>(l_tpALifeDynamicObject);
         R_ASSERT2(l_tpALifeInventoryItem, "Non inventory item object has parent?!");
-        l_tpALifeInventoryItem->base()->s_flags._or (M_SPAWN_UPDATE);
-        CSE_Abstract* l_tpAbstract = smart_cast<CSE_Abstract*>(l_tpALifeInventoryItem);
-        object->alife().server().entity_Destroy(l_tpAbstract);
-
 #ifdef DEBUG
         Msg("[LSS][%d] Going online [%d][%s][%d] with parent [%d][%s] on '%s'", Device.dwFrame, Device.dwTimeGlobal,
             l_tpALifeInventoryItem->base()->name_replace(), l_tpALifeInventoryItem->base()->ID, ID, name_replace(),
@@ -211,8 +206,7 @@ void CSE_ALifeInventoryBox::add_online(const bool& update_registries)
 
         l_tpALifeDynamicObject->o_Position = object->o_Position;
         l_tpALifeDynamicObject->m_tNodeID = object->m_tNodeID;
-        object->alife().server().Process_spawn(tNetPacket, l_tpALifeInventoryItem->base());
-        l_tpALifeDynamicObject->s_flags._and (u16(-1) ^ M_SPAWN_UPDATE);
+        object->alife().server().BringOnline(*l_tpALifeDynamicObject);
         l_tpALifeDynamicObject->m_bOnline = true;
     }
 

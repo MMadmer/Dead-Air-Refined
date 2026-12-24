@@ -45,6 +45,8 @@ target_sources(xrGame PRIVATE
     ActorBackpack.cpp
     ActorBackpack.h
     ActorInput.cpp
+    player/CameraClearance.cpp
+    player/CameraClearance.h
     player/PlayerCommand.cpp
     player/PlayerCommand.h
     actor_input_handler.cpp
@@ -482,6 +484,8 @@ target_sources(xrGame PRIVATE
     HangingLamp.h
     light_fixture.cpp
     light_fixture.h
+    movers.cpp
+    movers.h
     debris.cpp
     debris.h
     debris_body.cpp
@@ -492,6 +496,8 @@ target_sources(xrGame PRIVATE
     surface_trace.h
     walkers.cpp
     walkers.h
+    loose_things.cpp
+    loose_things.h
     Helicopter2.cpp
     Helicopter.cpp
     helicopter.h
@@ -526,28 +532,14 @@ target_sources(xrGame PRIVATE
     HUDManager.h
     HudSound.cpp
     HudSound.h
+    SoundLayers.cpp
+    SoundLayers.h
     HUDTarget.cpp
     HUDTarget.h
     ik_anim_state.cpp
     ik_anim_state.h
-    ik_calculate_data.cpp
-    ik_calculate_data.h
-    ik_calculate_state.h
-    ik_collide_data.h
-    ik_dbg_matrix.cpp
-    ik_dbg_matrix.h
-    ik_foot_collider.cpp
-    ik_foot_collider.h
-    IKFoot.cpp
-    IKFoot.h
-    IKFoot_inl.h
     IKLimbsController.cpp
     IKLimbsController.h
-    ik_limb_state.cpp
-    ik_limb_state.h
-    ik_limb_state_predict.h
-    ik_object_shift.cpp
-    ik_object_shift.h
     imotion_position.cpp
     imotion_position.h
     imotion_velocity.cpp
@@ -633,7 +625,13 @@ target_sources(xrGame PRIVATE
     level_script.cpp
     level_sounds.cpp
     level_sounds.h
+    sound_obstacles.cpp
+    carried_sounds.cpp
+    sound_obstacles.h
+    carried_sounds.h
     Level_start.cpp
+    limb_ground.cpp
+    limb_ground.h
     location_manager.cpp
     location_manager.h
     location_manager_inline.h
@@ -694,11 +692,13 @@ target_sources(xrGame PRIVATE
     MosquitoBald.cpp
     MosquitoBald.h
     MosquitoBald_script.cpp
+    mounted_turn.h
     movement_manager.cpp
     movement_manager_game.cpp
     movement_manager.h
     movement_manager_inline.h
     movement_manager_level.cpp
+    movement_manager_movers.cpp
     movement_manager_patrol.cpp
     movement_manager_physic.cpp
     movement_manager_space.h
@@ -723,6 +723,8 @@ target_sources(xrGame PRIVATE
     object_actions.h
     object_actions_inline.h
     #ObjectDump.h
+    object_callbacks.cpp
+    object_callbacks.h
     object_handler.cpp
     object_handler.h
     object_handler_inline.h
@@ -801,8 +803,6 @@ target_sources(xrGame PRIVATE
     player_hud.h
     player_hud_tune.cpp
     player_hud_tune.h
-    pose_extrapolation.cpp
-    pose_extrapolation.h
     poses_blending.cpp
     poses_blending.h
     PostprocessAnimator.cpp
@@ -1187,8 +1187,6 @@ target_sources(xrGame PRIVATE
     space_restrictor.h
     space_restrictor_inline.h
     space_restrictor_script.cpp
-    spectator_camera_first_eye.cpp
-    spectator_camera_first_eye.h
     squad_hierarchy_holder.cpp
     squad_hierarchy_holder.h
     squad_hierarchy_holder_inline.h
@@ -1198,7 +1196,8 @@ target_sources(xrGame PRIVATE
     stalker_alife_planner.h
     stalker_alife_task_actions.cpp
     stalker_alife_task_actions.h
-    stalker_animation_callbacks.cpp
+    stalker_animation_bones.cpp
+    stalker_bones.h
     stalker_animation_data.cpp
     stalker_animation_data.h
     stalker_animation_data_storage.cpp
@@ -1451,6 +1450,10 @@ target_sources(xrGame PRIVATE
     xrgame_dll_detach.cpp
     message_queue.cpp
     message_queue.h
+    spawn_queue.cpp
+    spawn_queue.h
+    spawner.cpp
+    spawner.h
     script_retired.cpp
     xrServer.cpp
     xrServer_entities.cpp
@@ -1933,24 +1936,6 @@ target_sources(xrGame PRIVATE
     ai/trader/ai_trader_script.cpp
     ai/trader/trader_animation.cpp
     ai/trader/trader_animation.h
-    ik/aint.cxx
-    ik/aint.h
-    ik/Dof7control.cpp
-    ik/Dof7control.h
-    ik/eqn.cxx
-    ik/eqn.h
-    ik/eulersolver.cxx
-    ik/eulersolver.h
-    ik/IKLimb.cpp
-    ik/IKLimb.h
-    ik/jtlimits.cxx
-    ik/jtlimits.h
-    ik/limb.cxx
-    ik/limb.h
-    ik/math3d.cpp
-    ik/math3d.h
-    ik/mathTrig.cpp
-    ik/mathTrig.h
     ui/ArtefactDetectorUI.cpp
     ui/ArtefactDetectorUI.h
     ui/FactionState.cpp
@@ -2254,7 +2239,6 @@ target_include_directories(xrGame
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/src"
     "${CMAKE_SOURCE_DIR}/src/xrServerEntities"
-    "${CMAKE_SOURCE_DIR}/Externals/ode/include"
     "${CMAKE_SOURCE_DIR}/sdk/include"
 )
 

@@ -12,6 +12,7 @@
 #include "PHNetState.h"
 #include "xrServer_script_macroses.h"
 #include "script_ini_file.h"
+#include "xrScriptEngine/script_call.hpp"
 #include "xrScriptEngine/script_engine.hpp"
 
 // A script-held cse_abstract is a raw pointer that nothing invalidates on release, and the
@@ -60,23 +61,23 @@ struct CSEAbstractWrapperBase : public T, public luabind::wrap_base
     using self_type = CSEAbstractWrapperBase<T>;
 
     CSEAbstractWrapperBase(pcstr section) : T(section) {}
-    virtual void STATE_Read(NET_Packet& p1) { call<void>("STATE_Read", &p1); }
+    virtual void STATE_Read(NET_Packet& p1) { call_script_method<"STATE_Read">(*this, &p1); }
     static void STATE_Read_static(inherited* ptr, NET_Packet* p1)
     {
         Log("Attempt to call pure virtual method STATE_Read in CSE_Abstract");
     }
-    void STATE_Write(NET_Packet& p1) override { call<void>("STATE_Write", &p1); }
+    void STATE_Write(NET_Packet& p1) override { call_script_method<"STATE_Write">(*this, &p1); }
     static void STATE_Write_static(inherited* ptr, NET_Packet* p1)
     {
         Log("Attempt to call pure virtual method STATE_Write in CSE_Abstract");
     }
 
-    void UPDATE_Read(NET_Packet& p1) override { call<void>("UPDATE_Read", &p1); }
+    void UPDATE_Read(NET_Packet& p1) override { call_script_method<"UPDATE_Read">(*this, &p1); }
     static void UPDATE_Read_static(inherited* ptr, NET_Packet* p1)
     {
         Log("Attempt to call pure virtual method UPDATE_Read in CSE_Abstract");
     }
-    void UPDATE_Write(NET_Packet& p1) override { call<void>("UPDATE_Write", &p1); }
+    void UPDATE_Write(NET_Packet& p1) override { call_script_method<"UPDATE_Write">(*this, &p1); }
     static void UPDATE_Write_static(inherited* ptr, NET_Packet* p1)
     {
         Log("Attempt to call pure virtual method UPDATE_Write in CSE_Abstract");

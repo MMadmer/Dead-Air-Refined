@@ -17,7 +17,6 @@ using xray::frame::WorkQueue;
 
 // What the thinking and the objects leave for the time the picture is drawn, a queue for each system of that line. What
 // may end before that time cancels its own work.
-extern WorkQueue offline_life;
 extern Perception::Sight sight; // the eyes that look this frame
 extern WorkQueue creatures; // hands, voices and paths; the key is the creature
 extern WorkQueue bullets; // their flight, and the waves of the blasts

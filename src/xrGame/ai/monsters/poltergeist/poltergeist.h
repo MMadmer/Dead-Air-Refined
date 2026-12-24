@@ -56,7 +56,6 @@ public:
 
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
-    void net_Relcase(IGameObject* O) override;
 
     void UpdateCL() override;
     void shedule_Update(u32 dt) override;

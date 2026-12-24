@@ -111,8 +111,7 @@ bool CBulletManager::TakeObject(collide::rq_result& result, LPVOID params)
     SObjectQuery& query = *static_cast<SObjectQuery*>(params);
     if (result.range <= EPS)
         return true;
-    if (result.O->ID() == query.bullet.struck_object && u32(result.element) < 64 &&
-        (query.bullet.struck_parts >> result.element & 1))
+    if (result.O->ID() == query.bullet.struck_object && query.bullet.struck_parts.test(u32(result.element)))
         return true;
     query.contact = { result.O, result.element, result.range };
     return false;
@@ -207,10 +206,9 @@ bool CBulletManager::StrikeObject(SBullet& bullet, const combat::Chord& chord, c
     if (bullet.struck_object != id)
     {
         bullet.struck_object = id;
-        bullet.struck_parts = 0;
+        bullet.struck_parts.clear();
     }
-    if (part < 64)
-        bullet.struck_parts |= u64(1) << part;
+    bullet.struck_parts.set(part);
 
     IKinematics* kinematics = smart_cast<IKinematics*>(contact.object->Visual());
     if (!kinematics)

@@ -6,6 +6,7 @@
 #include "xms_netmark.h"
 
 #include "xms_netrule.h"
+#include "xrCore/DiskFiles.h"
 
 #include <mutex>
 
@@ -13,24 +14,6 @@ namespace XMS::NetMark
 {
 namespace
 {
-bool read_text(const xr_string& path, size_t limit, xr_string& out)
-{
-    FILE* f = nullptr;
-    if (fopen_s(&f, path.c_str(), "rb") || !f)
-        return false;
-    fseek(f, 0, SEEK_END);
-    const long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    const bool fits = size >= 0 && size_t(size) <= limit;
-    if (fits)
-    {
-        out.resize(size_t(size));
-        out.resize(size ? fread(out.data(), 1, size_t(size), f) : 0);
-    }
-    fclose(f);
-    return fits;
-}
-
 struct Answer
 {
     bool uses{};
@@ -96,7 +79,7 @@ bool ModuleUsesNetwork(const Module& module, xr_string* where)
             continue;
         xr_string text;
         // a code file larger than this is no script anybody wrote
-        if (!read_text(module.root + file, 4 * 1024 * 1024, text))
+        if (ReadDiskFile((module.root + file).c_str(), text, 4 * 1024 * 1024) != DiskRead::Done)
             continue;
         u32 line = 0;
         if (!TextUsesNetwork(text, &line))

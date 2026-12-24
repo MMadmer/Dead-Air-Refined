@@ -22,7 +22,7 @@ CWeaponStatMgun::~CWeaponStatMgun() { xr_delete(camera); }
 void CWeaponStatMgun::Load(cpcstr section)
 {
     inheritedPH::Load(section);
-    LoadGun(section);
+    LoadGun(section, m_mount);
 
     camMaxAngle = pSettings->r_float(section, "cam_max_angle");
     camMaxAngle = _abs(deg2rad(camMaxAngle));
@@ -94,8 +94,7 @@ void CWeaponStatMgun::UpdateCL()
     if (OwnerActor() && OwnerActor()->IsMyCamera())
     {
         cam_Update(Device.fTimeDelta, g_fov);
-        OwnerActor()->Cameras().UpdateFromCamera(Camera());
-        OwnerActor()->Cameras().ApplyDevice();
+        OwnerActor()->see_through(*Camera());
     }
 }
 
@@ -128,12 +127,10 @@ void CWeaponStatMgun::cam_Update(float dt, float fov)
     if (OwnerActor())
     {
         // rotate head
-        OwnerActor()->Orientation().yaw = -Camera()->yaw;
-        OwnerActor()->Orientation().pitch = -Camera()->pitch;
+        OwnerActor()->LookFromHolder(-Camera()->yaw, -Camera()->pitch);
     }
 
     Camera()->Update(P, Da);
-    Level().Cameras().UpdateFromCamera(Camera());
 }
 
 void CWeaponStatMgun::renderable_Drawn()

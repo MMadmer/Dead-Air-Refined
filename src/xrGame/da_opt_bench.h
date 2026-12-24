@@ -9,5 +9,5 @@
 // invariant (hit counts, summed ranges, expanded nodes) that an optimization is not
 // allowed to move.
 void da_opt_bench_register();
-// At the end of every frame: the sample dar_bench_frame asked for.
+// At the end of every frame: the samples dar_bench_frame and dar_bench_step asked for.
 void da_opt_bench_frame();

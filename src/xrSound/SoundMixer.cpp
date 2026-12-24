@@ -46,6 +46,8 @@ bool SoundMixer::open_offline(u32 rate, u32 speakers)
 
 bool SoundMixer::create()
 {
+    // How a sound gets quieter with the distance is the sound engine's to say, not the library's.
+    alDistanceModel(AL_NONE);
     if (!m_effects.create() || !m_music.create())
     {
         Log("! SOUND: the device has no room effects or no voices");
@@ -74,7 +76,7 @@ void SoundMixer::close()
     if (m_thread.joinable())
     {
         m_quit = true;
-        m_wake.Set();
+        m_wake.raise();
         m_thread.join();
     }
     if (!m_device.is_open())
@@ -99,11 +101,11 @@ void SoundMixer::publish()
     {
         ScopeLock lock(&m_lock);
         if (m_fresh)
-            m_next->ended.insert(m_next->ended.end(), m_pending->ended.begin(), m_pending->ended.end());
+            m_next->parting.insert(m_next->parting.end(), m_pending->parting.begin(), m_pending->parting.end());
         std::swap(m_next, m_pending);
         m_fresh = true;
     }
-    m_wake.Set();
+    m_wake.raise();
 }
 
 SoundMixer::Report SoundMixer::report() const
@@ -117,14 +119,14 @@ void SoundMixer::play_music(SoundMusicQueue&& queue)
     ScopeLock lock(&m_lock);
     m_music_queue = std::move(queue);
     m_music_order = MusicOrder::Play;
-    m_wake.Set();
+    m_wake.raise();
 }
 
 void SoundMixer::stop_music()
 {
     ScopeLock lock(&m_lock);
     m_music_order = MusicOrder::Stop;
-    m_wake.Set();
+    m_wake.raise();
 }
 
 void SoundMixer::resume_music()
@@ -133,7 +135,7 @@ void SoundMixer::resume_music()
     // A stop the mixer has not heard of yet never was.
     if (m_music_order != MusicOrder::Play)
         m_music_order = m_music_order == MusicOrder::Stop ? MusicOrder::None : MusicOrder::Resume;
-    m_wake.Set();
+    m_wake.raise();
 }
 
 void SoundMixer::choose_device(pcstr name, SoundDevice::Headphones headphones)
@@ -142,7 +144,7 @@ void SoundMixer::choose_device(pcstr name, SoundDevice::Headphones headphones)
     m_device_name = name;
     m_headphones = headphones;
     m_device_chosen = true;
-    m_wake.Set();
+    m_wake.raise();
 }
 
 bool SoundMixer::take_device_names(xr_vector<xr_string>& names)
@@ -169,10 +171,10 @@ void SoundMixer::render(float* samples, u32 frames)
 
 void SoundMixer::run()
 {
-    Threading::SetCurrentThreadPriorityLevel(Threading::priority_level::highest);
+    Platform::set_thread_priority(Platform::ThreadPriority::highest);
     while (!m_quit)
         if (const u32 rest = tick())
-            m_wake.Wait(rest);
+            m_wake.wait(rest);
 }
 
 template <typename Function>
@@ -200,7 +202,7 @@ u32 SoundMixer::tick()
     const float glide = dt / VOLUME_GLIDE;
     m_volume += std::clamp(frame.volume - m_volume, -glide, glide);
     const SoundVoice::Tick step{
-        .dt = dt, .clock = m_device.clock(), .volume = m_volume, .rolloff = frame.rolloff, .effects = frame.effects };
+        .dt = dt, .clock = m_device.clock(), .volume = m_volume, .effects = frame.effects };
 
     m_device.begin_changes();
     if (fresh)
@@ -211,9 +213,9 @@ u32 SoundMixer::tick()
         A_CHK(alListener3f(AL_POSITION, at.x, at.y, -at.z));
         A_CHK(alListenerfv(AL_ORIENTATION, orientation));
         if (frame.effects)
-            m_effects.set_room(frame.room);
+            m_effects.set_rooms(frame.rooms, ahead, up, begun);
         else
-            m_effects.no_room();
+            m_effects.no_rooms();
     }
     for (SoundVoice* voice : m_playing)
         if (voice)
@@ -303,10 +305,13 @@ void SoundMixer::place_voices(double now)
             voice->tell(frame.voices[place]);
             continue;
         }
-        if (std::ranges::find(frame.ended, voice->id()) != frame.ended.end())
+        const auto parting = std::ranges::find(frame.parting, voice->id(), &SoundFrame::Parting::id);
+        if (parting == frame.parting.end())
+            voice->leave();
+        else if (parting->ended)
             voice->finish();
         else
-            voice->leave();
+            voice->leave(SoundVoice::FADE, parting->lag);
         m_leaving.push_back(std::exchange(voice, nullptr));
     }
     for (size_t place = 0; place < frame.voices.size(); ++place)

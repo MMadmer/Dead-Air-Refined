@@ -3,8 +3,10 @@
 
 #pragma once
 
+#include "Common/Compiler.inl"
+#include "xrCore/xr_types.h"
+
 #include <cstring>
-#include <intrin.h>
 #include <string_view>
 
 // A hash of bytes for tables in memory: a multiplication for every 16 bytes, folded, in the manner of wyhash. What it
@@ -18,9 +20,14 @@
         return value;
     };
     const auto mix = [](const u64 a, const u64 b) {
+#ifdef _MSC_VER
         u64 high;
         const u64 low = _umul128(a, b, &high);
         return low ^ high;
+#else
+        const auto product = static_cast<unsigned __int128>(a) * b;
+        return static_cast<u64>(product) ^ static_cast<u64>(product >> 64);
+#endif
     };
 
     const u8* bytes = static_cast<const u8*>(data);

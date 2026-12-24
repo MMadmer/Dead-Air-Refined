@@ -205,7 +205,7 @@ void CGamePersistent::WeathersUpdate()
                     pos.z = _sin(angle);
                     pos.normalize().mul(ch.get_rnd_sound_dist()).add(Device.vCameraPosition);
                     pos.y += 10.f;
-                    snd.play_at_pos(nullptr, pos);
+                    snd.play_at_pos(nullptr, pos, sm_OpenAir);
 
 #ifdef DEBUG
                     if (!snd._handle() && !Engine.Sound.IsSoundEnabled())
@@ -231,7 +231,7 @@ void CGamePersistent::WeathersUpdate()
                     pos.add(Device.vCameraPosition, eff->offset);
                     ambient_particles->play_at_pos(pos);
                     if (eff->sound._handle())
-                        eff->sound.play_at_pos(nullptr, pos);
+                        eff->sound.play_at_pos(nullptr, pos, sm_OpenAir);
 
                     // An effect that blows: a ring over the plants from where it goes off, and air that moves its way
                     // while it lasts.
@@ -471,8 +471,7 @@ void CGamePersistent::OnFrame()
                     else
                         C = Actor()->Holder()->Camera();
 
-                    Actor()->Cameras().UpdateFromCamera(C);
-                    Actor()->Cameras().ApplyDevice();
+                    Actor()->see_through(*C);
 
                     if (psActorFlags.test(AF_NO_CLIP))
                     {
@@ -480,8 +479,9 @@ void CGamePersistent::OnFrame()
                         Actor()->SetDbgUpdateFrame(0);
                         Actor()->GetSchedulerData().dbg_update_shedule = 0;
 #endif
-                        Device.dwTimeDelta = 0;
-                        Device.fTimeDelta = 0.01f;
+                        // The flight has a time of its own; for all else the frame stays a paused one.
+                        const u32 frame_ms = std::exchange(Device.dwTimeDelta, 0u);
+                        const float frame_seconds = std::exchange(Device.fTimeDelta, 0.01f);
                         Actor()->shedule_Update(0);
                         Actor()->UpdateCL();
 #ifdef DEBUG
@@ -511,6 +511,8 @@ void CGamePersistent::OnFrame()
 #endif
                             }
                         }
+                        Device.dwTimeDelta = frame_ms;
+                        Device.fTimeDelta = frame_seconds;
                     }
                 }
             }

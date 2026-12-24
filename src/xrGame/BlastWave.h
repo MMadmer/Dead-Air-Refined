@@ -3,6 +3,7 @@
 #pragma once
 
 #include "combat/Blast.h"
+#include "xrEngine/ObjectRef.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrCommon/xr_vector.h"
 
@@ -22,7 +23,7 @@ class CBlastWave
 public:
     struct Victim
     {
-        CPhysicsShellHolder* object;
+        ObjectRef<CPhysicsShellHolder> object;
         combat::BlastBody body;
         float share;
     };
@@ -31,18 +32,18 @@ public:
     void Load();
     void Start(const IGameObject& what_explodes, const combat::BlastSource& source, float radius);
     void Cancel();
-    void Forget(const IGameObject* object);
     // The wave has been measured, and nothing of it is left to be taken.
     [[nodiscard]] bool Over() const { return m_measured && m_victims.empty() && m_scorched.empty(); }
 
-    // Hands over everybody the wave has reached, the hardest struck first.
+    // Hands over everybody the wave has reached and who is there still, the hardest struck first.
     template <class Strike>
     void Take(Strike&& strike)
     {
         if (!m_measured)
             return;
         for (const xr_vector<Victim> victims = std::exchange(m_victims, {}); const Victim& victim : victims)
-            strike(victim);
+            if (CPhysicsShellHolder* object = victim.object)
+                strike(*object, victim);
     }
     // Scorches the level, a few places a frame.
     void LeaveMarks();

@@ -46,7 +46,7 @@ struct ray_cache
         start.set(0, 0, 0);
         dir.set(0, 0, 0);
         range = 0;
-        result = FALSE;
+        result = false;
         verts[0].set(0, 0, 0);
         verts[1].set(0, 0, 0);
         verts[2].set(0, 0, 0);
@@ -77,8 +77,8 @@ struct ray_cache
         if (!fsimilar(1.f, dir.dotproduct(_dir)))
             return false;
         if (!fsimilar(_range, range))
-            return FALSE;
-        return TRUE;
+            return false;
+        return true;
     }
 };
 
@@ -139,7 +139,7 @@ struct rq_result
         if (R->range < range)
         {
             set(R->O, R->range, R->element);
-            return TRUE;
+            return true;
         }
         else
             return false;
@@ -176,15 +176,15 @@ public:
                 R.O = _who;
                 R.range = _range;
                 R.element = _element;
-                return TRUE;
+                return true;
             }
-            return FALSE;
+            return false;
         }
         rq_result& rq = results.emplace_back(rq_result());
         rq.range = _range;
         rq.element = _element;
         rq.O = _who;
-        return TRUE;
+        return true;
     }
 
     IC void append_result(rq_result& res)
@@ -203,6 +203,6 @@ public:
     IC rqVec& r_results() { return results; }
 };
 
-using rq_callback = bool (rq_result& result, LPVOID user_data);
-using test_callback = bool (const ray_defs& rd, IGameObject* object, LPVOID user_data);
+using rq_callback = bool (rq_result& result, void* user_data);
+using test_callback = bool (const ray_defs& rd, IGameObject* object, void* user_data);
 }

@@ -14,11 +14,6 @@
 #include "static_obstacles_avoider.h"
 #include "dynamic_obstacles_avoider.h"
 
-namespace doors
-{
-class actor;
-} // namespace doors
-
 class CRestrictedObjectObstacle;
 
 class stalker_movement_manager_obstacles : public stalker_movement_manager_base
@@ -28,12 +23,8 @@ private:
 
 public:
     stalker_movement_manager_obstacles(CAI_Stalker* object);
-    virtual ~stalker_movement_manager_obstacles();
     virtual void move_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
     virtual void remove_links(IGameObject* object);
-    float is_going_through(
-        Fmatrix const& matrix, Fvector const& vector, Fvector2 const& height_span, float max_distance) const;
-    void on_death();
 
 private:
     using CMovementManager::move_along_path;
@@ -71,15 +62,11 @@ protected:
 public:
     void find_way(CGroundRoute& route) override;
     virtual const float& prediction_speed() const;
-#ifdef DEBUG
-    inline doors::actor const& get_doors_actor() const { return *m_doors_actor; }
-#endif // #ifdef DEBUG
 
 private:
     bool m_old_way_leads_there; // it is worth going on by
     obstacles_query m_saved_current_iteration;
     const CGameObject* m_last_query_object;
-    doors::actor* m_doors_actor;
 
 private:
     CRestrictedObjectObstacle* m_restricted_object;

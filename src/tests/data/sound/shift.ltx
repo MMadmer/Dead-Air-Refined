@@ -1,0 +1,13 @@
+; What comes nearer at 34 metres a second sounds a tenth higher, and a tenth lower once it goes away.
+[scene]
+seconds = 4
+
+[sound]
+file     = tone_long
+position = -68, 0, 2
+velocity = 34, 0, 0
+range    = 20, 2000
+
+[expect]
+pitch.comes = 0.8, 1.4, all, 1080, 1115
+pitch.goes  = 2.6, 3.2, all, 895, 920

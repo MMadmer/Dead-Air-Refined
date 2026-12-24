@@ -233,6 +233,10 @@ ammo_class = test_ammo_c
 
 [test_upgrade_no_silencer]
 silencer_status = 0
+
+[test_upgrade_own_scope]
+scope_status = 1
+scope_zoom_factor = 12
 )");
     WeaponFit fit = WeaponDef(settings.ini(), "test_rifle").fit;
 
@@ -250,6 +254,12 @@ silencer_status = 0
     // The name stays: the silencer may still be on the weapon.
     WeaponUpgradeDef(settings.ini(), "test_upgrade_no_silencer").apply(fit);
     CHECK(fit.silencer.status == ALife::eAddonDisabled && fit.silencer.name == "test_silencer");
+
+    // A scope that is built in is the one in use, whatever place was chosen.
+    CHECK(fit.scope_place(1) == fit.scopes[1] && !fit.scope_place(3));
+    WeaponUpgradeDef(settings.ini(), "test_upgrade_own_scope").apply(fit);
+    CHECK(fit.scope == ALife::eAddonPermanent && fit.scopes.size() == 4);
+    CHECK(fit.scope_place(0) == fit.scopes[3] && fit.scopes[3]->section == "test_upgrade_own_scope");
 }
 
 TEST(weapon_def, a_knife_strikes_a_point_or_a_ball)

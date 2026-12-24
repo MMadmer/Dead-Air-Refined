@@ -33,8 +33,11 @@ struct CrashGpuMemory
 // a report is written, in a crashed process too: it takes no lock and makes no call that may wait on the graphics driver.
 using CrashGpuMemoryProvider = bool (*)(u32 vendorId, u32 deviceId, CrashGpuMemory& figures);
 
-struct _EXCEPTION_POINTERS;
-struct _CONTEXT;
+namespace Platform
+{
+struct Fault;
+struct ThreadState;
+} // namespace Platform
 
 namespace CrashReporter
 {
@@ -51,10 +54,10 @@ void BeginOperation(pcstr operation);
 void EndOperation();
 void UpdateTelemetry(const CrashRuntimeTelemetry& telemetry);
 void SamplePerformance(float fps, float frameMilliseconds, float renderMilliseconds);
-bool WriteCrash(_EXCEPTION_POINTERS* exceptionPointers);
+bool WriteCrash(Platform::Fault& fault);
 bool WriteSession();
 // A report of a game that stopped drawing, the stack of the frozen thread's context (the engine's watchdog).
-bool WriteHang(const _CONTEXT& frozenThread);
+bool WriteHang(const Platform::ThreadState& frozenThread);
 pcstr LatestReportPath();
 pcstr PendingCrashReportPath();
 bool MarkCrashReportHandled(pcstr reportPath);

@@ -11,7 +11,7 @@
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_level_things.h"
 #include "xrEngine/CameraBase.h"
-#include "xrEngine/CameraManager.h"
+#include "xrEngine/camera/CameraRig.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/da_climate.h"
 #include "xrEngine/da_season.h"
@@ -53,7 +53,7 @@ public:
         da_climate_hold(-1);
     }
 
-    bool Open(int level_id)
+    void Open(int level_id)
     {
         g_pGamePersistent->LoadBegin();
         // the menu's world as the game starts: the game's start screen stands for the loading screen
@@ -62,26 +62,29 @@ public:
         g_pGamePersistent->LoadTitle("st_loading_menu_world", false, m_level);
         // before the level's textures load: they wear the season the world shows
         UpdateDate();
-        LoadWorld(u32(level_id));
-        // its water and its snow, as a level of the game bakes them
-        da_bake_world_fields(ObjectSpace);
 
-        LoadEffects();
-        XMS::LevelThings things;
-        XMS::ReadLevelThings(m_level.c_str(), things);
-        m_dress.Load(things, true);
-        PickCamera(things);
-        Start(m_rules);
-        UpdateDate();
-        UpdateWeather(true);
-        g_pGamePersistent->Environment().weather.SetClock(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
+        // The same steps as a level of the game has them, without the game's.
+        xray::load::Graph& load = g_pGamePersistent->LoadPlan();
+        load.add({.name = "the level is found", .work = [level_id] { g_pGamePersistent->Level_Set(u32(level_id)); }});
+        PlanWorld(load);
+        load.add({.name = "the world's fields", .needs = {IRender::LEVEL_STANDS}, .lane = xray::load::Lane::Beside,
+            .work = [this] { da_bake_world_fields(ObjectSpace); }});
+        load.add({.name = "the scene", .work = [this] { LoadScene(); }});
+        load.add({.name = "the weather", .work = [this]
+        {
+            Start(m_rules);
+            UpdateDate();
+            UpdateWeather(true);
+            g_pGamePersistent->Environment().weather.SetClock(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
+        }});
+        g_pGamePersistent->LoadStart();
+        g_pGamePersistent->LoadRun();
 
         g_pGamePersistent->LoadEnd();
         g_pGamePersistent->ShowLoadingScreen(false);
         bReady = true;
         SetUpdates(true);
         SetDrawn(true);
-        return true;
     }
 
     bool Same(const XMS::Module& module, const XMS::ScreenDecl& screen) const
@@ -149,9 +152,12 @@ public:
     void OnFrame() override
     {
         // The view is the world's own even on a paused frame.
-        Cameras().Update(m_eye, m_look, m_up, m_fov, 1.f,
-            env::frame().weather.far_plane,
-            CCameraBase::flPositionRigid | CCameraBase::flDirectionRigid);
+        CameraPose view;
+        view.look(m_look, m_up);
+        view.position = m_eye;
+        view.fov = m_fov;
+        view.far_plane = env::frame().weather.far_plane;
+        Cameras().update(view, this, ViewOf::Another);
         if (Device.Paused())
             return;
         UpdateDate();
@@ -165,6 +171,15 @@ public:
     }
 
 private:
+    void LoadScene()
+    {
+        LoadEffects();
+        XMS::LevelThings things;
+        XMS::ReadLevelThings(m_level.c_str(), things);
+        m_dress.Load(things, true);
+        PickCamera(things);
+    }
+
     // The level's own effects (level.ps_static), played where its file puts them, as a level of the game plays them.
     void LoadEffects()
     {

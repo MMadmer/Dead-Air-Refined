@@ -1,7 +1,8 @@
 #include "StdAfx.h"
 #pragma hdrstop
 
-#include "xrEngine/CameraManager.h"
+#include "Common/math/Damp.h"
+#include "xrEngine/camera/CameraRig.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/xr_input.h"
 
@@ -10,46 +11,42 @@
 #include "actor_memory.h"
 #include "visual_memory_manager.h"
 
+namespace
+{
+// Half of the room the camera needs round it.
+constexpr float camera_room = 0.12f;
+}
+
 void CCameraLook::Load(pcstr section)
 {
     inherited::Load(section);
     lim_zoom = pSettings->r_fvector2(section, "lim_zoom");
     dist = (lim_zoom[0] + lim_zoom[1]) * 0.5f;
-    prev_d = 0;
+    m_away = 0.f;
 }
 
 void CCameraLook::Update(const Fvector& point, Fvector& /**noise_dangle**/)
 {
-    vPosition.set(point);
     Fmatrix mR;
     mR.setHPB(-yaw, -pitch, -roll);
-
-    vDirection.set(mR.k);
-    vNormal.set(mR.j);
-
-    if (m_Flags.is(flRelativeLink))
-    {
-        parent->XFORM().transform_dir(vDirection);
-        parent->XFORM().transform_dir(vNormal);
-    }
+    TakeTurn(mR);
     UpdateDistance(point);
 }
 
-void CCameraLook::UpdateDistance(const Fvector& point)
+void CCameraLook::StandOff(const Fvector& point, const Fvector& way)
 {
-    Fvector vDir;
-    collide::rq_result R;
-
-    float covariance = VIEWPORT_NEAR * 6.f;
-    vDir.invert(vDirection);
-    g_pGameLevel->ObjectSpace.RayPick(point, vDir, dist + covariance, collide::rqtBoth, R, parent);
-
-    float d = psCamSlideInert * prev_d + (1.f - psCamSlideInert) * (R.range - covariance);
-    prev_d = d;
-
-    vPosition.mul(vDirection, -d - VIEWPORT_NEAR);
-    vPosition.add(point);
+    pose.position = point;
+    const float length = way.magnitude();
+    if (length < EPS_L)
+        return;
+    const Fmatrix frame = pose.matrix();
+    const BoxSweep::Box box{ point, { frame.i, frame.j, frame.k }, { camera_room, camera_room, camera_room } };
+    const float room = m_around.look_along(box, way, parent) * length;
+    m_away = std::min(room, Damp::follow(m_away, room, Damp::left_of_share(psCamSlideInert, Device.fTimeDelta)));
+    pose.position.mad(way, m_away / length);
 }
+
+void CCameraLook::UpdateDistance(const Fvector& point) { StandOff(point, pose.forward() * -(dist + VIEWPORT_NEAR)); }
 
 void CCameraLook::Move(int cmd, float val, float factor)
 {
@@ -74,7 +71,7 @@ void CCameraLook::OnActivate(CCameraBase* old_cam)
     if (old_cam && (m_Flags.is(flRelativeLink) == old_cam->m_Flags.is(flRelativeLink)))
     {
         yaw = old_cam->yaw;
-        vPosition.set(old_cam->vPosition);
+        pose.position = old_cam->pose.position;
     }
     if (yaw > PI_MUL_2)
         yaw -= PI_MUL_2;
@@ -141,16 +138,13 @@ void CCameraLook2::Update(const Fvector& point, Fvector&)
 
     Fmatrix mR;
     mR.setHPB(-yaw, -pitch, -roll);
-
-    vDirection.set(mR.k);
-    vNormal.set(mR.j);
+    TakeTurn(mR);
 
     Fmatrix a_xform;
     a_xform.setXYZ(0, -yaw, 0);
-    a_xform.translate_over(point);
-    Fvector _off = m_cam_offset;
-    a_xform.transform_tiny(_off);
-    vPosition.set(_off);
+    Fvector off;
+    a_xform.transform_dir(off, m_cam_offset);
+    StandOff(point, off);
 }
 
 void CCameraLook2::UpdateAutoAim()
@@ -160,7 +154,7 @@ void CCameraLook2::UpdateAutoAim()
     _dest_point.y += 0.2f;
 
     Fvector _dest_dir;
-    _dest_dir.sub(_dest_point, vPosition);
+    _dest_dir.sub(_dest_point, pose.position);
 
     Fmatrix _m;
     _m.identity();
@@ -206,16 +200,14 @@ void CCameraFixedLook::Move(int cmd, float val, float factor) {}
 
 void CCameraFixedLook::Update(const Fvector& point, Fvector& noise_dangle)
 {
+    // Half of the way in seven tenths of a second.
     Fquaternion new_dir;
-    new_dir.slerp(m_current_dir, m_final_dir, Device.fTimeDelta); // 1 sec
+    new_dir.slerp(m_current_dir, m_final_dir, 1.f - Damp::left(0.6931f, Device.fTimeDelta));
     m_current_dir.set(new_dir);
 
     Fmatrix rm;
     rm.rotation(m_current_dir);
-    vPosition.set(point);
-    vDirection.set(rm.k);
-    vNormal.set(rm.j);
-
+    TakeTurn(rm);
     UpdateDistance(point);
 }
 

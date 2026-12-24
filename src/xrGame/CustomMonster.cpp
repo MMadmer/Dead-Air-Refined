@@ -474,13 +474,19 @@ void CCustomMonster::UpdateCamera()
     if (g_Alive())
         update_range_fov(
             new_range, new_fov, memory().visual().current_state().m_max_view_distance * eye_range, eye_fov);
-    g_pGameLevel->Cameras().Update(eye_matrix.c, eye_matrix.k, eye_matrix.j, new_fov, .75f, new_range, 0);
+    CameraPose view;
+    view.place(eye_matrix);
+    view.fov = new_fov;
+    view.aspect = .75f;
+    view.far_plane = new_range;
+    g_pGameLevel->Cameras().update(view, this, ViewOf::Another, Rigid::Nothing);
 }
 
 void CCustomMonster::HitSignal(float /**perc**/, Fvector& /**vLocalDir**/, IGameObject* /**who**/) {}
 void CCustomMonster::Die(IGameObject* who)
 {
     inherited::Die(who);
+    movement().on_death();
     SetActorVisibility(ID(), 0.f);
 }
 

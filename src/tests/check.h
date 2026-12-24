@@ -16,6 +16,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <string>
 
 namespace tests
@@ -46,8 +47,9 @@ void golden(const char* name, const std::string& text);
 // The same for a list that may grow, of lines "<name>\t<what holds of it>": every recorded line must still be there.
 void golden_list(const char* name, const std::string& text);
 
-// A folder of this run alone, removed when the run ends.
+// A folder of this run alone, removed when the run ends: as the engine names it, and for the standard library's functions.
 const std::string& scratch_folder();
+std::filesystem::path scratch_path();
 // Called when the run ends, before the scratch folder goes: a file of it that is still open would stay.
 void at_end(void (*run)());
 // Starts the engine's file system over the scratch folder: $fs_root$ is it, and everything else lies in it. Files a suite

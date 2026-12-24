@@ -749,6 +749,13 @@ void CAI_Stalker::UpdateCL()
     if (g_Alive())
     {
         VERIFY(!m_pPhysicsShell);
+        // A platform that turns takes who stands on it along; a yaw is a heading inverted.
+        if (const float turned = character_physics_support()->movement()->SupportTurn() * client_update_fdelta(); !fis_zero(turned))
+            for (MonsterSpace::SBoneRotation* part : {&movement().m_body, &movement().m_head})
+            {
+                part->current.yaw = angle_normalize_signed(part->current.yaw - turned);
+                part->target.yaw = angle_normalize_signed(part->target.yaw - turned);
+            }
         try
         {
             sight().update();
@@ -765,6 +772,8 @@ void CAI_Stalker::UpdateCL()
 
         if (weapon_shot_effector().IsActive())
             weapon_shot_effector().Update();
+
+        animation().renew_bone_turns();
     }
 #ifdef DEBUG
     debug_text();
@@ -962,7 +971,13 @@ void CAI_Stalker::UpdateCamera()
             temp = weapon_shot_effector_direction(temp);
     }
 
-    g_pGameLevel->Cameras().Update(eye_matrix.c, temp, eye_matrix.j, new_fov, .75f, new_range, 0);
+    CameraPose view;
+    view.look(temp, eye_matrix.j);
+    view.position = eye_matrix.c;
+    view.fov = new_fov;
+    view.aspect = .75f;
+    view.far_plane = new_range;
+    g_pGameLevel->Cameras().update(view, this, ViewOf::Another, Rigid::Nothing);
 }
 
 bool CAI_Stalker::can_attach(const CInventoryItem* inventory_item) const

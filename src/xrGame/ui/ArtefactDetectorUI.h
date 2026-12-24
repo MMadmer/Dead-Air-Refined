@@ -9,7 +9,6 @@ class CSimpleDetector;
 class CAdvancedDetector;
 class CEliteDetector;
 class CUIXml;
-class CBoneInstance;
 
 class XR_NOVTABLE CUIArtefactDetectorBase
 {
@@ -51,6 +50,11 @@ class CUIArtefactDetectorSimple final : public CUIArtefactDetectorBase
     LightFixture m_flash_light;
     LightFixture m_on_off_light;
     void setup_internals();
+    // Where the hands hold them; in no hands they stay where they were.
+    Fmatrix FlashPlace();
+    Fmatrix OnOffPlace();
+    Fmatrix m_flash_place{Fidentity};
+    Fmatrix m_on_off_place{Fidentity};
 
 public:
     ~CUIArtefactDetectorSimple() override;
@@ -102,13 +106,14 @@ class CUIArtefactDetectorAdv final : public CUIArtefactDetectorBase
     float m_cur_y_rot;
     float m_curr_ang_speed;
     u16 m_bid;
+    poses::LayerId m_needle{};
 
 public:
     void update() override;
     void construct(CAdvancedDetector* p);
     void SetValue(const float v1, const Fvector& v2);
     float CurrentYRotation() const;
-    static void BoneCallback(CBoneInstance* B);
-    void ResetBoneCallbacks();
-    void SetBoneCallbacks();
+    void DeclareNeedle();
+    void TurnNeedle();
+    void ReleaseNeedle();
 };

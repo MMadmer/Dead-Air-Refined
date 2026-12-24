@@ -85,7 +85,7 @@ void CStalkerAnimationManager::reload()
     VERIFY(bone_part != BI_NONE);
     m_script_bone_part_mask = CStalkerAnimationPair::all_bone_parts ^ (1 << bone_part);
 
-    assign_bone_callbacks();
+    declare_bone_turns();
 
 #ifdef DEBUG
     global().set_dbg_info(object().cName().c_str(), "Global");

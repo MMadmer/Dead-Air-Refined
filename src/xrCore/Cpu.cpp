@@ -4,14 +4,44 @@
 #include "stdafx.h"
 #include "Cpu.h"
 
+#include "Platform/Thread.h"
+
+#include <chrono>
+#include <immintrin.h>
+
+#ifdef _MSC_VER
 #include <intrin.h>
-#include <thread>
+#else
+#include <cpuid.h>
+#endif
 
 namespace
 {
+void ask(int (&leaf)[4], const int number, const int part = 0)
+{
+#ifdef _MSC_VER
+    __cpuidex(leaf, number, part);
+#else
+    __cpuid_count(number, part, leaf[0], leaf[1], leaf[2], leaf[3]);
+#endif
+}
+
+// The registers the system keeps over a switch of threads.
+u64 saved_registers()
+{
+#ifdef _MSC_VER
+    return _xgetbv(0);
+#else
+    u32 low, high;
+    asm volatile("xgetbv" : "=a"(low), "=d"(high) : "c"(0));
+    return u64{high} << 32 | low;
+#endif
+}
+
 struct Features
 {
     bool sse42{};
+    bool clmul{};
     bool avx{};
     bool avx2{};
     bool avx512f{};
@@ -22,19 +52,19 @@ struct Features
         const auto bit = [](const int value, const int index) { return (value >> index & 1) != 0; };
 
         int leaf[4]{};
-        __cpuid(leaf, 0);
+        ask(leaf, 0);
         const int last = leaf[EAX];
 
-        __cpuid(leaf, 1);
+        ask(leaf, 1);
         const int ecx1 = leaf[ECX];
         sse42 = bit(ecx1, 20) && bit(ecx1, 23);
-        // The registers count only when the system keeps them over a switch of threads.
-        const u64 saved = bit(ecx1, 27) ? _xgetbv(0) : 0;
+        clmul = bit(ecx1, 1);
+        const u64 saved = bit(ecx1, 27) ? saved_registers() : 0;
         avx = bit(ecx1, 28) && (saved & 0x06) == 0x06;
         if (!avx || last < 7)
             return;
 
-        __cpuidex(leaf, 7, 0);
+        ask(leaf, 7);
         const bool fma = bit(ecx1, 12), f16c = bit(ecx1, 29);
         avx2 = bit(leaf[EBX], 5) && bit(leaf[EBX], 3) && bit(leaf[EBX], 8) && fma && f16c;
         avx512f = bit(leaf[EBX], 16) && (saved & 0xe6) == 0xe6;
@@ -42,29 +72,20 @@ struct Features
 };
 
 const Features features;
-
-u64 counter_frequency()
-{
-    LARGE_INTEGER frequency;
-    QueryPerformanceFrequency(&frequency);
-    return frequency.QuadPart;
-}
 } // namespace
 
 namespace CPU
 {
 const bool HasSSE42 = features.sse42;
+const bool HasClmul = features.clmul;
 const bool HasAVX = features.avx;
 const bool HasAVX2 = features.avx2;
 const bool HasAVX512F = features.avx512f;
 
-const u64 qpc_freq = counter_frequency();
-
 u64 QPC() noexcept
 {
-    LARGE_INTEGER now;
-    QueryPerformanceCounter(&now);
-    return now.QuadPart;
+    using namespace std::chrono;
+    return duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count();
 }
 
 static const u64 started = QPC();
@@ -74,7 +95,8 @@ u32 GetTicks() noexcept { return static_cast<u32>((QPC() - started) * 1000 / qpc
 void LogFeatures()
 {
     Msg("* CPU features: SSE2%s%s%s%s", HasSSE42 ? ", SSE4.2" : "", HasAVX ? ", AVX" : "", HasAVX2 ? ", AVX2" : "", HasAVX512F ? ", AVX512F" : "");
-    Msg("* CPU threads: %u", std::thread::hardware_concurrency());
+    const Platform::Processors processors = Platform::processors();
+    Msg("* CPU threads: %u, cores: %u, fast ones: %u", processors.threads, processors.cores, processors.fast_cores);
 }
 
 void InitializeThread()

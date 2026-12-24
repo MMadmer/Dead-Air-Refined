@@ -1,6 +1,5 @@
 #pragma once
 #include "ai/monsters/basemonster/base_monster.h"
-#include "ai/monsters/ai_monster_bones.h"
 #include "ai/monsters/controlled_entity.h"
 #include "ai/monsters/controlled_actor.h"
 #include "ai/monsters/anim_triple.h"
@@ -43,18 +42,7 @@ public:
     bool is_collision_off();
     void set_collision_off(bool b_collision);
 
-    //--------------------------------------------------------------------
-    // Bones
-    //--------------------------------------------------------------------
 private:
-    static void BoneCallback(CBoneInstance* B);
-    void vfAssignBones();
-    void LookDirection(Fvector to_dir, float bone_turn_speed);
-
-    bonesManipulation Bones;
-
-    CBoneInstance* bone_spine;
-    CBoneInstance* bone_head;
     bool collision_hit_off;
     bool collision_off;
 

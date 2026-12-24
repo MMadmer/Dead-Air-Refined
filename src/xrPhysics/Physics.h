@@ -25,7 +25,9 @@ void SaveContacts(dGeomID o1, dGeomID o2, dJointGroupID jointGroup);
 const dReal* dJointGetPositionContact(dJointID joint);
 
 extern class CBlockAllocator<dJointFeedback, 128> ContactFeedBacks;
-extern CBlockAllocator<CPHContactBodyEffector, 128> ContactEffectors;
+extern CPHContactBodyEffectors ContactEffectors;
+// Forgets the contacts of the pass, what their joints reported and what they do to the bodies.
+void EndContactsPass();
 void NearCallback(CPHObject* obj1, CPHObject* obj2, dGeomID o1, dGeomID o2);
 void CollideStatic(dGeomID o2, CPHObject* obj2);
 
