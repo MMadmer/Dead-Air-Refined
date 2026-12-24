@@ -11,16 +11,20 @@
 #include "FProgressive.h"
 #include "FVisual.h"
 #include "Common/LevelStructure.hpp"
+#include "xrAssets/Cooked.h"
+#include "xrAssets/Lane.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "xrCore/FMesh.hpp"
-#include "xrCore/Platform/System.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
 #include <memory>
-#include <thread>
+#include <mutex>
+#include <optional>
+#include <span>
 
 namespace xray::render
 {
@@ -29,8 +33,12 @@ namespace
 using da_veg::GpuBuffer;
 using da_veg::make_buffer;
 
-// Raise when the hierarchy's builder or its cache's layout changes: the cache of other versions is grown again.
-constexpr u32 kVersion = 3;
+// Raise when the hierarchy's builder or what is kept of its work changes.
+constexpr u32 kVersion = 4;
+// The level is built in shares of about so many triangles, 32 at most: a share is a loader's work and a piece of the store,
+// so what is done of a level that is left early stays done.
+constexpr u32 kShareTris = 32 * 1024;
+constexpr u32 kMaxShares = 32;
 
 // The frame's pools: views (a main view takes two, its second pass's), draws (a pass and vertex buffer of a view), the
 // instances and the cull's table, the kept clusters' list, the second pass's list, the index pool.
@@ -89,29 +97,20 @@ struct Mesh
 // A candidate visual, gathered on the main thread at the level's load.
 struct Source
 {
-    u32 index{}; // in the level's visuals
     Mesh full, fast;
 };
 
-struct CacheHeader
-{
-    u32 magic{0x4C434144u}; // "DACL"
-    u32 version{kVersion};
-    u64 key{};
-    u32 visuals{}, clusters{}, tris{}, verts{};
-};
-
-// The builder's output.
+// The hierarchies of some of the sources, one after the other.
 struct Built
 {
     xr_vector<GpuCluster> clusters;
     xr_vector<u8> tris;
     xr_vector<u16> verts;
     xr_vector<VisualRec> visuals; // by source
-    u32 levels{}, stuck{};
-    u64 source_tris{};
-    double ms{};
-    bool from_cache{};
+    struct Depth
+    {
+        u32 levels{}, stuck{};
+    } depth;
 };
 
 class CBlender_da_cluster : public IBlender
@@ -166,17 +165,14 @@ struct ViewState
     xr_vector<std::array<u32, 5>> args;
 };
 
+struct LevelBuild;
+
 struct State
 {
     // The level.
-    xr_vector<Source> sources;
+    std::shared_ptr<LevelBuild> build; // until it is on the GPU
     xr_vector<dxRender_Visual*> source_visuals;
-    shared_str level_name;
-    u64 key{};
-    std::thread builder;
-    std::atomic<bool> cancel{false};
-    std::atomic<int> build_state{0}; // 0 none, 1 building, 2 built (waiting for the GPU), 3 on the GPU, -1 failed
-    Built built;
+    int build_state{}; // 0 none, 1 building, 3 on the GPU, -1 failed
     xr_vector<VisualRec> visuals; // by source, on the GPU
     // Full and fast, by vertex buffer: its declaration, its page and the index pool; its first vertex in the page.
     struct Geom
@@ -216,14 +212,6 @@ State g;
 // ---------------------------------------------------------------------------------------------------------------------
 // The build
 // ---------------------------------------------------------------------------------------------------------------------
-
-u64 fnv64(const void* data, size_t bytes, u64 h = 0xcbf29ce484222325ull)
-{
-    const u8* p = static_cast<const u8*>(data);
-    for (size_t i = 0; i < bytes; ++i)
-        h = (h ^ p[i]) * 0x100000001b3ull;
-    return h;
-}
 
 // A vertex attribute decoded to floats, with its kind for the simplifier.
 struct AttrDecl
@@ -363,7 +351,7 @@ struct GeomFile
 
 // The level's vertex and index buffers read back from level.geom, or level.geomX for the fast ones (the GPU buffers
 // keep no CPU copy): only those the sources use.
-bool read_geom(const xr_vector<Source>& sources, bool fast, GeomFile& out)
+bool read_geom(const xr_vector<Source>& sources, bool fast, const std::atomic<bool>& cancel, GeomFile& out)
 {
     IReader* geom = FS.r_open("$level$", fast ? "level.geomX" : "level.geom");
     if (!geom)
@@ -386,7 +374,7 @@ bool read_geom(const xr_vector<Source>& sources, bool fast, GeomFile& out)
         const u32 count = u32(fs->fits(fs->r_u32(), sizeof(VertexElement) + sizeof(u32)));
         out.vbs.resize(count);
         constexpr size_t decl_bytes = (gvk::MAX_DECL_LENGTH + 1) * sizeof(VertexElement);
-        for (u32 b = 0; b < count && !g.cancel; ++b)
+        for (u32 b = 0; b < count && !cancel; ++b)
         {
             VertexElement dcl[gvk::MAX_DECL_LENGTH + 1];
             fs->peek(dcl, decl_bytes);
@@ -416,7 +404,7 @@ bool read_geom(const xr_vector<Source>& sources, bool fast, GeomFile& out)
     {
         const u32 count = u32(fs->fits(fs->r_u32(), sizeof(u32)));
         out.ibs.resize(count);
-        for (u32 b = 0; b < count && !g.cancel; ++b)
+        for (u32 b = 0; b < count && !cancel; ++b)
         {
             const u32 n = fs->r_u32();
             const u16* data = static_cast<const u16*>(fs->r_view(size_t(n) * 2));
@@ -433,7 +421,7 @@ bool read_geom(const xr_vector<Source>& sources, bool fast, GeomFile& out)
     else
         ok = false;
     FS.r_close(geom);
-    return ok && !g.cancel;
+    return ok && !cancel;
 }
 
 // One visual's hierarchy: its vertices decoded, its open border locked (the next visual's border lies on it), the
@@ -443,8 +431,16 @@ struct VisualOut
     xr_vector<GpuCluster> clusters;
     xr_vector<u8> tris;
     xr_vector<u16> verts;
-    u32 levels{}, stuck{};
+    Built::Depth depth;
 };
+
+u64 place_key(const float (&place)[3])
+{
+    u64 key = 0xcbf29ce484222325ull;
+    for (const u8 byte : Platform::bytes_of(place, sizeof(place)))
+        key = (key ^ byte) * 0x100000001b3ull;
+    return key;
+}
 
 void build_visual(const Mesh& s, const GeomFile& geom, VisualOut& out)
 {
@@ -498,7 +494,7 @@ void build_visual(const Mesh& s, const GeomFile& geom, VisualOut& out)
             float p[3];
             for (u32 k = 0; k < 3; ++k)
                 p[k] = pos[size_t(v) * 3 + k] + 0.f;
-            const u64 key = fnv64(p, 12);
+            const u64 key = place_key(p);
             pid[v] = pos_id.try_emplace(key, u32(pos_id.size())).first->second;
         }
         xr_flat_hash_map<u64, u32> edges;
@@ -529,8 +525,7 @@ void build_visual(const Mesh& s, const GeomFile& geom, VisualOut& out)
     in.locked = locked.data();
     da_mesh::DagOutput dag;
     da_mesh::build_dag(in, dag);
-    out.levels = dag.levels;
-    out.stuck = dag.stuck;
+    out.depth = {dag.levels, dag.stuck};
     out.clusters.reserve(dag.clusters.size());
     for (const da_mesh::DagCluster& c : dag.clusters)
     {
@@ -556,143 +551,208 @@ void build_visual(const Mesh& s, const GeomFile& geom, VisualOut& out)
         out.verts[i] = u16(s.vbase + dag.verts[i]);
 }
 
-void cache_path(string_path& out, u64 key)
+void deepen(Built::Depth& depth, const Built::Depth& other)
 {
-    string256 name;
-    xr_sprintf(name, "cache" DELIMITER "clusters" DELIMITER "%s_%016llx_%u.bin", g.level_name.c_str(),
-        (unsigned long long)key, kVersion);
-    FS.update_path(out, "$app_data_root$", name);
+    depth.levels = std::max(depth.levels, other.levels);
+    depth.stuck += other.stuck;
 }
 
-bool cache_read(Built& b)
+// The clusters behind those that are there already.
+void append(Built& all, xr_vector<GpuCluster>& clusters, const xr_vector<u8>& tris, const xr_vector<u16>& verts)
 {
-    string_path path;
-    cache_path(path, g.key);
-    FILE* f = nullptr;
-    if (fopen_s(&f, path, "rb") || !f)
+    const u32 tri_base = u32(all.tris.size() / 3), vert_base = u32(all.verts.size());
+    for (GpuCluster& c : clusters)
+    {
+        c.tri_first += tri_base;
+        c.vert_first += vert_base;
+    }
+    all.clusters.insert(all.clusters.end(), clusters.begin(), clusters.end());
+    all.tris.insert(all.tris.end(), tris.begin(), tris.end());
+    all.verts.insert(all.verts.end(), verts.begin(), verts.end());
+}
+
+bool take_cooked(const Assets::Recipe& recipe, size_t visuals, Built& out)
+{
+    const Assets::Cooked piece = Assets::cooked().find(recipe);
+    const Built::Depth* const depth = piece.one<Built::Depth>(0);
+    if (!depth || piece.all<VisualRec>(1).size() != visuals)
         return false;
-    CacheHeader h;
-    bool ok = fread(&h, sizeof(h), 1, f) == 1 && h.magic == CacheHeader{}.magic && h.version == kVersion && h.key == g.key &&
-        h.visuals == g.sources.size() && h.clusters < (1u << 26) && h.tris < (1u << 30) && h.verts < (1u << 30);
-    if (ok)
-    {
-        b.visuals.resize(h.visuals);
-        b.clusters.resize(h.clusters);
-        b.tris.resize(size_t(h.tris) * 3);
-        b.verts.resize(h.verts);
-        ok = fread(b.visuals.data(), sizeof(VisualRec), b.visuals.size(), f) == b.visuals.size() &&
-            (b.clusters.empty() || fread(b.clusters.data(), sizeof(GpuCluster), b.clusters.size(), f) == b.clusters.size()) &&
-            (b.tris.empty() || fread(b.tris.data(), 1, b.tris.size(), f) == b.tris.size()) &&
-            (b.verts.empty() || fread(b.verts.data(), 2, b.verts.size(), f) == b.verts.size());
-    }
-    fclose(f);
-    if (ok)
-        for (const VisualRec& v : b.visuals)
-            ok = ok && size_t(v.first) + v.count <= b.clusters.size() &&
-                size_t(v.fast_first) + v.fast_count <= b.clusters.size();
-    return ok;
+    const auto take = [&piece]<typename T>(xr_vector<T>& values, size_t part) {
+        const std::span<const T> kept = piece.all<T>(part);
+        values.assign(kept.begin(), kept.end());
+    };
+    out.depth = *depth;
+    take(out.visuals, 1);
+    take(out.clusters, 2);
+    take(out.tris, 3);
+    take(out.verts, 4);
+    return true;
 }
 
-void cache_write(const Built& b)
+void keep_cooked(const Assets::Recipe& recipe, const Built& made)
 {
-    string_path path;
-    cache_path(path, g.key);
-    CacheHeader h;
-    h.key = g.key;
-    h.visuals = u32(b.visuals.size());
-    h.clusters = u32(b.clusters.size());
-    h.tris = u32(b.tris.size() / 3);
-    h.verts = u32(b.verts.size());
-    const Platform::Bytes parts[] = {Platform::bytes_of(&h, sizeof(h)), Platform::bytes_of(b.visuals),
-        Platform::bytes_of(b.clusters), Platform::bytes_of(b.tris), Platform::bytes_of(b.verts)};
-    if (const std::error_code error = Platform::replace_file(path, parts, false))
-        Msg("! '%s' is not written: %s", path, Platform::error_text(error.value()).c_str());
+    const Platform::Bytes parts[] = {Platform::bytes_of(&made.depth, sizeof(made.depth)), Platform::bytes_of(made.visuals),
+        Platform::bytes_of(made.clusters), Platform::bytes_of(made.tris), Platform::bytes_of(made.verts)};
+    Assets::cooked().keep(recipe, parts);
 }
 
-// The worker: the cache, or every source's hierarchy on threads of its own under the game's (the biggest first, each
-// visual's build on one thread), then the cache written.
-void build_thread()
+// A level on its way. Its shares belong to the loaders, which keep it for as long as they are at work: the level may be
+// gone meanwhile.
+struct LevelBuild
 {
-    const u64 t0 = CPU::QPC();
-    Built b;
-    if (cache_read(b))
+    struct Share
     {
-        b.from_cache = true;
-    }
-    else
+        u32 first, count; // sources
+        u32 tris;
+        Built built;
+    };
+    shared_str name;
+    xr_vector<Source> sources;
+    xr_vector<Share> shares;
+    std::atomic<u32> left{}, made{};
+    std::atomic<bool> cancel{}, failed{}, done{};
+    Built whole;
+    u64 begun{};
+    double ms{};
+
+    void make(Share& share)
     {
-        // Both geometries: the full one always, the fast one where the level has it.
-        GeomFile geom[2];
-        if (!read_geom(g.sources, false, geom[0]))
+        const Assets::Recipe recipe = recipe_of(share);
+        if (!take_cooked(recipe, share.count, share.built))
         {
-            g.build_state = -1;
-            return;
+            if (cook(share))
+                keep_cooked(recipe, share.built);
+            else if (!cancel)
+                failed = true;
+            ++made;
         }
-        bool any_fast = false;
-        for (const Source& s : g.sources)
-            any_fast |= s.fast.valid;
-        if (any_fast && !read_geom(g.sources, true, geom[1]))
-            for (Source& s : g.sources)
-                s.fast.valid = false;
-        if (g.cancel)
+        if (--left)
             return;
-        // The work: each source's two geometries, the biggest first.
-        const u32 n = u32(g.sources.size());
-        xr_vector<u32> order(n * 2);
-        for (u32 i = 0; i < n * 2; ++i)
-            order[i] = i;
-        const auto mesh_of = [](u32 job) -> const Mesh& { return job < u32(g.sources.size()) ? g.sources[job].full : g.sources[job - g.sources.size()].fast; };
-        std::sort(order.begin(), order.end(), [&](u32 a, u32 c) { return mesh_of(a).icount > mesh_of(c).icount; });
-        xr_vector<VisualOut> outs(n * 2);
-        std::atomic<u32> next{0};
-        const u32 hw = std::thread::hardware_concurrency();
-        const u32 threads = std::max(1u, std::min(n * 2, hw > 2 ? hw - 2 : 1u));
-        xr_vector<std::thread> pool;
-        for (u32 t = 0; t < threads; ++t)
-            pool.emplace_back([&] {
-                SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-                for (u32 i; !g.cancel && (i = next++) < n * 2;)
-                {
-                    const u32 job = order[i];
-                    build_visual(mesh_of(job), geom[job < n ? 0 : 1], outs[job]);
-                }
-            });
-        for (std::thread& t : pool)
-            t.join();
-        if (g.cancel)
-            return;
-        b.visuals.resize(n);
-        const auto append = [&b](VisualOut& o, u32& first, u32& count) {
-            first = u32(b.clusters.size());
-            count = u32(o.clusters.size());
-            const u32 tri_base = u32(b.tris.size() / 3), vert_base = u32(b.verts.size());
-            for (GpuCluster& c : o.clusters)
+        if (!cancel && !failed)
+            join_shares();
+        ms = double(CPU::QPC() - begun) * 1000.0 / double(CPU::qpc_freq);
+        done = true;
+    }
+
+private:
+    std::once_flag m_files_known, m_files_read;
+    std::optional<Assets::Recipe> m_files;
+    GeomFile m_full, m_fast;
+    bool m_readable{};
+
+    Assets::Recipe recipe_of(const Share& share)
+    {
+        std::call_once(m_files_known, [this] {
+            m_files.emplace("clusters", kVersion);
+            for (pcstr file : {"level.geom", "level.geomx"})
             {
-                c.tri_first += tri_base;
-                c.vert_first += vert_base;
-                b.clusters.push_back(c);
+                string_path path;
+                FS.update_path(path, "$level$", file);
+                m_files->add_file(path);
             }
-            b.tris.insert(b.tris.end(), o.tris.begin(), o.tris.end());
-            b.verts.insert(b.verts.end(), o.verts.begin(), o.verts.end());
-            b.levels = std::max(b.levels, o.levels);
-            b.stuck += o.stuck;
-            o = {};
-        };
-        for (u32 i = 0; i < n; ++i)
-        {
-            VisualRec& r = b.visuals[i];
-            append(outs[i], r.first, r.count);
-            r.vb = g.sources[i].full.vb;
-            append(outs[n + i], r.fast_first, r.fast_count);
-            r.fast_vb = g.sources[i].fast.vb;
-        }
-        cache_write(b);
+        });
+        Assets::Recipe recipe = *m_files;
+        for (const Source& s : std::span(sources).subspan(share.first, share.count))
+            for (const Mesh& m : {s.full, s.fast})
+            {
+                const u32 words[] = {m.vb, m.vbase, m.vcount, m.ib, m.ibase, m.icount, m.valid};
+                recipe.add_bytes(words, sizeof(words));
+            }
+        return recipe;
     }
-    for (const Source& s : g.sources)
-        b.source_tris += s.full.icount / 3;
-    b.ms = CPU::QPC() > t0 ? double(CPU::QPC() - t0) * 1000.0 / double(CPU::qpc_freq) : 0.0;
-    g.built = std::move(b);
-    g.build_state = 2;
+
+    // Both geometries, for all the shares that are not in the store: the full one always, the fast one where the level has
+    // it.
+    bool read_files()
+    {
+        std::call_once(m_files_read, [this] {
+            m_readable = read_geom(sources, false, cancel, m_full);
+            const bool any_fast = std::ranges::any_of(sources, [](const Source& s) { return s.fast.valid; });
+            if (m_readable && any_fast && !read_geom(sources, true, cancel, m_fast))
+                m_fast = {};
+        });
+        return m_readable && !cancel;
+    }
+
+    bool cook(Share& share)
+    {
+        if (!read_files())
+            return false;
+        Built& built = share.built;
+        built.visuals.reserve(share.count);
+        for (const Source& s : std::span(sources).subspan(share.first, share.count))
+        {
+            VisualRec& r = built.visuals.emplace_back();
+            const auto add = [&](const Mesh& mesh, const GeomFile& geom, u32& first, u32& count, u32& vb) {
+                VisualOut out;
+                build_visual(mesh, geom, out);
+                first = u32(built.clusters.size());
+                count = u32(out.clusters.size());
+                vb = mesh.vb;
+                append(built, out.clusters, out.tris, out.verts);
+                deepen(built.depth, out.depth);
+            };
+            add(s.full, m_full, r.first, r.count, r.vb);
+            if (cancel)
+                return false;
+            add(s.fast, m_fast, r.fast_first, r.fast_count, r.fast_vb);
+            if (cancel)
+                return false;
+        }
+        return true;
+    }
+
+    void join_shares()
+    {
+        whole.visuals.reserve(sources.size());
+        for (Share& share : shares)
+        {
+            const u32 base = u32(whole.clusters.size());
+            for (VisualRec& r : share.built.visuals)
+            {
+                r.first += base;
+                r.fast_first += base;
+            }
+            whole.visuals.insert(whole.visuals.end(), share.built.visuals.begin(), share.built.visuals.end());
+            append(whole, share.built.clusters, share.built.tris, share.built.verts);
+            deepen(whole.depth, share.built.depth);
+            share.built = {};
+        }
+        m_full = m_fast = {};
+    }
+};
+
+class ShareWork final : public Assets::Work
+{
+public:
+    ShareWork(std::shared_ptr<LevelBuild> build, u32 share) : m_build(std::move(build)), m_share(share) {}
+    void load() override { m_build->make(m_build->shares[m_share]); }
+
+private:
+    std::shared_ptr<LevelBuild> m_build;
+    u32 m_share;
+};
+
+// The sources in shares, each on the lane, the biggest first.
+void start_build(const std::shared_ptr<LevelBuild>& build)
+{
+    const auto tris_of = [](const Source& s) { return (s.full.icount + (s.fast.valid ? s.fast.icount : 0)) / 3; };
+    u64 all = 0;
+    for (const Source& s : build->sources)
+        all += tris_of(s);
+    const u64 enough = std::max<u64>(kShareTris, (all + kMaxShares - 1) / kMaxShares);
+    for (u32 i = 0; i < build->sources.size(); ++i)
+    {
+        if (build->shares.empty() || build->shares.back().tris >= enough)
+            build->shares.push_back({.first = i});
+        ++build->shares.back().count;
+        build->shares.back().tris += tris_of(build->sources[i]);
+    }
+    build->begun = CPU::QPC();
+    build->left = u32(build->shares.size());
+    for (u32 i = 0; i < build->shares.size(); ++i)
+        Assets::lane().add(std::make_unique<ShareWork>(build, i),
+            {.priority = Assets::Priority::Prefetch, .need = float(build->shares[i].tris), .owner = &g, .of_level = true});
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -776,9 +836,9 @@ void release_level_gpu()
 
 // The finished hierarchy to the GPU: the three buffers, a geometry of each vertex buffer over the index pool, each
 // visual's slot.
-void upload()
+void upload(LevelBuild& build)
 {
-    Built& b = g.built;
+    Built& b = build.whole;
     if (b.clusters.empty() || !make_pools())
     {
         g.build_state = -1;
@@ -828,13 +888,15 @@ void upload()
     u64 tris = 0;
     for (const GpuCluster& c : b.clusters)
         tris += c.counts & 0xFF;
+    u64 source_tris = 0;
+    for (const Source& s : build.sources)
+        source_tris += s.full.icount / 3;
     Msg("* [clusters] %s: %u visuals, %llu triangles -> %u clusters (%llu triangles over %u levels, %u stuck groups), %.1f MB, "
-        "%s in %.0f ms",
-        g.level_name.c_str(), u32(g.visuals.size()), (unsigned long long)b.source_tris, g.cluster_count,
-        (unsigned long long)tris, b.levels, b.stuck,
-        double(g.clusters_b.bytes + g.tris_b.bytes + g.verts_b.bytes) / (1024.0 * 1024.0),
-        b.from_cache ? "from the disk cache" : "built", b.ms);
-    g.built = {};
+        "%u of %zu shares built, the rest out of the store, in %.0f ms",
+        build.name.c_str(), u32(g.visuals.size()), (unsigned long long)source_tris, g.cluster_count,
+        (unsigned long long)tris, b.depth.levels, b.depth.stuck,
+        double(g.clusters_b.bytes + g.tris_b.bytes + g.verts_b.bytes) / (1024.0 * 1024.0), build.made.load(),
+        build.shares.size(), build.ms);
     g.build_state = 3;
 }
 
@@ -898,7 +960,7 @@ void da_clusters_level_load()
     // The candidates: the level's own normal and progressive visuals over its vertex and index buffers (an XMS overlay or
     // a tree is left to its own path).
     const auto& visuals = RImplementation.Visuals;
-    u64 key = fnv64(&kVersion, sizeof(kVersion));
+    auto build = std::make_shared<LevelBuild>();
     for (u32 i = 0; i < visuals.size(); ++i)
     {
         dxRender_Visual* v = visuals[i];
@@ -917,7 +979,6 @@ void da_clusters_level_load()
         if (vb < 0 || ib < 0)
             continue;
         Source s;
-        s.index = i;
         const u32 ibase = f->iBase - f->p_rm_Indices->First();
         s.full = {u32(vb), f->vBase - f->p_rm_Vertices->First(), f->vCount, u32(ib), ibase, f->dwPrimitives * 3, true};
         // A progressive visual's full detail: its first window.
@@ -962,37 +1023,25 @@ void da_clusters_level_load()
                 }
             }
         }
-        g.sources.push_back(s);
+        build->sources.push_back(s);
         g.source_visuals.push_back(v);
-        const u32 key_words[10] = {s.index, s.full.vb, s.full.vbase, s.full.icount, s.full.ibase, s.fast.vb, s.fast.vbase,
-            s.fast.icount, s.fast.ibase, s.fast.valid ? 1u : 0u};
-        key = fnv64(key_words, sizeof(key_words), key);
     }
-    if (g.sources.empty())
+    if (build->sources.empty())
         return;
-    if (IReader* r = FS.r_open("$level$", "level.geom"))
-    {
-        const u32 len = u32(r->length());
-        key = fnv64(&len, 4, key);
-        FS.r_close(r);
-    }
-    g.key = key;
-    g.level_name = g_pWorld ? g_pWorld->name() : shared_str("level");
-    g.cancel = false;
+    build->name = g_pWorld ? g_pWorld->name() : shared_str("level");
+    g.build = std::move(build);
     g.build_state = 1;
-    g.builder = std::thread(build_thread);
+    start_build(g.build);
 }
 
 void da_clusters_level_unload()
 {
-    g.cancel = true;
-    if (g.builder.joinable())
-        g.builder.join();
-    g.cancel = false;
+    if (g.build)
+        g.build->cancel = true;
+    Assets::lane().drop_of(&g);
+    g.build.reset();
     release_level_gpu();
-    g.sources.clear();
     g.source_visuals.clear();
-    g.built = {};
     g.build_state = 0;
     for (ViewState& v : g.views)
         v.frame = u32(-1);
@@ -1000,16 +1049,16 @@ void da_clusters_level_unload()
 
 void da_clusters_frame_prepare()
 {
-    if (g.build_state == 2)
+    if (g.build && g.build->done)
     {
-        if (g.builder.joinable())
-            g.builder.join();
-        upload();
-    }
-    else if (g.build_state == -1 && g.builder.joinable())
-    {
-        g.builder.join();
-        Msg("! [clusters] %s: the hierarchy could not be built; the stock path draws the level", g.level_name.c_str());
+        const std::shared_ptr<LevelBuild> build = std::exchange(g.build, nullptr);
+        if (!build->failed)
+            upload(*build);
+        else
+        {
+            g.build_state = -1;
+            Msg("! [clusters] %s: the hierarchy could not be built; the stock path draws the level", build->name.c_str());
+        }
     }
     if (g.build_state != 3 || !g.pools || !shaders())
         return;

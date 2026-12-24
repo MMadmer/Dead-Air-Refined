@@ -28,6 +28,7 @@
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_autolod.h"
 #include "Layers/Vulkan/Render/MotionSets.h"
+#include "xrAssets/Cooked.h"
 
 // How many of the eight wave rows the water shader evaluates - a quality tier, set from the
 // preset ladder below and overridable for the session from the console. Declared here rather
@@ -1083,6 +1084,14 @@ public:
     void Execute(pcstr args) override { m_call(args); }
     void Save(IWriter*) override {}
 };
+
+// What the store of cooked data holds and what it did in this run (docs/dead-air/ASSETS.md, "Cooked data").
+static void report_cooked()
+{
+    const Assets::CookedStore::Figures now = Assets::cooked().figures();
+    Msg("* [cooked] %zu pieces, %.1f MB of %.0f MB; this run: %u found, %u made, %u spoilt, %u let go of", now.pieces,
+        double(now.bytes) / (1 << 20), double(now.room) / (1 << 20), now.found, now.made, now.spoilt, now.removed);
+}
 
 // What holds the video memory, into the log (gvk::LogMemoryCensus).
 static void da_vram_census(pcstr)
@@ -2337,6 +2346,7 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeFloat, "r__autolod_px", &ps_r__autolod_px, 0.25f, 32.f);
     CMD4(CCC_RuntimeFloat, "r__autolod_scale", &ps_r__autolod_scale, 0.05f, 20.f);
     CMD2(CCC_DaCall, "r__autolod_stats", &da_autolod_stats);
+    CMD2(CCC_DaCall, "dar_cooked", &report_cooked);
     {
         // QA: the vegetation's frame walked by the workers or by its task alone
         extern int ps_r__veg_mt;
