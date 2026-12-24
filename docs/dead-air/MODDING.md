@@ -188,6 +188,24 @@ a drop are thrown, a ladder and a `climb` go up the wall and over its edge, a do
 `takeoff` go straight - and walks on from the far end; its animation stays the one of its
 walk or run. A game that does this states `level-links`.
 
+A `takeoff` may lead into the air: its ends need no floor under them, and who walks passes it by.
+With `both = true` it is a **perch**: `position` is where a bird sits - a roof's ridge, a wire, a
+branch -, `to` the free place in the air it comes down from and leaves to, two or three metres
+off and somewhat higher:
+
+```
+[link:crow_on_the_pole]
+position = 31.2, 9.45, -12.0
+to       = 33.0, 11.5, -10.5
+kind     = takeoff
+both     = true
+```
+
+A crow sits there when its model has the motion `sit_idle` (or `norm_sit_idle`, or several,
+`sit_idle_0`...); the crows of the game have none and fly as they did. It looks for a free perch
+within `perch_range` metres of the player (60), stays for half a minute and more, and flies off
+when he comes nearer than `perch_startle_distance` (12). A perch holds one at a time.
+
 The `.ogf` must be baked in **world space** (the authoring tool's OGF export does that)
 and static — skeletons and dynamics are rejected with a log line. Every module
 contributes its own registry; these files live outside `gamedata/` on purpose,
@@ -1407,7 +1425,7 @@ config, model or script: it ships an event under the name the thing has.
 | The thing | Where its loop is named | Numbers | Moments |
 |---|---|---|---|
 | A car | `snd_name` of `[car_sound]` in the model's user data | `rpm` in turns a minute; `load` 0..1, what the engine gives of what it could at these turns; `speed` in m/s; `slip` in m/s, how much faster or slower the driving wheels roll than the car goes; `gear`, 0 is the reverse | `start`, `stop`, `gear`; one the event lacks is the recording the user data names (`engine_start`, `engine_stop`, `transmission_switch`) |
-| A helicopter | `engine_sound` of the spawned object | `speed` and `climb` in m/s, `load` 0..1, the share of its greatest acceleration | - |
+| A helicopter | `engine_sound` of the spawned object | `speed` and `climb` in m/s, `load` 0..1, the share of its greatest acceleration over the last moments | - |
 | A rocket, a grenade in flight | `snd_fly_sound` of its section | `speed` in m/s, `load` 1 while its engine burns, else 0 | - |
 | Anything else | a script: `xms.sound_event` (below) | those the event names | those the event names |
 
@@ -5519,7 +5537,7 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `motion.<place>` = `<name>[, <gait>][, <pose>][, <number>][, fx][, optional]` | the motions of the model that begin with the name, or the one of that number; how fast it goes meanwhile: `still`, `turn`, `walk`, `run`, `steal`, `drag`, `walk_damaged`, `run_damaged`, `walk_smelling`, `walk_growl`, `run_attack` or a key `Velocity_...` of the section; in what pose: `standing` (when not said), `sitting`, `lying`, `upright`; whether a hit shakes it. Several are parted by `\|` |
 | `effects` = `<front>, <back>, <left>, <right>` | what a hit from that side plays on such a motion |
 | `action.<action>` = `<place>` | what is played for an action of the mind |
-| `replace.<damaged\|turn_left\|turn_right>.<place>` = `<place>` | what is played instead when it is hurt, or turns as it goes |
+| `replace.<when>.<place>` = `<place>` | what is played instead when it is hurt (`damaged`) or turns as it goes (`turn_left`, `turn_right`). One that flies: `flies` in the air, `glides` there with its wings at rest, `sits` where it has settled, `swoops` in an attack out of the air; these go before the others |
 | `pass.<from>.<to>` = `<place>[, chain]` | what is played in between; from and to are places or poses |
 | `speed_up.<place>` = `<place>` | the motion it speeds up from |
 
@@ -5541,7 +5559,7 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | Row | Says |
 |---|---|
 | `mind` = `<species>` | the states it has and the skills it chooses between (above). A mind that needs what the mutant lacks - `dog` the part `pack_scenes`, `bloodsucker` the part `vampirism`, `psy_dog` the part `phantoms`, `chimera` a jump - gives way to `cat`, the plainest, and the log says so |
-| `drive` = `<drive>[, <drive>]` | how its body moves; it begins with the first one: `walk` (when not said) goes on foot; `hover` hangs over the ground it goes by, now higher, now lower, and neither doors nor movers stop it: `Height_Min`, `Height_Max` (metres), `Height_Change_Velocity`, `Height_Change_Min_Time`, `Height_Change_Max_Time` (ms) of the section. A poltergeist hovers |
+| `drive` = `<drive>[, <drive>]` | how its body moves; it begins with the first one: `walk` (when not said) goes on foot; `hover` hangs over the ground it goes by, now higher, now lower, and neither doors nor movers stop it: `Height_Min`, `Height_Max` (metres), `Height_Change_Velocity`, `Height_Change_Min_Time`, `Height_Change_Max_Time` (ms) of the section. A poltergeist hovers. `fly` goes through the air ("One that flies" below) |
 | `sense.sight`, `sense.hearing`, `sense.scent` | the last one tells it an enemy near by; all are `on` |
 | `drags_corpses` | takes a corpse to a quiet place before it eats |
 | `lies_in_wait` | may wait for an enemy in cover |
@@ -5553,6 +5571,8 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `part.fake_death` | falls as if dead when shot, and gets up again: `FakeDeathCount`, `StartFakeDeathHealthThreshold`, the motions `fake_death_<0..3>_<0..2>` |
 | `part.heavy_step` | the ground shakes as it walks: `step_effector_time`, `step_effector_amplitude`, `step_effector_period_number` |
 | `part.stomp` | its threat is a blow at the ground: `HugeKick_...`, `sound_threaten_hit`, `sound_threaten_start`, `threaten_effector` |
+| `part.wings` | swerves in the air as it is shot at. With `drive = walk, fly` it lives on the ground and takes wing for a place `wings_from` metres away (25) or farther, and for one no way of the ground leads to; near its end it comes down |
+| `part.swoop` | falls out of the air on an enemy it sees ("One that flies" below) |
 | `part.veil` | hides from its enemy: farther than `partial_visibility_radius` it is not to be seen at all, nearer it wears the model `Predator_Visual`, within `full_visibility_radius` it is itself (metres; each look holds for `visibility_state_change_min_delay` ms at least): `Velocity_Invisible_Linear`, `Velocity_Invisible_Angular`, `Particle_Invisible`, `Sound_Invisibility_Change_State`. A script leads it by `force_visibility_state`, `get_visibility_state`, `set_vis_state` and `set_invisible` |
 | `part.vampirism` | having struck the player often enough on the run, seizes him and drinks (the state `Vampire_Execute` of the mind `bloodsucker`): `Vampire_Want_Speed`, `Vampire_GainHealth`, `Vampire_Distance`, `Vampire_Sufficient_Hits`, `vampire_effector`, `Sound_Vampire_Grasp`, `Sound_Vampire_Sucking`, `Sound_Vampire_Hit`, the motions `vampire_<0..2>` |
 | `part.critical_blows` | with the chance `critical_hit_chance` (0.25) a blow of it throws ten times as hard |
@@ -5578,6 +5598,43 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `snow` = `<foot radius>, <body radius>, <belly height>[, <reach>[, <pack>]]` or `none` | what it leaves in the snow, instead of what `[snow_deformers]` gives its class: metres and kg/m3 |
 | `remembers` = `<ms>` | so long it knows of an enemy it hears nothing more of (20000) |
 | `repath` = `<ms>` | for each metre to its enemy it goes by a found way so much longer |
+
+**One that flies.** With `drive = fly` a mutant goes where its mind sends it straight through the air: round what
+stands there and past the others in it, high on its way and low at the end of it, where it fights as it would on foot.
+Its states, its senses and its speeds stay what they are - a run is flown at the speed of its run -, a restrictor binds
+the places it goes to and not what it flies over, and its leaps need the ground.
+
+```ini
+[my_harpy]:m_dog_e
+creature = dog
+drive = walk, fly
+part.wings = on
+part.swoop = on
+motion.misc_action_00 = fly_, run
+motion.misc_action_01 = fly_, still
+motion.upper_walk_fwd = glide_, run
+replace.flies.run = misc_action_00
+replace.flies.stand_idle = misc_action_01
+replace.glides.run = upper_walk_fwd
+fly_speed = 14
+swoop_distance = 12, 45
+swoop_delay = 6000, 12000
+swoop_damage = 0.4
+```
+
+| Key of the section | Says |
+|---|---|
+| `fly_speed` | its fastest on the level, m/s (10); it falls on an enemy half as fast again |
+| `fly_slowest_speed` | m/s (0: it can hang in one place); with it, it circles where another would hang |
+| `fly_thrust` | how hard it speeds up and slows down, m/s2 (8) |
+| `fly_turn` | how fast it turns, radians a second (2.5); at speed no faster than its lean and its wings bear |
+| `fly_height`, `fly_low_height` | metres over the ground on its way (6) and at the end of it (1.2) |
+| `fly_sound` | a sound event that plays while it is in the air; its numbers are `speed` and `climb` (m/s) and `load`, the effort, from 0 to 1 |
+| `perch_range` | metres (0: never): with nothing to do for a while it sits down on a free perch of the level so near ("Ways over a gap") and flies up as soon as it is to go somewhere |
+| `swoop_distance`, `swoop_delay` | how far the enemy is for an attack (`<least>, <most>`, metres) and the time from one to the next (`<least>, <most>`, ms) |
+| `swoop_damage`, `swoop_impulse` | the power of the blow, as in the rows of its attack motions; how hard it throws (100) |
+| `swoop_height`, `swoop_angle`, `swoop_reach` | over the enemy as it begins, metres (12); of the dive, degrees (40); how near it strikes, metres (2) |
+| `sound_swoop` | its cry as it begins |
 
 ## Night vision
 

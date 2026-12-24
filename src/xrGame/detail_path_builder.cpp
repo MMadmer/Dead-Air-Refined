@@ -910,3 +910,27 @@ void CDetailPathBuilder::build(CRestrictedObject* restricted_object, const std::
         Msg("[%d] : [%f][%f]", params.index, params.linear_velocity, params.angular_velocity);
 #endif
 }
+
+void CDetailPathBuilder::build_straight(const u32 from, const u32 to)
+{
+    u32 pace = u32(-1);
+    float fastest = -flt_max;
+    for (const auto& [id, params] : m_movement_params)
+    {
+        if (!check_mask(m_velocity_mask, id) || !check_mask(m_desirable_mask, id) || params.linear_velocity <= fastest)
+            continue;
+        pace = id;
+        fastest = params.linear_velocity;
+    }
+
+    const Fvector& start = m_start_position;
+    m_key_points.clear();
+    m_path = {{{start.x, ai().level_graph().vertex_plane_y(from, start.x, start.z), start.z}, from, pace},
+        {m_dest_position, to, pace}};
+    m_corrected_dest_position = m_dest_position;
+    m_last_patrol_point = 1;
+    m_dest_vertex_id = to;
+    m_failed = pace == u32(-1) || !_valid(m_start_position) || !_valid(m_dest_position);
+    if (m_failed)
+        m_path.clear();
+}

@@ -377,8 +377,10 @@ one class for each way of moving, listed in `creature_drive.cpp` and named by th
 body for a frame, puts and turns it, turns its eyes, and says its `BodyFrame` and how fast it goes; `CCustomMonster`
 asks the drive it has now and goes over to another with `move_by()`. `WalkDrive` is a character of the physics on the
 ways of the ground, `HoverDrive` a body over them; both are `GroundDrive`s, which means that the movement manager finds
-the way and keeps it, while the drive alone knows what following it takes. A drive with a space of its own finds its way
-by itself in `move()`.
+the way and keeps it, while the drive alone knows what following it takes. `FlyDrive` is one whose `CFlight` finds the
+way: of the ground it takes the end alone (`CreatureDrive::flight()`, asked by `CGroundRoute`), and a part may lead its
+flyer for a while - `Swoop` an attack, `Wings` a landing, after which the creature goes over to its feet. A drive with
+a space of its own finds its way by itself in `move()`.
 
 **A way** is asked for and answered (`src/xrNav`, a module that knows no game):
 
@@ -436,12 +438,21 @@ with its tree of cubes of 64 children (`Nav::AirColumn`).
 - `Nav::AirSearch` finds a way from cube to cube by the straightest line the air allows (Lazy Theta*), draws it tight and
   rounds it for the body's turn. It works in slices and waits for the air it does not know. An end without room for the
   body - a place on the ground - is reached from the nearest place that has it.
-- `Nav::aim_along` says where to steer to keep to a line, `Nav::evade` how to pass the others in the air. The body turns and
-  speeds up as it always did.
+- `Nav::aim_along` says where to steer to keep to a line, `Nav::evade` how to pass the others in the air.
+- `Nav::FlightBody` is the body: it takes an order for a step - where to steer, how fast, what to look at - and flies it by
+  its `Nav::FlightModel`: the thrust, the brake and the weight that a climb takes of it, the turns it can make by its speed,
+  its lift and its lean, how it comes into a turn and out. It hangs under a rotor or flies on wings that cannot stop. It
+  goes by steps of 0.02 s, so it flies the same way at any frame rate, and `seen()` is where a frame shows it. `effort()`
+  is the share of its thrust it flies by: what its motions and its sounds go by.
+- The figures are in `FlightFigures.h` and only give orders: round a place, aside from a threat, down to where it sits and
+  up from there (`Nav::Touch`, over a link of the kind takeoff), an attack out of a dive (`Nav::Stoop`).
 
-`CFlightRoute` puts these together for what flies: the helicopter and the crows. While nothing stands between a flyer and
-its goal, while its way is not found yet and where there is none, it flies straight at the goal. The goal, the speeds and
-what scripts are told stay the flyer's own; nothing of a route is saved.
+`CFlightRoute` is the way of one who flies. While nothing stands between a flyer and its goal, while its way is not found
+yet and where there is none, it flies straight at the goal. `CFlight` (`src/xrGame/flight.h`) puts the body, the way and
+the figures together and is what the helicopter and the crows fly by: it is told to go somewhere, to stay about a place,
+to go round it, to land, to attack, and does so until it is told something else. The perches of a level, the links of the
+kind takeoff that go both ways, are kept by `LevelAir`, each for one at a time. What scripts are told and what a save
+holds stays the flyer's own; nothing of a route is saved. A sound of flight goes by `FlightNumbers`.
 
 **The surfaces** of a level (`Nav::SurfaceSpace`) are a graph of surfels for a body of one size, a ball that rides on what
 it is on. A surfel is a place on the collision with the way it looks there: floors, walls and ceilings are of one kind.

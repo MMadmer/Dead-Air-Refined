@@ -4,6 +4,7 @@
 
 #include "creature_drive.h"
 #include "CustomMonster.h"
+#include "drives/fly_drive.h"
 #include "drives/hover_drive.h"
 #include "drives/walk_drive.h"
 
@@ -57,6 +58,7 @@ xr_unique_ptr<CreatureDrive> make(CCustomMonster& body)
 constexpr Kind kinds[] = {
     {"walk", make<WalkDrive>},
     {"hover", make<HoverDrive>},
+    {"fly", make<FlyDrive>},
 };
 } // namespace
 

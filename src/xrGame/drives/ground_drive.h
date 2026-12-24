@@ -8,6 +8,10 @@
 
 class XR_NOVTABLE GroundDrive : public CreatureDrive
 {
+protected:
+    // For who is no character of the physics.
+    void leave_physics();
+
 public:
     using CreatureDrive::CreatureDrive;
 

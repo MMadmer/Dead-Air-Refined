@@ -198,6 +198,7 @@ void CCustomMonster::move_by(CreatureDrive& drive)
     m_drive->leave();
     m_drive = &drive;
     m_drive->enter();
+    movement().on_carried_away();
 }
 
 void CCustomMonster::reload(LPCSTR section)
@@ -291,6 +292,7 @@ void CCustomMonster::shedule_Update(u32 DT)
     {
         Exec_Action(dt);
         VERIFY(_valid(Position()));
+        drive().update();
     }
     m_pose.add(Level().timeServer(), movement().m_body.current.yaw, movement().m_body.current.pitch);
 }
@@ -477,6 +479,7 @@ void CCustomMonster::Die(IGameObject* who)
 {
     inherited::Die(who);
     movement().on_death();
+    drive().gone();
     SetActorVisibility(ID(), 0.f);
 }
 
@@ -567,6 +570,7 @@ void CCustomMonster::Hit(SHit* pHDS)
 
 void CCustomMonster::net_Destroy()
 {
+    drive().gone();
     inherited::net_Destroy();
     CScriptEntity::net_Destroy();
     sound().unload();

@@ -393,8 +393,8 @@ void CBaseMonster::shedule_Update(u32 dt)
 void CBaseMonster::got_up(Seat& seat, const Fvector& feet, const Fvector& velocity)
 {
     inherited::got_up(seat, feet, velocity);
-    // The motions it had before it sat down go on.
-    control().animation().restart();
+    // The motion it had before it sat down plays again.
+    control().animation().restart(0.f);
 }
 
 //////////////////////////////////////////////////////////////////////

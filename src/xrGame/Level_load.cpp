@@ -7,6 +7,7 @@
 #include "xrScriptEngine/script_process.hpp"
 #include "xrScriptEngine/script_engine.hpp"
 #include "Level.h"
+#include "level_air.h"
 #include "voxel_terrain_game.h"
 #include "game_cl_base.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -1002,6 +1003,7 @@ void CLevel::LoadThings()
     XMS::ReadLevelThings(things);
     m_ModuleDress = xr_new<XmsLevelDress>();
     m_ModuleDress->Load(things);
+    LevelAir::set_perches(things.links);
 
     // loading static sounds
     VERIFY(m_level_sound_manager);

@@ -85,6 +85,11 @@ Nav::Aim CFlightRoute::aim(const Place& place, const Fvector& goal, const float 
     return result;
 }
 
+bool CFlightRoute::free(const Fvector& from, const Fvector& to) const
+{
+    return !m_space || m_space->look(from, to) != Nav::AirSpace::Sight::Blocked;
+}
+
 Fvector CFlightRoute::pass_others(const Place& place, const Fvector& aim, const Fvector& goal) const
 {
     const float radius = m_space->body().radius;
