@@ -277,6 +277,25 @@ void CRT::set_slice_write(u32 context_id, int slice)
 }
 
 
+void CRT::swap_surface(CBackend& cmd_list, CRT& other)
+{
+    R_ASSERT(dwWidth == other.dwWidth && dwHeight == other.dwHeight && fmt == other.fmt && dwFlags == other.dwFlags &&
+        n_slices == 1 && other.n_slices == 1);
+    std::swap(pSurface, other.pSurface);
+    std::swap(pRT, other.pRT);
+    std::swap(pUAView, other.pUAView);
+    for (CRT* target : {this, &other})
+    {
+        for (u32 slot = 0; slot < 4; ++slot)
+        {
+            if (cmd_list.get_RT(slot) == target->pRT)
+                cmd_list.set_RT(nullptr, slot);
+        }
+        target->pTexture->surface_set(target->pSurface);
+        cmd_list.forget_texture(target->pTexture._get());
+    }
+}
+
 void CRT::reset_begin() { destroy(); }
 void CRT::reset_end() { create(cName.c_str(), dwWidth, dwHeight, fmt, sampleCount, n_slices, { dwFlags }); }
 

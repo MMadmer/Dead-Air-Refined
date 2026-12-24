@@ -71,7 +71,7 @@ public:
     // Shared by the step (cell size, and from it the step length) and the optics (slope per mm).
     static constexpr float visor_width_m = 0.12f;
     ref_rt rt_VisorDrops; // the water on the visor: the finished step, under the name readers bind
-    ref_rt rt_VisorDropsTmp; // what a step is written into before it is copied to the one above
+    ref_rt rt_VisorDropsTmp; // what a step is drawn into; the two then exchange their images
     ref_rt rt_SunShaftsMask;
     ref_rt rt_SunShaftsMaskSmoothed;
     ref_rt rt_SunShaftsPass0;
@@ -432,11 +432,8 @@ public:
     void phase_da_mblur(const Fmatrix& previous);
     void set_da_mblur_constants(bool on);
     void phase_fxaa();
-    // copy_back: the result into generic0; false leaves it in rt_Generic for the TAA after it.
-    void phase_smaa(bool copy_back = true);
-    // smaa_in_generic: the frame to resolve is SMAA's output in rt_Generic, and the resolve goes
-    // straight into generic0.
-    void phase_taa(const Fmatrix& reproject, bool smaa_in_generic);
+    void phase_smaa();
+    void phase_taa(const Fmatrix& reproject);
     void phase_sunshafts();
     void phase_da_puddle_refl(); // world reflections in rain puddles
     void phase_water_ripple(); // fixed steps of the interaction ripple field

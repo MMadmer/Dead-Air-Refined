@@ -264,7 +264,7 @@ CRenderTarget::CRenderTarget()
             // buffers the spectral solver ping-pongs through (da_ripple_fft.h). All three 32-bit:
             // an FFT in half precision is noise after a few hundred steps, and the readers filter
             // this format fine on feature level 11. The scratch pair is written by compute.
-            rt_WaterRipple.create(r2_RT_water_ripple "0", ripple_dim, ripple_dim, gvk::FMT_G32R32F, 1);
+            rt_WaterRipple.create(r2_RT_water_ripple "0", ripple_dim, ripple_dim, gvk::FMT_G32R32F, 1, { CRT::CreateUAV });
             rt_WaterRippleFFT[0].create(r2_RT_water_ripple_fft "a", ripple_dim, ripple_dim, gvk::FMT_G32R32F, 1, { CRT::CreateUAV });
             rt_WaterRippleFFT[1].create(r2_RT_water_ripple_fft "b", ripple_dim, ripple_dim, gvk::FMT_G32R32F, 1, { CRT::CreateUAV });
             // A fresh target holds whatever the allocator left in it: one texel that decodes to

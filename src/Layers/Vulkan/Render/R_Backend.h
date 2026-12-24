@@ -282,6 +282,8 @@ public:
     void set_Constants(ref_ctable& C) { set_Constants(&*C); }
 
     void set_Textures(STextureList* T);
+    // The texture has another image now: every slot that holds it binds it anew.
+    void forget_texture(const CTexture* texture);
     void set_Textures(ref_texture_list& T) { set_Textures(&*T); }
     void clear_CS_resources();
 

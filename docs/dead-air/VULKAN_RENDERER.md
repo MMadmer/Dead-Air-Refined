@@ -229,7 +229,7 @@ The render code around the upscale slot (sections 5.1-5.6) is the same for the t
   (`rt_Render_Depth`, split from `rt_Base_Depth` when the sizes differ), `rt_Generic_0/1`, `rt_Generic`, `rt_SSR`, AO
   targets, clouds (half render), sun shafts, SMAA/TAA targets, velocity, reactive, `rt_depth_copy`.
 - Display-size targets: `rt_Base` (back buffer), `rt_Base_Depth`, `rt_Upscaled` (RGBA16F, storage), the combine_2
-  output `rt_PostDisplay` when upscaling, `rt_ui` (PDA canvas), screenshots.
+  output `rt_PostDisplay` for the post-process pass when upscaling, `rt_ui` (PDA canvas), screenshots.
 
 ### 5.2 The upscale slot
 
@@ -237,8 +237,12 @@ Frame order with an upscaler active (without one, the same order without the ups
 combine_1 → SSR grab → puddles → forward (water, particles, glass, rain) → volumetric combine → bloom
 build (render res) → distortion mask (render res) → sun shafts (render res) → **reactive mask + upscale (generic0 →
 rt_Upscaled)** → **depth upscale** (render depth → `rt_Base_Depth` by nearest sample, for lens flares, tracers, UI) →
-combine_2 at display size (reads `rt_Upscaled`; G-buffer, distortion mask and bloom by UV) → lens flares → `phase_pp`
-(reads `rt_PostDisplay`) → UI. Screen-space overlays (visor drops and water, lens dirt, grain, chromatic aberration,
+combine_2 at display size (reads `rt_Upscaled`; G-buffer, distortion mask and bloom by UV) → lens flares → UI.
+combine_2 draws into the back buffer itself; while a post-process effector has a value that changes a pixel
+(`u_need_PP`), it draws into `rt_PostDisplay` (without an upscaler `rt_Color`) and `phase_pp` takes the picture from
+there to the back buffer before the UI. A pass that rewrites the whole frame (sun shafts, FXAA, SMAA, TAA) draws into
+`rt_Generic` and the two targets exchange their images (`CRT::swap_surface`): nothing is copied back, and
+`$user$generic0` stays the scene's name. Screen-space overlays (visor drops and water, lens dirt, grain, chromatic aberration,
 dither, gamma) therefore never reach an upscaler's history. Binders: `pos_decompression_params2` = render size
 (G-buffer addressing, `Load(int3(tc*xy))`), `screen_res` = the bound target; post shaders that address the G-buffer
 by pixel position convert through `tc * pos_decompression_params2.xy`.

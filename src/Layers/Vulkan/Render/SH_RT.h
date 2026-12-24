@@ -29,6 +29,9 @@ public:
     void set_slice_read(int slice);
     void set_slice_write(u32 context_id, int slice);
 
+    // Two targets of one shape exchange their images, each keeping its name: what was drawn into one is read under the
+    // other's name, and nothing is copied. Neither stays bound to the list.
+    void swap_surface(CBackend& cmd_list, CRT& other);
 
 public:
     gvk::Texture2D* pSurface{};

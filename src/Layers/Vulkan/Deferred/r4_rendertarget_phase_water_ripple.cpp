@@ -74,7 +74,7 @@ static float g_ripple_acc = 0.f; // fixed-step accumulator
 static u32 g_ripple_step = 0; // steps since the level loaded; the rain hash's clock
 static float g_ripple_prev_x = 0.f; // the window centre the field currently holds
 static float g_ripple_prev_z = 0.f;
-static gvk::Texture2D* g_ripple_primed = nullptr; // the surface the clear below was applied to
+static gvk::Texture2D* g_ripple_primed = nullptr; // the surface that holds the state
 // A field nothing was fed into since its clear is flat, and a step of a flat field is that flat field: no step is taken
 // until a source runs. One left alone for ripple_settle seconds has run out through the window's rim and is cleared.
 static bool g_ripple_flat = true;
@@ -294,9 +294,7 @@ static bool da_ripple_prepare(CRenderTarget& target, DaRippleStep& step)
 // half - the window shift, the losses at the rim and on dry ground, the sources - is
 // da_water_ripple.ps; the wave motion is solved in Fourier space by da_ripple_propagate.cs
 // between two FFTs (da_ripple_fft.h): Tessendorf's eWave. The readers bind one fixed name: the
-// solver's last pass lands in scratch b and is copied into "$user$water_ripple0" - a copy is 8 MB
-// at the top tier, and it is what lets every consumer read the finished step under one name
-// instead of strobing between two.
+// solver's last pass lands in scratch b, whose image then becomes "$user$water_ripple0"'s.
 void CRenderTarget::phase_water_ripple()
 {
     if (!da_ripple_active(*this))
@@ -382,7 +380,8 @@ void CRenderTarget::phase_water_ripple_step(CBackend& cmd_list, const DaRippleSt
 
     // Hand the finished step to whoever reads it next - the following step, or the surface
     // shader this frame - under the one name every reader binds.
-    HW.get_context(cmd_list.context_id)->CopyResource(rt_WaterRipple->pSurface, rt_WaterRippleFFT[1]->pSurface);
+    rt_WaterRipple->swap_surface(cmd_list, *rt_WaterRippleFFT[1]);
+    g_ripple_primed = rt_WaterRipple->pSurface;
     ++g_ripple_step;
 }
 

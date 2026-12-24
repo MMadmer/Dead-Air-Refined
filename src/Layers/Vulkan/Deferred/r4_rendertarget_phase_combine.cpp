@@ -41,7 +41,7 @@ void CRenderTarget::phase_fxaa()
     RCache.set_Element(s_fxaa->E[0]);
     RCache.set_Geometry(g_fxaa);
     RCache.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
-    HW.get_context(RCache.context_id)->CopyResource(rt_Generic_0->pSurface, rt_Generic->pSurface);
+    rt_Generic_0->swap_surface(RCache, *rt_Generic);
 }
 
 void CRenderTarget::phase_sunshafts()
@@ -130,7 +130,7 @@ void CRenderTarget::phase_sunshafts()
         renderPass(rt_SunShaftsMaskSmoothed, s_sunshafts->E[3], "SSParams", ps_r2_sss_phase2, ps_r2_sss_radius);
     }
     renderPass(rt_Generic, s_sunshafts->E[4], "SSParamsDISPLAY", ps_r2_sss_intensity, ps_r2_sss_blend);
-    HW.get_context(RCache.context_id)->CopyResource(rt_Generic_0->pSurface, rt_Generic->pSurface);
+    rt_Generic_0->swap_surface(RCache, *rt_Generic);
 }
 
 void CRenderTarget::phase_combine()
@@ -428,15 +428,14 @@ void CRenderTarget::phase_combine()
         const bool taa = ps_r__taa && s_taa && !_menu_pp && rt_taa_history && rt_taa_history->pRT &&
             rt_taa_resolve && rt_taa_resolve->pRT;
 
-        // SMAA supersedes FXAA when both are enabled - one AA pass per frame. Before TAA its
-        // frame stays in rt_Generic for the resolve (no copy back).
+        // SMAA supersedes FXAA when both are enabled - one AA pass per frame.
         if (ps_r__smaa)
-            phase_smaa(!taa);
+            phase_smaa();
         else if (ps_r2_fxaa)
             phase_fxaa();
 
         if (taa)
-            phase_taa(m_previous, ps_r__smaa != 0);
+            phase_taa(m_previous);
         taa_ran = taa;
     }
     GpuTimers.End(CGpuTimers::CombineAA);
@@ -476,30 +475,16 @@ void CRenderTarget::phase_combine()
     }
     GpuTimers.Begin(CGpuTimers::PostFinal);
 
-    // PP enabled ?
-    //	Render to RT texture to be able to copy RT even in windowed mode.
-    BOOL PP_Complex = u_need_PP();
-    if (_menu_pp)
-        PP_Complex = FALSE;
-
-    // HOLGER - HACK
-    PP_Complex = TRUE;
-
-    // Combine everything + perform AA
-    if (upscaling)
-    {
-        // At the display size, over the upscaler's output; the G-buffer, the bloom and the
-        // distortion mask are read by uv. The viewport has to follow the size.
-        u_setrt(RCache, rt_PostDisplay, nullptr, nullptr, rt_Base_Depth);
-        RImplementation.rmNormal(RCache);
-    }
+    // Combine everything + perform AA: into the back buffer itself, or into the image phase_pp reads while an effector
+    // has something to change in it. At the display size either way: over an upscaler's output the G-buffer, the bloom
+    // and the distortion mask are read by uv, and the viewport has to follow the size.
+    const bool post_process = u_need_PP();
+    if (post_process)
+        u_setrt(RCache, upscaling ? rt_PostDisplay : rt_Color, nullptr, nullptr, rt_Base_Depth);
     else
-    {
-        if (PP_Complex)
-            u_setrt(RCache, rt_Color, nullptr, nullptr, rt_Base_Depth); // LDR RT
-        else
-            u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
-    }
+        u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
+    if (upscaling)
+        RImplementation.rmNormal(RCache);
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);
 
@@ -646,8 +631,7 @@ void CRenderTarget::phase_combine()
     }
     GpuTimers.End(CGpuTimers::PostFinal);
 
-    //	PP-if required
-    if (PP_Complex)
+    if (post_process)
     {
         PIX_EVENT(phase_pp);
         CGpuTimerScope gpu(CGpuTimers::PostPP);
