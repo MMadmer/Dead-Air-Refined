@@ -1040,12 +1040,12 @@ bool make_texture(GpuTexture& t, u32 size, gvk::Format format, u32 texel_bytes, 
 
 bool compute_ready(const ref_shader& s)
 {
-    return s && s->E[0] && !s->E[0]->passes.empty() && s->E[0]->passes[0]->cs && s->E[0]->passes[0]->cs->sh;
+    return s && s->E[0] && !s->E[0]->passes.empty() && s->E[0]->passes[0]->compute();
 }
 
 bool draw_ready(const ref_shader& s)
 {
-    return s && s->E[0] && !s->E[0]->passes.empty() && s->E[0]->passes[0]->vs && s->E[0]->passes[0]->vs->sh;
+    return s && s->E[0] && !s->E[0]->passes.empty() && s->E[0]->passes[0]->program->sh;
 }
 
 // Every shader of the blades ships with the content: an install with older shaders has none of them,
@@ -2077,12 +2077,7 @@ using SrvBinding = std::pair<u32, gvk::ShaderResourceView*>;
 void dispatch(CBackend& cmd, const ref_shader& shader, u32 gx, u32 gy, std::initializer_list<SrvBinding> srvs,
     std::initializer_list<gvk::UnorderedAccessView*> uavs, const std::function<void()>& constants, gvk::Buffer* indirect = nullptr)
 {
-    SPass& P = *shader->E[0]->passes[0];
-    cmd.set_States(P.state);
-    cmd.set_CS(P.cs);
-    cmd.set_Constants(P.constants);
-    if (P.T)
-        cmd.set_Textures(P.T);
+    cmd.set_Shader(&*shader);
     constants();
     for (const auto& [slot, srv] : srvs)
         cmd.set_Resource(gvk::Stage::CS, slot, srv);

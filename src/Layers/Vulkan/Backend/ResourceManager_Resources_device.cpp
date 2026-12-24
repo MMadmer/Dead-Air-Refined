@@ -13,21 +13,42 @@
 namespace xray::render
 {
 //--------------------------------------------------------------------------------------------------------------
+SProgram* CResourceManager::_CreateProgram(const SProgram& proto)
+{
+    const void* const parts[] = {proto.vs._get(), proto.ps._get(), proto.gs._get(), proto.hs._get(), proto.ds._get()};
+    const u64 content = xr_hash_bytes(parts, sizeof(parts));
+    if (SProgram* program = v_programs.find(content, [&](const SProgram& other) { return other.equal(proto); }))
+        return program;
+
+    SProgram* program = xr_new<SProgram>();
+    program->vs = proto.vs;
+    program->ps = proto.ps;
+    program->gs = proto.gs;
+    program->hs = proto.hs;
+    program->ds = proto.ds;
+
+    // A stage without a shader is none at all or the shader "null".
+    const auto shader = [](const auto& stage) { return stage ? stage->sh : nullptr; };
+    const gvk::ProgramDesc desc{shader(proto.vs), shader(proto.ps), shader(proto.gs), shader(proto.hs), shader(proto.ds)};
+    program->tessellated = desc.hs || desc.ds;
+    if (desc.vs)
+        CHK_DX(HW.pDevice->CreateProgram(desc, &program->sh));
+
+    return v_programs.add(content, program);
+}
+
+//--------------------------------------------------------------------------------------------------------------
 SPass* CResourceManager::_CreatePass(const SPass& proto)
 {
-    const void* const parts[] = {proto.state._get(), proto.ps._get(), proto.vs._get(), proto.gs._get(), proto.hs._get(),
-        proto.ds._get(), proto.cs._get(), proto.constants._get(), proto.T._get()};
+    const void* const parts[] = {proto.state._get(), proto.program._get(), proto.cs._get(), proto.constants._get(),
+        proto.T._get()};
     const u64 content = xr_hash_bytes(parts, sizeof(parts));
     if (SPass* pass = v_passes.find(content, [&](const SPass& other) { return other.equal(proto); }))
         return pass;
 
     SPass* P = xr_new<SPass>();
     P->state = proto.state;
-    P->ps = proto.ps;
-    P->vs = proto.vs;
-    P->gs = proto.gs;
-    P->hs = proto.hs;
-    P->ds = proto.ds;
+    P->program = proto.program;
     P->cs = proto.cs;
     P->constants = proto.constants;
     P->T = proto.T;

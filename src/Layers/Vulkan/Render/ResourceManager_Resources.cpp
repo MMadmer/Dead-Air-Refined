@@ -60,6 +60,15 @@ void CResourceManager::_DeleteState(const SState* state)
     Msg("! ERROR: Failed to find compiled stateblock");
 }
 
+void CResourceManager::_DeleteProgram(const SProgram* program)
+{
+    if (0 == (program->dwFlags & xr_resource_flagged::RF_REGISTERED))
+        return;
+    if (v_programs.remove(program))
+        return;
+    Msg("! ERROR: Failed to find compiled program");
+}
+
 void CResourceManager::_DeletePass(const SPass* P)
 {
     if (0 == (P->dwFlags & xr_resource_flagged::RF_REGISTERED))

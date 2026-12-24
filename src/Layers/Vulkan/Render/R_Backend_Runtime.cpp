@@ -48,15 +48,10 @@ void CBackend::Invalidate()
     ib = nullptr;
     vb_stride = 0;
 
-    state = nullptr;
-    ps = nullptr;
-    vs = nullptr;
-    gs = nullptr;
-    hs = nullptr;
-    ds = nullptr;
+    program = nullptr;
     cs = nullptr;
-    // A pipeline whose stages do not link is refused, so a stage is never left to a stale bind.
-    m_stagesUnknown = 0x3f;
+    m_programKnown = m_computeKnown = false;
+    m_tessellated = false;
     ctable = nullptr;
     ctable_id = 0;
     lmaterial_base_constant = nullptr;
@@ -114,7 +109,7 @@ void CBackend::RenderIndirect(gvk::Buffer* args, u32 offset, u32 maxCount)
     draws.one_record();
 
     gvk::PrimitiveTopology topology = gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST;
-    if (hs || ds)
+    if (m_tessellated)
         topology = gvk::PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST;
 
     stat.render.calls += maxCount;
@@ -136,7 +131,7 @@ void CBackend::RenderRanges(const gvk::DrawRange* ranges, u32 count, u32 vertice
     stat.render.polys += triangles;
 
     ApplyPrimitieTopology(
-        hs || ds ? gvk::PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST : gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        m_tessellated ? gvk::PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST : gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     ApplyRTandZB();
     if (!ApplyVertexLayout())
         return;

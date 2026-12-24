@@ -89,25 +89,20 @@ IC gvk::DepthStencilView* CBackend::get_ZB()
 {
     return m_pass.depth.view;
 }
-ICF void CBackend::set_States(SState* _state)
-{
-    PGO(Msg("PGO:state_block"));
-    draws.flush();
-    stat.states++;
-    state = _state->state;
-    state->Apply(*this);
-}
-
 IC void CBackend::set_Pass(SPass* P)
 {
-    set_States(P->state);
+    PGO(Msg("PGO:pass"));
+    draws.flush();
+    if (P->compute())
     {
-        set_PS(P->ps);
-        set_VS(P->vs);
-        set_GS(P->gs);
-        set_HS(P->hs);
-        set_DS(P->ds);
-        set_CS(P->cs);
+        P->state->state->ApplyCompute(*this);
+        set_CS(*P->cs);
+    }
+    else
+    {
+        stat.states++;
+        P->state->state->Apply(*this);
+        set_Program(*P->program);
     }
     set_Constants(P->constants);
     set_Textures(P->T);

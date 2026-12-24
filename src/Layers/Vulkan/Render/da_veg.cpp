@@ -1436,9 +1436,9 @@ bool shaders_present()
 
 bool ready(const ref_shader& s)
 {
-    return s && s->E[0] && !s->E[0]->passes.empty() && s->E[0]->passes[0]->vs && s->E[0]->passes[0]->vs->sh;
+    return s && s->E[0] && !s->E[0]->passes.empty() && s->E[0]->passes[0]->program->sh;
 }
-bool ready_cs(const ref_shader& s) { return s && s->E[0] && !s->E[0]->passes.empty() && s->E[0]->passes[0]->cs; }
+bool ready_cs(const ref_shader& s) { return s && s->E[0] && !s->E[0]->passes.empty() && s->E[0]->passes[0]->compute(); }
 
 void release_gpu()
 {
@@ -1489,12 +1489,7 @@ void bend_dispatch(CBackend& cmd, u32 first, u32 count)
     if (!count || !g.bend_b.uav || !plants().axes_b.srv)
         return;
     const Latch& L = g.latch;
-    SPass& S = *g.s_bend->E[0]->passes[0];
-    cmd.set_States(S.state);
-    cmd.set_CS(S.cs);
-    cmd.set_Constants(S.constants);
-    if (S.T)
-        cmd.set_Textures(S.T);
+    cmd.set_Shader(g.s_bend);
     const u32 gx = std::min(count, 32768u), gy = (count + gx - 1) / gx;
     cmd.set_c("da_plant_jobs0", float(first), float(count), float(gx), 0.f);
     set_bend(cmd);
@@ -1964,10 +1959,7 @@ bool mesh_cut(CBackend& cmd, const MeshShaders& s, const GpuBuffer& items, const
     const bool hzb = view && ps_r__trees_occlusion && da_hzb_build_stage(cmd);
     if (view)
         planes = g.cut_planes;
-    SPass& S = *s.cut->E[0]->passes[0];
-    cmd.set_States(S.state);
-    cmd.set_CS(S.cs);
-    cmd.set_Constants(S.constants);
+    cmd.set_Shader(&*s.cut);
     cmd.set_c("da_tree_mesh_cut", float(row0), float(rows), 0.f, 0.f);
     for (u32 k = 0; k < 6; ++k)
         cmd.set_ca("da_tree_cut_planes", k, planes[k].x, planes[k].y, planes[k].z, planes[k].w);

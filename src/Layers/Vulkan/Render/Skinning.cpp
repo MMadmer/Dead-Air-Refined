@@ -325,7 +325,7 @@ void skinning_flush()
 
     CGpuTimerScope gpu(CGpuTimers::Skinning);
     gvk::SaveComputeSection(context, 0, 2);
-    context->CSSetShader(g_skinning.shader, nullptr, 0);
+    context->CSSetShader(g_skinning.shader);
     // A chunk is a dispatch: claims fill the chunks in their order.
     for (u32 first = 0, group = 0; first < claims.size();)
     {

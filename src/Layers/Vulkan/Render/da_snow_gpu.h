@@ -240,12 +240,7 @@ inline void dispatch(CBackend& cmd, const Compute& pass, u32 gx, u32 gy, u32 gz,
 {
     if (!gx || !gy || !gz)
         return;
-    SPass& P = *pass.shader->E[0]->passes[0];
-    cmd.set_States(P.state);
-    cmd.set_CS(P.cs);
-    cmd.set_Constants(P.constants);
-    if (P.T)
-        cmd.set_Textures(P.T);
+    cmd.set_Shader(&*pass.shader);
     constants();
     for (const auto& [slot, srv] : srvs)
         cmd.set_Resource(gvk::Stage::CS, slot, srv);

@@ -163,19 +163,15 @@ void FrontContext::SetConstants(const gvk::ConstantBinding* bindings, UINT count
     m_stream->Commit(cmd, bytes);
 }
 
-// Class instances are not supported by the layer: the shader alone goes over.
-#define XRVK_FRONT_SHADER(Name, Type)                                                                                 \
-    void FrontContext::Name(Type* shader, gvk::ClassInstance* const*, UINT)                       \
-    {                                                                                                                \
-        m_stream->Run([shader](Context& c) { c.Context::Name(shader, nullptr, 0); });                                \
-    }
-XRVK_FRONT_SHADER(VSSetShader, gvk::VertexShader)
-XRVK_FRONT_SHADER(PSSetShader, gvk::PixelShader)
-XRVK_FRONT_SHADER(GSSetShader, gvk::GeometryShader)
-XRVK_FRONT_SHADER(HSSetShader, gvk::HullShader)
-XRVK_FRONT_SHADER(DSSetShader, gvk::DomainShader)
-XRVK_FRONT_SHADER(CSSetShader, gvk::ComputeShader)
-#undef XRVK_FRONT_SHADER
+void FrontContext::SetProgram(gvk::Program* program)
+{
+    m_stream->Run([program](Context& c) { c.Context::SetProgram(program); });
+}
+
+void FrontContext::CSSetShader(gvk::ComputeShader* shader)
+{
+    m_stream->Run([shader](Context& c) { c.Context::CSSetShader(shader); });
+}
 
 void FrontContext::IASetInputLayout(gvk::InputLayout* layout)
 {

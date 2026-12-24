@@ -138,11 +138,7 @@ void da_vrs_point_alias(DaVrsTargets& s, gvk::Texture2D* surface)
 void da_vrs_compute(CBackend& cmd_list, ref_shader& shader, gvk::UnorderedAccessView* u0,
     gvk::UnorderedAccessView* u1, u32 groups_x, u32 groups_y, const std::function<void()>& constants)
 {
-    SPass& P = *shader->E[0]->passes[0];
-    cmd_list.set_States(P.state);
-    cmd_list.set_CS(P.cs);
-    cmd_list.set_Constants(P.constants);
-    cmd_list.set_Textures(P.T);
+    cmd_list.set_Shader(shader);
     constants();
     auto* ctx = HW.get_context(cmd_list.context_id);
     gvk::UnorderedAccessView* uavs[2] = {u0, u1};

@@ -282,7 +282,7 @@ bool DaRtSection::dispatch(const DaRtDispatch& d)
     for (u32 i = 0; i < da_rt_max_tables; ++i)
         push.tables[i] = d.tables[i] ? d.tables[i] : empty;
     push.raw_output = d.raw_output ? d.raw_output : da_rt_address(g_rt_device.empty_uav);
-    m_context->CSSetShader(d.pipeline, nullptr, 0);
+    m_context->CSSetShader(d.pipeline);
     m_context->CSSetUnorderedAccessViews(0, da_rt_max_outputs, outputs, nullptr);
     m_context->SetShaderResources(gvk::Stage::CS, 0, da_rt_max_inputs + 1, inputs);
     gvk::SetComputePushConstants(m_context, &push, sizeof(push));

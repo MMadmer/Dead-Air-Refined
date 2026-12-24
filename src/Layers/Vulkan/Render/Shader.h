@@ -70,18 +70,41 @@ struct resptrcode_geom : public resptr_base<SGeometry>
 using ref_geom = resptr_core<SGeometry, resptrcode_geom>;
 
 //////////////////////////////////////////////////////////////////////////
+// The shaders of the graphics stages, once for every set of them: passes that differ in their states, constants or
+// textures alone share it.
+struct SProgram : public xr_resource_flagged
+{
+    gvk::Program* sh{}; // null without a vertex shader
+    ref_vs vs;
+    ref_ps ps;
+    ref_gs gs;
+    ref_hs hs;
+    ref_ds ds;
+    bool tessellated{};
+
+    SProgram() = default;
+    ~SProgram();
+
+    bool equal(const SProgram& other) const;
+    // Lets go of the shaders, for a program that is being put together.
+    void clear();
+};
+using ref_program = resptr_core<SProgram, resptr_base<SProgram>>;
+
+//////////////////////////////////////////////////////////////////////////
+// All that a pass binds, found when it is made: the program with the layout of its sets and the hash its pipelines are
+// looked up by, the blocks and the slots of the constants, the slots of the textures. What the shaders declare is met by
+// name there, the shaders of a mod like the others, and setting the pass looks nothing up.
 struct SPass : public xr_resource_flagged
 {
     ref_state state; // Generic state, like Z-Buffering, samplers, etc
-    ref_ps ps;
-    ref_vs vs;
-    ref_gs gs; // may be NULL = don't use geometry shader at all
-    ref_hs hs; // may be NULL = don't use hull shader at all
-    ref_ds ds; // may be NULL = don't use domain shader at all
-    ref_cs cs; // may be NULL = don't use compute shader at all
+    ref_program program;
+    ref_cs cs; // a compute pass's alone: it runs instead of the program
     ref_ctable constants; // may be NULL
 
     ref_texture_list T;
+
+    bool compute() const { return !!cs; }
 
     SPass() = default;
     ~SPass();

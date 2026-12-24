@@ -988,6 +988,33 @@ HRESULT Device::CreateComputeShader(const void* bytecode, SIZE_T size, gvk::Clas
     return CreateShader<ComputeShader>(this, Stage::CS, bytecode, size, linkage, shader);
 }
 
+HRESULT Device::CreateProgram(const gvk::ProgramDesc& desc, gvk::Program** program)
+{
+    if (program)
+        *program = nullptr;
+    return Guarded([&]() -> HRESULT {
+        Program* made = new Program(this);
+        bool whole = false;
+        try
+        {
+            whole = made->Make(desc);
+        }
+        catch (...)
+        {
+            made->Release();
+            throw;
+        }
+        if (!whole)
+        {
+            Log("! a program was refused (vs %s, ps %s)", desc.vs ? ShaderName(static_cast<VertexShader*>(desc.vs)).c_str() : "-",
+                desc.ps ? ShaderName(static_cast<PixelShader*>(desc.ps)).c_str() : "-");
+            made->Release();
+            return E_INVALIDARG;
+        }
+        return HandOut(made, program);
+    });
+}
+
 // ============================================================================================
 // State objects
 // ============================================================================================

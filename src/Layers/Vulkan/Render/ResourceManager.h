@@ -150,6 +150,7 @@ private:
     // lists
     ByContent<STextureList> lst_textures;
     // main shader-array
+    ByContent<SProgram> v_programs;
     ByContent<SPass> v_passes;
     ByContent<ShaderElement> v_elements;
     ByContent<Shader> v_shaders;
@@ -224,6 +225,9 @@ public:
 
     SVS* _CreateVS(cpcstr shader, u32 flags = 0);
     void _DeleteVS(const SVS* VS);
+
+    SProgram* _CreateProgram(const SProgram& proto);
+    void _DeleteProgram(const SProgram* program);
 
     SPass* _CreatePass(const SPass& proto);
     void _DeletePass(const SPass* P);

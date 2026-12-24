@@ -132,7 +132,7 @@ bool ready(const ref_shader& s)
     if (!s || !s->E[0] || s->E[0]->passes.empty())
         return false;
     const SPass& p = *s->E[0]->passes[0];
-    return (p.vs && p.vs->sh && p.ps && p.ps->sh) || (p.cs && p.cs->sh);
+    return p.compute() || (p.program->sh && p.program->ps && p.program->ps->sh);
 }
 
 template <size_t N>
@@ -614,10 +614,7 @@ void cover(CBackend& cmd, const xr_vector<u32>& cells, u32 levels, bool stock)
     if (!n)
         return;
     upload(cmd, g_sh.cells_b, 0, cells.data(), u32(cells.size() * 4));
-    SPass& S = *g_sh.s_cover->E[0]->passes[0];
-    cmd.set_States(S.state);
-    cmd.set_CS(S.cs);
-    cmd.set_Constants(S.constants);
+    cmd.set_Shader(g_sh.s_cover);
     cmd.set_c("da_tree_bake_c", float(ps_r__aref_quality) / 255.f, float(levels), stock ? 1.f : 0.f, 0.f);
     cmd.set_Resource(gvk::Stage::CS, 0, g_sh.stage_d.all);
     cmd.set_Resource(gvk::Stage::CS, 1, g_sh.cells_b.srv);
@@ -1275,7 +1272,7 @@ bool cut_out(const FTreeVisual* v)
 {
     if (!v->shader || !v->shader->E[0] || v->shader->E[0]->passes.empty())
         return false;
-    const ref_ps& ps = v->shader->E[0]->passes[0]->ps;
+    const ref_ps& ps = v->shader->E[0]->passes[0]->program->ps;
     return ps && ps->cName.c_str() && strstr(ps->cName.c_str(), "_aref");
 }
 

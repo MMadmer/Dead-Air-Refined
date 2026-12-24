@@ -67,11 +67,11 @@ void CBlender_Compile::r_dx11Texture(LPCSTR ResourceName, LPCSTR texture)
             ++bound;
         }
     };
-    bind_at(dest.ps);
-    bind_at(dest.vs);
-    bind_at(dest.gs);
-    bind_at(dest.hs);
-    bind_at(dest.ds);
+    bind_at(program.ps);
+    bind_at(program.vs);
+    bind_at(program.gs);
+    bind_at(program.hs);
+    bind_at(program.ds);
     bind_at(dest.cs);
     if (!bound)
         passTextures.emplace_back(C->samp.index, tex);
@@ -157,18 +157,15 @@ void CBlender_Compile::r_Pass(LPCSTR _vs, LPCSTR _gs, LPCSTR _ps, bool bFog, BOO
     PassSET_Blend(bABlend, abSRC, abDST, aTest, aRef);
 
     // Create shaders
-    SPS* ps = RImplementation.Resources->_CreatePS(_ps);
-    SVS* vs = RImplementation.Resources->_CreateVS(_vs);
-    SGS* gs = RImplementation.Resources->_CreateGS(_gs);
-    dest.ps = ps;
-    dest.vs = vs;
-    dest.gs = gs;
-    dest.hs = RImplementation.Resources->_CreateHS("null");
-    dest.ds = RImplementation.Resources->_CreateDS("null");
-    dest.cs = RImplementation.Resources->_CreateCS("null");
-    ctable.merge(&dest.ps->constants);
-    ctable.merge(&dest.vs->constants);
-    ctable.merge(&dest.gs->constants);
+    program.ps = RImplementation.Resources->_CreatePS(_ps);
+    program.vs = RImplementation.Resources->_CreateVS(_vs);
+    program.gs = RImplementation.Resources->_CreateGS(_gs);
+    program.hs = RImplementation.Resources->_CreateHS("null");
+    program.ds = RImplementation.Resources->_CreateDS("null");
+    dest.cs = nullptr;
+    ctable.merge(&program.ps->constants);
+    ctable.merge(&program.vs->constants);
+    ctable.merge(&program.gs->constants);
 }
 
 void CBlender_Compile::r_TessPass(LPCSTR vs, LPCSTR hs, LPCSTR ds, LPCSTR gs, LPCSTR ps, bool bFog, BOOL bZtest,
@@ -176,17 +173,21 @@ void CBlender_Compile::r_TessPass(LPCSTR vs, LPCSTR hs, LPCSTR ds, LPCSTR gs, LP
 {
     r_Pass(vs, gs, ps, bFog, bZtest, bZwrite, bABlend, abSRC, abDST, aTest, aRef);
 
-    dest.hs = RImplementation.Resources->_CreateHS(hs);
-    dest.ds = RImplementation.Resources->_CreateDS(ds);
+    program.hs = RImplementation.Resources->_CreateHS(hs);
+    program.ds = RImplementation.Resources->_CreateDS(ds);
 
-    ctable.merge(&dest.hs->constants);
-    ctable.merge(&dest.ds->constants);
+    ctable.merge(&program.hs->constants);
+    ctable.merge(&program.ds->constants);
 }
 
 void CBlender_Compile::r_ComputePass(LPCSTR cs)
 {
-    dest.cs = RImplementation.Resources->_CreateCS(cs);
+    RS.Invalidate();
+    ctable.clear();
+    passTextures.clear();
 
+    program.clear();
+    dest.cs = RImplementation.Resources->_CreateCS(cs);
     ctable.merge(&dest.cs->constants);
 }
 } // namespace xray::render

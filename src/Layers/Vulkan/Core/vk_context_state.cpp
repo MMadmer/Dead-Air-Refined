@@ -173,30 +173,19 @@ struct DepthDefaults
     VkStencilOpState face{VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_COMPARE_OP_ALWAYS, 0xFF, 0xFF, 0};
 };
 
-void SetShader(Context& c, Stage stage, gvk::DeviceChild* shader, UINT numInstances)
+// A stage whose shader stays keeps its set.
+void SetStage(Context& c, Stage stage, Shader* shader)
 {
-    if (numInstances)
-        Once("shader class instances are not supported; ignored");
     StageBindings& sb = c.stages[u32(stage)];
-    if (sb.shaderIface == shader)
+    if (sb.shader == shader)
         return;
-    Shader* next = Shader::From(shader, stage);
-    sb.shader = next;
-    Assign(sb.shaderIface, shader);
+    sb.shader = shader;
     sb.dirty = true;
     sb.offsetsDirty = true;
-    if (stage == Stage::CS)
-    {
-        c.applied.computeSetBound = false;
-    }
-    else
-    {
-        c.applied.pipelineDirty = true;
-        c.applied.hazardsDirty = true;
-        c.applied.sharedDirty |= next && next->iface.sharedBlocks;
-        if (stage == Stage::VS)
-            c.applied.vertexInputDirty = true;
-    }
+    c.applied.hazardsDirty = true;
+    c.applied.sharedDirty |= shader && shader->iface.sharedBlocks;
+    if (stage == Stage::VS)
+        c.applied.vertexInputDirty = true;
 }
 
 // The first `num` of a stage's slots, each AddRef'd.
@@ -403,23 +392,6 @@ bool TakeOffsets(StageBindings& sb)
 }
 } // namespace
 
-const PipelineLayout* Context::GraphicsLayout(const SetLayout* const (&sets)[kGraphicsStages])
-{
-    uintptr_t h = 0;
-    for (const SetLayout* s : sets)
-        h = (h ^ uintptr_t(s)) * 0x9E3779B97F4A7C15ull;
-    LayoutSlot& slot = layoutSlots[(h >> 58) & 63];
-    if (slot.layout && std::equal(std::begin(sets), std::end(sets), std::begin(slot.sets)))
-        return slot.layout;
-    const PipelineLayout* layout = m_device->layouts.Graphics(sets);
-    if (layout)
-    {
-        std::copy(std::begin(sets), std::end(sets), std::begin(slot.sets));
-        slot.layout = layout;
-    }
-    return layout;
-}
-
 // The set all the stages share. Every graphics layout begins with it, so it stays bound from pipeline to pipeline.
 bool Context::BindShared(const PipelineLayout* layout)
 {
@@ -469,14 +441,15 @@ bool Context::BindShared(const PipelineLayout* layout)
     return true;
 }
 
-VkPipeline Context::GraphicsPipeline(const GraphicsPipelineDesc& d, u64 hash, const PipelineLayout* layout)
+VkPipeline Context::GraphicsPipeline(const GraphicsPipelineDesc& d)
 {
+    const u64 hash = d.Hash();
     // An optimized pipeline that replaced a fast-linked one shows as a new generation.
     const u64 generation = m_device->pipelines.Generation();
     PipelineSlot& slot = pipelineSlots[(hash ^ (hash >> 29)) & 255];
     if (slot.pipeline && slot.hash == hash && slot.generation == generation)
         return slot.pipeline;
-    const VkPipeline pipeline = m_device->pipelines.Graphics(d, hash, layout);
+    const VkPipeline pipeline = m_device->pipelines.Graphics(d, hash);
     if (pipeline)
         slot = {hash, generation, pipeline};
     return pipeline;
@@ -559,11 +532,12 @@ void Context::ReleaseBindings()
         sb.srvOutputs = 0;
         for (gvk::SamplerState*& s : sb.samplers)
             Assign(s, static_cast<gvk::SamplerState*>(nullptr));
-        Assign(sb.shaderIface, static_cast<gvk::DeviceChild*>(nullptr));
         sb.shader = nullptr;
         sb.dirty = true;
         sb.offsetsDirty = true;
     }
+    Assign(program, static_cast<gvk::Program*>(nullptr));
+    Assign(computeShader, static_cast<gvk::ComputeShader*>(nullptr));
     Assign(inputLayout, static_cast<gvk::InputLayout*>(nullptr));
     for (VertexBufferBinding& vb : vbs)
     {
@@ -738,11 +712,7 @@ bool Context::PrepareDraw(bool indexed)
     if (applied.pipelineDirty || applied.pipelineGeneration != dev->pipelines.Generation())
     {
         GraphicsPipelineDesc d;
-        d.vs = vs;
-        d.hs = stages[u32(Stage::HS)].shader;
-        d.ds = stages[u32(Stage::DS)].shader;
-        d.gs = stages[u32(Stage::GS)].shader;
-        d.ps = stages[u32(Stage::PS)].shader;
+        static_cast<GraphicsStages&>(d) = static_cast<Program*>(program)->Stages();
         if (!dev->vertexInputDynamic)
             d.inputLayout = inputLayout ? static_cast<InputLayout*>(inputLayout) : nullptr;
         if (!dev->eds3Blend)
@@ -780,27 +750,15 @@ bool Context::PrepareDraw(bool indexed)
         }
         d.samples = dev->eds3Samples ? 1 : samples;
         d.shadingRate = m_renderingKey.rate != VK_NULL_HANDLE;
-        // The pipeline layout from the stages' set layouts.
-        const SetLayout* sets[kGraphicsStages]{};
-        const Stage order[kGraphicsStages] = {Stage::VS, Stage::PS, Stage::GS, Stage::HS, Stage::DS};
-        for (u32 i = 0; i < kGraphicsStages; ++i)
-        {
-            const Shader* s = stages[u32(order[i])].shader;
-            sets[i] = s ? s->setLayout : nullptr;
-        }
-        // The bound pipeline's own description (a rate image, the targets or a state object came back the same; the
-        // stages' set layouts follow their shaders): nothing to look up.
+        // The bound pipeline's own description (a rate image, the targets or a state object came back the same):
+        // nothing to look up.
         const u64 content = d.Content();
         if (applied.pipeline && applied.layout && d == applied.desc && content == applied.descContent &&
             applied.pipelineGeneration == dev->pipelines.Generation())
             applied.pipelineDirty = false;
         else
         {
-            const PipelineLayout* layout = GraphicsLayout(sets);
-            if (!layout)
-                return false;
-            const u64 hash = HashCombine(d.Hash(), layout->hash);
-            const VkPipeline pipeline = GraphicsPipeline(d, hash, layout);
+            const VkPipeline pipeline = GraphicsPipeline(d);
             if (!pipeline)
                 return false;
             if (pipeline != applied.pipeline)
@@ -809,13 +767,12 @@ bool Context::PrepareDraw(bool indexed)
                 Stat(Device::StatPipelineBinds);
                 applied.pipeline = pipeline;
             }
-            if (layout != applied.layout)
+            if (d.layout != applied.layout)
             {
-                applied.layout = layout;
+                applied.layout = d.layout;
                 applied.setsBound = false;
                 applied.bindlessBound = false;
             }
-            applied.pipelineHash = hash;
             applied.desc = d;
             applied.descContent = content;
             applied.pipelineGeneration = dev->pipelines.Generation();
@@ -1515,12 +1472,31 @@ void Context::SetSamplers(gvk::Stage stage, UINT start, UINT num, gvk::SamplerSt
     }
 }
 
-void Context::VSSetShader(gvk::VertexShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::VS, shader, numInst); }
-void Context::HSSetShader(gvk::HullShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::HS, shader, numInst); }
-void Context::DSSetShader(gvk::DomainShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::DS, shader, numInst); }
-void Context::GSSetShader(gvk::GeometryShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::GS, shader, numInst); }
-void Context::PSSetShader(gvk::PixelShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::PS, shader, numInst); }
-void Context::CSSetShader(gvk::ComputeShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::CS, shader, numInst); }
+void Context::SetProgram(gvk::Program* next)
+{
+    if (next == program)
+        return;
+    const GraphicsStages s = next ? static_cast<Program*>(next)->Stages() : GraphicsStages{};
+    SetStage(*this, Stage::VS, s.vs);
+    SetStage(*this, Stage::HS, s.hs);
+    SetStage(*this, Stage::DS, s.ds);
+    SetStage(*this, Stage::GS, s.gs);
+    SetStage(*this, Stage::PS, s.ps);
+    applied.pipelineDirty = true;
+    // Last: the program there was holds the shaders compared above.
+    Assign(program, next);
+}
+
+void Context::CSSetShader(gvk::ComputeShader* shader)
+{
+    if (!Assign(computeShader, shader))
+        return;
+    StageBindings& sb = stages[u32(Stage::CS)];
+    sb.shader = static_cast<ComputeShader*>(shader);
+    sb.dirty = true;
+    sb.offsetsDirty = true;
+    applied.computeSetBound = false;
+}
 
 void Context::CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs,
     const UINT* counts)
@@ -1815,7 +1791,7 @@ void Context::SaveSection(UINT srvs, UINT uavs)
     s.srvCount = (std::min)(srvs, kMaxSRVs);
     s.uavCount = (std::min)(uavs, kMaxUAVs);
     const StageBindings& cs = stages[u32(Stage::CS)];
-    s.shader = static_cast<gvk::ComputeShader*>(cs.shaderIface);
+    s.shader = computeShader;
     if (s.shader)
         s.shader->AddRef();
     GetRange(cs.srv, s.srvCount, s.srvs.data());
@@ -1835,7 +1811,7 @@ void Context::RestoreSection()
     const gvk::ConstantBinding constants{s.constants, 0, Stage::CS};
     SetConstants(&constants, 1);
     SetSamplers(Stage::CS, 0, UINT(s.samplers.size()), s.samplers.data());
-    CSSetShader(s.shader, nullptr, 0);
+    CSSetShader(s.shader);
     const auto release = [](auto* object) {
         if (object)
             object->Release();

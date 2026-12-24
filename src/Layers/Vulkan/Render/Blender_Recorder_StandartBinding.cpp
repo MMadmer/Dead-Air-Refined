@@ -1342,7 +1342,7 @@ void CBlender_Compile::SetMapping()
             i_Address(S->samp.index, gvk::TADDRESS_WRAP);
             i_Filter(S->samp.index, gvk::TEXF_LINEAR, gvk::TEXF_LINEAR, gvk::TEXF_LINEAR);
         };
-        repeat(dest.vs);
+        repeat(program.vs);
         repeat(dest.cs);
     }
 }
