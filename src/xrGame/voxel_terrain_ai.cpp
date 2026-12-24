@@ -91,7 +91,7 @@ public:
             {
                 if (all)
                 {
-                    xr_parallel_for(TaskRange<size_t>(m_covered, m_changed.size()), [this](const TaskRange<size_t>& range) {
+                    xr_parallel_for("ai: dug ground", TaskRange<size_t>(m_covered, m_changed.size()), [this](const TaskRange<size_t>& range) {
                         for (size_t i = range.begin(); i != range.end(); ++i)
                             m_covers[i] = cover(m_changed[i]);
                     });

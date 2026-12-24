@@ -1,18 +1,18 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The lane the game's data comes over (docs/dead-air/ASSETS.md). A piece of work is loaded on a loader's thread - its file
-// read and parsed, its device objects made - and finished on the game thread, step by step, within the time a frame gives.
-// What is needed sooner goes first, what nobody needs any more is dropped.
+// The lane the game's data comes over (docs/dead-air/ASSETS.md). A piece of work is loaded by a job of the background - its
+// file read and parsed, its device objects made - and finished on the game thread, step by step, within the time a frame
+// gives. What is needed sooner goes first, what nobody needs any more is dropped.
 #pragma once
 
 #include "xrCommon/xr_vector.h"
+#include "xrCore/Threading/Task.hpp"
 
 #include <chrono>
 #include <condition_variable>
 #include <memory>
 #include <mutex>
-#include <thread>
 
 namespace Assets
 {
@@ -59,7 +59,7 @@ public:
 class Lane
 {
 public:
-    // The loaders at work beside the frames of a game in play; while a level loads all of them are.
+    // The loaders beside the frames of a game in play; while a level loads there are as many as start allows.
     static constexpr u32 IN_PLAY = 2;
 
     // While one lives no loader loads, and none does when it has been made: for a change of what the loaders read. The
@@ -81,9 +81,10 @@ public:
     Lane(const Lane&) = delete;
     Lane& operator=(const Lane&) = delete;
 
-    // The game thread's. Without loaders the work waits for finish_now, finish_all_of or start.
+    // The game thread's. From here on so many pieces may be loaded at once; before it they wait for finish_now or
+    // finish_all_of.
     void start(u32 loaders);
-    // The loaders end, what is not finished is dropped.
+    // The last loader is waited for, what is not finished is dropped.
     void stop();
     void all_at_work(bool all);
 
@@ -148,7 +149,10 @@ private:
     using Guard = std::unique_lock<std::mutex>;
     using Heap = xr_vector<Entry>;
 
-    void run();
+    // A loader: a job that loads one piece, the best there is when its turn comes.
+    void run(bool spare);
+    // Sends the next loader if there is something for it. It sends the one after it as it begins.
+    void send();
     [[nodiscard]] Slot* slot_of(Ticket ticket);
     void enqueue(Heap& heap, u32 place, State state);
     bool any(Heap& heap);
@@ -164,21 +168,21 @@ private:
     void drop_where(Which&& which);
 
     mutable std::mutex m_lock;
-    std::condition_variable m_wake;
     std::condition_variable m_come;
     xr_vector<Slot> m_slots;
     xr_vector<u32> m_free;
     Heap m_queued;
     Heap m_loaded;
     u64 m_turn{};
-    xr_vector<std::thread> m_loaders;
-    u32 m_started{};
-    u32 m_loading{};
-    // Those of m_loading that were only prefetched as they began.
-    u32 m_spare{};
+    // The loaders that have not ended, and whether one of the two kinds has been sent and has not begun: one for what is
+    // needed, one for what is only prefetched.
+    xr_vector<TaskHandle> m_loaders;
+    bool m_sent[2]{};
+    u32 m_most{};
     u32 m_allowed{IN_PLAY};
+    u32 m_loading{};
+    u32 m_spare{}; // of m_loading
     u32 m_pauses{};
-    bool m_stopping{};
 };
 
 // The one lane of the program. The engine starts it with the renderer and pumps it every frame.

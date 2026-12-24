@@ -1084,7 +1084,7 @@ public:
                 }
         if (files.empty())
             return;
-        xr_parallel_for(TaskRange<size_t>(0, files.size(), 1), [this, &files](const TaskRange<size_t>& range) {
+        xr_parallel_for("trees: models", TaskRange<size_t>(0, files.size(), 1), [this, &files](const TaskRange<size_t>& range) {
             for (size_t i = range.begin(); i != range.end(); ++i)
                 read_model(files[i].name, files[i].species, *files[i].model);
         });
@@ -2742,7 +2742,7 @@ public:
             if (tris[t].material < tree_mtl.size() && tree_mtl[tris[t].material])
                 candidates.push_back(t);
         xr_vector<s32> goes(candidates.size(), -1);
-        xr_parallel_for(TaskRange<size_t>(0, candidates.size(), 4096), [&](const TaskRange<size_t>& range) {
+        xr_parallel_for("trees: collision", TaskRange<size_t>(0, candidates.size(), 4096), [&](const TaskRange<size_t>& range) {
             for (size_t i = range.begin(); i != range.end(); ++i)
             {
                 const CDB::TRI& T = tris[candidates[i]];

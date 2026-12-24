@@ -24,6 +24,7 @@ else()
         hitches_tests.cpp
         image_tests.cpp
         ini_tests.cpp
+        jobs_tests.cpp
         kernel_tests.cpp
         layers_tests.cpp
         limbs_tests.cpp

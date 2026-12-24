@@ -1642,7 +1642,7 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
 // The frame's moving objects, gathered by a worker from Calculate on (da_rt_frame_collect).
 struct DaRtCollectJob
 {
-    Task* task{};
+    TaskHandle task;
     u32 frame{u32(-1)};
     xr_vector<DaRtRigidCandidate> rigid;
     xr_vector<DaRtSkinCandidate> skin;
@@ -2273,8 +2273,7 @@ void da_rt_frame_collect()
     g_rt_collect.frame = Device.dwFrame;
     g_rt_collect.rigid.clear();
     g_rt_collect.skin.clear();
-    g_rt_collect.task = &TaskScheduler->AddTask([] {
-        const Prof::Zone zone("rays: moving objects");
+    g_rt_collect.task = TaskScheduler->AddTask("rays: moving objects", [] {
         da_rt_collect_dynamic(g_rt_collect.rigid, g_rt_collect.skin, g_rt_collect.complete);
     });
 }
@@ -2282,9 +2281,8 @@ void da_rt_frame_collect()
 void da_rt_frame_scene(CBackend& cmd_list)
 {
     UNUSED(cmd_list);
-    // Joined before any way out: a task slot left for a later frame would be recycled under it.
-    if (Task* task = std::exchange(g_rt_collect.task, nullptr))
-        TaskScheduler->Wait(*task);
+    // Before any way out: the task writes what is cleared below.
+    TaskScheduler->Wait(g_rt_collect.task);
     // Used up by the end of this call on every path: the candidates hold texture references, which must not outlive the
     // level or the resource manager.
     struct CollectDrop

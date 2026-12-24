@@ -56,7 +56,7 @@ frame (`Deferred`: the table of passes).
 
 What the program is made of for the whole of its run is a table of services (`src/xrEngine/Start/EngineServices.cpp`):
 the name, the services it needs, how it starts and how it stops. Nothing else holds the order. A service starts when all
-it needs are up - on the primary thread in the order of the table, or beside it on a worker (`Lane::Beside`: the sound,
+it needs are up - on the primary thread in the order of the table, or beside it as a job (`Lane::Beside`: the sound,
 the input devices, files that wait for the disk) - and the services stop on the primary thread in the reverse of the order
 they came up in, so what a service needs is there until it has stopped. A need that is no service and needs that go round
 in a circle end the start with the names (`src/xrEngine/Start/Services.h`); `src/tests/start_tests.cpp` holds the engine's
@@ -223,11 +223,32 @@ another level take the states of all of them first (`StatesToServer`), because t
 
 ## 4. Jobs
 
-`TaskScheduler` (`src/xrCore/Threading`) has two lanes. **Frame**: short work somebody waits for within the frame, on
-every core; a wait runs only work of its own group. **Background**: loading, encoding, baking, compiling, on threads of
-low priority that a frame never waits for. A task is named, is referred to by a handle with a generation, and may be the
-continuation of others. A subsystem makes a thread of its own only when it waits on a device or the operating system.
-Lua runs on the thread that owns it.
+`TaskScheduler` (`src/xrCore/Threading/TaskManager.hpp`) has two lanes.
+
+| Lane | Added by | What for | Threads |
+|---|---|---|---|
+| Frame | `AddTask`, `ForEachIndex`, `xr_parallel_for` | short work somebody waits for within the frame | the primary one and a worker for every other processor thread |
+| Background | `AddJob` with a `JobPriority` | loading, encoding, baking, compiling: work of any length that no frame waits for | as many as there are workers, below the threads of the frame |
+
+- **A task has a name and a handle.** The name is its zone in the profiler (section 7), so the work itself needs none. The
+  handle has a generation: it may be kept for as long as anybody likes and never comes to mean another task.
+- **What comes after.** `After{first, second}` begins a task when others have finished, in either lane; nothing blocks for
+  it. Jobs that each follow the last of their owner are a queue: no thread, no lock around the whole, one at a time and in
+  order.
+- **Parts.** A task adds parts to itself by its handle and is finished when they are. A loop within a task is of the task's
+  group too.
+- **A wait** runs what it waits for if nobody has begun it, then what belongs to it, and nothing else: it lasts no longer
+  than its own work. A task of the frame waits for no job.
+- **The background gives way.** `High` is what somebody waits for: it begins at once, whatever else is at work. `Normal`
+  and `Low` never take the last thread, and while the player plays (`SetInPlay`) they share a quarter of the processor, on
+  its economical cores where it has them. A `Low` job nobody has begun when the game ends is left undone. A loop in a job
+  is done by the threads of the background.
+- **Per thread.** What is kept once for a thread - a mask, a solver - has `GetThreadsCount()` places and is found by
+  `GetCurrentWorkerID()`, for both lanes.
+- **The end.** `Stop()` finishes the jobs before the file system and the memory go; what is added later is done on the spot.
+
+A subsystem makes a thread of its own only when it waits on a device, the network or the operating system. Lua runs on the
+thread that owns it. `src/tests/jobs_tests.cpp` holds the rules.
 
 `Random` is a stream of numbers of its own on every thread (`src/xrCore/_random.h`), grown from one seed of the process,
 which `-random_seed <number>` sets; the main thread's is stream zero, so its numbers can be repeated. What has to come

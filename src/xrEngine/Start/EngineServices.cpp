@@ -65,14 +65,13 @@ void start_core()
 }
 
 // The shader caches under the engine's old names and the cache of built collision are read by nothing any more, nor are
-// the indices of archives that are gone: megabytes a player would never find to delete. The game starts and ends without
-// waiting for it.
+// the indices of archives that are gone: megabytes a player would never find to delete. The game starts without waiting
+// for it.
 void remove_stale_caches()
 {
     string_path app_data;
     FS.update_path(app_data, "$app_data_root$", "");
-    Threading::SpawnThread("Stale caches", [folder = xr_string(app_data)] {
-        Platform::set_thread_priority(Platform::ThreadPriority::lowest);
+    TaskScheduler->AddJob(JobPriority::Low, "stale caches", [folder = xr_string(app_data)] {
         std::error_code error;
         for (pcstr name : {"shaders_cache_oxr", "shaders_cache_xfr", "cdb_cache"})
             std::filesystem::remove_all(std::filesystem::path(folder.c_str()) / name, error);

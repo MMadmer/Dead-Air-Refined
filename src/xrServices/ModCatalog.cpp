@@ -7,6 +7,7 @@
 #include "GameClient.h"
 #include "ModUpdateService.h"
 
+#include "xrCore/Threading/TaskManager.hpp"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrNet/Encoding.h"
@@ -228,35 +229,33 @@ u32 leading_zero_bits(const Net::Digest& digest)
     return bits;
 }
 
-// The smallest-effort nonce search there is: every thread walks its own residue class, the first
+// The smallest-effort nonce search there is: every thread walks a residue class of its own, the first
 // hit stops them all. False when stopped from outside.
 bool proof_of_work(std::string_view prefix, u32 bits, u64& nonce, const std::stop_token& stop)
 {
     // hashed once: every attempt adds its nonce to a copy
     Net::Sha256 base;
     base.Append(prefix.data(), prefix.size());
-    const u32 threads = std::clamp<u32>(std::thread::hardware_concurrency(), 1, 16);
+    constexpr size_t classes = 16;
     std::atomic_bool found{};
     std::atomic<u64> result{};
-    xr_vector<std::jthread> workers;
-    for (u32 t = 0; t != threads; ++t)
-    {
-        workers.emplace_back([&, t] {
-            char digits[24];
-            Net::Digest digest;
-            for (u64 candidate = t; !found.load(std::memory_order_relaxed) && !stop.stop_requested(); candidate += threads)
-            {
-                const auto end = std::to_chars(std::begin(digits), std::end(digits), candidate).ptr;
-                Net::Sha256 attempt = base;
-                attempt.Append(digits, static_cast<size_t>(end - digits));
-                if (!attempt.Finish(digest))
-                    return;
-                if (leading_zero_bits(digest) >= bits && !found.exchange(true))
-                    result.store(candidate);
-            }
-        });
-    }
-    workers.clear();
+    const auto walk = [&](const size_t first) {
+        char digits[24];
+        Net::Digest digest;
+        for (u64 candidate = first; !found.load(std::memory_order_relaxed) && !stop.stop_requested(); candidate += classes)
+        {
+            const auto end = std::to_chars(std::begin(digits), std::end(digits), candidate).ptr;
+            Net::Sha256 attempt = base;
+            attempt.Append(digits, static_cast<size_t>(end - digits));
+            if (!attempt.Finish(digest))
+                return;
+            if (leading_zero_bits(digest) >= bits && !found.exchange(true))
+                result.store(candidate);
+        }
+    };
+    constexpr pcstr name = "proof of work";
+    TaskScheduler->Wait(TaskScheduler->AddJob(
+        JobPriority::Normal, name, [&walk] { TaskScheduler->ForEachIndex(name, classes, walk); }));
     nonce = result.load();
     return found.load();
 }

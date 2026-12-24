@@ -77,8 +77,8 @@ upper bound of the true one), in metres.
 At the level's load (`da_clusters_level_load`, after every level visual is known) the candidates are gathered on the main
 thread: the level's own normal and progressive visuals over its vertex and index buffers (a progressive visual by its
 first sliding window: the full detail), each with its fast geometry where it has one (`level.geomX`: the positions alone,
-welded - the shadow maps' opaque casters, as the stock draws take them). Worker threads under the game's priority read
-`level.geom` and `level.geomX` back (the GPU buffers keep no copy) and build both hierarchies of every visual, the
+welded - the shadow maps' opaque casters, as the stock draws take them). A job of the background reads
+`level.geom` and `level.geomX` back (the GPU buffers keep no copy) and builds both hierarchies of every visual, the
 biggest first; the result is kept in `$app_data_root$\cache\clusters\<level>_<key>_<version>.bin` (the key over the
 visuals' ranges and the file's size; `kVersion` in `da_clusters.cpp`). Until the hierarchy is on the GPU the stock draws
 draw the level. Cordon: 3634 visuals, 1.11 million triangles, 38071 clusters, built in 14 s with both geometries, read

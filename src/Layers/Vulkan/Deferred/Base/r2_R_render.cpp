@@ -48,7 +48,7 @@ struct parallel_details
     struct batch
     {
         u32 context = R_dsgraph_structure::INVALID_CONTEXT_ID;
-        Task* task = nullptr;
+        TaskHandle task;
     };
     batch batches[CDetailManager::dump_count];
     u32 inline_dumps = 0; // batches no context was free for: the immediate context draws them
@@ -73,8 +73,7 @@ struct parallel_details
             }
             batches[i].context = id;
             const u32 dumps = 1u << i;
-            batches[i].task = &TaskScheduler->AddTask([id, velocity, dumps] {
-                const Prof::Zone zone("grass: draw");
+            batches[i].task = TaskScheduler->AddTask("grass: draw", [id, velocity, dumps] {
                 CRender& render = RImplementation;
                 CBackend& cmd_list = render.get_context(id).cmd_list;
                 render.Target->phase_scene_begin_parallel(cmd_list, velocity);
@@ -104,8 +103,7 @@ struct parallel_details
         {
             if (b.context == R_dsgraph_structure::INVALID_CONTEXT_ID)
                 continue;
-            TaskScheduler->Wait(*b.task);
-            b.task = nullptr;
+            TaskScheduler->Wait(b.task);
             r.get_context(b.context).cmd_list.submit();
             r.release_context(b.context);
             b.context = R_dsgraph_structure::INVALID_CONTEXT_ID;
@@ -128,8 +126,7 @@ struct parallel_details
     {
         for (batch& b : batches)
         {
-            if (b.task)
-                TaskScheduler->Wait(*b.task);
+            TaskScheduler->Wait(b.task);
             if (b.context == R_dsgraph_structure::INVALID_CONTEXT_ID)
                 continue;
             gvk::CommandList* dropped = nullptr;

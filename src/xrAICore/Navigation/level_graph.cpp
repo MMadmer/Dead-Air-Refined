@@ -12,7 +12,6 @@
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_level_edits.h"
 
-#include <thread>
 
 CLevelGraph::CLevelGraph(const char* fileName)
     : m_level_id(GameGraph::_LEVEL_ID(-1))
@@ -80,8 +79,8 @@ void CLevelGraph::Initialize(const char* filePath)
     const auto& box = header().box();
     m_row_length = iFloor((box.vMax.z - box.vMin.z) / header().cell_size() + EPS_L + 1.5f);
     m_column_length = iFloor((box.vMax.x - box.vMin.x) / header().cell_size() + EPS_L + 1.5f);
-    // Worker ids stay below hardware_concurrency (TaskManager asserts it); slot 0 is the main thread.
-    m_access_masks.resize(std::max<size_t>(std::thread::hardware_concurrency(), 1));
+    // A thread of the scheduler has a mask of its own by its number; the first is the main thread's.
+    m_access_masks.resize(TaskScheduler ? TaskScheduler->GetThreadsCount() : 1);
     m_access_masks.front().assign(header().vertex_count(), true);
     unpack_xz(vertex_position(box.vMax), m_max_x, m_max_z);
     if (const u32 lost = m_cells.build(m_nodes->begin(), header().vertex_count(), m_column_length * m_row_length))

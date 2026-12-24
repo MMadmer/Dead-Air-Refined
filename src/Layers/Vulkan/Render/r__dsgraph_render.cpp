@@ -296,7 +296,6 @@ void sort_pass_items(PassList& passes)
 {
     const auto sort_range = [&passes](const TaskRange<size_t>& range)
     {
-        const Prof::Zone zone("draws: sort");
         for (size_t i = range.begin(); i != range.end(); ++i)
         {
             auto& items = passes[i]->second;
@@ -309,10 +308,8 @@ void sort_pass_items(PassList& passes)
         item_count += pass->second.size();
     // Each pass owns a separate item array. Sorting touches no visuals or render context;
     // all sorts finish before any draw or list compaction begins.
-    if (passes.size() >= 4 && item_count >= 2048 && TaskScheduler && TaskScheduler->GetWorkersCount() > 1)
-        xr_parallel_for(TaskRange<size_t>(0, passes.size(), 1), sort_range);
-    else
-        sort_range(TaskRange<size_t>(0, passes.size(), 1));
+    const bool parallel = passes.size() >= 4 && item_count >= 2048;
+    xr_parallel_for("draws: sort", TaskRange<size_t>(0, passes.size(), parallel ? 1 : passes.size()), sort_range);
 }
 
 // Sorting by SSA and changes minimizations
@@ -518,8 +515,7 @@ bool R_dsgraph_structure::render_matrix_parallel(bool fade)
 
         matrix_prepare();
         gvk::CommandList* lists[kMatrixChunks]{};
-        xr_parallel_for(TaskRange<u32>(0, chunks, 1), [&](const TaskRange<u32>& range) {
-            const Prof::Zone zone("draws: objects");
+        xr_parallel_for("draws: objects", TaskRange<u32>(0, chunks, 1), [&](const TaskRange<u32>& range) {
             for (u32 k = range.begin(); k != range.end(); ++k)
             {
                 CBackend& cmd = RImplementation.get_context(contexts[k]).cmd_list;
@@ -693,7 +689,6 @@ void R_dsgraph_structure::render_static_parallel(bool fade)
     gvk::CommandList* lists[kStaticChunks + kMatrixChunks]{};
     const auto record = [&](const TaskRange<u32>& range)
     {
-        const Prof::Zone zone("draws: level");
         for (u32 t = range.begin(); t != range.end(); ++t)
         {
             CBackend& cmd = RImplementation.get_context(contexts[t]).cmd_list;
@@ -716,7 +711,7 @@ void R_dsgraph_structure::render_static_parallel(bool fade)
             lists[t] = cmd.finish();
         }
     };
-    xr_parallel_for(TaskRange<u32>(0, chunks + matrix_chunks, 1), record);
+    xr_parallel_for("draws: level", TaskRange<u32>(0, chunks + matrix_chunks, 1), record);
 
     for (u32 k = 0; k < chunks; ++k)
         CBackend::execute(lists[k]);

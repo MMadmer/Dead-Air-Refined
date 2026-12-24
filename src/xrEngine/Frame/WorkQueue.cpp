@@ -75,9 +75,8 @@ void WorkQueue::run_groups()
     std::sort(m_groups.begin(), m_groups.end(),
         [this](const Group& a, const Group& b) { return m_places[a.first] < m_places[b.first]; });
 
-    TaskScheduler->ForEachIndex(m_groups.size(), [this](const size_t index)
+    TaskScheduler->ForEachIndex("work queue", m_groups.size(), [this](const size_t index)
     {
-        // a thread that waits inside of a group may be given another one meanwhile
         const auto outer = std::exchange(current_group, u32(index));
         for (u32 i = m_groups[index].first; i < m_groups[index].last; ++i)
         {

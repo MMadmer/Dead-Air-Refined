@@ -16,6 +16,7 @@
 #include "xr_input.h"
 #include "xrAssets/Lane.h"
 #include "xrCore/Animation/PosePhase.h"
+#include "xrCore/Threading/TaskManager.hpp"
 
 namespace xray::frame
 {
@@ -39,11 +40,12 @@ void run_input()
 }
 
 // What the loaders brought is finished before the renderer makes use of it: a millisecond of a frame in play, as much as
-// there is behind the loading screen.
+// there is behind the loading screen. There the work of the background has the whole processor too.
 void run_assets()
 {
     constexpr u32 IN_PLAY_US = 1000, LOADING_US = 100000;
     const bool in_play = g_pWorld && g_pWorld->bReady && !Device.dwPrecacheFrame;
+    TaskScheduler->SetInPlay(in_play);
     Assets::lane().all_at_work(!in_play);
     Assets::lane().pump(in_play ? IN_PLAY_US : LOADING_US);
 }

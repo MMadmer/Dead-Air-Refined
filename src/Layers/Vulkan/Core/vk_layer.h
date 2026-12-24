@@ -1228,7 +1228,7 @@ public:
     VkPipeline Compute(Shader* cs, const PipelineLayout* layout);
     // A shader object goes: pipelines keyed by its pointer are no longer looked up (their content keys stay).
     void Forget(Shader* shader);
-    // Builds on background threads the graphics pipelines the journal (next to the cache file) and the release's
+    // Builds in the background the graphics pipelines the journal (next to the cache file) and the release's
     // journal (`shipped`, read once per device) hold whose shaders exist now. Returns at once; called as a level's
     // shaders were created and again as its precache ends (vk_prewarm.cpp).
     void Prewarm(const void* shipped, size_t shippedSize);
@@ -1239,12 +1239,13 @@ public:
     u64 Generation() const { return m_generation.load(std::memory_order_acquire); }
 
 private:
-    struct Worker;
+    struct Optimizer;
     VkPipeline CreateGraphics(const GraphicsPipelineDesc& desc, const PipelineLayout* layout);
     VkPipeline LinkGraphics(const GraphicsPipelineDesc& desc, u64 hash, const PipelineLayout* layout);
     VkPipeline Library(ByHash<VkPipeline>& map, u64 key, const std::function<VkPipeline()>& create);
     const PipelineLayout* PartialLayout(const PipelineLayout* full, bool preRaster);
-    void WorkerLoop();
+    void SendLink();
+    void OptimizeNext();
 
     // ---- the journal and the prewarm (vk_prewarm.cpp) ----
     struct Journal;
@@ -1258,7 +1259,8 @@ private:
     void FreeJournal();
     void Record(const GraphicsPipelineDesc& desc, u64 hash);
     void SaveJournal();
-    void PrewarmLoop();
+    void SendPrewarm();
+    void PrewarmNext(u64 key);
     void PrewarmOne(u64 key);
     Device* m_device = nullptr;
     VkPipelineCache m_cache = VK_NULL_HANDLE;
@@ -1268,7 +1270,7 @@ private:
     ByHash<VkPipeline> m_pipelines;
     ByHash<VkPipeline> m_vertexInput, m_preRaster, m_fragment, m_output; // libraries
     std::vector<VkPipeline> m_retired; // fast-linked pipelines an optimized one replaced
-    Worker* m_worker = nullptr;
+    Optimizer* m_optimizer = nullptr;
     std::atomic<u64> m_generation{0};
     std::atomic<u32> m_count{0};
     std::atomic<u64> m_compileNs{0};

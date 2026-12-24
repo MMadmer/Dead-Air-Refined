@@ -34,7 +34,7 @@ void for_each(size_t count, bool alone, const Work& work)
 {
     if (!alone && count > 1)
     {
-        TaskScheduler->ForEachIndex(count, work);
+        TaskScheduler->ForEachIndex("ai: sight", count, work);
         return;
     }
     for (size_t i = 0; i < count; ++i)

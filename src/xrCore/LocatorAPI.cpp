@@ -12,6 +12,7 @@
 #include "Crypto/trivial_encryptor.h"
 #include "DiskFiles.h"
 #include "Platform/System.h"
+#include "Threading/TaskManager.hpp"
 
 #include <deque>
 #include <mutex>
@@ -376,10 +377,9 @@ void CLocatorAPI::forget_archive_pages() const
     for (const archive& A : m_archives)
         if (A.file)
             views.emplace_back(A.file.data(), A.file.size());
-    // A tenth of a second for every gigabyte read, so a thread of its own does it. An archive closed meanwhile is an
-    // address nothing lies at, which is refused.
-    Threading::SpawnThread("Archive pages", [views = std::move(views)] {
-        Platform::set_thread_priority(Platform::ThreadPriority::lowest);
+    // A tenth of a second for every gigabyte read, so nobody waits for it. An archive closed meanwhile is an address
+    // nothing lies at, which is refused.
+    TaskScheduler->AddJob(JobPriority::Low, "archive pages", [views = std::move(views)] {
         for (const auto& [base, size] : views)
             Platform::forget_mapped_pages(base, size);
     });

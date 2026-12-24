@@ -15,12 +15,12 @@
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/Platform/System.h"
+#include "xrCore/Threading/ParallelFor.hpp"
 
 #include <array>
 #include <atomic>
 #include <cmath>
 #include <memory>
-#include <thread>
 
 namespace xray::render
 {
@@ -173,9 +173,10 @@ struct State
     xr_vector<dxRender_Visual*> source_visuals;
     shared_str level_name;
     u64 key{};
-    std::thread builder;
+    TaskHandle builder;
     std::atomic<bool> cancel{false};
-    std::atomic<int> build_state{0}; // 0 none, 1 building, 2 built (waiting for the GPU), 3 on the GPU, -1 failed
+    // 0 none, 1 building, 2 built (waiting for the GPU), 3 on the GPU, -1 failed and not told of yet.
+    std::atomic<int> build_state{0};
     Built built;
     xr_vector<VisualRec> visuals; // by source, on the GPU
     // Full and fast, by vertex buffer: its declaration, its page and the index pool; its first vertex in the page.
@@ -609,10 +610,12 @@ void cache_write(const Built& b)
         Msg("! '%s' is not written: %s", path, Platform::error_text(error.value()).c_str());
 }
 
-// The worker: the cache, or every source's hierarchy on threads of its own under the game's (the biggest first, each
-// visual's build on one thread), then the cache written.
-void build_thread()
+// The job: the cache, or every source's hierarchy (the biggest first, each visual's build on one thread), then the cache
+// written.
+void build_level()
 {
+    if (g.cancel)
+        return;
     const u64 t0 = CPU::QPC();
     Built b;
     if (cache_read(b))
@@ -644,21 +647,13 @@ void build_thread()
         const auto mesh_of = [](u32 job) -> const Mesh& { return job < u32(g.sources.size()) ? g.sources[job].full : g.sources[job - g.sources.size()].fast; };
         std::sort(order.begin(), order.end(), [&](u32 a, u32 c) { return mesh_of(a).icount > mesh_of(c).icount; });
         xr_vector<VisualOut> outs(n * 2);
-        std::atomic<u32> next{0};
-        const u32 hw = std::thread::hardware_concurrency();
-        const u32 threads = std::max(1u, std::min(n * 2, hw > 2 ? hw - 2 : 1u));
-        xr_vector<std::thread> pool;
-        for (u32 t = 0; t < threads; ++t)
-            pool.emplace_back([&] {
-                SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-                for (u32 i; !g.cancel && (i = next++) < n * 2;)
-                {
-                    const u32 job = order[i];
-                    build_visual(mesh_of(job), geom[job < n ? 0 : 1], outs[job]);
-                }
-            });
-        for (std::thread& t : pool)
-            t.join();
+        xr_parallel_for("clusters: hierarchy", TaskRange<u32>(0, n * 2, 1), [&](const TaskRange<u32>& range) {
+            for (u32 i = range.begin(); i != range.end() && !g.cancel; ++i)
+            {
+                const u32 job = order[i];
+                build_visual(mesh_of(job), geom[job < n ? 0 : 1], outs[job]);
+            }
+        });
         if (g.cancel)
             return;
         b.visuals.resize(n);
@@ -980,14 +975,13 @@ void da_clusters_level_load()
     g.level_name = g_pWorld ? g_pWorld->name() : shared_str("level");
     g.cancel = false;
     g.build_state = 1;
-    g.builder = std::thread(build_thread);
+    g.builder = TaskScheduler->AddJob(JobPriority::Normal, "clusters", build_level);
 }
 
 void da_clusters_level_unload()
 {
     g.cancel = true;
-    if (g.builder.joinable())
-        g.builder.join();
+    TaskScheduler->Wait(g.builder);
     g.cancel = false;
     release_level_gpu();
     g.sources.clear();
@@ -1001,14 +995,10 @@ void da_clusters_level_unload()
 void da_clusters_frame_prepare()
 {
     if (g.build_state == 2)
-    {
-        if (g.builder.joinable())
-            g.builder.join();
         upload();
-    }
-    else if (g.build_state == -1 && g.builder.joinable())
+    else if (g.build_state == -1)
     {
-        g.builder.join();
+        g.build_state = 0;
         Msg("! [clusters] %s: the hierarchy could not be built; the stock path draws the level", g.level_name.c_str());
     }
     if (g.build_state != 3 || !g.pools || !shaders())

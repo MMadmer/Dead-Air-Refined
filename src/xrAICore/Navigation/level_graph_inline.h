@@ -299,12 +299,12 @@ IC u32 CLevelGraph::value(const CLevelVertex* vertex, const_iterator i) const { 
 IC u32 CLevelGraph::value(const u32 vertex_id, const_iterator i) const { return (value(vertex(vertex_id), i)); }
 IC xr_vector<bool>& CLevelGraph::access_mask() const
 {
-    // Threads outside the task pool share the main thread's mask, as they share its graph engine.
-    const size_t worker = TaskScheduler ? TaskScheduler->GetCurrentWorkerID() : 0;
+    // Threads outside the scheduler share the main thread's mask, as they share its graph engine.
+    const size_t worker = TaskManager::GetCurrentWorkerID();
     if (worker >= m_access_masks.size())
         return m_access_masks.front();
 
-    // Each slot is touched only by its own worker, so the lazy fill needs no lock.
+    // Each slot is touched only by its own thread, so the lazy fill needs no lock.
     xr_vector<bool>& mask = m_access_masks[worker];
     if (mask.empty())
         mask.assign(header().vertex_count(), true);

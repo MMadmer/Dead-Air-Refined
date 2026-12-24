@@ -82,7 +82,7 @@ void CTextureDescrMngr::LoadLTX(pcstr initial, bool listTHM)
             else if (strstr(item.second.c_str(), "usage[diffuse]"))
                 desc.m_assoc->usage.set(texture_assoc::flDiffuseDetail);
         };
-        xr_parallel_for_each(data.Data, processAssociation);
+        xr_parallel_for_each("textures: descriptions", data.Data, processAssociation);
     } // "association"
 
     if (ini.section_exist("specification"))
@@ -115,7 +115,7 @@ void CTextureDescrMngr::LoadLTX(pcstr initial, bool listTHM)
                 desc.m_spec->m_bump_name = bmode + 4;
             }
         };
-        xr_parallel_for_each(data.Data, processSpecification);
+        xr_parallel_for_each("textures: descriptions", data.Data, processSpecification);
     } // "specification"
 }
 
@@ -199,7 +199,7 @@ void CTextureDescrMngr::LoadTHM(LPCSTR initial, bool listTHM)
         }
     };
     if (!listTHM)
-        xr_parallel_for_each(flist, processFile);
+        xr_parallel_for_each("textures: descriptions", flist, processFile);
     else
     {
         // We need precise info in the log when listTHM is specified.

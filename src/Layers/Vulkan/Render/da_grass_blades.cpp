@@ -2041,7 +2041,7 @@ void build_tiles()
 }
 
 // da_grass_frame_ensure_latch's worker turning the tiles into groups; da_grass_frame_prepare joins it.
-Task* g_expand_task = nullptr;
+TaskHandle g_expand_task;
 
 // The frame's tiles as compute groups, once the main view's occlusion (HOM) is drawn, after DOOM Eternal's culling of
 // its GPU-driven geometry by the occlusion buffer: a meadow behind a house or a hill grows only the shadow it casts,
@@ -2996,19 +2996,14 @@ void da_grass_frame_ensure_latch()
     }
     // Calculate has joined the occlusion raster by now: the groups are built beside the views' walks.
     if (g.active && !g_expand_task)
-        g_expand_task = &TaskScheduler->AddTask([dm] {
-            const Prof::Zone zone("grass: groups");
-            dm->WaitForCalc();
-            expand_tiles();
-        });
+        g_expand_task = TaskScheduler->AddTask("grass: groups", After{dm->m_calc}, [] { expand_tiles(); });
 }
 
 void da_grass_frame_prepare(CBackend& cmd)
 {
-    // Joined before any way out: a task slot left for a later frame would be recycled under it.
-    Task* expanding = std::exchange(g_expand_task, nullptr);
-    if (expanding)
-        TaskScheduler->Wait(*expanding);
+    // Before any way out: the task belongs to this frame.
+    const TaskHandle expanding = std::exchange(g_expand_task, {});
+    TaskScheduler->Wait(expanding);
     if (!da_grass_active())
         return;
     CDetailManager* dm = RImplementation.Details;

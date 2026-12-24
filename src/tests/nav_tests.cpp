@@ -714,7 +714,7 @@ TEST(nav, a_saved_log_of_paths_is_answered_the_same)
     for (size_t i = 0; i < log.queries.size(); ++i)
         ask(i);
     CHECK(!other, "%u other answers", other.load());
-    TaskScheduler->ForEachIndex(log.queries.size(), ask);
+    TaskScheduler->ForEachIndex("paths", log.queries.size(), ask);
     CHECK(!other, "%u other answers with the workers", other.load());
 }
 
@@ -756,7 +756,7 @@ TEST(nav_bench, replay)
         for (size_t i = 0; i < count; ++i)
             ask(i);
     });
-    report("all workers", [&] { TaskScheduler->ForEachIndex(count, ask); });
+    report("all workers", [&] { TaskScheduler->ForEachIndex("paths", count, ask); });
 }
 
 TEST(nav_bench, lookups_paths_and_covers)

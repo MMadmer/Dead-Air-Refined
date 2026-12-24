@@ -119,7 +119,7 @@ renderers are removed. The documents of its features are in `render-features/`.
   by content in `r6/pipelines.journal` (the shaders' content hashes, the descriptions of the input layout,
   blend and raster states, the formats, and per pipeline the device's dynamic-state features: another set keys
   the same draws otherwise) and, as the level's shaders were created, the precache starts and ends, builds those
-  of this device's features whose shaders all exist on 1-6 below-normal threads through `PipelineCache::Graphics`:
+  of this device's features whose shaders all exist in up to 6 jobs of the background through `PipelineCache::Graphics`:
   the states are made again through the device and must hash to what the pipeline had, the libraries compile
   early, the fast link is ready and the optimizer links the optimized one. A driver that faults in that link (seen
   on AMD 26.11.2) costs the session its optimizations, not the game: the fast-linked pipelines stay, and the

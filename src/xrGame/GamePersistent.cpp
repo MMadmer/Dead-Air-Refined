@@ -104,7 +104,7 @@ void CGamePersistent::OnAppStart()
     StartupProfileCheckpoint("the materials");
 
     // init game globals
-    const auto& initializeGlobals = TaskScheduler->AddTask(init_game_globals);
+    const TaskHandle initializeGlobals = TaskScheduler->AddTask("game globals", init_game_globals);
 
     GEnv.UI = xr_new<UICore>();
     GEnv.UI->Focus().RegisterDebuggable();
