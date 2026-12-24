@@ -64,9 +64,6 @@ private:
         std::span<const poses::Layer> layers, float ahead) override;
 
 public:
-    void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset) override; //--#SM+#--
-    void LL_ClearAdditionalTransform(u16 bone_id = BI_NONE) override; //--#SM+#--
-
     void OnCalculateBones() override;
     void pose_settle() override;
 

@@ -48,10 +48,6 @@ class CKinematics : public FHierrarhyVisual, public IKinematics, public poses::P
     friend class CBoneData;
     friend class CSkeletonX;
 
-protected: //--#SM+#--
-    DEFINE_VECTOR(KinematicsABT::additional_bone_transform, BONE_TRANSFORM_VECTOR, BONE_TRANSFORM_VECTOR_IT)
-    BONE_TRANSFORM_VECTOR m_bones_offsets;
-
 public:
 #ifdef DEBUG
     BOOL dbg_single_use_marker;
@@ -64,10 +60,6 @@ public:
         std::span<const poses::Layer> layers, float ahead);
     virtual void OnCalculateBones() {}
 
-    virtual void CalculateBonesAdditionalTransforms(
-        const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel = (1 << 0)); //--#SM+#--
-    void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset) override; //--#SM+#--
-    void LL_ClearAdditionalTransform(u16 bone_id = BI_NONE) override; //--#SM+#--
 public:
     dxRender_Visual* m_lod;
 

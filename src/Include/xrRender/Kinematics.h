@@ -3,7 +3,6 @@
 #pragma once
 
 #include "RenderVisual.h"
-#include "Include/xrRender/KinematicsAddBoneTransform.hpp" //--#SM+#--
 #include "xrCore/Animation/PoseLayers.h"
 
 using UpdateCallback = void (*)(IKinematics* P);
@@ -79,9 +78,6 @@ public:
     virtual void LL_SetBonesVisible(u64 mask) = 0;
     // Another number after every change of the shown bones, never one another model had.
     virtual u32 LL_GetBonesVisibleStamp() const = 0;
-
-    virtual void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset) = 0; //--#SM+#--
-    virtual void LL_ClearAdditionalTransform(u16 bone_id) = 0; //--#SM+#--
 
     // Main functionality
     // The pose of this moment. It is asked for exactly by who draws it: then the next frame has it made ahead by jobs.
