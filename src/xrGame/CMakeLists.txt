@@ -1069,6 +1069,8 @@ target_sources(xrGame PRIVATE
     combat/Volley.h
     combat/WeaponCore.cpp
     combat/WeaponCore.h
+    condition/Vitals.cpp
+    condition/Vitals.h
     combat/WeaponMount.cpp
     combat/WeaponMount.h
     combat/WeaponStats.cpp
@@ -1092,8 +1094,6 @@ target_sources(xrGame PRIVATE
     sight_manager_target.cpp
     SimpleDetector.cpp
     SimpleDetector.h
-    SleepEffector.cpp
-    SleepEffector.h
     smart_cover_action.cpp
     smart_cover_action.h
     smart_cover_action_inline.h

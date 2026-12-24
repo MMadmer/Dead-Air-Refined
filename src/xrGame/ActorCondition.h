@@ -7,8 +7,6 @@
 #include "actor_defs.h"
 #include "player/HandsHold.h"
 
-template <typename _return_type>
-class CScriptCallbackEx;
 class CActor;
 class CActorDeathEffector;
 
@@ -34,24 +32,31 @@ private:
     CActor* m_object;
     CActorDeathEffector* m_death_effector;
     void UpdateTutorialThresholds();
-    void UpdateSatiety();
-    void UpdateRadiation() override;
+    // What the player is stepped with; worn: what he wears acts in the step (in a frame it is left to Wear).
+    vitals::Around surroundings(bool worn);
+    // What medicines add to the weight he can carry.
+    void Carry(float change);
+    void Boost(EBoostParams type, float value);
+    void SoberUp();
+    void ShowEffects();
+    void ShowMedicines() const;
+    void PlayUseSound(const shared_str& sect);
 
-    // One short stretch of what time does to the body; worn: the belt, the helmet and the suit
-    // act inside it too (a frame leaves them to the actor's own accumulator).
-    void IntegrateStep(float dt, bool worn);
-    void IntegrateTimeJump(float game_seconds);
-    // Environmental hits (fields, zones) per real second, decayed over a couple of seconds: what
-    // would keep coming for as long as the actor lay there.
-    struct SExposure
-    {
-        float radiation{};
-        float psy{};
-        float health{};
-        float at{};
-    };
-    SExposure m_exposure;
+    vitals::Needs m_needs;
+    vitals::Hunger m_hunger;
+    xr_vector<vitals::Worn> m_worn;
+    // Game seconds for which what he wears has not acted yet.
+    float m_worn_time{};
+
+    // What fields and zones have done to him of late, faded over a couple of seconds: it goes on for as long as he stays.
+    vitals::Exposure m_exposure;
+    float m_exposure_at{};
     void DecayExposure();
+
+    vitals::Forecast m_last_forecast;
+    // The effect of a troubled mind that this level has.
+    shared_str m_psy_effect;
+    bool m_has_death_effect{};
 
 public:
     CActorCondition(CActor* object);
@@ -65,57 +70,39 @@ public:
     // dealing it. The landing roll asks before it commits: a roll into a lethal drop is no roll.
     float PredictHealthLoss(float hit_power, ALife::EHitType hit_type, s16 element);
     void UpdateCondition() override;
-    // indicators: false inside a long integration, which refreshes the HUD once at its end.
-    void UpdateBoosters(bool indicators = true);
+    // Lets what he wears act for the time since it did last; false: that is too short yet.
+    bool Wear();
 
-    // What a long stretch of game time would do to the actor lying still - a sleep. Runs the very
-    // integration the real jump runs (IntegrateStep), on the live state, and puts the state back.
-    enum ESleepThreat : u8
-    {
-        eSleepThreatNone = 0,
-        eSleepThreatRadiation,
-        eSleepThreatBleeding,
-        eSleepThreatHunger,
-        eSleepThreatZone,
-    };
-    struct SSleepForecast
-    {
-        float min_health{1.f}; // the lowest health on the way; 0 or below is death
-        float death_at{-1.f}; // game seconds into the stretch, negative when it is survived
-        ESleepThreat cause{eSleepThreatNone}; // what took the most health
-    };
-    // satiety_add, psy_add, radiation_add: what the script layer itself hands the actor at
-    // bedtime, which the first step of the real jump takes as well.
-    SSleepForecast ForecastTimeJump(float game_seconds, float satiety_add, float psy_add, float radiation_add);
-    const SSleepForecast& LastForecast() const { return m_last_forecast; }
+    // What a long stretch of game time would do to the actor lying still - a sleep: the very steps the real one takes.
+    // satiety_add, psy_add, radiation_add: what the scripts hand him at bedtime.
+    vitals::Forecast ForecastTimeJump(float game_seconds, float satiety_add, float psy_add, float radiation_add);
+    const vitals::Forecast& LastForecast() const { return m_last_forecast; }
 
     void ChangeAlcohol(const float value) override;
     void ChangeSatiety(const float value) override;
 
-    void BoostParameters(const SBooster& B);
-    void DisableBoostParameters(const SBooster& B);
     void WoundForEach(const luabind::functor<bool>& funct);
     void BoosterForEach(const luabind::functor<bool>& funct);
     bool ApplyBooster_script(const SBooster& B, LPCSTR sect);
     void ClearAllBoosters();
-    void BoostMaxWeight(const float value);
-    void BoostHpRestore(const float value);
-    void BoostPowerRestore(const float value);
-    void BoostRadiationRestore(const float value);
-    void BoostBleedingRestore(const float value);
-    void BoostBurnImmunity(const float value);
-    void BoostShockImmunity(const float value);
-    void BoostRadiationImmunity(const float value);
-    void BoostTelepaticImmunity(const float value);
-    void BoostChemicalBurnImmunity(const float value);
-    void BoostExplImmunity(const float value);
-    void BoostStrikeImmunity(const float value);
-    void BoostFireWoundImmunity(const float value);
-    void BoostWoundImmunity(const float value);
-    void BoostRadiationProtection(const float value);
-    void BoostTelepaticProtection(const float value);
-    void BoostChemicalBurnProtection(const float value);
-    const auto& GetCurBoosterInfluences() const { return m_booster_influences; }
+    void BoostMaxWeight(const float value) { Boost(eBoostMaxWeight, value); }
+    void BoostHpRestore(const float value) { Boost(eBoostHpRestore, value); }
+    void BoostPowerRestore(const float value) { Boost(eBoostPowerRestore, value); }
+    void BoostRadiationRestore(const float value) { Boost(eBoostRadiationRestore, value); }
+    void BoostBleedingRestore(const float value) { Boost(eBoostBleedingRestore, value); }
+    void BoostBurnImmunity(const float value) { Boost(eBoostBurnImmunity, value); }
+    void BoostShockImmunity(const float value) { Boost(eBoostShockImmunity, value); }
+    void BoostRadiationImmunity(const float value) { Boost(eBoostRadiationImmunity, value); }
+    void BoostTelepaticImmunity(const float value) { Boost(eBoostTelepaticImmunity, value); }
+    void BoostChemicalBurnImmunity(const float value) { Boost(eBoostChemicalBurnImmunity, value); }
+    void BoostExplImmunity(const float value) { Boost(eBoostExplImmunity, value); }
+    void BoostStrikeImmunity(const float value) { Boost(eBoostStrikeImmunity, value); }
+    void BoostFireWoundImmunity(const float value) { Boost(eBoostFireWoundImmunity, value); }
+    void BoostWoundImmunity(const float value) { Boost(eBoostWoundImmunity, value); }
+    void BoostRadiationProtection(const float value) { Boost(eBoostRadiationProtection, value); }
+    void BoostTelepaticProtection(const float value) { Boost(eBoostTelepaticProtection, value); }
+    void BoostChemicalBurnProtection(const float value) { Boost(eBoostChemicalBurnProtection, value); }
+    const vitals::Medicines& GetCurBoosterInfluences() const { return m_needs.medicines; }
     float GetActiveBoosterValue(EBoostParams type) const;
     // хромание при потере сил и здоровья
     bool IsLimping() const override;
@@ -124,15 +111,14 @@ public:
     virtual bool IsCantSprint() const;
 
     void PowerHit(float power, bool apply_outfit);
-    float GetPower() const { return m_fPower; }
     void ConditionJump(float weight);
-    void ConditionWalk(float weight, bool accel, bool sprint);
+    void ConditionWalk(float weight, bool sprint);
     void ConditionStand(float weight);
     IC float MaxWalkWeight() const { return m_MaxWalkWeight; }
-    float GetAlcohol() { return m_fAlcohol; }
+    float GetAlcohol() { return m_needs.alcohol; }
     float GetPsy() { return 1.0f - GetPsyHealth(); }
-    float GetSatiety() const { return m_fSatiety; }
-    IC float GetSatietyPower() const { return m_fV_SatietyPower * m_fSatiety; };
+    float GetSatiety() const { return m_needs.satiety; }
+    IC float GetSatietyPower() const { return m_needs.satiety_power * m_needs.satiety; };
     void AffectDamage_InjuriousMaterialAndMonstersInfluence();
     float GetInjuriousMaterialDamage();
 
@@ -147,14 +133,9 @@ public:
     }
     void save(NET_Packet& output_packet) override;
     void load(IReader& input_packet) override;
-    //	IC		float const&	Satiety					()	{ return m_fSatiety; }
-    IC float const& V_Satiety() { return m_fV_Satiety; }
-    IC float const& V_SatietyPower() { return m_fV_SatietyPower; }
-    IC float const& V_SatietyHealth() { return m_fV_SatietyHealth; }
-    IC float const& SatietyCritical() { return m_fSatietyCritical; }
+    const vitals::Hunger& hunger() const { return m_hunger; }
     float GetZoneMaxPower(ALife::EInfluenceType type) const;
     float GetZoneMaxPower(ALife::EHitType hit_type) const;
-    float GetItemEffectTimeScale() const;
 
     bool DisableSprint(SHit* pHDS);
     bool PlayHitSound(SHit* pHDS);
@@ -165,17 +146,7 @@ public:
     float GetMaxWoundProtection() const { return m_max_wound_protection; };
     float GetMaxFireWoundProtection() const { return m_max_fire_wound_protection; };
 protected:
-    SSleepForecast m_last_forecast;
-    SMedicineInfluenceValues m_curr_medicine_influence;
-    float m_fAlcohol;
     float m_fV_Alcohol;
-    //--
-    float m_fSatiety;
-    float m_fV_Satiety;
-    float m_fV_SatietyPower;
-    float m_fV_SatietyHealth;
-    float m_fSatietyCritical;
-    //--
     float m_fPowerLeakSpeed;
 
     float m_fJumpPower;
@@ -185,7 +156,6 @@ protected:
     float m_fWalkWeightPower;
     float m_fOverweightWalkK;
     float m_fOverweightJumpK;
-    float m_fAccelK;
     float m_fSprintK;
 
 public:

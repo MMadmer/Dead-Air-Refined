@@ -537,6 +537,13 @@ the nearest to the look within reach that nothing hides, and it stays the one un
 goes before its own. The tip and the icon on the screen, the Use key and the carrying of things ask the focus alone, so what
 is shown is what is done; one press takes one item.
 
+**What time does to a living body is a function of numbers** (`src/xrGame/condition/Vitals.h`). `vitals::State` is the body
+of a creature - its health, power, dose and wounds, what was done to it since the last step and the rates it changes by -
+and `vitals::Needs` what the player's body asks for besides: hunger, drink and medicines. Both are copyable values. `pass`
+steps them over a short stretch and touches nothing else; what comes of it - an effect on the screen, a sound, the weight
+he can carry, death - is done by the condition of the object, which gathers what is around the body (`vitals::Around`)
+before and looks at the state after. A sleep takes the same steps one after another, and its forecast takes them on a copy.
+
 **The first-person hands are one model, posed once a frame** (`player_hud::pose`, `src/xrGame/da_hud_hands.h`). Whatever
 moves them - the view, a motion, an item taken or put away, a scene, the place of a seat - says that they have changed;
 the system "hands" at the start of the phase Pose places and poses them, then what hangs on them: the item of a scene, the

@@ -18,7 +18,7 @@
 #include "EffectorBobbing.h"
 #include "ActorEffector.h"
 #include "EffectorZoomInertion.h"
-#include "SleepEffector.h"
+#include "xrEngine/camera/CameraRig.h"
 #include "character_info.h"
 #include "CustomOutfit.h"
 #include "ActorCondition.h"
@@ -1792,71 +1792,41 @@ void CActor::MoveArtefactBelt(const CArtefact* artefact, bool on_belt)
         CurrentGameUI()->UIMainIngameWnd->UIArtefactPanel->InitIcons(m_ArtefactsOnBelt);
 }
 
-#define ARTEFACTS_UPDATE_TIME 0.100f
-
 void CActor::UpdateArtefactsOnBeltAndOutfit()
 {
-    static float update_time = 0;
-
-    if (update_time < ARTEFACTS_UPDATE_TIME)
-    {
-        update_time += conditions().fdelta_time();
-        return;
-    }
-    ApplyWornEffects(update_time);
-    update_time = 0.0f;
-
-    if (!GetOutfit() && !smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT)) && GetNightVisionStatus())
+    if (conditions().Wear() && !GetOutfit() && !smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT)) &&
+        GetNightVisionStatus())
         SwitchNightVision(false);
 }
 
-void CActor::ApplyWornEffects(float game_dt)
+void CActor::CollectWorn(xr_vector<vitals::Worn>& worn) const
 {
-    // Keep item rates calibrated to Dead Air's normal game-time factor when the day speed changes.
-    const float f_update_time = game_dt * 2.0f * conditions().GetItemEffectTimeScale();
-
-    for (auto& it : inventory().m_belt)
+    worn.clear();
+    for (const auto& it : inventory().m_belt)
     {
         const auto artefact = smart_cast<CArtefact*>(it);
-        if (artefact)
-        {
-            const float art_cond = artefact->GetCondition();
-            conditions().ChangeBleeding((artefact->m_fBleedingRestoreSpeed * art_cond) * f_update_time);
-            conditions().ChangeHealth((artefact->m_fHealthRestoreSpeed * art_cond) * f_update_time);
-            conditions().ChangePower((artefact->m_fPowerRestoreSpeed * art_cond) * f_update_time);
-            conditions().ChangeSatiety((artefact->m_fSatietyRestoreSpeed * art_cond) * f_update_time);
-            if (artefact->m_fRadiationRestoreSpeed * art_cond > 0.0f)
-            {
-                float val = (artefact->m_fRadiationRestoreSpeed * art_cond) - conditions().GetBoostRadiationImmunity();
-                clamp(val, 0.0f, val);
-                conditions().ChangeRadiation(val * f_update_time);
-            }
-            else
-                conditions().ChangeRadiation((artefact->m_fRadiationRestoreSpeed * art_cond) * f_update_time);
-        }
+        if (!artefact)
+            continue;
+        const float condition = artefact->GetCondition();
+        worn.push_back({.bleeding = artefact->m_fBleedingRestoreSpeed * condition,
+            .health = artefact->m_fHealthRestoreSpeed * condition,
+            .power = artefact->m_fPowerRestoreSpeed * condition,
+            .satiety = artefact->m_fSatietyRestoreSpeed * condition,
+            .radiation = artefact->m_fRadiationRestoreSpeed * condition,
+            .held_off = true});
     }
 
-    CCustomOutfit* outfit = GetOutfit();
-    CHelmet* helmet = smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT));
-    if (helmet)
+    const auto wear = [&](const auto* const cloth)
     {
-        conditions().ChangeBleeding(helmet->m_fBleedingRestoreSpeed * f_update_time);
-        conditions().ChangeHealth(helmet->m_fHealthRestoreSpeed * f_update_time);
-        if (MovingState() & mcSprint)
-            conditions().ChangePower(helmet->m_fPowerRestoreSpeed * f_update_time);
-        conditions().ChangeSatiety(helmet->m_fSatietyRestoreSpeed * f_update_time);
-        conditions().ChangeRadiation(helmet->m_fRadiationRestoreSpeed * f_update_time);
-    }
-
-    if (outfit)
-    {
-        conditions().ChangeBleeding(outfit->m_fBleedingRestoreSpeed * f_update_time);
-        conditions().ChangeHealth(outfit->m_fHealthRestoreSpeed * f_update_time);
-        if (MovingState() & mcSprint)
-            conditions().ChangePower(outfit->m_fPowerRestoreSpeed * f_update_time);
-        conditions().ChangeSatiety(outfit->m_fSatietyRestoreSpeed * f_update_time);
-        conditions().ChangeRadiation(outfit->m_fRadiationRestoreSpeed * f_update_time);
-    }
+        if (cloth)
+            worn.push_back({.bleeding = cloth->m_fBleedingRestoreSpeed,
+                .health = cloth->m_fHealthRestoreSpeed,
+                .power = MovingState() & mcSprint ? cloth->m_fPowerRestoreSpeed : 0.f,
+                .satiety = cloth->m_fSatietyRestoreSpeed,
+                .radiation = cloth->m_fRadiationRestoreSpeed});
+    };
+    wear(smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT)));
+    wear(GetOutfit());
 }
 
 float CActor::HitArtefactsOnBelt(float hit_power, ALife::EHitType hit_type)
@@ -2037,8 +2007,8 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
     {
     case ALife::eHealthRestoreSpeed:
     {
-        res = conditions().change_v().m_fV_HealthRestore;
-        res += conditions().V_SatietyHealth() * (conditions().GetSatiety() > 0.0f ? 1.0f : -1.0f);
+        res = conditions().rates().health;
+        res += conditions().hunger().health * (conditions().GetSatiety() > 0.0f ? 1.0f : -1.0f);
 
         for (auto& it : inventory().m_belt)
         {
@@ -2078,7 +2048,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
     }
     case ALife::eSatietyRestoreSpeed:
     {
-        res = conditions().V_Satiety();
+        res = conditions().hunger().satiety;
 
         for (auto& it : inventory().m_belt)
         {
@@ -2128,7 +2098,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
     }
     case ALife::eBleedingRestoreSpeed:
     {
-        res = conditions().change_v().m_fV_WoundIncarnation;
+        res = conditions().rates().wounds;
 
         for (auto& it : inventory().m_belt)
         {

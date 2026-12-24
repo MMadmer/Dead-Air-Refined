@@ -130,7 +130,7 @@ public:
 
     void ReceiveNews(const GAME_NEWS_DATA* news);
     void UpdateMainIndicators();
-    void UpdateBoosterIndicators(const CEntityCondition::BOOSTER_MAP& influences);
+    void UpdateBoosterIndicators(const vitals::Medicines& influences);
 
 protected:
     void UpdateQuickSlots();

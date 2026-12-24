@@ -12,7 +12,7 @@
 #include "Weapon.h"
 #include "Inventory.h"
 
-#include "SleepEffector.h"
+#include "xrEngine/camera/CameraRig.h"
 #include "ActorEffector.h"
 #include "Level.h"
 

@@ -2298,7 +2298,7 @@ float CScriptGameObject::SleepForecast(float game_seconds, float satiety_add, fl
     const auto sane = [](float v) { return std::isfinite(v) ? v : 0.f; };
     return actor->conditions()
         .ForecastTimeJump(game_seconds, sane(satiety_add), sane(psy_add), sane(radiation_add))
-        .min_health;
+        .least_health;
 }
 
 u32 CScriptGameObject::SleepForecastCause() const

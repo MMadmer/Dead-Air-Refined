@@ -547,7 +547,7 @@ void CUIMainIngameWnd::UpdateMainIndicators()
     if (m_ind_starvation)
     {
         const float satiety = pActor->conditions().GetSatiety();
-        const float satiety_critical = pActor->conditions().SatietyCritical();
+        const float satiety_critical = pActor->conditions().hunger().critical;
         const float satiety_koef =
             (satiety - satiety_critical) / (satiety >= satiety_critical ? 1 - satiety_critical : satiety_critical);
         if (satiety_koef > 0.5)
@@ -801,7 +801,7 @@ void CUIMainIngameWnd::DrawMainIndicatorsForInventory()
     m_ui_hud_states->DrawHazards(pActor->hazards());
 }
 
-void CUIMainIngameWnd::UpdateBoosterIndicators(const CEntityCondition::BOOSTER_MAP& influences)
+void CUIMainIngameWnd::UpdateBoosterIndicators(const vitals::Medicines& influences)
 {
     if (m_ind_boost_psy)
         m_ind_boost_psy->Show(false);

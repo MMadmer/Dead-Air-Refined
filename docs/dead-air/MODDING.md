@@ -3943,15 +3943,15 @@ every rate acted for all of it at its bedtime value, the night's radiation lande
 and a booster - its clock runs in real seconds - expired before its effect was applied, so the
 medicine and the vodka did nothing. Three hours with 7 % radiation on the bar is death either way
 in DA (`radiation_health_v 0.0018`, no natural decay); what the player was missing is being told. `CActorCondition::UpdateCondition`
-now takes any stretch longer than two 5-second game steps in steps (`IntegrateTimeJump`): the
+takes any stretch longer than two 5-second game steps in steps (`vitals::pass_long`): the
 radiation keeps burning and the boosters work for as long as they last, the wounds bleed and close
 as they do, hunger comes, and the belt, the helmet and the suit act inside every step
-(`CActor::ApplyWornEffects`) instead of landing the night's worth a frame later.
+(`vitals::wear`) instead of landing the night's worth a frame later.
 
-The same integration runs ahead of time for a forecast:
+The same steps run ahead of time for a forecast:
 
-- `db.actor:sleep_forecast(game_seconds, satiety_add, psy_add, radiation_add)` runs it on the live
-  state, puts every value back and returns the lowest health on the way - 0 or below is death.
+- `db.actor:sleep_forecast(game_seconds, satiety_add, psy_add, radiation_add)` takes them on a
+  copy of his condition and returns the lowest health on the way - 0 or below is death.
   The three adds are what the script layer itself hands the sleeper at bedtime, which the first
   step of the real jump takes as well: DA's `dream_callback` feeds `hours*0.05` of satiety and
   `hours*0.1` of psy before it moves the clock, and `inventory_radiation.script` lands the whole
