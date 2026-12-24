@@ -41,7 +41,7 @@ game, `game` starts the real game on the hidden desktop.
 | `pda_layout` | The reader of PDA layouts: the fixture reads without a problem, and a broken copy a code gives exactly that code. | `lua tools/nq/test_pda_layout.lua` | the engine's LuaJIT as a library | quick | with every change |
 | `item_scripts` | What the scripts make of a module's items, traders, loot and recipes. | `lua tools/items/test_item_scripts.lua` | the engine's LuaJIT as a library | quick | with every change |
 | `radio_scripts` | What the radio plays: the lists, their order, the streamer mode and a radio bound to a playlist. | `lua tools/radio/test_radio_scripts.lua` | the engine's LuaJIT as a library | quick | with every change |
-| `item_catalog` | item_catalog.ltx is what the code and the notes make: every key an item is read by is in it. | `python tools/items/make_item_catalog.py --check` | - | quick | with every change |
+| `item_catalog` | item_catalog.ltx is what tools/items makes of its lists: the keys the code reads of an item, the classes, the words written by hand. | `python tools/items/make_item_catalog.py --check` | - | quick | with every change |
 | `option_hints` | Every setting of every page has a hint in both languages. Without the unpacked archives only the rows of the overlay are read. | `python tools/qa/Check-OptionHints.py` | - | quick | with every change |
 | `ai_data` | The data of the people's behaviour is whole: every profile, block and key is known and inside its limits. | `python tools/qa/ai/Check-AiLtx.py` | - | quick | with every change |
 
@@ -63,8 +63,8 @@ game, `game` starts the real game on the hidden desktop.
 
 | Check | Holds | Command | Needs | Level | On record |
 | --- | --- | --- | --- | --- | --- |
-| `save_transaction` | A save is written whole or not at all: every failure of the disk, one at a time, leaves the older save or the newer one. | `python tools/qa/serializer-compat/transaction_fault_model.py` | - | quick | with every change |
-| `save_crash_states` | A power cut at any durable point of a save leaves a save that loads. | `python tools/qa/serializer-compat/crash_state_model.py` | - | quick | with every change |
+| `save_transaction` | In the model of a save, a failure of the disk at any step leaves the older save or the newer one whole. The model is of the design; the engine's own code is held by the suites. | `python tools/qa/serializer-compat/transaction_fault_model.py` | - | quick | with every change |
+| `save_crash_states` | In the model of a save, a power cut at any durable point leaves a save that loads. | `python tools/qa/serializer-compat/crash_state_model.py` | - | quick | with every change |
 | `module_saves` | What a module brings stays out of the base game's save format: with the module everything comes back, without it the world loads, and the base game's reader finds nothing it does not know. | `pwsh tools/qa/saves/Run-ModuleSavesQa.ps1 -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
 | `old_saves` | Saves of the original game and of earlier releases load, are written again and load; a damaged extension is refused before the world is touched. | `pwsh tools/qa/Run-SerializerCompatibilityQa.ps1 -FixtureRoot {old_saves} -ResultRoot {runs}/serializer` | PowerShell 7, old_saves | game | - |
 
@@ -79,6 +79,7 @@ game, `game` starts the real game on the hidden desktop.
 | `ray_sequence` | The sample points of the averaging passes do not repeat and spread better than white noise. | `python tools/qa/render/ray_sequence.py` | Python's numpy | quick | with every change |
 | `stirred_air` | The haze and the drops moved by a local source of wind, on the graphics card: they stay under a roof's edge and across the eye. | `python tools/qa/render/stirred_air.py` | a graphics card with Vulkan, Python's numpy, unpacked | full | - |
 | `wind_volume` | The volumes of the local wind have their shapes, on the graphics card. | `python tools/qa/render/wind_volume.py` | a graphics card with Vulkan, Python's numpy, unpacked | full | - |
+| `sky_model` | A painted sky under the sun of its moment: one mean light for every sun, the colours of one, the painted sun found where it was painted. | `python tools/qa/render/sky_model.py` | a graphics card with Vulkan, Python's numpy, unpacked | full | - |
 
 ### Renderer
 
@@ -262,7 +263,6 @@ They run, show and measure; what they say is read by a person.
 | `tools/qa/pieces/cut_piece.py` | Cuts the visuals inside a box out of a compiled level of the game into a level piece of a test module |
 | `tools/qa/render/Run-RenderQa.ps1` | Runs the render QA sweep described in PROJECT_RULES.md section 8.1 |
 | `tools/qa/render/gpu_compute.py` | Runs a compute shader of the game on the graphics card without the game |
-| `tools/qa/render/sky_model.py` | The sky of the moment (docs/dead-air/WEATHER.md, "The sky"): its model of the air and what it makes of a painted sky |
 | `tools/qa/saves/scop_records.py` | What a save group holds, read the way the base game's reader takes it: the ALife object records of a .scop (id, parent, section, name, and for a placeholder its custom data, flags and shapes) and the chunk types of a .scov |
 | `tools/qa/sound/Run-SoundQa.ps1` | Loose particle effects with their action lists, the streamer mode and the radio's music of modules, in the real game (MODDING.md "Loose particle overrides", "Streamer mode", "Screens and music") |
 | `tools/qa/sound/make_test_sounds.py` | The test signals of the sound engine's offline check (docs/dead-air/SOUND.md), written to src/tests/data/sound |
