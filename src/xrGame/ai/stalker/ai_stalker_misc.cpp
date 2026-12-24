@@ -111,7 +111,7 @@ ALife::ERelationType CAI_Stalker::tfGetRelationType(const CEntityAlive* tpEntity
 void CAI_Stalker::react_on_grenades()
 {
     CMemberOrder::CGrenadeReaction& reaction = agent_manager().member().member(this).grenade_reaction();
-    if (!reaction.m_processing)
+    if (!reaction.m_processing || reaction.lost())
         return;
 
     if (Device.dwTimeGlobal < reaction.m_time + GRENADE_INTERVAL)
@@ -152,7 +152,7 @@ void CAI_Stalker::react_on_grenades()
 void CAI_Stalker::react_on_member_death()
 {
     CMemberOrder::CMemberDeathReaction& reaction = agent_manager().member().member(this).member_death_reaction();
-    if (!reaction.m_processing)
+    if (!reaction.m_processing || reaction.lost())
         return;
 
     if (Device.dwTimeGlobal < reaction.m_time + TOLLS_INTERVAL)

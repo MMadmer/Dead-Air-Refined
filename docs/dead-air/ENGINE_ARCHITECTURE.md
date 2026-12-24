@@ -121,8 +121,9 @@ the primary thread, one system after another. A system of Beside and one of Rend
 start with both names, unless the table says why that overlap is whole. `dar_frame_schedule` prints the frame with the
 time of each system.
 
-An object registers nowhere for a frame: it is updated by its owner, or hands its work to a queue of the Beside phase
-(`src/xrGame/frame_systems.h`).
+An object registers nowhere for a frame: it is updated by its owner, or hands its work to a queue (`WorkQueue`,
+`src/xrGame/frame_systems.h`). A queue is run by the system that owns it, in the phase of that system: most in Beside,
+`carried` in Pose, where the primary thread settles the weapons once the skeletons are posed.
 
 | Phase | What happens |
 |---|---|
@@ -133,9 +134,9 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
 | PostPhysics | interpolated poses are published, the player's place first of all; where the movers are is read off their bodies; debris takes its steps |
 | Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
-| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the view the first-person hands hang on, the weapon; what follows all of them: contacts with surfaces, light fixtures, the listener |
+| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the view the first-person hands hang on, the weapon; what follows all of them: contacts with surfaces, the listener |
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
-| Pose | the first-person hands and all they hold are placed and posed, once; the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; the weapons settle in the hands of others; from here to End a pose stands still |
+| Pose | the first-person hands and all they hold are placed and posed, once; the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; the weapons settle in the hands of others and the light fixtures at the bones that hold them; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, what the entities hear of their objects |
 | End | queues are swapped; what is due but in no hurry takes the time the frame has to spare |
@@ -505,8 +506,9 @@ every frame, and the game gets the exact pose whenever it asks outside the readi
 primary thread, limbs and all, so an object asks for it in its turn only when it cannot do with the last one. Else it reads
 the last one and asks for the next (`IKinematics::AskPose`), which the jobs of the phase Pose make with the others. What
 has to be exact follows them in the same phase: a firearm goes along with the hands of the last pose in its turn and
-settles in the new ones, with its sounds, from the queue `GameFrame::carried`, ahead of the picture. Only a shot wants its
-muzzle at once.
+settles in the new ones, with its sounds, from the queue `GameFrame::carried`, ahead of the picture; a torch or a lamp takes
+its place after it. Only a shot wants its muzzle at once, and a weapon asked for it in the turn keeps that place for the
+rest of the frame: it has the pose of the moment of the shot, and it does not settle once more.
 
 **A pose nothing has changed in is not made again** (`poses::PoseStamp`, `src/xrCore/Animation/PoseStamp.h`). Everything a
 pose is made of - the shown bones, the layers, the motions with their weights and the frames they stand between - is told
@@ -545,8 +547,8 @@ their cycles are made to go on together.
 **The first-person hands are one model, posed once a frame** (`player_hud::pose`, `src/xrGame/da_hud_hands.h`). Whatever
 moves them - the view, a motion, an item taken or put away, a scene, the place of a seat - says that they have changed;
 the system "hands" at the start of the phase Pose places and poses them, then what hangs on them: the item of a scene, the
-items in the hands. Who needs a place earlier in the frame (a muzzle, the light of a device, the screen of the PDA) asks
-the same function, and the work is done then instead; it is done again only if something changed after that. Each hand has
+items in the hands. Who needs a place earlier in the frame (the muzzle at a shot, the screen of the PDA) asks the same
+function, and the work is done then instead; it is done again only if something changed after that. Each hand has
 motions and a space of its own: the trunk, the right arm and the grip of a weapon are the right hand's, the left arm plays
 the left hand's motions, and its shoulder is held by a layer where the motions of the left hand have it. A second instance
 of the model plays those and answers for single bones; it is neither posed whole nor drawn. The shadow of the player and
@@ -655,11 +657,12 @@ by `detector_signal.h`. A new detector is a class that shows what the pass gives
 
 **A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
 light, where it stands (a bone, the object itself, or a place the owner works out when it is asked), a colour or a track,
-a light round it - and switches it on and off. What burns is placed and coloured in one pass of Camera, once everything
-stands; an object neither reads a track nor moves a light in its own update. What flickers, a fire above all, says how
-its colour, its range and its place differ from the described ones at this moment. The bones of an owner are not computed
-for a light that falls on nothing in the picture. The torch, the lamps, the zones' glow, the trails of artefacts and
-rockets, the flare and the devices in the hands are fixtures. Outside stay the flashes, which last a moment at a point
+a light round it - and switches it on and off. What burns is placed and coloured in one pass of Pose, at the bones the
+jobs have just posed; only a light that is being switched on wants its owner's pose at once. An object neither reads a
+track nor moves a light in its own update. What flickers, a fire above all, says how its colour, its range and its place
+differ from the described ones at this moment. The bones of an owner are not computed for a light that falls on nothing
+in the picture. The torch, the lamps, the zones' glow, the trails of artefacts and rockets, the flare and the devices in
+the hands are fixtures. Outside stay the flashes, which last a moment at a point
 and fade by a curve of their own - a shot (`CShootingObject`), an explosion (`CExplosive`), an anomaly's discharge
 (`anomaly::FlashEmitter`) -, the lights a module adds to a level (`xms_level_dress`), which belong to no object, and the
 light of the loading screen's first frames.

@@ -58,6 +58,8 @@ private:
     void SwitchLamp(bool light_on);
     void ApplyColor();
     void ApplySecondColor();
+    // The lights take their place anew when they are next placed.
+    void AimAnew();
     const Aim& TakeAim();
     // At so much from the lamp along its own axes.
     Fmatrix PlaceAt(const Fvector& offset);

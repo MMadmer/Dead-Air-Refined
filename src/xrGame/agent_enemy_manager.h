@@ -52,8 +52,10 @@ public:
     IC CAgentEnemyManager(CAgentManager* object);
     void update();
     void distribute_enemies();
-    // As the last distribution left them, without those who are gone since.
-    ENEMIES& enemies();
+    // As the last distribution left them: the reference to one who is gone since is empty until the next update.
+    const ENEMIES& enemies() const { return m_enemies; }
+    // More than one of them is there still.
+    bool several_enemies() const;
 
 private:
     void wounded_processor(const CEntityAlive* object, ObjectHandle processor);
