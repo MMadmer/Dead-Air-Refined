@@ -288,10 +288,9 @@ grenades of a group) is a list of references: its owner takes the lost ones out 
 and before a script reads it (`erase_lost`), and whoever reads it in between passes over an empty one. An object goes
 only when the objects' phase ends, so nothing is lost in the middle of a turn. `IGameObject::net_Relcase` is the old
 way, a call to every listener for every destroyed object: it reaches the classes that answer `hears_farewells` and the
-script binders whose class defines it, and a class that keeps references and watches instead overrides neither. Of the
-engine's own only `CEntityAlive` and `CAI_Stalker` are left there, because the sight and the movement of people are made
-of pointers: whoever makes them of references takes them off, and nothing new joins them. The binders stay: `net_Relcase`
-of a Lua class is a promise to mods. Handles are never saved.
+script binders whose class defines it, and a class that keeps references and watches instead overrides neither. None of
+the engine's own is left there, and nothing new joins it. The binders stay: `net_Relcase` of a Lua class is a promise to
+mods. Handles are never saved.
 
 **A creature** is a body (physics character, `BodyFrame`), a locomotion (`Walk`, `Surface`, `Fly`, `Wheels`...), a
 navigation space, senses, a brain and abilities. The navigation spaces - the level's graph for the ground, a volume for

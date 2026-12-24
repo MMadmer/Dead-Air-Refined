@@ -655,12 +655,6 @@ void CEntityAlive::set_collision_hit_callback(ICollisionHitCallback* cc)
         cs->set_collision_hit_callback(cc);
 }
 
-void CEntityAlive::net_Relcase(IGameObject* object)
-{
-    inherited::net_Relcase(object);
-    conditions().remove_links(object);
-}
-
 Fvector CEntityAlive::predict_position(const float& time_to_check) const { return (Position()); }
 Fvector CEntityAlive::target_position() const { return (Position()); }
 void CEntityAlive::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)

@@ -362,14 +362,14 @@ void CAI_Stalker::update_best_item_info_impl()
     static CScriptFunction<CScriptGameObject*> funct("ai_stalker.update_best_weapon");
     if (funct.find())
     {
-        CGameObject* cur_itm = smart_cast<CGameObject*>(m_best_item_to_kill);
+        CGameObject* cur_itm = smart_cast<CGameObject*>(m_best_item_to_kill.get());
         CScriptGameObject* GO = funct(lua_game_object(), cur_itm ? cur_itm->lua_game_object() : nullptr);
         CInventoryItem* bw = GO ? smart_cast<CInventoryItem*>(&GO->object()) : nullptr;
         if (bw)
         {
             m_item_actuality = true;
-            m_best_item_to_kill = bw;
-            m_best_ammo = bw;
+            m_best_item_to_kill = {bw, &bw->object()};
+            m_best_ammo = m_best_item_to_kill;
             m_best_item_value = flt_max;
             return;
         }
@@ -421,7 +421,7 @@ void CAI_Stalker::update_best_item_info_impl()
                 if (!fsimilar(value, m_best_item_value) && (value > m_best_item_value))
                 {
                     m_best_item_value = value;
-                    m_best_item_to_kill = *I;
+                    m_best_item_to_kill = {*I, &(*I)->object()};
                     continue;
                 }
 
@@ -430,7 +430,7 @@ void CAI_Stalker::update_best_item_info_impl()
                     continue;
 
                 m_best_item_value = value;
-                m_best_item_to_kill = *I;
+                m_best_item_to_kill = {*I, &(*I)->object()};
             }
         }
     }
@@ -459,9 +459,9 @@ void CAI_Stalker::update_best_item_info_impl()
                 if (value > m_best_item_value)
                 {
                     m_best_item_value = value;
-                    m_best_found_item_to_kill = inventory_item;
+                    m_best_found_item_to_kill = {inventory_item, object};
                     m_best_found_ammo = nullptr;
-                    m_best_ammo = item;
+                    m_best_ammo = {item, &item->object()};
                 }
             }
             else
@@ -475,9 +475,9 @@ void CAI_Stalker::update_best_item_info_impl()
                 if (value > m_best_item_value)
                 {
                     m_best_item_value = value;
-                    m_best_item_to_kill = item;
+                    m_best_item_to_kill = {item, &item->object()};
                     m_best_found_item_to_kill = nullptr;
-                    m_best_found_ammo = inventory_item;
+                    m_best_found_ammo = {inventory_item, object};
                 }
             }
         }
@@ -502,8 +502,8 @@ void CAI_Stalker::update_best_item_info_impl()
             if (value > m_best_item_value)
             {
                 m_best_item_value = value;
-                m_best_found_item_to_kill = inventory_item;
-                m_best_found_ammo = item;
+                m_best_found_item_to_kill = {inventory_item, object};
+                m_best_found_ammo = {item, &item->object()};
             }
         }
     }
@@ -545,7 +545,7 @@ bool CAI_Stalker::ready_to_detour()
     if (!ready_to_kill())
         return (false);
 
-    CWeapon* weapon = smart_cast<CWeapon*>(m_best_item_to_kill);
+    CWeapon* weapon = smart_cast<CWeapon*>(m_best_item_to_kill.get());
     if (!weapon)
         return (false);
 

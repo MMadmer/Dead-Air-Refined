@@ -13,15 +13,39 @@
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 
+const obstacles_query::OBSTACLE* obstacles_query::find(const ObjectHandle object) const
+{
+    for (const OBSTACLE& it : m_obstacles)
+    {
+        if (it.object.handle() == object)
+            return &it;
+    }
+    return nullptr;
+}
+
+// The area keeps the place of an obstacle that is gone until something else makes it be computed again.
+void obstacles_query::forget_lost() { erase_lost(m_obstacles, &OBSTACLE::object); }
+
+void obstacles_query::add(const CGameObject* object)
+{
+    VERIFY(object);
+    const OBSTACLE added{object, u32(-1)};
+    if (find(added.object.handle()))
+        return;
+
+    m_actual = false;
+    m_obstacles.push_back(added);
+}
+
 void obstacles_query::set_intersection(const obstacles_query& query)
 {
+    forget_lost();
     if (m_obstacles.empty())
         return;
 
-    const OBSTACLES& others = query.obstacles();
-    const auto missing = [&others](const auto& it) {
-        const auto other = others.find(it.first);
-        return other == others.end() || other->second != it.second;
+    const auto missing = [&query](const OBSTACLE& it) {
+        const OBSTACLE* other = query.find(it.object.handle());
+        return !other || other->crc != it.crc;
     };
     if (std::erase_if(m_obstacles, missing))
         m_actual = false;
@@ -45,19 +69,23 @@ void obstacles_query::compute_area()
 
     m_crc = 0;
 
-    for (auto&& it : m_obstacles)
+    forget_lost();
+    for (OBSTACLE& it : m_obstacles)
     {
-        ai_obstacle& obstacle = it.first->obstacle();
+        ai_obstacle& obstacle = it.object->obstacle();
         merge(obstacle.area());
-        it.second = obstacle.crc();
-        m_crc ^= it.second;
+        it.crc = obstacle.crc();
+        m_crc ^= it.crc;
     }
 }
 
 void obstacles_query::merge(const obstacles_query& query)
 {
-    for (const auto& it : query.obstacles())
-        add(it.first);
+    for (const OBSTACLE& it : query.obstacles())
+    {
+        if (const CGameObject* object = it.object)
+            add(object);
+    }
 }
 
 bool obstacles_query::merge(const Fvector& position, const float& radius, const obstacles_query& query)
@@ -80,12 +108,13 @@ bool obstacles_query::merge(const Fvector& position, const float& radius, const 
 
 bool obstacles_query::objects_changed(const Fvector& position, const float& radius) const
 {
-    for (const auto& it : obstacles())
+    for (const OBSTACLE& it : obstacles())
     {
-        if (it.first->obstacle().crc() == it.second)
+        const CGameObject* object = it.object;
+        if (!object || object->obstacle().crc() == it.crc)
             continue;
 
-        if (it.first->obstacle().distance_to(position) >= radius)
+        if (object->obstacle().distance_to(position) >= radius)
             continue;
 
         return true;
@@ -105,9 +134,9 @@ struct too_far_predicate
         m_radius_sqr = _sqr(radius);
     }
 
-    bool operator()(const auto& object) const
+    bool operator()(const auto& obstacle) const
     {
-        for (const auto& it : object.first->obstacle().area())
+        for (const auto& it : obstacle.object->obstacle().area())
         {
             Fvector vertex_position = ai().level_graph().vertex_position(it);
             const float distance_sqr = vertex_position.distance_to_sqr(m_position);
@@ -121,6 +150,7 @@ struct too_far_predicate
 
 bool obstacles_query::remove_objects(const Fvector& position, const float& radius)
 {
+    forget_lost();
     update_objects(position, radius);
 
     if (!std::erase_if(m_obstacles, too_far_predicate(position, radius)))
@@ -130,13 +160,4 @@ bool obstacles_query::remove_objects(const Fvector& position, const float& radiu
     const u32 crc_before = crc();
     compute_area();
     return crc_before != crc();
-}
-
-void obstacles_query::remove_links(IGameObject* object)
-{
-    const auto iterator = m_obstacles.find(smart_cast<CGameObject*>(object));
-    if (iterator == m_obstacles.end())
-        return;
-
-    m_obstacles.erase(iterator);
 }

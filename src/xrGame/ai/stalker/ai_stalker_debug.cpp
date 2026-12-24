@@ -826,6 +826,7 @@ void CAI_Stalker::debug_text()
     DBG_OutText("%ssight", indent);
 
     LPCSTR sight_type = "invalid";
+    sight().forget_lost();
     switch (sight().current_action().sight_type())
     {
     case SightManager::eSightTypeCurrentDirection:

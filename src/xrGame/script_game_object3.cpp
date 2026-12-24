@@ -907,15 +907,6 @@ void CScriptGameObject::set_sight(CScriptGameObject* object_to_look, bool torso_
         stalker->sight().setup(CSightAction(&object_to_look->object(), torso_look, fire_object, no_pitch));
 }
 
-void CScriptGameObject::set_sight(const CMemoryInfo* memory_object, bool torso_look)
-{
-    CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
-    if (!stalker)
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSightManager : cannot access class member set_sight!");
-    else
-        stalker->sight().setup(memory_object, torso_look);
-}
-
 // CAI_Stalker
 //////////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////

@@ -48,7 +48,6 @@ public:
     virtual void on_travel_point_change(const u32& previous_travel_point_index);
     virtual void on_restrictions_change();
     virtual void set_level_dest_vertex(u32 const& level_vertex_id);
-    virtual void remove_links(IGameObject* object);
     void initialize();
     IC float path_direction_angle();
     IC bool turn_in_place() const;
@@ -123,11 +122,7 @@ public:
     SBoneRotation m_head;
 
 private:
-    const CGameObject* m_last_query_object{};
-    Fvector m_last_query_position;
-    Fvector m_last_query_object_position;
-    float m_last_query_distance;
-    bool m_last_query_result{};
+    bool m_object_on_the_way{};
     bool m_force_update{};
 }; // class stalker_movement_manager_base
 
