@@ -191,8 +191,8 @@ void CRenderTarget::phase_combine()
     if (ps_r2_ls_flags.test(R2FLAG_EXP_SPLIT_SCENE))
         split_the_scene_to_minimize_wait = TRUE;
 
-    // From the sky to the volumetric light, what is drawn is the scene's linear light.
-    std::optional<scene_output::Stage> linear_scene(RCache);
+    // From the sky to the volumetric light, what is drawn into the scene is linear light.
+    std::optional<scene_output::Stage> linear_scene(std::in_place, RCache, rt_Generic_0->pRT);
 
     // draw skybox
     if (true)

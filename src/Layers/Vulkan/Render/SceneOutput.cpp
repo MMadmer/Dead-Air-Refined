@@ -12,13 +12,16 @@ namespace
 constexpr std::string_view kStatesLinear = "#pragma hlsl 2021";
 constexpr pcstr kEntry = "da_display_main";
 
-bool g_stage = false;
+const gvk::RenderTargetView* g_scene = nullptr; // while a stage is open
 
 class SceneOutSetup : public R_constant_setup
 {
 public:
     explicit SceneOutSetup(bool light) : m_light(light ? 1.f : 0.f) {}
-    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, g_stage ? 1.f : 0.f, m_light, 0.f, 0.f); }
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, into_scene(cmd_list.get_RT(), g_scene) ? 1.f : 0.f, m_light, 0.f, 0.f);
+    }
 
 private:
     float m_light;
@@ -115,6 +118,30 @@ std::string_view word_at(std::string_view text, size_t at)
     return text.substr(at, end - at);
 }
 
+// Whether the shader takes its light from the engine's tonemap(): it calls the name and does not define it.
+bool calls_tonemap(std::string_view text)
+{
+    constexpr std::string_view name = "tonemap";
+    bool called = false;
+    for (size_t at = 0; (at = text.find(name, at)) != std::string_view::npos; at += name.size())
+    {
+        const size_t open = skip_space(text, at + name.size());
+        if ((at && is_word(text[at - 1])) || open >= text.size() || text[open] != '(')
+            continue;
+        size_t end = at;
+        while (end && isspace(u8(text[end - 1])))
+            --end;
+        size_t begin = end;
+        while (begin && is_word(text[begin - 1]))
+            --begin;
+        // A word right before the name is the type of a definition, #define, or the return of a value the engine's lacks.
+        if (const std::string_view before = text.substr(begin, end - begin); !before.empty() && before != "else" && before != "do")
+            return false;
+        called = true;
+    }
+    return called;
+}
+
 bool is_colour_semantic(std::string_view word)
 {
     for (const std::string_view semantic : {"SV_Target", "SV_Target0", "COLOR", "COLOR0"})
@@ -133,6 +160,7 @@ bool wrap(std::string_view source, xr_string& out)
 
     const xr_string plain = without_comments(source);
     const std::string_view text(plain.data(), plain.size());
+    const pcstr output = calls_tonemap(text) ? "da_scene_output_light(" : "da_scene_output(";
     xr_string result = "#include \"da_scene_output.h\"\n#line 1\n";
     size_t copied = 0, statement = 0;
     bool found = false;
@@ -187,7 +215,7 @@ bool wrap(std::string_view source, xr_string& out)
         result.append(text.data() + copied, statement - copied);
         result += signature + "; ";
         result.append(text.data() + statement, body - statement);
-        result += xr_string(" { return da_scene_output(") + kEntry + "(" + arguments(line) + ")); } " + signature;
+        result += xr_string(" { return ") + output + kEntry + "(" + arguments(line) + ")); } " + signature;
         copied = i = statement = body;
         type = {};
         found = true;
@@ -203,16 +231,24 @@ void register_constants(CResourceManager& resources) { resources.RegisterConstan
 
 R_constant_setup* share_setup() { return &g_share; }
 
-// The constants of a table are set when it is bound, so the table in place is dropped where the stage turns.
-Stage::Stage(CBackend& cmd_list) : m_cmd_list(cmd_list)
+void target_changed(CBackend& cmd_list)
 {
-    g_stage = true;
+    if (!g_scene)
+        return;
+    if (R_constant* out = cmd_list.get_c("da_scene_out"); out && out->handler)
+        out->handler->setup(cmd_list, out);
+}
+
+// The constants of a table are set when it is bound, so the table in place is dropped where the stage turns.
+Stage::Stage(CBackend& cmd_list, const gvk::RenderTargetView* scene) : m_cmd_list(cmd_list)
+{
+    g_scene = scene;
     m_cmd_list.set_Constants(nullptr);
 }
 
 Stage::~Stage()
 {
-    g_stage = false;
+    g_scene = nullptr;
     m_cmd_list.set_Constants(nullptr);
 }
 } // namespace xray::render::scene_output

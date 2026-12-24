@@ -48,9 +48,14 @@ shader, and its target held them to 1. They go on working as they are.
 - A pixel shader of the game's own states `#pragma hlsl 2021` in its first line and writes the scene's light (section 1).
 - A pixel shader **without that line** whose `main` returns one `float4` is converted as it is compiled
   (`Render/SceneOutput.cpp`): its entry becomes a function, and a new entry hands the result to `da_scene_output`
-  (`da_scene_output.h`). While the scene is being drawn (`scene_output::Stage`: from the sky to the volumetric light) the
-  result is held to 1 and taken into the scene by `da_scene_from_display`; everywhere else - the interface, the
-  shadows, the post process - it passes unchanged.
+  (`da_scene_output.h`). While the scene is being drawn (`scene_output::Stage`: from the sky to the volumetric light) and
+  the pass's first target is the scene's, the result is held to 1 and taken into the scene by `da_scene_from_display`.
+  Everywhere else it passes unchanged: the interface, the shadows, the post process, and what a pass of the scene draws
+  into a target of its own, such as the ray data of a volume of smoke. The answer follows the target
+  (`CBackend::set_RT`), not the order in which a pass sets its shader and its target.
+- One that calls the engine's `tonemap()` in its own text and defines no function of that name has light in its hands
+  already: its result is held to the scene's range and nothing more (`da_scene_output_light`). The call is looked for in
+  the shader's file, not in what it includes.
 - A pass whose blend multiplies its target (`destcolor`, `invdestcolor`, `srccolor` as the destination's factor, ...) writes a
   share, not light: its result is held to 1 and nothing more.
 - A shader with several targets, or one whose parameter list has a preprocessor directive in it, is not converted. One
@@ -115,5 +120,5 @@ A shader that draws into the finished picture may read more than 1 from `$user$b
 `$user$game_frame`, and writes codes, not light. `da_output` (x = 1 with an HDR output, y the paper white and z the peak in
 nits, w = 1 for scRGB) is there for one that has to know.
 
-The conversion of section 3, the table of blends, the choice of the output and its levels, and the slope the highlights begin
-with are `GrizzlyTests output`.
+The conversion of section 3, the targets it holds for, the table of blends, the choice of the output and its levels, and
+the slope the highlights begin with are `GrizzlyTests output`.

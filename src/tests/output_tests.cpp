@@ -60,6 +60,36 @@ TEST(output, every_branch_of_a_display_shader_is_converted)
         "a list with a directive in it cannot be handed on");
 }
 
+TEST(output, a_shader_that_takes_its_light_from_the_engine_is_not_led_back)
+{
+    xr_string out;
+    CHECK(wrapped("float4 main(p2f I) : SV_Target\n{\n\tfloat4 low, high;\n\ttonemap (low, high, I.c, 1);\n\treturn low;\n}\n", out),
+        "it states no light");
+    CHECK(has(out, "return da_scene_output_light(da_display_main(I)); }"), "%s", out.c_str());
+
+    // The name in a comment, in a longer one, or defined by the shader itself: the colour is a display's.
+    for (const char* source : { "// tonemap(low)\nfloat4 main(p2f I) : SV_Target { return 0; }",
+             "float4 main(p2f I) : SV_Target { return my_tonemap(I.c) + s_tonemap.Load(0); }",
+             "float3 tonemap(float3 c) { return c / (1 + c); }\nfloat4 main(p2f I) : SV_Target { return float4(tonemap(I.c), 1); }",
+             "#define tonemap(c) saturate(c)\nfloat4 main(p2f I) : SV_Target { return tonemap(I.c); }" })
+    {
+        CHECK(wrapped(source, out), "%s", source);
+        CHECK(has(out, "return da_scene_output(da_display_main(I)); }"), "%s", out.c_str());
+    }
+}
+
+TEST(output, only_the_scenes_target_takes_light)
+{
+    using scene_output::into_scene;
+    static const char views[2]{};
+    const auto* scene = reinterpret_cast<const gvk::RenderTargetView*>(&views[0]);
+    const auto* own = reinterpret_cast<const gvk::RenderTargetView*>(&views[1]);
+    CHECK(into_scene(scene, scene), "the scene's target");
+    CHECK(!into_scene(own, scene), "a pass's own target: unchanged");
+    CHECK(!into_scene(nullptr, scene), "depth alone");
+    CHECK(!into_scene(scene, nullptr) && !into_scene(nullptr, nullptr), "no stage is open");
+}
+
 TEST(output, a_share_is_not_light)
 {
     using scene_output::takes_share;
