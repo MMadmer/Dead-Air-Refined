@@ -5,7 +5,9 @@
 // place, and those an object that is gone has left behind.
 #include "xrGame/StdAfx.h"
 
+#include "ai_space.h"
 #include "xrServerEntities/PHNetState.h"
+#include "xrServerEntities/object_factory.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 #include "xrServerEntities/xrServer_Objects_Alife_Smartcovers.h"
@@ -24,35 +26,48 @@
 #include <format>
 #include <initializer_list>
 #include <string>
-#include <string_view>
 #include <utility>
 
 namespace
 {
-// The game's settings for as long as it lives.
-class Settings
+// Everything a server object is made of, without the game: its settings, and the scripts' machine its class is asked of.
+void start()
 {
-    IReader source;
-    CInifile settings{&source};
-    const CInifile* const used{std::exchange(pSettings, &settings)};
-
-public:
-    explicit Settings(std::string_view text) : source(const_cast<char*>(text.data()), text.size()) {}
-    ~Settings() { pSettings = used; }
-};
+    static const bool started = [] {
+        tests::make_evaluation_functions();
+        tests::start_file_system();
+        g_object_factory = xr_new<CObjectFactory>();
+        tests::set_settings(R"([a_zone]
+class = SPACE_RS
+[an_anomaly]
+class = Z_MBALD
+[a_phantom]
+class = AI_PHANT
+ef_creature_type = 0
+[a_thing]
+class = O_PHYS_S
+[a_cover]
+class = SMRT_C_S
+enter_min_enemy_distance = 1
+exit_min_enemy_distance = 1
+is_combat_cover = true
+)");
+        ai();
+        return true;
+    }();
+    (void)started;
+}
 
 constexpr u16 NobodysObject = 0xffff;
 
 // A world of bare zones, each with its id and its owner's.
-class World
+struct World
 {
-    const Settings settings{"[a_zone]\r\nclass = SPACE_RS\r\n"};
-
-public:
     CALifeObjectRegistry objects{""};
 
     World(std::initializer_list<std::pair<u16, u16>> zones)
     {
+        start();
         for (const auto& [id, parent] : zones)
         {
             CSE_ALifeDynamicObject* object = xr_new<CSE_ALifeSpaceRestrictor>("a_zone");
@@ -264,15 +279,11 @@ std::string fresh_record(pcstr section, int byte)
 // An object is made whole: nothing of its record is what the memory held before.
 TEST(saved_objects, a_fresh_object_owes_nothing_to_the_memory)
 {
-    const Settings settings("[a_phantom]\r\nclass = AI_PHANT\r\nef_creature_type = 0\r\n"
-                            "[a_thing]\r\nclass = O_PHYS_S\r\n"
-                            "[a_zone]\r\nclass = Z_MBALD\r\n"
-                            "[a_cover]\r\nclass = SMRT_C_S\r\nenter_min_enemy_distance = 1\r\n"
-                            "exit_min_enemy_distance = 1\r\nis_combat_cover = true\r\n");
+    start();
     CHECK(fresh_record<CSE_ALifeCreaturePhantom>("a_phantom", 0) ==
         fresh_record<CSE_ALifeCreaturePhantom>("a_phantom", 0xcd));
     CHECK(fresh_record<CSE_ALifeObjectPhysic>("a_thing", 0) == fresh_record<CSE_ALifeObjectPhysic>("a_thing", 0xcd));
-    CHECK(fresh_record<CSE_ALifeAnomalousZone>("a_zone", 0) == fresh_record<CSE_ALifeAnomalousZone>("a_zone", 0xcd));
+    CHECK(fresh_record<CSE_ALifeAnomalousZone>("an_anomaly", 0) == fresh_record<CSE_ALifeAnomalousZone>("an_anomaly", 0xcd));
     CHECK(fresh_record<CSE_SmartCover>("a_cover", 0) == fresh_record<CSE_SmartCover>("a_cover", 0xcd));
 }
 
