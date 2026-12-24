@@ -252,7 +252,7 @@ CRenderTarget::CRenderTarget()
             rt_Render_Depth = rt_Base_Depth;
 
         rt_Position.create(r2_RT_P, w, h, gvk::FMT_A16B16G16R16F, 1);
-        // Scene-grab target for water SSLR ("$user$ssr", bound to s_image by effects_water.s).
+        // The scene as combine_1 left it ("$user$ssr"; effects_water.s binds it to s_image).
         rt_SSR.create(r2_RT_SSR, w, h, kSceneFormat, 1);
         // The baked water map is the answer to "is there water at this XZ, at what height, over
         // what bed, how far is the bank" that the surface, the underwater pass, the caustics and

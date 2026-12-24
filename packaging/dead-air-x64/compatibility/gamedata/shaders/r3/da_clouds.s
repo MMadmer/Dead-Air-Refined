@@ -6,6 +6,7 @@ function normal (shader, t_base, t_second, t_detail)
 			: fog	(false)
 			: zb 	(false,false)
 			: blend	(true, blend.one, blend.srcalpha)
+	shader:dx10color_write_enable(true, true, true, false)	-- the scene's alpha is the share of the sky
 	shader:dx10texture	("s_cloud_map",	"$user$cloud_map")
 	shader:dx10texture	("s_clouds",	"$user$clouds0")
 	shader:dx10texture	("s_tonemap",	"$user$tonemap")

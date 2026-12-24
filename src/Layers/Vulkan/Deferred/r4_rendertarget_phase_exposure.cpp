@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The exposure meter (docs/dead-air/BLOOM_MOTION_BLUR.md, "The exposure meter"): the exposed light of the sky and
-// combine_1 reduced to a 256x256 picture and the mean luminance of its blocks, the next frame's exposure made of that
+// The exposure meter (docs/dead-air/BLOOM_MOTION_BLUR.md, "The exposure meter"): the exposed light of the opaque scene and
+// of the air reduced to a 256x256 picture and the mean luminance of its blocks, the next frame's exposure made of that
 // mean, and the picture blurred on the frames whose final pass shows it: distortions that blur what is behind them.
 
 #include "stdafx.h"
@@ -85,7 +85,7 @@ void CRenderTarget::phase_exposure(bool blurred)
     };
 
     dispatch(da_exposure_e_meter, rt_Bloom_1, rt_da_meter, kBlocks,
-        [] { RCache.set_c("da_meter", ps_r2_ls_bloom_threshold, 0.f, 0.f, 0.f); });
+        [this] { RCache.set_c("da_meter", ps_r2_ls_bloom_threshold, m_bHasActiveVolumetric ? 1.f : 0.f, 0.f, 0.f); });
 
     dispatch(da_exposure_e_adapt, rt_LUM_pool[1], ref_rt{}, 1, [this] {
         // The share of the way to the new exposure this frame covers: 1 - exp(-dt * rate) is the same adaptation at any

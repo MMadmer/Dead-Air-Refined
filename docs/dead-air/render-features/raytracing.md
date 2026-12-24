@@ -153,7 +153,7 @@ layer's texture-write generation changed (`gvk::TextureWriteGeneration`).
 - Grass is an AO receiver, not an occluder (not in the TLAS); crowns neither (they sway).
 
 ### 3.7 RT reflections (water and puddles)
-Order inside `phase_combine`: combine_1 -> scene grab (condition extended by `da_rt_wants_scene_grab()`) ->
+Order inside `phase_combine`: combine_1 -> scene grab ->
 **`da_rt_reflections_pass()`** -> `phase_da_puddle_refl` -> forward.
 1. **Requests** into `rt_rt_refl_req` RGBA16F (cleared to 0): xy = octahedral world reflection direction, z = view
    depth of the reflecting surface, w = kind (1 puddle, 2 water).

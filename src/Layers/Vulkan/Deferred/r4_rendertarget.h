@@ -38,9 +38,7 @@ public:
 
     // MRT-path
     ref_rt rt_Depth; // Z-buffer like - initial depth
-    // The frame of the spatial and temporal passes; before them, from the sky to the exposure meter, the exposed light
-    // (the second output of tonemap(), a seventh of it).
-    ref_rt rt_Generic;
+    ref_rt rt_Generic; // what the spatial and temporal passes draw the scene into; its image then becomes rt_Generic_0's
     ref_rt rt_Position; // 64bit: the normal's xy, the view depth, the material and the hemisphere
     ref_rt rt_Color; // 64/32bit,fat	(r,g,b,specular-gloss)	(or decompressed MET-8-8-8-8)
 
@@ -54,7 +52,7 @@ public:
     ref_rt rt_Generic_1; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
     //	Igor: for volumetric lights
     ref_rt rt_Generic_2; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
-    ref_rt rt_SSR; // scene grab taken right before the forward pass, sampled by the water SSLR
+    ref_rt rt_SSR; // the scene as combine_1 left it, for what the forward passes read and what is told against them
     // The baked, level-wide water map is deliberately NOT here. Nothing in the frame renders
     // into it, so it is not a render target: it is a CPU bake uploaded as a plain immutable
     // texture under "$user$water_field" by r4_water_field.cpp.
@@ -430,8 +428,7 @@ public:
     void da_exposure_create();
     void phase_exposure(bool blurred); // blurred: the final pass reads the meter's picture
     void da_bloom_create();
-    bool da_bloom_wanted() const; // the pyramid runs this frame (it wants the opaque scene grab)
-    void phase_da_bloom(bool opaque_grab);
+    void phase_da_bloom();
     void da_local_exposure_create();
     void phase_da_local_exposure();
     void da_mblur_create();

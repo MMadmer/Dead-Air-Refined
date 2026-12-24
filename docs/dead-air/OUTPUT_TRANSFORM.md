@@ -7,11 +7,16 @@ for a display's colours goes on working.
 ## 1. The scene's space
 
 `$user$generic0`, its pair `$user$generic` and the grab `$user$ssr` (`CRenderTarget::kSceneFormat`, RGBA16F) hold
-**linear light times the frame's exposure**, Rec. 709 primaries, alpha as before. A value of 1 is a white surface at the
+**linear light times the frame's exposure**, Rec. 709 primaries. A value of 1 is a white surface at the
 exposure's middle; `DA_SCENE_PEAK` (64) is the most anything writes.
 
-- `tonemap()` (`common_functions.h`) is the exposure alone: `low` is the light, `high` the same over `def_hdr`, held to 1,
-  for the exposure meter and the bloom.
+- `da_scene_light(c, exposure)` (`common_functions.h`) is the exposure alone. `tonemap()`, which the shaders of the archive
+  and of mods call, gives the same as `low`; its `high` was the original's second target, and the scene has none: what a
+  shader writes there goes nowhere.
+- The alpha is the **share of the sky** in the pixel until the forward passes: 1 where the frame is cleared, multiplied by
+  what the fog of `combine_1` lets through. The grab keeps it. The exposure meter and the bloom weigh the sky by the
+  colour a display shows of it (`da_scene_measured`, `da_tone.h`), everything else by its light: the sky's cube is a
+  picture, and taken as a radiance it would darken the ground under it and glow four times as much.
 - What has a radiance of its own multiplies it by the exposure (`s_tonemap`) and writes it.
 - A colour that is a display's already - the sky's cube, a screen, a picture shown as it is - goes in through
   `da_scene_from_display(c)`, the exact way back through the grade and the tone curve: the transform makes the same

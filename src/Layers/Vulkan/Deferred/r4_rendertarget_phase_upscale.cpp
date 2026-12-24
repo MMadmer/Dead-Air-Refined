@@ -34,7 +34,7 @@ bool CRenderTarget::upscale_ready() const
 {
     return s_upscale && s_combine_display && s_postprocess_display && s_menu_display && rt_Reactive && rt_Reactive->pRT &&
         rt_Upscaled && rt_Upscaled->pRT && rt_PostDisplay && rt_PostDisplay->pRT && rt_Render_Depth &&
-        rt_Render_Depth != rt_Base_Depth && rt_SSR;
+        rt_Render_Depth != rt_Base_Depth;
 }
 
 void CRenderTarget::u_setrt_scene_base(CBackend& cmd_list)

@@ -17,15 +17,17 @@ float Contrast(float Input, float ContrastPower)
      return Output;
 }
 
-// The combine's two outputs of the lit colour: low - the scene's linear light at the frame's exposure, high - the same
-// over def_hdr and no more than 1, as the exposure meter and the bloom read it. The curves of the picture come at its end
-// (da_display.h). The signature must not change: shaders of the archive and of mods call it too. The clamp also takes
-// out what is no number, which a floating point target would keep and every filter after it would spread.
+// A lit colour as the scene keeps it: linear light at the frame's exposure (scale). The curves of the picture come at its
+// end (da_display.h). The clamp also takes out what is no number, which a floating point target would keep and every
+// filter after it would spread.
+float3 da_scene_light(float3 rgb, float scale) { return clamp(rgb * scale, 0.0f, DA_SCENE_PEAK); }
+
+// The same for the shaders of the archive and of mods, which is why the signature must not change: high, the light over
+// def_hdr and no more than 1, went into a second target that the scene no longer has.
 void tonemap( out float4 low, out float4 high, float3 rgb, float scale)
 {
-	rgb		=	rgb*scale;
-	low		=	clamp(rgb, 0.0f, DA_SCENE_PEAK).xyzz;
-	high	=	saturate(rgb/def_hdr).xyzz;
+	low		=	da_scene_light(rgb, scale).xyzz;
+	high	=	saturate(rgb*scale/def_hdr).xyzz;
 }
 
 // Foliage albedo knobs (bound in r2.cpp): .x gloss multiplier shifted by one (0 = constant
