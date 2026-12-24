@@ -4,7 +4,6 @@
 //////////////////////////////////////////////////////
 
 #pragma once
-#include "InfoPortionDefs.h"
 #include "pda_space.h"
 #include "attachment_owner.h"
 #include "xrScriptEngine/script_space_forward.hpp"
@@ -22,6 +21,7 @@ class CGameObject;
 class CEntityAlive;
 class CCustomZone;
 class CInfoPortionWrapper;
+class KnownInfos;
 class NET_Packet;
 class CCharacterInfo;
 class CSpecificCharacter;
@@ -127,12 +127,15 @@ public:
     //передать/удалить информацию через сервер
     virtual void TransferInfo(shared_str info_id, bool add_info) const;
     //есть ли информация у персонажа
-    virtual bool HasInfo(shared_str info_id) const;
-	virtual bool GetInfo(shared_str info_id, INFO_DATA&) const;
+    bool HasInfo(const shared_str& info_id) const;
+    bool HasInfo(pcstr info_id) const;
 
 #ifdef DEBUG
     void DumpInfo() const;
 #endif
+
+    // Null until the first one comes.
+    const KnownInfos* GetKnownInfos() const;
 
     CInfoPortionWrapper* m_known_info_registry;
 

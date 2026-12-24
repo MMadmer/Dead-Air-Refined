@@ -235,18 +235,19 @@ void CActor::UpdateAvailableDialogs(CPhraseDialogManager* partner)
     m_AvailableDialogs.clear();
     m_CheckedDialogs.clear();
 
-    if (m_known_info_registry->registry().objects_ptr())
+    if (const KnownInfos* known_infos = GetKnownInfos())
     {
-        auto& infoPortionRegistry = *m_known_info_registry->registry().objects_ptr();
-        for (const shared_str& info_id : infoPortionRegistry)
+        // the precondition of a dialog may give and take infos
+        xr_vector<const DIALOG_ID_VECTOR*> opened;
+        for (const shared_str& info_id : *known_infos)
         {
-            //подгрузить кусочек информации с которым мы работаем
-            CInfoPortion info_portion;
-            info_portion.Load(info_id);
-
-            const DIALOG_ID_VECTOR& names = info_portion.DialogNames();
-            for (const shared_str& name : names)
-                AddAvailableDialog(name.c_str(), partner);
+            if (const DIALOG_ID_VECTOR* names = CInfoPortion::DialogNames(info_id))
+                opened.push_back(names);
+        }
+        for (const DIALOG_ID_VECTOR* names : opened)
+        {
+            for (const shared_str& name : *names)
+                AddAvailableDialog(name, partner);
         }
     }
 

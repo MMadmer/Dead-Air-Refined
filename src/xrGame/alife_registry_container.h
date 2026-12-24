@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "InfoPortionDefs.h"
+#include "known_infos.h"
 #include "PdaMsg.h"
 #include "encyclopedia_article_defs.h"
 #include "character_info_defs.h"
@@ -17,7 +17,7 @@
 #include <functional>
 
 // What the simulation remembers by the id of whom it is about.
-using CInfoPortionRegistry = CALifeAbstractRegistry<u16, KNOWN_INFO_VECTOR>; // the infos everybody knows
+using CInfoPortionRegistry = CALifeAbstractRegistry<u16, KnownInfos>; // the infos everybody knows
 using CRelationRegistry = CALifeAbstractRegistry<u16, RELATION_DATA>; // the relations of everybody
 using CKnownContactsRegistry = CALifeAbstractRegistry<u16, TALK_CONTACT_VECTOR>; // whom the actor talked to
 using CEncyclopediaRegistry = CALifeAbstractRegistry<u16, ARTICLE_VECTOR>; // the articles the actor knows

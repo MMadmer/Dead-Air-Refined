@@ -96,19 +96,18 @@ void CUIActorMenu::InitDeadBodySearchMode()
     {
         CInfoPortionWrapper known_info_registry;
         known_info_registry.registry().init(m_pPartnerInvOwner->object_id());
-        KNOWN_INFO_VECTOR& known_infos = known_info_registry.registry().objects();
+        KnownInfos& known_infos = known_info_registry.registry().objects();
 
-        auto it = known_infos.begin();
-        for (int i = 0; it != known_infos.end(); ++it, ++i)
+        for (const shared_str& info_id : known_infos)
         {
             NET_Packet P;
             CGameObject::u_EventGen(P, GE_INFO_TRANSFER, m_pActorInvOwner->object_id());
             P.w_u16(0);
-            P.w_stringZ(it->c_str());
+            P.w_stringZ(info_id);
             P.w_u8(1);
             CGameObject::u_EventSend(P);
         }
-        known_infos.clear();
+        known_infos.Clear();
     }
     UpdateDeadBodyBag();
 }

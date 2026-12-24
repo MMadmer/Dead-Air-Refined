@@ -585,6 +585,8 @@ target_sources(xrGame PRIVATE
     item_list.h
     item_manager.cpp
     item_manager.h
+    known_infos.cpp
+    known_infos.h
     Level_Bullet_Manager.cpp
     Level_bullet_manager_firetrace.cpp
     Level_Bullet_Manager.h
@@ -2087,7 +2089,6 @@ target_sources(xrGame PRIVATE
     ../xrServerEntities/clsid_game.h
     ../xrServerEntities/game_base_space.h
     ../xrServerEntities/gametype_chooser.h
-    ../xrServerEntities/InfoPortionDefs.h
     ../xrServerEntities/inventory_space.h
     ../xrServerEntities/ItemListTypes.h
     ../xrServerEntities/object_factory.cpp

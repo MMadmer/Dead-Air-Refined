@@ -33,7 +33,7 @@ size_t CALifeRegistryContainer::compact(const std::function<bool(u16)>& is_known
 {
     size_t entries = 0;
     const size_t infos = get<CInfoPortionRegistry>().remove_if(
-        [&](const u16 owner, const KNOWN_INFO_VECTOR&) { return !is_known(owner); });
+        [&](const u16 owner, const KnownInfos&) { return !is_known(owner); });
     const size_t relations = get<CRelationRegistry>().remove_if([&](const u16 owner, RELATION_DATA& data) {
         if (!is_known(owner))
             return true;
