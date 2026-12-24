@@ -1,67 +1,55 @@
-//---------------------------------------------------------------------------
+#pragma once
 
-#ifndef LightAnimLibraryH
-#define LightAnimLibraryH
-//---------------------------------------------------------------------------
-
+// A colour animation of lanims.xr: a cycle of frames with a colour for each, baked from its keys. Between two frames the
+// colour goes smoothly from one to the next. Where keys stand on neighbouring frames, and from the last frame back to the
+// first, it changes at once: a strobe stays a strobe.
 class CLAItem
 {
 public:
-    xr_string cName;
-    float fFPS;
     using KeyMap = xr_map<int, u32>;
-    KeyMap Keys;
-    int iFrameCount;
 
-    CLAItem();
+    xr_string cName;
 
-    void InitDefault();
-    void Load(IReader& F);
-    void Save(IWriter& F);
-    float Length_sec() { return float(iFrameCount) / fFPS; }
-    u32 Length_ms() { return iFloor(Length_sec() * 1000.f); }
-    u32 InterpolateRGB(int frame);
-    u32 InterpolateBGR(int frame);
-    u32 CalculateRGB(float T, int& frame);
-    u32 CalculateBGR(float T, int& frame);
-    void Resize(int new_len);
-    void InsertKey(int frame, u32 color);
-    void DeleteKey(int frame);
-    void MoveKey(int from, int to);
-    bool IsKey(int frame) { return Keys.end() != Keys.find(frame); }
-    int PrevKeyFrame(int frame);
-    int NextKeyFrame(int frame);
-    int FirstKeyFrame() { return Keys.rend()->first; }
-    int LastKeyFrame() { return Keys.rbegin()->first; }
-    u32* GetKey(int frame)
+    void Load(IReader& F, u16 version);
+    void Bake(float fps, u32 frames, const KeyMap& keys);
+
+    u32 Frames() const { return u32(m_frames.size()); }
+    float Length_sec() const { return float(m_frames.size()) / m_fps; }
+    u32 Length_ms() const { return iFloor(Length_sec() * 1000.f); }
+    // The moment of the last frame, where an animation played once stops.
+    float LastFrame_sec() const { return float(m_frames.size() - 1) / m_fps; }
+
+    // The colour at a moment of the endless cycle, and the same in bytes.
+    Fcolor Calculate(float seconds) const { return Blend(FrameAt(seconds)); }
+    u32 CalculateRGB(float seconds) const { return Bytes(FrameAt(seconds)); }
+    // The colour at a share, 0..1, of a single play.
+    u32 CalculateShare(float share) const { return Bytes(share * float(m_frames.size())); }
+
+private:
+    struct Frame
     {
-        auto it = Keys.find(frame);
-        return (it != Keys.end()) ? &(it->second) : nullptr;
-    }
+        u32 color;
+        u32 next; // the colour it goes to until the next frame
+    };
+
+    float FrameAt(float seconds) const;
+    Fcolor Blend(float frame) const;
+    u32 Bytes(float frame) const;
+
+    xr_vector<Frame> m_frames{Frame{}};
+    float m_fps{15.f};
 };
-using LAItemVec = xr_vector<CLAItem*>;
-using LAItemIt = LAItemVec::iterator;
 
 class ELightAnimLibrary
 {
-public:
-    LAItemVec Items;
-    LAItemIt FindItemI(pcstr name);
-    CLAItem* FindItem(pcstr name);
+    xr_vector<CLAItem> m_items;
 
-    ELightAnimLibrary();
-    ~ELightAnimLibrary();
+public:
+    // Null for a name the library lacks. The item stays where it is until the program ends.
+    const CLAItem* FindItem(pcstr name) const;
 
     void OnCreate();
-    void OnDestroy();
-    void Load();
-    void Save();
-    void Reload();
-    void Unload();
-    CLAItem* AppendItem(pcstr name, CLAItem* src);
-    LAItemVec& Objects() { return Items; }
+    void OnDestroy() { m_items.clear(); }
 };
 
 extern ELightAnimLibrary LALib;
-
-#endif

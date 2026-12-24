@@ -3,7 +3,6 @@
 #include "ParticlesObject.h"
 #include "GamePersistent.h"
 #include "Level.h"
-#include "xrEngine/LightAnimLibrary.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/da_snow_field.h"
 
@@ -233,8 +232,7 @@ void CZoneCampfire::UpdateWorkload(u32 dt)
             StopIdleParticles(false);
         }
 
-        if (m_pIdleLight && m_pIdleLight->get_active())
-            SetIdleLight(k, 0.25f);
+        SetIdleLight(k, 0.25f);
     }
     else if (m_turn_time)
     {

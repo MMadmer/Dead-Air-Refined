@@ -492,9 +492,7 @@ void CAI_Stalker::Die(IGameObject* who)
                 weapon->m_ammoTypes.end())
                 continue;
 
-            NET_Packet packet;
-            u_EventGen(packet, GE_DESTROY, (*I)->object().ID());
-            u_EventSend(packet);
+            Level().Post({ GE_DESTROY, (*I)->object().ID() });
         }
     }
 }
@@ -797,13 +795,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
         agent_manager().update();
 
 //		bool			check = !!memory().enemy().selected();
-        // Without a concurrency key, as in CCustomMonster::shedule_Update: the NPCs' traces take turns off the main thread.
-        if (g_mt_config.test(mtAiVision))
-            GameFrame::sight.add<&CCustomMonster::Exec_Visibility>(this);
-        else
-        {
-            Exec_Visibility();
-        }
+        ask_sight();
 
         process_enemies();
 

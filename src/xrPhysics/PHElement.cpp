@@ -1023,13 +1023,6 @@ void CPHElement::setInertia(const dMass& M)
     dBodySetMass(m_body, &M);
 }
 
-void CPHElement::addInertia(const dMass& M)
-{
-    dMassAdd(&m_mass, &M);
-    if (!isActive())
-        return;
-    dBodySetMass(m_body, &m_mass);
-}
 void CPHElement::get_LinearVel(Fvector& velocity) const
 {
     if (!isActive() || (!m_flags.test(flAnimated) && !dBodyIsEnabled(m_body)))

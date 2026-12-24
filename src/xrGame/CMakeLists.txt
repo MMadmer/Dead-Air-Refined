@@ -45,6 +45,8 @@ target_sources(xrGame PRIVATE
     ActorBackpack.cpp
     ActorBackpack.h
     ActorInput.cpp
+    player/PlayerCommand.cpp
+    player/PlayerCommand.h
     actor_input_handler.cpp
     actor_input_handler.h
     actor_memory.cpp
@@ -477,6 +479,18 @@ target_sources(xrGame PRIVATE
     HairsZone_script.cpp
     HangingLamp.cpp
     HangingLamp.h
+    light_fixture.cpp
+    light_fixture.h
+    debris.cpp
+    debris.h
+    debris_body.cpp
+    debris_body.h
+    surface_fx.cpp
+    surface_fx.h
+    surface_trace.cpp
+    surface_trace.h
+    walkers.cpp
+    walkers.h
     Helicopter2.cpp
     Helicopter.cpp
     helicopter.h
@@ -777,8 +791,6 @@ target_sources(xrGame PRIVATE
     PhysicObject_script.cpp
     physics_game.cpp
     physics_game.h
-    PhysicsGamePars.cpp
-    PhysicsGamePars.h
     physics_shell_animated.cpp
     physics_shell_animated.h
     PhysicsShellHolder.cpp
@@ -1411,10 +1423,12 @@ target_sources(xrGame PRIVATE
     wrapper_abstract_inline.h
     frame_systems.cpp
     frame_systems.h
+    game_event.cpp
+    game_event.h
     xrGame.cpp
     xrgame_dll_detach.cpp
-    packet_queue.cpp
-    packet_queue.h
+    message_queue.cpp
+    message_queue.h
     script_retired.cpp
     xrServer.cpp
     xrServer_entities.cpp
@@ -1518,6 +1532,8 @@ target_sources(xrGame PRIVATE
     ai/monsters/melee_checker_inline.h
     ai/monsters/monster_aura.cpp
     ai/monsters/monster_aura.h
+    ai/monsters/monster_beliefs.cpp
+    ai/monsters/monster_beliefs.h
     ai/monsters/monster_corpse_manager.cpp
     ai/monsters/monster_corpse_manager.h
     ai/monsters/monster_corpse_memory.cpp
@@ -1867,6 +1883,14 @@ target_sources(xrGame PRIVATE
     ai/monsters/zombie/zombie_state_attack_run_inline.h
     ai/monsters/zombie/zombie_state_manager.cpp
     ai/monsters/zombie/zombie_state_manager.h
+    ai/perception/beliefs.cpp
+    ai/perception/beliefs.h
+    ai/perception/body_points.cpp
+    ai/perception/body_points.h
+    ai/perception/eye.cpp
+    ai/perception/eye.h
+    ai/perception/sight.cpp
+    ai/perception/sight.h
     ai/phantom/phantom.cpp
     ai/phantom/phantom.h
     ai/stalker/ai_stalker_cover.cpp
@@ -1952,8 +1976,6 @@ target_sources(xrGame PRIVATE
     ui/UICellItem.h
     ui/UICharacterInfo.cpp
     ui/UICharacterInfo.h
-    ui/UIColorAnimatorWrapper.cpp
-    ui/UIColorAnimatorWrapper.h
     ui/UIDebugFonts.cpp
     ui/UIDebugFonts.h
     ui/UIDialogWnd.cpp

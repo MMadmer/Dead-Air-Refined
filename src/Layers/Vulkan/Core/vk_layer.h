@@ -595,7 +595,6 @@ private:
     Device* m_device = nullptr;
     std::mutex m_lock;
     std::vector<Pool>& Pools(VkQueryType type);
-    std::vector<Pool> m_occlusion;
     std::vector<Pool> m_timestamp;
     std::vector<Pool> m_statistics;
 };
@@ -604,12 +603,11 @@ private:
 // written by its End.
 inline VkQueryType PoolType(gvk::QueryType type)
 {
-    return type == gvk::QUERY_TIMESTAMP ? VK_QUERY_TYPE_TIMESTAMP :
-        type == gvk::QUERY_PIPELINE_STATISTICS ? VK_QUERY_TYPE_PIPELINE_STATISTICS : VK_QUERY_TYPE_OCCLUSION;
+    return type == gvk::QUERY_TIMESTAMP ? VK_QUERY_TYPE_TIMESTAMP : VK_QUERY_TYPE_PIPELINE_STATISTICS;
 }
 inline bool IsCounter(gvk::QueryType type)
 {
-    return type == gvk::QUERY_OCCLUSION || type == gvk::QUERY_OCCLUSION_PREDICATE || type == gvk::QUERY_PIPELINE_STATISTICS;
+    return type == gvk::QUERY_PIPELINE_STATISTICS;
 }
 
 // ============================================================================================
@@ -1842,7 +1840,7 @@ private:
         std::vector<VkCommandBuffer>& probeBuffers);
     void ReadProbes();
     void OpenCmd();
-    // Occlusion queries open across a rendering instance: ended in it, continued in the next (parts).
+    // Queries open across a rendering instance: ended in it, continued in the next (parts).
     void SuspendQueries(bool statisticsOnly = false);
     void ResumeQueries();
     bool m_queriesSuspended = false;
@@ -1981,7 +1979,6 @@ public:
     bool memoryPriority = false;  // VK_EXT_memory_priority (+ pageable device local memory)
     bool cubeArray = false;
     bool depthBiasClamp = false;
-    bool preciseOcclusion = false;
     bool pipelineStatistics = false;
     // The last frame a statistics query began in: the lists recorded around it count their renderings too.
     std::atomic<u64> statisticsFrame{0};

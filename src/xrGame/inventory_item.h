@@ -90,7 +90,7 @@ public:
     const shared_str& ItemDescription() const { return m_def->description(); }
     virtual ItemBrief Brief() const { return {}; }
 
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    virtual void OnEvent(const GameEvent& event);
 
     virtual bool Useful() const; // !!! Переопределить. (см. в Inventory.cpp)
     virtual bool IsUsingCondition() const { return m_flags.test(FUsingCondition); }

@@ -5,6 +5,26 @@
 #include "basemonster/base_monster.h"
 #include "monster_home.h"
 
+namespace
+{
+// The pack goes by the freshest word any of it has of the enemy.
+Fvector place_for_pack(const xr_vector<CEntity*>& members, const CEntity* enemy)
+{
+    const CBaseMonster* informed = nullptr;
+    for (CEntity* member : members)
+    {
+        const CBaseMonster* monster = member->cast_base_monster();
+        if (monster && monster->EnemyMan.get_enemy() == enemy &&
+            (!informed ||
+                monster->EnemyMan.get_enemy_time_last_seen() > informed->EnemyMan.get_enemy_time_last_seen()))
+        {
+            informed = monster;
+        }
+    }
+    return informed ? informed->EnemyMan.known_position() : enemy->Position();
+}
+} // namespace
+
 void CMonsterSquad::ProcessAttack()
 {
     m_attackers.clear();
@@ -30,18 +50,7 @@ void CMonsterSquad::ProcessAttack()
     }
 }
 
-struct sort_predicate
-{
-    const CEntity* enemy;
-
-    sort_predicate(const CEntity* pEnemy) : enemy(pEnemy) {}
-    bool operator()(const CEntity* pE1, const CEntity* pE2) const
-    {
-        return (pE1->Position().distance_to(enemy->Position()) > pE2->Position().distance_to(enemy->Position()));
-    };
-};
-
-const CMonsterSquad::ENTITY_VEC& CMonsterSquad::index_by_distance(const CEntity* entity)
+const CMonsterSquad::ENTITY_VEC& CMonsterSquad::index_by_distance(const Fvector& place)
 {
     m_temp_entities.clear();
     for (const auto& [member, goal] : m_goals)
@@ -49,20 +58,21 @@ const CMonsterSquad::ENTITY_VEC& CMonsterSquad::index_by_distance(const CEntity*
         if (member->g_Alive())
             m_temp_entities.push_back(member);
     }
-    std::sort(m_temp_entities.begin(), m_temp_entities.end(), sort_predicate(entity));
-    std::reverse(m_temp_entities.begin(), m_temp_entities.end());
+    std::sort(m_temp_entities.begin(), m_temp_entities.end(), [&](const CEntity* left, const CEntity* right) {
+        return left->Position().distance_to(place) < right->Position().distance_to(place);
+    });
     u8 index = 0;
     for (CEntity* member : m_temp_entities)
         member->cast_entity_alive()->m_squad_index = ++index;
     return m_temp_entities;
 }
 
-void CMonsterSquad::set_rat_squad_index(const CEntity* m_enemy) { index_by_distance(m_enemy); }
+void CMonsterSquad::set_rat_squad_index(const CEntity* m_enemy) { index_by_distance(m_enemy->Position()); }
 
-void CMonsterSquad::set_squad_index(const CEntity* m_enemy)
+void CMonsterSquad::set_squad_index(const CEntity* enemy, const Fvector& place)
 {
-    for (CEntity* member : index_by_distance(m_enemy))
-        smart_cast<CBaseMonster&>(*member).SetEnemy(smart_cast<const CEntityAlive*>(m_enemy));
+    for (CEntity* member : index_by_distance(place))
+        smart_cast<CBaseMonster&>(*member).SetEnemy(smart_cast<const CEntityAlive*>(enemy));
 }
 
 void CMonsterSquad::Attack_AssignTargetDir(ENTITY_VEC& members, const CEntity* enemy)
@@ -73,7 +83,10 @@ void CMonsterSquad::Attack_AssignTargetDir(ENTITY_VEC& members, const CEntity* e
     lines.clear();
 
     // сортировать по убыванию расстояния от npc до врага
-    std::sort(members.begin(), members.end(), sort_predicate(enemy));
+    const Fvector target_pos = place_for_pack(members, enemy);
+    std::sort(members.begin(), members.end(), [&](const CEntity* left, const CEntity* right) {
+        return left->Position().distance_to(target_pos) > right->Position().distance_to(target_pos);
+    });
     if (members.empty())
         return;
 
@@ -98,7 +111,6 @@ void CMonsterSquad::Attack_AssignTargetDir(ENTITY_VEC& members, const CEntity* e
         lines.push_back(last);
     }
 
-    Fvector target_pos = enemy->Position();
     float next_right_yaw = delta_yaw;
     float next_left_yaw = delta_yaw;
 
@@ -175,7 +187,8 @@ Fvector CMonsterSquad::calc_monster_target_dir(CBaseMonster* monster, const CEnt
     VERIFY(monster);
     VERIFY(enemy);
 
-    const Fvector enemy_pos = enemy->Position();
+    const bool own_enemy = monster->EnemyMan.get_enemy() == enemy;
+    const Fvector enemy_pos = own_enemy ? monster->EnemyMan.known_position() : enemy->Position();
     Fvector home2enemy = enemy_pos;
     home2enemy.sub(monster->Home->get_home_point());
 

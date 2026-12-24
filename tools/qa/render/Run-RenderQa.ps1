@@ -187,7 +187,9 @@ Write-Host "Runtime: $qaRoot"
 Write-Host "Launching: xrEngine.exe $($arguments -join ' ')"
 
 try {
-    $process = Start-Process -FilePath $qaEngine -WorkingDirectory $qaRoot -ArgumentList $arguments -PassThru
+    # Nobody answers a window here: a fatal error goes into the log and ends the program.
+    $process = Start-Process -FilePath $qaEngine -WorkingDirectory $qaRoot -ArgumentList $arguments -PassThru `
+        -Environment @{ GRIZZLY_UNATTENDED = '1' }
     Write-Host "pid: $($process.Id)"
 
     if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {

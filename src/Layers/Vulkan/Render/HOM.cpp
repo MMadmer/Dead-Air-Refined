@@ -391,8 +391,6 @@ BOOL CHOM::visible_opening(const Fbox2& B, float depth) const
     return Raster.test(B.min.x - half_cell, B.min.y - half_cell, B.max.x + half_cell, B.max.y + half_cell, depth);
 }
 
-BOOL CHOM::visible(vis_data& vis) const { return visible(vis.box, vis.hom_frame); }
-
 // What was seen is seen for some frames more; what was hidden is asked about again in the next one.
 BOOL CHOM::visible(const Fbox& box, u32& next_test) const
 {

@@ -1,5 +1,6 @@
 #include "stdafx.h"
 
+#include "SectorVolume.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "xrEngine/env/EnvironmentFrame.h"
 
@@ -75,6 +76,74 @@ IRender_Sector::sector_id_t R_dsgraph_structure::sector_of(const Fvector& P) con
     return sector != IRender_Sector::INVALID_SECTOR_ID ? sector : RImplementation.get_largest_sector();
 }
 
+void R_dsgraph_structure::find_place(ISpatial& thing) const
+{
+    // A thing that moved less than this and met no portal stands where it did; one that moved more in a frame did not
+    // walk there.
+    constexpr float still = 0.25f, step = 4.f;
+
+    const auto portals_of = [this](u16 id, auto&& visit) {
+        if (id >= Sectors.size())
+            return; // a level's collision may name a sector it does not have
+        CSector* sector = Sectors[id];
+        for (CPortal* portal : sector->m_portals)
+        {
+            const auto& polygon = portal->getPoly();
+            if (const CSector* beyond = portal->getSector(sector))
+                visit(PortalSide{{polygon.begin(), polygon.size()}, portal->P.n, portal->S, u16(beyond->unique_id)});
+        }
+    };
+
+    SpatialData& data = thing.GetSpatialData();
+    SectorPlace& place = data.place;
+    place.outdated = false;
+    const Fvector point = thing.spatial_sector_point();
+    const float way = place.known() ? place.point.distance_to(point) : flt_max;
+    if (way > step)
+    {
+        // Under the open sky the triangle far below may be a roof's: the open air is where it is.
+        const auto over = detect_sector(point, Fvector{0, 1, 0});
+        place.under = sector_of(point);
+        place.entered = over == IRender_Sector::INVALID_SECTOR_ID ? RImplementation.get_largest_sector() : place.under;
+        place.point = point;
+    }
+    else
+    {
+        const auto beyond = sector_after(u16(place.under), place.point, point, portals_of);
+        const auto entered = sector_after(u16(place.entered), place.point, point, portals_of);
+        if (way > still || beyond != place.under || entered != place.entered)
+        {
+            const bool crossed = beyond != place.under;
+            place.under = sector_of(point);
+            // A level's portals may leave a gap, and what came through it is not known by them: where the ray and a
+            // portal agree on a passage, they are right.
+            place.entered = crossed && place.under == beyond ? beyond : entered;
+            place.point = point;
+        }
+    }
+
+    place.sectors = {};
+    place.sectors.add(place.under);
+    place.sectors.add(place.entered);
+    if (data.type & STYPE_RENDERABLE)
+        flood_sectors(place.sectors, data.sphere, portals_of);
+}
+
+bool R_dsgraph_structure::sees(const SpatialData& data) const
+{
+    const auto through = [&](const CSector* sector) {
+        if (PortalTraverser.i_marker != sector->r_marker[context_id])
+            return false;
+        const auto& openings = sector->r_frustums[context_id];
+        return std::any_of(openings.begin(), openings.end(),
+            [&](const CFrustum& view) { return view.testSphere_dirty(data.sphere.P, data.sphere.R); });
+    };
+    const SectorSet& in = data.place.sectors;
+    if (in.everywhere())
+        return std::any_of(PortalTraverser.r_sectors.begin(), PortalTraverser.r_sectors.end(), through);
+    return std::any_of(in.begin(), in.end(), [&](u16 id) { return id < Sectors.size() && through(Sectors[id]); });
+}
+
 void R_dsgraph_structure::refresh_sectors()
 {
     if (Sectors.empty())
@@ -83,12 +152,12 @@ void R_dsgraph_structure::refresh_sectors()
     auto& moved = lstRenderables;
     g_pGamePersistent->SpatialSpace.q_sphere(moved, STYPE_RENDERABLE | STYPE_LIGHTSOURCE, Device.vCameraPosition,
         2.f * env::frame().weather.far_plane);
-    std::erase_if(moved, [](ISpatial* spatial) { return !spatial->GetSpatialData().sector_outdated; });
+    std::erase_if(moved, [](ISpatial* spatial) { return !spatial->GetSpatialData().place.outdated; });
     xr_parallel_for(TaskRange<size_t>(0, moved.size(), 16), [&](const TaskRange<size_t>& range)
     {
         const Prof::Zone zone("objects: sectors");
         for (size_t i = range.begin(); i != range.end(); ++i)
-            moved[i]->spatial_updatesector(sector_of(moved[i]->spatial_sector_point()));
+            find_place(*moved[i]);
     });
     moved.clear();
 }

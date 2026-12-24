@@ -76,7 +76,7 @@ public:
         PostMblur, // the motion blur's tiles
         PostFinal, // combine_2 and the lens flares
         PostPP, // the post-process effectors
-        // The frame's anatomy (docs/dead-air/vulkan-native/PLAN.md, P0): the slots from Prep on are written only on
+        // The frame's anatomy: the slots from Prep on are written only on
         // frames that r__gpu_log logs. Each names its parent in the table of GpuTimers.cpp; a child is bracketed
         // inside its parent, and the log gives its time inside the parent and the parent's time no child covers.
         Prep, // the frame's uploads ahead of any view: the GPU-driven trees' wind, the grass rows
@@ -88,7 +88,7 @@ public:
         SceneDynamic, // the main view's dynamic geometry (matrix passes)
         SceneGdTrees, // the GPU-driven trees of the main view
         SceneLods, // the far levels of detail
-        Occlusion, // the lights' occlusion queries and visibility tests
+        Occlusion, // the lamps' test against the depth pyramid
         Wallmarks, // the wallmarks and the active item's own marks
         MsaaEdges, // the stencil mark of the multisampled edges
         CloudMap, // the cloud deck's field

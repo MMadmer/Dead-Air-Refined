@@ -118,7 +118,7 @@ oracle, fire and wind probes, foot IK, the character controller.
 6. **Same treatments for `xrCDB_box.cpp` and `xrCDB_frustum.cpp`**, which
    share the shape of the ray collider.
 7. **`Intersect.hpp`.** `TestRayTri`, `TestRayTri2`, `TestSphereTri`,
-   `TestBBoxTri` are used from `Feel_Vision` (AI sight), `SkeletonX` (hit
+   `TestBBoxTri` are used from `ai/perception` (AI sight), `SkeletonX` (hit
    detection), `PHCharacter`/`PHSimpleCharacter` (per-frame character
    collision), `DetailManager`. Remove the repeated recomputation inside them
    and give the `Fvector**` and `Fvector*` overloads one shared body instead of
@@ -551,8 +551,8 @@ header twice on purpose, and the first include leaves `DECLARE_SPECIALIZATION` d
 macro that switches the second one to the defining form.
 
 **But the table had decayed while it was out of the build**, which is exactly what one would
-expect of a type table nothing compiles. `tools/qa/Check-SmartCastTable.py` reads the class
-hierarchy and every definition of every cast method, and asks the only question that matters: does
+expect of a type table nothing compiles. A script of the day read the class
+hierarchy and every definition of every cast method, and asked the only question that matters: does
 every class that derives from a declared target resolve that method to an unconditional `this`?
 Three pairs of 65 do not, and all three would have been silent wrong answers rather than slow ones:
 
@@ -604,8 +604,9 @@ the sync point, 4.5 ms of simulation (2.5 ms of it Lua), the rest the render in 
 was on the workers already. Nothing below changes the frame rate while the GPU is the limit, and that is expected:
 old and new builds alternated on one save measure the same (50.17 against 50.19 FPS, GPU frame 19.8 ms both).
 
-- **AI vision** (`Exec_Visibility`) goes through the parallel queue again, without a concurrency key: it fills caches
-  on the object looked at, so the NPCs take turns. `mt_ai_vision` switches it. Two to three percent of the game thread.
+- **AI vision** (`Perception::Sight`, `NPC_AI.md` "Sight") runs beside the picture, many eyes at once: a body that is
+  looked at is posed once a frame for all of them, before their rays. `mt_ai_vision 0` keeps it on one thread. On the
+  game thread it was two to three percent.
 - **The grass's compute groups** and **the ray tracing's moving objects** are built on workers from `Calculate`.
 - **The main view's moving objects** record on deferred contexts from 64 draws up, split by object (a model's parts
   share its previous pose). Under that the lists cost more than they save: 30 draws took the game thread 0.4 ms instead

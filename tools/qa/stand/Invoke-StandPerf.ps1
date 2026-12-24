@@ -1,4 +1,4 @@
-# A/B performance batch on the stand (PLAN.md 0.5). Holds ninja.lock for the whole batch (no compile
+# A/B performance batch on the stand. Holds ninja.lock for the whole batch (no compile
 # shares the CPU, bin cannot change mid-batch), stages the binaries and the overlay once, runs the
 # variants interleaved a,b,a,b,... (or a,b,c,a,b,c,...) through Invoke-Stand with nvidia-smi, VRAM
 # and thread-CPU sampling, and prints the table. The first round is the warm-up; a pair counts only
@@ -11,7 +11,7 @@
 # More than two variants (from PowerShell): -Variants takes hashtables with key, args, pre, globals and,
 # per variant, bin / overlay / modules (a snapshot such as the Gate-0 baseline). Every variant is
 # compared with the first; -Compare 'on:vrs2' adds further pairs. One shared baseline instead of a
-# batch per question keeps the run count down (PLAN.md 0.1a):
+# batch per question keeps the run count down:
 #
 #   Invoke-StandPerf.ps1 -Name vrs-final-pedro -Variants @(
 #       @{ key = 'off'; pre = 'r__vrs 0' }, @{ key = 'on'; pre = 'r__vrs 1' },

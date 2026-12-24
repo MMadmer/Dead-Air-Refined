@@ -5,7 +5,6 @@
 #include "EntityCondition.h"
 
 class CUIPdaMsgListItem;
-class CLAItem;
 class CUIZoneMap;
 class CUIScrollView;
 struct GAME_NEWS_DATA;

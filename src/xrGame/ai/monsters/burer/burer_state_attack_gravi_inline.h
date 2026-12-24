@@ -52,7 +52,7 @@ void CStateBurerAttackGravi<Object>::execute()
         this->object->anim().set_override_animation(eAnimGraviFire, anim_idx);
 
         // проверить на грави удар
-        const float dist = this->object->Position().distance_to(this->object->EnemyMan.get_enemy()->Position());
+        const float dist = this->object->Position().distance_to(this->object->EnemyMan.known_position());
 
         float time_to_hold = (abs(dist - this->object->m_gravi.min_dist) / this->object->m_gravi.min_dist);
         clamp(time_to_hold, 0.f, 1.f);
@@ -80,7 +80,7 @@ void CStateBurerAttackGravi<Object>::execute()
         Fvector from_pos = this->object->Position();
         from_pos.y += 0.5f;
 
-        Fvector target_pos = this->object->EnemyMan.get_enemy()->Position();
+        Fvector target_pos = this->object->EnemyMan.known_position();
         target_pos.y += 0.5f;
 
         this->object->m_gravi_object.activate(this->object->EnemyMan.get_enemy(), from_pos, target_pos);
@@ -125,7 +125,7 @@ bool CStateBurerAttackGravi<Object>::check_start_conditions()
     // обработать объекты
     if (this->object->get_force_gravi_attack())
         return true;
-    float dist = this->object->Position().distance_to(this->object->EnemyMan.get_enemy()->Position());
+    float dist = this->object->Position().distance_to(this->object->EnemyMan.known_position());
     if (xr_current_time() < m_next_gravi_allowed_tick)
         return false;
     if (dist < this->object->m_gravi.min_dist)
@@ -134,7 +134,7 @@ bool CStateBurerAttackGravi<Object>::check_start_conditions()
         return false;
     if (!this->object->EnemyMan.see_enemy_now())
         return false;
-    if (!this->object->control().direction().is_face_target(this->object->EnemyMan.get_enemy(), deg(45)))
+    if (!this->object->control().direction().is_face_target(this->object->EnemyMan.known_position(), deg(45)))
         return false;
 
     return true;

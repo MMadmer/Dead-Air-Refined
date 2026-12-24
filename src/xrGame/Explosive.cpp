@@ -38,6 +38,7 @@
 #include "da_water_impact.h"
 #include "da_ice_game.h"
 #include "da_snow_deformers.h"
+#include "debris.h"
 #include "xrEngine/da_particle_suppress.h"
 
 #include "Include/xrRender/Kinematics.h"
@@ -176,6 +177,7 @@ void CExplosive::Explode()
     // The wind ring scales with THIS charge's authored lethal radius (Hopkinson-Cranz
     // cube-root scaling: bigger charge = same kick at proportionally larger distance).
     g_pGamePersistent->Environment().wind.Impulse(pos, m_fBlastRadius, 1.15f);
+    debris::blast(pos, m_fBlastRadius, m_fBlastHitImpulse);
     // ...and through the snow: a blast near the ground blows a ragged hole down to the ground.
     da_snow_deform_crater(pos, m_fBlastRadius);
 
@@ -432,22 +434,17 @@ void CExplosive::HideExplosive()
     m_bAlreadyHidden = true;
 };
 
-void CExplosive::OnEvent(NET_Packet& P, u16 type)
+void CExplosive::OnEvent(const GameEvent& event)
 {
-    switch (type)
+    switch (event.type)
     {
     case GE_GRENADE_EXPLODE:
     {
         if (!m_explosion_flags.test(flExploding))
         {
-            Fvector pos, normal;
-            u16 parent_id;
-            P.r_u16(parent_id);
-            P.r_vec3(pos);
-            P.r_vec3(normal);
-
-            SetInitiator(parent_id);
-            ExplodeParams(pos, normal);
+            const auto& blast = event.as<GameEvent::Blast>();
+            SetInitiator(blast.initiator);
+            ExplodeParams(blast.position, blast.normal);
             Explode();
             m_fExplodeDuration = m_fExplodeDurationMax;
         }
@@ -469,12 +466,7 @@ void CExplosive::GenExplodeEvent(const Fvector& pos, const Fvector& normal)
     VERIFY(!m_explosion_flags.test(flExplodEventSent)); //! m_bExplodeEventSent
     VERIFY(0xffff != Initiator());
 
-    NET_Packet P;
-    cast_game_object()->u_EventGen(P, GE_GRENADE_EXPLODE, cast_game_object()->ID());
-    P.w_u16(Initiator());
-    P.w_vec3(pos);
-    P.w_vec3(normal);
-    cast_game_object()->u_EventSend(P);
+    Level().Post({ GE_GRENADE_EXPLODE, cast_game_object()->ID(), GameEvent::Blast{ Initiator(), pos, normal } });
 
     m_explosion_flags.set(flExplodEventSent, TRUE);
 }
@@ -572,7 +564,6 @@ void CExplosive::StrikeByWave(const CBlastWave::Victim& victim)
         place.set(0.f, 2.f * EPS_L, 0.f);
 
     SHit hit;
-    hit.GenHeader(GE_HIT, object.ID());
     hit.whoID = Initiator();
     hit.weaponID = cast_game_object()->ID();
     hit.dir = direction;
@@ -581,9 +572,7 @@ void CExplosive::StrikeByWave(const CBlastWave::Victim& victim)
     hit.impulse = impulse;
     hit.hit_type = m_eHitTypeBlast;
     hit.boneID = 0;
-    NET_Packet packet;
-    hit.Write_Packet(packet);
-    cast_game_object()->u_EventSend(packet);
+    Level().Post(GameEvent::Hit(object.ID(), hit));
 }
 
 void CExplosive::GetExplosionBox(Fvector& size) { size.set(m_vExplodeSize); }

@@ -5,6 +5,7 @@
 #include "xrCommon/xr_vector.h"
 
 #include <mutex>
+#include <optional>
 #include <typeinfo>
 
 namespace xray::frame
@@ -41,6 +42,10 @@ public:
     }
 
     void run();
+
+    // The key's place in the queue whose work this thread does now, of a queue that runs its keys at the same time: the
+    // same on every machine, however the threads share the work.
+    [[nodiscard]] static std::optional<u32> CurrentGroup();
 
 private:
     struct Work

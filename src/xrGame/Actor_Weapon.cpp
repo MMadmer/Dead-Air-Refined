@@ -118,21 +118,14 @@ void CActor::SetCantRunState(bool bDisable)
 {
     if (g_Alive() && this == Level().CurrentEntity())
     {
-        NET_Packet P;
-        u_EventGen(P, GEG_PLAYER_DISABLE_SPRINT, ID());
-        P.w_s8(bDisable ? 1 : -1);
-        u_EventSend(P);
+        Level().Post({ GEG_PLAYER_DISABLE_SPRINT, ID(), GameEvent::SprintBlock{ s8(bDisable ? 1 : -1) } });
     };
 }
 void CActor::SetWeaponHideState(u16 State, bool bSet)
 {
     if (g_Alive() && this == Level().CurrentEntity())
     {
-        NET_Packet P;
-        u_EventGen(P, GEG_PLAYER_WEAPON_HIDE_STATE, ID());
-        P.w_u16(State);
-        P.w_u8(u8(bSet));
-        u_EventSend(P);
+        Level().Post({ GEG_PLAYER_WEAPON_HIDE_STATE, ID(), GameEvent::SlotsBlock{ State, bSet } });
     };
 }
 static constexpr u16 BestWeaponSlots[]{INV_SLOT_3, INV_SLOT_2, GRENADE_SLOT, KNIFE_SLOT};

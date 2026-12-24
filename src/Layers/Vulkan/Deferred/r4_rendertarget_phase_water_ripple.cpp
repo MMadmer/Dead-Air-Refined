@@ -322,7 +322,7 @@ static bool da_ripple_prepare(CRenderTarget& target, DaRippleStep& step)
     return true;
 }
 
-// One or more fixed steps of the interaction ripple field (DESIGN2.md section 2). The real-space
+// One or more fixed steps of the interaction ripple field. The real-space
 // half - the window shift, the losses at the rim and on dry ground, the sources - is
 // da_water_ripple.ps; the wave motion is solved in Fourier space by da_ripple_propagate.cs
 // between two FFTs (da_ripple_fft.h): Tessendorf's eWave. The readers bind one fixed name: the

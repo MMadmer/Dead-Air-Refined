@@ -152,7 +152,7 @@ class CSE_ALifeAnomalousZone : public CSE_ALifeCustomZone
 
 public:
     float m_offline_interactive_radius;
-    u32 m_artefact_position_offset;
+    u32 m_artefact_position_offset{};
     u16 m_artefact_spawn_count;
 
     CSE_ALifeAnomalousZone(LPCSTR caSection);
@@ -232,8 +232,8 @@ public:
     float m_fAccuracy;
     float m_fIntelligence;
 
-    u32 timestamp; // server(game) timestamp
-    u8 flags;
+    u32 timestamp{}; // server(game) timestamp
+    u8 flags{};
     float o_model; // model yaw
     SRotation o_torso; // torso in world coords
     bool m_bDeathIsProcessed;
@@ -375,15 +375,15 @@ public:
     Fvector accel;
     Fvector velocity;
     float fRadiation;
-    u8 weapon;
+    u8 weapon{};
     ///////////////////////////////////////////
     u16 m_u16NumItems;
     u16 m_holderID;
     //  DEF_DEQUE       (PH_STATES, SPHNetState);
-    SPHNetState m_AliveState;
+    SPHNetState m_AliveState{};
 
     // статический массив - 6 float(вектора пределов квантизации) + m_u16NumItems*(7 u8) (позиция и поворот кости)
-    u8 m_BoneDataSize;
+    u8 m_BoneDataSize{};
     char m_DeadBodyData[1024];
     ///////////////////////////////////////////
     CSE_ALifeCreatureActor(LPCSTR caSection);

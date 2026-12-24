@@ -8,6 +8,7 @@
 #include "actor_defs.h"
 #include "fire_disp_controller.h"
 #include "da_aim_assist.h"
+#include "player/PlayerCommand.h"
 #include "xrEngine/xr_input.h"
 #include "entity_alive.h"
 #include "game_news.h"
@@ -43,6 +44,7 @@ class CWeaponList;
 class CEffectorBobbing;
 class CDaScriptCamEffector;
 class CHolderCustom;
+class CCar;
 struct SShootingEffector;
 
 struct SActorAdrenalineSaveState
@@ -106,18 +108,18 @@ public:
     virtual CCharacterPhysicsSupport* character_physics_support() { return m_pPhysics_support; }
     virtual CCharacterPhysicsSupport* character_physics_support() const { return m_pPhysics_support; }
     virtual CPHDestroyable* ph_destroyable();
-    CHolderCustom* Holder() { return m_holder; }
+    CHolderCustom* Holder() const { return m_holder; }
 public:
     virtual void Load(LPCSTR section);
 
     virtual void shedule_Update(u32 T);
     virtual void UpdateCL();
 
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    virtual void OnEvent(const GameEvent& event);
 
     // Render
-    void renderable_RenderBody(u32 context_id, IRenderable* root);
-    void renderable_Render(u32 context_id, IRenderable* root) override;
+    void renderable_Parts(SceneParts& parts) override;
+    void body_part(SceneParts& parts) { inherited::renderable_Parts(parts); }
     virtual bool renderable_ShadowGenerate();
 
     // First-person world shadow. The visible model is a legs-only mesh, so the caster is a
@@ -128,9 +130,10 @@ public:
         u16 source_id;
     };
     void update_shadow_caster(bool enabled);
-    void render_shadow_caster(u32 context_id, IRenderable* root, const Fvector& source, bool carried_light);
-    // The first-person shadow's casters for the ray traced sun shadow (empty while it has none).
-    void shadow_casters(xr_vector<std::pair<IRenderVisual*, Fmatrix>>& out) const;
+    // Its parts: the model, then the weapon and the gear; none while there is no such shadow.
+    std::span<const ScenePart> shadow_parts() const { return m_shadow_parts.all(); }
+    // Those that cast in the light standing at `source`; carried_light: he carries it.
+    std::span<const ScenePart> shadow_parts(const Fvector& source, bool carried_light) const;
     void drop_shadow_caster();
     void feel_sound_new(IGameObject* who, int type, const CSound_UserDataPtr& user_data,
         const Fvector& position, float power) override;
@@ -290,6 +293,7 @@ public:
     void ConsumeAdrenalineSaveState(u16 objectId);
 public:
     void detach_Vehicle();
+    void lose_holder();
     void steer_Vehicle(float angle);
     void attach_Vehicle(CHolderCustom* vehicle);
     bool use_HolderEx(CHolderCustom* object, bool bForce);
@@ -301,6 +305,8 @@ protected:
     bool use_Holder(CHolderCustom* holder);
 
     bool use_Vehicle(CHolderCustom* object);
+    void leave_vehicle(CCar* car);
+    void leave_holder();
     void ActorUse();
     void ActorCarry();
 
@@ -349,7 +355,7 @@ public:
     void g_SetSprintAnimation(u32 mstate_rl, MotionID& head, MotionID& torso, MotionID& legs);
 
 public:
-    void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) override;
+    void OnHUDDraw(SceneParts& hands) override;
     BOOL HUDview() const;
 
     // visiblity
@@ -472,7 +478,7 @@ public:
     void SetBodyState(const u32 state) { mstate_real = state; }
 
     [[nodiscard]]
-    u32 GetWishfulBodyState() const { return mstate_wishful; }
+    u32 GetWishfulBodyState() const;
     void SetWishfulBodyState(const u32 state) { mstate_wishful = state; }
 
 protected:
@@ -565,9 +571,7 @@ public:
     // User input/output
     //////////////////////////////////////////////////////////////////////////
 public:
-    // A turn of the view, right and down.
-    void OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX, bool invertY);
-    virtual void IR_OnMouseMove(int x, int y);
+    virtual void IR_OnMouseMove(float x, float y);
     virtual void IR_OnMouseWheel(float x, float y);
 
     virtual void IR_OnKeyboardPress(int dik);
@@ -575,7 +579,6 @@ public:
     virtual void IR_OnKeyboardHold(int dik);
 
     void IR_OnControllerPress(int dik, const ControllerAxisState& state) override;
-    void IR_OnControllerRelease(int dik, const ControllerAxisState& state) override;
     void IR_OnControllerHold(int dik, const ControllerAxisState& state) override;
 
     void IR_OnControllerAttitudeChange(Fvector change) override;
@@ -583,15 +586,31 @@ public:
     virtual float GetLookFactor();
 
 private:
-    void GamepadLook(const ControllerAxisState& stick);
-    void GamepadMove(const ControllerAxisState& stick);
+    // Whether the body takes the player's word for it now.
+    bool Heeds(EGameActions action);
+    void PressAction(EGameActions action, float depth);
+    void HoldAction(EGameActions action, float depth);
+    // A stick of the gamepad; false for any other action.
+    bool HoldStick(EGameActions action, const ControllerAxisState& stick);
+
+    // Every turn of the view comes here, in radians: the player's own, or the seat's.
+    void TurnView(float right, float down);
+    // The share of the full field of view in sight, which a turn is made smaller by.
+    float LookZoom();
+    // Nothing is asked for any more, whatever is still down.
+    void ForgetMovement();
+    // The body goes from its feet to a seat.
+    void EndMovement();
+    // Without a body, along the view; `way` is to the right, up and forward.
+    void Fly(const Fvector& way);
+
     float GamepadPace() const;
     void UpdateGamepad(float dt);
 
+    PlayerCommand m_command;
     CGamepadLook m_gamepad_look;
     CAimAssist m_aim_assist;
-    ControllerAxisState m_move_stick{};
-    float m_look_stick{};
+    float m_look_push{}, m_walk_push{}; // of the sticks in this frame, 0..1
     bool m_gamepad_low_crouch{};
 
     struct controller_feedback
@@ -727,20 +746,13 @@ protected:
 
     // First-person shadow caster: the model itself, its per-bone link into the actor's skeleton
     // and the world items that ride along with it. All of it exists only while the setting is on.
-    struct shadow_item
-    {
-        IRenderVisual* visual;
-        Fmatrix xform;
-    };
     IRenderVisual* m_shadow_caster{};
     shared_str m_shadow_caster_name;
-    bool m_shadow_ready{}; // the first-person shadow was prepared this frame
     xr_vector<shadow_bone> m_shadow_bones;
-    xr_vector<shadow_item> m_shadow_items;
+    SceneParts m_shadow_parts; // of this frame
 
     shared_str shadow_caster_visual() const;
     void bind_shadow_caster(IKinematics* body);
-    void collect_shadow_items();
 
 #ifdef DEBUG
     friend class CLevelGraph;
@@ -786,8 +798,6 @@ public:
     void StartKick();
     void EndKick();
     [[nodiscard]] bool IsKickActive() const;
-
-    void NoClipFly(int cmd);
 
 public:
     virtual void on_weapon_shot_start(CWeapon* weapon);

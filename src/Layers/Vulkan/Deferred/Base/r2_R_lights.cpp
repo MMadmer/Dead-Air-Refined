@@ -30,23 +30,12 @@ void CRender::render_lights(light_Package& LP)
     //////////////////////////////////////////////////////////////////////////
     // Refactor order based on ability to pack shadow-maps
     // 1. calculate area + sort in descending order
-    // const	u16		smap_unassigned		= u16(-1);
+    for (light* L : LP.v_shadowed)
     {
-        xr_vector<light*>& source = LP.v_shadowed;
-        auto output = source.begin();
-        for (light* L : source)
-        {
-            L->vis_update();
-            if (!L->vis.visible)
-                continue;
-
-            // The face size on the cache's ladder: a still lamp keeps its slot while the camera walks.
-            const u32 previous = L->X.S.size;
-            LR.compute_xf_spot(L);
-            L->X.S.size = da_smap_cache_size(L->X.S.size, previous);
-            *output++ = L;
-        }
-        source.erase(output, source.end());
+        // The face size on the cache's ladder: a still lamp keeps its slot while the camera walks.
+        const u32 previous = L->X.S.size;
+        LR.compute_xf_spot(L);
+        L->X.S.size = da_smap_cache_size(L->X.S.size, previous);
     }
 
     // The plants in the shadowed lights' reach are picked now, the lights' transforms known
@@ -61,20 +50,11 @@ void CRender::render_lights(light_Package& LP)
     }
 
     // The instanced light volumes (da_light_volumes.h): each atlas batch below lights its lamps in a draw per volume
-    // type. The visible unshadowed lamps go with the last batch.
+    // type. The unshadowed lamps go with the last batch.
     static xr_vector<light*> lit_unshadowed;
-    lit_unshadowed.clear();
-    for (light* L : LP.v_point)
-    {
-        L->vis_update();
-        if (L->vis.visible)
-            lit_unshadowed.push_back(L);
-    }
+    lit_unshadowed.assign(LP.v_point.begin(), LP.v_point.end());
     for (light* L : LP.v_spot)
     {
-        L->vis_update();
-        if (!L->vis.visible)
-            continue;
         LR.compute_xf_spot(L);
         lit_unshadowed.push_back(L);
     }
@@ -138,7 +118,7 @@ void CRender::render_lights(light_Package& LP)
                 {
                     L->X.S.posX = R.min.x;
                     L->X.S.posY = R.min.y;
-                    L->vis.smap_ID = smap_ID;
+                    L->smap_ID = smap_ID;
                     refactored.push_back(L);
                 }
                 else
@@ -194,7 +174,7 @@ void CRender::render_lights(light_Package& LP)
             L->smap_cache.trees.clear();
         dsgraph.o.smap_trees = bool(cache) ? &L->smap_cache.trees : nullptr;
         dsgraph.r_pmask(true, RImplementation.o.Tshadows);
-        dsgraph.o.sector_id = L->spatial.sector_id;
+        dsgraph.o.sector_id = L->spatial.place.under;
         dsgraph.o.view_pos = L->position;
         dsgraph.o.xform = L->X.S.combine;
         dsgraph.o.view_frustum.CreateFromMatrix(L->X.S.combine, FRUSTUM_P_ALL & (~FRUSTUM_P_NEAR));
@@ -276,9 +256,9 @@ void CRender::render_lights(light_Package& LP)
     while (!LP.v_shadowed.empty())
     {
         xr_vector<light*>& source = LP.v_shadowed;
-        const u16 sid = source.back()->vis.smap_ID;
+        const u16 sid = source.back()->smap_ID;
         batch_first.push_back(u32(faces.size()));
-        while (!source.empty() && source.back()->vis.smap_ID == sid)
+        while (!source.empty() && source.back()->smap_ID == sid)
         {
             faces.push_back(source.back());
             source.pop_back();
@@ -417,6 +397,8 @@ void CRender::render_indirect(light* L) const
     LIGEN.set_shadow(false);
     LIGEN.set_cone(PI_DIV_2 * 2.f);
 
+    if (int(L->indirect_photons) != ps_r2_GI_photons)
+        L->gi_generate();
     const xr_vector<light_indirect>& Lvec = L->indirect;
     if (Lvec.empty())
         return;
@@ -438,7 +420,6 @@ void CRender::render_indirect(light* L) const
             L_up = { 0, 0, 1 };
 
         L_right.crossproduct(L_up, LI.D).normalize();
-        LIGEN.spatial.sector_id = LI.S;
         LIGEN.set_position(LI.P);
         LIGEN.set_rotation(LI.D, L_right);
 

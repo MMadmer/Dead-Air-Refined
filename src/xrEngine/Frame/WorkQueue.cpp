@@ -12,6 +12,13 @@
 
 namespace xray::frame
 {
+namespace
+{
+thread_local std::optional<u32> current_group;
+}
+
+std::optional<u32> WorkQueue::CurrentGroup() { return current_group; }
+
 void WorkQueue::add(const Work& work)
 {
     std::lock_guard lock(m_lock);
@@ -70,12 +77,15 @@ void WorkQueue::run_groups()
 
     TaskScheduler->ForEachIndex(m_groups.size(), [this](const size_t index)
     {
+        // a thread that waits inside of a group may be given another one meanwhile
+        const auto outer = std::exchange(current_group, u32(index));
         for (u32 i = m_groups[index].first; i < m_groups[index].last; ++i)
         {
             const Work& work = m_running[m_places[i]];
             const Prof::Zone zone(*work.type);
             work.run(work.object);
         }
+        current_group = outer;
     });
 }
 } // namespace xray::frame

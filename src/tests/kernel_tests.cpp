@@ -241,9 +241,9 @@ TEST(kernel, packets_give_their_strings_back)
     packet.r_stringZ(shared);
     CHECK(type == 1 && name == shared.c_str());
     char text[8] = "unset";
-    packet.r_stringZ_s(text);
+    packet.r_stringZ(text);
     CHECK(!*text);
-    packet.r_stringZ_s(text);
+    packet.r_stringZ(text);
     CHECK(!strcmp(text, "last") && packet.r_u32() == 7 && packet.r_eof());
 }
 

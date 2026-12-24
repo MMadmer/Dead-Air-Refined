@@ -2792,7 +2792,7 @@ bool QueryPoolSet::Init(Device* device)
 void QueryPoolSet::Shutdown()
 {
     std::lock_guard lock(m_lock);
-    for (std::vector<Pool>* list : {&m_occlusion, &m_timestamp, &m_statistics})
+    for (std::vector<Pool>* list : {&m_timestamp, &m_statistics})
     {
         for (Pool& pool : *list)
             g_vk.vkDestroyQueryPool(m_device->vk, pool.pool, nullptr);
@@ -2802,7 +2802,7 @@ void QueryPoolSet::Shutdown()
 
 std::vector<QueryPoolSet::Pool>& QueryPoolSet::Pools(VkQueryType type)
 {
-    return type == VK_QUERY_TYPE_OCCLUSION ? m_occlusion : type == VK_QUERY_TYPE_TIMESTAMP ? m_timestamp : m_statistics;
+    return type == VK_QUERY_TYPE_TIMESTAMP ? m_timestamp : m_statistics;
 }
 
 QueryPoolSet::Slot QueryPoolSet::Allocate(VkQueryType type)

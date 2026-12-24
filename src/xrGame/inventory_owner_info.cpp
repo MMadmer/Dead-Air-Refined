@@ -18,24 +18,17 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "game_object_space.h"
 
-void CInventoryOwner::OnEvent(NET_Packet& P, u16 type)
+void CInventoryOwner::OnEvent(const GameEvent& event)
 {
-    switch (type)
+    switch (event.type)
     {
     case GE_INFO_TRANSFER:
     {
-        u16 id;
-        shared_str info_id;
-        u8 add_info;
-
-        P.r_u16(id); //отправитель
-        P.r_stringZ(info_id); //номер полученной информации
-        P.r_u8(add_info); //добавление или убирание информации
-
-        if (add_info)
-            OnReceiveInfo(info_id);
+        const auto& info = event.as<GameEvent::Info>();
+        if (info.known)
+            OnReceiveInfo(info.id);
         else
-            OnDisableInfo(info_id);
+            OnDisableInfo(info.id);
     }
     break;
     }

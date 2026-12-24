@@ -518,8 +518,8 @@ pass its head; the second leaf of a folded strip takes a warp of its own):
   a crease, the others a tight bend (creased, the stand read as broken sticks).
 - **The length**: a leaf that turns over is the longer for it, by what the part past the turn would have risen (up to
   x 1.6 for a leaf turned a right angle from its middle; a stand's mean x 1.2-1.3): a species' leaf height is its
-  stand's, and its leaves reach it and then arc over and hang. By the numbers (`_work` `tools/calib.py`, a replica of
-  the warp) the canopy keeps 0.94-0.98 of the neat stand's height in summer and nine tenths in October.
+  stand's, and its leaves reach it and then arc over and hang. By the numbers (a replica of the
+  warp) the canopy keeps 0.94-0.98 of the neat stand's height in summer and nine tenths in October.
 - **The ground**: what hangs ends above it - the turn, the curl with it, is no more than swings the blade's end, on
   the chord from the turning point, down to its root's level; one limit for every vertex of the blade. (Clamped to
   the ground instead, or limited by the tangent at the fold - the blade goes on curving past it -, a quarter of an

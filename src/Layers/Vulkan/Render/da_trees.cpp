@@ -2943,6 +2943,7 @@ public:
                 children.push_back(P.flod);
         }
         detached = detach;
+        RImplementation.Statics.outdate();
         if (announce)
             Msg("* [trees] %s", detached ? "the trees and the bushes stand in for the stock ones" : "the stock trees and bushes are back (QA)");
     }

@@ -27,7 +27,7 @@ void CStateZombieAttackRunAbstract::initialize()
 TEMPLATE_SPECIALIZATION
 void CStateZombieAttackRunAbstract::execute()
 {
-    const float dist = this->object->EnemyMan.get_enemy()->Position().distance_to(this->object->Position());
+    const float dist = this->object->EnemyMan.known_position().distance_to(this->object->Position());
 
     this->object->path().set_try_min_time(false);
 

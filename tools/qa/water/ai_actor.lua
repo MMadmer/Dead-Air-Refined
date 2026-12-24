@@ -1,4 +1,4 @@
--- R3 ai-actor (docs\dead-air\ai\PLAN.md 7.3): the actor is the target, standing still and never shooting. God mode
+-- R3 ai-actor: the actor is the target, standing still and never shooting. God mode
 -- would hide every hit on him from scripts, so instead each hit is counted and cancelled in actor_on_before_hit and
 -- his health kept full: that measures settle (hits per second after identification) and keeps him alive as g_god does.
 --   * army_sim_squad_advanced (4) at 80 m: identification and reaction, settle, flanks, radio latency; at t=30 s the

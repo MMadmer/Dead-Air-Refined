@@ -1,0 +1,9 @@
+return {
+  npc = 1, id = "guide", base = "guard",
+  name = { rus = "Guide (rus)", eng = "Guide" }, bio = "Knows the way",
+  visual = [[actors\guide]], icon = "ui_guide", start_dialog = "guide_dialog",
+  spec_rank = "novice", rank = 300, reputation = 5,
+  supplies = { { section = "bread", count = 1 }, { section = "vodka", count = 0 }, "ammo_a" },
+  trade = { sells = { "food" }, buys = { "weapons" }, markup = 1.5, pays = 0.5, restock = 24,
+            stock = { { section = "vodka", count = 4 } } },
+}

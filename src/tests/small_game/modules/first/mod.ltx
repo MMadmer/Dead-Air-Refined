@@ -1,0 +1,115 @@
+; Every section of a manifest.
+[module]
+id = QA.First
+name = The first module
+version = 1.2.3
+author = Nobody
+description = One line\nand another
+website = https://ap-pro.ru/mods/first
+thumbnail = pictures/first.dds
+tags = Weapons, items
+mode = *
+
+[links]
+telegram = https://t.me/first
+discord = https://discord.gg/first
+boosty = https://example.org/first
+
+[update]
+github = nobody/first
+
+[provides_mode]
+id = qa_first
+title = The first mode
+id = qa_second_mode
+title = st_second_mode
+id = plain
+title = refused
+
+[order]
+before = qa.second
+
+[budget]
+spawns = 40
+
+[pda]
+layout = pda/first.pdaasset
+
+[vfs]
+textures/from_vfs = pictures
+
+[redirects]
+textures/ui/old_name.dds = textures/ui/icon.dds
+
+[commands]
+qa_hello = qa_script.hello
+qa_cheat = qa_script.cheat
+
+[command.qa_hello]
+help = says hello
+args = <name>
+
+[command.qa_cheat]
+cheat = true
+
+[world]
+original_npcs = false
+mutants = no
+story_quests = true
+player_choice = mutants, story_quests
+levels = L_Small
+area = l_small, l_other
+locked_levels = l_other
+locked = exit_1, exit_2
+
+[screens]
+loading_screens = only
+menu_music = only
+menu_music_end = next
+
+[screen.night]
+show = loading, menu
+levels = l_small
+modes = qa_first
+weight = 2
+important = true
+music = calm, loud
+playlists = evening
+hide = bar, tip
+dates = 12-20..01-14, 03-08
+layer = pictures/night.dds
+fit = contain
+opacity = 0.5
+rect = 10 20 30 40
+layer = pages/night.html
+
+[screen.level]
+show = menu
+world = l_small
+camera = gate
+time = 21:30
+clock_speed = 4
+date = 12-31
+days = run
+weather = clear, storm
+weather_hours = 6
+weather_order = shuffle
+weather_engine = climate
+
+[track.calm]
+file = music/calm.ogg
+play = menu, radio
+weight = 3
+volume = 0.5
+
+[track.loud]
+sound = music\loud
+
+[playlist.evening]
+title = Evening
+tracks = loud, calm, absent
+order = list
+play = pause, radio
+
+[radio]
+music = only

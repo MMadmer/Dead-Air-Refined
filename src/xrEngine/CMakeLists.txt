@@ -250,8 +250,6 @@ target_sources_grouped(
     Feel_Sound.h
     Feel_Touch.cpp
     Feel_Touch.h
-    Feel_Vision.cpp
-    Feel_Vision.h
 )
 
 target_sources_grouped(
@@ -281,6 +279,8 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "Engine\\Game API\\Level Controller"
     FILES
+    ActionMap.cpp
+    ActionMap.h
     xr_level_controller.cpp
     xr_level_controller.h
 )

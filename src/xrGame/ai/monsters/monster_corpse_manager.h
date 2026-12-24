@@ -15,6 +15,8 @@ class CMonsterCorpseManager
 
     bool forced;
 
+    void recall();
+
 public:
     CMonsterCorpseManager();
     ~CMonsterCorpseManager();
@@ -30,5 +32,5 @@ public:
     u32 get_corpse_vertex() { return vertex; }
     TTime get_corpse_time_last_seen() { return time_last_seen; }
     void reinit();
-    void remove_links(IGameObject* O);
+    void remove_links(const IGameObject* O);
 };

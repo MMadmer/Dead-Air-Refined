@@ -314,13 +314,7 @@ void CALifeSimulator__release(CALifeSimulator* self, CSE_Abstract* object, bool)
     if (!onlineObject || onlineObject->getDestroy())
         return;
 
-    // awful hack, for stohe only
-    NET_Packet packet;
-    packet.w_begin(M_EVENT);
-    packet.w_u32(Level().timeServer());
-    packet.w_u16(GE_DESTROY);
-    packet.w_u16(object->ID);
-    Level().Send(packet);
+    Level().Post({ GE_DESTROY, object->ID });
 }
 
 void CALifeSimulator__release2(CALifeSimulator* self, CSE_Abstract* object)

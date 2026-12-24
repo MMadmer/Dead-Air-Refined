@@ -21,6 +21,7 @@ enum class Work : u8
     Script,
     Spawn,
     Destroy,
+    Save,
     File, // counted only where nothing else says what the file is read for
     Count
 };
