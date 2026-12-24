@@ -41,6 +41,7 @@ struct Sound
     xr_vector<xr_string> type; // the game's sound type words, ORed
     bool copyrighted{false};   // not played while the streamer mode is on
     xr_string streamer;        // the sound that plays in its place then, the game's name; empty for none
+    xr_string bus;             // of the table of the mix; empty: as the table says by its name and type
 };
 
 struct Surface

@@ -113,6 +113,8 @@ extern xr_map<u32, xr_vector<xr_token>> vid_mode_token;
 const xr_token vid_bpp_token[] = {{"16", 16}, {"32", 32}, {nullptr, 0}};
 const xr_token snd_headphones_token[] = {
     {"headphones_auto", 0}, {"headphones_on", 1}, {"headphones_off", 2}, {nullptr, 0}};
+const xr_token snd_dynamic_range_token[] = {
+    {"range_auto", 0}, {"range_headphones", 1}, {"range_speakers", 2}, {"range_night", 3}, {nullptr, 0}};
 const xr_token gamepad_gyro_tokens[] = {
     {"off", GyroOff}, {"gyro_aiming", GyroAiming}, {"gyro_always", GyroAlways}, {nullptr, 0}};
 const xr_token gamepad_glyph_tokens[] = {
@@ -1040,8 +1042,13 @@ void CCC_Register()
     // Sound
     CMD2(CCC_Float, "snd_volume_eff", &psSoundVEffects);
     CMD2(CCC_Float, "snd_volume_music", &psSoundVMusic);
+    CMD2(CCC_Float, "snd_volume_voices", &psSoundVVoices);
+    CMD2(CCC_Float, "snd_volume_ambience", &psSoundVAmbience);
+    CMD2(CCC_Float, "snd_volume_interface", &psSoundVInterface);
+    CMD2(CCC_Float, "snd_volume_radio", &psSoundVRadio);
     CMD1(CCC_SND_Restart, "snd_restart");
     CMD3(CCC_Token, "snd_headphones", &psSoundHeadphones, snd_headphones_token);
+    CMD3(CCC_Token, "snd_dynamic_range", &psSoundRange, snd_dynamic_range_token);
     CMD3(CCC_Mask, "snd_efx", &psSoundFlags, ss_EFX);
     CMD4(CCC_RuntimeInteger, "snd_geom_reverb", &psSoundGeomReverb, 0, 2);
     CMD4(CCC_RuntimeFloat, "snd_occlusion_hf", &psSoundOcclusionHF, 0.f, 6000.f);

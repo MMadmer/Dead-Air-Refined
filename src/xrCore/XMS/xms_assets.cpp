@@ -140,6 +140,7 @@ void parse_sound(const LuaValue& v, Sound& s)
     s.streamer = normal(v.text("streamer"));
     if (s.streamer.size() > 4 && s.streamer.ends_with(".ogg"))
         s.streamer.resize(s.streamer.size() - 4);
+    s.bus = normal(v.text("bus")); // added within version 1 too
 }
 
 void parse_model(const LuaValue& v, Model& m)

@@ -170,7 +170,9 @@ void CSoundRender_Scene::play_no_feedback(ref_sound& S, IGameObject* O, u32 flag
     const bool flat = flags & sm_2D ||
         (!(flags & sm_Point) && (orig->handle->channels_num() == 2 || handle->channels_num() == 2));
     S._set(xr_new<CSound>(handle));
+    S->s_type = orig->s_type;
     S->g_type = orig->g_type;
+    S->bus = orig->bus != SoundMixTable::NONE ? orig->bus : ((CSoundRender_Source*)orig->handle)->bus();
     S->g_object = O;
     if (handle == orig->handle)
         S->tails = orig->tails;

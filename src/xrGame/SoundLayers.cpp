@@ -60,6 +60,7 @@ void CSoundLayers::load(const CInifile& ini, pcstr section)
     m_goes = ini.read_if_exists<Fvector2>(section, "goes", m_goes);
     m_indoors = ini.read_if_exists<float>(section, "indoors", 0.f);
 
+    pcstr bus = READ_IF_EXISTS(&ini, r_string, section, "bus", "");
     pcstr names = READ_IF_EXISTS(&ini, r_string, section, "layers", "");
     string256 name;
     for (int i = 0, count = _GetItemCount(names); i < count; ++i)
@@ -90,6 +91,7 @@ void CSoundLayers::load(const CInifile& ini, pcstr section)
             Recording& recording = layer.recordings.emplace_back();
             // It is the weapon that the world hears, not what is left of it.
             recording.sound.create(item, st_Effect, sg_Undefined);
+            recording.sound.set_bus(bus);
             if (_GetItemCount(value) > 1)
                 recording.part.from = float(atof(_GetItem(value, 1, item)));
             if (_GetItemCount(value) > 2)

@@ -53,6 +53,9 @@ xr_vector<shared_str> sections(const CInifile& ini, pcstr kind)
     return names;
 }
 
+// Whoever plays what is somebody's: the sound engine knows an owner by his address alone.
+int somebody;
+
 struct Playing
 {
     ref_sound sound;
@@ -63,6 +66,7 @@ struct Playing
     float size{ -1.f };
     SoundPart part;
     bool deferred{}, started{}, stopped{};
+    IGameObject* owner{};
 };
 
 xr_vector<Playing> sounds(const CInifile& ini)
@@ -93,6 +97,8 @@ xr_vector<Playing> sounds(const CInifile& ini)
             (READ_IF_EXISTS(&ini, r_bool, s, "open_air", false) ? sm_OpenAir : 0) |
             (READ_IF_EXISTS(&ini, r_bool, s, "point", false) ? sm_Point : 0);
         one.deferred = READ_IF_EXISTS(&ini, r_bool, s, "fades", false);
+        if (READ_IF_EXISTS(&ini, r_bool, s, "owned", false))
+            one.owner = reinterpret_cast<IGameObject*>(&somebody);
         const esound_type type = READ_IF_EXISTS(&ini, r_bool, s, "music", false) ? st_Music : st_Effect;
 
         const u32 count = u32(number(ini, s, "count", 1.f));
@@ -101,6 +107,8 @@ xr_vector<Playing> sounds(const CInifile& ini)
         {
             Playing& copy = all.emplace_back(one);
             copy.sound.create(ini.r_string(s, "file"), type, sg_SourceType);
+            if (ini.line_exist(s, "bus"))
+                copy.sound.set_bus(ini.r_string(s, "bus"));
             if (ini.line_exist(s, "tail"))
                 copy.sound.attach_tail(ini.r_string(s, "tail"));
             const float angle = float(i) / float(count) * 2.f * std::numbers::pi_v<float>;
@@ -123,10 +131,10 @@ void follow(Playing& one, float now)
         {
             Fvector from = at;
             one.sound.play_no_feedback(
-                nullptr, one.flags, one.delay, &from, &one.volume, &one.speed, nullptr, 1.f, one.part);
+                one.owner, one.flags, one.delay, &from, &one.volume, &one.speed, nullptr, 1.f, one.part);
             return;
         }
-        one.sound.play_at_pos(nullptr, at, one.flags, one.delay);
+        one.sound.play_at_pos(one.owner, at, one.flags, one.delay);
         one.sound.set_volume(one.volume);
         one.sound.set_frequency(one.speed);
         if (one.range.y > 0.f)
@@ -299,11 +307,22 @@ xr_vector<Door> doors(const CInifile& ini)
     return all;
 }
 
+u32 range_of(pcstr name)
+{
+    constexpr pcstr ranges[] = { "auto", "headphones", "speakers", "night" };
+    for (u32 i = 0; i < std::size(ranges); ++i)
+        if (!xr_strcmp(name, ranges[i]))
+            return i;
+    Msg("! '%s' is no range: auto, headphones, speakers or night", name);
+    return 0;
+}
+
 // What happens in a scene, frame by frame, whatever makes the time go by.
 class Performance
 {
     Flags32 m_flags{ psSoundFlags };
     int m_voices{ psSoundTargets };
+    u32 m_range{ psSoundRange };
     xr_unique_ptr<CDB::MODEL> m_walls;
     xr_vector<Door> m_doors;
     xr_vector<Playing> m_sounds;
@@ -330,6 +349,7 @@ public:
         ::Random.seed(1);
         psSoundFlags.set(ss_EFX, READ_IF_EXISTS(&ini, r_bool, "scene", "room", false));
         psSoundTargets = int(number(ini, "scene", "voices", float(psSoundTargets)));
+        psSoundRange = range_of(READ_IF_EXISTS(&ini, r_string, "scene", "range", "auto"));
         DefaultSoundScene = GEnv.Sound->create_scene();
         if (m_walls)
         {
@@ -358,6 +378,7 @@ public:
         GMLib.Unload();
         psSoundFlags = m_flags;
         psSoundTargets = m_voices;
+        psSoundRange = m_range;
     }
 
     void act()
@@ -453,6 +474,7 @@ bool play(const char* scene, Recording& recording, Cost& cost, const std::string
     cost = {};
 
     CSoundManager manager;
+    manager.ReadMix(*ini);
     manager.CreateOffline(to);
     const bool ready = manager.IsSoundEnabled();
     if (ready)
@@ -498,6 +520,7 @@ bool listen(const char* scene, CSound_stats& stats)
     if (!ini)
         return false;
     CSoundManager manager;
+    manager.ReadMix(*ini);
     manager.CreateAloud();
     const bool ready = manager.IsSoundEnabled();
     if (ready)

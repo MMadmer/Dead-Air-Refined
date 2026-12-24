@@ -44,6 +44,13 @@ private:
     std::array<CSoundRender_Emitter*, SoundMixer::VOICES> m_voices{};
     xr_vector<u32> m_free_places;
     xr_vector<SoundFrame::Parting> m_parting; // since the last frame was given out
+    // What was stopped in this update: the row of its voice in the list above.
+    struct Stopped
+    {
+        xr_unique_ptr<CSoundRender_Emitter> emitter;
+        size_t parting{};
+    };
+    xr_vector<Stopped> m_stopped;
     xr_vector<SoundSelection::Claim> m_claims;
     struct Look
     {
@@ -52,6 +59,8 @@ private:
     };
     xr_vector<Look> m_looks;
     u32 m_last_voice{};
+
+    SoundMixTable::Gains m_volumes{}; // of the buses, in this update
 
     double m_now{}; // by the mixer's clock, or the time the offline steps have made
 
@@ -79,6 +88,8 @@ private:
     void follow_choice();
     void look_for_ways();
     void update_rooms(float dt);
+    void part_with(CSoundRender_Emitter* emitter);
+    [[nodiscard]] float take_over(const CSoundRender_Emitter& emitter);
     void select_voices();
     void publish();
     void give_music();
@@ -106,6 +117,7 @@ public:
             i_create_source(name);
     }
     CSound* create(pcstr fName, esound_type sound_type, u32 game_type) override;
+    [[nodiscard]] u8 bus(pcstr name) const override;
     void attach_tail(CSound& S, pcstr fName) override;
     void destroy(CSound& S) override;
 
@@ -125,6 +137,10 @@ public:
 
     [[nodiscard]] Lock& update_lock() { return m_update_lock; }
     const Fvector& listener_position() override { return m_listener.position; }
+    // Where a place on the player is.
+    [[nodiscard]] Fvector on_listener(const SoundPlace& place) const;
+    [[nodiscard]] const SoundMixTable& mix() const { return Parent.Mix(); }
+    [[nodiscard]] float volume(u8 bus) const { return m_volumes[bus]; }
     [[nodiscard]] const SoundAir& air() const { return m_air; }
     [[nodiscard]] const SoundSky& sky() const { return m_sky; }
     // Of the scene the listener is in; none of any other.
@@ -138,8 +154,8 @@ public:
 
     // Of a sound that starts: the older ones have the lower numbers.
     [[nodiscard]] u32 number_start() { return m_starts.fetch_add(1, std::memory_order_relaxed); }
-    // The voice is free for another sound; what it plays fades out after so many seconds, or is still heard to its end.
-    void take_voice(CSoundRender_Emitter& emitter, float lag = 0.f);
+    // The voice is free for another sound; what it plays fades out.
+    void take_voice(CSoundRender_Emitter& emitter);
 
     CSoundRender_Source* i_create_source(pcstr name);
 

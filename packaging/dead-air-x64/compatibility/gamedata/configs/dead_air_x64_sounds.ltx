@@ -5,6 +5,7 @@
 ;   goes    = metres its own recording is whole up to, metres it is silent from
 ;   indoors = seconds of its own recording under a roof: the rest of it is the answer of the open place it was made in
 ;   layers  = the sections of what is heard beside it
+;   bus     = the bus of the mix they are on (dead_air_x64_sound_mix.ltx), whatever their recordings are on
 ; A weapon or an explosive names another kind by a line of its own section: snd_shoot_layers, snd_explode_layers = <section>
 ; (off: none). A sound that is made of layers itself (snd_1_layer, ...) has none of these.
 ;
@@ -20,6 +21,7 @@
 goes    = 120, 400
 indoors = 0.6
 layers  = shot_echo, shot_far
+bus     = weapons
 
 [shot_echo]
 echo        = on
@@ -44,6 +46,7 @@ recording_6 = ambient\lar_ambients\lar_war\ambient_gunfire_14, 15.86, 1.6
 goes    = 90, 300
 indoors = 1.2
 layers  = explosion_echo, explosion_far
+bus     = weapons
 
 [explosion_echo]
 echo        = on

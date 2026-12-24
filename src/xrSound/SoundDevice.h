@@ -66,6 +66,8 @@ public:
 
     [[nodiscard]] bool is_open() const { return m_context; }
     [[nodiscard]] bool is_offline() const { return m_render; }
+    // The output goes into the ears, as the system says or the player: the library plays through a head (HRTF).
+    [[nodiscard]] bool on_headphones() const { return m_on_headphones; }
 
     // Once a tick; `now` in seconds.
     void update(double now);
@@ -110,6 +112,7 @@ private:
 
     std::atomic_bool m_default_changed{}, m_device_added{}; // raised on a thread of the system
     bool m_reports_loss{}, m_lost{}, m_substitute{};
+    bool m_on_headphones{};
     double m_next_check{};
     xr_vector<xr_string> m_names;
     bool m_names_changed{};
@@ -119,5 +122,5 @@ private:
     void watch();
     void follow(bool lost);
     bool reopen(pcstr name, pcstr what);
-    void report() const;
+    void look_at_output();
 };

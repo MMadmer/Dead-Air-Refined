@@ -59,20 +59,23 @@ of the second on the mixer's, and the second alone speaks to OpenAL.
 | `SoundBands`, `SoundAir` | `SoundAcoustics.h` | decibels in three bands, the air |
 | `SoundSelection` | `SoundSelection.{h,cpp}` | which of the sounds that ask for a voice get one |
 | The streamer mode | `SoundRender_Rights.cpp` | which sounds may play in a broadcast |
+| `SoundMixTable` | `SoundMixTable.{h,cpp}` | the table of the mix: which bus a sound is on, the player's volumes, where on him his own sounds are |
 
 | The mixer's side | Files | What it does |
 |---|---|---|
 | `SoundMixer` | `SoundMixer.{h,cpp}` | the thread `Sound`: takes the game's frames, gives sounds their voices, keeps the streams full |
 | `SoundVoice` | `SoundVoice.{h,cpp}` | one source of OpenAL: starts, fades, pauses, what the source is told |
 | `SoundMusic` | `SoundMusic.{h,cpp}` | the music of the menu and of the loading screens |
+| `SoundMix` | `SoundMix.{h,cpp}` | what the buses make of the sounds on them: volumes, who steps back for whom, the ceiling |
+| `SoundLevels` | `SoundLevels.{h,cpp}` | how loud a sound is, fiftieth by fiftieth of a second, measured as it is decoded |
 | `SoundCache`, `SoundStream` | | the samples of a voice: a short sound decoded whole and shared, a long one in blocks |
 | `SoundEffects` | `SoundRender_Effects.{h,cpp}` | four reverbs and the filters of a voice (EFX) |
 | `SoundDevice` | `SoundDevice.{h,cpp}` | the output: opened with explicit settings, follows the system's device, comes back to the chosen one, offline a mixer that is asked for its samples |
 
 `SoundCatalog` and `SoundFile` serve both: what a file says of itself, kept between runs; the Vorbis reader.
 
-**Between the two** goes one thing, `SoundFrame`: where the listener is, the room, the volumes, and for every voice what it
-plays and how it is to be heard: from where, how large, how loud, with which highs, and how much of it which room gets. It is a whole picture, not a list of changes: the latest one counts, a missed one is
+**Between the two** goes one thing, `SoundFrame`: where the listener is, the room, the volumes of the buses, the dynamic range, and for every voice what it
+plays and how it is to be heard: on which bus, from where, how large, how loud, with which highs, and how much of it which room gets. It is a whole picture, not a list of changes: the latest one counts, a missed one is
 missed by nobody, and until there is another everything sounds on as it says. Three of them go round under a lock that
 is held for a swap of pointers, so neither side waits for the other. Back comes `SoundMixer::Report`: for how long a
 voice has stood still, and the counters. Pausing, stopping and the end of a level's scene are told at once, without a
@@ -114,8 +117,8 @@ together do. A paused sound, or one whose speed is below a hundredth, stands sti
 list plays for whoever asked last. The list that plays already goes on where it is when it is asked for again, another
 one takes over by a crossfade of 0.8 s, and `keep_music` hands what plays on to the next owner: the menu's music plays
 through the load of a level unless a module's loading screen has its own. The next track of a list begins at the very
-sample the last one ends at. A pause of the game that is older than the music does not hold it. Its volume is
-`snd_volume_music` alone.
+sample the last one ends at. A pause of the game that is older than the music does not hold it. It is on
+the bus `music`.
 
 ## From the sound to the listener
 
@@ -199,9 +202,65 @@ it all.
 
 What NPCs hear is none of this: they hear a sound when it is made, by the rules of `NPC_AI.md`.
 
+## The mix
+
+`configs\dead_air_x64_sound_mix.ltx` is the one table of it, read once as the game starts, before the sound engine; a
+module adds to it by a patch (`#file dead_air_x64_sound_mix.ltx`). The words of every section are explained in the file.
+
+**Buses.** Every sound is on one: `voices`, `radio`, `interface`, `weapons`, `body` (what the player wears, handles and
+walks on), `inner` (what is in his head), `creatures`, `surfaces`, `ambience`, `score` (music the scripts play as a
+sound), `vehicles`, `world` for the rest, or `music`. All but the last belong to `effects`. Sixteen at most, each after
+the one it belongs to. Which one a sound is on is said, the first that says anything winning, by
+
+1. whoever plays it (`ref_sound::set_bus`; the layers of a shot by the `bus` of their kind),
+2. the module's description of the sound (`bus = "voices"` in its `.sndasset`),
+3. the bus whose `names` are the closest to its name: the mask with the most letters of its own,
+4. the bus whose `types` are the closest to the type the NPCs know it by,
+5. `rest`.
+
+A sound of type `st_Music` is always on a bus of the music, any other never. What stands in for a copyrighted sound is
+on that sound's bus. So the sounds of an old mod, whose names and types are the game's or none, find their bus unasked.
+
+**A volume** is the product of the table's (`volume`, decibels), the player's for this bus (`slider`) and those of the
+bus it belongs to. `snd_volume_eff` and `snd_volume_music` stand at the two roots, so with the new volumes at their full,
+where they are at first, everything is as loud as it was. A change is a glide of a tenth of a second. A bus says besides
+how much of the rooms is heard on its sounds, in the world (`room`) and without a place in it (`flat_room`), and how much
+one playing may differ from the next in pitch and level (`vary_pitch`, `vary_level`): what is drawn goes by the number of
+the playing and is the same at every run of a scene. A looped sound does not vary.
+
+**What steps back for what.** While the buses of `by` are heard - their sounds added up, by the loudness the ear gives
+them (ITU-R BS.1770) -, those of `of` go down: from the loudness `from` on, all the way at `full`, by `amount`. Speech
+takes 4 dB off music, radio and ambience, shots 6 dB off ambience and radio.
+
+**The mixer hears ahead.** The levels of a sound are measured when it is decoded - loudness and true peak, between the
+samples too, in slices of a fiftieth of a second -, so 30 ms before a shot is heard the mix knows what it will be. What
+steps back is down when the shot begins, and so is the mix as a whole, if the shot would lift the wave over the ceiling
+of the range: peaks that have nothing to do with each other are added like noise, the highest counts whole. It goes down
+at once and comes back within a second. OpenAL Soft's limiter behind it catches what no sum foretells - reverbs, waves
+that meet in phase -, and changes nothing else.
+
+**The dynamic range** (`snd_dynamic_range`; Options, Sound, Dynamic range) brings the loud and the quiet nearer to each
+other, sound by sound: by the loudness a sound as a whole has at the listener it is raised or lowered, and what is loud
+and quiet within it stays. `range_headphones` leaves it whole, `range_speakers` narrows it a little, `range_night` a lot
+and keeps the peaks 9 dB down; `range_auto` is headphones or speakers as the output is. Music has its range from its
+makers and is held by the ceiling alone.
+
+**What has no place in the world.** Two channels are played untouched, each to its own speaker. One channel that somebody
+plays has a place on the player himself (`[place_*]`): what he holds is in front of him below his eyes and turns with
+them, his steps are at his feet and turn with his body, and both go through the filters of the head in headphones like
+anything else that has a place. What the table gives no place - the interface, breath, a heart, music - stays in the
+head, in the middle or on the side its position names. No place changes how loud a sound is.
+
+**One after another.** What is stopped goes out for `fade_out` seconds where its bus has them, and where a bus has
+`crossfade` a sound takes over from one of the same owner that was stopped in the same frame: the two together are as
+loud as either (radio, music of a level, music of the scripts).
+
+`rs_stats` shows the loudness of every bus, how far it steps back and what the ceiling holds back.
+
 ## The samples
 
-- **A sound of 3 seconds or less is decoded whole, once**, by a task, into 16 bits with a dither, and every voice that
+- **A sound of 3 seconds or less is decoded whole, once**, by a task, into 16 bits with a dither - scaled down when its
+  wave goes over the full scale, and the voice up by as much -, and every voice that
   plays it uses that one buffer; the mixer loops it by itself, to the sample. `snd_cache_size` (96 MB, 64 to 512) bounds
   them: over it, those not played for longest go until a tenth of it is free. A sound that plays is never one of them.
 - **A longer one, or a chain of a sound and its tails, is streamed**: fifteen blocks of a tenth of a second in floats,
@@ -243,15 +302,15 @@ past it), the volume, the type for the NPCs, how far they hear it. `level` files
 | `snd_geom_reverb` | 1; 0: no room but the authored ones, 2: the log tells what is measured. Session only |
 | `snd_occlusion_hf` | 2000: the highs a wall takes at most, beside the volume. Session only |
 | `snd_targets`, `snd_cache_size` | the voices, the memory for decoded sounds |
-| `snd_volume_eff`, `snd_volume_music` | |
+| `snd_volume_eff`, `snd_volume_music` | of everything that is no music, and of music |
+| `snd_volume_voices`, `snd_volume_ambience`, `snd_volume_radio`, `snd_volume_interface` | of buses that belong to the effects, on top of `snd_volume_eff`: Options, Sound, Volume |
+| `snd_dynamic_range` | `range_auto`, `range_headphones`, `range_speakers`, `range_night`: Options, Sound, Dynamic range |
 | `snd_acceleration`, `snd_use_float32`, `snd_precache_all` | taken from older configurations, change nothing |
 
-The mixer runs at the rate of the device, with its limiter on. What is no place in the world - the interface, music, a
-weapon in the player's own hands - goes to the front speakers as it is, never through the filters of a head: two
+The mixer runs at the rate of the device, with its limiter on. What has no place - the interface, music, everything of two
+channels - goes to the front speakers as it is, never through the filters of a head: two
 channels each to its own, one channel to both, or nearer to one side when its position names one, as loud as a sound of
-the world from there. Rooms
-are heard on what sounds in the world, the player's own weapon included; music and the interface are in none. A user's
-`alsoft.ini` still overrides the library's own settings.
+the world from there. A user's `alsoft.ini` still overrides the library's own settings.
 
 A change of the output, the player's or the system's, is made by the mixer's thread; the frame does not wait for it. A
 game that starts on a computer with no output at all stays silent until its next start.
@@ -280,9 +339,10 @@ its length, parameters, loudness and peak; it writes nothing into the game.
 
 | Section | Keys |
 |---|---|
-| `[scene]` | `level` the collision and the materials of a level of the game (`--game`) in place of walls; `seconds`; `output` headphones, stereo, quad, 5.1, 7.1; `rate` (48000); `step` seconds of a frame; `hitch` = when, how long a frame takes that long; `pause` = from, to; `voices` how many there are; `room` on for the reverb and the muffling |
+| `[scene]` | `level` the collision and the materials of a level of the game (`--game`) in place of walls; `seconds`; `output` headphones, stereo, quad, 5.1, 7.1; `rate` (48000); `step` seconds of a frame; `hitch` = when, how long a frame takes that long; `pause` = from, to; `voices` how many there are; `room` on for the reverb and the muffling; `range` auto, headphones, speakers or night |
 | `[listener]` | `position`, `velocity`, `direction`, `turn` in degrees a second to the right |
-| `[sound]`, `[sound.<name>]` | `file`, `tail`; `start`, `stop`, `fades`; `delay` the engine is to begin it after; `position` (without one the sound is flat), `velocity`; `flat`, `looped`, `music`, `open_air`, `point`; `part` = from, seconds: a piece of it; `volume`, `speed`, `from` seconds into the sound; `range` the least and the greatest distance, `size`; `count` and `radius` of a circle of them |
+| `[sound]`, `[sound.<name>]` | `file`, `tail`; `start`, `stop`, `fades`; `delay` the engine is to begin it after; `position` (without one the sound is flat), `velocity`; `flat`, `looped`, `music`, `open_air`, `point`; `part` = from, seconds: a piece of it; `volume`, `speed`, `from` seconds into the sound; `range` the least and the greatest distance, `size`; `count` and `radius` of a circle of them; `owned` on: somebody plays it; `bus` whoever plays it puts it on |
+| `[mix]`, `[bus_*]`, `[duck_*]`, `[range_*]`, `[place_*]` | the table of the mix, as in the game's file; without them everything is on the effects or the music |
 | `[music]` | `tracks`, `next_track`, `start`, `stop` |
 | `[wall]`, `[wall.<name>]` | `from`, `to`: two corners of a solid box; `material` |
 | `[door.<name>]` | the same, of what moves: `shut` = from, to in seconds |

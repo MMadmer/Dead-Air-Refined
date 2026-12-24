@@ -23,6 +23,27 @@ void to_16_bits(std::span<const float> from, s16* to)
     for (const float sample : from)
         *to++ = s16(std::clamp(std::floor(sample * 32767.f + random() - random() + .5f), -32768.f, 32767.f));
 }
+
+void measure(std::span<const float> samples, const SoundHeader& header, SoundSample& sample)
+{
+    constexpr size_t TENTH = 5; // slices
+
+    SoundLevels meter;
+    meter.start(header.rate, header.channels);
+    sample.levels.resize(size_t(double(header.frames) / header.rate / SoundLevels::SLICE) + 1);
+    meter.measure(samples, sample.levels);
+    float energy = 0.f;
+    sample.loudest = 0.f;
+    for (size_t i = 0; i < sample.levels.size(); ++i)
+    {
+        energy += sample.levels[i].energy - (i >= TENTH ? sample.levels[i - TENTH].energy : 0.f);
+        sample.loudest = std::max(sample.loudest, energy / TENTH);
+    }
+    float highest = 1.f;
+    for (const float value : samples)
+        highest = std::max(highest, std::abs(value));
+    sample.scale = highest;
+}
 } // namespace
 
 bool SoundCache::takes(const CSoundRender_Source& source) { return source.length_sec() <= LONGEST; }
@@ -59,6 +80,10 @@ void SoundCache::decode(CSoundRender_Source& source)
     const bool read = file.open(source.path()) && file.read(samples.data(), source.header().frames);
     if (read)
     {
+        measure(samples, source.header(), sample);
+        if (sample.scale > 1.f)
+            for (float& value : samples)
+                value /= sample.scale;
         sample.samples.resize(count);
         to_16_bits(samples, sample.samples.data());
         sample.bytes = count * sizeof(s16);
@@ -109,6 +134,7 @@ void SoundCache::forget(CSoundRender_Source& source)
         alDeleteBuffers(1, &sample.buffer);
     m_bytes.fetch_sub(sample.bytes, std::memory_order_relaxed);
     sample.samples = {};
+    sample.levels = {};
     sample.buffer = 0;
     sample.bytes = 0;
     sample.state.store(SoundSample::Absent, std::memory_order_release);

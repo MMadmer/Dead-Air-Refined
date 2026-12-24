@@ -1199,8 +1199,9 @@ piece's own texture (`<name>@piece<n>`) is described as its texture is.
 | `type` | a word or a list of words, ORed | the game's sound type: `weapon_shooting`, `item_picking_up`, `monster_step`, `world_ambient`, `anomaly_idle`, ... - the names of `ai_sounds.h` without `SOUND_TYPE_`, in lower case; the parts (`weapon`, `shooting`, ...) as well; `no_sound` is none |
 | `copyrighted` | boolean, `false` | it is not played while the [streamer mode](#streamer-mode) is on |
 | `streamer` | a sound name | what plays in its place then: a sound that exists and is not copyrighted itself; left out, nothing does |
+| `bus` | a bus of the mix: `voices`, `radio`, `interface`, `weapons`, `body`, `inner`, `creatures`, `surfaces`, `ambience`, `score`, `vehicles`, `world` | which volume of the player it follows and what it steps back for (SOUND.md, *The mix*); left out, its name and type tell |
 
-`copyrighted` and `streamer` are keys added within version 1: a description that has them is still
+`copyrighted`, `streamer` and `bus` are keys added within version 1: a description that has them is still
 `snd = 1`, and an older game passes them by.
 
 **A model** (`mesh`) is applied when the model is loaded the first time; every instance of it
