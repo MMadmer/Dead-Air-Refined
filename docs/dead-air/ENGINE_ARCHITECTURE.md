@@ -73,9 +73,9 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
 | PostPhysics | interpolated poses are published, the player's place first of all; attachments, sound emitters and light fixtures follow |
-| Objects | the objects' frame update, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
-| Camera | the camera stack, the first-person hands, a last look at the mouse, the listener |
-| Interface | the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
+| Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
+| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the first-person hands, the weapon; the listener |
+| Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
 | Pose | the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, offline life |
@@ -84,6 +84,13 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 So a key reaches the picture of the frame that hears it: the player's turn asks his body for the motion, the steps give
 it, and the camera stands where the body came to. What the frame update of an object asks of the physics - a push, a
 blast, the walk of a creature - is stepped in the next frame, before the update that shows it.
+
+The view is made last of what moves. Whoever the player looks through, and all he carries, wait in
+`CObjectList::Update` for the Camera phase. There `CInput::LastLook` tells what the mouse, the gyroscope and the
+touchpad moved while the turns, the steps and the other objects took their time, by the same calls as in the Input
+phase, so sensitivity, limits, windows and scripts hold and nothing is told twice. It stops at the first press: a press
+is heard in the Input phase, with the view it was made at. The camera, the hands and the shots of a frame see one view,
+and nothing turns it afterwards.
 
 The time of a frame is read once, into `Device.clock` (`src/xrCore/FrameClock.h`): microseconds of the world and of the
 computer, in 64 bits. `dwTimeGlobal`, `fTimeGlobal` and what scripts are told follow from it, and new code takes the

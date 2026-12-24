@@ -177,43 +177,55 @@ void CObjectList::SingleUpdate(IGameObject* O)
 #endif // #ifdef DEBUG
 }
 
-void CObjectList::Update(bool bForce)
+void CObjectList::Update(IGameObject* last)
 {
+    m_last.clear();
     if (statsFrame != Device.dwFrame)
     {
         statsFrame = Device.dwFrame;
         stats.FrameStart();
     }
 
-    if (!Device.Paused() || bForce)
+    if (!Device.Paused() && Device.fTimeDelta > EPS_S)
     {
-        // Clients
-        if (Device.fTimeDelta > EPS_S || bForce)
+        stats.Updated = 0;
+        stats.Update.Begin();
+        stats.Active = objects_active.size();
+        stats.Total = objects_active.size() + objects_sleeping.size();
+
+        // The marks go before the updates: an object asks for its next update out of this one.
+        update_snapshot.clear();
+        m_crows.take([this](const size_t id)
         {
-            stats.Updated = 0;
-            stats.Update.Begin();
-            stats.Active = objects_active.size();
-            stats.Total = objects_active.size() + objects_sleeping.size();
+            if (IGameObject* object = net_Find(u16(id)))
+                update_snapshot.push_back(object);
+        });
+        stats.Crows = update_snapshot.size();
+        if (psDeviceFlags.test(rsDisableObjectsAsCrows))
+            update_snapshot.assign(objects_active.begin(), objects_active.end());
 
-            // The marks go before the updates: an object asks for its next update out of this one.
-            update_snapshot.clear();
-            m_crows.take([this](const size_t id)
-            {
-                if (IGameObject* object = net_Find(u16(id)))
-                    update_snapshot.push_back(object);
-            });
-            stats.Crows = update_snapshot.size();
-            if (psDeviceFlags.test(rsDisableObjectsAsCrows))
-                update_snapshot.assign(objects_active.begin(), objects_active.end());
-
-            for (IGameObject* object : update_snapshot)
-            {
+        for (IGameObject* object : update_snapshot)
+        {
+            if (last && object->H_Root() == last)
+                m_last.push_back(object->ID());
+            else
                 SingleUpdate(object);
-            }
-
-            stats.Update.End();
         }
+
+        stats.Update.End();
     }
+
+    ProcessDestroyQueue();
+}
+
+void CObjectList::UpdateLast()
+{
+    stats.Update.Begin();
+    for (const u16 id : m_last)
+        if (IGameObject* object = net_Find(id))
+            SingleUpdate(object);
+    stats.Update.End();
+    m_last.clear();
 
     ProcessDestroyQueue();
 }

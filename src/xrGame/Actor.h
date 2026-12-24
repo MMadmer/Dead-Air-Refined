@@ -450,6 +450,8 @@ public:
     void g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Jump, float dt);
     void g_cl_ValidateMState(float dt, u32 mstate_wf);
     void g_cl_Orientate(u32 mstate_rl, float dt);
+    // The torso looks where the camera does.
+    void LookWithCamera();
     void g_sv_Orientate(u32 mstate_rl, float dt);
     void g_Orientate(u32 mstate_rl, float dt);
     bool g_LadderOrient();

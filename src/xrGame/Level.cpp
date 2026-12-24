@@ -227,6 +227,11 @@ void CLevel::OnFrame()
     inherited::OnFrame();
     VoxelGame::OnFrame();
     g_pGamePersistent->Environment().weather.SetClock(GetEnvironmentGameDayTimeSec(), game->GetGameTimeFactor());
+}
+
+void CLevel::OnViewed()
+{
+    inherited::OnViewed();
     GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
     m_ph_commander->update();
     m_ph_commander_scripts->update();

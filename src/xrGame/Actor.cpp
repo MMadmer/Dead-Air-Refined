@@ -1365,7 +1365,8 @@ void CActor::UpdateCL()
 
     cam_Update(float(Device.dwTimeDelta) / 1000.0f, currentFOV());
 
-    Device.OnCameraUpdated();
+    if (Level().CurrentViewEntity() == this)
+        Device.OnCameraUpdated();
 
     if (g_Alive() && Level().CurrentViewEntity() == this)
         m_hazards->Update(*this);
