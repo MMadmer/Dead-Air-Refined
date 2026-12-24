@@ -830,6 +830,7 @@ target_sources(xrGame PRIVATE
     RocketLauncher.h
     safe_map_iterator.h
     safe_map_iterator_inline.h
+    save_bytes.h
     save_catalog.cpp
     save_catalog.h
     save_components.cpp
