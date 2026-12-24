@@ -171,6 +171,10 @@ public:
 #endif
 };
 
+// The outward normal of the object's shape a ray has met at a point: the way back along the ray where the form has no
+// shapes of bones.
+Fvector shape_normal(const IGameObject& object, u16 element, const Fvector& point, const Fvector& way);
+
 class CCF_EventBox : public ICollisionForm
 {
     Fplane Planes[6];

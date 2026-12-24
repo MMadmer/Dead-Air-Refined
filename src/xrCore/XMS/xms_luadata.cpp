@@ -19,7 +19,7 @@ class DataReader
     const char* p;
     const char* end;
     int line{1};
-    LuaString problem;
+    xr_string problem;
 
     bool fail(const char* what)
     {
@@ -27,7 +27,7 @@ class DataReader
         {
             char where[32];
             std::snprintf(where, sizeof where, "line %d: ", line);
-            problem = LuaString(where) + what;
+            problem = xr_string(where) + what;
         }
         return false;
     }
@@ -51,7 +51,7 @@ class DataReader
         return true;
     }
 
-    bool long_body(size_t level, LuaString& out)
+    bool long_body(size_t level, xr_string& out)
     {
         if (p < end && *p == '\r')
             ++p;
@@ -95,7 +95,7 @@ class DataReader
             size_t level = 0;
             if (long_open(level))
             {
-                LuaString ignored;
+                xr_string ignored;
                 if (!long_body(level, ignored))
                     return false;
                 continue;
@@ -105,7 +105,7 @@ class DataReader
         }
     }
 
-    bool read_quoted(LuaString& out)
+    bool read_quoted(xr_string& out)
     {
         const char quote = *p++;
         while (p < end && *p != quote)
@@ -212,7 +212,7 @@ class DataReader
                 return true;
             }
 
-            LuaString key;
+            xr_string key;
             bool named = false;
             size_t level = 0;
             const char* probe = p;
@@ -318,7 +318,7 @@ class DataReader
             const char* word = p;
             while (p < end && ident_char(*p))
                 ++p;
-            const LuaString name(word, p);
+            const xr_string name(word, p);
             if (name == "true" || name == "false")
             {
                 out.type = LuaValue::Bool;
@@ -334,7 +334,7 @@ class DataReader
 public:
     DataReader(const char* text, size_t size) : p(text), end(text + size) {}
 
-    const LuaString& error() const { return problem; }
+    const xr_string& error() const { return problem; }
 
     bool read(LuaValue& out)
     {
@@ -357,7 +357,7 @@ public:
 };
 } // namespace
 
-bool ReadLuaData(const char* text, size_t size, LuaValue& out, LuaString& error)
+bool ReadLuaData(const char* text, size_t size, LuaValue& out, xr_string& error)
 {
     out = LuaValue();
     DataReader reader(text, size);
@@ -367,7 +367,7 @@ bool ReadLuaData(const char* text, size_t size, LuaValue& out, LuaString& error)
 }
 
 bool UpgradeLuaData(LuaValue& asset, const char* key, int current, const LuaDataStep* steps, bool required,
-    LuaString& why)
+    xr_string& why)
 {
     char text[160];
     const LuaValue* header = asset.type == LuaValue::Table ? asset.get(key) : nullptr;

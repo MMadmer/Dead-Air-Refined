@@ -468,12 +468,7 @@ public:
             if (id1 < 2.0f)
                 Msg("Invalid online distance! (%.4f)", id1);
             else
-            {
-                NET_Packet P;
-                P.w_begin(M_SWITCH_DISTANCE);
-                P.w_float(id1);
-                Level().Send(P);
-            }
+                Level().Server->GetGameState()->alife().set_switch_distance(id1);
         }
         else
             Log("! ALife simulator has not been started yet");
@@ -796,13 +791,8 @@ public:
             updateName = true;
         }
 
-        NET_Packet net_packet;
-        net_packet.w_begin(M_SAVE_GAME);
-        net_packet.w_stringZ(S);
-        net_packet.w_u8(u8(updateName));
-        // Legacy packets end after updateName; the reader defaults a missing presentation byte to true.
-        net_packet.w_u8(u8(m_showStatus));
-        Level().Send(net_packet);
+        if (ai().get_alife())
+            Level().Server->GetGameState()->alife().request_save(S, updateName, m_showStatus);
 #ifdef DEBUG
         Msg("Game save overhead  : %f milliseconds", timer.GetElapsed_sec() * 1000.f);
 #endif
@@ -874,10 +864,7 @@ public:
         if (Device.Paused())
             Device.Pause(FALSE, TRUE, TRUE, "CCC_ALifeLoadFrom");
 
-        NET_Packet net_packet;
-        net_packet.w_begin(M_LOAD_GAME);
-        net_packet.w_stringZ(saved_game);
-        Level().Send(net_packet);
+        Level().Server->LoadGame(saved_game);
     }
 
     void fill_tips(vecTips& tips, u32 mode) override
@@ -1787,7 +1774,20 @@ class CCC_DumpMap : public IConsole_Command
 {
 public:
     CCC_DumpMap(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    void Execute(LPCSTR args) override { Level().MapManager().Dump(); }
+    void Execute(LPCSTR args) override
+    {
+        if (!g_pGameLevel)
+            return;
+        CMapManager& maps = Level().MapManager();
+        Msg("begin of map_locations dump");
+        for (CMapLocation& location : maps.Locations())
+        {
+            Msg("spot_type=[%s] shown as [%s] object_id=[%u] level=[%s] flags=[%x]", location.Type().c_str(),
+                maps.Styles()[location.Style()].type.c_str(), u32(location.ObjectID()), location.GetLevelName().c_str(),
+                location.Flags());
+        }
+        Msg("end of map_locations dump");
+    }
     void Info(TInfo& I) override { xr_strcpy(I, "dumps all currentmap locations"); }
 };
 
@@ -3528,12 +3528,13 @@ public:
             return;
         const pcstr prefix = args ? args : "";
         u32 count = 0;
-        for (const SLocationKey& key : Level().MapManager().Locations())
+        for (const CMapLocation& location : Level().MapManager().Locations())
         {
-            if (!key.location || !key.spot_type.size() || 0 != strncmp(key.spot_type.c_str(), prefix, xr_strlen(prefix)))
+            const shared_str& type = location.Type();
+            if (!type.size() || 0 != strncmp(type.c_str(), prefix, xr_strlen(prefix)))
                 continue;
-            const pcstr hint = key.location->GetHint();
-            Msg("* [qa] map spot [%s] of %u: [%s]", key.spot_type.c_str(), u32(key.object_id), hint ? hint : "<disabled>");
+            const pcstr hint = location.GetHint();
+            Msg("* [qa] map spot [%s] of %u: [%s]", type.c_str(), u32(location.ObjectID()), hint ? hint : "<disabled>");
             ++count;
         }
         Msg("* [qa] map spots [%s*]: %u", prefix, count);

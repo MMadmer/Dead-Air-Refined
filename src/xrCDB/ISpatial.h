@@ -90,13 +90,50 @@ public:
     SpatialType& operator^=(u32 value) { return *this = bits ^ value; }
 };
 
+// The sectors a thing reaches into. One that reaches into more than the set holds counts as in all of them.
+class SectorSet
+{
+    static constexpr u32 Capacity = 7;
+    u16 ids[Capacity]{};
+    u8 count{};
+    bool all{};
+
+public:
+    void add(IRender_Sector::sector_id_t id)
+    {
+        if (id == IRender_Sector::INVALID_SECTOR_ID || holds(id))
+            return;
+        if (count == Capacity)
+            all = true;
+        else
+            ids[count++] = u16(id);
+    }
+    bool holds(IRender_Sector::sector_id_t id) const { return all || std::find(begin(), end(), id) != end(); }
+    bool everywhere() const { return all; }
+    u32 size() const { return count; }
+    u16 operator[](u32 i) const { return ids[i]; }
+    const u16* begin() const { return ids; }
+    const u16* end() const { return ids + count; }
+};
+
+// Where a thing stands among the level's sectors. The renderer finds it (R_dsgraph_structure::refresh_sectors).
+struct SectorPlace
+{
+    SectorSet sectors; // of a renderable: all its sphere reaches into
+    IRender_Sector::sector_id_t under{ IRender_Sector::INVALID_SECTOR_ID }; // the one its point stands over, by a ray
+    IRender_Sector::sector_id_t entered{ IRender_Sector::INVALID_SECTOR_ID }; // the one it came into through the portals
+    Fvector point{}; // where the two were found
+    bool outdated{}; // moved since
+
+    bool known() const { return under != IRender_Sector::INVALID_SECTOR_ID; }
+};
+
 class SpatialData
 {
 public:
     SpatialType type;
     Fsphere sphere{}; // the index reads it when the thing is registered and when it is moved
-    IRender_Sector::sector_id_t sector_id{ IRender_Sector::INVALID_SECTOR_ID };
-    bool sector_outdated{}; // moved since the sector was found
+    SectorPlace place;
 
     explicit SpatialData(SpatialIndex& space) : type(space) {}
 };
@@ -110,7 +147,6 @@ public:
     virtual void spatial_unregister() = 0;
     virtual void spatial_move() = 0;
     virtual Fvector spatial_sector_point() = 0;
-    virtual void spatial_updatesector(IRender_Sector::sector_id_t sector_id) = 0;
     virtual IGameObject* dcast_GameObject() = 0;
     virtual Feel::Sound* dcast_FeelSound() = 0;
     virtual IRenderable* dcast_Renderable() = 0;
@@ -130,7 +166,6 @@ public:
     void spatial_unregister() override;
     void spatial_move() override;
     Fvector spatial_sector_point() override { return spatial.sphere.P; }
-    void spatial_updatesector(IRender_Sector::sector_id_t sector_id) final;
 
     IGameObject* dcast_GameObject() override { return nullptr; }
     Feel::Sound* dcast_FeelSound() override { return nullptr; }

@@ -66,10 +66,7 @@ void CInventoryItem::add_upgrade(const shared_str& upgrade_id, bool loading)
 
         if (!loading)
         {
-            NET_Packet P;
-            CGameObject::u_EventGen(P, GE_INSTALL_UPGRADE, object_id());
-            P.w_stringZ(upgrade_id);
-            CGameObject::u_EventSend(P);
+            Level().Post({ GE_INSTALL_UPGRADE, object_id(), GameEvent::Name{ upgrade_id } });
         }
     }
 }

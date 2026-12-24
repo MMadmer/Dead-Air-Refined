@@ -379,7 +379,7 @@ void CUISequencer::IR_OnMouseHold(int btn)
         m_pStoredInputReceiver->IR_OnMouseHold(btn);
 }
 
-void CUISequencer::IR_OnMouseMove(int x, int y)
+void CUISequencer::IR_OnMouseMove(float x, float y)
 {
     if (!GrabInput() && m_pStoredInputReceiver)
         m_pStoredInputReceiver->IR_OnMouseMove(x, y);
@@ -489,6 +489,31 @@ void CUISequencer::IR_OnControllerHold(int key, const ControllerAxisState& state
 {
     if (!GrabInput() && m_pStoredInputReceiver)
         m_pStoredInputReceiver->IR_OnControllerHold(key, state);
+}
+
+void CUISequencer::IR_OnTextInput(pcstr text)
+{
+    if (!GrabInput() && m_pStoredInputReceiver)
+        m_pStoredInputReceiver->IR_OnTextInput(text);
+}
+
+void CUISequencer::IR_OnControllerAttitudeChange(Fvector change)
+{
+    if (!GrabInput() && m_pStoredInputReceiver)
+        m_pStoredInputReceiver->IR_OnControllerAttitudeChange(change);
+}
+
+void CUISequencer::IR_OnControllerTouch(Fvector2 move)
+{
+    if (!GrabInput() && m_pStoredInputReceiver)
+        m_pStoredInputReceiver->IR_OnControllerTouch(move);
+}
+
+// Whoever grabs the input: the gamepad is gone all the same.
+void CUISequencer::IR_OnControllerLost()
+{
+    if (m_pStoredInputReceiver)
+        m_pStoredInputReceiver->IR_OnControllerLost();
 }
 
 void CUISequencer::IR_OnActivate()

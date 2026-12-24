@@ -51,7 +51,7 @@ EnvironmentFrame& next_frame()
     EnvironmentFrame& next = frames[filled];
     next = frames[now];
     next.device_frame = Device.dwFrame;
-    next.time_global = Device.fTimeGlobal;
+    next.shader_time = Device.clock.waves[0];
     return next;
 }
 

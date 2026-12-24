@@ -36,7 +36,6 @@
 #include "sound_user_data_visitor.h"
 #include "mt_config.h"
 #include "PHMovementControl.h"
-#include "xrEngine/profiler.h"
 #include "date_time.h"
 #include "CharacterPhysicsSupport.h"
 #include "ai/monsters/snork/snork.h"
@@ -81,9 +80,7 @@ void CCustomMonster::SAnimState::Create(IKinematicsAnimated* K, LPCSTR base)
 //////////////////////////////////////////////////////////////////////
 
 CCustomMonster::CCustomMonster()
-    : // this is non-polymorphic call of the virtual function cast_entity_alive
-      // just to remove warning C4355 if we use this instead
-      Feel::Vision(cast_game_object())
+    : m_eye(this, *this)
 {
     m_sound_user_data_visitor = nullptr;
     m_memory_manager = nullptr;
@@ -159,7 +156,6 @@ void CCustomMonster::reinit()
     m_client_update_delta = 0;
     m_last_client_update_time = Device.dwTimeGlobal;
 
-    eye_pp_stage = 0;
     m_dwLastUpdateTime = 0xffffffff;
     m_tEyeShift.set(0, 0, 0);
     m_fEyeShiftYaw = 0.f;
@@ -256,21 +252,7 @@ void CCustomMonster::shedule_Update(u32 DT)
     // *** general stuff
     if (g_Alive())
     {
-        // No concurrency key on purpose: the traces fill caches on the object being looked at
-        // (get_new_local_point_on_mesh), so the NPCs take their turns, off the main thread, beside the render.
-        if (g_mt_config.test(mtAiVision))
-#ifndef DEBUG
-            GameFrame::sight.add<&CCustomMonster::Exec_Visibility>(this);
-#else // DEBUG
-        {
-            if (!psAI_Flags.test(aiStalker) || !!smart_cast<CActor*>(Level().CurrentEntity()))
-                GameFrame::sight.add<&CCustomMonster::Exec_Visibility>(this);
-            else
-                Exec_Visibility();
-        }
-#endif // DEBUG
-        else
-            Exec_Visibility();
+        ask_sight();
         memory().update(dt);
     }
     inherited::shedule_Update(DT);
@@ -320,7 +302,6 @@ void CCustomMonster::update_sound_player() { sound().update(client_update_fdelta
 
 void CCustomMonster::UpdateCL()
 {
-    START_PROFILE("CustomMonster/client_update")
     m_client_update_delta = (u32)std::min(Device.dwTimeGlobal - m_last_client_update_time, u32(100));
     m_last_client_update_time = Device.dwTimeGlobal;
 
@@ -360,9 +341,7 @@ void CCustomMonster::UpdateCL()
         }
     }
 
-    START_PROFILE("CustomMonster/client_update/inherited")
     inherited::UpdateCL();
-    STOP_PROFILE
 
 #ifdef DEBUG
     if (animation_movement())
@@ -375,9 +354,7 @@ void CCustomMonster::UpdateCL()
         GameFrame::creatures.add<&CCustomMonster::update_sound_player>(this, this);
     else
     {
-        START_PROFILE("CustomMonster/client_update/sound_player")
         update_sound_player();
-        STOP_PROFILE
     }
 
     m_dwCurrentTime = Device.dwTimeGlobal;
@@ -417,35 +394,22 @@ void CCustomMonster::UpdateCL()
     if (animation_movement())
         animation_movement()->DBG_verify_position_not_chaged();
 #endif
-
-    STOP_PROFILE
 }
 
 void CCustomMonster::UpdatePositionAnimation(Fvector& position)
 {
-    START_PROFILE("CustomMonster/client_update/movement")
     movement().on_frame(character_physics_support()->movement(), position);
-    STOP_PROFILE
 
-    START_PROFILE("CustomMonster/client_update/animation")
     if (!bfScriptAnimation())
         SelectAnimation(XFORM().k, movement().detail().direction(), movement().speed());
-    STOP_PROFILE
 }
 
-BOOL CCustomMonster::feel_visible_isRelevant(IGameObject* O)
-{
-    CEntityAlive* E = smart_cast<CEntityAlive*>(O);
-    if (!E)
-        return FALSE;
-    if (E->g_Team() == g_Team())
-        return FALSE;
-    return TRUE;
-}
+void CCustomMonster::ask_sight() { GameFrame::sight.ask(m_eye); }
 
-void CCustomMonster::eye_pp_s0()
+bool CCustomMonster::eye_open() const { return g_Alive(); }
+
+Fvector CCustomMonster::eye_place()
 {
-    // Eye matrix
     IKinematics* V = smart_cast<IKinematics*>(Visual());
     V->CalculateBones();
     Fmatrix& mEye = V->LL_GetTransform(u16(eye_bone));
@@ -463,6 +427,7 @@ void CCustomMonster::eye_pp_s0()
     eye_matrix.c.add(X.c, m_tEyeShift);
 
     VERIFY(_valid(eye_matrix));
+    return eye_matrix.c;
 }
 
 void CCustomMonster::update_range_fov(float& new_range, float& new_fov, float start_range, float start_fov)
@@ -490,66 +455,18 @@ void CCustomMonster::update_range_fov(float& new_range, float& new_fov, float st
         (1.f / (1.f + m_fog_density_factor * current_fog_density));
 }
 
-void CCustomMonster::eye_pp_s1()
+Fmatrix CCustomMonster::eye_view()
 {
     float new_range = eye_range, new_fov = eye_fov;
-    if (g_Alive())
-    {
-        update_range_fov(
-            new_range, new_fov, memory().visual().current_state().m_max_view_distance * eye_range, eye_fov);
-    }
-    // Standart visibility
-    Level().AIStats.VisQuery.Begin();
-    Fmatrix mProject, mFull, mView;
-    mView.build_camera_dir(eye_matrix.c, eye_matrix.k, eye_matrix.j);
-    VERIFY(_valid(eye_matrix));
-    mProject.build_projection(deg2rad(new_fov), 1, 0.1f, new_range);
-    mFull.mul(mProject, mView);
-    feel_vision_query(mFull, eye_matrix.c);
-    Level().AIStats.VisQuery.End();
+    update_range_fov(new_range, new_fov, memory().visual().current_state().m_max_view_distance * eye_range, eye_fov);
+    Fmatrix project, view, full;
+    view.build_camera_dir(eye_matrix.c, eye_matrix.k, eye_matrix.j);
+    project.build_projection(deg2rad(new_fov), 1, 0.1f, new_range);
+    full.mul(project, view);
+    return full;
 }
 
-void CCustomMonster::eye_pp_s2()
-{
-    // Tracing
-    Level().AIStats.VisRayTests.Begin();
-    u32 dwTime = Level().timeServer();
-    u32 dwDT = dwTime - eye_pp_timestamp;
-    eye_pp_timestamp = dwTime;
-    float vis_threshold = memory().visual().transparency_threshold();
-    u32 ray_flags = CDB::OPT_CULL;
-    // Stalkers trace unculled, like bullets, and let partial concealment slow recognition instead of blocking it.
-    if (CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(this))
-    {
-        vis_threshold = DaAi::Sense::vision_threshold(*stalker, vis_threshold);
-        ray_flags = DaAi::Sense::ray_flags();
-    }
-    feel_vision_update(this, eye_matrix.c, float(dwDT) / 1000.f, vis_threshold, ray_flags);
-    Level().AIStats.VisRayTests.End();
-}
-
-void CCustomMonster::Exec_Visibility()
-{
-    if (!g_Alive())
-        return;
-
-    const AiTrace::Update update(ID(), AiTrace::Work::Vision);
-    Level().AIStats.Vis.Begin();
-    switch (eye_pp_stage % 2)
-    {
-    case 0:
-        eye_pp_s0();
-        eye_pp_s1();
-        // Rays run every second update; a stalker in combat re-traces its enemy in between, so a lost line of sight
-        // is not taken for a visible target for another whole update (C18).
-        if (CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(this))
-            DaAi::Sense::retrace(*stalker, float(Level().timeServer() - eye_pp_timestamp) / 1000.f);
-        break;
-    case 1: eye_pp_s2(); break;
-    }
-    ++eye_pp_stage;
-    Level().AIStats.Vis.End();
-}
+Perception::Watcher::Rays CCustomMonster::eye_rays() { return {memory().visual().transparency_threshold(), CDB::OPT_CULL}; }
 
 void CCustomMonster::UpdateCamera()
 {
@@ -643,10 +560,6 @@ bool CCustomMonster::net_Spawn(CSE_Abstract* DC)
     return true;
 }
 
-#ifdef DEBUG
-void CCustomMonster::OnHUDDraw(u32 context_id, CCustomHUD* /*hud*/, IRenderable* /*root*/) {}
-#endif
-
 void CCustomMonster::Exec_Action(float /**dt**/) {}
 // void CCustomMonster::Hit(float P, Fvector &dir,IGameObject* who, s16 element,Fvector position_in_object_space, float
 // impulse, ALife::EHitType hit_type)
@@ -656,7 +569,6 @@ void CCustomMonster::Hit(SHit* pHDS)
         inherited::Hit(pHDS);
 }
 
-void CCustomMonster::OnEvent(NET_Packet& P, u16 type) { inherited::OnEvent(P, type); }
 void CCustomMonster::net_Destroy()
 {
     inherited::net_Destroy();
@@ -665,7 +577,7 @@ void CCustomMonster::net_Destroy()
     movement().net_Destroy();
 
     GameFrame::creatures.cancel<&CCustomMonster::update_sound_player>(this);
-    GameFrame::sight.cancel<&CCustomMonster::Exec_Visibility>(this);
+    m_eye.clear();
 
 #ifdef DEBUG
     DBG().on_destroy_object(this);
@@ -748,11 +660,6 @@ bool CCustomMonster::is_special_killer(IGameObject* obj)
 {
     return (
         obj && (std::find(m_killer_clsids.begin(), m_killer_clsids.end(), obj->GetClassId()) != m_killer_clsids.end()));
-}
-
-float CCustomMonster::feel_vision_mtl_transp(IGameObject* O, u32 element)
-{
-    return (memory().visual().feel_vision_mtl_transp(O, element));
 }
 
 void CCustomMonster::feel_sound_new(IGameObject* who, int type, const CSound_UserDataPtr& user_data,

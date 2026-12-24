@@ -24,7 +24,7 @@ void CControlRotationJump::activate()
     m_man->path_stop(this);
     m_man->move_stop(this);
 
-    float yaw = Fvector().sub(m_object->EnemyMan.get_enemy()->Position(), m_object->Position()).getH();
+    float yaw = Fvector().sub(m_object->EnemyMan.known_position(), m_object->Position()).getH();
     m_right_side = m_man->direction().is_from_right(angle_normalize(-yaw));
 
     //////////////////////////////////////////////////////////////////////////
@@ -62,7 +62,7 @@ bool CControlRotationJump::check_start_conditions()
         return false;
 
     Fvector enemy_position;
-    enemy_position.set(m_object->EnemyMan.get_enemy()->Position());
+    enemy_position.set(m_object->EnemyMan.known_position());
     if (m_man->direction().is_face_target(enemy_position, CHECK_YAW))
         return false;
 
@@ -98,7 +98,7 @@ void CControlRotationJump::stop_at_once()
     {
         // if rotate once so rotate to enemy
         Fvector dir_to_enemy;
-        dir_to_enemy.sub(m_object->EnemyMan.get_enemy()->Position(), m_object->Position());
+        dir_to_enemy.sub(m_object->EnemyMan.known_position(), m_object->Position());
         dir_to_enemy.normalize();
         target_yaw = angle_normalize(-dir_to_enemy.getH());
     }
@@ -215,7 +215,7 @@ void CControlRotationJump::build_line_second()
     VERIFY(ctrl_data_dir);
 
     Fvector dir_to_enemy;
-    dir_to_enemy.sub(m_object->EnemyMan.get_enemy()->Position(), m_object->Position());
+    dir_to_enemy.sub(m_object->EnemyMan.known_position(), m_object->Position());
     dir_to_enemy.normalize();
 
     float target_yaw = dir_to_enemy.getH();

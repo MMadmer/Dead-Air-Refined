@@ -39,7 +39,8 @@ Spawn ids: every module holds a range of ids for the objects its spawn layers ad
                      ;   fixed_bones, shapes, smart_cover (an animpoint's
                      ;   description), a hanging lamp's light (lamp_flags,
                      ;   lamp_color, lamp_light = brightness,range,cone,size,
-                     ;   lamp_bones = main,ambient, lamp_ambient, lamp_glow,
+                     ;   lamp_bones = main,ambient, lamp_ambient, lamp_glow
+                     ;   (kept with the lamp, drawn by nothing),
                      ;   lamp_volumetric, lamp_animator, lamp_texture,
                      ;   lamp_health), custom_data, story_id
                      ; add-ops reach EXISTING playthroughs too: a loaded save
@@ -440,7 +441,7 @@ with a catalog module enabled so does EVERY other Lua script, whoever ships it
 - files are read only inside the game folder and the player's data folder, and
   written there only as data (`txt`, `ltx`, `xml`, `json`, saves and a few more
   kinds), never under `modules\`, `mods\` or `gamedata\scripts\` and never into
-  `fsgame.ltx` or `user.ltx` ([MOD_CATALOG 9.3](MOD_CATALOG.md#93-paths));
+  `fsgame.ltx`, `user.ltx` or `user.ltx.bak` ([MOD_CATALOG 9.3](MOD_CATALOG.md#93-paths));
 - a console command from a script stays the script's however it runs (deferred,
   bound to a key, from a file of commands): it may not manage modules or the
   catalog (`xms_install`, `xms_disable`, `xms_catalog`, ...), carry a line break
@@ -1578,7 +1579,7 @@ Rules and limits:
 - Visibility affects the first-person model only. The world model is untouched, which
   matches the reference implementation.
 - Bones are returned to the model default when the weapon leaves the player's hands,
-  so a weapon that shares its `hud_section` with another one never inherits its state.
+  so a weapon that shares its HUD section with another one never inherits its state.
 
 ## Weapon misfire ceiling
 
@@ -1923,13 +1924,12 @@ Whatever still crosses a draw distance in the main view - that cut, the screen-s
 statics and of characters - appears and vanishes over `r__fade_time` (0.35 s; 0 is the old pop) as
 a dithered share of its pixels: interleaved gradient noise turning with the frame, which TAA and
 the upscalers resolve into a partial coverage (DOOM's stochastic alpha test of its hair; its LODs
-switch outright). The verdict has the cut's dead band (15 % of the distance), and an object that
-enters the view - turning round, out from behind a hill - is drawn at once: only a crossing seen
-happening fades. The static G-buffer shaders take the share from `da_fade` (`da_fade.h`); shadows
-keep the plain verdict. QA: `r__fade_qa 0.5` forces half on every object, `r__fade_stats <frames>`
-logs the verdicts. The old depth prefill (`r2_zfill`, off by default) is gone: it drew the scene
-through the shadow-map shaders ahead of the G-buffer and left the world white as snow, and its
-depth would have shown the dither's dropped pixels as holes.
+switch outright). The verdict has the cut's dead band (15 % of the distance). A static crosses its
+distance by where the camera stands, looked at or not, and one met half way through is drawn half way
+through; a moving object that enters the view - turning round, out from behind a hill - is drawn at
+once. The static G-buffer shaders take the share from `da_fade` (`da_fade.h`); shadows
+keep the plain verdict, the same one in every view. QA: `r__fade_qa 0.5` forces half on every object, `r__fade_stats <frames>`
+logs how many are drawn whole and how many fading.
 
 ## Lamp shadow cache
 
@@ -2054,6 +2054,22 @@ it. `snd_explode` of a car or a helicopter is read from the model's own `[explos
 **Ricochets.** A bullet that leaves a surface at an angle is heard from the place it struck. The sounds are the key
 `ricochet_sounds` of `[bullet_manager]`, a list of names; without the key the game plays its own six
 (`dead_air_x64\ricochet`), an empty one turns them off.
+
+## What a broken thing falls into
+
+A prop, a car or a helicopter whose model has a `[destroyed]` section falls into the models listed there, thrown by
+`[impulse_transition_to_parts]` of the same model.
+
+- **A part is debris** when its model has one bone with a shape and a mass of 80 kg at most, and no user data. Debris
+  is seen and heard, tumbles, lies on the level and on objects, is pushed aside by whoever walks into it and by blasts -
+  and is no object: no id, no script callback, nothing in a save; bullets, hands and bodies pass through it. It lies for
+  `[autoremove_parts] time` seconds, or without the section for as long as there is room: `r__debris` (set by the
+  quality preset) is how many pieces the game keeps, and past it the farthest resting one fades away.
+- **Any other part is an object** of the section `physic_destroyable_object`, as it has always been: a heavy one,
+  one of several bones, one whose model carries user data. So a light part that a script, a quest or the player's hands
+  need gets user data in its model - any section will do.
+- What a whirlwind tears apart and what is left of a creature are objects whatever their models say.
+- A pane (`breakable_object`) leaves the level in the moment it breaks; its shards are debris for `remove_time` seconds.
 
 ## Weapons and bullets: what the numbers mean
 
@@ -4190,8 +4206,11 @@ A gamepad works in the whole game without a word from a module. What a module ma
 
 **Actions.** Every action has a key, an alternative and a button of the gamepad (`bind`, `bind_sec`, `bind_gpad <action>
 <button>`; Options -> Controls lists all three). A button may have another action in another context: `key_bindings_context`
-holds `ui`, `pda`, `talk` and `aim` (while the player aims; its actions are `kAIM_*`). Scripts get the plain action's
-keyboard key in `on_key_press` when a button does the same thing, so what listens to keys hears a gamepad as well.
+holds `ui`, `pda`, `talk`, `aim` (while the player aims; its actions are `kAIM_*`) and `vehicle` (while he drives;
+`kVEHICLE_THROTTLE`, `_BRAKE`, `_GEAR_UP`, `_GEAR_DOWN`, `_ENGINE`, `_CAMERA`). Scripts get the plain action's keyboard key
+in `on_key_press` when a button does the same thing, so what listens to keys hears a gamepad as well. A button is down for
+the action it was pressed for until it is released, whatever the player does meanwhile. In a vehicle the left stick
+steers, and the triggers are the pedals.
 `bind_to_dik(action, 2)` is the button bound to an action, `dik_to_bind(key, context)` the action of a button.
 
 **Windows.** The left stick and the touchpad move the cursor, the directional pad steps to the nearest thing that can be
@@ -4681,8 +4700,14 @@ reads is no day: such a screen is never shown, and the log names what it could n
 - A `music` list, `playlists`, `none` or `video` of the chosen screen is honoured unless a module holds the music
   with `only`.
 - `only` with no tracks for the surface is silence.
+- A loading screen nobody has music for leaves the menu's music playing until the level is there; `none`, `video` and
+  `only` with no tracks are silence.
 - A surface's music is the tracks whose `play` names it and the playlists whose `play` names it. It plays in order
   only while every playlist in it says `order = list` and no track joins it on its own; otherwise it is shuffled.
+
+One list of music plays at a time. A surface that asks for the list that plays already lets it go on; another list takes
+over by a short crossfade. A track of a list begins at the moment the one before it ends, and a track that repeats has no
+seam, so a pause between them is silence in the file.
 
 **Order across runs.** Every list of music - a surface's, a screen's own, a playlist on the radio - plays its tracks
 as the player hears them across runs of the game: shuffled, no track plays again before every other track of the
@@ -4777,7 +4802,7 @@ on the loading screen, anywhere.
 
 ## NPC AI: what scripts and configs see now
 
-Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants are unchanged. Every public name and call
+Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants hunt as before. Every public name and call
 form stays, but several existing calls now answer from the NPC's own knowledge instead of the truth. A script that
 relied on the old answers keeps running and gets honest ones.
 
@@ -4792,7 +4817,12 @@ stock pool is read for a stalker's decision any more.
 **`make_object_visible_somewhen(obj)` on a stalker is a rumour**: the object's position at that moment plus a 25 m
 error (`[ai_errors] script`), source `script`, never a sighting. The NPC can search and look there; it cannot shoot or
 throw at it. To hand an NPC an honest report with an error you choose, use `npc:ai_inform(obj, pos, err, source)`
-(a `seen` or `none` source becomes `script`). Monsters keep the stock behaviour.
+(a `seen` source becomes `script`). For a mutant it is what the mutant will take for the last word of him, if its own is
+older; `make_object_visible_somewhen` on a mutant is as it was.
+
+**What a mutant knows.** `ai_belief_source/error/age/position(obj)` answer for a mutant too. A creature's section may say
+how it hunts: `knowledge = omniscient` (the default: an enemy it knows of is chased where he is, seen or not) or
+`knowledge = belief` (it goes where it last saw him, heard him or was told of him, so he can break away behind a corner).
 
 **`visual_memory_manager.get_visible_value`** keeps its arguments, and our overlay copy keeps DA's formula without the
 direction-less torch and lighter bonus (the engine's light sense replaces it) and with a positive denominator in fog.

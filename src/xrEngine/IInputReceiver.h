@@ -28,7 +28,8 @@ public:
     virtual void IR_OnMouseRelease(int /*btn*/) {}
     virtual void IR_OnMouseHold(int /*btn*/) {}
     virtual void IR_OnMouseWheel(float /*x*/, float /*y*/) {}
-    virtual void IR_OnMouseMove(int /*x*/, int /*y*/) {}
+    // Told before the button or the key that came after it, in parts of a step where the mouse knows them.
+    virtual void IR_OnMouseMove(float /*x*/, float /*y*/) {}
 
     virtual void IR_OnKeyboardPress(int /*dik*/) {}
     virtual void IR_OnKeyboardRelease(int /*dik*/) {}

@@ -5,7 +5,6 @@
 #include "xrCore/FMesh.hpp"
 #include "Common/LevelStructure.hpp"
 #include "xrEngine/IGame_Persistent.h"
-#include "xrCore/stream_reader.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_level_edits.h"
 #include "xrCore/XMS/xms_level_things.h"
@@ -115,7 +114,7 @@ void CRender::level_Load(IReader* fs)
     // VB,IB,SWI
     g_pGamePersistent->LoadTitle("st_loading_geometry");
     {
-        CStreamReader* geom = FS.rs_open("$level$", "level.geom");
+        IReader* geom = FS.r_open("$level$", "level.geom");
         R_ASSERT2(geom, "level.geom");
         LoadBuffers(geom, false);
         LoadSWIs(geom);
@@ -123,7 +122,7 @@ void CRender::level_Load(IReader* fs)
     }
 
     //...and alternate/fast geometry
-    if (CStreamReader* geom = FS.rs_open("$level$", "level.geomX"))
+    if (IReader* geom = FS.r_open("$level$", "level.geomX"))
     {
         LoadBuffers(geom, true);
         FS.r_close(geom);
@@ -305,11 +304,11 @@ void CRender::level_Unload()
     if (!b_loaded)
         return;
 
-    // First the GPU users of the level's geometry: ray tracing waits for its work and frees the
-    // scene, the tree registry puts its nodes back into the sector roots.
+    // First the GPU users of the level's geometry: ray tracing waits for its work and frees the scene.
     da_rt_level_unload();
     da_gpu_trees_level_unload();
     da_clusters_level_unload();
+    Statics.clear();
 
     // Before anything else: the volumes hang off sector roots and must be detached while the visual
     // graph is still intact.
@@ -416,7 +415,7 @@ void CRender::level_Unload()
     Memory.mem_compact();
 }
 
-void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
+void CRender::LoadBuffers(IReader* base_fs, bool alternative)
 {
     R_ASSERT2(base_fs, "Could not load geometry. File not found.");
     const DaGeometryTimer da_geometry_timer(alternative);
@@ -426,7 +425,7 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
         xr_vector<VertexStagingBuffer>& vbuffers = alternative ? xVB : nVB;
 
         // Use DX9-style declarators
-        CStreamReader* fs = base_fs->open_chunk(fsL_VB);
+        IReader* fs = base_fs->open_chunk(fsL_VB);
         R_ASSERT2(fs, "Could not load geometry. File 'level.geom?' corrupted.");
 
         const u32 count = fs->r_u32();
@@ -453,9 +452,9 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
             //  TODO: Check fragmentation.
             //  Check if buffer is less then 2048 kb
             const size_t dataSize = size_t(vCount) * vSize;
-            const void* data = fs->pointer_contiguous(dataSize);
+            const void* data = fs->r_view(dataSize);
+            R_ASSERT2(data, "Could not load geometry. File 'level.geom?' corrupted.");
             vbuffers[i].CreateFromData(data, dataSize);
-            fs->advance(static_cast<int>(dataSize));
         }
         fs->close();
     }
@@ -464,7 +463,7 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
     {
         xr_vector<IndexStagingBuffer>& ibuffers = alternative ? xIB : nIB;
 
-        CStreamReader* fs = base_fs->open_chunk(fsL_IB);
+        IReader* fs = base_fs->open_chunk(fsL_IB);
         const u32 count = fs->r_u32();
         ibuffers.resize(count);
         for (u32 i = 0; i < count; i++)
@@ -476,9 +475,9 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
             //  TODO: Check fragmentation.
             //  Check if buffer is less then 2048 kb
             const size_t dataSize = size_t(iCount) * 2;
-            const void* data = fs->pointer_contiguous(dataSize);
+            const void* data = fs->r_view(dataSize);
+            R_ASSERT2(data, "Could not load geometry. File 'level.geom?' corrupted.");
             ibuffers[i].CreateFromData(data, dataSize);
-            fs->advance(static_cast<int>(dataSize));
         }
         fs->close();
     }
@@ -609,12 +608,12 @@ void CRender::LoadSectors(IReader* fs)
     last_sector_id = IRender_Sector::INVALID_SECTOR_ID;
 }
 
-void CRender::LoadSWIs(CStreamReader* base_fs)
+void CRender::LoadSWIs(IReader* base_fs)
 {
     // allocate memory for portals
     if (base_fs->find_chunk(fsL_SWIS))
     {
-        CStreamReader* fs = base_fs->open_chunk(fsL_SWIS);
+        IReader* fs = base_fs->open_chunk(fsL_SWIS);
         u32 item_count = fs->r_u32();
 
         for (auto& SWI : SWIs)
@@ -752,16 +751,6 @@ bool CRender::AttachOverlayVisual(const XMS::Module& module, pcstr level_name, p
     }
 
     static_cast<FHierrarhyVisual*>(root)->children.push_back(visual);
-
-    // The root's own bounds gate the entire sector subtree in add_static, so an
-    // overlay outside them would simply never draw. Widen only when it actually
-    // sticks out: a bigger root box costs every base visual in this sector its
-    // fcvInside fast path.
-    if (!root->vis.box.contains(visual->vis.box))
-    {
-        root->vis.box.merge(visual->vis.box);
-        root->vis.box.getsphere(root->vis.sphere.P, root->vis.sphere.R);
-    }
 
     m_overlay_visuals.push_back({root, visual});
     return true;
@@ -1809,13 +1798,6 @@ bool CRender::AttachPiece(LevelPieces& pieces, u32 index)
             continue;
         }
         static_cast<FHierrarhyVisual*>(parent)->children.push_back(visual);
-        // The root's bounds gate the sector's subtree: grown only when the piece sticks out of them, a larger box
-        // costs every base visual of the sector its fully-inside test.
-        if (!parent->vis.box.contains(visual->vis.box))
-        {
-            parent->vis.box.merge(visual->vis.box);
-            parent->vis.box.getsphere(parent->vis.sphere.P, parent->vis.sphere.R);
-        }
         piece.links.push_back({parent, visual});
     }
 
@@ -1863,8 +1845,7 @@ void CRender::ReleasePiece(LevelPieces& pieces, u32 index)
 void CRender::NotifyPieces(bool before, bool visible)
 {
     // As the vegetation's switches do (da_veg_apply_switch): the GPU-driven trees and the ray tracing scene let go of
-    // the tree before it changes and gather it again after. The trees' registry is made again for a piece without
-    // trees too: while it is applied it keeps each sector root's children as they were when it was built.
+    // the tree before it changes and gather it again after.
     if (before)
     {
         da_gpu_trees_level_unload();
@@ -1873,6 +1854,7 @@ void CRender::NotifyPieces(bool before, bool visible)
     }
     da_gpu_trees_level_load();
     da_rt_level_load();
+    Statics.outdate();
     // The lamps' cached static slices and the rain's map hold the casters they drew, and their lists of a piece's
     // trees by pointer: every one is drawn again.
     da_smap_cache_reset();
@@ -2304,13 +2286,13 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
         xr_vector<u8> want_vb(nVB.size()), want_ib(nIB.size());
         for (const Candidate& c : candidates)
             want_vb[c.vb] = want_ib[c.ib] = 1;
-        CStreamReader* geom = FS.rs_open("$level$", "level.geom");
+        IReader* geom = FS.r_open("$level$", "level.geom");
         if (!geom)
         {
             Msg("! [cuts] %s: level.geom cannot be read again, no visual is cut", level_name);
             return 0;
         }
-        if (CStreamReader* fs = geom->open_chunk(fsL_VB))
+        if (IReader* fs = geom->open_chunk(fsL_VB))
         {
             const u32 count = std::min<u32>(fs->r_u32(), u32(nVB.size()));
             constexpr size_t decl_bytes = (gvk::MAX_DECL_LENGTH + 1) * sizeof(VertexElement);
@@ -2320,27 +2302,25 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
                 fs->peek(dcl, decl_bytes);
                 fs->advance(int((GetDeclLength(dcl) + 1) * sizeof(VertexElement)));
                 const size_t bytes = size_t(fs->r_u32()) * GetDeclVertexSize(dcl, 0);
+                const u8* data = static_cast<const u8*>(fs->r_view(bytes));
+                if (!data)
+                    break;
                 if (want_vb[b])
-                {
-                    const u8* data = static_cast<const u8*>(fs->pointer_contiguous(bytes));
                     vb_bytes[b].assign(data, data + bytes);
-                }
-                fs->advance(int(bytes));
             }
             fs->close();
         }
-        if (CStreamReader* fs = geom->open_chunk(fsL_IB))
+        if (IReader* fs = geom->open_chunk(fsL_IB))
         {
             const u32 count = std::min<u32>(fs->r_u32(), u32(nIB.size()));
             for (u32 b = 0; b < count; ++b)
             {
                 const size_t bytes = size_t(fs->r_u32()) * 2;
+                const u8* data = static_cast<const u8*>(fs->r_view(bytes));
+                if (!data)
+                    break;
                 if (want_ib[b])
-                {
-                    const u8* data = static_cast<const u8*>(fs->pointer_contiguous(bytes));
                     ib_bytes[b].assign(data, data + bytes);
-                }
-                fs->advance(int(bytes));
             }
             fs->close();
         }

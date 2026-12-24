@@ -230,9 +230,8 @@ void CGameTaskManager::UpdateTasks()
         CGameTask* activeTask = ActiveTask(static_cast<ETaskType>(i));
         if (activeTask)
         {
-            CMapLocation* ml = activeTask->LinkedMapLocation();
-            if (ml && !ml->PointerEnabled())
-                ml->EnablePointer();
+            if (CMapLocation* location = Level().MapManager().Find(activeTask->LinkedMapLocation()))
+                location->EnablePointer();
         }
     }
 
@@ -294,12 +293,8 @@ void CGameTaskManager::SetActiveTask(CGameTask* task)
     SetActiveTask(task, task->ActiveObjectiveIdx());
 }
 
-void MapLocationRelcaseAll(CMapLocation* ml);
-
-void CGameTaskManager::MapLocationRelcase(CMapLocation* ml)
+void CGameTaskManager::MapLocationRelcase(const MapLocationId location)
 {
-    MapLocationRelcaseAll(ml);
-
     for (const SGameTaskKey& key : GetGameTasks())
     {
         CGameTask& task = *key.game_task;
@@ -307,21 +302,24 @@ void CGameTaskManager::MapLocationRelcase(CMapLocation* ml)
         for (TASK_OBJECTIVE_ID i = 0; i < count; ++i)
         {
             SGameTaskObjective& objective = task.Objective(i);
-            if (objective.m_linked_map_location == ml)
+            if (objective.m_linked_map_location == location)
                 objective.RemoveMapLocations(true);
         }
     }
 }
 
-CGameTask* CGameTaskManager::HasGameTask(const CMapLocation* ml, bool only_inprocess)
+CGameTask* CGameTaskManager::HasGameTask(const MapLocationId location, bool only_inprocess)
 {
+    if (!location)
+        return nullptr;
+
     auto it = GetGameTasks().begin();
     auto it_e = GetGameTasks().end();
 
     for (; it != it_e; ++it)
     {
         CGameTask* gt = (*it).game_task;
-        if (gt->LinkedMapLocation() == ml)
+        if (gt->LinkedMapLocation() == location)
         {
             if (only_inprocess && gt->GetTaskState() != eTaskStateInProgress)
                 continue;

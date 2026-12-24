@@ -20,14 +20,6 @@ float g_fTimeFactor = 10;
 namespace
 {
 bool simulated() { return ai().get_alife() && ai().alife().initialized(); }
-
-template <typename T>
-T read(NET_Packet& P)
-{
-    T value;
-    P.r(&value, sizeof(value));
-    return value;
-}
 } // namespace
 
 game_sv_GameState::game_sv_GameState(xrServer& server)
@@ -205,7 +197,7 @@ ALife::_TIME_ID game_sv_GameState::GetGameTime() const
 {
     if (simulated())
         return ai().alife().time_manager().game_time();
-    return m_start_game_time + ALife::_TIME_ID(m_time_factor * float(Level().timeServer() - m_clock_start));
+    return m_start_game_time + ALife::_TIME_ID(double(m_time_factor) * double(Level().timeServer() - m_clock_start));
 }
 
 float game_sv_GameState::GetGameTimeFactor() const
@@ -237,62 +229,6 @@ void game_sv_GameState::StartClock()
 {
     SetGameTimeFactor(GetGameTime(), m_time_factor);
     GamePersistent().Environment().weather.Reset();
-}
-
-bool game_sv_GameState::change_level(NET_Packet& P) { return !ai().get_alife() || alife().change_level(P); }
-
-bool game_sv_GameState::load_game(NET_Packet& P)
-{
-    if (!ai().get_alife())
-        return true;
-    shared_str game_name;
-    P.r_stringZ(game_name);
-    return alife().load_game(game_name.c_str(), true);
-}
-
-void game_sv_GameState::save_game(NET_Packet& P)
-{
-    if (ai().get_alife())
-        alife().save(P);
-}
-
-void game_sv_GameState::switch_distance(NET_Packet& P)
-{
-    if (ai().get_alife())
-        alife().set_switch_distance(P.r_float());
-}
-
-void game_sv_GameState::teleport_object(NET_Packet& P, u16 id)
-{
-    if (!ai().get_alife())
-        return;
-    const auto game_vertex_id = read<GameGraph::_GRAPH_ID>(P);
-    const auto level_vertex_id = read<u32>(P);
-    Fvector position;
-    P.r_vec3(position);
-    alife().teleport_object(id, game_vertex_id, level_vertex_id, position);
-}
-
-void game_sv_GameState::add_restriction(NET_Packet& P, u16 id)
-{
-    if (!ai().get_alife())
-        return;
-    const auto restriction_id = read<ALife::_OBJECT_ID>(P);
-    alife().add_restriction(id, restriction_id, read<RestrictionSpace::ERestrictorTypes>(P));
-}
-
-void game_sv_GameState::remove_restriction(NET_Packet& P, u16 id)
-{
-    if (!ai().get_alife())
-        return;
-    const auto restriction_id = read<ALife::_OBJECT_ID>(P);
-    alife().remove_restriction(id, restriction_id, read<RestrictionSpace::ERestrictorTypes>(P));
-}
-
-void game_sv_GameState::remove_all_restrictions(NET_Packet& P, u16 id)
-{
-    if (ai().get_alife())
-        alife().remove_all_restrictions(id, read<RestrictionSpace::ERestrictorTypes>(P));
 }
 
 void game_sv_GameState::sls_default() { alife().update_switch(); }

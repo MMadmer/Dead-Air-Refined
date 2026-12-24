@@ -16,7 +16,6 @@
 #include "space_restriction.h"
 #include "space_restriction_bridge.h"
 #include "space_restriction_base.h"
-#include "xrEngine/profiler.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "xrAICore/Navigation/game_graph.h"
@@ -77,50 +76,38 @@ BOOL CRestrictedObject::net_Spawn(CSE_Abstract* data)
 void CRestrictedObject::net_Destroy() { Level().space_restriction_manager().unrestrict(m_object->ID()); }
 u32 CRestrictedObject::accessible_nearest(const Fvector& position, Fvector& result) const
 {
-    START_PROFILE("Restricted Object/Accessible Nearest");
     VERIFY2(!accessible(position), make_string("[%s] [%f][%f][%f]", object().cName().c_str(), VPUSH(position)));
 
     return (Level().space_restriction_manager().accessible_nearest(object().ID(), position, result));
-    STOP_PROFILE;
 }
 
 bool CRestrictedObject::accessible(const Fvector& position) const
 {
-    START_PROFILE("Restricted Object/Accessible");
     return (accessible(position, EPS_L));
-    STOP_PROFILE;
 }
 
 bool CRestrictedObject::accessible(const Fvector& position, float radius) const
 {
-    START_PROFILE("Restricted Object/Accessible");
     Fsphere sphere;
     sphere.P = position;
     sphere.R = radius;
     return (Level().space_restriction_manager().accessible(object().ID(), sphere));
-    STOP_PROFILE;
 }
 
 bool CRestrictedObject::accessible(u32 level_vertex_id) const
 {
-    START_PROFILE("Restricted Object/Accessible");
     VERIFY(ai().level_graph().valid_vertex_id(level_vertex_id));
     return (accessible(level_vertex_id, EPS_L));
-    STOP_PROFILE;
 }
 
 bool CRestrictedObject::accessible(u32 level_vertex_id, float radius) const
 {
-    START_PROFILE("Restricted Object/Accessible");
     VERIFY(ai().level_graph().valid_vertex_id(level_vertex_id));
     return (Level().space_restriction_manager().accessible(object().ID(), level_vertex_id, radius));
-    STOP_PROFILE;
 }
 
 void CRestrictedObject::add_border(u32 start_vertex_id, float radius) const
 {
-    START_PROFILE("Restricted Object/Add Border");
-
     VERIFY(ai().level_graph().valid_vertex_id(start_vertex_id));
     VERIFY(!m_applied);
     VERIFY(m_removed);
@@ -130,14 +117,10 @@ void CRestrictedObject::add_border(u32 start_vertex_id, float radius) const
         m_applied = true;
         Level().space_restriction_manager().add_border(object().ID(), start_vertex_id, radius);
     }
-
-    STOP_PROFILE;
 }
 
 void CRestrictedObject::add_border(const Fvector& start_position, const Fvector& dest_position) const
 {
-    START_PROFILE("Restricted Object/Add Border");
-
     VERIFY(!m_applied);
     VERIFY(m_removed);
     m_removed = false;
@@ -146,13 +129,10 @@ void CRestrictedObject::add_border(const Fvector& start_position, const Fvector&
         m_applied = true;
         Level().space_restriction_manager().add_border(object().ID(), start_position, dest_position);
     }
-
-    STOP_PROFILE;
 }
 
 void CRestrictedObject::add_border(u32 start_vertex_id, u32 dest_vertex_id) const
 {
-    START_PROFILE("Restricted Object/Add Border");
     VERIFY(ai().level_graph().valid_vertex_id(start_vertex_id));
     VERIFY(!m_applied);
     VERIFY(m_removed);
@@ -162,68 +142,47 @@ void CRestrictedObject::add_border(u32 start_vertex_id, u32 dest_vertex_id) cons
         m_applied = true;
         Level().space_restriction_manager().add_border(object().ID(), start_vertex_id, dest_vertex_id);
     }
-    STOP_PROFILE;
 }
 
 void CRestrictedObject::remove_border() const
 {
-    START_PROFILE("Restricted Object/Remove Border");
-
     VERIFY(!m_removed);
     m_removed = true;
     if (m_applied)
         Level().space_restriction_manager().remove_border(object().ID());
     m_applied = false;
-
-    STOP_PROFILE;
 }
 
 shared_str CRestrictedObject::in_restrictions() const
 {
-    START_PROFILE("Restricted Object/in_restrictions")
     return (Level().space_restriction_manager().in_restrictions(object().ID()));
-    STOP_PROFILE
 }
 
 shared_str CRestrictedObject::out_restrictions() const
 {
-    START_PROFILE("Restricted Object/out_restrictions")
     return (Level().space_restriction_manager().out_restrictions(object().ID()));
-    STOP_PROFILE
 }
 
 shared_str CRestrictedObject::base_in_restrictions() const
 {
-    START_PROFILE("Restricted Object/base_in_restrictions")
     return (Level().space_restriction_manager().base_in_restrictions(object().ID()));
-    STOP_PROFILE
 }
 
 shared_str CRestrictedObject::base_out_restrictions() const
 {
-    START_PROFILE("Restricted Object/out_restrictions")
     return (Level().space_restriction_manager().base_out_restrictions(object().ID()));
-    STOP_PROFILE
 }
 
 IC void CRestrictedObject::add_object_restriction(
     ALife::_OBJECT_ID id, const RestrictionSpace::ERestrictorTypes& restrictor_type)
 {
-    NET_Packet net_packet;
-    object().u_EventGen(net_packet, GE_ADD_RESTRICTION, object().ID());
-    net_packet.w(&id, sizeof(id));
-    net_packet.w(&restrictor_type, sizeof(restrictor_type));
-    Level().Send(net_packet);
+    Level().Post({ GE_ADD_RESTRICTION, object().ID(), GameEvent::Restriction{ id, restrictor_type } });
 }
 
 IC void CRestrictedObject::remove_object_restriction(
     ALife::_OBJECT_ID id, const RestrictionSpace::ERestrictorTypes& restrictor_type)
 {
-    NET_Packet net_packet;
-    object().u_EventGen(net_packet, GE_REMOVE_RESTRICTION, object().ID());
-    net_packet.w(&id, sizeof(id));
-    net_packet.w(&restrictor_type, sizeof(restrictor_type));
-    Level().Send(net_packet);
+    Level().Post({ GE_REMOVE_RESTRICTION, object().ID(), GameEvent::Restriction{ id, restrictor_type } });
 }
 
 // Whether the comma-separated list names this very item.
@@ -293,8 +252,6 @@ void CRestrictedObject::add_restrictions(
     if (out_restrictions.empty() && in_restrictions.empty())
         return;
 
-    START_PROFILE("Restricted Object/Add Restrictions");
-
     string4096 temp_out_restrictions;
     string4096 temp_in_restrictions;
 
@@ -307,8 +264,6 @@ void CRestrictedObject::add_restrictions(
     Level().space_restriction_manager().add_restrictions(object().ID(), temp_out_restrictions, temp_in_restrictions);
 
     actual(false);
-
-    STOP_PROFILE;
 }
 
 void CRestrictedObject::remove_restrictions(
@@ -316,8 +271,6 @@ void CRestrictedObject::remove_restrictions(
 {
     if (out_restrictions.empty() && in_restrictions.empty())
         return;
-
-    START_PROFILE("Restricted Object/Remove Restrictions");
 
     string4096 temp_out_restrictions;
     string4096 temp_in_restrictions;
@@ -332,8 +285,6 @@ void CRestrictedObject::remove_restrictions(
     Level().space_restriction_manager().remove_restrictions(object().ID(), temp_out_restrictions, temp_in_restrictions);
 
     actual(false);
-
-    STOP_PROFILE;
 }
 
 void CRestrictedObject::add_restrictions(const shared_str& out_restrictions, const shared_str& in_restrictions)
@@ -341,13 +292,9 @@ void CRestrictedObject::add_restrictions(const shared_str& out_restrictions, con
     if (!out_restrictions.size() && !in_restrictions.size())
         return;
 
-    START_PROFILE("Restricted Object/Add Restrictions");
-
     Level().space_restriction_manager().add_restrictions(object().ID(), out_restrictions.c_str(), in_restrictions.c_str());
 
     actual(false);
-
-    STOP_PROFILE;
 }
 
 void CRestrictedObject::remove_restrictions(const shared_str& out_restrictions, const shared_str& in_restrictions)
@@ -355,27 +302,18 @@ void CRestrictedObject::remove_restrictions(const shared_str& out_restrictions, 
     if (!out_restrictions.size() && !in_restrictions.size())
         return;
 
-    START_PROFILE("Restricted Object/Remove Restrictions");
-
     Level().space_restriction_manager().remove_restrictions(object().ID(), out_restrictions.c_str(), in_restrictions.c_str());
 
     actual(false);
-
-    STOP_PROFILE;
 }
 
 void CRestrictedObject::remove_all_restrictions(const RestrictionSpace::ERestrictorTypes& restrictor_type)
 {
-    NET_Packet net_packet;
-    object().u_EventGen(net_packet, GE_REMOVE_ALL_RESTRICTIONS, object().ID());
-    net_packet.w(&restrictor_type, sizeof(restrictor_type));
-    Level().Send(net_packet);
+    Level().Post({ GE_REMOVE_ALL_RESTRICTIONS, object().ID(), GameEvent::Restrictions{ restrictor_type } });
 }
 
 void CRestrictedObject::remove_all_restrictions()
 {
-    START_PROFILE("Restricted Object/Remove Restrictions");
-
     remove_all_restrictions(RestrictionSpace::eRestrictorTypeOut);
     remove_all_restrictions(RestrictionSpace::eRestrictorTypeIn);
 
@@ -384,8 +322,6 @@ void CRestrictedObject::remove_all_restrictions()
         actual(false);
 
     Level().space_restriction_manager().restrict(object().ID(), "", "");
-
-    STOP_PROFILE;
 }
 
 void CRestrictedObject::actual(bool value)

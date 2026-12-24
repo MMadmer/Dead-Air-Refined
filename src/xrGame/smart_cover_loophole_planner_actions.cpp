@@ -263,7 +263,7 @@ void loophole_action::initialize()
     using ActionAnimations = smart_cover::loophole::Animations;
     ActionAnimations const& animations =
         object().movement().current_params().cover_loophole()->action_animations(m_action_id, animation_id);
-    m_animation = animations[m_random.randI(animations.size())];
+    m_animation = animations[Random.randI(s32(animations.size()))];
 }
 
 void loophole_action::execute() { inherited::execute(); }
@@ -317,7 +317,7 @@ void transition::initialize()
     using TransitionData = smart_cover::loophole::TransitionData;
     TransitionData const& animations =
         object().movement().current_params().cover_loophole()->transition_animations(m_action_from, m_action_to);
-    m_animation = animations[m_random.randI(animations.size())];
+    m_animation = animations[Random.randI(s32(animations.size()))];
 }
 
 void transition::finalize() { inherited::finalize(); }
@@ -384,7 +384,7 @@ void loophole_fire::execute()
     using Animations = smart_cover::loophole::Animations;
     Animations const& animations =
         object().movement().current_params().cover_loophole()->action_animations(m_action_id, animation_id);
-    m_animation = animations[m_random.randI(animations.size())];
+    m_animation = animations[Random.randI(s32(animations.size()))];
 
     setup_sight(false);
 }

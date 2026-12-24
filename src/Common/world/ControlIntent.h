@@ -37,7 +37,10 @@ struct ControlIntent
     float lift{}; // -1..1: climb, collective
     float pitch{}; // -1..1
     float roll{}; // -1..1
-    Fvector2 look{}; // radians of this frame: yaw, pitch
+    Fvector2 look{}; // radians of this frame, to the right and down
+    Fvector2 turn{}; // -1..1, the same at the mover's own pace: a key has no angle
+    float zoom{}; // -1..1, at the mover's own pace: a view from behind comes closer
+    u8 view{}; // the camera asked for by its number, from 1 on; 0 is none
     u32 held{};
     u32 pressed{};
     u32 released{};

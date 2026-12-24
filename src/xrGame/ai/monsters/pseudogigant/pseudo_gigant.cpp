@@ -182,7 +182,7 @@ bool CPseudoGigant::check_start_conditions(ControlCom::EControlType type)
             return false;
 
         // check distance to enemy
-        float dist = EnemyMan.get_enemy()->Position().distance_to(Position());
+        float dist = EnemyMan.known_position().distance_to(Position());
 
         if ((dist > m_threaten_dist_max) || (dist < m_threaten_dist_min))
             return false;
@@ -259,26 +259,21 @@ void CPseudoGigant::on_threaten_execute()
     Actor()->lock_accel_for(m_time_kick_actor_slow_down);
 
     // Нанести хит
-    NET_Packet l_P;
     SHit HS;
-
-    HS.GenHeader(GE_HIT, pA->ID()); //	u_EventGen	(l_P,GE_HIT, pA->ID());
-    HS.whoID = (ID()); //	l_P.w_u16	(ID());
-    HS.weaponID = (ID()); //	l_P.w_u16	(ID());
+    HS.whoID = ID();
+    HS.weaponID = ID();
 
     Fvector hit_direction;
     hit_direction.sub(pA->Position(), Position());
     hit_direction.y = 1.f;
     hit_direction.normalize_safe();
-    HS.dir = hit_direction; //	l_P.w_dir	(Fvector().set(0.f,1.f,0.f));
-    HS.power = (hit_value); //	l_P.w_float	(m_kick_damage);
-    HS.boneID = (smart_cast<IKinematics*>(
-        pA->Visual())->LL_GetBoneRoot()); //	l_P.w_s16	(smart_cast<IKinematics*>(pA->Visual())->LL_GetBoneRoot());
-    HS.p_in_bone_space = (Fvector().set(0.f, 0.f, 0.f)); //	l_P.w_vec3	(Fvector().set(0.f,0.f,0.f));
-    HS.impulse = (80 * pA->character_physics_support()->movement()->GetMass()); //	l_P.w_float	(20 *
-    HS.hit_type = (ALife::eHitTypeExplosion); //	l_P.w_u16	( u16(ALife::eHitTypeWound) );
-    HS.Write_Packet(l_P);
-    u_EventSend(l_P);
+    HS.dir = hit_direction;
+    HS.power = hit_value;
+    HS.boneID = smart_cast<IKinematics*>(pA->Visual())->LL_GetBoneRoot();
+    HS.p_in_bone_space = Fvector().set(0.f, 0.f, 0.f);
+    HS.impulse = 80 * pA->character_physics_support()->movement()->GetMass();
+    HS.hit_type = ALife::eHitTypeExplosion;
+    Level().Post(GameEvent::Hit(pA->ID(), HS));
 }
 
 void CPseudoGigant::HitEntityInJump(const CEntity* pEntity)

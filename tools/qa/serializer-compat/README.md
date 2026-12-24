@@ -27,13 +27,9 @@ files when an output path is supplied:
 ```powershell
 python .\tools\qa\serializer-compat\transaction_fault_model.py <results.json>
 python .\tools\qa\serializer-compat\crash_state_model.py <crash-state-table.md>
-python .\tools\qa\serializer-compat\verify_production_overlap.py
 ```
 
 The transaction model covers helper/serial fallback, missing companions,
 zero-byte custom data, copy fallback policy, prepared signatures, immediate I/O
 failures, and crash recovery. The checkpoint model separately validates the
 frozen companions-first/main-last recovery decisions at ten durable states.
-The production verifier binds those modeled invariants to the current worker,
-lease, flush, fallback, signature, and commit ordering in
-`alife_storage_manager.cpp`.

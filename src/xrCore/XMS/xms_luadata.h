@@ -6,28 +6,9 @@
 // Plain data written in Lua's syntax - `return { ... }` of literals - read as data: what a module
 // describes (a character, a texture, a sound, a model) comes up long before any Lua state, and
 // nothing a module ships should run that early, so a chunk with anything in it but values is
-// refused. Free of the engine's types under XMS_LUADATA_STANDALONE, for tools/qa/luadata.
+// refused.
 
-#include <cstddef>
-
-#ifdef XMS_LUADATA_STANDALONE
-#include <string>
-#include <vector>
-namespace XMS
-{
-using LuaString = std::string;
-template <class T>
-using LuaVector = std::vector<T>;
-} // namespace XMS
-#else
 #include "xrCore/xrCore.h"
-namespace XMS
-{
-using LuaString = xr_string;
-template <class T>
-using LuaVector = xr_vector<T>;
-} // namespace XMS
-#endif
 
 namespace XMS
 {
@@ -44,10 +25,10 @@ struct LuaValue
     Type type{Nil};
     bool b{false};
     double n{0.0};
-    LuaString s;
-    LuaVector<LuaString> keys; // a table's named fields, in the file's order
-    LuaVector<LuaValue> vals;
-    LuaVector<LuaValue> arr; // a table's list part
+    xr_string s;
+    xr_vector<xr_string> keys; // a table's named fields, in the file's order
+    xr_vector<LuaValue> vals;
+    xr_vector<LuaValue> arr; // a table's list part
 
     const LuaValue* get(const char* key) const
     {
@@ -56,10 +37,10 @@ struct LuaValue
                 return &vals[i];
         return nullptr;
     }
-    LuaString text(const char* key) const
+    xr_string text(const char* key) const
     {
         const LuaValue* v = get(key);
-        return v && v->type == String ? v->s : LuaString();
+        return v && v->type == String ? v->s : xr_string();
     }
     double number(const char* key, double fallback) const
     {
@@ -71,7 +52,7 @@ struct LuaValue
         const LuaValue* v = get(key);
         return v && v->type == Bool ? v->b : fallback;
     }
-    void set(const LuaString& key, LuaValue&& value)
+    void set(const xr_string& key, LuaValue&& value)
     {
         for (size_t i = 0; i < keys.size(); ++i)
             if (keys[i] == key)
@@ -86,7 +67,7 @@ struct LuaValue
 
 // `text` holds `size` bytes and a zero after them. False with `error` ("line N: ...") when the
 // text is not one plain value.
-bool ReadLuaData(const char* text, size_t size, LuaValue& out, LuaString& error);
+bool ReadLuaData(const char* text, size_t size, LuaValue& out, xr_string& error);
 
 // One step of a kind's chain: lifts an asset of version v to v + 1 in place.
 using LuaDataStep = void (*)(LuaValue& asset);
@@ -98,5 +79,5 @@ using LuaDataStep = void (*)(LuaValue& asset);
 // missing header is version 1 when `required` is false, and refused otherwise. False with
 // `why` when the asset cannot be read.
 bool UpgradeLuaData(LuaValue& asset, const char* key, int current, const LuaDataStep* steps,
-    bool required, LuaString& why);
+    bool required, xr_string& why);
 } // namespace XMS

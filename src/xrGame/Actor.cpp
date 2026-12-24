@@ -65,6 +65,7 @@
 #include "InventoryBox.h"
 #include "location_manager.h"
 #include "player_hud.h"
+#include "hazard_sense.h"
 #include "ui/UIDamageIndicator.h"
 #include "da_snow_deformers.h"
 #include "da_ice_game.h"
@@ -133,6 +134,8 @@ int psActorSleepTime = 1;
 
 CActor::CActor() : CEntityAlive()
 {
+    m_hazards = std::make_unique<HazardSense>();
+
     encyclopedia_registry = xr_new<CEncyclopediaRegistryWrapper>();
     game_news_registry = xr_new<CGameNewsRegistryWrapper>();
 
@@ -717,7 +720,7 @@ void CActor::Hit(SHit* pHDS)
         tLuaHit.m_fImpulse = HDS.impulse;
         tLuaHit.m_tDirection = HDS.direction();
         tLuaHit.m_tHitType = HDS.hit_type;
-        tLuaHit.m_tpDraftsman = smart_cast<const CGameObject*>(HDS.who)->lua_game_object();
+        tLuaHit.m_tpDraftsman = CGameObject::lua_game_object(HDS.who);
 
         luabind::functor<bool> funct;
         if (GEnv.ScriptEngine->functor("_G.CActor__BeforeHitCallback", funct))
@@ -736,7 +739,7 @@ void CActor::Hit(SHit* pHDS)
             this->lua_game_object(),
             HDS.damage(),
             HDS.direction(),
-            smart_cast<const CGameObject*>(HDS.who)->lua_game_object(),
+            CGameObject::lua_game_object(HDS.who),
             HDS.boneID
         );
     }
@@ -911,6 +914,7 @@ void CActor::Die(IGameObject* who)
     CurrentGameUI()->HideShownDialogs();
     start_tutorial("game_over");
 
+    m_command = {};
     mstate_wishful &= ~mcAnyMove;
     mstate_real &= ~mcAnyMove;
 
@@ -985,7 +989,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
         // the roll would kill, there is no roll and the stock hit stands.
         {
             CPHMovementControl* mc = character_physics_support()->movement();
-            if (!m_fall_roll.active && !fis_zero(mc->gcontact_HealthLost) && (mstate_wishful & mcJump) &&
+            if (!m_fall_roll.active && !fis_zero(mc->gcontact_HealthLost) && (GetWishfulBodyState() & mcJump) &&
                 !m_holder && Level().CurrentEntity() == this)
             {
                 const float roll_loss = FallRollHealthLost(mc->GetContactSpeed());
@@ -1022,13 +1026,8 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
                     hdir, di->DamageInitiator(), character_physics_support()->movement()->ContactBone(), di->HitPos(),
                     0.f, di->HitType(), 0.0f, b_hit_initiated);
 
-                NET_Packet l_P;
-                HDS.GenHeader(GE_HIT, ID());
-                HDS.whoID = di->DamageInitiator()->ID();
-                HDS.weaponID = di->DamageInitiator()->ID();
-                HDS.Write_Packet(l_P);
-
-                u_EventSend(l_P);
+                HDS.weaponID = HDS.whoID;
+                Level().Post(GameEvent::Hit(ID(), HDS));
             }
         }
     }
@@ -1357,6 +1356,9 @@ void CActor::UpdateCL()
 
     Device.OnCameraUpdated();
 
+    if (g_Alive() && Level().CurrentViewEntity() == this)
+        m_hazards->Update(*this);
+
     if (Level().CurrentEntity() && this->ID() == Level().CurrentEntity()->ID())
     {
         psHUD_Flags.set(HUD_CROSSHAIR_RT2, true);
@@ -1553,6 +1555,9 @@ void CActor::shedule_Update(u32 DT)
 
     if (m_holder || !getEnabled() || !Ready())
     {
+        if (m_holder)
+            m_holder->Control(m_command.Intent());
+        m_command.Answered();
         m_sDefaultObjAction = nullptr;
         inherited::shedule_Update(DT);
         return;
@@ -1568,9 +1573,11 @@ void CActor::shedule_Update(u32 DT)
     if (Level().CurrentEntity() == this)
     //------------------------------------------------
     {
+        if (m_command.Asked(kL_STRAFE) || m_command.Asked(kR_STRAFE))
+            mstate_wishful &= ~mcSprint;
+        mstate_wishful = GetWishfulBodyState();
+
         g_cl_CheckControls(mstate_wishful, NET_SavedAccel, NET_Jump, dt);
-        {
-        }
         g_cl_Orientate(mstate_real, dt);
         g_Orientate(mstate_real, dt);
 
@@ -1598,17 +1605,12 @@ void CActor::shedule_Update(u32 DT)
         {
             f_DropPower = 0.f;
         }
-        mstate_wishful &= ~mcAccel;
-        mstate_wishful &= ~mcLStrafe;
-        mstate_wishful &= ~mcRStrafe;
-        mstate_wishful &= ~mcLLookout;
-        mstate_wishful &= ~mcRLookout;
-        mstate_wishful &= ~mcFwd;
-        mstate_wishful &= ~mcBack;
+        // Only what is switched, a sprint and a crouch, stays on by itself.
+        mstate_wishful &= ~(mcAnyMove | mcAccel | mcLookout | mcJump);
         extern bool g_bAutoClearCrouch;
         if (g_bAutoClearCrouch)
             mstate_wishful &= ~mcCrouch;
-        m_move_stick = {};
+        m_command.Answered();
         if (!(mstate_wishful & mcCrouch))
             m_gamepad_low_crouch = false;
         else if (m_gamepad_low_crouch)
@@ -1854,21 +1856,16 @@ void CActor::StartFallRoll(bool debug)
 
     // The hands empty at once, the way the climb does it: the item and the detector go to the
     // ruck through the inventory's own events and come back when the roll ends.
-    NET_Packet P;
     if (PIItem item = inventory().ActiveItem())
     {
         m_fall_roll.item_id = item->object().ID();
         m_fall_roll.item_slot = inventory().GetActiveSlot();
-        u_EventGen(P, GEG_PLAYER_ITEM2RUCK, ID());
-        P.w_u16(m_fall_roll.item_id);
-        u_EventSend(P);
+        Level().Post({ GEG_PLAYER_ITEM2RUCK, ID(), GameEvent::Object{ m_fall_roll.item_id } });
     }
     if (PIItem det = inventory().ItemFromSlot(DETECTOR_SLOT))
     {
         m_fall_roll.detector_id = det->object().ID();
-        u_EventGen(P, GEG_PLAYER_ITEM2RUCK, ID());
-        P.w_u16(m_fall_roll.detector_id);
-        u_EventSend(P);
+        Level().Post({ GEG_PLAYER_ITEM2RUCK, ID(), GameEvent::Object{ m_fall_roll.detector_id } });
     }
 
     Cameras().AddCamEffector(xr_new<CEffectorFallRoll>(m_fall_roll.duration));
@@ -1909,15 +1906,12 @@ void CActor::EndFallRoll()
     if (!g_Alive())
         return;
 
-    NET_Packet P;
     if (m_fall_roll.detector_id != u16(-1))
     {
         if (Level().Objects.net_Find(m_fall_roll.detector_id) && !inventory().ItemFromSlot(DETECTOR_SLOT))
         {
-            u_EventGen(P, GEG_PLAYER_ITEM2SLOT, ID());
-            P.w_u16(m_fall_roll.detector_id);
-            P.w_u16(DETECTOR_SLOT);
-            u_EventSend(P);
+            Level().Post(
+                { GEG_PLAYER_ITEM2SLOT, ID(), GameEvent::ItemToSlot{ m_fall_roll.detector_id, DETECTOR_SLOT } });
         }
         m_fall_roll.detector_id = u16(-1);
     }
@@ -1926,10 +1920,8 @@ void CActor::EndFallRoll()
         if (Level().Objects.net_Find(m_fall_roll.item_id) && m_fall_roll.item_slot != NO_ACTIVE_SLOT &&
             !inventory().ItemFromSlot(m_fall_roll.item_slot))
         {
-            u_EventGen(P, GEG_PLAYER_ITEM2SLOT, ID());
-            P.w_u16(m_fall_roll.item_id);
-            P.w_u16(m_fall_roll.item_slot);
-            u_EventSend(P);
+            Level().Post(
+                { GEG_PLAYER_ITEM2SLOT, ID(), GameEvent::ItemToSlot{ m_fall_roll.item_id, m_fall_roll.item_slot } });
             m_fall_roll.restore_frames = 2;
         }
         else
@@ -1938,16 +1930,11 @@ void CActor::EndFallRoll()
     }
 }
 
-void CActor::renderable_RenderBody(u32 context_id, IRenderable* root)
+void CActor::renderable_Parts(SceneParts& parts)
 {
     VERIFY(_valid(XFORM()));
-    inherited::renderable_Render(context_id, root);
-}
-
-void CActor::renderable_Render(u32 context_id, IRenderable* root)
-{
-    renderable_RenderBody(context_id, root);
-    CInventoryOwner::renderable_Render(context_id, root);
+    inherited::renderable_Parts(parts);
+    CInventoryOwner::renderable_Parts(parts);
 }
 
 bool CActor::renderable_ShadowGenerate()
@@ -1988,10 +1975,10 @@ bool CActor::use_default_throw_force()
 float CActor::missile_throw_force() { return 0.f; }
 
 // HUD
-void CActor::OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root)
+void CActor::OnHUDDraw(SceneParts& hands)
 {
     R_ASSERT(IsFocused());
-    g_player_hud->render_hud(context_id, root);
+    g_player_hud->scene_parts(*H_Root(), hands);
 }
 
 void CActor::SetPhPosition(const Fmatrix& transform)

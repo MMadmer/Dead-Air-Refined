@@ -13,10 +13,10 @@ const Fvector zero_vel = {0.f, 0.f, 0.f};
 CParticlesObject::CParticlesObject(LPCSTR p_name, BOOL bAutoRemove, bool destroy_on_game_load)
     : inherited(destroy_on_game_load)
 {
-    Init(p_name, IRender_Sector::INVALID_SECTOR_ID, bAutoRemove);
+    Init(p_name, bAutoRemove);
 }
 
-void CParticlesObject::Init(LPCSTR p_name, IRender_Sector::sector_id_t sector_id, BOOL bAutoRemove)
+void CParticlesObject::Init(LPCSTR p_name, BOOL bAutoRemove)
 {
     m_bLooped = false;
     m_bStopping = false;
@@ -56,7 +56,6 @@ void CParticlesObject::Init(LPCSTR p_name, IRender_Sector::sector_id_t sector_id
 
     // spatial
     spatial.type = 0;
-    spatial.sector_id = sector_id;
 }
 
 void CParticlesObject::UpdateSpatial()
@@ -205,10 +204,10 @@ Fvector& CParticlesObject::Position() const
     return vis.sphere.P;
 }
 
-void CParticlesObject::renderable_Render(u32 context_id, IRenderable* root)
+void CParticlesObject::renderable_Parts(SceneParts& parts)
 {
     if (psDeviceFlags.test(rsDrawParticles) && renderable.visual)
-        GEnv.Render->add_Visual(context_id, root, renderable.visual, renderable.xform);
+        parts.add(*this, renderable.visual, renderable.xform);
 }
 
 bool CParticlesObject::IsAutoRemove()

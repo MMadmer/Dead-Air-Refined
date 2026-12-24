@@ -164,8 +164,7 @@ public:
     virtual void UpdateCL();
     virtual void shedule_Update(u32 dt);
 
-    void renderable_Render(u32 context_id, IRenderable* root) override;
-    void render_hud_mode() override;
+    void renderable_Drawn() override;
     float GetHudFov();
     float GetHudAimFactor() const override { return m_zoom_params.m_fZoomRotationFactor; }
     bool HudMeetsObstacles() const override { return true; }
@@ -179,7 +178,7 @@ public:
     virtual void OnH_A_Chield();
     virtual void OnH_B_Independent(bool just_before_destroy);
     virtual void OnH_A_Independent();
-    virtual void OnEvent(NET_Packet& P, u16 type); // {inherited::OnEvent(P,type);}
+    virtual void OnEvent(const GameEvent& event);
 
     virtual void Hit(SHit* pHDS);
 
@@ -264,7 +263,6 @@ public:
             return;
 
         m_condition_type = condition_type;
-        m_ammo_revision = 0;
     }
     bool HasConditionType(EWeaponConditionType condition_type) const
     {
@@ -353,7 +351,6 @@ public:
     const shared_str& GetGrenadeLauncherName() const { return m_sGrenadeLauncherName; }
     const shared_str GetScopeName() const { return pSettings->r_string(m_scopes[m_cur_scope], "scope_name"); }
     const shared_str& GetSilencerName() const { return m_sSilencerName; }
-    IC void ForceUpdateAmmo() { m_ammo_revision = 0; }
     u8 GetAddonsState() const { return m_flagsAddOnState; };
     void SetAddonsState(u8 st) { m_flagsAddOnState = st; } // dont use!!! for buy menu only!!!
 protected:
@@ -648,10 +645,6 @@ protected:
     int iAmmoElapsed; // ammo in magazine, currently
     int iMagazineSize; // size (in bullets) of magazine
 
-    //для подсчета в GetSuitableAmmoTotal
-    mutable int m_iAmmoCurrentTotal;
-    // The state of the inventory whose rounds were counted, 0 to count again.
-    mutable u32 m_ammo_revision;
     bool m_bAmmoWasSpawned;
 
     virtual bool IsNecessaryItem(const shared_str& item_sect);
@@ -709,7 +702,7 @@ public:
     float m_nearwall_target_hud_fov;
     float m_nearwall_speed_mod;
 
-    bool unlimited_ammo();
+    bool unlimited_ammo() const;
     IC bool can_be_strapped() const { return m_can_be_strapped; };
 
     float GetMagazineWeight(const decltype(m_magazine)& mag) const;
@@ -768,8 +761,6 @@ private:
     virtual bool ActivationSpeedOverriden(Fvector& dest, bool clear_override);
 
     bool m_bRememberActorNVisnStatus;
-
-    Lock render_lock{};
 
 public:
     virtual void SetActivationSpeedOverride(Fvector const& speed);

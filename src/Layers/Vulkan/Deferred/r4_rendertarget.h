@@ -160,9 +160,6 @@ public:
     bool m_gvk_sun_built[R__NUM_SUN_CASCADES]{};
     ref_rt rt_smap_hud; // first-person hands and item, for self-shadowing only
 
-    //	Igor: for async screenshots
-    gvk::Texture2D* t_ss_async; // 32bit		(r,g,b,a) is situated in the system memory
-
     // Textures
     ref_texture t_material;
     ref_texture t_noise[TEX_jitter_count];
@@ -175,7 +172,7 @@ public:
 
 private:
     // OCCq
-    ref_shader s_occq;
+    ref_shader s_light_marker;
 
     // Accum
     ref_shader s_accum_mask;
@@ -390,7 +387,6 @@ public:
     // (its list executes inside phase_scene_begin/phase_scene_end of the immediate context).
     void phase_scene_begin_parallel(CBackend& cmd_list, bool velocity);
     void phase_scene_end();
-    void phase_occq();
     void phase_ssao();
     void phase_gtao(CBackend& cmd_list);
     void phase_hdao();

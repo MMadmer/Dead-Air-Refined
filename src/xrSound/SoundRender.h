@@ -6,7 +6,6 @@ class CSoundRender_Core;
 class CSoundRender_Scene;
 class CSoundRender_Source;
 class CSoundRender_Emitter;
-class CSoundRender_Target;
 class CSoundRender_Environment;
 class SoundEnvironment_LIB;
 

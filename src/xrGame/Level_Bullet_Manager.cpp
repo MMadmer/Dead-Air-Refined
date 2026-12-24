@@ -41,7 +41,7 @@ CBulletManager::CBulletManager()
     m_tracer_pieces.reserve(128);
     m_next_tracer_pieces.reserve(128);
     m_faces.reserve(64);
-    m_seed = u32(::Random.randI());
+    m_seed = Random.next();
 }
 
 CBulletManager::~CBulletManager() = default;
@@ -168,7 +168,7 @@ void CBulletManager::Launch(const SLaunch& launch, const Fvector& direction, boo
     SBullet& bullet = m_Bullets.emplace_back(launch.bullet);
     bullet.shot.id = ++m_next_id;
     bullet.shot.aimed = aimed;
-    bullet.random = combat::RandomStream(m_seed, bullet.shot.id);
+    bullet.random = RandomStream(m_seed, bullet.shot.id);
     bullet.luck = bullet.random.unit();
     Restart(bullet, bullet.position, Fvector().normalize(direction), bullet.max_speed);
 

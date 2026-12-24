@@ -1,5 +1,6 @@
 #pragma once
 #include "xrUICore/Windows/UIFrameLineWnd.h"
+#include "light_fixture.h"
 
 class CUIStatic;
 class CUIFrameLineWnd;
@@ -8,7 +9,6 @@ class CSimpleDetector;
 class CAdvancedDetector;
 class CEliteDetector;
 class CUIXml;
-class CLAItem;
 class CBoneInstance;
 
 class XR_NOVTABLE CUIArtefactDetectorBase
@@ -48,10 +48,8 @@ class CUIArtefactDetectorSimple final : public CUIArtefactDetectorBase
     u32 m_turn_off_flash_time;
     bool m_lights_initialized{};
 
-    ref_light m_flash_light;
-    ref_light m_on_off_light;
-    CLAItem* m_pOnOfLAnim{};
-    CLAItem* m_pFlashLAnim{};
+    LightFixture m_flash_light;
+    LightFixture m_on_off_light;
     void setup_internals();
 
 public:

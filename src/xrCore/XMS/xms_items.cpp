@@ -3,12 +3,10 @@
 
 #include "xms_items.h"
 
-#ifndef XMS_LUADATA_STANDALONE
 #include "xms_characters.h"
 #include "xms_core.h"
 #include "xms_ltx.h"
 #include "xrCore/xr_ini.h"
-#endif
 
 #include <cmath>
 #include <cstdio>
@@ -26,14 +24,14 @@ constexpr const char* kScenes = "items\\items\\animations_settings.ltx";
 
 using assetline::Lists;
 
-LuaString lower(LuaString text) { return assetline::Lower(std::move(text)); }
-bool plain_name(const LuaString& name) { return assetline::PlainName(name); }
-bool plain_value(const LuaString& value) { return assetline::PlainValue(value); }
-LuaString number_text(double n) { return assetline::NumberText(n); }
-bool names(const Value* v, LuaVector<LuaString>& out) { return assetline::Names(v, out); }
+xr_string lower(xr_string text) { return assetline::Lower(std::move(text)); }
+bool plain_name(const xr_string& name) { return assetline::PlainName(name); }
+bool plain_value(const xr_string& value) { return assetline::PlainValue(value); }
+xr_string number_text(double n) { return assetline::NumberText(n); }
+bool names(const Value* v, xr_vector<xr_string>& out) { return assetline::Names(v, out); }
 
 // A section an item makes: what a save reads into 64 characters.
-bool section_name(const LuaString& name)
+bool section_name(const xr_string& name)
 {
     if (name.empty() || name.size() >= 64)
         return false;
@@ -43,7 +41,7 @@ bool section_name(const LuaString& name)
     return true;
 }
 
-bool valid_id(const LuaString& id)
+bool valid_id(const xr_string& id)
 {
     if (id.empty() || id.size() > 48 || (id[0] >= '0' && id[0] <= '9'))
         return false;
@@ -53,9 +51,9 @@ bool valid_id(const LuaString& id)
     return true;
 }
 
-LuaString joined(const LuaVector<LuaString>& parts, const char* separator)
+xr_string joined(const xr_vector<xr_string>& parts, const char* separator)
 {
-    LuaString out;
+    xr_string out;
     for (size_t i = 0; i < parts.size(); ++i)
     {
         if (i)
@@ -66,11 +64,11 @@ LuaString joined(const LuaVector<LuaString>& parts, const char* separator)
 }
 
 // The members of a list a change adds or drops: one value or a list of values.
-bool members(const Value& v, LuaVector<LuaString>& out)
+bool members(const Value& v, xr_vector<xr_string>& out)
 {
     if (v.type != Value::Table)
     {
-        LuaString text;
+        xr_string text;
         if (!ItemValueText(v, text) || text.empty())
             return false;
         out.push_back(text);
@@ -80,7 +78,7 @@ bool members(const Value& v, LuaVector<LuaString>& out)
         return false;
     for (const Value& x : v.arr)
     {
-        LuaString text;
+        xr_string text;
         if (x.type == Value::Table || !ItemValueText(x, text))
             return false;
         out.push_back(text);
@@ -100,7 +98,7 @@ bool text_value(const Value& v)
     return false;
 }
 
-LtxDirective key_op(LtxDirective::Op op, const LuaString& key, const LuaString& value)
+LtxDirective key_op(LtxDirective::Op op, const xr_string& key, const xr_string& value)
 {
     LtxDirective d;
     d.op = op;
@@ -111,7 +109,7 @@ LtxDirective key_op(LtxDirective::Op op, const LuaString& key, const LuaString& 
 }
 
 // set / unset / add / drop of one section, in that order
-bool changes(const Value& t, LuaVector<LtxDirective>& ops, LuaString& why, const LuaString& where)
+bool changes(const Value& t, xr_vector<LtxDirective>& ops, xr_string& why, const xr_string& where)
 {
     if (const Value* set = t.get("set"))
     {
@@ -122,8 +120,8 @@ bool changes(const Value& t, LuaVector<LtxDirective>& ops, LuaString& why, const
         }
         for (size_t i = 0; i < set->keys.size(); ++i)
         {
-            const LuaString& key = set->keys[i];
-            LuaString text;
+            const xr_string& key = set->keys[i];
+            xr_string text;
             if (!plain_name(key))
                 why = where + "'" + key + "' cannot be a key of a config";
             else if (!ItemValueText(set->vals[i], text))
@@ -137,20 +135,20 @@ bool changes(const Value& t, LuaVector<LtxDirective>& ops, LuaString& why, const
     }
     if (const Value* unset = t.get("unset"))
     {
-        LuaVector<LuaString> keys;
+        xr_vector<xr_string> keys;
         if (!names(unset, keys))
         {
             why = where + "unset is a list of keys";
             return false;
         }
-        for (const LuaString& key : keys)
+        for (const xr_string& key : keys)
         {
             if (!plain_name(key))
             {
                 why = where + "'" + key + "' cannot be a key of a config";
                 return false;
             }
-            ops.push_back(key_op(LtxDirective::RemoveKey, key, LuaString()));
+            ops.push_back(key_op(LtxDirective::RemoveKey, key, xr_string()));
         }
     }
     for (const char* which : {"add", "drop"})
@@ -165,15 +163,15 @@ bool changes(const Value& t, LuaVector<LtxDirective>& ops, LuaString& why, const
         }
         for (size_t i = 0; i < lists->keys.size(); ++i)
         {
-            const LuaString& key = lists->keys[i];
-            LuaVector<LuaString> list;
+            const xr_string& key = lists->keys[i];
+            xr_vector<xr_string> list;
             if (!plain_name(key))
                 why = where + "'" + key + "' cannot be a key of a config";
             else if (!members(lists->vals[i], list))
                 why = where + which + "." + key + " is a member or a list of them";
             else
-                for (const LuaString& member : list)
-                    if (!plain_value(member) || member.find(',') != LuaString::npos)
+                for (const xr_string& member : list)
+                    if (!plain_value(member) || member.find(',') != xr_string::npos)
                         why = where + which + "." + key + " holds a member no list can carry";
             if (!why.empty())
                 return false;
@@ -183,15 +181,15 @@ bool changes(const Value& t, LuaVector<LtxDirective>& ops, LuaString& why, const
     return true;
 }
 
-bool parents_of(const Value* base, LuaString& out, LuaString& why, const LuaString& what)
+bool parents_of(const Value* base, xr_string& out, xr_string& why, const xr_string& what)
 {
-    LuaVector<LuaString> list;
+    xr_vector<xr_string> list;
     if (!names(base, list))
     {
         why = what + " is a section or a list of them";
         return false;
     }
-    for (LuaString& name : list)
+    for (xr_string& name : list)
     {
         name = lower(name);
         if (!plain_name(name))
@@ -204,7 +202,7 @@ bool parents_of(const Value* base, LuaString& out, LuaString& why, const LuaStri
     return true;
 }
 
-bool plan_identity(const Value& a, const LuaString& module, const LuaString& file, ItemPlan& p, LuaString& why)
+bool plan_identity(const Value& a, const xr_string& module, const xr_string& file, ItemPlan& p, xr_string& why)
 {
     if (const Value* edit = a.get("edit"))
     {
@@ -221,16 +219,16 @@ bool plan_identity(const Value& a, const LuaString& module, const LuaString& fil
 
     const Value* id = a.get("id");
     const Value* section = a.get("section");
-    LuaString name;
+    xr_string name;
     if (id)
-        name = id->type == Value::String ? id->s : LuaString();
+        name = id->type == Value::String ? id->s : xr_string();
     else
     {
         // the file name is the id when the file names none, so a renamed file renames the item
         const size_t slash = file.find_last_of("\\/");
-        name = slash == LuaString::npos ? file : file.substr(slash + 1);
+        name = slash == xr_string::npos ? file : file.substr(slash + 1);
         const size_t dot = name.find_last_of('.');
-        if (dot != LuaString::npos)
+        if (dot != xr_string::npos)
             name.erase(dot);
         name = lower(name);
         for (char& c : name)
@@ -273,7 +271,7 @@ bool plan_identity(const Value& a, const LuaString& module, const LuaString& fil
     return true;
 }
 
-bool plan_texts(const Value& a, ItemPlan& p, LuaString& why)
+bool plan_texts(const Value& a, ItemPlan& p, xr_string& why)
 {
     const Value* name = a.get("name");
     const Value* short_name = a.get("short_name");
@@ -281,7 +279,7 @@ bool plan_texts(const Value& a, ItemPlan& p, LuaString& why)
     for (const auto& [v, key] : {std::pair{name, "name"}, {short_name, "short_name"}, {description, "description"}})
         if (v && !text_value(*v))
         {
-            why = LuaString(key) + " is a string or { language = text }";
+            why = xr_string(key) + " is a string or { language = text }";
             return false;
         }
     // the game's own string ids, so the item reads in every language its module names
@@ -305,7 +303,7 @@ bool plan_texts(const Value& a, ItemPlan& p, LuaString& why)
     return true;
 }
 
-bool plan_icon(const Value& a, ItemPlan& p, LuaString& why)
+bool plan_icon(const Value& a, ItemPlan& p, xr_string& why)
 {
     const Value* icon = a.get("icon");
     if (!icon)
@@ -333,7 +331,7 @@ bool plan_icon(const Value& a, ItemPlan& p, LuaString& why)
         p.own.push_back(key_op(LtxDirective::Set, "icons_texture", texture->s));
     }
     else
-        p.own.push_back(key_op(LtxDirective::RemoveKey, "icons_texture", LuaString()));
+        p.own.push_back(key_op(LtxDirective::RemoveKey, "icons_texture", xr_string()));
     p.own.push_back(key_op(LtxDirective::Set, "inv_grid_x", number_text(x->n)));
     p.own.push_back(key_op(LtxDirective::Set, "inv_grid_y", number_text(y->n)));
     for (const auto& [from, to] : {std::pair{"w", "inv_grid_width"}, {"h", "inv_grid_height"}})
@@ -341,7 +339,7 @@ bool plan_icon(const Value& a, ItemPlan& p, LuaString& why)
         {
             if (v->type != Value::Number)
             {
-                why = LuaString("icon.") + from + " is a number of cells";
+                why = xr_string("icon.") + from + " is a number of cells";
                 return false;
             }
             p.own.push_back(key_op(LtxDirective::Set, to, number_text(v->n)));
@@ -349,7 +347,7 @@ bool plan_icon(const Value& a, ItemPlan& p, LuaString& why)
     return true;
 }
 
-bool plan_hud(const Value& a, ItemPlan& p, LuaString& why)
+bool plan_hud(const Value& a, ItemPlan& p, xr_string& why)
 {
     const Value* hud = a.get("hud");
     if (!hud)
@@ -382,7 +380,7 @@ bool plan_hud(const Value& a, ItemPlan& p, LuaString& why)
     return true;
 }
 
-bool plan_sections(const Value& a, ItemPlan& p, LuaString& why)
+bool plan_sections(const Value& a, ItemPlan& p, xr_string& why)
 {
     const Value* list = a.get("sections");
     if (!list)
@@ -422,7 +420,7 @@ bool plan_sections(const Value& a, ItemPlan& p, LuaString& why)
     return true;
 }
 
-bool plan_scene(const Value& a, ItemPlan& p, Lists& out, LuaString& why)
+bool plan_scene(const Value& a, ItemPlan& p, Lists& out, xr_string& why)
 {
     const Value* scene = a.get("scene");
     if (!scene)
@@ -439,9 +437,9 @@ bool plan_scene(const Value& a, ItemPlan& p, Lists& out, LuaString& why)
         why = "scene.like names the item whose scene it takes";
         return false;
     }
-    const LuaString parents = like ? lower(like->s) : LuaString();
-    LuaVector<LtxDirective> hud_ops;
-    LuaString hud_parents;
+    const xr_string parents = like ? lower(like->s) : xr_string();
+    xr_vector<LtxDirective> hud_ops;
+    xr_string hud_parents;
     const Value* hud = t ? t->get("hud") : nullptr;
     if (hud && (hud->type != Value::Table || !parents_of(hud->get("base"), hud_parents, why, "scene.hud.base") ||
                    !changes(*hud, hud_ops, why, "scene.hud: ")))
@@ -451,7 +449,7 @@ bool plan_scene(const Value& a, ItemPlan& p, Lists& out, LuaString& why)
         return false;
     }
     // the scene's other keys, as its section holds them: what a module's own scripts read of it
-    LuaVector<LtxDirective> own_ops;
+    xr_vector<LtxDirective> own_ops;
     if (const Value* set = t ? t->get("set") : nullptr)
     {
         Value only;
@@ -470,10 +468,10 @@ bool plan_scene(const Value& a, ItemPlan& p, Lists& out, LuaString& why)
                  {"fit", "fit"}, {"anm", "anm"}, {"hud_anm", "hud_anm"}})
             if (const Value* v = t->get(from))
             {
-                LuaString text;
+                xr_string text;
                 if (!ItemValueText(*v, text) || !plain_value(text))
                 {
-                    why = LuaString("scene.") + from + " is a value no config can carry";
+                    why = xr_string("scene.") + from + " is a value no config can carry";
                     return false;
                 }
                 out.line(LtxDirective::Set, to, text);
@@ -484,10 +482,10 @@ bool plan_scene(const Value& a, ItemPlan& p, Lists& out, LuaString& why)
     if (hud)
     {
         // the scene plays <anm>_hud of the system config
-        const LuaString section = "item_ea_" + p.section + "_hud";
+        const xr_string section = "item_ea_" + p.section + "_hud";
         if (!t->get("anm"))
             out.line(LtxDirective::Set, "anm", "item_ea_" + p.section);
-        out.header(LuaString(), section, hud_parents);
+        out.header(xr_string(), section, hud_parents);
         for (const LtxDirective& d : hud_ops)
             out.line(d.op, d.key, d.value);
     }
@@ -498,7 +496,7 @@ bool plan_scene(const Value& a, ItemPlan& p, Lists& out, LuaString& why)
 
 namespace assetline
 {
-LuaString Lower(LuaString text)
+xr_string Lower(xr_string text)
 {
     for (char& c : text)
         if (c >= 'A' && c <= 'Z')
@@ -506,7 +504,7 @@ LuaString Lower(LuaString text)
     return text;
 }
 
-bool PlainName(const LuaString& name)
+bool PlainName(const xr_string& name)
 {
     if (name.empty() || name.size() > 255)
         return false;
@@ -516,7 +514,7 @@ bool PlainName(const LuaString& name)
     return true;
 }
 
-bool PlainValue(const LuaString& value)
+bool PlainValue(const xr_string& value)
 {
     for (const char c : value)
         if ((static_cast<unsigned char>(c) < 0x20 && c != '\t') || c == 0x7f)
@@ -524,7 +522,7 @@ bool PlainValue(const LuaString& value)
     return true;
 }
 
-LuaString NumberText(double n)
+xr_string NumberText(double n)
 {
     char buffer[64];
     if (n == std::floor(n) && std::fabs(n) < 1e15)
@@ -534,7 +532,7 @@ LuaString NumberText(double n)
     return buffer;
 }
 
-bool Names(const LuaValue* v, LuaVector<LuaString>& out)
+bool Names(const LuaValue* v, xr_vector<xr_string>& out)
 {
     if (!v)
         return true;
@@ -554,7 +552,7 @@ bool Names(const LuaValue* v, LuaVector<LuaString>& out)
     return true;
 }
 
-void Lists::header(const LuaString& f, const LuaString& s, const LuaString& parents)
+void Lists::header(const xr_string& f, const xr_string& s, const xr_string& parents)
 {
     LtxDirective d;
     d.op = LtxDirective::Section;
@@ -565,7 +563,7 @@ void Lists::header(const LuaString& f, const LuaString& s, const LuaString& pare
     out.push_back(d);
 }
 
-void Lists::line(LtxDirective::Op op, const LuaString& key, const LuaString& value)
+void Lists::line(LtxDirective::Op op, const xr_string& key, const xr_string& value)
 {
     LtxDirective d;
     d.op = op;
@@ -578,7 +576,7 @@ void Lists::line(LtxDirective::Op op, const LuaString& key, const LuaString& val
 }
 } // namespace assetline
 
-bool ItemValueText(const LuaValue& value, LuaString& out)
+bool ItemValueText(const LuaValue& value, xr_string& out)
 {
     switch (value.type)
     {
@@ -592,7 +590,7 @@ bool ItemValueText(const LuaValue& value, LuaString& out)
         out.clear();
         for (size_t i = 0; i < value.arr.size(); ++i)
         {
-            LuaString part;
+            xr_string part;
             if (value.arr[i].type == LuaValue::Table || !ItemValueText(value.arr[i], part))
                 return false;
             if (i)
@@ -605,7 +603,7 @@ bool ItemValueText(const LuaValue& value, LuaString& out)
     }
 }
 
-bool PlanItem(const LuaValue& asset, const LuaString& module, const LuaString& file, ItemPlan& out, LuaString& why)
+bool PlanItem(const LuaValue& asset, const xr_string& module, const xr_string& file, ItemPlan& out, xr_string& why)
 {
     using namespace itemasset;
     out = ItemPlan();
@@ -621,7 +619,7 @@ bool PlanItem(const LuaValue& asset, const LuaString& module, const LuaString& f
     for (const char* key : {"sold", "loot", "craft", "lists"})
         if (asset.get(key))
             out.foreign.push_back(key);
-    if (!plan_identity(asset, module, file, out, why) || !changes(asset, out.own, why, LuaString()))
+    if (!plan_identity(asset, module, file, out, why) || !changes(asset, out.own, why, xr_string()))
         return false;
     // a template is its section and nothing else
     if (out.abstract_)
@@ -630,11 +628,6 @@ bool PlanItem(const LuaValue& asset, const LuaString& module, const LuaString& f
     return plan_texts(asset, out, why) && plan_icon(asset, out, why) && plan_hud(asset, out, why) &&
         plan_sections(asset, out, why) && plan_scene(asset, out, lists, why);
 }
-} // namespace XMS
-
-#ifndef XMS_LUADATA_STANDALONE
-namespace XMS
-{
 namespace itemasset
 {
 namespace
@@ -985,4 +978,3 @@ bool BuildItems(const Module& m, CInifile& settings, xr_vector<LtxDirective>& li
     return made + changed > 0;
 }
 } // namespace XMS
-#endif

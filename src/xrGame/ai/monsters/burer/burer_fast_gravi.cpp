@@ -20,7 +20,7 @@ bool CBurerFastGravi::check_start_conditions()
 void CBurerFastGravi::activate()
 {
     m_man->subscribe(this, ControlCom::eventTAChange);
-    m_object->dir().face_target(m_object->EnemyMan.get_enemy());
+    m_object->dir().face_target(m_object->EnemyMan.known_position());
 }
 
 void CBurerFastGravi::deactivate() { m_man->unsubscribe(this, ControlCom::eventTAChange); }

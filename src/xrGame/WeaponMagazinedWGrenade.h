@@ -39,7 +39,7 @@ public:
     void switch2_Reload() override;
     void state_Fire(float dt) override;
     void OnShot() override;
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     void ReloadMagazine() override;
     void UnloadMagazine(bool spawn_ammo = true) override;
 
@@ -53,7 +53,7 @@ public:
     void PerformSwitchGL();
     void OnAnimationEnd(u32 state) override;
     void OnMagazineEmpty() override;
-    bool GetBriefInfo(II_BriefInfo& info) override;
+    ItemBrief Brief() const override;
 
     bool IsNecessaryItem(const shared_str& item_sect) override;
     float Weight() const override;
@@ -71,7 +71,6 @@ private:
     bool install_upgrade_impl(LPCSTR section, bool test) override;
     bool install_upgrade_ammo_class(LPCSTR section, bool test) override;
 
-    int GetAmmoCount2(u8 ammo2_type) const;
 
 public:
     //дополнительные параметры патронов

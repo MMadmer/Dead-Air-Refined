@@ -160,25 +160,24 @@ void CSoundManager::CreateOffline(const SoundOffline& output)
 {
     SoundJob::on_the_spot = true;
     GEnv.Sound = SoundRender = xr_new<CSoundRender_Core>(*this);
-    const ALCenum channels = output.speakers == 8 ? ALC_7POINT1_SOFT :
-        output.speakers == 6                      ? ALC_5POINT1_SOFT :
-        output.speakers == 4                      ? ALC_QUAD_SOFT :
-                                                    ALC_STEREO_SOFT;
-    SoundRender->open_offline(
-        output.rate, channels, output.speakers ? SoundDevice::Headphones::Off : SoundDevice::Headphones::On);
+    SoundRender->open_offline(output.rate, output.speakers);
+}
+
+void CSoundManager::CreateAloud()
+{
+    CreateDevicesList();
+    SoundRender->open(DeviceName(0), nullptr);
 }
 
 void CSoundManager::StepOffline(const Fvector& position, const Fvector& ahead, const Fvector& up, float seconds)
 {
-    SoundRender->update(position, ahead, up, double(seconds));
-    SoundRender->render();
+    SoundRender->step(position, ahead, up, double(seconds));
 }
 
-void CSoundManager::MixOffline(float* samples, u32 frames) { SoundRender->device().render(samples, frames); }
+void CSoundManager::MixOffline(float* samples, u32 frames) { SoundRender->mix(samples, frames); }
 
 void CSoundManager::Destroy()
 {
-    da_thread_music_shutdown();
     GEnv.Sound = nullptr;
     xr_delete(SoundRender);
     env_unload();
@@ -198,7 +197,7 @@ bool CSoundManager::IsSoundEnabled() const
     return SoundRender && SoundRender->bPresent;
 }
 
-u64 CSoundManager::GetDecodedBytes() const { return IsSoundEnabled() ? SoundRender->samples().bytes : 0; }
+u64 CSoundManager::GetDecodedBytes() const { return IsSoundEnabled() ? SoundRender->counters().cache.bytes : 0; }
 
 void CSoundManager::env_load()
 {

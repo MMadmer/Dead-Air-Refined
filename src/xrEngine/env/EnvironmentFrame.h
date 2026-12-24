@@ -20,7 +20,7 @@ namespace env
 struct EnvironmentFrame
 {
     u32 device_frame{u32(-1)};
-    float time_global{}; // Device.fTimeGlobal of the frame
+    float shader_time{}; // timers.x of the frame
 
     WeatherFrame weather;
     LightningFrame lightning;

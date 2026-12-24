@@ -2,6 +2,7 @@
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
 #include "xrCore/Debug/CrashReport.h"
 #include "xrCore/Hitches.h"
+#include "xrCore/SettingsFile.h"
 #include "IGame_Level.h"
 
 #include "XR_IOConsole.h"
@@ -280,19 +281,13 @@ public:
             *strext(cfg_full_name) = 0;
         xr_strcat(cfg_full_name, ".ltx");
 
-        bool b_allow = true;
-        if (FS.exist(cfg_full_name))
-            b_allow = SetFileAttributes(cfg_full_name, FILE_ATTRIBUTE_NORMAL);
-        if (b_allow)
-        {
-            IWriter* F = FS.w_open(cfg_full_name);
-            for (const auto [name, command] : Console->Commands)
-                command->Save(F);
-            FS.w_close(F);
+        CMemoryWriter text;
+        SettingsFile::begin(text);
+        for (const auto [name, command] : Console->Commands)
+            command->Save(&text);
+        SettingsFile::end(text);
+        if (SettingsFile::save(cfg_full_name, text))
             Msg("Config-file [%s] saved successfully", cfg_full_name);
-        }
-        else
-            Msg("! Cannot store config file [%s]", cfg_full_name);
     }
 };
 CCC_LoadCFG::CCC_LoadCFG(pcstr N) : IConsole_Command(N){};
@@ -314,13 +309,14 @@ void CCC_LoadCFG::Execute(pcstr args)
 
     FS.update_path(cfg_full_name, "$app_data_root$", cfg_name);
 
-    if (!FS.exist(cfg_full_name))
+    IReader* F = SettingsFile::open(cfg_full_name);
+    if (!F)
+    {
         FS.update_path(cfg_full_name, "$fs_root$", cfg_name);
-
-    if (!FS.exist(cfg_full_name))
-        xr_strcpy(cfg_full_name, cfg_name);
-
-    IReader* F = FS.r_open(cfg_full_name);
+        if (!FS.exist(cfg_full_name))
+            xr_strcpy(cfg_full_name, cfg_name);
+        F = FS.r_open(cfg_full_name);
+    }
 
     string1024 str;
     if (F)
@@ -329,7 +325,7 @@ void CCC_LoadCFG::Execute(pcstr args)
         while (!F->eof())
         {
             F->r_string(str, sizeof(str));
-            if (allow(str))
+            if (str[0] != ';' && allow(str))
                 Console->Execute(str);
         }
         --s_loadingConfigs;
@@ -583,6 +579,8 @@ float ps_r__rain_splash_time = 0.10f;
 int ps_r__fps_log = 0;
 // Spent cartridge cases lying about at once (xrGame da_shells); the quality preset sets it.
 int ps_shells_max = 128;
+// Pieces of broken things, the same (xrGame, debris.h).
+int ps_debris_max = 160;
 
 // Exported: the renderer's final combine applies the curve.
 float ps_gamma = 1.f, ps_brightness = 1.f, ps_contrast = 1.f;
@@ -920,6 +918,7 @@ void CCC_Register()
     CMD1(CCC_LoadCFG, "cfg_load");
     CMD4(CCC_Float, "animation_blend_min_time", &AnimationBlend::g_min_time, 0.f, 10.f);
     CMD4(CCC_Integer, "r__shells", &ps_shells_max, 0, 1024);
+    CMD4(CCC_Integer, "r__debris", &ps_debris_max, 0, 1024);
     // The hang watchdog (da_watchdog.h): a report and the main thread's stack after 15 s without a frame.
     CMD4(CCC_Integer, "dar_watchdog", &g_dar_watchdog, 0, 1);
     // A frame in play that takes longer is told in the log with what it did; 0 tells none.

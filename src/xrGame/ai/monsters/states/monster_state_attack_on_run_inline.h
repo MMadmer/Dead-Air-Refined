@@ -37,12 +37,12 @@ void ATTACK_ON_RUN_STATE::initialize()
     m_target_vertex = (u32)(-1);
     m_attacking = false;
 
-    m_attack_side = !(rand() % 2) ? left : right;
+    m_attack_side = Random.randI(2) ? left : right;
     m_prepare_side_chosen_time = 0;
 
     m_try_min_time_chosen_time = 0;
     m_try_min_time_period = 0;
-    m_can_do_rotation_jump = !(rand() % 2);
+    m_can_do_rotation_jump = Random.randI(2);
 
     m_predicted_enemy_velocity = cr_fvector3(0.f);
     m_last_prediction_time = 0;
@@ -68,7 +68,7 @@ void ATTACK_ON_RUN_STATE::choose_next_atack_animation()
     {
         u32 num_animations = this->object->anim().get_animation_variants_count(animation_types[i]);
         VERIFY(num_animations > 0);
-        m_animation_index[i] = rand() % num_animations;
+        m_animation_index[i] = Random.randI(num_animations);
         m_animation_hit_time[i] = this->object->anim().get_animation_hit_time(animation_types[i], m_animation_index[i]);
     }
 }
@@ -83,8 +83,7 @@ bool ATTACK_ON_RUN_STATE::check_control_start_conditions(ControlCom::EControlTyp
 
     if (type == ControlCom::eControlRotationJump)
     {
-        CEntityAlive const* const enemy = this->object->EnemyMan.get_enemy();
-        Fvector const enemy_pos = enemy->Position();
+        Fvector const enemy_pos = this->object->EnemyMan.known_position();
         float const self2enemy_mag = enemy_pos.distance_to(this->object->Position());
 
         return m_phaze == go_close && m_can_do_rotation_jump && self2enemy_mag < 10.f;
@@ -110,9 +109,8 @@ void ATTACK_ON_RUN_STATE::set_movement_phaze(phaze const new_phaze)
     else if (m_phaze == go_prepare)
     {
         m_go_far_start_point = this->object->Position();
-        m_can_do_rotation_jump = !(rand() % 2);
-        CEntityAlive const* const enemy = this->object->EnemyMan.get_enemy();
-        Fvector const enemy_pos = enemy->Position();
+        m_can_do_rotation_jump = Random.randI(2);
+        Fvector const enemy_pos = this->object->EnemyMan.known_position();
         Fvector const self2enemy = enemy_pos - this->object->Position();
         Fvector const self_dir = this->object->Direction();
 
@@ -127,8 +125,7 @@ void ATTACK_ON_RUN_STATE::calculate_predicted_enemy_pos()
     float const prediction_factor = this->object->get_attack_on_move_prediction_factor();
 
     float const epsilon = 0.0001f;
-    CEntityAlive const* const enemy = this->object->EnemyMan.get_enemy();
-    Fvector const enemy_pos = enemy->Position();
+    Fvector const enemy_pos = this->object->EnemyMan.known_position();
     float const self2enemy_mag = magnitude(enemy_pos - this->object->Position());
     float const far_radius = this->object->get_attack_on_move_far_radius();
 
@@ -183,7 +180,7 @@ void ATTACK_ON_RUN_STATE::update_aim_side()
         return;
 
     Fvector const self_dir = this->object->Direction();
-    Fvector const self_to_enemy = enemy->Position() - this->object->Position();
+    Fvector const self_to_enemy = this->object->EnemyMemory.place(*enemy) - this->object->Position();
 
     aim_side const new_attack_side = (self_dir.x * self_to_enemy.z - self_dir.z * self_to_enemy.x > 0) ? right : left;
 
@@ -238,14 +235,14 @@ void ATTACK_ON_RUN_STATE::update_movement_target()
     float const prepare_time = this->object->get_attack_on_move_prepare_time();
 
     CEntityAlive const* const enemy = this->object->EnemyMan.get_enemy();
-    Fvector const enemy_pos = enemy->Position();
+    Fvector const enemy_pos = this->object->EnemyMan.known_position();
     Fvector const self_pos = this->object->Position();
     Fvector const self2enemy = enemy_pos - self_pos;
     float const self2enemy_mag = self2enemy.magnitude();
 
     if (self2enemy_mag > far_radius * 2)
     {
-        m_target_vertex = enemy->ai_location().level_vertex_id();
+        m_target_vertex = this->object->EnemyMan.known_vertex();
         m_target = ai().level_graph().vertex_position(m_target_vertex);
         m_predicted_enemy_pos = m_target;
         return;
@@ -356,7 +353,7 @@ void ATTACK_ON_RUN_STATE::update_movement_target()
 
     m_target = self_pos + self2target;
 
-    u32 const enemy_vertex = enemy->ai_location().level_vertex_id();
+    u32 const enemy_vertex = this->object->EnemyMan.known_vertex();
     Fvector const enemy_vertex_pos = ai().level_graph().vertex_position(enemy_vertex);
     u32 const target_vertex = ai().level_graph().check_position_in_direction(enemy_vertex, enemy_vertex_pos, m_target);
 
@@ -366,7 +363,7 @@ void ATTACK_ON_RUN_STATE::update_movement_target()
     {
         if (m_phaze == go_close)
         {
-            m_target_vertex = enemy->ai_location().level_vertex_id();
+            m_target_vertex = this->object->EnemyMan.known_vertex();
             m_target = ai().level_graph().vertex_position(m_target_vertex);
             m_predicted_enemy_pos = m_target;
 
@@ -384,8 +381,7 @@ TEMPLATE_SIGNATURE
 void ATTACK_ON_RUN_STATE::select_prepare_fallback_target()
 {
     float const far_radius = this->object->get_attack_on_move_far_radius();
-    CEntityAlive const* const enemy = this->object->EnemyMan.get_enemy();
-    Fvector const enemy_pos = enemy->Position();
+    Fvector const enemy_pos = this->object->EnemyMan.known_position();
 
     float const move_scan_points = 8;
     float const move_scan_angle = deg2rad(360.f) / move_scan_points;
@@ -402,7 +398,7 @@ void ATTACK_ON_RUN_STATE::select_prepare_fallback_target()
         }
     }
 
-    m_target_vertex = enemy->ai_location().level_vertex_id();
+    m_target_vertex = this->object->EnemyMan.known_vertex();
     m_target = ai().level_graph().vertex_position(m_target_vertex);
 }
 
@@ -414,8 +410,8 @@ void ATTACK_ON_RUN_STATE::update_try_min_time()
     if (xr_current_time() > m_try_min_time_chosen_time + m_try_min_time_period)
     {
         m_try_min_time_chosen_time = xr_current_time();
-        m_try_min_time_period = 3000 + (rand() % 3000);
-        m_try_min_time = !(rand() % 2);
+        m_try_min_time_period = Random.randI(3000, 6000);
+        m_try_min_time = Random.randI(2);
     }
 }
 
@@ -440,15 +436,17 @@ void ATTACK_ON_RUN_STATE::update_attack()
     }
     else if (!m_is_jumping && !this->object->anim().has_override_animation() && m_phaze == go_close)
     {
-        ENEMIES_MAP const& memory = this->object->EnemyMemory.get_memory();
         CEntityAlive const* const main_enemy = this->object->EnemyMan.get_enemy();
         m_enemy_to_attack = main_enemy;
 
         bool can_attack = false;
-        for (ENEMIES_MAP::const_iterator it = memory.begin(); it != memory.end(); ++it)
+        for (const Perception::Belief& belief : this->object->EnemyMemory.beliefs())
         {
-            CEntityAlive const* const enemy = it->first;
-            Fvector const enemy_pos = enemy == main_enemy ? m_predicted_enemy_pos : enemy->Position();
+            CEntityAlive const* const enemy = MonsterBeliefs::creature(belief);
+            if (!enemy)
+                continue;
+            Fvector const enemy_pos =
+                enemy == main_enemy ? m_predicted_enemy_pos : this->object->EnemyMemory.place(*enemy);
 
 #ifdef DEBUG_STATE
             debug::text_tree& text_tree = DBG().get_text_tree().find_or_add("ActorView");
@@ -586,7 +584,7 @@ bool ATTACK_ON_RUN_STATE::check_start_conditions()
     }
 
     // check angle
-    if (!this->object->control().direction().is_face_target(this->object->EnemyMan.get_enemy(), deg(30)))
+    if (!this->object->control().direction().is_face_target(this->object->EnemyMan.known_position(), deg(30)))
     {
         return false;
     }
