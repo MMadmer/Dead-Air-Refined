@@ -758,6 +758,8 @@ the frame back.
   text. A text that names the key of an action (`$$ACTION_<name>$$`) is laid out for every drawing: the key follows the
   bindings and the device in the player's hands. What `OutNext` and its like say is laid out as it is said and drawn by
   `OnRender` in one call of the list. A text is read by `TextSigns` alone, in the code page or in UTF-8.
+- **Letters from outlines** (`xms_ui_text`, FONTS.md) are quads like those of a bitmap font: their pictures lie on pages
+  the engine fills through `IUIRender::UpdatePage`, a page is a shader of its own, and all texts of a page share a run.
 - **Windows know where they lie.** `CUIWindow::GetAbsoluteRect` answers from the window until any window moves, changes its
   size or its parent.
 
@@ -774,9 +776,9 @@ shadow maps, the forward passes, the motion vectors and the rays (`Render/Skinni
 - **A part that rides one bone** is not skinned: its vertices are drawn as they are with the bone's matrix in the world,
   and the rays instance its structure with it.
 - **The pose.** `CKinematics::skin_pose()` holds the bones of this frame and of the previous one, copied when the
-  first view of the frame asks for the skeleton; `CalculateBones` invalidates them, and a skeleton posed again within
-  the frame is skinned again. A skeleton the last frame did not draw, and every one after a history reset, moves from
-  where it stands.
+  first view of the frame asks for the skeleton. They are the pose the frame publishes (`ENGINE_ARCHITECTURE.md`,
+  section 3), which stands still until the picture is done; a pose made again invalidates them. A skeleton the last
+  frame did not draw, and every one after a history reset, moves from where it stands.
 - **The claim.** A view that lists a part (`insert_dynamic`, `insert_static`, the rays' collection) claims its place
   among the frame's vertices (`skinning_place`): any thread, one lock on the first claim of a pose, none after. Every
   view gets the same place. The places are cut from chunks of 128 thousand vertices, made when the frame needs them

@@ -2,42 +2,49 @@
 
 #include "xrEngine/PS_instance.h"
 
+class IParticleCustom;
+
 extern const Fvector zero_vel;
 
 class CParticlesObject : public CPS_Instance
 {
     using inherited = CPS_Instance;
 
-    Lock render_lock{};
-    u32 dwLastTime;
-    // Where the effect's source stands (play_at_pos, SetXFORM, UpdateParent).
-    Fvector m_source{};
-    bool m_source_known{};
-    void Init(LPCSTR p_name, BOOL bAutoRemove);
-    void UpdateSpatial();
+    IParticleCustom* m_effect{}; // the visual, null when its name is unknown
 
-protected:
+    // Where the effect's source stands (play_at_pos, SetXFORM, UpdateParent).
+    Fmatrix m_frame;
+    Fvector m_velocity{};
+    bool m_placed{};
+
+    // What the game asked of the effect since the particles' last stage, which does it: outside the stage the effect is
+    // only read, so the picture is built from it while the game goes on.
+    struct
+    {
+        bool move{}, local{}; // take the place above; `local`: the particles live in its space
+        bool clear{}, play{}, stop{}, hud{};
+    } m_orders;
+
     bool m_bLooped; //флаг, что система зациклена
     bool m_bStopping; //вызвана функция Stop()
 
-protected:
+    void Init(LPCSTR p_name, BOOL bAutoRemove);
+    void Move(const Fmatrix& m, const Fvector& vel, bool local);
+    void UpdateSpatial();
 
 protected:
-    virtual ~CParticlesObject();
+    void Simulate(u32 dt) override;
+    void Settle(u32 dt) override;
 
 public:
     CParticlesObject(LPCSTR p_name, BOOL bAutoRemove, bool destroy_on_game_load);
 
-    virtual bool shedule_Needed() { return true; };
-    virtual float shedule_Scale() const;
-    virtual void shedule_Update(u32 dt);
     void renderable_Parts(SceneParts& parts) override;
-    void PerformAllTheWork(u32 dt);
 
     Fvector& Position() const;
     Fvector spatial_sector_point() override;
     void SetXFORM(const Fmatrix& m);
-    IC Fmatrix& XFORM() { return renderable.xform; }
+    const Fmatrix& XFORM() const { return m_frame; }
     void UpdateParent(const Fmatrix& m, const Fvector& vel);
 
     void play_at_pos(const Fvector& pos, BOOL xform = FALSE);

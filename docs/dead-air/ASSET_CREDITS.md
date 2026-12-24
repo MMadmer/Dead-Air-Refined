@@ -27,6 +27,7 @@ the sets are used unchanged.
 | 3D PDA | Gunslinger team | See `README.md` | `meshes/dynamics/devices/dev_pda`, `pda_hands_animation.omf`, `textures/item/item_kpk*`, `textures/ui/ui_deadpda*`, `ui_pda_loadscreen*`, `meshes/gwr`, `textures/gwr` |
 | 3D PDA hand motions on the Dead Air hands rig | **Dead Air: Weapons Evolution** addon | Part of the addon | the show, holster and walk clips of `pda_hands_animation.omf` (the rest of the set is carried over by `tools/animation/pda_hands_da.py`, calibrated on the addon's rest pose); the device scale and its seat in the palms; the aim zoom of the game's weapons (`configs/dead_air_x64_aim_zoom.ltx`) |
 | Start screen (1.7.0) | Dead Air: Refined; the typeface Anton by Vernon Adams, <https://fonts.google.com/specimen/Anton> | Part of the mod; the typeface is SIL Open Font License 1.1 | `textures/ui/ui_start_title.dds`: the title and the engine's lockup set in Anton and worn by the project (the picture only; no font file is shipped); `textures/ui/ui_start_smoke.dds`: GSC's own `pfx_smoke_a`, `_b`, `_c` from the CoP SDK, as one sheet |
+| Outlines of the interface's letters (1.7.0) | GSC Game World and the authors of Dead Air: the letters of the game's own bitmap fonts (`textures/ui/ui_font_*`) | Traced from the pictures by `tools/ui/trace_fonts.py`; no font file of anybody was used | `fonts/*.ttf`, `configs/dead_air_x64_fonts.ltx` |
 
 ## Tree photographs (1.7.0)
 

@@ -5,9 +5,10 @@ struct HUD_SOUND_ITEM
 {
     HUD_SOUND_ITEM() : m_activeSnd(nullptr), m_b_exclusive(false) {}
     static void LoadSound(LPCSTR section, LPCSTR line, ref_sound& hud_snd, int type = sg_SourceType,
-        float* volume = nullptr, float* delay = nullptr);
+        float* volume = nullptr, float* delay = nullptr, const CInifile& ini = *pSettings);
 
-    static void LoadSound(LPCSTR section, LPCSTR line, HUD_SOUND_ITEM& hud_snd, int type = sg_SourceType);
+    static void LoadSound(LPCSTR section, LPCSTR line, HUD_SOUND_ITEM& hud_snd, int type = sg_SourceType,
+        const CInifile& ini = *pSettings);
 
     static void DestroySound(HUD_SOUND_ITEM& hud_snd);
 
@@ -67,7 +68,8 @@ public:
 
     void StopSound(LPCSTR alias);
 
-    void LoadSound(LPCSTR section, LPCSTR line, LPCSTR alias, bool exclusive = false, int type = sg_SourceType);
+    void LoadSound(LPCSTR section, LPCSTR line, LPCSTR alias, bool exclusive = false, int type = sg_SourceType,
+        const CInifile& ini = *pSettings);
 
     void SetPosition(LPCSTR alias, const Fvector& pos);
     void StopAllSounds();

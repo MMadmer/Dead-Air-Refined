@@ -97,7 +97,6 @@ struct GamesaveScreenshotJob
 {
     img::Image image;
     std::string name;
-    u64 id{};
     // Video-capture frames reuse the same async pipeline but save a full-size JPEG to an
     // absolute path instead of the 128px BC1 gamesave thumbnail.
     bool videoFrame{};
@@ -144,7 +143,7 @@ public:
     {
         {
             std::lock_guard lock(mutex);
-            jobs.push_back({std::move(image), name, nextId++, videoFrame, cine});
+            jobs.push_back({std::move(image), name, videoFrame, cine});
         }
         condition.notify_one();
     }
@@ -279,33 +278,10 @@ private:
         gpuCaptures.pop_front();
     }
 
-    static bool write_file(pcstr name, const void* data, size_t size)
+    static void write_file(const GamesaveScreenshotJob& job, const std::vector<u8>& bytes, const bool durable)
     {
-        const HANDLE file = CreateFileA(name, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS,
-            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr);
-        if (file == INVALID_HANDLE_VALUE)
-            return false;
-
-        const auto* cursor = static_cast<const u8*>(data);
-        size_t remaining = size;
-        bool succeeded = true;
-        while (remaining)
-        {
-            const DWORD blockSize =
-                static_cast<DWORD>(std::min<size_t>(remaining, std::numeric_limits<DWORD>::max()));
-            DWORD written = 0;
-            if (!WriteFile(file, cursor, blockSize, &written, nullptr) || written != blockSize)
-            {
-                succeeded = false;
-                break;
-            }
-            cursor += written;
-            remaining -= written;
-        }
-
-        succeeded = succeeded && FlushFileBuffers(file) != FALSE;
-        CloseHandle(file);
-        return succeeded;
+        if (const std::error_code error = Platform::replace_file(job.name.c_str(), Platform::bytes_of(bytes), durable))
+            Msg("! '%s' is not written: %s", job.name.c_str(), xrDebug::ErrorToString(error.value()));
     }
 
     static void execute(GamesaveScreenshotJob&& job)
@@ -317,7 +293,7 @@ private:
             const img::JpegOptions options = job.cine ? img::JpegOptions{ 0.96f, true } : img::JpegOptions{};
             std::vector<u8> saved;
             if (encode_jpeg(job.image, options, saved))
-                write_file(job.name.c_str(), saved.data(), saved.size());
+                write_file(job, saved, false);
             return;
         }
 
@@ -334,14 +310,7 @@ private:
         if (!img::write_dds(info, { compressed.view() }, img::DdsHeaderStyle::LegacyOnly, saved))
             return;
 
-        const std::string temporaryName =
-            job.name + "." + std::to_string(GetCurrentProcessId()) + "." + std::to_string(job.id) + ".tmp";
-        if (!write_file(temporaryName.c_str(), saved.data(), saved.size()) ||
-            !MoveFileExA(temporaryName.c_str(), job.name.c_str(),
-                MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-        {
-            DeleteFileA(temporaryName.c_str());
-        }
+        write_file(job, saved, true);
     }
 
     void run()
@@ -375,7 +344,6 @@ private:
     size_t encoding{};
     std::thread worker;
     xr_vector<std::thread> extraWorkers;
-    u64 nextId{};
     bool stopping{};
 };
 
@@ -435,13 +403,8 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
         const img::Result encoded = encode_jpeg(image, img::JpegOptions{}, saved);
         if (encoded)
         {
-            if (IWriter* fs = FS.w_open("$screenshots$", buf))
-            {
-                fs->w(saved.data(), saved.size());
-                FS.w_close(fs);
-            }
-            else
-                Msg("! Failed to make a screenshot: couldn't open %s", buf);
+            FS.update_path(buf, "$screenshots$", buf);
+            FS.replace_file(buf, saved.data(), saved.size(), false);
         }
         else
             Msg("! Failed to make a screenshot: JPEG encoding of format %u failed (%s)", u32(image.format),
@@ -455,11 +418,8 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
             if (!img::write_tga(image.view(), saved))
                 goto _end_;
 
-            if (IWriter* fs = FS.w_open("$screenshots$", buf))
-            {
-                fs->w(saved.data(), saved.size());
-                FS.w_close(fs);
-            }
+            FS.update_path(buf, "$screenshots$", buf);
+            FS.replace_file(buf, saved.data(), saved.size(), false);
         }
         break;
     }
@@ -498,12 +458,11 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
         imf_Process(data, Device.dwHeight, Device.dwHeight, pixels, Device.dwWidth, Device.dwHeight, imf_lanczos3);
         xr_free(pixels);
 
-        if (IWriter* fs = FS.w_open("$screenshots$", buf))
-        {
-            XRay::Media::Image img{ Device.dwHeight, Device.dwHeight, data, XRay::Media::ImageDataFormat::RGBA8 };
-            img.SaveTGA(*fs, true);
-            FS.w_close(fs);
-        }
+        CMemoryWriter picture;
+        XRay::Media::Image img{ Device.dwHeight, Device.dwHeight, data, XRay::Media::ImageDataFormat::RGBA8 };
+        img.SaveTGA(picture, true);
+        FS.update_path(buf, "$screenshots$", buf);
+        picture.save_to(buf);
         xr_free(data);
         break;
     }

@@ -151,7 +151,9 @@ void CBaseMonster::update_pos_by_grouping_behaviour()
         m_last_grouping_behaviour_update_tick = Device.dwTimeGlobal;
     }
 
-    const float dt = 0.001f * (Device.dwTimeGlobal - m_last_grouping_behaviour_update_tick);
+    // A frame longer than this moves the monster no further.
+    constexpr float longest_step = 0.1f;
+    const float dt = std::min(0.001f * (Device.dwTimeGlobal - m_last_grouping_behaviour_update_tick), longest_step);
 
     m_last_grouping_behaviour_update_tick = Device.dwTimeGlobal;
 
@@ -165,13 +167,11 @@ void CBaseMonster::update_pos_by_grouping_behaviour()
         return;
     }
 
-    // this control maximum offset
-    // higher values allow stronger forces, but can lead to jingling
-    const float max_offs = 0.005f;
+    // The fastest push, in metres a second. Higher values allow stronger forces, but can lead to jingling.
+    constexpr float max_speed = 0.3f;
+    const float max_offs = max_speed * dt;
     if (offs_mag > max_offs)
-    {
-        offs.set_length(0.005f);
-    }
+        offs.set_length(max_offs);
 
     Fvector new_pos = old_pos + offs;
 
@@ -226,8 +226,12 @@ static bool enemy_inaccessible(CBaseMonster* const object)
     if (!enemy)
         return false;
 
+    u32 const enemy_vertex = enemy->ai_location().level_vertex_id();
+    if (!ai().level_graph().valid_vertex_id(enemy_vertex))
+        return true;
+
     Fvector const enemy_pos = enemy->Position();
-    Fvector const enemy_vert_pos = ai().level_graph().vertex_position(enemy->ai_location().level_vertex_id());
+    Fvector const enemy_vert_pos = ai().level_graph().vertex_position(enemy_vertex);
 
     float const xz_dist_to_vertex = enemy_vert_pos.distance_to_xz(enemy_pos);
     float const y_dist_to_vertex = _abs(enemy_vert_pos.y - enemy_pos.y);
@@ -245,9 +249,6 @@ static bool enemy_inaccessible(CBaseMonster* const object)
         return true;
 
     if (!ai().level_graph().valid_vertex_position(enemy_pos))
-        return true;
-
-    if (!ai().level_graph().valid_vertex_id(enemy->ai_location().level_vertex_id()))
         return true;
 
     return false;
@@ -324,6 +325,7 @@ void CBaseMonster::UpdateCL()
     }
 #endif
 
+    const AiTrace::Update update(ID(), AiTrace::Work::Frame);
     if (EatedCorpse && !CorpseMemory.is_valid_corpse(EatedCorpse))
     {
         EatedCorpse = nullptr;
@@ -333,7 +335,6 @@ void CBaseMonster::UpdateCL()
 
     if (g_Alive())
     {
-        update_enemy_accessible_and_at_home_info();
         CStepManager::update(false);
 
         update_pos_by_grouping_behaviour();
@@ -354,6 +355,7 @@ void CBaseMonster::shedule_Update(u32 dt)
     }
 #endif
 
+    const AiTrace::Update update(ID(), AiTrace::Work::Schedule);
     inherited::shedule_Update(dt);
 
     update_eyes_visibility();
@@ -430,33 +432,13 @@ void CBaseMonster::Hit(SHit* pHDS)
         if (!critically_wounded())
             update_critical_wounded(pHDS->boneID, pHDS->power);
 
-    // No `has_protections_sect` gate: both reference trees run this branch unconditionally,
-    // so a monster without a protections section falls into the else below and takes
-    // hit_power *= m_fHitFracMonster (0.1 by default) with no wound. The gate arrived with
-    // the modern upstream base and made every such monster take TEN TIMES the firearm
-    // damage the original engine gives it - Dead Air's civilian zombies have no
-    // protections_sect at all, which is exactly the reported "die from one body hit".
-    if (pHDS->hit_type == ALife::eHitTypeFireWound)
-    {
-        float& hit_power = pHDS->power;
-        float ap = pHDS->armor_piercing;
-        // пуля пробила шкуру
-        if (!fis_zero(m_fSkinArmor, EPS) && ap > m_fSkinArmor)
-        {
-            float d_hit_power = (ap - m_fSkinArmor) / ap;
-            if (d_hit_power < m_fHitFracMonster)
-                d_hit_power = m_fHitFracMonster;
+    // A monster without a protections section has a hide too, one of no armour that nothing pierces: a bullet does the least
+    // share of its power to it.
+    combat::Load load{pHDS->power, pHDS->armor_piercing, pHDS->hit_type, pHDS->boneID, pHDS->add_wound};
+    combat::through_hide(load, m_fSkinArmor, m_fHitFracMonster);
+    pHDS->power = load.power;
+    pHDS->add_wound = load.wounds;
 
-            hit_power *= d_hit_power;
-            VERIFY(hit_power >= 0.0f);
-        }
-        // пуля НЕ пробила шкуру
-        else
-        {
-            hit_power *= m_fHitFracMonster;
-            pHDS->add_wound = false; //раны нет
-        }
-    }
     inherited::Hit(pHDS);
 }
 

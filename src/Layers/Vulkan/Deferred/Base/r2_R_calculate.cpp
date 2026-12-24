@@ -7,6 +7,7 @@
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_reeds.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Deferred/da_particle_light.h"
@@ -192,6 +193,7 @@ void CRender::Calculate()
     r_rain.init();
 
     // The plants' pick of the frame beside the main view's walk (da_veg.h).
+    da_wind_local_begin();
     da_veg_frame_begin();
 
     // Main calc

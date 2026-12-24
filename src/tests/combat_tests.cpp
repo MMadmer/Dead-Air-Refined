@@ -134,14 +134,14 @@ TEST(combat, neighbouring_bullets_draw_apart)
     float last = .5f;
     for (int i = 0; i < bullets; ++i)
     {
-        combat::RandomStream stream(12345, u64(i));
+        RandomStream stream(12345, u64(i));
         const float drawn = stream.unit();
         CHECK(drawn >= 0.f && drawn < 1.f);
         sum += drawn;
         squares += (drawn - .5) * (drawn - .5);
         neighbours += (drawn - .5) * (last - .5);
         last = drawn;
-        CHECK(combat::RandomStream(12345, u64(i)).unit() == drawn);
+        CHECK(RandomStream(12345, u64(i)).unit() == drawn);
     }
     CHECK_NEAR(sum / bullets, .5, .005);
     CHECK_NEAR(squares / bullets, 1. / 12., .002);
@@ -156,7 +156,7 @@ TEST(combat, dispersion)
         const Fvector ahead = Fvector().set(.3f, -.2f, .9f).normalize();
         Fvector right, up;
         Fvector::generate_orthonormal_basis(ahead, up, right);
-        combat::RandomStream random(1, 2);
+        RandomStream random(1, 2);
         constexpr int shots = 200000;
         std::vector<float> angles(shots);
         double sum = 0, across = 0, along = 0;
@@ -177,7 +177,7 @@ TEST(combat, dispersion)
             CHECK_NEAR(got[i], number(row[i + 1]), .006, "column %d at %g", int(i + 1), dispersion);
     }
     // Straight up and straight down as well.
-    combat::RandomStream random(3, 4);
+    RandomStream random(3, 4);
     for (const Fvector ahead : {Fvector{0.f, 1.f, 0.f}, Fvector{0.f, -1.f, 0.f}})
         for (int i = 0; i < 100; ++i)
             CHECK(combat::scatter(ahead, .1f, random).dotproduct(ahead) >= std::cos(.1f) - 1e-4f);
@@ -256,7 +256,7 @@ TEST(combat, strike)
         const combat::Bullet bullet{.armor_piercing = number(row[2]), .may_bounce = true};
         const combat::Surface surface{number(row[0]), number(row[1]), true};
         const Fvector direction = aimed(number(row[3]), false);
-        combat::RandomStream random(5, 6);
+        RandomStream random(5, 6);
         constexpr int shots = 4000;
         int count[3]{};
         double speed[3]{};
@@ -288,7 +288,7 @@ TEST(combat, wall)
         const combat::Bullet bullet{.armor_piercing = number(row[2])};
         const combat::Surface surface{number(row[0]), number(row[1])};
         const float thickness = number(row[3]);
-        combat::RandomStream random(7, 8);
+        RandomStream random(7, 8);
         combat::Strike s = combat::strike(bullet, {0.f, 0.f, 1.f}, 800.f, {0.f, 0.f, -1.f}, surface, game_loss, random);
         s = combat::leave(bullet, s, surface.density, thickness, surface);
         // The released bullet slowed down in the air before the wall and inside it as well, and a bullet all but stopped
@@ -300,7 +300,7 @@ TEST(combat, wall)
 
 TEST(combat, a_bend_follows_the_loss)
 {
-    combat::RandomStream random(9, 10);
+    RandomStream random(9, 10);
     const Fvector direction = Fvector().set(.2f, .1f, -.8f).normalize();
     float last = -1.f;
     for (const float kept : {1.f, .8f, .5f, .2f, 0.f})
@@ -320,7 +320,7 @@ TEST(combat, a_bend_follows_the_loss)
 
 TEST(combat, a_beam_keeps_its_speed)
 {
-    combat::RandomStream random(11, 12);
+    RandomStream random(11, 12);
     const combat::Bullet beam{.armor_piercing = 2.f, .beam_wear = .5f, .beam = true, .may_bounce = true};
     const combat::Surface concrete{1.f, 100.f, true};
     const Fvector direction = aimed(80.f, false);

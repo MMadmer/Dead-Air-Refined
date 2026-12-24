@@ -2,6 +2,7 @@
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
 #include "xrCore/Debug/CrashReport.h"
 #include "xrCore/Hitches.h"
+#include "xrCore/SettingsFile.h"
 #include "IGame_Level.h"
 
 #include "XR_IOConsole.h"
@@ -110,7 +111,8 @@ extern xr_vector<xr_token> vid_monitor_token;
 extern xr_map<u32, xr_vector<xr_token>> vid_mode_token;
 
 const xr_token vid_bpp_token[] = {{"16", 16}, {"32", 32}, {nullptr, 0}};
-const xr_token snd_precache_all_token[] = {{"off", 0}, {"on", 1}, {nullptr, 0}};
+const xr_token snd_headphones_token[] = {
+    {"headphones_auto", 0}, {"headphones_on", 1}, {"headphones_off", 2}, {nullptr, 0}};
 const xr_token gamepad_gyro_tokens[] = {
     {"off", GyroOff}, {"gyro_aiming", GyroAiming}, {"gyro_always", GyroAlways}, {nullptr, 0}};
 const xr_token gamepad_glyph_tokens[] = {
@@ -279,19 +281,13 @@ public:
             *strext(cfg_full_name) = 0;
         xr_strcat(cfg_full_name, ".ltx");
 
-        bool b_allow = true;
-        if (FS.exist(cfg_full_name))
-            b_allow = SetFileAttributes(cfg_full_name, FILE_ATTRIBUTE_NORMAL);
-        if (b_allow)
-        {
-            IWriter* F = FS.w_open(cfg_full_name);
-            for (const auto [name, command] : Console->Commands)
-                command->Save(F);
-            FS.w_close(F);
+        CMemoryWriter text;
+        SettingsFile::begin(text);
+        for (const auto [name, command] : Console->Commands)
+            command->Save(&text);
+        SettingsFile::end(text);
+        if (SettingsFile::save(cfg_full_name, text))
             Msg("Config-file [%s] saved successfully", cfg_full_name);
-        }
-        else
-            Msg("! Cannot store config file [%s]", cfg_full_name);
     }
 };
 CCC_LoadCFG::CCC_LoadCFG(pcstr N) : IConsole_Command(N){};
@@ -313,13 +309,14 @@ void CCC_LoadCFG::Execute(pcstr args)
 
     FS.update_path(cfg_full_name, "$app_data_root$", cfg_name);
 
-    if (!FS.exist(cfg_full_name))
+    IReader* F = SettingsFile::open(cfg_full_name);
+    if (!F)
+    {
         FS.update_path(cfg_full_name, "$fs_root$", cfg_name);
-
-    if (!FS.exist(cfg_full_name))
-        xr_strcpy(cfg_full_name, cfg_name);
-
-    IReader* F = FS.r_open(cfg_full_name);
+        if (!FS.exist(cfg_full_name))
+            xr_strcpy(cfg_full_name, cfg_name);
+        F = FS.r_open(cfg_full_name);
+    }
 
     string1024 str;
     if (F)
@@ -328,7 +325,7 @@ void CCC_LoadCFG::Execute(pcstr args)
         while (!F->eof())
         {
             F->r_string(str, sizeof(str));
-            if (allow(str))
+            if (str[0] != ';' && allow(str))
                 Console->Execute(str);
         }
         --s_loadingConfigs;
@@ -557,8 +554,8 @@ public:
 //-----------------------------------------------------------------------
 // Rain look. The old sizes were hardcoded 2007 numbers for 800x600: a drop FIVE METRES
 // long and thirty centimetres wide - streaks across the screen, not drops. Proper length
-// follows exposure: a drop covers 0.7-1.3 m in a 60 fps frame at 40-80 m/s. :
-// consumed by xrEngine's rain simulation and the renderer's dxRainRender alike.
+// follows exposure: a drop covers 0.7-1.3 m in a 60 fps frame at 40-80 m/s.
+// (Read by the renderer's sheet, da_rain_sheet.cpp.)
 float ps_r__rain_len = 2.0f;
 float ps_r__rain_width = 0.20f; // 0.08 does not read on screen
 // Drop colour multiplier: weather configs paint drops dark grey-brown; real rain catches
@@ -567,12 +564,12 @@ float ps_r__rain_width = 0.20f; // 0.08 does not read on screen
 float ps_r__rain_bright = 2.2f;
 float ps_r__rain_splash_bright = 0.9f;
 // Drops in the air around the player and their radius. Thinner drops need more of them.
-// Count is EXPENSIVE: every birth raycasts the level for the landing point.
+// A drop costs the graphics card a few reads of the rain's map of the sky (da_rain_sheet.cs).
 int ps_r__rain_drops = 6000;
 float ps_r__rain_radius = 14.0f;
-// Ground splash share per landed drop (stock refused every second hit) and splash life.
+// Ground splash share per landed drop and splash life.
 float ps_r__rain_splash = 1.0f;
-// Crown lifetime. Rain.cpp clamps this into the physical crown envelope [0.06, 0.18] s, so the
+// Crown lifetime. The sheet clamps this into the physical crown envelope [0.06, 0.18] s, so the
 // registered range below is that envelope and nothing wider: a real crown peaks at 3 ms and is
 // gone by 100 ms, and the old 0.30 default sat at the top of the envelope pretending to be a
 // third of a second.
@@ -619,18 +616,8 @@ public:
     ~CCC_soundDevice() override {}
     void Execute(pcstr args) override
     {
-        GetToken();
-        if (!tokens)
-            return;
-        inherited::Execute(args);
-    }
-
-    void GetStatus(TStatus& S) override
-    {
-        GetToken();
-        if (!tokens)
-            return;
-        inherited::GetStatus(S);
+        if (!Engine.Sound.ChooseDevice(args))
+            InvalidSyntax();
     }
 
     const xr_token* GetToken() noexcept override
@@ -639,13 +626,24 @@ public:
         return tokens;
     }
 
+    // A device that is away for this run of the game stays the chosen one.
     void Save(IWriter* F) override
     {
-        GetToken();
-        if (!tokens)
-            return;
-        inherited::Save(F);
+        if (pcstr awaited = Engine.Sound.GetAwaitedDevice(); *awaited)
+            F->w_printf("%s %s\r\n", cName, awaited);
+        else
+            inherited::Save(F);
     }
+};
+
+// A command of older configurations that has nothing left to set: it is taken and changes nothing.
+class CCC_Retired final : public IConsole_Command
+{
+public:
+    CCC_Retired(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+    void Execute(pcstr) override {}
+    void Info(TInfo& I) override { xr_strcpy(I, "has no effect"); }
+    void Save(IWriter*) override {}
 };
 
 //-----------------------------------------------------------------------
@@ -774,7 +772,7 @@ int ps_r__water_underwater = 3;
 int ps_r__water_caustics = 0;
 // 1 = puddles are placed from the rain occlusion pass's fill map instead of value noise.
 int ps_r__puddle_fill = 1;
-// Rain ladder: 1 base, 2 oriented splashes, 3 +streak lighting, 4 full.
+// Rain ladder: the drops' count, 3 +streak lighting, 4 +rain into the ripple field.
 int ps_r__rain_quality = 2;
 
 extern int ps_fps_limit;
@@ -986,7 +984,7 @@ void CCC_Register()
     // The rain knobs are session overrides, not user.ltx lines. What rain LOOKS like (streak
     // size, brightness, splash share and lifetime, the drop volume's radius) is a look constant
     // re-applied by the preset sync, and the one genuine quality column - the drop budget -
-    // rides the ladder once, downstream: dxRainRender scales this base by the r__rain_quality
+    // rides the ladder once, downstream: da_rain_sheet.cpp scales this base by the r__rain_quality
     // tier. A pinned line here defeated both, and stale ones are out there (r__rain_splash_time
     // 0.3 ships in appdata\user.ltx).
     CMD4(CCC_RuntimeFloat, "r__rain_len", &ps_r__rain_len, 0.2f, 8.f);
@@ -1030,14 +1028,15 @@ void CCC_Register()
     CMD2(CCC_Float, "snd_volume_eff", &psSoundVEffects);
     CMD2(CCC_Float, "snd_volume_music", &psSoundVMusic);
     CMD1(CCC_SND_Restart, "snd_restart");
-    CMD3(CCC_Mask, "snd_acceleration", &psSoundFlags, ss_Hardware);
+    CMD3(CCC_Token, "snd_headphones", &psSoundHeadphones, snd_headphones_token);
     CMD3(CCC_Mask, "snd_efx", &psSoundFlags, ss_EFX);
     CMD4(CCC_RuntimeInteger, "snd_geom_reverb", &psSoundGeomReverb, 0, 2);
     CMD4(CCC_RuntimeFloat, "snd_occlusion_hf", &psSoundOcclusionHF, 0.f, 6000.f);
-    CMD3(CCC_Mask, "snd_use_float32", &psSoundFlags, ss_UseFloat32);
     CMD4(CCC_Integer, "snd_targets", &psSoundTargets, 4, 256);
-    CMD4(CCC_Integer, "snd_cache_size", &psSoundCacheSizeMB, 4, 64);
-    CMD3(CCC_Token, "snd_precache_all", &psSoundPrecacheAll, snd_precache_all_token);
+    CMD4(CCC_Integer, "snd_cache_size", &psSoundCacheSizeMB, 64, 512);
+    CMD1(CCC_Retired, "snd_acceleration");
+    CMD1(CCC_Retired, "snd_use_float32");
+    CMD1(CCC_Retired, "snd_precache_all");
     // the streamer mode: nothing copyrighted plays (xrSound's SoundRender_Rights.cpp)
     CMD4(CCC_Integer, "snd_streamer_mode", &psSoundStreamerMode, 0, 1);
 

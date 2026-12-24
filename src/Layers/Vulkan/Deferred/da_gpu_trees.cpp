@@ -1597,9 +1597,10 @@ DaGpuTreeWalk da_gpu_trees_view_begin(R_dsgraph_structure& graph)
     const bool normal = graph.o.phase == CRender::PHASE_NORMAL;
     // No static geometry, no priority 0, or a normal view other than the main one: the CPU way. So does a
     // local light's face (3.13): it sees a few trees, while a GPU view costs a cull of its cells, the
-    // records of every bin and the barriers between (a point light's six faces: +1.6 ms on k00_marsh).
+    // records of every bin and the barriers between (a point light's six faces: +1.6 ms on k00_marsh). The rain's
+    // map keeps a list of its own trees (r3_R_rain.cpp).
     if (!psDeviceFlags.test(rsDrawStatic) || !graph.o.pmask[0] || (normal && !graph.o.is_main_pass) ||
-        graph.o.local_light)
+        graph.o.local_light || graph.o.rain_map)
         return DaGpuTreeWalk::cpu;
 
     View& view = g_gd.contexts[graph.context_id].view;

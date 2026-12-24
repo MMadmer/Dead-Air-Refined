@@ -65,9 +65,6 @@ xr_string make_xrstr(EMonsterState state) noexcept
     case eStateHearInterestingSound: return "HearInterestingSound";
     case eStateHearInterestingSound_MoveToDest: return "HearInterestingSound_MoveToDest";
     case eStateHearInterestingSound_LookAround: return "HearInterestingSound_LookAround";
-    case eStateHearHelpSound: return "HearHelpSound";
-    case eStateHearHelpSound_MoveToDest: return "HearHelpSound_MoveToDest";
-    case eStateHearHelpSound_LookAround: return "HearHelpSound_LookAround";
     case eStateControlled: return "Controlled";
     case eStateControlled_Follow: return "Controlled_Follow";
     case eStateControlled_Attack: return "Controlled_Attack";

@@ -8,13 +8,16 @@
 // the far edge of each slice and how much of what lies behind it still gets through. Each slice's in-scatter is
 // integrated against its own extinction (Hillaire 2015): the air scatters what it takes out of the light, so a slice
 // adds the lit share of 1 - its transmittance and no more. The light is the sun's where the cascades and the clouds
-// let it through, and the player's torch inside its cone.
+// let it through, and the player's torch inside its cone. The other lamps' light, their shadows in it already
+// (da_froxel_lamps.cs, rt/rt_air_lamps.hlsl), is what each metre of the air scatters toward the eye: the denser air's more,
+// dimmed by the fog as what stands there is.
 
 Texture3D s_froxel_cur;
+Texture3D s_froxel_lamps;
 RWTexture3D<float4> u_froxel_int : register(u0);
 
 // rgb: the colour of the light the air scatters, times the weather's strength (isotropic: the shafts must not crowd
-// the sun, see the history of accum_volumetric_sun.ps); w: unused.
+// the sun); w: unused.
 uniform float4 da_froxel_sun;
 // The player's torch in view space (r4_rendertarget_phase_froxels.cpp): xyz its position, w 1 / range^2 (0: none);
 // xyz its direction, w the cosine of its half cone; rgb its light at the beam's strength, w the cosine where the
@@ -22,6 +25,8 @@ uniform float4 da_froxel_sun;
 uniform float4 da_froxel_torch_pos;
 uniform float4 da_froxel_torch_dir;
 uniform float4 da_froxel_torch_col;
+// x: 1 while lamps light the air this frame, y: 1 over the air's mean density, zw: unused.
+uniform float4 da_froxel_air_lamps;
 
 // The torch's light at view point P: the lamps' quadratic fall-off, the cone's soft edge.
 float3 da_froxel_torch(float3 P)
@@ -62,6 +67,13 @@ void main(uint3 id : SV_DispatchThreadID)
 		[branch] if (torch)
 			lit += da_froxel_torch(da_froxel_view(uv, da_froxel_depth(float(i) + 0.5f)));
 		light += T * lit * (1.0f - Ts);
+		[branch] if (da_froxel_air_lamps.x > 0.0f)
+		{
+			const float s = float(i) + 0.5f;
+			const float fog = saturate(length(da_froxel_view(uv, da_froxel_depth(s))) * fog_params.w + fog_params.x);
+			light += s_froxel_lamps.SampleLevel(smp_rtlinear, float3(uv, s / da_froxel_grid.z), 0).rgb *
+				(v.x * da_froxel_air_lamps.y * dz * (1.0f - fog));
+		}
 		T *= Ts;
 		u_froxel_int[uint3(id.xy, i)] = float4(light, T);
 	}

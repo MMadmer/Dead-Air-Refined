@@ -28,7 +28,6 @@
 #include "ai_space.h"
 #include "cover_manager.h"
 #include "stalker_movement_restriction.h"
-#include "Random.hpp"
 #include "da_ai_search.h"
 
 using namespace StalkerDecisionSpace;
@@ -113,14 +112,13 @@ void CStalkerActionDangerInDirectionTakeCover::finalize() { inherited::finalize(
 CStalkerActionDangerInDirectionLookOut::CStalkerActionDangerInDirectionLookOut(CAI_Stalker* object, LPCSTR action_name)
     : inherited(object, action_name)
 {
-    m_crouch_look_out_random.seed(u32(CPU::QPC() & 0xffffffff));
 }
 
 void CStalkerActionDangerInDirectionLookOut::initialize()
 {
     inherited::initialize();
 
-    m_storage->set_property(eWorldPropertyUseCrouchToLookOut, !!m_crouch_look_out_random.random(2));
+    m_storage->set_property(eWorldPropertyUseCrouchToLookOut, !!Random.randI(2));
 
     object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeLevelPath);
@@ -222,7 +220,7 @@ void CStalkerActionDangerInDirectionHoldPosition::initialize()
     object().CObjectHandler::set_goal(eObjectActionAimReady1, object().best_weapon(), min_queue_size, max_queue_size,
         min_queue_interval, max_queue_interval);
 
-    set_inertia_time(5000 + ::Random32.random(5000));
+    set_inertia_time(5000 + Random.randI(5000));
 }
 
 void CStalkerActionDangerInDirectionHoldPosition::execute()

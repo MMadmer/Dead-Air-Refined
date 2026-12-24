@@ -159,7 +159,6 @@ public:
     struct RenderStatistics
     {
         CStatTimer Culling; // portal traversal, frustum culling, the objects telling what they show
-        CStatTimer Animation; // skeleton calculation
         CStatTimer Primitives; // actual primitive rendering
         CStatTimer Wait; // ...waiting something back (queries results, etc.)
         CStatTimer WaitS; // ...frame-limit sync
@@ -184,7 +183,6 @@ public:
         void FrameStart()
         {
             Culling.FrameStart();
-            Animation.FrameStart();
             Primitives.FrameStart();
             Wait.FrameStart();
             WaitS.FrameStart();
@@ -210,7 +208,6 @@ public:
         void FrameEnd()
         {
             Culling.FrameEnd();
-            Animation.FrameEnd();
             Primitives.FrameEnd();
             Wait.FrameEnd();
             WaitS.FrameEnd();
@@ -345,6 +342,8 @@ public:
     // The renderer's own work of a frame, before anything of the game: what was put off, streamed and deleted.
     virtual void OnFrame() = 0;
     virtual void OnCameraUpdated() = 0;
+    // The particles' stage of the frame is over: what they look like is taken for the picture.
+    virtual void OnParticlesUpdated() = 0;
     virtual void Begin() = 0;
     virtual void Clear() = 0;
     virtual void End() = 0;

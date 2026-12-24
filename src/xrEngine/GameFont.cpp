@@ -9,6 +9,21 @@
 #include "Include/xrRender/UIRender.h"
 #include "Include/xrRender/UIShader.h"
 
+namespace
+{
+// The game's bitmap fonts are drawn for screens up to this high. On a higher one a texel would be less than a pixel of
+// the layout, so the letters come from their outlines and the text keeps its share of the screen.
+constexpr u32 kAtlasLines = 1440;
+
+// The letters 0x20 to 0xff of a page are what texts of the language are made of.
+void want_page(FontFaces& faces, FontFace& face, CodePage page)
+{
+    for (u32 byte = 0x20; byte < 0x100; ++byte)
+        faces.Want(face, CharacterOf(u8(byte), page));
+    faces.Update();
+}
+} // namespace
+
 CGameFont::CGameFont(pcstr section, u8 flags)
 {
     fCurrentHeight = 0.0f;
@@ -57,6 +72,11 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName)
     Clear();
     uFlags &= ~fsMultibyte;
     m_atlas = {};
+    m_face = {};
+    m_unicode = false;
+    m_page = _lang && !xr_strcmp(_lang, "_west") ? CodePage::Western :
+        _lang && !xr_strcmp(_lang, "_cent")      ? CodePage::CentralEuropean :
+                                                   CodePage::Cyrillic;
     Restamp();
 
     eCurrentAlignment = alLeft;
@@ -156,11 +176,48 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName)
         }
     }
 
-    fCurrentHeight = fHeight;
-
     CInifile::Destroy(ini);
 
+    if (Device.dwHeight > kAtlasLines && !is_di && !IsMultibyte() && !xr_strcmp(cShader, "font"))
+    {
+        if (!m_faces)
+            m_faces = FontFaces::Shared();
+        m_face = m_faces->OfAtlas(cTexture);
+    }
+    if (m_face)
+    {
+        const float scale = float(Device.dwHeight) / float(kAtlasLines);
+        fHeight *= scale;
+        for (Fvector& character : m_characters)
+            character.z *= scale;
+        m_face.size *= scale;
+        m_face.baseline = float(iFloor(m_face.baseline * scale + 0.5f));
+        want_page(*m_faces, *m_face.face, m_page);
+    }
+
+    fCurrentHeight = fHeight;
     m_shader->create(cShader, cTexture);
+}
+
+void CGameFont::UseFace(pcstr face, float size)
+{
+    if (!m_faces)
+        m_faces = FontFaces::Shared();
+    FontFace* const own = m_faces->Open(face);
+    if (!own)
+        return;
+    const float line = std::max(own->Ascent() + own->Descent(), 0.1f);
+    if (size <= 0.f)
+        size = fHeight / line;
+
+    Clear();
+    Restamp();
+    uFlags &= ~fsMultibyte;
+    m_characters.clear();
+    m_unicode = true;
+    m_face = {own, size, float(iFloor(own->Ascent() * size + 0.5f))};
+    fHeight = fCurrentHeight = float(iCeil(line * size));
+    want_page(*m_faces, *own, m_page);
 }
 
 static inline float DI2PX(float x)
@@ -189,7 +246,7 @@ void CGameFont::SetInterval(float x, float y)
 
 float CGameFont::Advance(u16 code) const
 {
-    const float width = m_characters[code].z * vInterval.x;
+    const float width = Cell(code) * vInterval.x;
     if (!IsMultibyte())
         return width;
     return width - 2.f + (IsNeedSpaceCharacter(code) ? fXStep : 0.f);
@@ -202,8 +259,8 @@ float CGameFont::Width(const TextSign& sign) const
 
     float width = 0.f;
     TextSign letter;
-    for (TextSigns key(GetActionBinding(static_cast<EGameActions>(sign.code)), IsMultibyte()); key.Next(letter);)
-        width += Advance(letter.code);
+    for (TextSigns key = Signs(GetActionBinding(static_cast<EGameActions>(sign.code))); key.Next(letter);)
+        width += Advance(CodeOf(key, letter.code));
     return width;
 }
 
@@ -212,30 +269,30 @@ float CGameFont::Place(std::string_view text, xr_vector<CTextRun::Glyph>& glyphs
     float x = 0.f;
     const auto place = [&](u16 code)
     {
-        if (!fis_zero(m_characters[code].z))
+        if (!fis_zero(Cell(code)))
             glyphs.push_back({x, code});
         x += Advance(code);
     };
 
     TextSign sign;
-    for (TextSigns signs(text, IsMultibyte()); signs.Next(sign);)
+    for (TextSigns signs = Signs(text); signs.Next(sign);)
     {
         if (!sign.action)
         {
-            place(sign.code);
+            place(CodeOf(signs, sign.code));
             continue;
         }
         keys = true;
         TextSign letter;
-        for (TextSigns key(GetActionBinding(static_cast<EGameActions>(sign.code)), IsMultibyte()); key.Next(letter);)
-            place(letter.code);
+        for (TextSigns key = Signs(GetActionBinding(static_cast<EGameActions>(sign.code))); key.Next(letter);)
+            place(CodeOf(key, letter.code));
     }
     return x;
 }
 
 bool CGameFont::KnowsAtlas()
 {
-    return m_atlas.x > 0.f || (m_shader->GetBaseTextureResolution(m_atlas) && m_atlas.x > 0.f && m_atlas.y > 0.f);
+    return m_face || m_atlas.x > 0.f || (m_shader->GetBaseTextureResolution(m_atlas) && m_atlas.x > 0.f && m_atlas.y > 0.f);
 }
 
 void CGameFont::Imprint(std::span<const CTextRun::Glyph> glyphs, const Line& line) const
@@ -253,6 +310,12 @@ void CGameFont::Imprint(std::span<const CTextRun::Glyph> glyphs, const Line& lin
     if (uFlags & fsGradient)
         low = color_rgba(color_get_R(low) / 2, color_get_G(low) / 2, color_get_B(low) / 2, color_get_A(low));
 
+    if (m_face)
+    {
+        ImprintLetters(glyphs, left, top, line.height / fHeight, line.color, low);
+        return;
+    }
+
     static xr_vector<UIVertex> corners;
     corners.clear();
     corners.reserve(glyphs.size() * 4);
@@ -268,6 +331,39 @@ void CGameFont::Imprint(std::span<const CTextRun::Glyph> glyphs, const Line& lin
         corners.push_back({x2, top, 0.f, line.color, u2, v1});
     }
     GEnv.UIRender->DrawQuads(*m_shader, corners, IUIRender::pttTL);
+}
+
+void CGameFont::ImprintLetters(
+    std::span<const CTextRun::Glyph> glyphs, float left, float top, float stretch, u32 high, u32 low) const
+{
+    m_faces->Update();
+    static xr_vector<xr_vector<UIVertex>> pages;
+    if (pages.size() < m_faces->Pages())
+        pages.resize(m_faces->Pages());
+
+    for (const CTextRun::Glyph& glyph : glyphs)
+    {
+        const char16_t character = m_unicode ? char16_t(glyph.code) : CharacterOf(u8(glyph.code), m_page);
+        const LetterPicture* letter = m_faces->Picture(*m_face.face, character);
+        if (!letter)
+            continue;
+        // In the middle of the room the character has.
+        const float pen = left + glyph.x + (m_unicode ? 0.f : (m_characters[glyph.code].z - letter->advance * m_face.size) * 0.5f);
+        const float x1 = pen + letter->left * m_face.size, x2 = pen + letter->right * m_face.size;
+        const float y1 = top + (m_face.baseline - letter->top * m_face.size) * stretch;
+        const float y2 = top + (m_face.baseline - letter->bottom * m_face.size) * stretch;
+        xr_vector<UIVertex>& corners = pages[letter->page];
+        corners.push_back({x1, y2, 0.f, low, letter->u1, letter->v2});
+        corners.push_back({x1, y1, 0.f, high, letter->u1, letter->v1});
+        corners.push_back({x2, y2, 0.f, low, letter->u2, letter->v2});
+        corners.push_back({x2, y1, 0.f, high, letter->u2, letter->v1});
+    }
+    for (u32 page = 0; page < pages.size(); ++page)
+        if (!pages[page].empty())
+        {
+            GEnv.UIRender->DrawQuads(m_faces->Page(page), pages[page], IUIRender::pttTL);
+            pages[page].clear();
+        }
 }
 
 void CGameFont::OnRender()

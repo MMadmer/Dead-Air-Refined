@@ -129,6 +129,16 @@ What a script pays for a call into the engine is luabind's glue around the C++ f
   processor's instruction cache busy. One dispatcher serves them all now, and a function keeps only what differs: how its
   arguments match, how it is called, the types its signature names. What a script sees is the same: the overload chosen,
   the text of a refusal, a single overload that runs whatever its arguments match.
+- A virtual function of a server object (`STATE_Write`, `on_spawn`, `can_switch_online` and the rest of the wrappers of
+  `ScriptExportMacros.hpp`) went through the virtual machine whenever the object was of a script class, though most of the
+  game's classes leave the function alone or hand its arguments on with one line (`cse_alife_item.STATE_Write(self,
+  packet)`). A call that ends in the C++ class's own function goes there directly now (`script_method.hpp`). Whether it
+  does is read from the tables of the virtual machine on every call: the function the object, its class and each class it
+  is handed on to have at that moment, and the instructions of a function that hands on. So a mod that replaces the
+  function at any time - in the object, in a class of its own or in the C++ class - is called as before, and so is every
+  function that does anything else than hand its arguments on. The question may be asked on any thread while the virtual
+  machine rests, which is how a save writes the world on all of them (`SAVE_COMPATIBILITY.md`, "Capture and commit").
+  (The suite `script_method` of `src/tests` holds the cases.)
 
 ## Global misses
 

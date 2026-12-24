@@ -54,7 +54,8 @@ struct R_dsgraph_structure
         // The lamp shadow cache (da_smap_cache.h) for the face this view builds: 1 fill - every static caster, none
         // dropped for its distance to the camera; 2 use - the static casters are in the slot, the build skips them.
         u8 smap_cache{ 0 };
-        // render_graph's share of the fill: 1 the statics alone, the trees and the moving casters kept for a second call.
+        // render_graph's share of a shadow view: 1 the statics alone, the trees and the moving casters kept for another
+        // call; 2 the moving casters alone, the trees kept.
         u8 smap_draw{ 0 };
         // The moving objects' draws flip the front face of a mirrored world matrix (negative determinant): the hud
         // passes, the hud self-shadow map, and the shadow maps the left-handed actor casts into.

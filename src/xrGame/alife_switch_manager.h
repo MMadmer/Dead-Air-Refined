@@ -9,8 +9,7 @@
 #pragma once
 #include "alife_simulator_base.h"
 
-// XXX: WTF is this? CALifeSwitchManager IS-A CRandom??? I think NOT! CRandom should be aggregated, NOT inherited from!
-class CALifeSwitchManager : public virtual CALifeSimulatorBase, CRandom
+class CALifeSwitchManager : public virtual CALifeSimulatorBase
 {
 protected:
     using inherited = CALifeSimulatorBase;

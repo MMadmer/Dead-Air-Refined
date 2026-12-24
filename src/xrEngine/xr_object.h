@@ -220,7 +220,12 @@ public:
     virtual void net_Export(NET_Packet& packet) = 0; // export to server
     virtual bool net_Spawn(CSE_Abstract* entity) = 0;
     virtual void net_Destroy() = 0;
-    virtual void net_Relcase(IGameObject* obj) = 0; // destroy all links to another objects
+    // Told of every object that is about to go, while it is whole. What only remembers another object keeps an
+    // ObjectRef, and what has to react to the end of one keeps an ObjectWatch (ObjectRef.h): neither needs this.
+    virtual void net_Relcase(IGameObject* obj) = 0;
+    // Whether net_Relcase does anything. A class that overrides it answers true; who answers false is not told, nor
+    // asked again until CObjectList::o_listen.
+    virtual bool hears_farewells() = 0;
     virtual void save(NET_Packet& packet) = 0;
     virtual void load(IReader& reader) = 0;
     virtual void OnEvent(NET_Packet& packet, u16 type) = 0;

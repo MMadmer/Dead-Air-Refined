@@ -70,16 +70,21 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Input | the clock; devices are pumped to the last event; the player's command of the frame is made |
 | Time | the console, the streams' finished work, the weather snapshot |
 | Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents |
-| Objects | the objects' frame update: weapons, timers, animation state |
+| Objects | the objects' frame update: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
 | PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
 | PostPhysics | interpolated poses are published; attachments, sound emitters and light fixtures follow |
-| Pose | skeletons are evaluated by jobs from the published states: layers, limbs, bounds, palettes |
 | Camera | the camera stack, the first-person hands, a last look at the mouse, the listener |
-| Interface | the menu, the windows of the game and the loading screen; the view is fixed |
+| Interface | the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
+| Pose | the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
-| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, particles, offline life |
-| End | destroyed objects are freed, queues are swapped |
+| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, offline life |
+| End | queues are swapped |
+
+The time of a frame is read once, into `Device.clock` (`src/xrCore/FrameClock.h`): microseconds of the world and of the
+computer, in 64 bits. `dwTimeGlobal`, `fTimeGlobal` and what scripts are told follow from it, and new code takes the
+clock. The `timers` of a shader are its `waves`: they begin again every 14,200 seconds, where sines and scrolls pass
+unseen, so the tenth hour of a session moves like the first.
 
 ### Thinking in turns
 
@@ -114,6 +119,12 @@ low priority that a frame never waits for. A task is named, is referred to by a 
 continuation of others. A subsystem makes a thread of its own only when it waits on a device or the operating system.
 Lua runs on the thread that owns it.
 
+`Random` is a stream of numbers of its own on every thread (`src/xrCore/_random.h`), grown from one seed of the process,
+which `-random_seed <number>` sets; the main thread's is stream zero, so its numbers can be repeated. What has to come
+out the same every time is drawn from a `RandomStream` with a seed of its own, and what already grew from a seed in a
+released game - grass, the sway of a shot, the order of weathers, tables of noise - stays on `LegacyRandom`. The C
+library's `rand` is used by nothing.
+
 ## 5. The contracts of moving things
 
 `src/Common/world`, headers only, no classes of the game:
@@ -122,7 +133,15 @@ Lua runs on the thread that owns it.
   its numbers are the old ones.
 - `MotionTarget` - what a path hands to a body: a point, an up, a speed, a `Locomotion`.
 - `ControlIntent` - what a player, an AI driver or a script wants of an object in this frame.
-- `ObjectHandle` - an object's id with its generation; `ObjectRef<T>` (`xrEngine`) resolves it.
+- `ObjectHandle` - an object's id with the generation of that id, which is raised whenever an object leaves it.
+
+**One object remembers another** by `ObjectRef<T>` (`src/xrEngine/ObjectRef.h`): one read of the table of ids and one
+comparison, from any thread; empty once the object is gone, whoever has its id since, in the next level too. T is the
+object's class or a part of it. **What has to react to an end** keeps an `ObjectWatch` with whom to call: only the
+watches of the objects that went are told, once, in the order the objects were queued and the latest watch first, with
+the object still whole. `IGameObject::net_Relcase` is the old way, a call to every listener for every destroyed object:
+it reaches the classes that answer `hears_farewells` and the script binders whose class defines it, and a class that
+keeps references and watches instead overrides neither. Handles are never saved.
 
 **A creature** is a body (physics character, `BodyFrame`), a locomotion (`Walk`, `Surface`, `Fly`, `Wheels`...), a
 navigation space, senses, a brain and abilities. The navigation spaces - the level's graph for the ground, a volume for
@@ -143,6 +162,12 @@ creature) that says where the muzzle is, how it moves and who answers for the sh
 - **What is derived is cooked** into one store beside the user's data, keyed by the content of its sources, and is made
   again when it is missing.
 - **The hot data of a system lies together**: structures of arrays, indices instead of pointers, no lookups by name.
+- A file the engine writes for itself is written whole or not at all: `Platform::replace_file`, or `FS.replace_file`
+  where the module guard and the file index have to know. Whoever reads finds the file of before or the new one, a file
+  with the same bytes is not touched, and a failure is in the log. Bytes that must outlive a power cut are written
+  `durable` on a thread that may wait; the game thread uses `Platform::flush_behind`. The player's settings go through
+  `SettingsFile`, which keeps the file of before as `<name>.bak`. `FS.w_open` is for what grows as it is written: logs,
+  demo records, dumps.
 
 ## 7. Proof
 

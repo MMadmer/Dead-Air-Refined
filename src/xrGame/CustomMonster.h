@@ -5,6 +5,7 @@
 #pragma once
 
 #include "entity_alive.h"
+#include "creature_pose.h"
 #include "script_entity.h"
 #include "xrEngine/Feel_Vision.h"
 #include "xrEngine/Feel_Sound.h"
@@ -75,7 +76,6 @@ public:
     u32 eye_pp_timestamp;
     Fvector m_tEyeShift;
     float m_fEyeShiftYaw;
-    BOOL NET_WasExtrapolating;
 
     Fvector tWatchDirection;
 
@@ -86,31 +86,11 @@ public:
 
     u32 m_dwCurrentTime; // time updated in UpdateCL
 
-    struct net_update
-    {
-        u32 dwTimeStamp; // server(game) timestamp
-        float o_model; // model yaw
-        SRotation o_torso; // torso in world coords
-        Fvector p_pos; // in world coords
-        float fHealth;
-
-        // non-exported (temporal)
-
-        net_update()
-        {
-            dwTimeStamp = 0;
-            o_model = 0;
-            o_torso.yaw = 0;
-            o_torso.pitch = 0;
-            p_pos.set(0, 0, 0);
-            fHealth = 0.f;
-        }
-        void lerp(net_update& A, net_update& B, float f);
-    };
-    xr_deque<net_update> NET;
-    net_update NET_Last;
-    BOOL NET_WasInterpolating; // previous update was by interpolation or by extrapolation
-    u32 NET_Time; // server time of last update
+    CCreaturePose m_pose;
+    // The fields every creature's record begins with, as the server's copy reads them.
+    void export_state(NET_Packet& P) const;
+    // The game graph's vertex the creature is at, twice, with the distance to it.
+    void export_game_vertex(NET_Packet& P) const;
     //------------------------------
 
     virtual bool feel_touch_on_contact(IGameObject*);
@@ -195,8 +175,8 @@ public:
     virtual bool net_SaveRelevant() { return inherited::net_SaveRelevant(); }
     virtual const MonsterSpace::SBoneRotation& head_orientation() const;
 
-    virtual void UpdatePositionAnimation();
-    virtual void set_ready_to_save();
+    // Moves the creature for the frame: where it stands after it is given back. Chooses its animation.
+    virtual void UpdatePositionAnimation(Fvector& position);
     virtual CPhysicsShellHolder* cast_physics_shell_holder() { return this; }
     virtual CParticlesPlayer* cast_particles_player() { return this; }
     virtual CCustomMonster* cast_custom_monster() { return this; }

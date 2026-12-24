@@ -12,6 +12,8 @@
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "Layers/Vulkan/Render/da_rain_sheet.h"
+#include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/Skinning.h"
@@ -23,6 +25,7 @@
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_vrs.h"
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
+#include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_grass_mesh.h"
 #include "Layers/Vulkan/Deferred/da_offload.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
@@ -278,10 +281,17 @@ void CRender::Render()
     q_sync_point.End();
 
     GpuTimers.FrameBegin();
-    // The GPU-driven trees' wind state of this frame, before any view draws them.
+    // The GPU-driven trees' wind state and the particles' sprites of this frame, before any view draws them.
     {
         CGpuTimerScope gpu_prep(CGpuTimers::Prep);
         da_gpu_trees_frame_begin(RCache);
+        Quads.Expand(RCache);
+    }
+
+    // What the blasts, anomalies and rotors do to the plants, ahead of everything that bends one.
+    {
+        CGpuTimerScope gpu_prep(CGpuTimers::Prep);
+        da_wind_local_run(RCache);
     }
 
     // The grass rows the calc task produced go to the GPU.
@@ -588,6 +598,7 @@ void CRender::Render()
     }
 
     r_rain.sync();
+    da_rain_sheet_run(RCache);
 
     // The snow layer rewrites the G-buffer over every opaque surface, the rain's wet look included.
     {
@@ -651,7 +662,7 @@ void CRender::Render()
         if (!Target->froxels_ran())
         {
             CGpuTimerScope gpu_froxels(CGpuTimers::SunFroxels);
-            Target->phase_froxels(dsgraph.cmd_list);
+            Target->phase_froxel_air(dsgraph.cmd_list, false);
         }
     }
 
@@ -679,6 +690,8 @@ void CRender::Render()
     }
 
     GpuTimers.Begin(CGpuTimers::Lights);
+    // The lamps round the camera for what is lit in the world and not on the screen, before the packages are consumed.
+    da_light_grid_build(dsgraph.cmd_list, {&LP_normal, &LP_pending});
     // Lighting, non dependant on OCCQ
     {
         PIX_EVENT(DEFER_LIGHT_NO_OCCQ);
@@ -689,6 +702,11 @@ void CRender::Render()
     {
         PIX_EVENT(DEFER_LIGHT_OCCQ);
         render_lights(LP_pending);
+    }
+    // The light in the air, every light in its volume.
+    {
+        CGpuTimerScope gpu_fog(CGpuTimers::LightFog);
+        Target->phase_froxel_apply(dsgraph.cmd_list);
     }
     GpuTimers.End(CGpuTimers::Lights);
 
@@ -747,7 +765,8 @@ void CRender::render_forward()
             dsgraph.render_sorted(); // strict-sorted geoms
         }
         CGpuTimerScope gpu_rain(CGpuTimers::FwdRain);
-        g_pGamePersistent->Environment().RenderLast(); // rain/thunder-bolts
+        da_rain_sheet_draw(RCache);
+        g_pGamePersistent->Environment().RenderLast(); // thunder-bolts
     }
 }
 

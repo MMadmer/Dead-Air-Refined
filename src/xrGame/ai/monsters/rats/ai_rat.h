@@ -386,7 +386,7 @@ public:
     void Hit(SHit* pHDS) override;
     void CreateSkeleton();
 
-    void UpdatePositionAnimation() override;
+    void UpdatePositionAnimation(Fvector& position) override;
 
     /////////////////////////////////////
     // rat as eatable item

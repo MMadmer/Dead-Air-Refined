@@ -4,22 +4,18 @@
 
 #define DA_FROXEL_NO_SAMPLE
 #include "da_froxel.h"
-#include "da_light_falloff.h"
-#include "da_torch_beam.h"
+#include "da_light_grid.h"
 
 // Lit particles (da_particle_light.cpp), after DOOM Eternal: the blended particles take the sun with its shadow (the
-// froxel volume's sun visibility at the vertex), the sky, the ambient and the frame's nearest local lights, through
-// the scene's exposure and tone curve, as the light a white surface there would show - relative to the light the
-// effects were authored for, a white surface at the exposure's white. Additive and multiplying particles are light
-// themselves and stay as they are.
+// froxel volume's sun visibility at the vertex), the sky, the ambient and the local lights that reach them (the world
+// light grid), through the scene's exposure and tone curve, as the light a white surface there would show - relative to
+// the light the effects were authored for, a white surface at the exposure's white. Additive and multiplying particles
+// are light themselves and stay as they are.
 
 Texture3D s_froxel_cur;	// x: the air's density, y: the sun's visibility
-// x: 1 = lit (2: QA, the light itself), y: 1 = the froxel volume is this frame's, z: the local lights, w: the tone
-// curve's white point.
+// x: 1 = lit (2: QA, the light itself), y: 1 = the froxel volume is this frame's, z: unused, w: the tone curve's white
+// point.
 uniform float4 da_particle_light;
-// Per light: position and 1 / range^2; colour and the spot's cosine of its half cone (-2: a point light); direction
-// and a torch's beam (da_torch_beam.h: 1 narrow, 2 wide; 0 none).
-uniform float4 da_particle_lights[24];
 // The scene's light terms as combine_1 takes them: the sun light's colour (w: the clouds' share of it); the sky's
 // tint (w: the weathers' blend); the ambient.
 uniform float4 da_particle_sun;
@@ -62,6 +58,29 @@ float3 da_particle_sky()
 	return da_particle_env.rgb * (0.5f * (up + side));
 }
 
+// The lamps that light Pw, with the lobe of da_particle_irradiance. They come without their shadows, so only the lamps the
+// camera sees light by do: another room's stays there.
+float3 da_particle_lamps(float3 Pw, float3 Vn, float lobe)
+{
+	float3 E = 0.0f;
+	[branch] if (da_light_grid.x < 0.5f)
+		return E;
+	DaLightWalk walk = da_light_walk(da_grid_cell(Pw, da_light_grid_inner, da_light_grid_outer));
+	uint i;
+	[loop]
+	while (da_light_next(walk, i))
+	{
+		const DaGridLight L = s_da_lights[i];
+		[branch] if (!(L.info.x & DA_LIGHT_SEEN))
+			continue;
+		const float3 to_lamp = L.pos.xyz - Pw;
+		const float k = da_grid_light_at(L, to_lamp, da_light_falloff);
+		const float toward_eye = lobe > 0.0f ? pow(saturate(dot(to_lamp, Vn) * rsqrt(max(dot(to_lamp, to_lamp), 1e-4f))), 8.0f) : 0.0f;
+		E += L.color.rgb * (k * (1.0f + lobe * toward_eye));
+	}
+	return E;
+}
+
 float3 da_particle_irradiance(float3 Pw, float3 Vn, float lobe)
 {
 	const float vis = da_particle_sun_vis(Pw);
@@ -69,30 +88,7 @@ float3 da_particle_irradiance(float3 Pw, float3 Vn, float lobe)
 	// the sky squared like the scene's (hmodel.h).
 	const float3 sky = da_particle_sky();
 	const float sun_lobe = 1.0f + lobe * pow(saturate(dot(Vn, -L_sun_dir_w.xyz)), 8.0f);
-	float3 E = da_particle_sun.rgb * (0.35f * vis * sun_lobe) + sky * sky + da_particle_amb.rgb;
-	[loop]
-	for (int i = 0; i < int(da_particle_light.z); ++i)
-	{
-		const float4 p = da_particle_lights[i * 3];
-		const float4 c = da_particle_lights[i * 3 + 1];
-		const float3 to_light = p.xyz - Pw;
-		const float r2 = dot(to_light, to_light);
-		const float3 from_light = -to_light * rsqrt(max(r2, 1e-4f));
-		const float x2 = r2 * p.w;
-		float att = saturate(1.0f - x2);
-		att = da_light_att(x2, att * att);
-		[branch] if (c.w > -1.5f)
-		{
-			const float4 d = da_particle_lights[i * 3 + 2];
-			const float along = dot(from_light, d.xyz);
-			[flatten] if (d.w > 0.5f)
-				att *= along > 0.0f ? da_torch_beam(d.w > 1.5f, 1.0f, along, c.w) : 0.0f;
-			else
-				att *= smoothstep(c.w, lerp(c.w, 1.0f, 0.3f), along);
-		}
-		E += c.rgb * (att * (1.0f + lobe * pow(saturate(dot(-from_light, Vn)), 8.0f)));
-	}
-	return E;
+	return da_particle_sun.rgb * (0.35f * vis * sun_lobe) + sky * sky + da_particle_amb.rgb + da_particle_lamps(Pw, Vn, lobe);
 }
 
 // The light E through the scene's exposure and tone curve, relative to a white surface at the exposure's white.

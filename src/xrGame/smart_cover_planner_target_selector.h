@@ -27,7 +27,6 @@ public:
 
 private:
     callback_type m_script_callback;
-    CRandom m_random;
 
 private:
     void add_evaluators();

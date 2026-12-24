@@ -109,7 +109,7 @@ inline bool da_water_surface(const Fvector& pos, int mtl_idx, float ground_ny, F
     if (mtl_idx >= 0 && mtl_idx < int(GMLib.CountMaterial()))
         if (const SGameMtl* m = GMLib.GetMaterialByIdx(u16(mtl_idx)); m && m->Flags.test(SGameMtl::flLiquid))
             return da_water_open_at(surface);
-    if (env::frame().water.PuddleAt(pos, ground_ny) > da_water_impact_cfg().mask_threshold)
+    if (env::frame().PuddleAt(pos, ground_ny) > da_water_impact_cfg().mask_threshold)
         return true;
     if (!g_pGameLevel)
         return false;

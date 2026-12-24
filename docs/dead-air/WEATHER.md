@@ -145,8 +145,30 @@ whitened by `exp(-fresh / 2 cm)`). Quantised to 2 mm, so the composites rerun on
 store. The trails refill from the fall and from what the wind carries (4 cm an hour at full drift). Without snowfall
 nothing grows; a thaw rains or melts it away; the grass shows through what the pack leaves.
 
-Blowing snow is also seen: low, nearly level streams of fine grains round knee to chest height (`Rain.cpp`,
-`da_rain::drift_*`), under a blizzard's snowfall and on their own in a ground blizzard.
+Blowing snow is also seen: low, nearly level streams of fine grains round knee to chest height (the blown class of
+"What falls"), under a blizzard's snowfall and on their own in a ground blizzard.
+
+## What falls
+
+The streaks, the flakes, the blown grains and the splash crowns round the camera are placed, sheltered and culled by one
+compute pass a frame (`src/Layers/Vulkan/Render/da_rain_sheet.cpp`, `shaders/r3/da_rain_sheet.cs`) and drawn by three
+indirect draws. Nothing is kept of a drop:
+
+- A class is a few thousand numbers in 32 buckets, a bucket a fall speed and a share of the wind. The processor keeps how
+  far each bucket has fallen and been carried, and uploads that: 4 KB a frame.
+- A number falls through a window of the air over and over (50 m tall for rain, 24 m for flakes, 5 m for blown grains).
+  Its bucket's way says where in the window it is; the pass it is on, counted in the world and not in the window, seeds
+  the place it falls to. So the drops stand still in the world while the camera moves, and the sheet has no edge at any
+  slant: the tile is wrapped where a drop's line crosses the height of the eye.
+- The rain's map of the sky (`r3_R_rain.cpp`) says whether the place is reached: eight steps back up the line the drop
+  came down, the thickest near the drop. The same map gives a crown its ground and its slope. No ray is cast.
+- A crown's number lives for the crown's own life (`r__rain_splash_time`, 0.06-0.18 s) and has another place every time. No
+  crown stands on water (that takes a ring), on a face steeper than 70 degrees or on snow; ice takes one.
+
+The wind is read at the eye once a frame, so a gust turns the whole sheet at once. What falls is told by the frame's
+rates: the count follows the heavier of the rain and the snow, and is divided by `liquid` between streaks and flakes.
+The sheet is heard and felt on the processor (`src/xrEngine/Rain.cpp`): five rays round the eye, one a frame, say how
+much of the sky is open for the rain's sound, the visor and `level.get_rain_volume()`.
 
 ## Ice
 
@@ -220,7 +242,7 @@ standing water; 0 underground), `level.sky_hours()`.
 |---|---|
 | `qa_climate_state` | the weather now (sky, air, cloud, what falls, wind, fog), the snowpack, the ice, the thresholds, the next 24 hours of skies |
 | `qa_climate_force <sky\|off> [precip] [air]` | forces the live weather (the history keeps the climate's own) |
-| `qa_rain_state` | the rain and snow sheet: state, density, items, flakes, drifts, sheltered, cover |
+| `qa_rain_state` | what falls: state, density, drift, liquid, snow rate; the cover and the exposure at the eye |
 | `qa_snowpack <m> [fresh m]` | sets the snowpack (the next load recomputes it) |
 | `qa_ice <m> [running m]` | sets the ice |
 
