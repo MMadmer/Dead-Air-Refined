@@ -81,22 +81,25 @@ void SoundVoice::start(const SoundVoiceState& state, ALint64SOFT due)
     else
     {
         m_streamed = true;
+        m_cache.examine(*state.chain.first);
         for (u32 i = 0; i < state.chain.count; ++i)
             m_cache.examine(*state.chain.parts[i]);
         m_stream.open(m_source, state.chain, state.from, state.looped);
     }
 }
 
-// Once everything it plays is known. What follows the first part was made to follow it and is as much louder.
+// Once everything it plays is known.
 void SoundVoice::find_level()
 {
     const SoundChain& chain = m_state.chain;
+    if (!chain.first->findings())
+        return;
     for (u32 i = 0; i < chain.count; ++i)
         if (!chain.parts[i]->findings())
             return;
     if (m_state.beside && !m_state.beside->findings())
         return;
-    m_level = m_state.rule ? chain.parts[0]->level(*m_state.rule, m_state.beside) : 1.f;
+    m_level = m_state.rule ? chain.first->level(*m_state.rule, m_state.beside) : 1.f;
 }
 
 void SoundVoice::leave(float seconds, float lag)

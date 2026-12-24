@@ -30,7 +30,7 @@ CSoundRender_Scene::~CSoundRender_Scene()
 void CSoundRender_Scene::stop_emitters() const
 {
     for (const auto& emit : s_emitters)
-        emit->stop(false);
+        emit->end();
 }
 
 int CSoundRender_Scene::pause_emitters(bool pauseState)
@@ -134,15 +134,21 @@ void CSoundRender_Scene::play_at(ref_sound& S, IGameObject* O, const Fvector* po
     if (!SoundRender->bPresent || !S._handle())
         return;
     ScopeLock lock(&SoundRender->update_lock());
-    const CSound_source& named = *(S->own_handle ? S->own_handle : S->handle);
+    // A sound that plays begins again at once, looped or not as it was; what it has sounded by now is heard to its end.
+    auto* last = static_cast<CSoundRender_Emitter*>(S._feedback());
+    if (last)
+    {
+        last->stop(false);
+        flags = last->looped() ? flags | sm_Looped : flags & ~sm_Looped;
+        delay = 0.f;
+    }
+    const CSound_source& named = *S->handle;
     if (psSoundStreamerMode && !SoundRender->streamer_admits(S))
         return;
     S->g_object = SoundRender->owner(O);
-    auto* emitter = static_cast<CSoundRender_Emitter*>(S._feedback());
-    if (emitter)
-        emitter->rewind();
-    else
-        emitter = i_play(S, named, flags, delay);
+    CSoundRender_Emitter* emitter = i_play(S, named, flags, delay);
+    if (last)
+        emitter->follow_on(*last);
 
     emitter->settle(named.channels_num() == 2 || S->handle->channels_num() == 2, flags, pos);
     if (pos)

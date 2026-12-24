@@ -95,6 +95,15 @@ the main thread may pause them while the update runs.
 a sound is decoded. It is why a sound goes on through whatever the game does: a level loads for twenty seconds without a
 frame, and what plays plays on.
 
+**Again.** A sound that is played while it plays begins again as a playing of its own (`CSoundRender_Emitter::follow_on`):
+its place, volume, range, speed and size stay as the game has set them, whether it is looped too, and everything else is
+as at any beginning - it asks for a voice, is on its way for as long as the distance takes, and the world hears it anew.
+What the last playing has sounded by then is heard to its end.
+
+**One after another in one sound.** Up to two sounds follow a sound without a gap (`ref_sound::attach_tail`). One added
+when both places are taken gets that of the one played the longest ago, so a list may go on for as long as somebody adds
+to it; all of it is as much louder as its first sound.
+
 **Time.** The place of an emitter is kept in seconds of the sound itself and moves by the mixer's clock times its speed
 and the game's time factor, also without a voice: a sound that comes back into earshot goes on where it would be. What a
 voice stood still for - its first samples, a stream that ran dry - it reports, and the emitter takes it off, so what is
@@ -141,7 +150,8 @@ from a broad side, inside it from everywhere, and nothing that goes past the ear
 **The air** swallows by ISO 9613-1, the highs first: at 100 m and 15 degrees 5 kHz loses 3 dB, at 500 m it is gone. Its
 temperature and humidity are the weather's (`ISoundManager::set_air`). **A sound is on its way**: past 10 m it begins
 later by the rest of the distance at the speed of sound, and one that stops is heard to stop as late; nearer, what is
-done is heard as it is done. Lightning is therefore heard after it is seen without the game counting anything. **What
+done is heard as it is done. One that is stopped before it has come is over for the game and for whoever hears it there,
+and the listener still hears as much of it as it sounded. Lightning is therefore heard after it is seen without the game counting anything. **What
 comes nearer sounds higher** (Doppler), by the distance itself, the listener's own motion included: from 3 m/s on, whole
 from 12 m/s, so walking detunes nothing, and what is put somewhere else does not howl.
 
@@ -301,7 +311,7 @@ nothing for it.
 | `min_distance`, `max_distance` | the bounds the recording's own distances are held between; one a module's description gives is taken as it is |
 | `falloff` | how fast it gets quieter past the first of them; 1 is a point in the open, 0.75 without a word |
 | `size` | the radius of what it comes from: a share of the least distance, and the most in metres |
-| `spread` | metres between its two channels in the world; without it two channels are in no place there |
+| `spread` | metres between its two channels in the world, of a recording its description or `[names]` knows; without it two channels are in no place there |
 | `occlusion` | how much of what stands in its way counts |
 | `priority` | against others as loud when there are more than there are voices |
 | `layers` | the section of `dead_air_x64_sounds.ltx` that is heard beside it |
@@ -315,7 +325,9 @@ quieter than -60 LUFS is meant to be silent. It is measured by a task at its fir
 the catalog. The two sides of a piece of music in two files are measured as one. What NPCs hear is not
 touched: their distance is the recording's own, and the loudness they hear by is what whoever plays it says.
 
-**Two channels in the world.** With a `spread` a recording of two channels stands where it is played: its channels as
+**Two channels in the world.** With a `spread` a recording of two channels that the table knows by its name, or whose
+description names its rule, stands where it is played; one that only its type, its use or `[otherwise]` tells of is in no
+place, as in the original game: whoever made it made it for that. Its channels stand as
 far apart as the rule says, across the way to it, so it is wide near by and a point far away, and turns as the listener
 does. The angles are `AL_STEREO_ANGLES`, and the radius of the source is what opens the pair by as much. Beds, the
 interface and music have no spread and stay in the head, as does what is played without a position.
@@ -342,8 +354,8 @@ or last 256 frames beside a wave that is nothing like them are silenced by thems
 - **Nothing is decoded ahead of the first play.** A short sound takes a worker a few milliseconds, less than a frame,
   and a level names several thousand sounds of which an hour of play uses some hundreds: decoding at the name would cost
   more memory than the budget holds and evict what is played.
-- Channels: one is a sound in the world; two are one there when its rule has a `spread`, or when the sound is played as
-  one point (`sm_Point`), and else its position is ignored. More are refused by name in the log, as are a file without
+- Channels: one is a sound in the world; two are one there when the table knows the recording and its rule has a
+  `spread`, or when the sound is played as one point (`sm_Point`), and else its position is ignored. More are refused by name in the log, as are a file without
   length and one that is no Vorbis.
 
 ## The catalog
@@ -429,7 +441,7 @@ beside a radio. Each says how loud it is to be as a whole and that what matters 
 |---|---|
 | `[scene]` | `level` the collision and the materials of a level of the game (`--game`) in place of walls; `seconds`; `output` headphones, stereo, quad, 5.1, 7.1; `rate` (48000); `step` seconds of a frame; `hitch` = when, how long a frame takes that long; `pause` = from, to; `voices` how many there are; `game_tables` on: the game's tables of the mix and of the rules in place of the scene's own; `room` on for the reverb and the muffling; `range` auto, headphones, speakers or night |
 | `[listener]` | `position`, `velocity`, `direction`, `turn` in degrees a second to the right |
-| `[sound]`, `[sound.<name>]` | `file`, `tail`; `start`, `stop`, `fades`; `delay` the engine is to begin it after; `position` (without one the sound is flat), `velocity`; `flat`, `looped`, `music`, `open_air`, `point`; `part` = from, seconds: a piece of it; `volume`, `speed`, `from` seconds into the sound; `range` the least and the greatest distance, `size`; `count` and `radius` of a circle of them; `owned` on: somebody plays it; `bus`, `rule` that whoever plays it gives it |
+| `[sound]`, `[sound.<name>]` | `file`, `tail`, `after` = when, file, when, file, ...: sounds that are added to it as it plays; `start`, `again` when it is played once more, `stop`, `fades`; `delay` the engine is to begin it after; `position` (without one the sound is flat), `velocity`; `flat`, `looped`, `music`, `open_air`, `point`; `part` = from, seconds: a piece of it; `volume`, `speed`, `from` seconds into the sound; `range` the least and the greatest distance, `size`; `count` and `radius` of a circle of them; `owned` on: somebody plays it; `bus`, `rule` that whoever plays it gives it |
 | `[event.<name>]` | a sound event: `file`, a `.sndevent` among the test sounds; `position`, `velocity`, `size`, `volume`; `start`, `stop`, `fades`; `number.<name>` = when, how much, when, how much, ..., straight in between; `moment.<name>` = when, when, ... |
 | `[mix]`, `[bus_*]`, `[duck_*]`, `[range_*]`, `[place_*]` | the table of the mix, as in the game's file; without them everything is on the effects or the music |
 | `[limits]`, `[rule_*]`, `[names]`, `[types]`, `[otherwise]`, `[cuts]`, `[instead]` | the table of the rules, the same way; without them every sound is as it was recorded |

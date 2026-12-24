@@ -204,16 +204,22 @@ void CSoundRender_Core::attach_tail(CSound& snd, pcstr fName)
     CSoundRender_Source* tail = bPresent ? i_create_source(fName) : nullptr;
     if (!tail)
         return;
-    const auto place = std::ranges::find(snd.tails, nullptr);
-    if (place == std::end(snd.tails))
+    CSoundRender_Source* const plays = streamer_choice(tail);
+    ScopeLock lock(&m_update_lock);
+    auto* emitter = snd.own_handle ? nullptr : static_cast<CSoundRender_Emitter*>(snd.feedback);
+    auto place = std::ranges::find(snd.tails, nullptr);
+    // A list goes on for as long as somebody adds to it: the one played the longest ago gives its place.
+    if (place == snd.tails.end() && emitter && emitter->make_room())
+        place = std::shift_left(snd.tails.begin(), snd.tails.end(), 1);
+    if (place == snd.tails.end())
     {
         Msg("! SOUND: %s has as many sounds after it as it takes, %s is left out", snd.handle->file_name(),
             tail->file_name());
         return;
     }
     *place = tail;
-    if (snd.feedback && !snd.own_handle)
-        static_cast<CSoundRender_Emitter*>(snd.feedback)->attach(streamer_choice(tail));
+    if (emitter)
+        emitter->attach(plays);
 }
 
 void CSoundRender_Core::destroy(CSound& S)
