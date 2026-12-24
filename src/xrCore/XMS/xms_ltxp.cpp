@@ -21,14 +21,6 @@ xr_string trim(const char* begin, const char* end)
     return xr_string(begin, size_t(end - begin));
 }
 
-xr_string lower(xr_string text)
-{
-    for (char& c : text)
-        if (c >= 'A' && c <= 'Z')
-            c = char(c - 'A' + 'a');
-    return text;
-}
-
 // `#file <path>`: true with the config's path, empty for `#file` alone; `nowhere` for a path that
 // names no config under configs (it climbs out, or has a drive in it)
 bool file_line(const xr_string& text, xr_string& path, bool& nowhere)
@@ -64,7 +56,7 @@ xr_string ConfigPath(const xr_string& path)
         part.clear();
         return true;
     };
-    for (char c : ltxp::lower(path))
+    for (char c : xr_lowered(path))
     {
         if (c == '/' || c == '\\')
         {
@@ -158,7 +150,7 @@ void ParseLtxp(const char* text, size_t size, xr_vector<LtxDirective>& out)
                 if (!rest.empty() && rest[0] == ':')
                     d.parents = ltxp::trim(rest.data() + 1, rest.data() + rest.size());
             }
-            d.section = section = ltxp::lower(name);
+            d.section = section = xr_lowered(name);
             out.push_back(d);
             continue;
         }

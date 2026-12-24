@@ -20,6 +20,7 @@
 #include "xrContentSync/EngineUpdate.h"
 #include "xrNet/Hash.h"
 #include "xrNet/Json.h"
+#include "xrNet/Text.h"
 
 // Console-backed user switch for the MAJOR-release notice only, registered as
 // `dar_major_update_notice` (console_commands.cpp) so the options system persists it like any
@@ -238,15 +239,6 @@ bool valid_digest(std::string_view digest)
     });
 }
 
-std::string_view trim_markdown_line(std::string_view line)
-{
-    while (!line.empty() && (line.front() == ' ' || line.front() == '\t' || line.front() == '\r'))
-        line.remove_prefix(1);
-    while (!line.empty() && (line.back() == ' ' || line.back() == '\t' || line.back() == '\r'))
-        line.remove_suffix(1);
-    return line;
-}
-
 // The optional headline of a release, shown above the change list. Lives in its own section
 // inside the language block; a release without one simply has no section and the dialogs drop
 // the line. The first non-empty, non-bullet line under the heading is the theme.
@@ -258,7 +250,7 @@ std::string extract_release_theme(
     while (!body.empty())
     {
         const size_t end = body.find('\n');
-        const std::string_view line = trim_markdown_line(body.substr(0, end));
+        const std::string_view line = Net::Trim(body.substr(0, end));
         if (end == std::string_view::npos)
             body = {};
         else
@@ -306,7 +298,7 @@ std::string extract_release_changes(std::string_view body, std::string_view lang
     while (!body.empty())
     {
         const size_t end = body.find('\n');
-        const std::string_view line = trim_markdown_line(body.substr(0, end));
+        const std::string_view line = Net::Trim(body.substr(0, end));
         if (end == std::string_view::npos)
             body = {};
         else
@@ -337,7 +329,7 @@ std::string extract_release_changes(std::string_view body, std::string_view lang
         }
 
         constexpr size_t MaximumChangelogBytes = 32 * 1024;
-        const std::string_view item = trim_markdown_line(line.substr(2));
+        const std::string_view item = Net::Trim(line.substr(2));
         const size_t extraBytes = item.size() + (result.empty() ? 2 : 4);
         if (item.empty() || result.size() + extraBytes > MaximumChangelogBytes)
             continue;
@@ -352,9 +344,7 @@ std::string extract_release_changes(std::string_view body, std::string_view lang
 // The hash of a digest as GitHub writes it, "sha256:<hex>", in the case Net::Hex writes.
 std::string sha256_of(const std::string& digest)
 {
-    std::string hash = digest.empty() ? digest : digest.substr(xr_strlen("sha256:"));
-    std::ranges::transform(hash, hash.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return hash;
+    return digest.empty() ? digest : Net::Lowered(std::string_view(digest).substr(xr_strlen("sha256:")));
 }
 
 const ReleaseAsset* find_asset(const Release& release, pcstr suffix)

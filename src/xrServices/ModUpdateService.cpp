@@ -18,6 +18,7 @@
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrNet/Hash.h"
+#include "xrNet/Text.h"
 
 // the player's word: releases made for a newer game are taken all the same (`mods_any_game_version`)
 int g_mods_any_game_version = 0;
@@ -35,7 +36,6 @@ void ModUpdateService::SetAnyGameVersion(bool on)
 }
 
 #include <atomic>
-#include <charconv>
 #include <chrono>
 #include <cstdlib>
 #include <deque>
@@ -391,12 +391,6 @@ bool mod_split_tabs(std::string_view line, size_t count, xr_vector<std::string_v
     return true;
 }
 
-bool mod_number(std::string_view text, u64& value)
-{
-    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
-    return error == std::errc() && end == text.data() + text.size();
-}
-
 // A line of a file this service wrote, without its end.
 bool mod_next_line(std::ifstream& file, std::string& line)
 {
@@ -426,7 +420,7 @@ void mod_load_verdicts(ModService& service)
     while (service.verdicts.size() < 4096 && mod_next_line(file, line))
     {
         u64 bytes = 0;
-        if (mod_split_tabs(line, 5, fields) && !fields[0].empty() && mod_number(fields[4], bytes))
+        if (mod_split_tabs(line, 5, fields) && !fields[0].empty() && Net::ReadNumber(fields[4], bytes))
             service.verdicts.push_back(
                 {xr_string(fields[0]), xr_string(fields[1]), xr_string(fields[2]), fields[3] != "0", bytes});
     }
@@ -953,7 +947,7 @@ void mod_load_local(ModService& service)
             entry.id = fields[0];
             entry.path = fields[4];
             entry.sha256 = fields[3];
-            if (mod_number(fields[1], entry.size) && mod_number(fields[2], entry.time) && entry.sha256.size() == 64)
+            if (Net::ReadNumber(fields[1], entry.size) && Net::ReadNumber(fields[2], entry.time) && entry.sha256.size() == 64)
                 service.localFiles.push_back(std::move(entry));
         }
         else if (line.starts_with("v\t") && mod_split_tabs(line.substr(2), 5, fields))
@@ -1527,21 +1521,10 @@ bool mod_official_list(xr_vector<xr_string>& out)
     for (std::string_view rest = parts.body; !rest.empty();)
     {
         const size_t end = rest.find('\n');
-        std::string_view line = rest.substr(0, end);
+        const std::string_view line = Net::Trim(rest.substr(0, end));
         rest = end == std::string_view::npos ? std::string_view{} : rest.substr(end + 1);
-        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t'))
-            line.remove_suffix(1);
-        if (line.empty() || line.front() == ';' || line.front() == '[')
-            continue;
-        while (!line.empty() && (line.front() == ' ' || line.front() == '\t'))
-            line.remove_prefix(1);
         if (line.size() == 64 && std::ranges::all_of(line, [](char c) { return std::isxdigit(u8(c)) != 0; }))
-        {
-            xr_string digest(line);
-            for (char& c : digest)
-                c = static_cast<char>(std::tolower(u8(c)));
-            out.push_back(std::move(digest));
-        }
+            out.push_back(xr_lowered(line));
     }
     std::ranges::sort(out);
     return true;

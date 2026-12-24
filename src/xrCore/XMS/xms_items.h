@@ -68,7 +68,8 @@ bool ItemValueText(const LuaValue& value, xr_string& out);
 // What the readers of a module's data share.
 namespace assetline
 {
-xr_string Lower(xr_string text);
+// What an author may call an item or a character: small Latin letters, digits and '_', a letter or '_' first, 48 at most.
+bool ValidId(const xr_string& id);
 // A section or a key a config line can hold.
 bool PlainName(const xr_string& name);
 // A value a config line can hold: no line break, no other control character.

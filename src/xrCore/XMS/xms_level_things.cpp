@@ -6,6 +6,7 @@
 #include "xms_level_things.h"
 #include "xms_core.h"
 #include "xrCore/DiskFiles.h"
+#include "xrNet/Text.h"
 
 #include <algorithm>
 #include <cmath>
@@ -45,15 +46,6 @@ struct Block
     }
 };
 
-xr_string trimmed(const char* from, const char* to)
-{
-    while (from < to && (*from == ' ' || *from == '\t' || *from == '\r'))
-        ++from;
-    while (to > from && (to[-1] == ' ' || to[-1] == '\t' || to[-1] == '\r'))
-        --to;
-    return xr_string(from, size_t(to - from));
-}
-
 // `[kind:name]` blocks of `key = value` lines; `;` starts a comment. At most `max_things`
 // blocks are read, and one more that says there were more; a block keeps its first lines.
 void parse_blocks(const xr_vector<u8>& raw, xr_vector<Block>& out)
@@ -66,20 +58,21 @@ void parse_blocks(const xr_vector<u8>& raw, xr_vector<Block>& out)
         if (!eol)
             eol = end;
         const char* stop = static_cast<const char*>(memchr(at, ';', size_t(eol - at)));
-        const xr_string line = trimmed(at, stop ? stop : eol);
+        const std::string_view line = Net::Trim({at, stop ? stop : eol});
         at = eol < end ? eol + 1 : end;
         if (line.empty())
             continue;
         if (line.front() == '[')
         {
             const size_t close = line.find(']');
-            if (close == xr_string::npos)
+            if (close == std::string_view::npos)
                 continue;
-            const xr_string head = line.substr(1, close - 1);
+            const std::string_view head = line.substr(1, close - 1);
             const size_t colon = head.find(':');
             Block b;
-            b.kind = colon == xr_string::npos ? head : head.substr(0, colon);
-            b.name = colon == xr_string::npos ? xr_string() : head.substr(colon + 1);
+            b.kind = head.substr(0, colon);
+            if (colon != std::string_view::npos)
+                b.name = head.substr(colon + 1);
             // a name tells the blocks apart, and a model or a camera is found by it, in any case
             if (b.kind.size() > 16)
                 b.kind.resize(16);
@@ -91,10 +84,9 @@ void parse_blocks(const xr_vector<u8>& raw, xr_vector<Block>& out)
             continue;
         }
         const size_t eq = line.find('=');
-        if (eq == xr_string::npos || out.empty() || out.back().lines.size() >= max_lines)
+        if (eq == std::string_view::npos || out.empty() || out.back().lines.size() >= max_lines)
             continue;
-        out.back().lines.emplace_back(
-            trimmed(line.c_str(), line.c_str() + eq), trimmed(line.c_str() + eq + 1, line.c_str() + line.size()));
+        out.back().lines.emplace_back(Net::Trim(line.substr(0, eq)), Net::Trim(line.substr(eq + 1)));
     }
 }
 

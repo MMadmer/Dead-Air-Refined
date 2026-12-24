@@ -5,6 +5,7 @@
 
 #include "xms_characters.h"
 #include "xms_core.h"
+#include "xms_items.h"
 #include "xms_luadata.h"
 #include "xrCore/DiskFiles.h"
 #include "xrCore/Platform/System.h"
@@ -74,16 +75,6 @@ bool plain_name(const xr_string& text)
 {
     for (const char c : text)
         if (u8(c) < 0x20 || strchr("[]=;<>&\"", c))
-            return false;
-    return true;
-}
-
-bool valid_id(const xr_string& id)
-{
-    if (id.empty() || id.size() > 48 || (id[0] >= '0' && id[0] <= '9'))
-        return false;
-    for (const char c : id)
-        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'))
             return false;
     return true;
 }
@@ -376,7 +367,7 @@ void resolve(pcstr module_id, xr_vector<Character>& all)
 bool usable(pcstr module_id, const Character& c)
 {
     pcstr why = nullptr;
-    if (!valid_id(c.id))
+    if (!assetline::ValidId(c.id))
         why = "the id is a-z, 0-9 and _, up to 48, not starting with a digit";
     else if (text_empty(c.name))
         why = "it has no name";
@@ -419,12 +410,6 @@ Published& published()
     return state;
 }
 
-xr_string lowered(xr_string text)
-{
-    xr_strlwr(text.data());
-    return text;
-}
-
 void publish(const xr_string& relative, const xr_string& text, u16 layer)
 {
     Published& state = published();
@@ -434,7 +419,7 @@ void publish(const xr_string& relative, const xr_string& text, u16 layer)
         Msg("! XMS: cannot write %s: %s", path.c_str(), Platform::error_text(error.value()).c_str());
         return;
     }
-    state.wanted.insert(lowered(path));
+    state.wanted.insert(xr_lowered(path));
     if (!MountFile(relative.c_str(), path.c_str(), layer))
         Msg("! XMS: cannot publish %s", relative.c_str());
 }
@@ -771,7 +756,7 @@ void FinishCharacters()
     for (const xr_string& file : files)
     {
         const xr_string path = state.root + file;
-        if (state.wanted.count(lowered(path)))
+        if (state.wanted.count(xr_lowered(path)))
             continue;
         Platform::remove_file(DiskName(path.c_str()));
         // a folder that is left with nothing goes too; one with files in it refuses

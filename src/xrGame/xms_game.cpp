@@ -15,6 +15,7 @@
 #include "dialog_definitions.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrCore/XMS/xms_core.h"
+#include "xrNet/Text.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "ai_space.h"
 #include "xrAICore/Navigation/game_graph.h"
@@ -336,10 +337,7 @@ xr_vector<xr_string> NewGameModifierIds()
         at = end + 1;
         if (const size_t comment = line.find(';'); comment != std::string_view::npos)
             line = line.substr(0, comment);
-        while (!line.empty() && (line.front() == ' ' || line.front() == '\t'))
-            line.remove_prefix(1);
-        while (!line.empty() && (line.back() == ' ' || line.back() == '\t' || line.back() == '\r'))
-            line.remove_suffix(1);
+        line = Net::Trim(line);
         if (line.empty())
             continue;
         if (line.front() == '[')

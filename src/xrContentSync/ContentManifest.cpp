@@ -4,9 +4,9 @@
 #include "ContentManifest.h"
 
 #include "xrNet/Hash.h"
+#include "xrNet/Text.h"
 
 #include <algorithm>
-#include <charconv>
 #include <fstream>
 
 namespace
@@ -34,14 +34,6 @@ bool take_prefixed(std::string_view line, std::string_view prefix, std::string& 
         return false;
     out.assign(line.substr(prefix.size()));
     return !out.empty();
-}
-
-bool parse_u64(std::string_view value, std::uint64_t& out)
-{
-    if (value.empty())
-        return false;
-    const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), out);
-    return error == std::errc{} && end == value.data() + value.size();
 }
 
 // Splits on tabs and requires exactly `count` fields - not "at least", so a stray tab in a
@@ -297,7 +289,7 @@ bool Parse(std::string_view text, Manifest& manifest, std::string& error)
             bundle.hash.assign(fields[0]);
             bundle.name.assign(fields[2]);
             bundle.releaseTag.assign(fields[3]);
-            if (!IsSha256Hex(bundle.hash) || !parse_u64(fields[1], bundle.size) ||
+            if (!IsSha256Hex(bundle.hash) || !Net::ReadNumber(fields[1], bundle.size) ||
                 !IsBundleName(bundle.name) || bundle.releaseTag.empty() || bundle.size == 0)
             {
                 error = "invalid [bundles] row: " + std::string(line);
@@ -361,7 +353,7 @@ bool AddGame(std::string_view text, Manifest& manifest, std::string& error)
         if (line.empty())
             continue;
         Bundle file;
-        if (split_tabs(line, fields, 3) && IsSha256Hex(fields[0]) && parse_u64(fields[1], file.size) && file.size &&
+        if (split_tabs(line, fields, 3) && IsSha256Hex(fields[0]) && Net::ReadNumber(fields[1], file.size) && file.size &&
             valid_place(fields[2]))
         {
             file.hash.assign(fields[0]);
