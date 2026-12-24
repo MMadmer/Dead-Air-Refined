@@ -120,6 +120,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `brains` | How a mutant chooses what to do (src/xrGame/ai/monsters/skills.h): the rows of every species against its rules written out as code, over all the facts they ask for. | unit | 7 | - |
 | `camera` | The view of an actor (xrEngine/camera): a pose and the matrix of it, dampers that do not see the frame rate, effects over it, another camera come to without a jump, and the box that keeps it out of walls. | unit | 17 | - |
 | `card` | What is kept for the account of a card that hangs or is lost, with this program as the card. | unit | 6 | - |
+| `climb` | Bodies on walls and ceilings: their headings there (BodyLevel.h), their leaps from one surface to another (Leap.h), and ways over a level that is drawn here, gone from end to end. | unit | 7 | - |
 | `clips` | The store of the keys of motions and the mix of them, over made up clips: no game is needed. | unit | 7 | - |
 | `clips_bench` | the times of `clips` | bench | 1 | - |
 | `clock` | The clock shaders and animations read (xrCore/FrameClock.h): waves and milliseconds stay exact after a day of play. | unit | 3 | - |

@@ -5662,7 +5662,7 @@ climb_leap = 6
 
 | Key of the section | Says |
 |---|---|
-| `climb_radius` | metres: the ball it goes over the level as (half of the height of its box `ph_box0`), from 0.15 to 1.5. Those of about one size share their ways, so few sizes on a level cost less than many |
+| `climb_radius` | metres: the ball it goes over the level as (half of the height of its box `ph_box0_size`), from 0.15 to 1.5. Those of about one size share their ways, so few sizes on a level cost less than many |
 | `climb_wall`, `climb_ceiling` | what a metre of a wall (1.2) and of a ceiling (1.5) is worth to it against one on the ground: the more, the farther round it goes to keep off them |
 | `climb_edge` | metres a turn round a right angle is worth (0.5) |
 | `climb_drop` | the deepest it lets itself fall on its way, metres (4; 6 at most; 0: never) |
