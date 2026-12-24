@@ -139,11 +139,9 @@ CBulletManager::SLaunch CBulletManager::Prepare(const SVolley& volley)
     bullet.max_speed = volley.speed;
     bullet.max_dist = volley.max_dist * cartridge.param_s.kDist;
 
-    // The wind this shot drifts by, decided at the muzzle: the local field at chest height
-    // scaled by how exposed the shooter's spot is. Sheltered means no drift, exactly as the
-    // grenade thrown from the same spot.
-    const env::EnvironmentFrame& now = env::frame();
-    bullet.flight.wind.mul(now.wind.At(volley.position, 1.5f), now.WindExposure(volley.position));
+    // The wind this shot drifts by, decided at the muzzle: the air of the shooter's spot at chest height. Sheltered means
+    // no drift, exactly as the grenade thrown from the same spot.
+    bullet.flight.wind = env::frame().AirAt(volley.position, 1.5f);
     bullet.flight.gravity = m_fGravityConst;
     bullet.flight.drag = m_fAirResistanceK;
 

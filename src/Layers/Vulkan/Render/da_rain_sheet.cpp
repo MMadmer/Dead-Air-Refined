@@ -361,7 +361,7 @@ void da_rain_sheet_run(CBackend& cmd)
 
     // The whole sheet leans by the wind at the eye: the gusts are tens of metres wide and the sheet is thirty. Without
     // the motors of a touch: the player's own footprints and his shots' wakes are a hand's width from the eye.
-    const Fvector wind = env::frame().wind.At(eye, 6.f, false);
+    const Fvector wind = env::frame().wind.BreezeAt(eye, 6.f);
     FallBucket buckets[fallClasses][kFallBuckets];
     for (u32 c = 0; c < fallClasses; ++c)
         for (u32 b = 0; b < kFallBuckets; ++b)
