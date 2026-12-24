@@ -18,6 +18,21 @@ class MODEL;
 
 namespace Solver
 {
+// Forms put where there may be no room for them.
+struct Placing
+{
+    std::span<const Part> parts;
+    Fmatrix place{Fidentity};
+    CLClassBits classes{cbClassDynamic};
+    CGID group{};
+    SPHContactRules rules;
+};
+struct Placed
+{
+    Fvector shift{}; // from where they were put to where they stand
+    float depth{}; // how deep they still are in what holds them there
+};
+
 // Called by one thread at a time and never from inside a step. The same calls give the same bits on any number of
 // threads. A question about `none` is a mistake of the caller.
 class World
@@ -58,6 +73,9 @@ public:
     Fvector turning(BodyId id) const;
     Fvector velocity_at(BodyId id, const Fvector& point) const;
     void set_velocity(BodyId id, const Fvector& velocity, const Fvector& turning);
+    // A body somebody carries from step to step (SolverWalker.h): where it stands and what it has for the step, `fall`
+    // of it given by its own weight. Nothing beside it is woken.
+    void carry(BodyId id, const Fmatrix& place, const Fvector& velocity, const Fvector& fall);
     // An impulse in N s at a point of the world.
     void push(BodyId id, const Fvector& impulse, const Fvector& at);
 
@@ -73,6 +91,12 @@ public:
     // Where bodies that keep together get when they are moved by so much from where they are: they stop at what holds
     // them and slide along it. The answer is the way that is free; nothing is moved.
     Fvector free_way(std::span<const BodyId> ids, const Fvector& way) const;
+
+    // Whether the forms of two bodies share a place, whatever their rules say.
+    bool overlap(BodyId one, BodyId other) const;
+    // The nearest place where the forms are held by nothing, or by what is left of `depth`. They are pushed out of
+    // what they are in and never through the level.
+    Placed find_place(const Placing& placing) const;
 
     // Other forms in the body's own frame, which stays where it is, and every point of it keeps its velocity.
     void reshape(BodyId id, std::span<const Part> parts, const Mass& mass);
@@ -115,6 +139,7 @@ public:
     void put_to_rest(BodyId id);
 
 private:
+    friend class Walker;
     struct Inside;
     std::unique_ptr<Inside> m_inside;
 };

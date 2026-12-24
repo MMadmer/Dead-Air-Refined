@@ -4,8 +4,9 @@
 
 #include "SolverLevel.h"
 
+#include "SolverMaterial.h"
+
 #include "xrCDB/xrCDB.h"
-#include "xrMaterialSystem/GameMtlLib.h"
 
 #include <Jolt/Geometry/Plane.h>
 #include <Jolt/Geometry/RayTriangle.h>
@@ -43,7 +44,7 @@ JPH::Vec3 corner_of(const CDB::MODEL& level, const JPH::SubShapeID& id, u32 corn
 
 bool passed_through(u32 material)
 {
-    const SGameMtl* const known = material < GMLib.CountMaterial() ? GMLib.GetMaterialByIdx(u16(material)) : nullptr;
+    const SGameMtl* const known = known_material(material);
     return known && known->Flags.test(SGameMtl::flPassable);
 }
 
@@ -123,12 +124,14 @@ template <typename Touch>
 void touch_level(const JPH::Shape* body, const JPH::Shape* level, JPH::Vec3Arg body_scale, JPH::Vec3Arg level_scale,
     JPH::Mat44Arg body_place, JPH::Mat44Arg level_place, const JPH::SubShapeIDCreator& body_id,
     const JPH::SubShapeIDCreator& level_id, const JPH::CollideShapeSettings& settings, JPH::CollideShapeCollector& collector,
-    const JPH::ShapeFilter&)
+    const JPH::ShapeFilter& filter)
 {
     Touch touch(static_cast<const typename Touch::Body*>(body), body_scale, level_scale, body_place, level_place, body_id.GetID(),
         settings, collector);
     meet_triangles(static_cast<const LevelShape*>(level)->level(), touch.reach(), level_id, true,
-        [&touch](JPH::Vec3Arg a, JPH::Vec3Arg b, JPH::Vec3Arg c, const JPH::SubShapeID& id) {
+        [&](JPH::Vec3Arg a, JPH::Vec3Arg b, JPH::Vec3Arg c, const JPH::SubShapeID& id) {
+            if (!filter.ShouldCollide(body, body_id.GetID(), level, id))
+                return true;
             touch.Collide(a, b, c, every_edge, id);
             return !touch.over();
         });
@@ -153,7 +156,7 @@ void cross_level(const JPH::ShapeCast& cast, const JPH::ShapeCastSettings& setti
 }
 } // namespace
 
-LevelShape::LevelShape(const CDB::MODEL& level) : Shape(JPH::EShapeType::User1, JPH::EShapeSubType::User1), m_level(level) {}
+LevelShape::LevelShape(const CDB::MODEL& level) : Shape(JPH::EShapeType::User1, sub_type), m_level(level) {}
 
 u32 LevelShape::triangle_of(const JPH::SubShapeID& id)
 {
@@ -164,7 +167,7 @@ u32 LevelShape::triangle_of(const JPH::SubShapeID& id)
 void LevelShape::register_type()
 {
     using JPH::CollisionDispatch;
-    constexpr JPH::EShapeSubType own = JPH::EShapeSubType::User1;
+    constexpr JPH::EShapeSubType own = sub_type;
     for (const JPH::EShapeSubType convex : JPH::sConvexSubShapeTypes)
     {
         CollisionDispatch::sRegisterCollideShape(convex, own, touch_level<ConvexTouch>);
@@ -191,6 +194,11 @@ JPH::Vec3 LevelShape::GetSurfaceNormal(const JPH::SubShapeID& triangle, JPH::Vec
 {
     const JPH::Vec3 a = corner_of(m_level, triangle, 0);
     return (corner_of(m_level, triangle, 1) - a).Cross(corner_of(m_level, triangle, 2) - a).NormalizedOr(JPH::Vec3::sAxisY());
+}
+
+float LevelShape::over(const JPH::SubShapeID& triangle, JPH::Vec3Arg point) const
+{
+    return (point - corner_of(m_level, triangle, 0)).Dot(GetSurfaceNormal(triangle, point));
 }
 
 void LevelShape::GetSupportingFace(
