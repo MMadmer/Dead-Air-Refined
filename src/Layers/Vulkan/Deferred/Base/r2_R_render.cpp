@@ -25,7 +25,7 @@
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_grass_mesh.h"
-#include "Layers/Vulkan/Deferred/da_offload.h"
+#include "Layers/Vulkan/Deferred/da_frame_pace.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
@@ -268,14 +268,8 @@ void CRender::Render()
     //*******
     // Sync point. Ahead of the GPU timers' frame: the event submits what was recorded so
     // far, and a frame timestamp riding with it would count the GPU idling until the frame's own work
-    // arrives (the offloads' auto choice compares that frame with the CPU's, da_offload.h).
-    BasicStats.WaitS.Begin();
-    {
-        const u64 wait_start = CPU::QPC();
-        q_sync_point.Wait(ps_r2_wait_sleep, ps_r2_wait_timeout);
-        da_offload_sync_wait(CPU::QPC() - wait_start);
-    }
-    BasicStats.WaitS.End();
+    // arrives (what reads the frame's times compares it with the main thread's, da_frame_pace.h).
+    da_frame_pace_limit(BasicStats.WaitS);
     q_sync_point.End();
 
     GpuTimers.FrameBegin();

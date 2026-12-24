@@ -110,7 +110,9 @@ void CommandStream::EndFrameIfLong()
         static constexpr char kFormat[] = "~ no Present for a long time: frame memory is recycled at a submission";
         LogOnce(kFormat, kFormat);
         Device* dev = c.device();
-        dev->EndFrame(c.Submit());
+        const u64 value = c.Submit();
+        dev->stream->NoteFrameSubmitted();
+        dev->EndFrame(value);
         dev->stream->NoteFrameDone();
     });
     FrameHandedOver();
@@ -202,6 +204,7 @@ bool CommandStream::WaitSubmitted(u64 position, u32 timeoutMs)
 void CommandStream::FrameHandedOver()
 {
     m_frame.store(m_frame.load(std::memory_order_relaxed) + 1, std::memory_order_release);
+    m_frameHandedAt[m_framesHanded % kFrameStamps] = Clock::now();
     ++m_framesHanded;
     m_chunksSinceFrame = 0;
     // The writer may not be two frames ahead: the deferred contexts' descriptor pools and the engine's rings of
@@ -210,6 +213,11 @@ void CommandStream::FrameHandedOver()
     {
         Flush();
         WaitUntil([&] { return m_framesHanded - m_framesDone.load(std::memory_order_seq_cst) <= 1; });
+    }
+    if (m_framesHanded > 1)
+    {
+        const u64 done = (m_framesHanded - 2) % kFrameStamps;
+        m_frameTail = (std::max)(m_frameSubmittedAt[done] - m_frameHandedAt[done], Clock::duration::zero());
     }
 }
 

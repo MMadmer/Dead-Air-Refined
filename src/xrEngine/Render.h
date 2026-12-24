@@ -365,7 +365,7 @@ public:
     // sent in this order every frame; a renderer without a use for them ignores the calls.
     enum class FrameMarker : u32
     {
-        FrameStart, // before input and simulation: the low latency mode paces the frame here
+        FrameStart, // before input and simulation: the renderer waits here for the card, as long as that costs no frames
         SimulationStart,
         SimulationEnd,
         RenderSubmitStart,

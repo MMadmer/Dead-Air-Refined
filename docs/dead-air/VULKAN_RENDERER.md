@@ -360,9 +360,10 @@ post_upscale post_mblur post_final post_pp`), the registered fields (`trees_cpu`
 `grass_cpu`, `grass_mesh`), `frames=` and `named=` (the share of the frame some slot covers). The anatomy follows in
 `[gpu.scene]`, `[gpu.sun]`, `[gpu.combine]`, `[gpu.rt]` and `[gpu.rest]` lines (every slot inside its parent, the time
 no child covers), then the geometry counts of the G-buffer, the sun and the local lights. `frame` is `CRender::Render`
-from the CPU/GPU sync point on, its first timestamp riding with the frame's own work. No timer runs while
-`r__gpu_log` is 0; a slot costs two timestamps. On the same cadence GPU-driven trees print
-`* [gd] instances main=.. shadow=.. draws=.. records=.. views=..` and the offloads' auto choice
+from the CPU/GPU sync point on, its first timestamp riding with the frame's own work. A slot costs two timestamps;
+with `r__gpu_log` 0 only `frame` and the passes ahead of the anatomy are timed. On the same cadence GPU-driven trees print
+`* [gd] instances main=.. shadow=.. draws=.. records=.. views=..`, the frame's pace `* [pace]` (section 9) and the
+offloads' auto choice
 `* [offload] path= cpu= gpu= frame= ms warmup= s` (`render-features/gpudriven.md` 3.13).
 `tools/qa/stand/Invoke-StandPerf.ps1` parses every `key=<number>`.
 
@@ -524,6 +525,14 @@ objects and characters (the frame's skinned vertices, section 17), traced by inl
 - **Anti-Lag.** With `VK_AMD_anti_lag` (the `antiLag` feature) `vkAntiLagUpdateAMD` is called before the frame's input
   is read and before its present, with the same frame index (`gvk::AntiLagUpdate`). Off hands the control back to
   AMD's driver and its own setting. The extension has no boost: On is all the row offers.
+- **The late start**, with the mode or without and on any card (`Deferred/da_frame_pace.cpp`, `LateStart.h`). A frame
+  may not draw before the card has finished the frame before the last. While a frame gets from its input to the card in
+  2.5 ms less than the card needs for one - the main thread's work and what the recording thread takes longer than it,
+  the longest of the last seconds -, the frame waits for that at its start, ahead of the input, and not ahead of the
+  drawing: the input is younger by the time of the wait, up to a whole frame of the card, and no frame is lost,
+  because the card still has a frame to work on. Under 1.5 ms the wait goes back to the drawing. With `r__gpu_log N`
+  the log says `* [pace] cpu= tail= gpu= frame= ms late=`: the main thread's work, the recording thread's rest
+  (`gvk::FrameTail`), the card's work, and whether the wait is at the start.
 - **Async compute.** The engine's own compute passes (GTAO, the water ripple solver) run on the graphics queue at their
   places in the frame; nothing of the engine's is submitted to the compute queue, which AMD FSR frame generation uses
   (`render-features/async.md`). The Video options have no Async Compute row and no console command chooses a path.

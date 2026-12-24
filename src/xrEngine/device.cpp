@@ -297,10 +297,13 @@ void CRenderDevice::ProcessFrame()
     da_watchdog_start();
     da_watchdog_beat();
 
-    // The low latency mode sleeps here, before input is read, so the frame starts as late as the GPU allows. What the
-    // player pressed meanwhile belongs to this frame.
-    frame_marker(IRender::FrameMarker::FrameStart);
     Hitches::frame_begins(dwFrame);
+    // The frame waits for the card here, before the input is read, and starts as late as the card allows: what the
+    // player does meanwhile belongs to this frame.
+    {
+        const Hitches::Wait wait(Hitches::For::Graphics);
+        frame_marker(IRender::FrameMarker::FrameStart);
+    }
     SDL_PumpEvents();
 
     if (!BeforeFrame())

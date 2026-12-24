@@ -82,7 +82,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 
 | Phase | What happens |
 |---|---|
-| Input | the clock; devices are pumped to the last event; the player's command of the frame is made |
+| Input | the clock; devices are pumped to the last event; the player's command of the frame is made. A frame waits for the card ahead of all this, not in the middle, wherever that costs no frames (VULKAN_RENDERER.md, section 9) |
 | Time | the console, the streams' finished work, the weather snapshot |
 | Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents |
 | Objects | the objects' frame update: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |

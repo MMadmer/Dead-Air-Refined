@@ -338,6 +338,9 @@ bool DispatchMeshIndirect(gvk::Context* context, gvk::Buffer* args, UINT offset)
 // Blocks until the GPU passed the End of `query` (recorded on `context`), at most `timeoutMs`: the engine's CPU/GPU
 // throttle sleeps in the driver instead of polling GetData. False on a timeout or a query that has not ended.
 bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs);
+// How much longer than the thread that presents the recording thread was at a frame, up to the frame's last submission:
+// the newest frame both are done with, in nanoseconds. For the thread that presents.
+UINT64 FrameTail(gvk::Device* device);
 
 // Local video memory of the adapter (VK_EXT_memory_budget; the heap sizes without it).
 bool QueryVideoMemory(gvk::Device* device, UINT64& budget, UINT64& usage);
@@ -572,6 +575,7 @@ using impl::DrawInstancedIndirectCount;
 using impl::DispatchMesh;
 using impl::DispatchMeshIndirect;
 using impl::WaitQuery;
+using impl::FrameTail;
 using impl::QueryVideoMemory;
 using impl::StreamedAllocations;
 using impl::StreamedAllocationsMode;
