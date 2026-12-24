@@ -239,14 +239,12 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
         {
             string_path lod_name;
             LD->r_string(lod_name, sizeof(lod_name));
-            m_lod = (dxRender_Visual*)RImplementation.model_CreateChild(lod_name, nullptr);
+            m_lod = CModelPool::LoadLod(lod_name);
 
             if (CKinematics* lod_kinematics = smart_cast<CKinematics*>(m_lod))
             {
                 lod_kinematics->m_is_original_lod = true;
             }
-
-            VERIFY3(m_lod, "Cant create LOD model for", N);
         }
         LD->close();
     }
@@ -477,7 +475,7 @@ void CKinematics::Copy(dxRender_Visual* P)
 
     CalculateBones_Invalidate();
 
-    m_lod = (pFrom->m_lod) ? (dxRender_Visual*)RImplementation.model_Duplicate(pFrom->m_lod) : nullptr;
+    m_lod = pFrom->m_lod ? CModelPool::Instance_Duplicate(pFrom->m_lod) : nullptr;
 }
 
 void CKinematics::CalculateBones_Invalidate() { m_pose_epoch.fetch_add(1, std::memory_order_release); }

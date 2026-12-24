@@ -7,14 +7,14 @@ CWeaponCustomPistol::~CWeaponCustomPistol() {}
 void CWeaponCustomPistol::switch2_Fire()
 {
     m_bFireSingleShot = true;
-    bWorking = false;
+    m_core.release();
     m_iShotNum = 0;
     m_bStopedAfterQueueFired = false;
 }
 
 void CWeaponCustomPistol::FireEnd()
 {
-    if (m_fire_clock.due())
+    if (m_core.due())
     {
         SetPending(false);
         inherited::FireEnd();

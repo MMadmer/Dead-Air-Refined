@@ -376,6 +376,7 @@ void render_sun::calculate()
 
     const auto process_cascade = [&, this](const TaskRange<u32>& range)
     {
+        const Prof::Zone zone("sun: choose");
         for (u32 cascade_ind = range.begin(); cascade_ind != range.end(); ++cascade_ind)
         {
             // Cached cascade: culling the scene into the context would be wasted — render()
@@ -420,6 +421,7 @@ void render_sun::render()
     // Render shadow-map
     const auto render_cascade = [&, this](const TaskRange<u32>& range)
     {
+        const Prof::Zone zone("sun: draw");
         for (u32 cascade_ind = range.begin(); cascade_ind != range.end(); ++cascade_ind)
         {
 

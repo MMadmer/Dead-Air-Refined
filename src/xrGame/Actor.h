@@ -15,6 +15,7 @@
 #include "PHMovementControl.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "InventoryOwner.h"
+#include "HandsMount.h"
 #include "xrEngine/StatGraph.h"
 #include "PhraseDialogManager.h"
 #include "xrUICore/ui_defs.h"
@@ -624,10 +625,14 @@ private:
         bool needs_update;
     } m_controller_feedback{};
 
+private:
+    CHandsMount<CActor> m_hands{*this};
+
 public:
     virtual void g_WeaponBones(int& L, int& R1, int& R2);
-    virtual void g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D);
-    virtual bool g_stateFire() { return true; }
+    combat::IWeaponMount* weapon_mount() override { return &m_hands; }
+    combat::Line line_of_fire(const Fvector& reach);
+    bool may_fire() const;
     virtual BOOL g_State(SEntityState& state) const;
     virtual float GetWeaponAccuracy() const;
     bool IsZoomAimingMode() const { return m_bZoomAimingMode; }

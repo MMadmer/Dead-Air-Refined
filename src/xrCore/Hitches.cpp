@@ -196,7 +196,8 @@ s64 Hitches::Span::end(s64& whole)
     return whole - m_inner;
 }
 
-Hitches::Scope::Scope(Work work, pcstr name) : m_name(name), m_work(work), m_counts(work != Work::File || !t_scopes)
+Hitches::Scope::Scope(Work work, pcstr name)
+    : m_name(name), m_work(work), m_counts(work != Work::File || !t_scopes), m_zone(WORK_NAMES[size_t(work)], name)
 {
     if (!m_counts)
         return;
@@ -233,7 +234,10 @@ Hitches::Scope::~Scope()
         ;
 }
 
-Hitches::Wait::Wait(For what) : m_what(what) { begin(); }
+Hitches::Wait::Wait(For what) : m_what(what), m_zone(what == For::Tasks ? "waits for tasks" : "waits for the graphics")
+{
+    begin();
+}
 
 Hitches::Wait::~Wait()
 {
@@ -279,12 +283,13 @@ pcstr Hitches::frame_ends(bool in_play)
         add(" %u more %.1f,", held.others, ms(held.others_own));
 
     const s64 for_tasks = s_now.waited[size_t(For::Tasks)];
+    const s64 for_loads = s_now.waited[size_t(For::Loads)];
     const s64 for_graphics = s_now.waited[size_t(For::Graphics)];
-    add(" tasks waited for %.1f, the graphics %.1f, not named %.1f", ms(for_tasks), ms(for_graphics),
-        ms(std::max<s64>(took - held.own - for_tasks - for_graphics, 0)));
+    add(" tasks waited for %.1f, loads %.1f, the graphics %.1f, not named %.1f", ms(for_tasks), ms(for_loads), ms(for_graphics),
+        ms(std::max<s64>(took - held.own - for_tasks - for_loads - for_graphics, 0)));
 
-    // What the tasks were busy with is the cause where they were waited for.
-    if (for_tasks * 4 > took)
+    // What the other threads were busy with is the cause where they were waited for.
+    if ((for_tasks + for_loads) * 4 > took)
     {
         const Longest<3> beside(s_now.first, [](const Entry& entry) { return entry.thread != t_thread; });
         for (u32 i = 0; i < beside.taken; ++i)

@@ -5,7 +5,9 @@
 // place, and those an object that is gone has left behind.
 #include "xrGame/StdAfx.h"
 
+#include "ai_space.h"
 #include "xrServerEntities/PHNetState.h"
+#include "xrServerEntities/object_factory.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 #include "xrServerEntities/xrServer_Objects_Alife_Smartcovers.h"
@@ -22,9 +24,69 @@
 
 #include <cstring>
 #include <format>
+#include <initializer_list>
 #include <string>
-#include <string_view>
 #include <utility>
+
+namespace
+{
+// Everything a server object is made of, without the game: its settings, and the scripts' machine its class is asked of.
+void start()
+{
+    static const bool started = [] {
+        tests::make_evaluation_functions();
+        tests::start_file_system();
+        g_object_factory = xr_new<CObjectFactory>();
+        tests::set_settings(R"([a_zone]
+class = SPACE_RS
+[an_anomaly]
+class = Z_MBALD
+[a_phantom]
+class = AI_PHANT
+ef_creature_type = 0
+[a_thing]
+class = O_PHYS_S
+[a_cover]
+class = SMRT_C_S
+enter_min_enemy_distance = 1
+exit_min_enemy_distance = 1
+is_combat_cover = true
+)");
+        ai();
+        return true;
+    }();
+    (void)started;
+}
+
+constexpr u16 NobodysObject = 0xffff;
+
+// A world of bare zones, each with its id and its owner's.
+struct World
+{
+    CALifeObjectRegistry objects{""};
+
+    World(std::initializer_list<std::pair<u16, u16>> zones)
+    {
+        start();
+        for (const auto& [id, parent] : zones)
+        {
+            CSE_ALifeDynamicObject* object = xr_new<CSE_ALifeSpaceRestrictor>("a_zone");
+            object->ID = id;
+            object->ID_Parent = parent;
+            objects.add(object);
+        }
+    }
+    ~World()
+    {
+        for (const auto& [id, object] : objects.objects())
+        {
+            CSE_Abstract* entity = object;
+            F_entity_Destroy(entity);
+        }
+        objects.objects().clear();
+    }
+};
+} // namespace
 
 // The records of the kinds of objects, as the released engine writes them.
 TEST(saved_objects, the_records_beside_the_objects)
@@ -71,7 +133,7 @@ TEST(saved_objects, the_records_beside_the_objects)
 }
 
 // What an object keeps beside the base game's record is its own while it is there, waits for it while it is away, and
-// is taken by no other object. What this build cannot read stays as it was.
+// is taken by no other object. What this build cannot read stays as it was, what the world does not hold is not saved.
 TEST(saved_objects, a_component_belongs_to_its_object)
 {
     using namespace SaveComponents;
@@ -86,9 +148,10 @@ TEST(saved_objects, a_component_belongs_to_its_object)
                 fuel = value;
         }
     };
-    const auto save = [] {
+    const World world{{7, NobodysObject}, {9, NobodysObject}};
+    const auto save = [&world] {
         SaveExtensionGameplay::ChunkMutationList mutations;
-        SaveComponents::capture(mutations);
+        SaveComponents::capture(world.objects, mutations);
         SaveExtensionContainer::ChunkList chunks;
         CHECK(SaveExtensionGameplay::apply_mutations(chunks, std::move(mutations)));
         return chunks;
@@ -99,9 +162,10 @@ TEST(saved_objects, a_component_belongs_to_its_object)
 
     SaveExtensionContainer::ChunkList chunks;
     {
-        Tank first, second;
+        Tank first, second, strange;
         attach(Vehicle, 7, "vehicle_niva", first);
         attach(Vehicle, 9, "vehicle_btr", second);
+        attach(Vehicle, 11, "vehicle_btr", strange);
         CHECK(first.fuel == 40.f);
         first.fuel = 12.5f;
         second.fuel = 3.f;
@@ -112,6 +176,7 @@ TEST(saved_objects, a_component_belongs_to_its_object)
         detach(second);
     }
     CHECK(chunks.size() == 1 && chunks.front().type == (SaveExtensionChunkIds::ComponentFamily | 1));
+    CHECK(chunks.front().payload.front() == 2);
     CHECK(save().front().payload.size() < chunks.front().payload.size());
 
     clear();
@@ -194,18 +259,6 @@ TEST(saved_objects, a_body_is_moved_as_a_whole)
 
 namespace
 {
-// The game's settings for as long as it lives.
-class Settings
-{
-    IReader source;
-    CInifile settings{&source};
-    const CInifile* const used{std::exchange(pSettings, &settings)};
-
-public:
-    explicit Settings(std::string_view text) : source(const_cast<char*>(text.data()), text.size()) {}
-    ~Settings() { pSettings = used; }
-};
-
 // The record of a fresh object that is made in memory full of a byte.
 template <typename Object>
 std::string fresh_record(pcstr section, int byte)
@@ -226,40 +279,21 @@ std::string fresh_record(pcstr section, int byte)
 // An object is made whole: nothing of its record is what the memory held before.
 TEST(saved_objects, a_fresh_object_owes_nothing_to_the_memory)
 {
-    const Settings settings("[a_phantom]\r\nclass = AI_PHANT\r\nef_creature_type = 0\r\n"
-                            "[a_thing]\r\nclass = O_PHYS_S\r\n"
-                            "[a_zone]\r\nclass = Z_MBALD\r\n"
-                            "[a_cover]\r\nclass = SMRT_C_S\r\nenter_min_enemy_distance = 1\r\n"
-                            "exit_min_enemy_distance = 1\r\nis_combat_cover = true\r\n");
+    start();
     CHECK(fresh_record<CSE_ALifeCreaturePhantom>("a_phantom", 0) ==
         fresh_record<CSE_ALifeCreaturePhantom>("a_phantom", 0xcd));
     CHECK(fresh_record<CSE_ALifeObjectPhysic>("a_thing", 0) == fresh_record<CSE_ALifeObjectPhysic>("a_thing", 0xcd));
-    CHECK(fresh_record<CSE_ALifeAnomalousZone>("a_zone", 0) == fresh_record<CSE_ALifeAnomalousZone>("a_zone", 0xcd));
+    CHECK(fresh_record<CSE_ALifeAnomalousZone>("an_anomaly", 0) == fresh_record<CSE_ALifeAnomalousZone>("an_anomaly", 0xcd));
     CHECK(fresh_record<CSE_SmartCover>("a_cover", 0) == fresh_record<CSE_SmartCover>("a_cover", 0xcd));
 }
 
 // What an object that is not in the save held goes with all it held itself; the rest stays.
 TEST(saved_objects, the_held_of_a_lost_object_go_with_it)
 {
-    const Settings settings("[a_zone]\r\nclass = SPACE_RS\r\n");
-    constexpr u16 none = 0xffff;
-    CALifeObjectRegistry registry("");
-    for (const auto& [id, parent] : {std::pair<u16, u16>{1, none}, {2, 1}, {3, 99}, {4, 5}, {5, 3}, {6, 2}, {7, 99}})
-    {
-        CSE_ALifeDynamicObject* object = xr_new<CSE_ALifeSpaceRestrictor>("a_zone");
-        object->ID = id;
-        object->ID_Parent = parent;
-        registry.add(object);
-    }
-    CHECK(registry.remove_orphans() == 4);
-    CHECK(registry.remove_orphans() == 0);
-    CHECK(registry.objects().size() == 3);
+    World world{{1, NobodysObject}, {2, 1}, {3, 99}, {4, 5}, {5, 3}, {6, 2}, {7, 99}};
+    CHECK(world.objects.remove_orphans() == 4);
+    CHECK(world.objects.remove_orphans() == 0);
+    CHECK(world.objects.objects().size() == 3);
     for (const u16 id : {1, 2, 6})
-        CHECK(registry.object(id, true));
-    for (const auto& [id, object] : registry.objects())
-    {
-        CSE_Abstract* entity = object;
-        F_entity_Destroy(entity);
-    }
-    registry.objects().clear();
+        CHECK(world.objects.object(id, true));
 }

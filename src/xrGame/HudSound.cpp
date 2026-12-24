@@ -160,11 +160,11 @@ void HUD_SOUND_COLLECTION::StopSound(LPCSTR alias)
     HUD_SOUND_ITEM::StopSound(*snd_item);
 }
 
-void HUD_SOUND_COLLECTION::SetPosition(LPCSTR alias, const Fvector& pos)
+void HUD_SOUND_COLLECTION::SetPosition(const Fvector& pos)
 {
-    HUD_SOUND_ITEM* snd_item = FindSoundItem(alias, false);
-    if (snd_item && snd_item->playing())
-        snd_item->set_position(pos);
+    for (auto& sound_item : m_sound_items)
+        if (sound_item.playing())
+            sound_item.set_position(pos);
 }
 
 void HUD_SOUND_COLLECTION::StopAllSounds()
@@ -176,9 +176,10 @@ void HUD_SOUND_COLLECTION::StopAllSounds()
 void HUD_SOUND_COLLECTION::LoadSound(
     LPCSTR section, LPCSTR line, LPCSTR alias, bool exclusive, int type, const CInifile& ini)
 {
-    R_ASSERT(!FindSoundItem(alias, false));
-    m_sound_items.resize(m_sound_items.size() + 1);
-    HUD_SOUND_ITEM& snd_item = m_sound_items.back();
+    HUD_SOUND_ITEM* const loaded = FindSoundItem(alias, false);
+    HUD_SOUND_ITEM& snd_item = loaded ? *loaded : m_sound_items.emplace_back();
+    HUD_SOUND_ITEM::StopSound(snd_item);
+    HUD_SOUND_ITEM::DestroySound(snd_item);
     HUD_SOUND_ITEM::LoadSound(section, line, snd_item, type, ini);
     snd_item.m_alias = alias;
     snd_item.m_b_exclusive = exclusive;
@@ -202,13 +203,6 @@ void HUD_SOUND_COLLECTION_LAYERED::StopSound(pcstr alias)
     for (auto& sound_item : m_sound_layered_items)
         if (sound_item.m_alias == alias)
             sound_item.StopSound(alias);
-}
-
-void HUD_SOUND_COLLECTION_LAYERED::SetPosition(pcstr alias, const Fvector& pos)
-{
-    for (auto& sound_item : m_sound_layered_items)
-        if (sound_item.m_alias == alias)
-            sound_item.SetPosition(alias, pos);
 }
 
 void HUD_SOUND_COLLECTION_LAYERED::PlaySound(pcstr alias, const Fvector& position, const IGameObject* parent, bool hud_mode, bool looped, u8 index)
@@ -238,6 +232,11 @@ void HUD_SOUND_COLLECTION_LAYERED::LoadSound(
 {
     if (!ini->line_exist(section, line))
         return;
+
+    // Of an alias the last sound is the one. The layers are copied within their list: a copy must not hold on to a
+    // sound that plays.
+    StopAllSounds();
+    std::erase_if(m_sound_layered_items, [&](const HUD_SOUND_COLLECTION& layer) { return layer.m_alias == alias; });
 
     const auto add = [&](pcstr of_section, pcstr of_line) {
         HUD_SOUND_COLLECTION& layer = m_sound_layered_items.emplace_back();

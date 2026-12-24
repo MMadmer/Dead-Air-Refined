@@ -6,7 +6,7 @@
 // (auto, the default) they run only while the CPU is the frame's bottleneck.
 #pragma once
 
-#include "xrEngine/Render.h"
+#include "da_frame_pace.h"
 
 namespace xray::render
 {
@@ -20,9 +20,7 @@ bool da_offload_auto_possible();
 // A level was loaded: its measurements start over.
 void da_offload_level_load();
 
-// The main thread's frame timing: the engine's markers, the CPU/GPU sync point's wait (QPC ticks), and
-// the end of the frame's work (OwnFrameLimit, before the engine's limiter), where the decision is made.
-void da_offload_frame_marker(IRender::FrameMarker marker);
-void da_offload_sync_wait(u64 ticks);
-void da_offload_frame_done();
+// The end of the frame's work (OwnFrameLimit, before the engine's limiter), where the decision is made; null for a frame
+// whose times say nothing (da_frame_pace.h).
+void da_offload_frame_done(const FrameTimes* times);
 } // namespace xray::render

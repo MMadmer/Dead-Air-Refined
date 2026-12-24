@@ -11,6 +11,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "player_hud.h"
 #include "ActorHelmet.h"
+#include "xrAssets/Lane.h"
 
 CCustomOutfit::CCustomOutfit()
 {
@@ -38,6 +39,14 @@ void CCustomOutfit::net_Export(NET_Packet& P)
 void CCustomOutfit::OnH_A_Chield()
 {
     inherited::OnH_A_Chield();
+    if (!smart_cast<CActor*>(H_Parent()))
+        return;
+    if (m_ActorVisual.size())
+        GEnv.Render->model_Announce(m_ActorVisual.c_str(), {});
+    if (pSettings->line_exist(cNameSect(), "npc_visual"))
+        GEnv.Render->model_Announce(pSettings->r_string(cNameSect(), "npc_visual"), {});
+    if (pSettings->line_exist(cNameSect(), "player_hud_section"))
+        player_hud::announce_hands(pSettings->r_string(cNameSect(), "player_hud_section"));
 }
 
 // A hardcoded cap here silently shaved belt slots off outfits and ate the "+1 belt slot"

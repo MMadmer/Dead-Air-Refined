@@ -5,6 +5,7 @@
 #include "FrameSchedule.h"
 
 #include "xrCore/Cpu.h"
+#include "xrCore/Prof.h"
 
 #include <algorithm>
 
@@ -132,6 +133,7 @@ void Schedule::run(const Phase first, const Phase last)
     for (size_t i = m_first[size_t(first)]; i < m_first[size_t(last) + 1]; ++i)
     {
         Entry& entry = m_entries[i];
+        const Prof::Zone zone(entry.system.name);
         const u64 start = CPU::QPC();
         entry.system.run();
         const float ms = float(double(CPU::QPC() - start) * 1000.0 / double(CPU::qpc_freq));

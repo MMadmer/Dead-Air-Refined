@@ -12,8 +12,8 @@
 #include "ContentManifest.h"
 #include "ContentPaths.h"
 
-#include <atomic>
 #include <cstdint>
+#include <stop_token>
 #include <string>
 #include <vector>
 
@@ -81,7 +81,7 @@ struct Options
     // a pass that is cancelled halfway must not cost the next launch a full rehash.
     bool trustCache{true};
     // Consulted between files so a cancelled wizard page does not have to wait out a 5 GB pass.
-    const std::atomic_bool* cancel{};
+    std::stop_token cancel;
 };
 
 bool Resolve(const ContentManifest::Manifest& manifest, const ContentPaths::Layout& paths,

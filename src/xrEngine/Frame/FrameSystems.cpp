@@ -14,6 +14,7 @@
 #include "da_snow_field.h"
 #include "device.h"
 #include "xr_input.h"
+#include "xrAssets/Lane.h"
 #include "xrCore/Animation/PosePhase.h"
 
 namespace xray::frame
@@ -37,9 +38,19 @@ void run_input()
         pInput->OnFrame();
 }
 
+// What the loaders brought is finished before the renderer makes use of it: a millisecond of a frame in play, as much as
+// there is behind the loading screen.
+void run_assets()
+{
+    constexpr u32 IN_PLAY_US = 1000, LOADING_US = 100000;
+    const bool in_play = g_pWorld && g_pWorld->bReady && !Device.dwPrecacheFrame;
+    Assets::lane().all_at_work(!in_play);
+    Assets::lane().pump(in_play ? IN_PLAY_US : LOADING_US);
+}
+
 void run_console()
 {
-    if (Console->bVisible)
+    if (Console->bVisible && Device.imgui_frame())
         Console->OnFrame();
 }
 
@@ -79,6 +90,12 @@ void run_loading_screen()
         load_screen_renderer.OnFrame();
 }
 
+void run_editor()
+{
+    if (Device.imgui_frame())
+        Device.editor().OnFrame();
+}
+
 constexpr u32 thinking = Data::Scripts | Data::Offline | Data::Objects | Data::Carried | Data::Poses | Data::Minds | Data::Bodies |
     Data::Bullets | Data::Map | Data::Sounds | Data::Windows | Data::View;
 
@@ -87,6 +104,7 @@ constexpr System systems[]{
     {"input", Phase::Input, &run_input, Data::Clock, Data::Devices | thinking},
 
     {"seasons", Phase::Time, &run_seasons, Data::Clock | Data::Objects | Data::View, Data::Clock | Data::Weather},
+    {"assets", Phase::Time, &run_assets, Data::Clock, Data::Picture},
     {"renderer", Phase::Time, [] { GEnv.Render->OnFrame(); }, Data::Clock | Data::Weather, Data::Picture},
     {"events", Phase::Time, [] { Engine.Event.OnFrame(); }, Data::Clock, thinking | Data::Picture},
     {"persistent", Phase::Time, [] { g_pGamePersistent->OnFrame(); }, Data::Clock,
@@ -104,7 +122,7 @@ constexpr System systems[]{
     {"listener", Phase::Camera, &run_listener, Data::Clock | Data::View, Data::Sounds},
 
     {"loading screen", Phase::Interface, &run_loading_screen, Data::Clock, Data::Windows},
-    {"editor", Phase::Interface, [] { Device.editor().OnFrame(); }, Data::Clock | Data::Devices, thinking | Data::Weather},
+    {"editor", Phase::Interface, &run_editor, Data::Clock | Data::Devices, thinking | Data::Weather},
     {"view", Phase::Interface, [] { Device.FixView(); }, Data::Clock, Data::View | Data::Windows | Data::Picture},
     {"particles", Phase::Interface, [] { g_pGamePersistent->UpdateParticles(); }, Data::Clock | Data::Weather | Data::Objects,
         Data::Picture},

@@ -7,15 +7,8 @@
 
 #include "GrenadeLauncher.h"
 
-CGrenadeLauncher::CGrenadeLauncher() { m_fGrenadeVel = 0.f; }
 CGrenadeLauncher::~CGrenadeLauncher() {}
 bool CGrenadeLauncher::net_Spawn(CSE_Abstract* DC) { return (inherited::net_Spawn(DC)); }
-void CGrenadeLauncher::Load(LPCSTR section)
-{
-    m_fGrenadeVel = pSettings->r_float(section, "grenade_vel");
-    inherited::Load(section);
-}
-
 void CGrenadeLauncher::net_Destroy() { inherited::net_Destroy(); }
 void CGrenadeLauncher::UpdateCL() { inherited::UpdateCL(); }
 void CGrenadeLauncher::OnH_A_Chield() { inherited::OnH_A_Chield(); }
