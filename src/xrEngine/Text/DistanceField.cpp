@@ -41,6 +41,8 @@ struct Edge
     bool curve;
     u8 channels;
     Vec low, high; // a box around it
+    double away;   // from the middle of a tile
+    double bend;   // no point of it is farther from the straight line between its ends
 
     Vec Direction(double t) const
     {
@@ -57,12 +59,20 @@ struct Edge
     {
         low = {std::min({p0.x, p1.x, p2.x}), std::min({p0.y, p1.y, p2.y})};
         high = {std::max({p0.x, p1.x, p2.x}), std::max({p0.y, p1.y, p2.y})};
+        bend = curve ? length(p1 - (p0 + p2) * .5) * .5 : 0.;
     }
     // No nearer than this.
     double Beyond(Vec p) const
     {
         const double x = std::max({low.x - p.x, 0., p.x - high.x}), y = std::max({low.y - p.y, 0., p.y - high.y});
         return std::sqrt(x * x + y * y);
+    }
+    // How far the straight line between its ends is.
+    double FromChord(Vec p) const
+    {
+        const Vec d = p2 - p0, from = p - p0;
+        const double whole = dot(d, d);
+        return length(from - d * (whole > 0. ? std::clamp(dot(from, d) / whole, 0., 1.) : 0.));
     }
 };
 
@@ -107,10 +117,12 @@ static u32 roots(double a, double b, double c, double d, double (&x)[3])
     const double q = (b * b - 3. * c) / 9., r = (b * (2. * b * b - 9. * c) + 27. * d) / 54.;
     if (r * r < q * q * q)
     {
-        const double t = std::acos(std::clamp(r / std::sqrt(q * q * q), -1., 1.)), k = -2. * std::sqrt(q);
-        x[0] = k * std::cos(t / 3.) - b / 3.;
-        x[1] = k * std::cos((t + 2. * M_PI) / 3.) - b / 3.;
-        x[2] = k * std::cos((t - 2. * M_PI) / 3.) - b / 3.;
+        // The three lie a third of a turn from each other.
+        const double third = std::cos(std::acos(std::clamp(r / std::sqrt(q * q * q), -1., 1.)) / 3.);
+        const double k = -2. * std::sqrt(q), off = std::sqrt(3. * (1. - third * third));
+        x[0] = k * third - b / 3.;
+        x[1] = k * -.5 * (third + off) - b / 3.;
+        x[2] = k * -.5 * (third - off) - b / 3.;
         return 3;
     }
     const double u = -side(r) * std::cbrt(std::abs(r) + std::sqrt(r * r - q * q * q)), v = u == 0. ? 0. : q / u;
@@ -262,12 +274,17 @@ static void cross_row(std::span<const Edge> edges, double y, xr_vector<Crossing>
             const double a = e.At(low).y, b = e.At(high).y;
             if ((a <= y) == (b <= y))
                 continue;
-            for (u32 step = 0; step < 40; ++step)
-            {
-                const double middle = (low + high) * .5;
-                ((e.At(middle).y <= y) == (a <= y) ? low : high) = middle;
-            }
-            crossings.push_back({e.At(low).x, a <= y ? 1 : -1});
+            // The root on the side of the curve's top where it rises, or falls, as this part does.
+            const double way = a <= y ? 1. : -1., k2 = e.p0.y - 2. * e.p1.y + e.p2.y, k1 = e.p1.y - e.p0.y, k0 = e.p0.y - y;
+            const double root = way * std::sqrt(std::max(k1 * k1 - k2 * k0, 0.));
+            double t = low;
+            if (!e.curve)
+                t = k0 / (e.p0.y - e.p2.y);
+            else if (k1 * way < 0.)
+                t = (root - k1) / k2;
+            else if (k1 + root != 0.)
+                t = -k0 / (k1 + root);
+            crossings.push_back({e.At(std::clamp(t, low, high)).x, a <= y ? 1 : -1});
         }
     }
     std::sort(crossings.begin(), crossings.end(), [](const Crossing& a, const Crossing& b) { return a.x < b.x; });
@@ -282,6 +299,8 @@ static void drop_false_edges(xr_vector<Fvector4>& field, u32 width, u32 height)
     constexpr float kStep = 1.001f / float(GlyphField::Range);
     const auto clash = [&](const Fvector4& a, const Fvector4& b, float step)
     {
+        if ((std::abs(b.x - a.x) >= step) + (std::abs(b.y - a.y) >= step) + (std::abs(b.z - a.z) >= step) < 2)
+            return false;
         // The channels by how much they differ. Two that do by more than the way between the texels: of the pair the
         // texel farther from the outline is the false one.
         float a0 = a.x, a1 = a.y, a2 = a.z, b0 = b.x, b1 = b.y, b2 = b.z;
@@ -300,7 +319,7 @@ static void drop_false_edges(xr_vector<Fvector4>& field, u32 width, u32 height)
                 std::swap(b0, b1);
             }
         }
-        return std::abs(b1 - a1) >= step && !(b0 == b1 && b0 == b2) && std::abs(a2 - .5f) >= std::abs(b2 - .5f);
+        return !(b0 == b1 && b0 == b2) && std::abs(a2 - .5f) >= std::abs(b2 - .5f);
     };
     xr_vector<u32> bad;
     for (u32 y = 0; y < height; ++y)
@@ -376,9 +395,49 @@ GlyphField DrawGlyphField(const GlyphOutline& outline)
     const double way = area > 0. ? -1. : 1.;
     const double reach = GlyphField::Range * texel;
     xr_vector<Fvector4> field(size_t(glyph.width) * glyph.height);
+
+    // Square tiles of texels, each with the edges that may be the nearest one of a channel somewhere in it.
+    constexpr u32 kTile = 4;
+    constexpr double tile_radius = kTile * texel * .7072;
+    const u32 across = (glyph.width + kTile - 1) / kTile;
+    xr_vector<const Edge*> near_edges;
+    xr_vector<u32> tiles(across + 1); // where each of a row begins in near_edges; an empty one lies out of the field's range
+    const auto cull = [&](u32 top_row)
+    {
+        near_edges.clear();
+        for (u32 t = 0; t < across; ++t)
+        {
+            tiles[t] = u32(near_edges.size());
+            const Vec middle{left + (t + .5) * kTile * texel, top - (top_row + kTile * .5) * texel};
+            double farthest[3]{1e30, 1e30, 1e30}, nearest = 1e30;
+            for (Edge& e : edges)
+            {
+                e.away = e.FromChord(middle);
+                nearest = std::min(nearest, e.away - e.bend);
+                for (u32 c = 0; c < 3; ++c)
+                    if (e.channels & 1 << c)
+                        farthest[c] = std::min(farthest[c], e.away + e.bend);
+            }
+            if (nearest > reach * .5 + tile_radius)
+                continue;
+            for (const Edge& e : edges)
+            {
+                double most = 0.;
+                for (u32 c = 0; c < 3; ++c)
+                    if (e.channels & 1 << c)
+                        most = std::max(most, farthest[c]);
+                if (e.away - e.bend <= most + 2. * tile_radius)
+                    near_edges.push_back(&e);
+            }
+        }
+        tiles[across] = u32(near_edges.size());
+    };
+
     xr_vector<Crossing> crossings;
     for (u32 row = 0; row < glyph.height; ++row)
     {
+        if (row % kTile == 0)
+            cull(row);
         const double y = top - (row + .5) * texel;
         cross_row(edges, y, crossings);
         size_t passed = 0;
@@ -389,6 +448,15 @@ GlyphField DrawGlyphField(const GlyphOutline& outline)
             const Vec p{left + (column + .5) * texel, y};
             for (; passed < crossings.size() && crossings[passed].x <= p.x; ++passed)
                 turns += crossings[passed].turn;
+
+            const std::span<const Edge* const> close{
+                near_edges.data() + tiles[column / kTile], near_edges.data() + tiles[column / kTile + 1]};
+            if (close.empty())
+            {
+                const float all_of = turns ? 1.f : 0.f;
+                field[size_t(row) * glyph.width + column].set(all_of, all_of, all_of, all_of);
+                continue;
+            }
 
             Distance best[3], all;
             const Edge* of[3]{};
@@ -414,11 +482,13 @@ GlyphField DrawGlyphField(const GlyphOutline& outline)
                     }
             };
             // The edges of the texel before are likely the nearest again, and the rest is out of question at once.
-            for (const Edge* e : last)
-                if (e)
+            const auto known = [&last](const Edge* e) { return e == last[0] || e == last[1] || e == last[2]; };
+            for (u32 c = 0; c < 3; ++c)
+                if (last[c] && std::find(last, last + c, last[c]) == last + c)
+                    look(*last[c]);
+            for (const Edge* e : close)
+                if (!known(e))
                     look(*e);
-            for (const Edge& e : edges)
-                look(e);
             std::copy(std::begin(of), std::end(of), last);
 
             float values[3];

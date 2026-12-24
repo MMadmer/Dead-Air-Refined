@@ -307,6 +307,7 @@ void sort_pass_items(PassList& passes)
 {
     const auto sort_range = [&passes](const TaskRange<size_t>& range)
     {
+        const Prof::Zone zone("draws: sort");
         for (size_t i = range.begin(); i != range.end(); ++i)
         {
             auto& items = passes[i]->second;
@@ -515,6 +516,7 @@ bool R_dsgraph_structure::render_matrix_parallel(bool fade)
         matrix_prepare();
         gvk::CommandList* lists[kMatrixChunks]{};
         xr_parallel_for(TaskRange<u32>(0, chunks, 1), [&](const TaskRange<u32>& range) {
+            const Prof::Zone zone("draws: objects");
             for (u32 k = range.begin(); k != range.end(); ++k)
             {
                 CBackend& cmd = RImplementation.get_context(contexts[k]).cmd_list;
@@ -739,6 +741,7 @@ void R_dsgraph_structure::render_static_parallel(bool fade)
     gvk::CommandList* lists[kStaticChunks + kMatrixChunks]{};
     const auto record = [&](const TaskRange<u32>& range)
     {
+        const Prof::Zone zone("draws: level");
         for (u32 t = range.begin(); t != range.end(); ++t)
         {
             CBackend& cmd = RImplementation.get_context(contexts[t]).cmd_list;

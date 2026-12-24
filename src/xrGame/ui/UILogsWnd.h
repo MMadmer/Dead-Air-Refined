@@ -55,7 +55,7 @@ private:
     bool m_need_reload{};
     WINDOW_LIST m_items_cache;
     WINDOW_LIST m_items_ready;
-    xr_vector<u32> m_news_in_queue;
+    xr_vector<u32> m_news_in_queue; // their numbers in the log
 
     CUIWindow* CreateItem();
     CUIWindow* ItemFromCache();
@@ -80,7 +80,7 @@ public:
 
 protected:
     void ReLoadNews();
-    void AddNewsItem(GAME_NEWS_DATA& news_data);
+    void AddNewsItem(const GAME_NEWS_DATA& news_data);
     ALife::_TIME_ID GetShiftPeriod(ALife::_TIME_ID datetime, int shift_day);
 
     void UpdateChecks(CUIWindow* w, void* d);

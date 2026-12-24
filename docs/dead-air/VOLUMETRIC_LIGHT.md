@@ -34,6 +34,11 @@ are gone; the far cascade now covers only what lies past the middle one, at a be
     or a house under the camera does not count); underground, where there is no such field, the density is the same at
     every height. Wisps 14 m across (two octaves of value noise on the integer lattice hash, `da_lattice.h`) move the
     density by up to 60 % and drift with the wind at 60 % of its speed;
+  - where a local source of wind - a blast, an anomaly, a rotor - moves the air (`da_wind_air.h`, `MODDING.md` "Wind"),
+    the wisps go with it: the noise is read where the air was up to 2.5 s ago, followed back in four steps, by two
+    walks half a turn apart, each unseen as it starts over. A flow is seen only where a walk is longer than a wisp, so
+    air of 3 m/s and more breaks them up into ones a fifth as large. The mean density and its spread stay. Where
+    nothing moves the air the picture is the same to the bit. `tools/qa/render/stirred_air.py` holds all of it;
   - the sun it sees: the finest cascade that holds the point (one hardware PCF tap; the temporal filter averages the
     jitter), times the cloud deck's shadow (`da_cloud_transmittance`, the field the ground's cloud shadow reads);
   - the previous frame's value of the cell's centre, reprojected and blended in at 0.9 while it was on screen and in

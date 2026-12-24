@@ -1,0 +1,208 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "StdAfx.h"
+
+#include "light_fixture.h"
+
+#include "LightingQuality.h"
+#include "Include/xrRender/Kinematics.h"
+#include "xrEngine/xr_object.h"
+#include "xrEngine/LightAnimLibrary.h"
+
+namespace
+{
+xr_vector<LightFixture*> burning_fixtures;
+u32 applied_quality = u32(-1);
+
+Fcolor share_of(Fcolor color, float share) { return color.mul_rgb(share); }
+
+void stand(const LightFixture::Light& light, const Fmatrix& object, IKinematics* model)
+{
+    Fmatrix at = object;
+    if (model && light.bone != BI_NONE)
+        at.mul_43(object, model->LL_GetTransform(light.bone));
+    light.render->set_rotation(at.k, at.i);
+    light.render->set_position(at.c);
+}
+} // namespace
+
+IRender_Light& LightFixture::create(IRender_Light::LT type)
+{
+    destroy();
+    main.render = GEnv.Render->light_create();
+    main.render->set_type(type);
+    return *main.render;
+}
+
+IRender_Light& LightFixture::create(IRender_Light::LT type, pcstr section)
+{
+    IRender_Light& light = create(type);
+    light.set_shadow(pSettings->read_if_exists<bool>(section, "light_shadow", true));
+    light.set_volumetric(pSettings->r_bool(section, "light_volumetric"));
+    light.set_range(pSettings->r_float(section, "light_range"));
+    light.set_cone(pSettings->r_float(section, "light_angle"));
+    if (pSettings->line_exist(section, "light_texture"))
+        light.set_texture(pSettings->r_string(section, "light_texture"));
+
+    const float brightness = pSettings->r_float(section, "light_brightness");
+    if (const CLAItem* track = LALib.FindItem(pSettings->r_string(section, "light_color_animmator")))
+        set_color(track, brightness);
+    else
+    {
+        Fcolor color = pSettings->r_fcolor(section, "light_color");
+        color.a = 1.f;
+        set_color(color.mul_rgb(brightness));
+    }
+    return light;
+}
+
+IRender_Light& LightFixture::create_ambient(float share)
+{
+    ambient.render = GEnv.Render->light_create();
+    ambient.render->set_type(IRender_Light::POINT);
+    m_ambient_share = share;
+    return *ambient.render;
+}
+
+void LightFixture::destroy()
+{
+    burn(false);
+    main = {};
+    ambient = {};
+    m_owner = nullptr;
+    m_track = nullptr;
+    m_color.set(1.f, 1.f, 1.f, 1.f);
+    m_brightness = m_main_share = m_ambient_share = 1.f;
+    m_animated = m_bounce = m_volumetric = m_bulb = false;
+}
+
+void LightFixture::burn(bool on)
+{
+    if (on == m_on)
+        return;
+    m_on = on;
+    if (on)
+    {
+        m_place = u32(burning_fixtures.size());
+        burning_fixtures.push_back(this);
+    }
+    else
+    {
+        burning_fixtures[m_place] = burning_fixtures.back();
+        burning_fixtures[m_place]->m_place = m_place;
+        burning_fixtures.pop_back();
+    }
+}
+
+void LightFixture::set_color(const Fcolor& color)
+{
+    m_track = nullptr;
+    m_color = color;
+    apply_color();
+}
+
+void LightFixture::set_color(const CLAItem* track, float brightness)
+{
+    m_track = track;
+    m_brightness = brightness;
+    apply_color();
+}
+
+void LightFixture::set_bounce(float main_share)
+{
+    m_bounce = true;
+    m_main_share = main_share;
+    apply_color();
+}
+
+void LightFixture::set_volumetric(bool wanted)
+{
+    m_volumetric = wanted;
+    main.render->set_volumetric(wanted && GameLighting::Quality() == 4);
+}
+
+bool LightFixture::bounces() const { return m_bounce && GameLighting::Quality() > 1; }
+
+void LightFixture::apply_color()
+{
+    Fcolor color = m_color;
+    if (m_track)
+    {
+        color = share_of(m_track->Calculate(Device.fTimeGlobal), m_brightness);
+        color.a = 1.f;
+    }
+    main.render->set_color(share_of(color, bounces() ? m_main_share : 1.f));
+    if (ambient.render)
+        ambient.render->set_color(share_of(color, m_ambient_share));
+}
+
+void LightFixture::apply_quality()
+{
+    if (m_volumetric)
+        main.render->set_volumetric(GameLighting::Quality() == 4);
+    if (ambient.render)
+        ambient.render->set_active(m_on && (!m_bounce || bounces()));
+    apply_color();
+}
+
+void LightFixture::follow(IGameObject& owner, bool animated)
+{
+    m_owner = &owner;
+    m_animated = animated;
+}
+
+void LightFixture::set(bool on)
+{
+    if (!main.render)
+        return;
+
+    IKinematics* model = m_owner ? smart_cast<IKinematics*>(m_owner->Visual()) : nullptr;
+    if (m_bulb && model && main.bone != BI_NONE)
+    {
+        model->LL_SetBoneVisible(main.bone, on, TRUE);
+        if (on)
+        {
+            // A hidden bone stands nowhere until the bones are computed again.
+            model->CalculateBones_Invalidate();
+            model->CalculateBones(TRUE);
+        }
+    }
+
+    burn(on);
+    if (on && m_owner)
+        place(m_owner->XFORM(), model);
+    main.render->set_active(on);
+    apply_quality();
+}
+
+void LightFixture::place(const Fmatrix& object, IKinematics* model)
+{
+    m_object = object;
+    stand(main, object, model);
+    if (ambient.render)
+        stand(ambient, object, model);
+}
+
+void LightFixture::place()
+{
+    if (!m_owner || (!m_animated && !memcmp(&m_object, &m_owner->XFORM(), sizeof(m_object))))
+        return;
+    IKinematics* model = smart_cast<IKinematics*>(m_owner->Visual());
+    if (model)
+        model->CalculateBones();
+    place(m_owner->XFORM(), model);
+}
+
+void LightFixture::update_all()
+{
+    const u32 quality = GameLighting::Quality();
+    const bool changed = std::exchange(applied_quality, quality) != quality;
+    for (LightFixture* fixture : burning_fixtures)
+    {
+        fixture->place();
+        if (changed)
+            fixture->apply_quality();
+        else if (fixture->m_track)
+            fixture->apply_color();
+    }
+}

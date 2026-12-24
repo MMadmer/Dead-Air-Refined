@@ -6,7 +6,9 @@
 #include "save_extension_container.h"
 
 #include <functional>
+#include <span>
 
+class CALifeObjectRegistry;
 class CSE_Abstract;
 struct SWeaponExtendedSaveState;
 struct SWeaponFoulingSaveState;
@@ -40,11 +42,14 @@ struct ObjectRecords
 
 // A chunk for each kind of the records. False when they cannot be saved whole.
 [[nodiscard]] bool encode(const ObjectRecords& records, ChunkMutationList& mutations);
-// What the game keeps beside the base game's records, as it is now. False when it cannot be saved whole.
-[[nodiscard]] bool capture(ChunkMutationList& mutations);
+// What the game keeps beside the base game's records of this world, as it is now. False when it cannot be saved whole.
+[[nodiscard]] bool capture(const CALifeObjectRegistry& world, ChunkMutationList& mutations);
 [[nodiscard]] bool apply_mutations(
     SaveExtensionContainer::ChunkList& chunks, ChunkMutationList mutations);
 void stage_chunks(const SaveExtensionContainer::ChunkList& chunks);
 void clear_state();
 void forget_object(const CSE_Abstract& serverObject);
+
+// The ids the loaded save says were given back last, in the order they were.
+[[nodiscard]] std::span<const u16> given_back_ids();
 }

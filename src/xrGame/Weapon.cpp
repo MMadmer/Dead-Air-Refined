@@ -14,7 +14,6 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrPhysics/MathUtils.h"
-#include "Common/object_broker.h"
 #include "player_hud.h"
 #include "GamePersistent.h"
 #include "EffectorFall.h"
@@ -27,7 +26,6 @@
 #include "Silencer.h"
 #include "GrenadeLauncher.h"
 #include "xrUICore/Windows/UIWindow.h"
-#include "ui/UIXmlInit.h"
 #include "Torch.h"
 #include "xrCore/xr_token.h"
 #include "GamePersistent.h"
@@ -37,9 +35,6 @@
 #include "alife_object_registry.h"
 
 #include <bit>
-
-#define WEAPON_REMOVE_TIME 60000
-#define ROTATION_TIME 0.25f
 
 constexpr pcstr WPN_SCOPE = "wpn_scope";
 constexpr pcstr WPN_SILENCER = "wpn_silencer";
@@ -60,8 +55,6 @@ struct WeaponExtendedRuntimeState
     CSE_ALifeItemWeapon* serverEntity{};
     u32 sectionChecksum{};
     u32 legacyCompatibilityMask{};
-    shared_str ammoSection;
-    float ammoMisfireChance{};
 };
 
 xr_flat_hash_map<u16, WeaponExtendedRuntimeState> liveWeaponExtendedStates;
@@ -83,28 +76,6 @@ CSE_ALifeItemWeapon* persistent_weapon_entity(u16 objectId)
         return nullptr;
 
     return smart_cast<CSE_ALifeItemWeapon*>(ai().alife().objects().object(objectId, true));
-}
-
-float weapon_ammo_misfire_chance(CWeapon& weapon)
-{
-    if (weapon.m_ammoType >= weapon.m_ammoTypes.size())
-        return 0.f;
-
-    const shared_str& ammoSection = weapon.m_ammoTypes[weapon.m_ammoType];
-    const auto state = liveWeaponExtendedStates.find(weapon.ID());
-    if (state != liveWeaponExtendedStates.end() && state->second.weapon == &weapon)
-    {
-        WeaponExtendedRuntimeState& runtime = state->second;
-        if (runtime.ammoSection != ammoSection)
-        {
-            runtime.ammoSection = ammoSection;
-            runtime.ammoMisfireChance = clampr(
-                pSettings->read_if_exists<float>(ammoSection, "misfire_chance", 0.f), 0.f, 0.99f);
-        }
-        return runtime.ammoMisfireChance;
-    }
-
-    return clampr(pSettings->read_if_exists<float>(ammoSection, "misfire_chance", 0.f), 0.f, 0.99f);
 }
 
 bool valid_weapon_extended_record(const SWeaponExtendedSaveState& record)
@@ -160,63 +131,18 @@ u32 read_weapon_extended_u32(const u8*& cursor)
 
 BOOL b_toggle_weapon_aim = FALSE;
 
-static class CUIWpnScopeXmlManager : public pureUIReset
-{
-    CUIXml m_xml;
-    bool m_loaded{};
-
-    void Load()
-    {
-        m_loaded = m_xml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "scopes.xml");
-    }
-
-    void Clear()
-    {
-        m_xml.ClearInternal();
-        m_loaded = false;
-    }
-
-public:
-    void Init()
-    {
-        if (m_loaded)
-            return;
-
-        Load();
-        Device.seqUIReset.Add(this);
-    }
-
-    void OnUIReset() override
-    {
-        Clear();
-        if (g_pGameLevel)
-            Load();
-    }
-
-    CUIXml& operator*()
-    {
-        return m_xml;
-    }
-} pWpnScopeXml;
-
 CWeapon::CWeapon()
 {
     SetState(eHidden);
     SetNextState(eHidden);
     m_sub_state = eSubstateReloadBegin;
-    m_bTriStateReload = false;
     m_condition_type = 0;
     m_nearwall_last_hud_fov = psHUD_FOV;
     SetDefaults();
 
-    m_Offset.identity();
-    m_StrapOffset.identity();
 
     iAmmoElapsed = -1;
-    iMagazineSize = -1;
     m_ammoType = 0;
-
-    eHandDependence = hdNone;
 
     m_zoom_params.m_fCurrentZoomFactor = g_fov;
     m_zoom_params.m_fZoomRotationFactor = 0.f;
@@ -226,20 +152,14 @@ CWeapon::CWeapon()
     m_pCurrentAmmo = nullptr;
 
     m_pFlameParticles2 = nullptr;
-    m_sFlameParticles2 = nullptr;
 
     m_fCurrentCartirdgeDisp = 1.f;
 
-    m_strap_bone0 = nullptr;
-    m_strap_bone1 = nullptr;
-    m_StrapOffset.identity();
     m_strapped_mode = false;
-    m_can_be_strapped = false;
     m_ef_main_weapon_type = u32(-1);
     m_ef_weapon_type = u32(-1);
     m_UIScope = nullptr;
     m_set_next_ammoType_on_reload = undefined_ammo_type;
-    m_crosshair_inertion = 0.f;
     m_activation_speed_is_overriden = false;
     m_cur_scope = 0;
     m_bRememberActorNVisnStatus = false;
@@ -254,7 +174,6 @@ CWeapon::~CWeapon()
         liveWeaponExtendedStates.erase(state);
 
     xr_delete(m_UIScope);
-    delete_data(m_scopes);
 }
 
 void CWeapon::Hit(SHit* pHDS)
@@ -345,13 +264,10 @@ void CWeapon::UpdateFireDependencies_internal()
         {
             // 3rd person or no parent
             Fmatrix& parent = XFORM();
-            Fvector& fp = vLoadedFirePoint;
-            Fvector& fp2 = vLoadedFirePoint2;
-            Fvector& sp = vLoadedShellPoint;
 
-            parent.transform_tiny(m_current_firedeps.vLastFP, fp);
-            parent.transform_tiny(m_current_firedeps.vLastFP2, fp2);
-            parent.transform_tiny(m_current_firedeps.vLastSP, sp);
+            parent.transform_tiny(m_current_firedeps.vLastFP, m_weapon_def->fire_point);
+            parent.transform_tiny(m_current_firedeps.vLastFP2, m_weapon_def->second_fire_point);
+            parent.transform_tiny(m_current_firedeps.vLastSP, m_weapon_def->shell_point);
 
             m_current_firedeps.vLastFD.set(0.f, 0.f, 1.f);
             parent.transform_dir(m_current_firedeps.vLastFD);
@@ -362,23 +278,30 @@ void CWeapon::UpdateFireDependencies_internal()
     }
 }
 
+combat::IWeaponMount* CWeapon::hands()
+{
+    CEntity* holder = smart_cast<CEntity*>(H_Parent());
+    return holder ? holder->weapon_mount() : nullptr;
+}
+
+combat::Line CWeapon::LineOfFire()
+{
+    if (combat::IWeaponMount* mount = hands())
+        return mount->aim();
+    return {get_LastFP(), get_LastFD()};
+}
+
 void CWeapon::ForceUpdateFireParticles()
 {
     if (!GetHUDmode())
     { // update particlesXFORM real bullet direction
 
-        if (!H_Parent())
+        combat::IWeaponMount* mount = hands();
+        if (!mount)
             return;
-
-        CEntity* parent = smart_cast<CEntity*>(H_Parent());
-        if (!parent)
-            return;
-
-        Fvector p, d;
-        parent->g_fireParams(this, p, d);
 
         Fmatrix _pxf = Fidentity;
-        _pxf.k = d;
+        _pxf.k = mount->aim().direction;
         Fvector::generate_orthonormal_basis_normalized(_pxf.k, _pxf.j, _pxf.i);
         _pxf.c = XFORM().c;
 
@@ -389,363 +312,18 @@ void CWeapon::ForceUpdateFireParticles()
 void CWeapon::Load(LPCSTR section)
 {
     inherited::Load(section);
-    CShootingObject::Load(section);
+    m_weapon_def = &def_of<WeaponDef>(section);
+    CShootingObject::Load(*m_weapon_def);
 
-    if (pSettings->line_exist(section, "flame_particles_2"))
-        m_sFlameParticles2 = pSettings->r_string(section, "flame_particles_2");
-
-    // load ammo classes
-    m_ammoTypes.clear();
-    LPCSTR S = pSettings->r_string(section, "ammo_class");
-    if (S && S[0])
-    {
-        string128 _ammoItem;
-        int count = _GetItemCount(S);
-        for (int it = 0; it < count; ++it)
-        {
-            _GetItem(S, it, _ammoItem);
-            m_ammoTypes.push_back(_ammoItem);
-        }
-    }
-
-    iAmmoElapsed = pSettings->r_s32(section, "ammo_elapsed");
-    iMagazineSize = pSettings->r_s32(section, "ammo_mag_size");
-
-    ////////////////////////////////////////////////////
-    // дисперсия стрельбы
-
-    //подбрасывание камеры во время отдачи
-    u8 rm = READ_IF_EXISTS(pSettings, r_u8, section, "cam_return", 1);
-    cam_recoil.ReturnMode = (rm == 1);
-
-    rm = READ_IF_EXISTS(pSettings, r_u8, section, "cam_return_stop", 0);
-    cam_recoil.StopReturn = (rm == 1);
-
-    float temp_f = 0.0f;
-    temp_f = pSettings->r_float(section, "cam_relax_speed");
-    cam_recoil.RelaxSpeed = _abs(deg2rad(temp_f));
-    VERIFY(!fis_zero(cam_recoil.RelaxSpeed));
-    if (fis_zero(cam_recoil.RelaxSpeed))
-    {
-        cam_recoil.RelaxSpeed = EPS_L;
-    }
-
-    cam_recoil.RelaxSpeed_AI = cam_recoil.RelaxSpeed;
-    if (pSettings->line_exist(section, "cam_relax_speed_ai"))
-    {
-        temp_f = pSettings->r_float(section, "cam_relax_speed_ai");
-        cam_recoil.RelaxSpeed_AI = _abs(deg2rad(temp_f));
-        VERIFY(!fis_zero(cam_recoil.RelaxSpeed_AI));
-        if (fis_zero(cam_recoil.RelaxSpeed_AI))
-        {
-            cam_recoil.RelaxSpeed_AI = EPS_L;
-        }
-    }
-    temp_f = pSettings->r_float(section, "cam_max_angle");
-    cam_recoil.MaxAngleVert = _abs(deg2rad(temp_f));
-    VERIFY(!fis_zero(cam_recoil.MaxAngleVert));
-    if (fis_zero(cam_recoil.MaxAngleVert))
-    {
-        cam_recoil.MaxAngleVert = EPS;
-    }
-
-    temp_f = pSettings->r_float(section, "cam_max_angle_horz");
-    cam_recoil.MaxAngleHorz = _abs(deg2rad(temp_f));
-    VERIFY(!fis_zero(cam_recoil.MaxAngleHorz));
-    if (fis_zero(cam_recoil.MaxAngleHorz))
-    {
-        cam_recoil.MaxAngleHorz = EPS;
-    }
-
-    temp_f = pSettings->r_float(section, "cam_step_angle_horz");
-    cam_recoil.StepAngleHorz = deg2rad(temp_f);
-
-    cam_recoil.DispersionFrac = _abs(READ_IF_EXISTS(pSettings, r_float, section, "cam_dispersion_frac", 0.7f));
-
-    //подбрасывание камеры во время отдачи в режиме zoom ==> ironsight or scope
-    // zoom_cam_recoil.Clone( cam_recoil ); ==== нельзя !!!!!!!!!!
-    zoom_cam_recoil.RelaxSpeed = cam_recoil.RelaxSpeed;
-    zoom_cam_recoil.RelaxSpeed_AI = cam_recoil.RelaxSpeed_AI;
-    zoom_cam_recoil.DispersionFrac = cam_recoil.DispersionFrac;
-    zoom_cam_recoil.MaxAngleVert = cam_recoil.MaxAngleVert;
-    zoom_cam_recoil.MaxAngleHorz = cam_recoil.MaxAngleHorz;
-    zoom_cam_recoil.StepAngleHorz = cam_recoil.StepAngleHorz;
-
-    zoom_cam_recoil.ReturnMode = cam_recoil.ReturnMode;
-    zoom_cam_recoil.StopReturn = cam_recoil.StopReturn;
-
-    if (pSettings->line_exist(section, "zoom_cam_relax_speed"))
-    {
-        zoom_cam_recoil.RelaxSpeed = _abs(deg2rad(pSettings->r_float(section, "zoom_cam_relax_speed")));
-        VERIFY(!fis_zero(zoom_cam_recoil.RelaxSpeed));
-        if (fis_zero(zoom_cam_recoil.RelaxSpeed))
-        {
-            zoom_cam_recoil.RelaxSpeed = EPS_L;
-        }
-    }
-    if (pSettings->line_exist(section, "zoom_cam_relax_speed_ai"))
-    {
-        zoom_cam_recoil.RelaxSpeed_AI = _abs(deg2rad(pSettings->r_float(section, "zoom_cam_relax_speed_ai")));
-        VERIFY(!fis_zero(zoom_cam_recoil.RelaxSpeed_AI));
-        if (fis_zero(zoom_cam_recoil.RelaxSpeed_AI))
-        {
-            zoom_cam_recoil.RelaxSpeed_AI = EPS_L;
-        }
-    }
-    if (pSettings->line_exist(section, "zoom_cam_max_angle"))
-    {
-        zoom_cam_recoil.MaxAngleVert = _abs(deg2rad(pSettings->r_float(section, "zoom_cam_max_angle")));
-        VERIFY(!fis_zero(zoom_cam_recoil.MaxAngleVert));
-        if (fis_zero(zoom_cam_recoil.MaxAngleVert))
-        {
-            zoom_cam_recoil.MaxAngleVert = EPS;
-        }
-    }
-    if (pSettings->line_exist(section, "zoom_cam_max_angle_horz"))
-    {
-        zoom_cam_recoil.MaxAngleHorz = _abs(deg2rad(pSettings->r_float(section, "zoom_cam_max_angle_horz")));
-        VERIFY(!fis_zero(zoom_cam_recoil.MaxAngleHorz));
-        if (fis_zero(zoom_cam_recoil.MaxAngleHorz))
-        {
-            zoom_cam_recoil.MaxAngleHorz = EPS;
-        }
-    }
-    if (pSettings->line_exist(section, "zoom_cam_step_angle_horz"))
-    {
-        zoom_cam_recoil.StepAngleHorz = deg2rad(pSettings->r_float(section, "zoom_cam_step_angle_horz"));
-    }
-    if (pSettings->line_exist(section, "zoom_cam_dispersion_frac"))
-    {
-        zoom_cam_recoil.DispersionFrac = _abs(pSettings->r_float(section, "zoom_cam_dispersion_frac"));
-    }
-
-    m_pdm.m_fPDM_disp_base = READ_IF_EXISTS(pSettings, r_float, section, "PDM_disp_base", 1.0f);
-    m_pdm.m_fPDM_disp_vel_factor = READ_IF_EXISTS(pSettings, r_float, section, "PDM_disp_vel_factor", 1.0f);
-    m_pdm.m_fPDM_disp_accel_factor = READ_IF_EXISTS(pSettings, r_float, section, "PDM_disp_accel_factor", 1.0f);
-    m_pdm.m_fPDM_disp_crouch = READ_IF_EXISTS(pSettings, r_float, section, "PDM_disp_crouch", 1.0f);
-    m_pdm.m_fPDM_disp_crouch_no_acc = READ_IF_EXISTS(pSettings, r_float, section, "PDM_disp_crouch_no_acc", 1.0f);
-
-    m_crosshair_inertion = READ_IF_EXISTS(pSettings, r_float, section, "crosshair_inertion", 5.91f);
-    m_first_bullet_controller.load(section);
-    fireDispersionConditionFactor = pSettings->r_float(section, "fire_dispersion_condition_factor");
-
-    m_hud_fov_add_mod = READ_IF_EXISTS(pSettings, r_float, section, "hud_fov_addition_modifier", 0.0f);
-    // Per-item hud fov multipliers live in the HUD section (the Gunslinger convention -
-    // their patcher reads GetHUDSection), with the item section as the fallback.
-    {
-        pcstr fov_sect = section;
-        if (hud_sect.size() && pSettings->section_exist(hud_sect) &&
-            pSettings->line_exist(hud_sect, "hud_fov_factor"))
-            fov_sect = hud_sect.c_str();
-        m_hud_fov_factor = READ_IF_EXISTS(pSettings, r_float, fov_sect, "hud_fov_factor", 1.0f);
-        m_hud_fov_zoom_factor =
-            READ_IF_EXISTS(pSettings, r_float, fov_sect, "hud_fov_zoom_factor", m_hud_fov_factor);
-        // An absolute hud fov in degrees: the item is framed the same on every fov / hud_fov
-        // setting and never yields to the near-wall pull. A device held at the face (the PDA)
-        // is authored for one framing; on a narrow fov the factor path grew it past the screen.
-        m_hud_fov_absolute = READ_IF_EXISTS(pSettings, r_float, fov_sect, "hud_fov_absolute", 0.0f);
-    }
-    m_nearwall_dist_min = READ_IF_EXISTS(pSettings, r_float, section, "nearwall_dist_min", 0.5f);
-    m_nearwall_dist_max = READ_IF_EXISTS(pSettings, r_float, section, "nearwall_dist_max", 1.0f);
-    m_nearwall_target_hud_fov = READ_IF_EXISTS(pSettings, r_float, section, "nearwall_target_hud_fov", 0.27f);
-    m_nearwall_speed_mod = READ_IF_EXISTS(pSettings, r_float, section, "nearwall_speed_mod", 10.0f);
-
-    // modified by Peacemaker [17.10.08]
-    if (pSettings->line_exist(section, "misfire_start_condition") ||
-        pSettings->line_exist(section, "misfire_end_condition") ||
-        pSettings->line_exist(section, "misfire_start_prob") ||
-        pSettings->line_exist(section, "misfire_end_prob"))
-    {
-        misfireStartCondition   = pSettings->r_float(section, "misfire_start_condition");
-        misfireEndCondition     = pSettings->r_float(section, "misfire_end_condition");
-        misfireStartProbability = pSettings->r_float(section, "misfire_start_prob");
-        misfireEndProbability   = pSettings->r_float(section, "misfire_end_prob");
-    }
-    else
-    {
-        misfireUseOldFormula    = true;
-
-        misfireProbability      = pSettings->r_float(section, "misfire_probability");
-        misfireConditionK       = pSettings->read_if_exists<float>(section, "misfire_condition_k", 1.0f);
-
-        // For UI indicators to work correctly, rough estimate values
-        misfireStartCondition   = 0.95f;
-        misfireEndCondition     = 0.0f;
-        misfireStartProbability = misfireProbability;
-        misfireEndProbability   = (misfireProbability + misfireConditionK) * 0.25f;
-    }
-
-    // Condition above which a weapon never starts to misfire, so a gun in good repair stays
-    // reliable whatever curve its own section asks for. Data driven rather than a literal
-    // here: a global default in [inventory] that an addon can retune, and a per weapon
-    // override on top of it. 1.0 disables the cap and restores the stock curve.
-    const float misfireCeilingDefault =
-        pSettings->read_if_exists<float>("inventory", "misfire_condition_ceiling", 0.75f);
-    misfireConditionCeiling =
-        pSettings->read_if_exists<float>(section, "misfire_condition_ceiling", misfireCeilingDefault);
-    clamp(misfireConditionCeiling, 0.0f, 1.0f);
-
-    // Fault rework tuning: how many rounds, scaled by condition_coeff and the per-shot wear, a
-    // weapon fires before its parts foul, deform and break. The engine defaults reproduce the
-    // stock expected values; [inventory] retunes the game, the weapon section one weapon.
-    const auto read_fault_key = [&](pcstr key, float fallback)
-    {
-        const float global = pSettings->read_if_exists<float>("inventory", key, fallback);
-        const float value = pSettings->read_if_exists<float>(section, key, global);
-        return (_valid(value) && value > 0.f) ? value : fallback;
-    };
-    faultFoulingRounds = read_fault_key("fault_fouling_rounds", 50.f);
-    faultFoulingRepeat = read_fault_key("fault_fouling_repeat", 0.5f);
-    faultDeformRounds = read_fault_key("fault_deform_rounds", 100.f);
-    faultBreakRounds = read_fault_key("fault_break_rounds", 250.f);
-
-    conditionDecreasePerShot = pSettings->r_float(section, "condition_shot_dec");
-    conditionDecreasePerQueueShot = pSettings->read_if_exists<float>(section, "condition_queue_shot_dec", conditionDecreasePerShot);
-
-    vLoadedFirePoint = pSettings->r_fvector3(section, "fire_point");
-    vLoadedFirePoint2 = pSettings->read_if_exists<Fvector3>(section, "fire_point2", vLoadedFirePoint);
-
-    // hands
-    eHandDependence = EHandDependence(pSettings->r_s32(section, "hand_dependence"));
-
-    m_bIsSingleHanded = pSettings->read_if_exists<bool>(section, "single_handed", true);
-
-    // информация о возможных апгрейдах и их визуализации в инвентаре
-    m_eScopeStatus = (ALife::EWeaponAddonStatus)pSettings->r_s32(section, "scope_status");
-    m_eSilencerStatus = (ALife::EWeaponAddonStatus)pSettings->r_s32(section, "silencer_status");
-    m_eGrenadeLauncherStatus = (ALife::EWeaponAddonStatus)pSettings->r_s32(section, "grenade_launcher_status");
-
-    m_zoom_params.m_bZoomEnabled = !!pSettings->r_bool(section, "zoom_enabled");
-    m_zoom_params.m_fZoomRotateTime = READ_IF_EXISTS(pSettings, r_float, section, "zoom_rotate_time", ROTATION_TIME);
-
-    if (m_eScopeStatus == ALife::eAddonAttachable)
-    {
-        if (pSettings->line_exist(section, "scopes_sect"))
-        {
-            LPCSTR str = pSettings->r_string(section, "scopes_sect");
-            for (int i = 0, count = _GetItemCount(str); i < count; ++i)
-            {
-                string128 scope_section;
-                _GetItem(str, i, scope_section);
-                m_scopes.push_back(scope_section);
-            }
-        }
-        else
-        {
-            m_scopes.push_back(section);
-        }
-    }
-    else if (m_eScopeStatus == ALife::eAddonPermanent)
-    {
-        m_zoom_params.m_fScopeZoomFactor = pSettings->r_float(cNameSect(), "scope_zoom_factor");
-        const shared_str scopeTexture = GetScopeTextureName(cNameSect().c_str());
-        if (scopeTexture.size())
-        {
-            m_UIScope = xr_new<CUIWindow>("Scope UI");
-            LoadScope(scopeTexture);
-        }
-    }
-
-    if (m_eSilencerStatus == ALife::eAddonAttachable)
-    {
-        m_sSilencerName = pSettings->r_string(section, "silencer_name");
-        m_iSilencerX = pSettings->r_s32(section, "silencer_x");
-        m_iSilencerY = pSettings->r_s32(section, "silencer_y");
-    }
-
-    if (m_eGrenadeLauncherStatus == ALife::eAddonAttachable)
-    {
-        m_sGrenadeLauncherName = pSettings->r_string(section, "grenade_launcher_name");
-        m_iGrenadeLauncherX = pSettings->r_s32(section, "grenade_launcher_x");
-        m_iGrenadeLauncherY = pSettings->r_s32(section, "grenade_launcher_y");
-    }
-
-    InitAddons();
-    if (pSettings->line_exist(section, "weapon_remove_time"))
-        m_dwWeaponRemoveTime = pSettings->r_u32(section, "weapon_remove_time");
-    else
-        m_dwWeaponRemoveTime = WEAPON_REMOVE_TIME;
-
-    if (pSettings->line_exist(section, "auto_spawn_ammo"))
-        m_bAutoSpawnAmmo = pSettings->r_bool(section, "auto_spawn_ammo");
-    else
-        m_bAutoSpawnAmmo = TRUE;
-
-    m_zoom_params.m_bHideCrosshairInZoom = true;
-
-    if (pSettings->line_exist(hud_sect, "zoom_hide_crosshair"))
-        m_zoom_params.m_bHideCrosshairInZoom = !!pSettings->r_bool(hud_sect, "zoom_hide_crosshair");
-
-    Fvector def_dof;
-    def_dof.set(-1, -1, -1);
-    m_zoom_params.m_ZoomDof = READ_IF_EXISTS(pSettings, r_fvector3, section, "zoom_dof",Fvector().set(-1, -1, -1));
-    m_zoom_params.m_bZoomDofEnabled = !def_dof.similar(m_zoom_params.m_ZoomDof);
-
-    m_zoom_params.m_ReloadDof = READ_IF_EXISTS(pSettings, r_fvector4, section, "reload_dof",Fvector4().set(-1, -1, -1, -1));
-    m_zoom_params.m_ReloadEmptyDof = READ_IF_EXISTS(pSettings, r_fvector4, section, "reload_empty_dof", Fvector4().set(-1, -1, -1, -1));
-
-    m_bHasTracers = !!READ_IF_EXISTS(pSettings, r_bool, section, "tracers", true);
-    m_u8TracerColorID = READ_IF_EXISTS(pSettings, r_u8, section, "tracers_color_ID", u8(-1));
-
-    string256 temp;
-    for (u32 i = egdNovice; i < egdCount; ++i)
-    {
-        strconcat(temp, "hit_probability_", get_token_name(difficulty_type_token, static_cast<int>(i)));
-        m_hit_probability[i] = READ_IF_EXISTS(pSettings, r_float, section, temp, 1.f);
-    }
-
-    m_zoom_params.m_bUseDynamicZoom = READ_IF_EXISTS(pSettings, r_bool, section, "scope_dynamic_zoom", false);
-    m_zoom_params.m_sUseZoomPostprocess = nullptr;
-    m_zoom_params.m_sUseBinocularVision = nullptr;
-
-    // Added by Axel, to enable optional condition use on any item
-    m_flags.set(FUsingCondition, READ_IF_EXISTS(pSettings, r_bool, section, "use_condition", true));
+    iAmmoElapsed = m_weapon_def->loaded;
+    m_flags.set(FUsingCondition, m_weapon_def->uses_condition);
+    m_ef_main_weapon_type = m_weapon_def->main_kind;
+    m_ef_weapon_type = m_weapon_def->kind;
+    Refit();
 }
-
-void CWeapon::LoadScope(const shared_str& section)
-{
-    pWpnScopeXml.Init();
-    R_ASSERT(m_UIScope);
-    // A weapon pack whose configs name a reticle its scopes.xml lacks zooms without one instead of ending the game.
-    if (!CUIXmlInit::InitWindow(*pWpnScopeXml, section.c_str(), 0, m_UIScope, false))
-        Msg("! weapon [%s]: scope [%s] is not in scopes.xml, zoomed without a reticle", cNameSect().c_str(), section.c_str());
-}
-
-shared_str CWeapon::GetScopeTextureName(pcstr section) const
-{
-    const pcstr key = psActorFlags.test(AF_OPEN_SCOPES) ? "scope_texture_open" : "scope_texture";
-    const pcstr texture = READ_IF_EXISTS(pSettings, r_string, section, key, nullptr);
-    return texture ? texture : "";
-}
-
-void CWeapon::LoadFireParams(LPCSTR section)
-{
-    cam_recoil.Dispersion = deg2rad(pSettings->r_float(section, "cam_dispersion"));
-    cam_recoil.DispersionInc = 0.0f;
-
-    if (pSettings->line_exist(section, "cam_dispersion_inc"))
-    {
-        cam_recoil.DispersionInc = deg2rad(pSettings->r_float(section, "cam_dispersion_inc"));
-    }
-
-    zoom_cam_recoil.Dispersion = cam_recoil.Dispersion;
-    zoom_cam_recoil.DispersionInc = cam_recoil.DispersionInc;
-
-    if (pSettings->line_exist(section, "zoom_cam_dispersion"))
-    {
-        zoom_cam_recoil.Dispersion = deg2rad(pSettings->r_float(section, "zoom_cam_dispersion"));
-    }
-    if (pSettings->line_exist(section, "zoom_cam_dispersion_inc"))
-    {
-        zoom_cam_recoil.DispersionInc = deg2rad(pSettings->r_float(section, "zoom_cam_dispersion_inc"));
-    }
-
-    CShootingObject::LoadFireParams(section);
-};
 
 bool CWeapon::net_Spawn(CSE_Abstract* DC)
 {
-    m_fRTZoomFactor = m_zoom_params.m_fScopeZoomFactor;
     const bool bResult = inherited::net_Spawn(DC);
     CSE_Abstract* e = (CSE_Abstract*)(DC);
     CSE_ALifeItemWeapon* E = smart_cast<CSE_ALifeItemWeapon*>(e);
@@ -798,7 +376,7 @@ bool CWeapon::net_Spawn(CSE_Abstract* DC)
         m_ammoType = 0;
     }
 
-    m_DefaultCartridge.Load(m_ammoTypes[m_ammoType].c_str(), m_ammoType);
+    m_DefaultCartridge.Load(m_ammoTypes[m_ammoType], m_ammoType);
     if (iAmmoElapsed)
     {
         m_fCurrentCartirdgeDisp = m_DefaultCartridge.param_s.kDisp;
@@ -814,7 +392,7 @@ bool CWeapon::net_Spawn(CSE_Abstract* DC)
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
     m_bAmmoWasSpawned = false;
 
-    if (m_bLightShotEnabled)
+    if (m_weapon_def->flashes)
         Light_Create();
 
     return bResult;
@@ -845,7 +423,7 @@ void CWeapon::net_Destroy()
 BOOL CWeapon::IsUpdating()
 {
     bool bIsActiveItem = m_pInventory && m_pInventory->ActiveItem() == this;
-    return bIsActiveItem || bWorking; // || IsPending() || getVisible();
+    return bIsActiveItem || IsWorking(); // || IsPending() || getVisible();
 }
 
 void CWeapon::net_Export(NET_Packet& P)
@@ -1395,7 +973,7 @@ void CWeapon::SetDefaults()
 void CWeapon::UpdatePosition(const Fmatrix& trans)
 {
     Position().set(trans.c);
-    XFORM().mul(trans, m_strapped_mode ? m_StrapOffset : m_Offset);
+    XFORM().mul(trans, m_strapped_mode ? m_weapon_def->strapped_place : m_weapon_def->place);
     VERIFY(!fis_zero(DET(renderable.xform)));
 }
 
@@ -1529,7 +1107,6 @@ void CWeapon::SpawnAmmo(u32 boxCurr, LPCSTR ammoSect, u32 ParentID)
     {
         CSE_ALifeItemAmmo* l_pA = smart_cast<CSE_ALifeItemAmmo*>(D);
         R_ASSERT(l_pA);
-        l_pA->m_boxSize = (u16)pSettings->r_s32(ammoSect, "box_size");
         D->s_name = ammoSect;
         D->set_name_replace("");
         D->s_RP = 0xff;
@@ -1609,55 +1186,23 @@ CWeapon::SCompareStats CWeapon::CompareStats() const
     SCompareStats stats;
     // the first ammunition, as the hint's damage bar counts it: a loaded special round would
     // otherwise make the same rifle better than its twin
-    const float k_hit = m_ammoTypes.empty() ? 1.0f : pSettings->read_if_exists<float>(m_ammoTypes[0], "k_hit", 1.0f);
-    stats.damage = fvHitPower[egdMaster] * k_hit;
-    const float shot_time = GetActorShotTime();
-    stats.rpm = shot_time > EPS ? 60.0f / shot_time : 0.0f;
-    stats.dispersion = fireDispersionBase;
-    stats.recoil = cam_recoil.Dispersion;
-    stats.aim_time = m_zoom_params.m_fZoomRotateTime;
-    stats.bullet_speed = m_fStartBulletSpeed;
-    stats.wear = conditionDecreasePerShot;
-    stats.magazine = iMagazineSize;
+    const float k_hit = m_ammoTypes.empty() ? 1.0f : def_of<AmmoDef>(m_ammoTypes[0]).round.param_s.kHit;
+    stats.damage = m_stats.hit_power[combat::master] * k_hit;
+    stats.rpm = m_stats.actor_interval > EPS ? 60.0f / m_stats.actor_interval : 0.0f;
+    stats.dispersion = m_stats.dispersion;
+    stats.recoil = m_stats.recoil.Dispersion;
+    stats.aim_time = m_weapon_def->zoom_time;
+    stats.bullet_speed = m_stats.bullet_speed;
+    stats.wear = m_stats.wear;
+    stats.magazine = m_stats.magazine;
     return stats;
 }
 
-float CWeapon::GetConditionMisfireProbability() const
-{
-    const float condition = GetCondition();
-    if (condition > misfireConditionCeiling)
-        return 0.0f;
-
-    float mis;
-    if (misfireUseOldFormula)
-    {
-        if (condition > 0.95f) // the old formula's own floor, kept for a disabled ceiling
-            return 0.0f;
-        mis = misfireProbability + powf(1.f - condition, 3.f) * misfireConditionK;
-    }
-    else // modified by Peacemaker [17.10.08]
-    {
-        const float startCondition = _min(misfireStartCondition, misfireConditionCeiling);
-        const float endCondition = _min(misfireEndCondition, startCondition);
-
-        if (condition > startCondition)
-            return 0.0f;
-        if (condition < endCondition)
-            return misfireEndProbability;
-        mis = misfireStartProbability +
-            ((startCondition - condition) * // condition goes from 1.f to 0.f
-                (misfireEndProbability - misfireStartProbability) / // probability goes from 0.f to 1.f
-                ((startCondition == endCondition) ? // !!!say "No" to devision by zero
-                    startCondition :
-                    (startCondition - endCondition)));
-    }
-    clamp(mis, 0.0f, 0.99f);
-    return mis;
-}
+float CWeapon::GetConditionMisfireProbability() const { return m_stats.misfire.chance(GetCondition()); }
 
 BOOL CWeapon::CheckForMisfire()
 {
-    float probability = weapon_ammo_misfire_chance(*this);
+    float probability = m_ammoType < m_ammoTypes.size() ? def_of<AmmoDef>(m_ammoTypes[m_ammoType]).misfire_chance : 0.f;
     if (m_condition_type & 0x8000)
         probability += 0.01f;
     if (m_condition_type & 0x10000)
@@ -1701,50 +1246,50 @@ BOOL CWeapon::IsMisfire() const { return bMisfire; }
 void CWeapon::Reload() { OnZoomOut(); }
 bool CWeapon::IsGrenadeLauncherAttached() const
 {
-    return (ALife::eAddonAttachable == m_eGrenadeLauncherStatus &&
+    return (ALife::eAddonAttachable == m_fit.launcher.status &&
                0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher)) ||
-        ALife::eAddonPermanent == m_eGrenadeLauncherStatus;
+        ALife::eAddonPermanent == m_fit.launcher.status;
 }
 
 bool CWeapon::IsScopeAttached() const
 {
-    return (ALife::eAddonAttachable == m_eScopeStatus &&
+    return (ALife::eAddonAttachable == m_fit.scope &&
                0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonScope)) ||
-        ALife::eAddonPermanent == m_eScopeStatus;
+        ALife::eAddonPermanent == m_fit.scope;
 }
 
 bool CWeapon::IsSilencerAttached() const
 {
-    return (ALife::eAddonAttachable == m_eSilencerStatus &&
+    return (ALife::eAddonAttachable == m_fit.silencer.status &&
                0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonSilencer)) ||
-        ALife::eAddonPermanent == m_eSilencerStatus;
+        ALife::eAddonPermanent == m_fit.silencer.status;
 }
 
 ALife::EWeaponAddonStatus CWeapon::get_GrenadeLauncherStatus() const
 {
-    if (m_eGrenadeLauncherStatus != ALife::eAddonPermanent && !IsGrenadeLauncherAttached() &&
+    if (m_fit.launcher.status != ALife::eAddonPermanent && !IsGrenadeLauncherAttached() &&
         HasConditionType(eWeaponConditionGrenadeLauncherMount))
         return ALife::eAddonDisabled;
 
-    return m_eGrenadeLauncherStatus;
+    return m_fit.launcher.status;
 }
 
 ALife::EWeaponAddonStatus CWeapon::get_ScopeStatus() const
 {
-    if (m_eScopeStatus != ALife::eAddonPermanent && !IsScopeAttached() &&
+    if (m_fit.scope != ALife::eAddonPermanent && !IsScopeAttached() &&
         HasConditionType(eWeaponConditionScopeMount))
         return ALife::eAddonDisabled;
 
-    return m_eScopeStatus;
+    return m_fit.scope;
 }
 
 ALife::EWeaponAddonStatus CWeapon::get_SilencerStatus() const
 {
-    if (m_eSilencerStatus != ALife::eAddonPermanent && !IsSilencerAttached() &&
+    if (m_fit.silencer.status != ALife::eAddonPermanent && !IsSilencerAttached() &&
         HasConditionType(eWeaponConditionSilencerMount))
         return ALife::eAddonDisabled;
 
-    return m_eSilencerStatus;
+    return m_fit.silencer.status;
 }
 
 bool CWeapon::GrenadeLauncherAttachable() { return get_GrenadeLauncherStatus() == ALife::eAddonAttachable; }
@@ -1753,82 +1298,25 @@ bool CWeapon::SilencerAttachable() { return get_SilencerStatus() == ALife::eAddo
 
 bool CWeapon::AddonFits(PIItem addon)
 {
-    const pcstr section = addon->object().cNameSect().c_str();
+    const shared_str& section = addon->object().cNameSect();
     if (smart_cast<CScope*>(addon))
-        return ScopeAttachable() && std::any_of(m_scopes.begin(), m_scopes.end(),
-            [section](const shared_str& scope) { return !xr_strcmp(pSettings->r_string(scope, "scope_name"), section); });
+        return ScopeAttachable() && ScopePlace(section) < m_fit.scopes.size();
     if (smart_cast<CSilencer*>(addon))
-        return SilencerAttachable() && !xr_strcmp(m_sSilencerName, section);
+        return SilencerAttachable() && m_fit.silencer.name == section;
     if (smart_cast<CGrenadeLauncher*>(addon))
-        return GrenadeLauncherAttachable() && !xr_strcmp(m_sGrenadeLauncherName, section);
+        return GrenadeLauncherAttachable() && m_fit.launcher.name == section;
     return false;
-}
-
-// Bone names reach LL_BoneID by interned pointer, and the OGF loader lowercases every name it
-// registers, so a value spelled with capitals would silently never match. Spaces are folded into
-// the comma separator _GetItem defaults to, which is also the form the module system composes.
-static void read_scope_bone_list(const shared_str& section, pcstr key, xr_vector<shared_str>& dest)
-{
-    dest.clear();
-    if (!section.size() || !pSettings->line_exist(section.c_str(), key))
-        return;
-
-    string4096 list;
-    xr_strcpy(list, pSettings->r_string(section.c_str(), key));
-    for (char* c = list; *c; ++c)
-        if (*c == ' ' || *c == '\t')
-            *c = ',';
-
-    const int count = _GetItemCount(list);
-    dest.reserve(size_t(count));
-    for (int i = 0; i < count; ++i)
-    {
-        string128 bone;
-        _GetItem(list, i, bone);
-        if (xr_strlen(bone))
-            dest.emplace_back(xr_strlwr(bone));
-    }
-}
-
-void CWeapon::CacheScopeBones()
-{
-    m_scopes_hide_bone = nullptr;
-    m_scope_bones.clear();
-    m_scope_bones_used = false;
-
-    if (pSettings->line_exist(cNameSect(), "scopes_hide_bone"))
-    {
-        string128 bone;
-        xr_strcpy(bone, pSettings->r_string(cNameSect(), "scopes_hide_bone"));
-        m_scopes_hide_bone = xr_strlwr(bone);
-        m_scope_bones_used = m_scopes_hide_bone.size() != 0;
-    }
-
-    m_scope_bones.resize(m_scopes.size());
-    for (size_t i = 0; i < m_scopes.size(); ++i)
-    {
-        read_scope_bone_list(m_scopes[i], "scope_hide_bones", m_scope_bones[i].hide);
-        read_scope_bone_list(m_scopes[i], "scope_show_bones", m_scope_bones[i].show);
-        m_scope_bones_used = m_scope_bones_used || !m_scope_bones[i].hide.empty() || !m_scope_bones[i].show.empty();
-    }
 }
 
 void CWeapon::UpdateScopeBonesVisibility()
 {
-    // An upgrade can append to m_scopes after Load, so the cache follows its size.
-    if (m_scope_bones.size() != m_scopes.size())
-        CacheScopeBones();
-
-    if (!m_scope_bones_used)
-        return;
-
     attachable_hud_item* const hud_item = HudItemData();
     if (!hud_item)
         return;
 
     // The raw status, not ScopeAttachable(): get_ScopeStatus() reports a broken scope mount as
     // disabled, which would freeze the bones in whatever state the last scope left them.
-    if (m_eScopeStatus != ALife::eAddonAttachable)
+    if (m_fit.scope != ALife::eAddonAttachable)
         return;
 
     const bool attached = !!IsScopeAttached();
@@ -1841,28 +1329,20 @@ void CWeapon::UpdateScopeBonesVisibility()
     m_scope_bones_attached = attached;
 
     // Hiding is sticky - an invisible bone keeps a zeroed transform and is never recomputed - and
-    // DetachScope resets m_cur_scope, so start from the model default every time instead of
+    // taking the scope off resets m_cur_scope, so start from the model default every time instead of
     // trying to undo the previous scope's rules.
     ShowScopeBones();
 
     if (attached)
-    {
-        SetScopeBoneVisible(m_scopes_hide_bone, FALSE);
-        if (m_cur_scope < m_scope_bones.size())
-            for (const shared_str& bone : m_scope_bones[m_cur_scope].hide)
-                SetScopeBoneVisible(bone, FALSE);
-    }
-    else if (m_cur_scope < m_scope_bones.size())
-    {
-        for (const shared_str& bone : m_scope_bones[m_cur_scope].show)
-            SetScopeBoneVisible(bone, FALSE);
-    }
+        SetScopeBoneVisible(m_weapon_def->scope_hides_bone, FALSE);
+    const ScopeMount& scope = ChosenScope();
+    for (const shared_str& bone : attached ? scope.hidden_bones : scope.shown_bones)
+        SetScopeBoneVisible(bone, FALSE);
 }
 
 void CWeapon::ResetScopeBonesVisibility()
 {
-    if (m_scope_bones_used && HudItemData())
-        ShowScopeBones();
+    ShowScopeBones();
 
     m_scope_bones_target = nullptr;
     m_scope_bones_scope = u8(-1);
@@ -1871,12 +1351,12 @@ void CWeapon::ResetScopeBonesVisibility()
 
 void CWeapon::ShowScopeBones()
 {
-    SetScopeBoneVisible(m_scopes_hide_bone, TRUE);
-    for (const SScopeBones& scope : m_scope_bones)
+    SetScopeBoneVisible(m_weapon_def->scope_hides_bone, TRUE);
+    for (const ScopeMount* scope : m_fit.scopes)
     {
-        for (const shared_str& bone : scope.hide)
+        for (const shared_str& bone : scope->hidden_bones)
             SetScopeBoneVisible(bone, TRUE);
-        for (const shared_str& bone : scope.show)
+        for (const shared_str& bone : scope->shown_bones)
             SetScopeBoneVisible(bone, TRUE);
     }
 }
@@ -2023,7 +1503,6 @@ void CWeapon::UpdateAddonsVisibility()
     pWeaponVisual->CalculateBones(TRUE);
 }
 
-void CWeapon::InitAddons() { WeightChanged(); }
 float CWeapon::CurrentZoomFactor()
 {
     return IsScopeAttached() ? m_zoom_params.m_fScopeZoomFactor : m_zoom_params.m_fIronSightZoomFactor;
@@ -2040,8 +1519,8 @@ void CWeapon::OnZoomIn()
     // Отключаем инерцию (Заменено GetInertionFactor())
     // EnableHudInertion(FALSE);
 
-    if (m_zoom_params.m_bZoomDofEnabled && !IsScopeAttached())
-        GamePersistent().SetEffectorDOF(m_zoom_params.m_ZoomDof);
+    if (m_weapon_def->zoom_dof && !IsScopeAttached())
+        GamePersistent().SetEffectorDOF(*m_weapon_def->zoom_dof);
 
     if (GetHUDmode())
         GamePersistent().SetPickableEffectorDOF(true);
@@ -2065,9 +1544,10 @@ void CWeapon::OnZoomIn()
 
 void CWeapon::OnZoomOut()
 {
+    if (IsZoomed())
+        m_fRTZoomFactor = GetZoomFactor(); // store current
     m_zoom_params.m_bIsZoomModeNow = false;
     ResetScopeDofRadius();
-    m_fRTZoomFactor = GetZoomFactor(); // store current
     m_zoom_params.m_fCurrentZoomFactor = g_fov;
 
     // Включаем инерцию (также заменено  GetInertionFactor())
@@ -2100,7 +1580,7 @@ void CWeapon::UpdateScopeDofRadius()
 {
     const bool shouldPublish = g_pGameLevel && m_pInventory && m_pInventory->ActiveItem() == this &&
         H_Parent() == Level().CurrentViewEntity() && IsZoomed() && ZoomTexture() && !IsRotatingToZoom() &&
-        m_zoom_params.m_bZoomDofEnabled;
+        m_weapon_def->zoom_dof;
     if (!shouldPublish)
     {
         ResetScopeDofRadius();
@@ -2155,58 +1635,7 @@ void CWeapon::reload(LPCSTR section)
     CShootingObject::reload(section);
     CHudItemObject::reload(section);
 
-    m_can_be_strapped = true;
     m_strapped_mode = false;
-
-    if (pSettings->line_exist(section, "strap_bone0"))
-        m_strap_bone0 = pSettings->r_string(section, "strap_bone0");
-    else
-        m_can_be_strapped = false;
-
-    if (pSettings->line_exist(section, "strap_bone1"))
-        m_strap_bone1 = pSettings->r_string(section, "strap_bone1");
-    else
-        m_can_be_strapped = false;
-
-    if (m_eScopeStatus == ALife::eAddonAttachable)
-    {
-        m_addon_holder_range_modifier =
-            READ_IF_EXISTS(pSettings, r_float, GetScopeName(), "holder_range_modifier", m_def->holder_range);
-        m_addon_holder_fov_modifier =
-            READ_IF_EXISTS(pSettings, r_float, GetScopeName(), "holder_fov_modifier", m_def->holder_fov);
-    }
-    else
-    {
-        m_addon_holder_range_modifier = m_def->holder_range;
-        m_addon_holder_fov_modifier = m_def->holder_fov;
-    }
-
-    {
-        Fvector pos, ypr;
-        pos = pSettings->r_fvector3(section, "position");
-        ypr = pSettings->r_fvector3(section, "orientation");
-        ypr.mul(PI / 180.f);
-
-        m_Offset.setHPB(ypr.x, ypr.y, ypr.z);
-        m_Offset.translate_over(pos);
-    }
-
-    m_StrapOffset = m_Offset;
-    if (pSettings->line_exist(section, "strap_position") && pSettings->line_exist(section, "strap_orientation"))
-    {
-        Fvector pos, ypr;
-        pos = pSettings->r_fvector3(section, "strap_position");
-        ypr = pSettings->r_fvector3(section, "strap_orientation");
-        ypr.mul(PI / 180.f);
-
-        m_StrapOffset.setHPB(ypr.x, ypr.y, ypr.z);
-        m_StrapOffset.translate_over(pos);
-    }
-    else
-        m_can_be_strapped = false;
-
-    m_ef_main_weapon_type = READ_IF_EXISTS(pSettings, r_u32, section, "ef_main_weapon_type", u32(-1));
-    m_ef_weapon_type = READ_IF_EXISTS(pSettings, r_u32, section, "ef_weapon_type", u32(-1));
 }
 
 void CWeapon::create_physic_shell() { CPhysicsShellHolder::create_physic_shell(); }
@@ -2357,12 +1786,9 @@ void CWeapon::UpdateHudAdditonal(Fmatrix& trans)
         trans.mulB_43(hud_rotation);
 
         // Aiming runs at the weapon's configured rotate time. Scaling it by the item's control
-        // inertion is part of the Dead Air 1.0 weapon slowdown, which is not applied here; the
-        // guard against a zero or non-finite configured time is kept.
-        const float zoomRotateTime = std::isfinite(m_zoom_params.m_fZoomRotateTime) ?
-            _max(m_zoom_params.m_fZoomRotateTime, EPS_S) : ROTATION_TIME;
+        // inertion is part of the Dead Air 1.0 weapon slowdown, which is not applied here.
         const float zoomDirection = pActor->IsZoomAimingMode() ? 1.f : -1.f;
-        m_zoom_params.m_fZoomRotationFactor += zoomDirection * Device.fTimeDelta / zoomRotateTime;
+        m_zoom_params.m_fZoomRotationFactor += zoomDirection * Device.fTimeDelta / m_weapon_def->zoom_time;
 
         clamp(m_zoom_params.m_fZoomRotationFactor, 0.f, 1.f);
     }
@@ -2379,7 +1805,7 @@ void CWeapon::SetAmmoElapsed(int ammo_count)
         if (uAmmo > m_magazine.size())
         {
             CCartridge l_cartridge;
-            l_cartridge.Load(m_ammoTypes[m_ammoType].c_str(), m_ammoType);
+            l_cartridge.Load(m_ammoTypes[m_ammoType], m_ammoType);
             while (uAmmo > m_magazine.size())
                 m_magazine.push_back(l_cartridge);
         }
@@ -2411,13 +1837,13 @@ bool CWeapon::IsNecessaryItem(const shared_str& item_sect)
 
 void CWeapon::modify_holder_params(float& range, float& fov) const
 {
-    if (!IsScopeAttached())
+    if (!m_optic)
     {
         inherited::modify_holder_params(range, fov);
         return;
     }
-    range *= m_addon_holder_range_modifier;
-    fov *= m_addon_holder_fov_modifier;
+    range *= m_optic->holder_range.value_or(m_def->holder_range) + m_fit.holder_range_change;
+    fov *= m_optic->holder_fov.value_or(m_def->holder_fov) + m_fit.holder_fov_change;
 }
 
 bool CWeapon::render_item_ui_query()
@@ -2467,7 +1893,7 @@ float CWeapon::Weight() const
     {
         res += item_defs()[GetGrenadeLauncherName()].weight;
     }
-    if (IsScopeAttached() && m_scopes.size())
+    if (IsScopeAttached() && GetScopeName().size())
     {
         res += item_defs()[GetScopeName()].weight;
     }
@@ -2490,8 +1916,6 @@ float CWeapon::GetConditionToShow() const
     return (GetCondition()); // powf(GetCondition(),4.0f));
 }
 
-BOOL CWeapon::ParentMayHaveAimBullet() { return ParentIsActor(); }
-
 BOOL CWeapon::ParentIsActor()
 {
     IGameObject* O = H_Parent();
@@ -2505,12 +1929,6 @@ BOOL CWeapon::ParentIsActor()
     return EA->cast_actor() != nullptr;
 }
 
-const float& CWeapon::hit_probability() const
-{
-    VERIFY((g_SingleGameDifficulty >= egdNovice) && (g_SingleGameDifficulty <= egdMaster));
-    return (m_hit_probability[egdNovice]);
-}
-
 void CWeapon::OnStateSwitch(u32 S, u32 oldState)
 {
     inherited::OnStateSwitch(S, oldState);
@@ -2520,7 +1938,7 @@ void CWeapon::OnStateSwitch(u32 S, u32 oldState)
         CActor* current_actor = smart_cast<CActor*>(H_Parent());
         if (current_actor && H_Parent() == Level().CurrentEntity())
         {
-            const Fvector4& reloadDof = iAmmoElapsed == 0 ? m_zoom_params.m_ReloadEmptyDof : m_zoom_params.m_ReloadDof;
+            const Fvector4& reloadDof = iAmmoElapsed == 0 ? m_weapon_def->empty_reload_dof : m_weapon_def->reload_dof;
             if (!fsimilar(reloadDof.w, -1.0f))
                 current_actor->Cameras().AddCamEffector(xr_new<CEffectorDOF>(reloadDof));
         }
@@ -2545,26 +1963,26 @@ u8 CWeapon::GetCurrentHudOffsetIdx()
 
 float CWeapon::GetHudFov()
 {
-    if (m_hud_fov_absolute > 0.f)
-        m_nearwall_last_hud_fov = m_hud_fov_absolute / _max(Device.fFOV, 1.f);
+    if (m_weapon_def->hud_fov > 0.f)
+        m_nearwall_last_hud_fov = m_weapon_def->hud_fov / _max(Device.fFOV, 1.f);
     else if (ParentIsActor() && Level().CurrentViewEntity() == H_Parent())
     {
+        const WeaponDef::NearWall& wall = m_weapon_def->near_wall;
         float distance = HUD().GetCurrentRayQuery().range;
-        clamp(distance, m_nearwall_dist_min, m_nearwall_dist_max);
+        clamp(distance, wall.nearest, wall.farthest);
 
         // A weapon that goes back and turns in front of a wall keeps its field of view: one answer to the wall.
         const attachable_hud_item* hud_item = HudItemData();
         const bool narrows = !hud_item || !hud_item->m_obstacle.serves(*this);
 
         float distance_factor = 1.0f;
-        const float distance_span = m_nearwall_dist_max - m_nearwall_dist_min;
+        const float distance_span = wall.farthest - wall.nearest;
         if (narrows && !fis_zero(distance_span))
-            distance_factor = (distance - m_nearwall_dist_min) / distance_span;
+            distance_factor = (distance - wall.nearest) / distance_span;
 
-        const float base_fov = _max(0.0f, psHUD_FOV_def + m_hud_fov_add_mod);
-        const float target_fov =
-            m_nearwall_target_hud_fov + distance_factor * (base_fov - m_nearwall_target_hud_fov);
-        const float interpolation = clampr(m_nearwall_speed_mod * Device.fTimeDelta, 0.0f, 1.0f);
+        const float base_fov = _max(0.0f, psHUD_FOV_def + m_weapon_def->hud_fov_change);
+        const float target_fov = wall.hud_fov + distance_factor * (base_fov - wall.hud_fov);
+        const float interpolation = clampr(wall.speed * Device.fTimeDelta, 0.0f, 1.0f);
         m_nearwall_last_hud_fov =
             m_nearwall_last_hud_fov * (1.0f - interpolation) + target_fov * interpolation;
     }
@@ -2573,12 +1991,9 @@ float CWeapon::GetHudFov()
     // hud_fov_factor 0.9 -> hud_fov_zoom_factor 0.29 is how the PDA screen becomes
     // readable at the face: ~3.1x linear magnification). Both default to 1.0, so every
     // item without the keys is bit-exact stock.
-    float k = m_hud_fov_factor;
-    if (!fsimilar(m_hud_fov_zoom_factor, m_hud_fov_factor))
-    {
-        const float af = clampr(m_zoom_params.m_fZoomRotationFactor, 0.0f, 1.0f);
-        k = m_hud_fov_factor + (m_hud_fov_zoom_factor - m_hud_fov_factor) * af;
-    }
+    const float aimed = clampr(m_zoom_params.m_fZoomRotationFactor, 0.0f, 1.0f);
+    const float k = m_weapon_def->hud_fov_factor +
+        (m_weapon_def->zoomed_hud_fov_factor - m_weapon_def->hud_fov_factor) * aimed;
     return m_nearwall_last_hud_fov * k;
 }
 
@@ -2616,23 +2031,22 @@ u32 CWeapon::Cost() const
     u32 res = CInventoryItem::Cost();
     if (IsGrenadeLauncherAttached() && GetGrenadeLauncherName().size())
     {
-        res += pSettings->r_u32(GetGrenadeLauncherName(), "cost");
+        res += item_defs()[GetGrenadeLauncherName()].cost;
     }
-    if (IsScopeAttached() && m_scopes.size())
+    if (IsScopeAttached() && GetScopeName().size())
     {
-        res += pSettings->r_u32(GetScopeName(), "cost");
+        res += item_defs()[GetScopeName()].cost;
     }
     if (IsSilencerAttached() && GetSilencerName().size())
     {
-        res += pSettings->r_u32(GetSilencerName(), "cost");
+        res += item_defs()[GetSilencerName()].cost;
     }
 
     if (iAmmoElapsed)
     {
-        float w = pSettings->r_float(m_ammoTypes[m_ammoType].c_str(), "cost");
-        float bs = pSettings->r_float(m_ammoTypes[m_ammoType].c_str(), "box_size");
-
-        res += iFloor(w * (iAmmoElapsed / bs));
+        const shared_str& ammo = m_ammoTypes[m_ammoType];
+        if (const u16 box = def_of<AmmoDef>(ammo).box_size)
+            res += iFloor(float(item_defs()[ammo].cost) * (iAmmoElapsed / float(box)));
     }
     return res;
 }

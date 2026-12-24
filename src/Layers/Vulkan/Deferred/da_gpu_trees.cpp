@@ -1107,7 +1107,7 @@ void build_registry()
                 Group& group = g_gd.groups.emplace_back();
                 group.pass = entry;
                 SDeclaration* dcl = RImplementation.Resources->_CreateDeclGD(&*g->dcl);
-                group.geometry = RImplementation.Resources->CreateGeomGD(dcl, g->vb, g->ib, g->vb_stride);
+                group.geometry = RImplementation.Resources->CreateGeom(dcl, g->vb, g->ib, g->vb_stride);
                 group.first_bin = u32(g_gd.bins.size());
                 g_gd.group_phases.push_back(pass.phases);
                 last = g;

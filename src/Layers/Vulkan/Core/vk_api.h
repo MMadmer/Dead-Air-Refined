@@ -36,6 +36,14 @@ struct HoldUps
     void (*end)(void* place, const char* pipeline) = nullptr;
 };
 
+// The work of the layer's own threads, for whoever draws a line of time: `end` is called where `begin` said yes. A name
+// lives as long as the program.
+struct Zones
+{
+    bool (*begin)(const char* name) = nullptr;
+    void (*end)() = nullptr;
+};
+
 // Capabilities a run switches off (DeviceCreateInfo::disabledFeatures); every fallback can then be
 // tested on hardware that has everything.
 enum NativeFeature : UINT
@@ -90,6 +98,7 @@ struct DeviceCreateInfo
     const wchar_t* pipelineCachePath = nullptr; // file of the persistent pipeline cache, may be null
     LogSink log = nullptr;          // receives complete lines, no trailing newline
     HoldUps holdUps;
+    Zones zones;
     UINT disabledFeatures = 0;      // NativeFeature bits
     // The immediate context records on a thread of its own: the caller's calls become commands of a stream
     // (vk_stream.h) and the caller goes on at once. Off: the caller's thread records (-vk_no_rthread).
@@ -348,6 +357,9 @@ bool DispatchMeshIndirect(gvk::Context* context, gvk::Buffer* args, UINT offset)
 // Blocks until the GPU passed the End of `query` (recorded on `context`), at most `timeoutMs`: the engine's CPU/GPU
 // throttle sleeps in the driver instead of polling GetData. False on a timeout or a query that has not ended.
 bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs);
+// How much longer than the thread that presents the recording thread was at a frame, up to the frame's last submission:
+// the newest frame both are done with, in nanoseconds. For the thread that presents.
+UINT64 FrameTail(gvk::Device* device);
 
 // Local video memory of the adapter (VK_EXT_memory_budget; the heap sizes without it).
 bool QueryVideoMemory(gvk::Device* device, UINT64& budget, UINT64& usage);
@@ -589,6 +601,7 @@ using impl::DrawIndexedRanges;
 using impl::DispatchMesh;
 using impl::DispatchMeshIndirect;
 using impl::WaitQuery;
+using impl::FrameTail;
 using impl::QueryVideoMemory;
 using impl::StreamedAllocations;
 using impl::StreamedAllocationsMode;

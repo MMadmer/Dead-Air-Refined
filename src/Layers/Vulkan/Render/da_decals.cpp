@@ -1,0 +1,420 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
+#include "stdafx.h"
+#pragma hdrstop
+
+#include "da_decals.h"
+#include "da_decal_marks.h"
+#include "da_temporal.h"
+#include "BufferUtils.h"
+#include "SkeletonCustom.h"
+#include "blenders/uber_deffer.h"
+#include "xrEngine/IGame_Level.h"
+
+#include <numeric>
+
+namespace xray::render
+{
+extern float r_ssaDISCARD;
+
+namespace
+{
+// Farther from the eye than this no mark is made.
+constexpr float kReachLevel = 100.f, kReachBody = 50.f;
+// The records of the instances (r3\da_decal.vs).
+constexpr u32 kSlot = 16;
+
+// r3\da_decal.h, v2p_decal: view space.
+struct DecalInstance
+{
+    Fvector4 c, x, y, z;
+};
+static_assert(sizeof(DecalInstance) == 64, "r3\\da_decal.vs: DA_DECAL_STRIDE");
+
+// Element = pass * 2 + side. A box the eye sees from outside draws its front faces against the scene's depth; one the
+// near plane may cut draws its back faces with the test inverted (da_light_volumes.cpp).
+constexpr u32 kAlbedo = 0, kSurface = 1, kDecalPasses = 2;
+constexpr u32 kFromInside = 0, kFromOutside = 1, kSides = 2;
+
+class CBlender_da_decal final : public IBlender
+{
+public:
+    gvk::LegacyBlend source, destination;
+
+    CBlender_da_decal(gvk::LegacyBlend src, gvk::LegacyBlend dst) : source(src), destination(dst) {}
+    LPCSTR getComment() override { return "INTERNAL: marks"; }
+    BOOL canBeDetailed() override { return FALSE; }
+    BOOL canBeLMAPped() override { return FALSE; }
+    void Compile(CBlender_Compile& C) override
+    {
+        IBlender::Compile(C);
+        if (C.iElement >= int(kDecalPasses * kSides))
+            return;
+        const bool inside = C.iElement % kSides == kFromInside;
+        const bool albedo = C.iElement / kSides == kAlbedo;
+        if (albedo)
+            C.r_Pass("da_decal", "da_decal", FALSE, TRUE, FALSE, TRUE, source, destination);
+        else
+            C.r_Pass("da_decal", "da_decal_surface", FALSE, TRUE, FALSE);
+        C.PassSET_ZB(TRUE, FALSE, inside);
+        C.r_CullMode(inside ? gvk::LEGACY_CULL_CW : gvk::LEGACY_CULL_CCW);
+        if (albedo)
+            C.r_ColorWriteEnable(true, true, true, false);
+        C.r_dx11Texture("s_base", C.L_textures[0]);
+        const u32 sampler = C.r_dx11Sampler("smp_da_decal");
+        C.i_Address(sampler, gvk::TADDRESS_CLAMP);
+        C.i_dx11FilterAnizo(sampler, TRUE);
+        C.r_End();
+    }
+};
+
+// How the marks made with one shader are drawn.
+struct DecalLook
+{
+    ref_shader mark;
+    ref_shader shader;
+    R_constant* first[kDecalPasses * kSides]{}; // da_decal_first of each element
+    DecalBlend blend{};
+};
+
+struct DecalState
+{
+    Lock lock; // the marks and the shaders they were made with
+    DecalMarks marks;
+    xr_vector<ref_shader> shaders; // DecalMark::look
+
+    // The render thread's.
+    xr_vector<DecalLook> looks;
+    xr_vector<std::pair<u32, DecalInstance>> seen; // the group of each instance
+    xr_vector<DecalInstance> instances;
+    xr_vector<u32> ends; // of each group in the instances
+    VertexStagingBuffer vb;
+    IndexStagingBuffer ib;
+    ref_geom cube;
+    gvk::Buffer* buf{};
+    gvk::ShaderResourceView* srv{};
+    bool failed = false;
+} decals;
+
+// A group is a draw: the look, the surface it lies on, the side of the near plane.
+constexpr u32 kGroups = 2 * kSides;
+
+u16 look_of(const ref_shader& shader)
+{
+    const auto found = std::find(decals.shaders.begin(), decals.shaders.end(), shader);
+    if (found == decals.shaders.end())
+    {
+        decals.shaders.push_back(shader);
+        return u16(decals.shaders.size() - 1);
+    }
+    return u16(found - decals.shaders.begin());
+}
+
+// What a unit cube becomes.
+float volume(const Fmatrix& m)
+{
+    Fvector side;
+    return side.crossproduct(m.i, m.j).dotproduct(m.k);
+}
+
+bool ensure_decal_resources()
+{
+    if (decals.failed || decals.srv)
+        return !decals.failed;
+    // Corner i stands at (bit 0, bit 1, bit 2) of i, the faces wound as the stock volumes' (du_sphere).
+    Fvector corners[8];
+    for (u32 i = 0; i < 8; ++i)
+        corners[i].set(i & 1 ? 1.f : -1.f, i & 2 ? 1.f : -1.f, i & 4 ? 1.f : -1.f);
+    constexpr u16 faces[] = { 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6 };
+    decals.vb.CreateInPool(RImplementation.ModelGeometry, corners, u32(std::size(corners)), sizeof(corners[0]));
+    decals.ib.CreateInPool(RImplementation.ModelGeometry, faces, u32(std::size(faces)));
+    decals.cube.create(gvk::FVF_XYZ, decals.vb, decals.ib);
+
+    gvk::BufferDesc desc{};
+    desc.ByteWidth = DecalMarks::kBudget * sizeof(DecalInstance);
+    desc.Usage = gvk::USAGE_DEFAULT;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+    desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
+    gvk::ShaderResourceViewDesc view{};
+    view.Format = gvk::FORMAT_R32_TYPELESS;
+    view.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
+    view.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
+    view.BufferEx.NumElements = desc.ByteWidth / 4;
+    if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &decals.buf)) || FAILED(HW.pDevice->CreateShaderResourceView(decals.buf, &view, &decals.srv)))
+    {
+        Msg("! [marks] the buffer of the marks could not be made: none is drawn");
+        decals.failed = true;
+    }
+    return !decals.failed;
+}
+
+DecalLook make_look(const ref_shader& mark)
+{
+    DecalLook look;
+    look.mark = mark;
+    if (!mark || !mark->E[0] || mark->E[0]->passes.empty())
+        return look;
+    const SPass& pass = *mark->E[0]->passes[0];
+    shared_str picture;
+    if (pass.T)
+    {
+        for (const auto& [stage, texture] : *pass.T)
+        {
+            if (texture)
+            {
+                picture = texture->cName;
+                break;
+            }
+        }
+    }
+    if (!picture.size() || !pass.state)
+        return look;
+
+    gvk::BlendDesc desc{};
+    pass.state->state_code.UpdateDesc(desc);
+    const auto& target = desc.RenderTarget[0];
+    // A shader without a blend covers the surface by its alpha.
+    static_assert(int(gvk::BLEND_DEST_COLOR) == int(gvk::LEGACY_BLEND_DESTCOLOR) && int(gvk::BLEND_SRC_COLOR) == int(gvk::LEGACY_BLEND_SRCCOLOR));
+    const auto source = target.BlendEnable ? gvk::LegacyBlend(target.SrcBlend) : gvk::LEGACY_BLEND_SRCALPHA;
+    const auto destination = target.BlendEnable ? gvk::LegacyBlend(target.DestBlend) : gvk::LEGACY_BLEND_INVSRCALPHA;
+    look.blend = decal_blend(source, destination);
+    CBlender_da_decal blender(source, destination);
+    look.shader.create(&blender, "da_decal", picture.c_str());
+    for (u32 e = 0; look.shader && e < kDecalPasses * kSides; ++e)
+    {
+        if (!look.shader->E[e] || look.shader->E[e]->passes.empty())
+        {
+            look.shader.destroy();
+            break;
+        }
+        look.first[e] = look.shader->E[e]->passes[0]->constants->get("da_decal_first")._get();
+    }
+    return look;
+}
+
+// The marks this frame shows, grouped, and all of them a frame older.
+void collect_decals()
+{
+    auto& stats = RImplementation.BasicStats;
+    const float step = Device.fTimeDelta;
+    const Fvector& eye = Device.vCameraPosition;
+    const float smallest = r_ssaDISCARD / 4.f;
+    decals.seen.clear();
+    for (;;)
+    {
+        ref_shader mark;
+        {
+            ScopeLock guard(&decals.lock);
+            if (decals.looks.size() == decals.shaders.size())
+                break;
+            mark = decals.shaders[decals.looks.size()];
+        }
+        // Outside the lock: it loads the picture and compiles.
+        decals.looks.push_back(make_look(mark));
+    }
+
+    ScopeLock guard(&decals.lock);
+    decals.marks.remove_if([&](DecalMark& mark, const Fvector&) {
+        DecalBox box = mark.box;
+        bool shown = true;
+        if (mark.body)
+        {
+            auto& body = *static_cast<CKinematics*>(const_cast<void*>(mark.body));
+            shown = body.shown_frame == Device.dwFrame;
+            if (shown)
+            {
+                Fmatrix skin;
+                skin.mul_43(*mark.transform, mark.hold.pose([&](u16 bone) -> const Fmatrix& { return body.LL_GetTransform_R(bone); }));
+                box = decal_carry(skin, box);
+            }
+        }
+        const float face = box.x.square_magnitude() + box.y.square_magnitude();
+        const float radius = _sqrt(face + box.z.square_magnitude());
+        Fvector centre = box.c;
+        shown = shown && RImplementation.ViewBase.testSphere_dirty(centre, radius);
+        // The level's marks in the view hold ten times longer.
+        mark.life -= shown && !mark.body ? step * .1f : step;
+        if (mark.life <= EPS)
+            return true;
+        if (!shown || mark.look >= decals.looks.size() || !decals.looks[mark.look].shader || face < smallest * eye.distance_to_sqr(box.c))
+            return false;
+
+        ++(mark.body ? stats.DynamicWMCount : stats.StaticWMCount);
+        const DecalBlend& blend = decals.looks[mark.look].blend;
+        DecalInstance out;
+        Device.mView.transform_tiny(centre, box.c);
+        out.c.set(centre.x, centre.y, centre.z, std::min(mark.life / ps_r__WallmarkTTL, 1.f));
+        const auto axis = [](const Fvector& world, float w) {
+            Fvector v;
+            Device.mView.transform_dir(v, world);
+            v.div(world.square_magnitude());
+            Fvector4 packed;
+            packed.set(v.x, v.y, v.z, w);
+            return packed;
+        };
+        out.x = axis(box.x, blend.neutral);
+        out.y = axis(box.y, blend.colour);
+        out.z = axis(box.z, blend.alpha);
+        const u32 side = centre.z - radius <= VIEWPORT_NEAR * 4.f ? kFromInside : kFromOutside;
+        decals.seen.emplace_back(mark.look * kGroups + (mark.body ? kSides : 0) + side, out);
+        return false;
+    });
+}
+} // namespace
+
+void da_decals_add(const ref_shader& look, const CDB::TRI& face, const Fvector* vertices, const Fvector& point, float size)
+{
+    if (point.distance_to_sqr(Device.vCameraPosition) > _sqr(kReachLevel))
+        return;
+    Fvector normal;
+    normal.mknormal(vertices[face.verts[0]], vertices[face.verts[1]], vertices[face.verts[2]]);
+    ScopeLock guard(&decals.lock);
+    DecalMark mark;
+    mark.box = decal_box(point, normal, size, ::Random.randF(deg2rad(-20.f), deg2rad(20.f)));
+    mark.life = ps_r__WallmarkTTL;
+    mark.look = look_of(look);
+    decals.marks.add(mark, point);
+}
+
+void da_decals_add(const ref_shader& look, CKinematics& body, const Fmatrix& transform, const Fvector& from,
+    const Fvector& direction, float size)
+{
+    if (transform.c.distance_to_sqr(Device.vCameraPosition) > _sqr(kReachBody))
+        return;
+    CKinematics::SkinHit hit;
+    if (!body.PickSkin(transform, from, direction, hit))
+        return;
+    const auto matrix = [&](u16 bone) -> const Fmatrix& { return body.LL_GetTransform_R(bone); };
+    DecalHold hold = hit.hold;
+    Fmatrix pose = hold.pose(matrix);
+    // Bones that stand against each other blend into a matrix that flattens the skin: the strongest holds alone.
+    if (volume(pose) < .25f * volume(matrix(hold.bone[0])))
+    {
+        hold = {};
+        hold.bone[0] = hit.hold.bone[0];
+        hold.share[0] = 1.f;
+        pose = matrix(hold.bone[0]);
+    }
+    Fmatrix to_skin;
+    to_skin.invert(pose);
+
+    // Between the face and the way the shot came, as the picture of a grazing one lies.
+    Fvector normal;
+    normal.sub(hit.normal, hit.direction).normalize();
+    ScopeLock guard(&decals.lock);
+    DecalMark mark;
+    mark.box = decal_carry(to_skin, decal_box(hit.point, normal, size * .9f, ::Random.randF(deg2rad(-20.f), deg2rad(20.f))));
+    mark.life = ps_r__WallmarkTTL;
+    mark.look = look_of(look);
+    mark.body = &body;
+    mark.transform = &transform;
+    mark.hold = hold;
+    decals.marks.add(mark, mark.box.c);
+    body.marked = true;
+}
+
+void da_decals_remove(CKinematics& body)
+{
+    if (!body.marked)
+        return;
+    body.marked = false;
+    ScopeLock guard(&decals.lock);
+    decals.marks.remove(&body);
+}
+
+void da_decals_remove(const Fbox& changed)
+{
+    ScopeLock guard(&decals.lock);
+    decals.marks.remove_if([&](const DecalMark& mark, const Fvector& at) {
+        if (mark.body || !changed.contains(at))
+            return false;
+        // From one end of the box to the other.
+        const float depth = mark.box.z.magnitude();
+        Fvector from, into;
+        from.sub(mark.box.c, mark.box.z);
+        into.div(mark.box.z, depth);
+        return !g_pWorld->ObjectSpace.RayTest(from, into, depth * 2.f, collide::rqtStatic, nullptr, nullptr);
+    });
+}
+
+void da_decals_clear()
+{
+    ScopeLock guard(&decals.lock);
+    decals.marks.clear();
+}
+
+void da_decals_reset()
+{
+    ScopeLock guard(&decals.lock);
+    decals.marks.clear();
+    decals.shaders.clear();
+    decals.looks.clear();
+    if (decals.cube)
+    {
+        decals.cube.destroy();
+        decals.vb.Release();
+        decals.ib.Release();
+    }
+    _RELEASE(decals.srv);
+    _RELEASE(decals.buf);
+    decals.failed = false;
+}
+
+void da_decals_draw(CBackend& cmd_list)
+{
+    auto& stats = RImplementation.BasicStats;
+    stats.StaticWMCount = 0;
+    stats.DynamicWMCount = 0;
+    stats.WMTriCount = 0;
+    collect_decals();
+    if (decals.seen.empty() || !ensure_decal_resources())
+        return;
+
+    // The instances of a group side by side.
+    decals.ends.assign(decals.looks.size() * kGroups, 0);
+    for (const auto& [group, instance] : decals.seen)
+        ++decals.ends[group];
+    std::partial_sum(decals.ends.begin(), decals.ends.end(), decals.ends.begin());
+    decals.instances.resize(decals.seen.size());
+    for (auto it = decals.seen.rbegin(); it != decals.seen.rend(); ++it)
+        decals.instances[--decals.ends[it->first]] = it->second;
+    const auto first = [&](u32 group) { return decals.ends[group]; };
+    const auto last = [&](u32 group) { return group + 1 < decals.ends.size() ? decals.ends[group + 1] : u32(decals.instances.size()); };
+    stats.WMTriCount = u32(decals.instances.size()) * 12;
+
+    gvk::Context* ctx = HW.get_context(cmd_list.context_id);
+    const gvk::Box box{ 0, 0, 0, UINT(decals.instances.size() * sizeof(DecalInstance)), 1, 1 };
+    ctx->UpdateSubresource(decals.buf, 0, &box, decals.instances.data(), 0, 0);
+    ctx->VSSetShaderResources(kSlot, 1, &decals.srv);
+    cmd_list.set_xform_world(Fidentity);
+    cmd_list.set_xform_view(Device.mView);
+    cmd_list.set_xform_project(da_jitter_project(Device.mProject));
+
+    CRenderTarget& target = *RImplementation.Target;
+    for (u32 pass = 0; pass < (ps_r__wmark_gbuf ? kDecalPasses : 1); ++pass)
+    {
+        target.phase_decals(cmd_list, pass == kSurface);
+        for (u32 group = 0; group < u32(decals.ends.size()); ++group)
+        {
+            const u32 count = last(group) - first(group);
+            if (!count)
+                continue;
+            const DecalLook& look = decals.looks[group / kGroups];
+            const u32 element = pass * kSides + group % kSides;
+            cmd_list.set_Element(look.shader->E[element]);
+            if (pass == kSurface)
+                target.phase_decals_masks(cmd_list);
+            // The level's marks on the level, a body's on models alone; grass takes none.
+            const u32 surface = group % kGroups >= kSides ? k_stencil_model : k_stencil_level;
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, surface, k_stencil_surface, 0x00);
+            cmd_list.set_Geometry(decals.cube);
+            cmd_list.set_c(look.first[element], float(first(group)), 0.f, 0.f, 0.f);
+            cmd_list.RenderInstanced(gvk::PT_TRIANGLELIST, decals.vb.First(), 0, 8, decals.ib.First(), 12, count);
+        }
+    }
+
+    gvk::ShaderResourceView* const none = nullptr;
+    ctx->VSSetShaderResources(kSlot, 1, &none);
+}
+} // namespace xray::render

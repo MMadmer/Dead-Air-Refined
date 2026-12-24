@@ -206,6 +206,10 @@ float is_in_range(float3 args)
 }
 
 #include "gbuffer_pack.h"
+#include "da_depth.h"
+
+// The view depth of the render pixel at tc, whose stored one is z.
+float gbuffer_view_z( float2 tc, float z ) { return da_view_z( int2( tc * pos_decompression_params2.xy ), z ); }
 
 #ifndef EXTEND_F_DEFFER
 f_deffer pack_gbuffer( float4 norm, float4 pos, float4 col )
@@ -242,7 +246,8 @@ f_deffer pack_gbuffer( float4 norm, float4 pos, float4 col, uint imask )
 gbuffer_data gbuffer_load_geometry( float2 tc, float2 pos2d )
 {
 	gbuffer_data gbd;
-	const float4 P = s_position.Sample( smp_nofilter, tc );
+	float4 P = s_position.Sample( smp_nofilter, tc );
+	P.z = gbuffer_view_z( tc, P.z );
 	gbd.P = float3( P.z * ( pos2d * pos_decompression_params.zw - pos_decompression_params.xy ), P.z );
 	gbd.pixel = pos2d;
 	gbd.N = gbuf_unpack_normal( P.xy );
@@ -279,6 +284,7 @@ gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD, float2 pos2d, int iSample 
 #else
 	float4 P	= s_position.Load( int2( pos2d ), iSample );
 #endif
+	P.z = gbuffer_view_z( tc, P.z );
 
 	// 3d view space pos reconstruction math
 	// center of the plane (0,0) or (0.5,0.5) at distance 1 is eyepoint(0,0,0) + lookat (assuming |lookat| ==1
@@ -345,7 +351,7 @@ gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD, uint iSample )
     float4 P	= s_position.Load( int2( tc * pos_decompression_params2.xy ), iSample );
 #endif
 
-	gbd.P		= P.xyz;
+	gbd.P		= P.xyz * ( gbuffer_view_z( tc, P.z ) / max( P.z, 1e-6f ) );
 	gbd.pixel	= tc * pos_decompression_params2.xy;
 	// the sign of the material carries the ground flag in this layout (see pack_gbuffer)
 	gbd.mtl		= abs( P.w );
@@ -396,13 +402,14 @@ float3 gbuffer_load_position(float2 tc, float2 pos2d, uint iSample)
 #else
 	float depth = s_position.Load(int2(pos2d), iSample).z;
 #endif
+	depth = gbuffer_view_z(tc, depth);
 	return float3(depth * (pos2d * pos_decompression_params.zw - pos_decompression_params.xy), depth);
 }
 
 float gbuffer_load_depth(float2 tc, float2 pos2d, uint iSample)
 {
 #ifndef USE_MSAA
-	return s_position.Sample(smp_nofilter, tc).z;
+	return gbuffer_view_z(tc, s_position.Sample(smp_nofilter, tc).z);
 #else
 	return s_position.Load(int2(pos2d), iSample).z;
 #endif
@@ -411,7 +418,7 @@ float gbuffer_load_depth(float2 tc, float2 pos2d, uint iSample)
 float gbuffer_load_depth_offset(float2 tc, float2 offsetTC, float2 pos2d, uint iSample)
 {
 #ifndef USE_MSAA
-	return s_position.Sample(smp_nofilter, offsetTC).z;
+	return gbuffer_view_z(offsetTC, s_position.Sample(smp_nofilter, offsetTC).z);
 #else
 	float2 delta = (offsetTC - tc) * pos_decompression_params2.xy;
 	return s_position.Load(int2(pos2d + delta), iSample).z;
@@ -421,7 +428,8 @@ float gbuffer_load_depth_offset(float2 tc, float2 offsetTC, float2 pos2d, uint i
 float3 gbuffer_load_position(float2 tc, uint iSample)
 {
 #ifndef USE_MSAA
-	return s_position.Sample(smp_nofilter, tc).xyz;
+	const float3 P = s_position.Sample(smp_nofilter, tc).xyz;
+	return P * (gbuffer_view_z(tc, P.z) / max(P.z, 1e-6f));
 #else
 	return s_position.Load(int2(tc * pos_decompression_params2.xy), iSample).xyz;
 #endif
@@ -430,7 +438,7 @@ float3 gbuffer_load_position(float2 tc, uint iSample)
 float gbuffer_load_depth(float2 tc, uint iSample)
 {
 #ifndef USE_MSAA
-	return s_position.Sample(smp_nofilter, tc).z;
+	return gbuffer_view_z(tc, s_position.Sample(smp_nofilter, tc).z);
 #else
 	return s_position.Load(int2(tc * pos_decompression_params2.xy), iSample).z;
 #endif

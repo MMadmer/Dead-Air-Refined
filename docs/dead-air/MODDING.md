@@ -39,7 +39,8 @@ Spawn ids: every module holds a range of ids for the objects its spawn layers ad
                      ;   fixed_bones, shapes, smart_cover (an animpoint's
                      ;   description), a hanging lamp's light (lamp_flags,
                      ;   lamp_color, lamp_light = brightness,range,cone,size,
-                     ;   lamp_bones = main,ambient, lamp_ambient, lamp_glow,
+                     ;   lamp_bones = main,ambient, lamp_ambient, lamp_glow
+                     ;   (kept with the lamp, drawn by nothing),
                      ;   lamp_volumetric, lamp_animator, lamp_texture,
                      ;   lamp_health), custom_data, story_id
                      ; add-ops reach EXISTING playthroughs too: a loaded save
@@ -1928,9 +1929,7 @@ distance by where the camera stands, looked at or not, and one met half way thro
 through; a moving object that enters the view - turning round, out from behind a hill - is drawn at
 once. The static G-buffer shaders take the share from `da_fade` (`da_fade.h`); shadows
 keep the plain verdict, the same one in every view. QA: `r__fade_qa 0.5` forces half on every object, `r__fade_stats <frames>`
-logs how many are drawn whole and how many fading. The old depth prefill (`r2_zfill`, off by default) is gone: it drew the scene
-through the shadow-map shaders ahead of the G-buffer and left the world white as snow, and its
-depth would have shown the dither's dropped pixels as holes.
+logs how many are drawn whole and how many fading.
 
 ## Lamp shadow cache
 
@@ -1992,19 +1991,25 @@ window, between them a blend), `r__light_falloff_core` (k, 4), `r__light_falloff
 
 ## Decals with normal and gloss
 
-The wallmarks - bullet holes, blood, scorch - only tinted the albedo, so a hole was a flat dark spot
-in any light. After the albedo pass each batch of marks is drawn again into the G-buffer's normal
-and gloss (`da_wmark_gbuf.vs/.ps`, a shader per mark texture made by `WallmarksEngine.cpp`), after
-DOOM Eternal's decals with normal and gloss. No mark has a normal map, so the mark's coverage - its
-alpha times how far it moves the surface off neutral grey, which a multiply mark's 0.5 leaves at
-zero - is a height whose slope bends the face normal (taken from the screen-space derivatives of the
-view position, the tangent frame from the texture coordinates'): the rim of a hole catches the lamp.
+The wallmarks - bullet holes, blood, scorch - are boxes that project their pictures onto the level
+and onto things and creatures (VULKAN_RENDERER.md 20). A mark is made as ever: a `wallmarks` list of
+a config or a material pair names textures, `effects\wallmark` draws them. Of a mark's shader the
+renderer takes the first texture and the blend: a mod that gives `effects_wallmark.s` another blend
+has it, a pixel shader of its own in it is not run. The marks lie on what is drawn, so a mark needs
+no bias; a model shader of a mod's own (`.s`) takes a body's marks when it states the stencil
+reference 3, as the game's do.
+
+After the albedo each picture is drawn again into the G-buffer's normal and gloss
+(`da_decal_surface.ps`), after DOOM Eternal's decals with normal and gloss. No mark has a normal map,
+so the mark's coverage - its alpha times how far it moves the surface off the colour that changes
+nothing, the 0.5 of a multiply mark - is a height whose slope bends the face normal (taken from the
+depth buffer, the tangent frame from the box's axes): the rim of a hole catches the lamp.
 Blood (a red mark) is wet, everything else matte. A packed normal cannot blend and the gloss is its
 target's alpha, so the coverage is a dither turning with the frame that TAA resolves - without a
 temporal filter a cut at half the coverage, which leaves no dots (Vulkan, `da_dither.h`); the write
 masks keep every other channel (the per-target mask needs independent blending, which
 `CStateManager::SetColorWriteEnable(rt, mask)` turns on). Look constants: `r__wmark_gbuf` (1; 0
-the stock marks, QA: 2 paints every mark's quad), `r__wmark_bump` (3), `r__wmark_gloss_blood`
+the albedo alone, QA: 2 paints every mark whole), `r__wmark_bump` (3), `r__wmark_gloss_blood`
 (0.2), `r__wmark_gloss` (0).
 
 ## Ambient occlusion over the frames
@@ -2055,6 +2060,22 @@ it. `snd_explode` of a car or a helicopter is read from the model's own `[explos
 **Ricochets.** A bullet that leaves a surface at an angle is heard from the place it struck. The sounds are the key
 `ricochet_sounds` of `[bullet_manager]`, a list of names; without the key the game plays its own six
 (`dead_air_x64\ricochet`), an empty one turns them off.
+
+## What a broken thing falls into
+
+A prop, a car or a helicopter whose model has a `[destroyed]` section falls into the models listed there, thrown by
+`[impulse_transition_to_parts]` of the same model.
+
+- **A part is debris** when its model has one bone with a shape and a mass of 80 kg at most, and no user data. Debris
+  is seen and heard, tumbles, lies on the level and on objects, is pushed aside by whoever walks into it and by blasts -
+  and is no object: no id, no script callback, nothing in a save; bullets, hands and bodies pass through it. It lies for
+  `[autoremove_parts] time` seconds, or without the section for as long as there is room: `r__debris` (set by the
+  quality preset) is how many pieces the game keeps, and past it the farthest resting one fades away.
+- **Any other part is an object** of the section `physic_destroyable_object`, as it has always been: a heavy one,
+  one of several bones, one whose model carries user data. So a light part that a script, a quest or the player's hands
+  need gets user data in its model - any section will do.
+- What a whirlwind tears apart and what is left of a creature are objects whatever their models say.
+- A pane (`breakable_object`) leaves the level in the moment it breaks; its shards are debris for `remove_time` seconds.
 
 ## Weapons and bullets: what the numbers mean
 
@@ -2180,7 +2201,8 @@ replaces a particle's horizontal velocity, so a long-lived sprite that was never
 travel - a campfire flame, a muzzle flash, a ring on water - would leave its source and sail
 off with the weather. An effect no key matches takes no wind at all; the longest matching key
 decides (`anomaly` at 0 beats `smoke` at 1 inside an anomaly's smoke), and an exact effect
-name wins over every substring. The share scales the wind the particles relax toward.
+name wins over every substring. The share scales the wind the particles relax toward, that of the local
+sources among it ("Wind").
 
 ### Shader fire
 
@@ -2523,7 +2545,7 @@ env:wind_speed()                      -- m/s at 10 m, gusts included
 env:wind_direction()                  -- heading, radians
 env:wind_gust()                       -- 0..1 gustiness envelope
 env:wind_at(pos)                      -- vector, m/s, 1.5 m above the ground at pos
-env:wind_at_height(pos, h)            -- the same at a height of your choice
+env:wind_at_height(pos, h)            -- the same at a height of your choice; both whatever stands about the place
 env:wind_exposure(pos)                -- 0 under a roof, 0.35 in the lee of a wall, 1 in the open
 env:wind_blast(pos, radius, strength) -- a burst (an explosion): grass, particles and bodies feel it
 env:wind_press(pos, radius, strength) -- a body in the grass; over a radius of 1.5 m a push of the air; called while it lasts
@@ -2544,22 +2566,30 @@ own: every explosion; an anomaly of a section with `blowout_wind`, which draws t
 (the mincer turns it) and throws it out as it bursts; every flying helicopter within 200 m of the camera
 (`rotor_radius` of its section, 8.6 m by itself, 0 for none).
 
-There may be hundreds: a frame carries the 512 nearest to the camera. Whoever asks for the air of a place
-(`WindFrame::At`: bodies, particles, flames, smoke, sounds) gets it from an index of the ground by cells
-of 8 m; the plants read it from two volumes round the camera that a compute pass keeps
-(`da_wind_local.cpp`: cells of half a metre to 28 m, of two metres to 118 m, a spring of nine radians a
-second in each), one lookup however many sources there are. Only the bricks a source reaches are worked, and
-with no source about nothing is.
+There may be hundreds: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
+air of a place (`EnvironmentFrame::AirAt`: bodies, bullets, flames and their smoke) gets the weather's wind as
+far as it reaches there and the local sources from an index of the ground by cells of 8 m. A source moves the
+air on its own side of a roof: a grenade in a house blows about what is in the house. The sprites of an effect
+with a wind share (`[particle_wind]`) drift in one wind, asked a few times a second; near a source each of
+them asks for the air at its own place, and is lifted and pressed down besides. On the graphics card a compute
+pass keeps three volumes round the camera (`da_wind_local.cpp`), one lookup however many sources there are:
+two for the plants (`da_wind_local.h`: cells of half a metre to 28 m, of two metres to 118 m, a spring of nine
+radians a second in each) and one with the air itself (`da_wind_air.h`: cells of a metre, two in height, to
+59 m) for the haze (`VOLUMETRIC_LIGHT.md`), the rain and the snow (`WEATHER.md`). These know no roofs. Only the
+bricks a source reaches are worked, and with no source about nothing is.
+`tools/qa/render/wind_volume.py` shows the volumes shape by shape and times the pass, without the game.
 
 How open a place is to the sky and to the wind is a lookup (`env/Openness.h`), as cheap for a hundred
 askers a frame as for one: maps made of the level's static collision as it loads - the topmost solid
 surface at every half metre (a metre and more on a level wider than a kilometre), and per block of
-two by two what stands there and holds the wind - with the voxel terrain as it stands now beside them.
+two by two what stands there and holds the wind, with the ground kept apart from what hangs clear of it - with
+the voxel terrain as it stands now beside them.
 `env::frame().UnderSky(pos)` says whether the rain falls on a place, `env::frame().WindExposure(pos)`
 how much of the wind reaches it: nothing under a roof, a part at an eave, 0.35 close behind a wall or a
 bank and more of it with the distance (from five heights of the obstacle to fifteen), 0.45 under a tree. A crown of
 leaves - any passable material that is no water - is no roof: the rain falls through it. The deck of a
-bridge upwind shelters nobody at the ground. The bodies, the grenades, the bullets, the particles, the
+bridge upwind shelters nobody at the ground. `src/tests/openness_tests.cpp` holds the maps to rays cast into the
+levels of a game (`GrizzlyTests --game <folder> openness`). The bodies, the grenades, the bullets, the particles, the
 flames, the campfires under the rain and the puddles all ask it; moving objects shelter nobody.
 
 Diagnostics: `weather_list` logs every weather cycle and effect the environment loaded (the
@@ -3981,6 +4011,30 @@ player out and moves him into a locked room) - stopped moving anybody. The form 
 second signature, bind the old form explicitly as well; `tools\qa\water\quest_teleport.lua` is the
 acceptance probe for the one above.
 
+
+## When a task is asked whether it is over
+
+What ends a task or a step of it - the infos and the functions of `game_tasks.xml` or of `add_complete_info`,
+`add_fail_info`, `add_complete_func`, `add_fail_func`, and the time given for it - is looked at when it can have changed,
+not in every frame whatever it costs:
+
+- the infos when the player got or lost one, the time when it has run out;
+- the functions of a task as long as it is in progress, in rounds: a frame asks as many steps as fit 0.1 ms and at least
+  one, and no step waits longer than about 100 ms for its turn. As long as all of them fit, which is the ordinary case,
+  every step is asked in every frame;
+- a task or a step in the frame after it was given, loaded or begun, whatever the round.
+
+The steps of a frame go in the order of the task list (priority, then the order they were given), the steps of a task in
+their own order. A step that is looked at is looked at whole: fail infos, fail functions, complete infos, complete
+functions, and the first of them that answers ends it. So several steps that end in one frame say so in the order of the
+list. A function is asked again and again until it answers `true`: keep it a question, and put what must happen once
+into `add_on_complete_func` / `add_on_fail_func`. Nothing is asked while the game is paused.
+
+`get_task(id, true)` is the task in progress; `get_task(id, false)` answers it as well and, when none is, the one that
+was given last under that id.
+
+The pointers of the maps show the targets of the active tasks. A script that switches the pointer of a location itself
+does it until the tasks are next looked at.
 
 ## Objects near a place, for scripts
 

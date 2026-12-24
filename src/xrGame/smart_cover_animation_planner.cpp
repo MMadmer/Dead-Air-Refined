@@ -284,7 +284,7 @@ bool animation_planner::hit_callback(SHit const* hit)
         return (false);
 
     object().callback(GameObject::eHit)(m_object->lua_game_object(), hit->damage(), hit->direction(),
-        smart_cast<const CGameObject*>(hit->who)->lua_game_object(), hit->boneID);
+        CGameObject::lua_game_object(hit->who), hit->boneID);
 
     return (false);
 }

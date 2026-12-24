@@ -1,7 +1,6 @@
 #include "pch_script.h"
 
 #include "HangingLamp.h"
-#include "LightingQuality.h"
 #include "xrEngine/LightAnimLibrary.h"
 #include "xrEngine/xr_collide_form.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -17,31 +16,17 @@
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 
-CHangingLamp::CHangingLamp() { Init(); }
+CHangingLamp::CHangingLamp() : m_bState(true), fHealth(100.f) {}
 CHangingLamp::~CHangingLamp()
 {
     m_idle_sound.destroy();
     m_break_sound.destroy();
 }
-void CHangingLamp::Init()
-{
-    fHealth = 100.f;
-    light_bone = BI_NONE;
-    ambient_bone = BI_NONE;
-    lanim = nullptr;
-    ambient_power = 0.f;
-    light_render = nullptr;
-    light_ambient = nullptr;
-    glow_render = nullptr;
-    m_bState = 1;
-    m_volumetricRequested = false;
-    m_qualityGatedAmbient = false;
-    m_appliedLightingQuality = u32(-1);
-}
-
 void CHangingLamp::RespawnInit()
 {
-    Init();
+    m_light.destroy();
+    m_bState = true;
+    fHealth = 100.f;
     if (Visual())
     {
         IKinematics* K = smart_cast<IKinematics*>(Visual());
@@ -78,10 +63,6 @@ void CHangingLamp::Load(LPCSTR section)
 void CHangingLamp::net_Destroy()
 {
     m_idle_sound.destroy();
-
-    light_render.destroy();
-    light_ambient.destroy();
-    glow_render.destroy();
     RespawnInit();
     if (Visual())
         CPHSkeleton::RespawnInit();
@@ -96,14 +77,19 @@ bool CHangingLamp::net_Spawn(CSE_Abstract* DC)
     inherited::net_Spawn(DC);
 
     xr_delete(CForm);
+
+    IRender_Light& light = m_light.create(
+        lamp->flags.is(CSE_ALifeObjectHangingLamp::flTypeSpot) ? IRender_Light::SPOT : IRender_Light::POINT);
+    m_light.set_bulb();
+    m_light.follow(*this, !!smart_cast<IKinematicsAnimated*>(Visual()));
     if (Visual())
     {
         IKinematics* K = smart_cast<IKinematics*>(Visual());
         R_ASSERT(Visual() && smart_cast<IKinematics*>(Visual()));
-        light_bone = K->LL_BoneID(lamp->light_main_bone.c_str());
-        VERIFY(light_bone != BI_NONE);
-        ambient_bone = K->LL_BoneID(lamp->light_ambient_bone.c_str());
-        VERIFY(ambient_bone != BI_NONE);
+        m_light.main.bone = K->LL_BoneID(lamp->light_main_bone.c_str());
+        VERIFY(m_light.main.bone != BI_NONE);
+        m_light.ambient.bone = K->LL_BoneID(lamp->light_ambient_bone.c_str());
+        VERIFY(m_light.ambient.bone != BI_NONE);
         CForm = xr_new<CCF_Skeleton>(this);
 
         CInifile* user_data = K->LL_UserData();
@@ -115,66 +101,46 @@ bool CHangingLamp::net_Spawn(CSE_Abstract* DC)
                 m_break_sound.create(user_data->r_string("sound", "break_sound"), st_Effect, sg_SourceType);
         }
     }
-    fBrightness = lamp->brightness;
-    Fcolor clr(lamp->color);
-    clr.a = 1.f;
-    clr.mul_rgb(fBrightness);
+    light.set_shadow(!!lamp->flags.is(CSE_ALifeObjectHangingLamp::flCastShadow));
+    light.set_range(lamp->range);
+    light.set_virtual_size(lamp->m_virtual_size);
+    light.set_cone(lamp->spot_cone_angle);
+    light.set_texture(lamp->light_texture.c_str());
 
-    light_render = GEnv.Render->light_create();
-    light_render->set_shadow(!!lamp->flags.is(CSE_ALifeObjectHangingLamp::flCastShadow));
     const bool serverVolumetric = lamp->flags.is(CSE_ALifeObjectHangingLamp::flVolumetric);
-    m_volumetricRequested = serverVolumetric || m_configVolumetricEnabled;
-    light_render->set_volumetric(m_volumetricRequested && GameLighting::Quality() == 4);
-    light_render->set_type(
-        lamp->flags.is(CSE_ALifeObjectHangingLamp::flTypeSpot) ? IRender_Light::SPOT : IRender_Light::POINT);
-    light_render->set_range(lamp->range);
-    light_render->set_virtual_size(lamp->m_virtual_size);
-    light_render->set_color(clr);
-    light_render->set_cone(lamp->spot_cone_angle);
-    light_render->set_texture(lamp->light_texture.c_str());
-
-    light_render->set_volumetric_quality(serverVolumetric ? lamp->m_volumetric_quality : m_configVolumetricQuality);
-    light_render->set_volumetric_intensity(
-        serverVolumetric ? lamp->m_volumetric_intensity : m_configVolumetricIntensity);
+    m_light.set_volumetric(serverVolumetric || m_configVolumetricEnabled);
+    light.set_volumetric_quality(serverVolumetric ? lamp->m_volumetric_quality : m_configVolumetricQuality);
+    light.set_volumetric_intensity(serverVolumetric ? lamp->m_volumetric_intensity : m_configVolumetricIntensity);
     const float configVolumetricDistance = _min(lamp->range, 10.f) / _max(lamp->range, EPS);
-    light_render->set_volumetric_distance(
-        serverVolumetric ? lamp->m_volumetric_distance : configVolumetricDistance);
+    light.set_volumetric_distance(serverVolumetric ? lamp->m_volumetric_distance : configVolumetricDistance);
 
-    if (lamp->glow_texture.size())
+    if (lamp->flags.is(CSE_ALifeObjectHangingLamp::flPointAmbient))
     {
-        glow_render = GEnv.Render->glow_create();
-        glow_render->set_texture(lamp->glow_texture.c_str());
-        glow_render->set_color(clr);
-        glow_render->set_radius(lamp->glow_radius);
+        IRender_Light& ambient = m_light.create_ambient(lamp->m_ambient_power);
+        ambient.set_shadow(false);
+        ambient.set_range(lamp->m_ambient_radius);
+        ambient.set_texture(lamp->m_ambient_texture.c_str());
+    }
+    else if (m_useExtraLight)
+    {
+        IRender_Light& bounce = m_light.create_ambient(.35f);
+        bounce.set_shadow(m_extraLightShadow);
+        bounce.set_range(lamp->range * 3.f);
+        bounce.set_texture(lamp->light_texture.c_str());
+        light.set_cone(lamp->spot_cone_angle * .5f);
+        m_light.set_bounce(.2f);
     }
 
-    const bool serverAmbient = lamp->flags.is(CSE_ALifeObjectHangingLamp::flPointAmbient);
-    m_qualityGatedAmbient = !serverAmbient && m_useExtraLight;
-    if (serverAmbient || m_useExtraLight)
+    if (const CLAItem* track = LALib.FindItem(lamp->color_animator.c_str()))
+        m_light.set_color(track, lamp->brightness);
+    else
     {
-        ambient_power = serverAmbient ? lamp->m_ambient_power : .35f;
-        light_ambient = GEnv.Render->light_create();
-        light_ambient->set_type(IRender_Light::POINT);
-        light_ambient->set_shadow(serverAmbient ? false : m_extraLightShadow);
-        Fcolor ambientColor = clr;
-        ambientColor.mul_rgb(ambient_power);
-        light_ambient->set_range(serverAmbient ? lamp->m_ambient_radius : lamp->range * 3.f);
-        light_ambient->set_color(ambientColor);
-        light_ambient->set_texture(
-            serverAmbient ? lamp->m_ambient_texture.c_str() : lamp->light_texture.c_str());
-
-        if (!serverAmbient)
-        {
-            Fcolor mainColor = clr;
-            mainColor.mul_rgb(.2f);
-            light_render->set_color(mainColor);
-            light_render->set_cone(lamp->spot_cone_angle * .5f);
-        }
+        Fcolor color(lamp->color);
+        color.a = 1.f;
+        m_light.set_color(color.mul_rgb(lamp->brightness));
     }
 
     fHealth = lamp->m_health;
-
-    lanim = LALib.FindItem(lamp->color_animator.c_str());
 
     CPHSkeleton::Spawn(e);
     if (smart_cast<IKinematicsAnimated*>(Visual()))
@@ -187,13 +153,7 @@ bool CHangingLamp::net_Spawn(CSE_Abstract* DC)
     }
     if (lamp->flags.is(CSE_ALifeObjectHangingLamp::flPhysic) && !Visual())
         Msg("! WARNING: lamp, obj name [%s],flag physics set, but has no visual", cName().c_str());
-    if (Alive() && m_bState)
-        TurnOn();
-    else
-    {
-        processing_activate(); // temporal enable
-        TurnOff(); // -> and here is disable :)
-    }
+    Switch(Alive() && m_bState);
 
     setVisible((BOOL) !!Visual());
     setEnabled((BOOL) !!CForm);
@@ -218,7 +178,7 @@ void CHangingLamp::CopySpawnInit()
 {
     CPHSkeleton::CopySpawnInit();
     IKinematics* K = smart_cast<IKinematics*>(Visual());
-    if (!K->LL_GetBoneVisible(light_bone))
+    if (!K->LL_GetBoneVisible(m_light.main.bone))
         TurnOff();
 }
 void CHangingLamp::net_Save(NET_Packet& P)
@@ -255,150 +215,42 @@ void CHangingLamp::UpdateCL()
     if (m_idle_sound._feedback())
         m_idle_sound.set_position(Position());
 
-    const u32 lightingQuality = GameLighting::Quality();
-    if (m_appliedLightingQuality != lightingQuality)
+    if (IKinematics* K = smart_cast<IKinematics*>(Visual()); K && m_light.burns())
     {
-        m_appliedLightingQuality = lightingQuality;
-        light_render->set_volumetric(m_volumetricRequested && lightingQuality == 4);
-        if (light_ambient && m_qualityGatedAmbient)
-            light_ambient->set_active(m_bState && lightingQuality > 1);
-    }
-
-    if (Alive() && light_render->get_active())
-    {
-        if (Visual())
-            PKinematics(Visual())->CalculateBones();
-
-        // update T&R from light (main) bone
-        Fmatrix xf;
-        if (light_bone != BI_NONE)
-        {
-            Fmatrix& M = smart_cast<IKinematics*>(Visual())->LL_GetTransform(light_bone);
-            xf.mul(XFORM(), M);
-            VERIFY(!fis_zero(DET(xf)));
-        }
-        else
-        {
-            xf.set(XFORM());
-        }
-        light_render->set_rotation(xf.k, xf.i);
-        light_render->set_position(xf.c);
-        if (glow_render)
-            glow_render->set_position(xf.c);
-
-        // update T&R from ambient bone
-        if (light_ambient)
-        {
-            if (ambient_bone != light_bone)
-            {
-                if (ambient_bone != BI_NONE)
-                {
-                    Fmatrix& M = smart_cast<IKinematics*>(Visual())->LL_GetTransform(ambient_bone);
-                    xf.mul(XFORM(), M);
-                    VERIFY(!fis_zero(DET(xf)));
-                }
-                else
-                {
-                    xf.set(XFORM());
-                }
-            }
-            light_ambient->set_rotation(xf.k, xf.i);
-            light_ambient->set_position(xf.c);
-        }
-
-        if (lanim)
-        {
-            int frame;
-            u32 clr = lanim->CalculateBGR(Device.fTimeGlobal, frame); // возвращает в формате BGR
-            Fcolor fclr;
-            fclr.set((float)color_get_B(clr), (float)color_get_G(clr), (float)color_get_R(clr), 1.f);
-            fclr.mul_rgb(fBrightness / 255.f);
-            light_render->set_color(fclr);
-            if (glow_render)
-                glow_render->set_color(fclr);
-            if (light_ambient)
-            {
-                fclr.mul_rgb(ambient_power);
-                light_ambient->set_color(fclr);
-            }
-        }
+        K->CalculateBones();
+        m_light.place(XFORM(), K);
     }
 }
 
 void CHangingLamp::TurnOn()
 {
-    if (!Alive())
-        return;
-
-    Fvector p = XFORM().c;
-    const u32 lightingQuality = GameLighting::Quality();
-    m_appliedLightingQuality = lightingQuality;
-    light_render->set_position(p);
-    light_render->set_volumetric(m_volumetricRequested && lightingQuality == 4);
-    light_render->set_active(true);
-    if (glow_render)
-    {
-        glow_render->set_position(p);
-        glow_render->set_active(true);
-    }
-    if (light_ambient)
-    {
-        light_ambient->set_position(p);
-        light_ambient->set_active(!m_qualityGatedAmbient || lightingQuality > 1);
-    }
-    if (Visual())
-    {
-        IKinematics* K = smart_cast<IKinematics*>(Visual());
-        K->LL_SetBoneVisible(light_bone, TRUE, TRUE);
-        K->CalculateBones_Invalidate();
-        K->CalculateBones(TRUE);
-        K->LL_SetBoneVisible(light_bone, TRUE, TRUE); // hack
-    }
-    processing_activate();
-    m_bState = 1;
-
-    if (!m_idle_sound._feedback())
-        m_idle_sound.play_at_pos(nullptr, Position(), sm_Looped);
+    if (Alive())
+        Switch(true);
 }
 
-void CHangingLamp::TurnOff()
+void CHangingLamp::TurnOff() { Switch(false); }
+
+void CHangingLamp::Switch(bool on)
 {
-    if (!m_bState)
-        return;
-
-    light_render->set_active(false);
-    if (glow_render)
-        glow_render->set_active(false);
-    if (light_ambient)
-        light_ambient->set_active(false);
-    if (Visual())
-    {
-        IKinematics* K = smart_cast<IKinematics*>(Visual());
-        if (!K)
-            return;
-        VERIFY(K);
-        K->LL_SetBoneVisible(light_bone, FALSE, TRUE);
-        VERIFY2(K->LL_GetBonesVisible() != 0,
-            make_string("can not Turn Off lamp: %s, visual %s - because all bones become invisible",
-                cNameVisual().c_str(), cName().c_str()));
-    }
-    processing_deactivate();
-    m_bState = 0;
-
-    m_idle_sound.stop();
+    m_bState = on;
+    m_light.set(on);
+    if (!on)
+        m_idle_sound.stop();
+    else if (!m_idle_sound._feedback())
+        m_idle_sound.play_at_pos(nullptr, Position(), sm_Looped);
 }
 
 void CHangingLamp::Hit(SHit* pHDS)
 {
     SHit HDS = *pHDS;
     callback(GameObject::eHit)(
-        lua_game_object(), HDS.power, HDS.dir, smart_cast<const CGameObject*>(HDS.who)->lua_game_object(), HDS.bone());
+        lua_game_object(), HDS.power, HDS.dir, CGameObject::lua_game_object(HDS.who), HDS.bone());
     BOOL bWasAlive = Alive();
 
     if (m_pPhysicsShell)
         m_pPhysicsShell->applyHit(pHDS->p_in_bone_space, pHDS->dir, pHDS->impulse, pHDS->boneID, pHDS->hit_type);
 
-    if (pHDS->boneID == light_bone)
+    if (pHDS->boneID == m_light.main.bone)
         fHealth = 0.f;
     else
         fHealth -= pHDS->damage() * 100.f;

@@ -1,193 +1,51 @@
 #include "StdAfx.h"
 #include "CarLights.h"
-#ifdef DEBUG
-
-#include "PHDebug.h"
-#endif
-#include "alife_space.h"
-#include "Hit.h"
-#include "PHDestroyable.h"
 #include "Car.h"
 #include "Include/xrRender/Kinematics.h"
 
-#include "xrPhysics/IPHWorld.h"
-
-SCarLight::SCarLight()
+void CCarLights::Load(CCar& car)
 {
-    light_render = nullptr;
-    glow_render = nullptr;
-    bone_id = BI_NONE;
-    m_holder = nullptr;
-}
-
-SCarLight::~SCarLight()
-{
-    light_render.destroy();
-    glow_render.destroy();
-    bone_id = BI_NONE;
-}
-
-void SCarLight::Init(CCarLights* holder) { m_holder = holder; }
-void SCarLight::ParseDefinitions(LPCSTR section)
-{
-    light_render = GEnv.Render->light_create();
-    light_render->set_type(IRender_Light::SPOT);
-    light_render->set_shadow(true);
-    glow_render = GEnv.Render->glow_create();
-
-    // set bone id
-    IKinematics* pKinematics = smart_cast<IKinematics*>(m_holder->PCar()->Visual());
-    CInifile* ini = pKinematics->LL_UserData();
-
-    Fcolor clr;
-    clr.set(ini->r_fcolor(section, "color"));
-    light_render->set_range(ini->r_float(section, "range"));
-    light_render->set_color(clr);
-    light_render->set_cone(deg2rad(ini->r_float(section, "cone_angle")));
-    light_render->set_texture(ini->r_string(section, "spot_texture"));
-
-    glow_render->set_texture(ini->r_string(section, "glow_texture"));
-    glow_render->set_color(clr);
-    glow_render->set_radius(ini->r_float(section, "glow_radius"));
-
-    bone_id = pKinematics->LL_BoneID(ini->r_string(section, "bone"));
-    glow_render->set_active(false);
-    light_render->set_active(false);
-    pKinematics->LL_SetBoneVisible(bone_id, FALSE, TRUE);
-
-}
-
-void SCarLight::Switch()
-{
-    VERIFY(!physics_world()->Processing());
-    if (isOn())
-        TurnOff();
-    else
-        TurnOn();
-}
-void SCarLight::TurnOn()
-{
-    VERIFY(!physics_world()->Processing());
-    if (isOn())
-        return;
-    IKinematics* K = smart_cast<IKinematics*>(m_holder->PCar()->Visual());
-    K->LL_SetBoneVisible(bone_id, TRUE, TRUE);
-    K->CalculateBones_Invalidate();
-    K->CalculateBones(TRUE);
-    glow_render->set_active(true);
-    light_render->set_active(true);
-    Update();
-}
-void SCarLight::TurnOff()
-{
-    VERIFY(!physics_world()->Processing());
-    if (!isOn())
-        return;
-    glow_render->set_active(false);
-    light_render->set_active(false);
-    smart_cast<IKinematics*>(m_holder->PCar()->Visual())->LL_SetBoneVisible(bone_id, FALSE, TRUE);
-}
-
-bool SCarLight::isOn()
-{
-    VERIFY(!physics_world()->Processing());
-    VERIFY(light_render->get_active() == glow_render->get_active());
-    return light_render->get_active();
-}
-
-void SCarLight::Update()
-{
-    VERIFY(!physics_world()->Processing());
-    if (!isOn())
-        return;
-    CCar* pcar = m_holder->PCar();
-    CBoneInstance& BI = smart_cast<IKinematics*>(pcar->Visual())->LL_GetBoneInstance(bone_id);
-    Fmatrix M;
-    M.mul(pcar->XFORM(), BI.mTransform);
-    light_render->set_rotation(M.k, M.i);
-    glow_render->set_direction(M.k);
-    glow_render->set_position(M.c);
-    light_render->set_position(M.c);
-}
-
-CCarLights::CCarLights() { m_pcar = nullptr; }
-void CCarLights::Init(CCar* pcar)
-{
-    m_pcar = pcar;
     m_lights.clear();
-}
-
-void CCarLights::ParseDefinitions()
-{
-    CInifile* ini = smart_cast<IKinematics*>(m_pcar->Visual())->LL_UserData();
+    auto* model = smart_cast<IKinematics*>(car.Visual());
+    const CInifile* ini = model->LL_UserData();
     if (!ini->section_exist("lights"))
         return;
-    LPCSTR S = ini->r_string("lights", "headlights");
-    string64 S1;
-    int count = _GetItemCount(S);
+
+    pcstr headlights = ini->r_string("lights", "headlights");
+    const int count = _GetItemCount(headlights);
     for (int i = 0; i < count; ++i)
     {
-        _GetItem(S, i, S1);
-        m_lights.push_back(xr_new<SCarLight>());
-        m_lights.back()->Init(this);
-        m_lights.back()->ParseDefinitions(S1);
-    }
-}
+        string64 section;
+        _GetItem(headlights, i, section);
 
-void CCarLights::Update()
-{
-    VERIFY(!physics_world()->Processing());
-    auto i = m_lights.begin(), e = m_lights.end();
-    for (; i != e; ++i)
-        (*i)->Update();
+        LightFixture& fixture = *m_lights.emplace_back(xr_make_unique<LightFixture>());
+        IRender_Light& light = fixture.create(IRender_Light::SPOT);
+        light.set_shadow(true);
+        light.set_range(ini->r_float(section, "range"));
+        light.set_cone(deg2rad(ini->r_float(section, "cone_angle")));
+        light.set_texture(ini->r_string(section, "spot_texture"));
+        fixture.set_color(ini->r_fcolor(section, "color"));
+        fixture.main.bone = model->LL_BoneID(ini->r_string(section, "bone"));
+        fixture.set_bulb();
+        fixture.follow(car, true);
+        fixture.set(false);
+    }
 }
 
 void CCarLights::SwitchHeadLights()
 {
-    VERIFY(!physics_world()->Processing());
-    auto i = m_lights.begin(), e = m_lights.end();
-    for (; i != e; ++i)
-        (*i)->Switch();
+    for (const auto& light : m_lights)
+        light->set(!light->burns());
 }
 
-void CCarLights::TurnOnHeadLights()
-{
-    VERIFY(!physics_world()->Processing());
-    auto i = m_lights.begin(), e = m_lights.end();
-    for (; i != e; ++i)
-        (*i)->TurnOn();
-}
 void CCarLights::TurnOffHeadLights()
 {
-    VERIFY(!physics_world()->Processing());
-    auto i = m_lights.begin(), e = m_lights.end();
-    for (; i != e; ++i)
-        (*i)->TurnOff();
+    for (const auto& light : m_lights)
+        light->set(false);
 }
 
-bool CCarLights::IsLight(u16 bone_id)
+LightFixture* CCarLights::FindLight(u16 bone)
 {
-    SCarLight* light = nullptr;
-    return findLight(bone_id, light);
-}
-bool CCarLights::findLight(u16 bone_id, SCarLight*& light)
-{
-    const auto end = m_lights.end();
-    const auto found = std::find_if(
-        m_lights.begin(), end, [bone_id](const SCarLight* candidate) { return candidate->bone_id == bone_id; });
-    if (found == end)
-    {
-        light = nullptr;
-        return false;
-    }
-
-    light = *found;
-    return true;
-}
-CCarLights::~CCarLights()
-{
-    auto i = m_lights.begin(), e = m_lights.end();
-    for (; i != e; ++i)
-        xr_delete(*i);
-    m_lights.clear();
+    const auto found = std::ranges::find_if(m_lights, [bone](const auto& light) { return light->main.bone == bone; });
+    return found != m_lights.end() ? found->get() : nullptr;
 }

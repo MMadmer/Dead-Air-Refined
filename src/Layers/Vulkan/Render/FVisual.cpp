@@ -4,6 +4,7 @@
 #include "xrCore/FMesh.hpp"
 #include "FVisual.h"
 #include "Layers/Vulkan/Render/BufferUtils.h"
+#include "ModelRest.h"
 
 namespace xray::render
 {
@@ -86,7 +87,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             m_fast->iBase += m_fast->p_rm_Indices->First();
 
             // geom
-            m_fast->rm_geom.create(fmt, *m_fast->p_rm_Vertices, *m_fast->p_rm_Indices);
+            ModelRest::geometry(m_fast->rm_geom, fmt, *m_fast->p_rm_Vertices, *m_fast->p_rm_Indices);
         }
     }
 
@@ -155,9 +156,9 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
     if (dwFlags & VLOAD_NOVERTICES)
         return;
     else if (fvf)
-        rm_geom.create(fvf, *p_rm_Vertices, *p_rm_Indices);
+        ModelRest::geometry(rm_geom, fvf, *p_rm_Vertices, *p_rm_Indices);
     else
-        rm_geom.create(vFormat, *p_rm_Vertices, *p_rm_Indices);
+        ModelRest::geometry(rm_geom, vFormat, *p_rm_Vertices, *p_rm_Indices);
 }
 
 void Fvisual::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)

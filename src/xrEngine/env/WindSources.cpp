@@ -79,18 +79,19 @@ void WindField::Index()
         for_cells(rows[i], [&](u32 cell) { m_items[--m_first[cell]] = u16(i); });
 }
 
-Fvector WindField::PushAt(const Fvector& pos) const
+Fvector WindField::PushAt(const Fvector& pos, float sky) const
 {
     Fvector out{0.f, 0.f, 0.f};
     if (rows.empty())
         return out;
+    const bool sides = sky >= 0.f && skies.size() == rows.size();
     const u32 cell = CellOf(pos.x, pos.z);
     for (u32 i = m_first[cell]; i < m_first[cell + 1]; ++i)
     {
         const WindSourceRow& row = rows[m_items[i]];
         const da_wind_push push = da_wind_source_push(std::bit_cast<da_wind_src>(row), pos.x, pos.y, pos.z);
         const float when = row.shape == DA_WS_BLAST ? da_ws_blast_air(row.pos.distance_to(pos), row.to, row.size) : 1.f;
-        out.mad(Fvector{push.x, push.y, push.z}, when);
+        out.mad(Fvector{push.x, push.y, push.z}, sides ? when * (1.f - _abs(sky - skies[m_items[i]])) : when);
     }
     return out;
 }
@@ -107,6 +108,12 @@ bool WindField::Reaches(const Fvector& pos) const
             return true;
     }
     return false;
+}
+
+bool WindField::Reaches(const Fvector& pos, float radius) const
+{
+    return std::any_of(rows.begin(), rows.end(),
+        [&](const WindSourceRow& row) { return row.pos.distance_to_sqr(pos) < _sqr(row.Bound() + radius); });
 }
 
 void WindSources::Submit(const WindSource& source)
@@ -149,6 +156,7 @@ void WindSources::Pack(float time, const Fvector& eye, WindField& field)
     const float delta = m_time < 0.f ? 0.f : clampr(time - m_time, 0.f, 0.1f);
     m_time = time;
     field.rows.clear();
+    field.skies.clear();
     if (m_live.empty())
     {
         field.Index();

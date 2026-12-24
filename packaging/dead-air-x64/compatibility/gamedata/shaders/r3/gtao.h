@@ -47,6 +47,12 @@ float3 gtao_view_pos(float2 tc, float viewz)
     return float3((tc * 2.0 - 1.0) * pos_decompression_params.xy * viewz, viewz);
 }
 
+// The view-z of the scene at a tap (sky: 0).
+float gtao_scene_z(float2 tc)
+{
+    return gbuffer_view_z(tc, s_position.SampleLevel(smp_nofilter, tc, 0).z);
+}
+
 // Reference normal for the horizon search. The march runs over the DEPTH buffer, which is
 // flat per triangle; measuring it against the interpolated, normal-mapped shading normal
 // makes every facet of a smooth-shaded low-poly mesh (an NPC's arm, face, fingers)
@@ -62,10 +68,10 @@ float3 gtao_reference_normal(float2 tc, float3 P, float3 Ns)
     float2 dx = float2(pos_decompression_params2.z, 0.0);
     float2 dy = float2(0.0, pos_decompression_params2.w);
 
-    float zl = s_position.SampleLevel(smp_nofilter, tc - dx, 0).z;
-    float zr = s_position.SampleLevel(smp_nofilter, tc + dx, 0).z;
-    float zu = s_position.SampleLevel(smp_nofilter, tc - dy, 0).z;
-    float zd = s_position.SampleLevel(smp_nofilter, tc + dy, 0).z;
+    float zl = gtao_scene_z(tc - dx);
+    float zr = gtao_scene_z(tc + dx);
+    float zu = gtao_scene_z(tc - dy);
+    float zd = gtao_scene_z(tc + dy);
 
     float3 ex = (abs(zl - P.z) < abs(zr - P.z)) ? (P - gtao_view_pos(tc - dx, zl)) : (gtao_view_pos(tc + dx, zr) - P);
     float3 ey = (abs(zu - P.z) < abs(zd - P.z)) ? (P - gtao_view_pos(tc - dy, zu)) : (gtao_view_pos(tc + dy, zd) - P);
@@ -141,8 +147,8 @@ float gtao_compute(float3 view_position, float3 view_normal, float2 texcoord, fl
             // Fetch linear view-z of both taps; a cleared (sky) texel counts as
             // infinitely far so it can never manufacture occlusion
             float2 s_depth = float2(
-                s_position.SampleLevel(smp_nofilter, s_texcoord.xy, 0).z,
-                s_position.SampleLevel(smp_nofilter, s_texcoord.zw, 0).z);
+                gtao_scene_z(s_texcoord.xy),
+                gtao_scene_z(s_texcoord.zw));
             s_depth = select(s_depth < 0.01, (10000.0).xx, s_depth);
 
             // 1st tap (two steps per iteration, manually unrolled)
@@ -191,6 +197,7 @@ float2 gtao_render_pixel(uint2 pix)
 {
     const float2 tc0 = gtao_pixel_tc(pix);
     float4 P = s_position.SampleLevel(smp_nofilter, tc0, 0);
+    P.z = gbuffer_view_z(tc0, P.z);
 
     // Sky / cleared texel: park it far away, fully lit - the guided filter then
     // rejects it for real geometry by depth variance (the donor writes 1000/1.0

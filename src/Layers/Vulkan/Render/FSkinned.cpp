@@ -2,6 +2,7 @@
 
 #include "xrCore/FMesh.hpp"
 #include "FSkinned.h"
+#include "ModelRest.h"
 
 namespace xray::render
 {
@@ -68,14 +69,14 @@ void CSkeletonX_PM::Load(const char* N, IReader* data, u32 dwFlags)
 {
     _Load(N, data, vCount);
     inherited1::Load(N, data, dwFlags | VLOAD_NOVERTICES);
-    RImplementation.shader_option_skinning(false);
+    ModelRest::skinned(false);
     _Load_hw(*this);
 }
 void CSkeletonX_ST::Load(const char* N, IReader* data, u32 dwFlags)
 {
     const SkeletonFileVertices file = _Load(N, data, vCount);
     inherited1::Load(N, data, dwFlags | VLOAD_NOVERTICES);
-    RImplementation.shader_option_skinning(false);
+    ModelRest::skinned(false);
     _Load_hw(*this);
     // A mesh without levels of its own gets the automatic chain (da_autolod.h), built on worker threads.
     request_autolod(file, data);
@@ -110,8 +111,8 @@ void CSkeletonX_ST::request_autolod(const SkeletonFileVertices& file, IReader* d
     s.vertex_count = vCount;
     s.indices = indices;
     s.index_count = count;
-    s.geom = &*rm_geom;
     s.radius = vis.sphere.R;
     autolod = da_autolod_request(s);
+    ModelRest::chain(autolod, rm_geom);
 }
 } // namespace xray::render

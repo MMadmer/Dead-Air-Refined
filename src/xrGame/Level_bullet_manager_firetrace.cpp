@@ -77,7 +77,7 @@ bool CBulletManager::MayStrike(const collide::ray_defs& rd, IGameObject* object,
 {
     const SObjectQuery& query = *static_cast<SObjectQuery*>(params);
     const SBullet& bullet = query.bullet;
-    if (object->ID() == bullet.shot.parent_id)
+    if (object->ID() == bullet.shot.parent_id || object->ID() == bullet.shot.weapon_id)
         return bullet.bounced || bullet.fly_dist >= parent_ignore_distance;
 
     const CEntity* entity = smart_cast<const CEntity*>(object);
@@ -221,10 +221,7 @@ bool CBulletManager::StrikeObject(SBullet& bullet, const combat::Chord& chord, c
 
     const u16 material = kinematics->LL_GetData(part).game_mtl_idx;
     const combat::Surface surface = surface_of(material);
-    Fvector normal;
-    CCF_Skeleton* form = smart_cast<CCF_Skeleton*>(contact.object->GetCForm());
-    if (!form || !form->_ElementNormal(part, point, normal))
-        normal.invert(direction);
+    const Fvector normal = shape_normal(*contact.object, part, point, direction);
 
     const combat::Strike strike = combat::strike(bullet.bullet, direction, bullet.speed, normal, surface,
         { m_fCollisionEnergyMin, m_fCollisionEnergyMax }, bullet.random);
@@ -428,7 +425,9 @@ void CBulletManager::FireShotmark(
         if (Level().CurrentEntity() && Level().CurrentEntity()->ID() == object->ID())
             return;
 
-        if (mtl_pair && !mtl_pair->CollideMarks->empty() && ShowMark && ps_r__WallmarksOnSkeleton)
+        // A creature takes marks where the player asks for them, a thing always.
+        const bool marked = ps_r__WallmarksOnSkeleton || !object->cast_entity_alive();
+        if (mtl_pair && !mtl_pair->CollideMarks->empty() && ShowMark && marked)
         {
             //добавить отметку на материале
             // From where this step of the bullet starts: the drawn skin may lie in front of the shape it hit.

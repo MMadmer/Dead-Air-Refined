@@ -25,6 +25,13 @@ void Told(const CScriptMapLocation* self)
         (location->*Method)();
 }
 
+template <auto Method>
+void SwitchedPointer(const CScriptMapLocation* self)
+{
+    Told<Method>(self);
+    Level().MapManager().OnPointersSwitched();
+}
+
 Fvector LocationPosition(const CScriptMapLocation* self)
 {
     const CMapLocation* location = FindScripted(self);
@@ -72,8 +79,8 @@ void CScriptMapLocation::script_register(lua_State* luaState)
                     location->SetHint(hint);
             })
             .def("PointerEnabled", &Asked<&CMapLocation::PointerEnabled, false>)
-            .def("EnablePointer", &Told<&CMapLocation::EnablePointer>)
-            .def("DisablePointer", &Told<&CMapLocation::DisablePointer>)
+            .def("EnablePointer", &SwitchedPointer<&CMapLocation::EnablePointer>)
+            .def("DisablePointer", &SwitchedPointer<&CMapLocation::DisablePointer>)
             .def("SpotSize", +[](const CScriptMapLocation* self)
             {
                 const CMapLocation* location = FindScripted(self);
