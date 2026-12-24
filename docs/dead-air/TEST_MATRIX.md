@@ -127,7 +127,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `combat` | The goldens are of release 1.6.8: its dispersion, its flight, what its bullets lost at faces and in walls, and the shots its weapons fired at different frame rates. | golden | 11 | `combat/dispersion.txt`, `combat/flight.txt`, `combat/impact.txt`, `combat/rate_of_fire.txt`, `combat/rates.txt`, `combat/strike.txt`, `combat/wall.txt` |
 | `combat_behind` | What a bullet finds behind a face of a level, and what the bullets and the blasts of a fight cost over one. | unit | 3 | - |
 | `combat_bench` | the times of `combat` | bench | 3 | - |
-| `combat_blast` | The blast against the release 1.6.8, which looked at a thing along five random rays, three things a frame. | unit | 6 | - |
+| `combat_blast` | The blast against the release 1.6.8, which looked at a thing along five random rays, three things a frame. | unit | 7 | - |
 | `combat_damage` | The damage of release 1.6.8, branch by branch as its Hit functions had it, against combat::through_* and combat::harm. A number that content or a script reads may not change in its last bit. | unit | 6 | - |
 | `combat_mount` | What the stationary gun, the car and the helicopter of release 1.6.8 worked out is written here as they had it, and the one turret is held to it. | unit | 7 | - |
 | `combat_state` | The timeline of a state of an item in the hands, what a hud section says of it, and the presses kept for it. | unit | 11 | - |
