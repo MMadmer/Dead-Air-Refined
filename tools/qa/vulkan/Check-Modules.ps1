@@ -37,8 +37,9 @@ try {
     $read = $false
     while ($run.State -eq 'Running' -and ((Get-Date) - $started).TotalSeconds -lt ($Seconds + 120)) {
         Start-Sleep -Seconds 3
+        # The game's reporter is the same program: the game is the large one.
         $game = Get-Process xrEngine -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Rig, 'OrdinalIgnoreCase') } |
-            Select-Object -First 1
+            Sort-Object PrivateMemorySize64 -Descending | Select-Object -First 1
         if (-not $game) { continue }
         $fresh = (Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).LastWriteTime -gt $started
         if ($fresh -and (Select-String -LiteralPath $log -Pattern $marker -Quiet)) {

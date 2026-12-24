@@ -1,4 +1,4 @@
-# One stand run of the human NPC AI (docs/dead-air/history/TEST_RECORD.md, "NPC AI"). Stages every engine binary of the rig that differs
+# One stand run of the human NPC AI (docs/dead-air/TEST_RECORD.md, "NPC AI"). Stages every engine binary of the rig that differs
 # from bin\x64\Release under ninja.lock, then under stand.lock syncs the whole compatibility overlay into the rig (the
 # AI's Lua side lives there, not only its configs) and runs Run-WaterQa.ps1 with the shader cache kept. The run folder
 # gets the log, the probe's lines and run.txt (command, staged binaries, their SHA-256).

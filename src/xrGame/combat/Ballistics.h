@@ -112,20 +112,6 @@ Strike leave(const Bullet& bullet, const Strike& entry, float density, float thi
 // The direction of a bullet that has got through something: it bends by the more, the more of its speed it has lost.
 Fvector bend(const Fvector& direction, float speed_before, float speed_after, RandomStream& random);
 
-// A face a line crosses, by its distance: `entering` when the line meets its front.
-struct Face
-{
-    float distance{};
-    int triangle{-1};
-    bool entering{};
-};
-
-// Faces closer to one another than this stand in one place: a sheet with a face on either side, two walls side by side.
-constexpr float one_place = 2e-3f;
-// What a sheet without a back holds a bullet for, in metres of its material.
-constexpr float open_sheet = 0.02f;
-
-// The face by which a line leaves the solid it has entered at distance 0: fronts and backs pair up like brackets. `faces`
-// go by distance and hold those behind the entry; the answer is -1 when nothing closes the solid: the face is a sheet.
-int solid_exit(const Face* faces, int count);
+// What a sheet holds a bullet for, in metres of its material.
+constexpr float sheet_thickness = 0.02f;
 } // namespace combat

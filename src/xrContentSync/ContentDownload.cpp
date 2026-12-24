@@ -10,6 +10,7 @@
 #include "xrNet/Hash.h"
 
 #include <algorithm>
+#include <condition_variable>
 #include <fstream>
 #include <memory>
 #include <mutex>
@@ -28,7 +29,7 @@ constexpr DWORD TransferBuffer = 1024 * 1024;
 constexpr std::uint64_t ResumeRewind = 1024 * 1024;
 
 // How often the progress is told.
-constexpr DWORD ProgressPollMs = 400;
+constexpr std::chrono::milliseconds ProgressInterval{400};
 
 // A rebuild from chunks fetched as they lie in the bundle is taken only when it saves a real share
 // of it. Past this the one streaming request is simpler and barely larger.
@@ -53,7 +54,6 @@ struct Shared
 {
     std::mutex mutex;
     std::size_t next{};
-    std::size_t running{};
     std::uint64_t done{};
     std::uint64_t total{};
     bool failed{};
@@ -70,6 +70,39 @@ void debit(Shared& shared, std::uint64_t bytes)
 {
     std::lock_guard guard(shared.mutex);
     shared.done -= std::min(shared.done, bytes);
+}
+
+// Runs `work` on several threads and tells the progress from the calling one, so the caller's file
+// writes and UI updates stay on one thread and need no locking of their own. It is told until the
+// last of them is gone, cancellation included: the installer's stall detector watches the progress
+// file's timestamp, and going quiet while the workers wind down would look exactly like a fetcher
+// that died.
+void run_workers(unsigned count, const std::function<void()>& work, const std::function<void()>& tell)
+{
+    std::mutex mutex;
+    std::condition_variable ended;
+    unsigned running = count;
+    std::vector<std::jthread> workers;
+    workers.reserve(count);
+    for (unsigned index = 0; index < count; ++index)
+    {
+        workers.emplace_back([&]
+        {
+            work();
+            std::lock_guard guard(mutex);
+            if (!--running)
+                ended.notify_one();
+        });
+    }
+    std::unique_lock guard(mutex);
+    do
+    {
+        guard.unlock();
+        tell();
+        guard.lock();
+    } while (!ended.wait_for(guard, ProgressInterval, [&] { return !running; }));
+    guard.unlock();
+    tell();
 }
 }
 
@@ -92,9 +125,12 @@ struct Asset
 struct Work
 {
     Asset bundle;
+    // What was fetched of the bundle's pack and of its chunk map. It lies in the cache until the
+    // bundle is there, so an estimate, the fetch after it and a resume ask for it once.
+    std::unique_ptr<RangeStore> pack;
+    std::unique_ptr<RangeStore> map;
     // Without places the chunks are fetched as they lie in the bundle itself.
     std::shared_ptr<const UpdatePack::Chunks> chunks;
-    std::uint64_t packSize{};
     std::vector<std::filesystem::path> bases;
     // What this job is expected to move over the network, for the progress total.
     std::uint64_t expected{};
@@ -108,23 +144,6 @@ std::string asset_url(const Options& options, const std::string& releaseTag, con
     if (!base.empty() && base.back() == '/')
         base.pop_back();
     return base + "/" + releaseTag + "/" + name;
-}
-
-// A small asset, whole, into memory.
-Net::Outcome fetch_small(Net::Client& client, const std::string& url, std::size_t limit,
-    std::vector<std::uint8_t>& body, const std::stop_token& cancel, std::string& error)
-{
-    body.clear();
-    Net::Asset asset{url};
-    const Net::Outcome outcome = Net::FetchRange(client, asset, 0, limit, [&](const std::uint8_t* data, std::size_t size)
-    {
-        body.insert(body.end(), data, data + size);
-        return true;
-    }, cancel, error);
-    if (outcome != Net::Outcome::Done || asset.size <= limit)
-        return outcome;
-    error = "the asset is larger than expected";
-    return Net::Outcome::Rejected;
 }
 
 // The revisions of a bundle's slot this installation holds: every bundle-shaped file in
@@ -211,67 +230,43 @@ bool worth(const UpdatePack::Chunks& chunks, const ContentChunks::Plan& plan, st
 
 // The chunk table of the pack published beside a bundle (UpdatePack.h). NotFound is the answer of a
 // bundle published before there were packs.
-Net::Outcome read_pack(Net::Client& client, const Asset& bundle, const Options& options,
-    UpdatePack::Chunks& chunks, std::uint64_t& packSize, const std::stop_token& cancel, std::string& error)
+Net::Outcome read_pack(Net::Client& client, const Asset& bundle, RangeStore& pack, UpdatePack::Chunks& chunks,
+    const std::stop_token& cancel, std::string& error)
 {
-    using Net::Outcome;
-    Net::Asset asset{asset_url(options, bundle.releaseTag, UpdatePack::Name(bundle.name))};
-    std::vector<std::uint8_t> bytes;
-    // The pack from its beginning to `end`, as far as it is not here yet.
-    const auto read_to = [&](std::uint64_t end)
-    {
-        if (bytes.size() >= end)
-            return Outcome::Done;
-        return Net::FetchRange(client, asset, bytes.size(), end, [&](const std::uint8_t* data, std::size_t size)
-        {
-            bytes.insert(bytes.end(), data, data + size);
-            return true;
-        }, cancel, error);
-    };
-
-    if (const Outcome outcome = read_to(FirstPackBytes); outcome != Outcome::Done)
-        return outcome;
-    packSize = asset.size;
-    error = "the pack is damaged";
-    std::uint32_t packed = 0;
-    std::uint32_t unpacked = 0;
-    if (!UpdatePack::ParseHead(bytes, packed, unpacked) || packed > packSize - UpdatePack::HeadBytes)
-        return Outcome::Rejected;
-    if (const Outcome outcome = read_to(UpdatePack::HeadBytes + static_cast<std::uint64_t>(packed)); outcome != Outcome::Done)
-        return outcome;
     UpdatePack::Index index;
-    if (!UpdatePack::ParseIndex(UpdatePack::Bytes(bytes).subspan(UpdatePack::HeadBytes, packed), unpacked, packSize, index, error))
-        return Outcome::Rejected;
+    if (const Net::Outcome outcome = UpdatePack::ReadIndex(pack, client, FirstPackBytes, index, cancel, error);
+        outcome != Net::Outcome::Done)
+        return outcome;
     const auto record = std::ranges::find_if(index.records, [&](const UpdatePack::Record& candidate)
     {
         return candidate.way == UpdatePack::Way::Chunks && !candidate.source && candidate.target == bundle.hash &&
-            candidate.size == bundle.size && candidate.packed <= ContentChunks::MaximumMapBytes &&
-            candidate.offset <= ContentChunks::MaximumMapBytes;
+            candidate.size == bundle.size && candidate.packed <= ContentChunks::MaximumMapBytes;
     });
-    if (record == index.records.end())
-    {
-        error = "the pack describes another file";
-        return Outcome::Rejected;
-    }
-    if (const Outcome outcome = read_to(record->offset + record->packed); outcome != Outcome::Done)
-        return outcome;
-    const auto table = UpdatePack::Bytes(bytes).subspan(static_cast<std::size_t>(record->offset), static_cast<std::size_t>(record->packed));
-    return UpdatePack::ParseChunks(*record, table, packSize, chunks, error) ? Outcome::Done : Outcome::Rejected;
+    if (record != index.records.end())
+        return UpdatePack::ReadChunks(pack, client, *record, chunks, cancel, error);
+    error = "the pack describes another file";
+    return Net::Outcome::Rejected;
 }
 
 // The chunk map every release publishes, for a bundle that has no pack.
-bool read_map(Net::Client& client, const Asset& bundle, const Options& options, ContentChunks::Map& map,
+bool read_map(Net::Client& client, const Asset& bundle, RangeStore& store, ContentChunks::Map& map,
     const std::stop_token& cancel, std::string& error)
 {
-    std::vector<std::uint8_t> bytes;
-    const std::string url = asset_url(options, bundle.releaseTag, ContentChunks::MapName(bundle.name));
-    if (fetch_small(client, url, static_cast<std::size_t>(ContentChunks::MaximumMapBytes), bytes, cancel, error) !=
-            Net::Outcome::Done ||
-        !ContentChunks::ParseMap(bytes.data(), bytes.size(), map, error))
-        return false;
-    if (map.targetHash == bundle.hash && map.targetSize == bundle.size)
-        return true;
-    error = "it describes another file";
+    using Net::Outcome;
+    const Outcome outcome = store.Fetch(client, {0, ContentChunks::MaximumMapBytes}, nullptr, cancel, error);
+    if (outcome == Outcome::Done)
+    {
+        std::vector<std::uint8_t> bytes;
+        error = "it cannot be read";
+        if (store.Read({0, store.Size()}, bytes) && ContentChunks::ParseMap(bytes.data(), bytes.size(), map, error))
+        {
+            if (map.targetHash == bundle.hash && map.targetSize == bundle.size)
+                return true;
+            error = "it describes another file";
+        }
+    }
+    if (outcome != Outcome::Failed && outcome != Outcome::Cancelled)
+        store.Remove();
     return false;
 }
 
@@ -292,16 +287,23 @@ void prepare(Work& item, Net::Client& client, const ContentPaths::Layout& paths,
 
     std::string error;
     auto chunks = std::make_shared<UpdatePack::Chunks>();
-    const Net::Outcome pack = read_pack(client, bundle, options, *chunks, item.packSize, cancel, error);
+    item.pack = std::make_unique<RangeStore>(paths.Cache(), bundle.hash + ".pack",
+        asset_url(options, bundle.releaseTag, UpdatePack::Name(bundle.name)), 0);
+    const Net::Outcome pack = read_pack(client, bundle, *item.pack, *chunks, cancel, error);
     if (pack != Net::Outcome::Done)
     {
         if (pack != Net::Outcome::NotFound)
             log("no pack (" + error + ")");
+        // What is kept of it is of another pack than the one published now.
+        if (pack != Net::Outcome::Failed && pack != Net::Outcome::Cancelled)
+            item.pack->Remove();
         *chunks = {};
         // Nothing here to save by it.
         if (item.bases.empty())
             return;
-        if (!read_map(client, bundle, options, chunks->map, cancel, error))
+        item.map = std::make_unique<RangeStore>(paths.Cache(), bundle.hash + ".chunks",
+            asset_url(options, bundle.releaseTag, ContentChunks::MapName(bundle.name)), 0);
+        if (!read_map(client, bundle, *item.map, chunks->map, cancel, error))
         {
             log("no chunk map (" + error + "), fetching it whole");
             return;
@@ -422,37 +424,21 @@ Rebuild rebuild(const ContentChunks::Plan& plan, const Work& item, Net::Asset& b
         }
         else
         {
-            const ByteRange frames = UpdatePack::FramesOf(chunks, segment);
-            std::size_t chunk = static_cast<std::size_t>(std::ranges::lower_bound(chunks.places, frames.begin) - chunks.places.begin());
-            std::vector<std::uint8_t> frame;
-            buffer.resize(ContentChunks::MaximumChunk);
-            outcome = Net::FetchRange(client, pack, frames.begin, frames.end, [&](const std::uint8_t* data, std::size_t size)
+            const ByteRange range = UpdatePack::FramesOf(chunks, segment);
+            UpdatePack::Frames frames(chunks, range);
+            outcome = Net::FetchRange(client, pack, range.begin, range.end, [&](const std::uint8_t* data, std::size_t size)
             {
                 arrived(size);
-                while (size)
+                const bool fed = frames.Feed({data, size}, [&](const ContentChunks::Chunk& chunk, UpdatePack::Bytes content)
                 {
-                    const std::size_t length = static_cast<std::size_t>(chunks.places[chunk + 1] - chunks.places[chunk]);
-                    const std::size_t take = std::min(size, length - frame.size());
-                    frame.insert(frame.end(), data, data + take);
-                    data += take;
-                    size -= take;
-                    if (frame.size() != length)
-                        break;
-                    const ContentChunks::Chunk& target = chunks.map.chunks[chunk++];
-                    const std::span out(buffer.data(), target.length);
-                    if (!UpdatePack::Unpack(frame, out))
-                    {
-                        error = "a chunk of the pack is damaged";
-                        return false;
-                    }
-                    frame.clear();
                     // Of the chunk the part ends in, what the part has is here already.
-                    const std::size_t skip = static_cast<std::size_t>(part.offset - target.offset);
-                    written = part.Write(out.data() + skip, out.size() - skip, error);
-                    if (!written)
-                        return false;
-                }
-                return true;
+                    content = content.subspan(static_cast<std::size_t>(part.offset - chunk.offset));
+                    written = part.Write(content.data(), content.size(), error);
+                    return written;
+                });
+                if (frames.Damaged())
+                    error = "a chunk of the pack is damaged";
+                return fed;
             }, cancel, error);
         }
         switch (outcome)
@@ -460,6 +446,11 @@ Rebuild rebuild(const ContentChunks::Plan& plan, const Work& item, Net::Asset& b
         case Net::Outcome::Done: break;
         case Net::Outcome::Cancelled:
         case Net::Outcome::Failed: return Rebuild::Failed;
+        // The bundle itself is refused, and streaming asks for nothing else.
+        case Net::Outcome::Refused:
+            if (chunks.places.empty())
+                return Rebuild::Failed;
+            return Rebuild::Fallback;
         // The server has no ranges or no pack, or the pack is wrong: the bundle itself is left.
         default: return written ? Rebuild::Fallback : Rebuild::Failed;
         }
@@ -476,7 +467,7 @@ bool fetch_one(const Work& item, Net::Client& client, const ContentPaths::Layout
     const std::filesystem::path partPath = paths.Cache() / (bundle.hash + ".part");
     const std::filesystem::path finished = paths.Cache() / bundle.hash;
     Net::Asset source{asset_url(options, bundle.releaseTag, bundle.name), bundle.size};
-    Net::Asset pack{asset_url(options, bundle.releaseTag, UpdatePack::Name(bundle.name)), item.packSize};
+    Net::Asset pack{item.pack->Url(), item.pack->Size()};
 
     // A mismatch after a complete transfer is worth exactly one retry from scratch: a truncated
     // proxy response is plausible, the same wrong bytes twice is not, and looping on it would
@@ -642,35 +633,18 @@ bool prepare_all(std::vector<Work>& work, const ContentPaths::Layout& paths, con
     const std::stop_token& cancel)
 {
     std::atomic_size_t next{};
-    const unsigned threads = std::max(1u, std::min(options.concurrency, static_cast<unsigned>(work.size())));
-    std::atomic_uint running{threads};
-    std::vector<std::thread> workers;
-    for (unsigned index = 0; index < threads; ++index)
+    run_workers(std::max(1u, std::min(options.concurrency, static_cast<unsigned>(work.size()))), [&]
     {
-        workers.emplace_back([&]
-        {
-            Net::Client client = AssetClient();
-            for (std::size_t item = next++; item < work.size() && !cancel.stop_requested(); item = next++)
-                prepare(work[item], client, paths, options, cancel);
-            --running;
-        });
-    }
-    // The same heartbeat as the transfer: the installer's stall detector watches the progress
-    // file, and cutting a large base takes seconds.
-    while (true)
+        Net::Client client = AssetClient();
+        for (std::size_t item = next++; item < work.size() && !cancel.stop_requested(); item = next++)
+            prepare(work[item], client, paths, options, cancel);
+    }, [&]
     {
+        Progress progress;
+        progress.planning = true;
         if (options.onProgress)
-        {
-            Progress progress;
-            progress.planning = true;
             options.onProgress(progress);
-        }
-        if (!running.load())
-            break;
-        Sleep(ProgressPollMs);
-    }
-    for (std::thread& worker : workers)
-        worker.join();
+    });
     return !cancel.stop_requested();
 }
 }
@@ -716,83 +690,44 @@ Result Fetch(const ContentResolver::Plan& plan, const ContentPaths::Layout& path
     for (const Work& item : work)
         shared.total += item.expected;
 
-    const unsigned threads = std::max(1u, std::min(options.concurrency, static_cast<unsigned>(work.size())));
-    shared.running = threads;
-    std::vector<std::thread> workers;
-    workers.reserve(threads);
-
-    for (unsigned index = 0; index < threads; ++index)
+    run_workers(std::max(1u, std::min(options.concurrency, static_cast<unsigned>(work.size()))), [&]
     {
-        workers.emplace_back([&]
+        Net::Client client = AssetClient();
+        while (!cancel.stop_requested())
         {
-            Net::Client client = AssetClient();
-            while (true)
+            const Work* item = nullptr;
             {
-                const Work* item = nullptr;
-                {
-                    std::lock_guard guard(shared.mutex);
-                    if (shared.failed || shared.next >= work.size())
-                    {
-                        --shared.running;
-                        return;
-                    }
-                    item = &work[shared.next++];
-                }
-                if (cancel.stop_requested())
-                {
-                    std::lock_guard guard(shared.mutex);
-                    --shared.running;
+                std::lock_guard guard(shared.mutex);
+                if (shared.failed || shared.next >= work.size())
                     return;
-                }
-
-                std::string error;
-                if (options.onLog)
-                    options.onLog("fetching " + item->bundle.name);
-                const bool ok = fetch_one(*item, client, paths, options, cancel, shared, error);
-                if (!ok)
-                    error = item->bundle.name + ": " + (error.empty() ? "download failed" : error);
-
-                if (!ok)
-                {
-                    std::lock_guard guard(shared.mutex);
-                    if (!shared.failed)
-                    {
-                        shared.failed = true;
-                        shared.error = error;
-                    }
-                    --shared.running;
-                    return;
-                }
+                item = &work[shared.next++];
             }
-        });
-    }
-
-    // The progress pump runs on the calling thread so the caller's file writes and UI updates
-    // stay on one thread and need no locking of their own. It keeps running until the last
-    // worker is gone, cancellation included: the installer's stall detector watches the
-    // progress file's timestamp, and going quiet while the workers wind down would look
-    // exactly like a fetcher that died.
-    while (true)
+            std::string error;
+            if (options.onLog)
+                options.onLog("fetching " + item->bundle.name);
+            if (!fetch_one(*item, client, paths, options, cancel, shared, error))
+            {
+                std::lock_guard guard(shared.mutex);
+                if (!shared.failed)
+                    shared.error = item->bundle.name + ": " + (error.empty() ? "download failed" : error);
+                shared.failed = true;
+                return;
+            }
+            item->pack->Remove();
+            if (item->map)
+                item->map->Remove();
+        }
+    }, [&]
     {
-        bool running = false;
         Progress progress;
         {
             std::lock_guard guard(shared.mutex);
             progress.done = shared.done;
             progress.total = shared.total;
-            // Keyed on live workers, not on bytes: a fallback from a rebuild to streaming moves
-            // more than was planned, and a retry gives bytes back.
-            running = shared.running != 0;
         }
         if (options.onProgress)
             options.onProgress(progress);
-        if (!running)
-            break;
-        Sleep(ProgressPollMs);
-    }
-
-    for (std::thread& worker : workers)
-        worker.join();
+    });
 
     {
         std::lock_guard guard(shared.mutex);

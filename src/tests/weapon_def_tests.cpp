@@ -8,6 +8,8 @@
 
 #include "xrGame/ammo_def.h"
 #include "xrGame/weapon_def.h"
+#include "xrScriptEngine/ScriptExporter.hpp"
+#include "xrServerEntities/script_ini_file.h"
 
 #include "check.h"
 
@@ -359,6 +361,31 @@ TEST(weapon_def, a_table_in_use_reads_its_sections_again)
     reread_section_defs();
     CHECK(scope == &def_of<ScopeDef>("test_scope_reread"));
     CHECK_NEAR(scope->zoom, 20.f, 1e-6f);
+}
+
+TEST(weapon_def, what_a_script_writes_into_the_settings_is_read)
+{
+    char text[] = "[test_scope_written]\nscope_zoom_factor = 10\n";
+    IReader reader(text, sizeof(text) - 1);
+    CScriptIniFile settings(&reader);
+    settings.set_readonly(false);
+    settings.set_override_names(true);
+    const CInifile* const before = pSettings;
+    pSettings = &settings;
+
+    const ScopeDef& scope = def_of<ScopeDef>("test_scope_written");
+    CHECK_NEAR(scope.zoom, 10.f, 1e-6f);
+    settings.w_float("test_scope_written", "scope_zoom_factor", 25.f, nullptr);
+    CHECK(&scope == &def_of<ScopeDef>("test_scope_written"));
+    CHECK_NEAR(scope.zoom, 25.f, 1e-6f);
+    settings.remove_line("test_scope_written", "scope_zoom_factor");
+    CHECK(def_of<ScopeDef>("test_scope_written").zoom == ScopeDef().zoom);
+
+    // A section a script makes after somebody asked for it.
+    CHECK(def_of<ScopeDef>("test_scope_made").zoom == ScopeDef().zoom);
+    settings.w_float("test_scope_made", "scope_zoom_factor", 5.f, nullptr);
+    CHECK_NEAR(def_of<ScopeDef>("test_scope_made").zoom, 5.f, 1e-6f);
+    pSettings = before;
 }
 
 // The weapons Dead Air shipped against their keys, and what each upgrade adds to a weapon.

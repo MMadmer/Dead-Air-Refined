@@ -3,13 +3,14 @@
 
 #include "UpdateFiles.h"
 
-#include "AssetClient.h"
 #include "Inflater.h"
 #include "xrNet/Hash.h"
 
 #include <algorithm>
+#include <iterator>
 #include <mutex>
 #include <thread>
+#include <utility>
 
 namespace
 {
@@ -26,9 +27,9 @@ constexpr unsigned Connections = 3;
 // A file whose best other way costs less is not looked at chunk by chunk.
 constexpr std::uint64_t ChunksWorth = 256 * 1024;
 // What is read of a pack first: all of its index, as a rule.
-constexpr std::uint32_t FirstPackBytes = 16 * 1024;
-// Frames of chunks unpacked at a time.
-constexpr std::uint64_t FrameBytes = 4 * 1024 * 1024;
+constexpr std::uint64_t FirstPackBytes = 16 * 1024;
+// An installed file is copied in parts of this size.
+constexpr std::uint64_t CopyBytes = 1024 * 1024;
 
 bool read_part(std::ifstream& input, std::uint64_t offset, std::span<std::uint8_t> bytes)
 {
@@ -46,6 +47,24 @@ bool read_whole(const std::filesystem::path& path, std::vector<std::uint8_t>& by
     std::ifstream input(path, std::ios::binary);
     return read_part(input, 0, bytes);
 }
+
+// A run of an installed file.
+bool copy_part(std::ifstream& input, std::uint64_t offset, std::uint64_t size, const UpdateFiles::Sink& sink, std::string& error)
+{
+    std::vector<std::uint8_t> bytes;
+    for (const std::uint64_t end = offset + size; offset != end; offset += bytes.size())
+    {
+        bytes.resize(static_cast<std::size_t>(std::min(end - offset, CopyBytes)));
+        if (!read_part(input, offset, bytes))
+        {
+            error = "an installed file could not be read";
+            return false;
+        }
+        if (!sink(bytes.data(), bytes.size()))
+            return false;
+    }
+    return true;
+}
 } // namespace
 
 bool UpdateFiles::ReadPack(const Asset& pack, const Elsewhere& elsewhere, const std::stop_token& cancel)
@@ -53,21 +72,9 @@ bool UpdateFiles::ReadPack(const Asset& pack, const Elsewhere& elsewhere, const 
     if (pack.name.empty() || pack.size <= UpdatePack::HeadBytes)
         return false;
     auto store = std::make_unique<RangeStore>(m_cache, "pack-" + pack.sha256.substr(0, 16), pack.url, pack.size);
-    Net::Client client = AssetClient();
     std::string ignored;
-    std::vector<std::uint8_t> bytes;
-    ByteRange range{0, std::min<std::uint64_t>(FirstPackBytes, pack.size)};
-    std::uint32_t packed = 0;
-    std::uint32_t unpacked = 0;
-    if (store->Fetch(client, range, nullptr, cancel, ignored) != Outcome::Done || !store->Read(range, bytes) ||
-        !UpdatePack::ParseHead(bytes, packed, unpacked) || packed > pack.size - UpdatePack::HeadBytes)
-        return false;
-    range = {UpdatePack::HeadBytes, UpdatePack::HeadBytes + static_cast<std::uint64_t>(packed)};
-    if (store->Fetch(client, range, nullptr, cancel, ignored) != Outcome::Done || !store->Read(range, bytes))
-        return false;
-    if (!UpdatePack::ParseIndex(bytes, unpacked, pack.size, m_index, ignored))
+    if (UpdatePack::ReadIndex(*store, m_client, FirstPackBytes, m_index, cancel, ignored) != Outcome::Done)
     {
-        store->Forget({0, pack.size});
         m_index = {};
         return false;
     }
@@ -96,64 +103,104 @@ std::uint64_t UpdateFiles::Cost(const UpdatePack::Record& record) const
     return Cost(Store(record.source), {record.offset, record.offset + record.packed});
 }
 
-void UpdateFiles::Choose(File& file, const std::stop_token& cancel)
+std::uint64_t UpdateFiles::Cost(const File& file) const
+{
+    std::uint64_t cost = 0;
+    for (const Need& need : Needs(file))
+        cost += Cost(need.store, need.range);
+    return cost;
+}
+
+void UpdateFiles::ChooseRoute(File& file) const
 {
     file.how = File::How::Record;
+    if (m_held.contains(file.sha256))
+    {
+        file.how = File::How::Copy;
+        return;
+    }
     if (!m_ranged)
         return;
-    std::uint64_t best = Cost(file.archive, file.record);
     UpdatePack::Route route = UpdatePack::Cheapest(m_index, file.sha256,
         [this](const std::string& hash) { return m_held.contains(hash); },
         [this](const UpdatePack::Record& record) { return Cost(record); });
-    if (!route.records.empty() && route.cost < best)
+    if (!route.records.empty() && route.cost < Cost(file))
     {
-        best = route.cost;
         file.how = File::How::Route;
         file.route = std::move(route);
     }
-
-    // A file nothing is known of has its packed copy; only one too large for that comes in chunks
-    // from nothing.
-    std::error_code absent;
-    const bool local = !file.local.empty() && std::filesystem::is_regular_file(file.local, absent);
-    if (best < ChunksWorth || (!local && file.size <= UpdatePack::MaximumFile))
-        return;
-    for (const UpdatePack::Record& record : UpdatePack::RecordsOf(m_index, file.sha256))
-    {
-        RangeStore* const store = Store(record.source);
-        if (record.way != UpdatePack::Way::Chunks || !store || Cost(record) >= best)
-            continue;
-        Net::Client client = AssetClient();
-        std::string ignored;
-        std::vector<std::uint8_t> table;
-        const ByteRange range{record.offset, record.offset + record.packed};
-        auto chunks = std::make_shared<UpdatePack::Chunks>();
-        ContentChunks::Plan plan;
-        std::vector<std::filesystem::path> bases;
-        if (local)
-            bases.push_back(file.local);
-        if (store->Fetch(client, range, nullptr, cancel, ignored) != Outcome::Done || !store->Read(range, table) ||
-            !UpdatePack::ParseChunks(record, table, store->Size(), *chunks, ignored) ||
-            !ContentChunks::PlanTarget(chunks->map, bases, 0, plan, cancel, ignored))
-            continue;
-        std::uint64_t cost = 0;
-        for (const ContentChunks::Segment& segment : plan.segments)
-            if (segment.Remote())
-                cost += Cost(store, UpdatePack::FramesOf(*chunks, segment));
-        if (cost >= best)
-            continue;
-        best = cost;
-        file.how = File::How::Chunks;
-        file.table = &record;
-        file.chunks = std::move(chunks);
-        file.plan = std::move(plan);
-    }
 }
 
-void UpdateFiles::Choose(const std::stop_token& cancel)
+std::vector<UpdateFiles::Table> UpdateFiles::Tables(std::span<File> files) const
 {
-    for (File& file : m_files)
-        Choose(file, cancel);
+    std::vector<Table> tables;
+    if (!m_ranged)
+        return tables;
+    for (File& file : files)
+    {
+        // A file nothing is known of has its packed copy; only one too large for that comes in chunks
+        // from nothing.
+        const std::uint64_t best = Cost(file);
+        std::error_code absent;
+        const bool local = !file.local.empty() && std::filesystem::is_regular_file(file.local, absent);
+        if (best < ChunksWorth || (!local && file.size <= UpdatePack::MaximumFile))
+            continue;
+        for (const UpdatePack::Record& record : UpdatePack::RecordsOf(m_index, file.sha256))
+            if (record.way == UpdatePack::Way::Chunks && Store(record.source) && Cost(record) < best)
+                tables.push_back({&file, &record});
+    }
+    return tables;
+}
+
+void UpdateFiles::ChooseChunks(const Table& table, const std::stop_token& cancel)
+{
+    File& file = *table.file;
+    RangeStore& store = *Store(table.record->source);
+    std::string ignored;
+    std::error_code absent;
+    ContentChunks::Plan plan;
+    std::vector<std::filesystem::path> bases;
+    if (!file.local.empty() && std::filesystem::is_regular_file(file.local, absent))
+        bases.push_back(file.local);
+    auto chunks = std::make_shared<UpdatePack::Chunks>();
+    if (UpdatePack::ReadChunks(store, m_client, *table.record, *chunks, cancel, ignored) != Outcome::Done ||
+        !ContentChunks::PlanTarget(chunks->map, bases, 0, plan, cancel, ignored))
+        return;
+    std::uint64_t cost = 0;
+    for (const ContentChunks::Segment& segment : plan.segments)
+        if (segment.Remote())
+            cost += Cost(&store, UpdatePack::FramesOf(*chunks, segment));
+    if (cost >= Cost(file))
+        return;
+    file.how = File::How::Chunks;
+    file.table = table.record;
+    file.chunks = std::move(chunks);
+    file.plan = std::move(plan);
+}
+
+void UpdateFiles::Choose(std::span<File> files, const std::stop_token& cancel)
+{
+    while (true)
+    {
+        for (File& file : files)
+            ChooseRoute(file);
+        const std::vector<Table> tables = Tables(files);
+        std::vector<Need> needs;
+        for (const Table& table : tables)
+            needs.push_back({Store(table.record->source), {table.record->offset, table.record->offset + table.record->packed}});
+        std::atomic<std::uint64_t> uncounted{};
+        std::string ignored;
+        RangeStore* failed = nullptr;
+        const Outcome outcome = Load(Merged(needs), uncounted, cancel, failed, ignored);
+        if (outcome == Outcome::Done)
+        {
+            for (const Table& table : tables)
+                ChooseChunks(table, cancel);
+            return;
+        }
+        if (!Avoid(outcome, failed))
+            return;
+    }
 }
 
 std::vector<UpdateFiles::Need> UpdateFiles::Needs(const File& file) const
@@ -164,6 +211,7 @@ std::vector<UpdateFiles::Need> UpdateFiles::Needs(const File& file) const
     case File::How::Record:
         needs.push_back({file.archive, m_ranged ? file.record : ByteRange{0, file.archive->Size()}});
         break;
+    case File::How::Copy: break;
     case File::How::Route:
         for (const UpdatePack::Record* const record : file.route.records)
             needs.push_back({Store(record->source), {record->offset, record->offset + record->packed}});
@@ -177,17 +225,24 @@ std::vector<UpdateFiles::Need> UpdateFiles::Needs(const File& file) const
     return needs;
 }
 
-std::vector<UpdateFiles::Need> UpdateFiles::Needs(std::span<const File> files) const
+std::vector<UpdateFiles::Need> UpdateFiles::Merged(const std::vector<Need>& needs)
 {
     std::map<RangeStore*, std::vector<ByteRange>> ranges;
-    for (const File& file : files)
-        for (const Need& need : Needs(file))
-            ranges[need.store].push_back(need.range);
-    std::vector<Need> needs;
+    for (const Need& need : needs)
+        ranges[need.store].push_back(need.range);
+    std::vector<Need> merged;
     for (auto& [store, list] : ranges)
         for (const ByteRange& range : MergeRanges(std::move(list), RequestCost))
-            needs.push_back({store, range});
-    return needs;
+            merged.push_back({store, range});
+    return merged;
+}
+
+std::vector<UpdateFiles::Need> UpdateFiles::Needs(std::span<const File> files) const
+{
+    std::vector<Need> needs;
+    for (const File& file : files)
+        std::ranges::copy(Needs(file), std::back_inserter(needs));
+    return Merged(needs);
 }
 
 std::uint64_t UpdateFiles::Missing(std::span<const File> files) const
@@ -209,6 +264,7 @@ std::string UpdateFiles::Describe() const
         for (const Need& need : Needs(file))
             bytes += need.range.end - need.range.begin;
         const std::string how = file.how == File::How::Record ? "whole" :
+            file.how == File::How::Copy                        ? "copy" :
             file.how == File::How::Chunks                      ? "chunks" :
             file.route.records.size() == 1 ? (file.route.records[0]->way == UpdatePack::Way::Whole ? "whole" : "patch") :
                                              std::to_string(file.route.records.size()) + " patches";
@@ -218,7 +274,7 @@ std::string UpdateFiles::Describe() const
 }
 
 Outcome UpdateFiles::Load(const std::vector<Need>& needs, std::atomic<std::uint64_t>& done, const std::stop_token& cancel,
-    RangeStore*& failed, std::string& error) const
+    RangeStore*& failed, std::string& error)
 {
     std::vector<Need> pieces;
     for (const Need& need : needs)
@@ -233,9 +289,8 @@ Outcome UpdateFiles::Load(const std::vector<Need>& needs, std::atomic<std::uint6
     std::atomic_bool stop{};
     std::mutex mutex;
     Outcome result = Outcome::Done;
-    const auto work = [&]
+    const auto work = [&](Net::Client& client)
     {
-        Net::Client client = AssetClient();
         for (std::size_t index = next++; index < pieces.size() && !stop.load(std::memory_order_acquire); index = next++)
         {
             std::string reason;
@@ -253,10 +308,28 @@ Outcome UpdateFiles::Load(const std::vector<Need>& needs, std::atomic<std::uint6
     };
     std::vector<std::jthread> workers;
     for (std::size_t index = 1; index < std::min<std::size_t>(Connections, pieces.size()); ++index)
-        workers.emplace_back(work);
-    work();
+        workers.emplace_back([&]
+        {
+            Net::Client client = AssetClient();
+            work(client);
+        });
+    work(m_client);
     workers.clear();
     return result;
+}
+
+// Whether there may be another way than the one that failed.
+bool UpdateFiles::Avoid(Outcome outcome, const RangeStore* failed)
+{
+    if (outcome == Outcome::NoRanges)
+        return std::exchange(m_ranged, false);
+    if (outcome != Outcome::NotFound && outcome != Outcome::Refused)
+        return false;
+    if (std::ranges::any_of(m_packs, [&](const std::unique_ptr<RangeStore>& pack) { return pack.get() == failed; }))
+        return m_gone.emplace(failed, outcome).second;
+    // The release itself is refused as well: it is not the packs, and the next time they are asked again.
+    m_again = std::erase_if(m_gone, [](const auto& gone) { return gone.second == Outcome::Refused; }) != 0;
+    return false;
 }
 
 bool UpdateFiles::Fetch(std::span<File> files, Progress progress, const std::stop_token& cancel, std::string& error)
@@ -264,18 +337,14 @@ bool UpdateFiles::Fetch(std::span<File> files, Progress progress, const std::sto
     while (true)
     {
         RangeStore* failed = nullptr;
-        const Outcome outcome = Load(Needs(files), progress.done, cancel, failed, error);
+        const bool again = std::exchange(m_again, false);
+        const Outcome outcome = again ? Outcome::Refused : Load(Needs(files), progress.done, cancel, failed, error);
         if (outcome == Outcome::Done)
             return true;
-
         const std::uint64_t before = Missing(files);
-        const bool pack = std::ranges::contains(m_packs, failed, &std::unique_ptr<RangeStore>::get);
-        if (outcome == Outcome::NoRanges && m_ranged)
-            m_ranged = false;
-        else if (outcome != Outcome::NotFound || !pack || !m_gone.insert(failed).second)
+        if (!again && !Avoid(outcome, failed))
             return false;
-        for (File& file : files)
-            Choose(file, cancel);
+        Choose(files, cancel);
         progress.total.fetch_add(Missing(files) - before, std::memory_order_acq_rel);
     }
 }
@@ -284,6 +353,12 @@ bool UpdateFiles::FetchAgain(File& file, bool archive, Progress progress, const 
 {
     for (const Need& need : Needs(file))
         need.store->Forget(need.range);
+    if (file.how == File::How::Copy)
+    {
+        // It is not the content it was.
+        m_held.erase(file.sha256);
+        Choose({&file, 1}, cancel);
+    }
     if (archive)
         file.how = File::How::Record;
     progress.total.fetch_add(Missing({&file, 1}), std::memory_order_acq_rel);
@@ -303,18 +378,34 @@ bool UpdateFiles::FetchWhole(RangeStore& archive, std::atomic<std::uint64_t>& do
     }
 }
 
+bool UpdateFiles::MakeCopy(const File& file, const Sink& sink, std::string& error) const
+{
+    std::ifstream input;
+    if (const auto held = m_held.find(file.sha256); held != m_held.end())
+        input.open(held->second, std::ios::binary);
+    return copy_part(input, 0, file.size, sink, error);
+}
+
 bool UpdateFiles::MakeRoute(const File& file, const Sink& sink, std::string& error) const
 {
+    const UpdatePack::Record& first = *file.route.records.front();
+    if (file.route.records.size() == 1 && first.way == UpdatePack::Way::Whole)
+        return UpdatePack::UnpackWhole(first, [&](const Sink& feed)
+        { return Store(first.source)->Read({first.offset, first.offset + first.packed}, feed); }, sink);
+
     std::vector<std::uint8_t> data;
     std::vector<std::uint8_t> base;
     std::vector<std::uint8_t> output;
     for (const UpdatePack::Record* const record : file.route.records)
     {
-        if (record->way != UpdatePack::Way::Whole && record == file.route.records.front() &&
-            !read_whole(m_held.at(record->from), base))
+        if (record->way != UpdatePack::Way::Whole && record == &first)
         {
-            error = "an installed file could not be read";
-            return false;
+            const auto held = m_held.find(record->from);
+            if (held == m_held.end() || !read_whole(held->second, base))
+            {
+                error = "an installed file could not be read";
+                return false;
+            }
         }
         output.clear();
         if (!Store(record->source)->Read({record->offset, record->offset + record->packed}, data) ||
@@ -330,50 +421,25 @@ bool UpdateFiles::MakeChunks(const File& file, const Sink& sink, std::string& er
     std::ifstream base;
     if (!file.plan.bases.empty())
         base.open(file.plan.bases.front(), std::ios::binary);
-    const std::vector<ContentChunks::Chunk>& chunks = file.chunks->map.chunks;
-    const std::vector<std::uint64_t>& places = file.chunks->places;
-    std::vector<std::uint8_t> data;
-    std::vector<std::uint8_t> output;
     for (const ContentChunks::Segment& segment : file.plan.segments)
     {
-        const std::uint64_t end = segment.targetOffset + segment.length;
         if (!segment.Remote())
         {
-            for (std::uint64_t done = 0; done != segment.length; done += output.size())
-            {
-                output.resize(static_cast<std::size_t>(std::min(segment.length - done, FrameBytes)));
-                if (!read_part(base, segment.baseOffset + done, output))
-                {
-                    error = "an installed file could not be read";
-                    return false;
-                }
-                if (!sink(output.data(), output.size()))
-                    return false;
-            }
+            if (!copy_part(base, segment.baseOffset, segment.length, sink, error))
+                return false;
             continue;
         }
-        const auto first = std::ranges::lower_bound(chunks, segment.targetOffset, {}, &ContentChunks::Chunk::offset);
-        for (std::size_t index = static_cast<std::size_t>(first - chunks.begin()); index != chunks.size() && chunks[index].offset < end;)
-        {
-            const std::uint64_t begin = places[index];
-            std::size_t last = index + 1;
-            while (last != chunks.size() && chunks[last].offset < end && places[last + 1] - begin <= FrameBytes)
-                ++last;
-            if (!Store(file.table->source)->Read({begin, places[last]}, data))
-                return false;
-            for (; index != last; ++index)
+        const ByteRange range = UpdatePack::FramesOf(*file.chunks, segment);
+        UpdatePack::Frames frames(*file.chunks, range);
+        if (!Store(file.table->source)->Read(range, [&](const std::uint8_t* data, std::size_t size)
             {
-                const UpdatePack::Bytes frame = UpdatePack::Bytes(data).subspan(
-                    static_cast<std::size_t>(places[index] - begin), static_cast<std::size_t>(places[index + 1] - places[index]));
-                output.resize(chunks[index].length);
-                if (!UpdatePack::Unpack(frame, output))
-                {
-                    error = "a chunk of the update pack is damaged";
-                    return false;
-                }
-                if (!sink(output.data(), output.size()))
-                    return false;
-            }
+                return frames.Feed({data, size}, [&](const ContentChunks::Chunk&, UpdatePack::Bytes content)
+                { return sink(content.data(), content.size()); });
+            }))
+        {
+            if (frames.Damaged())
+                error = "a chunk of the update pack is damaged";
+            return false;
         }
     }
     return true;
@@ -388,7 +454,9 @@ bool UpdateFiles::Make(const File& file, const Sink& sink, std::string& error) c
         digest.Append(data, size);
         return sink(data, size);
     };
-    const bool made = (file.how == File::How::Route ? MakeRoute(file, checked, error) : MakeChunks(file, checked, error));
+    const bool made = file.how == File::How::Copy ? MakeCopy(file, checked, error) :
+        file.how == File::How::Route              ? MakeRoute(file, checked, error) :
+                                                    MakeChunks(file, checked, error);
     if (made && digest.Finish() == file.sha256)
         return true;
     if (error.empty())

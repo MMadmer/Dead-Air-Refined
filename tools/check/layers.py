@@ -99,7 +99,7 @@ NOT_DIRECTX = [VULKAN + name for name in ("Shader/gvk_shader_compile.cpp", "Core
 HEADERS = [
     Rule("windows", "windows.h winsock2.h ws2tcpip.h shellapi.h shlobj.h dbghelp.h psapi.h tlhelp32.h mmsystem.h objbase.h winhttp.h "
          "bcrypt.h wincrypt.h intrin.h io.h direct.h process.h share.h new.h malloc.h",
-         ["src/*"], PLATFORM + OWN_PROGRAMS + ["src/xrNet/WinHttpTransport.cpp", "src/xrNet/CryptoCng.cpp"],
+         ["src/*"], PLATFORM + OWN_PROGRAMS + ["src/xrNet/WinHttpTransport.cpp", "src/xrNet/CryptoCng.cpp", "src/xrServices/KeyStore.cpp"],
          "what the system does is asked of src/xrCore/Platform"),
     Rule("directx", "d3d* dxgi* directx* wincodec* nvapi* amd_ags* dstorage* dxcapi*", ["src/*"], NOT_DIRECTX, "DirectX, COM and NvAPI stand in the files of NOT_DIRECTX alone"),
 ]

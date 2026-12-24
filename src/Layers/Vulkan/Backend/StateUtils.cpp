@@ -111,7 +111,7 @@ gvk::TextureAddressMode ConvertTextureAddressMode(gvk::TextureAddress Mode)
 
 void ResetDescription(gvk::RasterizerDesc& desc)
 {
-    ZeroMemory(&desc, sizeof(desc));
+    memset(&desc, 0, sizeof(desc));
     desc.FillMode = gvk::FILL_SOLID;
     desc.CullMode = gvk::CULL_BACK;
     desc.FrontCounterClockwise = FALSE;
@@ -126,7 +126,7 @@ void ResetDescription(gvk::RasterizerDesc& desc)
 
 void ResetDescription(gvk::DepthStencilDesc& desc)
 {
-    ZeroMemory(&desc, sizeof(desc));
+    memset(&desc, 0, sizeof(desc));
     desc.DepthEnable = TRUE;
     desc.DepthWriteMask = gvk::DEPTH_WRITE_MASK_ALL;
     desc.DepthFunc = gvk::COMPARISON_LESS;
@@ -147,7 +147,7 @@ void ResetDescription(gvk::DepthStencilDesc& desc)
 
 void ResetDescription(gvk::BlendDesc& desc)
 {
-    ZeroMemory(&desc, sizeof(desc));
+    memset(&desc, 0, sizeof(desc));
 
     desc.AlphaToCoverageEnable = FALSE;
     desc.IndependentBlendEnable = FALSE;
@@ -167,7 +167,7 @@ void ResetDescription(gvk::BlendDesc& desc)
 
 void ResetDescription(gvk::SamplerDesc& desc)
 {
-    ZeroMemory(&desc, sizeof(desc));
+    memset(&desc, 0, sizeof(desc));
 
     desc.Filter = gvk::FILTER_MIN_MAG_MIP_LINEAR;
     desc.AddressU = gvk::TEXTURE_ADDRESS_CLAMP;

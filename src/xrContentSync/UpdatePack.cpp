@@ -60,6 +60,20 @@ bool number(std::string_view text, std::uint64_t& value)
     return failure == std::errc{} && end == text.data() + text.size();
 }
 
+// Bytes of a pack out of its store, fetched when they are not there.
+Net::Outcome read_pack_bytes(RangeStore& pack, Net::Client& client, ByteRange range, std::vector<std::uint8_t>& bytes,
+    const std::stop_token& cancel, std::string& error)
+{
+    const Net::Outcome outcome = pack.Fetch(client, range, nullptr, cancel, error);
+    if (outcome != Net::Outcome::Done)
+        return outcome;
+    range.end = std::min(range.end, pack.Size());
+    if (range.begin <= range.end && pack.Read(range, bytes))
+        return Net::Outcome::Done;
+    error = "the update cache could not be read";
+    return Net::Outcome::Rejected;
+}
+
 // A tag or an asset name becomes a part of an address.
 bool plain_name(std::string_view name)
 {
@@ -193,6 +207,30 @@ bool ParseIndex(Bytes packed, std::uint32_t unpacked, std::uint64_t packSize, In
     return true;
 }
 
+Net::Outcome ReadIndex(RangeStore& pack, Net::Client& client, std::uint64_t first, Index& index,
+    const std::stop_token& cancel, std::string& error)
+{
+    using Net::Outcome;
+    std::vector<std::uint8_t> bytes;
+    if (const Outcome outcome = read_pack_bytes(pack, client, {0, first}, bytes, cancel, error); outcome != Outcome::Done)
+        return outcome;
+    const std::uint64_t size = pack.Size();
+    std::uint32_t packed = 0;
+    std::uint32_t unpacked = 0;
+    if (ParseHead(bytes, packed, unpacked) && packed <= size - HeadBytes)
+    {
+        const ByteRange range{HeadBytes, HeadBytes + static_cast<std::uint64_t>(packed)};
+        if (const Outcome outcome = read_pack_bytes(pack, client, range, bytes, cancel, error); outcome != Outcome::Done)
+            return outcome;
+        if (ParseIndex(bytes, unpacked, size, index, error))
+            return Outcome::Done;
+    }
+    else
+        error = "the pack is damaged";
+    pack.Remove();
+    return Outcome::Rejected;
+}
+
 std::span<const Record> RecordsOf(const Index& index, const std::string& target)
 {
     return std::ranges::equal_range(index.records, target, {}, &Record::target);
@@ -257,6 +295,34 @@ bool Make(const Record& record, Bytes data, Bytes base, std::vector<std::uint8_t
     return ok;
 }
 
+bool UnpackWhole(const Record& record, const std::function<bool(const Sink& feed)>& read, const Sink& sink)
+{
+    if (record.packed == record.size)
+        return read(sink);
+
+    // Of its own, because it holds the window, which is as large as the file up to the decoder's limit.
+    const std::unique_ptr<ZSTD_DCtx, FreeContext> own{ZSTD_createDCtx()};
+    std::vector<std::uint8_t> output(ZSTD_DStreamOutSize());
+    std::uint64_t made = 0;
+    std::size_t rest = 1; // nothing when the frame has ended
+    const bool fed = own && read([&](const std::uint8_t* data, std::size_t size)
+    {
+        ZSTD_inBuffer in{data, size, 0};
+        for (bool more = rest != 0; more;)
+        {
+            ZSTD_outBuffer out{output.data(), output.size(), 0};
+            rest = ZSTD_decompressStream(own.get(), &out, &in);
+            made += out.pos;
+            if (ZSTD_isError(rest) || made > record.size || (out.pos && !sink(output.data(), out.pos)))
+                return false;
+            // A buffer filled to its end may leave something behind in the decoder.
+            more = rest && (in.pos != in.size || out.pos == out.size);
+        }
+        return in.pos == in.size;
+    });
+    return fed && !rest && made == record.size;
+}
+
 bool ParseChunks(const Record& record, Bytes table, std::uint64_t packSize, Chunks& chunks, std::string& error)
 {
     chunks = {};
@@ -292,6 +358,58 @@ bool ParseChunks(const Record& record, Bytes table, std::uint64_t packSize, Chun
         return false;
     chunks.places.push_back(place);
     error.clear();
+    return true;
+}
+
+Net::Outcome ReadChunks(RangeStore& pack, Net::Client& client, const Record& record, Chunks& chunks,
+    const std::stop_token& cancel, std::string& error)
+{
+    const ByteRange range{record.offset, record.offset + record.packed};
+    std::vector<std::uint8_t> table;
+    if (const Net::Outcome outcome = read_pack_bytes(pack, client, range, table, cancel, error); outcome != Net::Outcome::Done)
+        return outcome;
+    if (ParseChunks(record, table, pack.Size(), chunks, error))
+        return Net::Outcome::Done;
+    pack.Forget(range);
+    return Net::Outcome::Rejected;
+}
+
+Frames::Frames(const Chunks& chunks, ByteRange frames)
+    : m_chunks(chunks), m_next(static_cast<std::size_t>(std::ranges::lower_bound(chunks.places, frames.begin) - chunks.places.begin())),
+      m_output(ContentChunks::MaximumChunk)
+{
+}
+
+bool Frames::Feed(Bytes data, const Take& take)
+{
+    while (!data.empty())
+    {
+        if (m_next >= m_chunks.map.chunks.size())
+        {
+            m_damaged = true;
+            return false;
+        }
+        const auto length = static_cast<std::size_t>(m_chunks.places[m_next + 1] - m_chunks.places[m_next]);
+        Bytes frame = data.first(std::min(data.size(), length - m_frame.size()));
+        data = data.subspan(frame.size());
+        if (frame.size() != length)
+        {
+            m_frame.insert(m_frame.end(), frame.begin(), frame.end());
+            if (m_frame.size() != length)
+                return true;
+            frame = m_frame;
+        }
+        const ContentChunks::Chunk& chunk = m_chunks.map.chunks[m_next++];
+        const std::span<std::uint8_t> output = std::span(m_output).first(chunk.length);
+        if (!Unpack(frame, output))
+        {
+            m_damaged = true;
+            return false;
+        }
+        m_frame.clear();
+        if (!take(chunk, output))
+            return false;
+    }
     return true;
 }
 

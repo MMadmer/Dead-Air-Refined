@@ -140,7 +140,7 @@ void CFluidRenderer::CreateGridBox()
 
     m_pGridBoxVertexBuffer.Create(sizeof(vertices));
     u8* pData = static_cast<u8*>(m_pGridBoxVertexBuffer.Map());
-    CopyMemory(pData, vertices, sizeof(vertices));
+    memcpy(pData, vertices, sizeof(vertices));
     m_pGridBoxVertexBuffer.Unmap(true);
 
     // Create index buffer
@@ -150,7 +150,7 @@ void CFluidRenderer::CreateGridBox()
 
     m_pGridBoxIndexBuffer.Create(sizeof(indices));
     pData = static_cast<u8*>(m_pGridBoxIndexBuffer.Map());
-    CopyMemory(pData, indices, sizeof(indices));
+    memcpy(pData, indices, sizeof(indices));
     m_pGridBoxIndexBuffer.Unmap(true);
 
     // Define the input layout
@@ -178,7 +178,7 @@ void CFluidRenderer::CreateScreenQuad()
 
     m_pQuadVertexBuffer.Create(sizeof(svQuad));
     u8* pData = static_cast<u8*>(m_pQuadVertexBuffer.Map());
-    CopyMemory(pData, svQuad, sizeof(svQuad));
+    memcpy(pData, svQuad, sizeof(svQuad));
     m_pQuadVertexBuffer.Unmap(true);
     m_GeomQuadVertex.create(quadlayout, m_pQuadVertexBuffer, nullptr);
 }

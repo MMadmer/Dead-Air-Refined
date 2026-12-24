@@ -131,6 +131,7 @@ public:
     void phase_smap_cache_quad(CBackend& cmd_list, float x, float y, float size, float clear);
     ref_rt rt_smap_rain;
     ref_rt rt_smap_rain_static, rt_smap_rain_cover;
+    ref_rt rt_smap_flash;
     // The sun's exact early-out (r4_rendertarget_accum_direct.cpp, render_phase_sun.cpp): the 8x8
     // blocks' depth range of a cascade, the ranges over 3x3 blocks of the three cascades one under the other, and the
     // accumulation's elements.
@@ -169,6 +170,7 @@ private:
 
     //	first-person self-shadow
     ref_shader s_hud_shadow;
+    ref_shader s_flash;
     // HUD eye space -> self-shadow texel space, rebuilt every frame the pass runs.
     Fmatrix m_hud_shadow_xform{ Fidentity };
     // Reconstruction parameters of the narrow HUD projection, in the layout the deferred
@@ -372,7 +374,7 @@ public:
 
     void phase_smap_direct(CBackend& cmd_list, light *L, u32 sub_phase);
     // A map of the rain's square (r3_R_rain.cpp) to draw into, seen by `combine`.
-    void phase_smap_rain(CBackend& cmd_list, const ref_rt& map, const Fmatrix& combine);
+    void phase_smap_ortho(CBackend& cmd_list, const ref_rt& map, const Fmatrix& combine);
     void phase_smap_direct_tsh(CBackend& cmd_list, light *L, u32 sub_phase);
     void phase_smap_spot_clear(CBackend& cmd_list);
     void phase_smap_spot(CBackend& cmd_list, light* L);
@@ -382,6 +384,8 @@ public:
     //	First-person self-shadow: the caster map, and its application to the HUD pixels
     void phase_smap_hud(CBackend& cmd_list);
     void phase_hud_shadow(CBackend& cmd_list);
+    // The light of a lightning discharge into the accumulator (da_flash.cpp).
+    void phase_flash(CBackend& cmd_list);
     bool hud_shadow_available() const { return !!s_hud_shadow && !!rt_smap_hud; }
     u32 hud_smap_size() const { return rt_smap_hud ? rt_smap_hud->dwWidth : 0; }
     void set_hud_shadow_params(const Fmatrix& xform, const Fvector4& decompress)

@@ -880,7 +880,7 @@ IC void CBackend::get_ConstantDirect(const shared_str& n, size_t DataSize, void*
     }
 }
 
-IC void CBackend::gpu_mark_begin(const wchar_t* name)
+IC void CBackend::gpu_mark_begin(pcstr name)
 {
     if (m_annotationContext != context_id)
         rebind_annotation();

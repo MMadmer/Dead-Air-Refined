@@ -26,6 +26,7 @@ class CSE_Abstract;
 #include "check.h"
 
 #include <algorithm>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -168,6 +169,23 @@ struct SavedWorld
             return tests::skip("the installation has no such save"), false;
         IReader source(payload.data(), payload.size());
         registry.load(source);
+        join();
+        return true;
+    }
+
+    // The same, every object on its own.
+    void read_one_by_one(xr_vector<u8>& payload)
+    {
+        IReader source(payload.data(), payload.size());
+        source.find_chunk(OBJECT_CHUNK_DATA);
+        for (u32 left = source.r_u32(); left; --left)
+            if (CSE_ALifeDynamicObject* object = CALifeObjectRegistry::get_object(source))
+                registry.add(object);
+        join();
+    }
+
+    void join()
+    {
         for (const auto& [id, object] : registry.objects())
         {
             if (object->ID_Parent == 0xffff)
@@ -179,7 +197,6 @@ struct SavedWorld
         for (const auto& [id, object] : registry.objects())
             if (CSE_ALifeCreatureAbstract* creature = object->cast_creature_abstract())
                 creature->m_game_death_time = 0;
-        return true;
     }
 
     // (A group lets its members go through the simulation, which is not here: it stays.)
@@ -239,6 +256,52 @@ void set_what_was_left_to_the_memory(CSE_ALifeDynamicObject* object)
 TEST(world_records, world_of_an_inventory_full_of_items) { rewrite("qa_inv"); }
 TEST(world_records, world_of_escape) { rewrite("bugreport_font_0919"); }
 TEST(world_records, world_of_pripyat) { rewrite("pripyat"); }
+
+// What the threads read at once is what is read object by object.
+TEST(world_records, a_world_read_at_once)
+{
+    if (!Installation::start())
+        return;
+    SavedWorld world, slow;
+    if (!world.read("pripyat"))
+        return;
+    xr_vector<u8> payload;
+    read_payload("pripyat", payload);
+    slow.read_one_by_one(payload);
+    CMemoryWriter written, expected;
+    world.registry.save(written);
+    slow.registry.save(expected);
+    CHECK(written.size() == expected.size() && !std::memcmp(written.pointer(), expected.pointer(), written.size()),
+        "the worlds are written as %zu and %zu bytes", size_t(written.size()), size_t(expected.size()));
+}
+
+// How long the objects of the world take of a load.
+TEST(world_records_bench, the_objects_of_a_load)
+{
+    if (!Installation::start())
+        return;
+    for (const pcstr name : {"qa_inv", "bugreport_font_0919", "pripyat"})
+    {
+        xr_vector<u8> payload;
+        if (!read_payload(name, payload))
+            continue;
+        double first = 0., best = 1e9;
+        size_t count = 0;
+        for (u32 i = 0; i < 5; ++i)
+        {
+            SavedWorld world;
+            IReader source(payload.data(), payload.size());
+            const tests::Stopwatch watch;
+            world.registry.load(source);
+            const double ms = watch.ms();
+            if (!i)
+                first = ms;
+            best = std::min(best, ms);
+            count = world.registry.objects().size();
+        }
+        printf("    %s: %zu objects, %.1f ms the first time, %.1f ms the best of five\n", name, count, first, best);
+    }
+}
 
 // How long the frame of a save stands still for the objects of the world.
 TEST(world_records_bench, the_objects_of_a_save)

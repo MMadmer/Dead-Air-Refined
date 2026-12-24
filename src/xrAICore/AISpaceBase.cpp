@@ -6,7 +6,6 @@
 #include "Navigation/graph_engine.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
-#include <thread>
 
 AISpaceBase::AISpaceBase() { GEnv.AISpace = this; }
 AISpaceBase::~AISpaceBase()
@@ -20,9 +19,8 @@ AISpaceBase::~AISpaceBase()
 void AISpaceBase::CreateGraphEngines(u32 maxVertexCount)
 {
     DestroyGraphEngines();
-    const size_t workerCount = std::max<size_t>(std::thread::hardware_concurrency(), 1);
     m_graph_engine_vertex_count = maxVertexCount;
-    m_worker_graph_engines.resize(workerCount);
+    m_worker_graph_engines.resize(TaskScheduler ? TaskScheduler->GetThreadsCount() : 1);
     m_graph_engine = xr_new<CGraphEngine>(maxVertexCount);
     m_worker_graph_engines.front() = m_graph_engine;
 }
@@ -132,10 +130,7 @@ void AISpaceBase::SetGameGraph(CGameGraph* gameGraph)
 CGraphEngine& AISpaceBase::graph_engine() const
 {
     VERIFY(m_graph_engine);
-    if (!TaskScheduler || m_worker_graph_engines.empty())
-        return *m_graph_engine;
-
-    const size_t workerIndex = TaskScheduler->GetCurrentWorkerID();
+    const size_t workerIndex = TaskManager::GetCurrentWorkerID();
     if (workerIndex >= m_worker_graph_engines.size())
         return *m_graph_engine;
 

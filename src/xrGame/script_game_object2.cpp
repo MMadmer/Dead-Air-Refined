@@ -18,7 +18,6 @@
 #include "script_hit.h"
 #include "Include/xrRender/Kinematics.h"
 #include "PDA.h"
-#include "InfoPortion.h"
 #include "memory_manager.h"
 #include "AI_PhraseDialogManager.h"
 #include "xrMessages.h"
@@ -387,6 +386,36 @@ void CScriptGameObject::SetActorPosition(Fvector pos, bool skip_collision_correc
 
 void CScriptGameObject::SetActorPosition(Fvector pos) { SetActorPosition(pos, false, false); }
 void CScriptGameObject::SetActorPosition(Fvector pos, bool skip) { SetActorPosition(pos, skip, false); }
+
+bool CScriptGameObject::BeginClimb()
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor && actor->BeginClimb();
+}
+
+bool CScriptGameObject::ClimbTo(const Fvector& feet)
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor && actor->ClimbTo(feet);
+}
+
+bool CScriptGameObject::EndClimb()
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor && actor->EndClimb();
+}
+
+bool CScriptGameObject::EndClimb(const Fvector& feet)
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor && actor->EndClimb(feet);
+}
+
+bool CScriptGameObject::IsClimbing() const
+{
+    const CActor* actor = smart_cast<const CActor*>(&object());
+    return actor && actor->IsClimbing();
+}
 
 void CScriptGameObject::SetNpcPosition(Fvector pos)
 {

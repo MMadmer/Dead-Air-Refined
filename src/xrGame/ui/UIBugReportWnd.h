@@ -36,6 +36,8 @@ private:
     void OnCrashPromptYes(CUIWindow*, void*);
     void OnCrashPromptNo(CUIWindow*, void*);
     void OnMessageOk(CUIWindow*, void*);
+    void Send(pcstr attachment);
+    bool IsBusy() const; // the report is being made or is on its way
     void ShowResult(bool success, pcstr detail = nullptr);
     void ClearForm();
     void AcknowledgeCrashReport();
@@ -58,5 +60,6 @@ private:
     CUIMessageBoxEx* m_messageBox{};
     xr_string m_crashReportPath;
     bool m_crashReportMode{};
+    bool m_collecting{}; // the running game's report, which goes with the message
     bool m_closeAfterMessage{};
 };

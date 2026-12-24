@@ -8,6 +8,7 @@
 
 #include "xrCDB/Frustum.h"
 #include "xrCDB/ISpatial.h"
+#include "xrCore/Memory/Scratch.h"
 
 #include "check.h"
 
@@ -222,6 +223,10 @@ TEST(spatial, answers_come_in_the_order_of_registration)
         CHECK(found.size() == things.size(), "%zu found", found.size());
         CHECK(std::is_sorted(found.begin(), found.end(),
             [](const ISpatial* a, const ISpatial* b) { return dynamic_cast<const Thing*>(a)->id < dynamic_cast<const Thing*>(b)->id; }));
+        const ScratchScope scratch;
+        ScratchVector<ISpatial*> listed(scratch);
+        space.q_box(listed, STYPE_RENDERABLE, {0.f, 0.f, 0.f}, {60.f, 60.f, 60.f});
+        CHECK(std::equal(found.begin(), found.end(), listed.begin(), listed.end()), "any list is filled alike");
         for (const auto& thing : things)
         {
             thing->spatial.sphere.P.x = random(-50.f, 50.f);
@@ -229,6 +234,35 @@ TEST(spatial, answers_come_in_the_order_of_registration)
         }
         space.update();
     }
+}
+
+// The things of a ray in the order it comes to them are the things it finds.
+TEST(spatial, a_ray_comes_to_the_nearest_first)
+{
+    Scene scene(3000);
+    xr_vector<SpatialIndex::Met> met;
+    size_t total = 0;
+    for (u32 i = 0; i < 2000; ++i)
+    {
+        const Query q = scene.query();
+        scene.space.q_ray(met, q.mask, q.center, q.dir, q.range);
+        CHECK(std::is_sorted(met.begin(), met.end(), [](const auto& a, const auto& b) { return a.at < b.at; }));
+        Found things;
+        for (const SpatialIndex::Met& one : met)
+        {
+            const Fsphere& sphere = one.thing->GetSpatialData().sphere;
+            const bool within = q.center.distance_to(sphere.P) <= sphere.R + 0.05f;
+            const float reached = Fvector().mad(q.center, q.dir, one.at).distance_to(sphere.P);
+            CHECK(one.at == 0.f ? within : std::fabs(reached - sphere.R) < 0.05f + 1e-3f * q.range, "%g at %g", reached, one.at);
+            things.push_back(one.thing);
+        }
+        Found found = scene.ray(q);
+        std::ranges::sort(found);
+        std::ranges::sort(things);
+        CHECK(found == things, "%zu, not %zu", things.size(), found.size());
+        total += found.size();
+    }
+    CHECK(total > 1000, "%zu found", total);
 }
 
 TEST(spatial, a_place_that_is_none_changes_nothing)

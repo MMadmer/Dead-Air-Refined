@@ -6,23 +6,12 @@
 #include "renderer_required.h"
 #include "device.h"
 
+#include "xrCore/Platform/System.h"
+
 #include <setupapi.h>
 
 namespace
 {
-bool russian_system()
-{
-    switch (PRIMARYLANGID(GetUserDefaultUILanguage()))
-    {
-    case LANG_RUSSIAN:
-    case LANG_UKRAINIAN:
-    case LANG_BELARUSIAN:
-        return true;
-    default:
-        return false;
-    }
-}
-
 std::wstring widen(pcstr text)
 {
     const int length = MultiByteToWideChar(CP_ACP, 0, text, -1, nullptr, 0);
@@ -81,7 +70,7 @@ std::wstring graphics_cards()
 void renderer_vulkan_required(pcstr details)
 {
     Msg("! The renderer cannot start: Vulkan 1.3 is not available (%s)", details);
-    const bool ru = russian_system();
+    const bool ru = Platform::reads_russian();
     std::wstring card = graphics_cards();
     const bool several = card.find(L", ") != std::wstring::npos;
     if (card.empty())
@@ -105,7 +94,7 @@ void renderer_vulkan_required(pcstr details)
 void renderer_files_damaged(pcstr details)
 {
     Msg("! The renderer cannot start: %s", details);
-    const bool ru = russian_system();
+    const bool ru = Platform::reads_russian();
     const std::wstring text = ru ?
         L"Файлы игры повреждены, рендер не запускается.\n\nПодробности: " + widen(details) +
         L"\n\nПереустановите игру." :

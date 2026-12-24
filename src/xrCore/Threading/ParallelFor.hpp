@@ -4,6 +4,7 @@
 #pragma once
 
 #include "TaskManager.hpp"
+#include "xrCore/Prof.h"
 
 #include <iterator>
 #include <type_traits>
@@ -50,25 +51,26 @@ public:
     }
 };
 
-// Calls `function` with parts of the range, on this thread and the free workers, and returns when the whole range is
-// done.
+// Calls `function` with parts of the range, on this thread and the free ones of its lane (TaskManager.hpp), and returns
+// when the whole range is done.
 template <typename T, typename Function>
-void xr_parallel_for(const TaskRange<T>& range, const Function& function)
+void xr_parallel_for(const pcstr name, const TaskRange<T>& range, const Function& function)
 {
     const size_t parts = (range.size() + range.grain() - 1) / range.grain();
     if (parts <= 1 || !TaskScheduler)
     {
+        const Prof::Zone zone(name);
         function(range);
         return;
     }
-    TaskScheduler->ForEachIndex(parts, [&](const size_t index) { function(range.part(index)); });
+    TaskScheduler->ForEachIndex(name, parts, [&](const size_t index) { function(range.part(index)); });
 }
 
 template <typename Range, typename Function>
-void xr_parallel_for_each(Range& range, const Function& function)
+void xr_parallel_for_each(const pcstr name, Range& range, const Function& function)
 {
     using Iterator = decltype(std::begin(range));
-    xr_parallel_for(TaskRange<Iterator>(std::begin(range), std::end(range)), [&](const TaskRange<Iterator>& part) {
+    xr_parallel_for(name, TaskRange<Iterator>(std::begin(range), std::end(range)), [&](const TaskRange<Iterator>& part) {
         for (auto&& it : part)
             function(it);
     });

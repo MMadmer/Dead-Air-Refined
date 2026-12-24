@@ -57,8 +57,9 @@ xr_flat_hash_map<u16, Lit> g_lit;
 float environment_light()
 {
     const env::WeatherFrame& weather = env::frame().weather;
-    return _max(weather.ambient.x + weather.hemi_color.x + weather.sun_color.x,
-        _max(weather.ambient.y + weather.hemi_color.y + weather.sun_color.y, weather.ambient.z + weather.hemi_color.z + weather.sun_color.z));
+    const Fvector sun = env::frame().KeyLight().color;
+    return std::max({weather.ambient.x + weather.hemi_color.x + sun.x, weather.ambient.y + weather.hemi_color.y + sun.y,
+        weather.ambient.z + weather.hemi_color.z + sun.z});
 }
 
 void read(pcstr section, pcstr key, float& value) { value = READ_IF_EXISTS(pSettings, r_float, section, key, value); }

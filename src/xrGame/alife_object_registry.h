@@ -39,10 +39,10 @@ protected:
         m_saveExtensionObjectTypes{};
 
 private:
-    static CSE_ALifeDynamicObject* get_object(IReader& file_stream, NET_Packet& packet);
     void index_save_extension_object(CSE_ALifeDynamicObject* object);
 
 public:
+    // The one object the stream stands before.
     static CSE_ALifeDynamicObject* get_object(IReader& file_stream);
 
 public:

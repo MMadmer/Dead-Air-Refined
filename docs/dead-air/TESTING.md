@@ -26,8 +26,8 @@ is given and the files it depends on. The runner
   the game takes the stand's lock (`tools/qa/stand/StandLocks.ps1`), so two sessions never meet on the graphics card;
 - leaves what a check said in `build/check/<name>.log`, and the end of it on the screen when it failed.
 
-A new script named `Test-*`, `Check-*`, `test_*` or `check_*` needs its section, a new suite the comment at its head: the check
-`registry` fails without them. A check enters the list once it was seen to fail on a planted fault.
+A new script named `Test-*`, `Check-*`, `test_*` or `check_*` needs its section, a new suite the comment at its head that says
+what it holds: the check `registry` fails without them. A check enters the list once it was seen to fail on a planted fault.
 
 What only this machine knows - the game, the stand, the archives unpacked - is said once, in `tools/local.json` by the names of
 `tools/places.json`; `python tools/places.py` lists them.
@@ -84,6 +84,9 @@ reads it in every build from then on. The readers without a target are those tha
 and skeletons, a level's geometry and details, the entities of `all.spawn`, `.scop`.
 
 ## A run of the game
+
+The runs a machine judges are checks of the level `game`. Those a person judges - a picture, a feel, a sound - stand in
+[`TEST_RECORD.md`](TEST_RECORD.md) with what passes them and what they showed: a feature that is proven only so adds its row there.
 
 A run passes only when the state it was made for is reached, the process answers after the load, and the log holds no new fatal
 error, assertion, reader overflow or Lua failure. A fault of the content that the original x86 game has as well is written down apart

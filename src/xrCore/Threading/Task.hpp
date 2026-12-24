@@ -3,62 +3,31 @@
 
 #pragma once
 
-#include "Common/Noncopyable.hpp"
+#include "xrCore/xr_types.h"
 
-#include <atomic>
-#include <concepts>
-#include <cstddef>
-#include <new>
-#include <type_traits>
-#include <utility>
-
-// A piece of work of the scheduler: a callable kept in place, two cache lines with what the scheduler knows of it. A
-// task is done when its callable has returned and every child it was given has finished.
-class Task final : Noncopyable
+// What a task of the scheduler (TaskManager.hpp) is known by. It may be kept for as long as anybody likes: the slot of a
+// finished task is used again under another generation, so a handle never comes to mean another task. An empty one is
+// finished, like that of a task that is done.
+struct TaskHandle
 {
-    friend class TaskManager;
+    u32 slot{};
+    u32 generation{};
 
-public:
-    static constexpr size_t SIZE = 128;
-    static constexpr size_t DATA_SIZE = SIZE - 2 * sizeof(void*) - sizeof(u64);
-
-    [[nodiscard]] bool IsFinished() const noexcept { return m_jobs.load(std::memory_order_acquire) == 0; }
-
-private:
-    using Call = void(Task&);
-
-    alignas(std::max_align_t) std::byte m_data[DATA_SIZE];
-    Call* m_call{};
-    Task* m_parent{};
-    std::atomic<u32> m_jobs{}; // the task itself and its unfinished children
-
-    Task() = default;
-
-    template <typename Function>
-    void Prepare(Function&& function, Task* parent)
-    {
-        using Callable = std::decay_t<Function>;
-        static_assert(std::invocable<Callable&, Task&> || std::invocable<Callable&>, "A task is void() or void(Task&)");
-        static_assert(sizeof(Callable) <= DATA_SIZE, "The callable does not fit a task: capture less, or by reference");
-        static_assert(alignof(Callable) <= alignof(std::max_align_t));
-
-        ::new (m_data) Callable(std::forward<Function>(function));
-        m_call = [](Task& task) {
-            Callable& callable = *std::launder(reinterpret_cast<Callable*>(task.m_data));
-            if constexpr (std::invocable<Callable&, Task&>)
-                callable(task);
-            else
-                callable();
-            callable.~Callable();
-        };
-        m_parent = parent;
-        m_jobs.store(1, std::memory_order_relaxed);
-        if (parent)
-        {
-            VERIFY2(!parent->IsFinished(), "A child is given to a task that has finished");
-            parent->m_jobs.fetch_add(1, std::memory_order_relaxed);
-        }
-    }
+    explicit operator bool() const noexcept { return generation != 0; }
+    bool operator==(const TaskHandle&) const = default;
 };
 
-static_assert(sizeof(Task) == Task::SIZE);
+// What has to be finished before a task begins, in either lane. More of them than fit are the children of one task.
+struct After
+{
+    static constexpr u32 MOST = 3;
+    TaskHandle tasks[MOST]{};
+};
+
+enum class JobPriority : u8
+{
+    High,   // somebody waits for it or loses by its delay: it begins however much else is at work
+    Normal,
+    Low,    // may be late by minutes, and what has not begun when the game ends is left undone
+};
+constexpr size_t JOB_PRIORITIES = 3;

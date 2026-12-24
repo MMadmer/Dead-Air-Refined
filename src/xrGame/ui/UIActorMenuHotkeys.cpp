@@ -16,7 +16,7 @@
 #include "InventoryBox.h"
 #include "InventoryOwner.h"
 #include "Level.h"
-#include "trade.h"
+#include "trade_session.h"
 #include "WeaponAmmo.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -1115,11 +1115,8 @@ void CUIActorMenu::PrunePicks()
 u32 CUIActorMenu::ComparePrice(CInventoryItem& item)
 {
     // a trader's price where there is one, the way the hint shows it
-    if (m_currMenuMode == mmTrade && m_partner_trade && item.m_pInventory)
-    {
-        const CInventoryOwner* owner = smart_cast<CInventoryOwner*>(item.m_pInventory->GetOwner());
-        return m_partner_trade->GetItemPrice(&item, owner == m_pActorInvOwner);
-    }
+    if (const std::shared_ptr<TradeSession> trade = m_trade; trade && m_currMenuMode == mmTrade && item.m_pInventory)
+        return trade->price(item, item.m_pInventory->GetOwner() == m_pActorInvOwner);
     // elsewhere the base price the condition leaves, on the trade's own curve
     const float power = pSettings->read_if_exists<float>("trade", "buy_condition_koeff", 1.0f);
     const float factor = item.GetDrainCondition() ? 1.0f : clampr(powf(item.GetCondition() * 0.9f + 0.11f, power), 0.0f, 1.0f);

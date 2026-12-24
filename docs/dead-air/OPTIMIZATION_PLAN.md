@@ -59,7 +59,9 @@ something 2% faster. Before a single optimization lands:
 - `dar_bench_cdb` - casts a fixed pseudo-random ray set against the loaded
   level's collision model in each of the four query modes, plus box and frustum
   queries, and reports total time, rays/s, and the hit count (the hit count is
-  the equivalence check: it must not move).
+  the equivalence check: it must not move). The lines `cdb.objects_nearest` and
+  `cdb.objects_all` are rays among the things of the level: their hits are those
+  of the moment they were asked at.
 - `dar_bench_path` - runs a fixed set of level-graph searches between seeded
   vertex pairs and reports time, nodes expanded and path lengths (again, the
   expansion count and path length are the equivalence check). A second line,
@@ -563,7 +565,7 @@ Three pairs of 65 do not, and all three would have been silent wrong answers rat
 | --- | --- |
 | `CInventoryOwner` from `CGameObject` | `CBaseMonster::cast_inventory_owner` returns null in Call of Pripyat mode - which Dead Air is - while `dynamic_cast` succeeds. 18 monster classes. |
 | `CAttachmentOwner` from `CGameObject` | monsters are one through `CInventoryOwner` and never override it, so `CGameObject`'s null wins. 18 classes. |
-| `CFoodItem` from `CInventoryItem` | nothing in the tree returns `this` from `cast_food_item`; `CEatableItemObject` returns 0. `CBottleItem` is a `CFoodItem` and would stop being one. |
+| `CFoodItem` from `CInventoryItem` | nothing in the tree returns `this` from `cast_food_item`; `CEatableItemObject` returns 0. `CBottleItem` is a `CFoodItem` and would stop being one. (Both are kinds of `CEatableItemObject` since - `item_kinds.h` - and nobody casts to either: the method is gone.) |
 
 Those three are out of the table with the reason written next to them, and take the RTTI walk -
 which is what the game does today, so their behaviour is unchanged. The other 62 are on.

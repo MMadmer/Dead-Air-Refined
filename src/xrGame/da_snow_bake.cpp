@@ -326,7 +326,7 @@ struct SGrid
 template <typename F>
 void parallel_rows(int nz, const F& fn)
 {
-    xr_parallel_for(TaskRange<size_t>(0, size_t(nz)), [&](const TaskRange<size_t>& r) {
+    xr_parallel_for("snow: bake", TaskRange<size_t>(0, size_t(nz)), [&](const TaskRange<size_t>& r) {
         for (size_t z = r.begin(); z != r.end(); ++z)
             fn(int(z));
     });
@@ -424,7 +424,7 @@ xr_vector<float> box_blur(const SGrid& g, const xr_vector<float>& src, int r)
             acc += s[std::min(x + r + 1, g.nx - 1)] - s[std::max(x - r, 0)];
         }
     });
-    xr_parallel_for(TaskRange<size_t>(0, size_t(g.nx)), [&](const TaskRange<size_t>& rng) {
+    xr_parallel_for("snow: bake", TaskRange<size_t>(0, size_t(g.nx)), [&](const TaskRange<size_t>& rng) {
         for (int x = int(rng.begin()); x != int(rng.end()); ++x)
         {
             double acc = 0.0;
@@ -1574,7 +1574,7 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
     const SSnowTargets& targets = da_snow_targets();
     field.lut_S.assign(365, Fvector4().set(0.f, 0.f, 0.f, 0.f));
     field.lut_Mc.assign(365, Fvector4().set(0.f, 0.f, 0.f, 0.f));
-    xr_parallel_for(TaskRange<size_t>(0, 365, 8), [&](const TaskRange<size_t>& r) {
+    xr_parallel_for("snow: bake", TaskRange<size_t>(0, 365, 8), [&](const TaskRange<size_t>& r) {
         SSolveScratch scratch;
         for (int day = int(r.begin()); day != int(r.end()); ++day)
         {

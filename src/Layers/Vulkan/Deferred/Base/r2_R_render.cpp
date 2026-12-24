@@ -14,6 +14,7 @@
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_rain_sheet.h"
+#include "Layers/Vulkan/Render/da_sky.h"
 #include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
@@ -47,7 +48,7 @@ struct parallel_details
     struct batch
     {
         u32 context = R_dsgraph_structure::INVALID_CONTEXT_ID;
-        Task* task = nullptr;
+        TaskHandle task;
     };
     batch batches[CDetailManager::dump_count];
     u32 inline_dumps = 0; // batches no context was free for: the immediate context draws them
@@ -72,8 +73,7 @@ struct parallel_details
             }
             batches[i].context = id;
             const u32 dumps = 1u << i;
-            batches[i].task = &TaskScheduler->AddTask([id, velocity, dumps] {
-                const Prof::Zone zone("grass: draw");
+            batches[i].task = TaskScheduler->AddTask("grass: draw", [id, velocity, dumps] {
                 CRender& render = RImplementation;
                 CBackend& cmd_list = render.get_context(id).cmd_list;
                 render.Target->phase_scene_begin_parallel(cmd_list, velocity);
@@ -103,8 +103,7 @@ struct parallel_details
         {
             if (b.context == R_dsgraph_structure::INVALID_CONTEXT_ID)
                 continue;
-            TaskScheduler->Wait(*b.task);
-            b.task = nullptr;
+            TaskScheduler->Wait(b.task);
             r.get_context(b.context).cmd_list.submit();
             r.release_context(b.context);
             b.context = R_dsgraph_structure::INVALID_CONTEXT_ID;
@@ -127,8 +126,7 @@ struct parallel_details
     {
         for (batch& b : batches)
         {
-            if (b.task)
-                TaskScheduler->Wait(*b.task);
+            TaskScheduler->Wait(b.task);
             if (b.context == R_dsgraph_structure::INVALID_CONTEXT_ID)
                 continue;
             gvk::CommandList* dropped = nullptr;
@@ -297,10 +295,12 @@ void CRender::Render()
         Quads.Expand(RCache);
     }
 
-    // What the blasts, anomalies and rotors do to the plants, ahead of everything that bends one.
+    // What the blasts, anomalies and rotors do to the plants, ahead of everything that bends one, and the sky of the
+    // moment, ahead of everything that reflects it.
     {
         CGpuTimerScope gpu_prep(CGpuTimers::Prep);
         da_wind_local_run(RCache);
+        da_sky_run(RCache);
     }
 
     // The season's ground window, snow depth and the blades' tiles and push field, in this order: the snow sits on
@@ -588,6 +588,7 @@ void CRender::Render()
         PIX_EVENT(DEFER_SUN);
         CGpuTimerScope gpu_sun(CGpuTimers::Sun);
         Stats.l_visible++;
+        r_flash.sync();
         r_sun.sync();
         // Between the cascades and the ambient blend the accumulator holds the sun term and
         // nothing else, which is the only point where the first-person self-shadow can be
@@ -596,6 +597,7 @@ void CRender::Render()
             CGpuTimerScope gpu_hud_shadow(CGpuTimers::SunHudShadow);
             render_hud_shadow();
         }
+        Target->phase_flash(dsgraph.cmd_list);
         {
             CGpuTimerScope gpu_blend(CGpuTimers::SunBlend);
             Target->accum_direct_blend(dsgraph.cmd_list);

@@ -294,12 +294,10 @@ void Device::Uncounted(Resource& r)
     std::lock_guard lock(censusLock);
     census.erase(&r);
     r.counted = false;
+    if (r.address)
+        gone.Note(r.address, r.memory.size, frame.load(std::memory_order_relaxed), r.creator, r.censusName);
 }
 
-namespace
-{
-// The program and offset of the code that created an unnamed resource ("xrEngine.exe+0x1A2B3C", resolved offline with
-// its symbols).
 std::string CreatorOf(const void* address)
 {
     HMODULE module = nullptr;
@@ -314,7 +312,6 @@ std::string CreatorOf(const void* address)
         static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(address) - reinterpret_cast<uintptr_t>(module)));
     return key;
 }
-} // namespace
 
 UINT64 StreamedEvacuation(gvk::Device* device)
 {

@@ -8,7 +8,6 @@
 #include "xrServer_Objects_ALife_Items.h"
 #include "Level.h"
 
-#include "specific_character.h"
 #include "alife_registry_wrappers.h"
 #include "xrScriptEngine/script_engine.hpp"
 

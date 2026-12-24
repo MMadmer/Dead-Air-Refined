@@ -96,7 +96,7 @@ Host::Entry* Host::take(const Lane lane)
 void Host::send_beside()
 {
     while (Entry* entry = take(Lane::Beside))
-        TaskScheduler->AddTask([this, entry] { run(*entry); });
+        TaskScheduler->AddJob(JobPriority::High, "start", [this, entry] { run(*entry); });
 }
 
 void Host::run(Entry& entry)
@@ -110,8 +110,7 @@ void Host::run(Entry& entry)
         std::lock_guard guard(m_lock);
         entry.state = Entry::Up;
         m_up.push_back(u16(&entry - m_entries.data()));
-        // A machine of one processor thread has nobody to start a service beside the primary thread.
-        if (TaskScheduler && TaskScheduler->GetWorkersCount() > 1)
+        if (TaskScheduler)
             send_beside();
     }
     m_count.fetch_add(1, std::memory_order_release);

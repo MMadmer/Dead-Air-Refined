@@ -1,125 +1,67 @@
-//////////////////////////////////////////////////////////////////////////
-// relation_registry.h: реестр для хранения данных об отношении персонажа к
-//						другим персонажам
-//////////////////////////////////////////////////////////////////////////
-
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #pragma once
 
+#include "alife_space.h"
 #include "character_info_defs.h"
 
-class CRelationRegistryWrapper;
-
-class CInventoryOwner;
 class CEntityAlive;
+class CInventoryOwner;
+class CSE_ALifeTraderAbstract;
 
-//////////////////////////////////////////////////////////////////////////
-
-#define GAME_RELATIONS_SECT "game_relations"
-#define ACTIONS_POINTS_SECT "action_points"
-
-//////////////////////////////////////////////////////////////////////////
-
+// Who is whose friend and enemy: what people are to each other by who they are (factions.h) and by what has happened between
+// them (relations.h), and what a deed changes in it (relation_rules.h).
 struct RELATION_REGISTRY
 {
-    RELATION_REGISTRY();
-    virtual ~RELATION_REGISTRY();
+    // What an attitude depends on: the id and the places of the community, the rank and the reputation in their lists.
+    struct Person
+    {
+        Person(u16 id, int community, int rank, int reputation) : id(id), community(community), rank(rank), reputation(reputation) {}
+        Person(const CInventoryOwner* owner);
+        Person(CSE_ALifeTraderAbstract* trader);
 
-    template <typename T>
-    ALife::ERelationType GetRelationBetween(T char1, T char2) const;
+        u16 id;
+        int community, rank, reputation;
+    };
 
-    template <typename T>
-    ALife::ERelationType GetRelationType(T from, T to) const;
-    template <typename T>
-    void SetRelationType(T from, T to, ALife::ERelationType new_relation);
+    // Everything together: below 0 for an enemy, above it for a friend.
+    static CHARACTER_GOODWILL GetAttitude(const Person& from, const Person& to);
+    static ALife::ERelationType GetRelationType(const Person& from, const Person& to);
+    // Gives the person the goodwill of such a relation; who the two are still counts.
+    static void SetRelationType(const Person& from, const Person& to, ALife::ERelationType relation);
 
-    //общее отношение  одного персонажа к другому, вычисленное по формуле
-    //с учетом всех факторов - величина от
-    //-100< (крайне враждебное) до >100 (очень дрюжелюбное)
+    // What a person thinks of another one for what has happened.
+    static CHARACTER_GOODWILL GetGoodwill(u16 from, u16 to);
+    static void SetGoodwill(u16 from, u16 to, CHARACTER_GOODWILL goodwill);
+    static void ChangeGoodwill(u16 from, u16 to, CHARACTER_GOODWILL delta);
+    // Makes the goodwill and what the communities add to it this much together, past the limits too.
+    static void ForceSetGoodwill(u16 from, u16 to, CHARACTER_GOODWILL goodwill);
 
-    template <typename T>
-    CHARACTER_GOODWILL GetAttitude(T from, T to) const;
+    // What a community thinks of a person.
+    static CHARACTER_GOODWILL GetCommunityGoodwill(CHARACTER_COMMUNITY_INDEX from, u16 to);
+    static void SetCommunityGoodwill(CHARACTER_COMMUNITY_INDEX from, u16 to, CHARACTER_GOODWILL goodwill);
+    static void ChangeCommunityGoodwill(CHARACTER_COMMUNITY_INDEX from, u16 to, CHARACTER_GOODWILL delta);
 
-    //личное отношение (благосклонность) одного персонажа к другому -
-    //величина от -100< (крайне враждебное) до >100 (очень дрюжелюбное)
-    CHARACTER_GOODWILL GetGoodwill(u16 from, u16 to) const;
-    void SetGoodwill(u16 from, u16 to, CHARACTER_GOODWILL goodwill);
-    void ForceSetGoodwill(u16 from, u16 to, CHARACTER_GOODWILL goodwill);
-    void ChangeGoodwill(u16 from, u16 to, CHARACTER_GOODWILL delta_goodwill);
+    // What a community thinks of a community.
+    static CHARACTER_GOODWILL GetCommunityRelation(CHARACTER_COMMUNITY_INDEX from, CHARACTER_COMMUNITY_INDEX to);
+    static void SetCommunityRelation(CHARACTER_COMMUNITY_INDEX from, CHARACTER_COMMUNITY_INDEX to, CHARACTER_GOODWILL goodwill);
 
-    //отношения группировки к персонажу (именно так, а не наоборот)
-    //т.е. персонаж сам помнит, как к нему какая группировка отностися
-    CHARACTER_GOODWILL GetCommunityGoodwill(CHARACTER_COMMUNITY_INDEX from_community, u16 to_character) const;
-    void SetCommunityGoodwill(CHARACTER_COMMUNITY_INDEX from_community, u16 to_character, CHARACTER_GOODWILL goodwill);
-    void ChangeCommunityGoodwill(
-        CHARACTER_COMMUNITY_INDEX from_community, u16 to_character, CHARACTER_GOODWILL delta_goodwill);
-
-    CHARACTER_GOODWILL GetCommunityRelation(CHARACTER_COMMUNITY_INDEX, CHARACTER_COMMUNITY_INDEX) const;
-    void SetCommunityRelation(
-        CHARACTER_COMMUNITY_INDEX index1, CHARACTER_COMMUNITY_INDEX index2, CHARACTER_GOODWILL goodwill);
-
-private:
-    CHARACTER_GOODWILL GetRankRelation(CHARACTER_RANK_VALUE, CHARACTER_RANK_VALUE) const;
-    CHARACTER_GOODWILL GetReputationRelation(CHARACTER_REPUTATION_VALUE, CHARACTER_REPUTATION_VALUE) const;
-
-    //реакцией на действия персонажей и соответствующее изменение отношения
-public:
-    //список действий актера, за которые начисляются
-    //очки рейтинга, репутации или меняется отношения персонажа
-    //к группировке
+    // Bits of CAI_Stalker::m_actor_relation_flags, which scripts read.
     enum ERelationAction
     {
-        KILL = 0x00, //убийство персонажа
-        ATTACK = 0x01, //атака персонажа
-        FIGHT_HELP_HUMAN = 0x02, //помощь в драке персонажу с другим персонажем
-        FIGHT_HELP_MONSTER = 0x04, //помощь в драке персонажу c монстром
-        SOS_HELP = 0x08 //приход на помощь по сигналу SOS
+        KILL = 0x00,
+        ATTACK = 0x01,
+        FIGHT_HELP_HUMAN = 0x02, // against a person
+        FIGHT_HELP_MONSTER = 0x04,
+        SOS_HELP = 0x08,
     };
-    void Action(CEntityAlive* from, CEntityAlive* to, ERelationAction action);
+    static void Action(CEntityAlive* from, CEntityAlive* to, ERelationAction action);
+    // One has hit the other: whoever attacks him next helps the one who was hit.
+    static void FightRegister(u16 attacker, u16 defender);
 
-    struct FIGHT_DATA
-    {
-        FIGHT_DATA();
-        u16 attacker;
-        u16 defender;
-        float total_hit;
-        u32 time;
-        u32 time_old;
+    // The mark on the map of a person of such a relation.
+    static const shared_str& GetSpotName(ALife::ERelationType relation);
 
-        u32 attack_time; //время фиксирования события "атака"
-        ALife::ERelationType defender_to_attacker; //как относился атакованый к нападавшему во время начальной атаки
-    };
-
-    struct RELATION_MAP_SPOTS
-    {
-        RELATION_MAP_SPOTS();
-        shared_str spot_names[ALife::eRelationTypeLast + 1];
-        const shared_str& GetSpotName(ALife::ERelationType& type)
-        {
-            if (type < ALife::eRelationTypeLast)
-                return spot_names[type];
-            else
-                return spot_names[ALife::eRelationTypeLast];
-        };
-    };
-    //зарегистрировать драку (реакция на Hit в EntityAlive)
-    static void FightRegister(u16 attacker, u16 defender, ALife::ERelationType defender_to_attacker, float hit_amount);
-    static void UpdateFightRegister();
-
-private:
-    using FIGHT_VECTOR = xr_vector<FIGHT_DATA>;
-    static FIGHT_VECTOR* m_fight_registry;
-    static FIGHT_VECTOR& fight_registry();
-
-    FIGHT_DATA* FindFight(u16 object_id, bool by_attacker /* = true*/);
-    static RELATION_MAP_SPOTS* m_spot_names;
-
-public:
-    const shared_str& GetSpotName(ALife::ERelationType& type);
-    static CRelationRegistryWrapper& relation_registry();
-    static void clear_relation_registry();
-
-private:
-    static CRelationRegistryWrapper* m_relation_registry;
+    // The fights of a level that ends.
+    static void ForgetLevel();
 };
-
-#include "relation_registry_inline.h"

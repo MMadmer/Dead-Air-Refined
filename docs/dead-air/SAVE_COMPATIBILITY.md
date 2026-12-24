@@ -404,7 +404,8 @@ the start of the next one.
   module's or carries a module's data, follows on the game thread in the order of the save. A Lua override that only
   forwards to the C++ class is none (`ScriptMethod`, `LUA_RUNTIME.md`). `.scop` holds the bytes that one thread writing
   one object after another makes. The suites of `GrizzlyTests` hold all of it: `world_records` the bytes of the objects
-  to the released engine's, `saved_objects` the records and components of `.scov`, `lua` the storage of the scripts,
+  to the released engine's and the world read at once to the one read object by object, `saved_objects` the records and
+  components of `.scov`, `lua` the storage of the scripts,
   `script_method` what is called an override.
 - **What is copied by the writer**: the order of the objects' records, the loaded save's unknown chunks (an immutable
   shared list) and the edits of a voxel terrain (an immutable field) are taken by reference and turned into bytes on the
@@ -470,6 +471,22 @@ directly with the native and Lua readers for that lifetime, so `.scoc`,
 `.scoc.bak`, and `.scov` cannot drift away from the verified group. Existing
 public vector-based helpers remain available and copy the source before
 releasing the same lease.
+
+The world is made again on the game thread, behind the loading screen, and the log tells what each stage took ("The world
+is loaded in"). The scripts take their `.scoc`, then come the spawn file's points with the game graph, the objects, their
+registration, the registries and `on_register`, each in the order of the records.
+
+- **The entities of the objects and of the spawn points** (`ServerEntityLoading`) are made first, all of them, in the
+  order of the records: a class of the scripts runs its `__init`, which sees no object of the save yet. What the game
+  makes of a section is found out once. Then the records that nothing but a C++ class reads are read by all threads at
+  once, while the Lua machine rests. An entity whose `STATE_Read` a script really overrides, and one who trades (his
+  character may be drawn by chance), is read on the game thread in its turn: the registry holds the objects before it,
+  whole, and none of those after it.
+- **A record its class reads past the end of** was written by another class. An object whose update alone does not fit
+  is made from its spawn data; one whose spawn data does not fit, and one of a section the game does not know, is left
+  out with what it held. The log names each.
+- **The spawn points are made again on every load**, a quickload among them: the entities of the scripts' classes end
+  with the Lua machine, which starts anew, and the modules and the mode of the save change points and links in place.
 
 Engine-managed transaction targets and backups are made writable when an
 existing save group carries the Windows read-only attribute. A level transition

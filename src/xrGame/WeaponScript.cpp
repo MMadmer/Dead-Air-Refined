@@ -1,37 +1,15 @@
 #include "pch_script.h"
 
-#include "Weapon.h"
-#include "WeaponMagazined.h"
-#include "WeaponMagazinedWGrenade.h"
+#include "WeaponAutomaticShotgun.h"
 #include "WeaponBinoculars.h"
-#include "weaponBM16.h"
-#include "F1.h"
-#include "WeaponFN2000.h"
-#include "WeaponFORT.h"
-#include "WeaponAmmo.h"
-#include "WeaponHPSA.h"
 #include "WeaponKnife.h"
-#include "WeaponLR300.h"
-#include "WeaponPM.h"
-#include "RGD5.h"
+#include "WeaponRG6.h"
 #include "WeaponRPG7.h"
 #include "WeaponSVD.h"
-#include "WeaponSVU.h"
-#include "WeaponAK74.h"
-#include "WeaponAutomaticShotgun.h"
-#include "WeaponGroza.h"
-#include "WeaponRG6.h"
 #include "WeaponShotgun.h"
-#include "WeaponUSP45.h"
-#include "WeaponVal.h"
-#include "WeaponVintorez.h"
-#include "WeaponWalther.h"
-#include "medkit.h"
-#include "antirad.h"
-#include "FoodItem.h"
-#include "BottleItem.h"
-#include "ExplosiveItem.h"
-#include "InventoryBox.h"
+#include "parts/object_kind_script.h"
+#include "weaponBM16.h"
+#include "weapon_kinds.h"
 
 void CWeapon::script_register(lua_State* luaState)
 {
@@ -54,6 +32,9 @@ void CWeaponMagazined::script_register(lua_State* luaState)
         class_<CWeaponMagazined, CWeapon>("CWeaponMagazined")
             .def(constructor<>())
     ];
+
+    register_kinds<CWeaponMagazined, CWeaponFORT, CWeaponHPSA, CWeaponPM, CWeaponUSP45, CWeaponWalther, CWeaponSVU,
+        CWeaponFN2000, CWeaponVintorez, CWeaponLR300, CWeaponVal>(luaState);
 }
 
 void CWeaponMagazinedWGrenade::script_register(lua_State* luaState)
@@ -65,6 +46,8 @@ void CWeaponMagazinedWGrenade::script_register(lua_State* luaState)
         class_<CWeaponMagazinedWGrenade, CWeaponMagazined>("CWeaponMagazinedWGrenade")
             .def(constructor<>())
     ];
+
+    register_kinds<CWeaponMagazinedWGrenade, CWeaponAK74, CWeaponGroza>(luaState);
 }
 
 void CWeaponBinoculars::script_register(lua_State* luaState)
@@ -100,65 +83,6 @@ void CWeaponBM16::script_register(lua_State* luaState)
     ];
 }
 
-void CWeaponFN2000::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponFN2000, CWeaponMagazined>("CWeaponFN2000")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponFORT::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponFORT, CWeaponMagazined>("CWeaponFORT")
-            .def(constructor<>())
-    ];
-}
-
-void CF1::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CF1, bases<CGameObject, CExplosive>>("CF1")
-            .def(constructor<>()),
-        // new 14.10.08 peacemaker
-        class_<CWeaponAmmo, CGameObject>("CWeaponAmmo")
-            .def(constructor<>()),
-        class_<CMedkit, CGameObject>("CMedkit")
-            .def(constructor<>()),
-        class_<CAntirad, CGameObject>("CAntirad")
-            .def(constructor<>()),
-        class_<CFoodItem, CGameObject>("CFoodItem")
-            .def(constructor<>()),
-        class_<CBottleItem, CGameObject>("CBottleItem")
-            .def(constructor<>()),
-        class_<CInventoryBox, CGameObject>("CInventoryBox")
-            .def(constructor<>()),
-        class_<CExplosiveItem, bases<CGameObject, CExplosive>>("CExplosiveItem")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponHPSA::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponHPSA, CWeaponMagazined>("CWeaponHPSA")
-            .def(constructor<>())
-    ];
-}
-
 void CWeaponKnife::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -166,39 +90,6 @@ void CWeaponKnife::script_register(lua_State* luaState)
     module(luaState)
     [
         class_<CWeaponKnife, CWeapon>("CWeaponKnife")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponLR300::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponLR300, CWeaponMagazined>("CWeaponLR300")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponPM::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponPM, CWeaponMagazined>("CWeaponPM")
-            .def(constructor<>())
-    ];
-}
-
-void CRGD5::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CRGD5, bases<CGameObject, CExplosive>>("CRGD5")
             .def(constructor<>())
     ];
 }
@@ -225,28 +116,6 @@ void CWeaponSVD::script_register(lua_State* luaState)
     ];
 }
 
-void CWeaponSVU::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponSVU, CWeaponMagazined>("CWeaponSVU")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponAK74::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponAK74, CWeaponMagazinedWGrenade>("CWeaponAK74")
-            .def(constructor<>())
-    ];
-}
-
 void CWeaponAutomaticShotgun::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -258,17 +127,6 @@ void CWeaponAutomaticShotgun::script_register(lua_State* luaState)
     ];
 }
 
-void CWeaponGroza::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponGroza, CWeaponMagazinedWGrenade>("CWeaponGroza")
-            .def(constructor<>())
-    ];
-}
-
 void CWeaponRG6::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -276,50 +134,6 @@ void CWeaponRG6::script_register(lua_State* luaState)
     module(luaState)
     [
         class_<CWeaponRG6, CWeaponShotgun>("CWeaponRG6")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponUSP45::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponUSP45, CWeaponMagazined>("CWeaponUSP45")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponVal::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponVal, CWeaponMagazined>("CWeaponVal")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponVintorez::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponVintorez, CWeaponMagazined>("CWeaponVintorez")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponWalther::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponWalther, CWeaponMagazined>("CWeaponWalther")
             .def(constructor<>())
     ];
 }

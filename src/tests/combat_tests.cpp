@@ -328,19 +328,3 @@ TEST(combat, a_beam_keeps_its_speed)
     CHECK(s.outcome == combat::Outcome::passed && s.speed == 800.f && s.direction.similar(direction));
     CHECK_NEAR(s.armor_piercing, 1.5f, 1e-5f);
 }
-
-TEST(combat, solids_pair_their_faces)
-{
-    using combat::Face;
-    const auto exit = [](std::initializer_list<Face> faces) { return combat::solid_exit(faces.begin(), int(faces.size())); };
-    constexpr bool front = true, back = false;
-    CHECK(exit({}) == -1);
-    // A wall, and a wall with a pipe in it.
-    CHECK(exit({{.2f, 1, back}}) == 0);
-    CHECK(exit({{.05f, 1, front}, {.1f, 2, back}, {.2f, 3, back}}) == 2);
-    // A sheet before a wall: nothing closes the sheet but the end of what stands behind it.
-    CHECK(exit({{3.f, 1, front}}) == -1);
-    // Two slabs side by side are one solid, two with air between them are two.
-    CHECK(exit({{.2f, 1, back}, {.2005f, 2, front}, {.4f, 3, back}}) == 2);
-    CHECK(exit({{.2f, 1, back}, {.3f, 2, front}, {.4f, 3, back}}) == 0);
-}

@@ -16,21 +16,10 @@ extern BOOL death_anim_debug;
 
 void character_shell_control::Load(LPCSTR section)
 {
-    skel_airr_ang_factor = pSettings->r_float(section, "ph_skeleton_airr_ang_factor");
-    skel_airr_lin_factor = pSettings->r_float(section, "ph_skeleton_airr_lin_factor");
     hinge_force_factor1 = pSettings->r_float(section, "ph_skeleton_hinger_factor1");
     skel_ddelay = pSettings->r_float(section, "ph_skeleton_ddelay");
-    skel_remain_time = skel_ddelay;
     skel_fatal_impulse_factor = pSettings->r_float(section, "ph_skel_fatal_impulse_factor");
-    skeleton_skin_ddelay = pSettings->r_float(section, "ph_skeleton_skin_ddelay");
-    skeleton_skin_remain_time = skeleton_skin_ddelay;
-    // gray_wolf>Читаем из ltx параметры для поддержки изменяющегося трения у персонажей во время смерти
-    // gray_wolf<
-    skeleton_skin_friction_start = pSettings->r_float(section, "ph_skeleton_skin_friction_start");
-    skeleton_skin_friction_end = pSettings->r_float(section, "ph_skeleton_skin_friction_end");
     character_have_wounded_state = pSettings->r_bool(section, "ph_character_have_wounded_state");
-    skeleton_skin_ddelay_after_wound = pSettings->r_float(section, "ph_skeleton_skin_ddelay_after_wound");
-    skeleton_skin_remain_time_after_wound = skeleton_skin_ddelay_after_wound;
     pelvis_factor_low_pose_detect = pSettings->r_float(section, "ph_pelvis_factor_low_pose_detect");
     if (pSettings->line_exist(section, "ph_skel_shot_up_factor"))
         m_shot_up_factor = pSettings->r_float(section, "ph_skel_shot_up_factor");
@@ -54,16 +43,6 @@ void character_shell_control::set_fatal_impulse(SHit& H) const
     {
         H.impulse *= (H.type() == ALife::eHitTypeExplosion ? 1.f : skel_fatal_impulse_factor);
     }
-}
-static void OnCharacterContactInDeath(bool& /**do_collide**/, SPHContact& contact)
-{
-    contact.friction = static_cast<character_shell_control*>(contact.own.callback_data)->curr_skin_friction_in_death();
-}
-void character_shell_control::set_start_shell_params(CPhysicsShell* sh) const
-{
-    sh->SetAirResistance(skel_airr_lin_factor, skel_airr_ang_factor);
-    sh->add_ObjectContactCallback(OnCharacterContactInDeath);
-    sh->set_CallbackData((void*)this);
 }
 
 void character_shell_control::apply_start_velocity_factor(IGameObject* who, Fvector& velocity) const
@@ -106,66 +85,18 @@ void character_shell_control::TestForWounded(const Fmatrix& xform, IKinematics* 
 #endif
 };
 
-void character_shell_control::CalculateTimeDelta()
+void character_shell_control::BodyFalls()
 {
-    if (m_Pred_Time == 0.0)
-    {
-        m_time_delta = 0;
-    }
-    else
-    {
-        m_time_delta = Device.fTimeGlobal - m_Pred_Time;
-    }
-    m_Pred_Time = Device.fTimeGlobal;
-};
+    if (m_fell_at < 0.f)
+        m_fell_at = Device.fTimeGlobal;
+    m_stiff = false;
+}
 
-void character_shell_control::UpdateFrictionAndJointResistanse(CPhysicsShell* sh)
+void character_shell_control::Stiffen(CPhysicsShell& shell)
 {
-    //Преобразование skel_ddelay из кадров в секунды и линейное нарастание сопротивления в джоинтах со временем от
-    //момента смерти
-
-    if (skel_remain_time != 0)
-    {
-        skel_remain_time -= m_time_delta;
-    };
-    if (skel_remain_time < 0)
-    {
-        skel_remain_time = 0;
-    };
-
-    float curr_joint_resistance = hinge_force_factor1 - (skel_remain_time * hinge_force_factor1) / skel_ddelay;
-    sh->set_JointResistance(curr_joint_resistance);
-
-    if (skeleton_skin_remain_time != 0)
-    {
-        skeleton_skin_remain_time -= m_time_delta;
-    }
-    if (skeleton_skin_remain_time < 0)
-    {
-        skeleton_skin_remain_time = 0;
-    }
-
-    if (skeleton_skin_remain_time_after_wound != 0)
-    {
-        skeleton_skin_remain_time_after_wound -= m_time_delta;
-    };
-    if (skeleton_skin_remain_time_after_wound < 0)
-    {
-        skeleton_skin_remain_time_after_wound = 0;
-    };
-
-    float ddelay, remain;
-    if (m_was_wounded)
-    {
-        ddelay = skeleton_skin_ddelay_after_wound;
-        remain = skeleton_skin_remain_time_after_wound;
-    }
-    else
-    {
-        ddelay = skeleton_skin_ddelay;
-        remain = skeleton_skin_remain_time;
-    }
-
-    m_curr_skin_friction_in_death =
-        skeleton_skin_friction_end + (remain / ddelay) * (skeleton_skin_friction_start - skeleton_skin_friction_end);
-};
+    if (m_stiff)
+        return;
+    const float passed = Device.fTimeGlobal - m_fell_at;
+    m_stiff = passed >= skel_ddelay;
+    shell.set_JointResistance(m_stiff ? hinge_force_factor1 : hinge_force_factor1 * passed / skel_ddelay);
+}

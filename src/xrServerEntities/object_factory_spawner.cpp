@@ -264,11 +264,9 @@ void CObjectFactory::on_tool_frame()
                 }
                 if (cpcstr character_profile = pSettings->read_if_exists<pcstr>(section->Name.c_str(), "character_profile", nullptr))
                 {
-                    if (CSpecificCharacter::GetById(character_profile, true))
+                    if (const CharacterDefinition* character = character_definitions().find(character_profile))
                     {
-                        CSpecificCharacter character;
-                        character.Load(character_profile);
-                        cpcstr character_name = character.Name();
+                        cpcstr character_name = character->name.c_str();
                         if (character_name[0] && !strstr(character_name, "GENERATE_NAME"))
                         {
                             const auto translated = StringTable().translate(character_name);

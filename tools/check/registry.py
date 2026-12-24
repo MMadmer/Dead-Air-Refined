@@ -150,11 +150,11 @@ class Suite:
 
 
 def heads(text):
-    """The first comment of a C++ file after its licence, as one line; "" when there is none before the code."""
+    """The first comment of a C++ file after its licence, among its includes or right after them, as one line, or ""."""
     lines = []
     for line in text.splitlines():
         if not line.startswith("//"):
-            if lines or line.strip():
+            if lines or line.strip() and not line.startswith("#"):
                 break
             continue
         words = line.lstrip("/").strip()

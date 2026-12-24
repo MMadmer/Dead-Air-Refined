@@ -15,7 +15,7 @@ $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $work = Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($Out))) "updater"
 $sync = "AssetClient", "ContentChunks", "ContentCommit", "ContentDownload", "ContentManifest", "ContentResolver", "ContentState",
-    "ImagePatch", "UpdateJournal", "UpdatePack" | ForEach-Object { "src\xrContentSync\$_.cpp" }
+    "ImagePatch", "RangeStore", "UpdateJournal", "UpdatePack" | ForEach-Object { "src\xrContentSync\$_.cpp" }
 $net = "Client", "CryptoCng", "Encoding", "Hash", "Url", "WinHttpTransport" | ForEach-Object { "src\xrNet\$_.cpp" }
 $zlib = "adler32.c", "crc32.c", "inflate.c", "inffast.c", "inftrees.c", "zutil.c", "contrib\minizip\ioapi.c",
     "contrib\minizip\iowin32.c", "contrib\minizip\unzip.c" | ForEach-Object { "Externals\zlib\$_" }

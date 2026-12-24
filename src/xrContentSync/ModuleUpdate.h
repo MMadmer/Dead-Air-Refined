@@ -39,8 +39,10 @@ public:
     // and is the caller's to remove.
     ModuleUpdate(Release release, std::filesystem::path installed, std::filesystem::path payload, std::filesystem::path cache);
 
-    // About what an update will download, instead of Prepare: a file is looked into only when the
-    // module has none of this size under its path, so the module is not read as a whole.
+    // About what an update will download, instead of Prepare. A file of the size the release names
+    // under its path is taken for the same; the others are read when the release has an update pack,
+    // because a patch starts from what they are. The answer holds as long as the release and the
+    // installed module do: it is the caller's to keep. Nothing is estimated when it was cancelled.
     std::uint64_t Estimate(const std::stop_token& cancel);
 
     // Hashes the installed module, links what the release still wants into the payload folder, which

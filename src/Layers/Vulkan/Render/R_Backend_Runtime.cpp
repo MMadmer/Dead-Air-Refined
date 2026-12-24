@@ -26,7 +26,7 @@ void CBackend::OnFrameBegin()
     set_RT(RImplementation.Target->get_base_rt());
     set_ZB(RImplementation.Target->get_base_zb());
 
-    ZeroMemory(&stat, sizeof(stat));
+    memset(&stat, 0, sizeof(stat));
     set_Stencil(FALSE);
 }
 

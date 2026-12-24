@@ -96,6 +96,9 @@ void CLevel::MakeObject(CSE_Abstract& entity)
         return;
     }
 
+    if (const CGameObject* const made = smart_cast<CGameObject*>(O); made && made->parts())
+        made->parts()->spawned();
+
     client_spawn_manager().callback(O);
     if (entity.s_flags.is(M_SPAWN_OBJECT_ASPLAYER))
     {

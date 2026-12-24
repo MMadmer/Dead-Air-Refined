@@ -872,7 +872,7 @@ void CMainMenu::CheckUpdateDialog()
     // A release from a higher major line is announced first and separately - it is not an
     // update this build can install. The ordinary offer, if any, waits its turn: a player can
     // legitimately have both (a fix inside their own major line, and a new major elsewhere).
-    if (!snapshot.majorVersion.empty() && !snapshot.majorDismissed && UpdateService::MajorNoticeEnabled())
+    if (!snapshot.texts->majorVersion.empty() && !snapshot.majorDismissed && UpdateService::MajorNoticeEnabled())
     {
         if (TopInputReceiver() != m_startDialog)
             return;
@@ -889,7 +889,7 @@ void CMainMenu::CheckUpdateDialog()
         }
         if (!m_majorUpdateDialog->IsShown())
         {
-            Msg("* Major release notification shown: %s", snapshot.majorVersion.c_str());
+            Msg("* Major release notification shown: %s", snapshot.texts->majorVersion.c_str());
             m_majorUpdateDialog->ShowDialog(true);
         }
         return;

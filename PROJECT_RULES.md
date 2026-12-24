@@ -595,7 +595,7 @@ drive. Do not install both. Existing saves are preserved.
   may rely on), how each subsystem is built (one document per subsystem, with
   what was refused for it and why), how a change is proved (`TESTING.md`) and the matrix of the checks, which is written by
   `python tools/check.py --matrix` alone. What a run found or measured is told in the subsystem's document or in
-  `docs/dead-air/history/TEST_RECORD.md`.
+  `docs/dead-air/TEST_RECORD.md`.
 - Finished plans, temporary iteration reports, local absolute paths, old
   binary hashes, and already closed task lists do not remain working
   documentation. What was refused, and why, goes into the subsystem's document

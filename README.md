@@ -294,7 +294,7 @@ versions and compatibility pins are recorded in
 
 [`PROJECT_RULES.md`](PROJECT_RULES.md) holds the rules of development, testing, commits and releases;
 [`TESTING.md`](docs/dead-air/TESTING.md) how a change is proved, and [`TEST_MATRIX.md`](docs/dead-air/TEST_MATRIX.md) by which
-checks. What was planned, tried and refused is in
+checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person judges. What was planned, tried and refused is in
 [`history`](docs/dead-air/history/README.md). `tools/check/docs.py` holds every document to the repository.
 
 **Contracts**

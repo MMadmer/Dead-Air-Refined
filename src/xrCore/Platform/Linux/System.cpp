@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <system_error>
 
 #include <poll.h>
@@ -61,6 +62,28 @@ std::string computer_name()
 }
 
 pcstr system_name() noexcept { return "Linux 64-bit"; }
+
+bool reads_russian() noexcept
+{
+    for (const pcstr name : {"LC_ALL", "LC_MESSAGES", "LANG"})
+    {
+        const pcstr value = std::getenv(name);
+        if (value && *value)
+            return !std::strncmp(value, "ru", 2) || !std::strncmp(value, "uk", 2) || !std::strncmp(value, "be", 2);
+    }
+    return false;
+}
+
+Machine this_machine()
+{
+    const auto said = [](pcstr path) {
+        std::string line;
+        std::ifstream file(path);
+        std::getline(file, line);
+        return line;
+    };
+    return {said("/sys/class/dmi/id/product_uuid"), said("/etc/machine-id")};
+}
 
 std::tm local_time(const std::time_t time)
 {

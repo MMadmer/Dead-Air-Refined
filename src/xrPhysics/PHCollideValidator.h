@@ -1,29 +1,9 @@
 #pragma once
 
-#include "ICollideValidator.h"
-using CLClassBits = u32;
-using CLBits = u32;
+#include "CollideClasses.h"
 class CPHObject;
 class CPHCollideValidator
 {
-    enum ETypeFlags
-    {
-        cbNCGroupObject = 1 << 0,
-        cbNCStatic = 1 << 1,
-        cbClassDynamic = 1 << 2,
-        cbNCClassDynamic = 1 << 3,
-        cbClassCharacter = 1 << 4,
-        cbNCClassCharacter = 1 << 5,
-        cbClassSmall = 1 << 6,
-        cbNCClassSmall = 1 << 7,
-        cbClassRagDoll = 1 << 8,
-        cbNCClassRagDoll = 1 << 9,
-        cbClassAnimated = 1 << 10, //animated physical object class
-        cbNCClassAnimated = 1 << 11, //ignore property of animated physical object class
-        cbNone = 1 << 12
-
-    };
-
 public:
     static CGID RegisterGroup();
     static CGID LastGroupRegistred();
@@ -49,32 +29,13 @@ public:
     static void SetClassSmallNotCollide(CPHObject& obj);
     static void Init();
 
-    static IC bool DoCollide(const CPHObject& obj1, const CPHObject& obj2)
+    static bool DoCollide(const CPHObject& obj1, const CPHObject& obj2)
     {
-        return (CollideType(obj1.collide_class_bits().flags, obj2.collide_class_bits().flags) != cbNCGroupObject ||
-                   DoCollideGroup(obj1, obj2)) &&
-            DoCollideNonMatched(obj1, obj2);
+        return classes_collide(
+            obj1.collide_class_bits().flags, obj1.collide_bits(), obj2.collide_class_bits().flags, obj2.collide_bits());
     }
+    static bool DoCollideStatic(const CPHObject& obj) { return classes_collide_level(obj.collide_class_bits().flags); }
 
-    static IC bool DoCollideStatic(const CPHObject& obj) { return !obj.collide_class_bits().test(cbNCStatic); }
-protected:
 private:
-    static IC bool DoCollideNonMatched(const CPHObject& obj1, const CPHObject& obj2)
-    {
-        return !(((obj1.collide_class_bits().flags & ClassNCFlags.flags) &
-                     ((obj2.collide_class_bits().flags & ClassFlags.flags) << 1)) ||
-            ((obj2.collide_class_bits().flags & ClassNCFlags.flags) &
-                ((obj1.collide_class_bits().flags & ClassFlags.flags) << 1)));
-    }
-
-    static IC bool DoCollideGroup(const CPHObject& obj1, const CPHObject& obj2)
-    {
-        return !(obj1.collide_bits() == obj2.collide_bits());
-    }
-
-    static IC CLClassBits CollideType(CLClassBits cb1, CLClassBits cb2) { return ((cb1 & cb2) & NonTypeFlags.flags); }
     static CGID freeGroupID;
-    static _flags<CLClassBits> ClassFlags;
-    static _flags<CLClassBits> ClassNCFlags;
-    static _flags<CLClassBits> NonTypeFlags;
 };

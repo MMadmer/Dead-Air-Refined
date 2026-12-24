@@ -10,6 +10,7 @@
 #include "Layers/Vulkan/Render/blenders/RainBlender.h"
 
 #    include "Layers/Vulkan/Render/blenders/blender_hud_shadow.h"
+#    include "Layers/Vulkan/Render/blenders/blender_da_flash.h"
 #    include "Layers/Vulkan/Render/blenders/blender_da_upscale.h"
 #    include "Layers/Vulkan/Render/blenders/blender_da_smap_cache.h"
 #    include "Layers/Vulkan/Deferred/da_smap_cache.h"
@@ -391,7 +392,7 @@ CRenderTarget::CRenderTarget()
             quad[2].set(1.f, 1.f, 1.f, 1.f, 0u, 0.f, 0.f);
             quad[3].set(1.f, -1.f, 1.f, 0.f, 0u, 0.f, 0.f);
             g_smap_cache_vb.Create(sizeof(quad));
-            CopyMemory(g_smap_cache_vb.Map(), quad, sizeof(quad));
+            memcpy(g_smap_cache_vb.Map(), quad, sizeof(quad));
             g_smap_cache_vb.Unmap(true);
             g_smap_cache_quad.create(FVF::F_TL, g_smap_cache_vb, RImplementation.QuadIB);
         }
@@ -405,6 +406,13 @@ CRenderTarget::CRenderTarget()
         rt_smap_rain_static.create(r2_RT_smap_rain_static, options.rain_smapsize, options.rain_smapsize, depth_format);
         rt_smap_rain_cover.create(r2_RT_smap_rain_cover, options.rain_smapsize, options.rain_smapsize, depth_format);
         RImplementation.r_rain.forget();
+        {
+            constexpr u32 flash_smapsize = 1024;
+            rt_smap_flash.create(r2_RT_smap_flash, flash_smapsize, flash_smapsize, depth_format);
+            RImplementation.r_flash.forget();
+            CBlender_da_flash b_flash;
+            s_flash.create(&b_flash, "null");
+        }
         // The sun's exact early-out (r4_rendertarget.h).
         {
             const u32 blocks = smapsize / 8;

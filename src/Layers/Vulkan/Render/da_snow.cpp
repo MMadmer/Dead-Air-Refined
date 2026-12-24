@@ -34,10 +34,9 @@
 #include "xrEngine/da_snow_field.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
+#include "xrCore/Threading/TaskManager.hpp"
 
-#include <atomic>
 #include <memory>
-#include <thread>
 
 namespace xray::render
 {
@@ -683,7 +682,6 @@ struct LevelBuild
     float ms = 0.f;
     bool ok = false;
     bool abandoned = false;
-    std::atomic<bool> finished{false};
 };
 constexpr pcstr k_map_names[9] = {k_name_weights, k_name_factors, k_name_base, k_name_road, k_name_terrain, k_name_shelter,
     k_name_top, k_name_walk, k_name_overhang};
@@ -691,7 +689,7 @@ constexpr gvk::Format k_map_formats[9] = {gvk::FORMAT_R8G8B8A8_UNORM, gvk::FORMA
     gvk::FORMAT_R8_UNORM, gvk::FORMAT_R16_UNORM, gvk::FORMAT_R8_UNORM, gvk::FORMAT_R16_UNORM, gvk::FORMAT_R16_UNORM,
     gvk::FORMAT_R8_UNORM};
 std::unique_ptr<LevelBuild> g_build;
-std::thread g_build_thread;
+TaskHandle g_build_job;
 
 // The CPU half, the field held (da_snow_field_read_begin).
 void build_fields(const SSnowField* f, LevelBuild& b)
@@ -878,7 +876,6 @@ void build_run(LevelBuild* b)
     }
     xr_release(b->trees, b->weights, b->factors, b->base, b->terrain, b->top, b->walk, b->road, b->shelter, b->overhang);
     b->ms = timer.GetElapsed_sec() * 1000.f;
-    b->finished.store(true, std::memory_order_release);
 }
 
 void build_discard(LevelBuild& b)
@@ -902,16 +899,14 @@ void build_start()
     g_build->h = g.dim_z;
     if (g_pGamePersistent)
         g_build->trees = g_pGamePersistent->Environment().level_trees;
-    // A thread of its own: a task of the pool runs past the slots the main thread's tasks reuse within a few frames.
-    g_build_thread = std::thread([b = g_build.get()] { build_run(b); });
+    g_build_job = TaskScheduler->AddJob(JobPriority::Normal, "snow: level fields", [b = g_build.get()] { build_run(b); });
 }
 
 // A build that ended: taken in when it is the current field's and nobody let it go.
 void build_poll()
 {
-    if (!g_build || !g_build->finished.load(std::memory_order_acquire))
+    if (!g_build || !TaskScheduler->IsFinished(g_build_job))
         return;
-    g_build_thread.join();
     std::unique_ptr<LevelBuild> b = std::move(g_build);
     const SSnowField* f = da_snow_field();
     if (b->abandoned || !b->ok || !f || b->stamp != g.field_stamp)
@@ -969,7 +964,7 @@ void build_abandon(bool wait)
     g_build->abandoned = true;
     if (wait)
     {
-        g_build_thread.join();
+        TaskScheduler->Wait(g_build_job);
         build_discard(*g_build);
         g_build.reset();
         return;

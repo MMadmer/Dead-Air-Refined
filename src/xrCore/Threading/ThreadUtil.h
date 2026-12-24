@@ -19,10 +19,4 @@ template <typename Function, typename... Args>
             std::invoke(std::move(function), std::move(args)...);
         });
 }
-
-template <typename... Args>
-void SpawnThread(Args&&... args)
-{
-    RunThread(std::forward<Args>(args)...).detach();
-}
 } // namespace Threading

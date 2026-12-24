@@ -9,6 +9,7 @@
 #include "check.h"
 
 #include <format>
+#include <memory>
 
 namespace
 {
@@ -42,4 +43,34 @@ TEST(ini, sections_resolve_as_released)
     ini.save_as(writer);
     text.append(reinterpret_cast<const char*>(writer.pointer()), writer.size());
     tests::golden("ini/resolved.txt", text);
+}
+
+// What was made of an ini is known to be of it by its revision.
+TEST(ini, a_change_gives_a_revision_of_its_own)
+{
+    const auto ini = [] {
+        IReader reader(const_cast<char*>(TEXT), sizeof(TEXT) - 1);
+        return std::make_shared<CInifile>(&reader, "");
+    };
+    const auto source = ini(), other = ini();
+    CHECK(source->revision() && source->revision() != other->revision());
+
+    u32 last = other->revision();
+    const auto changed = [&](const char* by) {
+        CHECK(other->revision() != last && other->revision() != source->revision(), "%s", by);
+        last = other->revision();
+    };
+    CHECK(other->r_float("child", "health") == 7.f && other->revision() == last);
+    other->set_readonly(false);
+    other->w_string("last", "m", "1");
+    changed("a line written");
+    other->remove_line("last", "m");
+    changed("a line removed");
+    other->xms_set_line("base", "health", "3");
+    changed("a line of a module");
+    other->share_sections(source);
+    changed("sections shared");
+    other->w_string("last", "m", "1");
+    changed("a line written over shared sections");
+    CHECK(!source->line_exist("last", "m"));
 }

@@ -31,4 +31,18 @@ public:
     void Leave() noexcept;
 
     bool IsLocked() const noexcept { return m_owner.load(std::memory_order_relaxed) != 0; }
+
+private:
+    void wait_and_lock(u32 self) noexcept;
 };
+
+// A thread that stands before a lock, and where the lock keeps its owner: what a report of a frozen program tells of who
+// waits for whom. It is read from another process, the threads standing still.
+struct LockWait
+{
+    std::atomic<u32> thread; // 0: the place is free
+    std::atomic<const std::atomic<u32>*> owner;
+};
+// As many threads at once are told of.
+constexpr size_t LOCK_WAITS = 64;
+const LockWait* lock_waits() noexcept;
