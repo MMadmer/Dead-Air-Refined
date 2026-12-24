@@ -30,7 +30,8 @@ struct SoundRule
     float spread{ -1.f };   // metres between its two channels in the world; below zero they are in no place there
     u8 bus{ SoundMixTable::NONE };
     u8 place{ SoundMixTable::NONE }; // on the player, for what he does himself; none is in his head
-    xr_string layers;                // the section of what is heard beside it, for who makes it of layers
+    bool shared{}; // many voices play one recording at once, each at a place of its own in it: a steady noise
+    xr_string layers; // the section of what is heard beside it, for who makes it of layers
 
     // The same for every rule.
     float raise_most{}, highest{}, silence{};

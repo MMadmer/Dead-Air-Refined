@@ -76,24 +76,29 @@ void SoundVoice::start(const SoundVoiceState& state, ALint64SOFT due)
     m_range = 1.f;
     m_sample = SoundSample::Absent;
     m_lag = m_stood = 0.f;
-    if (state.chain.count == 1 && !state.streamed && SoundCache::takes(*state.chain.parts[0], state.looped))
-        m_cache.acquire(*(m_sampled = state.chain.parts[0]));
-    else
+    m_streamed = state.feed || state.streamed || state.chain.count != 1 ||
+        !SoundCache::takes(*state.chain.parts[0], state.looped, state.rule && state.rule->shared);
+    if (state.feed)
+        m_stream.open(m_source, *state.feed);
+    else if (m_streamed)
     {
-        m_streamed = true;
         m_cache.examine(*state.chain.first);
         for (u32 i = 0; i < state.chain.count; ++i)
             m_cache.examine(*state.chain.parts[i]);
-        if (state.feed)
-            m_stream.open(m_source, *state.feed);
-        else
-            m_stream.open(m_source, state.chain, state.from, state.looped);
+        m_stream.open(m_source, state.chain, state.from, state.looped);
     }
+    else
+        m_cache.acquire(*(m_sampled = state.chain.parts[0]));
 }
 
-// Once everything it plays is known.
+// Once everything it plays is known; a film is as loud as it is.
 void SoundVoice::find_level()
 {
+    if (m_state.feed)
+    {
+        m_level = 1.f;
+        return;
+    }
     const SoundChain& chain = m_state.chain;
     if (!chain.first->findings())
         return;

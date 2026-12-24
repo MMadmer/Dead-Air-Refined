@@ -19,6 +19,8 @@
 ;                  recordings its description or [names] knows: any other of two channels is in no place
 ;   occlusion    = how much of what stands in its way counts, 0 to 1 (left out: 1)
 ;   priority     = against others as loud when there are more of them than can be heard (left out: 1)
+;   shared       = on for a steady noise that is played many times at once, each time at another place in it: up to two
+;                  minutes long it is decoded once for all, and stays in memory while it plays (left out: off)
 ;   layers       = the section of dead_air_x64_sounds.ltx with what is heard beside it, for a sound of an item
 ;   bus, place   = of dead_air_x64_sound_mix.ltx: the bus, and where on the player it is when he makes it himself
 ;                  (left out: in his head)
@@ -494,10 +496,12 @@ bus      = ambience
 loudness = -24, 5
 priority = 0.6
 
+; Six sides of the open air and three places of a roof play the same recordings.
 [rule_rain]
 bus       = ambience
 loudness  = -28, 2
 occlusion = 0
+shared    = on
 
 [rule_blowout]
 bus          = ambience

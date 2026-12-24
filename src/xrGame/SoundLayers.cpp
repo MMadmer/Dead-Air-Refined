@@ -5,6 +5,8 @@
 
 #include "SoundLayers.h"
 
+#include <optional>
+
 namespace
 {
 constexpr pcstr CONFIG = "dead_air_x64_sounds.ltx";
@@ -13,6 +15,13 @@ constexpr float INDOORS = .2f; // of the sky; under less of it a place is closed
 constexpr float ECHO_PAUSE = .3f; // seconds between two answers to one weapon
 constexpr float SILENT = .01f;
 constexpr float DETUNED = .05f; // no two shots are the same
+
+struct LayersTable
+{
+    std::optional<CInifile> ini; // none without the file
+    xr_map<shared_str, std::shared_ptr<const CSoundLayers>> asked;
+};
+std::unique_ptr<LayersTable> g_layers_table;
 
 // 0 up to the first, 1 from the second on.
 float rises(const Fvector2& limits, float x)
@@ -29,31 +38,26 @@ CSoundLayers::Place::Place(const Fvector& at)
 
 std::shared_ptr<const CSoundLayers> CSoundLayers::get(pcstr name)
 {
-    // Layers last as long as somebody has them; that there are none by a name is known for good.
-    struct Known
+    if (!g_layers_table)
     {
-        std::weak_ptr<const CSoundLayers> layers;
-        bool none{};
-    };
-    static xr_map<shared_str, Known> all;
-    Known& known = all[name];
-    if (auto layers = known.layers.lock(); layers || known.none)
-        return layers;
-
-    string_path path;
-    FS.update_path(path, "$game_config$", CONFIG);
-    known.none = !FS.exist(path);
-    if (known.none)
-        return nullptr;
-    const CInifile ini(path, true);
-    known.none = !ini.section_exist(name);
-    if (known.none)
-        return nullptr;
-    auto layers = std::make_shared<CSoundLayers>();
-    layers->load(ini, name);
-    known.layers = layers;
-    return layers;
+        g_layers_table = std::make_unique<LayersTable>();
+        string_path path;
+        FS.update_path(path, "$game_config$", CONFIG);
+        if (FS.exist(path))
+            g_layers_table->ini.emplace(path, true);
+    }
+    const auto& ini = g_layers_table->ini;
+    const auto [known, first] = g_layers_table->asked.try_emplace(name);
+    if (first && ini && ini->section_exist(name))
+    {
+        auto layers = std::make_shared<CSoundLayers>();
+        layers->load(*ini, name);
+        known->second = std::move(layers);
+    }
+    return known->second;
 }
+
+void CSoundLayers::forget() { g_layers_table.reset(); }
 
 void CSoundLayers::load(const CInifile& ini, pcstr section)
 {

@@ -91,6 +91,7 @@ void SoundRules::read_rule(const CInifile& ini, pcstr section, const SoundMixTab
     SoundTable::read_bounded(ini, section, "priority", rule.priority, 0.f, 100.f);
     SoundTable::read_bounded(ini, section, "occlusion", rule.occlusion, 0.f, 1.f);
     SoundTable::read_bounded(ini, section, "spread", rule.spread, 0.f, 100.f);
+    rule.shared = ini.read_if_exists<bool>(section, "shared", false);
     rule.layers = SoundTable::read_word(ini, section, "layers");
 
     const auto listed = [&](pcstr key, u8& index, auto&& find) {

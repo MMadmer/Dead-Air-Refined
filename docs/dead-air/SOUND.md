@@ -38,6 +38,9 @@ in milliseconds of the processor for a second of sound:
 | 5.1 | 12 | 40 | 110 | 53 |
 | 7.1 | 12 | 41 | 113 | 51 |
 
+These figures are from before the rules, the layers of shots and the shared recordings; since then they are **not
+measured** ("Not measured yet").
+
 The library mixes on the thread of the device, never on the game's. What is bounded is the number of voices that sound,
 not of sounds that play.
 
@@ -213,6 +216,11 @@ under the ground, which has no sky, muffles nothing of the kind; one with a voxe
 `ISoundManager::roof` tells the game what is over the listener; the rain on it is the game's sound (`RainSound.cpp`), a
 sheet of metal drums, concrete is nearly silent.
 
+The rain is six sounds of one recording, a side each, and the rain on a roof three of another, so in rain up to nine
+voices are taken by the weather. Their rule has `shared`: a recording is decoded once, by a task as the rain begins, and
+the sides read the same samples, each at a place of its own - a minute of one channel is 5 MB of `snd_cache_size`, held
+while it rains. What rain costs the mixer is **not measured**.
+
 **What it costs is bounded.** An update looks for the ways of 40 sounds at most, four to a job. Those that begin go
 first, the loudest before the others, and 24 of them try many ways; 16 places are kept for the sounds that have looked
 before. When more begin at once, the rest are heard through what stands on the straight line, one ray each, until it is
@@ -338,6 +346,7 @@ nothing for it.
 | `spread` | metres between its two channels in the world, of a recording its description or `[names]` knows; without it two channels are in no place there |
 | `occlusion` | how much of what stands in its way counts |
 | `priority` | against others as loud when there are more than there are voices |
+| `shared` | a steady noise that is played many times at once: up to two minutes long it is decoded whole, once for all |
 | `layers` | the section of `dead_air_x64_sounds.ltx` that is heard beside it |
 | `bus`, `place` | in the mix |
 
@@ -346,7 +355,7 @@ pauses left out, and of these the one that 95 of a hundred do not exceed. A shor
 after it; one longer than ten seconds is looked at in 24 places. `[limits]` bounds what is done with it: a recording is
 raised by 22 dB at most and until its wave is 6 dB over the full scale - the ceiling of the mix is above that -, and one
 quieter than -60 LUFS is meant to be silent. It is measured by a task at its first play, before it is heard, and kept in
-the catalog. The two sides of a piece of music in two files are measured as one. What NPCs hear is not
+the catalog; how much later a long one is heard that first time is **not measured**. The two sides of a piece of music in two files are measured as one. What NPCs hear is not
 touched: their distance is the recording's own, and the loudness they hear by is what whoever plays it says.
 
 **Two channels in the world.** With a `spread` a recording of two channels that the table knows by its name, or whose
@@ -372,7 +381,9 @@ or last 256 frames beside a wave that is nothing like them are silenced by thems
   wave goes over the full scale, and the voice up by as much -, and every voice that
   plays it uses that one buffer; the mixer loops it by itself, to the sample. `snd_cache_size` (96 MB, 64 to 512) bounds
   them: over it, those not played for longest go until a tenth of it is free. A sound that plays is never one of them.
-- **A longer one, or a chain of a sound and its tails, is streamed**: fifteen blocks of a tenth of a second in floats,
+- **A longer one is decoded whole as well when its rule has it `shared`**, up to two minutes. Where such a loop begins
+  again its wave is let go to nothing and comes back, 96 frames each way, which the noise it is hides.
+- **Any other, or a chain of a sound and its tails, is streamed**: fifteen blocks of a tenth of a second in floats,
   decoded by the mixer's thread, the stream that has the least left first. The first is heard as soon as it is decoded;
   the second and a half behind it covers a disk that is busy with something else.
 - **Nothing is decoded ahead of the first play.** A short sound takes a worker a few milliseconds, less than a frame,
@@ -468,6 +479,14 @@ game's: those of the sources, before they are shipped.
 `tools/qa/sound/scenes` holds nine places of the game with its own sounds and tables: a fight at 5, 50 and 300 metres, a
 base by day, a swamp in the rain outside and under a roof, a laboratory underground, a lorry passing, somebody talking
 beside a radio. Each says how loud it is to be as a whole and that what matters in it is heard.
+
+**Not measured yet.** The suites `sound`, `sound_places` and `sound_audit` have not run with the rules, the layers and
+the limits as they are now: neither `check` over the scenes nor `audit` over the sounds of the game. So these are set by
+reading and not by a result: the loudness, the distances and the limits of `dead_air_x64_sound_rules.ltx`, that every
+sound keeps to its rule, and the loudness the nine places expect - the laboratory and the swamp under a roof are the
+likeliest to miss it. Neither is it known what the update, the rain, the first play of a long sound and the first reading
+of the catalog cost now. The first build runs the three suites and `play` with a level, the numbers are set by what they
+say, and this paragraph and the marks in the text go.
 
 **A scene** (`src/tests/data/sound/*.ltx`; the test sounds are made by `tools/qa/sound/make_test_sounds.py`):
 

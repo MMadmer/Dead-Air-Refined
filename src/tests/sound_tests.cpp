@@ -244,7 +244,8 @@ TEST(sound, a_sound_follows_the_rule_that_says_the_most_of_it)
 TEST(sound, a_rule_brings_a_recording_no_farther_than_it_needs)
 {
     const SoundRules rules = rules_of("[limits]\nraise = 10\nhighest = -1\nsilence = -60\n[rule_a]\nloudness = -20, 3\n"
-                                      "min_distance = 4, 2\nmax_distance = 1, 50\n[rule_b]\nloudness = -20\n[rule_c]\n",
+                                      "min_distance = 4, 2\nmax_distance = 1, 50\n[rule_b]\nloudness = -20\n"
+                                      "shared = on\n[rule_c]\n",
         SoundMixTable());
     const SoundRule &a = rules.rules()[rules.find("a")], &b = rules.rules()[rules.find("b")];
     CHECK_NEAR(a.change(-18.f, 1.f), 0.f, 1e-3f);
@@ -260,6 +261,7 @@ TEST(sound, a_rule_brings_a_recording_no_farther_than_it_needs)
     // Bounds that contradict one another are what the first of them says.
     CHECK(a.whole.hold(1.f) == 4.f && a.whole.hold(9.f) == 4.f);
     CHECK(a.silent.hold(1.f) == 4.f && a.silent.hold(99.f) == 50.f);
+    CHECK(b.shared && !a.shared);
 }
 
 TEST(sound, what_is_not_there_has_its_like_and_what_is_broken_is_cut)
