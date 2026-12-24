@@ -47,13 +47,6 @@ SenseState* light_state(const CAI_Stalker& npc)
     return state && !state->dead ? state->sense : nullptr;
 }
 
-int community_of(const IGameObject* object)
-{
-    const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>(object);
-    const NpcState* state = stalker ? stalker->da_ai() : nullptr;
-    return state ? state->community : -1;
-}
-
 const CTorch* lit_torch(const Lamp& lamp)
 {
     const CTorch* torch = smart_cast<const CTorch*>(Level().Objects.net_Find(lamp.torch));

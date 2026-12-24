@@ -303,12 +303,6 @@ SearchState* state_of(const CAI_Stalker& npc)
     return state && !state->dead ? state->search : nullptr;
 }
 
-int community_of(const CAI_Stalker& npc)
-{
-    const NpcState* state = npc.da_ai();
-    return state ? state->community : -1;
-}
-
 shared_str community_name(const CGameObject& object)
 {
     const auto* owner = smart_cast<const CInventoryOwner*>(&object);

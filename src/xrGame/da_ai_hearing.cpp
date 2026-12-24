@@ -278,13 +278,6 @@ SenseState* hearing_state(const CAI_Stalker& hearer)
 // The bus runs only together with the hearing it feeds; with either off the engine sounds stay the only source.
 bool bus_on() { return feature(Feature::noise) && feature(Feature::hearing); }
 
-int community_of(const IGameObject* object)
-{
-    const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>(object);
-    const NpcState* state = stalker ? stalker->da_ai() : nullptr;
-    return state ? state->community : -1;
-}
-
 // The localisation error of a heard sound: worse with distance, walls, a suppressor and a poor ear.
 float heard_error(const CAI_Stalker& hearer, Noise kind, float distance, float occlusion, bool silenced)
 {
