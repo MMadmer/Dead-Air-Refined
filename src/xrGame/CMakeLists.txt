@@ -973,6 +973,8 @@ target_sources(xrGame PRIVATE
     da_aim_assist.h
     da_gamepad_feedback.cpp
     da_gamepad_feedback.h
+    da_hud_lag.cpp
+    da_hud_lag.h
     da_hud_obstacle.cpp
     da_hud_obstacle.h
     da_opt_bench.cpp

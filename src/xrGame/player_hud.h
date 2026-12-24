@@ -4,7 +4,10 @@
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "actor_defs.h"
+#include "da_hud_lag.h"
 #include "da_hud_obstacle.h"
+
+#include "xrEngine/device.h"
 
 class player_hud;
 class CHudItem;
@@ -73,8 +76,7 @@ struct hud_item_measures
     {
         e_fire_point = (1 << 0),
         e_fire_point2 = (1 << 1),
-        e_shell_point = (1 << 2),
-        e_16x9_mode_now = (1 << 3)
+        e_shell_point = (1 << 2)
     };
 
     Fvector m_hands_offset[2][3]{}; // pos,rot/ normal,aim,GL
@@ -98,18 +100,23 @@ struct hud_item_measures
     void load_inertion_params(const shared_str& sect_name);
     void update(Fmatrix& attach_offset);
 
+    // How the hands come after a turn of the view, and what looking up and down does to them.
     struct inertion_params
     {
-        float m_pitch_offset_r;
-        float m_pitch_offset_n;
-        float m_pitch_offset_d;
-        float m_pitch_low_limit;
-        float m_origin_offset;
-        float m_origin_offset_aim;
-        float m_tendto_speed;
-        float m_tendto_speed_aim;
+        // Metres a radian of pitch: to the left, up, nearer to the eye.
+        float m_pitch_offset_r{};
+        float m_pitch_offset_n{};
+        float m_pitch_offset_d{ 0.02f };
+        // The least pitch the way up is worked out from.
+        float m_pitch_low_limit{ -PI };
+        // Metres of the origin for a whole length of delay, at the hip and in the sights: the lesser, the wider the hands go.
+        float m_origin_offset{ -0.05f };
+        float m_origin_offset_aim{ -0.03f };
+        // Shares of the delay that are made up in a second.
+        float m_tendto_speed{ 5.f };
+        float m_tendto_speed_aim{ 8.f };
     };
-    inertion_params m_inertion_params; //--#SM+#--
+    inertion_params m_inertion_params;
 };
 
 struct attachable_hud_item
@@ -171,11 +178,12 @@ public:
     u32 anim_play(const shared_str& anim_name, BOOL bMixIn, const CMotionDef*& md, u8& rnd);
 };
 
-class player_hud
+class player_hud final : public CUIResetNotifier
 {
 public:
     player_hud() = default;
-    ~player_hud();
+    ~player_hud() override;
+    void OnUIReset() override;
     void load(const shared_str& model_name);
     void load_default() { load("actor_hud_05"); };
     void update(const Fmatrix& trans);
@@ -252,8 +260,8 @@ public:
 
 private:
     void load_ancors();
-    void update_inertion(Fmatrix& trans) const;
-    void update_additional(Fmatrix& trans) const;
+    void update_inertion(Fmatrix& trans);
+    void read_scene_seat();
     bool inertion_allowed() const;
     void scene_item_release();
     // The scene item's matrix: the grip bone of the half that plays, plus the section's own
@@ -321,6 +329,9 @@ private:
     // The camera matrix of the last update, before any item's own additions: a scene starts
     // after that update and needs a base for its first frame.
     Fmatrix m_last_cam_trans{ Fidentity };
+
+    hud_lag m_lag;
+    u32 m_updated{}; // the time of the last update
 
     // Bones are the same in both copies (one model), so one anchor list serves both.
     xr_vector<u16> m_ancors;
