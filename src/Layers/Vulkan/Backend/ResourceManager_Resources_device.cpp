@@ -143,11 +143,11 @@ SDeclaration* CResourceManager::_CreateDecl(const gvk::VertexElement* dcl)
 }
 
 //--------------------------------------------------------------------------------------------------------------
-CConstantBuffer* CResourceManager::_CreateConstantBuffer(u32 context_id, const gvk::shader::ConstantBuffer& table, u32 kind)
+CConstantBuffer* CResourceManager::_CreateConstantBuffer(const gvk::shader::ConstantBuffer& table, u32 kind)
 {
-    CConstantBuffer* pTempBuffer = xr_new<CConstantBuffer>(context_id, table, kind);
+    CConstantBuffer* pTempBuffer = xr_new<CConstantBuffer>(table, kind);
 
-    for (CConstantBuffer* buf : v_constant_buffer[context_id])
+    for (CConstantBuffer* buf : v_constant_buffer)
     {
         if (pTempBuffer->Similar(*buf))
         {
@@ -157,15 +157,15 @@ CConstantBuffer* CResourceManager::_CreateConstantBuffer(u32 context_id, const g
     }
 
     pTempBuffer->dwFlags |= xr_resource_flagged::RF_REGISTERED;
-    v_constant_buffer[context_id].emplace_back(pTempBuffer);
+    v_constant_buffer.emplace_back(pTempBuffer);
     return pTempBuffer;
 }
 
-void CResourceManager::_DeleteConstantBuffer(u32 context_id, const CConstantBuffer* pBuffer)
+void CResourceManager::_DeleteConstantBuffer(const CConstantBuffer* pBuffer)
 {
     if (0 == (pBuffer->dwFlags & xr_resource_flagged::RF_REGISTERED))
         return;
-    if (reclaim(v_constant_buffer[context_id], pBuffer))
+    if (reclaim(v_constant_buffer, pBuffer))
         return;
     Msg("! ERROR: Failed to find compiled constant buffer");
 }

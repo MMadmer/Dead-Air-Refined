@@ -620,6 +620,8 @@ Context::~Context()
         }
         DropListVersions(renames, retired);
     }
+    if (holdsFrame)
+        m_device->LetFrameGo();
     for (Query* q : endedQueries)
         q->Release();
     endedQueries.clear();
@@ -985,8 +987,12 @@ u64 Context::Submit(VkSemaphore waitAcquire, VkSemaphore signalPresent)
         dev->stream->NoteSubmit();
     else if (!signalPresent && dev->frameMemory.BytesInUse() > kEmergencyFrameBytes)
     {
-        Once("~ no Present for a long time: frame memory is recycled at a submission");
-        dev->EndFrame(value);
+        std::lock_guard frameLock(dev->frameLock);
+        if (!dev->frameHolds.load(std::memory_order_acquire))
+        {
+            Once("~ no Present for a long time: frame memory is recycled at a submission");
+            dev->EndFrame(value, true);
+        }
     }
     return value;
 }
@@ -1600,7 +1606,7 @@ void FillMapped(gvk::MappedSubresource* mapped, void* data, u64 rowPitch, u64 de
     mapped->DepthPitch = UINT(depthPitch);
 }
 
-// A new version of a dynamic or renamed buffer from the context's heap (frame memory as a fallback).
+// A new version of a dynamic buffer from the context's heap (frame memory as a fallback).
 bool NewVersion(Context& c, Resource* r, UploadAlloc& out)
 {
     const VkDeviceSize size = r->byteWidth;
@@ -1613,7 +1619,7 @@ bool NewVersion(Context& c, Resource* r, UploadAlloc& out)
     {
         heap = nullptr;
         Once("~ dynamic buffer versions fall back to frame memory (out of persistent memory)");
-        out = c.upload.Allocate(size, 256, c.device()->RecordFrame());
+        out = c.upload.Allocate(size, 256, c.Frame());
         if (!out.cpu)
             return false;
     }
@@ -1662,7 +1668,7 @@ HRESULT MapDynamicTexture(Context& c, Resource* r, UINT sub, gvk::Map type, gvk:
         return E_INVALIDARG;
     const Resource::Footprint& f = r->footprints[sub];
     const VkDeviceSize total = VkDeviceSize(f.depthPitch) * f.depth;
-    const UploadAlloc alloc = c.upload.Allocate(total, 16, c.device()->RecordFrame());
+    const UploadAlloc alloc = c.upload.Allocate(total, 16, c.Frame());
     if (!alloc.cpu)
         return E_OUTOFMEMORY;
     Context::TextureMap* entry = nullptr;
@@ -1852,8 +1858,8 @@ void CopyBufferBytes(Context& c, Resource* d, VkDeviceSize dstOffset, Resource* 
         return;
     if (d->Versioned())
     {
-        // A copy into a dynamic buffer is a GPU write Direct3D 11 forbids; renamed constant buffers take it on the CPU.
-        Once("~ a GPU copy into a dynamic or constant buffer was skipped");
+        // A copy into a dynamic buffer is a GPU write Direct3D 11 forbids.
+        Once("~ a GPU copy into a dynamic buffer was skipped");
         return;
     }
     const BufferBytes src = BytesOf(c, s);
@@ -1969,7 +1975,7 @@ void CopyRegion(Context& c, Resource* d, u32 dstSub, u32 dx, u32 dy, u32 dz, Res
         const FormatInfo& fmt = Format(s->format);
         const u32 texel = fmt.blockBytes ? fmt.blockBytes : 4;
         const VkDeviceSize bytes = VkDeviceSize(extent.width) * extent.height * extent.depth * texel;
-        const UploadAlloc scratch = c.upload.Allocate(bytes, 16, c.device()->RecordFrame());
+        const UploadAlloc scratch = c.upload.Allocate(bytes, 16, c.Frame());
         if (!scratch.buffer)
             return;
         VkBufferImageCopy region{};
@@ -2053,6 +2059,17 @@ void Context::CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UIN
     if (dstSub >= SubCountOf(d) || srcSub >= SubCountOf(s))
         return;
     CopyRegion(*this, d, dstSub, x, y, z, s, srcSub, box);
+}
+
+bool WriteFrameConstants(UploadAllocator& upload, u64 frame, const void* data, UINT bytes, gvk::Constants& out)
+{
+    out = {};
+    const UploadAlloc alloc = upload.Allocate(bytes, 256, frame); // the largest offset alignment of a constant buffer
+    if (!alloc.cpu)
+        return false;
+    std::memcpy(alloc.cpu, data, bytes);
+    out = {std::bit_cast<UINT64>(alloc.buffer), UINT(alloc.offset), bytes};
+    return true;
 }
 
 bool StageImageUpload(Resource* d, UINT dstSub, const gvk::Box* box, const void* data, UINT rowPitch, UINT depthPitch,
@@ -2229,16 +2246,6 @@ void Context::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box*
             const UINT to = box ? box->right : UINT(d->byteWidth);
             if (to <= from || to > d->byteWidth)
                 return;
-            if (d->renamed)
-            {
-                // A new version with the shadow updated: no GPU copy, no split rendering.
-                std::memcpy(d->shadow.data() + from, data, to - from);
-                UploadAlloc alloc{};
-                if (!NewVersion(*this, d, alloc))
-                    return;
-                std::memcpy(alloc.cpu, d->shadow.data(), d->byteWidth);
-                return;
-            }
             if (d->usage == gvk::USAGE_DYNAMIC || !PrepareTransfer(*this))
                 return;
             const VkDeviceSize size = to - from;
@@ -2253,7 +2260,7 @@ void Context::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box*
                 NoteWrite(*this);
                 return;
             }
-            const UploadAlloc staging = upload.Allocate(size, 16, m_device->RecordFrame());
+            const UploadAlloc staging = upload.Allocate(size, 16, Frame());
             if (!staging.cpu)
                 return;
             std::memcpy(staging.cpu, static_cast<const u8*>(data), size_t(size));
@@ -2261,7 +2268,7 @@ void Context::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box*
             return;
         }
         ImageUpload u;
-        if (StageImageUpload(d, dstSub, box, data, rowPitch, depthPitch, upload, m_device->RecordFrame(), u))
+        if (StageImageUpload(d, dstSub, box, data, rowPitch, depthPitch, upload, Frame(), u))
             UploadImage(d, u);
     }
     catch (const std::bad_alloc&)
@@ -2828,6 +2835,7 @@ HRESULT Context::FinishCommandList(BOOL restoreState, gvk::CommandList** out)
         cl->writtenBuffers.swap(writtenBuffers);
         HarvestVersions(cl->renames, cl->retired);
         cl->statistics.swap(listStatistics);
+        cl->holdsFrame = std::exchange(holdsFrame, false);
         cl->recordedBy = this;
         AddRef();
         if (!restoreState)

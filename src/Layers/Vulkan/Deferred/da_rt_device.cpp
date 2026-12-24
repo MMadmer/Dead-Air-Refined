@@ -19,9 +19,7 @@ struct DaRtDevice
 {
     bool ready{};
     string256 reason{};
-    // The passes' samplers and constant buffer.
-    gvk::SamplerState* samplers[4]{};
-    gvk::Buffer* constants{};
+    gvk::SamplerState* samplers[4]{}; // the passes'
     // Bound where a pass has no scene: a built top level without instances (every ray misses).
     DaRtAccel* empty_tlas{};
     gvk::ShaderResourceView* empty_scene{};
@@ -74,13 +72,6 @@ bool da_rt_create_bindings()
         !sampler(2, gvk::FILTER_MIN_MAG_MIP_LINEAR, gvk::TEXTURE_ADDRESS_CLAMP, 1, gvk::COMPARISON_NEVER) ||
         !sampler(3, gvk::FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT, gvk::TEXTURE_ADDRESS_CLAMP, 1,
             gvk::COMPARISON_LESS_EQUAL))
-        return false;
-    gvk::BufferDesc cb{};
-    cb.ByteWidth = da_rt_max_constants;
-    cb.Usage = gvk::USAGE_DYNAMIC;
-    cb.BindFlags = gvk::BIND_CONSTANT_BUFFER;
-    cb.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
-    if (FAILED(HW.pDevice->CreateBuffer(&cb, nullptr, &g_rt_device.constants)))
         return false;
     // 4 KB of zeros: a table a pass does not read, a raw output it does not write.
     g_rt_device.empty_table = da_rt_buffer_create(4096, "rt empty table");
@@ -217,7 +208,7 @@ pcstr da_rt_device_reason() { return g_rt_device.ready ? "" : g_rt_device.reason
 
 DaRtPipeline da_rt_pipeline(pcstr file, pcstr entry, const DaDxcDefine* defines, u32 define_count)
 {
-    if (!g_rt_device.constants)
+    if (!g_rt_device.empty_uav)
         return nullptr;
     xr_string key = xr_string(file) + ":" + entry;
     for (u32 i = 0; i < define_count; ++i)
@@ -253,7 +244,7 @@ DaRtPipeline da_rt_pipeline(pcstr file, pcstr entry, const DaDxcDefine* defines,
 DaRtSection::DaRtSection()
 {
     m_context = HW.get_context(CHW::IMM_CTX_ID);
-    if (!g_rt_device.constants || !m_context)
+    if (!g_rt_device.empty_uav || !m_context)
         return;
     m_open = true;
     // The layer keeps the compute bindings and the targets until the section closes: reading them back here would
@@ -276,15 +267,6 @@ bool DaRtSection::dispatch(const DaRtDispatch& d)
     if (!m_open || !d.pipeline || d.input_count > da_rt_max_inputs || d.output_count > da_rt_max_outputs ||
         d.constants_size > da_rt_max_constants)
         return false;
-    gvk::MappedSubresource mapped{};
-    if (FAILED(m_context->Map(g_rt_device.constants, 0, gvk::MAP_WRITE_DISCARD, 0, &mapped)))
-        return false;
-    const u32 constants_size = (std::max(d.constants_size, 16u) + 255u) & ~255u;
-    std::memset(mapped.pData, 0, constants_size);
-    if (d.constants_size)
-        std::memcpy(mapped.pData, d.constants, d.constants_size);
-    m_context->Unmap(g_rt_device.constants, 0);
-
     // Outputs before inputs (the layer unbinds the input of a resource bound as an output); the scene
     // follows the inputs at t16 (rt/rt_common.hlsli).
     gvk::UnorderedAccessView* outputs[da_rt_max_outputs]{};
@@ -305,10 +287,13 @@ bool DaRtSection::dispatch(const DaRtDispatch& d)
         push.tables[i] = d.tables[i] ? d.tables[i] : empty;
     push.raw_output = d.raw_output ? d.raw_output : da_rt_address(g_rt_device.empty_uav);
     m_context->CSSetShader(d.pipeline, nullptr, 0);
-    m_context->CSSetConstantBuffers(0, 1, &g_rt_device.constants);
     m_context->CSSetUnorderedAccessViews(0, da_rt_max_outputs, outputs, nullptr);
     m_context->CSSetShaderResources(0, da_rt_max_inputs + 1, inputs);
     gvk::SetComputePushConstants(m_context, &push, sizeof(push));
+    gvk::ConstantBinding constants{{}, 0, gvk::Stage::CS};
+    if (d.constants_size && !m_context->WriteConstants(d.constants, d.constants_size, constants.constants))
+        return false;
+    m_context->SetConstants(&constants, 1);
     m_context->Dispatch(d.groups_x, d.groups_y, d.groups_z);
     return true;
 }
@@ -329,7 +314,7 @@ void da_rt_device_create()
     else if (model < 0x65)
         da_rt_refuse("native passes reach shader model %x.%x only, 6.5 needed", model >> 4, model & 0xF);
     else if (!da_rt_create_bindings())
-        da_rt_refuse("the samplers, constants or the empty scene could not be created");
+        da_rt_refuse("the samplers or the empty scene could not be created");
     // The pass pipelines come with the targets of the first effect switched on (da_rt_targets_create).
     else
         da_rt_probe();
@@ -373,8 +358,6 @@ void da_rt_device_destroy()
         if (sampler)
             sampler->Release();
     }
-    if (g_rt_device.constants)
-        g_rt_device.constants->Release();
     g_rt_device = {};
 }
 } // namespace xray::render

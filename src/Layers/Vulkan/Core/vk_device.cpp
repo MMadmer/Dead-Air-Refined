@@ -2445,10 +2445,11 @@ void Device::Shutdown()
 // Frames
 // ============================================================================================
 
-void Device::EndFrame(u64 lastValue)
+void Device::EndFrame(u64 lastValue, bool early)
 {
     const u64 current = frame.load(std::memory_order_relaxed);
-    frameMemory.EndFrame(current, lastValue);
+    // The value stands for the newest frame whose memory nobody reads once it passed.
+    frameMemory.EndFrame(early ? current - 1 : current, lastValue);
     frameValues[current % kFramesInFlight] = lastValue;
     const u64 next = current + 1;
     frame.store(next, std::memory_order_release);

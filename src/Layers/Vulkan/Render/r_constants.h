@@ -62,19 +62,6 @@ enum
     RC_dest_geometry_cb_index_shift = 8,
 };
 
-enum // Constant buffer index masks
-{
-    CB_BufferIndexMask = 0xF, // Buffer index == 0..14
-
-    CB_BufferTypeMask = 0x70,
-    CB_BufferPixelShader = 0x10,
-    CB_BufferVertexShader = 0x20,
-    CB_BufferGeometryShader = 0x30,
-    CB_BufferHullShader = 0x40,
-    CB_BufferDomainShader = 0x50,
-    CB_BufferComputeShader = 0x60,
-};
-
 struct R_constant_load
 {
     u16 index; // linear index (pixel)
@@ -155,25 +142,12 @@ public:
     using c_table = xr_vector<ref_constant>;
     c_table table;
 
-    using cb_table_record = std::pair<u32, ref_cbuffer>;
-    using cb_table = xr_vector<cb_table_record>;
-    cb_table m_CBTable[R__NUM_CONTEXTS];
-
-    static constexpr u32 ConstantBufferCount = 14;
-
-    // One shader stage's constant-buffer bindings. `count` is one past the highest slot
-    // that is actually bound - a shader binds one or two of the fourteen the API allows,
-    // and set_Constants walked all fourteen per stage on every constant-table switch.
-    struct cb_stage_binding
+    struct cb_table_record
     {
-        CConstantBuffer* buffers[ConstantBufferCount]{};
-        u32 count{};
+        ConstantLayout::Slot at;
+        ref_cbuffer buffer;
     };
-
-    struct cb_binding_layout
-    {
-        cb_stage_binding pixel, vertex, geometry, hull, domain, compute;
-    };
+    xr_vector<cb_table_record> m_CBTable;
 
 private:
     R_constant* m_base_constant{};
@@ -182,13 +156,17 @@ private:
     void fatal(LPCSTR s);
     void refresh_cached_lookups();
 
-    cb_binding_layout m_CBBindings[R__NUM_CONTEXTS]{};
+    ConstantLayout m_layout;
+    xr_vector<CConstantBuffer*> m_buffers; // in the order of the layout's
 
     void rebuildConstantBufferBindings();
     BOOL parseConstants(const gvk::shader::ConstantBuffer& buffer, u32 destination);
     BOOL parseResources(const gvk::shader::Reflection& reflection, u32 destination);
 
 public:
+    // Another one for every table of the resource manager: an address can come back with another table.
+    u32 id{};
+
     R_constant_table() = default;
     ~R_constant_table();
 
@@ -210,11 +188,8 @@ public:
     // The reflection of a container v2 (gvk_shader.h).
     BOOL parse(const gvk::shader::Reflection& reflection, u32 destination);
     void merge(R_constant_table* C);
-    const cb_binding_layout& getConstantBufferBindings(u32 contextId) const
-    {
-        VERIFY(contextId < R__NUM_CONTEXTS);
-        return m_CBBindings[contextId];
-    }
+    const ConstantLayout& get_layout() const { return m_layout; }
+    CConstantBuffer* get_buffer(u32 i) const { return m_buffers[i]; }
     ref_constant get(pcstr name, u16 type = u16(-1)) const; // slow search
     ref_constant get(const shared_str& name, u16 type = u16(-1)) const; // fast search
 

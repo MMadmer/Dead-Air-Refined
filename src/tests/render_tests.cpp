@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
+#include "Layers/Vulkan/Backend/ConstantCache.h"
 #include "Layers/Vulkan/Core/descriptor_sets.h"
 #include "Layers/Vulkan/Core/memory_ranges.h"
 #include "Layers/Vulkan/Render/BoneSet.h"
@@ -540,6 +541,131 @@ TEST(render, a_set_found_by_its_contents_names_the_living)
     }
     CHECK(found > 2000 * 20, "%u of the draws found their set written", found);
     CHECK(sets.size() < 2000 && sets.size() == cache.Size(), "%u sets", u32(sets.size()));
+}
+
+namespace
+{
+// The frame's memory and the slots of a context, as ConstantCache sees them.
+struct ConstantContext
+{
+    u64 frame = 1;
+    bool full = false;
+    u32 writes = 0;
+    u32 binds = 0;
+    xr_vector<u8> memory;
+    gvk::Constants bound[xray::render::ConstantLayout::kStages][xray::render::ConstantLayout::kSlots];
+
+    u64 Frame() const { return frame; }
+    bool WriteConstants(const void* data, u32 bytes, gvk::Constants& constants)
+    {
+        constants = {};
+        if (full)
+            return false;
+        ++writes;
+        constants = {frame, u32(memory.size()), bytes};
+        const u8* from = static_cast<const u8*>(data);
+        memory.insert(memory.end(), from, from + bytes);
+        return true;
+    }
+    void SetConstants(const gvk::ConstantBinding* bindings, u32 count)
+    {
+        binds += count;
+        for (u32 i = 0; i < count; ++i)
+            bound[u32(bindings[i].stage)][bindings[i].slot] = bindings[i].constants;
+    }
+    // What a shader of the stage reads there; -1 when it is zeros or the memory of a frame that ended.
+    int read(gvk::Stage stage, u32 slot) const
+    {
+        const gvk::Constants& at = bound[u32(stage)][slot];
+        int value = -1;
+        if (at.buffer == frame)
+            memcpy(&value, &memory[at.offset], sizeof(value));
+        return value;
+    }
+    void next_frame()
+    {
+        ++frame;
+        memory.clear();
+    }
+};
+} // namespace
+
+TEST(render, a_draw_reads_the_constants_set_last)
+{
+    using namespace xray::render;
+    using gvk::Stage;
+    ConstantValues shared(64), world(64), light(64);
+
+    // `shared` is read by two stages, `world` by the vertex shader of both tables, `light` by one pixel shader.
+    ConstantLayout first, second;
+    ConstantValues* bound[ConstantLayout::kStages][ConstantLayout::kSlots]{};
+    bound[u32(Stage::VS)][0] = bound[u32(Stage::PS)][2] = &shared;
+    bound[u32(Stage::VS)][1] = &world;
+    const xr_vector<ConstantValues*> of_first = first.build(bound);
+    bound[u32(Stage::PS)][2] = &light;
+    const xr_vector<ConstantValues*> of_second = second.build(bound);
+    CHECK(of_first.size() == 2 && of_second.size() == 3, "%zu and %zu distinct buffers", of_first.size(), of_second.size());
+    CHECK(first.index[u32(Stage::VS)][0] == first.index[u32(Stage::PS)][2], "one buffer in two slots");
+    CHECK(first.index[u32(Stage::CS)][0] == ConstantLayout::kNone, "a slot nobody fills");
+
+    ConstantContext context;
+    ConstantCache cache;
+    const auto use = [&cache](const ConstantLayout& layout, const xr_vector<ConstantValues*>& values) {
+        cache.use(&layout, [&](u32 i) { return values[i]; });
+    };
+    const auto set = [&cache](Stage stage, u32 slot, int value) {
+        cache.change(stage, slot, [&](ConstantValues& values) { values.update(0, &value, sizeof(value)); });
+    };
+
+    use(first, of_first);
+    set(Stage::VS, 0, 10);
+    set(Stage::VS, 1, 20);
+    cache.flush(context);
+    CHECK(context.read(Stage::VS, 0) == 10 && context.read(Stage::PS, 2) == 10 && context.read(Stage::VS, 1) == 20,
+        "the first draw");
+    CHECK(context.writes == 2 && context.binds == 3, "%u written, %u bound", context.writes, context.binds);
+
+    set(Stage::PS, 2, 10);
+    set(Stage::CS, 0, 99);
+    cache.flush(context);
+    CHECK(context.writes == 2 && context.binds == 3, "the same values: %u written, %u bound", context.writes, context.binds);
+
+    use(second, of_second);
+    set(Stage::PS, 2, 30);
+    cache.flush(context);
+    CHECK(context.read(Stage::PS, 2) == 30 && context.read(Stage::VS, 0) == 10 && context.writes == 3 && context.binds == 4,
+        "another table binds what differs: %u written, %u bound", context.writes, context.binds);
+
+    use(first, of_first);
+    cache.flush(context);
+    CHECK(context.read(Stage::PS, 2) == 10 && context.writes == 3 && context.binds == 5, "back to the first table");
+
+    context.next_frame();
+    cache.flush(context);
+    CHECK(context.read(Stage::VS, 0) == 10 && context.read(Stage::PS, 2) == 10 && context.read(Stage::VS, 1) == 20,
+        "a frame ended between two draws");
+
+    // `light` was written in the frame that ended: its table finds it there again.
+    use(second, of_second);
+    cache.flush(context);
+    CHECK(context.read(Stage::PS, 2) == 30, "a value of an older frame: %d", context.read(Stage::PS, 2));
+
+    context.full = true;
+    set(Stage::VS, 1, 21);
+    cache.flush(context);
+    CHECK(context.read(Stage::VS, 1) == -1, "no memory");
+    context.full = false;
+    cache.flush(context);
+    CHECK(context.read(Stage::VS, 1) == 21, "memory again: %d", context.read(Stage::VS, 1));
+
+    cache.forget();
+    std::fill(std::begin(context.bound[u32(Stage::VS)]), std::end(context.bound[u32(Stage::VS)]), gvk::Constants{});
+    set(Stage::VS, 1, 22);
+    cache.flush(context);
+    CHECK(context.read(Stage::VS, 1) == -1, "no table is in use");
+    use(second, of_second);
+    cache.flush(context);
+    CHECK(context.read(Stage::VS, 0) == 10 && context.read(Stage::VS, 1) == 21, "the context was cleared by another hand");
 }
 
 TEST(render, a_lamps_place_on_the_screen_holds_all_it_lights)

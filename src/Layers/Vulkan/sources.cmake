@@ -27,7 +27,6 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Backend/Texture.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Backend/TextureUtils.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Backend/r_constants_device.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Backend/r_constants_cache_device.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Backend/r_screenshot.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/Base/da_temporal.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/Base/r2.cpp"

@@ -40,7 +40,6 @@ struct ImGuiVk
     gvk::VertexShader* vs{};
     gvk::PixelShader* ps{};
     gvk::InputLayout* layout{};
-    gvk::Buffer* constants{};
     gvk::Buffer* vertices{};
     gvk::Buffer* indices{};
     int vertex_capacity{};
@@ -93,13 +92,6 @@ bool imgui_create_objects()
     };
     device->CreateInputLayout(elements, UINT(std::size(elements)), vs.data(), vs.size(), &g_imgui.layout);
 
-    gvk::BufferDesc cb{};
-    cb.ByteWidth = sizeof(float) * 16;
-    cb.Usage = gvk::USAGE_DYNAMIC;
-    cb.BindFlags = gvk::BIND_CONSTANT_BUFFER;
-    cb.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
-    device->CreateBuffer(&cb, nullptr, &g_imgui.constants);
-
     gvk::BlendDesc blend{};
     gvk::RenderTargetBlendDesc& rt = blend.RenderTarget[0];
     rt.BlendEnable = TRUE;
@@ -134,8 +126,7 @@ bool imgui_create_objects()
     device->CreateSamplerState(&sampler, &g_imgui.linear);
     sampler.Filter = gvk::FILTER_MIN_MAG_MIP_POINT;
     device->CreateSamplerState(&sampler, &g_imgui.nearest);
-    return g_imgui.layout && g_imgui.constants && g_imgui.blend && g_imgui.raster && g_imgui.depth && g_imgui.linear &&
-        g_imgui.nearest;
+    return g_imgui.layout && g_imgui.blend && g_imgui.raster && g_imgui.depth && g_imgui.linear && g_imgui.nearest;
 }
 
 void imgui_destroy_texture(ImTextureData* tex)
@@ -168,7 +159,6 @@ void imgui_destroy_objects()
     imgui_release(g_imgui.blend);
     imgui_release(g_imgui.indices);
     imgui_release(g_imgui.vertices);
-    imgui_release(g_imgui.constants);
     imgui_release(g_imgui.layout);
     imgui_release(g_imgui.ps);
     imgui_release(g_imgui.vs);
@@ -219,27 +209,23 @@ void imgui_setup_state(const ImDrawData* data, gvk::Context* context)
     const gvk::Viewport viewport{0.f, 0.f, data->DisplaySize.x * data->FramebufferScale.x,
         data->DisplaySize.y * data->FramebufferScale.y, 0.f, 1.f};
     context->RSSetViewports(1, &viewport);
-    gvk::MappedSubresource mapped{};
-    if (SUCCEEDED(context->Map(g_imgui.constants, 0, gvk::MAP_WRITE_DISCARD, 0, &mapped)))
-    {
-        const float L = data->DisplayPos.x, R = data->DisplayPos.x + data->DisplaySize.x;
-        const float T = data->DisplayPos.y, B = data->DisplayPos.y + data->DisplaySize.y;
-        const float projection[4][4] = {
-            {2.f / (R - L), 0.f, 0.f, 0.f},
-            {0.f, 2.f / (T - B), 0.f, 0.f},
-            {0.f, 0.f, 0.5f, 0.f},
-            {(R + L) / (L - R), (T + B) / (B - T), 0.5f, 1.f},
-        };
-        std::memcpy(mapped.pData, projection, sizeof(projection));
-        context->Unmap(g_imgui.constants, 0);
-    }
+    const float L = data->DisplayPos.x, R = data->DisplayPos.x + data->DisplaySize.x;
+    const float T = data->DisplayPos.y, B = data->DisplayPos.y + data->DisplaySize.y;
+    const float projection[4][4] = {
+        {2.f / (R - L), 0.f, 0.f, 0.f},
+        {0.f, 2.f / (T - B), 0.f, 0.f},
+        {0.f, 0.f, 0.5f, 0.f},
+        {(R + L) / (L - R), (T + B) / (B - T), 0.5f, 1.f},
+    };
+    gvk::ConstantBinding constants;
+    context->WriteConstants(projection, sizeof(projection), constants.constants);
     const UINT stride = sizeof(ImDrawVert), offset = 0;
     context->IASetInputLayout(g_imgui.layout);
     context->IASetVertexBuffers(0, 1, &g_imgui.vertices, &stride, &offset);
     context->IASetIndexBuffer(g_imgui.indices, sizeof(ImDrawIdx) == 2 ? gvk::FORMAT_R16_UINT : gvk::FORMAT_R32_UINT, 0);
     context->IASetPrimitiveTopology(gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     context->VSSetShader(g_imgui.vs, nullptr, 0);
-    context->VSSetConstantBuffers(0, 1, &g_imgui.constants);
+    context->SetConstants(&constants, 1);
     context->PSSetShader(g_imgui.ps, nullptr, 0);
     context->PSSetSamplers(0, 1, &g_imgui.linear);
     context->GSSetShader(nullptr, nullptr, 0);

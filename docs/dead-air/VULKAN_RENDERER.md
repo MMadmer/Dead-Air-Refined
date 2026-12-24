@@ -82,7 +82,9 @@ renderers are removed. The documents of its features are in `render-features/`.
   engine's own compute passes run on the graphics queue (section 9).
 - **Frames.** One timeline semaphore; three frames in flight (`kFramesInFlight`). Pools, frame memory,
   dynamic buffer versions and deferred releases are tagged with the frame and recycled when its value
-  completed.
+  completed. A frame ends at a present; a long run without one (a level load, a bake) ends one for want of memory
+  (`EndFrameIfLong`), never while a command list is recorded or waits to be executed (`Device::HoldFrame`), and what it
+  wrote stays readable through the next frame, for a draw whose data was written just before.
 - **Command recording.** The immediate context records one command buffer, submitted at the engine's
   event query (its throttle point, so the GPU gets the frame's start early) and at Present. Deferred
   contexts record their own command buffers on the renderer's worker threads (sun cascades, rain, HUD
@@ -134,13 +136,20 @@ renderers are removed. The documents of its features are in `render-features/`.
   A rate image going away keeps the rendering (it stays attached, the combiner ignores it): a lamp's
   stencil mask and its light pass used to end and begin one twice per lamp.
 - **Bindings.** One descriptor set per shader stage, written through an update template; constant
-  buffers are dynamic uniform buffers, so a new version of a buffer only moves an offset. Sets with the
+  buffers are dynamic uniform buffers over the frame's memory, so constants written again only move an offset. Sets with the
   same contents are reused across frames: a context finds them by content (`descriptor_sets.h`), and what is released
   meanwhile costs the other sets nothing. The handle of a dead view, sampler, buffer or acceleration structure is
   destroyed 62 frames after the card was done with it (`Device::DestroyLate`; its memory goes back at once), and a set
   nobody asked for in 60 frames is written anew before it is bound, so a set never names a new object that the driver
   gave an old handle. Such idle sets also take the next contents of their layout: a context holds about as many as it
   used in the last second. Null descriptors (`VK_EXT_robustness2`) stand in for unbound slots.
+- **Constants.** A constant buffer is no object of the device: `Context::WriteConstants` copies the values into the frame's
+  memory and `SetConstants` binds ranges of it, any number of slots and stages in one command. The renderer keeps the
+  values of a shader's buffer per context (`ConstantValues`; buffers of one name and layout are one, whatever shaders
+  name them) and a backend's `ConstantCache` knows which buffers of the pass changed and what each slot has: right before a
+  draw or a dispatch it writes what changed, or what was written in a frame that has ended (`Context::Frame`), and binds the
+  slots that differ. A value set again to what it is costs a comparison (`-cb_nocache` writes it anyway, to tell wrong values
+  from a missed change).
 - **Hazards.** Per-subresource layout and access tracking (synchronization2). Each barrier carries the
   last writer's stages as its source and the consumer's as its destination; buffer hazards of a batch
   merge into one memory barrier. A barrier inside a rendering ends it (LOAD keeps the contents). A deferred

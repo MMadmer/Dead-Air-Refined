@@ -49,20 +49,6 @@ static inline HRESULT CreateIndexBuffer(IndexBufferHandle* ppBuffer, const void*
     return CreateBuffer(ppBuffer, pData, dataSize, bDynamic, gvk::BIND_INDEX_BUFFER);
 }
 
-static inline HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 dataSize)
-{
-    return CreateBuffer(ppBuffer, nullptr, dataSize, true, gvk::BIND_CONSTANT_BUFFER);
-}
-
-namespace BufferUtils
-{
-// TODO: replace by streaming buffer instance in `CConstantBuffer`
-HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 DataSize)
-{
-    return xray::render::CreateConstantBuffer(ppBuffer, DataSize);
-}
-};
-
 struct VertexFormatPairs
 {
     gvk::DeclType m_dx9FMT;

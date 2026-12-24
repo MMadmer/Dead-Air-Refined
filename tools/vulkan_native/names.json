@@ -13,10 +13,6 @@
    "kind": "enumerator",
    "gvk": "gvk::ASYNC_GETDATA_DONOTFLUSH"
   },
-  "D3D11_BIND_CONSTANT_BUFFER": {
-   "kind": "enumerator",
-   "gvk": "gvk::BIND_CONSTANT_BUFFER"
-  },
   "D3D11_BIND_DEPTH_STENCIL": {
    "kind": "enumerator",
    "gvk": "gvk::BIND_DEPTH_STENCIL"
@@ -764,10 +760,6 @@
   "D3D11_RENDER_TARGET_VIEW_DESC": {
    "kind": "struct",
    "gvk": "gvk::RenderTargetViewDesc"
-  },
-  "D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT": {
-   "kind": "constant",
-   "gvk": "gvk::REQ_CONSTANT_BUFFER_ELEMENT_COUNT"
   },
   "D3D11_REQ_MAXANISOTROPY": {
    "kind": "constant",
@@ -2076,11 +2068,6 @@
   "D3DZB_TRUE": {
    "kind": "enumerator",
    "gvk": "gvk::ZB_TRUE"
-  },
-  "D3D_BIND_CONSTANT_BUFFER": {
-   "kind": "enumerator",
-   "gvk": "gvk::BIND_CONSTANT_BUFFER",
-   "alias_of": "D3D11_BIND_CONSTANT_BUFFER"
   },
   "D3D_BIND_DEPTH_STENCIL": {
    "kind": "enumerator",

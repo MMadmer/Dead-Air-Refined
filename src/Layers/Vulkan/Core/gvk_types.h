@@ -24,7 +24,6 @@ enum BindFlag
 {
     BIND_VERTEX_BUFFER = 0x1L,
     BIND_INDEX_BUFFER = 0x2L,
-    BIND_CONSTANT_BUFFER = 0x4L,
     BIND_SHADER_RESOURCE = 0x8L,
     BIND_STREAM_OUTPUT = 0x10L,
     BIND_RENDER_TARGET = 0x20L,
@@ -680,7 +679,6 @@ inline constexpr long PRASTERCAPS_FOGTABLE = 0x00000100L;
 inline constexpr unsigned long PRESENT_ALLOW_TEARING = 0x00000200UL;
 inline constexpr unsigned long PRESENT_TEST = 0x00000001UL;
 inline constexpr int RAYTRACING_INSTANCE_DESCS_BYTE_ALIGNMENT = 16;
-inline constexpr int REQ_CONSTANT_BUFFER_ELEMENT_COUNT = 4096;
 inline constexpr int REQ_MAXANISOTROPY = 16;
 inline constexpr int REQ_TEXTURE2D_U_OR_V_DIMENSION = 16384;
 inline constexpr int SIMULTANEOUS_RENDER_TARGET_COUNT = 8;

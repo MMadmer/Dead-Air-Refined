@@ -52,36 +52,11 @@ struct R_statistics
 class CBackend
 {
 public:
-    enum
-    {
-        MaxCBuffers = 14
-    };
-
-public:
     R_xforms xforms;
     R_hemi hemi;
     R_tree tree;
     R_LOD LOD;
     R_draws draws;
-
-    ref_cbuffer m_aVertexConstants[MaxCBuffers];
-    ref_cbuffer m_aPixelConstants[MaxCBuffers];
-
-    ref_cbuffer m_aGeometryConstants[MaxCBuffers];
-    ref_cbuffer m_aComputeConstants[MaxCBuffers];
-
-    ref_cbuffer m_aHullConstants[MaxCBuffers];
-    ref_cbuffer m_aDomainConstants[MaxCBuffers];
-
-    // One past the highest slot each array has ever had bound. The desired layout knows
-    // its own extent; this is what the previous table left behind and still has to be
-    // unbound, so the union of the two is all set_Constants needs to walk.
-    u32 m_aVertexConstantsCount{};
-    u32 m_aPixelConstantsCount{};
-    u32 m_aGeometryConstantsCount{};
-    u32 m_aComputeConstantsCount{};
-    u32 m_aHullConstantsCount{};
-    u32 m_aDomainConstantsCount{};
 
     gvk::PrimitiveTopology m_PrimitiveTopology;
     gvk::InputLayout* m_pInputLayout;
@@ -101,9 +76,9 @@ private:
     IndexBufferHandle ib;
     u32 vb_stride;
 
-    // Pixel/Vertex constants
-    alignas(16) R_constants constants;
+    R_constants constants;
     R_constant_table* ctable;
+    u32 ctable_id;
     R_constant* lmaterial_base_constant;
 
     // Shaders/State
@@ -501,7 +476,6 @@ public:
         , hemi(*this)
         , LOD(*this)
         , draws(*this)
-        , constants(*this)
         , StateManager(*this)
     {
         Invalidate();
@@ -536,8 +510,6 @@ private:
     // The draws that waited (R_draws), as one call.
     friend class R_draws;
     void RenderRanges(const gvk::DrawRange* ranges, u32 count, u32 vertices, u32 triangles);
-    bool UpdateConstantBuffers(ref_cbuffer current[MaxCBuffers], u32& currentCount,
-        const R_constant_table::cb_stage_binding& desired, u32& uiMin, u32& uiMax);
 
 private:
     const xr_vector<u8>* m_pInputSignature{ nullptr };

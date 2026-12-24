@@ -232,7 +232,9 @@ public:
     gvk::UserDefinedAnnotation* Annotation() override;
 
     // ---- gvk::Context ----
-    void VSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
+    UINT64 Frame() override;
+    bool WriteConstants(const void* data, UINT bytes, gvk::Constants& constants) override;
+    void SetConstants(const gvk::ConstantBinding* bindings, UINT count) override;
     void PSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
     void PSSetShader(gvk::PixelShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
     void PSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
@@ -241,12 +243,10 @@ public:
     void Draw(UINT vertexCount, UINT startVertex) override;
     HRESULT Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped) override;
     void Unmap(gvk::Resource* resource, UINT subresource) override;
-    void PSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
     void IASetInputLayout(gvk::InputLayout* layout) override;
     void IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffers, const UINT* strides, const UINT* offsets) override;
     void IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, UINT offset) override;
     void DrawIndexedInstanced(UINT indexCountPerInstance, UINT instanceCount, UINT startIndex, INT baseVertex, UINT startInstance) override;
-    void GSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
     void GSSetShader(gvk::GeometryShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
     void IASetPrimitiveTopology(gvk::PrimitiveTopology topology) override;
     void VSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
@@ -279,16 +279,13 @@ public:
     void HSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
     void HSSetShader(gvk::HullShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
     void HSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void HSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
     void DSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
     void DSSetShader(gvk::DomainShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
     void DSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void DSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
     void CSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
     void CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs, const UINT* initialCounts) override;
     void CSSetShader(gvk::ComputeShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
     void CSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void CSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
     void ClearState() override;
     void Flush() override;
     gvk::DeviceContextType GetType() override { return gvk::DEVICE_CONTEXT_IMMEDIATE; }
@@ -296,13 +293,7 @@ public:
 
     // ---- writer services of the native API and the swap chain ----
     // Frame memory the recording thread uses in the frame being written.
-    UploadAlloc AllocateFrame(VkDeviceSize size, VkDeviceSize alignment)
-    {
-        // Not while a mapped texture waits for its Unmap: its memory belongs to the frame it was mapped in.
-        if (m_textureMaps.empty())
-            m_stream->EndFrameIfLong();
-        return m_upload.Allocate(size, alignment, m_stream->Frame());
-    }
+    UploadAlloc AllocateFrame(VkDeviceSize size, VkDeviceSize alignment) { return m_upload.Allocate(size, alignment, Frame()); }
     // Asks the recording thread for a submission after everything written (once per position) and hands it over.
     void RequestSubmit(u64 position);
 

@@ -24,7 +24,6 @@ struct RenderViewport : gvk::Viewport
 
 using VertexBufferHandle    = gvk::Buffer*;
 using IndexBufferHandle     = gvk::Buffer*;
-using ConstantBufferHandle  = gvk::Buffer*;
 using HostBufferHandle      = void*;
 
 using VertexElement         = gvk::VertexElement;

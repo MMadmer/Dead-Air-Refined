@@ -106,13 +106,16 @@ void CommandStream::EndFrameIfLong()
 {
     if (m_chunksSinceFrame < kFrameEndChunks || m_device->frameMemory.BytesInUse() <= kEmergencyFrameBytes)
         return;
+    std::lock_guard lock(m_device->frameLock);
+    if (m_device->frameHolds.load(std::memory_order_acquire))
+        return;
     Run([](Context& c) {
         static constexpr char kFormat[] = "~ no Present for a long time: frame memory is recycled at a submission";
         LogOnce(kFormat, kFormat);
         Device* dev = c.device();
         const u64 value = c.Submit();
         dev->stream->NoteFrameSubmitted();
-        dev->EndFrame(value);
+        dev->EndFrame(value, true);
         dev->stream->NoteFrameDone();
     });
     FrameHandedOver();

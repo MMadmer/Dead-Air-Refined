@@ -392,7 +392,7 @@ UploadSpan AllocateUpload(gvk::Context* context, UINT64 size, UINT64 alignment)
     // Memory of the frame the caller writes: the writer's frame when it writes ahead.
     const VkDeviceSize align = (std::max)(alignment, UINT64(16));
     const UploadAlloc alloc = ref.front ? ref.front->AllocateFrame(size, align) :
-                                          ref.direct->upload.Allocate(size, align, d->RecordFrame());
+                                          ref.direct->upload.Allocate(size, align, ref.direct->Frame());
     if (!alloc.cpu)
         return out;
     VkBufferDeviceAddressInfo info{VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO};

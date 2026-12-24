@@ -147,12 +147,6 @@ ULONG FrontContext::Release()
     {                                                                                                                \
         PushArray<Type, &Context::Name>(m_stream, start, num, items);                                                \
     }
-XRVK_FRONT_ARRAY(VSSetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_ARRAY(PSSetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_ARRAY(GSSetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_ARRAY(HSSetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_ARRAY(DSSetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_ARRAY(CSSetConstantBuffers, gvk::Buffer)
 XRVK_FRONT_ARRAY(VSSetShaderResources, gvk::ShaderResourceView)
 XRVK_FRONT_ARRAY(PSSetShaderResources, gvk::ShaderResourceView)
 XRVK_FRONT_ARRAY(GSSetShaderResources, gvk::ShaderResourceView)
@@ -166,6 +160,42 @@ XRVK_FRONT_ARRAY(HSSetSamplers, gvk::SamplerState)
 XRVK_FRONT_ARRAY(DSSetSamplers, gvk::SamplerState)
 XRVK_FRONT_ARRAY(CSSetSamplers, gvk::SamplerState)
 #undef XRVK_FRONT_ARRAY
+
+UINT64 FrontContext::Frame()
+{
+    // Not while a mapped texture waits for its Unmap: its memory belongs to the frame it was mapped in.
+    if (m_textureMaps.empty())
+        m_stream->EndFrameIfLong();
+    return m_stream->Frame();
+}
+
+bool FrontContext::WriteConstants(const void* data, UINT bytes, gvk::Constants& constants)
+{
+    return WriteFrameConstants(m_upload, m_stream->Frame(), data, bytes, constants);
+}
+
+void FrontContext::SetConstants(const gvk::ConstantBinding* bindings, UINT count)
+{
+    struct Cmd final : StreamCommand
+    {
+        UINT count = 0;
+        gvk::ConstantBinding bindings[1];
+        static void Exec(Context& c, StreamCommand* self)
+        {
+            auto* cmd = static_cast<Cmd*>(self);
+            c.Context::SetConstants(cmd->bindings, cmd->count);
+        }
+    };
+    if (!count)
+        return;
+    count = (std::min)(count, kMaxCBs * kStageCount);
+    const size_t bytes = sizeof(Cmd) + (count - 1) * sizeof(gvk::ConstantBinding);
+    auto* cmd = new (m_stream->Reserve(bytes)) Cmd();
+    cmd->run = &Cmd::Exec;
+    cmd->count = count;
+    std::memcpy(static_cast<void*>(cmd->bindings), bindings, count * sizeof(gvk::ConstantBinding));
+    m_stream->Commit(cmd, bytes);
+}
 
 // Class instances are not supported by the layer: the shader alone goes over.
 #define XRVK_FRONT_SHADER(Name, Type)                                                                                 \
@@ -421,24 +451,6 @@ void FrontContext::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk:
             const UINT to = box ? box->right : UINT(d->byteWidth);
             if (to <= from || to > d->byteWidth)
                 return;
-            if (d->renamed)
-            {
-                // A new version with the shadow updated: no GPU copy, no split of the rendering.
-                std::memcpy(d->shadow.data() + from, data, to - from);
-                UploadAlloc alloc{};
-                DynamicHeap* heap = m_target->dynamicHeap;
-                if (!heap || !heap->Allocate(d->byteWidth, alloc, nullptr))
-                {
-                    heap = nullptr;
-                    alloc = AllocateFrame(d->byteWidth, 256);
-                    if (!alloc.cpu)
-                        return;
-                }
-                std::memcpy(alloc.cpu, d->shadow.data(), d->byteWidth);
-                d->csCurrent = {alloc, heap, d->csCurrent.version + 1};
-                m_stream->Run([d, alloc, heap](Context& c) { c.SetVersion(d, alloc, heap); });
-                return;
-            }
             if (d->usage == gvk::USAGE_DYNAMIC)
                 return;
             const VkDeviceSize size = to - from;
@@ -450,10 +462,7 @@ void FrontContext::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk:
             return;
         }
         ImageUpload u;
-        // A run of uploads without a Present (a level load) recycles frame memory as AllocateFrame does.
-        if (m_textureMaps.empty())
-            m_stream->EndFrameIfLong();
-        if (StageImageUpload(d, dstSub, box, data, rowPitch, depthPitch, m_upload, m_stream->Frame(), u))
+        if (StageImageUpload(d, dstSub, box, data, rowPitch, depthPitch, m_upload, Frame(), u))
             m_stream->Run([d, u](Context& c) { c.UploadImage(d, u); });
     }
     catch (const std::bad_alloc&)

@@ -242,8 +242,6 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
         return E_INVALIDARG;
     if (desc.Usage == gvk::USAGE_IMMUTABLE && (!data || !data->pSysMem))
         return E_INVALIDARG;
-    if ((desc.BindFlags & gvk::BIND_CONSTANT_BUFFER) && desc.ByteWidth > gvk::REQ_CONSTANT_BUFFER_ELEMENT_COUNT * 16)
-        return E_INVALIDARG;
     if (desc.BindFlags & gvk::BIND_STREAM_OUTPUT)
     {
         static constexpr char kFormat[] = "! stream output buffers are not supported by the Vulkan renderer";
@@ -258,19 +256,10 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
         desc.MiscFlags);
     b->byteWidth = desc.ByteWidth;
 
-    // Dynamic buffers live in upload memory, version by version; so do constant buffers the engine updates
-    // with UpdateSubresource (no copy, no split of the rendering).
-    b->renamed = desc.Usage == gvk::USAGE_DEFAULT && desc.BindFlags == gvk::BIND_CONSTANT_BUFFER;
-    if (desc.Usage == gvk::USAGE_DYNAMIC || b->renamed)
+    // Dynamic buffers live in upload memory, version by version.
+    if (desc.Usage == gvk::USAGE_DYNAMIC)
     {
-        if (b->renamed)
-            b->shadow.assign(desc.ByteWidth, 0);
         if (data && data->pSysMem)
-        {
-            if (b->renamed)
-                std::memcpy(b->shadow.data(), data->pSysMem, desc.ByteWidth);
-        }
-        if ((data && data->pSysMem) || b->renamed)
         {
             UploadAlloc alloc{};
             if (!device->creationHeap || !device->creationHeap->Allocate(desc.ByteWidth, alloc, nullptr))
@@ -278,7 +267,7 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
                 b->Release();
                 return E_OUTOFMEMORY;
             }
-            std::memcpy(alloc.cpu, b->renamed ? b->shadow.data() : data->pSysMem, desc.ByteWidth);
+            std::memcpy(alloc.cpu, data->pSysMem, desc.ByteWidth);
             b->current.alloc = alloc;
             b->current.heap = device->creationHeap;
             b->current.version = 1;
@@ -295,8 +284,6 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
         info.usage |= VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
     if (desc.BindFlags & gvk::BIND_INDEX_BUFFER)
         info.usage |= VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
-    if (desc.BindFlags & gvk::BIND_CONSTANT_BUFFER)
-        info.usage |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
     if (desc.BindFlags & gvk::BIND_SHADER_RESOURCE)
         info.usage |= VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
     if (desc.BindFlags & gvk::BIND_UNORDERED_ACCESS)
@@ -1755,6 +1742,8 @@ void CommandList::Destroy()
         buffers.clear();
     }
     DropListVersions(renames, retired);
+    if (holdsFrame)
+        m_device->LetFrameGo();
     // Its staging copies never ran: the references taken when they were recorded go too.
     ReleaseStagingReferences(pendingReadback);
     for (Query* q : endedQueries)

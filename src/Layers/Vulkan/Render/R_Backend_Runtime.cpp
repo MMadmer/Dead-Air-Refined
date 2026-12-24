@@ -33,7 +33,7 @@ void CBackend::OnFrameBegin()
 void CBackend::Invalidate()
 {
     detailRendering = false;
-    constants.discard_pending();
+    constants.forget();
     texture_slice_epoch = 0;
 
     m_pass = {};
@@ -57,6 +57,7 @@ void CBackend::Invalidate()
     // A pipeline whose stages do not link is refused, so a stage is never left to a stale bind.
     m_stagesUnknown = 0x3f;
     ctable = nullptr;
+    ctable_id = 0;
     lmaterial_base_constant = nullptr;
 
     T = nullptr;
@@ -75,8 +76,7 @@ void CBackend::Invalidate()
     z_func = u32(-1);
     colorwrite_mask = u32(-1);
 
-    // Since constant buffers are unmapped (for DirecX 10)
-    // transform setting handlers should be unmapped too.
+    // Where the transforms go is the table's.
     xforms.unmap();
     draws.unmap();
 
@@ -86,15 +86,6 @@ void CBackend::Invalidate()
     m_PrimitiveTopology = gvk::PRIMITIVE_TOPOLOGY_UNDEFINED;
     m_bChangedRTorZB = false;
     m_pInputSignature = nullptr;
-    for (int i = 0; i < MaxCBuffers; ++i)
-    {
-        m_aPixelConstants[i] = nullptr;
-        m_aVertexConstants[i] = nullptr;
-        m_aGeometryConstants[i] = nullptr;
-        m_aHullConstants[i] = nullptr;
-        m_aDomainConstants[i] = nullptr;
-        m_aComputeConstants[i] = nullptr;
-    }
     StateManager.Reset();
     SRVSManager.ResetDeviceState();
     SSManager.ResetContext(context_id);
@@ -165,8 +156,9 @@ void CBackend::RenderIndirect(gvk::Buffer* args, u32 offset, u32 maxCount)
     if (!ApplyVertexLayout())
         return;
     StateManager.Apply();
-    constants.flush();
-    gvk::DrawIndexedIndirectCount(HW.get_context(context_id), args, offset, maxCount, nullptr, 0);
+    gvk::Context* context = HW.get_context(context_id);
+    constants.flush(*context);
+    gvk::DrawIndexedIndirectCount(context, args, offset, maxCount, nullptr, 0);
 }
 
 void CBackend::RenderRanges(const gvk::DrawRange* ranges, u32 count, u32 vertices, u32 triangles)
@@ -182,8 +174,9 @@ void CBackend::RenderRanges(const gvk::DrawRange* ranges, u32 count, u32 vertice
     if (!ApplyVertexLayout())
         return;
     StateManager.Apply();
-    constants.flush();
-    gvk::DrawIndexedRanges(HW.get_context(context_id), ranges, count);
+    gvk::Context* context = HW.get_context(context_id);
+    constants.flush(*context);
+    gvk::DrawIndexedRanges(context, ranges, count);
 }
 
 void CBackend::set_ShadingRate(u8 base, u8 combiner, gvk::Texture2D* image)

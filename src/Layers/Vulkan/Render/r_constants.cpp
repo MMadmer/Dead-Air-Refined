@@ -119,12 +119,7 @@ void R_constant_table::merge(R_constant_table* T)
     }
 
     //	TODO: Implement merge with validity check
-    for (int id = 0; id < R__NUM_CONTEXTS; ++id)
-    {
-        m_CBTable[id].reserve(m_CBTable[id].size() + T->m_CBTable[id].size());
-        for (u32 i = 0; i < T->m_CBTable[id].size(); ++i)
-            m_CBTable[id].push_back((T->m_CBTable[id])[i]);
-    }
+    m_CBTable.insert(m_CBTable.end(), T->m_CBTable.begin(), T->m_CBTable.end());
     rebuildConstantBufferBindings();
     refresh_cached_lookups();
 }
@@ -136,10 +131,7 @@ void R_constant_table::clear()
         table[it] = nullptr; //.g_constant_allocator.destroy(table[it]);
     table.clear();
     refresh_cached_lookups();
-    for (int id = 0; id < R__NUM_CONTEXTS; ++id)
-    {
-        m_CBTable[id].clear();
-    }
+    m_CBTable.clear();
     rebuildConstantBufferBindings();
 }
 
@@ -161,34 +153,14 @@ void R_constant_table::refresh_cached_lookups()
 
 void R_constant_table::rebuildConstantBufferBindings()
 {
-    for (u32 contextId = 0; contextId < R__NUM_CONTEXTS; ++contextId)
+    CConstantBuffer* bound[ConstantLayout::kStages][ConstantLayout::kSlots]{};
+    for (const cb_table_record& record : m_CBTable)
     {
-        cb_binding_layout& bindings = m_CBBindings[contextId];
-        bindings = {};
-
-        for (const cb_table_record& record : m_CBTable[contextId])
-        {
-            const u32 index = record.first & CB_BufferIndexMask;
-            CConstantBuffer* buffer = record.second._get();
-            VERIFY(index < ConstantBufferCount);
-            VERIFY(buffer);
-
-            cb_stage_binding* stage;
-            switch (record.first & CB_BufferTypeMask)
-            {
-            case CB_BufferPixelShader: stage = &bindings.pixel; break;
-            case CB_BufferVertexShader: stage = &bindings.vertex; break;
-            case CB_BufferGeometryShader: stage = &bindings.geometry; break;
-            case CB_BufferHullShader: stage = &bindings.hull; break;
-            case CB_BufferDomainShader: stage = &bindings.domain; break;
-            case CB_BufferComputeShader: stage = &bindings.compute; break;
-            default: NODEFAULT;
-            }
-
-            stage->buffers[index] = buffer;
-            stage->count = _max(stage->count, index + 1);
-        }
+        VERIFY(record.at.slot < ConstantLayout::kSlots);
+        bound[u32(record.at.stage)][record.at.slot] = record.buffer._get();
     }
+    m_buffers = m_layout.build(bound);
+    R_ASSERT2(m_buffers.size() < ConstantLayout::kBuffers, "too many constant buffers in one pass");
 }
 
 BOOL R_constant_table::equal(R_constant_table& C)
@@ -202,6 +174,7 @@ BOOL R_constant_table::equal(R_constant_table& C)
             return FALSE;
     }
 
-    return TRUE;
+    // Buffers of one name and layout are one object: constants of the same names and places may lie in others.
+    return m_buffers == C.m_buffers && 0 == memcmp(m_layout.index, C.m_layout.index, sizeof(m_layout.index));
 }
 } // namespace xray::render

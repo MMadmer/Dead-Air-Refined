@@ -4,8 +4,8 @@
 // Context, part 1: the Direct3D 11 binding API with Direct3D 11's hazard rules, and the preparation of draws and
 // dispatches - requirements batched into one barrier call, rendering begun lazily, the pipeline looked up
 // only when pipeline state changed, every dynamic state applied by group, per-stage descriptor sets with
-// dynamic constant buffer offsets (a renamed constant buffer costs an offset, not a descriptor write) and
-// identical sets reused within a frame.
+// dynamic constant buffer offsets (constants written again cost an offset, not a descriptor write) and
+// identical sets reused from frame to frame.
 #include "vk_layer.h"
 
 #include <algorithm>
@@ -166,19 +166,6 @@ struct DepthDefaults
     VkCompareOp compare = VK_COMPARE_OP_LESS;
     VkStencilOpState face{VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_COMPARE_OP_ALWAYS, 0xFF, 0xFF, 0};
 };
-
-void SetConstantBuffers(Context& c, Stage stage, UINT start, UINT num, gvk::Buffer* const* buffers)
-{
-    if (!ClampRange(start, num, kMaxCBs, "constant buffer"))
-        return;
-    StageBindings& sb = c.stages[u32(stage)];
-    for (UINT i = 0; i < num; ++i)
-    {
-        if (Assign(sb.cb[start + i], buffers ? buffers[i] : nullptr) && sb.shader &&
-            (sb.shader->iface.cbMask & (1u << (start + i))))
-            sb.dirty = true;
-    }
-}
 
 void SetShaderResources(Context& c, Stage stage, UINT start, UINT num, gvk::ShaderResourceView* const* views)
 {
@@ -349,26 +336,12 @@ void FillSet(Context& c, StageBindings& sb, const SetLayout* layout, gvk::Unorde
             {
             case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC:
             {
-                Resource* r = b.cls == kClassCB && sb.cb[slot] ? AsResource(sb.cb[slot]) : nullptr;
-                VkBuffer buffer = r ? r->BufferHandle(ahead) : VK_NULL_HANDLE;
-                if (buffer)
-                {
-                    const VkDeviceSize range = (std::min)(VkDeviceSize(r->byteWidth), VkDeviceSize(dev->limits.maxUniformBufferRange));
-                    d.buffer = {buffer, 0, range};
-                    w.offsets[w.offsetCount++] = u32(r->BufferBase(ahead));
-                    sb.cbAppliedBuffer[slot] = buffer;
-                    sb.cbAppliedRange[slot] = range;
-                }
+                const gvk::Constants bound = b.cls == kClassCB ? sb.cb[slot] : gvk::Constants{};
+                if (bound.buffer)
+                    d.buffer = {std::bit_cast<VkBuffer>(bound.buffer), 0, (std::min)(bound.bytes, dev->limits.maxUniformBufferRange)};
                 else
-                {
                     d.buffer = {nulls.buffer, 0, 64 * 1024};
-                    w.offsets[w.offsetCount++] = 0;
-                    if (b.cls == kClassCB)
-                    {
-                        sb.cbAppliedBuffer[slot] = VK_NULL_HANDLE;
-                        sb.cbAppliedRange[slot] = 0;
-                    }
-                }
+                w.offsets[w.offsetCount++] = bound.offset;
                 break;
             }
             case VK_DESCRIPTOR_TYPE_SAMPLER:
@@ -480,23 +453,24 @@ VkDescriptorSet WriteSet(Context& c, const SetLayout* layout, SetWriter& w)
     return set;
 }
 
-// Whether a stage's constant buffers moved: a new buffer means a new set, a new offset only a rebind.
-void CheckConstantBuffers(StageBindings& sb, bool ahead)
+// The set of a stage stays and its constants moved inside their buffers. Answers whether an offset is another one.
+bool TakeOffsets(StageBindings& sb)
 {
-    if (!sb.shader || sb.dirty)
-        return;
-    for (u32 m = sb.shader->iface.cbMask; m; m &= m - 1)
+    u32 n = 0;
+    bool moved = false;
+    for (const SetBinding& b : sb.shader->setLayout->bindings)
     {
-        const u32 slot = u32(std::countr_zero(m));
-        Resource* r = sb.cb[slot] ? AsResource(sb.cb[slot]) : nullptr;
-        const VkBuffer buffer = r ? r->BufferHandle(ahead) : VK_NULL_HANDLE;
-        if (buffer != sb.cbAppliedBuffer[slot])
+        if (VkTypeOf(b.type) != VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
+            continue;
+        for (u32 e = 0; e < b.count; ++e, ++n)
         {
-            sb.dirty = true;
-            return;
+            const u32 offset = b.cls == kClassCB ? sb.cb[b.slot + e].offset : 0;
+            moved |= offset != sb.dynamicOffsets[n];
+            sb.dynamicOffsets[n] = offset;
         }
     }
-    sb.offsetsDirty = true;
+    sb.offsetsDirty = false;
+    return moved;
 }
 } // namespace
 
@@ -603,8 +577,7 @@ void Context::ReleaseBindings()
 {
     for (StageBindings& sb : stages)
     {
-        for (gvk::Buffer*& b : sb.cb)
-            Assign(b, static_cast<gvk::Buffer*>(nullptr));
+        std::fill(std::begin(sb.cb), std::end(sb.cb), gvk::Constants{});
         for (gvk::ShaderResourceView*& v : sb.srv)
             Assign(v, static_cast<gvk::ShaderResourceView*>(nullptr));
         for (gvk::SamplerState*& s : sb.samplers)
@@ -1181,7 +1154,6 @@ bool Context::PrepareDraw(bool indexed)
             }
             continue;
         }
-        CheckConstantBuffers(sb, ahead);
         if (sb.dirty || !applied.setsBound)
         {
             SetWriter w;
@@ -1198,31 +1170,11 @@ bool Context::PrepareDraw(bool indexed)
             lo = (std::min)(lo, i);
             hi = (std::max)(hi, i + 1);
         }
-        else if (sb.offsetsDirty)
+        else if (sb.offsetsDirty && TakeOffsets(sb))
         {
-            // Same buffers, new versions: only the dynamic offsets change.
-            u32 n = 0;
-            bool moved = false;
-            for (const SetBinding& b : sb.shader->setLayout->bindings)
-            {
-                if (VkTypeOf(b.type) != VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
-                    continue;
-                for (u32 e = 0; e < b.count; ++e, ++n)
-                {
-                    const u32 slot = b.slot + e;
-                    Resource* r = b.cls == kClassCB && sb.cb[slot] ? AsResource(sb.cb[slot]) : nullptr;
-                    const u32 offset = r ? u32(r->BufferBase(ahead)) : 0;
-                    moved |= offset != sb.dynamicOffsets[n];
-                    sb.dynamicOffsets[n] = offset;
-                }
-            }
-            sb.offsetsDirty = false;
-            if (moved)
-            {
-                Stat(Device::StatOffsetsOnly);
-                lo = (std::min)(lo, i);
-                hi = (std::max)(hi, i + 1);
-            }
+            Stat(Device::StatOffsetsOnly);
+            lo = (std::min)(lo, i);
+            hi = (std::max)(hi, i + 1);
         }
     }
     if (lo < hi)
@@ -1262,7 +1214,6 @@ bool Context::PrepareDispatch()
 {
     if (m_device->lost)
         return false;
-    const bool ahead = Ahead();
     ++workSinceSubmit;
     StageBindings& sb = stages[u32(Stage::CS)];
     Shader* cs = sb.shader;
@@ -1330,7 +1281,6 @@ bool Context::PrepareDispatch()
             applied.computePushDirty = true;
         }
     }
-    CheckConstantBuffers(sb, ahead);
     bool bind = !applied.computeSetBound;
     if (sb.dirty || !applied.computeSetBound)
     {
@@ -1347,22 +1297,7 @@ bool Context::PrepareDispatch()
         bind = true;
     }
     else if (sb.offsetsDirty)
-    {
-        u32 n = 0;
-        for (const SetBinding& b : cs->setLayout->bindings)
-        {
-            if (VkTypeOf(b.type) != VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
-                continue;
-            for (u32 e = 0; e < b.count; ++e, ++n)
-            {
-                Resource* r = b.cls == kClassCB && sb.cb[b.slot + e] ? AsResource(sb.cb[b.slot + e]) : nullptr;
-                const u32 offset = r ? u32(r->BufferBase(ahead)) : 0;
-                bind |= offset != sb.dynamicOffsets[n];
-                sb.dynamicOffsets[n] = offset;
-            }
-        }
-        sb.offsetsDirty = false;
-    }
+        bind = TakeOffsets(sb);
     if (bind)
     {
         g_vk.vkCmdBindDescriptorSets(m_cmd, VK_PIPELINE_BIND_POINT_COMPUTE, cs->computeLayout->layout, 0, 1, &sb.set,
@@ -1557,12 +1492,42 @@ void Context::IASetPrimitiveTopology(gvk::PrimitiveTopology newTopology)
 // Shader stages
 // ================================================================================================
 
-void Context::VSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::VS, start, num, buffers); }
-void Context::HSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::HS, start, num, buffers); }
-void Context::DSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::DS, start, num, buffers); }
-void Context::GSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::GS, start, num, buffers); }
-void Context::PSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::PS, start, num, buffers); }
-void Context::CSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::CS, start, num, buffers); }
+UINT64 Context::Frame()
+{
+    if (m_deferred && !holdsFrame)
+    {
+        m_device->HoldFrame();
+        holdsFrame = true;
+    }
+    return m_device->RecordFrame();
+}
+
+bool Context::WriteConstants(const void* data, UINT bytes, gvk::Constants& constants)
+{
+    return WriteFrameConstants(upload, Frame(), data, bytes, constants);
+}
+
+void Context::SetConstants(const gvk::ConstantBinding* bindings, UINT count)
+{
+    for (UINT i = 0; i < count; ++i)
+    {
+        const gvk::ConstantBinding& b = bindings[i];
+        if (b.slot >= kMaxCBs)
+        {
+            Once("constant buffer slot %u is beyond the layer limit %u; ignored", b.slot, kMaxCBs);
+            continue;
+        }
+        StageBindings& sb = stages[u32(b.stage)];
+        gvk::Constants& bound = sb.cb[b.slot];
+        if (sb.shader && (sb.shader->iface.cbMask >> b.slot & 1u))
+        {
+            // A new range means a new set, a new offset only a rebind.
+            sb.dirty |= b.constants.buffer != bound.buffer || b.constants.bytes != bound.bytes;
+            sb.offsetsDirty |= b.constants.offset != bound.offset;
+        }
+        bound = b.constants;
+    }
+}
 
 void Context::VSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::VS, start, num, views); }
 void Context::HSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::HS, start, num, views); }
@@ -1904,7 +1869,7 @@ void Context::SaveSection(UINT srvs, UINT uavs)
         s.shader->AddRef();
     GetRange(cs.srv, s.srvCount, s.srvs.data());
     GetRange(csUavs, s.uavCount, s.uavs.data());
-    GetRange(cs.cb, 1, &s.constants);
+    s.constants = cs.cb[0];
     GetRange(cs.samplers, UINT(s.samplers.size()), s.samplers.data());
     for (u32 i = 0; i < kMaxRTVs; ++i)
     {
@@ -1930,7 +1895,8 @@ void Context::RestoreSection()
     // Outputs first: a view the section bound as an output may come back as an input.
     CSSetUnorderedAccessViews(0, s.uavCount, s.uavs.data(), nullptr);
     CSSetShaderResources(0, s.srvCount, s.srvs.data());
-    CSSetConstantBuffers(0, 1, &s.constants);
+    const gvk::ConstantBinding constants{s.constants, 0, Stage::CS};
+    SetConstants(&constants, 1);
     CSSetSamplers(0, UINT(s.samplers.size()), s.samplers.data());
     CSSetShader(s.shader, nullptr, 0);
     // The pass the section interrupted goes on with its attachments and its rate.
@@ -1951,7 +1917,6 @@ void Context::RestoreSection()
             object->Release();
     };
     release(s.shader);
-    release(s.constants);
     release(s.dsv);
     release(s.rate.image);
     for (auto* view : s.srvs)
