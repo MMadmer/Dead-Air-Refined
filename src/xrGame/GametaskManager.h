@@ -105,7 +105,4 @@ public:
     void DumpTasks();
     // How many there are, and how often the objectives were asked since the last time this was said.
     void DumpCounts();
-
-public:
-    inline static CUIXml m_gameTaskXml;
 };

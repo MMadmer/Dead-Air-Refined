@@ -11,8 +11,7 @@
 #include "UICharacterInfo.h"
 #include "UIInventoryUtilities.h"
 #include "actor_statistic_mgr.h"
-#include "character_community.h"
-#include "character_reputation.h"
+#include "factions.h"
 #include "relation_registry.h"
 
 constexpr cpcstr ACTOR_STATISTIC_XML = "actor_statistic.xml";
@@ -244,12 +243,10 @@ void CUIActorInfoWnd::FillReputationDetails(CUIXml* xml, LPCSTR path)
     const int cnt = xml->GetNodesNum("relation_communities_list", 0, "r");
 
     CHARACTER_COMMUNITY comm;
-    CHARACTER_REPUTATION rep_actor, rep_neutral;
 
-    rep_actor.set(Actor()->Reputation());
-    rep_neutral.set(NEUTAL_REPUTATION);
-
-    const CHARACTER_GOODWILL d_neutral = CHARACTER_REPUTATION::relation(rep_actor.index(), rep_neutral.index());
+    const RelationTable& reputations = factions().reputations;
+    const CHARACTER_GOODWILL d_neutral =
+        reputations.relation(reputations.step(Actor()->Reputation()), reputations.step(NEUTAL_REPUTATION));
 
     string64 buff;
     for (int i = 0; i < cnt; ++i)
@@ -260,7 +257,7 @@ void CUIActorInfoWnd::FillReputationDetails(CUIXml* xml, LPCSTR path)
         itm->m_text1->SetTextST(comm.id().c_str());
 
         CHARACTER_GOODWILL gw = RELATION_REGISTRY().GetCommunityGoodwill(comm.index(), Actor()->ID());
-        gw += CHARACTER_COMMUNITY::relation(Actor()->Community(), comm.index());
+        gw += factions().communities.relation(Actor()->Community(), comm.index());
         gw += d_neutral;
 
         itm->m_text2->SetTextST(InventoryUtilities::GetGoodwillAsText(gw));

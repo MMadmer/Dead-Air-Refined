@@ -15,7 +15,6 @@
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
 #include "game_cl_base.h"
-#include "InfoPortion.h"
 #include "alife_registry_wrappers.h"
 #include "Include/xrRender/Kinematics.h"
 #include "client_spawn_manager.h"

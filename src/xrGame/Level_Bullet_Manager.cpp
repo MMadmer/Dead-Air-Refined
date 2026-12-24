@@ -153,7 +153,7 @@ CBulletManager::SLaunch CBulletManager::Prepare(const SVolley& volley)
     {
         const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>(Level().Objects.net_Find(volley.parent_id));
         const CWeapon* weapon = smart_cast<const CWeapon*>(Level().Objects.net_Find(volley.weapon_id));
-        const float skill = stalker ? stalker->SpecificCharacter().hit_probability_factor() : 1.f;
+        const float skill = stalker ? stalker->Character().hit_probability_factor : 1.f;
         bullet.far_chance = skill * (weapon ? weapon->hit_probability() : g_actor->HitProbability());
         bullet.near_chance = weapon ? skill : bullet.far_chance;
     }

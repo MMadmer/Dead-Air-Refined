@@ -1,40 +1,33 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #pragma once
 
-#include "PhraseDialogDefs.h"
+#include "PhraseDialog.h"
 
+// A person who can talk.
 class CPhraseDialogManager
 {
 public:
-    CPhraseDialogManager(void);
-    virtual ~CPhraseDialogManager(void);
-
-    virtual void InitDialog(CPhraseDialogManager* dialog_partner, DIALOG_SHARED_PTR& phrase_dialog);
-    virtual void AddDialog(DIALOG_SHARED_PTR& phrase_dialog);
-
-    //получение фразы, виртуальная функция,
-    //должна быть переопределена для сталкеров и актера
-    virtual void ReceivePhrase(DIALOG_SHARED_PTR& phrase_dialog);
-    //ответить на сказанную фразу в диалоге
-    virtual void SayPhrase(DIALOG_SHARED_PTR& phrase_dialog, const shared_str& phrase_id);
-
-    //виртуальная функция, заполняет массив, тем диалогами, которые
-    //персонаж может инициировать в данный момент
-    virtual void UpdateAvailableDialogs(CPhraseDialogManager* partner);
-
     using DIALOG_VECTOR = xr_vector<DIALOG_SHARED_PTR>;
-    const DIALOG_VECTOR& AvailableDialogs() { return m_AvailableDialogs; }
-    const DIALOG_SHARED_PTR& GetDialogByID(const shared_str& dialog_id) const;
-    bool HaveAvailableDialog(const shared_str& dialog_id) const;
+
+    CPhraseDialogManager();
+    virtual ~CPhraseDialogManager();
+
+    // Lists the dialogs that can be begun with the partner now.
+    virtual void UpdateAvailableDialogs(CPhraseDialogManager* partner);
+    const DIALOG_VECTOR& AvailableDialogs() const { return m_AvailableDialogs; }
+    // Null when the dialog is not among them.
+    DIALOG_SHARED_PTR GetDialogByID(const shared_str& dialog_id) const;
+
+    // This person begins the dialog.
+    void InitDialog(CPhraseDialogManager* partner, DIALOG_SHARED_PTR& dialog) { dialog->Init(this, partner); }
+    void SayPhrase(DIALOG_SHARED_PTR& dialog, const shared_str& phrase_id);
+    // The other has said something, or has ended the talk with it.
+    virtual void ReceivePhrase(DIALOG_SHARED_PTR& dialog) {}
 
 protected:
-    virtual bool AddAvailableDialog(shared_str dialog_id, CPhraseDialogManager* partner);
+    void AddAvailableDialog(const shared_str& dialog_id, CPhraseDialogManager* partner);
 
-    //буфферный список диалогов, которые были проверены
-    //во время UpdateAvailableDialogs
-    DIALOG_ID_VECTOR m_CheckedDialogs;
-
-    //список активных диалогов
-    DIALOG_VECTOR m_ActiveDialogs;
-    //список доступных диалогов
     DIALOG_VECTOR m_AvailableDialogs;
+    xr_vector<shared_str> m_CheckedDialogs; // the available ones and those that cannot be begun
 };

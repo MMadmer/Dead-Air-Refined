@@ -1510,11 +1510,12 @@ function mock.dialog_load(id)
 end
 
 -- ---------------------------------------------------------------------------- talk session
--- Mirrors CUITalkWnd / CPhraseDialog::SayPhrase / CAI_PhraseDialogManager::AnswerPhrase:
---   * Action(speaker, listener, dialog_id, phrase_id) is wrapped (errors swallowed);
---   * Precondition(listener, speaker, dialog_id, phrase_id, next_id) is NOT wrapped: an error is a
---     Lua error in the engine, so it propagates here too;
---   * a non-leaf phrase whose successors are all filtered asserts (R_ASSERT2);
+-- Mirrors CUITalkWnd / CPhraseDialog::SayPhrase / CAI_PhraseDialogManager::ReceivePhrase:
+--   * Action(speaker, listener, dialog_id, phrase_id) is wrapped (errors are reported);
+--   * Precondition(listener, speaker, dialog_id, phrase_id, next_id): an error closes the phrase in
+--     the engine; here it propagates, so that the test sees it;
+--   * a non-leaf phrase whose successors are all filtered ends the talk in the engine; here it
+--     fails the test, because the runtime must never leave the player without a line;
 --   * the NPC answers at once with the highest-goodwill available phrase (ties: declaration order);
 --   * script texts get (first speaker, second speaker, dialog_id, phrase_id).
 local function talk_phrase_text(t, pid)
@@ -1546,7 +1547,7 @@ local function talk_say(t, phrase_id)
 		if (ok) then avail[#avail + 1] = { ph = np, ord = i } end
 	end
 	if (#edges > 0) then
-		assert(#avail > 0, "R_ASSERT2: No available phrase to say, dialog[" .. t.id .. "] after " .. phrase_id)
+		assert(#avail > 0, "No available phrase to say, dialog[" .. t.id .. "] after " .. phrase_id)
 		table.sort(avail, function(a, b)
 			if (a.ph.gw ~= b.ph.gw) then return a.ph.gw > b.ph.gw end
 			return a.ord < b.ord

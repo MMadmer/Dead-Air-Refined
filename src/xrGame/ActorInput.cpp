@@ -2,7 +2,6 @@
 #include "da_gamepad_feedback.h"
 #include "Actor.h"
 #include "Torch.h"
-#include "trade.h"
 #include "xrEngine/CameraBase.h"
 
 #ifdef DEBUG

@@ -4197,6 +4197,8 @@ functions, and the first of them that answers ends it. So several steps that end
 list. A function is asked again and again until it answers `true`: keep it a question, and put what must happen once
 into `add_on_complete_func` / `add_on_fail_func`. Nothing is asked while the game is paused.
 
+A save keeps a task with the names of its functions, its steps and its infos are not in it.
+
 `get_task(id, true)` is the task in progress; `get_task(id, false)` answers it as well and, when none is, the one that
 was given last under that id.
 

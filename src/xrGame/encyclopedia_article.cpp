@@ -1,17 +1,53 @@
-///////////////////////////////////////////////////////////////
-// encyclopedia_article.cpp
-// структура, хранящая и загружающая статьи в энциклопедию
-///////////////////////////////////////////////////////////////
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 
 #include "StdAfx.h"
 #include "encyclopedia_article.h"
-#include "xrUICore/XML/xrUIXmlParser.h"
-#include "ui/UIXmlInit.h"
-#include "ui/UIInventoryUtilities.h"
-#include "Common/object_broker.h"
-#include "Include/xrRender/UIShader.h"
 
-using namespace InventoryUtilities;
+#include "Level.h"
+
+namespace
+{
+Definitions<ArticleDefinition> g_articles;
+
+constexpr pcstr article_types[] = {"encyclopedia", "journal", "task", "info"}; // in the order of EArticleType
+} // namespace
+
+const Definitions<ArticleDefinition>& article_definitions() { return g_articles; }
+
+void read_articles()
+{
+    const DefinitionFiles files{
+        .names = pSettings->read_if_exists<pcstr>("encyclopedia", "files", ""), .tag = "article", .unclosed = true};
+    read_definitions(g_articles, files, [](ArticleDefinition& article, const XMLDocument& xml, CONST_XML_NODE node) {
+        article.group = xml.ReadAttrib(node, "group", "");
+        article.name = xml.ReadAttrib(node, "name", "");
+
+        const pcstr type = xml.ReadAttrib(node, "article_type", article_types[ARTICLE_DATA::eEncyclopediaArticle]);
+        const auto it = std::ranges::find_if(article_types, [type](pcstr known) { return !xr_stricmp(known, type); });
+        if (it != std::end(article_types))
+            article.type = ARTICLE_DATA::EArticleType(it - std::begin(article_types));
+        else
+            Msg("! The article [%s] is of an unknown type [%s], it is taken for one of the encyclopedia",
+                article.id.c_str(), type);
+        return true;
+    });
+}
+
+void forget_articles() { g_articles.clear(); }
+
+const ArticleDefinition* learn_article(ARTICLE_VECTOR& known, const shared_str& id)
+{
+    if (std::ranges::find(known, id, &ARTICLE_DATA::article_id) != known.end())
+        return nullptr;
+
+    const ArticleDefinition* const article = g_articles.find(id);
+    if (article)
+        known.emplace_back(id, Level().GetGameTime(), article->type);
+    else
+        Msg("! There is no article [%s] in the encyclopedia", id.c_str());
+    return article;
+}
 
 void ARTICLE_DATA::load(IReader& stream)
 {
@@ -27,110 +63,4 @@ void ARTICLE_DATA::save(IWriter& stream)
     save_data(article_id, stream);
     save_data(readed, stream);
     save_data(article_type, stream);
-}
-
-CEncyclopediaArticle::CEncyclopediaArticle() {}
-CEncyclopediaArticle::~CEncyclopediaArticle()
-{
-    if (data()->image.GetParent())
-        data()->image.GetParent()->DetachChild(&(data()->image));
-}
-
-void CEncyclopediaArticle::Load(shared_str id)
-{
-    m_ArticleId = id;
-    inherited_shared::load_shared(m_ArticleId, nullptr);
-}
-
-void CEncyclopediaArticle::load_shared(LPCSTR)
-{
-    const ITEM_DATA& item_data = *id_to_index::GetById(m_ArticleId);
-
-    CUIXml* pXML = item_data._xml;
-    pXML->SetLocalRoot(pXML->GetRoot());
-
-    // loading from XML
-    XML_NODE pNode = item_data.node;
-
-    //текст
-    data()->text = pXML->Read(pNode, "text", 0, "");
-    //имя
-    data()->name = pXML->ReadAttrib(pNode, "name", "");
-    //группа
-    data()->group = pXML->ReadAttrib(pNode, "group", "");
-    //секция ltx, откуда читать данные
-    LPCSTR ltx = pXML->Read(pNode, "ltx", 0, nullptr);
-
-    if (ltx)
-    {
-        data()->image.SetShader(InventoryUtilities::GetItemIconsShader(ltx));
-        data()->image.GetUIStaticItem().SetTextureRect(item_icon(ltx).texture_rect());
-    }
-    else
-    {
-        if (pXML->NavigateToNode(pNode, "texture", 0))
-        {
-            pXML->SetLocalRoot(pNode);
-            CUIXmlInit::InitTexture(*pXML, "", 0, &data()->image);
-            pXML->SetLocalRoot(pXML->GetRoot());
-        }
-    }
-
-    if (data()->image.GetShader() && data()->image.GetShader()->inited())
-    {
-        Frect r = data()->image.GetUIStaticItem().GetTextureRect();
-        data()->image.SetAutoDelete(false);
-
-        const int minSize = 65;
-
-        // Сначала устанавливаем если надо минимально допустимые размеры иконки
-        if (r.width() < minSize)
-        {
-            float dx = minSize - r.width();
-            r.x2 += dx;
-            data()->image.SetTextureOffset(dx / 2, data()->image.GetTextureOffeset()[1]);
-        }
-
-        if (r.height() < minSize)
-        {
-            float dy = minSize - r.height();
-            r.y2 += dy;
-            data()->image.SetTextureOffset(data()->image.GetTextureOffeset()[0], dy / 2);
-        }
-
-        data()->image.SetWndRect(Frect().set(0, 0, r.width(), r.height()));
-    };
-
-    // Тип статьи
-    xr_string atricle_type = pXML->ReadAttrib(pNode, "article_type", "encyclopedia");
-    if (0 == xr_stricmp(atricle_type.c_str(), "encyclopedia"))
-    {
-        data()->articleType = ARTICLE_DATA::eEncyclopediaArticle;
-    }
-    else if (0 == xr_stricmp(atricle_type.c_str(), "journal"))
-    {
-        data()->articleType = ARTICLE_DATA::eJournalArticle;
-    }
-    else if (0 == xr_stricmp(atricle_type.c_str(), "task"))
-    {
-        data()->articleType = ARTICLE_DATA::eTaskArticle;
-    }
-    else if (0 == xr_stricmp(atricle_type.c_str(), "info"))
-    {
-        data()->articleType = ARTICLE_DATA::eInfoArticle;
-    }
-    else
-    {
-        Msg("incorrect article type definition for [%s]", item_data.id.c_str());
-    }
-
-    data()->ui_template_name = pXML->ReadAttrib(pNode, "ui_template", "common");
-}
-
-void CEncyclopediaArticle::InitXmlIdToIndex()
-{
-    if (!id_to_index::tag_name)
-        id_to_index::tag_name = "article";
-    if (!id_to_index::file_str)
-        id_to_index::file_str = pSettings->read_if_exists<pcstr>("encyclopedia", "files", "");
 }

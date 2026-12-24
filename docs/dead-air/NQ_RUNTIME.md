@@ -284,9 +284,9 @@ complete(node, pin):
   `on_enter`/`on_exit` actions of a node, by contrast, run synchronously and in
   order.
   This is not decoration: changing quest state inside `CPhraseDialog::SayPhrase`
-  can filter away every continuation of the phrase the engine is about to offer
-  and trip its `R_ASSERT2("No available phrase to say")`. The queue moves that
-  work to the next frame.
+  can filter away every continuation of the phrase the engine is about to offer,
+  and the talk ends there (`No available phrase to say` in the log). The queue
+  moves that work to the next frame.
 - Polls run at most every 250 ms, over the list of waiting tokens and armed
   triggers that asked for polling.
 - Iteration order is deterministic everywhere: quests by uid, nodes by their
@@ -710,10 +710,10 @@ phrase children>`, so the engine's "highest goodwill first" ordering degrades to
 condition holds is the one spoken; for the player it is the order the replies
 appear in.
 
-**The automatic fallback leaf.** If a non-leaf phrase has children that can all
-be filtered away, the two sides of the engine fail differently: the player's turn
-asserts (`No available phrase to say`), the NPC's turn used to read past the end
-of its empty candidate list. The runtime therefore appends a hidden unconditional
+**The automatic fallback leaf.** When every child of a non-leaf phrase is
+filtered away, the engine ends the talk after that phrase, whoever's turn it is,
+and says so in the log (`No available phrase to say`). The player would be left
+without a farewell, so the runtime appends a hidden unconditional
 leaf — `Пока.` when it is the player's turn, `...` when it is the NPC's — with the
 lowest goodwill so it is picked last. It is added whenever **any** child carries a
 condition, not only when they all do: an unconditional sibling is not proof the
@@ -730,17 +730,16 @@ silently skipped. The authoring tool's `W011` follows that split: for player opt
 fires on exactly the runtime condition (not all of them unconditional), for NPC
 replies only when none of them is.
 
-**Two engine fixes this feature required** (both in `AI_PhraseDialogManager::AnswerPhrase`,
-both crash fixes that leave stock dialogs behaving exactly as before):
+**What the engine promises** (`CAI_PhraseDialogManager::ReceivePhrase`,
+`CPhraseDialog::SayPhrase`):
 
-* the NPC's reply selection walked its candidate list with a frozen index — it
-  read `PhraseList()[phrase_num]` inside both loops instead of `[i]`, so the
-  goodwill under test never changed. Every stock dialog gives all of its phrases
-  the same goodwill (`-10000`), which hides the bug; a dialog with distinct
-  goodwill levels — exactly what NQ builds to make the choice deterministic —
-  ended up with an empty candidate list and the pick read past its end;
-* an empty candidate list is now reported and finishes the dialog instead of
-  crashing, so no addon can take the game down through this path again.
+* the NPC says the phrase with the highest goodwill that his attitude to the
+  player allows, or the one with the lowest when it allows none; among phrases of
+  equal goodwill, which is what every stock dialog has (`-10000`), he picks by
+  chance. Distinct goodwill levels, which NQ builds, make the choice deterministic;
+* a phrase after which nothing can be said ends the talk, it never stops the game.
+  A function of a phrase that is missing or fails is reported, and the talk goes
+  on: a failed precondition keeps its phrase closed.
 
 **Once.** `dialog.topic` defaults to `once = true`: after a leaf phrase is said,
 the topic is gone. `once = false` makes it repeatable — and repeatable topics run
