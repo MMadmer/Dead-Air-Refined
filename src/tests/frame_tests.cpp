@@ -144,7 +144,7 @@ TEST(frame, the_frame_of_the_game_is_in_order)
 
     constexpr pcstr expected[]{
         "Input: clock", "Input: input",
-        "Time: seasons", "Time: renderer", "Time: events", "Time: persistent", "Time: console",
+        "Time: seasons", "Time: assets", "Time: renderer", "Time: events", "Time: persistent", "Time: console",
         "Schedule: scheduler", "Schedule: ambience",
         "Physics: physics",
         "PostPhysics: player's body", "PostPhysics: debris",
