@@ -158,6 +158,7 @@ meanwhile a save asks the state itself, afterwards the record waits for the obje
 | `c` | Component | Version | Bytes |
 | ---: | --- | ---: | --- |
 | 1 | Vehicle | 1 | `f32` fuel, litres in the tank. Without a record the tank is full. |
+| 2 | Shown bones | 1 | 3 x `u64`: which of the bones 64-255 the model shows; the first 64 are in the base game's record. Only an object whose skeleton is longer than 64 bones has one; without it such a bone is shown as its nearest parent among the first 64 is. |
 
 ## What a module brings
 

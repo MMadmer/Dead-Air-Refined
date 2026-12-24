@@ -32,7 +32,7 @@ void CHangingLamp::RespawnInit()
         IKinematics* K = smart_cast<IKinematics*>(Visual());
         if (!K) // a non-skeletal visual from mod data
             return;
-        K->LL_SetBonesVisible(u64(-1));
+        K->LL_SetBonesVisible(BoneSet::all());
         K->CalculateBones_Invalidate();
         K->CalculateBones(TRUE);
     }

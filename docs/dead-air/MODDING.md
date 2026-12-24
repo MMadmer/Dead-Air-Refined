@@ -1571,9 +1571,7 @@ Rules and limits:
 - Bone names are matched case-insensitively; they are lowercased on both sides.
 - A name absent from the current visual is skipped silently. Nothing is logged, so
   a typo looks exactly like the key doing nothing.
-- Only the first 64 bones of a visual can be addressed. The engine's visibility mask
-  is 64 bits wide; bones past that index are skipped instead of corrupting a
-  neighbour.
+- Any bone of a visual can be named; a visual has up to 256 of them.
 - The keys apply only while `scope_status` is attachable. A weapon with a permanent
   scope, or one whose scope was promoted to permanent by an upgrade, ignores them.
 - Visibility affects the first-person model only. The world model is untouched, which

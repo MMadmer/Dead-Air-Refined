@@ -113,11 +113,11 @@ bool CKinematics::renew_pose()
         Visibility_Update();
 
     const u32 epoch = m_pose_epoch.load(std::memory_order_acquire);
-    Bone_Calculate(bones->at(iRoot), &Fidentity);
+    place_from(iRoot);
 #ifdef DEBUG
     check_kinematics(this, dbg_name.c_str());
 #endif
-    VERIFY(LL_GetBonesVisible() != 0);
+    VERIFY(!m_visible_bones.empty());
     if (Update_Callback && !m_pose_held)
         Update_Callback(this);
     build_palette();
@@ -260,18 +260,31 @@ void CKinematics::ClearLayers()
     m_layers.clear();
 }
 
-void CKinematics::BuildBoneMatrix(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent,
-    u8 /*channel_mask*/, std::span<const poses::Layer> /*layers*/, float /*ahead*/)
+void CKinematics::motion_places(const BoneSet& moved, const BoneSources& /*sources*/, Fmatrix* places)
 {
-    bi.mTransform.mul_43(*parent, bd->bind_transform);
+    moved.for_each([&](const u16 id) { places[id] = (*bones)[id]->bind_transform; });
+}
+
+// Nothing hides what the motions say of the bone.
+bool CKinematics::moved_by_motions(const u16 id, const BoneSources& sources) const
+{
+    if (!m_visible_bones.test(id))
+        return false;
+    if (sources.bare)
+        return !poses::cover(sources.over, id);
+    if (m_pose_source && m_source_bones[id] != BI_NONE)
+        return false;
+    const CBoneInstance& bone = bone_instances[id];
+    if (bone.body_moves_it() ? bone.body_hides_motions() : m_pose_held)
+        return false;
+    return !poses::cover(m_layers.of(id), id);
 }
 
 // The bone of this pose, or of a question about it: its parent is made already.
 void CKinematics::place_bone(
-    const CBoneData& data, CBoneInstance& bone, const Fmatrix& parent, const BoneSources& sources)
+    const u16 id, CBoneInstance& bone, const Fmatrix& parent, const Fmatrix* by_motions, const BoneSources& sources)
 {
-    const u16 id = data.GetSelfID();
-    if (!LL_GetBoneVisible(id))
+    if (!m_visible_bones.test(id))
     {
         bone.mTransform.scale(0.f, 0.f, 0.f);
         return;
@@ -288,13 +301,9 @@ void CKinematics::place_bone(
 
     if (!moved_by_body || !bone.body_hides_motions())
     {
-        const std::span<const poses::Layer> layers = sources.bare ? sources.over : m_layers.of(id);
-        if (!poses::cover(layers, id))
-        {
-            BuildBoneMatrix(&data, bone, &parent, sources.channels, layers, sources.ahead);
-            R_ASSERT2(_valid(bone.mTransform), "anim kils bone matrix");
-        }
-        poses::apply(layers, id, parent, bone.mTransform);
+        if (by_motions)
+            bone.mTransform.mul_43(parent, *by_motions);
+        poses::apply(sources.bare ? sources.over : m_layers.of(id), id, parent, bone.mTransform);
     }
     if (moved_by_body)
     {
@@ -304,39 +313,55 @@ void CKinematics::place_bone(
             bone.link_body(bone.body(), BodyLink::Driving, bone.body_share());
         poses::blend(bone.mTransform, stand, bone.body_share());
     }
-    R_ASSERT2(_valid(bone.mTransform), make_string("the pose breaks at the bone: %s ", data.name.c_str()));
+    R_ASSERT2(_valid(bone.mTransform), make_string("the pose breaks at the bone: %s ", (*bones)[id]->name.c_str()));
+}
+
+void CKinematics::place_from(const u16 root)
+{
+    const std::span<const BoneTree::Joint> joints = m_tree->from(root);
+    BoneSet moved;
+    for (const BoneTree::Joint& joint : joints)
+        moved.set(joint.bone, moved_by_motions(joint.bone, {}));
+    Fmatrix places[BoneSet::capacity];
+    motion_places(moved, {}, places);
+    for (const auto& [id, parent] : joints)
+    {
+        place_bone(id, bone_instances[id], id == root ? Fidentity : bone_instances[parent].mTransform,
+            moved.test(id) ? &places[id] : nullptr, {});
+    }
+}
+
+void CKinematics::PlaceBones()
+{
+    ScopeLock lock(&m_pose_lock);
+    place_from(m_tree->root());
 }
 
 void CKinematics::Bone_GetAnimPos(
     Fmatrix& pos, u16 id, u8 mask_channel, bool bare, std::span<const poses::Layer> over, float ahead)
 {
     R_ASSERT(id < LL_BoneCount());
+    const BoneSources sources{mask_channel, bare, over, ahead};
     // Sight asks this from a worker while the picture poses the same skeleton.
     ScopeLock lock(&m_pose_lock);
-    CBoneInstance bone = LL_GetBoneInstance(id);
-    place_chain(LL_GetData(id), bone, {mask_channel, bare, over, ahead});
-    pos.set(bone.mTransform);
-}
-
-void CKinematics::Bone_Calculate(CBoneData* bd, Fmatrix* parent)
-{
-    CBoneInstance& bone = LL_GetBoneInstance(bd->GetSelfID());
-    place_bone(*bd, bone, *parent, {});
-    for (CBoneData* child : bd->children)
-        Bone_Calculate(child, &bone.mTransform);
-}
-
-void CKinematics::place_chain(const CBoneData& data, CBoneInstance& bone, const BoneSources& sources)
-{
-    if (data.GetSelfID() == LL_GetBoneRoot())
+    // The bone and what it hangs on, up to the root the skeleton is posed from.
+    u16 chain[BoneSet::capacity];
+    u32 count = 0;
+    BoneSet moved;
+    for (u16 bone = id; bone != BI_NONE; bone = bone == iRoot ? BI_NONE : m_tree->parent(bone))
     {
-        place_bone(data, bone, Fidentity, sources);
-        return;
+        chain[count++] = bone;
+        moved.set(bone, moved_by_motions(bone, sources));
     }
-    const u16 parent_id = data.GetParentID();
-    R_ASSERT(parent_id != BI_NONE);
-    CBoneInstance parent = LL_GetBoneInstance(parent_id);
-    place_chain(LL_GetData(parent_id), parent, sources);
-    place_bone(data, bone, parent.mTransform, sources);
+    Fmatrix places[BoneSet::capacity];
+    motion_places(moved, sources, places);
+    pos.identity();
+    while (count)
+    {
+        const u16 bone = chain[--count];
+        CBoneInstance asked = bone_instances[bone];
+        place_bone(bone, asked, pos, moved.test(bone) ? &places[bone] : nullptr, sources);
+        pos = asked.mTransform;
+    }
 }
 } // namespace xray::render

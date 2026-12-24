@@ -262,7 +262,7 @@ void imotion_position::force_calculate_bones(IKinematicsAnimated& KA)
     VERIFY(K == smart_cast<IKinematics*>(&KA));
     K->HoldPose(false);
 
-    K->Bone_Calculate(&K->LL_GetData(0), &Fidentity);
+    K->PlaceBones();
 
     if (UpdateCallback told = K->GetUpdateCallback())
     {

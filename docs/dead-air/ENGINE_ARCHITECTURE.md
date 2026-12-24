@@ -220,6 +220,12 @@ last: `CBoneInstance::link_body` says whether the bone carries the body or the b
 pose that is not shown (`Bone_GetAnimPos`) brings its own list of layers, or asks for a moment to come, and touches
 nothing.
 
+**The motions of a skeleton are mixed four bones at a time** (`poses::mix`, `src/xrCore/Animation/MotionMix.h`). The bones
+that take part in the same motions are an area; an area is split when a motion starts on a part of it and joined when the
+motion is over, so a motion is read once for all the bones it moves. The skeleton then goes over its bones once, parents
+first (`BoneTree`), and lays the places of the motions, the layers and the bodies over one another. A question about a few
+bones reads the motions of those alone. Sets of bones are `BoneSet`, 256 bones wide.
+
 **A limb reaches for a place, whoever it belongs to** (`limbs`, `src/xrCore/Animation/Limbs.h`): two bones and a foot,
 solved in closed form, along whatever the body calls up. A creature stands by as many of them as its model names, on a
 floor, a slope or a wall. What lies under the feet is asked with the first pose of a frame, by whoever makes it - in a
