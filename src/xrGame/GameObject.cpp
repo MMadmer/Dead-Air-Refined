@@ -36,17 +36,19 @@
 #include "attachment_owner.h"
 #include "attachable_item.h"
 #include "inventory_item.h"
+#include "player/Interaction.h"
+#include "seats/Seat.h"
 #include "InventoryOwner.h"
 #include "Inventory.h"
 #include "HudItem.h"
 #include "triggers/LevelTriggers.h"
 #include "triggers/TriggerWorld.h"
 
-extern MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint);
 
 #ifdef DEBUG
 #include "debug_renderer.h"
 #include "PHDebug.h"
+#include "xrCore/Memory/Scratch.h"
 #endif
 
 static const float base_spu_epsP = 0.05f;
@@ -353,6 +355,12 @@ void CGameObject::OnEvent(const GameEvent& event)
         hit.who = Level().Objects.net_Find(hit.whoID);
         if (!hit.who)
             Msg("! ERROR: hitter object [%d] is NULL on client.", hit.whoID);
+        // The type comes from a script as a number. A hit of no type pushes a thing and is no harm for a living body.
+        if (hit.hit_type > ALife::eHitTypeMax || (hit.hit_type == ALife::eHitTypeMax && cast_entity_alive()))
+        {
+            Msg("! [%s] takes no hit of type %u", cName().c_str(), u32(hit.hit_type));
+            break;
+        }
         TakeHit(hit);
     }
     break;
@@ -1333,8 +1341,8 @@ void render_box(
         return;
 
     Fmatrix matrix;
-    Fvector* points = (Fvector*)xr_alloca(visible_bone_count * 8 * sizeof(Fvector));
-    Fvector* I = points;
+    const ScratchScope scratch;
+    ScratchVector<Fvector> points(scratch, size_t(visible_bone_count) * 8);
     for (u16 i = 0; i < bone_count; ++i)
     {
         if (!kinematics->LL_GetBoneVisible(i))
@@ -1343,7 +1351,6 @@ void render_box(
         const Fobb& obb = kinematics->LL_GetData(i).obb;
         if (fis_zero(obb.m_halfsize.square_magnitude()))
         {
-            VERIFY(visible_bone_count > 1);
             --visible_bone_count;
             continue;
         }
@@ -1365,34 +1372,36 @@ void render_box(
             Fvector().set(-1.f, +1.f, +1.f), Fvector().set(-1.f, +1.f, -1.f), Fvector().set(+1.f, +1.f, +1.f),
             Fvector().set(+1.f, +1.f, -1.f), Fvector().set(+1.f, -1.f, +1.f), Fvector().set(+1.f, -1.f, -1.f)};
 
-        for (u32 i = 0; i < 8; ++i, ++I)
-            matrix.transform_tiny(*I, local_points[i]);
+        for (const Fvector& point : local_points)
+            matrix.transform_tiny(points.emplace_back(), point);
     }
 
-    VERIFY(visible_bone_count);
+    if (!visible_bone_count)
+        return;
     if (visible_bone_count == 1)
     {
         renderer.draw_obb(matrix, color);
         return;
     }
 
-    VERIFY((I - points) == (visible_bone_count * 8));
-    MagicBox3 box = MagicMinBox(visible_bone_count * 8, points);
-    box.ComputeVertices(points);
+    VERIFY(points.size() == size_t(visible_bone_count) * 8);
+    MagicBox3 box = MagicMinBox(int(points.size()), points.data());
+    Fvector corners[8];
+    box.ComputeVertices(corners);
 
     Fmatrix result;
     result.identity();
 
     result.c = box.Center();
 
-    result.i.sub(points[3], points[2]).normalize();
-    result.j.sub(points[2], points[1]).normalize();
-    result.k.sub(points[2], points[6]).normalize();
+    result.i.sub(corners[3], corners[2]).normalize();
+    result.j.sub(corners[2], corners[1]).normalize();
+    result.k.sub(corners[2], corners[6]).normalize();
 
     Fvector scale;
-    scale.x = points[3].distance_to(points[2]) * .5f;
-    scale.y = points[2].distance_to(points[1]) * .5f;
-    scale.z = points[2].distance_to(points[6]) * .5f;
+    scale.x = corners[3].distance_to(corners[2]) * .5f;
+    scale.y = corners[2].distance_to(corners[1]) * .5f;
+    scale.z = corners[2].distance_to(corners[6]) * .5f;
     result.mulB_43(Fmatrix().scale(scale));
 
     renderer.draw_obb(result, color);
@@ -1441,3 +1450,27 @@ void CGameObject::set_tip_text(LPCSTR new_text) { m_sTipText = new_text; }
 void CGameObject::set_tip_text_default() { m_sTipText = nullptr; }
 bool CGameObject::nonscript_usable() { return m_bNonscriptUsable; }
 void CGameObject::set_nonscript_usable(bool usable) { m_bNonscriptUsable = usable; }
+
+Interaction CGameObject::interaction(CActor& player)
+{
+    Interaction offer = own_interaction(player);
+    if (m_sTipText)
+        offer.tip = m_sTipText;
+    return offer;
+}
+
+Interaction CGameObject::own_interaction(CActor& /*player*/)
+{
+    static const shared_str get_in = "car_character_use", take = "inventory_item_use";
+    if (Parts::Seats* const seats = part<Parts::Seats>())
+    {
+        Interaction offer{Interaction::Kind::Seat, {}, seats->host().reach()};
+        const Seat* const seat = seats->host().holds_together() ? seats->first_free() : nullptr;
+        if (seat)
+            offer.tip = seat->def().hint.empty() ? get_in : seat->def().hint;
+        return offer;
+    }
+    if (const CInventoryItem* const item = cast_inventory_item(); item && item->CanTake())
+        return {Interaction::Kind::Item, take};
+    return {};
+}

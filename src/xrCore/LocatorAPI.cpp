@@ -973,6 +973,15 @@ void CLocatorAPI::file_list_close(xr_vector<pstr>*& lst)
     }
 }
 
+xr_vector<pcstr> CLocatorAPI::names_beginning_with(pcstr prefix)
+{
+    check_pathes();
+    const xr_vector<file*> files = m_files->beginning_with(prefix);
+    xr_vector<pcstr> names(files.size());
+    std::ranges::transform(files, names.begin(), &file::name);
+    return names;
+}
+
 size_t CLocatorAPI::file_list(FS_FileSet& dest, pcstr path, u32 flags /*= FS_ListFiles*/, pcstr mask /*= nullptr*/)
 {
     R_ASSERT(path);

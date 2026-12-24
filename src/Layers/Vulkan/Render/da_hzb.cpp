@@ -126,9 +126,9 @@ bool make_texture(Pyramid& p, u32 w, u32 h, u32 most, gvk::Format format)
     desc.SampleDesc.Count = 1;
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = gvk::BIND_SHADER_RESOURCE | gvk::BIND_UNORDERED_ACCESS;
-    if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &p.tex)) ||
-        FAILED(HW.pDevice->CreateShaderResourceView(p.tex, nullptr, &p.srv)) ||
-        FAILED(HW.pDevice->CreateUnorderedAccessView(p.tex, nullptr, &p.uav)))
+    if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, nullptr, &p.tex)) ||
+        gvk::Failed(HW.pDevice->CreateShaderResourceView(p.tex, nullptr, &p.srv)) ||
+        gvk::Failed(HW.pDevice->CreateUnorderedAccessView(p.tex, nullptr, &p.uav)))
     {
         release_texture(p);
         return false;
@@ -150,8 +150,8 @@ bool make_shared()
     gvk::SubresourceData data{};
     data.pSysMem = &zero;
     data.SysMemPitch = sizeof(zero);
-    if (FAILED(HW.pDevice->CreateTexture2D(&desc, &data, &g.count_tex)) ||
-        FAILED(HW.pDevice->CreateUnorderedAccessView(g.count_tex, nullptr, &g.count_uav)))
+    if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, &data, &g.count_tex)) ||
+        gvk::Failed(HW.pDevice->CreateUnorderedAccessView(g.count_tex, nullptr, &g.count_uav)))
     {
         _RELEASE(g.count_tex);
         return false;
@@ -252,8 +252,8 @@ void da_hzb_keep_previous(CBackend& cmd)
         gvk::Texture2DDesc desc;
         g.cull.tex->GetDesc(&desc);
         desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
-        if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &g.prev_tex)) ||
-            FAILED(HW.pDevice->CreateShaderResourceView(g.prev_tex, nullptr, &g.prev_srv)))
+        if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, nullptr, &g.prev_tex)) ||
+            gvk::Failed(HW.pDevice->CreateShaderResourceView(g.prev_tex, nullptr, &g.prev_srv)))
         {
             release_previous();
             return;

@@ -59,6 +59,28 @@ static void DumpSpatialStatistics(IGameFont& font, const SpatialIndex& index)
     font.OutNext("- laid out:      %u times", counts.layouts);
 }
 
+static void DumpSoundStatistics(IGameFont& font)
+{
+    constexpr float silent = -70.f; // LUFS: a quieter bus is not worth a line
+
+    CSound_stats stats;
+    GEnv.Sound->statistic(&stats, nullptr);
+    font.OutNext("*** SOUND:    %2.2fms, up to %2.2fms", stats._update, stats._update_longest);
+    font.OutNext("Playing:      %u", stats._simulated);
+    font.OutNext("Voices:       %u, %u fade out", stats._rendered, stats._leaving);
+    font.OutNext("Streams:      %u, dry %u", stats._streams, stats._dry);
+    font.OutNext("Cut:          %u", stats._cut);
+    font.OutNext("Ways, rays:   %u, %u", stats._looks, stats._rays);
+    font.OutNext("Events:       %u", stats._events);
+    font.OutNext("Decoded:      %u, %u MB", stats._decoded, u32(stats._decoded_bytes >> 20));
+    font.OutNext("    HIT/MISS: %u/%u", stats._hits, stats._misses);
+    font.OutNext("MIXER:        %2.2fms, up to %2.2fms", stats._mixer, stats._mixer_longest);
+    font.OutNext("HELD BACK:    %2.1f dB", stats._held_back);
+    for (const CSound_stats::Bus& bus : stats._buses)
+        if (bus.name && bus.loudness > silent)
+            font.OutNext("%12s: %3.1f LUFS, %2.1f dB", bus.name, bus.loudness, bus.ducked);
+}
+
 void CStats::Show()
 {
     gTestTimer0.FrameEnd();
@@ -88,7 +110,7 @@ void CStats::Show()
         font.OutSet(200, 0);
         GEnv.Render->DumpStatistics(font, alertPtr);
         font.OutSkip();
-        GEnv.Sound->DumpStatistics(font, alertPtr);
+        DumpSoundStatistics(font);
         font.OutSkip();
         pInput->DumpStatistics(font, alertPtr);
         font.OutSkip();

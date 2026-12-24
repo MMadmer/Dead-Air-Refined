@@ -1,0 +1,13 @@
+; A sound far away that is played again while it is still on its way is heard twice, each time when it has come.
+[scene]
+seconds = 3
+[sound]
+file     = burst
+position = 0, 0, 350
+range    = 100, 2000
+start    = 0.2
+again    = 0.7
+[expect]
+starts       = 2
+start.first  = 1.2, 0.05
+start.second = 1.7, 0.05

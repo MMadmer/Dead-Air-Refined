@@ -232,8 +232,6 @@ target_sources_grouped(
     Navigation/PathManagers/path_manager_level_confined.h
     Navigation/PathManagers/path_manager_level_nearest_vertex.h
     Navigation/PathManagers/path_manager_level_nearest_vertex_inline.h
-    Navigation/PathManagers/path_manager_level_straight_line.h
-    Navigation/PathManagers/path_manager_level_straight_line_inline.h
 )
 
 target_sources_grouped(
@@ -245,7 +243,6 @@ target_sources_grouped(
     Navigation/PathManagers/path_manager_params_game_level.h
     Navigation/PathManagers/path_manager_params_game_vertex.h
     Navigation/PathManagers/path_manager_params_nearest_vertex.h
-    Navigation/PathManagers/path_manager_params_straight_line.h
 )
 
 target_sources_grouped(

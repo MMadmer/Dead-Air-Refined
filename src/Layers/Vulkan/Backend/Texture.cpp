@@ -213,12 +213,12 @@ gvk::Resource* mipless_placeholder(const u8* file, const img::DdsImage& dds)
     desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
     const gvk::SubresourceData init{data, bytes, bytes};
     gvk::Texture2D* texture = nullptr;
-    return SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, &init, &texture)) ? texture : nullptr;
+    return gvk::Succeeded(HW.pDevice->CreateTexture2D(&desc, &init, &texture)) ? texture : nullptr;
 }
 
 // Creates the resource of a described file; `pixels` is the mapped file when the description is in place, the
 // decoded buffer otherwise. The subresources are listed by array layer, then by mip: the order of the device.
-HRESULT create_texture_from_dds(const u8* pixels, const img::DdsImage& dds, UINT miscFlags, gvk::Resource** result)
+gvk::Result create_texture_from_dds(const u8* pixels, const img::DdsImage& dds, UINT miscFlags, gvk::Resource** result)
 {
     const img::DdsInfo& info = dds.info;
     xr_vector<gvk::SubresourceData> subresources;
@@ -226,7 +226,7 @@ HRESULT create_texture_from_dds(const u8* pixels, const img::DdsImage& dds, UINT
     for (const img::Subresource& subresource : dds.subresources)
     {
         if (subresource.slice_pitch > std::numeric_limits<UINT>::max())
-            return E_FAIL;
+            return gvk::Result::Failed;
         gvk::SubresourceData& data = subresources.emplace_back();
         data.pSysMem = pixels + subresource.offset;
         data.SysMemPitch = subresource.row_pitch;
@@ -243,7 +243,7 @@ HRESULT create_texture_from_dds(const u8* pixels, const img::DdsImage& dds, UINT
         outputHeight = (outputHeight + 3u) & ~3u;
     }
     const gvk::Format format = to_gvk_format(info.format);
-    HRESULT createResult = E_FAIL;
+    gvk::Result createResult = gvk::Result::Failed;
 
     switch (info.dimension)
     {
@@ -296,7 +296,7 @@ HRESULT create_texture_from_dds(const u8* pixels, const img::DdsImage& dds, UINT
         break;
     }
     default:
-        return E_FAIL;
+        return gvk::Result::Failed;
     }
     return createResult;
 }
@@ -517,7 +517,7 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize, DaTextureTai
     if (described && tail && tail->top)
         describe_tail(ddsData, img_size, options, dds, *tail);
     const bool fastLoaded = described && (!((dds.kept_width | dds.kept_height) & 3u) || dds.kept_mips == 1) &&
-        SUCCEEDED(create_texture_from_dds(ddsData, dds, 0, &pTexture2D));
+        gvk::Succeeded(create_texture_from_dds(ddsData, dds, 0, &pTexture2D));
     probe.sample.create_ms = da_texload_ms_since(fastStart);
     if (fastLoaded)
     {
@@ -570,11 +570,11 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize, DaTextureTai
         });
 
         const u64 createStart = da_texload_ticks();
-        const HRESULT hresult =
+        const gvk::Result created =
             create_texture_from_dds(dds.in_place ? ddsData : decoded.data(), dds, dds.info.misc_flags, &pTexture2D);
         probe.sample.create_ms += da_texload_ms_since(createStart);
 
-        if (SUCCEEDED(hresult))
+        if (gvk::Succeeded(created))
         {
             // OK
             ret_msize = calc_texture_size(int(dds.first_mip), dds.kept_mips, img_size);
@@ -589,12 +589,8 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize, DaTextureTai
             options.no_16bpp = true; // System isn't WDDM 1.2 compliant
         else if (i == 2)
             options.force_rgb = true; // Not even WDDM 1.1 compliant
-        else if (i == 3)
-            Msg("! Could not load texture [%s] after %d attempts", fn, i);
         else
-        {
-            NODEFAULT;
-        }
+            Msg("! Could not load texture [%s] after %d attempts", fn, i);
     }
 
     FS.r_close(S);

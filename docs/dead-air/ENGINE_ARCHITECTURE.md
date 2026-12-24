@@ -134,9 +134,9 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
 | PostPhysics | interpolated poses are published, the player's place first of all; where the movers are is read off their bodies; debris takes its steps |
 | Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
-| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the view the first-person hands hang on, the weapon; what follows all of them: contacts with surfaces, the listener |
+| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the view the first-person hands hang on, the weapon; what follows all of them: contacts with surfaces, the bodies in the world, the listener |
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
-| Pose | the first-person hands and all they hold are placed and posed, once; the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; the weapons settle in the hands of others and the light fixtures at the bones that hold them; from here to End a pose stands still |
+| Pose | who came or went among the restrictors is put into the lists of the creatures; the first-person hands and all they hold are placed and posed, once; the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; the weapons settle in the hands of others and the light fixtures at the bones that hold them; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, what the entities hear of their objects |
 | End | queues are swapped; what is due but in no hurry takes the time the frame has to spare |
@@ -299,13 +299,15 @@ thread that owns it. `src/tests/jobs_tests.cpp` holds the rules; its suite `jobs
 for takes to begin and a loop of the frame to end, alone and beside a background that is full.
 
 **Scratch memory.** A list that is built, read and forgotten within one call is a `ScratchVector` in a `ScratchScope`
-(`src/xrCore/Memory/Scratch.h`): room in an arena of the calling thread, given back when the scope ends, so what runs per
-frame and on several threads at once asks the heap for nothing. A list kept in a `static` or `thread_local` variable is no
-substitute: a thread that waits may run the same function again before the first call returns. Only a step the frame takes
-once, on one thread, may keep one - the package of the lamps, the light grid, the plan of the plants -; what a view, an
-object or a turn of a loop calls has none. The scopes of a thread end in the opposite order to that in which they opened,
-only the last one opened takes room, and no pointer into it is kept. What is handed from one part of the frame to another
-belongs to the part that made it. `src/tests/scratch_tests.cpp` holds the rules.
+(`src/xrCore/Memory/Scratch.h`): room in an arena of the calling thread, given back when the scope ends, so what runs
+per frame and on several threads at once asks the heap for nothing. The stack is not asked either: a length that
+content, a save or the player decides would end it, and `alloca` stands nowhere in `src`. A list kept in a `static` or
+`thread_local` variable is no substitute: a thread that waits may run the same function again before the first call
+returns. Only a step the frame takes once, on one thread, may keep one - the package of the lamps, the light grid, the
+plan of the plants -; what a view, an object or a turn of a loop calls has none. The scopes of a thread end in the
+opposite order to that in which they opened, only the last one opened takes room, and no pointer into it is kept. What
+is handed from one part of the frame to another belongs to the part that made it. `src/tests/scratch_tests.cpp` holds
+the rules.
 
 `Random` is a stream of numbers of its own on every thread (`src/xrCore/_random.h`), grown from one seed of the process,
 which `-random_seed <number>` sets; the main thread's is stream zero, so its numbers can be repeated. What has to come
@@ -418,13 +420,14 @@ a space of its own finds its way by itself in `move()`.
 - `Nav::Crossing` is a body's place on a link by the time since it began. The line of a way ends where a link begins; the
   body is led over it and asks for the line past it (`CMovementManager::begin_crossing`).
 - What the restrictors a creature minds come to is a `CRestrictionSnapshot`: the places and the nodes it may be at, the nodes
-  its ways may not go over, the nearest place it may be at. It is made once and does not change, so workers ask it
-  without a lock. The background begins it as soon as a creature minds the list; who asks earlier makes it himself, and
-  others who ask in that moment wait for him. The same goes for the two things a snapshot finds out for the first who needs
-  them: which nodes of the border lie beside open ones, and what the border makes of a cluster of the ground. Creatures that
-  mind the same restrictors share one. The game thread puts another in its place, while no worker asks: when
-  a creature's list changes, and when a restrictor comes, goes or becomes of another type. While one of a list is not on the
-  level, the list holds nobody (`CSpaceRestrictionManager`).
+  its ways may not go over, the nearest place it may be at. It is made once and does not change, so once it is made
+  workers ask it without a lock; whoever asks before that makes it, and whoever asks while it is made waits for it. The same
+  goes for the two things a snapshot finds out for the first who needs them: which nodes of the border lie beside open ones,
+  and what the border makes of a cluster of the ground. Creatures that mind the same restrictors share one. The game thread
+  puts another in its place, while no worker asks: a creature's own list as it changes, and what everybody minds once a
+  frame, in Pose - however many restrictors came or went, the lists are put together once and the background is given what
+  they come to (`CSpaceRestrictionManager::settle`). As a level is left nothing is put together any more. While one of a
+  list is not on the level, the list holds nobody. In a profile it is `restrictors: made` and `restrictors: waited for`.
 - The nodes of a restrictor - those it touches, those it holds whole, those its edge goes through - are sets of bits
   (`LevelGraph::CNodeSet`), read off its `Volume` once for all who mind it. Whether a node is open is a bit or two, and the
   border of a way is closed and opened in the mask of a worker (`LevelGraph::CNodeMask`) by words of 64 nodes.
@@ -619,6 +622,32 @@ part is one pose and one cycle, however often it changes its mind. The old cycle
 would have faded away, for those who wait for it. The hands of the player are the exception (`LL_KeepAuthoredBlends`):
 their cycles are made to go on together.
 
+**The player's hands have one owner at a time** (`hands::Director`, `src/xrGame/player/HandsDirector.h`; the hands hold
+it). Whoever needs them - a script, a load, a ladder, a seat, a scene, the PDA, a creature, a roll, a death - asks with a
+request: who he is, which hands, which slots stay shut, whether the left hand's item goes away and whether there is time to
+lower anything. He gets a ticket, and a `HandsHold` as a member gives it back with him. The strongest owner has the hands;
+the others stay in the list and have them back when he has gone, in whatever order they came and went. What lies in the
+slots has the hands whenever nobody else asks, and nothing is ever moved out of a slot for it: the inventory follows the
+revision of the list (`CInventory::FollowHands`), the item of the left hand looks at it, and whoever shows something of his
+own is a `Guest`, told once a frame when the hands become his or are taken. Nobody hides the weapon in a way of his own,
+and nobody waits for somebody else by a clock. What the hands show need not be an item: they know it as an `InHands`, and
+a device of the player's own (`PdaInHands`) is put there without an object, a slot or a script.
+
+**What the player means by his look is found once a frame** (`InteractionFocus`, `src/xrGame/player/`), right after his
+camera: one ray of the crosshair, which the depth of field, the weapon in front of a wall and the scripts read as well; the
+object it lies on, if that is near enough for what it offers; and the item his hands would take - the one pointed at, else
+the nearest to the look within reach that nothing hides, and it stays the one until another is clearly nearer
+(`FocusScore.h`). An object says itself what it offers and in which words (`CGameObject::interaction`): the text of a script
+goes before its own. The tip and the icon on the screen, the Use key and the carrying of things ask the focus alone, so what
+is shown is what is done; one press takes one item.
+
+**What time does to a living body is a function of numbers** (`src/xrGame/condition/Vitals.h`). `vitals::State` is the body
+of a creature - its health, power, dose and wounds, what was done to it since the last step and the rates it changes by -
+and `vitals::Needs` what the player's body asks for besides: hunger, drink and medicines. Both are copyable values. `pass`
+steps them over a short stretch and touches nothing else; what comes of it - an effect on the screen, a sound, the weight
+he can carry, death - is done by the condition of the object, which gathers what is around the body (`vitals::Around`)
+before and looks at the state after. A sleep takes the same steps one after another, and its forecast takes them on a copy.
+
 **The first-person hands are one model, posed once a frame** (`player_hud::pose`, `src/xrGame/da_hud_hands.h`). Whatever
 moves them - the view, a motion, an item taken or put away, a scene, the place of a seat - says that they have changed;
 the system "hands" at the start of the phase Pose places and poses them, then what hangs on them: the item of a scene, the
@@ -745,8 +774,8 @@ planes, corners or distances of a shape of his own.
 (`src/xrGame/triggers`). Such an object is a `TriggerVolume` (`CGameObject::cast_trigger_volume`): it says whom it takes
 and is told who came and who left; it searches for nobody. Every move the spatial index hears of goes to the
 `TriggerWorld` as well, which tries the thing against the boxes of all the volumes and then against the volumes
-themselves; a volume at rest costs its turn a look at the few it knows, and only one that is new or has moved asks the
-index for what is around it.
+themselves; a volume at rest costs its turn a look at the few it knows. Only one that is new asks the index for what is
+around it, and one that moves does so every two metres of its way: it is told of what is that far ahead of it.
 
 - **When.** Once a frame, after the turns of the scheduler (`LevelTriggers::update`), so a thing is met in the frame it
   comes in and not with the next turn of the zone. The zone's own turn decides what it does to those inside, and asks
@@ -804,6 +833,15 @@ materials, the nearest first and each kind within its budget. A contact that wil
 handed over; the steps have a list of their own, and of more contacts than there is room for the farthest are left out
 and counted in the log. What a ray finds under a thing - the point, the normal,
 the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
+
+**A body in the world** - the player on his feet, a creature, a vehicle that moves - is a `Presence`
+(`src/xrGame/presence.h`). Its object tells of it once a frame, in its update: where it stands, its mass, its breadth. One
+pass of Camera finds what everybody would otherwise work out for himself - how it moved since the last frame, where its
+feet are and how fast each goes, how deep it stands in water and how hard it broke the surface - and shows it to a table
+of services: the grass it lays, the wind that pushes it, the water it stirs, the ice that bears it, the snow it treads.
+They ask the presence and never whose it is; a service that remembers something of a body keeps it by the object's number
+and is told when the body is gone. The player, the creatures and the vehicles know none of them. A new thing that answers
+to bodies is a row of that table.
 
 **What a broken thing falls into** is debris (`src/xrGame/debris.h`), not objects of the level: boxes that fall, slide
 and rest, in one pass of PostPhysics. A body that moves looks about once a frame with two or three short rays, 192 bodies
@@ -867,6 +905,10 @@ tolerance it is held to. The last line of a record, `trace`, is a hash of every 
 long as the solver and its input do, so a change that only moves code keeps it. A change of the solver records the scenes
 again and answers for every number that left its tolerance.
 
+`VERIFY` and its relatives are empty in a release, their arguments with them: what stands inside one asks and does nothing else.
+`tools/check/asserts.py` holds every assertion of `src` to it. What has to be done is done outside, and what a release has to
+know too is `R_ASSERT` or an answer to the caller.
+
 A file may come from anywhere: an old mod, a module, a download that was cut. Its reader takes every count for what the
 file claims, not for what it holds: `IReader::fits(count, record)` and `IReader::whole` (`src/xrCore/FS.h`) say how many
 records are there. What is asked for past the end of an `IReader` or a `NET_Packet` comes as zeros, leaves it at its end and is
@@ -885,8 +927,8 @@ is made of").
 What the operating system does is asked of `src/xrCore/Platform` (threads and their priorities, the processor's
 topology, signals and waits on addresses, pages of memory, files and mapped files, atomic renames, processes, the programs
 it starts and the names it shares with them, what tells one computer from another, faults and the stacks of threads, the
-local time, libraries loaded by name, the videos the system decodes) and of SDL (windows, input, display modes, the
-clipboard). The headers of the layer are one for both systems; `Platform/Windows` and `Platform/Linux` each implement
+sampling of what they do and the names of that code, the local time, libraries loaded by name, the videos the system
+decodes) and of SDL (windows, input, display modes, the clipboard). The headers of the layer are one for both systems; `Platform/Windows` and `Platform/Linux` each implement
 all of them, and CMake takes the folder of the system it builds for. A Windows header, type or macro stays inside a
 `.cpp` of that layer, of the renderer's swapchain, or of a service that has no other form (the pictures of a GIF, the
 installer, and `xrServices/KeyStore.cpp`: the secrets Windows keeps for the user and the key it signs a review with).
@@ -909,8 +951,9 @@ where a library comes from on a system in the file of that system (`XRay.Depende
 - **Text** the game reads (scripts, configs, string tables) is Windows-1251 and stays so: it is converted by the engine's
   own table (`Text/CodePage.h`), never by the system's locale. File names and everything the engine writes for itself are
   UTF-8 inside and become the system's form in the platform layer.
-- **Types and macros**: sizes are spelled (`u32`, `s64`), never `long`; no `DWORD`, `HANDLE`, `TCHAR`, `__try`,
-  `__forceinline` or `_alloca` outside the platform layer and `src/Common/Compiler.inl`, whose names stand for them.
+- **Types and macros**: sizes are spelled (`u32`, `s64`), never `long`; no `DWORD`, `HANDLE`, `TCHAR`, `HRESULT`, `__try` or
+  `__forceinline` outside the platform layer and `src/Common/Compiler.inl`, whose names stand for them. A thread sleeps by
+  `std::this_thread::sleep_for` and gives its turn away by `Platform::yield`; a library is loaded by `Platform::Library`.
   Code is standard C++23 that Clang compiles too.
 - **Libraries** are ones that exist on both systems: SDL3, Vulkan, OpenAL Soft, Jolt, LuaJIT, mimalloc, zstd, Ogg/Vorbis.
   A Windows-only one stands behind an interface with the reason written beside it. The network is asked through `xrNet`

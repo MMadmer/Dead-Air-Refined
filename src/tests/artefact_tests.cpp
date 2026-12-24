@@ -155,10 +155,8 @@ TEST(detector, a_lamp_burns_as_long_as_it_is_in_the_hands_unless_its_section_say
 
 TEST(detector, the_torch_shines_for_the_lamps_that_say_so)
 {
-    CHECK(read_def<DetectorDef>("[device_flashlight]\nlight_enabled = true\n", "device_flashlight").lamp.by_torch);
-    CHECK(read_def<DetectorDef>("[device_glowstick_red]\nlight_enabled = true\n", "device_glowstick_red").lamp.by_torch);
     CHECK(read_def<DetectorDef>("[my_lamp]\nlight_by_torch = true\n", "my_lamp").lamp.by_torch);
-    CHECK(!read_def<DetectorDef>("[device_flashlight]\nlight_by_torch = false\n", "device_flashlight").lamp.by_torch);
+    CHECK(!read_def<DetectorDef>("[my_lamp]\nlight_enabled = true\n", "my_lamp").lamp.by_torch);
 }
 
 TEST(detector, the_nearer_the_thing_the_more_often_and_the_higher_it_sounds)

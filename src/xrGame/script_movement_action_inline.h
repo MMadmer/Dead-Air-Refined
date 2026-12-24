@@ -58,24 +58,6 @@ IC CScriptMovementAction::CScriptMovementAction(MonsterSpace::EScriptMonsterMove
 }
 
 // --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-IC void CScriptMovementAction::SetBodyState(const MonsterSpace::EBodyState tBodyState)
-{
-    m_tBodyState = tBodyState;
-    m_bCompleted = false;
-}
-
-IC void CScriptMovementAction::SetMovementType(const MonsterSpace::EMovementType tMovementType)
-{
-    m_tMovementType = tMovementType;
-    m_bCompleted = false;
-}
-
-IC void CScriptMovementAction::SetPathType(const DetailPathManager::EDetailPathType tPathType)
-{
-    m_tPathType = tPathType;
-    m_bCompleted = false;
-}
-
 IC void CScriptMovementAction::SetPatrolPath(const CPatrolPath* path, const shared_str& path_name)
 {
     m_path = path;
@@ -94,18 +76,6 @@ IC void CScriptMovementAction::SetPosition(const Fvector& tPosition)
 IC void CScriptMovementAction::SetSpeed(float fSpeed)
 {
     m_fSpeed = fSpeed;
-    m_bCompleted = false;
-}
-
-IC void CScriptMovementAction::SetPatrolStart(EPatrolStartType tPatrolPathStart)
-{
-    m_tPatrolPathStart = tPatrolPathStart;
-    m_bCompleted = false;
-}
-
-IC void CScriptMovementAction::SetPatrolStop(EPatrolRouteType tPatrolPathStop)
-{
-    m_tPatrolPathStop = tPatrolPathStop;
     m_bCompleted = false;
 }
 

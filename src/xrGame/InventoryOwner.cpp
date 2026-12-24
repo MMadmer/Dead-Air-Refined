@@ -536,13 +536,7 @@ void CInventoryOwner::set_money(u32 amount, bool bSendEvent)
 }
 
 bool CInventoryOwner::use_default_throw_force() { return true; }
-float CInventoryOwner::missile_throw_force()
-{
-    NODEFAULT;
-#ifdef DEBUG
-    return (0.f);
-#endif
-}
+float CInventoryOwner::missile_throw_force() { return 0.f; }
 
 bool CInventoryOwner::use_throw_randomness() { return true; }
 bool CInventoryOwner::is_alive()

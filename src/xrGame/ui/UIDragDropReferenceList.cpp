@@ -170,8 +170,8 @@ void CUIDragDropReferenceList::UpdateLabels()
     {
         string32 tmp;
         xr_sprintf(tmp, m_translation_id, i + 1);
-        pcstr str = StringTable().translate(tmp).c_str();
-        strncpy_s(tmp, sizeof(tmp), str, 3);
+        const shared_str str = StringTable().translate(tmp);
+        strncpy_s(tmp, sizeof(tmp), str.c_str(), 3);
         if (tmp[2] == ',')
             tmp[2] = '\0';
         m_labels[i]->SetTextST(tmp);

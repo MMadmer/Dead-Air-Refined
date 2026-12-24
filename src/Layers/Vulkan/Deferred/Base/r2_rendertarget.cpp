@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "xrEngine/Environment.h"
+#include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/ResourceManager.h"
 #include "Layers/Vulkan/Render/blenders/uber_deffer.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_marker.h"
@@ -230,6 +231,15 @@ CRenderTarget::CRenderTarget()
         const u32 dw = Device.dwWidth, dh = Device.dwHeight;
         u32 w = Device.dwRenderWidth, h = Device.dwRenderHeight;
         const bool hdr = HW.OutputIsHdr();
+        u32 frame_options = da_rt_frame_options();
+        if (upscale)
+            frame_options |= FrameUpscale;
+        if (hdr)
+            frame_options |= FrameHdr;
+        if (options.advancedpp)
+            frame_options |= FrameAdvanced;
+        frame_memory = xr_make_unique<FrameMemory>(FrameSetup{frame_options, w, h, dw, dh});
+
         rt_Base.resize(HW.BackBufferCount);
         for (u32 i = 0; i < HW.BackBufferCount; i++)
         {
@@ -253,7 +263,7 @@ CRenderTarget::CRenderTarget()
 
         rt_Position.create(r2_RT_P, w, h, gvk::FMT_A16B16G16R16F, 1);
         // The scene as combine_1 left it ("$user$ssr"; effects_water.s binds it to s_image).
-        rt_SSR.create(r2_RT_SSR, w, h, kSceneFormat, 1);
+        rt_SSR.create(*frame_memory, FrameTarget::SceneGrab);
         // The baked water map is the answer to "is there water at this XZ, at what height, over
         // what bed, how far is the bank" that the surface, the underwater pass, the caustics and
         // the ripple boundaries all need. It is NOT a render target - nothing draws into it - so
@@ -307,13 +317,13 @@ CRenderTarget::CRenderTarget()
             ps_r__visor_drops_active = 0;
 
         // select albedo & accum
-        rt_Color.create(r2_RT_albedo, w, h, gvk::FMT_A8R8G8B8, 1);
-        rt_Accumulator.create(r2_RT_accum, w, h, gvk::FMT_A16B16G16R16F, 1);
+        rt_Color.create(*frame_memory, FrameTarget::Color);
+        rt_Accumulator.create(*frame_memory, FrameTarget::Accumulator);
 
         // generic RTs
-        rt_Generic_0.create(r2_RT_generic0, w, h, kSceneFormat, 1);
-        rt_Generic_1.create(r2_RT_generic1, w, h, gvk::FMT_A8R8G8B8, 1);
-        rt_Generic.create(r2_RT_generic, w, h, kSceneFormat, 1);
+        rt_Generic_0.create(*frame_memory, FrameTarget::Generic0);
+        rt_Generic_1.create(*frame_memory, FrameTarget::Generic1);
+        rt_Generic.create(*frame_memory, FrameTarget::Generic);
         // 3D PDA UI target is created LAZILY in BeforeWorldRender on first demand: a full
         // device-size RGBA8 (~14.7 MB at 1440p) that only 3D-PDA-capable installs ever
         // sample must not tax everyone else. Full device size on purpose - the UI canvas,
@@ -325,26 +335,23 @@ CRenderTarget::CRenderTarget()
         // Same format as the base depth so CopyResource works; the passes after the G-buffer
         // read it to tell first-person pixels apart (da_first_person.h).
         rt_depth_copy.create(r2_RT_depth_copy, w, h, HW.Caps.fDepth, 1);
-        // Wide gradients added to the scene, with a mask in the alpha.
-        rt_SunShaftsMask.create(r2_RT_SunShaftsMask, w, h, gvk::FMT_A16B16G16R16, 1);
-        rt_SunShaftsMaskSmoothed.create(r2_RT_SunShaftsMaskSmoothed, w, h, gvk::FMT_A16B16G16R16, 1);
-        rt_SunShaftsPass0.create(r2_RT_SunShaftsPass0, w, h, gvk::FMT_A16B16G16R16, 1);
-        // The SMAA working targets are made by its first pass (phase_smaa): another antialiasing spends no memory on them.
+        rt_SunShaftsMask.create(*frame_memory, FrameTarget::SunShaftsMask);
+        rt_SunShaftsMaskSmoothed.create(*frame_memory, FrameTarget::SunShaftsMaskSmoothed);
+        rt_SunShaftsPass0.create(*frame_memory, FrameTarget::SunShaftsPass0);
+        rt_smaa_edges.create(*frame_memory, FrameTarget::SmaaEdges);
+        rt_smaa_blend.create(*frame_memory, FrameTarget::SmaaBlend);
         // The TAA's history pair, 16-bit: the resolve takes 0.06 of a new frame, and a history of ten bits rounds away
         // every correction under 8/1023, so it never converges back to the sharp frame once the camera stops.
         rt_taa_history.create(r2_RT_taa_history, w, h, gvk::FMT_A16B16G16R16, 1);
         rt_taa_resolve.create(r2_RT_taa_resolve, w, h, gvk::FMT_A16B16G16R16, 1);
         // The reactive mask at render size: the upscalers read it, and native TAA too (the pixels the
         // forward passes painted over the opaque scene take the current frame's weight).
-        // Streamline's Vulkan side has no R8_UNORM among the formats it describes images by.
-        rt_Reactive.create(r2_RT_reactive, w, h, gvk::FMT_R16F, 1);
+        rt_Reactive.create(*frame_memory, FrameTarget::Reactive);
         // The upscale slot (da_upscaler.h): the upscaler's output.
-        if (upscale)
-            rt_Upscaled.create(r2_RT_upscaled, dw, dh, gvk::FMT_A16B16G16R16F, 1, { CRT::CreateUAV });
+        rt_Upscaled.create(*frame_memory, FrameTarget::Upscaled);
         // The frame combine_2 and the flares draw into for phase_pp where rt_Color cannot hold it: an upscaler's is of
         // the display's size, an HDR one goes above 1.
-        if (upscale || hdr)
-            rt_PostDisplay.create(r2_RT_post_display, dw, dh, hdr ? gvk::FMT_A16B16G16R16F : gvk::FMT_A8R8G8B8, 1);
+        rt_PostDisplay.create(*frame_memory, FrameTarget::PostDisplay);
         // The motion vectors: MRT 2 of the G-buffer on the frames that want them (see
         // phase_scene_begin), read by TAA, the upscalers and frame generation.
         rt_Velocity.create(r2_RT_velocity, w, h, gvk::FMT_G16R16F, 1);
@@ -355,8 +362,7 @@ CRenderTarget::CRenderTarget()
         da_rt_targets_create(*this);
 
         // The volumetric lights gather here.
-        if (options.advancedpp)
-            rt_Generic_2.create(r2_RT_generic2, w, h, gvk::FMT_A16B16G16R16F, 1);
+        rt_Generic_2.create(*frame_memory, FrameTarget::Generic2);
     }
 
     // The stencil marker of the lights
@@ -408,14 +414,8 @@ CRenderTarget::CRenderTarget()
         da_lv_reset();
         da_light_grid_reset();
         FS.r_close(smap_cache_ps);
-        rt_smap_rain.create(r2_RT_smap_rain, options.rain_smapsize, options.rain_smapsize, depth_format);
-        rt_smap_rain_static.create(r2_RT_smap_rain_static, options.rain_smapsize, options.rain_smapsize, depth_format);
-        rt_smap_rain_cover.create(r2_RT_smap_rain_cover, options.rain_smapsize, options.rain_smapsize, depth_format);
-        RImplementation.r_rain.forget();
+        // The maps of the rain and of a discharge are made by the weather that needs them (render_rain, render_flash).
         {
-            constexpr u32 flash_smapsize = 1024;
-            rt_smap_flash.create(r2_RT_smap_flash, flash_smapsize, flash_smapsize, depth_format);
-            RImplementation.r_flash.forget();
             CBlender_da_flash b_flash;
             s_flash.create(&b_flash, "null");
         }

@@ -218,9 +218,9 @@ void read_own_emitters(EmitterList& list, const SectionReader& read, const Arche
     if (read.has("attack_animation_start"))
         list.push_back({ MotionEmitter{}, only(Phase::Blowout), read_time(read, "attack_animation_start"),
             read_term(read, "attack_animation_end") });
-    // A fire that went out.
-    particles("disabled_particles", [&](auto&& what) { list.push_back({ what, only(Phase::Disabled), 0, endless }); });
-    sound("disabled_sound", [&](auto&& what) { list.push_back({ what, only(Phase::Disabled), 0, endless }); });
+    // It goes out.
+    particles("disabled_particles", at_the_start_of(Phase::Disabled));
+    sound("disabled_sound", at_the_start_of(Phase::Disabled));
 }
 
 Births read_births(const SectionReader& read)

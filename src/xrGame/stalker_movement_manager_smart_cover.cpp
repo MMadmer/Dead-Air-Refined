@@ -71,7 +71,7 @@ void stalker_movement_manager_smart_cover::update(u32 time_delta)
 
     if (!m_current.cover())
     {
-        if (!m_target.cover())
+        if (!target_loophole_known())
         {
             inherited::update(time_delta);
             return;
@@ -142,7 +142,7 @@ MotionID stalker_movement_manager_smart_cover::select_animation(bool& animation_
         return (MotionID());
 
     animation_movement_controller = true;
-    VERIFY(m_entering_smart_cover_with_animation || selected_transition_animation().has_animation());
+    VERIFY(m_entering_smart_cover_with_animation);
     return (m_enter_animation);
 }
 
@@ -152,7 +152,7 @@ void stalker_movement_manager_smart_cover::on_animation_end()
     VERIFY(!m_current.cover());
     m_entering_smart_cover_with_animation = false;
 
-    if (!m_target.cover())
+    if (!target_loophole_known())
     {
         m_enter_cover_id = "";
         m_enter_loophole_id = "";
@@ -194,8 +194,9 @@ void stalker_movement_manager_smart_cover::reach_enter_location(u32 const& time_
     smart_cover::loophole const& loophole =
         target_loophole.enterable() ? target_loophole : nearest_enterable_loophole();
 
-    Fvector position;
-    m_target.cover()->get_object().XFORM().transform_tiny(position, selected_transition_animation().position());
+    animation_action const* const entry = selected_transition_animation();
+    Fvector position =
+        entry ? m_target.cover()->position(entry->position()) : m_target.cover()->fov_position(loophole);
 
     u32 level_vertex_id = ai().level_graph().vertex(u32(-1), position);
     if (!accessible(level_vertex_id) || !accessible(position))
@@ -274,7 +275,7 @@ void stalker_movement_manager_smart_cover::reach_enter_location(u32 const& time_
 
     object().animation().global().target_matrix(position, direction);
 
-    if (!selected_transition_animation().has_animation())
+    if (!entry || !entry->has_animation())
     {
         enter_smart_cover();
         return;
@@ -291,8 +292,7 @@ void stalker_movement_manager_smart_cover::reach_enter_location(u32 const& time_
     VERIFY(m_enter_cover_id != "");
     VERIFY(m_enter_loophole_id != "");
 
-    m_enter_animation =
-        smart_cast<IKinematicsAnimated*>(object().Visual())->ID_Cycle(selected_transition_animation().animation_id());
+    m_enter_animation = smart_cast<IKinematicsAnimated*>(object().Visual())->ID_Cycle(entry->animation_id());
 
     CStalkerAnimationManager& animation = object().animation();
 
@@ -352,21 +352,31 @@ bool stalker_movement_manager_smart_cover::target_approached(float const& distan
     return (detail().distance_to_target() < distance);
 }
 
-void stalker_movement_manager_smart_cover::loophole_path(smart_cover::cover const& cover, shared_str const& source_raw,
-    shared_str const& target_raw, LoopholePath& path) const
+std::optional<float> stalker_movement_manager_smart_cover::loophole_path(smart_cover::cover const& cover,
+    shared_str const& source_raw, shared_str const& target_raw, LoopholePath& path) const
 {
     shared_str source = smart_cover::transform_vertex(source_raw, true);
     shared_str target = smart_cover::transform_vertex(target_raw, false);
 
+    path.clear();
+    if (source._get() == target._get())
+    {
+        path.push_back(source);
+        return (0.f);
+    }
+
+    auto const& transitions = cover.get_description()->transitions();
+    if (!transitions.vertex(source))
+        return (std::nullopt);
+
     // XXX: casting u32(-1) to _dist_type, this may be safe,
     // but we may want to recheck that
-    // the same cast happens in xrGame/smart_cover.cpp
     using CBaseParameters = GraphEngineSpace::CBaseParameters;
     CBaseParameters parameters(_dist_type(u32(-1)), u32(-1), u32(-1));
-    path.clear();
-    R_ASSERT2(ai().graph_engine().search(cover.get_description()->transitions(), source, target, &path, parameters),
-        make_string("cannot build path via loopholes [%s] -> [%s] (cover %s)", source_raw.c_str(), target_raw.c_str(),
-            cover.get_description()->table_id().c_str()));
+    if (!ai().graph_engine().search(transitions, source, target, &path, parameters))
+        return (std::nullopt);
+
+    return (ai().graph_engine().string_algorithm().data_storage().get_best().g());
 }
 
 bool stalker_movement_manager_smart_cover::exit_transition()
@@ -375,10 +385,7 @@ bool stalker_movement_manager_smart_cover::exit_transition()
 
     try_actualize_path();
 
-    VERIFY(!m_path.empty());
-    VERIFY(m_path.size() > 1);
-
-    return (m_path[1]._get() == smart_cover::transform_vertex("", false)._get());
+    return (m_path.size() > 1 && m_path[1]._get() == smart_cover::transform_vertex("", false)._get());
 }
 
 void stalker_movement_manager_smart_cover::bind_global_selector()
@@ -412,7 +419,7 @@ void stalker_movement_manager_smart_cover::unbind_global_selector()
     object().animation().global().target_matrix();
 }
 
-stalker_movement_manager_smart_cover::transition_action const&
+stalker_movement_manager_smart_cover::transition_action const*
 stalker_movement_manager_smart_cover::current_transition()
 {
 #ifdef DEBUG
@@ -428,19 +435,25 @@ stalker_movement_manager_smart_cover::current_transition()
 
     try_actualize_path();
 
-    VERIFY2(m_current_transition,
-        make_string("[%s][%s] -> [%s][%s], [%d]", m_current.cover() ? m_current.cover()->id().c_str() : "<world>",
-            m_current.cover() ? m_current.cover_loophole()->id().c_str() : "<no loophole>",
-            m_target.cover() ? m_target.cover()->id().c_str() : "<world>",
-            m_target.cover() ? m_target.cover_loophole()->id().c_str() : "<no loophole>", m_path.size()));
-    return (*m_current_transition);
+    return (m_current_transition);
 }
 
-stalker_movement_manager_smart_cover::animation_action const&
+stalker_movement_manager_smart_cover::animation_action const*
 stalker_movement_manager_smart_cover::selected_transition_animation()
 {
     current_transition();
-    return (current_transition_animation());
+    return (m_current_transition_animation);
+}
+
+bool stalker_movement_manager_smart_cover::next_step_animated()
+{
+    animation_action const* const animation = selected_transition_animation();
+    return (animation && animation->has_animation());
+}
+
+bool stalker_movement_manager_smart_cover::target_loophole_known() const
+{
+    return (m_target.cover() && m_target.cover_loophole());
 }
 
 void stalker_movement_manager_smart_cover::cleanup_after_animation_selector()

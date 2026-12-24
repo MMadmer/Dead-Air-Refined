@@ -30,6 +30,7 @@
 #include "_std_extensions.h"
 #include "_rect.h"
 #include "_matrix.h"
+#include "xrCommon/xr_string.h"
 #include "xrCommon/xr_vector.h"
 #include "xrCommon/xr_set.h"
 #include "xrsharedmem.h"

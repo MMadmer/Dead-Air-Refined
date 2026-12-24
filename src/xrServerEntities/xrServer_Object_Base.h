@@ -10,7 +10,6 @@
 
 #include "xrServer_Objects_Abstract.h"
 #include "Common/object_interfaces.h"
-#include "script_value_container.h"
 #include "alife_space.h"
 #include "xrCore/client_id.h"
 #include "xrCore/clsid.h"
@@ -58,11 +57,10 @@ private:
 // is logged once with the script stack so the reference that outlived its object can be found.
 bool script_object_usable(const CSE_Abstract* object, pcstr method);
 
-class CSE_Abstract : public IServerEntity, public CPureServerObject, public CScriptValueContainer
+class CSE_Abstract : public IServerEntity, public CPureServerObject
 {
     using inherited1 = IServerEntity;
     using inherited2 = CPureServerObject;
-    using inherited3 = CScriptValueContainer;
 
     void write_spawn_head(NET_Packet& packet, BOOL local);
     void close_spawn_state(NET_Packet& packet, u32 position);

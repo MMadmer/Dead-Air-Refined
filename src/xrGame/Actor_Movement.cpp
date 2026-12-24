@@ -118,8 +118,6 @@ BodyFrame CActor::WalkFrame()
 
 void CActor::PlanMovement(u32 wish, Fvector& accel, float& jump, float dt)
 {
-    DrawStowed();
-
     CPHMovementControl& control = *character_physics_support()->movement();
     CharacterBoxes boxes(control);
     const PlayerMovement::Request request =
@@ -173,16 +171,15 @@ void CActor::AnswerMovement(u32 news)
     if (news & PlayerMovement::LadderLeft)
     {
         cam_UnsetLadder();
-        if (g_Alive())
-            SetWeaponHideState(INV_STATE_LADDER, false);
+        m_ladder_hands.give_back();
     }
     if (news & PlayerMovement::LadderTaken)
     {
         cam_SetLadder();
-        SetWeaponHideState(INV_STATE_LADDER, true);
+        m_ladder_hands.take({.owner = hands::Owner::Ladder, .left_item = true});
     }
     if (news & PlayerMovement::RollEnded)
-        ReturnHands();
+        m_roll_hands.give_back();
     if (news & (PlayerMovement::LandedSoft | PlayerMovement::LandedHard))
     {
         GamepadFeel::Landing(character_physics_support()->movement()->GetContactSpeed());

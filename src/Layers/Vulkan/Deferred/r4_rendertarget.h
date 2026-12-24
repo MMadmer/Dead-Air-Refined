@@ -8,6 +8,7 @@ class light;
 // The state of a feature lane behind one pointer, defined in the lane's own file so that this header does not change with the lane's work.
 struct DaVrsTargets;
 struct DaRtTargets;
+class FrameMemory;
 
 class CRenderTarget
 {
@@ -28,6 +29,9 @@ public:
     xr_vector<dbg_line_t> dbg_lines;
     xr_vector<Fplane> dbg_planes;
 #endif
+
+    // What the targets of a part of the frame lie in (Render/FrameTargets.h names them).
+    xr_unique_ptr<FrameMemory> frame_memory;
 
     // Base targets: the finished picture and the interface, in a display's codes. The swap chain's own buffer, but with an
     // HDR output half floats that go above 1, and the swap chain's buffer is rt_Output (phase_output).

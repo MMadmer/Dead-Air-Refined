@@ -25,11 +25,12 @@ public:
     const shared_str& out_restrictions() const { return m_out_restrictions; }
     const shared_str& in_restrictions() const { return m_in_restrictions; }
 
-    // What they come to, on any thread. Who asks before it is made makes it, and others who ask meanwhile wait for that.
-    // Nothing while one of them is not on the level: until then the others hold nobody either.
+    // What they come to, on any thread; who asks before it is made makes it or waits for whoever does. Nothing while one of
+    // them is not on the level: until then the others hold nobody either.
     const CRestrictionSnapshot* snapshot() const;
     // Has it made in the background, for those who will ask. The game thread's.
     void make_ahead();
+    bool is_being_made() const;
     bool minds(const shared_str& restrictor) const;
     // Before one of its restrictors goes from the level or another comes in its place, and after that. The game thread's,
     // while no worker asks.

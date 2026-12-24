@@ -103,7 +103,7 @@ class dlss_upscaler final : public IUpscaler
         desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
         static constexpr float one = 1.f;
         const gvk::SubresourceData data{ &one, sizeof(one), sizeof(one) };
-        if (FAILED(HW.pDevice->CreateTexture2D(&desc, &data, &m_exposure)))
+        if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, &data, &m_exposure)))
         {
             m_exposure = nullptr;
             Msg("! [DLSS] the exposure texture could not be created");

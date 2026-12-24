@@ -142,7 +142,7 @@ VkImageAspectFlags AspectOf(VkFormat format)
 }
 
 // Linear CPU-visible storage of staging and dynamic textures: one footprint per subresource.
-HRESULT CreateLinear(Device* device, Resource& r, MemoryClass cls)
+gvk::Result CreateLinear(Device* device, Resource& r, MemoryClass cls)
 {
     const FormatInfo& fmt = Format(r.format);
     const u32 blockBytes = fmt.blockBytes ? fmt.blockBytes : 4;
@@ -173,13 +173,13 @@ HRESULT CreateLinear(Device* device, Resource& r, MemoryClass cls)
     info.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
     VkResult result = g_vk.vkCreateBuffer(device->vk, &info, nullptr, &r.linear);
     if (result != VK_SUCCESS)
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     VkMemoryRequirements req{};
     g_vk.vkGetBufferMemoryRequirements(device->vk, r.linear, &req);
     if (!device->memory.Allocate(req, cls, false, VK_NULL_HANDLE, r.linear, r.linearMemory) || !r.linearMemory.cpu)
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     result = g_vk.vkBindBufferMemory(device->vk, r.linear, r.linearMemory.memory, r.linearMemory.offset);
-    return result == VK_SUCCESS ? S_OK : E_OUTOFMEMORY;
+    return result == VK_SUCCESS ? gvk::Result::Ok : gvk::Result::OutOfMemory;
 }
 } // namespace
 
@@ -207,13 +207,20 @@ Resource* Resource::From(gvk::Resource* resource)
 
 void ReleaseResourceStorage(Device* device, Resource& r)
 {
+    if (r.counted)
+        device->Uncounted(r);
+    TransientHeap* const heap = r.heap;
+    if (heap)
+    {
+        heap->Leave(r);
+        r.heap = nullptr;
+        r.memory = {};
+    }
     const VkImage image = r.image;
     const VkBuffer buffer = r.buffer;
     const VkBuffer linear = r.linear;
     const Allocation memory = r.memory;
     const Allocation linearMemory = r.linearMemory;
-    if (r.counted)
-        device->Uncounted(r);
     const VkImageView rateView = r.rateView;
     const VkImageView nativeView = r.nativeView;
     r.rateView = r.nativeView = VK_NULL_HANDLE;
@@ -222,9 +229,9 @@ void ReleaseResourceStorage(Device* device, Resource& r)
     r.linear = VK_NULL_HANDLE;
     r.memory = {};
     r.linearMemory = {};
-    if (!image && !buffer && !linear && !memory.Valid() && !linearMemory.Valid() && !rateView && !nativeView)
+    if (!image && !buffer && !linear && !memory.Valid() && !linearMemory.Valid() && !rateView && !nativeView && !heap)
         return;
-    DeferAction(device, [device, image, buffer, linear, memory, linearMemory, rateView, nativeView] {
+    DeferAction(device, [device, image, buffer, linear, memory, linearMemory, rateView, nativeView, heap] {
         device->DestroyLate(rateView);
         device->DestroyLate(nativeView);
         device->DestroyLate(image);
@@ -232,25 +239,27 @@ void ReleaseResourceStorage(Device* device, Resource& r)
         device->DestroyLate(linear);
         device->memory.Free(memory);
         device->memory.Free(linearMemory);
+        if (heap)
+            heap->Release();
     });
 }
 
-HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::SubresourceData* data, Buffer** out)
+gvk::Result Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::SubresourceData* data, Buffer** out)
 {
     *out = nullptr;
     if (!desc.ByteWidth)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     if (desc.Usage == gvk::USAGE_IMMUTABLE && (!data || !data->pSysMem))
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     if (desc.BindFlags & gvk::BIND_STREAM_OUTPUT)
     {
         static constexpr char kFormat[] = "! stream output buffers are not supported by the Vulkan renderer";
         LogOnce(kFormat, kFormat);
-        return E_NOTIMPL;
+        return gvk::Result::NotImplemented;
     }
     Buffer* b = new (std::nothrow) Buffer(device);
     if (!b)
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     b->m_desc = desc;
     SetResourceCommon(device, *b, gvk::RESOURCE_DIMENSION_BUFFER, desc.Usage, desc.BindFlags, desc.CPUAccessFlags,
         desc.MiscFlags);
@@ -265,7 +274,7 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
             if (!device->creationHeap || !device->creationHeap->Allocate(desc.ByteWidth, alloc, nullptr))
             {
                 b->Release();
-                return E_OUTOFMEMORY;
+                return gvk::Result::OutOfMemory;
             }
             std::memcpy(alloc.cpu, data->pSysMem, desc.ByteWidth);
             b->current.alloc = alloc;
@@ -274,7 +283,7 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
             b->csCurrent = b->current;
         }
         *out = b;
-        return S_OK;
+        return gvk::Result::Ok;
     }
 
     VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
@@ -315,7 +324,7 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
     if (result != VK_SUCCESS)
     {
         b->Release();
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     }
     VkMemoryRequirements req{};
     g_vk.vkGetBufferMemoryRequirements(device->vk, b->buffer, &req);
@@ -328,7 +337,7 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
         g_vk.vkBindBufferMemory(device->vk, b->buffer, b->memory.memory, b->memory.offset) != VK_SUCCESS)
     {
         b->Release();
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     }
     if (!staging)
         device->Counted(*b);
@@ -350,7 +359,7 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
         device->init.ZeroBuffer(b->buffer);
     }
     *out = b;
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
 void Buffer::Destroy()
@@ -367,71 +376,24 @@ void Buffer::OnDebugName(const char* name)
         m_device->Name(VK_OBJECT_TYPE_BUFFER, u64(buffer), name);
 }
 
-HRESULT InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32 width, u32 height, u32 depth,
-    u32 mips, u32 arraySize, gvk::Format format, u32 samples, gvk::Usage usage, UINT bind, UINT cpu, UINT misc,
-    const gvk::SubresourceData* data)
+namespace
 {
-    if (!width || !height || !depth || !arraySize)
-        return E_INVALIDARG;
-    if (usage == gvk::USAGE_IMMUTABLE && (!data || !data->pSysMem))
-        return E_INVALIDARG;
-    const FormatInfo& fmt = Format(format);
-    if (fmt.format == VK_FORMAT_UNDEFINED)
-    {
-        static constexpr char kFormat[] = "! texture format %u has no Vulkan equivalent: refused";
-        LogOnce(&kFormat, kFormat, unsigned(format));
-        return E_INVALIDARG;
-    }
-    SetResourceCommon(device, r, dim, usage, bind, cpu, misc);
-    r.format = format;
-    r.width = width;
-    r.height = height;
-    r.depth = depth;
-    r.arraySize = arraySize;
-    r.samples = (std::max)(1u, samples);
-    r.mipLevels = mips ? mips : FullMipCount(width, dim == gvk::RESOURCE_DIMENSION_TEXTURE1D ? 1 : height,
-        dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? depth : 1);
-    if (usage == gvk::USAGE_STAGING)
-    {
-        // CPU-side texture: linear memory only, copies go through it.
-        const HRESULT hr = CreateLinear(device, r,
-            (cpu & gvk::CPU_ACCESS_READ) ? MemoryClass::Readback : MemoryClass::Staging);
-        if (FAILED(hr))
-            return hr;
-        if (data)
-        {
-            for (u32 s = 0; s < r.SubresourceCount(); ++s)
-            {
-                if (!data[s].pSysMem)
-                    continue;
-                const Resource::Footprint& f = r.footprints[s];
-                const u8* src = static_cast<const u8*>(data[s].pSysMem);
-                const u32 rowBytes = (std::min)(f.rowPitch, data[s].SysMemPitch ? data[s].SysMemPitch : f.rowPitch);
-                for (u32 z = 0; z < f.depth; ++z)
-                {
-                    for (u32 y = 0; y < f.rows; ++y)
-                        std::memcpy(r.linearMemory.cpu + f.offset + VkDeviceSize(z) * f.depthPitch + VkDeviceSize(y) * f.rowPitch,
-                            src + VkDeviceSize(z) * data[s].SysMemSlicePitch + VkDeviceSize(y) * data[s].SysMemPitch, rowBytes);
-                }
-            }
-        }
-        return S_OK;
-    }
-
-    VkImageCreateInfo& info = r.imageInfo;
-    info = VkImageCreateInfo{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+// How the image of a texture is made. `families` holds the queue families the description points to.
+VkImageCreateInfo ImageInfoOf(Device* device, gvk::ResourceDimension dim, u32 width, u32 height, u32 depth, u32 mips,
+    u32 arraySize, gvk::Format format, u32 samples, UINT bind, UINT misc, bool initialData, u32 (&families)[3])
+{
+    VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
     info.imageType = dim == gvk::RESOURCE_DIMENSION_TEXTURE1D ? VK_IMAGE_TYPE_1D :
         dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
     info.format = ImageFormat(format, bind);
     info.extent = {width, dim == gvk::RESOURCE_DIMENSION_TEXTURE1D ? 1u : height,
         dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? depth : 1u};
-    info.mipLevels = r.mipLevels;
+    info.mipLevels = mips;
     info.arrayLayers = dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? 1u : arraySize;
-    info.samples = VkSampleCountFlagBits(r.samples);
+    info.samples = VkSampleCountFlagBits(samples);
     info.tiling = VK_IMAGE_TILING_OPTIMAL;
     info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    r.aspect = AspectOf(info.format);
-    const bool depthImage = (r.aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0;
+    const bool depthImage = (AspectOf(info.format) & VK_IMAGE_ASPECT_DEPTH_BIT) != 0;
     if ((misc & gvk::RESOURCE_MISC_TEXTURECUBE) && arraySize >= 6)
         info.flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
     if (dim == gvk::RESOURCE_DIMENSION_TEXTURE3D && (bind & (gvk::BIND_RENDER_TARGET | gvk::BIND_UNORDERED_ACCESS)))
@@ -450,34 +412,111 @@ HRESULT InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32
     {
         info.usage |= VK_IMAGE_USAGE_STORAGE_BIT;
         // sRGB formats cannot be storage images: their UNORM twin is (the UAV views it so).
-        if (fmt.srgb)
+        if (Format(format).srgb)
             info.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT | VK_IMAGE_CREATE_EXTENDED_USAGE_BIT;
     }
     // The engine's shading rate image (R8_UINT, one texel per tile) is used as the rate attachment.
     if (device->caps.shadingRate && format == gvk::FORMAT_R8_UINT && (bind & gvk::BIND_UNORDERED_ACCESS) &&
-        dim == gvk::RESOURCE_DIMENSION_TEXTURE2D && r.samples == 1)
+        dim == gvk::RESOURCE_DIMENSION_TEXTURE2D && samples == 1)
         info.usage |= VK_IMAGE_USAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR;
-    if (r.samples > 1)
+    if (samples > 1)
         info.usage &= ~VkImageUsageFlags(VK_IMAGE_USAGE_STORAGE_BIT);
 
-    const bool initialData = data && data->pSysMem;
-    u32 families[3];
-    const bool async = (bind & gvk::BIND_UNORDERED_ACCESS) != 0;
-    const bool viaTransfer = initialData && !depthImage;
-    const u32 familyCount = SharingFamilies(device, async, viaTransfer, families);
+    const u32 familyCount = SharingFamilies(device, (bind & gvk::BIND_UNORDERED_ACCESS) != 0, initialData && !depthImage,
+        families);
     if (familyCount > 1)
     {
         info.sharingMode = VK_SHARING_MODE_CONCURRENT;
         info.queueFamilyIndexCount = familyCount;
         info.pQueueFamilyIndices = families;
     }
+    return info;
+}
+} // namespace
+
+bool NeedsOf(Device* device, const gvk::Texture2DDesc& desc, VkMemoryRequirements& needs, bool& alone)
+{
+    if (!desc.Width || !desc.Height || !desc.MipLevels || !desc.ArraySize || desc.Usage != gvk::USAGE_DEFAULT ||
+        Format(desc.Format).format == VK_FORMAT_UNDEFINED)
+        return false;
+    u32 families[3];
+    const VkImageCreateInfo info = ImageInfoOf(device, gvk::RESOURCE_DIMENSION_TEXTURE2D, desc.Width, desc.Height, 1,
+        desc.MipLevels, desc.ArraySize, desc.Format, (std::max)(1u, desc.SampleDesc.Count), desc.BindFlags, desc.MiscFlags,
+        false, families);
+    VkDeviceImageMemoryRequirements image{VK_STRUCTURE_TYPE_DEVICE_IMAGE_MEMORY_REQUIREMENTS};
+    image.pCreateInfo = &info;
+    VkMemoryDedicatedRequirements dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_REQUIREMENTS};
+    VkMemoryRequirements2 out{VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2, &dedicated};
+    g_vk.vkGetDeviceImageMemoryRequirements(device->vk, &image, &out);
+    needs = out.memoryRequirements;
+    alone = dedicated.requiresDedicatedAllocation != VK_FALSE;
+    return true;
+}
+
+gvk::Result InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32 width, u32 height, u32 depth,
+    u32 mips, u32 arraySize, gvk::Format format, u32 samples, gvk::Usage usage, UINT bind, UINT cpu, UINT misc,
+    const gvk::SubresourceData* data, TransientHeap* heap, VkDeviceSize offset)
+{
+    if (!width || !height || !depth || !arraySize)
+        return gvk::Result::InvalidArgument;
+    if (usage == gvk::USAGE_IMMUTABLE && (!data || !data->pSysMem))
+        return gvk::Result::InvalidArgument;
+    const FormatInfo& fmt = Format(format);
+    if (fmt.format == VK_FORMAT_UNDEFINED)
+    {
+        static constexpr char kFormat[] = "! texture format %u has no Vulkan equivalent: refused";
+        LogOnce(&kFormat, kFormat, unsigned(format));
+        return gvk::Result::InvalidArgument;
+    }
+    SetResourceCommon(device, r, dim, usage, bind, cpu, misc);
+    r.format = format;
+    r.width = width;
+    r.height = height;
+    r.depth = depth;
+    r.arraySize = arraySize;
+    r.samples = (std::max)(1u, samples);
+    r.mipLevels = mips ? mips : FullMipCount(width, dim == gvk::RESOURCE_DIMENSION_TEXTURE1D ? 1 : height,
+        dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? depth : 1);
+    if (usage == gvk::USAGE_STAGING)
+    {
+        // CPU-side texture: linear memory only, copies go through it.
+        const gvk::Result made = CreateLinear(device, r,
+            (cpu & gvk::CPU_ACCESS_READ) ? MemoryClass::Readback : MemoryClass::Staging);
+        if (gvk::Failed(made))
+            return made;
+        if (data)
+        {
+            for (u32 s = 0; s < r.SubresourceCount(); ++s)
+            {
+                if (!data[s].pSysMem)
+                    continue;
+                const Resource::Footprint& f = r.footprints[s];
+                const u8* src = static_cast<const u8*>(data[s].pSysMem);
+                const u32 rowBytes = (std::min)(f.rowPitch, data[s].SysMemPitch ? data[s].SysMemPitch : f.rowPitch);
+                for (u32 z = 0; z < f.depth; ++z)
+                {
+                    for (u32 y = 0; y < f.rows; ++y)
+                        std::memcpy(r.linearMemory.cpu + f.offset + VkDeviceSize(z) * f.depthPitch + VkDeviceSize(y) * f.rowPitch,
+                            src + VkDeviceSize(z) * data[s].SysMemSlicePitch + VkDeviceSize(y) * data[s].SysMemPitch, rowBytes);
+                }
+            }
+        }
+        return gvk::Result::Ok;
+    }
+
+    const bool initialData = data && data->pSysMem;
+    u32 families[3];
+    const VkImageCreateInfo& info = r.imageInfo = ImageInfoOf(device, dim, width, height, depth, r.mipLevels, arraySize, format,
+        r.samples, bind, misc, initialData, families);
+    r.aspect = AspectOf(info.format);
+    const bool viaTransfer = initialData && !(r.aspect & VK_IMAGE_ASPECT_DEPTH_BIT);
     VkResult result = g_vk.vkCreateImage(device->vk, &info, nullptr, &r.image);
     if (result != VK_SUCCESS)
     {
         static constexpr char kFormat[] = "! vkCreateImage failed: %s (format %u, %ux%ux%u, %u mips, %u layers, usage 0x%X)";
         LogOnce(&kFormat, kFormat, ResultText(result), unsigned(info.format), width, height, depth, info.mipLevels,
             info.arrayLayers, info.usage);
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     }
     VkMemoryDedicatedRequirements dedicatedReq{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_REQUIREMENTS};
     VkMemoryRequirements2 req2{VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2, &dedicatedReq};
@@ -486,20 +525,27 @@ HRESULT InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32
     g_vk.vkGetImageMemoryRequirements2(device->vk, &reqInfo, &req2);
     const bool attachment = (bind & (gvk::BIND_RENDER_TARGET | gvk::BIND_DEPTH_STENCIL)) != 0;
     // Render targets get their own allocation where the driver wants it (better compression on NVIDIA).
-    const bool dedicated = dedicatedReq.requiresDedicatedAllocation ||
-        (dedicatedReq.prefersDedicatedAllocation && attachment) || req2.memoryRequirements.size >= kDedicatedThreshold;
-    if (!device->memory.Allocate(req2.memoryRequirements, MemoryClass::Device, dedicated, r.image, VK_NULL_HANDLE, r.memory) ||
-        g_vk.vkBindImageMemory(device->vk, r.image, r.memory.memory, r.memory.offset) != VK_SUCCESS)
-        return E_OUTOFMEMORY;
+    const bool dedicated = !heap && (dedicatedReq.requiresDedicatedAllocation ||
+        (dedicatedReq.prefersDedicatedAllocation && attachment) || req2.memoryRequirements.size >= kDedicatedThreshold);
+    const bool placed = heap ? heap->Place(r, req2.memoryRequirements, offset) :
+        device->memory.Allocate(req2.memoryRequirements, MemoryClass::Device, dedicated, r.image, VK_NULL_HANDLE, r.memory);
+    if (!placed || g_vk.vkBindImageMemory(device->vk, r.image, r.memory.memory, r.memory.offset) != VK_SUCCESS)
+        return gvk::Result::OutOfMemory;
     device->Counted(r);
     // -vkstats: the targets with what may cost them compression (mutable formats, storage, concurrent sharing).
     if (device->stats && attachment)
     {
-        Log("* target %ux%u format %u (vk %u) mips %u layers %u: usage 0x%X%s%s%s%s", width, height, unsigned(format),
+        Log("* target %ux%u format %u (vk %u) mips %u layers %u: usage 0x%X%s%s%s%s%s", width, height, unsigned(format),
             unsigned(info.format), info.mipLevels, info.arrayLayers, info.usage,
             (info.flags & VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT) ? ", mutable" : "",
             (info.usage & VK_IMAGE_USAGE_STORAGE_BIT) ? ", storage" : "",
-            info.sharingMode == VK_SHARING_MODE_CONCURRENT ? ", concurrent" : "", dedicated ? ", dedicated" : "");
+            info.sharingMode == VK_SHARING_MODE_CONCURRENT ? ", concurrent" : "", dedicated ? ", dedicated" : "",
+            heap ? ", in turns" : "");
+    }
+    if (heap)
+    {
+        r.states.assign(1, ImageState{});
+        return gvk::Result::Ok;
     }
 
     // Initial layout and contents.
@@ -540,26 +586,26 @@ HRESULT InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32
             }
         }
     }
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
-HRESULT Texture1D::Create(Device* device, const gvk::Texture1DDesc& desc, const gvk::SubresourceData* data, Texture1D** out)
+gvk::Result Texture1D::Create(Device* device, const gvk::Texture1DDesc& desc, const gvk::SubresourceData* data, Texture1D** out)
 {
     *out = nullptr;
     Texture1D* t = new (std::nothrow) Texture1D(device);
     if (!t)
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     t->m_desc = desc;
-    const HRESULT hr = InitTexture(device, *t, gvk::RESOURCE_DIMENSION_TEXTURE1D, desc.Width, 1, 1, desc.MipLevels,
+    const gvk::Result made = InitTexture(device, *t, gvk::RESOURCE_DIMENSION_TEXTURE1D, desc.Width, 1, 1, desc.MipLevels,
         desc.ArraySize, desc.Format, 1, desc.Usage, desc.BindFlags, desc.CPUAccessFlags, desc.MiscFlags, data);
-    if (FAILED(hr))
+    if (gvk::Failed(made))
     {
         t->Release();
-        return hr;
+        return made;
     }
     t->m_desc.MipLevels = t->mipLevels;
     *out = t;
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
 void Texture1D::Destroy()
@@ -575,25 +621,26 @@ void Texture1D::OnDebugName(const char* name)
         m_device->Name(VK_OBJECT_TYPE_IMAGE, u64(image), name);
 }
 
-HRESULT Texture2D::Create(Device* device, const gvk::Texture2DDesc& desc, const gvk::SubresourceData* data, Texture2D** out)
+gvk::Result Texture2D::Create(Device* device, const gvk::Texture2DDesc& desc, const gvk::SubresourceData* data, Texture2D** out,
+    TransientHeap* heap, VkDeviceSize offset)
 {
     *out = nullptr;
     Texture2D* t = new (std::nothrow) Texture2D(device);
     if (!t)
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     t->m_desc = desc;
-    const HRESULT hr = InitTexture(device, *t, gvk::RESOURCE_DIMENSION_TEXTURE2D, desc.Width, desc.Height, 1,
+    const gvk::Result made = InitTexture(device, *t, gvk::RESOURCE_DIMENSION_TEXTURE2D, desc.Width, desc.Height, 1,
         desc.MipLevels, desc.ArraySize, desc.Format, desc.SampleDesc.Count, desc.Usage, desc.BindFlags,
-        desc.CPUAccessFlags, desc.MiscFlags, data);
-    if (FAILED(hr))
+        desc.CPUAccessFlags, desc.MiscFlags, data, heap, offset);
+    if (gvk::Failed(made))
     {
         t->Release();
-        return hr;
+        return made;
     }
     t->m_desc.MipLevels = t->mipLevels;
     device->TextureWritten();
     *out = t;
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
 Texture2D* Texture2D::CreateForSwapChain(Device* device, VkImage image, const gvk::Texture2DDesc& desc)
@@ -642,23 +689,23 @@ void Texture2D::OnDebugName(const char* name)
         m_device->Name(VK_OBJECT_TYPE_IMAGE, u64(image), name);
 }
 
-HRESULT Texture3D::Create(Device* device, const gvk::Texture3DDesc& desc, const gvk::SubresourceData* data, Texture3D** out)
+gvk::Result Texture3D::Create(Device* device, const gvk::Texture3DDesc& desc, const gvk::SubresourceData* data, Texture3D** out)
 {
     *out = nullptr;
     Texture3D* t = new (std::nothrow) Texture3D(device);
     if (!t)
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     t->m_desc = desc;
-    const HRESULT hr = InitTexture(device, *t, gvk::RESOURCE_DIMENSION_TEXTURE3D, desc.Width, desc.Height, desc.Depth,
+    const gvk::Result made = InitTexture(device, *t, gvk::RESOURCE_DIMENSION_TEXTURE3D, desc.Width, desc.Height, desc.Depth,
         desc.MipLevels, 1, desc.Format, 1, desc.Usage, desc.BindFlags, desc.CPUAccessFlags, desc.MiscFlags, data);
-    if (FAILED(hr))
+    if (gvk::Failed(made))
     {
         t->Release();
-        return hr;
+        return made;
     }
     t->m_desc.MipLevels = t->mipLevels;
     *out = t;
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
 void Texture3D::Destroy()
@@ -762,7 +809,7 @@ bool ViewFormatOf(const Resource& r, gvk::Format viewFormat, bool depthView, VkF
     return true;
 }
 
-HRESULT MakeImageView(Device* device, View& view, VkImage image, VkImageViewType type, VkFormat format,
+gvk::Result MakeImageView(Device* device, View& view, VkImage image, VkImageViewType type, VkFormat format,
     VkImageAspectFlags aspect, const VkComponentMapping& components, const SubRange& range, VkImageUsageFlags usage,
     VkImageView& out)
 {
@@ -786,10 +833,10 @@ HRESULT MakeImageView(Device* device, View& view, VkImage image, VkImageViewType
     {
         static constexpr char kFormat[] = "! vkCreateImageView failed: %s (type %u, format %u)";
         LogOnce(&kFormat, kFormat, ResultText(result), unsigned(type), unsigned(format));
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
     view.viewType = type;
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
 void AttachResource(View& view, ViewKind kind, gvk::Resource* iface, Resource* r, Device* device)
@@ -801,21 +848,21 @@ void AttachResource(View& view, ViewKind kind, gvk::Resource* iface, Resource* r
     view.id = device->nextObjectId.fetch_add(1, std::memory_order_relaxed);
 }
 
-HRESULT ViewResource(gvk::Resource* iface, UINT bind, const char* kind, Resource*& out)
+gvk::Result ViewResource(gvk::Resource* iface, UINT bind, const char* kind, Resource*& out)
 {
     out = nullptr;
     Resource* r = Resource::From(iface);
     if (!r)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     if (r->usage == gvk::USAGE_STAGING || !(r->bindFlags & bind))
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     if (r->IsBuffer() && r->Versioned())
     {
         LogOnce(kind, "! %s of a dynamic buffer refused (a DISCARD renames it; use a DEFAULT buffer)", kind);
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
     out = r;
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
 u32 BufferElementSize(gvk::Format format)
@@ -863,14 +910,14 @@ bool BufferViewLayout(const Buffer& b, gvk::Format format, bool raw, u32& elemen
     return elementSize && !IsTypeless(format);
 }
 
-HRESULT MakeBufferView(Device* device, View& view, Buffer& b, gvk::Format format, bool raw, UINT first, UINT count,
+gvk::Result MakeBufferView(Device* device, View& view, Buffer& b, gvk::Format format, bool raw, UINT first, UINT count,
     bool storage)
 {
     u32 elementSize = 0;
     bool structured = false;
     if (!BufferViewLayout(b, format, raw, elementSize, structured) || !count ||
         (u64(first) + count) * elementSize > b.byteWidth)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     view.format = format;
     view.structured = structured;
     view.bufferOffset = VkDeviceSize(first) * elementSize;
@@ -881,15 +928,15 @@ HRESULT MakeBufferView(Device* device, View& view, Buffer& b, gvk::Format format
         {
             static constexpr char kFormat[] = "! a structured buffer view starts off the storage alignment: refused";
             LogOnce(kFormat, kFormat);
-            return E_INVALIDARG;
+            return gvk::Result::InvalidArgument;
         }
-        return S_OK;
+        return gvk::Result::Ok;
     }
     if (view.bufferOffset % device->limits.minTexelBufferOffsetAlignment)
     {
         static constexpr char kFormat[] = "! a typed buffer view starts off the texel alignment: refused";
         LogOnce(kFormat, kFormat);
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
     VkBufferViewCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO};
     info.buffer = b.buffer;
@@ -900,8 +947,8 @@ HRESULT MakeBufferView(Device* device, View& view, Buffer& b, gvk::Format format
     g_vk.vkGetPhysicalDeviceFormatProperties(device->physical, info.format, &props);
     const VkFormatFeatureFlags needed = storage ? VK_FORMAT_FEATURE_STORAGE_TEXEL_BUFFER_BIT : VK_FORMAT_FEATURE_UNIFORM_TEXEL_BUFFER_BIT;
     if (!(props.bufferFeatures & needed))
-        return E_INVALIDARG;
-    return g_vk.vkCreateBufferView(device->vk, &info, nullptr, &view.texelView) == VK_SUCCESS ? S_OK : E_OUTOFMEMORY;
+        return gvk::Result::InvalidArgument;
+    return g_vk.vkCreateBufferView(device->vk, &info, nullptr, &view.texelView) == VK_SUCCESS ? gvk::Result::Ok : gvk::Result::OutOfMemory;
 }
 } // namespace
 
@@ -1002,17 +1049,17 @@ View* View::From(gvk::UnorderedAccessView* view)
     return view ? static_cast<UnorderedAccessView*>(view) : nullptr;
 }
 
-HRESULT ShaderResourceView::Create(Device* device, gvk::Resource* resource, const gvk::ShaderResourceViewDesc* desc,
+gvk::Result ShaderResourceView::Create(Device* device, gvk::Resource* resource, const gvk::ShaderResourceViewDesc* desc,
     ShaderResourceView** out)
 {
     *out = nullptr;
     Resource* r = nullptr;
-    HRESULT hr = ViewResource(resource, gvk::BIND_SHADER_RESOURCE, "SRV", r);
-    if (FAILED(hr))
-        return hr;
+    gvk::Result made = ViewResource(resource, gvk::BIND_SHADER_RESOURCE, "SRV", r);
+    if (gvk::Failed(made))
+        return made;
     ShaderResourceView* v = new (std::nothrow) ShaderResourceView(device);
     if (!v)
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     v->owner = device;
     AttachResource(*v, ViewKind::SRV, resource, r, device);
 
@@ -1028,7 +1075,7 @@ HRESULT ShaderResourceView::Create(Device* device, gvk::Resource* resource, cons
             if (!(bd.MiscFlags & gvk::RESOURCE_MISC_BUFFER_STRUCTURED) || !bd.StructureByteStride)
             {
                 v->Release();
-                return E_INVALIDARG;
+                return gvk::Result::InvalidArgument;
             }
             d.Format = gvk::FORMAT_UNKNOWN;
             d.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
@@ -1050,17 +1097,17 @@ HRESULT ShaderResourceView::Create(Device* device, gvk::Resource* resource, cons
         else
         {
             v->Release();
-            return E_INVALIDARG;
+            return gvk::Result::InvalidArgument;
         }
-        hr = MakeBufferView(device, *v, b, d.Format, raw, first, count, false);
-        if (FAILED(hr))
+        made = MakeBufferView(device, *v, b, d.Format, raw, first, count, false);
+        if (gvk::Failed(made))
         {
             v->Release();
-            return hr;
+            return made;
         }
         v->m_desc = d;
         *out = v;
-        return S_OK;
+        return gvk::Result::Ok;
     }
 
     gvk::ShaderResourceViewDesc d{};
@@ -1171,21 +1218,21 @@ HRESULT ShaderResourceView::Create(Device* device, gvk::Resource* resource, cons
     if (!ok || !ViewFormatOf(*r, d.Format, false, format, aspect, components))
     {
         v->Release();
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
     v->range = range;
     v->aspect = aspect;
     v->format = d.Format;
-    hr = MakeImageView(device, *v, r->image, type, format, aspect, components, range,
+    made = MakeImageView(device, *v, r->image, type, format, aspect, components, range,
         (r->imageInfo.flags & VK_IMAGE_CREATE_EXTENDED_USAGE_BIT) ? VK_IMAGE_USAGE_SAMPLED_BIT : 0, v->imageView);
-    if (FAILED(hr))
+    if (gvk::Failed(made))
     {
         v->Release();
-        return hr;
+        return made;
     }
     v->m_desc = d;
     *out = v;
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
 void ShaderResourceView::GetResource(gvk::Resource** out)
@@ -1201,16 +1248,16 @@ void ShaderResourceView::Destroy()
     delete this;
 }
 
-HRESULT RenderTargetView::Create(Device* device, gvk::Resource* resource, const gvk::RenderTargetViewDesc* desc,
+gvk::Result RenderTargetView::Create(Device* device, gvk::Resource* resource, const gvk::RenderTargetViewDesc* desc,
     RenderTargetView** out)
 {
     *out = nullptr;
     Resource* r = Resource::From(resource);
     if (!r || r->IsBuffer() || !(r->bindFlags & gvk::BIND_RENDER_TARGET))
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     RenderTargetView* v = new (std::nothrow) RenderTargetView(device);
     if (!v)
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     v->owner = device;
     AttachResource(*v, ViewKind::RTV, resource, r, device);
 
@@ -1295,7 +1342,7 @@ HRESULT RenderTargetView::Create(Device* device, gvk::Resource* resource, const 
     if (!ok || !ViewFormatOf(*r, d.Format, false, format, aspect, components) || aspect != VK_IMAGE_ASPECT_COLOR_BIT)
     {
         v->Release();
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
     // Attachments take no swizzle.
     components = {};
@@ -1303,15 +1350,15 @@ HRESULT RenderTargetView::Create(Device* device, gvk::Resource* resource, const 
     v->aspect = aspect;
     v->format = d.Format;
     v->m_desc = d;
-    const HRESULT hr = MakeImageView(device, *v, r->image, type, format, aspect, components, range,
+    const gvk::Result made = MakeImageView(device, *v, r->image, type, format, aspect, components, range,
         (r->imageInfo.flags & VK_IMAGE_CREATE_EXTENDED_USAGE_BIT) ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : 0, v->imageView);
-    if (FAILED(hr))
+    if (gvk::Failed(made))
     {
         v->Release();
-        return hr;
+        return made;
     }
     *out = v;
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
 void RenderTargetView::GetResource(gvk::Resource** out)
@@ -1327,16 +1374,16 @@ void RenderTargetView::Destroy()
     delete this;
 }
 
-HRESULT DepthStencilView::Create(Device* device, gvk::Resource* resource, const gvk::DepthStencilViewDesc* desc,
+gvk::Result DepthStencilView::Create(Device* device, gvk::Resource* resource, const gvk::DepthStencilViewDesc* desc,
     DepthStencilView** out)
 {
     *out = nullptr;
     Resource* r = Resource::From(resource);
     if (!r || r->IsBuffer() || !(r->bindFlags & gvk::BIND_DEPTH_STENCIL) || r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     DepthStencilView* v = new (std::nothrow) DepthStencilView(device);
     if (!v)
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     v->owner = device;
     AttachResource(*v, ViewKind::DSV, resource, r, device);
     gvk::DepthStencilViewDesc d{};
@@ -1364,7 +1411,7 @@ HRESULT DepthStencilView::Create(Device* device, gvk::Resource* resource, const 
     if (d.Flags & ~UINT(gvk::DSV_READ_ONLY_DEPTH | gvk::DSV_READ_ONLY_STENCIL))
     {
         v->Release();
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
     const bool is1D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE1D;
     const bool is2D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D && r->samples == 1;
@@ -1408,21 +1455,21 @@ HRESULT DepthStencilView::Create(Device* device, gvk::Resource* resource, const 
     if (!ok || !(r->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) || !ViewFormatOf(*r, d.Format, true, format, aspect, components))
     {
         v->Release();
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
     v->range = range;
     v->aspect = aspect;
     v->format = d.Format;
     v->dsvFlags = d.Flags;
     v->m_desc = d;
-    const HRESULT hr = MakeImageView(device, *v, r->image, type, format, aspect, {}, range, 0, v->imageView);
-    if (FAILED(hr))
+    const gvk::Result made = MakeImageView(device, *v, r->image, type, format, aspect, {}, range, 0, v->imageView);
+    if (gvk::Failed(made))
     {
         v->Release();
-        return hr;
+        return made;
     }
     *out = v;
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
 void DepthStencilView::GetResource(gvk::Resource** out)
@@ -1438,17 +1485,17 @@ void DepthStencilView::Destroy()
     delete this;
 }
 
-HRESULT UnorderedAccessView::Create(Device* device, gvk::Resource* resource, const gvk::UnorderedAccessViewDesc* desc,
+gvk::Result UnorderedAccessView::Create(Device* device, gvk::Resource* resource, const gvk::UnorderedAccessViewDesc* desc,
     UnorderedAccessView** out)
 {
     *out = nullptr;
     Resource* r = nullptr;
-    HRESULT hr = ViewResource(resource, gvk::BIND_UNORDERED_ACCESS, "UAV", r);
-    if (FAILED(hr))
-        return hr;
+    gvk::Result made = ViewResource(resource, gvk::BIND_UNORDERED_ACCESS, "UAV", r);
+    if (gvk::Failed(made))
+        return made;
     UnorderedAccessView* v = new (std::nothrow) UnorderedAccessView(device);
     if (!v)
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     v->owner = device;
     AttachResource(*v, ViewKind::UAV, resource, r, device);
 
@@ -1464,7 +1511,7 @@ HRESULT UnorderedAccessView::Create(Device* device, gvk::Resource* resource, con
             if (!(bd.MiscFlags & gvk::RESOURCE_MISC_BUFFER_STRUCTURED) || !bd.StructureByteStride)
             {
                 v->Release();
-                return E_INVALIDARG;
+                return gvk::Result::InvalidArgument;
             }
             d.Format = gvk::FORMAT_UNKNOWN;
             d.ViewDimension = gvk::UAV_DIMENSION_BUFFER;
@@ -1473,26 +1520,26 @@ HRESULT UnorderedAccessView::Create(Device* device, gvk::Resource* resource, con
         if (d.ViewDimension != gvk::UAV_DIMENSION_BUFFER)
         {
             v->Release();
-            return E_INVALIDARG;
+            return gvk::Result::InvalidArgument;
         }
         if (d.Buffer.Flags & (gvk::BUFFER_UAV_FLAG_APPEND | gvk::BUFFER_UAV_FLAG_COUNTER))
         {
             static constexpr char kFormat[] = "! append/counter buffer UAVs are not supported; view refused";
             LogOnce(kFormat, kFormat);
             v->Release();
-            return E_NOTIMPL;
+            return gvk::Result::NotImplemented;
         }
-        hr = MakeBufferView(device, *v, b, d.Format, (d.Buffer.Flags & gvk::BUFFER_UAV_FLAG_RAW) != 0,
+        made = MakeBufferView(device, *v, b, d.Format, (d.Buffer.Flags & gvk::BUFFER_UAV_FLAG_RAW) != 0,
             d.Buffer.FirstElement, d.Buffer.NumElements, true);
-        if (FAILED(hr))
+        if (gvk::Failed(made))
         {
             v->Release();
-            return hr;
+            return made;
         }
         v->m_desc = d;
         v->uavFlags = d.Buffer.Flags;
         *out = v;
-        return S_OK;
+        return gvk::Result::Ok;
     }
 
     gvk::UnorderedAccessViewDesc d{};
@@ -1560,7 +1607,7 @@ HRESULT UnorderedAccessView::Create(Device* device, gvk::Resource* resource, con
     if (!ok || !ViewFormatOf(*r, d.Format, false, format, aspect, components))
     {
         v->Release();
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
     // Storage views of sRGB data use the UNORM twin (sRGB is never a storage format).
     switch (format)
@@ -1573,15 +1620,15 @@ HRESULT UnorderedAccessView::Create(Device* device, gvk::Resource* resource, con
     v->aspect = aspect;
     v->format = d.Format;
     v->m_desc = d;
-    hr = MakeImageView(device, *v, r->image, type, format, aspect, {}, range,
+    made = MakeImageView(device, *v, r->image, type, format, aspect, {}, range,
         (r->imageInfo.flags & VK_IMAGE_CREATE_EXTENDED_USAGE_BIT) ? VK_IMAGE_USAGE_STORAGE_BIT : 0, v->imageView);
-    if (FAILED(hr))
+    if (gvk::Failed(made))
     {
         v->Release();
-        return hr;
+        return made;
     }
     *out = v;
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
 void UnorderedAccessView::GetResource(gvk::Resource** out)
@@ -1670,14 +1717,14 @@ VkShaderStageFlagBits VkStageOf(Stage stage)
 // Queries
 // ============================================================================================
 
-HRESULT Query::Create(Device* device, const gvk::QueryDesc& desc, Query** out)
+gvk::Result Query::Create(Device* device, const gvk::QueryDesc& desc, Query** out)
 {
     *out = nullptr;
     if (desc.Query == gvk::QUERY_PIPELINE_STATISTICS && !device->pipelineStatistics)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     Query* q = new (std::nothrow) Query(device);
     if (!q)
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     q->m_desc = desc;
     switch (desc.Query)
     {
@@ -1691,7 +1738,7 @@ HRESULT Query::Create(Device* device, const gvk::QueryDesc& desc, Query** out)
         break;
     }
     *out = q;
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
 UINT Query::GetDataSize()

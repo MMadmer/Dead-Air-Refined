@@ -370,19 +370,17 @@ bool CUICharacterInfo::get_actor_community(shared_str* our, shared_str* enemy)
     {
         return false;
     }
-    const size_t size_temp = (xr_strlen(vs_teams) + 1) * sizeof(char);
-    pstr our_fract = (pstr)xr_alloca(size_temp);
-    pstr enemy_fract = (pstr)xr_alloca(size_temp);
-    _GetItem(vs_teams, 0, our_fract, size_temp);
-    _GetItem(vs_teams, 1, enemy_fract, size_temp);
+    xr_string our_fract, enemy_fract;
+    _GetItem(vs_teams, 0, our_fract);
+    _GetItem(vs_teams, 1, enemy_fract);
 
-    if (xr_strlen(our_fract) == 0 || xr_strlen(enemy_fract) == 0)
+    if (our_fract.empty() || enemy_fract.empty())
     {
         return false;
     }
 
-    our->_set(our_fract);
-    enemy->_set(enemy_fract);
+    our->_set(our_fract.c_str());
+    enemy->_set(enemy_fract.c_str());
     return true;
 }
 

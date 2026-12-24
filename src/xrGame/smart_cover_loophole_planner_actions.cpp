@@ -39,6 +39,12 @@
 
 namespace
 {
+// Null when there is no list, and the NPC goes on without an animation.
+shared_str random_animation(xr_vector<shared_str> const* animations)
+{
+    return animations ? (*animations)[Random.randI(s32(animations->size()))] : shared_str();
+}
+
 // A scripted fire object is the script's own instruction: the NPC turns to what it knows of it, else to where the
 // script put it.
 Fvector fire_object_position(CAI_Stalker const& stalker, CGameObject const& fire_object)
@@ -260,10 +266,12 @@ void loophole_action::initialize()
     inherited::initialize();
 
     LPCSTR animation_id = "idle";
-    using ActionAnimations = smart_cover::loophole::Animations;
-    ActionAnimations const& animations =
-        object().movement().current_params().cover_loophole()->action_animations(m_action_id, animation_id);
-    m_animation = animations[Random.randI(s32(animations.size()))];
+    smart_cover::loophole const& loophole = *object().movement().current_params().cover_loophole();
+    m_animation = random_animation(loophole.action_animations(m_action_id, animation_id));
+    if (!m_animation)
+        Msg("! smart cover [%s], loophole [%s] has no animations [%s] of the action [%s]",
+            object().movement().current_params().cover_id().c_str(), loophole.id().c_str(), animation_id,
+            m_action_id.c_str());
 }
 
 void loophole_action::execute() { inherited::execute(); }
@@ -314,10 +322,12 @@ void transition::initialize()
 {
     inherited::initialize();
 
-    using TransitionData = smart_cover::loophole::TransitionData;
-    TransitionData const& animations =
-        object().movement().current_params().cover_loophole()->transition_animations(m_action_from, m_action_to);
-    m_animation = animations[Random.randI(s32(animations.size()))];
+    smart_cover::loophole const& loophole = *object().movement().current_params().cover_loophole();
+    m_animation = random_animation(loophole.transition_animations(m_action_from, m_action_to));
+    if (!m_animation)
+        Msg("! smart cover [%s], loophole [%s] has no transition [%s] -> [%s]",
+            object().movement().current_params().cover_id().c_str(), loophole.id().c_str(), m_action_from.c_str(),
+            m_action_to.c_str());
 }
 
 void transition::finalize() { inherited::finalize(); }
@@ -381,10 +391,8 @@ void loophole_fire::execute()
     else
         m_firing = false;
 
-    using Animations = smart_cover::loophole::Animations;
-    Animations const& animations =
-        object().movement().current_params().cover_loophole()->action_animations(m_action_id, animation_id);
-    m_animation = animations[Random.randI(s32(animations.size()))];
+    m_animation = random_animation(
+        object().movement().current_params().cover_loophole()->action_animations(m_action_id, animation_id));
 
     setup_sight(false);
 }

@@ -441,7 +441,7 @@ bool CDaFireEffect::fluid_voxelize()
     init.SysMemSlicePitch = UINT(W * H);
 
     _RELEASE(m_fluid_obst);
-    if (FAILED(HW.pDevice->CreateTexture3D(&desc, &init, &m_fluid_obst)))
+    if (gvk::Failed(HW.pDevice->CreateTexture3D(&desc, &init, &m_fluid_obst)))
         return false;
     //  How much of the bed the flame can actually take hold on: an empty cell with a solid one
     //  within two below it, inside the disc and the bed's height. A pile of sticks at this
@@ -559,7 +559,7 @@ bool CDaFireEffect::fluid_ground()
     init.SysMemSlicePitch = UINT(W * H);
 
     _RELEASE(m_fluid_obst);
-    return SUCCEEDED(HW.pDevice->CreateTexture3D(&desc, &init, &m_fluid_obst));
+    return gvk::Succeeded(HW.pDevice->CreateTexture3D(&desc, &init, &m_fluid_obst));
 }
 
 // Everything the passes read, converted from metres and seconds into cells and steps.

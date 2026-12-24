@@ -30,6 +30,9 @@ public:
 
     [[nodiscard]] bool looked() const { return m_looked; }
     void look(const SoundGeometry& geometry, const SoundRoutes* routes, const Ends& ends, u32 tries);
+    // Of a sound that is to wait for its first look: what the straight way takes, by one ray. The look is glided to from
+    // there.
+    void glance(const SoundGeometry& geometry, const Ends& ends);
     // Glides to what the last look found; to what the first one found it does not glide.
     void follow(float dt);
     // The next look is the first again.

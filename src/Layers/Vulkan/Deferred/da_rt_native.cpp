@@ -59,7 +59,7 @@ bool da_rt_sizes(const DaRtTriangles* geometry, u32 count, u32 flags, DaRtSizes&
 DaRtBuffer* da_rt_buffer_create(u64 size, pcstr name)
 {
     gvk::Buffer* buffer = nullptr;
-    if (FAILED(gvk::CreateRtBuffer(HW.pDevice, size, nullptr, name, &buffer)))
+    if (gvk::Failed(gvk::CreateRtBuffer(HW.pDevice, size, nullptr, name, &buffer)))
         return nullptr;
     return reinterpret_cast<DaRtBuffer*>(buffer);
 }
@@ -73,14 +73,14 @@ DaRtBuffer* da_rt_buffer_create(u64 size, gvk::UnorderedAccessView*& view)
     desc.BindFlags = gvk::BIND_UNORDERED_ACCESS;
     desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
     gvk::Buffer* buffer = nullptr;
-    if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer)))
+    if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer)))
         return nullptr;
     gvk::UnorderedAccessViewDesc vd{};
     vd.Format = gvk::FORMAT_R32_TYPELESS;
     vd.ViewDimension = gvk::UAV_DIMENSION_BUFFER;
     vd.Buffer.NumElements = UINT(size / 4);
     vd.Buffer.Flags = gvk::BUFFER_UAV_FLAG_RAW;
-    if (FAILED(HW.pDevice->CreateUnorderedAccessView(buffer, &vd, &view)))
+    if (gvk::Failed(HW.pDevice->CreateUnorderedAccessView(buffer, &vd, &view)))
         _RELEASE(buffer);
     return reinterpret_cast<DaRtBuffer*>(buffer);
 }
@@ -107,7 +107,7 @@ DaRtAddress da_rt_address(const DaRtAccel* accel)
 gvk::ShaderResourceView* da_rt_accel_view(DaRtAccel* accel)
 {
     gvk::ShaderResourceView* view = nullptr;
-    if (!accel || FAILED(gvk::CreateAccelView(native(accel), &view)))
+    if (!accel || gvk::Failed(gvk::CreateAccelView(native(accel), &view)))
         return nullptr;
     return view;
 }
@@ -212,7 +212,7 @@ DaRtBuffer* DaRtSection::upload_buffer(const void* data, u64 size, pcstr name)
         return nullptr;
     // Filled through the layer's creation uploads, which the next submission waits for.
     gvk::Buffer* buffer = nullptr;
-    if (FAILED(gvk::CreateRtBuffer(HW.pDevice, size, data, name, &buffer)))
+    if (gvk::Failed(gvk::CreateRtBuffer(HW.pDevice, size, data, name, &buffer)))
         return nullptr;
     return reinterpret_cast<DaRtBuffer*>(buffer);
 }

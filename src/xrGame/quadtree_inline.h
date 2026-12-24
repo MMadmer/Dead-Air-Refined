@@ -249,7 +249,10 @@ TEMPLATE_SPECIALIZATION
 IC _object_type* CSQuadTree::remove(
     const _object_type* object, CQuadNode*& node, Fvector center, float distance, int depth)
 {
-    VERIFY(node);
+    // An object the tree does not hold where it stands is not taken out of it.
+    if (!node)
+        return nullptr;
+
     if (depth == m_max_depth)
     {
         CListItem*& node_leaf = ((CListItem*&)((void*&)(node)));
@@ -267,7 +270,7 @@ IC _object_type* CSQuadTree::remove(
                 --m_leaf_count;
                 return (_object);
             }
-        NODEFAULT;
+        return nullptr;
     }
 
     distance *= .5f;

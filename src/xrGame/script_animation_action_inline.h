@@ -42,7 +42,9 @@ IC void CScriptAnimationAction::SetAnimation(LPCSTR caAnimationToPlay)
 
 IC void CScriptAnimationAction::SetMentalState(MonsterSpace::EMentalState tMentalState)
 {
-    m_tMentalState = tMentalState;
+    if (script_value_known("anim : type", tMentalState,
+            { MonsterSpace::eMentalStateDanger, MonsterSpace::eMentalStateFree, MonsterSpace::eMentalStatePanic }))
+        m_tMentalState = tMentalState;
     m_tGoalType = eGoalTypeMental;
     m_bCompleted = true;
     m_use_animation_movement_controller = false;

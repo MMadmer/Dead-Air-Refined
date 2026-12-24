@@ -30,7 +30,8 @@ struct SoundRule
     float spread{ -1.f };   // metres between its two channels in the world; below zero they are in no place there
     u8 bus{ SoundMixTable::NONE };
     u8 place{ SoundMixTable::NONE }; // on the player, for what he does himself; none is in his head
-    xr_string layers;                // the section of what is heard beside it, for who makes it of layers
+    bool shared{}; // many voices play one recording at once, each at a place of its own in it: a steady noise
+    xr_string layers; // the section of what is heard beside it, for who makes it of layers
 
     // The same for every rule.
     float raise_most{}, highest{}, silence{};
@@ -74,6 +75,8 @@ public:
     [[nodiscard]] Cut cut(pcstr sound) const;
     // The recording that stands in for one the game names and does not have, by its name; empty for none.
     [[nodiscard]] xr_string instead(pcstr sound) const;
+    // Whether there may be one for a name that begins so.
+    [[nodiscard]] bool replaces(std::string_view beginning) const;
 
 private:
     // The closest mask of a list counts: the one that gives the most of the name.

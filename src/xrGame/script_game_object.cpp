@@ -207,7 +207,6 @@ CHelicopter* CScriptGameObject::get_helicopter()
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CGameObject : cannot access class member get_helicopter!");
-        NODEFAULT;
     }
     return helicopter;
 }
@@ -218,7 +217,6 @@ CHangingLamp* CScriptGameObject::get_hanging_lamp()
     if (!lamp)
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CGameObject : it is not a lamp!");
-        NODEFAULT;
     }
     return lamp;
 }
@@ -798,7 +796,8 @@ pcstr CScriptGameObject::get_smart_cover_description() const
             LuaMessageType::Error, "smart_cover::object : cannot access class member get_smart_cover_description!");
         return nullptr;
     }
-    return smart_cover_object->get_cover().get_description()->table_id().c_str();
+    smart_cover::cover const* const cover = smart_cover_object->get_cover();
+    return cover ? cover->get_description()->table_id().c_str() : nullptr;
 }
 
 void CScriptGameObject::PhantomSetEnemy(CScriptGameObject* enemy)

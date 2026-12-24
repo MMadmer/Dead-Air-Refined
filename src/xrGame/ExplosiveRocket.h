@@ -61,6 +61,7 @@ public:
 
 public:
     bool Useful() const override;
+    bool IsTakenByReach() const override { return false; }
 
 protected:
     bool use_parent_ai_locations() const override { return CAttachableItem::use_parent_ai_locations(); }

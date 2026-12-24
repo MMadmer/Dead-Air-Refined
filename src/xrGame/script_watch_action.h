@@ -14,6 +14,9 @@
 
 class CScriptGameObject;
 
+// Whether a script may ask for the sight by its number: a look at an object is given by the object itself.
+bool script_sight_known(pcstr method, SightManager::ESightType sight_type);
+
 class CScriptWatchAction : public CScriptAbstractAction
 {
 public:
@@ -48,7 +51,7 @@ public:
     IC CScriptWatchAction(CScriptGameObject* tpObjectToWatch, float vel1, float vel2);
     ///////////////////////////////////////////////////////////////////
     void SetWatchObject(CScriptGameObject* tpObjectToWatch);
-    IC void SetWatchType(SightManager::ESightType tWatchType);
+    void SetWatchType(SightManager::ESightType tWatchType);
     IC void SetWatchDirection(const Fvector& tDirection);
     IC void SetWatchBone(LPCSTR bone_to_watch);
     IC void initialize();

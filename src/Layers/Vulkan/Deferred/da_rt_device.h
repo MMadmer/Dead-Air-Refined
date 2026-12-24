@@ -149,11 +149,12 @@ struct DaRtTargets
     bool gi_cache_clear{true};
     u32 gi_cache_epoch{};
     ref_shader s_puddle_req, s_water_req, s_water_req_b;
-    // The filters' guide (rt/rt_guide.hlsl: linear view z, view normal, foliage), made on first use; the frame that wrote it.
+    // The filters' guide (rt/rt_guide.hlsl: linear view z, view normal, foliage); the frame that wrote it.
     ref_rt guide;
     u32 guide_frame{u32(-2)};
-    // r__rt_debug, made on first use.
+    // r__rt_debug, made on first use; the frame it shows.
     ref_rt debug;
+    u32 debug_frame{u32(-2)};
     ref_shader s_debug;
     // Engine textures the passes read.
     ref_texture t_env0, t_env1, t_sky0, t_sky1, t_tonemap;

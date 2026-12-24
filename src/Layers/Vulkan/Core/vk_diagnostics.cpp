@@ -49,9 +49,9 @@ void TellQueue(VkDevice device, const char* what, Timeline& line)
 }
 } // namespace
 
-HRESULT Device::GetDeviceRemovedReason()
+gvk::Result Device::GetDeviceRemovedReason()
 {
-    return lost ? gvk::ERR_DEVICE_REMOVED : S_OK;
+    return lost ? gvk::Result::DeviceLost : gvk::Result::Ok;
 }
 
 void Device::ReportLost(VkResult result)
@@ -100,7 +100,7 @@ void Device::OpenTrail()
     desc.ByteWidth = UINT(xraccount::ScopeTrail::kMarkBytes);
     desc.Usage = gvk::USAGE_STAGING;
     desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
-    if (FAILED(Buffer::Create(this, desc, nullptr, &trailMarks)))
+    if (gvk::Failed(Buffer::Create(this, desc, nullptr, &trailMarks)))
     {
         trailMarks = nullptr;
         return;

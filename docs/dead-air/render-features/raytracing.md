@@ -444,7 +444,7 @@ to it that stops short of the fixture as the surfaces' does (`da_rt_lamp_fixture
 | `r__rtao` | integer 0/1 | default 0 | applied at `vid_restart` |
 | `r__rt_gi` | integer 0/1 | default 0 | applied at `vid_restart`, global illumination (3.11) |
 | `r__rt_quality` | token | `st_rt_low` 0, `st_rt_medium` 1, `st_rt_high` 2, `st_rt_ultra` 3; default medium | applied at `vid_restart` |
-| `r__rt_debug` | runtime integer 0..9 | 0 off, 1 sun mask, 2 AO, 3 reflections, 4 primary-ray albedo vs G-buffer, 5 glossy reflections, 6-9 (3.15) | QA diagnostic, not saved |
+| `r__rt_debug` | runtime integer 0..9 | 0 off, 1 sun mask, 2 AO, 3 reflections, 4 primary-ray albedo vs G-buffer, 5 glossy reflections, 6-9 (3.15) | QA diagnostic, not saved; every view but 3 is taken before the scene is combined, all are drawn over it before the forward passes |
 | `r__caps` | + `rt=` (RT usable this session), `rt_tier=` (11 with ray queries, else 0) | | |
 
 `-vk_no_rt` on the command line makes the device without ray queries (troubleshooting). Effects switch on and off through
@@ -469,6 +469,10 @@ unavailable, saved values are switched off at start with one log line.
 | GI: raw, z, history x2, aux x2, temp, result; world cache | RGBA16F / R32F (half), RGBA16F / RG16F (full); 16 MB buffer | renderer |
 | `$user$rt_lamps` | R32G32_UINT, render size | renderer |
 | filters' guide | one texel a render pixel (3.16) | renderer |
+
+What a frame makes for itself - all of the render targets above but the histories, the GI's aux pair and the glossy
+reflections' scene copy - lies in the memory such targets share (`VULKAN_RENDERER.md` 13): a pass that comes to read one is
+a line in the table of `Render/FrameTargets.cpp`.
 
 Bindings: inputs t0-t15, the scene at t16 (an SRV over the top level's storage), outputs u0-u7, constants b0 (one
 256-byte-aligned buffer written per dispatch), samplers s0 linear wrap (anisotropic 4), s1 point clamp, s2 linear

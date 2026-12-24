@@ -32,7 +32,8 @@ constexpr float CLOSEST = .5f; // metres
 constexpr float LISTENER_MOVED = .75f; // metres after which his room is measured anew
 constexpr float CHANGE_TAKES = .4f;    // seconds from a change of the walls until the rooms are measured anew
 constexpr float ROOM_GLIDE = .5f;      // seconds to 63 % of a change
-constexpr u32 RAYS_NEAR = 16, RAYS_FAR = 16; // a frame
+constexpr u32 PROBE_RAYS = 16;         // of each of the two at an update at most
+constexpr float PROBE_RAYS_A_SECOND = 1000.f;
 constexpr float ENERGY_GLIDE = .3f;
 constexpr float LOUDER = 2.f; // a room takes the slot of another when so much more of it is heard
 constexpr float FOCUS = .8f;  // of what comes through an opening
@@ -376,7 +377,8 @@ void SoundRooms::update(
                 m_near.begin(m_near_at = m_listener, 1);
             if (m_near.running())
             {
-                m_rays += m_near.step(geometry, air, m_settled ? RAYS_NEAR : SoundRoomProbe::RAYS);
+                m_rays += m_near.step(geometry, air,
+                    m_settled ? m_near_pace.take(dt, PROBE_RAYS_A_SECOND, PROBE_RAYS) : SoundRoomProbe::RAYS);
                 if (!m_near.running())
                 {
                     m_aim = m_near.room(air);
@@ -395,7 +397,7 @@ void SoundRooms::update(
     if (m_far_cell >= 0)
     {
         if (measured && geometry)
-            m_rays += m_far.step(geometry, air, RAYS_FAR);
+            m_rays += m_far.step(geometry, air, m_far_pace.take(dt, PROBE_RAYS_A_SECOND, PROBE_RAYS));
         if (!m_far.running())
         {
             Cell& cell = m_cells[m_far_cell];

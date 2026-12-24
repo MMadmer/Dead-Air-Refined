@@ -237,7 +237,7 @@ bool dxUIRender::MakePages(pcstr name, u32 side, u32 count)
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
     gvk::Texture2D* surface{};
-    if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &surface)))
+    if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, nullptr, &surface)))
     {
         Msg("! [ui] no memory for %u pages of [%s]", count, name);
         return false;

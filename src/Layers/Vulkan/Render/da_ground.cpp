@@ -381,8 +381,8 @@ bool raw_buffer(const void* data, u32 bytes, gvk::Buffer*& buffer, gvk::ShaderRe
     view.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
     view.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
     view.BufferEx.NumElements = desc.ByteWidth / 4;
-    return SUCCEEDED(HW.pDevice->CreateBuffer(&desc, &init, &buffer)) && buffer &&
-        SUCCEEDED(HW.pDevice->CreateShaderResourceView(buffer, &view, &srv));
+    return gvk::Succeeded(HW.pDevice->CreateBuffer(&desc, &init, &buffer)) && buffer &&
+        gvk::Succeeded(HW.pDevice->CreateShaderResourceView(buffer, &view, &srv));
 }
 
 void release_cdb()
@@ -1174,14 +1174,14 @@ float read_texel(gvk::Texture2D* src, gvk::Format fmt, int ax, int az, u32 comp)
     d.Usage = gvk::USAGE_STAGING;
     d.CPUAccessFlags = gvk::CPU_ACCESS_READ;
     gvk::Texture2D* st = nullptr;
-    if (FAILED(HW.pDevice->CreateTexture2D(&d, nullptr, &st)) || !st)
+    if (gvk::Failed(HW.pDevice->CreateTexture2D(&d, nullptr, &st)) || !st)
         return -99999.f;
     gvk::Context* ctx = HW.get_context(HW.IMM_CTX_ID);
     gvk::Box box{u32(ax), u32(az), 0, u32(ax) + 1, u32(az) + 1, 1};
     ctx->CopySubresourceRegion(st, 0, 0, 0, 0, src, 0, &box);
     float v = -99999.f;
     gvk::MappedSubresource m{};
-    if (SUCCEEDED(ctx->Map(st, 0, gvk::MAP_READ, 0, &m)))
+    if (gvk::Succeeded(ctx->Map(st, 0, gvk::MAP_READ, 0, &m)))
     {
         v = static_cast<const float*>(m.pData)[comp];
         ctx->Unmap(st, 0);
@@ -1318,8 +1318,8 @@ void da_ground_shells_upload(DaGroundShells* shells)
     idesc.ByteWidth = UINT(shells->indices.size() * sizeof(u16));
     idesc.BindFlags = gvk::BIND_INDEX_BUFFER;
     const gvk::SubresourceData idata{shells->indices.data(), 0, 0};
-    if (FAILED(HW.pDevice->CreateBuffer(&desc, &vdata, &shells->vb)) ||
-        FAILED(HW.pDevice->CreateBuffer(&idesc, &idata, &shells->ib)))
+    if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, &vdata, &shells->vb)) ||
+        gvk::Failed(HW.pDevice->CreateBuffer(&idesc, &idata, &shells->ib)))
     {
         Msg("! [ground] the snow shells (%u vertices) could not be uploaded", u32(shells->verts.size()));
         release(shells->vb);

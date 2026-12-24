@@ -29,4 +29,7 @@ protected:
     float m_afExtent[3];
 };
 
+// The least box, turned any way, that a search over the angles finds round the points.
+MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint);
+
 #include "magic_box3_inline.h"

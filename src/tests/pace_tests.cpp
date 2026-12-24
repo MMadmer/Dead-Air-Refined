@@ -1,15 +1,18 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-// The late start of a frame (Deferred/LateStart.h): input read after the wait is younger, and no frame is lost by it.
+// The late start of a frame (Deferred/LateStart.h): input read after the wait is younger, and no frame is lost by it. And how
+// fast presents come beside the display (Core/present_pacing.h), which says how many of them may be queued.
 
 #include "xrCore/xrCore.h"
 
+#include "Layers/Vulkan/Core/present_pacing.h"
 #include "Layers/Vulkan/Deferred/LateStart.h"
 
 #include "check.h"
 
 #include <algorithm>
+#include <chrono>
 #include <utility>
 
 namespace
@@ -107,4 +110,49 @@ TEST(pace, a_long_frame_brings_the_wait_back_to_the_middle_for_a_while)
     for (int i = 0; i < 400; ++i)
         rule.frame(10.f, 0.f, 12.f);
     CHECK(!rule.on());
+}
+
+namespace
+{
+// A clock that is told of presents that come every `interval` milliseconds.
+struct Presents
+{
+    xrpacing::PresentClock clock;
+    std::chrono::steady_clock::time_point now{};
+
+    bool slower(const double interval, const double refresh_rate, const int count = 100)
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            now += std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double, std::milli>(interval));
+            clock.Tick(now, refresh_rate);
+        }
+        return clock.Slower();
+    }
+};
+} // namespace
+
+TEST(pace, presents_are_slower_than_the_display_only_past_its_refresh)
+{
+    Presents presents;
+    CHECK(!presents.slower(1000. / 60., 60.));
+    CHECK(presents.slower(20., 60.));
+    // between the two thresholds everything stays as it is
+    CHECK(presents.slower(17.4, 60.));
+    CHECK(!presents.slower(1000. / 60., 60.));
+    CHECK(!presents.slower(17.4, 60.));
+    // the window went to a faster display
+    CHECK(presents.slower(17.4, 144.));
+}
+
+TEST(pace, a_pause_and_an_unknown_display_are_no_slow_presents)
+{
+    Presents presents;
+    CHECK(!presents.slower(10., 60.));
+    CHECK(!presents.slower(2000., 60., 3));
+    CHECK(!presents.slower(200., 0.));
+    CHECK(presents.slower(200., 60.));
+    presents.clock.Reset();
+    CHECK(!presents.clock.Slower());
+    CHECK(!presents.slower(200., 60., 1), "one present has no rate");
 }

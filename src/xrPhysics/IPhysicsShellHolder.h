@@ -57,7 +57,8 @@ public:
     virtual bool IsInventoryItem() = 0;
     virtual bool IsActor() = 0;
     virtual bool IsCollideWithBullets() = 0; //--#SM+#--
-    virtual void HideAllWeapons(bool v) = 0; //(SetWeaponHideState(INV_STATE_BLOCK_ALL,true))
+    // The hands of the player are wanted for what is dragged along.
+    virtual void HideAllWeapons(bool hide) = 0;
     virtual CPHSoundPlayer* ObjectPhSoundPlayer() = 0;
     virtual ICollisionDamageReceiver* ObjectPhCollisionDamageReceiver() = 0;
     virtual void BonceDamagerCallback(float& damage_factor) = 0;

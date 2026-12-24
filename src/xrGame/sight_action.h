@@ -45,6 +45,7 @@ protected:
     bool m_initialized{};
 
 private:
+    IC void aim_at_fire_position();
     void predict_object_position(bool use_exact_position);
 
 protected:

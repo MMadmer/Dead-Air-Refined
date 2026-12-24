@@ -12,12 +12,10 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "moving_object.h"
 #include "moving_objects_impl.h"
-#include "magic_box3.h"
 #include "ai_obstacle.h"
 
 #include "ai_debug.h"
-
-extern MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint);
+#include "xrCore/Memory/Scratch.h"
 
 struct priority
 {
@@ -131,12 +129,12 @@ void moving_objects::fill_nearest_moving(moving_object* object)
         std::remove_if(m_nearest_moving.begin(), m_nearest_moving.end(), &already_computed::predicate),
         m_nearest_moving.end());
 
-    u32 size = m_nearest_moving.size();
-    moving_object** temp = (moving_object**)xr_alloca(size * sizeof(moving_object*));
-    std::copy(m_nearest_moving.begin(), m_nearest_moving.end(), temp);
-    std::sort(temp, temp + size);
-    m_nearest_moving.erase(std::set_difference(temp, temp + size, m_visited_emitters.begin(), m_visited_emitters.end(),
-                               m_nearest_moving.begin()),
+    const ScratchScope scratch;
+    ScratchVector<moving_object*> sorted(scratch);
+    sorted.append_range(m_nearest_moving);
+    std::sort(sorted.begin(), sorted.end());
+    m_nearest_moving.erase(std::set_difference(sorted.begin(), sorted.end(), m_visited_emitters.begin(),
+                               m_visited_emitters.end(), m_nearest_moving.begin()),
         m_nearest_moving.end());
 }
 
@@ -256,20 +254,17 @@ bool moving_objects::fill_collisions(moving_object* object, const Fvector& objec
     }
 
     {
-        u32 collision_count = m_collisions.size();
-        COLLISION_TIME* collisions = (COLLISION_TIME*)xr_alloca(collision_count * sizeof(COLLISION_TIME));
-        std::copy(m_collisions.begin(), m_collisions.end(), collisions);
-        COLLISION_TIME* I = collisions;
-        COLLISION_TIME* E = collisions + collision_count;
-        for (; I != E; ++I)
+        const u32 collision_count = m_collisions.size();
+        for (u32 i = 0; i < collision_count; ++i)
         {
+            const COLLISION_ACTION& met = m_collisions[i].second;
             moving_object* test;
-            if ((*I).second.first == possible_action_1_can_wait_2)
-                test = (*I).second.second.first;
+            if (met.first == possible_action_1_can_wait_2)
+                test = met.second.first;
             else
             {
-                VERIFY((*I).second.first == possible_action_2_can_wait_1);
-                test = (*I).second.second.second;
+                VERIFY(met.first == possible_action_2_can_wait_1);
+                test = met.second.second;
             }
 
             bool priority = ::priority::predicate(object, test);
@@ -380,95 +375,41 @@ void moving_objects::generate_collisions(moving_object* object)
     }
 }
 
-using decision = std::pair<moving_object*, moving_object::action_type>;
-
-struct decision_predicate
-{
-    const moving_object* m_object;
-
-    IC decision_predicate(const moving_object* object) : m_object(object) {}
-    IC bool operator()(const decision& decision) const { return (m_object == decision.first); }
-};
-
 void moving_objects::resolve_collisions()
 {
     std::sort(m_collisions.begin(), m_collisions.end(), &priority::predicate2);
 
     m_previous_collisions = m_collisions;
 
-    u32 collidee_count = m_collisions.size() * 2 + m_visited_emitters.size();
-    moving_object** collidees = (moving_object**)xr_alloca(collidee_count * sizeof(moving_object*));
+    const ScratchScope scratch;
+    ScratchVector<moving_object*> collidees(scratch, m_collisions.size() * 2 + m_visited_emitters.size());
+    for (const COLLISION_TIME& collision : m_collisions)
     {
-        moving_object** J = collidees;
-        {
-            COLLISIONS::const_iterator I = m_collisions.begin();
-            COLLISIONS::const_iterator E = m_collisions.end();
-            for (; I != E; ++I)
-            {
-                *J = (*I).second.second.first;
-                ++J;
-                *J = (*I).second.second.second;
-                ++J;
-            }
-        }
-        {
-            NEAREST_MOVING::const_iterator I = m_visited_emitters.begin();
-            NEAREST_MOVING::const_iterator E = m_visited_emitters.end();
-            for (; I != E; ++I, ++J)
-                *J = *I;
-        }
+        collidees.push_back(collision.second.second.first);
+        collidees.push_back(collision.second.second.second);
+    }
+    collidees.append_range(m_visited_emitters);
+    std::sort(collidees.begin(), collidees.end());
+    collidees.resize(std::unique(collidees.begin(), collidees.end()) - collidees.begin());
 
-        std::sort(collidees, collidees + collidee_count);
-        collidee_count = u32(std::unique(collidees, collidees + collidee_count) - collidees);
+    ScratchVector<moving_object::action_type> decisions(scratch, collidees.size());
+    for (size_t i = 0; i < collidees.size(); ++i)
+        decisions.push_back(moving_object::action_move);
+
+    for (const COLLISION_TIME& collision : m_collisions)
+    {
+        const auto& [action, pair] = collision.second;
+        VERIFY(action == possible_action_1_can_wait_2 || action == possible_action_2_can_wait_1);
+        const bool first_waits = action == possible_action_1_can_wait_2;
+        moving_object* const waits = first_waits ? pair.first : pair.second;
+        moving_object* const goes = first_waits ? pair.second : pair.first;
+        decisions[std::lower_bound(collidees.begin(), collidees.end(), waits) - collidees.begin()] =
+            moving_object::action_wait;
+        goes->dynamic_query().add(&waits->object());
     }
 
-    u32 decision_count = collidee_count;
-    decision* decisions = (decision*)xr_alloca(decision_count * sizeof(decision));
-
-    {
-        moving_object** I = collidees;
-        moving_object** E = collidees + collidee_count;
-        decision* J = decisions;
-        for (; I != E; ++I, ++J)
-            *J = std::make_pair(*I, moving_object::action_move);
-    }
-
-    {
-        COLLISIONS::const_iterator I = m_collisions.begin();
-        COLLISIONS::const_iterator E = m_collisions.end();
-        for (; I != E; ++I)
-        {
-            switch ((*I).second.first)
-            {
-            case possible_action_1_can_wait_2:
-            {
-                decision* object =
-                    std::find_if(decisions, decisions + decision_count, decision_predicate((*I).second.second.first));
-                VERIFY(object != (decisions + decision_count));
-                *object = std::make_pair(object->first, moving_object::action_wait);
-                (*I).second.second.second->dynamic_query().add(&object->first->object());
-                continue;
-            }
-            case possible_action_2_can_wait_1:
-            {
-                decision* object =
-                    std::find_if(decisions, decisions + decision_count, decision_predicate((*I).second.second.second));
-                VERIFY(object != (decisions + decision_count));
-                *object = std::make_pair(object->first, moving_object::action_wait);
-                (*I).second.second.first->dynamic_query().add(&object->first->object());
-                continue;
-            }
-            default: NODEFAULT;
-            }
-        }
-    }
-
-    {
-        decision* I = decisions;
-        decision* E = decisions + decision_count;
-        for (; I != E; ++I)
-            (*I).first->action((*I).second);
-    }
+    for (size_t i = 0; i < collidees.size(); ++i)
+        collidees[i]->action(decisions[i]);
 }
 
 void moving_objects::query_action_dynamic(moving_object* object)

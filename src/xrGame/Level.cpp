@@ -16,6 +16,7 @@
 #include "script_game_object.h"
 #include "da_shells.h"
 #include "debris.h"
+#include "presence.h"
 #include "surface_fx.h"
 #include "da_gamepad_feedback.h"
 #include "HUDManager.h"
@@ -162,17 +163,11 @@ CLevel::~CLevel()
         g_tutorial->m_pStoredInputReceiver = nullptr;
     if (g_tutorial2 && g_tutorial2->m_pStoredInputReceiver == this)
         g_tutorial2->m_pStoredInputReceiver = nullptr;
-    if (g_pGamePersistent)
-    {
-        g_pGamePersistent->Environment().water.Reset();
-        g_pGamePersistent->Environment().openness.Reset();
-        g_pGamePersistent->Environment().Publish();
-        da_snow_field_reset();
-    }
     CScriptGameObject::ReleaseRetired(true);
     da_shells::level_unload();
     debris::level_unload();
     surface_fx::level_unload();
+    presence::level_unload();
 }
 
 void CLevel::PrefetchSound(LPCSTR name)

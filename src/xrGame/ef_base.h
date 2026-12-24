@@ -56,8 +56,9 @@ public:
     IC float ffGetMaxResultValue() { return (m_fMaxResultValue); }
     IC float ffGetMinResultValue() { return (m_fMinResultValue); }
     IC LPCSTR Name() { return (m_caName); }
-    IC CLASS_ID clsid_member() const;
-    IC CLASS_ID clsid_enemy() const;
-    IC CLASS_ID clsid_member_item() const;
-    IC CLASS_ID clsid_enemy_item() const;
+
+protected:
+    // What an evaluation answers when whoever it is about was not named or is of another kind: a script names what it
+    // likes.
+    float unanswered() const;
 };

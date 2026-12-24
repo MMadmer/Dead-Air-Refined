@@ -9,6 +9,7 @@
 #pragma once
 
 #include "alife_update_manager.h"
+#include "xrCommon/xr_unordered_map.h"
 
 #pragma warning(push)
 #pragma warning(disable : 4005)
@@ -25,11 +26,13 @@ public:
     virtual void destroy();
     void kill_entity(CSE_ALifeMonsterAbstract* monster, const GameGraph::_GRAPH_ID& game_vertex_id,
         CSE_ALifeSchedulable* schedulable);
-    IReader const* get_config(shared_str config) const;
+    // The text of a file of the game's configs, null when there is none. The simulator reads a file once, however many
+    // objects name it.
+    shared_str get_config(const shared_str& config) const;
+    static shared_str read_config(const shared_str& config);
 
 private:
-    using configs_type = xr_list<std::pair<shared_str, IReader*>>;
-    mutable configs_type m_configs_lru;
+    mutable xr_unordered_map<shared_str, shared_str> m_configs;
 
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };

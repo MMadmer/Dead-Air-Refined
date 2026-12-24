@@ -153,9 +153,8 @@ public:
         default: return;
         }
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
-        // (The soft fade reads the depth through gbuffer_load_data, which names the whole G-buffer.)
+        // The soft fade's depth.
         C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_diffuse", r2_RT_albedo);
         C.r_dx11Sampler("smp_nofilter");
         // The light of the vertex shaders (r3\da_particle_light.h).
         C.r_dx11Texture("s_froxel_cur", "$user$da_froxel_cur");
@@ -164,8 +163,6 @@ public:
         C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
         C.r_dx11Texture("env_s0", r2_T_envs0);
         C.r_dx11Texture("env_s1", r2_T_envs1);
-        C.r_dx11Texture("s_da_lights", "$user$da_lights");
-        C.r_dx11Texture("s_da_light_grid", "$user$da_light_grid");
         C.r_dx11Sampler("smp_rtlinear");
         C.r_End();
     }
@@ -291,7 +288,7 @@ bool make_sheet_buffers(RainSheet& s)
     desc.BindFlags = gvk::BIND_INDEX_BUFFER;
     gvk::SubresourceData data{};
     data.pSysMem = indices.data();
-    if (FAILED(HW.pDevice->CreateBuffer(&desc, &data, &s.indices)))
+    if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, &data, &s.indices)))
         return false;
     s.indices->SetDebugName("rain sheet indices");
     return da_veg::make_buffer(s.buckets, fallClasses * kFallBuckets * sizeof(FallBucket), nullptr, false, true, 0, "rain sheet buckets") &&

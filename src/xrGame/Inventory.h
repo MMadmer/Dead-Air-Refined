@@ -10,6 +10,10 @@ class CHudItem;
 class CActor;
 class CInventoryOwner;
 class IInventoryHolder;
+namespace hands
+{
+class Director;
+}
 
 class CInventorySlot final
 {
@@ -129,21 +133,8 @@ public:
     void SetSlotsUseful(bool slots_useful) { m_bSlotsUseful = slots_useful; }
     bool IsBeltUseful() const { return m_bBeltUseful; }
     void SetBeltUseful(bool belt_useful) { m_bBeltUseful = belt_useful; }
-    void SetSlotsBlocked(u16 mask, bool bBlock);
-
-    void BlockSlot(u16 slot_id);
-    void UnblockSlot(u16 slot_id);
-    // Zero every block counter (a scene that could not pair its hide/restore) and bring the
-    // previous slot back.
-    void UnblockAllSlots();
+    // Somebody who wants the player's hands keeps the item's slot shut (player/HandsDirector.h).
     bool IsSlotBlocked(PIItem const iitem) const;
-    // How many owners are holding this slot down. A blocked slot is a refcount with several
-    // owners - a ladder, a car, the death effector, a bloodsucker, a script scene - and when the
-    // hands stay empty this is the first number worth seeing (qa_hands_state).
-    u8 BlockedCount(u16 slot_id) const
-    {
-        return (slot_id < m_blocked_slots.size()) ? m_blocked_slots[slot_id] : u8(0);
-    }
 
     // Read by anybody, changed by the inventory alone.
     ItemList<CInventoryItem, &CInventoryItem::m_number> m_all;
@@ -246,8 +237,13 @@ private:
     except_next_items_t m_next_items_exceptions;
     u32 m_next_item_iteration_time{};
 
-    xr_vector<u8> m_blocked_slots;
-    bool IsSlotBlocked(u16 slot_id) const;
-    void TryActivatePrevSlot();
-    void TryDeactivateActiveSlot();
+    // Whose hands this inventory fills: the player's; null for everybody else.
+    const hands::Director* Hands() const;
+    // Lowers what a slot that was shut holds up, and raises it again once the slot is open.
+    void FollowHands();
+    void LowerShutSlot(bool at_once);
+    void RaisePrevSlot();
+
+    u32 m_hands_seen{}; // the revision of the hands it has followed
+    bool m_lowering{}; // the active item is on its way down because its slot is shut
 };

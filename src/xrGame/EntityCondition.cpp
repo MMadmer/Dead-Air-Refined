@@ -3,7 +3,6 @@
 #include "InventoryOwner.h"
 #include "CustomOutfit.h"
 #include "Inventory.h"
-#include "Wound.h"
 #include "Level.h"
 #include "game_cl_base.h"
 #include "entity_alive.h"
@@ -13,99 +12,41 @@
 #include "ActorHelmet.h"
 #include "ActorBackpack.h"
 
-#define MAX_HEALTH 1.0f
-#define MIN_HEALTH -0.01f
-
-#define MAX_POWER 1.0f
-#define MAX_RADIATION 1.0f
-#define MAX_PSY_HEALTH 1.0f
-
-CEntityConditionSimple::CEntityConditionSimple()
-{
-    max_health() = MAX_HEALTH;
-    SetHealth(MAX_HEALTH);
-}
-
-CEntityConditionSimple::~CEntityConditionSimple() {}
-CEntityCondition::CEntityCondition(CEntityAlive* object) : CEntityConditionSimple()
+CEntityCondition::CEntityCondition(CEntityAlive* object) : m_object(object)
 {
     VERIFY(object);
-
-    m_object = object;
-
-    m_use_limping_state = false;
-    m_iLastTimeCalled = 0;
-    m_bTimeValid = false;
-
-    m_fPowerMax = MAX_POWER;
-    m_fRadiationMax = MAX_RADIATION;
-    m_fPsyHealthMax = MAX_PSY_HEALTH;
-    m_fEntityMorale = m_fEntityMoraleMax = 1.f;
-
-    m_fPower = MAX_POWER;
-    m_fRadiation = 0;
-    m_fPsyHealth = MAX_PSY_HEALTH;
-
-    m_fMinWoundSize = 0.00001f;
-
-    m_fHealthHitPart = 1.0f;
-    m_fPowerHitPart = 0.5f;
-
-    m_fDeltaHealth = 0;
-    m_fDeltaPower = 0;
-    m_fDeltaRadiation = 0;
-    m_fDeltaPsyHealth = 0;
-
-    m_fHealthLost = 0.f;
-    m_pWho = nullptr;
-
-    m_WoundVector.clear();
-
-    m_fKillHitTreshold = 0;
-    m_fLastChanceHealth = 0;
-    m_fInvulnerableTime = 0;
-    m_fInvulnerableTimeDelta = 0;
-
-    m_fHitBoneScale = 1.f;
-    m_fWoundBoneScale = 1.f;
-
-    m_bIsBleeding = false;
-    m_bCanBeHarmed = true;
 }
 
-CEntityCondition::~CEntityCondition() { ClearWounds(); }
-void CEntityCondition::ClearWounds()
-{
-    for (auto it = m_WoundVector.begin(); m_WoundVector.end() != it; ++it)
-        xr_delete(*it);
-    m_WoundVector.clear();
-
-    m_bIsBleeding = false;
-}
+void CEntityCondition::ClearWounds() { m_body.wounds.clear(); }
 
 void CEntityCondition::LoadCondition(LPCSTR entity_section)
 {
     LPCSTR section = READ_IF_EXISTS(pSettings, r_string, entity_section, "condition_sect", entity_section);
 
-    m_change_v.load(section, "");
+    vitals::Rates& rates = m_body.rates;
+    rates.radiation = pSettings->r_float(section, "radiation_v");
+    rates.radiation_harm = pSettings->r_float(section, "radiation_health_v");
+    rates.morale = pSettings->r_float(section, "morale_v");
+    rates.psy_health = pSettings->r_float(section, "psy_health_v");
+    rates.bleeding = pSettings->r_float(section, "bleeding_v");
+    rates.wounds = pSettings->r_float(section, "wound_incarnation_v");
+    rates.health = pSettings->read_if_exists<float>(section, "health_restore_v", 0.0f);
 
-    m_fMinWoundSize = pSettings->r_float(section, "min_wound_size");
+    m_nature.least_wound = pSettings->r_float(section, "min_wound_size");
     m_fHealthHitPart = pSettings->r_float(section, "health_hit_part");
     m_fPowerHitPart = pSettings->r_float(section, "power_hit_part");
 
     m_use_limping_state = !!(READ_IF_EXISTS(pSettings, r_bool, section, "use_limping_state", FALSE));
     m_limping_threshold = READ_IF_EXISTS(pSettings, r_float, section, "limping_threshold", .5f);
 
-    m_fKillHitTreshold = READ_IF_EXISTS(pSettings, r_float, section, "killing_hit_treshold", 0.0f);
-    m_fLastChanceHealth = READ_IF_EXISTS(pSettings, r_float, section, "last_chance_health", 0.0f);
-    m_fInvulnerableTimeDelta = READ_IF_EXISTS(pSettings, r_float, section, "invulnerable_time", 0.0f) / 1000.f;
+    LoadTwoHitsDeathParams(section);
 }
 
 void CEntityCondition::LoadTwoHitsDeathParams(LPCSTR section)
 {
-    m_fKillHitTreshold = READ_IF_EXISTS(pSettings, r_float, section, "killing_hit_treshold", 0.0f);
-    m_fLastChanceHealth = READ_IF_EXISTS(pSettings, r_float, section, "last_chance_health", 0.0f);
-    m_fInvulnerableTimeDelta = READ_IF_EXISTS(pSettings, r_float, section, "invulnerable_time", 0.0f) / 1000.f;
+    m_nature.outlives_from = pSettings->read_if_exists<float>(section, "killing_hit_treshold", 0.0f);
+    m_nature.last_chance = pSettings->read_if_exists<float>(section, "last_chance_health", 0.0f);
+    m_nature.spared_for = pSettings->read_if_exists<float>(section, "invulnerable_time", 0.0f) / 1000.f;
 }
 
 void CEntityCondition::reinit()
@@ -113,69 +54,35 @@ void CEntityCondition::reinit()
     m_iLastTimeCalled = 0;
     m_bTimeValid = false;
 
-    max_health() = MAX_HEALTH;
-    m_fPowerMax = MAX_POWER;
-    m_fRadiationMax = MAX_RADIATION;
-    m_fPsyHealthMax = MAX_PSY_HEALTH;
-
-    m_fEntityMorale = m_fEntityMoraleMax = 1.f;
-
-    SetHealth(MAX_HEALTH);
-    m_fPower = MAX_POWER;
-    m_fRadiation = 0;
-    m_fPsyHealth = MAX_PSY_HEALTH;
-
-    m_fDeltaHealth = 0;
-    m_fDeltaPower = 0;
-    m_fDeltaRadiation = 0;
-
-    m_fDeltaCircumspection = 0;
-    m_fDeltaEntityMorale = 0;
-    m_fDeltaPsyHealth = 0;
+    // Whole again; what medicines and scripts made of its rates stays.
+    m_body = {.rates = m_body.rates, .boosters = m_body.boosters, .spared_until = m_body.spared_until};
 
     m_fHealthLost = 0.f;
     m_pWho = nullptr;
-
-    ClearWounds();
 }
 
 void CEntityCondition::ChangeHealth(const float value)
 {
     VERIFY(_valid(value));
-    m_fDeltaHealth += (CanBeHarmed() || (value > 0)) ? value : 0;
+    m_body.change_health(value, CanBeHarmed());
 }
 
-void CEntityCondition::ChangePower(const float value) { m_fDeltaPower += value; }
-void CEntityCondition::ChangeRadiation(const float value) { m_fDeltaRadiation += value; }
-void CEntityCondition::ChangePsyHealth(const float value) { m_fDeltaPsyHealth += value; }
-void CEntityCondition::ChangeCircumspection(const float value) { m_fDeltaCircumspection += value; }
-void CEntityCondition::ChangeEntityMorale(const float value) { m_fDeltaEntityMorale += value; }
-void CEntityCondition::ChangeBleeding(const float percent)
-{
-    //затянуть раны
-    for (auto it = m_WoundVector.begin(); m_WoundVector.end() != it; ++it)
-    {
-        (*it)->Incarnation(percent, m_fMinWoundSize);
-        if (0 == (*it)->TotalSize())
-            (*it)->SetDestroy(true);
-    }
-}
-
-bool RemoveWoundPred(CWound* pWound)
-{
-    if (pWound->GetDestroy())
-    {
-        xr_delete(pWound);
-        return true;
-    }
-    return false;
-}
+void CEntityCondition::ChangePower(const float value) { m_body.pending.power += value; }
+void CEntityCondition::ChangeRadiation(const float value) { m_body.pending.radiation += value; }
+void CEntityCondition::ChangePsyHealth(const float value) { m_body.pending.psy_health += value; }
+void CEntityCondition::ChangeEntityMorale(const float value) { m_body.pending.morale += value; }
+void CEntityCondition::ChangeBleeding(const float percent) { m_body.close_wounds(percent, m_nature.least_wound); }
 
 void CEntityCondition::UpdateWounds()
 {
     //убрать все зашившие раны из списка
-    m_WoundVector.erase(
-        std::remove_if(m_WoundVector.begin(), m_WoundVector.end(), &RemoveWoundPred), m_WoundVector.end());
+    std::erase_if(m_body.wounds, [](const CWound& wound) { return wound.GetDestroy(); });
+}
+
+CWound* CEntityCondition::WoundOf(const u16 bone)
+{
+    const auto found = std::ranges::find(m_body.wounds, bone, &CWound::GetBoneNum);
+    return found == m_body.wounds.end() ? nullptr : &*found;
 }
 
 void CEntityCondition::UpdateConditionTime()
@@ -197,60 +104,17 @@ void CEntityCondition::UpdateConditionTime()
         SetConditionDeltaTime(0.0f);
         m_bTimeValid = true;
 
-        m_fDeltaHealth = 0;
-        m_fDeltaPower = 0;
-        m_fDeltaRadiation = 0;
-        m_fDeltaCircumspection = 0;
-        m_fDeltaEntityMorale = 0;
+        // Nothing before the first look at the clock counts, but for the mind.
+        m_body.pending = {.psy_health = m_body.pending.psy_health};
     }
 
     m_iLastTimeCalled = _cur_time;
 }
 
+vitals::Around CEntityCondition::around() const { return {.now = Device.fTimeGlobal, .harmed = CanBeHarmed()}; }
+
 //вычисление параметров с ходом игрового времени
-void CEntityCondition::UpdateCondition()
-{
-    if (GetHealth() <= 0)
-        return;
-
-    UpdateHealth();
-    UpdatePower();
-    UpdateRadiation();
-    UpdatePsyHealth();
-
-    UpdateEntityMorale();
-
-    if (Device.fTimeGlobal > m_fInvulnerableTime)
-    {
-        float curr_health = GetHealth();
-        if (curr_health > m_fKillHitTreshold && curr_health + m_fDeltaHealth < 0)
-        {
-            SetHealth(m_fLastChanceHealth);
-            m_fInvulnerableTime = Device.fTimeGlobal + m_fInvulnerableTimeDelta;
-        }
-        else
-            SetHealth(curr_health + m_fDeltaHealth);
-    }
-
-    m_fPower += m_fDeltaPower;
-    m_fPsyHealth += m_fDeltaPsyHealth;
-    m_fEntityMorale += m_fDeltaEntityMorale;
-    m_fRadiation += m_fDeltaRadiation;
-
-    m_fDeltaHealth = 0;
-    m_fDeltaPower = 0;
-    m_fDeltaRadiation = 0;
-    m_fDeltaPsyHealth = 0;
-    m_fDeltaCircumspection = 0;
-    m_fDeltaEntityMorale = 0;
-    float l_health = GetHealth();
-    clamp(l_health, MIN_HEALTH, max_health());
-    SetHealth(l_health);
-    clamp(m_fPower, 0.0f, m_fPowerMax);
-    clamp(m_fRadiation, 0.0f, m_fRadiationMax);
-    clamp(m_fEntityMorale, 0.0f, m_fEntityMoraleMax);
-    clamp(m_fPsyHealth, 0.0f, m_fPsyHealthMax);
-}
+void CEntityCondition::UpdateCondition() { vitals::pass(m_body, m_body.rates, m_nature, around(), m_fDeltaTime); }
 
 void CEntityCondition::HitOutfitEffect(combat::Load& load, bool wears)
 {
@@ -282,8 +146,8 @@ combat::Harm CEntityCondition::HarmOf(const combat::Load& load) const
     R_ASSERT2(kind.harm != combat::HitKind::Unknown, "unknown hit type");
     return combat::harm(load,
         {
-            .immunity = GetHitImmunity(kind.immunity) - m_hit_boosters.immunity[kind.boosters],
-            .dampening = m_hit_boosters.dampening[kind.boosters],
+            .immunity = GetHitImmunity(kind.immunity) - m_body.boosters.immunity[kind.boosters],
+            .dampening = m_body.boosters.dampening[kind.boosters],
             .health_share = m_fHealthHitPart,
             .bone_share = m_fHitBoneScale,
         });
@@ -310,32 +174,11 @@ float CEntityCondition::HitPowerEffect(float power_loss)
 
 CWound* CEntityCondition::AddWound(float hit_power, ALife::EHitType hit_type, u16 element)
 {
-    //запомнить кость по которой ударили и силу удара
-    auto it = m_WoundVector.begin();
-    for (; it != m_WoundVector.end(); ++it)
-    {
-        if ((*it)->GetBoneNum() == element)
-            break;
-    }
-
-    CWound* pWound = nullptr;
-
-    //новая рана
-    if (it == m_WoundVector.end())
-    {
-        pWound = xr_new<CWound>(element);
-        pWound->AddHit(hit_power * ::Random.randF(0.5f, 1.5f), hit_type);
-        m_WoundVector.push_back(pWound);
-    }
-    //старая
-    else
-    {
-        pWound = *it;
-        pWound->AddHit(hit_power * ::Random.randF(0.5f, 1.5f), hit_type);
-    }
-
-    VERIFY(pWound);
-    return pWound;
+    CWound* wound = WoundOf(element);
+    if (!wound)
+        wound = &m_body.wounds.emplace_back(element);
+    wound->AddHit(hit_power * ::Random.randF(0.5f, 1.5f), hit_type);
+    return wound;
 }
 
 CWound* CEntityCondition::ConditionHit(SHit* pHDS)
@@ -352,14 +195,14 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
     const auto kind = combat::hit_kind(load.type).harm;
     if (kind == combat::HitKind::Radiation)
     {
-        m_fDeltaRadiation += harm.power;
+        m_body.pending.radiation += harm.power;
         return nullptr;
     }
     if (kind == combat::HitKind::Mind)
         ChangePsyHealth(-harm.power);
     m_fHealthLost = harm.health;
-    m_fDeltaHealth -= CanBeHarmed() ? m_fHealthLost : 0;
-    m_fDeltaPower -= harm.power * m_fPowerHitPart;
+    m_body.pending.health -= CanBeHarmed() ? m_fHealthLost : 0;
+    m_body.pending.power -= harm.power * m_fPowerHitPart;
 
     if (bDebug && !is_special_hit_2_self)
     {
@@ -378,52 +221,11 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
     }
 }
 
-float CEntityCondition::BleedingSpeed() const
-{
-    float bleeding_speed = 0;
-
-    for (auto it = m_WoundVector.begin(); m_WoundVector.end() != it; ++it)
-        bleeding_speed += (*it)->TotalSize();
-
-    return (m_WoundVector.empty() ? 0.f : bleeding_speed / m_WoundVector.size());
-}
-
-void CEntityCondition::UpdateHealth()
-{
-    float bleeding_speed = BleedingSpeed() * m_fDeltaTime * m_change_v.m_fV_Bleeding;
-    m_bIsBleeding = fis_zero(bleeding_speed) ? false : true;
-    m_fDeltaHealth -= CanBeHarmed() ? bleeding_speed : 0;
-    m_fDeltaHealth += m_fDeltaTime * m_change_v.m_fV_HealthRestore;
-
-    VERIFY(_valid(m_fDeltaHealth));
-    ChangeBleeding(m_change_v.m_fV_WoundIncarnation * m_fDeltaTime);
-}
-
-void CEntityCondition::UpdatePower() {}
-void CEntityCondition::UpdatePsyHealth() { m_fDeltaPsyHealth += m_change_v.m_fV_PsyHealth * m_fDeltaTime; }
-void CEntityCondition::UpdateRadiation()
-{
-    if (m_fRadiation > 0)
-    {
-        m_fDeltaRadiation -= m_change_v.m_fV_Radiation * m_fDeltaTime;
-
-        m_fDeltaHealth -= CanBeHarmed() ? m_change_v.m_fV_RadiationHealth * m_fRadiation * m_fDeltaTime : 0.0f;
-    }
-}
-
-void CEntityCondition::UpdateEntityMorale()
-{
-    if (m_fEntityMorale < m_fEntityMoraleMax)
-    {
-        m_fDeltaEntityMorale += m_change_v.m_fV_EntityMorale * m_fDeltaTime;
-    }
-}
-
 bool CEntityCondition::IsLimping() const
 {
     if (!m_use_limping_state)
         return false;
-    return (m_fPower * GetHealth() <= m_limping_threshold);
+    return m_body.power * m_body.health <= m_limping_threshold;
 }
 
 void CEntityCondition::save(NET_Packet& output_packet)
@@ -433,14 +235,14 @@ void CEntityCondition::save(NET_Packet& output_packet)
     output_packet.w_u8(is_alive);
     if (is_alive)
     {
-        save_data(m_fPower, output_packet);
-        save_data(m_fRadiation, output_packet);
-        save_data(m_fEntityMorale, output_packet);
-        save_data(m_fPsyHealth, output_packet);
+        save_data(m_body.power, output_packet);
+        save_data(m_body.radiation, output_packet);
+        save_data(m_body.morale, output_packet);
+        save_data(m_body.psy_health, output_packet);
 
-        output_packet.w_u8((u8)m_WoundVector.size());
-        for (auto it = m_WoundVector.begin(); m_WoundVector.end() != it; ++it)
-            (*it)->save(output_packet);
+        output_packet.w_u8((u8)m_body.wounds.size());
+        for (const CWound& wound : m_body.wounds)
+            wound.save(output_packet);
     }
 }
 
@@ -451,42 +253,15 @@ void CEntityCondition::load(IReader& input_packet)
     u8 is_alive = input_packet.r_u8();
     if (is_alive)
     {
-        load_data(m_fPower, input_packet);
-        load_data(m_fRadiation, input_packet);
-        load_data(m_fEntityMorale, input_packet);
-        load_data(m_fPsyHealth, input_packet);
+        load_data(m_body.power, input_packet);
+        load_data(m_body.radiation, input_packet);
+        load_data(m_body.morale, input_packet);
+        load_data(m_body.psy_health, input_packet);
 
-        ClearWounds();
-        m_WoundVector.resize(input_packet.r_u8());
-        if (!m_WoundVector.empty())
-            for (u32 i = 0; i < m_WoundVector.size(); i++)
-            {
-                CWound* pWound = xr_new<CWound>(BI_NONE);
-                pWound->load(input_packet);
-                m_WoundVector[i] = pWound;
-            }
+        m_body.wounds.assign(input_packet.r_u8(), CWound(BI_NONE));
+        for (CWound& wound : m_body.wounds)
+            wound.load(input_packet);
     }
-}
-
-void CEntityCondition::SConditionChangeV::load(LPCSTR sect, LPCSTR prefix)
-{
-    string256 str;
-    m_fV_Circumspection = 0.01f;
-
-    strconcat(sizeof(str), str, "radiation_v", prefix);
-    m_fV_Radiation = pSettings->r_float(sect, str);
-    strconcat(sizeof(str), str, "radiation_health_v", prefix);
-    m_fV_RadiationHealth = pSettings->r_float(sect, str);
-    strconcat(sizeof(str), str, "morale_v", prefix);
-    m_fV_EntityMorale = pSettings->r_float(sect, str);
-    strconcat(sizeof(str), str, "psy_health_v", prefix);
-    m_fV_PsyHealth = pSettings->r_float(sect, str);
-    strconcat(sizeof(str), str, "bleeding_v", prefix);
-    m_fV_Bleeding = pSettings->r_float(sect, str);
-    strconcat(sizeof(str), str, "wound_incarnation_v", prefix);
-    m_fV_WoundIncarnation = pSettings->r_float(sect, str);
-    strconcat(sizeof(str), str, "health_restore_v", prefix);
-    m_fV_HealthRestore = READ_IF_EXISTS(pSettings, r_float, sect, str, 0.0f);
 }
 
 IGameObject* CEntityCondition::GetWhoHitLastTime() { return m_pWho.lost() ? m_object : m_pWho.get(); }
@@ -497,15 +272,9 @@ u16 CEntityCondition::GetWhoHitLastTimeID()
     return who ? who->ID() : 0;
 }
 
-bool CEntityCondition::ApplyInfluence(const SMedicineInfluenceValues& V, const shared_str& sect)
+bool CEntityCondition::ApplyInfluence(const SMedicineInfluenceValues& V, const shared_str& /*sect*/)
 {
-    ChangeHealth(V.fHealth);
-    ChangePower(V.fPower);
-    ChangeSatiety(V.fSatiety);
-    ChangeRadiation(V.fRadiation);
-    ChangeBleeding(V.fWoundsHeal);
-    SetMaxPower(GetMaxPower() + V.fMaxPowerUp);
-    ChangeAlcohol(V.fAlcohol);
+    vitals::take(m_body, V, 1.f, m_nature.least_wound, CanBeHarmed());
     return true;
 }
 

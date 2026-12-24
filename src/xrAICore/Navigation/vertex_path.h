@@ -34,7 +34,6 @@ struct CVertexPath
         inline void assign_parent(Vertex& neighbour, Vertex* parent);
         template <typename T>
         inline void assign_parent(Vertex& neighbour, Vertex* parent, const T&);
-        inline void update_successors(Vertex& neighbour);
         inline void get_node_path(xr_vector<Index>& path, Vertex* best);
     };
 };

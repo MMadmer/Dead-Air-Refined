@@ -130,7 +130,8 @@ struct parallel_details
             if (b.context == R_dsgraph_structure::INVALID_CONTEXT_ID)
                 continue;
             gvk::CommandList* dropped = nullptr;
-            if (SUCCEEDED(HW.get_context(RImplementation.get_context(b.context).cmd_list.context_id)->FinishCommandList(FALSE, &dropped)))
+            const u32 context_id = RImplementation.get_context(b.context).cmd_list.context_id;
+            if (gvk::Succeeded(HW.get_context(context_id)->FinishCommandList(FALSE, &dropped)))
                 _RELEASE(dropped);
             RImplementation.release_context(b.context);
         }
@@ -174,6 +175,7 @@ void CRender::RenderMenu()
     // Main Render
     {
         Target->u_setrt(RCache, menu_image, nullptr, nullptr, Target->rt_Base_Depth); // LDR RT
+        RCache.ClearRT(menu_image, {});
         g_pGamePersistent->OnRenderPPUI_main(); // PP-UI
         UIRenderImpl.Flush();
     }
@@ -588,7 +590,10 @@ void CRender::Render()
         PIX_EVENT(DEFER_SUN);
         CGpuTimerScope gpu_sun(CGpuTimers::Sun);
         Stats.l_visible++;
-        r_flash.sync();
+        {
+            CGpuTimerScope gpu_flash(CGpuTimers::FlashMap);
+            r_flash.sync();
+        }
         r_sun.sync();
         // Between the cascades and the ambient blend the accumulator holds the sun term and
         // nothing else, which is the only point where the first-person self-shadow can be

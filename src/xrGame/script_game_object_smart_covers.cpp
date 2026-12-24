@@ -208,8 +208,7 @@ void CScriptGameObject::set_dest_smart_cover(LPCSTR cover_id)
         return;
     }
 
-    // An unknown cover id would be dereferenced off end() by the movement manager later.
-    if (cover_id && xr_strlen(cover_id) && !ai().cover_manager().has_smart_cover(cover_id))
+    if (cover_id && xr_strlen(cover_id) && !ai().cover_manager().smart_cover(cover_id))
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "set_dest_smart_cover: smart_cover [%s] does not exist, ignored", cover_id);

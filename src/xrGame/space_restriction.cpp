@@ -6,6 +6,7 @@
 
 #include "space_restriction_manager.h"
 
+#include "xrCore/Prof.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
 #include <algorithm>
@@ -45,7 +46,10 @@ void CSpaceRestriction::meet()
 void CSpaceRestriction::forget()
 {
     if (const TaskHandle ahead = std::exchange(m_ahead, {}))
+    {
+        const Prof::Zone zone("restrictors: waited for");
         TaskScheduler->Wait(ahead);
+    }
     m_snapshot.reset();
     m_is_known = false;
     m_all_there = false;
@@ -68,6 +72,7 @@ const CRestrictionSnapshot* CSpaceRestriction::snapshot() const
         std::lock_guard lock(m_making);
         if (!m_is_known.load(std::memory_order_relaxed))
         {
+            const Prof::Zone zone("restrictors: made");
             m_snapshot = std::make_unique<const CRestrictionSnapshot>(m_out_there, m_in_there);
             m_is_known.store(true, std::memory_order_release);
         }
@@ -80,3 +85,5 @@ void CSpaceRestriction::make_ahead()
     if (m_all_there && !m_ahead && !m_is_known)
         m_ahead = TaskScheduler->AddJob(JobPriority::High, "ai: restrictors", [this] { snapshot(); });
 }
+
+bool CSpaceRestriction::is_being_made() const { return !TaskScheduler->IsFinished(m_ahead); }

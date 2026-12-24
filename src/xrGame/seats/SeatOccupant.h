@@ -48,6 +48,8 @@ public:
 
     [[nodiscard]] Seat* seat() const { return m_seat; }
     [[nodiscard]] explicit operator bool() const { return m_seat; }
+    // He stands on the ground: in no seat, or in one without a place for his body, as behind a gun on its mount.
+    [[nodiscard]] bool on_feet() const;
 
     // From another seat of the same object he goes over to this one without getting out.
     SeatAnswer take(Seat& seat, SeatManner manner);
