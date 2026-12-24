@@ -13,7 +13,6 @@
 #include "game_object_space.h"
 #include "relation_registry.h"
 #include "script_game_object.h"
-#include "specific_character.h"
 #include "xrMessages.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrScriptEngine/script_function.hpp"
@@ -37,7 +36,7 @@ float TradeSession::extra_of(CInventoryItem& item, float cost)
     if (!ask.find())
         return 1.0f;
 
-    float extra = ask(item.object().lua_game_object(), m_trader.SpecificCharacter().barter_mode());
+    float extra = ask(item.object().lua_game_object(), m_trader.Character().barter);
     if (!std::isfinite(extra) || extra < 0.0f)
     {
         GEnv.ScriptEngine->script_log(

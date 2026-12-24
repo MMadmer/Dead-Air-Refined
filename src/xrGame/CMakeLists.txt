@@ -2040,6 +2040,8 @@ target_sources(xrGame PRIVATE
     ../xrServerEntities/alife_movement_manager_holder.h
     ../xrServerEntities/alife_space.cpp
     ../xrServerEntities/alife_space.h
+    ../xrServerEntities/character_definitions.cpp
+    ../xrServerEntities/character_definitions.h
     ../xrServerEntities/character_info.cpp
     ../xrServerEntities/character_info_defs.h
     ../xrServerEntities/character_info.h
@@ -2092,10 +2094,6 @@ target_sources(xrGame PRIVATE
     ../xrServerEntities/script_value_wrapper.h
     ../xrServerEntities/script_value_wrapper_inline.h
     ../xrServerEntities/ShapeData.h
-    ../xrServerEntities/shared_data.h
-    ../xrServerEntities/specific_character.cpp
-    ../xrServerEntities/specific_character.h
-    ../xrServerEntities/xml_str_id_loader.h
     ../xrServerEntities/xrMessages.h
     ../xrServerEntities/xrServer_Factory.cpp
     ../xrServerEntities/xrServer_Object_Base.cpp

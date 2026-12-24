@@ -11,7 +11,6 @@
 #include "AI_PhraseDialogManager.h"
 #include "Level.h"
 #include "game_base_space.h"
-#include "PhraseDialog.h"
 #include "xrServer.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "alife_registry_wrappers.h"
@@ -339,6 +338,14 @@ void CInventoryOwner::SetName(LPCSTR new_name)
         trader->m_character_name = new_name;
 }
 
+void CInventoryOwner::SetIcon(const shared_str& icon)
+{
+    const shared_str& shown = icon.size() ? icon : Character().icon;
+    CharacterInfo().SetIcon(shown);
+    if (CSE_ALifeTraderAbstract* trader = smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(object_id(), false)))
+        trader->m_icon_name = shown;
+}
+
 void CInventoryOwner::SetCommunity(CHARACTER_COMMUNITY_INDEX new_community)
 {
     CEntityAlive* EA = smart_cast<CEntityAlive*>(this);
@@ -380,7 +387,7 @@ void CInventoryOwner::SetRank(CHARACTER_RANK_VALUE rank)
     if (!trader)
         return;
 
-    CharacterInfo().m_CurrentRank.set(rank);
+    CharacterInfo().SetRank(rank);
     trader->m_rank = rank;
 }
 
@@ -397,7 +404,7 @@ void CInventoryOwner::SetReputation(CHARACTER_REPUTATION_VALUE reputation)
     if (!trader)
         return;
 
-    CharacterInfo().m_CurrentReputation.set(reputation);
+    CharacterInfo().SetReputation(reputation);
     trader->m_reputation = reputation;
 }
 
@@ -516,7 +523,7 @@ bool CInventoryOwner::AllowItemToTrade(CInventoryItem const* item, const SInvIte
 
 void CInventoryOwner::set_money(u32 amount, bool bSendEvent)
 {
-    if (InfinitiveMoney())
+    if (Character().endless_money)
         m_money = _max(m_money, amount);
     else
         m_money = amount;

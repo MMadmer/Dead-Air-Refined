@@ -13,8 +13,8 @@
 #include "alife_human_brain.h"
 
 #include "ai_space.h"
-#include "character_info.h"
-#include "specific_character.h"
+#include "character_definitions.h"
+#include "factions.h"
 
 #include "alife_time_manager.h"
 #include "ef_storage.h"
@@ -31,6 +31,7 @@
 #include "CustomMonster.h"
 #include "movement_manager.h"
 #include "location_manager.h"
+#include "Level.h"
 
 void setup_location_types_section(GameGraph::TERRAIN_VECTOR& m_vertex_types, CInifile const* ini, LPCSTR section)
 {
@@ -99,13 +100,6 @@ void setup_location_types(GameGraph::TERRAIN_VECTOR& m_vertex_types, CInifile co
     else
         setup_location_types_line(m_vertex_types, string);
 }
-
-//////////////////////////////////////////////////////////////////////////
-
-//возможное отклонение от значения репутации
-//заданого в профиле и для конкретного персонажа
-#define REPUTATION_DELTA 10
-#define RANK_DELTA 10
 
 //////////////////////////////////////////////////////////////////////////
 
@@ -185,11 +179,7 @@ void CSE_ALifeTraderAbstract::STATE_Read(NET_Packet& tNetPacket, u16 size)
         {
             int tmp;
             tNetPacket.r_s32(tmp);
-            if (tmp != -1)
-                m_SpecificCharacter = CSpecificCharacter::IndexToId(tmp);
-            else
-                m_SpecificCharacter = nullptr;
-
+            m_SpecificCharacter = character_definitions().id_at(tmp);
         }
         else if (m_wVersion >= 98)
         {
@@ -203,7 +193,7 @@ void CSE_ALifeTraderAbstract::STATE_Read(NET_Packet& tNetPacket, u16 size)
         {
             int tmp;
             tNetPacket.r_s32(tmp);
-            m_sCharacterProfile = CCharacterInfo::IndexToId(tmp);
+            m_sCharacterProfile = profile_definitions().id_at(tmp);
             VERIFY(xr_strlen(m_sCharacterProfile));
         }
         else if (m_wVersion > 95)
@@ -235,205 +225,150 @@ void CSE_ALifeTraderAbstract::STATE_Read(NET_Packet& tNetPacket, u16 size)
     }
 }
 
-#include "game_base_space.h"
-#include "Level.h"
+namespace
+{
+// A name by chance out of the first and last names of a set.
+xr_string random_name(pcstr set)
+{
+    string_path section;
+    strconcat(sizeof(section), section, "stalker_names_", set);
+    const auto pick = [set, &section](pcstr kind, pcstr count) {
+        const u32 number = ::Random.randI(pSettings->r_u32(section, count));
+        return StringTable().translate((xr_string(kind) + set + "_" + std::to_string(number).c_str()).c_str());
+    };
+    xr_string name = pick("name_", "name_cnt").c_str();
+    name += " ";
+    name += pick("lname_", "last_name_cnt").c_str();
+    return name;
+}
+
+bool is_character_taken(const shared_str& character)
+{
+    return ai().get_alife() && ai().alife().registry<CSpecificCharacterRegistry>().object(character, true);
+}
+
+// How well a default character suits a class that no character has: 2 when the class names his community, 1 for a loner.
+int default_fit(const CharacterDefinition& character, const shared_str& kind)
+{
+    const shared_str community = factions().communities.name(character.community);
+    if (kind.size() && community.size() && strstr(kind.c_str(), community.c_str()))
+        return 2;
+    return community == shared_str("stalker") ? 1 : 0;
+}
+
+// Somebody of the profile's class nobody is yet, near its rank and reputation; else a default one of the class; else, for
+// a class whose characters a mod took out, the default one that suits best.
+shared_str choose_character(const ProfileDefinition& profile)
+{
+    constexpr int near_enough = 10;
+    const auto suits = [](int wanted, int value) { return wanted == NO_RANK || _abs(value - wanted) < near_enough; };
+
+    xr_vector<const CharacterDefinition*> suitable, defaults;
+    for (const CharacterDefinition& character : character_definitions())
+    {
+        if (character.no_random || (profile.kind.size() && character.kind != profile.kind))
+            continue;
+        if (character.team_default)
+            defaults.push_back(&character);
+        if (suits(profile.rank, character.rank) && suits(profile.reputation, character.reputation) &&
+            !is_character_taken(character.id))
+            suitable.push_back(&character);
+    }
+
+    if (suitable.empty() && defaults.empty())
+    {
+        int best = 0;
+        for (const CharacterDefinition& character : character_definitions())
+        {
+            const int fit = character.team_default ? default_fit(character, profile.kind) : -1;
+            if (fit > best)
+                defaults.clear();
+            if (fit >= best)
+                defaults.push_back(&character);
+            best = std::max(best, fit);
+        }
+        Msg("! [character] profile [%s]: no character is of class [%s], a default one is taken", profile.id.c_str(),
+            profile.kind.size() ? profile.kind.c_str() : "");
+    }
+
+    const auto& chosen = suitable.empty() ? defaults : suitable;
+    return chosen.empty() ? shared_str() : chosen[::Random.randI(int(chosen.size()))]->id;
+}
+} // namespace
 
 shared_str CSE_ALifeTraderAbstract::specific_character()
 {
-#pragma todo("Dima to Yura, MadMax : Remove that hacks, please!")
-
     if (m_SpecificCharacter.size())
         return m_SpecificCharacter;
 
-    CCharacterInfo char_info;
-    char_info.Load(character_profile());
-
-    //профиль задан индексом
-    if (char_info.data()->m_CharacterId.size())
-    {
-        set_specific_character(char_info.data()->m_CharacterId);
-        return m_SpecificCharacter;
-    }
-    //профиль задан шаблоном
-    //
-    //проверяем все информации о персонаже, запоминаем подходящие,
-    //а потом делаем случайный выбор
+    shared_str character;
+    if (const ProfileDefinition* profile = profile_definitions().find(m_sCharacterProfile))
+        character = profile->character.size() ? profile->character : choose_character(*profile);
     else
-    {
-        m_CheckedCharacters.clear();
-        m_DefaultCharacters.clear();
+        Msg("! There is no character profile [%s]", m_sCharacterProfile.c_str());
 
-        for (int i = 0; i <= CSpecificCharacter::GetMaxIndex(); i++)
-        {
-            CSpecificCharacter spec_char;
-            shared_str id = CSpecificCharacter::IndexToId(i);
-            spec_char.Load(id);
-
-            if (spec_char.data()->m_bNoRandom)
-                continue;
-
-            bool class_found = false;
-            for (std::size_t j = 0; j < spec_char.data()->m_Classes.size(); j++)
-            {
-                if (char_info.data()->m_Class == spec_char.data()->m_Classes[j])
-                {
-                    class_found = true;
-                    break;
-                }
-            }
-            if (!char_info.data()->m_Class.size() || class_found)
-            {
-                //запомнить пподходящий персонаж с флажком m_bDefaultForCommunity
-                if (spec_char.data()->m_bDefaultForCommunity)
-                    m_DefaultCharacters.push_back(id);
-
-                if (char_info.data()->m_Rank == NO_RANK ||
-                    _abs(spec_char.Rank() - char_info.data()->m_Rank) < RANK_DELTA)
-                {
-                    if (char_info.data()->m_Reputation == NO_REPUTATION ||
-                        _abs(spec_char.Reputation() - char_info.data()->m_Reputation) < REPUTATION_DELTA)
-                    {
-                        int* count = nullptr;
-                        if (ai().get_alife())
-                            count = ai().alife().registry<CSpecificCharacterRegistry>().object(id, true);
-                        //если индекс еще не был использован
-                        if (!count)
-                            m_CheckedCharacters.push_back(id);
-                    }
-                }
-            }
-        }
-        // Profiles of the game name classes that no character has (people the mod took out). Such an NPC gets a default
-        // character: of the community its class names, else a loner, else any.
-        if (m_CheckedCharacters.empty() && m_DefaultCharacters.empty())
-        {
-            const xr_string wanted = char_info.data()->m_Class.size() ? char_info.data()->m_Class.c_str() : "";
-            int best = -1;
-            for (int i = 0; i <= CSpecificCharacter::GetMaxIndex(); i++)
-            {
-                CSpecificCharacter spec_char;
-                const shared_str id = CSpecificCharacter::IndexToId(i);
-                spec_char.Load(id);
-                if (!spec_char.data()->m_bDefaultForCommunity)
-                    continue;
-
-                const shared_str community = spec_char.Community().id();
-                const int fit = community.empty()                                  ? 0 :
-                    wanted.find(community.c_str()) != xr_string::npos              ? 2 :
-                    xr_strcmp(community, "stalker") == 0                           ? 1 :
-                                                                                     0;
-                if (fit < best)
-                    continue;
-                if (fit > best)
-                {
-                    best = fit;
-                    m_DefaultCharacters.clear();
-                }
-                m_DefaultCharacters.push_back(id);
-            }
-            Msg("! [character] profile [%s]: no character is of class [%s], a default one is taken",
-                character_profile().c_str(), wanted.c_str());
-        }
-        R_ASSERT3(!m_CheckedCharacters.empty() || !m_DefaultCharacters.empty(),
-            "no default specific character set for class", char_info.data()->m_Class.c_str());
-
-        if (m_CheckedCharacters.empty())
-            char_info.m_SpecificCharacterId = m_DefaultCharacters[Random.randI(m_DefaultCharacters.size())];
-        else
-            char_info.m_SpecificCharacterId = m_CheckedCharacters[Random.randI(m_CheckedCharacters.size())];
-
-        set_specific_character(char_info.m_SpecificCharacterId);
-        return m_SpecificCharacter;
-    }
+    set_specific_character(character.size() ? character : character_of(character).id);
+    return m_SpecificCharacter;
 }
 
-void CSE_ALifeTraderAbstract::set_specific_character(shared_str new_spec_char)
+void CSE_ALifeTraderAbstract::set_specific_character(shared_str id)
 {
-    R_ASSERT(new_spec_char.size());
-
-    //убрать предыдущий номер из реестра
-    if (m_SpecificCharacter.size())
-    {
-        if (ai().get_alife())
-            ai().alife().registry<CSpecificCharacterRegistry>().remove(m_SpecificCharacter, true);
-    }
-    m_SpecificCharacter = new_spec_char;
-
+    R_ASSERT(id.size());
     if (ai().get_alife())
     {
-        //запомнить, то что мы использовали индекс
-        int a = 1;
-        ai().alife().registry<CSpecificCharacterRegistry>().add(m_SpecificCharacter, a, true);
+        auto& taken = ai().alife().registry<CSpecificCharacterRegistry>();
+        if (m_SpecificCharacter.size())
+            taken.remove(m_SpecificCharacter, true);
+        int mark = 1;
+        taken.add(id, mark, true);
     }
+    m_SpecificCharacter = id;
 
-    CSpecificCharacter selected_char;
-    selected_char.Load(m_SpecificCharacter);
-    if (selected_char.Visual())
+    const CharacterDefinition& character = character_of(id);
+    if (character.visual.size())
     {
         CSE_Visual* visual = smart_cast<CSE_Visual*>(base());
         VERIFY(visual);
-        if (xr_strlen(selected_char.Visual()) > 0)
-            visual->set_visual(selected_char.Visual());
+        visual->set_visual(character.visual.c_str());
     }
 
     if (NO_COMMUNITY_INDEX == m_community_index)
     {
-        m_community_index = selected_char.Community().index();
-        CSE_ALifeCreatureAbstract* creature = smart_cast<CSE_ALifeCreatureAbstract*>(base());
-        if (creature)
-            creature->s_team = selected_char.Community().team();
+        m_community_index = character.community;
+        if (CSE_ALifeCreatureAbstract* creature = smart_cast<CSE_ALifeCreatureAbstract*>(base()))
+            creature->s_team = u8(factions().communities.number(character.community));
     }
-
-    //----
-    CSE_ALifeMonsterAbstract* monster = smart_cast<CSE_ALifeMonsterAbstract*>(base());
-    if (monster && selected_char.terrain_sect().size())
-    {
-        setup_location_types_section(monster->m_tpaTerrain, pSettings, selected_char.terrain_sect().c_str());
-    }
-    //----
     if (NO_RANK == m_rank)
-        m_rank = selected_char.Rank();
-
+        m_rank = character.rank;
     if (NO_REPUTATION == m_reputation)
-        m_reputation = selected_char.Reputation();
+        m_reputation = character.reputation;
 
-    m_icon_name = selected_char.IconName();
+    CSE_ALifeMonsterAbstract* monster = smart_cast<CSE_ALifeMonsterAbstract*>(base());
+    if (monster && character.terrain.size())
+        setup_location_types_section(monster->m_tpaTerrain, pSettings, character.terrain.c_str());
 
-    m_character_name = StringTable().translate(selected_char.Name()).c_str();
+    m_icon_name = character.icon;
 
-    LPCSTR gen_name = "GENERATE_NAME_";
-    if (strstr(m_character_name.c_str(), gen_name))
+    constexpr pcstr by_chance = "GENERATE_NAME_";
+    m_character_name = StringTable().translate(character.name).c_str();
+    if (strstr(m_character_name.c_str(), by_chance))
+        m_character_name = random_name(m_character_name.c_str() + xr_strlen(by_chance));
+
+    if (character.min_money && character.max_money)
     {
-        // select name and lastname
-        xr_string subset = m_character_name.c_str() + xr_strlen(gen_name);
-
-        string_path t1;
-        strconcat(sizeof(t1), t1, "stalker_names_", subset.c_str());
-        u32 name_cnt = pSettings->r_u32(t1, "name_cnt");
-        u32 last_name_cnt = pSettings->r_u32(t1, "last_name_cnt");
-
-        string512 S;
-        xr_string n = "name_";
-        n += subset;
-        n += "_";
-        n += xr_itoa(::Random.randI(name_cnt), S, 10);
-        m_character_name = StringTable().translate(n.c_str()).c_str();
-        m_character_name += " ";
-
-        n = "lname_";
-        n += subset;
-        n += "_";
-        n += xr_itoa(::Random.randI(last_name_cnt), S, 10);
-        m_character_name += StringTable().translate(n.c_str()).c_str();
+        m_dwMoney = character.min_money;
+        if (character.min_money != character.max_money)
+            m_dwMoney += ::Random.randI(character.max_money - character.min_money);
     }
-    u32 min_m = selected_char.MoneyDef().min_money;
-    u32 max_m = selected_char.MoneyDef().max_money;
-    if (min_m != 0 && max_m != 0)
-    {
-        m_dwMoney = min_m;
-        if (min_m != max_m)
-            m_dwMoney += ::Random.randI(max_m - min_m);
-    }
+}
+
+const shared_str& CSE_ALifeTraderAbstract::icon()
+{
+    // a save does not hold it
+    const shared_str character = specific_character();
+    if (!m_icon_name.size())
+        m_icon_name = character_of(character).icon;
+    return m_icon_name;
 }
 
 void CSE_ALifeTraderAbstract::set_character_profile(shared_str new_profile) { m_sCharacterProfile = new_profile; }

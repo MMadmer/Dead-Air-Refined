@@ -216,8 +216,8 @@ void CActor::UpdateAvailableDialogs(CPhraseDialogManager* partner)
     CInventoryOwner* pInvOwnerPartner = smart_cast<CInventoryOwner*>(partner);
     VERIFY(pInvOwnerPartner);
 
-    for (u32 i = 0; i < pInvOwnerPartner->CharacterInfo().ActorDialogs().size(); i++)
-        AddAvailableDialog(pInvOwnerPartner->CharacterInfo().ActorDialogs()[i], partner);
+    for (const shared_str& dialog : pInvOwnerPartner->Character().actor_dialogs)
+        AddAvailableDialog(dialog, partner);
 
     // XMS/NQ quest topics of this partner
     xr_vector<shared_str> xms_ids;

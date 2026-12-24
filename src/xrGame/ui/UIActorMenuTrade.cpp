@@ -56,7 +56,7 @@ void CUIActorMenu::InitTradeMode()
 
     m_PartnerWeightBar->Show(true);
     VERIFY(m_pPartnerInvOwner);
-    const bool barter_mode = m_pPartnerInvOwner->SpecificCharacter().barter_mode();
+    const bool barter_mode = m_pPartnerInvOwner->Character().barter;
     ShowIfExist(m_trade_button, barter_mode);
     ShowIfExist(m_trade_buy_button, !barter_mode);
     ShowIfExist(m_trade_sell_button, !barter_mode);
@@ -373,7 +373,7 @@ void CUIActorMenu::UpdatePartnerBag()
     else
     {
         string64 buf;
-        if (m_pPartnerInvOwner->InfinitiveMoney())
+        if (m_pPartnerInvOwner->Character().endless_money)
             xr_sprintf(buf, "--- %s", StringTable().GetCurrency().c_str());
         else
             xr_sprintf(buf, "%d %s", m_pPartnerInvOwner->get_money(), StringTable().GetCurrency().c_str());
@@ -453,7 +453,7 @@ void CUIActorMenu::OnBtnPerformTradeSell(CUIWindow* w, void* d)
 
     // The balance of one whose money has no end is a flat number: it says nothing of what he can pay.
     const u32 price = CalcItemsPrice(m_pLists[eTradeActorList], *trade, true);
-    if (m_pPartnerInvOwner->get_money() >= price || m_pPartnerInvOwner->InfinitiveMoney())
+    if (m_pPartnerInvOwner->get_money() >= price || m_pPartnerInvOwner->Character().endless_money)
     {
         trade->announce(0, price);
         TransferItems(m_pLists[eTradeActorList], m_pLists[eTradePartnerBagList], *trade, true);

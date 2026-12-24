@@ -23,8 +23,6 @@ class CCustomZone;
 class CInfoPortionWrapper;
 class KnownInfos;
 class NET_Packet;
-class CCharacterInfo;
-class CSpecificCharacter;
 class CWeapon;
 class CCustomOutfit;
 
@@ -166,8 +164,7 @@ public:
         VERIFY(m_pCharacterInfo);
         return *m_pCharacterInfo;
     }
-    IC const CSpecificCharacter& SpecificCharacter() const { return CharacterInfo().m_SpecificCharacter; };
-    bool InfinitiveMoney() { return CharacterInfo().m_SpecificCharacter.MoneyDef().inf_money; }
+    const CharacterDefinition& Character() const { return CharacterInfo().Character(); }
     //установка группировки на клиентском и серверном объкте
     void SetName(LPCSTR new_name);
     virtual void SetCommunity(CHARACTER_COMMUNITY_INDEX);
@@ -176,10 +173,8 @@ public:
     virtual void SetReputation(CHARACTER_REPUTATION_VALUE);
     virtual void ChangeReputation(CHARACTER_REPUTATION_VALUE);
 
-    virtual void SetIcon(const shared_str& iconName)
-    {
-        CharacterInfo().m_SpecificCharacter.data()->m_icon_name = iconName;
-    }
+    // None for the one of his character.
+    void SetIcon(const shared_str& icon);
 
     void SetMonsterCommunity() const;
 

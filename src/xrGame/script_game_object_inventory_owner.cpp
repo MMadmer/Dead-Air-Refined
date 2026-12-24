@@ -802,7 +802,7 @@ LPCSTR CScriptGameObject::sound_voice_prefix() const
         return nullptr;
     }
 
-    return pInventoryOwner->SpecificCharacter().sound_voice_prefix();
+    return pInventoryOwner->Character().voice.c_str();
 }
 
 #include "GametaskManager.h"
@@ -2574,7 +2574,7 @@ void CScriptGameObject::SetCharacterIcon(pcstr iconName)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "SetCharacterIcon available only for InventoryOwner");
         return;
     }
-    return pInventoryOwner->SetIcon(iconName);
+    pInventoryOwner->SetIcon(iconName);
 }
 //-Alundaio
 

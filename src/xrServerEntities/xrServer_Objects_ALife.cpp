@@ -14,7 +14,6 @@
 #include "restriction_space.h"
 #include "xrCore/xr_token.h"
 
-#include "character_info.h"
 
 #include "xrCore/Animation/Bone.hpp"
 
