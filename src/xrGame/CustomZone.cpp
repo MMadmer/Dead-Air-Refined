@@ -280,7 +280,6 @@ void CCustomZone::update_screen_effect()
 
 bool CCustomZone::takes(IGameObject* thing)
 {
-    // A smart_cast is made for pairs whose source is CGameObject; any other is a dynamic one.
     CGameObject* object = smart_cast<CGameObject*>(thing);
     if (!object || object == this || !m_kernel->takes(*object))
         return false;
@@ -424,9 +423,10 @@ void CCustomZone::show_bolt()
         const float pitch = PI_DIV_2 / count;
         for (float i = 0.f; i < count; ++i)
         {
+            const float turned = ::Random.randF(heading / 2.f, heading) * i;
+            const float raised = ::Random.randF(pitch / 2.f, pitch) * i;
             Fvector outward;
-            outward.setHP(::Random.randF(heading / 2.f, heading) * i, ::Random.randF(pitch / 2.f, pitch) * i);
-            outward.mul(radius);
+            outward.setHP(turned, raised).mul(radius);
             Fmatrix place;
             place.identity();
             place.k.normalize(outward);
