@@ -158,6 +158,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `image` | The grid of lights over the picture (Deferred/da_light_grid_math.h): no cell misses a lamp that lights a point of it. | unit | 3 | - |
 | `ini` | The reader of configs (xrCore, CInifile): sections, their parents and their keys are what the released engine read of the same files. | golden | 2 | `ini/resolved.txt` |
 | `input` | The keys, the mouse and the gamepad on their way to the game: nothing pressed or moved is lost, everything is told in its order, and the last look at the devices takes motion alone. | unit | 12 | - |
+| `interface` | What the windows of the interface are made of: the layouts they share, the pictures the XML describes, the frames of the animated ones, the colours. No screen is asked. | unit | 6 | - |
 | `items` | The definitions of items (xrGame/item_def.h) and the lists that hold them (item_list.h): each is what its section says, and every list answers as a walk over it would. | unit | 6 | - |
 | `items_bench` | the times of `items` | bench | 1 | - |
 | `jobs` | The scheduler: tasks of the frame, jobs of the background, what follows what, and who runs it. | unit | 16 | - |
@@ -237,6 +238,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `ui_bench` | the times of `ui` | bench | 1 | - |
 | `updates` | What an update is made of: the bytes of a release kept between two starts of the game, the pack that says the cheapest way to a file, the patch between two builds of a program, and the journal that makes an update one step. | unit | 21 | - |
 | `upgrades` | The upgrades of items as the configs describe them: what an item can have, in which order, and what is said of a config that is wrong. The golden is what the upgrade manager of version 1.7.0 made of the configs Dead Air itself shipped. | golden, gamedata | 3 | `upgrades/original.txt` |
+| `video` | The texels of a video's frame (xrEngine/VideoTexels.h): each is made of the samples over it, and nothing past the picture is written or read. | unit | 3 | - |
 | `volume` | The volume of a trigger, an anomaly or a restrictor against slow answers: its surface sampled, a ray walked, and the six planes of a box as release 1.6.8 built them. | unit | 4 | - |
 | `weapon_def` | The definitions of weapons and rounds (xrGame/weapon_def.h, ammo_def.h): each number is what its section says, upgrades change them in turn, and those of the original game are read. | unit, gamedata | 11 | - |
 | `world` | The small types the world and the program speak through: a body's frame, a file's place in an archive, the settings of the picture. | unit | 3 | - |
