@@ -20,7 +20,6 @@ CEffect_Rain::CEffect_Rain()
 {
     state = stIdle;
     rain_volume = 0.f;
-    rain_volume_snd = 0.f;
     rain_exposure = 0.f;
     hemi_factor = 0.f;
 
@@ -37,14 +36,13 @@ CEffect_Rain::CEffect_Rain()
     for (bool& open : cover_open)
         open = true;
 
-    snd_Ambient.create("ambient" DELIMITER "rain", st_Effect, sg_Undefined);
+    m_sound.create();
 }
 
 CEffect_Rain::~CEffect_Rain()
 {
-    snd_Ambient.destroy();
+    m_sound.destroy();
     rain_volume = 0.f;
-    rain_volume_snd = 0.f;
     rain_exposure = 0.f;
 }
 
@@ -52,10 +50,9 @@ void CEffect_Rain::InvalidateState()
 {
     state = stIdle;
     rain_volume = 0.f;
-    rain_volume_snd = 0.f;
     rain_exposure = 0.f;
     hemi_factor = 0.f;
-    snd_Ambient.stop();
+    m_sound.stop();
 
     cover_factor = 1.f;
     cover_ray = 0;
@@ -242,17 +239,14 @@ void CEffect_Rain::OnFrame()
         if (factor < EPS_L)
             return;
         state = stWorking;
-        snd_Ambient.play(nullptr, sm_Looped);
-        snd_Ambient.set_position(Fvector().set(0, 0, 0));
-        snd_Ambient.set_range(da_rain::source_offset, da_rain::source_offset * 2.f);
+        m_sound.play();
         break;
     case stWorking:
         if (factor < EPS_L)
         {
             state = stIdle;
-            snd_Ambient.stop();
+            m_sound.stop();
             rain_volume = 0.f;
-            rain_volume_snd = 0.f;
             rain_exposure = 0.f;
             return;
         }
@@ -263,20 +257,16 @@ void CEffect_Rain::OnFrame()
     // fraction of the rate rain wets it.
     const float liquid = clampr(da_precip().liquid, 0.f, 1.f);
 
-    // The rain at the head, for what the rain physically wets. Not gated on the sound: a bed
-    // that has lost its feedback must not leave the visor dry.
+    // The rain at the head, for what the rain physically wets. Not gated on the sound: a rain
+    // that is not heard must not leave the visor dry.
     rain_exposure = clampr(factor * cover_factor * (liquid + da_rain::flake_visor_share * (1.f - liquid)), 0.f, 1.f);
 
-    // ambient sound
-    if (snd_Ambient._feedback())
+    if (m_sound.plays())
     {
-        const float cover_snd = da_rain::cover_snd_floor + (1.f - da_rain::cover_snd_floor) * cover_factor;
-        rain_volume_snd = factor * cover_snd * liquid;
-        clamp(rain_volume_snd, 0.f, 1.f);
-        snd_Ambient.set_volume(rain_volume_snd);
+        m_sound.update(clampr(factor * liquid, 0.f, 1.f));
 
         // The script-facing value keeps the daylight term the old one had, and the raw cover
-        // with it - the floor above belongs to the ambient bed alone. Indoors it is strictly
+        // with it. Indoors it is strictly
         // lower (cover closes), outdoors in daylight it is unchanged, and at night it still
         // falls away - so no shipped script sees a storm it has never seen before.
         rain_volume = factor * cover_factor * hemi_factor;

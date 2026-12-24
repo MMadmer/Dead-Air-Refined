@@ -1,0 +1,85 @@
+; Rain on every side of a house with one window, at the listener's right: it is heard from the window, and quieter than
+; under the open sky.
+[scene]
+seconds = 2.5
+
+[material.concrete]
+absorption   = 0.05, 0.05, 0.05
+transmission = 0.001, 0.0005, 0.0002
+
+[wall.floor]
+from = -4, -2, -4
+to   = 4, -1.7, 4
+material = concrete
+[wall.ceiling]
+from = -4, 2, -4
+to   = 4, 2.3, 4
+material = concrete
+[wall.left]
+from = -4.3, -2, -4
+to   = -4, 2.3, 4
+material = concrete
+[wall.back]
+from = -4.3, -2, -4.3
+to   = 4.3, 2.3, -4
+material = concrete
+[wall.front]
+from = -4.3, -2, 4
+to   = 4.3, 2.3, 4.3
+material = concrete
+[wall.under_window]
+from = 4, -2, -4
+to   = 4.3, -0.2, 4
+material = concrete
+[wall.over_window]
+from = 4, 1.6, -4
+to   = 4.3, 2.3, 4
+material = concrete
+[wall.beside_window]
+from = 4, -0.2, -4
+to   = 4.3, 1.6, -1.2
+material = concrete
+[wall.beyond_window]
+from = 4, -0.2, 1.2
+to   = 4.3, 1.6, 4
+material = concrete
+
+[sound.front]
+file     = noise
+open_air = true
+position = 0, 8, 25
+range    = 40, 400
+
+[sound.front_right]
+file     = noise
+open_air = true
+position = 21.6, 8, 12.5
+range    = 40, 400
+
+[sound.back_right]
+file     = noise
+open_air = true
+position = 21.6, 8, -12.5
+range    = 40, 400
+
+[sound.back]
+file     = noise
+open_air = true
+position = 0, 8, -25
+range    = 40, 400
+
+[sound.back_left]
+file     = noise
+open_air = true
+position = -21.6, 8, -12.5
+range    = 40, 400
+
+[sound.front_left]
+file     = noise
+open_air = true
+position = -21.6, 8, 12.5
+range    = 40, 400
+
+[expect]
+level   = 0.6, 1.9, all, -40, -20
+balance = 0.6, 1.9, all, -200, -4

@@ -34,8 +34,17 @@ target_sources_grouped(
     TARGET xrSound
     NAME "Environment"
     FILES
+    SoundAcoustics.h
+    SoundGeometry.cpp
+    SoundGeometry.h
+    SoundPath.cpp
+    SoundPath.h
     SoundRender_Environment.cpp
     SoundRender_Environment.h
+    SoundSky.cpp
+    SoundSky.h
+    SoundRoom.cpp
+    SoundRoom.h
 )
 
 target_sources_grouped(

@@ -6,23 +6,16 @@
 #define RainH
 #pragma once
 
+#include "RainSound.h"
+
 #include "xrCDB/xr_collide_defs.h"
 
 // What falls is heard, felt and answered for here; the sheet the player sees is the renderer's
 // (Layers/Vulkan/Render/da_rain_sheet.h, docs/dead-air/WEATHER.md).
 namespace da_rain
 {
-// How high over the eye the rain is born, metres.
-constexpr float source_offset = 40.f;
 // A large drop reaches ~9 m/s terminal velocity - the denominator of the wind slant.
 constexpr float fall_ms = 9.0f;
-
-// What is left of the rain bed under full cover. Rain on the roof over your head, and on the
-// ground a step away through the doorway, is not silence - and a shop on the marsh with
-// barely a wall to it went completely quiet on the threshold. Only the SOUND takes this
-// floor: what the rain wets, what it draws and what level.get_rain_volume() answers still
-// stop dead under a roof.
-constexpr float cover_snd_floor = 0.30f;
 
 // Sky-cover probe: rays, their reach, and the share of the weight the fall axis itself carries.
 constexpr int cover_rays = 5;
@@ -67,9 +60,7 @@ private:
     States state;
 
     // Sounds
-    ref_sound snd_Ambient;
-    // What the ambient bed plays at: density x real sky cover. This is the corrected oracle.
-    float rain_volume_snd;
+    CRainSound m_sound;
     // What GetVolume() - i.e. the shipped level.get_rain_volume() Lua export - returns. It is
     // the sound volume with the OLD lighting-hemi term still folded in, on purpose: shipped
     // scripts turn this number into radiation damage (fallout_manager) and into campfire

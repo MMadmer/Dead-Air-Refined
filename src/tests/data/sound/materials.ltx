@@ -1,0 +1,39 @@
+; The same sound behind a sheet of cloth, a thin brick wall and a thick one: a wall is what it is made of, and how much
+; of it there is.
+[scene]
+seconds = 6.6
+
+[material.cloth]
+transmission = 0.8, 0.7, 0.5
+[material.brick]
+transmission = 0.01, 0.003, 0.001
+
+[wall.cloth]
+from     = -60, -60, 3
+to       = 60, 60, 3.01
+material = cloth
+[wall.thin]
+from     = -60, -60, -3.2
+to       = 60, 60, -3
+material = brick
+[wall.thick]
+from     = 5, -60, -2.9
+to       = 7, 60, 2.9
+material = brick
+
+[sound.cloth]
+file     = noise
+position = 0, 0, 9
+[sound.thin]
+file     = noise
+position = 0, 0, -9
+start    = 2.2
+[sound.thick]
+file     = noise
+position = 9, 0, 0
+start    = 4.4
+
+[expect]
+level.cloth = 0.2, 1.8, all, -44, -30
+level.thin  = 2.4, 4.0, all, -60, -40
+level.thick = 4.6, 6.2, all, -72, -46

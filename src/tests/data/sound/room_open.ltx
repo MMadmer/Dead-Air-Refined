@@ -1,0 +1,16 @@
+; The same burst over open ground: nothing is heard after it.
+[scene]
+seconds = 2
+room    = true
+
+[wall.ground]
+from = -300, -2, -300
+to   = 300, -1.6, 300
+
+[sound]
+file     = burst
+position = 0, 0, 5
+start    = 0.5
+
+[expect]
+level.after = 0.9, 1.3, all, -200, -62

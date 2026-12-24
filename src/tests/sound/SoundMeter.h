@@ -60,6 +60,8 @@ struct Measurement
 Measurement measure(const Recording& recording);
 // The level of one channel, or of all with -1, between two times.
 float level(const Recording& recording, double from, double to, int channel = -1);
+// How often a second a channel, the first one with -1, swings: the pitch of a pure tone.
+float pitch(const Recording& recording, double from, double to, int channel = -1);
 // The largest step between two neighbouring samples of any channel between two times: a click stands out of it.
 float largest_step(const Recording& recording, double from, double to);
 

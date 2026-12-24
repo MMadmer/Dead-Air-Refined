@@ -36,6 +36,7 @@ const float k_pitch[] = {1.05f, 1.00f, 0.94f};
 // full-volume core (a canopy is a WIDE source, not a point).
 const float k_range_min[] = {1.f, 2.f, 4.f};
 const float k_range_max[] = {22.f, 40.f, 90.f};
+const float k_size[] = {0.5f, 0.8f, 3.f}; // the radius of what rustles, metres
 // The local wind strength a spot needs before it can rustle at all. (First calibration sat
 // above what a storm actually produced after the field multiplies in - the world went mute.)
 // Trigger floor: low on purpose - a light breeze already whispers. LOUDNESS carries the
@@ -161,6 +162,7 @@ bool CEffect_WindVeg::play_one(int type, const Fvector& pos, float strength)
             // range is a couple of metres - played from a canopy 30 m away it was silently
             // culled ("no rustle from anything"). Per-type realistic ranges above.
             v.snd.set_range(k_range_min[type], k_range_max[type]);
+            v.snd.set_size(k_size[type]);
             const float len = v.snd._handle() ? v.snd._handle()->length_sec() : 1.f;
             v.busy_until = Device.fTimeGlobal + len;
             return true;

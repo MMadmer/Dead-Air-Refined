@@ -1,34 +1,12 @@
 #include "stdafx.h"
 
 #include "Common/LevelStructure.hpp"
-#include "xrCDB/Intersect.hpp"
 #include "xrCore/Threading/ScopeLock.hpp"
-#include "xrMaterialSystem/GameMtlLib.h"
 
 #include "SoundRender_Core.h"
 #include "SoundRender_Scene.h"
 #include "SoundRender_Emitter.h"
 #include "SoundRender_Source.h"
-
-// A tree crown, a bush, an occluder or an invisible wall is passable in the game's own material terms (a bullet does
-// not stop there): no wall for a sound either.
-static bool snd_passes(const CDB::RESULT& r)
-{
-    if (r.material >= GMLib.CountMaterial())
-        return false;
-    const SGameMtl* m = GMLib.GetMaterialByIdx(u16(r.material));
-    return m && m->Flags.test(SGameMtl::flPassable);
-}
-
-// The nearest hit of the last query that is no passable one, nullptr when there is none.
-static const CDB::RESULT* snd_solid_hit(CDB::COLLIDER& db)
-{
-    const CDB::RESULT* best = nullptr;
-    for (const CDB::RESULT *it = db.r_begin(), *end = it + db.r_count(); it != end; ++it)
-        if (!snd_passes(*it) && (!best || it->range < best->range))
-            best = it;
-    return best;
-}
 
 CSoundRender_Scene::~CSoundRender_Scene()
 {
@@ -47,7 +25,6 @@ CSoundRender_Scene::~CSoundRender_Scene()
     s_emitters.clear();
 
     xr_delete(geom_ENV);
-    xr_delete(geom_SOM);
 }
 
 void CSoundRender_Scene::stop_emitters() const
@@ -71,52 +48,21 @@ void CSoundRender_Scene::set_handler(sound_event* E) { sound_event_handler = E; 
 
 void CSoundRender_Scene::set_geometry_occ(CDB::MODEL* M, const Fbox& /*aabb*/)
 {
-    geom_MODEL = M;
+    ScopeLock lock(&SoundRender->update_lock());
+    m_geometry.set_walls(M);
+    SoundRender->level_changed();
 }
 
 void CSoundRender_Scene::set_geometry_som(IReader* I)
 {
-    xr_delete(geom_SOM);
-    if (!I)
-        return;
+    ScopeLock lock(&SoundRender->update_lock());
+    m_geometry.set_veils(I);
+}
 
-    // check version
-    R_ASSERT(I->find_chunk(0));
-    [[maybe_unused]] const u32 version = I->r_u32();
-    VERIFY2(version == 0, "Invalid SOM version");
-
-    struct SOM_poly
-    {
-        Fvector3 v1;
-        Fvector3 v2;
-        Fvector3 v3;
-        u32 b2sided;
-        float occ;
-    };
-
-    CDB::Collector CL;
-    {
-        // load geometry
-        IReader* geom = I->open_chunk(1);
-        VERIFY2(geom, "Corrupted SOM file");
-        if (!geom)
-            return;
-
-        // Load tris and merge them
-        const auto begin = static_cast<SOM_poly*>(geom->pointer());
-        const auto end = static_cast<SOM_poly*>(geom->end());
-        for (SOM_poly* poly = begin; poly != end; ++poly)
-        {
-            CL.add_face_packed_D(poly->v1, poly->v2, poly->v3, *(u32*)&poly->occ, 0.01f);
-            if (poly->b2sided)
-                CL.add_face_packed_D(poly->v3, poly->v2, poly->v1, *(u32*)&poly->occ, 0.01f);
-        }
-        geom->close();
-    }
-
-    // Create AABB-tree
-    geom_SOM = xr_new<CDB::MODEL>();
-    geom_SOM->build(CL.getV(), u32(CL.getVS()), CL.getT(), u32(CL.getTS()));
+void CSoundRender_Scene::set_obstacles(std::span<const SoundObstacle> obstacles)
+{
+    ScopeLock lock(&SoundRender->update_lock());
+    m_geometry.set_obstacles(obstacles);
 }
 
 void CSoundRender_Scene::set_geometry_env(IReader* I)
@@ -188,7 +134,10 @@ void CSoundRender_Scene::play_at(ref_sound& S, IGameObject* O, const Fvector* po
     if (!SoundRender->bPresent || !S._handle())
         return;
     ScopeLock lock(&SoundRender->update_lock());
-    bool flat = flags & sm_2D || S._handle()->channels_num() == 2;
+    const auto flat_one = [flags](const CSound_source& source) {
+        return flags & sm_2D || (source.channels_num() == 2 && !(flags & sm_Point));
+    };
+    bool flat = flat_one(*S._handle());
     if (psSoundStreamerMode && !SoundRender->streamer_admits(S, flat))
         return;
     S->g_object = O;
@@ -205,7 +154,7 @@ void CSoundRender_Scene::play_at(ref_sound& S, IGameObject* O, const Fvector* po
 }
 
 void CSoundRender_Scene::play_no_feedback(ref_sound& S, IGameObject* O, u32 flags, float delay, Fvector* pos,
-    float* vol, float* freq, Fvector2* range, float gain)
+    float* vol, float* freq, Fvector2* range, float gain, const SoundPart& part)
 {
     if (!SoundRender->bPresent || !S._handle())
         return;
@@ -218,14 +167,17 @@ void CSoundRender_Scene::play_no_feedback(ref_sound& S, IGameObject* O, u32 flag
         if (!handle)
             return;
     }
-    const bool flat = flags & sm_2D || orig->handle->channels_num() == 2 || handle->channels_num() == 2;
+    const bool flat = flags & sm_2D ||
+        (!(flags & sm_Point) && (orig->handle->channels_num() == 2 || handle->channels_num() == 2));
     S._set(xr_new<CSound>(handle));
     S->g_type = orig->g_type;
     S->g_object = O;
     if (handle == orig->handle)
         S->tails = orig->tails;
 
-    i_play(S, flags, delay)->p_source.base_volume *= gain;
+    CSoundRender_Emitter* emitter = i_play(S, flags, delay);
+    emitter->p_source.base_volume *= gain;
+    emitter->set_part(part);
 
     if (flat)
         S._feedback()->switch_to_2D();
@@ -277,7 +229,7 @@ float CSoundRender_Scene::get_occlusion_to(const Fvector& hear_pt, const Fvector
 {
     float occ_value = 1.f;
 
-    if (geom_SOM)
+    if (const CDB::MODEL* veils = m_geometry.veils())
     {
         // Calculate RAY params
         Fvector pos, dir;
@@ -288,7 +240,7 @@ float CSoundRender_Scene::get_occlusion_to(const Fvector& hear_pt, const Fvector
         const float range = dir.magnitude();
         dir.div(range);
 
-        geom_DB.ray_query(CDB::OPT_CULL, geom_SOM, hear_pt, dir, range);
+        geom_DB.ray_query(CDB::OPT_CULL, veils, hear_pt, dir, range);
         const auto r_cnt = geom_DB.r_count();
         CDB::RESULT* begin = geom_DB.r_begin();
         if (0 != r_cnt)
@@ -297,60 +249,6 @@ float CSoundRender_Scene::get_occlusion_to(const Fvector& hear_pt, const Fvector
             {
                 CDB::RESULT* R = begin + k;
                 occ_value *= *reinterpret_cast<float*>(&R->dummy);
-            }
-        }
-    }
-    return occ_value;
-}
-
-float CSoundRender_Scene::get_occlusion(const Fvector& P, float R, SoundOccluder& occluder)
-{
-    float occ_value = 1.f;
-
-    // Calculate RAY params. The ray aims at the source pulled a little toward the listener, not at a random point
-    // around it: half of those lay under the surface the sound sits on (a bolt on the ground, a step), and since
-    // occlusion also cuts the highs every second landing came out muffled. A real wall in between still counts.
-    const Fvector base = SoundRender->listener_position();
-    Fvector pos = P, dir;
-    Fvector to_listener;
-    to_listener.sub(base, P);
-    const float to_listener_len = to_listener.magnitude();
-    // A sound at the listener's own ears has nothing in between
-    if (to_listener_len <= EPS_L)
-        return occ_value;
-    pos.mad(to_listener, _min(R + .05f, to_listener_len * .5f) / to_listener_len);
-    dir.sub(pos, base);
-    const float range = dir.magnitude();
-    dir.div(range);
-
-    if (geom_MODEL)
-    {
-        if (const u32 ground = geom_MODEL->terrain_serial(); ground != occluder.ground)
-            occluder = {.ground = ground};
-        float u, v, hit;
-        if (CDB::TestRayTri(base, dir, occluder.verts, u, v, hit, true) && hit > 0 && hit < range)
-            occ_value = psSoundOcclusionScale;
-        else
-        {
-            geom_DB.ray_query(0, geom_MODEL, base, dir, range);
-            if (const CDB::RESULT* R2 = snd_solid_hit(geom_DB))
-            {
-                std::copy_n(R2->verts, 3, occluder.verts);
-                occ_value = psSoundOcclusionScale;
-            }
-        }
-    }
-    if (geom_SOM)
-    {
-        geom_DB.ray_query(CDB::OPT_CULL, geom_SOM, base, dir, range);
-        const auto r_cnt = geom_DB.r_count();
-        CDB::RESULT* begin = geom_DB.r_begin();
-        if (0 != r_cnt)
-        {
-            for (size_t k = 0; k < r_cnt; k++)
-            {
-                CDB::RESULT* R2 = begin + k;
-                occ_value *= *reinterpret_cast<float*>(&R2->dummy);
             }
         }
     }
@@ -414,73 +312,4 @@ CSoundRender_Environment* CSoundRender_Scene::authored_environment(const Fvector
         }
     }
     return nullptr;
-}
-
-bool CSoundRender_Scene::probe_environment(const Fvector& P, CSoundRender_Environment& env, bool log)
-{
-    if (!geom_MODEL)
-        return false;
-
-    // Fibonacci directions from the top down to just below the horizon (lower ones only find the floor). A hit encloses
-    // when it is a cover above or, around, a surface steeper than a slope - ground seen at a grazing angle does not.
-    constexpr int rays = 40;
-    constexpr float range = 50.f;
-    int up = 0, up_hits = 0, side = 0, side_hits = 0;
-    float sum = 0.f, nearest = range;
-    for (int i = 0; i < rays; ++i)
-    {
-        const float y = 1.f - (i + .5f) * (2.f / rays);
-        if (y < -.35f)
-            break;
-        const float r = _sqrt(1.f - y * y);
-        const float a = float(i) * 2.3999632f;
-        const Fvector dir = { r * _cos(a), y, r * _sin(a) };
-        const bool above = y > .35f;
-        (above ? up : side)++;
-
-        geom_probe.ray_query(0, geom_MODEL, P, dir, range);
-        const CDB::RESULT* hit = snd_solid_hit(geom_probe);
-        if (!hit)
-            continue;
-        const CDB::TRI& T = geom_MODEL->get_tris()[hit->id];
-        const Fvector* V = geom_MODEL->get_verts();
-        Fvector n;
-        n.mknormal(V[T.verts[0]], V[T.verts[1]], V[T.verts[2]]);
-        if (!above && _abs(n.y) > .7f)
-            continue;
-        (above ? up_hits : side_hits)++;
-        sum += hit->range;
-        nearest = std::min(nearest, hit->range);
-    }
-
-    // Cover, walls, the share of the openings and the mean path to a surface (Sabine with the openings as absorbers).
-    const int count = up + side;
-    const int hits = up_hits + side_hits;
-    const float cover = up ? float(up_hits) / up : 0.f;
-    const float walls = side ? float(side_hits) / side : 0.f;
-    const float w = .55f * cover + .45f * walls;
-    const float open = 1.f - float(hits) / count;
-    const float mean = hits ? sum / hits : range;
-    const float absorb = .08f + .92f * open;
-    const float near_k = clampr(1.f - nearest / 20.f, 0.f, 1.f);
-
-    const auto mix = [](float a, float b, float t) { return a + (b - a) * t; };
-    env.set_default();
-    env.Room = -600.f + 1000.f * std::log10(std::max(w, .004f));
-    env.RoomHF = mix(-1500.f, -250.f, w);
-    env.RoomRolloffFactor = 0.f;
-    env.DecayTime = clampr(.053f * mean / absorb, .2f, 4.f);
-    env.DecayHFRatio = mix(.5f, .85f, w);
-    env.Reflections = mix(-2600.f, -400.f, near_k);
-    env.ReflectionsDelay = clampr(2.f * nearest / 343.f, .002f, .3f);
-    env.Reverb = mix(-1800.f, 200.f, w);
-    env.ReverbDelay = clampr(mean / 343.f, .005f, .1f);
-    env.EnvironmentSize = clampr(2.f * mean, 1.f, 100.f);
-    env.EnvironmentDiffusion = mix(.3f, 1.f, w);
-    env.clamp();
-
-    if (log)
-        Msg("* [snd_env] cover=%.2f walls=%.2f open=%.2f mean=%.1f near=%.1f -> room=%.0f decay=%.2f refl=%.0f@%.3f reverb=%.0f",
-            cover, walls, open, mean, nearest, env.Room, env.DecayTime, env.Reflections, env.ReflectionsDelay, env.Reverb);
-    return true;
 }

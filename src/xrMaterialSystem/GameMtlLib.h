@@ -258,6 +258,14 @@ public:
         return std::find_if(materials.begin(), materials.end(), pred);
     }
 
+    // Of a material made at runtime: it is the library's from here on and has a number and no pairs.
+    SGameMtl& Append(const SGameMtl& material)
+    {
+        SGameMtl* added = materials.emplace_back(xr_new<SGameMtl>(material));
+        added->ID = material_index++;
+        return *added;
+    }
+
     [[nodiscard]] u32 GetMaterialID(pcstr name)
     {
         const auto it = GetMaterialIt(name);

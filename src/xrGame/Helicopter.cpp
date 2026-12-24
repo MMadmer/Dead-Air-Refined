@@ -242,6 +242,7 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
 
     m_engineSound.create(heli->engine_sound.c_str(), st_Effect, sg_SourceType);
     m_engineSound.play_at_pos(nullptr, XFORM().c, sm_Looped);
+    m_engineSound.set_size(Radius() * .5f); // of the rotor
 
     if (m_bLightShotEnabled)
         CShootingObject::Light_Create();

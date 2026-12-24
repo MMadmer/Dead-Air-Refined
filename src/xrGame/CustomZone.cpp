@@ -733,7 +733,9 @@ float CCustomZone::Power(float dist, float nearest_shape_radius)
 
 void CCustomZone::PlayIdleParticles(bool bIdleLight)
 {
-    m_idle_sound.play_at_pos(nullptr, Position(), true);
+    m_idle_sound.play_at_pos(nullptr, Position(), sm_Looped);
+    // A small zone hums whole, a wide field in its middle.
+    m_idle_sound.set_size(std::min(Radius() * .5f, 5.f));
 
     if (m_sIdleParticles.c_str())
     {

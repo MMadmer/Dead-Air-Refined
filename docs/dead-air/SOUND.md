@@ -21,7 +21,7 @@ the listener, how it goes around it, what room both are in. The other candidate 
 | A voice, of one core | 0.04 %, on speakers and in headphones (below) | an effect object of its own fed blocks of one fixed size from a callback of ours: a further buffer of latency |
 | Occlusion and diffraction | the engine's: rays of its own collision tree, materials included, and the paths of the navigation graph | rays through callbacks into the engine's tree; paths over probes that are baked for a level beforehand |
 | Doors, voxel terrain that is dug, wrecks | what the engine's collision holds this frame | instances of rigid meshes only, built again from triangles for everything else |
-| Reflections | one shared reverb whose parameters come from the geometry around the listener | convolution traced in real time, on threads of its own |
+| Reflections | four reverbs at a time - the room of the listener and those of the loudest sounds in other rooms -, measured by rays from wall to wall | convolution traced in real time, on threads of its own |
 | Linux | the same library, on every system it knows | the same |
 
 What Steam Audio would add is traced reflections and baked paths; both ask for a level that does not change or for
@@ -50,7 +50,12 @@ of the second on the mixer's, and the second alone speaks to OpenAL.
 |---|---|---|
 | `CSoundRender_Core` | `SoundRender_Core.{h,cpp}` | the sounds by name, one update a frame, who gets a voice, the listener's room, the choice of the device, whose music plays |
 | `CSoundRender_Emitter` | `SoundRender_Emitter.{h,cpp}` | one playing of a sound: where in the sound it is, how loud it reaches the listener, when the NPCs hear it - with a voice or without |
-| `CSoundRender_Scene` | `SoundRender_Scene.{h,cpp}` | the emitters of a level or of the menu, occlusion and the room by the level's collision |
+| `CSoundRender_Scene` | `SoundRender_Scene.{h,cpp}` | the emitters of a level or of the menu, and its geometry |
+| `SoundGeometry` | `SoundGeometry.{h,cpp}` | the walls and what moves among them as a sound meets them: what each lets through, swallows and scatters |
+| `SoundPath` | `SoundPath.{h,cpp}` | the way of one sound: through the walls and round them |
+| `SoundRooms` | `SoundRoom.{h,cpp}` | what a place answers to a sound, measured or authored, and which four are heard |
+| `SoundSky` | `SoundSky.{h,cpp}` | how much of the open air comes in to the listener from each side, and the roof over him |
+| `SoundBands`, `SoundAir` | `SoundAcoustics.h` | decibels in three bands, the air |
 | `SoundSelection` | `SoundSelection.{h,cpp}` | which of the sounds that ask for a voice get one |
 | The streamer mode | `SoundRender_Rights.cpp` | which sounds may play in a broadcast |
 
@@ -60,20 +65,21 @@ of the second on the mixer's, and the second alone speaks to OpenAL.
 | `SoundVoice` | `SoundVoice.{h,cpp}` | one source of OpenAL: starts, fades, pauses, what the source is told |
 | `SoundMusic` | `SoundMusic.{h,cpp}` | the music of the menu and of the loading screens |
 | `SoundCache`, `SoundStream` | | the samples of a voice: a short sound decoded whole and shared, a long one in blocks |
-| `SoundEffects` | `SoundRender_Effects.{h,cpp}` | the reverb of the room and the filter of the walls (EFX) |
+| `SoundEffects` | `SoundRender_Effects.{h,cpp}` | four reverbs and the filters of a voice (EFX) |
 | `SoundDevice` | `SoundDevice.{h,cpp}` | the output: opened with explicit settings, follows the system's device, comes back to the chosen one, offline a mixer that is asked for its samples |
 
 `SoundCatalog` and `SoundFile` serve both: what a file says of itself, kept between runs; the Vorbis reader.
 
 **Between the two** goes one thing, `SoundFrame`: where the listener is, the room, the volumes, and for every voice what it
-plays and how it is to be heard. It is a whole picture, not a list of changes: the latest one counts, a missed one is
+plays and how it is to be heard: from where, how large, how loud, with which highs, and how much of it which room gets. It is a whole picture, not a list of changes: the latest one counts, a missed one is
 missed by nobody, and until there is another everything sounds on as it says. Three of them go round under a lock that
 is held for a swap of pointers, so neither side waits for the other. Back comes `SoundMixer::Report`: for how long a
 voice has stood still, and the counters. Pausing, stopping and the end of a level's scene are told at once, without a
 frame.
 
 **One frame.** `listen` (the camera's phase): where the player listens from. `update` (beside the renderer): every
-emitter moves on, the voices are given out, the room glides, the mixer gets its frame, the sounds the NPCs hear are told.
+emitter moves on, those that are due look for their ways side by side on the job system, the voices are given out, the
+rooms glide, the mixer gets its frame, the sounds the NPCs hear are told.
 What plays is under one lock, `update_lock`: the NPCs' sound players start sounds from tasks that run side by side, and
 the main thread may pause them while the update runs.
 
@@ -103,15 +109,72 @@ together do. A paused sound, or one whose speed is below a hundredth, stands sti
   for 30 ms, one that begins halfway fades in. Only a sound that ends by itself is heard to its last sample.
 - What the NPCs hear does not depend on voices.
 
-**The walls** are asked for every sound that is audible twenty times a second: one ray against the level's collision, the
-triangle that muffled it last first.
-
 **The music** of the menu and of the loading screens (`ISoundManager::play_music`) belongs to no scene and to no frame: a
 list plays for whoever asked last. The list that plays already goes on where it is when it is asked for again, another
 one takes over by a crossfade of 0.8 s, and `keep_music` hands what plays on to the next owner: the menu's music plays
 through the load of a level unless a module's loading screen has its own. The next track of a list begins at the very
 sample the last one ends at. A pause of the game that is older than the music does not hold it. Its volume is
 `snd_volume_music` alone.
+
+## From the sound to the listener
+
+Everything here is worked out by the engine and told to the library as numbers of a source; the library's own model of
+distance is off. Losses are decibels in three bands (250 Hz, 1250 Hz, 5 kHz), and a voice is told a gain and a gain of
+the highs that say the same.
+
+**Distance.** A sound has its full volume up to the least distance of its file, falls as it always did past it
+(`rolloff`), and goes out over the last tenth of the greatest distance instead of being cut there.
+
+**Size.** What sounds is a ball, not a point: the owner says its radius (`ref_sound::set_size`), else it is a twentieth of
+the least distance and no more than half a metre. Near it the sound comes from a broad side, inside it from everywhere,
+and nothing that goes past the ear jumps from one to the other.
+
+**The air** swallows by ISO 9613-1, the highs first: at 100 m and 15 degrees 5 kHz loses 3 dB, at 500 m it is gone. Its
+temperature and humidity are the weather's (`ISoundManager::set_air`). **A sound is on its way**: past 10 m it begins
+later by the rest of the distance at the speed of sound, and one that stops is heard to stop as late; nearer, what is
+done is heard as it is done. Lightning is therefore heard after it is seen without the game counting anything. **What
+comes nearer sounds higher** (Doppler), by the distance itself, the listener's own motion included: from 3 m/s on, whole
+from 12 m/s, so walking detunes nothing, and what is put somewhere else does not howl.
+
+**Through the walls.** A ray from the listener to the source collects every face it meets; a wall takes what its
+material says of a sheet of it (`GameMtlLib.cpp`: absorption, transmission and scattering by the material's name), and
+6 dB more with every doubling of its thickness past a quarter of a metre. Of a large source several points are looked
+at, one more at every look. The game's constants bound the loss: however thick the walls, no more than two and a half
+times the decibels of `[sound] occlusion_scale` and the highs of `snd_occlusion_hf` go, so that somebody behind a wall
+is still there. Passable materials - a crown, a bush, an invisible wall - are nothing. What the level's author drew to muffle (`level.som`) counts
+for the volume as before.
+
+**Round them.** While the straight way is blocked, a way by two corners is looked for: points on either side of what
+blocks it, beside the straight line and along the wall, near ones first, to the sides more than up. A way that is found
+is kept, tried again at every look and drawn tight like a string, so it settles on the edge of the door or of the wall;
+a shorter one takes its place. Bends cost by their detour (Maekawa), the longer way costs what the distance does, and the
+sound is heard from where the way comes in, as far as more comes round than the walls really let through. A look of a new
+sound tries 48 ways, a later one 6.
+
+**What moves.** The game tells the scene of the doors, cars and large things near the listener ten times a second
+(`ISoundScene::set_obstacles`, `sound_obstacles.cpp`), as boxes with a material; a door that shuts muffles, and the rooms
+are measured anew.
+
+**Rooms.** Sixty-four rays leave a place in all directions and go from wall to wall up to eight times, losing what each
+material swallows and scattering as it says; out of when and from where the energy comes back - and of what goes out
+through the openings - come the level, delay and direction of the early reflections, the reverberation, its length in the
+lows and highs. The listener's room is measured anew when he has gone three quarters of a metre, and glides; a zone with
+a room of its own (`level.snd_env`) or a script's environment stands in for it. A sound in another room is heard with that
+room's reverb too, coming from the opening it is heard through: the three loudest such rooms sound beside the listener's.
+Ninety-six places are remembered.
+
+**The open air.** Rain, wind and the weather's random sounds have no place of their own (`sm_OpenAir`): a hundred rays in
+turns ask how much of each of six sides, and of the sky overhead, is outside - open to the sky, whether at the end of the
+street or in the next yard -, and what the walls let in of the rest. Such a sound is as loud as its side is open and comes
+from the middle of what is open there: the window, the door. The sounds of weather go through it by themselves. A level under the ground, which has no sky, muffles nothing of the kind.
+`ISoundManager::roof` tells the game what is over the listener; the rain on it is the game's sound (`RainSound.cpp`), a
+sheet of metal drums, concrete is nearly silent.
+
+**What it costs is bounded.** An update looks for the ways of 40 sounds at most, besides those that begin in it, four to
+a job; of these 24 try many ways. The rooms take 32 first rays a frame, the open air 14. How often a sound looks goes by
+its distance: every 0.08 s within 15 m, every 0.3 s far away. `rs_stats` counts both ("Ways, rays").
+
+What NPCs hear is none of this: they hear a sound when it is made, by the rules of `NPC_AI.md`.
 
 ## The samples
 
@@ -124,7 +187,8 @@ sample the last one ends at. A pause of the game that is older than the music do
 - **Nothing is decoded ahead of the first play.** A short sound takes a worker a few milliseconds, less than a frame,
   and a level names several thousand sounds of which an hour of play uses some hundreds: decoding at the name would cost
   more memory than the budget holds and evict what is played.
-- Channels: one is a sound in the world, two are a flat one - its position is ignored. More are refused by name in the
+- Channels: one is a sound in the world, two are a flat one - its position is ignored unless the sound is played as one
+  point (`sm_Point`). More are refused by name in the
   log, as are a file without length and one that is no Vorbis.
 
 ## The catalog
@@ -149,7 +213,9 @@ past it), the volume, the type for the NPCs, how far they hear it. `level` files
 | `snd_device` | the output by the name the menu shows; `system_default` is whatever the system plays on, whenever it changes. Takes over while the game runs. One that is away is stood in for by the system's until it is back, and stays the player's choice |
 | `snd_headphones` | `headphones_auto` asks the system, `headphones_on`, `headphones_off`: Options, Sound, Headphones |
 | `snd_restart` | the output opened anew |
-| `snd_efx` | rooms and muffling |
+| `snd_efx` | rooms, and the highs that walls and air take |
+| `snd_geom_reverb` | 1; 0: no room but the authored ones, 2: the log tells what is measured. Session only |
+| `snd_occlusion_hf` | 2000: the highs a wall takes at most, beside the volume. Session only |
 | `snd_targets`, `snd_cache_size` | the voices, the memory for decoded sounds |
 | `snd_volume_eff`, `snd_volume_music` | |
 | `snd_acceleration`, `snd_use_float32`, `snd_precache_all` | taken from older configurations, change nothing |
@@ -188,9 +254,11 @@ its length, parameters, loudness and peak; it writes nothing into the game.
 |---|---|
 | `[scene]` | `seconds`; `output` headphones, stereo, quad, 5.1, 7.1; `rate` (48000); `step` seconds of a frame; `hitch` = when, how long a frame takes that long; `pause` = from, to; `voices` how many there are; `room` on for the reverb and the muffling |
 | `[listener]` | `position`, `velocity`, `direction`, `turn` in degrees a second to the right |
-| `[sound]`, `[sound.<name>]` | `file`, `tail`; `start`, `stop`, `fades`; `delay` the engine is to begin it after; `position` (without one the sound is flat), `velocity`; `flat`, `looped`, `music`; `volume`, `speed`, `from` seconds into the sound; `count` and `radius` of a circle of them |
+| `[sound]`, `[sound.<name>]` | `file`, `tail`; `start`, `stop`, `fades`; `delay` the engine is to begin it after; `position` (without one the sound is flat), `velocity`; `flat`, `looped`, `music`, `open_air`, `point`; `part` = from, seconds: a piece of it; `volume`, `speed`, `from` seconds into the sound; `range` the least and the greatest distance, `size`; `count` and `radius` of a circle of them |
 | `[music]` | `tracks`, `next_track`, `start`, `stop` |
-| `[wall]`, `[wall.<name>]` | `from`, `to`: two corners of a solid box |
+| `[wall]`, `[wall.<name>]` | `from`, `to`: two corners of a solid box; `material` |
+| `[door.<name>]` | the same, of what moves: `shut` = from, to in seconds |
+| `[material.<name>]` | `absorption`, `transmission` in three bands, `scattering` |
 | `[expect]` | below; every key may be followed by a point and a name |
 
 | Expectation | Value |
@@ -201,6 +269,7 @@ its length, parameters, loudness and peak; it writes nothing into the game.
 | `start` | seconds, within |
 | `level` | from, to, a speaker or `all`, the least and the greatest dB |
 | `balance` | from, to, `all`, the least and the greatest dB the left is louder than the right |
+| `pitch` | from, to, `all`, the least and the greatest frequency of a tone |
 | `step` | from, to, `all`, the least and the greatest step between two samples: a click is a large one |
 
 **What is measured** (`src/tests/sound/SoundMeter.cpp`): integrated loudness by EBU R 128 with its two gates and the

@@ -77,7 +77,8 @@ constexpr System game_systems[]{
     {"creatures", Phase::Beside, [] { creatures.run(); }, Data::Clock | Data::Objects | Data::Poses,
         Data::Carried | Data::Minds | Data::Sounds},
     {"bullets", Phase::Beside, [] { bullets.run(); }, Data::Clock | Data::Objects | Data::Poses, Data::Bullets | Data::Sounds},
-    {"level sounds", Phase::Beside, [] { level_sounds.run(); }, Data::Clock | Data::View, Data::Sounds},
+    {"level sounds", Phase::Beside, [] { level_sounds.run(); }, Data::Clock | Data::Objects | Data::Poses | Data::View,
+        Data::Sounds},
     // After the eyes and the paths: what its scripts change in a live creature is for the questions of the next frame.
     {"offline life", Phase::Beside, [] { offline_life.run(); }, Data::Clock | Data::Objects, Data::Scripts | Data::Offline},
     {"network", Phase::Beside, &run_network, Data::Clock | Data::Objects | Data::Minds, Data::Scripts | Data::Offline},

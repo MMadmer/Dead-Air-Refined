@@ -3,6 +3,8 @@
 #define LevelSoundsH
 #pragma once
 
+#include "sound_obstacles.h"
+
 struct SStaticSound
 {
     ref_sound m_Source;
@@ -18,6 +20,9 @@ struct SStaticSound
 public:
     void Load(IReader& F);
     void Update(u32 gt, u32 rt);
+
+private:
+    void Play(u32 flags);
 };
 
 // music interface
@@ -48,6 +53,7 @@ class CLevelSoundManager
     StaticSoundsVec m_StaticSounds;
     using MusicTrackVec = xr_vector<SMusicTrack>;
     MusicTrackVec m_MusicTracks;
+    CSoundObstacles m_obstacles;
     u32 m_NextTrackTime;
     int m_CurrentTrack;
     float m_CurrentVolume;

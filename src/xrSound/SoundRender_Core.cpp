@@ -5,6 +5,7 @@
 #include "SoundRender_Scene.h"
 #include "SoundRender_Source.h"
 
+#include "xrCore/Threading/ParallelFor.hpp"
 #include "xrCore/Threading/ScopeLock.hpp"
 #include "xrEngine/IGameFont.hpp"
 
@@ -29,7 +30,12 @@ CSoundRender_Core* SoundRender = nullptr;
 
 namespace
 {
-constexpr double ROOM_PERIOD = .2; // seconds between two looks at the room around the listener
+constexpr double ZONE_PERIOD = .2; // seconds between two looks at the zone the listener is in
+
+// Looks for the ways of sounds in one update: of those that have looked before, and of new ones those that try many
+// ways at once - the others go on as if they had looked before.
+constexpr size_t LOOKS = 40, LOOKS_KEPT = 16, THOROUGH = 24;
+constexpr size_t LOOKS_OF_A_TASK = 4;
 
 // The name of a sound without its extension.
 void cut_extension(string_path& to, pcstr name)
@@ -40,11 +46,7 @@ void cut_extension(string_path& to, pcstr name)
 }
 } // namespace
 
-CSoundRender_Core::CSoundRender_Core(CSoundManager& parent) : Parent(parent)
-{
-    m_room.set_identity();
-    m_room_aim.set_identity();
-}
+CSoundRender_Core::CSoundRender_Core(CSoundManager& parent) : Parent(parent) {}
 
 CSoundRender_Core::~CSoundRender_Core()
 {
@@ -107,7 +109,7 @@ int CSoundRender_Core::pause_emitters(bool pauseState)
         cnt += scene->pause_emitters(pauseState);
         for (CSoundRender_Emitter* emitter : scene->get_emitters())
             if (emitter->has_voice() && emitter->isPlaying())
-                emitter->tell_voice();
+                emitter->tell_held();
     }
     m_pauses += pauseState ? 1 : -1;
     m_music_pauses = std::min(m_music_pauses, m_pauses);
@@ -186,7 +188,7 @@ void CSoundRender_Core::listen(const Fvector& P, const Fvector& D, const Fvector
         return;
     ScopeLock lock(&m_update_lock);
     if (!m_listener.position.similar(P))
-        m_room_stale = true;
+        m_zone_stale = true;
     m_listener = { P, D, N };
     follow_choice();
 }
@@ -221,16 +223,27 @@ void CSoundRender_Core::update(double real_dt)
     const float dt = float(real_dt);
     const SoundMixer::Report report = m_mixer.report();
     m_counts = { ._rendered = report.counters.voices };
+    m_looks.clear();
+    for (CSoundRender_Scene* scene : m_scenes)
+        for (CSoundRender_Emitter* emitter : scene->get_emitters())
+        {
+            const SoundMixer::Stood stood =
+                emitter->has_voice() ? report.stood[emitter->place] : SoundMixer::Stood{};
+            emitter->update(dt, stood.id == emitter->voice.id ? stood.seconds : 0.f, m_air);
+            if (const float late = emitter->lateness(); late >= 1.f)
+                m_looks.push_back({ late, emitter });
+        }
+    look_for_ways();
+    if (auto* scene = static_cast<CSoundRender_Scene*>(DefaultSoundScene))
+        m_sky.update(scene->geometry(), m_listener.position, dt);
     m_claims.clear();
     for (CSoundRender_Scene* scene : m_scenes)
     {
-        std::erase_if(scene->get_emitters(), [this, dt, &report](CSoundRender_Emitter* emitter) {
-            const SoundMixer::Stood stood =
-                emitter->has_voice() ? report.stood[emitter->place] : SoundMixer::Stood{};
-            emitter->update(dt, stood.id == emitter->voice.id ? stood.seconds : 0.f);
+        std::erase_if(scene->get_emitters(), [this](CSoundRender_Emitter* emitter) {
+            emitter->hear();
             if (!emitter->isPlaying())
             {
-                take_voice(*emitter);
+                take_voice(*emitter, emitter->lag(m_air));
                 xr_delete(emitter);
                 return true;
             }
@@ -242,13 +255,27 @@ void CSoundRender_Core::update(double real_dt)
         });
         m_counts._simulated += u32(scene->get_emitters().size());
     }
+    update_rooms(dt);
     select_voices();
-    update_room(dt);
     publish();
     // Who hears a sound may start and stop sounds: the next frame's.
     for (CSoundRender_Scene* scene : m_scenes)
         m_counts._events += u32(scene->update());
     m_update_timer.End();
+}
+
+// Every sound that begins looks before it is heard, the others in turns.
+void CSoundRender_Core::look_for_ways()
+{
+    const auto later = [](const Look& a, const Look& b) { return a.lateness > b.lateness; };
+    const size_t fresh = size_t(std::ranges::count(m_looks, flt_max, &Look::lateness));
+    const size_t count = std::min(m_looks.size(), std::max(fresh + LOOKS_KEPT, LOOKS));
+    std::partial_sort(m_looks.begin(), m_looks.begin() + count, m_looks.end(), later);
+    m_counts._looks = u32(count);
+    xr_parallel_for(TaskRange<size_t>(0, count, LOOKS_OF_A_TASK), [this, fresh](const TaskRange<size_t>& part) {
+        for (size_t i = part.begin(); i != part.end(); ++i)
+            m_looks[i].emitter->look(i < std::min(fresh, THOROUGH) ? SoundPath::FIRST_TRIES : SoundPath::TRIES);
+    });
 }
 
 void CSoundRender_Core::select_voices()
@@ -275,16 +302,16 @@ void CSoundRender_Core::select_voices()
             }
             emitter.begin_voice(++m_last_voice, now);
         }
-        emitter.tell_voice();
+        emitter.tell_voice(m_rooms, m_air);
     }
 }
 
-void CSoundRender_Core::take_voice(CSoundRender_Emitter& emitter)
+void CSoundRender_Core::take_voice(CSoundRender_Emitter& emitter, float lag)
 {
     if (!emitter.has_voice())
         return;
-    if (emitter.ended())
-        m_ended.push_back(emitter.voice.id);
+    if (emitter.ended() || lag > 0.f)
+        m_parting.push_back({ .id = emitter.voice.id, .ended = emitter.ended(), .lag = lag });
     m_voices[emitter.place] = nullptr;
     m_free_places.push_back(std::exchange(emitter.place, CSoundRender_Emitter::NO_PLACE));
 }
@@ -297,12 +324,12 @@ void CSoundRender_Core::publish()
     frame.position = m_listener.position;
     frame.ahead = m_listener.ahead;
     frame.up = m_listener.up;
-    frame.rolloff = psSoundRolloff;
     frame.volume = m_world_volume;
     frame.music_volume = std::clamp(psSoundVMusic, 0.f, 1.f);
     frame.music_held = m_pauses > m_music_pauses;
     frame.effects = psSoundFlags.test(ss_EFX);
-    frame.room = m_room;
+    for (u32 slot = 0; slot < SoundRooms::HEARD; ++slot)
+        frame.rooms[slot] = m_rooms.heard(slot);
     frame.cache_budget = u64(psSoundCacheSizeMB) << 20;
     frame.voices.resize(m_voices.size());
     for (size_t place = 0; place < m_voices.size(); ++place)
@@ -312,8 +339,8 @@ void CSoundRender_Core::publish()
         else
             frame.voices[place].id = 0;
     }
-    frame.ended.clear();
-    frame.ended.swap(m_ended);
+    frame.parting.clear();
+    frame.parting.swap(m_parting);
     m_mixer.publish();
 }
 
@@ -329,30 +356,49 @@ void CSoundRender_Core::follow_choice()
     m_mixer.choose_device(Parent.DeviceName(m_device_choice), SoundDevice::Headphones(m_headphones));
 }
 
-void CSoundRender_Core::update_room(float dt)
+void CSoundRender_Core::set_air(float temperature, float humidity)
 {
+    ScopeLock lock(&m_update_lock);
+    if (!m_air.is(temperature, humidity))
+        m_air.set(temperature, humidity);
+}
+
+void CSoundRender_Core::level_changed()
+{
+    m_rooms.reset();
+    m_sky.reset();
+    m_zone_stale = true;
+}
+
+void CSoundRender_Core::update_rooms(float dt)
+{
+    m_counts._rays = m_sky.rays();
     if (!psSoundFlags.test(ss_EFX))
+        return;
+    auto* scene = static_cast<CSoundRender_Scene*>(DefaultSoundScene);
+    if (!scene)
         return;
 
     // The authored zone or, outside one, the room the geometry forms. A zone with the room off (identity, open_space)
-    // authors no room either. The room glides toward what is found over a second.
-    if (m_room_stale && m_now >= m_next_room)
+    // authors no room either.
+    if (m_zone_stale && m_now >= m_next_zone)
     {
-        m_room_stale = false;
-        m_next_room = m_now + ROOM_PERIOD;
-        auto* scene = static_cast<CSoundRender_Scene*>(DefaultSoundScene);
-        const auto* env = scene ? scene->authored_environment(m_listener.position) : nullptr;
+        m_zone_stale = false;
+        m_next_zone = m_now + ZONE_PERIOD;
+        const auto* env = scene->authored_environment(m_listener.position);
         if (env && (env->Room > -9999.f || !psSoundGeomReverb))
         {
-            m_room_aim = *env;
+            const SoundRoom room = SoundRoom::authored(*env);
+            m_rooms.set_authored(&room);
             if (psSoundGeomReverb > 1)
                 Msg("* [snd_env] authored '%s'", env->name.c_str());
         }
-        else if (!scene || !psSoundGeomReverb ||
-            !scene->probe_environment(m_listener.position, m_room_aim, psSoundGeomReverb > 1))
-            m_room_aim.set_identity();
+        else
+            m_rooms.set_authored(nullptr);
     }
-    m_room.lerp(m_room, m_room_aim, std::min(dt, 1.f));
+    m_rooms.set_listener(m_listener.position);
+    m_rooms.update(scene->geometry(), m_air, dt, psSoundGeomReverb != 0, psSoundGeomReverb > 1);
+    m_counts._rays += m_rooms.rays();
 }
 
 void CSoundRender_Core::play_music(const void* owner, const SoundMusicList& list)
@@ -465,6 +511,7 @@ void CSoundRender_Core::DumpStatistics(IGameFont& font, IPerformanceAlert* alert
     font.OutNext("Voices:       %d, %d fade out", mixer.voices, mixer.leaving);
     font.OutNext("Streams:      %d, dry %d", mixer.streams, mixer.dry);
     font.OutNext("Cut:          %d", mixer.cut);
+    font.OutNext("Ways, rays:   %d, %d", m_counts._looks, m_counts._rays);
     font.OutNext("Events:       %d", m_counts._events);
     font.OutNext("Decoded:      %d, %d MB", mixer.cache.sounds, int(mixer.cache.bytes >> 20));
     font.OutNext("    HIT/MISS: %d/%d", mixer.cache.hits, mixer.cache.misses);

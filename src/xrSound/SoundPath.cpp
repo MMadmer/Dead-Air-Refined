@@ -1,0 +1,263 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
+#include "stdafx.h"
+
+#include "SoundGeometry.h"
+#include "SoundPath.h"
+
+#include <numbers>
+
+namespace
+{
+constexpr float SETTLING = .12f; // seconds to 63 % of a change
+
+// A look goes not to the source itself but to a point this much nearer to the listener: what a sound lies on does not
+// muffle it.
+constexpr float LIFTED = .25f;
+constexpr float SMALL = .3f; // metres; a smaller source is a point
+constexpr int FIRST_POINTS = 4; // of a large source at the first look, one at every other
+constexpr float REMEMBERED = .65f; // of what the points before let through
+
+// The ways round.
+constexpr float NEAREST_ASIDE = .4f, FARTHEST_ASIDE = 14.f; // metres from the straight line
+constexpr float CLEARANCE = .15f; // between a corner of the way and the wall
+constexpr float SHORTER = .97f; // of the way there is another has to be to be tried
+constexpr float WIDER[] = { 1.f, 1.15f, 1.5f }; // a way that has come to graze a wall is tried farther from the line
+constexpr int FIRST_DRAWS = 8; // of a new way, one at every other look
+constexpr float LEVEL_SHARE = .7f; // of the tries: doors, windows and corners lie at the sides more than above
+
+// How much a bend takes (after Maekawa) by the detour in half waves of each band, and the most it takes.
+constexpr SoundBands HALF_WAVES{ 1.46f, 7.3f, 29.f }; // in a metre
+constexpr float BEND_STEEP = 5.f, BEND_MOST = 24.f;
+
+// The least energy that counts: -90 dB.
+constexpr float SILENCE = 1e-9f;
+
+SoundBands bend_loss(float detour)
+{
+    return SoundBands::each([](float turns, float steep) {
+        return std::min(10.f * std::log10(1.f + steep * turns), BEND_MOST);
+    }, HALF_WAVES * detour, { BEND_STEEP, BEND_STEEP, BEND_STEEP });
+}
+
+SoundBands bend_loss(const Fvector& from, const Fvector& corner, const Fvector& to)
+{
+    return bend_loss(std::max(from.distance_to(corner) + corner.distance_to(to) - from.distance_to(to), 0.f));
+}
+
+// Of the whole way at least what its whole detour takes, however short the piece between its two bends is.
+SoundBands bends_loss(const Fvector& from, const Fvector& near_corner, const Fvector& far_corner, const Fvector& to)
+{
+    const float detour = from.distance_to(near_corner) + near_corner.distance_to(far_corner) +
+        far_corner.distance_to(to) - from.distance_to(to);
+    return SoundBands::each([](float a, float b) { return std::max(a, b); }, bend_loss(std::max(detour, 0.f)),
+        bend_loss(from, near_corner, far_corner) + bend_loss(near_corner, far_corner, to));
+}
+
+SoundBands energy_of(const SoundBands& loss)
+{
+    return { decibels_to_energy(-loss.low), decibels_to_energy(-loss.mid), decibels_to_energy(-loss.high) };
+}
+
+SoundBands loss_of(const SoundBands& energy)
+{
+    return SoundBands::each([](float e, float least) { return std::max(-10.f * std::log10(std::max(e, least)), 0.f); },
+        energy, { SILENCE, SILENCE, SILENCE });
+}
+
+} // namespace
+
+void SoundPath::look(const SoundGeometry& geometry, const Ends& ends, u32 tries)
+{
+    const bool first = !std::exchange(m_looked, true);
+    Ends to = ends;
+    Fvector line;
+    line.sub(ends.source, ends.listener);
+    const float distance = line.magnitude();
+    // A sound at the listener's own ears has nothing in between.
+    if (distance <= EPS_L || !geometry)
+    {
+        m_aim = {};
+        m_turn_aim.set(0.f, 0.f, 0.f);
+        m_through = { 1.f, 1.f, 1.f };
+        m_straight = 2.f;
+        m_round.found = false;
+        return;
+    }
+    line.div(distance);
+    to.source.mad(line, -std::min(LIFTED, distance * .5f));
+
+    // Straight on: to the middle of the source and, of a large one, to points all over it.
+    const SoundGeometry::Crossing middle = geometry.cross(to.listener, to.source);
+    SoundBands through = energy_of(middle.loss), straight = energy_of(middle.whole);
+    if (ends.size > SMALL)
+    {
+        Fvector right, up;
+        Fvector::generate_orthonormal_basis(line, up, right);
+        const int points = first ? FIRST_POINTS : 1;
+        for (int i = 0; i < points; ++i)
+        {
+            const float angle = m_random.unit() * 2.f * std::numbers::pi_v<float>;
+            Fvector aside{};
+            aside.mad(right, std::cos(angle)).mad(up, std::sin(angle));
+            float reach = ends.size * std::sqrt(m_random.unit());
+            // Of the source, not of the ground it stands on.
+            if (SoundGeometry::Hit hit; geometry.nearest(to.source, aside, reach, hit))
+                reach = hit.range * .9f;
+            const SoundGeometry::Crossing beside = geometry.cross(to.listener, Fvector(to.source).mad(aside, reach));
+            through += energy_of(beside.loss);
+            straight += energy_of(beside.whole);
+        }
+        through = through * (1.f / float(points + 1));
+        straight = straight * (1.f / float(points + 1));
+    }
+    const float keep = first ? 0.f : REMEMBERED;
+    m_through = m_through * keep + through * (1.f - keep);
+    m_straight = m_straight * keep + (straight.low + straight.mid) * (1.f - keep);
+
+    // Round it.
+    if (middle.blocked)
+        look_round(geometry, to, middle.first, middle.last, tries);
+    else
+        m_round.found = false;
+
+    SoundBands round;
+    if (m_round.found)
+    {
+        const Fvector &a = to.listener, &b = m_round.near_corner, &c = m_round.far_corner, &d = to.source;
+        round = energy_of(bends_loss(a, b, c, d)) * _sqr(distance / std::max(m_round.length, distance));
+    }
+    m_aim = loss_of(m_through + round);
+    m_turn_aim.set(0.f, 0.f, 0.f);
+    if (m_round.found)
+    {
+        Fvector corner;
+        corner.sub(m_round.near_corner, to.listener).normalize_safe();
+        // It is heard to be where most of it really comes from: that walls are kept from silencing it moves nothing.
+        const float comes = round.low + round.mid;
+        m_turn_aim.sub(corner, line).mul(comes / std::max(comes + m_straight, SILENCE));
+    }
+}
+
+void SoundPath::look_round(const SoundGeometry& geometry, const Ends& ends, float first, float last, u32 tries)
+{
+    const Fvector &from = ends.listener, &to = ends.source;
+    Fvector line;
+    line.sub(to, from);
+    const float distance = line.magnitude();
+    line.div(distance);
+
+    const auto length_by = [&](const Fvector& near_corner, const Fvector& far_corner) {
+        return from.distance_to(near_corner) + near_corner.distance_to(far_corner) + far_corner.distance_to(to);
+    };
+    const auto take = [&](const Fvector& near_corner, const Fvector& far_corner) {
+        if (!geometry.clear(from, near_corner) || !geometry.clear(near_corner, far_corner) ||
+            !geometry.clear(far_corner, to))
+            return false;
+        m_round = { near_corner, far_corner, length_by(near_corner, far_corner), true };
+        return true;
+    };
+
+    // The same way from where the ends are now.
+    if (std::exchange(m_round.found, false))
+    {
+        const auto aside = [&](const Fvector& corner, float wider) {
+            Fvector offset;
+            offset.sub(corner, from);
+            offset.mad(line, -offset.dotproduct(line));
+            return Fvector(corner).mad(offset, wider - 1.f);
+        };
+        const Fvector near_corner = m_round.near_corner, far_corner = m_round.far_corner;
+        for (const float wider : WIDER)
+            if (take(aside(near_corner, wider), aside(far_corner, wider)))
+                break;
+    }
+
+    // Beside what blocks the straight line: across the line, and along the wall - there its doors, windows and ends are.
+    struct Side
+    {
+        Fvector before, behind, right, up;
+
+        Side(const Fvector& before, const Fvector& behind, const Fvector& across)
+            : before(before), behind(behind), up{ 0.f, 1.f, 0.f }
+        {
+            if (std::abs(across.y) > .95f)
+                up.set(1.f, 0.f, 0.f);
+            right.crossproduct(up, across).normalize();
+            up.crossproduct(across, right);
+        }
+    };
+    const Fvector in = Fvector(from).mad(line, std::max(first - CLEARANCE, first * .5f));
+    const Fvector out = Fvector(from).mad(line, std::min(last + CLEARANCE, .5f * (last + distance)));
+    Side sides[2]{ { in, out, line }, { in, out, line } };
+    if (SoundGeometry::Hit wall; geometry.nearest(from, line, first + CLEARANCE, wall))
+        sides[1] = { Fvector(from).mad(line, first).mad(wall.normal, CLEARANCE),
+            Fvector(from).mad(line, last).mad(wall.normal, -CLEARANCE), wall.normal };
+
+    const bool many = tries > TRIES;
+    for (u32 i = 0; i < tries; ++i)
+    {
+        // Of many the nearer ones first.
+        const float share = many ? (float(i) + m_random.unit()) / float(tries) : m_random.unit();
+        const float reach = NEAREST_ASIDE * std::pow(FARTHEST_ASIDE / NEAREST_ASIDE, share);
+        float angle = m_random.unit() * 2.f * std::numbers::pi_v<float>;
+        if (m_random.unit() < LEVEL_SHARE)
+            angle = std::sin(angle) * .35f + (std::cos(angle) < 0.f ? std::numbers::pi_v<float> : 0.f);
+        const Side& side = sides[i & 1];
+        const Fvector offset =
+            Fvector(side.right).mul(std::cos(angle) * reach).mad(side.up, std::sin(angle) * reach);
+        const Fvector near_corner = Fvector(side.before).add(offset), far_corner = Fvector(side.behind).add(offset);
+        if (!m_round.found || length_by(near_corner, far_corner) < m_round.length * SHORTER)
+            take(near_corner, far_corner);
+    }
+
+    for (int draws = many ? FIRST_DRAWS : 1; draws && m_round.found; --draws)
+        draw_tighter(geometry, ends);
+}
+
+// What is drawn tight lies against the edges it goes round, as sound does.
+void SoundPath::draw_tighter(const SoundGeometry& geometry, const Ends& ends)
+{
+    Fvector &near_corner = m_round.near_corner, &far_corner = m_round.far_corner;
+    const auto between = [](const Fvector& a, const Fvector& b, float t) { return Fvector().lerp(a, b, t); };
+
+    // From somewhere on its first piece straight to somewhere on its last; now and then without the corner at all.
+    const auto somewhere = [this] { return std::max(m_random.unit() * 1.25f - .25f, 0.f); };
+    const float in = somewhere(), out = somewhere();
+    const Fvector from = between(ends.listener, near_corner, in), to = between(ends.source, far_corner, out);
+    if ((in > 0.f || out > 0.f) && geometry.clear(from, to))
+    {
+        near_corner = in > 0.f ? from : between(ends.listener, to, .5f);
+        far_corner = out > 0.f ? to : between(near_corner, ends.source, .5f);
+    }
+
+    // Each corner towards the straight line between what it lies between.
+    const auto nearer = [&](const Fvector& before, Fvector& corner, const Fvector& after) {
+        Fvector along, reach;
+        along.sub(after, before);
+        reach.sub(corner, before);
+        const float share = std::clamp(reach.dotproduct(along) / std::max(along.square_magnitude(), EPS_S), 0.f, 1.f);
+        const Fvector drawn = between(corner, between(before, after, share), .5f);
+        if (geometry.clear(before, drawn) && geometry.clear(drawn, after))
+            corner = drawn;
+    };
+    nearer(ends.listener, near_corner, far_corner);
+    nearer(near_corner, far_corner, ends.source);
+    m_round.length = ends.listener.distance_to(near_corner) + near_corner.distance_to(far_corner) +
+        far_corner.distance_to(ends.source);
+}
+
+void SoundPath::follow(float dt)
+{
+    const float share = std::exchange(m_followed, true) ? 1.f - std::exp(-dt / SETTLING) : 1.f;
+    m_loss += (m_aim + m_loss * -1.f) * share;
+    m_turn.lerp(Fvector(m_turn), m_turn_aim, share);
+}
+
+Fvector SoundPath::direction(const Fvector& straight) const
+{
+    const Fvector turned = Fvector(straight).add(m_turn);
+    const float length = turned.magnitude();
+    return length > EPS_L ? Fvector(turned).div(length) : straight;
+}

@@ -28,6 +28,11 @@ bool SoundVoice::create()
     if (alGetError() != AL_NO_ERROR)
         return false;
     m_pans = alIsExtensionPresent("AL_SOFTX_source_panning");
+    // Two channels that are told no place of their own come from the one the source is at.
+    alSourcei(m_source, AL_SOURCE_SPATIALIZE_SOFT, AL_TRUE);
+    // How far a sound carries, and what of it, is worked out before it comes here.
+    alSourcei(m_source, AL_AUXILIARY_SEND_FILTER_GAIN_AUTO, AL_FALSE);
+    alSourcei(m_source, AL_AUXILIARY_SEND_FILTER_GAINHF_AUTO, AL_FALSE);
     return true;
 }
 
@@ -44,7 +49,7 @@ void SoundVoice::start(const SoundVoiceState& state, ALint64SOFT due)
     m_due = due;
     m_fade = state.from > HALFWAY ? 0.f : 1.f;
     m_fade_time = FADE;
-    m_stood = 0.f;
+    m_lag = m_stood = 0.f;
     if (state.chain.count == 1 && !state.streamed && SoundCache::takes(*state.chain.parts[0]))
         m_cache.acquire(*(m_sampled = state.chain.parts[0]));
     else
@@ -54,10 +59,11 @@ void SoundVoice::start(const SoundVoiceState& state, ALint64SOFT due)
     }
 }
 
-void SoundVoice::leave(float seconds)
+void SoundVoice::leave(float seconds, float lag)
 {
     m_leaving = true;
     m_fade_time = seconds;
+    m_lag = lag;
 }
 
 void SoundVoice::finish()
@@ -108,7 +114,8 @@ void SoundVoice::started(double now)
 
 bool SoundVoice::update(const Tick& tick)
 {
-    const bool quiet = m_leaving || m_state.held;
+    m_lag = std::max(m_lag - tick.dt, 0.f);
+    const bool quiet = (m_leaving && m_lag <= 0.f) || m_state.held;
     // What waits for its moment waits on once it is let go: the device's clock knows no pause.
     if (quiet && m_sounding && m_due > tick.clock)
     {
@@ -185,17 +192,15 @@ void SoundVoice::set_parameters(const Tick& tick)
 
     Parameters to;
     to.position = { s.position.x, s.position.y, -s.position.z };
-    to.min_distance = s.min_distance;
-    to.max_distance = s.max_distance;
-    to.rolloff = tick.rolloff;
+    to.size = s.size;
     to.relative = s.flat;
     to.gain = s.gain;
     // What is no place in the world goes to the front speakers as it is, with no head between them and the listener:
     // two channels each to its own, one to both or nearer the side its place names, as loud as a sound of the world
     // that is there.
     const bool two = s.chain.parts[0]->header().channels == 2;
-    to.direct = two || (s.flat && m_pans);
-    if (to.direct && !two)
+    to.unfiltered = s.flat && (two || m_pans);
+    if (to.unfiltered && !two)
     {
         const float away = std::hypot(s.position.x, s.position.z);
         const float side = away > EPS_S ? s.position.x / away : 0.f;
@@ -206,39 +211,52 @@ void SoundVoice::set_parameters(const Tick& tick)
         to.gain *= nearer;
     }
     to.gain = std::clamp(to.gain * tick.volume, 0.f, 1.f) * m_fade;
-    to.room = s.room && tick.effects;
     to.pitch = std::clamp(s.pitch, SLOWEST, FASTEST);
-    to.occlusion = tick.effects ? -iFloor(s.occlusion) : 0;
+    to.direct = s.direct;
+    if (tick.effects)
+        to.sends = s.sends;
+    else
+        to.direct.highs = 1.f;
+
+    // Relative, or what is quiet changes in audible steps.
+    const auto changed = [all](float a, float b) { return all || std::abs(a - b) > .01f * std::max(a, b); };
+    const auto retoned = [&changed](const SoundTone& a, const SoundTone& b) {
+        return changed(a.gain, b.gain) || changed(a.highs, b.highs);
+    };
 
     const Parameters& was = m_told;
-    if (all || to.min_distance != was.min_distance)
-        A_CHK(alSourcef(m_source, AL_REFERENCE_DISTANCE, to.min_distance));
-    if (all || to.max_distance != was.max_distance)
-        A_CHK(alSourcef(m_source, AL_MAX_DISTANCE, to.max_distance));
-    if (all || to.rolloff != was.rolloff)
-        A_CHK(alSourcef(m_source, AL_ROLLOFF_FACTOR, to.rolloff));
     if (all || !to.position.similar(was.position))
         A_CHK(alSource3f(m_source, AL_POSITION, to.position.x, to.position.y, to.position.z));
+    if (changed(to.size, was.size))
+        A_CHK(alSourcef(m_source, AL_SOURCE_RADIUS, to.size));
+    else
+        to.size = was.size;
     if (all || to.relative != was.relative)
         A_CHK(alSourcei(m_source, AL_SOURCE_RELATIVE, to.relative));
-    if (all || to.direct != was.direct)
+    if (all || to.unfiltered != was.unfiltered)
     {
-        A_CHK(alSourcei(m_source, AL_DIRECT_CHANNELS_SOFT, to.direct ? AL_REMIX_UNMATCHED_SOFT : AL_FALSE));
+        A_CHK(alSourcei(m_source, AL_DIRECT_CHANNELS_SOFT, to.unfiltered ? AL_REMIX_UNMATCHED_SOFT : AL_FALSE));
         if (m_pans)
-            A_CHK(alSourcei(m_source, PANNING_ENABLED, to.direct));
+            A_CHK(alSourcei(m_source, PANNING_ENABLED, to.unfiltered));
     }
     if (m_pans && (all || !fsimilar(to.pan, was.pan)))
         A_CHK(alSourcef(m_source, PAN, to.pan));
-    // Relative, or a quiet sound fades in audible steps.
-    if (all || std::abs(to.gain - was.gain) > .01f * std::max(to.gain, was.gain))
+    if (changed(to.gain, was.gain))
         A_CHK(alSourcef(m_source, AL_GAIN, to.gain));
     else
         to.gain = was.gain;
     if (all || !fsimilar(to.pitch, was.pitch))
         A_CHK(alSourcef(m_source, AL_PITCH, to.pitch));
-    if (all || to.room != was.room || std::abs(to.occlusion - was.occlusion) >= 25 || (!to.occlusion && was.occlusion))
-        m_effects.set_source(m_source, to.room, to.occlusion);
+    if (retoned(to.direct, was.direct))
+        m_effects.set_direct(m_source, to.direct);
     else
-        to.occlusion = was.occlusion;
+        to.direct = was.direct;
+    for (u32 i = 0; i < SoundEffects::SENDS; ++i)
+    {
+        if (to.sends[i].room != was.sends[i].room || retoned(to.sends[i].tone, was.sends[i].tone))
+            m_effects.set_send(m_source, i, to.sends[i]);
+        else
+            to.sends[i] = was.sends[i];
+    }
     m_told = to;
 }

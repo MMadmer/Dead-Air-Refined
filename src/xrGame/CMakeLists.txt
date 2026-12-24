@@ -623,6 +623,8 @@ target_sources(xrGame PRIVATE
     level_sounds.h
     Level_start.cpp
     location_manager.cpp
+    sound_obstacles.cpp
+    sound_obstacles.h
     location_manager.h
     location_manager_inline.h
     magic_box3.cpp

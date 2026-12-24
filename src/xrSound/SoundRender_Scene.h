@@ -1,9 +1,9 @@
 #pragma once
 
+#include "SoundGeometry.h"
 #include "SoundRender_Environment.h"
 
 class CSoundRender_Emitter;
-struct SoundOccluder;
 
 class CSoundRender_Scene final : public ISoundScene
 {
@@ -18,22 +18,22 @@ public:
     void set_geometry_env(IReader* I) override;
     void set_geometry_som(IReader* I) override;
     void set_geometry_occ(CDB::MODEL* M, const Fbox& aabb) override;
+    void set_obstacles(std::span<const SoundObstacle> obstacles) override;
+    float open_sky(const Fvector& at) const override { return m_geometry.sky_over(at); }
 
     void set_user_env(CSound_environment* E) override;
     CSound_environment* get_environment(const Fvector& P) override;
     // The user's environment or the zone authored at P, nullptr outside them.
     CSoundRender_Environment* authored_environment(const Fvector& P);
-    // The room the static geometry forms around P - its cover, size and openings - as an environment.
-    bool probe_environment(const Fvector& P, CSoundRender_Environment& env, bool log);
+    [[nodiscard]] const SoundGeometry& geometry() const { return m_geometry; }
 
     void play(ref_sound& S, IGameObject* O, u32 flags = 0, float delay = 0.f) override;
     void play_at_pos(ref_sound& S, IGameObject* O, const Fvector& pos, u32 flags = 0, float delay = 0.f) override;
     void play_no_feedback(ref_sound& S, IGameObject* O, u32 flags = 0, float delay = 0.f, Fvector* pos = nullptr,
-        float* vol = nullptr, float* freq = nullptr, Fvector2* range = nullptr, float gain = 1.f) override;
+        float* vol = nullptr, float* freq = nullptr, Fvector2* range = nullptr, float gain = 1.f,
+        const SoundPart& part = {}) override;
 
     float get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt, float dispersion = 0.2f) override;
-    // The share of the sound at P that walls let through to the listener.
-    float get_occlusion(const Fvector& P, float R, SoundOccluder& occluder);
 
     void object_relcase(IGameObject* obj) override;
 
@@ -58,10 +58,8 @@ private:
 
     // Collider
     CDB::COLLIDER geom_DB;
-    CDB::COLLIDER geom_probe;
-    CDB::MODEL* geom_SOM{};
-    CDB::MODEL* geom_MODEL{};
     CDB::MODEL* geom_ENV{};
+    SoundGeometry m_geometry;
 
     bool bUserEnvironment{};
     CSoundRender_Environment s_user_environment;

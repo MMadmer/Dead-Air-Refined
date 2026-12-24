@@ -72,6 +72,7 @@ void CCar::SCarSound::UpdateStarting()
         if (time_state_start + engine_start_delay < Device.dwTimeGlobal)
         {
             snd_engine.play(pcar, sm_Looped);
+            snd_engine.set_size(1.f);
             UpdateDrive();
         }
     }

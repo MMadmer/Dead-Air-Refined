@@ -8,6 +8,7 @@
 #include "xrCDB/xrCDB.h"
 #include "xrCore/FTimer.h"
 #include "xrCore/_fbox.h"
+#include "xrMaterialSystem/GameMtlLib.h"
 #include "xrSound/Sound.h"
 
 #include <fstream>
@@ -57,6 +58,9 @@ struct Playing
     float from{}, to{ flt_max }, delay{}, volume{ 1.f }, speed{ 1.f }, seek{ -1.f };
     Fvector position{}, velocity{};
     u32 flags{};
+    Fvector2 range{};
+    float size{ -1.f };
+    SoundPart part;
     bool deferred{}, started{}, stopped{};
 };
 
@@ -75,8 +79,18 @@ xr_vector<Playing> sounds(const CInifile& ini)
         one.seek = number(ini, s, "from", -1.f);
         one.position = vector(ini, s, "position", {});
         one.velocity = vector(ini, s, "velocity", {});
+        if (ini.line_exist(s, "range"))
+            one.range = ini.r_fvector2(s, "range");
+        one.size = number(ini, s, "size", -1.f);
+        if (ini.line_exist(s, "part"))
+        {
+            const Fvector2 part = ini.r_fvector2(s, "part");
+            one.part = { part.x, part.y };
+        }
         one.flags = (READ_IF_EXISTS(&ini, r_bool, s, "looped", false) ? sm_Looped : 0) |
-            (READ_IF_EXISTS(&ini, r_bool, s, "flat", !ini.line_exist(s, "position")) ? sm_2D : 0);
+            (READ_IF_EXISTS(&ini, r_bool, s, "flat", !ini.line_exist(s, "position")) ? sm_2D : 0) |
+            (READ_IF_EXISTS(&ini, r_bool, s, "open_air", false) ? sm_OpenAir : 0) |
+            (READ_IF_EXISTS(&ini, r_bool, s, "point", false) ? sm_Point : 0);
         one.deferred = READ_IF_EXISTS(&ini, r_bool, s, "fades", false);
         const esound_type type = READ_IF_EXISTS(&ini, r_bool, s, "music", false) ? st_Music : st_Effect;
 
@@ -104,9 +118,20 @@ void follow(Playing& one, float now)
     if (!one.started && now >= one.from)
     {
         one.started = true;
+        if (one.part.length > 0.f)
+        {
+            Fvector from = at;
+            one.sound.play_no_feedback(
+                nullptr, one.flags, one.delay, &from, &one.volume, &one.speed, nullptr, 1.f, one.part);
+            return;
+        }
         one.sound.play_at_pos(nullptr, at, one.flags, one.delay);
         one.sound.set_volume(one.volume);
         one.sound.set_frequency(one.speed);
+        if (one.range.y > 0.f)
+            one.sound.set_range(one.range.x, one.range.y);
+        if (one.size >= 0.f)
+            one.sound.set_size(one.size);
         if (one.seek >= 0.f)
             one.sound.set_time(one.seek);
     }
@@ -152,6 +177,30 @@ struct Music
     }
 };
 
+// What the walls of the scene are made of, one after another from the first number on.
+void make_materials(const CInifile& ini)
+{
+    GMLib.Unload();
+    for (const shared_str& name : sections(ini, "material"))
+    {
+        SGameMtl material;
+        material.m_Name = name;
+        const Fvector swallowed = vector(ini, name.c_str(), "absorption", { .1f, .1f, .1f });
+        const Fvector passed = vector(ini, name.c_str(), "transmission", { 0.f, 0.f, 0.f });
+        material.Acoustics = { { swallowed.x, swallowed.y, swallowed.z },
+            number(ini, name.c_str(), "scattering", .1f), { passed.x, passed.y, passed.z } };
+        GMLib.Append(material);
+    }
+}
+
+u16 material_of(const CInifile& ini, pcstr section)
+{
+    if (!ini.line_exist(section, "material"))
+        return u16(GMLib.CountMaterial());
+    string256 name;
+    return GMLib.GetMaterialIdx(strconcat(name, "material.", ini.r_string(section, "material")));
+}
+
 // Boxes of solid matter.
 xr_unique_ptr<CDB::MODEL> walls(const CInifile& ini)
 {
@@ -162,12 +211,13 @@ xr_unique_ptr<CDB::MODEL> walls(const CInifile& ini)
         const auto corner = [&](u32 i) {
             return Fvector{ i & 1 ? hi.x : lo.x, i & 2 ? hi.y : lo.y, i & 4 ? hi.z : lo.z };
         };
+        const u32 material = material_of(ini, name.c_str());
         constexpr u32 sides[6][4] = { { 0, 2, 3, 1 }, { 4, 5, 7, 6 }, { 0, 1, 5, 4 }, { 2, 6, 7, 3 }, { 0, 4, 6, 2 },
             { 1, 3, 7, 5 } };
         for (const auto& side : sides)
         {
-            faces.add_face_packed_D(corner(side[0]), corner(side[1]), corner(side[2]), 0);
-            faces.add_face_packed_D(corner(side[0]), corner(side[2]), corner(side[3]), 0);
+            faces.add_face_packed_D(corner(side[0]), corner(side[1]), corner(side[2]), material);
+            faces.add_face_packed_D(corner(side[0]), corner(side[2]), corner(side[3]), material);
         }
     }
     if (!faces.getTS())
@@ -177,12 +227,38 @@ xr_unique_ptr<CDB::MODEL> walls(const CInifile& ini)
     return model;
 }
 
+// Doors: a box that is shut for a while.
+struct Door
+{
+    SoundObstacle obstacle;
+    float from{}, to{};
+};
+
+xr_vector<Door> doors(const CInifile& ini)
+{
+    xr_vector<Door> all;
+    for (const shared_str& name : sections(ini, "door"))
+    {
+        const Fvector lo = ini.r_fvector3(name, "from"), hi = ini.r_fvector3(name, "to");
+        Door& door = all.emplace_back();
+        door.obstacle.box.m_rotate.identity();
+        door.obstacle.box.m_translate.add(lo, hi).mul(.5f);
+        door.obstacle.box.m_halfsize.sub(hi, lo).mul(.5f);
+        door.obstacle.material = material_of(ini, name.c_str());
+        const Fvector2 shut = ini.r_fvector2(name, "shut");
+        door.from = shut.x;
+        door.to = shut.y;
+    }
+    return all;
+}
+
 // What happens in a scene, frame by frame, whatever makes the time go by.
 class Performance
 {
     Flags32 m_flags{ psSoundFlags };
     int m_voices{ psSoundTargets };
     xr_unique_ptr<CDB::MODEL> m_walls;
+    xr_vector<Door> m_doors;
     xr_vector<Playing> m_sounds;
     Music m_music;
     Fvector m_from{}, m_velocity{}, m_ahead{};
@@ -194,8 +270,11 @@ public:
     float seconds{}, now{}, took{}; // the last frame
     Fvector listener{}, facing{};
 
-    explicit Performance(const CInifile& ini) : m_walls(walls(ini)), m_music(ini)
+    explicit Performance(const CInifile& ini) : m_music(ini)
     {
+        make_materials(ini);
+        m_walls = walls(ini);
+        m_doors = doors(ini);
         ::Random.seed(1);
         psSoundFlags.set(ss_EFX, READ_IF_EXISTS(&ini, r_bool, "scene", "room", false));
         psSoundTargets = int(number(ini, "scene", "voices", float(psSoundTargets)));
@@ -224,12 +303,21 @@ public:
     {
         m_sounds.clear();
         GEnv.Sound->destroy_scene(DefaultSoundScene);
+        GMLib.Unload();
         psSoundFlags = m_flags;
         psSoundTargets = m_voices;
     }
 
     void act()
     {
+        if (!m_doors.empty())
+        {
+            xr_vector<SoundObstacle> shut;
+            for (const Door& door : m_doors)
+                if (now >= door.from && now < door.to)
+                    shut.push_back(door.obstacle);
+            DefaultSoundScene->set_obstacles(shut);
+        }
         for (Playing& one : m_sounds)
             follow(one, now);
         m_music.follow(now);
@@ -436,6 +524,8 @@ std::vector<std::string> unmet(const char* scene, const Recording& recording, co
         else if (kind == "balance" && range(value.c_str(), recording.channels, r))
             // Of the first two channels, whatever it names: how much louder the left is.
             within(key.c_str(), r, level(recording, r.from, r.to, 0) - level(recording, r.from, r.to, 1));
+        else if (kind == "pitch" && range(value.c_str(), recording.channels, r))
+            within(key.c_str(), r, pitch(recording, r.from, r.to, r.channel));
         else if (kind == "step" && range(value.c_str(), recording.channels, r))
             within(key.c_str(), r, largest_step(recording, r.from, r.to));
         else

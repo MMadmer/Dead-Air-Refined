@@ -293,7 +293,8 @@ void CEffect_Thunderbolt::Bolt(const CEnvDescriptorMixer& currentEnv)
     else
     {
         next_lightning_time = Device.fTimeGlobal + period + Random.randF(-period * 0.3f, period * 0.3f);
-        current->snd.play_no_feedback(nullptr, 0, dist / 300.f, &pos, nullptr, nullptr, &Fvector2().set(dist / 2, dist * 2.f));
+        current->snd.play_no_feedback(
+            nullptr, sm_OpenAir, 0.f, &pos, nullptr, nullptr, &Fvector2().set(dist / 2, dist * 2.f));
     }
 }
 

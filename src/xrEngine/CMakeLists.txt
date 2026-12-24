@@ -204,8 +204,10 @@ target_sources_grouped(
     NAME "Engine\\Game API\\Environment\\Effects"
     FILES
     Rain.cpp
+    RainSound.cpp
     WindVegSound.cpp
     Rain.h
+    RainSound.h
     WindVegSound.h
     thunderbolt.cpp
     thunderbolt.h

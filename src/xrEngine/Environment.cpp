@@ -179,6 +179,10 @@ void CEnvironment::OnFrame()
 
     eff_Rain->OnFrame();
     eff_WindVeg->OnFrame();
+
+    // A clear day is dry, a cloudy one less so, and what falls or stands in the air has all the water it can hold.
+    const SDaClimateSample& air = da_climate_now();
+    GEnv.Sound->set_air(air.t_air, .5f + .3f * air.cloud + .3f * std::min(weather.now.rain_density + air.fog, 1.f));
 }
 
 void CEnvironment::RenderSky()

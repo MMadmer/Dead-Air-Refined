@@ -5,15 +5,15 @@
 
 #include "SoundDevice.h"
 #include "SoundRender_Effects.h"
-#include "SoundRender_Environment.h"
 
 namespace
 {
-// The levels of the environments are in hundredths of a decibel.
-float level_to_gain(float level, float min = 0.f, float max = 1.f)
-{
-    return std::clamp(level <= -10000.f ? 0.f : std::pow(10.f, level / 2000.f), min, max);
-}
+// The mixer fades from one reverb to another when its shape changes, and must not be asked for the next before it is
+// through: a room that changes all the time does it in steps.
+constexpr double RESHAPED = .5; // seconds between two steps
+constexpr float SHAPE_STEP = .06f;
+
+bool differs(float a, float b) { return std::abs(a - b) > SHAPE_STEP * std::max(a, b); }
 
 template <typename Function>
 bool load(Function& function, pcstr name)
@@ -27,7 +27,7 @@ bool SoundEffects::load_functions()
 {
 #define LOAD(name) load(name, #name)
     return LOAD(alGenEffects) && LOAD(alDeleteEffects) && LOAD(alEffecti) && LOAD(alEffectf) &&
-        LOAD(alGenFilters) && LOAD(alDeleteFilters) && LOAD(alFilteri) && LOAD(alFilterf) &&
+        LOAD(alEffectfv) && LOAD(alGenFilters) && LOAD(alDeleteFilters) && LOAD(alFilteri) && LOAD(alFilterf) &&
         LOAD(alGenAuxiliaryEffectSlots) && LOAD(alDeleteAuxiliaryEffectSlots) && LOAD(alAuxiliaryEffectSloti);
 #undef LOAD
 }
@@ -38,95 +38,134 @@ bool SoundEffects::create()
         return false;
 
     alGetError();
-    alGenEffects(1, &m_effect);
-    alEffecti(m_effect, AL_EFFECT_TYPE, AL_EFFECT_EAXREVERB);
+    for (Slot& slot : m_slots)
+    {
+        alGenEffects(1, &slot.effect);
+        alEffecti(slot.effect, AL_EFFECT_TYPE, AL_EFFECT_EAXREVERB);
+        // What the air takes on the way is taken by the sound engine.
+        alEffectf(slot.effect, AL_EAXREVERB_AIR_ABSORPTION_GAINHF, 1.f);
+        alGenAuxiliaryEffectSlots(1, &slot.name);
+    }
     alGenFilters(1, &m_filter);
     alFilteri(m_filter, AL_FILTER_TYPE, AL_FILTER_LOWPASS);
-    alGenAuxiliaryEffectSlots(1, &m_slot);
     return alGetError() == AL_NO_ERROR;
 }
 
 void SoundEffects::destroy()
 {
-    if (m_slot)
-        alDeleteAuxiliaryEffectSlots(1, &m_slot);
+    for (Slot& slot : m_slots)
+    {
+        if (slot.name)
+            alDeleteAuxiliaryEffectSlots(1, &slot.name);
+        if (slot.effect)
+            alDeleteEffects(1, &slot.effect);
+        slot = {};
+    }
     if (m_filter)
         alDeleteFilters(1, &m_filter);
-    if (m_effect)
-        alDeleteEffects(1, &m_effect);
-    m_slot = m_filter = m_effect = 0;
-    m_reverb_set = false;
+    m_filter = 0;
 }
 
-void SoundEffects::set_room(const CSoundRender_Environment& env)
+void SoundEffects::set_rooms(std::span<const SoundRoom> rooms, const Fvector& ahead, const Fvector& up, double now)
 {
-    apply(
+    Fvector right;
+    right.crossproduct(up, ahead);
+    // The effect turns with the head.
+    const auto seen = [&](const Fvector& from) {
+        Fvector pan{ from.dotproduct(right), from.dotproduct(up), from.dotproduct(ahead) };
+        if (const float length = pan.magnitude(); length > 1.f)
+            pan.div(length);
+        return pan;
+    };
+    for (size_t i = 0; i < rooms.size() && i < m_slots.size(); ++i)
     {
-        .gain = level_to_gain(std::floor(env.Room)),
-        .gain_hf = level_to_gain(std::floor(env.RoomHF)),
-        .decay_time = env.DecayTime,
-        .decay_hf_ratio = env.DecayHFRatio,
-        .reflections_gain = level_to_gain(std::floor(env.Reflections), 0.f, AL_EAXREVERB_MAX_REFLECTIONS_GAIN),
-        .reflections_delay = env.ReflectionsDelay,
-        .late_gain = level_to_gain(std::floor(env.Reverb), 0.f, AL_EAXREVERB_MAX_LATE_REVERB_GAIN),
-        .late_delay = env.ReverbDelay,
-        .diffusion = env.EnvironmentDiffusion,
-        .air_absorption_gain_hf = level_to_gain(env.AirAbsorptionHF, AL_EAXREVERB_MIN_AIR_ABSORPTION_GAINHF),
-        .room_rolloff_factor = env.RoomRolloffFactor,
-    });
+        const SoundRoom& room = rooms[i];
+        apply(m_slots[i],
+        {
+            .decay_time = std::clamp(room.decay, AL_EAXREVERB_MIN_DECAY_TIME, AL_EAXREVERB_MAX_DECAY_TIME),
+            .decay_hf_ratio =
+                std::clamp(room.decay_highs, AL_EAXREVERB_MIN_DECAY_HFRATIO, AL_EAXREVERB_MAX_DECAY_HFRATIO),
+            .diffusion = std::clamp(room.diffusion, 0.f, 1.f),
+            .gain = std::clamp(room.gain, 0.f, 1.f),
+            .gain_hf = std::clamp(room.highs, 0.f, 1.f),
+            .reflections_gain = std::clamp(room.early * SoundRoom::SHARE_MOST, 0.f, AL_EAXREVERB_MAX_REFLECTIONS_GAIN),
+            .reflections_delay = std::clamp(room.early_delay, 0.f, AL_EAXREVERB_MAX_REFLECTIONS_DELAY),
+            .reflections_pan = seen(room.early_from),
+            .late_gain = std::clamp(room.late * SoundRoom::SHARE_MOST, 0.f, AL_EAXREVERB_MAX_LATE_REVERB_GAIN),
+            .late_delay = std::clamp(room.late_delay, 0.f, AL_EAXREVERB_MAX_LATE_REVERB_DELAY),
+            .late_pan = seen(room.late_from),
+        }, now);
+    }
 }
 
-void SoundEffects::apply(const Reverb& reverb)
+void SoundEffects::apply(Slot& slot, Reverb reverb, double now)
 {
-    if (m_reverb_set && m_reverb == reverb)
+    const Reverb& was = slot.reverb;
+    const bool reshaped = !slot.set || differs(reverb.decay_time, was.decay_time) ||
+        differs(reverb.decay_hf_ratio, was.decay_hf_ratio) || differs(reverb.diffusion, was.diffusion);
+    if (!reshaped || (slot.set && now - slot.reshaped < RESHAPED))
+    {
+        reverb.decay_time = was.decay_time;
+        reverb.decay_hf_ratio = was.decay_hf_ratio;
+        reverb.diffusion = was.diffusion;
+    }
+    else
+        slot.reshaped = now;
+    const auto same = [](float a, float b) { return std::abs(a - b) <= .005f * std::max(std::abs(a), std::abs(b)); };
+    if (slot.set && reverb.decay_time == was.decay_time && reverb.decay_hf_ratio == was.decay_hf_ratio &&
+        reverb.diffusion == was.diffusion && same(reverb.gain, was.gain) && same(reverb.gain_hf, was.gain_hf) &&
+        same(reverb.reflections_gain, was.reflections_gain) && same(reverb.reflections_delay, was.reflections_delay) &&
+        same(reverb.late_gain, was.late_gain) && same(reverb.late_delay, was.late_delay) &&
+        reverb.reflections_pan.similar(was.reflections_pan, .01f) && reverb.late_pan.similar(was.late_pan, .01f))
         return;
+    slot.reverb = reverb;
+    slot.set = true;
 
-    m_reverb = reverb;
-    m_reverb_set = true;
-
-    A_CHK(alEffectf(m_effect, AL_EAXREVERB_GAIN, reverb.gain));
-    A_CHK(alEffectf(m_effect, AL_EAXREVERB_GAINHF, reverb.gain_hf));
-    A_CHK(alEffectf(m_effect, AL_EAXREVERB_DECAY_TIME, reverb.decay_time));
-    A_CHK(alEffectf(m_effect, AL_EAXREVERB_DECAY_HFRATIO, reverb.decay_hf_ratio));
-    A_CHK(alEffectf(m_effect, AL_EAXREVERB_REFLECTIONS_GAIN, reverb.reflections_gain));
-    A_CHK(alEffectf(m_effect, AL_EAXREVERB_REFLECTIONS_DELAY, reverb.reflections_delay));
-    A_CHK(alEffectf(m_effect, AL_EAXREVERB_LATE_REVERB_GAIN, reverb.late_gain));
-    A_CHK(alEffectf(m_effect, AL_EAXREVERB_LATE_REVERB_DELAY, reverb.late_delay));
-    A_CHK(alEffectf(m_effect, AL_EAXREVERB_DIFFUSION, reverb.diffusion));
-    A_CHK(alEffectf(m_effect, AL_EAXREVERB_AIR_ABSORPTION_GAINHF, reverb.air_absorption_gain_hf));
-    A_CHK(alEffectf(m_effect, AL_EAXREVERB_ROOM_ROLLOFF_FACTOR, reverb.room_rolloff_factor));
+    const ALuint effect = slot.effect;
+    A_CHK(alEffectf(effect, AL_EAXREVERB_GAIN, reverb.gain));
+    A_CHK(alEffectf(effect, AL_EAXREVERB_GAINHF, reverb.gain_hf));
+    A_CHK(alEffectf(effect, AL_EAXREVERB_DECAY_TIME, reverb.decay_time));
+    A_CHK(alEffectf(effect, AL_EAXREVERB_DECAY_HFRATIO, reverb.decay_hf_ratio));
+    A_CHK(alEffectf(effect, AL_EAXREVERB_DIFFUSION, reverb.diffusion));
+    A_CHK(alEffectf(effect, AL_EAXREVERB_REFLECTIONS_GAIN, reverb.reflections_gain));
+    A_CHK(alEffectf(effect, AL_EAXREVERB_REFLECTIONS_DELAY, reverb.reflections_delay));
+    A_CHK(alEffectfv(effect, AL_EAXREVERB_REFLECTIONS_PAN, &reverb.reflections_pan.x));
+    A_CHK(alEffectf(effect, AL_EAXREVERB_LATE_REVERB_GAIN, reverb.late_gain));
+    A_CHK(alEffectf(effect, AL_EAXREVERB_LATE_REVERB_DELAY, reverb.late_delay));
+    A_CHK(alEffectfv(effect, AL_EAXREVERB_LATE_REVERB_PAN, &reverb.late_pan.x));
 
     // The slot takes a copy of the effect: it changes at once, as a whole.
-    A_CHK(alAuxiliaryEffectSloti(m_slot, AL_EFFECTSLOT_EFFECT, static_cast<ALint>(m_effect)));
+    A_CHK(alAuxiliaryEffectSloti(slot.name, AL_EFFECTSLOT_EFFECT, static_cast<ALint>(effect)));
 }
 
-void SoundEffects::no_room()
+void SoundEffects::no_rooms()
 {
-    if (!m_reverb_set)
-        return;
-
-    m_reverb_set = false;
-    A_CHK(alAuxiliaryEffectSloti(m_slot, AL_EFFECTSLOT_EFFECT, AL_EFFECT_NULL));
+    for (Slot& slot : m_slots)
+        if (std::exchange(slot.set, false))
+            A_CHK(alAuxiliaryEffectSloti(slot.name, AL_EFFECTSLOT_EFFECT, AL_EFFECT_NULL));
 }
 
-// The occlusion takes the highs of both paths; the room hears a source behind a wall quieter by a half of it as well.
-void SoundEffects::set_source(ALuint source, bool room, int occlusion)
+// A source takes a copy of the filter.
+void SoundEffects::set_filter(const SoundTone& tone)
 {
-    const auto slot = static_cast<ALint>(room ? m_slot : AL_EFFECTSLOT_NULL);
-    if (!occlusion)
+    A_CHK(alFilterf(m_filter, AL_LOWPASS_GAIN, std::clamp(tone.gain, 0.f, 1.f)));
+    A_CHK(alFilterf(m_filter, AL_LOWPASS_GAINHF, std::clamp(tone.highs, 0.f, 1.f)));
+}
+
+void SoundEffects::set_direct(ALuint source, const SoundTone& tone)
+{
+    set_filter(tone);
+    A_CHK(alSourcei(source, AL_DIRECT_FILTER, static_cast<ALint>(m_filter)));
+}
+
+void SoundEffects::set_send(ALuint source, u32 number, const Send& send)
+{
+    if (send.room >= m_slots.size())
     {
-        A_CHK(alSourcei(source, AL_DIRECT_FILTER, AL_FILTER_NULL));
-        A_CHK(alSource3i(source, AL_AUXILIARY_SEND_FILTER, slot, 0, AL_FILTER_NULL));
+        A_CHK(alSource3i(source, AL_AUXILIARY_SEND_FILTER, AL_EFFECTSLOT_NULL, ALint(number), AL_FILTER_NULL));
         return;
     }
-
-    const auto level = static_cast<float>(occlusion);
-
-    // A source takes a copy of the filter.
-    A_CHK(alFilterf(m_filter, AL_LOWPASS_GAINHF, level_to_gain(level)));
-    A_CHK(alFilterf(m_filter, AL_LOWPASS_GAIN, 1.f));
-    A_CHK(alSourcei(source, AL_DIRECT_FILTER, static_cast<ALint>(m_filter)));
-
-    A_CHK(alFilterf(m_filter, AL_LOWPASS_GAIN, level_to_gain(level * 0.5f)));
-    A_CHK(alSource3i(source, AL_AUXILIARY_SEND_FILTER, slot, 0, static_cast<ALint>(m_filter)));
+    set_filter(send.tone);
+    A_CHK(alSource3i(source, AL_AUXILIARY_SEND_FILTER, static_cast<ALint>(m_slots[send.room].name), ALint(number),
+        static_cast<ALint>(m_filter)));
 }

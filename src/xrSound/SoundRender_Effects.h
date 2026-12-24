@@ -3,35 +3,69 @@
 
 #pragma once
 
+#include "SoundRoom.h"
+
 #include "Common/Noncopyable.hpp"
 
 #include <AL/al.h>
 #include <AL/alc.h>
 #include <AL/efx.h>
 
-class CSoundRender_Environment;
+#include <span>
 
-// The room the listener is in and the muffling of the sources, over the effects extension of OpenAL (EFX): one reverb
-// that every source of the world is sent to.
+// The rooms a sound rings in and the filters on its ways to the listener, over the effects extension of OpenAL (EFX):
+// a reverb for every room that is heard.
 class SoundEffects final : Noncopyable
 {
+public:
+    static constexpr u32 SENDS = 2; // of a source: the rooms it is heard in at once
+
+    struct Send
+    {
+        SoundTone tone{ 0.f, 1.f };
+        u8 room{ SoundRooms::NONE };
+
+        bool operator==(const Send&) const = default;
+    };
+
+    bool create();
+    void destroy();
+
+    // Every one that is heard, and which way the listener looks.
+    void set_rooms(std::span<const SoundRoom> rooms, const Fvector& ahead, const Fvector& up, double now);
+    // Every source is heard dry.
+    void no_rooms();
+
+    // What comes straight from a source, and what its rooms get of it.
+    void set_direct(ALuint source, const SoundTone& tone);
+    void set_send(ALuint source, u32 number, const Send& send);
+
+private:
     struct Reverb
     {
-        float gain, gain_hf;
-        float decay_time, decay_hf_ratio;
-        float reflections_gain, reflections_delay;
-        float late_gain, late_delay;
-        float diffusion;
-        float air_absorption_gain_hf;
-        float room_rolloff_factor;
+        // A change of these is a change of the reverb: the mixer fades from one to another.
+        float decay_time, decay_hf_ratio, diffusion;
 
-        bool operator==(const Reverb&) const = default;
+        float gain, gain_hf;
+        float reflections_gain, reflections_delay;
+        Fvector reflections_pan;
+        float late_gain, late_delay;
+        Fvector late_pan;
+    };
+
+    struct Slot
+    {
+        ALuint name{}, effect{};
+        Reverb reverb{};
+        double reshaped{};
+        bool set{};
     };
 
     LPALGENEFFECTS alGenEffects{};
     LPALDELETEEFFECTS alDeleteEffects{};
     LPALEFFECTI alEffecti{};
     LPALEFFECTF alEffectf{};
+    LPALEFFECTFV alEffectfv{};
     LPALGENFILTERS alGenFilters{};
     LPALDELETEFILTERS alDeleteFilters{};
     LPALFILTERI alFilteri{};
@@ -40,23 +74,10 @@ class SoundEffects final : Noncopyable
     LPALDELETEAUXILIARYEFFECTSLOTS alDeleteAuxiliaryEffectSlots{};
     LPALAUXILIARYEFFECTSLOTI alAuxiliaryEffectSloti{};
 
-    ALuint m_effect{};
     ALuint m_filter{};
-    ALuint m_slot{};
-    Reverb m_reverb{};
-    bool m_reverb_set{};
+    std::array<Slot, SoundRooms::HEARD> m_slots;
 
     bool load_functions();
-    void apply(const Reverb& reverb);
-
-public:
-    bool create();
-    void destroy();
-
-    void set_room(const CSoundRender_Environment& env);
-    // Every source is heard dry.
-    void no_room();
-
-    // Whether a source is heard in the room, and the highs it loses through the walls (mB, 0 - none).
-    void set_source(ALuint source, bool room, int occlusion);
+    void apply(Slot& slot, Reverb reverb, double now);
+    void set_filter(const SoundTone& tone);
 };

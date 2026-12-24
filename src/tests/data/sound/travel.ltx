@@ -1,0 +1,18 @@
+; Sound is on its way for as long as it takes: from ten metres off and nearer it is there at once.
+[scene]
+seconds = 3
+
+[sound.near]
+file     = burst
+position = 0, 0, 9
+start    = 0.2
+[sound.far]
+file     = burst
+position = 0, 0, 350
+range    = 100, 2000
+start    = 0.8
+
+[expect]
+starts     = 2
+start.near = 0.2, 0.04
+start.far  = 1.8, 0.05
