@@ -1,11 +1,7 @@
 #pragma hlsl 2021
 #include "common.h"
 
-// The stock sky dome, with the flash of a lightning bolt handled per pixel: the effect adds
-// a uniform share of the flash to the sky colour every frame (thunderbolt.ltx sky_color),
-// which brightened the whole dome at once. That share comes back out here and sky2.ps puts
-// a glow around the bolt instead.
-uniform float4 da_lightning_sky; // what the flash added to the sky colour this frame
+// The stock sky dome, with the world direction for what sky2.ps finds by it.
 
 struct vi
 {
@@ -35,8 +31,7 @@ v2p main (vi v)
 	o.tc0			= v.tc0;
 	o.tc1			= v.tc1;
 	float	scale	= s_tonemap.Load(int3(0, 0, 0)).x;
-	float3	base	= max(v.c.rgb - da_lightning_sky.rgb, 0.0f);
-	o.c				= float4(base * (scale * 2.0f), v.c.a);
+	o.c				= float4(v.c.rgb * (scale * 2.0f), v.c.a);
 	o.dir			= mul(m_W, float4(v.p.xyz, 0.0f));
 	o.scale			= scale * 2.0f;
 

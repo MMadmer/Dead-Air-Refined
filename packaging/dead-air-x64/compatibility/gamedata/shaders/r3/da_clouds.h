@@ -3,6 +3,7 @@
 #define DA_CLOUDS_H
 
 #include "da_lattice.h"
+#include "da_flash.h"
 
 // The cloud deck: one coverage field, three consumers.
 //
@@ -198,7 +199,7 @@ float da_cloud_transmittance(Texture2D map, float3 Pw)
     const float density = da_cloud_params2.w;
     [branch] if (density < 0.003f)
         return 1.0f;
-    const float3 to_sun = -L_sun_dir_w;
+    const float3 to_sun = -da_sun_dir.xyz;
     [branch] if (to_sun.y < 0.05f)
         return 1.0f;
     const float t = (da_cloud_params.y - Pw.y) / to_sun.y;

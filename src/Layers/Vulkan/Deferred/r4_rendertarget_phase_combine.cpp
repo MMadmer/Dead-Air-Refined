@@ -273,7 +273,8 @@ void CRenderTarget::phase_combine()
         envclr.y *= 2 * ps_r2_sun_lumscale_hemi;
         envclr.z *= 2 * ps_r2_sun_lumscale_hemi;
 
-        Fvector4 fogclr = {weather.fog_color.x, weather.fog_color.y, weather.fog_color.z, 0};
+        const Fvector fog = env::frame().FogColor();
+        Fvector4 fogclr = {fog.x, fog.y, fog.z, 0};
         Fvector4 sunclr, sundir;
 
         float fSSAONoise = 2.0f;

@@ -5,10 +5,11 @@
 #include "Include/xrRender/EnvironmentRender.h"
 #include "Include/xrRender/LensFlareRender.h"
 #include "Include/xrRender/RenderFactory.h"
-#include "Include/xrRender/ThunderboltDescRender.h"
 #include "Include/xrRender/ThunderboltRender.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/LightAnimLibrary.h"
+#include "xrEngine/env/Lightning.h"
 
 #include "check.h"
 
@@ -53,7 +54,6 @@ struct NoRenderFactory final : IRenderFactory
     NO_CLASS(LensFlareRender)
     NO_CLASS(ImGuiRender)
     NO_CLASS(ThunderboltRender)
-    NO_CLASS(ThunderboltDescRender)
     NO_CLASS(FlareRender)
 };
 #undef NO_CLASS
@@ -675,4 +675,78 @@ TEST(env_bench, local_sources)
                " stir %.0f ns, air %.0f ns, whether an effect is reached %.0f ns\n",
             count, hold * 1000. / frames, pack * 1000. / frames, sky * 1000. / frames, push, stir, air, reaches);
     }
+}
+
+// A storm of discharges: each is whole and sound, its light is the authored curve's over its life, its channel goes from
+// the cloud where it is seen to the ground, its thunder comes at the pace of sound - and the same dice give the same storm.
+TEST(env, discharges)
+{
+    CLAItem curve;
+    curve.Bake(15.f, 50, {{0, 0u}, {27, 0xffffffffu}, {31, 0u}, {42, 0xffffffffu}, {48, 0xffffffffu}, {49, 0u}});
+    env::Storm storm;
+    storm.eye.set(100.f, 12.f, -40.f);
+    storm.far_plane = 450.f;
+    storm.heading = 1.f;
+    storm.altitude.set(deg2rad(20.f), deg2rad(60.f));
+    storm.tilt = deg2rad(17.f);
+    const env::GroundRay flat = [](const Fvector& from, const Fvector& dir, float& range)
+    {
+        if (dir.y > -EPS_L)
+            return false;
+        range = from.y / -dir.y;
+        return true;
+    };
+
+    RandomStream dice(7), again(7);
+    u32 hidden = 0;
+    for (u32 i = 0; i < 400; ++i)
+    {
+        const env::Discharge now = env::RollDischarge(dice, storm, curve, flat);
+        const env::Discharge twin = env::RollDischarge(again, storm, curve, flat);
+        CHECK(now.hidden == twin.hidden && now.life == twin.life && now.direction.similar(twin.direction) && now.ground.similar(twin.ground));
+        CHECK(now.life > 0.f && now.stroke_count >= 2 && now.stroke_count <= env::Discharge::max_strokes);
+        CHECK_NEAR(now.direction.magnitude(), 1.f, 1e-4f, "of discharge %u", i);
+        Fvector to_top;
+        to_top.sub(now.deck[0], storm.eye).normalize();
+        CHECK_NEAR(to_top.dotproduct(now.direction), 1.f, 1e-4f, "the deck of discharge %u", i);
+
+        CHECK(now.thunder_count == (now.hidden ? 1u : 3u));
+        CHECK_NEAR(now.thunder[0].delay, now.thunder[0].distance / 343.f, 1e-4f, "of discharge %u", i);
+        for (u32 k = 1; k < now.thunder_count; ++k)
+            CHECK(now.thunder[k].delay > now.thunder[k - 1].delay && now.thunder[k].volume < now.thunder[k - 1].volume);
+
+        if (now.hidden)
+        {
+            ++hidden;
+            for (float share = 0.f; share <= 1.f; share += 0.01f)
+                CHECK(now.Light(share) >= 0.f && now.Light(share) <= 1.f);
+            CHECK(now.branch_count == 0);
+            continue;
+        }
+
+        float authored = 0.f, light = 0.f, peak = 0.f;
+        for (u32 k = 0; k < 640; ++k)
+        {
+            const float share = (float(k) + 0.5f) / 640.f;
+            const float color = float(color_get_G(curve.CalculateShare(share))) / 255.f;
+            const float of_discharge = color * now.Light(share);
+            CHECK(of_discharge >= 0.f);
+            authored += color;
+            light += of_discharge;
+            peak = std::max(peak, of_discharge);
+        }
+        CHECK_NEAR(light / authored, 1.f, 0.1f, "the light of discharge %u", i);
+        CHECK(peak < 1.8f);
+
+        CHECK(now.grounded);
+        CHECK_NEAR(now.ground.y, 0.f, 0.01f, "under discharge %u", i);
+        CHECK(now.channel[0].pos.distance_to(now.deck[0]) < 1.f);
+        CHECK(now.channel[env::Discharge::trunk_vertices - 1].pos.distance_to(now.ground) < 0.1f);
+        for (u32 k = 1; k < env::Discharge::trunk_vertices; ++k)
+            CHECK(_valid(now.channel[k].pos) && now.channel[k].way > now.channel[k - 1].way);
+        CHECK(now.branch_count >= 2 && now.branch_count <= env::Discharge::max_branches);
+        CHECK(now.Reach(0.f) < 0.01f || now.strokes[0].at == 0.f);
+        CHECK_NEAR(now.Reach(1.f), 1.f, 1e-6f, "of discharge %u", i);
+    }
+    CHECK(hidden > 120 && hidden < 200);
 }

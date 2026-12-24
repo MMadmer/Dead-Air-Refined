@@ -1,17 +1,17 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The weather as one frame has it: what the sky, the air and the light are, a flash of lightning in it, and that flash by
-// itself for whoever lights its own surroundings with it.
+// The weather as one frame has it: what the sky, the air and the light are, and by itself the flash of lightning in it.
 #pragma once
 
 #include "xrCore/_vector3d.h"
 #include "xrCore/_vector4.h"
 
+#include <array>
+
 namespace env
 {
-// The numbers of EnvironmentFrame::weather. A flash is in the colours of the sky, the fog and the sun, and the sun stands
-// where the bolt is while it lasts.
+// The numbers of EnvironmentFrame::weather, without the flash of a discharge.
 struct WeatherFrame
 {
     // The clock the weather runs by, seconds of the day: the level's own, moved so that the cycles' dawn and dusk are the
@@ -52,24 +52,21 @@ struct WeatherFrame
     float wind_velocity{};
 };
 
-// The discharge of EnvironmentFrame::lightning.
+// The discharge of EnvironmentFrame::lightning (Lightning.h): a light of its own beside the sun.
 struct LightningFrame
 {
     bool active{};
-    bool hidden{}; // it stays in the cloud: a glow without a channel to look at
+    bool hidden{}; // it stays in the cloud: its light comes from the whole sky about it
+    u32 number{}; // one more with every discharge
     Fvector3 direction{0.f, 1.f, 0.f}; // from the eye to it
     Fvector3 color{}; // of this instant, black without one
 
-    // What the flash has put into the weather's colours, for whoever takes that out again and lights the place the bolt is
-    // at instead.
-    Fvector3 sky_add{};
-    Fvector3 fog_add{};
-    Fvector3 sun_add{};
-    Fvector3 sun_dir{0.f, -1.f, 0.f}; // the sun's own direction
+    // Its shares of the weather's colours, by the weather's own numbers.
+    Fvector3 sky{};
+    Fvector3 fog{};
+    Fvector3 sun{};
 
-    // The channel in the cloud: a bent line, by its heading, its length in metres and its bend as a share of the length.
-    float channel_heading{};
-    float channel_length{3000.f};
-    float channel_bend{};
+    // The bent line of the channel in the cloud: its start, its bend and its end.
+    std::array<Fvector3, 3> deck{};
 };
 } // namespace env

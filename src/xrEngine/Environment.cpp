@@ -180,7 +180,7 @@ void CEnvironment::OnFrame()
     wind.Update(wind_drive(), delta);
     water.Update(wind.State(), weather.now.rain_density, delta);
     eff_LensFlare->OnFrame(weather.now, weather.Factor());
-    eff_Thunderbolt->OnFrame(weather.now);
+    eff_Thunderbolt->OnFrame(weather.now, weather.Clock(), wind);
     Publish();
 
     eff_Rain->OnFrame();

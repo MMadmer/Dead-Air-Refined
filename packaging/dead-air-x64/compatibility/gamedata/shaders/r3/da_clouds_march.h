@@ -63,7 +63,7 @@ float4 da_clouds_march_pixel(uint2 pix)
 	// Below the horizon there is no deck; the far deck is edge-on anyway.
 	[branch] if (dir.y > 0.012f && cover > 0.001f && rise > 50.0f)
 	{
-		const float3 to_sun = -da_sun_dir_real.xyz;
+		const float3 to_sun = -da_sun_dir.xyz;
 		const float cos_t = dot(dir, to_sun);
 		// Phase depends on the ray, not the march sample: six HG lobes once per pixel.
 		const float3 phases = float3(da_cloud_phase(cos_t, 1.0f),
@@ -126,9 +126,7 @@ float4 da_clouds_march_pixel(uint2 pix)
 			// Aerial perspective: a deck kilometres away takes the horizon's colour and thins
 			// into the sky - the far edge of the slab must never stand as a wall.
 			const float haze = 1.0f - exp(-t0 * (1.0f / 12000.0f));
-			// The flash's share of the fog stays out of the haze too: a bolt lights its own
-			// neighbourhood (da_cloud_lightning), not the far deck through the air.
-			acc = lerp(acc, (fog_color.rgb - da_lightning_fog.rgb) * (1.0f - T), haze);
+			acc = lerp(acc, da_fog_color.rgb * (1.0f - T), haze);
 			T = lerp(T, 1.0f, haze);
 			acc *= 1.0f - haze;
 			result = float4(acc, T);

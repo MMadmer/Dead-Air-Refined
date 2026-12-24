@@ -846,6 +846,7 @@ void CRender::reset_begin()
     r_main.sync();
     r_sun.sync();
     r_rain.sync();
+    r_flash.sync();
 
     // Frame generation stops while its hudless target and the scene surfaces still exist.
     da_framegen_stop();
@@ -962,24 +963,6 @@ void CRender::model_Delete(IRenderVisual*& V, bool bDiscard)
     dxRender_Visual* pVisual = (dxRender_Visual*)V;
     Models->Delete(pVisual, bDiscard);
     V = nullptr;
-}
-
-IRender_DetailModel* CRender::model_CreateDM(IReader* F)
-{
-    CDetail* D = xr_new<CDetail>();
-    D->Load(F);
-    return D;
-}
-
-void CRender::model_Delete(IRender_DetailModel*& F)
-{
-    if (F)
-    {
-        CDetail* D = (CDetail*)F;
-        D->Unload();
-        xr_delete(D);
-        F = nullptr;
-    }
 }
 
 IRenderVisual* CRender::model_CreateParticles(LPCSTR name)

@@ -209,6 +209,8 @@ target_sources_grouped(
     Environment_editor.cpp
     env/EnvironmentFrame.cpp
     env/EnvironmentFrame.h
+    env/Lightning.cpp
+    env/Lightning.h
     env/Openness.cpp
     env/Openness.h
     env/Sky.cpp

@@ -3,6 +3,7 @@
 #include "Render.h"
 #include "thunderbolt.h"
 #include "da_snow_field.h"
+#include "env/Wind.h"
 
 #include "IGame_Persistent.h"
 #include "LightAnimLibrary.h"
@@ -21,9 +22,6 @@ SThunderboltDesc::SThunderboltDesc(const CInifile& pIni, shared_str const& sect)
     name = sect;
     color_anim = LALib.FindItem(pIni.r_string(sect, "color_anim"));
     VERIFY(color_anim);
-
-    // models
-    m_pRender->CreateModel(pIni.r_string(sect, "lightning_model"));
 
     // sound
     cpcstr sound = pIni.r_string(sect, "sound");
@@ -44,8 +42,6 @@ SThunderboltDesc::SFlare* SThunderboltDesc::create_gradient(pcstr gradient_name,
 
 SThunderboltDesc::~SThunderboltDesc()
 {
-    m_pRender->DestroyModel();
-
     snd.destroy();
 
     xr_delete(m_GradientTop);
@@ -80,12 +76,6 @@ SThunderboltCollection::~SThunderboltCollection()
 //----------------------------------------------------------------------------------------------
 CEffect_Thunderbolt::CEffect_Thunderbolt()
 {
-    current = nullptr;
-    life_time = 0.f;
-    state = stIdle;
-    next_lightning_time = 0.f;
-    bEnabled = false;
-
     const auto load_config = [](pcstr path) -> CInifile*
     {
         string_path filePath;
@@ -124,7 +114,6 @@ CEffect_Thunderbolt::CEffect_Thunderbolt()
     }
     p_var_alt.x = deg2rad(p_var_alt.x);
     p_var_alt.y = deg2rad(p_var_alt.y);
-    p_var_long = deg2rad(config->r_float(section, "delta_longitude"));
     p_min_dist = std::min(MAX_DIST_FACTOR, config->r_float(section, "min_dist_factor"));
     p_tilt = deg2rad(config->r_float(section, "tilt"));
     p_second_prop = config->r_float(section, "second_propability");
@@ -208,179 +197,106 @@ bool CEffect_Thunderbolt::RayPick(const Fvector& s, const Fvector& d, float& ran
     return bRes;
 }
 
-void CEffect_Thunderbolt::Bolt(const CEnvDescriptorMixer& currentEnv)
+void CEffect_Thunderbolt::Strike(const CEnvDescriptorMixer& weather, env::Wind& wind)
 {
-    VERIFY(currentEnv.thunderbolt);
-    state = stWorking;
-    const float lt = currentEnv.bolt_duration;
-    life_time = lt + Random.randF(-lt * 0.5f, lt * 0.5f);
-    current_time = 0.f;
+    SThunderboltDesc* bolt = weather.thunderbolt->GetRandomDesc(m_dice);
+    if (!bolt)
+        return;
+    m_heading += m_dice.randFs(0.35f);
 
-    current = currentEnv.thunderbolt->GetRandomDesc();
-    VERIFY(current);
-    // A third of the discharges stay inside the cloud: the deck lights up around them and
-    // no channel is drawn - the sheet lightning of a real storm.
-    bolt_hidden = Random.randF() < 0.4f;
-    pulse_count = 0;
-    if (bolt_hidden)
-    {
-        // Sheet lightning: a longer life with two to five pulses of flicker inside it.
-        life_time = Random.randF(0.6f, 1.8f);
-        pulse_count = Random.randI(2, 6);
-        for (int i = 0; i < pulse_count; ++i)
-        {
-            pulse_t[i] = Random.randF(0.05f, 0.95f);
-            pulse_w[i] = Random.randF(0.035f, 0.11f);
-        }
-    }
-    channel_heading = Random.randF(0.f, PI_MUL_2);
-    channel_length = Random.randF(1500.f, 4500.f);
-    channel_bend = Random.randF(-0.35f, 0.35f);
+    const env::WindFrame& air = wind.State();
+    env::Storm storm;
+    storm.eye = Device.vCameraPosition;
+    storm.far_plane = weather.far_plane;
+    storm.heading = m_heading;
+    storm.altitude = p_var_alt;
+    storm.near_share = p_min_dist;
+    storm.far_share = MAX_DIST_FACTOR;
+    storm.tilt = p_tilt;
+    storm.duration = weather.bolt_duration;
+    storm.cloud_base = air.cloud_altitude;
+    storm.cloud_thickness = air.cloud_thickness;
 
-    float sun_h, sun_p;
-    currentEnv.sun_dir.getHP(sun_h, sun_p);
-    const auto far_dist = currentEnv.far_plane;
-    const float period = currentEnv.bolt_period;
+    m_bolt = bolt;
+    m_discharge = env::RollDischarge(m_dice, storm, *bolt->color_anim, &RayPick);
+    m_age = 0.f;
+    ++m_number;
+    float heading, altitude;
+    m_discharge.direction.getHP(heading, altitude);
+    Msg("* [lightning] bolt: hidden=%d life=%.2f strokes=%u az=%.0f el=%.0f", m_discharge.hidden ? 1 : 0, m_discharge.life,
+        m_discharge.stroke_count, rad2deg(fmodf(heading + PI_MUL_2, PI_MUL_2)), rad2deg(altitude));
 
-    Fmatrix XF, S;
-    Fvector pos, dev;
-    float alt = Random.randF(p_var_alt.x, p_var_alt.y);
-    float lng = Random.randF(sun_h - p_var_long + PI, sun_h + p_var_long + PI);
-    float dist = Random.randF(far_dist * p_min_dist, far_dist * .95f);
-    // The stock heading kept every bolt in one narrow sector opposite the sun. A storm cell
-    // has a centre that wanders: each strike steps it a little and lands within a wide arc
-    // of it; sheet lightning can be anywhere in the sky, low on the horizon or overhead.
-    if (!storm_heading_set)
+    for (u32 i = 0; i < m_discharge.thunder_count; ++i)
     {
-        storm_heading = sun_h + PI + Random.randF(-1.5f, 1.5f);
-        storm_heading_set = true;
+        env::Discharge::Rumble& piece = m_discharge.thunder[i];
+        Fvector2 range{piece.distance / 2.f, piece.distance * 2.f};
+        bolt->snd.play_no_feedback(nullptr, 0, piece.delay, &piece.pos, &piece.volume, &piece.frequency, &range);
     }
-    storm_heading += Random.randF(-0.35f, 0.35f);
-    if (bolt_hidden)
-    {
-        lng = Random.randF(0.f, PI_MUL_2);
-        alt = Random.randF(0.12f, 1.1f);
-    }
+    // A strike near by blows the grass about it down.
+    if (constexpr float near_by = 150.f; m_discharge.grounded && m_discharge.ground.distance_to(storm.eye) < near_by)
+        wind.Impulse(m_discharge.ground, 20.f, 1.f);
+
+    const float period = weather.bolt_period;
+    if (m_dice.randF() < p_second_prop)
+        m_next = Device.fTimeGlobal + weather.bolt_duration + EPS_L;
     else
-        lng = storm_heading + Random.randF(-0.9f, 0.9f);
-    bolt_dir.setHP(lng, alt);
-    Msg("* [lightning] bolt: hidden=%d life=%.2f pulses=%d az=%.0f el=%.0f", bolt_hidden ? 1 : 0, life_time,
-        pulse_count, rad2deg(fmodf(lng + PI_MUL_2 * 4.f, PI_MUL_2)), rad2deg(alt));
-    pos.mad(Device.vCameraPosition, bolt_dir, dist);
-    dev.x = Random.randF(-p_tilt, p_tilt);
-    dev.y = Random.randF(0, PI_MUL_2);
-    dev.z = Random.randF(-p_tilt, p_tilt);
-    XF.setXYZi(dev);
-
-    Fvector light_dir = { 0.f, -1.f, 0.f };
-    XF.transform_dir(light_dir);
-    lightning_size = far_dist * 2.f;
-    RayPick(pos, light_dir, lightning_size);
-
-    lightning_center.mad(pos, light_dir, lightning_size * 0.5f);
-
-    S.scale(lightning_size, lightning_size, lightning_size);
-    XF.translate_over(pos);
-    current_xform.mul_43(XF, S);
-
-    float next_v = Random.randF();
-
-    if (next_v < p_second_prop)
-    {
-        next_lightning_time = Device.fTimeGlobal + lt + EPS_L;
-    }
-    else
-    {
-        next_lightning_time = Device.fTimeGlobal + period + Random.randF(-period * 0.3f, period * 0.3f);
-        current->snd.play_no_feedback(nullptr, 0, dist / 300.f, &pos, nullptr, nullptr, &Fvector2().set(dist / 2, dist * 2.f));
-    }
+        m_next = Device.fTimeGlobal + period * (1.f + m_dice.randFs(0.3f));
 }
 
-void CEffect_Thunderbolt::OnFrame(const CEnvDescriptorMixer& currentEnv)
+void CEffect_Thunderbolt::OnFrame(const CEnvDescriptorMixer& weather, float clock, env::Wind& wind)
 {
     // The weather authors a storm; the season decides whether it thunders (da_precip: a thunderstorm in
     // January is forty times rarer than in July, and never while it snows).
-    const bool enabled = currentEnv.thunderbolt && da_precip().thunder_ok;
-    if (bEnabled != enabled)
+    const bool storm = weather.thunderbolt && da_precip().thunder_ok;
+    if (storm && !m_storm)
     {
-        bEnabled = enabled;
-        const float period = currentEnv.bolt_period;
-        next_lightning_time = Device.fTimeGlobal + period + Random.randF(-period * 0.5f, period * 0.5f);
+        m_dice.seed(u64(std::max(clock, 0.f)));
+        // Its cell stands against the sun, more or less.
+        float sun_heading, sun_height;
+        weather.sun_dir.getHP(sun_heading, sun_height);
+        m_heading = sun_heading + PI + m_dice.randFs(1.5f);
+        m_next = Device.fTimeGlobal + weather.bolt_period * (1.f + m_dice.randFs(0.5f));
     }
-    else if (bEnabled && (Device.fTimeGlobal > next_lightning_time))
-    {
-        if (state == stIdle && enabled)
-            Bolt(currentEnv);
-    }
-    if (state == stWorking)
-    {
-        if (current_time > life_time)
-        {
-            state = stIdle;
-            return;
-        }
-        current_time += Device.fTimeDelta;
-        Fvector fClr;
-        u32 uClr = current->color_anim->CalculateShare(current_time / life_time);
-        fClr.set(clampr(float(color_get_R(uClr) / 255.f), 0.f, 1.f), clampr(float(color_get_G(uClr) / 255.f), 0.f, 1.f),
-            clampr(float(color_get_B(uClr) / 255.f), 0.f, 1.f));
+    m_storm = storm;
+    if (m_storm && !m_bolt && Device.fTimeGlobal > m_next)
+        Strike(weather, wind);
+    if (!m_bolt)
+        return;
 
-        lightning_phase = 1.5f * (current_time / life_time);
-        clamp(lightning_phase, 0.f, 1.f);
-        if (bolt_hidden && pulse_count > 0)
-        {
-            // The flicker envelope: the pulses summed, each a narrow bell in the life.
-            const float u = current_time / life_time;
-            float env = 0.f;
-            for (int i = 0; i < pulse_count; ++i)
-            {
-                const float x = (u - pulse_t[i]) / pulse_w[i];
-                env += expf(-x * x);
-            }
-            lightning_phase = std::min(env, 1.f);
-            fClr.mul(lightning_phase);
-        }
-
-        lightning_color = fClr;
+    m_age += Device.fTimeDelta;
+    if (m_age > m_discharge.life)
+    {
+        m_bolt = nullptr;
+        return;
     }
+    const u32 color = m_bolt->color_anim->CalculateShare(Share());
+    m_color.set(float(color_get_R(color)), float(color_get_G(color)), float(color_get_B(color)));
+    m_color.mul(m_discharge.Light(Share()) / 255.f);
 }
 
-env::LightningFrame CEffect_Thunderbolt::Light(env::WeatherFrame& weather) const
+env::LightningFrame CEffect_Thunderbolt::Light(const env::WeatherFrame& weather) const
 {
-    env::LightningFrame bolt;
-    bolt.sun_dir = weather.sun_dir;
-    if (state != stWorking)
-        return bolt;
-
-    bolt.active = true;
-    bolt.hidden = bolt_hidden;
-    bolt.direction = bolt_dir;
-    bolt.color = lightning_color;
-    bolt.channel_heading = channel_heading;
-    bolt.channel_length = channel_length;
-    bolt.channel_bend = channel_bend;
-
-    // (The sky's share as it lands under the clamp: whoever takes it out again has the sky without the flash.)
-    const Fvector sky = weather.sky_color;
-    weather.sky_color.mad(lightning_color, p_sky_color);
-    clamp(weather.sky_color.x, 0.f, 1.f);
-    clamp(weather.sky_color.y, 0.f, 1.f);
-    clamp(weather.sky_color.z, 0.f, 1.f);
-    bolt.sky_add.sub(weather.sky_color, sky);
-    bolt.fog_add.mul(lightning_color, p_fog_color);
-    bolt.sun_add.mul(lightning_color, p_sun_color);
-    weather.fog_color.add(bolt.fog_add);
-    weather.sun_color.add(bolt.sun_add);
-
-    R_ASSERT(_valid(bolt_dir));
-    weather.sun_dir.invert(bolt_dir);
-    VERIFY2(weather.sun_dir.y < 0, "Invalid sun direction settings while CEffect_Thunderbolt");
-    return bolt;
+    env::LightningFrame flash;
+    if (!m_bolt)
+        return flash;
+    flash.active = true;
+    flash.hidden = m_discharge.hidden;
+    flash.number = m_number;
+    flash.direction = m_discharge.direction;
+    flash.deck = m_discharge.deck;
+    flash.color = m_color;
+    // (The sky's colour is a colour of the picture: white is the most of it.)
+    const auto sky_share = [this](float light, float sky) { return std::min(light * p_sky_color, std::max(1.f - sky, 0.f)); };
+    flash.sky.set(sky_share(m_color.x, weather.sky_color.x), sky_share(m_color.y, weather.sky_color.y),
+        sky_share(m_color.z, weather.sky_color.z));
+    flash.fog.mul(m_color, p_fog_color);
+    flash.sun.mul(m_color, p_sun_color);
+    return flash;
 }
 
 void CEffect_Thunderbolt::Render()
 {
-    if (state == stWorking && !bolt_hidden)
+    if (Bolt())
         m_pRender->Render(*this);
 }
 
@@ -392,10 +308,6 @@ void CEffect_Thunderbolt::ED_ShowParams()
     float altitude[2] = { rad2deg(p_var_alt.x) , rad2deg(p_var_alt.y) };
     if (ImGui::DragFloat2("altitude", altitude, 0.5f, -360.0f, 360.f))
         p_var_alt = { deg2rad(altitude[0]) , deg2rad(altitude[1]) };
-
-    float deltalongitude = rad2deg(p_var_long);
-    if (ImGui::DragFloat("wind direction", &deltalongitude, 0.5f, -360.0f, 360.f))
-        p_var_long = deg2rad(deltalongitude);
 
     ImGui::DragFloat("minimum distance factor", &p_min_dist, 0.001f, 0.0f, MAX_DIST_FACTOR);
     ItemHelp("Distance from far plane");

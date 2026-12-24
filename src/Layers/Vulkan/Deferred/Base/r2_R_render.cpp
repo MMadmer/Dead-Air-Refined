@@ -617,6 +617,7 @@ void CRender::Render()
         PIX_EVENT(DEFER_SUN);
         CGpuTimerScope gpu_sun(CGpuTimers::Sun);
         Stats.l_visible++;
+        r_flash.sync();
         r_sun.sync();
         // Between the cascades and the ambient blend the accumulator holds the sun term and
         // nothing else, which is the only point where the first-person self-shadow can be
@@ -625,6 +626,7 @@ void CRender::Render()
             CGpuTimerScope gpu_hud_shadow(CGpuTimers::SunHudShadow);
             render_hud_shadow();
         }
+        Target->phase_flash(dsgraph.cmd_list);
         {
             CGpuTimerScope gpu_blend(CGpuTimers::SunBlend);
             Target->accum_direct_blend(dsgraph.cmd_list);

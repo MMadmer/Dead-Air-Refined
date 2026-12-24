@@ -1,110 +1,135 @@
 #include "stdafx.h"
 #include "dxThunderboltRender.h"
 
+#include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/thunderbolt.h"
-#include "dxThunderboltDescRender.h"
 #include "dxLensFlareRender.h"
 
 namespace xray::render
 {
-dxThunderboltRender::dxThunderboltRender()
+namespace
 {
-    // geom
-    hGeom_model.create(gvk::FVF_XYZ | gvk::FVF_DIFFUSE | gvk::FVF_TEX1, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
-    hGeom_gradient.create(FVF::F_LIT, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
+// Half the width of the trunk's ribbon with its glow, radians.
+constexpr float ribbon_width = 0.012f;
+constexpr u32 channel_vertices = u32(std::tuple_size_v<decltype(env::Discharge::channel)>);
+
+// A place of the discharge as it is drawn: what is farther than the picture goes stands at its end, the same way.
+Fvector shown(const Fvector& pos)
+{
+    const Fvector& eye = Device.vCameraPosition;
+    const float distance = pos.distance_to(eye), farthest = env::frame().weather.far_plane * 0.95f;
+    return distance > farthest ? Fvector().lerp(eye, pos, farthest / distance) : pos;
 }
 
-dxThunderboltRender::~dxThunderboltRender()
+// Of a line of the channel: every piece a quad that faces the eye and shares its ends with the next ones. `across` goes
+// from -1 to 1 over the ribbon.
+FVF::LIT* draw_line(FVF::LIT* pv, const env::Discharge::Vertex* line, const Fvector* at, u32 count, u32 color, float light)
 {
-    hGeom_model.destroy();
-    hGeom_gradient.destroy();
+    const Fvector& eye = Device.vCameraPosition;
+    const auto side = [&](u32 i)
+    {
+        Fvector along, to;
+        along.sub(at[std::min(i + 1, count - 1)], at[i ? i - 1 : 0]);
+        to.sub(at[i], eye);
+        const float width = to.magnitude() * ribbon_width * line[i].width;
+        return Fvector().crossproduct(along, to).normalize_safe().mul(width);
+    };
+    Fvector from = side(0);
+    for (u32 i = 0; i + 1 < count; ++i)
+    {
+        const Fvector to = side(i + 1);
+        const float light_from = line[i].light * light, light_to = line[i + 1].light * light;
+        (pv++)->set(Fvector().sub(at[i], from), color, -1.f, light_from);
+        (pv++)->set(Fvector().sub(at[i + 1], to), color, -1.f, light_to);
+        (pv++)->set(Fvector().add(at[i], from), color, 1.f, light_from);
+        (pv++)->set(Fvector().add(at[i + 1], to), color, 1.f, light_to);
+        from = to;
+    }
+    return pv;
+}
+} // namespace
+
+dxThunderboltRender::dxThunderboltRender()
+{
+    geom.create(FVF::F_LIT, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
+    channel.create("da_lightning");
 }
 
 void dxThunderboltRender::Copy(IThunderboltRender& _in) { *this = *(dxThunderboltRender*)&_in; }
+
 void dxThunderboltRender::Render(CEffect_Thunderbolt& owner)
 {
-    VERIFY(owner.current);
+    const SThunderboltDesc& bolt = *owner.Bolt();
+    const env::Discharge& now = owner.Discharge();
+    const Fvector& color = owner.Color();
+    const float light = std::max({color.x, color.y, color.z});
+    if (light <= EPS)
+        return;
 
-    // lightning model
-    float dv = owner.lightning_phase * 0.5f;
-    dv = (owner.lightning_phase > 0.5f) ? Random.randI(2) * 0.5f : dv;
+    const u32 vertices = env::Discharge::trunk_vertices + now.branch_count * env::Discharge::branch_vertices;
+    Fvector at[channel_vertices];
+    for (u32 i = 0; i < vertices; ++i)
+        at[i] = shown(now.channel[i].pos);
 
-    RCache.set_CullMode(CULL_NONE);
-    u32 v_offset, i_offset;
-
-    dxThunderboltDescRender* pThRen = (dxThunderboltDescRender*)&*owner.current->m_pRender;
-
-    u32 vCount_Lock = pThRen->l_model->number_vertices;
-    u32 iCount_Lock = pThRen->l_model->number_indices;
-    IRender_DetailModel::fvfVertexOut* v_ptr =
-        (IRender_DetailModel::fvfVertexOut*)RImplementation.Vertex.Lock(vCount_Lock, hGeom_model->vb_stride, v_offset);
-    u16* i_ptr = RImplementation.Index.Lock(iCount_Lock, i_offset);
-    // XForm verts
-    pThRen->l_model->transfer(owner.current_xform, v_ptr, 0xffffffff, i_ptr, 0, 0.f, dv);
-    // Flush if needed
-    RImplementation.Vertex.Unlock(vCount_Lock, hGeom_model->vb_stride);
-    RImplementation.Index.Unlock(iCount_Lock);
-    RCache.set_xform_world(Fidentity);
-    RCache.set_Shader(pThRen->l_model->shader);
-    RCache.set_Geometry(hGeom_model);
-    RCache.Render(gvk::PT_TRIANGLELIST, v_offset, 0, vCount_Lock, i_offset, iCount_Lock / 3);
-    RCache.set_CullMode(CULL_CCW);
-
-    // gradient
-    Fvector vecSx, vecSy;
-    u32 VS_Offset;
-    FVF::LIT* pv = (FVF::LIT*)RImplementation.Vertex.Lock(8, hGeom_gradient.stride(), VS_Offset);
-    // top
+    // How many vertices of a line the channel has come down to.
+    const float reach = now.Reach(owner.Share());
+    const auto reached = [&](u32 first, u32 count)
     {
-        u32 c_val = iFloor(owner.current->m_GradientTop->fOpacity * owner.lightning_phase * 255.f);
-        u32 c = color_rgba(c_val, c_val, c_val, c_val);
-        vecSx.mul(Device.vCameraRight, owner.current->m_GradientTop->fRadius.x * owner.lightning_size);
-        vecSy.mul(Device.vCameraTop, -owner.current->m_GradientTop->fRadius.y * owner.lightning_size);
-        pv->set(owner.current_xform.c.x + vecSx.x - vecSy.x, owner.current_xform.c.y + vecSx.y - vecSy.y,
-            owner.current_xform.c.z + vecSx.z - vecSy.z, c, 0, 0);
-        pv++;
-        pv->set(owner.current_xform.c.x + vecSx.x + vecSy.x, owner.current_xform.c.y + vecSx.y + vecSy.y,
-            owner.current_xform.c.z + vecSx.z + vecSy.z, c, 0, 1);
-        pv++;
-        pv->set(owner.current_xform.c.x - vecSx.x - vecSy.x, owner.current_xform.c.y - vecSx.y - vecSy.y,
-            owner.current_xform.c.z - vecSx.z - vecSy.z, c, 1, 0);
-        pv++;
-        pv->set(owner.current_xform.c.x - vecSx.x + vecSy.x, owner.current_xform.c.y - vecSx.y + vecSy.y,
-            owner.current_xform.c.z - vecSx.z + vecSy.z, c, 1, 1);
-        pv++;
-    }
-    // center
-    {
-        u32 c_val = iFloor(owner.current->m_GradientTop->fOpacity * owner.lightning_phase * 255.f);
-        u32 c = color_rgba(c_val, c_val, c_val, c_val);
-        vecSx.mul(Device.vCameraRight, owner.current->m_GradientCenter->fRadius.x * owner.lightning_size);
-        vecSy.mul(Device.vCameraTop, -owner.current->m_GradientCenter->fRadius.y * owner.lightning_size);
-        pv->set(owner.lightning_center.x + vecSx.x - vecSy.x, owner.lightning_center.y + vecSx.y - vecSy.y,
-            owner.lightning_center.z + vecSx.z - vecSy.z, c, 0, 0);
-        pv++;
-        pv->set(owner.lightning_center.x + vecSx.x + vecSy.x, owner.lightning_center.y + vecSx.y + vecSy.y,
-            owner.lightning_center.z + vecSx.z + vecSy.z, c, 0, 1);
-        pv++;
-        pv->set(owner.lightning_center.x - vecSx.x - vecSy.x, owner.lightning_center.y - vecSx.y - vecSy.y,
-            owner.lightning_center.z - vecSx.z - vecSy.z, c, 1, 0);
-        pv++;
-        pv->set(owner.lightning_center.x - vecSx.x + vecSy.x, owner.lightning_center.y - vecSx.y + vecSy.y,
-            owner.lightning_center.z - vecSx.z + vecSy.z, c, 1, 1);
-        pv++;
-    }
-    RImplementation.Vertex.Unlock(8, hGeom_gradient.stride());
-    RCache.set_xform_world(Fidentity);
-    RCache.set_Geometry(hGeom_gradient);
-    RCache.set_Shader(((dxFlareRender*)&*owner.current->m_GradientTop->m_pFlare)->hShader);
-    //	Hack. Since lightning gradient uses sun shader override z write settings manually
-    RCache.set_Z(TRUE);
-    RCache.set_ZFunc(gvk::CMP_LESSEQUAL);
-    RCache.Render(gvk::PT_TRIANGLELIST, VS_Offset, 0, 4, 0, 2);
+        u32 n = 0;
+        while (n < count && now.channel[first + n].way <= reach)
+            ++n;
+        return n;
+    };
 
-    RCache.set_Shader(((dxFlareRender*)&*owner.current->m_GradientCenter->m_pFlare)->hShader);
-    //	Hack. Since lightning gradient uses sun shader override z write settings manually
-    RCache.set_Z(TRUE);
-    RCache.set_ZFunc(gvk::CMP_LESSEQUAL);
-    RCache.Render(gvk::PT_TRIANGLELIST, VS_Offset + 4, 0, 4, 0, 2);
+    u32 offset;
+    FVF::LIT* const start = static_cast<FVF::LIT*>(RImplementation.Vertex.Lock(vertices * 4, geom->vb_stride, offset));
+    FVF::LIT* pv = start;
+    const u32 tint = color_rgba_f(color.x / light, color.y / light, color.z / light, 1.f);
+    u32 first = 0;
+    for (u32 line = 0; line <= now.branch_count; ++line)
+    {
+        const u32 count = line ? env::Discharge::branch_vertices : env::Discharge::trunk_vertices;
+        pv = draw_line(pv, &now.channel[first], &at[first], reached(first, count), tint, light);
+        first += count;
+    }
+    const u32 quads = u32(pv - start) / 4;
+    RImplementation.Vertex.Unlock(vertices * 4, geom->vb_stride);
+
+    RCache.set_xform_world(Fidentity);
+    RCache.set_Geometry(geom);
+    if (quads)
+    {
+        RCache.set_Shader(channel);
+        RCache.set_CullMode(CULL_NONE);
+        RCache.Render(gvk::PT_TRIANGLELIST, offset, 0, quads * 4, 0, quads * 2);
+        RCache.set_CullMode(CULL_CCW);
+    }
+
+    // The authored glows, where the channel leaves the cloud and in the middle of it, as large as the channel is long.
+    const Fvector& eye = Device.vCameraPosition;
+    const Fvector &top = at[0], &bottom = at[env::Discharge::trunk_vertices - 1];
+    const float distance = top.distance_to(eye);
+    const float length = Fvector().sub(top, eye).normalize_safe().distance_to(Fvector().sub(bottom, eye).normalize_safe()) * distance;
+    const auto glow = [&](const SThunderboltDesc::SFlare& flare, const Fvector& pos)
+    {
+        const u32 value = iFloor(clampr(flare.fOpacity * light, 0.f, 1.f) * 255.f);
+        const u32 c = color_rgba(value, value, value, value);
+        Fvector x, y;
+        x.mul(Device.vCameraRight, flare.fRadius.x * length);
+        y.mul(Device.vCameraTop, -flare.fRadius.y * length);
+        FVF::LIT* quad = static_cast<FVF::LIT*>(RImplementation.Vertex.Lock(4, geom->vb_stride, offset));
+        (quad++)->set(Fvector().add(pos, x).sub(y), c, 0.f, 0.f);
+        (quad++)->set(Fvector().add(pos, x).add(y), c, 0.f, 1.f);
+        (quad++)->set(Fvector().sub(pos, x).sub(y), c, 1.f, 0.f);
+        (quad++)->set(Fvector().sub(pos, x).add(y), c, 1.f, 1.f);
+        RImplementation.Vertex.Unlock(4, geom->vb_stride);
+        RCache.set_Shader(&*static_cast<const dxFlareRender&>(*flare.m_pFlare).hShader);
+        // (The sun's shader is theirs, which asks no depth.)
+        RCache.set_Z(TRUE);
+        RCache.set_ZFunc(gvk::CMP_LESSEQUAL);
+        RCache.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
+    };
+    glow(*bolt.m_GradientTop, top);
+    glow(*bolt.m_GradientCenter, at[env::Discharge::trunk_vertices / 2]);
 }
 } // namespace xray::render

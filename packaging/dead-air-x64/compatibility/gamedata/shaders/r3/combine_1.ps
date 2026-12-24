@@ -365,7 +365,7 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 			const float3 vd = da_fog_sky_dir( wp, cam );
 			const float3 s0 = sky_s0.SampleLevel( smp_rtlinear, vd, da_fog.y );
 			const float3 s1 = sky_s1.SampleLevel( smp_rtlinear, vd, da_fog.y );
-			fog_rgb = da_fog_mix_sky( fog_rgb, lerp( s0, s1, env_color.w ) );
+			fog_rgb = da_fog_mix_sky( fog_rgb, lerp( s0, s1, env_color.w ), vd );
 		}
 	}
 
