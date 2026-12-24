@@ -325,8 +325,9 @@ TEST(film, a_damaged_theora_film_is_refused)
     refused("no frames", whole.first(made.headers));
     refused("broken tables", theora_film(4, false).bytes);
 
+    // Every page is longer than that: none keeps its sum.
     std::vector<u8> hole(whole.begin(), whole.end());
-    for (size_t at = made.headers; at < hole.size(); at += 97)
+    for (size_t at = made.headers; at < hole.size(); at += 20)
         hole[at] ^= 0x55;
     refused("no whole page of frames", hole);
 }
