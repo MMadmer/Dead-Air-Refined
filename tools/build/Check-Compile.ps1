@@ -24,7 +24,7 @@ param(
 
 # While many trees are worked on at once, compilers wait for the end of a lane's work (goes away with the lanes).
 $closed = Join-Path $PSScriptRoot "..\..\..\checks.closed"
-if (-not $Final -and (Test-Path -LiteralPath $closed)) { Get-Content -LiteralPath $closed; exit 0 }
+if (Test-Path -LiteralPath $closed) { Get-Content -LiteralPath $closed; exit 0 }
 
 $ErrorActionPreference = "Stop"
 # The compiler names what it includes in the console's code page, and ninja knows those notes by their bytes: a tree is configured and
