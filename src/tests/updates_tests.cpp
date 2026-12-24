@@ -696,7 +696,6 @@ TEST(updates, the_files_of_the_game_are_beside_the_bundles)
     CHECK(ContentManifest::AddGameFile(tests::scratch_path() / "updates" / "no-such-list.txt", manifest, error) && manifest.bundles.size() == 2);
 }
 
-<<<<<<< HEAD
 // Nothing is fetched here: the installed module has every file of the release, one of them under another path.
 TEST(updates, a_module_says_what_stopped_it)
 {
@@ -726,7 +725,8 @@ TEST(updates, a_module_says_what_stopped_it)
     std::stop_source closed;
     closed.request_stop();
     CHECK(update("payload").Prepare({done, total}, closed.get_token(), error) == Result::Cancelled);
-=======
+}
+
 // path::string() throws for a name the code page of the system lacks, and nobody would catch it.
 TEST(updates, a_file_of_the_player_ends_no_pass)
 {
@@ -752,7 +752,6 @@ TEST(updates, a_file_of_the_player_ends_no_pass)
     ContentResolver::CollectCache(paths, manifest, plan, 0);
     CHECK(!std::filesystem::exists(paths.Cache() / hash_of("unwanted")));
     CHECK(content_of(paths.Cache() / own) == "own" && content_of(root / "database" / own) == "own");
->>>>>>> eo/updates
 }
 
 TEST(updates, a_file_of_the_game_is_put_where_there_is_none)
