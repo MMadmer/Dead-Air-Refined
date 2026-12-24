@@ -48,6 +48,8 @@ float reach_of_sight(const SeatDrive& drive)
 
 void SeatDriver::begin(const Errand errand, const float fastest)
 {
+    // The last word holds: what he was told to hold before, the hand brake among it, he lets go of.
+    m_body.sitting().order({});
     m_errand = errand;
     m_state = State::Drives;
     m_fastest = fastest > 0.f ? fastest : flt_max;

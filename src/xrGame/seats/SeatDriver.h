@@ -26,7 +26,7 @@ public:
         CannotDrive, // he sits in no driver's seat, or what he sits in does not go
     };
 
-    explicit SeatDriver(const CCustomMonster& body) : m_body(body) {}
+    explicit SeatDriver(CCustomMonster& body) : m_body(body) {}
     SeatDriver(const SeatDriver&) = delete;
     SeatDriver& operator=(const SeatDriver&) = delete;
 
@@ -53,7 +53,7 @@ private:
         Follow,
     };
 
-    const CCustomMonster& m_body;
+    CCustomMonster& m_body;
     xr_unique_ptr<CDriveRoute> m_route; // of what he drives
     const CGameObject* m_driven{};
     DriveCourse m_course;
