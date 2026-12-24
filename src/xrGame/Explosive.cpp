@@ -38,6 +38,7 @@
 #include "da_water_impact.h"
 #include "da_ice_game.h"
 #include "da_snow_deformers.h"
+#include "debris.h"
 #include "xrEngine/da_particle_suppress.h"
 
 #include "Include/xrRender/Kinematics.h"
@@ -176,6 +177,7 @@ void CExplosive::Explode()
     // The wind ring scales with THIS charge's authored lethal radius (Hopkinson-Cranz
     // cube-root scaling: bigger charge = same kick at proportionally larger distance).
     g_pGamePersistent->Environment().wind.Impulse(pos, m_fBlastRadius, 1.15f);
+    debris::blast(pos, m_fBlastRadius, m_fBlastHitImpulse);
     // ...and through the snow: a blast near the ground blows a ragged hole down to the ground.
     da_snow_deform_crater(pos, m_fBlastRadius);
 

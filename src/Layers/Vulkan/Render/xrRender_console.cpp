@@ -58,6 +58,7 @@ extern float ps_r__rain_splash;
 extern float ps_r__rain_splash_time;
 extern int ps_r__rain_drops;
 extern int ps_shells_max;
+extern int ps_debris_max;
 
 namespace xray::render
 {
@@ -1353,6 +1354,9 @@ void xrRender_sync_preset_derived()
     // Spent cartridge cases lying about at once: past the count the farthest resting one goes.
     static constexpr int shells_by_preset[] = {32, 64, 128, 192, 256};
     ps_shells_max = shells_by_preset[ps_Preset];
+    // Pieces of broken things lying about at once: past the count the farthest resting one fades away.
+    static constexpr int debris_by_preset[] = {48, 96, 160, 256, 384};
+    ps_debris_max = debris_by_preset[ps_Preset];
     // A fire is its simulated volume on every preset; what a preset sets is the simulation's rate. A step costs
     // about half a millisecond on the reference card and the nearest fire takes one a frame at the most.
     static constexpr int fire_fluid_rate_by_preset[] = {30, 30, 30, 60, 60};

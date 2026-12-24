@@ -11,7 +11,7 @@ class NET_Packet;
 class CPHSkeleton : public CPHDestroyableNotificate
 {
     bool b_removing;
-    static u32 existence_time;
+    u32 m_existence_time{5000};
     u32 m_remove_time;
     PHSHELL_PAIR_VECTOR m_unsplited_shels;
 
@@ -51,10 +51,10 @@ protected:
     void Update(u32 dt); // shedule update
     void Load(LPCSTR section); // client load
 public:
-    void SetAutoRemove(u32 time = existence_time);
+    void SetAutoRemove(u32 time);
     void SetNotNeedSave();
     IC bool IsRemoving() { return b_removing; }
-    u32 DefaultExitenceTime() { return existence_time; }
+    u32 DefaultExitenceTime() { return m_existence_time; }
     CPHSkeleton();
     virtual ~CPHSkeleton();
 };

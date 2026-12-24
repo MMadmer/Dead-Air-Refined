@@ -165,6 +165,11 @@ PostPhysics lets the creatures hear the steps and gives sounds, dust, marks and 
 materials, the nearest first and each kind within its budget. What a ray finds under a thing - the point, the normal,
 the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
 
+**What a broken thing falls into** is debris (`src/xrGame/debris.h`), not objects of the level: boxes that fall, slide
+and rest by two or three short rays a step, in one pass of PostPhysics, and cost nothing while they lie. Whatever only
+looks and sounds - a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object.
+How many pieces may lie about is the quality preset's (`r__debris`): past it the farthest resting one fades away.
+
 ## 6. Data
 
 - **Definitions are built once** from configs into immutable typed tables; a frame reads no config.

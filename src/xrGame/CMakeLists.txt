@@ -479,10 +479,16 @@ target_sources(xrGame PRIVATE
     HangingLamp.h
     light_fixture.cpp
     light_fixture.h
+    debris.cpp
+    debris.h
+    debris_body.cpp
+    debris_body.h
     surface_fx.cpp
     surface_fx.h
     surface_trace.cpp
     surface_trace.h
+    walkers.cpp
+    walkers.h
     Helicopter2.cpp
     Helicopter.cpp
     helicopter.h

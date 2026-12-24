@@ -2056,6 +2056,22 @@ it. `snd_explode` of a car or a helicopter is read from the model's own `[explos
 `ricochet_sounds` of `[bullet_manager]`, a list of names; without the key the game plays its own six
 (`dead_air_x64\ricochet`), an empty one turns them off.
 
+## What a broken thing falls into
+
+A prop, a car or a helicopter whose model has a `[destroyed]` section falls into the models listed there, thrown by
+`[impulse_transition_to_parts]` of the same model.
+
+- **A part is debris** when its model has one bone with a shape and a mass of 80 kg at most, and no user data. Debris
+  is seen and heard, tumbles, lies on the level and on objects, is pushed aside by whoever walks into it and by blasts -
+  and is no object: no id, no script callback, nothing in a save; bullets, hands and bodies pass through it. It lies for
+  `[autoremove_parts] time` seconds, or without the section for as long as there is room: `r__debris` (set by the
+  quality preset) is how many pieces the game keeps, and past it the farthest resting one fades away.
+- **Any other part is an object** of the section `physic_destroyable_object`, as it has always been: a heavy one,
+  one of several bones, one whose model carries user data. So a light part that a script, a quest or the player's hands
+  need gets user data in its model - any section will do.
+- What a whirlwind tears apart and what is left of a creature are objects whatever their models say.
+- A pane (`breakable_object`) leaves the level in the moment it breaks; its shards are debris for `remove_time` seconds.
+
 ## Weapons and bullets: what the numbers mean
 
 - `rpm`, `rpm_mode_2`, `rpm_actor` of a weapon are the rounds a minute it fires, at any frame rate. Several rounds of one

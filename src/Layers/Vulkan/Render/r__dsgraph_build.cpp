@@ -213,7 +213,7 @@ void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVi
         const float cover = fade_gate(pVisual, SSA > limit);
         if (cover <= 0.f)
             return;
-        pVisual->vis.fade_draw = ps_r__fade_qa > 0.f ? ps_r__fade_qa : cover;
+        pVisual->vis.fade_draw = ps_r__fade_qa > 0.f ? ps_r__fade_qa : _min(cover, pVisual->vis.share);
     }
     else if (SSA <= r_ssaDISCARD)
         return;

@@ -3,11 +3,13 @@
 //
 // Lights the objects carry: colour tracks keep the author's colours on every frame and are smooth between them, and a
 // fixture shows what it was last told, whatever it was before. Contacts with surfaces: who gets a sound, dust, a mark.
+// Debris: a body comes to rest on its side, stays out of what stands, and gives way to a man by its weight.
 #include "check.h"
 
 #include "xrCore/xrCore.h"
 #include "xrEngine/LightAnimLibrary.h"
 #include "xrEngine/device.h"
+#include "xrGame/debris_body.h"
 #include "xrGame/light_fixture.h"
 #include "xrGame/surface_fx.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -293,4 +295,102 @@ TEST(fx, a_contact_that_asks_for_nothing_is_left_out)
     surface_fx::Planned planned[2];
     CHECK(surface_fx::plan(contacts, 2, Fvector{}, &same, planned) == 1);
     CHECK(planned[0].contact == 1 && planned[0].answer.sound);
+}
+
+namespace
+{
+using debris::Body;
+using debris::Plane;
+
+constexpr float frame = 1.f / 60.f;
+const Plane ground{Fvector{0.f, 0.f, 0.f}, Fvector{0.f, 1.f, 0.f}};
+
+Body tilted(const Fvector& half, float mass, float height)
+{
+    Fmatrix place;
+    place.setXYZ(0.7f, 0.4f, -0.5f);
+    place.c.set(0.f, height, 0.f);
+    return Body(place, half, mass);
+}
+
+// Until it rests, but no longer than so many seconds; its deepest place under the plane on the way.
+float settle(Body& body, const Plane* planes, u32 count, float seconds)
+{
+    float deepest = 0.f;
+    for (float time = 0.f; time < seconds && !body.resting; time += frame)
+    {
+        body.step(frame, planes, count);
+        deepest = _max(deepest, body.reach(planes->normal) - Fvector().sub(body.place.c, planes->point).dotproduct(planes->normal));
+    }
+    return deepest;
+}
+} // namespace
+
+TEST(fx, debris_comes_to_rest_on_its_side)
+{
+    for (const Fvector& half : {Fvector{0.02f, 0.5f, 0.06f}, Fvector{0.2f, 0.2f, 0.2f}, Fvector{0.01f, 0.08f, 0.06f}, Fvector{0.3f, 0.02f, 0.3f}})
+    {
+        Body body = tilted(half, 3.f, 2.f);
+        body.velocity.set(2.f, 1.f, -1.f);
+        body.spin.set(5.f, -3.f, 4.f);
+        const float deepest = settle(body, &ground, 1, 8.f);
+        CHECK(body.resting, "%.2f %.2f %.2f", half.x, half.y, half.z);
+        CHECK(deepest < 0.001f, "%f", deepest);
+        CHECK(body.place.c.y < _max(half.x, _max(half.y, half.z)) + 0.01f);
+        const Fmatrix& axes = body.place;
+        const float flat = _max(_abs(axes.i.y), _max(_abs(axes.j.y), _abs(axes.k.y)));
+        CHECK(flat > 0.99f, "%.2f %.2f %.2f: %f", half.x, half.y, half.z, flat);
+        CHECK(fsimilar(axes.i.magnitude(), 1.f, 0.001f) && _abs(axes.i.dotproduct(axes.j)) < 0.001f);
+    }
+}
+
+TEST(fx, a_harder_knock_is_told)
+{
+    Body low = tilted(Fvector{0.1f, 0.1f, 0.1f}, 1.f, 0.4f), high = tilted(Fvector{0.1f, 0.1f, 0.1f}, 1.f, 3.f);
+    const auto hardest = [](Body& body) {
+        float speed = 0.f;
+        while (!body.resting)
+            speed = _max(speed, body.step(frame, &ground, 1).speed);
+        return speed;
+    };
+    const float from_low = hardest(low), from_high = hardest(high);
+    CHECK(from_low > 1.f && from_high > 2.f * from_low, "%f, %f", from_low, from_high);
+}
+
+TEST(fx, a_man_moves_a_board_and_not_a_wardrobe)
+{
+    const auto moved = [](float mass) {
+        Body body(Fidentity, Fvector{0.2f, 0.1f, 0.2f}, mass);
+        body.place.c.set(0.f, 0.1f, 0.f);
+        Plane planes[2]{ground, ground};
+        planes[1] = {Fvector{-0.2f, 0.1f, 0.f}, Fvector{1.f, 0.f, 0.f}, 0.2f, {}, Fvector{3.f, 0.f, 0.f}, 300.f * frame};
+        for (u32 i = 0; i < 10; ++i)
+        {
+            body.step(frame, planes, 2);
+            planes[1].point.x += 3.f * frame;
+        }
+        return body.place.c.x;
+    };
+    CHECK(moved(2.f) > 0.4f, "%f", moved(2.f));
+    CHECK(moved(300.f) < 0.05f, "%f", moved(300.f));
+}
+
+TEST(fx, a_plane_at_one_end_leaves_the_other_alone)
+{
+    // a board whose left end lies on a table and whose middle does not
+    Body body(Fidentity, Fvector{0.5f, 0.02f, 0.1f}, 2.f);
+    body.place.c.set(0.f, 1.f, 0.f);
+    const Plane table{Fvector{-0.4f, 0.98f, 0.f}, Fvector{0.f, 1.f, 0.f}, 0.6f, Fvector{-1.f, 0.f, 0.f}};
+    for (u32 i = 0; i < 15; ++i)
+        body.step(frame, &table, 1);
+    CHECK(body.place.i.y < -0.05f, "%f", body.place.i.y);
+    CHECK(body.place.c.y < 0.99f, "%f", body.place.c.y);
+}
+
+TEST(fx, a_blast_pushes_the_wider_side_harder)
+{
+    const Body board(Fidentity, Fvector{0.02f, 0.5f, 0.1f}, 2.f);
+    CHECK(fsimilar(board.area(Fvector{1.f, 0.f, 0.f}), 0.2f, 0.001f));
+    CHECK(fsimilar(board.area(Fvector{0.f, 0.f, 1.f}), 0.04f, 0.001f));
+    CHECK(board.across().similar(Fvector{1.f, 0.f, 0.f}) && fsimilar(board.longest().magnitude(), 0.5f));
 }

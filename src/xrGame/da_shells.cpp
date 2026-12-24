@@ -6,11 +6,9 @@
 
 #include "Level.h"
 #include "Actor.h"
-#include "entity_alive.h"
-#include "CharacterPhysicsSupport.h"
-#include "PHMovementControl.h"
 #include "da_script_cam.h"
 #include "surface_trace.h"
+#include "walkers.h"
 #include "xrEngine/IRenderable.h"
 #include "xrCDB/ISpatial.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -108,16 +106,7 @@ struct Shell
 };
 xr_vector<Shell> shells;
 
-// Feet on the move this frame, with the speed of the body's own movement: positions of the others come
-// interpolated and jitter by metres a second while they stand.
-struct Walker
-{
-    Fvector pos;
-    Fvector vel;
-};
-xr_vector<Walker> walkers;
 u32 kicks_total{};
-xr_vector<IGameObject*> nearest;
 
 constexpr float k_rest_speed = 0.08f;
 constexpr float k_ground_enter_speed = 0.6f; // normal speed below which a hit no longer bounces
@@ -644,15 +633,23 @@ void step(Shell& s, float dt, float now)
         s.born = -1.f;
 }
 
+// What it lay on is gone.
+void fall(Shell& s)
+{
+    s.resting = false;
+    s.ground = false;
+    s.support = u16(-1);
+}
+
 // Feet on the move nudge the cases they walk through; a light case goes further than a heavy one,
 // none takes off.
 void kick(Shell& s, const Walker& w, float now)
 {
-    const Fvector& feet_velocity = w.vel;
+    const Fvector& feet_velocity = w.velocity;
     const Casing& c = cfg.casings[s.casing];
     const float walker_speed = feet_velocity.magnitude();
     Fvector away;
-    away.sub(s.pos, w.pos);
+    away.sub(s.pos, w.position);
     away.y = 0.f;
     if (away.square_magnitude() < EPS_S)
         away.set(::Random.randF(-1.f, 1.f), 0.f, ::Random.randF(-1.f, 1.f));
@@ -820,23 +817,7 @@ void update()
     const float now = Device.fTimeGlobal;
     const float dt = _min(Device.fTimeDelta, 0.05f);
 
-    walkers.clear();
-    nearest.clear();
-    if (dt > EPS_S)
-        Level().ObjectSpace.GetNearest(nearest, Device.vCameraPosition, cfg.render_distance, nullptr);
-    for (IGameObject* o : nearest)
-    {
-        CEntityAlive* alive = smart_cast<CEntityAlive*>(o);
-        if (!alive || !alive->g_Alive())
-            continue;
-        CCharacterPhysicsSupport* support = alive->character_physics_support();
-        if (!support || !support->movement())
-            continue;
-        Fvector v = support->movement()->GetVelocity();
-        v.y = 0.f;
-        if (v.square_magnitude() > _sqr(0.6f))
-            walkers.push_back({o->Position(), v});
-    }
+    const std::span<const Walker> walkers = walkers_near();
 
     // Small steps: a case leaves the port at a few metres a second.
     const int substeps = iCeil(dt / (1.f / 90.f));
@@ -848,11 +829,7 @@ void update()
         {
             const IGameObject* under = Level().Objects.net_Find(s.support);
             if (!under || under->Position().distance_to_sqr(s.support_at) > _sqr(0.02f))
-            {
-                s.resting = false;
-                s.ground = false;
-                s.support = u16(-1);
-            }
+                fall(s);
         }
         if (!s.resting)
         {
@@ -864,7 +841,7 @@ void update()
         for (const Walker& w : walkers)
         {
             Fvector d;
-            d.sub(s.pos, w.pos);
+            d.sub(s.pos, w.position);
             if (_abs(d.y) < 0.35f && d.x * d.x + d.z * d.z < _sqr(cfg.kick_radius))
             {
                 kick(s, w, now);
@@ -1017,9 +994,19 @@ void report()
     }
 }
 
+void ground_changed(const Fbox& box)
+{
+    Fbox near_it = box;
+    near_it.grow(0.1f);
+    for (Shell& s : shells)
+    {
+        if (s.resting && near_it.contains(s.pos))
+            fall(s);
+    }
+}
+
 void level_unload()
 {
-    walkers.clear();
     xr_delete(g_renderable);
     for (Shell& s : shells)
         release(s);
