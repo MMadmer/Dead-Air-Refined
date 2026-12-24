@@ -2,8 +2,6 @@
 
 #include "SoundRender_Environment.h"
 
-#include <mutex>
-
 class CSoundRender_Emitter;
 struct SoundOccluder;
 
@@ -40,11 +38,11 @@ public:
     void object_relcase(IGameObject* obj) override;
 
 public:
-    void update();
+    // Tells the world of the sounds it hears and returns how many they were.
+    size_t update();
 
     auto  get_events_handler() const { return sound_event_handler; }
     auto& get_events() { return s_events; }
-    auto& get_prev_events_count() { return s_events_prev_count; }
 
     auto& get_emitters() { return s_emitters; }
 
@@ -53,15 +51,8 @@ private:
     CSoundRender_Emitter* i_play(ref_sound& S, u32 flags, float delay);
 
     xr_vector<CSoundRender_Emitter*> s_emitters;
-    // The NPC sound players run as parallel frame tasks and start emitters at the same time.
-    // Everything else touching s_emitters runs on the main thread outside those tasks.
-    std::mutex s_emitters_lock;
-
-    using event = std::pair<ref_sound, float>;
-    xr_vector<event> s_events;
-    // While they are told: who hears one may start and stop sounds.
-    xr_vector<event> s_events_told;
-    size_t s_events_prev_count{};
+    // Of the update that is under way.
+    xr_vector<std::pair<ref_sound, float>> s_events;
 
     sound_event* sound_event_handler{};
 

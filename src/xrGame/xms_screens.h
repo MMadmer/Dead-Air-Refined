@@ -4,28 +4,20 @@
 #pragma once
 
 #include "xrCore/XMS/xms_core.h"
+#include "xrSound/Sound.h"
 
 // Which screen and which music one showing of the loading screen or the menu gets. The modules declare both in their
 // manifests ([screens], [screen.<id>], [track.<id>]); the rules of who gives way to whom are here and nowhere else.
 // Contract: docs/dead-air/MODDING.md, "Screens and music".
 namespace XmsScreens
 {
-struct Track
-{
-    xr_string name; // relative to sounds\, no extension
-    float weight{1.f};
-    float volume{1.f};
-};
-
 struct Choice
 {
     const XMS::Module* module{};     // null: the game's own screen
     const XMS::ScreenDecl* screen{};
-    xr_vector<Track> tracks;
+    SoundMusicList music;            // the tracks of modules
     bool game_music{true};           // the game's own music is among them
-    bool next_track{false};          // a track that ends gives way to another
-    bool in_order{false};            // the tracks play as listed, not shuffled
-    xr_string order_key;             // where the list stands across runs of the game: XMS::NextInOrder
+    bool music_claimed{false};       // a module alone says what plays: no tracks are silence
     bool video_sound{false};         // the screen's videos keep their sound
 };
 
