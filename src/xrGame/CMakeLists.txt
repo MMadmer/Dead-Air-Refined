@@ -201,6 +201,7 @@ target_sources(xrGame PRIVATE
     alife_switch_manager.cpp
     alife_switch_manager.h
     alife_switch_manager_inline.h
+    alife_switch_order.h
     alife_time_manager.cpp
     alife_time_manager.h
     alife_time_manager_inline.h

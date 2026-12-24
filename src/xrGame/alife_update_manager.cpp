@@ -112,28 +112,6 @@ public:
 };
 } // namespace
 
-class CSwitchPredicate
-{
-private:
-    CALifeSwitchManager* m_switch_manager;
-
-public:
-    IC CSwitchPredicate(CALifeSwitchManager* switch_manager) { m_switch_manager = switch_manager; }
-    IC bool operator()(CALifeLevelRegistry::_iterator& i, u64 cycle_count, bool) const
-    {
-        if ((*i).second->m_switch_counter == cycle_count)
-            return (false);
-
-        (*i).second->m_switch_counter = cycle_count;
-        return (true);
-    }
-
-    IC void operator()(CALifeLevelRegistry::_iterator& i, u64 cycle_count) const
-    {
-        m_switch_manager->switch_object((*i).second);
-    }
-};
-
 CALifeUpdateManager::CALifeUpdateManager(xrServer* server, LPCSTR section)
     : CALifeSimulatorBase(server, section), CALifeSwitchManager(server, section),
       CALifeSurgeManager(server, section), CALifeStorageManager(server, section)
@@ -162,7 +140,8 @@ void CALifeUpdateManager::update_switch()
 {
     init_ef_storage();
 
-    graph().level().update(CSwitchPredicate(this), Device.dwPrecacheFrame > 0);
+    graph().level().update([this](CSE_ALifeDynamicObject* object) { switch_object(object); },
+        graph().actor()->o_Position, online_distance(), offline_distance(), Device.dwPrecacheFrame > 0);
     // Safe point: the registry traversal has finished, releases cannot break its iterator.
     flush_pending_release();
 }
