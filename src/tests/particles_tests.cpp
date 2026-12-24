@@ -116,7 +116,6 @@ const Domain domains[]{
     {9, {0.f, -0.4f, 0.f, 0.f, 1.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 2.f, 0.1f, 0.4f, 0.01f}}, // a disc
     {10, {-1.f, -0.5f, -1.f, 0.f, sqrt_half, sqrt_half, 3.f, 0.f, 0.f, 0.f, 2.f, -2.f, 1.0606602f, 0.f, 3.f, 2.828427f}}, // a rectangle
 };
-const Domain point(float x, float y, float z) { return {0, {x, y, z}}; }
 const Domain box(float x, float y, float z, float to_x, float to_y, float to_z) { return {4, {x, y, z, to_x, to_y, to_z}}; }
 
 List& source(List& list, const Domain& from, const Domain& velocity, u32 flags = 0, float rate = 60.f)

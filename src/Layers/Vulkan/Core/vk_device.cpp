@@ -3,9 +3,10 @@
 //
 // Device: gvk::Device over a Vulkan 1.3 device - instance and device creation, queues, frames, state
 // object caches, shaders, input layout validation, capabilities and the creation part of vk_api.h.
-#include <intrin.h>
 #include "vk_layer.h"
 #include "state_words.h"
+
+#include "Common/Compiler.inl"
 
 #include <algorithm>
 #include <array>
@@ -374,15 +375,14 @@ std::string VersionText(u32 version)
     return text;
 }
 
-// The physical device of the adapter the engine chose (by LUID), else the first discrete GPU.
-VkPhysicalDevice PickPhysicalDevice(VkInstance instance, const LUID& luid)
+// The physical device of the adapter the engine chose, else the first discrete GPU.
+VkPhysicalDevice PickPhysicalDevice(VkInstance instance, const AdapterId& adapter)
 {
     u32 count = 0;
     g_vk.vkEnumeratePhysicalDevices(instance, &count, nullptr);
     std::vector<VkPhysicalDevice> devices(count);
     if (count)
         g_vk.vkEnumeratePhysicalDevices(instance, &count, devices.data());
-    const bool wantLuid = luid.LowPart || luid.HighPart;
     VkPhysicalDevice discrete = VK_NULL_HANDLE, any = VK_NULL_HANDLE;
     for (VkPhysicalDevice physical : devices)
     {
@@ -391,7 +391,7 @@ VkPhysicalDevice PickPhysicalDevice(VkInstance instance, const LUID& luid)
         g_vk.vkGetPhysicalDeviceProperties2(physical, &props);
         if (props.properties.apiVersion < VK_API_VERSION_1_3)
             continue;
-        if (wantLuid && id.deviceLUIDValid && !std::memcmp(id.deviceLUID, &luid, sizeof(LUID)))
+        if (Is(adapter, id))
             return physical;
         if (!any)
             any = physical;
@@ -598,19 +598,13 @@ void TakeDeviceCalls(void* (*deviceProc)(const char* name))
         take("vkQueuePresentKHR", g_vk.vkQueuePresentKHR);
         take("vkDeviceWaitIdle", g_vk.vkDeviceWaitIdle);
         // Where the SDK learns which window a chain belongs to.
-        take("vkCreateWin32SurfaceKHR", g_vk.vkCreateWin32SurfaceKHR);
+        if (const pcstr surfaceCall = Platform::surface_call())
+            take(surfaceCall, g_vk.makeSurface);
         take("vkDestroySurfaceKHR", g_vk.vkDestroySurfaceKHR);
         take("vkCreateImage", g_vk.vkCreateImage);
         take("vkDestroyImage", g_vk.vkDestroyImage);
     }
     GateSwapChainCalls();
-}
-
-void WaitForSentMessages()
-{
-    MsgWaitForMultipleObjectsEx(0, nullptr, 1, QS_SENDMESSAGE, 0);
-    MSG msg;
-    PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
 }
 
 bool GetLoadingDevice(LoadingDeviceInfo& out)
@@ -636,14 +630,14 @@ bool GetLoadingDevice(LoadingDeviceInfo& out)
 // gvk::Object
 // ============================================================================================
 
-ULONG Device::AddRef()
+u32 Device::AddRef()
 {
     return m_refs.fetch_add(1, std::memory_order_relaxed) + 1;
 }
 
-ULONG Device::Release()
+u32 Device::Release()
 {
-    const ULONG refs = m_refs.fetch_sub(1, std::memory_order_acq_rel) - 1;
+    const u32 refs = m_refs.fetch_sub(1, std::memory_order_acq_rel) - 1;
     if (refs == 0)
     {
         // A transient AddRef/Release pair during teardown must not reach zero a second time.
@@ -693,7 +687,7 @@ gvk::Result CreateView(Device* device, gvk::Resource* resource, const Desc* desc
 }
 
 template <class Object, class Iface>
-gvk::Result CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage,
+gvk::Result CreateShader(Device* device, Stage stage, const void* bytecode, size_t size, gvk::ClassLinkage* linkage,
     Iface** out)
 {
     if (out)
@@ -773,7 +767,7 @@ gvk::Result Device::CreateBuffer(const gvk::BufferDesc* desc, const gvk::Subreso
 {
     const gvk::Result result = CreateResource<Buffer>(this, desc, data, buffer);
     if (gvk::Succeeded(result) && *buffer)
-        static_cast<Buffer*>(*buffer)->creator = _ReturnAddress();
+        static_cast<Buffer*>(*buffer)->creator = RETURN_ADDRESS();
     return result;
 }
 
@@ -781,7 +775,7 @@ gvk::Result Device::CreateTexture1D(const gvk::Texture1DDesc* desc, const gvk::S
 {
     const gvk::Result result = CreateResource<Texture1D>(this, desc, data, texture);
     if (gvk::Succeeded(result) && *texture)
-        static_cast<Texture1D*>(*texture)->creator = _ReturnAddress();
+        static_cast<Texture1D*>(*texture)->creator = RETURN_ADDRESS();
     return result;
 }
 
@@ -789,7 +783,7 @@ gvk::Result Device::CreateTexture2D(const gvk::Texture2DDesc* desc, const gvk::S
 {
     const gvk::Result result = CreateResource<Texture2D>(this, desc, data, texture);
     if (gvk::Succeeded(result) && *texture)
-        static_cast<Texture2D*>(*texture)->creator = _ReturnAddress();
+        static_cast<Texture2D*>(*texture)->creator = RETURN_ADDRESS();
     return result;
 }
 
@@ -797,7 +791,7 @@ gvk::Result Device::CreateTexture3D(const gvk::Texture3DDesc* desc, const gvk::S
 {
     const gvk::Result result = CreateResource<Texture3D>(this, desc, data, texture);
     if (gvk::Succeeded(result) && *texture)
-        static_cast<Texture3D*>(*texture)->creator = _ReturnAddress();
+        static_cast<Texture3D*>(*texture)->creator = RETURN_ADDRESS();
     return result;
 }
 
@@ -842,8 +836,8 @@ gvk::Result Device::CreateQuery(const gvk::QueryDesc* desc, gvk::Query** query)
 // Input layouts
 // ============================================================================================
 
-gvk::Result Device::CreateInputLayout(const gvk::InputElementDesc* elements, UINT count, const void* bytecode,
-    SIZE_T size, gvk::InputLayout** layout)
+gvk::Result Device::CreateInputLayout(const gvk::InputElementDesc* elements, u32 count, const void* bytecode,
+    size_t size, gvk::InputLayout** layout)
 {
     if (layout)
         *layout = nullptr;
@@ -859,7 +853,7 @@ gvk::Result Device::CreateInputLayout(const gvk::InputElementDesc* elements, UIN
         LogOnce(&kFormat, kFormat, error.c_str());
         return gvk::Result::InvalidArgument;
     }
-    for (UINT i = 0; i < count; ++i)
+    for (u32 i = 0; i < count; ++i)
     {
         const gvk::InputElementDesc& e = elements[i];
         if (!e.SemanticName || !*e.SemanticName || e.InputSlot >= kMaxVBs)
@@ -878,7 +872,7 @@ gvk::Result Device::CreateInputLayout(const gvk::InputElementDesc* elements, UIN
         g_vk.vkGetPhysicalDeviceFormatProperties(physical, fmt.format, &props);
         if (!(props.bufferFeatures & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT))
             return gvk::Result::InvalidArgument;
-        for (UINT j = 0; j < i; ++j)
+        for (u32 j = 0; j < i; ++j)
         {
             if (elements[j].SemanticIndex == e.SemanticIndex &&
                 SemanticEquals(elements[j].SemanticName, e.SemanticName, u32(std::strlen(e.SemanticName))))
@@ -893,7 +887,7 @@ gvk::Result Device::CreateInputLayout(const gvk::InputElementDesc* elements, UIN
         for (u32 k = 0; k < input.locations; ++k)
         {
             bool found = false;
-            for (UINT j = 0; j < count && !found; ++j)
+            for (u32 j = 0; j < count && !found; ++j)
                 found = elements[j].SemanticIndex == input.index + k &&
                     SemanticEquals(elements[j].SemanticName, input.semantic.c_str(), u32(input.semantic.size()));
             if (!found)
@@ -909,15 +903,15 @@ gvk::Result Device::CreateInputLayout(const gvk::InputElementDesc* elements, UIN
         {
             // Names first: the descriptions' pointers must not see the vector grow.
             object->names11.reserve(count);
-            for (UINT i = 0; i < count; ++i)
+            for (u32 i = 0; i < count; ++i)
                 object->names11.emplace_back(elements[i].SemanticName);
             object->desc11.assign(elements, elements + count);
-            for (UINT i = 0; i < count; ++i)
+            for (u32 i = 0; i < count; ++i)
                 object->desc11[i].SemanticName = object->names11[i].c_str();
             u32 slotOffset[kMaxVBs]{};
             object->elements.resize(count);
             u64 hash = Hash64(&count, sizeof(count), kSeedInputLayout);
-            for (UINT i = 0; i < count; ++i)
+            for (u32 i = 0; i < count; ++i)
             {
                 const gvk::InputElementDesc& s = elements[i];
                 InputLayout::Element& t = object->elements[i];
@@ -960,32 +954,32 @@ gvk::Result Device::CreateInputLayout(const gvk::InputElementDesc* elements, UIN
 // Shaders
 // ============================================================================================
 
-gvk::Result Device::CreateVertexShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::VertexShader** shader)
+gvk::Result Device::CreateVertexShader(const void* bytecode, size_t size, gvk::ClassLinkage* linkage, gvk::VertexShader** shader)
 {
     return CreateShader<VertexShader>(this, Stage::VS, bytecode, size, linkage, shader);
 }
 
-gvk::Result Device::CreateGeometryShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::GeometryShader** shader)
+gvk::Result Device::CreateGeometryShader(const void* bytecode, size_t size, gvk::ClassLinkage* linkage, gvk::GeometryShader** shader)
 {
     return CreateShader<GeometryShader>(this, Stage::GS, bytecode, size, linkage, shader);
 }
 
-gvk::Result Device::CreatePixelShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::PixelShader** shader)
+gvk::Result Device::CreatePixelShader(const void* bytecode, size_t size, gvk::ClassLinkage* linkage, gvk::PixelShader** shader)
 {
     return CreateShader<PixelShader>(this, Stage::PS, bytecode, size, linkage, shader);
 }
 
-gvk::Result Device::CreateHullShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::HullShader** shader)
+gvk::Result Device::CreateHullShader(const void* bytecode, size_t size, gvk::ClassLinkage* linkage, gvk::HullShader** shader)
 {
     return CreateShader<HullShader>(this, Stage::HS, bytecode, size, linkage, shader);
 }
 
-gvk::Result Device::CreateDomainShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::DomainShader** shader)
+gvk::Result Device::CreateDomainShader(const void* bytecode, size_t size, gvk::ClassLinkage* linkage, gvk::DomainShader** shader)
 {
     return CreateShader<DomainShader>(this, Stage::DS, bytecode, size, linkage, shader);
 }
 
-gvk::Result Device::CreateComputeShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::ComputeShader** shader)
+gvk::Result Device::CreateComputeShader(const void* bytecode, size_t size, gvk::ClassLinkage* linkage, gvk::ComputeShader** shader)
 {
     return CreateShader<ComputeShader>(this, Stage::CS, bytecode, size, linkage, shader);
 }
@@ -1204,7 +1198,7 @@ void SamplerState::Destroy()
 // Contexts
 // ============================================================================================
 
-gvk::Result Device::CreateDeferredContext(UINT, gvk::Context** context)
+gvk::Result Device::CreateDeferredContext(u32, gvk::Context** context)
 {
     if (!context)
         return gvk::Result::InvalidArgument;
@@ -1236,7 +1230,7 @@ void Device::GetImmediateContext(gvk::Context** context)
 // Capabilities
 // ============================================================================================
 
-gvk::Result Device::CheckFormatSupport(gvk::Format format, UINT* support)
+gvk::Result Device::CheckFormatSupport(gvk::Format format, u32* support)
 {
     if (!support)
         return gvk::Result::InvalidArgument;
@@ -1248,7 +1242,7 @@ gvk::Result Device::CheckFormatSupport(gvk::Format format, UINT* support)
     g_vk.vkGetPhysicalDeviceFormatProperties(physical, fmt.format, &props);
     const VkFormatFeatureFlags opt = props.optimalTilingFeatures;
     const VkFormatFeatureFlags buf = props.bufferFeatures;
-    UINT s = 0;
+    u32 s = 0;
     // A typeless depth format answers for its texture use; its typed views for sampling.
     if (opt & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT)
     {
@@ -1345,8 +1339,14 @@ gvk::Result Device::Init(const DeviceCreateInfo& info)
         instanceExtensions.list.resize(count);
         g_vk.vkEnumerateInstanceExtensionProperties(nullptr, &count, instanceExtensions.list.data());
     }
-    std::vector<const char*> iext = {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME};
-    for (const char* name : {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME})
+    const auto surfaceExtensions = Platform::surface_extensions();
+    if (surfaceExtensions.empty())
+    {
+        Log("! the system has no window Vulkan could draw into");
+        return gvk::Result::Unsupported;
+    }
+    std::vector<const char*> iext(surfaceExtensions.begin(), surfaceExtensions.end());
+    for (const char* name : surfaceExtensions)
     {
         if (!instanceExtensions.Has(name))
         {
@@ -1432,7 +1432,7 @@ gvk::Result Device::Init(const DeviceCreateInfo& info)
     }
 
     // ---- physical device ----
-    physical = PickPhysicalDevice(instance, info.adapterLuid);
+    physical = PickPhysicalDevice(instance, info.adapter);
     if (!physical)
     {
         Log("! no Vulkan 1.3 device");
@@ -2380,7 +2380,7 @@ void Device::EndFrame(u64 lastValue, bool early)
             int at = 0;
             for (u32 i = 0; i < SubmitProbes::kPlaces && at < int(sizeof(places)) - 32; ++i)
                 at += snprintf(places + at, sizeof(places) - at, " %.3f/%llu", probes.idleNs[i] / 1e6 / kStatsFrames,
-                    probes.gapsOver100us[i] / kStatsFrames);
+                    static_cast<unsigned long long>(probes.gapsOver100us[i] / kStatsFrames));
             Log("* GPU per frame: %.2f ms working, %.2f ms idle between submissions, longest gap %.2f ms; idle ms / gaps "
                 "over 0.1 ms before submission 1..7 of the frame and the present copy:%s",
                 probes.busyNs / 1e6 / kStatsFrames, idle / 1e6 / kStatsFrames, probes.maxGapNs / 1e6, places);
@@ -2496,7 +2496,7 @@ gvk::Result CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk
     return gvk::Result::Ok;
 }
 
-bool ProbeAdapter(const LUID& adapterLuid, char* reason, size_t reasonSize)
+bool ProbeAdapter(const AdapterId& adapter, char* reason, size_t reasonSize)
 {
     Reason(reason, reasonSize, "%s", "");
     if (!g_vk.LoadLoader())
@@ -2529,7 +2529,7 @@ bool ProbeAdapter(const LUID& adapterLuid, char* reason, size_t reasonSize)
     {
         const Api saved = g_vk;
         g_vk = api;
-        const VkPhysicalDevice physical = PickPhysicalDevice(instance, adapterLuid);
+        const VkPhysicalDevice physical = PickPhysicalDevice(instance, adapter);
         if (!physical)
             Reason(reason, reasonSize, "no Vulkan 1.3 device");
         else

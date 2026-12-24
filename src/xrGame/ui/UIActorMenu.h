@@ -465,16 +465,16 @@ public:
     CUIActorMenu();
     virtual ~CUIActorMenu();
 
-    virtual bool StopAnyMove();
+    virtual bool StopAnyMove() override;
     bool NeedCenterCursor() const override;
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
-    virtual void Draw();
-    virtual void Update();
-    virtual void Show(bool status);
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;
+    virtual void Draw() override;
+    virtual void Update() override;
+    virtual void Show(bool status) override;
     void ShowDialog(bool bDoHideIndicators) override;
 
-    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
+    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
+    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
     void PadHints(xr_vector<SPadHint>& hints) const override;
 
     void ShowMessage(pcstr message, pcstr staticMessage = nullptr, float staticMsgTtl = -1.0f);

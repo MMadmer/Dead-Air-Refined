@@ -71,18 +71,7 @@ TexloadState& texload()
 
 thread_local DaTexloadOf t_of = DaTexloadOf::Frame;
 
-double qpc_ticks_per_ms()
-{
-    static const double ticks = []
-    {
-        LARGE_INTEGER frequency;
-        QueryPerformanceFrequency(&frequency);
-        return double(frequency.QuadPart) / 1000.0;
-    }();
-    return ticks;
-}
-
-float ticks_to_ms(u64 ticks) { return float(double(ticks) / qpc_ticks_per_ms()); }
+float ticks_to_ms(u64 ticks) { return float(double(ticks) / (CPU::qpc_freq / 1000)); }
 
 float p95(xr_vector<float> times)
 {
@@ -165,13 +154,7 @@ DaGeometryTimer::~DaGeometryTimer()
     Msg("* [texload] geometry %s: %.0f ms (cpu)", file, ms);
 }
 
-u64 da_texload_ticks()
-{
-    LARGE_INTEGER now;
-    QueryPerformanceCounter(&now);
-    return u64(now.QuadPart);
-}
-
+u64 da_texload_ticks() { return CPU::QPC(); }
 float da_texload_ms_since(u64 ticks) { return ticks_to_ms(da_texload_ticks() - ticks); }
 
 void da_texload_note(const DaTexloadSample& sample)

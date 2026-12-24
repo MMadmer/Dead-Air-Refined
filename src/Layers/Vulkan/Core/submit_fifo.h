@@ -8,8 +8,6 @@
 
 #include "xrCore/Platform/Thread.h"
 
-#include <windows.h>
-
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
@@ -33,7 +31,7 @@ public:
         m_stop = false;
         m_thread = std::thread([this, run, name]() mutable {
             Platform::set_thread_name(name);
-            SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+            Platform::set_thread_priority(Platform::ThreadPriority::above_normal);
             Loop(run);
         });
         m_running.store(true, std::memory_order_release);

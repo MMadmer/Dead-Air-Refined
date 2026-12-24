@@ -170,7 +170,7 @@ bool Retain(Device* device, u64 hash, ShaderRef& out)
         if (it->second.device != device)
             continue;
         // A shader whose last reference went is being destroyed: never revived.
-        ULONG refs = it->second.refs->load(std::memory_order_relaxed);
+        u32 refs = it->second.refs->load(std::memory_order_relaxed);
         while (refs && !it->second.refs->compare_exchange_weak(refs, refs + 1, std::memory_order_acq_rel))
         {
         }
@@ -184,25 +184,6 @@ bool Retain(Device* device, u64 hash, ShaderRef& out)
 }
 
 // ---- the file -------------------------------------------------------------------------------------
-
-bool ReadBytes(const std::wstring& path, std::vector<u8>& out)
-{
-    out.clear();
-    FILE* file = nullptr;
-    if (_wfopen_s(&file, path.c_str(), L"rb") || !file)
-        return false;
-    std::fseek(file, 0, SEEK_END);
-    const long size = std::ftell(file);
-    std::fseek(file, 0, SEEK_SET);
-    bool ok = size > 0 && size_t(size) <= kMaxJournalBytes;
-    if (ok)
-    {
-        out.resize(size_t(size));
-        ok = std::fread(out.data(), 1, out.size(), file) == out.size();
-    }
-    std::fclose(file);
-    return ok;
-}
 
 struct Reader
 {
@@ -358,7 +339,7 @@ void WithdrawShaders(const Device* device)
 
 struct PipelineCache::Journal
 {
-    std::wstring path; // empty: this session only
+    std::filesystem::path path; // empty: this session only
     u32 features = 0;
     std::mutex lock;   // entries, generation, dirty, shippedMerged, queued
     std::unordered_map<u64, Entry> entries;
@@ -390,16 +371,9 @@ void PipelineCache::OpenJournal()
     try
     {
         // pipelines.bin -> pipelines.journal
-        std::wstring path = m_path;
-        const size_t dot = path.find_last_of(L'.');
-        const size_t slash = path.find_last_of(L"\\/");
-        if (dot != std::wstring::npos && (slash == std::wstring::npos || dot > slash))
-            path.resize(dot);
-        path += L".journal";
-        m_journal->path = path;
-        std::vector<u8> file;
+        m_journal->path = std::filesystem::path(m_path).replace_extension(".journal");
         u32 generation = 0;
-        if (ReadBytes(path, file))
+        if (const std::vector<u8> file = ReadWholeFile(m_journal->path, kMaxJournalBytes); !file.empty())
         {
             if (Parse(file.data(), file.size(), m_journal->entries, &generation, false))
                 Log("* pipeline journal: %zu pipelines", m_journal->entries.size());
@@ -523,7 +497,7 @@ void PipelineCache::SaveJournal()
             j->dirty = false;
             data = Serialize(j->entries, j->generation);
         }
-        if (const std::error_code error = Platform::replace_file(std::filesystem::path(j->path), Platform::bytes_of(data), false))
+        if (const std::error_code error = Platform::replace_file(j->path, Platform::bytes_of(data), false))
         {
             Log("~ pipeline journal could not be written (error %d)", error.value());
             std::lock_guard lock(j->lock);
@@ -707,7 +681,7 @@ void PipelineCache::PrewarmOne(u64 key)
                 // The input signature is the vertex shader's container.
                 const Shader* vs = refs[0].shader;
                 made = !vs->signature.empty() &&
-                    gvk::Succeeded(m_device->CreateInputLayout(elements.data(), UINT(elements.size()), vs->signature.data(),
+                    gvk::Succeeded(m_device->CreateInputLayout(elements.data(), u32(elements.size()), vs->signature.data(),
                         vs->signature.size(), &layout.object)) &&
                     static_cast<InputLayout*>(layout.object)->hash == f.layoutHash;
             }

@@ -21,10 +21,10 @@ static void ApplyTexgen(CBackend& cmd_list, const Fmatrix& mVP)
 
     Fmatrix mTexelAdjust =
     {
-        0.5f, 0.0f, 0.0f, 0.0f,
-        0.0f, -0.5f, 0.0f, 0.0f,
-        0.0f, 0.0f, 1.0f, 0.0f,
-        0.5f, 0.5f, 0.0f, 1.0f
+        {0.5f, 0.0f, 0.0f}, 0.0f,
+        {0.0f, -0.5f, 0.0f}, 0.0f,
+        {0.0f, 0.0f, 1.0f}, 0.0f,
+        {0.5f, 0.5f, 0.0f}, 1.0f
     };
 
     mTexgen.mul(mTexelAdjust, mVP);

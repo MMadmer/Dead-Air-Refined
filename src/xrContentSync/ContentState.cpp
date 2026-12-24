@@ -10,8 +10,6 @@
 
 #include <fstream>
 
-#include <windows.h>
-
 namespace
 {
 void strip_eol(std::string& line)
@@ -46,9 +44,8 @@ bool WriteLatch(const std::filesystem::path& path, const std::string& version, R
     if (!output)
         return false;
 
-    FILETIME now{};
-    GetSystemTimeAsFileTime(&now);
-    const std::uint64_t stamp = (static_cast<std::uint64_t>(now.dwHighDateTime) << 32) | now.dwLowDateTime;
+    // In the units of FileTime.
+    const auto stamp = static_cast<std::uint64_t>(std::filesystem::file_time_type::clock::now().time_since_epoch().count());
 
     output << "schema=" << ContentManifest::SchemaIncomplete << '\n';
     output << "version=" << (version.empty() ? "0.0.0" : version) << '\n';
@@ -75,11 +72,9 @@ void ClearLatch(const std::filesystem::path& path)
 
 std::uint64_t FileTime(const std::filesystem::path& path)
 {
-    WIN32_FILE_ATTRIBUTE_DATA attributes{};
-    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &attributes))
-        return 0;
-    return (static_cast<std::uint64_t>(attributes.ftLastWriteTime.dwHighDateTime) << 32) |
-        attributes.ftLastWriteTime.dwLowDateTime;
+    std::error_code error;
+    const std::filesystem::file_time_type written = std::filesystem::last_write_time(path, error);
+    return error ? 0 : static_cast<std::uint64_t>(written.time_since_epoch().count());
 }
 
 Cache LoadCache(const std::filesystem::path& path)

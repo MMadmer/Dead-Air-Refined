@@ -2,6 +2,7 @@
 
 #include "Layers/Vulkan/Core/gvk_system.h"
 #include "xrCore/ProductVersion.h"
+#include "xrCore/Platform/File.h"
 
 #include "Layers/Vulkan/Core/vk_api.h"
 
@@ -21,7 +22,7 @@ bool GetHardwareSignature(u32& signature)
     signature = crc32(&HARDWARE_CACHE_VERSION, sizeof(HARDWARE_CACHE_VERSION));
     for (gvk::AdapterDesc description : adapters)
     {
-        description.AdapterLuid = {}; // another one at every boot
+        description.Id = {}; // another one at every boot
         signature = crc32(&description, sizeof(description), signature);
     }
     const u32 adapterCount = u32(adapters.size());
@@ -58,17 +59,13 @@ void SaveCachedPass(pcstr cachePath, u32 signature)
 
 namespace
 {
-// The Vulkan loader of the system; a driver update changes the hardware signature already.
+// Vulkan's library of the system; a driver update changes the hardware signature already.
 u32 GetVulkanRuntimeSignature(u32 signature)
 {
-    wchar_t path[MAX_PATH]{};
-    const UINT length = GetSystemDirectoryW(path, MAX_PATH);
-    WIN32_FILE_ATTRIBUTE_DATA data{};
-    if (length && length < MAX_PATH && wcscat_s(path, L"\\vulkan-1.dll") == 0 &&
-        GetFileAttributesExW(path, GetFileExInfoStandard, &data))
+    if (const auto library = Platform::file_info(gvk::LoaderFile().c_str()))
     {
-        signature = crc32(&data.nFileSizeLow, sizeof(data.nFileSizeLow), signature);
-        signature = crc32(&data.ftLastWriteTime, sizeof(data.ftLastWriteTime), signature);
+        signature = crc32(&library->size, sizeof(library->size), signature);
+        signature = crc32(&library->modified, sizeof(library->modified), signature);
     }
     return signature;
 }
@@ -94,7 +91,7 @@ bool ProbeVulkan(pstr reason, size_t reasonSize)
         xr_strcpy(reason, reasonSize, "no Vulkan adapter");
         return false;
     }
-    return gvk::ProbeAdapter(adapters.front().AdapterLuid, reason, reasonSize);
+    return gvk::ProbeAdapter(adapters.front().Id, reason, reasonSize);
 }
 } // namespace
 

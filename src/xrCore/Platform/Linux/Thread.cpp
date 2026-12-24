@@ -54,6 +54,9 @@ thread_local char t_name[64]{};
 void set_thread_name(pcstr name)
 {
     strncpy(t_name, name, sizeof(t_name) - 1);
+    // The first thread's name is the program's own to every other program.
+    if (gettid() == getpid())
+        return;
     char kept[16]{};
     strncpy(kept, name, sizeof(kept) - 1);
     pthread_setname_np(pthread_self(), kept);
@@ -61,6 +64,8 @@ void set_thread_name(pcstr name)
 
 std::string thread_name()
 {
+    if (*t_name)
+        return t_name;
     char name[16]{};
     pthread_getname_np(pthread_self(), name, sizeof(name));
     return name;

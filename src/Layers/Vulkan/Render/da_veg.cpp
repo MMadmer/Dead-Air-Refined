@@ -314,7 +314,7 @@ float named(pcstr v, std::initializer_list<pcstr> names)
     u32 i = 0;
     for (pcstr n : names)
     {
-        if (!_strnicmp(v, n, xr_strlen(n)))
+        if (!xr_strnicmp(v, n, xr_strlen(n)))
             return float(i);
         ++i;
     }
@@ -996,7 +996,7 @@ void frame_record_fill(Population& P, u32 i, u32 slot)
     // field's noise twice.
     const Latch& L = g.latch;
     const float x = I.row[0][3], z = I.row[2][3];
-    const auto wind = [&L, x, z](const Fvector4& f, u32& w_dir, u32& w_push) {
+    const auto wind = [&](const Fvector4& f, u32& w_dir, u32& w_push) {
         const float gust = da_wind_field_gust(x, z, f.x, f.y);
         const float ang = da_wind_dev_angle(da_wind_field_dev(x, z, f.x, f.y), f.z);
         const float sa = std::sin(ang), ca = std::cos(ang);
@@ -1269,7 +1269,7 @@ void build_frame()
         std::sort(P.view_order.begin(), P.view_order.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
         // A cascade's plants from the sun's side on: the map's depth test turns the texels of the ones behind away before
         // their shader runs. A map is the same in any order.
-        std::stable_sort(P.cascade_order.begin(), P.cascade_order.end(), [&P, &L](const auto& a, const auto& b) {
+        std::stable_sort(P.cascade_order.begin(), P.cascade_order.end(), [&](const auto& a, const auto& b) {
             if (a.first != b.first)
                 return a.first < b.first;
             return P.instances[a.second].bound.P.dotproduct(L.sun) > P.instances[b.second].bound.P.dotproduct(L.sun);
@@ -1493,7 +1493,7 @@ void bend_dispatch(CBackend& cmd, u32 first, u32 count)
     cmd.set_Resource(gvk::Stage::CS, 2, g.inst_b.srv);
     cmd.set_Resource(gvk::Stage::CS, 7, g.bend_jobs_b.srv);
     gvk::Context* ctx = HW.get_context(cmd.context_id);
-    const UINT initial = ~0u;
+    const u32 initial = ~0u;
     ctx->CSSetUnorderedAccessViews(0, 1, &g.bend_b.uav, &initial);
     cmd.Compute(gx, gy, 1);
     gvk::UnorderedAccessView* none = nullptr;
@@ -1962,7 +1962,7 @@ bool mesh_cut(CBackend& cmd, const MeshShaders& s, const GpuBuffer& items, const
     cmd.set_Resource(gvk::Stage::CS, 2, g.inst_b.srv);
     cmd.set_Resource(gvk::Stage::CS, 9, items.srv);
     cmd.set_Resource(gvk::Stage::CS, 10, table.srv);
-    const UINT initial[2] = {~0u, ~0u};
+    const u32 initial[2] = {~0u, ~0u};
     gvk::UnorderedAccessView* uavs[2] = {out.uav, args.uav};
     gvk::UnorderedAccessView* none[2]{};
     ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);

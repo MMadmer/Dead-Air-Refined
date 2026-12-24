@@ -74,7 +74,7 @@ void publish(u32 dim, const u16* texels)
 
     gvk::SubresourceData init{};
     init.pSysMem = texels;
-    init.SysMemPitch = UINT(dim * 4 * sizeof(u16));
+    init.SysMemPitch = u32(dim * 4 * sizeof(u16));
 
     gvk::Texture2D* surface = nullptr;
     CHK_DX(HW.pDevice->CreateTexture2D(&desc, &init, &surface));
@@ -105,7 +105,7 @@ void publish_fill(u32 dim, const u16* texels)
 
     gvk::SubresourceData init{};
     init.pSysMem = texels;
-    init.SysMemPitch = UINT(dim * sizeof(u16));
+    init.SysMemPitch = u32(dim * sizeof(u16));
 
     gvk::Texture2D* surface = nullptr;
     CHK_DX(HW.pDevice->CreateTexture2D(&desc, &init, &surface));
@@ -134,7 +134,7 @@ void publish_class(u32 dim, const u8* texels)
 
     gvk::SubresourceData init{};
     init.pSysMem = texels;
-    init.SysMemPitch = UINT(dim);
+    init.SysMemPitch = u32(dim);
 
     gvk::Texture2D* surface = nullptr;
     CHK_DX(HW.pDevice->CreateTexture2D(&desc, &init, &surface));

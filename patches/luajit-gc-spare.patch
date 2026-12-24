@@ -44,3 +44,15 @@ index b9ef3ec..3976ddf 100644
  /* The userdata at idx needs no finalizer. Call right after creating it. */
  LUA_API void luaJIT_udata_nofinalize(lua_State *L, int idx);
  
+diff --git a/src/lj_lex.c b/src/lj_lex.c
+--- a/src/lj_lex.c
++++ b/src/lj_lex.c
+@@ -411,7 +411,7 @@
+         while (!lex_iseol(ls) && ls->c != LEX_EOF)
+           lex_next(ls);
+         continue;
+-      } else if (ls->c == '*') { /* Long comment /* =*[...]=* */
++      } else if (ls->c == '*') { /* Long comment, as C has them. */
+         lex_next(ls);
+         while (ls->c != LEX_EOF) {
+           if (ls->c == '*') {

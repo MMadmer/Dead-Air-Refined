@@ -267,10 +267,10 @@ private:
 
 public:
     // UIWindow overriding
-    virtual void Draw();
-    virtual void Update();
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
+    virtual void Draw() override;
+    virtual void Update() override;
+    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;
 
     void OnDragEvent(CUIDragItem* drag_item, bool b_receive);
 
@@ -310,7 +310,7 @@ public:
     pcstr GetDebugType() override { return "CUICellContainer"; }
 
 protected:
-    virtual void Draw();
+    virtual void Draw() override;
     void DrawBlocker() const;
     // the cells as shapes, in place of the ui_grid texture
     void DrawShapeCells(const Irect& visible, bool dragArea, const Ivector2& dragCell, const Ivector2& dragSize);

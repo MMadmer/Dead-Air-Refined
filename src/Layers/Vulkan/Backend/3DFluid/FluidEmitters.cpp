@@ -79,12 +79,6 @@ void CFluidEmitters::ApplyDensity(const CEmitter& Emitter)
 
     float fRadius = Emitter.m_fRadius;
 
-    switch (Emitter.m_eType)
-    {
-    case ET_SimpleDraught:
-        break;
-    }
-
     // Color is the density of the smoke. We use a sinusoidal function of 't' to make it more interesting.
     // static float t = 0.0f;
     // t += 0.05f;
@@ -116,9 +110,8 @@ void CFluidEmitters::ApplyVelocity(const CEmitter& Emitter)
     float fRadius = Emitter.m_fRadius;
     Fvector FlowVelocity = Emitter.m_vFlowVelocity;
 
-    switch (Emitter.m_eType)
+    if (Emitter.m_eType == ET_SimpleDraught)
     {
-    case ET_SimpleDraught:
         float fPeriod = Emitter.m_DraughtParams.m_fPeriod;
         if (fPeriod < 0.0001f)
             fPeriod = 0.0001f;
@@ -126,7 +119,6 @@ void CFluidEmitters::ApplyVelocity(const CEmitter& Emitter)
             Emitter.m_DraughtParams.m_fAmp *
             _sin(float(std::fmod(Device.clock.simSeconds + Emitter.m_DraughtParams.m_fPhase, fPeriod)) * (2.0f * float(PI)) / fPeriod);
         FlowVelocity.mul(fFactor);
-        break;
     }
 
     RCache.set_c("size", fRadius);

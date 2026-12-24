@@ -224,6 +224,7 @@ IC void CSQuadTree::nearest(const Fvector& position, float radius, xr_vector<_ob
         nearest(position, radius, objects, node->m_neighbours[index], next_center, distance, depth + 1);
 
         if (_abs(position.x - center.x) < radius)
+        {
             if (position.x > center.x)
             {
                 if (index > 1)
@@ -235,6 +236,7 @@ IC void CSQuadTree::nearest(const Fvector& position, float radius, xr_vector<_ob
                 nearest(position, radius, objects, node->m_neighbours[!index ? 2 : 3],
                     next_center.set(center.x + distance, center.y, center.z + (!index ? -1 : 1) * distance), distance,
                     depth + 1);
+        }
     }
 }
 

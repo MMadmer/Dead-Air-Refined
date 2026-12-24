@@ -27,6 +27,14 @@
 #define XR_TARGET(features) __attribute__((target(features)))
 #endif
 
+// Where the function that asks was called from.
+#ifdef _MSC_VER
+#include <intrin.h>
+#define RETURN_ADDRESS() _ReturnAddress()
+#else
+#define RETURN_ADDRESS() __builtin_return_address(0)
+#endif
+
 // XXX: remove IC/ICF/ICN
 #define IC                      inline
 #define ICF                     FORCE_INLINE

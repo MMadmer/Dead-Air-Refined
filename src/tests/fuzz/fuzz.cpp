@@ -85,14 +85,13 @@ const std::string& game_folder()
             std::filesystem::create_directories(root / "gamedata" / part);
         std::filesystem::create_directories(root / "database");
         std::ofstream(module / "mod.ltx") << "[module]\nid = foreign\nmode = *\n";
-        const std::string config = (root / "fsgame.ltx").string();
-        std::ofstream(config) << "$app_data_root$ = false|false|$fs_root$|appdata\\\n"
+        std::ofstream(root / "fsgame.ltx") << "$app_data_root$ = false|false|$fs_root$|appdata\\\n"
                                  "$game_data$ = true|false|$fs_root$|gamedata\\\n"
                                  "$game_config$ = true|false|$game_data$|configs\\\n"
                                  "$game_levels$ = true|false|$game_data$|levels\\\n"
                                  "$level$ = false|false|$game_levels$\n";
-        FS._initialize(config.c_str());
-        return root.string() + "\\";
+        FS._initialize(Platform::full_path((root / "fsgame.ltx").string().c_str()).c_str());
+        return Platform::full_path((root / "").string().c_str());
     }();
     return folder;
 }
@@ -105,6 +104,6 @@ const std::string& module_folder()
 
 void write(const std::string& path, Bytes bytes)
 {
-    std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+    std::ofstream(Platform::native_path(path.c_str()), std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
 }
 } // namespace fuzz

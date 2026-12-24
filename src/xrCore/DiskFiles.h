@@ -7,6 +7,10 @@
 #include "xrCommon/xr_string.h"
 #include "xrCommon/xr_vector.h"
 
+#include <filesystem>
+#include <string>
+#include <string_view>
+
 // The files of the disk the engine reaches by their paths, beside the index of its file system. Its names are lower case
 // more often than not, and mean the files they would mean on a disk that does not tell names by case.
 
@@ -31,6 +35,22 @@ public:
 private:
     void find();
 };
+
+// The same for the standard library's own functions.
+[[nodiscard]] inline std::filesystem::path DiskPath(pcstr path) { return Platform::native_path(DiskName(path)); }
+
+// The last part of a path of the engine, and that without its extension.
+[[nodiscard]] constexpr std::string_view LastName(std::string_view path)
+{
+    const size_t end = path.find_last_of("\\/");
+    return end == path.npos ? path : path.substr(end + 1);
+}
+[[nodiscard]] constexpr std::string_view LastNameStem(std::string_view path)
+{
+    const std::string_view name = LastName(path);
+    const size_t dot = name.rfind('.');
+    return dot ? name.substr(0, dot) : name;
+}
 
 enum class DiskRead
 {

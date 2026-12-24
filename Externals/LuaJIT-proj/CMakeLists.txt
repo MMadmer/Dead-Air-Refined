@@ -138,6 +138,10 @@ add_library(xrLuaJIT STATIC ${LUAJIT_SOURCES})
 add_library(LuaJIT SHARED EXCLUDE_FROM_ALL ${LUAJIT_SOURCES})
 target_compile_definitions(LuaJIT PRIVATE LUA_BUILD_AS_DLL)
 set_target_properties(LuaJIT PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${XRAY_COMPILE_OUTPUT_FOLDER}/tools")
+if (NOT WIN32)
+    target_compile_options(xrLuaJIT PRIVATE
+        "$<$<COMPILE_LANGUAGE:C>:SHELL:-include \"${CMAKE_CURRENT_SOURCE_DIR}/script_files.h\">")
+endif()
 
 foreach (_target xrLuaJIT LuaJIT)
     # The generated directory is public: lua.hpp includes luajit.h.

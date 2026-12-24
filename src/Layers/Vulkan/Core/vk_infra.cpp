@@ -6,6 +6,8 @@
 // set layouts and pools, null resources and query pools.
 #include "vk_layer.h"
 
+#include "xrCore/Platform/System.h"
+
 #include <algorithm>
 #include <bit>
 #include <cstdarg>
@@ -94,7 +96,7 @@ void WriteLine(const char* fmt, va_list args)
             sink(line);
         line[length] = '\n';
         line[length + 1] = 0;
-        OutputDebugStringA(line);
+        Platform::debugger_print(line);
     }
     catch (...)
     {
@@ -291,8 +293,8 @@ constexpr VkAccessFlags2 kWriteAccess = VK_ACCESS_2_SHADER_WRITE_BIT | VK_ACCESS
     VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
 } // namespace
 
-void StreamedAllocations(UINT mode) { t_streamed = mode; }
-UINT StreamedAllocationsMode() { return t_streamed; }
+void StreamedAllocations(u32 mode) { t_streamed = mode; }
+u32 StreamedAllocationsMode() { return t_streamed; }
 
 // ============================================================================================
 // Logging, hashing, formats
@@ -757,7 +759,7 @@ bool MemoryAllocator::Init(Device* device)
 
     auto find = [&](VkMemoryPropertyFlags required, VkMemoryPropertyFlags preferred, VkMemoryPropertyFlags avoid) {
         u32 best = ~0u;
-        int bestScore = -1;
+        int bestScore = 0;
         for (u32 i = 0; i < m_props.memoryTypeCount; ++i)
         {
             const VkMemoryPropertyFlags flags = m_props.memoryTypes[i].propertyFlags;
@@ -769,7 +771,8 @@ bool MemoryAllocator::Init(Device* device)
             int score = 1;
             score += std::popcount(flags & preferred) * 4;
             score -= std::popcount(flags & avoid) * 3;
-            if (score > bestScore)
+            // (A card that shares the computer's memory may have one type alone: the one to avoid.)
+            if (best == ~0u || score > bestScore)
             {
                 bestScore = score;
                 best = i;

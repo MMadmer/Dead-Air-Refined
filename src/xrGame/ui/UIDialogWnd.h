@@ -25,7 +25,7 @@ public:
     CUIDialogWnd(pcstr window_name);
     virtual ~CUIDialogWnd();
 
-    virtual void Show(bool status);
+    virtual void Show(bool status) override;
 
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
     bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action) override;

@@ -87,9 +87,8 @@ public:
 
         params(vec_arg cohesion_factor, vec_arg separation_factor, float max_separate_range,
             float min_factor_dist = base::s_min_factor_dist, vec (*pf_random_dir)() = &detail::random_vec)
-            : base::params(min_factor_dist), pf_random_dir(pf_random_dir),
-              cohesion_factor(cohesion_factor), separation_factor(separation_factor),
-              max_separate_range(max_separate_range)
+            : base::params(min_factor_dist), cohesion_factor(cohesion_factor), separation_factor(separation_factor),
+              max_separate_range(max_separate_range), pf_random_dir(pf_random_dir)
         {
         }
 

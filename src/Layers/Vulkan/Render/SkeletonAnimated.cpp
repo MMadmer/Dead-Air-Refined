@@ -332,7 +332,7 @@ u32 CKinematicsAnimated::LL_MotionFrames(MotionID id)
 }
 
 void CKinematicsAnimated::IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID motion_ID, BOOL bMixing,
-    float blendAccrue, float /*blendFalloff*/, float Speed, BOOL noloop, PlayCallback Callback, LPVOID CallbackParam)
+    float blendAccrue, float /*blendFalloff*/, float Speed, BOOL noloop, PlayCallback Callback, void* CallbackParam)
 {
     VERIFY(channel < MAX_CHANNELS);
     // Setup blend params
@@ -382,7 +382,7 @@ void CKinematicsAnimated::IFXBlendSetup(
     B.playing = true;
 }
 BlendRef CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bMixing, float blendAccrue,
-    float blendFalloff, float Speed, BOOL noloop, PlayCallback Callback, LPVOID CallbackParam, u8 channel /*=0*/)
+    float blendFalloff, float Speed, BOOL noloop, PlayCallback Callback, void* CallbackParam, u8 channel /*=0*/)
 {
     // validate and unroll
     if (!motion_ID.valid())
@@ -447,7 +447,7 @@ BlendRef CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bM
     return motion;
 }
 BlendRef CKinematicsAnimated::LL_PlayCycle(
-    u16 part, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam, u8 channel /*=0*/)
+    u16 part, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, void* CallbackParam, u8 channel /*=0*/)
 {
     if (!motion_id_usable(motion_ID, "LL_PlayCycle"))
         return {};
@@ -457,14 +457,14 @@ BlendRef CKinematicsAnimated::LL_PlayCycle(
         Callback, CallbackParam, channel);
 }
 BlendRef CKinematicsAnimated::PlayCycle(
-    LPCSTR N, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam, u8 channel /*= 0*/)
+    LPCSTR N, BOOL bMixIn, PlayCallback Callback, void* CallbackParam, u8 channel /*= 0*/)
 {
     MotionID motion_ID = ID_Cycle(N);
     R_ASSERT3_CURE(motion_ID.valid(), "! MODEL: can't find cycle:", N, { return {}; });
     return PlayCycle(motion_ID, bMixIn, Callback, CallbackParam, channel);
 }
 BlendRef CKinematicsAnimated::PlayCycle(
-    MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam, u8 channel /*= 0*/)
+    MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, void* CallbackParam, u8 channel /*= 0*/)
 {
     if (!motion_id_usable(motion_ID, "PlayCycle"))
         return {};
@@ -475,7 +475,7 @@ BlendRef CKinematicsAnimated::PlayCycle(
 }
 
 BlendRef CKinematicsAnimated::PlayCycle(
-    u16 partition, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam, u8 channel /*= 0*/)
+    u16 partition, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, void* CallbackParam, u8 channel /*= 0*/)
 {
     if (!motion_id_usable(motion_ID, "PlayCycle(partition)"))
         return {};

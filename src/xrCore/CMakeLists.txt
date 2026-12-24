@@ -272,12 +272,14 @@ else()
         Platform/Linux/Names.h
         Platform/Linux/Program.cpp
         Platform/Linux/Sampler.cpp
+        Platform/Linux/ScriptFiles.cpp
         Platform/Linux/Shortcuts.cpp
         Platform/Linux/StackTrace.cpp
         Platform/Linux/System.cpp
         Platform/Linux/Thread.cpp
         Platform/Linux/ThreadState.h
         Platform/Linux/VideoFile.cpp
+        Platform/Linux/WideText.cpp
     )
 endif()
 target_sources_grouped(TARGET xrCore NAME "Platform\\System" FILES ${XRAY_PLATFORM_SOURCES})

@@ -1,6 +1,6 @@
 # Microsoft DirectX Shader Compiler 1.10.2611 (vendored subset)
 
-The shader compiler of the Vulkan renderer (`xrRender_R6.dll`): the engine's HLSL shaders compiled to
+The shader compiler of the Vulkan renderer: the engine's HLSL shaders compiled to
 SPIR-V, native passes (ray tracing, mesh shaders) included. Plain vendor drop, not a submodule;
 nothing here is modified.
 
@@ -23,9 +23,15 @@ nothing here is modified.
 
 22,462,304 bytes (21.4 MiB) added to the game package.
 
+- `bin/linux-x64/libdxcompiler.so` and `include/dxc/{dxcapi.h,WinAdapter.h}` (the interface, which the Windows SDK has on
+  Windows): from the same release's `linux_dxc_2026_11_25.x86_x64.tar.gz` (13,397,882 bytes, SHA-256
+  `71ee050836a94a9086dd8dfae37c7aa82e7bec55743f4601c3c38d6fb648f005`, checked after download). The library:
+  31,977,312 bytes, SHA-256 `52876ddc5f6ebbb1e7004c588c36f9751267d0833df154eefe7941576b96a637`. Used by the build for Linux
+  alone.
+
 - Licence files: `LICENSE-MS.txt`, `LICENSE-LLVM.txt`, `LICENCE-MIT.txt`, unchanged.
 
-Left out on purpose: headers (`dxcapi.h` and `d3d12shader.h` come from the Windows SDK 10.0.26100,
+Left out on purpose: headers for Windows (`dxcapi.h` and `d3d12shader.h` come from the Windows SDK 10.0.26100,
 whose COM interfaces match this release), import libraries (the DLLs are loaded by absolute path),
 `dxc.exe`, `dxv.exe`, the x86 and arm64 builds.
 
@@ -34,7 +40,7 @@ whose COM interfaces match this release), import libraries (the DLLs are loaded 
 CMake (`cmake/XRay.Dependencies.cmake`): `XRAY_DXC_RUNTIME_FILES` lists the DLL;
 `xray_stage_windows_runtime` copies it next to `xrEngine.exe`, and
 `packaging/dead-air-x64/installer/runtime-files.txt` lists it. The renderer loads `dxcompiler.dll`
-from the executable's directory with `LoadLibraryExW` and the full path.
+from the program's directory by its full path.
 
 ## Obligations (Microsoft Software License Terms, `LICENSE-MS.txt`)
 

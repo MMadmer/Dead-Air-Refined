@@ -155,10 +155,10 @@ void shadow_xforms(light* L, Fmatrix& shadow, Fmatrix& lmap)
     const float bias = ps_r2_ls_depth_bias;
     const auto frame = [&](float dim, float sx, float sy, Fmatrix& out) {
         const Fmatrix adjust = {
-            dim / 2.f, 0.0f, 0.0f, 0.0f,
-            0.0f, -dim / 2.f, 0.0f, 0.0f,
-            0.0f, 0.0f, range, 0.0f,
-            dim / 2.f + sx + texel, dim / 2.f + sy + texel, bias, 1.0f
+            {dim / 2.f, 0.0f, 0.0f}, 0.0f,
+            {0.0f, -dim / 2.f, 0.0f}, 0.0f,
+            {0.0f, 0.0f, range}, 0.0f,
+            {dim / 2.f + sx + texel, dim / 2.f + sy + texel, bias}, 1.0f
         };
         Fmatrix project;
         project.mul(adjust, L->X.S.project);
@@ -425,8 +425,8 @@ DaLvAir da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const 
     // Into the frame's own region of the buffer, before anything of the draws is bound.
     gvk::Context* ctx = HW.get_context(cmd_list.context_id);
     {
-        const gvk::Box box{ UINT(g.used * sizeof(DaLvLight)), 0, 0,
-            UINT((g.used + g.records.size()) * sizeof(DaLvLight)), 1, 1 };
+        const gvk::Box box{ u32(g.used * sizeof(DaLvLight)), 0, 0,
+            u32((g.used + g.records.size()) * sizeof(DaLvLight)), 1, 1 };
         ctx->UpdateSubresource(g.buf, 0, &box, g.records.data(), 0, 0);
     }
     // Rays do the lamps in the air at once (da_rt_air_lamps_pass).

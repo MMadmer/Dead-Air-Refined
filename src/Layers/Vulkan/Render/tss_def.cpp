@@ -396,10 +396,10 @@ void SimulatorStates::UpdateDesc(gvk::SamplerDesc descArray[gvk::COMMONSHADER_SA
             break;
 
             case XRDX11SAMP_MINLOD:
-                desc.MinLOD = (FLOAT)S.v3;
+                desc.MinLOD = (float)S.v3;
                 break;
 
-            case gvk::SAMP_MAXMIPLEVEL: desc.MaxLOD = (FLOAT)S.v3; break;
+            case gvk::SAMP_MAXMIPLEVEL: desc.MaxLOD = (float)S.v3; break;
             }
         }
     }

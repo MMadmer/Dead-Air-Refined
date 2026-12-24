@@ -1,11 +1,10 @@
 # Read by ctest: a test for every suite the sources of GrizzlyTests hold, so that a new suite needs no configuration.
-# The including file says GRIZZLY_TESTS (the program), GRIZZLY_TESTS_FOLDER (this one) and, where only some suites are built,
-# GRIZZLY_TESTS_SUITES (their files). A game for the tests that read one is the folder in GRIZZLY_TESTS_GAME of the
-# environment: its files are only read, and without it those tests are skipped.
-if (GRIZZLY_TESTS_SUITES)
-    list(TRANSFORM GRIZZLY_TESTS_SUITES PREPEND "${GRIZZLY_TESTS_FOLDER}/" OUTPUT_VARIABLE _files)
-else()
-    file(GLOB _files "${GRIZZLY_TESTS_FOLDER}/*_tests.cpp")
+# The including file says GRIZZLY_TESTS (the program) and GRIZZLY_TESTS_FOLDER (this one). A game for the tests that read one
+# is the folder in GRIZZLY_TESTS_GAME of the environment: its files are only read, and without it those tests are skipped.
+file(GLOB _files "${GRIZZLY_TESTS_FOLDER}/*_tests.cpp")
+if (CMAKE_HOST_WIN32)
+    file(GLOB _windows "${GRIZZLY_TESTS_FOLDER}/windows/*_tests.cpp")
+    list(APPEND _files ${_windows})
 endif()
 set(_suites "")
 foreach (_file IN LISTS _files)

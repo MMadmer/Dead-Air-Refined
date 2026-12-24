@@ -48,6 +48,7 @@ std::string number_in(const std::filesystem::path& file)
 } // namespace
 
 void* system_window(SDL_Window* window) { return window; }
+u64 drawn_window() noexcept { return SDL_WINDOW_VULKAN; }
 
 void keep_windows_live() {}
 

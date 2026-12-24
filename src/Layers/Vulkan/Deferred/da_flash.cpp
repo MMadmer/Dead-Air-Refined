@@ -158,10 +158,10 @@ void CRenderTarget::phase_flash(CBackend& cmd_list)
     if (map)
     {
         const Fmatrix to_texture{
-            0.5f, 0.0f, 0.0f, 0.0f,
-            0.0f, -0.5f, 0.0f, 0.0f,
-            0.0f, 0.0f, 1.0f, 0.0f,
-            0.5f, 0.5f, 0.0f, 1.0f
+            {0.5f, 0.0f, 0.0f}, 0.0f,
+            {0.0f, -0.5f, 0.0f}, 0.0f,
+            {0.0f, 0.0f, 1.0f}, 0.0f,
+            {0.5f, 0.5f, 0.0f}, 1.0f
         };
         shadow.mul(Fmatrix().mul(to_texture, *map), Device.mInvView);
     }

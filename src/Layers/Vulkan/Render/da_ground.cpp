@@ -1311,11 +1311,11 @@ void da_ground_shells_upload(DaGroundShells* shells)
         return;
     gvk::BufferDesc desc{};
     desc.Usage = gvk::USAGE_IMMUTABLE;
-    desc.ByteWidth = UINT(shells->verts.size() * sizeof(ShellVert));
+    desc.ByteWidth = u32(shells->verts.size() * sizeof(ShellVert));
     desc.BindFlags = gvk::BIND_VERTEX_BUFFER;
     const gvk::SubresourceData vdata{shells->verts.data(), 0, 0};
     gvk::BufferDesc idesc = desc;
-    idesc.ByteWidth = UINT(shells->indices.size() * sizeof(u16));
+    idesc.ByteWidth = u32(shells->indices.size() * sizeof(u16));
     idesc.BindFlags = gvk::BIND_INDEX_BUFFER;
     const gvk::SubresourceData idata{shells->indices.data(), 0, 0};
     if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, &vdata, &shells->vb)) ||

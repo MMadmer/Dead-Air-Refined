@@ -7,7 +7,6 @@
 #include "xrCore/DiskFiles.h"
 #include "xrCore/Text/CodePage.h"
 
-#include <fstream>
 
 namespace
 {
@@ -208,11 +207,7 @@ bool CommunityHtmlCanvas::read_local(const char* src, xr_vector<u8>& bytes) cons
     // beside the page and below it, and a scheme or a drive is neither
     if (rel[0] == _DELIMITER || rel.find("..") != xr_string::npos || rel.find(':') != xr_string::npos)
         return false;
-    std::ifstream file(DiskName((m_folder + rel).c_str()), std::ios::binary);
-    if (!file)
-        return false;
-    bytes.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-    return !bytes.empty();
+    return ReadDiskFile((m_folder + rel).c_str(), bytes) == DiskRead::Done && !bytes.empty();
 }
 
 void CommunityHtmlCanvas::import_css(litehtml::string& text, const litehtml::string& url, litehtml::string&)

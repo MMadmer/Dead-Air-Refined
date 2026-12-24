@@ -6,6 +6,7 @@
 #include "xrCore/xr_types.h"
 
 #include <functional>
+#include <string>
 #include <utility>
 
 namespace Platform
@@ -54,4 +55,12 @@ private:
 
     void* m_handle{};
 };
+
+// The program's file or a library's, and where it begins in memory.
+struct LoadedFile
+{
+    std::string path; // empty when the address lies in none
+    uintptr_t start{};
+};
+[[nodiscard]] LoadedFile file_of(const void* address);
 } // namespace Platform

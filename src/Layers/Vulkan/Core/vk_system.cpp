@@ -1,121 +1,32 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// gvk::Adapters (gvk_system.h): the Vulkan physical devices, named and dated by the display driver's own
-// entries in the device registry.
+// gvk::Adapters (gvk_system.h): the Vulkan physical devices, named and dated by what the system knows of their drivers.
 #include "gvk_system.h"
 
-#include "vk_loader.h"
+#include "vk_layer.h"
 
+#include "Layers/Vulkan/Platform/DisplayDrivers.h"
+
+#include "xrCore/Platform/Library.h"
 #include "xrCore/Platform/Thread.h"
 
-#include <setupapi.h>
-
 #include <algorithm>
-#include <cstdlib>
 #include <cstring>
-#include <cwchar>
 #include <mutex>
 #include <thread>
 
 namespace gvk
 {
+bool impl::Is(const AdapterId& adapter, const VkPhysicalDeviceIDProperties& device)
+{
+    if (device.deviceLUIDValid && adapter.luid)
+        return !std::memcmp(&adapter.luid, device.deviceLUID, sizeof(adapter.luid));
+    return !std::memcmp(adapter.uuid.data(), device.deviceUUID, sizeof(device.deviceUUID));
+}
+
 namespace
 {
-// GUID_DEVCLASS_DISPLAY.
-constexpr GUID kDisplayClass = {0x4d36e968, 0xe325, 0x11ce, {0xbf, 0xc1, 0x08, 0x00, 0x2b, 0xe1, 0x03, 0x18}};
-
-// What the display driver states about one adapter.
-struct DriverEntry
-{
-    UINT vendorId = 0, deviceId = 0, subSysId = 0, revision = 0;
-    WCHAR description[128]{};
-    LARGE_INTEGER version{};
-    UINT64 memory = 0; // HardwareInformation.qwMemorySize or MemorySize; zero when absent
-    bool taken = false;
-};
-
-// "PCI\VEN_10DE&DEV_2704&SUBSYS_40BF1458&REV_A1": the hexadecimal number after `key`.
-UINT HardwareIdField(const wchar_t* id, const wchar_t* key)
-{
-    const wchar_t* at = std::wcsstr(id, key);
-    return at ? UINT(std::wcstoul(at + std::wcslen(key), nullptr, 16)) : 0;
-}
-
-// "32.0.15.6094" as four 16-bit parts, the first in the highest.
-LARGE_INTEGER ParseDriverVersion(const wchar_t* text)
-{
-    LARGE_INTEGER version{};
-    UINT64 packed = 0;
-    const wchar_t* at = text;
-    for (int part = 0; part < 4; ++part)
-    {
-        wchar_t* end = nullptr;
-        const unsigned long value = std::wcstoul(at, &end, 10);
-        if (end == at)
-            return version;
-        packed = (packed << 16) | (value & 0xffff);
-        at = *end == L'.' ? end + 1 : end;
-    }
-    version.QuadPart = LONGLONG(packed);
-    return version;
-}
-
-std::vector<DriverEntry> ReadDriverEntries()
-{
-    std::vector<DriverEntry> entries;
-    const HDEVINFO set = SetupDiGetClassDevsW(&kDisplayClass, nullptr, nullptr, DIGCF_PRESENT);
-    if (set == INVALID_HANDLE_VALUE)
-        return entries;
-    SP_DEVINFO_DATA device{sizeof(SP_DEVINFO_DATA)};
-    for (DWORD index = 0; SetupDiEnumDeviceInfo(set, index, &device); ++index)
-    {
-        DriverEntry entry;
-        WCHAR ids[1024]{};
-        if (SetupDiGetDeviceRegistryPropertyW(set, &device, SPDRP_HARDWAREID, nullptr, reinterpret_cast<BYTE*>(ids),
-                sizeof(ids) - sizeof(WCHAR), nullptr))
-        {
-            entry.vendorId = HardwareIdField(ids, L"VEN_");
-            entry.deviceId = HardwareIdField(ids, L"DEV_");
-            entry.subSysId = HardwareIdField(ids, L"SUBSYS_");
-            entry.revision = HardwareIdField(ids, L"REV_");
-        }
-        const HKEY key = SetupDiOpenDevRegKey(set, &device, DICS_FLAG_GLOBAL, 0, DIREG_DRV, KEY_READ);
-        if (key != INVALID_HANDLE_VALUE)
-        {
-            DWORD size = sizeof(entry.description) - sizeof(WCHAR);
-            if (RegQueryValueExW(key, L"DriverDesc", nullptr, nullptr, reinterpret_cast<BYTE*>(entry.description), &size) !=
-                ERROR_SUCCESS)
-                entry.description[0] = 0;
-            WCHAR version[64]{};
-            size = sizeof(version) - sizeof(WCHAR);
-            if (RegQueryValueExW(key, L"DriverVersion", nullptr, nullptr, reinterpret_cast<BYTE*>(version), &size) ==
-                ERROR_SUCCESS)
-                entry.version = ParseDriverVersion(version);
-            UINT64 memory = 0;
-            size = sizeof(memory);
-            if (RegQueryValueExW(key, L"HardwareInformation.qwMemorySize", nullptr, nullptr, reinterpret_cast<BYTE*>(&memory),
-                    &size) == ERROR_SUCCESS && size == sizeof(UINT64))
-                entry.memory = memory;
-            else
-            {
-                DWORD memory32 = 0;
-                size = sizeof(memory32);
-                if (RegQueryValueExW(key, L"HardwareInformation.MemorySize", nullptr, nullptr,
-                        reinterpret_cast<BYTE*>(&memory32), &size) == ERROR_SUCCESS && size == sizeof(DWORD))
-                    entry.memory = memory32;
-            }
-            RegCloseKey(key);
-        }
-        if (!entry.description[0])
-            SetupDiGetDeviceRegistryPropertyW(set, &device, SPDRP_DEVICEDESC, nullptr,
-                reinterpret_cast<BYTE*>(entry.description), sizeof(entry.description) - sizeof(WCHAR), nullptr);
-        entries.push_back(entry);
-    }
-    SetupDiDestroyDeviceInfoList(set);
-    return entries;
-}
-
 struct AdapterList
 {
     std::once_flag read;
@@ -138,7 +49,7 @@ void AdapterList::Read()
     if (!impl::g_vk.LoadLoader())
         return;
     api = impl::g_vk;
-    UINT loaderVersion = VK_API_VERSION_1_0;
+    u32 loaderVersion = VK_API_VERSION_1_0;
     if (api.vkEnumerateInstanceVersion)
         api.vkEnumerateInstanceVersion(&loaderVersion);
     if (loaderVersion < VK_API_VERSION_1_1)
@@ -151,14 +62,15 @@ void AdapterList::Read()
         return;
     api.LoadInstance(instance);
 
-    UINT count = 0;
+    u32 count = 0;
     api.vkEnumeratePhysicalDevices(instance, &count, nullptr);
     std::vector<VkPhysicalDevice> devices(count);
     if (count)
         api.vkEnumeratePhysicalDevices(instance, &count, devices.data());
     devices.resize(count);
 
-    std::vector<DriverEntry> drivers = ReadDriverEntries();
+    std::vector<Platform::DisplayDriver> drivers = Platform::display_drivers();
+    std::vector<bool> taken(drivers.size());
     for (VkPhysicalDevice physical : devices)
     {
         VkPhysicalDeviceIDProperties id{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES};
@@ -170,23 +82,21 @@ void AdapterList::Read()
         desc.VendorId = p.vendorID;
         desc.DeviceId = p.deviceID;
         if (id.deviceLUIDValid)
-            std::memcpy(&desc.AdapterLuid, id.deviceLUID, sizeof(LUID));
+            std::memcpy(&desc.Id.luid, id.deviceLUID, sizeof(desc.Id.luid));
+        std::copy_n(id.deviceUUID, desc.Id.uuid.size(), desc.Id.uuid.begin());
         // A second driver over the same adapter (a layered implementation) lists it again.
-        bool listed = false;
-        for (const AdapterDesc& other : adapters)
-            listed |= id.deviceLUIDValid && !std::memcmp(&other.AdapterLuid, &desc.AdapterLuid, sizeof(LUID));
-        if (listed)
+        if (std::ranges::any_of(adapters, [&](const AdapterDesc& other) { return impl::Is(other.Id, id); }))
             continue;
         if (p.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU)
             desc.Flags = ADAPTER_FLAG_SOFTWARE;
 
         VkPhysicalDeviceMemoryProperties memory{};
         api.vkGetPhysicalDeviceMemoryProperties(physical, &memory);
-        UINT64 local = 0, shared = 0;
-        for (UINT heap = 0; heap < memory.memoryHeapCount; ++heap)
+        u64 local = 0, shared = 0;
+        for (u32 heap = 0; heap < memory.memoryHeapCount; ++heap)
         {
             if (memory.memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT)
-                local = std::max<UINT64>(local, memory.memoryHeaps[heap].size);
+                local = std::max<u64>(local, memory.memoryHeaps[heap].size);
             else
                 shared += memory.memoryHeaps[heap].size;
         }
@@ -196,25 +106,25 @@ void AdapterList::Read()
 
         // The driver of the same chip not yet matched; a chip the system lists more often than its driver
         // (a display-only twin of an integrated adapter) shares the driver.
-        DriverEntry* driver = nullptr;
-        for (DriverEntry& entry : drivers)
+        const Platform::DisplayDriver* driver = nullptr;
+        size_t which = 0;
+        for (size_t i = 0; i < drivers.size(); ++i)
         {
-            if (entry.vendorId == p.vendorID && entry.deviceId == p.deviceID && (!driver || (driver->taken && !entry.taken)))
-                driver = &entry;
+            if (drivers[i].vendor == p.vendorID && drivers[i].device == p.deviceID && (!driver || (taken[which] && !taken[i])))
+                driver = &drivers[which = i];
         }
         if (driver)
         {
-            driver->taken = true;
-            desc.SubSysId = driver->subSysId;
+            taken[which] = true;
+            desc.SubSysId = driver->subsystem;
             desc.Revision = driver->revision;
             desc.DriverVersion = driver->version;
-            std::memcpy(desc.Description, driver->description, sizeof(desc.Description));
         }
-        if (!desc.Description[0])
-            MultiByteToWideChar(CP_UTF8, 0, p.deviceName, -1, desc.Description, int(std::size(desc.Description)) - 1);
+        const std::string_view name = driver && !driver->name.empty() ? std::string_view(driver->name) : std::string_view(p.deviceName);
+        name.copy(desc.Description, sizeof(desc.Description) - 1);
         // A discrete adapter's own memory is its device-local heap; an integrated one has only what its driver states.
-        desc.DedicatedVideoMemory = SIZE_T(p.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? (driver ? driver->memory : 0) : local);
-        desc.SharedSystemMemory = SIZE_T(shared);
+        desc.DedicatedVideoMemory = size_t(p.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? (driver ? driver->memory : 0) : local);
+        desc.SharedSystemMemory = size_t(shared);
         adapters.push_back(desc);
     }
 }
@@ -233,6 +143,11 @@ void StartAdapters()
         Platform::set_thread_name("Vulkan adapters");
         Adapters();
     });
+}
+
+std::string LoaderFile()
+{
+    return impl::g_vk.LoadLoader() ? Platform::file_of(reinterpret_cast<const void*>(impl::g_vk.vkGetInstanceProcAddr)).path : std::string();
 }
 
 void ReleaseAdapters()

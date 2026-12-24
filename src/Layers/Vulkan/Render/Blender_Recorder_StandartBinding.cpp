@@ -131,10 +131,10 @@ class cl_texgen : public R_draw_setup
 
         Fmatrix mTexelAdjust =
         {
-            0.5f, 0.0f, 0.0f, 0.0f,
-            0.0f, -0.5f, 0.0f, 0.0f,
-            0.0f, 0.0f, 1.0f, 0.0f,
-            0.5f, 0.5f, 0.0f, 1.0f
+            {0.5f, 0.0f, 0.0f}, 0.0f,
+            {0.0f, -0.5f, 0.0f}, 0.0f,
+            {0.0f, 0.0f, 1.0f}, 0.0f,
+            {0.5f, 0.5f, 0.0f}, 1.0f
         };
 
         mTexgen.mul(mTexelAdjust, cmd_list.xforms.m_wvp);
@@ -151,10 +151,10 @@ class cl_VPtexgen : public R_view_setup
 
         Fmatrix mTexelAdjust =
         {
-            0.5f, 0.0f, 0.0f, 0.0f,
-            0.0f, -0.5f, 0.0f, 0.0f,
-            0.0f, 0.0f, 1.0f, 0.0f,
-            0.5f, 0.5f, 0.0f, 1.0f
+            {0.5f, 0.0f, 0.0f}, 0.0f,
+            {0.0f, -0.5f, 0.0f}, 0.0f,
+            {0.0f, 0.0f, 1.0f}, 0.0f,
+            {0.5f, 0.5f, 0.0f}, 1.0f
         };
 
         mTexgen.mul(mTexelAdjust, cmd_list.xforms.m_vp);

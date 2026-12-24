@@ -29,6 +29,11 @@ target_include_directories(xrVulkanShader
     "${CMAKE_SOURCE_DIR}/src"
 )
 
+# DXC's interface comes with the Windows SDK, elsewhere with DXC.
+if (NOT WIN32)
+    target_include_directories(xrVulkanShader SYSTEM PRIVATE "${CMAKE_SOURCE_DIR}/Externals/dxc/include/dxc")
+endif()
+
 target_compile_features(xrVulkanShader PUBLIC cxx_std_23)
 
 set_target_properties(xrVulkanShader PROPERTIES

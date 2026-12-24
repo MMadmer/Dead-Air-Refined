@@ -287,7 +287,6 @@ public:
     void ShowChildren(bool show);
 
     //абсолютные координаты
-    [[nodiscard]]
     void GetAbsoluteRect(Frect& r) const { r = AbsoluteRect(); }
 
     void GetAbsolutePos(Fvector2& p) const

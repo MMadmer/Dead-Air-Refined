@@ -30,6 +30,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrCore/Threading/ThreadUtil.h"
 #include "xrCore/Debug/CrashReport.h"
+#include "xrCore/DiskFiles.h"
 #include "xrCore/Hitches.h"
 #include "MainMenu.h"
 #include "ui/UISaveIndicator.h"
@@ -396,7 +397,7 @@ bool CALifeStorageManager::process_saves()
             completion.saveName.c_str(), completion.finalName.c_str(),
             completion.captureMilliseconds, completion.backgroundMilliseconds);
         CrashReporter::SetSavePath(completion.finalName.c_str());
-        SaveCatalog::changed(std::filesystem::path(completion.saveName).stem().string());
+        SaveCatalog::changed(std::string(LastNameStem(completion.saveName)));
         if (completion.showStatus)
             show_save_status(true);
 
@@ -482,7 +483,7 @@ bool CALifeStorageManager::take_save(
     LPCSTR game_saves_path = FS.get_path("$game_saves$")->m_Path;
 
     std::error_code directoryError;
-    const std::filesystem::path saveDirectory(game_saves_path);
+    const std::filesystem::path saveDirectory = DiskPath(game_saves_path);
     if ((!std::filesystem::exists(saveDirectory, directoryError) &&
             !std::filesystem::create_directories(saveDirectory, directoryError)) ||
         directoryError || !std::filesystem::is_directory(saveDirectory, directoryError))
@@ -734,7 +735,7 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
     if (save_name[0])
         xr_strcpy(requestedSaveName, save_name);
     else
-        xr_strcpy(requestedSaveName, std::filesystem::path(m_save_name).stem().string().c_str());
+        xr_strcpy(requestedSaveName, std::string(LastNameStem(m_save_name)).c_str());
 
     string_path file_name;
     if (const std::string found = SavedGroups::find(requestedSaveName); !found.empty())
@@ -777,8 +778,8 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
     }
 
     xr_strcpy(file_name, group->path.c_str());
-    const std::string canonicalFileName = std::filesystem::path(file_name).filename().string();
-    const std::string activeSaveExtension = std::filesystem::path(file_name).extension().string();
+    const std::string canonicalFileName(LastName(file_name));
+    const std::string activeSaveExtension = canonicalFileName.substr(LastNameStem(file_name).size());
     xr_strcpy(m_save_name, canonicalFileName.c_str());
     CrashReporter::SetSavePath(file_name);
 

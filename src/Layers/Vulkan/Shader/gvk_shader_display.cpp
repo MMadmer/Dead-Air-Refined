@@ -150,9 +150,10 @@ bool calls_tonemap(std::string_view text)
 
 bool is_colour_semantic(std::string_view word)
 {
+    const auto lower = [](const char c) { return std::tolower(static_cast<unsigned char>(c)); };
     for (const std::string_view semantic : {"SV_Target", "SV_Target0", "COLOR", "COLOR0"})
     {
-        if (word.size() == semantic.size() && _strnicmp(word.data(), semantic.data(), word.size()) == 0)
+        if (std::ranges::equal(word, semantic, {}, lower, lower))
             return true;
     }
     return false;

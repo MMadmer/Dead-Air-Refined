@@ -98,7 +98,7 @@ void CBackend::set_SecondStream(gvk::Buffer* buffer, u32 stride)
     draws.flush();
     m_secondStream = buffer;
     m_secondStride = stride;
-    const UINT offset = 0;
+    const u32 offset = 0;
     HW.get_context(context_id)->IASetVertexBuffers(1, 1, &buffer, &stride, &offset);
 }
 

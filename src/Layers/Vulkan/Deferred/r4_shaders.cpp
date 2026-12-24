@@ -18,7 +18,7 @@ void CRender::addShaderOption(const char* name, const char* value)
 }
 
 template <typename T>
-static bool create_shader(DWORD const* buffer, size_t const buffer_size, const gvk::shader::Reflection& reflection,
+static bool create_shader(u32 const* buffer, size_t const buffer_size, const gvk::shader::Reflection& reflection,
     LPCSTR const file_name, T*& result)
 {
     if (const gvk::Result made = ShaderTypeTraits<T>::CreateHWShader(buffer, buffer_size, result->sh); gvk::Failed(made))
@@ -39,7 +39,7 @@ static bool create_shader(DWORD const* buffer, size_t const buffer_size, const g
 }
 
 // `buffer` is a container v2 (SPIR-V with its reflection).
-static bool create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t const buffer_size,
+static bool create_shader(LPCSTR const pTarget, u32 const* buffer, size_t const buffer_size,
     LPCSTR const file_name, void*& result, bool const disasm)
 {
     gvk::shader::ContainerView view;
@@ -131,7 +131,7 @@ static bool make_shader(const gs::Permutation& permutation, bool disasm, void*& 
     // The layer reports refused pipelines by this name.
     const xr_string name = da_dxc_name(permutation, key);
     const auto create = [&](const xr_vector<u8>& object) {
-        return create_shader(permutation.target.c_str(), reinterpret_cast<const DWORD*>(object.data()), object.size(),
+        return create_shader(permutation.target.c_str(), reinterpret_cast<const u32*>(object.data()), object.size(),
             name.c_str(), result, disasm);
     };
 

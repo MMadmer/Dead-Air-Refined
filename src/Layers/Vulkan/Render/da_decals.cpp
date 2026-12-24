@@ -443,7 +443,7 @@ void da_decals_draw(CBackend& cmd_list)
     const auto last = [&](u32 group) { return group + 1 < decals.ends.size() ? decals.ends[group + 1] : u32(decals.instances.size()); };
 
     gvk::Context* ctx = HW.get_context(cmd_list.context_id);
-    const gvk::Box box{ 0, 0, 0, UINT(decals.instances.size() * sizeof(DecalInstance)), 1, 1 };
+    const gvk::Box box{ 0, 0, 0, u32(decals.instances.size() * sizeof(DecalInstance)), 1, 1 };
     ctx->UpdateSubresource(decals.buf, 0, &box, decals.instances.data(), 0, 0);
     cmd_list.set_Resource(gvk::Stage::VS, kSlot, decals.srv);
     cmd_list.set_xform_world(Fidentity);

@@ -630,7 +630,7 @@ void CKinematics::Visibility_Invalidate()
 void CKinematics::Visibility_Update()
 {
     Update_Visibility = FALSE;
-    const auto shown = [this](dxRender_Visual* child) { return skeleton_part(child)->has_visible_bones(); };
+    const auto shown = [](dxRender_Visual* child) { return skeleton_part(child)->has_visible_bones(); };
     const auto hidden = std::stable_partition(children.begin(), children.end(), shown);
     const auto returned = std::stable_partition(children_invisible.begin(), children_invisible.end(), std::not_fn(shown));
     const xr_vector<dxRender_Visual*> leaving(hidden, children.end());

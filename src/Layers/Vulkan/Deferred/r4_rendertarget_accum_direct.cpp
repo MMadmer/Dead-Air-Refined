@@ -204,10 +204,10 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         float fRange = (SE_SUN_NEAR == sub_phase) ? ps_r2_sun_depth_near_scale : ps_r2_sun_depth_far_scale;
         Fmatrix m_TexelAdjust =
         {
-            0.5f, 0.0f, 0.0f, 0.0f,
-            0.0f, -0.5f, 0.0f, 0.0f,
-            0.0f, 0.0f, fRange, 0.0f,
-            0.5f, 0.5f, fBias, 1.0f
+            {0.5f, 0.0f, 0.0f}, 0.0f,
+            {0.0f, -0.5f, 0.0f}, 0.0f,
+            {0.0f, 0.0f, fRange}, 0.0f,
+            {0.5f, 0.5f, fBias}, 1.0f
         };
 
         // compute xforms

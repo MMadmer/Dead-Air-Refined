@@ -22,7 +22,7 @@ struct SPrimitiveBuffer
     void RenderDP() { DU_DRAW_DP(p_type, pGeom, 0, p_cnt); }
 
     void CreateFromData(
-        gvk::PrimitiveType _pt, u32 _p_cnt, u32 FVF, LPVOID vertices, u32 _v_cnt, u16* indices = nullptr, u32 _i_cnt = 0);
+        gvk::PrimitiveType _pt, u32 _p_cnt, u32 FVF, void* vertices, u32 _v_cnt, u16* indices = nullptr, u32 _i_cnt = 0);
     void Destroy();
     void Render() { OnRender(); }
 };

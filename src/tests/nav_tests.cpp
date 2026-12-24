@@ -56,9 +56,13 @@ TEST(nav, lookups_answer_as_recorded)
                 // Near a node, off the graph's edge, over and under the floors, and anywhere in the level's box.
                 const float spread = part < 10 ? 0.6f : part < 15 ? 4.f : part < 18 ? 40.f : 0.f;
                 if (spread)
-                    at.add(Fvector().set(random(-spread, spread), random(-spread, spread) * .3f, random(-spread, spread)));
+                {
+                    Fvector aside = nav::somewhere(random, {-spread, -spread, -spread}, {spread, spread, spread});
+                    aside.y *= .3f;
+                    at.add(aside);
+                }
                 else
-                    at.set(random(box.vMin.x - 30.f, box.vMax.x + 30.f), random(box.vMin.y, box.vMax.y), random(box.vMin.z - 30.f, box.vMax.z + 30.f));
+                    at = nav::somewhere(random, {box.vMin.x - 30.f, box.vMin.y, box.vMin.z - 30.f}, {box.vMax.x + 30.f, box.vMax.y, box.vMax.z + 30.f});
                 nearest.add(graph.vertex(u32(-1), at));
                 known.add(graph.vertex(near_to, at));
                 exact.add(graph.valid_vertex_position(at) ? graph.vertex_id(at) : u32(-2));
@@ -83,7 +87,7 @@ TEST(nav, the_nodes_of_a_shape_come_as_recorded)
             {
                 Fsphere sphere;
                 sphere.P = graph.vertex_position(random.below(graph.header().vertex_count()));
-                sphere.P.add(Fvector().set(random(-3.f, 3.f), random(-1.f, 2.f), random(-3.f, 3.f)));
+                sphere.P.add(nav::somewhere(random, {-3.f, -1.f, -3.f}, {3.f, 2.f, 3.f}));
                 sphere.R = random(.3f, part < 6 ? 8.f : 60.f);
                 nav::for_nodes_of(graph, sphere, [&](u32 id) {
                     hash.add(id);
@@ -146,7 +150,8 @@ TEST(nav, floods_and_nearest_nodes_are_as_recorded)
                 found += nodes.size();
                 flood.add(nodes.data(), nodes.size() * sizeof(u32));
                 nodes.clear();
-                const Fvector target = Fvector().add(graph.vertex_position(from), Fvector().set(random(-30.f, 30.f), 0.f, random(-30.f, 30.f)));
+                const float z = random(-30.f, 30.f), x = random(-30.f, 30.f);
+                const Fvector target = Fvector().add(graph.vertex_position(from), {x, 0.f, z});
                 ai().graph_engine().search(graph, from, from, &nodes, GraphEngineSpace::CNearestVertexParameters(target, random(5.f, 40.f)));
                 nearest.add(nodes.empty() ? u32(-1) : nodes.front());
             }
@@ -227,7 +232,7 @@ std::string detail_paths(nav::Level& level, u32 velocities, u32 desirable, bool 
                     hash.add(point.velocity);
                 }
             }
-            text += std::format("{} #{:02} built {} points {} {}\n", nav::Distances[which].name, first / 20, built, points, hash.text());
+            text += std::format("{} #{:02} built {} points {} ~{}\n", nav::Distances[which].name, first / 20, built, points, hash.text());
         }
     }
     return text;
@@ -313,7 +318,7 @@ TEST(nav, covers_are_as_recorded)
             for (int i = 0; i < 100; ++i)
             {
                 Fvector at = graph.vertex_position(random.below(graph.header().vertex_count()));
-                at.add(Fvector().set(random(-1.f, 1.f), random(0.f, 1.f), random(-1.f, 1.f)));
+                at.add(nav::somewhere(random, {-1.f, 0.f, -1.f}, {1.f, 1.f, 1.f}));
                 const float radius = random(2.f, part < 6 ? 12.f : 50.f);
                 covers.covers().nearest(at, radius, [&](const CCoverTree::Cover& cover) {
                     order.add(cover.point->level_vertex_id());
@@ -1034,7 +1039,7 @@ TEST(nav_bench, lookups_paths_and_covers)
             }
             std::ranges::sort(times);
             printf("    %-22s path %-9s  p50 %9.1f  p90 %9.1f  p99 %9.1f us, %llu nodes each\n", name, distance.name, times[times.size() / 2],
-                times[times.size() * 9 / 10], times[times.size() * 99 / 100], visited / queries.size());
+                times[times.size() * 9 / 10], times[times.size() * 99 / 100], static_cast<unsigned long long>(visited / queries.size()));
             u32 more = 0, most_slices = 0;
             double worst = 0., whole = 0., length = 0., shortest = 0.;
             const auto length_of = [&](const xr_vector<u32>& way) {

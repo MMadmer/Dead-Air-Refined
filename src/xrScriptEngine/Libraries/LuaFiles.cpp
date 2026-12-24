@@ -6,7 +6,7 @@
 
 #include "LuaLibraries.hpp"
 
-#include "xrCore/Platform/File.h"
+#include "xrCore/DiskFiles.h"
 #include "xrCore/Platform/FileDetails.h"
 
 namespace
@@ -41,7 +41,7 @@ int change_folder(lua_State* L)
 {
     const pcstr path = luaL_checkstring(L, 1);
     std::error_code error;
-    fs::current_path(Platform::native_path(path), error);
+    fs::current_path(DiskPath(path), error);
     if (!error)
         return push_result(L, error);
     lua_pushnil(L);
@@ -58,14 +58,14 @@ int current_folder(lua_State* L)
 int make_folder(lua_State* L)
 {
     std::error_code error;
-    if (!fs::create_directory(Platform::native_path(luaL_checkstring(L, 1)), error) && !error)
+    if (!fs::create_directory(DiskPath(luaL_checkstring(L, 1)), error) && !error)
         error = std::make_error_code(std::errc::file_exists);
     return push_result(L, error);
 }
 
 int remove_folder(lua_State* L)
 {
-    const fs::path path = Platform::native_path(luaL_checkstring(L, 1));
+    const fs::path path = DiskPath(luaL_checkstring(L, 1));
     std::error_code error;
     if (fs::is_directory(path, error))
         fs::remove(path, error);
@@ -76,7 +76,7 @@ int remove_folder(lua_State* L)
 
 int make_link(lua_State* L)
 {
-    const fs::path old = Platform::native_path(luaL_checkstring(L, 1)), name = Platform::native_path(luaL_checkstring(L, 2));
+    const fs::path old = DiskPath(luaL_checkstring(L, 1)), name = DiskPath(luaL_checkstring(L, 2));
     std::error_code error;
     if (!lua_toboolean(L, 3))
         fs::create_hard_link(old, name, error);
@@ -245,10 +245,10 @@ int open_folder(lua_State* L)
     luaL_getmetatable(L, kFolder);
     lua_setmetatable(L, -2);
     // (A folder that is not there is said by the first step, as it always was here.)
-    if (fs::is_directory(Platform::native_path(path), folder.error))
+    if (fs::is_directory(DiskPath(path), folder.error))
     {
         folder.names = {".", ".."};
-        for (Platform::FolderEntry& entry : Platform::folder_entries(path))
+        for (Platform::FolderEntry& entry : Platform::folder_entries(DiskName(path)))
             folder.names.push_back(std::move(entry.name));
     }
     else if (!folder.error)

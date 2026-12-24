@@ -41,6 +41,16 @@ void Library::stay_loaded() const
             static_cast<LPCWSTR>(m_handle), &pinned);
 }
 
+LoadedFile file_of(const void* address)
+{
+    HMODULE file{};
+    char path[MAX_PATH]{};
+    if (!address || !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            static_cast<LPCSTR>(address), &file) || !GetModuleFileNameA(file, path, MAX_PATH))
+        return {};
+    return { path, reinterpret_cast<uintptr_t>(file) };
+}
+
 u32 Library::redirect_calls(pcstr of, const std::function<void*(pcstr)>& chosen) const
 {
     if (!m_handle)

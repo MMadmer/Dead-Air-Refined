@@ -5,6 +5,7 @@
 #include "ContentService.h"
 
 #include "xrCore/Content/ContentPin.h"
+#include "xrCore/DiskFiles.h"
 #include "xrCore/Platform/Program.h"
 #include "xrContentSync/ContentCommit.h"
 #include "xrContentSync/ContentDownload.h"
@@ -111,7 +112,7 @@ std::filesystem::path resolve_archive_directory()
     FS_Path* path = nullptr;
     if (!FS.get_path("$arch_dir$", &path) || !path)
         return {};
-    return std::filesystem::path(path->m_Path);
+    return DiskPath(path->m_Path);
 }
 
 // Lexical, not std::filesystem::equivalent: equivalent() needs both directories to exist, so a
@@ -396,9 +397,7 @@ void run_initial_pass(ServiceState& instance)
 {
     using State = ContentService::State;
 
-    string_path root;
-    xr_strcpy(root, Core.ApplicationPath);
-    instance.paths.root = std::filesystem::path(root);
+    instance.paths.root = Platform::program_folder();
     instance.problems.clear();
     instance.notices.clear();
     instance.present = 0;
@@ -413,7 +412,7 @@ void run_initial_pass(ServiceState& instance)
     {
         string_path records{};
         FS.update_path(records, "$app_data_root$", "content" DELIMITER);
-        instance.paths.session = std::filesystem::path(records);
+        instance.paths.session = DiskPath(records);
         instance.paths.archives = resolve_archive_directory();
         // The first run of such a config starts from the installation's cache instead of hashing
         // every bundle: an entry is trusted only on the same name, size and write time anyway.

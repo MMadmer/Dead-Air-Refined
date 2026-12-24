@@ -179,7 +179,7 @@ void Fvisual::Render(CBackend& cmd_list, float, bool use_fast_geo)
     // nothing but the position: an alpha-tested shadow caster samples its texture in the
     // shadow pass too, and the stripped format cannot even build an input layout for it.
     const bool fast = m_fast &&
-        (ps_r1_force_geomx || use_fast_geo && !cmd_list.is_TessEnabled() && cmd_list.vs_position_only());
+        (ps_r1_force_geomx || (use_fast_geo && !cmd_list.is_TessEnabled() && cmd_list.vs_position_only()));
     const IRender_Mesh& mesh = fast ? *m_fast : *this;
     cmd_list.set_Geometry(&*mesh.rm_geom);
     cmd_list.Render(gvk::PT_TRIANGLELIST, mesh.vBase, 0, mesh.vCount, mesh.iBase, mesh.dwPrimitives);

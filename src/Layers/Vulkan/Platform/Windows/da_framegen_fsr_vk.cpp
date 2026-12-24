@@ -244,13 +244,13 @@ public:
         // Otherwise the chain stays for the next Create to remake in place.
     }
 
-    int GetImages(void* swapchain, UINT* count, void* images) override
+    int GetImages(void* swapchain, u32* count, void* images) override
     {
         return m_fn.pOutGetSwapchainImagesKHR(m_device, static_cast<VkSwapchainKHR>(swapchain), count,
             static_cast<VkImage*>(images));
     }
 
-    int Acquire(void* swapchain, UINT64 timeout, void* semaphore, UINT* index) override
+    int Acquire(void* swapchain, u64 timeout, void* semaphore, u32* index) override
     {
         return m_fn.pOutAcquireNextImageKHR(m_device, static_cast<VkSwapchainKHR>(swapchain), timeout,
             static_cast<VkSemaphore>(semaphore), VK_NULL_HANDLE, index);

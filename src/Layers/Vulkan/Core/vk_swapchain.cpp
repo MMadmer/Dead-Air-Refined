@@ -86,7 +86,7 @@ class QuietForChange
 public:
     explicit QuietForChange(Device* dev) : m_dev(dev)
     {
-        constexpr UINT kLimitMs = 250;
+        constexpr u32 kLimitMs = 250;
         ++dev->quietChanging;
         m_quiet = LockPumping(dev->quietLock, kLimitMs);
         if (!m_quiet.owns_lock())
@@ -107,7 +107,7 @@ private:
 };
 } // namespace
 
-gvk::Result SwapChain::Create(Device* device, HWND hwnd, const gvk::SwapChainDesc1& desc, SwapChain** out)
+gvk::Result SwapChain::Create(Device* device, void* window, const gvk::SwapChainDesc1& desc, SwapChain** out)
 {
     *out = nullptr;
     auto* chain = new (std::nothrow) SwapChain();
@@ -115,7 +115,7 @@ gvk::Result SwapChain::Create(Device* device, HWND hwnd, const gvk::SwapChainDes
         return gvk::Result::OutOfMemory;
     chain->m_device = device;
     device->AddRef();
-    chain->m_hwnd = hwnd;
+    chain->m_window = window;
     chain->m_desc = desc;
     // Only the first buffer is ever rendered into; the rest is the layer's business.
     if (!chain->m_desc.BufferCount)
@@ -156,12 +156,9 @@ gvk::Result SwapChain::Create(Device* device, HWND hwnd, const gvk::SwapChainDes
 
 bool SwapChain::CreateSurface()
 {
-    VkWin32SurfaceCreateInfoKHR surface{VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR};
-    surface.hinstance = GetModuleHandleW(nullptr);
-    surface.hwnd = m_hwnd;
-    const VkResult result = g_vk.vkCreateWin32SurfaceKHR(m_device->instance, &surface, nullptr, &m_surface);
+    const VkResult result = Platform::make_surface(m_device->instance, g_vk.makeSurface, m_window, m_surface);
     if (result != VK_SUCCESS)
-        Log("! vkCreateWin32SurfaceKHR failed: %s", ResultText(result));
+        Log("! the window's surface cannot be made: %s", ResultText(result));
     return result == VK_SUCCESS;
 }
 
@@ -194,7 +191,7 @@ gvk::Result SwapChain::CreateBackBuffer()
     return gvk::Result::Ok;
 }
 
-gvk::Result SwapChain::CreateNative(UINT syncInterval)
+gvk::Result SwapChain::CreateNative(u32 syncInterval)
 {
     Device* dev = m_device;
     dev->submitter.Drain();
@@ -493,14 +490,14 @@ bool SwapChain::Acquire()
 
 // ---- gvk::Object ---------------------------------------------------------------------------------------
 
-ULONG SwapChain::AddRef()
+u32 SwapChain::AddRef()
 {
     return m_refs.fetch_add(1, std::memory_order_relaxed) + 1;
 }
 
-ULONG SwapChain::Release()
+u32 SwapChain::Release()
 {
-    const ULONG refs = m_refs.fetch_sub(1, std::memory_order_acq_rel) - 1;
+    const u32 refs = m_refs.fetch_sub(1, std::memory_order_acq_rel) - 1;
     if (refs)
         return refs;
     Device* dev = m_device;
@@ -525,13 +522,13 @@ ULONG SwapChain::Release()
 
 // ---- presentation -------------------------------------------------------------------------------
 
-gvk::Result SwapChain::Present(UINT syncInterval, UINT flags)
+gvk::Result SwapChain::Present(u32 syncInterval, u32 flags)
 {
     Device* dev = m_device;
     if (dev->lost)
         return gvk::Result::DeviceLost;
     if (flags & gvk::PRESENT_TEST)
-        return IsIconic(m_hwnd) ? gvk::Result::Occluded : gvk::Result::Ok;
+        return Platform::window_minimized(m_window) ? gvk::Result::Occluded : gvk::Result::Ok;
     CommandStream* stream = dev->Ahead();
     if (!stream)
         return PresentNow(syncInterval, flags);
@@ -551,7 +548,7 @@ gvk::Result SwapChain::Present(UINT syncInterval, UINT flags)
     return dev->lost ? gvk::Result::DeviceLost : m_lastResult.load(std::memory_order_acquire);
 }
 
-gvk::Result SwapChain::PresentNow(UINT syncInterval, UINT flags)
+gvk::Result SwapChain::PresentNow(u32 syncInterval, u32 flags)
 {
     Device* dev = m_device;
     if (dev->lost)
@@ -701,7 +698,7 @@ void SwapChain::PresentFromThread(const SubmitJob& job)
     m_presentPending.store(false, std::memory_order_release);
 }
 
-gvk::Result SwapChain::GetBuffer(UINT buffer, gvk::Texture2D** surface)
+gvk::Result SwapChain::GetBuffer(u32 buffer, gvk::Texture2D** surface)
 {
     if (!surface)
         return gvk::Result::InvalidArgument;
@@ -729,7 +726,7 @@ gvk::Result SwapChain::GetDesc(gvk::SwapChainDesc* desc)
     desc->SampleDesc = m_desc.SampleDesc;
     desc->BufferUsage = m_desc.BufferUsage;
     desc->BufferCount = m_desc.BufferCount;
-    desc->OutputWindow = m_hwnd;
+    desc->OutputWindow = m_window;
     desc->Windowed = TRUE;
     desc->SwapEffect = gvk::SWAP_EFFECT_FLIP_DISCARD;
     desc->Flags = m_desc.Flags;
@@ -745,14 +742,13 @@ gvk::Result SwapChain::GetDesc1(gvk::SwapChainDesc1* desc)
     return gvk::Result::Ok;
 }
 
-gvk::Result SwapChain::ResizeBuffers(UINT count, UINT width, UINT height, gvk::Format format, UINT flags)
+gvk::Result SwapChain::ResizeBuffers(u32 count, u32 width, u32 height, gvk::Format format, u32 flags)
 {
     if (CommandStream* stream = m_device->Ahead())
         stream->Sync();
-    RECT client{};
-    GetClientRect(m_hwnd, &client);
-    m_desc.Width = width ? width : UINT((std::max)(1L, client.right - client.left));
-    m_desc.Height = height ? height : UINT((std::max)(1L, client.bottom - client.top));
+    const Platform::WindowSize client = Platform::window_size(m_window);
+    m_desc.Width = width ? width : client.width;
+    m_desc.Height = height ? height : client.height;
     if (format != gvk::FORMAT_UNKNOWN)
         m_desc.Format = format;
     if (count)
@@ -773,17 +769,7 @@ gvk::Result SwapChain::ResizeTarget(const gvk::ModeDesc* params)
         return gvk::Result::InvalidArgument;
     // The client area takes the size.
     if (params->Width && params->Height)
-    {
-        RECT rect{0, 0, LONG(params->Width), LONG(params->Height)};
-        const DWORD style = DWORD(GetWindowLongW(m_hwnd, GWL_STYLE));
-        const DWORD exStyle = DWORD(GetWindowLongW(m_hwnd, GWL_EXSTYLE));
-        AdjustWindowRectEx(&rect, style, FALSE, exStyle);
-        RECT current{};
-        GetClientRect(m_hwnd, &current);
-        if (current.right - current.left != LONG(params->Width) || current.bottom - current.top != LONG(params->Height))
-            SetWindowPos(m_hwnd, nullptr, 0, 0, rect.right - rect.left, rect.bottom - rect.top,
-                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-    }
+        Platform::resize_window(m_window, {params->Width, params->Height});
     return gvk::Result::Ok;
 }
 
@@ -859,7 +845,7 @@ void AdoptSdk(gvk::SwapChain* chain, void (*handOver)(), void* (*deviceProc)(con
         s->CreateNative(s->m_syncInterval);
 }
 
-void SetNextPresentId(gvk::SwapChain* chain, UINT64 id)
+void SetNextPresentId(gvk::SwapChain* chain, u64 id)
 {
     SwapChain* s = LayerChain(chain);
     if (!s)
@@ -900,13 +886,13 @@ bool CarriesOutput(gvk::SwapChain* chain)
     return !s || !s->m_outputLost.load(std::memory_order_acquire);
 }
 
-UINT SwapChainGeneration(gvk::SwapChain* chain)
+u32 SwapChainGeneration(gvk::SwapChain* chain)
 {
     SwapChain* s = LayerChain(chain);
     return s ? s->m_generation.load(std::memory_order_acquire) : 0;
 }
 
-void AntiLagUpdate(gvk::Device* device, AntiLagStage stage, UINT64 frame)
+void AntiLagUpdate(gvk::Device* device, AntiLagStage stage, u64 frame)
 {
     if (!IsLayerDevice(device))
         return;
@@ -950,15 +936,15 @@ bool SetAdaptiveVsync(gvk::SwapChain* chain, bool adaptive)
     return s->m_relaxedSupported;
 }
 
-gvk::Result CreateSwapChainForHwnd(gvk::Device* device, HWND hwnd, const gvk::SwapChainDesc1* desc,
+gvk::Result CreateSwapChainForWindow(gvk::Device* device, void* window, const gvk::SwapChainDesc1* desc,
     gvk::SwapChain** swapChain)
 {
     if (swapChain)
         *swapChain = nullptr;
-    if (!device || !hwnd || !desc || !swapChain || !IsLayerDevice(device))
+    if (!device || !window || !desc || !swapChain || !IsLayerDevice(device))
         return gvk::Result::InvalidArgument;
     SwapChain* chain = nullptr;
-    const gvk::Result made = SwapChain::Create(Device::From(device), hwnd, *desc, &chain);
+    const gvk::Result made = SwapChain::Create(Device::From(device), window, *desc, &chain);
     if (gvk::Failed(made))
         return made;
     *swapChain = chain;

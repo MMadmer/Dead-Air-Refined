@@ -150,6 +150,24 @@ void leave_thread()
 #endif
 }
 
+u32 run_guarded(void (*const work)(void*), void* const context)
+{
+    // The faults of the processor and the memory, not a breakpoint and not an exception of C++.
+    const auto fault = [](const DWORD code) { return code >> 28 == 0xC ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH; };
+    __try
+    {
+        work(context);
+        return 0;
+    }
+    __except (fault(GetExceptionCode()))
+    {
+        const DWORD code = GetExceptionCode();
+        if (code == EXCEPTION_STACK_OVERFLOW)
+            _resetstkoflw();
+        return code;
+    }
+}
+
 bool look_at_thread(const u32 id, void (*look)(const ThreadState&, u64, void*), void* context)
 {
     const HANDLE thread = id != GetCurrentThreadId() ? OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT, FALSE, id) : nullptr;

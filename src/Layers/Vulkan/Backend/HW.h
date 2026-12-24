@@ -33,6 +33,7 @@ using InputElementDesc      = gvk::InputElementDesc;
 
 #include "DisplayOutput.h"
 #include "Layers/Vulkan/Render/HWCaps.h"
+#include "Layers/Vulkan/Platform/TaskbarPreview.h"
 #include "Layers/Vulkan/Render/stats_manager.h"
 
 #include <SDL3/SDL.h>
@@ -101,7 +102,7 @@ public:
     void PrewarmPipelines();
 
 private:
-    bool CreateSwapChain2(HWND hwnd);
+    bool CreateSwapChain2(void* window);
     bool UpdateChainDesc();
     void ReadDisplay();
     void ChooseOutput();
@@ -110,15 +111,9 @@ private:
 
     bool ThisInstanceIsGlobal() const;
 
-    static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
-    bool HandleDwmMessage(UINT message, LPARAM lParam, LRESULT& result);
-    void InstallWindowProc(HWND hwnd);
-    void RestoreWindowProc();
-
-    void SetBackgroundPreviewEnabled(bool enabled);
+    void ReadBackgroundPreview();
     bool EnsureBackgroundPreviewResources(gvk::Texture2D* source);
     void ReleaseBackgroundPreviewResources();
-    HBITMAP CreateScaledBackgroundPreview(u32 maxWidth, u32 maxHeight) const;
 
 public:
     ICF gvk::Context* get_context(u32 context_id)
@@ -166,20 +161,12 @@ private:
     display_output::Kind m_output{};
     bool m_outputDue{}; // another output fits the display: the renderer is to be reset for it
 
-    HWND outputWindow{};
-    WNDPROC previousWindowProc{};
-    bool backgroundPreviewEnabled{};
+    Platform::TaskbarPreview m_taskbar;
     gvk::Texture2D* backgroundPreviewStaging{};
     gvk::Query* backgroundPreviewReady{};
-    HBITMAP backgroundPreviewBitmap{};
-    void* backgroundPreviewBits{};
-    gvk::Format backgroundPreviewFormat{gvk::FORMAT_UNKNOWN};
-    u32 backgroundPreviewWidth{};
-    u32 backgroundPreviewHeight{};
+    gvk::Texture2DDesc backgroundPreviewDesc{};
     bool backgroundPreviewCopyPending{};
-    u64 backgroundPreviewLastCapture{};
-    u64 backgroundPreviewRequestedUntil{};
-
+    u64 backgroundPreviewLastCapture{}; // milliseconds
 };
 
 extern CHW HW;

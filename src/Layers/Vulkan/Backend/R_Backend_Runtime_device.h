@@ -98,7 +98,7 @@ IC void CBackend::ClearRT(gvk::RenderTargetView* rt, const Fcolor& color)
     if (attachment)
         begin_pass();
     else
-        HW.get_context(context_id)->ClearView(rt, reinterpret_cast<const FLOAT*>(&color));
+        HW.get_context(context_id)->ClearView(rt, reinterpret_cast<const float*>(&color));
 }
 
 IC void CBackend::ClearZB(gvk::DepthStencilView* zb, float depth)
@@ -287,7 +287,7 @@ IC void CBackend::Render(gvk::PrimitiveType T, u32 baseV, u32 startV, u32 countV
 {
     if (T == gvk::PT_TRIANGLELIST && draws.takes())
     {
-        draws.add({startI, PC * 3, INT(baseV)}, countV, PC);
+        draws.add({startI, PC * 3, int(baseV)}, countV, PC);
         return;
     }
     draws.one_record();
@@ -400,7 +400,7 @@ IC void CBackend::set_Scissor(const Irect* R)
             return;
         }
 
-        const RECT* clip = reinterpret_cast<const RECT*>(R);
+        const gvk::Rect* clip = reinterpret_cast<const gvk::Rect*>(R);
         HW.get_context(context_id)->RSSetScissorRects(1, clip);
         scissor_cache = *R;
         scissor_enabled = true;
@@ -544,7 +544,7 @@ IC bool CBackend::ApplyVertexLayout()
                 patched.push_back(extra);
 
                 gvk::InputLayout* patched_layout = nullptr;
-                if (gvk::Succeeded(HW.pDevice->CreateInputLayout(&patched[0], (UINT)patched.size(),
+                if (gvk::Succeeded(HW.pDevice->CreateInputLayout(&patched[0], (u32)patched.size(),
                         m_pInputSignature->data(), m_pInputSignature->size(),
                         &patched_layout)) &&
                     patched_layout)

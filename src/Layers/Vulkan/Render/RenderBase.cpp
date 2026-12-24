@@ -15,12 +15,9 @@
 #include "Layers/Vulkan/Deferred/da_framegen.h"
 #include "da_item_pictures.h"
 #include "da_menu_frame.h"
+#include "xrCore/Platform/Library.h"
 
-#       define USE_RENDERDOC
-
-#ifdef USE_RENDERDOC
 #include <renderdoc/renderdoc_app.h>
-#endif
 
 namespace xray::render
 {
@@ -64,21 +61,15 @@ void accumulate_backend_stats(CBackend::_stats& destination, const CBackend::_st
 }
 } // namespace
 
-#ifdef USE_RENDERDOC
 RENDERDOC_API_1_0_0* g_renderdoc_api;
-#endif
 
 // r__gpu_capture: the next frame into a RenderDoc capture, where RenderDoc runs in the process (QA scripts).
 bool da_renderdoc_capture()
 {
-#ifdef USE_RENDERDOC
     if (!g_renderdoc_api)
         return false;
     g_renderdoc_api->TriggerCapture();
     return true;
-#else
-    return false;
-#endif
 }
 
 void CRenderBase::OnDeviceDestroy(bool bKeepTextures)
@@ -173,21 +164,12 @@ void CRenderBase::OnDeviceCreate(const char* shName)
 
 void CRenderBase::Create(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2)
 {
-#if defined(USE_RENDERDOC)
     if (!g_renderdoc_api)
     {
-        HMODULE hModule = GetModuleHandleA("renderdoc.dll");
-        if (!hModule)
+        if (const Platform::Library renderdoc("renderdoc.dll"); const auto RENDERDOC_GetAPI = renderdoc.find<pRENDERDOC_GetAPI>("RENDERDOC_GetAPI"))
         {
-            hModule = LoadLibraryA("renderdoc.dll");
-        }
-
-        if (hModule)
-        {
-            auto const RENDERDOC_GetAPI =
-                reinterpret_cast<pRENDERDOC_GetAPI>(GetProcAddress(hModule, "RENDERDOC_GetAPI"));
-            auto const Result =
-                RENDERDOC_GetAPI(eRENDERDOC_API_Version_1_0_0, reinterpret_cast<void**>(&g_renderdoc_api));
+            renderdoc.stay_loaded();
+            const auto Result = RENDERDOC_GetAPI(eRENDERDOC_API_Version_1_0_0, reinterpret_cast<void**>(&g_renderdoc_api));
             if (Result == 1)
             {
                 g_renderdoc_api->UnloadCrashHandler();
@@ -197,7 +179,7 @@ void CRenderBase::Create(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& f
                 g_renderdoc_api->SetCaptureFilePathTemplate(FolderName);
 
                 RENDERDOC_InputButton CaptureButton[] = {eRENDERDOC_Key_PrtScrn};
-                g_renderdoc_api->SetCaptureKeys(CaptureButton, ARRAYSIZE(CaptureButton));
+                g_renderdoc_api->SetCaptureKeys(CaptureButton, int(std::size(CaptureButton)));
 
                 g_renderdoc_api->SetCaptureOptionU32(eRENDERDOC_Option_AllowVSync, 0);
                 g_renderdoc_api->SetCaptureOptionU32(eRENDERDOC_Option_DebugOutputMute, 0);
@@ -211,7 +193,6 @@ void CRenderBase::Create(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& f
             }
         }
     }
-#endif
 
     HW.CreateDevice(hWnd);
 

@@ -6,6 +6,7 @@
 #include "AssetClient.h"
 #include "ContentChunks.h"
 #include "ContentState.h"
+#include "Platform/Files.h"
 #include "UpdatePack.h"
 #include "xrNet/Hash.h"
 
@@ -17,11 +18,9 @@
 #include <thread>
 #include <vector>
 
-#include <windows.h>
-
 namespace
 {
-constexpr DWORD TransferBuffer = 1024 * 1024;
+constexpr std::size_t TransferBuffer = 1024 * 1024;
 
 // A resume rewinds this far before continuing. The last write before an interruption is the
 // one most likely to be short or torn, and re-fetching a megabyte is cheaper than discovering
@@ -41,14 +40,7 @@ constexpr std::uint64_t FirstPackBytes = 64 * 1024;
 // "Could not be written" alone has already cost a field diagnosis: it covers a full disk, a part
 // file another process holds open and a directory that is not there alike, and only the OS
 // code tells them apart. Call it straight after the failing call, before anything else runs.
-std::string with_last_error(const char* message)
-{
-    const DWORD code = GetLastError();
-    std::string result(message);
-    if (code)
-        result += " (Windows error " + std::to_string(code) + ")";
-    return result;
-}
+std::string with_last_error(const char* message) { return message + ContentFiles::LastError(); }
 
 struct Shared
 {
@@ -341,14 +333,13 @@ enum class Rebuild
 // part left by an interrupted transfer is a prefix like any other and any way goes on from it.
 struct Part
 {
-    HANDLE file{INVALID_HANDLE_VALUE};
+    ContentFiles::File file;
     Net::Sha256 digest;
     std::uint64_t offset{};
 
     bool Write(const std::uint8_t* data, std::size_t size, std::string& error)
     {
-        DWORD written = 0;
-        if (!WriteFile(file, data, static_cast<DWORD>(size), &written, nullptr) || written != size)
+        if (!file.Write(data, size))
         {
             error = with_last_error("the content cache could not be written");
             return false;
@@ -359,12 +350,10 @@ struct Part
     }
 
     // Cuts the file at `offset`, where the next byte goes.
-    void Settle() const
+    void Settle()
     {
-        LARGE_INTEGER seek{};
-        seek.QuadPart = static_cast<LONGLONG>(offset);
-        SetFilePointerEx(file, seek, nullptr, FILE_BEGIN);
-        SetEndOfFile(file);
+        file.Seek(offset);
+        file.Cut();
     }
 };
 
@@ -391,27 +380,17 @@ Rebuild rebuild(const ContentChunks::Plan& plan, const Work& item, Net::Asset& b
 
         if (!segment.Remote())
         {
-            const HANDLE base = CreateFileW(plan.bases[segment.base].c_str(), GENERIC_READ,
-                FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-            if (base == INVALID_HANDLE_VALUE)
-                return Rebuild::Fallback;
-            LARGE_INTEGER seek{};
-            seek.QuadPart = static_cast<LONGLONG>(segment.baseOffset);
-            bool ok = SetFilePointerEx(base, seek, nullptr, FILE_BEGIN) != FALSE;
+            ContentFiles::File base(plan.bases[segment.base], ContentFiles::File::Open::Read);
+            bool ok = base && base.Seek(segment.baseOffset);
             buffer.resize(TransferBuffer);
             for (std::uint64_t left = segment.length; ok && left;)
             {
-                DWORD read = 0;
-                const DWORD want = static_cast<DWORD>(std::min<std::uint64_t>(left, TransferBuffer));
-                ok = ReadFile(base, buffer.data(), want, &read, nullptr) && read == want;
-                if (ok && !part.Write(buffer.data(), read, error))
-                {
-                    CloseHandle(base);
+                const std::size_t want = static_cast<std::size_t>(std::min<std::uint64_t>(left, TransferBuffer));
+                ok = base.Read(buffer.data(), want);
+                if (ok && !part.Write(buffer.data(), want, error))
                     return Rebuild::Failed;
-                }
-                left -= read;
+                left -= want;
             }
-            CloseHandle(base);
             // A base that changed under the plan is not an error worth stopping for: the bytes
             // written so far are hashed with the rest, and streaming finishes the job.
             if (!ok)
@@ -541,9 +520,8 @@ bool fetch_one(const Work& item, Net::Client& client, const ContentPaths::Layout
 
         std::error_code createError;
         std::filesystem::create_directories(paths.Cache(), createError);
-        part.file = CreateFileW(partPath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
-            part.offset ? OPEN_EXISTING : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (part.file == INVALID_HANDLE_VALUE)
+        part.file = {partPath, part.offset ? ContentFiles::File::Open::Continue : ContentFiles::File::Open::Create};
+        if (!part.file)
         {
             error = with_last_error("the content cache could not be written");
             return false;
@@ -586,7 +564,7 @@ bool fetch_one(const Work& item, Net::Client& client, const ContentPaths::Layout
             restarted = outcome == Net::Outcome::NoRanges;
         }
 
-        CloseHandle(part.file);
+        part.file.Close();
         if (cancel.stop_requested())
         {
             error = "cancelled";
@@ -660,12 +638,7 @@ bool prepare_all(std::vector<Work>& work, const ContentPaths::Layout& paths, con
 }
 }
 
-std::string QaBaseUrl()
-{
-    char value[512]{};
-    const DWORD length = GetEnvironmentVariableA("DAR_QA_CONTENT_BASE", value, static_cast<DWORD>(std::size(value)));
-    return length < std::size(value) ? Net::LoopbackBase(value) : std::string{};
-}
+std::string QaBaseUrl() { return Net::LoopbackBase(ContentFiles::Variable("DAR_QA_CONTENT_BASE")); }
 
 std::uint64_t Estimate(const ContentResolver::Plan& plan, const ContentPaths::Layout& paths, const Options& options)
 {

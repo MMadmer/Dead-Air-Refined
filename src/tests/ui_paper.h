@@ -127,8 +127,8 @@ inline void lay_game_file(pcstr folder, const std::string& name, std::string_vie
     start_file_system();
     string_path path;
     FS.update_path(path, "$game_data$", folder);
-    std::filesystem::create_directories(path);
-    std::ofstream(path + name, std::ios::binary).write(bytes.data(), std::streamsize(bytes.size()));
+    std::filesystem::create_directories(on_disk(path));
+    std::ofstream(on_disk(path + name), std::ios::binary).write(bytes.data(), std::streamsize(bytes.size()));
     FS.rescan_path(path, true);
 }
 
@@ -155,8 +155,8 @@ public:
     {
         string_path path;
         FS.update_path(path, "$game_config$", folder);
-        std::filesystem::create_directories(path);
-        std::ofstream(path + name, std::ios::binary).write(text.data(), std::streamsize(text.size()));
+        std::filesystem::create_directories(on_disk(path));
+        std::ofstream(on_disk(path + name), std::ios::binary).write(text.data(), std::streamsize(text.size()));
         FS.rescan_path(path, true);
     }
 };

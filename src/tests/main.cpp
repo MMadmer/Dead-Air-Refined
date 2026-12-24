@@ -26,6 +26,7 @@
 #include <fstream>
 #include <future>
 #include <map>
+#include <regex>
 #include <semaphore>
 #include <sstream>
 #include <thread>
@@ -108,6 +109,7 @@ const std::string& scratch_folder()
     return folder;
 }
 
+fs::path on_disk(const std::string& path) { return Platform::native_path(path.c_str()); }
 fs::path scratch_path() { return Platform::native_path(scratch_folder().c_str()); }
 
 void start_file_system()
@@ -310,6 +312,9 @@ void golden_list(const char* name, const std::string& text)
         printf("    %s: %zu more than recorded, hold them with --record\n", name, now.size() - kept);
 }
 
+// A word that starts with ~ is a hash of the bits of floating point numbers.
+static std::string without_bits(const std::string& line) { return std::regex_replace(line, std::regex("~\\w+"), "~"); }
+
 void golden(const char* name, const std::string& text)
 {
     const std::string path = golden_folder() + "/" + name;
@@ -329,7 +334,7 @@ void golden(const char* name, const std::string& text)
         const bool has_a = bool(std::getline(expected, a)), has_b = bool(std::getline(actual, b));
         if (!has_a && !has_b)
             return;
-        if (has_a != has_b || a != b)
+        if (has_a != has_b || (a != b && (same_maths || without_bits(a) != without_bits(b))))
             return fail(name, line, "the golden holds", "recorded '%s', now '%s'", has_a ? a.c_str() : "<end>", has_b ? b.c_str() : "<end>");
     }
 }

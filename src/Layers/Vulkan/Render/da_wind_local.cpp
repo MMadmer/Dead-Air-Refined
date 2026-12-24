@@ -327,7 +327,7 @@ void da_wind_local_run(CBackend& cmd)
         cmd.set_Resource(gvk::Stage::CS, 1 + level, v.named[level][1]->get_SRView());
     gvk::UnorderedAccessView* uavs[volCount]{v.uav[volNear][v.cur], v.uav[volFar][v.cur], v.uav[volAir][0]};
     gvk::UnorderedAccessView* none[volCount]{};
-    const UINT initial[volCount]{~0u, ~0u, ~0u};
+    const u32 initial[volCount]{~0u, ~0u, ~0u};
     ctx->CSSetUnorderedAccessViews(0, volCount, uavs, initial);
     cmd.Compute(u32(v.bricks.size() / 4), 1, 1);
     ctx->CSSetUnorderedAccessViews(0, volCount, none, initial);

@@ -15,7 +15,7 @@
 #include "da_ai_search.h"
 #include "ai/stalker/ai_stalker.h"
 #include "script_game_object.h"
-#include "script_game_object_impl.h"
+#include "GameObject.h"
 #include "stalker_decision_space.h"
 #include "Inventory.h"
 #include "cover_evaluators.h"

@@ -5,18 +5,10 @@ endif()
 
 set(_modules xrAICore xrAssets xrCDB xrCore xrEngine xrGame xrMaterialSystem xrNav xrParticles xrPhysics xrScriptEngine
     xrServices xrSound xrUICore)
-foreach (_module IN LISTS _modules ITEMS xrContentSync xrNet xrVoxel)
-    add_subdirectory(${_module})
+foreach (_folder IN LISTS _modules ITEMS xrContentSync xrNet xrVoxel utils Layers xr_3da tests)
+    add_subdirectory(${_folder})
 endforeach()
-
-if (WIN32)
-    foreach (_module IN ITEMS utils Layers xr_3da)
-        add_subdirectory(${_module})
-    endforeach()
-    list(APPEND _modules xrRender)
-endif()
-
-add_subdirectory(tests)
+list(APPEND _modules xrRender)
 
 include(XRay.Batches)
 foreach (_module IN LISTS _modules)

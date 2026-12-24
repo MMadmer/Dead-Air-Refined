@@ -3,7 +3,7 @@
 //
 // The loading screen's presenter through Vulkan (xrEngine/da_loading_presenter.h): a thread, a popup window over the
 // game's client area, a queue of the renderer's device and a command pool of its own. A frame is drawn into an image, read back and given to
-// the window through GDI: the game's swap chain stays the only one of the device (show_frame).
+// the window as a picture: the game's swap chain stays the only one of the device (show_frame).
 // Layers are made on the processor and drawn as textured quads; a video is a film of the engine's, its sound in the
 // engine's mixer (xrEngine/da_media.h); a mod's shader is compiled to SPIR-V by the shader library (gvk_shader.h). Any
 // failure leaves the backend unusable or the layer skipped, and the game draws the loading screen itself between its
@@ -12,6 +12,7 @@
 #include "Common/Common.hpp"
 #include "xrCore/xrCore.h"
 #include "xrCore/Platform/File.h"
+#include "xrCore/Platform/Thread.h"
 #include "xrEngine/Engine.h"
 #include "xrEngine/da_loading_presenter.h"
 #include "xrEngine/da_watchdog.h"
@@ -23,7 +24,7 @@
 #include "vk_api.h"
 #include "gvk_shader.h"
 
-#include <dwmapi.h>
+#include "Layers/Vulkan/Platform/LoadingWindow.h"
 
 #include <atomic>
 #include <chrono>
@@ -43,7 +44,7 @@ namespace gs = gvk::shader;
 using impl::Api;
 using impl::ResultText;
 
-// The format a frame is drawn in: a 32-bit GDI bitmap's own layout.
+// The format a frame is drawn in: what the window is shown (Platform::LoadingWindow).
 constexpr VkFormat kFrameFormat = VK_FORMAT_B8G8R8A8_UNORM;
 constexpr auto kFramePeriod = std::chrono::microseconds(16'667);
 
@@ -268,7 +269,7 @@ public:
                 if (quietChanging && quietChanging->load() > 0)
                 {
                     held.quiet = {};
-                    WaitForSentMessages();
+                    Platform::answer_windows();
                     continue;
                 }
             }
@@ -278,7 +279,7 @@ public:
             if (held.queue.owns_lock())
                 return held;
             held.quiet = {};
-            WaitForSentMessages();
+            Platform::answer_windows();
         }
     }
 
@@ -846,9 +847,9 @@ public:
     std::atomic<bool> abandoned{};
     std::atomic<bool> dead{};
     // when the thread last went round its loop: one that has not for a while is stuck in a call that does not come back
-    std::atomic<ULONGLONG> aliveAt{};
+    std::atomic<u64> aliveAt{};
     std::atomic<float> progress{ 0.f };
-    HWND game{};
+    void* game{}; // Platform::system_window
     string_path captureDir{};
 
 private:
@@ -866,9 +867,7 @@ private:
     std::vector<gs::Signature> m_vsOutputs;
     std::unique_ptr<Program> m_picture;
     Texture m_blank;
-    HWND m_window{};
-    bool m_cloaked{};
-    RECT m_rect{};
+    Platform::LoadingWindow m_window;
     // the window's size, which the frame is drawn in
     u32 m_width{}, m_height{};
     DaLoadingScene m_scene;
@@ -891,7 +890,7 @@ public:
     // screen itself until the presenter is ready.
     void start()
     {
-        aliveAt.store(GetTickCount64());
+        aliveAt.store(CPU::Microseconds() / 1000);
         m_thread = std::thread([this] {
             run();
             {
@@ -924,26 +923,15 @@ public:
 
     bool alive() const
     {
-        const ULONGLONG at = aliveAt.load(std::memory_order_relaxed);
-        const ULONGLONG now = GetTickCount64();
+        const u64 at = aliveAt.load(std::memory_order_relaxed);
+        const u64 now = CPU::Microseconds() / 1000;
         return now < at || now - at < kAliveMs;
     }
-    static constexpr ULONGLONG kAliveMs = 2000;
+    static constexpr u64 kAliveMs = 2000;
     // longer than any of the thread's own bounded waits (5 s for a fence)
     static constexpr u32 kStopSeconds = 8;
 
 private:
-    static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
-    {
-        switch (msg)
-        {
-        case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
-        case WM_SETCURSOR: SetCursor(nullptr); return TRUE;
-        case WM_ERASEBKGND: return 1;
-        default: return DefWindowProcW(hwnd, msg, wp, lp);
-        }
-    }
-
     Api& vk() { return m_gpu.vk; }
 
     bool fail(pcstr what, VkResult result = VK_SUCCESS)
@@ -956,31 +944,6 @@ private:
     }
 
     // ---- start-up ------------------------------------------------------------------------------------------
-
-    bool init_window()
-    {
-        WNDCLASSEXW wc{ sizeof(wc) };
-        wc.lpfnWndProc = window_proc;
-        wc.hInstance = GetModuleHandleW(nullptr);
-        wc.lpszClassName = L"GrizzlyLoadingScreenVulkan";
-        wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
-        RegisterClassExW(&wc);
-        // Not owned by the game's window: an owner on another thread would tie this thread's messages to that
-        // one's, the very wait this window is there to avoid.
-        m_window = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, wc.lpszClassName, L"", WS_POPUP, 0, 0, 16, 16, nullptr,
-            nullptr, wc.hInstance, nullptr);
-        cloak(true);
-        return m_window != nullptr;
-    }
-
-    // A window that shows before its first frame would be black for a moment: it stays cloaked until it has one.
-    void cloak(bool on)
-    {
-        const BOOL value = on;
-        m_cloaked = on;
-        if (m_window)
-            DwmSetWindowAttribute(m_window, DWMWA_CLOAK, &value, sizeof(value));
-    }
 
     bool init_vulkan()
     {
@@ -1077,8 +1040,8 @@ private:
     bool init()
     {
         // A loading keeps every core busy: the screen's thread comes before its workers.
-        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
-        return init_window() && init_vulkan();
+        Platform::set_thread_priority(Platform::ThreadPriority::highest);
+        return m_window.make() && init_vulkan();
     }
 
     void shutdown()
@@ -1111,9 +1074,7 @@ private:
             m_gpu.queue = VK_NULL_HANDLE;
         }
         m_gpu.instance = VK_NULL_HANDLE;
-        if (m_window)
-            DestroyWindow(m_window);
-        m_window = nullptr;
+        m_window.destroy();
     }
 
     VkSampler make_sampler(VkFilter filter, VkSamplerAddressMode address)
@@ -1317,49 +1278,26 @@ private:
 
     void place()
     {
-        // the game's client area, where it is on the screen now
-        RECT client;
-        POINT origin{ 0, 0 };
-        if (!game || !GetClientRect(game, &client) || !ClientToScreen(game, &origin))
-            return;
-        const RECT r{ origin.x, origin.y, origin.x + client.right, origin.y + client.bottom };
-        const bool hidden = IsIconic(game) || !IsWindowVisible(game) || r.right <= r.left || r.bottom <= r.top;
+        const Platform::WindowSize size = m_window.find_game(game);
         // Not on the screen, so not drawing: the game's own frames carry the screen until it is again.
-        if (hidden)
+        if (!size.width)
         {
             withdraw();
             return;
         }
-
-        const u32 w = u32(r.right - r.left), h = u32(r.bottom - r.top);
-        if (!m_target.image || w != m_width || h != m_height)
+        if (!m_target.image || size.width != m_width || size.height != m_height)
         {
-            resize(w, h);
+            resize(size.width, size.height);
             if (m_gpu.lost)
                 return;
         }
-
-        // Right over the game's window and no higher, so another program the player went to stays over both.
-        HWND above = GetWindow(game, GW_HWNDPREV);
-        if (above == m_window)
-            above = GetWindow(m_window, GW_HWNDPREV);
-        if (above && (GetWindowLongW(above, GWL_EXSTYLE) & WS_EX_TOPMOST))
-            above = HWND_TOP;
-        const bool moved = memcmp(&r, &m_rect, sizeof(r)) != 0;
-        if (moved || !IsWindowVisible(m_window) || GetWindow(game, GW_HWNDPREV) != m_window)
-        {
-            SetWindowPos(m_window, above ? above : HWND_TOP, r.left, r.top, int(w), int(h), SWP_NOACTIVATE | SWP_SHOWWINDOW);
-            m_rect = r;
-        }
+        m_window.cover_game(game);
     }
 
     void withdraw()
     {
         drawing.store(false, std::memory_order_release);
-        if (!m_window || !IsWindowVisible(m_window))
-            return;
-        ShowWindow(m_window, SW_HIDE);
-        cloak(true);
+        m_window.hide();
     }
 
     void destroy_target()
@@ -1392,18 +1330,8 @@ private:
     // runs on) keeps for the device, and reads it again as the device is destroyed (driver 621.47).
     void show_frame()
     {
-        BITMAPINFO info{};
-        info.bmiHeader = { sizeof(BITMAPINFOHEADER), LONG(m_width), -LONG(m_height), 1, 32, BI_RGB };
-        const HDC dc = GetDC(m_window);
-        if (!dc)
-            return;
-        const bool shown = SetDIBitsToDevice(dc, 0, 0, m_width, m_height, 0, 0, 0, m_height, m_readback.mapped, &info, DIB_RGB_COLORS) > 0;
-        ReleaseDC(m_window, dc);
-        if (!shown)
-            return;
-        if (m_cloaked)
-            cloak(false);
-        drawing.store(true, std::memory_order_release);
+        if (m_window.show(m_readback.mapped, { m_width, m_height }))
+            drawing.store(true, std::memory_order_release);
     }
 
     // ---- the layers ---------------------------------------------------------------------------------------
@@ -1874,16 +1802,6 @@ private:
         m_lastFrame = time;
     }
 
-    void pump()
-    {
-        MSG msg;
-        while (PeekMessageW(&msg, m_window, 0, 0, PM_REMOVE))
-        {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-    }
-
     // The window goes before the game is told so.
     void hide_window()
     {
@@ -1934,7 +1852,7 @@ private:
         while (true)
         {
             m_gpu.park_if_abandoned();
-            aliveAt.store(GetTickCount64(), std::memory_order_relaxed);
+            aliveAt.store(CPU::Microseconds() / 1000, std::memory_order_relaxed);
             bool shown;
             {
                 std::unique_lock guard(lock);
@@ -1954,7 +1872,7 @@ private:
                 if (shown && !m_shown)
                     hiddenAck = false;
             }
-            pump();
+            m_window.answer();
             const u32 now = da_media_time();
 
             if (shown && !m_shown)
@@ -1983,7 +1901,7 @@ private:
                     prepare(layer, m_layers[layer.id]);
                 place();
                 // (read again: a layer's first preparation takes time of its own)
-                if (IsWindowVisible(m_window) && m_target.image)
+                if (m_window.visible() && m_target.image)
                     render(da_media_time());
                 else
                     std::this_thread::sleep_for(std::chrono::milliseconds(16));
@@ -2024,7 +1942,7 @@ public:
 
     bool start(void* gameWindow) override
     {
-        m_presenter.game = static_cast<HWND>(gameWindow);
+        m_presenter.game = gameWindow;
         m_presenter.start();
         return true;
     }

@@ -15,9 +15,27 @@
 #include <map>
 #include <set>
 
+#ifndef _MSC_VER
+#include <cxxabi.h>
+#endif
+
 namespace
 {
 using namespace luabind::detail;
+
+#ifdef _MSC_VER
+std::string name_of(const std::type_info& type) { return type.name(); }
+bool is_enum(const std::type_info& type) { return name_of(type).starts_with("enum "); }
+#else
+std::string name_of(const std::type_info& type)
+{
+    char* const plain = abi::__cxa_demangle(type.name(), nullptr, nullptr, nullptr);
+    const std::string name = plain ? plain : type.name();
+    std::free(plain);
+    return name;
+}
+bool is_enum(const std::type_info& type) { return dynamic_cast<const abi::__enum_type_info*>(&type); }
+#endif
 
 class BindingsList
 {
@@ -34,7 +52,7 @@ class BindingsList
     // The kind of value a script passes or gets; empty for what Lua does not see.
     std::string kind(const type_text& text) const
     {
-        const std::string_view name = text.name ? text.name : text.type->name();
+        const std::string name = text.name ? text.name : name_of(*text.type);
         const auto has = [&](std::string_view part) { return name.find(part) != name.npos; };
         for (unsigned left = text.decorations; left; left >>= 4)
         {
@@ -46,12 +64,12 @@ class BindingsList
         if (name == "void")
             return "nil";
         if (name == "bool" || name == "table")
-            return std::string(name);
-        if (name == "char" && text.decorations || has("shared_str") || has("basic_string") || name == "luabind::string")
+            return name;
+        if ((name == "char" && text.decorations) || has("shared_str") || has("basic_string") || name == "luabind::string")
             return "string";
         if (text.name)
             return name == "luabind::object" || name == "luabind::argument" ? "any" : "number";
-        if (name.starts_with("enum ") || name == "float" || name == "double" || name.ends_with("char") || name.ends_with("__int64"))
+        if (is_enum(*text.type) || name == "float" || name == "double" || name.ends_with("char") || name.ends_with("__int64") || name.ends_with("long"))
             return "number";
         return class_name(*text.type);
     }

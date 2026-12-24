@@ -73,7 +73,7 @@ void CRenderTarget::phase_exposure(bool blurred)
         RCache.set_Element(s_da_exposure->E[element]);
         constants();
         gvk::UnorderedAccessView* targets[2] = {first->pUAView, second ? second->pUAView : nullptr};
-        const UINT counts[2] = {~0u, ~0u};
+        const u32 counts[2] = {~0u, ~0u};
         context->CSSetUnorderedAccessViews(0, 2, targets, counts);
         RCache.Compute(groups, groups, 1);
         gvk::UnorderedAccessView* none[2] = {};

@@ -330,7 +330,7 @@ small enough for Discord transport.
 
 ## Validation
 
-`src/tests/crash_tests.cpp` starts its own program to die in every way named above (a write to nowhere, a spent stack of the
+`src/tests/windows/crash_tests.cpp` starts its own program to die in every way named above (a write to nowhere, a spent stack of the
 first thread and of a worker, an abort, a fast fail, a broken heap), to freeze over a lock and to report on itself while it
 runs, and reads the reports the reporter made: the kind, the exception's name, the stack, the dump, the end of the log.
 

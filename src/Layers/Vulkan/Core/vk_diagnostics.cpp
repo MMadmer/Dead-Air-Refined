@@ -97,7 +97,7 @@ void Device::OpenTrail()
         return;
     // Coherent system memory: what the card wrote is there to read however it ended.
     gvk::BufferDesc desc{};
-    desc.ByteWidth = UINT(xraccount::ScopeTrail::kMarkBytes);
+    desc.ByteWidth = u32(xraccount::ScopeTrail::kMarkBytes);
     desc.Usage = gvk::USAGE_STAGING;
     desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
     if (gvk::Failed(Buffer::Create(this, desc, nullptr, &trailMarks)))
@@ -236,7 +236,7 @@ void Device::TellBuffersAt(u64 address, u64 precision)
     if (stood.nearness != Nearness::Apart)
     {
         char state[64];
-        sprintf_s(state, ", given back %llu frames before", static_cast<unsigned long long>(
+        std::snprintf(state, sizeof(state), ", given back %llu frames before", static_cast<unsigned long long>(
             frame.load(std::memory_order_relaxed) - stood.buffer.frame));
         tell(stood, state);
     }

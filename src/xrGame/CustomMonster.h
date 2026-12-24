@@ -106,8 +106,8 @@ public:
     void export_game_vertex(NET_Packet& P) const;
     //------------------------------
 
-    virtual bool feel_touch_on_contact(IGameObject*);
-    virtual bool feel_touch_contact(IGameObject*);
+    virtual bool feel_touch_on_contact(IGameObject*) override;
+    virtual bool feel_touch_contact(IGameObject*) override;
     // utils
     void mk_rotation(Fvector& dir, SRotation& R);
 
@@ -154,21 +154,21 @@ public:
     virtual ~CCustomMonster();
 
 public:
-    virtual CEntityAlive* cast_entity_alive() { return this; }
-    virtual CEntity* cast_entity() { return this; }
+    virtual CEntityAlive* cast_entity_alive() override { return this; }
+    virtual CEntity* cast_entity() override { return this; }
 public:
-    virtual IFactoryObject* _construct();
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void Die(IGameObject* who);
+    virtual IFactoryObject* _construct() override;
+    virtual bool net_Spawn(CSE_Abstract* DC) override;
+    virtual void Die(IGameObject* who) override;
 
     virtual void HitSignal(float P, Fvector& vLocalDir, IGameObject* who);
-    virtual void g_WeaponBones(int& /**L**/, int& /**R1**/, int& /**R2**/){};
-    virtual void shedule_Update(u32 DT);
+    virtual void g_WeaponBones(int& /**L**/, int& /**R1**/, int& /**R2**/) override{};
+    virtual void shedule_Update(u32 DT) override;
     float shedule_Scale() const override;
-    virtual void UpdateCL();
+    virtual void UpdateCL() override;
 
     // Network
-    virtual void net_Export(NET_Packet& P); // export to server
+    virtual void net_Export(NET_Packet& P) override; // export to server
 
     virtual void SelectAnimation(const Fvector& _view, const Fvector& _move, float speed) = 0;
 
@@ -183,32 +183,32 @@ public:
     IC void vfNormalizeSafe(Fvector& Vector);
 
 public:
-    virtual float ffGetFov() const { return eye_fov; }
-    virtual float ffGetRange() const { return eye_range; }
+    virtual float ffGetFov() const override { return eye_fov; }
+    virtual float ffGetRange() const override { return eye_range; }
     void set_fov(float new_fov);
     void set_range(float new_range);
-    virtual Feel::Sound* dcast_FeelSound() { return this; }
-    virtual void Hit(SHit* pHDS);
+    virtual Feel::Sound* dcast_FeelSound() override { return this; }
+    virtual void Hit(SHit* pHDS) override;
 
-    virtual void net_Destroy();
-    virtual bool UsedAI_Locations();
+    virtual void net_Destroy() override;
+    virtual bool UsedAI_Locations() override;
     // Who does not go by the ground stays where it is.
     bool can_validate_position_on_spawn() override { return !drive().finds_own_way(); }
     ///////////////////////////////////////////////////////////////////////
-    virtual u16 PHGetSyncItemsNumber() { return inherited::PHGetSyncItemsNumber(); }
-    virtual CPHSynchronize* PHGetSyncItem(u16 item) { return inherited::PHGetSyncItem(item); }
+    virtual u16 PHGetSyncItemsNumber() override { return inherited::PHGetSyncItemsNumber(); }
+    virtual CPHSynchronize* PHGetSyncItem(u16 item) override { return inherited::PHGetSyncItem(item); }
     ///////////////////////////////////////////////////////////////////////
 public:
-    virtual void Load(LPCSTR section);
-    virtual void reinit();
-    virtual void reload(LPCSTR section);
-    virtual const SRotation Orientation() const;
+    virtual void Load(LPCSTR section) override;
+    virtual void reinit() override;
+    virtual void reload(LPCSTR section) override;
+    virtual const SRotation Orientation() const override;
     virtual float get_custom_pitch_speed(float def_speed) { return def_speed; }
-    virtual bool human_being() const { return (false); }
+    virtual bool human_being() const override { return (false); }
 
-    virtual void save(NET_Packet& output_packet);
-    virtual void load(IReader& input_packet);
-    virtual bool net_SaveRelevant() { return inherited::net_SaveRelevant(); }
+    virtual void save(NET_Packet& output_packet) override;
+    virtual void load(IReader& input_packet) override;
+    virtual bool net_SaveRelevant() override { return inherited::net_SaveRelevant(); }
     virtual const MonsterSpace::SBoneRotation& head_orientation() const;
 
     // Moves the creature for the frame: where it stands after it is given back. Chooses its animation.
@@ -223,10 +223,10 @@ public:
     // Who drives for it when a script tells it where to; without a word he does nothing.
     [[nodiscard]] SeatDriver& seat_driver();
     void OnChangeVisual() override;
-    virtual CPhysicsShellHolder* cast_physics_shell_holder() { return this; }
-    virtual CParticlesPlayer* cast_particles_player() { return this; }
-    virtual CCustomMonster* cast_custom_monster() { return this; }
-    virtual CScriptEntity* cast_script_entity() { return this; }
+    virtual CPhysicsShellHolder* cast_physics_shell_holder() override { return this; }
+    virtual CParticlesPlayer* cast_particles_player() override { return this; }
+    virtual CCustomMonster* cast_custom_monster() override { return this; }
+    virtual CScriptEntity* cast_script_entity() override { return this; }
     void load_killer_clsids(LPCSTR section);
     bool is_special_killer(IGameObject* obj);
 
@@ -276,11 +276,11 @@ public:
     void update_sound_player();
     virtual void on_restrictions_change();
 
-    virtual LPCSTR visual_name(CSE_Abstract* server_entity);
+    virtual LPCSTR visual_name(CSE_Abstract* server_entity) override;
 
 public:
     virtual void on_enemy_change(const CEntityAlive* enemy);
-    virtual CVisualMemoryManager* visual_memory() const;
+    virtual CVisualMemoryManager* visual_memory() const override;
 
 public:
     IC float client_update_fdelta() const;
@@ -330,9 +330,9 @@ private:
 
 public:
     IC moving_object* get_moving_object() const;
-    virtual void spatial_move();
-    virtual Fvector predict_position(const float& time_to_check) const;
-    virtual Fvector target_position() const;
+    virtual void spatial_move() override;
+    virtual Fvector predict_position(const float& time_to_check) const override;
+    virtual Fvector target_position() const override;
 
 private:
     xr_unique_ptr<SeatDriver> m_seat_driver;
@@ -357,12 +357,12 @@ private:
     bool m_movement_enabled_before_animation_controller;
 
 public:
-    virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation);
-    virtual void destroy_anim_mov_ctrl();
-    virtual void ForceTransform(Fmatrix const& m);
+    virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation) override;
+    virtual void destroy_anim_mov_ctrl() override;
+    virtual void ForceTransform(Fmatrix const& m) override;
 
 public:
-    virtual Fvector spatial_sector_point();
+    virtual Fvector spatial_sector_point() override;
 
 #ifdef DEBUG
     xr_vector<trajectory_pick> m_jump_picks;

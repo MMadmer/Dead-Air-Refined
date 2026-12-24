@@ -41,11 +41,11 @@ public:
 public:
     virtual IFactoryObject* _construct();
     virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
+    virtual void net_Destroy() override;
     void Init();
     virtual void Load(LPCSTR section);
-    virtual void reinit();
-    virtual void reload(LPCSTR section);
+    virtual void reinit() override;
+    virtual void reload(LPCSTR section) override;
     virtual void OnEvent(const GameEvent& event);
 
     // serialization

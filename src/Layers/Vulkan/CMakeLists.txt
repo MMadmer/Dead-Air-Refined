@@ -9,7 +9,9 @@ add_subdirectory(Image)
 add_library(xrRender OBJECT)
 
 include(sources.cmake)
-target_sources(xrRender PRIVATE ${XRAY_RENDER_VK_SOURCES})
+target_sources(xrRender PRIVATE ${XRAY_RENDER_VK_SOURCES} ${XRAY_RENDER_VK_PLATFORM_SOURCES})
+# The words of the systems' and the vendors' headers stay in the file that takes them.
+set_source_files_properties(${XRAY_RENDER_VK_PLATFORM_SOURCES} PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 
 target_include_directories(xrRender
     PRIVATE
@@ -19,7 +21,6 @@ target_include_directories(xrRender
     "${CMAKE_CURRENT_SOURCE_DIR}/Deferred/Base"
     "${CMAKE_SOURCE_DIR}/Externals/imgui"
     "${CMAKE_SOURCE_DIR}/sdk/include"
-    "${CMAKE_SOURCE_DIR}/sdk/include/nvapi"
 )
 
 target_link_libraries(xrRender
@@ -30,16 +31,14 @@ target_link_libraries(xrRender
     xrMaterialSystem
     xrParticles
     xrScriptEngine
-    AMD::FidelityFXAPI
-    Intel::XeSS
-    NVIDIA::Streamline
-    NVIDIA::NvAPI
     xrVulkanCore
     xrVulkanShader
     xrVulkanImage
-    dwmapi
-    gdi32
 )
+if (WIN32)
+    target_include_directories(xrRender PRIVATE "${CMAKE_SOURCE_DIR}/sdk/include/nvapi")
+    target_link_libraries(xrRender PRIVATE AMD::FidelityFXAPI Intel::XeSS NVIDIA::Streamline NVIDIA::NvAPI)
+endif()
 
 target_precompile_headers(xrRender
     PRIVATE
@@ -47,3 +46,4 @@ target_precompile_headers(xrRender
 )
 
 unset(XRAY_RENDER_VK_SOURCES)
+unset(XRAY_RENDER_VK_PLATFORM_SOURCES)

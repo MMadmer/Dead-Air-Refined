@@ -942,7 +942,7 @@ public:
 };
 
 template<class T>
-void __fastcall render_item(u32 context_id, const T& item)
+void render_item(u32 context_id, const T& item)
 {
     auto& dsgraph = RImplementation.get_context(context_id);
 

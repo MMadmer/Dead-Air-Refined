@@ -10,6 +10,7 @@
 #include "xrEngine/Profile/ProfilerTool.h"
 #include "xrEngine/Profile/TuningTool.h"
 #include "xrCore/Debug/CrashReport.h"
+#include "xrCore/DiskFiles.h"
 #include "xrCore/Platform/Shortcuts.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrCore/XMS/xms_catalog.h"
@@ -75,7 +76,7 @@ void remove_stale_caches()
     TaskScheduler->AddJob(JobPriority::Low, "stale caches", [folder = xr_string(app_data)] {
         std::error_code error;
         for (pcstr name : {"shaders_cache_oxr", "shaders_cache_xfr", "cdb_cache", "cache/trees", "cache/autolod", "cache/clusters"})
-            std::filesystem::remove_all(std::filesystem::path(folder.c_str()) / name, error);
+            std::filesystem::remove_all(DiskPath(folder.c_str()) / name, error);
         CLocatorAPI::delete_orphan_indices(folder.c_str());
     });
 }

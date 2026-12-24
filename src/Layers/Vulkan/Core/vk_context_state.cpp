@@ -22,7 +22,7 @@ void Once(const char* fmt, Args... args)
     LogOnce(fmt, fmt, args...);
 }
 
-bool ClampRange(UINT& start, UINT& num, u32 limit, const char* what)
+bool ClampRange(u32& start, u32& num, u32 limit, const char* what)
 {
     if (u64(start) + num <= limit)
         return num != 0;
@@ -190,9 +190,9 @@ void SetStage(Context& c, Stage stage, Shader* shader)
 
 // The first `num` of a stage's slots, each AddRef'd.
 template <class T>
-void GetRange(T* const* src, UINT num, T** out)
+void GetRange(T* const* src, u32 num, T** out)
 {
-    for (UINT i = 0; i < num; ++i)
+    for (u32 i = 0; i < num; ++i)
     {
         if (src[i])
             src[i]->AddRef();
@@ -848,8 +848,8 @@ bool Context::PrepareDraw(bool indexed)
             if (rs->scissor)
             {
                 const gvk::Rect r = i < numScissors ? scissors[i] : gvk::Rect{0, 0, 0, 0};
-                const LONG left = (std::max)(LONG(0), r.left), top = (std::max)(LONG(0), r.top);
-                rects[i] = {{left, top}, {u32((std::max)(LONG(0), r.right - left)), u32((std::max)(LONG(0), r.bottom - top))}};
+                const s32 left = (std::max)(s32(0), r.left), top = (std::max)(s32(0), r.top);
+                rects[i] = {{left, top}, {u32((std::max)(s32(0), r.right - left)), u32((std::max)(s32(0), r.bottom - top))}};
             }
             else
                 rects[i] = {{0, 0}, {32767u, 32767u}};
@@ -1272,13 +1272,13 @@ bool Context::PrepareDispatch()
 // Draws and dispatches
 // ================================================================================================
 
-void Context::DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex)
+void Context::DrawIndexed(u32 indexCount, u32 startIndex, int baseVertex)
 {
     if (indexCount && PrepareDraw(true))
         g_vk.vkCmdDrawIndexed(m_cmd, indexCount, 1, startIndex, baseVertex, 0);
 }
 
-void Context::IndexedRanges(const DrawRange* ranges, UINT count)
+void Context::IndexedRanges(const DrawRange* ranges, u32 count)
 {
     static_assert(sizeof(DrawRange) == sizeof(VkMultiDrawIndexedInfoEXT) &&
         offsetof(DrawRange, indexCount) == offsetof(VkMultiDrawIndexedInfoEXT, indexCount) &&
@@ -1289,24 +1289,24 @@ void Context::IndexedRanges(const DrawRange* ranges, UINT count)
         g_vk.vkCmdDrawMultiIndexedEXT(m_cmd, count, reinterpret_cast<const VkMultiDrawIndexedInfoEXT*>(ranges), 1, 0,
             sizeof(VkMultiDrawIndexedInfoEXT), nullptr);
     else
-        for (UINT i = 0; i < count; ++i)
+        for (u32 i = 0; i < count; ++i)
             g_vk.vkCmdDrawIndexed(m_cmd, ranges[i].indexCount, 1, ranges[i].firstIndex, ranges[i].baseVertex, i);
 }
 
-void Context::Draw(UINT vertexCount, UINT startVertex)
+void Context::Draw(u32 vertexCount, u32 startVertex)
 {
     if (vertexCount && PrepareDraw(false))
         g_vk.vkCmdDraw(m_cmd, vertexCount, 1, startVertex, 0);
 }
 
-void Context::DrawIndexedInstanced(UINT indexCountPerInstance, UINT instanceCount, UINT startIndex,
-    INT baseVertex, UINT startInstance)
+void Context::DrawIndexedInstanced(u32 indexCountPerInstance, u32 instanceCount, u32 startIndex,
+    int baseVertex, u32 startInstance)
 {
     if (indexCountPerInstance && instanceCount && PrepareDraw(true))
         g_vk.vkCmdDrawIndexed(m_cmd, indexCountPerInstance, instanceCount, startIndex, baseVertex, startInstance);
 }
 
-void Context::Dispatch(UINT x, UINT y, UINT z)
+void Context::Dispatch(u32 x, u32 y, u32 z)
 {
     if (x && y && z && PrepareDispatch())
         g_vk.vkCmdDispatch(m_cmd, x, y, z);
@@ -1315,7 +1315,7 @@ void Context::Dispatch(UINT x, UINT y, UINT z)
 namespace
 {
 // The bytes of an argument buffer and the barrier that orders the writes that produced them.
-bool ArgumentBuffer(Context& c, gvk::Buffer* args, UINT offset, UINT bytes, VkBuffer& buffer, VkDeviceSize& at)
+bool ArgumentBuffer(Context& c, gvk::Buffer* args, u32 offset, u32 bytes, VkBuffer& buffer, VkDeviceSize& at)
 {
     if (!args)
         return false;
@@ -1331,7 +1331,7 @@ bool ArgumentBuffer(Context& c, gvk::Buffer* args, UINT offset, UINT bytes, VkBu
 }
 } // namespace
 
-void Context::DispatchIndirect(gvk::Buffer* args, UINT offset)
+void Context::DispatchIndirect(gvk::Buffer* args, u32 offset)
 {
     VkBuffer buffer;
     VkDeviceSize at;
@@ -1341,7 +1341,7 @@ void Context::DispatchIndirect(gvk::Buffer* args, UINT offset)
         g_vk.vkCmdDispatchIndirect(m_cmd, buffer, at);
 }
 
-void Context::IndirectCount(bool indexed, gvk::Buffer* args, UINT offset, UINT maxCount, gvk::Buffer* count, UINT countOffset)
+void Context::IndirectCount(bool indexed, gvk::Buffer* args, u32 offset, u32 maxCount, gvk::Buffer* count, u32 countOffset)
 {
     if (!maxCount)
         return;
@@ -1382,17 +1382,17 @@ void Context::IASetInputLayout(gvk::InputLayout* layout)
     }
 }
 
-void Context::IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffers, const UINT* strides,
-    const UINT* offsets)
+void Context::IASetVertexBuffers(u32 start, u32 num, gvk::Buffer* const* buffers, const u32* strides,
+    const u32* offsets)
 {
     if (!ClampRange(start, num, kMaxVBs, "vertex buffer"))
         return;
-    for (UINT i = 0; i < num; ++i)
+    for (u32 i = 0; i < num; ++i)
     {
         VertexBufferBinding& vb = vbs[start + i];
         gvk::Buffer* b = buffers ? buffers[i] : nullptr;
-        const UINT stride = strides ? strides[i] : 0;
-        const UINT offset = offsets ? offsets[i] : 0;
+        const u32 stride = strides ? strides[i] : 0;
+        const u32 offset = offsets ? offsets[i] : 0;
         if (Assign(vb.buffer, b))
         {
             applied.vbDirty = true;
@@ -1412,7 +1412,7 @@ void Context::IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffe
     }
 }
 
-void Context::IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, UINT offset)
+void Context::IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, u32 offset)
 {
     bool changed = Assign(indexBuffer, buffer);
     if (changed)
@@ -1434,7 +1434,7 @@ void Context::IASetPrimitiveTopology(gvk::PrimitiveTopology newTopology)
 // Shader stages
 // ================================================================================================
 
-UINT64 Context::Frame()
+u64 Context::Frame()
 {
     if (m_deferred && !holdsFrame)
     {
@@ -1444,14 +1444,14 @@ UINT64 Context::Frame()
     return m_device->RecordFrame();
 }
 
-bool Context::WriteConstants(const void* data, UINT bytes, gvk::Constants& constants)
+bool Context::WriteConstants(const void* data, u32 bytes, gvk::Constants& constants)
 {
     return WriteFrameConstants(upload, Frame(), data, bytes, constants);
 }
 
-void Context::SetConstants(const gvk::ConstantBinding* bindings, UINT count)
+void Context::SetConstants(const gvk::ConstantBinding* bindings, u32 count)
 {
-    for (UINT i = 0; i < count; ++i)
+    for (u32 i = 0; i < count; ++i)
     {
         const gvk::ConstantBinding& b = bindings[i];
         if (b.slot >= kMaxCBs)
@@ -1476,12 +1476,12 @@ void Context::SetConstants(const gvk::ConstantBinding* bindings, UINT count)
     }
 }
 
-void Context::SetShaderResources(gvk::Stage stage, UINT start, UINT num, gvk::ShaderResourceView* const* views)
+void Context::SetShaderResources(gvk::Stage stage, u32 start, u32 num, gvk::ShaderResourceView* const* views)
 {
     if (!ClampRange(start, num, kMaxSRVs, "shader resource"))
         return;
     StageBindings& sb = stages[u32(stage)];
-    for (UINT i = 0; i < num; ++i)
+    for (u32 i = 0; i < num; ++i)
     {
         gvk::ShaderResourceView* view = views ? views[i] : nullptr;
         if (!Assign(sb.srv[start + i], view))
@@ -1498,12 +1498,12 @@ void Context::SetShaderResources(gvk::Stage stage, UINT start, UINT num, gvk::Sh
     }
 }
 
-void Context::SetSamplers(gvk::Stage stage, UINT start, UINT num, gvk::SamplerState* const* samplers)
+void Context::SetSamplers(gvk::Stage stage, u32 start, u32 num, gvk::SamplerState* const* samplers)
 {
     if (!ClampRange(start, num, kMaxSamplers, "sampler"))
         return;
     StageBindings& sb = stages[u32(stage)];
-    for (UINT i = 0; i < num; ++i)
+    for (u32 i = 0; i < num; ++i)
     {
         if (Assign(sb.samplers[start + i], samplers ? samplers[i] : nullptr) && sb.shader &&
             (sb.shader->iface.samplerMask & (1u << (start + i))))
@@ -1537,17 +1537,17 @@ void Context::CSSetShader(gvk::ComputeShader* shader)
     applied.computeSetBound = false;
 }
 
-void Context::CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs,
-    const UINT* counts)
+void Context::CSSetUnorderedAccessViews(u32 start, u32 num, gvk::UnorderedAccessView* const* uavs,
+    const u32* counts)
 {
     if (!ClampRange(start, num, kMaxUAVs, "compute unordered access"))
         return;
     if (counts && uavs)
     {
         // Direct3D 11 ignores the count of a UAV without a hidden counter (the engine passes zeros for all).
-        for (UINT i = 0; i < num; ++i)
+        for (u32 i = 0; i < num; ++i)
         {
-            if (counts[i] == UINT(-1) || !uavs[i])
+            if (counts[i] == u32(-1) || !uavs[i])
                 continue;
             gvk::UnorderedAccessViewDesc d{};
             uavs[i]->GetDesc(&d);
@@ -1559,7 +1559,7 @@ void Context::CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAcce
             }
         }
     }
-    for (UINT i = 0; i < num; ++i)
+    for (u32 i = 0; i < num; ++i)
     {
         if (Assign(csUavs[start + i], uavs ? uavs[i] : nullptr))
             stages[u32(Stage::CS)].dirty = true;
@@ -1585,7 +1585,7 @@ void Context::RSSetState(gvk::RasterizerState* state)
         applied.pipelineDirty = true;
 }
 
-void Context::RSSetViewports(UINT num, const gvk::Viewport* newViewports)
+void Context::RSSetViewports(u32 num, const gvk::Viewport* newViewports)
 {
     if (!newViewports)
         num = 0;
@@ -1602,7 +1602,7 @@ void Context::RSSetViewports(UINT num, const gvk::Viewport* newViewports)
     applied.viewportDirty = true;
 }
 
-void Context::RSSetScissorRects(UINT num, const gvk::Rect* rects)
+void Context::RSSetScissorRects(u32 num, const gvk::Rect* rects)
 {
     if (!rects)
         num = 0;
@@ -1625,7 +1625,7 @@ void Context::RSSetScissorRects(UINT num, const gvk::Rect* rects)
 
 namespace
 {
-void BindTargets(Context& c, UINT num, gvk::RenderTargetView* const* newRtvs, gvk::DepthStencilView* newDsv, bool& changedOut)
+void BindTargets(Context& c, u32 num, gvk::RenderTargetView* const* newRtvs, gvk::DepthStencilView* newDsv, bool& changedOut)
 {
     if (num > kMaxRTVs)
     {
@@ -1775,7 +1775,7 @@ void Context::SetPassRate(const gvk::PassRate& in)
         m_targetsDirty = true;
 }
 
-void Context::OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UINT mask)
+void Context::OMSetBlendState(gvk::BlendState* state, const float factor[4], u32 mask)
 {
     if (Assign(blendState, state))
     {
@@ -1784,8 +1784,8 @@ void Context::OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UIN
         if (!m_device->eds3Blend || !m_device->eds3AlphaToCoverage)
             applied.pipelineDirty = true;
     }
-    static const FLOAT kDefaultFactor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    const FLOAT* f = factor ? factor : kDefaultFactor;
+    static const float kDefaultFactor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    const float* f = factor ? factor : kDefaultFactor;
     if (std::memcmp(blendFactor, f, sizeof(blendFactor)) != 0)
     {
         std::memcpy(blendFactor, f, sizeof(blendFactor));
@@ -1800,7 +1800,7 @@ void Context::OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UIN
     }
 }
 
-void Context::OMSetDepthStencilState(gvk::DepthStencilState* state, UINT ref)
+void Context::OMSetDepthStencilState(gvk::DepthStencilState* state, u32 ref)
 {
     if (Assign(depthState, state))
         applied.depthDirty = true;
@@ -1822,7 +1822,7 @@ gvk::DeviceContextType Context::GetType()
 
 // ---- sections of the native passes (vk_api.h SaveComputeSection) ---------------------------------
 
-void Context::SaveSection(UINT srvs, UINT uavs)
+void Context::SaveSection(u32 srvs, u32 uavs)
 {
     SavedSection& s = sections.emplace_back();
     s.srvCount = (std::min)(srvs, kMaxSRVs);
@@ -1834,7 +1834,7 @@ void Context::SaveSection(UINT srvs, UINT uavs)
     GetRange(cs.srv, s.srvCount, s.srvs.data());
     GetRange(csUavs, s.uavCount, s.uavs.data());
     s.constants = cs.cb[0];
-    GetRange(cs.samplers, UINT(s.samplers.size()), s.samplers.data());
+    GetRange(cs.samplers, u32(s.samplers.size()), s.samplers.data());
 }
 
 void Context::RestoreSection()
@@ -1847,7 +1847,7 @@ void Context::RestoreSection()
     SetShaderResources(Stage::CS, 0, s.srvCount, s.srvs.data());
     const gvk::ConstantBinding constants{s.constants, 0, Stage::CS};
     SetConstants(&constants, 1);
-    SetSamplers(Stage::CS, 0, UINT(s.samplers.size()), s.samplers.data());
+    SetSamplers(Stage::CS, 0, u32(s.samplers.size()), s.samplers.data());
     CSSetShader(s.shader);
     const auto release = [](auto* object) {
         if (object)

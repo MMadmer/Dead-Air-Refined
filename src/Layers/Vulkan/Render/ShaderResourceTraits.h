@@ -17,7 +17,7 @@ struct ShaderTypeTraits<SVS>
 
     using LinkageType = gvk::ClassLinkage*;
     using HWShaderType = gvk::VertexShader*;
-    using BufferType = DWORD const*;
+    using BufferType = u32 const*;
     using ResultType = gvk::Result;
 
     static inline const char* GetShaderExt() { return ".vs"; }
@@ -54,7 +54,7 @@ struct ShaderTypeTraits<SPS>
 
     using LinkageType = gvk::ClassLinkage*;
     using HWShaderType = gvk::PixelShader*;
-    using BufferType = DWORD const*;
+    using BufferType = u32 const*;
     using ResultType = gvk::Result;
 
     static inline const char* GetShaderExt() { return ".ps"; }
@@ -91,7 +91,7 @@ struct ShaderTypeTraits<SGS>
 
     using LinkageType = gvk::ClassLinkage*;
     using HWShaderType = gvk::GeometryShader*;
-    using BufferType = DWORD const*;
+    using BufferType = u32 const*;
     using ResultType = gvk::Result;
 
     static inline const char* GetShaderExt() { return ".gs"; }
@@ -128,7 +128,7 @@ struct ShaderTypeTraits<SHS>
 
     using LinkageType = gvk::ClassLinkage*;
     using HWShaderType = gvk::HullShader*;
-    using BufferType = DWORD const*;
+    using BufferType = u32 const*;
     using ResultType = gvk::Result;
 
     static inline const char* GetShaderExt() { return ".hs"; }
@@ -165,7 +165,7 @@ struct ShaderTypeTraits<SDS>
 
     using LinkageType = gvk::ClassLinkage*;
     using HWShaderType = gvk::DomainShader*;
-    using BufferType = DWORD const*;
+    using BufferType = u32 const*;
     using ResultType = gvk::Result;
 
     static inline const char* GetShaderExt() { return ".ds"; }
@@ -202,7 +202,7 @@ struct ShaderTypeTraits<SCS>
 
     using LinkageType = gvk::ClassLinkage*;
     using HWShaderType = gvk::ComputeShader*;
-    using BufferType = DWORD const*;
+    using BufferType = u32 const*;
     using ResultType = gvk::Result;
 
     static inline const char* GetShaderExt() { return ".cs"; }

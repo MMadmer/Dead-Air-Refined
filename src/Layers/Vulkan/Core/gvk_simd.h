@@ -231,6 +231,8 @@ inline Vec4 GVK_SIMD_CALL Div(Vec4Arg a, Vec4Arg b) noexcept { return _mm_div_ps
 inline Vec4 GVK_SIMD_CALL Scale(Vec4Arg v, float s) noexcept { return _mm_mul_ps(_mm_set_ps1(s), v); }
 inline Vec4 GVK_SIMD_CALL Negate(Vec4Arg v) noexcept { return _mm_sub_ps(_mm_setzero_ps(), v); }
 
+// (To the compilers of other systems a register is a vector by itself, with these signs of its own.)
+#ifdef _MSC_VER
 inline Vec4 GVK_SIMD_CALL operator+(Vec4Arg v) noexcept { return v; }
 inline Vec4 GVK_SIMD_CALL operator-(Vec4Arg v) noexcept { return Negate(v); }
 inline Vec4& GVK_SIMD_CALL operator+=(Vec4& a, Vec4Arg b) noexcept { return a = Add(a, b); }
@@ -246,6 +248,7 @@ inline Vec4 GVK_SIMD_CALL operator/(Vec4Arg a, Vec4Arg b) noexcept { return Div(
 inline Vec4 GVK_SIMD_CALL operator*(Vec4Arg v, float s) noexcept { return Scale(v, s); }
 inline Vec4 GVK_SIMD_CALL operator*(float s, Vec4Arg v) noexcept { return Scale(v, s); }
 inline Vec4 GVK_SIMD_CALL operator/(Vec4Arg v, float s) noexcept { return Div(v, _mm_set_ps1(s)); }
+#endif
 
 // Dot products, lengths and the cross product. The result is replicated into every lane.
 inline Vec4 GVK_SIMD_CALL Dot3(Vec4Arg a, Vec4Arg b) noexcept

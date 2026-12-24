@@ -8,6 +8,7 @@
 #include "KeyStore.h"
 #include "ModUpdateService.h"
 
+#include "xrCore/DiskFiles.h"
 #include "xrCore/Platform/Program.h"
 #include "xrCore/Platform/System.h"
 #include "xrCore/Threading/TaskManager.hpp"
@@ -112,7 +113,7 @@ xr_string date_of_unix(u64 seconds)
 
 std::filesystem::path cache_path(std::string_view name)
 {
-    return std::filesystem::path(XMS::Catalog::CacheRoot().c_str()) / std::filesystem::path(xr_string(name).c_str());
+    return DiskPath(XMS::Catalog::CacheRoot().c_str()) / name;
 }
 
 bool read_file(const std::filesystem::path& path, size_t limit, xr_string& out)
@@ -1178,7 +1179,7 @@ xr_string ModCatalog::InstalledThumbnail(const XMS::Module& module)
     }
     const xr_string physical = module.root + module.thumbnail;
     xr_string bytes, texture;
-    if (read_file(std::filesystem::path(physical.c_str()), ThumbnailLimit, bytes) && valid_thumbnail(bytes))
+    if (read_file(DiskPath(physical.c_str()), ThumbnailLimit, bytes) && valid_thumbnail(bytes))
     {
         // named by content, as the catalog's are: a module id has dots, and the texture loader
         // takes what follows the last one for an extension

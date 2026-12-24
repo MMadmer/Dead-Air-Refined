@@ -61,8 +61,7 @@ xr_vector<shared_str> sections(const CInifile& ini, pcstr kind)
 {
     xr_vector<shared_str> names;
     for (const CInifile::Sect* section : ini.sections())
-        if (section->Name == kind || !strncmp(section->Name.c_str(), kind, strlen(kind)) &&
-                section->Name.c_str()[strlen(kind)] == '.')
+        if (const std::string_view name = section->Name.c_str(); name == kind || name.starts_with(std::string(kind) + '.'))
             names.push_back(section->Name);
     return names;
 }

@@ -2,7 +2,7 @@
 
 XeSS Super Resolution for the Vulkan renderer: `libxess.dll` (any GPU with Shader Model 6.4 and DP4a). The renderer
 loads it by its absolute path next to the executable and takes the entry points by name
-(`src/Layers/Vulkan/Deferred/da_xess.cpp`): without it XeSS is simply not offered. Plain vendor drop of the release package, nothing modified. Frame generation (`libxess_fg.dll`) and low
+(`src/Layers/Vulkan/Platform/Windows/da_xess.cpp`): without it XeSS is simply not offered. Plain vendor drop of the release package, nothing modified. Frame generation (`libxess_fg.dll`) and low
 latency (`libxell.dll`) are not taken.
 
 | | |

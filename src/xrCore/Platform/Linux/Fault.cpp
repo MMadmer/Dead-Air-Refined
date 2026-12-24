@@ -8,6 +8,7 @@
 
 #include <cerrno>
 #include <chrono>
+#include <csetjmp>
 #include <memory>
 #include <mutex>
 #include <new>
@@ -22,6 +23,8 @@ namespace
 constexpr int kFaults[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGTRAP};
 
 FaultHandlers s_handlers;
+// Where the thread goes on when the code it runs guarded fails.
+thread_local sigjmp_buf* s_way_out;
 
 // The handlers run on a stack of their own: the thread's may be what ran out.
 constexpr size_t kReportStack = 256 * 1024;
@@ -31,6 +34,8 @@ thread_local std::unique_ptr<u8[]> s_report_stack;
 // is the one that has been executed: its signal is sent once more.)
 void faulted(const int signal, siginfo_t* const info, void* const registers)
 {
+    if (s_way_out)
+        siglongjmp(*s_way_out, signal);
     static Fault fault;
     fault.info = *info;
     describe_thread(fault.thread, registers);
@@ -119,8 +124,28 @@ void leave_thread()
     s_report_stack.reset();
 }
 
+u32 run_guarded(void (*const work)(void*), void* const context)
+{
+    for (const int signal : kFaults)
+        listen(signal, faulted, nullptr, SA_ONSTACK | SA_RESETHAND);
+    sigjmp_buf here;
+    sigjmp_buf* const outer = s_way_out;
+    const int fault = sigsetjmp(here, true);
+    if (!fault)
+    {
+        s_way_out = &here;
+        work(context);
+    }
+    else
+        listen(fault, faulted, nullptr, SA_ONSTACK | SA_RESETHAND);
+    s_way_out = outer;
+    return static_cast<u32>(fault);
+}
+
 bool look_at_thread(const u32 id, void (*look)(const ThreadState&, u64, void*), void* context)
 {
+    if (id == thread_id())
+        return false;
     static std::mutex one_at_a_time;
     static Look looked;
     std::lock_guard lock(one_at_a_time);

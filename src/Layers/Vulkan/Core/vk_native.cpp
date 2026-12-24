@@ -5,6 +5,9 @@
 // shading and the UAV overlap hint. Engine draws keep using the Direct3D 11 API; these change how they execute.
 #include "vk_layer.h"
 
+#include "xrCore/Cpu.h"
+#include "xrCore/Platform/Library.h"
+
 #include <algorithm>
 #include <chrono>
 
@@ -35,30 +38,25 @@ bool Record(gvk::Context* context, F&& f)
     f(c);
     return true;
 }
-
-Device* DeviceOf(gvk::Context* context)
-{
-    return ResolveContext(context).device;
-}
 } // namespace
 
-void DrawIndexedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT offset, UINT maxCount,
-    gvk::Buffer* count, UINT countOffset)
+void DrawIndexedIndirectCount(gvk::Context* context, gvk::Buffer* args, u32 offset, u32 maxCount,
+    gvk::Buffer* count, u32 countOffset)
 {
     Record(context, [=](Context* c) { c->IndirectCount(true, args, offset, maxCount, count, countOffset); });
 }
 
-void DrawInstancedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT offset, UINT maxCount,
-    gvk::Buffer* count, UINT countOffset)
+void DrawInstancedIndirectCount(gvk::Context* context, gvk::Buffer* args, u32 offset, u32 maxCount,
+    gvk::Buffer* count, u32 countOffset)
 {
     Record(context, [=](Context* c) { c->IndirectCount(false, args, offset, maxCount, count, countOffset); });
 }
 
-void DrawIndexedRanges(gvk::Context* context, const DrawRange* ranges, UINT count)
+void DrawIndexedRanges(gvk::Context* context, const DrawRange* ranges, u32 count)
 {
     struct Cmd final : StreamCommand
     {
-        UINT count;
+        u32 count;
         DrawRange ranges[1];
         static void Exec(Context& c, StreamCommand* self)
         {
@@ -84,7 +82,7 @@ void DrawIndexedRanges(gvk::Context* context, const DrawRange* ranges, UINT coun
         c->IndexedRanges(ranges, count);
 }
 
-bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs)
+bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, u32 timeoutMs)
 {
     const ContextRef ref = ResolveContext(context);
     Device* dev = ref.device;
@@ -125,13 +123,13 @@ bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs)
     return result == VK_SUCCESS;
 }
 
-UINT64 FrameTail(gvk::Device* device)
+u64 FrameTail(gvk::Device* device)
 {
     const Device* dev = IsLayerDevice(device) ? Device::From(device) : nullptr;
-    return dev && dev->stream ? UINT64(dev->stream->FrameTail().count()) : 0;
+    return dev && dev->stream ? u64(dev->stream->FrameTail().count()) : 0;
 }
 
-void SetFramePass(gvk::Context* context, UINT pass, const char* name)
+void SetFramePass(gvk::Context* context, u32 pass, const char* name)
 {
     Record(context, [bit = name ? 1u << pass : 0u, name](Context* c) {
         c->framePass = bit;
@@ -139,7 +137,7 @@ void SetFramePass(gvk::Context* context, UINT pass, const char* name)
     });
 }
 
-void SaveComputeSection(gvk::Context* context, UINT srvs, UINT uavs)
+void SaveComputeSection(gvk::Context* context, u32 srvs, u32 uavs)
 {
     Record(context, [srvs, uavs](Context* c) { c->SaveSection(srvs, uavs); });
 }
@@ -167,7 +165,7 @@ bool GetNativeDevice(gvk::Device* device, NativeDeviceInfo& out, void** getDevic
     return true;
 }
 
-int SubmitToQueue(gvk::Device* device, Queue queue, UINT count, const void* submits, void* fence)
+int SubmitToQueue(gvk::Device* device, Queue queue, u32 count, const void* submits, void* fence)
 {
     if (!IsLayerDevice(device))
         return VK_ERROR_INITIALIZATION_FAILED;
@@ -223,14 +221,14 @@ bool PrepareNativeImage(gvk::Context* context, gvk::Resource* resource, bool wri
     out.image = r->image;
     out.memory = r->memory.memory;
     out.view = r->nativeView;
-    out.layout = UINT(layout);
-    out.format = UINT(r->imageInfo.format);
+    out.layout = u32(layout);
+    out.format = u32(r->imageInfo.format);
     out.width = r->width;
     out.height = r->height;
     out.mipLevels = r->mipLevels;
     out.arrayLayers = r->imageInfo.arrayLayers;
-    out.createFlags = UINT(r->imageInfo.flags);
-    out.usage = UINT(r->imageInfo.usage);
+    out.createFlags = u32(r->imageInfo.flags);
+    out.usage = u32(r->imageInfo.usage);
     return true;
 }
 
@@ -269,7 +267,7 @@ void* PersistentData(gvk::Buffer* buffer)
     return r->usage == gvk::USAGE_STAGING && (r->cpuAccess & gvk::CPU_ACCESS_WRITE) ? r->memory.cpu : nullptr;
 }
 
-bool QueryVideoMemory(gvk::Device* device, UINT64& budget, UINT64& usage)
+bool QueryVideoMemory(gvk::Device* device, u64& budget, u64& usage)
 {
     budget = usage = 0;
     if (!IsLayerDevice(device))
@@ -308,43 +306,39 @@ void Device::Uncounted(Resource& r)
 
 std::string CreatorOf(const void* address)
 {
-    HMODULE module = nullptr;
-    if (!address || !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-            static_cast<LPCSTR>(address), &module))
+    const Platform::LoadedFile file = Platform::file_of(address);
+    if (file.path.empty())
         return "(unnamed)";
-    char path[MAX_PATH]{};
-    GetModuleFileNameA(module, path, MAX_PATH);
-    const char* file = strrchr(path, '\\');
     char key[128];
-    sprintf_s(key, "@%s+0x%llX", file ? file + 1 : path,
-        static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(address) - reinterpret_cast<uintptr_t>(module)));
+    std::snprintf(key, sizeof(key), "@%s+0x%llX", file.path.c_str() + file.path.find_last_of("\\/") + 1,
+        static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(address) - file.start));
     return key;
 }
 
-UINT64 StreamedEvacuation(gvk::Device* device)
+u64 StreamedEvacuation(gvk::Device* device)
 {
     return IsLayerDevice(device) ? Device::From(device)->memory.StreamedEvacuation() : 0;
 }
 
-UINT64 StreamedEvacuationCandidate(gvk::Device* device, UINT64 minSlack)
+u64 StreamedEvacuationCandidate(gvk::Device* device, u64 minSlack)
 {
     return IsLayerDevice(device) ? Device::From(device)->memory.StreamedEvacuationCandidate(minSlack) : 0;
 }
 
-bool StartStreamedEvacuation(gvk::Device* device, UINT64 block, const UINT64* sizes, UINT count)
+bool StartStreamedEvacuation(gvk::Device* device, u64 block, const u64* sizes, u32 count)
 {
-    static_assert(sizeof(UINT64) == sizeof(u64));
+    static_assert(sizeof(u64) == sizeof(u64));
     return IsLayerDevice(device) &&
         Device::From(device)->memory.StartStreamedEvacuation(block, reinterpret_cast<const u64*>(sizes), count);
 }
 
-UINT64 ResourceBlock(gvk::Resource* resource)
+u64 ResourceBlock(gvk::Resource* resource)
 {
     const Resource* r = resource ? Resource::From(resource) : nullptr;
     return r && r->memory.block != ~0u ? u64(r->memory.memory) : 0;
 }
 
-UINT64 ResourceBytes(gvk::Resource* resource)
+u64 ResourceBytes(gvk::Resource* resource)
 {
     const Resource* r = resource ? Resource::From(resource) : nullptr;
     return r ? r->memory.size : 0;
@@ -384,7 +378,7 @@ void LogMemoryCensus(gvk::Device* device)
         }
     }
     constexpr double kMB = 1048576.0;
-    constexpr UINT kTargetBinds = gvk::BIND_RENDER_TARGET | gvk::BIND_DEPTH_STENCIL | gvk::BIND_UNORDERED_ACCESS;
+    constexpr u32 kTargetBinds = gvk::BIND_RENDER_TARGET | gvk::BIND_DEPTH_STENCIL | gvk::BIND_UNORDERED_ACCESS;
     u64 sums[3]{}, counts[3]{}, total = 0;
     // The targets that take turns count once, by the memory they share.
     for (const Shared& s : shared)
@@ -419,7 +413,7 @@ void LogMemoryCensus(gvk::Device* device)
             buffers[key] += row.size;
         }
     }
-    UINT64 budget = 0, usage = 0;
+    u64 budget = 0, usage = 0;
     QueryVideoMemory(device, budget, usage);
     u64 blocks = 0, used = 0, own = 0;
     d->memory.Census(blocks, used, own);
@@ -458,7 +452,7 @@ void LogMemoryCensus(gvk::Device* device)
         for (size_t i = 0; i < sorted.size() && i < n; ++i)
         {
             char item[96];
-            sprintf_s(item, "%s%s %.1f", i ? ", " : "", sorted[i].first.c_str(), sorted[i].second / kMB);
+            std::snprintf(item, sizeof(item), "%s%s %.1f", i ? ", " : "", sorted[i].first.c_str(), sorted[i].second / kMB);
             line += item;
         }
         Log("* [vram] %s (MB): %s", title, line.c_str());
@@ -491,7 +485,7 @@ namespace
 // The last figures NoteVideoMemory read: plain atomics, so a crashed process reads them with no lock and no call.
 std::atomic<u64> s_memory[4]{}; // local budget, local usage, non-local budget, non-local usage
 std::atomic<u32> s_memoryVendor{}, s_memoryDevice{};
-std::atomic<u64> s_memoryNoted{}; // GetTickCount64 of the last reading, 0 before the first
+std::atomic<u64> s_memoryNoted{}; // the milliseconds of the last reading, 0 before the first
 } // namespace
 
 void NoteVideoMemory(gvk::Device* device)
@@ -499,7 +493,7 @@ void NoteVideoMemory(gvk::Device* device)
     if (!IsLayerDevice(device))
         return;
     // Once a second: the call asks the driver, and the figures only feed a report.
-    const u64 now = GetTickCount64();
+    const u64 now = CPU::Microseconds() / 1000;
     const u64 noted = s_memoryNoted.load(std::memory_order_relaxed);
     if (noted && now - noted < 1000)
         return;
@@ -523,7 +517,7 @@ void NoteVideoMemory(gvk::Device* device)
     s_memoryNoted.store(now, std::memory_order_release);
 }
 
-bool NotedVideoMemory(UINT vendorId, UINT deviceId, UINT64 figures[4])
+bool NotedVideoMemory(u32 vendorId, u32 deviceId, u64 figures[4])
 {
     if (!s_memoryNoted.load(std::memory_order_acquire))
         return false;

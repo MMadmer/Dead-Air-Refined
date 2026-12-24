@@ -62,6 +62,15 @@ void golden(const char* name, const std::string& text);
 // The same for a list that may grow, of lines "<name>\t<what holds of it>": every recorded line must still be there.
 void golden_list(const char* name, const std::string& text);
 
+// Whether a sine is here the very number it was where the goldens were recorded: every system rounds the last bit its own way.
+#ifdef _MSC_VER
+constexpr bool same_maths = true;
+#else
+constexpr bool same_maths = false;
+#endif
+
+// A name of the engine for the standard library.
+std::filesystem::path on_disk(const std::string& path);
 // A folder of this run alone, removed when the run ends: as the engine names it, and for the standard library's functions.
 const std::string& scratch_folder();
 std::filesystem::path scratch_path();

@@ -41,8 +41,8 @@ u32 DepthAtMip(const Resource& r, u32 mip)
     return (std::max)(1u, r.depth >> mip);
 }
 
-void SetResourceCommon(Device* device, Resource& r, gvk::ResourceDimension dimension, gvk::Usage usage, UINT bind,
-    UINT cpu, UINT misc)
+void SetResourceCommon(Device* device, Resource& r, gvk::ResourceDimension dimension, gvk::Usage usage, u32 bind,
+    u32 cpu, u32 misc)
 {
     r.dimension = dimension;
     r.usage = usage;
@@ -103,7 +103,7 @@ bool IsTypeless(gvk::Format format)
 
 // The Vulkan format of a texture: depth-capable typeless formats become their depth format when the
 // texture is a depth target.
-VkFormat ImageFormat(gvk::Format format, UINT bind)
+VkFormat ImageFormat(gvk::Format format, u32 bind)
 {
     if (bind & gvk::BIND_DEPTH_STENCIL)
     {
@@ -371,7 +371,7 @@ void Buffer::Destroy()
 
 void Buffer::OnDebugName(const char* name)
 {
-    strncpy_s(censusName, name, _TRUNCATE);
+    std::snprintf(censusName, sizeof(censusName), "%s", name);
     if (buffer)
         m_device->Name(VK_OBJECT_TYPE_BUFFER, u64(buffer), name);
 }
@@ -380,7 +380,7 @@ namespace
 {
 // How the image of a texture is made. `families` holds the queue families the description points to.
 VkImageCreateInfo ImageInfoOf(Device* device, gvk::ResourceDimension dim, u32 width, u32 height, u32 depth, u32 mips,
-    u32 arraySize, gvk::Format format, UINT bind, UINT misc, bool initialData, u32 (&families)[3])
+    u32 arraySize, gvk::Format format, u32 bind, u32 misc, bool initialData, u32 (&families)[3])
 {
     VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
     info.imageType = dim == gvk::RESOURCE_DIMENSION_TEXTURE1D ? VK_IMAGE_TYPE_1D :
@@ -451,7 +451,7 @@ bool NeedsOf(Device* device, const gvk::Texture2DDesc& desc, VkMemoryRequirement
 }
 
 gvk::Result InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32 width, u32 height, u32 depth,
-    u32 mips, u32 arraySize, gvk::Format format, gvk::Usage usage, UINT bind, UINT cpu, UINT misc,
+    u32 mips, u32 arraySize, gvk::Format format, gvk::Usage usage, u32 bind, u32 cpu, u32 misc,
     const gvk::SubresourceData* data, TransientHeap* heap, VkDeviceSize offset)
 {
     if (!width || !height || !depth || !arraySize)
@@ -612,7 +612,7 @@ void Texture1D::Destroy()
 
 void Texture1D::OnDebugName(const char* name)
 {
-    strncpy_s(censusName, name, _TRUNCATE);
+    std::snprintf(censusName, sizeof(censusName), "%s", name);
     if (image)
         m_device->Name(VK_OBJECT_TYPE_IMAGE, u64(image), name);
 }
@@ -682,7 +682,7 @@ void Texture2D::Destroy()
 
 void Texture2D::OnDebugName(const char* name)
 {
-    strncpy_s(censusName, name, _TRUNCATE);
+    std::snprintf(censusName, sizeof(censusName), "%s", name);
     if (image && !m_swapChainImage)
         m_device->Name(VK_OBJECT_TYPE_IMAGE, u64(image), name);
 }
@@ -714,7 +714,7 @@ void Texture3D::Destroy()
 
 void Texture3D::OnDebugName(const char* name)
 {
-    strncpy_s(censusName, name, _TRUNCATE);
+    std::snprintf(censusName, sizeof(censusName), "%s", name);
     if (image)
         m_device->Name(VK_OBJECT_TYPE_IMAGE, u64(image), name);
 }
@@ -725,11 +725,11 @@ void Texture3D::OnDebugName(const char* name)
 
 namespace
 {
-bool MipRange(const Resource& r, UINT first, UINT count, SubRange& range)
+bool MipRange(const Resource& r, u32 first, u32 count, SubRange& range)
 {
     if (first >= r.mipLevels)
         return false;
-    if (count == UINT(-1))
+    if (count == u32(-1))
         count = r.mipLevels - first;
     if (!count || count > r.mipLevels - first)
         return false;
@@ -738,11 +738,11 @@ bool MipRange(const Resource& r, UINT first, UINT count, SubRange& range)
     return true;
 }
 
-bool SliceRange(const Resource& r, UINT first, UINT count, SubRange& range)
+bool SliceRange(const Resource& r, u32 first, u32 count, SubRange& range)
 {
     if (first >= r.arraySize)
         return false;
-    if (count == UINT(-1))
+    if (count == u32(-1))
         count = r.arraySize - first;
     if (!count || count > r.arraySize - first)
         return false;
@@ -751,12 +751,12 @@ bool SliceRange(const Resource& r, UINT first, UINT count, SubRange& range)
     return true;
 }
 
-bool WRange(const Resource& r, u32 mip, UINT first, UINT& size)
+bool WRange(const Resource& r, u32 mip, u32 first, u32& size)
 {
     const u32 depth = DepthAtMip(r, mip);
     if (first >= depth)
         return false;
-    if (size == UINT(-1))
+    if (size == u32(-1))
         size = depth - first;
     return size && size <= depth - first;
 }
@@ -846,7 +846,7 @@ void AttachResource(View& view, ViewKind kind, gvk::Resource* iface, Resource* r
     view.id = device->nextObjectId.fetch_add(1, std::memory_order_relaxed);
 }
 
-gvk::Result ViewResource(gvk::Resource* iface, UINT bind, const char* kind, Resource*& out)
+gvk::Result ViewResource(gvk::Resource* iface, u32 bind, const char* kind, Resource*& out)
 {
     out = nullptr;
     Resource* r = Resource::From(iface);
@@ -908,7 +908,7 @@ bool BufferViewLayout(const Buffer& b, gvk::Format format, bool raw, u32& elemen
     return elementSize && !IsTypeless(format);
 }
 
-gvk::Result MakeBufferView(Device* device, View& view, Buffer& b, gvk::Format format, bool raw, UINT first, UINT count,
+gvk::Result MakeBufferView(Device* device, View& view, Buffer& b, gvk::Format format, bool raw, u32 first, u32 count,
     bool storage)
 {
     u32 elementSize = 0;
@@ -1079,7 +1079,7 @@ gvk::Result ShaderResourceView::Create(Device* device, gvk::Resource* resource, 
             d.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
             d.BufferEx.NumElements = bd.ByteWidth / bd.StructureByteStride;
         }
-        UINT first = 0, count = 0;
+        u32 first = 0, count = 0;
         bool raw = false;
         if (d.ViewDimension == gvk::SRV_DIMENSION_BUFFER)
         {
@@ -1118,26 +1118,26 @@ gvk::Result ShaderResourceView::Create(Device* device, gvk::Resource* resource, 
         {
         case gvk::RESOURCE_DIMENSION_TEXTURE1D:
             d.ViewDimension = r->arraySize > 1 ? gvk::SRV_DIMENSION_TEXTURE1DARRAY : gvk::SRV_DIMENSION_TEXTURE1D;
-            d.Texture1DArray.MipLevels = UINT(-1);
+            d.Texture1DArray.MipLevels = u32(-1);
             d.Texture1DArray.ArraySize = r->arraySize;
             break;
         case gvk::RESOURCE_DIMENSION_TEXTURE2D:
             if ((r->miscFlags & gvk::RESOURCE_MISC_TEXTURECUBE) && r->arraySize >= 6)
             {
                 d.ViewDimension = r->arraySize > 6 ? gvk::SRV_DIMENSION_TEXTURECUBEARRAY : gvk::SRV_DIMENSION_TEXTURECUBE;
-                d.TextureCubeArray.MipLevels = UINT(-1);
+                d.TextureCubeArray.MipLevels = u32(-1);
                 d.TextureCubeArray.NumCubes = r->arraySize / 6;
             }
             else
             {
                 d.ViewDimension = r->arraySize > 1 ? gvk::SRV_DIMENSION_TEXTURE2DARRAY : gvk::SRV_DIMENSION_TEXTURE2D;
-                d.Texture2DArray.MipLevels = UINT(-1);
+                d.Texture2DArray.MipLevels = u32(-1);
                 d.Texture2DArray.ArraySize = r->arraySize;
             }
             break;
         default:
             d.ViewDimension = gvk::SRV_DIMENSION_TEXTURE3D;
-            d.Texture3D.MipLevels = UINT(-1);
+            d.Texture3D.MipLevels = u32(-1);
             break;
         }
     }
@@ -1181,9 +1181,9 @@ gvk::Result ShaderResourceView::Create(Device* device, gvk::Resource* resource, 
         break;
     case gvk::SRV_DIMENSION_TEXTURECUBEARRAY:
     {
-        const UINT first = d.TextureCubeArray.First2DArrayFace;
-        UINT cubes = d.TextureCubeArray.NumCubes;
-        if (cubes == UINT(-1) && first < r->arraySize)
+        const u32 first = d.TextureCubeArray.First2DArrayFace;
+        u32 cubes = d.TextureCubeArray.NumCubes;
+        if (cubes == u32(-1) && first < r->arraySize)
             cubes = (r->arraySize - first) / 6;
         ok = is2D && cubes && cubes <= r->arraySize / 6 && device->cubeArray &&
             (r->imageInfo.flags & VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT) &&
@@ -1228,7 +1228,7 @@ void ShaderResourceView::GetResource(gvk::Resource** out)
 
 void ShaderResourceView::Destroy()
 {
-    View::ReleaseViews(m_device);
+    ReleaseViews(m_device);
     delete this;
 }
 
@@ -1295,7 +1295,7 @@ gvk::Result RenderTargetView::Create(Device* device, gvk::Resource* resource, co
         break;
     case gvk::RTV_DIMENSION_TEXTURE3D:
     {
-        UINT size = d.Texture3D.WSize;
+        u32 size = d.Texture3D.WSize;
         ok = is3D && MipRange(*r, d.Texture3D.MipSlice, 1, range) && WRange(*r, range.firstMip, d.Texture3D.FirstWSlice, size);
         // Slices of a 3D image are the layers of a 2D-array view (2D_ARRAY_COMPATIBLE).
         range.firstLayer = d.Texture3D.FirstWSlice;
@@ -1341,7 +1341,7 @@ void RenderTargetView::GetResource(gvk::Resource** out)
 
 void RenderTargetView::Destroy()
 {
-    View::ReleaseViews(m_device);
+    ReleaseViews(m_device);
     delete this;
 }
 
@@ -1374,7 +1374,7 @@ gvk::Result DepthStencilView::Create(Device* device, gvk::Resource* resource, co
             d.Texture2DArray.ArraySize = r->arraySize;
         }
     }
-    if (d.Flags & ~UINT(gvk::DSV_READ_ONLY_DEPTH | gvk::DSV_READ_ONLY_STENCIL))
+    if (d.Flags & ~u32(gvk::DSV_READ_ONLY_DEPTH | gvk::DSV_READ_ONLY_STENCIL))
     {
         v->Release();
         return gvk::Result::InvalidArgument;
@@ -1439,7 +1439,7 @@ void DepthStencilView::GetResource(gvk::Resource** out)
 
 void DepthStencilView::Destroy()
 {
-    View::ReleaseViews(m_device);
+    ReleaseViews(m_device);
     delete this;
 }
 
@@ -1549,7 +1549,7 @@ gvk::Result UnorderedAccessView::Create(Device* device, gvk::Resource* resource,
         break;
     case gvk::UAV_DIMENSION_TEXTURE3D:
     {
-        UINT size = d.Texture3D.WSize;
+        u32 size = d.Texture3D.WSize;
         ok = is3D && MipRange(*r, d.Texture3D.MipSlice, 1, range) && WRange(*r, range.firstMip, d.Texture3D.FirstWSlice, size);
         // A UAV of a whole 3D mip is the 3D view; a W range of it reads through the whole mip.
         type = VK_IMAGE_VIEW_TYPE_3D;
@@ -1598,7 +1598,7 @@ void UnorderedAccessView::GetResource(gvk::Resource** out)
 
 void UnorderedAccessView::Destroy()
 {
-    View::ReleaseViews(m_device);
+    ReleaseViews(m_device);
     delete this;
 }
 
@@ -1699,11 +1699,11 @@ gvk::Result Query::Create(Device* device, const gvk::QueryDesc& desc, Query** ou
     return gvk::Result::Ok;
 }
 
-UINT Query::GetDataSize()
+u32 Query::GetDataSize()
 {
     switch (m_desc.Query)
     {
-    case gvk::QUERY_TIMESTAMP: return sizeof(UINT64);
+    case gvk::QUERY_TIMESTAMP: return sizeof(u64);
     case gvk::QUERY_TIMESTAMP_DISJOINT: return sizeof(gvk::QueryDataTimestampDisjoint);
     case gvk::QUERY_EVENT:
     case gvk::QUERY_SO_OVERFLOW_PREDICATE:

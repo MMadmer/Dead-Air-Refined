@@ -5,6 +5,8 @@
 
 #include "xrCore/xr_types.h"
 
+#include <type_traits>
+
 // A failure the program did not see coming: of the processor, of the runtime library, of the language.
 namespace Platform
 {
@@ -37,6 +39,15 @@ void set_fault_handlers(const FaultHandlers* handlers);
 void prepare_thread();
 // Takes back what prepare_thread did.
 void leave_thread();
+
+// Runs foreign code that may fail. A fault of the processor ends it where it is, and the system's number of it comes back;
+// zero without one. What the code held at that moment stays held, and an object of its own is not destroyed.
+[[nodiscard]] u32 run_guarded(void (*work)(void* context), void* context);
+template <typename Work>
+[[nodiscard]] u32 run_guarded(Work&& work)
+{
+    return run_guarded([](void* context) { (*static_cast<std::remove_reference_t<Work>*>(context))(); }, &work);
+}
 
 // Shows what another thread is at: it stands still while its registers are copied, `look` is called when it runs again.
 // False when it cannot be looked at.

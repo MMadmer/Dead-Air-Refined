@@ -1,6 +1,6 @@
 #include "pch_script.h"
 #include "script_game_object.h"
-#include "script_game_object_impl.h"
+#include "GameObject.h"
 #include "ai/monsters/parts/alien_view.h"
 #include "ai/monsters/parts/carry_off.h"
 #include "ai/monsters/parts/detection.h"

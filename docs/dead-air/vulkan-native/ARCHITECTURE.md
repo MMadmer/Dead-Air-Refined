@@ -71,7 +71,7 @@ src/Layers/Vulkan/
               (was xrRenderDX11)
   Module/     precompiled header, entry point (was xrRenderPC_R6)
   CMakeLists.txt
-tools/vulkan_native/   the rename table and the header writer (names.json, gen_gvk.py), the gates
+tools/vulkan_native/   the gates
 ```
 
 Targets: `xrVulkanCore` (static, was `xrVulkan`), `xrVulkanShader`, `xrVulkanImage` (static),
@@ -136,7 +136,7 @@ Zero change of behaviour; the proof was frame parity.
 - **Objects.** `gvk::Object` is the root: `AddRef` / `Release`, intrusive count. No `IUnknown`,
   no `QueryInterface`, no interface identifiers, no private data by GUID. A cast that
   `QueryInterface` did becomes a typed accessor of the object (`Resource::AsTexture2D()`).
-- **Names.** One table (`tools/vulkan_native/names.json`), made by rule and reviewed by hand:
+- **Names.** Made by rule from the ones of DirectX the renderer was written in, and reviewed by hand:
   - `ID3D11Texture2D` -> `gvk::Texture2D` (interfaces: the prefix dropped),
     `ID3D11DeviceContext` -> `gvk::Context`, `IDXGISwapChain` -> `gvk::SwapChain`,
     `ID3DBlob` -> `gvk::Blob`;

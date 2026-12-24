@@ -60,12 +60,6 @@ LPCSTR CFluidManager::m_pShaderTextureNames[NUM_RENDER_TARGETS] = {
 };
 
 CFluidManager::CFluidManager()
-    : m_bInited(false),
-      // m_nIterations(10), m_bUseBFECC(true),
-      m_nIterations(6), m_bUseBFECC(true),
-      // m_nIterations(6), m_bUseBFECC(false),
-      m_fSaturation(0.78f), m_bAddDensity(true), m_fImpulseSize(0.15f), m_fConfinementScale(0.0f), m_fDecay(1.0f),
-      m_pGrid(nullptr), m_pRenderer(nullptr), m_pObstaclesHandler(nullptr)
 {
     memset(pRenderTargetViews, 0, sizeof(pRenderTargetViews));
 
@@ -807,7 +801,7 @@ void CFluidManager::DispatchKernel(ComputeKernel kernel, size_t target, const st
 
     auto* ctx = HW.get_context(RCache.context_id);
     gvk::UnorderedAccessView* uav = pUAViews[target];
-    const UINT initial = ~0u;
+    const u32 initial = ~0u;
     ctx->CSSetUnorderedAccessViews(0, 1, &uav, &initial);
     if (brick == 4)
         RCache.Compute(u32(m_iTextureWidth + 1) / 4, u32(m_iTextureHeight + 1) / 4, u32(m_iTextureDepth + 1) / 4);

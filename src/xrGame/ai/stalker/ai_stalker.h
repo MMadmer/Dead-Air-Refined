@@ -149,65 +149,65 @@ public:
     virtual ~CAI_Stalker();
 
 public:
-    virtual CCharacterPhysicsSupport* character_physics_support() { return m_pPhysics_support; }
-    virtual const CCharacterPhysicsSupport* character_physics_support() const { return m_pPhysics_support; }
-    virtual CPHDestroyable* ph_destroyable();
-    virtual CAttachmentOwner* cast_attachment_owner() { return this; }
-    virtual CInventoryOwner* cast_inventory_owner() { return this; }
-    virtual CEntityAlive* cast_entity_alive() { return this; }
-    virtual CEntity* cast_entity() { return this; }
-    virtual CGameObject* cast_game_object() { return this; }
-    virtual CPhysicsShellHolder* cast_physics_shell_holder() { return this; }
-    virtual CParticlesPlayer* cast_particles_player() { return this; }
-    virtual Feel::Sound* dcast_FeelSound() { return this; }
-    virtual CAI_Stalker* cast_stalker() { return this; }
-    virtual CCustomMonster* cast_custom_monster() { return this; }
-    virtual CScriptEntity* cast_script_entity() { return this; }
+    virtual CCharacterPhysicsSupport* character_physics_support() override { return m_pPhysics_support; }
+    virtual const CCharacterPhysicsSupport* character_physics_support() const override { return m_pPhysics_support; }
+    virtual CPHDestroyable* ph_destroyable() override;
+    virtual CAttachmentOwner* cast_attachment_owner() override { return this; }
+    virtual CInventoryOwner* cast_inventory_owner() override { return this; }
+    virtual CEntityAlive* cast_entity_alive() override { return this; }
+    virtual CEntity* cast_entity() override { return this; }
+    virtual CGameObject* cast_game_object() override { return this; }
+    virtual CPhysicsShellHolder* cast_physics_shell_holder() override { return this; }
+    virtual CParticlesPlayer* cast_particles_player() override { return this; }
+    virtual Feel::Sound* dcast_FeelSound() override { return this; }
+    virtual CAI_Stalker* cast_stalker() override { return this; }
+    virtual CCustomMonster* cast_custom_monster() override { return this; }
+    virtual CScriptEntity* cast_script_entity() override { return this; }
 public:
     void init();
-    virtual void Load(LPCSTR section);
-    virtual void reinit();
-    virtual void reload(LPCSTR section);
+    virtual void Load(LPCSTR section) override;
+    virtual void reinit() override;
+    virtual void reload(LPCSTR section) override;
     virtual void LoadSounds(LPCSTR section);
 
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Export(NET_Packet& P);
-    virtual void net_Destroy();
-    virtual void net_Save(NET_Packet& P);
-    virtual bool net_SaveRelevant();
+    virtual bool net_Spawn(CSE_Abstract* DC) override;
+    virtual void net_Export(NET_Packet& P) override;
+    virtual void net_Destroy() override;
+    virtual void net_Save(NET_Packet& P) override;
+    virtual bool net_SaveRelevant() override;
 
     // save/load server serialization
-    virtual void save(NET_Packet& output_packet);
-    virtual void load(IReader& input_packet);
+    virtual void save(NET_Packet& output_packet) override;
+    virtual void load(IReader& input_packet) override;
 
-    virtual void UpdateCL();
-    virtual void shedule_Update(u32 dt);
-    virtual void Think();
-    virtual void SelectAnimation(const Fvector& _view, const Fvector& _move, float speed);
-    virtual bool UsedAI_Locations();
+    virtual void UpdateCL() override;
+    virtual void shedule_Update(u32 dt) override;
+    virtual void Think() override;
+    virtual void SelectAnimation(const Fvector& _view, const Fvector& _move, float speed) override;
+    virtual bool UsedAI_Locations() override;
 
-    virtual void g_WeaponBones(int& L, int& R1, int& R2);
+    virtual void g_WeaponBones(int& L, int& R1, int& R2) override;
     combat::IWeaponMount* weapon_mount() override { return &m_hands; }
     // What is thrown leaves from where the throw was worked out for, whatever `reach` says.
     combat::Line line_of_fire(const Fvector& reach = {});
     bool may_fire();
-    virtual void HitSignal(float P, Fvector& vLocalDir, IGameObject* who, s16 element);
-    virtual void Die(IGameObject* who);
+    virtual void HitSignal(float P, Fvector& vLocalDir, IGameObject* who, s16 element) override;
+    virtual void Die(IGameObject* who) override;
 
-    virtual void OnEvent(const GameEvent& event);
-    virtual void feel_touch_new(IGameObject* O);
-    virtual void feel_touch_delete(IGameObject* O);
+    virtual void OnEvent(const GameEvent& event) override;
+    virtual void feel_touch_new(IGameObject* O) override;
+    virtual void feel_touch_delete(IGameObject* O) override;
     void on_ownership_reject(IGameObject* O, bool just_before_destroy);
     void renderable_Parts(SceneParts& parts) override;
-    virtual void Exec_Look(float dt);
-    virtual void Hit(SHit* pHDS);
-    virtual void PHHit(SHit& H);
+    virtual void Exec_Look(float dt) override;
+    virtual void Hit(SHit* pHDS) override;
+    virtual void PHHit(SHit& H) override;
     Rays eye_rays() override;
     Perception::Notice eye_notices(IGameObject& object) override;
     const IGameObject* eye_keeps_on() override;
     const Perception::Belief* belief(u16 id) const override;
     void learn(const CEntityAlive& creature, const Perception::Estimate& word) override;
-    virtual float Radius() const;
+    virtual float Radius() const override;
 #ifdef DEBUG
     void renderable_Drawn() override;
     void OnHUDDraw(SceneParts& hands) override;
@@ -216,14 +216,14 @@ public:
     bool m_dbg_hud_draw;
 #endif
 
-    virtual bool useful(const CItemManager* manager, const CGameObject* object) const;
-    virtual float evaluate(const CItemManager* manager, const CGameObject* object) const;
-    virtual bool useful(const CEnemyManager* manager, const CEntityAlive* object) const;
+    virtual bool useful(const CItemManager* manager, const CGameObject* object) const override;
+    virtual float evaluate(const CItemManager* manager, const CGameObject* object) const override;
+    virtual bool useful(const CEnemyManager* manager, const CEntityAlive* object) const override;
 
     // PDA && Dialogs
     //	virtual void						ReceivePdaMessage					(u16 who, EPdaMsg msg, shared_str
     // info_id);
-    virtual void UpdateAvailableDialogs(CPhraseDialogManager* partner);
+    virtual void UpdateAvailableDialogs(CPhraseDialogManager* partner) override;
 
     // scripts
     virtual CWeapon* GetCurrentWeapon() const;
@@ -232,30 +232,30 @@ public:
     // InventoryOwner::GetCurrentOutfit
     virtual CInventoryItem* GetMedikit() const;
     virtual CInventoryItem* GetFood() const;
-    virtual bool bfAssignMovement(CScriptEntityAction* tpEntityAction);
-    virtual bool bfAssignWatch(CScriptEntityAction* tpEntityAction);
-    virtual void ResetScriptData(void* P = 0);
-    virtual bool bfAssignObject(CScriptEntityAction* tpEntityAction);
-    virtual bool bfAssignAnimation(CScriptEntityAction* tpEntityAction);
+    virtual bool bfAssignMovement(CScriptEntityAction* tpEntityAction) override;
+    virtual bool bfAssignWatch(CScriptEntityAction* tpEntityAction) override;
+    virtual void ResetScriptData(void* P = 0) override;
+    virtual bool bfAssignObject(CScriptEntityAction* tpEntityAction) override;
+    virtual bool bfAssignAnimation(CScriptEntityAction* tpEntityAction) override;
 
     // physics
-    virtual u16 PHGetSyncItemsNumber() { return inherited::PHGetSyncItemsNumber(); }
-    virtual CPHSynchronize* PHGetSyncItem(u16 item) { return inherited::PHGetSyncItem(item); }
+    virtual u16 PHGetSyncItemsNumber() override { return inherited::PHGetSyncItemsNumber(); }
+    virtual CPHSynchronize* PHGetSyncItem(u16 item) override { return inherited::PHGetSyncItem(item); }
     // miscellanious functions
     void DropItemSendMessage(IGameObject* O);
     bool bfCheckForNodeVisibility(u32 dwNodeID, bool bIfRyPick = false);
-    virtual ALife::ERelationType tfGetRelationType(const CEntityAlive* tpEntityAlive) const;
-    virtual const SRotation Orientation() const;
-    virtual const MonsterSpace::SBoneRotation& head_orientation() const;
+    virtual ALife::ERelationType tfGetRelationType(const CEntityAlive* tpEntityAlive) const override;
+    virtual const SRotation Orientation() const override;
+    virtual const MonsterSpace::SBoneRotation& head_orientation() const override;
 
     // InventoryOwner stuff
-    virtual bool CanPutInSlot(PIItem item, u32 slot) { return (slot != OUTFIT_SLOT) && (slot != PDA_SLOT); };
+    virtual bool CanPutInSlot(PIItem item, u32 slot) override { return (slot != OUTFIT_SLOT) && (slot != PDA_SLOT); };
     //////////////////////////////////////////////////////////////////////////
     // action/evaluators support functions
     //////////////////////////////////////////////////////////////////////////
 public:
-    virtual void OnItemTake(CInventoryItem* inventory_item);
-    virtual void OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy);
+    virtual void OnItemTake(CInventoryItem* inventory_item) override;
+    virtual void OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy) override;
     bool item_to_kill();
     bool item_can_kill();
     bool remember_item_to_kill();
@@ -265,12 +265,12 @@ public:
     void update_best_item_info();
     void update_best_item_info_impl();
     void ResetBoneProtections(pcstr imm_sect, pcstr bone_sect);
-    virtual float GetWeaponAccuracy() const;
-    virtual bool unlimited_ammo();
-    virtual void spawn_supplies();
+    virtual float GetWeaponAccuracy() const override;
+    virtual bool unlimited_ammo() override;
+    virtual void spawn_supplies() override;
     IC CAgentManager& agent_manager() const;
 
-    virtual bool human_being() const { return (true); }
+    virtual bool human_being() const override { return (true); }
     bool undetected_anomaly();
     bool inside_anomaly();
 
@@ -294,9 +294,9 @@ public:
     IC float start_pick_distance() const;
     bool fire_make_sense();
 
-    virtual LPCSTR Name() const;
-    virtual bool feel_touch_contact(IGameObject* O);
-    virtual bool feel_touch_on_contact(IGameObject* O);
+    virtual LPCSTR Name() const override;
+    virtual bool feel_touch_contact(IGameObject* O) override;
+    virtual bool feel_touch_on_contact(IGameObject* O) override;
 
     //флаги, какие действия совершал актер по отношению к сталкеру
     //(помог, атаковал и т.д.)
@@ -357,7 +357,7 @@ protected:
     void update_conflicted(CInventoryItem* item, const CWeapon* new_weapon);
     void remove_personal_only_ammo(const CInventoryItem* item);
     void on_after_take(const CGameObject* object);
-    virtual bool AllowItemToTrade(CInventoryItem const* item, const SInvItemPlace& place) const;
+    virtual bool AllowItemToTrade(CInventoryItem const* item, const SInvItemPlace& place) const override;
 
 public:
     IC CStalkerAnimationManager& animation() const;
@@ -368,19 +368,19 @@ private:
     CStalkerSoundDataVisitor* m_sound_user_data_visitor;
 
 protected:
-    virtual CSound_UserDataVisitor* create_sound_visitor();
-    virtual CMemoryManager* create_memory_manager();
-    virtual CMovementManager* create_movement_manager();
+    virtual CSound_UserDataVisitor* create_sound_visitor() override;
+    virtual CMemoryManager* create_memory_manager() override;
+    virtual CMovementManager* create_movement_manager() override;
 
 public:
     IC stalker_movement_manager_smart_cover& movement() const;
-    virtual IFactoryObject* _construct();
+    virtual IFactoryObject* _construct() override;
 
 private:
     IC bool frame_check(u32& frame);
-    virtual bool natural_weapon() const { return false; }
-    virtual bool natural_detector() const { return false; }
-    virtual bool use_center_to_aim() const;
+    virtual bool natural_weapon() const override { return false; }
+    virtual bool natural_detector() const override { return false; }
+    virtual bool use_center_to_aim() const override;
     void process_enemies();
 
 private:
@@ -388,7 +388,7 @@ private:
 
 public:
     IC bool group_behaviour() const;
-    virtual void update_range_fov(float& new_range, float& new_fov, float start_range, float start_fov);
+    virtual void update_range_fov(float& new_range, float& new_fov, float start_range, float start_fov) override;
     void update_object_handler();
     bool zoom_state() const;
     void react_on_grenades();
@@ -399,15 +399,15 @@ private:
     s32 m_weapon_shot_random_seed;
 
 public:
-    virtual void on_weapon_shot_start(CWeapon* weapon);
-    virtual void on_weapon_shot_update();
-    virtual void on_weapon_shot_stop();
-    virtual void on_weapon_shot_remove(CWeapon* weapon);
-    virtual void on_weapon_hide(CWeapon* weapon);
+    virtual void on_weapon_shot_start(CWeapon* weapon) override;
+    virtual void on_weapon_shot_update() override;
+    virtual void on_weapon_shot_stop() override;
+    virtual void on_weapon_shot_remove(CWeapon* weapon) override;
+    virtual void on_weapon_hide(CWeapon* weapon) override;
     IC CWeaponShotEffector& weapon_shot_effector() const;
     IC Fvector weapon_shot_effector_direction(const Fvector& current) const;
-    virtual void UpdateCamera();
-    virtual bool can_attach(const CInventoryItem* inventory_item) const;
+    virtual void UpdateCamera() override;
+    virtual bool can_attach(const CInventoryItem* inventory_item) const override;
 
     void debug_planner(const script_planner* planner);
 
@@ -628,8 +628,8 @@ public:
     void unsubscribe_on_best_cover_changed(const on_best_cover_changed_delegate& delegate);
 
 public:
-    virtual void on_enemy_change(const CEntityAlive* enemy);
-    virtual void on_restrictions_change();
+    virtual void on_enemy_change(const CEntityAlive* enemy) override;
+    virtual void on_restrictions_change() override;
     void on_cover_blocked(const CCoverPoint* cover);
     void on_danger_location_add(const CDangerLocation& location);
     void on_danger_location_remove(const CDangerLocation& location);
@@ -699,9 +699,9 @@ private:
     void compute_throw_miss(u32 const vertex_id);
 
 public:
-    virtual bool use_default_throw_force();
-    virtual float missile_throw_force();
-    virtual bool use_throw_randomness();
+    virtual bool use_default_throw_force() override;
+    virtual float missile_throw_force() override;
+    virtual bool use_throw_randomness() override;
     void throw_target(const Fvector& position, IGameObject* throw_ignore_object);
     void throw_target(const Fvector& position, u32 const vertex_id, IGameObject* throw_ignore_object);
     IC const Fvector& throw_target() const;
@@ -719,9 +719,9 @@ public:
     // Critical Wounds
     //////////////////////////////////////////////////////////////////////////
 private:
-    virtual void load_critical_wound_bones();
-    virtual bool critical_wound_external_conditions_suitable();
-    virtual void critical_wounded_state_start();
+    virtual void load_critical_wound_bones() override;
+    virtual bool critical_wound_external_conditions_suitable() override;
+    virtual void critical_wounded_state_start() override;
 
     void fill_bones_body_parts(LPCSTR bone_id, const ECriticalWoundType& wound_type);
 
@@ -747,12 +747,12 @@ private:
     bool m_registered_in_combat_on_migration;
 
 public:
-    virtual void on_before_change_team();
-    virtual void on_after_change_team();
+    virtual void on_before_change_team() override;
+    virtual void on_after_change_team() override;
 
 public:
-    virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation);
-    virtual void destroy_anim_mov_ctrl();
+    virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation) override;
+    virtual void destroy_anim_mov_ctrl() override;
 
 private:
     bool m_can_select_items;
@@ -765,7 +765,7 @@ public:
     bool too_far_to_kill_enemy(const Fvector& position);
 
 public:
-    virtual float shedule_Scale() const;
+    virtual float shedule_Scale() const override;
 
 private:
     bool m_sniper_update_rate;
@@ -797,7 +797,7 @@ public:
     using EyeMatrixCallback = Delegate<void(Fmatrix&)>;
 
 private:
-    virtual bool AlwaysTheCrow();
+    virtual bool AlwaysTheCrow() override;
 
 public:
     IC void take_items_enabled(bool value);

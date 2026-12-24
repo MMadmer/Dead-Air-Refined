@@ -115,7 +115,7 @@ float CCar::FireDirDiff()
     return gun ? rad2deg(gun->off_target()) : 0.f;
 }
 #include "script_game_object.h"
-#include "script_game_object_impl.h"
+#include "GameObject.h"
 #include "car_memory.h"
 #include "visual_memory_manager.h"
 

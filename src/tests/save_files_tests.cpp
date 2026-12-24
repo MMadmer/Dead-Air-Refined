@@ -19,6 +19,7 @@
 #include <ctime>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <thread>
@@ -180,12 +181,30 @@ TEST(save_files, the_program_may_end_anywhere)
     }
 }
 
+namespace
+{
+bool holds_open_files(const Names& names)
+{
+    const std::filesystem::path from = tests::on_disk(names[World]), to = tests::on_disk(names[World] + ".moved");
+    std::ofstream(from) << "?";
+    std::error_code refused;
+    {
+        const std::ifstream reader(from);
+        std::filesystem::rename(from, to, refused);
+    }
+    std::filesystem::remove(refused ? from : to);
+    return bool(refused);
+}
+} // namespace
+
 TEST(save_files, a_disk_that_refuses_leaves_the_last_save)
 {
     const Set last = make_set("the last", 5, true), next = make_set("the new", 7, true);
     for (const Part held : kParts)
     {
         const Names names = new_folder();
+        if (!holds_open_files(names))
+            return tests::skip("a file that is open is moved here all the same");
         put_set(names, last);
         put_drafts(names, next);
         // (Opened like this a file keeps its name.)

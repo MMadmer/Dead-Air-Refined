@@ -145,10 +145,10 @@ void render_sun::calculate()
     float view_dim = float(RImplementation.o.smapsize);
     Fmatrix m_viewport =
     {
-        view_dim / 2.f, 0.0f, 0.0f, 0.0f,
-        0.0f, -view_dim / 2.f, 0.0f, 0.0f,
-        0.0f, 0.0f, 1.0f, 0.0f,
-        view_dim / 2.f, view_dim / 2.f, 0.0f, 1.0f
+        {view_dim / 2.f, 0.0f, 0.0f}, 0.0f,
+        {0.0f, -view_dim / 2.f, 0.0f}, 0.0f,
+        {0.0f, 0.0f, 1.0f}, 0.0f,
+        {view_dim / 2.f, view_dim / 2.f, 0.0f}, 1.0f
     };
     Fmatrix m_viewport_inv;
     StoreFloat4x4((Float4x4*)&m_viewport_inv,

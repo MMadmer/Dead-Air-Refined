@@ -49,7 +49,6 @@ constexpr float k_coarse_texel = 384.f / 1024.f; // L1 texel: 8 L0 texels (37.5 
 constexpr int k_fine_step = 8;                   // L0 texels per window move
 constexpr int k_coarse_step = 8;                 // L1 texels per window move
 constexpr int k_tile = 64;                       // L0 texels per composite / pool tile
-constexpr int k_tile_l1 = k_tile / 8;            // the same tile in L1 texels
 constexpr u32 k_max_stamps = 8192;
 constexpr float k_carve_rate = 10.f;   // m/s a print sinks at (partial carving): a leg plunges, nothing cuts at once
 constexpr float k_rim_reach = 0.12f;   // m around a print its rim reaches (2 L0 texels and change)
@@ -1027,11 +1026,11 @@ void grid_create()
             }
     gvk::BufferDesc desc{};
     desc.Usage = gvk::USAGE_IMMUTABLE;
-    desc.ByteWidth = UINT(verts.size() * sizeof(Fvector2));
+    desc.ByteWidth = u32(verts.size() * sizeof(Fvector2));
     desc.BindFlags = gvk::BIND_VERTEX_BUFFER;
     const gvk::SubresourceData vdata{verts.data(), 0, 0};
     gvk::BufferDesc idesc = desc;
-    idesc.ByteWidth = UINT(indices.size() * sizeof(u16));
+    idesc.ByteWidth = u32(indices.size() * sizeof(u16));
     idesc.BindFlags = gvk::BIND_INDEX_BUFFER;
     const gvk::SubresourceData idata{indices.data(), 0, 0};
     if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, &vdata, &g.grid_vb)) ||

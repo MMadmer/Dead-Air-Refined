@@ -10,7 +10,7 @@
 #include "stalker_anomaly_actions.h"
 #include "ai/stalker/ai_stalker.h"
 #include "script_game_object.h"
-#include "script_game_object_impl.h"
+#include "GameObject.h"
 #include "stalker_decision_space.h"
 #include "CustomZone.h"
 #include "Inventory.h"

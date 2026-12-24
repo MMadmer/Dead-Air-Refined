@@ -289,7 +289,7 @@ int main(int argc, char** argv)
         std::string reason = OptionsFault();
         if (!reason.empty())
             throw std::runtime_error("gvk_shader_options.inl: " + reason);
-        if (!LoadCompiler(nullptr, reason))
+        if (!LoadCompiler(reason))
             throw std::runtime_error("the shader compiler did not load: " + reason);
 
         const std::vector<fs::path> folders(argv + first, argv + argc);

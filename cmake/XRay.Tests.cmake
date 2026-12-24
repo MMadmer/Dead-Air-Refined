@@ -5,11 +5,8 @@
 # The labels: unit; golden (compared with src/tests/golden); gamedata (reads the game GRIZZLY_TESTS_GAME of the environment names,
 # skipped without one); bench (times: a preset of their own).
 
-# (Empty: every suite there is.)
-get_property(_suites GLOBAL PROPERTY GRIZZLY_TESTS_SUITES)
 file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/tests/suites-$<CONFIG>.cmake" CONTENT "set(GRIZZLY_TESTS \"$<TARGET_FILE:GrizzlyTests>\")
 set(GRIZZLY_TESTS_FOLDER \"${CMAKE_SOURCE_DIR}/src/tests\")
-set(GRIZZLY_TESTS_SUITES \"${_suites}\")
 include(\"${CMAKE_SOURCE_DIR}/src/tests/suites.cmake\")
 ")
 file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/tests/suites.cmake" @ONLY CONTENT [[

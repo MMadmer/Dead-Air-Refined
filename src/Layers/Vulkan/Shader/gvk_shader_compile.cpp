@@ -1,18 +1,27 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The DXC front of the Vulkan renderer: HLSL to SPIR-V. dxcompiler.dll is loaded on the first compile by absolute path
-// from the executable's folder (a copy found through the search path could be any version); dxil.dll is not needed,
-// nothing here signs DXIL. This is the one translation unit of the renderer that names dxcapi.h.
+// The DXC front of the Vulkan renderer: HLSL to SPIR-V. DXC's library is loaded on the first compile by absolute path from
+// the program's folder (a copy found through the search path could be any version); dxil.dll is not needed, nothing here
+// signs DXIL. This is the one translation unit of the renderer that names dxcapi.h.
 //
 // The arguments (CompileArguments) shift each register class far apart, so a register named in the source is told from
 // one DXC picked; spirv::AssignRegisters then gives every resource of space 0 the binding class base plus the register
 // the Direct3D compiler would give it (DXC's own choice for a resource without a register follows no class).
+#ifdef _WIN32
 #include <windows.h>
 #include <ole2.h>
-
 #include <dxcapi.h>
+#else
+#define BOOL DxcBool // the engine has a type of that name
+#include <dxcapi.h>
+#undef BOOL
+#endif
 
+#include "xrCore/Platform/Fault.h"
+#include "xrCore/Platform/File.h"
+#include "xrCore/Platform/Library.h"
+#include "xrCore/Platform/System.h"
 #include "xrCore/Platform/WideText.h"
 
 #include "gvk_shader.h"
@@ -59,7 +68,13 @@ const wchar_t* const kArguments[] = {
 };
 constexpr uint32_t kUnknownFormatArgument = uint32_t(std::size(kArguments)) - 1;
 
-struct Library
+#ifdef _WIN32
+constexpr const char* kLibraryFile = "dxcompiler.dll";
+#else
+constexpr const char* kLibraryFile = "libdxcompiler.so";
+#endif
+
+struct CompilerLibrary
 {
     std::once_flag once;
     bool loaded = false;
@@ -68,7 +83,7 @@ struct Library
     char version[32]{};
 } g_library;
 
-// One compiler and one utils object per thread, never released: dxcompiler.dll stays loaded until the process ends.
+// One compiler and one utils object per thread, never released: the library stays loaded until the process ends.
 struct Instances
 {
     IDxcCompiler3* compiler = nullptr;
@@ -84,46 +99,28 @@ void ReleaseCom(T*& p)
     p = nullptr;
 }
 
-void Load(const wchar_t* folder)
+void Load()
 {
-    std::wstring path;
-    if (folder && *folder)
-        path = folder;
-    else
+    const Platform::Library library = Platform::Library::beside_program(kLibraryFile);
+    if (!library)
     {
-        wchar_t exe[MAX_PATH]{};
-        const DWORD length = GetModuleFileNameW(nullptr, exe, MAX_PATH);
-        if (!length || length >= MAX_PATH)
-        {
-            g_library.reason = "the executable's folder is unknown";
-            return;
-        }
-        path.assign(exe, length);
-        path.resize(path.find_last_of(L"\\/") + 1);
-    }
-    if (!path.empty() && path.back() != L'\\' && path.back() != L'/')
-        path += L'\\';
-    path += L"dxcompiler.dll";
-    const HMODULE module =
-        LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!module)
-    {
-        g_library.reason = "dxcompiler.dll is not loadable (error " + std::to_string(GetLastError()) + ")";
+        g_library.reason = std::string(kLibraryFile) + " is not loadable: " + Platform::error_text(Platform::last_error());
         return;
     }
-    g_library.create = reinterpret_cast<DxcCreateInstanceProc>(GetProcAddress(module, "DxcCreateInstance"));
+    library.stay_loaded();
+    g_library.create = library.find<DxcCreateInstanceProc>("DxcCreateInstance");
     if (!g_library.create)
     {
-        g_library.reason = "dxcompiler.dll has no DxcCreateInstance";
+        g_library.reason = std::string(kLibraryFile) + " has no DxcCreateInstance";
         return;
     }
     IDxcCompiler3* compiler = nullptr;
     if (FAILED(g_library.create(CLSID_DxcCompiler, IID_PPV_ARGS(&compiler))) || !compiler)
     {
-        g_library.reason = "dxcompiler.dll made no compiler";
+        g_library.reason = std::string(kLibraryFile) + " made no compiler";
         return;
     }
-    UINT32 major = 0, minor = 0, commits = 0;
+    u32 major = 0, minor = 0, commits = 0;
     IDxcVersionInfo* info = nullptr;
     if (SUCCEEDED(compiler->QueryInterface(IID_PPV_ARGS(&info))) && info)
     {
@@ -219,7 +216,7 @@ public:
                 return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
             MakeUtf8(text);
             IDxcBlobEncoding* blob = nullptr;
-            const HRESULT hr = m_utils->CreateBlob(text.data(), UINT32(text.size()), DXC_CP_UTF8, &blob);
+            const HRESULT hr = m_utils->CreateBlob(text.data(), u32(text.size()), DXC_CP_UTF8, &blob);
             if (FAILED(hr))
                 return hr;
             *includeSource = blob;
@@ -250,21 +247,6 @@ private:
     const CompileRequest& m_request;
     IDxcUtils* m_utils;
 };
-
-// No C++ object with a destructor here: an access violation inside DXC becomes a failed compile.
-HRESULT CompileGuarded(IDxcCompiler3* compiler, const DxcBuffer* source, LPCWSTR* args, UINT32 count,
-    IDxcIncludeHandler* include, IDxcResult** result, DWORD* exception)
-{
-    __try
-    {
-        return compiler->Compile(source, args, count, include, __uuidof(IDxcResult), reinterpret_cast<void**>(result));
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-        *exception = GetExceptionCode();
-        return E_FAIL;
-    }
-}
 
 // The value of a directive's line ("#  name value"), empty for any other line.
 std::string_view Directive(std::string_view line, std::string_view name)
@@ -396,15 +378,16 @@ bool Run(const CompileRequest& request, uint32_t fixedCount, CompileResult& resu
     const DxcBuffer buffer{source.data(), source.size(), DXC_CP_UTF8};
     IncludeHandler handler(request, dxc->utils);
     IDxcResult* output = nullptr;
-    DWORD exception = 0;
-    const HRESULT hr = CompileGuarded(dxc->compiler, &buffer, args.data(), UINT32(args.size()),
-        request.include ? &handler : nullptr, &output, &exception);
-    if (exception)
+    HRESULT hr = E_FAIL;
+    // A crash inside DXC is a failed compile.
+    if (const u32 fault = Platform::run_guarded([&] {
+            hr = dxc->compiler->Compile(&buffer, args.data(), u32(args.size()), request.include ? &handler : nullptr, IID_PPV_ARGS(&output));
+        }))
     {
         // The instance may be broken after a crash inside it.
         t_instances.compiler = nullptr;
         char message[64];
-        std::snprintf(message, sizeof(message), "DXC crashed (exception 0x%08lX)", exception);
+        std::snprintf(message, sizeof(message), "DXC crashed (0x%08X)", fault);
         result.messages = message;
         ReleaseCom(output);
         return false;
@@ -465,9 +448,9 @@ std::vector<std::wstring> CommandOf(const CompileRequest& request)
     return Command(request, uint32_t(std::size(kArguments)));
 }
 
-bool LoadCompiler(const wchar_t* folder, std::string& reason)
+bool LoadCompiler(std::string& reason)
 {
-    std::call_once(g_library.once, [folder] { Load(folder); });
+    std::call_once(g_library.once, [] { Load(); });
     reason = g_library.reason;
     return g_library.loaded;
 }
@@ -481,7 +464,7 @@ bool Compile(const CompileRequest& request, CompileResult& result)
 {
     result = {};
     std::string reason;
-    if (!LoadCompiler(nullptr, reason))
+    if (!LoadCompiler(reason))
     {
         result.messages = reason;
         return false;

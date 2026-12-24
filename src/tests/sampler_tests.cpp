@@ -3,12 +3,15 @@
 //
 // The look from outside at what the threads are doing (Platform/Sampler.h), which the profiler of the console counts.
 #include "xrCore/xrCore.h"
+#include "xrCore/Debug/StackTrace.h"
+#include "xrCore/Platform/Fault.h"
 #include "xrCore/Platform/Sampler.h"
 #include "xrCore/Platform/Thread.h"
 
 #include "check.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <string_view>
 #include <thread>
@@ -90,4 +93,35 @@ TEST(sampler, a_place_nobody_knows_has_no_name_and_no_line)
     CHECK(names.line(0).line == 0);
     // Only the system's own functions put a thread to sleep, whatever the game calls its own.
     CHECK(!Platform::is_wait({"xrEngine", "WaitForSingleObject"}));
+}
+
+// What the log is told of a freeze when no reporter runs.
+TEST(sampler, another_thread_is_looked_at_and_goes_on)
+{
+    std::atomic<u32> number{};
+    std::atomic<bool> over{};
+    std::thread held([&]
+    {
+        number = Platform::thread_id();
+        while (!over)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    });
+    while (!number)
+        std::this_thread::yield();
+
+    struct Seen
+    {
+        u64 instruction{};
+        size_t frames{};
+    } seen;
+    CHECK(Platform::look_at_thread(number, [](const Platform::ThreadState& state, const u64 instruction, void* to)
+    {
+        *static_cast<Seen*>(to) = {instruction, BuildStackTrace(state, 64).size()};
+    }, &seen));
+    CHECK(seen.instruction && seen.frames > 1, "%zu frames", seen.frames);
+    CHECK(LogStackTrace(number, "[test] a thread that sleeps"));
+    over = true;
+    held.join();
+    CHECK(!Platform::look_at_thread(Platform::thread_id(), [](const Platform::ThreadState&, u64, void*) {}, nullptr),
+        "a thread does not stop itself");
 }

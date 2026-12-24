@@ -15,6 +15,8 @@ namespace Platform
 // The window as the system knows it, what Vulkan and the system's own calls take. (Linux, where it depends on the
 // display server: SDL's window itself.)
 [[nodiscard]] void* system_window(SDL_Window* window);
+// What SDL has to know of a window at its birth for Vulkan to draw into it, as flags of SDL.
+[[nodiscard]] u64 drawn_window() noexcept;
 
 // Before the first window: the system never covers one of ours with a frozen picture of it, though a long step of a loading
 // keeps its thread from answering while another one draws.

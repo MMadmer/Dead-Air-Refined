@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // The vertex vocabulary of the engine's formats: declarations, FVF codes, packed colours.
-// Written by tools/vulkan_native/gen_gvk.py from names.json; values and layouts are the Windows SDK's.
+// Values and layouts are Direct3D 11's, which the renderer was written for.
 #pragma once
 
 #include "gvk_types.h"
@@ -167,33 +167,33 @@ using Rgba = Colorvalue;
 
 struct VertexElement
 {
-    WORD Stream;
-    WORD Offset;
-    BYTE Type;
-    BYTE Method;
-    BYTE Usage;
-    BYTE UsageIndex;
+    u16 Stream;
+    u16 Offset;
+    u8 Type;
+    u8 Method;
+    u8 Usage;
+    u8 UsageIndex;
 };
 
 // A packed colour as the engine's formats store it (A8R8G8B8).
-constexpr DWORD COLOR_ARGB(unsigned a, unsigned r, unsigned g, unsigned b)
+constexpr u32 COLOR_ARGB(unsigned a, unsigned r, unsigned g, unsigned b)
 {
-    return DWORD(((a & 0xff) << 24) | ((r & 0xff) << 16) | ((g & 0xff) << 8) | (b & 0xff));
+    return u32(((a & 0xff) << 24) | ((r & 0xff) << 16) | ((g & 0xff) << 8) | (b & 0xff));
 }
-constexpr DWORD COLOR_RGBA(unsigned r, unsigned g, unsigned b, unsigned a) { return COLOR_ARGB(a, r, g, b); }
+constexpr u32 COLOR_RGBA(unsigned r, unsigned g, unsigned b, unsigned a) { return COLOR_ARGB(a, r, g, b); }
 
 // A format named by four characters, the first in the lowest byte.
-constexpr DWORD FourCC(char a, char b, char c, char d)
+constexpr u32 FourCC(char a, char b, char c, char d)
 {
-    return DWORD(BYTE(a)) | (DWORD(BYTE(b)) << 8) | (DWORD(BYTE(c)) << 16) | (DWORD(BYTE(d)) << 24);
+    return u32(u8(a)) | (u32(u8(b)) << 8) | (u32(u8(c)) << 16) | (u32(u8(d)) << 24);
 }
 
 // The element that ends a declaration.
 constexpr VertexElement DECL_END() { return {0xFF, 0, DECLTYPE_UNUSED, 0, 0, 0}; }
 
-constexpr DWORD FVF_TEXCOORDSIZE2(DWORD) { return FVF_TEXTUREFORMAT2; }
-constexpr DWORD FVF_TEXCOORDSIZE3(DWORD index) { return DWORD(FVF_TEXTUREFORMAT3 << (index * 2 + 16)); }
-constexpr DWORD FVF_TEXCOORDSIZE4(DWORD index) { return DWORD(FVF_TEXTUREFORMAT4 << (index * 2 + 16)); }
+constexpr u32 FVF_TEXCOORDSIZE2(u32) { return FVF_TEXTUREFORMAT2; }
+constexpr u32 FVF_TEXCOORDSIZE3(u32 index) { return u32(FVF_TEXTUREFORMAT3 << (index * 2 + 16)); }
+constexpr u32 FVF_TEXCOORDSIZE4(u32 index) { return u32(FVF_TEXTUREFORMAT4 << (index * 2 + 16)); }
 
 // The helpers below are ported from FlexibleVertexFormat.h of DirectXMesh (Microsoft, MIT licence).
 inline constexpr uint8_t DECL_TYPE_SIZES[] = {4, 8, 12, 16, 4, 4, 4, 8, 4, 4, 8, 4, 8, 4, 4, 4, 8};

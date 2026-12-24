@@ -211,6 +211,21 @@ void ValidateState(gvk::DepthStencilDesc& desc)
     }
 }
 
+// The alpha has no colour to be blended by: the factor of the same source's alpha stands for it.
+static gvk::Blend of_alpha(const gvk::Blend factor)
+{
+    switch (factor)
+    {
+    case gvk::BLEND_SRC_COLOR: return gvk::BLEND_SRC_ALPHA;
+    case gvk::BLEND_INV_SRC_COLOR: return gvk::BLEND_INV_SRC_ALPHA;
+    case gvk::BLEND_DEST_COLOR: return gvk::BLEND_DEST_ALPHA;
+    case gvk::BLEND_INV_DEST_COLOR: return gvk::BLEND_INV_DEST_ALPHA;
+    case gvk::BLEND_SRC1_COLOR: return gvk::BLEND_SRC1_ALPHA;
+    case gvk::BLEND_INV_SRC1_COLOR: return gvk::BLEND_INV_SRC1_ALPHA;
+    default: return factor;
+    }
+}
+
 void ValidateState(gvk::BlendDesc& desc)
 {
     BOOL bBlendEnable = FALSE;
@@ -234,25 +249,8 @@ void ValidateState(gvk::BlendDesc& desc)
         }
         else
         {
-            switch (desc.RenderTarget[i].SrcBlendAlpha)
-            {
-            case gvk::BLEND_SRC_COLOR: desc.RenderTarget[i].SrcBlendAlpha = gvk::BLEND_SRC_ALPHA; break;
-            case gvk::BLEND_INV_SRC_COLOR: desc.RenderTarget[i].SrcBlendAlpha = gvk::BLEND_INV_SRC_ALPHA; break;
-            case gvk::BLEND_DEST_COLOR: desc.RenderTarget[i].SrcBlendAlpha = gvk::BLEND_DEST_ALPHA; break;
-            case gvk::BLEND_INV_DEST_COLOR: desc.RenderTarget[i].SrcBlendAlpha = gvk::BLEND_INV_DEST_ALPHA; break;
-            case gvk::BLEND_SRC1_COLOR: desc.RenderTarget[i].SrcBlendAlpha = gvk::BLEND_SRC1_ALPHA; break;
-            case gvk::BLEND_INV_SRC1_COLOR: desc.RenderTarget[i].SrcBlendAlpha = gvk::BLEND_INV_SRC1_ALPHA; break;
-            }
-
-            switch (desc.RenderTarget[i].DestBlendAlpha)
-            {
-            case gvk::BLEND_SRC_COLOR: desc.RenderTarget[i].DestBlendAlpha = gvk::BLEND_SRC_ALPHA; break;
-            case gvk::BLEND_INV_SRC_COLOR: desc.RenderTarget[i].DestBlendAlpha = gvk::BLEND_INV_SRC_ALPHA; break;
-            case gvk::BLEND_DEST_COLOR: desc.RenderTarget[i].DestBlendAlpha = gvk::BLEND_DEST_ALPHA; break;
-            case gvk::BLEND_INV_DEST_COLOR: desc.RenderTarget[i].DestBlendAlpha = gvk::BLEND_INV_DEST_ALPHA; break;
-            case gvk::BLEND_SRC1_COLOR: desc.RenderTarget[i].DestBlendAlpha = gvk::BLEND_SRC1_ALPHA; break;
-            case gvk::BLEND_INV_SRC1_COLOR: desc.RenderTarget[i].DestBlendAlpha = gvk::BLEND_INV_SRC1_ALPHA; break;
-            }
+            desc.RenderTarget[i].SrcBlendAlpha = of_alpha(desc.RenderTarget[i].SrcBlendAlpha);
+            desc.RenderTarget[i].DestBlendAlpha = of_alpha(desc.RenderTarget[i].DestBlendAlpha);
         }
     }
 }

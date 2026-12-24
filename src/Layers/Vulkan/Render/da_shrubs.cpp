@@ -44,7 +44,7 @@ StockClass class_by_name(pcstr s)
     for (u32 c = clCount - 1; c > clNone; --c)
     {
         const size_t n = xr_strlen(kClassNames[c]);
-        if (!_strnicmp(s, kClassNames[c], n) && !isalnum(u8(s[n])) && s[n] != '_')
+        if (!xr_strnicmp(s, kClassNames[c], n) && !isalnum(u8(s[n])) && s[n] != '_')
             return StockClass(c);
     }
     return clNone;

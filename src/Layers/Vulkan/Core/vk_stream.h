@@ -226,50 +226,50 @@ public:
     }
 
     // ---- gvk::Object, gvk::DeviceChild ----
-    ULONG AddRef() override;
-    ULONG Release() override;
+    u32 AddRef() override;
+    u32 Release() override;
     void SetDebugName(const char*) override {}
     gvk::UserDefinedAnnotation* Annotation() override;
 
     // ---- gvk::Context ----
-    UINT64 Frame() override;
-    bool WriteConstants(const void* data, UINT bytes, gvk::Constants& constants) override;
-    void SetConstants(const gvk::ConstantBinding* bindings, UINT count) override;
-    void SetShaderResources(gvk::Stage stage, UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
-    void SetSamplers(gvk::Stage stage, UINT start, UINT num, gvk::SamplerState* const* samplers) override;
+    u64 Frame() override;
+    bool WriteConstants(const void* data, u32 bytes, gvk::Constants& constants) override;
+    void SetConstants(const gvk::ConstantBinding* bindings, u32 count) override;
+    void SetShaderResources(gvk::Stage stage, u32 start, u32 num, gvk::ShaderResourceView* const* views) override;
+    void SetSamplers(gvk::Stage stage, u32 start, u32 num, gvk::SamplerState* const* samplers) override;
     void SetProgram(gvk::Program* program) override;
-    void DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex) override;
-    void Draw(UINT vertexCount, UINT startVertex) override;
-    gvk::Result Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped) override;
-    void Unmap(gvk::Resource* resource, UINT subresource) override;
+    void DrawIndexed(u32 indexCount, u32 startIndex, int baseVertex) override;
+    void Draw(u32 vertexCount, u32 startVertex) override;
+    gvk::Result Map(gvk::Resource* resource, u32 subresource, gvk::Map type, u32 flags, gvk::MappedSubresource* mapped) override;
+    void Unmap(gvk::Resource* resource, u32 subresource) override;
     void IASetInputLayout(gvk::InputLayout* layout) override;
-    void IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffers, const UINT* strides, const UINT* offsets) override;
-    void IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, UINT offset) override;
-    void DrawIndexedInstanced(UINT indexCountPerInstance, UINT instanceCount, UINT startIndex, INT baseVertex, UINT startInstance) override;
+    void IASetVertexBuffers(u32 start, u32 num, gvk::Buffer* const* buffers, const u32* strides, const u32* offsets) override;
+    void IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, u32 offset) override;
+    void DrawIndexedInstanced(u32 indexCountPerInstance, u32 instanceCount, u32 startIndex, int baseVertex, u32 startInstance) override;
     void IASetPrimitiveTopology(gvk::PrimitiveTopology topology) override;
     void Begin(gvk::Asynchronous* async) override;
     void End(gvk::Asynchronous* async) override;
-    gvk::Result GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags) override;
+    gvk::Result GetData(gvk::Asynchronous* async, void* data, u32 size, u32 flags) override;
     void BeginPass(const gvk::PassDesc& desc) override;
     void EndPass() override;
-    void OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UINT sampleMask) override;
-    void OMSetDepthStencilState(gvk::DepthStencilState* state, UINT stencilRef) override;
-    void Dispatch(UINT x, UINT y, UINT z) override;
-    void DispatchIndirect(gvk::Buffer* args, UINT offset) override;
+    void OMSetBlendState(gvk::BlendState* state, const float factor[4], u32 sampleMask) override;
+    void OMSetDepthStencilState(gvk::DepthStencilState* state, u32 stencilRef) override;
+    void Dispatch(u32 x, u32 y, u32 z) override;
+    void DispatchIndirect(gvk::Buffer* args, u32 offset) override;
     void RSSetState(gvk::RasterizerState* state) override;
-    void RSSetViewports(UINT num, const gvk::Viewport* viewports) override;
-    void RSSetScissorRects(UINT num, const gvk::Rect* rects) override;
-    void CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UINT y, UINT z, gvk::Resource* src,
-        UINT srcSub, const gvk::Box* box) override;
+    void RSSetViewports(u32 num, const gvk::Viewport* viewports) override;
+    void RSSetScissorRects(u32 num, const gvk::Rect* rects) override;
+    void CopySubresourceRegion(gvk::Resource* dst, u32 dstSub, u32 x, u32 y, u32 z, gvk::Resource* src,
+        u32 srcSub, const gvk::Box* box) override;
     void CopyResource(gvk::Resource* dst, gvk::Resource* src) override;
-    void UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box* box, const void* data,
-        UINT rowPitch, UINT depthPitch) override;
-    void ClearView(gvk::RenderTargetView* rtv, const FLOAT color[4]) override;
-    void ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4]) override;
-    void ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const FLOAT values[4]) override;
-    void ClearView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil) override;
+    void UpdateSubresource(gvk::Resource* dst, u32 dstSub, const gvk::Box* box, const void* data,
+        u32 rowPitch, u32 depthPitch) override;
+    void ClearView(gvk::RenderTargetView* rtv, const float color[4]) override;
+    void ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const u32 values[4]) override;
+    void ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const float values[4]) override;
+    void ClearView(gvk::DepthStencilView* dsv, u32 flags, float depth, u8 stencil) override;
     void ExecuteCommandList(gvk::CommandList* list, BOOL restoreState) override;
-    void CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs, const UINT* initialCounts) override;
+    void CSSetUnorderedAccessViews(u32 start, u32 num, gvk::UnorderedAccessView* const* uavs, const u32* initialCounts) override;
     void CSSetShader(gvk::ComputeShader* shader) override;
     void ClearState() override;
     void Flush() override;
@@ -284,14 +284,14 @@ public:
 
 private:
     class Labels;
-    gvk::Result MapStaging(gvk::Resource* resource, Resource* r, UINT sub, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped);
+    gvk::Result MapStaging(gvk::Resource* resource, Resource* r, u32 sub, gvk::Map type, u32 flags, gvk::MappedSubresource* mapped);
     void NoteStagingWrite(gvk::Resource* dst);
 
     Device* m_device;
     Context* m_target;
     CommandStream* m_stream;
     Labels* m_annotation = nullptr;
-    std::atomic<ULONG> m_refs{1};
+    std::atomic<u32> m_refs{1};
     UploadAllocator m_upload;
     struct TextureMap
     {

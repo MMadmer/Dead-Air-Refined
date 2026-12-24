@@ -24,25 +24,25 @@ public:
     CArtefact();
     virtual ~CArtefact();
 
-    virtual void Load(LPCSTR section);
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
+    virtual void Load(LPCSTR section) override;
+    virtual bool net_Spawn(CSE_Abstract* DC) override;
+    virtual void net_Destroy() override;
 
-    virtual void OnH_A_Chield();
-    virtual void OnH_B_Independent(bool just_before_destroy);
-    virtual void OnActiveItem();
-    virtual void OnHiddenItem();
+    virtual void OnH_A_Chield() override;
+    virtual void OnH_B_Independent(bool just_before_destroy) override;
+    virtual void OnActiveItem() override;
+    virtual void OnHiddenItem() override;
 
-    virtual void UpdateCL();
-    virtual void shedule_Update(u32 dt);
+    virtual void UpdateCL() override;
+    virtual void shedule_Update(u32 dt) override;
 
-    virtual bool CanTake() const;
+    virtual bool CanTake() const override;
 
-    virtual bool renderable_ShadowGenerate() { return false; }
-    virtual bool renderable_ShadowReceive() { return true; }
-    virtual void create_physic_shell();
+    virtual bool renderable_ShadowGenerate() override { return false; }
+    virtual bool renderable_ShadowReceive() override { return true; }
+    virtual void create_physic_shell() override;
 
-    virtual CArtefact* cast_artefact() { return this; }
+    virtual CArtefact* cast_artefact() override { return this; }
 
     // A second of wearing it.
     float GetHealthPower() const { return m_powers.health; }
@@ -84,13 +84,13 @@ public:
     void MoveTo(const Fvector& position) override;
     void ForceTransform(const Fmatrix& m) override;
 
-    virtual void PlayAnimIdle();
+    virtual void PlayAnimIdle() override;
     virtual void Hide();
     virtual void Show();
-    virtual void UpdateXForm();
-    virtual bool Action(u16 cmd, u32 flags);
-    virtual void OnStateSwitch(u32 S, u32 oldState);
-    virtual void OnAnimationEnd(u32 state);
+    virtual void UpdateXForm() override;
+    virtual bool Action(u16 cmd, u32 flags) override;
+    virtual void OnStateSwitch(u32 S, u32 oldState) override;
+    virtual void OnAnimationEnd(u32 state) override;
 
 protected:
     // A restless one lies still while it is far from the eye, and once it is on its way to an anomaly.

@@ -1140,8 +1140,8 @@ void da_rt_lamps_pass(CBackend& cmd_list)
     // Not traced: the lamps light unshadowed rather than through a stale mask (every lamp's two bits its ray count).
     if (!done && rt->lamps->pUAView)
     {
-        const UINT lit = 0x55555555u * da_rt_lamp_rays();
-        const UINT words[4] = {lit, lit, lit, lit};
+        const u32 lit = 0x55555555u * da_rt_lamp_rays();
+        const u32 words[4] = {lit, lit, lit, lit};
         HW.get_context(CHW::IMM_CTX_ID)->ClearUnorderedAccessViewUint(rt->lamps->pUAView, words);
     }
     rt->lamps_frame = Device.dwFrame;

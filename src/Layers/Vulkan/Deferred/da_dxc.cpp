@@ -13,6 +13,7 @@
 
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "xrCore/Cpu.h"
+#include "xrCore/DiskFiles.h"
 #include "gvk_shader_permutation.h"
 
 #include <atomic>
@@ -209,7 +210,7 @@ void da_dxc_remove_old_caches()
         FS.update_path(folder, "$app_data_root$", "shaders_cache_grizzly" DELIMITER);
         xr_strcat(folder, root);
         std::error_code ec;
-        const std::filesystem::path path(folder);
+        const std::filesystem::path path = DiskPath(folder);
         if (!std::filesystem::is_directory(path, ec))
             continue;
         const std::uintmax_t removed = std::filesystem::remove_all(path, ec);
@@ -289,7 +290,7 @@ u32 da_dxc_compiler_model()
 {
     static const u32 model = [] {
         std::string reason;
-        if (!gs::LoadCompiler(nullptr, reason))
+        if (!gs::LoadCompiler(reason))
         {
             Msg("! [dxc] the shader compiler did not load: %s", reason.c_str());
             return 0u;

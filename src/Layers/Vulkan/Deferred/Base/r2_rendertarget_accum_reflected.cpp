@@ -34,10 +34,10 @@ void CRenderTarget::accum_reflected(CBackend& cmd_list, light* L)
         float o_h = (.5f / _h);
         Fmatrix m_TexelAdjust =
         {
-            0.5f, 0.0f, 0.0f, 0.0f,
-            0.0f, -0.5f, 0.0f, 0.0f,
-            0.0f, 0.0f, 1.0f, 0.0f,
-            0.5f + o_w, 0.5f + o_h, 0.0f, 1.0f
+            {0.5f, 0.0f, 0.0f}, 0.0f,
+            {0.0f, -0.5f, 0.0f}, 0.0f,
+            {0.0f, 0.0f, 1.0f}, 0.0f,
+            {0.5f + o_w, 0.5f + o_h, 0.0f}, 1.0f
         };
         m_Texgen.mul(m_TexelAdjust, cmd_list.xforms.m_wvp);
     }

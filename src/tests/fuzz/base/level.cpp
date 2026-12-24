@@ -24,7 +24,7 @@ std::string level_folder()
 {
     const std::string folder = fuzz::game_folder() + "gamedata\\levels\\place\\";
     static const bool made = [&] {
-        std::filesystem::create_directories(folder);
+        std::filesystem::create_directories(Platform::native_path(folder.c_str()));
         FS.get_path("$level$")->_set("place\\");
         return true;
     }();
@@ -104,8 +104,8 @@ FUZZ(game_graph)
                 graph.distance(GameGraph::_GRAPH_ID(vertex), graph.value(vertex, i));
         CGameGraph::const_spawn_iterator point, last;
         graph.begin_spawn(vertex, point, last);
-        for (float sum = 0.f; point != last; ++point)
-            sum += point->level_point().x;
+        for ([[maybe_unused]] volatile float sum = 0.f; point != last; ++point)
+            sum = sum + point->level_point().x;
     }
     for (const auto& [id, level] : graph.header().levels())
     {

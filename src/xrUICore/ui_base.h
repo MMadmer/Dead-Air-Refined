@@ -62,7 +62,7 @@ public:
     void pp_stop();
     void RenderFont();
 
-    virtual void OnDeviceReset();
+    virtual void OnDeviceReset() override;
     void OnUIReset() override;
     static bool is_widescreen();
     static float get_current_kx();

@@ -161,7 +161,7 @@ EDetailClass class_by_name(pcstr name)
         {"KS_SHRUB", dcShrub}, {"KS_LITTER", dcLitter}, {"KS_DECAL", dcDecal}};
     name = skip_space(name);
     for (const Entry& e : table)
-        if (!_strnicmp(name, e.name, xr_strlen(e.name)))
+        if (!xr_strnicmp(name, e.name, xr_strlen(e.name)))
             return e.cls;
     return dcUnknown;
 }
@@ -962,7 +962,7 @@ ref_texture g_cover;
 // $user$grass_clumps and $user$grass_tufts: the same rule, textures of the level's own (fill_clumps, update_tufts).
 ref_texture g_clumps, g_tufts;
 
-bool make_buffer(GpuBuffer& b, u32 bytes, UINT bind, UINT misc, const void* init)
+bool make_buffer(GpuBuffer& b, u32 bytes, u32 bind, u32 misc, const void* init)
 {
     b.release();
     gvk::BufferDesc desc{};
@@ -1872,7 +1872,7 @@ void build_tiles()
     const float hmax = g.level_hmax * L.height;
     const float tall = L.copy.z > 0.f || L.copy_sh.z > 0.f ? kCopyTall : 1.f;
     // Shadow-only tiles start at the level their (coarser) shadow keep needs.
-    const auto shadow_level = [&L](float texel) {
+    const auto shadow_level = [](float texel) {
         const float keep = std::min(1.f, g.max_area_width / std::max(texel, 1e-4f)) * (1.f + kBand);
         return keep >= 1.f ? 0u : u32(std::floor(std::log2(1.f / keep)));
     };
@@ -2076,7 +2076,7 @@ void dispatch(CBackend& cmd, const ref_shader& shader, u32 gx, u32 gy, std::init
         cmd.set_Resource(gvk::Stage::CS, slot, srv);
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     gvk::UnorderedAccessView* bound[8]{};
-    const UINT initial[8] = {~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u};
+    const u32 initial[8] = {~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u};
     u32 count = 0;
     for (gvk::UnorderedAccessView* uav : uavs)
         bound[count++] = uav;
@@ -2691,7 +2691,7 @@ void da_grass_level_load()
     g.gy_lo = y_lo - 1.f;
     g.gy_span = std::max(y_hi - y_lo + 2.f, 1.f);
 
-    const UINT srv = gvk::BIND_SHADER_RESOURCE, uav = gvk::BIND_UNORDERED_ACCESS;
+    const u32 srv = gvk::BIND_SHADER_RESOURCE, uav = gvk::BIND_UNORDERED_ACCESS;
     const u32 zero_counts[kCountWords]{};
     const u32 zero_args[kBins * 5]{};
     const u32 zero_split[4]{};
@@ -3069,7 +3069,7 @@ void da_grass_generate(CBackend& cmd)
     g.generated_frame = Device.dwFrame;
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     const bool occlusion = (ps_r__grass_occlusion & 2) && g.group_count && da_hzb_build_stage(cmd);
-    const UINT zero[4]{};
+    const u32 zero[4]{};
     ctx->ClearUnorderedAccessViewUint(g.counts_b.uav, zero);
     const Latch& L = g.latch;
     g.cascades = (da_sun_cascade_renders(0) ? 1u : 0u) | (da_sun_cascade_renders(1) ? 2u : 0u);

@@ -11,6 +11,7 @@
 #include "RemoteConfig.h"
 
 #include "xrContentSync/ModuleUpdate.h"
+#include "xrCore/DiskFiles.h"
 #include "xrCore/Platform/File.h"
 #include "xrCore/Platform/Program.h"
 #include "xrCore/Platform/System.h"
@@ -311,7 +312,7 @@ std::shared_ptr<const ModRelease::FileIndex> mod_fetch_index(Net::Client& client
 // folder, which a failed update leaves empty.
 std::filesystem::path mod_fetched_root()
 {
-    return std::filesystem::path(XMS::StagedRoot().c_str()).parent_path().parent_path() / L".fetched";
+    return DiskPath(XMS::StagedRoot().c_str()).parent_path().parent_path() / L".fetched";
 }
 
 std::filesystem::path mod_fetched_of(const XMS::Module& module, const ModRelease::Descriptor& descriptor)
@@ -388,7 +389,7 @@ ModuleUpdate::Release mod_module_release(const XMS::Module& module, const ModRel
 // <game>\modules\.update_state: "<id>\t<index sha256>\t<stamp>\t<same 0|1>\t<bytes>" per line
 std::filesystem::path mod_verdict_file()
 {
-    return std::filesystem::path(XMS::StagedRoot().c_str()).parent_path().parent_path() / L".update_state";
+    return DiskPath(XMS::StagedRoot().c_str()).parent_path().parent_path() / L".update_state";
 }
 
 // splits a line into exactly `count` tab-separated fields, the last one taking the rest
@@ -463,7 +464,7 @@ void mod_forget_verdict(ModService& service, const xr_string& id)
 
 xr_string mod_manifest_stamp(const XMS::Module& module)
 {
-    const std::filesystem::path manifest = std::filesystem::path(module.root.c_str()) / L"mod.ltx";
+    const std::filesystem::path manifest = DiskPath(module.root.c_str()) / L"mod.ltx";
     std::error_code error;
     const u64 size = std::filesystem::file_size(manifest, error);
     if (error)
@@ -511,7 +512,7 @@ enum class ModCompare
 ModCompare mod_compare_installed(const XMS::Module& module, const ModRelease::FileIndex& index, u64& bytes)
 {
     ModService& service = mod_service();
-    const std::filesystem::path root(module.root.c_str());
+    const std::filesystem::path root = DiskPath(module.root.c_str());
     std::unordered_set<std::string> wanted;
     std::vector<std::pair<const ModRelease::FileEntry*, std::filesystem::path>> sized;
     u64 total = 0;
@@ -611,7 +612,7 @@ void mod_run_estimate(Net::Client& client, const ModOffer& offer)
     const auto files = mod_fetch_index(client, offer.module, module, offer.descriptor, reason);
     if (!files)
         return;
-    ModuleUpdate work(mod_module_release(module, offer.descriptor, *files), std::filesystem::path(module.root.c_str()), {},
+    ModuleUpdate work(mod_module_release(module, offer.descriptor, *files), DiskPath(module.root.c_str()), {},
         mod_fetched_of(module, offer.descriptor));
     const u64 bytes = work.Estimate(service.stop.get_token());
     if (mod_stopped())
@@ -740,7 +741,7 @@ bool mod_stage(size_t moduleIndex, const XMS::Module& module,
             return false;
         }
     }
-    const std::filesystem::path staging = std::filesystem::path(XMS::StagedRoot().c_str()) / module.id.c_str();
+    const std::filesystem::path staging = DiskPath(XMS::StagedRoot().c_str()) / module.id.c_str();
     const std::filesystem::path payload = staging / L"payload";
 
     XMS::DiscardStaged(module.id.c_str());
@@ -758,7 +759,7 @@ bool mod_stage(size_t moduleIndex, const XMS::Module& module,
     const std::filesystem::path fetched = cache.parent_path();
     mod_remove_entries(fetched, [&](const std::filesystem::path& path) { return path != cache; });
 
-    ModuleUpdate work(mod_module_release(module, descriptor, index), std::filesystem::path(module.root.c_str()), payload, cache);
+    ModuleUpdate work(mod_module_release(module, descriptor, index), DiskPath(module.root.c_str()), payload, cache);
     const UpdateFiles::Progress progress{service.progressDone, service.progressTotal};
     std::string error;
     if (const ModuleUpdate::Result made = work.Prepare(progress, service.stop.get_token(), error); made != ModuleUpdate::Result::Done)
@@ -967,7 +968,7 @@ constexpr size_t ModLocalMaximumFiles = 200000;
 //   a <id> <version> <index sha256> <date>    an adoption, for whoever wonders where a record came from
 std::filesystem::path mod_local_file()
 {
-    return std::filesystem::path(XMS::Catalog::CacheRoot().c_str()) / L"local.txt";
+    return DiskPath(XMS::Catalog::CacheRoot().c_str()) / L"local.txt";
 }
 
 void mod_load_local(ModService& service)
@@ -1077,7 +1078,7 @@ bool mod_local_snapshot(size_t moduleIndex, const XMS::Module& module, ModLocalS
 {
     ModService& service = mod_service();
     mod_load_local(service);
-    const std::filesystem::path root(module.root.c_str());
+    const std::filesystem::path root = DiskPath(module.root.c_str());
     mod_walk_local(root, {}, out, 0);
 
     std::unordered_map<std::string, const ModLocalFile*> cached;
@@ -1266,7 +1267,7 @@ xr_string mod_adoption_refusal(const XMS::Catalog::Index& catalog, const XMS::Ca
     xr_string why = mod_catalog_index_refusal(descriptor, index);
     if (!why.empty())
         return why;
-    const std::filesystem::path root(module.root.c_str());
+    const std::filesystem::path root = DiskPath(module.root.c_str());
     for (const ModRelease::FileEntry& entry : index.files)
         if (!ModRelease::CatalogFileAllowed(root / mod_utf8_path(entry.path), why))
             return entry.path + ": " + why;

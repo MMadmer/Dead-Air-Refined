@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "xrCore/Debug/CrashReport.h"
 #include "xrCore/Hitches.h"
+#include "xrCore/Platform/File.h"
+#include "xrEngine/Platform/Window.h"
 #include "xrEngine/renderer_required.h"
 
 #include "HW.h"
@@ -8,11 +10,10 @@
 #include "StateManager/SamplerStateCache.h"
 #include "TextureUtils.h"
 
-#include <dwmapi.h>
 #include <SDL3/SDL_video.h>
 
 #include "Layers/Vulkan/Core/vk_api.h"
-#include "Layers/Vulkan/Deferred/da_xess.h"
+#include "Layers/Vulkan/Platform/da_xess_vk.h"
 #include "Layers/Vulkan/Deferred/da_streamline.h"
 #include "Layers/Vulkan/Deferred/da_native_caps.h"
 #include "Layers/Vulkan/Deferred/da_dxc.h"
@@ -33,12 +34,12 @@ void da_vk_requirements(gvk::ExternalRequirements& out)
 
 // The -vk_no_* switches as the layer's NativeFeature bits: every fallback can be tested on hardware
 // that has everything.
-UINT xrRender_vulkan_disabled_features()
+u32 xrRender_vulkan_disabled_features()
 {
     struct Switch
     {
         pcstr key;
-        UINT bit;
+        u32 bit;
     };
     static constexpr Switch switches[] = {
         {"-vk_no_async", gvk::NativeFeatureAsyncCompute},
@@ -53,7 +54,7 @@ UINT xrRender_vulkan_disabled_features()
         {"-vk_no_rt", gvk::NativeFeatureRayQuery},
         {"-vk_no_marks", gvk::NativeFeatureMarks},
     };
-    UINT bits = 0;
+    u32 bits = 0;
     for (const Switch& s : switches)
     {
         if (strstr(Core.Params, s.key))
@@ -82,8 +83,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
 
     // Display the name of video board
     const gvk::AdapterDesc& Desc = m_adapter;
-    //  Warning: Desc.Description is wide string
-    Msg("* GPU [vendor:%X]-[device:%X]: %S", Desc.VendorId, Desc.DeviceId, Desc.Description);
+    Msg("* GPU [vendor:%X]-[device:%X]: %s", Desc.VendorId, Desc.DeviceId, Desc.Description);
 
     Caps.id_vendor = Desc.VendorId;
     Caps.id_device = Desc.DeviceId;
@@ -103,17 +103,16 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         string_path pipelineCache;
         FS.update_path(pipelineCache, "$app_data_root$", "shaders_cache_grizzly" DELIMITER "r6" DELIMITER "pipelines.bin");
         VerifyPath(pipelineCache);
-        wchar_t pipelineCacheW[sizeof(string_path)]{};
-        MultiByteToWideChar(CP_ACP, 0, pipelineCache, -1, pipelineCacheW, int(std::size(pipelineCacheW)));
 
         gvk::DeviceCreateInfo info;
-        info.adapterLuid = Desc.AdapterLuid;
+        info.adapter = Desc.Id;
         info.validation = !!strstr(Core.Params, "-vkdebug");
         info.syncValidation = !!strstr(Core.Params, "-vksync");
         info.stats = !!strstr(Core.Params, "-vkstats");
         info.strictVsync = !!strstr(Core.Params, "-vsync_strict");
         info.labels = !!strstr(Core.Params, "-vklabels");
-        info.pipelineCachePath = ThisInstanceIsGlobal() ? pipelineCacheW : nullptr;
+        if (ThisInstanceIsGlobal())
+            info.pipelineCachePath = Platform::native_path(pipelineCache);
         info.log = [](const char* line) { Msg("%s", line); };
         static_assert(sizeof(Hitches::Scope) <= gvk::HoldUps::kPlace && sizeof(Hitches::Wait) <= gvk::HoldUps::kPlace);
         info.holdUps.begin = [](void* place, const char* pipeline) {
@@ -198,17 +197,18 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         }
     }
 
-    const auto hwnd = static_cast<HWND>(SDL_GetPointerProperty(SDL_GetWindowProperties(sdlWnd), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
-    if (!hwnd)
+    void* const window = Platform::system_window(sdlWnd);
+    if (!window)
     {
-        Msg("! Failed to retrieve SDL window handle: %s", SDL_GetError());
+        Msg("! Failed to retrieve the window's handle: %s", SDL_GetError());
         Valid = false;
         return;
     }
 
-    InstallWindowProc(hwnd);
+    if (ThisInstanceIsGlobal())
+        m_taskbar.attach(window, &da_streamline_window_message);
 
-    if (!CreateSwapChain2(hwnd))
+    if (!CreateSwapChain2(window))
     {
         Valid = false;
         if (ThisInstanceIsGlobal())
@@ -237,11 +237,8 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     const auto memory = Desc.DedicatedVideoMemory;
     Msg("*   Texture memory: %d M", memory / (1024 * 1024));
 
-    string256 adapterName{};
-    WideCharToMultiByte(CP_ACP, 0, Desc.Description, -1, adapterName, std::size(adapterName), nullptr, nullptr);
-    const LARGE_INTEGER driverVersion = Desc.DriverVersion;
-    CrashReporter::SetGpuInfo(adapterName, Desc.VendorId, Desc.DeviceId,
-        Desc.DedicatedVideoMemory, Desc.SharedSystemMemory, FeatureLevel, driverVersion.QuadPart);
+    CrashReporter::SetGpuInfo(Desc.Description, Desc.VendorId, Desc.DeviceId,
+        Desc.DedicatedVideoMemory, Desc.SharedSystemMemory, FeatureLevel, Desc.DriverVersion);
 }
 
 bool CHW::UpdateChainDesc()
@@ -319,7 +316,7 @@ void CHW::OnDisplayChanged()
             display_output::Choose(display_output::Kind(ps_r__hdr_output), m_display, ps_r__framegen >= 2) != m_output;
 }
 
-bool CHW::CreateSwapChain2(HWND hwnd)
+bool CHW::CreateSwapChain2(void* window)
 {
 
     // Set up the presentation parameters
@@ -352,7 +349,7 @@ bool CHW::CreateSwapChain2(HWND hwnd)
     desc.Flags = gvk::SWAP_CHAIN_FLAG_ALLOW_TEARING;
 
     gvk::SwapChain* swapchain{};
-    if (gvk::Failed(gvk::CreateSwapChainForHwnd(pDevice, hwnd, &desc, &swapchain)))
+    if (gvk::Failed(gvk::CreateSwapChainForWindow(pDevice, window, &desc, &swapchain)))
         return false;
     m_pSwapChain = swapchain;
     gvk::SetRefreshRate(m_pSwapChain, m_display.refresh_rate);
@@ -372,7 +369,7 @@ bool CHW::ThisInstanceIsGlobal() const
 
 void CHW::DestroyDevice()
 {
-    RestoreWindowProc();
+    m_taskbar.detach();
     ReleaseBackgroundPreviewResources();
 
     // Streamline goes before the swap chain and the device it was given.
@@ -403,7 +400,7 @@ void CHW::DestroyDevice()
 //////////////////////////////////////////////////////////////////////
 void CHW::Reset()
 {
-    SetBackgroundPreviewEnabled(false);
+    m_taskbar.enable(false);
     ReleaseBackgroundPreviewResources();
 
     gvk::ModeDesc& desc = m_ChainDesc.BufferDesc;
@@ -492,7 +489,7 @@ void CHW::Present()
 
     // Without vsync a flip chain still waits for the next refresh unless it is told tearing is acceptable,
     // which is what "vsync off" asks for.
-    const UINT presentFlags = bUseVSync ? 0 : gvk::PRESENT_ALLOW_TEARING;
+    const u32 presentFlags = bUseVSync ? 0 : gvk::PRESENT_ALLOW_TEARING;
 
     switch (m_pSwapChain->Present(bUseVSync ? 1 : 0, presentFlags))
     {
@@ -504,6 +501,8 @@ void CHW::Present()
     case gvk::Result::DeviceLost:
         presentTestState = PresentTestState::DeviceRemoved;
         break;
+
+    default: break;
     }
 
     CurrentBackBuffer = (CurrentBackBuffer + 1) % BackBufferCount;
@@ -553,6 +552,8 @@ DeviceState CHW::GetDeviceState()
             // a device that is already gone.
             presentTestState = PresentTestState::DeviceRemoved;
             return DeviceState::Lost;
+
+        default: break;
         }
     }
 
@@ -563,152 +564,47 @@ DeviceState CHW::GetDeviceState()
     return DeviceState::Normal;
 }
 
-LRESULT CALLBACK CHW::WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
-{
-    LRESULT result{};
-    if (HW.outputWindow == hwnd)
-        da_streamline_window_message(message);
-    if (HW.outputWindow == hwnd && HW.HandleDwmMessage(message, lParam, result))
-        return result;
-
-    if (HW.previousWindowProc)
-        return CallWindowProc(HW.previousWindowProc, hwnd, message, wParam, lParam);
-
-    return DefWindowProc(hwnd, message, wParam, lParam);
-}
-
-bool CHW::HandleDwmMessage(const UINT message, const LPARAM lParam, LRESULT& result)
-{
-    if (!backgroundPreviewEnabled)
-        return false;
-
-    if (message != WM_DWMSENDICONICTHUMBNAIL && message != WM_DWMSENDICONICLIVEPREVIEWBITMAP)
-        return false;
-
-    backgroundPreviewRequestedUntil = GetTickCount64() + 250;
-    if (!backgroundPreviewBitmap)
-        return false;
-
-    bool shown{};
-    if (message == WM_DWMSENDICONICTHUMBNAIL)
-    {
-        const auto thumbnail = CreateScaledBackgroundPreview(HIWORD(lParam), LOWORD(lParam));
-        if (!thumbnail)
-            return false;
-
-        shown = DwmSetIconicThumbnail(outputWindow, thumbnail, 0) >= 0;
-        DeleteObject(thumbnail);
-    }
-    else
-    {
-        RECT clientRect{};
-        if (!GetClientRect(outputWindow, &clientRect))
-            return false;
-
-        const u32 clientWidth = static_cast<u32>(std::max(clientRect.right - clientRect.left, 1L));
-        const u32 clientHeight = static_cast<u32>(std::max(clientRect.bottom - clientRect.top, 1L));
-        HBITMAP preview = backgroundPreviewBitmap;
-        if (backgroundPreviewWidth > clientWidth || backgroundPreviewHeight > clientHeight)
-            preview = CreateScaledBackgroundPreview(clientWidth, clientHeight);
-        if (!preview)
-            return false;
-
-        shown = DwmSetIconicLivePreviewBitmap(outputWindow, preview, nullptr, DWM_SIT_DISPLAYFRAME) >= 0;
-        if (preview != backgroundPreviewBitmap)
-            DeleteObject(preview);
-    }
-
-    if (!shown)
-        return false;
-
-    result = 0;
-    return true;
-}
-
-void CHW::InstallWindowProc(const HWND hwnd)
-{
-    if (!ThisInstanceIsGlobal() || outputWindow)
-        return;
-
-    SetLastError(ERROR_SUCCESS);
-    const LONG_PTR previous = SetWindowLongPtr(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&WindowProc));
-    if (!previous && GetLastError() != ERROR_SUCCESS)
-    {
-        Msg("! Failed to install the background preview window procedure: %lu", GetLastError());
-        return;
-    }
-
-    outputWindow = hwnd;
-    previousWindowProc = reinterpret_cast<WNDPROC>(previous);
-}
-
-void CHW::RestoreWindowProc()
-{
-    SetBackgroundPreviewEnabled(false);
-    if (outputWindow && previousWindowProc)
-        SetWindowLongPtr(outputWindow, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(previousWindowProc));
-
-    outputWindow = nullptr;
-    previousWindowProc = nullptr;
-}
-
 bool CHW::BackgroundPreviewDue()
 {
-    if (!outputWindow)
-        return false;
-
-    const bool enabled = !g_pause_in_background && IsIconic(outputWindow);
-    SetBackgroundPreviewEnabled(enabled);
-    if (!enabled)
-        return false;
-
-    gvk::Context* context = get_context(CHW::IMM_CTX_ID);
-    if (backgroundPreviewCopyPending)
+    const bool on = !g_pause_in_background && m_taskbar.minimized();
+    m_taskbar.enable(on);
+    if (!on)
     {
-        // Never stall the render thread for a taskbar preview readback.
-        const gvk::Result copyState = context->GetData(
-            backgroundPreviewReady, nullptr, 0, gvk::ASYNC_GETDATA_DONOTFLUSH);
-        if (copyState == gvk::Result::Ok)
-        {
-            gvk::MappedSubresource mapped{};
-            if (gvk::Succeeded(context->Map(backgroundPreviewStaging, 0, gvk::MAP_READ, 0, &mapped)))
-            {
-                auto* destination = static_cast<u8*>(backgroundPreviewBits);
-                for (u32 row = 0; row < backgroundPreviewHeight; ++row)
-                {
-                    const auto* source = static_cast<const u8*>(mapped.pData) + row * mapped.RowPitch;
-                    auto* target = destination + row * backgroundPreviewWidth * 4;
-                    for (u32 column = 0; column < backgroundPreviewWidth; ++column)
-                    {
-                        if (backgroundPreviewFormat == gvk::FORMAT_R8G8B8A8_UNORM ||
-                            backgroundPreviewFormat == gvk::FORMAT_R8G8B8A8_UNORM_SRGB)
-                        {
-                            target[0] = source[2];
-                            target[1] = source[1];
-                            target[2] = source[0];
-                        }
-                        else
-                        {
-                            target[0] = source[0];
-                            target[1] = source[1];
-                            target[2] = source[2];
-                        }
-                        target[3] = 255;
-                        source += 4;
-                        target += 4;
-                    }
-                }
-                context->Unmap(backgroundPreviewStaging, 0);
-                DwmInvalidateIconicBitmaps(outputWindow);
-            }
-            backgroundPreviewCopyPending = false;
-        }
-        else if (gvk::Failed(copyState))
-            backgroundPreviewCopyPending = false;
+        ReleaseBackgroundPreviewResources();
+        return false;
     }
+    ReadBackgroundPreview();
+    return !backgroundPreviewCopyPending && m_taskbar.wanted() && CPU::Microseconds() / 1000 - backgroundPreviewLastCapture >= 33;
+}
 
-    const u64 now = GetTickCount64();
-    return !backgroundPreviewCopyPending && now <= backgroundPreviewRequestedUntil && now - backgroundPreviewLastCapture >= 33;
+// The picture taken last goes to the taskbar once the card is done with it: the render thread never waits for one.
+void CHW::ReadBackgroundPreview()
+{
+    if (!backgroundPreviewCopyPending)
+        return;
+    gvk::Context* context = get_context(CHW::IMM_CTX_ID);
+    const gvk::Result state = context->GetData(backgroundPreviewReady, nullptr, 0, gvk::ASYNC_GETDATA_DONOTFLUSH);
+    if (state != gvk::Result::Ok && !gvk::Failed(state))
+        return;
+    backgroundPreviewCopyPending = false;
+
+    const u32 width = backgroundPreviewDesc.Width, height = backgroundPreviewDesc.Height;
+    u32* target = state == gvk::Result::Ok ? m_taskbar.picture({ width, height }) : nullptr;
+    gvk::MappedSubresource mapped{};
+    if (!target || gvk::Failed(context->Map(backgroundPreviewStaging, 0, gvk::MAP_READ, 0, &mapped)))
+        return;
+    const bool redFirst = backgroundPreviewDesc.Format == gvk::FORMAT_R8G8B8A8_UNORM || backgroundPreviewDesc.Format == gvk::FORMAT_R8G8B8A8_UNORM_SRGB;
+    for (u32 row = 0; row < height; ++row, target += width)
+    {
+        const u32* source = reinterpret_cast<const u32*>(static_cast<const u8*>(mapped.pData) + size_t(row) * mapped.RowPitch);
+        for (u32 column = 0; column < width; ++column)
+        {
+            const u32 pixel = source[column];
+            target[column] = 0xff000000 | (redFirst ? (pixel & 0xff) << 16 | (pixel & 0xff00) | (pixel >> 16 & 0xff) : pixel);
+        }
+    }
+    context->Unmap(backgroundPreviewStaging, 0);
+    m_taskbar.show();
 }
 
 void CHW::TakeBackgroundPreview(gvk::Texture2D* picture)
@@ -719,84 +615,37 @@ void CHW::TakeBackgroundPreview(gvk::Texture2D* picture)
     context->CopyResource(backgroundPreviewStaging, picture);
     context->End(backgroundPreviewReady);
     backgroundPreviewCopyPending = true;
-    backgroundPreviewLastCapture = GetTickCount64();
-}
-
-void CHW::SetBackgroundPreviewEnabled(const bool enabled)
-{
-    if (backgroundPreviewEnabled == enabled)
-        return;
-
-    backgroundPreviewEnabled = enabled;
-    const BOOL value = enabled ? TRUE : FALSE;
-    // DWM requests fresh bitmaps only while the minimized preview is active.
-    DwmSetWindowAttribute(outputWindow, DWMWA_FORCE_ICONIC_REPRESENTATION, &value, sizeof(value));
-    DwmSetWindowAttribute(outputWindow, DWMWA_HAS_ICONIC_BITMAP, &value, sizeof(value));
-
-    if (enabled)
-    {
-        backgroundPreviewRequestedUntil = GetTickCount64() + 250;
-        DwmInvalidateIconicBitmaps(outputWindow);
-    }
-    else
-        ReleaseBackgroundPreviewResources();
+    backgroundPreviewLastCapture = CPU::Microseconds() / 1000;
 }
 
 bool CHW::EnsureBackgroundPreviewResources(gvk::Texture2D* source)
 {
-    gvk::Texture2DDesc sourceDescription{};
-    source->GetDesc(&sourceDescription);
-    const bool supportedFormat = sourceDescription.Format == gvk::FORMAT_R8G8B8A8_UNORM ||
-        sourceDescription.Format == gvk::FORMAT_R8G8B8A8_UNORM_SRGB ||
-        sourceDescription.Format == gvk::FORMAT_B8G8R8A8_UNORM ||
-        sourceDescription.Format == gvk::FORMAT_B8G8R8A8_UNORM_SRGB;
-    if (!supportedFormat)
+    gvk::Texture2DDesc desc{};
+    source->GetDesc(&desc);
+    if (desc.Format != gvk::FORMAT_R8G8B8A8_UNORM && desc.Format != gvk::FORMAT_R8G8B8A8_UNORM_SRGB &&
+        desc.Format != gvk::FORMAT_B8G8R8A8_UNORM && desc.Format != gvk::FORMAT_B8G8R8A8_UNORM_SRGB)
         return false;
-
-    if (backgroundPreviewStaging && backgroundPreviewWidth == sourceDescription.Width &&
-        backgroundPreviewHeight == sourceDescription.Height &&
-        backgroundPreviewFormat == sourceDescription.Format)
+    if (backgroundPreviewStaging && backgroundPreviewDesc.Width == desc.Width && backgroundPreviewDesc.Height == desc.Height &&
+        backgroundPreviewDesc.Format == desc.Format)
         return true;
 
     ReleaseBackgroundPreviewResources();
-
-    gvk::Texture2DDesc stagingDescription = sourceDescription;
-    stagingDescription.MipLevels = 1;
-    stagingDescription.ArraySize = 1;
-    stagingDescription.SampleDesc.Count = 1;
-    stagingDescription.SampleDesc.Quality = 0;
-    stagingDescription.Usage = gvk::USAGE_STAGING;
-    stagingDescription.BindFlags = 0;
-    stagingDescription.CPUAccessFlags = gvk::CPU_ACCESS_READ;
-    stagingDescription.MiscFlags = 0;
-    if (gvk::Failed(pDevice->CreateTexture2D(&stagingDescription, nullptr, &backgroundPreviewStaging)))
-        return false;
-
-    gvk::QueryDesc queryDescription{gvk::QUERY_EVENT, 0};
-    if (gvk::Failed(pDevice->CreateQuery(&queryDescription, &backgroundPreviewReady)))
+    desc.MipLevels = 1;
+    desc.ArraySize = 1;
+    desc.SampleDesc.Count = 1;
+    desc.SampleDesc.Quality = 0;
+    desc.Usage = gvk::USAGE_STAGING;
+    desc.BindFlags = 0;
+    desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
+    desc.MiscFlags = 0;
+    const gvk::QueryDesc ready{ gvk::QUERY_EVENT, 0 };
+    if (gvk::Failed(pDevice->CreateTexture2D(&desc, nullptr, &backgroundPreviewStaging)) ||
+        gvk::Failed(pDevice->CreateQuery(&ready, &backgroundPreviewReady)))
     {
         ReleaseBackgroundPreviewResources();
         return false;
     }
-
-    BITMAPINFO bitmapInfo{};
-    bitmapInfo.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bitmapInfo.bmiHeader.biWidth = static_cast<LONG>(sourceDescription.Width);
-    bitmapInfo.bmiHeader.biHeight = -static_cast<LONG>(sourceDescription.Height);
-    bitmapInfo.bmiHeader.biPlanes = 1;
-    bitmapInfo.bmiHeader.biBitCount = 32;
-    bitmapInfo.bmiHeader.biCompression = BI_RGB;
-    backgroundPreviewBitmap = CreateDIBSection(
-        nullptr, &bitmapInfo, DIB_RGB_COLORS, &backgroundPreviewBits, nullptr, 0);
-    if (!backgroundPreviewBitmap)
-    {
-        ReleaseBackgroundPreviewResources();
-        return false;
-    }
-
-    backgroundPreviewFormat = sourceDescription.Format;
-    backgroundPreviewWidth = sourceDescription.Width;
-    backgroundPreviewHeight = sourceDescription.Height;
+    backgroundPreviewDesc = desc;
     return true;
 }
 
@@ -805,71 +654,6 @@ void CHW::ReleaseBackgroundPreviewResources()
     backgroundPreviewCopyPending = false;
     _RELEASE(backgroundPreviewReady);
     _RELEASE(backgroundPreviewStaging);
-    if (backgroundPreviewBitmap)
-        DeleteObject(backgroundPreviewBitmap);
-    backgroundPreviewBitmap = nullptr;
-    backgroundPreviewBits = nullptr;
-    backgroundPreviewFormat = gvk::FORMAT_UNKNOWN;
-    backgroundPreviewWidth = 0;
-    backgroundPreviewHeight = 0;
-    backgroundPreviewLastCapture = 0;
-    backgroundPreviewRequestedUntil = 0;
-}
-
-HBITMAP CHW::CreateScaledBackgroundPreview(const u32 maxWidth, const u32 maxHeight) const
-{
-    if (!backgroundPreviewBits || !maxWidth || !maxHeight)
-        return nullptr;
-
-    u32 width = maxWidth;
-    u32 height = static_cast<u32>(
-        static_cast<u64>(backgroundPreviewHeight) * maxWidth / backgroundPreviewWidth);
-    if (height > maxHeight)
-    {
-        height = maxHeight;
-        width = static_cast<u32>(
-            static_cast<u64>(backgroundPreviewWidth) * maxHeight / backgroundPreviewHeight);
-    }
-    width = std::max(width, 1u);
-    height = std::max(height, 1u);
-
-    BITMAPINFO destinationInfo{};
-    destinationInfo.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    destinationInfo.bmiHeader.biWidth = static_cast<LONG>(width);
-    destinationInfo.bmiHeader.biHeight = -static_cast<LONG>(height);
-    destinationInfo.bmiHeader.biPlanes = 1;
-    destinationInfo.bmiHeader.biBitCount = 32;
-    destinationInfo.bmiHeader.biCompression = BI_RGB;
-
-    void* destinationBits{};
-    const HBITMAP bitmap = CreateDIBSection(
-        nullptr, &destinationInfo, DIB_RGB_COLORS, &destinationBits, nullptr, 0);
-    if (!bitmap)
-        return nullptr;
-
-    BITMAPINFO sourceInfo{};
-    sourceInfo.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    sourceInfo.bmiHeader.biWidth = static_cast<LONG>(backgroundPreviewWidth);
-    sourceInfo.bmiHeader.biHeight = -static_cast<LONG>(backgroundPreviewHeight);
-    sourceInfo.bmiHeader.biPlanes = 1;
-    sourceInfo.bmiHeader.biBitCount = 32;
-    sourceInfo.bmiHeader.biCompression = BI_RGB;
-
-    const HDC deviceContext = CreateCompatibleDC(nullptr);
-    const HGDIOBJ previousBitmap = SelectObject(deviceContext, bitmap);
-    SetStretchBltMode(deviceContext, HALFTONE);
-    SetBrushOrgEx(deviceContext, 0, 0, nullptr);
-    const int copied = StretchDIBits(deviceContext, 0, 0, width, height, 0, 0,
-        backgroundPreviewWidth, backgroundPreviewHeight, backgroundPreviewBits,
-        &sourceInfo, DIB_RGB_COLORS, SRCCOPY);
-    SelectObject(deviceContext, previousBitmap);
-    DeleteDC(deviceContext);
-
-    if (copied == GDI_ERROR)
-    {
-        DeleteObject(bitmap);
-        return nullptr;
-    }
-    return bitmap;
+    m_taskbar.drop_picture();
 }
 } // namespace xray::render

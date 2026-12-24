@@ -92,11 +92,11 @@ bool imgui_create_objects()
         return false;
     }
     const gvk::InputElementDesc elements[] = {
-        {"POSITION", 0, gvk::FORMAT_R32G32_FLOAT, 0, UINT(offsetof(ImDrawVert, pos)), gvk::INPUT_PER_VERTEX_DATA, 0},
-        {"TEXCOORD", 0, gvk::FORMAT_R32G32_FLOAT, 0, UINT(offsetof(ImDrawVert, uv)), gvk::INPUT_PER_VERTEX_DATA, 0},
-        {"COLOR", 0, gvk::FORMAT_R8G8B8A8_UNORM, 0, UINT(offsetof(ImDrawVert, col)), gvk::INPUT_PER_VERTEX_DATA, 0},
+        {"POSITION", 0, gvk::FORMAT_R32G32_FLOAT, 0, u32(offsetof(ImDrawVert, pos)), gvk::INPUT_PER_VERTEX_DATA, 0},
+        {"TEXCOORD", 0, gvk::FORMAT_R32G32_FLOAT, 0, u32(offsetof(ImDrawVert, uv)), gvk::INPUT_PER_VERTEX_DATA, 0},
+        {"COLOR", 0, gvk::FORMAT_R8G8B8A8_UNORM, 0, u32(offsetof(ImDrawVert, col)), gvk::INPUT_PER_VERTEX_DATA, 0},
     };
-    device->CreateInputLayout(elements, UINT(std::size(elements)), vs.data(), vs.size(), &g_imgui.layout);
+    device->CreateInputLayout(elements, u32(std::size(elements)), vs.data(), vs.size(), &g_imgui.layout);
 
     gvk::BlendDesc blend{};
     gvk::RenderTargetBlendDesc& rt = blend.RenderTarget[0];
@@ -177,8 +177,8 @@ void imgui_update_texture(ImTextureData* tex)
     {
         auto* backend = IM_NEW(ImGuiVkTexture)();
         gvk::Texture2DDesc desc{};
-        desc.Width = UINT(tex->Width);
-        desc.Height = UINT(tex->Height);
+        desc.Width = u32(tex->Width);
+        desc.Height = u32(tex->Height);
         desc.MipLevels = 1;
         desc.ArraySize = 1;
         desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
@@ -199,9 +199,9 @@ void imgui_update_texture(ImTextureData* tex)
         gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
         for (const ImTextureRect& r : tex->Updates)
         {
-            const gvk::Box box{UINT(r.x), UINT(r.y), 0, UINT(r.x + r.w), UINT(r.y + r.h), 1};
+            const gvk::Box box{u32(r.x), u32(r.y), 0, u32(r.x + r.w), u32(r.y + r.h), 1};
             if (backend && backend->texture)
-                context->UpdateSubresource(backend->texture, 0, &box, tex->GetPixelsAt(r.x, r.y), UINT(tex->GetPitch()), 0);
+                context->UpdateSubresource(backend->texture, 0, &box, tex->GetPixelsAt(r.x, r.y), u32(tex->GetPitch()), 0);
         }
         tex->SetStatus(ImTextureStatus_OK);
     }
@@ -224,7 +224,7 @@ void imgui_setup_state(const ImDrawData* data, gvk::Context* context)
     };
     gvk::ConstantBinding constants;
     context->WriteConstants(projection, sizeof(projection), constants.constants);
-    const UINT stride = sizeof(ImDrawVert), offset = 0;
+    const u32 stride = sizeof(ImDrawVert), offset = 0;
     context->IASetInputLayout(g_imgui.layout);
     context->IASetVertexBuffers(0, 1, &g_imgui.vertices, &stride, &offset);
     context->IASetIndexBuffer(g_imgui.indices, sizeof(ImDrawIdx) == 2 ? gvk::FORMAT_R16_UINT : gvk::FORMAT_R32_UINT, 0);
@@ -238,14 +238,14 @@ void imgui_setup_state(const ImDrawData* data, gvk::Context* context)
     context->RSSetState(g_imgui.raster);
 }
 
-bool imgui_grow(gvk::Buffer*& buffer, int& capacity, int needed, int spare, UINT stride, UINT bind)
+bool imgui_grow(gvk::Buffer*& buffer, int& capacity, int needed, int spare, u32 stride, u32 bind)
 {
     if (buffer && capacity >= needed)
         return true;
     imgui_release(buffer);
     capacity = needed + spare;
     gvk::BufferDesc desc{};
-    desc.ByteWidth = UINT(capacity) * stride;
+    desc.ByteWidth = u32(capacity) * stride;
     desc.Usage = gvk::USAGE_DYNAMIC;
     desc.BindFlags = bind;
     desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
@@ -310,11 +310,11 @@ void imgui_render(ImDrawData* data)
             const ImVec2 hi((cmd.ClipRect.z - clip_off.x) * clip_scale.x, (cmd.ClipRect.w - clip_off.y) * clip_scale.y);
             if (hi.x <= lo.x || hi.y <= lo.y)
                 continue;
-            const gvk::Rect scissor{LONG(lo.x), LONG(lo.y), LONG(hi.x), LONG(hi.y)};
+            const gvk::Rect scissor{s32(lo.x), s32(lo.y), s32(hi.x), s32(hi.y)};
             context->RSSetScissorRects(1, &scissor);
             auto* srv = reinterpret_cast<gvk::ShaderResourceView*>(cmd.GetTexID());
             context->SetShaderResources(gvk::Stage::PS, 0, 1, &srv);
-            context->DrawIndexed(cmd.ElemCount, cmd.IdxOffset + idx_offset, INT(cmd.VtxOffset + vtx_offset));
+            context->DrawIndexed(cmd.ElemCount, cmd.IdxOffset + idx_offset, int(cmd.VtxOffset + vtx_offset));
         }
         idx_offset += list->IdxBuffer.Size;
         vtx_offset += list->VtxBuffer.Size;

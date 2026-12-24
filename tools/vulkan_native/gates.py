@@ -28,10 +28,8 @@ FORBIDDEN_IMPORTS = ("d3d9.dll", "d3d10.dll", "d3d11.dll", "d3d12.dll", "dxgi.dl
 # The translation units of the renderer and of the three libraries of its own.
 UNIT_TARGETS = re.compile(r"(?i)/(?:xrRender|xrVulkanCore|xrVulkanShader|xrVulkanImage)\.dir/")
 INCLUDE_LINE = re.compile(r'\s*#\s*include\s*[<"]([^>"]+)[>"]')
-# The shader compiler's interface is COM, the first picture is read by the system's own decoder, and DLSS frame generation
-# asks NVIDIA which card it has.
-MAY_REACH = {"src/Layers/Vulkan/Shader/gvk_shader_compile.cpp", "src/Layers/Vulkan/Core/gvk_loading.cpp",
-             "src/Layers/Vulkan/Deferred/da_streamline.cpp"}
+# The shader compiler's interface is COM, and DLSS frame generation asks NVIDIA which card it has.
+MAY_REACH = {"src/Layers/Vulkan/Shader/gvk_shader_compile.cpp", "src/Layers/Vulkan/Platform/Windows/da_streamline.cpp"}
 
 
 def ninja_path():

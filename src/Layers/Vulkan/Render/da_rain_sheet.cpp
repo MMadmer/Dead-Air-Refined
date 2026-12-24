@@ -399,7 +399,7 @@ void da_rain_sheet_run(CBackend& cmd)
     cmd.set_Resource(gvk::Stage::CS, 0, s.buckets.srv);
     cmd.set_Resource(gvk::Stage::CS, 1, s.mesh.srv);
     gvk::UnorderedAccessView *uavs[2]{s.args.uav, s.vertices.uav}, *none[2]{};
-    const UINT initial[2]{~0u, ~0u};
+    const u32 initial[2]{~0u, ~0u};
     ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
     cmd.Compute((amount.first[fallCrown] + 63) / 64, 1, 1);
     ctx->CSSetUnorderedAccessViews(0, 2, none, initial);

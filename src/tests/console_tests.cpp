@@ -26,7 +26,7 @@ void start_console()
 {
     static const bool started = [] {
         // (A command names the languages the game holds: a folder of texts is one.)
-        const std::filesystem::path texts = std::filesystem::path(tests::scratch_folder()) / "gamedata/configs/text/eng";
+        const std::filesystem::path texts = tests::scratch_path() / "gamedata/configs/text/eng";
         std::filesystem::create_directories(texts);
         for (const char* name : {"a.xml", "b.xml"})
             std::ofstream(texts / name) << "<?xml version=\"1.0\" encoding=\"windows-1251\"?>\n<string_table>\n</string_table>\n";

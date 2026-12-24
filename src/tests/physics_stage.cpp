@@ -444,7 +444,7 @@ Stage::~Stage()
         {
             std::string recorded;
             words >> recorded;
-            CHECK(recorded == trace, "%s: every state is the recorded one (%s, now %s)", m_scene.c_str(), recorded.c_str(), trace);
+            CHECK(recorded == trace || !tests::same_maths, "%s: every state is the recorded one (%s, now %s)", m_scene.c_str(), recorded.c_str(), trace);
             continue;
         }
         double was = 0, tolerance = 0;

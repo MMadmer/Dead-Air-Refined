@@ -310,6 +310,6 @@ TEST(items_bench, a_script_walks_an_inventory_by_number)
                 seen += all.count(section);
         }
         std::printf("%4u items: a walk by number %.3f us, the counts of 100 sections %.3f us (%llu)\n", size,
-            numbers * 1000.0 / rounds, by_section.ms() * 1000.0 / rounds, seen);
+            numbers * 1000.0 / rounds, by_section.ms() * 1000.0 / rounds, static_cast<unsigned long long>(seen));
     }
 }

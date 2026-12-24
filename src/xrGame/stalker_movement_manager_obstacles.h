@@ -29,7 +29,7 @@ private:
     using AREA = obstacles_query::AREA;
 
 private:
-    virtual CRestrictedObject* create_restricted_object();
+    virtual CRestrictedObject* create_restricted_object() override;
 
 public:
     IC CRestrictedObjectObstacle& restricted_object() const;
@@ -55,7 +55,7 @@ protected:
 
 public:
     bool find_way(CGroundRoute& route, bool begins) override;
-    virtual const float& prediction_speed() const;
+    virtual const float& prediction_speed() const override;
 
 private:
     // What the way that is being found has to be.

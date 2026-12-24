@@ -1,6 +1,5 @@
 #include "pch_script.h"
 #include "script_game_object.h"
-#include "script_game_object_impl.h"
 #include "GameObject.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "stalker_planner.h"

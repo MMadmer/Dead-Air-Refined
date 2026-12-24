@@ -68,7 +68,7 @@ DaRtBuffer* da_rt_buffer_create(u64 size, gvk::UnorderedAccessView*& view)
 {
     view = nullptr;
     gvk::BufferDesc desc{};
-    desc.ByteWidth = UINT(size);
+    desc.ByteWidth = u32(size);
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = gvk::BIND_UNORDERED_ACCESS;
     desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
@@ -78,7 +78,7 @@ DaRtBuffer* da_rt_buffer_create(u64 size, gvk::UnorderedAccessView*& view)
     gvk::UnorderedAccessViewDesc vd{};
     vd.Format = gvk::FORMAT_R32_TYPELESS;
     vd.ViewDimension = gvk::UAV_DIMENSION_BUFFER;
-    vd.Buffer.NumElements = UINT(size / 4);
+    vd.Buffer.NumElements = u32(size / 4);
     vd.Buffer.Flags = gvk::BUFFER_UAV_FLAG_RAW;
     if (gvk::Failed(HW.pDevice->CreateUnorderedAccessView(buffer, &vd, &view)))
         _RELEASE(buffer);
@@ -191,7 +191,7 @@ u64 da_rt_texture_generation()
 
 bool da_rt_video_memory(u64& budget, u64& usage)
 {
-    UINT64 b = 0, u = 0;
+    u64 b = 0, u = 0;
     const bool ok = gvk::QueryVideoMemory(HW.pDevice, b, u);
     budget = b;
     usage = u;

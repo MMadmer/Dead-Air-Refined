@@ -621,7 +621,7 @@ void cover(CBackend& cmd, const xr_vector<u32>& cells, u32 levels, bool stock)
     cmd.set_Resource(gvk::Stage::CS, 0, g_sh.stage_d.all);
     cmd.set_Resource(gvk::Stage::CS, 1, g_sh.cells_b.srv);
     gvk::Context* ctx = HW.get_context(cmd.context_id);
-    const UINT initial = ~0u;
+    const u32 initial = ~0u;
     ctx->CSSetUnorderedAccessViews(0, 1, &g_sh.k_b.uav, &initial);
     cmd.Compute(levels, n, 1);
     gvk::UnorderedAccessView* none = nullptr;
@@ -1287,7 +1287,7 @@ void lods_init()
         for (const u32 pi : c.parts)
         {
             base_texture(C.parts[pi].shader, name);
-            veg = veg || !_strnicmp(name, "trees\\", 6);
+            veg = veg || !xr_strnicmp(name, "trees\\", 6);
         }
         if (!veg)
             continue;
@@ -1387,7 +1387,7 @@ gvk::ShaderResourceView* load_file(pcstr folder, pcstr name, gvk::Texture2D** te
         xr_vector<gvk::SubresourceData> subresources;
         subresources.reserve(dds.subresources.size());
         for (const img::Subresource& sub : dds.subresources)
-            subresources.push_back({ pixels + sub.offset, sub.row_pitch, static_cast<UINT>(sub.slice_pitch) });
+            subresources.push_back({ pixels + sub.offset, sub.row_pitch, static_cast<u32>(sub.slice_pitch) });
         gvk::Texture2DDesc desc{};
         desc.Width = dds.kept_width;
         desc.Height = dds.kept_height;
@@ -1864,7 +1864,7 @@ void lods_compose(CBackend& cmd, LodsAtlas& A, u8 stand)
     ++A.composes;
     A.last_ms = float(CPU::QPC() - t0) * 1000.f / float(CPU::qpc_freq);
     Msg("* [lods] %s composed: %u vegetation cells of %u models drawn again with the latched cards (%s), %ux%u in %u levels, %.0f ms",
-        tex->cName.c_str(), A.cells, A.models, A.latch && A.latch->name ? A.latch->name : "the base set", A.composed.w, A.composed.h,
+        tex->cName.c_str(), A.cells, A.models, A.latch ? A.latch->name : "the base set", A.composed.w, A.composed.h,
         A.composed.levels, A.last_ms);
 }
 

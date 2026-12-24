@@ -739,7 +739,7 @@ payload. Ordering is the whole point:
    cannot vouch for, and the first launch goes to repair.
 
 Install and uninstall also refuse while the game is running: the engine holds a named mutex for
-its whole lifetime (`src/xr_3da/entry_point.cpp`, `ContentPaths::GameMutexName`) and `[Setup]
+its whole lifetime (`src/xr_3da/Platform/Windows/Main.cpp`, `ContentPaths::GameMutexName`) and `[Setup]
 AppMutex` names the same string, `Local\DeadAirRefined.Game`, which Inno records into the
 uninstall data as well, so the guard covers both directions. It is not a single-instance guard —
 an existing mutex is fine, the handle just has to outlive the process. `Local\` rather than

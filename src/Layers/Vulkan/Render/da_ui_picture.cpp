@@ -102,7 +102,7 @@ bool CRender::RenderUIPicture(const Irect& rect, const std::function<void()>& dr
 
     UIRenderImpl.Flush();
     auto* context = HW.get_context(CHW::IMM_CTX_ID);
-    const gvk::Box box{ UINT(left), UINT(top), 0, UINT(right), UINT(bottom), 1 };
+    const gvk::Box box{ u32(left), u32(top), 0, u32(right), u32(bottom), 1 };
     for (u32 pass = 0; pass < 2; ++pass)
     {
         const float c = pass ? 1.f : 0.f;

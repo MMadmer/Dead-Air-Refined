@@ -51,10 +51,8 @@ void dxStatGraphRender::OnRender(CStatGraph& owner)
         case CStatGraph::stBarLine:
             LineElem += u32(it->elements.size()) * 4;
             break;
-        case CStatGraph::stPoint:
-            // TriElem += u32(it->elements.size()) * 4;
-            break;
-        };
+        default: break;
+        }
     };
 
     u32 dwOffsetTri = 0, dwOffsetLine = 0, dwCount;
@@ -71,12 +69,8 @@ void dxStatGraphRender::OnRender(CStatGraph& owner)
         pv_Tri = pv_Tri_start;
         for (auto it = owner.subgraphs.begin(); it != owner.subgraphs.end(); ++it)
         {
-            switch (it->style)
-            {
-            case CStatGraph::stBar:
+            if (it->style == CStatGraph::stBar)
                 RenderBars(owner, &pv_Tri, it->elements);
-                break;
-            };
         };
         dwCount = u32(pv_Tri - pv_Tri_start);
         RImplementation.Vertex.Unlock(dwCount, hGeomTri->vb_stride);
@@ -91,15 +85,10 @@ void dxStatGraphRender::OnRender(CStatGraph& owner)
 
         for (auto it = owner.subgraphs.begin(); it != owner.subgraphs.end(); ++it)
         {
-            switch (it->style)
-            {
-            case CStatGraph::stCurve:
+            if (it->style == CStatGraph::stCurve)
                 RenderLines(owner, &pv_Line, it->elements);
-                break;
-            case CStatGraph::stBarLine:
+            else if (it->style == CStatGraph::stBarLine)
                 RenderBarLines(owner, &pv_Line, it->elements);
-                break;
-            };
         };
 
         dwCount = u32(pv_Line - pv_Line_start);
@@ -332,6 +321,7 @@ void dxStatGraphRender::RenderMarkers(CStatGraph& owner, FVF::L** ppv, CStatGrap
             Y1 = Y0;
             break;
         }
+        default: break;
         }
         (*ppv)->set(X0, Y0, CurMarker.m_dwColor);
         (*ppv)++;

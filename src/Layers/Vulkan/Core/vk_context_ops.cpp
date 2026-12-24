@@ -29,7 +29,6 @@ void Once(const char* fmt, Args... args)
     LogOnce(fmt, fmt, args...);
 }
 
-inline View* AsView(gvk::ShaderResourceView* v) { return static_cast<ShaderResourceView*>(v); }
 inline View* AsView(gvk::RenderTargetView* v) { return static_cast<RenderTargetView*>(v); }
 inline View* AsView(gvk::DepthStencilView* v) { return static_cast<DepthStencilView*>(v); }
 inline View* AsView(gvk::UnorderedAccessView* v) { return static_cast<UnorderedAccessView*>(v); }
@@ -84,7 +83,7 @@ bool IsSignedInteger(VkFormat f)
 
 } // namespace
 
-VkClearColorValue ColorValue(VkFormat format, const FLOAT color[4])
+VkClearColorValue ColorValue(VkFormat format, const float color[4])
 {
     VkClearColorValue v{};
     if (IsIntegerFormat(format))
@@ -172,7 +171,6 @@ bool SameState(const ImageState& a, const ImageState& b)
         a.readStages == b.readStages && a.readAccess == b.readAccess;
 }
 
-const char kLostFormat[] = "! the device is lost: %s skipped";
 } // namespace
 
 // ================================================================================================
@@ -1517,7 +1515,7 @@ namespace
 // A texture's contents changed outside render target/depth/UAV output (TextureWriteGeneration).
 void NoteTextureWrite(Device* device, const Resource* r, VkAccessFlags2 access)
 {
-    constexpr UINT kOutputs = gvk::BIND_RENDER_TARGET | gvk::BIND_DEPTH_STENCIL | gvk::BIND_UNORDERED_ACCESS;
+    constexpr u32 kOutputs = gvk::BIND_RENDER_TARGET | gvk::BIND_DEPTH_STENCIL | gvk::BIND_UNORDERED_ACCESS;
     if (!(r->bindFlags & kOutputs) && IsWriteAccess(access))
         device->TextureWritten();
 }
@@ -1614,8 +1612,8 @@ namespace
 void FillMapped(gvk::MappedSubresource* mapped, void* data, u64 rowPitch, u64 depthPitch)
 {
     mapped->pData = data;
-    mapped->RowPitch = UINT(rowPitch);
-    mapped->DepthPitch = UINT(depthPitch);
+    mapped->RowPitch = u32(rowPitch);
+    mapped->DepthPitch = u32(depthPitch);
 }
 
 // A new version of a dynamic buffer from the context's heap (frame memory as a fallback).
@@ -1646,7 +1644,7 @@ bool NewVersion(Context& c, Resource* r, UploadAlloc& out)
     return true;
 }
 
-gvk::Result MapDynamicBuffer(Context& c, Resource* r, UINT sub, gvk::Map type, gvk::MappedSubresource* mapped)
+gvk::Result MapDynamicBuffer(Context& c, Resource* r, u32 sub, gvk::Map type, gvk::MappedSubresource* mapped)
 {
     if (sub)
         return gvk::Result::InvalidArgument;
@@ -1669,7 +1667,7 @@ gvk::Result MapDynamicBuffer(Context& c, Resource* r, UINT sub, gvk::Map type, g
     return gvk::Result::Ok;
 }
 
-gvk::Result MapDynamicTexture(Context& c, Resource* r, UINT sub, gvk::Map type, gvk::MappedSubresource* mapped)
+gvk::Result MapDynamicTexture(Context& c, Resource* r, u32 sub, gvk::Map type, gvk::MappedSubresource* mapped)
 {
     if (type != gvk::MAP_WRITE_DISCARD)
     {
@@ -1703,7 +1701,7 @@ gvk::Result MapDynamicTexture(Context& c, Resource* r, UINT sub, gvk::Map type, 
     return gvk::Result::Ok;
 }
 
-gvk::Result MapStaging(Context& c, Resource* r, UINT sub, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped)
+gvk::Result MapStaging(Context& c, Resource* r, u32 sub, gvk::Map type, u32 flags, gvk::MappedSubresource* mapped)
 {
     if (c.IsDeferred())
     {
@@ -1757,7 +1755,7 @@ gvk::Result MapStaging(Context& c, Resource* r, UINT sub, gvk::Map type, UINT fl
 }
 } // namespace
 
-gvk::Result Context::Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags,
+gvk::Result Context::Map(gvk::Resource* resource, u32 subresource, gvk::Map type, u32 flags,
     gvk::MappedSubresource* mapped)
 {
     if (mapped)
@@ -1788,7 +1786,7 @@ gvk::Result Context::Map(gvk::Resource* resource, UINT subresource, gvk::Map typ
     }
 }
 
-void Context::Unmap(gvk::Resource* resource, UINT subresource)
+void Context::Unmap(gvk::Resource* resource, u32 subresource)
 {
     Resource* r = Resource::From(resource);
     if (!r || r->usage != gvk::USAGE_DYNAMIC || r->IsBuffer())
@@ -2048,8 +2046,8 @@ void Context::CopyResource(gvk::Resource* dst, gvk::Resource* src)
         CopyRegion(*this, d, sub, 0, 0, 0, s, sub, nullptr);
 }
 
-void Context::CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UINT y, UINT z,
-    gvk::Resource* src, UINT srcSub, const gvk::Box* box)
+void Context::CopySubresourceRegion(gvk::Resource* dst, u32 dstSub, u32 x, u32 y, u32 z,
+    gvk::Resource* src, u32 srcSub, const gvk::Box* box)
 {
     if (!dst || !src)
         return;
@@ -2059,8 +2057,8 @@ void Context::CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UIN
         return;
     if (d->IsBuffer())
     {
-        const UINT from = box ? box->left : 0;
-        const UINT to = box ? box->right : UINT(s->byteWidth);
+        const u32 from = box ? box->left : 0;
+        const u32 to = box ? box->right : u32(s->byteWidth);
         if (to <= from || to > s->byteWidth || u64(x) + (to - from) > d->byteWidth)
             return;
         CopyBufferBytes(*this, d, x, s, from, to - from);
@@ -2071,18 +2069,18 @@ void Context::CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UIN
     CopyRegion(*this, d, dstSub, x, y, z, s, srcSub, box);
 }
 
-bool WriteFrameConstants(UploadAllocator& upload, u64 frame, const void* data, UINT bytes, gvk::Constants& out)
+bool WriteFrameConstants(UploadAllocator& upload, u64 frame, const void* data, u32 bytes, gvk::Constants& out)
 {
     out = {};
     const UploadAlloc alloc = upload.Allocate(bytes, 256, frame); // the largest offset alignment of a constant buffer
     if (!alloc.cpu)
         return false;
     std::memcpy(alloc.cpu, data, bytes);
-    out = {std::bit_cast<UINT64>(alloc.buffer), UINT(alloc.offset), bytes};
+    out = {std::bit_cast<u64>(alloc.buffer), u32(alloc.offset), bytes};
     return true;
 }
 
-bool StageImageUpload(Resource* d, UINT dstSub, const gvk::Box* box, const void* data, UINT rowPitch, UINT depthPitch,
+bool StageImageUpload(Resource* d, u32 dstSub, const gvk::Box* box, const void* data, u32 rowPitch, u32 depthPitch,
     UploadAllocator& upload, u64 frame, ImageUpload& out)
 {
     if (!d->image || dstSub >= SubCountOf(d))
@@ -2240,8 +2238,8 @@ void Context::FlushRetired()
     retiring.clear();
 }
 
-void Context::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box* box, const void* data,
-    UINT rowPitch, UINT depthPitch)
+void Context::UpdateSubresource(gvk::Resource* dst, u32 dstSub, const gvk::Box* box, const void* data,
+    u32 rowPitch, u32 depthPitch)
 {
     if (!dst || !data)
         return;
@@ -2252,8 +2250,8 @@ void Context::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box*
     {
         if (d->IsBuffer())
         {
-            const UINT from = box ? box->left : 0;
-            const UINT to = box ? box->right : UINT(d->byteWidth);
+            const u32 from = box ? box->left : 0;
+            const u32 to = box ? box->right : u32(d->byteWidth);
             if (to <= from || to > d->byteWidth)
                 return;
             if (d->usage == gvk::USAGE_DYNAMIC || !PrepareTransfer(*this))
@@ -2327,7 +2325,7 @@ bool PassClears(const Context& c, const Resource* r)
 }
 } // namespace
 
-void Context::ClearView(gvk::RenderTargetView* rtv, const FLOAT color[4])
+void Context::ClearView(gvk::RenderTargetView* rtv, const float color[4])
 {
     if (!rtv || !color || !Cmd())
         return;
@@ -2358,7 +2356,7 @@ void Context::ClearView(gvk::RenderTargetView* rtv, const FLOAT color[4])
     ClearImage(*this, v, VK_IMAGE_ASPECT_COLOR_BIT, value);
 }
 
-void Context::ClearView(gvk::DepthStencilView* dsvIn, UINT flags, FLOAT depthValue, UINT8 stencil)
+void Context::ClearView(gvk::DepthStencilView* dsvIn, u32 flags, float depthValue, u8 stencil)
 {
     if (!dsvIn || !Cmd())
         return;
@@ -2399,7 +2397,7 @@ void Context::ClearView(gvk::DepthStencilView* dsvIn, UINT flags, FLOAT depthVal
 
 namespace
 {
-void ClearUav(Context& c, gvk::UnorderedAccessView* uav, const UINT* uints, const FLOAT* floats)
+void ClearUav(Context& c, gvk::UnorderedAccessView* uav, const u32* uints, const float* floats)
 {
     if (!uav || !PrepareTransfer(c))
         return;
@@ -2447,13 +2445,13 @@ void ClearUav(Context& c, gvk::UnorderedAccessView* uav, const UINT* uints, cons
 }
 } // namespace
 
-void Context::ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4])
+void Context::ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const u32 values[4])
 {
     if (values)
         ClearUav(*this, uav, values, nullptr);
 }
 
-void Context::ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const FLOAT values[4])
+void Context::ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const float values[4])
 {
     if (values)
         ClearUav(*this, uav, nullptr, values);
@@ -2566,14 +2564,14 @@ void Context::End(gvk::Asynchronous* async)
         Submit();
 }
 
-gvk::Result Context::GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags)
+gvk::Result Context::GetData(gvk::Asynchronous* async, void* data, u32 size, u32 flags)
 {
     if (!async)
         return gvk::Result::InvalidArgument;
     if (m_deferred)
         return gvk::Result::InvalidCall;
     Query* q = AsQuery(async);
-    const UINT expected = q->GetDataSize();
+    const u32 expected = q->GetDataSize();
     if (data ? size != expected : size != 0)
         return gvk::Result::InvalidArgument;
     if (m_device->lost)
@@ -2595,7 +2593,7 @@ gvk::Result Context::GetData(gvk::Asynchronous* async, void* data, UINT size, UI
     return ReadQueryResult(m_device, q, data, size);
 }
 
-gvk::Result ReadQueryResult(Device* device, Query* q, void* data, UINT size)
+gvk::Result ReadQueryResult(Device* device, Query* q, void* data, u32 size)
 {
     // One value a slot, a statistics query's eleven.
     constexpr size_t kValues = sizeof(gvk::QueryDataPipelineStatistics) / sizeof(u64);

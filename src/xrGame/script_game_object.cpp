@@ -8,7 +8,7 @@
 
 #include "pch_script.h"
 #include "script_game_object.h"
-#include "script_game_object_impl.h"
+#include "GameObject.h"
 #include "script_entity_action.h"
 #include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -42,12 +42,24 @@
 #include "damage_manager.h" //Alundaio: For set_visual
 #include "ai/phantom/phantom.h"
 
+#include <stdexcept>
+
 #include "GameUI.h"
 #include "ui/UIActorMenu.h"
 #include "InventoryBox.h"
 #include "HudItem.h"
 
 class CScriptBinderObject;
+
+#ifdef DEBUG
+void CScriptGameObject::check_alive() const
+{
+    if (!m_game_object || m_game_object->lua_game_object() != this)
+        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "you are trying to use a destroyed object [%p]", m_game_object);
+}
+#endif
+
+void CScriptGameObject::refuse() { throw std::runtime_error("the game object of this handle went offline or was destroyed"); }
 
 //////////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////

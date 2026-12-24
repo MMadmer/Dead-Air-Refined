@@ -128,7 +128,7 @@ TreeClass class_by_name(pcstr s)
     for (u32 c = tcCount - 1; c > tcNone; --c)
     {
         const size_t n = xr_strlen(kClassNames[c]);
-        if (!_strnicmp(s, kClassNames[c], n) && !isalnum(u8(s[n])) && s[n] != '_')
+        if (!xr_strnicmp(s, kClassNames[c], n) && !isalnum(u8(s[n])) && s[n] != '_')
             return TreeClass(c);
     }
     return tcNone;
@@ -335,15 +335,15 @@ void data_reload()
                     k.sapling = true;
                 else if (!xr_stricmp(f, "habitat"))
                     k.habitat = true;
-                else if (!_strnicmp(f, "species=", 8))
+                else if (!xr_strnicmp(f, "species=", 8))
                     k.species = species_by_name(skip_space(f + 8));
-                else if (!_strnicmp(f, "community=", 10))
+                else if (!xr_strnicmp(f, "community=", 10))
                     k.community = community_by_name(skip_space(f + 10));
-                else if (!_strnicmp(f, "h=", 2))
+                else if (!xr_strnicmp(f, "h=", 2))
                     k.h = float(atof(f + 2));
-                else if (!_strnicmp(f, "cb=", 3))
+                else if (!xr_strnicmp(f, "cb=", 3))
                     k.crown_base = float(atof(f + 3));
-                else if (!_strnicmp(f, "w=", 2))
+                else if (!xr_strnicmp(f, "w=", 2))
                     k.span = float(atof(f + 2));
             }
             g_data.kinds[u64(strtoull(item.first.c_str(), nullptr, 16))] = k;
@@ -3345,7 +3345,7 @@ public:
         xr_vector<DrawGroup> groups;
         u32 rec0{};
     };
-    static constexpr u32 kArgWords = 5, kRecWords = 16;
+    static constexpr u32 kArgWords = 5;
     DrawPlan plans[kPasses];
     xr_vector<DrawPlan> light_plans;
     xr_vector<u32> draw_args, draw_recs, light_args, light_recs;
@@ -3458,7 +3458,7 @@ public:
     // the runs: the view's first, then each cascade's, cut_row0 / cut_rows_n a slot's) -, per slot the survivors' items;
     // the cut writes each survivor count into the pass's arguments. A row: the run's first item and count, its wood's,
     // foliage's and flowers' places among the pass's arguments (~0u none), the model's bounding sphere (model space).
-    static constexpr u32 kCutRowWords = 12, kCutSlots = 1 + kCascades;
+    static constexpr u32 kCutSlots = 1 + kCascades;
     GpuBuffer mesh_cut_table_b, mesh_cut_items_b[kCutSlots];
     xr_vector<u32> cut_rows, cut_table;
     u32 cut_row0[kCutSlots]{}, cut_rows_n[kCutSlots]{};
@@ -3973,7 +3973,6 @@ void da_trees_probe(pcstr args)
     for (size_t k = 0; k < n; ++k)
     {
         const Instance& I = P.instances[closest[k].second];
-        const Template& T = P.templates[I.tmpl];
         const float d = std::max(I.bound.P.distance_to(cam) - 0.5f * I.bound.R, 0.f);
         float morph, z;
         const u32 level = P.mesh_level(I, d, morph, z);

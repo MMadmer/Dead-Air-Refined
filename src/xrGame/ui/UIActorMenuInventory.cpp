@@ -29,7 +29,7 @@
 #include "CustomDetector.h"
 #include "PDA.h"
 #include "actor_defs.h"
-#include "script_game_object_impl.h"
+#include "GameObject.h"
 
 void move_item_from_to(u16 from_id, u16 to_id, u16 what_id);
 

@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "xrEngine/EngineAPI.h"
 #pragma hdrstop
 
 #include "Layers/Vulkan/Core/vk_api.h"
@@ -24,8 +25,7 @@ int get_texture_load_lod(LPCSTR fn)
     auto it_ = sect.Data.cbegin();
     auto it_e_ = sect.Data.cend();
 
-    bool is_enough_address_space_available();
-    static bool enough_address_space_available = is_enough_address_space_available();
+    static const bool enough_address_space_available = is_enough_address_space_available();
 
     auto it = it_;
     auto it_e = it_e_;
@@ -215,23 +215,23 @@ gvk::Resource* mipless_placeholder(const u8* file, const img::DdsImage& dds)
 
 // Creates the resource of a described file; `pixels` is the mapped file when the description is in place, the
 // decoded buffer otherwise. The subresources are listed by array layer, then by mip: the order of the device.
-gvk::Result create_texture_from_dds(const u8* pixels, const img::DdsImage& dds, UINT miscFlags, gvk::Resource** result)
+gvk::Result create_texture_from_dds(const u8* pixels, const img::DdsImage& dds, u32 miscFlags, gvk::Resource** result)
 {
     const img::DdsInfo& info = dds.info;
     xr_vector<gvk::SubresourceData> subresources;
     subresources.reserve(dds.subresources.size());
     for (const img::Subresource& subresource : dds.subresources)
     {
-        if (subresource.slice_pitch > std::numeric_limits<UINT>::max())
+        if (subresource.slice_pitch > std::numeric_limits<u32>::max())
             return gvk::Result::Failed;
         gvk::SubresourceData& data = subresources.emplace_back();
         data.pSysMem = pixels + subresource.offset;
         data.SysMemPitch = subresource.row_pitch;
-        data.SysMemSlicePitch = static_cast<UINT>(subresource.slice_pitch);
+        data.SysMemSlicePitch = static_cast<u32>(subresource.slice_pitch);
     }
 
-    UINT outputWidth = dds.kept_width;
-    UINT outputHeight = dds.kept_height;
+    u32 outputWidth = dds.kept_width;
+    u32 outputHeight = dds.kept_height;
     // A block-compressed top level has to be whole blocks: a 1x1 or a 930x400 one is refused. The file stores whole
     // blocks already, so it grows to them.
     if (img::is_compressed(info.format))

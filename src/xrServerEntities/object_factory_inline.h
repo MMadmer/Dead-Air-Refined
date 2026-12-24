@@ -73,10 +73,8 @@ IC const CObjectItemAbstract* CObjectFactory::item(const CLASS_ID& clsid) const
 
 IC void CObjectFactory::add(CObjectItemAbstract* item)
 {
-    const_iterator I;
-
 #ifdef DEBUG
-    I = std::find_if(clsids().begin(), clsids().end(), CObjectItemPredicateCLSID(item->clsid()));
+    const_iterator I = std::find_if(clsids().begin(), clsids().end(), CObjectItemPredicateCLSID(item->clsid()));
     if (I != clsids().end())
     {
         string16 temp;

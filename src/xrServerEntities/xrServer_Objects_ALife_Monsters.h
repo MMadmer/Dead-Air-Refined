@@ -638,12 +638,12 @@ class CSE_ALifeOnlineOfflineGroup : public CSE_ALifeDynamicObject,
 public:
     CSE_ALifeOnlineOfflineGroup(LPCSTR caSection);
     virtual ~CSE_ALifeOnlineOfflineGroup();
-    virtual CSE_Abstract* base();
-    virtual const CSE_Abstract* base() const;
-    virtual CSE_Abstract* init();
-    virtual CSE_Abstract* cast_abstract() { return this; };
-    virtual CSE_ALifeSchedulable* cast_schedulable() { return this; };
-    virtual CSE_ALifeOnlineOfflineGroup* cast_online_offline_group() { return this; };
+    virtual CSE_Abstract* base() override;
+    virtual const CSE_Abstract* base() const override;
+    virtual CSE_Abstract* init() override;
+    virtual CSE_Abstract* cast_abstract() override { return this; };
+    virtual CSE_ALifeSchedulable* cast_schedulable() override { return this; };
+    virtual CSE_ALifeOnlineOfflineGroup* cast_online_offline_group() override { return this; };
     virtual CALifeSmartTerrainTask* get_current_task();
 
 public:
@@ -664,25 +664,25 @@ public:
     }
 
 public:
-    virtual bool bfActive();
-    virtual void update();
-    virtual bool need_update(CSE_ALifeDynamicObject* object);
+    virtual bool bfActive() override;
+    virtual void update() override;
+    virtual bool need_update(CSE_ALifeDynamicObject* object) override;
     void register_member(ALife::_OBJECT_ID member_id);
     void unregister_member(ALife::_OBJECT_ID member_id);
     void notify_on_member_death(MEMBER* member);
     MEMBER* member(ALife::_OBJECT_ID member_id, bool no_assert = false);
-    virtual void on_before_register();
+    virtual void on_before_register() override;
     void on_after_game_load();
-    virtual bool synchronize_location();
-    virtual void try_switch_online();
-    virtual void try_switch_offline();
+    virtual bool synchronize_location() override;
+    virtual void try_switch_online() override;
+    virtual void try_switch_offline() override;
     Fvector switch_position(const Fvector& actor) const override;
-    virtual void switch_online();
-    virtual void switch_offline();
-    virtual bool redundant() const;
-    virtual void on_location_change() const;
-    virtual CSE_ALifeDynamicObject const& get_object() const { return *this; }
-    virtual CSE_ALifeDynamicObject& get_object() { return *this; }
+    virtual void switch_online() override;
+    virtual void switch_offline() override;
+    virtual bool redundant() const override;
+    virtual void on_location_change() const override;
+    virtual CSE_ALifeDynamicObject const& get_object() const override { return *this; }
+    virtual CSE_ALifeDynamicObject& get_object() override { return *this; }
     ALife::_OBJECT_ID commander_id();
     MEMBERS const& squad_members() const;
     u32 npc_count() const;
@@ -691,12 +691,12 @@ public:
     void clear_location_types();
     void add_location_type(LPCSTR mask);
     void force_change_position(Fvector position);
-    virtual void on_failed_switch_online();
+    virtual void on_failed_switch_online() override;
 public:
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
+    virtual void UPDATE_Read(NET_Packet& P) override;
+    virtual void UPDATE_Write(NET_Packet& P) override;
+    virtual void STATE_Read(NET_Packet& P, u16 size) override;
+    virtual void STATE_Write(NET_Packet& P) override;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObject, CSE_ALifeSchedulable);

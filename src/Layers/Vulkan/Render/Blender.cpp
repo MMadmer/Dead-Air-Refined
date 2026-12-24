@@ -21,8 +21,7 @@ void CBlender_DESC::Setup(LPCSTR N)
     xr_strlwr(cName);
 
     xr_strcpy(cComputer, Core.CompName); // Computer
-    _tzset();
-    _time32((__time32_t*)&cTime); // Time
+    cTime = static_cast<decltype(cTime)>(std::time(nullptr)); // Time
 };
 
 //////////////////////////////////////////////////////////////////////

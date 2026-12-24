@@ -10,8 +10,6 @@
 #include <chrono>
 #include <limits>
 
-#include <windows.h>
-
 namespace
 {
 // An abandoned part file is a download nobody came back for. Two weeks is long enough that a
@@ -19,7 +17,7 @@ namespace
 // does not leave gigabytes forever.
 constexpr auto PartLifetime = std::chrono::hours(24 * 14);
 
-// Headroom above the download total. MoveFileExW replaces in place, but the incoming file and
+// Headroom above the download total. The commit replaces in place, but the incoming file and
 // the one it replaces both exist for the length of the move.
 constexpr std::uint64_t FreeSpaceMargin = 512ull * 1024 * 1024;
 
@@ -173,28 +171,9 @@ std::uint64_t RequiredFreeBytes(const Plan& plan)
 
 std::uint64_t FreeBytes(const std::filesystem::path& path)
 {
-    ULARGE_INTEGER available{};
-    if (!GetDiskFreeSpaceExW(path.c_str(), &available, nullptr, nullptr))
-        return 0;
-    return available.QuadPart;
-}
-
-bool SameVolume(const std::filesystem::path& left, const std::filesystem::path& right)
-{
-    const auto volume_of = [](const std::filesystem::path& path, std::wstring& out)
-    {
-        wchar_t buffer[MAX_PATH]{};
-        if (!GetVolumePathNameW(path.c_str(), buffer, MAX_PATH))
-            return false;
-        out.assign(buffer);
-        return true;
-    };
-
-    std::wstring a;
-    std::wstring b;
-    if (!volume_of(left, a) || !volume_of(right, b))
-        return false;
-    return _wcsicmp(a.c_str(), b.c_str()) == 0;
+    std::error_code error;
+    const std::filesystem::space_info space = std::filesystem::space(path, error);
+    return error ? 0 : space.available;
 }
 
 void CollectCache(const ContentPaths::Layout& paths, const ContentManifest::Manifest& manifest,

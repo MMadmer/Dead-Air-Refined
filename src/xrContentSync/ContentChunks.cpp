@@ -3,7 +3,9 @@
 
 #include "ContentChunks.h"
 
+#include "ContentState.h"
 #include "LittleEndian.h"
+#include "Platform/Files.h"
 #include "xrNet/Hash.h"
 
 #include <algorithm>
@@ -11,9 +13,8 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <tuple>
 #include <unordered_map>
-
-#include <windows.h>
 
 namespace
 {
@@ -59,45 +60,6 @@ struct KeyHash
         std::size_t value = 0;
         std::memcpy(&value, key.data(), sizeof(value));
         return value;
-    }
-};
-
-struct Mapping
-{
-    HANDLE file{INVALID_HANDLE_VALUE};
-    HANDLE mapping{};
-    const std::uint8_t* data{};
-    std::uint64_t size{};
-
-    ~Mapping()
-    {
-        if (data)
-            UnmapViewOfFile(data);
-        if (mapping)
-            CloseHandle(mapping);
-        if (file != INVALID_HANDLE_VALUE)
-            CloseHandle(file);
-    }
-
-    bool Open(const std::filesystem::path& path)
-    {
-        // Shared for deletion too: the commit may rename this very file into the cache later,
-        // and a reader that outlived its pass must not be the reason that fails.
-        file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
-            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-        if (file == INVALID_HANDLE_VALUE)
-            return false;
-        LARGE_INTEGER length{};
-        if (!GetFileSizeEx(file, &length))
-            return false;
-        size = static_cast<std::uint64_t>(length.QuadPart);
-        if (!size)
-            return true;
-        mapping = CreateFileMappingW(file, nullptr, PAGE_READONLY, 0, 0, nullptr);
-        if (!mapping)
-            return false;
-        data = static_cast<const std::uint8_t*>(MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0));
-        return data != nullptr;
     }
 };
 
@@ -196,18 +158,18 @@ bool ChunkFile(const std::filesystem::path& path, std::vector<Chunk>& chunks, co
     std::string& error)
 {
     static std::mutex memoMutex;
-    static std::map<std::wstring, std::shared_ptr<const std::vector<Chunk>>> memo;
+    using Memo = std::tuple<std::filesystem::path, std::uint64_t, std::uint64_t>;
+    static std::map<Memo, std::shared_ptr<const std::vector<Chunk>>> memo;
 
-    WIN32_FILE_ATTRIBUTE_DATA attributes{};
-    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &attributes))
+    std::error_code unknown;
+    const std::uint64_t size = std::filesystem::file_size(path, unknown);
+    const std::uint64_t written = unknown ? 0 : ContentState::FileTime(path);
+    if (!written)
     {
         error = "the file could not be examined";
         return false;
     }
-    const std::uint64_t size = static_cast<std::uint64_t>(attributes.nFileSizeHigh) << 32 | attributes.nFileSizeLow;
-    const std::uint64_t written = static_cast<std::uint64_t>(attributes.ftLastWriteTime.dwHighDateTime) << 32 |
-        attributes.ftLastWriteTime.dwLowDateTime;
-    const std::wstring key = path.wstring() + L"|" + std::to_wstring(size) + L"|" + std::to_wstring(written);
+    const Memo key{path, size, written};
     {
         std::lock_guard guard(memoMutex);
         if (const auto found = memo.find(key); found != memo.end())
@@ -217,13 +179,15 @@ bool ChunkFile(const std::filesystem::path& path, std::vector<Chunk>& chunks, co
         }
     }
 
-    Mapping file;
-    if (!file.Open(path))
+    // Shared for deletion too: the commit may rename this very file into the cache later, and a reader that outlived its pass
+    // must not be the reason that fails.
+    const ContentFiles::Mapping file(path);
+    if (!file)
     {
         error = "the file could not be read";
         return false;
     }
-    if (!cut(file.data, file.size, chunks, cancel, error))
+    if (!cut(file.Data(), file.Size(), chunks, cancel, error))
         return false;
 
     std::lock_guard guard(memoMutex);
@@ -320,20 +284,20 @@ bool WriteMap(const std::filesystem::path& path, const Map& map, std::string& er
 
     // Through a temporary: a map cut short by an interrupted run must never be found under the
     // map's name and published, since a published asset is never replaced.
-    const std::filesystem::path temporary = path.wstring() + L".tmp";
-    const HANDLE file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
+    std::filesystem::path temporary = path;
+    temporary += ".tmp";
+    ContentFiles::File file(temporary, ContentFiles::File::Open::Create);
+    if (!file)
     {
         error = "the chunk map could not be created";
         return false;
     }
-    DWORD written = 0;
-    const bool ok = WriteFile(file, out.data(), static_cast<DWORD>(out.size()), &written, nullptr) && written == out.size() &&
-        FlushFileBuffers(file);
-    CloseHandle(file);
-    if (!ok || !MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+    const bool ok = file.Write(out.data(), out.size()) && file.Flush();
+    file.Close();
+    if (!ok || !ContentFiles::MoveOver(temporary, path))
     {
-        DeleteFileW(temporary.c_str());
+        std::error_code ignored;
+        std::filesystem::remove(temporary, ignored);
         error = "the chunk map could not be written";
         return false;
     }

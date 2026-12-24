@@ -13,7 +13,7 @@
 #include "ef_storage.h"
 #include "ai_space.h"
 #include "script_game_object.h"
-#include "script_game_object_impl.h"
+#include "GameObject.h"
 #include "entity_alive.h"
 #include "ef_base.h"
 #include "xrServer_Objects_ALife.h"

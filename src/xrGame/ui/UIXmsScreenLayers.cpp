@@ -7,21 +7,14 @@
 
 #include "xrEngine/da_media.h"
 #include "xrUICore/Static/UIStatic.h"
+#include "xrCore/DiskFiles.h"
 
-#include <fstream>
 
 namespace
 {
 u32 s_serial = 0;
 
-bool read_text(const xr_string& path, xr_string& out)
-{
-    std::ifstream file(path.c_str(), std::ios::binary);
-    if (!file)
-        return false;
-    out.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-    return true;
-}
+bool read_text(const xr_string& path, xr_string& out) { return ReadDiskFile(path.c_str(), out) == DiskRead::Done; }
 } // namespace
 
 CUIXmsScreenLayers::CUIXmsScreenLayers() : CUIWindow("CUIXmsScreenLayers")

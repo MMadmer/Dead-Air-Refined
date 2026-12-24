@@ -146,7 +146,8 @@ Mesh loose_triangles(int count)
     return m;
 }
 
-// The edges of a surface by position. Open: an edge that is not shared by two triangles.
+// The edges of a surface by position. Open: an edge that an odd number of triangles has. (Where a surface is drawn together
+// to a line, more than two of them meet at one.)
 struct Edges
 {
     using Point = std::array<long long, 3>;
@@ -160,7 +161,8 @@ struct Edges
         };
         std::array<Point, 2> edge{at(a), at(b)};
         std::ranges::sort(edge);
-        all.push_back(edge);
+        if (edge[0] != edge[1])
+            all.push_back(edge);
     }
     size_t open()
     {
@@ -169,7 +171,7 @@ struct Edges
         for (auto i = all.begin(); i != all.end();)
         {
             const auto end = std::ranges::find_if(i, all.end(), [&](const auto& edge) { return edge != *i; });
-            count += end - i != 2;
+            count += (end - i) % 2;
             i = end;
         }
         return count;

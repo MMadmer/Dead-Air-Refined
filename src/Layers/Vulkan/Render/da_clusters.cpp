@@ -1151,7 +1151,7 @@ void da_clusters_frame_begin(CBackend& cmd)
     }
     // On the immediate context ahead of every view's culls: the cascades record theirs on contexts of their own, which
     // run after it.
-    const UINT zero[4]{};
+    const u32 zero[4]{};
     ctx->ClearUnorderedAccessViewUint(g.counts_b.uav, zero);
 }
 
@@ -1368,7 +1368,7 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     V.band_inv = 1.f / std::max(band_first, 0.01f);
     V.band_steps = kBandSteps;
 
-    const UINT initial[4] = {~0u, ~0u, ~0u, ~0u};
+    const u32 initial[4] = {~0u, ~0u, ~0u, ~0u};
     // The cull.
     {
         cmd.set_Shader(g.s_cull);
@@ -1481,7 +1481,7 @@ void da_clusters_second_pass(R_dsgraph_structure& g_)
     }
     // The plants cut their view against the same pyramid, in the break this pass makes anyway (da_veg.h).
     da_veg_cut_view(cmd);
-    const UINT initial[4] = {~0u, ~0u, ~0u, ~0u};
+    const u32 initial[4] = {~0u, ~0u, ~0u, ~0u};
     const u32 slot = V.second_slot;
     {
         cmd.set_Shader(g.s_cull);

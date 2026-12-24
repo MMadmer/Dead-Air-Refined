@@ -93,7 +93,7 @@ void xr_free(T*& ptr) noexcept
 template<bool, typename T>
 struct xr_special_free
 {
-    IC void operator()(T*& ptr)
+    void operator()(T*& ptr)
     {
         auto real_ptr = dynamic_cast<void*>(ptr);
         ptr->~T();
@@ -104,7 +104,7 @@ struct xr_special_free
 template<typename T>
 struct xr_special_free<false, T>
 {
-    IC void operator()(T*& ptr)
+    void operator()(T*& ptr)
     {
         ptr->~T();
         xr_free(ptr);

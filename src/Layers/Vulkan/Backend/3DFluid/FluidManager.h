@@ -151,7 +151,7 @@ private:
     void BindKernelTexture(ComputeKernel kernel, const shared_str& name, size_t source);
 
 private:
-    bool m_bInited;
+    bool m_bInited{};
 
     gvk::Format RenderTargetFormats[NUM_RENDER_TARGETS];
     //	The obstacle texture we own, kept by hand: the campfire lends its own voxelised level
@@ -176,19 +176,17 @@ private:
     bool m_bObstVelocityZero{};
 
     //
-    CFluidGrid* m_pGrid;
-    CFluidRenderer* m_pRenderer;
-    CFluidObstacles* m_pObstaclesHandler;
-    CFluidEmitters* m_pEmittersHandler;
+    CFluidGrid* m_pGrid{};
+    CFluidRenderer* m_pRenderer{};
+    CFluidObstacles* m_pObstaclesHandler{};
+    CFluidEmitters* m_pEmittersHandler{};
 
     //	Simulation options
-    int m_nIterations;
-    bool m_bUseBFECC;
-    float m_fSaturation;
-    bool m_bAddDensity;
-    float m_fImpulseSize;
-    float m_fConfinementScale;
-    float m_fDecay;
+    int m_nIterations{6};
+    bool m_bUseBFECC{true};
+    float m_fImpulseSize{0.15f};
+    float m_fConfinementScale{};
+    float m_fDecay{1.f};
 
     //	Volume textures dimensions
     int m_iTextureWidth;

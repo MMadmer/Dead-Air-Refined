@@ -51,7 +51,7 @@
 #include "stalker_planner.h"
 #include "stalker_decision_space.h"
 #include "script_game_object.h"
-#include "script_game_object_impl.h"
+#include "GameObject.h"
 #include "Inventory.h"
 #include "trajectories.h"
 #include "da_ai.h"

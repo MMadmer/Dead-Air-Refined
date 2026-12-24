@@ -195,7 +195,7 @@ void sky_dispatch(CBackend& cmd, SkyElement element, gvk::UnorderedAccessView* c
     constants();
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     gvk::UnorderedAccessView* none[outputs]{};
-    UINT initial[outputs];
+    u32 initial[outputs];
     std::fill(std::begin(initial), std::end(initial), ~0u);
     ctx->CSSetUnorderedAccessViews(0, outputs, out, initial);
     cmd.Compute(x, y, z);

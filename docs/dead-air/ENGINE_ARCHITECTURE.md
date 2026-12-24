@@ -1057,13 +1057,15 @@ decodes) and of SDL (windows, input, display modes, the clipboard). The headers 
 all of them, and CMake takes the folder of the system it builds for. A Windows header, type or macro stays inside a
 `.cpp` of such a layer. A module that asks the system for something only it needs has a layer of its own, of the same
 form: `xrEngine/Platform` (the window beyond what SDL knows of it, the frames of an AVI), `xrGame/Platform` (what paints the
-pages of modules), `xrServices/Platform` (the secrets kept for the user and the key a review is signed with).
-`Common.hpp` and `xrCore.h` bring none: a module that still speaks to Windows itself (the engine, the renderer, the
-program) includes `xrCore/Platform/Windows/Headers.h` in its own precompiled header.
+pages of modules), `xrServices/Platform` (the secrets kept for the user and the key a review is signed with),
+`Layers/Vulkan/Platform` (the surface of a window, the display's own modes, the loading screen's window, the taskbar's preview, and
+the vendors' SDKs - DLSS, FSR's frame generation, XeSS, Reflex -, which ship for Windows alone and are not offered elsewhere),
+`xrContentSync/Platform` (files changed under other programs) and `xr_3da/Platform` (how the program begins and says it runs).
+`Common.hpp` and `xrCore.h` bring none, and no file outside these folders includes one.
 
-The preset `linux-x64` builds with Clang what is portable today - `xrCore`, `xrNet`, `xrMaterialSystem`, `xrCDB`,
-`xrVoxel` and the manifests of `xrContentSync` - and the suites of `GrizzlyTests` that need no more than those. They pass there against
-the same goldens as on Windows. A change of these modules is not finished while that build or a suite of it fails:
+The preset `linux-x64` builds with Clang the whole game, its shader compiler and `GrizzlyTests`, whose suites pass there against
+the same goldens as on Windows. What only an exact arithmetic of one compiler repeats - hashes of floating point bits - is
+compared where it was recorded (TESTING.md). A change is not finished while that build or a suite of it fails:
 
     cmake --preset linux-x64 && cmake --build --preset linux-x64-dev
 

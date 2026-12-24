@@ -34,10 +34,10 @@ MODULES = [
         "da_snow_field.*", "VoxelTerrain*")]),
     ("xrCore", ["src/xrCore/*", "src/xrCommon/*", "src/Common/*"]),
     ("Include", ["src/Include/*"]),
-    ("renderer frame", [VULKAN + "Deferred/*"]),
+    ("renderer frame", [VULKAN + name for name in ("Deferred/*", "Platform/*/da_*", "Platform/*/VendorSdks.cpp")]),
     ("renderer scene", [VULKAN + "Render/*"]),
     ("renderer backend", [VULKAN + "Backend/*", VULKAN + "Module/*"]),
-    ("renderer device", [VULKAN + name for name in ("Core/*", "Shader/*", "Image/*")]),
+    ("renderer device", [VULKAN + name for name in ("Core/*", "Shader/*", "Image/*", "Platform/*")]),
     ("game", ["src/xrGame/*", "src/xrServerEntities/*"]),
     ("tests", ["src/tests/*"]),
     ("tools", ["src/utils/*"]),
@@ -75,7 +75,7 @@ DEVICE_CALLS = VULKAN + "Core/vk_api.h"
 ABOVE_THE_BACKEND = ("renderer scene", "renderer frame")
 
 # The code of one system, and the compiler's words. The headers beside these folders are one for every system.
-MODULES_WITH_A_PLATFORM = ("xrCore", "xrEngine", "xrGame", "xrServices")
+MODULES_WITH_A_PLATFORM = ("xrCore", "xrEngine", "xrGame", "xrServices", "xrContentSync", "Layers/Vulkan", "xr_3da")
 SYSTEMS = tuple(f"src/{module}/Platform/{system}/" for module in MODULES_WITH_A_PLATFORM for system in ("Windows", "Linux"))
 PLATFORM = [folder + "*" for folder in SYSTEMS] + ["src/xrCore/Platform/*.cpp", "src/Common/Compiler.inl"]
 OWN_PROGRAMS = ["src/tests/*", "src/utils/*"]
@@ -98,7 +98,7 @@ class Rule:
 
 # The shader compiler's interface is COM, the films are read by the system's own decoder and the pages of modules drawn by its
 # painter, and DLSS frame generation asks NVIDIA which card it has.
-NOT_DIRECTX = [VULKAN + name for name in ("Shader/gvk_shader_compile.cpp", "Deferred/da_streamline.cpp")] + [
+NOT_DIRECTX = [VULKAN + name for name in ("Shader/gvk_shader_compile.cpp", "Platform/Windows/da_streamline.cpp")] + [
     "src/xrCore/Platform/Windows/VideoFile.cpp", "src/xrGame/Platform/Windows/HtmlPainter.cpp"]
 
 # Headers of the system, in small letters.

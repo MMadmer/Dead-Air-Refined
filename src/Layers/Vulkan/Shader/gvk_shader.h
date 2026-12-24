@@ -349,9 +349,9 @@ struct CompileResult
 
 // The arguments every compile of the renderer carries (docs/dead-air/vulkan-native/SHADERS.md section 3).
 const wchar_t* const* CompileArguments(uint32_t& count);
-// Loads dxcompiler.dll from `folder` (null: the executable's folder) once per process. Compile calls it with null
-// when nothing is loaded yet. False with `reason` when the library or its entry point is missing.
-bool LoadCompiler(const wchar_t* folder, std::string& reason);
+// Loads DXC from the program's folder, once per process; Compile does when nothing is loaded yet. False with `reason` when
+// the library or its entry point is missing.
+bool LoadCompiler(std::string& reason);
 // "1.10.2611.19"-style version of the loaded compiler, "" without one.
 const char* CompilerVersion();
 // What the compiler is run with for a request: the source's name, then the arguments in their order.

@@ -182,7 +182,7 @@ bool build(CBackend& cmd, Pyramid& p, pcstr cs)
     }
     const u32 gx = (u32(p.lv[0].z) + 63) / 64, gy = (u32(p.lv[0].w) + 63) / 64;
     gvk::Context* ctx = HW.get_context(cmd.context_id);
-    const UINT initial[2] = {~0u, ~0u};
+    const u32 initial[2] = {~0u, ~0u};
     gvk::UnorderedAccessView* none[2]{};
     cmd.set_Shader(p.shader);
     cmd.set_c("da_hzb_spd", float(p.levels), float(gx * gy), float(p.w), float(p.h));

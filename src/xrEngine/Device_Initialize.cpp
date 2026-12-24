@@ -32,7 +32,7 @@ void CRenderDevice::Initialize()
         psDeviceFlags.set(rsAlwaysActive, TRUE);
 
     {
-        constexpr SDL_WindowFlags flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE;
+        const SDL_WindowFlags flags = Platform::drawn_window() | SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE;
 
         const pcstr title = "Dead Air: Refined";
 

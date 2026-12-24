@@ -56,7 +56,7 @@ using Cache = std::map<std::string, Entry>;
 Cache LoadCache(const std::filesystem::path& path);
 void SaveCache(const std::filesystem::path& path, const std::string& contentId, const Cache& cache);
 
-// Last-write FILETIME as a decimal, or 0 when the file cannot be stat'ed. Zero never matches
+// When the file was last written, in the units of the system it lies on, or 0 when the file cannot be stat'ed. Zero never matches
 // a cached entry, so an unreadable file always falls through to a real hash.
 std::uint64_t FileTime(const std::filesystem::path& path);
 }

@@ -365,8 +365,8 @@ public:
 
     CBackend()
         : xforms(*this)
-        , tree(*this)
         , hemi(*this)
+        , tree(*this)
         , LOD(*this)
         , draws(*this)
         , StateManager(*this)

@@ -156,7 +156,7 @@ struct QueryLog
 
     bool load(const std::string& path)
     {
-        std::ifstream file(path, std::ios::binary);
+        std::ifstream file(tests::on_disk(path), std::ios::binary);
         PathQueryLog::Header header{};
         const auto read = [&](void* data, size_t size) { return bool(file.read(static_cast<char*>(data), std::streamsize(size))); };
         if (!read(&header, sizeof(header)) || header.magic != header.Magic || header.version != header.Version || header.queries > PathQueryLog::Capacity)
@@ -296,6 +296,13 @@ inline void golden(const Level& level, const char* what, const std::string& text
             return tests::skip("the golden is of another level.ai");
     }
     tests::golden(name.c_str(), head + text);
+}
+
+// A point of a box. (The recorded answers are to points whose z was drawn first.)
+inline Fvector somewhere(tests::Random& random, const Fvector& low, const Fvector& high)
+{
+    const float z = random(low.z, high.z), y = random(low.y, high.y);
+    return {random(low.x, high.x), y, z};
 }
 
 // The nodes that touch a sphere, in the order the level graph gives them: what a restrictor's border is made from.

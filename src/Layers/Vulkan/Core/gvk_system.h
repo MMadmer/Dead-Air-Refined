@@ -5,32 +5,41 @@
 // system's graphics preference, described with what the display driver states about itself.
 #pragma once
 
-#include <windows.h>
+#include "xrCore/xr_types.h"
 
+#include <array>
+#include <string>
 #include <vector>
 
 namespace gvk
 {
-enum AdapterFlag : UINT
+enum AdapterFlag : u32
 {
     ADAPTER_FLAG_NONE = 0,
     ADAPTER_FLAG_SOFTWARE = 2, // a device that runs on the processor
 };
 
+// Which adapter: the number the system gave it at this boot, where it gives one, and the one its driver keeps for good.
+struct AdapterId
+{
+    u64 luid; // zero without
+    std::array<u8, 16> uuid;
+};
+
 struct AdapterDesc
 {
-    WCHAR Description[128];
-    UINT VendorId;
-    UINT DeviceId;
-    UINT SubSysId;
-    UINT Revision;
-    SIZE_T DedicatedVideoMemory;
-    SIZE_T DedicatedSystemMemory;
-    SIZE_T SharedSystemMemory;
-    LUID AdapterLuid;
-    UINT Flags; // AdapterFlag bits
+    char Description[128]; // in the game's code page
+    u32 VendorId;
+    u32 DeviceId;
+    u32 SubSysId;
+    u32 Revision;
+    size_t DedicatedVideoMemory;
+    size_t DedicatedSystemMemory;
+    size_t SharedSystemMemory;
+    AdapterId Id;
+    u32 Flags; // AdapterFlag bits
     // The display driver's version, its four parts in 16 bits each (zero when the driver states none).
-    LARGE_INTEGER DriverVersion;
+    u64 DriverVersion;
 };
 
 // Every adapter with a Vulkan driver, once each; none when Vulkan is not available. Read once a run.
@@ -41,4 +50,7 @@ void StartAdapters();
 
 // The driver stays loaded from the reading until this: called once the renderer's device holds it.
 void ReleaseAdapters();
+
+// The file of Vulkan's own library; empty when there is none.
+std::string LoaderFile();
 } // namespace gvk

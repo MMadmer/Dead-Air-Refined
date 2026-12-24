@@ -220,7 +220,7 @@ public:
     virtual bool net_Spawn(CSE_Abstract* entity) override;
     virtual void net_Destroy() override;
     virtual void save(NET_Packet& output_packet) override;
-    virtual void load(IReader& input_packet);
+    virtual void load(IReader& input_packet) override;
     // Position stack
     virtual u32 ps_Size() const override { return PositionStack.size(); }
     virtual GameObjectSavedPosition ps_Element(u32 ID) const override;
@@ -255,7 +255,7 @@ public:
     // animation_movement_controller
     virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation) override;
     virtual void destroy_anim_mov_ctrl() override;
-    virtual void update_animation_movement_controller();
+    virtual void update_animation_movement_controller() override;
     virtual bool animation_movement_controlled() const override;
     virtual const animation_movement_controller* animation_movement() const override { return m_anim_mov_ctrl; }
     virtual animation_movement_controller* animation_movement() override { return m_anim_mov_ctrl; }

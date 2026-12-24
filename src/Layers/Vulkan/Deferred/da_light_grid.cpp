@@ -236,7 +236,7 @@ void da_light_grid_build(CBackend& cmd_list, const light_Package& seen)
     f.air = u32(now.size());
     std::sort(now.begin(), now.end(), [](const LampWas& a, const LampWas& b) { return std::less<>()(a.L, b.L); });
 
-    const gvk::Box box{0, 0, 0, UINT(f.count * sizeof(light_grid::Light)), 1, 1};
+    const gvk::Box box{0, 0, 0, u32(f.count * sizeof(light_grid::Light)), 1, 1};
     HW.get_context(cmd_list.context_id)->UpdateSubresource(g.lights, 0, &box, records, 0, 0);
     da_snow_gpu::dispatch(cmd_list, g.bin, light_grid::kCellsX / 8, light_grid::kCellsY / 4,
         light_grid::kLevels * light_grid::kCellsZ / 8, {}, {g.cells_uav}, [] {});

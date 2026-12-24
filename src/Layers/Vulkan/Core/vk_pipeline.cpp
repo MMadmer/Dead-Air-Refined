@@ -11,6 +11,7 @@
 // compiled whole. Either way the driver's binaries persist in a VkPipelineCache file.
 #include "vk_layer.h"
 #include "xrCore/xrCore.h"
+#include "xrCore/Platform/Fault.h"
 #include "xrCore/Platform/File.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
@@ -19,6 +20,7 @@
 #include <cstdio>
 #include <cstring>
 #include <deque>
+#include <fstream>
 
 namespace gvk::impl
 {
@@ -27,25 +29,6 @@ namespace
 constexpr u32 kCacheMagic = 0x43505247; // "GRPC"
 constexpr u32 kCacheVersion = 1;
 constexpr size_t kMaxCacheFileBytes = 512ull << 20;
-
-bool ReadWholeFile(const std::wstring& path, std::vector<u8>& out)
-{
-    out.clear();
-    FILE* file = nullptr;
-    if (_wfopen_s(&file, path.c_str(), L"rb") || !file)
-        return false;
-    std::fseek(file, 0, SEEK_END);
-    const long size = std::ftell(file);
-    std::fseek(file, 0, SEEK_SET);
-    bool ok = size > 0 && size_t(size) <= kMaxCacheFileBytes;
-    if (ok)
-    {
-        out.resize(size_t(size));
-        ok = std::fread(out.data(), 1, out.size(), file) == out.size();
-    }
-    std::fclose(file);
-    return ok;
-}
 
 struct CacheHeader
 {
@@ -366,16 +349,30 @@ struct PipelineCache::Optimizer
     bool stop = false;
 };
 
-bool PipelineCache::Init(Device* device, const wchar_t* path)
+std::vector<u8> ReadWholeFile(const std::filesystem::path& path, const size_t most)
+{
+    std::vector<u8> bytes;
+    std::ifstream file(path, std::ios::binary | std::ios::ate);
+    const std::streamoff size = file ? std::streamoff(file.tellg()) : 0;
+    if (size <= 0 || size_t(size) > most)
+        return bytes;
+    bytes.resize(size_t(size));
+    file.seekg(0);
+    if (!file.read(reinterpret_cast<char*>(bytes.data()), size))
+        bytes.clear();
+    return bytes;
+}
+
+bool PipelineCache::Init(Device* device, const std::filesystem::path& path)
 {
     m_device = device;
-    m_path = path ? path : L"";
+    m_path = path;
     OpenJournal();
     std::vector<u8> initial;
     if (!m_path.empty())
     {
-        std::vector<u8> file;
-        if (ReadWholeFile(m_path, file) && file.size() > sizeof(CacheHeader))
+        const std::vector<u8> file = ReadWholeFile(m_path, kMaxCacheFileBytes);
+        if (file.size() > sizeof(CacheHeader))
         {
             CacheHeader header;
             std::memcpy(&header, file.data(), sizeof(header));
@@ -495,7 +492,7 @@ void PipelineCache::Save()
     header.size = size;
     header.hash = Hash64(file.data() + sizeof(CacheHeader), size);
     std::memcpy(file.data(), &header, sizeof(header));
-    if (const std::error_code error = Platform::replace_file(std::filesystem::path(m_path), Platform::bytes_of(file), false))
+    if (const std::error_code error = Platform::replace_file(m_path, Platform::bytes_of(file), false))
         Log("~ pipeline cache could not be written (error %d)", error.value());
     else
         Log("* pipeline cache saved: %llu KB, %u pipelines this session (%.1f ms compiling)",
@@ -907,24 +904,6 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash)
     return pipeline;
 }
 
-// A driver's optimizing linker may fault on parts it took without a word and links fast (AMD 26.11.2 read null in it at
-// the end of a load). The fast-linked pipeline draws the same, so that costs the optimization and not the game. No C++
-// objects here: the compiler accepts __try only then.
-static VkResult LinkOptimized(VkDevice device, VkPipelineCache cache, const VkGraphicsPipelineCreateInfo* info,
-    VkPipeline* pipeline, bool* faulted)
-{
-    __try
-    {
-        return g_vk.vkCreateGraphicsPipelines(device, cache, 1, info, nullptr, pipeline);
-    }
-    __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
-    {
-        *faulted = true;
-        *pipeline = VK_NULL_HANDLE;
-        return VK_ERROR_UNKNOWN;
-    }
-}
-
 // The optimizer's lock is held. Below the render thread: the optimized links are filler work (DOOM compiles its manifest
 // the same way).
 void PipelineCache::SendLink()
@@ -953,9 +932,10 @@ void PipelineCache::OptimizeNext()
         (next.shadingRate ? VK_PIPELINE_CREATE_RENDERING_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR : 0);
     info.layout = next.layout->layout;
     VkPipeline optimized = VK_NULL_HANDLE;
-    bool faulted = false;
-    const VkResult result = LinkOptimized(m_device->vk, Handle(), &info, &optimized, &faulted);
-    if (faulted)
+    VkResult result = VK_ERROR_UNKNOWN;
+    // A driver's optimizing linker may fault on parts it took without a word and links fast (AMD 26.11.2 read null in it at
+    // the end of a load). The fast-linked pipeline draws the same, so that costs the optimization and not the game.
+    if (Platform::run_guarded([&] { result = g_vk.vkCreateGraphicsPipelines(m_device->vk, Handle(), 1, &info, nullptr, &optimized); }))
     {
         // The cache may be left locked or half-written.
         m_cacheLost.store(true, std::memory_order_release);

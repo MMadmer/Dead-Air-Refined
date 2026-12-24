@@ -232,7 +232,7 @@ TEST(shaders, what_the_renderer_asks_for_is_what_the_list_declares)
 TEST(shaders, one_key_is_one_module)
 {
     std::string reason;
-    if (!LoadCompiler(nullptr, reason))
+    if (!LoadCompiler(reason))
         return tests::skip(reason.c_str());
 
     Sources sources = sources_of(k_common);

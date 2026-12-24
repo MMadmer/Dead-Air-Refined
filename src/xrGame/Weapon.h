@@ -133,18 +133,18 @@ public:
     virtual ~CWeapon();
 
     // Generic
-    virtual void Load(LPCSTR section);
+    virtual void Load(LPCSTR section) override;
 
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual void net_Export(NET_Packet& P);
+    virtual bool net_Spawn(CSE_Abstract* DC) override;
+    virtual void net_Destroy() override;
+    virtual void net_Export(NET_Packet& P) override;
 
-    virtual CWeapon* cast_weapon() { return this; }
+    virtual CWeapon* cast_weapon() override { return this; }
     virtual CWeaponMagazined* cast_weapon_magazined() { return 0; }
     // serialization
-    virtual void save(NET_Packet& output_packet);
-    virtual void load(IReader& input_packet);
-    virtual bool net_SaveRelevant() { return inherited::net_SaveRelevant(); }
+    virtual void save(NET_Packet& output_packet) override;
+    virtual void load(IReader& input_packet) override;
+    virtual bool net_SaveRelevant() override { return inherited::net_SaveRelevant(); }
 
     // What the weapons of the simulation keep beside their records, by their ids.
     static void CollectExtendedSaveState(
@@ -158,8 +158,8 @@ public:
     static void ClearExtendedSaveState();
     static void ForgetExtendedSaveState(const CSE_Abstract& serverObject);
 
-    virtual void UpdateCL();
-    virtual void shedule_Update(u32 dt);
+    virtual void UpdateCL() override;
+    virtual void shedule_Update(u32 dt) override;
 
     void renderable_Drawn() override;
     float GetHudFov();
@@ -168,45 +168,45 @@ public:
     bool HudShoots() const override { return GetState() == eFire || GetState() == eFire2; }
     bool need_renderable() override;
 
-    virtual void render_item_ui();
-    virtual bool render_item_ui_query();
+    virtual void render_item_ui() override;
+    virtual bool render_item_ui_query() override;
 
-    virtual void OnH_B_Chield();
-    virtual void OnH_A_Chield();
-    virtual void OnH_B_Independent(bool just_before_destroy);
-    virtual void OnH_A_Independent();
-    virtual void OnEvent(const GameEvent& event);
+    virtual void OnH_B_Chield() override;
+    virtual void OnH_A_Chield() override;
+    virtual void OnH_B_Independent(bool just_before_destroy) override;
+    virtual void OnH_A_Independent() override;
+    virtual void OnEvent(const GameEvent& event) override;
 
-    virtual void Hit(SHit* pHDS);
+    virtual void Hit(SHit* pHDS) override;
 
-    virtual void reinit();
-    virtual void reload(LPCSTR section);
-    virtual void create_physic_shell();
-    virtual void activate_physic_shell();
-    virtual void setup_physic_shell();
+    virtual void reinit() override;
+    virtual void reload(LPCSTR section) override;
+    virtual void create_physic_shell() override;
+    virtual void activate_physic_shell() override;
+    virtual void setup_physic_shell() override;
 
-    virtual void SwitchState(u32 S);
+    virtual void SwitchState(u32 S) override;
 
-    virtual void OnActiveItem();
-    virtual void OnHiddenItem();
-    virtual void SendHiddenItem(); // same as OnHiddenItem but for client... (sends message to a server)...
+    virtual void OnActiveItem() override;
+    virtual void OnHiddenItem() override;
+    virtual void SendHiddenItem() override; // same as OnHiddenItem but for client... (sends message to a server)...
 
 public:
-    virtual bool can_kill() const;
-    virtual CInventoryItem* can_kill(CInventory* inventory) const;
-    virtual const CInventoryItem* can_kill(const xr_vector<ObjectRef<const CGameObject>>& items) const;
-    virtual bool ready_to_kill() const;
-    virtual bool NeedToDestroyObject() const;
-    virtual ALife::_TIME_ID TimePassedAfterIndependant() const;
+    virtual bool can_kill() const override;
+    virtual CInventoryItem* can_kill(CInventory* inventory) const override;
+    virtual const CInventoryItem* can_kill(const xr_vector<ObjectRef<const CGameObject>>& items) const override;
+    virtual bool ready_to_kill() const override;
+    virtual bool NeedToDestroyObject() const override;
+    virtual ALife::_TIME_ID TimePassedAfterIndependant() const override;
 
 protected:
     ALife::_TIME_ID m_dwWeaponIndependencyTime;
 
-    virtual bool IsHudModeNow();
+    virtual bool IsHudModeNow() override;
 
 public:
     void signal_HideComplete();
-    virtual bool Action(u16 cmd, u32 flags);
+    virtual bool Action(u16 cmd, u32 flags) override;
 
     enum EWeaponStates
     {
@@ -414,14 +414,14 @@ public:
     virtual float CurrentZoomFactor();
     //показывает, что оружие находится в соостоянии поворота для приближенного прицеливания
     bool IsRotatingToZoom() const { return (m_zoom_params.m_fZoomRotationFactor < 1.f); }
-    virtual u8 GetCurrentHudOffsetIdx();
+    virtual u8 GetCurrentHudOffsetIdx() override;
 
-    virtual float Weight() const;
-    virtual u32 Cost() const;
+    virtual float Weight() const override;
+    virtual u32 Cost() const override;
 
 public:
-    virtual EHandDependence HandDependence() const { return EHandDependence(m_weapon_def->hands); }
-    bool IsSingleHanded() const { return m_weapon_def->single_handed; }
+    virtual EHandDependence HandDependence() const override { return EHandDependence(m_weapon_def->hands); }
+    bool IsSingleHanded() const override { return m_weapon_def->single_handed; }
 public:
     IC LPCSTR strap_bone0() const { return m_weapon_def->strap_bones[0].c_str(); }
     IC LPCSTR strap_bone1() const { return m_weapon_def->strap_bones[1].c_str(); }
@@ -439,11 +439,11 @@ private:
 protected:
     virtual void UpdateFireDependencies_internal();
     virtual void UpdatePosition(const Fmatrix& transform); //.
-    virtual void UpdateXForm();
+    virtual void UpdateXForm() override;
     // In its turn it goes along with the hands of the last pose, which scripts and AI may read; it settles in them, with its
     // sounds, once the jobs have made the next one.
     void follow_hands();
-    virtual void UpdateHudAdditonal(Fmatrix&);
+    virtual void UpdateHudAdditonal(Fmatrix&) override;
     IC void UpdateFireDependencies()
     {
         if (dwFP_Frame == Device.dwFrame)
@@ -473,21 +473,21 @@ public:
         return m_current_firedeps.vLastSP;
     }
 
-    virtual const Fvector& get_CurrentFirePoint() { return get_LastFP(); }
+    virtual const Fvector& get_CurrentFirePoint() override { return get_LastFP(); }
     virtual const Fvector& get_CurrentFirePoint2() { return get_LastFP2(); }
-    virtual const Fmatrix& get_ParticlesXFORM()
+    virtual const Fmatrix& get_ParticlesXFORM() override
     {
         UpdateFireDependencies();
         return m_current_firedeps.m_FireParticlesXForm;
     }
-    virtual void ForceUpdateFireParticles();
+    virtual void ForceUpdateFireParticles() override;
 
 protected:
     virtual void SetDefaults();
 
-    virtual bool MovingAnimAllowedNow();
-    virtual void OnStateSwitch(u32 S, u32 oldState);
-    virtual void OnAnimationEnd(u32 state);
+    virtual bool MovingAnimAllowedNow() override;
+    virtual void OnStateSwitch(u32 S, u32 oldState) override;
+    virtual void OnAnimationEnd(u32 state) override;
     bool Listens(u16 cmd) const override;
     bool TapCounts(u16 cmd) const override;
     bool StateOutlivesMotion(u32 state) const override
@@ -503,8 +503,8 @@ protected:
     combat::Line LineOfFire();
     virtual float GetWeaponDeterioration();
 
-    virtual void FireStart() { CShootingObject::FireStart(); }
-    virtual void FireEnd();
+    virtual void FireStart() override { CShootingObject::FireStart(); }
+    virtual void FireEnd() override;
 
     virtual void Reload();
     void StopShooting();
@@ -525,7 +525,7 @@ public:
     //параметы оружия в зависимоти от его состояния исправности
     float GetConditionDispersionFactor() const;
     float GetConditionMisfireProbability() const;
-    virtual float GetConditionToShow() const;
+    virtual float GetConditionToShow() const override;
 
     // What the item comparison reads (ui\UIItemCompare.cpp): the weapon as it fires now, its
     // upgrades in. Angles in radians.
@@ -594,7 +594,7 @@ protected:
 
     bool m_bAmmoWasSpawned;
 
-    virtual bool IsNecessaryItem(const shared_str& item_sect);
+    virtual bool IsNecessaryItem(const shared_str& item_sect) override;
 
 public:
     xr_vector<shared_str> m_ammoTypes;
@@ -630,8 +630,8 @@ protected:
     u32 m_ef_weapon_type;
 
 public:
-    virtual u32 ef_main_weapon_type() const;
-    virtual u32 ef_weapon_type() const;
+    virtual u32 ef_main_weapon_type() const override;
+    virtual u32 ef_weapon_type() const override;
 
     //Alundaio
     int GetAmmoCount_forType(shared_str const& ammo_type) const;
@@ -642,18 +642,18 @@ public:
     //-Alundaio
 
 public:
-    virtual void modify_holder_params(float& range, float& fov) const;
+    virtual void modify_holder_params(float& range, float& fov) const override;
     virtual bool use_crosshair() const { return true; }
     bool show_crosshair();
     bool show_indicators();
-    virtual BOOL ParentIsActor();
+    virtual BOOL ParentIsActor() override;
 
 private:
     void UpdateScopeDofRadius();
     void ResetScopeDofRadius();
 
 protected:
-    virtual bool install_upgrade_impl(LPCSTR section, bool test);
+    virtual bool install_upgrade_impl(LPCSTR section, bool test) override;
 
 public:
     // Whether a bullet from afar may hit the actor.

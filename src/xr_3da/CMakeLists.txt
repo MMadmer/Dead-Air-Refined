@@ -1,22 +1,32 @@
-# xrEngine.exe: the whole engine as one program. The modules are object libraries, linked in the order their statics are
+# The whole engine as one program. The modules are object libraries, linked in the order their statics are
 # built: what a module's constructors use stands before it.
 set(_program_sources
-    entry_point.cpp
-    resource.h
-    resource.rc
-    stalker_cop.ico
-    stdafx.h
-    as-invoker.manifest
+    Program.cpp
+    Program.h
+)
+include("${CMAKE_SOURCE_DIR}/cmake/XRay.Program.cmake")
+
+if (NOT WIN32)
+    add_executable(xr_3da ${_program_sources} Platform/Linux/Main.cpp)
+    target_include_directories(xr_3da PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(xr_3da PRIVATE ${XRAY_PROGRAM_MODULES})
+    set_target_properties(xr_3da PROPERTIES OUTPUT_NAME "xrEngine")
+    xray_stage_runtime(xr_3da)
+    return()
+endif()
+
+list(APPEND _program_sources
+    Platform/Windows/Main.cpp
+    Platform/Windows/as-invoker.manifest
+    Platform/Windows/resource.rc
+    Platform/Windows/stalker_cop.ico
 )
 
 # The resource compiler gets no dependency scanning, so a version bump would relink the
 # executable while leaving the stale VERSIONINFO in place. Diagnostic reports key off it.
-set_property(SOURCE resource.rc APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_SOURCE_DIR}/src/xrCore/ProductVersion.h")
+set_property(SOURCE Platform/Windows/resource.rc APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_SOURCE_DIR}/src/xrCore/ProductVersion.h")
 
 set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT xr_3da)
-
-include("${CMAKE_SOURCE_DIR}/cmake/XRay.Program.cmake")
-set(_program_modules ${XRAY_PROGRAM_MODULES})
 
 # The Release program is laid out by a profile of the game at work: which branches are taken, what is called where, what
 # hardly ever runs. xr_3da_counted is the same program with counters in it; tools/build/train_profile.ps1 plays with it and
@@ -28,7 +38,7 @@ cmake_path(NATIVE_PATH _counts _counts)
 foreach (_program xr_3da xr_3da_counted)
     add_executable(${_program} WIN32 ${_program_sources})
     target_include_directories(${_program} PRIVATE "${CMAKE_SOURCE_DIR}/src")
-    target_link_libraries(${_program} PRIVATE ${_program_modules})
+    target_link_libraries(${_program} PRIVATE ${XRAY_PROGRAM_MODULES})
     set_target_properties(${_program} PROPERTIES OUTPUT_NAME "xrEngine")
     # The address space of a thread's stack. A part of it is held back for the report of an overflow
     # (xrDebug::OnThreadSpawn).
@@ -57,4 +67,4 @@ else()
     message(STATUS "Profile of the game at work: none, see tools/build/train_profile.ps1")
 endif()
 
-xray_stage_windows_runtime(xr_3da)
+xray_stage_runtime(xr_3da)

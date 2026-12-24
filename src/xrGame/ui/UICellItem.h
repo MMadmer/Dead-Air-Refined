@@ -76,10 +76,10 @@ public:
     CUICellItem();
     ~CUICellItem() override;
 
-    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
-    virtual void Draw();
-    virtual void Update();
+    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
+    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    virtual void Draw() override;
+    virtual void Update() override;
     virtual void OnAfterChild(CUIDragDropListEx* parent_list){};
 
     // The item the cell shows: none in a cell of its own kind, and none any more once the item is gone. Whoever owns the
@@ -140,11 +140,11 @@ public:
     void SetCustomDraw(ICustomDrawDragItem* c);
 
     CUIItemIcon* wnd() { return &m_static; }
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
-    virtual void Draw();
+    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    virtual void Draw() override;
 
-    virtual void OnRender();
-    virtual void OnFrame();
+    virtual void OnRender() override;
+    virtual void OnFrame() override;
 
     CUICellItem* ParentItem() { return m_pParent; }
     void SetBackList(CUIDragDropListEx* l);

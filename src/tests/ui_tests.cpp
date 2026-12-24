@@ -65,7 +65,7 @@ TEST(ui, a_run_has_one_scissor_and_a_thing_alone_none_beside_it)
     UIDrawList list;
     UIDrawList::Key clipped = key(shader_a);
     clipped.clipped = true;
-    clipped.scissor = {0, 0, 100, 100};
+    clipped.scissor = {{0, 0}, {100, 100}};
     list.Add(key(shader_a), {0, 0, 10, 10}, 0, 4);
     CHECK(list.Add(clipped, {20, 0, 30, 10}, 4, 4) == 1);
     CHECK(list.Add(clipped, {40, 0, 50, 10}, 8, 4) == 1);
@@ -144,7 +144,7 @@ TEST(ui_bench, four_hundred_cells_of_an_inventory)
 
 TEST(ui, a_scissor_counts_only_where_it_cuts)
 {
-    const Irect scissor{10, 10, 20, 20};
+    const Irect scissor{{10, 10}, {20, 20}};
     CHECK(UIDrawList::Clip({10, 10, 20, 20}, scissor) == UIDrawList::Cut::Whole);
     CHECK(UIDrawList::Clip({9, 10, 20, 20}, scissor) == UIDrawList::Cut::Part);
     CHECK(UIDrawList::Clip({20, 10, 30, 20}, scissor) == UIDrawList::Cut::Nothing);

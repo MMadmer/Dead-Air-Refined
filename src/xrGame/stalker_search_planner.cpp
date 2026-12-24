@@ -12,7 +12,7 @@
 #include "ai/stalker/ai_stalker_impl.h"
 #include "stalker_decision_space.h"
 #include "script_game_object.h"
-#include "script_game_object_impl.h"
+#include "GameObject.h"
 #include "agent_manager.h"
 #include "agent_member_manager.h"
 #include "stalker_property_evaluators.h"

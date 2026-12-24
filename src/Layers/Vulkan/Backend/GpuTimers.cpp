@@ -547,7 +547,7 @@ void CGpuTimers::Resolve(FrameQueries& f)
         spans.n = 0;
         for (u32 k = 0; k < f.issued[i]; ++k)
         {
-            UINT64 t0 = 0, t1 = 0;
+            u64 t0 = 0, t1 = 0;
             if (ctx->GetData(f.begin[i][k], &t0, sizeof(t0), gvk::ASYNC_GETDATA_DONOTFLUSH) == gvk::Result::Ok &&
                 ctx->GetData(f.end[i][k], &t1, sizeof(t1), gvk::ASYNC_GETDATA_DONOTFLUSH) == gvk::Result::Ok && t1 >= t0)
             {

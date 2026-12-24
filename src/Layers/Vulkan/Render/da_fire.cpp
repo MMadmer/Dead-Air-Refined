@@ -437,8 +437,8 @@ bool CDaFireEffect::fluid_voxelize()
 
     gvk::SubresourceData init{};
     init.pSysMem = vox.data();
-    init.SysMemPitch = UINT(W);
-    init.SysMemSlicePitch = UINT(W * H);
+    init.SysMemPitch = u32(W);
+    init.SysMemSlicePitch = u32(W * H);
 
     _RELEASE(m_fluid_obst);
     if (gvk::Failed(HW.pDevice->CreateTexture3D(&desc, &init, &m_fluid_obst)))
@@ -522,7 +522,6 @@ bool CDaFireEffect::fluid_ground()
     xrc.r_clear();
 
     xr_vector<u8> vox(size_t(W) * size_t(H) * size_t(D), 0);
-    size_t marked = 0;
     for (int z = 0; z < D; ++z)
     {
         const int zi = _min(z / step, nz - 1);
@@ -534,10 +533,7 @@ bool CDaFireEffect::fluid_ground()
             //  Grid y runs downward: everything from the ground down is solid.
             const int y0 = iCeil(float(H) * 0.5f - (h - C.y) / cell);
             for (int y = _max(0, y0); y < H; ++y)
-            {
                 vox[size_t(z) * size_t(W) * size_t(H) + size_t(y) * size_t(W) + size_t(x)] = 255;
-                ++marked;
-            }
         }
     }
     //  No ground inside the box is a perfectly good answer - a charge can go off on a roof,
@@ -555,8 +551,8 @@ bool CDaFireEffect::fluid_ground()
 
     gvk::SubresourceData init{};
     init.pSysMem = vox.data();
-    init.SysMemPitch = UINT(W);
-    init.SysMemSlicePitch = UINT(W * H);
+    init.SysMemPitch = u32(W);
+    init.SysMemSlicePitch = u32(W * H);
 
     _RELEASE(m_fluid_obst);
     return gvk::Succeeded(HW.pDevice->CreateTexture3D(&desc, &init, &m_fluid_obst));

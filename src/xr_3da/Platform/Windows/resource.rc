@@ -1,0 +1,43 @@
+#pragma code_page(65001)
+
+#include "xrCore/ProductVersion.h"
+#include <winres.h>
+
+// The icon with the lowest number is the program's.
+1 ICON "stalker_cop.ico"
+
+LANGUAGE LANG_ENGLISH, SUBLANG_NEUTRAL
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION DAR_VERSION_RESOURCE
+ PRODUCTVERSION DAR_VERSION_RESOURCE
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+#ifdef _DEBUG
+ FILEFLAGS VS_FF_DEBUG
+#else
+ FILEFLAGS 0
+#endif
+ FILEOS VOS__WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "000004b0"
+        BEGIN
+            VALUE "CompanyName", "Dead Air: Refined"
+            VALUE "FileDescription", "Dead Air: Refined x64"
+            VALUE "FileVersion", DAR_VERSION_STRING
+            VALUE "InternalName", "xrEngine"
+            VALUE "LegalCopyright", "Copyright © 2009 GSC Game World"
+            VALUE "OriginalFilename", "xrEngine.exe"
+            VALUE "ProductName", "Dead Air: Refined"
+            VALUE "ProductVersion", DAR_VERSION_STRING
+            VALUE "EngineAbilities", DAR_ENGINE_ABILITIES
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0, 1200
+    END
+END

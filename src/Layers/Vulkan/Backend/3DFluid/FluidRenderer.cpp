@@ -227,7 +227,6 @@ float bsW1(float a) { return (1.0f / 6.0f * ((3.0f * a * a * a) - (6.0f * a * a)
 float bsW2(float a) { return (1.0f / 6.0f * (-(3.0f * a * a * a) + (3.0f * a * a) + (3.0f * a) + 1.0f)); }
 float bsW3(float a) { return (1.0f / 6.0f * a * a * a); }
 float g0(float a) { return (bsW0(a) + bsW1(a)); }
-float g1(float a) { return (bsW2(a) + bsW3(a)); }
 float h0texels(float a) { return (1.0f + a - (bsW1(a) / (bsW0(a) + bsW1(a)))); }
 float h1texels(float a) { return (1.0f - a + (bsW3(a) / (bsW2(a) + bsW3(a)))); }
 }

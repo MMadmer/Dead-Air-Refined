@@ -23,6 +23,8 @@ void* system_window(SDL_Window* window)
     return SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
 }
 
+u64 drawn_window() noexcept { return 0; }
+
 void keep_windows_live() { DisableProcessWindowsGhosting(); }
 
 bool on_window_thread(SDL_Window* window)

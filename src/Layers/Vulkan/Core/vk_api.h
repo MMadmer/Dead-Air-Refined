@@ -12,10 +12,14 @@
 #pragma once
 
 #include "gvk.h"
+#include "gvk_system.h"
+
+#include "Layers/Vulkan/Platform/Surface.h"
 
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -46,7 +50,7 @@ struct Zones
 
 // Capabilities a run switches off (DeviceCreateInfo::disabledFeatures); every fallback can then be
 // tested on hardware that has everything.
-enum NativeFeature : UINT
+enum NativeFeature : u32
 {
     NativeFeatureAsyncCompute = 1u << 0,   // -vk_no_async: one queue for everything
     NativeFeatureTransferQueue = 1u << 1,  // -vk_no_transfer: creation-time uploads on the graphics queue
@@ -67,10 +71,10 @@ enum NativeFeature : UINT
 struct ExternalRequirements
 {
     std::vector<const char*> instanceExtensions, deviceExtensions, features12, features13;
-    UINT graphicsQueues = 0, computeQueues = 0; // extra queues the SDK records on
+    u32 graphicsQueues = 0, computeQueues = 0; // extra queues the SDK records on
     // Queues of the first optical flow family (VK_NV_optical_flow), which the layer itself never uses: the SDK's
     // motion estimation records there natively. Left out where the device has no such family or feature.
-    UINT opticalFlowQueues = 0;
+    u32 opticalFlowQueues = 0;
 };
 
 // The native objects of the device, for an SDK that records on them (Vulkan handles as pointers).
@@ -80,27 +84,27 @@ struct NativeDeviceInfo
     void* physicalDevice = nullptr; // VkPhysicalDevice
     void* device = nullptr;         // VkDevice
     // The first of the extra queues made for the SDK (past the layer's own in the same family).
-    UINT graphicsFamily = 0, graphicsQueueIndex = 0;
-    UINT computeFamily = 0, computeQueueIndex = 0;
+    u32 graphicsFamily = 0, graphicsQueueIndex = 0;
+    u32 computeFamily = 0, computeQueueIndex = 0;
     // The graphics-family queues kept for an SDK's presenter (DeviceCreateInfo::presentQueues), past the SDK's.
-    UINT presentQueueIndex = 0, presentQueueCount = 0;
+    u32 presentQueueIndex = 0, presentQueueCount = 0;
     // The optical flow queues the SDK asked for, from index 0 of their family (0 queues: there are none).
-    UINT opticalFlowFamily = 0, opticalFlowQueueCount = 0;
+    u32 opticalFlowFamily = 0, opticalFlowQueueCount = 0;
 };
 
 struct DeviceCreateInfo
 {
-    LUID adapterLuid{};             // the adapter the engine selected (gvk::Adapters); zero = the first discrete GPU
+    AdapterId adapter{};            // the one the engine selected (gvk::Adapters); none = the first discrete GPU
     bool validation = false;        // -vkdebug: VK_LAYER_KHRONOS_validation, messages go to the log
     bool syncValidation = false;    // -vksync: synchronization validation as well (slow)
     bool stats = false;             // -vkstats: the layer's per-frame work counters in the log
     bool strictVsync = false;       // -vsync_strict: a vsync'd present always waits for the previous one (present_pacing.h)
     bool labels = false;            // debug labels for capture tools (RenderDoc, Nsight); implied by validation
-    const wchar_t* pipelineCachePath = nullptr; // file of the persistent pipeline cache, may be null
+    std::filesystem::path pipelineCachePath; // file of the persistent pipeline cache, may be empty
     LogSink log = nullptr;          // receives complete lines, no trailing newline
     HoldUps holdUps;
     Zones zones;
-    UINT disabledFeatures = 0;      // NativeFeature bits
+    u32 disabledFeatures = 0;      // NativeFeature bits
     // The immediate context records on a thread of its own: the caller's calls become commands of a stream
     // (vk_stream.h) and the caller goes on at once. Off: the caller's thread records (-vk_no_rthread).
     bool recordingThread = true;
@@ -114,7 +118,7 @@ struct DeviceCreateInfo
     void* (*deviceProc)(const char* name) = nullptr;
     // Graphics-family queues nobody else submits to, for a presenter thread (AMD FSR frame generation presents
     // and acquires on its own queues). As many as the family has.
-    UINT presentQueues = 0;
+    u32 presentQueues = 0;
     // The loading screen's presenter shares the device (GetLoadingDevice): a graphics-family queue of its own past
     // the presenters' above, where the family has one.
     bool loadingQueue = false;
@@ -133,7 +137,7 @@ gvk::Result CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk
 
 // A swap chain of the window behind gvk::SwapChain. Any description is accepted; GetBuffer(0) always
 // means "the current back buffer".
-gvk::Result CreateSwapChainForHwnd(gvk::Device* device, HWND hwnd, const gvk::SwapChainDesc1* desc,
+gvk::Result CreateSwapChainForWindow(gvk::Device* device, void* window, const gvk::SwapChainDesc1* desc,
     gvk::SwapChain** swapChain);
 
 // ---- a swap chain an SDK makes (AMD FSR and NVIDIA DLSS frame generation) ---------------------------
@@ -153,8 +157,8 @@ public:
     // provider whose chain went before that was known. What the provider does with the presented frames on queues of
     // its own is over when it returns: the semaphores of the presents go next.
     virtual void Destroy(void* swapchain, bool last) = 0;
-    virtual int GetImages(void* swapchain, UINT* count, void* images) = 0;
-    virtual int Acquire(void* swapchain, UINT64 timeout, void* semaphore, UINT* index) = 0;
+    virtual int GetImages(void* swapchain, u32* count, void* images) = 0;
+    virtual int Acquire(void* swapchain, u64 timeout, void* semaphore, u32* index) = 0;
     virtual int Present(void* queue, const void* presentInfo) = 0;
     // The provider's own passes read the presented image: it is handed over in SHADER_READ_ONLY_OPTIMAL instead of
     // PRESENT_SRC_KHR.
@@ -184,12 +188,12 @@ void WaitForEveryQueue(gvk::Device* device);
 
 // The queue an SDK hands its submissions to from any thread (VkSubmitInfo array, VkFence): under the lock the
 // layer submits with. Returns a VkResult.
-enum class Queue : UINT
+enum class Queue : u32
 {
     Graphics,
     Compute, // the graphics queue where the device has no async compute queue
 };
-int SubmitToQueue(gvk::Device* device, Queue queue, UINT count, const void* submits, void* fence);
+int SubmitToQueue(gvk::Device* device, Queue queue, u32 count, const void* submits, void* fence);
 // The VkQueue behind Queue (the layer's own; null for another device).
 void* NativeQueue(gvk::Device* device, Queue queue);
 
@@ -200,7 +204,7 @@ bool SetAdaptiveVsync(gvk::SwapChain* chain, bool adaptive);
 
 // The id the next present of a swap chain of this library carries (VkPresentIdKHR), when it is above the last one:
 // an SDK that pairs its latency markers with the presents (Streamline's Reflex on VK_NV_low_latency2) names the frame.
-void SetNextPresentId(gvk::SwapChain* chain, UINT64 id);
+void SetNextPresentId(gvk::SwapChain* chain, u64 id);
 
 // Submits and presents from a thread of its own, in call order. On by default; a chain provider (frame generation)
 // keeps everything on the calling thread.
@@ -221,22 +225,22 @@ void SetRefreshRate(gvk::SwapChain* chain, float hertz);
 bool CarriesOutput(gvk::SwapChain* chain);
 
 // How many driver chains were made behind `chain`: a setting the driver keeps per chain is given again when it moved.
-UINT SwapChainGeneration(gvk::SwapChain* chain);
+u32 SwapChainGeneration(gvk::SwapChain* chain);
 
 // AMD Anti-Lag (VK_AMD_anti_lag, NativeCaps::antiLag). Input: right before the input of `frame` is read, the driver
 // holds the caller there until the graphics card is about to run out of work. Present: right before that frame's real
 // present, on the thread that performs it. Released: the driver's own setting decides again.
-enum class AntiLagStage : UINT
+enum class AntiLagStage : u32
 {
     Input,
     Present,
     Released,
 };
-void AntiLagUpdate(gvk::Device* device, AntiLagStage stage, UINT64 frame);
+void AntiLagUpdate(gvk::Device* device, AntiLagStage stage, u64 frame);
 
 // Whether the adapter can run the Vulkan renderer: a Vulkan 1.3 device with the features the layer needs.
 // Creates and destroys a throw-away instance and device; `reason` gets a short text when it cannot.
-bool ProbeAdapter(const LUID& adapterLuid, char* reason, size_t reasonSize);
+bool ProbeAdapter(const AdapterId& adapter, char* reason, size_t reasonSize);
 
 // The device the loading screen's presenter (gvk_loading.cpp) draws its frames with: one device in the process. Its queue nobody else submits to, or the graphics
 // queue under the queue's lock where the family had none to spare. From the creation of a device made with
@@ -247,7 +251,7 @@ struct LoadingDeviceInfo
     void* physicalDevice = nullptr; // VkPhysicalDevice
     void* device = nullptr;         // VkDevice
     void* queue = nullptr;          // VkQueue
-    UINT family = 0;
+    u32 family = 0;
     std::mutex* queueLock = nullptr; // null for a queue of its own
     std::recursive_mutex* quietLock = nullptr; // held around every use of the queue, before queueLock (LockPumping)
     std::atomic<int>* quietChanging = nullptr; // a swap chain's change under way: quietLock is not to be taken
@@ -258,9 +262,8 @@ bool GetLoadingDevice(LoadingDeviceInfo& out);
 // Takes a lock without leaving the calling thread's windows unanswered: what another thread sends them meanwhile is
 // handled, since the holder may be waiting for exactly that (a present or a swap chain's change reaches windows).
 // With a time limit the lock may come back not held.
-void WaitForSentMessages();
 template <class Lock>
-std::unique_lock<Lock> LockPumping(Lock& lock, UINT limitMs = ~0u)
+std::unique_lock<Lock> LockPumping(Lock& lock, u32 limitMs = ~0u)
 {
     std::unique_lock held(lock, std::defer_lock);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(limitMs);
@@ -268,7 +271,7 @@ std::unique_lock<Lock> LockPumping(Lock& lock, UINT limitMs = ~0u)
     {
         if (limitMs != ~0u && std::chrono::steady_clock::now() >= deadline)
             break;
-        WaitForSentMessages();
+        Platform::answer_windows();
     }
     return held;
 }
@@ -287,7 +290,7 @@ void* SdkWaitFunction(gvk::Device* device, const char* name);
 // the driver when two threads presented at once. The renderer's own calls go through the same gate. It is the innermost
 // lock: nothing but the call itself is waited for under it. A call that waits for it longer than kSwapChainGateLimitMs goes
 // on without it, once said in the log: a holder stuck in the driver must not stop the game as well.
-inline constexpr UINT kSwapChainGateLimitMs = 3000;
+inline constexpr u32 kSwapChainGateLimitMs = 3000;
 void* SwapChainGateFunction(gvk::Device* device, const char* name);
 
 // True for objects created by this library.
@@ -304,17 +307,17 @@ void PrewarmPipelines(gvk::Device* device, const void* shipped, size_t shippedSi
 
 struct NativeCaps
 {
-    UINT apiVersion = 0;              // VK_MAKE_API_VERSION of the device
-    UINT driverVersion = 0;
-    UINT vendorId = 0;                // PCI vendor (0x10DE NVIDIA, 0x1002 AMD, 0x8086 Intel)
-    UINT deviceId = 0;
+    u32 apiVersion = 0;              // VK_MAKE_API_VERSION of the device
+    u32 driverVersion = 0;
+    u32 vendorId = 0;                // PCI vendor (0x10DE NVIDIA, 0x1002 AMD, 0x8086 Intel)
+    u32 deviceId = 0;
     char deviceName[256]{};
     char driverName[256]{};
     char driverInfo[256]{};
     bool asyncCompute = false;        // a compute-only queue family is used
     bool transferQueue = false;       // a transfer-only queue family carries creation-time uploads
     bool rebar = false;               // dynamic data lives in CPU-visible video memory
-    UINT64 rebarBytes = 0;            // size of the DEVICE_LOCAL | HOST_VISIBLE heap
+    u64 rebarBytes = 0;            // size of the DEVICE_LOCAL | HOST_VISIBLE heap
     bool dynamicState3 = false;       // blend enable/equation/write mask, polygon mode, sample mask dynamic
     bool vertexInputDynamic = false;  // input layouts out of the pipeline key
     bool pipelineLibrary = false;     // VK_EXT_graphics_pipeline_library with fast linking
@@ -322,7 +325,7 @@ struct NativeCaps
     bool pushDescriptors = false;     // VK_KHR_push_descriptor
     bool nullDescriptors = false;     // VK_EXT_robustness2 nullDescriptor
     bool shadingRate = false;         // VK_KHR_fragment_shading_rate: pipeline and attachment rates
-    UINT shadingRateTexel = 0;        // attachment texel size (8 or 16)
+    u32 shadingRateTexel = 0;        // attachment texel size (8 or 16)
     bool shadingRateLarge = false;    // 4x4 fragments (the additional rates)
     bool rayQuery = false;            // VK_KHR_ray_query + acceleration structures
     bool bindless = false;            // the bindless arrays below, in compute and pixel shaders
@@ -331,8 +334,8 @@ struct NativeCaps
     bool memoryBudget = false;        // VK_EXT_memory_budget
     bool fragmentShaderInterlock = false; // rasterizer ordered views
     bool float16 = false, int16 = false, int64Atomics = false;
-    UINT subgroupSize = 0;            // the default wave size of compute
-    UINT subgroupSizeMin = 0, subgroupSizeMax = 0; // VK_EXT_subgroup_size_control range (Intel 8..32, AMD 32..64)
+    u32 subgroupSize = 0;            // the default wave size of compute
+    u32 subgroupSizeMin = 0, subgroupSizeMax = 0; // VK_EXT_subgroup_size_control range (Intel 8..32, AMD 32..64)
     bool subgroupArithmetic = false;  // wave reductions and prefix ops in every stage the engine uses
     float timestampPeriod = 0.f;      // nanoseconds per timestamp tick
 };
@@ -343,44 +346,44 @@ const NativeCaps* GetNativeCaps(gvk::Device* device);
 // ---- Extensions of the base interfaces ---------------------------------------------------------------
 
 // vkCmdDraw*IndirectCount over Direct3D 11-created argument buffers with a GPU count (null = maxCount records).
-void DrawIndexedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT offset, UINT maxCount,
-    gvk::Buffer* count, UINT countOffset);
-void DrawInstancedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT offset, UINT maxCount,
-    gvk::Buffer* count, UINT countOffset);
+void DrawIndexedIndirectCount(gvk::Context* context, gvk::Buffer* args, u32 offset, u32 maxCount,
+    gvk::Buffer* count, u32 countOffset);
+void DrawInstancedIndirectCount(gvk::Context* context, gvk::Buffer* args, u32 offset, u32 maxCount,
+    gvk::Buffer* count, u32 countOffset);
 
 // Indexed draws that share every binding, in their order, as one call where the device has VK_EXT_multi_draw. A shader
 // counts them by DrawIndex + BaseInstance.
-constexpr UINT kMaxDrawRanges = 1024; // of a call: what every device takes
-void DrawIndexedRanges(gvk::Context* context, const DrawRange* ranges, UINT count);
+constexpr u32 kMaxDrawRanges = 1024; // of a call: what every device takes
+void DrawIndexedRanges(gvk::Context* context, const DrawRange* ranges, u32 count);
 
 // Blocks until the GPU passed the End of `query` (recorded on `context`), at most `timeoutMs`: the engine's CPU/GPU
 // throttle sleeps in the driver instead of polling GetData. False on a timeout or a query that has not ended.
-bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs);
+bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, u32 timeoutMs);
 // How much longer than the thread that presents the recording thread was at a frame, up to the frame's last submission:
 // the newest frame both are done with, in nanoseconds. For the thread that presents.
-UINT64 FrameTail(gvk::Device* device);
+u64 FrameTail(gvk::Device* device);
 
 // Local video memory of the adapter (VK_EXT_memory_budget; the heap sizes without it).
-bool QueryVideoMemory(gvk::Device* device, UINT64& budget, UINT64& usage);
+bool QueryVideoMemory(gvk::Device* device, u64& budget, u64& usage);
 // The calling thread's images go to blocks of their own (1): the chains the texture stream loads and lets go of, whose
 // holes would otherwise stay in the blocks of the level's long-lived resources (da_texture_stream.cpp); a move (2) takes
 // only the room those blocks have. 0: off.
-void StreamedAllocations(UINT mode);
-UINT StreamedAllocationsMode();
+void StreamedAllocations(u32 mode);
+u32 StreamedAllocationsMode();
 // The stream's blocks are emptied one at a time, and the empty block goes back to the driver. StreamedEvacuation: the
 // block being emptied, nothing new placed in it, once per scan (0: none). StreamedEvacuationCandidate: the emptiest
 // block worth emptying while the blocks hold `minSlack` bytes of holes (0: none). StartStreamedEvacuation: the candidate
 // is emptied when `sizes` - its chains, all it holds - fit the other blocks' holes.
-UINT64 StreamedEvacuation(gvk::Device* device);
-UINT64 StreamedEvacuationCandidate(gvk::Device* device, UINT64 minSlack);
-bool StartStreamedEvacuation(gvk::Device* device, UINT64 block, const UINT64* sizes, UINT count);
+u64 StreamedEvacuation(gvk::Device* device);
+u64 StreamedEvacuationCandidate(gvk::Device* device, u64 minSlack);
+bool StartStreamedEvacuation(gvk::Device* device, u64 block, const u64* sizes, u32 count);
 // The block a resource's memory lies in (0: memory of its own, or none).
-UINT64 ResourceBlock(gvk::Resource* resource);
+u64 ResourceBlock(gvk::Resource* resource);
 // Writes into the log what holds the video memory: the budget, the process's use, the allocator's blocks and every
 // resource with memory of its own by kind, by folder or name and the largest ones; the memory targets share by turns.
 void LogMemoryCensus(gvk::Device* device);
 // The video memory a resource lies in (0 for none), its share of a TransientHeap too.
-UINT64 ResourceBytes(gvk::Resource* resource);
+u64 ResourceBytes(gvk::Resource* resource);
 
 // Memory that textures share by turns: the targets of a frame, each needed by a few passes only. Which texture lies where
 // is the caller's plan: two that hold their contents at the same time never lie over one another. A texture takes its
@@ -394,22 +397,22 @@ UINT64 ResourceBytes(gvk::Resource* resource);
 class TransientHeap;
 struct TransientNeeds
 {
-    UINT64 size = 0, alignment = 1;
-    UINT typeBits = 0;  // the kinds of memory it can lie in: textures of one heap have a kind in common
+    u64 size = 0, alignment = 1;
+    u32 typeBits = 0;  // the kinds of memory it can lie in: textures of one heap have a kind in common
     bool alone = false; // it takes no memory but its own
 };
 bool QueryTransientNeeds(gvk::Device* device, const gvk::Texture2DDesc& desc, TransientNeeds& needs);
-TransientHeap* CreateTransientHeap(gvk::Device* device, UINT64 size, UINT typeBits);
+TransientHeap* CreateTransientHeap(gvk::Device* device, u64 size, u32 typeBits);
 void ReleaseTransientHeap(TransientHeap* heap); // the memory stays until its last texture is gone and the card is done
-gvk::Result CreateTransientTexture(TransientHeap* heap, UINT64 offset, UINT passes, const gvk::Texture2DDesc& desc,
+gvk::Result CreateTransientTexture(TransientHeap* heap, u64 offset, u32 passes, const gvk::Texture2DDesc& desc,
     gvk::Texture2D** texture);
 // `name` lives as long as the program. Null: no pass, the time between two frames.
-void SetFramePass(gvk::Context* context, UINT pass, const char* name);
+void SetFramePass(gvk::Context* context, u32 pass, const char* name);
 // The figures of all heaps kept for a crash report: NoteVideoMemory reads them (at most once a second; the swap chain's
 // present calls it), NotedVideoMemory hands the last ones over - local budget and usage, non-local budget and usage -
 // with no lock and no Vulkan call, false before the first reading or for another adapter's ids (0: any).
 void NoteVideoMemory(gvk::Device* device);
-bool NotedVideoMemory(UINT vendorId, UINT deviceId, UINT64 figures[4]);
+bool NotedVideoMemory(u32 vendorId, u32 deviceId, u64 figures[4]);
 
 // The persistently mapped bytes of a STAGING buffer with CPU_ACCESS_WRITE (an upload ring the caller fills
 // without Map): writes are not synchronized, the caller never touches bytes the GPU may still copy from.
@@ -423,65 +426,65 @@ void* PersistentData(gvk::Buffer* buffer);
 // shaders read too, and RequireRead: GetNativeCaps()->bindless; the push constants, the sections, a buffer's address and
 // the upload memory need nothing.
 
-constexpr UINT kBindlessSet = 7;
-constexpr UINT kBindlessInvalid = ~0u;
-constexpr UINT kRtPushConstantBytes = 64;
+constexpr u32 kBindlessSet = 7;
+constexpr u32 kBindlessInvalid = ~0u;
+constexpr u32 kRtPushConstantBytes = 64;
 
 // The device's bindless range: contiguous; kBindlessInvalid when full. Thread-safe. A slot the GPU
 // may read this frame is never rewritten: allocate a new one and free the old.
-UINT AllocateBindless(gvk::Device* device, UINT count);
-void WriteBindless(gvk::Device* device, UINT index, gvk::ShaderResourceView* view); // a 2D texture; null = none
-void WriteBindlessBuffer(gvk::Device* device, UINT index, gvk::Buffer* buffer);     // its bytes as a raw buffer
-void FreeBindless(gvk::Device* device, UINT index, UINT count); // reusable after the frames in flight
+u32 AllocateBindless(gvk::Device* device, u32 count);
+void WriteBindless(gvk::Device* device, u32 index, gvk::ShaderResourceView* view); // a 2D texture; null = none
+void WriteBindlessBuffer(gvk::Device* device, u32 index, gvk::Buffer* buffer);     // its bytes as a raw buffer
+void FreeBindless(gvk::Device* device, u32 index, u32 count); // reusable after the frames in flight
 
 // The push constants of the following dispatches (context state, up to kRtPushConstantBytes).
-void SetComputePushConstants(gvk::Context* context, const void* data, UINT size);
+void SetComputePushConstants(gvk::Context* context, const void* data, u32 size);
 
 // Keeps the compute shader, the first `srvs` shader resources, the first `uavs` unordered access views, constant
 // buffer 0 and samplers 0-3 of `context`; RestoreComputeSection binds them again.
 // Sections nest. Neither call waits for the recording thread.
-void SaveComputeSection(gvk::Context* context, UINT srvs, UINT uavs);
+void SaveComputeSection(gvk::Context* context, u32 srvs, u32 uavs);
 void RestoreComputeSection(gvk::Context* context);
 
 // A device-local buffer of the lane: device address, build input, 256-byte aligned, readable and writable by
 // shaders through its address or a bindless slot; `data` fills it before the next submission (null: zeros).
-gvk::Result CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const char* name, gvk::Buffer** out);
+gvk::Result CreateRtBuffer(gvk::Device* device, u64 size, const void* data, const char* name, gvk::Buffer** out);
 // Writes a part of a buffer created without data, before its first use: a large one is made and filled piece by piece,
 // so its bytes never stand in memory all at once. Any thread; offsets and sizes are multiples of four.
-void FillNewBuffer(gvk::Buffer* buffer, UINT64 offset, const void* data, UINT64 size);
+void FillNewBuffer(gvk::Buffer* buffer, u64 offset, const void* data, u64 size);
 // Calls `action(object)` once no command written so far can still read or write what `object` stands for: the recording
 // thread has passed it and the device has completed it. Any thread may ask; the call comes on a thread of the layer's
 // choosing and must neither wait nor draw.
 void AfterUse(gvk::Device* device, void* object, void (*action)(void*));
 // The device address of a buffer's bytes; 0 for dynamic buffers (their bytes move).
-UINT64 BufferAddress(gvk::Buffer* buffer);
+u64 BufferAddress(gvk::Buffer* buffer);
 // Upload memory of the context's frame with its device address (shader reads, build inputs), valid until the
 // frame's work completed.
 struct UploadSpan
 {
     void* cpu = nullptr;
-    UINT64 address = 0;
+    u64 address = 0;
 };
-UploadSpan AllocateUpload(gvk::Context* context, UINT64 size, UINT64 alignment);
+UploadSpan AllocateUpload(gvk::Context* context, u64 size, u64 alignment);
 // Textures (and GPU-written buffers) into the state compute and pixel shaders read them in, for reads the layer cannot
 // see (bindless slots). Outside a pass.
-void RequireRead(gvk::Context* context, gvk::Resource* const* resources, UINT count);
+void RequireRead(gvk::Context* context, gvk::Resource* const* resources, u32 count);
 // Grows whenever texture contents may have changed outside render targets (copies, updates, mips) and when
 // textures are created or destroyed: bindless tables built from textures are refreshed when it moved.
-UINT64 TextureWriteGeneration(gvk::Device* device);
+u64 TextureWriteGeneration(gvk::Device* device);
 
 // Acceleration structures (VK_KHR_acceleration_structure), each in a buffer of its own.
 struct AccelTriangles
 {
-    UINT64 vertexAddress = 0; // float3 positions, or four snorm16 (xyz used)
-    UINT vertexStride = 0, vertexCount = 0;
-    UINT64 indexAddress = 0;  // 16-bit indices
-    UINT indexCount = 0;
+    u64 vertexAddress = 0; // float3 positions, or four snorm16 (xyz used)
+    u32 vertexStride = 0, vertexCount = 0;
+    u64 indexAddress = 0;  // 16-bit indices
+    u32 indexCount = 0;
     bool opaque = true;       // false: any-hit candidates reach the shader's query loop, each once
     bool snorm16 = false;
 };
 // The build flags, with Vulkan's values.
-enum AccelFlags : UINT
+enum AccelFlags : u32
 {
     AccelAllowUpdate = 0x1,
     AccelCompaction = 0x2,
@@ -490,14 +493,14 @@ enum AccelFlags : UINT
 };
 struct AccelSizes
 {
-    UINT64 result = 0, build = 0, update = 0;
+    u64 result = 0, build = 0, update = 0;
 };
 // A bottom level over `count` meshes, or (geometry null) a top level of `count` instances.
-bool AccelBuildSizes(gvk::Device* device, const AccelTriangles* geometry, UINT count, UINT flags, AccelSizes& out);
+bool AccelBuildSizes(gvk::Device* device, const AccelTriangles* geometry, u32 count, u32 flags, AccelSizes& out);
 class Accel;
-Accel* CreateAccel(gvk::Device* device, bool top, UINT64 size, const char* name);
+Accel* CreateAccel(gvk::Device* device, bool top, u64 size, const char* name);
 void ReleaseAccel(Accel* accel); // once the GPU finished the work recorded so far
-UINT64 AccelAddress(const Accel* accel);
+u64 AccelAddress(const Accel* accel);
 // The scene as a pass binds it (an SRV slot). The view holds the structure's storage, not the structure: release the
 // view before the structure.
 gvk::Result CreateAccelView(Accel* accel, gvk::ShaderResourceView** view);
@@ -509,24 +512,24 @@ struct AccelBuild
     Accel* dst = nullptr;
     Accel* src = nullptr; // the structure an update refits (`update`)
     const AccelTriangles* geometry = nullptr;
-    UINT count = 0;       // meshes, or instances of a top level
-    UINT64 instances = 0;
-    UINT flags = 0;
+    u32 count = 0;       // meshes, or instances of a top level
+    u64 instances = 0;
+    u32 flags = 0;
     bool update = false;
-    UINT64 scratch = 0;   // aligned to 256
+    u64 scratch = 0;   // aligned to 256
 };
 void BuildAccel(gvk::Context* context, const AccelBuild& build);
 // Every build in one command: none of them may read what another writes (their scratch ranges apart).
-void BuildAccels(gvk::Context* context, const AccelBuild* builds, UINT count);
+void BuildAccels(gvk::Context* context, const AccelBuild* builds, u32 count);
 void CopyAccelCompact(gvk::Context* context, Accel* dst, Accel* src);
 // Every write so far (shaders, copies, builds) before every access that follows, builds included.
 void AccelBarrier(gvk::Context* context);
 // Compacted sizes of built structures (AccelCompaction), recorded after an AccelBarrier and read once the work
 // completed (Flush with wait).
 class AccelSizeQuery;
-AccelSizeQuery* CreateAccelSizeQuery(gvk::Device* device, UINT count);
-void WriteCompactedSizes(gvk::Context* context, AccelSizeQuery* query, Accel* const* accels, UINT first, UINT count);
-bool ReadCompactedSizes(AccelSizeQuery* query, UINT64* sizes, UINT count);
+AccelSizeQuery* CreateAccelSizeQuery(gvk::Device* device, u32 count);
+void WriteCompactedSizes(gvk::Context* context, AccelSizeQuery* query, Accel* const* accels, u32 first, u32 count);
+bool ReadCompactedSizes(AccelSizeQuery* query, u64* sizes, u32 count);
 void ReleaseAccelSizeQuery(AccelSizeQuery* query);
 
 // ---- native work of an SDK on the immediate context (DLSS, FSR) ------------------------------------------
@@ -541,11 +544,11 @@ struct NativeImage
     void* image = nullptr;  // VkImage
     void* memory = nullptr; // VkDeviceMemory
     void* view = nullptr;   // VkImageView of mip 0, layer 0 (the depth aspect of a depth texture)
-    UINT layout = 0;        // VkImageLayout it is in for the SDK's access
-    UINT format = 0;        // VkFormat
-    UINT width = 0, height = 0, mipLevels = 0, arrayLayers = 0;
-    UINT createFlags = 0;   // VkImageCreateFlags
-    UINT usage = 0;         // VkImageUsageFlags
+    u32 layout = 0;        // VkImageLayout it is in for the SDK's access
+    u32 format = 0;        // VkFormat
+    u32 width = 0, height = 0, mipLevels = 0, arrayLayers = 0;
+    u32 createFlags = 0;   // VkImageCreateFlags
+    u32 usage = 0;         // VkImageUsageFlags
 };
 // Puts a texture of the immediate context into the layout of a compute access (`write`: GENERAL storage,
 // else SHADER_READ_ONLY_OPTIMAL) and describes it. Call before BeginNative.
@@ -588,7 +591,7 @@ using impl::ExternalRequirements;
 using impl::NativeDeviceInfo;
 using impl::DeviceCreateInfo;
 using impl::CreateDevice;
-using impl::CreateSwapChainForHwnd;
+using impl::CreateSwapChainForWindow;
 using impl::SwapChainProvider;
 using impl::SetSwapChainProvider;
 using impl::EndSwapChain;
@@ -600,7 +603,6 @@ using impl::SdkWaitFunction;
 using impl::SwapChainGateFunction;
 using impl::kSwapChainGateLimitMs;
 using impl::LockPumping;
-using impl::WaitForSentMessages;
 using impl::NativeQueue;
 using impl::SetAdaptiveVsync;
 using impl::SetNextPresentId;

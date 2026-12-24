@@ -42,7 +42,7 @@ public:
     // What holds over every pass until it is taken back; then the state is the pass's own again.
     void OverrideScissoring(bool bOverride, BOOL bValue = TRUE);
     // The depth bias shadow casters are drawn with.
-    void OverrideDepthBias(bool bOverride, INT bias = 0, float slope = 0.f, float clamp = 0.f);
+    void OverrideDepthBias(bool bOverride, int bias = 0, float slope = 0.f, float clamp = 0.f);
     // Counter-clockwise front faces, each state's cull mode kept: the draws of a mirrored world matrix.
     void OverrideFrontCCW(bool bOverride);
     bool FrontCCWOverridden() const { return m_bOverrideFrontCCW; }
@@ -56,7 +56,7 @@ private:
         static auto make(const Desc& desc) { return StateUtils::MakeState(desc); }
     };
 
-    void PutDepthBias(INT bias, float slope, float clamp);
+    void PutDepthBias(int bias, float slope, float clamp);
 
     EditedState<gvk::RasterizerState, gvk::RasterizerDesc, Device> m_raster;
     EditedState<gvk::DepthStencilState, gvk::DepthStencilDesc, Device> m_depth;
@@ -69,7 +69,7 @@ private:
     bool m_bOverrideScissoring{};
     BOOL m_bOverrideScissoringValue{};
     bool m_bOverrideDepthBias{};
-    INT m_iDepthBias{};
+    int m_iDepthBias{};
     float m_fSlopeDepthBias{};
     float m_fDepthBiasClamp{};
     bool m_bOverrideFrontCCW{};

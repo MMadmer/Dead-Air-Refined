@@ -76,7 +76,7 @@ SEEDS(chunk_map)
     map.chunks.back().length = 100;
     const std::string path = fuzz::game_folder() + "map.chunks";
     std::string error;
-    ContentChunks::WriteMap(path, map, error);
+    ContentChunks::WriteMap(Platform::native_path(path.c_str()), map, error);
     if (IReader* file = FS.r_open(path.c_str()))
     {
         seeds.add(fuzz::Bytes(static_cast<const u8*>(file->begin()), file->length()));

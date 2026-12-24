@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // The Vulkan entry points of xrVulkan, resolved at runtime: xrEngine.exe imports every renderer module
-// statically and must still start where vulkan-1.dll is missing. Global functions come from the loader,
+// statically and must still start where Vulkan is missing. Global functions come from the loader,
 // instance functions from vkGetInstanceProcAddr, device functions from vkGetDeviceProcAddr (no loader
 // trampoline on the hot path). Extension functions are null when the extension was not enabled.
 #pragma once
@@ -10,10 +10,6 @@
 #ifndef VK_NO_PROTOTYPES
 #define VK_NO_PROTOTYPES
 #endif
-#ifndef VK_USE_PLATFORM_WIN32_KHR
-#define VK_USE_PLATFORM_WIN32_KHR
-#endif
-#include <windows.h>
 #include <vulkan/vulkan.h>
 
 namespace gvk::impl
@@ -40,7 +36,6 @@ namespace gvk::impl
     X(vkEnumerateDeviceExtensionProperties) \
     X(vkCreateDevice) \
     X(vkGetDeviceProcAddr) \
-    X(vkCreateWin32SurfaceKHR) \
     X(vkDestroySurfaceKHR) \
     X(vkGetPhysicalDeviceSurfaceSupportKHR) \
     X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) \
@@ -222,8 +217,10 @@ struct Api
     XRVK_DEVICE_FUNCTIONS(XRVK_DECLARE)
 #undef XRVK_DECLARE
     PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = nullptr;
+    // Platform::surface_call: null where the library of the windows makes the surfaces.
+    PFN_vkVoidFunction makeSurface = nullptr;
 
-    // vulkan-1.dll and the global functions. Thread-safe, idempotent; false when Vulkan is not available.
+    // Vulkan's library and the global functions. Thread-safe, idempotent; false when Vulkan is not available.
     bool LoadLoader();
     // Instance functions of `instance` (functions of extensions not enabled stay null).
     void LoadInstance(VkInstance instance);

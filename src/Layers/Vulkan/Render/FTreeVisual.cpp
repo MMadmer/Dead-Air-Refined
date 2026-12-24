@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/env/Wind.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/Environment.h"
 #include "xrCore/FMesh.hpp"
@@ -355,7 +356,6 @@ void FTreeVisual::UpdateWindState() const
 
     // wind_dbg: one tree's response against its target, twice a second, so the ring-down can
     // be read as numbers rather than trusted from a screenshot.
-    extern int ps_e_wind_dbg;
     if (ps_e_wind_dbg)
     {
         static std::mutex debug_lock;

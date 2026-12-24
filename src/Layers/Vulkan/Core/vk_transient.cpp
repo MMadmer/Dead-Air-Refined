@@ -148,7 +148,7 @@ bool QueryTransientNeeds(gvk::Device* device, const gvk::Texture2DDesc& desc, Tr
     return true;
 }
 
-TransientHeap* CreateTransientHeap(gvk::Device* device, UINT64 size, UINT typeBits)
+TransientHeap* CreateTransientHeap(gvk::Device* device, u64 size, u32 typeBits)
 {
     return IsLayerDevice(device) ? TransientHeap::Create(Device::From(device), size, typeBits) : nullptr;
 }
@@ -159,7 +159,7 @@ void ReleaseTransientHeap(TransientHeap* heap)
         heap->Release();
 }
 
-gvk::Result CreateTransientTexture(TransientHeap* heap, UINT64 offset, UINT passes, const gvk::Texture2DDesc& desc,
+gvk::Result CreateTransientTexture(TransientHeap* heap, u64 offset, u32 passes, const gvk::Texture2DDesc& desc,
     gvk::Texture2D** texture)
 {
     if (!texture)

@@ -158,7 +158,7 @@ void CStateManager::OverrideScissoring(bool bOverride, BOOL bValue)
     EnableScissoring(bOverride ? bValue : m_raster.own_desc().ScissorEnable);
 }
 
-void CStateManager::PutDepthBias(INT bias, float slope, float clamp)
+void CStateManager::PutDepthBias(int bias, float slope, float clamp)
 {
     gvk::RasterizerDesc& desc = m_raster.desc();
     m_raster.put(desc.DepthBias, bias);
@@ -166,7 +166,7 @@ void CStateManager::PutDepthBias(INT bias, float slope, float clamp)
     m_raster.put(desc.DepthBiasClamp, clamp);
 }
 
-void CStateManager::OverrideDepthBias(bool bOverride, INT bias, float slope, float clamp)
+void CStateManager::OverrideDepthBias(bool bOverride, int bias, float slope, float clamp)
 {
     m_bOverrideDepthBias = bOverride;
     m_iDepthBias = bias;

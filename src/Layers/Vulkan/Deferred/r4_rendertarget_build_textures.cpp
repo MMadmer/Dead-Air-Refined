@@ -215,12 +215,12 @@ void CRenderTarget::build_textures()
             R_ASSERT(gvk::image::generate_mips_point(img, 0, mips));
 
             xr_vector<gvk::SubresourceData> levels;
-            levels.push_back({ img.pixels, static_cast<UINT>(img.row_pitch), 0 });
+            levels.push_back({ img.pixels, static_cast<u32>(img.row_pitch), 0 });
             for (const gvk::image::Image& mip : mips)
-                levels.push_back({ mip.pixels.data(), static_cast<UINT>(mip.row_pitch), 0 });
+                levels.push_back({ mip.pixels.data(), static_cast<u32>(mip.row_pitch), 0 });
 
             gvk::Texture2DDesc descMipped = desc;
-            descMipped.MipLevels = static_cast<UINT>(levels.size());
+            descMipped.MipLevels = static_cast<u32>(levels.size());
             R_CHK(HW.pDevice->CreateTexture2D(&descMipped, levels.data(), &t_noise_surf_mipped));
 
             t_noise_mipped = RImplementation.Resources->_CreateTexture(r2_jitter_mipped);

@@ -6,6 +6,8 @@
 // entry points, which the layer calls in place of the driver's (da_streamline_vk_device_proc). Resources are
 // tagged per frame (frame tokens).
 
+#include "xrCore/Platform/Windows/Headers.h"
+
 #include "stdafx.h"
 
 #include "da_streamline_sl.h"
@@ -62,9 +64,9 @@ struct streamline_state
     u32 refreshRate{};  // of the display, while a frame limit takes the place of vsync (0: it does not)
     bool reflexApplied{};
     sl::ReflexMode appliedMode{ sl::ReflexMode::eOff };
-    UINT appliedChain{}; // the swap chain it was given for (gvk::SwapChainGeneration)
+    u32 appliedChain{}; // the swap chain it was given for (gvk::SwapChainGeneration)
 
-    UINT pingMessage{};
+    u32 pingMessage{};
     std::atomic<bool> pingPending{};
 
 };
@@ -217,35 +219,35 @@ bool query_hags(const LUID& luid)
     struct open_from_luid
     {
         LUID AdapterLuid;
-        UINT hAdapter;
+        u32 hAdapter;
     };
     struct query_adapter_info
     {
-        UINT hAdapter;
-        UINT Type;
+        u32 hAdapter;
+        u32 Type;
         void* pPrivateDriverData;
-        UINT PrivateDriverDataSize;
+        u32 PrivateDriverDataSize;
     };
     struct close_adapter
     {
-        UINT hAdapter;
+        u32 hAdapter;
     };
-    constexpr UINT kmt_wddm_2_7_caps = 70;     // KMTQAITYPE_WDDM_2_7_CAPS
-    constexpr UINT kmt_hw_sch_enabled = 1u << 1; // D3DKMT_WDDM_2_7_CAPS::HwSchEnabled
+    constexpr u32 kmt_wddm_2_7_caps = 70;     // KMTQAITYPE_WDDM_2_7_CAPS
+    constexpr u32 kmt_hw_sch_enabled = 1u << 1; // D3DKMT_WDDM_2_7_CAPS::HwSchEnabled
 
     const HMODULE gdi = GetModuleHandleW(L"gdi32.dll");
     if (!gdi)
         return false;
-    const auto open = reinterpret_cast<LONG(APIENTRY*)(open_from_luid*)>(GetProcAddress(gdi, "D3DKMTOpenAdapterFromLuid"));
-    const auto query = reinterpret_cast<LONG(APIENTRY*)(const query_adapter_info*)>(GetProcAddress(gdi, "D3DKMTQueryAdapterInfo"));
-    const auto close = reinterpret_cast<LONG(APIENTRY*)(const close_adapter*)>(GetProcAddress(gdi, "D3DKMTCloseAdapter"));
+    const auto open = reinterpret_cast<s32(APIENTRY*)(open_from_luid*)>(GetProcAddress(gdi, "D3DKMTOpenAdapterFromLuid"));
+    const auto query = reinterpret_cast<s32(APIENTRY*)(const query_adapter_info*)>(GetProcAddress(gdi, "D3DKMTQueryAdapterInfo"));
+    const auto close = reinterpret_cast<s32(APIENTRY*)(const close_adapter*)>(GetProcAddress(gdi, "D3DKMTCloseAdapter"));
     if (!open || !query || !close)
         return false;
 
     open_from_luid adapter{ luid, 0 };
     if (open(&adapter) < 0)
         return false;
-    UINT caps = 0;
+    u32 caps = 0;
     const query_adapter_info info{ adapter.hAdapter, kmt_wddm_2_7_caps, &caps, sizeof(caps) };
     const bool known = query(&info) >= 0;
     const close_adapter closing{ adapter.hAdapter };
@@ -259,7 +261,7 @@ bool sl_load()
         return true;
 
     wchar_t path[MAX_PATH]{};
-    const DWORD length = GetModuleFileNameW(nullptr, path, DWORD(std::size(path)));
+    const u32 length = GetModuleFileNameW(nullptr, path, u32(std::size(path)));
     wchar_t* slash = length && length < std::size(path) ? wcsrchr(path, L'\\') : nullptr;
     if (!slash)
         return false;
@@ -352,7 +354,7 @@ u32 sl_unlock_failures(pcstr with)
 {
     wchar_t wide[128]{}, stored[128]{};
     MultiByteToWideChar(CP_UTF8, 0, with, -1, wide, int(std::size(wide)));
-    GetPrivateProfileStringW(L"Grizzly", L"UnlockedWith", L"", stored, DWORD(std::size(stored)), sl_unlock_settings());
+    GetPrivateProfileStringW(L"Grizzly", L"UnlockedWith", L"", stored, u32(std::size(stored)), sl_unlock_settings());
     return wcscmp(wide, stored) ? 0 : GetPrivateProfileIntW(L"Grizzly", L"Failures", 0, sl_unlock_settings());
 }
 
@@ -511,7 +513,7 @@ void sl_apply_reflex()
     // DLSS frame generation does not run without the low latency mode.
     const sl::ReflexMode mode =
         g_sl.dlssgPaced && g_sl.lowLatency == sl::ReflexMode::eOff ? sl::ReflexMode::eLowLatency : g_sl.lowLatency;
-    const UINT chain = gvk::SwapChainGeneration(HW.m_pSwapChain);
+    const u32 chain = gvk::SwapChainGeneration(HW.m_pSwapChain);
     if (g_sl.reflexApplied && g_sl.appliedMode == mode && g_sl.appliedChain == chain)
         return;
     if (!g_sl.reflexApplied || g_sl.appliedMode != mode)
@@ -773,15 +775,15 @@ void sl_settle()
 
 void da_streamline_init(const gvk::AdapterDesc& desc)
 {
-    g_sl.luid = desc.AdapterLuid;
-    g_sl.hags = query_hags(desc.AdapterLuid);
+    g_sl.luid = std::bit_cast<LUID>(desc.Id.luid);
+    g_sl.hags = query_hags(g_sl.luid);
     if (g_sl.initialised || g_sl.start.joinable())
         return;
     // Everything Streamline offers here needs an NVIDIA adapter.
     if (desc.VendorId != da_vendor_nvidia || strstr(Core.Params, "-no_streamline"))
         return;
     xr_sprintf(g_sl_facts.key, "%04X-%08X-%llX-%d.%d.%d-%s-%d-%d", desc.DeviceId, desc.SubSysId,
-        u64(desc.DriverVersion.QuadPart), SL_VERSION_MAJOR, SL_VERSION_MINOR, SL_VERSION_PATCH, DAR_VERSION_STRING,
+        desc.DriverVersion, SL_VERSION_MAJOR, SL_VERSION_MINOR, SL_VERSION_PATCH, DAR_VERSION_STRING,
         int(g_sl.hags), int(ps_r__framegen >= 2));
     g_sl_facts.read();
     g_sl.started = false;
@@ -892,7 +894,7 @@ void da_streamline_shutdown()
     g_sl.pingMessage = 0;
 }
 
-void da_streamline_window_message(UINT message)
+void da_streamline_window_message(u32 message)
 {
     if (message && message == g_sl.pingMessage)
         g_sl.pingPending = true;

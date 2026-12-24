@@ -191,6 +191,8 @@ void CTexture::surface_set(gvk::Resource* surf)
             case gvk::FORMAT_R16_TYPELESS:
                 ViewDesc.Format = gvk::FORMAT_R16_FLOAT;
                 break;
+
+            default: break;
             }
 
             CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, &ViewDesc, &srv_all));

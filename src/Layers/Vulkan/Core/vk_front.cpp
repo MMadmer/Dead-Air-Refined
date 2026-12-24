@@ -12,16 +12,16 @@ namespace gvk::impl
 namespace
 {
 // The views or the samplers of a stage: up to Direct3D 11's slot count per call.
-constexpr UINT kMaxArray = gvk::COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT; // 128
+constexpr u32 kMaxArray = gvk::COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT; // 128
 
 template <class T>
-using ArraySetter = void (Context::*)(gvk::Stage, UINT, UINT, T* const*);
+using ArraySetter = void (Context::*)(gvk::Stage, u32, u32, T* const*);
 
 template <class T, ArraySetter<T> M>
 struct SetArray final : StreamCommand
 {
     gvk::Stage stage = gvk::Stage::VS;
-    UINT start = 0, num = 0;
+    u32 start = 0, num = 0;
     T* items[1];
     static void Exec(Context& c, StreamCommand* self)
     {
@@ -31,7 +31,7 @@ struct SetArray final : StreamCommand
 };
 
 template <class T, ArraySetter<T> M>
-void PushArray(CommandStream* stream, gvk::Stage stage, UINT start, UINT num, T* const* items)
+void PushArray(CommandStream* stream, gvk::Stage stage, u32 start, u32 num, T* const* items)
 {
     using Cmd = SetArray<T, M>;
     num = (std::min)(num, kMaxArray);
@@ -51,8 +51,8 @@ void PushArray(CommandStream* stream, gvk::Stage stage, UINT start, UINT num, T*
 void FillMapped(gvk::MappedSubresource* mapped, void* data, u64 rowPitch, u64 depthPitch)
 {
     mapped->pData = data;
-    mapped->RowPitch = UINT(rowPitch);
-    mapped->DepthPitch = UINT(depthPitch);
+    mapped->RowPitch = u32(rowPitch);
+    mapped->DepthPitch = u32(depthPitch);
 }
 
 Query* AsQuery(gvk::Asynchronous* async)
@@ -109,31 +109,31 @@ FrontContext::~FrontContext()
     delete m_annotation;
 }
 
-ULONG FrontContext::AddRef()
+u32 FrontContext::AddRef()
 {
     return m_refs.fetch_add(1, std::memory_order_relaxed) + 1;
 }
 
-ULONG FrontContext::Release()
+u32 FrontContext::Release()
 {
     // The device owns the front (it goes with the recording thread at the device's shutdown).
-    const ULONG refs = m_refs.fetch_sub(1, std::memory_order_acq_rel) - 1;
+    const u32 refs = m_refs.fetch_sub(1, std::memory_order_acq_rel) - 1;
     return refs;
 }
 
 // ---- bindings -----------------------------------------------------------------------------------
 
-void FrontContext::SetShaderResources(gvk::Stage stage, UINT start, UINT num, gvk::ShaderResourceView* const* views)
+void FrontContext::SetShaderResources(gvk::Stage stage, u32 start, u32 num, gvk::ShaderResourceView* const* views)
 {
     PushArray<gvk::ShaderResourceView, &Context::SetShaderResources>(m_stream, stage, start, num, views);
 }
 
-void FrontContext::SetSamplers(gvk::Stage stage, UINT start, UINT num, gvk::SamplerState* const* samplers)
+void FrontContext::SetSamplers(gvk::Stage stage, u32 start, u32 num, gvk::SamplerState* const* samplers)
 {
     PushArray<gvk::SamplerState, &Context::SetSamplers>(m_stream, stage, start, num, samplers);
 }
 
-UINT64 FrontContext::Frame()
+u64 FrontContext::Frame()
 {
     // Not while a mapped texture waits for its Unmap: its memory belongs to the frame it was mapped in.
     if (m_textureMaps.empty())
@@ -141,16 +141,16 @@ UINT64 FrontContext::Frame()
     return m_stream->Frame();
 }
 
-bool FrontContext::WriteConstants(const void* data, UINT bytes, gvk::Constants& constants)
+bool FrontContext::WriteConstants(const void* data, u32 bytes, gvk::Constants& constants)
 {
     return WriteFrameConstants(m_upload, m_stream->Frame(), data, bytes, constants);
 }
 
-void FrontContext::SetConstants(const gvk::ConstantBinding* bindings, UINT count)
+void FrontContext::SetConstants(const gvk::ConstantBinding* bindings, u32 count)
 {
     struct Cmd final : StreamCommand
     {
-        UINT count = 0;
+        u32 count = 0;
         gvk::ConstantBinding bindings[1];
         static void Exec(Context& c, StreamCommand* self)
         {
@@ -184,15 +184,15 @@ void FrontContext::IASetInputLayout(gvk::InputLayout* layout)
     m_stream->Run([layout](Context& c) { c.Context::IASetInputLayout(layout); });
 }
 
-void FrontContext::IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffers, const UINT* strides,
-    const UINT* offsets)
+void FrontContext::IASetVertexBuffers(u32 start, u32 num, gvk::Buffer* const* buffers, const u32* strides,
+    const u32* offsets)
 {
     struct Cmd final : StreamCommand
     {
-        UINT start = 0, num = 0;
+        u32 start = 0, num = 0;
         gvk::Buffer* buffers[kMaxVBs];
-        UINT strides[kMaxVBs];
-        UINT offsets[kMaxVBs];
+        u32 strides[kMaxVBs];
+        u32 offsets[kMaxVBs];
         static void Exec(Context& c, StreamCommand* self)
         {
             auto* cmd = static_cast<Cmd*>(self);
@@ -204,7 +204,7 @@ void FrontContext::IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* 
     cmd->run = &Cmd::Exec;
     cmd->start = start;
     cmd->num = num;
-    for (UINT i = 0; i < num; ++i)
+    for (u32 i = 0; i < num; ++i)
     {
         cmd->buffers[i] = buffers ? buffers[i] : nullptr;
         cmd->strides[i] = strides ? strides[i] : 0;
@@ -213,7 +213,7 @@ void FrontContext::IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* 
     m_stream->Commit(cmd, sizeof(Cmd));
 }
 
-void FrontContext::IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, UINT offset)
+void FrontContext::IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, u32 offset)
 {
     m_stream->Run([buffer, format, offset](Context& c) { c.Context::IASetIndexBuffer(buffer, format, offset); });
 }
@@ -233,15 +233,15 @@ void FrontContext::EndPass()
     m_stream->Run([](Context& c) { c.Context::EndPass(); });
 }
 
-void FrontContext::CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs,
-    const UINT* initialCounts)
+void FrontContext::CSSetUnorderedAccessViews(u32 start, u32 num, gvk::UnorderedAccessView* const* uavs,
+    const u32* initialCounts)
 {
     struct Cmd final : StreamCommand
     {
-        UINT start = 0, num = 0;
+        u32 start = 0, num = 0;
         bool hasCounts = false;
         gvk::UnorderedAccessView* uavs[kMaxUAVs];
-        UINT counts[kMaxUAVs];
+        u32 counts[kMaxUAVs];
         static void Exec(Context& c, StreamCommand* self)
         {
             auto* cmd = static_cast<Cmd*>(self);
@@ -254,7 +254,7 @@ void FrontContext::CSSetUnorderedAccessViews(UINT start, UINT num, gvk::Unordere
     cmd->start = start;
     cmd->num = num;
     cmd->hasCounts = initialCounts != nullptr;
-    for (UINT i = 0; i < num; ++i)
+    for (u32 i = 0; i < num; ++i)
     {
         cmd->uavs[i] = uavs ? uavs[i] : nullptr;
         cmd->counts[i] = initialCounts ? initialCounts[i] : ~0u;
@@ -262,15 +262,15 @@ void FrontContext::CSSetUnorderedAccessViews(UINT start, UINT num, gvk::Unordere
     m_stream->Commit(cmd, sizeof(Cmd));
 }
 
-void FrontContext::OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UINT sampleMask)
+void FrontContext::OMSetBlendState(gvk::BlendState* state, const float factor[4], u32 sampleMask)
 {
-    std::array<FLOAT, 4> f{1.f, 1.f, 1.f, 1.f};
+    std::array<float, 4> f{1.f, 1.f, 1.f, 1.f};
     if (factor)
         std::memcpy(f.data(), factor, sizeof(f));
     m_stream->Run([state, f, sampleMask](Context& c) { c.Context::OMSetBlendState(state, f.data(), sampleMask); });
 }
 
-void FrontContext::OMSetDepthStencilState(gvk::DepthStencilState* state, UINT stencilRef)
+void FrontContext::OMSetDepthStencilState(gvk::DepthStencilState* state, u32 stencilRef)
 {
     m_stream->Run([state, stencilRef](Context& c) { c.Context::OMSetDepthStencilState(state, stencilRef); });
 }
@@ -280,7 +280,7 @@ void FrontContext::RSSetState(gvk::RasterizerState* state)
     m_stream->Run([state](Context& c) { c.Context::RSSetState(state); });
 }
 
-void FrontContext::RSSetViewports(UINT num, const gvk::Viewport* viewports)
+void FrontContext::RSSetViewports(u32 num, const gvk::Viewport* viewports)
 {
     if (!viewports)
         num = 0;
@@ -296,7 +296,7 @@ void FrontContext::RSSetViewports(UINT num, const gvk::Viewport* viewports)
     m_stream->Run([num, v](Context& c) { c.Context::RSSetViewports(num, v.data()); });
 }
 
-void FrontContext::RSSetScissorRects(UINT num, const gvk::Rect* rects)
+void FrontContext::RSSetScissorRects(u32 num, const gvk::Rect* rects)
 {
     if (!rects)
         num = 0;
@@ -314,61 +314,61 @@ void FrontContext::RSSetScissorRects(UINT num, const gvk::Rect* rects)
 
 // ---- draws and dispatches -----------------------------------------------------------------------
 
-void FrontContext::Draw(UINT vertexCount, UINT startVertex)
+void FrontContext::Draw(u32 vertexCount, u32 startVertex)
 {
     m_stream->Run([vertexCount, startVertex](Context& c) { c.Context::Draw(vertexCount, startVertex); });
 }
 
-void FrontContext::DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex)
+void FrontContext::DrawIndexed(u32 indexCount, u32 startIndex, int baseVertex)
 {
     m_stream->Run([indexCount, startIndex, baseVertex](Context& c) { c.Context::DrawIndexed(indexCount, startIndex, baseVertex); });
 }
 
-void FrontContext::DrawIndexedInstanced(UINT indexCountPerInstance, UINT instanceCount, UINT startIndex,
-    INT baseVertex, UINT startInstance)
+void FrontContext::DrawIndexedInstanced(u32 indexCountPerInstance, u32 instanceCount, u32 startIndex,
+    int baseVertex, u32 startInstance)
 {
     m_stream->Run([=](Context& c) {
         c.Context::DrawIndexedInstanced(indexCountPerInstance, instanceCount, startIndex, baseVertex, startInstance);
     });
 }
 
-void FrontContext::Dispatch(UINT x, UINT y, UINT z)
+void FrontContext::Dispatch(u32 x, u32 y, u32 z)
 {
     m_stream->Run([x, y, z](Context& c) { c.Context::Dispatch(x, y, z); });
 }
 
-void FrontContext::DispatchIndirect(gvk::Buffer* args, UINT offset)
+void FrontContext::DispatchIndirect(gvk::Buffer* args, u32 offset)
 {
     m_stream->Run([args, offset](Context& c) { c.Context::DispatchIndirect(args, offset); });
 }
 
 // ---- clears, copies -----------------------------------------------------------------------------
 
-void FrontContext::ClearView(gvk::RenderTargetView* rtv, const FLOAT color[4])
+void FrontContext::ClearView(gvk::RenderTargetView* rtv, const float color[4])
 {
-    std::array<FLOAT, 4> v{};
+    std::array<float, 4> v{};
     if (color)
         std::memcpy(v.data(), color, sizeof(v));
     m_stream->Run([rtv, v](Context& c) { c.Context::ClearView(rtv, v.data()); });
 }
 
-void FrontContext::ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4])
+void FrontContext::ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const u32 values[4])
 {
-    std::array<UINT, 4> v{};
+    std::array<u32, 4> v{};
     if (values)
         std::memcpy(v.data(), values, sizeof(v));
     m_stream->Run([uav, v](Context& c) { c.Context::ClearUnorderedAccessViewUint(uav, v.data()); });
 }
 
-void FrontContext::ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const FLOAT values[4])
+void FrontContext::ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const float values[4])
 {
-    std::array<FLOAT, 4> v{};
+    std::array<float, 4> v{};
     if (values)
         std::memcpy(v.data(), values, sizeof(v));
     m_stream->Run([uav, v](Context& c) { c.Context::ClearUnorderedAccessViewFloat(uav, v.data()); });
 }
 
-void FrontContext::ClearView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil)
+void FrontContext::ClearView(gvk::DepthStencilView* dsv, u32 flags, float depth, u8 stencil)
 {
     m_stream->Run([=](Context& c) { c.Context::ClearView(dsv, flags, depth, stencil); });
 }
@@ -380,8 +380,8 @@ void FrontContext::NoteStagingWrite(gvk::Resource* dst)
         r->csWritePosition = m_stream->LastPosition();
 }
 
-void FrontContext::CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UINT y, UINT z,
-    gvk::Resource* src, UINT srcSub, const gvk::Box* box)
+void FrontContext::CopySubresourceRegion(gvk::Resource* dst, u32 dstSub, u32 x, u32 y, u32 z,
+    gvk::Resource* src, u32 srcSub, const gvk::Box* box)
 {
     const bool hasBox = box != nullptr;
     const gvk::Box b = box ? *box : gvk::Box{};
@@ -397,8 +397,8 @@ void FrontContext::CopyResource(gvk::Resource* dst, gvk::Resource* src)
 
 // ---- updates and maps ---------------------------------------------------------------------------
 
-void FrontContext::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box* box, const void* data,
-    UINT rowPitch, UINT depthPitch)
+void FrontContext::UpdateSubresource(gvk::Resource* dst, u32 dstSub, const gvk::Box* box, const void* data,
+    u32 rowPitch, u32 depthPitch)
 {
     if (!dst || !data)
         return;
@@ -409,8 +409,8 @@ void FrontContext::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk:
     {
         if (d->IsBuffer())
         {
-            const UINT from = box ? box->left : 0;
-            const UINT to = box ? box->right : UINT(d->byteWidth);
+            const u32 from = box ? box->left : 0;
+            const u32 to = box ? box->right : u32(d->byteWidth);
             if (to <= from || to > d->byteWidth)
                 return;
             if (d->usage == gvk::USAGE_DYNAMIC)
@@ -434,7 +434,7 @@ void FrontContext::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk:
     }
 }
 
-gvk::Result FrontContext::Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags,
+gvk::Result FrontContext::Map(gvk::Resource* resource, u32 subresource, gvk::Map type, u32 flags,
     gvk::MappedSubresource* mapped)
 {
     if (mapped)
@@ -524,7 +524,7 @@ gvk::Result FrontContext::Map(gvk::Resource* resource, UINT subresource, gvk::Ma
     }
 }
 
-gvk::Result FrontContext::MapStaging(gvk::Resource* resource, Resource* r, UINT sub, gvk::Map type, UINT flags,
+gvk::Result FrontContext::MapStaging(gvk::Resource* resource, Resource* r, u32 sub, gvk::Map type, u32 flags,
     gvk::MappedSubresource* mapped)
 {
     // A CPU write into staging memory orders against everything recorded: rare, done on the synchronised context.
@@ -580,7 +580,7 @@ gvk::Result FrontContext::MapStaging(gvk::Resource* resource, Resource* r, UINT 
     return gvk::Result::Ok;
 }
 
-void FrontContext::Unmap(gvk::Resource* resource, UINT subresource)
+void FrontContext::Unmap(gvk::Resource* resource, u32 subresource)
 {
     Resource* r = resource ? Resource::From(resource) : nullptr;
     if (!r || r->usage != gvk::USAGE_DYNAMIC || r->IsBuffer())
@@ -647,12 +647,12 @@ void FrontContext::End(gvk::Asynchronous* async)
         m_stream->Flush();
 }
 
-gvk::Result FrontContext::GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags)
+gvk::Result FrontContext::GetData(gvk::Asynchronous* async, void* data, u32 size, u32 flags)
 {
     if (!async)
         return gvk::Result::InvalidArgument;
     Query* q = AsQuery(async);
-    const UINT expected = q->GetDataSize();
+    const u32 expected = q->GetDataSize();
     if (data ? size != expected : size != 0)
         return gvk::Result::InvalidArgument;
     if (m_device->lost)

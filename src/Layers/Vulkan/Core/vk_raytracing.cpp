@@ -94,7 +94,7 @@ VkAccelerationStructureGeometryKHR TrianglesOf(const AccelTriangles& t)
     return g;
 }
 
-VkAccelerationStructureGeometryKHR InstancesOf(UINT64 address)
+VkAccelerationStructureGeometryKHR InstancesOf(u64 address)
 {
     VkAccelerationStructureGeometryKHR g{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR};
     g.geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR;
@@ -110,7 +110,7 @@ struct Geometry
     std::vector<VkAccelerationStructureGeometryKHR> geometry;
     std::vector<VkAccelerationStructureBuildRangeInfoKHR> ranges;
     std::vector<u32> primitives;
-    void Fill(const AccelTriangles* meshes, UINT count, UINT64 instances)
+    void Fill(const AccelTriangles* meshes, u32 count, u64 instances)
     {
         const u32 n = meshes ? count : 1;
         geometry.resize(n);
@@ -133,7 +133,7 @@ public:
     gvk::Buffer* storage = nullptr; // AddRef'd
     VkAccelerationStructureKHR handle = VK_NULL_HANDLE;
     VkDeviceAddress address = 0;
-    UINT64 size = 0;
+    u64 size = 0;
     bool top = false;
 };
 
@@ -142,7 +142,7 @@ class AccelSizeQuery
 public:
     Device* device = nullptr;
     VkQueryPool pool = VK_NULL_HANDLE;
-    UINT count = 0;
+    u32 count = 0;
 };
 
 // ---- the bindless set ---------------------------------------------------------------------------------------------
@@ -210,7 +210,7 @@ void Device::ShutdownBindless()
     bindless.free.clear();
 }
 
-UINT AllocateBindless(gvk::Device* device, UINT count)
+u32 AllocateBindless(gvk::Device* device, u32 count)
 {
     Device* d = BindlessDevice(device);
     if (!d || !count)
@@ -232,7 +232,7 @@ UINT AllocateBindless(gvk::Device* device, UINT count)
     return kBindlessInvalid;
 }
 
-void FreeBindless(gvk::Device* device, UINT index, UINT count)
+void FreeBindless(gvk::Device* device, u32 index, u32 count)
 {
     Device* d = BindlessDevice(device);
     if (!d || index == kBindlessInvalid || !count)
@@ -256,7 +256,7 @@ void FreeBindless(gvk::Device* device, UINT index, UINT count)
     });
 }
 
-void WriteBindless(gvk::Device* device, UINT index, gvk::ShaderResourceView* view)
+void WriteBindless(gvk::Device* device, u32 index, gvk::ShaderResourceView* view)
 {
     Device* d = BindlessDevice(device);
     if (!d || index >= d->bindless.capacity)
@@ -281,7 +281,7 @@ void WriteBindless(gvk::Device* device, UINT index, gvk::ShaderResourceView* vie
     g_vk.vkUpdateDescriptorSets(d->vk, 1, &w, 0, nullptr);
 }
 
-void WriteBindlessBuffer(gvk::Device* device, UINT index, gvk::Buffer* buffer)
+void WriteBindlessBuffer(gvk::Device* device, u32 index, gvk::Buffer* buffer)
 {
     Device* d = BindlessDevice(device);
     if (!d || index >= d->bindless.capacity)
@@ -303,7 +303,7 @@ void WriteBindlessBuffer(gvk::Device* device, UINT index, gvk::Buffer* buffer)
 
 // ---- push constants, buffers, upload memory, read states ------------------------------------------------------------
 
-void SetComputePushConstants(gvk::Context* context, const void* data, UINT size)
+void SetComputePushConstants(gvk::Context* context, const void* data, u32 size)
 {
     if (!context || !data || size > kRtPushConstantBytes)
         return;
@@ -321,14 +321,14 @@ void SetComputePushConstants(gvk::Context* context, const void* data, UINT size)
         apply(c);
 }
 
-gvk::Result CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const char* name, gvk::Buffer** out)
+gvk::Result CreateRtBuffer(gvk::Device* device, u64 size, const void* data, const char* name, gvk::Buffer** out)
 {
     *out = nullptr;
     Device* d = RtDevice(device);
     if (!d || !size || size > 0xFFFFFFF0ull)
         return gvk::Result::InvalidArgument;
     gvk::BufferDesc desc{};
-    desc.ByteWidth = UINT(AlignUp(size, 16));
+    desc.ByteWidth = u32(AlignUp(size, 16));
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.MiscFlags = kMiscRtBuffer;
     std::vector<u8> padded;
@@ -349,7 +349,7 @@ gvk::Result CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, c
     return made;
 }
 
-void FillNewBuffer(gvk::Buffer* buffer, UINT64 offset, const void* data, UINT64 size)
+void FillNewBuffer(gvk::Buffer* buffer, u64 offset, const void* data, u64 size)
 {
     if (!buffer || !size)
         return;
@@ -372,7 +372,7 @@ void AfterUse(gvk::Device* device, void* object, void (*action)(void*))
     });
 }
 
-UINT64 BufferAddress(gvk::Buffer* buffer)
+u64 BufferAddress(gvk::Buffer* buffer)
 {
     if (!buffer)
         return 0;
@@ -382,7 +382,7 @@ UINT64 BufferAddress(gvk::Buffer* buffer)
     return r->IsBuffer() && !r->Versioned() && r->address ? r->address + r->bufferOffset : 0;
 }
 
-UploadSpan AllocateUpload(gvk::Context* context, UINT64 size, UINT64 alignment)
+UploadSpan AllocateUpload(gvk::Context* context, u64 size, u64 alignment)
 {
     UploadSpan out;
     const ContextRef ref = ResolveContext(context);
@@ -390,7 +390,7 @@ UploadSpan AllocateUpload(gvk::Context* context, UINT64 size, UINT64 alignment)
     if (!d || d->lost || !size)
         return out;
     // Memory of the frame the caller writes: the writer's frame when it writes ahead.
-    const VkDeviceSize align = (std::max)(alignment, UINT64(16));
+    const VkDeviceSize align = (std::max)(alignment, u64(16));
     const UploadAlloc alloc = ref.front ? ref.front->AllocateFrame(size, align) :
                                           ref.direct->upload.Allocate(size, align, ref.direct->Frame());
     if (!alloc.cpu)
@@ -402,13 +402,13 @@ UploadSpan AllocateUpload(gvk::Context* context, UINT64 size, UINT64 alignment)
     return out;
 }
 
-void RequireRead(gvk::Context* context, gvk::Resource* const* resources, UINT count)
+void RequireRead(gvk::Context* context, gvk::Resource* const* resources, u32 count)
 {
     if (!resources || !count)
         return;
     std::vector<Resource*> list;
     list.reserve(count);
-    for (UINT i = 0; i < count; ++i)
+    for (u32 i = 0; i < count; ++i)
     {
         if (resources[i])
             list.push_back(Resource::From(resources[i]));
@@ -426,14 +426,14 @@ void RequireRead(gvk::Context* context, gvk::Resource* const* resources, UINT co
     }, false);
 }
 
-UINT64 TextureWriteGeneration(gvk::Device* device)
+u64 TextureWriteGeneration(gvk::Device* device)
 {
     return IsLayerDevice(device) ? Device::From(device)->textureWrites.load(std::memory_order_relaxed) : 0;
 }
 
 // ---- acceleration structures ------------------------------------------------------------------------------------
 
-bool AccelBuildSizes(gvk::Device* device, const AccelTriangles* geometry, UINT count, UINT flags, AccelSizes& out)
+bool AccelBuildSizes(gvk::Device* device, const AccelTriangles* geometry, u32 count, u32 flags, AccelSizes& out)
 {
     out = {};
     Device* d = RtDevice(device);
@@ -456,14 +456,14 @@ bool AccelBuildSizes(gvk::Device* device, const AccelTriangles* geometry, UINT c
     return out.result != 0;
 }
 
-Accel* CreateAccel(gvk::Device* device, bool top, UINT64 size, const char* name)
+Accel* CreateAccel(gvk::Device* device, bool top, u64 size, const char* name)
 {
     Device* d = RtDevice(device);
     if (!d || !size || size > 0xFFFFFFF0ull)
         return nullptr;
     // A raw SRV over its bytes carries the structure to the passes (CreateAccelView).
     gvk::BufferDesc desc{};
-    desc.ByteWidth = UINT(AlignUp(size, 256));
+    desc.ByteWidth = u32(AlignUp(size, 256));
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
     desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS | kMiscAccelStorage;
@@ -522,7 +522,7 @@ void ReleaseAccel(Accel* accel)
     delete accel;
 }
 
-UINT64 AccelAddress(const Accel* accel) { return accel ? accel->address : 0; }
+u64 AccelAddress(const Accel* accel) { return accel ? accel->address : 0; }
 
 gvk::Result CreateAccelView(Accel* accel, gvk::ShaderResourceView** view)
 {
@@ -532,7 +532,7 @@ gvk::Result CreateAccelView(Accel* accel, gvk::ShaderResourceView** view)
     gvk::ShaderResourceViewDesc desc{};
     desc.Format = gvk::FORMAT_R32_TYPELESS;
     desc.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
-    desc.BufferEx.NumElements = UINT(AlignUp(accel->size, 256) / 4);
+    desc.BufferEx.NumElements = u32(AlignUp(accel->size, 256) / 4);
     desc.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
     const gvk::Result made = accel->device->CreateShaderResourceView(accel->storage, &desc, view);
     if (gvk::Succeeded(made))
@@ -562,7 +562,7 @@ void BuildAccel(gvk::Context* context, const AccelBuild& build)
     });
 }
 
-void BuildAccels(gvk::Context* context, const AccelBuild* builds, UINT count)
+void BuildAccels(gvk::Context* context, const AccelBuild* builds, u32 count)
 {
     // One command for every build: the device may run them side by side (none may read another's result).
     struct Batch
@@ -572,7 +572,7 @@ void BuildAccels(gvk::Context* context, const AccelBuild* builds, UINT count)
     } batch;
     batch.geometry.reserve(count);
     batch.infos.reserve(count);
-    for (UINT i = 0; i < count; ++i)
+    for (u32 i = 0; i < count; ++i)
     {
         const AccelBuild& build = builds[i];
         if (!build.dst || !build.scratch || (build.update && !build.src))
@@ -635,7 +635,7 @@ void AccelBarrier(gvk::Context* context)
     });
 }
 
-AccelSizeQuery* CreateAccelSizeQuery(gvk::Device* device, UINT count)
+AccelSizeQuery* CreateAccelSizeQuery(gvk::Device* device, u32 count)
 {
     Device* d = RtDevice(device);
     if (!d || !count)
@@ -659,14 +659,14 @@ AccelSizeQuery* CreateAccelSizeQuery(gvk::Device* device, UINT count)
     return query;
 }
 
-void WriteCompactedSizes(gvk::Context* context, AccelSizeQuery* query, Accel* const* accels, UINT first, UINT count)
+void WriteCompactedSizes(gvk::Context* context, AccelSizeQuery* query, Accel* const* accels, u32 first, u32 count)
 {
     if (!query || !accels || first + count > query->count)
         return;
     // The structures are taken now (the caller's array lives only for this call); a null one (never built) keeps
     // its query unwritten.
     std::vector<VkAccelerationStructureKHR> handles(count);
-    for (UINT i = 0; i < count; ++i)
+    for (u32 i = 0; i < count; ++i)
         handles[i] = accels[i] ? accels[i]->handle : VK_NULL_HANDLE;
     const VkQueryPool pool = query->pool;
     RtRecord(context, [handles = std::move(handles), pool, first](Context* c) {
@@ -684,18 +684,18 @@ void WriteCompactedSizes(gvk::Context* context, AccelSizeQuery* query, Accel* co
     });
 }
 
-bool ReadCompactedSizes(AccelSizeQuery* query, UINT64* sizes, UINT count)
+bool ReadCompactedSizes(AccelSizeQuery* query, u64* sizes, u32 count)
 {
     if (!query || !sizes || count > query->count)
         return false;
     // Value and availability per query: an unwritten one reads 0, the result of a written one is there after the
     // flush that waited.
-    std::vector<UINT64> data(size_t(count) * 2, 0);
-    const VkResult result = g_vk.vkGetQueryPoolResults(query->device->vk, query->pool, 0, count, data.size() * sizeof(UINT64),
-        data.data(), 2 * sizeof(UINT64), VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);
+    std::vector<u64> data(size_t(count) * 2, 0);
+    const VkResult result = g_vk.vkGetQueryPoolResults(query->device->vk, query->pool, 0, count, data.size() * sizeof(u64),
+        data.data(), 2 * sizeof(u64), VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);
     if (result != VK_SUCCESS && result != VK_NOT_READY)
         return false;
-    for (UINT i = 0; i < count; ++i)
+    for (u32 i = 0; i < count; ++i)
         sizes[i] = data[size_t(i) * 2 + 1] ? data[size_t(i) * 2] : 0;
     return true;
 }

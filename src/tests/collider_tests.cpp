@@ -129,6 +129,37 @@ TEST(collider, a_ray_meets_what_every_shape_meets)
     CHECK(hits > asked / 50 && hits < asked, "%u of %u rays met something", hits, asked);
 }
 
+// The edge between a cap and the wall belongs to both: a ray at it goes no further, whichever of them rounding leaves it to.
+TEST(collider, a_ray_at_the_rim_of_a_cylinder_goes_no_further)
+{
+    tests::Random random{20261225};
+    u32 met = 0;
+    constexpr u32 rays = 200000;
+    for (u32 i = 0; i < rays; ++i)
+    {
+        Fcylinder cylinder;
+        cylinder.m_center = within(random, 2.f);
+        cylinder.m_direction = some_way(random);
+        cylinder.m_height = random(0.05f, 1.f);
+        cylinder.m_radius = random(0.03f, 0.3f);
+        Fvector up, right;
+        Fvector::generate_orthonormal_basis(cylinder.m_direction, up, right);
+        const float turn = random(0.f, PI_MUL_2);
+        const Fvector rim = Fvector()
+                                .mad(cylinder.m_center, cylinder.m_direction, (i % 2 ? .5f : -.5f) * cylinder.m_height)
+                                .mad(up, cylinder.m_radius * std::cos(turn))
+                                .mad(right, cylinder.m_radius * std::sin(turn));
+        const Fvector start = Fvector().mad(cylinder.m_center, some_way(random), 5.f);
+        const float far_off = start.distance_to(rim);
+        float range = 10.f;
+        if (cylinder.intersect(start, Fvector().sub(rim, start).normalize(), range) == Fcylinder::rpNone)
+            continue;
+        ++met;
+        CHECK(range < far_off + 0.01f, "%g past the rim", range - far_off);
+    }
+    CHECK(met > rays / 2, "%u of %u", met, rays);
+}
+
 // The normal of a shape stands out of it: a ray from outside goes against the one where it meets the shape.
 TEST(collider, a_normal_points_out)
 {
@@ -149,7 +180,8 @@ TEST(collider, a_normal_points_out)
             if (!shape.ray(start, dir, range, true))
                 continue;
             ++hits;
-            Fvector normal = shape.normal(Fvector().mad(start, dir, range));
+            const Fvector met = Fvector().mad(start, dir, range);
+            Fvector normal = shape.normal(met);
             normal.normalize();
             CHECK(normal.dotproduct(dir) < 0.01f, "type %u: %g", shape.type, normal.dotproduct(dir));
         }

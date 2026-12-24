@@ -4,13 +4,12 @@
 #include "ContentCommit.h"
 
 #include "ContentState.h"
+#include "Platform/Files.h"
 #include "xrNet/Hash.h"
 
 #include <algorithm>
 #include <chrono>
 #include <thread>
-
-#include <windows.h>
 
 namespace
 {
@@ -23,7 +22,7 @@ bool move_over(const std::filesystem::path& from, const std::filesystem::path& t
 {
     for (unsigned attempt = 0; attempt < MoveAttempts; ++attempt)
     {
-        if (MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        if (ContentFiles::MoveOver(from, to))
             return true;
         std::this_thread::sleep_for(MoveRetry);
     }
@@ -47,10 +46,10 @@ Result Run(const ContentManifest::Manifest& manifest, const ContentResolver::Pla
     std::filesystem::create_directories(paths.Database(), error);
     std::filesystem::create_directories(paths.Cache(), error);
 
-    // Across volumes MoveFileExW silently degrades to copy-and-delete, which doubles the peak
+    // Across volumes a move is a copy and a deletion, which doubles the peak
     // disk requirement the free-space check was sized against and stops being atomic. Refuse
     // rather than half-succeed at 5 GB.
-    if (!ContentResolver::SameVolume(paths.Cache(), paths.Database()))
+    if (!ContentFiles::SameVolume(paths.Cache(), paths.Database()))
     {
         result.error = "the content cache and the database directory are on different volumes";
         return result;

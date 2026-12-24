@@ -307,9 +307,7 @@ shared_str described_name(const shared_str& tex_name)
     pcstr at = name ? strstr(name, "@piece") : nullptr;
     if (!at)
         return tex_name;
-    string_path base;
-    strncpy_s(base, name, size_t(at - name));
-    return base;
+    return std::string(name, at).c_str();
 }
 } // namespace
 

@@ -104,11 +104,6 @@ std::uint64_t RequiredFreeBytes(const Plan& plan);
 // must treat as "unknown", never as "full".
 std::uint64_t FreeBytes(const std::filesystem::path& path);
 
-// The commit moves files from the cache into database\ with MoveFileExW, which is only atomic
-// within a volume. Across volumes it silently degrades into copy-and-delete, doubling the peak
-// disk requirement this plan was sized against.
-bool SameVolume(const std::filesystem::path& left, const std::filesystem::path& right);
-
 // Removes what the cache no longer needs: finished files that no live manifest wants, and
 // abandoned `.part` files. Never touches anything `plan` is about to use.
 void CollectCache(const ContentPaths::Layout& paths, const ContentManifest::Manifest& manifest,

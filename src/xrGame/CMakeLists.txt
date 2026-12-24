@@ -946,7 +946,6 @@ target_sources(xrGame PRIVATE
     script_game_object4.cpp
     script_game_object.cpp
     script_game_object.h
-    script_game_object_impl.h
     script_game_object_inventory_owner.cpp
     script_game_object_script2.cpp
     script_game_object_script3.cpp

@@ -31,7 +31,7 @@ void read_texture(fuzz::Bytes bytes)
                 continue;
             pixels = decoded;
         }
-        volatile u8 last = 0;
+        [[maybe_unused]] volatile u8 last = 0;
         for (const Subresource& part : image.subresources)
             if (const u64 size = u64(part.slice_pitch) * part.depth)
                 last = pixels[part.offset] ^ pixels.data()[part.offset + size - 1];

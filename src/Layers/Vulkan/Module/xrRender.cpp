@@ -26,7 +26,7 @@ bool xrRender_test_vulkan(pstr reason, size_t reasonSize);
 // The crash report's video memory lines: the figures the core keeps (gvk::NoteVideoMemory), safe in a crashed process.
 bool vulkan_gpu_memory(u32 vendorId, u32 deviceId, CrashGpuMemory& figures)
 {
-    UINT64 noted[4];
+    u64 noted[4];
     if (!gvk::NotedVideoMemory(vendorId, deviceId, noted))
         return false;
     figures.localBudget = noted[0];

@@ -19,7 +19,7 @@ namespace xray::render
 // A view's transform that ends on a screen of 0 to 1, its top first.
 inline Fmatrix screen_of(const Fmatrix& view)
 {
-    const Fmatrix to_screen = {0.5f, 0.f, 0.f, 0.f, 0.f, -0.5f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.5f, 0.5f, 0.f, 1.f};
+    const Fmatrix to_screen = {{0.5f, 0.f, 0.f}, 0.f, {0.f, -0.5f, 0.f}, 0.f, {0.f, 0.f, 1.f}, 0.f, {0.5f, 0.5f, 0.f}, 1.f};
     Fmatrix result;
     result.mul(to_screen, view);
     return result;

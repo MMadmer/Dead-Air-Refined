@@ -74,7 +74,7 @@ SetupLogging=yes
 CloseApplications=yes
 RestartApplications=no
 ; The running game creates this mutex (ContentPaths::GameMutexName, created in
-; src/xr_3da/entry_point.cpp), so install and uninstall
+; src/xr_3da/Platform/Windows/Main.cpp), so install and uninstall
 ; refuse while it has files open. Session-local rather than Global\: creating a global mutex
 ; needs a privilege a standard user does not reliably hold, and setup stays in the same session
 ; even when it elevates.

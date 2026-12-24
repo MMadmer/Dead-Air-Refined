@@ -18,15 +18,6 @@ struct Fcylinder
         return *this;
     }
 
-    enum ecode
-    {
-        cyl_cap,
-        cyl_wall,
-        cyl_none
-    };
-
-    int intersect(const Fvector3& start, const Fvector3& dir, float afT[2], ecode code[2]) const;
-
     enum ERP_Result : u32
     {
         rpNone = 0,

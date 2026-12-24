@@ -47,6 +47,14 @@ void Library::stay_loaded() const
         dlopen(map->l_name, RTLD_NOW | RTLD_NOLOAD | RTLD_NODELETE);
 }
 
+LoadedFile file_of(const void* address)
+{
+    Dl_info info{};
+    if (!address || !dladdr(address, &info) || !info.dli_fname)
+        return {};
+    return { info.dli_fname, reinterpret_cast<uintptr_t>(info.dli_fbase) };
+}
+
 u32 Library::redirect_calls(pcstr /*of*/, const std::function<void*(pcstr)>& chosen) const
 {
     const link_map* map = loaded(m_handle);

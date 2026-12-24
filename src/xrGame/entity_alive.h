@@ -19,7 +19,7 @@ private:
     u32 m_used_time;
 
 public:
-    virtual CEntityAlive* cast_entity_alive() { return this; }
+    virtual CEntityAlive* cast_entity_alive() override { return this; }
 
     bool m_bMobility;
     float m_fAccuracy;
@@ -53,27 +53,27 @@ public:
     virtual ~CEntityAlive();
 
     // Core events
-    virtual IFactoryObject* _construct();
-    virtual void Load(LPCSTR section);
-    virtual void reinit();
-    virtual void reload(LPCSTR section);
+    virtual IFactoryObject* _construct() override;
+    virtual void Load(LPCSTR section) override;
+    virtual void reinit() override;
+    virtual void reload(LPCSTR section) override;
 
     // object serialization
-    virtual void save(NET_Packet& output_packet);
-    virtual void load(IReader& input_packet);
+    virtual void save(NET_Packet& output_packet) override;
+    virtual void load(IReader& input_packet) override;
 
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual bool net_SaveRelevant();
+    virtual bool net_Spawn(CSE_Abstract* DC) override;
+    virtual void net_Destroy() override;
+    virtual bool net_SaveRelevant() override;
 
-    virtual void shedule_Update(u32 dt);
+    virtual void shedule_Update(u32 dt) override;
     float shedule_Scale() const override;
-    virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation);
-    virtual void destroy_anim_mov_ctrl();
+    virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation) override;
+    virtual void destroy_anim_mov_ctrl() override;
 
-    virtual void HitImpulse(float amount, Fvector& vWorldDir, Fvector& vLocalDir);
-    virtual void Hit(SHit* pHDS);
-    virtual void Die(IGameObject* who);
+    virtual void HitImpulse(float amount, Fvector& vWorldDir, Fvector& vLocalDir) override;
+    virtual void Hit(SHit* pHDS) override;
+    virtual void Die(IGameObject* who) override;
     virtual void g_WeaponBones(int& L, int& R1, int& R2) = 0;
     void set_lock_corpse(bool b_l_corpse);
     bool is_locked_corpse();
@@ -81,7 +81,7 @@ public:
     virtual float g_Radiation() const;
     virtual float SetfRadiation(float value);
 
-    virtual float CalcCondition(float hit);
+    virtual float CalcCondition(float hit) override;
 
     // Visibility related
     virtual float ffGetFov() const = 0;
@@ -92,14 +92,14 @@ public:
     // IC	CPHMovementControl*					PMovement					()						{return
     // m_PhysicMovementControl;}
 
-    virtual u16 PHGetSyncItemsNumber();
-    virtual CPHSynchronize* PHGetSyncItem(u16 item);
+    virtual u16 PHGetSyncItemsNumber() override;
+    virtual CPHSynchronize* PHGetSyncItem(u16 item) override;
 
-    virtual void PHGetLinearVell(Fvector& velocity);
-    virtual CPHSoundPlayer* ph_sound_player();
-    virtual CIKLimbsController* character_ik_controller();
-    virtual ICollisionHitCallback* get_collision_hit_callback();
-    virtual void set_collision_hit_callback(ICollisionHitCallback* cc);
+    virtual void PHGetLinearVell(Fvector& velocity) override;
+    virtual CPHSoundPlayer* ph_sound_player() override;
+    virtual CIKLimbsController* character_ik_controller() override;
+    virtual ICollisionHitCallback* get_collision_hit_callback() override;
+    virtual void set_collision_hit_callback(ICollisionHitCallback* cc) override;
 
 protected:
     // The bones whose wounds burn and drip.
@@ -163,7 +163,7 @@ private:
     bool b_eating;
 
 protected:
-    virtual CEntityConditionSimple* create_entity_condition(CEntityConditionSimple* ec);
+    virtual CEntityConditionSimple* create_entity_condition(CEntityConditionSimple* ec) override;
 
 public:
     IC CEntityCondition& conditions() const;
@@ -181,9 +181,9 @@ protected:
     u32 m_ef_detector_type;
 
 public:
-    virtual u32 ef_creature_type() const;
-    virtual u32 ef_weapon_type() const;
-    virtual u32 ef_detector_type() const;
+    virtual u32 ef_creature_type() const override;
+    virtual u32 ef_weapon_type() const override;
+    virtual u32 ef_detector_type() const override;
 
     virtual CVisualMemoryManager* visual_memory() const { return (0); }
 

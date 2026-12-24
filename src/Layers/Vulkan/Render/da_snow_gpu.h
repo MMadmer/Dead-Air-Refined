@@ -246,7 +246,7 @@ inline void dispatch(CBackend& cmd, const Compute& pass, u32 gx, u32 gy, u32 gz,
         cmd.set_Resource(gvk::Stage::CS, slot, srv);
     gvk::Context* context = HW.get_context(cmd.context_id);
     gvk::UnorderedAccessView* bound[4]{};
-    const UINT initial[4] = {~0u, ~0u, ~0u, ~0u};
+    const u32 initial[4] = {~0u, ~0u, ~0u, ~0u};
     u32 count = 0;
     for (gvk::UnorderedAccessView* uav : uavs)
         bound[count++] = uav;

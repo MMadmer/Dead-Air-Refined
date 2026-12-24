@@ -6,7 +6,7 @@
 // away and the scripts must go on.
 #include "xrCore/stdafx.h"
 
-#include "check.h"
+#include "tests/check.h"
 #include "xrCore/Platform/Windows/Headers.h"
 
 #include <lua.hpp>

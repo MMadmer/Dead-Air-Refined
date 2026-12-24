@@ -120,8 +120,9 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 | LZO | 2.10 | Packaged compatibility build using the dynamic MSVC runtime. On Linux the system's `liblzo2`, with the headers of `sdk`. |
 
 What the `linux-x64` preset takes from the distribution: Clang 21, CMake, Ninja, `liblzo2` and the development files of
-`libcurl` and OpenSSL 3 (`xrNet` below). Everything else is built from the
-same pinned sources as on Windows (`cmake/XRay.Dependencies.cmake`; what differs by the system is in
+`libcurl` and OpenSSL 3 (`xrNet` below). DXC's own Linux library lies in `Externals/dxc/bin/linux-x64`. Everything else is built from the
+same pinned sources as on Windows; SDL is built with its Vulkan part there (the renderer asks it for a surface), and LuaJIT
+with `Externals/LuaJIT-proj/script_files.h`, by which a script's `io.open` finds the files a Windows name means (`cmake/XRay.Dependencies.cmake`; what differs by the system is in
 `XRay.Dependencies.Windows.cmake` and `XRay.Dependencies.Linux.cmake`). The preset looks for libraries in the
 distribution alone, not beside the programs of `PATH`: under WSL those are the ones of Windows.
 

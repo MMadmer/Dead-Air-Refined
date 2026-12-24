@@ -11,7 +11,7 @@ struct SBaseEffector
 
 inline SBaseEffector::~SBaseEffector() = default;
 
-enum ECamEffectorType
+enum ECamEffectorType : int
 {
     // The values are ids that scripts pass too.
     cefDemo = 0,
@@ -20,7 +20,7 @@ enum ECamEffectorType
     cefNext
 };
 
-enum EEffectorPPType
+enum EEffectorPPType : int
 {
     ppeNext = 0,
 };

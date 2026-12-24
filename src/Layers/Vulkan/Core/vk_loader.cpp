@@ -2,39 +2,37 @@
 // Released under the MIT licence, see License.txt
 #include "vk_loader.h"
 
+#include "Layers/Vulkan/Platform/Surface.h"
+
+#include "xrCore/Platform/Library.h"
+
 #include <mutex>
 
 namespace gvk::impl
 {
 Api g_vk;
 
-namespace
-{
-std::mutex g_loaderLock;
-HMODULE g_module = nullptr;
-bool g_loaded = false;
-} // namespace
-
 bool Api::LoadLoader()
 {
-    std::lock_guard lock(g_loaderLock);
-    if (g_loaded)
+    static std::mutex loading;
+    static bool loaded = false;
+    std::lock_guard lock(loading);
+    if (loaded)
         return true;
-    if (!g_module)
-        g_module = LoadLibraryExW(L"vulkan-1.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
-    if (!g_module)
-        g_module = LoadLibraryW(L"vulkan-1.dll");
-    if (!g_module)
+    const Platform::Library library(Platform::vulkan_library());
+    if (!library)
         return false;
-    vkGetInstanceProcAddr = reinterpret_cast<PFN_vkGetInstanceProcAddr>(GetProcAddress(g_module, "vkGetInstanceProcAddr"));
+    // The drivers' threads live as long as the program.
+    library.stay_loaded();
+    vkGetInstanceProcAddr = library.find<PFN_vkGetInstanceProcAddr>("vkGetInstanceProcAddr");
     if (!vkGetInstanceProcAddr)
         return false;
 #define XRVK_LOAD_GLOBAL(name) name = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(nullptr, #name));
     XRVK_GLOBAL_FUNCTIONS(XRVK_LOAD_GLOBAL)
 #undef XRVK_LOAD_GLOBAL
     // vkEnumerateInstanceVersion is absent on a 1.0 loader; everything else must be there.
-    g_loaded = vkCreateInstance && vkEnumerateInstanceExtensionProperties && vkEnumerateInstanceLayerProperties;
-    return g_loaded;
+    loaded = vkCreateInstance && vkEnumerateInstanceExtensionProperties && vkEnumerateInstanceLayerProperties;
+    return loaded;
 }
 
 void Api::LoadInstance(VkInstance instance)
@@ -42,6 +40,7 @@ void Api::LoadInstance(VkInstance instance)
 #define XRVK_LOAD_INSTANCE(name) name = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(instance, #name));
     XRVK_INSTANCE_FUNCTIONS(XRVK_LOAD_INSTANCE)
 #undef XRVK_LOAD_INSTANCE
+    makeSurface = Platform::surface_call() ? vkGetInstanceProcAddr(instance, Platform::surface_call()) : nullptr;
 }
 
 void Api::LoadDevice(VkDevice device)

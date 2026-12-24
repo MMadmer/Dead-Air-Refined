@@ -96,8 +96,8 @@ constexpr u32 kBindingLimit = 96;
 // at this index (the shaders' kBindlessSet is moved here).
 constexpr u32 kComputeBindlessSet = 1;
 // Private MiscFlags of the lane's buffers (CreateRtBuffer, CreateAccel); no Direct3D 11 caller sets these bits.
-constexpr UINT kMiscRtBuffer = 0x40000000u;     // device address, build input, storage, 256-byte aligned
-constexpr UINT kMiscAccelStorage = 0x80000000u; // acceleration structure storage
+constexpr u32 kMiscRtBuffer = 0x40000000u;     // device address, build input, storage, 256-byte aligned
+constexpr u32 kMiscAccelStorage = 0x80000000u; // acceleration structure storage
 
 // Descriptor sets of the graphics pipeline layouts: the one with the blocks all the stages share, which keeps what is
 // bound to it from layout to layout, and one per stage in the order of gvk::Stage. Compute uses set 0.
@@ -687,8 +687,8 @@ template <class Iface>
 class DeviceChild : public Iface
 {
 public:
-    ULONG AddRef() override;
-    ULONG Release() override;
+    u32 AddRef() override;
+    u32 Release() override;
     void SetDebugName(const char* name) override;
 
     Device* Owner() const { return m_device; }
@@ -709,7 +709,7 @@ protected:
     virtual void OnDebugName(const char* /*name*/) {}
 
     Device* m_device;
-    std::atomic<ULONG> m_refs{1};
+    std::atomic<u32> m_refs{1};
     std::atomic<u32> m_burials{0};
 };
 
@@ -847,9 +847,9 @@ class Resource
 public:
     gvk::ResourceDimension dimension = gvk::RESOURCE_DIMENSION_UNKNOWN;
     gvk::Usage usage = gvk::USAGE_DEFAULT;
-    UINT bindFlags = 0;
-    UINT cpuAccess = 0;
-    UINT miscFlags = 0;
+    u32 bindFlags = 0;
+    u32 cpuAccess = 0;
+    u32 miscFlags = 0;
 
     // Images.
     VkImage image = VK_NULL_HANDLE;
@@ -1002,7 +1002,7 @@ private:
 // Creates the image of a texture (all three dimensions) and fills it (vk_objects.cpp). One placed in a heap holds nothing
 // before it takes its memory.
 gvk::Result InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32 width, u32 height, u32 depth,
-    u32 mips, u32 arraySize, gvk::Format format, gvk::Usage usage, UINT bind, UINT cpu, UINT misc,
+    u32 mips, u32 arraySize, gvk::Format format, gvk::Usage usage, u32 bind, u32 cpu, u32 misc,
     const gvk::SubresourceData* data, TransientHeap* heap = nullptr, VkDeviceSize offset = 0);
 // What the image of such a texture asks of memory, and whether it takes none but its own (vk_objects.cpp).
 bool NeedsOf(Device* device, const gvk::Texture2DDesc& desc, VkMemoryRequirements& needs, bool& alone);
@@ -1047,7 +1047,7 @@ public:
     std::mutex adaptLock;
     VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT;
     // DSV read-only flags (gvk::DSV_READ_ONLY_DEPTH/STENCIL).
-    UINT dsvFlags = 0;
+    u32 dsvFlags = 0;
     // Buffers: typed views (texel buffer views; a dynamic buffer's view follows its version), raw and
     // structured views (a byte range of the buffer).
     VkBufferView texelView = VK_NULL_HANDLE;
@@ -1116,7 +1116,7 @@ public:
     static gvk::Result Create(Device* device, gvk::Resource* resource, const gvk::UnorderedAccessViewDesc* desc, UnorderedAccessView** out);
     void GetResource(gvk::Resource** resource) override;
     void GetDesc(gvk::UnorderedAccessViewDesc* desc) override { *desc = m_desc; }
-    UINT uavFlags = 0;
+    u32 uavFlags = 0;
 
 private:
     explicit UnorderedAccessView(Device* device) : DeviceChild(device) {}
@@ -1229,7 +1229,7 @@ struct ShaderRef
 {
     Shader* shader = nullptr;
     Device* device = nullptr;
-    std::atomic<ULONG>* refs = nullptr;
+    std::atomic<u32>* refs = nullptr;
     gvk::Object* object = nullptr;
 };
 void PublishShader(const ShaderRef& ref);
@@ -1353,11 +1353,16 @@ private:
     GraphicsStages m_stages;
 };
 
+// Whether the physical device of those properties is that adapter.
+bool Is(const AdapterId& adapter, const VkPhysicalDeviceIDProperties& device);
+// Empty for a file that is not there, does not read or is larger than `most`.
+std::vector<u8> ReadWholeFile(const std::filesystem::path& path, size_t most);
+
 // Pipelines by content + the persistent VkPipelineCache. Thread-safe.
 class PipelineCache
 {
 public:
-    bool Init(Device* device, const wchar_t* path);
+    bool Init(Device* device, const std::filesystem::path& path);
     void Shutdown(); // saves
     void Save();
     // Returns null (and logs once) when the driver refuses the state.
@@ -1400,7 +1405,7 @@ private:
     Device* m_device = nullptr;
     VkPipelineCache m_cache = VK_NULL_HANDLE;
     std::atomic<bool> m_cacheLost{false}; // the driver faulted inside it: neither used, saved nor destroyed
-    std::wstring m_path;
+    std::filesystem::path m_path;
     std::shared_mutex m_lock;
     ByHash<VkPipeline> m_pipelines;
     ByHash<VkPipeline> m_vertexInput, m_preRaster, m_fragment, m_output; // libraries
@@ -1420,7 +1425,7 @@ class Query final : public DeviceChild<gvk::Query>
 {
 public:
     static gvk::Result Create(Device* device, const gvk::QueryDesc& desc, Query** out);
-    UINT GetDataSize();
+    u32 GetDataSize();
     void GetDesc(gvk::QueryDesc* desc) override { *desc = m_desc; }
 
     gvk::QueryDesc m_desc{};
@@ -1446,7 +1451,7 @@ private:
 };
 
 // GetData of a query whose End reached a submission: gvk::Result::NotReady while the GPU has not passed it.
-gvk::Result ReadQueryResult(Device* device, Query* q, void* data, UINT size);
+gvk::Result ReadQueryResult(Device* device, Query* q, void* data, u32 size);
 
 // Recorded work of a deferred context (FinishCommandList).
 class CommandList final : public DeviceChild<gvk::CommandList>
@@ -1577,11 +1582,11 @@ struct ImageUpload
     UploadAlloc staging;
 };
 // A colour clear's value as the view's format takes it.
-VkClearColorValue ColorValue(VkFormat format, const FLOAT color[4]);
+VkClearColorValue ColorValue(VkFormat format, const float color[4]);
 // Copies constants into `upload` (any thread with its own allocator).
-bool WriteFrameConstants(UploadAllocator& upload, u64 frame, const void* data, UINT bytes, gvk::Constants& out);
+bool WriteFrameConstants(UploadAllocator& upload, u64 frame, const void* data, u32 bytes, gvk::Constants& out);
 // Copies UpdateSubresource data of a texture into `upload` (any thread with its own allocator).
-bool StageImageUpload(Resource* d, UINT dstSub, const gvk::Box* box, const void* data, UINT rowPitch, UINT depthPitch,
+bool StageImageUpload(Resource* d, u32 dstSub, const gvk::Box* box, const void* data, u32 rowPitch, u32 depthPitch,
     UploadAllocator& upload, u64 frame, ImageUpload& out);
 
 class Context final : public DeviceChild<gvk::Context>
@@ -1591,46 +1596,46 @@ public:
     ~Context() override;
 
     // ---- gvk::Context ----
-    UINT64 Frame() override;
-    bool WriteConstants(const void* data, UINT bytes, gvk::Constants& constants) override;
-    void SetConstants(const gvk::ConstantBinding* bindings, UINT count) override;
-    void SetShaderResources(gvk::Stage stage, UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
-    void SetSamplers(gvk::Stage stage, UINT start, UINT num, gvk::SamplerState* const* samplers) override;
+    u64 Frame() override;
+    bool WriteConstants(const void* data, u32 bytes, gvk::Constants& constants) override;
+    void SetConstants(const gvk::ConstantBinding* bindings, u32 count) override;
+    void SetShaderResources(gvk::Stage stage, u32 start, u32 num, gvk::ShaderResourceView* const* views) override;
+    void SetSamplers(gvk::Stage stage, u32 start, u32 num, gvk::SamplerState* const* samplers) override;
     void SetProgram(gvk::Program* next) override;
-    void DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex) override;
-    void Draw(UINT vertexCount, UINT startVertex) override;
+    void DrawIndexed(u32 indexCount, u32 startIndex, int baseVertex) override;
+    void Draw(u32 vertexCount, u32 startVertex) override;
     void IASetInputLayout(gvk::InputLayout* layout) override;
-    void IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffers, const UINT* strides, const UINT* offsets) override;
-    void IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, UINT offset) override;
-    void DrawIndexedInstanced(UINT indexCountPerInstance, UINT instanceCount, UINT startIndex, INT baseVertex, UINT startInstance) override;
+    void IASetVertexBuffers(u32 start, u32 num, gvk::Buffer* const* buffers, const u32* strides, const u32* offsets) override;
+    void IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, u32 offset) override;
+    void DrawIndexedInstanced(u32 indexCountPerInstance, u32 instanceCount, u32 startIndex, int baseVertex, u32 startInstance) override;
     void IASetPrimitiveTopology(gvk::PrimitiveTopology topology) override;
     void BeginPass(const gvk::PassDesc& desc) override;
     void EndPass() override;
-    void OMSetBlendState(gvk::BlendState* state, const FLOAT blendFactor[4], UINT sampleMask) override;
-    void OMSetDepthStencilState(gvk::DepthStencilState* state, UINT stencilRef) override;
-    void Dispatch(UINT x, UINT y, UINT z) override;
-    void DispatchIndirect(gvk::Buffer* args, UINT offset) override;
+    void OMSetBlendState(gvk::BlendState* state, const float blendFactor[4], u32 sampleMask) override;
+    void OMSetDepthStencilState(gvk::DepthStencilState* state, u32 stencilRef) override;
+    void Dispatch(u32 x, u32 y, u32 z) override;
+    void DispatchIndirect(gvk::Buffer* args, u32 offset) override;
     void RSSetState(gvk::RasterizerState* state) override;
-    void RSSetViewports(UINT num, const gvk::Viewport* viewports) override;
-    void RSSetScissorRects(UINT num, const gvk::Rect* rects) override;
-    void CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs, const UINT* counts) override;
+    void RSSetViewports(u32 num, const gvk::Viewport* viewports) override;
+    void RSSetScissorRects(u32 num, const gvk::Rect* rects) override;
+    void CSSetUnorderedAccessViews(u32 start, u32 num, gvk::UnorderedAccessView* const* uavs, const u32* counts) override;
     void CSSetShader(gvk::ComputeShader* shader) override;
     gvk::DeviceContextType GetType() override;
 
-    gvk::Result Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped) override;
-    void Unmap(gvk::Resource* resource, UINT subresource) override;
+    gvk::Result Map(gvk::Resource* resource, u32 subresource, gvk::Map type, u32 flags, gvk::MappedSubresource* mapped) override;
+    void Unmap(gvk::Resource* resource, u32 subresource) override;
     void Begin(gvk::Asynchronous* async) override;
     void End(gvk::Asynchronous* async) override;
-    gvk::Result GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags) override;
-    void CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UINT y, UINT z,
-        gvk::Resource* src, UINT srcSub, const gvk::Box* box) override;
+    gvk::Result GetData(gvk::Asynchronous* async, void* data, u32 size, u32 flags) override;
+    void CopySubresourceRegion(gvk::Resource* dst, u32 dstSub, u32 x, u32 y, u32 z,
+        gvk::Resource* src, u32 srcSub, const gvk::Box* box) override;
     void CopyResource(gvk::Resource* dst, gvk::Resource* src) override;
-    void UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box* box,
-        const void* data, UINT rowPitch, UINT depthPitch) override;
-    void ClearView(gvk::RenderTargetView* rtv, const FLOAT color[4]) override;
-    void ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4]) override;
-    void ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const FLOAT values[4]) override;
-    void ClearView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil) override;
+    void UpdateSubresource(gvk::Resource* dst, u32 dstSub, const gvk::Box* box,
+        const void* data, u32 rowPitch, u32 depthPitch) override;
+    void ClearView(gvk::RenderTargetView* rtv, const float color[4]) override;
+    void ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const u32 values[4]) override;
+    void ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const float values[4]) override;
+    void ClearView(gvk::DepthStencilView* dsv, u32 flags, float depth, u8 stencil) override;
     void ExecuteCommandList(gvk::CommandList* list, BOOL restoreState) override;
     void ClearState() override;
     void Flush() override;
@@ -1687,8 +1692,8 @@ public:
     // SetFramePass (vk_api.h): a bit, none between two frames.
     u32 framePass = 0;
     const char* framePassName = nullptr;
-    void IndirectCount(bool indexed, gvk::Buffer* args, UINT offset, UINT maxCount, gvk::Buffer* count, UINT countOffset);
-    void IndexedRanges(const DrawRange* ranges, UINT count);
+    void IndirectCount(bool indexed, gvk::Buffer* args, u32 offset, u32 maxCount, gvk::Buffer* count, u32 countOffset);
+    void IndexedRanges(const DrawRange* ranges, u32 count);
     void ReleaseBindings();
 
     // ---- Direct3D 11-level state ----
@@ -1700,30 +1705,30 @@ public:
     struct VertexBufferBinding
     {
         gvk::Buffer* buffer = nullptr; // AddRef'd
-        UINT stride = 0;
-        UINT offset = 0;
+        u32 stride = 0;
+        u32 offset = 0;
     } vbs[kMaxVBs];
     gvk::Buffer* indexBuffer = nullptr; // AddRef'd
     gvk::Format indexFormat = gvk::FORMAT_R16_UINT;
-    UINT indexOffset = 0;
+    u32 indexOffset = 0;
     gvk::BlendState* blendState = nullptr;        // AddRef'd
-    FLOAT blendFactor[4]{1, 1, 1, 1};
-    UINT sampleMask = 0xffffffff;
+    float blendFactor[4]{1, 1, 1, 1};
+    u32 sampleMask = 0xffffffff;
     gvk::DepthStencilState* depthState = nullptr; // AddRef'd
-    UINT stencilRef = 0;
+    u32 stencilRef = 0;
     gvk::RasterizerState* rasterState = nullptr;  // AddRef'd
     gvk::Viewport viewports[kMaxViewports]{};
-    UINT numViewports = 0;
+    u32 numViewports = 0;
     gvk::Rect scissors[kMaxViewports]{};
-    UINT numScissors = 0;
+    u32 numScissors = 0;
     gvk::RenderTargetView* rtvs[kMaxRTVs]{};       // AddRef'd
-    UINT numRTVs = 0;
+    u32 numRTVs = 0;
     gvk::DepthStencilView* dsv = nullptr;          // AddRef'd
     gvk::UnorderedAccessView* csUavs[kMaxUAVs]{};  // AddRef'd
     // The open pass's shading rate.
-    UINT shadingRate = 0;                           // gvk::ShadingRate value
+    u32 shadingRate = 0;                           // gvk::ShadingRate value
     bool shadingRateImage = false;
-    UINT rateCombiner = 0;                          // gvk::ShadingRateCombiner of the image
+    u32 rateCombiner = 0;                          // gvk::ShadingRateCombiner of the image
     gvk::Resource* rateImage = nullptr;            // AddRef'd
     // The rate the last pass began with (the image AddRef'd): a pass that begins with it again changes nothing.
     gvk::PassRate begunRate;
@@ -1860,7 +1865,7 @@ public:
     {
         gvk::ComputeShader* shader = nullptr;
         gvk::Constants constants;
-        UINT srvCount = 0, uavCount = 0;
+        u32 srvCount = 0, uavCount = 0;
         std::array<gvk::ShaderResourceView*, kMaxSRVs> srvs{};
         std::array<gvk::UnorderedAccessView*, kMaxUAVs> uavs{};
         std::array<gvk::SamplerState*, 4> samplers{};
@@ -1871,7 +1876,7 @@ public:
     // Immediate: recorded or queued work that no submission carried yet.
     bool Unsubmitted();
     // SaveComputeSection / RestoreComputeSection (vk_api.h).
-    void SaveSection(UINT srvs, UINT uavs);
+    void SaveSection(u32 srvs, u32 uavs);
     void RestoreSection();
     // The engine's scopes on the recording thread (the writer's gvk::UserDefinedAnnotation).
     void PushLabel(const char* name);
@@ -1919,7 +1924,7 @@ private:
         VkImageView rate = VK_NULL_HANDLE;
         u32 colorCount = 0;
         u32 width = 0, height = 0, layers = 1;
-        UINT dsvFlags = 0;
+        u32 dsvFlags = 0;
         bool operator==(const RenderingKey& o) const;
     } m_renderingKey;
     bool m_targetsDirty = true; // RTVs/DSV changed since the rendering began
@@ -1954,8 +1959,8 @@ private:
 class Device final : public gvk::Device
 {
 public:
-    ULONG AddRef() override;
-    ULONG Release() override;
+    u32 AddRef() override;
+    u32 Release() override;
 
     gvk::Result CreateBuffer(const gvk::BufferDesc* desc, const gvk::SubresourceData* data, gvk::Buffer** buffer) override;
     gvk::Result CreateTexture1D(const gvk::Texture1DDesc* desc, const gvk::SubresourceData* data, gvk::Texture1D** texture) override;
@@ -1965,21 +1970,21 @@ public:
     gvk::Result CreateUnorderedAccessView(gvk::Resource* resource, const gvk::UnorderedAccessViewDesc* desc, gvk::UnorderedAccessView** view) override;
     gvk::Result CreateRenderTargetView(gvk::Resource* resource, const gvk::RenderTargetViewDesc* desc, gvk::RenderTargetView** view) override;
     gvk::Result CreateDepthStencilView(gvk::Resource* resource, const gvk::DepthStencilViewDesc* desc, gvk::DepthStencilView** view) override;
-    gvk::Result CreateInputLayout(const gvk::InputElementDesc* elements, UINT count, const void* bytecode, SIZE_T size, gvk::InputLayout** layout) override;
-    gvk::Result CreateVertexShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::VertexShader** shader) override;
-    gvk::Result CreateGeometryShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::GeometryShader** shader) override;
-    gvk::Result CreatePixelShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::PixelShader** shader) override;
-    gvk::Result CreateHullShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::HullShader** shader) override;
-    gvk::Result CreateDomainShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::DomainShader** shader) override;
-    gvk::Result CreateComputeShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::ComputeShader** shader) override;
+    gvk::Result CreateInputLayout(const gvk::InputElementDesc* elements, u32 count, const void* bytecode, size_t size, gvk::InputLayout** layout) override;
+    gvk::Result CreateVertexShader(const void* bytecode, size_t size, gvk::ClassLinkage* linkage, gvk::VertexShader** shader) override;
+    gvk::Result CreateGeometryShader(const void* bytecode, size_t size, gvk::ClassLinkage* linkage, gvk::GeometryShader** shader) override;
+    gvk::Result CreatePixelShader(const void* bytecode, size_t size, gvk::ClassLinkage* linkage, gvk::PixelShader** shader) override;
+    gvk::Result CreateHullShader(const void* bytecode, size_t size, gvk::ClassLinkage* linkage, gvk::HullShader** shader) override;
+    gvk::Result CreateDomainShader(const void* bytecode, size_t size, gvk::ClassLinkage* linkage, gvk::DomainShader** shader) override;
+    gvk::Result CreateComputeShader(const void* bytecode, size_t size, gvk::ClassLinkage* linkage, gvk::ComputeShader** shader) override;
     gvk::Result CreateProgram(const gvk::ProgramDesc& desc, gvk::Program** program) override;
     gvk::Result CreateBlendState(const gvk::BlendDesc* desc, gvk::BlendState** state) override;
     gvk::Result CreateDepthStencilState(const gvk::DepthStencilDesc* desc, gvk::DepthStencilState** state) override;
     gvk::Result CreateRasterizerState(const gvk::RasterizerDesc* desc, gvk::RasterizerState** state) override;
     gvk::Result CreateSamplerState(const gvk::SamplerDesc* desc, gvk::SamplerState** state) override;
     gvk::Result CreateQuery(const gvk::QueryDesc* desc, gvk::Query** query) override;
-    gvk::Result CreateDeferredContext(UINT flags, gvk::Context** context) override;
-    gvk::Result CheckFormatSupport(gvk::Format format, UINT* support) override;
+    gvk::Result CreateDeferredContext(u32 flags, gvk::Context** context) override;
+    gvk::Result CheckFormatSupport(gvk::Format format, u32* support) override;
     gvk::FeatureLevel GetFeatureLevel() { return gvk::FEATURE_LEVEL_11_1; }
     gvk::Result GetDeviceRemovedReason() override;
     void GetImmediateContext(gvk::Context** context);
@@ -1998,7 +2003,7 @@ public:
     DynamicShares dynamicShares{};
     SharedLayouts sharedLayouts;
     NativeCaps caps;
-    UINT disabledFeatures = 0;
+    u32 disabledFeatures = 0;
     // Queues: graphics (also presents), async compute, transfer. Families may coincide.
     u32 graphicsFamily = 0, computeFamily = ~0u, transferFamily = ~0u;
     VkQueue graphicsQueue = VK_NULL_HANDLE, computeQueue = VK_NULL_HANDLE, transferQueue = VK_NULL_HANDLE;
@@ -2196,7 +2201,6 @@ public:
     void CloseTrail();
 
     DeviceCreateInfo createInfo;
-    VkSurfaceKHR TakeSurface(HWND hwnd);
 
     // Debug names (VK_EXT_debug_utils, only with -vkdebug).
     void Name(VkObjectType type, u64 handle, const char* name);
@@ -2228,7 +2232,7 @@ private:
 
     std::once_flag m_lossTold;
     std::atomic<bool> m_hangTold{false};
-    std::atomic<ULONG> m_refs{1};
+    std::atomic<u32> m_refs{1};
 };
 
 // ============================================================================================
@@ -2238,22 +2242,22 @@ private:
 class SwapChain final : public gvk::SwapChain
 {
 public:
-    ULONG AddRef() override;
-    ULONG Release() override;
-    gvk::Result Present(UINT syncInterval, UINT flags) override;
-    gvk::Result GetBuffer(UINT buffer, gvk::Texture2D** surface) override;
+    u32 AddRef() override;
+    u32 Release() override;
+    gvk::Result Present(u32 syncInterval, u32 flags) override;
+    gvk::Result GetBuffer(u32 buffer, gvk::Texture2D** surface) override;
     gvk::Result GetDesc(gvk::SwapChainDesc* desc) override;
-    gvk::Result ResizeBuffers(UINT count, UINT width, UINT height, gvk::Format format, UINT flags) override;
+    gvk::Result ResizeBuffers(u32 count, u32 width, u32 height, gvk::Format format, u32 flags) override;
     gvk::Result ResizeTarget(const gvk::ModeDesc* params) override;
     gvk::Result GetDesc1(gvk::SwapChainDesc1* desc) override;
 
     // The only stage that waits for an acquired image: Present's copy of the back buffer into it.
     static constexpr VkPipelineStageFlags2 kAcquireStages = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
-    static gvk::Result Create(Device* device, HWND hwnd, const gvk::SwapChainDesc1& desc, SwapChain** out);
+    static gvk::Result Create(Device* device, void* window, const gvk::SwapChainDesc1& desc, SwapChain** out);
     // The submit thread's half of Present.
     void PresentFromThread(const SubmitJob& job);
     // The frame's end: on the recording thread when there is one.
-    gvk::Result PresentNow(UINT syncInterval, UINT flags);
+    gvk::Result PresentNow(u32 syncInterval, u32 flags);
     Device* Owner() const { return m_device; }
 
 private:
@@ -2264,13 +2268,13 @@ private:
         if (m_presentPending.load(std::memory_order_acquire))
             m_device->submitter.Drain();
     }
-    gvk::Result CreateNative(UINT syncInterval);
+    gvk::Result CreateNative(u32 syncInterval);
     friend bool SetAdaptiveVsync(gvk::SwapChain* chain, bool adaptive);
-    friend void SetNextPresentId(gvk::SwapChain* chain, UINT64 id);
+    friend void SetNextPresentId(gvk::SwapChain* chain, u64 id);
     friend void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token);
     friend void SetRefreshRate(gvk::SwapChain* chain, float hertz);
     friend bool CarriesOutput(gvk::SwapChain* chain);
-    friend UINT SwapChainGeneration(gvk::SwapChain* chain);
+    friend u32 SwapChainGeneration(gvk::SwapChain* chain);
     friend bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider);
     friend void EndSwapChain(gvk::SwapChain* chain);
     friend void AdoptSdk(gvk::SwapChain* chain, void (*handOver)(), void* (*deviceProc)(const char* name));
@@ -2279,9 +2283,9 @@ private:
     bool CreateSurface();
     gvk::Result CreateBackBuffer();
     bool Acquire();
-    std::atomic<ULONG> m_refs{1};
+    std::atomic<u32> m_refs{1};
     Device* m_device = nullptr;        // AddRef'd
-    HWND m_hwnd = nullptr;
+    void* m_window = nullptr; // Platform::system_window
     VkSurfaceKHR m_surface = VK_NULL_HANDLE;
     VkSwapchainKHR m_swapchain = VK_NULL_HANDLE;
     VkFormat m_vkFormat = VK_FORMAT_B8G8R8A8_UNORM;
@@ -2297,12 +2301,12 @@ private:
     bool m_switchModes = false;        // VK_EXT_swapchain_maintenance1: the mode changes per present
     bool m_mutable = false;
     bool m_minimized = false;
-    UINT m_syncInterval = 1;
+    u32 m_syncInterval = 1;
     gvk::SwapChainDesc1 m_desc{};
     std::vector<Texture2D*> m_buffers;  // the swap chain's images (state tracking of the copy into them)
     Texture2D* m_backBuffer = nullptr;   // what GetBuffer(0) hands out: the frame renders into it
     u32 m_current = 0;
-    UINT m_presentCount = 0;
+    u32 m_presentCount = 0;
     u64 m_presentId = 0;
     u64 m_requestedPresentId = 0; // SetNextPresentId
     u64 m_chainFirstId = 1; // the first present id of the current VkSwapchainKHR
@@ -2316,7 +2320,7 @@ private:
     bool m_acquired = false;
     std::atomic<bool> m_outOfDate{false};
     std::atomic<bool> m_outputLost{false}; // CarriesOutput
-    std::atomic<UINT> m_generation{0}; // chains made so far
+    std::atomic<u32> m_generation{0}; // chains made so far
     std::atomic<bool> m_presentPending{false};
     // What the last Present that ran on the recording thread answered (the writer returns it a frame late).
     std::atomic<gvk::Result> m_lastResult{gvk::Result::Ok};
@@ -2329,15 +2333,15 @@ private:
 // ============================================================================================
 
 template <class Iface>
-ULONG DeviceChild<Iface>::AddRef()
+u32 DeviceChild<Iface>::AddRef()
 {
     return m_refs.fetch_add(1, std::memory_order_relaxed) + 1;
 }
 
 template <class Iface>
-ULONG DeviceChild<Iface>::Release()
+u32 DeviceChild<Iface>::Release()
 {
-    const ULONG refs = m_refs.fetch_sub(1, std::memory_order_acq_rel) - 1;
+    const u32 refs = m_refs.fetch_sub(1, std::memory_order_acq_rel) - 1;
     if (refs == 0)
     {
         m_burials.fetch_add(1, std::memory_order_relaxed);

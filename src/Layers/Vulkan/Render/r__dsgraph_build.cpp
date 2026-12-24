@@ -203,8 +203,6 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
     if (o.rt_skip_static && pVisual->rt_static)
         return;
 
-    CRender& RI = RImplementation;
-
     float distSQ;
     float SSA = CalcSSA(distSQ, pVisual->vis.sphere.P, pVisual);
     if (cover < 1.f)

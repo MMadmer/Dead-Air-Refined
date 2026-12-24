@@ -103,27 +103,27 @@ public:
     virtual ~CActor();
 
 public:
-    virtual bool AlwaysTheCrow() { return true; }
-    virtual CAttachmentOwner* cast_attachment_owner() { return this; }
-    virtual CInventoryOwner* cast_inventory_owner() { return this; }
-    virtual CActor* cast_actor() { return this; }
-    virtual CGameObject* cast_game_object() { return this; }
-    virtual IInputReceiver* cast_input_receiver() { return this; }
-    virtual CCharacterPhysicsSupport* character_physics_support() { return m_pPhysics_support; }
-    virtual CCharacterPhysicsSupport* character_physics_support() const { return m_pPhysics_support; }
-    virtual CPHDestroyable* ph_destroyable();
+    virtual bool AlwaysTheCrow() override { return true; }
+    virtual CAttachmentOwner* cast_attachment_owner() override { return this; }
+    virtual CInventoryOwner* cast_inventory_owner() override { return this; }
+    virtual CActor* cast_actor() override { return this; }
+    virtual CGameObject* cast_game_object() override { return this; }
+    virtual IInputReceiver* cast_input_receiver() override { return this; }
+    virtual CCharacterPhysicsSupport* character_physics_support() override { return m_pPhysics_support; }
+    virtual CCharacterPhysicsSupport* character_physics_support() const override { return m_pPhysics_support; }
+    virtual CPHDestroyable* ph_destroyable() override;
 public:
-    virtual void Load(LPCSTR section);
+    virtual void Load(LPCSTR section) override;
 
-    virtual void shedule_Update(u32 T);
-    virtual void UpdateCL();
+    virtual void shedule_Update(u32 T) override;
+    virtual void UpdateCL() override;
 
-    virtual void OnEvent(const GameEvent& event);
+    virtual void OnEvent(const GameEvent& event) override;
 
     // Render
     void renderable_Parts(SceneParts& parts) override;
     void body_part(SceneParts& parts) { inherited::renderable_Parts(parts); }
-    virtual bool renderable_ShadowGenerate();
+    virtual bool renderable_ShadowGenerate() override;
 
     // First-person world shadow. The visible model is a legs-only mesh, so the caster is a
     // separate full-body copy driven by the very same skeleton.
@@ -135,7 +135,7 @@ public:
     void drop_shadow_caster();
     void feel_sound_new(IGameObject* who, int type, const CSound_UserDataPtr& user_data,
         const Fvector& position, float power) override;
-    virtual Feel::Sound* dcast_FeelSound() { return this; }
+    virtual Feel::Sound* dcast_FeelSound() override { return this; }
     float m_snd_noise;
 #ifdef DEBUG
     virtual void OnRender();
@@ -143,11 +143,11 @@ public:
 #endif
 
 public:
-    virtual bool OnReceiveInfo(shared_str info_id) const;
-    virtual void OnDisableInfo(shared_str info_id) const;
+    virtual bool OnReceiveInfo(shared_str info_id) const override;
+    virtual void OnDisableInfo(shared_str info_id) const override;
 
-    virtual void NewPdaContact(CInventoryOwner*);
-    virtual void LostPdaContact(CInventoryOwner*);
+    virtual void NewPdaContact(CInventoryOwner*) override;
+    virtual void LostPdaContact(CInventoryOwner*) override;
 
 #ifdef DEBUG
     void DumpTasks();
@@ -181,32 +181,32 @@ public:
     CGameNewsRegistryWrapper* game_news_registry;
     CCharacterPhysicsSupport* m_pPhysics_support;
 
-    virtual LPCSTR Name() const { return CInventoryOwner::Name(); }
+    virtual LPCSTR Name() const override { return CInventoryOwner::Name(); }
 public:
     // PhraseDialogManager
-    virtual void ReceivePhrase(DIALOG_SHARED_PTR& phrase_dialog);
-    virtual void UpdateAvailableDialogs(CPhraseDialogManager* partner);
+    virtual void ReceivePhrase(DIALOG_SHARED_PTR& phrase_dialog) override;
+    virtual void UpdateAvailableDialogs(CPhraseDialogManager* partner) override;
     bool OnDialogSoundHandlerStart(CInventoryOwner* inv_owner, LPCSTR phrase);
     bool OnDialogSoundHandlerStop(CInventoryOwner* inv_owner);
 
-    virtual void reinit();
-    virtual void reload(LPCSTR section);
-    virtual bool use_bolts() const;
+    virtual void reinit() override;
+    virtual void reload(LPCSTR section) override;
+    virtual bool use_bolts() const override;
 
-    virtual void OnItemTake(CInventoryItem* inventory_item);
+    virtual void OnItemTake(CInventoryItem* inventory_item) override;
 
-    virtual void OnItemRuck(CInventoryItem* inventory_item, const SInvItemPlace& previous_place);
-    virtual void OnItemBelt(CInventoryItem* inventory_item, const SInvItemPlace& previous_place);
+    virtual void OnItemRuck(CInventoryItem* inventory_item, const SInvItemPlace& previous_place) override;
+    virtual void OnItemBelt(CInventoryItem* inventory_item, const SInvItemPlace& previous_place) override;
 
-    virtual void OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy);
-    virtual void OnItemDropUpdate();
+    virtual void OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy) override;
+    virtual void OnItemDropUpdate() override;
 
     void MoveArtefactBelt(const CArtefact* artefact, bool on_belt);
 
-    virtual void Die(IGameObject* who);
-    virtual void Hit(SHit* pHDS);
-    virtual void PHHit(SHit& H);
-    virtual void HitSignal(float P, Fvector& vLocalDir, IGameObject* who, s16 element);
+    virtual void Die(IGameObject* who) override;
+    virtual void Hit(SHit* pHDS) override;
+    virtual void PHHit(SHit& H) override;
+    virtual void HitSignal(float P, Fvector& vLocalDir, IGameObject* who, s16 element) override;
     void HitSector(IGameObject* who, IGameObject* weapon);
     // the damage indicator: where the hit came from, as hard as the health it took
     void DamageIndicate(const SHit& hit, float lost);
@@ -215,16 +215,16 @@ public:
 
     void Feel_Grenade_Update(float rad);
 
-    virtual float GetMass();
-    virtual float Radius() const;
+    virtual float GetMass() override;
+    virtual float Radius() const override;
     virtual void g_PerformDrop();
 
-    virtual bool use_default_throw_force();
-    virtual float missile_throw_force();
+    virtual bool use_default_throw_force() override;
+    virtual float missile_throw_force() override;
 
-    virtual bool unlimited_ammo();
+    virtual bool unlimited_ammo() override;
 
-    virtual bool NeedToDestroyObject() const;
+    virtual bool NeedToDestroyObject() const override;
     virtual ALife::_TIME_ID TimePassedAfterDeath() const;
 
 public:
@@ -288,7 +288,7 @@ public:
     void sat_down(Seat& seat) override;
     void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity) override;
     void seat_view_changed(Seat& seat) override;
-    virtual bool can_attach(const CInventoryItem* inventory_item) const;
+    virtual bool can_attach(const CInventoryItem* inventory_item) const override;
 
 protected:
     // What he needs his hands for himself: a seat that leaves him none for a weapon, a ladder, a roll, a load.
@@ -350,7 +350,7 @@ public:
     void DeclareLookTurns(LookTurns turns);
     void RenewLookTurns(); // after whatever changes where the actor looks
 
-    virtual const SRotation Orientation() const { return r_torso; };
+    virtual const SRotation Orientation() const override { return r_torso; };
     void g_SetAnimation(u32 mstate_rl);
     void g_SetSprintAnimation(u32 mstate_rl, MotionID& head, MotionID& torso, MotionID& legs);
 
@@ -359,8 +359,8 @@ public:
     BOOL HUDview() const;
 
     // visiblity
-    virtual float ffGetFov() const { return 90.f; }
-    virtual float ffGetRange() const { return 500.f; }
+    virtual float ffGetFov() const override { return 90.f; }
+    virtual float ffGetRange() const override { return 500.f; }
 public:
     // The view of the world he is in: his effects lie over it.
     CameraRig& Cameras();
@@ -398,10 +398,10 @@ protected:
     static float f_Ladder_cam_limit;
 
 public:
-    virtual void feel_touch_new(IGameObject* O);
-    virtual void feel_touch_delete(IGameObject* O);
-    virtual bool feel_touch_contact(IGameObject* O);
-    virtual bool feel_touch_on_contact(IGameObject* O);
+    virtual void feel_touch_new(IGameObject* O) override;
+    virtual void feel_touch_delete(IGameObject* O) override;
+    virtual bool feel_touch_contact(IGameObject* O) override;
+    virtual bool feel_touch_on_contact(IGameObject* O) override;
 
     // What he looks at and what his hands would take.
     [[nodiscard]] const InteractionFocus& focus() const { return m_focus; }
@@ -499,12 +499,12 @@ public:
     // User input/output
     //////////////////////////////////////////////////////////////////////////
 public:
-    virtual void IR_OnMouseMove(float x, float y);
-    virtual void IR_OnMouseWheel(float x, float y);
+    virtual void IR_OnMouseMove(float x, float y) override;
+    virtual void IR_OnMouseWheel(float x, float y) override;
 
-    virtual void IR_OnKeyboardPress(int dik);
-    virtual void IR_OnKeyboardRelease(int dik);
-    virtual void IR_OnKeyboardHold(int dik);
+    virtual void IR_OnKeyboardPress(int dik) override;
+    virtual void IR_OnKeyboardRelease(int dik) override;
+    virtual void IR_OnKeyboardHold(int dik) override;
 
     void IR_OnControllerPress(int dik, const ControllerAxisState& state) override;
     void IR_OnControllerHold(int dik, const ControllerAxisState& state) override;
@@ -551,14 +551,14 @@ private:
     CHandsMount<CActor> m_hands{*this};
 
 public:
-    virtual void g_WeaponBones(int& L, int& R1, int& R2);
+    virtual void g_WeaponBones(int& L, int& R1, int& R2) override;
     combat::IWeaponMount* weapon_mount() override { return &m_hands; }
     combat::Line line_of_fire(const Fvector& reach);
     bool may_fire() const;
-    virtual BOOL g_State(SEntityState& state) const;
-    virtual float GetWeaponAccuracy() const;
+    virtual BOOL g_State(SEntityState& state) const override;
+    virtual float GetWeaponAccuracy() const override;
     bool IsZoomAimingMode() const { return m_bZoomAimingMode; }
-    virtual float MaxCarryWeight() const;
+    virtual float MaxCarryWeight() const override;
     bool UnlimitedWeight() const override { return true; }
     float MaxWalkWeight() const;
     float get_additional_weight() const;
@@ -614,19 +614,19 @@ protected:
     void ConvState(u32 mstate_rl, string128* buf);
 
 public:
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Export(NET_Packet& P); // export to server
-    virtual void net_Destroy();
+    virtual bool net_Spawn(CSE_Abstract* DC) override;
+    virtual void net_Export(NET_Packet& P) override; // export to server
+    virtual void net_Destroy() override;
     // object serialization
-    virtual void save(NET_Packet& output_packet);
-    virtual void load(IReader& input_packet);
-    virtual void net_Save(NET_Packet& P);
-    virtual bool net_SaveRelevant();
+    virtual void save(NET_Packet& output_packet) override;
+    virtual void load(IReader& input_packet) override;
+    virtual void net_Save(NET_Packet& P) override;
+    virtual bool net_SaveRelevant() override;
 
 protected:
     Fvector NET_SavedAccel;
 
-    virtual bool can_validate_position_on_spawn() { return false; }
+    virtual bool can_validate_position_on_spawn() override { return false; }
 
 #ifdef DEBUG
     //---------------------------------------------
@@ -641,20 +641,20 @@ public:
     void g_Physics(Fvector& accel, float jump, float dt);
     // The place the step of this frame left the body at, for the camera and for whoever looks at the player after it.
     void FollowBody();
-    virtual void ForceTransform(const Fmatrix& m);
+    virtual void ForceTransform(const Fmatrix& m) override;
     void ForceTransformAndDirection(const Fmatrix& m) override;
     void SetPhPosition(const Fmatrix& pos);
     virtual void MoveActor(Fvector NewPos, Fvector NewDir);
 
     virtual void SpawnAmmoForWeapon(CInventoryItem* pIItem);
     virtual void RemoveAmmoForWeapon(CInventoryItem* pIItem);
-    virtual void spawn_supplies();
-    virtual bool human_being() const { return true; }
+    virtual void spawn_supplies() override;
+    virtual bool human_being() const override { return true; }
     virtual shared_str GetDefaultVisualOutfit() const { return m_DefaultVisualOutfit; };
     virtual void SetDefaultVisualOutfit(shared_str DefaultOutfit) { m_DefaultVisualOutfit = DefaultOutfit; };
     virtual void UpdateAnimation() { g_SetAnimation(MovingState()); };
     virtual void ChangeVisual(shared_str NewVisual);
-    virtual void OnChangeVisual();
+    virtual void OnChangeVisual() override;
 
     //////////////////////////////////////////////////////////////////////////
     // Controlled Routines
@@ -696,15 +696,15 @@ private:
     std::unique_ptr<HazardSense> m_hazards;
 
 protected:
-    virtual CEntityConditionSimple* create_entity_condition(CEntityConditionSimple* ec);
+    virtual CEntityConditionSimple* create_entity_condition(CEntityConditionSimple* ec) override;
 
 public:
     IC CActorCondition& conditions() const;
     HazardSense& hazards() const { return *m_hazards; }
-    virtual IFactoryObject* _construct();
-    virtual bool natural_weapon() const { return false; }
-    virtual bool natural_detector() const { return false; }
-    virtual bool use_center_to_aim() const;
+    virtual IFactoryObject* _construct() override;
+    virtual bool natural_weapon() const override { return false; }
+    virtual bool natural_detector() const override { return false; }
+    virtual bool use_center_to_aim() const override;
 
 public:
 
@@ -721,18 +721,18 @@ public:
     [[nodiscard]] bool Kicks() const { return m_kicks; }
 
 public:
-    virtual void on_weapon_shot_start(CWeapon* weapon);
-    virtual void on_weapon_shot_update();
-    virtual void on_weapon_shot_stop();
-    virtual void on_weapon_shot_remove(CWeapon* weapon);
-    virtual void on_weapon_hide(CWeapon* weapon);
+    virtual void on_weapon_shot_start(CWeapon* weapon) override;
+    virtual void on_weapon_shot_update() override;
+    virtual void on_weapon_shot_stop() override;
+    virtual void on_weapon_shot_remove(CWeapon* weapon) override;
+    virtual void on_weapon_hide(CWeapon* weapon) override;
     Fvector weapon_recoil_delta_angle();
     Fvector weapon_recoil_last_delta();
 
 protected:
     virtual void update_camera(CCameraShotEffector* effector);
     // step manager
-    virtual bool is_on_ground();
+    virtual bool is_on_ground() override;
 
 private:
     CActorMemory* m_memory;
@@ -747,10 +747,10 @@ public:
     void OnDifficultyChanged();
 
     IC float HitProbability() { return m_hit_probability; }
-    virtual CVisualMemoryManager* visual_memory() const;
+    virtual CVisualMemoryManager* visual_memory() const override;
 
-    virtual bool BonePassBullet(int boneID);
-    virtual void On_B_NotCurrentEntity();
+    virtual bool BonePassBullet(int boneID) override;
+    virtual void On_B_NotCurrentEntity() override;
 
 private:
     CLocationManager* m_location_manager;
@@ -766,14 +766,14 @@ private:
     ALife::_OBJECT_ID m_saved_vehicle;
 
 public:
-    virtual bool register_schedule() const { return false; }
-    virtual bool is_ai_obstacle() const;
+    virtual bool register_schedule() const override { return false; }
+    virtual bool is_ai_obstacle() const override;
 
     float GetRestoreSpeed(ALife::EConditionRestoreType const& type);
 
 public:
-    virtual void On_SetEntity();
-    virtual void On_LostEntity(){};
+    virtual void On_SetEntity() override;
+    virtual void On_LostEntity() override{};
 
     void DisableHitMarks(bool disable) { m_disabled_hitmarks = disable; };
     bool DisableHitMarks() { return m_disabled_hitmarks; };

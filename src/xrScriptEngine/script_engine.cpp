@@ -105,6 +105,8 @@ void LogLuaLowMemory(bool failure)
 {
     luaJIT_LowMem info;
     const int regions = luaJIT_lowmem(&info);
+    if (!regions && !info.outside)
+        return; // the system keeps the low addresses free by itself
 
     constexpr size_t megabyte = 1024 * 1024;
     // The scripts of a long session do not fit into less.

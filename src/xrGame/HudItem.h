@@ -129,8 +129,8 @@ public:
     bool IsHidden() const { return GetState() == eHidden; } // Does weapon is in hidden state
     bool IsHiding() const { return GetState() == eHiding; }
     bool IsShowing() const { return GetState() == eShowing; }
-    virtual void SwitchState(u32 S);
-    virtual void OnStateSwitch(u32 S, u32 oldState);
+    virtual void SwitchState(u32 S) override;
+    virtual void OnStateSwitch(u32 S, u32 oldState) override;
 
     virtual void OnAnimationEnd(u32 state);
     // What the state is for happens now: the rounds are in, the blade strikes. Once in every motion that stops at its

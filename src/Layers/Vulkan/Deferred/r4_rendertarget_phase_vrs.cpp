@@ -142,7 +142,7 @@ void da_vrs_compute(CBackend& cmd_list, ref_shader& shader, gvk::UnorderedAccess
     constants();
     auto* ctx = HW.get_context(cmd_list.context_id);
     gvk::UnorderedAccessView* uavs[2] = {u0, u1};
-    const UINT initial[2] = {~0u, ~0u};
+    const u32 initial[2] = {~0u, ~0u};
     ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
     cmd_list.Compute(groups_x, groups_y, 1);
     gvk::UnorderedAccessView* none[2] = {};
@@ -248,7 +248,7 @@ void da_vrs_targets_create(CRenderTarget& target)
     s->tiles_y = (s->height + s->tile - 1) / s->tile;
 
     bool ok = true;
-    const auto texture = [&](u32 w, u32 h, gvk::Format format, UINT bind, gvk::Usage usage, UINT cpu, gvk::Texture2D** out) {
+    const auto texture = [&](u32 w, u32 h, gvk::Format format, u32 bind, gvk::Usage usage, u32 cpu, gvk::Texture2D** out) {
         gvk::Texture2DDesc desc{};
         desc.Width = w;
         desc.Height = h;
@@ -264,7 +264,7 @@ void da_vrs_targets_create(CRenderTarget& target)
     const auto uav = [&](gvk::Texture2D* resource, gvk::UnorderedAccessView** out) {
         ok = ok && gvk::Succeeded(HW.pDevice->CreateUnorderedAccessView(resource, nullptr, out));
     };
-    constexpr UINT srv_uav = gvk::BIND_SHADER_RESOURCE | gvk::BIND_UNORDERED_ACCESS;
+    constexpr u32 srv_uav = gvk::BIND_SHADER_RESOURCE | gvk::BIND_UNORDERED_ACCESS;
     for (u32 i = 0; i < 2; ++i)
     {
         texture(s->tiles_x, s->tiles_y, gvk::FORMAT_R8_UINT, srv_uav, gvk::USAGE_DEFAULT, 0, &s->image[i]);
@@ -355,7 +355,7 @@ gvk::Texture2D* da_vrs_build_image(DaVrsTargets& s, CBackend& cmd_list, int mode
     const bool log = ps_r__vrs_log > 0;
     if (log)
     {
-        const UINT zero[4]{};
+        const u32 zero[4]{};
         HW.get_context(cmd_list.context_id)->ClearUnorderedAccessViewUint(s.stats_uav, zero);
     }
 

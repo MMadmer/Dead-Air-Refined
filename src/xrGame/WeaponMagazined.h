@@ -46,7 +46,7 @@ protected:
     bool m_sounds_enabled;
 
 protected:
-    virtual void OnMagazineEmpty();
+    virtual void OnMagazineEmpty() override;
 
     virtual void switch2_Idle();
     virtual void switch2_Fire();
@@ -56,14 +56,14 @@ protected:
     virtual void switch2_Hidden();
     virtual void switch2_Showing();
 
-    virtual void OnShot();
+    virtual void OnShot() override;
 
     virtual void OnEmptyClick();
 
-    virtual void OnAnimationEnd(u32 state);
+    virtual void OnAnimationEnd(u32 state) override;
     void OnStateAct(u32 state) override;
     bool Listens(u16 cmd) const override;
-    virtual void OnStateSwitch(u32 S, u32 oldState);
+    virtual void OnStateSwitch(u32 S, u32 oldState) override;
 
     bool TryReload();
 
@@ -80,27 +80,27 @@ public:
     CWeaponMagazined(ESoundTypes eSoundType = SOUND_TYPE_WEAPON_SUBMACHINEGUN);
     virtual ~CWeaponMagazined();
 
-    virtual void Load(LPCSTR section);
-    virtual CWeaponMagazined* cast_weapon_magazined() { return this; }
-    virtual void SetDefaults();
-    virtual void FireStart();
-    virtual void FireEnd();
-    virtual void Reload();
+    virtual void Load(LPCSTR section) override;
+    virtual CWeaponMagazined* cast_weapon_magazined() override { return this; }
+    virtual void SetDefaults() override;
+    virtual void FireStart() override;
+    virtual void FireEnd() override;
+    virtual void Reload() override;
 
-    virtual void UpdateCL();
-    virtual void net_Destroy();
-    virtual void net_Export(NET_Packet& P);
+    virtual void UpdateCL() override;
+    virtual void net_Destroy() override;
+    virtual void net_Export(NET_Packet& P) override;
 
-    virtual void OnH_A_Chield();
+    virtual void OnH_A_Chield() override;
 
-    virtual bool Attach(PIItem pIItem, bool b_send_event);
-    virtual bool Detach(const char* item_section_name, bool b_spawn_item);
-    virtual bool CanAttach(PIItem pIItem);
-    virtual bool CanDetach(const char* item_section_name);
+    virtual bool Attach(PIItem pIItem, bool b_send_event) override;
+    virtual bool Detach(const char* item_section_name, bool b_spawn_item) override;
+    virtual bool CanAttach(PIItem pIItem) override;
+    virtual bool CanDetach(const char* item_section_name) override;
 
-    virtual void InitAddons();
+    virtual void InitAddons() override;
 
-    virtual bool Action(u16 cmd, u32 flags);
+    virtual bool Action(u16 cmd, u32 flags) override;
     bool IsAmmoAvailable();
     [[nodiscard]] bool HaveAmmoInMagazine() const;
     virtual void UnloadMagazine(bool spawn_ammo = true);
@@ -115,7 +115,7 @@ public:
     IC int GetQueueSize() const { return m_iQueueSize; };
     virtual bool StopedAfterQueueFired() { return m_bStopedAfterQueueFired; }
     virtual void StopedAfterQueueFired(bool value) { m_bStopedAfterQueueFired = value; }
-    virtual float GetFireDispersion(float cartridge_k, bool for_crosshair = false);
+    virtual float GetFireDispersion(float cartridge_k, bool for_crosshair = false) override;
 
 protected:
     //максимальный размер очереди, которой можно стрельнуть
@@ -139,8 +139,8 @@ protected:
     void PutOn(const WeaponUpgradeDef& upgrade) override;
 
 public:
-    virtual void OnZoomIn();
-    virtual void OnZoomOut();
+    virtual void OnZoomIn() override;
+    virtual void OnZoomOut() override;
     void OnNextFireMode();
     void OnPrevFireMode();
     bool HasFireModes() const { return m_fit.fire_modes.size() > 1; }
@@ -153,24 +153,24 @@ public:
         return 1;
     }
 
-    virtual void save(NET_Packet& output_packet);
-    virtual void load(IReader& input_packet);
+    virtual void save(NET_Packet& output_packet) override;
+    virtual void load(IReader& input_packet) override;
 
 protected:
-    virtual bool install_upgrade_impl(LPCSTR section, bool test);
+    virtual bool install_upgrade_impl(LPCSTR section, bool test) override;
 
     virtual bool AllowFireWhileWorking() { return false; }
     //виртуальные функции для проигрывания анимации HUD
     virtual void PlayAnimShow();
     virtual void PlayAnimHide();
     virtual void PlayAnimReload();
-    virtual void PlayAnimIdle();
+    virtual void PlayAnimIdle() override;
     virtual void PlayAnimShoot();
     virtual void PlayReloadSound();
     virtual void PlayAnimAim();
 
-    virtual int ShotsFired() { return m_iShotNum; }
-    virtual float GetWeaponDeterioration();
+    virtual int ShotsFired() override { return m_iShotNum; }
+    virtual float GetWeaponDeterioration() override;
     void TryAddConditionFailure();
     // The fault rework, the pieces of TryAddConditionFailure.
     float FoulingInterval() const override;

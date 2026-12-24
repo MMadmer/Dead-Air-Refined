@@ -146,6 +146,10 @@ class CScriptGameObject
     mutable CGameObject* m_game_object;
     CScriptGameObject(CScriptGameObject const& game_object);
 
+    void check_alive() const;
+    // A retired handle: luabind turns this into a script error for the caller instead of a crash.
+    [[noreturn]] static void refuse();
+
 public:
     CScriptGameObject(CGameObject* tpGameObject);
     virtual ~CScriptGameObject();
@@ -157,7 +161,15 @@ public:
     static void Retire(CScriptGameObject*& handle);
     static void ReleaseRetired(bool all);
 
-    IC CGameObject& object() const;
+    CGameObject& object() const
+    {
+#ifdef DEBUG
+        check_alive();
+#endif
+        if (!m_game_object) [[unlikely]]
+            refuse();
+        return *m_game_object;
+    }
     CScriptGameObject* Parent() const;
     void Hit(CScriptHit* tLuaHit);
     int clsid() const;

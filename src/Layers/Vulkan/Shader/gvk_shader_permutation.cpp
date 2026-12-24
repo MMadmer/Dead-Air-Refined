@@ -64,7 +64,7 @@ uint64_t CompilerDigest()
 {
     static const uint64_t digest = [] {
         std::string reason;
-        LoadCompiler(nullptr, reason);
+        LoadCompiler(reason);
         Hasher hasher;
         hasher.text(CompilerVersion());
         const auto arguments = [&hasher](const wchar_t* const* list, size_t count) {

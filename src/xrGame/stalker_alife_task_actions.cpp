@@ -14,7 +14,7 @@
 #include "inventory_item.h"
 #include "Weapon.h"
 #include "script_game_object.h"
-#include "script_game_object_impl.h"
+#include "GameObject.h"
 #include "Inventory.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"

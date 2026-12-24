@@ -128,7 +128,7 @@ void dispose(DaTextureRequest& job)
 }
 
 // The chain a texture's Load would make, from the mip whose larger side fits the level.
-void load_chain(DaTextureRequest& job, UINT streamed = 1)
+void load_chain(DaTextureRequest& job, u32 streamed = 1)
 {
     const Hitches::Scope work(Hitches::Work::Texture, job.name.c_str());
     u32 bytes = 0;
@@ -151,7 +151,7 @@ void load_chain(DaTextureRequest& job, UINT streamed = 1)
 
 // The new season's file, or the first one, as a texture's Load makes it, and the level that is needed above its tail;
 // `streamed` as for load_chain.
-void load_file(DaTextureRequest& job, UINT streamed = 1)
+void load_file(DaTextureRequest& job, u32 streamed = 1)
 {
     if (job.first)
     {
@@ -516,7 +516,7 @@ struct Idle
 bool collect_idle(xr_vector<Idle>& out)
 {
     const u32 now = Device.dwTimeGlobal;
-    UINT64 budget = 0, usage = 0;
+    u64 budget = 0, usage = 0;
     const bool pressure = gvk::QueryVideoMemory(HW.pDevice, budget, usage) && usage + (kPressureMb << 20) > budget;
     const u32 idleMs = pressure ? kPressureIdleMs : kIdleMs;
     const u32 levelMs = pressure ? kPressureLevelIdleMs : kLevelIdleMs;
@@ -734,15 +734,15 @@ void scan(Retired& retired)
 
     // The streamed chains' blocks keep the holes of the chains that went: the emptiest block's chains are loaded
     // again elsewhere, and the empty block goes back to the driver.
-    UINT64 block = gvk::StreamedEvacuation(HW.pDevice);
-    if (const UINT64 candidate = block ? 0 : gvk::StreamedEvacuationCandidate(HW.pDevice, kEvacuateSlackMb << 20))
+    u64 block = gvk::StreamedEvacuation(HW.pDevice);
+    if (const u64 candidate = block ? 0 : gvk::StreamedEvacuationCandidate(HW.pDevice, kEvacuateSlackMb << 20))
     {
-        xr_vector<UINT64> sizes;
+        xr_vector<u64> sizes;
         RImplementation.Resources->ForEachTexture([&](CTexture* t) {
             if (t->m_stream.load(std::memory_order_relaxed) && gvk::ResourceBlock(t->stream_surface()) == candidate)
                 sizes.push_back(gvk::ResourceBytes(t->stream_surface()));
         });
-        if (gvk::StartStreamedEvacuation(HW.pDevice, candidate, sizes.data(), UINT(sizes.size())))
+        if (gvk::StartStreamedEvacuation(HW.pDevice, candidate, sizes.data(), u32(sizes.size())))
             block = candidate;
     }
     if (!block)

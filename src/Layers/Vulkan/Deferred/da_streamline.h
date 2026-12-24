@@ -33,7 +33,7 @@ void* da_streamline_vk_device_proc(const char* name);
 // slShutdown: before the swap chain and the device are released.
 void da_streamline_shutdown();
 // The window procedure of the game window: PC latency pings arrive as a window message.
-void da_streamline_window_message(UINT message);
+void da_streamline_window_message(u32 message);
 
 // ---- the frame loop ------------------------------------------------------------------------
 

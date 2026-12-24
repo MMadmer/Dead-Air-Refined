@@ -126,7 +126,7 @@ foreach(_license
 endforeach()
 file(GENERATE OUTPUT "${XRAY_THIRD_PARTY_LICENSES}" CONTENT "${_licenses}")
 
-function(xray_stage_windows_runtime target)
+function(xray_stage_runtime target)
     set(_runtime_files
         "$<TARGET_FILE:OpenAL::OpenAL>"
         ${XRAY_STREAMLINE_RUNTIME_FILES}

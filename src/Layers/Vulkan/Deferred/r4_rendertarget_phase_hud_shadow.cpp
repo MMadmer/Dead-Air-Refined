@@ -64,10 +64,10 @@ void CRender::render_hud_shadow()
     constexpr float fBias = -0.0002f;
     Fmatrix m_TexelAdjust =
     {
-        0.5f, 0.0f, 0.0f, 0.0f,
-        0.0f, -0.5f, 0.0f, 0.0f,
-        0.0f, 0.0f, 1.0f, 0.0f,
-        0.5f, 0.5f, fBias, 1.0f
+        {0.5f, 0.0f, 0.0f}, 0.0f,
+        {0.0f, -0.5f, 0.0f}, 0.0f,
+        {0.0f, 0.0f, 1.0f}, 0.0f,
+        {0.5f, 0.5f, fBias}, 1.0f
     };
 
     Fmatrix xf_project, hud_shadow_xform;

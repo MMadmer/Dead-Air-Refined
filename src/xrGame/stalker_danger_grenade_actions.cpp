@@ -11,7 +11,7 @@
 #include "ai/stalker/ai_stalker.h"
 #include "ai/stalker/ai_stalker_impl.h"
 #include "script_game_object.h"
-#include "script_game_object_impl.h"
+#include "GameObject.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "sight_manager.h"
 #include "object_handler.h"

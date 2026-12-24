@@ -4,7 +4,7 @@
 #include "saved_value.h"
 
 #include "script_game_object.h"
-#include "script_game_object_impl.h"
+#include "GameObject.h"
 #include "Include/xrRender/Kinematics.h"
 
 #include "xrScriptEngine/script_callback_ex.h"

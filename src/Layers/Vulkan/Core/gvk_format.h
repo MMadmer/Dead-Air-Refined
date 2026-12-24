@@ -2,7 +2,6 @@
 // Released under the MIT licence, see License.txt
 //
 // The formats of images and views (the values of the SDK's formats).
-// Written by tools/vulkan_native/gen_gvk.py from names.json; values and layouts are the Windows SDK's.
 #pragma once
 
 

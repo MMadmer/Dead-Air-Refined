@@ -70,6 +70,10 @@ failure; everything else is equal to the byte.
 `GrizzlyTests --game <a game's folder> --record <suite>` writes the goldens anew. The difference is part of the change that made it
 and is read like code.
 
+A goldens' word that begins with `~` is a hash of floating point bits. A sine differs in its last bit from one system's library to the
+other's, so such a word, and a test that compares bits (`tests::same_maths`), is held to the record under MSVC alone; everything else is
+equal on both systems.
+
 ### What other programs rely on
 
 A program that makes modules is released on its own, and a module lives longer than both. What such a program goes by - the

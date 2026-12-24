@@ -101,7 +101,7 @@ private:
     void motion_alone(MotionID id, float seconds, const BoneSet& bones, Fmatrix* places) const;
 
     void IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID motion_ID, BOOL bMixing, float blendAccrue,
-        float blendFalloff, float Speed, BOOL noloop, PlayCallback Callback, LPVOID CallbackParam);
+        float blendFalloff, float Speed, BOOL noloop, PlayCallback Callback, void* CallbackParam);
     void IFXBlendSetup(
         CBlend& B, MotionID motion_ID, float blendAccrue, float blendFalloff, float Power, float Speed, u16 bone);
     void check_described_motions(pcstr model_name) const;
@@ -137,9 +137,9 @@ public:
 
     BlendRef LL_PlayFX(u16 bone, MotionID motion, float blendAccrue, float blendFalloff, float Speed, float Power);
     BlendRef LL_PlayCycle(u16 partition, MotionID motion, BOOL bMixing, float blendAccrue, float blendFalloff,
-        float Speed, BOOL noloop, PlayCallback Callback, LPVOID CallbackParam, u8 channel = 0) override;
+        float Speed, BOOL noloop, PlayCallback Callback, void* CallbackParam, u8 channel = 0) override;
     BlendRef LL_PlayCycle(
-        u16 partition, MotionID motion, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam, u8 channel = 0) override;
+        u16 partition, MotionID motion, BOOL bMixIn, PlayCallback Callback, void* CallbackParam, u8 channel = 0) override;
     void LL_CloseCycle(u16 partition, u8 mask_channel = (1 << 0)) override;
     void LL_SetChannelFactor(u16 channel, float factor) override;
     void LL_KeepAuthoredBlends() override { m_authored_blends = true; }
@@ -154,11 +154,11 @@ public:
     MotionID ID_Cycle(shared_str N) override;
     MotionID ID_Cycle_Safe(shared_str N) override;
     BlendRef PlayCycle(
-        LPCSTR N, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr, LPVOID CallbackParam = nullptr, u8 channel = 0) override;
+        LPCSTR N, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr, void* CallbackParam = nullptr, u8 channel = 0) override;
     BlendRef PlayCycle(
-        MotionID M, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr, LPVOID CallbackParam = nullptr, u8 channel = 0) override;
+        MotionID M, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr, void* CallbackParam = nullptr, u8 channel = 0) override;
     BlendRef PlayCycle(u16 partition, MotionID M, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr,
-        LPVOID CallbackParam = nullptr, u8 channel = 0) override;
+        void* CallbackParam = nullptr, u8 channel = 0) override;
     // fx'es
     MotionID ID_FX(LPCSTR N) override;
     MotionID ID_FX_Safe(LPCSTR N) override;

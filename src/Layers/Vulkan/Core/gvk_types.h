@@ -2,12 +2,12 @@
 // Released under the MIT licence, see License.txt
 //
 // Enumerations, flags, structures and constants of the interface.
-// Written by tools/vulkan_native/gen_gvk.py from names.json; values and layouts are the Windows SDK's.
+// Values and layouts are Direct3D 11's, which the renderer was written for.
 #pragma once
 
 #include "gvk_format.h"
 
-#include <windows.h>
+#include "xrCore/xr_types.h"
 
 namespace gvk
 {
@@ -108,27 +108,10 @@ enum ComparisonFunc
     COMPARISON_ALWAYS = 8,
 };
 
-enum CounterKind
-{
-};
-
-enum CounterType
-{
-};
-
 enum CpuAccessFlag
 {
     CPU_ACCESS_WRITE = 0x10000L,
     CPU_ACCESS_READ = 0x20000L,
-};
-
-enum CreateDeviceFlag
-{
-    CREATE_DEVICE_DEBUG = 0x2,
-};
-
-enum CubemapFaces
-{
 };
 
 enum CullMode
@@ -148,16 +131,6 @@ enum DeviceContextType
 {
     DEVICE_CONTEXT_IMMEDIATE = 0,
     DEVICE_CONTEXT_DEFERRED = 1,
-};
-
-enum Devtype
-{
-};
-
-enum DriverType
-{
-    DRIVER_TYPE_HARDWARE = 1,
-    DRIVER_TYPE_REFERENCE = 2,
 };
 
 enum DsvDimension
@@ -305,23 +278,6 @@ enum MapFlag
     MAP_FLAG_DO_NOT_WAIT = 0x100000L,
 };
 
-enum MessageCategory
-{
-};
-
-enum MessageId
-{
-};
-
-enum MessageSeverity
-{
-};
-
-enum ModeRotation
-{
-    MODE_ROTATION_IDENTITY = 1,
-};
-
 enum ModeScaling
 {
 };
@@ -433,11 +389,6 @@ enum RenderStateType
     RS_BLENDOPALPHA = 209,
 };
 
-enum Residency
-{
-    RESIDENCY_FULLY_RESIDENT = 1,
-};
-
 enum ResourceDimension
 {
     RESOURCE_DIMENSION_UNKNOWN = 0,
@@ -458,11 +409,6 @@ enum ResourceMiscFlag
     RESOURCE_MISC_RESOURCE_CLAMP = 0x80L,
     RESOURCE_MISC_SHARED_KEYEDMUTEX = 0x100L,
     RESOURCE_MISC_GDI_COMPATIBLE = 0x200L,
-};
-
-enum Resourcetype
-{
-    RTYPE_CUBETEXTURE = 5,
 };
 
 enum RtvDimension
@@ -555,11 +501,6 @@ enum SwapEffect
     SWAP_EFFECT_FLIP_DISCARD = 4,
 };
 
-enum SystemValueName
-{
-    NAME_UNDEFINED = 0,
-};
-
 enum TextureAddress
 {
     TADDRESS_WRAP = 1,
@@ -607,12 +548,6 @@ enum Usage
     USAGE_STAGING = 3,
 };
 
-enum Zbuffertype
-{
-    ZB_FALSE = 0,
-    ZB_TRUE = 1,
-};
-
 inline constexpr unsigned APPEND_ALIGNED_ELEMENT = 0xffffffff;
 inline constexpr int COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT = 14;
 inline constexpr int COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT = 128;
@@ -642,9 +577,13 @@ inline constexpr unsigned long USAGE_UNORDERED_ACCESS = 0x00000400UL;
 inline constexpr int VERTEXTEXTURESAMPLER0 = 257;
 inline constexpr int VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE = 16;
 
-using GpuVirtualAddress = UINT64;
-using Rect = RECT;
-using SwapChainUsage = UINT;
+using GpuVirtualAddress = u64;
+using SwapChainUsage = u32;
+
+struct Rect
+{
+    s32 left, top, right, bottom;
+};
 
 struct RenderTargetBlendDesc
 {
@@ -655,7 +594,7 @@ struct RenderTargetBlendDesc
     gvk::Blend SrcBlendAlpha;
     gvk::Blend DestBlendAlpha;
     gvk::BlendOp BlendOpAlpha;
-    UINT8 RenderTargetWriteMask;
+    u8 RenderTargetWriteMask;
 };
 
 struct BlendDesc
@@ -667,42 +606,42 @@ struct BlendDesc
 
 struct Box
 {
-    UINT left;
-    UINT top;
-    UINT front;
-    UINT right;
-    UINT bottom;
-    UINT back;
+    u32 left;
+    u32 top;
+    u32 front;
+    u32 right;
+    u32 bottom;
+    u32 back;
 };
 
 struct BufferexSrv
 {
-    UINT FirstElement;
-    UINT NumElements;
-    UINT Flags;
+    u32 FirstElement;
+    u32 NumElements;
+    u32 Flags;
 };
 
 struct BufferDesc
 {
-    UINT ByteWidth;
+    u32 ByteWidth;
     gvk::Usage Usage;
-    UINT BindFlags;
-    UINT CPUAccessFlags;
-    UINT MiscFlags;
-    UINT StructureByteStride;
+    u32 BindFlags;
+    u32 CPUAccessFlags;
+    u32 MiscFlags;
+    u32 StructureByteStride;
 };
 
 struct BufferRtv
 {
     union
     {
-        UINT FirstElement;
-        UINT ElementOffset;
+        u32 FirstElement;
+        u32 ElementOffset;
     } ;
     union
     {
-        UINT NumElements;
-        UINT ElementWidth;
+        u32 NumElements;
+        u32 ElementWidth;
     } ;
 };
 
@@ -710,34 +649,21 @@ struct BufferSrv
 {
     union
     {
-        UINT FirstElement;
-        UINT ElementOffset;
+        u32 FirstElement;
+        u32 ElementOffset;
     } ;
     union
     {
-        UINT NumElements;
-        UINT ElementWidth;
+        u32 NumElements;
+        u32 ElementWidth;
     } ;
 };
 
 struct BufferUav
 {
-    UINT FirstElement;
-    UINT NumElements;
-    UINT Flags;
-};
-
-struct CounterDesc
-{
-    gvk::CounterKind Counter;
-    UINT MiscFlags;
-};
-
-struct CounterInfo
-{
-    gvk::CounterKind LastDeviceDependentCounter;
-    UINT NumSimultaneousCounters;
-    UINT8 NumDetectableParallelUnits;
+    u32 FirstElement;
+    u32 NumElements;
+    u32 Flags;
 };
 
 struct DepthStencilOpDesc
@@ -754,108 +680,100 @@ struct DepthStencilDesc
     gvk::DepthWriteMask DepthWriteMask;
     gvk::ComparisonFunc DepthFunc;
     BOOL StencilEnable;
-    UINT8 StencilReadMask;
-    UINT8 StencilWriteMask;
+    u8 StencilReadMask;
+    u8 StencilWriteMask;
     gvk::DepthStencilOpDesc FrontFace;
     gvk::DepthStencilOpDesc BackFace;
 };
 
 struct Tex1DDsv
 {
-    UINT MipSlice;
+    u32 MipSlice;
 };
 
 struct Tex1DArrayDsv
 {
-    UINT MipSlice;
-    UINT FirstArraySlice;
-    UINT ArraySize;
+    u32 MipSlice;
+    u32 FirstArraySlice;
+    u32 ArraySize;
 };
 
 struct Tex2DDsv
 {
-    UINT MipSlice;
+    u32 MipSlice;
 };
 
 struct Tex2DArrayDsv
 {
-    UINT MipSlice;
-    UINT FirstArraySlice;
-    UINT ArraySize;
+    u32 MipSlice;
+    u32 FirstArraySlice;
+    u32 ArraySize;
 };
 
 struct DepthStencilViewDesc
 {
     gvk::Format Format;
     gvk::DsvDimension ViewDimension;
-    UINT Flags;
+    u32 Flags;
     union
     {
+        // (The largest is the first: a description made with {} is zero as far as its first member goes.)
+        gvk::Tex2DArrayDsv Texture2DArray;
         gvk::Tex1DDsv Texture1D;
         gvk::Tex1DArrayDsv Texture1DArray;
         gvk::Tex2DDsv Texture2D;
-        gvk::Tex2DArrayDsv Texture2DArray;
     } ;
 };
 
 struct InputElementDesc
 {
     LPCSTR SemanticName;
-    UINT SemanticIndex;
+    u32 SemanticIndex;
     gvk::Format Format;
-    UINT InputSlot;
-    UINT AlignedByteOffset;
+    u32 InputSlot;
+    u32 AlignedByteOffset;
     gvk::InputClassification InputSlotClass;
-    UINT InstanceDataStepRate;
+    u32 InstanceDataStepRate;
 };
 
 struct MappedSubresource
 {
     void *pData;
-    UINT RowPitch;
-    UINT DepthPitch;
-};
-
-struct Message
-{
-    gvk::MessageCategory Category;
-    gvk::MessageSeverity Severity;
-    gvk::MessageId ID;
-    _Field_size_(DescriptionByteLength) const char *pDescription;
-    SIZE_T DescriptionByteLength;
+    u32 RowPitch;
+    u32 DepthPitch;
 };
 
 struct QueryDataPipelineStatistics
 {
-    UINT64 IAVertices;
-    UINT64 IAPrimitives;
-    UINT64 VSInvocations;
-    UINT64 GSInvocations;
-    UINT64 GSPrimitives;
-    UINT64 CInvocations;
-    UINT64 CPrimitives;
-    UINT64 PSInvocations;
-    UINT64 HSInvocations;
-    UINT64 DSInvocations;
-    UINT64 CSInvocations;
+    u64 IAVertices;
+    u64 IAPrimitives;
+    u64 VSInvocations;
+    u64 GSInvocations;
+    u64 GSPrimitives;
+    u64 CInvocations;
+    u64 CPrimitives;
+    u64 PSInvocations;
+    u64 HSInvocations;
+    u64 DSInvocations;
+    u64 CSInvocations;
 };
 
 struct QueryDataSoStatistics
 {
-    UINT64 NumPrimitivesWritten;
-    UINT64 PrimitivesStorageNeeded;
+    u64 NumPrimitivesWritten;
+    u64 PrimitivesStorageNeeded;
 };
 
 struct QueryDataTimestampDisjoint
 {
-    UINT64 Frequency;
+    u64 Frequency;
     BOOL Disjoint;
 };
 
 struct QueryDesc
 {
     gvk::QueryType Query;
-    UINT MiscFlags;
+    u32 MiscFlags;
 };
 
 struct RasterizerDesc
@@ -863,9 +781,9 @@ struct RasterizerDesc
     gvk::FillMode FillMode;
     gvk::CullMode CullMode;
     BOOL FrontCounterClockwise;
-    INT DepthBias;
-    FLOAT DepthBiasClamp;
-    FLOAT SlopeScaledDepthBias;
+    int DepthBias;
+    float DepthBiasClamp;
+    float SlopeScaledDepthBias;
     BOOL DepthClipEnable;
     BOOL ScissorEnable;
     BOOL MultisampleEnable;
@@ -874,33 +792,33 @@ struct RasterizerDesc
 
 struct Tex1DRtv
 {
-    UINT MipSlice;
+    u32 MipSlice;
 };
 
 struct Tex1DArrayRtv
 {
-    UINT MipSlice;
-    UINT FirstArraySlice;
-    UINT ArraySize;
+    u32 MipSlice;
+    u32 FirstArraySlice;
+    u32 ArraySize;
 };
 
 struct Tex2DRtv
 {
-    UINT MipSlice;
+    u32 MipSlice;
 };
 
 struct Tex2DArrayRtv
 {
-    UINT MipSlice;
-    UINT FirstArraySlice;
-    UINT ArraySize;
+    u32 MipSlice;
+    u32 FirstArraySlice;
+    u32 ArraySize;
 };
 
 struct Tex3DRtv
 {
-    UINT MipSlice;
-    UINT FirstWSlice;
-    UINT WSize;
+    u32 MipSlice;
+    u32 FirstWSlice;
+    u32 WSize;
 };
 
 struct RenderTargetViewDesc
@@ -909,11 +827,12 @@ struct RenderTargetViewDesc
     gvk::RtvDimension ViewDimension;
     union
     {
+        // (The largest is the first: a description made with {} is zero as far as its first member goes.)
+        gvk::Tex2DArrayRtv Texture2DArray;
         gvk::BufferRtv Buffer;
         gvk::Tex1DRtv Texture1D;
         gvk::Tex1DArrayRtv Texture1DArray;
         gvk::Tex2DRtv Texture2D;
-        gvk::Tex2DArrayRtv Texture2DArray;
         gvk::Tex3DRtv Texture3D;
     } ;
 };
@@ -924,60 +843,60 @@ struct SamplerDesc
     gvk::TextureAddressMode AddressU;
     gvk::TextureAddressMode AddressV;
     gvk::TextureAddressMode AddressW;
-    FLOAT MipLODBias;
-    UINT MaxAnisotropy;
+    float MipLODBias;
+    u32 MaxAnisotropy;
     gvk::ComparisonFunc ComparisonFunc;
-    FLOAT BorderColor[4];
-    FLOAT MinLOD;
-    FLOAT MaxLOD;
+    float BorderColor[4];
+    float MinLOD;
+    float MaxLOD;
 };
 
 struct Tex1DSrv
 {
-    UINT MostDetailedMip;
-    UINT MipLevels;
+    u32 MostDetailedMip;
+    u32 MipLevels;
 };
 
 struct Tex1DArraySrv
 {
-    UINT MostDetailedMip;
-    UINT MipLevels;
-    UINT FirstArraySlice;
-    UINT ArraySize;
+    u32 MostDetailedMip;
+    u32 MipLevels;
+    u32 FirstArraySlice;
+    u32 ArraySize;
 };
 
 struct Tex2DSrv
 {
-    UINT MostDetailedMip;
-    UINT MipLevels;
+    u32 MostDetailedMip;
+    u32 MipLevels;
 };
 
 struct Tex2DArraySrv
 {
-    UINT MostDetailedMip;
-    UINT MipLevels;
-    UINT FirstArraySlice;
-    UINT ArraySize;
+    u32 MostDetailedMip;
+    u32 MipLevels;
+    u32 FirstArraySlice;
+    u32 ArraySize;
 };
 
 struct Tex3DSrv
 {
-    UINT MostDetailedMip;
-    UINT MipLevels;
+    u32 MostDetailedMip;
+    u32 MipLevels;
 };
 
 struct TexcubeSrv
 {
-    UINT MostDetailedMip;
-    UINT MipLevels;
+    u32 MostDetailedMip;
+    u32 MipLevels;
 };
 
 struct TexcubeArraySrv
 {
-    UINT MostDetailedMip;
-    UINT MipLevels;
-    UINT First2DArrayFace;
-    UINT NumCubes;
+    u32 MostDetailedMip;
+    u32 MipLevels;
+    u32 First2DArrayFace;
+    u32 NumCubes;
 };
 
 struct ShaderResourceViewDesc
@@ -986,11 +905,12 @@ struct ShaderResourceViewDesc
     gvk::SrvDimension ViewDimension;
     union
     {
+        // (The largest is the first: a description made with {} is zero as far as its first member goes.)
+        gvk::Tex2DArraySrv Texture2DArray;
         gvk::BufferSrv Buffer;
         gvk::Tex1DSrv Texture1D;
         gvk::Tex1DArraySrv Texture1DArray;
         gvk::Tex2DSrv Texture2D;
-        gvk::Tex2DArraySrv Texture2DArray;
         gvk::Tex3DSrv Texture3D;
         gvk::TexcubeSrv TextureCube;
         gvk::TexcubeArraySrv TextureCubeArray;
@@ -998,97 +918,87 @@ struct ShaderResourceViewDesc
     } ;
 };
 
-struct SoDeclarationEntry
-{
-    UINT Stream;
-    LPCSTR SemanticName;
-    UINT SemanticIndex;
-    BYTE StartComponent;
-    BYTE ComponentCount;
-    BYTE OutputSlot;
-};
-
 struct SubresourceData
 {
     const void *pSysMem;
-    UINT SysMemPitch;
-    UINT SysMemSlicePitch;
+    u32 SysMemPitch;
+    u32 SysMemSlicePitch;
 };
 
 struct Tex1DArrayUav
 {
-    UINT MipSlice;
-    UINT FirstArraySlice;
-    UINT ArraySize;
+    u32 MipSlice;
+    u32 FirstArraySlice;
+    u32 ArraySize;
 };
 
 struct Tex1DUav
 {
-    UINT MipSlice;
+    u32 MipSlice;
 };
 
 struct Tex2DArrayUav
 {
-    UINT MipSlice;
-    UINT FirstArraySlice;
-    UINT ArraySize;
+    u32 MipSlice;
+    u32 FirstArraySlice;
+    u32 ArraySize;
 };
 
 struct Tex2DUav
 {
-    UINT MipSlice;
+    u32 MipSlice;
 };
 
 struct Tex3DUav
 {
-    UINT MipSlice;
-    UINT FirstWSlice;
-    UINT WSize;
+    u32 MipSlice;
+    u32 FirstWSlice;
+    u32 WSize;
 };
 
 struct Texture1DDesc
 {
-    UINT Width;
-    UINT MipLevels;
-    UINT ArraySize;
+    u32 Width;
+    u32 MipLevels;
+    u32 ArraySize;
     gvk::Format Format;
     gvk::Usage Usage;
-    UINT BindFlags;
-    UINT CPUAccessFlags;
-    UINT MiscFlags;
+    u32 BindFlags;
+    u32 CPUAccessFlags;
+    u32 MiscFlags;
 };
 
 struct SampleDesc
 {
-    UINT Count;
-    UINT Quality;
+    u32 Count;
+    u32 Quality;
 };
 
 struct Texture2DDesc
 {
-    UINT Width;
-    UINT Height;
-    UINT MipLevels;
-    UINT ArraySize;
+    u32 Width;
+    u32 Height;
+    u32 MipLevels;
+    u32 ArraySize;
     gvk::Format Format;
     gvk::SampleDesc SampleDesc;
     gvk::Usage Usage;
-    UINT BindFlags;
-    UINT CPUAccessFlags;
-    UINT MiscFlags;
+    u32 BindFlags;
+    u32 CPUAccessFlags;
+    u32 MiscFlags;
 };
 
 struct Texture3DDesc
 {
-    UINT Width;
-    UINT Height;
-    UINT Depth;
-    UINT MipLevels;
+    u32 Width;
+    u32 Height;
+    u32 Depth;
+    u32 MipLevels;
     gvk::Format Format;
     gvk::Usage Usage;
-    UINT BindFlags;
-    UINT CPUAccessFlags;
-    UINT MiscFlags;
+    u32 BindFlags;
+    u32 CPUAccessFlags;
+    u32 MiscFlags;
 };
 
 struct UnorderedAccessViewDesc
@@ -1108,111 +1018,22 @@ struct UnorderedAccessViewDesc
 
 struct Viewport
 {
-    FLOAT TopLeftX;
-    FLOAT TopLeftY;
-    FLOAT Width;
-    FLOAT Height;
-    FLOAT MinDepth;
-    FLOAT MaxDepth;
+    float TopLeftX;
+    float TopLeftY;
+    float Width;
+    float Height;
+    float MinDepth;
+    float MaxDepth;
 };
 
 struct RaytracingInstanceDesc
 {
-    FLOAT Transform[3][4];
-    UINT InstanceID : 24;
-    UINT InstanceMask : 8;
-    UINT InstanceContributionToHitGroupIndex : 24;
-    UINT Flags : 8;
+    float Transform[3][4];
+    u32 InstanceID : 24;
+    u32 InstanceMask : 8;
+    u32 InstanceContributionToHitGroupIndex : 24;
+    u32 Flags : 8;
     gvk::GpuVirtualAddress AccelerationStructure;
-};
-
-struct Vshadercaps20
-{
-    DWORD Caps;
-    INT DynamicFlowControlDepth;
-    INT NumTemps;
-    INT StaticFlowControlDepth;
-};
-
-struct Pshadercaps20
-{
-    DWORD Caps;
-    INT DynamicFlowControlDepth;
-    INT NumTemps;
-    INT StaticFlowControlDepth;
-    INT NumInstructionSlots;
-};
-
-struct Caps9
-{
-    gvk::Devtype DeviceType;
-    UINT AdapterOrdinal;
-    DWORD Caps;
-    DWORD Caps2;
-    DWORD Caps3;
-    DWORD PresentationIntervals;
-    DWORD CursorCaps;
-    DWORD DevCaps;
-    DWORD PrimitiveMiscCaps;
-    DWORD RasterCaps;
-    DWORD ZCmpCaps;
-    DWORD SrcBlendCaps;
-    DWORD DestBlendCaps;
-    DWORD AlphaCmpCaps;
-    DWORD ShadeCaps;
-    DWORD TextureCaps;
-    DWORD TextureFilterCaps;
-    DWORD CubeTextureFilterCaps;
-    DWORD VolumeTextureFilterCaps;
-    DWORD TextureAddressCaps;
-    DWORD VolumeTextureAddressCaps;
-    DWORD LineCaps;
-    DWORD MaxTextureWidth, MaxTextureHeight;
-    DWORD MaxVolumeExtent;
-    DWORD MaxTextureRepeat;
-    DWORD MaxTextureAspectRatio;
-    DWORD MaxAnisotropy;
-    float MaxVertexW;
-    float GuardBandLeft;
-    float GuardBandTop;
-    float GuardBandRight;
-    float GuardBandBottom;
-    float ExtentsAdjust;
-    DWORD StencilCaps;
-    DWORD FVFCaps;
-    DWORD TextureOpCaps;
-    DWORD MaxTextureBlendStages;
-    DWORD MaxSimultaneousTextures;
-    DWORD VertexProcessingCaps;
-    DWORD MaxActiveLights;
-    DWORD MaxUserClipPlanes;
-    DWORD MaxVertexBlendMatrices;
-    DWORD MaxVertexBlendMatrixIndex;
-    float MaxPointSize;
-    DWORD MaxPrimitiveCount;
-    DWORD MaxVertexIndex;
-    DWORD MaxStreams;
-    DWORD MaxStreamStride;
-    DWORD VertexShaderVersion;
-    DWORD MaxVertexShaderConst;
-    DWORD PixelShaderVersion;
-    float PixelShader1xMaxValue;
-    DWORD DevCaps2;
-    float MaxNpatchTessellationLevel;
-    DWORD Reserved5;
-    UINT MasterAdapterOrdinal;
-    UINT AdapterOrdinalInGroup;
-    UINT NumberOfAdaptersInGroup;
-    DWORD DeclTypes;
-    DWORD NumSimultaneousRTs;
-    DWORD StretchRectFilterCaps;
-    gvk::Vshadercaps20 VS20Caps;
-    gvk::Pshadercaps20 PS20Caps;
-    DWORD VertexTextureFilterCaps;
-    DWORD MaxVShaderInstructionsExecuted;
-    DWORD MaxPShaderInstructionsExecuted;
-    DWORD MaxVertexShader30InstructionSlots;
-    DWORD MaxPixelShader30InstructionSlots;
 };
 
 struct ShaderMacro
@@ -1221,50 +1042,20 @@ struct ShaderMacro
     LPCSTR Definition;
 };
 
-struct FrameStatistics
-{
-    UINT PresentCount;
-    UINT PresentRefreshCount;
-    UINT SyncRefreshCount;
-    LARGE_INTEGER SyncQPCTime;
-    LARGE_INTEGER SyncGPUTime;
-};
-
 struct Rational
 {
-    UINT Numerator;
-    UINT Denominator;
+    u32 Numerator;
+    u32 Denominator;
 };
 
 struct ModeDesc
 {
-    UINT Width;
-    UINT Height;
+    u32 Width;
+    u32 Height;
     gvk::Rational RefreshRate;
     gvk::Format Format;
     gvk::ModeScanlineOrder ScanlineOrdering;
     gvk::ModeScaling Scaling;
-};
-
-struct PresentParameters
-{
-    UINT DirtyRectsCount;
-    _Field_size_full_opt_(DirtyRectsCount) RECT *pDirtyRects;
-    RECT *pScrollRect;
-    POINT *pScrollOffset;
-};
-
-struct SharedResource
-{
-    HANDLE Handle;
-};
-
-struct SurfaceDesc
-{
-    UINT Width;
-    UINT Height;
-    gvk::Format Format;
-    gvk::SampleDesc SampleDesc;
 };
 
 struct SwapChainDesc
@@ -1272,28 +1063,28 @@ struct SwapChainDesc
     gvk::ModeDesc BufferDesc;
     gvk::SampleDesc SampleDesc;
     gvk::SwapChainUsage BufferUsage;
-    UINT BufferCount;
-    HWND OutputWindow;
+    u32 BufferCount;
+    void* OutputWindow; // Platform::system_window
     BOOL Windowed;
     gvk::SwapEffect SwapEffect;
-    UINT Flags;
+    u32 Flags;
 };
 
 struct SwapChainDesc1
 {
-    UINT Width;
-    UINT Height;
+    u32 Width;
+    u32 Height;
     gvk::Format Format;
     BOOL Stereo;
     gvk::SampleDesc SampleDesc;
     gvk::SwapChainUsage BufferUsage;
-    UINT BufferCount;
+    u32 BufferCount;
     gvk::Scaling Scaling;
     gvk::SwapEffect SwapEffect;
     gvk::AlphaMode AlphaMode;
-    UINT Flags;
+    u32 Flags;
 };
 
 // The subresource index of a mip level of an array slice.
-constexpr UINT CalcSubresource(UINT mip, UINT slice, UINT mipLevels) { return mip + slice * mipLevels; }
+constexpr u32 CalcSubresource(u32 mip, u32 slice, u32 mipLevels) { return mip + slice * mipLevels; }
 } // namespace gvk

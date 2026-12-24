@@ -23,8 +23,7 @@
 
 namespace
 {
-// A name of the engine for the standard library.
-std::filesystem::path on_disk(const std::string& path) { return Platform::native_path(path.c_str()); }
+using tests::on_disk;
 
 // The engine's file system over a folder of this run alone; both are gone with the test.
 struct Disk

@@ -346,7 +346,9 @@ TEST(entities, packets)
         // (The section's name tells the classes apart; the bytes after it are the class's.)
         e.entity->s_name = "a_section";
         fill(*e.entity);
-        lines[name] = std::format("spawn {} update {}", e.spawn(), e.update());
+        // (Writing the spawn moves an item to where the entity is.)
+        const std::string update = e.update();
+        lines[name] = std::format("spawn {} update {}", e.spawn(), update);
     }
     std::string out;
     for (const auto& [name, line] : lines)

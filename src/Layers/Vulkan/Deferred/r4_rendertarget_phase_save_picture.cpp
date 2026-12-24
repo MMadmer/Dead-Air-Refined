@@ -52,7 +52,7 @@ gvk::Resource* CRenderTarget::phase_save_picture()
     RCache.set_Resource(gvk::Stage::CS, 0, frame->pTexture->get_SRView());
 
     auto* context = HW.get_context(RCache.context_id);
-    const UINT count = ~0u;
+    const u32 count = ~0u;
     context->CSSetUnorderedAccessViews(0, 1, &rt_Save_Picture->pUAView, &count);
     RCache.Compute(kPicture / kGroup, kPicture / kGroup, 1);
     gvk::UnorderedAccessView* none{};
