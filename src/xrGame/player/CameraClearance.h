@@ -14,8 +14,8 @@ struct CameraPose;
 // The room an eye needs: its near plane with a skin round it, and as much again behind it, half as much below.
 BoxSweep::Box eye_box(const CameraPose& eye);
 
-// What stands around a camera, and where the camera may be among it. Gathered once a frame for the place the camera may
-// come to: the triangles of the level, voxel terrain included, the shapes of the bones of things, and a pillar for every
+// What stands around a camera, and where the camera may be among it. Gathered for the place the camera may come to in this
+// frame: the triangles of the level, voxel terrain included, the shapes of the bones of things, and a pillar for every
 // creature on its feet. What a body walks through - leaves, nets - lets the camera through as well. Knows nothing of the
 // physics' world.
 class CameraClearance
@@ -38,7 +38,8 @@ public:
         const BoxSweep::Box& box, const Fvector& way, const Fvector& forward, const Fvector& up) const;
     void keep_off_people(BoxSweep::Box& box, const Fvector& forward, const Fvector& up) const;
 
-    // The share of a long way that is free. Gathers for itself, piece by piece of the way.
+    // The share of a long way that is free. Gathers for itself, and only what the way passes: the level piece by piece as
+    // far as it is open, then each of the things on what is left of it, once.
     float look_along(const BoxSweep::Box& box, const Fvector& way, const IGameObject* owner);
 
 private:
@@ -60,7 +61,8 @@ private:
     // Calls `see` with every piece that touches the bounds.
     template <typename See>
     void each_near(const Fbox& bounds, See&& see) const;
-    static Fbox bounds_of(const BoxSweep::Box& box);
+    // Of the box on all of its way.
+    static Fbox bounds_of(const BoxSweep::Box& box, const Fvector& way = {0.f, 0.f, 0.f});
     BoxSweep::Touch meet(const BoxSweep::Box& box, const Fvector& way) const;
     // How the box stands to a person, square to `up`: from him to a point before the box, and how near that may come. False:
     // they pass at different heights.
@@ -77,6 +79,13 @@ private:
     // The body of a creature that stands on its feet; false: the object is none.
     static bool find_body(CPhysicsShellHolder& object, Fcylinder& body);
     void add_object(CPhysicsShellHolder& object);
+
+    void clear();
+    // What of the level is in the region, which becomes the one that is gathered.
+    void add_level(const Fbox& region);
+    // The things in the region that are obstacles come into the list of the found ones.
+    void find_things(const Fbox& region, const IGameObject* owner);
+    void add_things();
 
     Fbox m_region;
     xr_vector<Fvector> m_points;

@@ -3,6 +3,11 @@
 
 #pragma once
 
+namespace env
+{
+struct WindFrame;
+}
+
 // A body in the world: the player on his feet, a creature, a vehicle that moves. Whoever has one tells of it once a frame, in
 // its update. One pass of Camera finds how it moved and where its feet are and shows it to everything that answers to a body -
 // the grass, the wind, the water, the ice, the snow -, the same way for all of them.
@@ -59,4 +64,7 @@ void level_unload();
 Fvector velocity_of(const Fvector& from, const Fvector& to, float seconds, float fastest);
 // The force of moving air on a body that stands or falls, in newtons. A breeze is none.
 Fvector drag(const Fvector& wind);
+// Whether the air may push a body at this place at all, told without looking at what shelters it. Not only in a wind: a
+// blast, a rotor or an anomaly moves the air in a calm as well.
+bool may_push(const env::WindFrame& wind, const Fvector& place);
 } // namespace presence

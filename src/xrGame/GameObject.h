@@ -240,7 +240,7 @@ public:
     virtual void Hit(SHit* pHDS) override {}
     virtual bool BonePassBullet(int boneID) override { return FALSE; }
     // A hit from the outside: the object's parts have it first.
-    void TakeHit(SHit& hit);
+    virtual void TakeHit(SHit& hit);
     bool IsGhost() const { return m_ghost; }
     //игровое имя объекта
     virtual LPCSTR Name() const override;

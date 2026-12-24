@@ -201,7 +201,6 @@ void CPHMovementControl::Calculate(
 
     TraceBorder(previous_position);
     CheckEnvironment(vPosition);
-    bSleep = false;
     m_character->Reinit();
 }
 void CPHMovementControl::UpdateWaterState()
@@ -507,7 +506,6 @@ void CPHMovementControl::Calculate(
     UpdateCollisionDamage();
 
     CheckEnvironment(vPosition);
-    bSleep = false;
     b_exect_position = false;
 }
 

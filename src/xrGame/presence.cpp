@@ -64,7 +64,7 @@ struct Known
     Fvector2 way{};
     float falling{};
     float water{};
-    env::WaterProbe probe;
+    env::WaterProbe probe; // of what has no character to ask with
     float time{-1.f};
 };
 
@@ -72,7 +72,6 @@ xr_node_hash_map<u16, Known> bodies;
 xr_vector<Presence> told;
 float next_oblivion;
 
-env::WaterProbe eye_probe;
 float eye_wet;
 
 // The bones the step manager steps with ([foot_bones] of the model's user data, else of the section), and how high each
@@ -102,6 +101,12 @@ void find_feet(const CPhysicsShellHolder& object, IKinematics& model, Known& kno
         known.feet[known.feet_count] = bone;
         known.soles[known.feet_count++] = bind[bone].c.y;
     }
+}
+
+CPHMovementControl* character_of(CPhysicsShellHolder& object)
+{
+    CCharacterPhysicsSupport* const support = object.character_physics_support();
+    return support ? support->movement() : nullptr;
 }
 
 bool in_the_air(CPhysicsShellHolder& object)
@@ -141,9 +146,11 @@ void find_out(Presence& body, CPhysicsShellHolder& object)
     smooth(known.way, body.velocity, share);
     body.way = known.way;
 
+    // What has a character has asked about this water already, to wade in it.
+    CPHMovementControl* const character = character_of(object);
     const float distance2 = body.place.distance_to_sqr(Device.vCameraPosition);
     body.water = distance2 < _sqr(da_water_impact_cfg().ring_distance) ?
-        da_water_over(body.place, body.surface, known.probe) :
+        da_water_over(body.place, body.surface, character ? character->WaterProbe() : known.probe) :
         0.f;
     // The bed may have stopped it in this very frame: the speed it came with is that of the frame before.
     if (!body.fresh() && body.water > 0.f && known.water <= 0.f)
@@ -191,14 +198,14 @@ void press_grass(const Presence& body, CPhysicsShellHolder& /*object*/)
 // The friction of the ground eats the most of it: running against a gale is a touch heavier, and a jump drifts.
 void push_by_wind(const Presence& body, CPhysicsShellHolder& object)
 {
-    if (body.kind == Presence::Kind::Vehicle)
+    const env::EnvironmentFrame& air = env::frame();
+    if (body.kind == Presence::Kind::Vehicle || !may_push(air.wind, body.place))
         return;
-    CCharacterPhysicsSupport* const support = object.character_physics_support();
-    if (!support || !support->movement())
+    CPHMovementControl* const character = character_of(object);
+    if (!character)
         return;
-    // Not only in a wind: a blast, a rotor or an anomaly moves the air in a calm as well.
-    if (const Fvector force = drag(env::frame().WindAt(body.place, chest)); force.square_magnitude() > 0.f)
-        support->movement()->ApplySteadyForce(force);
+    if (const Fvector force = drag(air.WindAt(body.place, chest)); force.square_magnitude() > 0.f)
+        character->ApplySteadyForce(force);
 }
 
 void stir_water(const Presence& body, CPhysicsShellHolder& /*object*/)
@@ -277,14 +284,12 @@ void forget_the_gone()
     }
 }
 
-// The visor gets wet while the eye is under water and drips for a while once it is out. The rain wets it by a number of its
-// own (r2_lenswater_val).
+// The visor gets wet while the eye is under water, by the same answer the picture is drawn under water by, and drips for a
+// while once it is out. The rain wets it by a number of its own (r2_lenswater_val).
 void wet_visor()
 {
     const SDaWaterActorCfg& cfg = da_water_actor_cfg();
-    const env::WaterMap& water = *env::frame().water.map;
-    float surface, bed;
-    const bool under = water.Valid() && water.ColumnAt(Device.vCameraPosition, surface, bed, &eye_probe);
+    const bool under = env::frame().water.eye_depth > 0.f;
     eye_wet = clampr(eye_wet + (under ? cfg.drops_rise : -cfg.drops_fall) * Device.fTimeDelta, 0.f, 1.f);
     g_pGamePersistent->Environment().visor.dunk = eye_wet;
 }
@@ -305,6 +310,11 @@ Fvector drag(const Fvector& wind)
 {
     const float speed = wind.magnitude();
     return speed > strong_wind ? Fvector().mul(wind, drag_of_man * speed) : Fvector{};
+}
+
+bool may_push(const env::WindFrame& wind, const Fvector& place)
+{
+    return wind.StrongestBreeze(chest) > strong_wind || wind.sources.Reaches(place);
 }
 
 void tell(const Presence& body) { told.push_back(body); }
@@ -341,7 +351,6 @@ void level_unload()
                 service.forget(body.first);
     bodies.clear();
     next_oblivion = 0.f;
-    eye_probe = {};
     eye_wet = 0.f;
 }
 } // namespace presence

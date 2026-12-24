@@ -39,6 +39,22 @@ public:
 private:
     CPHMovementControl& m_control;
 };
+
+// The start the view gives with a step. The names are part of the content contract: the original game asks for sprint,
+// move_fwd and move_back, and its animations have none of them, so only the two of the strafes ever play. The files that
+// are there under other names (go_front, go_back) would make the camera and the hands lurch on every step.
+struct ShakingStep
+{
+    u32 bit;
+    pcstr effect;
+};
+constexpr ShakingStep shaking_steps[]{
+    {mcSprint, "camera_effects" DELIMITER "actor_move" DELIMITER "sprint.anm"},
+    {mcLStrafe, "camera_effects" DELIMITER "actor_move" DELIMITER "strafe_left.anm"},
+    {mcRStrafe, "camera_effects" DELIMITER "actor_move" DELIMITER "strafe_right.anm"},
+    {mcFwd, "camera_effects" DELIMITER "actor_move" DELIMITER "move_fwd.anm"},
+    {mcBack, "camera_effects" DELIMITER "actor_move" DELIMITER "move_back.anm"},
+};
 } // namespace
 
 IC static void generate_orthonormal_basis1(const Fvector& dir, Fvector& updir, Fvector& right)
@@ -48,7 +64,7 @@ IC static void generate_orthonormal_basis1(const Fvector& dir, Fvector& updir, F
     updir.crossproduct(right, dir);
 }
 
-MoveSense CActor::SenseMovement(u32 wish)
+MoveSense CActor::SenseMovement()
 {
     CPHMovementControl& control = *character_physics_support()->movement();
     const SDaWaterActorCfg& water = da_water_actor_cfg();
@@ -69,9 +85,6 @@ MoveSense CActor::SenseMovement(u32 wish)
     sense.aims = IsZoomAimingMode();
     sense.may_walk = !conditions().IsCantWalk() && !IsTalking();
     sense.may_run = !conditions().IsLimping() && !drags && m_time_lock_accel < Device.dwTimeGlobal;
-    // The breath for a sprint is judged when one is asked for: the answer remembers the last one.
-    sense.may_sprint = (wish & mcSprint) && !conditions().IsCantSprint() && InventoryAllowSprint() &&
-        depth <= water.sprint_depth && m_block_sprint_counter <= 0;
     sense.may_jump = !drags && depth <= water.jump_depth;
     return sense;
 }
@@ -120,8 +133,11 @@ void CActor::PlanMovement(u32 wish, Fvector& accel, float& jump, float dt)
 {
     CPHMovementControl& control = *character_physics_support()->movement();
     CharacterBoxes boxes(control);
-    const PlayerMovement::Request request =
-        m_movement.Plan(wish, m_command.Stick(), SenseMovement(wish), boxes, dt);
+    MoveSense sense = SenseMovement();
+    // The breath is judged once an update, and only when a sprint is asked for: the answer remembers the last one.
+    sense.may_sprint = (wish & mcSprint) && !conditions().IsCantSprint() && InventoryAllowSprint() &&
+        control.WaterDepth() <= da_water_actor_cfg().sprint_depth && m_block_sprint_counter <= 0;
+    const PlayerMovement::Request request = m_movement.Plan(wish, m_command.Stick(), sense, boxes, dt);
     AnswerMovement(request.news);
 
     accel.set(request.way);
@@ -153,7 +169,7 @@ void CActor::SettleMovement(u32 wish, float dt)
     contact.speed = control.GetContactSpeed();
     contact.hurts = !fis_zero(control.gcontact_HealthLost);
     contact.pace = control.GetVelocityActual();
-    AnswerMovement(m_movement.Settle(wish, SenseMovement(wish), contact, boxes, dt));
+    AnswerMovement(m_movement.Settle(wish, SenseMovement(), contact, boxes, dt));
 }
 
 // What else happens when the movement changes.
@@ -189,31 +205,24 @@ void CActor::AnswerMovement(u32 news)
     }
 }
 
+void CActor::FindShakingSteps()
+{
+    m_shaking_steps = 0;
+    string_path path;
+    for (const ShakingStep& step : shaking_steps)
+    {
+        if (FS.exist(path, "$game_anims$", step.effect))
+            m_shaking_steps |= step.bit;
+    }
+}
+
 void CActor::ShakeStep(u32 begun, float scale)
 {
-    // Effector names are part of the content contract: the original engine asks for
-    // sprint/move_fwd/move_back and the shipped anim set has none of them, so only the
-    // two strafe effectors ever play. Renaming them to the files that do exist
-    // (go_front/go_back) revived a camera and HUD lurch on every forward/back step.
-    struct Step
-    {
-        u32 bit;
-        pcstr effect;
-    };
-    constexpr Step steps[]{
-        {mcSprint, "camera_effects" DELIMITER "actor_move" DELIMITER "sprint.anm"},
-        {mcLStrafe, "camera_effects" DELIMITER "actor_move" DELIMITER "strafe_left.anm"},
-        {mcRStrafe, "camera_effects" DELIMITER "actor_move" DELIMITER "strafe_right.anm"},
-        {mcFwd, "camera_effects" DELIMITER "actor_move" DELIMITER "move_fwd.anm"},
-        {mcBack, "camera_effects" DELIMITER "actor_move" DELIMITER "move_back.anm"},
-    };
-    const auto step = std::ranges::find_if(steps, [begun](const Step& it) { return begun & it.bit; });
-    if (scale <= EPS || step == std::end(steps) || Cameras().GetCamEffector(eCEActorMoving))
+    const auto step = std::ranges::find_if(shaking_steps, [begun](const ShakingStep& it) { return begun & it.bit; });
+    if (scale <= EPS || step == std::end(shaking_steps) || !(m_shaking_steps & step->bit) ||
+        Cameras().GetCamEffector(eCEActorMoving))
         return;
 
-    string_path path;
-    if (!FS.exist(path, "$game_anims$", step->effect))
-        return;
     CAnimatorCamLerpEffectorConst* shake = xr_new<CAnimatorCamLerpEffectorConst>();
     shake->SetFactor(scale / 70.f);
     shake->SetType(eCEActorMoving);

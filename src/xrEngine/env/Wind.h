@@ -89,6 +89,8 @@ struct WindFrame
     // The weather's part of it: the heading with the local eddy, the gust over the place, the profile over the height above
     // the ground, the surges. For whoever asks once for a wide space.
     Fvector BreezeAt(const Fvector& pos, float height_above_ground = 1.5f) const;
+    // No breeze of this frame is faster at this height, m/s, wherever it is asked for.
+    float StrongestBreeze(float height_above_ground = 1.5f) const;
     // The local sources' part; sky as WindField::PushAt takes it.
     Fvector StirAt(const Fvector& pos, float sky = -1.f) const;
     Fvector TouchPushAt(const Fvector& pos) const;

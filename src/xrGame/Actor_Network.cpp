@@ -186,6 +186,7 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
     const bool slow = E->mstate & mcAccel;
     const Stance stance = !(E->mstate & mcCrouch) ? Stance::Upright : slow ? Stance::Low : Stance::Crouched;
     m_movement.Reset(stance, slow, psActorFlags.test(AF_CROUCH_TOGGLE));
+    FindShakingSteps();
     character_physics_support()->movement()->ActivateBox(u32(stance), true);
     m_pPhysics_support->in_NetSpawn(e);
 

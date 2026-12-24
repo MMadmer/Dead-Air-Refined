@@ -1054,7 +1054,7 @@ void CCar::UpdateBack()
 {
     if (b_breaks)
     {
-        float k = 1.f;
+        float k = m_brake;
         float time = (Device.fTimeGlobal - m_break_start);
         if (time < m_break_time)
         {
@@ -1276,6 +1276,7 @@ void CCar::ResetKeys()
     bkp = false;
     fwp = false;
     brp = false;
+    m_throttle = m_brake = 1.f;
 }
 
 void CCar::OnEvent(const GameEvent& event)
@@ -1330,8 +1331,9 @@ void CCar::PhDataUpdate(float step)
     // if(fwp)
     {
         UpdatePower();
+        // Who gives little gas slips the clutch as he does when he starts off.
         if (b_engine_on && !b_starting && m_current_rpm < m_min_rpm)
-            Stall();
+            DrivePedal() < 1.f ? Starter() : Stall();
     }
 
     if (bkp)
@@ -1474,7 +1476,14 @@ float CCar::RefWheelCurTorque()
 {
     if (b_transmission_switching)
         return 0.f;
-    return EngineCurTorque() * ((m_current_gear_ratio < 0.f) ? -m_current_gear_ratio : m_current_gear_ratio);
+    return EngineCurTorque() * ((m_current_gear_ratio < 0.f) ? -m_current_gear_ratio : m_current_gear_ratio) *
+        DrivePedal();
+}
+float CCar::DrivePedal() const
+{
+    if (e_state_drive != drive)
+        return 1.f;
+    return m_current_transmission_num ? m_throttle : m_brake;
 }
 void CCar::ASCUpdate()
 {

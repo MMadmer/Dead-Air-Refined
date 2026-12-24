@@ -11,6 +11,7 @@
 #include "check.h"
 
 #include <cmath>
+#include <limits>
 #include <random>
 #include <vector>
 
@@ -291,6 +292,29 @@ TEST(vitals, what_acts_over_time_gives_all_of_it)
         std::ignore = vitals::pass(body, needs, nature, {.critical = 0.5f}, around, 0.1f);
     CHECK_NEAR(body.health, 0.8f, 4e-3f);
     CHECK(!needs.taken.InProcess());
+}
+
+TEST(vitals, what_a_save_holds_of_a_medicine_that_is_over_is_nothing)
+{
+    const vitals::Around around{.now = 5.f, .time_factor = 10.f};
+    constexpr float junk = std::numeric_limits<float>::quiet_NaN();
+    vitals::State body;
+    vitals::Needs needs;
+    body.health = 0.2f;
+    needs.taken.fHealth = needs.taken.fPower = needs.taken.fSatiety = needs.taken.fRadiation = junk;
+    needs.taken.fWoundsHeal = needs.taken.fMaxPowerUp = needs.taken.fAlcohol = std::numeric_limits<float>::infinity();
+    needs.taken.fTimeTotal = needs.taken.fTimeCurrent = -1.f;
+
+    SMedicineInfluenceValues salve;
+    salve.fHealth = 0.3f;
+    salve.fTimeTotal = 20.f;
+    vitals::take_slowly(needs, salve);
+    CHECK(needs.taken.fHealth == 0.3f && needs.taken.fPower == 0.f && needs.taken.fAlcohol == 0.f);
+    for (int frame = 0; frame < 2100; ++frame)
+        std::ignore = vitals::pass(body, needs, nature, {.critical = 0.5f}, around, 0.1f);
+    CHECK_NEAR(body.health, 0.5f, 4e-3f);
+    CHECK(std::isfinite(body.power) && std::isfinite(body.radiation) && std::isfinite(needs.satiety) &&
+        std::isfinite(needs.alcohol));
 }
 
 TEST(vitals, a_hit_opens_a_closed_wound_again)

@@ -333,7 +333,7 @@ bits of the movement, in a seat a `ControlIntent`. A seat hears of no key and no
 
 **The player moves in one mode at a time** (`src/xrGame/player/PlayerMovement.h`): on the ground, in the air, on a ladder,
 in a landing roll, over a ledge, in a seat, through walls, dead. One table says what leads from which mode to which, and
-the first line that holds is taken. What lies over a mode - a jump, a landing, a crouch, a lean, a sprint, water, the
+the first line that holds is taken; no mode is without a way out, death too, for a script may take it back. What lies over a mode - a jump, a landing, a crouch, a lean, a sprint, water, the
 slow-down of a hit - is a value of its own. `CActor` gathers what the body and the things around it say (`MoveSense`),
 `Plan` answers which way to go, at what gait, and whether to jump, the physics step is taken, and `Settle` is told how it
 went; what else has to happen (a camera, the hands, a callback) comes back as news and is done in one place,
@@ -537,6 +537,10 @@ and beasts on foot mind each other by rules of their own (`moving_objects.h`), w
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
 to any object: a place with a role, views, a pose of the occupant, controls, a weapon and exits (`src/xrGame/seats`). The
 actor, an NPC and a turret's gunner sit in it the same way, and no code of the actor names a class of vehicle.
+- A driver moves what its host says it drives (`SeatHost::drives`), and that is `CCar` alone: it reads the pedals by how far
+  they are down, the wheel, the gears and the hand brake. A helicopter flies and a creature walks by the ways the AI plans;
+  neither has a model of movement a hand could steer, so a driver's seat on them is a passenger's. `lift`, `pitch` and
+  `roll` of the intent wait for the first host that flies by them, and scripts do not see them until there is one.
 - `Parts::Seats` is the part that holds the places of an object; `SeatDef` is what the section says of one. What a class
   has to say - a car with its doors and its engine, a turret with its gun - it says as the `SeatHost` of its own part;
   every other object has a plain one.
@@ -544,6 +548,10 @@ actor, an NPC and a turret's gunner sit in it the same way, and no code of the a
   the room (`ExitSearch` over an `ExitRoom`, which the native tests make up), puts the body where the seat is in every
   frame, and tells the body (`sat_down`, `got_up`) and the scripts. Whoever sits hands the seat a `ControlIntent` a turn:
   the player's comes from his keys, an NPC's from the order of a script and from `SeatGunner`, which aims a seat's weapon.
+- What the seat says the hands and the feet hold (`SeatDef::Anchor`) is a place in the frame of a bone of the object, and
+  `CIKLimbsController`, which has the legs on the ground otherwise, bends the limb there over whatever motion the body
+  plays: hands on a wheel turn with its bone and need no motion for it. Getting in and out has no motion, the body is in the
+  seat or beside the object from one frame to the next.
 - A body in a seat has no character of the physics, walks nowhere and is carried: whoever turns or moves a body by itself
   asks `body_carried()` first.
 
@@ -760,7 +768,8 @@ it gathers what is around - the level's triangles, the shapes of things' bones, 
 sweeps a box the size of the near plane through it by separating axes (`src/Common/math/BoxSweep.h`), so nothing is too
 thin to be met. The eye goes from the middle of the body up and aside to its place and slides along what it meets; a lean
 goes along its arc as far as there is room, and no roll is asked beyond that; a camera outside goes back from the point it
-looks past, closer at once and away again smoothly. What a body walks through does not stop a camera, and no camera
+looks past, closer at once and away again smoothly; of its long way it gathers the level piece by piece as far as it is
+open, and every thing on it once. What a body walks through does not stop a camera, and no camera
 comes so near to a person that it sees into him.
 
 **The region a thing takes** - a trigger, an anomaly, a restrictor, a passage to another level, a smart cover - is a

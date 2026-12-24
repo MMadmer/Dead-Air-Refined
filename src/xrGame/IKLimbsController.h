@@ -4,13 +4,15 @@
 
 #include "ik_anim_state.h"
 #include "limb_ground.h"
+#include "limb_holds.h"
 
 class CBoneData;
 class CGameObject;
 class IKinematics;
 
 // The legs of a creature on the ground: as many as its model names, along whatever its body calls up. They bend as the
-// pose is made, by whoever makes it, and what lies under the feet is asked with the first pose of a frame.
+// pose is made, by whoever makes it, and what lies under the feet is asked with the first pose of a frame. The hands and
+// the feet of a person may be held somewhere instead.
 class CIKLimbsController
 {
 public:
@@ -20,6 +22,8 @@ public:
     void PlayLegs(const BlendRef& b);
     // The object's motions advance; the feet of one that is far away ask for no ground.
     void Update(bool near_enough);
+    // From here on, until something else is said. Another model of the object has to be told again.
+    void Hold(const LimbHolds& holds);
 
 private:
     enum part
@@ -31,12 +35,17 @@ private:
         parts,
     };
 
-    struct limb
+    // Of a leg, or of an arm down to the hand.
+    struct limb_bones
     {
-        u16 number; // of its marks in a motion
         u16 bones[parts]; // without a toe of its own the foot stands for it
         xr_vector<u16> carried[parts]; // the bones that go with each
         limbs::Shape shape;
+    };
+
+    struct limb : limb_bones
+    {
+        u16 number; // of its marks in a motion
         Fvector tip; // of the sole, in the space of the toe
         Fvector heel, side; // and in the one of the foot
 
@@ -56,12 +65,21 @@ private:
         limbs::Drift rise;
     };
 
+    struct holding_limb : limb_bones
+    {
+        LimbHolds::Limb which;
+    };
+
+    static bool find_bones(IKinematics& K, const char* names, limb_bones& found);
     bool find_limb(IKinematics& K, u16 number, limb& found) const;
     void measure_sole(IKinematics& K, limb& leg, bool by_toe, Fvector normal, Fvector direction) const;
     limbs::Footing footing(const limb& leg, const Fmatrix& ankle) const;
     void look_at_ground(IKinematics& K, const Fvector& up);
     void look_under(IKinematics& K, limb& leg, const Fvector& up, bool marked);
-    static bool walks(IKinematics& K, const limb& leg);
+    static bool is_free(IKinematics& K, const limb_bones& limb);
+    static void bend(IKinematics& K, const limb_bones& limb, const Fmatrix& goal, const Fvector& toe_tip,
+        const limbs::Contact& ground);
+    void hold_limbs(IKinematics& K, const Fmatrix& to_model);
     void Calculate(IKinematics& K);
 
     static void IKVisualCallback(IKinematics* K);
@@ -70,6 +88,10 @@ private:
     BlendRef m_legs_blend;
     bool m_near_enough{};
     xr_vector<limb> m_limbs;
+    LimbHolds m_holds{};
+    // Looked for with the first hold there is.
+    xr_vector<holding_limb> m_holding;
+    bool m_holding_known{};
     xr_vector<limbs::Span> m_spans;
     xr_vector<Fmatrix> m_goals;
     limbs::Course m_course;

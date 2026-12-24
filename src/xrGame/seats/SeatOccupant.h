@@ -38,6 +38,7 @@ class SeatOccupant
     // Whether he sits on something that sits, in the end, on himself.
     [[nodiscard]] bool carries(const CGameObject& object) const;
     void vacate();
+    void hold_on() const;
     void tell(GameObject::ECallbackType callback, const CGameObject& object) const;
     bool find_exit(const Seat& seat, std::span<const Fvector> asked, Fvector& feet) const;
 

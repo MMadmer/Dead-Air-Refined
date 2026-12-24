@@ -101,6 +101,7 @@ private:
 public:
     // The pedals that are down: forward, back, the hand brake.
     bool fwp{}, bkp{}, brp{};
+    float m_throttle{1.f}, m_brake{1.f}; // how far down the first two are, 1 while they are up
     float m_wheel{}; // the steering wheel, -1..1 to the right
     Fmatrix m_root_transform;
 
@@ -439,6 +440,8 @@ private:
     float RefWheelMaxSpeed() const;
     float EngineCurTorque() const;
     float RefWheelCurTorque();
+    // How far down the pedal is that the gear goes by: the brake drives the car back.
+    float DrivePedal() const;
     float EnginePower();
     float EngineDriveSpeed();
     float DriveWheelsMeanAngleRate();
@@ -527,6 +530,7 @@ public:
 
     // SeatHost
     void describe_seat(SeatDef& seat, u16 index) const override;
+    [[nodiscard]] bool drives() const override { return true; }
     bool holds_together() const override;
     [[nodiscard]] float reach() const override;
     bool opens(const SeatLook& look) override;

@@ -85,6 +85,7 @@ target_sources(xrGame PRIVATE
     parts/object_parts.cpp
     parts/object_parts.h
     parts/part_kinds.cpp
+    seats/ControlPace.h
     seats/ExitSearch.cpp
     seats/ExitSearch.h
     seats/Seat.cpp
@@ -661,6 +662,7 @@ target_sources(xrGame PRIVATE
     Level_start.cpp
     limb_ground.cpp
     limb_ground.h
+    limb_holds.h
     location_manager.cpp
     location_manager.h
     location_manager_inline.h

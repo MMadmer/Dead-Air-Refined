@@ -37,6 +37,8 @@ public:
     // The seat of an object he is in. What follows it is told by it alone.
     [[nodiscard]] SeatOccupant& sitting() { return m_sitting; }
     [[nodiscard]] const SeatOccupant& sitting() const { return m_sitting; }
+    // Who sits gets of it what his seat lets through.
+    void TakeHit(SHit& hit) override;
     [[nodiscard]] virtual bool can_sit() const;
     virtual void sat_down(Seat& seat);
     virtual void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity);

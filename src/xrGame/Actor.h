@@ -461,14 +461,16 @@ public:
 protected:
     PlayerMovement m_movement;
 
-    MoveSense SenseMovement(u32 wish);
+    MoveSense SenseMovement();
     GaitLoad Burden(u32 state) const;
     // The view he walks by: the free one looks round without him.
     CCameraBase& LookCamera() { return *(eacFreeLook == cam_active ? cam_FirstEye() : cam_Active()); }
     BodyFrame WalkFrame();
     void AnswerMovement(u32 news);
-    // The view gives a start with the first step of a new way.
+    // The view gives a start with the first step of a new way, where the content has an effect for it.
+    void FindShakingSteps();
     void ShakeStep(u32 begun, float scale);
+    u32 m_shaking_steps{}; // bits of EMoveCommand
 
     LandingRoll m_landing_roll;
     ref_sound m_fall_roll_snd;
