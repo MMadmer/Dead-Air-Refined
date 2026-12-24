@@ -115,9 +115,6 @@ public:
     void GetAxisDirDynamic(int num, Fvector& axis) override;
 
     void SetLimits(const float low, const float high, const int axis_num) override;
-    // The limit is not remembered.
-    void SetHiLimitDynamic(int axis_num, float limit) override;
-    void SetLoLimitDynamic(int axis_num, float limit) override;
     void GetLimits(float& lo_limit, float& hi_limit, int axis_num) override;
     float GetAxisAngle(int axis_num) override;
     float GetAxisAngleRate(int axis_num) override;

@@ -13,6 +13,8 @@
 
 #include <span>
 
+class IUIShader;
+
 // A text laid out by a font: what CGameFont::Draw puts on the screen again and again without reading the text.
 class CTextRun
 {

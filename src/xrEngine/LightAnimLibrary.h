@@ -16,8 +16,6 @@ public:
     u32 Frames() const { return u32(m_frames.size()); }
     float Length_sec() const { return float(m_frames.size()) / m_fps; }
     u32 Length_ms() const { return iFloor(Length_sec() * 1000.f); }
-    // The moment of the last frame, where an animation played once stops.
-    float LastFrame_sec() const { return float(m_frames.size() - 1) / m_fps; }
 
     // The colour at a moment of the endless cycle, and the same in bytes.
     Fcolor Calculate(float seconds) const { return Blend(FrameAt(seconds)); }

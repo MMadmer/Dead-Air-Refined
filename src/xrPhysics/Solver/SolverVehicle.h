@@ -78,7 +78,6 @@ public:
 
     void work(u32 wheel, const WheelWork& work);
     void set_spring(u32 wheel, const JointSpring& spring);
-    void set_grip(u32 wheel, float grip);
     // In the frame of the body, as the wheel is steered now.
     void set_axle(u32 wheel, const Fvector& axle);
     // The wheel has come off: it stands on nothing from now on, and its body goes its own way.

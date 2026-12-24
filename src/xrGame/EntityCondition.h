@@ -82,7 +82,6 @@ public:
     void ChangePsyHealth(const float value);
     virtual void ChangeAlcohol(const float value){};
 
-    IC void MaxPower() { m_body.power = m_body.power_max; }
     IC void SetMaxPower(const float val) { m_body.power_max = clampr(val, 0.1f, 1.0f); }
     IC float GetMaxPower() const { return m_body.power_max; }
     void ChangeBleeding(const float percent);

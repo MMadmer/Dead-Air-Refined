@@ -10,8 +10,6 @@
 #include "Include/xrRender/FactoryPtr.h"
 #include "xrCore/xr_resource.h"
 
-class IUIShader;
-using wm_shader = FactoryPtr<IUIShader>;
 // refs
 class IRenderable;
 struct FSlideWindowItem;
@@ -251,8 +249,6 @@ public:
     virtual xrImTextureData GetImGuiTextureId(pcstr texture_name) = 0;
 
     // Main
-    virtual void add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V) = 0;
-    // Prefer this function when possible
     virtual void add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float s, CDB::TRI* T, Fvector* V) = 0;
     // Everything a game has left on its level: the marks and the trails in the snow.
     virtual void clear_static_wallmarks() = 0;

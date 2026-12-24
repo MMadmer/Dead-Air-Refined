@@ -274,8 +274,6 @@ void CArtefact::ActivateArtefact()
 
 bool CArtefact::CanTake() const { return inherited::CanTake() && !m_activation; }
 
-bool CArtefact::CanBeInvisible() const { return m_artefact_def->hides; }
-
 void CArtefact::SwitchVisibility(const bool seen)
 {
     if (Parts::Hiding* const hiding = part<Parts::Hiding>())

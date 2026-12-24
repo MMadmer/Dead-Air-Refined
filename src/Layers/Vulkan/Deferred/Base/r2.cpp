@@ -14,7 +14,6 @@
 #include "Layers/Vulkan/Render/Skinning.h"
 #include "Layers/Vulkan/Render/da_decals.h"
 #include "Layers/Vulkan/Render/dxWallMarkArray.h"
-#include "Layers/Vulkan/Render/dxUIShader.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
@@ -1025,12 +1024,6 @@ void CRender::add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float
     ref_shader* pShader = pWMA->dxGenerateWallmark();
     if (pShader)
         add_StaticWallmark(*pShader, P, s, T, V);
-}
-
-void CRender::add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V)
-{
-    dxUIShader* pShader = (dxUIShader*)&*S;
-    add_StaticWallmark(pShader->Get(), P, s, T, V);
 }
 
 void CRender::clear_static_wallmarks()
