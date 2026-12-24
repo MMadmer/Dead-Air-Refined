@@ -413,8 +413,14 @@ with its tree of cubes of 64 children (`Nav::AirColumn`).
 - `Nav::AirSearch` finds a way from cube to cube by the straightest line the air allows (Lazy Theta*), draws it tight and
   rounds it for the body's turn. It works in slices and waits for the air it does not know. An end without room for the
   body - a place on the ground - is reached from the nearest place that has it.
-- `Nav::aim_along` says where to steer to keep to a line, `Nav::evade` how to pass the others in the air. The body turns and
-  speeds up as it always did.
+- `Nav::aim_along` says where to steer to keep to a line, `Nav::evade` how to pass the others in the air.
+- `Nav::FlightBody` is the body: it takes an order for a step - where to steer, how fast, what to look at - and flies it by
+  its `Nav::FlightModel`: the thrust, the brake and the weight that a climb takes of it, the turns it can make by its speed,
+  its lift and its lean, how it comes into a turn and out. It hangs under a rotor or flies on wings that cannot stop. It
+  goes by steps of 0.02 s, so it flies the same way at any frame rate, and `seen()` is where a frame shows it. `effort()`
+  is the share of its thrust it flies by: what its motions and its sounds go by.
+- The figures are in `FlightFigures.h` and only give orders: round a place, aside from a threat, down to where it sits and
+  up from there (`Nav::Touch`, over a link of the kind takeoff), an attack out of a dive (`Nav::Stoop`).
 
 `CFlightRoute` puts these together for what flies: the helicopter and the crows. While nothing stands between a flyer and
 its goal, while its way is not found yet and where there is none, it flies straight at the goal. The goal, the speeds and
