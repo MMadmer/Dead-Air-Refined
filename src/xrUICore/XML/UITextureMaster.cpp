@@ -20,10 +20,12 @@
 
 xr_flat_hash_map<shared_str, TEX_INFO> CUITextureMaster::m_textures;
 xr_flat_hash_map<sh_pair, ui_shader, sh_pair::hash> CUITextureMaster::m_shaders;
+xr_flat_hash_set<shared_str> CUITextureMaster::m_missed;
 
 void CUITextureMaster::FreeTexInfo()
 {
     m_textures.clear();
+    m_missed.clear();
     FreeCachedShaders();
 }
 
@@ -127,18 +129,6 @@ pcstr CUITextureMaster::GetTextureFileName(pcstr texture_name)
     return info.file.c_str();
 }
 
-float CUITextureMaster::GetTextureHeight(const shared_str& texture_name)
-{
-    TEX_INFO info = FindItem(texture_name);
-    return info.rect.height();
-}
-
-float CUITextureMaster::GetTextureWidth(const shared_str& texture_name)
-{
-    TEX_INFO info = FindItem(texture_name);
-    return info.rect.width();
-}
-
 bool CUITextureMaster::GetTextureHeight(const shared_str& texture_name, float& outValue)
 {
     TEX_INFO info;
@@ -165,10 +155,13 @@ bool CUITextureMaster::GetTextureWidth(const shared_str& texture_name, float& ou
 TEX_INFO CUITextureMaster::FindItem(const shared_str& texture_name, pcstr default_texture /*= nullptr*/)
 {
     TEX_INFO info;
-
-    VERIFY4(FindItem(texture_name, default_texture, info),
-        "Can't find texture", texture_name.c_str(), default_texture);
-
+    if (!FindItem(texture_name, default_texture, info) && m_missed.insert(texture_name).second)
+    {
+        if (default_texture)
+            Msg("! [ui] nobody describes the texture [%s], nor [%s] in its place", texture_name.c_str(), default_texture);
+        else
+            Msg("! [ui] nobody describes the texture [%s]", texture_name.c_str());
+    }
     return info;
 }
 
@@ -187,7 +180,8 @@ bool CUITextureMaster::FindItem(const shared_str& texture_name, pcstr default_te
         return true;
     }
 
-    it = m_textures.find(default_texture);
+    if (default_texture)
+        it = m_textures.find(default_texture);
     if (it != m_textures.end())
     {
         outValue = it->second;
@@ -201,12 +195,4 @@ bool CUITextureMaster::ItemExist(const shared_str& texture_name)
 {
     const auto it = m_textures.find(texture_name);
     return it != m_textures.end();
-}
-
-void CUITextureMaster::GetTextureShader(const shared_str& texture_name, ui_shader& sh)
-{
-    const auto it = m_textures.find(texture_name);
-    R_ASSERT3(it != m_textures.end(), "can't find texture", texture_name.c_str());
-
-    sh->create("hud\\default", it->second.file.c_str());
 }

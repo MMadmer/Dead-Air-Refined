@@ -17,7 +17,7 @@ class CUIStaticItem;
 struct TEX_INFO
 {
     shared_str file;
-    Frect rect;
+    Frect rect{};
     pcstr get_file_name() const { return file.c_str(); }
     Frect get_rect() { return rect; }
 };
@@ -52,13 +52,11 @@ public:
         const shared_str& texture_name, CUIStaticItem* tc, const shared_str& shader_name = "hud" DELIMITER "default");
     static bool InitTexture(
         const shared_str& texture_name, const shared_str& shader_name, ui_shader& out_shader, Frect& out_rect);
-    static float GetTextureHeight(const shared_str& texture_name);
-    static float GetTextureWidth(const shared_str& texture_name);
     static bool GetTextureHeight(const shared_str& texture_name, float& outValue);
     static bool GetTextureWidth(const shared_str& texture_name, float& outValue);
     static Frect GetTextureRect(const shared_str& texture_name);
     static pcstr GetTextureFileName(pcstr texture_name);
-    static void GetTextureShader(const shared_str& texture_name, ui_shader& sh);
+    // An empty record of a texture nobody describes, and the log says so once.
     static TEX_INFO FindItem(const shared_str& texture_name, pcstr default_texture = nullptr);
     static bool FindItem(const shared_str& texture_name, TEX_INFO& outValue);
     static bool FindItem(const shared_str& texture_name, pcstr default_texture, TEX_INFO& outValue);
@@ -69,6 +67,7 @@ protected:
 
     static xr_flat_hash_map<shared_str, TEX_INFO> m_textures;
     static xr_flat_hash_map<sh_pair, ui_shader, sh_pair::hash> m_shaders;
+    static xr_flat_hash_set<shared_str> m_missed; // the names the log has spoken of
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
