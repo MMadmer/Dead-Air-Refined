@@ -264,12 +264,10 @@ void CObjectList::ProcessDestroyQueue()
 
 void CObjectList::DestroyDue()
 {
-    constexpr float frame_share = 0.002f; // seconds
-
     if (destroy_queue.empty())
         return;
 
-    size_t count = std::clamp<size_t>(size_t(frame_share / m_destroy_cost), 1, destroy_queue.size());
+    size_t count = m_destroy_share.of(destroy_queue.size());
     // Those one of them still holds stand right behind it, and go with it.
     while (count < destroy_queue.size() && destroy_queue[count]->H_Parent())
         ++count;
@@ -277,7 +275,7 @@ void CObjectList::DestroyDue()
     CTimer clock;
     clock.Start();
     DestroyFirst(count);
-    m_destroy_cost = std::max(clock.GetElapsed_sec() / float(count), 1.e-6f);
+    m_destroy_share.took(clock.GetElapsed_sec(), count);
 }
 
 void CObjectList::DestroyFirst(const size_t count)
@@ -296,14 +294,7 @@ void CObjectList::DestroyFirst(const size_t count)
         destroy_queue.erase(destroy_queue.begin(), last);
     }
 
-    // Process shared links once before individual objects handle the destruction batch.
-    if (g_pGamePersistent)
-        g_pGamePersistent->OnObjectsRelcaseBatch(m_destroying);
-
     tell_listeners();
-
-    if (g_pGamePersistent)
-        g_pGamePersistent->OnObjectsRelcaseBatchComplete();
 
     for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
         g_pGameLevel->Sound->object_relcase(*destroyed);

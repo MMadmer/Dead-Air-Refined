@@ -926,6 +926,12 @@ void CAI_Stalker::net_Relcase(IGameObject* O)
             m_best_found_ammo = nullptr;
     }
 
+    // What a group knows together it forgets once: the first of its living hears for all.
+    const auto& group = agent_manager().member().members();
+    const auto first = std::ranges::find_if(group, [](const CMemberOrder* member) { return member->object().g_Alive(); });
+    if (first != group.end() && &(*first)->object() == this)
+        agent_manager().remove_links(O);
+
     m_pPhysics_support->in_NetRelcase(O);
 }
 

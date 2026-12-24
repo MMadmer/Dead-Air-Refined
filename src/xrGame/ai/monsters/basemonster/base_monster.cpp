@@ -744,9 +744,15 @@ void CBaseMonster::net_Relcase(IGameObject* O)
         SoundMemory.remove_links(O);
         HitMemory.remove_hit_info(O);
 
+        const bool enemy = EnemyMan.get_enemy() == O;
+        const bool corpse = CorpseMan.get_corpse() == O;
         EnemyMan.remove_links(O);
         CorpseMan.remove_links(O);
-
+        // Whom it minds instead is known at once and not at its next turn.
+        if (enemy)
+            EnemyMan.update();
+        if (corpse)
+            CorpseMan.update();
     }
     CorpseMemory.remove_links(O);
     m_pPhysics_support->in_NetRelcase(O);

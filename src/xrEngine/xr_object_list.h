@@ -1,6 +1,7 @@
 #ifndef __XR_OBJECT_LIST_H__
 #define __XR_OBJECT_LIST_H__
 
+#include "FrameShare.h"
 #include "IdMarks.h"
 #include "ObjectRef.h"
 
@@ -56,7 +57,7 @@ private:
     Objects update_snapshot;
     xr_vector<u16> m_last; // by id: the destroyed ones go before their turn
     Objects m_destroying;
-    float m_destroy_cost{ 0.0001f }; // seconds: what the last ones took, each
+    FrameShare m_destroy_share{ 0.002f };
     ObjectUpdateStatistics stats;
     u32 statsFrame;
 

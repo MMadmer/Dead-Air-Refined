@@ -6,6 +6,7 @@
 #include "xrEngine/Frame/CallList.h"
 #include "xrEngine/Frame/FrameSystems.h"
 #include "xrEngine/Frame/WorkQueue.h"
+#include "xrEngine/FrameShare.h"
 #include "xrEngine/IdMarks.h"
 
 #include "check.h"
@@ -98,6 +99,26 @@ TEST(frame, id_marks_of_many_threads_are_all_there)
     bool ordered = true;
     marks.take([&](const size_t id) { ordered &= id == expected++; });
     CHECK(ordered && expected == 4096);
+}
+
+TEST(frame, a_share_holds_as_many_as_the_last_ones_let_it)
+{
+    FrameShare share{ 1.f };
+    share.took(0.5f, 2);
+    CHECK(share.of(100) == 4 && share.of(3) == 3 && share.of(0) == 0);
+
+    // a dear one is believed at once, and one goes whatever it costs
+    share.took(8.f, 1);
+    CHECK(share.of(100) == 1);
+
+    // cheap ones have the share filled again step by step
+    xr_vector<size_t> counts;
+    for (int frame = 0; frame < 6; ++frame)
+    {
+        share.took(0.25f, 1);
+        counts.push_back(share.of(100));
+    }
+    CHECK(counts == xr_vector<size_t>({1, 1, 1, 2, 4, 4}));
 }
 
 TEST(frame, systems_run_by_phase_then_by_table)

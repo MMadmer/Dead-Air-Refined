@@ -219,9 +219,13 @@ An entity leaves one way (`xrServer::Destroy`), whether for good or only the lev
 what it holds goes before it, and of each the level hears that its holder let go of it and that it is to go.
 
 An object that is told to go (`setDestroy`) goes in its turn too: a frame takes as many as fit into 2 ms by what the last
-ones took, one at least, and those who hold others by pointers hear of all of them in one round (`net_Relcase`). Until
-then the object is there for those who point at it and for nobody else: it is not updated, it left the spatial index in
-the moment it was told - so no picture, no ray and no query has it -, and the look-ups of the scripts (`level`,
+ones took, one at least (`FrameShare`), and those who hold others by pointers hear of all of them in one round
+(`net_Relcase`). Everybody forgets for himself, and the first living member of a group for what the group knows together
+(`CAgentManager`): a round has no walk over the level beside the farewells, or a frame that takes one would pay as much
+as one that takes twenty.
+
+Until then the object is there for those who point at it and for nobody else: it is not updated, it left the spatial
+index in the moment it was told - so no picture, no ray and no query has it -, and the look-ups of the scripts (`level`,
 `iterate_*`) answer nothing for it. All of them go at once when the id of one comes back to the level and when the level
 ends.
 
