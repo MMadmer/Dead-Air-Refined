@@ -62,8 +62,7 @@ bool CUIBoosterInfo::InitFromXml(CUIXml& xml)
         m_booster_items[i]->Init(xml, ef_boosters_section_names[i]);
         m_booster_items[i]->SetAutoDelete(false);
 
-        LPCSTR name = StringTable().translate(boost_influence_caption[i]).c_str();
-        m_booster_items[i]->SetCaption(name);
+        m_booster_items[i]->SetCaption(StringTable().translate(boost_influence_caption[i]).c_str());
 
         xml.SetLocalRoot(base_node);
     }
@@ -71,8 +70,7 @@ bool CUIBoosterInfo::InitFromXml(CUIXml& xml)
     m_booster_satiety = xr_new<UIBoosterInfoItem>();
     m_booster_satiety->Init(xml, "boost_satiety");
     m_booster_satiety->SetAutoDelete(false);
-    LPCSTR name = StringTable().translate("ui_inv_satiety").c_str();
-    m_booster_satiety->SetCaption(name);
+    m_booster_satiety->SetCaption(StringTable().translate("ui_inv_satiety").c_str());
     xml.SetLocalRoot(base_node);
 
     auto [bleeding, inserted] = instantBleedingItems.try_emplace(this);
@@ -83,8 +81,7 @@ bool CUIBoosterInfo::InitFromXml(CUIXml& xml)
     bleeding->second->SetDisplayFormat(1250.0f, false, "st_ml_min",
         "ui_am_prop_restore_bleeding", "ui_am_prop_bleeding_restore");
     bleeding->second->SetAutoDelete(false);
-    name = StringTable().translate("ui_inv_bleeding").c_str();
-    bleeding->second->SetCaption(name);
+    bleeding->second->SetCaption(StringTable().translate("ui_inv_bleeding").c_str());
     xml.SetLocalRoot(base_node);
 
     m_booster_radiation = xr_new<UIBoosterInfoItem>();
@@ -92,22 +89,19 @@ bool CUIBoosterInfo::InitFromXml(CUIXml& xml)
     m_booster_radiation->SetDisplayFormat(10000.0f, true, "st_msv",
         "ui_am_prop_radiation_protection", "ui_am_prop_radiation_immunity");
     m_booster_radiation->SetAutoDelete(false);
-    name = StringTable().translate("ui_inv_radiation").c_str();
-    m_booster_radiation->SetCaption(name);
+    m_booster_radiation->SetCaption(StringTable().translate("ui_inv_radiation").c_str());
     xml.SetLocalRoot(base_node);
 
     m_booster_anabiotic = xr_new<UIBoosterInfoItem>();
     m_booster_anabiotic->Init(xml, "boost_anabiotic");
     m_booster_anabiotic->SetAutoDelete(false);
-    name = StringTable().translate("ui_inv_survive_surge").c_str();
-    m_booster_anabiotic->SetCaption(name);
+    m_booster_anabiotic->SetCaption(StringTable().translate("ui_inv_survive_surge").c_str());
     xml.SetLocalRoot(base_node);
 
     m_booster_time = xr_new<UIBoosterInfoItem>();
     m_booster_time->Init(xml, "boost_time");
     m_booster_time->SetAutoDelete(false);
-    name = StringTable().translate("ui_inv_effect_time").c_str();
-    m_booster_time->SetCaption(name);
+    m_booster_time->SetCaption(StringTable().translate("ui_inv_effect_time").c_str());
 
     xml.SetLocalRoot(stored_root);
     return true;

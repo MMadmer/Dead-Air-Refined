@@ -126,24 +126,24 @@ bool may_read(pcstr path)
 CScriptIniFile::CScriptIniFile(IReader* F, LPCSTR path) : inherited(F, path) {}
 CScriptIniFile::CScriptIniFile(LPCSTR szFileName, BOOL ReadOnly, BOOL bLoadAtStart, BOOL SaveAtEnd)
     // The base is told not to load: the parse comes from the cache below instead.
-    : inherited(update("$game_config$", szFileName), ReadOnly, false, SaveAtEnd)
+    : inherited(update("$game_config$", szFileName).c_str(), ReadOnly, false, SaveAtEnd)
 {
     if (bLoadAtStart && may_read(fname()))
         load_cached(fname(), ReadOnly != FALSE);
 }
 
 CScriptIniFile::CScriptIniFile(LPCSTR initial, LPCSTR szFileName, BOOL ReadOnly, BOOL bLoadAtStart, BOOL SaveAtEnd)
-    : inherited(update(initial, szFileName), ReadOnly, false, SaveAtEnd)
+    : inherited(update(initial, szFileName).c_str(), ReadOnly, false, SaveAtEnd)
 {
     if (bLoadAtStart && may_read(fname()))
         load_cached(fname(), ReadOnly != FALSE);
 }
 
-LPCSTR CScriptIniFile::update(LPCSTR initial, LPCSTR file_name)
+xr_string CScriptIniFile::update(LPCSTR initial, LPCSTR file_name)
 {
-    string_path S1;
-    FS.update_path(S1, initial, file_name);
-    return shared_str(S1).c_str(); // XXX: dangling pointer
+    string_path path{};
+    FS.update_path(path, initial, file_name);
+    return path;
 }
 
 int CScriptIniFile::r_clsid(LPCSTR S, LPCSTR L)

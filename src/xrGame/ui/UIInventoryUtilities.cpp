@@ -333,7 +333,7 @@ shared_str InventoryUtilities::GetDateAsString(ALife::_TIME_ID time, EDatePrecis
 
     split_time(time, year, month, day, hours, mins, secs, milisecs);
     VERIFY(1 <= month && month <= 12);
-    LPCSTR month_str = StringTable().translate(st_months[month - 1]).c_str();
+    const shared_str month_str = StringTable().translate(st_months[month - 1]);
 
     // Date
     switch (datePrec)
@@ -347,7 +347,7 @@ shared_str InventoryUtilities::GetDateAsString(ALife::_TIME_ID time, EDatePrecis
             xr_sprintf(bufDate, "%02i%c%04i", month, dateSeparator, year);
             break;
         }
-        xr_sprintf(bufDate, "%s%c% 04i", month_str, dateSeparator, year);
+        xr_sprintf(bufDate, "%s%c% 04i", month_str.c_str(), dateSeparator, year);
         break;
     case edpDateToDay:
         if (numericMonth)
@@ -355,7 +355,7 @@ shared_str InventoryUtilities::GetDateAsString(ALife::_TIME_ID time, EDatePrecis
             xr_sprintf(bufDate, "%02i%c%02i%c%04i", day, dateSeparator, month, dateSeparator, year);
             break;
         }
-        xr_sprintf(bufDate, "%s %d%c %04i", month_str, day, dateSeparator, year);
+        xr_sprintf(bufDate, "%s %d%c %04i", month_str.c_str(), day, dateSeparator, year);
         break;
 
     default: R_ASSERT(!"Unknown type of date precision");
@@ -434,11 +434,11 @@ void InventoryUtilities::UpdateWeightStr(CUIStatic& wnd, CUIStatic& wnd_max, CIn
     const float total = pInvOwner->inventory().TotalWeight();
     const float max = displayed_max_weight(pInvOwner);
 
-    LPCSTR kg_str = StringTable().translate("st_kg").c_str();
-    xr_sprintf(buf, "%.1f %s", total, kg_str);
+    const shared_str kg_str = StringTable().translate("st_kg");
+    xr_sprintf(buf, "%.1f %s", total, kg_str.c_str());
     wnd.SetText(buf);
 
-    xr_sprintf(buf, "(max %.1f %s)", max, kg_str);
+    xr_sprintf(buf, "(max %.1f %s)", max, kg_str.c_str());
     wnd_max.SetText(buf);
 }
 
