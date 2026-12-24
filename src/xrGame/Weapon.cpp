@@ -184,7 +184,17 @@ void CWeapon::UpdateXForm()
         return;
 
     dwXF_Frame = Device.dwFrame;
+    put_in_hands(true);
+}
 
+void CWeapon::follow_hands()
+{
+    if (Device.dwFrame != dwXF_Frame)
+        put_in_hands(false);
+}
+
+void CWeapon::put_in_hands(const bool pose_now)
+{
     if (!H_Parent())
         return;
 
@@ -215,7 +225,10 @@ void CWeapon::UpdateXForm()
     if ((HandDependence() == hd1Hand) || (GetState() == eReload) || (!E->g_Alive()))
         boneL = boneR2;
 
-    V->CalculateBones();
+    if (pose_now)
+        V->CalculateBones();
+    else
+        V->AskPose();
     Fmatrix& mL = V->LL_GetTransform(u16(boneL));
     Fmatrix& mR = V->LL_GetTransform(u16(boneR));
     // Calculate
@@ -249,16 +262,16 @@ void CWeapon::UpdateFireDependencies_internal()
     {
         dwFP_Frame = Device.dwFrame;
 
-        UpdateXForm();
-
         if (GetHUDmode())
         {
+            follow_hands();
             HudItemData()->setup_firedeps(m_current_firedeps);
             VERIFY(_valid(m_current_firedeps.m_FireParticlesXForm));
         }
         else
         {
             // 3rd person or no parent
+            UpdateXForm();
             Fmatrix& parent = XFORM();
 
             parent.transform_tiny(m_current_firedeps.vLastFP, m_weapon_def->fire_point);

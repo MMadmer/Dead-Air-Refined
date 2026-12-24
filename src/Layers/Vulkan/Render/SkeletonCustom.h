@@ -237,6 +237,7 @@ public:
     // Main functionality
     void CalculateBones(BOOL bForceExact = FALSE) override; // Recalculate skeleton
     void CalculateBones_Invalidate() override;
+    void AskPose() override;
     void FollowPose(IKinematics* source) override;
     void HoldPose(bool hold) override;
     poses::LayerId AddLayer(const poses::Layer& layer) override;

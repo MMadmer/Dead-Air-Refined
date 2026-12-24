@@ -490,7 +490,12 @@ void CWeaponMagazined::UpdateCL()
         }
     }
 
-    m_sounds.SetPosition(get_LastFP());
+    // The player's muzzle is on his first-person model. In other hands it wants their pose at once, ahead of the jobs that
+    // make the poses of the frame, and a silent weapon does without.
+    if (GetHUDmode() || m_sounds.playing())
+        m_sounds.SetPosition(get_LastFP());
+    else
+        follow_hands();
 }
 
 float CWeaponMagazined::IntervalAfterShot()

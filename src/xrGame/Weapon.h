@@ -433,10 +433,14 @@ protected:
 private:
     firedeps m_current_firedeps;
 
+    void put_in_hands(bool pose_now);
+
 protected:
     virtual void UpdateFireDependencies_internal();
     virtual void UpdatePosition(const Fmatrix& transform); //.
     virtual void UpdateXForm();
+    // Goes along with whoever carries it, by the hands of the last pose, and leaves the next one to the jobs.
+    void follow_hands();
     virtual void UpdateHudAdditonal(Fmatrix&);
     IC void UpdateFireDependencies()
     {

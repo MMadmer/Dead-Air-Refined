@@ -424,7 +424,10 @@ nothing.
 metre of a model takes, and each pose says how fast its fastest corner went. While nothing can have moved by half a pixel
 since the last pose, that one is read again: a person who stands far away is posed every few frames, one who comes near or
 begins to run in every frame, and there is no distance or rate to set. The motions, their ends and their marks go on in
-every frame, and the game gets the exact pose whenever it asks outside the reading of the frame.
+every frame, and the game gets the exact pose whenever it asks outside the reading of the frame. That pose is made on the
+primary thread, limbs and all, so an object asks for it in its turn only when it cannot do with the last one. Else it reads
+the last one and asks for the next (`IKinematics::AskPose`), which the jobs of the phase Pose make with the others: a
+weapon goes along with the hands that carry it like that, and wants the exact place of its muzzle for a shot or a sound.
 
 **The motions of a skeleton are mixed four bones at a time** (`poses::mix`, `src/xrCore/Animation/MotionMix.h`). The bones
 that take part in the same motions are an area; an area is split when a motion starts on a part of it and joined when the

@@ -2,6 +2,7 @@
 
 #include "HudSound.h"
 
+#include <algorithm>
 #include <optional>
 
 float psHUDSoundVolume = 1.0f;
@@ -162,6 +163,11 @@ void HUD_SOUND_COLLECTION::StopSound(LPCSTR alias)
 {
     HUD_SOUND_ITEM* snd_item = FindSoundItem(alias, true);
     HUD_SOUND_ITEM::StopSound(*snd_item);
+}
+
+bool HUD_SOUND_COLLECTION::playing()
+{
+    return std::ranges::any_of(m_sound_items, [](HUD_SOUND_ITEM& item) { return !!item.playing(); });
 }
 
 void HUD_SOUND_COLLECTION::SetPosition(const Fvector& pos)

@@ -624,6 +624,18 @@ TEST(animation, a_pose_stands_still_while_it_is_read)
     CHECK(pose() != read);
     CHECK_NEAR(model->LL_GetTransform(last).i.magnitude(), 0.f, 0.f);
     phase.release();
+
+    step_frame();
+    phase.publish();
+    CHECK(made == 2, "nobody drew it and nobody asked for it, %d", made.load());
+    phase.release();
+
+    step_frame();
+    model->AskPose();
+    CHECK(made == 2, "asking poses nothing at once, %d", made.load());
+    phase.publish();
+    CHECK(made == 3, "the jobs pose what was asked for ahead, %d", made.load());
+    phase.release();
 }
 
 // The game hears of the end of a motion on its own thread, at once or when nobody reads poses any more.
