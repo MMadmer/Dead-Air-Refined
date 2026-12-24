@@ -2,10 +2,14 @@
 // Released under the MIT licence, see License.txt
 #include "gvk_shader_display.h"
 
+#include "gvk_shader_permutation.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstring>
 #include <initializer_list>
+#include <optional>
+#include <vector>
 
 namespace gvk::shader
 {
@@ -13,6 +17,9 @@ namespace
 {
 constexpr std::string_view kStatesLinear = "#pragma hlsl 2021";
 constexpr const char* kEntry = "da_display_main";
+constexpr int kIncludeDepth = 8; // of shaders that set one another up
+
+bool states_linear(std::string_view text) { return text.find(kStatesLinear) != std::string_view::npos; }
 
 bool is_space(char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; }
 bool is_word(char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; }
@@ -200,15 +207,70 @@ std::string_view colour_member(std::string_view text, std::string_view structure
     }
     return found;
 }
-} // namespace
 
-bool TakeIntoScene(std::string_view source, std::string& out)
+bool has_entry(std::string_view text)
 {
-    if (source.find(kStatesLinear) != std::string_view::npos)
-        return false;
+    constexpr std::string_view name = "main";
+    for (size_t at = 0; (at = text.find(name, at)) != std::string_view::npos; at += name.size())
+    {
+        const size_t open = skip_space(text, at + name.size());
+        if ((!at || !is_word(text[at - 1])) && open < text.size() && text[open] == '(')
+            return true;
+    }
+    return false;
+}
 
-    const std::string plain = without_comments(source);
-    const std::string_view text(plain.data(), plain.size());
+struct IncludedShader
+{
+    size_t begin = 0, end = 0; // of the directive in the text that has it
+    std::string source;
+};
+
+// The pixel shaders the text includes, conditions aside. A name with a folder in it is left to the compiler: the shader's own
+// includes are looked for from there.
+std::vector<IncludedShader> included_shaders(std::string_view text, const Sources& sources)
+{
+    std::vector<IncludedShader> found;
+    for (size_t at = 0; (at = text.find('#', at)) != std::string_view::npos;)
+    {
+        IncludedShader shader{ at, skip_directive(text, at), {} };
+        const size_t word = skip_space(text, at + 1);
+        at = shader.end;
+        if (word_at(text, word) != "include")
+            continue;
+        const size_t quote = skip_space(text, word + 7);
+        if (quote >= shader.end || (text[quote] != '"' && text[quote] != '<'))
+            continue;
+        const size_t close = text.find(text[quote] == '"' ? '"' : '>', quote + 1);
+        if (close >= shader.end)
+            continue;
+        const std::string_view name = text.substr(quote + 1, close - quote - 1);
+        const std::string path = SourcePath(name);
+        if (name.find_first_of("/\\") == std::string_view::npos && path.ends_with(".ps") && sources.read(path, shader.source))
+            found.push_back(std::move(shader));
+    }
+    return found;
+}
+
+// Empty for a text that leads to no entry.
+std::optional<bool> states_light(std::string_view source, const Sources& sources, int depth)
+{
+    const std::string text = without_comments(source);
+    if (has_entry(text))
+        return states_linear(source);
+    if (depth == kIncludeDepth)
+        return {};
+    for (const IncludedShader& shader : included_shaders(text, sources))
+    {
+        if (const std::optional<bool> stated = states_light(shader.source, sources, depth + 1))
+            return stated;
+    }
+    return {};
+}
+
+// The text with a new entry around its own.
+bool wrap_entry(std::string_view text, std::string& out)
+{
     const char* output = calls_tonemap(text) ? "da_scene_output_light(" : "da_scene_output(";
     std::string result = "#include \"da_scene_output.h\"\n#line 1\n";
     size_t copied = 0, statement = 0;
@@ -288,5 +350,47 @@ bool TakeIntoScene(std::string_view source, std::string& out)
     result.append(text.data() + copied, text.size() - copied);
     out = std::move(result);
     return true;
+}
+
+bool take_into_scene(std::string_view source, const Sources& sources, std::string& out, int depth)
+{
+    const std::string text = without_comments(source);
+    if (has_entry(text))
+        return !states_linear(source) && wrap_entry(text, out);
+    if (depth == kIncludeDepth)
+        return false;
+
+    // The shaders it includes take the places of their directives.
+    std::string result;
+    size_t copied = 0;
+    for (const IncludedShader& shader : included_shaders(text, sources))
+    {
+        std::string wrapped;
+        if (!take_into_scene(shader.source, sources, wrapped, depth + 1))
+            continue;
+        result.append(text, copied, shader.begin - copied);
+        result += wrapped;
+        copied = shader.end;
+        result += "\n#line " + std::to_string(std::count(text.begin(), text.begin() + copied, '\n') + 1) + "\n";
+    }
+    if (!copied)
+        return false;
+    result.append(text, copied);
+    // The language is the one of the file with the entry.
+    for (size_t at = 0; (at = result.find(kStatesLinear, at)) != std::string::npos;)
+        result.erase(at, kStatesLinear.size());
+    out = std::move(result);
+    return true;
+}
+} // namespace
+
+bool StatesLight(std::string_view source, const Sources& sources)
+{
+    return states_light(source, sources, 0).value_or(states_linear(source));
+}
+
+bool TakeIntoScene(std::string_view source, const Sources& sources, std::string& out)
+{
+    return take_into_scene(source, sources, out, 0);
 }
 } // namespace gvk::shader

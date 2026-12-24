@@ -67,7 +67,7 @@ struct CRenderTarget::FrameEnd
     bool upscaling = da_upscaler_active();
     bool distort = false; // something in sight bends the picture
     bool taa_ran = false; // the native temporal pass resolved this frame (combine_2 sharpens after it)
-    bool post_process = false; // an effector has something to change in the finished picture
+    bool post_process = false; // there is something to change in the finished picture (u_need_PP)
 };
 
 void CRenderTarget::exchange_scene()
@@ -434,8 +434,8 @@ void CRenderTarget::pass_motion_blur(const FrameEnd& end)
     phase_da_mblur(end.previous);
 }
 
-// Combine everything + perform AA: into the back buffer itself, or into the image phase_pp reads while an effector
-// has something to change in it. At the display size either way: over an upscaler's output the G-buffer, the bloom
+// Combine everything + perform AA: into the back buffer itself, or into the image phase_pp reads while there is
+// something to change in it. At the display size either way: over an upscaler's output the G-buffer, the bloom
 // and the distortion mask are read by uv, and the viewport has to follow the size.
 void CRenderTarget::pass_display(FrameEnd& end)
 {

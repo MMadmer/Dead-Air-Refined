@@ -58,6 +58,10 @@ shader, and its target held them to 1. They go on working as they are.
   Everywhere else it passes unchanged: the interface, the shadows, the post process, and what a pass of the scene draws
   into a target of its own, such as the ray data of a volume of smoke. The answer follows the target
   (`CBackend::set_RT`), not the order in which a pass sets its shader and its target.
+- The line is read in **the file that holds `main`**. A file that only sets another up (`#define USE_SOFT_PARTICLES`,
+  `#include "particle.ps"`) is what that shader is, whichever of the two a mod brings: a mod's `particle.ps`, `water.ps` or
+  `combine_1.ps` is converted behind the game's own setups too. A header's line, or that of a helper beside `main`, decides
+  nothing (`StatesLight`).
 - One that calls the engine's `tonemap()` in its own text and defines no function of that name has light in its hands
   already: its result is held to the scene's range and nothing more (`da_scene_output_light`). The call is looked for in
   the shader's file, not in what it includes.

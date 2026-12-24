@@ -7,17 +7,30 @@
 #include "Layers/Vulkan/Backend/DisplayOutput.h"
 #include "Layers/Vulkan/Render/SceneOutput.h"
 #include "gvk_shader_display.h"
+#include "gvk_shader_permutation.h"
 
 #include "check.h"
 
 #include <cmath>
+#include <map>
 #include <string>
 
 using namespace xray::render;
 
 namespace
 {
-bool wrapped(const char* source, std::string& out) { return gvk::shader::TakeIntoScene(source, out); }
+gvk::shader::Sources folder(std::map<std::string, std::string> files)
+{
+    return gvk::shader::Sources([files = std::move(files)](const std::string& path, std::string& text) {
+        const auto found = files.find(path);
+        if (found == files.end())
+            return false;
+        text = found->second;
+        return true;
+    });
+}
+
+bool wrapped(const char* source, std::string& out) { return gvk::shader::TakeIntoScene(source, folder({}), out); }
 
 bool has(const std::string& text, const char* part) { return text.find(part) != std::string::npos; }
 }
@@ -47,7 +60,7 @@ TEST(output, a_display_shader_hands_its_colour_over)
     CHECK(has(out, "float4 main( v2p I ) : SV_Target { return da_scene_output(da_display_main(I)); } float4 da_display_main( v2p I )\n{"),
         "%s", out.c_str());
     std::string in_place = "float4 main(p2f I) : SV_Target { return 0; }";
-    CHECK(gvk::shader::TakeIntoScene(in_place, in_place) && has(in_place, "da_scene_output("), "%s", in_place.c_str());
+    CHECK(gvk::shader::TakeIntoScene(in_place, folder({}), in_place) && has(in_place, "da_scene_output("), "%s", in_place.c_str());
 
     CHECK(wrapped("half4 main(void) : COLOR0 { return 0; }", out), "an empty list");
     CHECK(has(out, "da_scene_output(da_display_main())"), "%s", out.c_str());
@@ -82,6 +95,39 @@ TEST(output, every_branch_of_a_display_shader_is_converted)
 
     CHECK(!wrapped("float4 main(p2f I\n#ifdef A\n, uint s : SV_SampleIndex\n#endif\n) : SV_Target { return 0; }", out),
         "a list with a directive in it cannot be handed on");
+}
+
+TEST(output, the_file_with_the_entry_decides)
+{
+    using gvk::shader::StatesLight;
+    using gvk::shader::TakeIntoScene;
+    const std::string ours = "#pragma hlsl 2021\nfloat4 main(p2f I) : SV_Target { return 1; }\n";
+    const std::string theirs = "#include \"common.h\"\nfloat4 main(p2f I) : SV_Target { return 0; }\n";
+    std::string out = "kept";
+
+    // The original's setup of a shader the game replaced, and the game's setup of a shader a mod replaced.
+    const char* old_setup = "#define USE_DISTORT\n\n#include \"combine_2_NAA.ps\"\n";
+    const char* new_setup = "#pragma hlsl 2021\n#define PARTICLE_ADD\n#include \"particle.ps\"\nfloat4 more;\n";
+    CHECK(StatesLight(old_setup, folder({ { "combine_2_naa.ps", ours } })), "the game's own shader");
+    CHECK(!TakeIntoScene(old_setup, folder({ { "combine_2_naa.ps", ours } }), out) && out == "kept", "nothing to convert");
+    CHECK(StatesLight(new_setup, folder({ { "particle.ps", ours } })), "both of the game");
+    CHECK(!StatesLight(old_setup, folder({ { "combine_2_naa.ps", theirs } })), "a mod's");
+    CHECK(!StatesLight(new_setup, folder({ { "particle.ps", theirs } })), "a mod's behind the game's setup");
+
+    CHECK(TakeIntoScene(new_setup, folder({ { "particle.ps", theirs } }), out), "it writes a display's colour");
+    CHECK(!has(out, "hlsl 2021"), "the language is the mod's: %s", out.c_str());
+    CHECK(has(out, "#define PARTICLE_ADD\n#include \"da_scene_output.h\"\n#line 1\n#include \"common.h\"\n"), "%s", out.c_str());
+    CHECK(has(out, "return da_scene_output(da_display_main(I)); }"), "%s", out.c_str());
+    CHECK(has(out, "\n#line 4\nfloat4 more;\n") && !has(out, "particle.ps"), "%s", out.c_str());
+
+    // One setup over another, a file that is not there, a circle.
+    CHECK(TakeIntoScene("#include \"a.ps\"\n", folder({ { "a.ps", "#include \"b.ps\"\n" }, { "b.ps", theirs } }), out), "two deep");
+    CHECK(!TakeIntoScene(new_setup, folder({}), out) && StatesLight(new_setup, folder({})), "at its own word");
+    CHECK(!TakeIntoScene("#include \"a.ps\"\n", folder({ { "a.ps", "#include \"a.ps\"\n" } }), out), "no entry");
+
+    // A header's line, or a helper's, says nothing of the shader that includes it.
+    const std::string with_helper = "#include \"ssao.ps\"\n" + theirs;
+    CHECK(!StatesLight(with_helper, folder({ { "ssao.ps", "#pragma hlsl 2021\nfloat ao() { return 1; }\n" } })), "its own entry");
 }
 
 TEST(output, a_shader_that_takes_its_light_from_the_engine_is_not_led_back)

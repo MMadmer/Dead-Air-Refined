@@ -2213,6 +2213,11 @@ from `shadow.h` instead of a bare `float2`.
 - **The scene has one target.** The second output of `tonemap()`, `high`, was the original's bright pass. A shader may go on
   writing it to `SV_Target1`; nothing is bound there. The bloom and the exposure read the scene itself.
 
+- **The post process** (`postprocess.ps`, `postprocess_cm.ps`) made for the original game runs on every frame, as it did
+  there: a look that is always on - a sepia, a vignette, black bars - may live in it. One that says `#pragma hlsl 2021` in its
+  first line runs like the game's own, only while an effector (an injury, a psi field, a blowout, a dream) has something to
+  change; a look for every frame leaves that line out.
+
 ### The compiler: DXC to SPIR-V
 
 Every engine shader, a loose override of a mod included, is compiled by Microsoft's DXC into SPIR-V
