@@ -106,6 +106,7 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\CollideValidator"
     FILES
+    CollideClasses.h
     ICollideValidator.h
     PHCollideValidator.cpp
     PHCollideValidator.h
