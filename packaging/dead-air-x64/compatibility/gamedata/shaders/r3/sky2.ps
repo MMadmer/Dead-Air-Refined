@@ -2,28 +2,28 @@
 #include "common.h"
 #include "da_flash.h"
 #include "da_sky_relight.h"
+#include "shared\frame_constants.h"
 
 // The dome of the sky: the weather's two pictures under the sun of the moment, with the glow of a lightning discharge in
-// them (the deck's own glow is da_cloud_lightning in the cloud march).
+// them (the deck's own glow is da_cloud_lightning in the cloud march). Of the vertex shader it reads what every dome's
+// gives, a mod's own among them: the tonemap-prescaled colour.
 
-struct v2p
-{
-	float4	factor	: COLOR0;		// tonemap-prescaled sky colour
-	float3	dir		: TEXCOORD2;
-	float	scale	: TEXCOORD3;
-};
+static const float3x4 m_v2w = da_view.m_v2w;
+
 TextureCube	s_sky0;
 TextureCube	s_sky1;
 
-float4 main(v2p I) : SV_Target
+float4 main(float4 colour : COLOR0, float4 pos2d : SV_Position) : SV_Target
 {
-	const float3	dir	= normalize(I.dir);
+	const float3	ray	= float3(pos2d.xy * pos_decompression_params.zw - pos_decompression_params.xy, 1.0f);
+	const float3	dir	= normalize(mul(m_v2w, float4(ray, 0.0f)));
+	const float		scale	= s_tonemap.Load(int3(0, 0, 0)).x * 2.0f;	// what the colour is multiplied by
 	float3	light0, light1;
 	const float3	at0	= da_sky_dome(da_sky_picture(0, dir, light0));
 	const float3	at1	= da_sky_dome(da_sky_picture(1, dir, light1));
 	const float3	tex	= lerp(s_sky0.SampleLevel(smp_rtlinear, at0, 0).rgb * light0,
 		s_sky1.SampleLevel(smp_rtlinear, at1, 0).rgb * light1, da_sky_sun.w);
-	const float3	factor	= I.factor.rgb + da_flash_glow(dir) * I.scale;
+	const float3	factor	= colour.rgb + da_flash_glow(dir) * scale;
 	const float3	sky	= factor * tex * 0.33f;
 
 	// The cube is a picture of the sky as a display shows it; the scene is linear light (da_tone.h). The alpha, the share

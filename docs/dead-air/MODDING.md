@@ -2339,10 +2339,12 @@ section, where the sun stands as the keys say, every picture does.
   in `w`; `TEXCOORD0` and `TEXCOORD1`, the looks into the two pictures; and beyond the original's, `TEXCOORD2`, the direction in
   the world, and `TEXCOORD3`, the exposure the colour carries. Its two targets of the original (`SV_Target0`, `SV_Target1`) may
   stay: the first is taken into the scene as light, the second goes nowhere.
+- Either of the two may be replaced alone: of a vertex shader the game's `sky2.ps` reads `COLOR0` only, and finds the look and the
+  exposure (`s_tonemap`, bound at every stage that reads it) by the pixel.
 - To show the sky the reflections and the haze have, include `da_sky_relight.h`: `da_sky_picture(i, dir, light)` gives the look
   into picture `i` for a direction of the world and what its colour is multiplied by.
-- The flash of a discharge is in the colour the vertices of the dome bring: a mod's own pair (`sky2.vs` and `sky2.ps`) lights up
-  whole, as the original's did. The game's `sky2.vs` takes it out, and its `sky2.ps` puts a glow about the discharge
+- The flash of a discharge is in the colour the vertices of the dome bring: with a mod's own `sky2.vs` the dome lights up whole,
+  as the original's did. The game's `sky2.vs` takes it out, and its `sky2.ps` puts a glow about the discharge
   (`da_flash_glow`, `da_flash.h`).
 
 ## How far things are drawn

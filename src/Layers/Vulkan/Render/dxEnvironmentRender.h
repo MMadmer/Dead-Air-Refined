@@ -51,11 +51,11 @@ private:
     u32 tclouds0_tstage{};
     u32 tclouds1_tstage{};
 
-    // The tables of r3\da_sky_relight.h where the dome's shader reads them.
+    // What the dome and the clouds read beside their pictures, at every stage that reads it: the exposure and the tables of
+    // r3\da_sky_relight.h.
     STextureList sky_tables;
+    STextureList clouds_tables;
 
     ref_texture tonemap;
-    u32 tonemap_tstage_2sky{ u32(-1) };
-    u32 tonemap_tstage_clouds{ u32(-1) };
 };
 } // namespace xray::render

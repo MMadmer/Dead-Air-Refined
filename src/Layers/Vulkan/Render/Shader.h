@@ -44,7 +44,7 @@ struct STextureList : public xr_resource_flagged, public xr_vector<std::pair<u32
 
     // Avoid using these functions.
     // If possible use precompiled texture list.
-    u32 find_texture_stage(const shared_str& TexName, bool warnIfMissing = true) const;
+    u32 find_texture_stage(const shared_str& TexName) const;
     void create_texture(u32 stage, pcstr textureName, bool overrideIfExists);
 };
 using ref_texture_list = resptr_core<STextureList, resptr_base<STextureList>>;

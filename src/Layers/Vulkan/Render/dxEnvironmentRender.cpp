@@ -179,16 +179,18 @@ dxEnvironmentRender::dxEnvironmentRender()
             tclouds1_tstage = C->samp.index;
     }
 
-    for (pcstr name : {da_sky_model_rt, da_sky_fit_rt})
-        if (const u32 stage = sh_2sky->E[0]->passes[0]->T->find_texture_stage(name, false); stage != u32(-1))
+    const auto take_tables = [](const ref_shader& shader, STextureList& tables) {
+        for (const auto& [stage, texture] : *shader->E[0]->passes[0]->T)
         {
-            ref_texture table;
-            table.create(name);
-            sky_tables.emplace_back(stage, table);
+            if (!texture)
+                continue;
+            for (pcstr name : {r2_RT_luminance_cur, da_sky_model_rt, da_sky_fit_rt})
+                if (0 == xr_strcmp(texture->cName, name))
+                    tables.emplace_back(stage, texture);
         }
-
-    tonemap_tstage_2sky = sh_2sky->E[0]->passes[0]->T->find_texture_stage(r2_RT_luminance_cur, true);
-    tonemap_tstage_clouds = clouds_sh->E[0]->passes[0]->T->find_texture_stage(r2_RT_luminance_cur, true);
+    };
+    take_tables(sh_2sky, sky_tables);
+    take_tables(clouds_sh, clouds_tables);
 }
 
 void dxEnvironmentRender::Clear()
@@ -240,14 +242,11 @@ void dxEnvironmentRender::Bind(bool anew)
     sky_r_textures.insert(sky_r_textures.end(), sky_tables.begin(), sky_tables.end());
     sky_r_textures.emplace_back(tsky0_tstage, shown[0].sky);
     sky_r_textures.emplace_back(tsky1_tstage, shown[1].sky);
-    if (tonemap_tstage_2sky != u32(-1))
-        sky_r_textures.emplace_back(tonemap_tstage_2sky, tonemap);
 
     clouds_r_textures.clear();
+    clouds_r_textures.insert(clouds_r_textures.end(), clouds_tables.begin(), clouds_tables.end());
     clouds_r_textures.emplace_back(tclouds0_tstage, shown[0].clouds);
     clouds_r_textures.emplace_back(tclouds1_tstage, shown[1].clouds);
-    if (tonemap_tstage_clouds != u32(-1))
-        clouds_r_textures.emplace_back(tonemap_tstage_clouds, tonemap);
 
     da_sky_show({shown[0].sky, shown[1].sky}, {shown[0].sky_env, shown[1].sky_env}, anew,
         !g_pGamePersistent->OnRenderPPUI_query());
