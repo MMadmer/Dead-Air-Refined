@@ -2223,6 +2223,12 @@ from `shadow.h` instead of a bare `float2`.
   `ACESFilm`, 0 to 1. The same holds for the copy of the scene a water's or a puddle's shader reads (`$user$ssr`). One
   that says `#pragma hlsl 2021` in its first line reads linear light at the frame's exposure, up to 64, in all of them, and
   a last pass makes the picture of it itself: `da_display` in `da_display.h` (`OUTPUT_TRANSFORM.md`, sections 2 and 3).
+- **What falls** is drawn by three scripts, and a mod's copy of one takes its place: `effects_rain.s` the rain's streaks
+  (`t_base` is `fx\fx_rain`), `effects_rain_flake.s` the snowflakes and the snow the wind lifts, `effects_rain_splash.s` the
+  crowns where the rain lands (`t_base` is `fx\fx_rainsplash1`, the mesh `meshes\dm\rain.dm`). A vertex shader of theirs
+  reads what the original's `stub_default.vs` does, in world space: `POSITION`, `COLOR` (`unpack_D3DCOLOR`) with the
+  weather's colour and the drop's own alpha, `TEXCOORD0`. Scripts and shaders made for the original game or for an earlier
+  Refined work as they are. Where the drops are and how many is the engine's (`WEATHER.md`, "What falls").
 
 ### The compiler: DXC to SPIR-V
 
@@ -3767,8 +3773,8 @@ means to the dozen scripts that read it.
 `r__rain_quality` is the ladder: how many drops there are at every rung, streak lighting from 3, rain into the
 ripple field at 4.
 
-The sheet the player sees is the graphics card's (`Layers/Vulkan/Render/da_rain_sheet.cpp`, `shaders/r3/da_rain_sheet.cs`;
-WEATHER.md, "What falls"). The sky is asked once for all of it: the rain's map (`r3_R_rain.cpp`) is the world round
+The sheet the player sees is placed by the graphics card (`Layers/Vulkan/Render/da_rain_sheet.cpp`, `shaders/r3/da_rain_sheet.cs`;
+WEATHER.md, "What falls") and drawn by the scripts of "Mod shaders on the Vulkan renderer". The sky is asked once for all of it: the rain's map (`r3_R_rain.cpp`) is the world round
 the camera seen from straight above, what stands still in it drawn when the camera walks out of its guard and kept,
 what moves drawn over a copy some fifteen times a second. A drop is seen where nothing of that map stands over it on the way
 it came down, so it is never under a roof, and a crown stands where the map says the ground is. Plants are no

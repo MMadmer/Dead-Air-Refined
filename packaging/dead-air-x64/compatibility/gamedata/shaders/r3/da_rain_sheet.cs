@@ -20,7 +20,10 @@
 // cycles before; its velocity (m/s).
 ByteAddressBuffer	da_rs_buckets	: register(t0);
 RWByteAddressBuffer	u_rain_args		: register(u0);	// three indexed draws: streaks, flakes, crowns
-RWByteAddressBuffer	u_rain_rows		: register(u1);	// 32 bytes each, a section a draw
+// FVF::LIT, 24 bytes a vertex, a section a draw: the place in the world, the colour (D3DCOLOR), the texture's corner. It is
+// what the vertex shaders of effects_rain.s, effects_rain_flake.s and effects_rain_splash.s read, a mod's own among them.
+RWByteAddressBuffer	u_rain_vertices	: register(u1);
+ByteAddressBuffer	da_rs_mesh		: register(t1);	// the crown, 20 bytes a vertex: place, texture coordinates
 Texture2D<float>	s_rain_cover;
 
 uniform float4	da_rs_eye;			// xyz the eye, w the sheet's radius (m)
@@ -29,10 +32,14 @@ uniform float4	da_rs_first;		// the numbers the classes end at
 // column over the eye it is born in (m).
 uniform float4	da_rs_class[4];
 uniform float4	da_rs_look;			// x a streak's length (s of its fall), y streaks' alpha, z flakes', w crowns'
-uniform float4	da_rs_room;			// x rows of a section of quads, y of the crowns, z the time (s), w 1 / the speed a drop falls at (s/m)
+uniform float4	da_rs_room;			// x quads of a section, y crowns of theirs, z the time (s), w 1 / the speed a drop falls at (s/m)
 uniform float4	da_rs_planes[6];	// the view (world): outside when dot(n, p) + d is over the radius
 uniform float4	da_rs_map;			// the rain's map: xy its middle (world xz), z 0.5 / half its side, w the height it is seen from
 uniform float4	da_rs_map2;			// x texels a side, y its depth (m), z a texel (m)
+uniform float4	da_rs_right;		// the camera's right, w half the width of a streak per unit of its sine
+uniform float4	da_rs_top;			// the camera's top
+uniform float4	da_rs_tint[3];		// rgb the colour of a section
+uniform float4	da_rs_crown;		// the crown's mesh: x its vertices, y its indices
 
 struct rs_bucket
 {
@@ -100,11 +107,84 @@ bool	rs_open	(float3 p, float3 d, float rise, float jit)
 	return true;
 }
 
-void	rs_put	(uint section, uint row, uint4 a, uint4 b)
+uint	rs_colour	(uint section, float alpha)
 {
-	const uint at = (section * uint(da_rs_room.x) + row) * 32u;
-	u_rain_rows.Store4(at, a);
-	u_rain_rows.Store4(at + 16u, b);
+	const uint4 c = uint4(saturate(float4(da_rs_tint[section].rgb, alpha)) * 255.0f + 0.5f);
+	return c.a << 24u | c.r << 16u | c.g << 8u | c.b;
+}
+
+void	rs_vertex	(uint at, float3 p, uint colour, float2 tc)
+{
+	u_rain_vertices.Store4(at * 24u, uint4(asuint(p), colour));
+	u_rain_vertices.Store2(at * 24u + 16u, asuint(tc));
+}
+
+// The next free shape of a section, `size` indices each. A full section takes no more: whoever finds it so takes his count
+// back.
+bool	rs_take	(uint section, uint size, float room, out uint shape)
+{
+	uint was;
+	u_rain_args.InterlockedAdd(section * 20u, size, was);
+	shape = was / size;
+	const bool taken = shape < uint(room);
+	[branch] if (!taken)
+		u_rain_args.InterlockedAdd(section * 20u, 0u - size, was);
+	return taken;
+}
+
+// A quad that faces the camera, its trailing corners first. way: along the fall, w its length, below zero where the texture
+// lies the other way round.
+void	rs_streak	(float3 head, float alpha, float4 way)
+{
+	uint quad;
+	[branch] if (!rs_take(0u, 6u, da_rs_room.x, quad))
+		return;
+	const float3 tail = head - way.xyz * abs(way.w);
+	// The side is left at the sine of the angle between the view and the streak, so one seen along its axis thins to a
+	// sliver by itself.
+	const float3 side = cross(normalize(0.5f * (head + tail) - da_rs_eye.xyz), way.xyz) * da_rs_right.w;
+	// The tail fades like motion blur, the head stays solid.
+	const uint solid = rs_colour(0u, alpha), faded = rs_colour(0u, alpha * 0.35f);
+	for (uint v = 0u; v < 4u; ++v)
+	{
+		const bool front = (v & 2u) != 0u, right = (v & 1u) != 0u;
+		const float2 tc = float2(front ? 1.0f : 0.0f, right ? 0.0f : 1.0f);
+		rs_vertex(quad * 4u + v, (front ? head : tail) + (right ? side : -side), front ? solid : faded, way.w > 0.0f ? tc : 1.0f - tc);
+	}
+}
+
+// A quad that faces the camera, its upper corners first.
+void	rs_flake	(float3 p, float alpha, float half_w)
+{
+	uint quad;
+	[branch] if (!rs_take(1u, 6u, da_rs_room.x, quad))
+		return;
+	const uint colour = rs_colour(1u, alpha);
+	for (uint v = 0u; v < 4u; ++v)
+	{
+		const float2 tc = float2(float(v & 1u), float(v >> 1u));
+		const float3 corner = da_rs_right.xyz * (2.0f * tc.x - 1.0f) + da_rs_top.xyz * (1.0f - 2.0f * tc.y);
+		rs_vertex((uint(da_rs_room.x) + quad) * 4u + v, p + corner * half_w, colour, tc);
+	}
+}
+
+// The crown's mesh, stood on the surface of the normal n and turned about it.
+void	rs_crown	(float3 p, float alpha, float3 n, float turn, float scale)
+{
+	uint crown;
+	[branch] if (!rs_take(2u, uint(da_rs_crown.y), da_rs_room.y, crown))
+		return;
+	const float3 a = normalize(cross(n, abs(n.x) < 0.7f ? float3(1.0f, 0.0f, 0.0f) : float3(0.0f, 0.0f, 1.0f)));
+	float sn, cs;
+	sincos(turn, sn, cs);
+	const float3 x = a * cs + cross(n, a) * sn, z = cross(x, n);
+	const uint colour = rs_colour(2u, alpha), corners = uint(da_rs_crown.x);
+	const uint first = uint(da_rs_room.x) * 8u + crown * corners;
+	for (uint v = 0u; v < corners; ++v)
+	{
+		const float3 m = asfloat(da_rs_mesh.Load3(v * 20u)) * scale;
+		rs_vertex(first + v, p + x * m.x + n * m.y + z * m.z, colour, asfloat(da_rs_mesh.Load2(v * 20u + 12u)));
+	}
 }
 
 // How long what falls goes along with the air a local source moves before it is let go, s.
@@ -118,19 +198,6 @@ float3	rs_aside	(float3 p, float3 air, float walk, float phase, out float shown)
 	const float way = frac(da_rs_room.z / walk + phase);
 	shown = lerp(1.0f, saturate(6.0f * way * (1.0f - way)), saturate(length(air) * 0.5f));
 	return da_wind_air_walk(p, way * walk, 4u) - p;
-}
-
-// A quad's row. A full section takes no more: whoever finds it so takes his count back.
-void	rs_quad	(uint section, float3 p, float alpha, float4 own)
-{
-	uint was;
-	u_rain_args.InterlockedAdd(section * 20u, 6u, was);
-	[branch] if (was >= uint(da_rs_room.x) * 6u)
-	{
-		u_rain_args.InterlockedAdd(section * 20u, uint(-6), was);
-		return;
-	}
-	rs_put(section, was / 6u, asuint(float4(p, alpha)), asuint(own));
 }
 
 void	rs_fall	(uint c, uint i)
@@ -224,7 +291,10 @@ void	rs_fall	(uint c, uint i)
 	if (P.y < rs_cover(P.xz) || (water.y > 0.5f && P.y < water.x) ||
 		!rs_open(P - aside, D, max(K.w - foot - over, 0.0f), own.z))
 		return;
-	rs_quad(c == RS_RAIN ? 0u : 1u, P, min(alpha, 1.0f), row);
+	[branch] if (c == RS_RAIN)
+		rs_streak(P, alpha, row);
+	else
+		rs_flake(P, alpha, row.x);
 }
 
 void	rs_splash	(uint i)
@@ -282,14 +352,7 @@ void	rs_splash	(uint i)
 	const float alpha = da_rs_look.w * (1.0f - age * age);
 	if (scale <= 0.01f || alpha <= 0.004f)
 		return;
-	uint was;
-	u_rain_args.InterlockedAdd(44u, 1u, was);
-	[branch] if (was >= uint(da_rs_room.y))
-	{
-		u_rain_args.InterlockedAdd(44u, uint(-1), was);
-		return;
-	}
-	rs_put(2u, was, asuint(float4(P, alpha)), asuint(float4(n.xz, rs_hash(i, cycle, 7u).x * 6.2831853f, scale)));
+	rs_crown(P, alpha, n, rs_hash(i, cycle, 7u).x * 6.2831853f, scale);
 }
 
 [numthreads(64, 1, 1)]
