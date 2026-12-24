@@ -638,7 +638,10 @@ purpose.
 1. Clean build (`tools\build\build_x64.ps1 -Clean`) of the commit that is released, with
    `src/xrCore/ProductVersion.h` bumped and the profile `tools/build/profile.txt` names in
    `build/profile`. The same build produces the updater, the launcher and
-   `bin\x64\Release\GrizzlyPack.exe` and `GrizzlyDelta.exe`, which the next step needs.
+   `bin\x64\Release\GrizzlyPack.exe`, `GrizzlyDelta.exe` and `GrizzlyShaders.exe`, which the next steps need.
+   Then `build_shader_pack.ps1`: the compiled shaders and the journal of pipelines the release brings
+   (`vulkan-native/SHADERS.md`, section 6). The installer of step 3 refuses a pack that is not of the
+   release's shaders.
 2. `dead_air_x64_content_bundles.ps1` — new bundles, their chunk maps, their packs and the new
    `content-manifest.txt`. Review the `groups.ltx` diff before anything else:
    the builder appends an `[assign]` line for every new content directory, and

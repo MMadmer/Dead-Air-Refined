@@ -300,11 +300,10 @@ uint64_t AbilityOf(uint32_t capability);
 enum CompileFlags : uint32_t
 {
     CompileDebugInfo = 1u << 0,        // -Zi
-    Compile16BitTypes = 1u << 1,       // -enable-16bit-types
-    CompileWarningsAsErrors = 1u << 2, // -WX
-    CompileSkipOptimization = 1u << 3, // -Od
-    CompileOptimizeMore = 1u << 4,     // -O3
-    CompilePreprocessOnly = 1u << 5,   // -P: `text` receives the preprocessed source, no module
+    CompileWarningsAsErrors = 1u << 1, // -WX
+    CompileSkipOptimization = 1u << 2, // -Od
+    CompileOptimizeMore = 1u << 3,     // -O3
+    CompilePreprocessOnly = 1u << 4,   // -P: `text` receives the preprocessed source, no module
 };
 
 struct Define

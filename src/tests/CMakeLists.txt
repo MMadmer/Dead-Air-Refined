@@ -8,7 +8,7 @@ if (WIN32)
     file(GLOB _fuzz_base CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/fuzz/base/*.cpp")
     file(GLOB _fuzz_game CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/fuzz/game/*.cpp")
     list(APPEND _tests fuzz/fuzz.cpp fuzz/fuzz.h ${_fuzz_base} ${_fuzz_game})
-    set(_foreign_readers xrVulkanImage xrVoxel) # what the program itself reaches through other modules
+    set(_foreign_readers xrVulkanImage xrVulkanShader xrVoxel) # what the program itself reaches through other modules
 
     # These see a module from inside: its headers, its definitions.
     set_source_files_properties(animation_tests.cpp PROPERTIES

@@ -183,8 +183,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "FS"
     FILES
-    FileCRC32.cpp
-    FileCRC32.h
     FileSystem.h
     FS.cpp
     FS.h

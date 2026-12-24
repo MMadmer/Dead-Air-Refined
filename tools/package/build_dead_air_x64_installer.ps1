@@ -248,6 +248,7 @@ function Build-CompatibilityArchive {
         RepositoryRoot = $repositoryRoot
         ConverterPath = $ConverterPath
         WorkRoot = $workRoot
+        Release = -not $CompatibilityArchiveOnly -and -not $ArtifactDirectory
     }
     New-DeadAirCompatibilityArchive @arguments
 }

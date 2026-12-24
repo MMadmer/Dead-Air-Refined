@@ -394,8 +394,6 @@ bool Run(const CompileRequest& request, uint32_t fixedCount, CompileResult& resu
         text.emplace_back(kArguments[i]);
     if (request.flags & CompileDebugInfo)
         text.push_back(L"-Zi");
-    if (request.flags & Compile16BitTypes)
-        text.push_back(L"-enable-16bit-types");
     if (request.flags & CompileWarningsAsErrors)
         text.push_back(L"-WX");
     if (request.flags & CompileSkipOptimization)
