@@ -124,6 +124,10 @@ WORDS = [
     Rule("result", "HRESULT S_OK S_FALSE E_FAIL E_INVALIDARG E_OUTOFMEMORY E_NOTIMPL E_POINTER", ["src/*"],
          PLATFORM + OWN_PROGRAMS + NOT_DIRECTX, "a call of the device answers gvk::Result, one of the platform layer a word of the engine"),
     Rule("result", "SUCCEEDED FAILED", [VULKAN + "*"], NOT_DIRECTX, "gvk::Succeeded and gvk::Failed ask a gvk::Result"),
+    Rule("device-stage", " ".join(f"VK_PIPELINE_STAGE_2_{stage}*" for stage in (
+        "ACCELERATION_STRUCTURE_COPY", "RAY_TRACING_SHADER", "MICROMAP_BUILD", "TASK_SHADER", "MESH_SHADER", "TRANSFORM_FEEDBACK",
+        "CONDITIONAL_RENDERING", "COMMAND_PREPROCESS", "FRAGMENT_DENSITY_PROCESS")), [VULKAN + "*"], [],
+         "a barrier names no stage of an extension the device is made without (Core/vk_device.cpp)"),
     Rule("system-call", "Sleep SleepEx SwitchToThread GetCommandLineA GetCommandLineW VirtualProtect VirtualAlloc VirtualFree ShellExecute*",
          ["src/*"], PLATFORM + OWN_PROGRAMS,
          "a thread waits by std::this_thread or Platform/Thread.h; pages, the command line and the browser are asked of src/xrCore/Platform"),

@@ -102,7 +102,7 @@ static bool create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t cons
         break;
     default:
         Msg("! %s: there are no shaders of target [%s]", file_name, pTarget);
-        return gvk::Result::Failed;
+        return false;
     }
 
     // The module as it is (spirv-dis or RenderDoc read it).

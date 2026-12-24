@@ -57,7 +57,7 @@ not in `_preset`/`rspec_*.ltx`; no names of other mods anywhere (material classe
   taken off while it runs, inputs t0-t15, the scene at t16, outputs u0-u7, constants b0, samplers s0-s3, push
   constants), the start probe, `DaRtTier`.
 - `da_rt_native.cpp` - the lane's GPU objects over `gvk`: buffers by device address, acceleration structures, builds,
-  compacting copies, compacted-size queries, bindless slots, upload memory; full barriers (`gvk::AccelBarrier`)
+  compacting copies, compacted-size queries, bindless slots, upload memory; barriers (`gvk::AccelBarrier`)
   order what the layer cannot track.
 - `da_rt_scene.cpp` - level walk, BLAS/TLAS build and compaction, geometry/material/instance tables, moving objects,
   characters, the memory budget.

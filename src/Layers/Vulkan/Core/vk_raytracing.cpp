@@ -617,9 +617,10 @@ void AccelBarrier(gvk::Context* context)
 {
     RtRecord(context, [](Context* c) {
         VkMemoryBarrier2 barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+        // A copy of a structure and the query of its size run in the build stage: a copy stage apart comes with
+        // rayTracingMaintenance1, which the device does not ask for.
         constexpr VkPipelineStageFlags2 kLane = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT |
-            VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR | VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_COPY_BIT_KHR |
-            VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
+            VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR | VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
         barrier.srcStageMask = kLane;
         barrier.srcAccessMask = VK_ACCESS_2_SHADER_WRITE_BIT | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR |
             VK_ACCESS_2_TRANSFER_WRITE_BIT;
