@@ -101,8 +101,6 @@ struct Machine
     {
         lua_close(L);
         luabind::set_pcall_callback(handler);
-        if (GEnv.ScriptEngine)
-            ScriptMethod::on_new_machine(GEnv.ScriptEngine->lua());
     }
 
     void run(pcstr text)
@@ -196,6 +194,26 @@ TEST(script_method, another_machine)
         machine.run(hands_on);
         machine.expect("h = hands() take(h)", true, true, true);
     }
+}
+
+TEST(script_method, two_machines_at_once)
+{
+    Machine first;
+    first.run(hands_on);
+    first.expect("h = hands() take(h)", true, true, true);
+    const ThingWrapper& object = dynamic_cast<ThingWrapper&>(*taken);
+    {
+        // The second one knows its own classes, and what is written there is written there alone.
+        Machine second;
+        second.run(hands_on);
+        second.expect("h = hands() take(h)", true, true, true);
+        second.expect("local was = thing.write thing.write = function(self, v) was(self, v) end", false, false, false);
+        second.expect("function hands:count(a, b) return a end", false, false, false);
+        CHECK(write_method.ends_native(object, typeid(Thing)) && count_method.known_native(object, typeid(Thing)));
+        CHECK(call_script_method<"count", int>(object, 2, 5) == 25);
+    }
+    CHECK(write_method.known_native(object, typeid(Thing)) && call_script_method<"count", int>(object, 2, 5) == 25);
+    first.expect("class 'late' (hands) function late:__init() super() end l = late() take(l)", true, true, true);
 }
 
 TEST(script_method, any_thread_while_the_machine_rests)
