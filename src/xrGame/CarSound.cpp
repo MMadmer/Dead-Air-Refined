@@ -93,7 +93,7 @@ void CCar::SCarSound::TellEngine()
     if (load != SoundEvent::NONE)
     {
         // What it gives of what it could at these turns.
-        const float pressed = pcar->e_state_drive == neutral ? pcar->m_power_neutral_factor : 1.f;
+        const float pressed = pcar->e_state_drive == neutral ? pcar->m_power_neutral_factor : pcar->DrivePedal();
         const float could = pcar->Parabola(turns);
         engine.set(load, could > EPS_L ? clampr(pcar->m_current_engine_power * pressed / could, 0.f, 1.f) : 0.f);
     }

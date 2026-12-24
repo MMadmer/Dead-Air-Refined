@@ -305,6 +305,13 @@ void CEntityAlive::Hit(SHit* pHDS)
 
 bool CEntityAlive::can_sit() const { return character_physics_support() && g_Alive() && !m_pPhysicsShell; }
 
+void CEntityAlive::TakeHit(SHit& hit)
+{
+    if (const Seat* const seat = m_sitting.seat())
+        hit.power *= seat->def().damage_share;
+    inherited::TakeHit(hit);
+}
+
 void CEntityAlive::sat_down(Seat& /*seat*/)
 {
     if (CPHMovementControl* const body = character_physics_support()->movement(); body->CharacterExist())

@@ -1166,10 +1166,13 @@ exit_points = 0, 0, -4
 
 | Key | What it says |
 |---|---|
-| `seat_role` | `driver` moves the object, `gunner` aims and fires its weapon, `passenger` (the default) does neither. |
+| `seat_role` | `driver` moves the object, `gunner` aims and fires its weapon, `passenger` (the default) does neither. A car is what a driver moves today: a turret, an aircraft, a creature or a cart does not read his controls, and its driver's seat is a passenger's, with a line in the log. |
 | `seat_bone`, `seat_offset`, `seat_angle` | Where he sits: a bone of the model (left out: its origin), metres from it, and the heading, the pitch and the bank in degrees. Without any of the three he stays where he stands, as a turret's gunner does. |
 | `seat_shown` | `on`: the one who sits is seen from the outside. |
 | `seat_pose`, `seat_pose_left`, `seat_pose_right` | Motions of his body, a list each: the first one his model has is played, the other two while the controls are turned to that side. |
+| `seat_hand_left`, `seat_hand_right`, `seat_foot_left`, `seat_foot_right` | Where his hand or his foot is whatever the motion says: a bone of the object and the place in its frame, `bone_steer, -0.18, 0.02, 0` - metres, and three more numbers for the heading, the pitch and the bank in degrees; without them it is turned as the motion has it. The place is that of the bone `bip01_l_hand` (`bip01_r_hand`, `bip01_l_foot`, `bip01_r_foot`) of his model. What is held goes with its bone: a hand on the bone of a steering wheel turns with it. A hand that carries something keeps to that. |
+| `seat_wheel_pace`, `seat_pedal_pace` | How fast the steering wheel turns and a pedal goes down, in shares of the whole way a second: a key is up or down, and the wheel needs time for it. A foot is off a pedal at once. Left out, or 0: both are at once where they are wanted. |
+| `seat_damage_share` | How much of a hit on him comes through to him, 0 to 1; 1 when left out. |
 | `allow_weapon` | `on`: his hands stay free for what they carry; otherwise it is put away. |
 | `lock_enter`, `lock_exit` | `on`: he does not get in, or out, until a script says so. |
 | `use_action_hint` | A string id: what the player is told when he looks at the object. |
@@ -1183,6 +1186,8 @@ exit_points = 0, 0, -4
   others, then the top of it. A point counts when his body has room there, there is ground within three metres under it
   and no wall between him and it. With no such point he stays in the seat, and the player is told so. An object that is
   destroyed, or a creature that dies, lets everybody out wherever that is.
+- **The pedals of a car** are what their axis says: a trigger or a stick half way down gives half of the torque of the
+  engine or of the brakes, a key gives all of it, and `throttle` and `brake` of an order do the same.
 - **An NPC in a seat** does not think of a walk: he sits, his own weapon put away whatever `allow_weapon` says, looks at
   an enemy before him and does what the script orders. In a gunner's seat he turns the weapon to his enemy, or to where
   he saw him last, and fires in bursts while he sees him and nobody he would not shoot at stands in the line. His model
@@ -1208,7 +1213,7 @@ Scripts:
 
 ```lua
 local order = seat_order()
-order.throttle = 1                      -- also brake, steer (-1 left, 1 right), lift, pitch, roll
+order.throttle = 1                      -- 0 to 1; also brake, and steer (-1 left, 1 right): of a car
 order:press(seat_order.engine)          -- once: engine, lights, gear_up, gear_down, next_seat
 order:hold(seat_order.fire)             -- until order:let_go(seat_order.fire): fire, handbrake
 npc:order_seat(order)

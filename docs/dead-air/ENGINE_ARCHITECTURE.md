@@ -518,6 +518,10 @@ other by rules of their own (`moving_objects.h`), which are not these.
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
 to any object: a place with a role, views, a pose of the occupant, controls, a weapon and exits (`src/xrGame/seats`). The
 actor, an NPC and a turret's gunner sit in it the same way, and no code of the actor names a class of vehicle.
+- A driver moves what its host says it drives (`SeatHost::drives`), and that is `CCar` alone: it reads the pedals by how far
+  they are down, the wheel, the gears and the hand brake. A helicopter flies and a creature walks by the ways the AI plans;
+  neither has a model of movement a hand could steer, so a driver's seat on them is a passenger's. `lift`, `pitch` and
+  `roll` of the intent wait for the first host that flies by them, and scripts do not see them until there is one.
 - `Parts::Seats` is the part that holds the places of an object; `SeatDef` is what the section says of one. What a class
   has to say - a car with its doors and its engine, a turret with its gun - it says as the `SeatHost` of its own part;
   every other object has a plain one.
@@ -525,6 +529,10 @@ actor, an NPC and a turret's gunner sit in it the same way, and no code of the a
   the room (`ExitSearch` over an `ExitRoom`, which the native tests make up), puts the body where the seat is in every
   frame, and tells the body (`sat_down`, `got_up`) and the scripts. Whoever sits hands the seat a `ControlIntent` a turn:
   the player's comes from his keys, an NPC's from the order of a script and from `SeatGunner`, which aims a seat's weapon.
+- What the seat says the hands and the feet hold (`SeatDef::Anchor`) is a place in the frame of a bone of the object, and
+  `CIKLimbsController`, which has the legs on the ground otherwise, bends the limb there over whatever motion the body
+  plays: hands on a wheel turn with its bone and need no motion for it. Getting in and out has no motion, the body is in the
+  seat or beside the object from one frame to the next.
 - A body in a seat has no character of the physics, walks nowhere and is carried: whoever turns or moves a body by itself
   asks `body_carried()` first.
 

@@ -5,6 +5,9 @@
 #include "seats/SeatOccupant.h"
 
 #include "CharacterPhysicsSupport.h"
+#include "IKLimbsController.h"
+#include "Inventory.h"
+#include "InventoryOwner.h"
 #include "Level.h"
 #include "PHMovementControl.h"
 #include "entity_alive.h"
@@ -112,6 +115,7 @@ SeatAnswer SeatOccupant::take(Seat& seat, const SeatManner manner)
     m_seat = &seat;
     seat.m_occupant = &m_body;
     seat.look_ahead();
+    seat.release_controls();
     seat.object().processing_activate();
     seat.host().seat_taken(seat);
     m_body.sat_down(seat);
@@ -158,6 +162,8 @@ void SeatOccupant::vacate()
 {
     m_seat->m_occupant = nullptr;
     m_order = {};
+    if (CIKLimbsController* const limbs = m_body.character_ik_controller())
+        limbs->Hold({});
     m_seat->host().seat_left(*m_seat, m_body);
     m_seat->object().processing_deactivate();
 }
@@ -193,8 +199,21 @@ void SeatOccupant::follow()
     // The object may be further down the list of this frame.
     Level().Objects.SingleUpdate(&m_seat->object());
     // Its turn may have thrown him off.
-    if (Fmatrix there; m_seat && m_seat->place(there))
+    if (!m_seat)
+        return;
+    if (Fmatrix there; m_seat->place(there))
         m_body.XFORM().set(there);
+    hold_on();
+}
+
+// His hands and feet stay on the controls, but for hands that carry something.
+void SeatOccupant::hold_on() const
+{
+    CIKLimbsController* const limbs = m_body.character_ik_controller();
+    if (!limbs)
+        return;
+    CInventoryOwner* const owner = m_body.cast_inventory_owner();
+    limbs->Hold(m_seat->holds(!owner || !owner->inventory().ActiveItem()));
 }
 
 ControlIntent SeatOccupant::take_order()
