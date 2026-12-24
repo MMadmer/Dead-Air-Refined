@@ -136,7 +136,7 @@ struct render_rain : public i_render_phase
     void calculate() override;
     void render() override;
     void flush() override;
-    // Main thread: what stands still is another now - a level, a piece of it, the targets themselves.
+    // Main thread: what stands still is another now - a level, a piece of it.
     void forget();
 
     light RainLight;
@@ -153,8 +153,12 @@ struct render_rain : public i_render_phase
     bool lay{}; // this frame draws what stands still
 
 private:
+    // Main thread: the maps are made as something begins to fall and let go some time after the last of it.
+    void hold_maps(bool wanted);
+
     xr_vector<dxRender_Visual*> trees; // the square's trees, which sway and are drawn with what moves
     u32 drawn_at{};
+    u32 wanted_at{};
 };
 
 // What stands round the camera seen from a lightning discharge (env/Lightning.h). A discharge stands still for its short
@@ -171,14 +175,16 @@ struct render_flash : public i_render_phase
     void calculate() override;
     void render() override;
     void flush() override;
-    // Main thread: the target is another now.
-    void forget() { drawn = 0; }
 
     // The world into the map of the discharge that lasts; null while it has none.
     const Fmatrix* map() const;
 
 private:
+    // Main thread: the map is made as a storm begins, ahead of its first discharge, and let go some time after it.
+    void hold_map(bool wanted);
+
     u32 context_id{ R_dsgraph_structure::INVALID_CONTEXT_ID };
+    u32 wanted_at{};
     u32 drawn{}; // the number of the discharge the map is of
     Fvector middle{};
     Fvector direction{}; // the light's

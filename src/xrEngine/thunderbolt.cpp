@@ -281,6 +281,7 @@ void CEffect_Thunderbolt::OnFrame(const CEnvDescriptorMixer& weather, float cloc
 env::LightningFrame CEffect_Thunderbolt::Light(const env::WeatherFrame& weather) const
 {
     env::LightningFrame flash;
+    flash.storm = m_storm;
     if (!m_bolt)
         return flash;
     flash.active = true;

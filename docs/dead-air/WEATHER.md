@@ -195,6 +195,11 @@ indirect draws. Nothing is kept of a drop:
 - A crown's number lives for the crown's own life (`r__rain_splash_time`, 0.06-0.18 s) and has another place every time. No
   crown stands on water (that takes a ring), on a face steeper than 70 degrees or on snow; ice takes one.
 
+The map is three pictures of `r3_dynamic_wet_surfaces_sm_res` texels a side (2048 at the most, 16 MB each): what stands
+still, what stops a drop, and what keeps the ground dry. They exist while something falls or the ground is wet and for a
+minute after; a dry day holds none of them. They have the format of the shadow maps, because everything that casts is
+drawn into them by the same pipelines: another depth format would make every one of those twice, at the first rain.
+
 The weather's wind is read at the eye once a frame, so a gust turns the whole sheet at once. The local sources are the
 affair of the drops in their reach, each at its own place (`da_wind_air.h`): a streak leans by the air there, up to some
 45 degrees, and a drop goes along with it for a third of a second, a flake for 1.2 s, before it is let go and another

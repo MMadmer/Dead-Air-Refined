@@ -94,6 +94,7 @@ constexpr slot_info g_slots[] = {
     { "accum0", CGpuTimers::Sun },
     { "accum1", CGpuTimers::Sun },
     { "accum2", CGpuTimers::Sun },
+    { "flash_map", CGpuTimers::Sun },
     { "hud_shadow", CGpuTimers::Sun },
     { "blend", CGpuTimers::Sun },
     { "froxels", CGpuTimers::Sun },

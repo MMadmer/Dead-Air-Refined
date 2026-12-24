@@ -18,11 +18,12 @@ namespace
 // Of a channel's light what comes straight from it and what comes back from the clouds; a discharge that stays in the
 // cloud has the clouds alone.
 constexpr float kChannelLight = 0.75f, kChannelSky = 0.35f, kCloudSky = 0.7f;
+constexpr u32 kFlashMapSize = 1024;
+// How long the map outlasts the storm, milliseconds.
+constexpr u32 kFlashMapHeld = 60000;
 
-bool lights_the_world(const env::LightningFrame& flash)
-{
-    return flash.active && ps_r2_ls_flags.test(R2FLAG_SUN) && !RImplementation.o.sunstatic;
-}
+// (A discharge is a light of the sky as the sun is, and is off with it.)
+bool sky_lights_the_world() { return ps_r2_ls_flags.test(R2FLAG_SUN) && !RImplementation.o.sunstatic; }
 } // namespace
 
 const Fmatrix* render_flash::map() const
@@ -31,11 +32,31 @@ const Fmatrix* render_flash::map() const
     return flash.active && drawn == flash.number ? &combine : nullptr;
 }
 
+void render_flash::hold_map(bool wanted)
+{
+    ref_rt& target = RImplementation.Target->rt_smap_flash;
+    if (wanted)
+    {
+        wanted_at = Device.dwTimeContinual;
+        if (target)
+            return;
+        target.create(r2_RT_smap_flash, kFlashMapSize, kFlashMapSize, RImplementation.o.smap_format);
+    }
+    else
+    {
+        if (!target || Device.dwTimeContinual - wanted_at < kFlashMapHeld)
+            return;
+        target.destroy();
+    }
+    drawn = 0;
+}
+
 void render_flash::init()
 {
     o.active = false;
     const env::LightningFrame& flash = env::frame().lightning;
-    if (!lights_the_world(flash) || flash.hidden || drawn == flash.number)
+    hold_map((flash.storm || flash.active) && sky_lights_the_world());
+    if (!flash.active || !sky_lights_the_world() || flash.hidden || drawn == flash.number)
         return;
     // (None is free: the next frame draws it.)
     context_id = RImplementation.alloc_context();
@@ -122,7 +143,7 @@ void render_flash::flush()
 void CRenderTarget::phase_flash(CBackend& cmd_list)
 {
     const env::LightningFrame& flash = env::frame().lightning;
-    if (!lights_the_world(flash))
+    if (!flash.active || !sky_lights_the_world())
         return;
     PIX_EVENT_CTX(cmd_list, phase_flash);
 
