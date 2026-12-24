@@ -381,7 +381,7 @@ CRenderTarget::CRenderTarget()
         // Create gvk::FMT_D24X8 depth-stencil surface if HW smap is not supported,
         // otherwise - create texture with specified HW_smap_FORMAT
         const auto num_slices = R__NUM_SUN_CASCADES;
-        rt_smap_depth.create(r2_RT_smap_depth, smapsize, smapsize, depth_format, 1, num_slices, flags);
+        rt_smap_depth.create(r2_RT_smap_depth, smapsize, smapsize, depth_format, num_slices, flags);
         // The lamp shadow cache's atlas, in the live map's format so a slot copies into it texel for texel: two
         // 4096 pages, a hundred and twenty-eight 512 faces, 128 MB.
         // Its shader ships with the content: an archive older than the binaries has none, and the lamps keep the

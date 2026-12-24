@@ -89,7 +89,8 @@ public:
     ref_rt rt_Render_Depth;
     ref_rt rt_Reactive; // R8, render size: how much the transparent passes changed each pixel
     ref_rt rt_Upscaled; // RGBA16F + UAV, display size: the upscaler's output
-    ref_rt rt_PostDisplay; // RGBA8, display size: combine_2 and the flares, phase_pp's input
+    // The display's size, RGBA8, RGBA16F with an HDR output: combine_2 and the flares, phase_pp's input.
+    ref_rt rt_PostDisplay;
     ref_texture t_velocity; // "$user$velocity": the motion vectors, when the velocity pass made them
     // The motion vectors (shaders/r3/da_velocity.h): NDC(current) - NDC(previous), unjittered,
     // y up, RG16F at render size. MRT 2 of the G-buffer on the frames that want them.

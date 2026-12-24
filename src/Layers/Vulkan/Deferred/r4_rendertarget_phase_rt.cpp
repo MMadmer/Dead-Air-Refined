@@ -207,7 +207,7 @@ void da_rt_targets_create(CRenderTarget& target)
     if (const u32 lamps = da_rt_tier_of(ps_r__rt_quality).lamps_max; ps_r__rt_shadows && lamps)
     {
         rt->lamp_slices = std::min((lamps + 3) / 4, kRtLampMasks);
-        rt->lamps.create(r2_RT_rt_lamps, w, h, FMT_G32R32UI, 1, 1, uav);
+        rt->lamps.create(r2_RT_rt_lamps, w, h, FMT_G32R32UI, 1, uav);
     }
     rt->t_env0.create(r2_T_envs0);
     rt->t_env1.create(r2_T_envs1);

@@ -155,17 +155,6 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
 
     if (SUCCEEDED(R))
     {
-        gvk::FeatureDataOptions options;
-        pDevice->CheckFeatureSupport(gvk::FEATURE_OPTIONS, &options, sizeof(options));
-
-        gvk::FeatureDataDoubles doubles;
-        pDevice->CheckFeatureSupport(gvk::FEATURE_DOUBLES, &doubles, sizeof(doubles));
-
-        // Shader options of every compile: part of each shader's name, and so of the shader pack's keys.
-        DoublePrecisionFloatShaderOps = doubles.DoublePrecisionFloatShaderOps;
-        SAD4ShaderInstructions = options.SAD4ShaderInstructions;
-        ExtendedDoublesShaderInstructions = options.ExtendedDoublesShaderInstructions;
-
         // The device's native capabilities, then the shader compiler that depends on them; the caps are
         // read again for the shader model the loaded compiler targets.
         if (ThisInstanceIsGlobal())
