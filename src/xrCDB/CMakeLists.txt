@@ -34,7 +34,6 @@ target_sources_grouped(
     xrCDB_ray.cpp
     xrCDB_tree.cpp
     xrCDB_tree.h
-    ray_box.h
 )
 
 target_include_directories(xrCDB

@@ -109,7 +109,6 @@ public:
     virtual void SetTransform(const Fmatrix& m0) = 0;
 #ifdef DEBUG
     virtual void dbg_draw_velocity(float scale, u32 color) = 0;
-    virtual void dbg_draw_force(float scale, u32 color) = 0;
     virtual void dbg_draw_geometry(float scale, u32 color, Flags32 flags = Flags32().assign(0)) const = 0;
 #endif
     virtual ~CPhysicsBase(){};
@@ -418,7 +417,7 @@ struct NearestToPointCallback
     virtual bool operator()(CPhysicsElement* e) = 0;
 };
 bool shape_is_physic(const SBoneShape& shape);
-bool has_physics_collision_shapes(IKinematics& K);
+bool has_physics_collision_shapes(const IKinematics& K);
 void phys_shell_verify_object_model(IPhysicsShellHolder& O);
 
 void phys_shell_verify_model(IKinematics& K);

@@ -76,6 +76,12 @@ std::span<const u8> SoundFile::comment() const
     return { reinterpret_cast<const u8*>(comment->user_comments[0]), size_t(comment->comment_lengths[0]) };
 }
 
+pcstr SoundFile::comment(pcstr name) const
+{
+    vorbis_comment* comment = ov_comment(const_cast<OggVorbis_File*>(&m_vorbis), -1);
+    return comment ? vorbis_comment_query(comment, name, 0) : nullptr;
+}
+
 void SoundFile::seek(u32 frame)
 {
     if (ov_pcm_tell(&m_vorbis) != ogg_int64_t(frame))

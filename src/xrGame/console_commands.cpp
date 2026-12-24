@@ -551,10 +551,8 @@ public:
         if (MainMenu()->IsActive())
             MainMenu()->Activate(false);
 
-        pstr fn_;
-        STRCONCAT(fn_, args, ".xrdemo");
         string_path fn;
-        FS.update_path(fn, "$game_saves$", fn_);
+        FS.update_path(fn, "$game_saves$", (xr_string(args) + ".xrdemo").c_str());
 
         g_pGameLevel->Cameras().AddCamEffector(xr_new<CDemoRecord>(fn));
     }
@@ -730,11 +728,8 @@ void get_files_list(xr_vector<shared_str>& files, LPCSTR dir, LPCSTR file_ext)
     P->m_Flags.set(FS_Path::flNeedRescan, TRUE);
     FS.rescan_pathes();
 
-    LPCSTR fext;
-    STRCONCAT(fext, "*", file_ext);
-
     FS_FileSet files_set;
-    FS.file_list(files_set, dir, FS_ListFiles, fext);
+    FS.file_list(files_set, dir, FS_ListFiles, (xr_string("*") + file_ext).c_str());
     u32 len_str_ext = xr_strlen(file_ext);
 
     auto itb = files_set.begin();
@@ -915,16 +910,9 @@ public:
             return;
         }
 
-        pstr command;
-        if (ai().get_alife())
-        {
-            STRCONCAT(command, "load ", g_last_saved_game);
-            Console->Execute(command);
-            return;
-        }
-
-        STRCONCAT(command, "start server(", g_last_saved_game, "/single/alife/load)");
-        Console->Execute(command);
+        const xr_string command = ai().get_alife() ? xr_string("load ") + g_last_saved_game :
+                                                     xr_string("start server(") + g_last_saved_game + "/single/alife/load)";
+        Console->Execute(command.c_str());
     }
 
     void Save(IWriter* F) override
@@ -1940,18 +1928,6 @@ public:
 };
 #endif
 
-class CCC_PHIterations : public CCC_Integer
-{
-public:
-    CCC_PHIterations(LPCSTR N) : CCC_Integer(N, &phIterations, 15, 50){};
-    void Execute(LPCSTR args) override
-    {
-        CCC_Integer::Execute(args);
-        if (physics_world())
-            physics_world()->StepNumIterations(phIterations);
-    }
-};
-
 #ifdef DEBUG
 class CCC_PHGravity : public IConsole_Command
 {
@@ -2410,16 +2386,14 @@ public:
             return;
         }
 
-        LPCSTR name;
-
+        xr_string name = arguments;
         if (!strext(arguments))
-            STRCONCAT(name, arguments, ".ogf");
-        else
-            STRCONCAT(name, arguments);
+            name += ".ogf";
 
         string_path fn;
 
-        if (!FS.exist(arguments) && !FS.exist(fn, "$level$", name) && !FS.exist(fn, "$game_meshes$", name))
+        if (!FS.exist(arguments) && !FS.exist(fn, "$level$", name.c_str()) &&
+            !FS.exist(fn, "$game_meshes$", name.c_str()))
         {
             Msg("! Cannot find visual \"%s\"", arguments);
             return;
@@ -3326,9 +3300,7 @@ public:
 
 // qa_hands_state: why nothing can be drawn. Every gate between a key press and an item in the
 // hands, in the order the game consults them, because when the hands stay empty the one thing
-// nobody can see is WHICH of them is holding. A blocked slot is a refcount with several owners -
-// a ladder, a car, the death effector, a bloodsucker, a script scene - so the count matters as
-// much as the fact.
+// nobody can see is WHICH of them is holding.
 class CCC_QaHandsState : public IConsole_Command
 {
 public:
@@ -3343,17 +3315,18 @@ public:
         }
 
         CInventory& inv = actor->inventory();
-        string512 blocked;
-        xr_strcpy(blocked, sizeof(blocked), "");
-        for (u16 i = inv.FirstSlot(); i <= inv.LastSlot(); ++i)
-        {
-            string32 one;
-            xr_sprintf(one, sizeof(one), "%s%d", (i == inv.FirstSlot()) ? "" : " ", inv.BlockedCount(i));
-            xr_strcat(blocked, sizeof(blocked), one);
-        }
         Msg("* [qa] hands: slots active %d, next %d, prev %d", inv.GetActiveSlot(), inv.GetNextActiveSlot(),
             inv.GetPrevActiveSlot());
-        Msg("* [qa] hands: blocked per slot [%d..%d] = %s", inv.FirstSlot(), inv.LastSlot(), blocked);
+        if (const hands::Director* const director = player_hands())
+        {
+            Msg("* [qa] hands: right with %s, left with %s, left item %s", name_of(director->holder(hands::Right)),
+                name_of(director->holder(hands::Left)), director->left_item_shut() ? "put away" : "free");
+            for (u8 i = u8(hands::Owner::Script); i < u8(hands::Owner::Count); ++i)
+            {
+                if (const u32 count = director->count(hands::Owner(i)))
+                    Msg("* [qa] hands: asked for by %s, %u", name_of(hands::Owner(i)), count);
+            }
+        }
 
         // A hud item wedged out of eIdle stalls CInventory::Update every frame, and nothing
         // anywhere says so: the slot switch simply never completes.
@@ -3955,7 +3928,6 @@ void CCC_RegisterCommands()
     psHUD_Flags.set(HUD_DRAW_INFO, true);
     psHUD_Flags.set(HUD_CROSSHAIR_ITEM, false);
     psHUD_Flags.set(HUD_CROSSHAIR_WEAPON, true);
-    psHUD_Flags.set(HUD_CROSSHAIR_NEAREST, true);
 
     CMD3(CCC_Mask, "hud_crosshair", &psHUD_Flags, HUD_CROSSHAIR);
     CMD3(CCC_Mask, "hud_crosshair_dist", &psHUD_Flags, HUD_CROSSHAIR_DIST);
@@ -3964,7 +3936,7 @@ void CCC_RegisterCommands()
     CMD3(CCC_Mask, "hud_left_handed", &psHUD_Flags, HUD_LEFT_HANDED);
     CMD3(CCC_Mask, "hud_crosshair_item", &psHUD_Flags, HUD_CROSSHAIR_ITEM);
     CMD3(CCC_Mask, "hud_crosshair_weapon", &psHUD_Flags, HUD_CROSSHAIR_WEAPON);
-    CMD3(CCC_Mask, "hud_crosshair_nearest", &psHUD_Flags, HUD_CROSSHAIR_NEAREST);
+    CMD1(CCC_Retired, "hud_crosshair_nearest");
     CMD3(CCC_Mask, "hud_crosshair_dot", &psHUD_Flags, HUD_CROSSHAIR_DOT);
 
     CMD4(CCC_Float, "hud_fov", &psHUD_FOV_def, 0.1f, 1.0f);
@@ -4105,14 +4077,13 @@ void CCC_RegisterCommands()
     // Physics
     CMD4(CCC_Float, "ph_ik_dist", &g_ph_ik_dist, 0.f, 300.f);
     CMD1(CCC_PHFps, "ph_frequency");
-    CMD1(CCC_PHIterations, "ph_iterations");
+    CMD1(CCC_Retired, "ph_iterations");
 
 #ifdef DEBUG
     CMD1(CCC_PHGravity, "ph_gravity");
     CMD4(CCC_Float, "ph_timefactor", &phTimefactor, 0.000001f, 1000.f);
     CMD4(CCC_Float, "ph_break_common_factor", &ph_console::phBreakCommonFactor, 0.f, 1000000000.f);
     CMD4(CCC_Float, "ph_rigid_break_weapon_factor", &ph_console::phRigidBreakWeaponFactor, 0.f, 1000000000.f);
-    CMD4(CCC_Float, "ph_tri_query_ex_aabb_rate", &ph_console::ph_tri_query_ex_aabb_rate, 1.01f, 3.f);
 #endif // DEBUG
 
     CMD1(CCC_JumpToLevel, "jump_to_level");
@@ -4161,44 +4132,31 @@ void CCC_RegisterCommands()
     CMD3(CCC_Mask, "dbg_draw_actor_phys", &dbg_net_Draw_Flags, dbg_draw_actor_phys);
     CMD3(CCC_Mask, "dbg_draw_customdetector", &dbg_net_Draw_Flags, dbg_draw_customdetector);
     CMD3(CCC_Mask, "dbg_destroy", &dbg_net_Draw_Flags, dbg_destroy);
-    CMD3(CCC_Mask, "dbg_draw_autopickupbox", &dbg_net_Draw_Flags, dbg_draw_autopickupbox);
     CMD3(CCC_Mask, "dbg_draw_rp", &dbg_net_Draw_Flags, dbg_draw_rp);
     CMD3(CCC_Mask, "dbg_draw_climbable", &dbg_net_Draw_Flags, dbg_draw_climbable);
     CMD3(CCC_Mask, "dbg_draw_skeleton", &dbg_net_Draw_Flags, dbg_draw_skeleton);
 
     CMD3(CCC_Mask, "dbg_draw_ph_contacts", &ph_dbg_draw_mask, phDbgDrawContacts);
     CMD3(CCC_Mask, "dbg_draw_ph_enabled_aabbs", &ph_dbg_draw_mask, phDbgDrawEnabledAABBS);
-    CMD3(CCC_Mask, "dbg_draw_ph_intersected_tries", &ph_dbg_draw_mask, phDBgDrawIntersectedTries);
-    CMD3(CCC_Mask, "dbg_draw_ph_saved_tries", &ph_dbg_draw_mask, phDbgDrawSavedTries);
-    CMD3(CCC_Mask, "dbg_draw_ph_tri_trace", &ph_dbg_draw_mask, phDbgDrawTriTrace);
-    CMD3(CCC_Mask, "dbg_draw_ph_positive_tries", &ph_dbg_draw_mask, phDBgDrawPositiveTries);
-    CMD3(CCC_Mask, "dbg_draw_ph_negative_tries", &ph_dbg_draw_mask, phDBgDrawNegativeTries);
-    CMD3(CCC_Mask, "dbg_draw_ph_tri_test_aabb", &ph_dbg_draw_mask, phDbgDrawTriTestAABB);
-    CMD3(CCC_Mask, "dbg_draw_ph_tries_changes_sign", &ph_dbg_draw_mask, phDBgDrawTriesChangesSign);
-    CMD3(CCC_Mask, "dbg_draw_ph_tri_point", &ph_dbg_draw_mask, phDbgDrawTriPoint);
     CMD3(CCC_Mask, "dbg_draw_ph_explosion_position", &ph_dbg_draw_mask, phDbgDrawExplosionPos);
     CMD3(CCC_Mask, "dbg_draw_ph_statistics", &ph_dbg_draw_mask, phDbgDrawObjectStatistics);
     CMD3(CCC_Mask, "dbg_draw_ph_mass_centres", &ph_dbg_draw_mask, phDbgDrawMassCenters);
     CMD3(CCC_Mask, "dbg_draw_ph_death_boxes", &ph_dbg_draw_mask, phDbgDrawDeathActivationBox);
     CMD3(CCC_Mask, "dbg_draw_ph_hit_app_pos", &ph_dbg_draw_mask, phHitApplicationPoints);
-    CMD3(CCC_Mask, "dbg_draw_ph_cashed_tries_stats", &ph_dbg_draw_mask, phDbgDrawCashedTriesStat);
     CMD3(CCC_Mask, "dbg_draw_ph_car_dynamics", &ph_dbg_draw_mask, phDbgDrawCarDynamics);
     CMD3(CCC_Mask, "dbg_draw_ph_car_plots", &ph_dbg_draw_mask, phDbgDrawCarPlots);
     CMD3(CCC_Mask, "dbg_ph_ladder", &ph_dbg_draw_mask, phDbgLadder);
     CMD3(CCC_Mask, "dbg_draw_ph_explosions", &ph_dbg_draw_mask, phDbgDrawExplosions);
     CMD3(CCC_Mask, "dbg_draw_car_plots_all_trans", &ph_dbg_draw_mask, phDbgDrawCarAllTrnsm);
     CMD3(CCC_Mask, "dbg_draw_ph_zbuffer_disable", &ph_dbg_draw_mask, phDbgDrawZDisable);
-    CMD3(CCC_Mask, "dbg_ph_obj_collision_damage", &ph_dbg_draw_mask, phDbgDispObjCollisionDammage);
     CMD_RADIOGROUPMASK2("dbg_ph_ai_always_phmove", &ph_dbg_draw_mask, phDbgAlwaysUseAiPhMove, "dbg_ph_ai_never_phmove",
         &ph_dbg_draw_mask, phDbgNeverUseAiPhMove);
     CMD3(CCC_Mask, "dbg_ph_ik_off", &ph_dbg_draw_mask1, phDbgIKOff);
     CMD3(CCC_Mask, "dbg_draw_ph_ik_goal", &ph_dbg_draw_mask, phDbgDrawIKGoal);
     CMD3(CCC_Mask, "dbg_ph_character_control", &ph_dbg_draw_mask, phDbgCharacterControl);
-    CMD4(CCC_Float, "dbg_ph_vel_collid_damage_to_display", &dbg_vel_collid_damage_to_display, 0.f, 1000.f);
     CMD4(CCC_DbgBullets, "dbg_draw_bullet_hit", &g_bDrawBulletHit, 0, 1);
     CMD4(CCC_Integer, "dbg_draw_fb_crosshair", &g_bDrawFirstBulletCrosshair, 0, 1);
     CMD1(CCC_DbgPhTrackObj, "dbg_track_obj");
-    CMD3(CCC_Mask, "dbg_ph_actor_restriction", &ph_dbg_draw_mask1, ph_m1_DbgActorRestriction);
     CMD3(CCC_Mask, "dbg_draw_ph_hit_anims", &ph_dbg_draw_mask1, phDbgHitAnims);
     CMD3(CCC_Mask, "dbg_draw_ph_ik_collision", &ph_dbg_draw_mask1, phDbgDrawIKCollision);
     CMD1(CCC_DBGDrawCashedClear, "dbg_ph_cashed_clear");

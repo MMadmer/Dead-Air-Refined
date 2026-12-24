@@ -3,7 +3,6 @@
 #include "CustomMonster.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
-#include "GamePersistent.h"
 #include "material_manager.h"
 #include "IKLimbsController.h"
 #include "CharacterPhysicsSupport.h"
@@ -11,8 +10,6 @@
 #include "surface_fx.h"
 #include "surface_trace.h"
 #include "xrPhysics/ph_ice.h"
-#include "da_water_impact.h"
-#include "da_water_actor.h"
 
 #ifdef DEBUG
 BOOL debug_step_info = FALSE;
@@ -21,18 +18,6 @@ BOOL debug_step_info_load = FALSE;
 
 namespace
 {
-// The wake's strength with the leg's immersion: a leg in ankle-deep water displaces a fraction
-// of what a shin-deep one does. Immersion is measured from the SOLE, which on these skeletons
-// sits about a decimetre under the foot bone - the bone itself rides above the surface for
-// most of a stride through shin-deep water, and measuring there fed the wake only in the
-// instants a bone dipped under, at stance speed. Full strength at this immersion.
-constexpr float wake_sole_below_bone = 0.10f;
-constexpr float wake_depth_full = 0.30f;
-// A foot slower than this through the water is standing on the bed; faster than this in one
-// frame it was teleported, and the jump is not a stride.
-constexpr float wake_speed_min = 0.15f;
-constexpr float wake_jump_max = 1.5f;
-
 // How far above and under the bone of a foot its surface is looked for: water stands over the sole.
 constexpr float foot_reach = 0.5f;
 } // namespace
@@ -181,14 +166,6 @@ void CStepManager::update(bool b_hud_view)
     if (!m_blend)
         return;
 
-    float dist_sqr = m_object->Position().distance_to_sqr(Device.vCameraPosition);
-
-    // Continuous wake: a foot pushing through water disturbs it for as long as it keeps
-    // moving, so this is fed EVERY frame - env::Water::Wake refreshes the slot the emitter
-    // already owns rather than taking a new one - and not once per step event like the ring below.
-    // It runs only while a stepping animation is playing, which is what "moving" means here.
-    UpdateWaterWake(dist_sqr);
-
     // получить параметры шага
     SStepParam& step = m_step_info.params;
     u32 cur_time = Device.dwTimeGlobal;
@@ -236,71 +213,6 @@ void CStepManager::update(bool b_hud_view)
             m_step_info.activity[i].handled = false;
             m_step_info.activity[i].cycle = m_step_info.cur_cycle;
         }
-    }
-}
-
-void CStepManager::UpdateWaterWake(float dist_sqr)
-{
-    const auto& wcfg = da_water_impact_cfg();
-    if (!wcfg.enabled || !g_pGamePersistent)
-        return;
-    if (dist_sqr >= wcfg.ring_distance * wcfg.ring_distance)
-        return;
-
-    // The baked map only: this runs per frame per body, so it has to stay a table lookup.
-    const env::WaterMap& water = *env::frame().water.map;
-    if (!water.Valid())
-        return;
-
-    // Each foot's OWN velocity through the water, by finite difference on its bone: the planted
-    // foot pushes nothing, the one swinging through shin-deep water is what makes the wake, and
-    // the trough the sim holds goes as the square of that speed. Smoothed over a twentieth of
-    // a second against the animation's frame steps - no longer, or the swing is over before
-    // the estimate has caught up with it.
-    const u32 now = Device.dwTimeGlobal;
-    if (now == m_wake_time)
-        return; // the same millisecond: nothing to difference
-    const float dt = m_wake_time ? float(now - m_wake_time) * 0.001f : 0.f;
-    m_wake_time = now;
-    const float k = 1.f - expf(-dt * 20.f);
-    const auto& acfg = da_water_actor_cfg();
-    for (u32 i = 0; i < m_legs_count; ++i)
-    {
-        const Fvector foot = get_foot_position(ELegType(i));
-        Fvector2 v{};
-        if (dt > 0.f && dt < 0.5f)
-        {
-            const float dx = foot.x - m_wake_foot[i].x;
-            const float dz = foot.z - m_wake_foot[i].z;
-            if (dx * dx + dz * dz < wake_jump_max * wake_jump_max)
-                v.set(dx / dt, dz / dt);
-        }
-        m_wake_foot[i] = foot;
-        m_wake_vel[i].x += (v.x - m_wake_vel[i].x) * k;
-        m_wake_vel[i].y += (v.y - m_wake_vel[i].y) * k;
-        if (m_wake_vel[i].square_magnitude() < wake_speed_min * wake_speed_min)
-            continue;
-
-        float surface, bed;
-        if (!water.At(foot, surface, bed))
-            continue;
-        // Confirmed against the column, so a walk through a cellar under the pond outside does
-        // not stir that pond. Probed just under the sheet rather than at the sole: in ankle-deep
-        // water the sole sits on the bed, and a ray born on the bed only finds the bed.
-        Fvector probe = foot;
-        probe.y = _min(foot.y, surface - 0.02f);
-        if (!water.ColumnAt(probe, surface, bed))
-            continue;
-        const float immersion = surface - (foot.y - wake_sole_below_bone);
-        if (immersion <= 0.02f)
-            continue; // the foot is out of the water, swinging over it
-        // A frozen surface carries no wake (the ice is drawn by water.ps from the same keys).
-        if (water.IceAt(probe) > 0.5f)
-            continue;
-        Fvector at = foot;
-        at.y = surface;
-        const float wet = clampr(immersion / wake_depth_full, 0.f, 1.f);
-        g_pGamePersistent->Environment().water.Wake(at, acfg.wake_radius, acfg.wake_strength * wet, m_wake_vel[i], (u32(m_object->ID()) << 2) | i);
     }
 }
 

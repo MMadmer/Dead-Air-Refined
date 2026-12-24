@@ -23,7 +23,7 @@ constexpr double SOON = .001; // what begins no later than that begins at once
 constexpr double CLOCK_DRIFT = 2e-4;
 constexpr double CLOCK_BREAK = .1;
 
-// The volume of the world is not the music's.
+// The volume of the world is not that of the music and the films.
 SoundVoice::Tick music_tick(SoundVoice::Tick tick)
 {
     tick.volume = 1.f;
@@ -55,7 +55,7 @@ bool SoundMixer::create()
 {
     // How a sound gets quieter with the distance is the sound engine's to say, not the library's.
     alDistanceModel(AL_NONE);
-    if (!m_effects.create() || !m_music.create())
+    if (!m_effects.create() || !m_music.create() || !m_films.create())
     {
         Log("! SOUND: the device has no room effects or no voices");
         m_device.close();
@@ -94,6 +94,7 @@ void SoundMixer::close()
     for (const auto& voice : m_voices)
         voice->destroy();
     m_music.destroy();
+    m_films.destroy();
     m_voices.clear();
     m_cache.clear();
     m_effects.destroy();
@@ -148,6 +149,17 @@ void SoundMixer::resume_music()
     m_wake.raise();
 }
 
+bool SoundMixer::play_film(std::shared_ptr<SoundFeed> feed)
+{
+    ScopeLock lock(&m_lock);
+    if (!m_film_places)
+        return false;
+    --m_film_places;
+    m_new_films.push_back(std::move(feed));
+    m_wake.raise();
+    return true;
+}
+
 void SoundMixer::choose_device(pcstr name, SoundDevice::Headphones headphones)
 {
     ScopeLock lock(&m_lock);
@@ -196,6 +208,7 @@ void SoundMixer::each_voice(Function&& function)
     for (SoundVoice* voice : m_leaving)
         function(*voice);
     m_music.each_voice(function);
+    m_films.each_voice(function);
 }
 
 u32 SoundMixer::tick()
@@ -240,6 +253,7 @@ u32 SoundMixer::tick()
         return true;
     });
     m_music.update(frame, music_tick(step), buses, begun);
+    m_films.update(frame, music_tick(step), buses, begun);
     start_ready(begun);
     m_device.end_changes();
 
@@ -266,7 +280,9 @@ void SoundMixer::mix_buses(const SoundVoice::Tick& tick)
             voice->measure(*m_mix, range, tick);
     for (SoundVoice* voice : m_leaving)
         voice->measure(*m_mix, range, tick);
-    m_music.each_voice([&](SoundVoice& voice) { voice.measure(*m_mix, range, music_tick(tick)); });
+    const auto measure = [&](SoundVoice& voice) { voice.measure(*m_mix, range, music_tick(tick)); };
+    m_music.each_voice(measure);
+    m_films.each_voice(measure);
     m_mix->finish(m_table.range(range));
 }
 
@@ -275,6 +291,7 @@ bool SoundMixer::take_orders()
 {
     MusicOrder music;
     SoundMusicQueue queue;
+    xr_vector<std::shared_ptr<SoundFeed>> films;
     xr_string device;
     SoundDevice::Headphones headphones;
     bool fresh, chosen;
@@ -286,6 +303,7 @@ bool SoundMixer::take_orders()
         music = std::exchange(m_music_order, MusicOrder::None);
         if (music == MusicOrder::Play)
             queue = std::move(m_music_queue);
+        films.swap(m_new_films);
         chosen = std::exchange(m_device_chosen, false);
         device.swap(m_device_name);
         headphones = m_headphones;
@@ -297,6 +315,8 @@ bool SoundMixer::take_orders()
     case MusicOrder::Resume: m_music.resume(); break;
     default: break;
     }
+    for (std::shared_ptr<SoundFeed>& film : films)
+        m_films.play(std::move(film));
 
     if (m_device.is_offline())
         return fresh;
@@ -414,13 +434,7 @@ void SoundMixer::tell_report(double now, double took)
     m_counters.voices = 0;
     each_voice([this](const SoundVoice& voice) { m_counters.voices += voice.sounding() ? 1 : 0; });
     m_counters.leaving = u32(m_leaving.size());
-    m_counters.busy = float(took * 1000.);
-    if (now >= m_longest_until)
-    {
-        m_longest_until = now + 1.;
-        m_counters.longest = 0.f;
-    }
-    m_counters.longest = std::max(m_counters.longest, m_counters.busy);
+    m_counters.cost.add(took, now);
     m_counters.cache = m_cache.counters();
     m_counters.mix = m_mix->meters();
 
@@ -428,4 +442,5 @@ void SoundMixer::tell_report(double now, double took)
     for (size_t place = 0; place < m_playing.size(); ++place)
         m_report.stood[place] = m_playing[place] ? Stood{ m_playing[place]->id(), m_playing[place]->stood() } : Stood{};
     m_report.counters = m_counters;
+    m_film_places = SoundFilms::VOICES - m_films.count() - u32(m_new_films.size());
 }

@@ -539,16 +539,8 @@ void iterate_sounds(LPCSTR prefix, u32 max_count, const CScriptCallbackEx<void>&
         string_path s;
         pstr S = (pstr)&s;
         _GetItem(prefix, j, s);
-        if (GEnv.Sound->exists(S))
-            callback(prefix);
-
-        for (u32 i = 0; i < max_count; ++i)
-        {
-            string_path name;
-            xr_sprintf(name, "%s%d", S, i);
-            if (GEnv.Sound->exists(name))
-                callback(name);
-        }
+        for (const xr_string& name : GEnv.Sound->series(S, max_count))
+            callback(name.c_str());
     }
 }
 

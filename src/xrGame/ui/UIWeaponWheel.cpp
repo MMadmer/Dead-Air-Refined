@@ -11,6 +11,7 @@
 #include "Inventory.h"
 #include "Level.h"
 #include "WeaponMagazined.h"
+#include "da_pda3d.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
@@ -253,7 +254,10 @@ void CUIWeaponWheel::LastWeapon()
     CInventory& inventory = actor->inventory();
     const u16 slot = inventory.ActiveItem() ? m_previous_slot : m_current_slot;
     if (slot != NO_ACTIVE_SLOT && inventory.ItemFromSlot(slot))
+    {
+        da_pda3d::hide_window();
         inventory.Activate(slot);
+    }
 }
 
 void CUIWeaponWheel::Update()

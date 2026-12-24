@@ -8,7 +8,7 @@
 #include "level_floor.h"
 #include "road_user.h"
 
-#include "xrNav/Service.h"
+#include "xrNav/Pursuit.h"
 #include "xrNav/SurfaceSearch.h"
 
 #include <optional>
@@ -62,15 +62,15 @@ private:
 
     // the question
     const Nav::SurfaceSpace* m_space{};
+    Nav::Pursuit m_pursuit;
     Nav::SurfacePlace m_from{};
-    Nav::SurfacePlace m_goal{};
+    Fvector m_goal_up{};
     Nav::SurfaceTaste m_taste;
-    std::optional<u32> m_asked_at;
 
     // the answer
     xr_vector<Nav::PathPoint> m_line;
     u32 m_point{}; // the last one it has passed
-    u32 m_changes{}; // of the surfaces the line was found over
+    u32 m_since{}; // the changes of the surfaces the line was found with
     bool m_nowhere{};
 
     // what is found
@@ -82,7 +82,8 @@ private:
     std::optional<u32> m_waits_since; // for room to pass
     xr_vector<Nav::PathPoint> m_aside;
 
-    bool holds(const Fvector& place) const;
+    // The surfaces along the line are what they were, and the creature is by it.
+    bool holds(const Fvector& place);
     void pass_others(const Fvector& from, const Fvector& velocity, float distance, MotionTarget& target);
     // Whether it can go aside there over the surface it is on.
     bool is_open(const Fvector& from, const Fvector& to, const Fvector& up);

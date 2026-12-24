@@ -206,7 +206,10 @@ void CActor::OnEvent(const GameEvent& event)
     case GEG_PLAYER_WEAPON_HIDE_STATE:
     {
         const auto& block = event.as<GameEvent::SlotsBlock>();
-        inventory().SetSlotsBlocked(block.slots, block.blocked);
+        if (block.blocked)
+            player_hands()->ask({.owner = hands::Owner::Script, .hands = hands::None, .slots = block.slots});
+        else
+            player_hands()->open_slots(hands::Owner::Script, block.slots);
     }
     break;
     case GEG_PLAYER_ATTACH_HOLDER:

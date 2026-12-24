@@ -37,6 +37,7 @@ the bytes came from.
 | `{app}\.dead-air-x64\content-incomplete.txt` | The latch. Present means the installation must not be trusted. |
 | `{app}\.dead-air-x64\content-cache\` | Downloads land here; bundles enter `database\` only from here, by rename. |
 | `{app}\database\xtra_dead_air_x64_content_*.xdb0` | The mounted bundles. |
+| `{app}\.dead-air-x64\game-files.txt` | The files of the game itself, in an installation that downloaded them ([The game itself](#the-game-itself)). |
 | `packaging\dead-air-x64\content\groups.ltx` | The append-only directory-to-shard table. Single source of truth, engine repo only. |
 
 Code, one implementation per job:
@@ -50,6 +51,7 @@ Code, one implementation per job:
 | `src/xrGame/ui/UIContentWnd.{h,cpp}` | The download dialog. |
 | `packaging/dead-air-x64/installer/DeadAirUpdater.cpp` | `--content-plan`, `--content-fetch`, `--content-commit`. The same binary is shipped as `DeadAirContent.exe` to the installer. |
 | `tools/package/dead_air_x64_content_bundles.ps1` | The bundle builder and manifest writer. |
+| `tools/package/game_files.py` | The list, the assets and the publishing of the game's own files. |
 
 Every path above is derived in exactly one place, `ContentPaths::Layout`
 (`src/xrContentSync/ContentPaths.h`), relative to the installation root. Three processes need
@@ -693,15 +695,16 @@ bundle name goes through the existing `Sanitizer`. See
 updater binary under another name — and `content-manifest.txt` are carried as `dontcopy`
 payload. Ordering is the whole point:
 
-1. `NextButtonClick` at `wpSelectDir` checks free space against `ContentBytes` before the
-   download. `ExtraDiskSpaceRequired` is a display value only; Inno evaluates it after the
+1. `NextButtonClick` at `wpSelectDir` checks the folder - a game, an earlier installation, or a
+   free folder - and the free space against `ContentBytes`, with `GameBytes` where the game itself
+   is to come, before the download. `ExtraDiskSpaceRequired` is a display value only; Inno evaluates it after the
    content page has already spent the bandwidth.
 2. `PrepareToInstall` runs `RunContentFetch` **first**, before any backup, before
    `RemoveObsoleteManagedFiles`, before `install-mode.txt` / `managed-files.txt` /
    `port-version.txt`. A failure there aborts the install with the installation untouched.
    A silent Setup fetches exactly like an interactive one — there is no page to skip, so
    content cannot become optional by accident.
-3. The manifest is staged to `content-cache\pending-manifest.txt`, a fixed path the fetcher
+3. The manifest - and `game-files.txt`, where the game itself is to come - is staged to `content-cache\pending-manifest.txt`, a fixed path the fetcher
    knows. It is never named on a command line, so nothing external can nominate what
    "complete" means for this installation.
 4. The fetcher holds the named mutex `ContentPaths::FetchMutexName` for its lifetime and
@@ -797,6 +800,52 @@ authority for that directory. `RemoveControlMetadata` removes all four content f
 because those entries are baked into `unins000.dat` at install time and never run for an
 installation made by an earlier Setup — which is exactly the one carrying the accumulated
 index caches.
+
+**The files of the game itself** go with an installation that downloaded them, and only with it:
+`RemoveGameFiles` deletes what `{app}\.dead-air-x64\game-files.txt` names, before
+`RemoveControlMetadata` deletes the list. Saves, modules and mods stay, and the folder is then free
+for another whole installation.
+
+## The game itself
+
+An installation into an empty folder is a whole one: the archives of Dead Air 0.98b, its
+`fsgame.ltx` and `credits.txt` come from the assets repository like the bundles, byte for byte and
+under their own names, because every mod and every save of the game counts on them. An
+installation laid over a game that was there - Dead Air 0.98b, Revolution II - never downloads one
+of these files and knows nothing of them.
+
+What they are says `packaging\dead-air-x64\content\game-files.txt`, schema
+`dead-air-refined.game/1`:
+
+```
+schema=dead-air-refined.game/1
+game=0.98b
+release=game-0.98b
+[files]
+<sha256>	<size>	<place below the installation, with '/'>
+```
+
+- **The list makes the installation answer for them.** Setup stages it as
+  `content-cache\pending-game.txt` for the fetch and lays it down as
+  `.dead-air-x64\game-files.txt` once everything is there. Where that file is,
+  `ContentManifest::AddGameFile` adds its rows to the manifest's bundles, and the one resolver, the
+  one download with its packs, its resuming and its fallbacks, the one commit and the one repair
+  serve both. Where it is not, there is nothing to add. The `content-id` is the bundles' alone.
+- **A file of the game that is there is taken as it is.** A mod may have put its own in its place,
+  as mods of Dead Air do; only a missing one is a fault, and the repair brings it back. The bytes
+  are looked at when the player asks for the whole check (`dar_content_verify`), and a repair
+  after it puts the original back.
+- **The game does not change, so its release is published once**, under a tag of its own
+  (`game-0.98b`): each file whole, its chunk map and its pack.
+
+```powershell
+python tools\package\game_files.py list <a pristine Dead Air 0.98b>
+python tools\package\game_files.py pack <a pristine Dead Air 0.98b> <bundle cache>
+python tools\package\game_files.py publish <bundle cache>        # says what is missing there; --go uploads it
+```
+
+`build_dead_air_x64_installer.ps1` takes the committed list by itself (`-GameFiles` names another
+one: the synthetic game of `Test-InstallerContentFetch.ps1`).
 
 ## Building and publishing
 
@@ -966,7 +1015,7 @@ with their last passes.
 These are the rules the rest of the system is allowed to assume. Each one is load-bearing for
 something specific.
 
-1. **`database\` contains only complete, hash-verified bundles the installed manifest
+1. **Of ours `database\` contains only complete, hash-verified bundles the installed manifest
    declares.** Nothing partial, nothing intermediate, nothing from another version. This is
    what lets the engine mount a bundle without validating it first.
 2. **A bundle's filename carries the SHA-256 of the packed file.** Name and bytes are 1:1

@@ -39,7 +39,7 @@ void SurfaceSearch::begin(const SurfaceSpace& space, const SurfaceFloor& floor, 
     m_from = from;
     m_to = to;
     m_stage = Stage::Ends;
-    m_changes = space.changes();
+    m_since = space.changes();
     m_wide = taste.by_choice;
     m_greed = TowardsGoal * std::min({1.f, taste.wall, taste.ceiling});
     m_line.clear();
@@ -57,11 +57,13 @@ void SurfaceSearch::let_go()
 Outcome SurfaceSearch::go_on()
 {
     m_looked = 0;
-    // A search over surfaces that have changed meanwhile begins anew.
-    if (m_changes != m_space->changes())
+    const auto are_same = [this] {
+        return std::ranges::all_of(m_held, [this](const Held& held) { return m_space->is_same(held.tile, m_since); });
+    };
+    if (!still_holds(m_space->changes(), m_since, are_same))
     {
         let_go();
-        m_changes = m_space->changes();
+        m_since = m_space->changes();
         m_stage = Stage::Ends;
     }
     Outcome outcome = m_stage == Stage::Ends ? find_ends() : Outcome::Open;

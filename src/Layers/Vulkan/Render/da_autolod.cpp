@@ -219,7 +219,7 @@ public:
             desc.BindFlags = gvk::BIND_INDEX_BUFFER;
             L.indices.resize(desc.ByteWidth / 2, 0);
             const gvk::SubresourceData data{L.indices.data(), 0, 0};
-            if (FAILED(HW.pDevice->CreateBuffer(&desc, &data, &L.ib)))
+            if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, &data, &L.ib)))
                 Msg("! [autolod] no buffer for a chain of %zu triangles", L.indices.size() / 3);
         }
         // Neither the source nor the chain is read again.

@@ -76,27 +76,38 @@ void SoundVoice::start(const SoundVoiceState& state, ALint64SOFT due)
     m_range = 1.f;
     m_sample = SoundSample::Absent;
     m_lag = m_stood = 0.f;
-    if (state.chain.count == 1 && !state.streamed && SoundCache::takes(*state.chain.parts[0], state.looped))
-        m_cache.acquire(*(m_sampled = state.chain.parts[0]));
-    else
+    m_streamed = state.feed || state.streamed || state.chain.count != 1 ||
+        !SoundCache::takes(*state.chain.parts[0], state.looped, state.rule && state.rule->shared);
+    if (state.feed)
+        m_stream.open(m_source, *state.feed);
+    else if (m_streamed)
     {
-        m_streamed = true;
+        m_cache.examine(*state.chain.first);
         for (u32 i = 0; i < state.chain.count; ++i)
             m_cache.examine(*state.chain.parts[i]);
         m_stream.open(m_source, state.chain, state.from, state.looped);
     }
+    else
+        m_cache.acquire(*(m_sampled = state.chain.parts[0]));
 }
 
-// Once everything it plays is known. What follows the first part was made to follow it and is as much louder.
+// Once everything it plays is known; a film is as loud as it is.
 void SoundVoice::find_level()
 {
+    if (m_state.feed)
+    {
+        m_level = 1.f;
+        return;
+    }
     const SoundChain& chain = m_state.chain;
+    if (!chain.first->findings())
+        return;
     for (u32 i = 0; i < chain.count; ++i)
         if (!chain.parts[i]->findings())
             return;
     if (m_state.beside && !m_state.beside->findings())
         return;
-    m_level = m_state.rule ? chain.parts[0]->level(*m_state.rule, m_state.beside) : 1.f;
+    m_level = m_state.rule ? chain.first->level(*m_state.rule, m_state.beside) : 1.f;
 }
 
 void SoundVoice::leave(float seconds, float lag)
@@ -195,7 +206,7 @@ void SoundVoice::measure(SoundMix& mix, SoundRanges range, const Tick& tick)
     float gain = std::clamp(m_state.gain, 0.f, 1.f) * m_state.direct.gain * m_level;
     const float aim = decibels_to_gain(mix.range(range, m_state.bus).change(energy_to_loudness(loudest * gain * gain)));
     m_range = m_sounding ? m_range + (aim - m_range) * (1.f - std::exp(-tick.dt / RANGE_SETTLES)) : aim;
-    if (m_state.flat && m_state.chain.parts[0]->header().channels == 1)
+    if (m_state.flat && channels() == 1)
         gain *= front_pan(m_state.position).nearer;
     mix.add(m_state.bus, level, gain * m_range * fade() * tick.volume);
 }
@@ -288,7 +299,7 @@ void SoundVoice::set_parameters(const Tick& tick, const SoundMix::Gains& buses)
     // What is no place in the world goes to the front speakers as it is, with no head between them and the listener:
     // two channels each to its own, one to both or nearer the side its place names, as loud as a sound of the world
     // that is there.
-    const bool two = s.chain.parts[0]->header().channels == 2;
+    const bool two = channels() == 2;
     to.unfiltered = s.flat && (two || m_pans);
     if (to.unfiltered && !two)
     {

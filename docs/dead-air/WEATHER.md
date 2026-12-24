@@ -144,6 +144,15 @@ the sun stands now.
 With `dynamic_sun_dir = false` in the `[environment]` section the sun stands as the keys say, and the pictures and the colours
 are as written.
 
+What the model does not reach:
+
+- **The air between the eye and a far thing** has no volume of its own light: how thick the haze is comes from the weather's
+  fog, its colour from the blurred cube of the sky behind the thing (`da_fog_mix_sky`), the same at a hundred metres as at
+  the horizon. Such a volume (Hillaire 2020: 32 x 32 x 32 cells) is a pass of the renderer's, to be read by the combine, the
+  water and the particles alike in the place of that sample.
+- **The clouds** (`da_cloud_lights`) and the lit air (`r4_rendertarget_phase_froxels.cpp`) take the sun with what the air has
+  left of it, for it is `sun_color`; the clouds' light from the sky is the key's `fog_color` and not the cube's.
+
 Code: `src/Layers/Vulkan/Render/da_sky.{h,cpp}`, `src/xrEngine/env/SunLight.{h,cpp}`, `env::SkySun`. Check:
 `python tools\qa\render\sky_model.py`.
 
@@ -195,6 +204,11 @@ indirect draws. Nothing is kept of a drop:
 - A crown's number lives for the crown's own life (`r__rain_splash_time`, 0.06-0.18 s) and has another place every time. No
   crown stands on water (that takes a ring), on a face steeper than 70 degrees or on snow; ice takes one.
 
+The map is three pictures of `r3_dynamic_wet_surfaces_sm_res` texels a side (2048 at the most, 16 MB each): what stands
+still, what stops a drop, and what keeps the ground dry. They exist while something falls or the ground is wet and for a
+minute after; a dry day holds none of them. They have the format of the shadow maps, because everything that casts is
+drawn into them by the same pipelines: another depth format would make every one of those twice, at the first rain.
+
 The weather's wind is read at the eye once a frame, so a gust turns the whole sheet at once. The local sources are the
 affair of the drops in their reach, each at its own place (`da_wind_air.h`): a streak leans by the air there, up to some
 45 degrees, and a drop goes along with it for a third of a second, a flake for 1.2 s, before it is let go and another
@@ -216,7 +230,12 @@ held 4 cm, swept by the wind.
 
 **Under a weight** (`[ice]` of `dead_air_x64_water.ltx`, the Ukrainian emergency service's rule):
 
-| Ice where the man stands | What happens |
+The table is for a man, and for the player whatever he carries. What the ice bears grows with the square of its
+thickness, so for any other body within 60 m of the eye - a beast, a person, a vehicle - the same rows are read with the
+thickness divided by the root of its weight in men of 80 kg: a car of a ton wants 25 cm where a man wants 7. What is
+heavier than a man leaves a wider hole and a wider channel, up to three times his.
+
+| Ice where he stands | What happens |
 |---|---|
 | none / open water / a hole | the water as always (the mesh is passable, the bed carries him) |
 | under 3 cm (`hold`) | nothing carries him: he goes through and breaks a hole |
@@ -227,7 +246,7 @@ The physics: the water's triangles stay passable, and a contact on one is a cont
 `materials\ice` (a copy of `materials\flooring_tile` with its own hits and particles; its steps are the tile's
 recorded hard steps for every creature: a synthesized crunch read as a splash) where the ice holds and
 the body lies on the surface (no more than 25 cm into it): the actor, corpses, items and grenades lie on the ice; a
-body already standing through it (wading in a hole, on the bed) passes. A man in the water under the ice's plane
+body already standing through it (wading in a hole, on the bed) passes. Whoever is in the water under the ice's plane
 breaks a channel as he goes. The level's AI graph never changes: its creatures keep off the water as always.
 
 **Holes** (`da_ice_hole_add`, at most 96): a hole of open water (a man, a blast) and a bullet's mark on ice that held.

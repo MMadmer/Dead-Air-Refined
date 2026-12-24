@@ -993,6 +993,22 @@ bool MemoryAllocator::Allocate(const VkMemoryRequirements& req, MemoryClass cls,
     return true;
 }
 
+bool MemoryAllocator::AllocateShared(VkDeviceSize size, u32 typeBits, Allocation& out)
+{
+    // Without the room in video memory it lies in system memory, as Allocate does it.
+    for (const u32 type : {TypeFor(MemoryClass::Device, typeBits), SystemTypeFor(typeBits)})
+    {
+        out = {};
+        if (type == ~0u || !FromDriver(size, type, 1.0f, nullptr, out.memory, out.cpu))
+            continue;
+        out.size = size;
+        out.type = type;
+        return true;
+    }
+    out = {};
+    return false;
+}
+
 MemoryAllocator::Pool& MemoryAllocator::PoolOf(u32 type, u32 kind)
 {
     for (const auto& pool : m_pools)
@@ -1363,27 +1379,33 @@ void DestroyPage(Device* device, UploadPage* page)
 }
 } // namespace
 
-bool UploadPool::AddBlock(VkDeviceSize size)
+// The device is asked for a block outside the lock, by one thread: the others keep taking what there is, and one that needs
+// the new block waits for it.
+bool UploadPool::AddBlock(std::unique_lock<std::mutex>& lock, VkDeviceSize size)
 {
+    if (m_adding)
+    {
+        m_added.wait(lock);
+        return true;
+    }
     size_t index = 0;
     while (index < m_blocks.size() && m_blocks[index].buffer)
         ++index;
     if (index == m_blocks.size())
         m_blocks.emplace_back();
+    m_adding = true;
+    lock.unlock();
     Block block;
-    if (!CreateHostBuffer(m_device, MemoryClass::Upload, size, kUploadUsage, block.buffer, block.memory))
+    const bool made = CreateHostBuffer(m_device, MemoryClass::Upload, size, kUploadUsage, block.buffer, block.memory);
+    lock.lock();
+    m_adding = false;
+    m_added.notify_all();
+    if (!made)
         return false;
     block.size = size;
     block.first = m_ranges.Add(u32(index), size);
     m_blocks[index] = block;
     return true;
-}
-
-void UploadPool::DropBlock(Block& block)
-{
-    m_ranges.Remove(block.first);
-    DestroyHostBuffer(m_device, block.buffer, block.memory);
-    block = {};
 }
 
 void UploadPool::Shutdown()
@@ -1407,14 +1429,19 @@ bool UploadPool::Take(VkDeviceSize size, u64 frame, UploadAlloc& out)
     out = {};
     try
     {
-        std::lock_guard lock(m_lock);
+        std::unique_lock lock(m_lock);
         size = MemoryRanges::Rounded((std::max)(size, VkDeviceSize(kUploadPieceSize)));
-        if (m_pieces.size() == m_pieces.capacity())
-            m_pieces.reserve((std::max)(m_pieces.size() * 2, size_t(64)));
         MemoryRanges::Place place;
-        if (!m_ranges.Take(size, 0, place) &&
-            (!AddBlock((std::max)(AlignUp(size, kLargeGranularity), VkDeviceSize(kUploadBlockSize))) || !m_ranges.Take(size, 0, place)))
-            return false;
+        for (;;)
+        {
+            // Room for the piece's row first: once a range is taken nothing may fail.
+            if (m_pieces.size() == m_pieces.capacity())
+                m_pieces.reserve((std::max)(m_pieces.size() * 2, size_t(64)));
+            if (m_ranges.Take(size, 0, place))
+                break;
+            if (!AddBlock(lock, (std::max)(AlignUp(size, kLargeGranularity), VkDeviceSize(kUploadBlockSize))))
+                return false;
+        }
         m_pieces.push_back({frame, place.range, place.block, size});
         Block& block = m_blocks[place.block];
         block.idle = false;
@@ -1442,7 +1469,7 @@ void UploadPool::EndFrame(u64 frame, u64 timelineValue)
 
 void UploadPool::Recycle()
 {
-    std::lock_guard lock(m_lock);
+    std::unique_lock lock(m_lock);
     const u64 completed = m_device->timeline.Completed(m_device->vk);
     // The newest frame whose last submission completed: its pieces and every older one are free.
     u64 doneFrame = 0;
@@ -1471,7 +1498,10 @@ void UploadPool::Recycle()
     {
         if (!block.buffer || !block.idle || block.idleSince + kIdleBlockFrames >= doneFrame)
             continue;
-        DropBlock(block);
+        const Block left = std::exchange(block, {});
+        m_ranges.Remove(left.first);
+        lock.unlock();
+        DestroyHostBuffer(m_device, left.buffer, left.memory);
         break;
     }
 }

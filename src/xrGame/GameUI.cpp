@@ -290,36 +290,17 @@ void CGameUI::ShowMessagesWindow()
 
 bool CGameUI::ShowPdaMenu()
 {
-    // 3D PDA: the toggle raises/holsters the device in hands instead of flipping a
-    // fullscreen dialog. Every entry point funnels here (the Lua itms_manager key included),
-    // and the 2D path below stays intact as the capability fallback - script missing,
-    // config missing, model missing, all land back on the old dialog.
-    if (da_pda3d::available())
-    {
-        // Window-led 3D mode: the toggle acts on the window (shown -> lower from the face
-        // or hide; hidden -> show), and the ownership watch walks the device after it.
-        if (!da_pda3d::window_shown())
-            HideActorMenu();
-        da_pda3d::toggle();
+    if (!PdaMenu->IsShown())
+        HideActorMenu();
+    // On the device in the player's hands, where he sees them; the scripts' key comes here as well.
+    if (da_pda3d::toggle())
         return da_pda3d::window_shown();
-    }
-    if (PdaMenu->IsShown())
-    {
-        PdaMenu->HideDialog();
-        return false;
-    }
-    HideActorMenu();
-    PdaMenu->ShowDialog(true);
-    return true;
+    PdaMenu->ShowOrHideDialog(true);
+    return PdaMenu->IsShown();
 }
 
 void CGameUI::HidePdaMenu()
 {
-    if (da_pda3d::available() && (da_pda3d::window_shown() || da_pda3d::presenter_active()))
-    {
-        da_pda3d::hide_window();
-        return;
-    }
     if (PdaMenu->IsShown())
         PdaMenu->HideDialog();
 }
@@ -660,18 +641,10 @@ void CGameUI::ChangeLevel(GameGraph::_GRAPH_ID game_vert_id, u32 level_vert_id, 
 
 void CGameUI::StartDialog(CUIDialogWnd* pDialog, bool bDoHideIndicators)
 {
-    // 3D PDA: EVERY entry point that opens the fullscreen PDA dialog funnels through here -
-    // ShowPdaMenu, tutorials, and direct StartDialog calls. All become the one WINDOW
-    // toggle: show / lower from the face / hide; the ownership watch raises and holsters
-    // the device to match the window. With the window already up this MUST return (never
-    // reach CDialogHolder::StartDialog - StartMenu asserts on a shown window; that was the
-    // P-then-M breakage). Our own focused stage never lands here (it uses FocusHeldDialog);
-    // an unavailable feature falls through to the plain 2D dialog.
-    if (pDialog == PdaMenu && da_pda3d::available())
-    {
-        da_pda3d::toggle();
+    // Whatever opens the PDA opens it on the device in the player's hands, where he sees them. A window that is on the
+    // device already is no dialog to start: it is lowered or closed.
+    if (pDialog == PdaMenu && da_pda3d::toggle())
         return;
-    }
 
     CDialogHolder::StartDialog(pDialog, bDoHideIndicators);
 

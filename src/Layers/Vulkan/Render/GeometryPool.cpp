@@ -4,6 +4,7 @@
 #include "GeometryPool.h"
 #include "RangeList.h"
 #include "Layers/Vulkan/Core/vk_api.h"
+#include <condition_variable>
 
 namespace xray::render
 {
@@ -24,7 +25,9 @@ constexpr u32 kPageBytes = 4u << 20;
 constexpr u32 kPageBytesMax = 128u << 20;
 
 // Models load on many threads and leave on any; a page outlives its pool while places of it wait.
+// The device is asked for a buffer outside the lock: that may take a while, and the game's thread comes here too.
 std::mutex g_geometry_lock;
+std::condition_variable g_geometry_opened;
 u32 g_geometry_serial{};
 
 struct WaitingPlace
@@ -44,7 +47,7 @@ void GeometryPool::expect(u32 stride, u64 count)
         it->count += count;
 }
 
-GeometryPool::Page* GeometryPool::open(u32 stride, u32 count)
+u32 GeometryPool::measure(u32 stride, u32 count) const
 {
     u64 room = kPageBytes / stride;
     for (const Expected& e : m_expected)
@@ -52,10 +55,13 @@ GeometryPool::Page* GeometryPool::open(u32 stride, u32 count)
             room = std::min<u64>(e.count, kPageBytesMax / stride);
     room = std::max<u64>(room, count);
     // (The indices of a page are written four bytes at a time.)
-    room += room & 1;
+    return u32(room + (room & 1));
+}
 
+gvk::Buffer* GeometryPool::create_buffer(u32 stride, u32 count)
+{
     gvk::BufferDesc desc{};
-    desc.ByteWidth = u32(room * stride);
+    desc.ByteWidth = count * stride;
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = stride == index_stride ? gvk::BIND_INDEX_BUFFER : gvk::BIND_VERTEX_BUFFER;
     gvk::Buffer* buffer = nullptr;
@@ -64,13 +70,17 @@ GeometryPool::Page* GeometryPool::open(u32 stride, u32 count)
         HW.stats_manager.increment_stats_ib(buffer);
     else
         HW.stats_manager.increment_stats_vb(buffer);
+    return buffer;
+}
 
+GeometryPool::Page* GeometryPool::open(gvk::Buffer* buffer, u32 stride, u32 count)
+{
     Page* page = m_pages.emplace_back(xr_new<Page>());
     page->pool = this;
     page->buffer = buffer;
     page->stride = stride;
-    page->count = u32(room);
-    page->free.give(0, u32(room));
+    page->count = count;
+    page->free.give(0, count);
     return page;
 }
 
@@ -81,18 +91,34 @@ GeometryPool::Place GeometryPool::take(const void* data, u32 count, u32 stride)
     Place place;
     gvk::Buffer* buffer;
     {
-        const std::lock_guard lock(g_geometry_lock);
-        for (Page* page : m_pages)
-            if (page->stride == stride)
-                if (const u32 at = page->free.take(room); at != RangeList::none)
-                {
-                    place = {page, at, room, 0};
-                    break;
-                }
-        if (!place.page)
+        std::unique_lock lock(g_geometry_lock);
+        const auto find = [&]
         {
-            Page* page = open(stride, room);
-            place = {page, page->free.take(room), room, 0};
+            for (Page* page : m_pages)
+                if (page->stride == stride)
+                    if (const u32 at = page->free.take(room); at != RangeList::none)
+                    {
+                        place = {page, at, room, 0};
+                        return true;
+                    }
+            return false;
+        };
+        while (!find())
+        {
+            // One thread makes the page and the others that need it wait for it: it is made to the measure of them all.
+            if (std::ranges::contains(m_opening, stride))
+            {
+                g_geometry_opened.wait(lock);
+                continue;
+            }
+            m_opening.push_back(stride);
+            const u32 count_of_page = measure(stride, room);
+            lock.unlock();
+            gvk::Buffer* made = create_buffer(stride, count_of_page);
+            lock.lock();
+            open(made, stride, count_of_page);
+            std::erase(m_opening, stride);
+            g_geometry_opened.notify_all();
         }
         place.page->held += room;
         place.serial = ++g_geometry_serial;
@@ -118,10 +144,13 @@ void GeometryPool::give(Place& place)
         return;
     const WaitingPlace waiting{page, place.first, place.count};
     place = {};
+    gvk::Buffer* left = nullptr;
     {
         const std::lock_guard lock(g_geometry_lock);
         page->held -= waiting.count;
-        if (!page->held)
+        if (page->held)
+            ++page->waiting;
+        else
         {
             // Nothing is left in it: the device keeps the buffer for as long as a frame draws from it.
             std::erase(page->pool->m_pages, page);
@@ -130,12 +159,15 @@ void GeometryPool::give(Place& place)
                 HW.stats_manager.decrement_stats_ib(page->buffer);
             else
                 HW.stats_manager.decrement_stats_vb(page->buffer);
-            _RELEASE(page->buffer);
+            left = std::exchange(page->buffer, nullptr);
             if (!page->waiting)
                 xr_delete(page);
-            return;
         }
-        ++page->waiting;
+    }
+    if (left)
+    {
+        _RELEASE(left);
+        return;
     }
     gvk::AfterUse(HW.pDevice, xr_new<WaitingPlace>(waiting), &returned);
 }

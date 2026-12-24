@@ -277,7 +277,7 @@ void ValidateState(gvk::SamplerDesc& desc)
 namespace
 {
 template <class State, class Desc>
-State* Made(HRESULT (gvk::Device::*create)(const Desc*, State**), const Desc& desc)
+State* Made(gvk::Result (gvk::Device::*create)(const Desc*, State**), const Desc& desc)
 {
     State* state = nullptr;
     R_CHK((HW.pDevice->*create)(&desc, &state));

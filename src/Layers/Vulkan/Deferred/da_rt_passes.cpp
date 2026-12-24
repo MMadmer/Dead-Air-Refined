@@ -21,7 +21,6 @@
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
-#include "Layers/Vulkan/Backend/TextureUtils.h"
 
 namespace xray::render
 {
@@ -335,7 +334,11 @@ void da_rt_bind_lights(DaRtLightBlock& b, DaRtLitInputs& inputs, const DaRtTarge
 
 DaRtAddress da_rt_cache_address(const DaRtTargets* rt) { return rt && rt->gi_cache ? da_rt_address(rt->gi_cache) : 0; }
 
-void da_rt_debug_pass(CBackend& cmd_list, CRenderTarget& t, DaRtTargets& rt)
+// The view of r__rt_debug that shows the reflections, which are traced after the scene is combined.
+constexpr int kDebugReflections = 3;
+
+// Shows a target of the frame in a target of its own: the shown one's memory may be another's when the view is drawn.
+void da_rt_debug_trace(CRenderTarget& t, DaRtTargets& rt)
 {
     if (!ps_r__rt_debug || !g_rt_passes.debug || !da_rt_scene_ready())
         return;
@@ -344,7 +347,7 @@ void da_rt_debug_pass(CBackend& cmd_list, CRenderTarget& t, DaRtTargets& rt)
     switch (ps_r__rt_debug)
     {
     case 1: source = &rt.sun; break;
-    case 3: source = &rt.refl; break;
+    case kDebugReflections: source = &rt.refl; break;
     case 5: source = &rt.gloss; break;
     case 6:
     case 7:
@@ -380,17 +383,20 @@ void da_rt_debug_pass(CBackend& cmd_list, CRenderTarget& t, DaRtTargets& rt)
         d.tables[i] = scene.tables[i];
     d.groups_x = da_rt_groups(rt.width);
     d.groups_y = da_rt_groups(rt.height);
-    bool done;
-    {
-        DaRtSection section;
-        if (section)
-            da_rt_require_geometry(section);
-        done = section && section.dispatch(d);
-    }
-    if (done)
-        da_rt_debug_blit(cmd_list, t, rt);
+    DaRtSection section;
+    if (section)
+        da_rt_require_geometry(section);
+    if (section && section.dispatch(d))
+        rt.debug_frame = Device.dwFrame;
 }
 } // namespace
+
+void da_rt_debug_pass()
+{
+    DaRtTargets* rt = da_rt_targets();
+    if (rt && RImplementation.Target && ps_r__rt_debug != kDebugReflections)
+        da_rt_debug_trace(*RImplementation.Target, *rt);
+}
 
 const DaRtTier& da_rt_tier_of(u32 quality) { return kTiers[std::min(quality, 3u)]; }
 
@@ -419,8 +425,6 @@ gvk::ShaderResourceView* da_rt_guide(DaRtSection& section, DaRtTargets& rt)
 {
     if (rt.guide_frame == Device.dwFrame)
         return da_rt_srv(rt.guide);
-    if (!rt.guide)
-        rt.guide.create("$user$rt_guide", rt.width, rt.height, FMT_G32R32UI, 1, Flags32{CRT::CreateUAV});
     if (!rt.guide || !rt.guide->pUAView || !g_rt_passes.guide)
         return nullptr;
     CRenderTarget& t = *RImplementation.Target;
@@ -1235,6 +1239,9 @@ void da_rt_reflections_pass(CBackend& cmd_list)
             }
         }
     }
-    da_rt_debug_pass(cmd_list, t, *rt);
+    if (ps_r__rt_debug == kDebugReflections)
+        da_rt_debug_trace(t, *rt);
+    if (rt->debug_frame == Device.dwFrame)
+        da_rt_debug_blit(cmd_list, t, *rt);
 }
 } // namespace xray::render

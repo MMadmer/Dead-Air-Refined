@@ -615,7 +615,6 @@ bool CCharacterPhysicsSupport::CollisionCorrectObjPos(const Fvector& start_from,
             Fvector sz, c;
             get_box(m_pPhysicsShell, mXFORM, sz, c);
             box.setb(Fvector().sub(c, m_EntityAlife.Position()), Fvector(sz).mul(0.5f));
-            m_pPhysicsShell->DisableCollision();
         }
         else
             box.set(m_EntityAlife.BoundingBox());
@@ -630,17 +629,10 @@ bool CCharacterPhysicsSupport::CollisionCorrectObjPos(const Fvector& start_from,
     bool not_collide_characters = !DoCharacterShellCollide() && !character_create;
     bool set_rotation = !character_create;
 
-    Fvector activation_res = Fvector().set(0, 0, 0);
-    ////////////////
-
-    bool ret = ActivateShapeCharacterPhysicsSupport(
-        activation_res, vbox, activation_pos, mXFORM, not_collide_characters, set_rotation, &m_EntityAlife);
-    //////////////////
-
+    Fvector activation_res;
+    const bool ret = ActivateShapeCharacterPhysicsSupport(
+        m_EntityAlife, vbox, activation_pos, mXFORM, not_collide_characters, set_rotation, activation_res);
     m_EntityAlife.Position().sub(activation_res, shift);
-
-    if (m_pPhysicsShell)
-        m_pPhysicsShell->EnableCollision();
     return ret;
 }
 

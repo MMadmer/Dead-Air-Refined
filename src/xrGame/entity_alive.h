@@ -6,10 +6,10 @@
 using STR_VECTOR = xr_vector<shared_str>;
 
 class CEntityCondition;
-class CWound;
 class CCharacterPhysicsSupport;
 class CMaterialManager;
 class CVisualMemoryManager;
+
 class CEntityAlive : public CEntity
 {
 protected:
@@ -37,6 +37,8 @@ public:
     // The seat of an object he is in. What follows it is told by it alone.
     [[nodiscard]] SeatOccupant& sitting() { return m_sitting; }
     [[nodiscard]] const SeatOccupant& sitting() const { return m_sitting; }
+    // Who sits gets of it what his seat lets through.
+    void TakeHit(SHit& hit) override;
     [[nodiscard]] virtual bool can_sit() const;
     virtual void sat_down(Seat& seat);
     virtual void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity);
@@ -97,10 +99,10 @@ public:
     virtual void set_collision_hit_callback(ICollisionHitCallback* cc);
 
 protected:
-    using WOUND_VECTOR = xr_vector<CWound*>;
-    WOUND_VECTOR m_ParticleWounds;
+    // The bones whose wounds burn and drip.
+    xr_vector<u16> m_burning;
 
-    virtual void StartFireParticles(CWound* pWound);
+    virtual void StartFireParticles(CWound& wound);
     virtual void UpdateFireParticles();
     virtual void LoadFireParticles(LPCSTR section);
 
@@ -135,7 +137,7 @@ protected:
     static FactoryPtr<IWallMarkArray>* m_pBloodDropsVector;
     //список ран с которых капает кровь
 
-    WOUND_VECTOR m_BloodWounds;
+    xr_vector<u16> m_dripping;
     //размер раны, чтоб начала капать кровь
     static float m_fStartBloodWoundSize;
     //размер раны, чтоб остановить кровь
@@ -143,7 +145,7 @@ protected:
     static float m_fBloodDropSize;
 
     //обновление ран, и рисование отметок от капающей крови
-    virtual void StartBloodDrops(CWound* pWound);
+    virtual void StartBloodDrops(CWound& wound);
     virtual void UpdateBloodDrops();
 
     //отношения между существами и персонажами в зоне
@@ -170,6 +172,8 @@ public:
     }
 
 protected:
+    [[nodiscard]] Interaction own_interaction(CActor& player) override;
+
     u32 m_ef_creature_type;
     u32 m_ef_weapon_type;
     u32 m_ef_detector_type;

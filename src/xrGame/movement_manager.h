@@ -264,8 +264,9 @@ protected:
     virtual Nav::Patience patience() const;
 
 public:
-    // Asked for by the route on the thread that finds the way.
-    virtual void find_way(CGroundRoute& route);
+    // Asked for by the route on the thread that finds the way. False: there is more to do, and it is asked for in the next
+    // frame again, with `begins` off.
+    virtual bool find_way(CGroundRoute& route, bool begins);
 
 private:
     void show_game_path_info();

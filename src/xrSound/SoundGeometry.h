@@ -53,17 +53,20 @@ public:
     void set_walls(const CDB::MODEL* walls);
     // The sheets a level's author has drawn to muffle what is heard across them.
     void set_veils(IReader* file);
-    // What moves and stands in the way: doors, cars.
-    void set_obstacles(std::span<const SoundObstacle> obstacles);
+    // What moves and stands in the way: doors, cars. All of them within `reach` metres of a place, of which the nearest
+    // are looked at.
+    void set_obstacles(std::span<const SoundObstacle> obstacles, const Fvector& around, float reach);
 
     [[nodiscard]] explicit operator bool() const { return m_walls || m_veils || !m_obstacles.empty(); }
-    // Another number after every change of the walls and of what moves among them.
+    // Another number after every change of the walls and after every move of what stands among them: not after one of the
+    // listener, who sees others of them from another place.
     [[nodiscard]] u32 state() const;
     // The level lies under a sky, not under the ground.
     [[nodiscard]] bool has_sky() const { return m_has_sky; }
     // The share of it that is open over a place.
     [[nodiscard]] float sky_over(const Fvector& at) const;
-    [[nodiscard]] const CDB::MODEL* veils() const { return m_veils.get(); }
+    // The share of a sound's volume that the author's sheets leave on a way of `length` metres.
+    [[nodiscard]] float veiled(const Fvector& from, const Fvector& way, float length) const;
 
     // What all that stands between two points takes together.
     [[nodiscard]] Crossing cross(const Fvector& from, const Fvector& to) const;
@@ -72,11 +75,18 @@ public:
     [[nodiscard]] bool nearest(const Fvector& from, const Fvector& direction, float range, Hit& hit) const;
 
 private:
+    struct Pose
+    {
+        Fvector centre, right, ahead;
+    };
     struct Obstacle
     {
+        u32 thing;
+        float distance; // of its centre to the place it was asked round
         Fvector centre, axes[3], half;
         float radius;
         const Surface* surface;
+        Pose counted; // where it stood when a move of it was one last
 
         // Where a way goes in and out; false when it does not, or when one of its ends is inside.
         [[nodiscard]] bool stands(const Fvector& from, const Fvector& way, float length, float& in, float& out) const;
@@ -84,7 +94,8 @@ private:
 
     const CDB::MODEL* m_walls{};
     bool m_has_sky{};
-    xr_vector<Obstacle> m_obstacles;
+    xr_vector<Obstacle> m_obstacles; // by the things' numbers
+    xr_vector<Obstacle> m_told;      // while they are taken in
     u32 m_moved{};
     xr_unique_ptr<CDB::MODEL> m_veils;
     xr_vector<Surface> m_surfaces; // by the material's number, one more for a number out of the list

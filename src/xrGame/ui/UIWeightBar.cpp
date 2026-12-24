@@ -147,10 +147,10 @@ void CUIWeightBar::UpdateData(float weight)
     if (!m_Weight || !m_BottomInfo)
         return;
 
-    LPCSTR kg_str = StringTable().translate("st_kg").c_str();
+    const shared_str kg_str = StringTable().translate("st_kg");
 
     string64 buf;
-    xr_sprintf(buf, "%.1f %s", weight, kg_str);
+    xr_sprintf(buf, "%.1f %s", weight, kg_str.c_str());
     m_Weight->SetText(buf);
     m_Weight->AdjustWidthToText();
     m_BottomInfo->AdjustWidthToText();

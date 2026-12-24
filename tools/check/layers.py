@@ -70,6 +70,10 @@ SEARCH = {
      for name in ("renderer device", "renderer backend", "renderer scene", "renderer frame", "tests")}
 SEARCH["tests"] += ["src/xrGame", "src/xrServerEntities"]
 
+# Vulkan's own handles and calls: what draws the scene speaks to the device by gvk.h.
+DEVICE_CALLS = VULKAN + "Core/vk_api.h"
+ABOVE_THE_BACKEND = ("renderer scene", "renderer frame")
+
 # The code of one system, and the compiler's words. The headers beside these folders are one for every system.
 SYSTEMS = ("src/xrCore/Platform/Windows/", "src/xrCore/Platform/Linux/")
 PLATFORM = [folder + "*" for folder in SYSTEMS] + ["src/xrCore/Platform/*.cpp", "src/Common/Compiler.inl"]
@@ -93,8 +97,8 @@ class Rule:
 
 # The shader compiler's interface is COM, the first picture and the films are read by the system's own decoders, and DLSS frame
 # generation asks NVIDIA which card it has.
-NOT_DIRECTX = [VULKAN + name for name in ("Shader/gvk_shader_compile.cpp", "Core/gvk_loading.cpp", "Deferred/da_streamline.cpp")] + [
-    "src/xrEngine/da_media.cpp"]
+NOT_DIRECTX = [VULKAN + name for name in ("Shader/gvk_shader_compile.cpp", "Deferred/da_streamline.cpp")] + [
+    "src/xrEngine/da_media.cpp", "src/xrCore/Platform/Windows/VideoFile.cpp"]
 
 # Headers of the system, in small letters.
 HEADERS = [
@@ -115,8 +119,16 @@ WORDS = [
          "work is given to TaskScheduler; a thread of one's own waits on a device or the system"),
     Rule("system-type", "DWORD HANDLE TCHAR LPTSTR LPCTSTR HMODULE HINSTANCE LARGE_INTEGER", ["src/*"], PLATFORM + OWN_PROGRAMS,
          "sizes are spelled u32 and s64, and a handle of the system stays in src/xrCore/Platform"),
-    Rule("compiler", "__try __except __forceinline _alloca", ["src/*"], PLATFORM + OWN_PROGRAMS,
+    Rule("compiler", "__try __except __forceinline", ["src/*"], PLATFORM + OWN_PROGRAMS,
          "the compiler's own words stand behind the names of src/Common/Compiler.inl"),
+    Rule("result", "HRESULT S_OK S_FALSE E_FAIL E_INVALIDARG E_OUTOFMEMORY E_NOTIMPL E_POINTER", ["src/*"],
+         PLATFORM + OWN_PROGRAMS + NOT_DIRECTX, "a call of the device answers gvk::Result, one of the platform layer a word of the engine"),
+    Rule("result", "SUCCEEDED FAILED", [VULKAN + "*"], NOT_DIRECTX, "gvk::Succeeded and gvk::Failed ask a gvk::Result"),
+    Rule("system-call", "Sleep SleepEx SwitchToThread GetCommandLineA GetCommandLineW VirtualProtect VirtualAlloc VirtualFree ShellExecute*",
+         ["src/*"], PLATFORM + OWN_PROGRAMS,
+         "a thread waits by std::this_thread or Platform/Thread.h; pages, the command line and the browser are asked of src/xrCore/Platform"),
+    Rule("stack", "alloca _alloca _malloca", ["src/*"], [],
+         "a list whose length is known only while the engine runs lies in a ScratchScope (src/xrCore/Memory/Scratch.h)"),
 ]
 MACHINE = re.compile(r"(?i)\b[A-Z]:[\\/]{1,2}(?:Games|Users|Work|Projects|Tools|Program Files)\b")
 MACHINE_WHY = "where a thing lies on this machine is asked of tools/places.py"
@@ -197,6 +209,8 @@ class Engine:
                 self.wrong.append(f"{path}:{line}: \"{name}\" lies on the disk as {found}")
             if found.startswith(SYSTEMS) and not path.startswith((*SYSTEMS, "src/tests/", "src/utils/")) and not path.endswith("/stdafx.h"):
                 self.wrong.append(f"{path}:{line}: \"{name}\" is for the code of one system and for a module's own precompiled header")
+            if found == DEVICE_CALLS and module in ABOVE_THE_BACKEND:
+                self.told["device", path, found].append((line, f"{module} includes {found}: what draws the scene speaks to the device by gvk.h"))
             other = self.module(found)
             if other == module or not other:
                 continue

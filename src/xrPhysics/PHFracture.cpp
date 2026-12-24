@@ -11,8 +11,6 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
 
-extern CPHWorld* ph_world;
-
 static const float torque_factor = 10000000.f;
 
 void CPHFracturesHolder::ApplyImpactsToElement(CPHElement* E)

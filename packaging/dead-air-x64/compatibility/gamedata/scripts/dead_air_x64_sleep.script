@@ -1,10 +1,10 @@
 -- A sleep that would kill is not slept.
 --
 -- The night passes in one jump of game time, and the engine takes it in short steps (see
--- CActorCondition::IntegrateTimeJump): radiation keeps burning, wounds keep bleeding and close as
+-- vitals::pass_long): radiation keeps burning, wounds keep bleeding and close as
 -- they do, hunger comes, the medicine and the vodka work for as long as they last and the belt acts
--- all night. db.actor:sleep_forecast() runs that same integration ahead of time on the live state
--- and puts everything back. When the answer is death, the player is told so instead of being put
+-- all night. db.actor:sleep_forecast() takes the same steps ahead of time on a copy of his
+-- condition. When the answer is death, the player is told so instead of being put
 -- to sleep.
 --
 -- What the forecast is handed from here is what this layer knows and the engine cannot:

@@ -10,7 +10,6 @@
 #include "xrServer_Objects.h"
 #include "xrMessages.h"
 #include "game_base_space.h"
-#include "script_value_container_impl.h"
 #include "clsid_game.h"
 #include "xrCore/xr_token.h"
 #include <parallel_hashmap/phmap.h>
@@ -99,34 +98,10 @@ CSE_Abstract::CSE_Abstract(LPCSTR caSection)
 
     if (pSettings->line_exist(caSection, "custom_data"))
     {
-        pcstr const raw_file_name = pSettings->r_string(caSection, "custom_data");
-        IReader const* config = nullptr;
-        if (ai().get_alife())
-            config = ai().alife().get_config(raw_file_name);
-        else
-        {
-            string_path file_name;
-            FS.update_path(file_name, "$game_config$", raw_file_name);
-            if (FS.exist(file_name))
-                config = FS.r_open(file_name);
-        }
-
-        if (config)
-        {
-            const size_t size = config->length() * sizeof(char);
-            pstr temp = (pstr)xr_alloca(size + 1);
-            memcpy(temp, config->pointer(), size);
-            temp[size] = 0;
-            m_ini_string = temp;
-
-            if (!ai().get_alife())
-            {
-                IReader* _r = (IReader*)config;
-                FS.r_close(_r);
-            }
-        }
-        else
-            Msg("! cannot open config file %s", raw_file_name);
+        const shared_str config = pSettings->r_string(caSection, "custom_data");
+        m_ini_string = ai().get_alife() ? ai().alife().get_config(config) : CALifeSimulator::read_config(config);
+        if (!m_ini_string)
+            Msg("! cannot open config file %s", config.c_str());
     }
 
     m_script_clsid = object_factory().script_clsid(m_tClassID);
@@ -215,7 +190,6 @@ void CSE_Abstract::close_spawn_state(NET_Packet& packet, u32 position)
 void CSE_Abstract::Spawn_Write(NET_Packet& packet, BOOL local)
 {
     write_spawn_head(packet, local);
-    CScriptValueContainer::assign();
 
     const u32 position = packet.w_tell();
     packet.w_u16(0);

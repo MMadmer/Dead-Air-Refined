@@ -140,7 +140,6 @@ private:
     void Load(IReader* F, pcstr path);
     void insert_section(Sect* section);
     Sect* find_section(pcstr section) const;
-    void xms_note_file(pcstr path);
     void xms_note_child(const Sect& section);
     void xms_reach_children(const Sect& changed, const shared_str& key);
 
@@ -176,6 +175,8 @@ public:
     // Applies what modules patch of the configs it was read from (`#file`); a read-only ini read
     // from files does it by itself once it has been read whole.
     void xms_apply_file_patches();
+    // It is read from this file too: what modules patch of the file reaches it.
+    void xms_note_file(pcstr path);
     const xr_vector<xr_string>& xms_files() const { return m_xmsFiles; }
     bool xms_patched() const { return m_xmsPatched; }
 

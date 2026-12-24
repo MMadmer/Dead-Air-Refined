@@ -84,6 +84,50 @@ bool valid_version(std::string_view value)
     }
     return component == 2 && digits != 0;
 }
+
+// Where a file of the game may lie: below the installation, and never among what the installation keeps for itself.
+bool valid_place(std::string_view place)
+{
+    while (true)
+    {
+        const size_t end = place.find('/');
+        const std::string_view part = place.substr(0, end);
+        const bool plain = std::ranges::all_of(part, [](unsigned char c)
+        {
+            return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '-' || c == '.';
+        });
+        // What begins with a dot is the way up, or the mod's own folder.
+        if (part.empty() || part.starts_with('.') || !plain)
+            return false;
+        if (end == std::string_view::npos)
+            return true;
+        place.remove_prefix(end + 1);
+    }
+}
+
+bool read_text(const std::filesystem::path& path, const std::string& what, std::string& text, std::string& error)
+{
+    std::ifstream input(path, std::ios::binary | std::ios::ate);
+    if (!input)
+    {
+        error = what + " is missing";
+        return false;
+    }
+    const std::streamsize size = input.tellg();
+    if (size < 0 || static_cast<size_t>(size) > ContentManifest::MaximumManifestBytes)
+    {
+        error = what + " is unreadable or implausibly large";
+        return false;
+    }
+    text.assign(static_cast<size_t>(size), '\0');
+    input.seekg(0);
+    if (!input.read(text.data(), size) && size != 0)
+    {
+        error = what + " could not be read";
+        return false;
+    }
+    return true;
+}
 }
 
 namespace ContentManifest
@@ -165,7 +209,10 @@ bool Manifest::ContentIdMatches() const
     std::vector<const Bundle*> sorted;
     sorted.reserve(bundles.size());
     for (const Bundle& bundle : bundles)
-        sorted.push_back(&bundle);
+    {
+        if (!bundle.OfGame())
+            sorted.push_back(&bundle);
+    }
     // Ordinal, because the publisher sorts ordinally too. A culture-aware sort disagrees with
     // it on underscores and digits, and the two only have to differ once for every installed
     // player to be told their manifest was tampered with.
@@ -286,25 +333,66 @@ bool Parse(std::string_view text, Manifest& manifest, std::string& error)
 
 bool ParseFile(const std::filesystem::path& path, Manifest& manifest, std::string& error)
 {
-    std::ifstream input(path, std::ios::binary | std::ios::ate);
-    if (!input)
+    std::string text;
+    return read_text(path, "content manifest", text, error) && Parse(text, manifest, error);
+}
+
+bool AddGame(std::string_view text, Manifest& manifest, std::string& error)
+{
+    error.clear();
+    std::string_view line;
+    std::string game, tag;
+    if (!next_line(text, line) || line != std::string("schema=") + SchemaGame)
     {
-        error = "content manifest is missing";
+        error = "the list of the game's files must begin with schema=" + std::string(SchemaGame);
         return false;
     }
-    const std::streamsize size = input.tellg();
-    if (size < 0 || static_cast<size_t>(size) > MaximumManifestBytes)
+    if (!next_line(text, line) || !take_prefixed(line, "game=", game) || !next_line(text, line) ||
+        !take_prefixed(line, "release=", tag) || !next_line(text, line) || line != "[files]")
     {
-        error = "content manifest is unreadable or implausibly large";
+        error = "the list of the game's files must say game=, release= and [files], in this order";
         return false;
     }
-    std::string text(static_cast<size_t>(size), '\0');
-    input.seekg(0);
-    if (!input.read(text.data(), size) && size != 0)
+
+    std::vector<Bundle> bundles = manifest.bundles;
+    std::vector<std::string_view> fields;
+    while (next_line(text, line))
     {
-        error = "content manifest could not be read";
+        if (line.empty())
+            continue;
+        Bundle file;
+        if (split_tabs(line, fields, 3) && IsSha256Hex(fields[0]) && parse_u64(fields[1], file.size) && file.size &&
+            valid_place(fields[2]))
+        {
+            file.hash.assign(fields[0]);
+            file.place.assign(fields[2]);
+            file.name = file.place.substr(file.place.rfind('/') + 1);
+            file.releaseTag = tag;
+        }
+        // The name is the asset's too, so two files of one name in two folders cannot be told apart.
+        if (file.name.empty() || IsBundleName(file.name) || bundles.size() >= MaximumBundles ||
+            std::ranges::find(bundles, file.name, &Bundle::name) != bundles.end())
+        {
+            error = "invalid row in the list of the game's files: " + std::string(line);
+            return false;
+        }
+        bundles.push_back(std::move(file));
+    }
+    if (bundles.size() == manifest.bundles.size())
+    {
+        error = "the list of the game's files names none";
         return false;
     }
-    return Parse(text, manifest, error);
+    manifest.bundles = std::move(bundles);
+    return true;
+}
+
+bool AddGameFile(const std::filesystem::path& path, Manifest& manifest, std::string& error)
+{
+    std::error_code missing;
+    if (!std::filesystem::exists(path, missing) && !missing)
+        return true;
+    std::string text;
+    return read_text(path, "the list of the game's files", text, error) && AddGame(text, manifest, error);
 }
 }

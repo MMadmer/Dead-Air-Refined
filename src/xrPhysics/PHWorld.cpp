@@ -1,56 +1,36 @@
 #include "StdAfx.h"
 
 #include "PHWorld.h"
-#include "tri-colliderknoopc/dTriList.h"
-#include "PhysicsCommon.h"
 
 #include "CollideClasses.h"
-#include "ExtendedGeom.h"
+#include "PHCharacter.h"
+#include "PHCommander.h"
 #include "PHElement.h"
 #include "PHShell.h"
+#include "PHSimpleCalls.h"
 #include "Solver/SolverWorld.h"
-
+#include "console_vars.h"
 #include "params.h"
+#include "phvalide.h"
 #ifdef DEBUG
 #include "debug_output.h"
 #endif
 
-#include "xrServerEntities/PHSynchronize.h"
-#include "xrServerEntities/PHNetState.h"
-#include "console_vars.h"
-#include "PHCommander.h"
-#include "PHSimpleCalls.h"
-
-#include "xrCore/FS_internal.h"
-#include "xrCore/Prof.h"
-
 #include "xrCDB/xr_area.h"
-#include "xrEngine/defines.h"
-#include "xrEngine/device.h"
+#include "xrCore/Prof.h"
 #include "xrEngine/GameFont.h"
 #include "xrEngine/PerformanceAlert.hpp"
+#include "xrEngine/device.h"
 
-#include <ode/misc.h>
-
-#ifdef DEBUG
-#endif
-//////////////////////////////////////////////////////////////
-//////////////CPHMesh///////////////////////////////////////////
-///////////////////////////////////////////////////////////
 CPHWorld* ph_world = nullptr;
 
 IPHWorld* physics_world() { return ph_world; }
-// The module's own, not a world's: an object may be made before the world of a level and freed after it.
-SpatialIndex& physics_bodies()
-{
-    static SpatialIndex s_bodies{"Physics bodies"};
-    return s_bodies;
-}
-void create_physics_world(CObjectSpace* os, CObjectList* lo)
+
+void create_physics_world(CObjectSpace* os, IPhysicsObjects* objects)
 {
     ph_world = xr_new<CPHWorld>();
     VERIFY(os);
-    ph_world->Create(os, lo);
+    ph_world->Create(os, objects);
 }
 
 void destroy_physics_world()
@@ -60,288 +40,131 @@ void destroy_physics_world()
 }
 
 void destroy_object_space(CObjectSpace*& os) { xr_delete(os); }
-void CPHMesh::Create(dSpaceID space, dWorldID world)
-{
-    Geom = dCreateTriList(space, nullptr, nullptr);
-}
-/////////////////////////////////////////////////////////////////////////
 
-////////////////////////////////////////////////////////////////////////////
-
-void CPHMesh::Destroy()
-{
-    dGeomDestroy(Geom);
-    dTriListClass = -1;
-}
-
-////////////////////////////////////////////////////////////////////////////
-///////////CPHWorld/////////////////////////////////////////////////////////
-///////////////////////////////////////////////////////////////////////////
-
-#ifdef DEBUG
-
-void CPHWorld::OnRender() { debug_output().PH_DBG_Render(); }
-#endif
-
-CPHWorld::CPHWorld()
-    : m_object_space(nullptr), m_level_objects(nullptr), m_default_contact_shotmark(nullptr),
-      m_default_character_contact_shotmark(nullptr)
-{
-    disable_count = 0;
-    m_frame_time = 0.f;
-    m_previous_frame_time = 0.f;
-    b_frame_mark = false;
-    m_steps_num = 0;
-    m_steps_short_num = 0;
-    m_frame_sum = 0.f;
-    m_delay = 0;
-    m_previous_delay = 0;
-    m_reduce_delay = 0;
-    m_update_delay_count = 0;
-    b_world_freezed = false;
-    b_processing = false;
-    m_gravity = default_world_gravity;
-    b_exist = false;
-}
+CPHWorld::CPHWorld() = default;
 CPHWorld::~CPHWorld() = default;
-void CPHWorld::SetStep(float s)
+
+void CPHWorld::Create(CObjectSpace* os, IPhysicsObjects* objects)
 {
-    fixed_step = s;
-    world_cfm = CFM(SPRING_S(base_cfm, base_erp, base_fixed_step), DAMPING(base_cfm, base_erp));
-    world_erp = ERP(SPRING_S(base_cfm, base_erp, base_fixed_step), DAMPING(base_cfm, base_erp));
-    world_spring = 1.0f * SPRING(world_cfm, world_erp);
-    world_damping = 1.0f * DAMPING(world_cfm, world_erp);
-    if (ph_world && ph_world->Exist())
-    {
-        float frame_time = Device.fTimeDelta;
-        u32 it_number = iFloor(frame_time / fixed_step);
-        frame_time -= it_number * fixed_step;
-        ph_world->m_previous_frame_time = frame_time;
-        ph_world->m_frame_time = frame_time;
-    }
-}
-void CPHWorld::Create(CObjectSpace* os, CObjectList* lo)
-{
+    constexpr float fall_depth = 30.f; // under the level, before a thing is taken to be lost
+
     LoadParams();
-    dWorldID phWorld = nullptr;
     m_object_space = os;
-    m_level_objects = lo;
-    // The iterative solver takes the rows of an island in a random order: every world starts from the same one.
-    dRandSetSeed(0);
-    m_commander = xr_new<CPHCommander>();
-
-    dWorldSetAutoEnableDepthSF1(phWorld, 100000000);
-/// dWorldSetContactSurfaceLayer(phWorld,0.f);
-
-    ContactGroup = dJointGroupCreate(0);
-    dWorldSetGravity(phWorld, 0, -Gravity(), 0); //-2.f*9.81f
-    Mesh.Create(nullptr, phWorld);
-
-    dWorldSetERP(phWorld, ERP(world_spring, world_damping));
-    dWorldSetCFM(phWorld, CFM(world_spring, world_damping));
-    disable_count = 0;
+    m_objects = objects;
+    m_commander = std::make_unique<CPHCommander>();
     m_bodies = std::make_unique<Solver::World>(*os->GetStaticModel());
     m_bodies->set_gravity(Gravity());
-    phBoundaries.set(inl_ph_world().ObjectSpace().GetBoundingVolume());
-    phBoundaries.y1 -= 30.f;
+    phBoundaries.set(os->GetBoundingVolume());
+    phBoundaries.y1 -= fall_depth;
     forget_groups();
-    b_exist = true;
-
-    StepNumIterations(phIterations);
     SetStep(ph_console::ph_step_time);
 }
 
-/////////////////////////////////////////////////////////////////////////////
-
 void CPHWorld::Destroy()
 {
-    r_spatial.clear();
+    VERIFY(m_characters.empty() && m_ladders.empty());
     m_contact_events.clear();
-    xr_delete(m_commander);
-    Mesh.Destroy();
+    m_commander.reset();
 #ifdef DEBUG
     debug_output().PH_DBG_Clear();
 #endif
     m_bodies.reset();
-    dJointGroupEmpty(ContactGroup);
-    dJointGroupDestroy(ContactGroup);
-    ContactEffectors.Release();
-    dCloseODE();
-    dCylinderClassUser = -1;
-    b_exist = false;
 }
+
+void CPHWorld::SetStep(float s)
+{
+    fixed_step = s;
+    m_frame_time = Device.fTimeDelta - iFloor(Device.fTimeDelta / fixed_step) * fixed_step;
+}
+
+float CPHWorld::FrameSeconds() const { return Device.fTimeDelta; }
+
 void CPHWorld::SetGravity(float g)
 {
     m_gravity = g;
-    dWorldID phWorld = nullptr;
-    dWorldSetGravity(phWorld, 0, -m_gravity, 0); //-2.f*9.81f
     if (m_bodies)
         m_bodies->set_gravity(m_gravity);
 }
 
 void CPHWorld::level_changed(const Fbox& where) { m_bodies->level_changed(where); }
 
+void CPHWorld::AddUpdateObject(CPHUpdateObject* object) { m_update_objects.push_back(object); }
+
+void CPHWorld::RemoveUpdateObject(PH_UPDATE_OBJECT_I i)
+{
+    if (*i == *m_next_update)
+        ++m_next_update;
+    m_update_objects.erase(i);
+}
+
+CPHUpdateObject::CPHUpdateObject() { b_activated = false; }
+
+void CPHUpdateObject::Activate()
+{
+    if (b_activated)
+        return;
+    ph_world->AddUpdateObject(this);
+    b_activated = true;
+}
+
+void CPHUpdateObject::Deactivate()
+{
+    if (!b_activated)
+        return;
+    ph_world->RemoveUpdateObject(this);
+    b_activated = false;
+}
+
 void CPHWorld::OnFrame()
 {
     stats.FrameStart();
-// Msg									("------------- physics: %d / %d",u32(Device.dwFrame),u32(m_steps_num));
-//calculate the flight of bullets
-#ifdef DEBUG
-#endif
-    stats.MovCollision.Begin();
+    stats.Whole.Begin();
     FrameStep(Device.fTimeDelta);
-    stats.MovCollision.End();
-#ifdef DEBUG
-
-#endif
+    stats.Whole.End();
     stats.FrameEnd();
 }
 
-void CPHWorld::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
+void CPHWorld::FrameStep(float seconds)
 {
-    stats.FrameEnd();
-    float engineTotal = Device.GetStats().EngineTotal.result;
-    float percentage = 100.0f * stats.MovCollision.result / engineTotal;
-    font.OutNext("Physics:      %2.2fms, %2.1f%%", stats.MovCollision.result, percentage);
-    font.OutNext("- collider:   %2.2fms", stats.Collision.result);
-    font.OutNext("- solver:     %2.2fms, %d", stats.Core.result, stats.Core.count);
-    const SpatialIndex::Counts bodies = physics_bodies().counts();
-    font.OutNext("- bodies:     %u in %u blocks, laid out %u times", bodies.things, bodies.blocks, bodies.layouts);
-    if (alert && stats.MovCollision.result > 5.0f)
-        alert->Print(font, "Physics   > 5ms:  %3.1f", stats.MovCollision.result);
+    VERIFY(_valid(seconds));
+    seconds *= phTimefactor;
+#ifdef DEBUG
+    if (debug_output().ph_dbg_draw_mask().test(phDbgDrawObjectStatistics))
+    {
+        static float dbg_iterations = 0.f;
+        dbg_iterations = dbg_iterations * 0.9f + seconds / fixed_step * 0.1f;
+        b_processing = true;
+        debug_output().DBG_OutText("phys steps per frame %2.1f", dbg_iterations);
+        b_processing = false;
+    }
+#endif
+    m_frame_time += seconds;
+    if (m_frame_time < fixed_step)
+        return;
+    const u32 steps = iFloor(m_frame_time / fixed_step);
+    m_frame_time -= steps * fixed_step;
+#ifdef DEBUG
+    debug_output().DBG_DrawFrameStart();
+    debug_output().DBG_DrawStatBeforeFrameStep();
+#endif
+    if (ph_console::g_bDebugDumpPhysicsStep && steps > 20)
+        Msg("!!! TOO MANY PHYSICS STEPS PER FRAME = %d !!!", steps);
+
+    b_processing = true;
+    for (u32 i = 0; i < steps; ++i)
+        Step();
+    b_processing = false;
+#ifdef DEBUG
+    debug_output().DBG_DrawStatAfterFrameStep();
+#endif
 }
 
-//////////////////////////////////////////////////////////////////////////////
-void CPHWorld::Step()
+template <typename Take>
+void CPHWorld::EachCharacter(Take take)
 {
-    const Prof::Zone zone("physics: a step");
-#ifdef DEBUG
-    debug_output().dbg_reused_queries_per_step() = 0;
-    debug_output().dbg_new_queries_per_step() = 0;
-#endif
-
-    VERIFY(b_processing || IsFreezed());
-
-    PH_OBJECT_I i_object;
-
-    if (disable_count == 0)
-        disable_count = worldDisablingParams.objects_params.L2frames;
-    if (!IsFreezed())
-        --disable_count;
-
-    ++m_steps_num;
-    ++m_steps_short_num;
-    stats.Collision.Begin();
-
-    for (i_object = m_objects.begin(); m_objects.end() != i_object;)
-    {
-        CPHObject* obj = (*i_object);
-#ifdef DEBUG
-        debug_output().DBG_ObjBeforeCollision(obj->ref_object());
-#endif
-        obj->Collide();
-#ifdef DEBUG
-        debug_output().DBG_ObjAfterCollision(obj->ref_object());
-#endif
-        ++i_object;
-    }
-
-    stats.Collision.End();
-
-#ifdef DEBUG
-    for (i_object = m_objects.begin(); m_objects.end() != i_object;)
-    {
-        CPHObject* obj = (*i_object);
-        if (debug_output().ph_dbg_draw_mask().test(phDbgDrawEnabledAABBS))
-            obj->dbg_draw_aabb();
-        ++i_object;
-    }
-#endif
-
-    for (i_object = m_objects.begin(); m_objects.end() != i_object;)
-    {
-        CPHObject* obj = (*i_object);
-        ++i_object;
-
-        obj->PhTune(fixed_step);
-    }
-
-    UpdateObjects([](CPHUpdateObject& object) { object.PhTune(fixed_step); });
-
-    stats.Core.Begin();
-
-#ifdef DEBUG
-    debug_output().dbg_bodies_num() = 0;
-    debug_output().dbg_joints_num() = 0;
-    debug_output().dbg_islands_num() = 0;
-#endif
-    //////////////////////////////////////////////////////////////////////
-    m_commander->update_threadsafety();
-    //////////////////////////////////////////////////////////////////////
-    for (i_object = m_objects.begin(); m_objects.end() != i_object;)
-    {
-        CPHObject* obj = (*i_object);
-        ++i_object;
-#ifdef DEBUG
-        if (debug_output().ph_dbg_draw_mask().test(phDbgDrawObjectStatistics))
-        {
-            if (obj->Island().IsActive())
-            {
-                debug_output().dbg_islands_num()++;
-                debug_output().dbg_joints_num() += obj->Island().nj;
-                debug_output().dbg_bodies_num() += obj->Island().nb;
-            }
-        }
-#endif
-
-#ifdef DEBUG
-        debug_output().DBG_ObjBeforeStep(obj->ref_object());
-#endif
-        obj->IslandStep(fixed_step);
-
-#ifdef DEBUG
-        debug_output().DBG_ObjAfterStep(obj->ref_object());
-#endif
-    }
-
-    // While the world is frozen something is placed in it, and what is there already stands.
-    if (!IsFreezed())
-        StepBodies();
-    stats.Core.End();
-
-    for (i_object = m_objects.begin(); m_objects.end() != i_object;)
-    {
-        CPHObject* obj = (*i_object);
-        ++i_object;
-        obj->IslandReinit();
-
-        obj->PhDataUpdate(fixed_step);
-
-#ifdef DEBUG
-        debug_output().DBG_ObjAfterPhDataUpdate(obj->ref_object());
-#endif
-
-        obj->spatial_move();
-    }
-
-    UpdateObjects([](CPHUpdateObject& object) { object.PhDataUpdate(fixed_step); });
-
-#ifdef DEBUG
-    debug_output().dbg_contacts_num() = ContactGroup->num;
-#endif
-    EndContactsPass(); // this is to be called after PhDataUpdate!!!-the order is critical!!!
-}
-
-void CPHWorld::StepBodies()
-{
-    m_bodies->step();
-    m_contact_events.add(*m_bodies);
-    for (const Solver::BodyId id : m_bodies->changed_rest())
-    {
-        const auto* owner = static_cast<const SPHContactOwner*>(m_bodies->owner(id));
-        if (owner && owner->element && m_bodies->awake(id))
-            owner->element->PHShell()->EnableObject();
-    }
+    for (CPHCharacter* const character : m_characters)
+        if (character->IsEnabled())
+            take(*character);
 }
 
 template <typename Update>
@@ -355,31 +178,68 @@ void CPHWorld::UpdateObjects(Update update)
     }
 }
 
-void CPHWorld::StepTouch()
+// Those with a will of their own say first where they want to go; then all that moves does, each by what it meets.
+void CPHWorld::Step()
 {
-    PH_OBJECT_I i_object;
-    for (i_object = m_objects.begin(); m_objects.end() != i_object;)
-    {
-        CPHObject* obj = (*i_object);
-        obj->Collide();
+    const Prof::Zone zone("physics: a step");
+    VERIFY(b_processing);
+    ++m_steps_num;
 
-        ++i_object;
-    }
+    stats.Characters.Begin();
+    EachCharacter([](CPHCharacter& character) { character.Tune(); });
+    EachCharacter([](CPHCharacter& character) { character.Go(); });
+    stats.Characters.End();
+    UpdateObjects([](CPHUpdateObject& object) { object.PhTune(fixed_step); });
+    m_commander->update_threadsafety();
 
-    for (i_object = m_objects.begin(); m_objects.end() != i_object;)
+    stats.Core.Begin();
+    StepBodies();
+    stats.Core.End();
+
+    stats.Characters.Begin();
+    EachCharacter([](CPHCharacter& character) { character.Arrive(); });
+    stats.Characters.End();
+    UpdateObjects([](CPHUpdateObject& object) { object.PhDataUpdate(fixed_step); });
+#ifdef DEBUG
+    debug_output().dbg_bodies_num() = m_bodies->awake_count();
+    debug_output().dbg_contacts_num() = u32(m_bodies->touches().size());
+    if (debug_output().ph_dbg_draw_mask().test(phDbgDrawEnabledAABBS))
+        EachCharacter([](CPHCharacter& character) {
+            Fvector middle, half;
+            character.Bounds().get_CD(middle, half);
+            debug_output().DBG_DrawAABB(middle, half, color_xrgb(255, 0, 0));
+        });
+#endif
+    tell_contacts();
+}
+
+void CPHWorld::StepBodies()
+{
+    m_bodies->step();
+    m_contact_events.add(*m_bodies);
+    const auto owner_of = [this](Solver::BodyId id) {
+        return id == Solver::BodyId::none ? nullptr : static_cast<const SPHContactOwner*>(m_bodies->owner(id));
+    };
+    for (const Solver::Touch& touch : m_bodies->touches())
     {
-        CPHObject* obj = (*i_object);
-        ++i_object;
-        obj->Island().Enable();
+#ifdef DEBUG
+        if (debug_output().ph_dbg_draw_mask().test(phDbgDrawContacts))
+            debug_output().DBG_DrawContact(touch.point, touch.normal, touch.depth);
+#endif
+        for (const Solver::BodyId id : {touch.first.body, touch.second.body})
+            if (const SPHContactOwner* const owner = owner_of(id); owner && owner->character)
+                owner->character->Meet(touch);
     }
-    for (i_object = m_objects.begin(); m_objects.end() != i_object;)
+    for (const Solver::BodyId id : m_bodies->changed_rest())
     {
-        CPHObject* obj = (*i_object);
-        ++i_object;
-        obj->IslandReinit();
-        obj->spatial_move();
+        const SPHContactOwner* const owner = owner_of(id);
+        if (!owner || !m_bodies->awake(id))
+            continue;
+        if (owner->element)
+            owner->element->PHShell()->EnableObject();
+        else if (owner->character)
+            owner->character->Enable();
     }
-    EndContactsPass();
 }
 
 // The step is over for those who listen: they may take bodies out of the world and bring new ones into it.
@@ -390,125 +250,6 @@ void CPHWorld::tell_contacts()
     b_processing = processing;
 }
 
-u32 CPHWorld::CalcNumSteps(u32 dTime)
-{
-    if (dTime < m_frame_time * 1000)
-        return 0;
-    u32 res = iCeil((float(dTime) - m_frame_time * 1000) / (fixed_step * 1000));
-    return res;
-};
-
-void CPHWorld::FrameStep(dReal step)
-{
-    if (IsFreezed())
-        return;
-
-    VERIFY(_valid(step));
-    step *= phTimefactor;
-    // compute contact joints and forces
-
-    // step+=astep;
-
-    u32 it_number;
-    float frame_time = m_frame_time;
-    frame_time += step;
-// m_frame_sum+=step;
-#ifdef DEBUG
-    if (debug_output().ph_dbg_draw_mask().test(phDbgDrawObjectStatistics))
-    {
-        static float dbg_iterations = 0.f;
-        dbg_iterations = dbg_iterations * 0.9f + step / fixed_step * 0.1f;
-        b_processing = true;
-        debug_output().DBG_OutText("phys steps per frame %2.1f", dbg_iterations);
-        b_processing = false;
-    }
-#endif
-    if (!(frame_time < fixed_step))
-    {
-        it_number = iFloor(frame_time / fixed_step);
-        frame_time -= it_number * fixed_step;
-        m_previous_frame_time = m_frame_time;
-        m_frame_time = frame_time;
-        b_frame_mark = !b_frame_mark;
-    }
-    else
-    {
-        m_frame_time = frame_time;
-        return;
-    }
-// for(UINT i=0;i<(m_reduce_delay+1);++i)
-#ifdef DEBUG
-    debug_output().DBG_DrawFrameStart();
-    debug_output().DBG_DrawStatBeforeFrameStep();
-#endif
-    b_processing = true;
-    physics_bodies().update();
-
-    if (ph_console::g_bDebugDumpPhysicsStep && it_number > 20)
-        Msg("!!! TOO MANY PHYSICS STEPS PER FRAME = %d !!!", it_number);
-    for (u32 i = 0; i < it_number; ++i)
-        Step();
-    b_processing = false;
-#ifdef DEBUG
-    debug_output().DBG_DrawStatAfterFrameStep();
-#endif
-}
-
-void CPHWorld::AddObject(CPHObject* object)
-{
-    m_objects.push_back(object);
-};
-void CPHWorld::AddUpdateObject(CPHUpdateObject* object)
-{
-    m_update_objects.push_back(object);
-}
-
-void CPHWorld::RemoveUpdateObject(PH_UPDATE_OBJECT_I i)
-{
-    if (*i == *m_next_update)
-        ++m_next_update;
-    m_update_objects.erase(i);
-}
-void CPHWorld::RemoveObject(PH_OBJECT_I i) { m_objects.erase((i)); };
-void CPHWorld::AddFreezedObject(CPHObject* obj) { m_freezed_objects.push_back(obj); }
-void CPHWorld::RemoveFreezedObject(PH_OBJECT_I i) { m_freezed_objects.erase(i); }
-void CPHWorld::Freeze()
-{
-    R_ASSERT2(!b_world_freezed, "already freezed!!!");
-    m_freezed_objects.move_items(m_objects);
-
-    PH_OBJECT_I iter = m_freezed_objects.begin(), e = m_freezed_objects.end();
-
-    for (; e != iter; ++iter)
-        (*iter)->FreezeContent();
-
-    m_freezed_update_objects.move_items(m_update_objects);
-
-    b_world_freezed = true;
-}
-void CPHWorld::UnFreeze()
-{
-    R_ASSERT2(b_world_freezed, "is not freezed!!!");
-    PH_OBJECT_I iter = m_freezed_objects.begin(), e = m_freezed_objects.end();
-    for (; e != iter; ++iter)
-        (*iter)->UnFreezeContent();
-
-    m_objects.move_items(m_freezed_objects);
-
-    m_update_objects.move_items(m_freezed_update_objects);
-    b_world_freezed = false;
-}
-bool CPHWorld::IsFreezed() { return b_world_freezed; }
-void CPHWorld::CutVelocity(float l_limit, float a_limit)
-{
-    PH_OBJECT_I i_object;
-    for (i_object = m_objects.begin(); m_objects.end() != i_object;)
-    {
-        CPHObject* obj = (*i_object);
-        obj->CutVelocity(l_limit, a_limit);
-        ++i_object;
-    }
-}
 void CPHWorld::NetRelcase(CPhysicsShell* s)
 {
     CPHReqComparerHasShell c(s);
@@ -517,30 +258,22 @@ void CPHWorld::NetRelcase(CPhysicsShell* s)
     UpdateObjects([s](CPHUpdateObject& object) { object.NetRelcase(s); });
 }
 
-void CPHWorld::AddCall(CPHCondition* c,CPHAction* a)
+void CPHWorld::AddCall(CPHCondition* c, CPHAction* a) { m_commander->add_call_threadsafety(c, a); }
+
+void CPHWorld::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 {
-    m_commander->add_call_threadsafety(c, a);
+    stats.FrameEnd();
+    const float engine = Device.GetStats().EngineTotal.result;
+    const float whole = stats.Whole.result;
+    font.OutNext("Physics:      %2.2fms, %2.1f%%", whole, 100.0f * whole / engine);
+    font.OutNext("- characters: %2.2fms, %u", stats.Characters.result, u32(m_characters.size()));
+    font.OutNext("- solver:     %2.2fms, %u bodies", stats.Core.result, m_bodies->awake_count());
+    if (alert && whole > 5.0f)
+        alert->Print(font, "Physics   > 5ms:  %3.1f", whole);
 }
 
-u16 CPHWorld::ObjectsNumber() { return m_objects.count(); }
-u16 CPHWorld::UpdateObjectsNumber() { return m_update_objects.count(); }
-void CPHWorld::GetState(V_PH_WORLD_STATE& state)
-{
-    state.clear();
-    PH_OBJECT_I i_object;
-    for (i_object = m_objects.begin(); m_objects.end() != i_object;)
-    {
-        CPHObject* obj = (*i_object);
-        const u16 els = obj->get_elements_number();
-        for (u16 i = 0; els > i; ++i)
-        {
-            std::pair<CPHSynchronize*, SPHNetState> s;
-            s.first = obj->get_element_sync(i);
-            s.first->get_State(s.second);
-            state.push_back(s);
-        }
-        ++i_object;
-    }
-}
+#ifdef DEBUG
+u16 CPHWorld::ObjectsNumber() { return u16(std::ranges::count_if(m_characters, &CPHCharacter::IsEnabled)); }
 
-void CPHWorld::StepNumIterations(int num_it) { dWorldSetQuickStepNumIterations(nullptr, num_it); }
+void CPHWorld::OnRender() { debug_output().PH_DBG_Render(); }
+#endif

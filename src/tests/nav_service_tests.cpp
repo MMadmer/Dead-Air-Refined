@@ -121,6 +121,34 @@ TEST(nav, a_question_asked_when_the_work_is_done_already_is_worked_on)
     CHECK(walker.begun == 2 && walker.answers.size() == 1 && !walker.waits());
 }
 
+// Begun on the game thread, which had no time for all of it.
+TEST(nav, a_question_begun_elsewhere_is_gone_on_with)
+{
+    Nav::Service service(workers());
+    Walker walker(service, {.failures = 1, .rest = 1000});
+    walker.slices = 3;
+    walker.done = walker.begun = 1;
+    walker.count(false, 0);
+    CHECK(!walker.ask(&walker, 0));
+    walker.carry_on(&walker);
+    CHECK(walker.waits() && walker.is_under_way() && service.state(walker.ticket()) == State::Running);
+    frame(service, 0);
+    CHECK(walker.is_under_way() && walker.answers.empty());
+    frame(service, 0);
+    CHECK(walker.begun == 1 && walker.answers.size() == 1 && !walker.is_under_way() && !walker.waits());
+
+    // In the place of one that is waiting, which is not answered any more.
+    walker.slices = 1;
+    walker.ask(&walker, 0);
+    CHECK(!walker.is_under_way());
+    walker.slices = 2;
+    walker.done = 1;
+    walker.carry_on(&walker);
+    CHECK(g_working.size() == 1, "%zu workers for one creature", g_working.size());
+    frame(service, 0);
+    CHECK(walker.begun == 1 && walker.answers.size() == 2 && g_working.empty());
+}
+
 TEST(nav, a_question_given_up_is_never_answered)
 {
     Nav::Service service(workers());

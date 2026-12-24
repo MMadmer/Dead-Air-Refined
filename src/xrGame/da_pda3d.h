@@ -3,79 +3,53 @@
 
 #pragma once
 
-// 3D PDA feature core (docs/dead-air/PDA_3D.md).
-// Holds the session state (is the hand presenter up, is the UI focused), reads the data side
-// (dead_air_x64_pda3d.ltx) and publishes the screen-shader constants each frame.
-// Mechanism here, bindings in data: no item sections, level names or foreign-mod script
-// names live in C++.
-//
-// Ownership model is WINDOW-LED (the Gunslinger original's scheme): the PDA dialog window
-// being shown is the single source of truth. Key handlers only show/hide the window;
-// update() derives everything else each frame - spawns the presenter item when the window
-// is up, puts it away when the window goes down. State can not leak because it is not
-// stored, it is recomputed.
-
+// The PDA whose screen is on a device in the player's hands (docs/dead-air/PDA_3D.md): the window of the PDA drawn into a
+// texture, and what its screen looks like. Whoever wants the PDA opens and closes the window; the hands follow it by
+// themselves (player/PdaInHands.h). The data is dead_air_x64_pda3d.ltx.
 namespace da_pda3d
 {
-// Lifecycle facts, reported by CPdaAnimatorItem (the item IS in hands / at the face).
-void set_presenter_active(bool active);
-bool presenter_active();
-// Second input stage: the PDA is raised to the face and the UI owns the cursor.
-void set_ui_focused(bool focused);
-bool ui_focused();
-
-// Does anything want the PDA rasterized into $user$ui this frame?
-bool want_rt();
-
-// Feature capability: the config exists, the animator section exists and carries a hud.
-// Missing anything = the whole feature silently stays 2D.
+// The device can be shown: the settings name its section, the section its look in the hands, and the model is there.
+// Without it the PDA is a window of the game's interface.
 bool available();
-// The animator item section name from the config (empty when unavailable).
+// The section of the device.
 const shared_str& animator_section();
 
-// Per-frame service: the window-led ownership watch (spawn/put away the presenter to match
-// the window), g_pda_screen_affects (interference / power / boot / brightness) and
-// g_pda_screen_rect (the PDA face sub-rect in canvas UV). Call once per frame.
-void update();
-
-// Full session reset - actor respawn / savegame load. Drops every derived flag, the
-// interference ramp, the boot window and the remembered hands so nothing survives into
-// the next life.
-void reset();
-
-// The show animation started; motion timings mark when the screen physically turns on
-// (screen_on_mark of the show motion) - before that moment the screen stays dark, after
-// it the boot sequence plays. Times in ms of Device.dwTimeGlobal; pass 0/0 when unknown.
-void on_shown(u32 motion_start_ms, u32 motion_end_ms);
-
-// UI -> item requests. ESC/P/M in the focused stage ask the item to lower from the face;
-// the item consumes the flag in its UpdateCL.
-void request_unzoom();
-bool consume_unzoom_request();
-
-// Window control - the ONLY thing input paths do. show_window puts the dialog on the
-// render list (render-only, no input stack); hide_window removes it. update() notices and
-// walks the presenter item after them.
+// The window on the screen of the device. It opens only where the player sees his own hands; everywhere else false: the
+// PDA is a window of the interface then as well.
 bool show_window();
 void hide_window();
 bool window_shown();
-
-// THE one PDA-key behaviour, used by every entry point: window hidden -> show it; shown
-// and at the face -> lower from the face; shown in hands -> hide it. Returns false only
-// when showing was needed and the feature is unavailable (2D fallback).
+// What a key of the PDA does: opens it, lowers it from the face, or closes it. False: the window of the interface is asked
+// for, or is open.
 bool toggle();
 
-// Joystick: the focused-stage cursor drives the thumb on the device. The dialog reports
-// raw cursor motion and clicks; the item asks for the current animation suffix
-// ("_up".."_up_left", "_click" or "") once per joystick period and replays idle on change.
+// The device is in the hands.
+void set_presenter_active(bool active);
+bool presenter_active();
+// The device is at the face and its window has the cursor; the player still walks.
+void take_cursor();
+void give_cursor();
+bool ui_focused();
+// The window asks to be lowered from the face.
+void request_unzoom();
+bool consume_unzoom_request();
+
+// The window is drawn into its texture in this frame.
+bool want_rt();
+// Of the screen, once a frame.
+void update();
+// The device begins to rise: by the marks of its motion the screen lights up and starts. Milliseconds of the game's clock.
+void on_shown(u32 motion_start_ms, u32 motion_end_ms);
+// Another player, another life.
+void reset();
+
+// The cursor pushes the stick of the device: what it did since the last step is one of eight ways, a click or nothing.
 void joystick_accum(float dx, float dy);
 void joystick_click();
-// Steps the quantizer if the period elapsed; returns true when the suffix changed.
+// True when the stick stands otherwise than before.
 bool joystick_step();
 const char* joystick_suffix();
-void joystick_reset();
 }
 
-// Console: 1 = rasterize the PDA into the RT and suppress the 2D pass even with no
-// presenter (pipeline debugging), 2 = also draw the RT content as a fullscreen overlay.
+// Console: 1 - the window is drawn into its texture whatever happens, 2 - and the texture over the picture.
 extern int g_pda3d_dbg;

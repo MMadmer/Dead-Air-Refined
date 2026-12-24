@@ -8,7 +8,11 @@
 #include "xrPhysics/IActivationShape.h"
 #include "xrPhysics/IClimableObject.h"
 #include "xrPhysics/IPHCapture.h"
-#include "xrPhysics/MovementBoxDynamicActivate.h"
+#include "xrPhysics/IPHStaticGeomShell.h"
+#include "xrPhysics/PHWorld.h"
+#include "xrPhysics/Solver/SolverWorld.h"
+
+#include <functional>
 
 using namespace physics_stage;
 
@@ -502,6 +506,18 @@ TEST(physics, joint_limits_hold)
         highest = _max(highest, rad2deg(atan2f(at.y - 3.f, at.z)));
     }
     stage.value("highest_angle", highest, 4.f);
+
+    // A number that names no axis answers nothing, one past the last axis is the last.
+    CPhysicsJoint& joint = *body.shell->get_Joint("arm");
+    float first = 1.f, second = 1.f, last_first = 0.f, last_second = 0.f;
+    joint.GetMaxForceAndVelocity(first, second, -7);
+    CHECK(first == 0.f && second == 0.f);
+    first = second = 1.f;
+    joint.GetLimits(first, second, -7);
+    CHECK(first == 0.f && second == 0.f);
+    joint.GetLimits(first, second, 7);
+    joint.GetLimits(last_first, last_second, 2);
+    CHECK(first == last_first && second == last_second);
 }
 
 // The door of the game: a leaf on a vertical hinge with friction, its frame fixed.
@@ -1348,7 +1364,7 @@ TEST(physics, actor_climbs_a_ladder)
     bool climbed = false;
     for (; seconds < 8.f && walker.position().z < 4.f; seconds += frame_time)
     {
-        walker.character->SetElevator(&ladder);
+        walker.character->ElevatorState()->SetElevator(&ladder);
         // Looking up the ladder is what climbs it.
         walker.ask(vec(0.f, 1.2f, 1.2f));
         stage.frame();
@@ -1359,6 +1375,41 @@ TEST(physics, actor_climbs_a_ladder)
     stage.value("highest", highest, 0.2f);
     stage.holds("on_the_roof", walker.position().y > 2.9f);
     stage.value("after", seconds, 0.6f);
+}
+
+// One that stands in the world is found by who comes near, and holds who climbs it off the wall.
+TEST(physics, actor_finds_a_ladder)
+{
+    Ground ground = plain();
+    ground.box(vec(-3.f, 0.f, 3.f), vec(3.f, 3.f, 9.f), mBricks);
+    Stage stage("ladder_found", ground);
+    TestLadder ladder;
+    ladder.foot = vec(0.f, 0.f, 2.8f);
+    Fmatrix place;
+    place.translate(vec(0.f, 1.5f, 2.8f));
+    Fobb box;
+    box.xform_set(Fidentity);
+    box.m_halfsize = vec(0.3f, 1.5f, 0.2f);
+    IPHStaticGeomShell* shell = P_BuildLeaderGeomShell(ladder, place, box);
+    {
+        Walker walker(Walker::actor, vec(0.f, 0.f, 1.f));
+        stage.watch(walker);
+        float nearest = 10.f;
+        bool climbed = false;
+        for (float seconds = 0.f; seconds < 8.f && walker.position().z < 4.f; seconds += frame_time)
+        {
+            walker.ask(vec(0.f, 1.2f, 1.2f));
+            stage.frame();
+            climbed = climbed || walker.character->CheckInvironment() == peAtWall;
+            if (walker.position().y > 0.5f && walker.position().y < 2.5f)
+                nearest = _min(nearest, 2.6f - walker.position().z);
+        }
+        stage.holds("climbed", climbed);
+        stage.value("off_its_front", nearest, 0.05f);
+        stage.holds("on_the_roof", walker.position().y > 2.9f);
+        stage.forget();
+    }
+    DestroyStaticGeomShell(shell);
 }
 
 //
@@ -1452,63 +1503,186 @@ TEST(physics, actor_meets_a_stalker)
 }
 
 //
-// Placement
+// What holds on, and what is borne
 //
+// It is led straight ahead in the plane x = 0, whatever way its ground looks.
+static void goes_ahead(Stage& stage, Walker& walker, float speed, float seconds, const std::function<void()>& look = {})
+{
+    for (float left = seconds; left > 0.f; left -= frame_time)
+    {
+        walker.ask(Fvector().crossproduct(vec(1.f, 0.f, 0.f), walker.character->Frame().up).mul(speed));
+        stage.frame();
+        if (look)
+            look();
+    }
+}
+
+TEST(physics, holds_on_to_walls_and_ceilings)
+{
+    Ground ground = plain();
+    ground.box(vec(-5.f, 0.f, 3.f), vec(5.f, 4.f, 4.f), mBricks);
+    ground.box(vec(-5.f, 4.f, -8.f), vec(5.f, 4.5f, 4.f), mConcrete);
+    Stage stage("clings_to_a_room", ground);
+    Walker walker(Walker::ai, vec(0.f, 0.f, 0.f), 1.2f);
+    walker.character->SetClinging(true);
+    stage.watch(walker);
+    const Fvector& up = walker.character->Frame().up;
+    float on_the_wall = 0.f, off_the_wall = 0.f;
+    goes_ahead(stage, walker, 2.f, 5.f, [&] {
+        if (up.z > -0.999f || walker.position().y < 1.f || walker.position().y > 3.f)
+            return;
+        on_the_wall = walker.velocity().y;
+        off_the_wall = _max(off_the_wall, _abs(3.f - walker.position().z));
+    });
+    stage.value("speed_up_the_wall", on_the_wall, on_the_wall * 0.02f);
+    stage.value("off_the_wall", off_the_wall, 0.03f);
+    stage.holds("on_the_ceiling", up.y < -0.999f);
+    stage.value("height_on_the_ceiling", walker.position().y, 0.03f);
+    stage.value("went_to", walker.position().z, 0.4f);
+    stage.value("beside_its_way", walker.position().x, 0.05f);
+    // It hangs there while it wants nothing, and falls on its feet once it lets go.
+    const Fvector hung = walker.position();
+    goes_ahead(stage, walker, 0.f, 1.f);
+    stage.value("crept", walker.position().distance_to(hung), 0.05f);
+    walker.character->SetClinging(false);
+    goes_ahead(stage, walker, 0.f, 2.f);
+    stage.holds("on_its_feet", up.y > 0.999f && walker.on_ground());
+    stage.value("fell_to", walker.position().y, 0.02f);
+}
+
+TEST(physics, holds_on_over_edges)
+{
+    Ground ground = plain();
+    ground.box(vec(-5.f, 0.f, 3.f), vec(5.f, 2.f, 6.f), mBricks);
+    Stage stage("clings_over_a_block", ground);
+    Walker walker(Walker::ai, vec(0.f, 0.f, 0.f), 1.2f);
+    walker.character->SetClinging(true);
+    stage.watch(walker);
+    const Fvector& up = walker.character->Frame().up;
+    bool rose = false, over = false, came_down = false;
+    goes_ahead(stage, walker, 2.f, 8.f, [&] {
+        rose = rose || up.z < -0.999f;
+        over = over || (rose && up.y > 0.999f && _abs(walker.position().y - 2.f) < 0.03f);
+        came_down = came_down || (over && up.z > 0.999f);
+    });
+    stage.holds("up_its_side", rose);
+    stage.holds("over_its_top", over);
+    stage.holds("down_the_other_side", came_down);
+    stage.holds("on_the_ground_again", came_down && up.y > 0.999f && walker.on_ground());
+    stage.value("height", walker.position().y, 0.02f);
+    stage.value("went_to", walker.position().z, 0.6f);
+}
+
 namespace
 {
-// The boxes of the player: standing, crouched, crouched low (actor.ltx).
-class TestMovement final : public IPHMovementControl
+// A deck led from step to step, as an animation leads a lift. Its middle is at the top.
+class Deck final : public CPHUpdateObject
 {
 public:
-    explicit TestMovement(Walker& walker) : m_walker(walker)
+    Deck(const Fvector& half, const Fvector& top)
     {
-        int i = 0;
-        for (const float height : {1.8f, 1.5f, 1.2f})
-            m_boxes[i++].set(-0.3f, 0.f, -0.3f, 0.3f, height, 0.3f);
-        m_box = m_boxes[0];
+        m_place.translate(top);
+        Fobb box;
+        box.xform_set(Fidentity);
+        box.m_translate = vec(0.f, -half.y, 0.f);
+        box.m_halfsize = half;
+        const Solver::Part part{box, mMetal};
+        Solver::BodyDesc desc;
+        desc.parts = {&part, 1};
+        desc.place = m_place;
+        desc.motion = Solver::Motion::led;
+        desc.owner = &m_contacts;
+        m_body = ph_world->Bodies().add(desc);
+        Activate();
     }
-    // The box `id` where the character is: false, and the present one kept, where it does not fit.
-    bool take(u32 id)
+    ~Deck() override
     {
-        const Fbox was = m_box;
-        const bool fits = ActivateBoxDynamic(this, true, id, 9, 5, 0.01f);
-        if (fits)
-            InterpolateBox(id, 1.f);
-        else
-            set(was);
-        return fits;
+        Deactivate();
+        ph_world->Bodies().remove(m_body);
+    }
+    // Where on it something is, from the middle of its top.
+    Fvector on_it(const Fvector& there) const
+    {
+        Fvector here;
+        Fmatrix().invert(m_place).transform_tiny(here, there);
+        return here;
     }
 
-    CPHCharacter* character() override { return m_walker.character; }
-    void actor_calculate(Fvector& accel, const Fvector& dir, float, float, float, bool) override
-    {
-        character()->SetCamDir(dir);
-        character()->SetMaximumVelocity(accel.magnitude() / 10.f);
-        character()->SetAcceleration(accel);
-        character()->Reinit();
-    }
-    const Fbox* Boxes() override { return m_boxes; }
-    const Fbox& Box() override { return m_box; }
-    void InterpolateBox(u32 id, float k) override
-    {
-        Fbox box;
-        box.vMin.lerp(m_box.vMin, m_boxes[id].vMin, k);
-        box.vMax.lerp(m_box.vMax, m_boxes[id].vMax, k);
-        set(box);
-    }
+    Fvector velocity{};
+    float turn{}; // radians a second
 
 private:
-    void set(const Fbox& box)
+    void PhTune(float step) override
     {
-        m_box = box;
-        const Fvector size = {box.x2 - box.x1, box.y2 - box.y1, box.z2 - box.z1};
-        character()->SetBox(size);
+        const Fvector there = Fvector().mad(m_place.c, velocity, step);
+        m_yaw += turn * step;
+        m_place.rotateY(m_yaw);
+        m_place.c = there;
+        ph_world->Bodies().lead(m_body, m_place);
     }
-    Walker& m_walker;
-    Fbox m_boxes[3], m_box;
+    void PhDataUpdate(float) override {}
+
+    SPHContactOwner m_contacts;
+    Solver::BodyId m_body;
+    Fmatrix m_place;
+    float m_yaw{};
 };
 } // namespace
 
+// What stands on a thing that moves goes with it, and goes its own way on it.
+TEST(physics, rides_a_platform)
+{
+    struct Ride
+    {
+        pcstr name;
+        Fvector velocity;
+        float turn;
+    };
+    for (const Ride& ride : {Ride{"lift", vec(0.f, 1.5f, 0.f), 0.f}, Ride{"carriage", vec(3.f, 0.f, 0.f), 0.f},
+             Ride{"carousel", vec(0.f, 0.f, 0.f), 0.5f}})
+    {
+        for (const Walker::Kind kind : {Walker::actor, Walker::ai})
+        {
+            const std::string scene = std::string("ride_") + ride.name + (kind == Walker::actor ? "_actor" : "_creature");
+            Stage stage(scene.c_str(), plain());
+            Deck deck(vec(4.f, 0.2f, 4.f), vec(0.f, 0.5f, 0.f));
+            Walker walker(kind, vec(1.5f, 0.5f, 0.f));
+            stage.watch(walker);
+            const auto stands = [&](float seconds) {
+                for (float left = seconds; left > 0.f; left -= frame_time)
+                {
+                    walker.ask({});
+                    stage.frame();
+                }
+            };
+            stands(0.5f);
+            deck.velocity = ride.velocity;
+            deck.turn = ride.turn;
+            stands(2.f);
+            const Fvector rode = deck.on_it(walker.position());
+            stage.value("left_behind", flat_distance(rode, vec(1.5f, 0.f, 0.f)), 0.1f);
+            stage.value("height_on_it", rode.y, 0.03f);
+            stage.value("turned_with_it", walker.character->SupportTurn(), 0.02f);
+            // A second of a walk along it.
+            goes_ahead(stage, walker, 1.5f, 1.f);
+            stage.value("walked_on_it", flat_distance(deck.on_it(walker.position()), rode), 0.15f);
+            // It stops, and so does who stands on it.
+            deck.velocity = {};
+            deck.turn = 0.f;
+            stands(0.5f);
+            const Fvector rests = walker.position();
+            stands(0.5f);
+            stage.value("went_on", walker.position().distance_to(rests), 0.02f);
+            stage.value("height_after", deck.on_it(walker.position()).y, 0.02f);
+            stage.holds("on_ground", walker.on_ground());
+            stage.forget();
+        }
+    }
+}
+
+//
+// Placement
+//
 TEST(physics, actor_crouches_and_stands)
 {
     Ground ground = plain();
@@ -1528,12 +1702,11 @@ TEST(physics, actor_crouches_and_stands)
             walker.ask({});
             stage.frame();
         }
-        TestMovement movement(walker);
-        // From the lowest box: the middle one, then the highest.
-        movement.InterpolateBox(2, 1.f);
+        // The boxes of the player (actor.ltx): from the lowest one to the middle one, then to the highest.
+        const auto rises = [&walker](float height) { return walker.character->TryBox(vec(0.6f, height, 0.6f), 0.01f); };
         const std::string name = names[i];
-        stage.holds((name + "_crouched").c_str(), movement.take(1));
-        stage.holds((name + "_standing").c_str(), movement.take(0));
+        stage.holds((name + "_crouched").c_str(), rises(1.5f));
+        stage.holds((name + "_standing").c_str(), rises(1.8f));
         for (int k = 0; k < 30; ++k)
         {
             walker.ask({});
@@ -1570,7 +1743,7 @@ TEST(physics, placement_in_tight_places)
             const Fvector middle = Fvector().add(c.at, vec(0.f, 0.9f, 0.f));
             Fvector out = middle;
             const std::string name = c.name;
-            const bool fits = ActivateShapeCharacterPhysicsSupport(out, vec(0.6f, 1.8f, 0.6f), middle, at, false, true, &man);
+            const bool fits = ActivateShapeCharacterPhysicsSupport(man, vec(0.6f, 1.8f, 0.6f), middle, at, false, true, out);
             stage.holds((name + "_fits").c_str(), fits);
             stage.value((name + "_moved_flat").c_str(), flat_distance(out, middle), 0.05f);
             stage.value((name + "_moved_up").c_str(), out.y - middle.y, 0.05f);
@@ -1585,7 +1758,7 @@ TEST(physics, placement_in_tight_places)
         {
             crate.xform.translate(at);
             Fvector center = at, out = at;
-            ActivateShapePhysShellHolder(&crate, crate.xform, vec(0.6f, 0.6f, 0.6f), center, out);
+            ActivateShapePhysShellHolder(crate, crate.xform, vec(0.6f, 0.6f, 0.6f), center, out);
             stage.value((std::string(name) + "_x").c_str(), out.x, 0.05f);
             stage.value((std::string(name) + "_y").c_str(), out.y, 0.05f);
             stage.trace(&out, sizeof(out));
@@ -1597,11 +1770,10 @@ TEST(physics, placement_in_tight_places)
         charge.skeleton.bind();
         const Fvector at = vec(0.95f, 0.05f, -2.f);
         charge.xform.translate(at);
-        Fvector size, place = at;
-        ActivateShapeExplosive(&charge, vec(0.4f, 0.4f, 0.4f), size, place);
+        Fvector place = at;
+        ActivateShapeExplosive(charge, vec(0.4f, 0.4f, 0.4f), place);
         stage.value("explosive_x", place.x, 0.05f);
         stage.value("explosive_y", place.y, 0.05f);
-        stage.value("explosive_size", size.magnitude(), 0.05f);
         stage.trace(&place, sizeof(place));
     }
 }

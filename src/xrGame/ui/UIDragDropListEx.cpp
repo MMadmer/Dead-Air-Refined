@@ -228,16 +228,11 @@ Ivector2 CUIDragDropListEx::CalculateCapacity(int desiredCells)
             return { cap.x, count };
         }
     }
-    else if (cap.x > 1) // one-line horizontal, simple
-    {
-        return { desiredCells, cap.y };
-    }
-    else if (cap.y > 1) // one-line vertical, simple
-    {
+    if (cap.y > 1) // one-line vertical, simple
         return { cap.x, desiredCells };
-    }
-    NODEFAULT;
-    return { 0, 0 };
+
+    // one-line horizontal, a single cell among them
+    return { desiredCells, cap.y };
 }
 
 void CUIDragDropListEx::OnScrollV(CUIWindow* w, void* pData)

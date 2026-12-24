@@ -3,17 +3,11 @@
 //////////////////////////////////////////////////////////////////////
 
 #pragma once
-#include "xrCore/_fbox2.h"
 
 namespace xray::render
 {
 class CPortal;
 class CSector;
-
-struct _scissor : public Fbox2
-{
-    float depth;
-};
 
 // Connector
 class CPortal : public IRender_Portal
@@ -99,8 +93,6 @@ public:
     // Traversal results are written during parallel graph builds; per-context slots keep
     // one light's sector/frustum list from being clobbered by another running in a task.
     xr_vector<CFrustum> r_frustums[R__NUM_CONTEXTS];
-    xr_vector<_scissor> r_scissors[R__NUM_CONTEXTS];
-    _scissor r_scissor_merged[R__NUM_CONTEXTS];
     u32 r_marker[R__NUM_CONTEXTS];
 
 public:
@@ -123,8 +115,7 @@ public:
     {
         VQ_HOM = (1 << 0),
         VQ_SSA = (1 << 1),
-        VQ_SCISSOR = (1 << 2),
-        VQ_FADE = (1 << 3), // requires SSA to work
+        VQ_FADE = (1 << 2), // requires SSA to work
     };
 
 public:
@@ -133,7 +124,6 @@ public:
     u32 i_options; // input:	culling options
     Fvector i_vBase; // input:	"view" point
     Fmatrix i_mXFORM; // input:	4x4 xform
-    Fmatrix i_mXFORM_01; //
     CSector* i_start; // input:	starting point
     float i_near; // portals closer to the view point are crossed without narrowing the view
     xr_vector<CSector*> r_sectors; // result
@@ -142,12 +132,9 @@ public:
 public:
     CPortalTraverser();
     void traverse(IRender_Sector* start, CFrustum& F, Fvector& vBase, Fmatrix& mXFORM, u32 options, u32 context_id);
-    void traverse_sector(CSector *sector, CFrustum& F, _scissor& R);
+    void traverse_sector(CSector* sector, CFrustum& F);
     bool is_near(const CPortal& portal) const;
     void fade_portal(CPortal* _p, float ssa);
     void fade_render();
-#ifdef DEBUG
-    void dbg_draw();
-#endif
 };
 } // namespace xray::render

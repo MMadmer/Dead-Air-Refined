@@ -51,6 +51,8 @@ public:
     env::WeatherFrame weather_frame() const;
     // This frame's state for everybody else (env::frame()).
     void Publish();
+    // The world is gone, a level's or the menu's: so are its water, its snow and its openness, for everybody.
+    void ForgetWorld();
 
     void RenderSky();
     void RenderClouds();

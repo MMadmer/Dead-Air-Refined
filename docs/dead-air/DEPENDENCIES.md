@@ -120,7 +120,6 @@ These components cannot be replaced with an unrelated modern library without cha
 
 | Component | State | Reason |
 | --- | --- | --- |
-| ODE | X-Ray compatibility fork | Characters, the placing of things and ladders, by a heavily modified solver, collision layer and ABI; every other body is Jolt's. ODE 0.16.6 is not a drop-in update. The fork is compiled with warnings treated as errors. |
 | Diagnostic reports | Engine-native implementation | BugTrap was removed from the runtime. Dead Air: Refined now creates compact anonymous session and crash reports without an external crash-handler DLL. |
 
 The Discord status is the engine's own client of Discord's local pipe (`src/xrEngine/discord_presence.cpp`): no SDK
@@ -239,7 +238,7 @@ A rebuild from a chunk map is an optimisation on top of the bundle format, never
 - Debug, Dev and Release builds use the same source graph. Release is linked with whole-program optimisation; Dev is
   the same code without it, for the turnaround of an edit.
 - The engine, the renderer and the game are one program: every module of `src` is a library of objects linked into
-  `xrEngine.exe`, and so are LuaJIT, luabind, SDL3, mimalloc, ODE and Jolt. What stays a DLL is what a vendor ships as one
+  `xrEngine.exe`, and so are LuaJIT, luabind, SDL3, mimalloc and Jolt. What stays a DLL is what a vendor ships as one
   (the upscalers, the shader compiler) and `xrVoxel.dll`, which the authoring tool loads as well.
 - Engine sources use warnings-as-errors.
 - Third-party libraries are rebuilt with the dynamic MSVC runtime where the engine owns their allocation boundary.
@@ -247,9 +246,11 @@ A rebuild from a chunk map is an optimisation on top of the bundle format, never
 - Temporary downloads remain outside tracked source. Bootstrapped local tools
   live under ignored `tools/third_party`; build and package output lives under
   ignored `build` and `artifacts`.
-- `tools/build/sweep.py` runs after every build of `build_x64.ps1`: objects no configuration makes any more, folders and
-  build files of configurations the presets no longer have and debug files without their program go, and a build folder
-  over 40 GB (`--cap-gb`) loses the configuration built longest ago.
+- `tools/build/sweep.py` runs after every build of `build_x64.ps1` over the folder it built: objects no configuration makes
+  any more, folders and build files of configurations the presets no longer have and debug files without their program go, and
+  a build folder over 40 GB (`--cap-gb`) loses the configuration built longest ago.
+- One build runs on a machine at a time, and none beside a measurement: `build_x64.ps1` and `Check-Compile.ps1` take the lock
+  `ninja` that the stand's measurements hold (`tools/qa/stand/StandLocks.ps1`).
 - The content bundle cache is not build output and the rule above does not apply
   to it. A published bundle can never be replaced, and a repack is not guaranteed
   to reproduce the published bytes, so losing the cache while a release is still

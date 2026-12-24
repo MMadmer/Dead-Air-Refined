@@ -37,7 +37,6 @@ enum
     STYPE_COLLIDEABLE = (1 << 2),
     STYPE_VISIBLEFORAI = (1 << 3),
     STYPE_REACTTOSOUND = (1 << 4),
-    STYPE_PHYSIC = (1 << 5),
     STYPE_OBSTACLE = (1 << 6),
     STYPE_SHAPE = (1 << 7),
     STYPE_LIGHTSOURCEHEMI = (1 << 8)
@@ -60,7 +59,6 @@ class Sound;
 }
 class IRenderable;
 class IRender_Light;
-class CPHObject;
 
 // The STYPE_ bits a thing is found by. The index of a registered thing hears of every change at once.
 class SpatialType : private Noncopyable
@@ -152,7 +150,6 @@ public:
     virtual Feel::Sound* dcast_FeelSound() = 0;
     virtual IRenderable* dcast_Renderable() = 0;
     virtual IRender_Light* dcast_Light() = 0;
-    virtual CPHObject* dcast_PHObject() = 0;
 };
 
 inline ISpatial::~ISpatial() = default;
@@ -173,7 +170,6 @@ public:
     Feel::Sound* dcast_FeelSound() override { return nullptr; }
     IRenderable* dcast_Renderable() override { return nullptr; }
     IRender_Light* dcast_Light() override { return nullptr; }
-    CPHObject* dcast_PHObject() override { return nullptr; }
     explicit SpatialBase(SpatialIndex& space) : spatial(space) {}
     ~SpatialBase() override;
 

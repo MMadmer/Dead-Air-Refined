@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Grizzly
 # Released under the MIT licence, see License.txt
-"""The macros of the renderer's shaders and the permutations a release brings compiled, read from the one list of them
-(src/Layers/Vulkan/Shader/gvk_shader_options.inl): what the shader checks compile is what the renderer and the release's
-pack are made of. The walk of declared() is DeclaredPermutations' of gvk_shader_options.cpp.
+"""What the renderer's shaders are compiled with, read from its own sources (src/Layers/Vulkan/Shader): the macros and the
+quality presets of gvk_shader_options.inl, the arguments of the compiler. Check-ShaderCommands.py holds what the shader
+checks make of it to the library.
 
     python tools\\qa\\shader_options.py      # the list as the checks see it, and what is wrong with it
 """
@@ -12,7 +12,8 @@ import pathlib
 import re
 import sys
 
-LIST = pathlib.Path(__file__).resolve().parents[2] / "src" / "Layers" / "Vulkan" / "Shader" / "gvk_shader_options.inl"
+LIBRARY = pathlib.Path(__file__).resolve().parents[2] / "src" / "Layers" / "Vulkan" / "Shader"
+LIST = LIBRARY / "gvk_shader_options.inl"
 DECLARATION = re.compile(r"^GVK_([A-Z_]+)\((.*)\)$")
 ARGUMENT = re.compile(r'"([^"]*)"|([^\s,"]+)')
 
@@ -38,7 +39,7 @@ class Option:
 
 class Options:
     def __init__(self, text):
-        self.constants, self.options, self.presets, self.left_out, self.faults = (), {}, {}, (), []
+        self.constants, self.options, self.presets, self.faults = (), {}, {}, []
         for line in text.splitlines():
             found = DECLARATION.match(line)
             if not found:
@@ -50,9 +51,7 @@ class Options:
                 self.constants += (f"{args[0]}={args[1]}",)
             elif kind == "PRESET":
                 self.presets[args[0]] = dict(word.split("=") for word in args[1].split())
-            elif kind == "LEFT_OUT":
-                self.left_out += (args[0],)
-            else:
+            elif kind != "LEFT_OUT":
                 files = tuple(args.pop(1).split()) if kind == "PASS" else ()
                 macro = args.pop(1) if kind in ("NUMBER", "DEVICE") else None
                 values = tuple((f"{macro}={v}",) if macro and v else tuple(v.split()) for v in args[1:])
@@ -75,24 +74,19 @@ class Options:
                      if (only is None or option.id in only) and option.id not in without
                      for word in option.values[self.pick(name, option)])
 
-    def declared(self, path, reads, native=False):
-        """The permutations of a file a release brings: tuples of macros. reads(macro) says whether the file or one it
-        includes names it."""
-        if any(part in path for part in self.left_out):
-            return []
-        read = [option for option in self.options.values() if any(map(reads, option.macros))]
-        settings = [] if native else [o for o in read if o.kind in ("SETTING", "NUMBER")]
-        products = [o for o in read if o.kind == "DEVICE" or o.kind == ("NATIVE" if native else "PASS") and
-                    (not o.files or path.startswith(o.files))]
-        combinations = set()
-        for preset in self.presets:
-            picks = tuple(self.pick(preset, option) for option in settings)
-            combinations.add(picks)
-            for i, option in enumerate(settings):
-                combinations.update(picks[:i] + (value,) + picks[i + 1:] for value in range(len(option.values)))
-        return [tuple(itertools.chain(() if native else self.constants,
-                                      *(o.values[v] for o, v in zip(settings, picks)), *product))
-                for picks in sorted(combinations) for product in itertools.product(*(o.values for o in products))]
+    def native(self, reads):
+        """What a native pass is compiled with: a tuple of macros for every combination of the options it reads.
+        reads(macro) says whether the pass or a file it includes names it."""
+        read = [option.values for option in self.of("NATIVE") if any(map(reads, option.macros))]
+        return [tuple(itertools.chain(*values)) for values in itertools.product(*read)]
+
+
+def arguments(file, name):
+    """A list of the compiler's arguments as a source of the library has it."""
+    found = re.search(rf"\b{name}\[\] = \{{(.*?)\}};", (LIBRARY / file).read_text("utf-8"), re.S)
+    if not found:
+        sys.exit(f"{LIBRARY / file}: no list {name}")
+    return tuple(re.findall(r'L"([^"]*)"', re.sub(r"//.*", "", found[1])))
 
 
 def load():

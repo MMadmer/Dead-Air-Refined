@@ -1,152 +1,192 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The lamp shadow cache (da_smap_cache.h). Every shadowed lamp face used to walk the level and draw every static
-// caster in its frustum each frame - an indoor hall's chandelier alone cost the game thread a quarter of the frame.
-// A face whose transform and size have held keeps its statics' depth in a 4096 atlas; the frame copies that into the
-// light's rect of the live map and draws what moves on top. A face costs the game thread per draw, whatever its size, so
-// the small faces take the slots first. The copy is texel for texel: the slot is drawn at the
-// face's own size with the same bias, so the shadow cannot differ from the stock one.
+// The lamp shadow cache (da_smap_cache.h). A stock face walks the level and draws every static caster in its frustum each
+// frame: an indoor hall's chandelier alone costs the game thread a quarter of the frame. A face whose transform and size
+// have held keeps its statics' depth in a slot of a page; the frame copies that into the light's rect of the live map and
+// draws what moves on top. A face costs the game thread per draw, whatever its size, so the small faces take the slots
+// first. The copy is texel for texel: the slot is drawn at the face's own size with the same bias, so the shadow cannot
+// differ from the stock one.
 
 #include "stdafx.h"
 
 #include "Layers/Vulkan/Deferred/da_smap_cache.h"
+#include "Layers/Vulkan/Render/SquarePages.h"
+#include "Layers/Vulkan/Render/blenders/blender_da_smap_cache.h"
 #include "Layers/Vulkan/Render/light.h"
+#include "xrCore/Threading/TaskManager.hpp"
 
 namespace xray::render
 {
 namespace
 {
-// Two 4096 pages side by side: the user's lamp test hall has a hundred faces, 26 Mtexel of slots.
-constexpr u32 kAtlas = 4096;
-constexpr u32 kPages = 2;
+constexpr u32 kPageSide = 2048;
+constexpr u32 kPages = 8; // 128 MB: a hall with a hundred faces takes 26 Mtexel of slots
 constexpr u32 kMinSlot = 32;
-constexpr u32 kLevels = 8; // 4096 .. 32
+// How long a slot and a page outlast the last face copied from them, milliseconds: a lamp behind the camera's back is
+// still there when the camera turns round.
+constexpr u32 kHeld = 20000;
+// After a page the card had no memory for, milliseconds.
+constexpr u32 kRefused = 30000;
 
-struct Slot
+using SlotPages = SquarePages<kPageSide, kMinSlot, kPages>;
+
+struct LampSlot
 {
     light* owner = nullptr;
-    u16 x = 0, y = 0;
-    u16 size = 0; // a power of two
+    SlotPages::Square square;
     u32 used = 0; // the frame it was last copied
+    u32 used_at = 0; // and its time
 };
 
-xr_vector<Slot> g_slots;
-xr_vector<s32> g_free_slots;
-// The buddy allocator's free squares per level (level 0 = the whole atlas).
-xr_vector<std::pair<u16, u16>> g_free[kLevels];
-bool g_started = false;
-
-u32 level_of(u32 size)
+struct PageImage
 {
-    u32 level = 0;
-    for (u32 s = kAtlas; s > size && level + 1 < kLevels; s >>= 1)
-        ++level;
-    return level;
-}
+    gvk::Texture2D* texture = nullptr;
+    gvk::DepthStencilView* depth = nullptr;
 
-void reset_atlas()
-{
-    for (Slot& slot : g_slots)
-        if (slot.owner)
-            slot.owner->smap_cache.slot = -1;
-    g_slots.clear();
-    g_free_slots.clear();
-    for (auto& list : g_free)
-        list.clear();
-    for (u32 page = 0; page < kPages; ++page)
-        g_free[0].push_back({ u16(page * kAtlas), 0 });
-    g_started = true;
-}
-
-bool take_square(u32 level, std::pair<u16, u16>& out)
-{
-    if (!g_free[level].empty())
+    void release()
     {
-        out = g_free[level].back();
-        g_free[level].pop_back();
-        return true;
+        _RELEASE(depth);
+        _RELEASE(texture);
     }
-    if (level == 0)
-        return false;
-    std::pair<u16, u16> parent;
-    if (!take_square(level - 1, parent))
-        return false;
-    const u16 half = u16(kAtlas >> level);
-    g_free[level].push_back({ u16(parent.first + half), parent.second });
-    g_free[level].push_back({ parent.first, u16(parent.second + half) });
-    g_free[level].push_back({ u16(parent.first + half), u16(parent.second + half) });
-    out = parent;
-    return true;
-}
+};
 
-void give_square(u32 level, std::pair<u16, u16> square)
+struct LampPage
 {
-    // Merge with the three buddies when they are all free.
-    while (level > 0)
-    {
-        const u16 size = u16(kAtlas >> level);
-        const u16 px = u16(square.first & ~(2 * size - 1)), py = u16(square.second & ~(2 * size - 1));
-        auto& list = g_free[level];
-        u32 found = 0;
-        for (const auto& s : list)
-            if ((s.first & ~(2 * size - 1)) == px && (s.second & ~(2 * size - 1)) == py)
-                ++found;
-        if (found != 3)
-            break;
-        list.erase(std::remove_if(list.begin(), list.end(), [&](const std::pair<u16, u16>& s) {
-            return (s.first & ~(2 * size - 1)) == px && (s.second & ~(2 * size - 1)) == py;
-        }), list.end());
-        square = { px, py };
-        --level;
-    }
-    g_free[level].push_back(square);
-}
+    PageImage image;
+    ref_texture texture; // what its shader reads it by
+    ref_shader shader;
+    u32 used_at = 0;
+};
+
+// The page a job makes. A frame takes it in, or whoever ends the cache throws it away.
+struct PageJob
+{
+    TaskHandle task;
+    PageImage image;
+    u32 page = kPages; // kPages: no job
+};
+
+struct LampCache
+{
+    LampPage pages[kPages];
+    SlotPages squares;
+    xr_vector<LampSlot> slots;
+    xr_vector<s32> free_slots;
+    PageJob job;
+    gvk::Texture2DDesc page_desc{};
+    gvk::DepthStencilViewDesc depth_desc{};
+    u32 refused_at = 0;
+    bool refused = false;
+    // The quad over the viewport, its own vertices: the lamps' faces record it on worker threads (r2_R_lights.cpp),
+    // where the shared dynamic stream cannot be locked.
+    VertexStagingBuffer quad_vertices;
+    ref_geom quad;
+};
+LampCache* g_cache = nullptr;
 
 void free_slot(s32 index)
 {
-    Slot& slot = g_slots[index];
-    if (slot.owner)
-        slot.owner->smap_cache.slot = -1;
-    give_square(level_of(slot.size), { slot.x, slot.y });
+    LampSlot& slot = g_cache->slots[index];
+    slot.owner->smap_cache.slot = -1;
+    g_cache->squares.give(slot.square);
     slot = {};
-    g_free_slots.push_back(index);
+    g_cache->free_slots.push_back(index);
 }
 
-// A slot for the light, the least recently copied ones not of this frame given up while the atlas is full.
+void close_page(u32 page)
+{
+    for (s32 i = 0; i < s32(g_cache->slots.size()); ++i)
+        if (g_cache->slots[i].owner && g_cache->slots[i].square.page == page)
+            free_slot(i);
+    g_cache->squares.close(page);
+    g_cache->pages[page].texture->surface_set(nullptr);
+    g_cache->pages[page].image.release();
+}
+
+// The job's page is let go of; a job that runs is waited for.
+void drop_job()
+{
+    PageJob& job = g_cache->job;
+    if (job.page == kPages)
+        return;
+    TaskScheduler->Wait(job.task);
+    job.image.release();
+    job = {};
+}
+
+// The next page, when there is one, no other is being made and the card did not just refuse one. True: the faces of
+// this frame wait for it.
+bool ask_page()
+{
+    PageJob& job = g_cache->job;
+    if (job.page != kPages)
+        return true;
+    if (g_cache->refused && Device.dwTimeContinual - g_cache->refused_at < kRefused)
+        return false;
+    u32 page = 0;
+    while (page < kPages && g_cache->squares.is_open(page))
+        ++page;
+    if (page == kPages)
+        return false;
+    job.page = page;
+    job.task = TaskScheduler->AddJob(JobPriority::High, "lamp shadows: page",
+        [&image = job.image, &desc = std::as_const(g_cache->page_desc), &depth = std::as_const(g_cache->depth_desc)] {
+            if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, nullptr, &image.texture)) ||
+                gvk::Failed(HW.pDevice->CreateDepthStencilView(image.texture, &depth, &image.depth)))
+                image.release();
+        });
+    return true;
+}
+
+// The least recently copied slot, none of this frame's; -1 when all are.
+s32 oldest_slot()
+{
+    s32 oldest = -1;
+    for (s32 i = 0; i < s32(g_cache->slots.size()); ++i)
+    {
+        const LampSlot& s = g_cache->slots[i];
+        if (s.owner && s.used != Device.dwFrame && (oldest < 0 || s.used < g_cache->slots[oldest].used))
+            oldest = i;
+    }
+    return oldest;
+}
+
+// A slot for the light, -1 when there is none this frame. A slot no face has used for long makes way first, then the
+// cache takes another page, and with all of them open the least recently used slots go.
 s32 alloc_slot(light* L, u32 face)
 {
-    u32 size = kMinSlot;
-    while (size < face)
-        size <<= 1;
-    const u32 level = level_of(size);
-    std::pair<u16, u16> square;
-    while (!take_square(level, square))
+    const u32 side = SlotPages::side_for(face);
+    SlotPages::Square square;
+    while (!g_cache->squares.take(side, square))
     {
-        s32 oldest = -1;
-        for (s32 i = 0; i < s32(g_slots.size()); ++i)
-        {
-            const Slot& s = g_slots[i];
-            if (s.owner && s.used != Device.dwFrame && (oldest < 0 || s.used < g_slots[oldest].used))
-                oldest = i;
-        }
+        const s32 oldest = oldest_slot();
+        const bool idle = oldest >= 0 && Device.dwTimeContinual - g_cache->slots[oldest].used_at >= kHeld;
+        if (!idle && ask_page())
+            return -1;
         if (oldest < 0)
             return -1;
         free_slot(oldest);
     }
     s32 index;
-    if (!g_free_slots.empty())
+    if (!g_cache->free_slots.empty())
     {
-        index = g_free_slots.back();
-        g_free_slots.pop_back();
+        index = g_cache->free_slots.back();
+        g_cache->free_slots.pop_back();
     }
     else
     {
-        index = s32(g_slots.size());
-        g_slots.emplace_back();
+        index = s32(g_cache->slots.size());
+        g_cache->slots.emplace_back();
     }
-    g_slots[index] = { L, square.first, square.second, u16(size), Device.dwFrame };
+    g_cache->slots[index] = { L, square };
     return index;
+}
+
+void touch(LampSlot& slot)
+{
+    slot.used = Device.dwFrame;
+    slot.used_at = g_cache->pages[slot.square.page].used_at = Device.dwTimeContinual;
 }
 
 bool same(const Fmatrix& a, const Fmatrix& b)
@@ -159,20 +199,90 @@ bool same(const Fmatrix& a, const Fmatrix& b)
     return true;
 }
 
-void draw_quad(CBackend& cmd_list, float x, float y, float size, float clear)
+// Over the viewport: the face's square from the slot's corner on, or the far plane.
+void draw_quad(CBackend& cmd_list, const LampSlot& slot, u32 size, bool clear)
 {
-    RImplementation.Target->phase_smap_cache_quad(cmd_list, x, y, size, clear);
+    const SlotPages::Square& square = slot.square;
+    cmd_list.set_CullMode(CULL_NONE);
+    cmd_list.set_Element(g_cache->pages[square.page].shader->E[0]);
+    cmd_list.set_c("da_smap_blit", float(square.x), float(square.y), float(size), clear ? 1.f : 0.f);
+    cmd_list.set_Geometry(g_cache->quad);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, 0, 0, 4, 0, 2);
+    cmd_list.set_CullMode(CULL_CCW);
 }
 } // namespace
 
-void CRenderTarget::phase_smap_cache_quad(CBackend& cmd_list, float x, float y, float size, float clear)
+void da_smap_cache_create(const CRT& live)
 {
-    cmd_list.set_CullMode(CULL_NONE);
-    cmd_list.set_Element(s_smap_cache->E[0]);
-    cmd_list.set_c("da_smap_blit", x, y, size, clear);
-    cmd_list.set_Geometry(g_smap_cache_quad);
-    cmd_list.Render(gvk::PT_TRIANGLELIST, 0, 0, 4, 0, 2);
-    cmd_list.set_CullMode(CULL_CCW);
+    // Its shader ships with the content: an archive older than the binaries has none, and the lamps keep the stock
+    // faces then.
+    if (!shader_file_exists("da_smap_cache.ps"))
+        return;
+
+    g_cache = xr_new<LampCache>();
+    // A slot is copied into the live map texel for texel: the pages have its format.
+    live.pSurface->GetDesc(&g_cache->page_desc);
+    g_cache->page_desc.Width = g_cache->page_desc.Height = kPageSide;
+    g_cache->page_desc.ArraySize = 1;
+    gvk::DepthStencilViewDesc live_depth{};
+    live.dsv_all->GetDesc(&live_depth);
+    g_cache->depth_desc.Format = live_depth.Format;
+    g_cache->depth_desc.ViewDimension = gvk::DSV_DIMENSION_TEXTURE2D;
+
+    for (u32 i = 0; i < kPages; ++i)
+    {
+        LampPage& page = g_cache->pages[i];
+        string32 name;
+        xr_sprintf(name, r2_RT_smap_cache "%u", i);
+        page.texture = RImplementation.Resources->_CreateTexture(name);
+        CBlender_da_smap_cache blender(name);
+        page.shader.create(&blender, "r2" DELIMITER "da_smap_cache");
+    }
+
+    FVF::TL quad[4];
+    quad[0].set(-1.f, 1.f, 0.f, 1.f, 0u, 0.f, 0.f);
+    quad[1].set(-1.f, -1.f, 0.f, 0.f, 0u, 0.f, 0.f);
+    quad[2].set(1.f, 1.f, 1.f, 1.f, 0u, 0.f, 0.f);
+    quad[3].set(1.f, -1.f, 1.f, 0.f, 0u, 0.f, 0.f);
+    g_cache->quad_vertices.Create(sizeof(quad));
+    memcpy(g_cache->quad_vertices.Map(), quad, sizeof(quad));
+    g_cache->quad_vertices.Unmap(true);
+    g_cache->quad.create(FVF::F_TL, g_cache->quad_vertices, RImplementation.QuadIB);
+}
+
+void da_smap_cache_destroy()
+{
+    if (!g_cache)
+        return;
+    da_smap_cache_empty();
+    g_cache->quad.destroy();
+    g_cache->quad_vertices.Release();
+    xr_delete(g_cache);
+}
+
+void da_smap_cache_frame()
+{
+    if (!g_cache)
+        return;
+    PageJob& job = g_cache->job;
+    if (job.page != kPages && TaskScheduler->IsFinished(job.task))
+    {
+        g_cache->refused = !job.image.texture;
+        g_cache->refused_at = Device.dwTimeContinual;
+        if (job.image.texture)
+        {
+            LampPage& page = g_cache->pages[job.page];
+            page.image = job.image;
+            page.image.texture->SetDebugName(page.texture->cName.c_str());
+            page.texture->surface_set(page.image.texture);
+            page.used_at = Device.dwTimeContinual;
+            g_cache->squares.open(job.page);
+        }
+        job = {};
+    }
+    for (u32 i = 0; i < kPages; ++i)
+        if (g_cache->squares.is_open(i) && Device.dwTimeContinual - g_cache->pages[i].used_at >= kHeld)
+            close_page(i);
 }
 
 u32 da_smap_cache_size(u32 raw, u32 previous)
@@ -199,13 +309,18 @@ u32 da_smap_cache_size(u32 raw, u32 previous)
 static u32 g_counts[3]{}, g_counted_frame = 0, g_moving = 0, g_full = 0, g_texels = 0;
 static void count(DaSmapCache mode)
 {
-    if (ps_r__light_shadow_cache < 2)
+    if (ps_r__light_shadow_cache < 2 || !g_cache)
         return;
     if (g_counted_frame != Device.dwFrame)
     {
         if (g_counted_frame % 60 == 0 && g_counted_frame)
-            Msg("* [smap cache] frame %u: stock %u (moving %u, no room %u), fill %u, use %u, %u Mtexel of faces",
-                g_counted_frame, g_counts[0], g_moving, g_full, g_counts[1], g_counts[2], g_texels >> 20);
+        {
+            u32 pages = 0;
+            for (u32 i = 0; i < kPages; ++i)
+                pages += g_cache->squares.is_open(i);
+            Msg("* [smap cache] frame %u: stock %u (moving %u, no room %u), fill %u, use %u, %u Mtexel of faces, %u of %u pages",
+                g_counted_frame, g_counts[0], g_moving, g_full, g_counts[1], g_counts[2], g_texels >> 20, pages, kPages);
+        }
         g_counts[0] = g_counts[1] = g_counts[2] = g_moving = g_full = g_texels = 0;
         g_counted_frame = Device.dwFrame;
     }
@@ -228,14 +343,12 @@ static DaSmapCache decide(light* L)
     // How long the face has held still: a swinging lamp or the torch never settles and keeps the stock face.
     c.still = same(c.last, L->X.S.combine) ? c.still + 1 : 0;
     c.last = L->X.S.combine;
-    if (!ps_r__light_shadow_cache || !RImplementation.Target->s_smap_cache)
+    if (!ps_r__light_shadow_cache || !g_cache)
         return DaSmapCache::off;
-    if (!g_started)
-        reset_atlas();
 
-    if (c.slot >= 0 && g_slots[c.slot].owner == L && c.size == L->X.S.size && same(c.combine, L->X.S.combine))
+    if (c.slot >= 0 && c.size == L->X.S.size && same(c.combine, L->X.S.combine))
     {
-        g_slots[c.slot].used = Device.dwFrame;
+        touch(g_cache->slots[c.slot]);
         c.mode = u8(DaSmapCache::use);
         return DaSmapCache::use;
     }
@@ -245,9 +358,9 @@ static DaSmapCache decide(light* L)
         ++g_moving;
         return DaSmapCache::off;
     }
-    if (c.slot >= 0 && g_slots[c.slot].owner == L && g_slots[c.slot].size < L->X.S.size)
+    if (c.slot >= 0 && g_cache->slots[c.slot].square.side < L->X.S.size)
         free_slot(c.slot);
-    if (c.slot < 0 || g_slots[c.slot].owner != L)
+    if (c.slot < 0)
         c.slot = alloc_slot(L, L->X.S.size);
     if (c.slot < 0)
     {
@@ -256,39 +369,49 @@ static DaSmapCache decide(light* L)
     }
     c.size = L->X.S.size;
     c.combine = L->X.S.combine;
-    g_slots[c.slot].used = Device.dwFrame;
+    touch(g_cache->slots[c.slot]);
     c.mode = u8(DaSmapCache::fill);
     return DaSmapCache::fill;
 }
 
 void da_smap_cache_fill_begin(CBackend& cmd_list, light* L)
 {
-    auto& target = *RImplementation.Target;
-    const Slot& slot = g_slots[L->smap_cache.slot];
-    cmd_list.set_pass_targets(target.rt_smap_surf, nullptr, nullptr, target.rt_smap_cache);
-    cmd_list.SetViewport({ float(slot.x), float(slot.y), float(L->X.S.size), float(L->X.S.size), 0.f, 1.f });
+    const LampSlot& slot = g_cache->slots[L->smap_cache.slot];
+    const u32 size = L->X.S.size;
+    RImplementation.Target->u_setrt(cmd_list, kPageSide, kPageSide, nullptr, nullptr, nullptr, g_cache->pages[slot.square.page].image.depth);
+    cmd_list.SetViewport({ float(slot.square.x), float(slot.square.y), float(size), float(size), 0.f, 1.f });
     cmd_list.set_Stencil(FALSE);
     cmd_list.set_ColorWriteEnable(FALSE);
-    draw_quad(cmd_list, 0.f, 0.f, float(L->X.S.size), 1.f);
+    draw_quad(cmd_list, slot, size, true);
 }
 
 void da_smap_cache_copy(CBackend& cmd_list, light* L)
 {
-    const Slot& slot = g_slots[L->smap_cache.slot];
-    draw_quad(cmd_list, float(slot.x), float(slot.y), float(L->X.S.size), 0.f);
+    draw_quad(cmd_list, g_cache->slots[L->smap_cache.slot], L->X.S.size, false);
 }
 
 void da_smap_cache_release(light* L)
 {
-    const s32 index = L->smap_cache.slot;
-    if (index >= 0 && index < s32(g_slots.size()) && g_slots[index].owner == L)
-        free_slot(index);
-    L->smap_cache.slot = -1;
+    if (L->smap_cache.slot >= 0)
+        free_slot(L->smap_cache.slot);
 }
 
-void da_smap_cache_reset()
+void da_smap_cache_forget()
 {
-    if (g_started)
-        reset_atlas();
+    if (!g_cache)
+        return;
+    for (s32 i = 0; i < s32(g_cache->slots.size()); ++i)
+        if (g_cache->slots[i].owner)
+            free_slot(i);
+}
+
+void da_smap_cache_empty()
+{
+    if (!g_cache)
+        return;
+    drop_job();
+    for (u32 i = 0; i < kPages; ++i)
+        if (g_cache->squares.is_open(i))
+            close_page(i);
 }
 } // namespace xray::render

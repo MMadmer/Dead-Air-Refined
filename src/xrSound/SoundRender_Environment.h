@@ -1,7 +1,7 @@
 #pragma once
 
 // refs
-class CSoundRender_Environment : public CSound_environment
+class CSoundRender_Environment
 {
 public:
     u32 version;
@@ -23,7 +23,6 @@ public:
 
     CSoundRender_Environment();
     ~CSoundRender_Environment();
-    void set_identity();
     void set_default();
     void clamp();
     void lerp(CSoundRender_Environment& A, CSoundRender_Environment& B, float f);

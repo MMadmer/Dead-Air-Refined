@@ -41,6 +41,8 @@ public:
     [[nodiscard]] u32 frames() const { return m_frames; }
     // The first comment, where the game keeps the parameters of a sound; empty without one.
     [[nodiscard]] std::span<const u8> comment() const;
+    // The value of a comment that has a name; null without one.
+    [[nodiscard]] pcstr comment(pcstr name) const;
 
     // That much of its ends is silence from now on.
     void cut(const SoundCut& cut) { m_cut = cut; }

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "SoundAcoustics.h"
+#include "SoundPace.h"
 
 #include "xrCommon/xr_vector.h"
 #include "xrCore/_random.h"
@@ -24,7 +25,7 @@ public:
     };
 
     void reset() { *this = {}; }
-    void update(const SoundGeometry& geometry, const Fvector& listener);
+    void update(const SoundGeometry& geometry, const Fvector& listener, float dt);
     // From any thread, between two updates.
     [[nodiscard]] Way find(const SoundGeometry& geometry, const Fvector& listener, const Fvector& source) const;
 
@@ -49,6 +50,8 @@ private:
     xr_vector<Point> m_points;
     xr_vector<u32> m_order; // for finish(), kept for its memory
     u32 m_checked{}, m_state{}, m_to_check{}, m_to_grow{}, m_rays{};
+    SoundPace m_checking, m_growing;
+    float m_quiet{}; // seconds since the listener has gone a step or anything has moved
 
     void check(const SoundGeometry& geometry, u32 count);
     void grow(const SoundGeometry& geometry);

@@ -1,7 +1,27 @@
 #pragma once
 
+namespace gvk
+{
+namespace impl
+{
+class TransientHeap;
+}
+using impl::TransientHeap;
+} // namespace gvk
+
 namespace xray::render
 {
+class FrameMemory;
+enum class FrameTarget : u8;
+
+// The share of a heap a target lies in (FrameMemory.h); without a heap its memory is its own.
+struct TargetPlace
+{
+    gvk::TransientHeap* heap = nullptr;
+    u64 offset = 0;
+    u32 passes = 0; // of the frame, that the share is its own in (frame_target_life)
+};
+
 //////////////////////////////////////////////////////////////////////////
 class CRT : public xr_resource_named
 {
@@ -20,7 +40,8 @@ public:
 
     CRT() = default;
     ~CRT();
-    void create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num = 1, Flags32 flags = {});
+    void create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num = 1, Flags32 flags = {},
+        const TargetPlace& place = {});
     void destroy();
     void reset_begin();
     void reset_end();
@@ -54,6 +75,8 @@ public:
 struct resptrcode_crt : public resptr_base<CRT>
 {
     void create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num = 1, Flags32 flags = {});
+    // A target of a part of the frame, in the memory such targets share; none where the renderer has no use for it.
+    void create(const FrameMemory& memory, FrameTarget target);
     void destroy() { _set(nullptr); }
 };
 using ref_rt = resptr_core<CRT, resptrcode_crt>;

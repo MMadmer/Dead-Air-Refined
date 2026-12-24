@@ -19,72 +19,37 @@
 #include "ef_primary.h"
 #include "alife_human_brain.h"
 
-IC CLASS_ID CBaseFunction::clsid_member_item() const
+namespace
 {
-    CLASS_ID result;
-    if (ef_storage().non_alife().member_item())
-        result = ef_storage().non_alife().member_item()->CLS_ID;
-    else
-    {
-        VERIFY2(ef_storage().alife().member_item(), "No object specified for evaluation function");
-        result = ef_storage().alife().member_item()->m_tClassID;
-    }
-    return (result);
+// Asks the object of the level, else the entity of the simulation. Nothing when neither is there.
+template <typename Object, typename Entity, typename Question>
+std::optional<u32> asked_of(Object* object, Entity* entity, Question question)
+{
+    if (object)
+        return question(*object);
+    if (entity)
+        return question(*entity);
+    return std::nullopt;
 }
+} // namespace
 
-IC CLASS_ID CBaseFunction::clsid_enemy_item() const
+float CBaseFunction::unanswered() const
 {
-    CLASS_ID result;
-    if (ef_storage().non_alife().enemy_item())
-        result = ef_storage().non_alife().enemy_item()->CLS_ID;
-    else
-    {
-        VERIFY2(ef_storage().alife().enemy_item(), "No object specified for evaluation function");
-        result = ef_storage().alife().enemy_item()->m_tClassID;
-    }
-    return (result);
-}
-
-IC CLASS_ID CBaseFunction::clsid_member() const
-{
-    CLASS_ID result;
-    if (ef_storage().non_alife().member())
-        result = ef_storage().non_alife().member()->CLS_ID;
-    else
-    {
-        VERIFY2(ef_storage().alife().member(), "No object specified for evaluation function");
-        const CSE_ALifeDynamicObject* l_tpALifeDynamicObject =
-            smart_cast<const CSE_ALifeDynamicObject*>(ef_storage().alife().member());
-        VERIFY2(l_tpALifeDynamicObject, "Invalid object passed to the evaluation function");
-        result = l_tpALifeDynamicObject->m_tClassID;
-    }
-    return (result);
-}
-
-IC CLASS_ID CBaseFunction::clsid_enemy() const
-{
-    CLASS_ID result;
-    if (ef_storage().non_alife().enemy())
-        result = ef_storage().non_alife().enemy()->CLS_ID;
-    else
-    {
-        VERIFY2(ef_storage().alife().enemy(), "No object specified for evaluation function");
-        const CSE_ALifeDynamicObject* l_tpALifeDynamicObject =
-            smart_cast<const CSE_ALifeDynamicObject*>(ef_storage().alife().enemy());
-        VERIFY2(l_tpALifeDynamicObject, "Invalid object passed to the evaluation function");
-        result = l_tpALifeDynamicObject->m_tClassID;
-    }
-    return (result);
+    Msg("! Evaluation function \"%s\" is asked without the object it is about", m_caName);
+    return 0.f;
 }
 
 float CDistanceFunction::ffGetValue()
 {
-    if (ef_storage().non_alife().member())
-        return (
-            ef_storage().non_alife().member()->Position().distance_to(ef_storage().non_alife().enemy()->Position()));
-    else
-        return (ef_storage().alife().member()->base()->Position().distance_to(
-            ef_storage().alife().enemy()->base()->Position()));
+    auto& objects = ef_storage().non_alife();
+    if (objects.member() && objects.enemy())
+        return objects.member()->Position().distance_to(objects.enemy()->Position());
+
+    auto& entities = ef_storage().alife();
+    if (entities.member() && entities.enemy())
+        return entities.member()->base()->Position().distance_to(entities.enemy()->base()->Position());
+
+    return unanswered();
 }
 
 float CPersonalHealthFunction::ffGetValue()
@@ -98,7 +63,8 @@ float CPersonalHealthFunction::ffGetValue()
     {
         const CSE_ALifeMonsterAbstract* l_tpALifeMonsterAbstract =
             smart_cast<const CSE_ALifeMonsterAbstract*>(ef_storage().alife().member());
-        VERIFY3(l_tpALifeMonsterAbstract, "Invalid object passed to the evaluation function ", m_caName);
+        if (!l_tpALifeMonsterAbstract)
+            return unanswered();
         m_fMaxResultValue = l_tpALifeMonsterAbstract->g_MaxHealth();
         return (l_tpALifeMonsterAbstract->get_health());
     }
@@ -112,37 +78,28 @@ float CPersonalMoraleFunction::ffGetValue()
     {
         const CSE_ALifeMonsterAbstract* l_tpALifeMonsterAbstract =
             smart_cast<const CSE_ALifeMonsterAbstract*>(ef_storage().alife().member());
-        VERIFY3(l_tpALifeMonsterAbstract, "Invalid object passed to the evaluation function ", m_caName);
+        if (!l_tpALifeMonsterAbstract)
+            return unanswered();
         return (l_tpALifeMonsterAbstract->m_fMorale);
     }
 }
 
 float CPersonalCreatureTypeFunction::ffGetValue()
 {
-    u32 result;
-    if (ef_storage().non_alife().member())
-        result = ef_storage().non_alife().member()->ef_creature_type();
-    else
-    {
-        VERIFY2(ef_storage().alife().member(), "No object specified for evaluation function");
-        result = ef_storage().alife().member()->ef_creature_type();
-    }
+    const auto result = asked_of(ef_storage().non_alife().member(), ef_storage().alife().member(),
+        [](const auto& who) { return who.ef_creature_type(); });
+    if (!result)
+        return unanswered();
 
-    VERIFY(float(result) < m_fMaxResultValue + 1);
-    return (float(result));
+    VERIFY(float(*result) < m_fMaxResultValue + 1);
+    return float(*result);
 }
 
 u32 CPersonalWeaponTypeFunction::dwfGetWeaponType()
 {
-    u32 result;
-    if (ef_storage().non_alife().member_item())
-        result = ef_storage().non_alife().member_item()->ef_weapon_type();
-    else
-    {
-        VERIFY2(ef_storage().alife().member_item(), "No object specified for evaluation function");
-        result = ef_storage().alife().member_item()->ef_weapon_type();
-    }
-    return (result);
+    const auto result = asked_of(ef_storage().non_alife().member_item(), ef_storage().alife().member_item(),
+        [](const auto& item) { return item.ef_weapon_type(); });
+    return result ? *result : u32(unanswered());
 }
 
 float CPersonalWeaponTypeFunction::ffGetTheBestWeapon()
@@ -191,7 +148,8 @@ float CPersonalWeaponTypeFunction::ffGetValue()
             result = ffGetTheBestWeapon();
     else
     {
-        VERIFY2(ef_storage().alife().member(), "No object specified for evaluation function");
+        if (!ef_storage().alife().member())
+            return unanswered();
         if (ef_storage().alife().member()->natural_weapon())
             result = (float)ef_storage().alife().member()->ef_weapon_type();
         else
@@ -209,7 +167,8 @@ float CPersonalAccuracyFunction::ffGetValue()
     {
         const CSE_ALifeMonsterAbstract* l_tpALifeMonsterAbstract =
             smart_cast<const CSE_ALifeMonsterAbstract*>(ef_storage().alife().member());
-        VERIFY3(l_tpALifeMonsterAbstract, "Invalid object passed to the evaluation function ", m_caName);
+        if (!l_tpALifeMonsterAbstract)
+            return unanswered();
         return (l_tpALifeMonsterAbstract->m_fAccuracy);
     }
 }
@@ -222,7 +181,8 @@ float CPersonalIntelligenceFunction::ffGetValue()
     {
         const CSE_ALifeMonsterAbstract* l_tpALifeMonsterAbstract =
             smart_cast<const CSE_ALifeMonsterAbstract*>(ef_storage().alife().member());
-        VERIFY3(l_tpALifeMonsterAbstract, "Invalid object passed to the evaluation function ", m_caName);
+        if (!l_tpALifeMonsterAbstract)
+            return unanswered();
         return (l_tpALifeMonsterAbstract->m_fIntelligence);
     }
 }
@@ -277,14 +237,18 @@ float CEnemyAnomalityFunction::ffGetValue()
 
 float CGraphPointType0::ffGetValue()
 {
-    return (ai().game_graph().vertex(ef_storage().alife().member_item()->m_tGraphID)->vertex_type()[0]);
+    const CSE_ALifeObject* object = ef_storage().alife().member_item();
+    if (!object)
+        return unanswered();
+    return (ai().game_graph().vertex(object->m_tGraphID)->vertex_type()[0]);
 }
 
 float CPersonalEyeRange::ffGetValue()
 {
     const CSE_ALifeMonsterAbstract* l_tpALifeMonsterAbstract =
         smart_cast<const CSE_ALifeMonsterAbstract*>(ef_storage().alife().member());
-    VERIFY3(l_tpALifeMonsterAbstract, "Invalid object passed to the evaluation function ", m_caName);
+    if (!l_tpALifeMonsterAbstract)
+        return unanswered();
     return (l_tpALifeMonsterAbstract->m_fEyeRange);
 }
 
@@ -292,7 +256,8 @@ float CPersonalMaxHealth::ffGetValue()
 {
     CSE_ALifeMonsterAbstract* l_tpALifeMonsterAbstract =
         smart_cast<CSE_ALifeMonsterAbstract*>(ef_storage().alife().member());
-    VERIFY3(l_tpALifeMonsterAbstract, "Invalid object passed to the evaluation function ", m_caName);
+    if (!l_tpALifeMonsterAbstract)
+        return unanswered();
     const CSE_ALifeGroupAbstract* l_tpALifeGroupAbstract =
         smart_cast<const CSE_ALifeGroupAbstract*>(ef_storage().alife().member());
     if (!l_tpALifeGroupAbstract)
@@ -332,16 +297,13 @@ u32 CPersonalMaxHealth::dwfGetDiscreteValue(u32 dwDiscretizationValue)
 
 float CEquipmentType::ffGetValue()
 {
-    u32 result;
-    if (ef_storage().non_alife().member_item())
-        result = ef_storage().non_alife().member_item()->ef_equipment_type();
-    else
-    {
-        VERIFY2(ef_storage().alife().member_item(), "No object specified for evaluation function");
-        result = ef_storage().alife().member_item()->ef_equipment_type();
-    }
-    VERIFY(float(result) < m_fMaxResultValue + 1.f);
-    return (float(result));
+    const auto result = asked_of(ef_storage().non_alife().member_item(), ef_storage().alife().member_item(),
+        [](const auto& item) { return item.ef_equipment_type(); });
+    if (!result)
+        return unanswered();
+
+    VERIFY(float(*result) < m_fMaxResultValue + 1.f);
+    return float(*result);
 }
 
 float CItemDeterioration::ffGetValue()
@@ -359,7 +321,8 @@ float CItemDeterioration::ffGetValue()
     {
         const CSE_ALifeInventoryItem* l_tpALifeInventoryItem =
             smart_cast<const CSE_ALifeInventoryItem*>(ef_storage().alife().member_item());
-        R_ASSERT2(l_tpALifeInventoryItem, "Non-item object specified for the ItemDeterioration evaluation function");
+        if (!l_tpALifeInventoryItem)
+            return unanswered();
         return (l_tpALifeInventoryItem->m_fDeteriorationValue);
     }
 }
@@ -375,7 +338,8 @@ float CEquipmentPreference::ffGetValue()
     {
         CSE_ALifeHumanAbstract* l_tpALifeHumanAbstract =
             smart_cast<CSE_ALifeHumanAbstract*>(ef_storage().alife().member());
-        R_ASSERT2(l_tpALifeHumanAbstract, "Non-human object in EquipmentPreference evaluation function");
+        if (!l_tpALifeHumanAbstract)
+            return unanswered();
         return (l_tpALifeHumanAbstract->brain()
                     .m_cpEquipmentPreferences[ef_storage().m_pfEquipmentType->dwfGetDiscreteValue()]);
     }
@@ -383,16 +347,13 @@ float CEquipmentPreference::ffGetValue()
 
 float CMainWeaponType::ffGetValue()
 {
-    u32 result;
-    if (ef_storage().non_alife().member_item())
-        result = ef_storage().non_alife().member_item()->ef_main_weapon_type();
-    else
-    {
-        VERIFY2(ef_storage().alife().member_item(), "No object specified for evaluation function");
-        result = ef_storage().alife().member_item()->ef_main_weapon_type();
-    }
-    VERIFY(float(result) < m_fMaxResultValue + 1.f);
-    return (float(result));
+    const auto result = asked_of(ef_storage().non_alife().member_item(), ef_storage().alife().member_item(),
+        [](const auto& item) { return item.ef_main_weapon_type(); });
+    if (!result)
+        return unanswered();
+
+    VERIFY(float(*result) < m_fMaxResultValue + 1.f);
+    return float(*result);
 }
 
 float CMainWeaponPreference::ffGetValue()
@@ -406,7 +367,8 @@ float CMainWeaponPreference::ffGetValue()
     {
         CSE_ALifeHumanAbstract* l_tpALifeHumanAbstract =
             smart_cast<CSE_ALifeHumanAbstract*>(ef_storage().alife().member());
-        R_ASSERT2(l_tpALifeHumanAbstract, "Non-human object in EquipmentPreference evaluation function");
+        if (!l_tpALifeHumanAbstract)
+            return unanswered();
         return (l_tpALifeHumanAbstract->brain()
                     .m_cpMainWeaponPreferences[ef_storage().m_pfMainWeaponType->dwfGetDiscreteValue(
                         iFloor(ef_storage().m_pfMainWeaponType->ffGetMaxResultValue() + .5f))]);
@@ -424,7 +386,8 @@ float CItemValue::ffGetValue()
     {
         const CSE_ALifeInventoryItem* l_tpALifeInventoryItem =
             smart_cast<const CSE_ALifeInventoryItem*>(ef_storage().alife().member_item());
-        R_ASSERT2(l_tpALifeInventoryItem, "Non-item object specified for the ItemDeterioration evaluation function");
+        if (!l_tpALifeInventoryItem)
+            return unanswered();
         return (float(l_tpALifeInventoryItem->m_dwCost));
     }
 }
@@ -462,16 +425,13 @@ u32 CWeaponAmmoCount::dwfGetDiscreteValue(u32 dwDiscretizationValue)
 
 float CEnemyAnomalyType::ffGetValue()
 {
-    u32 result;
-    if (ef_storage().non_alife().enemy())
-        result = ef_storage().non_alife().enemy()->ef_anomaly_type();
-    else
-    {
-        VERIFY2(ef_storage().alife().enemy(), "No object specified for evaluation function");
-        result = ef_storage().alife().enemy()->ef_anomaly_type();
-    }
-    VERIFY(float(result) < m_fMaxResultValue + 1.f);
-    return (float(result));
+    const auto result = asked_of(ef_storage().non_alife().enemy(), ef_storage().alife().enemy(),
+        [](const auto& who) { return who.ef_anomaly_type(); });
+    if (!result)
+        return unanswered();
+
+    VERIFY(float(*result) < m_fMaxResultValue + 1.f);
+    return float(*result);
 }
 
 float CDetectorType::ffGetValue()
@@ -495,7 +455,8 @@ float CDetectorType::ffGetValue()
             result = ef_storage().non_alife().member_item()->ef_detector_type();
     else
     {
-        VERIFY2(ef_storage().alife().member(), "No object specified for evaluation function");
+        if (!ef_storage().alife().member())
+            return unanswered();
         if (ef_storage().alife().member()->natural_detector())
             result = ef_storage().alife().member()->ef_detector_type();
         else
@@ -508,7 +469,8 @@ float CDetectorType::ffGetValue()
 float CEnemyDistanceToGraphPoint::ffGetValue()
 {
     CSE_ALifeDynamicObject* l_tpALifeDynamicObject = smart_cast<CSE_ALifeDynamicObject*>(ef_storage().alife().enemy());
-    R_ASSERT3(l_tpALifeDynamicObject, "Invalid object passed to the evaluation function ", m_caName);
+    if (!l_tpALifeDynamicObject)
+        return unanswered();
     if (l_tpALifeDynamicObject->m_fDistance < 5.f)
         return (0);
     if (l_tpALifeDynamicObject->m_fDistance < 10.f)

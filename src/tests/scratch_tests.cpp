@@ -54,6 +54,22 @@ TEST(scratch, lists_of_a_scope_grow_side_by_side)
     CHECK(!strangers(first, 0));
 }
 
+TEST(scratch, a_list_takes_the_items_of_another)
+{
+    const ScratchScope scratch;
+    ScratchVector<u32> list(scratch), other(scratch);
+    list.append_range(std::vector<u32>{});
+    CHECK(list.empty());
+    count_up(list, 0, 3);
+    count_up(other, 3, 1); // so that the list cannot grow where it lies
+    std::vector<u32> more(500);
+    std::ranges::generate(more, [next = 3u]() mutable { return next++; });
+    list.append_range(more);
+    CHECK(list.size() == 503 && !strangers(list, 0));
+    other.append_range(list);
+    CHECK(other.size() == 504 && std::equal(list.begin(), list.end(), other.begin() + 1));
+}
+
 TEST(scratch, an_item_of_the_list_itself_is_added_while_it_moves)
 {
     const ScratchScope scratch;

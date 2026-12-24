@@ -44,6 +44,7 @@
 
 #include "MessageBox/UIMessageBox.h"
 
+#include "xrScriptEngine/script_enum.hpp"
 #include "xrScriptEngine/script_space.hpp"
 
 void UIStyleManager::script_register(lua_State* luaState)
@@ -650,8 +651,17 @@ void CUIStatic::script_register(lua_State* luaState)
             })
             .def("GetTextColor", &CUIStatic::GetTextColor)
             .def("SetTextComplexMode", &CUIStatic::SetTextComplexMode)
-            .def("SetTextAlignment", &CUIStatic::SetTextAlignment)
-            .def("SetVTextAlignment", &CUIStatic::SetVTextAlignment)
+            .def("SetTextAlignment", +[](CUIStatic* self, ETextAlignment align)
+            {
+                if (script_value_known("CUIStatic : SetTextAlignment", align,
+                        { CGameFont::alLeft, CGameFont::alRight, CGameFont::alCenter }))
+                    self->SetTextAlignment(align);
+            })
+            .def("SetVTextAlignment", +[](CUIStatic* self, EVTextAlignment align)
+            {
+                if (script_value_known("CUIStatic : SetVTextAlignment", align, { valTop, valCenter, valBottom }))
+                    self->SetVTextAlignment(align);
+            })
 
             .def("AdjustHeightToText", &CUIStatic::AdjustHeightToText)
             .def("AdjustWidthToText", &CUIStatic::AdjustWidthToText)
@@ -689,6 +699,10 @@ void CUIStatic::script_register(lua_State* luaState)
 
             .def("SetTextAlign", +[](CUIStatic* self, u32 align)
             {
+                if (!script_value_known<u32>("CUIStatic : SetTextAlign", align,
+                        { CGameFont::alLeft, CGameFont::alRight, CGameFont::alCenter }))
+                    return;
+
                 self->TextItemControl()->SetTextAlignment(static_cast<ETextAlignment>(align));
                 self->TextItemControl()->GetFont()->SetAligment(static_cast<CGameFont::EAligment>(align));
             })

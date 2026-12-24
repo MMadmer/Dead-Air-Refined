@@ -19,6 +19,9 @@
 
 namespace ContentResolver
 {
+// Where a bundle, or a file of the game itself, lies in the installation.
+std::filesystem::path Installed(const ContentPaths::Layout& paths, const ContentManifest::Bundle& bundle);
+
 // Why a declared bundle is not usable. The distinction survives into the UI because it decides
 // what the player is told, and into the log because it decides what a bug report is about.
 enum class Fault
@@ -80,6 +83,11 @@ struct Options
     // which exists precisely to re-read what the cache claims. The file itself is left alone:
     // a pass that is cancelled halfway must not cost the next launch a full rehash.
     bool trustCache{true};
+
+    // Whether the bytes of the game's own files are looked at. Without it one that is there is taken as it is, whatever
+    // it holds: a mod may have replaced it, and that is the player's right. A check the player asked for looks.
+    bool checkGame{false};
+
     // Consulted between files so a cancelled wizard page does not have to wait out a 5 GB pass.
     std::stop_token cancel;
 };

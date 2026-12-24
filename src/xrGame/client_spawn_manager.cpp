@@ -133,17 +133,15 @@ void CClientSpawnManager::callback(CSpawnCallback& spawn_callback, IGameObject* 
 
 void CClientSpawnManager::callback(IGameObject* object)
 {
-    REQUEST_REGISTRY::iterator I = m_registry.find(object->ID());
-    if (I == m_registry.end())
-        return;
-
-    REQUESTED_REGISTRY::iterator i = (*I).second.begin();
-    REQUESTED_REGISTRY::iterator e = (*I).second.end();
-    for (; i != e; ++i)
-        callback((*i).second, object);
-
-    (*I).second.clear();
-    m_registry.erase(I);
+    // What is called may ask for another callback or take one back, so each has left the registry before it is called.
+    const ALife::_OBJECT_ID id = object->ID();
+    for (auto I = m_registry.find(id); I != m_registry.end(); I = m_registry.find(id))
+    {
+        auto requested = (*I).second.extract((*I).second.begin());
+        if ((*I).second.empty())
+            m_registry.erase(I);
+        callback(requested.mapped(), object);
+    }
 }
 
 void CClientSpawnManager::merge_spawn_callbacks(CSpawnCallback& new_callback, CSpawnCallback& old_callback)

@@ -15,6 +15,8 @@ namespace
 constexpr float kRainGuard = 8.f;
 // Between two frames that redraw what moves in the map, milliseconds.
 constexpr u32 kRainRefresh = 66;
+// How long the maps outlast the last of the rain, milliseconds: a shower that stops and starts makes them once.
+constexpr u32 kRainMapsHeld = 60000;
 
 // Straight down on the square: x stays, z is the map's up, the depth grows with the way down.
 Fmatrix rain_view(const Fvector& middle, float half)
@@ -39,6 +41,30 @@ void render_rain::forget()
     trees.clear();
 }
 
+void render_rain::hold_maps(bool wanted)
+{
+    CRenderTarget& T = *RImplementation.Target;
+    if (wanted)
+    {
+        wanted_at = Device.dwTimeContinual;
+        if (T.rt_smap_rain)
+            return;
+        const u32 size = RImplementation.o.rain_smapsize;
+        T.rt_smap_rain.create(r2_RT_smap_rain, size, size, RImplementation.o.smap_format);
+        T.rt_smap_rain_static.create(r2_RT_smap_rain_static, size, size, RImplementation.o.smap_format);
+        T.rt_smap_rain_cover.create(r2_RT_smap_rain_cover, size, size, RImplementation.o.smap_format);
+    }
+    else
+    {
+        if (!T.rt_smap_rain || Device.dwTimeContinual - wanted_at < kRainMapsHeld)
+            return;
+        T.rt_smap_rain.destroy();
+        T.rt_smap_rain_static.destroy();
+        T.rt_smap_rain_cover.destroy();
+    }
+    forget();
+}
+
 void render_rain::init()
 {
     // (Snow wets nothing; what falls asks for the map in either season.)
@@ -46,7 +72,9 @@ void render_rain::init()
     rain_factor = env::frame().weather.wetness;
     wet = ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF) && rain_factor >= EPS_L;
     o.active = false;
-    if (!wet && !da_rain_sheet_falls())
+    const bool wanted = wet || da_rain_sheet_falls();
+    hold_maps(wanted);
+    if (!wanted)
         return;
 
     // The square holds the radius the wet look fades over and the drops with the ways they came down, wherever the

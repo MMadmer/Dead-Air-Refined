@@ -26,7 +26,7 @@ struct SDaWaterImpactCfg
     float drain_radius_max{4.0f};
     float deep_threshold{0.45f};
     float mid_threshold{0.20f};
-    // Rings from feet and bodies (step_manager.cpp, physics_game.cpp).
+    // Rings from feet and bodies (surface_fx.cpp).
     float ring_radius_step{1.6f};
     float ring_radius_object_min{0.7f};
     float ring_radius_object_max{2.4f};

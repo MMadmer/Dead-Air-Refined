@@ -26,6 +26,7 @@
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_autolod.h"
+#include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/MotionSets.h"
 #include "xrAssets/Cooked.h"
 
@@ -708,7 +709,6 @@ float ps_r__tf_Mipbias = 0.0f;
 
 // The r1_ settings. r1_dlights_clip, r1_glows_per_frame and r1_dynamic_lights are written by the presets and read by
 // nothing.
-Flags32 ps_r1_flags = {R1FLAG_DLIGHTS};
 float ps_r1_dlights_clip = 40.f;
 float ps_r1_pps_u = 0.f;
 float ps_r1_pps_v = 0.f;
@@ -724,14 +724,10 @@ bool ps_r2_advanced_pp = true; // advanced post process and effects
 float ps_r2_ssaLOD_A = 64.f;
 float ps_r2_ssaLOD_B = 48.f;
 
-Flags32 ps_r2_ls_flags = {R2FLAG_SUN | R2FLAG_EXP_SPLIT_SCENE | R2FLAG_EXP_MT_CALC |
-    R3FLAG_DYN_WET_SURF | R3FLAG_VOLUMETRIC_SMOKE
-    | R2FLAG_DETAIL_BUMP | R2FLAG_DOF | R2FLAG_SOFT_PARTICLES | R2FLAG_SOFT_WATER |
-    R2FLAG_STEEP_PARALLAX | R2FLAG_SUN_FOCUS | R2FLAG_SUN_TSM | R2FLAG_TONEMAP | R2FLAG_VOLUMETRIC_LIGHTS};
+Flags32 ps_r2_ls_flags = {R2FLAG_SUN | R3FLAG_DYN_WET_SURF | R3FLAG_VOLUMETRIC_SMOKE | R2FLAG_DETAIL_BUMP | R2FLAG_DOF |
+    R2FLAG_SOFT_PARTICLES | R2FLAG_SOFT_WATER | R2FLAG_STEEP_PARALLAX | R2FLAG_TONEMAP | R2FLAG_VOLUMETRIC_LIGHTS};
 
-Flags32 ps_r2_ls_flags_ext = {
-    R2FLAGEXT_ENABLE_TESSELLATION | R3FLAGEXT_SSR_HALF_DEPTH |
-    R3FLAGEXT_SSR_JITTER};
+Flags32 ps_r2_ls_flags_ext = {R2FLAGEXT_ENABLE_TESSELLATION | R3FLAGEXT_SSR_JITTER};
 
 float ps_r2_df_parallax_h = 0.02f;
 float ps_r2_df_parallax_range = 75.f;
@@ -1077,6 +1073,8 @@ static void da_vram_census(pcstr)
 {
     if (HW.pDevice)
         gvk::LogMemoryCensus(HW.pDevice);
+    if (RImplementation.Target)
+        RImplementation.Target->frame_memory->report();
     if (RImplementation.Resources)
         RImplementation.Resources->LogTextureUse();
 }
@@ -1706,7 +1704,6 @@ public:
     CCC_memory_stats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
     void Execute(LPCSTR /*args*/) override
     {
-        // TODO: OGL: Implement memory usage statistics.
         u32 m_base = 0;
         u32 c_base = 0;
         u32 m_lmaps = 0;
@@ -2031,18 +2028,18 @@ void xrRender_initconsole()
     }
     CMD4(CCC_RuntimeInteger, "r__sun_cache_ms", &ps_r__sun_cache_ms, 0, 1000);
 
-    // The r1_ settings. r1_dlights_clip, r1_glows_per_frame, r1_detail_textures and r1_dynamic_lights change nothing
-    // any more; they stay so the lines of rspec_*.ltx and of a player's user.ltx still parse.
-    CMD3(CCC_Mask, "r1_dlights", &ps_r1_flags, R1FLAG_DLIGHTS);
+    // The r1_ settings. r1_dlights_clip, r1_glows_per_frame and r1_dynamic_lights change nothing any more; they keep a
+    // number and its bounds for the menus of mods that put a slider over them.
+    CMD1(CCC_Retired, "r1_dlights");
     CMD4(CCC_Float, "r1_dlights_clip", &ps_r1_dlights_clip, 10.f, 150.f);
     CMD4(CCC_Float, "r1_pps_u", &ps_r1_pps_u, -1.f, +1.f);
     CMD4(CCC_Float, "r1_pps_v", &ps_r1_pps_v, -1.f, +1.f);
     CMD4(CCC_Integer, "r1_force_geomx", &ps_r1_force_geomx, 0, 1);
     CMD4(CCC_Integer, "r1_glows_per_frame", &ps_r1_GlowsPerFrame, 2, 32);
-    CMD3(CCC_Mask, "r1_detail_textures", &ps_r2_ls_flags, R1FLAG_DETAIL_TEXTURES);
+    CMD1(CCC_Retired, "r1_detail_textures");
     CMD4(CCC_Integer, "r1_dynamic_lights", &ps_r1_dynamic_lights, 0, 1);
-    CMD3(CCC_Mask, "r1_ffp", &ps_r1_flags, R1FLAG_FFP);
-    CMD3(CCC_Mask, "r1_ffp_lightmaps", &ps_r1_flags, R1FLAG_FFP_LIGHTMAPS);
+    CMD1(CCC_Retired, "r1_ffp");
+    CMD1(CCC_Retired, "r1_ffp_lightmaps");
 
     // The r2_ settings
     CMD4(CCC_Float, "r2_ssa_lod_a", &ps_r2_ssaLOD_A, 16, 96);
@@ -2059,7 +2056,7 @@ void xrRender_initconsole()
     // Nothing reads these three: saved settings and the presets of mods set them.
     CMD4(CCC_Float, "r2_ls_bloom_kernel_b", &ps_r2_ls_bloom_kernel_b, 0.01f, 1.f);
     CMD4(CCC_Float, "r2_ls_bloom_speed", &ps_r2_ls_bloom_speed, 0.f, 100.f);
-    CMD3(CCC_Mask, "r2_ls_bloom_fast", &ps_r2_ls_flags, R2FLAG_FASTBLOOM);
+    CMD1(CCC_Retired, "r2_ls_bloom_fast");
     CMD4(CCC_Float, "r2_ls_dsm_kernel", &ps_r2_ls_dsm_kernel, .1f, 3.f);
     CMD4(CCC_Float, "r2_ls_psm_kernel", &ps_r2_ls_psm_kernel, .1f, 3.f);
     CMD4(CCC_Float, "r2_ls_ssm_kernel", &ps_r2_ls_ssm_kernel, .1f, 3.f);
@@ -2071,17 +2068,13 @@ void xrRender_initconsole()
     CMD4(CCC_Float, "r2_gloss_factor", &ps_r2_gloss_factor, .0f, 10.f);
 //- Mad Max
 
-#ifdef DEBUG
-    CMD3(CCC_Mask, "r2_mt", &ps_r2_ls_flags, R2FLAG_EXP_MT_CALC);
-#endif // DEBUG
-
     CMD3(CCC_Mask, "r2_sun", &ps_r2_ls_flags, R2FLAG_SUN);
     CMD4(CCC_Integer, "r2_sun_complex", &ps_r2_sun_complex, 0, 1);
     CMD3(CCC_Token, "r2_sun_details", &ps_r_sun_details, qsun_details_token);
-    CMD3(CCC_Mask, "r2_sun_focus", &ps_r2_ls_flags, R2FLAG_SUN_FOCUS);
+    CMD1(CCC_Retired, "r2_sun_focus");
     CMD3(CCC_Mask, "r2_exp_donttest_shad", &ps_r2_ls_flags, R2FLAG_EXP_DONT_TEST_SHADOWED);
 
-    CMD3(CCC_Mask, "r2_sun_tsm", &ps_r2_ls_flags, R2FLAG_SUN_TSM);
+    CMD1(CCC_Retired, "r2_sun_tsm");
     CMD4(CCC_Float, "r2_sun_tsm_proj", &ps_r2_sun_tsm_projection, .001f, 0.8f);
     CMD4(CCC_Float, "r2_sun_tsm_bias", &ps_r2_sun_tsm_bias, -0.5, +0.5);
     CMD4(CCC_Float, "r2_sun_near", &ps_r2_sun_near, 1.f, 150.f); //AVO: extended from 50.f to 150.f
@@ -2391,7 +2384,7 @@ void xrRender_initconsole()
     CMD3(CCC_Mask, "r2_soft_particles", &ps_r2_ls_flags, R2FLAG_SOFT_PARTICLES);
 
     CMD3(CCC_Token, "r3_water_refl", &ps_r_water_reflection, qwater_reflection_quality_token);
-    CMD3(CCC_Mask, "r3_water_refl_half_depth", &ps_r2_ls_flags_ext, R3FLAGEXT_SSR_HALF_DEPTH);
+    CMD1(CCC_Retired, "r3_water_refl_half_depth");
     CMD3(CCC_Mask, "r3_water_refl_jitter", &ps_r2_ls_flags_ext, R3FLAGEXT_SSR_JITTER);
 
     CMD3(CCC_RetiredToken, "r3_msaa", qmsaa_token, 0);

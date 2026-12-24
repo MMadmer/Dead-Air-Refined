@@ -22,6 +22,12 @@ public:
         const u32 place = id / PieceNodes - m_first; // that of a node before the first piece is past them all
         return place < m_places.size() && m_pieces[m_places[place]][id % PieceNodes / WordNodes] & bit(id);
     }
+    // The nodes from 64 times the number on.
+    u64 word(const u32 number) const
+    {
+        const u32 place = number / PieceWords - m_first;
+        return place < m_places.size() ? m_pieces[m_places[place]][number % PieceWords] : 0;
+    }
     bool empty() const { return m_places.empty(); }
 
     void add(const u32 id) { piece(id / PieceNodes)[id % PieceNodes / WordNodes] |= bit(id); }

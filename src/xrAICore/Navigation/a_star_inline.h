@@ -106,43 +106,7 @@ inline bool CSAStar::step(TPathManager& path_manager)
                 continue;
             }
             // so, our node is in the closed list
-            // here is a _nuance_ : if we don't use any heuristics,
-            // i.e. it is not A*, but Dijkstra algorithm, or we use
-            // a heuristics which _guarantees_ that found path is
-            // the best among the others(if we have a path_manager with
-            // euclidian metrics and use distance between current
-            // and goal points as an estimation value), then it is
-            // impossible that we can find a better path for a node
-            // which is in the closed list and therefore we have to do
-            // nothing here.
-            if (!path_manager.is_metric_euclidian())
-            {
-                // so, we use a heuristics which doesn't guarantee that
-                // found path is the best, then we have to update all
-                // of the our node successors but we still can't be sure
-                // that when the condition 'is_goal_reached' is true,
-                // then we found the _best_ path.
-                // check if new path is better than the older one
-                Distance g = best.g() + path_manager.evaluate(best.index(), neighbour_index, i);
-                if (neighbour.g() > g)
-                {
-                    // so, new path is better
-                    // assign corresponding values to the node
-                    neighbour.g() = g;
-                    neighbour.f() = neighbour.g() + neighbour.h();
-                    // assign correct parent to the node to be able
-                    // to retrieve a path
-                    data_storage.assign_parent(neighbour, &best, path_manager.edge(i));
-                    // notify data storage about node decreasing value
-                    // to make it modify all the node successors
-                    data_storage.update_successors(neighbour);
-                    // continue iterating on neighbours
-                    continue;
-                }
-                // so, new path is worse
-                // continue iterating on neighbours
-                continue;
-            }
+            // an estimate of a path manager never exceeds the real distance, hence no better path to this node is left
             // continue iterating on neighbours
             continue;
         }

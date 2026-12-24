@@ -24,6 +24,8 @@ public:
 
     // What was found, the ends among it. Empty when nothing stands between them.
     xr_vector<PathPoint>& line() { return m_line; }
+    // The changes of the space a line that is not empty was found with.
+    u32 since() const { return m_since; }
 
 private:
     // An end may lie where the body has no room: on the ground, beside a wall. The way is searched from the nearest place
@@ -63,7 +65,7 @@ private:
 
     const AirSpace* m_space{};
     Stage m_stage{};
-    u32 m_changes{}; // of the space when the cubes were begun
+    u32 m_since{}; // the changes of the space the cubes have been gone over with
     float m_turn{};
     End m_from{}, m_to{};
     xr_vector<Step> m_steps;
@@ -74,6 +76,8 @@ private:
 
     xr_vector<PathPoint> m_line;
 
+    // The air of the cubes gone over is still what it was.
+    bool is_same() const;
     AirSpace::Sight settle(End& end) const;
     Outcome look_straight();
     void start();

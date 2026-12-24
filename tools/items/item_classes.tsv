@@ -73,7 +73,7 @@ WP_GROZA	weapon	CWeaponGroza	CSE_ALifeItemWeaponMagazinedWGL	script
 WP_HPSA	weapon	CWeaponHPSA	CSE_ALifeItemWeaponMagazined	script
 WP_KNIFE	knife	CWeaponKnife	CSE_ALifeItemWeapon	script
 WP_LR300	weapon	CWeaponLR300	CSE_ALifeItemWeaponMagazined	script
-WP_PDA3D	pda	CPdaAnimatorItem	CSE_ALifeItemWeaponMagazined	cpp
+WP_PDA3D	pda	CWeaponBinoculars	CSE_ALifeItemWeaponMagazined	cpp
 WP_PM	weapon	CWeaponPM	CSE_ALifeItemWeaponMagazined	script
 WP_RG6	launcher	CWeaponRG6	CSE_ALifeItemWeaponShotGun	script
 WP_RPG7	launcher	CWeaponRPG7	CSE_ALifeItemWeaponMagazined	script

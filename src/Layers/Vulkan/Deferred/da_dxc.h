@@ -67,7 +67,7 @@ void da_dxc_store(const gvk::shader::Permutation& permutation, const gvk::shader
 // `object` receives the container v2; on failure `error` holds the first error line.
 bool da_dxc_compile_engine(const gvk::shader::Permutation& permutation, xr_vector<u8>& object, xr_string& error);
 
-// A permutation DXC or the device refused this session is not compiled again.
-bool da_dxc_refused(const gvk::shader::PermutationKey& key);
+// A permutation DXC or the device refused this session, or the release's pack knows not to compile, is not compiled.
+bool da_dxc_refused(const gvk::shader::Permutation& permutation, const gvk::shader::PermutationKey& key);
 void da_dxc_note_refusal(const gvk::shader::PermutationKey& key);
 } // namespace xray::render

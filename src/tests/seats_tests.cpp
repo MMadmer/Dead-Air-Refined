@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Seats: how a section says one, where a person gets out, and how a gunner turns a mounted weapon and fires it.
+// Seats: how a section says one, where a person gets out, how a wheel and a pedal follow a key, and how a gunner turns a
+// mounted weapon and fires it.
 #include "xrCore/xrCore.h"
 
 #include "Common/world/ControlIntent.h"
+#include "xrGame/seats/ControlPace.h"
 #include "xrGame/seats/ExitSearch.h"
 #include "xrGame/seats/SeatDef.h"
 #include "xrGame/seats/SeatGunner.h"
@@ -189,6 +191,90 @@ exit_pos = 0, 0, 0
         CHECK(!def.placed && def.shown, "%s", section);
         CHECK(def.exits.size() == 1, "%s", section);
         CHECK(def.cameras[SeatDef::First] == "class_cam", "%s", section);
+    }
+}
+
+TEST(seats, def_reads_what_the_hands_hold)
+{
+    std::string text = R"([test_driver]
+seat_hand_left = bone_steer, -0.18, 0.02, 0, 90, 0, 180
+seat_hand_right = bone_steer, 0.18, 0.02, 0
+seat_foot_right = bone_pedal, 0, 0.1
+seat_wheel_pace = 2.5
+seat_pedal_pace = 4
+seat_damage_share = 0.4
+[test_open]
+seat_damage_share = 3
+)";
+    IReader reader(text.data(), text.size());
+    const CInifile ini(&reader);
+    SeatDef def;
+    def.read(ini, "test_driver");
+    const SeatDef::Anchor& left = def.anchors[LimbHolds::LeftHand];
+    const SeatDef::Anchor& right = def.anchors[LimbHolds::RightHand];
+    CHECK(left.bone == "bone_steer" && left.turned);
+    CHECK_NEAR(left.offset.x, -0.18f, 0.0001f);
+    CHECK_NEAR(left.angle.x, PI_DIV_2, 0.0001f);
+    CHECK_NEAR(left.angle.z, PI, 0.0001f);
+    CHECK(right.bone == "bone_steer" && !right.turned);
+    CHECK_NEAR(right.offset.x, 0.18f, 0.0001f);
+    // Two numbers are no place, and nobody asked for the other foot.
+    CHECK(!def.anchors[LimbHolds::RightFoot].bone.size() && !def.anchors[LimbHolds::LeftFoot].bone.size());
+    CHECK_NEAR(def.pace.wheel, 2.5f, 0.f);
+    CHECK_NEAR(def.pace.pedal, 4.f, 0.f);
+    CHECK_NEAR(def.damage_share, 0.4f, 0.f);
+
+    SeatDef open;
+    CHECK(open.damage_share == 1.f && open.pace.wheel == 0.f && open.pace.pedal == 0.f);
+    open.read(ini, "test_open");
+    CHECK(open.damage_share == 1.f);
+}
+
+// ---- the controls
+
+TEST(seats, controls_without_a_pace_are_at_once_where_they_are_wanted)
+{
+    PacedControls controls;
+    for (const float wanted : {1.f, 0.3f, 0.f, 0.7f})
+    {
+        ControlIntent intent;
+        intent.throttle = wanted;
+        intent.brake = 1.f - wanted;
+        intent.steer = 2.f * wanted - 1.f;
+        const ControlIntent asked = intent;
+        controls.follow(intent, {}, seat_dt);
+        CHECK(intent.throttle == asked.throttle && intent.brake == asked.brake && intent.steer == asked.steer);
+    }
+}
+
+TEST(seats, controls_take_their_time_at_any_frame_rate)
+{
+    constexpr ControlPace pace{.wheel = 2.f, .pedal = 4.f};
+    for (const int frames : {3, 30, 144})
+    {
+        PacedControls controls;
+        const auto quarter = [&](const float steer, const float throttle) {
+            ControlIntent now;
+            for (int frame = 0; frame < frames; ++frame)
+            {
+                now = {};
+                now.steer = steer;
+                now.throttle = throttle;
+                controls.follow(now, pace, 0.25f / float(frames));
+            }
+            return now;
+        };
+        ControlIntent now = quarter(1.f, 0.6f);
+        CHECK_NEAR(now.steer, 0.5f, 0.001f);
+        CHECK_NEAR(now.throttle, 0.6f, 0.001f);
+        now = quarter(1.f, 1.f);
+        CHECK_NEAR(now.steer, 1.f, 0.001f);
+        // The wheel goes back as it came, and a foot is off the pedal at once.
+        now = quarter(0.f, 0.f);
+        CHECK_NEAR(now.steer, 0.5f, 0.001f);
+        CHECK(now.throttle == 0.f);
+        now = quarter(-1.f, 0.f);
+        CHECK_NEAR(now.steer, 0.f, 0.001f);
     }
 }
 

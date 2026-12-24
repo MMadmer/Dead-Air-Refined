@@ -59,12 +59,12 @@ struct Texture
         desc.Usage = with_uav || !data ? gvk::USAGE_DEFAULT : gvk::USAGE_IMMUTABLE;
         desc.BindFlags = gvk::BIND_SHADER_RESOURCE | (with_uav ? gvk::BIND_UNORDERED_ACCESS : 0u);
         gvk::SubresourceData init{data, pitch, 0};
-        if (FAILED(HW.pDevice->CreateTexture2D(&desc, data ? &init : nullptr, &surface)) || !surface)
+        if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, data ? &init : nullptr, &surface)) || !surface)
         {
             surface = nullptr;
             return false;
         }
-        if (with_uav && FAILED(HW.pDevice->CreateUnorderedAccessView(surface, nullptr, &uav)))
+        if (with_uav && gvk::Failed(HW.pDevice->CreateUnorderedAccessView(surface, nullptr, &uav)))
         {
             uav = nullptr;
             release(surface);
@@ -152,8 +152,8 @@ struct Buffer
             view.ViewDimension = gvk::SRV_DIMENSION_BUFFER;
             view.Buffer.NumElements = count;
         }
-        if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer)) || !buffer ||
-            FAILED(HW.pDevice->CreateShaderResourceView(buffer, &view, &srv)))
+        if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer)) || !buffer ||
+            gvk::Failed(HW.pDevice->CreateShaderResourceView(buffer, &view, &srv)))
         {
             destroy();
             return false;

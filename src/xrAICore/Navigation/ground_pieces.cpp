@@ -9,7 +9,9 @@
 #include "xrNav/Space.h"
 
 #include <algorithm>
+#include <numeric>
 #include <tuple>
+#include <utility>
 
 namespace LevelGraph
 {
@@ -158,25 +160,15 @@ void CPieces::count_islands()
 
 void CPieces::build(const CLevelGraph& graph)
 {
-    constexpr size_t clusters_at_once = 32;
     m_graph = &graph;
     m_columns = (graph.column_length() + ClusterCells - 1) / ClusterCells;
     m_rows = (graph.row_length() + ClusterCells - 1) / ClusterCells;
     m_pieces.assign(graph.header().vertex_count(), Nowhere);
     m_clusters.clear();
     m_clusters.resize(size_t(m_columns) * m_rows);
-    m_changed.clear();
-    m_stale = false;
-    const TaskRange<u32> all(0, cluster_count(), clusters_at_once);
-    xr_parallel_for("ai map: pieces", all, [this](const TaskRange<u32>& range) {
-        for (u32 i = range.begin(); i != range.end(); ++i)
-            split(i);
-    });
-    xr_parallel_for("ai map: crossings", all, [this](const TaskRange<u32>& range) {
-        for (u32 i = range.begin(); i != range.end(); ++i)
-            join(i);
-    });
-    count_islands();
+    m_changed.resize(m_clusters.size());
+    std::iota(m_changed.begin(), m_changed.end(), 0);
+    refresh();
 }
 
 void CPieces::change(u32 vertex_id)
@@ -188,53 +180,151 @@ void CPieces::change(u32 vertex_id)
         return;
     m_clusters[index].changed = true;
     m_changed.push_back(index);
-    m_stale = true;
 }
 
 void CPieces::refresh()
 {
-    if (!m_stale.load(std::memory_order_acquire))
+    if (m_changed.empty())
         return;
-    ScopeLock lock(&m_lock);
-    if (!m_stale.load(std::memory_order_relaxed))
-        return;
-    xr_vector<u32> touched = m_changed;
+    constexpr size_t clusters_at_once = 32;
+    xr_parallel_for("ai map: pieces", TaskRange<size_t>(0, m_changed.size(), clusters_at_once), [this](const TaskRange<size_t>& range) {
+        for (size_t i = range.begin(); i != range.end(); ++i)
+            split(m_changed[i]);
+    });
+
+    ++m_version;
+    xr_vector<u32> touched;
+    const auto touch = [&](u32 cluster) {
+        if (std::exchange(m_clusters[cluster].version, m_version) != m_version)
+            touched.push_back(cluster);
+    };
     for (const u32 cluster : m_changed)
     {
-        split(cluster);
         m_clusters[cluster].changed = false;
-        for_neighbours(cluster, [&](u32 other) { touched.push_back(other); });
+        touch(cluster);
+        for_neighbours(cluster, touch);
     }
     m_changed.clear();
-    std::ranges::sort(touched);
-    const auto same = std::ranges::unique(touched);
-    touched.erase(same.begin(), same.end());
-    for (const u32 cluster : touched)
-        join(cluster);
+    xr_parallel_for("ai map: crossings", TaskRange<size_t>(0, touched.size(), clusters_at_once), [&](const TaskRange<size_t>& range) {
+        for (size_t i = range.begin(); i != range.end(); ++i)
+            join(touched[i]);
+    });
     count_islands();
-    m_stale.store(false, std::memory_order_release);
+}
+
+template <typename Open>
+std::unique_ptr<const SClusterCut> CPieces::cut(u32 cluster, const Open& open) const
+{
+    auto made = std::make_unique<SClusterCut>();
+    made->first.reserve(ClusterCells * ClusterCells);
+    const int first_x = int(cluster / m_rows * ClusterCells), first_z = int(cluster % m_rows * ClusterCells);
+    u32 count = 0;
+    for (int x = first_x; x < first_x + int(ClusterCells); ++x)
+        for (int z = first_z; z < first_z + int(ClusterCells); ++z)
+        {
+            made->first.push_back(u16(count));
+            for ([[maybe_unused]] const u32 id : m_graph->cell_vertices(x, z))
+                ++count;
+        }
+    VERIFY(count <= u16(-1));
+    made->of_nodes.resize(count);
+    made->pieces = split(cluster, [&](u32 id) { return m_pieces[id] != Nowhere && open(id); },
+        [&](u32 id) -> u16& { return made->of_nodes[place_in(*made, id)]; });
+    return made;
+}
+
+u32 CPieces::place_in(const SClusterCut& cut, u32 vertex_id) const
+{
+    u32 x, z;
+    m_graph->unpack_xz(m_graph->vertex(vertex_id), x, z);
+    u32 place = cut.first[x % ClusterCells * ClusterCells + z % ClusterCells];
+    for (const u32 id : m_graph->cell_vertices(int(x), int(z)))
+    {
+        if (id == vertex_id)
+            break;
+        ++place;
+    }
+    return place;
+}
+
+// The pieces change between the searches alone. So the first search after that lets go of what is not so any more, and no
+// other one is in the middle of it.
+void CPieces::open_cuts(const CBorder& border) const
+{
+    ScopeLock lock(&border.m_lock);
+    if (border.m_clusters.empty())
+    {
+        border.m_clusters.resize(m_clusters.size());
+        border.nodes().for_each([&](u32 id) {
+            if (const u32 cluster = cluster_of(id); cluster < m_clusters.size())
+                border.m_clusters[cluster].touched = true;
+        });
+    }
+    if (std::exchange(border.m_version, m_version) == m_version)
+        return;
+    for (u32 i = 0; i < m_clusters.size(); ++i)
+    {
+        CBorder::SCluster& known = border.m_clusters[i];
+        if (std::exchange(known.version, m_clusters[i].version) == m_clusters[i].version)
+            continue;
+        known.cut.reset();
+        known.crossings.reset();
+    }
+}
+
+const SClusterCut* CPieces::cut_by(const CBorder& border, u32 cluster) const
+{
+    CBorder::SCluster& known = border.m_clusters[cluster];
+    if (!known.touched)
+        return nullptr;
+    ScopeLock lock(&border.m_lock);
+    if (!known.cut)
+        known.cut = cut(cluster, [&](u32 id) { return !border.nodes()[id]; });
+    return known.cut.get();
+}
+
+const xr_vector<SCrossing>& CPieces::crossings_by(const CBorder& border, u32 cluster) const
+{
+    CBorder::SCluster& known = border.m_clusters[cluster];
+    bool near_it = known.touched;
+    for_neighbours(cluster, [&](u32 other) { near_it |= border.m_clusters[other].touched; });
+    if (!near_it)
+        return m_clusters[cluster].crossings;
+
+    ScopeLock lock(&border.m_lock);
+    if (!known.crossings)
+    {
+        auto made = std::make_unique<xr_vector<SCrossing>>();
+        join(cluster, [&](u32 id) {
+            const SClusterCut* cut = m_pieces[id] == Nowhere ? nullptr : cut_by(border, cluster_of(id));
+            return cut ? cut->of_nodes[place_in(*cut, id)] : m_pieces[id];
+        }, *made);
+        known.crossings = std::move(made);
+    }
+    return *known.crossings;
 }
 
 bool CPieces::apart(u32 from, u32 to) const
 {
+    VERIFY(m_changed.empty());
     if (m_pieces[from] == Nowhere || m_pieces[to] == Nowhere)
         return false;
     return m_islands[m_first[cluster_of(from)] + m_pieces[from]] != m_islands[m_first[cluster_of(to)] + m_pieces[to]];
 }
 
-// One search over the pieces. The clusters with closed nodes are in other pieces for it.
+// One search over the pieces. Clusters with closed nodes are in other pieces for it: as the border leaves them, or in its
+// own where nodes are closed besides that. Each is looked at when the search comes there.
 class CPieces::CPlan
 {
     static constexpr u32 None = u32(-1);
 
-    // A cluster this search sees otherwise than the others do.
-    struct SOwn
+    struct SView
     {
-        u32 cluster;
-        u32 pieces{};
-        xr_vector<u32> first; // of every cell: the nodes in the cells before it
-        xr_vector<u16> of_nodes; // in the order of the cells
-        xr_vector<SCrossing> crossings;
+        const SClusterCut* cut{}; // null: it is in the level's pieces
+        const xr_vector<SCrossing>* crossings{};
+        u32 first{None}; // of its pieces among those the search knows
+        bool is_cut_known{};
+        bool own{}; // nodes of it are closed to this search alone
     };
     struct SReached
     {
@@ -252,72 +342,73 @@ class CPieces::CPlan
 
     const CPieces& m_all;
     const CLevelGraph& m_graph;
-    xr_vector<SOwn> m_own; // those in other pieces, then their neighbours, whose crossings alone are other ones
-    u32 m_split{}; // how many of them are in other pieces
-    xr_vector<u32> m_own_of; // by cluster
-    xr_vector<u32> m_first; // as in CPieces
+    const CNodeMask& m_open;
+    const CBorder* const m_border;
+    const u32 m_from;
+    xr_vector<SView> m_views; // by cluster
+    xr_vector<std::unique_ptr<const SClusterCut>> m_cuts;
+    xr_vector<std::unique_ptr<const xr_vector<SCrossing>>> m_crossings;
     xr_vector<std::pair<u32, const SLink*>> m_links; // by the cluster they lead from
     xr_vector<SReached> m_reached; // by piece
     xr_vector<SFront> m_front;
 
-    void take(u32 cluster)
+    const SClusterCut* cut_of(u32 cluster)
     {
-        if (m_own_of[cluster] != None)
-            return;
-        m_own_of[cluster] = u32(m_own.size());
-        m_own.push_back({cluster});
-    }
-
-    u16& own_piece_of(SOwn& own, u32 vertex_id) const
-    {
-        u32 x, z;
-        m_graph.unpack_xz(m_graph.vertex(vertex_id), x, z);
-        u32 place = own.first[x % ClusterCells * ClusterCells + z % ClusterCells];
-        for (const u32 id : m_graph.cell_vertices(int(x), int(z)))
-        {
-            if (id == vertex_id)
-                break;
-            ++place;
-        }
-        return own.of_nodes[place];
+        SView& view = m_views[cluster];
+        if (std::exchange(view.is_cut_known, true))
+            return view.cut;
+        if (view.own)
+            view.cut = m_cuts.emplace_back(m_all.cut(cluster, [this](u32 id) { return m_open[id] || id == m_from; })).get();
+        else if (m_border)
+            view.cut = m_all.cut_by(*m_border, cluster);
+        return view.cut;
     }
 
     u16 piece_of(u32 vertex_id)
     {
         const u16 piece = m_all.m_pieces[vertex_id];
-        if (piece == Nowhere)
-            return Nowhere;
-        const u32 own = m_own_of[m_all.cluster_of(vertex_id)];
-        return own < m_split ? own_piece_of(m_own[own], vertex_id) : piece;
+        const SClusterCut* cut = piece == Nowhere ? nullptr : cut_of(m_all.cluster_of(vertex_id));
+        return cut ? cut->of_nodes[m_all.place_in(*cut, vertex_id)] : piece;
     }
 
-    void count_nodes(SOwn& own) const
+    const xr_vector<SCrossing>& crossings_of(u32 cluster)
     {
-        const int first_x = int(own.cluster / m_all.m_rows * ClusterCells), first_z = int(own.cluster % m_all.m_rows * ClusterCells);
-        own.first.reserve(ClusterCells * ClusterCells);
-        u32 count = 0;
-        for (int x = first_x; x < first_x + int(ClusterCells); ++x)
-            for (int z = first_z; z < first_z + int(ClusterCells); ++z)
-            {
-                own.first.push_back(count);
-                for ([[maybe_unused]] const u32 id : m_graph.cell_vertices(x, z))
-                    ++count;
-            }
-        own.of_nodes.resize(count);
+        SView& view = m_views[cluster];
+        if (view.crossings)
+            return *view.crossings;
+        bool own = view.own;
+        m_all.for_neighbours(cluster, [&](u32 other) { own |= m_views[other].own; });
+        if (own)
+        {
+            auto made = std::make_unique<xr_vector<SCrossing>>();
+            m_all.join(cluster, [this](u32 id) { return piece_of(id); }, *made);
+            view.crossings = m_crossings.emplace_back(std::move(made)).get();
+        }
+        else
+            view.crossings = m_border ? &m_all.crossings_by(*m_border, cluster) : &m_all.m_clusters[cluster].crossings;
+        return *view.crossings;
     }
 
-    const xr_vector<SCrossing>& crossings(u32 cluster) const
+    // The number of a piece among those the search knows.
+    u32 number_of(u32 cluster, u16 piece)
     {
-        return m_own_of[cluster] == None ? m_all.m_clusters[cluster].crossings : m_own[m_own_of[cluster]].crossings;
+        SView& view = m_views[cluster];
+        if (view.first == None)
+        {
+            const SClusterCut* cut = cut_of(cluster);
+            view.first = u32(m_reached.size());
+            m_reached.resize(m_reached.size() + (cut ? cut->pieces : m_all.m_clusters[cluster].pieces));
+        }
+        return view.first + piece;
     }
 
-    // As the way of a walker is measured: along the axes of the grid.
+    // As the crow flies: whoever goes over the nodes goes straight where the ground lets it.
     float distance(u32 from, u32 to) const
     {
         int from_x, from_z, to_x, to_z;
         m_graph.unpack_xz(m_graph.vertex(from), from_x, from_z);
         m_graph.unpack_xz(m_graph.vertex(to), to_x, to_z);
-        return float(_abs(from_x - to_x) + _abs(from_z - to_z)) * m_graph.header().cell_size();
+        return _sqrt(float(_sqr(from_x - to_x) + _sqr(from_z - to_z))) * m_graph.header().cell_size();
     }
 
     void reach(float cost, u32 entry, u32 before, u32 left, u32 goal)
@@ -325,7 +416,7 @@ class CPieces::CPlan
         const u16 in_cluster = piece_of(entry);
         if (in_cluster == Nowhere)
             return;
-        const u32 cluster = m_all.cluster_of(entry), piece = m_first[cluster] + in_cluster;
+        const u32 cluster = m_all.cluster_of(entry), piece = number_of(cluster, in_cluster);
         if (cost >= m_reached[piece].cost)
             return;
         m_reached[piece] = {cost, cluster, entry, before, left};
@@ -337,50 +428,39 @@ class CPieces::CPlan
 
 public:
     CPlan(const CPieces& all, const CNodeMask& open, u32 from);
-    bool find(u32 from, u32 to, u32 links, SLongWay& way);
+    bool find(u32 to, u32 links, SLongWay& way);
 };
 
-CPieces::CPlan::CPlan(const CPieces& all, const CNodeMask& open, u32 from) : m_all(all), m_graph(*all.m_graph), m_own_of(all.m_clusters.size(), None)
+CPieces::CPlan::CPlan(const CPieces& all, const CNodeMask& open, u32 from)
+    : m_all(all), m_graph(*all.m_graph), m_open(open), m_border(open.border()), m_from(from), m_views(all.m_clusters.size())
 {
-    open.for_closed([&](u32 id) {
-        if (id != from && m_all.m_pieces[id] != Nowhere)
-            take(m_all.cluster_of(id));
-    });
-    const u32 split = u32(m_own.size());
-    for (SOwn& own : m_own)
-    {
-        count_nodes(own);
-        own.pieces = m_all.split(own.cluster, [&](u32 id) { return (open[id] || id == from) && m_all.m_pieces[id] != Nowhere; },
-            [&](u32 id) -> u16& { return own_piece_of(own, id); });
-    }
-    m_split = split;
-    for (u32 i = 0; i < split; ++i)
-        m_all.for_neighbours(m_own[i].cluster, [&](u32 cluster) { take(cluster); });
-    for (SOwn& own : m_own)
-        m_all.join(own.cluster, [&](u32 id) { return piece_of(id); }, own.crossings);
-
-    m_first.reserve(m_own_of.size() + 1);
-    m_first.push_back(0);
-    for (u32 i = 0; i < m_own_of.size(); ++i)
-        m_first.push_back(m_first.back() + (m_own_of[i] < m_split ? m_own[m_own_of[i]].pieces : m_all.m_clusters[i].pieces));
+    if (m_border)
+        m_all.open_cuts(*m_border);
+    const auto see_alone = [this](u32 id) {
+        if (m_all.m_pieces[id] != Nowhere)
+            m_views[m_all.cluster_of(id)].own = true;
+    };
+    open.for_closed_alone(see_alone);
+    if (!open[from])
+        see_alone(from);
 }
 
-bool CPieces::CPlan::find(u32 from, u32 to, u32 links, SLongWay& way)
+bool CPieces::CPlan::find(u32 to, u32 links, SLongWay& way)
 {
-    if (piece_of(to) == Nowhere)
+    const u16 in_cluster = piece_of(to);
+    if (in_cluster == Nowhere)
         return false;
     if (links)
     {
         for (const SLink& link : m_graph.links().all())
-            if ((links & link_mask(link.kind)) && piece_of(link.from) != Nowhere)
+            if ((links & link_mask(link.kind)) && m_all.m_pieces[link.from] != Nowhere)
                 m_links.emplace_back(m_all.cluster_of(link.from), &link);
         std::ranges::stable_sort(m_links, {}, &std::pair<u32, const SLink*>::first);
     }
 
     const float step = m_graph.header().cell_size();
-    const u32 goal = m_first[m_all.cluster_of(to)] + piece_of(to);
-    m_reached.assign(m_first.back(), SReached{});
-    reach(0.f, from, None, None, to);
+    const u32 goal = number_of(m_all.cluster_of(to), in_cluster);
+    reach(0.f, m_from, None, None, to);
     while (!m_front.empty())
     {
         const SFront front = m_front.front();
@@ -391,11 +471,11 @@ bool CPieces::CPlan::find(u32 from, u32 to, u32 links, SLongWay& way)
             continue;
         if (front.piece == goal)
         {
-            divide(from, to, goal, way);
+            divide(m_from, to, goal, way);
             return true;
         }
-        const u16 piece = u16(front.piece - m_first[at.cluster]);
-        for (const SCrossing& crossing : std::ranges::equal_range(crossings(at.cluster), piece, {}, &SCrossing::piece))
+        const u16 piece = u16(front.piece - m_views[at.cluster].first);
+        for (const SCrossing& crossing : std::ranges::equal_range(crossings_of(at.cluster), piece, {}, &SCrossing::piece))
             reach(at.cost + distance(at.entry, crossing.from) + step, crossing.to, front.piece, crossing.from, to);
         for (const auto& [cluster, link] : std::ranges::equal_range(m_links, at.cluster, {}, &std::pair<u32, const SLink*>::first))
             if (piece_of(link->from) == piece)
@@ -419,9 +499,9 @@ void CPieces::CPlan::divide(u32 from, u32 to, u32 goal, SLongWay& way) const
         if (std::find(way.clusters.begin() + first, way.clusters.end(), at.cluster) != way.clusters.end())
             continue;
         const u32 more = m_all.m_clusters[at.cluster].nodes;
-        if (nodes && nodes + more >= Nav::Query::AllowedVisits)
+        if (nodes && nodes + more > Nav::Search::Slice)
         {
-            way.legs.push_back({from, at.left, first, u32(way.clusters.size())});
+            way.legs.push_back({from, at.left, first, u32(way.clusters.size()), nodes});
             from = at.entry;
             first = u32(way.clusters.size());
             nodes = 0;
@@ -429,13 +509,13 @@ void CPieces::CPlan::divide(u32 from, u32 to, u32 goal, SLongWay& way) const
         nodes += more;
         way.clusters.push_back(at.cluster);
     }
-    way.legs.push_back({from, to, first, u32(way.clusters.size())});
+    way.legs.push_back({from, to, first, u32(way.clusters.size()), nodes});
 }
 
 bool CPieces::find(const CNodeMask& open, u32 from, u32 to, u32 links, SLongWay& way) const
 {
     if (m_pieces[from] == Nowhere || m_pieces[to] == Nowhere)
         return false;
-    return CPlan(*this, open, from).find(from, to, links, way);
+    return CPlan(*this, open, from).find(to, links, way);
 }
 } // namespace LevelGraph

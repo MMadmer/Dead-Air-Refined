@@ -355,8 +355,10 @@ TEST(nav, covers_stand_in_the_order_of_a_quadtree)
         return added;
     };
     tree.change({}, add(6000));
+    // Many and few of them, more and fewer than there were.
+    constexpr std::pair<u32, u32> changes[]{{700, 500}, {0, 1}, {1, 0}, {1, 1}, {0, 0}, {3, 40}, {40, 3}};
     u32 wrong = 0, found = 0;
-    for (int round = 0; round < 8; ++round)
+    for (u32 round = 0; round < 15; ++round)
     {
         xr_vector<CCoverPoint*> expected;
         quadtree.all(expected);
@@ -371,15 +373,16 @@ TEST(nav, covers_stand_in_the_order_of_a_quadtree)
             wrong += met != expected;
             found += u32(met.size());
         }
+        const auto [taken, put] = changes[round % std::size(changes)];
         xr_vector<CCoverPoint*> removed;
-        for (u32 i = 0; i < 700; ++i)
+        for (u32 i = 0; i < taken; ++i)
         {
             const u32 index = random.below(u32(held.size()));
             quadtree.remove(held[index]);
             removed.push_back(held[index]);
             held.erase(held.begin() + index);
         }
-        tree.change(removed, add(500));
+        tree.change(removed, add(put));
     }
     CHECK(!wrong && found > 10000, "%u wrong, %u found", wrong, found);
     const CCoverPoint& some = *held[held.size() / 2];
@@ -438,6 +441,32 @@ TEST(nav, covers_are_chosen_on_many_threads_at_once)
         high += floors_off(4.f);
     }
     CHECK(!low && high > 0, "%u %u", low, high);
+}
+
+namespace
+{
+// A map of four nodes of zeros, every link of which leads to the first, cut in the middle of the third.
+template <typename Node>
+void read_cut_map(const xrAI_Versions version)
+{
+    std::vector<u8> file(2 * sizeof(Node) + sizeof(Node) / 2);
+    IReader stream(file.data(), file.size());
+    LevelGraph::CLevelGraphManager nodes(&stream, 4, version);
+    for (int node = 0; node < 4; ++node)
+        for (int side = 0; side < 4; ++side)
+        {
+            const u32 link = nodes.begin()[node].link(side);
+            CHECK(link == (node < 2 ? 0 : NodeCompressed::LINK_MASK), "version %d: node %d leads to %u", version, node, link);
+        }
+}
+} // namespace
+
+TEST(nav, the_nodes_a_cut_map_lacks_lead_nowhere)
+{
+    read_cut_map<NodeCompressed7>(XRAI_VERSION_SOC);
+    read_cut_map<NodeCompressed10>(XRAI_VERSION_CS_COP);
+    read_cut_map<NodeCompressed12>(XRAI_VERSION_BORSHT_BIG);
+    read_cut_map<NodeCompressed>(XRAI_CURRENT_VERSION);
 }
 
 // Ground that is dug moves, opens and closes nodes in place. The covers around the changed nodes are made anew, and the level
@@ -630,7 +659,7 @@ TEST(nav, a_path_goes_by_the_links_its_search_names)
     };
     const auto find = [&](u32 from, u32 to, u32 mask, xr_vector<u32>& path) {
         path.clear();
-        return ai().ground().search({from, to, mask}, path);
+        return level->search({from, to, mask}, path);
     };
     // A cell with a node on both floors that lead somewhere, and one far from it.
     u32 foot = u32(-1), top = u32(-1), away = u32(-1), aloft = u32(-1);
@@ -751,7 +780,7 @@ TEST(nav, a_long_way_is_found_when_there_is_one)
                     const bool step = node->link(0) == path[n] || node->link(1) == path[n] || node->link(2) == path[n] || node->link(3) == path[n];
                     broken += !step || !open[path[n]];
                 }
-                if (level->search_nodes(query, plain))
+                if (level->ground().search(query, Nav::Search::Slice, plain))
                     other += path != plain;
                 else
                     ++beyond;
@@ -761,11 +790,65 @@ TEST(nav, a_long_way_is_found_when_there_is_one)
         CHECK(beyond > 5 && none > 5, "%s: %u ways beyond a search by nodes, %u goals nobody reaches", what, beyond, none);
     };
 
-    // Walls a search alone goes round.
+    // Walls a search alone goes round: closed to it, and to all of them by a border.
+    LevelGraph::CNodeSet walls;
     for (int x = room; x < int(graph.column_length()); x += room)
-        for_wall(x, [&](u32 id) { open.close(id); });
+        for_wall(x, [&](u32 id) { walls.add(id); });
+    open.close(walls);
     check("closed nodes");
-    open.open_all(count);
+    open.open(walls);
+    const LevelGraph::CBorder border(walls);
+    open.close(border);
+    check("a border");
+    xr_vector<u32> besides;
+    for (int i = 0; i < 900; ++i)
+        if (const u32 id = random.below(count); open[id])
+            besides.push_back(id), open.close(id);
+    check("a border and closed nodes");
+
+    // The creature goes on while its way is found, and on the half of it nodes open and close.
+    u32 many = 0, wrong_ends = 0, gaps = 0;
+    for (int i = 0; i < 24; ++i)
+    {
+        u32 from = random.below(count);
+        const u32 to = random.below(count);
+        if (!open[from] || !open[to] || graph.pieces().apart(from, to))
+            continue;
+        const std::unique_ptr<Nav::Search> search = level->ground().make_search();
+        search->begin({from, to});
+        xr_vector<u32> path;
+        u32 slices = 0, visits = Nav::Search::Slice / 4;
+        Nav::Outcome outcome;
+        while ((outcome = search->go_on(from, visits, path)) == Nav::Outcome::More && ++slices < 1000)
+        {
+            for (u8 side = 0; side < 4; ++side)
+                if (const u32 next = graph.vertex(from)->link(side); graph.valid_vertex_id(next) && open[next] && graph.vertex(next)->link((side + 2) & 3) == from)
+                {
+                    from = next;
+                    break;
+                }
+            if (slices == 3)
+                for (const u32 id : besides)
+                    open.open(id);
+            visits = Nav::Search::Slice;
+        }
+        CHECK(outcome != Nav::Outcome::More, "%u slices", slices);
+        for (const u32 id : besides)
+            open.close(id);
+        many += slices > 3;
+        if (outcome != Nav::Outcome::Found)
+            continue;
+        wrong_ends += path.front() != from || path.back() != to;
+        for (size_t n = 1; n < path.size(); ++n)
+        {
+            const auto* node = graph.vertex(path[n - 1]);
+            gaps += node->link(0) != path[n] && node->link(1) != path[n] && node->link(2) != path[n] && node->link(3) != path[n];
+        }
+    }
+    CHECK(many > 3 && !wrong_ends && !gaps, "%u long searches, %u ways with other ends, %u gaps", many, wrong_ends, gaps);
+    for (const u32 id : besides)
+        open.open(id);
+    open.open(border);
 
     // Walls of the level. Every other step through them is left one way.
     xr_vector<std::array<u32, 3>> cut; // a node, its side, where it led
@@ -781,7 +864,11 @@ TEST(nav, a_long_way_is_found_when_there_is_one)
         });
     for (const auto& [id, side, to] : cut)
         graph.set_vertex_link(id, side, u32(-1));
+    graph.refresh_pieces();
     check("cut links");
+    open.close(border);
+    check("cut links and a border");
+    open.open(border);
     for (int x = room / 2; x < int(graph.column_length()); x += room * 3)
         for_wall(x, [&](u32 id) { open.close(id); });
     check("cut links and closed nodes");
@@ -790,6 +877,7 @@ TEST(nav, a_long_way_is_found_when_there_is_one)
     // Made as they were, the pieces give the ways of a level nobody cut.
     for (const auto& [id, side, to] : cut)
         graph.set_vertex_link(id, side, to);
+    graph.refresh_pieces();
     for (int i = 0; i < 60; ++i)
     {
         const nav::Query query{random.below(count), random.below(count)};
@@ -825,7 +913,7 @@ TEST(nav, a_saved_log_of_paths_is_answered_the_same)
         if (i % 2)
             for_disk(&LevelGraph::CNodeMask::close);
         const nav::Query query{random.below(graph.header().vertex_count()), random.below(graph.header().vertex_count())};
-        level->search_nodes(query, path);
+        i % 4 < 2 ? level->search(query, path) : level->ground().search(query, 4096, path);
         if (i % 2)
             for_disk(&LevelGraph::CNodeMask::open);
     }
@@ -839,7 +927,7 @@ TEST(nav, a_saved_log_of_paths_is_answered_the_same)
     CHECK(log.level == "path_log" && log.vertex_count == graph.header().vertex_count() && log.queries.size() == 200);
     CHECK(log.closed.size() > 50 && std::ranges::count(log.queries, 0u, &PathQueryLog::Query::path) < 180);
     std::atomic<u32> other{0};
-    const auto ask = [&](size_t i) { other += log.ask(graph, log.queries[i]) != log.queries[i].path; };
+    const auto ask = [&](size_t i) { other += log.ask(*level, log.queries[i]) != log.queries[i].path; };
     for (size_t i = 0; i < log.queries.size(); ++i)
         ask(i);
     CHECK(!other, "%u other answers", other.load());
@@ -866,7 +954,7 @@ TEST(nav_bench, replay)
     std::atomic<u32> other{0};
     const auto ask = [&](size_t i) {
         const tests::Stopwatch watch;
-        other += log.ask(level->graph(), log.queries[i]) != log.queries[i].path;
+        other += log.ask(*level, log.queries[i]) != log.queries[i].path;
         times[i] = float(watch.ms() * 1000.);
     };
     const auto report = [&](const char* who, auto&& run) {
@@ -947,18 +1035,50 @@ TEST(nav_bench, lookups_paths_and_covers)
             std::ranges::sort(times);
             printf("    %-22s path %-9s  p50 %9.1f  p90 %9.1f  p99 %9.1f us, %llu nodes each\n", name, distance.name, times[times.size() / 2],
                 times[times.size() * 9 / 10], times[times.size() * 99 / 100], visited / queries.size());
-            u32 more = 0;
-            const tests::Stopwatch watch;
+            u32 more = 0, most_slices = 0;
+            double worst = 0., whole = 0., length = 0., shortest = 0.;
+            const auto length_of = [&](const xr_vector<u32>& way) {
+                double metres = 0.;
+                for (size_t n = 1; n < way.size(); ++n)
+                    metres += graph.vertex_position(way[n - 1]).distance_to(graph.vertex_position(way[n]));
+                return metres;
+            };
+            xr_vector<u32> plain;
             for (const nav::Query& query : queries)
-                more += level->search(query, path);
-            printf("    %-22s way  %-9s  %9.1f us each, %u of %zu found\n", name, distance.name, watch.ms() * 1000. / double(queries.size()), more,
-                queries.size());
+            {
+                nav::Level::Cost cost;
+                const bool found = level->search(query, path, &cost);
+                more += found;
+                most_slices = std::max(most_slices, cost.slices);
+                worst = std::max(worst, cost.worst);
+                whole += cost.whole;
+                // What the plan over the pieces costs in metres, by the ways both searches find.
+                if (found && level->search_nodes(query, plain))
+                {
+                    length += length_of(path);
+                    shortest += length_of(plain);
+                }
+            }
+            printf("    %-22s way  %-9s  %9.1f us each, the longest slice %.1f us, %u slices at most, %u of %zu found, %.2f of the length node by node\n",
+                name, distance.name, whole * 1000. / double(queries.size()), worst * 1000., most_slices, more, queries.size(),
+                shortest > 0. ? length / shortest : 1.);
         }
         time("the pieces of the level", 1, [&] { level->graph().build_pieces(); });
         CCoverManager& covers = level->covers();
         time("covers within 20 m", spots.size(), [&] {
             for (const Fvector& at : spots)
                 covers.covers().nearest(at, 20.f, [&](const CCoverTree::Cover&) { ++sink; });
+        });
+        CCoverTree tree = covers.covers();
+        constexpr size_t put = 1000;
+        time("a cover put in, taken out", put, [&] {
+            for (size_t i = 0; i < put; ++i)
+            {
+                CCoverPoint point(spots[i], ids[i]);
+                CCoverPoint* const one = &point;
+                tree.change({}, {&one, 1});
+                tree.change({&one, 1}, {});
+            }
         });
         CHECK(sink != 1);
     }

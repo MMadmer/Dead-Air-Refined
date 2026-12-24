@@ -1,27 +1,10 @@
 #pragma once
 
-/*
-#define DECLARE_PHLIST_ITEM(class_name) public:\
-                                                class CPHListItem\
-                                                {\
-                                                    friend class CPHItemList<class_name>;\
-                                                    friend class CPHItemList<class_name>::iterator;\
-                                                    class_name* next;\
-                                                    class_name** tome;\
-                                                };\
-                                                private:
-*/
 #define DECLARE_PHLIST_ITEM(class_name)             \
     friend class CPHItemList<class_name>;           \
     friend class CPHItemList<class_name>::iterator; \
     class_name* next;                               \
     class_name** tome;
-#define DECLARE_PHSTACK_ITEM(class_name)   \
-    DECLARE_PHLIST_ITEM(class_name)        \
-    friend class CPHItemStack<class_name>; \
-    u16 stack_pos;
-
-//#define TPI(item) ((T::CPHListItem*)item)
 
 template <class T>
 class CPHItemList
@@ -55,17 +38,6 @@ public:
         item->next = nullptr;
         size++;
     }
-    void move_items(CPHItemList<T>& source_list)
-    {
-        if (!source_list.first_next)
-            return;
-        VERIFY2(size + source_list.size < 65535, "CPHItemList overflow");
-        *(last_tome) = source_list.first_next;
-        source_list.first_next->tome= last_tome;
-        last_tome = source_list.last_tome;
-        size += source_list.size;
-        source_list.empty();
-    }
     void erase(iterator i)
     {
         VERIFY2(size != 0, "CPHItemList underflow");
@@ -88,19 +60,6 @@ public:
     iterator end() { return iterator(nullptr); }
 };
 
-template <class T>
-class CPHItemStack : public CPHItemList<T>
-{
-public:
-    void push_back(T* item)
-    {
-        item->stack_pos = this->size;
-        CPHItemList<T>::push_back(item);
-    }
-};
 #define DEFINE_PHITEM_LIST(T, N, I)\
     using N = CPHItemList<T>;\
     using I = CPHItemList<T>::iterator;
-#define DEFINE_PHITEM_STACK(T, N, I)\
-    using N = CPHItemStack<T>;\
-    using I = CPHItemStack<T>::iterator;

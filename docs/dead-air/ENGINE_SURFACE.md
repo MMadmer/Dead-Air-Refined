@@ -121,7 +121,7 @@ Not all of it is a target. Most of it is not.
 - **Lua export glue** - `*_script.cpp` luabind registration. It runs once at
   script-engine init. The cost that matters there is LuaJIT's, and that has
   already been addressed (see `DEPENDENCIES.md`).
-- **vendored** - NvTriStrip, NVMeshMender, LZO, MxQ. Third
+- **vendored** - LZO; NvTriStrip, NVMeshMender and MxQ (deleted since 1.7.0). Third
   party by definition; changing it makes it ours to maintain, and the licences
   say what they say.
 - **debug-only** - compiled out or gated behind `DEBUG`.
@@ -159,16 +159,14 @@ parts (`creature_kind.h`, the species in `creature_rows.cpp`; MODDING.md, "What 
 mutant is made of"; `src/tests/creature_kind_tests.cpp`). Every species is
 a line of `species.h`: a name for scripts and for the factory of objects.
 
-### 2. Physics - `xrPhysics`, what characters stand on
+### 2. Physics - `xrPhysics`
 
-What shells are made of - bodies, contacts, joints, breaking, capture, rest - is
-Grizzly's, over Jolt (`Solver/`; ENGINE_ARCHITECTURE.md, section 5). Stock is
-what characters, the placing of things and ladders stand on: the characters
-themselves, the islands of `PHWorld.cpp` and the ODE collider set
-(`dCylinder.cpp` 1613, `dTriCylinder.cpp` 865, `dTriBox.cpp` 830,
-`__aabb_tri.h` 437), the 2004-era Knoopc triangle colliders: scalar maths, no
-SIMD, per-triangle allocation patterns. All of it is stepped at a fixed
-frequency regardless of frame rate, so its cost is a floor, not a slope.
+Grizzly's, over Jolt (`Solver/`; ENGINE_ARCHITECTURE.md, section 5): bodies,
+contacts, joints, breaking, capture, rest, characters, ladders and the placing
+of things. Stock is what the game asks of it by: the interfaces of shells and
+joints (`PhysicsShell.h`), the queue of calls (`PHCommander.cpp`), the states of
+one who climbs (`ElevatorState.cpp`). It is stepped at a fixed frequency
+regardless of frame rate, so its cost is a floor, not a slope.
 
 ### 3. `xrGame` root, per-NPC managers - ~16k LOC stock across 40 files
 

@@ -10,6 +10,7 @@
 #include <cstring>
 #include <memory>
 #include <new>
+#include <ranges>
 #include <type_traits>
 #include <utility>
 
@@ -117,6 +118,15 @@ public:
     }
     void push_back(const T& item) { emplace_back(item); }
     void pop_back() { --m_count; }
+    // The items of another list, behind those there are.
+    template <std::ranges::sized_range Range>
+    void append_range(const Range& items)
+    {
+        const size_t count = m_count + std::ranges::size(items);
+        reserve(count);
+        std::ranges::uninitialized_copy(items, std::ranges::subrange(m_items + m_count, m_items + count));
+        m_count = count;
+    }
 
     void reserve(const size_t room)
     {

@@ -52,7 +52,7 @@ bool CActor::BeginClimb()
 {
     if (!m_movement.AskClimb())
         return false;
-    AnswerMovement(m_movement.Follow(SenseMovement(0)));
+    AnswerMovement(m_movement.Follow(SenseMovement()));
     return IsClimbing();
 }
 
@@ -71,7 +71,7 @@ bool CActor::EndClimb()
     if (!IsClimbing())
         return false;
     m_movement.EndClimb();
-    AnswerMovement(m_movement.Follow(SenseMovement(0)));
+    AnswerMovement(m_movement.Follow(SenseMovement()));
     return true;
 }
 

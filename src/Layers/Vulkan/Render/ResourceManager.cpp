@@ -261,9 +261,6 @@ Shader* CResourceManager::_cpp_Create(
     CBlender_Compile C;
     Shader S;
 
-    //.
-    // if (strstr(s_shader,"transparent"))	__asm int 3;
-
     // Access to template
     C.BT = B;
     C.bDetail = FALSE;

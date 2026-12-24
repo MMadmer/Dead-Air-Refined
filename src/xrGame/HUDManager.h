@@ -40,7 +40,7 @@ public:
     bool AddGrenade_ForMark(CGrenade* grn);
     void Update_GrenadeView(Fvector& pos_actor);
 
-    //текущий предмет на который смотрит HUD
+    // What the player's crosshair points at (InteractionFocus): of this frame once his camera is set.
     collide::rq_result GetCurrentRayQuery() const;
 
     //устанвка внешнего вида прицела в зависимости от текущей дисперсии

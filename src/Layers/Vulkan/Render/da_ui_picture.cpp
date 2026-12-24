@@ -50,7 +50,7 @@ bool make(u32 w, u32 h, bool stage, gvk::Texture2D*& out)
     desc.Usage = stage ? gvk::USAGE_STAGING : gvk::USAGE_DEFAULT;
     desc.BindFlags = stage ? 0 : gvk::BIND_RENDER_TARGET;
     desc.CPUAccessFlags = stage ? gvk::CPU_ACCESS_READ : 0;
-    return SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, nullptr, &out));
+    return gvk::Succeeded(HW.pDevice->CreateTexture2D(&desc, nullptr, &out));
 }
 } // namespace
 
@@ -79,7 +79,7 @@ bool CRender::RenderUIPicture(const Irect& rect, const std::function<void()>& dr
     if (targets.width != w || targets.height != h)
     {
         targets.release_target();
-        if (!make(w, h, false, targets.target) || FAILED(HW.pDevice->CreateRenderTargetView(targets.target, nullptr, &targets.view)))
+        if (!make(w, h, false, targets.target) || gvk::Failed(HW.pDevice->CreateRenderTargetView(targets.target, nullptr, &targets.view)))
         {
             targets.release_target();
             return false;
@@ -115,8 +115,8 @@ bool CRender::RenderUIPicture(const Irect& rect, const std::function<void()>& dr
     Target->u_setrt(RCache, w, h, Target->get_base_rt(), nullptr, nullptr, Target->get_base_zb());
 
     gvk::MappedSubresource over[2]{};
-    const bool mapped0 = SUCCEEDED(context->Map(targets.staging[0], 0, gvk::MAP_READ, 0, &over[0]));
-    const bool mapped1 = mapped0 && SUCCEEDED(context->Map(targets.staging[1], 0, gvk::MAP_READ, 0, &over[1]));
+    const bool mapped0 = gvk::Succeeded(context->Map(targets.staging[0], 0, gvk::MAP_READ, 0, &over[0]));
+    const bool mapped1 = mapped0 && gvk::Succeeded(context->Map(targets.staging[1], 0, gvk::MAP_READ, 0, &over[1]));
     if (mapped1)
     {
         // Over black a pixel is c * a, over white c * a + 1 - a: the difference is the alpha's complement.

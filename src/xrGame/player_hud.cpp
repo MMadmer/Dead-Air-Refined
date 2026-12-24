@@ -116,6 +116,23 @@ Fvector& attachable_hud_item::hands_offset_rot()
     return m_measures.m_hands_offset[1][idx];
 }
 
+void attachable_hud_item::offset_hands(u8 idx, float share, Fmatrix& hands) const
+{
+    Fvector place = m_measures.m_hands_offset[0][idx];
+    Fvector turn = m_measures.m_hands_offset[1][idx];
+    place.mul(share);
+    turn.mul(share);
+
+    Fmatrix offset, axis;
+    offset.rotateX(turn.x);
+    axis.rotateY(turn.y);
+    offset.mulA_43(axis);
+    axis.rotateZ(turn.z);
+    offset.mulA_43(axis);
+    offset.translate_over(place);
+    hands.mulB_43(offset);
+}
+
 void attachable_hud_item::set_bone_visible(const shared_str& bone_name, BOOL bVisibility, BOOL bSilent)
 {
     const u16 bone_id = m_model->LL_BoneID(bone_name);
@@ -173,7 +190,7 @@ void attachable_hud_item::lean_offset(float aim, Fmatrix& trans) const
     const Fvector& lean_rot = m_measures.m_lean_offset[1];
     if (lean_pos.square_magnitude() < EPS_S && lean_rot.square_magnitude() < EPS_S)
         return;
-    const CActor* actor = smart_cast<const CActor*>(m_parent_hud_item->object().H_Parent());
+    const CActor* actor = m_parent_hud_item->HoldingActor();
     if (!actor)
         return;
     const float lean = actor->LookoutFactor() * (1.f - clampr(aim, 0.f, 1.f));
@@ -234,6 +251,11 @@ void attachable_hud_item::setup_firedeps(firedeps& fd)
         VERIFY(_valid(fd.vLastSP));
         VERIFY(_valid(fd.vLastSP));
     }
+}
+
+CHudItem* attachable_hud_item::inventory_item() const
+{
+    return m_parent_hud_item ? m_parent_hud_item->cast_hud_item() : nullptr;
 }
 
 bool attachable_hud_item::need_renderable() const { return m_parent_hud_item->need_renderable(); }
@@ -481,19 +503,30 @@ void attachable_hud_item::rebind_hand_motions(IKinematicsAnimated* hands_model)
             m_sect_name.c_str(), missing, u32(m_hand_motions.m_anims.size()));
 }
 
+// The left hand has cycles of its own for a wide screen.
+void attachable_hud_item::alias_here(string256& alias, pcstr name) const
+{
+    xr_sprintf(alias, "%s%s", name, m_attach_place_idx == 1 && UICore::is_widescreen() ? "_16x9" : "");
+}
+
+bool attachable_hud_item::has_cycle(pcstr alias) const
+{
+    string256 here;
+    alias_here(here, alias);
+    return m_hand_motions.find_motion(here);
+}
+
 bool attachable_hud_item::cycle_missing(const shared_str& anm_name_b) const
 {
-    // the alias anim_play looks up
-    string256 anim_name_r;
-    const bool is_16x9 = UICore::is_widescreen();
-    xr_sprintf(anim_name_r, "%s%s", anm_name_b.c_str(), m_attach_place_idx == 1 && is_16x9 ? "_16x9" : "");
-    return m_hand_motions.m_missing.find(anim_name_r) != m_hand_motions.m_missing.end();
+    string256 alias;
+    alias_here(alias, anm_name_b.c_str());
+    return m_hand_motions.m_missing.find(alias) != m_hand_motions.m_missing.end();
 }
 
 void attachable_hud_item::reload_measures()
 {
     if (m_monolithic)
-        m_attach_offset = m_measures.load_monolithic(m_sect_name, m_model, m_parent_hud_item);
+        m_attach_offset = m_measures.load_monolithic(m_sect_name, m_model, inventory_item());
     else
         m_attach_offset = m_measures.load(m_sect_name, m_model);
     m_obstacle.load(m_sect_name, *m_model);
@@ -502,14 +535,11 @@ void attachable_hud_item::reload_measures()
 u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, const CMotionDef*& md, u8& rnd_idx)
 {
     string256 anim_name_r;
-    const bool is_16x9 = UICore::is_widescreen();
-    xr_sprintf(anim_name_r, "%s%s", anm_name_b.c_str(), m_attach_place_idx == 1 && is_16x9 ? "_16x9" : "");
+    alias_here(anim_name_r, anm_name_b.c_str());
 
     const player_hud_motion* anm = m_hand_motions.find_motion(anim_name_r);
-    // Not an assert any more. The cycles of a non-monolithic item live in the hands rig, and the
-    // rig changes: an outfit brings its own, the 3D PDA brings its own. An item still attached
-    // while a rig that does not carry its animations is loaded has nothing to play - it says so
-    // and plays nothing, where it used to take the game down between two frames of a swap.
+    // The cycles of a non-monolithic item live in the hands' rig, and an outfit brings another one: an item in the hands
+    // of a rig that does not carry its cycles plays nothing and says so.
     if (!anm || anm->m_animations.empty())
     {
         Msg("! [hud] item [%s] has no cycle [%s] in the hands model - nothing played",
@@ -574,13 +604,9 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
     }
 
     R_ASSERT2(m_parent_hud_item, "parent hud item is NULL");
-    CPhysicItem& parent_object = m_parent_hud_item->object();
-
-    if (parent_object.H_Parent() == Level().CurrentEntity())
+    CActor* const current_actor = m_parent_hud_item->HoldingActor();
+    if (current_actor && current_actor == Level().CurrentEntity())
     {
-        CActor* current_actor = static_cast_checked<CActor*>(Level().CurrentEntity());
-        VERIFY(current_actor);
-
         string_path ce_path;
         string_path anm_name;
         strconcat(anm_name, "camera_effects" DELIMITER "weapon" DELIMITER, M.name.c_str(), ".anm");
@@ -676,8 +702,8 @@ void player_hud::load(const shared_str& player_hud_sect)
         m_attached_items[0]->m_parent_hud_item->on_a_hud_attach();
 
     // The scene's cycle was playing on the models just deleted.
-    if (m_scene_on)
-        scene_rebind();
+    if (m_scene_hand != hud_hands::none)
+        hands_given();
 }
 
 Fvector player_hud::attach_pos(u8 part) const
@@ -751,7 +777,7 @@ void player_hud::scene_parts(IRenderable& owner, SceneParts& hands) const
 
     // A scene draws the hands by itself: it parks the weapon first and then asks for a cycle, so
     // "no item, nothing to draw" would leave a playing scene invisible.
-    const bool scene = scene_active();
+    const bool scene = scene_shown();
     if (!scene && !(item0 && item0->need_renderable()) && !(item1 && item1->need_renderable()))
         return;
 
@@ -767,8 +793,8 @@ void player_hud::scene_parts(IRenderable& owner, SceneParts& hands) const
         for (const attachable_hud_item* item : { item0, item1 })
         {
             if (item && item->m_model)
-                hands.add(item->m_parent_hud_item->object(), item->m_model->dcast_RenderVisual(), item->m_item_transform,
-                    ScenePart::Hands);
+                hands.add(item->m_parent_hud_item->DrawnAs(owner), item->m_model->dcast_RenderVisual(),
+                    item->m_item_transform, ScenePart::Hands);
         }
     }
 
@@ -863,20 +889,14 @@ void player_hud::update(const Fmatrix& cam_trans)
             item->advance();
     }
     m_pose_due = true;
+}
 
-    // A one-hand scene gives the hand back the moment its own cycle is over, without waiting
-    // for the script's stop: between the two the hand hung in the last pose. The scene itself
-    // (item, drawing) stays until the stop.
-    const bool cycle_over = m_scene_end && Device.dwTimeGlobal >= m_scene_end;
-    if (cycle_over && m_scene_hand != hud_hands::none && m_scene_plays != hud_hands::both)
-    {
-        m_scene_hand = hud_hands::none;
-        for (attachable_hud_item* hi : m_attached_items)
-        {
-            if (hi && hi->m_parent_hud_item)
-                hi->m_parent_hud_item->PlayAnimIdle();
-        }
-    }
+void player_hud::settle()
+{
+    // Without waiting for the script's stop: between the two the hands would hang in the last pose.
+    if (m_scene_on && !scene_active())
+        scene_leave_hands();
+    m_director.settle();
 }
 
 void player_hud::pose()
@@ -916,7 +936,7 @@ Fmatrix player_hud::hand_place(u8 hand) const
 {
     Fvector pos = attach_pos(hand), rot = attach_rot(hand);
     Fmatrix view = m_hand_view[hand];
-    if (scene_active() && (m_scene_hand == hud_hands::both || (!m_attached_items[0] && !m_attached_items[1])))
+    if (scene_shown() && (m_scene_hand == hud_hands::both || (!m_attached_items[0] && !m_attached_items[1])))
     {
         // The scene owns both hands (or nothing is held): the seat is the scene's.
         pos = m_scene_hands_pos;
@@ -1043,6 +1063,8 @@ static bool hud_visual_on_disk(const shared_str& sect)
     return FS.exist(visual) || FS.exist(found, "$level$", name) || FS.exist(found, "$game_meshes$", name);
 }
 
+bool player_hud::installed_item(const shared_str& sect) { return hud_visual_on_disk(sect); }
+
 void player_hud::announce_item(const shared_str& sect)
 {
     if (hud_visual_on_disk(sect))
@@ -1165,7 +1187,7 @@ u32 player_hud::scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, floa
     }
 
     // A one-hand scene lays its cycle on its hand only; the other keeps holding and drawing the item.
-    m_scene_hand = m_scene_plays = hand == 0 ? hud_hands::right : hand == 2 ? hud_hands::both : hud_hands::left;
+    m_scene_plays = hand == 0 ? hud_hands::right : hand == 2 ? hud_hands::both : hud_hands::left;
 
     if (g_hud_scene_dbg)
         Msg("~ [hud-scene] play: section [%s], cycle [%s] -> motion [%s], hand %u, target %u ms, attached [%s] + [%s]",
@@ -1174,7 +1196,6 @@ u32 player_hud::scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, floa
             m_attached_items[1] ? m_attached_items[1]->m_sect_name.c_str() : "-");
 
     const CMotionDef* md = nullptr;
-    m_hands.play(m_scene_plays, M.mid, mix_in, eff_speed, start_ms * 0.001f);
     const u32 length = motion_length(M.mid, md, eff_speed, nullptr);
 
     // Started part way in, so what is left of it is that much shorter.
@@ -1182,15 +1203,26 @@ u32 player_hud::scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, floa
     m_scene_end = left ? (Device.dwTimeGlobal + left) : 0;
     m_scene_on = true;
 
-    // Zero is "no scene", so the counter steps over it on wrap.
-    if (++m_scene_serial == 0)
-        m_scene_serial = 1;
-    m_scene_id = m_scene_serial;
     m_scene_anim = anim;
     m_scene_motion = M.name;
     m_scene_speed = eff_speed;
     m_scene_started = Device.dwTimeGlobal - start_ms;
+    m_scene_mix = mix_in;
     m_pose_due = true;
+
+    // The hands may be somebody else's still: then its clock runs and it is laid on them once they are free. A cycle
+    // without an end stands until it is told to go.
+    m_director.yield(m_scene_id);
+    m_scene_hand = hud_hands::none;
+    m_scene_id = m_director.ask({
+        .owner = left ? hands::Owner::Scene : hands::Owner::Held,
+        .hands = m_scene_plays == hud_hands::both ? hands::Both :
+            m_scene_plays == hud_hands::right     ? hands::Right :
+                                                    hands::Left,
+        .slots = 0,
+        .guest = this,
+    });
+    m_director.settle();
 
     return length;
 }
@@ -1210,27 +1242,34 @@ void player_hud::scene_item_release()
 void player_hud::scene_stop()
 {
     scene_item_release();
-
-    // Both hands get their idle back, not only the right one. A scene's cycle owns the
-    // hand it plays on and play_on_hands refuses an item's own cycle while it does, so
-    // nothing replays by itself. The weapon comes back anyway - the scripts that run a
-    // two-hand scene end it with restore_weapon - but the item in the LEFT hand has no such
-    // path: after the backpack scene a lamp stayed unanimated and undrawn while its light
-    // went on burning, and only walking brought it back. The scene lets go of the hands first:
-    // replayed under its lock, the idle was refused by that same play_on_hands, and a glowstick drawn
-    // while the inventory held the backpack stayed out of sight with its light on. Only an item at
-    // rest: one halfway through its draw or holster keeps that cycle's clock, which is what moves its
-    // state on - an idle laid over it (the glowstick's is a one-frame pose, no clock at all) left a
-    // glowstick shown by the eating scene "showing" for good, and the backpack waited on it forever.
-    m_scene_hand = hud_hands::none;
+    scene_leave_hands();
     m_scene_on = false;
     m_scene_end = 0;
     m_scene_id = 0;
     m_pose_due = true;
+}
+
+void player_hud::scene_leave_hands()
+{
+    m_director.yield(m_scene_id);
+    hands_taken();
+}
+
+void player_hud::hands_taken()
+{
+    if (std::exchange(m_scene_hand, hud_hands::none) != hud_hands::none)
+        rest_items();
+}
+
+// Both hands get their idle back once a scene has left them: while it played, the items' own cycles were refused, and
+// nothing replays them by itself. Only an item at rest: one halfway through its draw or holster keeps that cycle's clock,
+// which is what moves its state on.
+void player_hud::rest_items()
+{
     for (attachable_hud_item* hi : m_attached_items)
     {
-        if (hi && hi->m_parent_hud_item && hi->m_parent_hud_item->GetState() == CHUDState::eIdle)
-            hi->m_parent_hud_item->PlayAnimIdle();
+        if (hi && hi->m_parent_hud_item)
+            hi->m_parent_hud_item->RestHands(true);
     }
 }
 
@@ -1247,8 +1286,10 @@ bool player_hud::scene_stop(u32 id)
 // open - the backpack held in the hands while the inventory is up - has no length to give.
 void player_hud::scene_hold()
 {
-    if (m_scene_on)
-        m_scene_end = 0;
+    if (!scene_active())
+        return;
+    m_scene_end = 0;
+    m_director.change(m_scene_id, hands::Owner::Held);
 }
 
 bool player_hud::scene_hold(u32 id)
@@ -1259,14 +1300,15 @@ bool player_hud::scene_hold(u32 id)
     return true;
 }
 
-void player_hud::scene_rebind()
+// The scene's cycle is laid on the hands where its clock stands: at its start, after somebody stronger had them, or when
+// an outfit has changed the hands themselves.
+void player_hud::hands_given()
 {
     const player_hud_motion* motion = m_hands ? scene_motions(m_scene_sect).find_motion(m_scene_anim) : nullptr;
     if (!motion || motion->m_animations.empty())
     {
-        // Hands of another rig (the 3D PDA's) know nothing of the cycle. Left standing, the scene
-        // had no cycle on the new hands at all: they stood in their bind pose, and the scene item
-        // hung on their grip bone right in front of the camera.
+        // Hands of another rig know nothing of the cycle: without one they would stand in their bind pose, with the
+        // scene item on their grip bone right in front of the camera.
         Msg("~ [hud-scene] [%s] %s is not on the new hands [%s], the scene ends", m_scene_sect.c_str(),
             m_scene_anim.c_str(), m_sect_name.c_str());
         scene_stop();
@@ -1282,9 +1324,9 @@ void player_hud::scene_rebind()
             break;
         }
     }
-    // Laid where it left off: an outfit changed under a scene (the backpack held while a suit is
-    // put on in the inventory) goes on without a jump.
-    m_hands.play(m_scene_plays, M->mid, false, m_scene_speed, float(Device.dwTimeGlobal - m_scene_started) * 0.001f);
+    m_scene_hand = m_scene_plays;
+    m_hands.play(m_scene_plays, M->mid, std::exchange(m_scene_mix, false), m_scene_speed,
+        float(Device.dwTimeGlobal - m_scene_started) * 0.001f);
     m_pose_due = true;
 }
 
@@ -1341,7 +1383,7 @@ void player_hud::update_inertion(Fmatrix& trans)
     float pitch = angle_normalize_signed(view.k.getP());
     if (main)
     {
-        CHudItem& held = *main->m_parent_hud_item;
+        InHands& held = *main->m_parent_hud_item;
         const float hip = held.GetInertionFactor();
         if (held.GetCurrentHudOffsetIdx() > 0)
         {
@@ -1385,17 +1427,24 @@ attachable_hud_item* player_hud::create_hud_item(const shared_str& sect)
 
 bool player_hud::allow_activation(CHudItem* item) const
 {
-    if (m_attached_items[1])
-        return m_attached_items[1]->m_parent_hud_item->CheckCompatibility(item);
-    else
-        return true;
+    CHudItem* const left = m_attached_items[1] ? m_attached_items[1]->inventory_item() : nullptr;
+    return !left || left->CheckCompatibility(item);
 }
 
-void player_hud::attach_item(CHudItem* item)
+attachable_hud_item* player_hud::attached(const InHands& item) const
+{
+    for (attachable_hud_item* one : m_attached_items)
+    {
+        if (one && one->m_parent_hud_item == &item)
+            return one;
+    }
+    return nullptr;
+}
+
+void player_hud::attach_item(InHands* item)
 {
     attachable_hud_item* pi = create_hud_item(item->HudSection());
-    // No visual, no hud item. CHudItem already treats a null HudItemData() as "not in the
-    // hands right now" everywhere it reads it, which is exactly what this is.
+    // No visual, nothing in the hands: whoever holds it asks attached() before he counts on it.
     if (!pi)
         return;
     const int item_idx = pi->m_attach_place_idx;
@@ -1411,8 +1460,8 @@ void player_hud::attach_item(CHudItem* item)
         pi->m_obstacle.reset();
         m_pose_due = true;
 
-        if (item_idx == 0 && m_attached_items[1])
-            m_attached_items[1]->m_parent_hud_item->CheckCompatibility(item);
+        if (CHudItem* const coming = item_idx == 0 ? item->cast_hud_item() : nullptr)
+            allow_activation(coming);
 
         item->on_a_hud_attach();
     }
@@ -1442,23 +1491,15 @@ void player_hud::detach_item_idx(u16 idx)
     {
         // the item left takes both hands now: its idle goes on both again, past the guard that keeps
         // a cycle already playing
-        CHudItem* left = attached_item(1)->m_parent_hud_item;
-        if (left && left->GetState() == CHUDState::eIdle && !left->HudCycleRunsToEnd())
-            left->PlayAnimIdle();
+        if (InHands* const left = attached_item(1)->m_parent_hud_item)
+            left->RestHands(false);
     }
 }
 
-void player_hud::detach_item(CHudItem* item)
+void player_hud::detach_item(const InHands* item)
 {
-    if (nullptr == item->HudItemData())
-        return;
-
-    const u16 item_idx = item->HudItemData()->m_attach_place_idx;
-
-    if (m_attached_items[item_idx] == item->HudItemData())
-    {
-        detach_item_idx(item_idx);
-    }
+    if (const attachable_hud_item* const held = attached(*item))
+        detach_item_idx(held->m_attach_place_idx);
 }
 
 void player_hud::calc_transform(u16 attach_slot_idx, const Fmatrix& offset, Fmatrix& result) const
@@ -1473,23 +1514,18 @@ void player_hud::calc_transform(u16 attach_slot_idx, const Fmatrix& offset, Fmat
 
 bool player_hud::inertion_allowed() const
 {
-    if (const attachable_hud_item* hi = m_attached_items[0])
-    {
-        return hi->m_parent_hud_item->HudInertionEnabled() && hi->m_parent_hud_item->HudInertionAllowed();
-    }
-    return true;
+    const attachable_hud_item* const main = m_attached_items[0];
+    return !main || main->m_parent_hud_item->HudInertion();
 }
 
 void player_hud::OnMovementChanged(ACTOR_DEFS::EMoveCommand cmd) const
 {
-    CHudItem* hudItem0 = m_attached_items[0] ? m_attached_items[0]->m_parent_hud_item : nullptr;
-    CHudItem* hudItem1 = m_attached_items[1] ? m_attached_items[1]->m_parent_hud_item : nullptr;
-
     // A stop (cmd 0) picks the idle cycle again like any other change: through the item, so a
     // transition clip running is not cut and a cycle already playing is not started over.
     const ACTOR_DEFS::EMoveCommand move = cmd ? cmd : ACTOR_DEFS::mcAnyMove;
-    if (hudItem0)
-        hudItem0->OnMovementChanged(move);
-    if (hudItem1)
-        hudItem1->OnMovementChanged(move);
+    for (const attachable_hud_item* held : m_attached_items)
+    {
+        if (held)
+            held->m_parent_hud_item->OnMovementChanged(move);
+    }
 }

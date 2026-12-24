@@ -517,6 +517,7 @@ TEST(nav_surface, changed_ground_is_looked_at_again)
     town.space.changed(changed);
     CHECK(town.space.changes() == changes, "nothing is another until it is made");
     CHECK(make_wanted(town.space, town.level) && town.space.changes() > changes);
+    CHECK(!town.space.is_same(changed, changes) && town.space.is_same(changed, town.space.changes()));
     CHECK(town.find(from, to, line) == Outcome::NoWay, "the top is no more");
     CHECK(town.find(from, {{0.f, 1.5f, 0.f}}, line) == Outcome::Found);
 }
@@ -531,6 +532,8 @@ TEST(nav_surface, what_nobody_looks_at_goes)
     make_wanted(town.space, town.level);
     const std::shared_ptr<const SurfaceTile> held = town.space.tile(first);
     CHECK(held && town.space.known() == 1);
+    // What was looked at in the last round stays, whatever it takes.
+    CHECK(!make_wanted(town.space, town.level));
     town.space.tile(second);
     make_wanted(town.space, town.level);
     CHECK(town.space.known() == 1 && town.space.tile(second) && town.space.memory() == town.space.tile(second)->memory());

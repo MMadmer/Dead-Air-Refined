@@ -185,7 +185,7 @@ bool CAI_Stalker::bfAssignObject(CScriptEntityAction* tpEntityAction)
     case eObjectActionFire2:
     {
         CObjectHandler::set_goal(eObjectActionFire2, l_tpInventoryItem);
-        if (inventory().ActiveItem())
+        if (inventory().ActiveItem() && l_tpWeapon)
         {
             if (l_tpWeapon->GetAmmoElapsed())
             {
@@ -209,10 +209,8 @@ bool CAI_Stalker::bfAssignObject(CScriptEntityAction* tpEntityAction)
         CObjectHandler::set_goal(eObjectActionReload1, l_tpInventoryItem);
         if (inventory().ActiveItem()->object().ID() == l_tObjectAction.m_tpObject->ID())
         {
-            if (CWeapon::eReload != l_tpWeapon->GetState())
-            {
-            }
-            else
+            if (CWeapon::eReload == l_tpWeapon->GetState() ||
+                l_tpWeapon->GetAmmoElapsed() == l_tpWeapon->GetAmmoMagSize())
                 l_tObjectAction.m_bCompleted = true;
         }
         else
@@ -273,7 +271,10 @@ bool CAI_Stalker::bfAssignObject(CScriptEntityAction* tpEntityAction)
         DropItemSendMessage(l_tObjectAction.m_tpObject);
         break;
     }
-    default: NODEFAULT;
+    default:
+        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "[%s] : a stalker cannot do the action %u with an item!",
+            cName().c_str(), u32(l_tObjectAction.m_tGoalType));
+        return ((l_tObjectAction.m_bCompleted = true) == false);
     }
 
     return (true);

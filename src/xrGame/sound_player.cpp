@@ -237,23 +237,9 @@ CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& p
         pstr S = (pstr)&s;
         _GetItem(params.m_sound_prefix.c_str(), j, temp);
         strconcat(sizeof(s), S, params.m_sound_player_prefix.c_str(), temp);
-        if (GEnv.Sound->exists(S))
-        {
-            ref_sound* temp = add(params.m_type, S);
-            if (temp)
-                m_sounds.push_back(temp);
-        }
-        for (u32 i = 0; i < params.m_max_count; ++i)
-        {
-            string256 name;
-            xr_sprintf(name, "%s%d", S, i);
-            if (GEnv.Sound->exists(name))
-            {
-                ref_sound* temp = add(params.m_type, name);
-                if (temp)
-                    m_sounds.push_back(temp);
-            }
-        }
+        for (const xr_string& name : GEnv.Sound->series(S, params.m_max_count))
+            if (ref_sound* sound = add(params.m_type, name.c_str()))
+                m_sounds.push_back(sound);
     }
 #ifdef DEBUG
     if (m_sounds.empty())

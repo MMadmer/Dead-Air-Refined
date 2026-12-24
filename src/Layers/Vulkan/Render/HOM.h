@@ -3,65 +3,51 @@
 //////////////////////////////////////////////////////////////////////
 #pragma once
 
+#include "OcclusionBuffer.h"
+
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Render.h"
 
 namespace xray::render
 {
-class occTri;
-
 class CHOM
 #ifdef DEBUG
     : public pureRender
 #endif
 {
 private:
-    struct HOMStatistics
+    OcclusionMesh m_occluders;
+    OcclusionBuffer m_buffer;
+    Fmatrix m_xform_01{};
+    CStatTimer m_time;
+    bool m_enabled{};
+
+#ifdef DEBUG
+    struct Plate
     {
-        CStatTimer Total;
-        Lock TotalTimerLock;
-        u32 FrustumTriangleCount;
-        u32 VisibleTriangleCount;
-
-        HOMStatistics() { FrameStart(); }
-        void FrameStart()
-        {
-            Total.FrameStart();
-            FrustumTriangleCount = 0;
-            VisibleTriangleCount = 0;
-        }
-
-        void FrameEnd() { Total.FrameEnd(); }
+        Fmatrix place;
+        Fvector half;
+        float depth;
     };
+    xr_vector<Plate> m_plates;
 
-    xrXRC xrc;
-    CDB::MODEL* m_pModel;
-    occTri* m_pTris;
-    BOOL bEnabled;
-    Fmatrix m_xform;
-    Fmatrix m_xform_01;
-    xr_vector<std::pair<float, u32>> m_sortedTriangles;
+    void draw_tiles();
+#endif
 
-    mutable HOMStatistics stats;
-
-    void Render(CFrustum& base);
-    void Render_DB(CFrustum& base);
+    void Render();
+    BOOL visible_box(const Fbox& B) const;
 
 public:
     void Load();
     void Unload();
 
-    void Disable();
-    void Enable();
-
+    // Draws the occluders as the camera sees them. The questions wait for it, and any thread may ask them.
     TaskHandle DispatchMTRender();
 
     BOOL visible(const Fbox& box, u32& next_test) const;
     BOOL visible(const Fbox3& B) const;
-    BOOL visible(const sPoly& P) const;
-    BOOL visible(const Fbox2& B, float depth) const; // viewport-space (0..1)
-    // An opening may be narrower than a cell of the raster: it is asked for with half a cell around it.
-    BOOL visible_opening(const Fbox2& B, float depth) const;
+    // The occluders are rougher than the walls they stand for: an opening is asked for with a little of the screen round it.
+    BOOL visible_opening(const sPoly& P) const;
 
     CHOM();
     ~CHOM();

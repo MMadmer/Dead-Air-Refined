@@ -1,8 +1,7 @@
 #pragma once
 
 #include "IElevatorState.h"
-class CPHCharacterBase;
-struct SGameMtl;
+class CPHCharacter;
 class IClimableObject;
 
 class CElevatorState : public IElevatorState
@@ -22,35 +21,31 @@ private:
     // Among those who have the same ladder.
     CElevatorState** m_place{};
     CElevatorState* m_next{};
-    CPHCharacterBase* m_character;
-    Fvector m_start_position; // for depart state
-    u32 m_start_time;
+    CPHCharacter* m_character;
+    Fvector m_start_position{}; // for depart state
+    u32 m_start_time{};
 
 public:
     CElevatorState();
     ~CElevatorState() override { TakeLadder(nullptr); }
     void PhTune(float step);
-    void SetCharacter(CPHCharacterBase* character);
+    void SetCharacter(CPHCharacter* character);
     void SetElevator(IClimableObject* climable);
-    void EvaluateState();
     bool GetControlDir(Fvector& dir);
     void GetJumpDir(const Fvector& accel, Fvector& dir);
-    void GetLeaderNormal(Fvector& dir);
-    bool Active() { return m_ladder && m_state != clbNone; }
-    bool NearDown() { return m_state == clbNearDown; }
-    bool NearState() { return m_state == clbNearUp || m_state == clbNearDown; }
+    void GetLeaderNormal(Fvector& dir) const;
+    bool Active() const { return m_ladder && m_state != clbNone; }
+    bool NearState() const { return m_state == clbNearUp || m_state == clbNearDown; }
     bool ClimbingState() const { return m_state == clbClimbingUp || m_state == clbClimbingDown; }
     void Depart();
     float ClimbDirection();
     void Deactivate();
-    bool UpdateMaterial(u16& materil_idx);
+    bool UpdateMaterial(u16& materil_idx) const;
     IC Estate State() override { return m_state; }
 private:
     friend class IClimableObject;
     void TakeLadder(IClimableObject* ladder);
-    void NewState();
-
-    void PhDataUpdate(float step);
+    bool LooksAlong(const Fvector& dir) const;
     void SwitchState(Estate new_state);
     bool StateSwitchInertion(Estate new_state);
     void UpdateStNone();

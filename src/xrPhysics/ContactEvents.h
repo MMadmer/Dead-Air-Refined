@@ -9,6 +9,7 @@
 #include "PhysicsContact.h"
 #include "xrCommon/xr_vector.h"
 
+class CPHCharacter;
 class CPHElement;
 namespace Solver
 {
@@ -23,7 +24,9 @@ struct SPHContactOwner
     xr_vector<ContactEventFun*> listeners;
     ContactCallbackFun* level_listener{};
     IPhysicsShellHolder* holder{};
-    CPHElement* element{}; // none for a thing that stands until it breaks
+    // One of the two, or none for a thing that stands until it breaks.
+    CPHElement* element{};
+    CPHCharacter* character{};
 };
 
 // What the bodies have met in a step. It is kept in the order it happened in and told once the step is over, when those

@@ -23,6 +23,8 @@
 #include "xrPhysics/IPhysicsShell.h"
 #ifdef DEBUG
 #include "xrEngine/ObjectDump.h"
+
+#include <algorithm>
 #endif
 
 CPhysicsShellHolder::CPhysicsShellHolder()
@@ -175,12 +177,9 @@ void CPhysicsShellHolder::correct_spawn_pos()
     R_ASSERT2(_valid(c), make_string("object: %s model: %s ", cName().c_str(), cNameVisual().c_str()));
     R_ASSERT2(_valid(size), make_string("object: %s model: %s ", cName().c_str(), cNameVisual().c_str()));
     R_ASSERT2(_valid(XFORM()), make_string("object: %s model: %s ", cName().c_str(), cNameVisual().c_str()));
-    PPhysicsShell()->DisableCollision();
 
-    Fvector ap = Fvector().set(0, 0, 0);
-    ActivateShapePhysShellHolder(this, XFORM(), size, c, ap);
-
-    PPhysicsShell()->EnableCollision();
+    Fvector ap;
+    ActivateShapePhysShellHolder(*this, XFORM(), size, c, ap);
 
     Fmatrix trans;
     trans.identity();
@@ -490,8 +489,8 @@ ICollisionForm* CPhysicsShellHolder::ObjectCollisionModel()
 
 IKinematics* CPhysicsShellHolder::ObjectKinematics()
 {
-    VERIFY(Visual());
-    return Visual()->dcast_PKinematics();
+    IRenderVisual* const visual = Visual();
+    return visual ? visual->dcast_PKinematics() : nullptr;
 }
 IDamageSource* CPhysicsShellHolder::ObjectCastIDamageSource() { return cast_IDamageSource(); }
 void CPhysicsShellHolder::ObjectProcessingDeactivate() { processing_deactivate(); }
@@ -513,8 +512,7 @@ bool CPhysicsShellHolder::IsInventoryItem() { return !!cast_inventory_item(); }
 bool CPhysicsShellHolder::IsActor() { return !!cast_actor(); }
 bool CPhysicsShellHolder::IsCollideWithBullets() { return true; }
 
-// void						SetWeaponHideState( u16 State, bool bSet )
-void CPhysicsShellHolder::HideAllWeapons(bool v) {}
+void CPhysicsShellHolder::HideAllWeapons(bool /*hide*/) {}
 
 ICollisionDamageReceiver* CPhysicsShellHolder::ObjectPhCollisionDamageReceiver() { return PHCollisionDamageReceiver(); }
 void CPhysicsShellHolder::BonceDamagerCallback(float& damage_factor)
@@ -524,32 +522,47 @@ void CPhysicsShellHolder::BonceDamagerCallback(float& damage_factor)
         damage_factor = phs->BonceDamageFactor();
 }
 
-bool CPhysicsShellHolder::ActorCanCapture() const
+namespace
 {
-    constexpr LPCSTR captureSection = "ph_capture_visuals";
-    LPCSTR visualName = cNameVisual().c_str();
-    if (!visualName || !visualName[0] || !pSettings->section_exist(captureSection))
+// A model is listed by its name or by a folder it lies in.
+bool is_look_carried(const shared_str& look)
+{
+    constexpr pcstr carried = "ph_capture_visuals";
+    if (look.empty() || !pSettings->section_exist(carried))
         return false;
 
-    string_path visualPath;
-    xr_strcpy(visualPath, visualName);
-    for (LPSTR character = visualPath; *character; ++character)
+    string_path path;
+    xr_strcpy(path, look.c_str());
+    std::replace(path, path + xr_strlen(path), '/', '\\');
+    while (!pSettings->line_exist(carried, path))
     {
-        if (*character == '/')
-            *character = '\\';
-    }
-
-    while (true)
-    {
-        if (pSettings->line_exist(captureSection, visualPath))
-            return true;
-
-        LPSTR separator = strrchr(visualPath, '\\');
-        if (!separator)
+        char* const folder = strrchr(path, '\\');
+        if (!folder)
             return false;
-
-        *separator = '\0';
+        *folder = '\0';
     }
+    return true;
+}
+} // namespace
+
+bool CPhysicsShellHolder::CanBeCarried() const
+{
+    if (!m_pPhysicsShell || !m_pPhysicsShell->isActive())
+        return false;
+    if (m_judged_look != cNameVisual())
+    {
+        m_judged_look = cNameVisual();
+        m_look_carried = is_look_carried(m_judged_look);
+    }
+    if (!m_look_carried)
+        return false;
+
+    for (u16 element = 0; element < m_pPhysicsShell->get_ElementsNumber(); ++element)
+    {
+        if (m_pPhysicsShell->get_ElementByStoreOrder(element)->isFixed())
+            return false;
+    }
+    return true;
 }
 
 #ifdef DEBUG

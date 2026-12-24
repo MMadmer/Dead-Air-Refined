@@ -37,13 +37,14 @@ struct DaTextureTail
 // Whether a texture of this name streams: a plain file texture of the world (not the interface's, a font, the sky,
 // a lightmap, the terrain, the grass and tree billboards, the engine's own).
 bool da_texture_streams(pcstr name);
-// The scene's gathering (any thread): an object of `radius` at squared distance `dist_sq` drawn with `sh` this frame
-// needs its textures' chains from the mip that gives it kTexelsPerPixel texels per pixel of its screen size.
-void da_texture_stream_want(const ShaderElement& sh, float radius, float dist_sq);
+// The scene's gathering (any thread): an object of `radius` at `place`, at squared distance `dist_sq`, drawn with `sh` this
+// frame needs its textures' chains from the mip that gives it kTexelsPerPixel texels per pixel of its screen size. A camera
+// that moves asks for the size at the nearest it comes while a level loads (CameraApproach), unless the memory is short.
+void da_texture_stream_want(const ShaderElement& sh, float radius, const Fvector& place, float dist_sq);
 // The same gathering, of every phase: whether each texture of the shader has its file. One that nobody asked for since its
 // level ended is asked for here. What is `seen` in the picture asks for the missing ones first and at the size it needs; it
 // is drawn from the frame they have come.
-bool da_texture_stream_there(const Shader& shader, float radius, float dist_sq, bool seen);
+bool da_texture_stream_there(const Shader& shader, float radius, const Fvector& place, float dist_sq, bool seen);
 // A texture lost its file: no shader is known to be whole any more.
 void da_texture_stream_unloaded();
 // How large an object of `radius` at squared distance `dist_sq` stands on the screen, in pixels: the need of whatever is

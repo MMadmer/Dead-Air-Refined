@@ -1,6 +1,7 @@
 #include "pch_script.h"
 #include "helicopter.h"
 #include "carried_sounds.h"
+#include "saved_value.h"
 
 #include "script_game_object.h"
 #include "script_game_object_impl.h"
@@ -306,7 +307,7 @@ void SHeliEnemy::save(NET_Packet& output_packet)
 
 void SHeliEnemy::load(IReader& input_packet)
 {
-    type = (EHeliHuntState)input_packet.r_s16();
+    type = saved_value("the enemy of a helicopter", input_packet.r_s16(), eEnemyEntity, eEnemyNone);
     input_packet.r_fvector3(destEnemyPos);
     destEnemyID = input_packet.r_u16();
 
@@ -361,7 +362,7 @@ void SHeliBodyState::save(NET_Packet& output_packet)
 void SHeliBodyState::load(IReader& input_packet)
 {
     Fvector& hpb = m_flight.body.state().hpb;
-    type = (EHeliBodyState)input_packet.r_s16();
+    type = saved_value("the body of a helicopter", input_packet.r_s16(), eBodyToPoint, eBodyByPath);
     b_looking_at_point = !!input_packet.r_u8();
     hpb.x = input_packet.r_float();
     hpb.y = input_packet.r_float();

@@ -142,7 +142,7 @@ struct CLoader
         }
     };
 
-    static void load_data(pcstr& data, M& stream, const P& p) { NODEFAULT; }
+    static void load_data(pcstr& data, M& stream, const P& p) = delete;
     static void load_data(pstr& data, M& stream, const P& p)
     {
         shared_str S;
@@ -162,11 +162,7 @@ struct CLoader
     static void load_data(std::pair<T1, T2>& data, M& stream, const P& p)
     {
         if (p(data, const_cast<typename object_type_traits::remove_const<T1>::type&>(data.first), true))
-        {
-            const bool value = object_type_traits::is_same<T1, pcstr>::value;
-            VERIFY(!value);
             load_data(const_cast<typename object_type_traits::remove_const<T1>::type&>(data.first), stream, p);
-        }
         if (p(data, data.second, false))
             load_data(data.second, stream, p);
         p.after_load(data, stream);

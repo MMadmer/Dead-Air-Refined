@@ -502,8 +502,8 @@ The full binary contract and evolution rules are described in
 - Before publishing verify a clean HEAD, `python tools/check.py --level full`, the checks of `--level game` whose part
   changed, the binary version, the package contents, hashes, install/update, and save-file preservation. Install means
   `tools\qa\Test-InstallerContentFetch.ps1` and a silent `Setup.exe` over a
-  pristine copy of the original game against the real host, followed by a
-  boot to a level; a mock-driven pass alone is not an installer verdict.
+  pristine copy of the original game and into an empty folder against the real
+  host, each followed by a boot to a level; a mock-driven pass alone is not an installer verdict.
 - After publishing verify the tag target, the release status, the names and
   SHA-256 of every asset, and the release list the updater actually reads:
   `repos/MMadmer/Dead-Air-Refined/releases?per_page=30`. The client picks the

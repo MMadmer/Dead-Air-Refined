@@ -32,7 +32,7 @@ param(
     [int]$TimeoutSeconds = 180,
     # Extra console-variable lines appended to the generated user.ltx (diagnostics only).
     [string[]]$ExtraConsole = @(),
-    # Extra engine command-line switches (diagnostics only), e.g. "-no_occq".
+    # Extra engine command-line switches (diagnostics only), e.g. "-vksync".
     [string[]]$ExtraArgs = @(),
     [switch]$KeepRuntime
 )

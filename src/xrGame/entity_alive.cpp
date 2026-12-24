@@ -21,6 +21,8 @@
 #include "material_manager.h"
 #include "game_base_space.h"
 #include "seats/Seat.h"
+#include "Actor.h"
+#include "player/Interaction.h"
 
 #define SMALL_ENTITY_RADIUS 0.6f
 #define BLOOD_MARKS_SECT "bloody_marks"
@@ -229,15 +231,14 @@ bool CEntityAlive::net_Spawn(CSE_Abstract* DC)
     conditions().reinit();
     inherited::net_Spawn(DC);
 
-    m_BloodWounds.clear();
-    m_ParticleWounds.clear();
+    m_dripping.clear();
+    m_burning.clear();
 
     //добавить кровь и огонь на партиклы, если нужно
-    for (WOUND_VECTOR::const_iterator it = conditions().wounds().begin(); conditions().wounds().end() != it; ++it)
+    for (CWound& wound : conditions().wounds())
     {
-        CWound* pWound = *it;
-        StartFireParticles(pWound);
-        StartBloodDrops(pWound);
+        StartFireParticles(wound);
+        StartBloodDrops(wound);
     }
 
     return (TRUE);
@@ -272,9 +273,9 @@ void CEntityAlive::Hit(SHit* pHDS)
     if (pWound)
     {
         if (ALife::eHitTypeBurn == HDS.hit_type || ALife::eHitTypeLightBurn == HDS.hit_type)
-            StartFireParticles(pWound);
+            StartFireParticles(*pWound);
         else if (ALife::eHitTypeWound == HDS.hit_type || ALife::eHitTypeFireWound == HDS.hit_type)
-            StartBloodDrops(pWound);
+            StartBloodDrops(*pWound);
     }
 
     const bool createsBloodWallmark = HDS.hit_type == ALife::eHitTypeWound ||
@@ -303,6 +304,13 @@ void CEntityAlive::Hit(SHit* pHDS)
 }
 
 bool CEntityAlive::can_sit() const { return character_physics_support() && g_Alive() && !m_pPhysicsShell; }
+
+void CEntityAlive::TakeHit(SHit& hit)
+{
+    if (const Seat* const seat = m_sitting.seat())
+        hit.power *= seat->def().damage_share;
+    inherited::TakeHit(hit);
+}
 
 void CEntityAlive::sat_down(Seat& /*seat*/)
 {
@@ -418,54 +426,42 @@ void CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_p
             triangle, space.GetStaticVerts());
 }
 
-void CEntityAlive::StartFireParticles(CWound* pWound)
+void CEntityAlive::StartFireParticles(CWound& wound)
 {
-    if (pWound->TypeSize(ALife::eHitTypeBurn) > m_fStartBurnWoundSize)
-    {
-        if (std::find(m_ParticleWounds.begin(), m_ParticleWounds.end(), pWound) == m_ParticleWounds.end())
-        {
-            m_ParticleWounds.push_back(pWound);
-        }
+    if (wound.TypeSize(ALife::eHitTypeBurn) <= m_fStartBurnWoundSize)
+        return;
+    if (std::ranges::find(m_burning, wound.GetBoneNum()) == m_burning.end())
+        m_burning.push_back(wound.GetBoneNum());
 
-        IKinematics* V = smart_cast<IKinematics*>(Visual());
+    IKinematics* V = smart_cast<IKinematics*>(Visual());
 
-        u16 particle_bone = CParticlesPlayer::GetNearestBone(V, pWound->GetBoneNum());
+    const u16 particle_bone = CParticlesPlayer::GetNearestBone(V, wound.GetBoneNum());
+    wound.SetParticleBoneNum(particle_bone);
+    wound.SetParticleName((*m_pFireParticlesVector)[::Random.randI(0, m_pFireParticlesVector->size())]);
 
-        pWound->SetParticleBoneNum(particle_bone);
-        pWound->SetParticleName((*m_pFireParticlesVector)[::Random.randI(0, m_pFireParticlesVector->size())]);
-
-        if (BI_NONE != particle_bone)
-        {
-            CParticlesPlayer::StartParticles(pWound->GetParticleName(), pWound->GetParticleBoneNum(),
-                Fvector().set(0, 1, 0), ID(), u32(float(m_dwMinBurnTime) * ::Random.randF(0.5f, 1.5f)), false);
-        }
-        else
-        {
-            CParticlesPlayer::StartParticles(pWound->GetParticleName(), Fvector().set(0, 1, 0), ID(),
-                u32(float(m_dwMinBurnTime) * ::Random.randF(0.5f, 1.5f)), false);
-        }
-    }
+    const u32 burn_time = u32(float(m_dwMinBurnTime) * ::Random.randF(0.5f, 1.5f));
+    if (BI_NONE != particle_bone)
+        CParticlesPlayer::StartParticles(
+            wound.GetParticleName(), particle_bone, Fvector().set(0, 1, 0), ID(), burn_time, false);
+    else
+        CParticlesPlayer::StartParticles(wound.GetParticleName(), Fvector().set(0, 1, 0), ID(), burn_time, false);
 }
 
 void CEntityAlive::UpdateFireParticles()
 {
-    if (m_ParticleWounds.empty())
-        return;
-
-    for (auto it = m_ParticleWounds.begin(); it != m_ParticleWounds.end();)
-    {
-        CWound* pWound = *it;
-        float burn_size = pWound->TypeSize(ALife::eHitTypeBurn);
-
-        if (pWound->GetDestroy() || (burn_size > 0 && (burn_size < m_fStopBurnWoundSize || !g_Alive())))
+    std::erase_if(m_burning,
+        [&](const u16 bone)
         {
-            CParticlesPlayer::AutoStopParticles(pWound->GetParticleName(), pWound->GetParticleBoneNum(),
+            const CWound* const wound = conditions().WoundOf(bone);
+            if (!wound)
+                return true;
+            const float burn_size = wound->TypeSize(ALife::eHitTypeBurn);
+            if (!wound->GetDestroy() && !(burn_size > 0 && (burn_size < m_fStopBurnWoundSize || !g_Alive())))
+                return false;
+            CParticlesPlayer::AutoStopParticles(wound->GetParticleName(), wound->GetParticleBoneNum(),
                 u32(float(m_dwMinBurnTime) * ::Random.randF(0.5f, 1.5f)));
-            it = m_ParticleWounds.erase(it);
-            continue;
-        }
-        ++it;
-    }
+            return true;
+        });
 }
 
 ALife::ERelationType CEntityAlive::tfGetRelationType(const CEntityAlive* tpEntityAlive) const
@@ -489,16 +485,13 @@ bool CEntityAlive::is_relation_enemy(const CEntityAlive* tpEntityAlive) const
         (tfGetRelationType(tpEntityAlive) == ALife::eRelationTypeWorstEnemy));
 }
 
-void CEntityAlive::StartBloodDrops(CWound* pWound)
+void CEntityAlive::StartBloodDrops(CWound& wound)
 {
-    if (pWound->BloodSize() > m_fStartBloodWoundSize)
-    {
-        if (std::find(m_BloodWounds.begin(), m_BloodWounds.end(), pWound) == m_BloodWounds.end())
-        {
-            m_BloodWounds.push_back(pWound);
-            pWound->m_fDropTime = 0.f;
-        }
-    }
+    if (wound.BloodSize() <= m_fStartBloodWoundSize ||
+        std::ranges::find(m_dripping, wound.GetBoneNum()) != m_dripping.end())
+        return;
+    m_dripping.push_back(wound.GetBoneNum());
+    wound.m_fDropTime = 0.f;
 }
 
 void CEntityAlive::UpdateBloodDrops()
@@ -506,47 +499,35 @@ void CEntityAlive::UpdateBloodDrops()
     static float m_fBloodDropTimeMax = pSettings->r_float(BLOOD_MARKS_SECT, "blood_drop_time_max");
     static float m_fBloodDropTimeMin = pSettings->r_float(BLOOD_MARKS_SECT, "blood_drop_time_min");
 
-    if (m_BloodWounds.empty())
-        return;
-
     if (!g_Alive())
-    {
-        m_BloodWounds.clear();
-        return;
-    }
+        m_dripping.clear();
 
-    for (auto it = m_BloodWounds.begin(); it != m_BloodWounds.end();)
-    {
-        CWound* pWound = *it;
-        float blood_size = pWound->BloodSize();
-
-        if (pWound->GetDestroy() || blood_size < m_fStopBloodWoundSize)
+    std::erase_if(m_dripping,
+        [&](const u16 bone)
         {
-            it = m_BloodWounds.erase(it);
-            continue;
-        }
+            CWound* const wound = conditions().WoundOf(bone);
+            if (!wound || wound->GetDestroy() || wound->BloodSize() < m_fStopBloodWoundSize)
+                return true;
+            if (wound->m_fDropTime >= Device.fTimeGlobal)
+                return false;
 
-        if (pWound->m_fDropTime < Device.fTimeGlobal)
-        {
-            float size_k = blood_size - m_fStopBloodWoundSize;
-            size_k = size_k < 1.f ? size_k : 1.f;
-            pWound->m_fDropTime = Device.fTimeGlobal +
+            const float size_k = std::min(wound->BloodSize() - m_fStopBloodWoundSize, 1.f);
+            wound->m_fDropTime = Device.fTimeGlobal +
                 (m_fBloodDropTimeMax - (m_fBloodDropTimeMax - m_fBloodDropTimeMin) * size_k) * Random.randF(0.8f, 1.2f);
             VERIFY(m_pBloodDropsVector);
-            if (pWound->GetBoneNum() != BI_NONE)
+            if (bone != BI_NONE)
             {
                 Fvector pos;
                 Fvector pos_distort;
                 pos_distort.random_dir();
                 pos_distort.mul(0.15f);
-                CParticlesPlayer::GetBonePos(this, pWound->GetBoneNum(), Fvector().set(0, 0, 0), pos);
+                CParticlesPlayer::GetBonePos(this, bone, Fvector().set(0, 0, 0), pos);
                 pos.add(pos_distort);
                 PlaceBloodWallmark(
                     Fvector().set(0.f, -1.f, 0.f), pos, m_fBloodMarkDistance, m_fBloodDropSize, &**m_pBloodDropsVector);
             }
-        }
-        ++it;
-    }
+            return false;
+        });
 }
 
 void CEntityAlive::save(NET_Packet& output_packet)
@@ -574,7 +555,7 @@ CEntityConditionSimple* CEntityAlive::create_entity_condition(CEntityConditionSi
 
 float CEntityAlive::SetfRadiation(float value)
 {
-    conditions().radiation() = value / 100.f;
+    conditions().SetRadiation(value / 100.f);
     return value;
 }
 float CEntityAlive::g_Radiation() const { return conditions().GetRadiation() * 100.f; }
@@ -661,6 +642,28 @@ void CEntityAlive::set_collision_hit_callback(ICollisionHitCallback* cc)
     CCharacterPhysicsSupport* cs = character_physics_support();
     if (cs)
         cs->set_collision_hit_callback(cc);
+}
+
+Interaction CEntityAlive::own_interaction(CActor& player)
+{
+    static const shared_str talk = "character_use", search = "dead_character_use",
+                            search_or_drag = "dead_character_use_or_drag", closed = "dead_character_dont_use";
+    CInventoryOwner* const person = cast_inventory_owner();
+    if (g_Alive())
+    {
+        if (!person)
+            return inherited::own_interaction(player);
+        return {Interaction::Kind::Talk, person->IsTalkEnabled() ? talk : shared_str{}};
+    }
+
+    Interaction offer{Interaction::Kind::Body};
+    if (person && person->deadbody_closed_status())
+        offer.tip = closed;
+    else if (CanBeCarried() && !player.AreHandsBusy())
+        offer.tip = search_or_drag;
+    else if (person)
+        offer.tip = search;
+    return offer;
 }
 
 Fvector CEntityAlive::predict_position(const float& time_to_check) const { return (Position()); }

@@ -121,6 +121,20 @@ TEST(anomaly, a_phase_that_is_over_waits_for_the_next)
     CHECK(slice.from == 0 && slice.till == 46, "%u", slice.till);
 }
 
+TEST(anomaly, what_was_long_ago_does_not_come_again)
+{
+    const Lengths of = lengths(100, 200, 100);
+    Clock out;
+    out.enter(Phase::Disabled, of);
+    CHECK(out.run(16, of).has(0), "it goes out now");
+
+    Clock cold;
+    cold.rest_in(Phase::Disabled);
+    const Slice slice = cold.run(16, of);
+    CHECK(slice.phase == Phase::Disabled && !slice.last && !slice.has(0));
+    CHECK(slice.meets(0, endless) && !slice.meets(0, 60000), "what lasts through the phase is there");
+}
+
 TEST(anomaly, what_lasts_lives_between_its_moments)
 {
     const Slice slice{ Phase::Blowout, 100, 120 };
@@ -209,6 +223,8 @@ blowout_wind_time_end = 5000
 blowout_wind_power = 0.5
 hit_small_particles = test\small
 hit_big_particles = test\big
+disabled_particles = test\out
+disabled_sound = test\out
 emitters = test_steam, test_flash, test_nowhere
 
 [test_steam]
@@ -239,8 +255,8 @@ light_time = 0.4
     CHECK(zone.air && *zone.air == 0.5f);
     CHECK(!xr_strcmp(zone.strike.of(true), "test\\small") && !xr_strcmp(zone.strike.of(false), "test\\big"));
 
-    CHECK(zone.emitters->size() == 8);
-    CHECK(count_of<ParticlesEmitter>(zone) == 3 && count_of<SoundEmitter>(zone) == 1);
+    CHECK(zone.emitters->size() == 10);
+    CHECK(count_of<ParticlesEmitter>(zone) == 4 && count_of<SoundEmitter>(zone) == 2);
     CHECK(count_of<GlowEmitter>(zone) == 1 && count_of<FlashEmitter>(zone) == 1);
     CHECK(count_of<WindEmitter>(zone) == 1 && count_of<BlastEmitter>(zone) == 1);
 
@@ -254,12 +270,14 @@ light_time = 0.4
         // The wind falls before the blowout is over.
         if (const WindEmitter* wind = std::get_if<WindEmitter>(&emitter.what))
             CHECK(emitter.from == 100 && wind->rise == 200 && wind->fall == 699, "%u", wind->fall);
+        if (emitter.phases == only(Phase::Disabled))
+            CHECK(!emitter.from && !emitter.till, "it is set off as the zone goes out and does not last");
     }
 
-    const Emitter& steam = zone.emitters->at(6);
+    const Emitter& steam = zone.emitters->at(8);
     CHECK(steam.phases == (only(Phase::Accumulate) | only(Phase::Idle)));
     CHECK(steam.from == 100 && steam.till == endless && steam.offset.y == 2.f);
-    const Emitter& flash = zone.emitters->at(7);
+    const Emitter& flash = zone.emitters->at(9);
     CHECK(flash.phases == only(Phase::Blowout) && flash.from == 200 && !flash.till);
     CHECK(std::get<FlashEmitter>(flash.what).color.g == 0.5f);
 }

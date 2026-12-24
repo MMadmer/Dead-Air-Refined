@@ -1,0 +1,9 @@
+; Sounds are added to one that plays for as long as it plays: each takes the place of one that has been heard.
+[scene]
+seconds = 3.5
+[sound]
+file  = tone
+after = 0.2, tail, 0.3, tail, 1.2, tail, 1.7, tail
+[expect]
+level.list = 0.2, 2.9, front left, -25, -24
+level.end  = 3.1, 3.5, all, -120, -90

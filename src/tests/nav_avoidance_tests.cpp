@@ -142,6 +142,34 @@ TEST(nav_avoidance, many_at_random_places_come_to_theirs)
     }
 }
 
+TEST(nav_avoidance, the_order_the_others_are_told_in_does_not_matter)
+{
+    tests::Random random{63};
+    const auto way = [&] { return Fvector{random(-1.f, 1.f), random(-1.f, 1.f), random(-1.f, 1.f)}.normalize_safe(); };
+    constexpr float speed = 5.f;
+    u32 apart = 0;
+    for (u32 i = 0; i < 300; ++i)
+    {
+        const Traveller self{{0.f, 0.f, 0.f}, way().mul(speed), .5f};
+        std::vector<Traveller> others(1 + i % 16);
+        for (Traveller& other : others)
+            other = {way().mul(random(2.f, 12.f)), way().mul(random(0.f, 6.f)), random(.3f, 1.f), i % 2 == 0};
+        const Fvector wanted = way().mul(speed);
+        Fvector velocity[2];
+        for (Fvector& result : velocity)
+        {
+            Avoidance avoidance(self, 3.f, speed);
+            for (const Traveller& other : others)
+                avoidance.mind(other);
+            result = avoidance.velocity(wanted);
+            std::ranges::reverse(others);
+        }
+        apart += velocity[0].distance_to(velocity[1]) > .02f * speed;
+    }
+    // On the verge of taking another way round a last bit decides.
+    CHECK(apart < 6, "%u of 300", apart);
+}
+
 TEST(nav_avoidance, nobody_goes_faster_than_a_wall_allows)
 {
     tests::Random random{62};

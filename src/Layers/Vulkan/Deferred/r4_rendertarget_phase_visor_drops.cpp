@@ -318,7 +318,7 @@ void da_visor_drops_stats()
     desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
     desc.MiscFlags = 0;
     gvk::Texture2D* staging = nullptr;
-    if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &staging)) || !staging)
+    if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, nullptr, &staging)) || !staging)
     {
         Msg("* [visor] no staging copy");
         return;
@@ -326,7 +326,7 @@ void da_visor_drops_stats()
     auto* ctx = HW.get_context(RCache.context_id);
     ctx->CopyResource(staging, rt->pSurface);
     gvk::MappedSubresource mapped;
-    if (SUCCEEDED(ctx->Map(staging, 0, gvk::MAP_READ, 0, &mapped)))
+    if (gvk::Succeeded(ctx->Map(staging, 0, gvk::MAP_READ, 0, &mapped)))
     {
         double sum = 0.0, film = 0.0;
         float max_h = 0.f, max_v = 0.f, max_film = 0.f;

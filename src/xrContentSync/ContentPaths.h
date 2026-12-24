@@ -29,6 +29,8 @@ struct Layout
 
     std::filesystem::path Meta() const { return root / L".dead-air-x64"; }
     std::filesystem::path Manifest() const { return Meta() / L"content-manifest.txt"; }
+    // The files of the game itself, in an installation that downloaded them (ContentManifest::AddGame).
+    std::filesystem::path Game() const { return Meta() / L"game-files.txt"; }
     std::filesystem::path Records() const { return session.empty() ? Meta() : session; }
     std::filesystem::path State() const { return Records() / L"content-state.txt"; }
     std::filesystem::path Latch() const { return Records() / L"content-incomplete.txt"; }
@@ -41,6 +43,10 @@ struct Layout
     // sits under the meta directory so it shares a volume with nothing that matters and is
     // trivially findable by a player wondering where the gigabytes went.
     std::filesystem::path Cache() const { return Meta() / L"content-cache"; }
+
+    // What a version that is not installed yet asks for: the installer lays both lists here before the fetch.
+    std::filesystem::path PendingManifest() const { return Cache() / L"pending-manifest.txt"; }
+    std::filesystem::path PendingGame() const { return Cache() / L"pending-game.txt"; }
 
     // Progress and result files for a fetch driven by another process (the installer wizard).
     std::filesystem::path FetchProgress() const { return Cache() / L"content-fetch-progress.txt"; }

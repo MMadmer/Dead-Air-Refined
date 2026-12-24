@@ -11,6 +11,8 @@
 
 #include <span>
 
+class CGameObject;
+
 class CRoadUser
 {
 public:
@@ -26,8 +28,6 @@ public:
     // The others on the surface it is on, where they are by now. Whoever is at the very place it goes to does not keep it
     // from there.
     void mind_others(Nav::Avoidance& avoidance, const Nav::Traveller& self, const Fvector& up, const Fvector& goal) const;
-    // The balls of those on the ground within so many metres of a place, where they are by now.
-    void others_around(const Fvector& place, float distance, xr_vector<Nav::Traveller>& others) const;
 
 private:
     svector<Nav::Traveller, 8> m_body;
@@ -35,3 +35,8 @@ private:
     float m_time{};
     bool m_is_on_the_way{};
 };
+
+// Whatever is in the way of a vehicle in a box of the level - people and beasts, other vehicles, what stands or lies about -
+// as balls at its lowest place. What is lower than `step` is gone over, who sits in something is a part of it, and `self` is
+// not in its own way. The game thread's.
+void bodies_in(const Fbox& box, const CGameObject& self, float step, xr_vector<Nav::Traveller>& bodies);

@@ -8,8 +8,6 @@
 #include "PHWorld.h"
 #include "Solver/SolverWorld.h"
 
-extern CPHWorld* ph_world;
-
 namespace
 {
 // The suspension of a wheel, by which its factors are given.
@@ -85,6 +83,12 @@ CPhysicsElement* CPHJoint::PSecond_element() { return cast_PhysicsElement(pSecon
 u32 CPHJoint::used_axes() const { return std::min(u32(axes.size()), Solver::JointDesc::most_axes); }
 
 void CPHJoint::LimitAxisNum(int& axis_num) const { axis_num = std::clamp(axis_num, -1, int(used_axes()) - 1); }
+
+const CPHJoint::SPHAxis* CPHJoint::axis_of(int axis_num) const
+{
+    LimitAxisNum(axis_num);
+    return axis_num < 0 ? nullptr : &axes[axis_num];
+}
 
 CPHJoint::SolverAxis CPHJoint::solver_axis(u32 axis) const
 {
@@ -330,10 +334,11 @@ void CPHJoint::SetLoLimitDynamic(int axis_num, float limit)
 
 void CPHJoint::GetLimits(float& lo_limit, float& hi_limit, int axis_num)
 {
-    LimitAxisNum(axis_num);
-    if (axis_num < 0)
+    lo_limit = hi_limit = 0.f;
+    const SPHAxis* axis = axis_of(axis_num);
+    if (!axis)
         return;
-    const Solver::JointLimits& limits = axes[axis_num].limits;
+    const Solver::JointLimits& limits = axis->limits;
     const bool over = pFirst_element->isFixed();
     lo_limit = over ? -limits.high : limits.low;
     hi_limit = over ? -limits.low : limits.high;
@@ -396,8 +401,9 @@ void CPHJoint::SetVelocity(const float velocity, const int axis_num)
 
 void CPHJoint::GetMaxForceAndVelocity(float& force, float& velocity, int axis_num)
 {
-    force = axes[axis_num].force;
-    velocity = axes[axis_num].velocity;
+    const SPHAxis* axis = axis_of(axis_num);
+    force = axis ? axis->force : 0.f;
+    velocity = axis ? axis->velocity : 0.f;
 }
 
 void CPHJoint::SetAxisSDfactors(float spring_factor, float damping_factor, int axis_num)
@@ -410,8 +416,9 @@ void CPHJoint::SetAxisSDfactors(float spring_factor, float damping_factor, int a
 
 void CPHJoint::GetAxisSDfactors(float& spring_factor, float& damping_factor, int axis_num)
 {
-    spring_factor = axes[axis_num].spring;
-    damping_factor = axes[axis_num].damping;
+    const SPHAxis* axis = axis_of(axis_num);
+    spring_factor = axis ? axis->spring : 0.f;
+    damping_factor = axis ? axis->damping : 0.f;
 }
 
 void CPHJoint::SetJointSDfactors(float spring_factor, float damping_factor)

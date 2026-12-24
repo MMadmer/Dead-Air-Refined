@@ -204,7 +204,7 @@ void AlienView::open()
     if (!body.EnemyMan.get_enemy())
         body.EnemyMemory.learn(*Actor(), Perception::Source::script);
 
-    Actor()->SetWeaponHideState(INV_STATE_BLOCK_ALL, true);
+    m_hands.take({.owner = hands::Owner::Beast});
 
     m_crosshair = !!psHUD_Flags.is(HUD_CROSSHAIR_RT);
     if (m_crosshair)
@@ -230,13 +230,13 @@ void AlienView::close()
 
     if (m_player.is_controlling())
         m_player.release();
+    m_hands.give_back();
     if (m_crosshair)
         psHUD_Flags.set(HUD_CROSSHAIR_RT, TRUE);
 
     // Without the actor the rest is still to be done.
     if (Actor())
     {
-        Actor()->SetWeaponHideState(INV_STATE_BLOCK_ALL, false);
         Actor()->Cameras().RemoveCamEffector(m_camera_id);
         Actor()->Cameras().RemovePPEffector(m_picture_id);
     }

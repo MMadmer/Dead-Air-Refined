@@ -229,7 +229,9 @@ CEffectorPP* CameraRig::GetPPEffector(EEffectorPPType type) const
 CEffectorPP* CameraRig::AddPPEffector(CEffectorPP* effect)
 {
     const EEffectorPPType type = effect->Type();
-    m_pictures.push_back({ effect, false });
+    // One that runs keeps its place, however often its owner starts it.
+    if (!std::ranges::any_of(m_pictures, [effect](const PictureEffect& slot) { return !slot.gone && slot.effect == effect; }))
+        m_pictures.push_back({ effect, false });
     for (PictureEffect& slot : m_pictures)
     {
         if (!slot.gone && slot.effect != effect && slot.effect->Type() == type)

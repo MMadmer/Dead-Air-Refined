@@ -6,6 +6,8 @@
 #include "stdafx.h"
 
 #include "da_xess.h"
+#include "xrCore/Platform/Library.h"
+#include "xrCore/Platform/System.h"
 
 #include <set>
 
@@ -13,17 +15,9 @@ namespace xray::render
 {
 namespace
 {
-constexpr const wchar_t* kXessDll = L"libxess.dll";
-constexpr pcstr kXessDllName = "libxess.dll";
+constexpr pcstr kXessDll = "libxess.dll";
 
-template <typename T>
-bool take(HMODULE module, T& to, pcstr name)
-{
-    to = reinterpret_cast<T>(GetProcAddress(module, name));
-    return to != nullptr;
-}
-
-HMODULE g_module{};
+Platform::Library g_runtime;
 DaXess g_api{};
 bool g_refused{}, g_told{};
 // The extensions' names, which the device's creation reads after the DLL may be gone.
@@ -31,40 +25,40 @@ std::set<std::string> g_names;
 
 bool open(DaXess& api)
 {
-    wchar_t path[MAX_PATH]{};
-    const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
-    wchar_t* slash = length && length < MAX_PATH ? wcsrchr(path, L'\\') : nullptr;
-    if (!slash || wcscpy_s(slash + 1, MAX_PATH - size_t(slash + 1 - path), kXessDll))
-        return false;
-    g_module = LoadLibraryW(path);
-    if (!g_module)
+    g_runtime = Platform::Library::beside_program(kXessDll);
+    if (!g_runtime)
     {
-        Msg("~ [XeSS] %s cannot be loaded (error %u): XeSS is off", kXessDllName, u32(GetLastError()));
+        Msg("~ [XeSS] %s cannot be loaded (%s): XeSS is off", kXessDll,
+            Platform::error_text(Platform::last_error()).c_str());
         return false;
     }
-    const bool ok = take(g_module, api.GetVersion, "xessGetVersion") && take(g_module, api.DestroyContext, "xessDestroyContext") &&
-        take(g_module, api.SetVelocityScale, "xessSetVelocityScale") && take(g_module, api.SetJitterScale, "xessSetJitterScale") &&
-        take(g_module, api.SetLoggingCallback, "xessSetLoggingCallback") && take(g_module, api.IsOptimalDriver, "xessIsOptimalDriver") &&
-        take(g_module, api.CreateContext, "xessVKCreateContext") && take(g_module, api.Init, "xessVKInit") &&
-        take(g_module, api.Execute, "xessVKExecute") &&
-        take(g_module, api.RequiredInstanceExtensions, "xessVKGetRequiredInstanceExtensions") &&
-        take(g_module, api.RequiredDeviceExtensions, "xessVKGetRequiredDeviceExtensions") &&
-        take(g_module, api.RequiredDeviceFeatures, "xessVKGetRequiredDeviceFeatures");
+    const auto take = []<typename T>(T& to, pcstr name) {
+        to = g_runtime.find<T>(name);
+        return to != nullptr;
+    };
+    const bool ok = take(api.GetVersion, "xessGetVersion") && take(api.DestroyContext, "xessDestroyContext") &&
+        take(api.SetVelocityScale, "xessSetVelocityScale") && take(api.SetJitterScale, "xessSetJitterScale") &&
+        take(api.SetLoggingCallback, "xessSetLoggingCallback") && take(api.IsOptimalDriver, "xessIsOptimalDriver") &&
+        take(api.CreateContext, "xessVKCreateContext") && take(api.Init, "xessVKInit") &&
+        take(api.Execute, "xessVKExecute") &&
+        take(api.RequiredInstanceExtensions, "xessVKGetRequiredInstanceExtensions") &&
+        take(api.RequiredDeviceExtensions, "xessVKGetRequiredDeviceExtensions") &&
+        take(api.RequiredDeviceFeatures, "xessVKGetRequiredDeviceFeatures");
     if (!ok)
     {
-        Msg("! [XeSS] %s lacks entry points: XeSS is off", kXessDllName);
+        Msg("! [XeSS] %s lacks entry points: XeSS is off", kXessDll);
         return false;
     }
     api.GetVersion(&api.version);
     if (!g_told)
-        Msg("* [XeSS] %s %u.%u.%u ready", kXessDllName, api.version.major, api.version.minor, api.version.patch);
+        Msg("* [XeSS] %s %u.%u.%u ready", kXessDll, api.version.major, api.version.minor, api.version.patch);
     g_told = true;
     return true;
 }
 
 const DaXess* load()
 {
-    if (!g_module && !g_refused)
+    if (!g_runtime && !g_refused)
         g_refused = !open(g_api);
     return g_refused ? nullptr : &g_api;
 }
@@ -76,10 +70,9 @@ const DaXess* da_xess() { return load(); }
 
 void da_xess_unload()
 {
-    if (!g_module || g_refused)
+    if (!g_runtime || g_refused)
         return;
-    FreeLibrary(g_module);
-    g_module = nullptr;
+    g_runtime = Platform::Library();
     g_api = {};
 }
 

@@ -323,6 +323,40 @@ TEST(camera, effects_may_go_while_the_view_is_made)
     CHECK(bench.rig.GetCamEffector(cefDemo) != nullptr, "a demo outlives the player");
 }
 
+// An effect of the picture its owner keeps, as a script does.
+struct Tint final : CEffectorPP
+{
+    int processed{};
+    explicit Tint(EEffectorPPType type) : CEffectorPP(type, 1000.f, false) {}
+    bool Process(SPPInfo&) override
+    {
+        ++processed;
+        return true;
+    }
+};
+
+TEST(camera, an_effect_of_the_picture_started_twice_runs_once)
+{
+    constexpr auto type = EEffectorPPType(effCustomEffectorStartID + 7);
+    Bench bench;
+    Tint tint(type), other(type);
+    bench.rig.AddPPEffector(&tint);
+    bench.rig.AddPPEffector(&tint);
+    bench.frame();
+    CHECK(tint.processed == 1, "processed %d times", tint.processed);
+    CHECK(bench.rig.GetPPEffector(type) == &tint);
+
+    // Another of the type takes its place, and it may take its own back.
+    bench.rig.AddPPEffector(&other);
+    bench.rig.AddPPEffector(&tint);
+    bench.frame();
+    CHECK(tint.processed == 2 && other.processed == 0);
+    bench.rig.RemovePPEffector(type);
+    CHECK(!bench.rig.GetPPEffector(type));
+    bench.frame();
+    CHECK(tint.processed == 2);
+}
+
 TEST(camera, a_lost_step_dies_out_and_a_chain_has_no_seam)
 {
     Bench bench;

@@ -3,26 +3,13 @@
 #ifdef DEBUG
 #include "xrEngine/StatGraph.h"
 #include "xrPhysics/debug_output.h"
-#define DRAW_CONTACTS
 
 extern Flags32 ph_dbg_draw_mask;
 extern Flags32 ph_dbg_draw_mask1;
 extern bool draw_frame;
-extern u32 dbg_tries_num;
-extern u32 dbg_saved_tries_for_active_objects;
-extern u32 dbg_total_saved_tries;
-extern u32 dbg_reused_queries_per_step;
-extern u32 dbg_new_queries_per_step;
 extern u32 dbg_bodies_num;
-extern u32 dbg_joints_num;
-extern u32 dbg_islands_num;
 extern u32 dbg_contacts_num;
-extern float dbg_vel_collid_damage_to_display;
-extern LPCSTR dbg_trace_object;
 class IGameObject;
-#ifdef DRAW_CONTACTS
-
-#endif
 /// ph_dbg_draw_mask
 
 struct SPHDBGDrawAbsract
@@ -39,9 +26,7 @@ void DBG_RenderUpdate();
 void DBG_OpenCashedDraw();
 void DBG_ClosedCashedDraw(u32 remove_time);
 void DBG_DrawPHAbstruct(SPHDBGDrawAbsract* a);
-void DBG_DrawContact(const Fvector& point, const Fvector& normal, float depth, bool cylinder);
-void DBG_DrawTri(CDB::RESULT* T, u32 c);
-void DBG_DrawTri(CDB::TRI* T, const Fvector* V_verts, u32 c);
+void DBG_DrawContact(const Fvector& point, const Fvector& normal, float depth);
 void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c);
 void DBG_DrawAABB(const Fvector& center, const Fvector& AABB, u32 c);
 void DBG_DrawOBB(const Fmatrix& m, const Fvector h, u32 c);

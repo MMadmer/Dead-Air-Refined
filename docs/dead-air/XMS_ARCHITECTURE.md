@@ -547,8 +547,8 @@ the CDB from arrays: base triangles keep their indices, overlay triangles are ap
 Nothing "moves". Materials remap through the existing mechanism (`Level_load.cpp:233`), the `TRI`
 sector comes from the host sector.
 
-As a bonus this gives **physics for free**: the ODE tri-list does not own triangles, it walks
-`ObjectSpace().GetStaticTris()` during collision (`PHWorld.cpp:66`, `dSortTriPrimitive.h:90`).
+As a bonus this gives **physics for free**: the level's body in the solver does not own triangles, it asks the static
+collision of `ObjectSpace()` (`src/xrPhysics/Solver`).
 
 The tree over the collision is built at every load, in parallel (under a tenth of a second for a level of
 one and a half million triangles): no cache of it exists, so none goes stale with the set of modules.
@@ -582,7 +582,8 @@ own visuals, vertex and index buffers, shader table and lightmap pages. It is ma
 author (the level cut into streaming cells) or by a module for a level it does not own (a lit
 building in Cordon). **Only the picture is a piece**: collision, the AI map, the game graph and the
 spawn stay whole in the level's own files or in a module's `overlay.xcform`, `overlay.aimap` and
-`.xspawn`, composed once at the load - nothing a save refers to streams. A piece brings no sectors or
+`.xspawn`, composed once at the load - nothing a save refers to streams. Loading these by cells too
+is left for a level too large to be held whole; none there is needs it. A piece brings no sectors or
 portals: the engine's sector graph is per render context and static after the load, and `level.ltx`
 keys on sector ids, so each root of a piece becomes a child of a sector root of the level, as an
 overlay does.
@@ -643,7 +644,7 @@ trees draw as models.
 **Streaming.** A manager looks at the distances every 8 frames: a piece is wanted while the camera
 is nearer than the weather's far plane plus its radius plus 50 m, and leaves at 1.25 times that,
 after 5 seconds attached at least. The distance is the least the camera comes to on the way it goes
-while a piece is read (`PieceApproach`: its speed, and the time pieces have lately taken to come),
+while a piece is read (`CameraApproach`: its speed, and the time pieces have lately taken to come),
 so whoever drives is asked for more of what lies ahead than whoever stands. The files are read,
 checked and the device buffers made by the loaders (ASSETS.md): what should be in the picture
 already first, then the nearest by that distance, and a piece that waits moves forward as the camera
@@ -880,7 +881,7 @@ hot code.
 | dsgraph traversal, culling, portals | nothing: an overlay is an ordinary child of the sector root | same as base geometry |
 | a level piece (8.3) | an ordinary child of a sector root; streaming looks at the distances every 8 frames | one pointer test a frame on a level without pieces |
 | ray/box against statics | nothing: still **one** `CDB::MODEL`, `element` is the same raw index | 0 |
-| static physics | nothing: the ODE tri-list already walks `ObjectSpace()` during collision | 0 |
+| static physics | nothing: the solver already asks the collision of `ObjectSpace()` | 0 |
 | ALife update, registries | nothing: the same spawn graph, the same indices | 0 |
 | Lua calls | a hook is one indirection, but only on functions someone actually hooked | 0 where there are no hooks |
 | `CScriptCallbackEx` | the 0–1 subscriber fast path is preserved byte-for-byte; the vector appears from the 2nd | 0 in the vast majority of slots |

@@ -5,9 +5,9 @@
 #include "SolverContacts.h"
 
 #include "SolverLevel.h"
+#include "SolverMaterial.h"
 #include "SolverShape.h"
 
-#include "xrMaterialSystem/GameMtlLib.h"
 #include "xrPhysics/ph_ice.h"
 
 #include <Jolt/Physics/Collision/TransformedShape.h>
@@ -20,8 +20,6 @@ namespace
 {
 // A body that lies on a surface is held within this of it, on either side; farther off it is still on its way.
 constexpr float touch_gap = 0.005f;
-
-const SGameMtl* known_material(u16 index) { return index < GMLib.CountMaterial() ? GMLib.GetMaterialByIdx(index) : nullptr; }
 
 void slow_down(Record& record, const SGameMtl& ground, JPH::Vec3Arg normal)
 {
@@ -99,7 +97,7 @@ u32 Contacts::end_step()
 JPH::Vec3 Contacts::fall_of(const JPH::Body& body) const
 {
     return body.IsDynamic() && body.GetLinearVelocity() != JPH::Vec3::sZero() ?
-        m_fall * body.GetMotionProperties()->GetGravityFactor() :
+        m_fall * body.GetMotionProperties()->GetGravityFactor() + record_of(body)->fall :
         JPH::Vec3::sZero();
 }
 
@@ -210,10 +208,7 @@ void Contacts::meet(
         const SGameMtl& ground = level == &met1 ? *material1 : *material2;
         if (contact.mPenetrationDepth >= -touch_gap)
             slow_down(record, ground, contact.mWorldSpaceNormal);
-        const auto stops_actor = [](const SGameMtl& material) { return material.Flags.test(SGameMtl::flActorObstacle); };
-        if (ground.Flags.test(SGameMtl::flPassable) && !record.rules.all_obstacles &&
-            !(record.rules.actor_obstacles && (stops_actor(*material1) || stops_actor(*material2))))
-            held = false;
+        held = held && ground_holds(ground, level == &met1 ? material2 : material1, record.rules);
     }
 
     // Shapes near each other have met once they come together in this step.

@@ -52,7 +52,13 @@ void CALifeOnlineOfflineGroupBrain::on_location_change() {}
 void CALifeOnlineOfflineGroupBrain::update()
 {
     CALifeSmartTerrainTask* const task = object().get_current_task();
-    THROW2(task, "CALifeOnlineOfflineGroupBrain returned nil task, while npc is registered in it");
+    const bool idle = !task;
+    if (idle && !m_idle)
+        Msg("! group [%s] has no task and stays where it is", object().name_replace());
+    m_idle = idle;
+    if (idle)
+        return;
+
     movement().path_type(MovementManager::ePathTypeGamePath);
     movement().detail().target(*task);
     movement().update();

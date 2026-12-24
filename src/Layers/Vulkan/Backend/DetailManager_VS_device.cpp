@@ -127,7 +127,6 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
         for (u32 iPass = 0; iPass < Object.shader->E[lod_id]->passes.size(); ++iPass)
         {
             // Setup matrices + colors (and flush it as necessary)
-            // RCache.set_Element				(Object.shader->E[lod_id]);
             cmd_list.set_Element(Object.shader->E[lod_id], iPass);
             cmd_list.apply_lmaterial();
 

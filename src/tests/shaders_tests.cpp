@@ -122,6 +122,32 @@ TEST(shaders, an_edit_of_an_included_file_makes_a_new_shader)
     CHECK(after.name == before.name, "the player's cache holds one file for both");
 }
 
+TEST(shaders, a_permutation_says_what_the_compiler_is_run_with)
+{
+    Sources sources = sources_of(k_common);
+    using Command = std::vector<std::wstring>;
+    const auto follows = [](const Command& command, const wchar_t* option, const wchar_t* value) {
+        const auto place = std::find(command.begin(), command.end(), option);
+        return place != command.end() && place + 1 != command.end() && *(place + 1) == value;
+    };
+    const auto count = [](const Command& command, const wchar_t* word) { return std::count(command.begin(), command.end(), word); };
+    Permutation folder = pixel({{"USE_DOF", "1"}});
+    folder.path = "dx11/test.ps";
+    const Command engine = PermutationCommand({.waveLanes = 32}, sources, folder);
+    CHECK(engine.front() == L"test.ps", "an engine shader is known by its leaf");
+    CHECK(follows(engine, L"-E", L"main") && follows(engine, L"-T", L"ps_6_6") && follows(engine, L"-HV", L"2018"));
+    CHECK(follows(engine, L"-D", L"USE_DOF=1"), "its own macros come first");
+    CHECK(count(engine, L"GRIZZLY_WAVE_LANES=32") == 1 && count(engine, L"SMAP_ARRAY=1") == 0);
+
+    folder.path = "rt/test.hlsl";
+    folder.target = "cs_6_5";
+    folder.native = true;
+    const Command native = PermutationCommand({}, sources, folder);
+    CHECK(native.front() == L"rt/test.hlsl");
+    CHECK(follows(native, L"-T", L"cs_6_5") && follows(native, L"-HV", L"2021"));
+    CHECK(count(native, L"GRIZZLY_SM=65") == 1 && count(native, L"SMAP_ARRAY=1") == 1);
+}
+
 TEST(shaders, the_entry_point_is_the_one_the_source_names)
 {
     CHECK(std::string_view(EntryPoint('v', "void main_vs_2_0() {}")) == "main_vs_2_0");

@@ -109,6 +109,7 @@ protected:
 
 private:
     void live_on();
+    void go_on_to(Phase phase);
     void become(Phase phase);
     void set_near(bool on);
     void refresh_show();
@@ -127,6 +128,7 @@ private:
 
     const anomaly::Archetype* m_kind{};
     anomaly::Clock m_life;
+    std::optional<Phase> m_asked; // the last phase it was told to go to, until the word comes
     anomaly::Steps m_steps;
     u32 m_lived{}; // until then, on the clock of the game
     float m_power{ 100.f };

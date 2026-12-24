@@ -43,26 +43,58 @@ void start(pcstr level_name)
 
 u32 hash_of(const xr_vector<u32>& ids) { return _max(crc32(ids.data(), u32(ids.size() * sizeof(u32))), 1u); }
 
-void add(const CLevelGraph& graph, Query query, const xr_vector<u32>* path)
+namespace
+{
+xr_vector<u32> closed_of(const CLevelGraph& graph)
 {
     xr_vector<u32> closed;
     graph.access_mask().for_closed([&](u32 id) { closed.push_back(id); });
-    query.closed = closed.empty() ? 0 : hash_of(closed);
-    query.path = path ? hash_of(*path) : 0;
+    return closed;
+}
+} // namespace
+
+void Record::begin(const Nav::Query& query, const u32 visits)
+{
+    m_on = is_on();
+    m_query = {.start = query.from, .goal = query.to, .visited_limit = u16(_min(visits, u32(u16(-1)))), .links = u16(query.links)};
+}
+
+u64 Record::begin_slice(const CLevelGraph& graph, const u32 from)
+{
+    const xr_vector<u32> closed = closed_of(graph);
+    const u32 hash = closed.empty() ? 0 : hash_of(closed);
+    if (!m_query.slices)
+        m_query.closed = hash;
+    m_query.moved |= from != m_query.start || hash != m_query.closed;
+    m_query.slices = u8(_min(m_query.slices + 1, 255));
+    return CPU::QPC();
+}
+
+void Record::end_slice(const u64 begun) { m_query.microseconds += u32((CPU::QPC() - begun) / (CPU::qpc_freq / 1000000)); }
+
+void Record::end(const CLevelGraph& graph, const Answer answer, const xr_vector<u32>* path)
+{
+    if (!m_on)
+        return;
+    m_query.answer = answer;
+    m_query.path = path ? hash_of(*path) : 0;
+    xr_vector<u32> closed;
+    if (m_query.closed && !m_query.moved)
+        closed = closed_of(graph);
 
     ScopeLock lock(&g_lock);
     if (!g_on)
         return;
     g_vertex_count = graph.header().vertex_count();
     if (g_queries.size() < Capacity)
-        g_queries.push_back(query);
+        g_queries.push_back(m_query);
     else
-        g_queries[g_count % Capacity] = query;
+        g_queries[g_count % Capacity] = m_query;
     ++g_count;
-    if (query.closed && g_closed_ids + closed.size() <= MaxClosedIds && !g_closed.contains(query.closed))
+    if (!closed.empty() && g_closed_ids + closed.size() <= MaxClosedIds && !g_closed.contains(m_query.closed))
     {
         g_closed_ids += closed.size();
-        g_closed.emplace(query.closed, std::move(closed));
+        g_closed.emplace(m_query.closed, std::move(closed));
     }
 }
 
@@ -91,10 +123,12 @@ void stop()
                 file->w(ids.data(), ids.size() * sizeof(u32));
             }
             FS.w_close(file);
-            const auto none = std::ranges::count(g_queries, 0u, &Query::path);
-            const auto given_up = std::ranges::count_if(g_queries, [](const Query& query) { return query.visited >= query.visited_limit; });
-            Msg("* [path log] %llu queries, the last %zu saved to %s: %zd without a path, %zd of them given up at the limit of visited nodes",
-                g_count, g_queries.size(), path, ptrdiff_t(none), ptrdiff_t(given_up));
+            const auto with = [](const Answer answer) { return u32(std::ranges::count(g_queries, answer, &Query::answer)); };
+            const auto slowest = std::ranges::max(g_queries, {}, [](const Query& query) { return query.microseconds / _max(query.slices, u8(1)); });
+            Msg("* [path log] %llu queries, the last %zu saved to %s: %u found, %u goals on other ground, %u out of reach, %u closed off, "
+                "%u given up; the slowest took %u us in %u slice(s)",
+                g_count, g_queries.size(), path, with(Answer::Found), with(Answer::Apart), with(Answer::NoWay), with(Answer::NoPlan),
+                with(Answer::GivenUp), slowest.microseconds, u32(slowest.slices));
         }
         else
             Msg("! [path log] cannot write %s", path);

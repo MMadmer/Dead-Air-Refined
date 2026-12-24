@@ -46,6 +46,7 @@ public:
 
 private:
     bool goes_by_the_way_to(u32 dest_vertex_id) const;
+    void begin_way(CGroundRoute& route);
     void keep_old(CGroundRoute& route);
     bool simulate_path_navigation(CGroundRoute& route);
 
@@ -53,10 +54,18 @@ protected:
     Nav::Patience patience() const override;
 
 public:
-    void find_way(CGroundRoute& route) override;
+    bool find_way(CGroundRoute& route, bool begins) override;
     virtual const float& prediction_speed() const;
 
 private:
+    // What the way that is being found has to be.
+    enum class EWay : u8
+    {
+        PastObstacles,
+        Straight, // as if nothing stood there, for none leads past them
+        Any, // there is a straight one: past them if it can be, else that one
+    };
+    EWay m_way_wanted{};
     bool m_old_way_leads_there; // it is worth going on by
     obstacles_query m_saved_current_iteration;
 

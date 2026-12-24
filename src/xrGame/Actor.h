@@ -24,8 +24,13 @@
 
 #include "step_manager.h"
 #include "Common/world/BodyFrame.h"
+#include "player/Adrenaline.h"
 #include "player/Gait.h"
+#include "player/HandsHold.h"
+#include "player/HitRumble.h"
 #include "player/LandingRoll.h"
+#include "player/InteractionFocus.h"
+#include "player/PdaInHands.h"
 #include "player/PlayerMovement.h"
 
 using namespace ACTOR_DEFS;
@@ -51,15 +56,6 @@ class CEffectorBobbing;
 class CDaScriptCamEffector;
 struct SShootingEffector;
 
-struct SActorAdrenalineSaveState
-{
-    u32 sectionChecksum{};
-    float remaining{};
-    u16 objectId{u16(-1)};
-};
-
-struct SSleepEffector;
-class CSleepEffectorPP;
 class CInventoryBox;
 
 class CHudItem;
@@ -186,7 +182,6 @@ public:
     // PhraseDialogManager
     virtual void ReceivePhrase(DIALOG_SHARED_PTR& phrase_dialog);
     virtual void UpdateAvailableDialogs(CPhraseDialogManager* partner);
-    virtual void TryToTalk();
     bool OnDialogSoundHandlerStart(CInventoryOwner* inv_owner, LPCSTR phrase);
     bool OnDialogSoundHandlerStop(CInventoryOwner* inv_owner);
 
@@ -231,8 +226,8 @@ public:
 public:
     //свойства артефактов
     virtual void UpdateArtefactsOnBeltAndOutfit();
-    // What the belt, the helmet and the suit add or take over game_dt game seconds.
-    void ApplyWornEffects(float game_dt);
+    // What acts on him of the things he wears, as they are now.
+    void CollectWorn(xr_vector<vitals::Worn>& worn) const;
     float HitArtefactsOnBelt(float hit_power, ALife::EHitType hit_type);
     float GetProtection_ArtefactsOnBelt(ALife::EHitType hit_type) const;
 
@@ -277,14 +272,13 @@ public:
 
     void SetZoomRndSeed(s32 Seed = 0);
     s32 GetZoomRndSeed() { return m_ZoomRndSeed; };
+    // What is held to the eye never stands still: `section` says how much it goes.
+    void StartAimSway(const shared_str& section);
+    void StopAimSway();
     void SetShotRndSeed(s32 Seed = 0);
     s32 GetShotRndSeed() { return m_ShotRndSeed; };
-    void SetAdrenalineTime(float time);
-    [[nodiscard]] static xr_vector<SActorAdrenalineSaveState> CollectAdrenalineSaveState();
-    static void StageAdrenalineSaveState(const xr_vector<SActorAdrenalineSaveState>& state);
-    static void ClearAdrenalineSaveState();
-    static void ForgetAdrenalineSaveState(const CSE_Abstract& serverObject);
-    void ConsumeAdrenalineSaveState(u16 objectId);
+    [[nodiscard]] Adrenaline& adrenaline() { return m_adrenaline; }
+    [[nodiscard]] const Adrenaline& adrenaline() const { return m_adrenaline; }
 public:
     // A seat of an object (player/ActorSeat.cpp).
     void sat_down(Seat& seat) override;
@@ -294,13 +288,14 @@ public:
     virtual bool can_attach(const CInventoryItem* inventory_item) const;
 
 protected:
-    bool m_hands_taken{}; // the seat he is in leaves him no hand for a weapon
+    // What he needs his hands for himself: a seat that leaves him none for a weapon, a ladder, a roll, a load.
+    HandsHold m_seat_hands, m_ladder_hands, m_roll_hands, m_load_hands;
+    PdaInHands m_pda{*this};
 
     // He asks for a seat of the object, or to be let out, looking where he looks.
     void UseSeats(Parts::Seats& seats);
     void LeaveSeat();
     void FinishHandsState();
-    void TakeHands(bool take);
     void LookFromSeat(Seat& seat, float fov);
     void SitOnSaved(IGameObject* object);
     [[nodiscard]] u16 SavedVehicle() const;
@@ -310,6 +305,8 @@ protected:
     void leave_holder();
     void ActorUse();
     void ActorCarry();
+    // Takes hold of what the crosshair points at; false: it is not carried.
+    bool CarryPointed();
 
     enum class LookTurns : u8
     {
@@ -403,30 +400,11 @@ public:
     virtual bool feel_touch_contact(IGameObject* O);
     virtual bool feel_touch_on_contact(IGameObject* O);
 
-    CGameObject* ObjectWeLookingAt() { return m_pObjectWeLookingAt; }
-    CInventoryOwner* PersonWeLookingAt() { return m_pPersonWeLookingAt; }
-    pcstr GetDefaultActionForObject() const { return m_sDefaultObjAction.c_str(); }
+    // What he looks at and what his hands would take.
+    [[nodiscard]] const InteractionFocus& focus() const { return m_focus; }
 
 protected:
-    // One object under several types: the Use key may come before the next look, and then all of them are empty if it
-    // is gone.
-    ObjectRef<CGameObject> m_pUsableObject;
-    // Person we're looking at
-    ObjectRef<CInventoryOwner> m_pPersonWeLookingAt;
-    ObjectRef<CGameObject> m_pObjectWeLookingAt;
-    ObjectRef<CInventoryBox> m_pInvBoxWeLookingAt;
-
-    // Tip for action for object we're looking at
-    shared_str m_sDefaultObjAction;
-    shared_str m_sCharacterUseAction;
-    shared_str m_sDeadCharacterUseAction;
-    shared_str m_sDeadCharacterUseOrDragAction;
-    shared_str m_sDeadCharacterDontUseAction;
-    shared_str m_sCarCharacterUseAction;
-    shared_str m_sInventoryItemUseAction;
-    shared_str m_sInventoryBoxUseAction;
-
-    //	shared_str				m_quick_use_slots[4];
+    InteractionFocus m_focus{*this};
     //режим подбирания предметов
     bool m_bPickupMode;
     //расстояние (в метрах) на котором актер чувствует гранату (любую)
@@ -436,9 +414,9 @@ protected:
     float m_fPickupInfoRadius;
 
     void PickUp(u16 id);
-    void PickupModeUpdate();
-    void PickupInfoDraw(IGameObject* object);
-    void PickupModeUpdate_COD();
+    // Takes the item of the focus while the Use key asks for one.
+    void TakeFocusedItem();
+    static void DrawItemName(CInventoryItem& item);
 
     //////////////////////////////////////////////////////////////////////////
     // Motions (передвижения актрера)
@@ -483,36 +461,16 @@ public:
 protected:
     PlayerMovement m_movement;
 
-    MoveSense SenseMovement(u32 wish);
+    MoveSense SenseMovement();
     GaitLoad Burden(u32 state) const;
     // The view he walks by: the free one looks round without him.
     CCameraBase& LookCamera() { return *(eacFreeLook == cam_active ? cam_FirstEye() : cam_Active()); }
     BodyFrame WalkFrame();
     void AnswerMovement(u32 news);
-    // The view gives a start with the first step of a new way.
+    // The view gives a start with the first step of a new way, where the content has an effect for it.
+    void FindShakingSteps();
     void ShakeStep(u32 begun, float scale);
-
-    // What was in the hands when they were needed for something else.
-    struct StowedHands
-    {
-        u16 item{u16(-1)};
-        u16 slot{NO_ACTIVE_SLOT};
-        u16 detector{u16(-1)};
-        u8 draw_in{}; // updates until the item is drawn
-    } m_stowed;
-    void StowHands();
-    void ReturnHands();
-    void DrawStowed();
-
-public:
-    // The actor in water (DESIGN2 section 4). The depth itself belongs to the movement
-    // control; what lives here is the one-shot entry splash and the visor-droplet
-    // accumulator that replaces the once-a-second Lua poll of r2_lenswater_val.
-    void UpdateWaterFx();
-
-protected:
-    float m_water_drops{};
-    float m_water_drops_pushed{};
+    u32 m_shaking_steps{}; // bits of EMoveCommand
 
     LandingRoll m_landing_roll;
     ref_sound m_fall_roll_snd;
@@ -551,6 +509,10 @@ public:
     void IR_OnControllerAttitudeChange(Fvector change) override;
 
     virtual float GetLookFactor();
+    // A frame with something held to the eye. The breath held for it takes strength.
+    void SteadyAim();
+    // Nothing else can be taken into them.
+    [[nodiscard]] bool AreHandsBusy() const;
 
 private:
     // Whether the body takes the player's word for it now.
@@ -578,14 +540,9 @@ private:
     CAimAssist m_aim_assist;
     float m_look_push{}, m_walk_push{}; // of the sticks in this frame, 0..1
 
-    struct controller_feedback
-    {
-        float high_freq;
-        float duration;
-        float submit_time;
-        float update_time;
-        bool needs_update;
-    } m_controller_feedback{};
+    BlastRumble m_blast_rumble;
+    Adrenaline m_adrenaline;
+    bool m_kicks{};
 
 private:
     CHandsMount<CActor> m_hands{*this};
@@ -726,16 +683,9 @@ protected:
 #ifdef DEBUG
     friend class CLevelGraph;
 #endif
-    Fvector m_AutoPickUp_AABB;
-    Fvector m_AutoPickUp_AABB_Offset;
-
-    void Check_for_AutoPickUp();
-
-public:
-    void SetWeaponHideState(u16 State, bool bSet);
-
 private: // IPhysicsShellHolder
-    virtual void HideAllWeapons(bool v) { SetWeaponHideState(INV_STATE_BLOCK_ALL, v); }
+    void HideAllWeapons(bool hide) override;
+
 public:
     void SetCantRunState(bool bSet);
 
@@ -764,9 +714,9 @@ public:
     void RestoreNightVision();
     bool GetNightVisionStatus() const;
     void SwitchTorch();
-    void StartKick();
-    void EndKick();
-    [[nodiscard]] bool IsKickActive() const;
+    // A script lets the body play its kick.
+    void SetKicks(bool kicks) { m_kicks = kicks; }
+    [[nodiscard]] bool Kicks() const { return m_kicks; }
 
 public:
     virtual void on_weapon_shot_start(CWeapon* weapon);
@@ -799,11 +749,6 @@ public:
 
     virtual bool BonePassBullet(int boneID);
     virtual void On_B_NotCurrentEntity();
-
-private:
-    collide::rq_results RQR;
-    BOOL CanPickItem(const CFrustum& frustum, const Fvector& from, IGameObject* item);
-    xr_vector<ISpatial*> ISpatialResult;
 
 private:
     CLocationManager* m_location_manager;

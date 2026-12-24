@@ -16,6 +16,11 @@ enum EBodyState : u32;
 
 namespace smart_cover
 {
+namespace detail
+{
+class entry;
+} // namespace detail
+
 namespace transitions
 {
 class animation_action;
@@ -29,16 +34,16 @@ private:
     shared_str m_precondition_functor;
     shared_str m_precondition_params;
     Animations m_animations;
+    mutable bool m_missing_functor_named{};
 
 public:
-    action(luabind::object const& table);
     ~action();
+    // Whether the table names its condition and has an animation; the log names what it does not say.
+    bool load(detail::entry const& source);
     bool applicable() const;
     animation_action const& animation() const;
     animation_action const& animation(MonsterSpace::EBodyState const& target_body_state) const;
     IC Animations const& animations() const { return m_animations; };
-private:
-    void load_animations(luabind::object const& table);
 };
 
 } // namespace transitions

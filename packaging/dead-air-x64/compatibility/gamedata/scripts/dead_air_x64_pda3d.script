@@ -1,216 +1,18 @@
--- 3D PDA activation glue (docs/dead-air/PDA_3D.md).
--- WINDOW-LED: the engine's da_pda3d::update() watches the PDA window each frame and calls
--- _G.da_pda3d_activate/_G.da_pda3d_deactivate to make the in-hands item match it. This
--- script only owns the alife side (create / activate_slot / release) - the proven
--- animation-slot recipe of dinamic_hud. Everything data-driven: the section name comes
--- from dead_air_x64_pda3d.ltx.
--- Compat-скрипты живут в своей namespace-таблице: глобалы ТОЛЬКО через _G. (иначе мертво).
---
--- get_power / get_interference are the engine-polled screen sources (4 Hz). Power reads
--- the same battery state DA's own scripts use (axr_battery), gated the same way DA gates
--- it (enable_use_battery); interference is fed from the surge manager's real phases, the
--- psi storm and the jammed-levels table - all through pcall-guarded soft references, no
--- hard dependency on any of them.
+-- What the screen of the PDA in the player's hands knows from the scripts (docs/dead-air/PDA_3D.md). The engine asks for
+-- both a few times a second while the device is in the hands (da_pda3d.cpp): get_power is the charge, by the same state
+-- Dead Air's own scripts read (axr_battery) and behind the same option (enable_use_battery); get_interference is made of
+-- the phases of an emission and of a psi storm and of the jammed levels. Whatever of these a game lacks counts for nothing.
 
 local cfg = nil
-local state = 0          -- 0 idle, 1 spawning, 2 waiting slot, 3 active, 4 holstering, 5 releasing
-local last_slot = 0
-local spawn_at = 0
-local item_id = nil
-local holster_fallback_done = false
--- A raise the engine keeps asking for while this machine says "in flight" (since when).
-local swallow_since = nil
--- Someone else's item idling in the animation slot (its id and since when).
-local foreign_id = nil
-local foreign_since = 0
 
-local function section()
+local function config()
     if cfg == nil then
         cfg = ini_file("dead_air_x64_pda3d.ltx")
     end
-    if cfg and cfg:section_exist("pda3d") and cfg:line_exist("pda3d", "animator_section") then
-        return cfg:r_string("pda3d", "animator_section")
-    end
-    return nil
+    return cfg
 end
 
--- The item in the animation slot only when it is OURS. Dead Air parks its own short-lived
--- animation items in the same slot (the quick knife strike of xr_actor, the mask cleaning of
--- dinamic_hud); adopting whatever sits there holstered and released them mid-play.
-local function own_item()
-    local item = db.actor and db.actor:item_in_slot(13)
-    if item and item:section() == section() then
-        return item
-    end
-    return nil
-end
-
-function _G.da_pda3d_activate()
-    -- toggled back mid-holster: the item still lives in the slot, so just re-raise it
-    -- instead of finishing the drop - the key stays instantly responsive
-    if (state == 4 or state == 5) and own_item() then
-        db.actor:activate_slot(13)
-        state = 2
-        spawn_at = time_global()
-        return true
-    end
-    -- the player switched slots away by hand (weapon key with the device up): the item is
-    -- hidden but still ours - raise it back instead of swallowing the press
-    if state == 3 and own_item() and db.actor:active_slot() ~= 13 then
-        db.actor:activate_slot(13)
-        state = 2
-        spawn_at = time_global()
-        return true
-    end
-    if state ~= 0 then
-        -- raise already in flight; swallow the repeat. The engine asks only while it sees no
-        -- device in the hands, so a flight that lasts this long is a state from before a level
-        -- change or a teleport: start over, an item left in the slot is adopted below.
-        swallow_since = swallow_since or time_global()
-        if time_global() < swallow_since + 4000 then
-            return true
-        end
-        state = 0
-        item_id = nil
-    end
-    swallow_since = nil
-    local sect = section()
-    if not (sect and db.actor and db.actor:alive()) then
-        return false
-    end
-    last_slot = db.actor:active_slot() or 0
-    -- an item already sitting in the slot (save restore, or a leftover from an interrupted
-    -- teardown): raise IT - spawning a second one on top would wedge the slot
-    local left = own_item()
-    if left then
-        item_id = left:id()
-        db.actor:activate_slot(13)
-        state = 2
-        spawn_at = time_global()
-        return true
-    end
-    -- someone else's animation item is in the slot (a knife strike in flight): not a
-    -- refusal, the engine asks again once it is gone. One that idles there out of the hands
-    -- is stranded - its script lost track of it (a hand animation has no timeout when the
-    -- slot refuses to activate) and the save keeps it, so the PDA could never come up again.
-    local other = db.actor:item_in_slot(13)
-    if other then
-        if db.actor:active_slot() == 13 or foreign_id ~= other:id() then
-            foreign_id = other:id()
-            foreign_since = time_global()
-        elseif time_global() > foreign_since + 3000 then
-            printf("[pda3d] releasing stranded animation item [" .. other:section() .. "]")
-            local se = alife_object(other:id())
-            if se then alife():release(se) end
-            foreign_id = nil
-        end
-        return true
-    end
-    foreign_id = nil
-    alife():create(sect, db.actor:position(), db.actor:level_vertex_id(),
-        db.actor:game_vertex_id(), db.actor:id())
-    state = 1
-    spawn_at = time_global()
-    return true
-end
-
-function _G.da_pda3d_deactivate()
-    swallow_since = nil
-    if state == 0 then
-        -- a save made with the device up restores the item while this state machine is
-        -- idle: adopt it, otherwise the PDA could never be put away after such a load
-        if own_item() then
-            last_slot = 0
-            state = 4
-            spawn_at = time_global()
-            return true
-        end
-        return false
-    end
-    -- 5 must not fall back to 4: that would replay the slot switch and reset the timeout
-    if state ~= 4 and state ~= 5 then
-        state = 4
-        spawn_at = time_global()
-    end
-    return true
-end
-
-local function tick()
-    if state == 0 then
-        return
-    end
-    if not (db.actor and db.actor:alive()) then
-        -- death with the device up: drop the presenter, no slot juggling on a corpse
-        local anm = item_id and level.object_by_id(item_id)
-        if anm then
-            local se = alife_object(item_id)
-            if se then alife():release(se) end
-        end
-        state = 0
-        item_id = nil
-        return
-    end
-
-    if state == 1 then
-        local anm = own_item()
-        if anm then
-            item_id = anm:id()
-            db.actor:activate_slot(13)
-            state = 2
-        elseif time_global() > spawn_at + 2000 then
-            state = 0 -- spawn never arrived; the 2D dialog stays available
-        end
-    elseif state == 2 then
-        if db.actor:active_slot() == 13 then
-            state = 3
-        elseif time_global() > spawn_at + 3000 then
-            state = 0
-        end
-    elseif state == 4 then
-        -- Put the device away PROPERLY first: activating the previous slot plays the hide
-        -- animation and walks the item through eHiding -> eHidden, which is where the C++
-        -- side cleans up. Releasing the object outright skipped all of that and left the
-        -- feature wedged (stuck hands, dialog suppressed forever).
-        db.actor:activate_slot(last_slot)
-        state = 5
-        spawn_at = time_global()
-        holster_fallback_done = false
-    elseif state == 5 then
-        local anm = own_item()
-        local expired = time_global() > spawn_at + 3000
-        if not anm then
-            -- gone already (external release); nothing left to do
-            if expired then
-                item_id = nil
-                state = 0
-            end
-        elseif db.actor:active_slot() ~= 13 then
-            -- the device is out of the hands (holstered by the slot switch or by the
-            -- player grabbing a weapon) - drop the object
-            local se = alife_object(anm:id())
-            if se then alife():release(se) end
-            item_id = nil
-            state = 0
-        elseif not holster_fallback_done and time_global() > spawn_at + 700 then
-            -- the previous slot refused to activate (blocked in a no-weapon zone, item
-            -- dropped meanwhile): holster into empty hands instead. The zone's own
-            -- prev-slot restore still brings the weapon back on exit.
-            holster_fallback_done = true
-            db.actor:activate_slot(0)
-        elseif expired then
-            local se = alife_object(anm:id())
-            if se then alife():release(se) end
-            item_id = nil
-            state = 0
-        end
-    end
-end
-
--- Engine-polled screen state (da_pda3d.cpp poll_lua, namespace-local on purpose) ----------
-
--- 0..1 battery charge; reads the same state DA's own scripts read, gated the same way DA
--- gates the whole battery mechanic - a disabled option or a missing wpn_upd means "no
--- battery simulation", which is a FULL charge, not an empty one.
+-- 0..1 battery charge. A disabled option or a missing wpn_upd means no simulation of the battery, which is a FULL charge.
 function get_power()
     local enabled = false
     if axr_main and axr_main.config then
@@ -265,9 +67,7 @@ end
 local function load_curves()
     if curves then return end
     curves = { surge = {}, psi = {}, jammed = 0 }
-    if cfg == nil then
-        cfg = ini_file("dead_air_x64_pda3d.ltx")
-    end
+    local cfg = config()
     if cfg and cfg:section_exist("pda3d_interference") then
         if cfg:line_exist("pda3d_interference", "surge_curve") then
             curves.surge = parse_curve(cfg:r_string("pda3d_interference", "surge_curve"))
@@ -281,13 +81,12 @@ local function load_curves()
     end
 end
 
--- 0..1 extra interference; the strongest active source wins (the engine additionally
--- maxes this with its own per-level ltx table and ramps the result over time).
+-- 0..1; the strongest source wins. The engine takes the level's own by the same rule and lets the result rise and fall.
 function get_interference()
     load_curves()
     local v = 0
 
-    -- emission: level rises with the surge phase, exactly the original's ladder feel
+    -- an emission
     if surge_manager and surge_manager.get_surge_manager then
         local ok, m = pcall(surge_manager.get_surge_manager)
         if ok and m and m.started and m.inited_time and m.surge_time then
@@ -304,7 +103,7 @@ function get_interference()
         end
     end
 
-    -- psi storm: same idea, its own curve
+    -- a psi storm, by its own curve
     if psi_storm_manager and psi_storm_manager.get_psi_storm_manager then
         local ok, m = pcall(psi_storm_manager.get_psi_storm_manager)
         if ok and m and m.started and m.inited_time and m.psi_storm_duration then
@@ -332,15 +131,19 @@ function get_interference()
     return v
 end
 
--- A load or a level change does not restart this script, but the engine side starts clean.
-local function first_update()
-    state = 0
-    item_id = nil
-    swallow_since = nil
-    foreign_id = nil
+-- The device is no item. A save of a game where it was one still has it in the animation slot.
+local function release_old_item()
+    local ini = config()
+    if not (ini and ini:section_exist("pda3d") and ini:line_exist("pda3d", "animator_section")) then
+        return
+    end
+    local item = db.actor and db.actor:object(ini:r_string("pda3d", "animator_section"))
+    local se = item and alife_object(item:id())
+    if se then
+        alife():release(se, true)
+    end
 end
 
 function on_game_start()
-    RegisterScriptCallback("actor_on_update", tick)
-    RegisterScriptCallback("actor_on_first_update", first_update)
+    RegisterScriptCallback("actor_on_first_update", release_old_item)
 end

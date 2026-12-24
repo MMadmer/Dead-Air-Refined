@@ -1,62 +1,99 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #include "StdAfx.h"
 #include "IActivationShape.h"
-#include "PHActivationShape.h"
-#include "Physics.h"
+
 #include "IPhysicsShellHolder.h"
-void ActivateShapeExplosive(IPhysicsShellHolder* self_obj, const Fvector& size, Fvector& out_size, Fvector& in_out_pos)
+#include "PHWorld.h"
+#include "PhysicsShell.h"
+#include "phvalide.h"
+#include "Solver/SolverWorld.h"
+
+#ifdef DEBUG
+#include "debug_output.h"
+#endif
+
+namespace
 {
-    //////////////
-    CPHActivationShape activation_shape; // Fvector start_box;m_PhysicMovementControl.Box().getsize(start_box);
-    activation_shape.Create(in_out_pos, size, self_obj);
+// Moves a box to where it has room, and says how deep it still is in something there.
+float MakeRoom(IPhysicsShellHolder& holder, const Fvector& size, Fmatrix& place, const SPHCollideClasses& classes = {})
+{
+    VERIFY(_valid(size) && _valid(place));
+    Fobb box;
+    box.m_rotate.identity();
+    box.m_translate.set(0.f, 0.f, 0.f);
+    box.m_halfsize.mul(size, 0.5f);
+    const Solver::Part part{box};
+    const Solver::Placed placed = ph_world->Bodies().find_place({.parts = {&part, 1},
+        .place = place,
+        .classes = classes.bits,
+        .group = classes.group,
+        .rules = {.owner = &holder, .passes = &holder, .held_by_doors = holder.IsActor()}});
+#ifdef DEBUG
+    const bool drawn = debug_output().ph_dbg_draw_mask().test(phDbgDrawDeathActivationBox);
+    if (drawn)
+    {
+        debug_output().DBG_OpenCashedDraw();
+        debug_output().DBG_DrawOBB(place, box.m_halfsize, color_xrgb(0, 255, 0));
+    }
+#endif
+    place.c.add(placed.shift);
+#ifdef DEBUG
+    if (drawn)
+    {
+        debug_output().DBG_DrawOBB(place, box.m_halfsize, color_xrgb(0, 255, 255));
+        debug_output().DBG_ClosedCashedDraw(30000);
+    }
+    if (!valid_pos(place.c, phBoundaries))
+    {
+        Msg("not valid position	%f,%f,%f", place.c.x, place.c.y, place.c.z);
+        Msg("size	%f,%f,%f", size.x, size.y, size.z);
+        Msg("Object: %s", holder.ObjectName());
+        Msg("Visual: %s", holder.ObjectNameVisual());
+    }
+#endif
+    VERIFY(valid_pos(place.c, phBoundaries));
+    return placed.depth;
+}
 
-    activation_shape.collide_classes().bits |= cbNCClassCharacter;
+Fmatrix turned_at(const Fmatrix& turned, const Fvector& at)
+{
+    Fmatrix place = turned;
+    place.c = at;
+    return place;
+}
 
-    dBodySetGravityMode(activation_shape.ODEBody(), 0);
-    activation_shape.Activate(size, 1, 1.f, float(M_PI) / 8.f);
-    in_out_pos.set(activation_shape.Position());
-    activation_shape.Size(out_size);
-    activation_shape.Destroy();
-    //////////
+SPHCollideClasses beside_characters()
+{
+    SPHCollideClasses classes;
+    classes.bits |= cbNCClassCharacter;
+    return classes;
+}
+} // namespace
+
+void ActivateShapeExplosive(IPhysicsShellHolder& holder, const Fvector& size, Fvector& in_out_pos)
+{
+    Fmatrix place = turned_at(Fidentity, in_out_pos);
+    MakeRoom(holder, size, place, beside_characters());
+    in_out_pos = place.c;
 }
 
 void ActivateShapePhysShellHolder(
-    IPhysicsShellHolder* obj, const Fmatrix& in_xform, const Fvector& in_size, Fvector& in_pos, Fvector& out_pos)
+    IPhysicsShellHolder& holder, const Fmatrix& in_xform, const Fvector& in_size, const Fvector& in_pos, Fvector& out_pos)
 {
-    CPHActivationShape activation_shape;
-    activation_shape.Create(in_pos, in_size, obj);
-    activation_shape.set_rotation(in_xform);
-    if (const CPhysicsShell* shell = obj->ObjectPPhysicsShell())
-        activation_shape.collide_classes() = shell->collide_classes();
-    activation_shape.Activate(in_size, 1, 1.f, float(M_PI) / 8.f);
-
-    out_pos = activation_shape.Position();
-    VERIFY(valid_pos(out_pos, phBoundaries));
-    activation_shape.Destroy();
-
-#ifdef DEBUG
-    if (!valid_pos(out_pos, phBoundaries))
-    {
-        Msg("not valid position	%f,%f,%f", out_pos.x, out_pos.y, out_pos.z);
-        Msg("size	%f,%f,%f", in_size.x, in_size.y, in_size.z);
-        Msg("Object: %s", obj->ObjectName());
-        Msg("Visual: %s", obj->ObjectNameVisual());
-    }
-#endif // DEBUG
+    const CPhysicsShell* const shell = holder.ObjectPPhysicsShell();
+    Fmatrix place = turned_at(in_xform, in_pos);
+    MakeRoom(holder, in_size, place, shell ? shell->collide_classes() : SPHCollideClasses{});
+    out_pos = place.c;
 }
 
-bool ActivateShapeCharacterPhysicsSupport(Fvector& out_pos, const Fvector& vbox, const Fvector& activation_pos,
-    const Fmatrix& mXFORM, bool not_collide_characters, bool set_rotation, IPhysicsShellHolder* m_EntityAlife)
+bool ActivateShapeCharacterPhysicsSupport(IPhysicsShellHolder& holder, const Fvector& size, const Fvector& in_pos,
+    const Fmatrix& in_xform, bool not_collide_characters, bool set_rotation, Fvector& out_pos)
 {
-    CPHActivationShape activation_shape;
-    activation_shape.Create(activation_pos, vbox, m_EntityAlife);
-    if (not_collide_characters)
-    {
-        activation_shape.collide_classes().bits |= cbNCClassCharacter;
-    }
-    if (set_rotation)
-        activation_shape.set_rotation(mXFORM);
-    bool ret = activation_shape.Activate(vbox, 1, 1.f, float(M_PI) / 8.f);
-    out_pos.set(activation_shape.Position());
-    activation_shape.Destroy();
-    return ret;
+    constexpr float resolved = 0.01f; // m
+    Fmatrix place = turned_at(set_rotation ? in_xform : Fidentity, in_pos);
+    const float depth =
+        MakeRoom(holder, size, place, not_collide_characters ? beside_characters() : SPHCollideClasses{});
+    out_pos = place.c;
+    return depth < resolved;
 }

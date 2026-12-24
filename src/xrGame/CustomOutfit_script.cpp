@@ -2,6 +2,21 @@
 
 #include "CustomOutfit.h"
 #include "ActorHelmet.h"
+#include "Level.h"
+#include "script_hit.h"
+
+#include "Include/xrRender/Kinematics.h"
+
+namespace
+{
+// The bone of that name in the body the protection is told for (ReloadBonesProtection).
+u16 worn_bone(pcstr name)
+{
+    const IGameObject* body = Level().CurrentViewEntity();
+    IKinematics* bones = body && body->Visual() ? body->Visual()->dcast_PKinematics() : nullptr;
+    return bones && name ? bones->LL_BoneID(name) : BI_NONE;
+}
+} // namespace
 
 void CCustomOutfit::script_register(lua_State* luaState)
 {
@@ -24,12 +39,13 @@ void CCustomOutfit::script_register(lua_State* luaState)
             .def("get_artefact_count", &CCustomOutfit::get_artefact_count)
             .def("GetDefHitTypeProtection", +[](CCustomOutfit* self, int hit_type)
             {
-                return self->GetDefHitTypeProtection(ALife::EHitType(hit_type));
+                return script_hit_type_known("CCustomOutfit : GetDefHitTypeProtection", hit_type) ?
+                    self->GetDefHitTypeProtection(ALife::EHitType(hit_type)) : 0.f;
             })
             .def("GetHitTypeProtection", +[](CCustomOutfit* self, int hit_type, pcstr element)
             {
-                const u16 elem = u16(size_t(element));
-                return self->GetHitTypeProtection(ALife::EHitType(hit_type), elem);
+                return script_hit_type_known("CCustomOutfit : GetHitTypeProtection", hit_type) ?
+                    self->GetHitTypeProtection(ALife::EHitType(hit_type), worn_bone(element)) : 0.f;
             })
             .def("GetBoneArmor", &CCustomOutfit::GetBoneArmor)
     ];
@@ -51,12 +67,13 @@ void CHelmet::script_register(lua_State* luaState)
             .def_readwrite("m_fBleedingRestoreSpeed", &CHelmet::m_fBleedingRestoreSpeed)
             .def("GetDefHitTypeProtection", +[](CHelmet* self, int hit_type)
             {
-                return self->GetDefHitTypeProtection(ALife::EHitType(hit_type));
+                return script_hit_type_known("CHelmet : GetDefHitTypeProtection", hit_type) ?
+                    self->GetDefHitTypeProtection(ALife::EHitType(hit_type)) : 0.f;
             })
             .def("GetHitTypeProtection", +[](CHelmet* self, int hit_type, pcstr element)
             {
-                const u16 elem = u16(size_t(element));
-                return self->GetHitTypeProtection(ALife::EHitType(hit_type), elem);
+                return script_hit_type_known("CHelmet : GetHitTypeProtection", hit_type) ?
+                    self->GetHitTypeProtection(ALife::EHitType(hit_type), worn_bone(element)) : 0.f;
             })
             .def("GetBoneArmor", &CHelmet::GetBoneArmor)
     ];

@@ -23,8 +23,11 @@ void CCar::Operate(const ControlIntent& intent)
     if (intent.is_pressed(ControlIntent::GearDown))
         TransmissionDown();
 
-    // The gearbox knows a pedal as up or down, and one is let go of before the other is pressed.
+    // The gearbox knows a pedal as up or down, and one is let go of before the other is pressed; the torque of the engine
+    // and of the brakes goes by how far it is down.
     const bool forward = intent.throttle > 0.f, back = intent.brake > 0.f;
+    m_throttle = forward ? intent.throttle : 1.f;
+    m_brake = back ? intent.brake : 1.f;
     const bool hand_brake = intent.is_held(ControlIntent::Handbrake);
     if (fwp && !forward)
         ReleaseForward();

@@ -321,12 +321,12 @@ void SetComputePushConstants(gvk::Context* context, const void* data, UINT size)
         apply(c);
 }
 
-HRESULT CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const char* name, gvk::Buffer** out)
+gvk::Result CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const char* name, gvk::Buffer** out)
 {
     *out = nullptr;
     Device* d = RtDevice(device);
     if (!d || !size || size > 0xFFFFFFF0ull)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     gvk::BufferDesc desc{};
     desc.ByteWidth = UINT(AlignUp(size, 16));
     desc.Usage = gvk::USAGE_DEFAULT;
@@ -340,13 +340,13 @@ HRESULT CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const
         std::memcpy(padded.data(), data, size_t(size));
         initial.pSysMem = padded.data();
     }
-    const HRESULT hr = d->CreateBuffer(&desc, data ? &initial : nullptr, out);
-    if (SUCCEEDED(hr) && name && d->debugUtils)
+    const gvk::Result made = d->CreateBuffer(&desc, data ? &initial : nullptr, out);
+    if (gvk::Succeeded(made) && name && d->debugUtils)
     {
         Resource* r = Resource::From(*out);
         d->Name(VK_OBJECT_TYPE_BUFFER, u64(r->buffer), name);
     }
-    return hr;
+    return made;
 }
 
 void FillNewBuffer(gvk::Buffer* buffer, UINT64 offset, const void* data, UINT64 size)
@@ -468,7 +468,7 @@ Accel* CreateAccel(gvk::Device* device, bool top, UINT64 size, const char* name)
     desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
     desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS | kMiscAccelStorage;
     gvk::Buffer* storage = nullptr;
-    if (FAILED(d->CreateBuffer(&desc, nullptr, &storage)))
+    if (gvk::Failed(d->CreateBuffer(&desc, nullptr, &storage)))
         return nullptr;
     Resource* r = Resource::From(storage);
     VkAccelerationStructureCreateInfoKHR info{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR};
@@ -524,20 +524,20 @@ void ReleaseAccel(Accel* accel)
 
 UINT64 AccelAddress(const Accel* accel) { return accel ? accel->address : 0; }
 
-HRESULT CreateAccelView(Accel* accel, gvk::ShaderResourceView** view)
+gvk::Result CreateAccelView(Accel* accel, gvk::ShaderResourceView** view)
 {
     *view = nullptr;
     if (!accel || !accel->storage)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     gvk::ShaderResourceViewDesc desc{};
     desc.Format = gvk::FORMAT_R32_TYPELESS;
     desc.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
     desc.BufferEx.NumElements = UINT(AlignUp(accel->size, 256) / 4);
     desc.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
-    const HRESULT hr = accel->device->CreateShaderResourceView(accel->storage, &desc, view);
-    if (SUCCEEDED(hr))
+    const gvk::Result made = accel->device->CreateShaderResourceView(accel->storage, &desc, view);
+    if (gvk::Succeeded(made))
         View::From(*view)->accel = accel->handle;
-    return hr;
+    return made;
 }
 
 void BuildAccel(gvk::Context* context, const AccelBuild& build)

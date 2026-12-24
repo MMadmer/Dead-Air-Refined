@@ -63,7 +63,7 @@ namespace xray::render
 #define     r2_RT_luminance_pool "$user$luminance"  // --- pool
 
 #define     r2_RT_smap_depth    "$user$smap_depth"  // --- directional
-#define     r2_RT_smap_cache    "$user$smap_cache"  // the lamps' static casters (da_smap_cache.cpp)
+#define     r2_RT_smap_cache    "$user$smap_cache"  // the lamps' static casters, a page each: with its number (da_smap_cache.cpp)
 #define     r2_RT_smap_rain     "$user$smap_rain"
 #define     r2_RT_smap_rain_static "$user$smap_rain_static" // what stands still of it (r3_R_rain.cpp)
 #define     r2_RT_smap_rain_cover "$user$smap_rain_cover" // with what moves over it, without the plants
@@ -152,6 +152,8 @@ static constexpr float r2_hud_depth_limit = 0.02f;
 #define r2_RT_rt_gi_aux1 "$user$rt_gi_aux1"
 #define r2_RT_rt_gi_tmp "$user$rt_gi_tmp"
 #define r2_RT_rt_gi "$user$rt_gi"
+// The filters' guide (rt/rt_guide.hlsl): linear view z, view normal, foliage.
+#define r2_RT_rt_guide "$user$rt_guide"
 // The lamps' traced visibility (raytracing.md 3.12), four lamps a slice of one array.
 #define r2_RT_rt_lamps "$user$rt_lamps"
 

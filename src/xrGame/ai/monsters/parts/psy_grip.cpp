@@ -17,6 +17,7 @@
 #include "HUDManager.h"
 #include "Level.h"
 #include "PHMovementControl.h"
+#include "player/HandsHold.h"
 #include "xrEngine/CameraBase.h"
 
 class PsyGrip::Control final : public CControl_ComCustom<>
@@ -36,7 +37,7 @@ class PsyGrip::Control final : public CControl_ComCustom<>
     u32 m_last{};
 
     CControlledActor m_held;
-    bool m_hands_blocked{};
+    HandsHold m_hands; // of the player
 
     shared_str m_particles;
     ref_sound m_strike;
@@ -114,7 +115,7 @@ void PsyGrip::Control::reinit()
 {
     inherited::reinit();
     m_held.reinit();
-    m_hands_blocked = false;
+    m_hands.give_back();
     m_last = 0;
     m_motion = 0;
 
@@ -162,12 +163,7 @@ void PsyGrip::Control::deactivate()
     m_man->release_pure(this);
     m_man->unsubscribe(this, ControlCom::eventAnimationEnd);
 
-    if (m_hands_blocked && Actor())
-    {
-        Level().Post(
-            {GEG_PLAYER_WEAPON_HIDE_STATE, Actor()->ID(), GameEvent::SlotsBlock{INV_STATE_BLOCK_ALL, false}});
-    }
-    m_hands_blocked = false;
+    m_hands.give_back();
     quiet();
     silence(m_prepare);
 }
@@ -259,8 +255,7 @@ void PsyGrip::Control::seize()
     play_in_head(m_start);
     play_in_head(m_pull);
 
-    Level().Post({GEG_PLAYER_WEAPON_HIDE_STATE, actor.ID(), GameEvent::SlotsBlock{INV_STATE_BLOCK_ALL, true}});
-    m_hands_blocked = true;
+    m_hands.take({.owner = hands::Owner::Beast});
 
     turn_to(actor);
 }

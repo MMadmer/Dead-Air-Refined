@@ -11,19 +11,8 @@ constexpr float phInfinity = std::numeric_limits<float>::infinity();
 
 struct Fquaternion;
 
-IC float* cast_fp(Fvector& fv) { return (float*)(&fv); }
-IC const float* cast_fp(const Fvector& fv) { return (const float*)(&fv); }
 IC Fvector& cast_fv(float* fp) { return *((Fvector*)fp); }
 IC const Fvector& cast_fv(const float* fp) { return *((const Fvector*)fp); }
-IC float dXZMag(const float* v) { return _sqrt(v[0] * v[0] + v[2] * v[2]); }
-IC float dXZMag(const Fvector& v) { return dXZMag(cast_fp(v)); }
-IC float dXZDot(const float* v0, const float* v1) { return v0[0] * v1[0] + v0[2] * v1[2]; }
-IC float dXZDotNormalized(const Fvector& v0, const Fvector& v1)
-{
-    return (v0.x * v1.x + v0.z * v1.z) / _sqrt((v0.x * v0.x + v0.z * v0.z) * (v1.x * v1.x + v1.z * v1.z));
-}
-IC float dXZDotNormalized(const float* v0, const float* v1) { return dXZDotNormalized(cast_fv(v0), cast_fv(v1)); }
-IC float dXZDot(const Fvector& v0, const Fvector& v1) { return v0.x * v1.x + v0.z * v1.z; }
 // XXX: Not used, but move to xrMiscMath
 // void twoq_2w(const Fquaternion& q1, const Fquaternion& q2, float dt, Fvector& w) noexcept;
 
@@ -38,7 +27,6 @@ IC float to_mag_and_dir(const Fvector& in_v, Fvector& out_v)
 }
 
 IC float to_mag_and_dir(Fvector& in_out_v) { return to_mag_and_dir(in_out_v, in_out_v); }
-IC void to_vector(Fvector& v, float mag, const Fvector dir) { v.mul(dir, mag); }
 IC void prg_pos_on_axis(const Fvector& in_ax_p, const Fvector& in_ax_d, Fvector& in_out_pos)
 {
     in_out_pos.sub(in_ax_p);
@@ -47,37 +35,6 @@ IC void prg_pos_on_axis(const Fvector& in_ax_p, const Fvector& in_ax_d, Fvector&
     in_out_pos.set(in_ax_d);
     in_out_pos.mul(prg / ax_mag);
     in_out_pos.add(in_ax_p);
-}
-IC float prg_pos_on_plane(const Fvector& in_norm, float d, const Fvector& in_pos, Fvector& out_pos)
-{
-    float prg = d - in_pos.dotproduct(in_norm);
-    Fvector diff;
-    diff.set(in_norm);
-    diff.mul(prg);
-    out_pos.add(in_pos, diff);
-    return prg;
-}
-
-IC void prg_on_normal(const Fvector& in_norm, const Fvector& in_dir, Fvector& out_dir)
-{
-    float prg = -in_dir.dotproduct(in_norm);
-    Fvector diff;
-    diff.set(in_norm);
-    diff.mul(prg);
-    out_dir.add(in_dir, diff);
-    return;
-}
-
-IC void restrict_vector_in_dir(Fvector& V, const Fvector& dir)
-{
-    Fvector sub;
-    sub.set(dir);
-    float dotpr = dir.dotproduct(V);
-    if (dotpr > 0.f)
-    {
-        sub.mul(dotpr);
-        V.sub(sub);
-    }
 }
 IC bool check_obb_sise(const Fobb& obb)
 {
@@ -100,12 +57,6 @@ IC void save_min(float& min, float val)
 IC void limit_above(float& val, float limit)
 {
     if (val > limit)
-        val = limit;
-}
-
-IC void limit_below(float& val, float limit)
-{
-    if (val < limit)
         val = limit;
 }
 
@@ -215,52 +166,6 @@ IC u8 TransferenceAndThrowVelToThrowDir(
     \
 }
 
-#define NON_MIN_OF(x, on_x1, on_x2, y, on_y1, on_y2, z, on_z1, on_z2) \
-    if (x < y)                                                        \
-    {                                                                 \
-        if (x < z)                                                    \
-        {                                                             \
-            if (y < z)                                                \
-            {                                                         \
-                on_z1;                                                \
-                on_y2;                                                \
-            }                                                         \
-            else                                                      \
-            {                                                         \
-                on_z2;                                                \
-                on_y1;                                                \
-            }                                                         \
-        }                                                             \
-        else                                                          \
-        {                                                             \
-            on_x2;                                                    \
-            on_y1;                                                    \
-        }                                                             \
-    }                                                                 \
-    else                                                              \
-    \
-{                                                              \
-        if (y < z)                                                    \
-        {                                                             \
-            if (x > z)                                                \
-            {                                                         \
-                on_x1;                                                \
-                on_z2;                                                \
-            }                                                         \
-            else                                                      \
-            {                                                         \
-                on_z1;                                                \
-                on_x2;                                                \
-            }                                                         \
-        }                                                             \
-        else                                                          \
-        {                                                             \
-            on_x1;                                                    \
-            on_y2;                                                    \
-        }                                                             \
-    \
-}
-
 #define SORT(x, on_x1, on_x2, on_x3, y, on_y1, on_y2, on_y3, z, on_z1, on_z2, on_z3) \
     if (x < y)                                                                       \
     {                                                                                \
@@ -313,16 +218,6 @@ IC u8 TransferenceAndThrowVelToThrowDir(
     \
 }
 //////////////////////////////////////////////////////////////////////////////////////
-
-struct SInertVal
-{
-    float val;
-    const float inertion;
-    SInertVal(float inert) : inertion(inert) { R_ASSERT(inert > 0.f && inert < 1.f); }
-    IC void new_val(float new_val) { val = inertion * val + (1 - inertion) * new_val; }
-private:
-    SInertVal& operator=(SInertVal& v) = delete;
-};
 
 IC float DET(const Fmatrix& a)
 {

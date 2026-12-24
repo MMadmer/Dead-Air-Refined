@@ -1,10 +1,7 @@
-#ifndef xrHemisphereH
-#define xrHemisphereH
+#pragma once
 
-using xrHemisphereIterator = void (float x, float y, float z, float energy, LPVOID param);
+#include <span>
 
-void xrHemisphereBuild(int quality, float energy, xrHemisphereIterator* it, LPVOID param);
-int xrHemisphereVertices(int quality, const Fvector*& verts);
-int xrHemisphereIndices(int quality, const u16*& indices);
-
-#endif // xrHemisphereH
+// The dome the clouds are drawn on: its points and the triangles over them.
+std::span<const Fvector> xrHemisphereVertices();
+std::span<const u16> xrHemisphereIndices();
