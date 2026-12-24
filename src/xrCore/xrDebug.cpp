@@ -76,7 +76,6 @@ SDL_AssertState SDLAssertionHandler(const SDL_AssertData* data,
 }
 
 IWindowHandler* xrDebug::windowHandler = nullptr;
-IUserConfigHandler* xrDebug::userConfigHandler = nullptr;
 xrDebug::OutOfMemoryCallbackFunc xrDebug::OutOfMemoryCallback = nullptr;
 bool xrDebug::ErrorAfterDialog = false;
 bool xrDebug::ShowErrorMessage = true;
@@ -92,14 +91,6 @@ void xrDebug::LogStackTrace(const char* header)
     {
         Msg("%s", frame.c_str());
     }
-}
-
-void xrDebug::LogStackTrace(const char* header, const Platform::ThreadState& thread)
-{
-    xr_vector<xr_string> stackTrace = BuildStackTrace(thread, 128);
-    Msg("%s", header);
-    for (const auto& frame : stackTrace)
-        Msg("%s", frame.c_str());
 }
 
 static pcstr source_path_for_report(pcstr path)
@@ -395,35 +386,18 @@ void xrDebug::OnFault(Platform::Fault& fault)
 {
     ScopeLock lock(&failLock);
 
-    const int lastError = Platform::last_error();
-    if (!ErrorAfterDialog && ShowStack)
+    // The program has failed: the first thing it does is to have that told by another, with what little stack it has left.
+    const bool tell_stack = !ErrorAfterDialog && ShowStack;
+    if (!CrashReporter::WriteCrash(fault, tell_stack))
     {
-        const xr_vector<xr_string> stackTrace = BuildStackTrace(fault, 1024);
-        Msg("stack trace:\n");
-#ifdef DEBUG
-        if (!DebuggerIsPresent())
-            os_clipboard::copy_to_clipboard("stack trace:\r\n\r\n");
-#endif
-        string4096 buffer;
-        for (size_t i = 0; i < stackTrace.size(); i++)
+        if (tell_stack)
         {
-            Log(stackTrace[i].c_str());
-            xr_sprintf(buffer, sizeof(buffer), "%s\r\n", stackTrace[i].c_str());
-#ifdef DEBUG
-            if (!DebuggerIsPresent())
-                os_clipboard::update_clipboard(buffer);
-#endif
+            Log("stack trace:\n");
+            for (const xr_string& frame : BuildStackTrace(fault, 1024))
+                Log(frame.c_str());
         }
-        if (lastError)
-            Msg("\n[error][%8d]: %s", lastError, Platform::error_text(lastError).c_str());
+        Msg("! No diagnostic report: nobody runs who could write one");
     }
-    FlushLog();
-    const bool reportWritten = CrashReporter::WriteCrash(fault);
-
-    if (reportWritten)
-        Msg("* Anonymous diagnostic report saved to %s", CrashReporter::LatestReportPath());
-    else
-        Msg("! Failed to save anonymous diagnostic report");
     FlushLog();
 
     if (windowHandler)
@@ -490,6 +464,7 @@ void xrDebug::Finalize()
     OnThreadExit();
     SDL_SetAssertionHandler(nullptr, nullptr);
     Platform::set_fault_handlers(nullptr);
+    CrashReporter::Finalize();
     ShowErrorMessage = true;
     ShowStack = true;
 }

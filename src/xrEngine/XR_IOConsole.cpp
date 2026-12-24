@@ -88,7 +88,6 @@ CConsole::CConsole()
 {
     m_cmd_history_max = cmd_history_max;
     m_disable_tips = false;
-    xrDebug::SetUserConfigHandler(this);
 }
 
 void CConsole::Initialize()
@@ -114,7 +113,6 @@ void CConsole::Initialize()
 CConsole::~CConsole()
 {
     Destroy();
-    xrDebug::SetUserConfigHandler(nullptr);
 }
 
 void CConsole::Destroy()

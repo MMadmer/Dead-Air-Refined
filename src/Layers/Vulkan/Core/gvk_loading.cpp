@@ -2216,7 +2216,6 @@ private:
         Msg("* [loading] the loading screen's presenter is ready in %lld ms",
             static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count()));
 
-        da_watchdog_watch("loading screen presenter");
         while (true)
         {
             m_gpu.park_if_abandoned();
@@ -2299,7 +2298,6 @@ private:
                 die();
             }
         }
-        da_watchdog_unwatch();
         {
             std::lock_guard guard(lock);
             if (abandoned)

@@ -202,7 +202,7 @@ standing in `src/tests/*_tests.cpp`, and the headless checks of the repository a
 | Contact shadows with MSAA | `accum_sun_near.ps` at MSAA 4 | Was a hard failure - `da_sss.h` read the position target with `SampleLevel`, which a `Texture2DMS` does not have, so turning MSAA on with contact shadows enabled failed to compile the sun accumulator in the middle of a level load. Fixed and covered by the harness |
 | Level-load stability | Six loads alternating `k00_marsh` and `l01_escape`, separate processes | Pass, zero faults |
 | Rain rate | `qa_water_state` under `af3_bright_storm` | Pass, 25.0 mm/h and 2.70 1/km of extinction at full density - heavy rain, and the visible range shortens with it |
-| Crash-report startup prompt | Newest unhandled `dar-report-crash-*.zip` plus a mocked 1.0.5 update | Pass only when the native yes/no confirmation opens first, yes opens the `Отправка crash report` form, and that exact ZIP remains mandatory |
+| Crash-report startup prompt | Newest unhandled `dar-report-crash-*.zip` or `dar-report-hang-*.zip` plus a mocked 1.0.5 update | Pass only when the native yes/no confirmation opens first, yes opens the `Отправка crash report` form, and that exact ZIP remains mandatory |
 | Crash-report acknowledgement | Handled marker followed by a second menu launch | Pass, the same ZIP did not prompt again and the deferred 1.0.5 update dialog opened |
 | Diagnostic privacy scan | All non-save ZIP entries, ASCII and UTF-16 | Pass, no user name, computer name, profile path, game path, e-mail address, or IP address |
 | Diagnostic rotation | 13 pre-existing reports plus one new report | Pass, newest report retained and total reduced to 10 |

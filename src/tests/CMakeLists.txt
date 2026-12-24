@@ -45,4 +45,8 @@ add_executable(GrizzlyTests EXCLUDE_FROM_ALL check.h main.cpp ${_tests})
 target_include_directories(GrizzlyTests PRIVATE
     "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/src/xrServerEntities" "${CMAKE_SOURCE_DIR}/src/xrGame")
 target_link_libraries(GrizzlyTests PRIVATE ${XRAY_PROGRAM_MODULES})
+if (WIN32)
+    # The crash suite opens the reports.
+    target_link_libraries(GrizzlyTests PRIVATE MINIZIP::minizipstatic ZLIB::ZLIBSTATIC)
+endif()
 target_compile_definitions(GrizzlyTests PRIVATE GRIZZLY_TESTS_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")

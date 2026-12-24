@@ -10,7 +10,6 @@
 
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 
 namespace
 {
@@ -61,18 +60,4 @@ xr_vector<xr_string> BuildStackTrace(const Platform::Fault& fault, const u16 max
 xr_vector<xr_string> BuildStackTrace(const Platform::ThreadState& thread, const u16 maxFramesCount)
 {
     return describe(thread.frames, thread.count, maxFramesCount);
-}
-
-xr_vector<AnonymousStackFrame> BuildAnonymousStackTrace(const Platform::ThreadState& thread, const u16 maxFramesCount)
-{
-    xr_vector<AnonymousStackFrame> result;
-    for (int i = 0; i < thread.count && result.size() < maxFramesCount; ++i)
-    {
-        Dl_info info{};
-        if (!dladdr(thread.frames[i], &info) || !info.dli_fname)
-            continue;
-        const pcstr slash = std::strrchr(info.dli_fname, '/');
-        result.push_back({slash ? slash + 1 : info.dli_fname, reinterpret_cast<uintptr_t>(thread.frames[i]) - reinterpret_cast<uintptr_t>(info.dli_fbase)});
-    }
-    return result;
 }

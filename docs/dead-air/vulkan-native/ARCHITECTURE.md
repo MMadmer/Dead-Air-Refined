@@ -268,13 +268,13 @@ FidelityFX and XeSS stay: each is used through its Vulkan interface.
   the device again. The presenter's own idle wait is an empty submit and a fence waited for
   with no lock held, and nothing on its queue waits for a window: a queue that stops stops every
   wait for the device with it. A presenter that has not gone round its loop for 2 s counts as not shown:
-  the game draws its loading screen itself. The hang watchdog logs the presenter's stack beside
-  the main thread's.
+  the game draws its loading screen itself. The hang watchdog logs the presenter's stack like
+  every thread's.
 - **One renderer.** It is a part of the program, and its hardware test runs at the start
   (`Module/xrRender.cpp`); without an adapter it can run, the game says so in a window and ends
   (`../VULKAN_RENDERER.md`, section 1). Before the fork the process held all three renderer
   modules whatever the choice, and `d3dcompiler_47.dll` with them.
-- **The crash report's memory figures** (`xrCore/Debug/CrashReport.cpp`) come from the active
+- **The crash report's memory figures** (`xrCore/Debug/CrashReport.h`) come from the active
   renderer through a provider it registers (Vulkan: the memory budget extension's figures, kept
   current by the core); without a provider the report has none.
 - The process creates no Direct3D device and loads neither

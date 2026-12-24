@@ -2,6 +2,7 @@
 #include "GamePersistent.h"
 #include "xms_menu_world.h"
 #include "xrCore/FMesh.hpp"
+#include "xrCore/Debug/CrashReport.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/Start/StartupProfile.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -409,6 +410,7 @@ extern CUISequencer* g_tutorial2;
 void CGamePersistent::OnFrame()
 {
     CALifeStorageManager::process_saves();
+    CrashReporter::GetSession();
 
     const bool canPrepareLoadContinuation = g_pGameLevel && g_pGameLevel->bReady &&
         load_screen_renderer.NeedsUserInput();

@@ -334,11 +334,9 @@ public:
     {
         log_stability_memory_stats(false);
         FlushLog();
-        if (CrashReporter::WriteSession())
-            Msg("* Diagnostic session report saved to %s", CrashReporter::LatestReportPath());
-        else
-            Msg("! Failed to save diagnostic session report");
-        FlushLog();
+        // The frames tell what became of it (CGamePersistent::OnFrame).
+        if (!CrashReporter::BeginSession())
+            Msg("! No diagnostic session report can be made now");
     }
 };
 

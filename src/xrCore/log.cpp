@@ -2,6 +2,7 @@
 
 #include <ctime>
 #include "log.h"
+#include "xrCore/Debug/CrashReport.h"
 #include "xrCore/Platform/System.h"
 #include "xrCore/Threading/Lock.hpp"
 
@@ -45,6 +46,7 @@ void AddOne(pcstr split)
     if (LogFile.size() >= log_lines_kept + log_trim_block)
         LogFile.erase(LogFile.begin(), LogFile.begin() + (LogFile.size() - log_lines_kept));
     LogFile.push_back(split);
+    CrashReporter::NoteLogLine(split);
 
     // exec CallBack
     if (LogExecCB && LogCB)
@@ -286,6 +288,7 @@ void CreateLog(bool nl)
             w->w_printf("%s\r\n", line.c_str());
         w->flush();
         LogWriter = w;
+        CrashReporter::SetLogFile(log_file_name);
     }
 
     if (strstr(Core.Params, "-force_flushlog"))

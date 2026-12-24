@@ -9,6 +9,7 @@
 #include "Include/xrRender/xrRender.h"
 #include "xrEngine/Profile/ProfilerTool.h"
 #include "xrEngine/Profile/TuningTool.h"
+#include "xrCore/Debug/CrashReport.h"
 #include "xrCore/Platform/Shortcuts.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrCore/XMS/xms_catalog.h"
@@ -99,6 +100,7 @@ void start_console()
     constexpr pcstr key = "-ltx ";
     if (pcstr value = strstr(Core.Params, key))
         sscanf(value + xr_strlen(key), "%63[^ ] ", Console->ConfigFile);
+    CrashReporter::SetUserConfig(Console->ConfigFile);
 }
 
 struct Tools
@@ -152,6 +154,7 @@ constexpr Lane beside = Lane::Beside;
 constexpr Service services[]{
     {"renderer's adapters", {}, &xray::render::Prepare},
     {"crash handler", {}, [] { xrDebug::Initialize(s_command_line); }, &xrDebug::Finalize},
+    {"crash reporter", {"crash handler"}, &CrashReporter::Start, nullptr, beside},
     {"SDL", {"crash handler"}, &start_sdl, &SDL_Quit},
     {"accessibility shortcuts", {}, &Platform::quiet_accessibility_shortcuts, &Platform::restore_accessibility_shortcuts},
     {"splash", {"SDL"}, &start_splash, &grizzly_splash_hide},

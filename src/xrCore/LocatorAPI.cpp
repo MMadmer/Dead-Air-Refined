@@ -11,6 +11,7 @@
 #include "Hitches.h"
 #include "Crypto/trivial_encryptor.h"
 #include "DiskFiles.h"
+#include "Debug/CrashReport.h"
 #include "Platform/System.h"
 
 #include <deque>
@@ -537,6 +538,7 @@ void CLocatorAPI::ProcessArchive(pcstr _path, size_t size)
         LoadArchive(A);
     else
         A.close();
+    CrashReporter::NoteArchive(A.path.c_str(), A.size, A.modif);
 }
 
 void CLocatorAPI::unload_archive(CLocatorAPI::archive& A)
@@ -691,6 +693,7 @@ void CLocatorAPI::_initialize(pcstr fs_name)
 
     // Before a single archive is opened: this decides which content bundles may be mounted.
     ContentPin::Load(Core.ApplicationPath);
+    CrashReporter::SetContent(ContentPin::MetaDirectory(), ContentPin::ManifestLoaded());
 
     // scan root directory
     string4096 buf;
