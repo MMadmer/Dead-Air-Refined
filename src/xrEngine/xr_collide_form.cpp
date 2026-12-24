@@ -323,6 +323,14 @@ void CCF_Skeleton::TakePose(IKinematics& K, Lock& lock)
         BuildState();
 }
 
+Fsphere CCF_Skeleton::take_sphere()
+{
+    ScopeLock lock(&cform_lock(this));
+    if (m_bounds_built != pose_moment())
+        BuildTopLevel();
+    return bv_sphere;
+}
+
 void CCF_Skeleton::take_shapes(ElementVec& to)
 {
     to.clear();

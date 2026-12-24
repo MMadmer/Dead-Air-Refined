@@ -1063,6 +1063,7 @@ target_sources(xrGame PRIVATE
     # [ai:core] end sources
     combat/Ballistics.cpp
     combat/Ballistics.h
+    combat/Behind.h
     combat/Blast.cpp
     combat/Blast.h
     combat/CameraRecoil.h

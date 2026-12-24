@@ -70,6 +70,8 @@ void run_game_interface()
 
 void run_sight() { sight.run(!g_mt_config.test(mtAiVision)); }
 
+void run_bullets() { bullets.run(!g_mt_config.test(mtBullets)); }
+
 void run_network()
 {
     if (g_pGameLevel && !Device.Paused())
@@ -109,7 +111,8 @@ constexpr System game_systems[]{
     {"sight", Phase::Beside, &run_sight, Data::Clock | Data::Weather | Data::Objects | Data::Poses, Data::Minds},
     {"creatures", Phase::Beside, [] { creatures.run(); }, Data::Clock | Data::Objects | Data::Poses,
         Data::Carried | Data::Minds | Data::Sounds},
-    {"bullets", Phase::Beside, [] { bullets.run(); }, Data::Clock | Data::Objects | Data::Poses, Data::Bullets | Data::Sounds},
+    {"bullets", Phase::Beside, &run_bullets, Data::Clock | Data::Weather | Data::Objects | Data::Poses,
+        Data::Bullets | Data::Minds},
     {"level sounds", Phase::Beside, [] { level_sounds.run(); }, Data::Clock | Data::Objects | Data::Poses | Data::View,
         Data::Sounds},
     // An entity whose class is Lua's reads the state of its object by it.
