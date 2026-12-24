@@ -1618,22 +1618,9 @@ Shader::~Shader() = default;
 
 void Shader::ReleaseObjects(Device* device)
 {
-    const VkShaderModule m = module;
-    const VkPipeline p = computePipeline;
-    module = VK_NULL_HANDLE;
-    computePipeline = VK_NULL_HANDLE;
-    // Graphics pipelines built from this shader stay in the pipeline cache until the device goes (other
-    // shader objects with the same code reuse them); the module itself is only needed at creation.
+    // Pipelines built from this shader stay in the pipeline cache until the device goes: other shader objects with the
+    // same code reuse them.
     device->pipelines.Forget(this);
-    if (m || p)
-    {
-        device->releaser.Defer([device, m, p] {
-            if (m)
-                g_vk.vkDestroyShaderModule(device->vk, m, nullptr);
-            if (p)
-                g_vk.vkDestroyPipeline(device->vk, p, nullptr);
-        });
-    }
 }
 
 template <class Iface, Stage S>

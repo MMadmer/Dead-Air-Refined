@@ -113,7 +113,9 @@ renderers are removed. The documents of its features are in `render-features/`.
 - **State.** Dynamic rendering (a target change ends the rendering, clears fold into load operations),
   extended dynamic state 1-3 and dynamic vertex input where present (`-vk_no_eds3`,
   `-vk_no_vertex_input`), so the pipeline key is the shaders, the attachment formats and the topology
-  class. Pipelines are built through graphics pipeline libraries with fast linking (`-vk_no_gpl` for
+  class. A shader object holds its code and no shader module: a pipeline's stage takes the code itself
+  (`VK_KHR_maintenance5`; without it a module lives as long as the pipeline is being made). Pipelines are built
+  through graphics pipeline libraries with fast linking (`-vk_no_gpl` for
   whole pipelines) and persist in `appdata/shaders_cache_grizzly/r6/pipelines.bin` (written as a level's precache
   ends and at shutdown, 1.6.2). The pipeline prewarm (1.6.2, `vk_prewarm.cpp`) journals every graphics pipeline
   by content in `r6/pipelines.journal` (the shaders' content hashes, the descriptions of the input layout,

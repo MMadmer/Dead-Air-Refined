@@ -794,13 +794,9 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
             }
             shader->hash = Hash64(shader->spirv.data(), shader->spirv.size() * 4, 0x5badu + u64(stage));
             shader->setLayout = device->layouts.Set(stage, shader->iface.bindings, stage == Stage::PS && shader->iface.bindless);
-            VkShaderModuleCreateInfo info{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
-            info.codeSize = shader->spirv.size() * 4;
-            info.pCode = shader->spirv.data();
-            const VkResult result = g_vk.vkCreateShaderModule(device->vk, &info, nullptr, &shader->module);
-            if (!shader->setLayout || result != VK_SUCCESS)
+            if (!shader->setLayout)
             {
-                Log("! vkCreateShaderModule failed: %s", ResultText(result));
+                Log("! a shader was refused: its descriptor set layout could not be made");
                 shader->Release();
                 return E_INVALIDARG;
             }
@@ -1636,6 +1632,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     VkPhysicalDevicePresentIdFeaturesKHR fPresentId{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR};
     VkPhysicalDevicePresentWaitFeaturesKHR fPresentWait{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR};
     VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT fInterlock{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT};
+    VkPhysicalDeviceMaintenance5FeaturesKHR fMaintenance5{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR};
     VkPhysicalDeviceMultiDrawFeaturesEXT fMultiDraw{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTI_DRAW_FEATURES_EXT};
     VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR fDerivatives{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR};
     VkPhysicalDeviceAntiLagFeaturesAMD fAntiLag{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ANTI_LAG_FEATURES_AMD};
@@ -1654,6 +1651,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     const bool hasPresentWait = ext.Has(VK_KHR_PRESENT_ID_EXTENSION_NAME) && ext.Has(VK_KHR_PRESENT_WAIT_EXTENSION_NAME);
     const bool hasInterlock = ext.Has(VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME);
     const bool hasMultiDraw = ext.Has(VK_EXT_MULTI_DRAW_EXTENSION_NAME);
+    const bool hasMaintenance5 = ext.Has(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
     // A compute shader that samples with implicit derivatives (Shader Model 6.6) declares them; NVIDIA's older name
     // carries the same structure.
     const char* derivativesExt = ext.Has(VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME) ? VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME :
@@ -1689,6 +1687,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     chain(hasPresentWait, fPresentWait);
     chain(hasInterlock, fInterlock);
     chain(hasMultiDraw, fMultiDraw);
+    chain(hasMaintenance5, fMaintenance5);
     chain(derivativesExt != nullptr, fDerivatives);
     chain(hasSwapMaint, fSwapMaint);
     chain(hasAntiLag, fAntiLag);
@@ -1969,6 +1968,9 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         dext.push_back(VK_EXT_MULTI_DRAW_EXTENSION_NAME);
     else
         fMultiDraw.multiDraw = VK_FALSE;
+    codeInStages = hasMaintenance5 && fMaintenance5.maintenance5;
+    if (codeInStages)
+        dext.push_back(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
     swapchainMaintenance = hasSwapMaint && fSwapMaint.swapchainMaintenance1;
     if (swapchainMaintenance)
         dext.push_back(VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME);
@@ -2342,10 +2344,10 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         vertexInputDynamic ? "yes" : "no", gpl ? "libraries with fast linking" : "monolithic");
     Log("* commands: %s", stream ? "recorded on a thread of their own" : "recorded on the game thread");
     Log("* features: null descriptors %s, push descriptors %s, VRS %s, ray query %s, present wait %s, "
-        "multi draw %s, anti-lag %s, D24S8 %s",
+        "multi draw %s, anti-lag %s, shaders without modules %s, D24S8 %s",
         nullDescriptor ? "yes" : "no", pushDescriptors ? "yes" : "no", vrs ? "yes" : "no",
         rayQuery ? "yes" : "no", caps.presentWait ? "yes" : "no", caps.multiDraw ? "yes" : "no",
-        caps.antiLag ? "yes" : "no",
+        caps.antiLag ? "yes" : "no", codeInStages ? "yes" : "no",
         Format(gvk::FORMAT_D24_UNORM_S8_UINT).format == VK_FORMAT_D24_UNORM_S8_UINT ? "native" : "as D32S8");
     return S_OK;
 }

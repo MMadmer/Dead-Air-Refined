@@ -1123,11 +1123,8 @@ public:
     std::vector<u8> signature; // a vertex shader's container (its input signature for CreateInputLayout)
     ShaderInterface iface;
     const SetLayout* setLayout = nullptr;
-    VkShaderModule module = VK_NULL_HANDLE;
     std::string entry = "main";
     u64 hash = 0;
-    // Compute: the pipeline is per shader (created on first dispatch).
-    VkPipeline computePipeline = VK_NULL_HANDLE;
     const PipelineLayout* computeLayout = nullptr;
     std::string name;
     virtual ~Shader();
@@ -1157,17 +1154,11 @@ class ShaderObject final : public DeviceChild<Iface>, public Shader
 {
 public:
     explicit ShaderObject(Device* device) : DeviceChild<Iface>(device) { stage = S; }
-    // Once its module is made: the prewarm may build pipelines of it.
+    // Once it is whole: the prewarm may build pipelines of it.
     void Publish() { PublishShader({this, this->m_device, &this->m_refs, static_cast<Iface*>(this)}); }
 
 protected:
-    void OnDebugName(const char* debugName) override
-    {
-        SetShaderName(this, debugName);
-        // Capture tools (RenderDoc, Nsight) show the engine's shader names.
-        if (module)
-            this->Owner()->Name(VK_OBJECT_TYPE_SHADER_MODULE, u64(module), debugName);
-    }
+    void OnDebugName(const char* debugName) override { SetShaderName(this, debugName); }
     void Destroy() override;
 };
 using VertexShader = ShaderObject<gvk::VertexShader, Stage::VS>;
@@ -1727,7 +1718,6 @@ public:
         // Hazards: bindings or GPU writes changed since the last draw's requirements were met.
         bool hazardsDirty = true;
         bool computeHazardsDirty = true;
-        bool uavWritten = false; // the last draw or dispatch wrote UAVs (Direct3D 11 orders the next after it)
     } applied;
 
     // ---- recording ----
@@ -1977,6 +1967,7 @@ public:
          eds3DepthClamp = false, eds3Samples = false, eds3DepthClip = false;
     bool vertexInputDynamic = false;
     bool nullDescriptor = false;
+    bool codeInStages = false; // VK_KHR_maintenance5: a pipeline's stage takes its code without a module
     bool pushDescriptors = false;
     bool depthClipEnable = false; // VK_EXT_depth_clip_enable (pipeline-static path)
     bool debugUtils = false;

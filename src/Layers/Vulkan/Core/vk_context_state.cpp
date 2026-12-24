@@ -1277,7 +1277,6 @@ bool Context::PrepareDraw(bool indexed)
     // Draws with PS UAVs: the next draw or dispatch reads after them.
     if (const Shader* ps = stages[u32(Stage::PS)].shader; ps && ps->iface.uavMask)
     {
-        applied.uavWritten = true;
         applied.hazardsDirty = true;
         applied.computeHazardsDirty = true;
     }
@@ -1412,7 +1411,6 @@ bool Context::PrepareDispatch()
     }
     if (cs->iface.uavMask)
     {
-        applied.uavWritten = true;
         applied.hazardsDirty = true;
     }
     Stat(Device::StatDispatches);
