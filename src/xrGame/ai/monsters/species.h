@@ -27,6 +27,15 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
 };
 
+class CBurer final : public CBaseMonster
+{
+public:
+    CBurer() : CBaseMonster("burer") {}
+
+private:
+    DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
+};
+
 class CCat final : public CBaseMonster
 {
 public:

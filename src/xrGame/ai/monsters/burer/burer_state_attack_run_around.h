@@ -9,9 +9,10 @@ class CStateBurerAttackRunAround : public CBurerState
     u32 time_started{};
 
     Fvector dest_direction{};
+    u32 m_longest; // ms
 
 public:
-    using inherited::inherited;
+    explicit CStateBurerAttackRunAround(CBaseMonster* monster);
     void initialize() override;
     void execute() override;
 

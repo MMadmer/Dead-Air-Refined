@@ -3,15 +3,37 @@
 #include "script_game_object_impl.h"
 #include "ai/monsters/parts/alien_view.h"
 #include "ai/monsters/parts/carry_off.h"
+#include "ai/monsters/parts/gravi_wave.h"
 #include "ai/monsters/parts/veil.h"
 #include "ai/monsters/species.h"
 #include "ai/monsters/poltergeist/poltergeist.h"
-#include "ai/monsters/burer/burer.h"
 #include "ai/monsters/parts/fake_death.h"
 #include "script_sound_info.h"
 #include "script_monster_hit_info.h"
 #include "ai/monsters/monster_home.h"
 #include "ai/monsters/control_animation_base.h"
+
+namespace
+{
+// Without the part the script is told what it cannot do.
+template <class Part>
+Part* part_of(CGameObject& object, pcstr asked)
+{
+    CBaseMonster* const monster = object.cast_base_monster();
+    Part* const part = monster ? monster->part<Part>() : nullptr;
+    if (!part)
+        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "%s : the object cannot do it!", asked);
+    return part;
+}
+
+CAI_Bloodsucker* as_bloodsucker(CGameObject& object, pcstr asked)
+{
+    CAI_Bloodsucker* const monster = smart_cast<CAI_Bloodsucker*>(&object);
+    if (!monster)
+        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "%s : the object is not a bloodsucker!", asked);
+    return monster;
+}
+} // namespace
 
 //////////////////////////////////////////////////////////////////////////
 // Burer
@@ -42,28 +64,14 @@ bool CScriptGameObject::get_force_anti_aim()
 
 void CScriptGameObject::burer_set_force_gravi_attack(bool force)
 {
-    CBurer* monster = smart_cast<CBurer*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "object is not CBurer to call burer_set_force_gravi_attack");
-        return;
-    }
-
-    monster->set_force_gravi_attack(force);
+    if (GraviWave* const wave = part_of<GraviWave>(object(), "burer_set_force_gravi_attack"))
+        wave->order(force);
 }
 
 bool CScriptGameObject::burer_get_force_gravi_attack()
 {
-    CBurer* monster = smart_cast<CBurer*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "object is not CBurer to call burer_set_force_gravi_attack");
-        return false;
-    }
-
-    return monster->get_force_gravi_attack();
+    const GraviWave* const wave = part_of<GraviWave>(object(), "burer_get_force_gravi_attack");
+    return wave && wave->ordered();
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -94,31 +102,6 @@ bool CScriptGameObject::poltergeist_get_actor_ignore()
 
     return monster->get_actor_ignore();
 }
-
-//////////////////////////////////////////////////////////////////////////
-// What a part of a monster does
-
-namespace
-{
-// Without the part the script is told what it cannot do.
-template <class Part>
-Part* part_of(CGameObject& object, pcstr asked)
-{
-    CBaseMonster* const monster = object.cast_base_monster();
-    Part* const part = monster ? monster->part<Part>() : nullptr;
-    if (!part)
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "%s : the object cannot do it!", asked);
-    return part;
-}
-
-CAI_Bloodsucker* as_bloodsucker(CGameObject& object, pcstr asked)
-{
-    CAI_Bloodsucker* const monster = smart_cast<CAI_Bloodsucker*>(&object);
-    if (!monster)
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "%s : the object is not a bloodsucker!", asked);
-    return monster;
-}
-} // namespace
 
 void CScriptGameObject::force_visibility_state(int state)
 {

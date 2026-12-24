@@ -187,6 +187,10 @@ constexpr Row burer_rows[] = {
     {"action.rest", "sit_idle"},
     {"action.eat", "eat"},
     {"lies_in_wait", "on"},
+    {"part.shield", "on"},
+    {"part.gravi_wave", "on"},
+    {"part.telekinesis", "on"},
+    {"part.disarm", "on"},
     {"mind", "burer"},
 };
 

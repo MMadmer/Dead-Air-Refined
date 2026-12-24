@@ -614,7 +614,7 @@ private:
     TTime m_first_tick_object_not_at_home;
 
 public:
-    virtual bool need_shotmark() const { return true; }
+    bool need_shotmark() const;
 };
 
 //-------------------------------------------------------------------

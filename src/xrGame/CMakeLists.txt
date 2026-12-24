@@ -1609,8 +1609,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/psy_aura.h
     ai/monsters/row_text.cpp
     ai/monsters/row_text.h
-    ai/monsters/scanning_ability.h
-    ai/monsters/scanning_ability_inline.h
     ai/monsters/skills.cpp
     ai/monsters/skills.h
     ai/monsters/species.h
@@ -1646,13 +1644,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/bloodsucker/bloodsucker_state_capture_jump.h
     ai/monsters/bloodsucker/bloodsucker_vampire_execute.cpp
     ai/monsters/bloodsucker/bloodsucker_vampire_execute.h
-    ai/monsters/burer/burer.cpp
-    ai/monsters/burer/burer_brain.cpp
-    ai/monsters/burer/burer_brain.h
-    ai/monsters/burer/burer_fast_gravi.cpp
-    ai/monsters/burer/burer_fast_gravi.h
-    ai/monsters/burer/burer.h
-    ai/monsters/burer/burer_script.cpp
     ai/monsters/burer/burer_state.h
     ai/monsters/burer/burer_state_attack.cpp
     ai/monsters/burer/burer_state_attack_antiaim.cpp
@@ -1718,8 +1709,12 @@ target_sources(xrGame PRIVATE
     ai/monsters/parts/carry_off.cpp
     ai/monsters/parts/carry_off.h
     ai/monsters/parts/critical_blows.h
+    ai/monsters/parts/disarm.cpp
+    ai/monsters/parts/disarm.h
     ai/monsters/parts/fake_death.cpp
     ai/monsters/parts/fake_death.h
+    ai/monsters/parts/gravi_wave.cpp
+    ai/monsters/parts/gravi_wave.h
     ai/monsters/parts/heavy_step.cpp
     ai/monsters/parts/heavy_step.h
     ai/monsters/parts/pack_scenes.cpp
@@ -1728,8 +1723,12 @@ target_sources(xrGame PRIVATE
     ai/monsters/parts/phantom.h
     ai/monsters/parts/phantoms.cpp
     ai/monsters/parts/phantoms.h
+    ai/monsters/parts/shield.cpp
+    ai/monsters/parts/shield.h
     ai/monsters/parts/stomp.cpp
     ai/monsters/parts/stomp.h
+    ai/monsters/parts/telekinesis_part.cpp
+    ai/monsters/parts/telekinesis_part.h
     ai/monsters/parts/vampirism.cpp
     ai/monsters/parts/vampirism.h
     ai/monsters/parts/veil.cpp

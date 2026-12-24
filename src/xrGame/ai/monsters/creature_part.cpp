@@ -7,12 +7,16 @@
 #include "ai/monsters/parts/alien_view.h"
 #include "ai/monsters/parts/carry_off.h"
 #include "ai/monsters/parts/critical_blows.h"
+#include "ai/monsters/parts/disarm.h"
 #include "ai/monsters/parts/fake_death.h"
+#include "ai/monsters/parts/gravi_wave.h"
 #include "ai/monsters/parts/heavy_step.h"
 #include "ai/monsters/parts/pack_scenes.h"
 #include "ai/monsters/parts/phantom.h"
 #include "ai/monsters/parts/phantoms.h"
+#include "ai/monsters/parts/shield.h"
 #include "ai/monsters/parts/stomp.h"
+#include "ai/monsters/parts/telekinesis_part.h"
 #include "ai/monsters/parts/vampirism.h"
 #include "ai/monsters/parts/veil.h"
 #include "sound_player.h"
@@ -41,12 +45,16 @@ constexpr Kind kinds[] = {
     {"alien_view", make<AlienView>},
     {"carry_off", make<CarryOff>},
     {"critical_blows", make<CriticalBlows>},
+    {"disarm", make<Disarm>},
     {"fake_death", make<FakeDeath>},
+    {"gravi_wave", make<GraviWave>},
     {"heavy_step", make<HeavyStep>},
     {"pack_scenes", make<PackScenes>},
     {"phantom", make<Phantom>},
     {"phantoms", make<Phantoms>},
+    {"shield", make<Shield>},
     {"stomp", make<Stomp>},
+    {"telekinesis", make<TelekinesisPart>},
     {"vampirism", make<Vampirism>},
     {"veil", make<Veil>},
 };

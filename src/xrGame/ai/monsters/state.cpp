@@ -100,7 +100,6 @@ constexpr StateName names_of_states[] = {
     {eStateSquad_RestFollow_Idle, "Squad_RestFollow_Idle"},
     {eStateSquad_RestFollow_WalkToPoint, "Squad_RestFollow_WalkToPoint"},
     {eStateCustom, "Custom"},
-    {eStateBurerScanning, "BurerScanning"},
     {eStateCustomMoveToRestrictor, "CustomMoveToRestrictor"},
     {eStateSmartTerrainTask, "SmartTerrainTask"},
     {eStateSmartTerrainTaskGamePathWalk, "SmartTerrainTaskGamePathWalk"},

@@ -159,6 +159,13 @@ TEST(creature_kind, a_bloodsucker_is_a_preset_of_parts)
     CHECK(bloodsucker.moves.jump.on_order && bloodsucker.moves.jump.fly.empty());
 }
 
+TEST(creature_kind, a_burer_is_a_preset_of_parts)
+{
+    const Species burer("burer");
+    for (const std::string_view name : {"shield", "gravi_wave", "telekinesis", "disarm"})
+        CHECK(burer.has(name), "%s", name.data());
+}
+
 TEST(creature_kind, a_copy_of_a_psy_dog_is_a_dog_that_leaves_no_tracks)
 {
     const Species copy("psy_dog_phantom");

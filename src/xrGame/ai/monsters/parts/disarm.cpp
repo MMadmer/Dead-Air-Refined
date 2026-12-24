@@ -1,0 +1,47 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "StdAfx.h"
+
+#include "ai/monsters/parts/disarm.h"
+#include "ai/monsters/anti_aim_ability.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "Actor.h"
+#include "ActorCondition.h"
+#include "Inventory.h"
+#include "Weapon.h"
+#include "xrEngine/xr_level_controller.h"
+
+void Disarm::load(pcstr section)
+{
+    m_breath_per_weight = pSettings->read_if_exists<float>(section, "weight_to_stamina_hit", 0.02f);
+    m_drops_under = pSettings->read_if_exists<float>(section, "weapon_drop_stamina_k", 3.f);
+    m_drop_speed = pSettings->read_if_exists<float>(section, "weapon_drop_velocity", 8.f);
+}
+
+void Disarm::reinit()
+{
+    if (anti_aim_ability* const ability = body.get_anti_aim())
+        ability->set_callback(MakeDelegate<&Disarm::strike>(this));
+}
+
+void Disarm::strike()
+{
+    if (GodMode())
+        return;
+    CActor& actor = *Actor();
+    CWeapon* const weapon = smart_cast<CWeapon*>(actor.inventory().ActiveItem());
+    if (!weapon)
+        return;
+
+    const float cost = weapon->Weight() * m_breath_per_weight;
+    const bool drops = actor.conditions().GetPower() < cost * m_drops_under;
+    actor.conditions().PowerHit(cost, false);
+    if (!drops)
+        return;
+
+    Fvector away = actor.Direction();
+    away.y = _abs(away.y);
+    weapon->SetActivationSpeedOverride(away.normalize().mul(m_drop_speed));
+    if (!actor.inventory().Action(u16(kDROP), CMD_STOP))
+        actor.g_PerformDrop();
+}

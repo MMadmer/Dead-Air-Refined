@@ -5066,7 +5066,7 @@ in the log (`! [section] row = ...`) and left out; the rest of the rows works.
 | `rest_ordered`, `follow_ordered` | the leader of its squad says so |
 | `role:<name>` | the leader gave it that role in the attack (below) |
 | `busy` | an animation of a scene or of its own plays (a bloodsucker, a dog, a zombie) |
-| `drags`, `hides`, `scans`, `strolls` | a bloodsucker leaps to drag its prey away; a psy dog is out of its copies; a burer looks round; a resting mutant has lain long enough (in the choice `rest` alone) |
+| `drags`, `hides`, `strolls` | a bloodsucker leaps to drag its prey away; a psy dog is out of its copies; a resting mutant has lain long enough (in the choice `rest` alone) |
 | `chance:<0..1>` | so often, drawn at every update |
 | `opening`, `after:<state>` | nothing of this choice has run yet; that state ran last |
 
@@ -5074,7 +5074,7 @@ The states a mutant may choose between, by the choice. The first one is of the m
 
 | Choice | States | Rows of the engine, the most important first |
 |---|---|---|
-| (the mutant) | `Rest`, `Panic`, `Attack`, `Eat`, `HearInterestingSound`, `HearDangerousSound`, `Hitted` for all; `Controlled` where a controller may lead it; `Custom`, `Vampire_Execute` (bloodsucker), `BurerScanning` (burer), `Attack_Psy` (psy dog), `Attack_AttackHidden` (poltergeist) | `drag`, `busy`, `controlled`, `vampire`, `hide`, `panic`, `attack`, `hit`, `interest`, `alarm`, `scan`, `eat`, `rest`, as far as the species has them |
+| (the mutant) | `Rest`, `Panic`, `Attack`, `Eat`, `HearInterestingSound`, `HearDangerousSound`, `Hitted` for all; `Controlled` where a controller may lead it; `Custom`, `Vampire_Execute` (bloodsucker), `Attack_Psy` (psy dog), `Attack_AttackHidden` (poltergeist) | `drag`, `busy`, `controlled`, `vampire`, `hide`, `panic`, `attack`, `hit`, `interest`, `alarm`, `eat`, `rest`, as far as the species has them |
 | `attack` | `Attack_MoveToHomePoint`, `Attack_Steal`, `AttackCamp`, `Attack_FindEnemy`, `Attack_RunAway`, `Attack_RunAttack`, `Attack_OnTheRun`, `Attack_Melee`, `Attack_Run` | `home`, `steal`, `camp`, `search`, `flee`, `lunge`, `on_the_run`, `melee`, `run` |
 | `rest` | `SmartTerrainTask`, `CustomMoveToRestrictor`, `Rest_MoveToHomePoint`, `Squad_Rest`, `Squad_RestFollow`, `Rest_WalkGraphPoint`, `Rest_Idle`, `Rest_Fun`, `Rest_Sleep` | `task`, `restrictor`, `home`, `squad_rest`, `squad_follow`, `stroll`, `idle` |
 
@@ -5164,7 +5164,7 @@ left out; the rest works. A motion the model lacks is passed over where it would
 
 | Row | Says |
 |---|---|
-| `mind` = `<species>` | the states it has and the skills it chooses between (above). A mind that needs what the mutant lacks - `dog` the part `pack_scenes`, `bloodsucker` the part `vampirism`, `psy_dog` the part `phantoms`, `chimera` a jump; `burer`, `controller`, `poltergeist` and `psy_dog` the class of that species - gives way to `cat`, the plainest, and the log says so |
+| `mind` = `<species>` | the states it has and the skills it chooses between (above). A mind that needs what the mutant lacks - `dog` the part `pack_scenes`, `bloodsucker` the part `vampirism`, `psy_dog` the part `phantoms`, `chimera` a jump; `controller` and `poltergeist` the class of that species - gives way to `cat`, the plainest, and the log says so |
 | `drive` = `<drive>[, <drive>]` | how its body moves; it begins with the first one: `walk` (when not said) goes on foot; `hover` hangs over the ground it goes by, now higher, now lower, and neither doors nor movers stop it: `Height_Min`, `Height_Max` (metres), `Height_Change_Velocity`, `Height_Change_Min_Time`, `Height_Change_Max_Time` (ms) of the section. A poltergeist has both: it hovers while it is hidden |
 | `sense.sight`, `sense.hearing`, `sense.scent` | the last one tells it an enemy near by; all are `on` |
 | `drags_corpses` | takes a corpse to a quiet place before it eats |
@@ -5184,6 +5184,10 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `part.alien_view` | the script's `set_alien_control` shows the player the world by its eyes: `vampire_effector`, `Sound_Alien` |
 | `part.phantoms` | while it has an enemy, sends copies of itself at him, and they go when it loses him: `phantom_section` (`psy_dog_phantom`), `Phantoms_Count`, `Time_Phantom_Respawn` (ms), `Min_Phantoms_Count` - with fewer the mind `psy_dog` hides -, `aura_effector` - the picture before the player's eyes near it, while he and the copies know of each other |
 | `part.phantom` | is such a copy: not there until it faces the enemy, appears with a leap, and is gone with his first hit or 30 m from its master; without a master it does not stay at all: `appear_effector`, `particles_appear`, `particles_disappear`. The `class` of its section is the one of `psy_dog_phantom`, which the simulation keeps nothing of |
+| `part.shield` | raises a shield that no hit goes through (the mind `burer`): `shield_time`, `shield_cooldown` (ms), `Particle_Shield`, `shield_keep_particle`, `shield_keep_particle_period` |
+| `part.gravi_wave` | sends a wave that throws things about and strikes the enemy (the mind `burer`, or the script's `burer_set_force_gravi_attack`): `Gravi_...`, `Particle_Gravi_Wave`, `Particle_Gravi_Prepare`, `sound_gravi_wave`, `sound_gravi_attack` |
+| `part.telekinesis` | holds things in the air and throws them (the mind `burer`): `Tele_...`, `Particle_Tele_Object`, `sound_tele_hold`, `sound_tele_throw`, `sound_tele_attack` |
+| `part.disarm` | where the section has `anti_aim_effectors`, a player caught aiming at it pays for the weight of his weapon with his stamina, and drops it when he has little: `weight_to_stamina_hit`, `weapon_drop_stamina_k`, `weapon_drop_velocity` |
 | `part.pack_scenes` | sits, sniffs, digs and howls as a dog does; the section may name the motions: `scene_howl = <motion>` |
 | `strength` = `<number>` | how strong people take it to be when they weigh a fight (a man in light armour with a rifle is 1), instead of the strength `[ai_morale_monsters]` gives its class |
 | `snow` = `<foot radius>, <body radius>, <belly height>[, <reach>[, <pack>]]` or `none` | what it leaves in the snow, instead of what `[snow_deformers]` gives its class: metres and kg/m3 |

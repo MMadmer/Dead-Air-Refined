@@ -41,7 +41,6 @@ enum class Word : u8
     busy, // an animation of a scene or of its own plays
     drags, // it leaps to its prey to drag it away
     hides, // a psy dog is out of its copies
-    scans, // a burer looks round for what it has felt
     rest_ordered, // by the leader of the squad
     follow_ordered,
     role, // the leader gave it the role of that name in the attack

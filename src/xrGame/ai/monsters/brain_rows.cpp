@@ -40,7 +40,6 @@ constexpr Row burer_rows[] = {
     {"hit", "600, Hitted, hit_within:10000"},
     {"interest", "500, HearInterestingSound, hears_interesting"},
     {"alarm", "400, HearDangerousSound, hears_dangerous"},
-    {"scan", "350, BurerScanning, scans"},
     {"eat", "300, Eat, corpse, until_done"},
     {"rest", "0, Rest"},
 };

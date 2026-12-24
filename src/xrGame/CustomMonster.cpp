@@ -38,7 +38,6 @@
 #include "PHMovementControl.h"
 #include "date_time.h"
 #include "CharacterPhysicsSupport.h"
-#include "ai/monsters/burer/burer.h"
 #include "GamePersistent.h"
 #include "Actor.h"
 #include "alife_simulator.h"

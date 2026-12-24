@@ -42,6 +42,8 @@ public:
     // Whether a hit does the creature anything, and that it has taken it.
     virtual bool takes(const SHit& /*hit*/) { return true; }
     virtual void on_hit(const SHit& /*hit*/) {}
+    // Whether a shot leaves its mark on the body.
+    virtual bool shows_shots() const { return true; }
     virtual void on_death() {}
 
     // The creature strikes with such an impulse.

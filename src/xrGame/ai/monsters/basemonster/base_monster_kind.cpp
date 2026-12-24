@@ -105,6 +105,11 @@ bool CBaseMonster::can_be_seen() const
     return std::ranges::all_of(m_parts, [](const auto& part) { return part->seen(); });
 }
 
+bool CBaseMonster::need_shotmark() const
+{
+    return std::ranges::all_of(m_parts, [](const auto& part) { return part->shows_shots(); });
+}
+
 void CBaseMonster::renderable_Parts(SceneParts& parts)
 {
     if (std::ranges::all_of(m_parts, [](const auto& part) { return part->drawn(); }))

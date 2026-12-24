@@ -284,7 +284,6 @@ void CBaseMonster::debug_fsm()
     case eStateBurerAttack_Melee: xr_sprintf(st, "Attack :: Melee"); break;
     case eStateBurerAttack_AntiAim: xr_sprintf(st, "Attack :: AntiAim"); break;
     case eStateBurerAttack_Shield: xr_sprintf(st, "Attack :: Shield"); break;
-    case eStateBurerScanning: xr_sprintf(st, "Attack :: Scanning"); break;
     case eStateCustomMoveToRestrictor: xr_sprintf(st, "Moving To Restrictor :: Position not accessible"); break;
     case eStateSmartTerrainTask: xr_sprintf(st, "ALIFE"); break;
     case eStateSmartTerrainTaskGamePathWalk: xr_sprintf(st, "ALIFE :: Game Path Walk"); break;
