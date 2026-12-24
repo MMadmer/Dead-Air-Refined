@@ -240,6 +240,12 @@ std::vector<FolderEntry> folder_entries(pcstr folder)
     return entries;
 }
 
+bool set_apart(const std::filesystem::path& path)
+{
+    const DWORD marks = GetFileAttributesW(path.c_str());
+    return marks != INVALID_FILE_ATTRIBUTES && (marks & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_REPARSE_POINT));
+}
+
 bool make_folder(pcstr path)
 {
     if (CreateDirectoryA(path, nullptr))

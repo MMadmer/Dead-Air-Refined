@@ -10,6 +10,8 @@ target_sources(xrServices PRIVATE
     ContentService.cpp
     ContentService.h
     GameClient.h
+    KeyStore.cpp
+    KeyStore.h
     ModCatalog.cpp
     ModCatalog.h
     ModOptOut.cpp
