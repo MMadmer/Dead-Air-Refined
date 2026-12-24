@@ -5,16 +5,17 @@
 #   tools\build\Check-Compile.ps1 -Changed            every .cpp that differs from the branch point, and every .cpp that
 #                                                     includes a changed header by name, batch by batch as the build
 #                                                     compiles them (names that collide in a batch are found too)
-#   tools\build\Check-Compile.ps1 -Changed -Since main
+#   tools\build\Check-Compile.ps1 -Changed -Since main      against another branch than the first there is of $branches
 #   tools\build\Check-Compile.ps1 -Changed -Analyze   clang-tidy reads the same files with the checks of src\.clang-tidy and
 #                                                     tells what it finds on the lines that changed; of a -File, on all
 #
 # A new file is known once its module's CMakeLists.txt lists it. -Define adds definitions, -Remove drops the ones that match.
+# Exit code: 0 when files were read and none failed, 1 when one failed, 77 when none was read, which proves nothing.
 [CmdletBinding()]
 param(
     [string[]]$File = @(),
     [switch]$Changed,
-    [string]$Since = "engine-overhaul",
+    [string]$Since,
     [string]$Target,
     [string[]]$Define = @(),
     [string[]]$Remove = @(),
@@ -25,12 +26,14 @@ param(
     [switch]$Final
 )
 
-# While many trees are worked on at once, compilers wait for the end of a lane's work (goes away with the lanes). Nothing was
-# read then, and the exit code says so: 3 is neither a file that compiles nor one that does not.
+# While many trees are worked on at once, compilers wait for the end of a lane's work. (These lines, -Final and the first of
+# $branches go away with the lanes.)
 $closed = Join-Path $PSScriptRoot "..\..\..\checks.closed"
-if (Test-Path -LiteralPath $closed) { Get-Content -LiteralPath $closed; exit 3 }
+if (Test-Path -LiteralPath $closed) { Get-Content -LiteralPath $closed; exit 77 }
 
 $ErrorActionPreference = "Stop"
+# What a change is held against: the first of these there is that is not the branch at work itself.
+$branches = "engine-overhaul", "origin/main", "main"
 # The compiler names what it includes in the console's code page, and ninja knows those notes by their bytes: a tree is configured and
 # built under one code page. (chcp, because a program without a console has none to set until it starts another.)
 chcp.com 65001 | Out-Null
@@ -41,8 +44,19 @@ $buildDir = Join-Path $repo "build\ninja-x64"
 $db = Join-Path $buildDir "compile_commands.json"
 $File = @($File | ForEach-Object { $_ -split "," } | ForEach-Object Trim | Where-Object { $_ })
 
+# The commit where the work left its branch.
+function Get-BranchPoint {
+    $asked = @(if ($Since) { $Since } else { $branches -ne (git -C $repo symbolic-ref --quiet --short HEAD) })
+    $branch = $asked | Where-Object { git -C $repo rev-parse --verify --quiet "$_^{commit}" } | Select-Object -First 1
+    if (-not $branch) { throw "Nothing to hold the change against, there is no $($asked -join ', no '): -Since names a branch." }
+    $point = git -C $repo merge-base HEAD $branch
+    if (-not $point) { throw "HEAD and $branch have no commit in common in this checkout: git fetch --unshallow" }
+    $point
+}
+
+if (-not $File -and -not $Changed) { throw "-File names what to read, -Changed asks git for it." }
 if ($Changed) {
-    $base = git -C $repo merge-base HEAD $Since
+    $base = Get-BranchPoint
     $names = @(git -C $repo diff --name-only --diff-filter=d $base -- src) + @(git -C $repo ls-files --others --exclude-standard -- src) | Select-Object -Unique
     $File += $names | Where-Object { $_ -match '\.(cpp|c)$' }
     $headers = @($names | Where-Object { $_ -match '\.(h|hpp|inl|ipp)$' } | ForEach-Object { [regex]::Escape((Split-Path $_ -Leaf)) })
@@ -60,7 +74,7 @@ if ($Changed) {
     }
     $File = $own + $users
 }
-if (-not $File) { Write-Output "nothing to check"; exit 0 }
+if (-not $File) { Write-Output "nothing was read: no source differs from $base"; exit 77 }
 
 # The compiler's environment. VsDevCmd.bat starts dozens of programs, a minute on a busy machine: what it sets is kept
 # until Visual Studio changes.
@@ -116,11 +130,11 @@ function Select-Findings([string[]]$said, $lines) {
     }
 }
 
-# One ninja at a time in a tree.
-$lock = [Threading.Mutex]::new($false, "Global\grizzly_build_$(Split-Path $repo -Leaf)")
+# One ninja at a time, and none beside a measurement.
+. (Join-Path $PSScriptRoot "..\qa\stand\StandLocks.ps1")
 function Invoke-Locked([scriptblock]$what) {
-    try { [void]$lock.WaitOne() } catch [Threading.AbandonedMutexException] {}
-    try { & $what } finally { $lock.ReleaseMutex() }
+    $lock = Enter-Lock "ninja" "Check-Compile $repo"
+    try { & $what } finally { Exit-Lock $lock }
 }
 
 # The compilers of every tree together are as many as the processor has threads: each takes one of these places first.
@@ -170,6 +184,7 @@ try {
         [pscustomobject]@{ name = $f; full = $full; command = $command }
     }
 
+    if (-not $work) { Write-Output "nothing was read: no module lists these files"; exit 77 }
     $work = @($work | Group-Object full | ForEach-Object { [pscustomobject]@{ name = $_.Group.name -join ', '; full = $_.Name; command = $_.Group[0].command } })
 
     # The headers that the build generates for a module, and its precompiled one.

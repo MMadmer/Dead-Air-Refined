@@ -11,7 +11,7 @@ class CLevelGraphManager
     bool m_compatibility_mode{};
 
 private:
-    // How many of the nodes the file holds: the rest of a file cut short are nodes that lead nowhere.
+    // How many of the nodes the file holds; missing_node() stands for the rest of a file cut short.
     template <typename Node>
     static size_t nodes_there(const IReader& stream, size_t vertex_count)
     {
@@ -19,6 +19,15 @@ private:
         if (there < vertex_count)
             Msg("! The AI map is cut short: %zu nodes of %zu", there, vertex_count);
         return there;
+    }
+
+    // A node that leads nowhere: links of zeros lead to the first node.
+    static NodeCompressed missing_node()
+    {
+        NodeCompressed node{};
+        for (u8 side = 0; side < 4; ++side)
+            node.link(side, NodeCompressed::LINK_MASK);
+        return node;
     }
 
     template <typename OldNodes>
@@ -30,8 +39,9 @@ private:
         const auto* oldNodes = static_cast<OldNodes*>(stream->pointer());
 
         const size_t there = nodes_there<OldNodes>(*stream, vertex_count);
-        for (size_t i = 0; i < vertex_count; ++i)
-            nodes[i] = i < there ? oldNodes[i] : OldNodes{};
+        for (size_t i = 0; i < there; ++i)
+            nodes[i] = oldNodes[i];
+        std::fill(nodes + there, nodes + vertex_count, missing_node());
 
         // Mark end node
         // so we can spot that in debugger, if we need
@@ -60,7 +70,8 @@ public:
     {
         const size_t there = nodes_there<CLevelVertex>(stream, vertex_count);
         std::memcpy(nodes, stream.pointer(), there * sizeof(CLevelVertex));
-        std::memset(nodes + there, 0, (vertex_count - there) * sizeof(CLevelVertex));
+        for (size_t i = there; i < vertex_count; ++i)
+            static_cast<NodeCompressed&>(nodes[i]) = missing_node();
     }
 
     // XMS: adopt an already-built heap array (base nodes + overlay appended)

@@ -57,15 +57,10 @@ def console_defines(base, option, value):
 
 
 def native_passes(builder):
-    """(path, defines) of every pass of the renderer's own - an .hlsl file of this repository with a numthreads of its
-    own - in every permutation the list of options declares."""
-    for path in builder.tree.names(".hlsl"):
-        text = builder.tree.text(path)
-        if builder.tree.lookup(path)[1] == "loose" and b"numthreads" in text:
-            tokens = builder.tokens(path, native=True)
-            for defines in L.OPTIONS.declared(path, tokens.__contains__, native=True):
-                if not any(d.startswith("GRIZZLY_WAVE_LANES") for d in defines):
-                    yield path, defines
+    """(path, defines) of every pass of the renderer's own in every permutation the list of options declares."""
+    for path in builder.tree.passes():
+        for defines in L.OPTIONS.native(builder.tokens(path).__contains__):
+            yield path, defines
 
 
 def collect_jobs(builder, args, perms):
@@ -141,7 +136,7 @@ def same(a, b):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--unpack", type=pathlib.Path, default=L.find("unpacked"))
+    ap.add_argument("--unpack", type=pathlib.Path, help="instead of the place \"unpacked\" (tools/places.py)")
     ap.add_argument("--loose", type=pathlib.Path, default=L.DEFAULT_LOOSE)
     ap.add_argument("--filter", default="", help="only files with this in the path")
     ap.add_argument("--perm", default="", help="only this permutation (Check-ShaderLinkage.PERMS names)")
@@ -156,9 +151,10 @@ def main():
     ap.add_argument("--out", type=pathlib.Path, help="write every module (spirv\\<sha256>.spv) and index.txt here")
     ap.add_argument("--against", type=pathlib.Path, help="compare with the index.txt an earlier run wrote there")
     args = ap.parse_args()
-    tree = L.Tree(args.unpack, args.loose)
+    unpack = args.unpack or L.find("unpacked")
+    tree = L.Tree(unpack, args.loose)
     if not tree.files:
-        sys.exit(f"no shader tree under {args.unpack} / {args.loose}")
+        sys.exit(f"no shader tree under {unpack} / {args.loose}")
     perms = [p for p in L.PERMS if not args.perm or p[0].lower() == args.perm.lower()]
     on_spirv = None
     if args.out:

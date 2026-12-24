@@ -329,9 +329,12 @@ void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
         SaveVfsIndexCache(cachePath, A, chunkSize, chunkCrc, entries);
     }
 
+    // One string for every entry: an archive holds tens of thousands of them.
+    xr_string full = fs_entry_point;
     for (const VfsIndexEntry& entry : entries)
     {
-        const xr_string full = fs_entry_point + entry.name.data();
+        full.resize(fs_entry_point.size());
+        full += entry.name;
         if (full.size() >= sizeof(string_path))
         {
             Msg("! '%s': the name of a file is too long: %s", A.path.c_str(), entry.name.data());

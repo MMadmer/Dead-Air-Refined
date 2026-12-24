@@ -125,8 +125,8 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
 static HRESULT make_shader(const gs::Permutation& permutation, bool disasm, void*& result)
 {
     const gs::PermutationKey key = da_dxc_key(permutation);
-    // Refused this session (DXC or the layer): no cache probe, no recompile.
-    if (da_dxc_refused(key))
+    // Refused by DXC, by the layer or by the release's pack: no cache probe, no compile.
+    if (da_dxc_refused(permutation, key))
         return E_FAIL;
 
     // The layer reports refused pipelines by this name.

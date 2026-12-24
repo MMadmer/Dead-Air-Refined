@@ -17,7 +17,7 @@ game, `game` starts the real game on the hidden desktop.
 | `documents` | Every path and document named in a document, the source or the game's data exists, README.md leads to every document, the commands and abilities the contracts name are in the source, DEPENDENCIES.md names the pinned revisions. | `python tools/check/docs.py` | - | quick | with every change |
 | `registry` | Every check of the tools has its place in this list, what the list names exists, every suite says what it holds, and TEST_MATRIX.md is what they make. | `python tools/check/registry.py` | - | quick | with every change |
 | `contracts` | What programs that make modules rely on holds (tools/check/contracts.ini): the abilities and the C interface of the voxel ground only grow, every version once written is read, the files, options and lines of the log they go by are there, a rule they implement too has one list of cases, and a copy they carry is a file this repository has had. | `python tools/check/contracts.py` | - | quick | with every change |
-| `compile` | Every changed file compiles by itself without a warning, and clang-tidy (src/.clang-tidy) finds nothing on the lines that differ from the branch point. | `pwsh tools/build/Check-Compile.ps1 -Changed -Analyze` | PowerShell 7, Visual Studio with C++ | full | - |
+| `compile` | Every changed file compiles by itself without a warning, and clang-tidy (src/.clang-tidy) finds nothing on the lines that differ from the branch point. | `pwsh tools/build/Check-Compile.ps1 -Changed -Analyze` | PowerShell 7, Visual Studio with C++, the history of the repository | full | - |
 | `submodules` | Whoever clones the repository gets every pinned revision: the server of each submodule has it, and no patch waits to be committed to one. | `python tools/check/submodules.py` | the network | full | - |
 
 ### Engine
@@ -32,7 +32,7 @@ game, `game` starts the real game on the hidden desktop.
 | `fuzz` | No reader of foreign files leaves its memory, asks for gigabytes or never ends in a minute of search under AddressSanitizer. | `python tools/qa/fuzz.py` | the tests under AddressSanitizer | full | - |
 | `fuzz_game` | The same for the readers that need the whole engine. | `python tools/qa/fuzz.py --program GrizzlyFuzzGame` | the tests under AddressSanitizer | full | - |
 | `benches` | The measured loops run to their end and say their times; the numbers are read, not judged. | `ctest --preset windows-x64-bench` | GrizzlyTests of Release | full | - |
-| `low_memory` | The game starts and loads a level when Windows hands out addresses from the bottom, where LuaJIT's own arena has to hold its place. | `pwsh tools/qa/luajit-lowmem/Run-LowMemEngineBoot.ps1 -Rig {rig}` | PowerShell 7, the game of Release, rig | game | - |
+| `low_memory` | The game starts and loads a level when Windows hands out addresses from the bottom, where LuaJIT's own arena has to hold its place. | `pwsh tools/qa/luajit-lowmem/Run-LowMemEngineBoot.ps1 -Rig {rig}` | PowerShell 7, the game of Release, Visual Studio with C++, rig | game | - |
 
 ### Scripts
 
@@ -58,7 +58,7 @@ game, `game` starts the real game on the hidden desktop.
 | `module_items` | Items, traders, loot, recipes and patches of any config that a module brings are in the game as written, and a game without modules reads the configs it always read. | `pwsh tools/qa/items/Run-ItemsQa.ps1 -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
 | `module_quests` | Quests, behaviour graphs, orders, world rules, console commands and PDA layouts of modules in the real game, scenario by scenario. | `pwsh tools/qa/nq/Run-NqQa.ps1 -Scenario All -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
 | `module_screens` | Screens, music and what a module only describes: its characters, its mode, its PDA spots. | `pwsh tools/qa/screens/Run-ScreensQa.ps1 -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
-| `module_pieces` | A piece cut out of Cordon and put back by a module gives the picture of the level itself, is let go of and read again, survives a save on either side, and a damaged one is refused. | `pwsh tools/qa/pieces/Run-PiecesQa.ps1 -Box -460,-40,-355,410,80,675 -Away -25,300,5200 -AllowTrees -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
+| `module_pieces` | A piece cut out of Cordon and put back by a module gives the picture of the level itself, is let go of and read again, survives a save on either side, and a damaged one is refused. | `pwsh tools/qa/pieces/Run-PiecesQa.ps1 -Box -460,-40,-355,410,80,675 -Away -25,300,5200 -AllowTrees -GameRoot {game}` | PowerShell 7, the game of Release, Python's numpy, Python's Pillow, game | game | - |
 | `module_updates` | Modules update inside the game from a mock of GitHub that throttles and drops every connection: only what differs is fetched, a locked folder waits, a cut swap is completed. | `pwsh tools/qa/mods/Run-ModsQa.ps1 -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
 | `mod_browser` | The mod catalog inside the game: what it installs and refuses, protected mode, the network's mark, reviews, a forged and an older index, withdrawals. | `pwsh tools/qa/mods/Run-ModsQa.ps1 -Scenario Catalog -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
 
@@ -67,7 +67,7 @@ game, `game` starts the real game on the hidden desktop.
 | Check | Holds | Command | Needs | Level | On record |
 | --- | --- | --- | --- | --- | --- |
 | `module_saves` | What a module brings stays out of the base game's save format: with the module everything comes back, without it the world loads, and the base game's reader finds nothing it does not know. | `pwsh tools/qa/saves/Run-ModuleSavesQa.ps1 -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
-| `old_saves` | Saves of the original game and of earlier releases load, are written again and load; a damaged extension is refused before the world is touched. | `pwsh tools/qa/Run-SerializerCompatibilityQa.ps1 -FixtureRoot {old_saves} -ResultRoot {runs}/serializer` | PowerShell 7, old_saves | game | - |
+| `old_saves` | Saves of the original game and of earlier releases load, are written again and load; a damaged extension is refused before the world is touched. | `pwsh tools/qa/Run-SerializerCompatibilityQa.ps1 -FixtureRoot {old_saves} -ResultRoot {runs}/serializer` | PowerShell 7, the game of Release, old_saves, game | game | - |
 
 ### Shaders
 
@@ -75,6 +75,7 @@ game, `game` starts the real game on the hidden desktop.
 | --- | --- | --- | --- | --- | --- |
 | `shaders` | Every shader the renderer can ask for, in every permutation of the presets, compiles. | `python tools/qa/Check-DxcShaders.py --unpack {unpacked}` | Windows, unpacked | full | - |
 | `shader_linkage` | Every combination of stages the renderer builds links: no stage reads what the one before it does not write. | `python tools/qa/Check-ShaderLinkage.py --unpack {unpacked}` | Windows, unpacked | full | - |
+| `shader_commands` | The shader checks compile what the renderer compiles: the same command for every permutation a release brings. | `python tools/qa/Check-ShaderCommands.py` | GrizzlyShaders of Release | quick | with every change |
 | `lamp_air` | The volume of the lamps' light in the air adds what its slices add, and a beam that carries a picture keeps its light. | `python tools/qa/render/lamp_air.py` | Python's numpy | quick | with every change |
 | `radiance_cache` | The world cache of the traced light settles at its mean, follows a change and holds its integers. | `python tools/qa/render/radiance_cache.py` | Python's numpy | quick | with every change |
 | `ray_sequence` | The sample points of the averaging passes do not repeat and spread better than white noise. | `python tools/qa/render/ray_sequence.py` | Python's numpy | quick | with every change |
@@ -94,12 +95,12 @@ game, `game` starts the real game on the hidden desktop.
 | Check | Holds | Command | Needs | Level | On record |
 | --- | --- | --- | --- | --- | --- |
 | `update_packs` | An update of the game or of a module fetches only what differs, is killed at any moment and goes on, and ends with the files of the release to the byte. | `python tools/qa/test_update_pack.py --tool {bin}/GrizzlyDelta.exe` | Windows, GrizzlyDelta, DeadAirUpdater of Release, Go, Python's zstandard | full | - |
-| `update_patch` | A patch leaves the installation the full archive would leave, and is refused over a file somebody changed. | `pwsh tools/qa/Test-UpdatePatchFlow.ps1` | PowerShell 7, Windows, DeadAirUpdater of Release, 7-Zip | full | - |
-| `update_in_game` | The game finds an update, fetches the differing bytes, hands over to the updater and starts again as the new version. | `pwsh tools/qa/Test-UpdateDelta.ps1 -Updater bin/x64/Release/DeadAirUpdater.exe` | PowerShell 7, the game of Release, DeadAirUpdater of Release, Go, game | game | - |
-| `content_fetch` | Content is fetched through a server that ignores ranges, drops the connection or answers late, goes on where it stopped, and only whole files are committed. | `pwsh tools/qa/Test-ContentFlow.ps1` | PowerShell 7, Windows, DeadAirUpdater of Release, Go | full | - |
+| `update_patch` | A patch leaves the installation the full archive would leave, and is refused over a file somebody changed. | `pwsh tools/qa/Test-UpdatePatchFlow.ps1` | PowerShell 7, Windows, Visual Studio with C++, DeadAirUpdater of Release, 7-Zip | full | - |
+| `update_in_game` | The game finds an update, fetches the differing bytes, hands over to the updater and starts again as the new version. | `pwsh tools/qa/Test-UpdateDelta.ps1 -Updater bin/x64/Release/DeadAirUpdater.exe` | PowerShell 7, the game of Release, DeadAirUpdater of Release, GrizzlyDelta of Release, Go, Visual Studio with C++, 7-Zip, Python's zstandard, game | game | - |
+| `content_fetch` | Content is fetched through a server that ignores ranges, drops the connection or answers late, goes on where it stopped, and only whole files are committed. | `pwsh tools/qa/Test-ContentFlow.ps1` | PowerShell 7, Windows, DeadAirUpdater of Release, GrizzlyDelta of Release, GrizzlyPack of Release, Go, Python's zstandard, converter | full | - |
 | `content_size` | The bundles of five gigabytes of content are cut the way the design says. | `pwsh tools/qa/Test-ContentScale.ps1 -ConverterPath {converter}` | PowerShell 7, converter | full | - |
-| `content_setup` | The Setup wizard fetches content through its own window's loop: a slow fetch lives, one left by an earlier attempt is stopped, and two never run side by side. | `pwsh tools/qa/Test-InstallerContentFetch.ps1` | PowerShell 7, Windows, the game of Release, DeadAirUpdater of Release, the network, converter, editor | full | - |
-| `content_gate` | The game loads no level over content that is missing, damaged or of another version, says so and repairs it. | `pwsh tools/qa/Test-ContentGate.ps1 -Rig {rig}` | PowerShell 7, the game of Release, rig | game | - |
+| `content_setup` | The Setup wizard fetches content through its own window's loop: a slow fetch lives, one left by an earlier attempt is stopped, and two never run side by side. | `pwsh tools/qa/Test-InstallerContentFetch.ps1` | PowerShell 7, Windows, the game of Release, DeadAirUpdater of Release, the uninstaller of Release, GrizzlyDelta of Release, GrizzlyPack of Release, Python's zstandard, the network, converter, editor | full | - |
+| `content_gate` | The game loads no level over content that is missing, damaged or of another version, says so and repairs it. | `pwsh tools/qa/Test-ContentGate.ps1 -Rig {rig}` | PowerShell 7, the game of Release, rig, game | game | - |
 
 ## Suites of GrizzlyTests
 
@@ -175,7 +176,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `map` | The spots of the map (xrGame/map_location_list.h): the list against a plain one, names given once, the layout a save has. | unit | 4 | - |
 | `modules` | What a module says of the game's configs, read without a game: the directives of a .ltxp with its #file lines (xrCore/XMS/xms_ltxp.h), the rule a change follows into the sections that inherit it (xms_inherit.h), what an .itemasset and the traders, loot tables and recipes ask of the configs (xms_items.h, xms_tables.h) and who keeps a name of the whole game two owners take (xms_names.h). | unit | 21 | - |
 | `mover` | Doors, lifts and whatever moves by a curve (Common/world/Mover.h): where a leaf is and will be, its speed at the corners, and patience with who stands in the way. | unit | 7 | - |
-| `nav` | How a body follows a path (xrNav/Path.h). Where a creature may be by the restrictors it minds: the answers of a snapshot against the rules read node by node. The questions of the way (xrNav/Service.h): what becomes of one that is asked anew, given up, failed or left behind. Navigation over levels of the game (--game): lookups of nodes, searches, detail paths and covers against answers recorded from the engine of the release 1.6.8. A golden holds for the very level.ai it was recorded from. And over levels made here: what the game's own have none of. | unit, golden, gamedata | 33 | 24 of `nav/` |
+| `nav` | How a body follows a path (xrNav/Path.h). Where a creature may be by the restrictors it minds: the answers of a snapshot against the rules read node by node. The questions of the way (xrNav/Service.h): what becomes of one that is asked anew, given up, failed or left behind. Navigation over levels of the game (--game): lookups of nodes, searches, detail paths and covers against answers recorded from the engine of the release 1.6.8. A golden holds for the very level.ai it was recorded from. And over levels made here: what the game's own have none of. | unit, golden, gamedata | 34 | 24 of `nav/` |
 | `nav_air` | The air of a level (xrNav/Air*.h): what is solid in it, what a line meets, the ways through it and how a flyer keeps to them. The levels are boxes. | unit | 12 | - |
 | `nav_air_bench` | the times of `nav_air` | bench | 1 | - |
 | `nav_avoidance` | How those who fly, crawl and drive pass each other (xrNav/Avoidance.h): nobody touches anybody, and everybody comes to where it goes. | unit | 5 | - |
@@ -220,7 +221,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `script_method_bench` | the times of `script_method` | bench | 1 | - |
 | `seats` | Seats: how a section says one, where a person gets out, and how a gunner turns a mounted weapon and fires it. | unit | 10 | - |
 | `services` | What the services make of the files a release publishes. The files come from outside: whatever they hold, nothing of them reaches a path or a package that the author did not name. | unit | 4 | - |
-| `shaders` | The permutations of the renderer's shaders (gvk_shader_permutation.h, gvk_shader_options.h): what a shader is known by in the caches, the pack a release brings and the list of what goes into it. | unit | 11 | - |
+| `shaders` | The permutations of the renderer's shaders (gvk_shader_permutation.h, gvk_shader_options.h): what a shader is known by in the caches, the pack a release brings and the list of what goes into it. | unit | 12 | - |
 | `solver` | The solver of rigid bodies (src/xrPhysics/Solver, docs/dead-air/ENGINE_ARCHITECTURE.md, section 5), without the game's objects: bodies over a ground of triangles. | unit | 26 | - |
 | `sound` | The sound engine without a device: the meter against known signals, and the scenes of data/sound played twice into a recording. | unit | 22 | - |
 | `sound_bench` | the times of `sound` | bench | 1 | - |
@@ -290,7 +291,7 @@ They run, show and measure; what they say is read by a person.
 | `tools/qa/render/Run-RenderQa.ps1` | Runs the render QA sweep described in PROJECT_RULES.md section 8.1 |
 | `tools/qa/render/gpu_compute.py` | Runs a compute shader of the game on the graphics card without the game |
 | `tools/qa/saves/scop_records.py` | What a save group holds, read the way the base game's reader takes it: the ALife object records of a .scop (id, parent, section, name, and for a placeholder its custom data, flags and shapes) and the chunk types of a .scov |
-| `tools/qa/shader_options.py` | The macros of the renderer's shaders and the permutations a release brings compiled, read from the one list of them (src/Layers/Vulkan/Shader/gvk_shader_options.inl): what the shader checks compile is what the renderer and the release's pack are made of |
+| `tools/qa/shader_options.py` | What the renderer's shaders are compiled with, read from its own sources (src/Layers/Vulkan/Shader): the macros and the quality presets of gvk_shader_options.inl, the arguments of the compiler |
 | `tools/qa/sound/Run-SoundQa.ps1` | Loose particle effects with their action lists, the streamer mode and the radio's music of modules, in the real game (MODDING.md "Loose particle overrides", "Streamer mode", "Screens and music") |
 | `tools/qa/sound/make_test_sounds.py` | The test signals of the sound engine's offline check (docs/dead-air/SOUND.md), written to src/tests/data/sound |
 | `tools/qa/sound/pe_actions.py` | The action lists loose .pe files carry in [actions], summed the way the game's load summary sums them |
@@ -302,7 +303,7 @@ They run, show and measure; what they say is read by a person.
 | `tools/qa/stand/Measure-StandThreads.ps1` | Samples the CPU time of the rig's xrEngine.exe once a second until it exits (or -MaxSeconds pass): the whole process and every thread |
 | `tools/qa/stand/Measure-StandVram.ps1` | Samples the dedicated and shared GPU memory of the rig's xrEngine.exe every 2 s until it exits (or -MaxSeconds pass) and writes the peaks, the last value and the samples |
 | `tools/qa/stand/Show-StandRuns.ps1` | One line per stand run |
-| `tools/qa/stand/StandLocks.ps1` | Shared locks of the stand: one ninja build and one stand run at a time |
+| `tools/qa/stand/StandLocks.ps1` | Shared locks of the machine: one ninja build and one stand run at a time |
 | `tools/qa/stand/StandRunStats.ps1` | Reads a stand run folder (Invoke-Stand / Invoke-StandPerf) |
 | `tools/qa/texture-audit/texture_colour_stats.py` | Per-texture colour statistics for a tree of DDS files (DXT1/3/5, uncompressed). usage: tex_stats.py <root> <out.csv> |
 | `tools/qa/trees/tree_model_report.py` | Tables the cost and the pictures of tree_look runs (tools/qa/water/tree_look.lua) |

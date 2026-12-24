@@ -107,6 +107,9 @@ struct PermutationKey
 };
 PermutationKey KeyOf(const Session& session, Sources& sources, const Permutation& permutation);
 
+// What the compiler is run with for a permutation (CommandOf). tools/qa/Check-ShaderCommands.py holds the shader checks to it.
+std::vector<std::wstring> PermutationCommand(const Session& session, Sources& sources, const Permutation& permutation);
+
 // Compiles to container v2. False with the compiler's messages; warnings come with a success.
 bool CompilePermutation(const Session& session, Sources& sources, const Permutation& permutation,
     std::vector<uint8_t>& container, std::string& messages);

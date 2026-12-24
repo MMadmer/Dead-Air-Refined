@@ -8,6 +8,7 @@
 param([Parameter(Mandatory)][string]$Name, [string]$Below = '')
 
 $ErrorActionPreference = 'Stop'
-$says = & python (Join-Path $PSScriptRoot 'places.py') $Name @($Below ? $Below : @()) 2>&1
+# As JSON: what a program prints is read in the console's code page, which has not every letter a folder's name may have.
+$says = & python (Join-Path $PSScriptRoot 'places.py') --json $Name @($Below | Where-Object { $_ }) 2>&1
 if ($LASTEXITCODE -ne 0) { throw "$says" }
-return "$says"
+return "$says" | ConvertFrom-Json

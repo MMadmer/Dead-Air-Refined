@@ -88,8 +88,14 @@ def program(name, says=None):
     return Need(says or name, where=lambda: None if shutil.which(name) else f"{says or name} is not in PATH")
 
 
-def module(name):
-    return Need(f"Python's {name}", where=lambda: None if importlib.util.find_spec(name) else f"no {name}: python -m pip install -r tools/check/requirements.txt")
+def module(name, imported=None):
+    return Need(f"Python's {name}", where=lambda: None if importlib.util.find_spec(imported or name) else f"no {name}: python -m pip install -r tools/check/requirements.txt")
+
+
+def history():
+    """A runner's checkout is one commit."""
+    said = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], cwd=ROOT, capture_output=True, text=True)
+    return None if said.stdout.strip() == "false" else "this checkout has no history: git fetch --unshallow"
 
 
 def msvc():
@@ -102,11 +108,13 @@ NEEDS = {
     "windows": Need("Windows", where=lambda: None if WINDOWS else "only on Windows"),
     "gpu": Need("a graphics card with Vulkan", where=lambda: None if WINDOWS else "only on Windows"),
     "network": Need("the network", where=lambda: None),
+    "history": Need("the history of the repository", where=history),
     "msvc": Need("Visual Studio with C++", where=msvc),
     "pwsh": program("pwsh", "PowerShell 7"),
     "go": program("go", "Go"),
     "7z": program("7z", "7-Zip"),
     "numpy": module("numpy"),
+    "pillow": module("Pillow", "PIL"),
     "zstandard": module("zstandard"),
     "luajit": Need("the engine's LuaJIT as a library", exe("tools/LuaJIT").replace(".exe", ".dll"), "LuaJIT",
                    made_of=("Externals/LuaJIT", "Externals/LuaJIT-proj")),
@@ -114,11 +122,16 @@ NEEDS = {
     "tests_release": Need("GrizzlyTests of Release", exe("GrizzlyTests"), "GrizzlyTests", "Release", SOURCES),
     "sound": Need("GrizzlySound", exe("GrizzlySound"), "GrizzlySound", made_of=SOURCES),
     "delta": Need("GrizzlyDelta", exe("GrizzlyDelta"), "GrizzlyDelta", made_of=SOURCES),
+    "delta_release": Need("GrizzlyDelta of Release", exe("GrizzlyDelta"), "GrizzlyDelta", "Release", SOURCES),
+    "pack": Need("GrizzlyPack of Release", exe("GrizzlyPack"), "GrizzlyPack", "Release", SOURCES),
+    "shader_tool": Need("GrizzlyShaders of Release", exe("GrizzlyShaders"), "GrizzlyShaders", "Release", SOURCES),
     "release": Need("the game of Release", exe("xrEngine"), "xr_3da", "Release", SOURCES),
     "asan": Need("the tests under AddressSanitizer", "build/asan/bin/Dev/GrizzlyTests.exe", "GrizzlyTests,GrizzlyFuzz,GrizzlyFuzzGame",
                  "Dev", SOURCES, "windows-x64-asan"),
     "updater": Need("DeadAirUpdater of Release", exe("DeadAirUpdater"), "DeadAirUpdater", "Release",
                     ("packaging/dead-air-x64/installer", "src/xrContentSync", "src/xrNet", "Externals/zlib", "Externals/zstd", "cmake")),
+    "launcher": Need("the uninstaller of Release", exe("Uninstall Dead Air Refined"), "DeadAirLauncher", "Release",
+                     ("packaging/dead-air-x64/installer", "src/xrCore/ProductVersion.h", "cmake")),
 }
 
 
