@@ -424,7 +424,7 @@ void CPHJoint::SetAxisDir(const float x, const float y, const float z, const int
     axes[ax].vs = vs_global;
     axes[ax].direction.set(x, y, z);
 
-    SetAxisDirDynamic(axes[ax].direction, axis_num);
+    SetAxisDirDynamic(axes[ax].direction, ax);
 }
 
 void CPHJoint::SetAxisDirDynamic(const Fvector& orientation, const int axis_num)
@@ -510,7 +510,7 @@ void CPHJoint::SetLimits(const float low, const float high, const int axis_num)
 
     axes[ax].zero = zer;
     if (bActive)
-        SetLimitsActive(axis_num);
+        SetLimitsActive(ax);
 }
 
 CPHJoint::CPHJoint(CPhysicsJoint::enumType type, CPhysicsElement* first, CPhysicsElement* second)
@@ -631,8 +631,9 @@ void CPHJoint::SetForceAndVelocity(const float force, const float velocity, cons
 
 void CPHJoint::GetMaxForceAndVelocity(float& force, float& velocity, int axis_num)
 {
-    force = axes[axis_num].force;
-    velocity = axes[axis_num].velocity;
+    const SPHAxis* axis = axis_of(axis_num);
+    force = axis ? axis->force : 0.f;
+    velocity = axis ? axis->velocity : 0.f;
 }
 
 void CPHJoint::SetForce(const float force, const int axis_num)
@@ -1053,6 +1054,12 @@ void CPHJoint::LimitAxisNum(int& axis_num)
     }
 }
 
+const CPHJoint::SPHAxis* CPHJoint::axis_of(int axis_num)
+{
+    LimitAxisNum(axis_num);
+    return axis_num < 0 ? nullptr : &axes[axis_num];
+}
+
 void CPHJoint::SetAxis(const SPHAxis& axis, const int axis_num)
 {
     int ax = axis_num;
@@ -1275,9 +1282,9 @@ void CPHJoint::GetJointSDfactors(float& spring_factor, float& damping_factor)
 }
 void CPHJoint::GetAxisSDfactors(float& spring_factor, float& damping_factor, int axis_num)
 {
-    LimitAxisNum(axis_num);
-    spring_factor = SPRING(axes[axis_num].cfm, axes[axis_num].erp) / world_spring;
-    damping_factor = DAMPING(axes[axis_num].cfm, axes[axis_num].erp) / world_damping;
+    const SPHAxis* axis = axis_of(axis_num);
+    spring_factor = axis ? SPRING(axis->cfm, axis->erp) / world_spring : 0.f;
+    damping_factor = axis ? DAMPING(axis->cfm, axis->erp) / world_damping : 0.f;
 }
 u16 CPHJoint::GetAxesNumber() { return u16(axes.size()); }
 void CPHJoint::CalcAxis(int ax_num, Fvector& axis, float& lo, float& hi, const Fmatrix& first_matrix,
@@ -1368,16 +1375,20 @@ void CPHJoint::CalcAxis(
 
 void CPHJoint::GetLimits(float& lo_limit, float& hi_limit, int axis_num)
 {
-    LimitAxisNum(axis_num);
-    if (body_for_joint(pFirst_element))
+    const SPHAxis* axis = axis_of(axis_num);
+    if (!axis)
     {
-        lo_limit = axes[axis_num].low;
-        hi_limit = axes[axis_num].high;
+        lo_limit = hi_limit = 0.f;
+    }
+    else if (body_for_joint(pFirst_element))
+    {
+        lo_limit = axis->low;
+        hi_limit = axis->high;
     }
     else
     {
-        lo_limit = -axes[axis_num].high;
-        hi_limit = -axes[axis_num].low;
+        lo_limit = -axis->high;
+        hi_limit = -axis->low;
     }
 }
 

@@ -478,6 +478,18 @@ TEST(physics, joint_limits_hold)
         highest = _max(highest, rad2deg(atan2f(at.y - 3.f, at.z)));
     }
     stage.value("highest_angle", highest, 4.f);
+
+    // A number that names no axis answers nothing, one past the last axis is the last.
+    CPhysicsJoint& joint = *body.shell->get_Joint("arm");
+    float first = 1.f, second = 1.f, last_first = 0.f, last_second = 0.f;
+    joint.GetMaxForceAndVelocity(first, second, -7);
+    CHECK(first == 0.f && second == 0.f);
+    first = second = 1.f;
+    joint.GetLimits(first, second, -7);
+    CHECK(first == 0.f && second == 0.f);
+    joint.GetLimits(first, second, 7);
+    joint.GetLimits(last_first, last_second, 2);
+    CHECK(first == last_first && second == last_second);
 }
 
 // The door of the game: a leaf on a vertical hinge with friction, its frame fixed.

@@ -346,6 +346,18 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
             IKD->r_stringZ(B->game_mtl_name);
             IKD->r(&B->shape, sizeof(SBoneShape));
             B->IK_data.Import(*IKD, vers);
+            if (B->shape.type > SBoneShape::stCylinder)
+            {
+                Msg("! model '%s': bone '%s' has a shape of type %u, which there is not: it is left without one", N,
+                    B->name.c_str(), u32(B->shape.type));
+                B->shape.type = SBoneShape::stNone;
+            }
+            if (u32(B->IK_data.type) > jtSlider)
+            {
+                Msg("! model '%s': bone '%s' has a joint of type %u, which there is not: it is taken as rigid", N,
+                    B->name.c_str(), u32(B->IK_data.type));
+                B->IK_data.type = jtRigid;
+            }
             Fvector vXYZ, vT;
             IKD->r_fvector3(vXYZ);
             IKD->r_fvector3(vT);

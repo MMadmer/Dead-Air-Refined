@@ -65,6 +65,8 @@ class CPHJoint : public CPhysicsJoint
     void CreateFullControl();
     void CreateSlider();
     void LimitAxisNum(int& axis_num);
+    // The axis of a number, null where the number names none or the joint has none.
+    const SPHAxis* axis_of(int axis_num);
     void SetForceActive(const int axis_num);
     void SetVelocityActive(const int axis_num);
     void SetLimitsActive(int axis_num);
