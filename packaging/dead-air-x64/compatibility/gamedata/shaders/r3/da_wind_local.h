@@ -20,10 +20,12 @@ bool da_wind_local_on(bool prev) { return (prev ? da_wind_local_prev.w : da_wind
 float2 da_wind_local_lean(float3 pos_w, bool prev)
 {
 	const float4 mid = prev ? da_wind_local_prev : da_wind_local;
+	[branch] if (mid.w < 0.5f)
+		return float2(0.0f, 0.0f);
 	const float3 d = abs(pos_w - mid.xyz);
 	const float side = max(d.x, d.z);
 	const float outer = saturate((118.0f - side) * (1.0f / 12.0f)) * saturate((22.0f - d.y) * (1.0f / 5.0f));
-	[branch] if (mid.w < 0.5f || outer <= 0.0f)
+	[branch] if (outer <= 0.0f)
 		return float2(0.0f, 0.0f);
 	const float inner = saturate((28.5f - side) * (1.0f / 4.0f)) * saturate((11.0f - d.y) * (1.0f / 2.0f));
 	float2 lean = float2(0.0f, 0.0f);
