@@ -1,6 +1,5 @@
 #include "StdAfx.h"
 #include "helicopter.h"
-#include "ExplosiveRocket.h"
 #include "xrMessages.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
@@ -22,111 +21,54 @@ void CHelicopter::OnEvent(const GameEvent& event)
     }
 }
 
-void CHelicopter::MGunUpdateFire()
+// Whether the gun is in a burst rather than in the silence between two; the silence comes first.
+bool CHelicopter::MGunBurst(const float dt)
 {
-    if (delta_t < 0)
+    if (m_fire_time <= 0.f || m_no_fire_time <= 0.f)
+        return true;
+
+    m_burst_time += dt;
+    // It changes over only while the gun is asked to fire.
+    if (IsWorking() && m_burst_time > (m_burst ? m_fire_time : m_no_fire_time))
     {
-        delta_t = Device.fTimeGlobal;
-        flag_by_fire = 0;
+        m_burst = !m_burst;
+        m_burst_time = 0.f;
     }
-    float time_f = Device.fTimeGlobal - delta_t;
-
-    float fire_time;
-    if (pSettings->line_exist(cNameSect(), "fire_time"))
-        fire_time = pSettings->r_float(cNameSect(), "fire_time");
-    else
-        fire_time = -1;
-
-    float no_fire_time;
-    if (pSettings->line_exist(cNameSect(), "no_fire_time"))
-        no_fire_time = pSettings->r_float(cNameSect(), "no_fire_time");
-    else
-        no_fire_time = -1;
-
-    CShootingObject::UpdateFlameParticles();
-    CShootingObject::UpdateLight();
-
-    if (IsWorking() && no_fire_time > 0 && fire_time > 0)
-    {
-        if (flag_by_fire == 1 && time_f > fire_time)
-        {
-            delta_t = Device.fTimeGlobal;
-            time_f = Device.fTimeGlobal - delta_t;
-            flag_by_fire = 0;
-        }
-        if (time_f > no_fire_time && flag_by_fire == 0)
-        {
-            delta_t = Device.fTimeGlobal;
-            time_f = Device.fTimeGlobal - delta_t;
-            flag_by_fire = 1;
-        }
-    }
-    const bool pause = no_fire_time > 0 && fire_time > 0 && flag_by_fire == 0 && time_f < no_fire_time;
-
-    m_fire_clock.advance(Device.fTimeDelta, IsWorking() && !pause);
-    if (pause)
-        return;
-    AimAlong(get_CurrentFirePoint(), m_fire_dir);
-    while (IsWorking() && m_fire_clock.due())
-    {
-        OnShot();
-        m_fire_clock.shot(fOneShotTime);
-    }
+    return m_burst;
 }
-void CHelicopter::OnShot()
+
+// The gunner's sight does not wait for the barrel: within the tolerance the rounds go to the enemy.
+combat::Line CHelicopter::GunLine()
 {
-    Fvector fire_pos, fire_dir;
-    LineOfShot(fire_pos, fire_dir);
+    combat::Line line = m_mount.aim();
+    line.direction = Fvector().sub(m_enemy.destEnemyPos, line.position).normalize_safe(line.direction);
+    return line;
+}
 
-    float fire_trail_speed = 15.0f;
-    clamp(fire_trail_speed, GetCurrVelocity(), 300.0f);
-    if (m_enemy.bUseFireTrail)
+void CHelicopter::Shoot(const combat::Line& line)
+{
+    if (!m_enemy.bUseFireTrail)
     {
-        Fvector enemy_pos = m_enemy.destEnemyPos;
+        inheritedGun::Shoot(line);
+        return;
+    }
 
-        float dt = Device.fTimeGlobal - m_enemy.fStartFireTime;
-        VERIFY(dt >= 0);
-        float dist = m_enemy.fire_trail_length_curr - dt * fire_trail_speed;
-        if (dist < 0)
-        {
-            MGunFireEnd();
-            return;
-        }
+    // The trail runs over the enemy: from half of its length on one side of him to half of it on the other.
+    const float speed = clampr(15.f, GetCurrVelocity(), 300.f);
+    const float left = m_enemy.fire_trail_length_curr - (Device.fTimeGlobal - m_enemy.fStartFireTime) * speed;
+    if (left < 0.f)
+    {
+        MGunFireEnd();
+        return;
+    }
 
-        Fvector fp = fire_pos;
-        fp.y = enemy_pos.y;
-        Fvector fd;
-        fd.sub(enemy_pos, fp).normalize_safe();
-        if (dist > (m_enemy.fire_trail_length_curr / 2.0f))
-        {
-            fd.mul(-1.0f);
-            dist = dist - (m_enemy.fire_trail_length_curr / 2.0f);
-        }
-        else
-        {
-            dist = (m_enemy.fire_trail_length_curr / 2.0f) - dist;
-        }
-
-        static float fire_trace_width = pSettings->r_float(cNameSect(), "fire_trace_width");
-        enemy_pos.mad(fd, dist);
-        Fvector disp_dir;
-        disp_dir.random_point(fire_trace_width);
-
-        enemy_pos.add(disp_dir);
-        fire_dir.sub(enemy_pos, fire_pos).normalize_safe();
-    };
-
-    FireBullets(fire_pos, fire_dir, fireDispersionBase, m_CurrentAmmo, ID(), ID(), ::Random.randI(0, 30));
-
-    StartShotParticles();
-    if (m_bLightShotEnabled)
-        Light_Start();
-
-    StartFlameParticles();
-    StartSmokeParticles(fire_pos, zero_vel);
-    OnShellDrop(fire_pos, zero_vel);
-
-    HUD_SOUND_ITEM::PlaySound(m_sndShot, fire_pos, this, false);
+    Fvector strike = m_enemy.destEnemyPos;
+    Fvector along = Fvector().sub(strike, line.position);
+    along.y = 0.f;
+    along.normalize_safe();
+    strike.mad(along, m_enemy.fire_trail_length_curr / 2.f - left);
+    strike.add(Fvector().random_point(m_fire_trace_width));
+    inheritedGun::Shoot({line.position, Fvector().sub(strike, line.position).normalize_safe(line.direction)});
 }
 
 void CHelicopter::MGunFireStart()
@@ -145,7 +87,7 @@ void CHelicopter::MGunFireStart()
         float h = fp.y - ep.y;
         if (h > 0.0f)
         {
-            float dl = h * tan(m_lim_x_rot.y);
+            float dl = h * tan(m_mount.turret().barrel().limits.y);
             float ds = fp.distance_to_xz(ep);
             if (ds > dl)
             {
@@ -165,8 +107,7 @@ void CHelicopter::MGunFireStart()
 
 void CHelicopter::MGunFireEnd()
 {
-    CShootingObject::FireEnd();
-    StopFlameParticles();
+    FireEnd();
     m_enemy.fStartFireTime = -1.0f;
 }
 
@@ -174,22 +115,14 @@ bool between(const float& src, const float& min, const float& max) { return ((sr
 void CHelicopter::UpdateWeapons()
 {
     if (isOnAttack())
-    {
-        UpdateMGunDir();
-    }
+        m_mount.look_at(m_enemy.destEnemyPos);
     else
-    {
-        m_tgt_rot.set(0.0f, 0.0f);
-    };
-
-    // lerp angle
-    angle_lerp(m_cur_rot.x, m_tgt_rot.x, PI, Device.fTimeDelta);
-    angle_lerp(m_cur_rot.y, m_tgt_rot.y, PI, Device.fTimeDelta);
-    m_mgun_turn.turn(*Visual()->dcast_PKinematics(), m_cur_rot.x, m_cur_rot.y);
+        m_mount.look_ahead();
+    m_mount.update(Device.fTimeDelta);
 
     if (isOnAttack())
     {
-        if (m_allow_fire)
+        if (m_mount.turret().reaches() && m_mount.turret().on_target(deg2rad(m_barrel_dir_tolerance)))
         {
             float d = XFORM().c.distance_to_xz(m_enemy.destEnemyPos);
 
@@ -223,96 +156,24 @@ void CHelicopter::UpdateWeapons()
     else
         MGunFireEnd();
 
-    MGunUpdateFire();
-}
-
-void CHelicopter::UpdateMGunDir()
-{
-    IKinematics* K = smart_cast<IKinematics*>(Visual());
-    m_fire_bone_xform = K->LL_GetTransform(m_fire_bone);
-
-    m_fire_bone_xform.mulA_43(XFORM());
-    m_fire_pos.set(0, 0, 0);
-    m_fire_bone_xform.transform_tiny(m_fire_pos);
-    m_fire_dir.set(0, 0, 1);
-    m_fire_bone_xform.transform_dir(m_fire_dir);
-
-    m_fire_dir.sub(m_enemy.destEnemyPos, m_fire_pos).normalize_safe();
-
-    m_left_rocket_bone_xform = K->LL_GetTransform(m_left_rocket_bone);
-    m_left_rocket_bone_xform.mulA_43(XFORM());
-    m_left_rocket_bone_xform.c.y += 1.0f;
-    //.fake
-    m_right_rocket_bone_xform = K->LL_GetTransform(m_right_rocket_bone);
-    m_right_rocket_bone_xform.mulA_43(XFORM());
-    m_right_rocket_bone_xform.c.y += 1.0f;
-    //.fake
-
-    m_allow_fire = TRUE;
-    Fmatrix XFi;
-    XFi.invert(XFORM());
-    Fvector dep;
-    XFi.transform_tiny(dep, m_enemy.destEnemyPos);
-    { // x angle
-        Fvector A_;
-        A_.sub(dep, m_bind_x);
-        m_i_bind_x_xform.transform_dir(A_);
-        A_.normalize();
-        m_tgt_rot.x = angle_normalize_signed(m_bind_rot.x - A_.getP());
-        float sv_x = m_tgt_rot.x;
-        clamp(m_tgt_rot.x, -m_lim_x_rot.y, -m_lim_x_rot.x);
-        if (!fsimilar(sv_x, m_tgt_rot.x, EPS_L))
-            m_allow_fire = FALSE;
-    }
-    { // y angle
-        Fvector A_;
-        A_.sub(dep, m_bind_y);
-        m_i_bind_y_xform.transform_dir(A_);
-        A_.normalize();
-        m_tgt_rot.y = angle_normalize_signed(m_bind_rot.y - A_.getH());
-        float sv_y = m_tgt_rot.y;
-        clamp(m_tgt_rot.y, -m_lim_y_rot.y, -m_lim_y_rot.x);
-        if (!fsimilar(sv_y, m_tgt_rot.y, EPS_L))
-            m_allow_fire = FALSE;
-    }
-
-    if ((angle_difference(m_cur_rot.x, m_tgt_rot.x) > deg2rad(m_barrel_dir_tolerance)) ||
-        (angle_difference(m_cur_rot.y, m_tgt_rot.y) > deg2rad(m_barrel_dir_tolerance)))
-        m_allow_fire = FALSE;
+    const bool burst = MGunBurst(Device.fTimeDelta);
+    UpdateGun(Device.fTimeDelta, burst && IsWorking());
 }
 
 void CHelicopter::startRocket(u16 idx)
 {
-    if ((getRocketCount() >= 1) && m_use_rocket_on_attack)
-    {
-        CExplosiveRocket* pGrenade = smart_cast<CExplosiveRocket*>(getCurrentRocket());
-        VERIFY(pGrenade);
-        pGrenade->SetInitiator(this->ID());
+    if (!m_use_rocket_on_attack || !getRocketCount())
+        return;
 
-        Fmatrix rocketXFORM;
-        (idx == 1) ? rocketXFORM = m_left_rocket_bone_xform : rocketXFORM = m_right_rocket_bone_xform;
+    // Above the bone: a rocket must not touch the helicopter.
+    m_rocket_pods[idx - 1].update();
+    combat::Line line = m_rocket_pods[idx - 1].aim();
+    line.position.y += 1.f;
+    line.direction = Fvector().sub(m_enemy.destEnemyPos, line.position).normalize_safe(line.direction);
 
-        Fvector vel;
-        Fvector dir;
-        dir.sub(m_enemy.destEnemyPos, rocketXFORM.c).normalize_safe();
-        vel.mul(dir, CRocketLauncher::m_fLaunchSpeed);
+    LaunchRocket(*this, line, ID());
+    dropCurrentRocket();
 
-        Fmatrix xform;
-        xform.identity();
-        xform.k.set(dir);
-        Fvector::generate_orthonormal_basis(xform.k, xform.j, xform.i);
-        xform.c = rocketXFORM.c;
-        VERIFY2(_valid(xform), "CHelicopter::startRocket. Invalid xform");
-        LaunchRocket(xform, vel, zero_vel);
-
-        Level().Post({ GE_LAUNCH_ROCKET, ID(), GameEvent::Release{ getCurrentRocket()->ID() } });
-
-        dropCurrentRocket();
-
-        m_last_launched_rocket = idx;
-        HUD_SOUND_ITEM::PlaySound(m_sndShotRocket, xform.c, this, false);
-    }
+    m_last_launched_rocket = idx;
+    HUD_SOUND_ITEM::PlaySound(m_sndShotRocket, line.position, this, false);
 }
-
-const Fmatrix& CHelicopter::get_ParticlesXFORM() { return m_fire_bone_xform; }
-const Fvector& CHelicopter::get_CurrentFirePoint() { return m_fire_pos; }

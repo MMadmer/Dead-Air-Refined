@@ -1032,6 +1032,17 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
         }
     }
 }
+
+void CActor::FollowBody()
+{
+    // Who sits, flies through walls or lies dead is placed by something else.
+    if (m_holder || !getEnabled() || !Ready() || !g_Alive() || Level().CurrentEntity() != this || psActorFlags.test(AF_NO_CLIP))
+        return;
+
+    CPHMovementControl* body = character_physics_support()->movement();
+    if (body->CharacterExist())
+        body->InterpolatePosition(Position());
+}
 extern float g_fov;
 
 float CActor::currentFOV()
@@ -1354,7 +1365,8 @@ void CActor::UpdateCL()
 
     cam_Update(float(Device.dwTimeDelta) / 1000.0f, currentFOV());
 
-    Device.OnCameraUpdated();
+    if (Level().CurrentViewEntity() == this)
+        Device.OnCameraUpdated();
 
     if (Level().CurrentViewEntity() == this)
         m_hazards->Update(*this);

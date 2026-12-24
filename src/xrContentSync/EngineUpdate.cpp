@@ -3,8 +3,9 @@
 
 #include "EngineUpdate.h"
 
-#include "ContentHash.h"
+#include "AssetClient.h"
 #include "Inflater.h"
+#include "xrNet/Hash.h"
 
 #include <algorithm>
 #include <charconv>
@@ -12,7 +13,7 @@
 
 namespace
 {
-using HttpClient::Outcome;
+using Net::Outcome;
 
 constexpr std::uint32_t SignatureLocal = 0x04034b50;
 constexpr std::uint32_t SignatureCentral = 0x02014b50;
@@ -266,10 +267,10 @@ EngineUpdate::EngineUpdate(Release release, std::filesystem::path root, std::fil
 
 EngineUpdate::~EngineUpdate() = default;
 
-bool EngineUpdate::Take(ByteRange range, std::vector<std::uint8_t>& bytes, const std::atomic_bool& cancel, std::string& error)
+bool EngineUpdate::Take(ByteRange range, std::vector<std::uint8_t>& bytes, const std::stop_token& cancel, std::string& error)
 {
-    HttpClient::Session session;
-    switch (m_archive->Fetch(session, range, nullptr, cancel, error))
+    Net::Client client = AssetClient();
+    switch (m_archive->Fetch(client, range, nullptr, cancel, error))
     {
     case Outcome::Done:
         if (m_archive->Read(range, bytes))
@@ -281,7 +282,7 @@ bool EngineUpdate::Take(ByteRange range, std::vector<std::uint8_t>& bytes, const
     }
 }
 
-bool EngineUpdate::ReadArchive(const std::atomic_bool& cancel, std::string& error)
+bool EngineUpdate::ReadArchive(const std::stop_token& cancel, std::string& error)
 {
     const std::uint64_t size = m_release.archive.size;
     const std::uint64_t tailStart = size > TailBytes ? size - TailBytes : 0;
@@ -448,8 +449,8 @@ bool EngineUpdate::ReadArchive(const std::atomic_bool& cancel, std::string& erro
         const std::filesystem::path local = m_root / path_of(row.path);
         std::error_code missing;
         const std::string hash =
-            std::filesystem::is_regular_file(local, missing) ? ContentHash::File(local.wstring(), cancel) : std::string{};
-        if (cancel.load(std::memory_order_acquire))
+            std::filesystem::is_regular_file(local, missing) ? Net::HashFile(local, cancel) : std::string{};
+        if (cancel.stop_requested())
         {
             error = "cancelled";
             return false;
@@ -470,13 +471,13 @@ bool EngineUpdate::ReadArchive(const std::atomic_bool& cancel, std::string& erro
     return true;
 }
 
-bool EngineUpdate::Prepare(const std::atomic_bool& cancel, std::string& error)
+bool EngineUpdate::Prepare(const std::stop_token& cancel, std::string& error)
 {
     if (!ReadArchive(cancel, error))
         return false;
     m_files.ReadPack(m_release.pack, m_release.elsewhere, cancel);
     m_files.Choose(cancel);
-    if (cancel.load(std::memory_order_acquire))
+    if (cancel.stop_requested())
     {
         error = "cancelled";
         return false;
@@ -533,7 +534,7 @@ bool EngineUpdate::Write(std::size_t index, Archive& archive, std::string& error
 }
 
 EngineUpdate::Result EngineUpdate::Build(const std::string& installed, const std::filesystem::path& archive, std::string& digest,
-    UpdateFiles::Progress progress, const std::atomic_bool& cancel, std::string& error)
+    UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error)
 {
     if (!m_files.Fetch(m_files.Files(), progress, cancel, error))
         return Result::Interrupted;
@@ -555,7 +556,7 @@ EngineUpdate::Result EngineUpdate::Build(const std::string& installed, const std
             {
                 if (!out.Ok())
                     error = "could not write the update archive";
-                if (cancel.load(std::memory_order_acquire))
+                if (cancel.stop_requested())
                     return Result::Interrupted;
                 UpdateFiles::File& file = m_files.Files()[index];
                 if (!out.Ok() || (attempt && file.how == UpdateFiles::File::How::Record))
@@ -577,11 +578,11 @@ EngineUpdate::Result EngineUpdate::Build(const std::string& installed, const std
     if (written && std::filesystem::file_size(archive, failure) != written)
         // A record dropped at the very end may have left bytes behind the directory.
         std::filesystem::resize_file(archive, written, failure);
-    digest = written && !failure ? ContentHash::File(archive.wstring(), cancel) : std::string{};
+    digest = written && !failure ? Net::HashFile(archive, cancel) : std::string{};
     if (digest.empty())
     {
         std::filesystem::remove(archive, ignored);
-        const bool cancelled = cancel.load(std::memory_order_acquire);
+        const bool cancelled = cancel.stop_requested();
         error = cancelled ? "cancelled" : "could not write the update archive";
         return cancelled ? Result::Interrupted : Result::Failed;
     }
@@ -592,7 +593,7 @@ EngineUpdate::Result EngineUpdate::Build(const std::string& installed, const std
 std::uint64_t EngineUpdate::WholeBytes() const { return m_archive->Missing({0, m_release.archive.size}); }
 
 bool EngineUpdate::FetchWhole(const std::filesystem::path& archive, std::atomic<std::uint64_t>& progress,
-    const std::atomic_bool& cancel, std::string& error)
+    const std::stop_token& cancel, std::string& error)
 {
     const ByteRange whole{0, m_release.archive.size};
     std::error_code ignored;
@@ -601,18 +602,19 @@ bool EngineUpdate::FetchWhole(const std::filesystem::path& archive, std::atomic<
     {
         if (!m_files.FetchWhole(*m_archive, progress, cancel, error))
             return false;
-        ContentHash::Stream digest;
+        Net::Sha256 digest;
         std::ofstream file(archive, std::ios::binary | std::ios::trunc);
-        const bool copied = digest.Open() && m_archive->Read(whole, [&](const std::uint8_t* data, std::size_t size)
+        const bool copied = m_archive->Read(whole, [&](const std::uint8_t* data, std::size_t size)
         {
-            return !cancel.load(std::memory_order_acquire) && digest.Append(data, size) &&
+            digest.Append(data, size);
+            return !cancel.stop_requested() &&
                 file.write(reinterpret_cast<const char*>(data), static_cast<std::streamsize>(size));
         });
         file.close();
         if (copied && !file.fail() && digest.Finish() == m_release.archive.sha256)
             return true;
         std::filesystem::remove(archive, ignored);
-        if (cancel.load(std::memory_order_acquire))
+        if (cancel.stop_requested())
         {
             error = "cancelled";
             return false;

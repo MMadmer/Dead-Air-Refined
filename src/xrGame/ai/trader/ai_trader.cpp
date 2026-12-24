@@ -206,15 +206,11 @@ void CAI_Trader::g_WeaponBones(int& L, int& R1, int& R2)
     L = V->LL_BoneID("bip01_l_finger1");
 }
 
-void CAI_Trader::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
+combat::Line CAI_Trader::line_of_fire(const Fvector&)
 {
-    VERIFY(inventory().ActiveItem());
-    if (g_Alive() && inventory().ActiveItem())
-    {
-        Center(P);
-        D.setHP(0, 0);
-        D.normalize_safe();
-    }
+    combat::Line line;
+    Center(line.position);
+    return line;
 }
 
 void CAI_Trader::Think() {}

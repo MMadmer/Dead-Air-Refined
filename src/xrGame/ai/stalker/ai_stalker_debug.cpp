@@ -1491,12 +1491,9 @@ void CAI_Stalker::OnRender()
 {
     if (inventory().ActiveItem())
     {
-        Fvector position, direction, temp;
-        g_fireParams(nullptr, position, direction);
-        temp = direction;
-        temp.mul(1.f);
-        temp.add(position);
-        Level().debug_renderer().draw_line(Fidentity, position, temp, color_xrgb(0 * 255, 255, 0 * 255));
+        const combat::Line line = line_of_fire();
+        Level().debug_renderer().draw_line(
+            Fidentity, line.position, Fvector().add(line.position, line.direction), color_xrgb(0, 255, 0));
     }
 
     if (IsMyCamera())

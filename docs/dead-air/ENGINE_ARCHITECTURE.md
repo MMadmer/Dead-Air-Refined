@@ -38,8 +38,8 @@ lines, with a list of old violations that may only shrink.
 | Layer | Modules | Holds |
 |---|---|---|
 | base | `xrCommon`, `Common`, `xrCore` (types, maths, containers, strings, memory, threading, log) | jobs, arenas, handles, clocks, random streams |
-| platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync` | the virtual file system, asynchronous reads, atomic writes |
-| services | `xrAssets`, `xrMaterialSystem`, `xrSound`, `xrScriptEngine`, `xrVoxel` | each knows its data, none knows the game |
+| platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync`, `xrNet` (addresses, HTTP, hashes, signatures, JSON; the standard library and the system alone) | the virtual file system, asynchronous reads, atomic writes, the network |
+| services | `xrAssets`, `xrMaterialSystem`, `xrSound`, `xrScriptEngine`, `xrVoxel`, `xrServices` (the updates, the Mod Browser's catalog, the content, the remote documents, the bug reports) | each knows its data, none knows the game: a window polls a service through its snapshot and acts for it on the engine |
 | scene | `xrCDB` (static collision, the spatial index, sectors), `src/Common/world` (the contracts of section 5) | where things are |
 | simulation | `xrPhysics`, `xrAnimation` (in `xrCore/Animation` until it is moved), `xrNav` / `xrAICore`, `xrParticles` | how things move |
 | kernel | `xrEngine` (the frame schedule, the scheduler, the object list, input, the console, the device) | when things happen |
@@ -85,16 +85,27 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Input | the clock; devices are pumped to the last event; the player's command of the frame is made. A frame waits for the card ahead of all this, not in the middle, wherever that costs no frames (VULKAN_RENDERER.md, section 9) |
 | Time | the console, the streams' finished work, the weather snapshot |
 | Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents |
-| Objects | the objects' frame update: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
 | PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
-| PostPhysics | interpolated poses are published; attachments, sound emitters and light fixtures follow |
-| Camera | the camera stack, the first-person hands, a last look at the mouse, the listener |
-| Interface | the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
+| PostPhysics | interpolated poses are published, the player's place first of all; debris takes its steps |
+| Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
+| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the first-person hands, the weapon; what follows all of them: contacts with surfaces, light fixtures, the listener |
+| Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
 | Pose | the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, offline life |
 | End | queues are swapped |
+
+So a key reaches the picture of the frame that hears it: the player's turn asks his body for the motion, the steps give
+it, and the camera stands where the body came to. What the frame update of an object asks of the physics - a push, a
+blast, the walk of a creature - is stepped in the next frame, before the update that shows it.
+
+The view is made last of what moves. Whoever the player looks through, and all he carries, wait in
+`CObjectList::Update` for the Camera phase. There `CInput::LastLook` tells what the mouse, the gyroscope and the
+touchpad moved while the turns, the steps and the other objects took their time, by the same calls as in the Input
+phase, so sensitivity, limits, windows and scripts hold and nothing is told twice. It stops at the first press: a press
+is heard in the Input phase, with the view it was made at. The camera, the hands and the shots of a frame see one view,
+and nothing turns it afterwards.
 
 The time of a frame is read once, into `Device.clock` (`src/xrCore/FrameClock.h`): microseconds of the world and of the
 computer, in 64 bits. `dwTimeGlobal`, `fTimeGlobal` and what scripts are told follow from it, and new code takes the
@@ -188,7 +199,17 @@ to any object: a place with a role, a camera, a pose of the occupant, controls, 
 turret's gunner sit in it the same way, and no code of the actor names a class of vehicle.
 
 **A weapon** is a core (the clock of fire, the magazine, the state timeline) on a mount (hands, a turret, a vehicle, a
-creature) that says where the muzzle is, how it moves and who answers for the shot.
+creature) that says where the muzzle is, how it moves and who answers for the shot. The core is `combat::WeaponCore`: the
+shots due in a frame leave each along the line of its own moment. The mount is `combat::IWeaponMount`: `CHandsMount` of who
+carries the weapon (`CEntity::weapon_mount`), `CBoneMount` of a gun that is part of a model, `CTurretMount` of a gun on two
+hinges. Every gun of the last kind is a `CMountedGun` with one solver (`combat::Turret`), which works in the space of what the
+gun stands on: a platform may lean, and the speed of its muzzle goes with the bullet.
+
+What a weapon is comes from definitions, each section read once (`weapon_def.h`, `ammo_def.h`, a table per kind in
+`section_defs.h`): the weapon, its ammunition, the scopes, silencers and launchers it takes, the upgrades. An object keeps two
+values of its own, the numbers it shoots by (`combat::WeaponStats`) and what it is put together of (`WeaponFit`): those of its
+section with every upgrade put on it applied in turn (`CWeapon::Refit`). A key an upgrade may change is a row of the table in
+`combat/WeaponStats.cpp`.
 
 **A bone is moved by what is declared on it**, never by a function of its own. The motions give its place; over them
 stand the layers of the model (`poses::Layer`, `src/xrCore/Animation/PoseLayers.h`): a place in the model or in the
@@ -209,11 +230,11 @@ creature brings bones and contacts, not a solver.
 
 **A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
 light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
-and coloured in one pass of PostPhysics; an object neither reads a track nor moves a light in its own update.
+and coloured in one pass of Camera, once everything stands; an object neither reads a track nor moves a light in its own update.
 
 **A contact with a surface** - a foot that comes down, a body, a thing or a piece of debris that knocks against the
 level - is a `SurfaceContact` (`src/xrGame/surface_fx.h`). Whoever finds it hands it over, from any thread; one pass of
-PostPhysics lets the creatures hear the steps and gives sounds, dust, marks and rings on water by the pair of the two
+Camera lets the creatures hear the steps and gives sounds, dust, marks and rings on water by the pair of the two
 materials, the nearest first and each kind within its budget. What a ray finds under a thing - the point, the normal,
 the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
 
@@ -266,7 +287,8 @@ swapchain, or of a service that has no other form (Media Foundation, the install
   `__forceinline` or `_alloca` outside the platform layer and `src/Common/Compiler.inl`, whose names stand for them.
   Code is standard C++23 that Clang compiles too.
 - **Libraries** are ones that exist on both systems: SDL3, Vulkan, OpenAL Soft, Jolt, LuaJIT, mimalloc, zstd, Ogg/Vorbis.
-  A Windows-only one stands behind an interface with the reason written beside it.
+  A Windows-only one stands behind an interface with the reason written beside it. The network is asked through `xrNet`
+  alone: WinHTTP and CNG on Windows, libcurl and OpenSSL elsewhere, behind `Transport.h` and `Crypto.h`.
 - **Shaders** are HLSL compiled by DXC to SPIR-V, which is the same on both; nothing in them or in their build depends on
   a slash, a case or a drive.
 - **What crosses to the disk** - saves, caches, archives - is little-endian with fixed sizes and no `wchar_t`.

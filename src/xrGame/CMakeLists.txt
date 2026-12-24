@@ -249,7 +249,6 @@ target_sources(xrGame PRIVATE
     CameraFirstEye.h
     CameraLook.cpp
     CameraLook.h
-    CameraRecoil.h
     CaptureBoneCallback.h
     CarCameras.cpp
     Car.cpp
@@ -428,8 +427,6 @@ target_sources(xrGame PRIVATE
     firedeps.h
     fire_disp_controller.cpp
     fire_disp_controller.h
-    first_bullet_controller.cpp
-    first_bullet_controller.h
     flare.cpp
     flare.h
     FoodItem.cpp
@@ -969,6 +966,8 @@ target_sources(xrGame PRIVATE
     script_zone_script.cpp
     searchlight.cpp
     searchlight.h
+    section_defs.h
+    section_reader.h
     seniority_hierarchy_holder.cpp
     seniority_hierarchy_holder.h
     seniority_hierarchy_holder_inline.h
@@ -1049,11 +1048,25 @@ target_sources(xrGame PRIVATE
     combat/Ballistics.h
     combat/Blast.cpp
     combat/Blast.h
+    combat/CameraRecoil.h
     combat/Damage.cpp
     combat/Damage.h
     combat/FireClock.h
+    combat/Turret.cpp
+    combat/Turret.h
     combat/Volley.cpp
     combat/Volley.h
+    combat/WeaponCore.cpp
+    combat/WeaponCore.h
+    combat/WeaponMount.cpp
+    combat/WeaponMount.h
+    combat/WeaponStats.cpp
+    combat/WeaponStats.h
+    BoneMount.cpp
+    BoneMount.h
+    HandsMount.h
+    MountedGun.cpp
+    MountedGun.h
     PdaAnimatorItem.cpp
     PdaAnimatorItem.h
     ShootingObject.cpp
@@ -1348,6 +1361,9 @@ target_sources(xrGame PRIVATE
     visual_memory_params.h
     WeaponAK74.cpp
     WeaponAK74.h
+    ammo_def.cpp
+    ammo_def.h
+    Cartridge.h
     WeaponAmmo.cpp
     WeaponAmmo.h
     WeaponAutomaticShotgun.cpp
@@ -1406,6 +1422,8 @@ target_sources(xrGame PRIVATE
     WeaponVintorez.cpp
     WeaponVintorez.h
     WeaponWalther.h
+    weapon_def.cpp
+    weapon_def.h
     Wound.cpp
     Wound.h
     wrapper_abstract.h
@@ -2168,8 +2186,6 @@ target_sources(xrGame PRIVATE
 )
 
 target_sources(xrGame PRIVATE
-    ui/BugReportService.cpp
-    ui/BugReportService.h
     ui/UIColorPicker.cpp
     ui/UIDamageIndicator.cpp
     ui/UIDamageIndicator.h
@@ -2180,8 +2196,6 @@ target_sources(xrGame PRIVATE
     ui/CommunityHtmlCanvas.h
     ui/UIXmsScreenLayers.cpp
     ui/UIXmsScreenLayers.h
-    ui/ContentService.cpp
-    ui/ContentService.h
     ui/UIBugReportWnd.cpp
     ui/UIBugReportWnd.h
     ui/UIDebugMenuWnd.cpp
@@ -2192,28 +2206,14 @@ target_sources(xrGame PRIVATE
     ui/UIMajorUpdateWnd.h
     ui/UIUpdateWnd.cpp
     ui/UIUpdateWnd.h
-    ui/ModOptOut.cpp
-    ui/ModOptOut.h
-    ui/ModCatalog.cpp
-    ui/ModCatalog.h
-    ui/ModHttp.cpp
-    ui/ModHttp.h
     ui/ModSearch.cpp
     ui/ModSearch.h
-    ui/ModRelease.cpp
-    ui/ModRelease.h
-    ui/ModUpdateService.cpp
-    ui/ModUpdateService.h
-    ui/RemoteConfig.cpp
-    ui/RemoteConfig.h
     ui/UICommunityPanel.cpp
     ui/UICommunityPanel.h
     ui/UIModsWnd.cpp
     ui/UIModsDialogs.cpp
     ui/UIModsDialogs.h
     ui/UIModsWnd.h
-    ui/UpdateService.cpp
-    ui/UpdateService.h
 )
 
 target_include_directories(xrGame
@@ -2231,6 +2231,8 @@ target_link_libraries(xrGame
     xrCore
     xrEngine
     xrMaterialSystem
+    xrNet
+    xrServices
     xrImGui
     xrAICore
     xrUICore
@@ -2243,7 +2245,6 @@ target_link_libraries(xrGame
     d2d1
     dwrite
     windowscodecs
-    bcrypt
 )
 
 target_precompile_headers(xrGame

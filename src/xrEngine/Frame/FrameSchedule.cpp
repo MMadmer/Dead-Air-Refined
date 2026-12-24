@@ -13,8 +13,8 @@ namespace xray::frame
 {
 namespace
 {
-constexpr std::array<pcstr, size_t(Phase::Count)> phase_names{"Input", "Time", "Schedule", "Objects", "PrePhysics", "Physics",
-    "PostPhysics", "Camera", "Interface", "Pose", "Render", "Beside", "End"};
+constexpr std::array<pcstr, size_t(Phase::Count)> phase_names{"Input", "Time", "Schedule", "PrePhysics", "Physics",
+    "PostPhysics", "Objects", "Camera", "Interface", "Pose", "Render", "Beside", "End"};
 
 constexpr std::array data_names{"Clock", "Devices", "Weather", "Scripts", "Offline", "Objects", "Carried", "Poses", "Minds",
     "Bodies", "Bullets", "Tracers", "Map", "Sounds", "Windows", "View", "Picture"};
