@@ -26,7 +26,7 @@ void CObjectFactory::init_spawn_data()
             continue;
 
         const auto clsid = pSettings->r_clsid(name, "class");
-        if (!item(clsid, true))
+        if (!item(clsid))
             continue;
 
         const auto kind    = pSettings->read_if_exists<pcstr>(name, "kind", nullptr);

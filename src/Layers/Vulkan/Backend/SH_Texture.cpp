@@ -162,26 +162,15 @@ void CTexture::surface_set(gvk::Resource* surf)
             else
             {
                 const bool isArray = desc.ArraySize > 1;
-                if (desc.SampleDesc.Count <= 1)
+                ViewDesc.ViewDimension = isArray ? gvk::SRV_DIMENSION_TEXTURE2DARRAY : gvk::SRV_DIMENSION_TEXTURE2D;
+                if (isArray)
                 {
-                    ViewDesc.ViewDimension = isArray ? gvk::SRV_DIMENSION_TEXTURE2DARRAY : gvk::SRV_DIMENSION_TEXTURE2D;
-                    if (isArray)
-                    {
-                        ViewDesc.Texture2DArray.MipLevels = desc.MipLevels;
-                        ViewDesc.Texture2DArray.ArraySize = desc.ArraySize;
-                    }
-                    else
-                    {
-                        ViewDesc.Texture2D.MipLevels = desc.MipLevels;
-                    }
+                    ViewDesc.Texture2DArray.MipLevels = desc.MipLevels;
+                    ViewDesc.Texture2DArray.ArraySize = desc.ArraySize;
                 }
                 else
                 {
-                    ViewDesc.ViewDimension = isArray ? gvk::SRV_DIMENSION_TEXTURE2DMSARRAY : gvk::SRV_DIMENSION_TEXTURE2DMS;
-                    if (isArray)
-                    {
-                        ViewDesc.Texture2DMSArray.ArraySize = desc.ArraySize;
-                    }
+                    ViewDesc.Texture2D.MipLevels = desc.MipLevels;
                 }
             }
 
@@ -209,16 +198,8 @@ void CTexture::surface_set(gvk::Resource* surf)
             srv_per_slice.resize(desc.ArraySize);
             for (u32 id = 0; id < desc.ArraySize; ++id)
             {
-                if (desc.SampleDesc.Count <= 1)
-                {
-                    ViewDesc.Texture2DArray.ArraySize = 1;
-                    ViewDesc.Texture2DArray.FirstArraySlice = id;
-                }
-                else
-                {
-                    ViewDesc.Texture2DMSArray.ArraySize = 1;
-                    ViewDesc.Texture2DMSArray.FirstArraySlice = id;
-                }
+                ViewDesc.Texture2DArray.ArraySize = 1;
+                ViewDesc.Texture2DArray.FirstArraySlice = id;
                 CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, &ViewDesc, &srv_per_slice[id]));
             }
             set_slice(-1);
@@ -311,7 +292,7 @@ void CTexture::apply_media(CBackend& cmd_list, u32 dwStage)
     {
         gvk::Texture2D* T2D = (gvk::Texture2D*)pSurface;
         gvk::MappedSubresource mapData;
-        if (SUCCEEDED(HW.get_context(cmd_list.context_id)->Map(T2D, 0, gvk::MAP_WRITE_DISCARD, 0, &mapData)))
+        if (gvk::Succeeded(HW.get_context(cmd_list.context_id)->Map(T2D, 0, gvk::MAP_WRITE_DISCARD, 0, &mapData)))
         {
             const size_t row = size_t(pMedia->Width()) * 4;
             const u8* src = pMedia->Pixels();
@@ -602,7 +583,7 @@ bool CTexture::load_media(DaMediaKind kind, pcstr fn)
     desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
     gvk::SubresourceData first{ pMedia->Pixels(), desc.Width * 4, 0 };
     gvk::Texture2D* texture = nullptr;
-    if (FAILED(HW.pDevice->CreateTexture2D(&desc, &first, &texture)))
+    if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, &first, &texture)))
     {
         Msg("! [media] %s: no %ux%u texture for it", fn, desc.Width, desc.Height);
         xr_delete(pMedia);
@@ -683,13 +664,13 @@ void CTexture::Load()
             desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
             desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
             desc.MiscFlags = 0;
-            HRESULT hrr = HW.pDevice->CreateTexture2D(&desc, nullptr, &pTexture);
+            gvk::Result made = HW.pDevice->CreateTexture2D(&desc, nullptr, &pTexture);
 
             pSurface = pTexture;
-            if (FAILED(hrr))
+            if (gvk::Failed(made))
             {
                 FATAL("Invalid video stream");
-                R_CHK(hrr);
+                R_CHK(made);
                 xr_delete(pTheora);
                 pSurface = nullptr;
                 m_pSRView = nullptr;
@@ -728,13 +709,13 @@ void CTexture::Load()
             desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
             desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
             desc.MiscFlags = 0;
-            HRESULT hrr = HW.pDevice->CreateTexture2D(&desc, nullptr, &pTexture);
+            gvk::Result made = HW.pDevice->CreateTexture2D(&desc, nullptr, &pTexture);
 
             pSurface = pTexture;
-            if (FAILED(hrr))
+            if (gvk::Failed(made))
             {
                 FATAL("Invalid video stream");
-                R_CHK(hrr);
+                R_CHK(made);
                 xr_delete(pAVI);
                 pSurface = nullptr;
                 m_pSRView = nullptr;

@@ -7,6 +7,8 @@
 #include "SoundRender_Effects.h"
 #include "SoundRender_Source.h"
 
+class SoundFeed;
+
 // How one sound is to be heard. The game gives it out anew every frame for as long as the sound has a voice.
 struct SoundVoiceState
 {
@@ -14,6 +16,7 @@ struct SoundVoiceState
 
     // Looked at when the voice starts.
     SoundChain chain;
+    SoundFeed* feed{}; // what plays instead of a chain: whoever gives it keeps it for as long as the voice plays
     const SoundRule* rule{};             // says how loud its first part is to be; as it was recorded without one
     const CSoundRender_Source* beside{}; // that part is one side of a recording, and this is the other
     double from{};   // in seconds of the sound

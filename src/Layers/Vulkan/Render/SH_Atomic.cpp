@@ -17,10 +17,6 @@ SVS::~SVS()
 {
     RImplementation.Resources->_DeleteVS(this);
 
-    // XXX: check just in case
-    //_RELEASE(signature);
-    //	Now it is release automatically
-
     _RELEASE(sh);
 }
 

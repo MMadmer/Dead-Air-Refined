@@ -95,8 +95,11 @@ target_sources_grouped(
     Navigation/level_graph_cells.h
     Navigation/level_graph_mask.h
     Navigation/level_graph_node_set.h
+    Navigation/ground_cuts.h
     Navigation/ground_pieces.cpp
     Navigation/ground_pieces.h
+    Navigation/ground_search.cpp
+    Navigation/ground_search.h
     Navigation/ground_space.cpp
     Navigation/ground_space.h
     Navigation/level_graph_links.cpp
@@ -229,8 +232,6 @@ target_sources_grouped(
     Navigation/PathManagers/path_manager_level_confined.h
     Navigation/PathManagers/path_manager_level_nearest_vertex.h
     Navigation/PathManagers/path_manager_level_nearest_vertex_inline.h
-    Navigation/PathManagers/path_manager_level_straight_line.h
-    Navigation/PathManagers/path_manager_level_straight_line_inline.h
 )
 
 target_sources_grouped(
@@ -242,7 +243,6 @@ target_sources_grouped(
     Navigation/PathManagers/path_manager_params_game_level.h
     Navigation/PathManagers/path_manager_params_game_vertex.h
     Navigation/PathManagers/path_manager_params_nearest_vertex.h
-    Navigation/PathManagers/path_manager_params_straight_line.h
 )
 
 target_sources_grouped(

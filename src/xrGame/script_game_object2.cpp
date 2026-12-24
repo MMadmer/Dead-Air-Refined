@@ -261,7 +261,8 @@ const xr_vector<CNotYetVisibleObject>& CScriptGameObject::not_yet_visible_object
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CGameObject : cannot access class member not_yet_visible_objects!");
-        NODEFAULT;
+        static const xr_vector<CNotYetVisibleObject> nothing;
+        return nothing;
     }
     monster->memory().forget_lost();
     // [ai:know] begin not_yet_visible_objects
@@ -278,7 +279,7 @@ float CScriptGameObject::visibility_threshold() const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CGameObject : cannot access class member visibility_threshold!");
-        NODEFAULT;
+        return 0.f;
     }
     return (monster->memory().visual().visibility_threshold());
 }
@@ -477,7 +478,7 @@ Fvector CScriptGameObject::GetMovementSpeed() const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "ScriptGameObject : attempt to call GetMovementSpeed method for non-actor object");
-        NODEFAULT;
+        return {};
     }
     return actor->GetMovementSpeed();
 }
@@ -559,10 +560,7 @@ CCar* CScriptGameObject::get_car()
 {
     CCar* car = smart_cast<CCar*>(&object());
     if (!car)
-    {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CGameObject : cannot access class member get_car!");
-        NODEFAULT;
-    }
     return car;
 }
 

@@ -102,13 +102,6 @@ IC bool CGenericPathManager::is_accessible(const _index_type& vertex_id) const
 }
 
 TEMPLATE_SPECIALIZATION
-IC bool CGenericPathManager::is_metric_euclidian() const
-{
-    //#pragma todo("Dima to Dima : implement path manager for non-euclidian heuristics")
-    return (true);
-}
-
-TEMPLATE_SPECIALIZATION
 IC void CGenericPathManager::begin(const _index_type& vertex_id, const_iterator& begin, const_iterator& end)
 {
     best_node_index = &vertex_id;

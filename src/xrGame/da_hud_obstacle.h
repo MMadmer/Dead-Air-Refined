@@ -5,7 +5,7 @@
 
 #include "xrCore/Animation/Bone.hpp"
 
-class CHudItem;
+class InHands;
 class IGameObject;
 class IKinematics;
 struct attachable_hud_item;
@@ -25,7 +25,7 @@ public:
 
     // Whether the item gets the motion. The hud field of view does not change near a wall for such an item.
     [[nodiscard]]
-    bool serves(const CHudItem& item) const;
+    bool serves(const InHands& item) const;
 
     // view is the hud matrix before the additions of the item, trans the one after them: the offset goes into trans.
     // aim is 0 at the hip and 1 in the sights, where the offset is gone.

@@ -77,6 +77,15 @@ public:
         m_over = std::min(m_over, lengths[size_t(phase)]);
     }
 
+    // It has been in an endless phase for so long that no moment of it is still to come.
+    void rest_in(Phase phase)
+    {
+        m_phase = phase;
+        m_time = endless / 2;
+        m_ended = false;
+        m_over = 0;
+    }
+
     Slice run(u32 dt, const Lengths& lengths)
     {
         if (m_ended)

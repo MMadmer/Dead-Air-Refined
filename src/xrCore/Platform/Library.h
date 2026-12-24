@@ -5,6 +5,7 @@
 
 #include "xrCore/xr_types.h"
 
+#include <functional>
 #include <utility>
 
 namespace Platform
@@ -17,6 +18,9 @@ public:
     // By its name alone: a library of the system. By a path: that file.
     explicit Library(pcstr name);
     ~Library();
+
+    // The file of that name in the program's own folder, and no other one; what it needs itself is looked for there first.
+    [[nodiscard]] static Library beside_program(pcstr name);
 
     Library(Library&& other) noexcept : m_handle(std::exchange(other.m_handle, nullptr)) {}
     Library& operator=(Library&& other) noexcept
@@ -34,7 +38,18 @@ public:
         return reinterpret_cast<Function>(find_symbol(name));
     }
 
+    // The library stays in the process for as long as the program runs, whatever becomes of this object: its threads and
+    // what it was given may live longer than whoever loaded it.
+    void stay_loaded() const;
+
+    // Gives the library's own calls of the functions of another one, `of`, to other functions: `chosen` is asked for each of
+    // them by its name, and null leaves a call as it is. Answers how many go elsewhere now. Where a library does not say whose
+    // a function is (Linux), it is asked for all of them.
+    u32 redirect_calls(pcstr of, const std::function<void*(pcstr)>& chosen) const;
+
 private:
+    explicit Library(void* handle) : m_handle(handle) {}
+
     [[nodiscard]] void* find_symbol(pcstr name) const;
 
     void* m_handle{};

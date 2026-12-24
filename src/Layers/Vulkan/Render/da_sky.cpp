@@ -111,7 +111,7 @@ bool SkyTable::Make(pcstr name, gvk::Format format, u32 width, u32 height, u32 d
         desc.Usage = gvk::USAGE_DEFAULT;
         desc.BindFlags = use;
         gvk::Texture3D* volume = nullptr;
-        made = SUCCEEDED(HW.pDevice->CreateTexture3D(&desc, nullptr, &volume));
+        made = gvk::Succeeded(HW.pDevice->CreateTexture3D(&desc, nullptr, &volume));
         texture = volume;
     }
     else
@@ -124,10 +124,10 @@ bool SkyTable::Make(pcstr name, gvk::Format format, u32 width, u32 height, u32 d
         desc.Usage = gvk::USAGE_DEFAULT;
         desc.BindFlags = use;
         gvk::Texture2D* flat = nullptr;
-        made = SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, nullptr, &flat));
+        made = gvk::Succeeded(HW.pDevice->CreateTexture2D(&desc, nullptr, &flat));
         texture = flat;
     }
-    if (!made || FAILED(HW.pDevice->CreateUnorderedAccessView(texture, nullptr, &view)))
+    if (!made || gvk::Failed(HW.pDevice->CreateUnorderedAccessView(texture, nullptr, &view)))
         return false;
     named = RImplementation.Resources->_CreateTexture(name);
     named->surface_set(texture);
@@ -157,7 +157,7 @@ bool SkyCube::Make(u32 wanted)
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = gvk::BIND_SHADER_RESOURCE | gvk::BIND_UNORDERED_ACCESS;
     desc.MiscFlags = gvk::RESOURCE_MISC_TEXTURECUBE;
-    bool made = SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, nullptr, &texture));
+    bool made = gvk::Succeeded(HW.pDevice->CreateTexture2D(&desc, nullptr, &texture));
     for (u32 mip = 0; made && mip < kSkyMips; ++mip)
     {
         gvk::UnorderedAccessViewDesc view{};
@@ -165,7 +165,7 @@ bool SkyCube::Make(u32 wanted)
         view.ViewDimension = gvk::UAV_DIMENSION_TEXTURE2DARRAY;
         view.Texture2DArray.MipSlice = mip;
         view.Texture2DArray.ArraySize = kSkyFaces;
-        made = SUCCEEDED(HW.pDevice->CreateUnorderedAccessView(texture, &view, &mips[mip]));
+        made = gvk::Succeeded(HW.pDevice->CreateUnorderedAccessView(texture, &view, &mips[mip]));
     }
     if (!made)
     {

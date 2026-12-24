@@ -127,7 +127,7 @@ public:
     int LL_GetBoneGroups(xr_vector<xr_vector<u16>>&) override { return 0; }
     u16 LL_GetBoneRoot() override { return m_root; }
     void LL_SetBoneRoot(u16 id) override { m_root = id; }
-    BOOL LL_GetBoneVisible(u16 id) override { return m_visible.test(id); }
+    BOOL LL_GetBoneVisible(u16 id) const override { return m_visible.test(id); }
     void LL_SetBoneVisible(u16 id, BOOL visible, BOOL recursive) override;
     const BoneSet& LL_GetBonesVisible() const override { return m_visible; }
     void LL_SetBonesVisible(const BoneSet& shown) override { m_visible = shown, ++m_visible_stamp; }

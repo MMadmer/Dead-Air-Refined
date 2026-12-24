@@ -81,7 +81,6 @@ bool SJointIKData::Import(IReader& F, u16 vers)
 CBone::CBone()
 {
     construct();
-    flags.zero();
     rest_length = 0;
     SelfID = -1;
     parent = nullptr;

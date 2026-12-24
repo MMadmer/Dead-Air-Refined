@@ -53,10 +53,13 @@ private:
 
     xr_vector<Page*> m_pages;
     xr_vector<Expected> m_expected;
+    xr_vector<u32> m_opening; // the sizes of element a page is being made for
 
     void expect(u32 stride, u64 count);
     Place take(const void* data, u32 count, u32 stride);
-    Page* open(u32 stride, u32 count);
+    u32 measure(u32 stride, u32 count) const;
+    static gvk::Buffer* create_buffer(u32 stride, u32 count);
+    Page* open(gvk::Buffer* buffer, u32 stride, u32 count);
     static void returned(void* waiting);
 };
 } // namespace xray::render

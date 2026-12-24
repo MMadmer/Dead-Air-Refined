@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The wind service (docs/dead-air/WEATHER.md, "The wind"): the one wind of the grass, the trees, the clouds, the rain, the
-// particles, the bullets, the bodies and the sound. The weather says how strong it is and where it comes from; the
-// service makes it live inside that - lulls, waves, gusts, a wandering heading -, carries the field of gusts that travels
-// over the ground and keeps the local sources: whoever walks through the grass, a blast, a shot's wake, an anomaly's surge.
+// The wind service (docs/dead-air/MODDING.md, "Wind service and cloud deck"): the one wind of the grass, the trees, the
+// clouds, the rain, the particles, the bullets, the bodies and the sound. The weather says how strong it is and where it
+// comes from; the service makes it live inside that - lulls, waves, gusts, a wandering heading -, carries the field of
+// gusts that travels over the ground and keeps the local sources: whoever walks through the grass, a blast, a shot's wake,
+// an anomaly's surge.
 // Everything that depends on time runs in steps of 1/60 s from a seed, so a pinned seed gives the same wind everywhere.
 #pragma once
 
@@ -52,7 +53,7 @@ struct WindFrame
     float puddle_run_rain{};
     float puddle_run_wind{};
 
-    // The push of the surges that blow one way, as they are authored: a direction by a strength.
+    // The push of the surges that blow one way: a direction by a strength, of 1 at the most for each.
     Fvector surge{};
 
     // The local sources: blasts, anomalies, rotors, fans.
@@ -88,6 +89,8 @@ struct WindFrame
     // The weather's part of it: the heading with the local eddy, the gust over the place, the profile over the height above
     // the ground, the surges. For whoever asks once for a wide space.
     Fvector BreezeAt(const Fvector& pos, float height_above_ground = 1.5f) const;
+    // No breeze of this frame is faster at this height, m/s, wherever it is asked for.
+    float StrongestBreeze(float height_above_ground = 1.5f) const;
     // The local sources' part; sky as WindField::PushAt takes it.
     Fvector StirAt(const Fvector& pos, float sky = -1.f) const;
     Fvector TouchPushAt(const Fvector& pos) const;
@@ -112,8 +115,8 @@ struct WindSurge
 {
     Fvector pos{};
     float radius{}; // felt by an eye this near; 0 is everywhere
-    float strength{}; // 0..1 of the gustiness at the peak
-    Fvector direction{}; // blows this way besides, a direction by a strength; zero does not
+    float strength{}; // at the peak: of the gustiness and of the push, 0..1; more is 1
+    Fvector direction{}; // blows this way besides; zero does not
     // Seconds: up to the peak, at the peak, back to nothing.
     float rise{};
     float hold{};

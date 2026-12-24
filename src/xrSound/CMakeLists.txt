@@ -47,6 +47,7 @@ target_sources_grouped(
     SoundAcoustics.h
     SoundGeometry.cpp
     SoundGeometry.h
+    SoundPace.h
     SoundPath.cpp
     SoundPath.h
     SoundRender_Environment.cpp
@@ -92,6 +93,10 @@ target_sources_grouped(
     FILES
     SoundDevice.cpp
     SoundDevice.h
+    SoundFeed.cpp
+    SoundFeed.h
+    SoundFilms.cpp
+    SoundFilms.h
     SoundFrame.h
     SoundMix.cpp
     SoundMix.h

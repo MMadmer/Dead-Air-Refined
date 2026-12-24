@@ -8,39 +8,27 @@
 
 // ---- Several restrictors as one ----
 
-CRestrictionSnapshot::Region::Region(const Restrictors restrictors) : m_restrictors(restrictors.begin(), restrictors.end())
+CRestrictionSnapshot::Region::Region(const Restrictors restrictors)
 {
-    if (m_restrictors.empty())
-        return;
-    if (m_restrictors.size() == 1)
+    m_members.reserve(restrictors.size());
+    for (const IRestrictor* restrictor : restrictors)
     {
-        m_nodes = &m_restrictors.front()->nodes();
+        const auto [centre, radius] = restrictor->bounds();
+        m_members.push_back({{centre, radius + EPS_L}, restrictor});
+    }
+    if (restrictors.size() == 1)
+    {
+        m_nodes = &restrictors.front()->nodes();
         return;
     }
 
-    Fbox box;
-    box.invalidate();
-    for (const IRestrictor* restrictor : m_restrictors)
-    {
-        const auto [centre, radius] = restrictor->bounds();
-        box.modify(Fvector().sub(centre, radius));
-        box.modify(Fvector().add(centre, radius));
-    }
-    box.getcenter(m_bounds.P);
-    for (const IRestrictor* restrictor : m_restrictors)
-    {
-        const auto [centre, radius] = restrictor->bounds();
-        m_bounds.R = std::max(m_bounds.R, m_bounds.P.distance_to(centre) + radius);
-    }
-    m_bounds.R += EPS_L;
-
-    for (const IRestrictor* restrictor : m_restrictors)
+    for (const IRestrictor* restrictor : restrictors)
     {
         m_joined.touched.add(restrictor->nodes().touched);
         m_joined.whole.add(restrictor->nodes().whole);
     }
     // The edge of one that lies within the others is no edge.
-    for (const IRestrictor* restrictor : m_restrictors)
+    for (const IRestrictor* restrictor : restrictors)
         restrictor->nodes().border.for_each([this](const u32 node) {
             if (!m_joined.whole[node])
                 (is_node_inside(*this, node, false) ? m_joined.whole : m_joined.border).add(node);
@@ -49,28 +37,31 @@ CRestrictionSnapshot::Region::Region(const Restrictors restrictors) : m_restrict
 
 bool CRestrictionSnapshot::Region::inside(const Fsphere& ball) const
 {
-    if (m_restrictors.size() > 1 && !m_bounds.intersect(ball))
-        return false;
-    return std::ranges::any_of(m_restrictors, [&](const IRestrictor* restrictor) { return restrictor->inside(ball); });
+    return std::ranges::any_of(
+        m_members, [&](const Member& member) { return member.bounds.intersect(ball) && member.restrictor->inside(ball); });
 }
 
 // ---- Those it may not leave and those it may not enter ----
 
-CRestrictionSnapshot::CRestrictionSnapshot(const Restrictors out, const Restrictors in) : m_out(out), m_in(in)
+CRestrictionSnapshot::CRestrictionSnapshot(const Restrictors out, const Restrictors in)
+    : m_out(out), m_in(in), m_border(border_of(m_out, m_in))
 {
-    if (!m_out)
-    {
-        m_border = m_in.nodes().border;
-        return;
-    }
-    m_out.nodes().border.for_each([this](const u32 node) {
-        if (!m_in.nodes().whole[node])
-            m_border.add(node);
+}
+
+LevelGraph::CNodeSet CRestrictionSnapshot::border_of(const Region& out, const Region& in)
+{
+    if (!out)
+        return in.nodes().border;
+    LevelGraph::CNodeSet border;
+    out.nodes().border.for_each([&](const u32 node) {
+        if (!in.nodes().whole[node])
+            border.add(node);
     });
-    m_in.nodes().border.for_each([this](const u32 node) {
-        if (m_out.nodes().touched[node])
-            m_border.add(node);
+    in.nodes().border.for_each([&](const u32 node) {
+        if (out.nodes().touched[node])
+            border.add(node);
     });
+    return border;
 }
 
 bool CRestrictionSnapshot::accessible(const Fsphere& ball) const
@@ -94,7 +85,7 @@ const xr_vector<u32>& CRestrictionSnapshot::shore() const
 {
     std::call_once(m_shore_is_known, [this] {
         const CLevelGraph& graph = ai().level_graph();
-        m_border.for_each([&](const u32 node) {
+        m_border.nodes().for_each([&](const u32 node) {
             CLevelGraph::const_iterator link, end;
             graph.begin(node, link, end);
             for (; link != end; ++link)

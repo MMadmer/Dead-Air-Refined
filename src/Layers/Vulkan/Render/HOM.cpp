@@ -4,40 +4,23 @@
 
 #include "stdafx.h"
 
-#include "xrCore/Threading/ParallelFor.hpp"
-
 #include "HOM.h"
-#include "occRasterizer.h"
 #include "xrEngine/GameFont.h"
-#include "xrEngine/PerformanceAlert.hpp"
+
+#ifdef DEBUG
+#include "xrRender_console.h"
+#endif
 
 #include <xmmintrin.h>
 
 namespace xray::render
 {
-namespace
-{
-IC u32 hom_skip_interval(const u32 triangleId, const u32 frame)
-{
-    u32 value = triangleId * 0x9e3779b9u ^ frame;
-    value ^= value >> 16;
-    value *= 0x7feb352du;
-    value ^= value >> 15;
-    return 3u + value % 7u;
-}
-} // namespace
-
-float psOSSR = .001f;
-
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 
-CHOM::CHOM() : xrc("HOM")
+CHOM::CHOM()
 {
-    bEnabled = FALSE;
-    m_pModel = nullptr;
-    m_pTris = nullptr;
 #ifdef DEBUG
     Device.overlays.Add(this, CRenderDevice::OverlayStatistics);
 #endif
@@ -58,7 +41,7 @@ struct HOM_poly
 };
 #pragma pack(pop)
 
-IC float Area(Fvector& v0, Fvector& v1, Fvector& v2)
+IC float Area(const Fvector& v0, const Fvector& v1, const Fvector& v2)
 {
     const float e1 = v0.distance_to(v1);
     const float e2 = v0.distance_to(v2);
@@ -66,6 +49,45 @@ IC float Area(Fvector& v0, Fvector& v1, Fvector& v2)
 
     const float p = (e1 + e2 + e3) / 2.f;
     return _sqrt(p * (p - e1) * (p - e2) * (p - e3));
+}
+
+// The triangles of the file with the corners they share. A broken file hides nothing, and the log says so.
+static OcclusionMesh LoadOccluders(IReader& file, pcstr name)
+{
+    IReader* const chunk = file.open_chunk(1);
+    if (!chunk)
+    {
+        Msg("! Occlusion map '%s' has no chunk 1 with its triangles: nothing is hidden by it", name);
+        return {};
+    }
+
+    const size_t length = chunk->length();
+    CDB::Collector CL;
+    if (length % sizeof(HOM_poly))
+        Msg("! Occlusion map '%s' is damaged: its %zu bytes are no whole number of triangles of %zu, nothing is hidden by it",
+            name, length, sizeof(HOM_poly));
+    else
+    {
+        const auto begin = static_cast<const HOM_poly*>(chunk->pointer());
+        for (const HOM_poly* poly = begin; poly != begin + length / sizeof(HOM_poly); ++poly)
+            CL.add_face_packed_D(poly->v1, poly->v2, poly->v3, poly->flags, 0.01f);
+    }
+    chunk->close();
+    if (!CL.getTS())
+        return {};
+
+    xr_vector<OcclusionMesh::Triangle> triangles;
+    triangles.reserve(CL.getTS());
+    for (const CDB::TRI& triangle : std::span(CL.getT(), CL.getTS()))
+    {
+        const Fvector& v0 = CL.getV()[triangle.verts[0]];
+        const Fvector& v1 = CL.getV()[triangle.verts[1]];
+        const Fvector& v2 = CL.getV()[triangle.verts[2]];
+        if (Area(v0, v1, v2) < EPS_L)
+            Msg("! Invalid HOM triangle (%f,%f,%f)-(%f,%f,%f)-(%f,%f,%f)", VPUSH(v0), VPUSH(v1), VPUSH(v2));
+        triangles.push_back({{triangle.verts[0], triangle.verts[1], triangle.verts[2]}, triangle.dummy != 0});
+    }
+    return {xr_vector<Fvector>(CL.getV(), CL.getV() + CL.getVS()), std::move(triangles)};
 }
 
 void CHOM::Load()
@@ -84,215 +106,57 @@ void CHOM::Load()
     Msg("* Loading HOM: %s", fName);
 
     IReader* fs = FS.r_open(fName);
-
-    // Load tris and merge them
-    CDB::Collector CL;
+    if (!fs)
     {
-        IReader* S = fs->open_chunk(1);
-        const auto begin = static_cast<HOM_poly*>(S->pointer());
-        const auto end   = static_cast<HOM_poly*>(S->end());
-        for (HOM_poly* poly = begin; poly != end; ++poly)
-        {
-            CL.add_face_packed_D(poly->v1, poly->v2, poly->v3, poly->flags, 0.01f);
-        }
-        S->close();
+        Msg("! Occlusion map '%s' cannot be opened: nothing is hidden by it", fName);
+        return;
     }
-
-    // Determine adjacency
-    xr_vector<u32> adjacency;
-    CL.calc_adjacency(adjacency);
-
-    // Create RASTER-triangles
-    m_pTris = xr_alloc<occTri>(CL.getTS());
-
-    xr_parallel_for("occlusion: load", TaskRange<size_t>(0, CL.getTS()), [&](const TaskRange<size_t>& range)
-    {
-        for (size_t it = range.begin(); it != range.end(); ++it)
-        {
-            const CDB::TRI& clT = CL.getT()[it];
-            occTri& rT = m_pTris[it];
-            Fvector& v0 = CL.getV()[clT.verts[0]];
-            Fvector& v1 = CL.getV()[clT.verts[1]];
-            Fvector& v2 = CL.getV()[clT.verts[2]];
-            rT.adjacent[0] = (0xffffffff == adjacency[3 * it + 0]) ? ((occTri*)(-1)) : (m_pTris + adjacency[3 * it + 0]);
-            rT.adjacent[1] = (0xffffffff == adjacency[3 * it + 1]) ? ((occTri*)(-1)) : (m_pTris + adjacency[3 * it + 1]);
-            rT.adjacent[2] = (0xffffffff == adjacency[3 * it + 2]) ? ((occTri*)(-1)) : (m_pTris + adjacency[3 * it + 2]);
-            rT.flags = clT.dummy;
-            rT.area = Area(v0, v1, v2);
-
-            if (rT.area < EPS_L)
-                Msg("! Invalid HOM triangle (%f,%f,%f)-(%f,%f,%f)-(%f,%f,%f)", VPUSH(v0), VPUSH(v1), VPUSH(v2));
-
-            rT.plane.build(v0, v1, v2);
-            rT.skip = 0;
-            rT.center.add(v0, v1).add(v2).div(3.f);
-        }
-    });
-
-    // Create AABB-tree
-    m_pModel = xr_new<CDB::MODEL>();
-    m_pModel->build(CL.getV(), u32(CL.getVS()), CL.getT(), u32(CL.getTS()));
-
-    bEnabled = TRUE;
+    m_occluders = LoadOccluders(*fs, fName);
     FS.r_close(fs);
+    m_enabled = !m_occluders.empty();
 }
 
 void CHOM::Unload()
 {
-    xr_delete(m_pModel);
-    xr_free(m_pTris);
-    bEnabled = FALSE;
+    m_enabled = false;
+    m_occluders = {};
+    m_buffer.draw(m_occluders, m_xform_01, {});
 }
 
-void CHOM::Render_DB(CFrustum& base)
+void CHOM::Render()
 {
-    static const Fmatrix m_viewport = {occ_dim_0 / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, occ_dim_0 / 2.f, 0.0f,
-        0.0f, 0.0f, 0.0f, 1.0f, 0.0f, occ_dim_0 / 2.f, occ_dim_0 / 2.f, 0.0f, 1.0f};
-    static const Fmatrix m_viewport_01 = {0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f,
-        0.0f, 0.5f, 0.5f, 0.0f, 1.0f};
-    m_xform.mul(m_viewport, Device.mFullTransform);
-    m_xform_01.mul(m_viewport_01, Device.mFullTransform);
-
-    // Query DB
-    xrc.frustum_query(0, m_pModel, base);
-    if (0 == xrc.r_count())
+    if (!m_enabled)
         return;
 
-    const Fvector COP = Device.vCameraPosition;
-    m_sortedTriangles.clear();
-    m_sortedTriangles.reserve(xrc.r_count());
-    for (const CDB::RESULT& result : *xrc.r_get())
-    {
-        const occTri& triangle = m_pTris[result.id];
-        if (triangle.skip <= Device.dwFrame)
-        {
-            const float deltaX = COP.x - triangle.center.x;
-            const float deltaY = COP.y - triangle.center.y;
-            const float deltaZ = COP.z - triangle.center.z;
-            m_sortedTriangles.emplace_back(deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ, result.id);
-        }
-    }
-    if (m_sortedTriangles.size() > 1)
-        std::sort(m_sortedTriangles.begin(), m_sortedTriangles.end(), [](const auto& left, const auto& right)
-    {
-        return left.first < right.first;
-    });
-
-    // Build frustum with near plane only
-    CFrustum clip;
-    clip.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_NEAR);
-    sPoly src, dst;
-    u32 _frame = Device.dwFrame;
-    stats.FrustumTriangleCount = static_cast<u32>(m_sortedTriangles.size());
-    stats.VisibleTriangleCount = 0;
-    const CDB::TRI* modelTriangles = m_pModel->get_tris();
-    const Fvector* modelVertices = m_pModel->get_verts();
-
-    // Perfrom selection, sorting, culling
-    for (const auto& triangle : m_sortedTriangles)
-    {
-        // Control skipping
-        occTri& T = m_pTris[triangle.second];
-
-        // Test for good occluder - should be improved :)
-        if (!(T.flags || (T.plane.classify(COP) > 0)))
-        {
-            T.skip = _frame + hom_skip_interval(triangle.second, _frame);
-            continue;
-        }
-
-        // Access to triangle vertices
-        const CDB::TRI& t = modelTriangles[triangle.second];
-        src.clear();
-        dst.clear();
-        src.push_back(modelVertices[t.verts[0]]);
-        src.push_back(modelVertices[t.verts[1]]);
-        src.push_back(modelVertices[t.verts[2]]);
-        sPoly* P = clip.ClipPoly(src, dst);
-        if (!P)
-        {
-            T.skip = _frame + hom_skip_interval(triangle.second, _frame);
-            continue;
-        }
-
-        // XForm and Rasterize
-        stats.VisibleTriangleCount++;
-        u32 pixels = 0;
-        int limit = int(P->size()) - 1;
-        m_xform.transform(T.raster[0], (*P)[0]);
-        for (int v2 = 1; v2 < limit; v2++)
-        {
-            m_xform.transform(T.raster[1], (*P)[v2 + 0]);
-            m_xform.transform(T.raster[2], (*P)[v2 + 1]);
-            pixels += Raster.rasterize(&T);
-        }
-        if (0 == pixels)
-        {
-            T.skip = _frame + hom_skip_interval(triangle.second, _frame);
-            continue;
-        }
-    }
-}
-
-void CHOM::Render(CFrustum& base)
-{
-    if (!bEnabled)
-        return;
-
-    stats.Total.Begin();
-    Raster.clear();
-    Render_DB(base);
-    Raster.propagade();
-    stats.Total.End();
+    m_time.Begin();
+    m_xform_01 = screen_of(Device.mFullTransform);
+    m_buffer.draw(m_occluders, m_xform_01, Device.vCameraPosition);
+    m_time.End();
 }
 
 TaskHandle CHOM::DispatchMTRender()
 {
-    return TaskScheduler->AddTask("occlusion", [this]
-    {
-        CFrustum ViewBase;
-        ViewBase.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
-        Enable();
-        Render(ViewBase);
-    });
+    return TaskScheduler->AddTask("occlusion", [this] { Render(); });
 }
 
-ICF BOOL xform_b0(Fvector2& min, Fvector2& max, float& minz, const Fmatrix& X, float _x, float _y, float _z)
+// The least and the greatest of eight.
+ICF float least_of(__m128 a, __m128 b)
 {
-    const float z = _x * X._13 + _y * X._23 + _z * X._33 + X._43;
-    if (z < EPS)
-        return TRUE;
-    const float iw = 1.f / (_x * X._14 + _y * X._24 + _z * X._34 + X._44);
-    min.x = max.x = (_x * X._11 + _y * X._21 + _z * X._31 + X._41) * iw;
-    min.y = max.y = (_x * X._12 + _y * X._22 + _z * X._32 + X._42) * iw;
-    minz = 0.f + z * iw;
-    return FALSE;
+    a = _mm_min_ps(a, b);
+    a = _mm_min_ps(a, _mm_movehl_ps(a, a));
+    return _mm_cvtss_f32(_mm_min_ss(a, _mm_shuffle_ps(a, a, _MM_SHUFFLE(1, 1, 1, 1))));
 }
 
-ICF BOOL xform_b1(Fvector2& min, Fvector2& max, float& minz, const Fmatrix& X, float _x, float _y, float _z)
+ICF float greatest_of(__m128 a, __m128 b)
 {
-    const float z = _x * X._13 + _y * X._23 + _z * X._33 + X._43;
-    if (z < EPS)
-        return TRUE;
-    const float iw = 1.f / (_x * X._14 + _y * X._24 + _z * X._34 + X._44);
-    float t = (_x * X._11 + _y * X._21 + _z * X._31 + X._41) * iw;
-    if (t < min.x)
-        min.x = t;
-    else if (t > max.x)
-        max.x = t;
-    t = (_x * X._12 + _y * X._22 + _z * X._32 + X._42) * iw;
-    if (t < min.y)
-        min.y = t;
-    else if (t > max.y)
-        max.y = t;
-    t = 0.f + z * iw;
-    if (t < minz)
-        minz = t;
-    return FALSE;
+    a = _mm_max_ps(a, b);
+    a = _mm_max_ps(a, _mm_movehl_ps(a, a));
+    return _mm_cvtss_f32(_mm_max_ss(a, _mm_shuffle_ps(a, a, _MM_SHUFFLE(1, 1, 1, 1))));
 }
 
-IC BOOL _visible(const Fbox& B, const Fmatrix& m_xform_01)
+BOOL CHOM::visible_box(const Fbox& B) const
 {
+    const Fmatrix& m = m_xform_01;
     const __m128 x = _mm_set_ps(B.vMax.x, B.vMax.x, B.vMin.x, B.vMin.x);
     const __m128 z = _mm_set_ps(B.vMin.z, B.vMax.z, B.vMax.z, B.vMin.z);
     const __m128 yMin = _mm_set1_ps(B.vMin.y);
@@ -306,160 +170,137 @@ IC BOOL _visible(const Fbox& B, const Fmatrix& m_xform_01)
             _mm_set1_ps(cw));
     };
 
-    const __m128 clipZMin =
-        transformComponent(yMin, m_xform_01._13, m_xform_01._23, m_xform_01._33, m_xform_01._43);
-    const __m128 clipZMax =
-        transformComponent(yMax, m_xform_01._13, m_xform_01._23, m_xform_01._33, m_xform_01._43);
-    const __m128 epsilon = _mm_set1_ps(EPS);
-    if (_mm_movemask_ps(_mm_cmplt_ps(clipZMin, epsilon)) ||
-        _mm_movemask_ps(_mm_cmplt_ps(clipZMax, epsilon)))
-    {
+    const __m128 clipZMin = transformComponent(yMin, m._13, m._23, m._33, m._43);
+    const __m128 clipZMax = transformComponent(yMax, m._13, m._23, m._33, m._43);
+    if (least_of(clipZMin, clipZMax) < EPS)
         return TRUE;
-    }
 
     const __m128 one = _mm_set1_ps(1.f);
-    const __m128 inverseWMin = _mm_div_ps(one,
-        transformComponent(yMin, m_xform_01._14, m_xform_01._24, m_xform_01._34, m_xform_01._44));
-    const __m128 inverseWMax = _mm_div_ps(one,
-        transformComponent(yMax, m_xform_01._14, m_xform_01._24, m_xform_01._34, m_xform_01._44));
-
-    alignas(16) float transformedX[8];
-    alignas(16) float transformedY[8];
-    alignas(16) float transformedZ[8];
-    _mm_store_ps(transformedX, _mm_mul_ps(
-        transformComponent(yMin, m_xform_01._11, m_xform_01._21, m_xform_01._31, m_xform_01._41),
-        inverseWMin));
-    _mm_store_ps(transformedX + 4, _mm_mul_ps(
-        transformComponent(yMax, m_xform_01._11, m_xform_01._21, m_xform_01._31, m_xform_01._41),
-        inverseWMax));
-    _mm_store_ps(transformedY, _mm_mul_ps(
-        transformComponent(yMin, m_xform_01._12, m_xform_01._22, m_xform_01._32, m_xform_01._42),
-        inverseWMin));
-    _mm_store_ps(transformedY + 4, _mm_mul_ps(
-        transformComponent(yMax, m_xform_01._12, m_xform_01._22, m_xform_01._32, m_xform_01._42),
-        inverseWMax));
-    _mm_store_ps(transformedZ, _mm_mul_ps(clipZMin, inverseWMin));
-    _mm_store_ps(transformedZ + 4, _mm_mul_ps(clipZMax, inverseWMax));
-
-    Fvector2 min;
-    Fvector2 max;
-    min.x = max.x = transformedX[0];
-    min.y = max.y = transformedY[0];
-    float minz = transformedZ[0];
-    for (int index = 1; index != 8; ++index)
-    {
-        const float xValue = transformedX[index];
-        if (xValue < min.x)
-            min.x = xValue;
-        else if (xValue > max.x)
-            max.x = xValue;
-
-        const float yValue = transformedY[index];
-        if (yValue < min.y)
-            min.y = yValue;
-        else if (yValue > max.y)
-            max.y = yValue;
-
-        if (transformedZ[index] < minz)
-            minz = transformedZ[index];
-    }
-    return Raster.test(min.x, min.y, max.x, max.y, minz);
+    const __m128 inverseWMin = _mm_div_ps(one, transformComponent(yMin, m._14, m._24, m._34, m._44));
+    const __m128 inverseWMax = _mm_div_ps(one, transformComponent(yMax, m._14, m._24, m._34, m._44));
+    const __m128 xMin = _mm_mul_ps(transformComponent(yMin, m._11, m._21, m._31, m._41), inverseWMin);
+    const __m128 xMax = _mm_mul_ps(transformComponent(yMax, m._11, m._21, m._31, m._41), inverseWMax);
+    const __m128 yLow = _mm_mul_ps(transformComponent(yMin, m._12, m._22, m._32, m._42), inverseWMin);
+    const __m128 yHigh = _mm_mul_ps(transformComponent(yMax, m._12, m._22, m._32, m._42), inverseWMax);
+    return !m_buffer.hidden(least_of(xMin, xMax), least_of(yLow, yHigh), greatest_of(xMin, xMax), greatest_of(yLow, yHigh),
+        least_of(_mm_mul_ps(clipZMin, inverseWMin), _mm_mul_ps(clipZMax, inverseWMax)));
 }
 
 BOOL CHOM::visible(const Fbox3& B) const
 {
-    if (!bEnabled)
+    if (!m_enabled)
         return TRUE;
     if (B.contains(Device.vCameraPosition))
         return TRUE;
-    return _visible(B, m_xform_01);
-}
-
-BOOL CHOM::visible(const Fbox2& B, float depth) const
-{
-    if (!bEnabled)
-        return TRUE;
-    return Raster.test(B.min.x, B.min.y, B.max.x, B.max.y, depth);
-}
-
-BOOL CHOM::visible_opening(const Fbox2& B, float depth) const
-{
-    if (!bEnabled)
-        return TRUE;
-    constexpr float half_cell = .5f / occ_dim_0;
-    return Raster.test(B.min.x - half_cell, B.min.y - half_cell, B.max.x + half_cell, B.max.y + half_cell, depth);
+    return visible_box(B);
 }
 
 // What was seen is seen for some frames more; what was hidden is asked about again in the next one.
 BOOL CHOM::visible(const Fbox& box, u32& next_test) const
 {
-    if (Device.dwFrame < next_test || !bEnabled || !box.is_valid() || !_valid(box))
+    if (Device.dwFrame < next_test || !m_enabled || !box.is_valid() || !_valid(box))
         return TRUE;
 
-    ScopeStatTimer scopeStats(stats.Total, stats.TotalTimerLock);
-
-    const BOOL result = _visible(box, m_xform_01);
+    const BOOL result = visible_box(box);
     next_test = Device.dwFrame + (result ? ::Random.randI(5 * 2, 5 * 5) : 1);
     return result;
 }
 
-BOOL CHOM::visible(const sPoly& P) const
+BOOL CHOM::visible_opening(const sPoly& P) const
 {
-    if (!bEnabled)
+    if (!m_enabled)
         return TRUE;
 
-    // Find min/max points of xformed-box
-    Fvector2 min, max;
-    float z;
-
-    if (xform_b0(min, max, z, m_xform_01, P.front().x, P.front().y, P.front().z))
-        return TRUE;
-    for (u32 it = 1; it < P.size(); it++)
-        if (xform_b1(min, max, z, m_xform_01, P[it].x, P[it].y, P[it].z))
+    Fbox2 area;
+    area.invalidate();
+    float depth = flt_max;
+    const Fmatrix& m = m_xform_01;
+    for (const Fvector& p : P)
+    {
+        const float z = p.x * m._13 + p.y * m._23 + p.z * m._33 + m._43;
+        if (z < EPS)
             return TRUE;
-    return Raster.test(min.x, min.y, max.x, max.y, z);
+        const float iw = 1.f / (p.x * m._14 + p.y * m._24 + p.z * m._34 + m._44);
+        area.modify(Fvector2{(p.x * m._11 + p.y * m._21 + p.z * m._31 + m._41) * iw,
+            (p.x * m._12 + p.y * m._22 + p.z * m._32 + m._42) * iw});
+        depth = std::min(depth, z * iw);
+    }
+    constexpr float round = 1.f / 128.f;
+    return !m_buffer.hidden(area.min.x - round, area.min.y - round, area.max.x + round, area.max.y + round, depth);
 }
 
-void CHOM::Disable() { bEnabled = FALSE; }
-void CHOM::Enable() { bEnabled = m_pModel ? TRUE : FALSE; }
 void CHOM::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 {
-    stats.FrameEnd();
-    font.OutNext("HOM:          %2.2fms, %u", stats.Total.result, stats.Total.count);
-    font.OutNext("- visible:    %u", stats.VisibleTriangleCount);
-    font.OutNext("- frustum:    %u", stats.FrustumTriangleCount);
-    font.OutNext("- total:      %d", m_pModel ? m_pModel->get_tris_count() : 0);
-    stats.FrameStart();
-    xrc.DumpStatistics(font, alert);
+    m_time.FrameEnd();
+    font.OutNext("HOM:          %2.2fms, %u", m_time.result, m_time.count);
+    font.OutNext("- visible:    %u", m_enabled ? m_buffer.triangles_drawn() : 0);
+    font.OutNext("- total:      %zu", m_occluders.triangles().size());
+    m_time.FrameStart();
 }
 
 #ifdef DEBUG
+// The farthest depth of every tile as a plate before the camera. They are taken while the debug key is held and stay in the
+// world once it is let go of.
+void CHOM::draw_tiles()
+{
+    if (!ps_r2_ls_flags_ext.is(R_FLAGEXT_HOM_DEPTH_DRAW))
+    {
+        m_plates.clear();
+        return;
+    }
+
+    if (bDebug)
+    {
+        m_plates.clear();
+        const Fmatrix& project = Device.mProject;
+        for (int row = 0; row != OcclusionBuffer::ROWS; ++row)
+        {
+            for (int column = 0; column != OcclusionBuffer::COLUMNS; ++column)
+            {
+                Plate& plate = m_plates.emplace_back();
+                plate.depth = m_buffer.farthest(column, row);
+                const float z = -project._43 / (project._33 - plate.depth);
+                plate.half.set(z / project._11 / OcclusionBuffer::COLUMNS, z / project._22 / OcclusionBuffer::ROWS, 0.f);
+                plate.place = Device.mInvView;
+                Device.mInvView.transform_tiny(plate.place.c,
+                    {plate.half.x * float(2 * column + 1 - OcclusionBuffer::COLUMNS),
+                        plate.half.y * float(OcclusionBuffer::ROWS - 1 - 2 * row), z});
+            }
+        }
+    }
+
+    Device.SetNearer(TRUE);
+    RCache.set_Shader(RImplementation.m_SelectionShader);
+    for (Plate& plate : m_plates)
+    {
+        const float far_away = pow(plate.depth, 20.f);
+        RCache.dbg_DrawOBB(plate.place, plate.half, color_xrgb(u32(255 * far_away), u32(255 * (1 - far_away)), 0));
+    }
+    Device.SetNearer(FALSE);
+}
+
 void CHOM::OnRender()
 {
-    Raster.on_dbg_render();
+    draw_tiles();
 
     if (psDeviceFlags.is(rsOcclusionDraw))
     {
-        if (m_pModel)
+        if (m_enabled)
         {
             DEFINE_VECTOR(FVF::L, LVec, LVecIt);
             static LVec poly;
-            poly.resize(m_pModel->get_tris_count() * 3);
             static LVec line;
-            line.resize(m_pModel->get_tris_count() * 6);
-            for (int it = 0; it < m_pModel->get_tris_count(); it++)
+            poly.clear();
+            line.clear();
+            for (const OcclusionMesh::Triangle& triangle : m_occluders.triangles())
             {
-                CDB::TRI* T = m_pModel->get_tris() + it;
-                Fvector* verts = m_pModel->get_verts();
-                poly[it * 3 + 0].set(*(verts + T->verts[0]), 0x80FFFFFF);
-                poly[it * 3 + 1].set(*(verts + T->verts[1]), 0x80FFFFFF);
-                poly[it * 3 + 2].set(*(verts + T->verts[2]), 0x80FFFFFF);
-                line[it * 6 + 0].set(*(verts + T->verts[0]), 0xFFFFFFFF);
-                line[it * 6 + 1].set(*(verts + T->verts[1]), 0xFFFFFFFF);
-                line[it * 6 + 2].set(*(verts + T->verts[1]), 0xFFFFFFFF);
-                line[it * 6 + 3].set(*(verts + T->verts[2]), 0xFFFFFFFF);
-                line[it * 6 + 4].set(*(verts + T->verts[2]), 0xFFFFFFFF);
-                line[it * 6 + 5].set(*(verts + T->verts[0]), 0xFFFFFFFF);
+                for (u32 i = 0; i != 3; ++i)
+                {
+                    const Fvector& from = m_occluders.points()[triangle.corner[i]];
+                    poly.emplace_back().set(from, 0x80FFFFFF);
+                    line.emplace_back().set(from, 0xFFFFFFFF);
+                    line.emplace_back().set(m_occluders.points()[triangle.corner[(i + 1) % 3]], 0xFFFFFFFF);
+                }
             }
             RCache.set_xform_world(Fidentity);
             // draw solid

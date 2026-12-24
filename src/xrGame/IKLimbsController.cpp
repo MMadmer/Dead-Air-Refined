@@ -27,6 +27,13 @@ const char* const limbs_of_a_biped[] = {
     "bip01_l_thigh,bip01_l_calf,bip01_l_foot,bip01_l_toe0",
     "bip01_r_thigh,bip01_r_calf,bip01_r_foot,bip01_r_toe0",
 };
+const char* const limbs_that_hold[] = {
+    "bip01_l_upperarm,bip01_l_forearm,bip01_l_hand",
+    "bip01_r_upperarm,bip01_r_forearm,bip01_r_hand",
+    limbs_of_a_biped[0],
+    limbs_of_a_biped[1],
+};
+static_assert(std::size(limbs_that_hold) == LimbHolds::Limbs);
 
 class farthest_vertex final : public SEnumVerticesCallback
 {
@@ -115,19 +122,8 @@ void CIKLimbsController::Create(CGameObject* O)
     std::swap(O->visual_callbacks().front(), O->visual_callbacks().back());
 }
 
-bool CIKLimbsController::find_limb(IKinematics& K, const u16 number, limb& found) const
+bool CIKLimbsController::find_bones(IKinematics& K, const char* names, limb_bones& found)
 {
-    CInifile* settings = K.LL_UserData();
-    string64 section;
-    xr_sprintf(section, "ik_limb%u", number);
-    const bool described = settings && settings->section_exist("ik") && settings->section_exist(section);
-    if (!described && number >= std::size(limbs_of_a_biped))
-    {
-        Msg("! %s: [ik] num_limbs counts a limb of [%s], and there is none", m_object->cNameVisual().c_str(), section);
-        return false;
-    }
-
-    const char* names = described ? settings->r_string(section, "bones") : limbs_of_a_biped[number];
     for (int i = 0; i < parts; ++i)
     {
         string128 name;
@@ -136,13 +132,8 @@ bool CIKLimbsController::find_limb(IKinematics& K, const u16 number, limb& found
     if (found.bones[part_toe] == BI_NONE)
         found.bones[part_toe] = found.bones[part_foot];
     if (std::find(found.bones, found.bones + parts, BI_NONE) != found.bones + parts)
-    {
-        if (described)
-            Msg("! %s: [%s] names bones the model has not", m_object->cNameVisual().c_str(), section);
         return false;
-    }
 
-    found.number = number;
     for (int i = 0; i < parts; ++i)
     {
         const u16 next = i + 1 < parts ? found.bones[i + 1] : BI_NONE;
@@ -158,6 +149,28 @@ bool CIKLimbsController::find_limb(IKinematics& K, const u16 number, limb& found
     bind.hip.transform_dir(hinge);
     Fmatrix().invert(bind.knee).transform_dir(hinge);
     found.shape = limbs::shape_of(bind, knee_range(K.LL_GetData(found.bones[part_calf]), hinge));
+    return true;
+}
+
+bool CIKLimbsController::find_limb(IKinematics& K, const u16 number, limb& found) const
+{
+    CInifile* settings = K.LL_UserData();
+    string64 section;
+    xr_sprintf(section, "ik_limb%u", number);
+    const bool described = settings && settings->section_exist("ik") && settings->section_exist(section);
+    if (!described && number >= std::size(limbs_of_a_biped))
+    {
+        Msg("! %s: [ik] num_limbs counts a limb of [%s], and there is none", m_object->cNameVisual().c_str(), section);
+        return false;
+    }
+
+    if (!find_bones(K, described ? settings->r_string(section, "bones") : limbs_of_a_biped[number], found))
+    {
+        if (described)
+            Msg("! %s: [%s] names bones the model has not", m_object->cNameVisual().c_str(), section);
+        return false;
+    }
+    found.number = number;
 
     Fvector normal{1.f, 0.f, 0.f}, direction{0.f, 0.f, 1.f};
     bool by_toe = false;
@@ -230,9 +243,81 @@ void CIKLimbsController::PlayLegs(const BlendRef& b)
 #endif
 }
 
-bool CIKLimbsController::walks(IKinematics& K, const limb& leg)
+void CIKLimbsController::Hold(const LimbHolds& holds)
 {
-    return std::all_of(leg.bones, leg.bones + parts, [&K](const u16 bone) { return moves_freely(K, bone); });
+    m_holds = holds;
+    if (!holds.held || m_holding_known)
+        return;
+    m_holding_known = true;
+    IKinematics& K = *m_object->Visual()->dcast_PKinematics();
+    for (u8 i = 0; i < LimbHolds::Limbs; ++i)
+    {
+        holding_limb found{};
+        found.which = LimbHolds::Limb(i);
+        if (find_bones(K, limbs_that_hold[i], found))
+            m_holding.push_back(std::move(found));
+    }
+}
+
+bool CIKLimbsController::is_free(IKinematics& K, const limb_bones& limb)
+{
+    return std::all_of(limb.bones, limb.bones + parts, [&K](const u16 bone) { return moves_freely(K, bone); });
+}
+
+// The foot, or the hand, comes to the goal in the space of the model, the toe with it and out of the ground, and what
+// hangs on the bones goes with them.
+void CIKLimbsController::bend(
+    IKinematics& K, const limb_bones& limb, const Fmatrix& goal, const Fvector& toe_tip, const limbs::Contact& ground)
+{
+    Fmatrix* const bones[] = {&K.LL_GetTransform(limb.bones[part_thigh]), &K.LL_GetTransform(limb.bones[part_calf]),
+        &K.LL_GetTransform(limb.bones[part_foot]), &K.LL_GetTransform(limb.bones[part_toe])};
+    const Fmatrix before[] = {*bones[part_thigh], *bones[part_calf], *bones[part_foot], *bones[part_toe]};
+    const Fmatrix& ankle = before[part_foot];
+    if (!ankle.c.similar(goal.c, EPS) || !ankle.i.similar(goal.i, EPS) || !ankle.j.similar(goal.j, EPS))
+    {
+        limbs::Joints joints{before[part_thigh], before[part_calf], before[part_foot]};
+        limbs::reach(joints, limb.shape, goal);
+        *bones[part_thigh] = joints.hip;
+        *bones[part_calf] = joints.knee;
+        *bones[part_foot] = joints.ankle;
+    }
+    if (limb.bones[part_toe] != limb.bones[part_foot])
+    {
+        const Fmatrix toe_in_foot = Fmatrix().mul_43(Fmatrix().invert(before[part_foot]), before[part_toe]);
+        bones[part_toe]->mul_43(*bones[part_foot], toe_in_foot);
+        limbs::clear_toe(*bones[part_toe], toe_tip, ground);
+    }
+    for (int own = 0; own < parts; ++own)
+    {
+        if (limb.carried[own].empty())
+            continue;
+        const Fmatrix by = Fmatrix().mul_43(*bones[own], Fmatrix().invert(before[own]));
+        for (const u16 bone : limb.carried[own])
+        {
+            if (moves_freely(K, bone))
+                K.LL_GetTransform(bone).mulA_43(by);
+        }
+    }
+}
+
+void CIKLimbsController::hold_limbs(IKinematics& K, const Fmatrix& to_model)
+{
+    if (!m_holds.held)
+        return;
+    for (const holding_limb& limb : m_holding)
+    {
+        const u8 bit = u8(1 << limb.which);
+        if (!(m_holds.held & bit) || !is_free(K, limb))
+            continue;
+        Fmatrix goal = Fmatrix().mul_43(to_model, m_holds.places[limb.which]);
+        if (!(m_holds.turned & bit))
+        {
+            const Fvector there = goal.c;
+            goal = K.LL_GetTransform(limb.bones[part_foot]);
+            goal.c = there;
+        }
+        bend(K, limb, goal, {}, {});
+    }
 }
 
 // The foot with its ankle there, as the motions have it.
@@ -300,7 +385,7 @@ void CIKLimbsController::look_at_ground(IKinematics& K, const Fvector& up)
         leg.lands = false;
         leg.ground_height = 0.f;
         leg.ground_within = limbs_settle;
-        if (!walks(K, leg))
+        if (!is_free(K, leg))
             continue;
         if (by_height)
         {
@@ -345,7 +430,7 @@ void CIKLimbsController::Calculate(IKinematics& K)
     {
         if (anew)
             leg.foot.forget();
-        if (!walks(K, leg))
+        if (!is_free(K, leg))
             continue;
         leg.ankle = K.LL_GetTransform(leg.bones[part_foot]);
         leg.toe_bone = K.LL_GetTransform(leg.bones[part_toe]);
@@ -366,7 +451,7 @@ void CIKLimbsController::Calculate(IKinematics& K)
     for (size_t i = 0; i < m_limbs.size(); ++i)
     {
         limb& leg = m_limbs[i];
-        if (!walks(K, leg))
+        if (!is_free(K, leg))
             continue;
         if (anew)
             leg.rise.put(leg.ground_height);
@@ -416,42 +501,14 @@ void CIKLimbsController::Calculate(IKinematics& K)
     for (size_t i = 0; i < m_limbs.size(); ++i)
     {
         const limb& leg = m_limbs[i];
-        if (!walks(K, leg))
+        if (!is_free(K, leg))
             continue;
-        Fmatrix* const bones[] = {&K.LL_GetTransform(leg.bones[part_thigh]), &K.LL_GetTransform(leg.bones[part_calf]),
-            &K.LL_GetTransform(leg.bones[part_foot]), &K.LL_GetTransform(leg.bones[part_toe])};
-        const Fmatrix before[] = {*bones[part_thigh], *bones[part_calf], *bones[part_foot], *bones[part_toe]};
-        const Fmatrix& goal = m_goals[i];
-        const Fmatrix& ankle = before[part_foot];
-        if (!ankle.c.similar(goal.c, EPS) || !ankle.i.similar(goal.i, EPS) || !ankle.j.similar(goal.j, EPS))
-        {
-            limbs::Joints joints{before[part_thigh], before[part_calf], before[part_foot]};
-            limbs::reach(joints, leg.shape, goal);
-            *bones[part_thigh] = joints.hip;
-            *bones[part_calf] = joints.knee;
-            *bones[part_foot] = joints.ankle;
-        }
-        if (leg.bones[part_toe] != leg.bones[part_foot])
-        {
-            limbs::Contact ground = leg.contact;
-            to_model.transform_tiny(ground.point);
-            to_model.transform_dir(ground.normal);
-            const Fmatrix toe_in_foot = Fmatrix().mul_43(Fmatrix().invert(before[part_foot]), before[part_toe]);
-            bones[part_toe]->mul_43(*bones[part_foot], toe_in_foot);
-            limbs::clear_toe(*bones[part_toe], leg.tip, ground);
-        }
-        for (int own = 0; own < parts; ++own)
-        {
-            if (leg.carried[own].empty())
-                continue;
-            const Fmatrix by = Fmatrix().mul_43(*bones[own], Fmatrix().invert(before[own]));
-            for (const u16 bone : leg.carried[own])
-            {
-                if (moves_freely(K, bone))
-                    K.LL_GetTransform(bone).mulA_43(by);
-            }
-        }
+        limbs::Contact ground = leg.contact;
+        to_model.transform_tiny(ground.point);
+        to_model.transform_dir(ground.normal);
+        bend(K, leg, m_goals[i], leg.tip, ground);
     }
+    hold_limbs(K, to_model);
 }
 
 void CIKLimbsController::IKVisualCallback(IKinematics* K)

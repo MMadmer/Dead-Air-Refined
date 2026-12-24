@@ -221,7 +221,7 @@ bool CSE_ALifeObject::is_spawn_supplies_flag_set(pcstr value, pcstr flag)
         // Got full definition with '=' char, not simple shorthand like scope/silencer.
         if (*(flagSubstring + flagLength) == '=')
         {
-            if (strncmp(flagSubstring + flagLength, "=true", 5) != -1)
+            if (!strncmp(flagSubstring + flagLength, "=true", 5))
             {
                 return true;
             }

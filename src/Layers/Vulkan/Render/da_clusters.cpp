@@ -192,7 +192,6 @@ struct State
     bool pools_failed{};
     std::atomic<u32> view_alloc{0}, draw_alloc{0}, inst_alloc{0}, table_alloc{0}, visible_alloc{0}, second_alloc{0};
     u32 frame{u32(-1)};
-    bool driver_lists{true};
 
     ref_shader s_cull, s_args, s_expand;
     bool shaders_tried{};
@@ -864,26 +863,20 @@ bool make_pools()
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = gvk::BIND_INDEX_BUFFER | gvk::BIND_UNORDERED_ACCESS;
     desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
-    if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &g.indices)))
+    if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, nullptr, &g.indices)))
         return false;
     gvk::UnorderedAccessViewDesc uav{};
     uav.Format = gvk::FORMAT_R32_TYPELESS;
     uav.ViewDimension = gvk::UAV_DIMENSION_BUFFER;
     uav.Buffer.NumElements = desc.ByteWidth / 4;
     uav.Buffer.Flags = gvk::BUFFER_UAV_FLAG_RAW;
-    if (FAILED(HW.pDevice->CreateUnorderedAccessView(g.indices, &uav, &g.indices_uav)))
+    if (gvk::Failed(HW.pDevice->CreateUnorderedAccessView(g.indices, &uav, &g.indices_uav)))
         return false;
     gvk::BufferDesc st{};
     st.ByteWidth = kCountsHead * 4;
     st.Usage = gvk::USAGE_STAGING;
     st.CPUAccessFlags = gvk::CPU_ACCESS_READ;
     HW.pDevice->CreateBuffer(&st, nullptr, &g.staging);
-    // A deferred context's UpdateSubresource with a box needs the driver's own command lists (or the runtime offsets the
-    // source wrongly): without them the views on worker contexts keep the stock path.
-    gvk::FeatureDataThreading threading{};
-    if (SUCCEEDED(HW.pDevice->CheckFeatureSupport(gvk::FEATURE_THREADING, &threading, sizeof(threading))))
-        g.driver_lists = threading.DriverCommandLists != FALSE;
-    g.driver_lists = true;
     g.pools = true;
     g.pools_failed = false;
     return true;
@@ -1139,7 +1132,7 @@ void da_clusters_frame_begin(CBackend& cmd)
     if (g.readback == 2 && Device.dwFrame > g.readback_frame + 2)
     {
         gvk::MappedSubresource m{};
-        if (SUCCEEDED(ctx->Map(g.staging, 0, gvk::MAP_READ, 0, &m)))
+        if (gvk::Succeeded(ctx->Map(g.staging, 0, gvk::MAP_READ, 0, &m)))
         {
             const u32* c = static_cast<const u32*>(m.pData);
             u32 kept = 0, hidden = 0;
@@ -1199,9 +1192,6 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     ViewState& V = g.views[g_.context_id];
     V.frame = u32(-1);
     if (!da_clusters_ready() || !(u32(ps_r__clusters_views) & desc.kind))
-        return;
-    const bool immediate = g_.context_id == R_dsgraph_structure::IMM_CTX_ID;
-    if (!immediate && !g.driver_lists)
         return;
     const bool fade = g_.fade_view();
 

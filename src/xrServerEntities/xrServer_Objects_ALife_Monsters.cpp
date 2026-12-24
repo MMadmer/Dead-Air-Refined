@@ -1573,13 +1573,7 @@ CSE_ALifeOnlineOfflineGroup::~CSE_ALifeOnlineOfflineGroup()
         unregister_member((*m_members.begin()).first);
     xr_delete(m_brain);
 }
-CALifeSmartTerrainTask* CSE_ALifeOnlineOfflineGroup::get_current_task()
-{
-    NODEFAULT;
-#ifdef DEBUG
-    return nullptr;
-#endif // #ifdef DEBUG
-}
+CALifeSmartTerrainTask* CSE_ALifeOnlineOfflineGroup::get_current_task() { return nullptr; }
 
 void CSE_ALifeOnlineOfflineGroup::STATE_Write(NET_Packet& tNetPacket)
 {

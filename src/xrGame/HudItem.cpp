@@ -233,7 +233,6 @@ void CHudItem::SendHiddenItem()
     }
 }
 
-void CHudItem::UpdateHudAdditonal(Fmatrix& hud_trans) {}
 void CHudItem::UpdateCL()
 {
     if (!m_hud_ui && m_hud_ui_tag.size())
@@ -561,15 +560,19 @@ void CHudItem::StopCurrentAnimWithoutCallback()
     m_current_motion_def = nullptr;
 }
 
+CActor* CHudItem::HoldingActor() const { return smart_cast<CActor*>(object().H_Parent()); }
+IRenderable& CHudItem::DrawnAs(IRenderable& /*hands*/) { return object(); }
+
 BOOL CHudItem::GetHUDmode()
 {
-    if (object().H_Parent())
-    {
-        CActor* A = smart_cast<CActor*>(object().H_Parent());
-        return (A && A->HUDview() && HudItemData());
-    }
-    else
-        return FALSE;
+    const CActor* const actor = HoldingActor();
+    return actor && actor->HUDview() && HudItemData();
+}
+
+void CHudItem::RestHands(bool cut_clip)
+{
+    if (GetState() == eIdle && (cut_clip || !m_timeline.running()))
+        PlayAnimIdle();
 }
 
 void CHudItem::PlayAnimIdle()
@@ -617,11 +620,7 @@ bool CHudItem::isHUDAnimationExist(pcstr anim_name, bool silent) const
 {
     if (const auto* data = HudItemData()) // First person
     {
-        string256 anim_name_r;
-        const bool is_16x9 = UI().is_widescreen();
-        const u16 attach_place_idx = data->m_attach_place_idx;
-        xr_sprintf(anim_name_r, "%s%s", anim_name, (attach_place_idx == 1 && is_16x9) ? "_16x9" : "");
-        if (data->m_hand_motions.find_motion(anim_name_r))
+        if (data->has_cycle(anim_name))
             return true;
     }
     else if (HudSection().c_str()) // Third person
@@ -746,19 +745,4 @@ void CHudItem::TransformDirFromWorldToHud(Fvector& worldDir)
     Fmatrix().set(mView).invert().transform_dir(worldDir);
 }
 
-attachable_hud_item* CHudItem::HudItemData() const
-{
-    attachable_hud_item* hi = nullptr;
-    if (!g_player_hud)
-        return hi;
-
-    hi = g_player_hud->attached_item(0);
-    if (hi && hi->m_parent_hud_item == this)
-        return hi;
-
-    hi = g_player_hud->attached_item(1);
-    if (hi && hi->m_parent_hud_item == this)
-        return hi;
-
-    return nullptr;
-}
+attachable_hud_item* CHudItem::HudItemData() const { return g_player_hud ? g_player_hud->attached(*this) : nullptr; }

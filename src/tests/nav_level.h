@@ -9,6 +9,7 @@
 
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/graph_engine.h"
+#include "xrAICore/Navigation/path_query_log.h"
 #include "xrGame/ai_space.h"
 #include "xrGame/cover_manager.h"
 #include "xrGame/cover_point.h"
@@ -16,9 +17,11 @@
 #include "xrGame/ef_storage.h"
 #include "xrGame/moving_objects.h"
 
+#include <algorithm>
 #include <format>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -49,10 +52,7 @@ public:
     std::string text() const { return std::format("{:016x}", m_value); }
 };
 
-struct Query
-{
-    u32 from, to;
-};
+using Query = Nav::Query;
 
 struct Distance
 {
@@ -112,8 +112,32 @@ public:
         return result;
     }
 
-    // As a creature's way is searched.
-    bool search(const Query& query, xr_vector<u32>& path) const { return ground().search({query.from, query.to}, path); }
+    // As a creature's way is searched, a slice after the other.
+    struct Cost
+    {
+        u32 slices{};
+        double worst{}, whole{}; // ms
+    };
+    bool search(const Query& query, xr_vector<u32>& path, Cost* cost = nullptr) const
+    {
+        const std::unique_ptr<Nav::Search> search = ground().make_search();
+        search->begin(query);
+        Cost spent;
+        Nav::Outcome outcome;
+        do
+        {
+            const tests::Stopwatch watch;
+            u32 visits = Nav::Search::Slice;
+            outcome = search->go_on(query.from, visits, path);
+            const double took = watch.ms();
+            ++spent.slices;
+            spent.worst = std::max(spent.worst, took);
+            spent.whole += took;
+        } while (outcome == Nav::Outcome::More);
+        if (cost)
+            *cost = spent;
+        return outcome == Nav::Outcome::Found;
+    }
     // Node by node alone, which gives up a goal that is too far.
     bool search_nodes(const Query& query, xr_vector<u32>& path) const
     {
@@ -154,22 +178,20 @@ struct QueryLog
         }
         return true;
     }
-    // A set the log had no room for makes its queries nobody's.
-    bool known(const PathQueryLog::Query& query) const { return !query.closed || closed.contains(query.closed); }
+    // Whether it can be asked again: nothing changed while it was answered, and the log had room for what was closed.
+    bool known(const PathQueryLog::Query& query) const { return !query.moved && (!query.closed || closed.contains(query.closed)); }
 
     // The hash of today's answer, on the engine and the mask of the calling worker.
-    u32 ask(const CLevelGraph& graph, const PathQueryLog::Query& query) const
+    u32 ask(const Level& level, const PathQueryLog::Query& query) const
     {
         static const xr_vector<u32> none;
         const xr_vector<u32>& shut = query.closed ? closed.at(query.closed) : none;
-        LevelGraph::CNodeMask& open = graph.access_mask();
+        LevelGraph::CNodeMask& open = level.graph().access_mask();
         for (const u32 id : shut)
             open.close(id);
         xr_vector<u32> path;
-        GraphEngineSpace::CLinkedPathParameters parameters(query.links);
-        parameters.max_range = query.range;
-        parameters.max_visited_node_count = query.visited_limit;
-        const bool found = ai().graph_engine().search(graph, query.start, query.goal, &path, parameters);
+        const Query asked{query.start, query.goal, query.links};
+        const bool found = query.visited_limit ? level.ground().search(asked, query.visited_limit, path) : level.search(asked, path);
         for (const u32 id : shut)
             open.open(id);
         return found ? PathQueryLog::hash_of(path) : 0;

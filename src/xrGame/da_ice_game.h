@@ -3,15 +3,17 @@
 
 #pragma once
 
-// The ice under the actor and under fire (docs/dead-air/WEATHER.md, ice). The engine says where the ice holds
-// (xrEngine da_ice.h) and the physics stands on it; here the weight cracks the weak ice and breaks it, a man in the
+// The ice under whoever walks or drives on it and under fire (docs/dead-air/WEATHER.md, ice). The engine says where the ice
+// holds (xrEngine da_ice.h) and the physics stands on it; here a weight cracks the weak ice and breaks it, a body in the
 // water breaks a channel through it, a bullet chips it or holes it, a blast breaks it - with their sounds and
 // particles.
 
-class CActor;
+struct Presence;
+class CPhysicsShellHolder;
 
-// Once a frame for the actor (CActor::UpdateCL).
-void da_ice_actor_update(CActor& actor);
+// A body in the world and the ice under it, once a frame (presence.h); and one that is there no longer.
+void da_ice_bear(const Presence& body, CPhysicsShellHolder& object);
+void da_ice_forget(u16 object);
 
 // The static world was hit at `p` on a liquid triangle: the bullet's material there (the ice's where it holds), and its
 // mark when it struck. `solid` = the material the bullet stopped on is the ice.

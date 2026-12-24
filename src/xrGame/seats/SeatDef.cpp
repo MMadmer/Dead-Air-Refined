@@ -9,7 +9,9 @@ namespace
 constexpr pcstr role_words[]{"driver", "gunner", "passenger"};
 constexpr pcstr pose_keys[]{"seat_pose", "seat_pose_left", "seat_pose_right"};
 constexpr pcstr view_keys[]{"camera_first", "camera_chase", "camera_free"};
-static_assert(std::size(view_keys) == SeatDef::Views && std::size(pose_keys) == SeatDef::Poses);
+constexpr pcstr anchor_keys[]{"seat_hand_left", "seat_hand_right", "seat_foot_left", "seat_foot_right"};
+static_assert(std::size(view_keys) == SeatDef::Views && std::size(pose_keys) == SeatDef::Poses &&
+    std::size(anchor_keys) == LimbHolds::Limbs);
 
 SeatRole role_of(const pcstr word, const pcstr section, const SeatRole otherwise)
 {
@@ -51,6 +53,31 @@ xr_vector<Fvector> points_of(const pcstr list, const pcstr section)
     }
     return points;
 }
+
+SeatDef::Anchor anchor_of(const pcstr list, const pcstr key, const pcstr section)
+{
+    SeatDef::Anchor anchor;
+    const int count = _GetItemCount(list);
+    if (count != 4 && count != 7)
+    {
+        Msg("! [%s] %s: a bone and three numbers are its place, three more say how it is turned, and there are %d words",
+            section, key, count);
+        return anchor;
+    }
+
+    string128 word;
+    anchor.bone = _GetItem(list, 0, word);
+    const auto numbers = [&](const int first) {
+        const auto number = [&](const int place) { return float(atof(_GetItem(list, place, word))); };
+        const float x = number(first), y = number(first + 1), z = number(first + 2);
+        return Fvector{x, y, z};
+    };
+    anchor.offset = numbers(1);
+    anchor.turned = count == 7;
+    if (anchor.turned)
+        anchor.angle = numbers(4).mul(PI / 180.f);
+    return anchor;
+}
 } // namespace
 
 void SeatDef::read(const CInifile& config, const pcstr section)
@@ -86,6 +113,16 @@ void SeatDef::read(const CInifile& config, const pcstr section)
         if (config.line_exist(section, pose_keys[i]))
             poses[i] = words_of(config.r_string(section, pose_keys[i]));
     }
+    for (size_t i = 0; i < LimbHolds::Limbs; ++i)
+    {
+        if (config.line_exist(section, anchor_keys[i]))
+            anchors[i] = anchor_of(config.r_string(section, anchor_keys[i]), anchor_keys[i], section);
+    }
+
+    config.read_if_exists(pace.wheel, section, "seat_wheel_pace");
+    config.read_if_exists(pace.pedal, section, "seat_pedal_pace");
+    if (config.read_if_exists(damage_share, section, "seat_damage_share"))
+        clamp(damage_share, 0.f, 1.f);
 
     config.read_if_exists(allow_weapon, section, "allow_weapon");
     config.read_if_exists(lock_enter, section, "lock_enter");

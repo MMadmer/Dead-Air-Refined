@@ -58,7 +58,7 @@ public:
     xr_vector<light_indirect> indirect;
     u32 indirect_photons;
 
-    // The lamp shadow cache (da_smap_cache.cpp): the atlas slot (-1: none), the transform and face size its depth was
+    // The lamp shadow cache (da_smap_cache.cpp): the slot (-1: none), the transform and face size its depth was
     // drawn for, the last frame's transform and how many frames it has held, and this frame's mode.
     struct SmapCache
     {

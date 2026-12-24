@@ -5,6 +5,7 @@ repository.
 
     python tools/places.py              every place: what it is, where it is here, whether it is there
     python tools/places.py rig          one path alone; more words are folders below it (runs stand qa)
+    python tools/places.py --json rig   the same as JSON, which a console of any code page hands on unharmed
 
 tools/places.json says what the places are and where they are found. tools/local.json, which git ignores, says where they are
 on a machine that keeps them elsewhere: {"game": "E:/Dead Air"}. A worktree without one of its own reads the main
@@ -94,10 +95,14 @@ def known(name, *below):
 
 def main():
     try:
-        if len(sys.argv) > 1:
-            if sys.argv[1].startswith("-"):
+        words = sys.argv[1:]
+        json_asked = words[:1] == ["--json"]
+        words = words[json_asked:]
+        if words or json_asked:
+            if not words or words[0].startswith("-"):
                 sys.exit(__doc__)
-            print(find(*sys.argv[1:]))
+            path = str(find(*words))
+            print(json.dumps(path) if json_asked else path)
             return 0
         for name, (what, _) in names().items():
             try:

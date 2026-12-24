@@ -34,6 +34,7 @@ document first. What a subsystem is inside is its own document (`ENGINE_SURFACE.
 
 Each layer includes only what stands above it in this list. `tools/check/layers.py` holds the rule over the `#include`
 lines, module by module in the order it names (`ORDER`), and with it the names and headers that have one place (section 8).
+What draws the scene (`Render`, `Deferred`) speaks to the device by `gvk.h` and not by the core's own `vk_api.h`.
 What broke a rule when the check was made is written in `tools/check/layers_debt.txt`, which only shrinks: a new violation
 fails, and so does a row whose debt is paid, until `--settle` takes it out. `--graph` shows who includes whom.
 
@@ -56,7 +57,7 @@ includes `Include/xrAPI/xrAPI.h`, where `GEnv` names them; `xrEngine/device.h` a
 
 The renderer's own layers, bottom to top: device and memory (`Core`), the backend that binds and draws (`Backend`), the
 scene (proxies, instances, palettes, visibility: `Render`), features (trees, grass, snow, clusters, ray tracing), the
-frame (`Deferred`: the table of passes).
+frame (`Deferred`: its passes in their order, declared with the targets each makes and needs in `Render/FrameTargets.cpp`).
 
 ### Start and end
 
@@ -134,9 +135,9 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
 | PostPhysics | interpolated poses are published, the player's place first of all; where the movers are is read off their bodies; debris takes its steps |
 | Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
-| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the view the first-person hands hang on, the weapon; what follows all of them: contacts with surfaces, the listener |
+| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the view the first-person hands hang on, the weapon; what follows all of them: contacts with surfaces, the bodies in the world, the listener |
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
-| Pose | the first-person hands and all they hold are placed and posed, once; the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; the weapons settle in the hands of others and the light fixtures at the bones that hold them; from here to End a pose stands still |
+| Pose | who came or went among the restrictors is put into the lists of the creatures; the first-person hands and all they hold are placed and posed, once; the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; the weapons settle in the hands of others and the light fixtures at the bones that hold them; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, what the entities hear of their objects |
 | End | queues are swapped; what is due but in no hurry takes the time the frame has to spare |
@@ -299,13 +300,15 @@ thread that owns it. `src/tests/jobs_tests.cpp` holds the rules; its suite `jobs
 for takes to begin and a loop of the frame to end, alone and beside a background that is full.
 
 **Scratch memory.** A list that is built, read and forgotten within one call is a `ScratchVector` in a `ScratchScope`
-(`src/xrCore/Memory/Scratch.h`): room in an arena of the calling thread, given back when the scope ends, so what runs per
-frame and on several threads at once asks the heap for nothing. A list kept in a `static` or `thread_local` variable is no
-substitute: a thread that waits may run the same function again before the first call returns. Only a step the frame takes
-once, on one thread, may keep one - the package of the lamps, the light grid, the plan of the plants -; what a view, an
-object or a turn of a loop calls has none. The scopes of a thread end in the opposite order to that in which they opened,
-only the last one opened takes room, and no pointer into it is kept. What is handed from one part of the frame to another
-belongs to the part that made it. `src/tests/scratch_tests.cpp` holds the rules.
+(`src/xrCore/Memory/Scratch.h`): room in an arena of the calling thread, given back when the scope ends, so what runs
+per frame and on several threads at once asks the heap for nothing. The stack is not asked either: a length that
+content, a save or the player decides would end it, and `alloca` stands nowhere in `src`. A list kept in a `static` or
+`thread_local` variable is no substitute: a thread that waits may run the same function again before the first call
+returns. Only a step the frame takes once, on one thread, may keep one - the package of the lamps, the light grid, the
+plan of the plants -; what a view, an object or a turn of a loop calls has none. The scopes of a thread end in the
+opposite order to that in which they opened, only the last one opened takes room, and no pointer into it is kept. What
+is handed from one part of the frame to another belongs to the part that made it. `src/tests/scratch_tests.cpp` holds
+the rules.
 
 `Random` is a stream of numbers of its own on every thread (`src/xrCore/_random.h`), grown from one seed of the process,
 which `-random_seed <number>` sets; the main thread's is stream zero, so its numbers can be repeated. What has to come
@@ -331,7 +334,7 @@ bits of the movement, in a seat a `ControlIntent`. A seat hears of no key and no
 
 **The player moves in one mode at a time** (`src/xrGame/player/PlayerMovement.h`): on the ground, in the air, on a ladder,
 in a landing roll, over a ledge, in a seat, through walls, dead. One table says what leads from which mode to which, and
-the first line that holds is taken. What lies over a mode - a jump, a landing, a crouch, a lean, a sprint, water, the
+the first line that holds is taken; no mode is without a way out, death too, for a script may take it back. What lies over a mode - a jump, a landing, a crouch, a lean, a sprint, water, the
 slow-down of a hit - is a value of its own. `CActor` gathers what the body and the things around it say (`MoveSense`),
 `Plan` answers which way to go, at what gait, and whether to jump, the physics step is taken, and `Settle` is told how it
 went; what else has to happen (a camera, the hands, a callback) comes back as news and is done in one place,
@@ -384,25 +387,32 @@ a space of its own finds its way by itself in `move()`.
 
 **A way** is asked for and answered (`src/xrNav`, a module that knows no game):
 
-- `Nav::Space` answers a `Nav::Query` - from a node to a node, the kinds of links it may go by, how many nodes it may
-  see - with the nodes of the way. The ground of a level is `CGroundSpace` (`ai().ground()`), over the level's graph;
-  another space with nodes is another class, and what asks does not change. The air and the surfaces are made as somebody
-  goes there and are asked otherwise (below).
-- **There is a way over the ground exactly when nodes lead there**, however far. A way is searched node by node; past the
-  nodes one search may see (`Nav::Query::AllowedVisits`) it is planned over the level's pieces (`LevelGraph::CPieces`): the
-  nodes of a cluster of 32 x 32 cells that reach each other inside of it, with the crossings between them. The plan is cut
-  into legs of clusters a search does see whole, and each is searched node by node. What is closed to the one who asks,
-  the links it goes by and steps that lead one way count in the plan as they do in a search. A goal on another island than
-  the start is refused without a search. The pieces are made as the level loads; where links change, the clusters there
-  are made anew before the next search.
+- `Nav::Space` answers a `Nav::Query` - from a node to a node, the kinds of links it may go by - with the nodes of the way.
+  The ground of a level is `CGroundSpace` (`ai().ground()`), over the level's graph; another space with nodes is another
+  class, and what asks does not change. The air and the surfaces are made as somebody goes there and are asked otherwise
+  (below).
+- **No frame waits for a long way.** A creature's way is a `Nav::Search`: it sees `Nav::Search::Slice` nodes in a frame, about
+  two milliseconds of a worker, and goes on in the next one. Meanwhile the creature walks on by what it has, and the way it
+  gets begins where it has come to. Only who needs a short answer at once asks the space itself and says how many nodes that
+  may take.
+- **There is a way over the ground exactly when nodes lead there**, however far. The first slice looks node by node, and most
+  ways end there. A farther goal is planned for over the level's pieces (`LevelGraph::CPieces`): the nodes of a cluster of
+  32 x 32 cells that reach each other inside of it, with the crossings between them. The plan is cut into legs of clusters a
+  slice does see whole, and each is searched node by node, from the last one to the first (`CGroundSearch`). What is closed
+  to the one who asks, the links it goes by and steps that lead one way count in the plan as they do in a search. A goal on
+  another island than the start is refused without a search. The pieces are made as the level loads; where links change, the
+  game thread makes the clusters there anew with the change itself (`CLevelGraph::refresh_pieces`), so no search waits for it.
+- What closed nodes make of a cluster is found once for those that are closed to one search after another - the border of
+  what a creature minds (`LevelGraph::CBorder`) - and anew for each plan only where nodes are closed to that search alone, such
+  as an obstacle's.
 - `Nav::Profile` is what a creature is to the ways: its space and the kinds of links it goes by (`nav_links` of its
   section; none unless it says so).
 - `Nav::Service` holds the questions (`GameFrame::paths`). A creature has one `Nav::Agent` for each thing it asks for: it
   asks on the game thread and gets a ticket, `solve` runs on a worker beside the picture - in slices over several frames
   when it is long -, and `answer` comes on the game thread in the phase End, in the order of asking. So nothing a
   creature goes by changes while somebody reads it, nobody waits, and a question asked anew or given up is answered to
-  nobody. An agent's `Patience` says how long who found no way is not heard. What must have its way in this very call
-  solves it itself and tells the service how it ended.
+  nobody. An agent's `Patience` says how long who found no way is not heard. What must have its way in this very call does
+  the first part of the work itself: a short way is there, a long one is gone on with by the workers (`Agent::carry_on`).
 - A path is `Nav::PathPoint`s: a place, its node, the speed's index, the up of a body there and how it is come to: on foot,
   over a surface, by letting go. `Nav::advance` goes along it by a distance, `Nav::ahead` looks where a distance leads,
   `Nav::target_of` makes the `MotionTarget` of a step, `Nav::up_at` says how a body leans between two points.
@@ -411,11 +421,14 @@ a space of its own finds its way by itself in `move()`.
 - `Nav::Crossing` is a body's place on a link by the time since it began. The line of a way ends where a link begins; the
   body is led over it and asks for the line past it (`CMovementManager::begin_crossing`).
 - What the restrictors a creature minds come to is a `CRestrictionSnapshot`: the places and the nodes it may be at, the nodes
-  its ways may not go over, the nearest place it may be at. It is made whole once and does not change, so workers ask it
-  without a lock; the background begins it as soon as a creature minds the list, and who asks earlier makes it himself.
-  Creatures that mind the same restrictors share one. The game thread puts another in its place, while no worker asks: when
-  a creature's list changes, and when a restrictor comes, goes or becomes of another type. While one of a list is not on the
-  level, the list holds nobody (`CSpaceRestrictionManager`).
+  its ways may not go over, the nearest place it may be at. It is made once and does not change, so once it is made
+  workers ask it without a lock; whoever asks before that makes it, and whoever asks while it is made waits for it. The same
+  goes for the two things a snapshot finds out for the first who needs them: which nodes of the border lie beside open ones,
+  and what the border makes of a cluster of the ground. Creatures that mind the same restrictors share one. The game thread
+  puts another in its place, while no worker asks: a creature's own list as it changes, and what everybody minds once a
+  frame, in Pose - however many restrictors came or went, the lists are put together once and the background is given what
+  they come to (`CSpaceRestrictionManager::settle`). As a level is left nothing is put together any more. While one of a
+  list is not on the level, the list holds nobody. In a profile it is `restrictors: made` and `restrictors: waited for`.
 - The nodes of a restrictor - those it touches, those it holds whole, those its edge goes through - are sets of bits
   (`LevelGraph::CNodeSet`), read off its `Volume` once for all who mind it. Whether a node is open is a bit or two, and the
   border of a way is closed and opened in the mask of a worker (`LevelGraph::CNodeMask`) by words of 64 nodes.
@@ -430,11 +443,8 @@ with its tree of cubes of 64 children (`Nav::AirColumn`).
 
 - A voxel is 1 m, half of that on a level under 300 m, and larger for a large body, never more than its radius or half its
   height. What lies below the lowest solid voxel is solid; round the level and over it the air is free.
-- A column is made when somebody first looks there: `LevelAir` (`src/xrGame/level_air.*`) takes what was asked for at the end
-  of the frame to the loaders' lane, where the level's collision is read, and adopts it on the game thread. A level nobody
-  flies over costs nothing, and nothing is kept on the disk. What a body flies through is what lets one through, water
-  and the walls of the player alone excepted. Where the ground changes, the columns there are made anew; until then they
-  are what they were.
+- `LevelAir` (`src/xrGame/level_air.*`) has the columns made out of the level's collision. What a body flies through is what
+  lets one through, water and the walls of the player alone excepted.
 - `Nav::AirSearch` finds a way from cube to cube by the straightest line the air allows (Lazy Theta*), draws it tight and
   rounds it for the body's turn. It works in slices and waits for the air it does not know. An end without room for the
   body - a place on the ground - is reached from the nearest place that has it.
@@ -463,8 +473,7 @@ it is on. A surfel is a place on the collision with the way it looks there: floo
   in the 26 cells around it to which the ball gets without losing the surface: straight - over even ground, a gap narrower
   than half the body, through the corner of a room - or over a bend: round the edge of a wall or a roof, round a sheet
   without thickness, onto a step. It also knows what is under it, no deeper than 6 m, for who lets go.
-- They are kept in tiles of 32 cells a side (`Nav::SurfaceTile`), made when somebody first looks there. Those nobody has
-  looked at for the longest go when they outgrow their room. Two tiles come to the same on both sides of their border.
+- They are kept in tiles of 32 cells a side (`Nav::SurfaceTile`). Two tiles come to the same on both sides of their border.
 - The ground stays the level's graph. `Nav::SurfaceFloor` is that graph to a crawler: a surfel that stands on a node of it is
   where one leaves the ground or comes back to it, and over the ground itself nobody goes from surfel to surfel.
 - `Nav::SurfaceSearch` finds a way over both by what a creature likes (`Nav::SurfaceTaste`: what a metre of wall or of
@@ -472,9 +481,8 @@ it is on. A surfel is a place on the collision with the way it looks there: floo
   not, or the creature climbs by choice, the surfaces along the ground are looked at too. A place above the ground belongs to
   the node under it, and one the creature may not be at closes what is over it. The line is straight wherever an even
   surface is whole around it, and the body leans over an edge.
-- `LevelSurfaces` (`src/xrGame/level_surfaces.*`) keeps a space for each size of body and has its tiles made on the loaders'
-  lane, like the columns of the air. What a body goes through is no surface, water among it; where the ground changes, the
-  tiles there are made anew.
+- `LevelSurfaces` (`src/xrGame/level_surfaces.*`) keeps a space for each size of body. What a body goes through is no
+  surface, water among it.
 
 `CSurfaceRoute` puts these together for what climbs: it is told where the creature is and where it goes, asks as the others
 do, under the creature's restrictions, and answers with the `MotionTarget` of a step. What holds a body on a wall is the
@@ -485,9 +493,9 @@ the distance to the nearest thing that stops a body of one height, a byte a node
 wall, what hangs lower than its top, a step higher than its wheels take, ground too steep for it and the graph's own edge.
 A narrow vehicle and a wide one ask the same space for the room they need.
 
-- It is kept in tiles of 32 nodes a side, made when somebody first looks there, out of the nodes and the collision.
-  `LevelRoads` (`src/xrGame/level_roads.*`) keeps a space for each height of body, and has the tiles made anew where the
-  graph changes. Storeys are apart: room is measured from node to node as they are linked.
+- It is kept in tiles of 32 nodes a side, made out of the nodes and the collision. `LevelRoads`
+  (`src/xrGame/level_roads.*`) keeps a space for each height of body. Storeys are apart: room is measured from node to node
+  as they are linked.
 - `Nav::Vehicle` is what the search and the driver know of a vehicle: its size, its axles, its tightest arc, how fast its
   wheels turn, how it gains and loses speed. Its place is the middle of its rear axle, which never goes sideways.
 - `Nav::RoadSearch` looks for a way in two parts. The first goes over the nodes with room for the width, to the goal however
@@ -503,17 +511,37 @@ A narrow vehicle and a wide one ask the same space for the room they need.
 under the driver's restrictions, has the next section found before the last one ends, and answers with the `ControlIntent` of
 a frame. Nothing of it is saved, and it knows no class of vehicle.
 
+**The air, the surfaces and the roads are kept one way.** A level nobody asks about costs nothing, and nothing of them is
+kept on the disk.
+
+- `Nav::TileStore` holds what is known of a level in tiles. One is made when somebody first looks there, and made anew where
+  the level changes; until then it is what it was. Every tile knows when it became another: a search and a line remember what
+  they were found with and ask the tiles they go by, so a change stops only those whose way lies there. The tiles nobody
+  has looked at for the longest go when they outgrow their room, 24 MB for the air or the surfaces of one body; those a
+  question looked at in the last round stay whatever they take. The roads are a byte a node and all stay.
+- `CLevelTiles` (`src/xrGame/level_tiles.h`) is their owner in the game. At the end of the frame it hands what was asked for,
+  the longest waiting first and no more than some tiles in a frame, to the loaders' lane, where the level's collision is
+  read, and it adopts them on the game thread. The nodes of a road's tile are read on the game thread, where digging changes
+  them.
+- `Nav::Pursuit` says when a way is looked for again: at once for another place, now and then for one that moves a little or
+  a way that is good no longer, and not while the last question is being worked at.
+
 **Those who meet pass each other** by `Nav::Avoidance` (ORCA): the velocity nearest to the wanted one that keeps clear of the
 others for some seconds, each side giving way by half. Flyers look for it in space, who is on a surface along the surface.
 It is the same for everybody, needs no word between them, and where they stand in each other's way alike they go round by the
 right. What stands still is no part of it: whoever asks looks along the velocity it was given and holds it back that way.
-Crawlers and vehicles know of each other by `CRoadUser`, flyers by `LevelAir::flights`. A vehicle cannot step aside: who
-crawls goes round it, and its driver brakes for whoever is on its line and plans a way round one who stays there. People and beasts on foot mind each
-other by rules of their own (`moving_objects.h`), which are not these.
+Crawlers know of each other and of the vehicles by `CRoadUser`, flyers by `LevelAir::flights`. A vehicle cannot step aside:
+who crawls goes round it, and its driver brakes for every body that is on its line or comes onto it - people, beasts, other
+vehicles, what stands or lies about and is higher than a step (`bodies_in`) - and plans a way round what stays there. People
+and beasts on foot mind each other by rules of their own (`moving_objects.h`), which are not these.
 
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
 to any object: a place with a role, views, a pose of the occupant, controls, a weapon and exits (`src/xrGame/seats`). The
 actor, an NPC and a turret's gunner sit in it the same way, and no code of the actor names a class of vehicle.
+- A driver moves what its host says it drives (`SeatHost::drives`), and that is `CCar` alone: it reads the pedals by how far
+  they are down, the wheel, the gears and the hand brake. A helicopter flies and a creature walks by the ways the AI plans;
+  neither has a model of movement a hand could steer, so a driver's seat on them is a passenger's. `lift`, `pitch` and
+  `roll` of the intent wait for the first host that flies by them, and scripts do not see them until there is one.
 - `Parts::Seats` is the part that holds the places of an object; `SeatDef` is what the section says of one. What a class
   has to say - a car with its doors and its engine, a turret with its gun - it says as the `SeatHost` of its own part;
   every other object has a plain one.
@@ -521,6 +549,10 @@ actor, an NPC and a turret's gunner sit in it the same way, and no code of the a
   the room (`ExitSearch` over an `ExitRoom`, which the native tests make up), puts the body where the seat is in every
   frame, and tells the body (`sat_down`, `got_up`) and the scripts. Whoever sits hands the seat a `ControlIntent` a turn:
   the player's comes from his keys, an NPC's from the order of a script and from `SeatGunner`, which aims a seat's weapon.
+- What the seat says the hands and the feet hold (`SeatDef::Anchor`) is a place in the frame of a bone of the object, and
+  `CIKLimbsController`, which has the legs on the ground otherwise, bends the limb there over whatever motion the body
+  plays: hands on a wheel turn with its bone and need no motion for it. Getting in and out has no motion, the body is in the
+  seat or beside the object from one frame to the next.
 - A body in a seat has no character of the physics, walks nowhere and is carried: whoever turns or moves a body by itself
   asks `body_carried()` first.
 
@@ -598,6 +630,32 @@ in the time the files and `[animation_blend]` give. When that is interrupted, th
 part is one pose and one cycle, however often it changes its mind. The old cycles are kept with their clocks until they
 would have faded away, for those who wait for it. The hands of the player are the exception (`LL_KeepAuthoredBlends`):
 their cycles are made to go on together.
+
+**The player's hands have one owner at a time** (`hands::Director`, `src/xrGame/player/HandsDirector.h`; the hands hold
+it). Whoever needs them - a script, a load, a ladder, a seat, a scene, the PDA, a creature, a roll, a death - asks with a
+request: who he is, which hands, which slots stay shut, whether the left hand's item goes away and whether there is time to
+lower anything. He gets a ticket, and a `HandsHold` as a member gives it back with him. The strongest owner has the hands;
+the others stay in the list and have them back when he has gone, in whatever order they came and went. What lies in the
+slots has the hands whenever nobody else asks, and nothing is ever moved out of a slot for it: the inventory follows the
+revision of the list (`CInventory::FollowHands`), the item of the left hand looks at it, and whoever shows something of his
+own is a `Guest`, told once a frame when the hands become his or are taken. Nobody hides the weapon in a way of his own,
+and nobody waits for somebody else by a clock. What the hands show need not be an item: they know it as an `InHands`, and
+a device of the player's own (`PdaInHands`) is put there without an object, a slot or a script.
+
+**What the player means by his look is found once a frame** (`InteractionFocus`, `src/xrGame/player/`), right after his
+camera: one ray of the crosshair, which the depth of field, the weapon in front of a wall and the scripts read as well; the
+object it lies on, if that is near enough for what it offers; and the item his hands would take - the one pointed at, else
+the nearest to the look within reach that nothing hides, and it stays the one until another is clearly nearer
+(`FocusScore.h`). An object says itself what it offers and in which words (`CGameObject::interaction`): the text of a script
+goes before its own. The tip and the icon on the screen, the Use key and the carrying of things ask the focus alone, so what
+is shown is what is done; one press takes one item.
+
+**What time does to a living body is a function of numbers** (`src/xrGame/condition/Vitals.h`). `vitals::State` is the body
+of a creature - its health, power, dose and wounds, what was done to it since the last step and the rates it changes by -
+and `vitals::Needs` what the player's body asks for besides: hunger, drink and medicines. Both are copyable values. `pass`
+steps them over a short stretch and touches nothing else; what comes of it - an effect on the screen, a sound, the weight
+he can carry, death - is done by the condition of the object, which gathers what is around the body (`vitals::Around`)
+before and looks at the state after. A sleep takes the same steps one after another, and its forecast takes them on a copy.
 
 **The first-person hands are one model, posed once a frame** (`player_hud::pose`, `src/xrGame/da_hud_hands.h`). Whatever
 moves them - the view, a motion, an item taken or put away, a scene, the place of a seat - says that they have changed;
@@ -734,7 +792,8 @@ it gathers what is around - the level's triangles, the shapes of things' bones, 
 sweeps a box the size of the near plane through it by separating axes (`src/Common/math/BoxSweep.h`), so nothing is too
 thin to be met. The eye goes from the middle of the body up and aside to its place and slides along what it meets; a lean
 goes along its arc as far as there is room, and no roll is asked beyond that; a camera outside goes back from the point it
-looks past, closer at once and away again smoothly. What a body walks through does not stop a camera, and no camera
+looks past, closer at once and away again smoothly; of its long way it gathers the level piece by piece as far as it is
+open, and every thing on it once. What a body walks through does not stop a camera, and no camera
 comes so near to a person that it sees into him.
 
 **The region a thing takes** - a trigger, an anomaly, a restrictor, a passage to another level, a smart cover - is a
@@ -748,8 +807,8 @@ planes, corners or distances of a shape of his own.
 (`src/xrGame/triggers`). Such an object is a `TriggerVolume` (`CGameObject::cast_trigger_volume`): it says whom it takes
 and is told who came and who left; it searches for nobody. Every move the spatial index hears of goes to the
 `TriggerWorld` as well, which tries the thing against the boxes of all the volumes and then against the volumes
-themselves; a volume at rest costs its turn a look at the few it knows, and only one that is new or has moved asks the
-index for what is around it.
+themselves; a volume at rest costs its turn a look at the few it knows. Only one that is new asks the index for what is
+around it, and one that moves does so every two metres of its way: it is told of what is that far ahead of it.
 
 - **When.** Once a frame, after the turns of the scheduler (`LevelTriggers::update`), so a thing is met in the frame it
   comes in and not with the next turn of the zone. The zone's own turn decides what it does to those inside, and asks
@@ -807,6 +866,15 @@ materials, the nearest first and each kind within its budget. A contact that wil
 handed over; the steps have a list of their own, and of more contacts than there is room for the farthest are left out
 and counted in the log. What a ray finds under a thing - the point, the normal,
 the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
+
+**A body in the world** - the player on his feet, a creature, a vehicle that moves - is a `Presence`
+(`src/xrGame/presence.h`). Its object tells of it once a frame, in its update: where it stands, its mass, its breadth. One
+pass of Camera finds what everybody would otherwise work out for himself - how it moved since the last frame, where its
+feet are and how fast each goes, how deep it stands in water and how hard it broke the surface - and shows it to a table
+of services: the grass it lays, the wind that pushes it, the water it stirs, the ice that bears it, the snow it treads.
+They ask the presence and never whose it is; a service that remembers something of a body keeps it by the object's number
+and is told when the body is gone. The player, the creatures and the vehicles know none of them. A new thing that answers
+to bodies is a row of that table.
 
 **What a broken thing falls into** is debris (`src/xrGame/debris.h`), not objects of the level: boxes that fall, slide
 and rest, in one pass of PostPhysics. A body that moves looks about once a frame with two or three short rays, 192 bodies
@@ -870,6 +938,10 @@ tolerance it is held to. The last line of a record, `trace`, is a hash of every 
 long as the solver and its input do, so a change that only moves code keeps it. A change of the solver records the scenes
 again and answers for every number that left its tolerance.
 
+`VERIFY` and its relatives are empty in a release, their arguments with them: what stands inside one asks and does nothing else.
+`tools/check/asserts.py` holds every assertion of `src` to it. What has to be done is done outside, and what a release has to
+know too is `R_ASSERT` or an answer to the caller.
+
 A file may come from anywhere: an old mod, a module, a download that was cut. Its reader takes every count for what the
 file claims, not for what it holds: `IReader::fits(count, record)` and `IReader::whole` (`src/xrCore/FS.h`) say how many
 records are there. What is asked for past the end of an `IReader` or a `NET_Packet` comes as zeros, leaves it at its end and is
@@ -888,10 +960,10 @@ is made of").
 What the operating system does is asked of `src/xrCore/Platform` (threads and their priorities, the processor's
 topology, signals and waits on addresses, pages of memory, files and mapped files, atomic renames, processes, the programs
 it starts and the names it shares with them, what tells one computer from another, faults and the stacks of threads, the
-local time, libraries loaded by name) and of SDL (windows, input, display modes, the
-clipboard). The headers of the layer are one for both systems; `Platform/Windows` and `Platform/Linux` each implement
+sampling of what they do and the names of that code, the local time, libraries loaded by name, the videos the system
+decodes) and of SDL (windows, input, display modes, the clipboard). The headers of the layer are one for both systems; `Platform/Windows` and `Platform/Linux` each implement
 all of them, and CMake takes the folder of the system it builds for. A Windows header, type or macro stays inside a
-`.cpp` of that layer, of the renderer's swapchain, or of a service that has no other form (Media Foundation, the
+`.cpp` of that layer, of the renderer's swapchain, or of a service that has no other form (the pictures of a GIF, the
 installer, and `xrServices/KeyStore.cpp`: the secrets Windows keeps for the user and the key it signs a review with).
 `Common.hpp` and `xrCore.h` bring none: a module that still speaks to Windows itself (the engine, the renderer, the
 program) includes `xrCore/Platform/Windows/Headers.h` in its own precompiled header.
@@ -912,8 +984,9 @@ where a library comes from on a system in the file of that system (`XRay.Depende
 - **Text** the game reads (scripts, configs, string tables) is Windows-1251 and stays so: it is converted by the engine's
   own table (`Text/CodePage.h`), never by the system's locale. File names and everything the engine writes for itself are
   UTF-8 inside and become the system's form in the platform layer.
-- **Types and macros**: sizes are spelled (`u32`, `s64`), never `long`; no `DWORD`, `HANDLE`, `TCHAR`, `__try`,
-  `__forceinline` or `_alloca` outside the platform layer and `src/Common/Compiler.inl`, whose names stand for them.
+- **Types and macros**: sizes are spelled (`u32`, `s64`), never `long`; no `DWORD`, `HANDLE`, `TCHAR`, `HRESULT`, `__try` or
+  `__forceinline` outside the platform layer and `src/Common/Compiler.inl`, whose names stand for them. A thread sleeps by
+  `std::this_thread::sleep_for` and gives its turn away by `Platform::yield`; a library is loaded by `Platform::Library`.
   Code is standard C++23 that Clang compiles too.
 - **Libraries** are ones that exist on both systems: SDL3, Vulkan, OpenAL Soft, Jolt, LuaJIT, mimalloc, zstd, Ogg/Vorbis.
   A Windows-only one stands behind an interface with the reason written beside it. The network is asked through `xrNet`

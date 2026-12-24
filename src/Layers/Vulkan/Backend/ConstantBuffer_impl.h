@@ -30,12 +30,7 @@ IC void CConstantBuffer::set(ConstantValues& values, R_constant* C, R_constant_l
         data[3].set(A._14, A._24, A._34, A._44);
         rows = 4;
         break;
-    default:
-#ifdef DEBUG
-        xrDebug::Fatal(DEBUG_INFO, "Invalid constant run-time-type for '%s'", C->name.c_str());
-#else
-        NODEFAULT;
-#endif
+    default: return RefuseMatrix(*C);
     }
     values.update(L.index, data, rows * lineSize);
 }
@@ -118,12 +113,7 @@ IC void CConstantBuffer::seta(ConstantValues& values, R_constant* C, R_constant_
         data[3].set(A._14, A._24, A._34, A._44);
         rows = 4;
         break;
-    default:
-#ifdef DEBUG
-        xrDebug::Fatal(DEBUG_INFO, "Invalid constant run-time-type for '%s'", C->name.c_str());
-#else
-        NODEFAULT;
-#endif
+    default: return RefuseMatrix(*C);
     }
     values.update(base, data, rows * lineSize);
 }

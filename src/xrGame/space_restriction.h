@@ -16,19 +16,21 @@ class CSpaceRestrictionManager;
 class CSpaceRestriction
 {
 public:
-    // The lists of those that may not be left and of those that may not be entered.
-    CSpaceRestriction(const CSpaceRestrictionManager& manager, const shared_str& out, const shared_str& in);
+    // Those that may not be left and those that may not be entered.
+    CSpaceRestriction(const CSpaceRestrictionManager& manager, xr_vector<shared_str> out, xr_vector<shared_str> in);
     CSpaceRestriction(const CSpaceRestriction&) = delete;
     ~CSpaceRestriction() { forget(); }
 
+    // As lists, in the order of the names.
     const shared_str& out_restrictions() const { return m_out_restrictions; }
     const shared_str& in_restrictions() const { return m_in_restrictions; }
 
-    // What they come to, on any thread; who asks before it is made makes it. Nothing while one of them is not on the
-    // level: until then the others hold nobody either.
+    // What they come to, on any thread; who asks before it is made makes it or waits for whoever does. Nothing while one of
+    // them is not on the level: until then the others hold nobody either.
     const CRestrictionSnapshot* snapshot() const;
     // Has it made in the background, for those who will ask. The game thread's.
     void make_ahead();
+    bool is_being_made() const;
     bool minds(const shared_str& restrictor) const;
     // Before one of its restrictors goes from the level or another comes in its place, and after that. The game thread's,
     // while no worker asks.
@@ -37,10 +39,10 @@ public:
 
 private:
     const CSpaceRestrictionManager& m_manager;
-    const shared_str m_out_restrictions;
-    const shared_str m_in_restrictions;
     xr_vector<shared_str> m_out;
     xr_vector<shared_str> m_in;
+    const shared_str m_out_restrictions;
+    const shared_str m_in_restrictions;
 
     bool m_all_there{};
     xr_vector<const IRestrictor*> m_out_there;

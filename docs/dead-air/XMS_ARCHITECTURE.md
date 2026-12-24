@@ -582,7 +582,8 @@ own visuals, vertex and index buffers, shader table and lightmap pages. It is ma
 author (the level cut into streaming cells) or by a module for a level it does not own (a lit
 building in Cordon). **Only the picture is a piece**: collision, the AI map, the game graph and the
 spawn stay whole in the level's own files or in a module's `overlay.xcform`, `overlay.aimap` and
-`.xspawn`, composed once at the load - nothing a save refers to streams. A piece brings no sectors or
+`.xspawn`, composed once at the load - nothing a save refers to streams. Loading these by cells too
+is left for a level too large to be held whole; none there is needs it. A piece brings no sectors or
 portals: the engine's sector graph is per render context and static after the load, and `level.ltx`
 keys on sector ids, so each root of a piece becomes a child of a sector root of the level, as an
 overlay does.
@@ -643,7 +644,7 @@ trees draw as models.
 **Streaming.** A manager looks at the distances every 8 frames: a piece is wanted while the camera
 is nearer than the weather's far plane plus its radius plus 50 m, and leaves at 1.25 times that,
 after 5 seconds attached at least. The distance is the least the camera comes to on the way it goes
-while a piece is read (`PieceApproach`: its speed, and the time pieces have lately taken to come),
+while a piece is read (`CameraApproach`: its speed, and the time pieces have lately taken to come),
 so whoever drives is asked for more of what lies ahead than whoever stands. The files are read,
 checked and the device buffers made by the loaders (ASSETS.md): what should be in the picture
 already first, then the nearest by that distance, and a piece that waits moves forward as the camera

@@ -76,6 +76,8 @@ bool CCar::use_door(const SeatLook& look, const bool from_outside)
     return false;
 }
 
+float CCar::reach() const { return door_reach; }
+
 bool CCar::opens(const SeatLook& look)
 {
     const Fvector body = Fvector(look.eyes).add(look.middle).mul(0.5f);

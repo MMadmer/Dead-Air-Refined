@@ -526,3 +526,15 @@ models above. The records stay for the figures the models were judged against.
 | The seasons page | QA rig: `Run-WaterQa.ps1 -Scenario season_page` (the weather dialog: the day's row under a chosen month, greyed under the computer's and the game's calendars) | Pass (8 of 8): both calendars grey the day and say so in its hint; February has 28 days, October 31; Accept writes the month and its day; `r__season game` accepted |
 | The game's calendar | QA rig, `r__season game` before the save `trees` is loaded | Pass: the textures' folders latch once, for the save's own day (297.4), at the first load; the billboards bake that day |
 | Cost | `Run-WaterQa.ps1 -Scenario tree_look -Save trees` (QA rig, the player's settings: 2560x1440, Vulkan, Extreme, ray tracing at Ultra; the Cordon village, 1104 trees of its species), one species alone with `tools\qa\Run-TreeModelQa.ps1 -Species <id>`, `r__gpu_log`; the SpeedTree and the stock trees (`r__trees 0`) | Pass: `TREES.md`, "Cost" - the street view's frame 24.5 ms against 24.0 ms with the stock trees; the trees' G-buffer 2.02 ms there, inside the limits of `tools\qa\trees\tree_model_report.py` (frame 29.0, trees 2.9, their shadows 0.6, their CPU 0.5 ms) |
+
+## The environment, the anomalies and who is inside (1.7.0)
+
+Nothing of the overhaul of the weather, the wind, the snow, the discharges, the anomalies, the volumes and the restrictions
+has been measured in the game: what it gains is expected, not achieved, until these runs are here with their numbers. Without
+the game `env_bench`, `trigger_bench`, `nav_bench` and the suite `openness` give the cost of the parts.
+
+| Run | How | Result |
+| --- | --- | --- |
+| Time to load | `zaton` and `l05_bar` from one save each, the second load of each: the log's time of the load, `* [openness]` (made at every load), `* [snow]` (the first load cooks it), `restrictors: made` of the profile; the commit before the environment's against the head | To test: no longer than before |
+| Time of a frame | QA rig on the player's settings, 60 s each: a clear noon, and a storm with discharges among anomalies; the processor's frame with the zones of the environment, the volumes and the restrictors, the card's by `r__gpu_log 60` (`flash_map` in the frames a discharge begins) | To test: the clear noon is no dearer than before; in a storm the frame a discharge begins in stands out by no more than one far cascade of the sun |
+| Memory of the card | `r__vram_census` at the clear noon, in the first rain, in the storm and two minutes after it has dried | To test: 48 MB for the maps of the rain at 2048 while it falls or is wet, the map of the discharge while there are any, and neither at noon and after |

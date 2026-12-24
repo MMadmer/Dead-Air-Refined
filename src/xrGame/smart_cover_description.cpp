@@ -11,8 +11,8 @@
 #include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "Common/object_broker.h"
+#include "smart_cover_entry.h"
 #include "smart_cover_loophole.h"
-#include "smart_cover_object.h"
 #include "smart_cover_transition.hpp"
 
 template <typename _data_type, typename _edge_weight_type, typename _vertex_id_type, typename _edge_data_type>
@@ -43,127 +43,68 @@ IC void delete_data(const CGraphAbstract<_data_type, _edge_weight_type, _vertex_
 
 namespace smart_cover
 {
-using detail::parse_float;
-using detail::parse_string;
-using detail::parse_table;
-using detail::parse_fvector;
-using detail::parse_int;
-
-class enterable_predicate
+description::description(shared_str const& table_id) : m_table_id(table_id)
 {
-public:
-    bool operator()(loophole* const& loophole) const
+    const xr_string place = xr_string("smart_covers.descriptions.") + table_id.c_str();
+    luabind::object table;
+    if (!GEnv.ScriptEngine->function_object(place.c_str(), table, LUA_TTABLE))
     {
-        VERIFY(loophole);
-        return (loophole->enterable());
+        Msg("! There is no smart cover [%s]", place.c_str());
+        return;
     }
-};
 
-class exitable_predicate
-{
-public:
-    bool operator()(loophole* const& loophole) const
-    {
-        VERIFY(loophole);
-        return (loophole->exitable());
-    }
-};
-
-class usable_predicate
-{
-public:
-    bool operator()(loophole* const& loophole) const
-    {
-        VERIFY(loophole);
-        return (loophole->usable());
-    }
-};
-
-description::description(shared_str const& table_id)
-{
-    load_loopholes(table_id);
-    load_transitions(table_id);
+    const detail::entry source(table, table_id, place);
+    load_loopholes(source);
+    load_transitions(source);
     process_loopholes();
 }
 
-void description::load_loopholes(shared_str const& table_id)
+void description::load_loopholes(detail::entry const& source)
 {
-    string256 temp;
-    xr_strcpy(temp, "smart_covers.descriptions.");
-    xr_strcat(temp, table_id.c_str());
-    xr_strcat(temp, ".loopholes");
-    m_table_id = table_id;
+    const auto loopholes = source.table("loopholes");
+    if (!loopholes)
+        return;
 
-    luabind::object loopholes;
-    [[maybe_unused]] bool result = GEnv.ScriptEngine->function_object(temp, loopholes, LUA_TTABLE);
-    VERIFY2(result, make_string("bad or missing loopholes table in smart_cover [%s]", table_id.c_str()));
-
-    luabind::iterator it(loopholes), end;
-    const size_t count = luabind_it_distance(it, end);
-    m_loopholes.reserve(count);
-    while (it != end)
+    for (detail::entry const& table : loopholes->tables())
     {
-        const luabind::object& table = *it;
-        if (luabind::type(table) != LUA_TTABLE)
+        const shared_str id = table.string("id");
+        if (!id.size() || get_loophole(id))
         {
-            VERIFY(luabind::type(table) != LUA_TNIL);
+            Msg("! %s is left out: a loophole has an id of its own", table.place().c_str());
             continue;
         }
 
-        auto* loophole = xr_new<smart_cover::loophole>(table);
-        VERIFY(m_loopholes.end() == std::find_if(m_loopholes.begin(), m_loopholes.end(),
-            [=](smart_cover::loophole* const lh) { return loophole->id()._get() == lh->id()._get(); }));
-
-        m_loopholes.push_back(loophole);
-        ++it;
+        auto loophole = xr_make_unique<smart_cover::loophole>(id);
+        if (loophole->load(table))
+            m_loopholes.push_back(loophole.release());
+        else
+            Msg("! %s is left out: the loophole [%s] cannot be read", table.place().c_str(), id.c_str());
     }
-
-    VERIFY2(!m_loopholes.empty(), make_string("smart_cover [%s] doesn't have loopholes", m_table_id.c_str()));
-    VERIFY2(std::find_if(m_loopholes.begin(), m_loopholes.end(), usable_predicate()) != m_loopholes.end(),
-        make_string("smart_cover [%s] doesn't have usable loopholes", m_table_id.c_str()));
 }
 
-void description::process_loopholes()
+void description::load_transitions(detail::entry const& source)
 {
-    Loopholes::iterator I = m_loopholes.begin();
-    Loopholes::iterator E = m_loopholes.end();
+    const auto transitions = source.table("transitions");
+    if (!transitions)
+        return;
 
-    for (; I != E; ++I)
+    // An empty name is the world: where the way in begins and the way out ends.
+    const auto known = [this](shared_str const& id) { return (id && (!id.size() || get_loophole(id))); };
+
+    for (detail::entry const& table : transitions->tables())
     {
-        loophole* current = *I;
-        current->enterable(m_transitions.edge(transform_vertex("", true), current->id()) != nullptr);
-        current->exitable(m_transitions.edge(current->id(), transform_vertex("", false)) != nullptr);
-    }
-
-    VERIFY2(std::find_if(m_loopholes.begin(), m_loopholes.end(), enterable_predicate()) != m_loopholes.end(),
-        make_string("smart_cover [%s] doesn't have enterable loopholes", m_table_id.c_str()));
-
-    VERIFY2(std::find_if(m_loopholes.begin(), m_loopholes.end(), exitable_predicate()) != m_loopholes.end(),
-        make_string("smart_cover [%s] doesn't have exitable loopholes", m_table_id.c_str()));
-}
-
-void description::load_transitions(shared_str const& table_id)
-{
-    string256 temp;
-    xr_strcpy(temp, "smart_covers.descriptions.");
-    xr_strcat(temp, table_id.c_str());
-    xr_strcat(temp, ".transitions");
-
-    luabind::object transitions;
-    [[maybe_unused]] bool result = GEnv.ScriptEngine->function_object(temp, transitions, LUA_TTABLE);
-    VERIFY(result);
-    for (luabind::iterator I(transitions), E; I != E; ++I)
-    {
-        luabind::object table = *I;
-        if (luabind::type(table) != LUA_TTABLE)
+        const shared_str from = table.string("vertex0");
+        const shared_str to = table.string("vertex1");
+        const auto weight = table.number("weight");
+        if (!known(from) || !known(to) || !weight)
         {
-            VERIFY(luabind::type(table) != LUA_TNIL);
+            Msg("! %s is left out: a transition has a weight and leads between loopholes of its cover, not [%s] -> [%s]",
+                table.place().c_str(), from ? from.c_str() : "", to ? to.c_str() : "");
             continue;
         }
 
-        shared_str vertex_0_id = parse_vertex(table, "vertex0", true);
-        shared_str vertex_1_id = parse_vertex(table, "vertex1", false);
-        float weight = parse_float(table, "weight");
+        const shared_str vertex_0_id = transform_vertex(from, true);
+        const shared_str vertex_1_id = transform_vertex(to, false);
 
         if (!m_transitions.vertex(vertex_0_id))
             m_transitions.add_vertex(CGraphNoData(), vertex_0_id);
@@ -171,22 +112,43 @@ void description::load_transitions(shared_str const& table_id)
         if (!m_transitions.vertex(vertex_1_id))
             m_transitions.add_vertex(CGraphNoData(), vertex_1_id);
 
-        m_transitions.add_edge(vertex_0_id, vertex_1_id, weight);
-        TransitionGraph::CEdge* edge = m_transitions.edge(vertex_0_id, vertex_1_id);
-        load_actions(table, edge->data());
+        m_transitions.add_edge(vertex_0_id, vertex_1_id, *weight);
+        load_actions(table, m_transitions.edge(vertex_0_id, vertex_1_id)->data());
     }
 }
 
-void description::load_actions(luabind::object const& table, description::ActionsList& result)
+void description::load_actions(detail::entry const& source, ActionsList& result)
 {
-    luabind::object actions;
-    parse_table(table, "actions", actions);
-    for (luabind::iterator I(actions), E; I != E; ++I)
+    const auto actions = source.table("actions");
+    if (!actions)
+        return;
+
+    for (detail::entry const& table : actions->tables())
     {
-        luabind::object tmp = *I;
-        transitions::action* action = xr_new<transitions::action>(tmp);
-        result.push_back(action);
+        auto action = xr_make_unique<transitions::action>();
+        if (action->load(table))
+            result.push_back(action.release());
+        else
+            Msg("! %s is left out: an action has a condition and animations", table.place().c_str());
     }
+}
+
+void description::process_loopholes()
+{
+    bool enterable = false, exitable = false, usable = false;
+    for (loophole* current : m_loopholes)
+    {
+        current->enterable(m_transitions.edge(transform_vertex("", true), current->id()) != nullptr);
+        current->exitable(m_transitions.edge(current->id(), transform_vertex("", false)) != nullptr);
+
+        enterable |= current->enterable();
+        exitable |= current->exitable();
+        usable |= current->usable();
+    }
+
+    if (!enterable || !exitable || !usable)
+        Msg("! smart cover [%s] has no loophole to%s%s%s", m_table_id.c_str(), enterable ? "" : " enter by",
+            exitable ? "" : " leave by", usable ? "" : " act in");
 }
 
 description::~description()

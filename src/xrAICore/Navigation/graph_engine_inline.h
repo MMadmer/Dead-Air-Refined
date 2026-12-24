@@ -48,8 +48,7 @@ inline bool CGraphEngine::search(const _Graph& graph, const _index_type& start_n
         CPathManager<_Graph, CAlgorithm::CDataStorage, _Parameters, _dist_type, _index_type, _iteration_type>;
     CPathManagerGeneric path_manager;
     path_manager.setup(&graph, &algorithm().data_storage(), node_path, start_node, dest_node, parameters);
-    bool successfull = PathQueryLog::watch(graph, start_node, dest_node, node_path, parameters, algorithm().data_storage(),
-        [&] { return algorithm().find(path_manager); });
+    bool successfull = algorithm().find(path_manager);
     PathTimer.End();
     return successfull;
 }
@@ -63,8 +62,7 @@ inline bool CGraphEngine::search(const _Graph& graph, const _index_type& start_n
         CPathManager<_Graph, CAlgorithm::CDataStorage, _Parameters, _dist_type, _index_type, _iteration_type>;
     CPathManagerGeneric path_manager;
     path_manager.setup(&graph, &algorithm().data_storage(), node_path, start_node, dest_node, parameters);
-    bool successfull = PathQueryLog::watch(graph, start_node, dest_node, node_path, parameters, algorithm().data_storage(),
-        [&] { return algorithm().find(path_manager); });
+    bool successfull = algorithm().find(path_manager);
     PathTimer.End();
     return successfull;
 }

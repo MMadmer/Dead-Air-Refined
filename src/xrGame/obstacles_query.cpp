@@ -111,10 +111,8 @@ bool obstacles_query::objects_changed(const Fvector& position, const float& radi
     for (const OBSTACLE& it : obstacles())
     {
         const CGameObject* object = it.object;
-        if (!object || object->obstacle().crc() == it.crc)
-            continue;
-
-        if (object->obstacle().distance_to(position) >= radius)
+        // (The distance first: the check sum of a body that moved takes its area anew.)
+        if (!object || object->obstacle().distance_to(position) >= radius || object->obstacle().crc() == it.crc)
             continue;
 
         return true;

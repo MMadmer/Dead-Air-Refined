@@ -94,6 +94,7 @@ struct DeviceCreateInfo
     bool validation = false;        // -vkdebug: VK_LAYER_KHRONOS_validation, messages go to the log
     bool syncValidation = false;    // -vksync: synchronization validation as well (slow)
     bool stats = false;             // -vkstats: the layer's per-frame work counters in the log
+    bool strictVsync = false;       // -vsync_strict: a vsync'd present always waits for the previous one (present_pacing.h)
     bool labels = false;            // debug labels for capture tools (RenderDoc, Nsight); implied by validation
     const wchar_t* pipelineCachePath = nullptr; // file of the persistent pipeline cache, may be null
     LogSink log = nullptr;          // receives complete lines, no trailing newline
@@ -127,12 +128,12 @@ struct DeviceCreateInfo
 
 // Creates the Vulkan device and returns it behind gvk::Device / gvk::Context (immediate). The
 // reported feature level is 11_1.
-HRESULT CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Context** immediate,
+gvk::Result CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Context** immediate,
     gvk::FeatureLevel* featureLevel);
 
 // A swap chain of the window behind gvk::SwapChain. Any description is accepted; GetBuffer(0) always
 // means "the current back buffer".
-HRESULT CreateSwapChainForHwnd(gvk::Device* device, HWND hwnd, const gvk::SwapChainDesc1* desc,
+gvk::Result CreateSwapChainForHwnd(gvk::Device* device, HWND hwnd, const gvk::SwapChainDesc1* desc,
     gvk::SwapChain** swapChain);
 
 // ---- a swap chain an SDK makes (AMD FSR and NVIDIA DLSS frame generation) ---------------------------
@@ -208,6 +209,10 @@ void SetSubmitThread(gvk::Device* device, bool enabled);
 // Called around the next real present of `chain` on the thread that performs it: `end` false, then true.
 using PresentMarker = void (*)(void* token, bool end);
 void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token);
+
+// The refresh rate of the display that shows the chain, in hertz, 0 when nobody knows it: what the vsync'd presents are
+// paced by (present_pacing.h). Told whenever the window's display or its mode changes.
+void SetRefreshRate(gvk::SwapChain* chain, float hertz);
 
 // The colours of a chain follow the format of its back buffer: R10G10B10A2_UNORM is HDR10 (BT.2020, the PQ curve),
 // R16G16B16A16_FLOAT is scRGB (linear BT.709, 1.0 = 80 nits), any other is sRGB. False once the last driver chain could
@@ -372,10 +377,34 @@ bool StartStreamedEvacuation(gvk::Device* device, UINT64 block, const UINT64* si
 // The block a resource's memory lies in (0: memory of its own, or none).
 UINT64 ResourceBlock(gvk::Resource* resource);
 // Writes into the log what holds the video memory: the budget, the process's use, the allocator's blocks and every
-// resource with memory of its own by kind, by folder or name and the largest ones.
+// resource with memory of its own by kind, by folder or name and the largest ones; the memory targets share by turns.
 void LogMemoryCensus(gvk::Device* device);
-// The video memory a resource holds (0 for none, or for memory of a block it shares with nothing).
+// The video memory a resource lies in (0 for none), its share of a TransientHeap too.
 UINT64 ResourceBytes(gvk::Resource* resource);
+
+// Memory that textures share by turns: the targets of a frame, each needed by a few passes only. Which texture lies where
+// is the caller's plan: two that hold their contents at the same time never lie over one another. A texture takes its
+// memory by being used while it does not hold it - in the order of the commands, wherever they are recorded - and begins
+// undefined: its first use is a clear or a write of every pixel that is read later. From then to the first use of another
+// one over it, it is a texture like any other; before and after that a shader reads zeros from it. A texture read after
+// it lost its memory in the same frame is named in the log once.
+// The plan counts by the passes of the frame, up to 32 of them: SetFramePass says which one the commands that follow on the
+// immediate context belong to, and `passes` of a texture has a bit for each that the plan lets it be used in. A use in
+// another pass, where the plan may have given its memory away, is named in the log once.
+class TransientHeap;
+struct TransientNeeds
+{
+    UINT64 size = 0, alignment = 1;
+    UINT typeBits = 0;  // the kinds of memory it can lie in: textures of one heap have a kind in common
+    bool alone = false; // it takes no memory but its own
+};
+bool QueryTransientNeeds(gvk::Device* device, const gvk::Texture2DDesc& desc, TransientNeeds& needs);
+TransientHeap* CreateTransientHeap(gvk::Device* device, UINT64 size, UINT typeBits);
+void ReleaseTransientHeap(TransientHeap* heap); // the memory stays until its last texture is gone and the card is done
+gvk::Result CreateTransientTexture(TransientHeap* heap, UINT64 offset, UINT passes, const gvk::Texture2DDesc& desc,
+    gvk::Texture2D** texture);
+// `name` lives as long as the program. Null: no pass, the time between two frames.
+void SetFramePass(gvk::Context* context, UINT pass, const char* name);
 // The figures of all heaps kept for a crash report: NoteVideoMemory reads them (at most once a second; the swap chain's
 // present calls it), NotedVideoMemory hands the last ones over - local budget and usage, non-local budget and usage -
 // with no lock and no Vulkan call, false before the first reading or for another adapter's ids (0: any).
@@ -416,7 +445,7 @@ void RestoreComputeSection(gvk::Context* context);
 
 // A device-local buffer of the lane: device address, build input, 256-byte aligned, readable and writable by
 // shaders through its address or a bindless slot; `data` fills it before the next submission (null: zeros).
-HRESULT CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const char* name, gvk::Buffer** out);
+gvk::Result CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const char* name, gvk::Buffer** out);
 // Writes a part of a buffer created without data, before its first use: a large one is made and filled piece by piece,
 // so its bytes never stand in memory all at once. Any thread; offsets and sizes are multiples of four.
 void FillNewBuffer(gvk::Buffer* buffer, UINT64 offset, const void* data, UINT64 size);
@@ -471,7 +500,7 @@ void ReleaseAccel(Accel* accel); // once the GPU finished the work recorded so f
 UINT64 AccelAddress(const Accel* accel);
 // The scene as a pass binds it (an SRV slot). The view holds the structure's storage, not the structure: release the
 // view before the structure.
-HRESULT CreateAccelView(Accel* accel, gvk::ShaderResourceView** view);
+gvk::Result CreateAccelView(Accel* accel, gvk::ShaderResourceView** view);
 // Records one build on the immediate context (no rendering open); nothing orders it after earlier work or before
 // later work but AccelBarrier. `instances`: VkAccelerationStructureInstanceKHR records (gvk::RaytracingInstanceDesc's
 // layout), 16-byte aligned.
@@ -577,6 +606,7 @@ using impl::SetNextPresentId;
 using impl::SetSubmitThread;
 using impl::PresentMarker;
 using impl::SetPresentMarker;
+using impl::SetRefreshRate;
 using impl::CarriesOutput;
 using impl::SwapChainGeneration;
 using impl::AntiLagStage;
@@ -598,6 +628,13 @@ using impl::StreamedAllocations;
 using impl::StreamedAllocationsMode;
 using impl::StreamedEvacuation;
 using impl::StreamedEvacuationCandidate;
+using impl::TransientHeap;
+using impl::TransientNeeds;
+using impl::QueryTransientNeeds;
+using impl::CreateTransientHeap;
+using impl::ReleaseTransientHeap;
+using impl::CreateTransientTexture;
+using impl::SetFramePass;
 using impl::StartStreamedEvacuation;
 using impl::ResourceBlock;
 using impl::LogMemoryCensus;

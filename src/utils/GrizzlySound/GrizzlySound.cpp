@@ -86,7 +86,7 @@ int listen_to_scenes(const std::vector<std::string>& scenes)
         if (listen(scene.c_str(), stats))
             printf("%s: at the end %u voices, %u of them from streams; %u streams ran dry, %u voices were cut off; a look "
                    "of the mixer took %.2f ms at most\n",
-                scene.c_str(), stats._rendered, stats._streams, stats._dry, stats._cut, stats._mixer);
+                scene.c_str(), stats._rendered, stats._streams, stats._dry, stats._cut, stats._mixer_longest);
         else
         {
             printf("%s: cannot be played\n", scene.c_str());

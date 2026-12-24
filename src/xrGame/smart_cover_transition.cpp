@@ -8,57 +8,53 @@
 #include "pch_script.h"
 #include "smart_cover_transition.hpp"
 #include "smart_cover_transition_animation.hpp"
-#include "smart_cover_detail.h"
+#include "smart_cover_entry.h"
 #include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "Common/object_broker.h"
 
 namespace smart_cover::transitions
 {
-using smart_cover::detail::parse_table;
-using smart_cover::detail::parse_string;
-using smart_cover::detail::parse_fvector;
-using smart_cover::detail::parse_int;
-
-action::action(luabind::object const& table)
+bool action::load(detail::entry const& source)
 {
-    VERIFY(luabind::type(table) == LUA_TTABLE);
+    m_precondition_functor = source.string("precondition_functor");
+    if (source.has("precondition_params"))
+        m_precondition_params = source.string("precondition_params");
 
-    m_precondition_functor = parse_string(table, "precondition_functor");
-    m_precondition_params = parse_string(table, "precondition_params");
+    const auto animations = source.table("actions");
+    if (!m_precondition_functor || !animations)
+        return (false);
 
-    luabind::object anim_table;
-    parse_table(table, "actions", anim_table);
-    load_animations(anim_table);
+    for (detail::entry const& table : animations->tables())
+    {
+        const auto position = table.vector("position");
+        const auto state = MonsterSpace::EBodyState(iFloor(table.number("body_state").value_or(-1.f)));
+        if (!position || (state != MonsterSpace::eBodyStateCrouch && state != MonsterSpace::eBodyStateStand))
+        {
+            Msg("! %s is left out: an animation has a position and a body state", table.place().c_str());
+            continue;
+        }
+
+        // A transition without the name of an animation is walked.
+        const shared_str animation = table.has("animation") ? table.string("animation") : shared_str();
+        m_animations.push_back(xr_new<animation_action>(*position, animation, state));
+    }
+    return (!m_animations.empty());
 }
 
 action::~action() { delete_data(m_animations); }
 bool action::applicable() const
 {
     luabind::functor<bool> functor;
-
-    R_ASSERT2(GEnv.ScriptEngine->functor(m_precondition_functor.c_str(), functor),
-        make_string("failed to get [%s]", m_precondition_functor.c_str()));
+    if (!GEnv.ScriptEngine->functor(m_precondition_functor.c_str(), functor))
+    {
+        if (!std::exchange(m_missing_functor_named, true))
+            Msg("! A transition of a smart cover asks [%s], which is no function: it is not taken",
+                m_precondition_functor.c_str());
+        return (false);
+    }
 
     return (functor(m_precondition_params.c_str()));
-}
-
-void action::load_animations(luabind::object const& table)
-{
-    luabind::iterator it(table), end;
-    const size_t count = luabind_it_distance(it, end);
-    m_animations.reserve(count);
-    while (it != end)
-    {
-        auto tmp = *it;
-        const Fvector pos = parse_fvector(tmp, "position");
-        const shared_str anim_id = parse_string(tmp, "animation");
-        const auto body_state = (MonsterSpace::EBodyState)parse_int(tmp, "body_state");
-        const auto movement_type = (MonsterSpace::EMovementType)parse_int(tmp, "movement_type");
-        auto* animation = xr_new<animation_action>(pos, anim_id, body_state, movement_type);
-        m_animations.push_back(animation);
-        ++it;
-    }
 }
 
 class body_state_predicate

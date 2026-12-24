@@ -432,15 +432,12 @@ bool Process(float budget_milliseconds)
     if (!s_navigation)
         return true;
     const bool done = s_navigation->process(budget_milliseconds);
+    if (ai().get_level_graph())
+        ai().level_graph().refresh_pieces();
     if (done)
         s_navigation->repath();
     return done;
 }
 
-void Finish()
-{
-    Process(flt_max);
-    if (s_navigation)
-        ai().level_graph().build_pieces();
-}
+void Finish() { Process(flt_max); }
 } // namespace VoxelGame::Nav

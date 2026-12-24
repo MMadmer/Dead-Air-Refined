@@ -64,7 +64,6 @@ private:
         Fvector const& position, float radius, _evaluator_type& evaluator, const _restrictor_type& restrictor) const;
 
     void change(const xr_vector<CCoverPoint*>& removed, xr_vector<CCoverPoint> added);
-    SmartCovers::const_iterator find_smart_cover(shared_str const& cover_id) const;
 
 public:
     CCoverManager();
@@ -86,8 +85,8 @@ public:
     IC void finalize(const CCoverPoint*) const;
     Cover const* add_smart_cover(LPCSTR table_name, smart_cover::object const& object, bool const& is_combat_cover,
         bool const& can_fire, luabind::adl::object const& loopholes);
+    // Null when the level has none of the name.
     Cover* smart_cover(shared_str const& cover_id) const;
-    bool has_smart_cover(shared_str const& cover_id) const;
 };
 
 #include "cover_manager_inline.h"

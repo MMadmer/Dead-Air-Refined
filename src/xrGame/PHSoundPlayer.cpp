@@ -9,18 +9,16 @@ CPHSoundPlayer::~CPHSoundPlayer()
     m_object = nullptr;
 }
 
-void CPHSoundPlayer::Play(SGameMtlPair* mtl_pair, const Fvector& pos)
+void CPHSoundPlayer::Play(SGameMtlPair& pair, const Fvector& pos, const float volume)
 {
-    if (!m_sound._feedback())
-    {
-        Fvector vel;
-        m_object->PHGetLinearVell(vel);
-        if (vel.square_magnitude() > 0.01f)
-        {
-            VERIFY2(!mtl_pair->CollideSounds.empty(), mtl_pair->dbg_Name());
-            ref_sound& randSound = mtl_pair->next_collide_sound();
-            m_sound.clone(randSound, st_Effect, sg_SourceType);
-            m_sound.play_at_pos(smart_cast<CPhysicsShellHolder*>(m_object), pos);
-        }
-    }
+    if (m_sound._feedback())
+        return;
+    Fvector vel;
+    m_object->PHGetLinearVell(vel);
+    if (vel.square_magnitude() <= 0.01f)
+        return;
+    VERIFY2(!pair.CollideSounds.empty(), pair.dbg_Name());
+    m_sound.clone(pair.next_collide_sound(), st_Effect, sg_SourceType);
+    m_sound.play_at_pos(m_object, pos);
+    m_sound.set_volume(volume);
 }

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "SoundAcoustics.h"
+#include "SoundPace.h"
 
 #include "xrCore/_random.h"
 
@@ -130,6 +131,7 @@ private:
     bool m_is_authored{}, m_settled{};
     SoundRoom m_aim;
     SoundRoomProbe m_near, m_far;
+    SoundPace m_near_pace, m_far_pace;
     Fvector m_near_at{ flt_max, flt_max, flt_max };
     int m_far_cell{ -1 };
 

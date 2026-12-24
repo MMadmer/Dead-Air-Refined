@@ -8,36 +8,32 @@
 #include "da_ffx_vk.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "da_streamline.h"
+#include "xrCore/Platform/Library.h"
+#include "xrCore/Platform/System.h"
 
 namespace xray::render
 {
 namespace
 {
-// A DLL next to the executable, by its absolute path (null when the name does not fit or it cannot be loaded).
-HMODULE load_beside_exe(const wchar_t* name)
-{
-    wchar_t path[MAX_PATH]{};
-    const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
-    wchar_t* slash = length && length < MAX_PATH ? wcsrchr(path, L'\\') : nullptr;
-    if (!slash || wcscpy_s(slash + 1, MAX_PATH - size_t(slash + 1 - path), name))
-        return nullptr;
-    return LoadLibraryW(path);
-}
-
 // The loader, loaded once and never unloaded (contexts and their threads may outlive any owner). Null when it is
 // missing or incomplete: FSR is off then.
 const ffxFunctions* load_runtime()
 {
     static ffxFunctions functions{};
     static const ffxFunctions* loaded = []() -> const ffxFunctions* {
-        const HMODULE module = load_beside_exe(L"amd_fidelityfx_loader_vk.dll");
-        if (!module)
+        const Platform::Library runtime = Platform::Library::beside_program("amd_fidelityfx_loader_vk.dll");
+        if (!runtime)
         {
-            Msg("~ [FFX] amd_fidelityfx_loader_vk.dll cannot be loaded (error %u): AMD FSR is off on Vulkan",
-                u32(GetLastError()));
+            Msg("~ [FFX] amd_fidelityfx_loader_vk.dll cannot be loaded (%s): AMD FSR is off on Vulkan",
+                Platform::error_text(Platform::last_error()).c_str());
             return nullptr;
         }
-        ffxLoadFunctions(&functions, module);
+        runtime.stay_loaded();
+        functions.CreateContext = runtime.find<PfnFfxCreateContext>("ffxCreateContext");
+        functions.DestroyContext = runtime.find<PfnFfxDestroyContext>("ffxDestroyContext");
+        functions.Configure = runtime.find<PfnFfxConfigure>("ffxConfigure");
+        functions.Query = runtime.find<PfnFfxQuery>("ffxQuery");
+        functions.Dispatch = runtime.find<PfnFfxDispatch>("ffxDispatch");
         if (!functions.CreateContext || !functions.DestroyContext || !functions.Query || !functions.Dispatch)
         {
             Msg("! [FFX] amd_fidelityfx_loader_vk.dll lacks ffx-api entry points: AMD FSR is off on Vulkan");
@@ -96,49 +92,24 @@ void da_ffx_vk_route_swapchain()
     if (routed || !load_runtime())
         return;
     routed = true;
-    // The loader loads the same file by the same name later and gets this module.
-    const HMODULE fg = load_beside_exe(L"amd_fidelityfx_framegeneration_vk.dll");
-    if (!fg)
+    // The loader loads the same file by the same name later and gets this library.
+    const Platform::Library frames = Platform::Library::beside_program("amd_fidelityfx_framegeneration_vk.dll");
+    if (!frames)
         return;
-    static constexpr pcstr names[] = { "vkCreateSwapchainKHR", "vkDestroySwapchainKHR", "vkGetSwapchainImagesKHR",
-        "vkAcquireNextImageKHR", "vkQueuePresentKHR", "vkDeviceWaitIdle", "vkQueueWaitIdle" };
-    u32 patched = 0, waits = 0;
-    BYTE* base = reinterpret_cast<BYTE*>(fg);
-    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-    const IMAGE_DATA_DIRECTORY& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-    if (!dir.VirtualAddress)
-        return;
-    for (auto* imp = reinterpret_cast<const IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); imp->Name; ++imp)
-    {
-        if (_stricmp(reinterpret_cast<const char*>(base + imp->Name), "vulkan-1.dll") || !imp->OriginalFirstThunk)
-            continue;
-        const auto* lookup = reinterpret_cast<const IMAGE_THUNK_DATA*>(base + imp->OriginalFirstThunk);
-        auto* slot = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imp->FirstThunk);
-        for (; lookup->u1.AddressOfData; ++lookup, ++slot)
-        {
-            if (IMAGE_SNAP_BY_ORDINAL(lookup->u1.Ordinal))
-                continue;
-            const auto* byName = reinterpret_cast<const IMAGE_IMPORT_BY_NAME*>(base + lookup->u1.AddressOfData);
-            const char* name = reinterpret_cast<const char*>(byName->Name);
-            if (std::none_of(std::begin(names), std::end(names), [&](pcstr n) { return !xr_strcmp(n, name); }))
-                continue;
-            // its presenter thread's presents and chains wait their turn with every other of the process
-            void* wait = gvk::SdkWaitFunction(HW.pDevice, name);
-            void* gated = wait ? nullptr : gvk::SwapChainGateFunction(HW.pDevice, name);
-            void* proxy = wait ? wait : gated ? gated : da_streamline_vk_device_proc(name);
-            if (!proxy)
-                continue;
-            DWORD old = 0;
-            if (!VirtualProtect(&slot->u1.Function, sizeof(slot->u1.Function), PAGE_READWRITE, &old))
-                continue;
-            slot->u1.Function = reinterpret_cast<ULONG_PTR>(proxy);
-            VirtualProtect(&slot->u1.Function, sizeof(slot->u1.Function), old, &old);
-            ++(wait ? waits : patched);
-        }
-    }
-    if (patched)
-        Msg("* [FFX] the runtime's swap chain calls go through the layer's gate or Streamline (%u)", patched);
+    frames.stay_loaded();
+    constexpr pcstr vulkan = "vulkan-1.dll";
+    const u32 waits = frames.redirect_calls(vulkan, [](pcstr name) { return gvk::SdkWaitFunction(HW.pDevice, name); });
+    // Its presenter thread's presents and chains wait their turn with every other of the process
+    const u32 calls = frames.redirect_calls(vulkan, [](pcstr name) -> void* {
+        static constexpr pcstr names[] = {"vkCreateSwapchainKHR", "vkDestroySwapchainKHR", "vkGetSwapchainImagesKHR",
+            "vkAcquireNextImageKHR", "vkQueuePresentKHR"};
+        if (std::ranges::none_of(names, [&](pcstr known) { return !xr_strcmp(known, name); }))
+            return nullptr;
+        void* const gated = gvk::SwapChainGateFunction(HW.pDevice, name);
+        return gated ? gated : da_streamline_vk_device_proc(name);
+    });
+    if (calls)
+        Msg("* [FFX] the runtime's swap chain calls go through the layer's gate or Streamline (%u)", calls);
     if (waits)
         Msg("* [FFX] the runtime's idle waits are the layer's (%u)", waits);
 }

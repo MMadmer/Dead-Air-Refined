@@ -18,8 +18,8 @@ add_compile_options(
     /wd4201 # nonstandard extension used : nameless struct/union
 )
 
-# A commit gives the same Release program at any time: what would be the hour of its build is a hash of what it holds, and the
-# path of its symbols is their name.
+# The time in the head of a Release program is a hash of what it holds, not the hour of its build, and the path of its symbols
+# is their name.
 add_compile_options("$<$<AND:$<CONFIG:Release>,$<COMPILE_LANGUAGE:C,CXX>>:/Brepro>")
 add_link_options("$<$<CONFIG:Release>:/Brepro;/PDBALTPATH:%_PDB%>")
 

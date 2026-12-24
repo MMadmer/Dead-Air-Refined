@@ -35,8 +35,6 @@ namespace smart_cover
 using namespace MonsterSpace;
 using namespace StalkerDecisionSpace;
 
-shared_str transform_vertex(shared_str const& vertex_id, bool const& in);
-
 //////////////////////////////////////////////////////////////////////////
 // action_base
 //////////////////////////////////////////////////////////////////////////
@@ -71,26 +69,16 @@ void change_loophole::finalize()
 
 void change_loophole::select_animation(shared_str& result)
 {
-    if (!object().movement().exit_transition())
+    stalker_movement_manager_smart_cover& movement = object().movement();
+    if (movement.exit_transition())
     {
-        result = object().movement().selected_transition_animation().animation_id();
+        transitions::action const* const transition = movement.current_transition();
+        result = transition ? transition->animation(movement.target_body_state()).animation_id() : shared_str();
         return;
     }
 
-    transitions::animation_action const& animation =
-        object().movement().current_transition().animation(object().movement().target_body_state());
-    VERIFY(object().movement().current_params().cover());
-    [[maybe_unused]] auto const& cover = *object().movement().current_params().cover();
-    [[maybe_unused]] shared_str const& cover_loophole_id = object().movement().current_params().cover_loophole_id();
-
-    VERIFY2(cover.get_description()->transitions().edge(cover_loophole_id, smart_cover::transform_vertex("", false)),
-        make_string("current loophole_id[%s], next_loophole_id[%s]", cover_loophole_id.c_str(),
-            smart_cover::transform_vertex("", false).c_str()));
-    VERIFY2(
-        animation.has_animation(), make_string("cover[%s], transition[%s][%s] has no animation", cover.id().c_str(),
-                                       cover_loophole_id.c_str(), smart_cover::transform_vertex("", false).c_str()));
-
-    result = animation.animation_id();
+    transitions::animation_action const* const animation = movement.selected_transition_animation();
+    result = animation ? animation->animation_id() : shared_str();
 }
 
 void change_loophole::on_animation_end()
@@ -139,7 +127,7 @@ void exit::initialize()
 {
     inherited::initialize();
 
-    if (!object().movement().selected_transition_animation().has_animation())
+    if (!object().movement().next_step_animated())
         return;
 
     object().sight().enable(false);
@@ -149,7 +137,7 @@ void exit::execute()
 {
     inherited::execute();
 
-    if (object().movement().selected_transition_animation().has_animation())
+    if (object().movement().next_step_animated())
         return;
 
     setup_orientation();
@@ -162,11 +150,11 @@ void exit::finalize()
     inherited::finalize();
 }
 
-bool exit::is_animated_action() { return (object().movement().selected_transition_animation().has_animation()); }
+bool exit::is_animated_action() { return (object().movement().next_step_animated()); }
 void exit::select_animation(shared_str& result)
 {
-    VERIFY(object().movement().selected_transition_animation().has_animation());
-    result = object().movement().selected_transition_animation().animation_id();
+    transitions::animation_action const* const animation = object().movement().selected_transition_animation();
+    result = animation ? animation->animation_id() : shared_str();
 }
 
 void exit::on_animation_end()

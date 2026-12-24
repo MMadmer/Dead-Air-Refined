@@ -3,7 +3,6 @@
 #include "physics_shell_animated.h"
 #include "xrCore/Animation/Blends.h"
 
-
 class interactive_animation : public physics_shell_animated
 {
     using inherited = physics_shell_animated;

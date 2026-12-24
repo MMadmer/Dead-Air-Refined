@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "limb_holds.h"
+#include "seats/ControlPace.h"
 #include "xrCommon/xr_vector.h"
 #include "xrCore/xrCore.h"
 #include "xrCore/xrstring.h"
@@ -11,7 +13,7 @@ class CInifile;
 
 enum class SeatRole : u8
 {
-    Driver, // moves the object
+    Driver, // moves the object, where its host drives
     Gunner, // aims and fires its weapon
     Passenger,
 };
@@ -46,6 +48,20 @@ struct SeatDef
         Poses,
     };
     xr_vector<shared_str> poses[Poses];
+
+    // Where a hand or a foot is whatever the motion says: its bone in the frame of a bone of the object, of the steering
+    // wheel or of a pedal, and it goes with that one. Without a bone it is where the motion has it.
+    struct Anchor
+    {
+        shared_str bone;
+        Fvector offset{};
+        Fvector angle{}; // heading, pitch, bank, radians
+        bool turned{}; // the angle is said; else the limb is turned as the motion has it
+    };
+    Anchor anchors[LimbHolds::Limbs];
+
+    ControlPace pace;
+    float damage_share{1.f}; // so much of a hit on the one who sits comes through to him
 
     bool allow_weapon{}; // the hands stay free for what they carry
     bool lock_enter{};

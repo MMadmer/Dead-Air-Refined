@@ -14,7 +14,9 @@ constexpr float OUTSIDE = 40.f; // metres to where a side is judged by what stan
 constexpr float ABOVE = 60.f;   // metres over a place that has nothing over it
 constexpr float OFF_A_WALL = .2f;
 constexpr float STEEPEST = .8f; // of the sides, the sine; what is steeper is overhead
-constexpr u32 RAYS_OF_AN_UPDATE = 14;
+constexpr u32 RAYS_OF_AN_UPDATE = 14; // at most
+constexpr float SKY_RAYS = 875.f, SKY_RAYS_STANDING = 220.f; // a second: while he moves, and once all is asked
+constexpr float STANDS = .25f; // metres
 constexpr float GLIDE = .3f; // seconds to 63 % of a change
 constexpr float SILENT = 1e-9f;
 constexpr float FULL_TURN = 2.f * std::numbers::pi_v<float>;
@@ -34,7 +36,15 @@ void SoundSky::update(const SoundGeometry& geometry, const Fvector& listener, fl
             reset();
         return;
     }
-    const u32 rays = m_known ? RAYS_OF_AN_UPDATE : RAYS;
+    const u32 state = geometry.state();
+    if (std::exchange(m_state, state) != state || m_at.distance_to(listener) > STANDS)
+    {
+        m_at = listener;
+        m_to_ask = 2 * RAYS;
+    }
+    const u32 rays =
+        m_known ? m_pace.take(dt, m_to_ask ? SKY_RAYS : SKY_RAYS_STANDING, RAYS_OF_AN_UPDATE) : RAYS;
+    m_to_ask -= std::min(m_to_ask, rays);
     for (u32 i = 0; i < rays; ++i)
     {
         trace(geometry, listener, m_done);

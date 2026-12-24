@@ -95,7 +95,7 @@ bool stalker_movement_manager_obstacles::can_build_restricted_path(const obstacl
     }
 
     m_failed_to_build_path = !profile().space->search({.from = object().ai_location().level_vertex_id(),
-        .to = level_path().dest_vertex_id(), .links = profile().links, .visits = 4096}, m_temp_path);
+        .to = level_path().dest_vertex_id(), .links = profile().links}, 4096, m_temp_path);
 
     remove_border(query);
 
@@ -112,6 +112,10 @@ Fvector stalker_movement_manager_obstacles::move_past_obstacles(GroundDrive& dri
         if (!m_dynamic_obstacles.movement_enabled())
             return stand_on_path(drive, time_delta);
     }
+
+    // A search that takes several frames keeps to what it knows of the obstacles.
+    if (route().is_under_way())
+        return drive.follow(time_delta);
 
     m_static_obstacles.update();
 

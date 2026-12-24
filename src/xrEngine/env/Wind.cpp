@@ -138,6 +138,12 @@ Fvector WindFrame::BreezeAt(const Fvector& pos, float height_above_ground) const
     return v;
 }
 
+float WindFrame::StrongestBreeze(float height_above_ground) const
+{
+    return SpeedMs() * da_wind_field_amp(1.f) * da_wind_profile(height_above_ground, roughness) +
+        surge.magnitude() * DA_WS_SPEED;
+}
+
 Fvector WindFrame::StirAt(const Fvector& pos, float sky) const { return sources.PushAt(pos, sky).mul(DA_WS_SPEED); }
 
 Fvector WindFrame::At(const Fvector& pos, float height_above_ground) const
@@ -381,8 +387,9 @@ float Wind::FeelSurges()
         if (s.what.radius > 0.f && s.what.pos.distance_to_sqr(Device.vCameraPosition) > _sqr(s.what.radius))
             continue;
         const float k = age < s.what.rise ? age / s.what.rise : (past > 0.f ? 1.f - past / s.what.fall : 1.f);
-        strongest = std::max(strongest, clampr(s.what.strength, 0.f, 1.f) * k);
-        m_now.surge.mad(s.what.direction, k);
+        const float strength = clampr(s.what.strength, 0.f, 1.f) * k;
+        strongest = std::max(strongest, strength);
+        m_now.surge.mad(s.what.direction, strength);
     }
     return strongest;
 }

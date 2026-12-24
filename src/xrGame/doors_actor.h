@@ -8,7 +8,7 @@
 #define DOORS_ACTOR_H_INCLUDED
 
 #include "Common/Noncopyable.hpp"
-#include "xrCore/buffer_vector.h"
+#include "xrCore/Memory/Scratch.h"
 #include "doors.h"
 
 class CCustomMonster;
@@ -32,7 +32,7 @@ public:
 #endif // #ifdef DEBUG
 
 private:
-    using temp_doors_type = buffer_vector<door*>;
+    using temp_doors_type = ScratchVector<door*>;
 
 private:
     bool add_new_door(float average_speed, door* door, doors_type const& processed_doors, doors_type& locked_doors,

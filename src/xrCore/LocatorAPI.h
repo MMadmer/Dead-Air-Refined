@@ -226,6 +226,9 @@ public:
     pcstr update_path(string_path& dest, pcstr initial, pcstr src, bool crashOnNotFound = true);
 
     size_t file_list(FS_FileSet& dest, pcstr path, u32 flags = FS_ListFiles, pcstr mask = nullptr);
+    // The whole names of everything that begins with `prefix`, a path in lower case, in the order of their bytes. A name
+    // stays where it is for as long as the program runs. Any thread may ask.
+    xr_vector<pcstr> names_beginning_with(pcstr prefix);
 
     void unload_archive(archive& A);
 

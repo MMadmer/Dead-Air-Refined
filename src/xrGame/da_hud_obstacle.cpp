@@ -93,16 +93,16 @@ void hud_obstacle::reset()
     m_shot_hold = m_depth = m_speed = 0.f;
 }
 
-bool hud_obstacle::serves(const CHudItem& item) const
+bool hud_obstacle::serves(const InHands& item) const
 {
     return g_hud_wall_reaction && m_enabled && item.HudMeetsObstacles();
 }
 
 void hud_obstacle::apply(const attachable_hud_item& item, const Fmatrix& view, float aim, Fmatrix& trans)
 {
-    const CHudItem& held = *item.m_parent_hud_item;
+    const InHands& held = *item.m_parent_hud_item;
     CActor* actor = Actor();
-    if (!serves(held) || !actor || held.object().H_Parent() != actor || !actor->HUDview() ||
+    if (!serves(held) || !actor || held.HoldingActor() != actor || !actor->HUDview() ||
         GamePersistent().GetHudTuner().is_active())
     {
         reset();

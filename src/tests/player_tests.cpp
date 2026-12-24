@@ -249,7 +249,7 @@ MoveMode next_mode(MoveMode mode, const MoveFacts& facts)
 }
 } // namespace
 
-TEST(player, every_mode_of_movement_is_reached_and_every_one_but_death_is_left)
+TEST(player, every_mode_of_movement_is_reached_and_left)
 {
     const xr_vector<EveryFact> facts = every_fact();
     const auto reach = [&facts](u32 from)
@@ -266,10 +266,8 @@ TEST(player, every_mode_of_movement_is_reached_and_every_one_but_death_is_left)
         return reached;
     };
     constexpr u32 all = (1u << u32(MoveMode::Count)) - 1;
-    constexpr u32 dead = 1u << u32(MoveMode::Dead);
-    CHECK(reach(1u << u32(MoveMode::Ground)) == all);
     for (u32 mode = 0; mode < u32(MoveMode::Count); ++mode)
-        CHECK(reach(1u << mode) == (MoveMode(mode) == MoveMode::Dead ? dead : all));
+        CHECK(reach(1u << mode) == all);
 }
 
 // Whatever is so, the movement comes to rest in one mode and does not run round the table.
@@ -289,7 +287,7 @@ TEST(player, the_table_of_modes_settles_under_any_facts)
                 now.climbs &= at == MoveMode::Climb;
             }
             CHECK(steps <= u32(MoveMode::Count));
-            if (MoveMode(mode) == MoveMode::Dead || !fact.sense.alive)
+            if (!fact.sense.alive)
                 CHECK(at == MoveMode::Dead);
             else if (fact.sense.seated)
                 CHECK(at == MoveMode::Seat);
@@ -503,9 +501,31 @@ TEST(player, a_seat_and_death_end_what_the_body_did)
     walker.sense.alive = false;
     walker.movement.Follow(walker.sense);
     CHECK(walker.movement.Bits() == 0 && walker.movement.Switched() == 0);
-    walker.sense.alive = true;
+    walker.Update(mcFwd | mcJump);
+    CHECK(walker.movement.Mode() == MoveMode::Dead && walker.movement.Bits() == 0 && !walker.request.jumps);
+}
+
+// A script may give a killed one his health back: a dead turn between two living ones costs him nothing.
+TEST(player, who_lives_again_walks_again)
+{
+    Walker walker;
+    walker.Update(mcFwd);
+    walker.sense.alive = false;
     walker.Update(mcFwd);
     CHECK(walker.movement.Mode() == MoveMode::Dead);
+    walker.sense.alive = true;
+    walker.Update(mcFwd);
+    CHECK(walker.movement.Mode() == MoveMode::Ground);
+    CHECK((walker.movement.Bits() & mcFwd) && walker.request.paced);
+    walker.Update(mcFwd | mcCrouch);
+    CHECK(walker.movement.Posture() == Stance::Crouched);
+
+    // Killed in a seat and still in it, he is in it again.
+    walker.sense.alive = false;
+    walker.Update(0);
+    walker.sense.alive = walker.sense.seated = true;
+    walker.Update(0);
+    CHECK(walker.movement.Mode() == MoveMode::Seat);
 }
 
 TEST(player, a_climb_carries_the_body_for_as_long_as_it_is_placed)

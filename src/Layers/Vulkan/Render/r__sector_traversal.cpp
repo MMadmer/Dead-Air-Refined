@@ -6,17 +6,11 @@
 namespace xray::render
 {
 CPortalTraverser::CPortalTraverser() { i_marker = 0xffffffff; }
-#ifdef DEBUG
-xr_vector<IRender_Sector*> dbg_sectors;
-#endif
 
 void CPortalTraverser::traverse(IRender_Sector* start, CFrustum& F, Fvector& vBase, Fmatrix& mXFORM, u32 options, u32 context_id)
 {
     VERIFY(context_id < R__NUM_CONTEXTS);
     i_context = context_id;
-
-    Fmatrix m_viewport_01 = {1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
-        1.f / 2.f + 0 + 0, 1.f / 2.f + 0 + 0, 0.0f, 1.0f};
 
     if (options & VQ_FADE)
     {
@@ -29,34 +23,10 @@ void CPortalTraverser::traverse(IRender_Sector* start, CFrustum& F, Fvector& vBa
     i_options = options;
     i_vBase = vBase;
     i_mXFORM = mXFORM;
-    i_mXFORM_01.mul(m_viewport_01, mXFORM);
     i_start = (CSector*)start;
     r_sectors.clear();
-    _scissor scissor;
-    scissor.set(0, 0, 1, 1);
-    scissor.depth = 0;
     i_near = VIEWPORT_NEAR + EPS_L;
-    traverse_sector(i_start, F, scissor);
-
-    if (options & VQ_SCISSOR)
-    {
-        // dbg_sectors					= r_sectors;
-        // merge scissor info
-        for (u32 s = 0; s < r_sectors.size(); s++)
-        {
-            CSector* S = (CSector*)r_sectors[s];
-            auto& merged = S->r_scissor_merged[i_context];
-            const auto& scissors = S->r_scissors[i_context];
-            merged.invalidate();
-            merged.depth = flt_max;
-            for (u32 it = 0; it < scissors.size(); it++)
-            {
-                merged.merge(scissors[it]);
-                if (scissors[it].depth < merged.depth)
-                    merged.depth = scissors[it].depth;
-            }
-        }
-    }
+    traverse_sector(i_start, F);
 }
 
 void CPortalTraverser::fade_portal(CPortal* _p, float ssa)
@@ -135,38 +105,7 @@ void CPortalTraverser::fade_render()
     f_portals.clear();
 }
 
-#ifdef DEBUG
-void CPortalTraverser::dbg_draw()
-{
-    RCache.OnFrameEnd();
-
-    RCache.set_xform_world(Fidentity);
-    RCache.set_xform_view(Fidentity);
-    RCache.set_xform_project(Fidentity);
-    RCache.set_Shader(RImplementation.m_WireShader);
-    RCache.set_c("tfactor", 1.f, 1.f, 1.f, 1.f);
-
-    for (u32 s = 0; s < dbg_sectors.size(); s++)
-    {
-        CSector* S = (CSector*)dbg_sectors[s];
-        FVF::L verts[5];
-        Fbox2 bb = S->r_scissor_merged[i_context];
-        bb.min.x = bb.min.x * 2 - 1;
-        bb.max.x = bb.max.x * 2 - 1;
-        bb.min.y = (1 - bb.min.y) * 2 - 1;
-        bb.max.y = (1 - bb.max.y) * 2 - 1;
-
-        verts[0].set(bb.min.x, bb.min.y, EPS, 0xffffffff);
-        verts[1].set(bb.max.x, bb.min.y, EPS, 0xffffffff);
-        verts[2].set(bb.max.x, bb.max.y, EPS, 0xffffffff);
-        verts[3].set(bb.min.x, bb.max.y, EPS, 0xffffffff);
-        verts[4].set(bb.min.x, bb.min.y, EPS, 0xffffffff);
-        RCache.dbg_Draw(gvk::PT_LINESTRIP, verts, 4);
-    }
-}
-#endif
-
-void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R_scissor)
+void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F)
 {
     // Register traversal process sector
     if (sector->r_marker[i_context] != i_marker)
@@ -174,10 +113,8 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R
         sector->r_marker[i_context] = i_marker;
         r_sectors.push_back(sector);
         sector->r_frustums[i_context].clear();
-        sector->r_scissors[i_context].clear();
     }
     sector->r_frustums[i_context].push_back(F);
-    sector->r_scissors[i_context].push_back(R_scissor);
 
     // Search visible portals and go through them
     sPoly S, D;
@@ -207,7 +144,7 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R
         {
             ++walk.visits;
             walk.on_path = true;
-            traverse_sector(pSector, F, R_scissor);
+            traverse_sector(pSector, F);
             walk.on_path = false;
             continue;
         }
@@ -245,97 +182,15 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R
         if (!P)
             continue;
 
-        // Scissor and optimized HOM-testing
-        _scissor scissor;
-        if (i_options & CPortalTraverser::VQ_SCISSOR)
-        {
-            // Build scissor rectangle in projection-space
-            Fbox2 bb;
-            bb.invalidate();
-            float depth = flt_max;
-            sPoly& p = *P;
-            for (u32 vit = 0; vit < p.size(); vit++)
-            {
-                Fvector4 t;
-                Fmatrix& M = i_mXFORM_01;
-                Fvector& v = p[vit];
-
-                t.x = v.x * M._11 + v.y * M._21 + v.z * M._31 + M._41;
-                t.y = v.x * M._12 + v.y * M._22 + v.z * M._32 + M._42;
-                t.z = v.x * M._13 + v.y * M._23 + v.z * M._33 + M._43;
-                t.w = v.x * M._14 + v.y * M._24 + v.z * M._34 + M._44;
-                t.mul(1.f / t.w);
-
-                if (t.x < bb.min.x)
-                    bb.min.x = t.x;
-                if (t.x > bb.max.x)
-                    bb.max.x = t.x;
-                if (t.y < bb.min.y)
-                    bb.min.y = t.y;
-                if (t.y > bb.max.y)
-                    bb.max.y = t.y;
-                if (t.z < depth)
-                    depth = t.z;
-            }
-            if (depth < EPS)
-            {
-                scissor = R_scissor;
-
-                // Cull by HOM (slower algo)
-                if ((i_options & CPortalTraverser::VQ_HOM) && (!RImplementation.HOM.visible(*P)))
-                    continue;
-            }
-            else
-            {
-                // perform intersection (this is just to be sure, it is probably clipped in 3D already)
-                if (bb.min.x > R_scissor.min.x)
-                    scissor.min.x = bb.min.x;
-                else
-                    scissor.min.x = R_scissor.min.x;
-                if (bb.min.y > R_scissor.min.y)
-                    scissor.min.y = bb.min.y;
-                else
-                    scissor.min.y = R_scissor.min.y;
-                if (bb.max.x < R_scissor.max.x)
-                    scissor.max.x = bb.max.x;
-                else
-                    scissor.max.x = R_scissor.max.x;
-                if (bb.max.y < R_scissor.max.y)
-                    scissor.max.y = bb.max.y;
-                else
-                    scissor.max.y = R_scissor.max.y;
-                scissor.depth = depth;
-
-                // Msg("scissor: (%f,%f)-(%f,%f)", scissor.min.x, scissor.min.y, scissor.max.x, scissor.max.y);
-                //  Check if box is non-empty
-                if (scissor.min.x >= scissor.max.x)
-                    continue;
-                if (scissor.min.y >= scissor.max.y)
-                    continue;
-
-                // Cull by HOM (faster algo)
-                if ((i_options & CPortalTraverser::VQ_HOM) &&
-                    !RImplementation.HOM.visible_opening(scissor, depth))
-                {
-                    continue;
-                }
-            }
-        }
-        else
-        {
-            scissor = R_scissor;
-
-            // Cull by HOM (slower algo)
-            if ((i_options & CPortalTraverser::VQ_HOM) && (!RImplementation.HOM.visible(*P)))
-                continue;
-        }
+        if ((i_options & CPortalTraverser::VQ_HOM) && !RImplementation.HOM.visible_opening(*P))
+            continue;
 
         // Create _new_ frustum and recurse
         CFrustum Clip;
         Clip.CreateFromPortal(P, PORTAL->P.n, i_vBase, i_mXFORM);
         ++walk.visits;
         walk.on_path = true;
-        traverse_sector(pSector, Clip, scissor);
+        traverse_sector(pSector, Clip);
         walk.on_path = false;
     }
 }

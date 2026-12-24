@@ -17,7 +17,7 @@ constexpr Nav::Patience NoWayRests{.failures = 1, .rest = 5000, .of_the_question
 constexpr u32 LookAgain = 1000; // ms
 } // namespace
 
-CFlightRoute::CFlightRoute() : Agent(GameFrame::paths, NoWayRests) {}
+CFlightRoute::CFlightRoute() : Agent(GameFrame::paths, NoWayRests), m_pursuit(LookAgain) {}
 
 CFlightRoute::~CFlightRoute() { land(); }
 
@@ -34,28 +34,24 @@ void CFlightRoute::fly(
     if (!goal)
     {
         give_up();
-        m_asked_at.reset();
+        m_pursuit.ends();
         m_line.clear();
         return;
     }
 
-    // A goal that goes on, as one that is followed does, is still reached by the way to where it was: a search for it is let
-    // finish, or none ever would.
-    const float moved = m_goal.distance_to(*goal);
-    if (!m_asked_at || moved > std::max(m_space->voxel(), place.position.distance_to(*goal) / 4.f))
+    // Whether its way still holds is seen on a worker, as often as another one is looked for.
+    const u32 now = Device.dwTimeGlobal;
+    switch (m_pursuit.look(*this, place.position, *goal, m_space->voxel(), now, [] { return false; }))
     {
-        // Straight, until its own way is known.
-        forget_failures();
-        m_line.clear();
+    case Nav::Pursuit::Look::Anew: m_line.clear(); break; // straight, until the way there is known
+    case Nav::Pursuit::Look::Again: break;
+    default: return;
     }
-    else if (waits() || (moved <= m_space->voxel() && Device.dwTimeGlobal - *m_asked_at < LookAgain))
-        return;
-    m_goal = *goal;
+    m_pursuit.asks(*goal, now);
     m_from = place.position;
     m_from_point = m_point;
     m_turn = turn;
-    ask(&object, Device.dwTimeGlobal);
-    m_asked_at = Device.dwTimeGlobal;
+    ask(&object, now);
 }
 
 void CFlightRoute::land()
@@ -65,7 +61,7 @@ void CFlightRoute::land()
     give_up();
     LevelAir::land(*this);
     m_space = nullptr;
-    m_asked_at.reset();
+    m_pursuit.ends();
     m_line.clear();
 }
 
@@ -112,10 +108,20 @@ Fvector CFlightRoute::pass_others(const Place& place, const Fvector& aim, const 
 
 // What is left of the line is still free. By the last piece it comes to a place that may have no room, so that one is taken
 // as it was found.
-bool CFlightRoute::holds() const
+bool CFlightRoute::holds()
 {
-    if (m_line.empty() || m_line.back().position.distance_to(m_goal) > m_space->voxel() || m_changes != m_space->changes() ||
-        m_space->look(m_from, m_goal) == Nav::AirSpace::Sight::Clear)
+    const Fvector& goal = m_pursuit.goal();
+    if (m_line.empty() || m_line.back().position.distance_to(goal) > m_space->voxel() ||
+        m_space->look(m_from, goal) == Nav::AirSpace::Sight::Clear)
+        return false;
+    const auto is_end_same = [&] {
+        Fbox end;
+        end.set(goal, goal);
+        end.modify(m_line.back().position);
+        end.modify(m_line[m_line.size() - 2].position);
+        return m_space->is_same(end, m_since);
+    };
+    if (m_line.size() > 1 && !Nav::still_holds(m_space->changes(), m_since, is_end_same))
         return false;
     Fvector from = m_from;
     for (size_t next = size_t(m_from_point) + 1; next + 1 < m_line.size(); ++next)
@@ -134,7 +140,7 @@ Nav::Outcome CFlightRoute::solve(const bool begins)
         m_kept = holds();
         if (m_kept)
             return Nav::Outcome::Found;
-        m_search.begin(*m_space, m_from, m_goal, m_turn);
+        m_search.begin(*m_space, m_from, m_pursuit.goal(), m_turn);
     }
     return m_search.go_on();
 }
@@ -147,5 +153,5 @@ void CFlightRoute::answer(const Nav::Outcome outcome)
     if (outcome == Nav::Outcome::Found)
         m_line.swap(m_search.line());
     m_point = 0;
-    m_changes = m_space->changes();
+    m_since = m_search.since();
 }

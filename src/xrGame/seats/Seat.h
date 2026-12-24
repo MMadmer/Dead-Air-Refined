@@ -4,6 +4,7 @@
 #pragma once
 
 #include "parts/object_parts.h"
+#include "player/Interaction.h"
 #include "save_components.h"
 #include "seats/SeatDef.h"
 #include "Include/xrRender/animation_motion.h"
@@ -37,6 +38,9 @@ class Seat
     xr_unique_ptr<CCameraBase> m_views[SeatDef::Views];
     u16 m_index;
     u16 m_bone, m_camera_bone;
+    u16 m_anchor_bones[LimbHolds::Limbs];
+    PacedControls m_controls;
+    float m_controlled_at{};
     u8 m_view{};
     u8 m_pose{};
 
@@ -59,6 +63,8 @@ public:
 
     // Where the body in the seat is now; false: the seat has no place and he stays where he stands.
     bool place(Fmatrix& there) const;
+    // Where his feet, and his hands unless they are taken, are kept.
+    [[nodiscard]] LimbHolds holds(bool hands) const;
     // The point the views are made around.
     [[nodiscard]] Fvector eyes() const;
 
@@ -74,6 +80,8 @@ public:
     // The view of this frame, once the object is where it is in it.
     void look(float fov);
 
+    // The hands of another one come to the controls.
+    void release_controls();
     // What the one who sits wants of the seat in this turn.
     void control(const ControlIntent& intent);
     // Whether a key does this here instead of what it does on foot: an action of EKeyContext::Vehicle.
@@ -106,8 +114,12 @@ public:
 
     // What the class and the model say of a seat, before the section does.
     virtual void describe_seat(SeatDef& /*seat*/, u16 /*index*/) const {}
+    // It moves by what whoever sits in the driver's seat wants.
+    [[nodiscard]] virtual bool drives() const { return false; }
     // There is something left to sit on.
     [[nodiscard]] virtual bool holds_together() const;
+    // So far from his eyes the player gets hold of the object from the outside, in metres.
+    [[nodiscard]] virtual float reach() const { return Interaction::arm_reach; }
     // The player's hand on the object, from the outside: whether the way to a seat is open.
     virtual bool opens(const SeatLook& /*look*/) { return true; }
     // The same from the inside; the point he gets out at, if the object has one for him.

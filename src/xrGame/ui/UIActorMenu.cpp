@@ -426,8 +426,6 @@ EDDListType CUIActorMenu::GetListType(CUIDragDropListEx* l)
     if (l == m_pLists[eTrashList] && m_pLists[eTrashList])
         return iTrashSlot;
 
-    NODEFAULT;
-
     return iInvalid;
 }
 

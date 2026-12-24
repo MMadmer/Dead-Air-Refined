@@ -60,7 +60,8 @@ private:
     const float m_horizon;
     const float m_fastest;
     Flat m_surface;
-    svector<Other, Most> m_others;
+    svector<Other, Most> m_others; // in an order of chance
+    u32 m_chance{};
     svector<HalfSpace, MostWalls> m_walls;
 
     Fvector along_surface(const Fvector& way) const;

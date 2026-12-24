@@ -10,7 +10,6 @@
 #include "InventoryOwner.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "ActorEffector.h"
-#include "EffectorZoomInertion.h"
 #include "xrEngine/xr_level_controller.h"
 #include "GameUI.h"
 #include "Common/object_broker.h"
@@ -1248,19 +1247,7 @@ void CWeaponMagazined::OnZoomIn()
     }
 
     if (CActor* pActor = smart_cast<CActor*>(H_Parent()))
-    {
-        if (pActor->Cameras().GetCamEffector(eCEActorMoving))
-            pActor->Cameras().RemoveCamEffector(eCEActorMoving);
-
-        CEffectorZoomInertion* S = smart_cast<CEffectorZoomInertion*>(pActor->Cameras().GetCamEffector(eCEZoom));
-        if (!S)
-        {
-            S = (CEffectorZoomInertion*)pActor->Cameras().AddCamEffector(xr_new<CEffectorZoomInertion>());
-            S->Init(this);
-        };
-        S->SetRndSeed(pActor->GetZoomRndSeed());
-        R_ASSERT(S);
-    }
+        pActor->StartAimSway(cNameSect());
 }
 void CWeaponMagazined::OnZoomOut()
 {
@@ -1280,7 +1267,7 @@ void CWeaponMagazined::OnZoomOut()
     }
 
     if (CActor* pActor = smart_cast<CActor*>(H_Parent()))
-        pActor->Cameras().RemoveCamEffector(eCEZoom);
+        pActor->StopAimSway();
 }
 
 //переключение режимов стрельбы одиночными и очередями

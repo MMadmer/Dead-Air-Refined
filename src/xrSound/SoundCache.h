@@ -36,14 +36,15 @@ struct SoundSample
     u32 used{};   // the tick it was last asked for in
 };
 
-// The decoded short sounds: what is played again and again is decoded once, and what has not been played for longest
-// goes when there are more of them than the budget takes. A sound too long for it is streamed (SoundStream.h); what
-// there is to find in its samples is found by a task of the cache's too. Of the mixer's thread alone; only the work on
-// the samples is done by tasks.
+// The decoded short sounds, and the long ones that many voices play at once: what is played again and again is decoded
+// once, and what has not been played for longest goes when there are more of them than the budget takes. A sound too
+// long for it is streamed (SoundStream.h); what there is to find in its samples is found by a task of the cache's too.
+// Of the mixer's thread alone; only the work on the samples is done by tasks.
 class SoundCache final : Noncopyable
 {
 public:
     static constexpr float LONGEST = 3.f; // seconds
+    static constexpr float LONGEST_SHARED = 120.f; // of what many voices play at once
 
     struct Counters
     {
@@ -55,8 +56,9 @@ public:
     explicit SoundCache(Platform::Signal& decoded) : m_decoded(decoded) {}
     ~SoundCache() { clear(); }
 
-    // Whether it is to play from here; `looped`, only what goes round without a step in its wave.
-    [[nodiscard]] static bool takes(const CSoundRender_Source& source, bool looped);
+    // Whether it is to play from here; `looped`, only what goes round without a step in its wave. What its rule has
+    // `shared` is a steady noise, which hides that its wave is let go to nothing where it begins again.
+    [[nodiscard]] static bool takes(const CSoundRender_Source& source, bool looped, bool shared);
 
     // For a voice that is to play it: the sample stays until the voice lets it go.
     void acquire(CSoundRender_Source& source);

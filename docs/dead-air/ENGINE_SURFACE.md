@@ -121,7 +121,7 @@ Not all of it is a target. Most of it is not.
 - **Lua export glue** - `*_script.cpp` luabind registration. It runs once at
   script-engine init. The cost that matters there is LuaJIT's, and that has
   already been addressed (see `DEPENDENCIES.md`).
-- **vendored** - NvTriStrip, NVMeshMender, LZO, MxQ. Third
+- **vendored** - LZO; NvTriStrip, NVMeshMender and MxQ (deleted since 1.7.0). Third
   party by definition; changing it makes it ours to maintain, and the licences
   say what they say.
 - **debug-only** - compiled out or gated behind `DEBUG`.

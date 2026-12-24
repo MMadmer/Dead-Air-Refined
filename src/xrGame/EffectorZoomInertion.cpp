@@ -59,13 +59,7 @@ void CEffectorZoomInertion::Load()
     m_vLastPoint.set(0.f, 0.f, 0.f);
 }
 
-void CEffectorZoomInertion::Init(CWeaponMagazined* pWeapon)
-{
-    if (!pWeapon)
-        return;
-
-    LoadParams(pWeapon->cNameSect().c_str(), "ezi_");
-};
+void CEffectorZoomInertion::Init(const shared_str& section) { LoadParams(section.c_str(), "ezi_"); }
 
 void CEffectorZoomInertion::SetParams(float disp)
 {

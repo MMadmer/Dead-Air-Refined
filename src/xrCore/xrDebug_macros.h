@@ -38,22 +38,6 @@
             xrDebug::Fail(ignoreAlways, DEBUG_INFO, #expr, desc, arg1, arg2);\
     } while (false)
 
-#define R_CHK(expr)\
-    do\
-    {\
-        static bool ignoreAlways = false;\
-        const long hr = expr;\
-        if (!ignoreAlways && hr < 0)\
-            xrDebug::Fail(ignoreAlways, DEBUG_INFO, #expr, hr);\
-    } while (false)
-#define R_CHK2(expr, arg1)\
-    do\
-    {\
-        static bool ignoreAlways = false;\
-        const long hr = expr;\
-        if (!ignoreAlways && hr < 0)\
-            xrDebug::Fail(ignoreAlways, DEBUG_INFO, #expr, hr, arg1);\
-    } while (false)
 #define FATAL(desc) xrDebug::Fatal(DEBUG_INFO, "%s", desc)
 #define FATAL_F(format, ...) xrDebug::Fatal(DEBUG_INFO, format, __VA_ARGS__)
 
@@ -140,14 +124,6 @@
         if (!ignoreAlways && !(expr))\
             xrDebug::Fail(ignoreAlways, DEBUG_INFO, #expr, desc, arg1, arg2);\
     } while (false)
-#define CHK_DX(expr)\
-    do\
-    {\
-        static bool ignoreAlways = false;\
-        const long hr_ = expr;\
-        if (!ignoreAlways && hr_ < 0)\
-            xrDebug::Fail(ignoreAlways, DEBUG_INFO, #expr, hr_);\
-    } while (false)
 #else // DEBUG
 #define R_ASSERT1_CURE(expr, cure)\
     do\
@@ -190,7 +166,6 @@
 #define VERIFY2(expr, desc) do {} while (false)
 #define VERIFY3(expr, desc, arg1) do {} while (false)
 #define VERIFY4(expr, desc, arg1, arg2) do {} while (false)
-#define CHK_DX(expr) expr
 #endif // DEBUG
 
 #define THROW3(expr, msg0, msg1)\

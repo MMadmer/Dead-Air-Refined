@@ -195,49 +195,69 @@ void CameraClearance::add_object(CPhysicsShellHolder& object)
     }
 }
 
-void CameraClearance::gather(const Fbox& region, const IGameObject* owner, bool people)
+void CameraClearance::clear()
 {
     m_points.clear();
     m_directions.clear();
     m_pieces.clear();
     m_people.clear();
+}
 
-    const IGameObject* player = Level().CurrentEntity();
-    const auto is_mine = [&](const IGameObject* object) { return object == owner || object == player; };
-    // What lies about or flies is too small to look into and is no wall.
-    const auto obstacle = [&](ISpatial* spatial) -> CPhysicsShellHolder* {
-        IGameObject* object = spatial->dcast_GameObject();
-        if (!object || object->getDestroy() || is_mine(object) || is_mine(object->H_Root()))
-            return nullptr;
-        return object->cast_inventory_item() ? nullptr : object->cast_physics_shell_holder();
-    };
-
-    Fbox pushed = region;
-    if (people)
-        pushed.grow(person_push);
+void CameraClearance::add_level(const Fbox& region)
+{
+    m_region = region;
     Fvector centre, half;
-    pushed.get_CD(centre, half);
-    m_found.clear();
-    g_pGamePersistent->SpatialSpace.q_box(m_found, STYPE_COLLIDEABLE, centre, half);
-    std::erase_if(m_found, [&](ISpatial* spatial) { return !obstacle(spatial); });
-    for (ISpatial* spatial : m_found)
-    {
-        Fcylinder body;
-        if (people && spatial->dcast_GameObject()->cast_stalker() && find_body(*obstacle(spatial), body))
-            m_people.push_back({ body.m_center, body.m_radius, body.m_height * 0.5f });
-    }
-
-    // People push the box, and what it may be pushed into is wanted then too.
-    m_region = m_people.empty() ? region : pushed;
-    m_region.get_CD(centre, half);
+    region.get_CD(centre, half);
     m_level.box_query(CDB::OPT_FULL_TEST, Level().ObjectSpace.GetStaticModel(), centre, half);
     for (const CDB::RESULT& face : *m_level.r_get())
     {
         if (!lets_through(u16(face.material)))
             add_triangle(face.verts);
     }
+}
+
+void CameraClearance::find_things(const Fbox& region, const IGameObject* owner)
+{
+    const IGameObject* player = Level().CurrentEntity();
+    const auto is_mine = [&](const IGameObject* object) { return object == owner || object == player; };
+    // What lies about or flies is too small to look into and is no wall.
+    const auto is_obstacle = [&](ISpatial* spatial) {
+        IGameObject* object = spatial->dcast_GameObject();
+        return object && !object->getDestroy() && !is_mine(object) && !is_mine(object->H_Root()) &&
+            !object->cast_inventory_item() && object->cast_physics_shell_holder();
+    };
+
+    Fvector centre, half;
+    region.get_CD(centre, half);
+    m_found.clear();
+    g_pGamePersistent->SpatialSpace.q_box(m_found, STYPE_COLLIDEABLE, centre, half);
+    std::erase_if(m_found, [&](ISpatial* spatial) { return !is_obstacle(spatial); });
+}
+
+void CameraClearance::add_things()
+{
     for (ISpatial* spatial : m_found)
-        add_object(*obstacle(spatial));
+        add_object(*spatial->dcast_GameObject()->cast_physics_shell_holder());
+}
+
+void CameraClearance::gather(const Fbox& region, const IGameObject* owner, bool people)
+{
+    clear();
+    Fbox pushed = region;
+    if (people)
+        pushed.grow(person_push);
+    find_things(pushed, owner);
+    for (ISpatial* spatial : m_found)
+    {
+        IGameObject* object = spatial->dcast_GameObject();
+        Fcylinder body;
+        if (people && object->cast_stalker() && find_body(*object->cast_physics_shell_holder(), body))
+            m_people.push_back({ body.m_center, body.m_radius, body.m_height * 0.5f });
+    }
+
+    // People push the box, and what it may be pushed into is wanted then too.
+    add_level(m_people.empty() ? region : pushed);
+    add_things();
 }
 
 // ---- the questions
@@ -259,23 +279,19 @@ void CameraClearance::each_near(const Fbox& bounds, See&& see) const
     }
 }
 
-Fbox CameraClearance::bounds_of(const BoxSweep::Box& box)
+Fbox CameraClearance::bounds_of(const BoxSweep::Box& box, const Fvector& way)
 {
     const Fvector reach{ box.reach({ 1.f, 0.f, 0.f }), box.reach({ 0.f, 1.f, 0.f }), box.reach({ 0.f, 0.f, 1.f }) };
+    const Fvector there = box.centre + way;
     Fbox bounds;
-    bounds.set(box.centre - reach, box.centre + reach);
+    bounds.set(Fvector().min(box.centre, there) - reach, Fvector().max(box.centre, there) + reach);
     return bounds;
 }
 
 BoxSweep::Touch CameraClearance::meet(const BoxSweep::Box& box, const Fvector& way) const
 {
-    Fbox swept = bounds_of(box);
-    BoxSweep::Box there = box;
-    there.centre.add(way);
-    swept.merge(bounds_of(there));
-
     BoxSweep::Touch first;
-    each_near(swept, [&](const BoxSweep::Body& body) { BoxSweep::meets(box, way, body, first); });
+    each_near(bounds_of(box, way), [&](const BoxSweep::Body& body) { BoxSweep::meets(box, way, body, first); });
     return first;
 }
 
@@ -290,21 +306,26 @@ float CameraClearance::free_share(const BoxSweep::Box& box, const Fvector& way) 
 
 float CameraClearance::look_along(const BoxSweep::Box& box, const Fvector& way, const IGameObject* owner)
 {
+    // The bounds of a long way aslant hold far more of the level than those of its pieces together.
     const int parts = std::max(iCeil(way.magnitude() / longest_look), 1);
     const Fvector part = way / float(parts);
+    float share = 1.f;
     BoxSweep::Box here = box;
-    for (int i = 0; i < parts; ++i)
+    for (int i = 0; i < parts && share >= 1.f; ++i)
     {
-        BoxSweep::Box there = here;
-        there.centre.add(part);
-        Fbox region = bounds_of(here);
-        region.merge(bounds_of(there));
-        gather(region, owner, false);
-        if (const float share = free_share(here, part); share < 1.f)
-            return (float(i) + share) / float(parts);
-        here = there;
+        clear();
+        add_level(bounds_of(here, part));
+        if (const float open = free_share(here, part); open < 1.f)
+            share = (float(i) + open) / float(parts);
+        here.centre.add(part);
     }
-    return 1.f;
+
+    const Fvector left = way * share;
+    clear();
+    m_region = bounds_of(box, left);
+    find_things(m_region, owner);
+    add_things();
+    return share * free_share(box, left);
 }
 
 void CameraClearance::go(BoxSweep::Box& box, const Fvector& way) const

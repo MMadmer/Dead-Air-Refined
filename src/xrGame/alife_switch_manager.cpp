@@ -20,6 +20,7 @@
 
 #ifdef DEBUG
 #include "Level.h"
+#include "xrCore/Memory/Scratch.h"
 #endif // DEBUG
 
 using namespace ALife;
@@ -123,11 +124,11 @@ bool CALifeSwitchManager::synchronize_location(CSE_ALifeDynamicObject* I)
         I->name_replace());
     if (!I->children.empty())
     {
-        u32 size = I->children.size();
-        ALife::_OBJECT_ID* test = (ALife::_OBJECT_ID*)xr_alloca(size * sizeof(ALife::_OBJECT_ID));
-        memcpy(test, &*I->children.begin(), size * sizeof(ALife::_OBJECT_ID));
-        std::sort(test, test + size);
-        for (u32 i = 1; i < size; ++i)
+        const ScratchScope scratch;
+        ScratchVector<ALife::_OBJECT_ID> test(scratch);
+        test.append_range(I->children);
+        std::sort(test.begin(), test.end());
+        for (size_t i = 1; i < test.size(); ++i)
         {
             VERIFY3(test[i - 1] != test[i], "Child is registered twice in the child list", (*I).name_replace());
         }

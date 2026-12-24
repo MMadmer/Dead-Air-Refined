@@ -38,5 +38,7 @@ public:
     void set_closed(bool status, LPCSTR reason);
     IC bool closed() const { return m_closed; }
 protected:
+    // Its words are always said by whoever closes and opens it.
+    [[nodiscard]] Interaction own_interaction(CActor& player) override;
     void SE_update_status();
 };

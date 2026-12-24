@@ -52,5 +52,6 @@ IC void CSightManager::bone_aiming(
 
     m_animation_id = animation_id;
     m_animation_frame = animation_frame;
-    m_aiming_type = aiming_type;
+    // Without an animation there is no pose to aim from.
+    m_aiming_type = animation_id.size() ? aiming_type : aiming_none;
 }

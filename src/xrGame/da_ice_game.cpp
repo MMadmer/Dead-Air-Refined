@@ -1,12 +1,13 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The ice under the actor and under fire (docs/dead-air/WEATHER.md, ice). See da_ice_game.h.
+// The ice under a weight and under fire (docs/dead-air/WEATHER.md, ice). See da_ice_game.h.
 
 #include "StdAfx.h"
 #include "da_ice_game.h"
 #include "Actor.h"
 #include "Level.h"
+#include "presence.h"
 #include "ParticlesObject.h"
 #include "CharacterPhysicsSupport.h"
 #include "PHMovementControl.h"
@@ -17,7 +18,9 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "xrCommon/xr_hash_map.h"
 #include "xrCore/AnyButLast.h"
+#include "xrPhysics/PhysicsShell.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
 #include "GamePersistent.h"
@@ -91,132 +94,142 @@ void break_at(const Fvector& surface, float radius, float volume)
     g_pGamePersistent->Environment().water.Ring(surface, radius * 1.6f);
 }
 
-// The actor on the ice: the weight on weak ice, the cracks it makes, the break; the channel a man in the water breaks.
-struct SActorIce
+// Bodies farther from the eye than this are heard by nobody, and their holes would crowd out the near ones.
+constexpr float bearing_reach = 60.f;
+// The strength of the ice is told by the weight of a man (da_ice.h), kilograms; it grows with the square of the thickness.
+constexpr float man_mass = 80.f;
+
+// A body on the ice: the weight on weak ice, the cracks it makes, the break; the channel one in the water breaks.
+struct SBurden
 {
     float load = 0.f;       // s of weight on weak ice
     float next_crack = 0.f; // s to the next crack while on it
     float creak = 8.f;      // s to the next creak of sound ice under a walk
-    Fvector last{};         // feet last frame
     Fvector trail{};        // where the channel last broke
-    bool has_last = false, has_trail = false;
-    float vy = 0.f;         // vertical speed, smoothed
+    bool has_trail = false;
 };
-SActorIce s_actor;
+xr_flat_hash_map<u16, SBurden> s_burdens;
+
+// A hole opened under a body that stands still: its physics sleeps on the ice it stood on until something wakes it.
+void wake_physics(CPhysicsShellHolder& object)
+{
+    if (CCharacterPhysicsSupport* const support = object.character_physics_support(); support && support->movement())
+        support->movement()->EnableCharacter();
+    else if (CPhysicsShell* const shell = object.PPhysicsShell(); shell && shell->isActive())
+        shell->Enable();
+}
 } // namespace
 
-void da_ice_actor_update(CActor& actor)
+void da_ice_forget(u16 object) { s_burdens.erase(object); }
+
+void da_ice_bear(const Presence& body, CPhysicsShellHolder& object)
 {
     const SDaIceCfg& cfg = da_ice_cfg();
-    if (!g_pGamePersistent || !da_climate_enabled() || !actor.g_Alive())
+    const bool player = body.kind == Presence::Kind::Player;
+    if (!body.treads || !da_climate_enabled() ||
+        (!player && body.place.distance_to_sqr(Device.vCameraPosition) > _sqr(bearing_reach)))
     {
-        s_actor = {};
+        da_ice_forget(body.object);
         return;
     }
     const env::WaterMap& water = *env::frame().water.map;
-    const Fvector feet = actor.Position();
+    const Fvector feet = body.place;
     const float dt = Device.fTimeDelta;
-    if (s_actor.has_last && dt > 0.f && dt < 0.5f)
-    {
-        // A teleport or a load is not a fall.
-        const float vy = (feet.y - s_actor.last.y) / dt;
-        s_actor.vy = feet.similar(s_actor.last, 3.f) ? vy : 0.f;
-    }
-    s_actor.last = feet;
-    s_actor.has_last = true;
 
     float surface, bed;
     if (!water.At(feet, surface, bed) || feet.y > surface + 0.4f)
     {
-        s_actor.load = std::max(s_actor.load - dt, 0.f);
-        s_actor.has_trail = false;
+        // What it has cracked is not whole again at once: a step back onto the ice goes on where it was.
+        if (const auto known = s_burdens.find(body.object); known != s_burdens.end())
+        {
+            known->second.load = std::max(known->second.load - dt, 0.f);
+            known->second.has_trail = false;
+        }
         return;
     }
+    SBurden& burden = s_burdens[body.object];
     Fvector at = feet;
     at.y = surface;
     if (water.IceAt(at) <= 0.5f)
     {
-        s_actor.has_trail = false;
+        burden.has_trail = false;
         return;
     }
     make_sounds();
     float strength = 0.f;
-    const EDaIce state = da_ice_at(at, &strength);
+    EDaIce state = da_ice_at(at, &strength);
+    const float weight = player ? 1.f : std::max(body.mass, 1.f) / man_mass;
+    const float size = clampr(_sqrt(weight), 1.f, 3.f);
 
-    // In the water under the ice's plane (a man who went through, or wading where it never held): he breaks a
+    // In the water under the ice's plane (one who went through, or wades where it never held): he breaks a
     // channel as he goes, thin ice crunching, thick ice in slabs.
     if (feet.y < surface - 0.15f)
     {
-        if (!s_actor.has_trail || Fvector2().set(feet.x - s_actor.trail.x, feet.z - s_actor.trail.z).magnitude() > 0.45f)
+        if (!burden.has_trail || Fvector2().set(feet.x - burden.trail.x, feet.z - burden.trail.z).magnitude() > 0.45f * size)
         {
-            da_ice_hole_add(at, cfg.trail_radius, 0);
+            da_ice_hole_add(at, cfg.trail_radius * size, 0);
             s_break.play(at, 0.35f + 0.4f * clampr(strength / cfg.safe, 0.f, 1.f));
             particles(cfg.ps_break, at);
-            s_actor.trail = feet;
-            s_actor.has_trail = true;
+            burden.trail = feet;
+            burden.has_trail = true;
         }
-        s_actor.load = 0.f;
+        burden.load = 0.f;
         return;
     }
-    s_actor.has_trail = false;
+    burden.has_trail = false;
 
-    // A hole opened under a man standing still: his physics sleeps on the ice it stood on until something wakes it.
-    const auto wake = [&actor] {
-        if (actor.character_physics_support() && actor.character_physics_support()->movement())
-            actor.character_physics_support()->movement()->EnableCharacter();
-    };
-    float speed = 0.f;
-    if (actor.character_physics_support() && actor.character_physics_support()->movement())
+    if (!player && (state == da_ice_weak || state == da_ice_solid))
     {
-        const Fvector& v = actor.character_physics_support()->movement()->GetVelocity();
-        speed = Fvector2().set(v.x, v.z).magnitude();
+        strength /= _sqrt(weight);
+        state = strength >= cfg.safe ? da_ice_solid : strength >= cfg.hold ? da_ice_weak : da_ice_thin;
     }
+    const float speed = body.speed();
 
     switch (state)
     {
     case da_ice_thin:
         // Nothing to stand on: the physics lets him through; the ice breaks where he went in.
-        break_at(at, cfg.hole_radius, 1.f);
-        wake();
-        s_actor.load = 0.f;
+        break_at(at, cfg.hole_radius * size, 1.f);
+        wake_physics(object);
+        burden.load = 0.f;
         break;
     case da_ice_weak:
     {
         // A landing hits it at once; a walk loads it, a run more, and it cracks louder as it goes.
         const float limit = cfg.crack_min + (cfg.crack_max - cfg.crack_min) *
             clampr((strength - cfg.hold) / std::max(cfg.safe - cfg.hold, 1e-3f), 0.f, 1.f);
-        s_actor.load += dt * (1.f + 0.25f * speed);
-        if (s_actor.vy < -4.f)
-            s_actor.load = limit;
-        s_actor.next_crack -= dt;
-        if (s_actor.next_crack <= 0.f)
+        burden.load += dt * (1.f + 0.25f * speed);
+        if (body.velocity.y < -4.f)
+            burden.load = limit;
+        burden.next_crack -= dt;
+        if (burden.next_crack <= 0.f)
         {
-            const float k = clampr(s_actor.load / limit, 0.f, 1.f);
+            const float k = clampr(burden.load / limit, 0.f, 1.f);
             s_crack.play(at, 0.4f + 0.6f * k);
-            s_actor.next_crack = (1.2f - 0.9f * k) * ::Random.randF(0.6f, 1.3f);
+            burden.next_crack = (1.2f - 0.9f * k) * ::Random.randF(0.6f, 1.3f);
         }
-        if (s_actor.load >= limit)
+        if (burden.load >= limit)
         {
-            break_at(at, cfg.hole_radius, 1.f);
-            wake();
-            s_actor.load = 0.f;
+            break_at(at, cfg.hole_radius * size, 1.f);
+            wake_physics(object);
+            burden.load = 0.f;
         }
         break;
     }
     case da_ice_solid:
-        // Sound ice that is not much past what carries a man still talks under a walk: a creak now and then.
-        s_actor.load = 0.f;
+        // Sound ice that is not much past what carries him still talks under a walk: a creak now and then.
+        burden.load = 0.f;
         if (strength < cfg.safe * 2.f && speed > 0.5f)
         {
-            s_actor.creak -= dt;
-            if (s_actor.creak <= 0.f)
+            burden.creak -= dt;
+            if (burden.creak <= 0.f)
             {
                 s_crack.play(at, 0.25f);
-                s_actor.creak = ::Random.randF(6.f, 18.f);
+                burden.creak = ::Random.randF(6.f, 18.f);
             }
         }
         break;
-    default: s_actor.load = 0.f; break;
+    default: burden.load = 0.f; break;
     }
 }
 

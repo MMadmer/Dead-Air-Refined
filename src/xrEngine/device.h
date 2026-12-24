@@ -245,6 +245,9 @@ public:
     static u32 MonitorCount();
     static u32 MonitorOfDisplay(SDL_DisplayID display);
     static SDL_DisplayID DisplayOfMonitor(u32 monitor);
+    // A rate as Windows, the menu and user.ltx write it: whole, a television's (59.94, 119.88) rounded down, which keeps it
+    // apart from the plain one beside it.
+    static u32 WholeRate(float rate);
 
     void FillVideoModes();
     void CleanupVideoModes();

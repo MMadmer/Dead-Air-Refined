@@ -45,7 +45,6 @@ struct SThunderboltDesc
         }
 
         void ed_show_params(); // ImGui editor
-        void save(CInifile* config) const;
     };
     SFlare* m_GradientTop;
     SFlare* m_GradientCenter;
@@ -57,7 +56,6 @@ public:
     ~SThunderboltDesc();
     static SFlare* create_gradient(pcstr gradient_name, const CInifile& config, shared_str const& sect);
     void ed_show_params(); // ImGui editor
-    void save(CInifile* config) const;
 };
 
 struct SThunderboltCollection
@@ -75,7 +73,6 @@ struct SThunderboltCollection
     }
 
     void ed_show_params(); // ImGui editor
-    void save(CInifile* config) const;
 };
 
 // The lightning of the weather: the authored bolts, colours, sounds and periods, and the storm that rolls discharges of
@@ -137,5 +134,4 @@ public:
     auto& GetCollections() { return collections; }
 
     void ED_ShowParams(); // ImGui editor
-    void save();
 };

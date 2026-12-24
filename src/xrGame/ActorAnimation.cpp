@@ -301,7 +301,7 @@ void CActor::g_SetAnimation(u32 mstate_rl)
 
     //если мы просто стоим на месте
     bool is_standing = false;
-    const bool playKick = IsKickActive() && ST->kick.valid();
+    const bool playKick = Kicks() && ST->kick.valid();
 
     // Legs
     if (mstate_rl & mcLanding)
@@ -490,6 +490,16 @@ void CActor::g_SetAnimation(u32 mstate_rl)
                         }
                     }
                 }
+            }
+        }
+        else if (m_pda.IsShown())
+        {
+            const STorsoWpn& with_pda = ST->m_torso[12];
+            switch (m_pda.stage())
+            {
+            case PdaInHands::Stage::Rises: M_torso = with_pda.draw; break;
+            case PdaInHands::Stage::Goes: M_torso = with_pda.holster; break;
+            default: M_torso = m_pda.IsRaised() ? with_pda.zoom : with_pda.moving[moving_idx]; break;
             }
         }
         else

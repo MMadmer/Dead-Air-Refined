@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "InventoryBox.h"
+#include "player/Interaction.h"
 #include "Level.h"
 #include "Actor.h"
 #include "game_object_space.h"
@@ -115,6 +116,8 @@ void CInventoryBox::set_closed(bool status, LPCSTR reason)
     }
     SE_update_status();
 }
+
+Interaction CInventoryBox::own_interaction(CActor& /*player*/) { return {Interaction::Kind::Box}; }
 
 void CInventoryBox::SE_update_status()
 {

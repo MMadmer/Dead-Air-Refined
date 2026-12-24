@@ -78,7 +78,7 @@ private:
     u32 m_max_z;
     LevelGraph::CCellIndex m_cells;
     LevelGraph::CLinks m_links;
-    mutable LevelGraph::CPieces m_pieces;
+    LevelGraph::CPieces m_pieces;
 
 public:
     mutable CStatTimer NodeTime;
@@ -104,10 +104,11 @@ public:
     // Where in a way the ground under `begin` ends: its last node, or the one a link leads on from.
     u32 stretch_end(std::span<const u32> way, u32 begin, u32 links) const;
 
-    // What the ways too long to be found node by node are found over, as the nodes are now.
-    const LevelGraph::CPieces& pieces() const;
-    // Makes them anew with the help of the other threads, when most of the level changed. The main thread's, between the
-    // path searches.
+    // What the ways too long to be found node by node are found over.
+    const LevelGraph::CPieces& pieces() const { return m_pieces; }
+    // Takes in the links that changed. The main thread's, after set_vertex_link and before the next path search.
+    void refresh_pieces() { m_pieces.refresh(); }
+    // All of them anew, for who measures.
     void build_pieces() { m_pieces.build(*this); }
 
     using const_iterator = u32;

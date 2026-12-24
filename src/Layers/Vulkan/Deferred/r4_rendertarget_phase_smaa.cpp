@@ -13,14 +13,6 @@ namespace xray::render
 // accumulator, FP16).
 void CRenderTarget::phase_smaa()
 {
-    // The working targets, RGBA8 like the donor's R2 flavour: the edge mask lives in RG, the blend weights use all four
-    // channels.
-    if (!rt_smaa_edges || !rt_smaa_blend || rt_smaa_edges->dwWidth != Device.dwRenderWidth ||
-        rt_smaa_edges->dwHeight != Device.dwRenderHeight)
-    {
-        rt_smaa_edges.create(r2_RT_smaa_edges, Device.dwRenderWidth, Device.dwRenderHeight, gvk::FMT_A8R8G8B8, 1);
-        rt_smaa_blend.create(r2_RT_smaa_blend, Device.dwRenderWidth, Device.dwRenderHeight, gvk::FMT_A8R8G8B8, 1);
-    }
     if (!rt_smaa_edges->pRT || !rt_smaa_blend->pRT)
         return;
     PIX_EVENT(phase_smaa);
@@ -65,6 +57,6 @@ void CRenderTarget::phase_smaa()
     RCache.set_Element(s_smaa->E[2]);
     RCache.set_Geometry(g_combine);
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-    rt_Generic_0->swap_surface(RCache, *rt_Generic);
+    exchange_scene();
 }
 } // namespace xray::render

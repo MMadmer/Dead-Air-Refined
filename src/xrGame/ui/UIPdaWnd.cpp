@@ -266,16 +266,8 @@ void CUIPdaWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
 
 void CUIPdaWnd::ShowDialog(bool bDoHideIndicators)
 {
-    // Window-led 3D mode: any "open the PDA" call is the toggle on the WINDOW - show it
-    // (the ownership watch raises the device), lower it from the face, or hide it (the
-    // watch holsters). The fullscreen path would either no-op (window already shown
-    // render-only) or assert in StartMenu; it stays the capability fallback.
-    if (da_pda3d::available())
-    {
-        da_pda3d::toggle();
-        return;
-    }
-    inherited::ShowDialog(bDoHideIndicators);
+    if (!da_pda3d::toggle())
+        inherited::ShowDialog(bDoHideIndicators);
 }
 
 void CUIPdaWnd::ShowOrHideDialog(bool bDoHideIndicators)
@@ -288,14 +280,10 @@ void CUIPdaWnd::ShowOrHideDialog(bool bDoHideIndicators)
 
 void CUIPdaWnd::HideDialog()
 {
-    // Tutorials and scripts hide the dialog directly; in the 3D mode that hides the
-    // window, and the ownership watch puts the device away after it.
-    if (da_pda3d::available() && (da_pda3d::window_shown() || da_pda3d::presenter_active()))
-    {
+    if (da_pda3d::window_shown())
         da_pda3d::hide_window();
-        return;
-    }
-    inherited::HideDialog();
+    else
+        inherited::HideDialog();
 }
 
 bool CUIPdaWnd::OnMouseAction(float x, float y, EUIMessages mouse_action)
@@ -590,13 +578,8 @@ bool CUIPdaWnd::GetScreenRectUV(Fvector4& uv) const
 
 void CUIPdaWnd::Draw()
 {
-    // 3D PDA: while the feature owns the window, the dialog lives on the device screen -
-    // never on the fullscreen canvas. available() covers the whole window-led life
-    // (including the brief window-up-item-not-yet phase and throttled RT frames); the
-    // frame stamp still covers the debug-forced RT path.
-    if (!m_in_rt_pass &&
-        (m_rt_frame == Device.dwFrame || da_pda3d::presenter_active() ||
-            (da_pda3d::available() && IsShown())))
+    // The window on the device is drawn on its screen alone.
+    if (!m_in_rt_pass && (m_rt_frame == Device.dwFrame || da_pda3d::window_shown()))
         return;
     inherited::Draw();
     DrawHint();
@@ -695,12 +678,9 @@ void RearrangeTabButtons(CUITabControl* pTab)
 
 bool CUIPdaWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 {
-    // 3D PDA, focused stage: ESC and every PDA-opening bind (P/M/contacts) only lower the
-    // device from the face (the item consumes the request in its UpdateCL); the dialog
-    // itself must not leave the stack here - the zoom-out path detaches it in the right
-    // order. In this stage the window owns the input, so this is the ONLY place those
-    // keys can reach.
-    if (da_pda3d::presenter_active() && da_pda3d::ui_focused() && keyboard_action == WINDOW_KEY_PRESSED &&
+    // Escape and the keys of the PDA only lower the device from the face: whoever holds it hears of it in his frame, and
+    // the window stays. It has the input here, so nobody else gets these keys.
+    if (da_pda3d::ui_focused() && keyboard_action == WINDOW_KEY_PRESSED &&
         (IsBinded(kQUIT, dik) || IsBinded(kACTIVE_JOBS, dik) || IsBinded(kMAP, dik) || IsBinded(kCONTACTS, dik)))
     {
         da_pda3d::request_unzoom();

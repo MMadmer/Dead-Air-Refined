@@ -2,7 +2,7 @@
 #pragma hdrstop
 #include "DetailModel.h"
 
-#include "xrStripify.h"
+#include "VertexCacheOrder.h"
 
 namespace xray::render
 {
@@ -180,27 +180,16 @@ void CDetail::Load(IReader* S)
 
 void CDetail::Optimize()
 {
-    xr_vector<u16> vec_indices, vec_permute;
-    constexpr int cache = 24; // vertices of the post-transform cache the strips are made for
+    constexpr u32 cache = 24; // vertices of the post-transform cache the triangles are ordered for
+    const std::span<u16> drawn(indices, number_indices);
+    xr_vector<u16> ordered(drawn.begin(), drawn.end());
+    const xr_vector<u32> former = vertex_cache_order(ordered, number_vertices, cache);
+    if (vertex_cache_misses(ordered, cache) >= vertex_cache_misses(drawn, cache))
+        return;
 
-    // Stripify
-    vec_indices.assign(indices, indices + number_indices);
-    vec_permute.resize(number_vertices);
-    int vt_old = xrSimulate(vec_indices, cache);
-    xrStripify(vec_indices, vec_permute, cache, 0);
-    int vt_new = xrSimulate(vec_indices, cache);
-    if (vt_new < vt_old)
-    {
-        // Msg					("* DM: %d verts, %d indices, VT: %d/%d",number_vertices,number_indices,vt_old,vt_new);
-
-        // Copy faces
-        memcpy(indices, &*vec_indices.begin(), vec_indices.size() * sizeof(u16));
-
-        // Permute vertices
-        xr_vector<fvfVertexIn> verts;
-        verts.assign(vertices, vertices + number_vertices);
-        for (u32 i = 0; i < verts.size(); i++)
-            vertices[i] = verts[vec_permute[i]];
-    }
+    std::copy(ordered.begin(), ordered.end(), indices);
+    const xr_vector<fvfVertexIn> verts(vertices, vertices + number_vertices);
+    for (u32 i = 0; i < number_vertices; i++)
+        vertices[i] = verts[former[i]];
 }
 } // namespace xray::render

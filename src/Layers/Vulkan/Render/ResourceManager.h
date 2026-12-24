@@ -206,7 +206,8 @@ public:
     SInputSignature* _CreateInputSignature(const void* container, size_t size);
     void _DeleteInputSignature(const SInputSignature* pSignature);
 
-    CRT* _CreateRT(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num = 1, Flags32 flags = {});
+    CRT* _CreateRT(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num = 1, Flags32 flags = {},
+        const TargetPlace& place = {});
     void _DeleteRT(const CRT* RT);
 
 

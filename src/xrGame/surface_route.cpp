@@ -37,7 +37,7 @@ constexpr u32 WaitsForRoom = 2000;
 } // namespace
 
 CSurfaceRoute::CSurfaceRoute(const CRestrictedObject* restrictions)
-    : Agent(GameFrame::paths, NoWayUpRests), m_restrictions(restrictions), m_floor(restrictions)
+    : Agent(GameFrame::paths, NoWayUpRests), m_restrictions(restrictions), m_floor(restrictions), m_pursuit(LookAgainForWayUp)
 {
 }
 
@@ -48,26 +48,27 @@ void CSurfaceRoute::go(const CGameObject& object, const float radius, const Nav:
     m_among_others.is_at({&body, 1}, place.up);
 
     const Nav::SurfaceSpace& space = LevelSurfaces::of(radius);
-    const float cell = space.grid().cell;
-    const float moved = m_goal.position.distance_to(goal.position);
-    // A goal that goes on, as one that is followed does, is still reached by the way to where it was: a search for it is let
-    // finish, or none ever would.
-    if (!m_asked_at || &space != m_space || moved > std::max(cell, place.position.distance_to(goal.position) / 4.f))
-        forget_failures();
-    else if (waits() || (moved <= cell && holds(place.position)) || Device.dwTimeGlobal - *m_asked_at < LookAgainForWayUp)
-        return;
+    if (&space != m_space)
+        m_pursuit.ends();
     m_space = &space;
+    const u32 now = Device.dwTimeGlobal;
+    switch (m_pursuit.look(*this, place.position, goal.position, space.grid().cell, now, [&] { return holds(place.position); }))
+    {
+    case Nav::Pursuit::Look::Anew:
+    case Nav::Pursuit::Look::Again: break;
+    default: return;
+    }
+    m_pursuit.asks(goal.position, now);
     m_from = place;
-    m_goal = goal;
+    m_goal_up = goal.up;
     m_taste = taste;
-    ask(&object, Device.dwTimeGlobal);
-    m_asked_at = Device.dwTimeGlobal;
+    ask(&object, now);
 }
 
 void CSurfaceRoute::stop()
 {
     give_up();
-    m_asked_at.reset();
+    m_pursuit.ends();
     m_line.clear();
     m_nowhere = false;
     m_among_others.leave();
@@ -110,7 +111,7 @@ void CSurfaceRoute::pass_others(const Fvector& from, const Fvector& velocity, co
 
     const Nav::Traveller self{from, velocity, m_space->radius()};
     Nav::Avoidance avoidance(self, horizon, target.speed, &target.up);
-    m_among_others.mind_others(avoidance, self, target.up, m_goal.position);
+    m_among_others.mind_others(avoidance, self, target.up, m_pursuit.goal());
     const auto go_by = [&](const Fvector& another) {
         target.point.mad(from, another, std::min(length, distance) / target.speed);
         target.speed = another.magnitude();
@@ -163,10 +164,20 @@ bool CSurfaceRoute::is_open(const Fvector& from, const Fvector& to, const Fvecto
     return true;
 }
 
-// The surfaces are those the line was found over, and the creature is by it.
-bool CSurfaceRoute::holds(const Fvector& place) const
+bool CSurfaceRoute::holds(const Fvector& place)
 {
-    if (m_line.empty() || m_changes != m_space->changes())
+    const auto are_same = [this] {
+        for (size_t i = m_point; i + 1 < m_line.size(); ++i)
+        {
+            Fbox piece;
+            piece.set(m_line[i].position, m_line[i].position);
+            piece.modify(m_line[i + 1].position);
+            if (!m_space->is_same(piece.grow(m_space->grid().cell), m_since))
+                return false;
+        }
+        return true;
+    };
+    if (m_line.empty() || !Nav::still_holds(m_space->changes(), m_since, are_same))
         return false;
     const u32 next = std::min(m_point + 1, u32(m_line.size()) - 1);
     const Fvector &begin = m_line[m_point].position, &end = m_line[next].position;
@@ -179,13 +190,13 @@ bool CSurfaceRoute::holds(const Fvector& place) const
 Nav::Outcome CSurfaceRoute::solve(const bool begins)
 {
     if (begins)
-        m_search.begin(*m_space, m_floor, m_taste, m_from, m_goal);
+        m_search.begin(*m_space, m_floor, m_taste, m_from, {m_pursuit.goal(), m_goal_up});
 
     // The border is this worker's, and the next slice may be another one's.
     const u32 from = m_restrictions ? m_floor.node_under(m_from.position) : Nav::SurfaceFloor::None;
     if (from == Nav::SurfaceFloor::None)
         return m_search.go_on();
-    const u32 to = m_floor.node_under(m_goal.position);
+    const u32 to = m_floor.node_under(m_pursuit.goal());
     m_restrictions->add_border(from, to != Nav::SurfaceFloor::None ? to : from);
     const Nav::Outcome outcome = m_search.go_on();
     m_restrictions->remove_border();
@@ -199,5 +210,5 @@ void CSurfaceRoute::answer(const Nav::Outcome outcome)
     if (!m_nowhere)
         m_line.swap(m_search.line());
     m_point = 0;
-    m_changes = m_search.changes();
+    m_since = m_search.since();
 }

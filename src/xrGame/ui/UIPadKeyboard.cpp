@@ -65,7 +65,8 @@ bool CUIPadKeyboard::Shown(const CUIDialogWnd& window)
 // The letters of the game's language come first.
 bool CUIPadKeyboard::Russian() const
 {
-    const std::string_view language = StringTable().GetCurrentLanguage().c_str();
+    const shared_str current = StringTable().GetCurrentLanguage();
+    const std::string_view language = current ? current.c_str() : "";
     const bool cyrillic = language == "rus" || language == "ukr" || language == "bel";
     return cyrillic != m_other_alphabet;
 }

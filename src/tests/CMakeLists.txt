@@ -15,6 +15,10 @@ if (WIN32)
         INCLUDE_DIRECTORIES "$<TARGET_PROPERTY:xrRender,INCLUDE_DIRECTORIES>"
         COMPILE_DEFINITIONS "$<TARGET_PROPERTY:xrRender,COMPILE_DEFINITIONS>"
     )
+    set_source_files_properties(sound_feed_tests.cpp PROPERTIES
+        INCLUDE_DIRECTORIES "$<TARGET_PROPERTY:xrSound,INCLUDE_DIRECTORIES>"
+        COMPILE_DEFINITIONS "$<TARGET_PROPERTY:xrSound,COMPILE_DEFINITIONS>"
+    )
 else()
     # The suites of the modules that are built here.
     set(_tests
@@ -43,6 +47,7 @@ else()
         random_tests.cpp
         readers_tests.cpp
         rules_tests.cpp
+        sampler_tests.cpp
         scratch_tests.cpp
         spatial_tests.cpp
         strings_tests.cpp

@@ -8,16 +8,18 @@
 #include "xrCore/Hitches.h"
 #include "xrCore/XMS/xms_assets.h"
 
-// A module's description of a sound wins over what its .ogg states.
+// A module's description of a sound wins over what its .ogg states. A distance or a volume that only repeats the
+// recording is no word of the author: the rule holds it like that of a sound nobody describes.
 void CSoundRender_Source::describe(const XMS::Assets::Sound& s)
 {
-    m_own_min = s.has_min;
-    m_own_max = s.has_max;
+    const auto said = [](bool has, float value, float recorded) { return has && !fsimilar(value, recorded, EPS_L); };
+    m_own_min = said(s.has_min, s.min_distance, m_header.recorded_min);
+    m_own_max = said(s.has_max, s.max_distance, m_header.recorded_max);
     if (s.has_min)
         m_header.min_distance = s.min_distance;
     if (s.has_max)
         m_header.max_distance = s.max_distance;
-    if (s.has_volume)
+    if (said(s.has_volume, s.volume, m_header.recorded_volume))
     {
         m_header.base_volume = s.volume;
         m_own_volume = 1.f;

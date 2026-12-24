@@ -158,10 +158,11 @@ states `level-cuts` and `ai-edits` in its version resources' `EngineAbilities`;
 an older game ignores both files and loads the level uncut.
 
 `levels/<level>/overlay.things` (text) puts sounds, particle effects, lights,
-environment modifiers, glows, fog volumes, sound environments and trodden snow of the
-module on a level beside the level's own - blocks of `[sound:<name>]`, `[particles:<name>]`,
+environment modifiers, glows, fog volumes, sound environments, trodden snow, ways over a gap,
+models and cameras of the module on a level beside the level's own - blocks of `[sound:<name>]`, `[particles:<name>]`,
 `[light:<name>]`, `[env:<name>]`, `[glow:<name>]`, `[fog:<name>]`,
-`[sound_env:<name>]` and `[trodden:<name>]` with `key = value` lines (`XMS_ARCHITECTURE.md`, 8.5). Nothing
+`[sound_env:<name>]`, `[trodden:<name>]`, `[link:<name>]`, `[model:<name>]` and
+`[camera:<name>]` with `key = value` lines (`XMS_ARCHITECTURE.md`, 8.5). Nothing
 of the level is replaced, and no save holds them: they are made as the level loads.
 A level of the module's own uses the same file for its glows, its sound
 environments and its spot lights. A game that does this states `level-things`; an
@@ -169,7 +170,7 @@ older game ignores the file.
 
 **Ways over a gap.** The AI map joins a node to its neighbours alone. `[link:<name>]` in
 `overlay.things` joins two places it does not - `position` and `to`, both within a metre of the
-floor; `kind`, one of `jump`, `drop`, `ladder`, `climb`, `door`, `takeoff`; `cost`, the metres of
+floor (but those of a `takeoff`, below); `kind`, one of `jump`, `drop`, `ladder`, `climb`, `door`, `takeoff`; `cost`, the metres of
 walking it is worth (left out: its length); `both = true` for the way back:
 
 ```
@@ -938,7 +939,9 @@ k = 1
   does.
 - The game's own overlays (`dead_air_x64_ai.ltx`, `dead_air_x64_pda3d_items.ltx`,
   `dead_air_x64_animations.ltx`) are in before the module stage: a module patches and inherits
-  their sections like any other of the game's.
+  their sections like any other of the game's. So are the keys the game sets on its own sections
+  (`dead_air_x64_aim_zoom.ltx`, `dead_air_x64_lamps.ltx`): a `#file` naming either is a patch of
+  those sections.
 
 A game that does this states `config-file-patches` in its version resources' `EngineAbilities`;
 an older one reads every `#file` line as a line it ignores and applies what follows to the system
@@ -1165,10 +1168,13 @@ exit_points = 0, 0, -4
 
 | Key | What it says |
 |---|---|
-| `seat_role` | `driver` moves the object, `gunner` aims and fires its weapon, `passenger` (the default) does neither. |
+| `seat_role` | `driver` moves the object, `gunner` aims and fires its weapon, `passenger` (the default) does neither. A car is what a driver moves today: a turret, an aircraft, a creature or a cart does not read his controls, and its driver's seat is a passenger's, with a line in the log. |
 | `seat_bone`, `seat_offset`, `seat_angle` | Where he sits: a bone of the model (left out: its origin), metres from it, and the heading, the pitch and the bank in degrees. Without any of the three he stays where he stands, as a turret's gunner does. |
 | `seat_shown` | `on`: the one who sits is seen from the outside. |
 | `seat_pose`, `seat_pose_left`, `seat_pose_right` | Motions of his body, a list each: the first one his model has is played, the other two while the controls are turned to that side. |
+| `seat_hand_left`, `seat_hand_right`, `seat_foot_left`, `seat_foot_right` | Where his hand or his foot is whatever the motion says: a bone of the object and the place in its frame, `bone_steer, -0.18, 0.02, 0` - metres, and three more numbers for the heading, the pitch and the bank in degrees; without them it is turned as the motion has it. The place is that of the bone `bip01_l_hand` (`bip01_r_hand`, `bip01_l_foot`, `bip01_r_foot`) of his model. What is held goes with its bone: a hand on the bone of a steering wheel turns with it. A hand that carries something keeps to that. |
+| `seat_wheel_pace`, `seat_pedal_pace` | How fast the steering wheel turns and a pedal goes down, in shares of the whole way a second: a key is up or down, and the wheel needs time for it. A foot is off a pedal at once. Left out, or 0: both are at once where they are wanted. |
+| `seat_damage_share` | How much of a hit on him comes through to him, 0 to 1; 1 when left out. |
 | `allow_weapon` | `on`: his hands stay free for what they carry; otherwise it is put away. |
 | `lock_enter`, `lock_exit` | `on`: he does not get in, or out, until a script says so. |
 | `use_action_hint` | A string id: what the player is told when he looks at the object. |
@@ -1182,6 +1188,8 @@ exit_points = 0, 0, -4
   others, then the top of it. A point counts when his body has room there, there is ground within three metres under it
   and no wall between him and it. With no such point he stays in the seat, and the player is told so. An object that is
   destroyed, or a creature that dies, lets everybody out wherever that is.
+- **The pedals of a car** are what their axis says: a trigger or a stick half way down gives half of the torque of the
+  engine or of the brakes, a key gives all of it, and `throttle` and `brake` of an order do the same.
 - **An NPC in a seat** does not think of a walk: he sits, his own weapon put away whatever `allow_weapon` says, looks at
   an enemy before him and does what the script orders. In a gunner's seat he turns the weapon to his enemy, or to where
   he saw him last, and fires in bursts while he sees him and nobody he would not shoot at stands in the line. His model
@@ -1207,7 +1215,7 @@ Scripts:
 
 ```lua
 local order = seat_order()
-order.throttle = 1                      -- also brake, steer (-1 left, 1 right), lift, pitch, roll
+order.throttle = 1                      -- 0 to 1; also brake, and steer (-1 left, 1 right): of a car
 order:press(seat_order.engine)          -- once: engine, lights, gear_up, gear_down, next_seat
 order:hold(seat_order.fire)             -- until order:let_go(seat_order.fire): fire, handbrake
 npc:order_seat(order)
@@ -1359,7 +1367,11 @@ piece's own texture (`<name>@piece<n>`) is described as its texture is.
 **Every sound follows the rule of its kind**, described or not: a shot is as loud as a shot and heard as far, a voice as a
 voice. A plain `.ogg` of a mod needs nothing for it - what it is used for, its name (`weapons\...`, `monsters\...`,
 `characters_voice\...`) and its type tell the kind. A sound that is meant to be another kind says `rule`; one that is meant
-to be louder or quieter than its kind says `volume`, and the distances it says are taken as they are.
+to be louder or quieter than its kind says `volume`, and the distances it says are taken as they are. A `volume` or a
+distance that only repeats what the `.ogg` says of itself - an imported file described in full - is no such word: the rule
+holds it like that of a plain `.ogg`. Where whoever built the module wrote the description's values into the file, the
+Vorbis comment `RECORDED=<min_distance> <max_distance> <volume>` says what stood there before, and an empty `RECORDED=`
+that nothing did.
 
 `copyrighted`, `streamer`, `rule` and `bus` are keys added within version 1: a description that has them is still
 `snd = 1`, and an older game passes them by.
@@ -2233,9 +2245,13 @@ logs how many are drawn whole and how many fading.
 
 A shadowed lamp face used to walk the level and draw every static caster in its frustum each frame
 (`r2_R_lights.cpp`). Now a face whose transform and size have held for two frames keeps its static
-casters' depth in an atlas (`da_smap_cache.cpp`, after DOOM Eternal's cached shadow slices): two
-4096 pages in the live map's format, 128 MB, slots handed out smallest face first and given back
-least recently used. The frame copies the slot into the face's rect of the live map texel for
+casters' depth in an atlas (`da_smap_cache.cpp`, after DOOM Eternal's cached shadow slices): pages of
+2048x2048 in the live map's format, 16 MB each, slots handed out smallest face first. A page is there
+while it is needed: a still face without room asks for the next one, a background job makes it and the
+face is drawn the stock way until it is ready; there are eight at most (128 MB), and with all of them
+full the slots go to the least recently used. A page none of whose faces has been drawn for twenty
+seconds is given back, all of them with the level (`SquarePages.h` places the slots, the first page
+with room first, so the last ones empty). The frame copies the slot into the face's rect of the live map texel for
 texel (`da_smap_cache.ps`, depth from the shader) and draws only what moves on top: characters,
 physics objects, the swaying trees (the fill notes them, so a cached face skips the static walk),
 grass and shrubs; translucent casters stay live. The face sizes of the lamps step along 32, 48, 64
@@ -2244,7 +2260,8 @@ lamp or the torch never settles and keeps the stock face. The fill takes every s
 the frustum, none dropped for its distance to the camera. The picture is the same with and without
 it (the user's `light_test` hall at night: 0.2 % of the pixels apart, the lamps' flicker); the game
 thread there went 31.7-32.9 to 34.2 FPS on Vulkan, with 90 of
-its 101 faces cached. `r__light_shadow_cache` (1; 0 the stock faces, QA: 2 logs the faces' modes).
+its 101 faces cached. `r__light_shadow_cache` (1; 0 the stock faces, QA: 2 logs the faces' modes and the
+pages).
 
 ## Lamp lighting: instanced volumes, faces recorded in parallel
 
@@ -2344,7 +2361,7 @@ The level's authored sound zones (`level.snd_env`, the names of `sEnvironment.xr
 Outside them, and in a zone with the room off (`identity`, `open_space`: the rookie village lies in
 one), the room is measured: rays go from the listener from wall to wall of the level's collision, and
 the materials say what each surface swallows. A cellar rings, a carpeted room does not, a yard answers
-from its walls, the open field is dry. A zone with a room of its own or a script's `set_user_env`
+from its walls, the open field is dry. A zone with a room of its own
 still wins. A sound in another room is heard with that room's reverb as well.
 
 A sound behind a wall loses what the wall is made of and how thick it is; the same sound is heard
@@ -2445,7 +2462,10 @@ An emitter with a mistake is left out, and the log names it. A phase shorter tha
 - **A phase is as long as its section says at any frame rate**, and what is timed inside it happens in every cycle.
 - **Particles that last are there while they can be seen**: past `r__particle_dist` (a fifth further, as for a fire) they
   are let go of and begun again when the player comes back.
-- **A disabled anomaly holds nobody**: whoever is inside is let go of, and enters it anew once it is enabled.
+- **A disabled anomaly holds nobody**: whoever is inside is let go of, and enters it anew once it is enabled. What it was
+  told last holds: no phase that ends meanwhile brings it back.
+- **`disabled_particles` and `disabled_sound` are its going out**: played once at that moment, not over what is out already
+  and not after a load.
 
 ## Artefacts and detectors: what their sections say
 
@@ -2473,7 +2493,7 @@ is not activated.
 | `light_enabled` | it is a lamp too; the `light_*` keys that describe it are needed then |
 | `light_enable_from_idle`, `light_disable_from_idle` | the lamp is lit once the item is up and goes out as it begins to go down (`true`, as for every lamp without the keys), or burns through both motions (`false`) |
 | `light_hud_only` | the lamp does not burn while the item lies on the ground |
-| `light_by_torch` | while the torch its owner wears burns, the lamp stays dark and the torch shines in its place, as scripts dress it. Without the key it is so for `device_flashlight` and the sections that begin with `device_glowstick` |
+| `light_by_torch` | while the torch its owner wears burns, the lamp stays dark and the torch shines in its place, as scripts dress it. The game's flashlight and glowsticks have the key from `configs\dead_air_x64_lamps.ltx`, and so has every section that inherits one of them |
 | `particles`, `particles_bone`, `particles_enabled`, `hud_particles_enabled` | particles at a bone of its model on the ground and at the first fire point of its model in the hands |
 
 A detector answers for artefacts that lie about, not for those somebody carries.
@@ -2885,7 +2905,10 @@ discharges stay in the cloud, anywhere in the sky, and live 0.6-1.8 s with two t
 - **On the world** a discharge is a light beside the sun: a channel lights from its own side, with the shadows of
   what stands within 80 m of the camera, and the clouds it lights add a share from their half of the sky. The sun
   keeps its direction, its shadows and its shafts. The strength is `sun_color` of `[environment]` in
-  `environment.ltx`, the air's share its `fog_color`, the sky's its `sky_color`.
+  `environment.ltx`, the air's share its `fog_color`, the sky's its `sky_color`. Its shadow map is drawn once, in
+  the frame a discharge begins; the map exists from the beginning of a storm until a
+  minute after it. What that frame costs is not measured: `flash_map` of `r__gpu_log 1` and the profiler's zones of
+  `flash_render` say it.
 - **In the sky** it is local: the deck shines along a bent line a few kilometres long, falling off over some
   1.5 km of cloud, the dome in a glow sixteen degrees wide about the discharge and by a sixth of its share
   elsewhere. Whatever shows the sky shows the glow with it: the haze, the water, glossy surfaces and glass.
@@ -3004,9 +3027,14 @@ own: every explosion; an anomaly of a section with `blowout_wind`, which draws t
 to others in the air when it goes round what stands between it and the place it was sent to; with 0 it is half the width
 of its model.
 
-There may be hundreds: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
-air of a place (`EnvironmentFrame::AirAt`: bodies, bullets, flames and their smoke) gets the weather's wind as
-far as it reaches there and the local sources from an index of the ground by cells of 16 m. A source moves the
+An ambient effect with `wind_blast_strength` (`effects.ltx`) moves the air of the whole level towards
+`wind_blast_longitude` while it lasts: it rises over `wind_blast_in_time`, falls over `wind_blast_out_time`, and
+a strength of 1, the most there is, adds 6 m/s and the full gustiness. More than 1 counts as 1.
+
+There may be hundreds of sources: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
+air of a place (`EnvironmentFrame::AirAt`: things, grenades, bullets, flames and their smoke) gets the weather's wind as
+far as it reaches there and the local sources from an index of the ground by cells of 16 m. The player and the
+creatures ask for the same without what walkers and shots stir (`WindAt`), or their own steps would blow on them. A source moves the
 air on its own side of a roof: a grenade in a house blows about what is in the house. The sprites of an effect
 with a wind share (`[particle_wind]`) drift in one wind, asked a few times a second; near a source each of
 them asks for the air at its own place, and is lifted and pressed down besides. On the graphics card a compute
@@ -3028,7 +3056,11 @@ bank and more of it with the distance (from five heights of the obstacle to fift
 leaves - any passable material that is no water - is no roof: the rain falls through it. The deck of a
 bridge upwind shelters nobody at the ground. `src/tests/openness_tests.cpp` holds the maps to rays cast into the
 levels of a game (`GrizzlyTests --game <folder> openness`). The bodies, the grenades, the bullets, the particles, the
-flames, the campfires under the rain and the puddles all ask it; moving objects shelter nobody.
+flames, the campfires under the rain, the puddles and the ice (water under a roof never freezes) all ask it; moving
+objects shelter nobody. The maps are made at every loading, beside its main line; `* [openness]` in the log says how long
+that took. The snow's bake draws the same triangles by the same rules (`env/TopRaster.h`) over a grid of its own, a metre
+to the texel: it asks for the material of the topmost face, for water and for whatever stands in the snow, which nobody
+in the wind needs, and it comes out of the store of cooked data on every loading but the first.
 
 Diagnostics: `weather_list` logs every weather cycle and effect the environment loaded (the
 names `set_weather` accepts live in packed configs), `wind_dbg 1` logs the state once a second (with one watched tree's oscillator),
@@ -3312,13 +3344,13 @@ the 3D PDA could not even come up. So a scene has a ticket:
   yours - for a bounded time: that is how an item used from the open inventory waits for the bag to
   be put away, and a suit's scene for the same.
 
-The hands model itself can change under a scene: an outfit put on swaps it, and so does the 3D
-PDA, whose rig carries its own motions only. The engine lays the scene's cycle on the new hands
+The hands model itself can change under a scene: an outfit put on swaps it. The engine lays the scene's cycle on the new hands
 where it left off when they carry it, and ends the scene when they do not - left standing, the new
 hands stood in their bind pose with the scene item on their grip bone right in front of the camera.
-The PDA, for its part, comes up only once a scene on the hands is over (at most 1.5 s), so the
+The PDA, for its part, comes up only once a scene on the hands is over, so the
 backpack is put away before the device takes the hands; and the backpack, asked for with the PDA
-up, sends the PDA away first and waits for the hands. `qa_hands_state` prints the ticket;
+up, sends the PDA away first and waits for the hands. The PDA is no item: `active_slot()` answers 0
+while it is up, as it does for a scene. `qa_hands_state` prints the ticket;
 `tools\qa\water\scene_owners.lua`, `pda_backpack.lua` and `wear_backpack.lua` are the acceptance
 probes.
 
@@ -3465,7 +3497,8 @@ which wavelengths the ring is made of; the solver does the rest. The front of a 
 window's edge is continued by the analytic layer at `water_ripple_speed`, the group speed of the
 waves that lead a pistol's train.
 
-A wading foot is a travelling pressure footprint, not a source of height. `CStepManager` feeds
+A wading foot is a travelling pressure footprint, not a source of height. The pass over the
+bodies of the world (`src/xrGame/presence.h`: the player, the people and the beasts alike) feeds
 each foot's own velocity through the water (finite-differenced on its bone, smoothed over a tenth
 of a second: the planted foot pushes nothing, the swinging one does) into one wake slot per foot,
 keyed by the source's id so a walker's two feet never fight over a slot, with a strength that is
@@ -4059,15 +4092,15 @@ every rate acted for all of it at its bedtime value, the night's radiation lande
 and a booster - its clock runs in real seconds - expired before its effect was applied, so the
 medicine and the vodka did nothing. Three hours with 7 % radiation on the bar is death either way
 in DA (`radiation_health_v 0.0018`, no natural decay); what the player was missing is being told. `CActorCondition::UpdateCondition`
-now takes any stretch longer than two 5-second game steps in steps (`IntegrateTimeJump`): the
+takes any stretch longer than two 5-second game steps in steps (`vitals::pass_long`): the
 radiation keeps burning and the boosters work for as long as they last, the wounds bleed and close
 as they do, hunger comes, and the belt, the helmet and the suit act inside every step
-(`CActor::ApplyWornEffects`) instead of landing the night's worth a frame later.
+(`vitals::wear`) instead of landing the night's worth a frame later.
 
-The same integration runs ahead of time for a forecast:
+The same steps run ahead of time for a forecast:
 
-- `db.actor:sleep_forecast(game_seconds, satiety_add, psy_add, radiation_add)` runs it on the live
-  state, puts every value back and returns the lowest health on the way - 0 or below is death.
+- `db.actor:sleep_forecast(game_seconds, satiety_add, psy_add, radiation_add)` takes them on a
+  copy of his condition and returns the lowest health on the way - 0 or below is death.
   The three adds are what the script layer itself hands the sleeper at bedtime, which the first
   step of the real jump takes as well: DA's `dream_callback` feeds `hours*0.05` of satiety and
   `hours*0.1` of psy before it moves the clock, and `inventory_radiation.script` lands the whole
@@ -4158,14 +4191,23 @@ bug, and it took a player's exact account to find it: *"took epinephrine, no ani
 pressed 2 for the rifle, and instead of the rifle the epinephrine animation played - and then
 nothing could be drawn."*
 
-**There are two independent gates, and the two symptoms are one each.** A slot is blocked by a
-REFCOUNT (`CInventory::m_blocked_slots`), raised through `hide_weapon()` and lowered through
-`restore_weapon()`; the 3D PDA carries `ignore_slots_blocked`, so when only this one is stuck the
-PDA still opens and nothing else does. The other is `g_da_block_all_except_movement`, the scene
-input gate: it swallows every key at or above `kCAM_1`, which includes the PDA's, so when that
-one is stuck even the PDA is gone. An extra `restore_weapon()` is silently clamped at zero; an
-extra `hide_weapon()` is permanent, and the count lives on the actor, so only a fresh actor clears
-it.
+**There are two independent gates, and the two symptoms are one each.** A slot stays shut for as
+long as anybody asks for it (`hands::Director`, below), and a script asks through `hide_weapon()`
+and lets go through `restore_weapon()`, as often as it asked; the 3D PDA is no item of a slot to
+that rule, so when only this one is stuck the PDA still opens and nothing else does. The other is
+`g_da_block_all_except_movement`, the scene input gate: it swallows every key at or above `kCAM_1`,
+which includes the PDA's, so when that one is stuck even the PDA is gone. An extra
+`restore_weapon()` changes nothing; an extra `hide_weapon()` is permanent, and goes only with the
+actor.
+
+**Whose the hands are.** Whoever needs the player's hands asks for them and gets them by rank:
+what lies in the slots has them while nobody asks, then a script's `hide_weapon`, a load that is
+dragged, a ladder, a seat, a scene that stands (`game.hold_hud_motion`), the PDA, a scene with an
+end, a creature that holds the player, a landing roll, a death. The strongest has the hands, the
+others wait with what is theirs and have it back when the stronger one has gone, in whatever order
+they came and went: nothing is moved out of a slot, so `active_slot()` and the callbacks of the
+inventory speak of what the player did and of what `hide_weapon` lowers, as they always have. A
+scene that has to wait keeps its ticket and its clock.
 
 **The root cause is that this feature is installed twice.** DAR2 ships its own item-use
 animations (`dar2_animations_enhanced`), and this project ported a second, better set. In the
@@ -4211,15 +4253,12 @@ Three more holes on the same path, each able to strand the hands on its own:
 * **A watchdog.** The release no longer depends on the scene reaching its end: once a frame, if
   the module is holding anything and no scene of its own is running, it gives it back. It can only
   release what it took, so a ladder's block and a bloodsucker's are none of its business.
-* **`unblock_all_slots()` was the wrong instrument.** It sets every counter to zero, including
-  other owners' - a ladder, a car, the death effector. The scene now uses `restore_weapon()`,
-  which takes back exactly the one it raised, through the same event queue that raised it.
+* **`unblock_all_slots()` is the wrong instrument.** It takes back the words of every script. What
+  a ladder, a seat or a creature holds shut is none of its business, but another module's scene is
+  cut short by it. A scene uses `restore_weapon()`, which takes back exactly the one it raised.
 
-And two engine bugs found along the way, both independent of the module:
+And an engine bug found along the way, independent of the module:
 
-* **`CActorDeathEffector` blocked every slot in its constructor and never unblocked.** `Stop()`
-  restored the input and the indicators and not the slots. A death that is stopped rather than
-  completed - which is what every revive is - left the player alive and unable to draw anything.
 * **The scene input gate had no reset anywhere.** It is a plain global with the lifetime of the
   PROCESS: nothing in the engine cleared it on load, on a level change or on actor spawn, so a
   scene cut short before its own release left the player able to walk and look and nothing else,
@@ -4227,7 +4266,7 @@ And two engine bugs found along the way, both independent of the module:
   spawn now.
 
 **`qa_hands_state`** prints every gate between a key press and an item in the hands, in the order
-the game consults them: the per-slot block counts, the active/next/previous slot, the hud state
+the game consults them: the active/next/previous slot, who has each hand and who asks for them, the hud state
 and pending flag of the items in them, the input globals, and the 3D PDA's own two flags. When the
 hands stay empty the one thing nobody could see was WHICH gate was holding; now it is one line.
 `tools\qa\water\hands.lua` is the acceptance probe - it claims the hands the way a scene does,
@@ -5051,7 +5090,7 @@ the thread draws those pictures and everything that moves itself:
 | On the screen | Drawn by the thread as |
 | --- | --- |
 | a static's texture, a skin, a text | the game's picture of it, pixel for pixel |
-| a video (`.mp4`, `.webm`, `.wmv`) | a video of its own through the Media Foundation media engine, decoded on the GPU, its sound played at the music's volume and faded out as the screen goes |
+| a video (`.mp4`, `.webm`, `.wmv`) | the same file, decoded by a thread of its own; its sound goes through the engine's mixer like the music - on the player's device, at his volume of the music - and fades out as the screen goes, and the picture goes by it |
 | a GIF, a Theora video (`.ogm`) | the same file, decoded by the thread |
 | a static with `shader="..."` | the mod's own shader: the `.s` file names the pixel shader, its blend and further textures (`.dds`), and the `.ps` is compiled with the game's include files; it gets `s_base` (the static's texture, its video or GIF too) and the constants above (`xms_ui_time`, `xms_ui_rect`, `xms_ui_uv`, `xms_ui_progress`, `screen_res`, `timers`) |
 | the bar's fill, the per cent | the fill cut and tinted by the progress the way the bar does it (a whole fill: as a static of its own above), the per cent as the game draws each value |

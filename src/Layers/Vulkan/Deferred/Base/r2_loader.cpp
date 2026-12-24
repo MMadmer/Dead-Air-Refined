@@ -1,6 +1,6 @@
 #include "stdafx.h"
 
-#include "piece_approach.h"
+#include "Layers/Vulkan/Render/CameraApproach.h"
 #include "Layers/Vulkan/Render/ResourceManager.h"
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "xrCore/FMesh.hpp"
@@ -147,8 +147,6 @@ void CRender::level_Load(xray::load::Graph& load)
 void CRender::ForgetLevel()
 {
     da_rain_wetness_on_level_load();
-    // The previous level's lamp slots (da_smap_cache.h).
-    da_smap_cache_reset();
     r_rain.forget();
     da_lv_reset();
     da_light_grid_reset();
@@ -311,6 +309,7 @@ void CRender::level_Unload()
     // First the GPU users of the level's geometry: ray tracing waits for its work and frees the scene.
     da_rt_level_unload();
     da_clusters_level_unload();
+    da_smap_cache_empty();
     Statics.clear();
 
     // Before anything else: the volumes hang off sector roots and must be detached while the visual
@@ -437,12 +436,11 @@ void CRender::LoadBuffers(IReader* base_fs, bool alternative)
         };
         xr_vector<Vertices> sources(count);
 
-        constexpr size_t buffer_size = (gvk::MAX_DECL_LENGTH + 1) * sizeof(VertexElement);
         for (u32 i = 0; i < count; i++)
         {
             // decl
-            VertexElement* dcl = (VertexElement*)xr_alloca(buffer_size);
-            fs->peek(dcl, buffer_size);
+            VertexElement dcl[gvk::MAX_DECL_LENGTH + 1];
+            fs->peek(dcl, sizeof(dcl));
 
             const u32 dcl_len = GetDeclLength(dcl) + 1;
             decls[i].resize(dcl_len);
@@ -946,7 +944,7 @@ constexpr u32 piece_format_version = 1;
 constexpr u32 piece_roots_chunk = 32;
 constexpr u16 piece_sector_auto = 0xFFFF;
 // A piece loads when the camera comes, while the piece is read, nearer than the far plane plus its radius plus the margin
-// (PieceApproach), and leaves a quarter beyond that, attached for piece_keep_ms at least; the distances are looked at every
+// (CameraApproach), and leaves a quarter beyond that, attached for piece_keep_ms at least; the distances are looked at every
 // piece_check_frames.
 constexpr float piece_margin = 50.f;
 constexpr float piece_leave_factor = 1.25f;
@@ -1060,7 +1058,7 @@ struct CRender::LevelPieces
     u32 ready_frame{}; // when the first of them was read
     u32 next_check{};
     bool first_frame{true};
-    PieceApproach approach;
+    CameraApproach approach{0.25f, 5.f, 1.f};
 };
 
 namespace
@@ -1842,6 +1840,7 @@ bool CRender::AttachPiece(LevelPieces& pieces, u32 index)
             continue;
         }
         static_cast<FHierrarhyVisual*>(parent)->children.push_back(visual);
+        Statics.outdate(parent);
         piece.links.push_back({parent, visual});
     }
 
@@ -1860,7 +1859,10 @@ void CRender::ReleasePiece(LevelPieces& pieces, u32 index)
 {
     LevelPieces::Piece& piece = *pieces.pieces[index];
     for (const overlay_visual& link : piece.links)
+    {
         std::erase(static_cast<FHierrarhyVisual*>(link.parent)->children, link.visual);
+        Statics.outdate(link.parent);
+    }
     piece.links.clear();
 
     // The parents first: a hierarchy's children are links (bDontDelete), freed as visuals of their own.
@@ -1896,10 +1898,9 @@ void CRender::NotifyPieces(bool before, bool visible)
         return;
     }
     da_rt_level_load();
-    Statics.outdate();
     // The lamps' cached static slices and the rain's map hold the casters they drew, and their lists of a piece's
     // trees by pointer: every one is drawn again.
-    da_smap_cache_reset();
+    da_smap_cache_forget();
     r_rain.forget();
     // A change the camera can see: the temporal history starts over.
     if (!before && visible)

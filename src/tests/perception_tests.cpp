@@ -110,6 +110,7 @@ TEST(perception, a_visited_ray_meets_what_a_queried_one_meets)
             vert = u32(verts.size());
             verts.push_back(Fvector().add(middle, Fvector{random(-3.f, 3.f), random(-3.f, 3.f), random(-3.f, 3.f)}));
         }
+        tri.material = i % 3;
         tris.push_back(tri);
     }
     CDB::MODEL model;
@@ -150,6 +151,22 @@ TEST(perception, a_visited_ray_meets_what_a_queried_one_meets)
             },
             &first);
         CHECK(first == (visited.empty() ? 0u : 1u), "an ended visit ends");
+
+        // The nearest is the nearest of all it meets, and of those it does not go through.
+        for (const u32 passes : {u32(-1), 1u})
+        {
+            const CDB::RESULT* near_one = nullptr;
+            for (const CDB::RESULT& hit : *collider.r_get())
+                if (hit.material != passes && (!near_one || hit.range < near_one->range))
+                    near_one = &hit;
+            CDB::RAY_HIT found{};
+            const bool any = CDB::ray_nearest(
+                mode, model, from, dir, range,
+                [](const void* context, u32 material) { return material != *static_cast<const u32*>(context); }, &passes,
+                found);
+            CHECK(any == (near_one != nullptr), "ray %u", ray);
+            CHECK(!any || (found.id == u32(near_one->id) && found.range == near_one->range), "ray %u", ray);
+        }
     }
     CHECK(met > 500, "the rays met something");
 }

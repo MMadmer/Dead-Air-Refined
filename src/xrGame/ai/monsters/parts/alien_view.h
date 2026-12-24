@@ -5,6 +5,7 @@
 #include "ai/monsters/creature_part.h"
 #include "ai/monsters/controlled_actor.h"
 #include "CameraEffector.h"
+#include "player/HandsHold.h"
 #include "xrCore/PostProcess/PPInfo.hpp"
 
 class CAlienEffectorPP;
@@ -13,6 +14,7 @@ class CAlienEffectorPP;
 class AlienView final : public CreaturePart
 {
     CControlledActor m_player;
+    HandsHold m_hands; // of the player
     SPPInfo m_picture;
 
     CAlienEffectorPP* m_effector_pp{};

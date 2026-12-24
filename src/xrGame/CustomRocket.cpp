@@ -442,13 +442,10 @@ void CCustomRocket::PhTune(float step)
     // a fast rocket - matching how these behave for real.
     if (m_pPhysicsShell && m_pPhysicsShell->isActive())
     {
-        const env::WindFrame& air = env::frame().wind;
-        // Sampled where the grenade IS, at its height: a blast ring from a neighbouring
-        // explosion pushes it too, and the exposure of the spot (a doorway, a trench) scales
-        // it the same way it scales the bullets fired from there.
-        Fvector wind = air.At(Position(), 1.5f);
-        const float exposure = env::frame().WindExposure(Position());
-        wind.mul(exposure);
+        // Sampled where the grenade IS, at its height, as a bullet fired from there has it: a
+        // blast ring from a neighbouring explosion pushes it too, and a doorway or a trench
+        // keeps the weather's wind off it.
+        Fvector wind = env::frame().AirAt(Position(), 1.5f);
         const float w = wind.magnitude();
         if (w > 0.5f)
         {

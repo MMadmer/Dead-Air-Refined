@@ -132,8 +132,9 @@ void Displace(RandomStream& dice, std::array<Fvector2, size>& line, float aside)
         for (size_t at = 0; at + step < size; at += step)
         {
             const Fvector2 &from = line[at], &to = line[at + step];
-            line[at + step / 2].set((from.x + to.x) * 0.5f + dice.randFs(aside),
-                from.y + (to.y - from.y) * (0.5f + dice.randFs(0.2f)));
+            const float thrown = dice.randFs(aside);
+            const float middle = 0.5f + dice.randFs(0.2f);
+            line[at + step / 2].set((from.x + to.x) * 0.5f + thrown, from.y + (to.y - from.y) * middle);
         }
 }
 
@@ -154,7 +155,8 @@ void RollChannel(RandomStream& dice, const Storm& storm, Discharge& now)
     {
         const Fvector2& root = trunk[u32(dice.randI(5, 44))];
         const float length = (1.f - root.y) * dice.randF(0.25f, 0.6f);
-        const float slope = dice.randF(0.4f, 1.1f) * (dice.randI(2) ? 1.f : -1.f);
+        const float side = dice.randI(2) ? 1.f : -1.f;
+        const float slope = side * dice.randF(0.4f, 1.1f);
         std::array<Fvector2, Discharge::branch_vertices> branch;
         branch.front() = root;
         branch.back().set(root.x + slope * length, root.y + length);
@@ -222,10 +224,9 @@ Discharge RollDischarge(RandomStream& dice, const Storm& storm, const CLAItem& c
     now.hidden = dice.randF() < hidden_share;
     now.life = now.hidden ? dice.randF(0.6f, 1.8f) : storm.duration * (1.f + dice.randFs(0.5f));
     // A channel stands in a wide arc about the storm's cell; what stays in the cloud is anywhere in the sky.
-    if (now.hidden)
-        now.direction.setHP(dice.randF(PI_MUL_2), dice.randF(0.12f, 1.1f));
-    else
-        now.direction.setHP(storm.heading + dice.randFs(0.9f), dice.randF(storm.altitude.x, storm.altitude.y));
+    const float heading = now.hidden ? dice.randF(PI_MUL_2) : storm.heading + dice.randFs(0.9f);
+    const float height = now.hidden ? dice.randF(0.12f, 1.1f) : dice.randF(storm.altitude.x, storm.altitude.y);
+    now.direction.setHP(heading, height);
 
     const float distance = storm.far_plane * dice.randF(storm.near_share, storm.far_share);
     Fvector3 top;
@@ -239,7 +240,10 @@ Discharge RollDischarge(RandomStream& dice, const Storm& storm, const CLAItem& c
     }
 
     Fmatrix lean;
-    lean.setXYZi(dice.randFs(storm.tilt), dice.randF(PI_MUL_2), dice.randFs(storm.tilt));
+    const float lean_x = dice.randFs(storm.tilt);
+    const float turn = dice.randF(PI_MUL_2);
+    const float lean_z = dice.randFs(storm.tilt);
+    lean.setXYZi(lean_x, turn, lean_z);
     Fvector3 down;
     lean.transform_dir(down, {0.f, -1.f, 0.f});
     float range = storm.far_plane * 2.f;

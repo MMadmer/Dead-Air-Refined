@@ -33,7 +33,7 @@ u16 bone_of(const CGameObject& object, const shared_str& name)
     IKinematics* const model = PKinematics(object.Visual());
     const u16 bone = model ? model->LL_BoneID(name) : BI_NONE;
     if (bone == BI_NONE)
-        Msg("! [%s] a seat stands on the bone '%s', and the model has none", object.cNameSect().c_str(), name.c_str());
+        Msg("! [%s] a seat names the bone '%s', and the model has none", object.cNameSect().c_str(), name.c_str());
     return bone;
 }
 
@@ -78,6 +78,8 @@ Seat::Seat(Parts::Seats& seats, const u16 index, SeatDef&& def) : m_def(std::mov
 {
     m_bone = bone_of(object(), m_def.bone);
     m_camera_bone = bone_of(object(), m_def.camera_bone);
+    for (u8 limb = 0; limb < LimbHolds::Limbs; ++limb)
+        m_anchor_bones[limb] = bone_of(object(), m_def.anchors[limb].bone);
     for (u8 kind = 0; kind < SeatDef::Views; ++kind)
         m_views[kind] = make_view(object(), kind, m_def);
 }
@@ -96,6 +98,27 @@ bool Seat::place(Fmatrix& there) const
     sits.c = m_def.offset;
     there.mul_43(frame_of(object(), m_bone), sits);
     return true;
+}
+
+LimbHolds Seat::holds(const bool hands) const
+{
+    LimbHolds holds;
+    for (u8 limb = 0; limb < LimbHolds::Limbs; ++limb)
+    {
+        const bool hand = limb == LimbHolds::LeftHand || limb == LimbHolds::RightHand;
+        if (m_anchor_bones[limb] == BI_NONE || hand && !hands)
+            continue;
+        const SeatDef::Anchor& anchor = m_def.anchors[limb];
+        Fmatrix place;
+        place.setHPB(anchor.angle.x, anchor.angle.y, anchor.angle.z);
+        place.c = anchor.offset;
+        holds.places[limb].mul_43(frame_of(object(), m_anchor_bones[limb]), place);
+        const u8 bit = u8(1 << limb);
+        holds.held |= bit;
+        if (anchor.turned)
+            holds.turned |= bit;
+    }
+    return holds;
 }
 
 Fvector Seat::eyes() const
@@ -193,6 +216,12 @@ void Seat::look(const float fov)
     view.Update(eyes(), shift);
 }
 
+void Seat::release_controls()
+{
+    m_controls = {};
+    m_controlled_at = Device.fTimeGlobal;
+}
+
 void Seat::control(const ControlIntent& intent)
 {
     if (intent.is_pressed(ControlIntent::NextSeat) && m_occupant)
@@ -205,7 +234,11 @@ void Seat::control(const ControlIntent& intent)
         show(intent.view - 1);
     else if (intent.is_pressed(ControlIntent::Camera))
         show_next();
-    host().operate(*this, intent);
+
+    ControlIntent now = intent;
+    m_controls.follow(now, m_def.pace, Device.fTimeGlobal - m_controlled_at);
+    m_controlled_at = Device.fTimeGlobal;
+    host().operate(*this, now);
 }
 
 bool Seat::answers(const EGameActions action) const
@@ -303,6 +336,12 @@ void Seats::spawned()
         def.cameras[SeatDef::First] = plain_view;
         m_host->describe_seat(def, index);
         def.read(*pSettings, section.c_str());
+        if (def.role == SeatRole::Driver && !m_host->drives())
+        {
+            Msg("! [%s] seat_role: nobody drives [%s], its class does not read a driver's controls; he is a passenger",
+                section.c_str(), own);
+            def.role = SeatRole::Passenger;
+        }
         m_seats.push_back(xr_make_unique<Seat>(*this, index, std::move(def)));
     }
 

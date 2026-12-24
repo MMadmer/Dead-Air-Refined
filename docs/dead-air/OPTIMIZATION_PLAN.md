@@ -68,13 +68,16 @@ something 2% faster. Before a single optimization lands:
   `far searches`, is what the first one cannot show because it cuts a search at
   4096 visited nodes: ways of 80 to 600 m under the game's own limit, with
   percentiles and how many were given up at the limit.
-- `dar_path_log` - takes down every search for a creature's path (start, goal,
-  the nodes closed to it, a hash of the answer, visited nodes, microseconds) until
-  it is given again or the level ends, and saves them to
-  `appdata\logs\path_queries_<level>.bin`, saying how many found no path and how
-  many of those gave up at the limit. `GrizzlyTests --game <folder> --path-log
-  <file> nav_bench.replay` asks them again on one thread and on all of them: the
-  same answers, and what they cost.
+- `dar_path_log` - takes down every search for a creature's way over the ground
+  (start, goal, the links it goes by, the nodes closed to it, a hash of the
+  answer, and of all its slices together the visited nodes and the microseconds)
+  until it is given again or the level ends, and saves them to
+  `appdata\logs\path_queries_<level>.bin`, saying how many found a way and why
+  the others did not: the goal is on other ground, out of reach, closed off, or
+  the search was given up. `GrizzlyTests --game <folder> --path-log <file>
+  nav_bench.replay` asks them again on one thread and on all of them: the same
+  answers, and what they cost. A long way of a creature that walked on while it
+  was looked for is not asked again.
 - `dar_bench_step` - puts the key of a step forward into the queue of the devices
   while the player stands still, and counts the frames until his body and the eye
   have moved. The frame that hears the key is 1. Both answers are one number, 1 or
@@ -717,6 +720,13 @@ hands one requirement to the main list. A path search looks up its worker's acce
 
 **The game's Lua binding.** A bound function's record went from a tree of heap objects to one block, and a call that
 throws nothing sets up nothing.
+
+**Long ways.** A way farther than a slice of a search sees (`Nav::Search::Slice`, 8192 nodes) used to be one piece of work of
+its frame: up to 65,500 nodes, then the plan, then every leg. By the measured 0.24 us a node that is 16 ms before the plan
+begins, and the frame waited for it. It is a slice a frame now, the plan one of them, and what a restrictor's border makes
+of the clusters it crosses is cut once for every way that minds it instead of once a plan. `nav_bench.lookups_paths_and_covers`
+prints what a way costs in all, its longest slice, its slices, and its length against the way found node by node. These
+figures are not taken yet.
 
 **Not done, on purpose.**
 - *AVX2 paths.* The build stays SSE2 (`PROJECT_RULES.md`: no processor that ran the game is dropped), and run-time

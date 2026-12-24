@@ -23,7 +23,11 @@ public:
 
     void LoadImmunities(const char* section, const CInifile* ini, bool invert = false);
     void AddImmunities(const char* section, const CInifile* ini, bool invert = false);
-    float GetHitImmunity(ALife::EHitType hit_type) const { return m_HitImmunityKoefs[hit_type]; }
+    // A hit of no type does no harm.
+    float GetHitImmunity(ALife::EHitType hit_type) const
+    {
+        return hit_type < ALife::eHitTypeMax ? m_HitImmunityKoefs[hit_type] : 0.f;
+    }
     void SetHitImmunity(ALife::EHitType hit_type, float value) { m_HitImmunityKoefs[hit_type] = value; }
     float AffectHit(float power, ALife::EHitType hit_type) const { return power * GetHitImmunity(hit_type); }
 };

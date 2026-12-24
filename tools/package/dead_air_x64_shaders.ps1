@@ -4,11 +4,10 @@
 # The release's compiled shaders for the packaging scripts. Dot-source this file, then call Invoke-GrizzlyShaders:
 # build_shader_pack.ps1 makes the pack with it, the compatibility archive holds the pack to the shaders beside it.
 
-# The pack lies in artifacts\shader_pack as it does in gamedata\shaders_cache_pack: r6\shaders.index, r6\modules and
-# r6\pipelines.journal.
+# The pack: shaders.index, modules and pipelines.journal, as they lie in gamedata\shaders_cache_pack\r6.
 function Get-ShaderPack {
     param([Parameter(Mandatory)][string]$RepositoryRoot)
-    return Join-Path $RepositoryRoot "artifacts\shader_pack"
+    return Join-Path $RepositoryRoot "artifacts\shader_pack\r6"
 }
 
 # The renderer's shader folders as the game lays them over each other: the original archives', then this repository's.
@@ -35,6 +34,6 @@ function Invoke-GrizzlyShaders {
         throw "GrizzlyShaders.exe was not found: $tool. Build the x64 Release tools first."
     }
     $folders = Get-ShaderFolders -RepositoryRoot $RepositoryRoot
-    & $tool $Mode (Join-Path (Get-ShaderPack -RepositoryRoot $RepositoryRoot) "r6") @folders | Out-Host
+    & $tool $Mode (Get-ShaderPack -RepositoryRoot $RepositoryRoot) @folders | Out-Host
     return $LASTEXITCODE
 }

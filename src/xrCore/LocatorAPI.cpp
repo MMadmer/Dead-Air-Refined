@@ -329,9 +329,12 @@ void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
         SaveVfsIndexCache(cachePath, A, chunkSize, chunkCrc, entries);
     }
 
+    // One string for every entry: an archive holds tens of thousands of them.
+    xr_string full = fs_entry_point;
     for (const VfsIndexEntry& entry : entries)
     {
-        const xr_string full = fs_entry_point + entry.name.data();
+        full.resize(fs_entry_point.size());
+        full += entry.name;
         if (full.size() >= sizeof(string_path))
         {
             Msg("! '%s': the name of a file is too long: %s", A.path.c_str(), entry.name.data());
@@ -968,6 +971,15 @@ void CLocatorAPI::file_list_close(xr_vector<pstr>*& lst)
             xr_free(*I);
         xr_delete(lst);
     }
+}
+
+xr_vector<pcstr> CLocatorAPI::names_beginning_with(pcstr prefix)
+{
+    check_pathes();
+    const xr_vector<file*> files = m_files->beginning_with(prefix);
+    xr_vector<pcstr> names(files.size());
+    std::ranges::transform(files, names.begin(), &file::name);
+    return names;
 }
 
 size_t CLocatorAPI::file_list(FS_FileSet& dest, pcstr path, u32 flags /*= FS_ListFiles*/, pcstr mask /*= nullptr*/)

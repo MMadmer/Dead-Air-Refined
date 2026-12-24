@@ -7,6 +7,8 @@
 #include "xrNet/Hash.h"
 
 #include <algorithm>
+#include <chrono>
+#include <thread>
 
 #include <windows.h>
 
@@ -15,7 +17,7 @@ namespace
 // A bundle that has just been written is exactly the file a real-time scanner is most likely
 // to still have open. Retrying briefly turns a guaranteed failure into a pause nobody notices.
 constexpr unsigned MoveAttempts = 5;
-constexpr DWORD MoveRetryMs = 200;
+constexpr std::chrono::milliseconds MoveRetry{200};
 
 bool move_over(const std::filesystem::path& from, const std::filesystem::path& to)
 {
@@ -23,7 +25,7 @@ bool move_over(const std::filesystem::path& from, const std::filesystem::path& t
     {
         if (MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
             return true;
-        Sleep(MoveRetryMs);
+        std::this_thread::sleep_for(MoveRetry);
     }
     return false;
 }
@@ -79,7 +81,8 @@ Result Run(const ContentManifest::Manifest& manifest, const ContentResolver::Pla
             return result;
         }
 
-        const std::filesystem::path installed = paths.Database() / job.bundle.name;
+        const std::filesystem::path installed = ContentResolver::Installed(paths, job.bundle);
+        std::filesystem::create_directories(installed.parent_path(), error);
         if (!move_over(staged, installed))
         {
             result.error = "could not install " + job.bundle.name;
