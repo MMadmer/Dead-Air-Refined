@@ -52,3 +52,18 @@ violations, reader overflows and Lua or UI lifecycle errors.
 
 Remove `_qa/<label>/` and `qa_<label>.ltx` from the game root when the investigation is
 over. They are temporary QA state and must not be left in a shipped installation.
+
+## The compute shaders without the game
+
+`gpu_compute.py` runs a compute shader of `gamedata/shaders/r3` on the graphics card by itself: it compiles the file the
+way the game's pack does, gives it buffers, pictures and constants from numpy arrays, and reads back what it wrote and how
+long it took. Nothing is opened, no game or window is needed. The checks made with it end with exit code 1 when something
+is off:
+
+- `wind_volume.py` - the volumes of the local sources of wind (`da_wind_local.cs`): the air of every shape against the
+  formula the engine uses, the plants' springs at 30, 60 and 144 frames a second, the pass by the number of sources;
+  `--out` draws the shapes from above;
+- `stirred_air.py` - what flies in that air: that the haze goes with it and keeps its density, that rain and snow lean
+  and are carried only where a source reaches, and what both cost; `--out` draws the haze round a vortex.
+
+The times are those of the card's own timestamps; run them while nothing else uses the card.

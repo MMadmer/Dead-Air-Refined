@@ -165,7 +165,11 @@ indirect draws. Nothing is kept of a drop:
 - A crown's number lives for the crown's own life (`r__rain_splash_time`, 0.06-0.18 s) and has another place every time. No
   crown stands on water (that takes a ring), on a face steeper than 70 degrees or on snow; ice takes one.
 
-The wind is read at the eye once a frame, so a gust turns the whole sheet at once. What falls is told by the frame's
+The weather's wind is read at the eye once a frame, so a gust turns the whole sheet at once. The local sources are the
+affair of the drops in their reach, each at its own place (`da_wind_air.h`): a streak leans by the air there, up to some
+45 degrees, and a drop goes along with it for a third of a second, a flake for 1.2 s, before it is let go and another
+sets out. So a rotor blows the snow out from under it and an anomaly winds it up, and the rest of the sheet falls as it
+did (`tools/qa/render/stirred_air.py`). What falls is told by the frame's
 rates: the count follows the heavier of the rain and the snow, and is divided by `liquid` between streaks and flakes.
 The sheet is heard and felt on the processor (`src/xrEngine/Rain.cpp`): five rays round the eye, one a frame, say how
 much of the sky is open for the rain's sound, the visor and `level.get_rain_volume()`.

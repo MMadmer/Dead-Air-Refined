@@ -27,6 +27,8 @@
 
 // The front of a blast runs at this speed, m/s: the real one is too fast to be seen.
 #define DA_WS_BLAST_SPEED 22.0f
+// A push of 1 is this much air, m/s: a grenade that flattens the grass sends a can rolling.
+#define DA_WS_SPEED 6.0f
 
 // A source of the frame (env::WindSourceRow).
 struct da_wind_src

@@ -2195,7 +2195,8 @@ replaces a particle's horizontal velocity, so a long-lived sprite that was never
 travel - a campfire flame, a muzzle flash, a ring on water - would leave its source and sail
 off with the weather. An effect no key matches takes no wind at all; the longest matching key
 decides (`anomaly` at 0 beats `smoke` at 1 inside an anomaly's smoke), and an exact effect
-name wins over every substring. The share scales the wind the particles relax toward.
+name wins over every substring. The share scales the wind the particles relax toward, that of the local
+sources among it ("Wind").
 
 ### Shader fire
 
@@ -2538,7 +2539,7 @@ env:wind_speed()                      -- m/s at 10 m, gusts included
 env:wind_direction()                  -- heading, radians
 env:wind_gust()                       -- 0..1 gustiness envelope
 env:wind_at(pos)                      -- vector, m/s, 1.5 m above the ground at pos
-env:wind_at_height(pos, h)            -- the same at a height of your choice
+env:wind_at_height(pos, h)            -- the same at a height of your choice; both whatever stands about the place
 env:wind_exposure(pos)                -- 0 under a roof, 0.35 in the lee of a wall, 1 in the open
 env:wind_blast(pos, radius, strength) -- a burst (an explosion): grass, particles and bodies feel it
 env:wind_press(pos, radius, strength) -- a body in the grass; over a radius of 1.5 m a push of the air; called while it lasts
@@ -2559,22 +2560,30 @@ own: every explosion; an anomaly of a section with `blowout_wind`, which draws t
 (the mincer turns it) and throws it out as it bursts; every flying helicopter within 200 m of the camera
 (`rotor_radius` of its section, 8.6 m by itself, 0 for none).
 
-There may be hundreds: a frame carries the 512 nearest to the camera. Whoever asks for the air of a place
-(`WindFrame::At`: bodies, particles, flames, smoke, sounds) gets it from an index of the ground by cells
-of 8 m; the plants read it from two volumes round the camera that a compute pass keeps
-(`da_wind_local.cpp`: cells of half a metre to 28 m, of two metres to 118 m, a spring of nine radians a
-second in each), one lookup however many sources there are. Only the bricks a source reaches are worked, and
-with no source about nothing is.
+There may be hundreds: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
+air of a place (`EnvironmentFrame::AirAt`: bodies, bullets, flames and their smoke) gets the weather's wind as
+far as it reaches there and the local sources from an index of the ground by cells of 8 m. A source moves the
+air on its own side of a roof: a grenade in a house blows about what is in the house. The sprites of an effect
+with a wind share (`[particle_wind]`) drift in one wind, asked a few times a second; near a source each of
+them asks for the air at its own place, and is lifted and pressed down besides. On the graphics card a compute
+pass keeps three volumes round the camera (`da_wind_local.cpp`), one lookup however many sources there are:
+two for the plants (`da_wind_local.h`: cells of half a metre to 28 m, of two metres to 118 m, a spring of nine
+radians a second in each) and one with the air itself (`da_wind_air.h`: cells of a metre, two in height, to
+59 m) for the haze (`VOLUMETRIC_LIGHT.md`), the rain and the snow (`WEATHER.md`). These know no roofs. Only the
+bricks a source reaches are worked, and with no source about nothing is.
+`tools/qa/render/wind_volume.py` shows the volumes shape by shape and times the pass, without the game.
 
 How open a place is to the sky and to the wind is a lookup (`env/Openness.h`), as cheap for a hundred
 askers a frame as for one: maps made of the level's static collision as it loads - the topmost solid
 surface at every half metre (a metre and more on a level wider than a kilometre), and per block of
-two by two what stands there and holds the wind - with the voxel terrain as it stands now beside them.
+two by two what stands there and holds the wind, with the ground kept apart from what hangs clear of it - with
+the voxel terrain as it stands now beside them.
 `env::frame().UnderSky(pos)` says whether the rain falls on a place, `env::frame().WindExposure(pos)`
 how much of the wind reaches it: nothing under a roof, a part at an eave, 0.35 close behind a wall or a
 bank and more of it with the distance (from five heights of the obstacle to fifteen), 0.45 under a tree. A crown of
 leaves - any passable material that is no water - is no roof: the rain falls through it. The deck of a
-bridge upwind shelters nobody at the ground. The bodies, the grenades, the bullets, the particles, the
+bridge upwind shelters nobody at the ground. `src/tests/openness_tests.cpp` holds the maps to rays cast into the
+levels of a game (`GrizzlyTests --game <folder> openness`). The bodies, the grenades, the bullets, the particles, the
 flames, the campfires under the rain and the puddles all ask it; moving objects shelter nobody.
 
 Diagnostics: `weather_list` logs every weather cycle and effect the environment loaded (the

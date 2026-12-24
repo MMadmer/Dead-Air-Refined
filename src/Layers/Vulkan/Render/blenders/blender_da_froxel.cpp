@@ -20,8 +20,10 @@ void CBlender_da_froxel::Compile(CBlender_Compile& C)
         C.r_dx11Texture("s_cloud_map", r2_RT_cloud_map);
         C.r_dx11Texture("s_blue_noise", r2_blue_noise);
         C.r_dx11Texture("s_froxel_hist", da_froxel_hist_rt);
+        C.r_dx11Texture("s_wind_air", "$user$wind_air");
         C.r_dx11Sampler("smp_smap");
         C.r_dx11Sampler("smp_rtlinear");
+        C.r_dx11Sampler("smp_linear");
         C.r_End();
         break;
     case 1:

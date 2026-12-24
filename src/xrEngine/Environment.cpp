@@ -76,10 +76,10 @@ void CEnvironment::QaRainReport() const
 {
     if (eff_Rain)
         eff_Rain->QaReport();
-    // The sheet's wind (da_rain_sheet.cpp) and what the footprints and the shots' wakes would add to it.
+    // The sheet's wind (da_rain_sheet.cpp) and what the local sources, the footprints and the shots' wakes add to it.
     const Fvector& eye = Device.vCameraPosition;
-    const Fvector sheet = wind.State().At(eye, 6.f, false), all = wind.State().At(eye, 6.f);
-    Msg("[qa] rain wind at the eye %.2f %.2f m/s, with the footprints and the shots %.2f %.2f", sheet.x, sheet.z, all.x, all.z);
+    const Fvector sheet = wind.State().BreezeAt(eye, 6.f), all = wind.State().At(eye, 6.f);
+    Msg("[qa] rain wind at the eye %.2f %.2f m/s, with all that is local %.2f %.2f", sheet.x, sheet.z, all.x, all.z);
 }
 
 void CEnvironment::SetSeason(float factor)
@@ -153,6 +153,10 @@ void CEnvironment::Publish()
     if (g_pWorld)
         openness.Follow(g_pWorld->Terrain);
     next.openness = openness.State();
+    env::WindField& sources = next.wind.sources;
+    sources.skies.resize(sources.rows.size());
+    std::transform(sources.rows.begin(), sources.rows.end(), sources.skies.begin(),
+        [&next](const env::WindSourceRow& row) { return next.openness.Sky(row.pos); });
     next.visor = visor;
     env::publish();
 }

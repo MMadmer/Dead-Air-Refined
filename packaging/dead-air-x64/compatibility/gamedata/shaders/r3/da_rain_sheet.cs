@@ -8,6 +8,7 @@
 
 #include "common.h"
 #include "da_snow_common.h"
+#include "da_wind_air.h"
 
 #define RS_BUCKETS	32u
 #define RS_RAIN		0u
@@ -28,7 +29,7 @@ uniform float4	da_rs_first;		// the numbers the classes end at
 // column over the eye it is born in (m).
 uniform float4	da_rs_class[4];
 uniform float4	da_rs_look;			// x a streak's length (s of its fall), y streaks' alpha, z flakes', w crowns'
-uniform float4	da_rs_room;			// x rows of a section of quads, y of the crowns, z the time (s)
+uniform float4	da_rs_room;			// x rows of a section of quads, y of the crowns, z the time (s), w 1 / the speed a drop falls at (s/m)
 uniform float4	da_rs_planes[6];	// the view (world): outside when dot(n, p) + d is over the radius
 uniform float4	da_rs_map;			// the rain's map: xy its middle (world xz), z 0.5 / half its side, w the height it is seen from
 uniform float4	da_rs_map2;			// x texels a side, y its depth (m), z a texel (m)
@@ -106,6 +107,19 @@ void	rs_put	(uint section, uint row, uint4 a, uint4 b)
 	u_rain_rows.Store4(at + 16u, b);
 }
 
+// How long what falls goes along with the air a local source moves before it is let go, s.
+#define RS_WALK_RAIN	0.35f
+#define RS_WALK_FLAKE	1.2f
+
+// Where the air of a blast, a rotor or a vortex has taken a drop from its place p: every one goes along with it for a
+// walk of its own, over and over, unseen as it sets out and as it is let go (shown).
+float3	rs_aside	(float3 p, float3 air, float walk, float phase, out float shown)
+{
+	const float way = frac(da_rs_room.z / walk + phase);
+	shown = lerp(1.0f, saturate(6.0f * way * (1.0f - way)), saturate(length(air) * 0.5f));
+	return da_wind_air_walk(p, way * walk, 4u) - p;
+}
+
 // A quad's row. A full section takes no more: whoever finds it so takes his count back.
 void	rs_quad	(uint section, float3 p, float alpha, float4 own)
 {
@@ -150,22 +164,37 @@ void	rs_fall	(uint c, uint i)
 	const float speed = max(length(B.v), 0.05f);
 	const float3 D = B.v / speed;
 	const float R = da_rs_eye.w;
+
+	const float3 air = da_wind_air_at(P);
+	float3 aside = float3(0.0f, 0.0f, 0.0f);
+	float shown = 1.0f;
+	const bool stirred = dot(air, air) > 0.01f;
+	[branch] if (stirred)
+	{
+		aside = rs_aside(P, air, c == RS_RAIN ? RS_WALK_RAIN : RS_WALK_FLAKE, rs_hash(i, 2, c + 16u).x, shown);
+		P += aside;
+	}
+
 	float alpha;
 	float4 row;
 	[branch] if (c == RS_RAIN)
 	{
 		const float len = da_rs_look.x * speed;
-		const float3 mid = P - D * (0.5f * len);
+		// (A streak is drawn faster than a drop falls, and so is what the air gives it, up to a slant of some 45 degrees.)
+		float3 along = D;
+		[branch] if (stirred)
+			along = normalize(B.v + air * (speed * min(da_rs_room.w, 0.95f / length(air))));
+		const float3 mid = P - along * (0.5f * len);
 		if (!rs_seen(mid, 0.5f * len))
 			return;
 		// A far streak is thinner than a pixel, one seen along its own axis is a glint, and no two are alike.
 		const float3 way = mid - da_rs_eye.xyz;
 		const float dist = length(way);
 		alpha = da_rs_look.y * (1.0f - clamp((dist - 0.45f * R) / max(0.75f * R, 1.0f), 0.0f, 0.85f));
-		alpha *= 0.30f + 0.70f * length(cross(way / max(dist, 0.01f), D));
+		alpha *= 0.30f + 0.70f * length(cross(way / max(dist, 0.01f), along));
 		alpha *= 0.65f + 0.35f * own.y;
 		// (The sign: which way round the texture lies.)
-		row = float4(D, own.z < 0.5f ? len : -len);
+		row = float4(along, own.z < 0.5f ? len : -len);
 	}
 	else
 	{
@@ -186,12 +215,14 @@ void	rs_fall	(uint c, uint i)
 		alpha *= saturate((dist - 0.15f) / 0.35f) * (0.7f + 0.3f * own.y);
 		row = float4(half_w, 0.0f, 0.0f, 0.0f);
 	}
+	alpha *= shown;
 	if (alpha <= 0.004f)
 		return;
 
 	bool flowing, inside;
 	const float4 water = da_sn_water(P.xz, flowing, inside);
-	if (P.y < rs_cover(P.xz) || (water.y > 0.5f && P.y < water.x) || !rs_open(P, D, max(K.w - foot - over, 0.0f), own.z))
+	if (P.y < rs_cover(P.xz) || (water.y > 0.5f && P.y < water.x) ||
+		!rs_open(P - aside, D, max(K.w - foot - over, 0.0f), own.z))
 		return;
 	rs_quad(c == RS_RAIN ? 0u : 1u, P, min(alpha, 1.0f), row);
 }
