@@ -720,7 +720,6 @@ target_sources(xrGame PRIVATE
     patrol_path_manager_inline.h
     PDA.cpp
     PDA.h
-    PdaMsg.h
     pda_space.h
     PHCollisionDamageReceiver.cpp
     PHCollisionDamageReceiver.h

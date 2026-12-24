@@ -10,6 +10,9 @@
 #include "xrGame/Level.h"
 #include "xrGame/map_manager.h"
 
+#include "xrCore/XMS/xms_xml.h"
+#include "xrUICore/ui_base.h"
+
 #include <algorithm>
 
 namespace
@@ -26,6 +29,26 @@ u32 PointerAlpha(const float distance)
     return distance < 100.f ? 150 : 100;
 }
 } // namespace
+
+MapSpotsFile::MapSpotsFile(CMapManager& manager) : m_manager(manager) { Read(); }
+
+void MapSpotsFile::Read()
+{
+    m_xml.ClearInternal();
+    m_xml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "map_spots.xml");
+    if (!m_patch.empty())
+        XMS::ApplyXmlPatchText(m_xml, m_patch.c_str(), m_patch_owner.c_str());
+    m_manager.OnSpotsRead(m_xml, UICore::get_current_kx());
+}
+
+void MapSpotsFile::SetPatch(const pcstr patch, const pcstr owner_id)
+{
+    if (m_patch == (patch ? patch : ""))
+        return;
+    m_patch = patch ? patch : "";
+    m_patch_owner = owner_id ? owner_id : "";
+    Read();
+}
 
 MapSpotsView::~MapSpotsView()
 {
@@ -272,8 +295,7 @@ void MapSpotsView::Finish()
 
 CMapSpot* MapSpotsView::Make(const u16 node) const
 {
-    MapSpotStyles& styles = Level().MapManager().Styles();
-    const MapSpotNode& from = styles.Node(node);
+    const MapSpotNode& from = Level().MapManager().Styles().Node(node);
     CMapSpot* window{};
     switch (from.kind)
     {
@@ -281,7 +303,7 @@ CMapSpot* MapSpotsView::Make(const u16 node) const
     case MapSpotKind::MiniMap: window = xr_new<CMiniMapSpot>(); break;
     case MapSpotKind::Complex: window = xr_new<CComplexMapSpot>(); break;
     }
-    window->Load(styles.Xml(), from.path.c_str());
+    window->Load(Level().MapSpots().Xml(), from.path.c_str());
     return window;
 }
 

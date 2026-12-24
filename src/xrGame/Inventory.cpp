@@ -23,6 +23,8 @@
 #include "static_cast_checked.hpp"
 #include "player_hud.h"
 
+#include <atomic>
+
 using namespace InventoryUtilities;
 
 // what to block
@@ -973,10 +975,11 @@ void CInventory::AddAvailableItems(TIItemContainer& items_container, bool for_tr
 
 void CInventory::InvalidateState() noexcept
 {
-    static u32 last;
-    if (!++last)
-        ++last;
-    m_revision = last;
+    // Creatures change what they hold in jobs that run beside one another.
+    static std::atomic<u32> last{};
+    do
+        m_revision = last.fetch_add(1, std::memory_order_relaxed) + 1;
+    while (!m_revision);
     InvalidateWeight();
 }
 
