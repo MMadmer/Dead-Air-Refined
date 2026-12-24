@@ -190,6 +190,11 @@ and rest by two or three short rays a step, in one pass of PostPhysics, and cost
 looks and sounds - a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object.
 How many pieces may lie about is the quality preset's (`r__debris`): past it the farthest resting one fades away.
 
+**A character's movement is reckoned against what bears it.** The body under its feet - led by an animation, or four
+times its weight - is its support (`CPHCharacter::SupportVelocity`, `SupportTurn`): it goes along with it, its walk, its
+jump, its fall and its blows are measured against it, and in the air it keeps the velocity of what it has left. An
+animation leads its bodies step by step of the physics, so that they have the velocity they are seen to have.
+
 ## 6. Data
 
 - **Definitions are built once** from configs into immutable typed tables; a frame reads no config.
