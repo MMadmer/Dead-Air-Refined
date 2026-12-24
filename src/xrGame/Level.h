@@ -146,6 +146,8 @@ public:
     void SetAmbientVolume(float volume);
 
 private:
+    void MakeObject(CSE_Abstract& entity);
+
     // The steps of a start, one a frame: the loading screen is drawn between them.
     bool StartServer();
     bool StartWorld();
@@ -179,7 +181,9 @@ public:
     void OnRender() override;
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
     void cl_Process_Event(const GameEvent& event);
-    void cl_Process_Spawn(NET_Packet& P);
+    // Makes the object of an entity that was announced, after its holder's. Nothing, when the entity is gone or was
+    // announced again.
+    void cl_Process_Spawn(const SpawnNotice& spawn);
 
     // Input
     void IR_OnKeyboardPress(int key) override;
@@ -210,7 +214,7 @@ public:
     void Post(const GameEvent& event);
     // A packet to the server: a spawn, the state of the level's objects, whatever a script says.
     void Send(NET_Packet& P);
-    // The server's answers: an event, the packet of a spawn, a restart.
+    // The server's answers: an event, an object to make, a restart.
     template <typename Message>
     void Hear(const Message& message)
     {
@@ -228,7 +232,6 @@ public:
     void ClientSave();
     u32 Objects_net_Save(NET_Packet* _Packet, u32 start, u32 count);
     void g_cl_Spawn(LPCSTR name, u8 rp, u16 flags, Fvector pos); // only ask server
-    void g_sv_Spawn(CSE_Abstract* E); // server reply/command spawning
 
     IC CSpaceRestrictionManager& space_restriction_manager();
     IC CSeniorityHierarchyHolder& seniority_holder();

@@ -10,32 +10,36 @@
 #include "xrEngine/xr_object.h"
 #include "xrEngine/IGame_Persistent.h"
 
-void CLevel::cl_Process_Spawn(NET_Packet& P)
+void CLevel::cl_Process_Spawn(const SpawnNotice& spawn)
 {
-    // Begin analysis
-    u16 type;
-    P.r_begin(type);
-    shared_str s_name;
-    P.r_stringZ(s_name);
-
-    // Create DC (xrSE)
-    CSE_Abstract* E = F_entity_Create(s_name.c_str());
-    R_ASSERT2(E, s_name.c_str());
-
-    E->Spawn_Read(P);
-    if (E->s_flags.is(M_SPAWN_UPDATE))
-        E->UPDATE_Read(P);
-
-    if (!E->match_configuration())
+    const auto awaited = [this, &spawn]() -> CSE_Abstract*
     {
-        F_entity_Destroy(E);
-        return;
-    }
-    // force object to be local for server client
-    E->s_flags.set(M_SPAWN_OBJECT_LOCAL, TRUE);
+        CSE_Abstract* const entity = Server->ID_to_entity(spawn.id);
+        return entity && entity->spawn_ticket == spawn.ticket ? entity : nullptr;
+    };
 
-    g_sv_Spawn(E);
-    F_entity_Destroy(E);
+    CSE_Abstract* entity = awaited();
+    if (!entity)
+        return;
+
+    if (const CSE_Abstract* holder = Server->ID_to_entity(entity->ID_Parent); holder && holder->spawn_ticket)
+    {
+        cl_Process_Spawn({ holder->ID, holder->spawn_ticket });
+        entity = awaited(); // the holder's own spawn may have done away with what he holds
+        if (!entity)
+            return;
+    }
+
+    const xrServer::Held held(*Server, *entity);
+    entity->spawn_ticket = 0;
+    if (!entity->match_configuration())
+        return;
+    MakeObject(*entity);
+
+    // What a save keeps of the object is written anew by the object itself.
+    const CSE_ALifeObject* const kept = smart_cast<CSE_ALifeObject*>(entity);
+    if (!kept || !kept->keep_saved_data_anyway())
+        entity->client_data.clear();
 }
 
 void CLevel::g_cl_Spawn(LPCSTR name, u8 rp, u16 flags, Fvector pos)
@@ -64,10 +68,10 @@ void CLevel::g_cl_Spawn(LPCSTR name, u8 rp, u16 flags, Fvector pos)
     F_entity_Destroy(E);
 }
 
-void CLevel::g_sv_Spawn(CSE_Abstract* E)
+void CLevel::MakeObject(CSE_Abstract& entity)
 {
-    const Hitches::Scope work(Hitches::Work::Spawn, E->s_name.c_str());
-    if (IGameObject* existing = Objects.net_Find(E->ID))
+    const Hitches::Scope work(Hitches::Work::Spawn, entity.s_name.c_str());
+    if (IGameObject* existing = Objects.net_Find(entity.ID))
     {
         if (!existing->getDestroy())
             FATAL(make_string("Attempted to spawn duplicate live object [%s][%u]",
@@ -76,37 +80,32 @@ void CLevel::g_sv_Spawn(CSE_Abstract* E)
         Msg("[%s]: finishing queued destruction of %s[%u] before ID reuse",
             __FUNCTION__, existing->cName().c_str(), existing->ID());
         Objects.ProcessDestroyQueue();
-        R_ASSERT2(!Objects.net_Find(E->ID), "Queued object still exists after ProcessDestroyQueue");
+        R_ASSERT2(!Objects.net_Find(entity.ID), "Queued object still exists after ProcessDestroyQueue");
     }
 
-    IGameObject* O = Objects.Create(E->s_name.c_str());
+    IGameObject* O = Objects.Create(entity.s_name.c_str());
     if (!O)
-        FATAL(make_string("Object factory returned no instance for spawn section [%s]", E->s_name.c_str()).c_str());
+        FATAL(make_string("Object factory returned no instance for spawn section [%s]", entity.s_name.c_str()).c_str());
 
-    if (!O->net_Spawn(E))
+    if (!O->net_Spawn(&entity))
     {
         O->net_Destroy();
         client_spawn_manager().clear(O->ID());
         Objects.Destroy(O);
-        Msg("! Failed to spawn entity '%s'", E->s_name.c_str());
+        Msg("! Failed to spawn entity '%s'", entity.s_name.c_str());
+        return;
     }
-    else
-    {
-        client_spawn_manager().callback(O);
-        if ((E->s_flags.is(M_SPAWN_OBJECT_LOCAL)) && (E->s_flags.is(M_SPAWN_OBJECT_ASPLAYER)))
-        {
-            if (CurrentEntity())
-            {
-                CGameObject* pGO = smart_cast<CGameObject*>(CurrentEntity());
-                if (pGO)
-                    pGO->On_B_NotCurrentEntity();
-            }
-            SetEntity(O); // do not switch !!!
-        }
 
-        if (0xffff != E->ID_Parent)
-            cl_Process_Event({ GE_OWNERSHIP_TAKE, E->ID_Parent, GameEvent::Object{ O->ID() } });
+    client_spawn_manager().callback(O);
+    if (entity.s_flags.is(M_SPAWN_OBJECT_ASPLAYER))
+    {
+        if (CGameObject* current = smart_cast<CGameObject*>(CurrentEntity()))
+            current->On_B_NotCurrentEntity();
+        SetEntity(O); // do not switch !!!
     }
+
+    if (entity.ID_Parent != 0xffff)
+        cl_Process_Event({ GE_OWNERSHIP_TAKE, entity.ID_Parent, GameEvent::Object{ O->ID() } });
 }
 
 CSE_Abstract* CLevel::spawn_item(

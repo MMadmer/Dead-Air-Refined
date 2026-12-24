@@ -209,7 +209,7 @@ bool xrServer::Take(u16 id_parent, u16 id_entity)
     return true;
 }
 
-// True when the parent held the entity and holds it no more.
+// True when the parent held the entity and holds it no more, and their objects are to hear of it.
 bool xrServer::Reject(u16 id_parent, u16 id_entity)
 {
     CSE_Abstract* e_parent = ID_to_entity(id_parent);
@@ -247,7 +247,13 @@ bool xrServer::Reject(u16 id_parent, u16 id_entity)
     game->OnDetach(id_parent, id_entity);
     e_entity->ID_Parent = 0xffff;
     children.erase(child);
-    return true;
+    if (!e_entity->spawn_ticket)
+        return true;
+
+    // Its object is still to be made: by itself then, where the holder stands.
+    const IGameObject* const holder = Level().Objects.net_Find(id_parent);
+    e_entity->o_Position = holder ? holder->Position() : e_parent->o_Position;
+    return false;
 }
 
 // What an entity holds goes with it, the children first.
@@ -275,7 +281,8 @@ void xrServer::Destroy(u16 id)
     const u16 parent_id = e_dest->ID_Parent;
     if (parent_id != 0xffff && Reject(parent_id, id))
         Tell(GameEvent{ GE_OWNERSHIP_REJECT, parent_id, GameEvent::Release{ id, true } });
-    Tell(GameEvent{ GE_DESTROY, id });
+    if (!e_dest->spawn_ticket)
+        Tell(GameEvent{ GE_DESTROY, id });
 
     if (e_dest->m_bALifeControl && ai().get_alife() && ai().alife().objects().object(id, true))
         game->alife().release(e_dest, false);

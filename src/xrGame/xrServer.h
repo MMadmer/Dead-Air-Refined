@@ -10,6 +10,7 @@ class NET_Packet;
 class game_sv_GameState;
 struct GameEvent;
 struct LevelRestart;
+struct SpawnNotice;
 
 using xrS_entities = xr_unordered_map<u16, CSE_Abstract*>;
 
@@ -47,12 +48,32 @@ class xrServer
     xr_unique_ptr<xrClientData> m_client;
     game_sv_GameState* game{};
     ServerStatistics stats;
+    u32 m_last_ticket{};
+
+public:
+    // Holds an entity while the level makes its object: one that is destroyed meanwhile goes when this does.
+    class Held
+    {
+        friend xrServer;
+        xrServer& m_server;
+        CSE_Abstract* m_entity;
+        bool m_destroyed{};
+
+    public:
+        Held(xrServer& server, CSE_Abstract& entity);
+        ~Held();
+        Held(const Held&) = delete;
+        Held& operator=(const Held&) = delete;
+    };
+
+private:
+    Held* m_held{};
 
 public:
     ~xrServer();
 
     void Connect(shared_str& options);
-    // The player joins: the whole world is sent, and from here on every change of it.
+    // The player joins: the level is told of the whole world, and from here on of every change of it.
     void ConnectPlayer();
     void Disconnect();
     void Update();
@@ -73,8 +94,10 @@ public:
     u16 PerformIDgen(u16 ID) { return m_tID_Generator.tfGetID(ID); }
     void FreeID(u16 ID, u32 time) { m_tID_Generator.vfFreeID(ID, time); }
 
-    // Makes an entity of a spawn packet, or brings the simulator's own (`existing`) online.
-    CSE_Abstract* Process_spawn(NET_Packet& P, CSE_Abstract* existing = nullptr);
+    // Makes an entity of a spawn packet.
+    CSE_Abstract* Process_spawn(NET_Packet& P);
+    // An entity of the simulator's own comes to the level.
+    void BringOnline(CSE_Abstract& entity);
     void Perform_reject(CSE_Abstract* what, CSE_Abstract* from);
     void Perform_destroy(CSE_Abstract* object);
 
@@ -94,10 +117,13 @@ public:
 private:
     // To the level, once the player has joined.
     void Tell(const GameEvent& event);
-    void Tell(const NET_Packet& spawn);
+    void Tell(const SpawnNotice& spawn);
     void Tell(const LevelRestart& restart);
 
-    void Perform_connect_spawn(CSE_Abstract* E, NET_Packet& P);
+    // An entity becomes the server's, and the player's when it is the one he plays.
+    void Enter(CSE_Abstract& entity);
+    // The level is to make its object, once the player has joined.
+    void Announce(CSE_Abstract& entity);
 
     void Process_update(NET_Packet& P);
     void Process_save(NET_Packet& P);

@@ -756,10 +756,10 @@ bool CWeapon::net_Spawn(CSE_Abstract* DC)
     const u32 sectionChecksum = weapon_section_checksum(E->s_name.c_str());
     m_condition_type = E->m_condition_type;
     u32 legacyCompatibilityMask{};
-    // The mask as the original streams carried it, before the sidecar adds its two bits: the
-    // proof that .scop never holds them is this line staying free of bits 25 and 26.
+    // The mask as the original streams carry it, without the sidecar's two bits.
     if (g_wpn_fault_dbg && E->m_condition_type)
-        Msg("~ [wfault] spawn id=%u sect=%s legacy_mask=%08x", DC->ID, E->s_name.c_str(), E->m_condition_type);
+        Msg("~ [wfault] spawn id=%u sect=%s legacy_mask=%08x", DC->ID, E->s_name.c_str(),
+            E->m_condition_type & ~u32(eWeaponConditionSidecarSaveMask));
 
     const auto staged = stagedWeaponExtendedStates.find(DC->ID);
     if (staged != stagedWeaponExtendedStates.end())

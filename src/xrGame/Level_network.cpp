@@ -137,9 +137,10 @@ void CLevel::Send(NET_Packet& P)
 void CLevel::ClientReceive()
 {
     m_held.Drain([this](const GameEvent& event) { Server->Apply(event); },
-        [this](NET_Packet& P) { Server->OnMessage(P); }, [](const LevelRestart&) {});
+        [this](NET_Packet& P) { Server->OnMessage(P); });
     m_messages.Drain([this](const GameEvent& event) { cl_Process_Event(event); },
-        [this](NET_Packet& spawn) { cl_Process_Spawn(spawn); }, [this](const LevelRestart& restart) { Restart(restart); });
+        [this](const SpawnNotice& spawn) { cl_Process_Spawn(spawn); },
+        [this](const LevelRestart& restart) { Restart(restart); });
 }
 
 // Scripts read the way from the packet before the level is left, and may have written it themselves.
