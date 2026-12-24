@@ -126,6 +126,14 @@ foreach(_license
 endforeach()
 file(GENERATE OUTPUT "${XRAY_THIRD_PARTY_LICENSES}" CONTENT "${_licenses}")
 
+# What lies beside a program that compiles shaders.
+function(xray_stage_shader_compiler target)
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${XRAY_DXC_RUNTIME_FILES} "$<TARGET_FILE_DIR:${target}>"
+        VERBATIM
+    )
+endfunction()
+
 function(xray_stage_runtime target)
     set(_runtime_files
         "$<TARGET_FILE:OpenAL::OpenAL>"

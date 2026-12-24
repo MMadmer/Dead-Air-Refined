@@ -6,6 +6,7 @@ target_sources(GrizzlyShaders PRIVATE GrizzlyShaders.cpp)
 target_include_directories(GrizzlyShaders PRIVATE "${CMAKE_SOURCE_DIR}/src")
 
 target_link_libraries(GrizzlyShaders PRIVATE xrCore xrVulkanShader)
+xray_stage_shader_compiler(GrizzlyShaders)
 
 set_target_properties(GrizzlyShaders PROPERTIES
     FOLDER "Utilities"

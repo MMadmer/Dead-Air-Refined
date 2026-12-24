@@ -18,10 +18,14 @@ xray_add_system_library(Vorbis::VorbisFile vorbisfile 3 "${XRAY_SDK_INCLUDE_DIR}
 xray_add_system_library(OpenAL::OpenAL openal 1 "${CMAKE_SOURCE_DIR}/Externals/openal-soft/include")
 
 # What lies beside a program that compiles shaders.
-function(xray_stage_runtime target)
+function(xray_stage_shader_compiler target)
     add_custom_command(TARGET ${target} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_SOURCE_DIR}/Externals/dxc/bin/linux-x64/libdxcompiler.so" "$<TARGET_FILE_DIR:${target}>"
         VERBATIM
     )
+endfunction()
+
+function(xray_stage_runtime target)
+    xray_stage_shader_compiler(${target})
 endfunction()
