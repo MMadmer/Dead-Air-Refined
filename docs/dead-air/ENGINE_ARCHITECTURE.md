@@ -205,22 +205,29 @@ to the entity after `alife():create` is in the object, and what the spawn repair
   What comes online by itself waits: an object with everything it holds is one unit and is made whole; the nearest unit
   goes first, a squad is as near as its nearest member and goes one after another, and ten milliseconds of waiting count
   for a metre. A frame has 2 ms for them and makes one unit at least.
-- **The assets are asked for with the notice**: the entity's model and every sound its section names, in the voice of
-  its owner. A unit is passed over until they are there, 250 ms at most.
+- **The assets are asked for with the notice** of one that waits, and of everything a level begins with, which is made
+  one after another: the entity's model and every sound its section names, in the voice of its owner. A unit is passed
+  over until they are there, 250 ms at most. What is made at once in the middle of a level reads its own; two who want
+  one sound at the same time read it once (`CSoundRender_Core::i_create_source`).
 - **Between the two** the entity is online and `level.object_by_id` answers nil. On the server's side it can be taken,
   given and let go of, and its object is made with the owner it has by then. An event for one that waits makes its whole
   unit first, so whoever is spoken to hears it. One that is released goes at once, and the level hears nothing of it.
 - **While `net_Spawn` runs** the entity stays: one that its own spawn releases is deleted when the spawn is over
   (`xrServer::Held`). A `net_Spawn` reads the entity and writes into it only what is true of it from then on.
 
+An entity leaves one way (`xrServer::Destroy`), whether for good or only the level when the simulator takes it offline:
+what it holds goes before it, and of each the level hears that its holder let go of it and that it is to go.
+
 An object that is told to go (`setDestroy`) goes in its turn too: a frame takes as many as fit into 2 ms by what the last
-ones took, one at least. The scripts' binders hear of all of them in one round, then whoever watches one of them, and
-all are whole still. Until then it is on the level, is not updated and is passed by. All of them go at once when the id
-of one comes back to the level and when the level ends.
+ones took, one at least (`FrameShare`). The scripts' binders hear of all of them in one round, then whoever watches one
+of them, and all are whole still. Until then the object is there for those who point at it and for nobody else: it is
+not updated, it left the spatial index in the moment it was told - so no picture, no ray and no query has it -, and the
+look-ups of the scripts (`level`, `iterate_*`) answer nothing for it. All of them go at once when the id of one comes
+back to the level and when the level ends.
 
 **An entity hears of its object once a second**: `net_Export` writes the object's state into a packet that is no more
-than memory, and the entity's `UPDATE_Read` reads it there and has to read all of it. Every id has its own moment of the
-second (`CLevel::StatesOfFrameToServer`), so a frame has a small and even share of the objects. A save and the way to
+than memory, and the entity's `UPDATE_Read` reads it there and has to read all of it. The objects take turns by their ids
+(`CLevel::StatesOfFrameToServer`): a frame has as many of them as its share of the second is. A save and the way to
 another level take the states of all of them first (`StatesToServer`), because they have to be of one moment.
 
 ### Parts of an object

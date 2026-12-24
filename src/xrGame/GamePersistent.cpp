@@ -11,8 +11,6 @@
 #include "xrUICore/Cursor/UICursor.h"
 #include "game_base_space.h"
 #include "Level.h"
-#include "ai/monsters/ai_monster_squad_manager.h"
-#include "ai/stalker/ai_stalker.h"
 #include "ParticlesObject.h"
 #include "game_base_space.h"
 #include "stalker_animation_data_storage.h"

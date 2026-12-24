@@ -208,10 +208,6 @@ public:
     virtual CBaseMonster* cast_base_monster() override { return nullptr; }
     CShellLauncher* cast_shell_launcher() override { return nullptr; }
     virtual bool feel_touch_on_contact(IGameObject*) override { return TRUE; }
-    // Utilities
-    // XXX: move out
-    static void u_EventGen(NET_Packet& P, u32 type, u32 dest);
-    static void u_EventSend(NET_Packet& P);
     // Methods
     virtual void Load(LPCSTR section) override;
     void PostLoad(LPCSTR section) override; //--#SM+#--

@@ -59,11 +59,11 @@ IGameObject* CObjectList::FindObjectByName(shared_str name)
 {
     std::shared_lock lock(objectStateMutex);
     for (auto& it : objects_active)
-        if (it->cName().equal(name))
+        if (!it->getDestroy() && it->cName().equal(name))
             return it;
 
     for (auto& it : objects_sleeping)
-        if (it->cName().equal(name))
+        if (!it->getDestroy() && it->cName().equal(name))
             return it;
 
     return nullptr;
@@ -240,12 +240,10 @@ void CObjectList::ProcessDestroyQueue()
 
 void CObjectList::DestroyDue()
 {
-    constexpr float frame_share = 0.002f; // seconds
-
     if (destroy_queue.empty())
         return;
 
-    size_t count = std::clamp<size_t>(size_t(frame_share / m_destroy_cost), 1, destroy_queue.size());
+    size_t count = m_destroy_share.of(destroy_queue.size());
     // Those one of them still holds stand right behind it, and go with it.
     while (count < destroy_queue.size() && destroy_queue[count]->H_Parent())
         ++count;
@@ -253,7 +251,7 @@ void CObjectList::DestroyDue()
     CTimer clock;
     clock.Start();
     DestroyFirst(count);
-    m_destroy_cost = std::max(clock.GetElapsed_sec() / float(count), 1.e-6f);
+    m_destroy_share.took(clock.GetElapsed_sec(), count);
 }
 
 void CObjectList::DestroyFirst(const size_t count)
@@ -306,6 +304,7 @@ void CObjectList::net_Register(IGameObject* O)
     if (IGameObject* other = net_Find(id); other && other != O)
         g_objects.tell(id, other);
     g_objects.enter(id, O);
+    m_registered.mark(id);
 }
 
 void CObjectList::net_Unregister(IGameObject* O)
@@ -316,6 +315,7 @@ void CObjectList::net_Unregister(IGameObject* O)
     {
         g_objects.leave(O->ID());
         m_crows.unmark(O->ID());
+        m_registered.unmark(O->ID());
     }
 }
 

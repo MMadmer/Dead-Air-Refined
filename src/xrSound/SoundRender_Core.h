@@ -11,6 +11,9 @@
 #include "xrCommon/xr_smart_pointers.h"
 #include "xrCore/FTimer.h"
 
+#include <condition_variable>
+#include <mutex>
+
 // The game's side of the sound engine: the sounds by name, everything that plays, what of it the listener hears and in
 // which room. Once a frame it leaves the mixer (SoundMixer.h) what is to sound and never waits for it.
 class CSoundRender_Core final : public ISoundManager
@@ -37,7 +40,9 @@ private:
     // the update runs beside it.
     Lock m_update_lock;
     xr_vector<CSoundRender_Scene*> m_scenes;
-    Lock m_sources_lock;
+    // One whose place is empty is being read by somebody: the next who asks for it waits for him.
+    std::mutex m_sources_lock;
+    std::condition_variable m_source_read;
     xr_flat_hash_map<xr_string, xr_unique_ptr<CSoundRender_Source>, xr_string_hash, std::equal_to<>> m_sources;
     std::atomic<u32> m_starts{};
 
