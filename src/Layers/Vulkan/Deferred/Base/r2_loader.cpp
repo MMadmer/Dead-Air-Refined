@@ -126,8 +126,8 @@ void CRender::level_Load(xray::load::Graph& load)
         // XMS: the level's pieces, after the vegetation's census (a piece may leave again, the census keeps what it
         // counted) and before everything below that walks the finished tree.
         LoadPieces();
-        // The level's static visuals by clusters: their hierarchy from the disk cache or built on worker threads while the
-        // game starts; the stock draws stand in until it is on the GPU.
+        // The level's static visuals by clusters: their hierarchy comes over the lane, out of the store of cooked data or
+        // built; the stock draws stand in until it is on the GPU.
         da_clusters_level_load();
     }});
 

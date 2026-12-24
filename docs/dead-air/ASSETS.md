@@ -48,6 +48,7 @@ that has, and finishes it; a store's `take` does the same for the asset itself. 
 | a texture's first file, its levels, the next season's file | `Render/da_texture_stream.cpp`, VULKAN_RENDERER.md section 13 | a model is not drawn; a level or a season: the ones it has |
 | a model: its file, its motions, its buffers, then its shaders and geometries one by one | `Render/ModelPool.cpp` | whoever creates it before it has come waits (below) |
 | the automatic levels of detail of a model (CLUSTERS.md) | `Render/da_autolod.cpp` | the full mesh is drawn |
+| the clusters of a level, in shares (CLUSTERS.md) | `Render/da_clusters.cpp` | the level is drawn whole |
 | a piece of a level: its files, their checks, its buffers | `Deferred/Base/r2_loader.cpp`, XMS_ARCHITECTURE.md 8.3 | it is loaded before it can be seen |
 
 ## The stores
@@ -60,6 +61,42 @@ that has, and finishes it; a store's `take` does the same for the asset itself. 
   of those a rule names, when a level ends.
 
 `src/tests/assets_tests.cpp` holds the rules of both.
+
+## Cooked data
+
+What the engine derives from the game's data and takes long to make lies in one store beside the user's data,
+`Assets::cooked()` (`Cooked.h`), the folder `$app_data_root$\cache\cooked`. Nothing of it is the game's or the player's: the
+folder may be deleted at any time, and what is missing is made again.
+
+- **A piece is a file, named by its kind and its `Recipe`**: a hash of 64 bits over the version of the code that makes it,
+  the settings it is made with and the bytes of its sources. So a piece that is found is the right one, whichever module,
+  update or option changed what it comes from, and nothing ever has to be declared stale. Of a file in an archive the
+  recipe takes the checksum and the sizes the archive keeps, and the file is not read for it.
+- **A file** is a head (mark, key, size, the number of parts), a table of the parts and the parts, each at a multiple of
+  64 bytes. The head with the table and every part carry a checksum, and `find` reads the whole file into memory and holds
+  it to them: a file that is cut off, spoilt or of another layout is deleted and the piece is made again.
+- **It is written whole or not at all** (`Platform::replace_file`), without waiting for the disk: after a power cut the
+  checksums tell. When the disk refuses, the run goes on without the store.
+- **It is bounded**: 2 GB, or a quarter of what the disk has free with the store on it when that is less. Past it the pieces
+  that nobody asked for the longest go, an eighth of the room at once. The time of a file is the day of its last use.
+- `find` and `keep` go to the disk and hash all they are given: they are called by loaders and jobs, from any thread, never
+  by a frame.
+
+| Piece | Where it is made | Made of |
+|---|---|---|
+| `autolod`: the automatic levels of detail of a mesh | `Render/da_autolod.cpp` | its vertices and triangles |
+| `clusters`: the hierarchies of a share of a level's visuals | `Render/da_clusters.cpp` | `level.geom`, `level.geomx`, the ranges of the visuals |
+
+What is not cooked: the tree of a level's collision, which all cores build in less time than its file would take to
+read from a slow disk; compiled shaders and pipelines, the indices of the archives and of the sounds and the string tables,
+which have files of their own beside this store, because the program needs them before it or in a form that is not its own.
+
+**A new kind** is a recipe that names everything it depends on, a version that rises with every change of the code or of the
+parts, and one way of use: `find`, else make and `keep`. A setting that is left out of the recipe is an error that shows as a
+picture of yesterday.
+
+`dar_cooked` prints how much the store holds and what this run found, made and let go of. `src/tests/cooked_tests.cpp` holds
+the rules.
 
 ## Models
 

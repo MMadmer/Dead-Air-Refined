@@ -9,7 +9,7 @@
 // - and its screen sizes from each level's deviation (the size at which the deviation is the pixel error's share of a
 // 1920 x 1080 view of 90 degrees). A model takes the coarsest level whose size its own still reaches; a change crosses
 // over a dithered half second in the G-buffer (the two levels' pixels complementary), the shadow maps take the camera's
-// level. Built on the loaders' threads after the model loads and kept on disk; only the indices are new (every level reuses
+// level. Built on the loaders' threads after the model loads and kept in the store of cooked data; only the indices are new (every level reuses
 // the model's vertices, bones and weights).
 #pragma once
 

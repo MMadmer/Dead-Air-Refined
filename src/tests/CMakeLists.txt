@@ -18,6 +18,7 @@ else()
         clock_tests.cpp
         codepage_tests.cpp
         configs_tests.cpp
+        cooked_tests.cpp
         core_tests.cpp
         cuts_tests.cpp
         files_tests.cpp
