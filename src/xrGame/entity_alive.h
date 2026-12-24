@@ -89,8 +89,6 @@ public:
 
     virtual u16 PHGetSyncItemsNumber();
     virtual CPHSynchronize* PHGetSyncItem(u16 item);
-    virtual void PHUnFreeze();
-    virtual void PHFreeze();
 
     virtual void PHGetLinearVell(Fvector& velocity);
     virtual CPHSoundPlayer* ph_sound_player();

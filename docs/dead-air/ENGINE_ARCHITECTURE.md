@@ -630,35 +630,70 @@ the lanes of `CBulletManager`; there is no queue of rays in between that would a
 
 **The solver of the physics is `xrPhysics`' own.** The build gives the headers of the library to no other module, so none of its types,
 macros or functions can be named outside. The rest of the engine knows shells, elements and joints (`PhysicsShell.h`), the
-shapes they carry (`xrEngine/IPhysicsGeometry.h`), characters (`PHCharacter.h`), the world (`IPHWorld.h`) and contacts
+shapes they carry (`IPhysicsGeometry.h`), characters (`PHCharacter.h`), the world (`IPHWorld.h`) and contacts
 (`PhysicsContact.h`), all in the engine's vectors and numbers.
 
 **The solver of rigid bodies is Jolt Physics** (`Externals/jolt`), behind `Solver::World` (`src/xrPhysics/Solver`): bodies of
-boxes, balls and cylinders in the engine's own types, over the level. Its public headers are `SolverWorld.h` and
-`SolverBody.h`; what is said below stays in that folder. Shells, joints, characters and vehicles come over to it one kind
-after another; a kind that has not yet lives in the world of ODE (`CPHWorld`), and nothing lives in both.
+boxes, balls and cylinders in the engine's own types, over the level. Its public headers are `SolverWorld.h`, `SolverBody.h`,
+`SolverJoint.h` and `SolverTouch.h`; what is said below stays in that folder. Shells, their joints and the boxes of what
+stands until it breaks live in it (`CPHWorld::Bodies`). Characters, the placing of things (`CPHActivationShape`) and ladders
+live in the world of ODE, which `CPHWorld` steps beside it; nothing lives in both, and what is in one does not meet what is in
+the other.
 
 - **The level is one body** that holds no triangle: every question goes to the static collision of `xrCDB`, a voxel terrain
   in it included, so nothing is built or kept twice. A triangle is solid on the side it is seen from. What bodies pass
   through (water, bushes) is met by a body that touches it, to be slowed down, and by no ray and no body in full flight.
   Whoever changes the ground tells the world (`level_changed`): what lay there wakes.
-- **What meets what** is the rule of the classes and groups of `CollideClasses.h`; a body's layer is its classes and its group.
+- **What meets what** is the rule of the classes and groups of `CollideClasses.h` - a body's layer is its classes and its
+  group - and the body's own `SPHContactRules` (`ContactRules.h`): whose bodies it passes through, whether it holds anything
+  at all and pushes what it meets, how it grips. They are data; no code of the game runs inside a step.
+- **What met is told when the step is over** (`World::touches`), for the bodies whose rules ask for it: a row for a point,
+  with the shapes, the materials and the motion the two had before they acted on each other. The rows stand in an order of
+  their own, whatever thread found them, and two shapes that met twice in a step are told of once.
 - **How two materials meet** (`SolverContacts.cpp`): the friction is the product of the two; they bounce when both may and one
   of the points closes in faster than the greater of the two starts, by the lesser of the two bounces; the ice of the season
   stands in for the water it covers. The solver's contacts are hard: `fPHSpring` and `fPHDamping` of a material, which let a
   body stand less than a millimetre deep, have no say in it.
+- **Joints** (`SolverJoint.h`): a ball, a hinge, a slider or a wheel holds two bodies, or one to the world. An axis it
+  leaves has limits, which are hard, and a drive: a speed and the most torque or force it is kept with. Angles and ways
+  are counted from the pose the joint was made in, the second body against the first. The library's own constraint serves
+  all of them but the wheel, which the first body steers and springs while it spins (`SolverWheel.h`).
+- **Questions that need no step**: how deep a body is in what it meets (`World::sunk`), and how far bodies that keep
+  together get along a way when they slide along what holds them (`World::free_way`). Whoever puts a thing somewhere asks
+  them.
+- **What a body bears** (`World::load`): the force and the torque its contacts and joints together gave it in a step, found
+  from its change of motion, and the number of points it was held at. What breaks is judged by it.
 - **The air and the ground** hold a body back by forces found after a step, which act in the next one: the scale, the
   resistance and the limits of `Air`, the flotation of a ground that slows down.
 - **Rest** (`SolverRest.h`): a body rests by its own `disable` limits; a group of bodies that touch sleeps once all of them
-  rest, costs nothing then, and wakes by a touch, a push, a change of the ground or of what it lies on.
+  rest, costs nothing then, and wakes by a touch, a push, a change of the ground or of what it lies on. After a step the
+  world names those that woke and those that fell asleep.
 - **The steps** run as jobs of the engine, all of them done when `step` returns. The same calls give the same bits on any
   number of threads (`src/tests/solver_tests.cpp`), and Jolt is built to round alike under every compiler.
 
-A contact is judged by the callbacks of its two shapes. Each sees the contact from its own side: `own` is the shape the
-callback belongs to, `other` what it met, the normal points into `own`; the level's triangles are an `other` with a material
-and nothing else. A callback decides whether the two collide, how (friction, softness, correction) and who gives way
-(`SPHContact::EResponse`); it runs inside a step, so it creates and destroys nothing in the world. What a body does to the
-level - marks, sounds, splashes - hears of it by `SPHLevelContact`.
+**A shell** (`CPHShell`) is a model's bodies. An element (`CPHElement`) is one body of the solver; the bones that are carried by
+it without a joint give it their shapes (`CPHElementShape`), each of which knows its bone and its material. The owner of a
+body is always an `SPHContactOwner`: the rules, the listeners and the object of the game a contact is told by.
+
+- An element is free, stands (`Fix`), or is led by an animation (`SetLed`, `CPhysicsShellAnimator`); the elements of one shell
+  pass through each other.
+- A joint of the game (`CPHJoint`) keeps the bones' own axes and signs and makes one joint of the solver of them; its limits
+  and its friction are that joint's. What scripts and cars ask of it - angles, speeds, motors - is answered in the
+  game's axes.
+- What breaks is asked after every step: a joint by the load of its two bodies (`CPHJointDestroyInfo`), a bone by the load
+  its part of an element bears (`CPHFracture`). A part that broke off becomes an element of a shell of its own where it is
+  (`CPHShellSplitterHolder`), with the velocity it had there; the joints it had go on holding it.
+- A thing in the grip of a creature (`CPHCapture`) hangs on a ball whose other end the hand leads, and is let go of when
+  the ball has to hold by more than the grip can.
+- The game reads a place between the last two steps (`CPHInterpolation`). A shell is updated while one of its bodies is
+  awake. The record of an element in a save (`SPHNetState`) is what it has always been.
+
+A shell meets others by the rules of its elements (`change_contact_rules`), and whoever asked for it (`add_ContactEvent`)
+is told of what it has met when the step is over, on the thread of the game and in the order it happened: `own` is the
+shape of the shell, `other` what it met, the normal points into `own`; the level's triangles are an `other` with a material
+and nothing else. A listener may do with the world what it wants, take bodies out of it included. What a body does to the
+level - marks, sounds, splashes - is told with the same list, by `SPHLevelContact`. Characters, their placement and ladders
+judge a contact by a callback inside the step instead (`ObjectContactCallbackFun`), which creates and destroys nothing.
 
 **What the player sees** is made by one `CameraRig` (`src/xrEngine/camera`), which `CLevel` owns. A camera keeps its yaw
 and pitch in the frame it is linked to - the world's, or that of the thing that carries it - and makes a `CameraPose` of

@@ -1,626 +1,369 @@
 #include "StdAfx.h"
 
-#include "PHDynamicData.h"
-#include "Physics.h"
-#include "tri-colliderknoopc/dTriList.h"
-#include "PHJointDestroyInfo.h"
-///////////////////////////////////////////////////////////////
-//#include "xrEngine/ode/src/collision_kernel.h"
-///////////////////////////////////////////////////////////////////
-
-#include "ExtendedGeom.h"
+#include "PHJoint.h"
 
 #include "PHElement.h"
-#include "PHJoint.h"
+#include "PHJointDestroyInfo.h"
 #include "PHShell.h"
+#include "PHWorld.h"
+#include "Solver/SolverWorld.h"
 
-const float hinge2_spring = 20000.f;
-const float hinge2_damping = 1000.f;
+extern CPHWorld* ph_world;
 
-IC dBodyID body_for_joint(CPhysicsElement* ee)
+namespace
 {
-    VERIFY(smart_cast<CPHElement*>(ee));
-    CPHElement* e = static_cast<CPHElement*>(ee);
-    return e->isFixed() ? nullptr : e->get_body(); // return e->get_body();//
-}
-IC void SwapLimits(float& lo, float& hi)
+// The suspension of a wheel, by which its factors are given.
+constexpr float wheel_spring = 20000.f;
+constexpr float wheel_damping = 1000.f;
+
+// Of an angle: the pose the joint is made in is always within them.
+Solver::JointLimits angle_limits(Solver::JointLimits limits)
 {
-    float t = -lo;
-    lo = -hi;
-    hi = t;
+    if (limits.high - limits.low >= PI_MUL_2)
+        return Solver::JointLimits::none();
+    if (limits.low < -PI)
+    {
+        limits.high -= limits.low + PI;
+        limits.low = -PI;
+    }
+    if (limits.low > 0.f)
+    {
+        limits.high -= limits.low;
+        limits.low = 0.f;
+    }
+    if (limits.high > PI)
+    {
+        limits.low -= limits.high - PI;
+        limits.high = PI;
+    }
+    if (limits.high < 0.f)
+    {
+        limits.low -= limits.high;
+        limits.high = 0.f;
+    }
+    return limits;
 }
+} // namespace
+
+CPHJoint::CPHJoint(enumType type, CPhysicsElement* first, CPhysicsElement* second)
+    : pFirst_element(cast_PHElement(first)), pSecond_element(cast_PHElement(second))
+{
+    eType = type;
+    bActive = false;
+    switch (eType)
+    {
+    case ball: break;
+    case hinge: axes.resize(1); break;
+    case hinge2:
+    case slider: axes.resize(2); break;
+    // Scripts are told of five axes, though it turns about three.
+    case full_control: axes.resize(5); break;
+    }
+    if (eType == hinge2 || eType == full_control)
+        axes[1].direction.set(1.f, 0.f, 0.f);
+}
+
 CPHJoint::~CPHJoint()
 {
-    xr_delete(m_destroy_info);
     VERIFY(!bActive);
-    axes.clear();
+    ClearDestroyInfo();
     if (m_back_ref)
         *m_back_ref = nullptr;
-};
+}
 
 void CPHJoint::SetBackRef(CPhysicsJoint** j)
 {
     R_ASSERT2(*j == static_cast<CPhysicsJoint*>(this), "wronng reference");
     m_back_ref = j;
 }
-void CPHJoint::CreateBall()
+
+CPhysicsElement* CPHJoint::PFirst_element() { return cast_PhysicsElement(pFirst_element); }
+CPhysicsElement* CPHJoint::PSecond_element() { return cast_PhysicsElement(pSecond_element); }
+
+// ---- Axes
+
+u32 CPHJoint::used_axes() const { return std::min(u32(axes.size()), Solver::JointDesc::most_axes); }
+
+void CPHJoint::LimitAxisNum(int& axis_num) const { axis_num = std::clamp(axis_num, -1, int(used_axes()) - 1); }
+
+CPHJoint::SolverAxis CPHJoint::solver_axis(u32 axis) const
 {
-    m_joint = dJointCreateBall(nullptr, nullptr);
-    Fvector pos;
-    Fmatrix first_matrix, second_matrix;
-    CPHElement* first = (pFirst_element);
-    CPHElement* second = (pSecond_element);
-
-    VERIFY(first && second);
-    first->GetGlobalTransformDynamic(&first_matrix);
-    second->GetGlobalTransformDynamic(&second_matrix);
-    pos.set(0, 0, 0);
-    switch (vs_anchor)
+    switch (eType)
     {
-    case vs_first: first_matrix.transform_tiny(pos, anchor); break;
-    case vs_second: second_matrix.transform_tiny(pos, anchor); break;
-    case vs_global: pShell->mXFORM.transform_tiny(pos, anchor); break;
-    default: NODEFAULT;
+    case hinge: return {0, -1.f, 1.f};
+    // The first axis is the one it is steered about, the second one it spins about.
+    case hinge2: return {1 - axis, -1.f, 1.f};
+    case full_control:
+    {
+        // The first and the last ones are given, the middle one goes across them.
+        constexpr SolverAxis of_ball[] = {{1, -1.f, 1.f}, {2, 1.f, -1.f}, {0, -1.f, 1.f}};
+        return of_ball[axis];
     }
-
-    dJointAttach(m_joint, body_for_joint(first), body_for_joint(second));
-    dJointSetBallAnchor(m_joint, pos.x, pos.y, pos.z);
+    case slider:
+    {
+        // It slides the other way when nothing but the world holds it.
+        const float aim = pFirst_element->isFixed() ? -1.f : 1.f;
+        return axis == 0 ? SolverAxis{0, aim, 1.f} : SolverAxis{1, aim, -aim};
+    }
+    case ball: break;
+    }
+    NODEFAULT;
+    return {};
 }
 
-void CPHJoint::CreateHinge()
+Fvector CPHJoint::to_world(eVs vs, const Fvector& direction) const
 {
-    m_joint = dJointCreateHinge(nullptr, nullptr);
-
-    Fvector pos;
-    Fmatrix first_matrix, second_matrix;
-    Fvector axis;
-
-    CPHElement* first = (pFirst_element);
-    CPHElement* second = (pSecond_element);
-    VERIFY(first && second);
-    first->GetGlobalTransformDynamic(&first_matrix);
-    second->GetGlobalTransformDynamic(&second_matrix);
-
-    pos.set(0, 0, 0);
-    switch (vs_anchor)
+    Fvector way;
+    switch (vs)
     {
-    case vs_first: first_matrix.transform_tiny(pos, anchor); break;
-    case vs_second: second_matrix.transform_tiny(pos, anchor); break;
-    case vs_global: pShell->mXFORM.transform_tiny(pos, anchor); break;
-    default: NODEFAULT;
+    case vs_first: pFirst_element->stands_at().transform_dir(way, direction); break;
+    case vs_second: pSecond_element->stands_at().transform_dir(way, direction); break;
+    case vs_global: pShell->mXFORM.transform_dir(way, direction); break;
     }
-
-    axis.set(0, 0, 0);
-
-    first_matrix.invert();
-
-    Fmatrix rotate;
-    rotate.mul(first_matrix, second_matrix);
-
-    float hi, lo;
-    CalcAxis(0, axis, lo, hi, first_matrix, second_matrix, rotate);
-    dBodyID b1 = body_for_joint(first);
-    if (!b1)
-        axis.invert(); // SwapLimits(lo,hi);
-    dJointAttach(m_joint, b1, body_for_joint(second));
-
-    dJointSetHingeAnchor(m_joint, pos.x, pos.y, pos.z);
-    dJointSetHingeAxis(m_joint, axis.x, axis.y, axis.z);
-
-    dJointSetHingeParam(m_joint, dParamLoStop, lo);
-    dJointSetHingeParam(m_joint, dParamHiStop, hi);
-    if (axes[0].force > 0.f)
-    {
-        dJointSetHingeParam(m_joint, dParamFMax, axes[0].force);
-        dJointSetHingeParam(m_joint, dParamVel, axes[0].velocity);
-    }
-    dJointSetHingeParam(m_joint, dParamStopERP, axes[0].erp);
-    dJointSetHingeParam(m_joint, dParamStopCFM, axes[0].cfm);
-
-    dJointSetHingeParam(m_joint, dParamCFM, m_cfm);
+    return way;
 }
 
-void CPHJoint::CreateHinge2()
+void CPHJoint::set_anchor(eVs vs, const Fvector& position)
 {
-    m_joint = dJointCreateHinge2(nullptr, nullptr);
-
-    Fvector pos;
-    Fmatrix first_matrix, second_matrix;
-    Fvector axis;
-    CPHElement* first = (pFirst_element);
-    CPHElement* second = (pSecond_element);
-    VERIFY(first && second);
-    first->GetGlobalTransformDynamic(&first_matrix);
-    second->GetGlobalTransformDynamic(&second_matrix);
-    pos.set(0, 0, 0);
-    switch (vs_anchor)
-    {
-    case vs_first: first_matrix.transform_tiny(pos, anchor); break;
-    case vs_second: second_matrix.transform_tiny(pos, anchor); break;
-    case vs_global: pShell->mXFORM.transform_tiny(pos, anchor); break;
-    default: NODEFAULT;
-    }
-    //////////////////////////////////////
-
-    dBodyID b1 = body_for_joint(first);
-    dJointAttach(m_joint, b1, body_for_joint(second));
-    dJointSetHinge2Anchor(m_joint, pos.x, pos.y, pos.z);
-
-    /////////////////////////////////////////////
-
-    Fmatrix first_matrix_inv;
-    first_matrix_inv.set(first_matrix);
-    first_matrix_inv.invert();
-    Fmatrix rotate;
-
-    rotate.mul(first_matrix_inv, second_matrix);
-    /////////////////////////////////////////////
-
-    float lo;
-    float hi;
-    //////////////////////////////////////////////////////////
-    /////////////////////////////////////////////////////////
-    axis.set(0, 0, 0);
-    CalcAxis(0, axis, lo, hi, first_matrix, second_matrix, rotate);
-    if (!b1)
-        axis.invert(); // SwapLimits(lo,hi);
-    dJointSetHinge2Axis1(m_joint, axis.x, axis.y, axis.z);
-
-    dJointSetHinge2Param(m_joint, dParamLoStop, lo);
-    dJointSetHinge2Param(m_joint, dParamHiStop, hi);
-
-    if (!(axes[0].force < 0.f))
-    {
-        dJointSetHinge2Param(m_joint, dParamFMax, axes[0].force);
-        dJointSetHinge2Param(m_joint, dParamVel, axes[0].velocity);
-    }
-
-    CalcAxis(1, axis, lo, hi, first_matrix, second_matrix, rotate);
-
-    dJointSetHinge2Axis2(m_joint, axis.x, axis.y, axis.z);
-
-    dJointSetHinge2Param(m_joint, dParamLoStop2, lo);
-    dJointSetHinge2Param(m_joint, dParamHiStop2, hi);
-    if (!(axes[1].force < 0.f))
-    {
-        dJointSetHinge2Param(m_joint, dParamFMax2, axes[1].force);
-        dJointSetHinge2Param(m_joint, dParamVel2, axes[1].velocity);
-    }
-    //////////////////////////////////////////////////////////////////
-
-    dJointSetHinge2Param(m_joint, dParamSuspensionERP, m_erp);
-    dJointSetHinge2Param(m_joint, dParamSuspensionCFM, m_cfm);
-    dJointSetHinge2Param(m_joint, dParamStopERP, axes[0].erp);
-    dJointSetHinge2Param(m_joint, dParamStopCFM, axes[0].cfm);
-}
-void CPHJoint::CreateSlider()
-{
-    Fvector pos;
-    Fmatrix first_matrix, second_matrix;
-    Fvector axis;
-    CPHElement* first = (pFirst_element);
-    CPHElement* second = (pSecond_element);
-
-    VERIFY(first);
-    first->GetGlobalTransformDynamic(&first_matrix);
-    dBodyID body1 = body_for_joint(first);
-    VERIFY(second);
-    second->GetGlobalTransformDynamic(&second_matrix);
-    dBodyID body2 = body_for_joint(second);
-
-    pos.set(0, 0, 0);
-    switch (vs_anchor)
-    {
-    case vs_first: first_matrix.transform_tiny(pos, anchor); break;
-    case vs_second: second_matrix.transform_tiny(pos, anchor); break;
-    case vs_global: pShell->mXFORM.transform_tiny(pos, anchor); break;
-    default: NODEFAULT;
-    }
-    //////////////////////////////////////
-
-    m_joint = dJointCreateSlider(nullptr, nullptr);
-    dJointAttach(m_joint, body1, body2);
-    if (body1)
-    {
-        axes[0].vs = vs_first;
-        axes[1].vs = vs_first;
-    }
-    else if (body2)
-    {
-        axes[0].vs = vs_second;
-        axes[1].vs = vs_second;
-    }
-
-    m_joint1 = dJointCreateAMotor(nullptr, nullptr);
-    dJointSetAMotorMode(m_joint1, dAMotorEuler);
-    dJointSetAMotorNumAxes(m_joint1, 1);
-
-    dJointAttach(m_joint1, body1, body2);
-
-    /////////////////////////////////////////////
-
-    Fmatrix first_matrix_inv;
-    first_matrix_inv.set(first_matrix);
-    first_matrix_inv.invert();
-    Fmatrix rotate;
-    rotate.mul(first_matrix_inv, second_matrix);
-    /////////////////////////////////////////////
-
-    float lo;
-    float hi;
-    //////////////////////////////////////////////////////////
-    /////////////////////////////////////////////////////////
-    axis.set(0, 0, 0);
-    // axis 0
-    CalcAxis(0, axis, lo, hi, first_matrix, second_matrix, rotate);
-    // if(body1)axis.invert();//SwapLimits(lo,hi);!!!
-
-    dJointSetSliderAxis(m_joint, -axis.x, -axis.y, -axis.z);
-
-    dJointSetSliderParam(m_joint, dParamLoStop, axes[0].low);
-    dJointSetSliderParam(m_joint, dParamHiStop, axes[0].high);
-
-    if (!(axes[0].force < 0.f))
-    {
-        dJointSetSliderParam(m_joint, dParamFMax, axes[0].force);
-        dJointSetSliderParam(m_joint, dParamVel, axes[0].velocity);
-    }
-    dJointSetSliderParam(m_joint, dParamStopERP, axes[0].erp);
-    dJointSetSliderParam(m_joint, dParamStopCFM, axes[0].cfm);
-
-    // axis 1
-
-    CalcAxis(1, axis, lo, hi, first_matrix, second_matrix, rotate);
-    if (!body1)
-        axis.invert(); // SwapLimits(lo,hi);
-    int rel = body1 ? 1 : 2;
-    dJointSetAMotorAxis(m_joint1, 0, rel, axis.x, axis.y, axis.z);
-    dJointSetAMotorParam(m_joint1, dParamLoStop, lo);
-    dJointSetAMotorParam(m_joint1, dParamHiStop, hi);
-    if (!(axes[1].force < 0.f))
-    {
-        dJointSetAMotorParam(m_joint1, dParamFMax, axes[1].force);
-        dJointSetAMotorParam(m_joint1, dParamVel, axes[1].velocity);
-    }
-
-    dJointSetAMotorParam(m_joint1, dParamStopERP, axes[1].erp);
-    dJointSetAMotorParam(m_joint1, dParamStopCFM, axes[1].cfm);
-
-    /////////////////////////////////////////////////////////////////////
-    /// dJointSetAMotorParam(m_joint1,dParamFudgeFactor ,0.1f);
-    /////////////////////////////////////////////////////////////////////////////
-    dJointSetAMotorParam(m_joint1, dParamCFM, m_cfm);
-    dJointSetSliderParam(m_joint, dParamCFM, m_cfm);
+    vs_anchor = vs;
+    anchor = position;
 }
 
-void CPHJoint::CreateFullControl()
+void CPHJoint::set_axis_dir(eVs vs, const Fvector& direction, int axis_num)
 {
-    Fvector pos;
-    Fmatrix first_matrix, second_matrix;
-    Fvector axis;
-    CPHElement* first = (pFirst_element);
-    CPHElement* second = (pSecond_element);
-    VERIFY(first);
-    first->GetGlobalTransformDynamic(&first_matrix);
-    dBodyID body1 = body_for_joint(first);
-    VERIFY(second);
-    second->GetGlobalTransformDynamic(&second_matrix);
-    dBodyID body2 = body_for_joint(second);
-
-    pos.set(0, 0, 0);
-    switch (vs_anchor)
-    {
-    case vs_first: first_matrix.transform_tiny(pos, anchor); break;
-    case vs_second: second_matrix.transform_tiny(pos, anchor); break;
-    case vs_global: pShell->mXFORM.transform_tiny(pos, anchor); break;
-    default: NODEFAULT;
-    }
-    //////////////////////////////////////
-
-    m_joint = dJointCreateBall(nullptr, nullptr);
-    dJointAttach(m_joint, body1, body2);
-    dJointSetBallAnchor(m_joint, pos.x, pos.y, pos.z);
-
-    m_joint1 = dJointCreateAMotor(nullptr, nullptr);
-    dJointSetAMotorMode(m_joint1, dAMotorEuler);
-    dJointSetAMotorNumAxes(m_joint1, 3);
-
-    dJointAttach(m_joint1, body1, body2);
-
-    /////////////////////////////////////////////
-
-    Fmatrix first_matrix_inv;
-    first_matrix_inv.set(first_matrix);
-    first_matrix_inv.invert();
-    Fmatrix rotate;
-    rotate.mul(first_matrix_inv, second_matrix);
-    /////////////////////////////////////////////
-
-    float lo;
-    float hi;
-    //////////////////////////////////////////////////////////
-    /////////////////////////////////////////////////////////
-    axis.set(0, 0, 0);
-    // axis 0
-    CalcAxis(0, axis, lo, hi, first_matrix, second_matrix, rotate);
-    if (!body1)
-        axis.invert(); // SwapLimits(lo,hi);
-    dJointSetAMotorAxis(m_joint1, 0, 1, axis.x, axis.y, axis.z);
-    dJointSetAMotorParam(m_joint1, dParamLoStop, lo);
-    dJointSetAMotorParam(m_joint1, dParamHiStop, hi);
-
-    if (!(axes[0].force < 0.f))
-    {
-        dJointSetAMotorParam(m_joint1, dParamFMax, axes[0].force);
-        dJointSetAMotorParam(m_joint1, dParamVel, axes[0].velocity);
-    }
-
-    // axis 1
-    CalcAxis(1, axis, lo, hi, first_matrix, second_matrix, rotate);
-    if (!body1)
-        axis.invert(); // SwapLimits(lo,hi);
-    dJointSetAMotorParam(m_joint1, dParamLoStop2, lo);
-    dJointSetAMotorParam(m_joint1, dParamHiStop2, hi);
-    if (!(axes[1].force < 0.f))
-    {
-        dJointSetAMotorParam(m_joint1, dParamFMax2, axes[1].force);
-        dJointSetAMotorParam(m_joint1, dParamVel2, axes[1].velocity);
-    }
-
-    // axis 2
-    CalcAxis(2, axis, lo, hi, first_matrix, second_matrix, rotate);
-    if (!body1)
-        axis.invert(); // SwapLimits(lo,hi);
-    dJointSetAMotorAxis(m_joint1, 2, 2, axis.x, axis.y, axis.z);
-    dJointSetAMotorParam(m_joint1, dParamLoStop3, lo);
-    dJointSetAMotorParam(m_joint1, dParamHiStop3, hi);
-    if (!(axes[2].force < 0.f))
-    {
-        dJointSetAMotorParam(m_joint1, dParamFMax3, axes[2].force);
-        dJointSetAMotorParam(m_joint1, dParamVel3, axes[2].velocity);
-    }
-
-    dJointSetAMotorParam(m_joint1, dParamStopERP, axes[0].erp);
-    dJointSetAMotorParam(m_joint1, dParamStopCFM, axes[0].cfm);
-
-    dJointSetAMotorParam(m_joint1, dParamStopERP2, axes[1].erp);
-    dJointSetAMotorParam(m_joint1, dParamStopCFM2, axes[1].cfm);
-
-    dJointSetAMotorParam(m_joint1, dParamStopERP3, axes[2].erp);
-    dJointSetAMotorParam(m_joint1, dParamStopCFM3, axes[2].cfm);
-    /////////////////////////////////////////////////////////////////////
-    /// dJointSetAMotorParam(m_joint1,dParamFudgeFactor ,0.1f);
-    /////////////////////////////////////////////////////////////////////////////
-    dJointSetAMotorParam(m_joint1, dParamCFM, m_cfm);
-    dJointSetAMotorParam(m_joint1, dParamCFM2, m_cfm);
-    dJointSetAMotorParam(m_joint1, dParamCFM3, m_cfm);
-}
-
-void CPHJoint::SetAnchor(const float x, const float y, const float z)
-{
-    vs_anchor = vs_global;
-    anchor.set(x, y, z);
-}
-
-void CPHJoint::SetAnchorVsFirstElement(const float x, const float y, const float z)
-{
-    vs_anchor = vs_first;
-    anchor.set(x, y, z);
-}
-
-void CPHJoint::SetAnchorVsSecondElement(const float x, const float y, const float z)
-{
-    vs_anchor = vs_second;
-    anchor.set(x, y, z);
+    LimitAxisNum(axis_num);
+    if (axis_num < 0)
+        return;
+    axes[axis_num].vs = vs;
+    axes[axis_num].direction = direction;
 }
 
 void CPHJoint::SetAxisDir(const float x, const float y, const float z, const int axis_num)
 {
-    int ax = axis_num;
-    LimitAxisNum(ax);
-    // A ball joint has no limit axis (-1); every sibling setter already returns here.
-    if (-1 == ax)
+    set_axis_dir(vs_global, {x, y, z}, axis_num);
+    // What slides goes along the axis it was made with.
+    if (!joined() || eType == ball || eType == slider)
         return;
-    axes[ax].vs = vs_global;
-    axes[ax].direction.set(x, y, z);
-
-    SetAxisDirDynamic(axes[ax].direction, axis_num);
-}
-
-void CPHJoint::SetAxisDirDynamic(const Fvector& orientation, const int axis_num)
-{
-    VERIFY(axis_num >= 0);
-    VERIFY(axis_num <= 2);
-
-    switch (eType)
+    int aimed = axis_num;
+    LimitAxisNum(aimed);
+    if (aimed < 0)
+        return;
+    const Solver::World& world = ph_world->Bodies();
+    std::array<Fvector, Solver::JointDesc::most_axes> directions{};
+    for (u32 axis = 0; axis < used_axes(); ++axis)
     {
-    case hinge2:
-        switch (axis_num)
-        {
-        case 0: dJointSetHinge2Axis1(m_joint, orientation[0], orientation[1], orientation[2]); break;
-        case 1: dJointSetHinge2Axis2(m_joint, orientation[0], orientation[1], orientation[2]); break;
-        default: NODEFAULT;
-        }
-        break;
-    case slider:
-        switch (axis_num)
-        {
-        case 0: dJointSetSliderParam(m_joint, dParamFMax, axes[0].force); break;
-        case 1: dJointSetAMotorParam(m_joint1, dParamFMax, axes[1].force); break;
-        default: NODEFAULT;
-        }
-        break;
-    case ball: break;
-    case hinge: dJointSetHingeAxis(m_joint, orientation[0], orientation[1], orientation[2]); break;
-    case full_control:
-        dJointSetAMotorAxis(m_joint1, axis_num, 1, orientation[0], orientation[1], orientation[2]);
-        break;
-    default: R_ASSERT2(false, "type not supported");
+        const SolverAxis place = solver_axis(axis);
+        directions[axis].mul(world.direction(m_joint, place.number), place.aim);
     }
+    directions[aimed].set(x, y, z);
+    const Fvector at = world.point(m_joint);
+    change_joint([&](Solver::World& bodies) {
+        bodies.unjoin(m_joint);
+        join(at, directions);
+    });
 }
 
-void CPHJoint::SetAxisDirVsFirstElement(const float x, const float y, const float z, const int axis_num)
+void CPHJoint::GetAxisDirDynamic(int num, Fvector& axis)
 {
-    int ax = axis_num;
-    LimitAxisNum(ax);
-    if (-1 == ax)
+    LimitAxisNum(num);
+    if (num < 0 || !joined())
         return;
-    axes[ax].vs = vs_first;
-    axes[ax].direction.set(x, y, z);
+    const SolverAxis place = solver_axis(num);
+    // The world has no axis of its own: what it holds is told of by the axis turned over.
+    const bool given = num != 1 || (eType != hinge2 && eType != full_control);
+    const bool over = eType == slider || (given && pFirst_element->isFixed());
+    axis.mul(ph_world->Bodies().direction(m_joint, place.number), over ? -place.aim : place.aim);
 }
 
-void CPHJoint::SetAxisDirVsSecondElement(const float x, const float y, const float z, const int axis_num)
+void CPHJoint::GetAnchorDynamic(Fvector& anchor)
 {
-    int ax = axis_num;
-    LimitAxisNum(ax);
-    if (-1 == ax)
-        return;
-    axes[ax].vs = vs_second;
-    axes[ax].direction.set(x, y, z);
+    if (joined())
+        anchor = ph_world->Bodies().point(m_joint);
 }
 
-void CPHJoint::SetLimits(const float low, const float high, const int axis_num)
+// ---- What the solver is told
+
+template <typename Change>
+void CPHJoint::change_axes(int axis_num, Change change)
 {
-    if (!(pFirst_element && pSecond_element))
-        return;
+    LimitAxisNum(axis_num);
+    if (axis_num >= 0)
+        return change(u32(axis_num));
+    for (u32 axis = 0; axis < used_axes(); ++axis)
+        change(axis);
+}
 
-    int ax = axis_num;
-    LimitAxisNum(ax);
-    if (-1 == ax)
-        return;
+template <typename Change>
+void CPHJoint::change_joint(Change change)
+{
+    Solver::World& world = ph_world->Bodies();
+    const std::array held{pFirst_element->body(), pSecond_element->body()};
+    std::array<bool, 2> slept;
+    for (u32 i = 0; i < held.size(); ++i)
+        slept[i] = !world.awake(held[i]);
+    change(world);
+    for (u32 i = 0; i < held.size(); ++i)
+        if (slept[i])
+            world.put_to_rest(held[i]);
+}
 
-    Fvector axis;
-    switch (axes[ax].vs)
+Solver::JointLimits CPHJoint::limits_for_solver(u32 axis) const
+{
+    const Solver::JointLimits& limits = axes[axis].live_limits;
+    return solver_axis(axis).sense > 0.f ? limits : Solver::JointLimits{-limits.high, -limits.low};
+}
+
+Solver::JointDrive CPHJoint::drive_for_solver(u32 axis) const
+{
+    return {axes[axis].velocity * solver_axis(axis).sense, std::max(axes[axis].force, 0.f)};
+}
+
+Solver::JointSpring CPHJoint::spring_for_solver() const { return {wheel_spring * m_spring, wheel_damping * m_damping}; }
+
+void CPHJoint::join(const Fvector& at, const std::array<Fvector, Solver::JointDesc::most_axes>& directions)
+{
+    static constexpr Solver::JointKind kinds[] = {Solver::JointKind::ball, Solver::JointKind::hinge,
+        Solver::JointKind::wheel, Solver::JointKind::ball, Solver::JointKind::slider}; // by enumType
+    Solver::JointDesc desc;
+    desc.kind = kinds[eType];
+    desc.first = pFirst_element->body();
+    desc.second = pSecond_element->body();
+    desc.at = at;
+    desc.spring = spring_for_solver();
+    for (Solver::JointAxis& axis : desc.axes)
+        axis.limits = Solver::JointLimits::none();
+    for (u32 axis = 0; axis < used_axes(); ++axis)
     {
-    case vs_first: pFirst_element->mXFORM.transform_dir(axis, axes[ax].direction); break;
-    case vs_second: pSecond_element->mXFORM.transform_dir(axis, axes[ax].direction); break;
-    case vs_global:
-    default: axis.set(axes[ax].direction);
+        const SolverAxis place = solver_axis(axis);
+        desc.axes[place.number] = {limits_for_solver(axis), drive_for_solver(axis)};
+        // The second axis of a slider is the first one, and the middle one of three goes across the others.
+        if (place.number == 0)
+            desc.along.mul(directions[axis], place.aim);
+        else if (place.number == 1 && eType != slider)
+            desc.across.mul(directions[axis], place.aim);
     }
-
-    axes[ax].low = low;
-    axes[ax].high = high;
-    Fmatrix m1, m2;
-    m1.set(pFirst_element->mXFORM);
-    m1.invert();
-    m2.mul(m1, pSecond_element->mXFORM);
-
-    float zer;
-    axis_angleA(m2, axes[ax].direction, zer);
-
-    axes[ax].zero = zer;
-    if (bActive)
-        SetLimitsActive(axis_num);
+    m_joint = ph_world->Bodies().join(desc);
 }
 
-CPHJoint::CPHJoint(CPhysicsJoint::enumType type, CPhysicsElement* first, CPhysicsElement* second)
-{
-    pShell = nullptr;
-    m_bone_id = u16(-1);
-    m_back_ref = nullptr;
-    m_destroy_info = nullptr;
-    pFirstGeom = nullptr;
-    pFirst_element = cast_PHElement(first);
-    pSecond_element = cast_PHElement(second);
-    m_joint = nullptr;
-    m_joint1 = nullptr;
-    eType = type;
-    bActive = false;
+// ---- Activation
 
-    m_erp = world_erp;
-    m_cfm = world_cfm;
-
-    SPHAxis axis, axis2, axis3;
-    axis2.set_direction(1, 0, 0);
-    axis3.direction.crossproduct(axis.direction, axis3.direction);
-    vs_anchor = vs_first;
-
-    switch (eType)
-    {
-    case ball:; break;
-    case hinge: axes.push_back(axis); break;
-    case hinge2:
-        axes.push_back(axis);
-        axes.push_back(axis2);
-        break;
-    case full_control:
-        axes.push_back(axis);
-        axes.push_back(axis2);
-        axes.push_back(axis3);
-        [[fallthrough]];
-
-    case slider: axes.push_back(axis); axes.push_back(axis);
-    }
-}
-
-void CPHJoint::SetLimitsVsFirstElement(const float low, const float high, const int axis_num) {}
-void CPHJoint::SetLimitsVsSecondElement(const float low, const float high, const int axis_num) {}
-void CPHJoint::Create()
-{
-    if (bActive)
-        return;
-    switch (eType)
-    {
-    case ball: CreateBall(); break;
-    case hinge: CreateHinge(); break;
-    case hinge2: CreateHinge2(); break;
-    case full_control: CreateFullControl(); break;
-    case slider: CreateSlider(); break;
-    }
-    if (m_destroy_info)
-        ReportLoad();
-    dJointSetData(m_joint, (void*)this);
-    if (m_joint1)
-        dJointSetData(m_joint1, (void*)this);
-    bActive = true;
-}
 void CPHJoint::RunSimulation()
 {
-    pShell->Island().AddJoint(m_joint);
-    /// dWorldAddJoint(phWorld,m_joint);
-    if (m_joint1)
+    // An element has no body in a world that is full.
+    if (joined() || pFirst_element->body() == Solver::BodyId::none || pSecond_element->body() == Solver::BodyId::none)
+        return;
+    if (eType == slider)
+        for (SPHAxis& axis : axes)
+            axis.vs = pFirst_element->isFixed() ? vs_second : vs_first;
+    std::array<Fvector, Solver::JointDesc::most_axes> directions{};
+    for (u32 axis = 0; axis < used_axes(); ++axis)
     {
-        pShell->Island().AddJoint(m_joint1);
+        SPHAxis& own = axes[axis];
+        directions[axis] = to_world(own.vs, own.direction);
+        own.live_limits = eType == slider && axis == 0 ? own.limits : angle_limits(own.limits);
     }
+    Fvector at;
+    switch (vs_anchor)
+    {
+    case vs_first: pFirst_element->stands_at().transform_tiny(at, anchor); break;
+    case vs_second: pSecond_element->stands_at().transform_tiny(at, anchor); break;
+    case vs_global: pShell->mXFORM.transform_tiny(at, anchor); break;
+    }
+    change_joint([&](Solver::World&) { join(at, directions); });
 }
+
 void CPHJoint::Activate()
 {
     Create();
     RunSimulation();
 }
+
 void CPHJoint::Deactivate()
 {
-    if (!bActive)
-        return;
-    switch (eType)
-    {
-    case ball:;
-    case hinge:;
-    case hinge2:;
-        if (m_joint->world)
-            pShell->Island().RemoveJoint(m_joint);
-        dJointDestroy(m_joint);
-        break;
-    case full_control:
-    case slider:
-        if (m_joint->world)
-            pShell->Island().RemoveJoint(m_joint);
-        if (m_joint1->world)
-            pShell->Island().RemoveJoint(m_joint1);
-        dJointDestroy(m_joint);
-        dJointDestroy(m_joint1);
-        m_joint1 = nullptr;
-        break;
-    }
-    m_joint = nullptr;
+    if (joined())
+        ph_world->Bodies().unjoin(m_joint);
+    m_joint = Solver::JointId::none;
     bActive = false;
 }
+
 void CPHJoint::ReattachFirstElement(CPHElement* new_element)
 {
-    Deactivate();
-    pFirst_element = (new_element);
-    Activate();
+    pFirst_element = new_element;
+    if (joined() && new_element->body() != Solver::BodyId::none)
+        ph_world->Bodies().rejoin(m_joint, new_element->body());
 }
+
+// ---- Limits and motors
+
+void CPHJoint::limits_changed(u32 axis, const Solver::JointLimits& limits)
+{
+    axes[axis].live_limits = limits;
+    if (joined())
+        change_joint([&](Solver::World& world) {
+            world.set_limits(m_joint, solver_axis(axis).number, limits_for_solver(axis));
+        });
+}
+
+void CPHJoint::SetLimits(const float low, const float high, const int axis_num)
+{
+    int axis = axis_num;
+    LimitAxisNum(axis);
+    if (axis < 0 || !pFirst_element || !pSecond_element)
+        return;
+    axes[axis].limits = {low, high};
+    limits_changed(axis, axes[axis].limits);
+}
+
+void CPHJoint::SetHiLimitDynamic(int axis_num, float limit)
+{
+    LimitAxisNum(axis_num);
+    if (axis_num >= 0)
+        limits_changed(axis_num, {axes[axis_num].live_limits.low, limit});
+}
+
+void CPHJoint::SetLoLimitDynamic(int axis_num, float limit)
+{
+    LimitAxisNum(axis_num);
+    if (axis_num >= 0)
+        limits_changed(axis_num, {limit, axes[axis_num].live_limits.high});
+}
+
+void CPHJoint::GetLimits(float& lo_limit, float& hi_limit, int axis_num)
+{
+    LimitAxisNum(axis_num);
+    if (axis_num < 0)
+        return;
+    const Solver::JointLimits& limits = axes[axis_num].limits;
+    const bool over = pFirst_element->isFixed();
+    lo_limit = over ? -limits.high : limits.low;
+    hi_limit = over ? -limits.low : limits.high;
+}
+
+float CPHJoint::GetAxisAngle(int axis_num)
+{
+    // A wheel is asked how far it is steered.
+    if (eType == hinge2)
+        axis_num = 0;
+    LimitAxisNum(axis_num);
+    if (axis_num < 0)
+        return std::numeric_limits<float>::max();
+    if (!joined())
+        return 0.f;
+    const SolverAxis place = solver_axis(axis_num);
+    const float angle = ph_world->Bodies().position(m_joint, place.number) * place.sense;
+    return eType == hinge && pFirst_element->isFixed() ? -angle : angle;
+}
+
+float CPHJoint::GetAxisAngleRate(int axis_num)
+{
+    LimitAxisNum(axis_num);
+    if (axis_num < 0 || !joined())
+        return 0.f;
+    const SolverAxis place = solver_axis(axis_num);
+    const float rate = ph_world->Bodies().speed(m_joint, place.number) * place.sense;
+    return eType == hinge && pFirst_element->isFixed() ? -rate : rate;
+}
+
 void CPHJoint::SetForceAndVelocity(const float force, const float velocity, const int axis_num)
 {
     if (pShell && pShell->isActive())
@@ -629,870 +372,77 @@ void CPHJoint::SetForceAndVelocity(const float force, const float velocity, cons
     SetVelocity(velocity, axis_num);
 }
 
+void CPHJoint::SetForce(const float force, const int axis_num)
+{
+    change_axes(axis_num, [&](u32 axis) {
+        axes[axis].force = force;
+        if (joined())
+            change_joint([&](Solver::World& world) {
+                world.set_drive(m_joint, solver_axis(axis).number, drive_for_solver(axis));
+            });
+    });
+}
+
+void CPHJoint::SetVelocity(const float velocity, const int axis_num)
+{
+    change_axes(axis_num, [&](u32 axis) {
+        axes[axis].velocity = velocity;
+        if (joined())
+            change_joint([&](Solver::World& world) {
+                world.set_drive(m_joint, solver_axis(axis).number, drive_for_solver(axis));
+            });
+    });
+}
+
 void CPHJoint::GetMaxForceAndVelocity(float& force, float& velocity, int axis_num)
 {
     force = axes[axis_num].force;
     velocity = axes[axis_num].velocity;
 }
 
-void CPHJoint::SetForce(const float force, const int axis_num)
-{
-    int ax;
-    ax = axis_num;
-    LimitAxisNum(ax);
-
-    if (ax == -1)
-        switch (eType)
-        {
-        case ball: return;
-        case hinge: axes[0].force = force; break;
-        case hinge2:;
-        case slider:;
-            axes[0].force = force;
-            axes[1].force = force;
-            break;
-        case full_control:
-            axes[0].force = force;
-            axes[1].force = force;
-            axes[2].force = force;
-            break;
-        }
-
-    else
-    {
-        axes[ax].force = force;
-    }
-
-    if (bActive)
-    {
-        SetForceActive(ax);
-    }
-}
-
-void CPHJoint::SetForceActive(const int axis_num)
-{
-    switch (eType)
-    {
-    case hinge2:
-        switch (axis_num)
-        {
-        case -1:
-            dJointSetHinge2Param(m_joint, dParamFMax, axes[0].force);
-            dJointSetHinge2Param(m_joint, dParamFMax2, axes[1].force);
-            break;
-        case 0: dJointSetHinge2Param(m_joint, dParamFMax, axes[0].force); break;
-        case 1: dJointSetHinge2Param(m_joint, dParamFMax2, axes[1].force); break;
-        }
-        break;
-    case slider:
-        switch (axis_num)
-        {
-        case -1:
-            dJointSetSliderParam(m_joint, dParamFMax, axes[0].force);
-            dJointSetAMotorParam(m_joint1, dParamFMax, axes[1].force);
-            break;
-        case 0: dJointSetSliderParam(m_joint, dParamFMax, axes[0].force); break;
-        case 1: dJointSetAMotorParam(m_joint1, dParamFMax, axes[1].force); break;
-        }
-        break;
-    case ball: break;
-    case hinge: dJointSetHingeParam(m_joint, dParamFMax, axes[0].force); break;
-
-    case full_control:
-        switch (axis_num)
-        {
-        case -1:
-            dJointSetAMotorParam(m_joint1, dParamFMax, axes[0].force);
-            dJointSetAMotorParam(m_joint1, dParamFMax2, axes[1].force);
-            dJointSetAMotorParam(m_joint1, dParamFMax3, axes[2].force);
-            break;
-        case 0: dJointSetAMotorParam(m_joint1, dParamFMax, axes[0].force); break;
-        case 1: dJointSetAMotorParam(m_joint1, dParamFMax2, axes[1].force); break;
-        case 2: dJointSetAMotorParam(m_joint1, dParamFMax3, axes[2].force); break;
-        }
-        break;
-    }
-}
-
-void CPHJoint::SetVelocity(const float velocity, const int axis_num)
-{
-    int ax;
-    ax = axis_num;
-    LimitAxisNum(ax);
-
-    if (ax == -1)
-        switch (eType)
-        {
-        case ball: return;
-        case hinge: axes[0].velocity = velocity; break;
-        case hinge2:;
-        case slider:;
-            axes[0].velocity = velocity;
-            axes[1].velocity = velocity;
-            break;
-        case full_control:
-            axes[0].velocity = velocity;
-            axes[1].velocity = velocity;
-            axes[2].velocity = velocity;
-            break;
-        }
-
-    else
-    {
-        axes[ax].velocity = velocity;
-    }
-
-    if (bActive)
-    {
-        SetVelocityActive(ax);
-    }
-}
-
-void CPHJoint::SetVelocityActive(const int axis_num)
-{
-    switch (eType)
-    {
-    case hinge2:
-        switch (axis_num)
-        {
-        case -1:
-            dJointSetHinge2Param(m_joint, dParamVel, axes[0].velocity);
-            dJointSetHinge2Param(m_joint, dParamVel2, axes[1].velocity);
-            break;
-        case 0: dJointSetHinge2Param(m_joint, dParamVel, axes[0].velocity); break;
-        case 1: dJointSetHinge2Param(m_joint, dParamVel2, axes[1].velocity); break;
-        }
-        break;
-    case slider:
-        switch (axis_num)
-        {
-        case -1:
-            dJointSetSliderParam(m_joint, dParamVel, axes[0].velocity);
-            dJointSetAMotorParam(m_joint1, dParamVel, axes[1].velocity);
-            break;
-        case 0: dJointSetSliderParam(m_joint, dParamVel, axes[0].velocity); break;
-        case 1: dJointSetAMotorParam(m_joint1, dParamVel, axes[1].velocity); break;
-        }
-        break;
-    case ball: break;
-    case hinge: dJointSetHingeParam(m_joint, dParamVel, axes[0].velocity); break;
-
-    case full_control:
-        switch (axis_num)
-        {
-        case -1:
-            dJointSetAMotorParam(m_joint1, dParamVel, axes[0].velocity);
-            dJointSetAMotorParam(m_joint1, dParamVel2, axes[1].velocity);
-            dJointSetAMotorParam(m_joint1, dParamVel3, axes[2].velocity);
-            break;
-        case 0: dJointSetAMotorParam(m_joint1, dParamVel, axes[0].velocity); break;
-        case 1: dJointSetAMotorParam(m_joint1, dParamVel2, axes[1].velocity); break;
-        case 2: dJointSetAMotorParam(m_joint1, dParamVel3, axes[2].velocity); break;
-        }
-        break;
-    }
-}
-void CPHJoint::SetLoLimitDynamic(int axis_num, float limit)
-{
-    VERIFY(axis_num >= 0);
-    VERIFY(axis_num <= 2);
-    VERIFY(bActive);
-    switch (eType)
-    {
-    case hinge2:
-        VERIFY(axis_num == 0);
-        VERIFY(m_joint);
-        dJointSetHinge2Param(m_joint, dParamLoStop, limit);
-        break;
-    case slider:
-        VERIFY(axis_num <= 1);
-        switch (axis_num)
-        {
-        case 0: // axes[0].low = limit;
-            VERIFY(m_joint);
-            dJointSetSliderParam(m_joint, dParamLoStop, limit);
-            break;
-        case 1: // axes[1].low = limit;
-            VERIFY(m_joint1);
-            dJointSetAMotorParam(m_joint1, dParamLoStop, limit);
-            break;
-        default: NODEFAULT;
-        }
-        break;
-    case ball: break;
-    case hinge:
-        VERIFY(m_joint);
-        dJointSetHingeParam(m_joint, dParamLoStop, limit);
-        break;
-    case full_control:
-        switch (axis_num)
-        {
-        case 0: // axes[0].low = limit;
-            VERIFY(m_joint1);
-            dJointSetAMotorParam(m_joint1, dParamLoStop, limit);
-            break;
-        case 1: // axes[1].low = limit;
-            VERIFY(m_joint1);
-            dJointSetAMotorParam(m_joint1, dParamLoStop2, limit);
-            break;
-        case 2: // axes[2].low = limit;
-            VERIFY(m_joint1);
-            dJointSetAMotorParam(m_joint1, dParamLoStop3, limit);
-            break;
-        default: NODEFAULT;
-        }
-        break;
-    default: R_ASSERT2(false, "type is not supported");
-    }
-}
-
-void CPHJoint::SetHiLimitDynamic(int axis_num, float limit)
-{
-    VERIFY(axis_num >= 0);
-    VERIFY(axis_num <= 2);
-    VERIFY(bActive);
-    switch (eType)
-    {
-    case hinge2:
-        VERIFY(axis_num == 0);
-        VERIFY(m_joint);
-        dJointSetHinge2Param(m_joint, dParamHiStop, limit);
-        break;
-    case slider:
-        VERIFY(axis_num <= 1);
-        switch (axis_num)
-        {
-        case 0: // axes[0].high = limit;
-            VERIFY(m_joint);
-            dJointSetSliderParam(m_joint, dParamHiStop, limit);
-            break;
-        case 1: // axes[1].high = limit;
-            VERIFY(m_joint1);
-            dJointSetAMotorParam(m_joint1, dParamHiStop, limit);
-            break;
-        default: NODEFAULT;
-        }
-        break;
-    case ball: break;
-    case hinge:
-        VERIFY(m_joint);
-        dJointSetHingeParam(m_joint, dParamHiStop, limit);
-        break;
-    case full_control:
-        switch (axis_num)
-        {
-        case 0: // axes[0].high = limit;
-            VERIFY(m_joint1);
-            dJointSetAMotorParam(m_joint1, dParamHiStop, limit);
-            break;
-        case 1: // axes[1].high = limit;
-            VERIFY(m_joint1);
-            dJointSetAMotorParam(m_joint1, dParamHiStop2, limit);
-            break;
-        case 2: // axes[2].high = limit;
-            VERIFY(m_joint1);
-            dJointSetAMotorParam(m_joint1, dParamHiStop3, limit);
-            break;
-        default: NODEFAULT;
-        }
-        break;
-    default: R_ASSERT2(false, "type is not supported");
-    }
-}
-
-void CPHJoint::SetLimitsActive(int axis_num)
-{
-    switch (eType)
-    {
-    case hinge2:
-        switch (axis_num)
-        {
-        case -1:
-        case 0:
-        case 1:
-            dJointSetHinge2Param(m_joint, dParamLoStop, axes[0].low);
-            dJointSetHinge2Param(m_joint, dParamHiStop, axes[0].high);
-            break;
-        }
-        break;
-    case slider:
-        switch (axis_num)
-        {
-        case -1:
-            dJointSetSliderParam(m_joint, dParamLoStop, axes[0].low);
-            dJointSetSliderParam(m_joint, dParamHiStop, axes[0].high);
-            dJointSetAMotorParam(m_joint1, dParamLoStop, axes[1].low);
-            dJointSetAMotorParam(m_joint1, dParamHiStop, axes[1].high);
-            break;
-        case 0:
-            dJointSetSliderParam(m_joint, dParamLoStop, axes[0].low);
-            dJointSetSliderParam(m_joint, dParamHiStop, axes[0].high);
-            break;
-        case 1:
-            dJointSetAMotorParam(m_joint1, dParamLoStop, axes[1].low);
-            dJointSetAMotorParam(m_joint1, dParamHiStop, axes[1].high);
-            break;
-        }
-        break;
-    case ball: break;
-    case hinge:
-        dJointSetHingeParam(m_joint, dParamLoStop, axes[0].low);
-        dJointSetHingeParam(m_joint, dParamHiStop, axes[0].high);
-        break;
-
-    case full_control:
-        switch (axis_num)
-        {
-        case -1:
-            dJointSetAMotorParam(m_joint1, dParamLoStop, axes[0].low);
-            dJointSetAMotorParam(m_joint1, dParamHiStop, axes[0].high);
-            dJointSetAMotorParam(m_joint1, dParamLoStop2, axes[1].low);
-            dJointSetAMotorParam(m_joint1, dParamHiStop2, axes[1].high);
-            dJointSetAMotorParam(m_joint1, dParamLoStop3, axes[2].low);
-            dJointSetAMotorParam(m_joint1, dParamHiStop3, axes[2].high);
-            break;
-        case 0:
-            dJointSetAMotorParam(m_joint1, dParamLoStop, axes[0].low);
-            dJointSetAMotorParam(m_joint1, dParamHiStop, axes[0].high);
-            break;
-        case 1:
-            dJointSetAMotorParam(m_joint1, dParamLoStop2, axes[1].low);
-            dJointSetAMotorParam(m_joint1, dParamHiStop2, axes[1].high);
-            break;
-        case 2:
-            dJointSetAMotorParam(m_joint1, dParamLoStop3, axes[2].low);
-            dJointSetAMotorParam(m_joint1, dParamHiStop3, axes[2].high);
-            break;
-        }
-        break;
-    }
-}
-
-float CPHJoint::GetAxisAngleRate(int axis_num)
-{
-    float ret = 0.f;
-    VERIFY(axis_num >= 0);
-    VERIFY(axis_num <= 2);
-    VERIFY(bActive);
-
-    switch (eType)
-    {
-    case hinge2:
-        VERIFY(m_joint);
-        VERIFY(axis_num <= 1);
-        if (axis_num == 0)
-            ret = dJointGetHinge2Angle1Rate(m_joint);
-        else
-            ret = dJointGetHinge2Angle2Rate(m_joint);
-        break;
-
-    case ball: ret = 0.f; break;
-    case hinge:
-        VERIFY(m_joint);
-        ret = dJointGetHingeAngleRate(m_joint);
-        break;
-    case full_control:
-        VERIFY(m_joint1);
-        ret = dJointGetAMotorAngleRate(m_joint1, axis_num);
-        break;
-    case slider:
-        switch (axis_num)
-        {
-        case 0:
-            VERIFY(m_joint);
-            ret = dJointGetSliderPositionRate(m_joint);
-            break;
-        case 1:
-            VERIFY(m_joint1);
-            ret = dJointGetAMotorAngleRate(m_joint1, 0);
-            break;
-        };
-        break;
-    default: R_ASSERT2(false, "type not supported"); break;
-    }
-    return ret; // body_for_joint(pFirst_element) ? ret : -
-}
-
-float CPHJoint::GetAxisAngle(int axis_num)
-{
-    float ret = dInfinity;
-    switch (eType)
-    {
-    case hinge2: ret = dJointGetHinge2Angle1(m_joint); break;
-    case ball: ret = dInfinity; break;
-    case hinge: ret = dJointGetHingeAngle(m_joint); break;
-    case full_control: ret = dJointGetAMotorAngle(m_joint1, axis_num); break;
-    case slider:
-        switch (axis_num)
-        {
-        case 0: ret = dJointGetSliderPosition(m_joint); break;
-        case 1: ret = dJointGetAMotorAngle(m_joint1, 0); break;
-        };
-        break;
-    default: R_ASSERT2(false, "type not supported"); break;
-    }
-    return ret; // body_for_joint(pFirst_element) ? ret : -
-}
-
-void CPHJoint::LimitAxisNum(int& axis_num)
-{
-    if (axis_num < -1)
-    {
-        axis_num = -1;
-        return;
-    }
-
-    switch (eType)
-    {
-    case ball: axis_num = -1; break;
-    case hinge: axis_num = 0; break;
-    case slider:
-    case hinge2: axis_num = axis_num > 1 ? 1 : axis_num; break;
-
-    case full_control: axis_num = axis_num > 2 ? 2 : axis_num; break;
-    }
-}
-
-void CPHJoint::SetAxis(const SPHAxis& axis, const int axis_num)
-{
-    int ax = axis_num;
-    LimitAxisNum(ax);
-    if (ax == -1)
-        switch (eType)
-        {
-        case ball: break;
-        case hinge: axes[0] = axis; break;
-        case hinge2:;
-        case slider:;
-            axes[0] = axis;
-            axes[1] = axis;
-            break;
-        case full_control:
-            axes[0] = axis;
-            axes[1] = axis;
-            axes[2] = axis;
-            break;
-        }
-    else
-        axes[ax] = axis;
-}
-
 void CPHJoint::SetAxisSDfactors(float spring_factor, float damping_factor, int axis_num)
-
 {
-    int ax = axis_num;
-    LimitAxisNum(ax);
-    if (ax == -1)
-    {
-        switch (eType)
-        {
-        case ball: break;
-        case hinge: axes[0].set_sd_factors(spring_factor, damping_factor, eType); break;
-        case hinge2:;
-        case slider:;
-            axes[0].set_sd_factors(spring_factor, damping_factor, eType);
-            axes[1].set_sd_factors(spring_factor, damping_factor, eType);
-            break;
+    change_axes(axis_num, [&](u32 axis) {
+        axes[axis].spring = spring_factor;
+        axes[axis].damping = damping_factor;
+    });
+}
 
-        case full_control:
-            axes[0].set_sd_factors(spring_factor, damping_factor, eType);
-            axes[1].set_sd_factors(spring_factor, damping_factor, eType);
-            axes[2].set_sd_factors(spring_factor, damping_factor, eType);
-            break;
-        }
-
-        if (bActive)
-            SetLimitsSDfactorsActive();
-    }
-    else
-    {
-        axes[ax].set_sd_factors(spring_factor, damping_factor, eType);
-        if (bActive)
-            SetAxisSDfactorsActive(ax);
-    }
+void CPHJoint::GetAxisSDfactors(float& spring_factor, float& damping_factor, int axis_num)
+{
+    spring_factor = axes[axis_num].spring;
+    damping_factor = axes[axis_num].damping;
 }
 
 void CPHJoint::SetJointSDfactors(float spring_factor, float damping_factor)
 {
-    switch (eType)
-    {
-    case hinge2:
-        m_cfm = CFM(hinge2_spring * spring_factor, hinge2_damping * damping_factor);
-        m_erp = ERP(hinge2_spring * spring_factor, hinge2_damping * damping_factor);
-        break;
-    case ball:;
-    case hinge:;
-    case full_control:;
-    case slider:;
-        m_erp = ERP(world_spring * spring_factor, world_damping * damping_factor);
-        m_cfm = CFM(world_spring * spring_factor, world_damping * damping_factor);
-        break;
-    }
-    if (bActive)
-        SetJointSDfactorsActive();
-}
-
-void CPHJoint::SetJointSDfactorsActive()
-{
-    switch (eType)
-    {
-    case hinge2:
-        dJointSetHinge2Param(m_joint, dParamSuspensionERP, m_erp);
-        dJointSetHinge2Param(m_joint, dParamSuspensionCFM, m_cfm);
-        break;
-    case ball: break;
-    case hinge: dJointSetHingeParam(m_joint, dParamCFM, m_cfm); break;
-    case full_control:
-        dJointSetAMotorParam(m_joint1, dParamCFM, m_cfm);
-        dJointSetAMotorParam(m_joint1, dParamCFM2, m_cfm);
-        dJointSetAMotorParam(m_joint1, dParamCFM3, m_cfm);
-        break;
-    case slider: dJointSetSliderParam(m_joint, dParamCFM, m_cfm); break;
-    }
-}
-void CPHJoint::SetLimitsSDfactorsActive()
-{
-    switch (eType)
-    {
-    case hinge2:
-        dJointSetHinge2Param(m_joint, dParamStopERP, axes[0].erp);
-        dJointSetHinge2Param(m_joint, dParamStopCFM, axes[0].cfm);
-        break;
-    case ball: break;
-    case hinge:
-        dJointSetHingeParam(m_joint, dParamStopERP, axes[0].erp);
-        dJointSetHingeParam(m_joint, dParamStopCFM, axes[0].cfm);
-        break;
-    case full_control:
-        dJointSetAMotorParam(m_joint1, dParamStopERP, axes[0].erp);
-        dJointSetAMotorParam(m_joint1, dParamStopCFM, axes[0].cfm);
-        dJointSetAMotorParam(m_joint1, dParamStopERP2, axes[1].erp);
-        dJointSetAMotorParam(m_joint1, dParamStopCFM2, axes[1].cfm);
-        dJointSetAMotorParam(m_joint1, dParamStopERP3, axes[2].erp);
-        dJointSetAMotorParam(m_joint1, dParamStopCFM3, axes[2].cfm);
-        break;
-    case slider:
-        dJointSetSliderParam(m_joint, dParamStopERP, axes[0].erp);
-        dJointSetSliderParam(m_joint, dParamStopCFM, axes[0].cfm);
-        dJointSetAMotorParam(m_joint1, dParamStopERP, axes[1].erp);
-        dJointSetAMotorParam(m_joint1, dParamStopCFM, axes[1].cfm);
-        break;
-    }
-}
-void CPHJoint::SetAxisSDfactorsActive(int axis_num)
-{
-    LimitAxisNum(axis_num);
-
-    switch (eType)
-    {
-    case hinge2:
-        dJointSetHinge2Param(m_joint, dParamStopERP, axes[0].erp);
-        dJointSetHinge2Param(m_joint, dParamStopCFM, axes[0].cfm);
-        break;
-    case ball: break;
-    case hinge:
-        dJointSetHingeParam(m_joint, dParamStopERP, axes[0].erp);
-        dJointSetHingeParam(m_joint, dParamStopCFM, axes[0].cfm);
-        break;
-    case full_control:
-        switch (axis_num)
-        {
-        case 0:
-            dJointSetAMotorParam(m_joint1, dParamStopERP, axes[axis_num].erp);
-            dJointSetAMotorParam(m_joint1, dParamStopCFM, axes[0].cfm);
-            break;
-        case 1:
-            dJointSetAMotorParam(m_joint1, dParamStopERP2, axes[1].erp);
-            dJointSetAMotorParam(m_joint1, dParamStopCFM2, axes[1].cfm);
-            break;
-        case 2:
-            dJointSetAMotorParam(m_joint1, dParamStopERP3, axes[2].erp);
-            dJointSetAMotorParam(m_joint1, dParamStopCFM3, axes[2].cfm);
-            break;
-        }
-        break;
-    case slider:
-        switch (axis_num)
-        {
-        case 0:
-            dJointSetSliderParam(m_joint, dParamStopERP, axes[0].erp);
-            dJointSetSliderParam(m_joint, dParamStopCFM, axes[0].cfm);
-            [[fallthrough]];
-
-        case 1:
-            dJointSetAMotorParam(m_joint1, dParamStopERP, axes[1].erp);
-            dJointSetAMotorParam(m_joint1, dParamStopCFM, axes[1].cfm);
-        }
-        break;
-    }
-}
-
-void CPHJoint::SetJointFudgefactorActive(float factor)
-{
-    VERIFY(bActive);
-    switch (eType)
-    {
-    case hinge2:
-        VERIFY(m_joint);
-        dJointSetHinge2Param(m_joint, dParamFudgeFactor, factor);
-        break;
-    case ball: break;
-    case hinge:
-        VERIFY(m_joint);
-        dJointSetHingeParam(m_joint, dParamFudgeFactor, factor);
-        break;
-
-    case full_control:
-        VERIFY(m_joint1);
-        dJointSetAMotorParam(m_joint1, dParamFudgeFactor, factor);
-        dJointSetAMotorParam(m_joint1, dParamFudgeFactor2, factor);
-        dJointSetAMotorParam(m_joint1, dParamFudgeFactor3, factor);
-        break;
-
-    case slider:
-        VERIFY(m_joint);
-        dJointSetSliderParam(m_joint, dParamFudgeFactor, factor);
-        VERIFY(m_joint1);
-        dJointSetAMotorParam(m_joint1, dParamFudgeFactor, factor);
-        break;
-    }
+    m_spring = spring_factor;
+    m_damping = damping_factor;
+    if (joined() && eType == hinge2)
+        change_joint([this](Solver::World& world) { world.set_spring(m_joint, spring_for_solver()); });
 }
 
 void CPHJoint::GetJointSDfactors(float& spring_factor, float& damping_factor)
 {
-    spring_factor = SPRING(m_cfm, m_erp);
-    damping_factor = DAMPING(m_cfm, m_erp);
-    if (eType == hinge2)
-    {
-        spring_factor /= hinge2_spring;
-        damping_factor /= hinge2_damping;
-    }
-    else
-    {
-        spring_factor /= world_spring;
-        damping_factor /= world_damping;
-    }
-}
-void CPHJoint::GetAxisSDfactors(float& spring_factor, float& damping_factor, int axis_num)
-{
-    LimitAxisNum(axis_num);
-    spring_factor = SPRING(axes[axis_num].cfm, axes[axis_num].erp) / world_spring;
-    damping_factor = DAMPING(axes[axis_num].cfm, axes[axis_num].erp) / world_damping;
-}
-u16 CPHJoint::GetAxesNumber() { return u16(axes.size()); }
-void CPHJoint::CalcAxis(int ax_num, Fvector& axis, float& lo, float& hi, const Fmatrix& first_matrix,
-    const Fmatrix& second_matrix, const Fmatrix& rotate)
-{
-    switch (axes[ax_num].vs)
-    {
-    case vs_first: first_matrix.transform_dir(axis, axes[ax_num].direction); break;
-    case vs_second: second_matrix.transform_dir(axis, axes[ax_num].direction); break;
-    case vs_global: pShell->mXFORM.transform_dir(axis, axes[ax_num].direction); break;
-    default: NODEFAULT;
-    }
-    lo = axes[ax_num].low;
-    hi = axes[ax_num].high;
-    if (lo < -float(M_PI))
-    {
-        hi -= (lo + float(M_PI));
-        lo = -float(M_PI);
-    }
-    if (lo > 0.f)
-    {
-        hi -= lo;
-        lo = 0.f;
-    }
-    if (hi > float(M_PI))
-    {
-        lo -= (hi - float(M_PI));
-        hi = float(M_PI);
-    }
-    if (hi < 0.f)
-    {
-        lo -= hi;
-        hi = 0.f;
-    }
+    spring_factor = m_spring;
+    damping_factor = m_damping;
 }
 
-void CPHJoint::CalcAxis(
-    int ax_num, Fvector& axis, float& lo, float& hi, const Fmatrix& first_matrix, const Fmatrix& second_matrix)
-{
-    switch (axes[ax_num].vs)
-    {
-    case vs_first: first_matrix.transform_dir(axis, axes[ax_num].direction); break;
-    case vs_second: second_matrix.transform_dir(axis, axes[ax_num].direction); break;
-    case vs_global: pShell->mXFORM.transform_dir(axis, axes[ax_num].direction); break;
-    default: NODEFAULT;
-    }
+// ---- Breaking
 
-    Fmatrix inv_first_matrix;
-    inv_first_matrix.set(first_matrix);
-    inv_first_matrix.invert();
-
-    Fmatrix rotate;
-    rotate.mul(inv_first_matrix, second_matrix);
-
-    float shift_angle;
-    axis_angleA(rotate, axes[ax_num].direction, shift_angle);
-
-    shift_angle -= axes[ax_num].zero;
-
-    if (shift_angle > float(M_PI))
-        shift_angle -= 2.f * float(M_PI);
-    if (shift_angle < -float(M_PI))
-        shift_angle += 2.f * float(M_PI);
-
-    lo = axes[ax_num].low; //+shift_angle;
-    hi = axes[ax_num].high; //+shift_angle;
-    if (lo < -float(M_PI))
-    {
-        hi -= (lo + float(M_PI));
-        lo = -float(M_PI);
-    }
-    if (lo > 0.f)
-    {
-        hi -= lo;
-        lo = 0.f;
-    }
-    if (hi > float(M_PI))
-    {
-        lo -= (hi - float(M_PI));
-        hi = float(M_PI);
-    }
-    if (hi < 0.f)
-    {
-        lo -= hi;
-        hi = 0.f;
-    }
-}
-
-void CPHJoint::GetLimits(float& lo_limit, float& hi_limit, int axis_num)
-{
-    LimitAxisNum(axis_num);
-    if (body_for_joint(pFirst_element))
-    {
-        lo_limit = axes[axis_num].low;
-        hi_limit = axes[axis_num].high;
-    }
-    else
-    {
-        lo_limit = -axes[axis_num].high;
-        hi_limit = -axes[axis_num].low;
-    }
-}
-
-void CPHJoint::GetAxisDir(int num, Fvector& axis, eVs& vs)
-{
-    LimitAxisNum(num);
-    vs = axes[num].vs;
-    axis.set(axes[num].direction);
-}
-
-void CPHJoint::GetAxisDirDynamic(int num, Fvector& axis)
-{
-    LimitAxisNum(num);
-    dVector3 result;
-    switch (eType)
-    {
-    case ball:; return;
-    case hinge: dJointGetHingeAxis(m_joint, result); break;
-    case hinge2:
-        if (num)
-            dJointGetHinge2Axis2(m_joint, result);
-        else
-            dJointGetHinge2Axis1(m_joint, result);
-        break;
-    case full_control: dJointGetAMotorAxis(m_joint1, num, result); break;
-    case slider: dJointGetSliderAxis(m_joint, result); break;
-    default: R_ASSERT2(false, "type not supported");
-    }
-    axis.set(result[0], result[1], result[2]);
-}
-
-void CPHJoint::GetAnchorDynamic(Fvector& anchor)
-{
-    dVector3 result;
-    switch (eType)
-    {
-    case hinge: dJointGetHingeAnchor(m_joint, result); break;
-    case hinge2: dJointGetHinge2Anchor(m_joint, result); break;
-    case ball:;
-    case full_control: dJointGetBallAnchor(m_joint, result); break;
-    case slider: R_ASSERT2(false, "position of slider joint is undefinite"); break;
-    default: R_ASSERT2(false, "type not supported"); break;
-    }
-    anchor.set(result[0], result[1], result[2]);
-}
-
-CPHJoint::SPHAxis::SPHAxis()
-{
-    high = dInfinity;
-    low = -dInfinity;
-    zero = 0.f;
-    erp = world_erp;
-    cfm = world_cfm;
-    direction.set(0, 0, 1);
-    vs = vs_first;
-    force = 0.f;
-    velocity = 0.f;
-}
-
-void CPHJoint::SPHAxis::set_sd_factors(float sf, float df, enumType jt)
-{
-    switch (jt)
-    {
-    case hinge2:
-        cfm = 0.f;
-        erp = 1.f;
-        break;
-    case ball:;
-    case hinge:;
-    case full_control:;
-    case slider:;
-        erp = ERP(world_spring * sf, world_damping * df);
-        cfm = CFM(world_spring * sf, world_damping * df);
-        break;
-    }
-}
-CPhysicsElement* CPHJoint::PFirst_element() { return cast_PhysicsElement(pFirst_element); }
-CPhysicsElement* CPHJoint::PSecond_element() { return cast_PhysicsElement(pSecond_element); }
 void CPHJoint::SetBreakable(float force)
 {
     if (!m_destroy_info)
         m_destroy_info = xr_new<CPHJointDestroyInfo>(force);
 }
 
-void CPHJoint::ReportLoad()
-{
-    dJointSetFeedback(m_joint, &m_load);
-    if (m_joint1)
-        dJointSetFeedback(m_joint1, &m_motor_load);
-}
-
 bool CPHJoint::UpdateBreaking()
 {
-    return m_destroy_info->Update(m_load) || m_joint1 && m_destroy_info->Update(m_motor_load);
+    bool broken = m_destroy_info->Breaked();
+    for (const CPHElement* element : {pFirst_element, pSecond_element})
+        if (element->body() != Solver::BodyId::none)
+            broken = m_destroy_info->Update(ph_world->Bodies().load(element->body()));
+    return broken;
 }
 
-void CPHJoint::SetShell(CPHShell* p)
-{
-    if (!m_joint || !pShell)
-    {
-        pShell = p;
-        return;
-    }
-    if (pShell != p)
-    {
-        pShell->Island().RemoveJoint(m_joint);
-        p->Island().AddJoint(m_joint);
-        if (m_joint1)
-        {
-            pShell->Island().RemoveJoint(m_joint1);
-            p->Island().AddJoint(m_joint1);
-        }
-        pShell = p;
-    }
-}
 void CPHJoint::ClearDestroyInfo() { xr_delete(m_destroy_info); }
-bool CPHJoint::IsWheelJoint() { return dJointGetType(GetDJoint()) == dJointTypeHinge2; }
-bool CPHJoint::IsHingeJoint() { return dJointGetType(GetDJoint()) == dJointTypeHinge; }

@@ -195,7 +195,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `particles` | Effects play as they were authored: every action and every shape of a domain, run over the same random numbers, ends with the particles the engine of 1.6 ended with (golden/particles.txt). | golden | 6 | `particles.txt` |
 | `perception` | What an eye finds (src/xrGame/ai/perception): how much of the light gets through a level, and where on a body it looks. | unit | 6 | - |
 | `perception_bench` | the times of `perception` | bench | 1 | - |
-| `physics` | The scenes the physics is held to (physics_stage.h): what a body, a ragdoll, a door, a car and a character do, in numbers. A speed is held to 2 %, the height of a jump to 2 cm, a place where something comes to rest to what the eye tells apart. | unit | 43 | 60 of `physics/` |
+| `physics` | The scenes the physics is held to (physics_stage.h): what a body, a ragdoll, a door, a car and a character do, in numbers. A speed is held to 2 %, the height of a jump to 2 cm, a place where something comes to rest to what the eye tells apart. | unit | 43 | 61 of `physics/` |
 | `pieces` | Which piece of a level the camera comes to first (docs/dead-air/XMS_ARCHITECTURE.md 8.3, "Streaming"). | unit | 4 | - |
 | `planner` | The action planner over evaluators of both kinds: which evaluators an update asks and in what order, what it makes of no answer, of an answer that is no boolean and of an error, and what it decides. | golden | 1 | `planner/decisions.txt` |
 | `planner_bench` | the times of `planner` | bench | 1 | - |
@@ -221,7 +221,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `seats` | Seats: how a section says one, where a person gets out, and how a gunner turns a mounted weapon and fires it. | unit | 10 | - |
 | `services` | What the services make of the files a release publishes. The files come from outside: whatever they hold, nothing of them reaches a path or a package that the author did not name. | unit | 4 | - |
 | `shaders` | The permutations of the renderer's shaders (gvk_shader_permutation.h, gvk_shader_options.h): what a shader is known by in the caches, the pack a release brings and the list of what goes into it. | unit | 11 | - |
-| `solver` | The solver of rigid bodies (src/xrPhysics/Solver, docs/dead-air/ENGINE_ARCHITECTURE.md, section 5), without the game's objects: bodies over a ground of triangles. | unit | 14 | - |
+| `solver` | The solver of rigid bodies (src/xrPhysics/Solver, docs/dead-air/ENGINE_ARCHITECTURE.md, section 5), without the game's objects: bodies over a ground of triangles. | unit | 26 | - |
 | `sound` | The sound engine without a device: the meter against known signals, and the scenes of data/sound played twice into a recording. | unit | 22 | - |
 | `sound_bench` | the times of `sound` | bench | 1 | - |
 | `spare_time` | What a frame has to spare: told by what the frames before it waited, never more than they did. | unit | 2 | - |

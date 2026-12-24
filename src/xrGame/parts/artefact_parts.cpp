@@ -182,10 +182,10 @@ void Leaping::hit(SHit& hit)
 void Leaping::body_made(CPhysicsShell& body)
 {
     body.set_ContactCallback(nullptr); // its leaps leave no marks and make no sound
-    body.add_ObjectContactCallback(on_contact);
+    body.add_ContactEvent(on_contact);
 }
 
-void Leaping::on_contact(bool& /*do_collide*/, SPHContact& contact)
+void Leaping::on_contact(const SPHContactEvent& contact)
 {
     if (!contact.other.shape)
         return;

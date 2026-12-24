@@ -3,14 +3,13 @@
 #include "PHActivationShape.h"
 #include "Physics.h"
 #include "IPhysicsShellHolder.h"
-#include "PHCollideValidator.h"
 void ActivateShapeExplosive(IPhysicsShellHolder* self_obj, const Fvector& size, Fvector& out_size, Fvector& in_out_pos)
 {
     //////////////
     CPHActivationShape activation_shape; // Fvector start_box;m_PhysicMovementControl.Box().getsize(start_box);
     activation_shape.Create(in_out_pos, size, self_obj);
 
-    CPHCollideValidator::SetCharacterClassNotCollide(activation_shape);
+    activation_shape.collide_classes().bits |= cbNCClassCharacter;
 
     dBodySetGravityMode(activation_shape.ODEBody(), 0);
     activation_shape.Activate(size, 1, 1.f, float(M_PI) / 8.f);
@@ -26,11 +25,8 @@ void ActivateShapePhysShellHolder(
     CPHActivationShape activation_shape;
     activation_shape.Create(in_pos, in_size, obj);
     activation_shape.set_rotation(in_xform);
-    if (obj->ObjectPPhysicsShell())
-    {
-        activation_shape.collide_bits() = obj->ObjectPPhysicsShell()->collide_bits();
-        activation_shape.collide_class_bits() = obj->ObjectPPhysicsShell()->collide_class_bits();
-    }
+    if (const CPhysicsShell* shell = obj->ObjectPPhysicsShell())
+        activation_shape.collide_classes() = shell->collide_classes();
     activation_shape.Activate(in_size, 1, 1.f, float(M_PI) / 8.f);
 
     out_pos = activation_shape.Position();
@@ -55,7 +51,7 @@ bool ActivateShapeCharacterPhysicsSupport(Fvector& out_pos, const Fvector& vbox,
     activation_shape.Create(activation_pos, vbox, m_EntityAlife);
     if (not_collide_characters)
     {
-        CPHCollideValidator::SetCharacterClassNotCollide(activation_shape);
+        activation_shape.collide_classes().bits |= cbNCClassCharacter;
     }
     if (set_rotation)
         activation_shape.set_rotation(mXFORM);

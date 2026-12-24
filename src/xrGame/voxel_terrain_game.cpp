@@ -15,7 +15,7 @@
 #include "level_surfaces.h"
 #include "save_extension_chunk_ids.h"
 #include "xrEngine/VoxelTerrainEdits.h"
-#include "xrPhysics/PhysicsShell.h"
+#include "xrPhysics/IPHWorld.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 #include <memory>
@@ -114,6 +114,7 @@ void OnChanged(const Fbox& box)
     debris::ground_changed(box);
     da_shells::ground_changed(box);
     // What lay on the ground or in it finds its place again.
+    physics_world()->level_changed(box);
     constexpr float reach = 1.f;
     CObjectList& objects = g_pGameLevel->Objects;
     for (u32 i = 0; i < objects.o_count(); ++i)
@@ -124,12 +125,7 @@ void OnChanged(const Fbox& box)
         if (object->getDestroy() || c.x + r < box.vMin.x || c.x - r > box.vMax.x || c.z + r < box.vMin.z || c.z - r > box.vMax.z ||
             c.y + r < box.vMin.y || c.y - r > box.vMax.y + terrain.Desc().voxel)
             continue;
-        CPhysicsShellHolder* holder = object->cast_physics_shell_holder();
-        if (!holder)
-            continue;
-        if (CPhysicsShell* shell = holder->PPhysicsShell(); shell && shell->isActive())
-            shell->Enable();
-        else if (CEntityAlive* creature = object->cast_entity_alive(); creature && creature->character_physics_support())
+        if (CEntityAlive* creature = object->cast_entity_alive(); creature && creature->character_physics_support())
             creature->character_physics_support()->movement()->EnableCharacter();
     }
 }

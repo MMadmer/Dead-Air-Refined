@@ -2,8 +2,7 @@
 
 #include "PHDefs.h"
 #include "PHImpact.h"
-#include <ode/common.h>
-#include <ode/mass.h>
+#include "Solver/SolverBody.h"
 
 class CPHFracture;
 class CPHElement;
@@ -35,32 +34,39 @@ protected:
     u16 m_bone_id;
 };
 
+// Where a body was held in the last step.
+struct SPHHold
+{
+    Fvector point; // in the world
+    u16 shape; // of the element, by its number; -1 when it is none in particular
+};
+
+// Holds two parts of one element together: the shapes in its range and the rest.
 class CPHFracture : public CShellSplitInfo
 {
     friend class CPHFracturesHolder;
     friend class CPHElement;
     friend class CPHShell;
-    bool m_breaked;
-    dMass m_firstM;
-    dMass m_secondM;
+    bool m_breaked{};
+    // In the frame of the element.
+    Solver::Mass m_firstM;
+    Solver::Mass m_secondM;
     float m_break_force;
     float m_break_torque;
     CPHFracture();
 
 public:
-    bool Update(CPHElement* element);
-    bool Breaked() { return m_breaked; }
-    void SetMassParts(const dMass& first, const dMass& second);
-    void MassSetZerro();
-    void MassAddToFirst(const dMass& m);
-    void MassAddToSecond(const dMass& m);
-    void MassSubFromFirst(const dMass& m);
-    void MassSubFromSecond(const dMass& m);
-    void MassSetFirst(const dMass& m);
-    void MassSetSecond(const dMass& m);
-    const dMass& MassFirst() { return m_firstM; }
-    const dMass& MassSecond() { return m_secondM; }
-    void MassUnsplitFromFirstToSecond(const dMass& m);
+    // Whether what the element bore in the last step tears the parts from each other.
+    bool Update(const CPHElement& element, const xr_vector<SPHHold>& holds, const PH_IMPACT_STORAGE& impacts);
+    bool Breaked() const { return m_breaked; }
+    void MassAddToFirst(const Solver::Mass& m) { m_firstM.add(m); }
+    void MassAddToSecond(const Solver::Mass& m) { m_secondM.add(m); }
+    void MassSubFromFirst(const Solver::Mass& m) { m_firstM.take(m); }
+    void MassSubFromSecond(const Solver::Mass& m) { m_secondM.take(m); }
+    void MassSetFirst(const Solver::Mass& m) { m_firstM = m; }
+
+private:
+    bool in_second(u16 shape) const { return shape >= m_start_geom_num && shape < m_end_geom_num; }
 };
 
 using FRACTURE_STORAGE = xr_vector<CPHFracture>;
@@ -73,35 +79,29 @@ class CPHFracturesHolder // stored in CPHElement
 {
     friend class CPHElement;
     friend class CPHShellSplitterHolder;
-    bool m_has_breaks;
+    bool m_has_breaks{};
 
     FRACTURE_STORAGE m_fractures;
-    PH_IMPACT_STORAGE m_impacts; // filled in anytime from CPHElement applyImpulseTrace cleared in PhDataUpdate
-public:
-    CPHFracturesHolder();
+    PH_IMPACT_STORAGE m_impacts; // since the last step
+    xr_vector<SPHHold> m_holds; // of the last step
 
-    ~CPHFracturesHolder();
-    void DistributeAdditionalMass(u16 geom_num, const dMass& m); //
+public:
+    void DistributeAdditionalMass(const Solver::Mass& m);
     void SubFractureMass(u16 fracture_num);
     void AddImpact(const Fvector& force, const Fvector& point, u16 id);
-    PH_IMPACT_STORAGE& Impacts() { return m_impacts; }
     CPHFracture& LastFracture() { return m_fractures.back(); }
-protected:
-private:
-    u16 CheckFractured(); // returns first breaked fracture
 
-    element_fracture SplitFromEnd(CPHElement* element, u16 geom_num);
-    void InitNewElement(CPHElement* element, const Fmatrix& shift_pivot, float density);
+private:
+    element_fracture SplitFromEnd(CPHElement* element, u16 fracture);
     void PassEndFractures(u16 from, CPHElement* dest);
+    void find_holds(CPHElement& element);
 
 public:
     void SplitProcess(CPHElement* element, ELEMENT_PAIR_VECTOR& new_elements);
     u16 AddFracture(const CPHFracture& fracture);
     CPHFracture& Fracture(u16 num);
-    void PhTune(dBodyID body); // set feedback for joints called from PhTune of ShellSplitterHolder
-    bool PhDataUpdate(CPHElement* element); // collect joints and external impacts in fractures Update which set
-    // m_fractured; called from PhDataUpdate of ShellSplitterHolder returns true
-    // if has breaks
+    // Whether anything of the element is broken.
+    bool PhDataUpdate(CPHElement* element);
     void ApplyImpactsToElement(CPHElement* element);
 };
 

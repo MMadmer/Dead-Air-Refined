@@ -207,8 +207,6 @@ public:
     float GetMaxCrashSpeed() const { return fMaxCrashSpeed; }
     void GroundNormal(Fvector& norm);
     CPHSynchronize* GetSyncItem();
-    void Freeze();
-    void UnFreeze();
     void SetVelocity(float x, float y, float z) { SetVelocity(Fvector().set(x, y, z)); }
     void SetVelocity(const Fvector& v)
     {

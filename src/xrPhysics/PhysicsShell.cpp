@@ -1,12 +1,10 @@
 #include "StdAfx.h"
 #pragma hdrstop
 #include "PhysicsShell.h"
-#include "PHDynamicData.h"
 #include "Physics.h"
+#include "PHElement.h"
 #include "PHJoint.h"
 #include "PHShell.h"
-#include "PHJoint.h"
-#include "PHJointDestroyInfo.h"
 
 #include "IPhysicsShellHolder.h"
 
@@ -101,14 +99,10 @@ CPhysicsShell* P_build_Shell(
     else
         pPhysicsShell = P_build_Shell(obj, not_active_state);
 
-    auto i = p_bone_map->begin(), e = p_bone_map->end();
-    if (i != e)
-        pPhysicsShell->SetPrefereExactIntegration();
-    for (; i != e; ++i)
+    for (const auto& [bone, physics_bone] : *p_bone_map)
     {
-        CPhysicsElement* fixed_element = i->second.element;
-        R_ASSERT2(fixed_element, "fixed bone has no physics");
-        fixed_element->Fix();
+        R_ASSERT2(physics_bone.element, "fixed bone has no physics");
+        physics_bone.element->Fix();
     }
     return pPhysicsShell;
 }
@@ -142,17 +136,9 @@ CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, xr
             bone_map.insert(std::make_pair(*it, physicsBone()));
     pPhysicsShell = P_build_Shell(obj, not_active_state, &bone_map);
 
-    // fix bones
-    auto i = bone_map.begin(), e = bone_map.end();
-    if (i != e)
-        pPhysicsShell->SetPrefereExactIntegration();
-    for (; i != e; ++i)
-    {
-        CPhysicsElement* fixed_element = i->second.element;
-        if (!fixed_element)
-            continue;
-        fixed_element->Fix();
-    }
+    for (const auto& [bone, physics_bone] : bone_map)
+        if (physics_bone.element)
+            physics_bone.element->Fix();
     return pPhysicsShell;
 }
 
@@ -321,21 +307,4 @@ bool can_create_phys_shell(string1024& reason, IPhysicsShellHolder& O)
         return false;
     }
     return result;
-}
-
-float NonElasticCollisionEnergy(CPhysicsElement* e1, CPhysicsElement* e2, const Fvector& norm) // norm - from 2 to 1
-{
-    VERIFY(e1);
-    VERIFY(e2);
-    dBodyID b1 = static_cast<CPHElement*>(e1)->get_body();
-    VERIFY(b1);
-    dBodyID b2 = static_cast<CPHElement*>(e2)->get_body();
-    VERIFY(b2);
-    return E_NL(b1, b2, cast_fp(norm));
-}
-
-void StaticEnvironmentCB(bool& do_collide, SPHContact& contact)
-{
-    contact.response = SPHContact::respOwn;
-    do_collide = true;
 }

@@ -1,30 +1,24 @@
-/////////////////////////////////////////////////////////////////////////////////////////////////////
-////////////////////////////////////////////////////////////////////////////////////////////////////
 #include "StdAfx.h"
-#include "PHDynamicData.h"
-#include "Physics.h"
-#include "tri-colliderknoopc/dTriList.h"
-#include "PHShellSplitter.h"
+
+#include "PHShell.h"
+
+#include "IPhysicsShellHolder.h"
+#include "MathUtils.h"
+#include "PHElement.h"
 #include "PHFracture.h"
 #include "PHJointDestroyInfo.h"
-#include "SpaceUtils.h"
-#include "MathUtils.h"
-#include "IPhysicsShellHolder.h"
+#include "PHShellBuildJoint.h"
+#include "PHShellSplitter.h"
+#include "PHWorld.h"
+#include "Physics.h"
+#include "PhysicsShellAnimator.h"
+#include "Solver/SolverWorld.h"
+
+#include "Common/Noncopyable.hpp"
 #include "Include/xrRender/Kinematics.h"
-#include "PHCollideValidator.h"
 #include "xrCore/Animation/Bone.hpp"
 
-#include "ExtendedGeom.h"
-#include "PHElement.h"
-#include "PHShell.h"
-#include "PHCollideValidator.h"
-#include "PHElementInline.h"
-#include "PhysicsShellAnimator.h"
-#include "PHShellBuildJoint.h"
-#include "Common/Noncopyable.hpp"
-#ifdef DEBUG
-#include "debug_output.h"
-#endif
+extern CPHWorld* ph_world;
 
 CPHShell::~CPHShell()
 {
@@ -42,57 +36,60 @@ CPHShell::~CPHShell()
     if (m_spliter_holder)
         xr_delete(m_spliter_holder);
 }
-CPHShell::CPHShell()
+CPHShell::CPHShell() { m_pKinematics = nullptr; }
+
+void CPHShell::start_updates()
 {
-    m_flags.assign(0);
-    m_flags.set(flActivating, false);
-    m_flags.set(flActive, false);
-    m_space = nullptr;
-    m_pKinematics = nullptr;
-    m_spliter_holder = nullptr;
-    m_object_in_root.identity();
-    m_active_count = 0;
-    m_pPhysicsShellAnimatorC = nullptr;
+    if (CPHUpdateObject::IsActive())
+        return;
+    CPHUpdateObject::Activate();
+    vis_update_activate();
 }
 
-void CPHShell::EnableObject(CPHObject* obj)
+void CPHShell::stop_updates()
 {
-    CPHObject::activate();
+    if (!CPHUpdateObject::IsActive())
+        return;
+    CPHUpdateObject::Deactivate();
+    vis_update_deactivate();
+}
+
+void CPHShell::EnableObject()
+{
+    start_updates();
     if (m_spliter_holder)
         m_spliter_holder->Activate();
 }
 void CPHShell::DisableObject()
 {
-    IPhysicsShellHolder* ref_object = elements.front()->PhysicsRefObject();
-    //. if (!ref_object) return;
-
-    if (ref_object)
+    if (IPhysicsShellHolder* ref_object = PhysicsRefObject())
         ref_object->on_physics_disable();
 
-    CPHObject::deactivate();
+    stop_updates();
     if (m_spliter_holder)
         m_spliter_holder->Deactivate();
     if (m_flags.test(flRemoveCharacterCollisionAfterDisable))
         DisableCharacterCollision();
 }
-void CPHShell::DisableCharacterCollision() { CPHCollideValidator::SetCharacterClassNotCollide(*this); }
 void CPHShell::Disable()
 {
     DisableObject();
     for (auto& it : elements)
         it->Disable();
-    ClearCashedTries();
 }
-void CPHShell::DisableCollision() { CPHObject::collision_disable(); }
-void CPHShell::EnableCollision() { CPHObject::collision_enable(); }
-void CPHShell::ReanableObject()
+void CPHShell::DisableCollision()
 {
+    change_contact_rules([](SPHContactRules& rules) { rules.alone = true; });
+}
+void CPHShell::EnableCollision()
+{
+    change_contact_rules([](SPHContactRules& rules) { rules.alone = false; });
 }
 
 void CPHShell::vis_update_activate()
 {
     ++m_active_count;
-    IPhysicsShellHolder* ref_object = elements.front()->PhysicsRefObject();
+    IPhysicsShellHolder* ref_object = PhysicsRefObject();
     if (ref_object && m_active_count > 0)
     {
         m_active_count = 0;
@@ -100,10 +97,7 @@ void CPHShell::vis_update_activate()
     }
 }
 
-void CPHShell::vis_update_deactivate()
-{
-    --m_active_count;
-}
+void CPHShell::vis_update_deactivate() { --m_active_count; }
 void CPHShell::setDensity(float M)
 {
 
@@ -115,10 +109,10 @@ void CPHShell::setMass(float M)
 {
     float volume = 0.f;
     for (auto& it : elements)
-        volume += it->get_volume();
+        volume += it->getVolume();
 
     for (auto& it : elements)
-        it->setMass(it->get_volume() / volume * M);
+        it->setMass(it->getVolume() / volume * M);
 }
 
 void CPHShell::setMass1(float M)
@@ -137,11 +131,6 @@ float CPHShell::getMass()
     return m;
 }
 
-void CPHShell::get_spatial_params()
-{
-    spatialParsFromDGeom((dGeomID)m_space, spatial.sphere.P, AABB, spatial.sphere.R);
-}
-
 float CPHShell::getVolume()
 {
     float v = 0.f;
@@ -153,28 +142,17 @@ float CPHShell::getVolume()
 }
 
 float CPHShell::getDensity() { return getMass() / getVolume(); }
-void CPHShell::PhDataUpdate(dReal step)
+void CPHShell::PhDataUpdate(float step)
 {
-    bool disable = true;
     for (auto& it : elements)
-    {
         it->PhDataUpdate(step);
-        const dBodyID body = it->get_body();
-        if (body && disable && dBodyIsEnabled(body))
-            disable = false;
-    }
-    if (disable)
-    {
+    if (std::ranges::none_of(elements, [](const CPHElement* element) { return element->isEnabled(); }))
         DisableObject();
-        CPHObject::put_in_recently_deactivated();
-    }
-    else
-        ReanableObject();
-    if (PhOutOfBoundaries(cast_fv(dBodyGetPosition(elements.front()->get_body()))))
+    if (PhOutOfBoundaries(elements.front()->mass_Center()))
         Disable();
 }
 
-void CPHShell::PhTune(dReal step)
+void CPHShell::PhTune(float step)
 {
     for (auto& it : elements)
         it->PhTune(step);
@@ -194,20 +172,6 @@ void CPHShell::Update()
     VERIFY2(_valid(mXFORM), "invalid position in update");
 }
 
-void CPHShell::Freeze() { CPHObject::Freeze(); }
-void CPHShell::UnFreeze() { CPHObject::UnFreeze(); }
-void CPHShell::FreezeContent()
-{
-    CPHObject::FreezeContent();
-    for (auto& it : elements)
-        it->Freeze();
-}
-void CPHShell::UnFreezeContent()
-{
-    CPHObject::UnFreezeContent();
-    for (auto& it : elements)
-        it->UnFreeze();
-}
 void CPHShell::applyForce(const Fvector& dir, float val)
 {
     if (!isActive())
@@ -215,7 +179,7 @@ void CPHShell::applyForce(const Fvector& dir, float val)
     val /= getMass();
     for (auto& it : elements)
         it->applyForce(dir, val * it->getMass());
-    EnableObject(nullptr);
+    EnableObject();
 };
 void CPHShell::applyForce(float x, float y, float z)
 {
@@ -233,14 +197,14 @@ void CPHShell::applyImpulse(const Fvector& dir, float val)
     if (!isActive())
         return;
     elements.front()->applyImpulse(dir, val);
-    EnableObject(nullptr);
+    EnableObject();
 };
 void CPHShell::applyImpulseTrace(const Fvector& pos, const Fvector& dir, float val)
 {
     if (!isActive())
         return;
     elements.front()->applyImpulseTrace(pos, dir, val, 0);
-    EnableObject(nullptr);
+    EnableObject();
 }
 
 void CPHShell::applyImpulseTrace(const Fvector& pos, const Fvector& dir, float val, const u16 id)
@@ -253,7 +217,7 @@ void CPHShell::applyImpulseTrace(const Fvector& pos, const Fvector& dir, float v
         return;
 
     static_cast<CPhysicsElement*>(body)->applyImpulseTrace(pos, dir, val, id);
-    EnableObject(nullptr);
+    EnableObject();
 }
 
 CPhysicsElement* CPHShell::get_Element(const shared_str& bone_name)
@@ -323,27 +287,11 @@ CPhysicsJoint* CPHShell::get_JointByStoreOrder(u16 num)
 }
 
 u16 CPHShell::get_JointsNumber() { return u16(joints.size()); }
-void CPHShell::update_root_transforms()
-{
-    u16 anim_root = PKinematics()->LL_GetBoneRoot();
-    u16 phys_root = root_element().m_SelfID;
-    VERIFY(BI_NONE != anim_root);
-    VERIFY(BI_NONE != phys_root);
-
-    if (anim_root == phys_root)
-    {
-        mXFORM.set(root_element().mXFORM);
-        return;
-    }
-
-}
-
-void CPHShell::SetTransform(const Fmatrix& m0, motion_history_state history_state)
+void CPHShell::SetTransform(const Fmatrix& m0)
 {
     mXFORM.set(m0);
     for (auto& it : elements)
-        it->SetTransform(m0, history_state);
-    spatial_move();
+        it->SetTransform(m0);
 }
 
 void CPHShell::Enable()
@@ -355,7 +303,7 @@ void CPHShell::Enable()
     {
         it->Enable();
     }
-    EnableObject(nullptr);
+    EnableObject();
 }
 
 void CPHShell::set_PhysicsRefObject(IPhysicsShellHolder* ref_object)
@@ -367,6 +315,24 @@ void CPHShell::set_PhysicsRefObject(IPhysicsShellHolder* ref_object)
 
     for (auto& it : elements)
         it->set_PhysicsRefObject(ref_object);
+    meet_doors();
+}
+
+// A door stops what is thrown, and the actor.
+void CPHShell::meet_doors()
+{
+    const bool thrown = m_flags.test(flThrown);
+    const bool held = thrown || (PhysicsRefObject() && PhysicsRefObject()->IsActor());
+    change_contact_rules([thrown, held](SPHContactRules& rules) {
+        rules.thrown = thrown;
+        rules.held_by_doors = held;
+    });
+}
+
+void CPHShell::SetThrown()
+{
+    m_flags.set(flThrown, TRUE);
+    meet_doors();
 }
 
 void CPHShell::set_ContactCallback(ContactCallbackFun* callback)
@@ -375,33 +341,22 @@ void CPHShell::set_ContactCallback(ContactCallbackFun* callback)
         it->set_ContactCallback(callback);
 }
 
-void CPHShell::set_ObjectContactCallback(ObjectContactCallbackFun* callback)
+void CPHShell::add_ContactEvent(ContactEventFun* listener)
 {
-    for (auto& it : elements)
-        it->set_ObjectContactCallback(callback);
+    for (CPHElement* element : elements)
+        element->add_ContactEvent(listener);
 }
-void CPHShell::add_ObjectContactCallback(ObjectContactCallbackFun* callback)
-{
-    for (auto& it : elements)
-        it->add_ObjectContactCallback(callback);
-}
-void CPHShell::remove_ObjectContactCallback(ObjectContactCallbackFun* callback)
-{
-    for (auto& it : elements)
-        it->remove_ObjectContactCallback(callback);
-}
-void CPHShell::set_CallbackData(void* cd)
-{
-    for (auto& it : elements)
-        it->set_CallbackData(cd);
-}
-void CPHShell::SetPhObjectInElements()
-{
-    if (!isActive())
-        return;
 
-    for (auto& it : elements)
-        it->SetPhObjectInGeomData((CPHObject*)this);
+void CPHShell::remove_ContactEvent(ContactEventFun* listener)
+{
+    for (CPHElement* element : elements)
+        element->remove_ContactEvent(listener);
+}
+
+void CPHShell::forget_contact_rules()
+{
+    for (CPHElement* element : elements)
+        element->forget_contact_rules();
 }
 
 void CPHShell::SetMaterial(LPCSTR m)
@@ -430,10 +385,10 @@ void CPHShell::set_AngularVel(const Fvector& velocity)
         it->set_AngularVel(velocity);
 }
 
-void CPHShell::TransformPosition(const Fmatrix& form, motion_history_state history_state)
+void CPHShell::TransformPosition(const Fmatrix& form)
 {
     for (auto& it : elements)
-        it->TransformPosition(form, history_state);
+        it->TransformPosition(form);
 }
 
 void CPHShell::SetGlTransformDynamic(const Fmatrix& form)
@@ -444,34 +399,27 @@ void CPHShell::SetGlTransformDynamic(const Fmatrix& form)
     GetGlobalTransformDynamic(&current);
     current.invert();
     replace.mul(form, current);
-    TransformPosition(replace, mh_clear);
+    TransformPosition(replace);
 }
+// Every element gives the share `k` of its mass and inertia away, and each gets as much of what is given back.
 void CPHShell::SmoothElementsInertia(float k)
 {
-    dMass m_avrg;
-    dReal krc = 1.f - k;
-    dMassSetZero(&m_avrg);
+    Solver::Mass shared{0.f};
+    const auto take_share = [](Solver::Mass& to, const Solver::Mass& of, float share) {
+        to.amount += of.amount * share;
+        to.inertia.i.mad(of.inertia.i, share);
+        to.inertia.j.mad(of.inertia.j, share);
+        to.inertia.k.mad(of.inertia.k, share);
+    };
+    for (CPHElement* element : elements)
+        take_share(shared, element->Mass(), k / float(elements.size()));
 
-    for (auto& it : elements)
-        dMassAdd(&m_avrg, it->getMassTensor());
-
-    int n = (int)elements.size();
-    m_avrg.mass *= k / float(n);
-    for (int j = 0; j < 4 * 3; ++j)
-        m_avrg.I[j] *= k / float(n);
-
-    for (auto& it : elements)
+    for (CPHElement* element : elements)
     {
-        dVector3 tmp;
-        dMass* m = it->getMassTensor();
-        dVectorSet(tmp, m->c);
-
-        m->mass *= krc;
-        for (int j = 0; j < 4 * 3; ++j)
-            m->I[j] *= krc;
-        dMassAdd(m, &m_avrg);
-
-        dVectorSet(m->c, tmp);
+        Solver::Mass smooth{0.f, element->Mass().center};
+        take_share(smooth, element->Mass(), 1.f - k);
+        take_share(smooth, shared, 1.f);
+        element->SetMass(smooth);
     }
 }
 
@@ -586,7 +534,7 @@ void CPHShell::AddElementRecursive(
                 fracture.m_end_geom_num = u16(-1);
                 fracture.m_start_el_num = u16(elements.size());
                 fracture.m_start_jt_num = u16(joints.size());
-                fracture.MassSetFirst(*(E->getMassTensor()));
+                fracture.MassSetFirst(E->Mass());
                 VERIFY(u16(-1) != fracture.m_start_geom_num);
                 fracture.m_break_force = joint_data.break_force;
                 fracture.m_break_torque = joint_data.break_torque;
@@ -652,21 +600,15 @@ void CPHShell::AddElementRecursive(
 
     if (!no_physics_shape(bone_data.get_shape()))
     {
-        CODEGeom* added_geom = E->last_geom();
-        if (added_geom)
+        if (CPHElementShape* added = E->last_shape())
         {
-            added_geom->set_bone_id(id);
-            added_geom->set_shape_flags(bone_data.get_shape().flags);
+            added->set_bone(id);
+            added->set_flags(bone_data.get_shape().flags);
         }
     }
-#ifdef DEBUG
-    if (E->last_geom())
-        VERIFY(E->last_geom()->bone_id() != u16(-1));
-#endif
+    VERIFY(!E->last_shape() || E->last_shape()->bone() != BI_NONE);
     if (m_spliter_holder && E->has_geoms())
-    {
-        m_spliter_holder->AddToGeomMap(std::make_pair(id, E->last_geom()));
-    }
+        m_spliter_holder->AddToGeomMap(std::make_pair(id, E->last_shape()));
 
     if (spGetingMap)
     {
@@ -861,7 +803,6 @@ void CPHShell::UpdateRoot()
     element->InterpolateGlobalTransform(&mXFORM);
 }
 
-Fmatrix& CPHShell::get_animation_root_matrix(Fmatrix& m) { return m; }
 void CPHShell::InterpolateGlobalTransform(Fmatrix* m)
 {
     for (auto& it : elements)
@@ -913,9 +854,7 @@ void CPHShell::GetGlobalPositionDynamic(Fvector* v)
 void CPHShell::ObjectToRootForm(const Fmatrix& form)
 {
     Fmatrix M;
-    Fmatrix ILF;
-    elements.front()->InverceLocalForm(ILF);
-    M.mul(m_object_in_root, ILF);
+    M.mul(m_object_in_root, Fmatrix().translate(Fvector().invert(elements.front()->local_mass_Center())));
     M.invert();
     mXFORM.mul(form, M);
     VERIFY2(_valid(form), "not valide transform");
@@ -925,7 +864,7 @@ CPhysicsElement* CPHShell::NearestToPoint(const Fvector& point, NearestToPointCa
 {
     auto i = elements.begin();
     auto e = elements.end();
-    float min_distance = dInfinity;
+    float min_distance = flt_max;
     CPHElement* nearest_element = nullptr;
     for (; i != e; ++i)
     {
@@ -944,14 +883,6 @@ CPhysicsElement* CPHShell::NearestToPoint(const Fvector& point, NearestToPointCa
     }
     return nearest_element;
 }
-void CPHShell::CreateSpace()
-{
-    if (!m_space)
-    {
-        m_space = dSimpleSpaceCreate(nullptr);
-        dSpaceSetCleanup(m_space, 0);
-    }
-}
 void CPHShell::PassEndElements(u16 from, u16 to, CPHShell* dest)
 {
     auto i_from = elements.begin() + from, e = elements.begin() + to;
@@ -964,12 +895,6 @@ void CPHShell::PassEndElements(u16 from, u16 to, CPHShell* dest)
     }
     for (auto i = i_from; i != e; ++i)
     {
-        dGeomID spaced_geom = (*i)->dSpacedGeometry();
-        if (spaced_geom) // for active elems
-        {
-            dSpaceRemove(m_space, spaced_geom);
-            dSpaceAdd(dest->m_space, spaced_geom);
-        }
         VERIFY(_valid(dest->mXFORM));
         (*i)->SetShell(dest);
     }
@@ -1000,13 +925,6 @@ void CPHShell::DeleteJoint(u16 joint)
     joints[joint]->Deactivate();
     xr_delete(joints[joint]);
     joints.erase(joints.begin() + joint);
-}
-
-void CPHShell::setEndElementSplitter()
-{
-    if (!elements.back()->FracturesHolder()) // adding fracture for element supposed before adding splitter. Need only
-        // one splitter for an element
-        AddSplitter(CPHShellSplitter::splElement, u16(elements.size() - 1), u16(joints.size() - 1));
 }
 
 void CPHShell::setElementSplitter(u16 element_number, u16 splitter_position)
@@ -1073,7 +991,7 @@ void CPHShell::SetJointRootGeom(CPhysicsElement* root_e, CPhysicsJoint* J)
     CPHFracturesHolder* f_holder = e->FracturesHolder();
     if (!f_holder)
         return;
-    j->RootGeom() = e->Geom(f_holder->LastFracture().m_start_geom_num);
+    j->RootShape() = e->Shape(f_holder->LastFracture().m_start_geom_num);
 }
 
 void CPHShell::set_ApplyByGravity(bool flag)
@@ -1105,13 +1023,9 @@ void CPHShell::applyGravityAccel(const Fvector& accel)
     auto e = elements.end();
     for (; i != e; ++i)
         (*i)->applyGravityAccel(a);
-    EnableObject(nullptr);
+    EnableObject();
 }
 
-void CPHShell::PlaceBindToElForms()
-{
-    PlaceBindToElFormsRecursive(Fidentity, m_pKinematics->LL_GetBoneRoot(), 0);
-}
 void CPHShell::setTorque(const Fvector& torque)
 {
     auto i = elements.begin();
@@ -1126,81 +1040,6 @@ void CPHShell::setForce(const Fvector& force)
     for (; i != e; ++i)
         (*i)->setForce(force);
 }
-void CPHShell::PlaceBindToElFormsRecursive(Fmatrix parent, u16 id, u16 element)
-{
-    CBoneData& bone_data = m_pKinematics->LL_GetData(u16(id));
-    SJointIKData& joint_data = bone_data.IK_data;
-
-    if (m_pKinematics->LL_GetBoneVisible(id))
-    {
-        if (no_physics_shape(bone_data.shape) || joint_data.type == jtRigid && element != u16(-1))
-        {
-        }
-        else
-        {
-            element++;
-            R_ASSERT2(element < elements.size(), "Out of elements!!");
-            CPHElement* E = (elements[element]);
-            E->mXFORM.mul(parent, bone_data.bind_transform);
-        }
-    }
-    // for (vecBonesIt it=bone_data.children.begin(); it!=bone_data.children.end(); ++it)
-    //  PlaceBindToElFormsRecursive(mXFORM,(*it)->GetSelfID(),element);
-    IBoneData& ibone_data = bone_data;
-    u16 num_children = ibone_data.GetNumChildren();
-    for (u16 i = 0; i < num_children; ++i)
-        PlaceBindToElFormsRecursive(mXFORM, ibone_data.GetChild(i).GetSelfID(), element);
-}
-
-void CPHShell::BonesBindCalculate(u16 id_from) { BonesBindCalculateRecursive(Fidentity, 0); }
-void CPHShell::BonesBindCalculateRecursive(Fmatrix parent, u16 id)
-{
-    CBoneInstance& bone_instance = m_pKinematics->LL_GetBoneInstance(id);
-    CBoneData& bone_data = m_pKinematics->LL_GetData(u16(id));
-
-    bone_instance.mTransform.mul(parent, bone_data.bind_transform);
-
-    //  for (vecBonesIt it=bone_data.children.begin(); it!=bone_data.children.end(); ++it)
-    //      BonesBindCalculateRecursive(bone_instance.mTransform,(*it)->GetSelfID());
-    IBoneData& ibone_data = bone_data;
-    u16 num_children = ibone_data.GetNumChildren();
-    for (u16 i = 0; i < num_children; ++i)
-        BonesBindCalculateRecursive(bone_instance.mTransform, ibone_data.GetChild(i).GetSelfID());
-}
-
-void CPHShell::AddTracedGeom(u16 element /*=0*/, u16 geom /*=0*/)
-{
-    CODEGeom* g = elements[element]->Geom(geom);
-    g->set_ph_object(this);
-    m_traced_geoms.add(g);
-    EnableGeomTrace();
-}
-void CPHShell::SetAllGeomTraced()
-{
-    auto b = elements.begin();
-    auto e = elements.end();
-    for (auto i = b; i != e; ++i)
-    {
-        u16 gn = (*i)->numberOfGeoms();
-        for (u16 j = 0; j < gn; ++j)
-            AddTracedGeom(u16(i - b), j);
-    }
-}
-
-void CPHShell::ClearTracedGeoms()
-{
-    m_traced_geoms.clear();
-    DisableGeomTrace();
-}
-
-void CPHShell::DisableGeomTrace() { CPHObject::UnsetRayMotions(); }
-void CPHShell::EnableGeomTrace()
-{
-    if (!m_traced_geoms.empty())
-        CPHObject::SetRayMotions();
-}
-
-void CPHShell::SetPrefereExactIntegration() { CPHObject::SetPrefereExactIntegration(); }
 void CPHShell::add_Element(CPhysicsElement* E)
 {
     CPHElement* ph_element = cast_PHElement(E);
@@ -1216,52 +1055,87 @@ void CPHShell::add_Joint(CPhysicsJoint* J)
     joints.back()->SetShell(this);
 }
 
-void CPHShell::add_BoneContactCallback(u16 bone_id, ObjectContactCallbackFun* callback)
+void CPHShell::add_BoneContactEvent(u16 bone_id, ContactEventFun* listener)
 {
+    const auto of_bone = std::ranges::find_if(
+        elements, [bone_id](CPHElement* element) { return element->ShapeByBoneID(bone_id) != nullptr; });
+    if (of_bone != elements.end())
+        (*of_bone)->add_ContactEvent(listener);
+}
+
+float CPHShell::sunk() const
+{
+    float deepest = 0.f;
+    for (const CPHElement* element : elements)
+        if (element->body() != Solver::BodyId::none)
+            deepest = std::max(deepest, ph_world->Bodies().sunk(element->body()));
+    return deepest;
+}
+
+Fvector CPHShell::free_way(const Fvector& way) const
+{
+    xr_vector<Solver::BodyId> bodies;
+    bodies.reserve(elements.size());
+    for (const CPHElement* element : elements)
+        if (element->body() != Solver::BodyId::none)
+            bodies.push_back(element->body());
+    return ph_world->Bodies().free_way(bodies, way);
+}
+
+template <typename Change>
+void CPHShell::change_classes(Change change)
+{
+    change(m_classes);
     for (CPHElement* element : elements)
-        if (CODEGeom* geom = element->GeomByBoneID(bone_id))
-        {
-            geom->add_obj_contact_cb(callback);
-            return;
-        }
+        element->classes_changed();
 }
 
-void CPHShell::CollideAll()
+void CPHShell::RegisterToCLGroup(CGID g)
 {
-    CPHObject::Collide();
-    CPHObject::reinit_single();
+    change_classes([g](SPHCollideClasses& classes) { classes.join_group(g); });
 }
-
-void CPHShell::RegisterToCLGroup(CGID g) { CPHCollideValidator::RegisterObjToGroup(g, *static_cast<CPHObject*>(this)); }
-bool CPHShell::IsGroupObject() { return CPHCollideValidator::IsGroupObject(*this); };
-void CPHShell::SetIgnoreStatic() { CPHCollideValidator::SetStaticNotCollide(*this); }
-void CPHShell::SetIgnoreDynamic() { CPHCollideValidator::SetDynamicNotCollide(*this); }
-void CPHShell::SetRagDoll() { CPHCollideValidator::SetRagDollClass(*this); }
-void CPHShell::SetIgnoreRagDoll() { CPHCollideValidator::SetRagDollClassNotCollide(*this); }
-//Makes this physical object animated
+bool CPHShell::IsGroupObject() { return m_classes.has(cbNCGroupObject); }
+const CGID& CPHShell::GetCLGroup() const { return m_classes.group; }
+void CPHShell::DisableCharacterCollision()
+{
+    change_classes([](SPHCollideClasses& classes) { classes.bits |= cbNCClassCharacter; });
+}
+void CPHShell::SetIgnoreStatic()
+{
+    change_classes([](SPHCollideClasses& classes) { classes.bits |= cbNCStatic; });
+}
+void CPHShell::SetIgnoreDynamic()
+{
+    change_classes([](SPHCollideClasses& classes) { classes.bits |= cbNCClassDynamic; });
+}
+void CPHShell::SetRagDoll()
+{
+    change_classes([](SPHCollideClasses& classes) { classes.bits |= cbClassRagDoll; });
+}
+void CPHShell::SetIgnoreRagDoll()
+{
+    change_classes([](SPHCollideClasses& classes) { classes.bits |= cbNCClassRagDoll; });
+}
+void CPHShell::SetIgnoreAnimated()
+{
+    change_classes([](SPHCollideClasses& classes) { classes.bits |= cbNCClassAnimated; });
+}
+void CPHShell::SetSmall()
+{
+    change_classes([](SPHCollideClasses& classes) { classes.bits |= cbClassSmall; });
+}
+void CPHShell::SetIgnoreSmall()
+{
+    change_classes([](SPHCollideClasses& classes) { classes.bits |= cbNCClassSmall; });
+}
 void CPHShell::CreateShellAnimator(CInifile const* ini, LPCSTR section)
 {
-    //For the collision filter, we refer this object to the class of animated objects
-    CPHCollideValidator::SetAnimatedClass(*this);
+    change_classes([](SPHCollideClasses& classes) { classes.bits |= cbClassAnimated; });
     m_pPhysicsShellAnimatorC = xr_new<CPhysicsShellAnimator>(this, ini, section);
     VERIFY(PhysicsRefObject());
     PhysicsRefObject()->ObjectProcessingActivate();
 }
 
-//Configures the collision filter to ignore the collision
-//of this physical object with an animated physical object
-void CPHShell::SetIgnoreAnimated()
-{
-    //For the collision filter, we indicate that this
-    //physical object ignores the animated physical objects (bodies)
-
-    CPHCollideValidator::SetAnimatedClassNotCollide(*this);
-}
-
-//Displays information about whether the object is animated
-
-void CPHShell::SetSmall() { CPHCollideValidator::SetClassSmall(*this); }
-void CPHShell::SetIgnoreSmall() { CPHCollideValidator::SetClassSmallNotCollide(*this); }
 void CPHShell::CutVelocity(float l_limit, float a_limit)
 {
     auto i = elements.begin();
@@ -1270,35 +1144,19 @@ void CPHShell::CutVelocity(float l_limit, float a_limit)
         (*i)->CutVelocity(l_limit, a_limit);
 }
 
-void CPHShell::ClearRecentlyDeactivated() { ClearCashedTries(); }
-void CPHShell::ClearCashedTries()
-{
-    auto i = elements.begin();
-    auto e = elements.end();
-    for (; i != e; ++i)
-        (*i)->clear_cashed_tries();
-}
-
 void CPHShell::get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const
 {
-    t_get_extensions(elements, axis, center_prg, lo_ext, hi_ext);
+    join_extensions(elements, axis, center_prg, lo_ext, hi_ext);
 }
 
-const CGID& CPHShell::GetCLGroup() const { return CPHCollideValidator::GetGroup(*this); }
-void* CPHShell::get_CallbackData()
-{
-    VERIFY(isActive());
-    return elements.front()->get_CallbackData();
-}
-
-void CPHShell::ToAnimBonesPositions(motion_history_state history_state)
+void CPHShell::ToAnimBonesPositions()
 {
     VERIFY(PKinematics());
 
     auto i = elements.begin();
     auto e = elements.end();
     for (; i != e; ++i)
-        (*i)->ToBonePos(&PKinematics()->LL_GetBoneInstance((*i)->m_SelfID), history_state);
+        (*i)->ToBonePos(PKinematics()->LL_GetBoneInstance((*i)->m_SelfID).mTransform);
 }
 
 bool CPHShell::AnimToVelocityState(float dt, float l_limit, float a_limit)

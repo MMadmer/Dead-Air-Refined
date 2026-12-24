@@ -18,10 +18,8 @@
 #include "Include/xrRender/Kinematics.h"
 #include "PHSimpleCharacterInline.h"
 #include "DamageSource.h"
-#include "PHCollideValidator.h"
 #include "CalculateTriangle.h"
 
-#include "Geometry.h"
 
 #include "xrCore/Animation/Bone.hpp"
 #include "xrEngine/xr_object.h"
@@ -242,10 +240,10 @@ void CPHSimpleCharacter::get_Box(Fvector& sz, Fvector& c) const
     float r, h;
     dGeomCylinderGetParams(m_geom_shell, &r, &h);
     sz.set(2 * r, 2 * r + h, 2 * r);
-    const dReal* rot = nullptr;
-    const dReal* pos = nullptr;
-    dMatrix3 rr;
-    CODEGeom::get_final_tx(m_shell_transform, pos, rot, cast_fp(c), rr);
+    const dReal* turn = dGeomGetRotation(m_shell_transform);
+    const dReal* middle = dGeomGetPosition(dGeomTransformGetGeom(m_shell_transform));
+    dMULTIPLY0_331(cast_fp(c), turn, middle);
+    c.add(cast_fv(dGeomGetPosition(m_shell_transform)));
 }
 
 void CPHSimpleCharacter::Create(const Fvector& sizes)
@@ -351,7 +349,7 @@ void CPHSimpleCharacter::Create(const Fvector& sizes)
     CPHObject::activate();
     spatial_register();
     m_last_move.set(0, 0, 0);
-    CPHCollideValidator::SetCharacterClass(*this);
+    collide_classes().bits |= cbClassCharacter;
     m_support = m_ground = {};
     m_collision_damage_info.Construct();
     m_last_environment_update = Fvector().set(-FLT_MAX, -FLT_MAX, -FLT_MAX);
@@ -574,7 +572,7 @@ CPHSimpleCharacter::SSupport CPHSimpleCharacter::GroundOf(dBodyID body, CPHObjec
         return {};
     dMass mass;
     dBodyGetMass(body, &mass);
-    if (!CPHCollideValidator::IsAnimatedObject(*object) && mass.mass < m_mass * BEARING_MASS_FACTOR)
+    if (!object->collide_classes().has(cbClassAnimated) && mass.mass < m_mass * BEARING_MASS_FACTOR)
         return {};
 
     SSupport result{.body = body};

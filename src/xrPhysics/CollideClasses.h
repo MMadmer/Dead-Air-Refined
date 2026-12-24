@@ -5,9 +5,12 @@
 
 #include "xrCore/xr_types.h"
 
-#include "ICollideValidator.h"
-
 using CLClassBits = u32;
+using CGID = u32;
+
+// Of the bodies that pass through each other, for as long as the world lives.
+CGID RegisterGroup();
+void forget_groups();
 
 // Which bodies meet: the classes a body is of and, one bit above each of them, the classes it passes through.
 enum ECollideClass : CLClassBits
@@ -36,3 +39,22 @@ constexpr bool classes_collide(CLClassBits classes1, CGID group1, CLClassBits cl
 }
 
 constexpr bool classes_collide_level(CLClassBits classes) { return !(classes & cbNCStatic); }
+
+// What a body of the game is of, and what it passes through.
+struct SPHCollideClasses
+{
+    CLClassBits bits{cbClassDynamic};
+    CGID group{};
+
+    bool has(CLClassBits asked) const { return bits & asked; }
+    void join_group(CGID joined)
+    {
+        bits |= cbNCGroupObject;
+        group = joined;
+    }
+};
+
+constexpr bool classes_collide(const SPHCollideClasses& one, const SPHCollideClasses& other)
+{
+    return classes_collide(one.bits, one.group, other.bits, other.group);
+}

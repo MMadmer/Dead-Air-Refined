@@ -384,8 +384,6 @@ target_sources_grouped(
     FILES
     IObjectPhysicsCollision.h
     IPHdebug.h
-    IPhysicsGeometry.h
-    IPhysicsShell.h
     phdebug.cpp
 )
 

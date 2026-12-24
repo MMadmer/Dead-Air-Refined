@@ -120,7 +120,7 @@ These components cannot be replaced with an unrelated modern library without cha
 
 | Component | State | Reason |
 | --- | --- | --- |
-| ODE | X-Ray compatibility fork | Dead Air uses a heavily modified solver, collision layer and ABI. ODE 0.16.6 is not a drop-in update. The fork is compiled with warnings treated as errors. |
+| ODE | X-Ray compatibility fork | Characters, the placing of things and ladders, by a heavily modified solver, collision layer and ABI; every other body is Jolt's. ODE 0.16.6 is not a drop-in update. The fork is compiled with warnings treated as errors. |
 | Diagnostic reports | Engine-native implementation | BugTrap was removed from the runtime. Dead Air: Refined now creates compact anonymous session and crash reports without an external crash-handler DLL. |
 
 The Discord status is the engine's own client of Discord's local pipe (`src/xrEngine/discord_presence.cpp`): no SDK
