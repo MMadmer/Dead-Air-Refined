@@ -15,7 +15,6 @@
 
 #include "xrServerEntities/PHSynchronize.h"
 #include "xrServerEntities/PHNetState.h"
-#include "GeometryBits.h"
 #include "console_vars.h"
 #include "PHCommander.h"
 #include "PHSimpleCalls.h"
@@ -62,7 +61,6 @@ void destroy_object_space(CObjectSpace*& os) { xr_delete(os); }
 void CPHMesh::Create(dSpaceID space, dWorldID world)
 {
     Geom = dCreateTriList(space, nullptr, nullptr);
-    CPHGeometryBits::init_geom(*this);
 }
 /////////////////////////////////////////////////////////////////////////
 

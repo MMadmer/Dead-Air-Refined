@@ -123,8 +123,8 @@ oracle, fire and wind probes, foot IK, the character controller.
    footprint of the hot eight.
 6. **Same treatments for `xrCDB_box.cpp` and `xrCDB_frustum.cpp`**, which
    share the shape of the ray collider.
-7. **`Intersect.hpp`.** `TestRayTri`, `TestRayTri2`, `TestSphereTri`,
-   `TestBBoxTri` are used from `ai/perception` (AI sight), `SkeletonX` (hit
+7. **`Intersect.hpp`.** `TestRayTri`, `TestRayTri2`, `TestSphereTri`
+   are used from `ai/perception` (AI sight), `SkeletonX` (hit
    detection), `PHCharacter`/`PHSimpleCharacter` (per-frame character
    collision), `DetailManager`. Remove the repeated recomputation inside them
    and give the `Fvector**` and `Fvector*` overloads one shared body instead of

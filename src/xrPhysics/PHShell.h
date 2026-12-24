@@ -101,7 +101,6 @@ public:
     void setMass(float M) override;
 
     void setMass1(float M) override;
-    void setEquelInertiaForEls(const dMass& M);
     float getMass() override;
     void setDensity(float M) override;
     float getDensity() override;
@@ -195,7 +194,6 @@ public:
     // CPHObject
     void vis_update_activate() override;
     void vis_update_deactivate() override;
-    void PureStep(float step) override;
     void CollideAll() override;
     void PhDataUpdate(dReal step) override;
     void PhTune(dReal step) override;

@@ -950,14 +950,6 @@ dMass* CPHElement::getMassTensor() // aux
     return &m_mass;
 }
 
-void CPHElement::setInertia(const dMass& M)
-{
-    m_mass = M;
-    if (!isActive() || m_flags.test(flFixed))
-        return;
-    dBodySetMass(m_body, &M);
-}
-
 void CPHElement::get_LinearVel(Fvector& velocity) const
 {
     if (!isActive() || (!m_flags.test(flAnimated) && !dBodyIsEnabled(m_body)))

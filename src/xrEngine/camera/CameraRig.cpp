@@ -299,8 +299,12 @@ void CameraRig::run(size_t number, CameraPose& view, CameraPose& hands)
     CEffectorCam* effect = m_effects[number].effect;
     const CameraPose before = view;
     const bool goes_on = effect->Valid() && effect->ProcessCam(view);
-    if (!goes_on && effect->AllowProcessingIfInvalid())
-        effect->ProcessIfInvalid(view);
+    if (!goes_on)
+    {
+        view = before;
+        if (effect->AllowProcessingIfInvalid())
+            effect->ProcessIfInvalid(view);
+    }
 
     if (effect->GetHudAffect())
         hands.carry(before, view);
@@ -358,7 +362,9 @@ bool CameraRig::run_demo(CameraPose& view, bool& device_is_set)
         run(i, view, hands);
         device_is_set = m_effects[i].effect->SetsDevice();
         --m_walks;
-        return true;
+        // The frame it ends in is the player's again.
+        if (!m_effects[i].gone)
+            return true;
     }
     return false;
 }
