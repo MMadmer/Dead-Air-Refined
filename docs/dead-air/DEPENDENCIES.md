@@ -17,12 +17,13 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 
 A change of LuaJIT, Luabind or xrLuaFix that has no commit on its branch yet is a file of `patches/`, one for each
 change, and is applied to a checked out submodule with `git -C Externals/LuaJIT apply ../../patches/<name>.patch`. When it
-is committed to the branch the revision above goes up and the file goes.
+is committed to the branch the revision above goes up, and the file goes with its line of
+`Externals/LuaJIT-proj/CMakeLists.txt`: a build over a checkout that lacks a change stops there and names the command.
 
 | Patch | Library |
 | --- | --- |
 | `luajit-bitop-flag.patch` | LuaJIT |
-| `luajit-gc-spare.patch` | LuaJIT; the engine does not link without it |
+| `luajit-gc-spare.patch` | LuaJIT |
 
 ## LuaJIT
 
