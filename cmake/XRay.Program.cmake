@@ -5,6 +5,7 @@ set(XRAY_PROGRAM_MODULES
     xrAssets
     xrCDB
     xrMaterialSystem
+    xrServices
     xrSound
     xrScriptEngine
     xrEngine
@@ -15,4 +16,5 @@ set(XRAY_PROGRAM_MODULES
     xrRender
     xrGame
     xrContentSync
+    xrNet
 )

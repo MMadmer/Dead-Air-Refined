@@ -477,11 +477,11 @@ target_link_libraries(xrCore
 
     PRIVATE
     xrContentSync
+    xrNet
     ZLIB::ZLIBSTATIC
     MINIZIP::minizipstatic
     $<$<STREQUAL:${MEMORY_ALLOCATOR},mimalloc>:mimalloc>
     LZO::LZO
-    bcrypt
 )
 
 # On the one file that says them: a commit compiles nothing else again.
