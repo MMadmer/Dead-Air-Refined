@@ -367,9 +367,9 @@ struct GeomFile
             return;
         const auto last = [](u32& users) { return std::atomic_ref(users).fetch_sub(1, std::memory_order_acq_rel) == 1; };
         if (last(vb_users[mesh.vb]) && mesh.vb < vbs.size())
-            xr_vector<u8>().swap(vbs[mesh.vb].data);
+            xr_release(vbs[mesh.vb].data);
         if (last(ib_users[mesh.ib]) && mesh.ib < ibs.size())
-            xr_vector<u16>().swap(ibs[mesh.ib]);
+            xr_release(ibs[mesh.ib]);
     }
 };
 

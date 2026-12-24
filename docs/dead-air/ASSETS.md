@@ -89,8 +89,10 @@ folder may be deleted at any time, and what is missing is made again.
   that nobody asked for the longest go, an eighth of the room at once. The time of a file is the day of its last use. What
   the run itself has used stays, and once that fills the room nothing more is kept: a level larger than the store does not
   write itself anew at every load.
-- `find` and `keep` go to the disk and hash all they are given: they are called by loaders, jobs and the steps of a level's
-  loading, from any thread, never by a frame.
+- `find` and `keep` go to the disk and hash all they are given: they are called from any thread, never by a frame. `find` is a
+  loader's, a job's or a step's of a level's loading. `keep` is derived work (above): whoever made a piece on the way to
+  something else gives it away when it has done with it - the plants' meshes once they are on the GPU, the snow's field once
+  the level has it - and the first load of a level does not wait for what only the next one gains by.
 
 | Piece | Where it is made | Made of |
 |---|---|---|
