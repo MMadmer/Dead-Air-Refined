@@ -53,12 +53,6 @@ void Eye::seen(xr_vector<IGameObject*>& found) const
             found.push_back(object);
 }
 
-float Eye::share(const IGameObject* object) const
-{
-    const Target* found = target(object);
-    return found ? found->share : 0.f;
-}
-
 // What the last look met becomes what the rays go to: both lie in the order of the numbers.
 void Eye::take_met()
 {

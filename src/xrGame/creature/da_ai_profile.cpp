@@ -286,9 +286,7 @@ void for_each_key(P& p, F&& f)
     f("react_ms", p.react_ms);
     f("react_idle_ms", p.react_idle_ms);
     f("settle_s", p.settle_s);
-    f("detect_rate", p.detect_rate);
     f("hear_skill", p.hear_skill);
-    f("hear_gain", p.hear_gain);
     f("aim_head", p.aim_head);
     f("lead_error", p.lead_error);
     f("light_discipline", p.light_discipline);

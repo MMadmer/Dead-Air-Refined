@@ -26,8 +26,8 @@ DEFAULT_PATH = Path(__file__).resolve().parents[3] / \
     "packaging/dead-air-x64/compatibility/gamedata/configs/dead_air_x64_ai.ltx"
 
 # Profile keys of 2.3.3 by type (plus aggr_winning and winning_ratio of 2.4).
-FLOAT = {"react_idle_ms", "settle_s", "detect_rate", "hear_skill", "hear_gain", "aim_head", "lead_error",
-         "light_discipline", "radio_leader_bonus", "aggr", "winning_ratio", "cover", "flank", "supp",
+FLOAT = {"react_idle_ms", "settle_s", "hear_skill", "aim_head", "lead_error", "light_discipline",
+         "radio_leader_bonus", "aggr", "winning_ratio", "cover", "flank", "supp",
          "supp_window_s", "gren", "courage", "break_cas", "break_ratio", "leader_dead", "surrender", "recover_s",
          "stamina", "search_delay_s", "search_s", "return_fire_m"}
 OPTIONAL_FLOAT = {"peek", "aggr_winning"}  # empty = follows cover / aggr

@@ -5,7 +5,7 @@ engine's counter lines "[ai] t=<s> dt=<s> frames=<n> key=value ..." and "[ai] c=
 every ai_log_period and reset each time, so counts are summed over the periods) and the probes' lines
 "[qa-ai] t=<s> <event> key=value ..." of tools/qa/water/ai_*.lua. A run is recognised by its probe's start line:
 
-    ai_fair      R1   hive mind, voice / radio / HQ reach, hearing, night
+    ai_fair      R1   hive mind, voice / radio / HQ reach, hearing
     ai_factions  R2   three faction fights, the performance pass
     ai_actor     R3   the actor as the target, casualties and leader death
     ai_save a/b  R4a / R4b   wall, suppression, search; beliefs and radios across a save
@@ -14,7 +14,7 @@ every ai_log_period and reset each time, so counts are summed over the periods) 
 
 Each criterion gets PASS, FAIL, VOID (the probe reported a broken layout), NOT MEASURED (the run holds no data for
 it: never "passed") or INFO (a measured value the plan tunes by data). Numbers the plan takes from the AI data
-(react_ms, hq_delay_s, weapon bands, rank bands) are read from configs/dead_air_x64_ai.ltx. Exit code 1 when a
+(react_ms, hq_delay_s, weapon bands) are read from configs/dead_air_x64_ai.ltx. Exit code 1 when a
 criterion fails, else 0.
 
     python tools/qa/ai/Parse-AiLog.py <run folder or log> [...] [--ltx path] [--out verdict.md]
@@ -35,7 +35,7 @@ DEFAULT_LTX = Path(__file__).resolve().parents[3] / \
 KINDS = {
     "npcs": "gauge", "squads": "gauge", "profile_default": "count", "rays": "rate", "rays_deferred": "rate",
     "p_total_us": "rate", "p_max_us": "max",
-    "s_ident_ms": "avg", "s_heard_err": "avg", "c_lat_voice_ms": "avg", "c_lat_radio_ms": "avg",
+    "s_heard_err": "avg", "c_lat_voice_ms": "avg", "c_lat_radio_ms": "avg",
     "c_lat_min_ms": "min", "c_rep_err": "avg", "t_react_ms": "avg", "t_react_due_ms": "avg", "t_react_base_ms": "avg",
     "t_open_m": "sum", "r_giveup_spread_ms": "avg",
 }
@@ -62,9 +62,6 @@ R2_MIN_JUDGED_S = 45
 # B4: a side's contact share needs this many samples (0.25 s apart), else its fight share stands.
 CONTACT_MIN = 20
 
-# 7.5 B1: identification in danger state by band, s (+-40 %); calm state x2.5.
-IDENT_BANDS = {1: (1.0, 1.8), 2: (0.7, 1.2), 3: (0.45, 0.8), 4: (0.3, 0.6)}
-IDENT_TOLERANCE, CALM_FACTOR = 0.4, 2.5
 LATENCY_FLOOR_MS = 250
 WALL_STALE_MS = 750          # P2: one worst-case schedule period + margin
 AWAY_PLACED_M = 5            # B7: T farther than this from the away spot a second after the move never got there
@@ -132,24 +129,6 @@ class Ltx:
                 ammo.startswith(key) for key in self.sections.get("ai_slug_ammo", {})):
             limit = max(limit, slug[0])
         return limit
-
-    def band_of_rank(self, rank):
-        rating = [v.strip() for v in (self.get("game_relations", "rating") or "").split(",") if v.strip()]
-        name = None
-        if rating:
-            name = rating[-1]
-            for i in range(0, len(rating) - 1, 2):
-                if rank < number(rating[i + 1], float("inf")):
-                    name = rating[i]
-                    break
-        band = number(self.get("ai_rank_bands", name)) if name else None
-        return int(band) if band and 1 <= band <= 4 else None
-
-
-# DA's rating thresholds (configs/creatures/game_relations.ltx), used when the ltx given does not carry them.
-DA_RATING = "novice, 499, trainee, 1499, experienced, 2999, professional, 4999, veteran, 7499, expert, 10499, " \
-            "master, 13999, legend"
-
 
 # ------------------------------------------------------------------------------------------------------------------
 # One run
@@ -481,110 +460,6 @@ def gunner_note(run, role):
     return f"{role} {rounds} rounds" + (f" (missed: {missed.get('why')})" if missed else "")
 
 
-# The muzzle flash's counters (da_ai_light.cpp): processed, queued, and why a flash was not processed for an observer
-# (the shooter's flash period, the range at this darkness, the view cone, the shooter already in sight, the line,
-# dropped while waiting for rays).
-FLASH_KEYS = (("s_flash", "processed"), ("s_flash_q", "queued"), ("s_flash_x_period", "period"),
-              ("s_flash_x_range", "range"), ("s_flash_x_view", "view"), ("s_flash_x_seen", "seen"),
-              ("s_flash_x_los", "line"), ("s_flash_x_wait", "wait"))
-
-
-def flash_counts(periods, community=None):
-    """The flash counters summed over the periods, globally or for one community; "none" when all are zero."""
-    parts = []
-    for key, label in FLASH_KEYS:
-        total = sum((p["global"] if community is None else p["comm"].get(community, {})).get(key, 0.0)
-                    for p in periods)
-        if total:
-            parts.append(f"{label} {total:.0f}")
-    return ", ".join(parts) or "none"
-
-
-def flash_window(run):
-    """The counter periods of F's burst: printed after the probe's "flash_window open" line up to its "close" line
-    (the probe prints and resets the counters at both), else the periods of the 6 s after the open line."""
-    t_open = next((t for t, e, f, rest in run.events if e == "flash_window" and rest.startswith("open")), None)
-    if t_open is None:
-        return None, None
-    t_close = next((t for t, e, f, rest in run.events if e == "flash_window" and rest.startswith("close")), None)
-    end = t_close if t_close is not None else t_open + 6
-    note = first(run.of("flash_window"), lambda t, f: True)[1] or {}
-    return [p for p in run.periods if t_open < p["qa_t"] <= end], note
-
-
-def flash_view_note(run, t_from):
-    """O's view of F's muzzle at the first logged round (else at the burst's order) as the probe judged it by the
-    engine's rules, and the rules that fail."""
-    views = [(t, f) for t, f in run.of("flash_view") if t >= t_from]
-    view = first(views, lambda t, f: f.get("at") == "shot")[1] or first(views)[1]
-    if not view:
-        return ""
-    fails = []
-    if view.get("in_view") != "1":
-        fails.append("out of the view cone")
-    vis, d, reach = number(view.get("vis")), number(view.get("d")), number(view.get("range"))
-    if vis is not None and vis <= 0.05:
-        fails.append("line blocked")
-    if d is not None and reach is not None and d > reach:
-        fails.append("beyond the range")
-    if view.get("see") == "1":
-        fails.append("F already in sight")
-    return (f"O at the {view.get('at')}: {view.get('angle')} of {view.get('half_fov')} deg off its gaze, line vis "
-            f"{view.get('vis')}, {view.get('d')} of {view.get('range')} m (dark {view.get('dark')}), see "
-            f"{view.get('see')} -> " + (", ".join(fails) if fails else "every rule passes"))
-
-
-def flash_by_sight(run, f_shot):
-    """O's sight of F that the flash itself produced: the update that processes a flash raises O's meter by the flash's
-    cue, and when that identifies F, sight replaces the flash's estimate in the same update, before any probe poll
-    (r1l: heard_shot at the round, seen 0.10 s later, never a muzzle_flash belief in between). Counted when O did not
-    see F before the round, O's view at the round passes every rule of the flash, and the burst's counters processed a
-    flash in O's community. The moment of the sight, else None."""
-    view = first([(t, f) for t, f in run.of("flash_view") if t >= f_shot - 0.2], lambda t, f: f.get("at") == "shot")[1]
-    if not view or view.get("in_view") != "1" or view.get("see") == "1" or number(view.get("vis"), 0) <= 0.05 \
-            or number(view.get("d"), 1e9) > number(view.get("range"), 0):
-        return None
-    periods, _ = flash_window(run)
-    community = first(run.of("npc"), lambda t, f: f.get("role") == "O")[1] or {}
-    if not periods or not sum(p["comm"].get(community.get("comm", "stalker"), {}).get("s_flash", 0) for p in periods):
-        return None
-    o_on_f = [(t, f) for t, f in run.of("belief") if f.get("role") == "O" and f.get("target") == "F"]
-    before = [f for t, f in o_on_f if t < f_shot]
-    if before and before[-1].get("see") == "1":
-        return None
-    return first(o_on_f, lambda t, f: t >= f_shot and f.get("see") == "1")[0]
-
-
-def flash_result(run, f_shot):
-    """B1's flash: (seconds from F's first round to O's muzzle_flash estimate or to the sight of F the flash produced,
-    text)."""
-    flash = first([(t, f) for t, f in run.of("belief") if f.get("role") == "O" and f.get("target") == "F"],
-                  lambda t, f: t >= f_shot and f.get("src") == "muzzle_flash")[0]
-    if flash is not None:
-        return flash - f_shot, f"muzzle flash estimate after {flash - f_shot:.2f} s"
-    sight = flash_by_sight(run, f_shot)
-    if sight is not None:
-        return sight - f_shot, (f"muzzle flash processed and F identified by it {sight - f_shot:.2f} s after the round "
-                                f"(sight replaced the flash's estimate in the same update)")
-    return None, "muzzle flash estimate after - s"
-
-
-def flash_diagnosis(run, t_from):
-    """B1's flash detail: O's view, then the burst's counters (all observers and O's community, loners)."""
-    parts = []
-    view = flash_view_note(run, t_from)
-    if view:
-        parts.append(view)
-    periods, note = flash_window(run)
-    if periods is None:
-        periods = [p for p in run.periods if p["qa_t"] >= t_from]
-        scope = "counters after the night"
-    else:
-        scope = f"counters of the burst (other probe stalkers in range: {note.get('near', '-')})"
-    parts.append(f"{scope}: all {flash_counts(periods)}; loners {flash_counts(periods, 'stalker')}")
-    return "; ".join(parts)
-
-
 def think_time(run):
     """P10's figures (6.3): think time per frame in all and by lane, the worst single NPC update and the worst of each
     of its parts. (within the budget, text)"""
@@ -603,18 +478,6 @@ def think_time(run):
                 + ", ".join(f"{k[2:-3]} {fmt(v, 3)}" for k, v in lanes.items()) + (f"; over: {over}" if over else "")
                 + (("; worst part " + ", ".join(f"{k} {fmt(v, 0)}" for k, v in parts.items())) if parts else "")
                 + ((" (" + ", ".join(f"{k} {fmt(v, 0)}" for k, v in subparts.items()) + ")") if subparts else ""))
-
-
-def pre_step_note(run, ltx):
-    """The senses' pre step (p_max_pre_us) against [ai_noise] pre_budget_us, which bounds it after its first
-    stimulus: the worst, the median of the periods' worst, the periods over the budget and over 400 us."""
-    pre = sorted(p["global"]["p_max_pre_us"] for p in run.periods if "p_max_pre_us" in p["global"])
-    if not pre:
-        return "no pre step counted"
-    budget = (ltx.numbers("ai_noise", "pre_budget_us") or [150])[0]
-    return (f"pre step worst {pre[-1]:.0f} us, median of the periods {statistics.median(pre):.0f}, "
-            f"{sum(1 for v in pre if v > budget)} of {len(pre)} periods over pre_budget_us {budget:.0f}, "
-            f"{sum(1 for v in pre if v > SINGLE_NPC_BUDGET_US)} over {SINGLE_NPC_BUDGET_US}")
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -687,7 +550,9 @@ def check_r1(run, table, ltx):
                     facts.append(f"{role} {got[1].get('src')} after {got[0] - t_hit_c:.2f} s")
             c_first = first([(t, f) for t, f in actor if role_group(f.get("role", ""), "C") or f.get("role") == "C4"],
                             lambda t, f: t >= t_hit_c and f.get("src", "").startswith("report_"))[0]
-            hq_min = (ltx.numbers("ai_profile_army", "hq_delay_s") or [HQ_DELAY_DEFAULT_S])[0]
+            hq_delay = ltx.numbers("ai_profile_army", "hq_delay_s") or [HQ_DELAY_DEFAULT_S]
+            hq_min = hq_delay[0]
+            hq_due = c_first is None or run.events[-1][0] >= c_first + hq_delay[-1]
             for t, f in actor:
                 if not f.get("role", "").startswith("Cp"):
                     continue
@@ -700,6 +565,9 @@ def check_r1(run, table, ltx):
                        lambda t, f: f.get("src") == "report_hq")
             if hq[0] is None and t_void is not None and not problems:
                 table.add("P4", name, "VOID", "; ".join(facts) + f"; no report_hq before the layout broke{late}")
+                hq = None
+            elif hq[0] is None and not hq_due and not problems:
+                table.add("P4", name, "VOID", "; ".join(facts) + "; the run ended within the headquarters' delay" + late)
                 hq = None
             elif hq[0] is None:
                 problems.append("squad C' got no report_hq")
@@ -730,7 +598,7 @@ def check_r1(run, table, ltx):
         table.add("P6", name, verdict(ok), f"unsuppressed {err1:.1f} m, suppressed {err2:.1f} m; report errors below "
                   f"the sender's: {', '.join(report_problems) or 'none'}{bursts}")
 
-    # B1 (R1 part): steps, night, muzzle flash
+    # B1 (R1 part): steps
     parts, ok_all, measured = [], True, False
     hearing = {(f.get("gait"), f.get("d")): f for t, f in run.of("hearing")}
     run15, crouch15 = hearing.get(("run", "15")), hearing.get(("crouch", "15"))
@@ -746,47 +614,11 @@ def check_r1(run, table, ltx):
                                                    if h.get("enemy") else "")
                for g, h in (("run", run15), ("crouch", crouch15)) if h]
         parts.append("steps not judged, E not calm: " + ", ".join(why))
-    t_night = event_time(run, "night")
-    t_torch = event_time(run, "torch_on")
-    o_on_t = [(t, f) for t, f in run.of("awareness") if f.get("role") == "O" and f.get("target") == "T"]
-    # A torch T still carried at night (logs before the probe stripped it on every update) voids the dark trial.
-    lamp_t = first([(t, f) for t, f in run.of("belief") if f.get("role") == "O" and f.get("target") == "T"],
-                   lambda t, f: f.get("src") == "flashlight")[0]
-    if t_night is not None and t_torch is not None and lamp_t is not None and lamp_t < t_torch:
-        parts.append(f"night trial void: T's own torch gave it away at t={lamp_t:.1f}, before torch_on at "
-                     f"t={t_torch:.1f}")
-    elif t_night is not None and t_torch is not None:
-        measured = True
-        dark = [t for t, f in o_on_t if t_night <= t < min(t_torch, t_night + 10) and number(f.get("value"), 0) >= 1]
-        lit = first(o_on_t, lambda t, f: t >= t_torch and number(f.get("value"), 0) >= 1)[0]
-        ok = not dark and lit is not None and lit - t_torch <= 3
-        ok_all &= ok
-        # How squarely T's heading pointed at O when its torch came on (1 = straight at O; older probes: not logged).
-        facing = number(first(run.of("torch_on"), lambda t, f: True)[1].get("facing"))
-        low = first(run.of("relaxed"), lambda t, f: f.get("spot") == "T" and f.get("low_line") == "0")[0]
-        parts.append(f"unlit identified: {'yes' if dark else 'no'}; lit identified after "
-                     f"{fmt(lit - t_torch if lit is not None else None, 2)} s"
-                     + (f" (T facing O {facing:.2f})" if facing is not None and facing > -1.5 else "")
-                     + (" (no clear line to T's head)" if low is not None else ""))
-    f_shot = first(run.of("shot"), lambda t, f: f.get("role") == "F")[0]
-    # Where F stood (the plan's 150 m from O; older probes took the best-hidden spot at 130-170 m).
-    f_spot = first(run.of("spot"), lambda t, f: f.get("name") == "F")[1]
-    f_where = f" (F {f_spot.get('from_O')} m from O)" if f_spot else ""
-    if f_shot is not None:
-        measured = True
-        delay, text = flash_result(run, f_shot)
-        ok = delay is not None and delay <= 1.0
-        ok_all &= ok
-        parts.append(f"{text}{f_where} ({flash_diagnosis(run, t_night if t_night is not None else f_shot)})")
-    elif t_night is not None:
-        parts.append("muzzle flash not measured: " + (f"F never fired{f_where}: {gunner_note(run, 'F')}" if f_spot
-                                                      else "F not placed"))
     table.add("B1", name, verdict(ok_all) if measured else "NOT MEASURED", "; ".join(parts) or "no data")
     check_reach(run, table, want_army_far=True)
     if run.periods:
         ok, text = think_time(run)
-        table.add("P10", name, "INFO", f"judged in R2 (here {'within' if ok else 'over'} the budget): {text}; "
-                  f"{pre_step_note(run, ltx)}")
+        table.add("P10", name, "INFO", f"judged in R2 (here {'within' if ok else 'over'} the budget): {text}")
 
 
 REPORT_CALLBACK_DEFAULT_MS = 2000
@@ -851,22 +683,7 @@ def report_error_problems(run, ltx):
 # ------------------------------------------------------------------------------------------------------------------
 # R2 ai_factions
 # ------------------------------------------------------------------------------------------------------------------
-def before_night(run, t_night):
-    """The run up to the night trial's "night" line: the counter periods printed by then and the probe lines before
-    it, the done line (and its void) kept. The periods after it hold the flash trial, not the fights."""
-    view = copy.copy(run)
-    view.events = [e for e in run.events if e[0] < t_night or e[1] == "done"]
-    view.periods = [p for p in run.periods if p["qa_t"] <= t_night]
-    return view
-
-
 def check_r2(run, table, ltx):
-    # The night muzzle-flash trial after the fights (probes since r2m): B1's flash from the lines after its "night"
-    # line, the fights' criteria from what came before it. A log without the trial reads as before.
-    t_night = event_time(run, "night")
-    if t_night is not None:
-        check_flash(run, table)
-        run = before_night(run, t_night)
     name = run.label
     void = run.void()
 
@@ -876,7 +693,7 @@ def check_r2(run, table, ltx):
         table.add("P10", name, "NOT MEASURED", f"online stalkers (max) {fmt(npcs, 0)} < 16")
     else:
         ok, text = think_time(run)
-        table.add("P10", name, verdict(ok), f"{text}; {pre_step_note(run, ltx)}")
+        table.add("P10", name, verdict(ok), text)
 
     # P11 (R2 part): radios by profile and no radio reports to NPCs without one
     flags = radio_flags(run)
@@ -1048,34 +865,15 @@ def check_r3(run, table, ltx):
     name = run.label
     void = run.void()
     flags = radio_flags(run)
-    if "rating" not in ltx.sections.get("game_relations", {}):
-        ltx.sections.setdefault("game_relations", {})["rating"] = DA_RATING
 
-    # B1: identification of the actor per NPC
-    onset, identified, calm = {}, {}, {}
+    # When each NPC had identified the actor: settle counts the hits from then on
+    identified = {}
     for t, f in run.of("awareness"):
         if f.get("target") != "actor":
             continue
-        npc, value = f.get("npc"), number(f.get("value"), 0)
-        if value > 0 and npc not in onset:
-            onset[npc] = t
-            calm[npc] = f.get("danger") == "0"
-        if value >= 1 and npc not in identified:
+        npc = f.get("npc")
+        if number(f.get("value"), 0) >= 1 and npc not in identified:
             identified[npc] = t
-    parts, ok_all = [], True
-    for npc, t in sorted(identified.items(), key=lambda kv: kv[1]):
-        entry = flags.get(npc)
-        band = ltx.band_of_rank(entry[3]) if entry else None
-        took = t - onset.get(npc, t)
-        if band is None:
-            parts.append(f"{entry[2] if entry else npc} {took:.2f} s (band ?)")
-            continue
-        lo, hi = IDENT_BANDS[band]
-        factor = CALM_FACTOR if calm.get(npc) else 1.0
-        ok = lo * factor * (1 - IDENT_TOLERANCE) <= took <= hi * factor * (1 + IDENT_TOLERANCE)
-        ok_all &= ok
-        parts.append(f"{entry[2]} R{band}{' calm' if calm.get(npc) else ''} {took:.2f} s {'ok' if ok else 'OFF'}")
-    table.add("B1", name, verdict(ok_all) if identified else "NOT MEASURED", "; ".join(parts) or "nobody identified")
     check_reaction(run, table, ltx, ["army", "bandit", "monolith"])
 
     # settle: hits on the actor per second after each shooter identified him
@@ -1150,33 +948,9 @@ def search_ends(run, t_from):
     return {role: t for role, t in ends.items() if t is not None}
 
 
-def check_flash(run, table):
-    """B1's muzzle flash from a run other than R1 (R4a holds the trial after its save): the criterion of check_r1, a
-    muzzle_flash estimate of F by O within 1 s of F's first round, the round fired at night."""
-    t_night = event_time(run, "night")
-    f_spot = first(run.of("spot"), lambda t, f: f.get("name") == "F")[1]
-    placed = next((t for t, e, f, rest in run.events if e == "error" and rest.startswith(("no_flash_pair",
-                                                                                           "no_flash_spot"))), None)
-    if t_night is None:
-        table.add("B1", run.label, "NOT MEASURED", "no night muzzle-flash trial in this log")
-        return
-    f_where = f"F {f_spot.get('from_O')} m from O" if f_spot else ""
-    f_shot = first(run.of("shot"), lambda t, f: f.get("role") == "F" and t >= t_night)[0]
-    if f_shot is None:
-        table.add("B1", run.label, "NOT MEASURED", "muzzle flash not measured: " + (
-            f"F never fired ({f_where}): {gunner_note(run, 'F')}" if f_spot else
-            "F not placed" + (" (no pair of spots)" if placed is not None else "")))
-        return
-    delay, text = flash_result(run, f_shot)
-    ok = delay is not None and delay <= 1.0
-    table.add("B1", run.label, verdict(ok), f"{text} ({f_where}, night from t={t_night:.1f}; "
-              f"{flash_diagnosis(run, t_night)})")
-
-
 def check_r4a(run, table):
     name = run.label
     check_area(run, table)
-    check_flash(run, table)
     void = run.void()
     if void:
         table.add("P2", name, "VOID", void)

@@ -40,7 +40,6 @@
 #include "xrCore/_vector3d_ext.h"
 #include "xrPhysics/IPHWorld.h"
 #include "creature/ai/stalker/ai_stalker.h"
-#include "creature/da_ai_senses.h"
 #include "creature/ai/perception/sight.h"
 #include "base/ai_monster_space.h"
 #include "Common/world/BodyFrame.h"
@@ -410,17 +409,6 @@ void CCustomMonster::update_range_fov(float& new_range, float& new_fov, float st
     // 300=standart, 50=super-fog
 
     new_fov = start_fov;
-    // [ai:sense] begin fog_sight
-    // An AI stalker sees as far as the weather's fog lets anyone see (the renderer's fog distances), not by the fog
-    // density alone: DA's weathers keep fog_density at 1 in clear air, which with fog_density_factor 12 cut every view
-    // to a thirteenth. The player's view-distance setting (far_plane) no longer changes what an NPC sees.
-    if (CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(this); stalker && DaAi::Sense::metered(*stalker))
-    {
-        new_range = start_range *
-            DaAi::Sense::fog_sight_factor(eye_range * memory().visual().current_state().m_max_view_distance);
-        return;
-    }
-    // [ai:sense] end fog_sight
     new_range = start_range * (std::min(m_far_plane_factor * current_far_plane, standard_far_plane) / standard_far_plane) *
         (1.f / (1.f + m_fog_density_factor * current_fog_density));
 }

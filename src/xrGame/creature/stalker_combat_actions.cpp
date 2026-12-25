@@ -638,7 +638,7 @@ float current_cover(CAI_Stalker* object)
     position = object->eye_matrix.c;
     direction = object->eye_matrix.k;
 
-    // Unculled while full_los is on (W5): a wall seen from behind still blocks the look-out.
+    // Unculled: a wall seen from behind still blocks the look-out.
     collide::rq_result ray_query_result;
     BOOL result = DaAi::Sense::ray_pick(position, direction, 10.f, collide::rqtStatic, ray_query_result, nullptr);
 

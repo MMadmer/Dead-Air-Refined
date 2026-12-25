@@ -245,9 +245,7 @@ public:
     virtual void Exec_Look(float dt) override;
     virtual void Hit(SHit* pHDS) override;
     virtual void PHHit(SHit& H) override;
-    Rays eye_rays() override;
     Perception::Notice eye_notices(IGameObject& object) override;
-    const IGameObject* eye_keeps_on() override;
     const Perception::Belief* belief(u16 id) const override;
     void learn(const CEntityAlive& creature, const Perception::Estimate& word) override;
     virtual float Radius() const override;

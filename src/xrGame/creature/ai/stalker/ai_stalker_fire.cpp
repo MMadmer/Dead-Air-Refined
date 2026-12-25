@@ -643,8 +643,8 @@ void CAI_Stalker::can_kill_entity(
     VERIFY(!fis_zero(direction.square_magnitude()));
 
     // [ai:sense] begin can_kill_entity
-    // Unculled like the bullet itself (W5): a back face the bullet will hit is not a free line of fire.
-    collide::ray_defs ray_defs(position, direction, distance, DaAi::Sense::ray_flags(), collide::rqtBoth);
+    // Unculled like the bullet itself: a back face the bullet will hit is not a free line of fire.
+    collide::ray_defs ray_defs(position, direction, distance, DaAi::Sense::bullet_ray, collide::rqtBoth);
     // [ai:sense] end can_kill_entity
     VERIFY(!fis_zero(ray_defs.dir.square_magnitude()));
 

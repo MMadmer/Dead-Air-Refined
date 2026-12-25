@@ -246,17 +246,11 @@ void Sight::choose(Asked& asked)
         });
     }
 
-    const auto need = [this](const Eye::Target& target) { m_bodies.push_back({.object = target.object, .id = target.id}); };
-    if (asked.casts)
-    {
-        eye.take_met();
-        std::for_each(eye.m_targets.begin(), eye.m_targets.end(), need);
-    }
-    else if (asked.keeps_on = eye.m_watcher.eye_keeps_on(); asked.keeps_on)
-    {
-        if (const Eye::Target* target = eye.target(asked.keeps_on))
-            need(*target);
-    }
+    if (!asked.casts)
+        return;
+    eye.take_met();
+    for (const Eye::Target& target : eye.m_targets)
+        m_bodies.push_back({.object = target.object, .id = target.id});
 }
 
 void Sight::take_form(Body& body)
@@ -319,15 +313,14 @@ void Sight::aim(Eye::Target& target, const Body& body, RandomStream& random) con
 
 void Sight::cast(const World& world, const Asked& asked) const
 {
-    if (!asked.casts && !asked.keeps_on)
+    if (!asked.casts)
         return;
     Eye& eye = *asked.eye;
     const TracedCost cost(eye.m_owner->ID());
     RandomStream random = random_of(eye.m_owner->ID(), eye.m_turn++);
     const Watcher::Rays rays = eye.m_watcher.eye_rays();
     for (Eye::Target& target : eye.m_targets)
-        if (asked.casts || target.object == asked.keeps_on)
-            cast_at(world, eye, target, asked.from, rays, random);
+        cast_at(world, eye, target, asked.from, rays, random);
 }
 
 void Sight::cast_at(const World& world, Eye& eye, Eye::Target& target, const Fvector& from, const Watcher::Rays& rays,
@@ -335,7 +328,6 @@ void Sight::cast_at(const World& world, Eye& eye, Eye::Target& target, const Fve
 {
     const Body& body = body_of(target);
     target.seen = false;
-    target.share = 0.f;
     if (!body.solid)
         return;
 
@@ -357,15 +349,14 @@ void Sight::cast_at(const World& world, Eye& eye, Eye::Target& target, const Fve
     dir.sub(target.point, from);
     const float range = dir.magnitude();
     if (range <= at_the_eye)
-        target.share = 1.f;
+        target.seen = true;
     else
     {
         dir.div(range);
         const float share = through_level(world.level, from, dir, range, rays, world.through, target.wall);
         if (share >= rays.threshold)
-            target.share = through_things(world, eye.m_owner, target.object, from, dir, range, rays, share);
+            target.seen = through_things(world, eye.m_owner, target.object, from, dir, range, rays, share) >= rays.threshold;
     }
-    target.seen = target.share >= rays.threshold;
     // A point that is hidden is given up for another one.
     if (!target.seen)
         aim(target, body, random);

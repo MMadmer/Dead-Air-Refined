@@ -9,7 +9,7 @@
 
 ; [ai:core] begin ai_config
 [ai_config]
-rays_per_frame                  = 48        ; new AI rays per frame (hearing occlusion, flash, torch, gestures...)
+rays_per_frame                  = 48        ; new AI rays per frame (gestures, searches, "does he see me"...)
 squad_tick_ms                   = 250       ; per-squad step
 squad_refresh_ms                = 1000      ; re-read of an NPC's sim squad and community
 ; Level of detail: an NPC farther than this from the player's camera ("far"; "calm" = without an enemy) refreshes
@@ -67,9 +67,7 @@ sim_default_metro_csky_4        = ai_profile_csky_r4
 react_ms                        = 700, 1000 ; first aimed shot after identification, random range
 react_idle_ms                   = 0         ; added when not in danger or combat
 settle_s                        = 1.0       ; aim settles from x3 to x1 dispersion
-detect_rate                     = 1.0       ; awareness gain multiplier
 hear_skill                      = 0.5       ; localisation quality 0..1
-hear_gain                       = 1.0       ; received sound power multiplier
 aim_head                        = 0.15      ; chance of the head as aim point, else the spine
 lead_error                      = 0.4       ; fraction of the velocity lead that is wrong
 light_discipline                = 0.5       ; torch use at night: below 0.5 searches with the torch on
@@ -119,11 +117,10 @@ quiet_search                    = 0
 giveup_stagger_s                = 4, 12
 
 ; Unknown communities scale by rank band like the known factions: a master of any faction is not dumb. R2 is
-; the default row itself; the band values of the plan's default row (detect_rate, supp_window_s) differ there.
+; the default row itself; the band value of the plan's default row (supp_window_s) differs there.
 [ai_profile_default_r1]
 react_ms                        = 950, 1350
 settle_s                        = 1.35
-detect_rate                     = 0.75
 aggr                            = 0.4
 cover                           = 0.6
 flank                           = 0.15
@@ -135,13 +132,11 @@ search_s                        = 60
 roles                           = opportunist
 
 [ai_profile_default_r2]
-detect_rate                     = 0.9
 supp_window_s                   = 2
 
 [ai_profile_default_r3]
 react_ms                        = 550, 800
 settle_s                        = 0.75
-detect_rate                     = 1.0
 aggr                            = 0.55
 cover                           = 0.8
 flank                           = 0.45
@@ -155,7 +150,6 @@ return_fire_m                   = 15
 [ai_profile_default_r4]
 react_ms                        = 450, 650
 settle_s                        = 0.6
-detect_rate                     = 1.1
 aggr                            = 0.6
 cover                           = 0.85
 flank                           = 0.55
@@ -195,7 +189,6 @@ investigate                     = pair
 quiet_search                    = 1
 react_ms                        = 600, 850
 settle_s                        = 0.8
-detect_rate                     = 1.0
 hear_skill                      = 0.7
 aim_head                        = 0.2
 lead_error                      = 0.3
@@ -215,7 +208,6 @@ search_s                        = 180
 flank_fire                      = 0
 react_ms                        = 800, 1100
 settle_s                        = 1.1
-detect_rate                     = 0.9
 hear_skill                      = 0.6
 aim_head                        = 0.15
 lead_error                      = 0.4
@@ -235,7 +227,6 @@ return_fire_m                   = 20
 [ai_profile_army_r3]
 react_ms                        = 450, 650
 settle_s                        = 0.6
-detect_rate                     = 1.1
 hear_skill                      = 0.8
 aim_head                        = 0.25
 lead_error                      = 0.2
@@ -254,7 +245,6 @@ search_s                        = 240
 [ai_profile_army_r4]
 react_ms                        = 350, 500
 settle_s                        = 0.45
-detect_rate                     = 1.2
 hear_skill                      = 0.85
 aim_head                        = 0.3
 lead_error                      = 0.15
@@ -315,7 +305,6 @@ investigate                     = pair      ; the leader sends two
 quiet_search                    = 1
 react_ms                        = 650, 950
 settle_s                        = 0.9
-detect_rate                     = 0.95
 hear_skill                      = 0.6
 aim_head                        = 0.15
 lead_error                      = 0.35
@@ -334,7 +323,6 @@ search_s                        = 120
 [ai_profile_dolg_r1]
 react_ms                        = 900, 1300
 settle_s                        = 1.3
-detect_rate                     = 0.8
 hear_skill                      = 0.5
 aim_head                        = 0.1
 lead_error                      = 0.5
@@ -356,7 +344,6 @@ return_fire_m                   = 15
 flank_fire                      = 1
 react_ms                        = 500, 750
 settle_s                        = 0.7
-detect_rate                     = 1.05
 hear_skill                      = 0.7
 aim_head                        = 0.2
 lead_error                      = 0.25
@@ -377,7 +364,6 @@ bounding                        = 1
 flank_fire                      = 1
 react_ms                        = 400, 600
 settle_s                        = 0.55
-detect_rate                     = 1.15
 hear_skill                      = 0.8
 aim_head                        = 0.25
 lead_error                      = 0.2
@@ -419,7 +405,6 @@ investigate                     = pair
 quiet_search                    = 1
 react_ms                        = 550, 800
 settle_s                        = 0.8
-detect_rate                     = 1.0
 hear_skill                      = 0.7
 aim_head                        = 0.25
 lead_error                      = 0.3
@@ -438,7 +423,6 @@ search_s                        = 150
 [ai_profile_killer_r3]
 react_ms                        = 450, 650
 settle_s                        = 0.6
-detect_rate                     = 1.1
 hear_skill                      = 0.8
 aim_head                        = 0.3
 lead_error                      = 0.2
@@ -458,7 +442,6 @@ bounding                        = 1
 [ai_profile_killer_r4]
 react_ms                        = 350, 550
 settle_s                        = 0.5
-detect_rate                     = 1.2
 hear_skill                      = 0.85
 aim_head                        = 0.35
 lead_error                      = 0.15
@@ -496,7 +479,6 @@ investigate                     = single
 quiet_search                    = 0
 react_ms                        = 800, 1150
 settle_s                        = 1.1
-detect_rate                     = 0.9
 hear_skill                      = 0.6
 aim_head                        = 0.1
 lead_error                      = 0.4
@@ -517,7 +499,6 @@ roles                           = opportunist, suppressor, grenadier, rearguard
 [ai_profile_csky_r1]
 react_ms                        = 1100, 1500
 settle_s                        = 1.5
-detect_rate                     = 0.75
 hear_skill                      = 0.5
 aim_head                        = 0.1
 lead_error                      = 0.5
@@ -538,7 +519,6 @@ roles                           = opportunist
 [ai_profile_csky_r3]
 react_ms                        = 600, 900
 settle_s                        = 0.8
-detect_rate                     = 1.0
 hear_skill                      = 0.7
 aim_head                        = 0.15
 lead_error                      = 0.3
@@ -559,7 +539,6 @@ roles                           = opportunist, suppressor, flanker, grenadier, r
 [ai_profile_csky_r4]
 react_ms                        = 450, 700
 settle_s                        = 0.65
-detect_rate                     = 1.1
 hear_skill                      = 0.8
 aim_head                        = 0.2
 lead_error                      = 0.25
@@ -600,7 +579,6 @@ investigate                     = single
 quiet_search                    = 0
 react_ms                        = 750, 1100
 settle_s                        = 1.1
-detect_rate                     = 0.85
 hear_skill                      = 0.5
 aim_head                        = 0.15
 lead_error                      = 0.4
@@ -620,7 +598,6 @@ surrender                       = 0
 [ai_profile_freedom_r1]
 react_ms                        = 1000, 1500
 settle_s                        = 1.5
-detect_rate                     = 0.7
 hear_skill                      = 0.4
 aim_head                        = 0.1
 lead_error                      = 0.5
@@ -641,7 +618,6 @@ roles                           = opportunist
 [ai_profile_freedom_r3]
 react_ms                        = 550, 850
 settle_s                        = 0.8
-detect_rate                     = 1.0
 hear_skill                      = 0.6
 aim_head                        = 0.2
 lead_error                      = 0.3
@@ -660,7 +636,6 @@ search_s                        = 90
 [ai_profile_freedom_r4]
 react_ms                        = 400, 650
 settle_s                        = 0.6
-detect_rate                     = 1.1
 hear_skill                      = 0.7
 aim_head                        = 0.3
 lead_error                      = 0.2
@@ -692,7 +667,6 @@ stamina                         = 0.6
 quiet_search                    = 0
 react_ms                        = 800, 1200
 settle_s                        = 1.2
-detect_rate                     = 0.85
 hear_skill                      = 0.5
 aim_head                        = 0.1
 lead_error                      = 0.45
@@ -717,7 +691,6 @@ investigate                     = none
 [ai_profile_stalker_r1]
 react_ms                        = 1100, 1600
 settle_s                        = 1.6
-detect_rate                     = 0.7
 hear_skill                      = 0.3
 aim_head                        = 0.05
 lead_error                      = 0.6
@@ -742,7 +715,6 @@ investigate                     = none      ; waits in cover, calls out
 [ai_profile_stalker_r3]
 react_ms                        = 550, 850
 settle_s                        = 0.8
-detect_rate                     = 1.0
 hear_skill                      = 0.7
 aim_head                        = 0.2
 lead_error                      = 0.3
@@ -766,7 +738,6 @@ investigate                     = single
 [ai_profile_stalker_r4]
 react_ms                        = 400, 650
 settle_s                        = 0.6
-detect_rate                     = 1.1
 hear_skill                      = 0.85
 aim_head                        = 0.25
 lead_error                      = 0.2
@@ -811,7 +782,6 @@ investigate                     = single    ; one goes to look, often alone
 quiet_search                    = 0
 react_ms                        = 1000, 1400
 settle_s                        = 1.4
-detect_rate                     = 0.7
 hear_skill                      = 0.3
 aim_head                        = 0.1
 lead_error                      = 0.6
@@ -833,7 +803,6 @@ roles                           = opportunist, suppressor
 [ai_profile_bandit_r1]
 react_ms                        = 1200, 1800
 settle_s                        = 1.8
-detect_rate                     = 0.6
 hear_skill                      = 0.2
 aim_head                        = 0.1
 lead_error                      = 0.7
@@ -855,7 +824,6 @@ roles                           = opportunist
 [ai_profile_bandit_r3]
 react_ms                        = 750, 1100
 settle_s                        = 1.0
-detect_rate                     = 0.85
 hear_skill                      = 0.45
 aim_head                        = 0.15
 lead_error                      = 0.4
@@ -877,7 +845,6 @@ roles                           = opportunist, suppressor, flanker, grenadier
 [ai_profile_bandit_r4]
 react_ms                        = 500, 800
 settle_s                        = 0.7
-detect_rate                     = 1.0
 hear_skill                      = 0.6
 aim_head                        = 0.2
 lead_error                      = 0.25
@@ -928,7 +895,6 @@ investigate                     = advance
 quiet_search                    = 1
 react_ms                        = 600, 850
 settle_s                        = 0.8
-detect_rate                     = 1.0
 hear_skill                      = 0.6
 aim_head                        = 0.25
 lead_error                      = 0.3
@@ -944,7 +910,6 @@ search_s                        = 240
 [ai_profile_monolith_r1]
 react_ms                        = 800, 1100
 settle_s                        = 1.0
-detect_rate                     = 0.9
 hear_skill                      = 0.5
 aim_head                        = 0.2
 lead_error                      = 0.4
@@ -961,7 +926,6 @@ return_fire_m                   = 20
 [ai_profile_monolith_r3]
 react_ms                        = 450, 650
 settle_s                        = 0.6
-detect_rate                     = 1.1
 hear_skill                      = 0.7
 aim_head                        = 0.3
 lead_error                      = 0.2
@@ -977,7 +941,6 @@ search_s                        = 300
 [ai_profile_monolith_r4]
 react_ms                        = 350, 500
 settle_s                        = 0.45
-detect_rate                     = 1.2
 hear_skill                      = 0.8
 aim_head                        = 0.35
 lead_error                      = 0.15
@@ -1043,7 +1006,6 @@ investigate                     = none      ; reports instead
 quiet_search                    = 0
 react_ms                        = 1300, 1800
 settle_s                        = 1.6
-detect_rate                     = 0.7
 hear_skill                      = 0.3
 aim_head                        = 0.05
 lead_error                      = 0.7
@@ -1063,13 +1025,9 @@ stamina                         = 0.3
 surrender                       = 0.5
 roles                           = opportunist
 
-[ai_profile_ecolog_r1]
-detect_rate                     = 0.6
-
 [ai_profile_ecolog_r3]
 react_ms                        = 700, 1000
 settle_s                        = 0.9
-detect_rate                     = 0.9
 hear_skill                      = 0.4
 aim_head                        = 0.1
 lead_error                      = 0.5
@@ -1106,7 +1064,6 @@ return_fire_m                   = 20
 roles                           = opportunist, suppressor, rearguard
 react_ms                        = 700, 1000
 settle_s                        = 0.9
-detect_rate                     = 0.9
 hear_skill                      = 0.6
 aim_head                        = 0.15
 lead_error                      = 0.35
@@ -1129,26 +1086,12 @@ search_style                    = single    ; stays near the scientists
 investigate                     = single
 quiet_search                    = 0
 
-[ai_profile_ecolog_guard_r1]
-detect_rate                     = 0.8
-
-[ai_profile_ecolog_guard_r2]
-detect_rate                     = 0.9
-
-[ai_profile_ecolog_guard_r3]
-detect_rate                     = 1.0
-
-[ai_profile_ecolog_guard_r4]
-detect_rate                     = 1.1
-
 ; Zombified: no cover, no comms, no flanking, no morale; drift toward noise and keep firing.
 ; Their combat is a script scheme (C21); perception and knowledge rules still apply.
 [ai_profile_zombied]
 react_ms                        = 1500, 2500
 settle_s                        = 3.0
-detect_rate                     = 0.4
 hear_skill                      = 0.1
-hear_gain                       = 0.5       ; half hearing
 aim_head                        = 0
 lead_error                      = 1.0
 light_discipline                = 0
@@ -1300,8 +1243,8 @@ stalker_nebo_3                  = heavy
 [ai_errors]
 ; Error model of every estimate an NPC holds (metres; d = distance to the source). err is the radius the NPC itself
 ; assumes; the realised position is a disk sample of radius err * realise around the truth, snapped to the level
-; graph. Estimates age: err grows by age_growth per second since the observation, up to age_cap. The hearing sense
-; reads the heard_*, hit_*, near_miss_*, muzzle_flash and flashlight keys too.
+; graph. Estimates age: err grows by age_growth per second since the observation, up to age_cap. The senses read
+; the heard_*, hit_* and near_miss_* keys too.
 report_engage_m                 = 150       ; out of combat a reported enemy farther off, never seen by the NPC, is not fought
 extrap_s                        = 0.6       ; a lost target is extrapolated with its last seen velocity
 extrap_band                     = 0.8, 1.0, 1.2, 1.4 ; extrap_s multiplier by rank band R1..R4
@@ -1318,10 +1261,7 @@ heard_shot                      = 3, 0.08   ; e0, k: err = e0 + k * d
 heard_step                      = 2, 0.12
 heard_other                     = 2, 0.10   ; reload, item, voice
 heard_silenced_mult             = 2         ; a suppressed shot localises this much worse
-heard_occlusion_mult            = 1         ; err x (1 + this * occlusion)
 heard_skill_base                = 1.5       ; err x (base - hear_skill), every heard kind
-muzzle_flash                    = 1, 0.02
-flashlight                      = 2, 0.05
 hit_cone_deg                    = 5, 20     ; shooter unseen: direction +-(a + b * (1 - hear_skill)) degrees
 hit_distance_err                = 0.4       ; distance +-40 %
 hit_distance_prior              = 30, 60    ; distance when no shot was heard, metres
@@ -1354,137 +1294,44 @@ relation_refresh_ms             = 1000      ; the enemy flag of an unobserved be
 sight_hold_ms                   = 750       ; a live creature stays "in sight" at most this long after own vision saw it
 ; [ai:know] end ai_errors
 
-; [ai:sense] begin ai_awareness
-; Visual awareness of stalkers (mutants keep the stock vision). While the vision rays reach an object, awareness rises
-; per second by intensity / visibility_threshold x rate_<state> x detect_rate (profile) x band_rate x peripheral
-; x stance x close x concealment, where intensity is the stock visibility value (or the script hook
-; visual_memory_manager.get_visible_value) of one time quantum; unseen it decays. identify = seen (the engine's
-; visible flag), suspicious = a danger at a rough spot. Calibration targets (plan 7.5 B1: danger state, daylight, in
-; the open, frontal, <= 80 m): R1 1.0-1.8 s, R2 0.7-1.2 s, R3 0.45-0.8 s, R4 0.3-0.6 s; calm state x2.5.
-[ai_awareness]
-identify                        = 1.0
-suspicious                      = 0.35
-crouch_mult                     = 0.6       ; the target crouches
-rate_danger                     = 4.0       ; danger vision (visibility_threshold 5)
-rate_free                       = 32.0      ; calm vision (visibility_threshold 100): x2.5 slower than danger
-band_rate                       = 1.0, 1.2, 1.55, 1.9 ; R1..R4, on top of the profile's detect_rate
-peripheral_mult                 = 0.35      ; rate at the edge of the field of view (1 on the view axis)
-close                           = 10, 4     ; metres, gain: rate x (1 + gain x (1 - d / metres)) when closer
-decay                           = 0.15, 0.3 ; per second while unseen: danger, calm
-reacquire                       = 0.7, 8    ; floor, seconds: a target identified that recently decays no lower
-suspect_err                     = 15, 2     ; error of a suspicion in metres, from suspicious to identify
-suspect_period_ms               = 1000      ; one suspicion per target per period
-opaque_below                    = 0.05      ; vision transparency product that blocks a ray (foliage above it slows)
-fog_sight                       = 0.7       ; view ends this far into the weather's fog (0 = fog_near, 1 = fog_far)
-daylight_lum                    = 0.6       ; daytime brightness of a body the renderer did not light (out of view)
-intensity_cache                 = 400, 4    ; ms, m: the vision hook's value is reused unless the distance moved
-touch_m                         = 2.5       ; a hit from this close places the attacker within touch_m
-forget_ms                       = 10000     ; awareness of an object unseen this long is dropped
-; [ai:sense] end ai_awareness
-
 ; [ai:sense] begin ai_noise
-; Hearing of stalkers. Every heard sound (engine sounds and the noise bus) goes through one function: the profile's
-; hear_gain, one static occlusion ray with the materials' sound occlusion, rain as a noise floor, and the NPC's own
-; adaptive threshold (recent loud sounds mask quieter ones). The noise bus carries what a human's body and hands do:
-; steps and landings (gait x surface x load), weapon reloads, torch clicks and level.ai_noise; the engine's own step,
-; reload and torch sound events of humans are then ignored by the AI so nothing is heard twice. A noise of loudness L
-; is heard in silence within L x step_range (steps, landings) or L x noise_range (everything else) metres, with an
-; inverse-square fall-off inside that radius, so gunfire masking, walls, rain and a poor ear shrink the radius.
+; What a stalker makes of what it hears and of the bullets that pass it. Its eyes and its ears are Dead Air's own: what
+; is seen is decided by the vision_* keys and the vision sections of the creature, what is loud enough to be heard by its
+; sound_threshold and sound_perceive_section, for the player's steps, reloads and shots as for everything else.
 [ai_noise]
-occlusion_floor                 = 0.25      ; sound bends around corners: walls never let through less than this
-occlusion_hits                  = 3         ; faces along the ray that count
-occlusion_cache_ms              = 2000      ; one ray per source and hearer in this time
-occlusion_cache_far_ms          = 4000      ; the same for a hearer far from the player ([ai_config] lod_near_m)
-occlusion_move_m                = 2         ; a source that moved farther gets a new ray...
-occlusion_move_k                = 0.08      ; ...plus this share of its distance (a far source barely turns the line)
 ; A burst is one observation, not one per round: rounds and impacts of one source this soon and near reuse the first.
 heard_repeat                    = 250, 2    ; ms, m
 heard_repeat_far                = 1000, 6   ; ms, m: the same for a calm NPC far from the player (its first shot counts)
-rain_mask                       = 0.08      ; received power lost in full rain (quiet sounds drown, shots do not)
 detached_m                      = 6         ; a sound this far from its source object (ricochet, whine) is only a spot
-gait                            = 0.12, 0.35, 0.7, 1.0 ; step loudness: crouch, walk, run, sprint
-shuffle                         = 0.12      ; a step in place (turning on the spot)
-landing                         = 0.9       ; the actor landing from a jump or a fall
-step_range                      = 36        ; audible radius in silence per unit of loudness: steps and landings, m
-noise_range                     = 40        ; the same for reloads, torch clicks and scripted noises, m
-cull_mult                       = 1.25      ; hearers beyond the audible radius x this are not even tested
-edge_power                      = 0.08      ; received power at the audible radius (stalkers' sound_threshold)
-load                            = 25, 0.015 ; kg carried without extra noise, loudness added per kg above it
-reload                          = 0.5       ; a weapon reload
-torch_click                     = 0.2       ; a torch switched on or off
-inbox_max                       = 16        ; pending stimuli per NPC (one per source and kind)
-stimulus_ttl_ms                 = 1500      ; a stimulus the NPC could not process in this time is dropped
-stimuli_per_update              = 8         ; stimuli one NPC update takes, oldest first; the rest wait for the next
-pre_rays                        = 2         ; new rays of one update's stimuli and lamp look (a due look keeps one)
-pre_budget_us                   = 150       ; after its first stimulus an update takes more (and looks) only within this
+touch_m                         = 2.5       ; a hit from this close places the attacker within touch_m
+; level.ai_noise: a noise of loudness L is heard in silence within L x step_range (step, landing) or L x noise_range
+; (every other kind) metres, with an inverse-square fall-off inside that radius; recent loud sounds and what stands
+; between shrink it.
+step_range                      = 36
+noise_range                     = 40
+edge_power                      = 0.08      ; received power at that radius (stalkers' sound_threshold)
 ; Near misses: a bullet crossing a stalker's bounding sphere. Suppression (0..1) rises by near_miss_suppression x
 ; closeness and decays linearly; fire from a friend does not suppress. Tactics and morale read it.
 near_miss_suppression           = 0.25
 near_miss_radius                = 1.5, 0.3  ; metres from the eyes where closeness reaches 0; closeness floor
 suppression_decay               = 0.3       ; per second
+near_misses_max                 = 8         ; shooters whose bullets one NPC update judges
+near_miss_ttl_ms                = 1500      ; a bullet the NPC could not judge in this time is forgotten
 near_miss_estimate_ms           = 500       ; one estimate of the same shooter per this time
 near_miss_hit_ms                = 300       ; a near miss this close in time to a hit by the same shooter is that hit
 near_miss_queue_max             = 256       ; bullets waiting for the main thread
-
-; Step loudness by the ground material (the last part of its name, "materials\<name>"); unlisted = default.
-[ai_noise_surface]
-default                         = 1.0
-earth                           = 0.9
-earth_death                     = 0.9
-earth_slide                     = 0.9
-dirt                            = 0.9
-grass                           = 0.8
-sand                            = 0.8
-cloth                           = 0.6
-bush                            = 1.2       ; rustling
-bush_sux                        = 1.2
-gravel                          = 1.25
-asphalt                         = 1.0
-concrete                        = 1.0
-stucco                          = 1.0
-bricks                          = 1.15      ; rubble
-flooring_tile                   = 1.1
-tree_trunk                      = 1.0
-wood                            = 1.2
-wooden_board                    = 1.3
-shifer                          = 1.3
-metal                           = 1.5
-metal_pipe                      = 1.4
-metal_plate                     = 1.6
-tin                             = 1.6
-glass                           = 1.8       ; broken glass crunches
-water                           = 1.4       ; splashing
-water_radiation                 = 1.4
 ; [ai:sense] end ai_noise
 
 ; [ai:sense] begin ai_light
-; Light as a sense of stalkers. darkness runs from 0 (day) to 1 (night) with the brightest channel of the weather's
-; ambient + hemi + sun colour between the two ambient values. A muzzle flash is seen by stalkers that face it within
-; muzzle_range and have a line of sight: a muzzle_flash estimate of the shooter and, for flash_cue_ms, faster
-; recognition of him. A lit torch speeds the recognition of its carrier by torch_rate x glow (glow = strength by the
-; beam's angle to the viewer, side-on .. straight at him, x (1 - distance / torch_range)); a lamp that glows at least
-; torch_notice is noticed by itself (a flashlight estimate of its carrier), and at night the spot its beam lights.
+; What tactics, drivers and scripts ask of the light and the air; the sight of stalkers does not read it. darkness runs
+; from 0 (day) to 1 (night) with the brightest channel of the weather's ambient + hemi + sun colour between the two
+; ambient values, and by the clock (the larger of the two counts): Dead Air's nights keep a bright blue sky colour, as
+; bright as an overcast day.
 [ai_light]
-flash_period_ms                 = 500       ; one flash event per shooter in this time (a burst costs one set of rays)
 ambient                         = 0.6, 0.15 ; weather brightness of full day, of full night
-; Darkness is also read off the clock (the larger of the two counts): Dead Air's nights keep a bright blue sky
-; colour, as bright as an overcast day. Hours of the day, in order: dusk begins, full dark, dawn begins, full light.
-night_hours                     = 19.5, 21, 4.5, 6
-muzzle_range                    = 80, 300   ; metres, day and night
-muzzle_silenced                 = 0         ; range multiplier with a suppressor (0 = no visible flash)
-flash_rate                      = 3.0       ; awareness per second added toward the shooter at night
-flash_cue_ms                    = 600
-flash_day_mult                  = 0.3       ; the flash cue by day
-torch_range                     = 15, 150   ; metres a lamp is noticed from, day and night
-torch_strength                  = 0.3, 1.5  ; glow side-on, straight at the viewer (fades out when it points away)
-torch_rate                      = 1.0       ; awareness per second per unit of glow
-torch_notice                    = 0.15      ; glow from which a lamp alone gives its carrier away
-torch_period_ms                 = 500       ; how often a stalker looks for lamps
-torch_scan_rays                 = 4         ; rays one look at the lamps casts (beam spots included), round robin
-torch_scan_checks               = 8         ; lamps per look whose carrier is judged (relation, own sight)
-spot_darkness                   = 0.6       ; darkness from which the lit spot of a beam is noticed
-spot_range                      = 60        ; metres from the observer to the lit spot
-spot_err_k                      = 0.5       ; error added per metre of beam: the carrier is somewhere up the beam
+night_hours                     = 19.5, 21, 4.5, 6 ; dusk begins, full dark, dawn begins, full light
+opaque_below                    = 0.05      ; a line of sight that keeps less of its light is blocked
+fog_sight                       = 0.7       ; a driver's view ends this far into the weather's fog (0 = near, 1 = far)
 ; [ai:sense] end ai_light
 
 ; [ai:comms] begin ai_comms
@@ -2007,11 +1854,8 @@ weapon_heavy                    = launcher  ; chosen after the long guns when th
 weapon_sidearm                  = pistol    ; chosen last, and when nothing else fits a close enemy
 torch_period_ms                 = 2000, 2100 ; torch rule period per NPC, random range (DA's sr_light timer)
 torch_discipline                = 0.5       ; light_discipline from here up: torch dark in combat, danger and search
-vision_denominator_floor_m      = 1         ; visual_memory_manager: least denominator of DA's distance ratio (fog)
 surrender_animation             = hand_up_0 ; played while the engine reports a surrender (DA's hands_up state)
 surrender_check_ms              = 250       ; surrender check period per NPC
-item_use_loudness               = 0.25      ; eating, a medkit, a bandage: level.ai_noise "item" (heard within ~10 m)
-hear_danger_fresh_ms            = 1000      ; xr_danger's hearing reaction: own perception of the source this recent
 ; A level vertex DA's stalker binder remembered when the NPC went offline is used when it comes back online only on
 ; the level it was taken on and within this distance of where ALife brings the NPC online.
 offline_vertex_max_m            = 150

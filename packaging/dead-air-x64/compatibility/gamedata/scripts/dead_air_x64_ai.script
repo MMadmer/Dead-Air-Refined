@@ -2,15 +2,13 @@
 -- places where base Dead Air scripts hand NPCs knowledge they never perceived and makes them honest:
 --   * the first-contact and hit broadcasts of xr_npc_extra: hostility now spreads by perception and by reports
 --     (on_ai_report) instead of to every same-faction NPC within 100 m;
---   * xr_danger: no actor detection by inventory weight or torch through walls, danger reactions face the perceived
---     spot instead of the live position of the source, and a heard attack sets a danger only where the NPC's own
---     senses placed the source (never at the raw sound spot, which the engine's hearing had not judged yet);
+--   * xr_danger: danger reactions face the perceived spot instead of the live position of the source; what it notices of
+--     the actor (his load, his torch, his attacks) is base Dead Air's;
 --   * axr_fight_from_cover, rx_ff, xr_camper: an unseen enemy is faced where the NPC believes he is;
 --   * weapon doctrine (ai_stalker.update_best_weapon), torch discipline (sr_light), looting only seen corpses,
 --     finishing off only a wounded enemy seen lying there (xrs_kill_wounded), "does the enemy see me" as the NPC's own
 --     estimate;
---   * grenades issued at spawn from the NPC's profile, hands raised while the engine reports a surrender;
---   * eating, medkits and bandages heard nearby (level.ai_noise), the actor's and an NPC's alike.
+--   * grenades issued at spawn from the NPC's profile, hands raised while the engine reports a surrender.
 -- Every wrapper checks that the base script is there, keeps the original, and runs it while the "scripts" AI feature
 -- is off (console `ai_feature scripts 0`). Numbers live in configs\dead_air_x64_ai.ltx, section [ai_script]; a
 -- missing key leaves that part to the base script.
@@ -113,8 +111,6 @@ local function read_settings()
 		and ini:r_string_ex(section, "surrender_animation") or nil)[1]
 	cfg.surrender_check_ms = read_numbers(ini, section, "surrender_check_ms")[1]
 	cfg.offline_vertex_max_m = read_numbers(ini, section, "offline_vertex_max_m")[1]
-	cfg.item_use_loudness = read_numbers(ini, section, "item_use_loudness")[1]
-	cfg.hear_fresh_ms = read_numbers(ini, section, "hear_danger_fresh_ms")[1]
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -162,25 +158,6 @@ local function replace(holder, name, make)
 	if pcall(function() holder[name] = replacement end) then
 		replacements[holder] = replacements[holder] or {}
 		replacements[holder][name] = {original = current, replacement = replacement}
-	end
-end
-
-local function upvalue_of(fn, name)
-	local debug_lib = rawget(_G, "debug")
-	local getupvalue = debug_lib and debug_lib.getupvalue
-	if not (getupvalue and fn) then
-		return nil
-	end
-	local i = 1
-	while true do
-		local n, value = getupvalue(fn, i)
-		if not n then
-			return nil
-		end
-		if n == name then
-			return value
-		end
-		i = i + 1
 	end
 end
 
@@ -372,42 +349,6 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- xr_danger (W9)
 ------------------------------------------------------------------------------------------------------------------------
-local danger_leak
--- xr_danger's hearing reaction: a scripted danger at the raw sound spot within 30 m, before the engine's hearing
--- (threshold, occlusion) decided anything - the actor's heavy breathing through a wall was enough.
-local danger_hear
-local SOURCE_OWN_LAST = 10 -- the engine's Source list: seen .. flashlight are the NPC's own senses
-
-local function on_npc_update(npc, st)
-	if danger_leak and not honest() then
-		danger_leak(npc, st)
-	end
-end
-
--- Where the NPC's own senses put who, when they did so this recently; reports, rumours and restored beliefs are no
--- sound. The raw sound spot is never used.
-local function perceived_position(npc, who)
-	local source, age = npc:ai_belief_source(who), npc:ai_belief_age(who)
-	if source < 1 or source > SOURCE_OWN_LAST or age < 0 or age > cfg.hear_fresh_ms then
-		return nil
-	end
-	return npc:memory_position(who)
-end
-
-local function on_npc_hear(npc, who_id, s_type, dist, sound_power, sound_position)
-	if not danger_hear then
-		return
-	end
-	if not honest() then
-		return danger_hear(npc, who_id, s_type, dist, sound_power, sound_position)
-	end
-	local who = cfg.hear_fresh_ms and IsStalker(npc) and storage_object(who_id)
-	local pos = who and perceived_position(npc, who)
-	if pos then
-		danger_hear(npc, who_id, s_type, npc:position():distance_to_sqr(pos), sound_power, pos)
-	end
-end
-
 -- Mirror of xr_danger's private scripted-danger table: set_script_danger is its only writer.
 local script_dangers = {}
 
@@ -675,26 +616,6 @@ local function patch_danger()
 	if not module then
 		return
 	end
-	-- The weight and torch "detection" and the hearing reaction are private functions of xr_danger: their
-	-- subscriptions are taken over while the script starts (or pulled out of the callback table when that already
-	-- happened and the debug library is there).
-	local start = replaced(module, "on_game_start")
-	local base_start = start and start.original or member_of(module, "on_game_start")
-	local leak = upvalue_of(base_start, "npc_on_update")
-	if type(leak) == "function" then
-		danger_leak = leak
-		UnregisterScriptCallback("npc_on_update", leak)
-	end
-	local hear = upvalue_of(base_start, "npc_on_hear_callback")
-	if type(hear) == "function" then
-		danger_hear = hear
-		UnregisterScriptCallback("npc_on_hear_callback", hear)
-	end
-	filter_start(module, {
-		npc_on_update = function(fn) danger_leak = fn end,
-		npc_on_hear_callback = function(fn) danger_hear = fn end,
-	})
-
 	replace(module, "set_script_danger", make_set_script_danger)
 	replace(member_of(module, "action_danger"), "execute", make_danger_execute)
 end
@@ -1235,20 +1156,6 @@ local function read_help_settings()
 	}
 end
 
--- Eating, a medkit or a bandage is heard like a quiet rustle (the engine has no sound event for item use); the actor's
--- use and an NPC's alike.
-local function item_noise(who)
-	local loudness = cfg.item_use_loudness
-	local emit = level.ai_noise
-	if who and loudness and emit and honest() and feature_enabled("noise") then
-		emit(who:position(), loudness, "item", who)
-	end
-end
-
-local function on_actor_item_use()
-	item_noise(db.actor)
-end
-
 -- In cover and ready to shoot, a wounded NPC may heal while its enemy can see it; otherwise only unseen.
 local function may_heal_now(npc)
 	local be = npc:best_enemy()
@@ -1316,7 +1223,6 @@ local function make_eat_medkit_evaluate(original)
 					or npc:object("stimpack") or npc:object("stimpack_army") or npc:object("stimpack_scientic")
 				if (item and may_heal_now(npc)) then
 					npc:eat(item)
-					item_noise(npc)
 					local tm = (system_ini():r_float_ex(item:section(), "boost_time", 0) * 1000)
 					st.eat_medkit_timer = time_global() + tm
 					st.boost_health_restore = system_ini():r_float_ex(item:section(), "boost_health_restore", 0)
@@ -1332,7 +1238,6 @@ local function make_eat_medkit_evaluate(original)
 				local item = npc:object("bandage")
 				if (item and may_heal_now(npc)) then
 					npc:eat(item)
-					item_noise(npc)
 					local tm = (system_ini():r_float_ex(item:section(), "boost_time", 0) * 1000)
 					st.eat_bandage_timer = time_global() + tm
 					st.animate = 2
@@ -1635,9 +1540,8 @@ local function patch_offline_restore()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
-local function on_npc_tick(npc, st)
+local function on_npc_tick(npc)
 	update_surrender(npc)
-	on_npc_update(npc, st)
 end
 
 local function on_npc_net_destroy(npc)
@@ -1669,9 +1573,7 @@ function on_game_start()
 	RegisterScriptCallback("npc_on_hit_callback", on_npc_hit)
 	RegisterScriptCallback("npc_on_fighting_actor", on_fighting_actor)
 	RegisterScriptCallback("npc_on_update", on_npc_tick)
-	RegisterScriptCallback("npc_on_hear_callback", on_npc_hear)
 	RegisterScriptCallback("npc_on_net_destroy", on_npc_net_destroy)
 	RegisterScriptCallback("npc_on_death_callback", on_npc_death)
 	RegisterScriptCallback("se_stalker_on_spawn", issue_grenades)
-	RegisterScriptCallback("actor_on_item_use", on_actor_item_use)
 end

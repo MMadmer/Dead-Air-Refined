@@ -270,7 +270,7 @@ samples in contact (the member saw its paired enemy within 3 s).
 
 The main finding of the stage: DA's weathers keep `fog_density = 1` in clear air, and with `fog_density_factor 12`
 every NPC's view was cut to 1/13 (5-20 m against targets 30-70 m away), so the first R2, R3 and R4a were inert. AI
-stalkers now see to the rendered fog (`[ai_awareness] fog_sight`), and bodies the camera never drew get a daylight
+stalkers then saw to the rendered fog (until 1.7.0, which gave them the original eyes and ears back), and bodies the camera never drew get a daylight
 brightness floor (`daylight_lum`). Open for the next stage (three runs of the final build): one R2 (P10 with
 `vertex_search_m` 22 and the 2 s occlusion cache, B3 with the weapon's band gate, B5 in fights the army and the
 mercenaries neither win nor lose in their first seconds), one R1 with the fixed probe (the night and the torch with

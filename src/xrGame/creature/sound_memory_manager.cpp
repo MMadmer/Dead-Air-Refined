@@ -170,12 +170,6 @@ void CSoundMemoryManager::feel_sound_new(
     if (is_sound_type(sound_type, SOUND_TYPE_WORLD))
         sound_power *= m_world_factor;
 
-    // Stalkers receive the sound through walls, rain and their own ears; the kinds the noise bus carries for humans
-    // arrive here with no power.
-    DaAi::Sense::Heard heard;
-    const bool da_hearing = m_stalker &&
-        DaAi::Sense::engine_sound(*m_stalker, object, u32(sound_type), position, sound_power, m_sound_threshold, heard);
-
     VERIFY(_valid(sound_power));
     if (sound_power >= m_sound_threshold)
     {
@@ -189,7 +183,8 @@ void CSoundMemoryManager::feel_sound_new(
         // [ai:comms] end visitor
 
         // A stalker gets a sound estimate instead of the shooter's exact position as a fake hit.
-        if (!da_hearing && is_sound_type(sound_type, SOUND_TYPE_WEAPON_SHOOTING))
+        const bool estimates = m_stalker && DaAi::Sense::estimates_sounds(*m_stalker);
+        if (!estimates && is_sound_type(sound_type, SOUND_TYPE_WEAPON_SHOOTING))
         {
             // this is fake!
             CEntityAlive* _entity_alive = smart_cast<CEntityAlive*>(object);
@@ -197,8 +192,9 @@ void CSoundMemoryManager::feel_sound_new(
                 (_entity_alive->g_Team() != entity_alive->g_Team()))
                 m_object->memory().hit().add(_entity_alive);
         }
+        DaAi::Sense::Heard heard;
         const bool estimated =
-            da_hearing && DaAi::Sense::on_heard(*m_stalker, object, u32(sound_type), position, sound_power, heard);
+            estimates && DaAi::Sense::on_heard(*m_stalker, object, u32(sound_type), position, heard);
         if (!m_stalker || !m_stalker->memory().enemy().selected())
             add(object, sound_type, position, sound_power);
         else

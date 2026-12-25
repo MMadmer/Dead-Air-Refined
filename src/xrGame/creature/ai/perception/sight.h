@@ -62,7 +62,6 @@ private:
         Glance glance;
         bool looks;
         bool casts;
-        const IGameObject* keeps_on; // between two looks the rays go to this one alone
         Fvector from;
     };
 

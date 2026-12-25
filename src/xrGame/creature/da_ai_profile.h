@@ -109,9 +109,7 @@ struct Profile
     Range react_ms{700.f, 1000.f};
     float react_idle_ms{0.f};
     float settle_s{1.f};
-    float detect_rate{1.f};
     float hear_skill{.5f};
-    float hear_gain{1.f};
     float aim_head{.15f};
     float lead_error{.4f};
     float light_discipline{.5f};

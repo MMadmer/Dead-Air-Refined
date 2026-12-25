@@ -4696,7 +4696,8 @@ its good and its bad period side by side (one line on 4:3, two on 16:9, from the
 `weather_page`). Every control is still the dialog's `check_<name>` / `list_<name>`, so what it
 saves and when it applies it did not change. The hint of a row is `st_da_x64_weather_hint_<row>`,
 and one hint, `..._period`, serves every level. The stock nodes `event_dialog` and `weather_dialog`
-stay for addons that ship the stock script; the 4:3 file now has the `weather_dialog:cap_name` that
+stay for addons that ship the stock script, and the seasons page is added to whichever
+`atmosfear_options.script` the game runs (`dead_air_x64_season_page.script`); the 4:3 file now has the `weather_dialog:cap_name` that
 script asks for, whose absence stopped the game on a 4:3 screen.
 
 The stock nodes `tab_video`, `video_adv`, `tab_sound` and `tab_controls` stay for addons that ship the
@@ -5633,17 +5634,14 @@ older; `make_object_visible_somewhen` on a mutant is as it was.
 how it hunts: `knowledge = omniscient` (the default: an enemy it knows of is chased where he is, seen or not) or
 `knowledge = belief` (it goes where it last saw him, heard him or was told of him, so he can break away behind a corner).
 
-**`visual_memory_manager.get_visible_value`** keeps its arguments, and our overlay copy keeps DA's formula without the
-direction-less torch and lighter bonus (the engine's light sense replaces it) and with a positive denominator in fog.
-For stalkers the value is an intensity integrated over time: detection takes a while and depends on distance, light,
-stance, foliage and rank. A value at or above the threshold still means "seen at once", so a script that forces
-visibility that way still works.
+**Sight and hearing are Dead Air's.** `visual_memory_manager.get_visible_value`, the vision keys and sections of a creature,
+`sound_threshold` and `sound_perceive_section` decide what a stalker sees and hears, as in the original game; the game ships
+no copy of that script. (1.5.0 to 1.6.8 had an awareness meter over it, with `[ai_awareness]`, `[ai_noise_surface]` and the
+profile keys `detect_rate` and `hear_gain`: a module that still sets them changes nothing.)
 
-**Hearing a new human action.** The engine's own step, reload and torch sound events of humans no longer reach the AI
-(the noise bus replaces them with gait, surface and load); `callback.sound` still receives them. A mod that wants NPCs
-to hear something new calls `level.ai_noise(pos, loudness, kind, who)` (`kind` = `step`, `landing`, `reload`,
-`grenade_draw`, `item`, `torch_click`, `impact`, `voice`, `shot`, `explosion`; loudness 1.0 = a sprint, heard within
-36 m for steps and 40 m otherwise). Ground surfaces are data: `[ai_noise_surface] <material name> = factor`.
+**Hearing a new human action.** A mod that wants NPCs to hear something that has no sound calls
+`level.ai_noise(pos, loudness, kind, who)` (`kind` = `step`, `landing`, `reload`, `grenade_draw`, `item`, `torch_click`,
+`impact`, `voice`, `shot`, `explosion`; loudness 1.0 is heard within 36 m for steps and landings and 40 m otherwise).
 
 **Base DA scripts are wrapped, not forked.** `dead_air_x64_ai.script` wraps `xr_danger`, `xr_npc_extra`, the
 camper, fight-from-cover, friendly-fire, corpse, wounded-help, medkit and kill-wounded schemes and
@@ -5653,8 +5651,7 @@ us wins. Behaviour that changed:
 - The first-contact broadcast of `xr_npc_extra` (goodwill -1000 for the whole faction within 100 m of the actor) and
   the hit broadcast are gone: hostility reaches the victim, members of its community that saw the attack, and those
   told about it by a member of their own community.
-- `xr_danger` no longer detects the actor by carried weight or torch without line of sight, no longer turns a corpse
-  into the live actor position, and reacts to heard attacks only where the NPC's own senses placed the source.
+- `xr_danger` no longer turns a corpse into the live actor position and faces the perceived spot of a danger.
 - `xr_combat_ignore.script` ships as an overlay copy of base DA's: the `is_enemy` range caps (150/100/75/60 m) measure
   the NPC's memory position of the enemy instead of the true one, and an attack by the actor drops `combat_ignore`
   only for squad mates that perceive him or are told. A loose `xr_combat_ignore.script` of a mod replaces the copy

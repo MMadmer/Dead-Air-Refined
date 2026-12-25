@@ -2,7 +2,6 @@
 // Released under the MIT licence, see License.txt
 #include "StdAfx.h"
 #include "item/WeaponShellLoaded.h"
-#include "level/da_ai.h"
 #include "xrEngine/xr_level_controller.h"
 #include "base/Cartridge.h"
 #include "base/combat/StateTimeline.h"
@@ -151,7 +150,6 @@ template <typename Base>
 void CWeaponShellLoaded<Base>::Open()
 {
     this->PlaySound("sndOpen", this->get_LastFP());
-    da_ai_sense_on_reload(*this);
     this->PlayHUDMotion("anm_open", "anim_open", FALSE, this, this->GetState());
     this->SetPending(TRUE);
 }

@@ -14,7 +14,6 @@
 #include "creature/sight_manager.h"
 #include "creature/stalker_movement_manager_smart_cover.h"
 #include "creature/da_ai_knowledge.h"
-#include "creature/da_ai_senses.h"
 #include "creature/ai/perception/beliefs.h"
 #include "object/ai/perception/eye.h"
 #include "base/ai_monster_space.h"
@@ -34,16 +33,6 @@ Perception::Notice CAI_Stalker::eye_notices(IGameObject& object)
 {
     return object.cast_entity_alive() || object.cast_inventory_item() ? Perception::Notice::Look : Perception::Notice::Nothing;
 }
-
-// People trace like bullets, back faces too, and what hides a body in part slows the recognition down instead of stopping
-// it.
-Perception::Watcher::Rays CAI_Stalker::eye_rays()
-{
-    const Rays rays = inherited::eye_rays();
-    return {DaAi::Sense::vision_threshold(*this, rays.threshold), DaAi::Sense::ray_flags(), rays.carrier};
-}
-
-const IGameObject* CAI_Stalker::eye_keeps_on() { return DaAi::Sense::retraced(*this); }
 
 const Perception::Belief* CAI_Stalker::belief(u16 id) const { return DaAi::Know::belief(*this, id); }
 

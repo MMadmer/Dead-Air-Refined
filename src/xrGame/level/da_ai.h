@@ -10,7 +10,6 @@
 
 class CAI_Stalker;
 class CWeapon;
-class CTorch;
 class IGameObject;
 struct SHit;
 struct SGameMtlPair;
@@ -22,12 +21,7 @@ namespace DaAi
 enum class Feature : u8
 {
     knowledge,
-    awareness,
-    concealment,
-    full_los,
     hearing,
-    noise,
-    light,
     near_miss,
     comms,
     radio,
@@ -86,11 +80,7 @@ enum class StatKind : u8
 
 // [ai:sense] begin stats
 #define DA_AI_STATS_SENSE(X) \
-    X(s_identified, Count) X(s_ident_ms, Avg) X(s_suspicious, Count) X(s_noise_step, Count) \
-    X(s_noise_reload, Count) X(s_noise_shot, Count) X(s_noise_shot_sil, Count) X(s_flash, Count) X(s_torch, Count) \
-    X(s_near_miss, Count) X(s_occluded, Count) X(s_occlusion_rays, Count) X(s_heard_err, Avg) X(s_retrace, Count) \
-    X(s_flash_q, Count) X(s_flash_x_period, Count) X(s_flash_x_range, Count) X(s_flash_x_view, Count) \
-    X(s_flash_x_seen, Count) X(s_flash_x_los, Count) X(s_flash_x_wait, Count) X(p_sense_us, Rate)
+    X(s_noise_shot, Count) X(s_noise_shot_sil, Count) X(s_near_miss, Count) X(s_heard_err, Avg) X(p_sense_us, Rate)
 // [ai:sense] end stats
 
 // [ai:comms] begin stats
@@ -209,10 +199,7 @@ void da_ai_on_death(CAI_Stalker& npc, IGameObject* who);
 void da_ai_forget();
 void da_ai_register_console();
 
-// Stimulus hooks placed in weapons, steps, torches and the bullet manager; bodies in da_ai_senses.cpp.
+// Hooks placed in the weapons and the bullet manager; bodies in da_ai_senses.cpp.
 void da_ai_sense_on_shot(CWeapon& weapon);
-void da_ai_sense_on_reload(CWeapon& weapon);
-void da_ai_sense_on_step(IGameObject& walker, float power, u16 surface);
-void da_ai_sense_on_torch(CTorch& torch, bool light_on);
 // Thread-safe: the bullet manager may run off the main thread; the queue is drained on the main thread.
 void da_ai_sense_queue_near_miss(u16 shooter, u16 victim, const Fvector& point, const Fvector& direction);

@@ -961,7 +961,6 @@ void CWeaponMagazined::switch2_Reload()
     OnZoomOut();
 
     PlayReloadSound();
-    da_ai_sense_on_reload(*this);
     PlayAnimReload();
     SetPending(true);
 }

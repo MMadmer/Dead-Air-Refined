@@ -45,8 +45,6 @@ public:
     [[nodiscard]] virtual Rays eye_rays() = 0;
     // One after another.
     [[nodiscard]] virtual Notice eye_notices(IGameObject& object) = 0;
-    // One after another: whom to look at again between two looks, null for nobody.
-    [[nodiscard]] virtual const IGameObject* eye_keeps_on() { return nullptr; }
 };
 
 class Eye final
@@ -73,7 +71,6 @@ public:
         bool seen;
         Fvector local; // the point in the space of the bone or of the box
         Fvector point; // where the last ray went, in the world
-        float share; // of the light the last ray got through, 0 for less than the threshold
         Wall wall;
     };
 
@@ -90,8 +87,6 @@ public:
     [[nodiscard]] const Target* target(const IGameObject* object) const;
     [[nodiscard]] bool sees(const IGameObject* object) const;
     void seen(xr_vector<IGameObject*>& found) const;
-    // Of the light the last ray to the object got through; 0 for one that is not seen.
-    [[nodiscard]] float share(const IGameObject* object) const;
 
     // The kin the last look met. Whoever has learnt from them takes them out.
     xr_vector<ObjectRef<IGameObject>>& kin() { return m_kin; }

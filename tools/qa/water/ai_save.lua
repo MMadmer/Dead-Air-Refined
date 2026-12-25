@@ -10,12 +10,12 @@
 -- the search start (~13-17 s) and the last sighting (<= 20 s), so every bandit gives up by ~71 s and the squad's
 -- give-up spread (r_giveup_spread_ms, B7) is counted; the mercs (search_s >= 150) still search at the save. At t=78 s
 -- every NPC prints its belief on T and its radio, at t=80 s the game is saved as qa_ai_mid (by day). At t=82 s, the
--- save captured, the night muzzle-flash trial of B1 (see "After the save"): F fires at 83.3 s, done 86.5, quit ~89.5.
+-- save captured, done; quit ~85.
 -- The actor is a bystander (ai_ignore_actor 1, g_god 1).
 -- R4b (-Globals 'qa_ai_phase = "b"', -Save qa_ai_mid): the same NPCs (their roles ride in the save's script data)
 -- print their belief on T and their radio right after the load (P8).
 --
---   tools\qa\Run-WaterQa.ps1 -Name ai-save-a -Scenario ai_save -Save fogqa -Seconds 150 `
+--   tools\qa\Run-WaterQa.ps1 -Name ai-save-a -Scenario ai_save -Save fogqa -Seconds 140 `
 --       -ExtraArgs "-force_flushlog -always_active" -Out (tools\place.ps1 runs 'ai-npc\qa')
 --   tools\qa\Run-WaterQa.ps1 -Name ai-save-b -Scenario ai_save -Save qa_ai_mid -Seconds 60 `
 --       -Globals 'qa_ai_phase = "b"' -ExtraArgs "-force_flushlog -always_active" `
@@ -127,13 +127,6 @@ local function hidden_count(p, points)
 		if not los(p, q) then n = n + 1 end
 	end
 	return n
-end
-
-local function far_from(p, points, d)
-	for _, q in ipairs(points) do
-		if flat_dist(p, q) < d then return false end
-	end
-	return true
 end
 
 local function hidden_from(p, points)
@@ -363,31 +356,7 @@ local function spawn_npc(section, vid)
 	return se and own(se.id)
 end
 
-local function give(id, section, count)
-	local se = alife():object(id)
-	if not (se and section) then return end
-	for _ = 1, count or 1 do
-		alife():create(section, se.position, se.m_level_vertex_id, se.m_game_vertex_id, id)
-	end
-end
-
 local function online(id) return id and level.object_by_id(id) end
-
--- Leaves the NPC only the given firearm (knives and grenades stay) and gives it that weapon with ammo.
-local function arm_only(npc, weapon)
-	local drop = {}
-	npc:iterate_inventory(function(_, item)
-		local class = npc:ai_weapon_class(item)
-		if class ~= "" and class ~= "none" then drop[#drop + 1] = item:id() end
-	end, npc)
-	for _, id in ipairs(drop) do
-		local se = alife():object(id)
-		if se then alife():release(se, true) end
-	end
-	give(npc:id(), weapon, 1)
-	local ammo = system_ini():r_string_ex(weapon, "ammo_class")
-	give(npc:id(), ammo and string.match(ammo, "[^,%s]+"), 3)
-end
 
 local function hit_from_actor(npc, power)
 	local h = hit()
@@ -505,7 +474,6 @@ end
 
 -- Logs every round a watched NPC fires (its magazine count going down) with its sight of its best enemy.
 local ammo_seen = {}
-local rounds_by = {} -- npc id -> rounds logged so far
 local function poll_shots(npc, extra)
 	local item = npc:active_item()
 	local class = item and npc:ai_weapon_class(item) or ""
@@ -514,7 +482,6 @@ local function poll_shots(npc, extra)
 	local last = ammo_seen[npc:id()]
 	if last and last.id == item:id() and ammo < last.ammo then
 		local enemy = npc:best_enemy()
-		rounds_by[npc:id()] = (rounds_by[npc:id()] or 0) + last.ammo - ammo
 		say("shot npc=%d role=%s comm=%s class=%s rounds=%d see=%d dist=%.0f%s", npc:id(), roles[npc:id()] or "-",
 			npc:character_community(), class, last.ammo - ammo, enemy and npc:see(enemy) and 1 or 0,
 			enemy and npc:position():distance_to(enemy:position()) or -1, extra or "")
@@ -880,298 +847,8 @@ local function shooter_groups()
 	return groups
 end
 
-------------------------------------------------------------------------------------------------------------------------
--- After the save: B1's night muzzle flash (R1 had no spot for it in r1k)
-------------------------------------------------------------------------------------------------------------------------
--- NIGHT_WAIT s after the save command (the save's capture ran 0.93 s in r4a8; nothing may change the world while it
--- runs) time jumps to 01:00 as in ai_fair.lua, and an observer O and a shooter F are spawned FLASH_D m apart: two level
--- vertices with a clear static line between their eyes, both inside 190 m of the actor, 40 m clear of him and
--- FLASH_CLEAR m from every R4a group, the wall and T; the distance tolerance widens over FLASH_TOLS before the trial
--- gives up ("error no_flash_pair", then the run ends as it would have). O is held under script control looking at F's
--- muzzle; F is held, armed, stripped of its torch and neutral to every probe stalker both ways (not a friend of O: a
--- friend's flash makes no estimate; nobody fights it), and at FLASH_FIRE_AT fires a scripted burst at a ground point
--- away from O and the actor. Logged as in ai_fair.lua: "night", "spot name=O/F ... from_O=", F's "shot" and "fire*"
--- lines, O's "belief ... target=F src=..." lines (B1's flash, Parse-AiLog.py check_flash).
-local NIGHT_WAIT, FLASH_READY_AT, FLASH_FIRE_AT, FLASH_DONE_AT = 2, 82.8, 83.3, 86.5
-local FLASH_D, FLASH_TOLS, FLASH_CLEAR = 150, {8, 15, 25}, 80
-local BURST, FIRE_WINDOW, FIRE_TRIES = 3, 2.5, 2
-local flash = {} -- o_id, f_id, o_pos, f_pos, aim, weapon, state, tries, rounds0, rounds_first, stop_at, o_ready
-local next_night_poll = 0
-
-local function jump_to_night()
-	local h, m = level.get_time_hours(), level.get_time_minutes()
-	local minutes = ((25 * 60) - (h * 60 + m)) % (24 * 60)
-	level.change_game_time(0, math.floor(minutes / 60), minutes % 60)
-	level.set_weather(level.get_weather(), true)
-	say("night from=%02d:%02d added_min=%d", h, m, minutes)
-end
-
--- One NPC of the given character section in its own held squad (a lone spawn walks off to a smart terrain).
-local function spawn_held(squad_section, npc_section, vid, role)
-	local sq, list = spawn_squad(squad_section, vid, 1)
-	if not sq then return nil end
-	local pos, gv = level.vertex_position(vid), db.actor:game_vertex_id()
-	local id = npc_section and own(sq:add_squad_member(npc_section, pos, vid, gv))
-	if id then
-		for _, old in ipairs(list) do sq:remove_npc(old) end
-		local se = alife():object(id)
-		if se then SIMBOARD:setup_squad_and_group(se) end
-	else
-		id = list[1]
-	end
-	if id then tag(id, role) end
-	return id
-end
-
--- The flash's line of sight as the engine traces it: from O's eye (FLASH_EYE_H, standing) to F's muzzle
--- (FLASH_MUZZLE_H) and back, and FLASH_LINE_DH above and below, every ray free of static geometry. level.ray_pick
--- culls back faces and was cast one way at 1.6 m; the engine's flash ray tests both faces (r4a9: that line passed,
--- O never got the flash, s_flash 0). A ray that hits anything, a bush included, rejects the pair: open ground.
-local FLASH_EYE_H, FLASH_MUZZLE_H, FLASH_LINE_DH = 1.7, 1.4, 0.2
-local function ray_free(from, to)
-	local dir = vector():set(to):sub(from)
-	local dist = dir:magnitude()
-	if dist < 0.5 then return true end
-	dir:normalize()
-	return not level.ray_pick(from, dir, dist, rq_target.rqtStatic, rq_result(), nil)
-end
-
-local function flash_line(o, f)
-	for _, dh in ipairs({0, FLASH_LINE_DH, -FLASH_LINE_DH}) do
-		local eye = vector():set(o.x, o.y + FLASH_EYE_H + dh, o.z)
-		local muzzle = vector():set(f.x, f.y + FLASH_MUZZLE_H + dh, f.z)
-		if not (ray_free(eye, muzzle) and ray_free(muzzle, eye)) then return false end
-	end
-	return true
-end
-
--- How squarely O's heading points at F (1 = straight; the flash counts only inside O's view cone) and how far apart
--- the two stand, logged when F's burst is ordered.
-local function log_observer_view(o, f)
-	if not (o and f and o:alive()) then return end
-	local to = vector():set(f:position()):sub(o:position())
-	local d = to:magnitude()
-	to.y = 0
-	local heading = vector():set(o:direction())
-	heading.y = 0
-	local dot = -2
-	if to:magnitude() > 0.01 and heading:magnitude() > 0.01 then
-		dot = to:normalize():dotproduct(heading:normalize())
-	end
-	say("observer_view dot=%.2f d=%.0f", dot, d)
-end
-
--- The first pair of spots FLASH_D m (+-tolerance) apart with a flash line, O around the actor, F around O.
-local function flash_pair()
-	local actor_vid, actor = db.actor:level_vertex_id(), db.actor:position()
-	local groups = {spots.D, spots.D2, spots.W}
-	local t = target()
-	if t then groups[#groups + 1] = t:position() end
-	for _, id in ipairs(shooters) do
-		local npc = online(id)
-		if npc and npc:alive() then groups[#groups + 1] = npc:position() end
-	end
-	local fine = function(q)
-		local a = flat_dist(q, actor)
-		return a <= 190 and a >= 40 and far_from(q, groups, FLASH_CLEAR)
-	end
-	local start = math.random(0, 17) * 20
-	for _, tol in ipairs(FLASH_TOLS) do
-		for _, r in ipairs({150, 120, 180, 90, 60}) do
-			for k = 0, 17 do
-				local o_vid, o = vertex_at(actor_vid, start + k * 20, r)
-				if o_vid and fine(o) then
-					for m = 0, 35 do
-						for _, d in ipairs({FLASH_D, FLASH_D - tol * 0.6, FLASH_D + tol * 0.6}) do
-							local f_vid, f = vertex_at(o_vid, m * 10, d)
-							if f_vid and math.abs(flat_dist(f, o) - FLASH_D) <= tol and fine(f) and flash_line(o, f) then
-								return o_vid, o, f_vid, f, tol
-							end
-						end
-					end
-				end
-			end
-		end
-	end
-end
-
--- A point d metres from `from` on the ground, pointing away from a and b (their bisector; sideways when the two lie on
--- opposite sides): where F aims, so no round flies toward O or the actor.
-local function aim_away(from, a, b, d)
-	local ux, uz = from.x - a.x, from.z - a.z
-	local ul = math.max(math.sqrt(ux * ux + uz * uz), 0.01)
-	local vx, vz = from.x - b.x, from.z - b.z
-	local vl = math.max(math.sqrt(vx * vx + vz * vz), 0.01)
-	local x, z = ux / ul + vx / vl, uz / ul + vz / vl
-	local l = math.sqrt(x * x + z * z)
-	if l < 0.2 then x, z, l = -uz / ul, ux / ul, 1 end
-	x, z = x / l, z / l
-	local p = vector():set(from.x + x * d, from.y + 0.3, from.z + z * d)
-	local vid = level.vertex_id(vector():set(p.x, p.y + 3, p.z))
-	if vid and vid < 4294967295 and level.valid_vertex_id(vid) then
-		local ground = level.vertex_position(vid)
-		if flat_dist(ground, p) <= 2 then p = vector():set(ground.x, ground.y + 0.3, ground.z) end
-	end
-	return p
-end
-
--- Neutral to every probe stalker both ways (see ai_fair.lua's gunners); a remembered enemy forgotten.
-local function neutralize(npc)
-	for id in pairs(roles) do
-		local other = id ~= npc:id() and online(id)
-		if other and other:alive() and IsStalker(other) then
-			npc:force_set_goodwill(0, other)
-			other:force_set_goodwill(0, npc)
-		end
-	end
-	local enemy = npc:best_enemy()
-	if enemy then npc:enable_memory_object(enemy, false) end
-end
-
-local function strip_torches(npc)
-	local torches = {}
-	npc:iterate_inventory(function(_, item)
-		if item:section() == "device_torch" then torches[#torches + 1] = item:id() end
-	end, npc)
-	for _, id in ipairs(torches) do
-		local se = alife():object(id)
-		if se then alife():release(se, true) end
-	end
-	return #torches
-end
-
--- The weapon arm_only gave, else the NPC's best firearm; never a knife.
-local function flash_weapon(npc)
-	local weapon = flash.weapon and npc:object(flash.weapon)
-	if weapon then return weapon end
-	local best = npc:best_weapon()
-	local class = best and npc:ai_weapon_class(best) or ""
-	if class ~= "" and class ~= "none" then return best end
-end
-
--- A fresh script command (see ai_fair.lua's command_gunner): hold (a walk to its own spot, weapon away), ready (the
--- weapon out), fire, idle; false when a weapon command finds no weapon.
-local function command_flash(npc, action, look_at)
-	local weapon = action ~= "hold" and flash_weapon(npc)
-	if action ~= "hold" and not weapon then return false end
-	neutralize(npc)
-	if npc:get_script() then npc:script(false, "qa_ai") end
-	npc:script(true, "qa_ai")
-	local act = entity_action()
-	if action == "hold" then
-		act:set_action(anim(anim.danger))
-		act:set_action(move(move.standing, move.walk, move.line, npc:position()))
-		act:set_action(look(look.point, look_at))
-	else
-		act:set_action(anim(anim.danger))
-		act:set_action(look(look.fire_point, vector():set(flash.aim.x, flash.aim.y, flash.aim.z)))
-		local verb = action == "fire" and object.fire1 or action == "ready" and object.activate or object.idle
-		act:set_action(object(weapon, verb, BURST))
-	end
-	act:set_action(cond(cond.time_end, 600000))
-	npc:command(act, false)
-	return true
-end
-
-local function command_observer(o, point)
-	neutralize(o)
-	if o:get_script() then o:script(false, "qa_ai") end
-	o:script(true, "qa_ai")
-	local act = entity_action()
-	act:set_action(anim(anim.free))
-	act:set_action(move(move.standing, move.walk, move.line, o:position()))
-	act:set_action(look(look.point, point))
-	act:set_action(cond(cond.time_end, 600000))
-	o:command(act, false)
-end
-
-local function flash_setup()
-	jump_to_night()
-	local o_vid, o, f_vid, f, tol = flash_pair()
-	if not o_vid then
-		say("error no_flash_pair tols=%d clear=%d", #FLASH_TOLS, FLASH_CLEAR)
-		return false
-	end
-	local actor = db.actor:position()
-	flash.o_pos, flash.f_pos, flash.state = o, f, "new"
-	flash.aim = aim_away(f, o, actor, 15)
-	flash.weapon = first_section("wpn_ak74")
-	say("spot name=O x=%.1f y=%.1f z=%.1f from_actor=%.0f", o.x, o.y, o.z, flat_dist(o, actor))
-	say("spot name=F x=%.1f y=%.1f z=%.1f from_O=%.0f tol=%d from_actor=%.0f", f.x, f.y, f.z, flat_dist(f, o), tol,
-		flat_dist(f, actor))
-	flash.o_id = spawn_held("stalker_sim_squad_veteran", first_section("sim_default_stalker_3", "sim_default_stalker_2"),
-		o_vid, "O")
-	flash.f_id = spawn_held("stalker_sim_squad_advanced", first_section("sim_default_stalker_2", "sim_default_stalker_1"),
-		f_vid, "F")
-	return true
-end
-
-local function flash_fire(npc, t)
-	if not command_flash(npc, "fire") then
-		say("fire_missed role=F why=no_weapon")
-		flash.state = "done"
-		return
-	end
-	flash.tries = (flash.tries or 0) + 1
-	flash.rounds0 = rounds_by[npc:id()] or 0
-	flash.rounds_first = flash.rounds_first or flash.rounds0
-	flash.stop_at = t + FIRE_WINDOW
-	flash.state = "fire"
-	local weapon = flash_weapon(npc)
-	say("fire role=F try=%d weapon=%s ammo=%d aim_d=%.0f", flash.tries, weapon:section(), weapon:get_ammo_in_magazine(),
-		flat_dist(npc:position(), flash.aim))
-end
-
--- O: held looking at F's muzzle once online. F: hold, ready, fire, idle once BURST rounds are logged (one retry).
-local function update_flash(t, now)
-	local o, f = online(flash.o_id), online(flash.f_id)
-	if o and o:alive() and not flash.o_ready then
-		flash.o_ready = true
-		command_observer(o, vector():set(flash.f_pos.x, flash.f_pos.y + 1.4, flash.f_pos.z))
-		say("observer_facing target=F id=%d", o:id())
-	end
-	if f and f:alive() then
-		local released = strip_torches(f)
-		if released > 0 then say("torch_stripped id=%d role=F n=%d", f:id(), released) end
-	end
-	if f and f:alive() and flash.state ~= "done" then
-		if flash.state == "new" then
-			if flash.weapon then
-				arm_only(f, flash.weapon)
-				say("armed role=F weapon=%s", flash.weapon)
-			end
-			command_flash(f, "hold", vector():set(flash.aim.x, flash.aim.y + 1.3, flash.aim.z))
-			flash.state = "hold"
-		elseif flash.state == "hold" and t >= FLASH_READY_AT then
-			if command_flash(f, "ready") then
-				flash.state = "ready"
-			elseif t >= FLASH_FIRE_AT + FIRE_WINDOW then
-				say("fire_missed role=F why=no_weapon")
-				flash.state = "done"
-			end
-		elseif flash.state == "ready" and t >= FLASH_FIRE_AT then
-			log_observer_view(o, f)
-			flash_fire(f, t)
-		elseif flash.state == "fire" then
-			local rounds = (rounds_by[f:id()] or 0) - flash.rounds0
-			if rounds == 0 and t >= flash.stop_at and flash.tries < FIRE_TRIES then
-				flash_fire(f, t)
-			elseif rounds >= BURST or t >= flash.stop_at then
-				command_flash(f, "idle")
-				flash.state = "done"
-				say("fire_end role=F rounds=%d tries=%d", (rounds_by[f:id()] or 0) - flash.rounds_first, flash.tries)
-			end
-		end
-	elseif flash.state ~= "done" and t >= FLASH_FIRE_AT then
-		say("fire_missed role=F why=%s", f and "dead" or "offline")
-		flash.state = "done"
-	end
-	if now >= next_night_poll then
-		next_night_poll = now + 100
-		if f and f:alive() then poll_shots(f) end
-		if o and f and o:alive() then poll_belief(o, f, "F") end
-	end
-end
+-- The save's capture ran 0.93 s in r4a8: nothing may change the world for this long after the save command.
+local SAVE_WAIT = 2
 
 local function step_a(t, now)
 	-- The level's own creatures go offline before anything is placed, and stay so (not while the save is captured).
@@ -1185,14 +862,8 @@ local function step_a(t, now)
 		end
 		stage = "aim"
 	elseif stage == "saving" then
-		if now >= save_time + NIGHT_WAIT * 1000 then
+		if now >= save_time + SAVE_WAIT * 1000 then
 			say("saved name=%s exists=%d", SAVE_NAME, save_exists(SAVE_NAME) and 1 or 0)
-			stage = flash_setup() and "night" or "night_done"
-		end
-		return
-	elseif stage == "night" or stage == "night_done" then
-		if stage == "night" then update_flash(t, now) end
-		if t >= FLASH_DONE_AT or stage == "night_done" then
 			flush_stats()
 			finish(void_reason and ("void " .. void_reason) or "complete")
 		end

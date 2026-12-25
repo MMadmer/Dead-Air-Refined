@@ -118,7 +118,6 @@ void CWeaponMagazinedWGrenade::switch2_Reload()
     if (m_bGrenadeMode)
     {
         PlaySound("sndReloadG", get_LastFP2());
-        da_ai_sense_on_reload(*this);
 
         PlayHUDMotion("anm_reload_g", "anim_reload_g", FALSE, this, GetState());
         SetPending(TRUE);

@@ -1575,6 +1575,7 @@ void update(CAI_Stalker& npc, float)
                            [&](const auto& sighting) { return t > sighting.time + sighting_memory; }),
         s->sightings.end());
     float enemies = 0.f;
+    size_t foes = 0;
     for (const CEntityAlive* enemy : npc.memory().enemy().objects())
     {
         if (!enemy)
@@ -1587,6 +1588,7 @@ void update(CAI_Stalker& npc, float)
         }
         const auto* sighting = sighting_of(*s, enemy->ID());
         enemies += sighting ? sighting->strength : g_cfg.unknown_enemy_strength;
+        ++foes;
     }
     const float ratio_max = _max(1.f, g_cfg.ratio_max);
     s->ratio = enemies > 0.f ? clampr(friends / enemies, 1.f / ratio_max, ratio_max) : ratio_max;
@@ -1635,6 +1637,11 @@ void update(CAI_Stalker& npc, float)
     if (p.fanatic)
         confidence = _max(confidence, g_cfg.levels[size_t(Level::worried)] + g_cfg.hysteresis);
     s->raw_level = u8(level_of(confidence, s->raw_level));
+    // A man breaks over what the fight has cost and how many it is against, not over a better gun or a bullet in him:
+    // who has lost nobody and stands man to man fights on.
+    const bool losing = s->losses || foes > 1 + s->mates.size() + s->allies;
+    if (!losing)
+        s->raw_level = _max(s->raw_level, u8(Level::worried));
 
     // breaking and recovering
     const bool threatened = s->last_threat && t <= s->last_threat + ms(g_cfg.threat_window_s);
@@ -1645,7 +1652,7 @@ void update(CAI_Stalker& npc, float)
             const float shift = break_shift(npc, *s, p, *selected, contact, self->community);
             const bool casualties = s->losses && p.break_cas < 1.f && loss_fraction >= p.break_cas + shift &&
                 s->ratio < _max(1.f, p.winning_ratio);
-            if (threatened && s->ratio < p.break_ratio * (1.f - shift))
+            if (threatened && losing && s->ratio < p.break_ratio * (1.f - shift))
                 s->low_ratio_since = s->low_ratio_since ? s->low_ratio_since : t;
             else
                 s->low_ratio_since = 0;

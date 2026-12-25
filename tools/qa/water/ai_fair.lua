@@ -1,16 +1,14 @@
--- R1 ai-fair: hive mind, voice / radio / HQ reach, hearing, night. The actor stands
+-- R1 ai-fair: hive mind, voice / radio / HQ reach, hearing. The actor stands
 -- still in god mode and never shoots; every NPC stays within 200 m of him (the ALife switch distance, C26).
 --
---   tools\qa\Run-WaterQa.ps1 -Name ai-fair -Scenario ai_fair -Save fogqa -Seconds 150 `
+--   tools\qa\Run-WaterQa.ps1 -Name ai-fair -Scenario ai_fair -Save fogqa -Seconds 135 `
 --       -ExtraArgs "-force_flushlog -always_active" -Out (tools\place.ps1 runs 'ai-npc\qa')
 --
 -- Timeline (s after the first actor update): 0 the level's own creatures within 300 m go offline for the run (again
 -- every 0.5 s for whatever walks in); 1 layout and spawn; 5 the actor's scripted hit on A1; 20 on C1; 35-60 steps and
 -- a reload behind the calm loner E; then the scripted shooters 100 m from E fire by command, S1 an unsuppressed burst
--- (~61) and S2 a suppressed one (~64); 62 the night observer O, its crouched target T and the scripted shooter F 150 m
--- from O (down to 90 m where no clear line holds); 65 time jumps to 01:00; 75 T's torch on; 78 O turns to F; 80 F
--- fires (muzzle flash; O's view of it logged, the burst's flash counters printed on their own); 90 done. Lines
--- "[qa-ai] t=<s> <event> key=value ..." feed tools\qa\ai\Parse-AiLog.py.
+-- (~61) and S2 a suppressed one (~64); 72 done. Lines "[qa-ai] t=<s> <event> key=value ..." feed
+-- tools\qa\ai\Parse-AiLog.py.
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Probe helpers (the same block in every ai_*.lua scenario: the harness copies one file to the rig)
@@ -65,10 +63,10 @@ local function vertex_at(vid, deg, d)
 	return found, p
 end
 
--- A clear static line between two spots, from eye height at a to eye height at b (to_height: another height at b).
-local function los(a, b, to_height)
+-- Static line of sight between two standing heads.
+local function los(a, b)
 	local from = vector():set(a.x, a.y + 1.6, a.z)
-	local dir = vector():set(b.x, b.y + (to_height or 1.6), b.z):sub(from)
+	local dir = vector():set(b.x, b.y + 1.6, b.z):sub(from)
 	local dist = dir:magnitude()
 	if dist < 0.5 then return true end
 	dir:normalize()
@@ -352,11 +350,6 @@ local function add_member(sq, section, vid)
 	return id
 end
 
-local function spawn_npc(section, vid)
-	local se = alife():create(section, level.vertex_position(vid), vid, db.actor:game_vertex_id())
-	return se and own(se.id)
-end
-
 local function give(id, section, count)
 	local se = alife():object(id)
 	if not (se and section) then return end
@@ -567,17 +560,15 @@ end
 local stage = "wait"
 local next_poll, next_layout, next_b_bait = 0, 0, 0
 local spots = {}
-local ids = {A = {}, A4 = {}, B = {}, C = {}, C4 = {}, Cp = {}, E = {}, S1 = {}, S2 = {}, O = {}, T = {}, F = {}}
+local ids = {A = {}, A4 = {}, B = {}, C = {}, C4 = {}, Cp = {}, E = {}, S1 = {}, S2 = {}}
 local armed = {}
 local trials, trial_index, trial = {}, 0, nil
-local awareness_seen = {}
 
--- The engine's own step and reload loudness on earth (sense lane): crouch 0.12, walk 0.35, run 0.7 x earth 0.9,
--- a reload 0.5 - heard in silence within loudness x 36 m (steps) and x 40 m (the rest).
+-- The loudness the trials give level.ai_noise: steps of the three gaits and a reload.
 local STEP_GAITS = {{"crouch", 0.108}, {"walk", 0.315}, {"run", 0.63}}
 local STEP_DISTANCES = {30, 15, 8}
 local RELOAD_LOUDNESS, RELOAD_DISTANCE = 0.5, 12
--- The step trials stop here even when a trial is still running: the bursts and the night keep their times.
+-- The step trials stop here even when a trial is still running: the bursts must follow before the run ends.
 local TRIALS_LATEST = 61.5
 
 local function all_ids(names)
@@ -597,7 +588,7 @@ local function spawn_mutant(vid)
 end
 
 -- One NPC of the given character section in its own held squad: a lone spawn walks off to a smart terrain, so the
--- listeners, shooters and the observer would not stay where the layout put them.
+-- listener and the shooters would not stay where the layout put them.
 local function spawn_held(squad_section, npc_section, vid, role)
 	local sq, list = spawn_squad(squad_section, vid, 1)
 	if not sq then return nil end
@@ -662,7 +653,7 @@ local function all_of(...)
 end
 
 -- A point d metres from `from` on the ground, pointing away from a and b (their bisector; sideways when the two lie on
--- opposite sides): where a scripted shooter aims, so no round flies toward the listener, the observer or the actor.
+-- opposite sides): where a scripted shooter aims, so no round flies toward the listener or the actor.
 local function aim_away(from, a, b, d)
 	local ux, uz = from.x - a.x, from.z - a.z
 	local ul = math.max(math.sqrt(ux * ux + uz * uz), 0.01)
@@ -743,108 +734,20 @@ local function layout_spots(start)
 		S2 = s2_vid}
 end
 
--- The flash's line of sight by the engine's own rule: level.ai_line_vis casts the flash's full-test static ray (sense
--- los) and multiplies the vision transparency of what it crosses; the flash passes above [ai_awareness] opaque_below
--- (0.05). From O's eye (FLASH_EYE_H, standing) to F's muzzle (FLASH_MUZZLE_H), and FLASH_LINE_DH above and below, each
--- ray at least FLASH_VIS: a margin for where the eye and the muzzle really are. r4a9 placed its pair by one culled ray
--- at 1.6 m (O heard every round occluded: something stood between); r2n's strict check (any static hit rejects, both
--- ways) found no pair on Cordon.
-local FLASH_EYE_H, FLASH_MUZZLE_H, FLASH_LINE_DH, FLASH_VIS = 1.7, 1.4, 0.2, 0.25
-local function flash_line(o, f)
-	for _, dh in ipairs({0, FLASH_LINE_DH, -FLASH_LINE_DH}) do
-		local eye = vector():set(o.x, o.y + FLASH_EYE_H + dh, o.z)
-		local muzzle = vector():set(f.x, f.y + FLASH_MUZZLE_H + dh, f.z)
-		if level.ai_line_vis(eye, muzzle) < FLASH_VIS then return false end
-	end
-	return true
-end
-
--- The muzzle range at a darkness (0 day .. 1 night) as the engine mixes [ai_light] muzzle_range (day, night).
-local function muzzle_range(dark)
-	local ini = system_ini()
-	local text = ini:line_exist("ai_light", "muzzle_range") and ini:r_string_ex("ai_light", "muzzle_range") or ""
-	local day, night = string.match(text, "([%d.]+)%s*,%s*([%d.]+)")
-	day, night = tonumber(day) or 80, tonumber(night) or 300
-	return day + (night - day) * dark
-end
-
--- O's view of F's muzzle as the flash rule judges it, when F's burst is ordered and at each of its rounds (the 100 ms
--- poll): the head's direction against O's view cone, the line by the engine's rule (clear above 0.05), the distance
--- against the muzzle range at the current darkness, O's own sight of F (a flash from a shooter in sight is no news).
--- "flash_view at=<fire|shot> dot=<cos> angle=<deg> half_fov=<deg> in_view=<0/1> vis=<0..1> d=<m> range=<m>
--- dark=<0..1> see=<0/1>"; the muzzle is F's weapon, else FLASH_MUZZLE_H above F.
-local function log_flash_view(at)
-	local o, f = online(ids.O[1]), online(ids.F[1])
-	if not (o and f and o:alive() and f:alive()) then return end
-	local eye = o:bone_position("bip01_head")
-	local item = f:active_item()
-	local muzzle = item and vector():set(item:position())
-	if not muzzle or muzzle:distance_to(f:position()) > 2.5 then
-		muzzle = vector():set(f:position()):add(vector():set(0, FLASH_MUZZLE_H, 0))
-	end
-	local to = vector():set(muzzle):sub(eye)
-	local d = to:magnitude()
-	local dot = d > 0.01 and o:head_orientation():dotproduct(to:normalize()) or 1
-	local angle = math.deg(math.acos(math.max(-1, math.min(1, dot))))
-	local half = o:fov() * 0.5
-	local dark = level.ai_darkness()
-	say("flash_view at=%s dot=%.3f angle=%.1f half_fov=%.1f in_view=%d vis=%.2f d=%.0f range=%.0f dark=%.2f see=%d",
-		at, dot, angle, half, angle <= half and 1 or 0, level.ai_line_vis(eye, muzzle), d, muzzle_range(dark), dark,
-		o:see(f) and 1 or 0)
-end
-
-------------------------------------------------------------------------------------------------------------------------
--- The scripted shooters: S1 and S2 (the bursts E hears, P6) and F (the flash O sees, B1)
+-- The scripted shooters: S1 and S2 (the bursts E hears, P6)
 ------------------------------------------------------------------------------------------------------------------------
 -- Each one is under script control from the moment it comes online, so it neither fights nor wanders (r1j: S1 and S2
--- were drawn into the level's fight and never fired at their bait; r1g, r1j: F never engaged its bait at night), and
+-- were drawn into the level's fight and never fired at their bait), and
 -- fires by command: hold (weapon away) -> ready (weapon out, aimed at a point on the ground away from the listeners)
 -- -> fire -> idle once BURST rounds are logged. A command that fired no round within FIRE_WINDOW is given once more.
 -- Lines "gunner role=<r> ...", "fire role=<r> try=<n> weapon=<section> ammo=<rounds in the magazine>", "fire_end
 -- role=<r> rounds=<n> tries=<n>" and "fire_missed role=<r> why=<...>"; the rounds are the "shot" lines of poll_shots.
 local BURST, FIRE_WINDOW, FIRE_TRIES = 3, 2.5, 2
-local GUNNER_WEAPONS = {S1 = {"wpn_ak74"}, S2 = {"wpn_vintorez", "wpn_val"}, F = {"wpn_ak74"}}
+local GUNNER_WEAPONS = {S1 = {"wpn_ak74"}, S2 = {"wpn_vintorez", "wpn_val"}}
 local gunners = {} -- role -> {aim, weapon, state, ready_at, fire_at, stop_at, tries, rounds0, rounds_first}
 
 local function add_gunner(role, aim)
 	gunners[role] = {aim = aim, weapon = first_section(unpack(GUNNER_WEAPONS[role])), state = "new", tries = 0}
-end
-
--- The counters of F's burst on their own: the running period is printed and reset when the burst is ordered and again
--- FLASH_WINDOW_TAIL s after F is done (a flash waits at most stimulus_ttl_ms 1.5 s in an inbox), so the periods printed
--- after "flash_window open" up to "flash_window close" hold the burst's s_flash, s_flash_q and s_flash_x_*
--- (Parse-AiLog.py). The probe's other stalkers within the muzzle range of F are logged: they are observers too.
-local FLASH_WINDOW_TAIL = 1.6
-local flash_window -- nil, "open", "closed"
-local function open_flash_window()
-	if flash_window then return end
-	flash_window = "open"
-	local f, near = online(ids.F[1]), {}
-	if f then
-		local range = muzzle_range(level.ai_darkness())
-		for id, role in pairs(roles) do
-			local npc = role ~= "O" and role ~= "F" and online(id)
-			local d = npc and npc:position():distance_to(f:position())
-			if npc and npc:alive() and IsStalker(npc) and d <= range then
-				near[#near + 1] = string.format("%s:%.0f", role, d)
-			end
-		end
-	end
-	table.sort(near)
-	say("flash_window open others=%d near=%s", #near, #near > 0 and table.concat(near, ",") or "-")
-	flush_stats()
-	log_flash_view("fire")
-end
-
-local function close_flash_window(t)
-	local g = gunners.F
-	if flash_window ~= "open" or not g then return end
-	if g.state == "done" and not g.done_at then g.done_at = t end
-	if (g.done_at and t >= g.done_at + FLASH_WINDOW_TAIL) or t >= 89 then
-		flash_window = "closed"
-		say("flash_window close")
-		flush_stats()
-	end
 end
 
 -- The weapon arm_only gave, else the NPC's best firearm (arm_only left it no other one); never a knife.
@@ -878,7 +781,7 @@ end
 -- A fresh command in place of whatever the NPC was doing (a queued command would wait for the previous one); false
 -- when a weapon command finds no weapon (the NPC keeps its last command then). A hold walks to where the NPC stands: a
 -- "stand" movement to its own spot never builds a path and asked for one every frame (r1i: 1546 "DetailPathManager has
--- failed : from X to X" each for O and T); its danger mental state (the script movement applies it) stays for the
+-- failed : from X to X" each for two held NPCs); its danger mental state (the script movement applies it) stays for the
 -- weapon commands. These carry no movement: a script movement resets the item goal every frame until it is done,
 -- which would put the weapon away. "ready" is the object action activate (the item out and idle): the idle action with
 -- no weapon in hand completes at once and never takes it out.
@@ -958,7 +861,6 @@ local function update_gunner(role, t)
 			g.state = "done"
 		end
 	elseif g.state == "ready" and t >= g.fire_at then
-		if role == "F" then open_flash_window() end
 		gunner_fire(role, npc, g, t)
 	elseif g.state == "fire" then
 		local rounds = (rounds_by[npc:id()] or 0) - g.rounds0
@@ -1081,279 +983,7 @@ local function run_trials(now)
 	end
 end
 
--- F: d m from O (FLASH_DS, nearest first to 150 m, B1's trial) with a flash line at any bearing (O turns to face F
--- before the burst, so no view cone limits the spot). The shorter distances stay beyond the day's muzzle range, so the
--- flash still needs the night, and every one within 0.9 x the range at the trial's darkness (FLASH_DARK). Inside 190 m
--- of the actor and 40 m clear of him; the spot far from and hidden from the hostile groups wins. {vid, position, d}.
-local FLASH_DS = {150, 140, 160, 130, 120, 110, 100, 90}
-local FLASH_DARK = 1 -- the clock's darkness at 01:00, where the time jump lands ([ai_light] night_hours)
-local function flash_spot(o_vid, o, d)
-	if d > muzzle_range(FLASH_DARK) * 0.9 then return nil end
-	local actor = db.actor:position()
-	local hostile = {spots.P1, spots.A4, spots.B, spots.C, spots.C4, spots.Cp}
-	local best, best_score
-	for k = 0, 71 do
-		local v, q = vertex_at(o_vid, k * 5, d)
-		local a = q and flat_dist(q, actor)
-		if v and a <= 190 and a >= 40 and flash_line(o, q) then
-			local score = (far_from(q, hostile, 80) and 100 or 0) + hidden_count(q, hostile) * 10
-				- math.abs(flat_dist(q, o) - d)
-			if not best_score or score > best_score then best, best_score = {v, q, d}, score end
-		end
-	end
-	return best
-end
-
--- O's candidates in place()'s order: per tier of requirements the spots hidden from every hostile group first, then
--- the rest by the number of groups they hide from. {vid, p, tier, hidden}.
-local function observer_candidates(actor_vid, radii, start, tiers, hostile)
-	local list, taken = {}, {}
-	for tier, must in ipairs(tiers) do
-		local hidden, rest = {}, {}
-		for _, d in ipairs(radii) do
-			for k = 0, 35 do
-				local vid, p = vertex_at(actor_vid, (start + k * 10) % 360, d)
-				if vid and not taken[vid] and must(p) then
-					taken[vid] = true
-					local item = {vid = vid, p = p, tier = tier, hidden = hidden_count(p, hostile), order = #rest}
-					if item.hidden == #hostile then hidden[#hidden + 1] = item else rest[#rest + 1] = item end
-				end
-			end
-		end
-		table.sort(rest, function(a, b) return a.hidden > b.hidden or (a.hidden == b.hidden and a.order < b.order) end)
-		for _, item in ipairs(hidden) do list[#list + 1] = item end
-		for _, item in ipairs(rest) do list[#list + 1] = item end
-	end
-	return list
-end
-
--- T: 40 m from O, crouched in the open, hidden from the other groups' sight where the ground allows. The spot and the
--- notes of its relaxations (its "relaxed spot=T ..." lines).
-local function target_spot(o_vid, o, groups)
-	local hide_t = {spots.C, spots.C4, spots.Cp, spots.E, spots.S}
-	local line = function(p) return los(o, p) end
-	-- Nothing static on the line to T's head (a bush there slows O's meter down).
-	local low = function(p) return los(o, p, 1.0) end
-	local clear = function(p) return far_from(p, groups, 60) end
-	local tiers = {
-		{all_of(line, low, clear)},
-		{all_of(line, low), "groups_near=1"},
-		{line, "low_line=0"},
-	}
-	local start = math.random(0, 35) * 10
-	for _, tier in ipairs(tiers) do
-		local vid, p, _, relaxed, score = place_quiet(o_vid, {40, 38, 42}, start, tier[1], hide_t)
-		if vid then
-			local notes = {}
-			if tier[2] then notes[#notes + 1] = tier[2] end
-			if relaxed then notes[#notes + 1] = string.format("hidden=%d/%d", score or 0, #hide_t) end
-			return vid, p, notes
-		end
-	end
-end
-
--- O, F and T together: over O's first FLASH_O_TRIES candidates the pair nearest 150 m, then the first candidate with
--- a T spot too (r1k, r2n: the O placed first had no F spot and the flash trial was lost; r1l: the first candidate's
--- nearest was 120 m). With no F spot anywhere the first O with a T spot, and the night trial runs without the flash
--- ("error no_flash_spot"). Every group counts, not only the events: a squad that lost its contact walks to it, and a
--- fight or a torch next to O or T decides the night trial (r1f: C' 19 m from T lit it and killed O); O's second tier
--- keeps clear of the events alone.
-local FLASH_O_TRIES = 12
-local function night_layout()
-	local actor_vid, actor = db.actor:level_vertex_id(), db.actor:position()
-	local events = {spots.P1, spots.C, spots.E, spots.S}
-	local hostile = {spots.P1, spots.A4, spots.B, spots.C, spots.C4, spots.Cp}
-	local groups = {spots.P1, spots.A4, spots.B, spots.C, spots.C4, spots.Cp, spots.E, spots.S}
-	local candidates = observer_candidates(actor_vid, {150, 160, 170, 180, 140, 190, 130, 120},
-		math.random(0, 35) * 10, {
-			function(p) return far_from(p, events, 100) and far_from(p, groups, 80) end,
-			function(p) return far_from(p, events, 100) end,
-		}, hostile)
-	local tries = math.min(#candidates, FLASH_O_TRIES)
-	local pick
-	for _, d in ipairs(FLASH_DS) do
-		for i = 1, tries do
-			local c = candidates[i]
-			local flash = flash_spot(c.vid, c.p, d)
-			local t_vid, t, notes
-			if flash then t_vid, t, notes = target_spot(c.vid, c.p, groups) end
-			if t_vid then
-				pick = {o = c, t_vid = t_vid, t = t, notes = notes, flash = flash, tried = i}
-				break
-			end
-		end
-		if pick then break end
-	end
-	for i = 1, pick and 0 or tries do
-		local c = candidates[i]
-		local t_vid, t, notes = target_spot(c.vid, c.p, groups)
-		if t_vid then
-			pick = {o = c, t_vid = t_vid, t = t, notes = notes, tried = i}
-			break
-		end
-	end
-	if not pick then return #candidates == 0 and "no_O" or "no_T" end
-
-	local o_vid, o = pick.o.vid, pick.o.p
-	if pick.o.tier > 1 then say("relaxed spot=O groups_near=1") end
-	if pick.o.hidden < #hostile then say("relaxed spot=O hidden=%d/%d", pick.o.hidden, #hostile) end
-	for _, note in ipairs(pick.notes) do say("relaxed spot=T %s", note) end
-	local t_vid, t = pick.t_vid, pick.t
-	spots.O, spots.T, spots.vids.O, spots.vids.T = o, t, o_vid, t_vid
-	say("spot name=O x=%.1f y=%.1f z=%.1f from_actor=%.0f tried=%d of=%d", o.x, o.y, o.z, flat_dist(o, actor),
-		pick.tried, tries)
-	say("spot name=T x=%.1f y=%.1f z=%.1f from_O=%.0f", t.x, t.y, t.z, flat_dist(t, o))
-	spawn_held("stalker_sim_squad_veteran", first_section("sim_default_stalker_3", "sim_default_stalker_2"),
-		o_vid, "O")
-	local t_id = spawn_npc(first_section("sim_default_bandit_2", "sim_default_bandit_1"), t_vid)
-	if t_id then tag(t_id, "T") ids.T[1] = t_id end
-
-	-- F now, so it is online, held, armed and stripped of its torch long before its burst.
-	local flash = pick.flash
-	if not flash then
-		say("error no_flash_spot tried=%d", tries)
-		return
-	end
-	local f_vid, f = flash[1], flash[2]
-	spawn_held("stalker_sim_squad_advanced", first_section("sim_default_stalker_2", "sim_default_stalker_1"),
-		f_vid, "F")
-	spots.F, spots.vids.F = f, f_vid
-	if flash[3] ~= FLASH_DS[1] then say("relaxed spot=F want=%d", flash[3]) end
-	say("spot name=F x=%.1f y=%.1f z=%.1f from_O=%.0f want=%d from_actor=%.0f", f.x, f.y, f.z, flat_dist(f, o),
-		flash[3], flat_dist(f, actor))
-	add_gunner("F", aim_away(f, o, actor, 15))
-	gunners.F.ready_at, gunners.F.fire_at = 78, 80
-end
-
--- Releases every torch the NPC carries; the count of those released.
-local function strip_torches(npc)
-	local torches = {}
-	npc:iterate_inventory(function(_, item)
-		if item:section() == "device_torch" then torches[#torches + 1] = item:id() end
-	end, npc)
-	local released = 0
-	for _, id in ipairs(torches) do
-		local se = alife():object(id)
-		if se then
-			alife():release(se, true)
-			released = released + 1
-		end
-	end
-	return released
-end
-
--- T: invulnerable, no torch, crouched and still under script control until its torch is switched on. It faces O, so
--- its torch shines at O: the frontal case of B1 (r1i: T faced away from O on its spawn heading, its lamp glowed side-on
--- and O took 6.2 s to identify it; r1h faced O by chance, 0.67 s). Its hold is a walk to its own spot (see
--- command_gunner).
-local target_ready
-local function prepare_target()
-	local target = online(ids.T[1])
-	if not target or target_ready then return end
-	target_ready = true
-	target:invulnerable(true)
-	strip_torches(target)
-	target:script(true, "qa_ai")
-	-- A crouch needs a mental state other than free (stalker_movement_manager_base asserts it), and a scripted
-	-- action sets the body before the mind: the mind goes first on its own.
-	target:set_mental_state(anim.danger)
-	local act = entity_action()
-	act:set_action(anim(anim.danger))
-	act:set_action(move(move.crouch, move.walk, move.line, target:position()))
-	if spots.O then act:set_action(look(look.point, vector():set(spots.O.x, spots.O.y + 1.6, spots.O.z))) end
-	act:set_action(cond(cond.time_end, 120000))
-	target:command(act, false)
-	say("target_ready id=%d", target:id())
-end
-
--- O stands where it was put, a calm sentry. Until the night falls it faces away from T, so its meter starts from
--- zero in the dark; then it looks at T's spot, so the test is the frontal case.
-local function command_observer(o, point)
-	if o:get_script() then o:script(false, "qa_ai") end
-	o:script(true, "qa_ai")
-	local act = entity_action()
-	act:set_action(anim(anim.free))
-	act:set_action(move(move.standing, move.walk, move.line, o:position()))
-	act:set_action(look(look.point, point))
-	act:set_action(cond(cond.time_end, 120000))
-	o:command(act, false)
-end
-
-local observer_ready
-local function prepare_observer()
-	local o, target = online(ids.O[1]), online(ids.T[1])
-	if not (o and target) or observer_ready then return end
-	observer_ready = true
-	local away = vector():set(o:position()):mul(2):sub(target:position())
-	command_observer(o, away)
-	say("observer_ready id=%d facing=away", o:id())
-end
-
-local function observer_face_target()
-	local o, target = online(ids.O[1]), online(ids.T[1])
-	if not (o and target) then return end
-	command_observer(o, target:position())
-	say("observer_facing target=T")
-end
-
--- After the torch trial O turns to F's spot, so the flash is in its view cone (at eye height: F's muzzle).
-local function observer_face_flash()
-	local o = online(ids.O[1])
-	if not (o and o:alive() and spots.F) then return end
-	command_observer(o, vector():set(spots.F.x, spots.F.y + 1.4, spots.F.z))
-	say("observer_facing target=F")
-end
-
-local function jump_to_night()
-	local h, m = level.get_time_hours(), level.get_time_minutes()
-	local minutes = ((25 * 60) - (h * 60 + m)) % (24 * 60)
-	level.change_game_time(0, math.floor(minutes / 60), minutes % 60)
-	level.set_weather(level.get_weather(), true)
-	say("night from=%02d:%02d added_min=%d", h, m, minutes)
-end
-
-local torch_given, torch_lit
-local function torch_on()
-	local target = online(ids.T[1])
-	if not target then return end
-	if not torch_given then
-		torch_given = true
-		give(target:id(), "device_torch", 1)
-		return
-	end
-	local torch = target:object("device_torch")
-	if torch and not torch_lit then
-		-- DA's night torch rule may have lit it already; the parser needs the moment either way.
-		if not torch:attachable_item_enabled() then torch:enable_attachable_item(true) end
-		torch_lit = true
-		-- How squarely T's heading points at O (1 = straight at O): the lamp's glow toward O follows it.
-		local o, facing = online(ids.O[1]), -2
-		if o then
-			local to_o = vector():set(o:position()):sub(target:position())
-			to_o.y = 0
-			local heading = vector():set(target:direction())
-			heading.y = 0
-			if to_o:magnitude() > 0.01 and heading:magnitude() > 0.01 then
-				facing = to_o:normalize():dotproduct(heading:normalize())
-			end
-		end
-		say("torch_on id=%d facing=%.2f", target:id(), facing)
-	end
-end
-
-local function poll_awareness(observer, target, name)
-	local value = observer:ai_awareness(target)
-	local key = observer:id() .. ":" .. target:id()
-	local last = awareness_seen[key]
-	if not last or math.abs(value - last) >= 0.1 or (value >= 1) ~= (last >= 1) then
-		awareness_seen[key] = value
-		say("awareness npc=%d role=%s target=%s value=%.2f see=%d", observer:id(), roles[observer:id()] or "-", name,
-			value, observer:see(target) and 1 or 0)
-	end
-end
-
 local WATCH = {"A", "A4", "B", "C", "C4", "Cp", "E"}
-local observer_dead
 
 local function poll(now)
 	local actor = db.actor
@@ -1369,29 +999,9 @@ local function poll(now)
 		local s = online(ids[name][1])
 		if e and s and e:alive() then poll_belief(e, s, name) end
 	end
-	local o, target, f = online(ids.O[1]), online(ids.T[1]), online(ids.F[1])
-	-- A dead observer is logged once and no longer polled (see() of a dead NPC is a script error).
-	if o and not o:alive() and not observer_dead then
-		observer_dead = true
-		say("observer_dead npc=%d", o:id())
-	end
-	if o and target and o:alive() then
-		poll_belief(o, target, "T")
-		poll_awareness(o, target, "T")
-	end
-	-- O's meter on F too: the flash's cue can identify F in the update that processed the flash, and sight then
-	-- replaces the flash's estimate before any poll reads it (r1l).
-	if o and f and o:alive() then
-		poll_belief(o, f, "F")
-		poll_awareness(o, f, "F")
-	end
-	for _, name in ipairs({"S1", "S2", "F"}) do
+	for _, name in ipairs({"S1", "S2"}) do
 		local shooter = online(ids[name][1])
-		if shooter and shooter:alive() then
-			local before = rounds_by[shooter:id()] or 0
-			poll_shots(shooter)
-			if name == "F" and (rounds_by[shooter:id()] or 0) > before then log_flash_view("shot") end
-		end
+		if shooter and shooter:alive() then poll_shots(shooter) end
 	end
 end
 
@@ -1411,7 +1021,7 @@ end
 
 local function final()
 	local actor = db.actor
-	for _, id in ipairs(all_ids({"A", "A4", "B", "C", "C4", "Cp", "E", "O"})) do
+	for _, id in ipairs(all_ids(WATCH)) do
 		local npc = online(id)
 		if npc then dump_belief(npc, actor, "actor") end
 	end
@@ -1469,49 +1079,14 @@ local function step()
 			gunners.S2.ready_at, gunners.S2.fire_at = t + 2, t + 3.5
 			stage = "trials_done"
 		end
-	elseif stage == "trials_done" and t >= 62 then
-		local failed = night_layout()
-		if failed then say("error night_layout=%s", failed) end
-		stage = "night_wait"
-	elseif stage == "night_wait" and t >= 65 then
-		jump_to_night()
-		observer_face_target()
-		stage = "night"
-	elseif stage == "night" and t >= 75 then
-		torch_on()
-		-- A T that never came online must not hold the run past its done line.
-		local target = online(ids.T[1])
-		if (torch_given and target and target:object("device_torch")) or t >= 78 then stage = "torch" end
-	elseif stage == "torch" then
-		torch_on()
-		if t >= 78 then
-			observer_face_flash()
-			stage = "flash"
-		end
-	elseif stage == "flash" and t >= 90 then
+	elseif stage == "trials_done" and t >= 72 then
 		stage = "end"
 		final()
 	end
 
 	if stage ~= "wait" then
-		for _, role in ipairs({"S1", "S2", "F"}) do update_gunner(role, t) end
-		close_flash_window(t)
-		prepare_target()
-		prepare_observer()
+		for _, role in ipairs({"S1", "S2"}) do update_gunner(role, t) end
 		log_radios()
-	end
-	-- A sim NPC's items come online after it and DA lights a carried torch at night (r1g: T was found by its own
-	-- torch 5 s after dark), so T stays stripped until its torch is handed over, and F for good (a lit F is seen, and a
-	-- flash from a shooter in sight is no news).
-	if target_ready and not torch_given then
-		local target = online(ids.T[1])
-		local released = target and strip_torches(target) or 0
-		if released > 0 then say("torch_stripped id=%d n=%d", target:id(), released) end
-	end
-	local f = online(ids.F[1])
-	if f and f:alive() then
-		local released = strip_torches(f)
-		if released > 0 then say("torch_stripped id=%d role=F n=%d", f:id(), released) end
 	end
 	if now >= next_poll and stage ~= "wait" then
 		next_poll = now + 100

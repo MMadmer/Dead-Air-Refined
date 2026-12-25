@@ -7,23 +7,17 @@ stalkers: they perceive and remember by the new rules, with a "dumb" profile and
 Status: implemented and built; the final test stage has not passed yet. Every fairness, communication, save and
 stability check passes. The think-time budget is met on average (0.28-0.39 ms per frame in the faction fights), but
 single NPC updates exceed it in most 5 s periods (0.9-1.3 ms at worst), and in a hot fight so do the knowledge and
-senses parts. The mercenaries' coordination, the cover share over layouts and the search pair's spacing are open, and
-the muzzle flash's last fix (the line to the shooter's head when his muzzle is hidden) is built but not measured (see
+senses parts. The mercenaries' coordination, the cover share over layouts and the search pair's spacing are open (see
 "Measured results" and "Known limits").
 
 ## What changed in play
 
 - **Nobody knows where you are for free.** A stalker acts on you only through its own eyes and ears, a hit, a bullet
-  cracking past, a muzzle flash or a lamp - or because somebody told it. Everything except its own sight is a rough
+  cracking past - or because somebody told it. Everything except its own sight is a rough
   estimate that grows staler every second. There is no shared squad memory and no faction-wide alarm.
-- **Being noticed takes time.** Awareness builds up with distance, light, your stance, foliage in between, the edge of
-  the NPC's field of view and its rank; a calm NPC is 2.5 times slower than an alert one. Stalkers see as far as the
-  weather's fog allows, whatever the player's own view distance is.
-- **They listen.** Footsteps by gait, ground and carried weight, landings, reloads, torch clicks, eating and medkits,
-  gunshots (a suppressor is quieter and much harder to locate), voices. Walls muffle, rain drowns quiet sounds,
-  gunfire masks footsteps.
-- **Light gives you away.** Muzzle flashes are seen from 80 m by day and 300 m at night (never with a suppressor); a
-  lamp pointed at an NPC betrays its carrier from far away at night, and even its lit spot does.
+- **Stealth is Dead Air's.** What a stalker sees and hears is decided by the original game's rules and numbers: distance,
+  light and fog, your speed, your torch, the noise of your steps and shots. The new part begins after that: what it does
+  with what it noticed.
 - **They talk, and you can hear it.** Shouts carry as far as the sound does, hushed words only up close, radios only
   between carriers of the same squad (with a squelch you hear within 8 m of a carrier), hand signals only between men
   who see each other, PDA texts slowly. News takes at least 250 ms and usually 1-5 s, and describes a spot, not you:
@@ -53,16 +47,16 @@ Every part of the AI is bound by these rules; a failed fairness check is fixed a
 
 | Id | Rule |
 |---|---|
-| F1 | Perception only: an NPC acts on a target only through its own senses (vision, hearing, hit, near miss, light, muzzle flash) or a physical message. |
+| F1 | Perception only: an NPC acts on a target only through its own senses (vision, hearing, hit, near miss) or a physical message. |
 | F2 | Per-NPC knowledge: every stalker keeps its own beliefs; no shared memory pool is read for a stalker's decision. |
 | F3 | Estimates, not truth: every non-visual observation and every message carries a position estimate with an error; the real position is read only while the target is in the NPC's own vision this update. |
 | F4 | No aim without sight: aim point and lead come from the belief when the target is not visible. |
 | F5 | No fire without line of sight, except honest suppression: a profile with `supp_window_s > 0` may fire bursts at its own last-seen point (never refreshed from truth, never at a reported-only spot) within that window, with an automatic weapon or a rifle, counted as suppression. |
-| F6 | Reaction time: identification takes an awareness meter; the first aimed shot waits `react_ms`; aim settles over `settle_s`. |
+| F6 | Reaction time: the first aimed shot waits `react_ms`; aim settles over `settle_s`. |
 | F7 | Physical communication: radio only between carriers on their own net; voice and hushed voice through the real sound system; gestures need line of sight and short range; PDA text is slow. Involuntary cries carry no estimate of the attacker. A report's target id only binds it to its entity; the object's position is never read. |
 | F8 | Latency: nothing is learned on the frame it happens; at least 250 ms from observation to delivery. |
-| F9 | Symmetry: loud callouts are audible to the player, radio squelch near carriers; muzzle flash and lamps work for NPCs and the actor alike. |
-| F10 | No omniscient helpers in scripts: no weight or torch detection without line of sight, no corpse -> live actor position, no "one hit and the whole squad knows", no faction-wide first-contact broadcast. |
+| F9 | Symmetry: loud callouts are audible to the player, radio squelch near carriers. |
+| F10 | No omniscient helpers in scripts beyond what base Dead Air notices of the actor (his load and his torch near by): no corpse -> live actor position, no "one hit and the whole squad knows", no faction-wide first-contact broadcast. |
 | F11 | Unknown data never crashes and never cheats: a missing profile falls back to `ai_profile_default`, a switched-off feature to the stock behaviour, never to omniscience. |
 
 ## Factions and ranks
@@ -102,79 +96,44 @@ experienced ranks on the best tier (`sim_default_csky_4`).
 
 ### Vision
 
-- **Awareness meter.** While the vision rays reach an object inside the view distance, its awareness rises per second
-  by `intensity / visibility_threshold x rate_<danger|free> x detect_rate x band_rate x peripheral x stance x close x
-  concealment`, plus lamp and muzzle-flash cues. `intensity` is the stock visibility value of one time quantum, i.e.
-  the Lua hook `visual_memory_manager.get_visible_value` (same arguments) or the stock formula; a hook value at or
-  above the threshold still means "seen at once". Unseen, awareness decays, but not below `reacquire` for a target
-  identified within 8 s. `identify` (1.0) sets the engine's visible flag; `suspicious` (0.35) gives a danger at a
-  rough spot whose error shrinks from 15 m to 2 m as awareness grows. The HUD "being noticed" indicator and the Lua
-  `not_yet_visible_objects` values show awareness in the stock units.
-- **Calibration targets** (danger state, daylight, target in the open, frontal, <= 80 m): R1 1.0-1.8 s, R2 0.7-1.2 s,
-  R3 0.45-0.8 s, R4 0.3-0.6 s; calm x2.5. A crouching target multiplies the rate by 0.6.
-- **Sight range.** DA's weathers keep `fog_density = 1` even in clear air, and with `[stalker] fog_density_factor = 12`
-  the stock formula cut every NPC's view to 1/13 (stock NPCs saw 20-38 m and hid it behind instant detection). An AI
-  stalker's view now ends where the renderer's fog does, `fog_near + fog_sight x (fog_far - fog_near)`
-  (`[ai_awareness] fog_sight = 0.7`); the player's view-distance setting no longer changes it. Bodies the player's
-  camera never drew have no computed brightness, so `daylight_lum` (0.6 x (1 - darkness)) is their floor, and a
-  brightness the renderer has not refreshed since the environment darkened (a body last drawn by day) darkens with the
-  environment's light.
-- **Line of sight.** Stalker vision rays, the friendly-fire ray and the look-out ray test back faces as bullets do, so
-  an NPC sees and aims through exactly what bullets pass. Foliage and fences slow recognition by their transparency
-  product; below `opaque_below` (0.05) a ray is blocked. A combat stalker re-traces its selected enemy on the tick
-  between vision traces, so a target that ducks out of sight stops being "visible" one update earlier.
-- **Identified targets cost no meter maths.** In range an identified target stays identified whatever a glimpse's
-  intensity is, so its intensity (the Lua hook, a call per object and update) is not computed; it is again once the
-  meter has fallen below `identify`.
+The eyes of a stalker are Dead Air's own, checked against the original executable: the range (`eye_range` cut by the far
+plane and by `fog_density_factor x fog_density`), the rays (front faces only, every second look), the vision sections by
+rank, the brightness of the target, its speed, and the value a look gives. A look *sets* that value, it does not add up;
+the target is seen once it reaches `visibility_threshold`, at once inside `always_visible_distance`. The base game's
+`visual_memory_manager.get_visible_value` answers for the formula, the actor's torch bonus included, and a mod that
+replaces that script or the vision keys changes the sight of every stalker as it did in the original game. Awareness as
+the HUD and `npc:ai_awareness` show it is that value over the threshold.
+
+What an NPC *does* with a sighting is this lane's: an unseen enemy is a belief, not a live position (see Knowledge). The
+friendly-fire ray and the look-out ray also test back faces, as bullets do, so an NPC does not fire at a wall it stands
+behind.
+
+Up to 1.6.8 stalkers had an awareness meter of their own and a view as long as the renderer's fog, several times as far
+as Dead Air's. Stealth did not work with it, so it was removed together with the lamp and muzzle-flash cues.
 
 ### Hearing
 
-Every heard sound, engine sound events and the noise bus alike, goes through one function: the profile's `hear_gain`,
-one static occlusion ray per source (the materials' sound occlusion over up to 3 faces, floored at 0.25 because sound
-bends around corners, charged to the ray budget; kept for 16 sources per hearer, 2 s, 4 s for a hearer beyond
-`lod_near_m`, while the source stays within 2 m + 8 % of its distance: a far source barely turns the line), rain as a
-subtracted noise floor (`rain_mask`: quiet
-sounds drown, shots do not), then the NPC's own adaptive threshold (a loud sound masks quieter ones for a while).
-Above the threshold the NPC gets a position **estimate** (error model below); the sound memory stores the estimate,
-never the source's position. A gunshot no longer creates a fake hit carrying the shooter's exact position. A sound
-playing more than 6 m from its source object (ricochet, whine) marks only its own spot. A burst is one observation:
-the next rounds (and impacts) of the same source from about the same spot within `heard_repeat` (250 ms, 2 m) reuse
-the estimate of the first instead of making a new one per round; a calm NPC beyond `lod_near_m` takes a distant
-fight's gunfire as one observation per source and `heard_repeat_far` (1 s, 6 m), its first shot at once. One NPC
-update takes at most `stimuli_per_update` (8) queued noises, flashes and near misses, oldest first, and casts at most
-`pre_rays` (2) new rays for them and its look for lamps (a look that falls due keeps one); a stimulus that needs a
-new ray beyond that waits for the next update (K11: a night update with eight stimuli and a look took 1.2 ms); after
-its first stimulus an update takes more, and looks for lamps, only within `pre_budget_us` (150 us).
+The ears are Dead Air's too: the engine's sound events (steps by ground and gait, shots, reloads, voices, items), their
+power by distance, volume and what stands between, the creature's `sound_perceive_section` and its adaptive threshold (a
+loud sound masks quieter ones for a while). Steps are heard, by creatures and by the player, up to 200 m from the camera
+if the sound itself carries that far, as in the original.
 
-**Noise bus.** What a human's body and hands do reaches the AI as explicit noises: steps (gait: crouch 0.12, walk
-0.35, run 0.7, sprint 1.0, in place 0.12; x the ground surface from `[ai_noise_surface]`; x load: +0.015 per kg above
-25 kg), the actor's landings (0.9), weapon reloads (0.5), torch clicks (0.2), eating, medkits and bandages
-(`[ai_script] item_use_loudness`), and `level.ai_noise`. A noise of loudness L is heard in silence within L x 36 m
-(steps, landings) or L x 40 m (everything else), with an inverse-square fall-off inside that radius. Friends' noises
-are not queued. While the bus is on, the engine's step, reload and torch sound events of humans are ignored by the AI
-(one source per stimulus kind; scripts' `callback.sound` still gets them); gunshots, voices, impacts, explosions and
-the grenade pin stay engine sounds.
+What is heard gives a position **estimate** (error model below) instead of the source's place; the sound memory stores
+the estimate, and a gunshot creates no hit with the shooter's exact position. A sound playing more than 6 m from its
+source object (ricochet, whine) marks only its own spot. A burst is one observation: the next rounds (and impacts) of the
+same source from about the same spot within `heard_repeat` (250 ms, 2 m) reuse the estimate of the first; a calm NPC
+beyond `lod_near_m` takes a distant fight's gunfire as one observation per source and `heard_repeat_far` (1 s, 6 m), its
+first shot at once.
 
-### Light
+`level.ai_noise` lets a script make a noise that has no sound. A noise of loudness L is heard in silence within L x 36 m
+(`step`, `landing`) or L x 40 m (every other kind), with an inverse-square fall-off inside that radius; the hearer's
+threshold and what stands between shrink it. Friends do not hear it.
 
-`darkness` (0 day .. 1 night) is the larger of the weather's (its brightness between `ambient` 0.6 and 0.15) and the
-clock's (`night_hours`: dark from 21:00 to 04:30, fading in from 19:30 and out until 06:00): Dead Air's nights keep a
-blue sky colour as bright as an overcast day, so the weather alone left a night half dark. A muzzle flash is seen by
-stalkers whose view cone holds it within 80 m by day to 300 m by night with a line of sight to the muzzle or, when that
-exact point is hidden, to the shooter's head it lights (none with a suppressor; one event per shooter per 0.5 s): a
-`muzzle_flash` estimate at the point seen, an attack danger and faster recognition of the shooter. The muzzle alone
-was not enough: the fire point of a third-person weapon was hidden from every observer of a shooter in clear view
-(K13), and the engine itself fires an NPC's rounds from his eye.
-A lit lamp glows toward an observer by the beam's angle (0.3 side-on to 1.5 straight at him, nothing pointing away)
-over 15 m by day to 150 m by night: the glow speeds up recognition of its carrier (crouching does not hide a lamp),
-a strong enough glow in view gives a `flashlight` estimate, and at night the patch the beam lights, seen within 60 m,
-gives one with the beam length added to the error. One look for lamps (every 0.5 s) takes the geometry of every lamp
-first (glow toward the NPC, the lit spot in view); the lamps facing the NPC are judged first, brightest first, then
-the lit spots round the level's lamps from where the last look stopped. A look asks who carries a lamp (relation, own
-sight) for at most `torch_scan_checks` (8) lamps and casts at most `torch_scan_rays` (4) rays and what the update's
-`pre_rays` leave, the shared refresh of a beam's spot included (a night with every NPC's torch lit made one look cost
-~1 ms); a look with no ray left waits for the next update; the lamps facing the NPC a capped
-look left come first in the next one. This replaces DA's direction-less torch bonus in `visual_memory_manager.script`.
+### Darkness
+
+`level.ai_darkness()` (0 day .. 1 night), read by drivers and scripts and not by sight, is the larger of the weather's
+(its brightness between `ambient` 0.6 and 0.15) and the clock's (`night_hours`: dark from 21:00 to 04:30, fading in from
+19:30 and out until 06:00): Dead Air's nights keep a blue sky colour as bright as an overcast day.
 
 ### Hits, near misses, suppression
 
@@ -216,13 +175,11 @@ the error by `1 + 1.5 x (1 - clarity)`.
 | Source | Error |
 |---|---|
 | seen | 0 while seen |
-| heard_shot | 3 + 0.08 d; x2 suppressed; x(1 + occlusion); x(1.5 - hear_skill) |
+| heard_shot | 3 + 0.08 d; x2 suppressed; x(1.5 - hear_skill) |
 | heard_step | 2 + 0.12 d (same multipliers) |
 | heard_reload, heard_item, heard_voice | 2 + 0.10 d |
 | hit (shooter unseen) | direction +-(5 + 20 x (1 - hear_skill)) deg, distance +-40 % |
 | near_miss | direction +-25 deg, distance prior 20-80 m |
-| muzzle_flash | 1 + 0.02 d |
-| flashlight | 2 + 0.05 d |
 | report_* | sender's error + age growth + `describe_k x d(sender, spot)`, quantised: voice and hushed 0.15 / 5 m, gesture 0.2 / 5 m, radio 0.1 / 10 m, PDA and HQ 0.1 / 25 m |
 | witness | the friend's aim or facing +-30 deg, distance prior 30-60 m |
 | script (rumour) | 25 m |
@@ -280,7 +237,7 @@ no estimate of the attacker: hearers learn only that a mate is hurt or dead at t
 
 | Channel | Who sends | Who receives | Time |
 |---|---|---|---|
-| voice | `voice = loud` or `auto` on barking tiers | every non-hostile NPC that hears the line above its threshold (occlusion, rain, gunfire masking) | line length + `understand_ms` (x1.5 when masked) |
+| voice | `voice = loud` or `auto` on barking tiers | every non-hostile NPC that hears the line above its threshold (occlusion, gunfire masking) | line length + `understand_ms` (x1.5 when masked) |
 | hushed | silent tiers, `voice = hushed` | the same, at `hushed_volume` 0.3 (about 10-15 m) | line length + `understand_ms` x1.5 |
 | gesture | band >= `gestures` | non-hostile NPCs within 25 m that see the sender within 120 degrees of their facing and whom it sees | 400-800 ms + `understand_ms` |
 | radio | carriers | carriers of the same sim squad, level-wide; squelch and radio voice audible 8 m around sender and receivers, enemies included | `decide_ms` + key 300-600 ms + message 600-2000 ms + `understand_ms` |
@@ -444,8 +401,9 @@ calm with its present squad as the baseline).
   Duty and the mercenaries hand over to the next in rank after 3-6 s (`[ai_modifiers] leader_handover`), the others
   at the next calm.
 - **Breaking** needs a selected enemy and one of: heavy losses (`break_cas`) while not winning; clearly outmatched
-  (`break_ratio`) under threat for a while; terrified. Armour, wounds, the leader alive or known dead and a sworn enemy
-  shift the thresholds.
+  (`break_ratio`) under threat for a while; terrified. The last two only for a man who has lost a mate or knows of more
+  enemies than there are men on his side: one who has lost nobody and stands man to man fights on, wounded or not, and
+  is worried at worst. Armour, wounds, the leader alive or known dead and a sworn enemy shift the thresholds.
 - **Retreat styles** (`rout_style`): **orderly** - bound cover to cover away from the believed enemy toward the last
   calm spot, firing back, announcing `fall_back`; **scatter** - each runs at its own angle, no fire, drops into cover
   once out of sight; **relocate** (fanatics) - a cover to the side, never farther from the enemy; **surrender** - the
@@ -480,7 +438,7 @@ step; at most `plan_builders` (4) builds run at once and one its owner stopped a
 `plan_build_stale_s` (2 s). The same spots come out as from a build in one piece. A searcher whose plan waits holds
 and watches for an update. The per-squad step runs the search part at the next member's update, not in the same one.
 
-A suspicion (a glimpse, a heard shot or step, a hit, a report) becomes a danger at the NPC's own estimate. By the
+A suspicion (a heard shot or step, a hit, a report) becomes a danger at the NPC's own estimate. By the
 profile's `investigate`: `pair` - one goes, a mate covers it, a leader sends two men; `single` - the first one done
 holding goes and says so; `none` - wait in cover and call out; `advance` - straight at the source (Monolith). A danger
 farther than `investigate_reach_m` (100 m) is watched from where the NPC stands whatever the style but `advance`, and out
@@ -492,16 +450,14 @@ rookies' village after one man was seen on the hill by it.
 
 `dead_air_x64_ai.script` (auto-started) wraps base DA scripts at run time and keeps each original, so
 `ai_feature scripts 0` restores base DA behaviour without a reload. It never forks a DAR2 file. Overlay copies:
-`xr_combat_ignore.script` and `visual_memory_manager.script` (the function bodies themselves were the leaks) and
-`configs\ai_tweaks\xrs_kill_wounded.ltx` (`duty` -> `dolg`). Loose `gamedata`, JSGME and XMS modules still win over
+`xr_combat_ignore.script` (the function's body itself was the leak) and `configs\ai_tweaks\xrs_kill_wounded.ltx` (`duty` -> `dolg`). Loose `gamedata`, JSGME and XMS modules still win over
 them.
 
 - Hostility towards the actor spreads only by perception and reports: the victim, NPCs of its community that see the
   actor at that moment, and NPCs told by a member of their own community (`[ai_script] hostility_kinds`). DA's 100 m
   first-contact broadcast is gone; the 25 m corpse reaction stays.
-- Removed leaks: `xr_danger`'s inventory-weight and torch detection, reactions aimed at a danger source's live
-  position, the corpse -> actor position, the heard attack danger at the raw sound spot (now only where the NPC's own
-  senses placed the source within `hear_danger_fresh_ms`). Fight-from-cover, friendly-fire and camper holds face
+- What `xr_danger` notices of the actor is base Dead Air's: his load and his torch near by, an attack heard within 30 m.
+- Removed leaks: reactions aimed at a danger source's live position, the corpse -> actor position. Fight-from-cover, friendly-fire and camper holds face
   unseen enemies at their memory position; corpse looters and executioners must see the body or the wounded man;
   "the enemy sees me" checks use `ai_enemy_sees_me`.
 - `xr_combat_ignore.is_enemy` range caps (DA's 150/100/75/60 m) measure the NPC's memory position of the enemy, not
@@ -526,8 +482,8 @@ them.
 2. `ask_sight()` - the look of this update, taken beside the picture ("Sight" below); its findings are read in step 5 of
    the next update.
 3. `process_enemies()` - a fighting friend becomes a witness cue.
-4. `da_ai_pre_memory` - the NPC's stimulus inbox (noises, flashes, lamps, near misses) becomes estimates.
-5. `memory().update(dt)` - the awareness meter runs inside the visual memory, beliefs back the lookups.
+4. `da_ai_pre_memory` - the bullets that passed close by become estimates of the shooters.
+5. `memory().update(dt)` - the visual memory looks by the stock rules, beliefs back the lookups.
 6. `da_ai_post_memory` - knowledge (ageing, forgetting) -> comms (sender decisions, due deliveries) -> morale ->
    tactics (roles, fire intent) -> search; then the per-squad step, at most every 250 ms.
 7. `Think()` - the planner.
@@ -536,8 +492,8 @@ Other hooks: `da_ai_spawn` (end of `net_Spawn`, alive only: state, profile, radi
 `da_ai_destroy`, `da_ai_reload` (profile invalidation, hushed sound set), `da_ai_on_death`, `da_ai_on_hit` (the hit
 actually applied, after the Lua before-hit callback), `da_ai_update_cl` (the fire gate, decided on the main thread
 before the object handler is queued: with `mt_object_handler` the object handlers of different stalkers run in
-parallel, so nothing they reach may run Lua or touch another NPC's state), weapon shot, reload and fire-loop hooks,
-steps, torch switches, the bullet near-miss queue, and `da_ai_forget` when the objects of a game go
+parallel, so nothing they reach may run Lua or touch another NPC's state), the weapon's shot and fire-loop hooks,
+the bullet near-miss queue, and `da_ai_forget` when the objects of a game go
 (`CLevel::remove_objects`: the end of the level, and a saved game loaded over it).
 
 State: `CAI_Stalker` holds one `DaAi::NpcState*` (profile, sim squad id, band, radio trait and one pointer per part:
@@ -550,12 +506,11 @@ outside it and never deferred.
 Level of detail: at the start of each update an NPC is marked `distant` (farther than `[ai_config] lod_near_m`, 60 m,
 from the player's camera; the time between two updates is the engine scheduler's, `ENGINE_ARCHITECTURE.md`) and `calm` (no
 selected enemy). Only per-target refresh work is coarser for them: the script's enemy callback (3 s instead of 1 s),
-the belief ageing pass (1 s instead of 0.25 s), the occlusion ray cache (4 s instead of 2 s) and, for distant and
-calm hearers, the repeat window of a distant fight's gunfire (1 s, 6 m). Identification, first reactions, a new
+the belief ageing pass (1 s instead of 0.25 s) and, for distant and calm hearers, the repeat window of a distant fight's gunfire (1 s, 6 m). Identification, first reactions, a new
 target's first callback and every estimate's error model are the same at any distance.
 
 Code: `da_ai*.h` and `.cpp` of `src/xrGame/creature` (core, profiles, script bindings, and one set of files per part) and the hooks in the
-stalker, memory, sound, weapon, step, torch and bullet files.
+stalker, memory, sound, weapon and bullet files.
 
 ## Sight
 
@@ -580,10 +535,10 @@ These rays have no budget per frame, and none is put off. Only who has thought t
 bounds that: a frame gives the thinking 1.5 to 10 ms, the most overdue first, and what falls due together is spread over
 the frames that follow. A ray through a level of 1.5 million triangles takes about 3 us (`OPTIMIZATION_PLAN.md`), and the
 rays go over all threads. One put off would leave a sight older than its owner takes it to be. `rays_per_frame` is for the
-rays the AI of people casts besides (`Sense::los`, the lamps, the occlusion of sounds): those may wait. The suite
+rays the AI of people casts besides (`Sense::los`): those may wait. The suite
 `perception_bench` of the unit tests measures the rays of 100 eyes at 200 bodies.
 
-People meet back faces like bullets do, mutants do not. People and carried things are looked at by people; a mutant looks
+Nobody sees through a front face, and a back face stops no sight, as in the original. People and carried things are looked at by people; a mutant looks
 at its enemies and at bodies, and from its own kind around it learns whom they fight. `ai_use_old_vision 1` aims at the
 box around a body instead of its bones.
 
@@ -648,7 +603,7 @@ changes the NPC's community; the radio trait is never re-rolled.
 
 | Group | Keys |
 |---|---|
-| perception | `react_ms` (range), `react_idle_ms`, `settle_s`, `detect_rate`, `hear_skill`, `hear_gain`, `aim_head`, `lead_error`, `light_discipline` |
+| perception | `react_ms` (range), `react_idle_ms`, `settle_s`, `hear_skill`, `aim_head`, `lead_error`, `light_discipline` |
 | comms | `radio_chance` (R1..R4), `radio_leader_bonus`, `hq_relay` (0 = none, else min band), `hq_delay_s`, `voice` (`auto`/`loud`/`hushed`/`none`; auto = hushed when the NPC's own section leaves its combat bark keys empty), `gestures` (min band, 0 = never), `pda`, `decide_ms`, `understand_ms`, `callouts` |
 | tactics | `aggr`, `aggr_winning`, `winning_ratio`, `cover`, `flank`, `supp`, `supp_window_s`, `gren`, `peek`, `bounding`, `fire_on_order`, `return_fire_m` (m, 0 = cover first), `flank_fire` (the ordered flanker fires on the move), `roles` (`opportunist, suppressor, flanker, grenadier, rearguard`), `grenade_issue` (`item, count, chance`) |
 | morale | `courage`, `break_cas`, `break_ratio`, `leader_dead`, `rout_style` (`orderly`/`scatter`/`relocate`/`never`), `surrender`, `recover_s`, `fanatic`, `stamina` |
@@ -658,7 +613,7 @@ changes the NPC's community; the radio trait is never re-rolled.
 `[ai_rank_scale]`, `[ai_community_alias]`, `[ai_profile_by_character]`, `[ai_weapon_classes]`,
 `[ai_weapon_class_rules]`, `[ai_weapon_class_overrides]`, `[ai_weapon_class_rifle_old]`, `[ai_slug_ammo]`,
 `[ai_armour_classes]`, `[ai_armour_overrides]` (DA NPCs wear no outfit item, so the suit class is read from the visual's
-name), `[ai_errors]`, `[ai_awareness]`, `[ai_noise]`, `[ai_noise_surface]`, `[ai_light]`, `[ai_comms]`,
+name), `[ai_errors]`, `[ai_noise]`, `[ai_light]`, `[ai_comms]`,
 `[ai_comms_barks]`, `[ai_comms_voice]`, `[ai_comms_kinds]`, `[ai_comms_lines]`, `[ai_tactics]`, `[ai_morale]`,
 `[ai_morale_weapons]`, `[ai_morale_monsters]`, `[ai_modifiers]`, `[ai_search]`, `[ai_sworn_enemies]`, `[ai_script]`.
 
@@ -673,9 +628,6 @@ my_mod_sniper = ai_profile_army_sniper    ; a special character gets its own pro
 
 [ai_weapon_class_overrides]
 wpn_my_shotgun_rifle = rifle              ; a weapon the generic rules would misclass
-
-[ai_noise_surface]
-my_gravel     = 1.3                       ; step loudness of a new ground material
 
 [ai_profile_bandit_r1]
 react_ms      = 1400, 2000                ; one key of one band
@@ -704,7 +656,7 @@ rest for stalkers; any other object returns the neutral value:
 
 | Method | Returns |
 |---|---|
-| `npc:ai_awareness(obj)` | 0..1 (awareness / identify) |
+| `npc:ai_awareness(obj)` | 0..1: the value the eyes hold of it over the threshold at which it is seen; 1 while it is seen |
 | `npc:ai_belief_source(obj)` | source, 0 = none (table below) |
 | `npc:ai_belief_error(obj)` | metres at observation, -1 = no belief |
 | `npc:ai_belief_age(obj)` | ms, -1 = no belief |
@@ -724,15 +676,14 @@ rest for stalkers; any other object returns the neutral value:
 | `npc:ai_danger_near(pos, radius, since)` | the type of the nearest danger the NPC holds within `radius` of `pos`, perceived at or after `since` (`time_global`), else -1 |
 
 Sources (0-based): none, seen, heard_shot, heard_step, heard_reload, heard_item, heard_voice, hit, near_miss,
-muzzle_flash, flashlight, report_voice, report_hushed, report_radio, report_gesture, report_pda, report_hq, witness,
+muzzle_flash and flashlight (only beliefs of older saves), report_voice, report_hushed, report_radio, report_gesture, report_pda, report_hq, witness,
 script, restored, and what only mutants have: scent (near enough without eyes or ears), kin (told by the pack).
 
 Globals: `level.ai_noise(pos, loudness, kind, who)` with `kind` one of `step`, `landing`, `reload`, `grenade_draw`,
-`item`, `torch_click`, `impact`, `voice`, `shot`, `explosion` (loudness 1.0 = a sprint on neutral ground; `who` may be
-nil: an unattributed noise is a possible enemy to everyone who hears it); `level.ai_line_vis(from, to)` (the vision
+`item`, `torch_click`, `impact`, `voice`, `shot`, `explosion` (loudness 1.0 is heard within 36 m for steps
+and landings, 40 m otherwise; `who` may be nil: an unattributed noise is a possible enemy to everyone who hears it); `level.ai_line_vis(from, to)` (the vision
 transparency product of the AI's full-test static line between two points: 1 clear, 0 blocked, which is less than
-`[ai_awareness] opaque_below`; outside the ray budget); `level.ai_darkness()` (0 day .. 1 night, as the light
-sense reads it); `ai_stat(key)` (a counter's current value); `ai_feature_enabled(name)`.
+`[ai_light] opaque_below`; outside the ray budget); `level.ai_darkness()` (0 day .. 1 night); `ai_stat(key)` (a counter's current value); `ai_feature_enabled(name)`.
 
 Reports: `dead_air_x64_ai.subscribe_report(fn)` / `unsubscribe_report(fn)`; `fn(receiver, target, kind, channel,
 sender)` is called for a delivery, at most once per receiver and target per 2 s, with the kind and channel indices
@@ -761,7 +712,7 @@ percentile and the maximum per class and kind of work, `compare` aligns two trac
 object's own records and names the first difference of each. To compare two builds, make both traces from one save:
 `ai_replay 1`, `ai_trace_all 60 before.trace`, load the save. Off, the hooks cost one branch each.
 
-Feature names: `knowledge`, `awareness`, `concealment`, `full_los`, `hearing`, `noise`, `light`, `near_miss`, `comms`,
+Feature names: `knowledge`, `hearing`, `near_miss`, `comms`,
 `radio`, `doctrine`, `cover_score`, `roles`, `suppression`, `grenades`, `reaction`, `settle`, `morale`, `search`,
 `scripts`. A part switched off falls back to the stock path; beliefs keep being recorded, so switching it back on is
 seamless.
@@ -773,7 +724,7 @@ lines with the same prefix (under 1000 characters each). `p_*_us` are microsecon
 |---|---|
 | core | `npcs`, `squads`, `profile_default` (NPCs on the default profile), `rays`, `rays_deferred`, `p_total_us`, `p_max_us` (worst single NPC update), `p_max_pre_us`, `p_max_know_us`, `p_max_comms_us`, `p_max_morale_us`, `p_max_tactics_us`, `p_max_search_us`, `p_max_squad_us` (worst of each part of an NPC update: what `p_max_us` is made of), `p_max_comms_tx_us`, `p_max_comms_rx_us` (the comms part's sending and taking in; inside them `p_max_comms_snd_us` the sound starts, `p_max_comms_desc_us` the spot descriptions, `p_max_comms_msg_us` one delivery's handlers), `p_max_flank_us` (a flank route search step), `p_max_sq_comms_us`, `p_max_sq_tactics_us`, `p_max_sq_morale_us`, `p_max_sq_search_us` (each lane's part of the squad step) |
 | knowledge | `k_seen`, `k_heard`, `k_hit`, `k_report`, `k_rumour`, `k_restored`, `k_forgot`, `k_aim_fallback`, `k_blind_shot` (a shot at a target not in own sight outside suppression; must stay 0), `k_candidates`, `k_callback` (calls of the script's enemy callback), `p_know_us`, `p_know_cand_us` (its enemy-candidate part) |
-| senses | `s_identified`, `s_ident_ms`, `s_suspicious`, `s_noise_step`, `s_noise_reload`, `s_noise_shot`, `s_noise_shot_sil`, `s_flash` (flashes processed), `s_flash_q` (queued for an observer), `s_flash_x_period`, `s_flash_x_range`, `s_flash_x_view`, `s_flash_x_seen`, `s_flash_x_los`, `s_flash_x_wait` (the first rule that rejected a flash: the shooter's flash period per round, beyond the range at this darkness within the night's reach, out of the view cone, the shooter already in sight, no line to the muzzle nor the head, expired waiting for rays), `s_torch`, `s_near_miss`, `s_occluded`, `s_occlusion_rays` (new occlusion rays), `s_heard_err`, `s_retrace`, `p_sense_us` |
+| senses | `s_noise_shot`, `s_noise_shot_sil` (shots heard, of them with a suppressor), `s_near_miss`, `s_heard_err`, `p_sense_us` |
 | comms | `c_sent_<ch>`, `c_recv_<ch>` (voice, hushed, radio, gesture, pda, hq), `c_lat_voice_ms`, `c_lat_radio_ms`, `c_lat_min_ms`, `c_rep_err`, `c_net_lost`, `c_witness`, `c_relay`, `c_radio_npcs`, `c_radio_violation` (must stay 0), `c_deferred` (work left for the next update by the per-update shares), `p_comms_us` |
 | tactics | `t_shots`, `t_shots_supp`, `t_shots_oob`, `t_react_ms` (identification to the first command to fire at him over an unbroken sight; fire-on-order holds and out-of-band targets are left out), `t_react_due_ms` (the reaction the gate waited for, same samples), `t_react_base_ms` (its rolled `react_ms`), `t_cover_ms`, `t_combat_ms`, `t_open_m`, `t_flank`, `t_flank_role` (flank orders taken), `t_flank_noroute` (dropped: no covered route), `t_alt_advance` / `t_alt_grenade` / `t_alt_hold` (the leader found no covered flank route and chose this instead), `t_suppress`, `t_fallback`, `t_ambush`, `t_advance`, `t_grenade`, `t_return_fire` (exchanges started), `p_tactics_us` |
 | morale | `m_worried`, `m_panicked`, `m_retreat_orderly`, `m_retreat_scatter`, `m_relocate`, `m_surrender`, `m_leader_known`, `m_casualty_known`, `m_recovered`, `m_help_shout`, `p_morale_us` |
@@ -785,7 +736,7 @@ lines with the same prefix (under 1000 characters each). `p_*_us` are microsecon
 |---|---|
 | all AI code (`p_total_us`) with 16+ online stalkers in combat | average <= 0.5 ms per frame; `p_max_us` <= 0.4 ms for one NPC update |
 | each part | <= 0.15 ms per frame (knowledge, senses), <= 0.1 ms (others) |
-| new rays | 48 per frame, round-robin, deferred beyond; muzzle flash at most one event per shooter per 500 ms |
+| new rays | 48 per frame, round-robin, deferred beyond |
 | rays of the eyes | bounded by how many think in a frame ("Sight") |
 | memory | <= 4 KB per NPC, <= 2 KB per squad |
 | Lua | wrappers throttled per NPC (>= 250 ms), no loops over all online stalkers |
@@ -794,7 +745,7 @@ lines with the same prefix (under 1000 characters each). `p_*_us` are microsecon
 
 Final test stage, 29.09.2026 (nine rounds of runs; the four runs of K12: the faction fights `r2m`/`r2n`, the
 fairness and night trial `r1k` and the wall and search scenario `r4a9`; last K13's two fairness and night trials
-`r1l`/`r1m` for the muzzle flash and the pre step), Cordon (`foliage` save), up to 70 online NPCs
+`r1l`/`r1m` for the pre step), Cordon (`foliage` save), up to 70 online NPCs
 besides the scenario squads (since K12 the R1 and R4a probes keep the level's own creatures around them offline, R2
 those near its fights); scenarios and criteria in `TEST_RECORD.md` ("NPC AI"). Each row gives the latest measurement.
 
@@ -804,8 +755,6 @@ those near its fights); scenarios and criteria in `TEST_RECORD.md` ("NPC AI"). E
 | No fire through walls | all five shooters (three bandits, two mercenaries) saw the target before he stepped behind a wall; after it no bandit fired 0.75 s or more after losing sight of him, no mercenary fired unseen, nobody hit him unseen (five times, the last in K12's `r4a9`). The mercenaries' honest suppression at a wall was not exercised (they held fire) |
 | Heard-shot estimates | 17.9-21.4 m of error for a burst 100 m away in K13 (earlier 12.6-19.4 m); a suppressed burst 32.0 m (2.06x; earlier 1.8-2.0x) or not heard at all (both K13 runs); no report ever more precise than its sender's belief |
 | Steps | running at 15 m behind a calm loner made him suspicious, crouching at 15 m did not (five runs, the last two with the level's own NPCs kept away so the loner stayed calm) |
-| Night | the unlit crouched target at 40 m was not identified in 10 s of night; with its torch on and pointed at the observer it was identified 0.62 s after in the last run (0.12-0.47 s in K11-K13). A trial with the lamp side-on and the target's head behind a bush took 6.2 s: the glow follows the beam's angle, and foliage conceals. (A first attempt was void: DA hands its NPCs a torch at night, and the target was found by its own) |
-| Muzzle flash | a `muzzle_flash` estimate 0.11 s after the shot on the K6 build. K13 (before the last fix): at 120 m the flash was processed and its cue made the observer identify the shooter 0.10 s after the round; at 150 m, the observer facing the shooter 0.1 degrees off its gaze with a clear line to his weapon, all 8 observers the flash was queued for were rejected on the line to the weapon's exact fire point. Fixed (the shooter's head when the muzzle is hidden), not measured |
 | New game | the start level reached from fake_start; 27 online stalkers, every one on its community's profile |
 | No hive mind | another squad in the same smart terrain and agent group never learned of the actor; squad mates learned by voice 2.74-3.97 s after the hit; the far mate only by PDA (17.7-26.9 s after it) |
 | Radio | the far squad member got the radio report 3.00-4.23 s after the hit (window 1.6-5.5 s; 3.36 s in K12), the mates beside the victim the hushed words or the radio 2.3-3.6 s after it; the second army squad got the HQ report 48-65 s after the first report (51.2 s in K13), nothing before |
@@ -827,9 +776,9 @@ those near its fights); scenarios and criteria in `TEST_RECORD.md` ("NPC AI"). E
 
 - **Think time: one update over 0.4 ms in the last fight.** Every part now stays within its per-frame share
   (knowledge 0.053, senses 0.074 ms per frame in the last faction fight, 0.185 in all) and the worst updates of K11
-  are gone (the Lua enemy callback and the occlusion rays of distant NPCs by level of detail, the start of sounds at
-  the root, flank steps and spot plans by time budgets). One update of the last fight reached 0.44 ms: a senses pre
-  step of 0.41 ms, now capped by `pre_budget_us` (150 us after its first stimulus), not measured.
+  are gone (the Lua enemy callback of distant NPCs by level of detail, the start of sounds at
+  the root, flank steps and spot plans by time budgets). One update of the last fight reached 0.44 ms, 0.41 ms of it
+  in the part of the senses that has been removed since.
 - **`see` is bounded.** An NPC's `see` / `visible_now` of a live creature holds at most `sight_hold_ms` (0.75 s, the
   staleness the wall check allows) after its own last sighting; knowledge off keeps the stock rule. Corpses keep the
   stock rule too: the "flicker" once suspected in the wall scenario was the target's corpse.
@@ -843,9 +792,7 @@ those near its fights); scenarios and criteria in `TEST_RECORD.md` ("NPC AI"). E
 - **Cover share depends on the ground.** One random layout measures the spot more than the choice: in the last
   fight the army's spot lay on open ground (0.04 in contact) while the bandits' was covered (1.00); earlier the army
   ranged 0.09-1.00 over eight fights.
-- **Not measured on the final build**: the muzzle flash's last fix (K13 isolated the failure: the line went to the
-  weapon's exact fire point, hidden from every observer of a shooter in clear view; the line now falls back to the
-  shooter's head) and the mercenaries' honest suppression at a wall.
+- **Not measured on the final build**: the mercenaries' honest suppression at a wall.
 - `ai_feature all 0` restores the stock decisions at run time, but beliefs keep being recorded: it is a behaviour
   switch, not a zero-cost off switch.
 - **Reaction** is measured from identification to the first aimed-fire decision; distance, peripheral, fear and
@@ -860,7 +807,7 @@ those near its fights); scenarios and criteria in `TEST_RECORD.md` ("NPC AI"). E
 | Question | Decision and reason |
 | --- | --- |
 | Which sections of the data win | `dead_air_x64_ai.ltx` is merged into the settings before the modules' stage, so a module's section or `.ltxp` directive lands on top of it |
-| Changing the base game's scripts | Our own `dead_air_x64_ai.script` wraps them. Copies only where the function's body is the fault: `visual_memory_manager.script`, `xr_combat_ignore.script` and the data of `ai_tweaks/xrs_kill_wounded.ltx`. Loose files and modules still replace the copies |
+| Changing the base game's scripts | Our own `dead_air_x64_ai.script` wraps them. Copies only where the function's body is the fault: `xr_combat_ignore.script` and the data of `ai_tweaks/xrs_kill_wounded.ltx`. Loose files and modules still replace the copies |
 | New planners | None. Only plain operators and plain evaluators are added, and a world property is backed by an evaluator, never stored: a nested planner or a stored property shifts the planner's bytes in a save |
 | New danger types | None: the enum is exported to scripts and filtered by `xr_danger`. A suspicion is a sound danger with an estimated position |
 | Who leads a squad | The highest band alive, not the engine's commander, which is the lowest object id |

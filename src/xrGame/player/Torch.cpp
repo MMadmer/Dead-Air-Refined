@@ -1,6 +1,5 @@
 #include "StdAfx.h"
 #include "item/Torch.h"
-#include "level/da_ai.h"
 #include "player/Actor.h"
 #include "xrEngine/LightAnimLibrary.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -237,7 +236,6 @@ void CTorch::SwitchLamp(bool light_on)
 {
     m_switched_on = light_on;
     AimAnew();
-    da_ai_sense_on_torch(*this, light_on);
 
     if (light_trace_bone.c_str())
     {
