@@ -124,7 +124,8 @@ sun's accumulation, on the cascades' lists):
 | Vulkan | - | +0.4 ms |
 | The torch alone, a night's rain, DirectX 12 | - | +0.35 ms |
 
-The lamps' passes, the integration and the apply are in the `light_vol` slot; the lamps have not been measured in the game.
+The lamps' passes, the integration and the apply are in the `light_vol` slot; with the lamps
+of Jupiter's plant at 01:00 it is 0.81 ms (Vulkan, High, 2560x1440, an RTX 3070 Laptop), on Cordon by day 0.28 ms.
 
 ## 6. Knobs
 

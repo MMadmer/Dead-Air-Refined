@@ -226,14 +226,15 @@ archives of 1.6.7, 1.6.8, 1.7.0 are 247 to 256 MB; *before* is what a client of
 
 | Update | Before | Now |
 | --- | --- | --- |
-| A small fix: one rebuilt `xrGame.dll` (*) | 6 563 342 | 141 464 |
+| A small fix: the rebuilt `xrEngine.exe` of 1.7.0, 26 692 096 bytes | 11 706 776 | 256 952 |
+| The same in 1.6: one rebuilt `xrGame.dll` (*) | 6 563 342 | 141 464 |
 | A release's worth of changes in it (*) | 6 562 854 | 2 648 666 |
 | Both at once, by a chain of two patches (*) | 6 563 342 | 2 790 130 |
 | 1.6.x to 1.7.0: the engine as one program, new graphics libraries, 15 of 54 files | about 69 300 000 | 18 860 033 |
 
 (*) Measured with the library the game's code was before 1.7.0. Since then the whole
-engine is one `xrEngine.exe`, so a fix is a patch of that file; what it costs is
-not measured yet.
+engine is one `xrEngine.exe`, so a fix is a patch of that file: the first row, two builds
+of one day that differ by a changed rule of the particles and its place in the program.
 
 The check itself reads some 33 KB more: the ends of the two files. The packs were
 7.6, 5.1 and 63.9 MB.

@@ -531,12 +531,13 @@ models above. The records stay for the figures the models were judged against.
 
 ## The environment, the anomalies and who is inside (1.7.0)
 
-Nothing of the overhaul of the weather, the wind, the snow, the discharges, the anomalies, the volumes and the restrictions
-has been measured in the game: what it gains is expected, not achieved, until these runs are here with their numbers. Without
-the game `env_bench`, `trigger_bench`, `nav_bench` and the suite `openness` give the cost of the parts.
+The runs of 25.12.2026, Release, the QA rig on the player's settings (2560x1440, Extreme, DLSS Quality, ray tracing at
+Ultra; i7-11800H, RTX 3070 Laptop). The build before the overhaul loses the video driver while a level loads on this
+computer now, so its numbers are those of the days before. Without the game `env_bench`, `trigger_bench`, `nav_bench` and the
+suite `openness` give the cost of the parts.
 
 | Run | How | Result |
 | --- | --- | --- |
-| Time to load | `zaton` and `l05_bar` from one save each, the second load of each: the log's time of the load, `* [openness]` (made at every load), `* [snow]` (the first load cooks it), `restrictors: made` of the profile; the commit before the environment's against the head | To test: no longer than before |
-| Time of a frame | QA rig on the player's settings, 60 s each: a clear noon, and a storm with discharges among anomalies; the processor's frame with the zones of the environment, the volumes and the restrictors, the card's by `r__gpu_log 60` (`flash_map` in the frames a discharge begins) | To test: the clear noon is no dearer than before; in a storm the frame a discharge begins in stands out by no more than one far cascade of the sun |
-| Memory of the card | `r__vram_census` at the clear noon, in the first rain, in the storm and two minutes after it has dried | To test: 48 MB for the maps of the rain at 2048 while it falls or is wet, the map of the discharge while there are any, and neither at noon and after |
+| Time to load | `frame_cost` and `soak` (`qa_soak_loads = 8`): the sum of the log's phases, Cordon (`qa_pedro`) and Jupiter (`light_test`) | Pass: Cordon 9.3 s after a start and 3.1 s for each of eight loads that follow, Jupiter 10.4 s; the longest phase that was, 17.1 s, is 1.2 s |
+| Time of a frame | `frame_cost`: Cordon at a clear noon and in a storm, Jupiter at 01:00; `storm_check` for the frame a discharge begins in | Pass: 62 frames a second at noon (the processor's frame 9.9 ms, the card's 15.8), 74 in the storm (8.7 ms, 12.2), 77 on Jupiter at night (9.6 ms, 13.5 with frames in flight); the same view of Cordon was 52 before the overhaul and is 58 after it; the shadow map of a discharge costs 0.34-0.36 ms in its one frame |
+| Memory of the card | `r__vram_census` at the end of the same runs | Pass: 3 904 MB of the process at noon with no map of the rain, 3 947 MB in the storm with its three maps of 16 MB, 4 491 MB on Jupiter |

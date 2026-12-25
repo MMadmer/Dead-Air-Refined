@@ -3155,8 +3155,8 @@ discharges stay in the cloud, anywhere in the sky, and live 0.6-1.8 s with two t
   keeps its direction, its shadows and its shafts. The strength is `sun_color` of `[environment]` in
   `environment.ltx`, the air's share its `fog_color`, the sky's its `sky_color`. Its shadow map is drawn once, in
   the frame a discharge begins; the map exists from the beginning of a storm until a
-  minute after it. What that frame costs is not measured: `flash_map` of `r__gpu_log 1` and the profiler's zones of
-  `flash_render` say it.
+  minute after it. That frame is 0.34-0.36 ms of the card dearer (`flash_map` of `r__gpu_log 1`; an RTX 3070
+  Laptop on the Extreme preset), every other frame of a storm nothing.
 - **In the sky** it is local: the deck shines along a bent line a few kilometres long, falling off over some
   1.5 km of cloud, the dome in a glow sixteen degrees wide about the discharge and by a sixth of its share
   elsewhere. Whatever shows the sky shows the glow with it: the haze, the water, glossy surfaces and glass.

@@ -162,19 +162,22 @@ nits, w = 1 for scRGB) is there for one that has to know.
 
 ## 5. Cost
 
-Not measured yet. What to measure, with `r__gpu_log` (VULKAN_RENDERER.md 6.3) at 2560x1440:
+Measured on 25.12.2026 on a GeForce RTX 3070 Laptop at 2560x1440 (Release, Extreme, DLSS Quality, ray tracing at Ultra),
+with `r__gpu_log` (VULKAN_RENDERER.md 6.3):
 
 - **The way back in the forward passes.** Every pixel a converted shader draws pays for `da_scene_from_display` - the grade
   solved in two steps, the tone curve inverted -, and smoke and fire draw one pixel many times over. The slots are `forward`
-  and within it `fwd_level`, `fwd_sorted`, `fwd_rain` and `fire`. The pair is one build with a loose `da_scene_output.h`
-  whose functions return their argument, a smoking campfire filling the view.
-- **The transform itself** is `post_final`.
+  and within it `fwd_level`, `fwd_sorted`, `fwd_rain` and `fire`. The pair is one build with a `da_scene_output.h` that
+  returns the colour as it is (`fire_look`, a smoking campfire 3 m, 10 m and 13 m before the camera): `fwd_sorted`
+  0.97 / 0.97 / 0.56 / 0.83 ms with the way back, 0.99 / 0.95 / 0.62 / 0.80 ms without it. The difference, 0.04 ms at
+  most, is less than what two runs of one build differ by. Without a fire or smoke in view the whole of `forward` is
+  0.07-0.10 ms.
+- **The transform itself**, `post_final`, is 0.24-0.28 ms, the same at a clear noon, in a storm and at night.
 
 **There is no table of the transform.** A 48-cubed one in log space was considered. Steps 2 and 5 are arithmetic without a
 fetch, steps 3 and 4 between them differ from pixel to pixel, and a table would have to be made again at every change of a
 setting, once more for an HDR output, and would band where the curves bend. The way back is the one place it could pay:
-its colours lie within 1 and it depends on nothing but the settings. If the pair above shows more than 0.3 ms in `forward`,
-`da_scene_from_display` reads a table; otherwise this stays as it is.
+its colours lie within 1 and it depends on nothing but the settings. The pair above leaves a table nothing to win.
 
 The conversion of section 3, the targets it holds for, the table of blends, the choice of the output and its levels, and
 the slope the highlights begin with are `GrizzlyTests output`.
