@@ -5,7 +5,6 @@
 
 #include "ai/perception/beliefs.h"
 #include "property_evaluator.h"
-#include "xrEngine/Feel_Touch.h"
 
 // Knowledge lane: per-NPC beliefs about other objects, the honest replacements of the ground-truth reads, the
 // EnemySeeMe estimate and the .scov chunk AIK1. With the knowledge feature off (or for an NPC without AI state)

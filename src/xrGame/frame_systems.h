@@ -11,7 +11,6 @@
 
 namespace Perception { class Sight; }
 
-
 namespace GameFrame
 {
 using xray::frame::WorkQueue;

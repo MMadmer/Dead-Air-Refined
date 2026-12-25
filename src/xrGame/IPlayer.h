@@ -6,7 +6,6 @@
 #pragma once
 
 #include "xrCore/xrstring.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CameraRig;
 class CDaScriptCamEffector;

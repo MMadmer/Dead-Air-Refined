@@ -20,7 +20,6 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrServerEntities/inventory_space.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
-#include "xrEngine/Feel_Touch.h"
 
 // The part of the compatibility rule that does not depend on the moment: a one-handed item
 // from a slot the detector may share. Reused once the show cycle is over (see OnAnimationEnd).

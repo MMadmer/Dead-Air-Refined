@@ -11,7 +11,6 @@
 #include "GameObject.h"
 #include "sight_manager_space.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 IC CSightAction::CSightAction()
     : m_sight_type(SightManager::eSightTypeCurrentDirection)

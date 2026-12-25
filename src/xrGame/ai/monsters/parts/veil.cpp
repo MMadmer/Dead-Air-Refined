@@ -20,7 +20,6 @@
 #include "GameObject.h"
 #include "movement_manager.h"
 #include "ParticlesPlayer.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

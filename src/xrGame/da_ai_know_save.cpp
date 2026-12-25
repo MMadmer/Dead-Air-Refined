@@ -16,7 +16,6 @@
 #include "GameObject.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
-#include "xrEngine/Feel_Touch.h"
 
 // .scov chunk AIK1 (plan 2.10): the beliefs of the online stalkers. Version 1 payload: u32 count, then per record
 // u16 npcId, u16 targetId, u32 npcSectionCRC, f32 x, y, z, f32 err, u32 ageMs, u8 source, u8 confidence (0..255),

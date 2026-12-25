@@ -1,7 +1,6 @@
 #include "ai/monsters/telekinesis.h"
 #include "ai/monsters/telekinetic_object.h"
 #include "xrPhysics/PHImpact.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CPhysicsShellHolder;
 

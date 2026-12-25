@@ -11,7 +11,6 @@
 
 #include <cmath>
 #include <optional>
-#include "xrEngine/Feel_Touch.h"
 
 // The light of a shot.
 struct MuzzleFlash

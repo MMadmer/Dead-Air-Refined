@@ -8,7 +8,6 @@
 #include "triggers/TriggerWorld.h"
 #include "anomaly/Cycle.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CGameObject;
 class CSE_Abstract;

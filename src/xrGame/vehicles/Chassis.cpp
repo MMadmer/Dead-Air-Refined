@@ -18,7 +18,6 @@
 #include "vehicles/ChassisDef.h"
 #include "vehicles/ChassisMover.h"
 #include "xrNav/Vehicle.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace Parts
 {

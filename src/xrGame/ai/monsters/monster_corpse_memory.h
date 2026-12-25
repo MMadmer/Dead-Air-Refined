@@ -4,7 +4,6 @@
 
 class CEntityAlive;
 
-
 class CBaseMonster;
 
 // The bodies a mutant knows of and may eat.

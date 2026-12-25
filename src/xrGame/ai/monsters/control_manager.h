@@ -7,7 +7,6 @@
 #include "control_direction.h"
 #include "control_path_builder.h"
 #include "control_movement.h"
-#include "xrEngine/Feel_Touch.h"
 
 // Lain: added
 #ifdef DEBUG

@@ -17,7 +17,6 @@
 #include "detail_path_manager_space.h"
 #include "entity_alive.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 #include "xrNav/Path.h"
 
 bool CPHMovementControl::MakeJumpPath(

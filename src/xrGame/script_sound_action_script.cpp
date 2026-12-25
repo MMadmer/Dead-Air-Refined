@@ -13,7 +13,6 @@
 #include "ai_monster_space.h"
 #include "script_abstract_action.h"
 #include "script_sound.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CScriptSoundAction::script_register(lua_State* luaState)
 {

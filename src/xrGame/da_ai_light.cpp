@@ -26,7 +26,6 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
 #include "xrServerEntities/alife_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace DaAi::Sense
 {

@@ -14,7 +14,6 @@
 #include "xrCDB/xr_area.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrNav/FlightBody.h"
-#include "xrEngine/Feel_Touch.h"
 
 void SHeliMovementState::Load(LPCSTR section)
 {

@@ -11,7 +11,6 @@
 #include "cover_point.h"
 #include "restricted_object.h"
 #include "smart_cover_loophole.h"
-#include "xrEngine/Feel_Touch.h"
 
 //////////////////////////////////////////////////////////////////////////
 // CCoverEvaluatorBase

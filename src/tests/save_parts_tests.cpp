@@ -14,6 +14,7 @@
 #include "alife_time_manager.h"
 #include "da_ai_knowledge.h"
 #include "da_ai_profile.h"
+#include "game_news.h"
 #include "save_extension_container.h"
 #include "save_extension_gameplay.h"
 #include "save_transaction_marker.h"

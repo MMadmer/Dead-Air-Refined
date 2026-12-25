@@ -14,7 +14,6 @@
 #include "property_evaluator.h"
 #include "property_storage.h"
 
-
 class CScriptGameObject;
 
 template <typename _object_type, bool _reverse_search = false, typename _world_operator = CActionBase<_object_type>,

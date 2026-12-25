@@ -8,7 +8,6 @@
 
 #pragma once
 
-
 class CEntity;
 class CAgentManager;
 class CSquadHierarchyHolder;

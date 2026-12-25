@@ -16,7 +16,6 @@
 #include "Entity.h"
 #include "entity_alive.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 Perception::Notice CAI_Rat::eye_notices(IGameObject& object)
 {

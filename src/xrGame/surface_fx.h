@@ -4,7 +4,6 @@
 #pragma once
 
 #include <mutex>
-#include "xrEngine/Feel_Touch.h"
 
 // Something has met a surface: a foot came down, a body fell. Whoever finds a contact hands it over, from any thread of
 // the frame. One pass after the objects lets the creatures hear the steps and gives the contacts their sounds, dust,

@@ -5,7 +5,6 @@
 // (the chunk AFO1, docs/dead-air/SAVE_COMPATIBILITY.md).
 #pragma once
 
-
 #include "xrCommon/xr_hash_map.h"
 #include "xrCommon/xr_vector.h"
 

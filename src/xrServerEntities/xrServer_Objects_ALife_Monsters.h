@@ -16,7 +16,6 @@
 #include "xrServerEntities/xrServer_Objects_Abstract.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Items.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CALifeSmartTerrainTask;
 class CSE_Abstract;

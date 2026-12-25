@@ -11,7 +11,6 @@
 #include "ai_space.h"
 #include "GameObject.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CRestrictedObject;
 

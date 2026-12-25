@@ -13,7 +13,6 @@
 #include "ai/monsters/monster_enemy_manager.h"
 #include "entity_alive.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CControlRunAttack::load(LPCSTR section)
 {

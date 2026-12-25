@@ -22,7 +22,10 @@
 #include "xrCDB/xr_collide_defs.h"
 #include "xrServerEntities/alife_space.h"
 #include "xrServerEntities/inventory_space.h"
-#include "xrEngine/Feel_Touch.h"
+
+#ifdef DEBUG
+#include "trajectories.h"
+#endif
 
 class CAttachmentOwner;
 class CEnemyManager;

@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "Common/world/HitType.h"
 
 #include <array>
 

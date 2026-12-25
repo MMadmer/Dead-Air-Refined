@@ -40,7 +40,6 @@
 #include "Weapon.h"
 #include "WeaponAmmo.h"
 #include "WeaponMagazined.h"
-#include "xrEngine/Feel_Touch.h"
 
 /*
     New luabind makes incorrect casts in this case. He makes casts only to 'true derived class'.

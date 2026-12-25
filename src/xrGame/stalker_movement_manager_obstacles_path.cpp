@@ -22,7 +22,6 @@
 #include "stalker_movement_manager_base.h"
 #include "static_obstacles_avoider.h"
 #include "xrNav/Path.h"
-#include "xrEngine/Feel_Touch.h"
 
 static const float check_time_delta = 1.f;
 

@@ -7,7 +7,6 @@
 #include "action_base.h"
 #include "ai/perception/beliefs.h"
 #include "property_evaluator.h"
-#include "xrEngine/Feel_Touch.h"
 
 // Search lane: lost-contact search from the last known or reported position, the squad spot pool, pairs and
 // overwatch, quiet search, staggered give-up, investigation of suspicion.

@@ -12,7 +12,6 @@
 
 class CRestrictedObject;
 
-
 #define TEMPLATE_SPECIALIZATION \
     template <typename _Graph, typename _VertexEvaluator, typename _vertex_id_type\
 >

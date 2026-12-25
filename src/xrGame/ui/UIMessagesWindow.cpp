@@ -21,7 +21,6 @@
 #include "xrUICore/XML/UIXmlInitBase.h"
 #include "date_text.h"
 
-
 CUIMessagesWindow::CUIMessagesWindow() : CUIWindow("CUIMessagesWindow")
 {
     Init(0, 0, UI_BASE_WIDTH, UI_BASE_HEIGHT);

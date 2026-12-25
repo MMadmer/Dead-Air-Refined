@@ -8,7 +8,6 @@
 #include "entity_alive.h"
 #include "GameObject.h"
 #include "xrCDB/ICollisionForm.h"
-#include "xrEngine/Feel_Touch.h"
 
 #define MAX_TRACE_ENEMY_RANGE 6.f
 

@@ -28,7 +28,6 @@
 #include "xrServer.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
 #include "xrServerEntities/xrServer_Objects_Abstract.h"
-#include "xrEngine/Feel_Touch.h"
 
 bool CLevel::net_Start(const char* op_server, const char* op_client)
 {

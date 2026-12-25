@@ -17,6 +17,12 @@
 #include "xrServerEntities/xrServer_Object_Base.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 
+#ifdef DEBUG
+#include "ai_debug.h"
+#include "ai_space.h"
+#include "alife_graph_registry.h"
+#endif
+
 using namespace ALife;
 
 CALifeSurgeManager::~CALifeSurgeManager() {}

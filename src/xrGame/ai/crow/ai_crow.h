@@ -7,7 +7,6 @@
 #include "flight.h"
 #include "GameObject.h"
 #include "xrCore/AnyButLast.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CSE_Abstract;
 struct SHit;

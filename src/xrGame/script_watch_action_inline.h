@@ -11,7 +11,6 @@
 #include "script_abstract_action.h"
 #include "script_game_object.h"
 #include "sight_manager_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 IC CScriptWatchAction::CScriptWatchAction(SightManager::ESightType tWatchType)
 {

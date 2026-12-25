@@ -19,7 +19,6 @@
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrServer_Object_Base.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 template <typename TBase>
 class FactoryObjectWrapperTpl : public TBase, public luabind::wrap_base

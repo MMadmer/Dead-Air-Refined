@@ -6,7 +6,6 @@
 #include "da_ai_profile.h"
 #include "da_ai_knowledge.h"
 #include "ai/perception/beliefs.h"
-#include "xrEngine/Feel_Touch.h"
 
 // Comms lane: physical communication between NPCs (voice, hushed voice, radio nets, gestures, PDA, HQ relay) with
 // latency, reach and position estimates; the witness cue; the end of the agent memory pooling.

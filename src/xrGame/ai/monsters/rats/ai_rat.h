@@ -13,7 +13,6 @@
 #include "ai/perception/eye.h"
 #include "attachable_item.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CEntity;
 class CEntityAlive;

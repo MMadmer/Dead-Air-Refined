@@ -7,7 +7,6 @@
 #include "creature_drive.h"
 
 #include <atomic>
-#include "xrEngine/Feel_Touch.h"
 
 class XR_NOVTABLE GroundDrive : public CreatureDrive
 {

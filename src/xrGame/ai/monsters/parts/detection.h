@@ -3,7 +3,6 @@
 #pragma once
 
 #include "ai/monsters/creature_part.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CBaseMonster;
 struct SHit;

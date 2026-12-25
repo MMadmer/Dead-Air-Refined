@@ -33,7 +33,6 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrServerEntities/alife_space.h"
 #include "xrServerEntities/clsid_game.h"
-#include "xrEngine/Feel_Touch.h"
 
 // The player in a seat of an object. What he sits on is not known here: the seat and its host have it all.
 

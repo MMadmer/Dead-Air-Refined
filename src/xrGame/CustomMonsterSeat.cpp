@@ -29,7 +29,6 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrEngine/xr_object_list.h"
-#include "xrEngine/Feel_Touch.h"
 
 // A creature in a seat: it is carried, does what it was told, drives, and aims what the seat has at its enemy.
 

@@ -11,7 +11,6 @@
 #include "xrCore/_quaternion.h"
 #include "base_client_classes_wrappers.h"
 #include "script_game_object.h"
-#include "xrEngine/Feel_Touch.h"
 
 void get_matrix_hpb(Fmatrix* self, float* h, float* p, float* b) { self->getHPB(*h, *p, *b); }
 void matrix_transform(Fmatrix* self, Fvector* v) { self->transform(*v); }

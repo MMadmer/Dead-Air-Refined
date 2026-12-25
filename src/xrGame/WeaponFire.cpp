@@ -14,7 +14,6 @@
 #include "ShootingObject.h"
 #include "weapon_def.h"
 
-
 #define FLAME_TIME 0.05f
 
 // Upgrade deltas are summed straight onto the base value, and several stock reliability

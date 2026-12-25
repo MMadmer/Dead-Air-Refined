@@ -11,7 +11,6 @@
 #include "weapon_def.h"
 #include "combat/WeaponMount.h"
 #include "combat/WeaponStats.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CCartridge;
 class CParticlesObject;

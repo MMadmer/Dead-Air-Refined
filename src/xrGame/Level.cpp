@@ -64,6 +64,11 @@
 #include "PHDebug.h"
 #include "debug_text_tree.h"
 #include "LevelGraphDebugRender.hpp"
+#include "space_restrictor.h"
+#include "ai_debug.h"
+#include "ClimableObject.h"
+#include "memory_space.h"
+#include "xrUICore/ui_base.h"
 #endif
 
 extern CUISequencer* g_tutorial;

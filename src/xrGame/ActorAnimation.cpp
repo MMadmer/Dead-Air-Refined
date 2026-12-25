@@ -9,6 +9,8 @@
 #include "PHDebug.h"
 #include "xrUICore/ui_base.h"
 #include "xrEngine/GameFont.h"
+#include "CharacterPhysicsSupport.h"
+#include "PHMovementControl.h"
 #endif
 #include "Include/xrRender/Kinematics.h"
 #include "xrAICore/Navigation/ai_object_location.h"

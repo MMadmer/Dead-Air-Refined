@@ -17,7 +17,6 @@
 #include "xrServerEntities/xrServer_Objects.h"
 #include "xrServerEntities/xrServer_Objects_Abstract.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CSE_ALifeCreatureActor::script_register(lua_State* luaState)
 {

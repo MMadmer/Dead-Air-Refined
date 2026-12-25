@@ -6,7 +6,6 @@
 #include "xrCommon/xr_vector.h"
 
 #include <array>
-#include "xrEngine/Feel_Touch.h"
 
 namespace CDB
 {

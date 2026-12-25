@@ -934,7 +934,7 @@ void CPHElement::place_body(const Fmatrix& place)
 
 void CPHElement::SetTransform(const Fmatrix& m0)
 {
-    VERIFY2(_valid(m0), make_string("invalid_form_in_set_transform") + (PhysicsRefObject()->dump(full_capped)));
+    VERIFY2(_valid(m0), make_string("invalid_form_in_set_transform") + (PhysicsRefObject()->dump(EDumpType::FullCapped)));
     VERIFY2(valid_pos(m0.c), dbg_valide_pos_string(m0.c, PhysicsRefObject(), "invalid_form_in_set_transform"));
     place_body(m0);
 }

@@ -6,7 +6,6 @@
 #include "Entity.h"
 #include "GameObject.h"
 #include "IPlayer.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace detail::monster_aura
 {

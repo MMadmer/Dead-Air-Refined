@@ -8,7 +8,6 @@
 #include "ai_monster_space.h"
 #include "CustomMonster.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 #include "ai/monsters/rats/ai_rat_impl.h"
 

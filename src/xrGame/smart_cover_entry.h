@@ -7,7 +7,6 @@
 
 #include "xrCore/_vector3d.h"
 #include "xrScriptEngine/script_space.hpp"
-#include "xrEngine/Feel_Touch.h"
 
 namespace smart_cover::detail
 {

@@ -8,7 +8,6 @@
 #include "seats/TurretDef.h"
 #include "BoneMount.h"
 #include "combat/Turret.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CGameObject;
 

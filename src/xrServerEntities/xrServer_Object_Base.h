@@ -13,7 +13,6 @@
 #include "alife_space.h"
 #include "xrCore/client_id.h"
 #include "xrCore/clsid.h"
-#include "xrEngine/Feel_Touch.h"
 #include "xrEngine/gametype_chooser.h"
 
 class NET_Packet;

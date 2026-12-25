@@ -19,14 +19,14 @@ public:
 };
 
 #ifdef DEBUG
-enum EDumpType
+enum class EDumpType
 {
-    base,
-    poses,
-    vis_geom,
-    props,
-    full,
-    full_capped
+    Base,
+    Poses,
+    Geometry,
+    Properties,
+    Full,
+    FullCapped,
 };
 #endif
 

@@ -20,12 +20,10 @@
 
 #include "actor_anim_defs.h"
 
-
 #include "map_manager.h"
 #include "xrEngine/game_object_space.h"
 #include "seats/Seat.h"
 #include "actor_statistic_mgr.h"
-#include "CharacterPhysicsSupport.h"
 #include "xrEngine/xr_collide_form.h"
 #include "actor_defs.h"
 #include "alife_registry_wrapper.h"
@@ -52,7 +50,6 @@
 #include "xrServerEntities/inventory_space.h"
 #include "xrServerEntities/xrMessages.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifdef DEBUG
 #include "debug_renderer.h"

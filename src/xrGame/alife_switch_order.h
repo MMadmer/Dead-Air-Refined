@@ -8,7 +8,6 @@
 
 #include "xrCommon/xr_vector.h"
 #include "xrCore/_vector3d.h"
-#include "xrEngine/Feel_Touch.h"
 
 // The objects of the player's level by the distance they go online and offline at. The registry of the level asks every
 // object in turn, which takes many frames; the few the player has just come near to, or has left behind, are found here

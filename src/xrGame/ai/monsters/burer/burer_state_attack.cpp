@@ -24,7 +24,6 @@
 #include "EntityCondition.h"
 #include "GameObject.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace burer
 {

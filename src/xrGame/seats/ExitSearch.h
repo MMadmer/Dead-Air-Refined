@@ -7,7 +7,6 @@
 #include "xrCore/_fbox.h"
 
 #include <span>
-#include "xrEngine/Feel_Touch.h"
 
 // What stands around an object somebody leaves.
 class ExitRoom

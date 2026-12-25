@@ -10,7 +10,6 @@
 #include "xrCore/DiskFiles.h"
 #include "xrUICore/ui_defs.h"
 
-
 namespace
 {
 u32 s_serial = 0;

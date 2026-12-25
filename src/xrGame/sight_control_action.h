@@ -11,7 +11,6 @@
 #include "sight_action.h"
 #include "ai_monster_space.h"
 #include "sight_manager_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CGameObject;
 

@@ -23,7 +23,6 @@
 #include "player/HandsDirector.h"
 #include "Screen.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "xrEngine/Feel_Touch.h"
 
 static constexpr u32 vampire_hold_time = 4000; // ms
 static constexpr float vampire_hit_impulse = 40.f;

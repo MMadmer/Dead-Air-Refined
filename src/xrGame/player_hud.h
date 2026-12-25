@@ -8,7 +8,6 @@
 #include "player/HandsDirector.h"
 
 #include "xrEngine/device.h"
-#include "xrEngine/Feel_Touch.h"
 
 class player_hud;
 class CHudItem;

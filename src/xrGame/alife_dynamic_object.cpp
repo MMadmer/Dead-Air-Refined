@@ -25,7 +25,6 @@
 #include "xrServerEntities/alife_space.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Items.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CSE_ALifeDynamicObject::on_spawn()
 {

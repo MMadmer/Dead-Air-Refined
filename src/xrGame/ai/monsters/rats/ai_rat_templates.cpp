@@ -26,7 +26,10 @@
 #include "GameObject.h"
 #include "xrCDB/xr_area.h"
 #include "xrEngine/IGame_Level.h"
-#include "xrEngine/Feel_Touch.h"
+
+#ifdef DEBUG
+#include "debug_renderer.h"
+#endif
 
 IC bool CAI_Rat::bfCheckIfOutsideAIMap(Fvector& tTemp1)
 {

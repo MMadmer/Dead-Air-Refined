@@ -18,7 +18,6 @@
 #include "GameObject.h"
 #include "script_game_object.h"
 #include "xrEngine/IGame_Level.h"
-#include "xrEngine/Feel_Touch.h"
 
 extern xr_vector<CLevelChanger*> g_lchangers;
 

@@ -15,7 +15,6 @@
 #include "GameObject.h"
 #include "stalker_animation_pair.h"
 #include "stalker_animation_script.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CStalkerAnimationManager::script_play_callback(CBlend* blend)
 {

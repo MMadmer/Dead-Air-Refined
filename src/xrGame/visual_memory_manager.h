@@ -18,7 +18,6 @@
 class CGameObject;
 namespace Perception { class Eye; }
 
-
 class CCustomMonster;
 class CAI_Stalker;
 class vision_client;

@@ -1,7 +1,5 @@
 #pragma once
 
-#include "xrEngine/Feel_Touch.h"
-
 class CSE_Abstract;
 
 class CParticlesObject;

@@ -1,7 +1,5 @@
 #pragma once
 
-#include "xrEngine/Feel_Touch.h"
-
 struct firedeps
 {
     Fmatrix m_FireParticlesXForm; //направление для партиклов огня и дыма

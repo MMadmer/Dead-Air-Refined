@@ -10,7 +10,6 @@
 
 #include "detail_path_manager_space.h"
 #include "PHMovementControl.h"
-#include "xrEngine/Feel_Touch.h"
 
 IC bool CDetailPathManager::actual() const { return (m_actuality); }
 IC void CDetailPathManager::keep_actual_if(const bool same)

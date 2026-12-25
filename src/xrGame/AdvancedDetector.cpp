@@ -6,7 +6,6 @@
 #include "Artefact.h"
 #include "GameObject.h"
 #include "HudItem.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CAdvancedDetector::CreateUI()
 {

@@ -17,7 +17,6 @@
 #include "obstacles_query.h"
 #include "xrCDB/xr_area.h"
 #include "xrEngine/IGame_Level.h"
-#include "xrEngine/Feel_Touch.h"
 
 #include "moving_objects_impl.h"
 

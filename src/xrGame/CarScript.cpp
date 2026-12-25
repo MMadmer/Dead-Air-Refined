@@ -5,7 +5,6 @@
 #include "GameObject.h"
 #include "seats/Seat.h"
 #include "seats/Turrets.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CCar::script_register(lua_State* luaState)
 {

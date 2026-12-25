@@ -49,7 +49,6 @@
 #include "xrEngine/ObjectRef.h"
 #include "xrServerEntities/alife_space.h"
 #include "xrServerEntities/inventory_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 extern const float wounded_enemy_reached_distance;
 

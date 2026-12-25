@@ -25,6 +25,10 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
 
+#ifdef DEBUG
+#include "Inventory.h"
+#endif
+
 using namespace ObjectHandlerSpace;
 
 IC ObjectHandlerSpace::EWorldProperties CObjectHandlerPlanner::object_property(

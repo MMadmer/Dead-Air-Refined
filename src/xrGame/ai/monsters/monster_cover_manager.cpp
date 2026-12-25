@@ -23,6 +23,10 @@
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/IGame_Level.h"
 
+#ifdef DEBUG
+#include "level_debug.h"
+#endif
+
 //////////////////////////////////////////////////////////////////////////
 // CControllerCoverEvaluator
 class CCoverEvaluator : public CCoverEvaluatorBase

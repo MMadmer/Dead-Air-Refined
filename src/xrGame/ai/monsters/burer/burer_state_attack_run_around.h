@@ -1,6 +1,5 @@
 #pragma once
 #include "burer_state.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CBaseMonster;
 

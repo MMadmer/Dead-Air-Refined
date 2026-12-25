@@ -3,8 +3,6 @@
 
 #pragma once
 
-#include "xrEngine/Feel_Touch.h"
-
 // The player's on/off switch (Options -> Game -> Interface): dar_damage_indicator
 extern int g_dar_damage_indicator;
 

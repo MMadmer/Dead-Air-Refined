@@ -74,6 +74,10 @@
 #include "xrServerEntities/character_info_defs.h"
 #include "xrServerEntities/restriction_space.h"
 
+#ifdef DEBUG
+#include "level_debug.h"
+#endif
+
 //-Alundaio
 
 namespace MemorySpace

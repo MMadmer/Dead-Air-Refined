@@ -8,7 +8,6 @@
 #include "xrCDB/xr_collide_defs.h"
 #include "xrCommon/xr_hash_map.h"
 #include "ai/perception/beliefs.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CEntityAlive;
 

@@ -17,7 +17,6 @@
 #include "flight.h"
 #include "GameObject.h"
 #include "movement_manager.h"
-#include "xrEngine/Feel_Touch.h"
 
 void Wings::load(pcstr section) { m_from = pSettings->read_if_exists<float>(section, "wings_from", 25.f); }
 

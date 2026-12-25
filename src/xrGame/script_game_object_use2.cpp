@@ -18,7 +18,6 @@
 #include "ai/monsters/monster_sound_memory.h"
 #include "entity_alive.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

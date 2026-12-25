@@ -5,7 +5,6 @@
 
 class CSE_Abstract;
 
-
 class CInventoryOwner;
 class CPda;
 

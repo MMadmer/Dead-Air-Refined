@@ -16,7 +16,6 @@
 #include "InventoryOwner.h"
 #include "PhysicsShellHolder.h"
 #include "xrServerEntities/inventory_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 void Disarm::load(pcstr section)
 {

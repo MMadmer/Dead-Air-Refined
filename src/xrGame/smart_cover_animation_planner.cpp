@@ -18,7 +18,6 @@
 #include "smart_cover_planner_target_selector.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "property_storage.h"
-#include "smart_cover_planner_actions.h"
 #include "smart_cover_evaluators.h"
 #include "xrEngine/game_object_space.h"
 #include "action_planner.h"

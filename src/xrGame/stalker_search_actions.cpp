@@ -39,7 +39,6 @@
 #include "stalker_decision_space.h"
 #include "stalker_movement_manager_base.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 using namespace StalkerSpace;
 using namespace StalkerDecisionSpace;

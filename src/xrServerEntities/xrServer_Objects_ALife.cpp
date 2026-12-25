@@ -13,7 +13,6 @@
 #include "restriction_space.h"
 #include "xrCore/xr_token.h"
 
-
 #include "xrCore/Animation/Bone.hpp"
 
 #include "xrEngine/Render.h"

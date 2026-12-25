@@ -14,7 +14,6 @@
 #include "flight.h"
 #include "GameObject.h"
 #include "xrNav/FlightBody.h"
-#include "xrEngine/Feel_Touch.h"
 
 void Swoop::load(pcstr section)
 {

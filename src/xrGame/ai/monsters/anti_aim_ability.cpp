@@ -17,7 +17,6 @@
 #include "GameObject.h"
 #include "InventoryOwner.h"
 #include "script_entity.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace detail::anti_aim_ability
 {

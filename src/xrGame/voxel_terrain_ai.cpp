@@ -24,7 +24,6 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
 #include "xrVoxel/xrVoxel.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

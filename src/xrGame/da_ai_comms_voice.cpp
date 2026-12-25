@@ -23,7 +23,6 @@
 #include "entity_alive.h"
 #include "GameObject.h"
 #include "xrServerEntities/alife_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace DaAi::Comms
 {

@@ -8,8 +8,6 @@
 
 #pragma once
 
-#include "xrEngine/Feel_Touch.h"
-
 class CCoverPoint
 {
 public:

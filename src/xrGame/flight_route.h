@@ -8,7 +8,6 @@
 #include "xrNav/AirPilot.h"
 #include "xrNav/AirSearch.h"
 #include "xrNav/Pursuit.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace Nav { class AirSpace; }
 namespace Nav { struct AirBody; }

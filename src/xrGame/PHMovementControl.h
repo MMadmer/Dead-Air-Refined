@@ -7,7 +7,6 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrEngine/env/Water.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace ALife
 {

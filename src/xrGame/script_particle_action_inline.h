@@ -10,7 +10,6 @@
 
 #include "particle_params.h"
 #include "script_abstract_action.h"
-#include "xrEngine/Feel_Touch.h"
 
 IC CScriptParticleAction::CScriptParticleAction(
     LPCSTR caPartcileToRun, LPCSTR caBoneName, const CParticleParams& tParticleParams, bool bAutoRemove)

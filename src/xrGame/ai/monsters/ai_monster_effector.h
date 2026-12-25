@@ -1,8 +1,6 @@
 #pragma once
 
 #include "xrEngine/EffectorPP.h"
-#include "xrEngine/Feel_Touch.h"
-
 
 //////////////////////////////////////////////////////////////////////////
 // CMonsterEffector

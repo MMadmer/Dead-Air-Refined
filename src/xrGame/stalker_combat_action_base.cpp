@@ -31,7 +31,6 @@
 #include "entity_alive.h"
 #include "stalker_movement_manager_base.h"
 #include "stalker_movement_params.h"
-#include "xrEngine/Feel_Touch.h"
 
 using namespace StalkerSpace;
 

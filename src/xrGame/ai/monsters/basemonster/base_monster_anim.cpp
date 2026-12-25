@@ -11,7 +11,6 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "ai/monsters/control_animation.h"
 #include "ai/monsters/control_manager.h"
-#include "xrEngine/Feel_Touch.h"
 
 // Установка анимации
 void CBaseMonster::SelectAnimation(const Fvector& /**_view**/, const Fvector& /**_move**/, float /**speed**/)

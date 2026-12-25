@@ -14,7 +14,6 @@
 #include "Include/xrRender/Kinematics.h"
 #include "GameObject.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
-#include "xrEngine/Feel_Touch.h"
 
 #define CHOOSE_MAX(x, inst_x, y, inst_y, z, inst_z) \
     if (x > y)                                      \

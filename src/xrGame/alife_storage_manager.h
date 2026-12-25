@@ -8,7 +8,6 @@
 
 #pragma once
 
-
 #include <deque>
 #include <span>
 #include <string>

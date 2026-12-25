@@ -17,6 +17,10 @@
 #include "xrServerEntities/xrServer_Objects_ALife_Items.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 
+#ifdef DEBUG
+#include "ai_debug.h"
+#endif
+
 using namespace ALife;
 
 int g_start_game_vertex_id = 0;

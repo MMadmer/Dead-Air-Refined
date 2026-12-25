@@ -11,7 +11,6 @@
 #include "attachable_item.h"
 #include "GameObject.h"
 #include "PhysicsShellHolder.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CRocketLauncher;
 class CSE_Abstract;

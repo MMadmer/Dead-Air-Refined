@@ -21,7 +21,6 @@
 #include "ai/monsters/creature_kind.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "ActorEffector.h"
 #include "xrEngine/CameraBase.h"
 #include "ai/monsters/ai_monster_defs.h"
 #include "ai/monsters/ai_monster_shared_data.h"
@@ -51,7 +50,6 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrServerEntities/alife_space.h"
 #include "xrUICore/Windows/UIWindow.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CBaseMonster::feel_sound_new(IGameObject* who, int eType, const CSound_UserDataPtr& user_data,
     const Fvector& position, float power)

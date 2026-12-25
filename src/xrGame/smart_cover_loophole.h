@@ -8,7 +8,6 @@
 #pragma once
 
 #include "smart_cover_action.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace smart_cover::detail { class entry; }
 

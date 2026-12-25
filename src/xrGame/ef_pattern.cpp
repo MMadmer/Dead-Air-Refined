@@ -12,6 +12,10 @@
 #include "ef_storage.h"
 #include "xrCore/Text/PathParts.h"
 
+#ifdef DEBUG
+#include "ai_debug.h"
+#endif
+
 CPatternFunction::CPatternFunction(LPCSTR caFileName, CEF_Storage* storage) : CBaseFunction(storage)
 {
     m_dwPatternCount = 0;

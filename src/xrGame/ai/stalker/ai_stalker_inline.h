@@ -12,7 +12,6 @@
 #include "EffectorShot.h"
 #include "InventoryOwner.h"
 #include "stalker_planner.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CSightManager;
 class CStalkerAnimationManager;

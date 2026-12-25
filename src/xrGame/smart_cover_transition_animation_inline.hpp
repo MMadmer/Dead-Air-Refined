@@ -7,7 +7,6 @@
 
 #include "ai_monster_space.h"
 #include "smart_cover_transition_animation.hpp"
-#include "xrEngine/Feel_Touch.h"
 
 #ifndef SMART_COVER_TRANSITION_ANIMATION_INLINE_HPP_INCLUDED
 #define SMART_COVER_TRANSITION_ANIMATION_INLINE_HPP_INCLUDED

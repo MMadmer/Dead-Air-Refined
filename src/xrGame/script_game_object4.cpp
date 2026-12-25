@@ -8,7 +8,6 @@
 
 #include "ai/trader/ai_trader.h"
 
-
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_movement_manager_smart_cover.h"
 
@@ -48,7 +47,6 @@
 #include "Weapon.h"
 #include "WeaponAmmo.h"
 #include "WeaponMagazined.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CWeapon;
 

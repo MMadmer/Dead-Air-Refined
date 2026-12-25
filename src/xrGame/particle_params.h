@@ -8,8 +8,6 @@
 
 #pragma once
 
-#include "xrEngine/Feel_Touch.h"
-
 struct CParticleParams final
 {
     Fvector m_tParticlePosition;

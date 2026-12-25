@@ -21,6 +21,10 @@
 #include "xrServerEntities/xrServer_Object_Base.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 
+#ifdef DEBUG
+#include "ai_debug.h"
+#endif
+
 u64 g_qwStartGameTime = 12 * 60 * 60 * 1000;
 float g_fTimeFactor = 10;
 

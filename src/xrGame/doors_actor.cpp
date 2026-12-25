@@ -13,6 +13,11 @@
 #include "script_game_object.h" //Alundaio
 #include "GameObject.h"
 
+#ifdef DEBUG
+#include "debug_renderer.h"
+#include "Level.h"
+#endif
+
 using doors::actor;
 using doors::door;
 using doors::doors_type;

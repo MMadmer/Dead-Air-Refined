@@ -6,7 +6,6 @@
 #include "xrCDB/SpatialIndex.h"
 #include "xrCDB/xrCDB.h"
 #include "xrEngine/xr_collide_form.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CPhysicsShellHolder;
 class IGameObject;

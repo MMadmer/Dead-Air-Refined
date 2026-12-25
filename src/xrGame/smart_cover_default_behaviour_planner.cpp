@@ -16,7 +16,6 @@
 #include "property_storage.h"
 #include "xrAICore/Components/problem_solver.h"
 
-
 namespace smart_cover
 {
 using namespace StalkerDecisionSpace;

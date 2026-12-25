@@ -1,7 +1,6 @@
 #pragma once
 
 #include "xrEngine/camera/CameraRig.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CEffectorZoomInertion : public CEffectorCam
 {

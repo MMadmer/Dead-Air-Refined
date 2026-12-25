@@ -3,7 +3,6 @@
 #include "state_data.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CStateMonsterLookToUnprotectedArea : public CState
 {

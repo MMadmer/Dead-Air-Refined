@@ -10,7 +10,6 @@
 #include "ParticlesObject.h"
 #include "game_event.h"
 #include "xrMessages.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace Parts
 {

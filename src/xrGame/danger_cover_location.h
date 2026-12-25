@@ -9,7 +9,6 @@
 #pragma once
 
 #include "danger_location.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CCoverPoint;
 

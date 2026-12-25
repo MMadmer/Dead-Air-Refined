@@ -9,7 +9,6 @@
 #pragma once
 
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifndef OBSTACLES_QUERY_H
 #define OBSTACLES_QUERY_H

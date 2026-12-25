@@ -7,7 +7,6 @@
 #include "xrEngine/camera/CameraRig.h"
 #include "Actor.h"
 #include "combat/CameraRecoil.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CWeapon;
 

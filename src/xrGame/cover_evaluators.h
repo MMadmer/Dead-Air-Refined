@@ -10,7 +10,6 @@
 
 #include "restricted_object.h"
 #include "xrAICore/Navigation/game_graph_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 //////////////////////////////////////////////////////////////////////////
 // CCoverEvaluatorBase

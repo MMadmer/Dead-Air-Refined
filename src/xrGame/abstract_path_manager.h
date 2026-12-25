@@ -10,7 +10,6 @@
 
 class CRestrictedObject;
 
-
 template <typename _Graph, typename _VertexEvaluator, typename _vertex_id_type, typename _index_type>
 class CAbstractPathManager
 {

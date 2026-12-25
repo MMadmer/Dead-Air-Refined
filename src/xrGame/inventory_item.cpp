@@ -35,7 +35,6 @@
 #include "xrServerEntities/xrServer_Objects.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Space.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifdef DEBUG
 #include "debug_renderer.h"

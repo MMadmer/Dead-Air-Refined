@@ -16,7 +16,6 @@
 #include "GameObject.h"
 #include "HudSound.h"
 #include "PhysicsShellHolder.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CParticlesObject;
 class CSE_Abstract;

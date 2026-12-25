@@ -11,7 +11,6 @@
 #include "sight_manager_space.h"
 #include "control_action.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CAI_Stalker;
 class CGameObject;

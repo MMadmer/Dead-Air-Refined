@@ -18,7 +18,6 @@
 #include "GameObject.h"
 #include "inventory_item.h"
 #include "xrServerEntities/inventory_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifdef DEBUG
 CAttachableItem* CAttachableItem::m_dbgItem = nullptr;

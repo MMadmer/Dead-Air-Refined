@@ -12,7 +12,6 @@
 #include "movement_manager.h"
 #include "movement_manager_space.h"
 #include "stalker_movement_params.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CAI_Stalker;
 

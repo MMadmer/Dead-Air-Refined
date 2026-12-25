@@ -2,7 +2,6 @@
 
 #include "control_combase.h"
 #include "ai/monsters/control_com_defs.h"
-#include "xrEngine/Feel_Touch.h"
 
 struct SControlDirectionData : public ControlCom::IComData
 {

@@ -10,7 +10,6 @@
 #include "xrCore/FixedVector.h"
 
 #include <span>
-#include "xrEngine/Feel_Touch.h"
 
 class CGameObject;
 

@@ -8,7 +8,6 @@
 #include "ai/monsters/control_path_builder_base.h"
 #include "ai_space.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CStateMonsterMoveToPoint::initialize()
 {

@@ -22,7 +22,6 @@
 #include "GameObject.h"
 #include "movement_manager.h"
 #include "xrNav/Path.h"
-#include "xrEngine/Feel_Touch.h"
 
 // DEBUG purpose only
 

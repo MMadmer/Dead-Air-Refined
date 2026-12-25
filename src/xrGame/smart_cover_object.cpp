@@ -20,6 +20,11 @@
 #include "xrCDB/ICollisionForm.h"
 
 #ifdef DEBUG
+#include "Level.h"
+#include "debug_renderer.h"
+#endif
+
+#ifdef DEBUG
 void dbg_draw_frustum(float FOV, float _FAR, float A, Fvector& P, Fvector& D, Fvector& U);
 #endif
 

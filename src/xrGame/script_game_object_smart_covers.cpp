@@ -19,7 +19,6 @@
 #include "Entity.h"
 #include "stalker_movement_manager_base.h"
 #include "stalker_movement_params.h"
-#include "xrEngine/Feel_Touch.h"
 
 bool CScriptGameObject::use_smart_covers_only() const
 {

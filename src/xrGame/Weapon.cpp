@@ -20,7 +20,6 @@
 #include "xrUICore/Windows/UIWindow.h"
 #include "Torch.h"
 #include "xrCore/xr_token.h"
-#include "GamePersistent.h"
 #include "xrCommon/xr_hash_map.h"
 #include "ai_space.h"
 #include "alife_simulator.h"

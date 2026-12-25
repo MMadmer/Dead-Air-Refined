@@ -17,7 +17,6 @@
 #include "GameObject.h"
 #include "object_manager.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 #include "ai/monsters/rats/ai_rat_impl.h"
 

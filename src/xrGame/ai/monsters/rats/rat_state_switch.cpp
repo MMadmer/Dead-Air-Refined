@@ -20,7 +20,6 @@
 #include "GameObject.h"
 #include "object_manager.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 bool CAI_Rat::switch_to_attack_melee()
 {

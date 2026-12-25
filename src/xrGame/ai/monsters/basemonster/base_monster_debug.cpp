@@ -3,6 +3,28 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 
 #ifdef DEBUG
+#include "ai/monsters/ai_monster_squad.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/monster_sound_memory.h"
+#include "ai/monsters/monster_brain.h"
+#include "ai_debug.h"
+#include "Level.h"
+#include "level_debug.h"
+#include "Actor.h"
+#include "ai/monsters/ai_monster_squad_manager.h"
+#include "ai/monsters/monster_home.h"
+#include "CharacterPhysicsSupport.h"
+#include "memory_manager.h"
+#include "script_action_condition.h"
+#include "script_entity_action.h"
+#include "script_movement_action.h"
+#include "actor_memory.h"
+#include "ai/monsters/control_animation_base.h"
+#include "detail_path_manager.h"
+#include "patrol_path_manager.h"
+#endif
+
+#ifdef DEBUG
 CBaseMonster::SDebugInfo CBaseMonster::show_debug_info()
 {
     if (!g_Alive())

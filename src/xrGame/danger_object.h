@@ -10,7 +10,6 @@
 
 #include "xrEngine/ObjectRef.h"
 #include "entity_alive.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CDangerObject
 {

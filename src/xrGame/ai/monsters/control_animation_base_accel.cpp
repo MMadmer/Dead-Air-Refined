@@ -11,6 +11,10 @@
 #include "movement_manager.h"
 #include "xrNav/Path.h"
 
+#ifdef DEBUG
+#include "ai/monsters/basemonster/base_monster.h"
+#endif
+
 void CControlAnimationBase::accel_init() { m_accel.active = false; }
 void CControlAnimationBase::accel_load(pcstr section)
 {

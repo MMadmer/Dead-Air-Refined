@@ -14,7 +14,6 @@
 #include "detail_path_manager_space.h"
 #include "movement_manager.h"
 #include "stalker_movement_params.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifndef STALKER_MOVEMENT_MANAGER_BASE_H_INCLUDED
 #define STALKER_MOVEMENT_MANAGER_BASE_H_INCLUDED

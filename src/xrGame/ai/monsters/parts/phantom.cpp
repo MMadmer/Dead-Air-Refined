@@ -25,7 +25,6 @@
 #include "xrEngine/ObjectRef.h"
 #include "xrServerEntities/xrMessages.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
-#include "xrEngine/Feel_Touch.h"
 
 void Phantom::load(pcstr section)
 {

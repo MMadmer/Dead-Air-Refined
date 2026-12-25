@@ -3,7 +3,6 @@
 #include "PhysicsShellHolder.h"
 #include "damage_manager.h"
 #include "EntityCondition.h"
-#include "xrEngine/Feel_Touch.h"
 #include "xrServerEntities/alife_space.h"
 
 class CSE_Abstract;

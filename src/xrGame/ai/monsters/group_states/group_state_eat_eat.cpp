@@ -15,7 +15,6 @@
 #include "GameObject.h"
 #include "PHMovementControl.h"
 #include "PhysicsShellHolder.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CStateGroupEating::initialize()
 {

@@ -9,7 +9,6 @@
 #include "pch_script.h"
 #include "xrServer_Objects_Alife_Smartcovers.h"
 
-
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrServerEntities/xrServer_Object_Base.h"
 #include "xrServerEntities/xrServer_Objects_Abstract.h"

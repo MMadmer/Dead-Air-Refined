@@ -3,7 +3,6 @@
 #include "ai/monsters/state.h"
 #include "ai/monsters/ai_monster_defs.h"
 #include "ai/monsters/control_com_defs.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CBaseMonster;
 class CControl_Com;

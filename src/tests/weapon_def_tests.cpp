@@ -7,6 +7,7 @@
 #include "xrCore/xrCore.h"
 
 #include "xrGame/ammo_def.h"
+#include "xrGame/section_defs.h"
 #include "xrGame/weapon_def.h"
 #include "xrScriptEngine/ScriptExporter.hpp"
 #include "xrServerEntities/script_ini_file.h"

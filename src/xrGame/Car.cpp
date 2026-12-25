@@ -2,12 +2,11 @@
 #include "Car.h"
 //#if 0
 
-
 #ifdef DEBUG
 #include "xrEngine/StatGraph.h"
 #include "PHDebug.h"
+#include "xrUICore/ui_base.h"
 #endif // DEBUG
-
 
 #include <cmath>
 #include "Inventory.h"

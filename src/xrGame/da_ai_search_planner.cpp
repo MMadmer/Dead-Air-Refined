@@ -34,7 +34,6 @@
 #include "stalker_base_action.h"
 #include "stalker_movement_manager_base.h"
 #include "wrapper_abstract.h"
-#include "xrEngine/Feel_Touch.h"
 
 using namespace MonsterSpace;
 using namespace StalkerDecisionSpace;

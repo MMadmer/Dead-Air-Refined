@@ -44,8 +44,6 @@
 #include "stalker_movement_manager_base.h"
 #include "xrServerEntities/alife_monster_brain.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
-#include "xrEngine/Feel_Touch.h"
-
 
 using namespace StalkerSpace;
 using namespace StalkerDecisionSpace;

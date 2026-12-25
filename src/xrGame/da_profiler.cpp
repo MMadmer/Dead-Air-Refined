@@ -3,7 +3,6 @@
 
 #include "pch_script.h"
 
-
 #include "xrCore/Platform/Sampler.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "combat/WeaponMount.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CCustomRocket;
 class CGameObject;

@@ -8,23 +8,9 @@
 #pragma once
 
 #include "PhysicsShellHolder.h"
-#include "xrEngine/Feel_Touch.h"
 #include "xrPhysics/icollisiondamagereceiver.h"
 
 #include "PhysicsShellHolder.h"
-#include "xrEngine/Feel_Touch.h"
-#include "xrPhysics/icollisiondamagereceiver.h"
-
-#include "PhysicsShellHolder.h"
-#include "xrEngine/Feel_Touch.h"
-#include "xrPhysics/icollisiondamagereceiver.h"
-
-#include "PhysicsShellHolder.h"
-#include "xrEngine/Feel_Touch.h"
-#include "xrPhysics/icollisiondamagereceiver.h"
-
-#include "PhysicsShellHolder.h"
-#include "xrEngine/Feel_Touch.h"
 #include "xrPhysics/icollisiondamagereceiver.h"
 
 #include "PhysicsShellHolder.h"
@@ -32,9 +18,6 @@
 
 class CSE_Abstract;
 struct SHit;
-
-#include "PhysicsShellHolder.h"
-#include "xrPhysics/icollisiondamagereceiver.h"
 
 class IPHStaticGeomShell;
 

@@ -23,7 +23,10 @@
 #include "InventoryOwner.h"
 #include "xrEngine/ObjectRef.h"
 #include "entity_alive.h"
-#include "xrEngine/Feel_Touch.h"
+
+#ifdef DEBUG
+#include "ai_debug_variables.h"
+#endif
 
 class CControlPathBuilder;
 class CEntity;

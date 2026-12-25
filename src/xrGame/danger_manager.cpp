@@ -23,7 +23,6 @@
 #include "GameObject.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrServerEntities/alife_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 struct CRemoveByTimePredicate
 {

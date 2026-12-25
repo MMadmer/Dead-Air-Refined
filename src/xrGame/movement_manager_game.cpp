@@ -23,7 +23,11 @@
 #include "Level.h"
 #include "location_manager.h"
 #include "restricted_object.h"
-#include "xrEngine/Feel_Touch.h"
+
+#ifdef DEBUG
+#include "alife_simulator.h"
+#include "alife_graph_registry.h"
+#endif
 
 void CMovementManager::show_game_path_info()
 {

@@ -12,7 +12,6 @@
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrNav/Path.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifdef DEBUG
 #include "CustomMonster.h"

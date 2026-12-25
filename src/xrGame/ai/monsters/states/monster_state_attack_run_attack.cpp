@@ -11,7 +11,6 @@
 #include "ai/monsters/monster_enemy_manager.h"
 #include "ai/monsters/monster_sound_defs.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CStateMonsterAttackRunAttack::initialize()
 {

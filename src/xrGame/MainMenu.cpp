@@ -30,7 +30,6 @@
 #include "xms_net.h"
 #include "xrCore/XMS/xms_catalog.h"
 
-
 #include "Common/object_broker.h"
 
 #include "xrEngine/xr_input.h"

@@ -5,7 +5,6 @@
 
 #include "Level.h"
 #include "map_manager.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

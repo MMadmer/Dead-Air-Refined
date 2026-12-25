@@ -2,26 +2,13 @@
 #define GamePersistentH
 #pragma once
 
-#include "xrEngine/Feel_Touch.h"
 #include "xrEngine/IGame_Persistent.h"
 
-#include "xrEngine/Feel_Touch.h"
-#include "xrEngine/IGame_Persistent.h"
-
-#include "xrEngine/Feel_Touch.h"
-#include "xrEngine/IGame_Persistent.h"
-
-#include "xrEngine/Feel_Touch.h"
-#include "xrEngine/IGame_Persistent.h"
-
-#include "xrEngine/Feel_Touch.h"
 #include "xrEngine/IGame_Persistent.h"
 
 #include "xrEngine/IGame_Persistent.h"
 
 class IGame_Level;
-
-#include "xrEngine/IGame_Persistent.h"
 
 class Task;
 class CHudTuner;

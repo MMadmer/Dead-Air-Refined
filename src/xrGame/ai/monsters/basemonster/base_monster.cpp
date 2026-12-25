@@ -10,7 +10,6 @@
 #include "PHMovementControl.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
 #include "cover_evaluators.h"
-#include "PHDestroyable.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "memory_manager.h"
 #include "visual_memory_manager.h"
@@ -70,6 +69,7 @@
 
 #ifdef DEBUG
 #include "debug_text_tree.h"
+#include "level_debug.h"
 #endif
 
 CBaseMonster::CBaseMonster(pcstr species)

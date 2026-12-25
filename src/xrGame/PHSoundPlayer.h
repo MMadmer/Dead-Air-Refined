@@ -1,6 +1,5 @@
 #pragma once
 #include "xrMaterialSystem/GameMtlLib.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CPhysicsShellHolder;
 

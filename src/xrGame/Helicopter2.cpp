@@ -33,7 +33,6 @@
 #include "xrEngine/xr_object_list.h"
 #include "xrNav/FlightBody.h"
 #include "xrSound/SoundEvent.h"
-#include "xrEngine/Feel_Touch.h"
 
 bool CHelicopter::isObjectVisible(IGameObject* O)
 {

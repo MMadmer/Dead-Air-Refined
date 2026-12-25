@@ -12,7 +12,6 @@
 #include "xrCommon/xr_vector.h"
 #include "xrCore/_vector2.h"
 #include "xrNav/Path.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace DetailPathManager
 {

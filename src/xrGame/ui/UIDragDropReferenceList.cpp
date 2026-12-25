@@ -11,7 +11,6 @@
 #include "UIInventoryUtilities.h"
 #include "xrEngine/xr_input.h"
 #include "xrUICore/Cursor/UICursor.h"
-#include "UICellItemFactory.h"
 #include "UIHelper.h"
 #include "item_def.h"
 #include "Level.h"

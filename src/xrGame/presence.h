@@ -3,8 +3,6 @@
 
 #pragma once
 
-#include "xrEngine/Feel_Touch.h"
-
 namespace env
 {
 struct WindFrame;

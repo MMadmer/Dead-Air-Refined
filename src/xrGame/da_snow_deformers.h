@@ -6,8 +6,6 @@
 // da_snow_stamp_add() collects them for the renderer's trail maps and the grass push map.
 #pragma once
 
-#include "xrEngine/Feel_Touch.h"
-
 struct Presence;
 class CPhysicsShellHolder;
 

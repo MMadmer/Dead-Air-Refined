@@ -13,7 +13,6 @@
 #include "ai_monster_space.h"
 #include "script_sound.h"
 #include "ai/monsters/monster_sound_defs.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CScriptSoundAction : public CScriptAbstractAction
 {

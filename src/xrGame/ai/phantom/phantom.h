@@ -2,7 +2,6 @@
 #include "Entity.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CSE_Abstract;
 struct SHit;

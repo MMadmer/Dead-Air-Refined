@@ -12,7 +12,6 @@
 #include "ai_space.h"
 #include "GameObject.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CStateMonsterAttackRun::initialize()
 {

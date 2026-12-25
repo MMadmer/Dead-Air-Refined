@@ -33,7 +33,6 @@
 #include "WeaponAmmo.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrServerEntities/alife_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 CWeaponMagazined::CWeaponMagazined(ESoundTypes eSoundType)
     : CWeapon(), m_sound_kind(eSoundType), m_bStopedAfterQueueFired(false)

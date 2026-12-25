@@ -3,11 +3,9 @@
 #include "MainMenu.h"
 #include "xrServices/ModOptOut.h"
 
-
 #include "xrUICore/ComboBox/UIComboBox.h"
 
 // Including CScriptXmlInit to prevent it being optimized out by the linker
-
 
 #include "ui/UIMessageBoxEx.h"
 #include "ui/UIMMShniaga.h"

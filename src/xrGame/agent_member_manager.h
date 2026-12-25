@@ -11,7 +11,6 @@
 #include "member_order.h"
 #include "memory_space.h"
 #include "xrServerEntities/alife_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CAI_Stalker;
 

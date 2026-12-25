@@ -12,7 +12,6 @@
 #include "xrEngine/ISheduled.h"
 #include "xrServerEntities/alife_space.h"
 #include "xrServerEntities/restriction_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 class xrServer;
 

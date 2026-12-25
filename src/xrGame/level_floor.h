@@ -10,7 +10,6 @@
 #include "xrNav/Floor.h"
 
 #include <concepts>
-#include "xrEngine/Feel_Touch.h"
 
 template <std::derived_from<Nav::Floor> Kind>
 class CLevelFloor : public Kind

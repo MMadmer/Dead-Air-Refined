@@ -24,7 +24,6 @@
 #include "PhysicsShellHolder.h"
 #include "xrCDB/xr_area.h"
 #include "xrEngine/IGame_Level.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

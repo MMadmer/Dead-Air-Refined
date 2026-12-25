@@ -23,7 +23,6 @@
 #include "setup_manager.h"
 #include "stalker_movement_manager_base.h"
 #include "xrNav/Path.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CSightManager::SetPointLookAngles(
     const Fvector& tPosition, float& yaw, float& pitch, Fvector const& look_position, const CGameObject* object)

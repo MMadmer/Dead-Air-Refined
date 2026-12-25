@@ -9,7 +9,6 @@
 #include "GameObject.h"
 #include "smart_cover.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 class stalker_movement_manager_smart_cover;
 

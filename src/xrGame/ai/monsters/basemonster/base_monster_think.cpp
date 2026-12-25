@@ -18,7 +18,6 @@
 #include "entity_alive.h"
 #include "GameObject.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CBaseMonster::Think()
 {

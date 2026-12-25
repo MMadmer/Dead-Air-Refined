@@ -9,7 +9,6 @@
 #pragma once
 
 #include "memory_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CDangerLocation : public intrusive_base
 {

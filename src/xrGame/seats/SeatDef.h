@@ -8,7 +8,6 @@
 #include "xrCommon/xr_vector.h"
 #include "xrCore/xrCore.h"
 #include "xrCore/xrstring.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CInifile;
 

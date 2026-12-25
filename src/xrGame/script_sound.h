@@ -9,7 +9,6 @@
 #pragma once
 
 #include "xrSound/SoundTypes.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CScriptGameObject;
 

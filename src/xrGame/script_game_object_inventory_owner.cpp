@@ -71,7 +71,6 @@
 #include "xrServerEntities/character_definitions.h"
 #include "xrServerEntities/character_info_defs.h"
 #include "xrUICore/Windows/UIWindow.h"
-#include "xrEngine/Feel_Touch.h"
 
 //-Alundaio
 

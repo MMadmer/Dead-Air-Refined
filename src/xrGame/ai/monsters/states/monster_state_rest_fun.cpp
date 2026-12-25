@@ -12,7 +12,6 @@
 #include "entity_alive.h"
 #include "GameObject.h"
 #include "PhysicsShellHolder.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CStateMonsterRestFun::initialize()
 {

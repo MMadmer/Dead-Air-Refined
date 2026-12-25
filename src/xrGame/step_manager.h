@@ -2,7 +2,6 @@
 #include "step_manager_defs.h"
 
 #include "xrCore/Animation/Blends.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CEntityAlive;
 struct SurfaceContact;

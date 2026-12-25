@@ -10,7 +10,6 @@
 #include "GameObject.h"
 #include "smart_cover_object.h"
 
-
 namespace smart_cover
 {
 void object::script_register(lua_State* luaState)

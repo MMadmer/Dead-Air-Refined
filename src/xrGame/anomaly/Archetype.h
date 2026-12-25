@@ -3,13 +3,12 @@
 #pragma once
 
 #include "anomaly/Cycle.h"
-
+#include "Common/world/HitType.h"
 
 #include <memory>
 #include <optional>
 #include <string_view>
 #include <variant>
-#include "xrEngine/Feel_Touch.h"
 
 class CInifile;
 

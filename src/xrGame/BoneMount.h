@@ -7,7 +7,6 @@
 #include "combat/Turret.h"
 #include "combat/WeaponMount.h"
 #include "mounted_turn.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CGameObject;
 

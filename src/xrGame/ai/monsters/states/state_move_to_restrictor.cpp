@@ -10,7 +10,6 @@
 #include "GameObject.h"
 #include "movement_manager.h"
 #include "restricted_object.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CStateMonsterMoveToRestrictor::initialize()
 {

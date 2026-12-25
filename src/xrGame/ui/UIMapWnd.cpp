@@ -29,7 +29,6 @@
 #include "xrUICore/ui_defs.h"
 #include "xrUICore/XML/UIXmlInitBase.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
-#include "xrEngine/Feel_Touch.h"
 
 // Every map window alive: the task window's and, with a module PDA layout, the layout's.
 static xr_vector<CUIMapWnd*> g_map_wnds;
@@ -810,7 +809,6 @@ void CUIMapWnd::Reset()
 }
 
 #include "GametaskManager.h"
-#include "map_spot.h"
 #include "GameTask.h"
 
 void CUIMapWnd::SpotSelected(CUIWindow* w)

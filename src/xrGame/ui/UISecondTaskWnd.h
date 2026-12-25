@@ -28,7 +28,6 @@ class CUICheckButton;
 class CUIFrameLineWnd;
 class CGameTask;
 class SGameTaskObjective;
-class CUIXml;
 class UIHint;
 
 class UITaskListWnd final : public CUIWindow, public CUIWndCallback

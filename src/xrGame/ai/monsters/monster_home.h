@@ -1,7 +1,5 @@
 #pragma once
 
-#include "xrEngine/Feel_Touch.h"
-
 class CBaseMonster;
 class CPatrolPath;
 

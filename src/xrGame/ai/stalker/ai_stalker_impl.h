@@ -14,7 +14,6 @@
 #include "group_hierarchy_holder.h"
 #include "agent_manager.h"
 #include "Entity.h"
-#include "xrEngine/Feel_Touch.h"
 
 IC CAgentManager& CAI_Stalker::agent_manager() const
 {

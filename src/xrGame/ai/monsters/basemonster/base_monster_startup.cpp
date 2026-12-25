@@ -53,7 +53,6 @@
 #include "steering_behaviour.h"
 #include "step_manager.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace detail::base_monster
 {

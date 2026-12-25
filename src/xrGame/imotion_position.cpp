@@ -6,7 +6,6 @@
 #include "PhysicsShellHolder.h"
 #include "xrEngine/game_object_space.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifdef DEBUG
 #include "PHDebug.h"

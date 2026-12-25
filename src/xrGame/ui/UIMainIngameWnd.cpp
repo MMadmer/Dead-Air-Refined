@@ -49,7 +49,6 @@
 #include "xrUICore/XML/UIXmlInitBase.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "date_text.h"
-#include "xrEngine/Feel_Touch.h"
 
 using namespace InventoryUtilities;
 

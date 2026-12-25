@@ -10,7 +10,6 @@
 
 #include "vision_client.h"
 #include "ai/perception/eye.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CActor;
 

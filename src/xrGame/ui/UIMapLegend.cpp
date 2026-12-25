@@ -22,7 +22,6 @@
 #include "xrUICore/UIMessages.h"
 #include "xrUICore/XML/UIXmlInitBase.h"
 
-
 UIMapLegend::UIMapLegend() : CUIWindow("UIMapLegend") {}
 UIMapLegend::~UIMapLegend() { xr_delete(m_list); }
 

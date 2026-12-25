@@ -3,7 +3,6 @@
 #include "moving_object.h"
 #include "sound_player.h"
 #include "sound_user_data_visitor.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CMemoryManager;
 class CMovementManager;

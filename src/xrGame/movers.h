@@ -4,7 +4,6 @@
 #pragma once
 
 #include "Common/world/Mover.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CPhysicObject;
 

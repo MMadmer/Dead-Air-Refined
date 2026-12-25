@@ -8,7 +8,6 @@
 
 #pragma once
 
-
 class CALifeSimulator;
 
 IC CEF_Storage& CAI_Space::ef_storage() const

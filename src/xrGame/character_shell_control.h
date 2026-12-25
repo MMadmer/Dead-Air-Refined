@@ -1,7 +1,5 @@
 #pragma once
 
-#include "xrEngine/Feel_Touch.h"
-
 struct SHit;
 class CPhysicsShell;
 class character_shell_control

@@ -5,7 +5,6 @@
 #include "ai_space.h"
 #include "ai/monsters/control_combase.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 //////////////////////////////////////////////////////////////////////////
 // Method: prepare_builder

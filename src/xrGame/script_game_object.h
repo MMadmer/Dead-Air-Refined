@@ -21,7 +21,6 @@
 #include "selection_type.h"
 #include "sight_manager_space.h"
 #include "xrServerEntities/alife_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 // fwd. decl.
 namespace ALife

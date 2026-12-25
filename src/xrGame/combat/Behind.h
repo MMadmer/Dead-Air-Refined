@@ -9,7 +9,6 @@
 #include "xrCDB/xrCDB.h"
 
 #include <algorithm>
-#include "xrEngine/Feel_Touch.h"
 
 namespace combat
 {

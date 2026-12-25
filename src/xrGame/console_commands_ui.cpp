@@ -40,7 +40,6 @@
 #include "xrUICore/ui_defs.h"
 #include "xrUICore/UIMessages.h"
 #include "xrUICore/Windows/UIWindow.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

@@ -18,7 +18,6 @@
 #include "GameObject.h"
 #include "xrNav/Crossing.h"
 #include "xrNav/Profile.h"
-#include "xrEngine/Feel_Touch.h"
 
 float CMovementManager::speed(CPHMovementControl* movement_control) const
 {

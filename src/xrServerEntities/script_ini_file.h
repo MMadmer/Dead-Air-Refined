@@ -9,7 +9,6 @@
 #pragma once
 
 #include "script_token_list.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CScriptIniFile : public CInifile
 {

@@ -19,7 +19,6 @@
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/env/Water.h"
 #include "xrEngine/IGame_Level.h"
-#include "xrEngine/Feel_Touch.h"
 
 struct SDaWaterImpactCfg
 {

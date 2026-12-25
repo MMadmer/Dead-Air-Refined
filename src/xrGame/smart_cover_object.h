@@ -9,7 +9,6 @@
 #pragma once
 
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CSE_Abstract;
 

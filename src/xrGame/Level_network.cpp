@@ -35,7 +35,6 @@
 #include "xrServer.h"
 #include "xrServerEntities/xrMessages.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
-#include "xrEngine/Feel_Touch.h"
 
 extern bool g_b_ClearGameCaptions;
 extern CUISequencer* g_tutorial;

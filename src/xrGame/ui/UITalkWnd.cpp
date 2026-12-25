@@ -17,7 +17,6 @@
 #include "xrServerEntities/character_definitions.h"
 #include "xrUICore/ui_defs.h"
 #include "xrUICore/Windows/UIWindow.h"
-#include "xrEngine/Feel_Touch.h"
 
 CUITalkWnd::CUITalkWnd() : CUIDialogWnd(CUITalkWnd::GetDebugType())
 {

@@ -4,7 +4,6 @@
 #include "Include/xrRender/RenderVisual.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "ai_space.h"
-#include "xrPhysics/PhysicsShell.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "script_game_object.h"
 #include "xrServer_Objects_ALife.h"
@@ -22,8 +21,6 @@
 #include "ai_obstacle.h"
 #include "animation_movement_controller.h"
 #include "xrEngine/xr_collide_form.h"
-#include "script_game_object.h"
-#include "xrScriptEngine/script_callback_ex.h"
 #include "xrEngine/game_object_space.h"
 #include "triggers/LevelTriggers.h"
 #include "triggers/TriggerWorld.h"
@@ -42,6 +39,7 @@
 #include "debug_renderer.h"
 #include "PHDebug.h"
 #include "xrCore/Memory/Scratch.h"
+#include "ai_debug.h"
 #endif
 
 static const float base_spu_epsP = 0.05f;

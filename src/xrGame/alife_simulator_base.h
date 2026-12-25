@@ -12,7 +12,6 @@
 #include "xrAICore/Navigation/game_graph_space.h"
 #include "Common/object_interfaces.h"
 #include "xms_game.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CSE_ALifeSchedulable;
 

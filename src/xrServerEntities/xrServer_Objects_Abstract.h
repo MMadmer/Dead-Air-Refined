@@ -6,7 +6,6 @@
 //  Description : Server objects
 ////////////////////////////////////////////////////////////////////////////
 
-#include "xrEngine/Feel_Touch.h"
 #include "xrServerEntities/ShapeData.h"
 
 #ifndef xrServer_Objects_AbstractH

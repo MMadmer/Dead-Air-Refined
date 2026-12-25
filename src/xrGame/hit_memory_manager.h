@@ -11,7 +11,6 @@
 #include "memory_space.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrServerEntities/alife_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifdef DEBUG
 #endif

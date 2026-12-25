@@ -63,7 +63,6 @@
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrServerEntities/inventory_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 const float TEMP_DANGER_DISTANCE = 5.f;
 const u32 TEMP_DANGER_INTERVAL = 120000;

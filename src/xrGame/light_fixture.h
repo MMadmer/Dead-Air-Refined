@@ -5,7 +5,6 @@
 
 #include "xrCore/Delegate.h"
 #include "xrEngine/Render.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CLAItem;
 class IGameObject;

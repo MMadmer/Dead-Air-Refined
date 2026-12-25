@@ -4,7 +4,6 @@
 #pragma once
 
 #include <span>
-#include "xrEngine/Feel_Touch.h"
 
 // Creatures that move about near the camera, for the loose things on the ground their feet disturb. The speed is that of
 // the body's own movement: positions of the others come interpolated and jitter by metres a second while they stand.

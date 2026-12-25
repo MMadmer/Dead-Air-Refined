@@ -26,7 +26,6 @@
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/env/WeatherFrame.h"
 #include "xrEngine/IGame_Level.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

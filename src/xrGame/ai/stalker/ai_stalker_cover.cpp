@@ -32,7 +32,6 @@
 #include "stalker_movement_manager_base.h"
 #include "stalker_movement_params.h"
 #include "xrServerEntities/inventory_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 extern const float MIN_SUITABLE_ENEMY_DISTANCE = 3.f;
 

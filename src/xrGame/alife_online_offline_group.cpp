@@ -24,7 +24,6 @@
 #include "xrServerEntities/alife_space.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
-#include "xrEngine/Feel_Touch.h"
 
 extern void setup_location_types_line(GameGraph::TERRAIN_VECTOR& m_vertex_types, LPCSTR string);
 

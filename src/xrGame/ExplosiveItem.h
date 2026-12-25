@@ -11,7 +11,6 @@
 #include "DelayedActionFuse.h"
 #include "BlastWave.h"
 #include "inventory_item.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CGameObject;
 class CSE_Abstract;

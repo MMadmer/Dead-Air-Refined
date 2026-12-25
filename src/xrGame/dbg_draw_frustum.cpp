@@ -3,6 +3,7 @@
 
 #ifdef DEBUG
 #include "debug_renderer.h"
+#include "Level.h"
 #endif
 
 #ifdef DEBUG

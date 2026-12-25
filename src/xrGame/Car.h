@@ -18,7 +18,6 @@
 #include "PHCollisionDamageReceiver.h"
 #include "CarDamageParticles.h"
 #include "xrServer_Objects_ALife.h"
-#include "CarDamageParticles.h"
 #include "hit_immunity.h"
 #include "Explosive.h"
 #include "PHDestroyable.h"
@@ -28,7 +27,6 @@
 #include "GameObject.h"
 #include "PhysicsShellHolder.h"
 #include "xrCDB/xr_collide_defs.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CEntityAlive;
 class CParticlesObject;

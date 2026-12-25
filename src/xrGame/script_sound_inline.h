@@ -9,7 +9,6 @@
 #pragma once
 
 #include "script_game_object.h"
-#include "xrEngine/Feel_Touch.h"
 
 IC u32 CScriptSound::Length()
 {

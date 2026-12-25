@@ -11,7 +11,6 @@
 #include "cover_point.h"
 #include "cover_tree.h"
 #include "smart_cover_storage.h"
-#include "xrEngine/Feel_Touch.h"
 
 IC smart_cover::storage* CCoverManager::smart_covers_storage() const { return m_smart_covers_storage; }
 template <typename _evaluator_type, typename _restrictor_type>

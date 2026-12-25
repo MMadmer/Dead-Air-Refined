@@ -14,7 +14,6 @@ class CSE_ALifeObjectPhysic;
 class CPhysicsElement;
 class moving_bones_snd_player;
 
-class CSE_ALifeObjectPhysic;
 struct SPHNetState;
 namespace movers
 {

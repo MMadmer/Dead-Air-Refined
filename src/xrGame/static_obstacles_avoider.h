@@ -10,7 +10,6 @@
 
 #include "obstacles_query.h"
 #include "refreshable_obstacles_query.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CAI_Stalker;
 class stalker_movement_manager_obstacles;

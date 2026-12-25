@@ -24,7 +24,6 @@
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Windows/UIWindow.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

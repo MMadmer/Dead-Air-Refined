@@ -39,6 +39,10 @@
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 
+#ifdef DEBUG
+#include "ai_debug.h"
+#endif
+
 using namespace ALife;
 
 extern string_path g_last_saved_game;

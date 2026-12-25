@@ -30,7 +30,6 @@
 #include "hit_immunity.h"
 #include "player/HandsDirector.h"
 #include "Screen.h"
-#include "xrEngine/Feel_Touch.h"
 
 class PsyGrip::Control final : public CControl_ComCustom<>
 {

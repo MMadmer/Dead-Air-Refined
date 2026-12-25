@@ -61,6 +61,7 @@
 #include "xrEngine/GameFont.h"
 #include "object_handler_planner_impl.h"
 #include "ai/perception/transparency.h"
+#include "Level.h"
 
 CActor* g_debug_actor = nullptr;
 

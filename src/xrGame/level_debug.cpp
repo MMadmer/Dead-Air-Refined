@@ -8,6 +8,8 @@
 #include "debug_text_tree.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "xrUICore/ui_base.h"
+#include "level_debug.h"
+#include "Level.h"
 #endif
 
 #ifdef DEBUG

@@ -54,11 +54,9 @@
 #include "PHMovementControl.h"
 #include "xrEngine/XR_IOConsole.h"
 
-
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "ActorHelmet.h"
 #include "xrCore/xr_token.h"
-
 
 //Alundaio
 #include "script_hit.h"

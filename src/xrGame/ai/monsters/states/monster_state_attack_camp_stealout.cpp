@@ -12,7 +12,6 @@
 #include "ai/monsters/monster_sound_defs.h"
 #include "ai_space.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CStateMonsterAttackCampStealOut::initialize()
 {

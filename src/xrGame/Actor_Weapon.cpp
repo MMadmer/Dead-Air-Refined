@@ -33,7 +33,6 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrServerEntities/inventory_space.h"
 #include "xrServerEntities/xrMessages.h"
-#include "xrEngine/Feel_Touch.h"
 
 static const float VEL_MAX = 10.f;
 static const float VEL_A_MAX = 10.f;

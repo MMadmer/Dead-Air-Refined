@@ -13,7 +13,6 @@
 #include "ai/monsters/state_tree.h"
 #include "ai/monsters/states/state_data.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 std::span<const StateNode> CStateMonsterHearDangerousSound::tree()
 {

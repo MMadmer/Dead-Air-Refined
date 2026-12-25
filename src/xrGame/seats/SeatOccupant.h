@@ -8,7 +8,6 @@
 #include "xrCore/xrCore.h"
 
 #include <span>
-#include "xrEngine/Feel_Touch.h"
 
 class CEntityAlive;
 class CGameObject;

@@ -13,7 +13,6 @@
 #include "MountedGun.h"
 #include "RocketLauncher.h"
 #include "ShootingObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CHelicopter::OnEvent(const GameEvent& event)
 {

@@ -4,7 +4,6 @@
 #include "HudItem.h"
 #include "inventory_item.h"
 #include "inventory_item_object.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CSE_Abstract;
 struct GameEvent;

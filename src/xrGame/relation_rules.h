@@ -2,7 +2,6 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-
 #include <array>
 
 // What the game's configs say of relations: where a friend begins, and what it costs to do something to somebody.

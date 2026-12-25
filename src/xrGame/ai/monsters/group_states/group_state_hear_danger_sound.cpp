@@ -26,7 +26,6 @@
 #include "movement_manager.h"
 #include "restricted_object.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 std::span<const StateNode> CStateGroupHearDangerousSound::tree()
 {

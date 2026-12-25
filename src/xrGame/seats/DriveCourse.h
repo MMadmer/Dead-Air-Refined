@@ -5,7 +5,6 @@
 #include "xrCore/xrCore.h"
 
 #include <optional>
-#include "xrEngine/Feel_Touch.h"
 
 // The places a driver goes by one after another, and which way he should look at each: towards the one after it, so that
 // a corner is cut and not turned at.

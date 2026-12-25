@@ -13,7 +13,6 @@
 
 class xrServer;
 
-
 class CSE_ALifeTrader;
 
 class CALifeSurgeManager : public CALifeSwitchManager

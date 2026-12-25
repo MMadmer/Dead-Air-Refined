@@ -5,7 +5,6 @@
 #include "parts/object_kind.h"
 #include "seats/Seat.h"
 #include "BoneMount.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CEntityAlive;
 class CParticlesObject;

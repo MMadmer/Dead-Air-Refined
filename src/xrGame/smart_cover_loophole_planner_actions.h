@@ -7,7 +7,6 @@
 
 #include "smart_cover_planner_actions.h"
 #include "stalker_decision_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifndef SMART_COVER_LOOPHOLE_PLANNER_ACTIONS_H_INCLUDED
 #define SMART_COVER_LOOPHOLE_PLANNER_ACTIONS_H_INCLUDED

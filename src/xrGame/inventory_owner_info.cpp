@@ -17,6 +17,10 @@
 #include "known_infos.h"
 #include "PhraseScript.h"
 
+#ifdef DEBUG
+#include "ai_debug.h"
+#endif
+
 void CInventoryOwner::OnEvent(const GameEvent& event)
 {
     switch (event.type)

@@ -7,7 +7,6 @@
 #include "Common/Noncopyable.hpp"
 #include "Include/xrRender/animation_motion.h"
 #include "anomaly/Cycle.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CGameObject;
 

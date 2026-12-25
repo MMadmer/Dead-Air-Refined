@@ -18,7 +18,6 @@
 
 #include "xrUICore/XML/UITextureMaster.h"
 
-
 #include "seats/Seat.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
@@ -37,7 +36,6 @@
 #include "da_pda3d.h"
 
 #include "CustomMonster.h"
-
 
 #include "xrEngine/xr_level_controller.h"
 #include "Actor_Flags.h"

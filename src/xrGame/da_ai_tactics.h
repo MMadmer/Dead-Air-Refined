@@ -9,7 +9,6 @@
 #include <chrono>
 #include "action_base.h"
 #include "property_evaluator.h"
-#include "xrEngine/Feel_Touch.h"
 
 // Tactics lane: weapon doctrine and engagement bands, the fire gate, accuracy, cover scoring, fall back, squad
 // roles, suppression and flanking, grenades.

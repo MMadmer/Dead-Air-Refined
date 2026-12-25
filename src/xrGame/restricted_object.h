@@ -11,7 +11,6 @@
 #include "alife_space.h"
 #include "space_restriction_manager.h"
 #include "xrServerEntities/restriction_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CRestrictionSnapshot;
 

@@ -3,7 +3,6 @@
 #include "ai/monsters/ai_monster_defs.h"
 
 #include <variant>
-#include "xrEngine/Feel_Touch.h"
 
 struct SStateDataAction
 {

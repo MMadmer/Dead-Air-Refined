@@ -16,7 +16,6 @@
 #include "creature_drive.h"
 #include "CustomMonster.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 std::span<const StateNode> CStateControllerAttack::tree()
 {

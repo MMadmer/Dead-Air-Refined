@@ -9,7 +9,6 @@
 #pragma once
 
 #include "ai/perception/eye.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifndef VISION_CLIENT_H
 #define VISION_CLIENT_H

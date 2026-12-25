@@ -38,7 +38,6 @@
 #include "sight_manager_space.h"
 #include "stalker_base_action.h"
 #include "stalker_movement_manager_base.h"
-#include "xrEngine/Feel_Touch.h"
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionRunToCover

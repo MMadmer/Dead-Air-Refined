@@ -24,13 +24,14 @@
 #include "UIDialogHolder.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrUICore/Windows/UIWindow.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifdef DEBUG
 #include "ai/monsters/basemonster/base_monster.h"
 
 // Lain: add
 #include "level_debug.h"
+#include "HudItem.h"
+#include "Inventory.h"
 #endif
 
 #ifdef DEBUG

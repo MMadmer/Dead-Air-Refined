@@ -10,7 +10,6 @@
 #include "ui/UIDialogWnd.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 #include "xrUICore/UIMessages.h"
-#include "xrEngine/Feel_Touch.h"
 
 struct CUIDebugState;
 

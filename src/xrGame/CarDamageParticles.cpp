@@ -9,7 +9,6 @@
 #include "xrPhysics/IPHWorld.h"
 #include "GameObject.h"
 #include "ParticlesPlayer.h"
-#include "xrEngine/Feel_Touch.h"
 
 void read_bones(IKinematics* K, LPCSTR S, xr_vector<u16>& bones)
 {

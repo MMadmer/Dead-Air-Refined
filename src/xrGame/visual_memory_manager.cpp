@@ -22,14 +22,12 @@
 #include "Actor.h"
 #include "xrEngine/CameraBase.h"
 #include "client_spawn_manager.h"
-#include "client_spawn_manager.h"
 #include "memory_manager.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "da_ai_knowledge.h"
 #include "da_ai_senses.h"
 #include "xrScriptEngine/script_function.hpp"
 
-#include "Actor.h"
 #include "ai_debug.h"
 #include "ai/perception/eye.h"
 #include "ai_monster_space.h"
@@ -44,7 +42,6 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrEngine/xr_object_list.h"
-#include "xrEngine/Feel_Touch.h"
 
 void SetActorVisibility(u16 who, float value);
 

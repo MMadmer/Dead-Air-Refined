@@ -25,7 +25,6 @@
 #include "xrServerEntities/xrServer_Objects.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Space.h"
-#include "xrEngine/Feel_Touch.h"
 
 ArtefactActivation::ArtefactActivation(CArtefact& artefact, const ArtefactDef& def, const u16 owner)
     : m_artefact(artefact), m_def(def), m_owner(owner)

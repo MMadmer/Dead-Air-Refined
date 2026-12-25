@@ -35,7 +35,6 @@
 #include "xrCDB/xr_area.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

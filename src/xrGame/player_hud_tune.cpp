@@ -7,6 +7,14 @@
 #include "xrEngine/GameFont.h"
 #include "player_hud_tune.h"
 
+#ifdef DEBUG
+#include "debug_renderer.h"
+#include "HudItem.h"
+#include "HUDManager.h"
+#include "Level.h"
+#include "xrCDB/xr_collide_defs.h"
+#endif
+
 extern float psHUD_FOV;
 
 CHudTuner::CHudTuner()

@@ -5,7 +5,6 @@
 #pragma once
 
 #include "combat/WeaponMount.h"
-#include "xrEngine/Feel_Touch.h"
 
 template <class Holder>
 class CHandsMount final : public combat::IWeaponMount

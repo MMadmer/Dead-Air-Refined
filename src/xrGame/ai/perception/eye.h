@@ -8,7 +8,6 @@
 #include "xrEngine/ObjectRef.h"
 #include "xrCore/xrCore.h"
 #include "xrCommon/xr_vector.h"
-#include "xrEngine/Feel_Touch.h"
 
 class IGameObject;
 

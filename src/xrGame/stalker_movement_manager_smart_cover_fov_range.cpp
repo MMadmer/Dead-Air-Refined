@@ -20,7 +20,6 @@
 #include "smart_cover_description.h"
 #include "stalker_movement_manager_base.h"
 #include "stalker_movement_params.h"
-#include "xrEngine/Feel_Touch.h"
 
 bool stalker_movement_manager_smart_cover::fill_enemy_position(Fvector& position) const
 {

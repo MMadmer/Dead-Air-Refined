@@ -1,7 +1,6 @@
 #pragma once
 #include "xrUICore/Windows/UIWindow.h"
 #include "light_fixture.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CUIStatic;
 class CSimpleDetector;

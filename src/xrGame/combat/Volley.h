@@ -9,7 +9,6 @@
 #include "xrCore/_vector3d.h"
 
 #include <span>
-#include "xrEngine/Feel_Touch.h"
 
 namespace combat
 {

@@ -24,7 +24,6 @@
 #include "xrUICore/ui_base.h"
 #include "xrUICore/XML/UIXmlInitBase.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
-#include "xrEngine/Feel_Touch.h"
 
 CUITaskWnd::CUITaskWnd(UIHint* hint) : CUIWindow("CUITaskWnd"), hint_wnd(hint) {}
 

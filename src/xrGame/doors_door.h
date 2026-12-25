@@ -5,7 +5,6 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "doors.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifndef DOORS_DOOR_H_INCLUDED
 #define DOORS_DOOR_H_INCLUDED

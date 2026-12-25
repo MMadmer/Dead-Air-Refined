@@ -22,7 +22,6 @@
 #include "xrScriptEngine/Functor.hpp"
 #include "selection_type.h"
 #include "xrUICore/Windows/UIWindow.h"
-#include "xrEngine/Feel_Touch.h"
 
 extern CScriptActionPlanner* script_action_planner(CScriptGameObject* obj);
 

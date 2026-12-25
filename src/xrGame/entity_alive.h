@@ -3,7 +3,6 @@
 #include "Entity.h"
 #include "seats/SeatOccupant.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 #include "xrServerEntities/alife_space.h"
 
 class IPlayer;

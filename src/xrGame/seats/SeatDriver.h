@@ -4,7 +4,6 @@
 
 #include "drive_route.h"
 #include "seats/DriveCourse.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CGameObject;
 

@@ -8,7 +8,6 @@
 
 #pragma once
 
-
 class CGroupHierarchyHolder;
 class CEntity;
 class CTeamHierarchyHolder;

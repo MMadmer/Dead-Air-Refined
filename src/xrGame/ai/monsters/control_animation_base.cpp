@@ -29,7 +29,6 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrNav/Path.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

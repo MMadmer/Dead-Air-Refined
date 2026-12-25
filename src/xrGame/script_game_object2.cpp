@@ -19,7 +19,6 @@
 #include "memory_manager.h"
 #include "AI_PhraseDialogManager.h"
 #include "CustomMonster.h"
-#include "memory_manager.h"
 #include "visual_memory_manager.h"
 #include "sound_memory_manager.h"
 #include "hit_memory_manager.h"
@@ -30,7 +29,6 @@
 #include "Actor.h"
 #include "CharacterPhysicsSupport.h"
 #include "PHMovementControl.h"
-#include "Include/xrRender/Kinematics.h"
 #include "xrEngine/CameraBase.h"
 #include "ai/stalker/ai_stalker.h"
 #include "Car.h"
@@ -43,7 +41,6 @@
 #include "inventory_item.h"
 #include "Level.h"
 #include "object_manager.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CScriptGameObject::explode(u32 level_time)
 {

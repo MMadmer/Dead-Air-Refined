@@ -31,7 +31,6 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
 
-
 int g_auto_ammo_unload = 0;
 
 CInventory::CInventory(IInventoryHolder& holder)

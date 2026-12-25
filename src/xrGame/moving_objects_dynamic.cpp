@@ -16,7 +16,6 @@
 #include "xrCore/Memory/Scratch.h"
 #include "obstacles_query.h"
 #include "quadtree.h"
-#include "xrEngine/Feel_Touch.h"
 
 struct priority
 {

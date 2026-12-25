@@ -15,7 +15,6 @@
 #include "xrServerEntities/xrServer_Object_Base.h"
 #include "xrServerEntities/xrServer_Objects.h"
 #include "xrServerEntities/xrServer_Space.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifdef DEBUG
 #include "xrPhysics/IPHWorld.h"

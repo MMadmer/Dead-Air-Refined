@@ -2,7 +2,6 @@
 
 #include "actor_defs.h"
 #include "IPlayer.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CActor;
 struct GameEvent;

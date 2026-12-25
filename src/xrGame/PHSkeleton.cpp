@@ -22,10 +22,8 @@
 #include "xrServerEntities/xrServer_Objects.h"
 #include "xrServerEntities/xrServer_Objects_Abstract.h"
 #include "xrServerEntities/xrServer_Space.h"
-#include "xrEngine/Feel_Touch.h"
 
 #define F_MAX 3.402823466e+38F
-
 
 bool IC CheckObjectSize(IKinematics* K)
 {

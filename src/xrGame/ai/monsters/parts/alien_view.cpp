@@ -17,7 +17,6 @@
 #include "GameObject.h"
 #include "player/HandsDirector.h"
 #include "xrEngine/EffectorPP.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

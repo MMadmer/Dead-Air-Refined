@@ -23,7 +23,6 @@
 #include "movement_manager.h"
 #include "smart_cover.h"
 #include "stalker_movement_manager_smart_cover.h"
-#include "xrEngine/Feel_Touch.h"
 
 // Cover scoring and path exposure of the tactics lane. Everything is measured from the NPC's belief of the threat,
 // never from the target object (F3), on the level graph's per-direction cover values (no rays).

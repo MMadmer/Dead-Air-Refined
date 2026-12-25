@@ -5,7 +5,6 @@
 // item of it.
 #pragma once
 
-
 struct DetectorDef
 {
     struct Lamp

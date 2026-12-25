@@ -34,7 +34,6 @@
 #include "seats/SeatDef.h"
 #include "seats/SeatOccupant.h"
 #include "xrEngine/IGame_Level.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

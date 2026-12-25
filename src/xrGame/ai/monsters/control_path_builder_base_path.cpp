@@ -13,7 +13,6 @@
 #include "GameObject.h"
 #include "movement_manager.h"
 #include "restricted_object.h"
-#include "xrEngine/Feel_Touch.h"
 
 const float pmt_find_point_dist = 30.f;
 const u32 pmt_find_random_pos_attempts = 5;

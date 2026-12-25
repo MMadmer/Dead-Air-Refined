@@ -15,7 +15,6 @@
 #include "xrUICore/ui_defs.h"
 #include "xrUICore/uiabstract.h"
 #include "xrUICore/Windows/UIWindow.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace detail::weapon::binoculars::vision
 {

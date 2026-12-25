@@ -10,7 +10,6 @@
 
 #include "base_client_classes_wrappers.h"
 #include "script_game_object.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

@@ -4,7 +4,6 @@
 #pragma once
 
 #include "xrCore/Animation/Limbs.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CGameObject;
 

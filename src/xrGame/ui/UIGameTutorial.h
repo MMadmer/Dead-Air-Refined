@@ -5,7 +5,6 @@
 #include "xrScriptEngine/Functor.hpp"
 #include "xrCommon/xr_deque.h"
 #include "xrCommon/xr_array.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CUIWindow;
 class CUIStatic;

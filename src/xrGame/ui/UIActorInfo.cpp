@@ -9,7 +9,6 @@
 
 #include "UIInventoryUtilities.h"
 #include "UICharacterInfo.h"
-#include "UIInventoryUtilities.h"
 #include "actor_statistic_mgr.h"
 #include "factions.h"
 #include "relation_registry.h"

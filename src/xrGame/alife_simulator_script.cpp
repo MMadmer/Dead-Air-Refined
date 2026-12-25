@@ -38,7 +38,6 @@
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Items.h"
 #include "xrServerEntities/xrServer_Space.h"
-#include "xrEngine/Feel_Touch.h"
 
 StoryIds story_ids;
 StoryIds spawn_story_ids;

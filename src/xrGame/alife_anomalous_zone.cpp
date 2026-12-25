@@ -16,7 +16,6 @@
 #include "xrServerEntities/xrServer_Object_Base.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Items.h"
-#include "xrEngine/Feel_Touch.h"
 
 bool CSE_ALifeAnomalousZone::bfActive() { return fis_zero(m_maxPower,EPS_L) || !interactive(); }
 

@@ -4,7 +4,6 @@
 #include "xrEngine/ObjectRef.h"
 #include "xrCore/_quaternion.h"
 #include "player/CameraClearance.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CCameraLook : public CCameraBase
 {

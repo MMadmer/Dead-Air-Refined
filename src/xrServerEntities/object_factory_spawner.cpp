@@ -22,7 +22,10 @@
 #include "xrServerEntities/xrServer_Objects.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Space.h"
-#include "xrEngine/Feel_Touch.h"
+
+#ifdef DEBUG
+#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#endif
 
 extern CSE_Abstract* CALifeSimulator__spawn_item2(CALifeSimulator* self,
     pcstr section, const Fvector& position, u32 level_vertex_id,

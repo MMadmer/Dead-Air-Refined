@@ -9,6 +9,10 @@
 #pragma once
 #include "xrAICore/Navigation/game_graph.h"
 
+#ifdef DEBUG
+#include "ai_space.h"
+#endif
+
 IC CALifeSmartTerrainTask::CALifeSmartTerrainTask(LPCSTR patrol_path_name) { init(patrol_path_name, 0); }
 IC CALifeSmartTerrainTask::CALifeSmartTerrainTask(LPCSTR patrol_path_name, const u32& patrol_point_index)
 {

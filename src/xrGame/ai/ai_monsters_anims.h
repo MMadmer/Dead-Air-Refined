@@ -10,6 +10,10 @@
 
 #include "Include/xrRender/KinematicsAnimated.h"
 
+#ifdef DEBUG
+#include "ai_debug.h"
+#endif
+
 using ANIM_VECTOR = xr_vector<MotionID>;
 
 class CAniVector

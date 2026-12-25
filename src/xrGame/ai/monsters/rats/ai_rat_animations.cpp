@@ -14,7 +14,10 @@
 #include "CustomMonster.h"
 #include "Entity.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
+
+#ifdef DEBUG
+#include "ai_debug.h"
+#endif
 
 #define MIN_TURN_ANGLE PI_DIV_6 * .5f
 

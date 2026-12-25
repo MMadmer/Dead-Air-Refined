@@ -40,6 +40,7 @@
 #include "smart_cover_object.h"
 #include "debug_renderer.h"
 #include "xrEngine/GameFont.h"
+#include "LevelGraphDebugRender.hpp"
 
 LevelGraphDebugRender::LevelGraphDebugRender() : gameGraph(nullptr), levelGraph(nullptr)
 {

@@ -10,7 +10,6 @@
 
 #include "script_abstract_action.h"
 #include "particle_params.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CParticlesObject;
 

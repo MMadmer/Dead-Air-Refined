@@ -15,7 +15,6 @@
 #include "Common/world/Mover.h"
 #include "GameObject.h"
 #include "xrNav/Path.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

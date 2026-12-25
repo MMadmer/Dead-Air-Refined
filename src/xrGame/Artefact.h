@@ -7,7 +7,6 @@
 #include "GameObject.h"
 #include "hit_immunity.h"
 #include "HudItem.h"
-#include "xrEngine/Feel_Touch.h"
 
 class ArtefactActivation;
 class CSE_Abstract;

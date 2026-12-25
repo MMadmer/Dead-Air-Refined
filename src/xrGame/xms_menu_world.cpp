@@ -28,7 +28,6 @@
 #include "xrEngine/env/Weather.h"
 #include "xrEngine/env/WeatherFrame.h"
 #include "xrEngine/Load/LoadGraph.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

@@ -11,7 +11,6 @@
 #include "xrEngine/ObjectAnimator.h"
 #include "anomaly/Kernels.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CPHDestroyableNotificate;
 class CSE_Abstract;

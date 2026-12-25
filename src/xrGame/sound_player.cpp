@@ -16,6 +16,10 @@
 #include "sound_collection_storage.h"
 #include "Common/object_broker.h"
 
+#ifdef DEBUG
+#include "ai/stalker/ai_stalker_space.h"
+#endif
+
 CSoundPlayer::CSoundPlayer(IGameObject* object)
 {
     VERIFY(object);

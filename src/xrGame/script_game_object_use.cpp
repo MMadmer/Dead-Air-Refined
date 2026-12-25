@@ -21,7 +21,6 @@
 #include "Level.h"
 #include "PhysicsShellHolder.h"
 #include "xrServerEntities/alife_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CScriptGameObject::SetTipText(LPCSTR tip_text) { object().set_tip_text(tip_text); }
 void CScriptGameObject::SetTipTextDefault() { object().set_tip_text_default(); }

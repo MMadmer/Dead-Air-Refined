@@ -6,7 +6,6 @@
 //  Description : Server objects for ALife simulator
 ////////////////////////////////////////////////////////////////////////////
 
-#include "xrEngine/Feel_Touch.h"
 #include "xrPhysics/PHNetState.h"
 #include "xrServerEntities/alife_space.h"
 #include "xrServerEntities/xrServer_Object_Base.h"

@@ -1,7 +1,5 @@
 #pragma once
 
-#include "xrEngine/Feel_Touch.h"
-
 #ifndef TRAJECTORIES_H
 #define TRAJECTORIES_H
 #include "xrCore/_vector3d.h"

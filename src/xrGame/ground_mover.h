@@ -5,7 +5,6 @@
 #pragma once
 
 #include "xrNav/Mover.h"
-#include "xrEngine/Feel_Touch.h"
 
 struct MotionTarget;
 namespace Nav { struct PathPoint; }

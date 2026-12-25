@@ -10,7 +10,6 @@
 
 #include "script_sound.h"
 #include "script_game_object.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CScriptSound::script_register(lua_State* luaState)
 {

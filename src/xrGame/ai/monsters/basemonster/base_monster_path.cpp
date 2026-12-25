@@ -16,7 +16,6 @@
 #include "creature_drive.h"
 #include "CustomMonster.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 // каждый монстр может по-разному реализвать эту функ (e.g. кровосос с поворотом головы и т.п.)
 void CBaseMonster::LookPosition(Fvector to_point, float angular_speed)

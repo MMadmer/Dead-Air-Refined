@@ -19,7 +19,6 @@ class CUISaveIndicator;
 class CUICommunityPanel;
 class CUIXmsScreenLayers;
 
-
 #include "xrEngine/IInputReceiver.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "UIDialogHolder.h"

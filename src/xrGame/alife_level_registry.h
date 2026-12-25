@@ -14,7 +14,6 @@
 #include "safe_map_iterator.h"
 #include "xrServer_Objects_ALife.h"
 #include "xrServerEntities/alife_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CSE_ALifeDynamicObject;
 

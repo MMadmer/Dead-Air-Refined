@@ -3,7 +3,6 @@
 
 #pragma once
 
-
 #include <algorithm>
 
 // A class whose objects have these parts from the start.

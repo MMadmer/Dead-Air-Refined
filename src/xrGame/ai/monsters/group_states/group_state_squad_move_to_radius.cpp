@@ -11,7 +11,6 @@
 #include "ai/monsters/state.h"
 #include "ai_space.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 // CStateGroupSquadMoveToRadiusEx with path rebuild options
 

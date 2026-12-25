@@ -8,7 +8,6 @@
 #include "GameObject.h"
 #include "ParticlesPlayer.h"
 #include "script_entity.h"
-#include "xrEngine/Feel_Touch.h"
 
 CStateBurerShield::CStateBurerShield(CBaseMonster* monster) : inherited(monster), m_shield(monster->part<Shield>()) {}
 

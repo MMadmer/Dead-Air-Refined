@@ -1,7 +1,6 @@
 #pragma once
 #include "ai/monsters/state.h"
 #include "ai/monsters/ai_monster_defs.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CStateMonsterAttackMoveToHomePoint : public CState
 {

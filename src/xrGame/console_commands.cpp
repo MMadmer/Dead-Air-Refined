@@ -103,7 +103,6 @@
 #include "xrServerEntities/alife_space.h"
 #include "xrServerEntities/inventory_space.h"
 #include "xrServices/ModRelease.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifdef DEBUG
 #include "PHDebug.h"
@@ -115,6 +114,8 @@
 #include "Include/xrRender/Kinematics.h"
 #include "CustomMonster.h"
 #include "xrAICore/Navigation/ai_object_location.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "character_hit_animations_params.h"
 #endif // DEBUG
 
 string_path g_last_saved_game;

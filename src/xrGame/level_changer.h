@@ -14,7 +14,6 @@
 #include "xrAICore/Navigation/game_graph_space.h"
 
 #include <optional>
-#include "xrEngine/Feel_Touch.h"
 
 class CSE_Abstract;
 

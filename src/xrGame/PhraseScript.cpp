@@ -13,6 +13,10 @@
 #include <optional>
 #include "InventoryOwner.h"
 
+#ifdef DEBUG
+#include "ai_debug.h"
+#endif
+
 namespace
 {
 CScriptGameObject* lua_object_of(const CGameObject* object) { return object ? object->lua_game_object() : nullptr; }

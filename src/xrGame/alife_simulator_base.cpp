@@ -40,6 +40,7 @@
 
 #ifdef DEBUG
 #include "alife_simulator_base_inline.h"
+#include "ai_debug.h"
 #endif
 
 using namespace ALife;

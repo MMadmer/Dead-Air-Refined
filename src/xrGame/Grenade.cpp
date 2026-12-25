@@ -20,7 +20,6 @@
 #include "PhysicsShellHolder.h"
 #include "xrServerEntities/inventory_space.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
-#include "xrEngine/Feel_Touch.h"
 #include "entity_alive.h"
 
 #define GRENADE_REMOVE_TIME 30000

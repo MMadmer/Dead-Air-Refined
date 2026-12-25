@@ -10,7 +10,6 @@
 #include "DamagableItem.h"
 #include "PhysicsShellHolder.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
-#include "xrEngine/Feel_Touch.h"
 
 bool CCar::WheelHit(float P, s16 element, ALife::EHitType hit_type)
 {

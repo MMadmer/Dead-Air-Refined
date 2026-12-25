@@ -14,7 +14,6 @@
 #include "magic_box3.h"
 #include "ai_obstacle.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 #define MSG(...)
 

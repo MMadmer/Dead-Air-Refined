@@ -9,7 +9,6 @@
 #include "game_cl_base.h"
 #include "GlobalFeelTouch.hpp"
 #include "IPlayedLevel.h"
-#include "xrEngine/Feel_Touch.h"
 
 class XmsLevelDress;
 struct GameEvent;

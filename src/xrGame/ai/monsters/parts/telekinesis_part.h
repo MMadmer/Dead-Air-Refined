@@ -7,7 +7,6 @@
 
 #include "ai/monsters/creature_part.h"
 #include "ai/monsters/telekinesis.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CPhysicsShellHolder;
 

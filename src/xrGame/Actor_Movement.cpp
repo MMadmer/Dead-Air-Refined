@@ -33,7 +33,6 @@
 #include "seats/SeatOccupant.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrServerEntities/inventory_space.h"
-#include "xrEngine/Feel_Touch.h"
 #include "script_game_object.h"
 
 namespace

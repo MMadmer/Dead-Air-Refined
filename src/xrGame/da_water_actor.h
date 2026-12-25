@@ -20,7 +20,6 @@
 #include "xrEngine/da_particle_suppress.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/env/Water.h"
-#include "xrEngine/Feel_Touch.h"
 
 struct SDaWaterActorCfg
 {

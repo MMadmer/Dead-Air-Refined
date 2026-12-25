@@ -34,7 +34,6 @@
 #include "xrEngine/env/Water.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
-#include "xrEngine/Feel_Touch.h"
 
 extern int ps_r__WallmarksOnSkeleton;
 

@@ -7,7 +7,6 @@
 #include "weapon_def.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/SkeletonCollider.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CEntityAlive;
 struct ItemBrief;

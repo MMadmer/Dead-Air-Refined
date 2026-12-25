@@ -70,7 +70,6 @@
 #include "xrServerEntities/character_info_defs.h"
 #include "xrServerEntities/xrMessages.h"
 #include "xrUICore/Windows/UIWindow.h"
-#include "xrEngine/Feel_Touch.h"
 
 LPCSTR command_line() { return Core.Params; }
 bool IsDynamicMusic() { return !!psActorFlags.test(AF_DYNAMIC_MUSIC); }
@@ -635,7 +634,6 @@ void add_actor_points_str(LPCSTR sect, LPCSTR detail_key, LPCSTR str_value)
 }
 
 int get_actor_points(LPCSTR sect) { return Actor()->StatisticMgr().GetSectionPoints(sect); }
-#include "ActorEffector.h"
 void add_complex_effector(LPCSTR section, int id) { AddEffector(Actor()->Cameras(), id, section); }
 void remove_complex_effector(int id) { RemoveEffector(Actor()->Cameras(), id); }
 #include "PostprocessAnimator.h"

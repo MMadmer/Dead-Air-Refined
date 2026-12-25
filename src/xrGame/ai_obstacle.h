@@ -8,7 +8,6 @@
 
 #include "magic_box3.h"
 #include "moving_objects.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifndef AI_OBSTACLE_H
 #define AI_OBSTACLE_H

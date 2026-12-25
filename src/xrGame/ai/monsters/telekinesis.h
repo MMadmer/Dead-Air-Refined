@@ -1,7 +1,6 @@
 #pragma once
 #include "telekinetic_object.h"
 #include "xrPhysics/PHUpdateObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CPhysicsShellHolder;
 

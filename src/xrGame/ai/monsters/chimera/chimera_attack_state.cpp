@@ -17,6 +17,11 @@
 #include "entity_alive.h"
 #include "GameObject.h"
 
+#ifdef DEBUG
+#include "Level.h"
+#include "level_debug.h"
+#endif
+
 float const num_scan_points = 10;
 float const scan_angle = deg2rad(360.f) / num_scan_points;
 

@@ -10,7 +10,6 @@
 
 #include "Include/xrRender/Kinematics.h"
 #include "ai/ai_monsters_anims.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CAI_Stalker;
 

@@ -1,6 +1,5 @@
 #pragma once
 #include "control_combase.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CControlDirectionBase : public CControl_ComBase
 {

@@ -3,7 +3,6 @@
 
 #pragma once
 
-
 // The kinds as scripts see them: a class under the name of each, with these bases and a constructor for the factory of
 // class_registrator.script.
 template <typename Bases, typename... Kinds>

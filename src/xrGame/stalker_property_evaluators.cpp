@@ -21,7 +21,6 @@
 #include "item_manager.h"
 #include "enemy_manager.h"
 #include "ai_space.h"
-#include "ai/stalker/ai_stalker.h"
 #include "ai/stalker/ai_stalker_impl.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "alife_human_brain.h"
@@ -53,7 +52,6 @@
 #include "xrServerEntities/alife_monster_brain.h"
 #include "xrServerEntities/alife_space.h"
 #include "xrServerEntities/inventory_space.h"
-#include "xrEngine/Feel_Touch.h"
 
 using namespace StalkerDecisionSpace;
 

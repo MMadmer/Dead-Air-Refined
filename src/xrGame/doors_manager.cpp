@@ -10,7 +10,6 @@
 #include "doors_door.h"
 #include "doors_actor.h"
 #include "PhysicsShellHolder.h"
-#include "xrEngine/Feel_Touch.h"
 
 using doors::actor;
 using doors::manager;

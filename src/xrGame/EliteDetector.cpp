@@ -12,7 +12,6 @@
 #include "xrUICore/ui_base.h"
 #include "xrUICore/ui_defs.h"
 #include "xrUICore/Windows/UIWindow.h"
-#include "xrEngine/Feel_Touch.h"
 #include "CustomZone.h"
 
 static const shared_str& artefact_sign()

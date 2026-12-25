@@ -18,7 +18,6 @@
 #include "Weapon.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifdef DEBUG
 extern const xr_token motion_dirs[];

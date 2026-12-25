@@ -14,6 +14,10 @@
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 
+#ifdef DEBUG
+#include "ai_debug.h"
+#endif
+
 IC const CALifeSpawnHeader& CALifeSpawnRegistry::header() const { return (m_header); }
 IC void CALifeSpawnRegistry::assign_artefact_position(
     CSE_ALifeAnomalousZone* anomaly, CSE_ALifeDynamicObject* object) const

@@ -7,7 +7,6 @@
 
 #include "GameObject.h"
 #include "smart_cover_loophole.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace smart_cover { class object; }
 

@@ -5,7 +5,6 @@
 #include "StdAfx.h"
 #include "Entity.h"
 #include "xrServer_Objects_ALife_Monsters.h"
-#include "Entity.h"
 #include "Level.h"
 #include "seniority_hierarchy_holder.h"
 #include "team_hierarchy_holder.h"

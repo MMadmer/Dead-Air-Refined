@@ -12,7 +12,6 @@
 #include "smart_cover_planner_actions.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "stalker_animation_manager.h"
-#include "smart_cover_planner_actions.h"
 #include "action_planner.h"
 #include "GameObject.h"
 #include "property_storage.h"

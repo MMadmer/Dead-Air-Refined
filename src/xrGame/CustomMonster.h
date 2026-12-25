@@ -17,6 +17,10 @@
 #include "GameObject.h"
 #include "seats/SeatOccupant.h"
 
+#ifdef DEBUG
+#include "trajectories.h"
+#endif
+
 class CEntity;
 class CPHSynchronize;
 class CParticlesPlayer;

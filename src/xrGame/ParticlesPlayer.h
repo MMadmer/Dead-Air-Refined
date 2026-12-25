@@ -7,7 +7,6 @@
 
 #include "ParticlesObject.h"
 #include "xrCore/Animation/Bone.hpp"
-#include "xrEngine/Feel_Touch.h"
 
 using PARTICLES_PTR_VECTOR = xr_vector<CParticlesObject*>;
 

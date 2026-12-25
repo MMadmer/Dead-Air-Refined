@@ -50,7 +50,6 @@
 #include "xrCDB/xr_collide_defs.h"
 #include "xrServerEntities/inventory_space.h"
 #include "xrServerEntities/xrMessages.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

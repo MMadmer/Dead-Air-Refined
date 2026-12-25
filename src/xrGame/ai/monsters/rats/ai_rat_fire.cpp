@@ -21,7 +21,6 @@
 #include "GameObject.h"
 #include "Hit.h"
 #include "Level.h"
-#include "xrEngine/Feel_Touch.h"
 
 using namespace RatSpace;
 

@@ -9,7 +9,6 @@
 
 #include "xrAICore/Navigation/game_graph.h"
 
-
 void GAME_NEWS_DATA::save(IWriter& stream)
 {
     save_data(m_type, stream);

@@ -22,7 +22,6 @@
 #include "ai/stalker/ai_stalker.h"
 #include "ai/stalker/ai_stalker_impl.h"
 #include "client_spawn_manager.h"
-#include "memory_manager.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "da_ai_senses.h"
 #include "stalker_sound_data_visitor.h" // [ai:comms] hook

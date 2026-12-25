@@ -11,7 +11,6 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

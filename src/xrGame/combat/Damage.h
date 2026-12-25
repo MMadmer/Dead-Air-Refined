@@ -5,6 +5,7 @@
 // tables alone; the objects of the game fill the tables, call these and answer for everything else a hit means.
 #pragma once
 
+#include "Common/world/HitType.h"
 #include "xrCore/xrCore.h"
 #include "xrCore/Animation/Bone.hpp"
 

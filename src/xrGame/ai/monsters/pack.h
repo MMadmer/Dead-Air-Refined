@@ -17,7 +17,6 @@
 #pragma once
 
 #include "row_text.h"
-#include "xrEngine/Feel_Touch.h"
 
 namespace Pack
 {

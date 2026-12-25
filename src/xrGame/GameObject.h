@@ -7,7 +7,6 @@
 #include "object_callbacks.h"
 #include "parts/object_parts.h"
 #include "script_binder.h"
-#include "xrEngine/Feel_Touch.h"
 #include "xrServerEntities/alife_space.h"
 
 class CScriptBinderObject;
@@ -17,7 +16,6 @@ struct SHit;
 
 #if !defined(AFX_GAMEOBJECT_H__3DA72D03_C759_4688_AEBB_89FA812AA873__INCLUDED_)
 #define AFX_GAMEOBJECT_H__3DA72D03_C759_4688_AEBB_89FA812AA873__INCLUDED_
-
 
 #include "xrEngine/xr_object.h"
 
@@ -59,7 +57,6 @@ class CAttachableItem;
 class animation_movement_controller;
 class BlendRef;
 class ai_obstacle;
-class CActor;
 struct Interaction;
 
 class IKinematics;

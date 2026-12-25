@@ -20,7 +20,6 @@
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Items.h"
 #include "xrServerEntities/xrServer_Space.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CLevel::cl_Process_Spawn(const SpawnNotice& spawn)
 {

@@ -20,7 +20,6 @@ class CUIActorInfoWnd;
 class CUIRankingWnd;
 class CUILogsWnd;
 class CUIAnimatedStatic;
-class UIHint;
 class CUIPdaLayout;
 
 namespace XMS

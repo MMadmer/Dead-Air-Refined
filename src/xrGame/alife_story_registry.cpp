@@ -11,6 +11,10 @@
 #include "xrServer_Objects_ALife.h"
 #include "xrAICore/Navigation/game_graph.h"
 
+#ifdef DEBUG
+#include "ai_space.h"
+#endif
+
 CALifeStoryRegistry::~CALifeStoryRegistry() {}
 void CALifeStoryRegistry::add(ALife::_STORY_ID id, CSE_ALifeDynamicObject* object, bool no_assert)
 {

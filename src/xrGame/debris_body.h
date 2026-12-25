@@ -3,8 +3,6 @@
 
 #pragma once
 
-#include "xrEngine/Feel_Touch.h"
-
 // A piece of a broken thing as a box that falls, tumbles, slides and comes to rest. It knows nothing of the level: each
 // step is given the planes it may touch.
 namespace debris

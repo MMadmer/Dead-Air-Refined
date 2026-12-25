@@ -15,7 +15,6 @@
 #include "combat/Ballistics.h"
 #include "combat/Behind.h"
 #include "combat/Volley.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CCartridge;
 

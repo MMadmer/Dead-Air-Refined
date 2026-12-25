@@ -12,7 +12,6 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/ai_object_location_impl.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "xrEngine/Feel_Touch.h"
 
 template <typename T>
 IC SRotation CObjectParams<T>::orientation(const T* object) const

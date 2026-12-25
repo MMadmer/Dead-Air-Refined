@@ -1,6 +1,6 @@
 #pragma once
 
-#include "xrEngine/Feel_Touch.h"
+#include "Common/world/HitType.h"
 
 class IGameObject;
 

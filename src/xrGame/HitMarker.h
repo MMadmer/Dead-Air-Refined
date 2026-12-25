@@ -2,7 +2,6 @@
 
 #include "xrEngine/ObjectRef.h"
 #include "xrUICore/ui_defs.h"
-#include "xrEngine/Feel_Touch.h"
 
 #ifndef __XR_HITMARKER_H__
 #define __XR_HITMARKER_H__

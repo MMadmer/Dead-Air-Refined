@@ -29,7 +29,6 @@
 #include "entity_alive.h"
 #include "GameObject.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 static std::span<const StateNode> dog_states()
 {

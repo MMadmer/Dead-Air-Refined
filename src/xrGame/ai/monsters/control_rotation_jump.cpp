@@ -13,7 +13,6 @@
 #include "creature_drive.h"
 #include "CustomMonster.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CControlRotationJump::reinit()
 {

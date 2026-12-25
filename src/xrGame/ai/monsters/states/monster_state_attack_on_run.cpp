@@ -24,6 +24,11 @@
 #include "movement_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 
+#ifdef DEBUG
+#include "Level.h"
+#include "level_debug.h"
+#endif
+
 namespace detail
 {
 namespace monsters

@@ -7,7 +7,6 @@
 #include "Common/Noncopyable.hpp"
 
 #include <memory>
-#include "xrEngine/Feel_Touch.h"
 
 class CCustomZone;
 class CEntityAlive;

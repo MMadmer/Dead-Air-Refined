@@ -14,7 +14,6 @@
 
 #include "inventory_item_impl.h"
 
-
 //возвращает 1, если оружие в отличном состоянии и >1 если повреждено
 float CWeapon::GetConditionDispersionFactor() const
 {

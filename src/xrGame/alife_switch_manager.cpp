@@ -22,6 +22,7 @@
 #ifdef DEBUG
 #include "IPlayedLevel.h"
 #include "xrCore/Memory/Scratch.h"
+#include "alife_graph_registry.h"
 #endif // DEBUG
 
 using namespace ALife;

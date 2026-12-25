@@ -12,7 +12,6 @@
 #include "ai_monster_space.h"
 #include "script_abstract_action.h"
 #include "script_sound.h"
-#include "xrEngine/Feel_Touch.h"
 
 IC CScriptSoundAction::CScriptSoundAction(LPCSTR caSoundToPlay, LPCSTR caBoneName, const Fvector& tPositionOffset,
     const Fvector& tAngleOffset, bool bLooped, ESoundTypes sound_type)

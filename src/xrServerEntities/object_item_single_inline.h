@@ -17,12 +17,6 @@
 
 #include "xrServerEntities/object_factory_space.h"
 
-#include "xrServerEntities/object_factory_space.h"
-
-#include "xrServerEntities/object_factory_space.h"
-
-#include "xrServerEntities/object_factory_space.h"
-
 #define TEMPLATE_SPECIALIZATION template <typename _unknown_type, bool _client_object>
 #define CSObjectItemSingle CObjectItemSingle<_unknown_type, _client_object>
 

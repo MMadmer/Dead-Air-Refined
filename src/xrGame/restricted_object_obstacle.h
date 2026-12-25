@@ -10,7 +10,6 @@
 
 #include "restricted_object.h"
 #include "Common/Noncopyable.hpp"
-#include "xrEngine/Feel_Touch.h"
 
 class CCustomMonster;
 

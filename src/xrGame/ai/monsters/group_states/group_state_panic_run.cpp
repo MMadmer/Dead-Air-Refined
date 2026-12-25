@@ -9,7 +9,6 @@
 #include "ai/monsters/monster_sound_defs.h"
 #include "ai/monsters/state.h"
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CStateGroupPanicRun::initialize()
 {

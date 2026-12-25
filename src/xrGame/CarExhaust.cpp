@@ -8,7 +8,6 @@
 #include "xrPhysics/IPHWorld.h"
 #include "GameObject.h"
 #include "ParticlesObject.h"
-#include "xrEngine/Feel_Touch.h"
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 CCar::SExhaust::~SExhaust() { CParticlesObject::Destroy(p_pgobject); }

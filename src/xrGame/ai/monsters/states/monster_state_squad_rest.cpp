@@ -20,7 +20,6 @@
 #include "ai/monsters/states/state_data.h"
 #include "GameObject.h"
 #include "movement_manager.h"
-#include "xrEngine/Feel_Touch.h"
 
 std::span<const StateNode> CStateMonsterSquadRest::tree()
 {

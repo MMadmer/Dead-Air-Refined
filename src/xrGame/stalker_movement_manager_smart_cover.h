@@ -11,7 +11,6 @@
 #include "stalker_movement_manager_base.h"
 #include "stalker_movement_manager_obstacles.h"
 #include "xrCDB/xr_collide_defs.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CAI_Stalker;
 namespace smart_cover { class loophole; }

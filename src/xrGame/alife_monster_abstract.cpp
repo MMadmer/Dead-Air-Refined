@@ -20,7 +20,6 @@
 #include "xrServerEntities/alife_space.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CSE_ALifeMonsterAbstract::add_online(const bool& update_registries)
 {

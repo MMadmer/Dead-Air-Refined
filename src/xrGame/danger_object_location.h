@@ -11,7 +11,6 @@
 #include "danger_location.h"
 #include "GameObject.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 class CDangerObjectLocation : public CDangerLocation
 {

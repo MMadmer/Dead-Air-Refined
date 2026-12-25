@@ -40,7 +40,6 @@
 #include "stalker_base_action.h"
 #include "stalker_movement_manager_base.h"
 #include "xrEngine/ObjectRef.h"
-#include "xrEngine/Feel_Touch.h"
 
 using namespace StalkerDecisionSpace;
 

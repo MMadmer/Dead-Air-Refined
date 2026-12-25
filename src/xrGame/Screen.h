@@ -11,7 +11,6 @@
 #include "xrCommon/xr_vector.h"
 
 #include <optional>
-#include "xrEngine/Feel_Touch.h"
 
 class CInventoryItem;
 

@@ -18,7 +18,6 @@
 #include "stalker_animation_pair.h"
 #include "stalker_movement_manager_base.h"
 #include "stalker_movement_params.h"
-#include "xrEngine/Feel_Touch.h"
 
 void CStalkerAnimationManager::declare_bone_turns()
 {

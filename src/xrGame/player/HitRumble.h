@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Common/world/HitType.h"
 #include "xrCore/xrCore.h"
 
 #include <optional>
