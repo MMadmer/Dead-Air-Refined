@@ -174,6 +174,18 @@ updater deletes its snapshot as soon as an apply succeeds, and the uninstaller
 no longer offers a restore-a-Refined-version action. Restoring the original
 32-bit game from `backup-x86` is unaffected and is still covered above.
 
+## The whole installation of 1.7.0
+
+The Release programs, Setup with its whole content manifest, a mirror of every file on this computer (`DAR_QA_CONTENT_BASE`),
+25.12.2026.
+
+| Test | How | Result |
+|---|---|---|
+| Setup into an empty folder, Windows | silent, the original's fourteen archives and 38 bundles from the mirror | Pass: 18 GB in 134 s. The models of the mod's content were held against the textures of that folder: the army stimulant's injector lacked its own and has it since |
+| The package for Linux into an empty folder | `dead-air-setup --yes`, Ubuntu 24.04 | Pass: 13.86 GB fetched, 87 s |
+| A new game as a player starts it | the menu, its new-game screen, Start; both systems, the start pressed from a window's own update as well | Pass: the start level, then the house on the Cordon. The update's case brought both systems down before `CDialogHolder::OnFrame` learned to walk a list that a window empties |
+| `-start server(all/single/alife/new)` without that screen | both systems | The player stays on `fake_start`: the start is what the screen writes into `axr_options.ltx`, in the original too |
+
 ## Upscalers and frame generation (1.5.0)
 
 Stand: `D:\Games\Dead Air\_qa\lightdiag`, RTX 3070 Laptop, 1920x1080, `-always_active`. Scenarios in

@@ -19,7 +19,7 @@ game, `game` starts the real game on the hidden desktop.
 | `registry` | Every check of the tools has its place in this list, what the list names exists, every suite says what it holds, and TEST_MATRIX.md is what they make. | `python tools/check/registry.py` | - | quick | with every change |
 | `contracts` | What programs that make modules rely on holds (tools/check/contracts.ini): the abilities and the C interface of the voxel ground only grow, every version once written is read, the files, options and lines of the log they go by are there, a rule they implement too has one list of cases, and a copy they carry is a file this repository has had. | `python tools/check/contracts.py` | - | quick | with every change |
 | `compile` | Every changed file compiles by itself without a warning, and clang-tidy (src/.clang-tidy) finds nothing on the lines that differ from the branch point. | `pwsh tools/build/Check-Compile.ps1 -Changed -Analyze` | PowerShell 7, Visual Studio with C++, the history of the repository | full | - |
-| `submodules` | Whoever clones the repository gets every pinned revision: the server of each submodule has it, and no patch waits to be committed to one. | `python tools/check/submodules.py` | the network | full | - |
+| `submodules` | Whoever clones the repository gets every pinned revision: the server of each submodule has it. | `python tools/check/submodules.py` | the network | full | - |
 
 ### Engine
 
@@ -126,7 +126,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `clock` | The clock shaders and animations read (xrCore/FrameClock.h): waves and milliseconds stay exact after a day of play. | unit | 3 | - |
 | `clusters` | The cluster hierarchy of a mesh (docs/dead-air/CLUSTERS.md): every cluster holds its bounds, the error and the sphere of a parent cover its children's, and a cut chosen by the error on the screen has no crack from wherever it is looked at. | unit | 5 | - |
 | `codepage` | The code pages of the game's texts (xrCore/Text/CodePage.h). | unit | 5 | - |
-| `collider` | The shapes of a skeleton's bones under rays: what the collider answers against every shape asked by itself. | unit | 3 | - |
+| `collider` | The shapes of a skeleton's bones under rays: what the collider answers against every shape asked by itself. | unit | 4 | - |
 | `combat` | The goldens are of release 1.6.8: its dispersion, its flight, what its bullets lost at faces and in walls, and the shots its weapons fired at different frame rates. | golden | 11 | `combat/dispersion.txt`, `combat/flight.txt`, `combat/impact.txt`, `combat/rate_of_fire.txt`, `combat/rates.txt`, `combat/strike.txt`, `combat/wall.txt` |
 | `combat_behind` | What a bullet finds behind a face of a level, and what the bullets and the blasts of a fight cost over one. | unit | 3 | - |
 | `combat_bench` | the times of `combat` | bench | 3 | - |
@@ -140,19 +140,18 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `cooked` | The store of cooked data (xrAssets/Cooked.h): a piece is the one that was given or none at all, whatever happened to its file, and the folder stays within its room. | unit | 6 | - |
 | `core` | The tasks and the containers of xrCore: loops within loops, waiting threads, and vectors and maps of a fixed size against their edges; and the libraries it loads by name. | unit | 8 | - |
 | `corpus` | Every reader of foreign files (fuzz/fuzz.h) reads its seeds, small whole files, and what once broke it (corpus/<target>). | unit | 1 | - |
-| `crash` | This program starts itself to die in every way a game does, and reads what its reporter made of it. | unit | 10 | - |
 | `creature` | The heading and the pitch a creature is drawn with between its updates. | golden | 1 | `creature/drawn_turn.txt` |
 | `creature_kind` | What a creature is, as rows (src/xrGame/ai/monsters/creature_kind.h): the ones of the engine are read whole, and what they lead to is there to be played. | unit | 19 | - |
 | `decal` | Marks on surfaces and bodies (Render/da_decal_marks.h): the box one is thrown through, the pane its picture rests on, the bones that carry it, whose place a new one takes and how an old one fades. | unit | 7 | - |
 | `definitions` | What configs\gameplay says of infos, articles, dialogs, persons and tasks. The original game's files are told whole: their golden is the word of the released engine, against which this file compiles as well. | golden, gamedata | 5 | `definitions/original.txt` |
 | `detector` | Artefacts and detectors: what a section says of an artefact, the overrides scripts leave for one, a detector's signal and lamp. | unit | 4 | - |
-| `entities` | The packets of every class of server entity: what a save, all.spawn and a module's spawn layer hold of an object. Each class is made from settings of its own, its fields get values no two of which are alike, and the bytes are the golden. | golden | 4 | `entities/packets.txt` |
+| `entities` | The packets of every class of server entity: what a save, all.spawn and a module's spawn layer hold of an object. Each class is made from settings of its own, its fields get values no two of which are alike, and the bytes are the golden. | golden | 5 | `entities/packets.txt` |
 | `env` | The weather: the mix of two cycles, sources of wind, the air under a roof and the water are held to their goldens; the sky waits for its pictures. | golden | 13 | `env/weather_mix.txt`, `env/wind_and_water.txt` |
 | `env_bench` | the times of `env` | bench | 1 | - |
 | `events` | The events of the level's objects: what a script writes into an M_EVENT packet is the event the engine posts itself, and what is said is heard in the order it was said. | unit | 7 | - |
 | `files` | The file system: archives and loose files are found as the released engine found them, a file that is written is whole or the one of before, and what is read ahead of the loaders is followed from file to file and forgotten when names change. | golden | 13 | `files/list.txt` |
 | `files_bench` | the times of `files` | bench | 1 | - |
-| `film` | The videos the system decodes (xrCore/Platform/VideoFile.h, xrEngine/da_media.h): the picture and the sound of data/video/film.mp4, a second long - red over blue for its first half, green for the other, a tone on the left. The Theora films the engine decodes itself (xrEngine/xrTheora_Surface.h): a sound one of any key frames, a damaged one. | unit | 6 | - |
+| `film` | The videos the system decodes (xrCore/Platform/VideoFile.h, xrEngine/da_media.h): the picture and the sound of data/video/film.mp4, a second long - red over blue for its first half, green for the other, a tone on the left. The Theora films the engine decodes itself (xrEngine/xrTheora_Surface.h): a sound one of any key frames, a damaged one. data/video/film.avi, the same pictures for a texture; data/video/frames.gif, three frames whose colours follow a rule. | unit | 8 | - |
 | `focus_score` | Which of the items lying about the player means (xrGame/player/FocusScore.h): the one nearest to the line of his look within reach, the same one for as long as nothing is clearly nearer, and the next one when something hides it. | unit | 4 | - |
 | `frame` | The frame's schedule (xrEngine/Frame): the systems run by phase in the order of their table, the queues and the call lists hold when what they run changes them. | unit | 11 | - |
 | `fx` | Lights the objects carry: colour tracks keep the author's colours on every frame and are smooth between them, and a fixture shows what it was last told, whatever it was before. Contacts with surfaces: who gets a sound, dust, a mark. Debris: a body comes to rest on its side, stays out of what stands, and gives way to a man by its weight. | unit, gamedata | 18 | - |
@@ -167,7 +166,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `interface` | What the windows of the interface are made of: the layouts they share, the pictures the XML describes, the frames of the animated ones, the colours. No screen is asked. | unit | 6 | - |
 | `items` | The definitions of items (xrGame/item_def.h) and the lists that hold them (item_list.h): each is what its section says, and every list answers as a walk over it would. | unit | 6 | - |
 | `items_bench` | the times of `items` | bench | 1 | - |
-| `jobs` | The scheduler: tasks of the frame, jobs of the background, what follows what, and who runs it. | unit | 16 | - |
+| `jobs` | The scheduler: tasks of the frame, jobs of the background, what follows what, and who runs it. | unit | 17 | - |
 | `jobs_bench` | the times of `jobs` | bench | 2 | - |
 | `kernel` | The small types of xrCore: strings and shared memory kept once, readers against damaged bytes, packets. | unit | 12 | - |
 | `layers` | What stands over the motions of a skeleton, without a skeleton: the order of the layers, their weights, their end. | unit | 5 | - |
@@ -176,7 +175,6 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `log` | The log: a line said by any thread is once and whole in the file, in the console's part and where the reporter reads it. | unit | 4 | - |
 | `log_bench` | the times of `log` | bench | 1 | - |
 | `lua` | What saves and scripts take for granted of the Lua runtime: the order in which pairs() walks a table (a script writes a save with one walk and reads it with another) and the bytes of marshal, which the .scoc of a save is made of. | golden, gamedata | 10 | `lua/marshal.txt`, `lua/table_order.txt` |
-| `lua_memory` | LuaJIT is built without LJ_GC64, so every object of a script lives below 2 GB, where archives mapped bottom-up may leave no room. It keeps an arena of its own there (docs/dead-air/DEPENDENCIES.md): here everything else below 2 GB is taken away and the scripts must go on. | unit | 3 | - |
 | `luadata` | The reader of what a module describes (xrCore/XMS/xms_luadata.h): characters, items and the descriptions of textures, sounds and models are read by it. | unit | 4 | - |
 | `map` | The spots of the map (xrGame/map_location_list.h): the list against a plain one, names given once, the layout a save has. | unit | 4 | - |
 | `modules` | What a module says of the game's configs, read without a game: the directives of a .ltxp with its #file lines (xrCore/XMS/xms_ltxp.h), the rule a change follows into the sections that inherit it (xms_inherit.h), what an .itemasset and the traders, loot tables and recipes ask of the configs (xms_items.h, xms_tables.h) and who keeps a name of the whole game two owners take (xms_names.h). | unit | 22 | - |
@@ -201,7 +199,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `pace` | The late start of a frame (Deferred/LateStart.h): input read after the wait is younger, and no frame is lost by it. And how fast presents come beside the display (Core/present_pacing.h), which says how many of them may be queued. | unit | 4 | - |
 | `pack` | How a pack orders itself (src/xrGame/ai/monsters/pack.h): the same leader, numbers and ways whatever order its members joined in, and the built-in roles against their rule written out as code. | unit | 5 | - |
 | `packet` | NET_Packet: the bytes of every value, which saves and the scripts of old mods hold, what a copy carries and what the end of a packet means. | unit | 6 | - |
-| `particles` | Effects play as they were authored: every action and every shape of a domain, run over the same random numbers, ends with the particles the engine of 1.6 ended with (golden/particles.txt). | golden | 6 | `particles.txt` |
+| `particles` | Effects play as they were authored: every action and every shape of a domain, run over the same random numbers, ends with the particles the engine of 1.6 ended with (golden/particles.txt). | golden | 7 | `particles.txt` |
 | `pda_motions` | Which cycle the hands hold the PDA by (xrGame/player/PdaMotions.h): the one that says most of what the player does among those a set of motions has, down to the plain idle. | unit | 3 | - |
 | `perception` | What an eye finds (src/xrGame/ai/perception): how much of the light gets through a level, and where on a body it looks. | unit | 6 | - |
 | `perception_bench` | the times of `perception` | bench | 1 | - |
@@ -220,7 +218,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `render` | The arithmetic of the renderer without a device: skinning, the rooms a thing is in, leaves by distance, the record of a draw, the places in a buffer and on the pages of the lamps' shadows, the order of a mesh's triangles, the sight of a lamp and the places of a frame's targets in memory. | unit | 32 | - |
 | `rules` | The rules of a module's formats that more than one program implements, each held to the cases of src/tests/data/rules: the pages a module may name, the order of its files, what of its code works with the network, the names of overlay.things, fog profiles, patches and the inheritance they follow, the exact cut of a triangle, the buttons of a PDA interface. | unit | 8 | - |
 | `rumble` | Bodies in the world (xrGame/presence.h): how fast one goes from two places of it, and what the wind does to it. And what the hands on the gamepad feel of the hits it takes (xrGame/player/HitRumble.h). | unit | 2 | - |
-| `sampler` | The look from outside at what the threads are doing (Platform/Sampler.h), which the profiler of the console counts. | unit | 3 | - |
+| `sampler` | The look from outside at what the threads are doing (Platform/Sampler.h), which the profiler of the console counts. | unit | 4 | - |
 | `save_files` | The files of a save (docs/dead-air/SAVE_COMPATIBILITY.md, "Capture and commit"): a new set takes the place of the last one whole or not at all, wherever the program is cut off and whatever the disk refuses, and what a released game has left half done is ended as well. | unit | 11 | - |
 | `save_parts` | The parts of a save (docs/dead-air/SAVE_COMPATIBILITY.md is the contract; the original game reads what .scop holds): each is made of a known state, its bytes are the golden, and a part that is read is written the same. | golden | 8 | `save_parts/extension.txt`, `save_parts/world.txt` |
 | `saved_objects` | What becomes of an object between a save and a load: its state beside the base game's record, its body on another place, and those an object that is gone has left behind. | golden | 7 | `saved_objects/records.txt` |
