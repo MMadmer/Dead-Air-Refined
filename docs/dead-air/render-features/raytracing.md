@@ -240,7 +240,7 @@ The characters, the player and every moving object are in every effect, the sun'
   (2 on Ultra); a pixel shadowed by a moving caster writes its hit distance negative, and the temporal pass then takes
   at least half the new frame there (no ghost trailing a walking character).
 - Vegetation stays in the cascades: the crowns, shrubs and grass sway with the wind service. The scene holds the drawn
-  trees and bushes standing still, for reflections, AO and GI (`TREES.md`), and the reeds as their stock models.
+  trees and bushes standing still, for reflections, AO and GI (`TREES.md`), and the reeds as clumps of the blades that grow there (`GRASS.md`, reed beds).
 
 ### 3.11 Diffuse global illumination (`r__rt_gi`; its consumer is 3.15)
 - **Trace** (`rt/rt_gi.hlsl`, half resolution): cosine rays around the G-buffer normal (`gi_rays`), `gi_tmax` metres,

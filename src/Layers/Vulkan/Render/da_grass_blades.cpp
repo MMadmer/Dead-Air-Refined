@@ -2586,6 +2586,27 @@ void apply_reed_beds(const CDetailManager& dm)
 }
 } // namespace
 
+void da_grass_species_rows(u32 species, DaGrassRows& out)
+{
+    static_assert(std::size(DaGrassRows{}.prof) == kProfF4 && std::size(DaGrassRows{}.seas) == kSeasF4);
+    fill_profile(species, out.prof, ps_r__Detail_height);
+    fill_season(species, da_season_day(), out.seas, 1.f);
+}
+
+gvk::Buffer* da_grass_tables() { return g.tables_b.buf; }
+
+float da_grass_sky_at(float x, float z)
+{
+    CDetailManager* dm = RImplementation.Details;
+    if (!dm || !dm->dtSlots)
+        return 1.f;
+    const int sx = iFloor(x / DETAIL_SLOT_SIZE) + int(dm->dtH.x_offs()), sz = iFloor(z / DETAIL_SLOT_SIZE) + int(dm->dtH.z_offs());
+    if (sx < 0 || sz < 0 || sx >= int(dm->dtH.x_size()) || sz >= int(dm->dtH.z_size()))
+        return 1.f;
+    const DetailSlot& s = dm->dtSlots[size_t(sz) * dm->dtH.x_size() + size_t(sx)];
+    return std::clamp(s.r_qclr(s.c_hemi, 15) * 1.6f, 0.f, 1.f);
+}
+
 void da_grass_set_reed_beds(xr_vector<DaReedBed>&& beds, bool reload, float emerge)
 {
     s_reed_beds = std::move(beds);

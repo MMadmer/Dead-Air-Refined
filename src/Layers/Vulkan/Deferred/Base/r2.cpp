@@ -814,7 +814,9 @@ void CRender::reset_begin()
         !fsimilar(ps_r__Detail_density, ps_current_detail_density) ||
         !fsimilar(ps_r__Detail_height, ps_current_detail_height)))
     {
-        // The blades point into the detail slots: they go first and come back after the reload.
+        // The ray tracing scene reads the blades' tables, and the blades point into the detail slots: both go first and
+        // come back after the reload.
+        da_rt_level_unload();
         da_grass_level_unload();
         if (Details)
             Details->Unload();
@@ -850,6 +852,7 @@ void CRender::reset_end()
         Details = xr_new<CDetailManager>();
         Details->Load();
         da_grass_level_load();
+        da_rt_level_load();
     }
     //-AVO
 

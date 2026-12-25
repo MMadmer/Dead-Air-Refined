@@ -223,6 +223,8 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_rain_sheet.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_reeds.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_reeds.h"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/da_reeds_rays.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/da_reeds_rays.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_st9.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_st9.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_shrubs.cpp"

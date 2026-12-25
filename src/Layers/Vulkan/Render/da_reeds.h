@@ -10,7 +10,6 @@
 namespace xray::render
 {
 struct R_dsgraph_structure;
-class dxRender_Visual;
 
 // A level's load after the plants' steps (their census of the stock models) and before the bake: the
 // stock reed models leave their hierarchies and the blades grow their beds. level_Unload before the
@@ -23,6 +22,25 @@ void da_reeds_apply_switch();
 // CRender::Calculate, main thread, right after the main view's graph is built: the billboards of the replaced models
 // past the blades' radius into its LOD list, fading in over the last part of it as the blades fade out.
 void da_reeds_frame(R_dsgraph_structure& dsgraph);
-// The replaced models: they stand for the reeds in the ray tracing scene (da_rt_scene.cpp).
-void da_reeds_replaced_visuals(xr_vector<dxRender_Visual*>& out);
+// The beds for the ray tracing scene (da_rt_scene.cpp): clumps of the blades that grow there, 20 bytes a vertex -
+// position, octahedral normal, what blade it is of (r3\rt\rt_geometry.hlsli rt_vertex) - and 32-bit indices, each
+// model's from its first vertex on; the grass's tables, which colour them.
+struct DaReedRays
+{
+    struct Model
+    {
+        u32 vertex{}, vertices{}, index{}, indices{};
+    };
+    struct Clump
+    {
+        Fmatrix world;
+        u32 model{};
+        float foot{}, sky{}; // the ground under it (world), the open share of the sky there
+    };
+    gvk::Buffer *vertices{}, *indices{}, *tables{};
+    xr_vector<Model> models;
+    xr_vector<Clump> clumps;
+};
+// False while no beds stand.
+bool da_reeds_rays(DaReedRays& out);
 } // namespace xray::render

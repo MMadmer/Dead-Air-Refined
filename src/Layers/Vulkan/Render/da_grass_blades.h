@@ -77,4 +77,15 @@ struct DaReedBed
 // out of the water by their own height. reload: a loaded grass is set up again with them at once (not while the level
 // goes).
 void da_grass_set_reed_beds(xr_vector<DaReedBed>&& beds, bool reload, float emerge);
+
+// The rows of a species today, as the shaders read them (r3\da_grass_common.h grass_prof, grass_seas).
+struct DaGrassRows
+{
+    Fvector4 prof[32], seas[9];
+};
+void da_grass_species_rows(u32 species, DaGrassRows& out);
+// The buffer of every species' rows, rewritten when the day moves; null while no blades stand.
+gvk::Buffer* da_grass_tables();
+// The open share of the sky over the grass at world (x, z), as the blades take it (r3\da_grass_shape.h grass_sky).
+float da_grass_sky_at(float x, float z);
 } // namespace xray::render

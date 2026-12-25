@@ -98,6 +98,7 @@ enum : u32
     kNormalVoxel, // a vertex of the voxel terrain as a whole (rt_geometry.hlsli rt_vertex)
     kNormalLeaf,  // of a plant's foliage, as a whole too
     kNormalWood,  // of a plant's wood
+    kNormalReed,  // of a clump of reeds
 };
 
 // A vertex of a skeleton's part (SkinVertex.h SkinnedVertex), without the stride: float3 position, the normal in ten bits
@@ -137,7 +138,7 @@ struct DaRtMesh
     u32 layout{}, layout2{0xFFFFu};
     ref_texture albedo;
     u32 flags{}; // kGeom*
-    // A plant's crown: its leaves' records and the first triangle's.
+    // A plant's crown: its leaves' records and the first triangle's; a clump of reeds: the grass's tables.
     gvk::Buffer* leaves{};
     u32 leaf0{};
 };
@@ -599,8 +600,7 @@ gvk::ShaderResourceView* da_rt_texture_view(CTexture* t)
 
 // ---- collection ---------------------------------------------------------------------------------
 
-// (stand_in: a stock model of reeds, for the ones drawn in its place - its swaying parts alone, never a shadow ray's.)
-void da_rt_collect_visual(dxRender_Visual* visual, xr_flat_hash_set<dxRender_Visual*>& visited, bool stand_in = false)
+void da_rt_collect_visual(dxRender_Visual* visual, xr_flat_hash_set<dxRender_Visual*>& visited)
 {
     if (!visual || !visited.insert(visual).second)
         return;
@@ -609,13 +609,11 @@ void da_rt_collect_visual(dxRender_Visual* visual, xr_flat_hash_set<dxRender_Vis
     case MT_HIERRARHY:
     case MT_LOD: // the billboard facets are the FLOD itself; its children are the models
         for (dxRender_Visual* child : static_cast<FHierrarhyVisual*>(visual)->children)
-            da_rt_collect_visual(child, visited, stand_in);
+            da_rt_collect_visual(child, visited);
         return;
     case MT_NORMAL:
     case MT_PROGRESSIVE:
     {
-        if (stand_in)
-            return;
         ShaderElement* element = da_rt_scene_element(visual);
         auto* mesh_visual = smart_cast<Fvisual*>(visual);
         if (!element || !mesh_visual)
@@ -648,7 +646,7 @@ void da_rt_collect_visual(dxRender_Visual* visual, xr_flat_hash_set<dxRender_Vis
         item.record = {item.world.c.y, colors.scale.w, colors.bias.w, kInstTree};
         if (!da_rt_tree_mesh(tree, element, item.mesh) || !da_rt_mask_known(item.mesh))
             return;
-        if (tree->rigid() && !stand_in)
+        if (tree->rigid())
         {
             // Stumps, logs, props: the wind never moves them, so they are the static world.
             if (!da_rt_casts_sun_shadow(visual))
@@ -718,6 +716,34 @@ void da_rt_collect_plants()
     }
 }
 
+// The reed beds as the blades grow them (da_reeds_rays): foliage, as the crowns are.
+void da_rt_collect_reeds()
+{
+    DaReedRays reeds;
+    if (!da_reeds_rays(reeds))
+        return;
+    constexpr u32 stride = 20;
+    g_scene.trees.reserve(g_scene.trees.size() + reeds.clumps.size());
+    for (const DaReedRays::Clump& c : reeds.clumps)
+    {
+        const DaReedRays::Model& M = reeds.models[c.model];
+        DaRtTreeItem& item = g_scene.trees.emplace_back();
+        item.mesh.vb = reeds.vertices;
+        item.mesh.stride = stride;
+        item.mesh.vb_offset = M.vertex * stride;
+        item.mesh.vertex_count = M.vertices;
+        item.mesh.ib = reeds.indices;
+        item.mesh.ib_offset = M.index * u32(sizeof(u32));
+        item.mesh.index_count = M.indices;
+        item.mesh.layout = stride | (u32(kNormalReed) << 28);
+        item.mesh.flags = kGeomIndex32;
+        item.mesh.leaves = reeds.tables;
+        item.mask = kMaskFoliage;
+        item.world = c.world;
+        item.record = {c.foot, c.sky, 0.f, 0u};
+    }
+}
+
 // An effect switched on whose passes and targets exist (an RT row restarts the renderer, which makes
 // both; a console toggle without the restart has nothing to draw into).
 bool da_rt_wanted()
@@ -743,11 +769,7 @@ void da_rt_collect()
         da_rt_collect_visual(sector->root(), visited);
     }
     da_rt_collect_plants();
-    // (The reeds' blades live in the frame's buffers alone: their stock models stand for them.)
-    xr_vector<dxRender_Visual*> stand_ins;
-    da_reeds_replaced_visuals(stand_ins);
-    for (dxRender_Visual* v : stand_ins)
-        da_rt_collect_visual(v, visited, true);
+    da_rt_collect_reeds();
     g_scene.collected = true;
     if (g_rt_retry.tries < kRetryLogged)
         Msg("* [rt] level: %u static meshes, %u multiple-use models collected (%.1f ms)", u32(g_scene.statics.size()),
@@ -824,7 +846,7 @@ DaRtGeometryRecord da_rt_record(const DaRtMesh& mesh, u32 texture_index, u32 ext
     r.flags = mesh.flags | extra_flags;
     if (mesh.leaves)
     {
-        r.layout2 = da_rt_buffer_slot(mesh.leaves);
+        r.layout2 = da_rt_buffer_slot(mesh.leaves, false, (mesh.layout >> 28) == kNormalReed);
         r.albedo = mesh.leaf0;
         if (r.layout2 == kNone)
             r.vb = kNone;

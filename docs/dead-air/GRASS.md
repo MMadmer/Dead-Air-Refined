@@ -63,7 +63,13 @@ blades grow a reed bed instead (`src/Layers/Vulkan/Render/da_reeds.{h,cpp}`, `de
 - At level load (after the vegetation core's census, before the bake) every such model
   is a bed: its footprint (`footprint` x its mean half width), the bed under it (the static ground past the water),
   the water over that bed. The models leave their sector hierarchies (every view, shadow and the ray
-  tracing scene forget them; the ray tracing scene keeps them, for the blades are in none of its structures), the blades are set up again with the beds.
+  tracing scene forget them), the blades are set up again with the beds.
+- The rays have clumps of their own (`da_reeds_rays.cpp`), for the blades live in the frame's buffers alone: a disc of
+  1.3 m of a community's ground grown on the CPU from the rows the generation reads, two variants for each main species
+  and class of depth, as tall and as headed as on the day the level was loaded, without the wind and the snow; as many
+  clumps cover a bed as its radius takes. A hit takes the colour of the day from the blades' tables
+  (`rt/rt_geometry.hlsli` `rt_reed_colour`, kept in sync with `da_grass_shape.h`). Log: `* [reeds] ray tracing: N clumps
+  of M models`.
 - The blades' copy of the slots carries them: each community takes a free object id at the top of the table, a slot
   under a bed gets that id with the bed's cover at its four palette corners (full within three quarters of the radius,
   none three quarters of a metre past it), the meadow's own objects giving way by as much, its box down to the bed (the

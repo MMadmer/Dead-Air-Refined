@@ -5,6 +5,7 @@
 
 #include "stdafx.h"
 #include "da_reeds.h"
+#include "da_reeds_rays.h"
 #include "da_veg.h"
 #include "da_veg_internal.h"
 #include "da_grass_blades.h"
@@ -208,6 +209,7 @@ void da_reeds_level_load()
 
 void da_reeds_level_unload()
 {
+    da_reeds_rays_release();
     if (s.loaded)
         set_detached(false, false);
     s = State{};
@@ -220,6 +222,7 @@ void da_reeds_apply_switch()
     // The ray tracing scene holds the hierarchies' models: it lets go of them first and gathers them again after the
     // reeds left (or rejoined) their parents.
     da_rt_level_unload();
+    da_reeds_rays_release();
     set_detached(ps_r__reeds != 0, true);
     da_rt_level_load();
     Msg("* [reeds] %s", s.detached ? "the reed beds of the blades stand in for the stock reeds" : "the stock reeds are back (QA)");
@@ -260,11 +263,5 @@ void da_reeds_frame(R_dsgraph_structure& dsgraph)
     }
 }
 
-void da_reeds_replaced_visuals(xr_vector<dxRender_Visual*>& out)
-{
-    if (!s.detached)
-        return;
-    for (const Reed& r : s.reeds)
-        out.push_back(r.flod);
-}
+bool da_reeds_rays(DaReedRays& out) { return s.detached && da_reeds_rays_of(s.beds, s.emerge, out); }
 } // namespace xray::render

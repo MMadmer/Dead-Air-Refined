@@ -60,6 +60,7 @@ struct RtInstance
 #define RT_N_VOXEL				4u			// a vertex of the voxel terrain as a whole (da_voxel_vs.h)
 #define RT_N_LEAF				5u			// of a plant's foliage, as a whole too (da_tree_mesh_vs.h tree_mesh_leaf_load)
 #define RT_N_WOOD				6u			// of a plant's wood (tree_mesh_load)
+#define RT_N_REED				7u			// of a clump of reeds (da_reeds_rays.cpp), as a whole too
 
 // The tables by device address (rt_addresses: geometry, instances, their per-frame tables).
 RtGeometry rt_geometry_load( uint64_t address )
@@ -180,6 +181,16 @@ RtVertex rt_vertex( RtGeometry g, uint index )
 	o.normal = float3( 0.0f, 1.0f, 0.0f );
 	o.hemi = 1.0f;
 	o.tc = 0.0f;
+
+	// (tc: the place along the blade, what blade it is; hemi: the height in the canopy.)
+	[branch] if ( n_kind == RT_N_REED )
+	{
+		const uint2 w = vb.Load2( base + 12u );
+		o.normal = rt_oct( float2( rt_short2( w.x ) ) * ( 1.0f / 32767.0f ) );
+		o.tc = float2( float( ( w.y >> 16 ) & 0xFFu ) * ( 1.0f / 255.0f ), float( w.y & 0xFFFFu ) );
+		o.hemi = float( w.y >> 24 ) * ( 1.0f / 255.0f );
+		return o;
+	}
 
 	// (tc: the leaf's orders of coming out and falling; hemi: its light, the wood's occlusion.)
 	[branch] if ( n_kind >= RT_N_LEAF )
@@ -398,6 +409,66 @@ float4 rt_crown_light( RtInstance inst, float4 K0, float lit, float3 leaf )
 	return float4( ao, f * min( y / max( dot( leaf * f, DA_LUMINANCE ), 1e-4f ), 4.0f ) );
 }
 
+// ---- the reeds ----
+// The colour of the day of a blade of a clump (r3\da_grass_shape.h grass_colour, grass_head_colour), out of the grass's
+// tables: 64 species of 32 profile rows, then of 9 season rows (r3\da_grass_common.h grass_prof, grass_seas). Keep in
+// sync.
+
+float4 rt_grass_prof( RtGeometry g, uint p, uint r )
+{
+	return asfloat( rt_buffers[ NonUniformResourceIndex( g.layout2 ) ].Load4( ( p * 32u + r ) * 16u ) );
+}
+
+float4 rt_grass_seas( RtGeometry g, uint p, uint r )
+{
+	return asfloat( rt_buffers[ NonUniformResourceIndex( g.layout2 ) ].Load4( ( 64u * 32u + p * 9u + r ) * 16u ) );
+}
+
+float3 rt_grass_dead_vary( float3 dead, float dv, float h )
+{
+	const float y0 = dot( dead, DA_LUMINANCE );
+	float3 c = dead * lerp( float3( 1.1f, 0.92f, 0.75f ), float3( 0.94f, 1.04f, 1.3f ), frac( h * 53.91f ) );
+	const float y = dot( c, DA_LUMINANCE );
+	c = max( y + ( c - y ) * lerp( 0.7f, 1.35f, frac( h * 17.31f ) ), 0.0f ) * ( y0 / max( y, 1e-4f ) );
+	return lerp( dead, c * lerp( 0.78f, 1.22f, frac( h * 71.13f ) ), dv );
+}
+
+// look: the species, the part (0 a leaf, 1 a stem's leaf, 2 a stem, 3 a head), last year's, the blade's hash.
+float3 rt_reed_colour( RtGeometry g, uint look, float t )
+{
+	const uint p = look & 0x3Fu, part = ( look >> 6 ) & 3u;
+	const bool thatch = ( look & 0x100u ) != 0u;
+	const float h = ( float( look >> 9 ) + 0.5f ) * ( 1.0f / 128.0f );
+	const float vb = frac( h * 37.17f ), yb = frac( h * 91.73f );
+	const float4 K0 = rt_grass_seas( g, p, 0u ), K2 = rt_grass_seas( g, p, 2u );
+	const float dv = rt_grass_prof( g, p, 26u ).w;
+	const float3 thatch_c = rt_grass_seas( g, p, 7u ).rgb;
+	[branch] if ( part == 3u )
+	{
+		const float stage = thatch ? 1.0f : rt_grass_seas( g, p, 1u ).w;
+		float3 c = lerp( rt_grass_seas( g, p, 8u ).rgb, rt_grass_prof( g, p, 15u ).rgb, saturate( stage * 4.0f ) );
+		c = lerp( c, rt_grass_prof( g, p, 16u ).rgb, saturate( stage * 4.0f - 1.0f ) );
+		c = lerp( c, rt_grass_prof( g, p, 17u ).rgb, saturate( stage * 4.0f - 2.0f ) );
+		c = lerp( c, rt_grass_prof( g, p, 18u ).rgb, saturate( stage * 4.0f - 3.0f ) );
+		c = 0.8f * ( thatch ? lerp( c, thatch_c, 0.5f ) : c );
+		c = lerp( c, rt_grass_dead_vary( c, dv, frac( h * 7.31f ) ), thatch ? 1.0f : saturate( stage * 2.0f - 1.0f ) );
+		const float male = rt_grass_prof( g, p, 19u ).w * smoothstep( 0.56f, 0.6f, t );
+		return lerp( c, lerp( float3( 0.42f, 0.33f, 0.12f ), float3( 0.17f, 0.14f, 0.1f ), smoothstep( 0.45f, 0.65f, stage ) ), male );
+	}
+	const float aged = saturate( ( 1.0f - K0.z - ( 0.15f + 0.7f * lerp( h, 0.5f, 0.3f ) ) ) / 0.15f + 0.5f );
+	const float tip_dry = K2.x * lerp( 0.2f, 2.6f, yb * yb );
+	const float sen = thatch ? 1.0f : saturate( aged * 1.6f - ( 1.0f - t ) * 0.6f + smoothstep( -0.03f, 0.03f, t - ( 1.0f - tip_dry ) ) );
+	const float3 live = rt_grass_seas( g, p, 4u ).rgb, yellowing = rt_grass_seas( g, p, 5u ).rgb;
+	float3 dead = thatch ? thatch_c : lerp( yellowing, rt_grass_seas( g, p, 6u ).rgb, saturate( sen * 2.0f - 1.0f ) );
+	dead = rt_grass_dead_vary( lerp( dot( dead, DA_LUMINANCE ), dead, lerp( 0.82f, 1.0f, dv ) ), dv, h );
+	float3 green = live * lerp( 1.0f, float3( 0.76f, 1.0f, 1.12f ), saturate( ( 0.5f - live.b / max( live.g, 1e-4f ) ) * 4.0f ) );
+	const float y = dot( green, DA_LUMINANCE );
+	green = max( y + ( green - y ) * 1.3f, 0.0f ) * ( dot( live, DA_LUMINANCE ) / max( y, 1e-4f ) );
+	float3 c = lerp( lerp( green, yellowing, 0.25f * yb * yb ), dead, saturate( sen * 2.0f ) ) * lerp( 0.86f, 1.14f, vb );
+	c *= lerp( part == 1u ? 0.85f : 0.62f, 1.04f, sqrt( t ) ) * lerp( 1.0f, lerp( 0.85f, 0.4f, sen ), 0.25f * K2.y );
+	return part == 2u ? c * lerp( rt_grass_prof( g, p, 26u ).rgb, 1.0f, thatch ? 0.5f : 0.5f * smoothstep( 0.3f, 0.8f, aged ) ) : c;
+}
+
 // The albedo of a plant's hit and the share of the hemisphere's light that comes there. No shadow ray sees a crown: its
 // shade on itself is the far crowns' (shrub_far_shade). Encoded as the textures are (shrub_to_albedo).
 float3 rt_plant_albedo( RtGeometry g, RtInstance inst, RtTriangle t, float2 bary, RtView v, out float open )
@@ -405,6 +476,13 @@ float3 rt_plant_albedo( RtGeometry g, RtInstance inst, RtTriangle t, float2 bary
 	const float3 w = rt_bary3( bary );
 	const float lit = t.v0.hemi * w.x + t.v1.hemi * w.y + t.v2.hemi * w.z;
 	open = lit;
+	// (The canopy's occlusion and its shade of itself from the sun: grass_ao, grass_canopy_sun.)
+	[branch] if ( ( g.layout >> 28 ) == RT_N_REED )
+	{
+		open = lerp( 0.4f, 1.0f, lit * ( 2.0f - lit ) );
+		const float shade = exp( -1.2f * ( 1.0f - lit ) / max( v.sun.y, 0.14f ) );
+		return pow( max( rt_reed_colour( g, uint( t.v0.tc.y ), t.v0.tc.x * w.x + t.v1.tc.x * w.y + t.v2.tc.x * w.z ) * shade, 0.0f ), 1.0f / 2.2f );
+	}
 	[branch] if ( v.veg.x == 0xFFFFFFFFu )
 		return 0.1f;
 	const float4 K0 = rt_veg_season( inst, v );
