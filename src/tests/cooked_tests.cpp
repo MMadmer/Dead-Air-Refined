@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -49,20 +50,26 @@ struct Kitchen
         return found;
     }
 
-    // Whether the folder's list says of so many pieces that they are older than a day. (Windows writes a file's time into the
-    // list when its last handle is closed, and that may be a scanner's.)
-    bool lists_old(const size_t count) const
+    // Whether so many pieces are in the folder's list, and so many of them are older than a day by it. (Windows
+    // strikes a file from the list, and writes its time there, when its last handle is closed, and that may be a scanner's.)
+    bool lists(const size_t count, const std::optional<size_t> old_count = {}) const
     {
+        size_t all = 0, old = 0;
         for (u32 tries = 0; tries < 200; ++tries)
         {
             const auto yesterday = fs::file_time_type::clock::now() - std::chrono::hours(24);
-            size_t old = 0;
-            for (const fs::directory_entry& entry : fs::directory_iterator(path))
-                old += entry.last_write_time() < yesterday;
-            if (old == count)
+            all = old = 0;
+            std::error_code error;
+            for (const fs::directory_entry& entry : fs::directory_iterator(path, error))
+            {
+                ++all;
+                old += entry.last_write_time(error) < yesterday;
+            }
+            if (all == count && old == old_count.value_or(old))
                 return true;
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
+        printf("    %zu pieces listed, %zu of them old\n", all, old);
         return false;
     }
 };
@@ -172,7 +179,7 @@ TEST(cooked, what_is_cut_off_or_spoilt_is_made_again)
     // What a run that was cut off left of its writing goes.
     write_file(kitchen.path / "dish_0123456789abcdef.bin.tmp", "half");
     CookedStore store(kitchen.folder, ROOM);
-    CHECK(store.find(recipe_of(1)) && kitchen.pieces().size() == 1 && store.figures().pieces == 1);
+    CHECK(store.find(recipe_of(1)) && store.figures().pieces == 1 && kitchen.lists(1));
 }
 
 TEST(cooked, the_longest_unused_give_way)
@@ -190,9 +197,9 @@ TEST(cooked, the_longest_unused_give_way)
     const auto now = fs::file_time_type::clock::now();
     for (const fs::path& path : kitchen.pieces())
         fs::last_write_time(path, now - std::chrono::hours(24 * 30));
-    CHECK(kitchen.lists_old(8));
+    CHECK(kitchen.lists(8, 8));
     CHECK(old.find(recipe_of(0)));
-    CHECK(kitchen.lists_old(7));
+    CHECK(kitchen.lists(8, 7));
 
     CookedStore store(kitchen.folder, ROOM);
     CHECK(store.find(recipe_of(3)));
@@ -200,7 +207,7 @@ TEST(cooked, the_longest_unused_give_way)
         keep(store, recipe_of(i), {i}, text);
     const CookedStore::Figures figures = store.figures();
     CHECK(figures.removed && figures.bytes <= ROOM, "%u removed, %llu bytes", figures.removed, (unsigned long long)figures.bytes);
-    CHECK(kitchen.pieces().size() == figures.pieces);
+    CHECK(kitchen.lists(figures.pieces));
     CHECK(store.find(recipe_of(0)), "asked for by the run before");
     CHECK(store.find(recipe_of(3)), "asked for in this run");
     CHECK(store.find(recipe_of(12)), "just made");
@@ -244,5 +251,5 @@ TEST(cooked, threads_share_the_store)
             });
     for (std::thread& cook : cooks)
         cook.join();
-    CHECK(!wrong && !store.figures().spoilt && store.figures().made == 40 && kitchen.pieces().size() == 40);
+    CHECK(!wrong && !store.figures().spoilt && store.figures().made == 40 && kitchen.lists(40));
 }

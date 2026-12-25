@@ -82,7 +82,9 @@ The game's own layers, bottom to top. Each is a folder of `src/xrGame` and a tar
 | `run` | what puts the game together: the level's start and frame, the object factory, the modules (XMS), the console |
 
 The common header (`src/xrGame/StdAfx.h`) brings the engine and nothing of the game: a file names every header it uses, so
-a change of one compiles again those who use it and nobody else.
+a change of one compiles again those who use it and nobody else. What the compiler would not miss has to be impossible to
+miss: a specialisation of a template is brought by the header of the template or of the type it is for
+(`creature/property_evaluator.h`), since a file that sees one without the other compiles, with another layout.
 
 **A question asked upwards is a header of those who ask.** Where a module needs an answer from one that stands on it, it
 declares the question in its own folder, or lower, and the answer is given in the module that has what it takes:

@@ -51,12 +51,14 @@ function Get-BranchPoint {
 if (-not $File -and -not $Changed) { throw "-File names what to read, -Changed asks git for it." }
 if ($Changed) {
     $base = Get-BranchPoint
-    $names = @(git -C $repo diff --name-only --diff-filter=d $base -- src) + @(git -C $repo ls-files --others --exclude-standard -- src) | Select-Object -Unique
+    $names = @(git -C $repo diff --name-only --no-renames --diff-filter=d $base -- src) + @(git -C $repo ls-files --others --exclude-standard -- src) | Select-Object -Unique
     $File += $names | Where-Object { $_ -match '\.(cpp|c)$' }
     $headers = @($names | Where-Object { $_ -match '\.(h|hpp|inl|ipp)$' } | ForEach-Object { [regex]::Escape((Split-Path $_ -Leaf)) })
     if ($headers) {
-        $pattern = '^\s*#\s*include\s+["<]([^">]*[\\/])?(' + ($headers -join '|') + ')[">]'
-        $File += git -C $repo grep -lE $pattern -- 'src/*.cpp'
+        # (By a file: the names of a large change are longer than a command line may be.)
+        $pattern = New-TemporaryFile
+        [IO.File]::WriteAllText($pattern, '^\s*#\s*include\s+["<]([^">]*[\\/])?(' + ($headers -join '|') + ')[">]')
+        try { $File += git -C $repo grep -lE -f $pattern -- 'src/*.cpp' } finally { Remove-Item -LiteralPath $pattern }
     }
     $File = @($File | Select-Object -Unique)
     # Of a header that half the engine includes a spread of its users is enough.
@@ -99,7 +101,7 @@ if ($Analyze -and -not (Test-Path -LiteralPath $tidy)) {
 # File to the lines that differ from the branch point, as pairs of the first and the last.
 function Get-ChangedLines {
     $lines = @{}
-    foreach ($row in (git -C $repo -c core.quotepath=off diff -U0 --diff-filter=d $base -- src)) {
+    foreach ($row in (git -C $repo -c core.quotepath=off -c diff.renameLimit=10000 diff -U0 --diff-filter=d $base -- src)) {
         if ($row -match '^\+\+\+ b/(.+?)\s*$') {
             $ranges = [Collections.Generic.List[int[]]]::new()
             $lines[[IO.Path]::GetFullPath((Join-Path $repo $Matches[1])).ToLowerInvariant()] = $ranges

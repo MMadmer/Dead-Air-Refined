@@ -28,6 +28,7 @@ class Need:
     made_of: tuple = ()
     preset: str = ""
     linux: bool = False
+    windows: bool = True
     where: object = field(default=None, compare=False)  # says why the machine lacks it, or None
 
     def path(self, config):
@@ -35,14 +36,14 @@ class Need:
 
     def made_here(self):
         """Whether it is a program this system builds."""
-        return bool(self.program) and (WINDOWS or self.linux)
+        return bool(self.program) and (self.windows if WINDOWS else self.linux)
 
     def lacking(self, config):
         """Why a check that needs this cannot run, or None."""
         if self.where:
             return self.where()
         if not self.made_here():
-            return f"built only on Windows: {self.says}"
+            return f"built only on {'Linux' if WINDOWS else 'Windows'}: {self.says}"
         path = self.path(config)
         if not path.is_file():
             return f"not built: {self.says} (--build)"
@@ -132,7 +133,7 @@ NEEDS = {
     "updater": Need("DeadAirUpdater of Release", exe("DeadAirUpdater"), "DeadAirUpdater", "Release",
                     ("packaging/dead-air-x64/installer", "src/xrContentSync", "src/xrNet", "Externals/zlib", "Externals/zstd", "cmake")),
     "setup_linux": Need("the setup of Linux", exe("dead-air-setup"), "DeadAirSetup",
-                        made_of=("packaging/dead-air-x64/linux", "src/xrContentSync", "src/xrNet", "Externals/zlib", "Externals/zstd", "cmake"), linux=True),
+                        made_of=("packaging/dead-air-x64/linux", "src/xrContentSync", "src/xrNet", "Externals/zlib", "Externals/zstd", "cmake"), linux=True, windows=False),
     "launcher": Need("the uninstaller of Release", exe("Uninstall Dead Air Refined"), "DeadAirLauncher", "Release",
                      ("packaging/dead-air-x64/installer", "src/xrCore/ProductVersion.h", "cmake")),
 }

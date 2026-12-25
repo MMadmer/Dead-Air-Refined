@@ -13,13 +13,14 @@ target_sources(GrizzlySound PRIVATE
     "${_checks}/SoundScene.cpp"
     "${_checks}/SoundScene.h"
     # Of the collision only what a ray needs: the rest of the module knows the game.
+    "${_cdb}/SoundMesh.cpp"
     "${_cdb}/xrCDB.cpp"
     "${_cdb}/xrCDB_Collector.cpp"
     "${_cdb}/xrCDB_ray.cpp"
     "${_cdb}/xrCDB_tree.cpp"
 )
 set_source_files_properties(
-    "${_cdb}/xrCDB.cpp" "${_cdb}/xrCDB_Collector.cpp" "${_cdb}/xrCDB_ray.cpp" "${_cdb}/xrCDB_tree.cpp"
+    "${_cdb}/SoundMesh.cpp" "${_cdb}/xrCDB.cpp" "${_cdb}/xrCDB_Collector.cpp" "${_cdb}/xrCDB_ray.cpp" "${_cdb}/xrCDB_tree.cpp"
     PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON
 )
 
