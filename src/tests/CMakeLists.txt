@@ -4,7 +4,7 @@ include("${CMAKE_SOURCE_DIR}/cmake/XRay.Program.cmake")
 
 file(GLOB _tests CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*_tests.cpp")
 if (WIN32)
-    # The game's crash reporter and the scripts' memory below 2 GB are of this system.
+    # The scripts' memory below 2 GB is of this system.
     file(GLOB _windows CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/windows/*_tests.cpp")
     list(APPEND _tests ${_windows})
 endif()

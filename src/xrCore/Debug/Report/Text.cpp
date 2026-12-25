@@ -5,12 +5,16 @@
 
 #include "Report.h"
 
+#include "xrCore/Platform/File.h"
 #include "xrCore/Platform/System.h"
 #include "xrCore/Platform/WideText.h"
 
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <chrono>
+#include <cstdarg>
+#include <cstdio>
 
 namespace Report
 {
@@ -175,12 +179,45 @@ void sanitize_line(xr_string& line, bool redactSecrets)
 }
 } // namespace
 
-xr_string utf8_of(const std::wstring_view text) { return xr_string(std::string_view(Platform::Narrow(text))); }
-xr_string ansi_of(const std::wstring_view text) { return xr_string(std::string_view(Platform::NarrowAnsi(text))); }
+xr_string utf8_of(const std::filesystem::path& name)
+{
+    const std::u8string text = name.u8string();
+    return {reinterpret_cast<const char*>(text.data()), text.size()};
+}
 
 xr_string utf8_of_ansi(const std::string_view text)
 {
-    return utf8_of(Platform::WidenAnsi(text));
+    return xr_string(std::string_view(Platform::Narrow(Platform::WidenAnsi(text))));
+}
+
+void append(xr_string& text, const pcstr format, ...)
+{
+    va_list args, again;
+    va_start(args, format);
+    va_copy(again, args);
+    const int length = std::vsnprintf(nullptr, 0, format, args);
+    va_end(args);
+    if (length > 0)
+    {
+        const size_t at = text.size();
+        text.resize(at + length + 1);
+        std::vsnprintf(text.data() + at, length + 1, format, again);
+        text.pop_back();
+    }
+    va_end(again);
+}
+
+xr_string utc_now(const bool parted)
+{
+    const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+    const auto midnight = std::chrono::floor<std::chrono::days>(now);
+    const std::chrono::year_month_day date(midnight);
+    const std::chrono::hh_mm_ss time(now - midnight);
+    string64 text;
+    xr_sprintf(text, parted ? "%04d-%02u-%02uT%02d:%02d:%02dZ" : "%04d%02u%02uT%02d%02d%02dZ", static_cast<int>(date.year()),
+        static_cast<unsigned>(date.month()), static_cast<unsigned>(date.day()), static_cast<int>(time.hours().count()),
+        static_cast<int>(time.minutes().count()), static_cast<int>(time.seconds().count()));
+    return text;
 }
 
 Sanitizer::Sanitizer(const Places& places)
@@ -205,12 +242,18 @@ Sanitizer::Sanitizer(const Places& places)
     add_name(Platform::user_name(), "<user>");
     add_name(Platform::computer_name(), "<machine>");
 
-    string_path profile{};
-    if (GetEnvironmentVariableA("USERPROFILE", profile, std::size(profile)))
-        add(profile, "<user-profile>");
-    add(places.working_folder, "<game-root>");
-    add(places.app_data, "<app-data>");
-    add(places.game_data, "<game-data>");
+    // Drivers and libraries write a folder in their own way: whole in UTF-8, with the slashes of the disk.
+    const auto add_folder = [&add](const std::string_view name, const std::filesystem::path& folder, const pcstr marker)
+    {
+        add(name, marker);
+        const std::u8string whole = folder.generic_u8string();
+        add({reinterpret_cast<const char*>(whole.data()), whole.size()}, marker);
+    };
+    const std::filesystem::path home = home_folder();
+    add_folder(Platform::engine_name(home), home, "<user-profile>");
+    add_folder(places.working_folder, Platform::native_path(places.working_folder), "<game-root>");
+    add_folder(places.app_data, Platform::native_path(places.app_data), "<app-data>");
+    add_folder(places.game_data, Platform::native_path(places.game_data), "<game-data>");
 
     std::ranges::stable_sort(m_replacements, std::ranges::greater{}, [](const Replacement& it) { return it.value.size(); });
 }

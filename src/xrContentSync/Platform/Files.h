@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <string_view>
 
 // What the content system asks of the system's files beside the standard library. It is a layer of its own: the content system
 // links without xrCore, whose layer the rest of the engine asks.
@@ -67,11 +68,15 @@ private:
 
 // Gives a file another name on the same disk in one step, over a file that has it, and waits until the disk knows it.
 bool MoveOver(const std::filesystem::path& from, const std::filesystem::path& to);
+// Asked straight after a call that failed: whether another program holds the file, which it may let go of.
+bool Busy();
 bool SameVolume(const std::filesystem::path& left, const std::filesystem::path& right);
 
 // " (Windows error 32)", or nothing: the message tells "the disk is full" from "another program holds the file" only by the
 // system's number. Asked straight after the call that failed.
 std::string LastError();
+// The name the system knows a file by, of a path in UTF-8: two paths of one file have the same.
+std::string Key(std::string_view path);
 // A variable of the environment; empty when there is none.
 std::string Variable(const char* name);
 } // namespace ContentFiles

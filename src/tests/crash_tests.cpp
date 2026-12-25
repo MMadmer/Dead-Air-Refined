@@ -11,11 +11,11 @@
 #include "tests/check.h"
 
 #include <contrib/minizip/unzip.h>
-#include <intrin.h>
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <csignal>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -32,11 +32,13 @@ using namespace std::chrono_literals;
 
 constexpr const char* LAST_WORDS = "the last words before the end";
 
-int endless(volatile int depth)
+volatile int g_deepest = -1;
+
+int endless(int depth)
 {
     volatile char eaten[4096]{};
     eaten[0] = static_cast<char>(depth);
-    return depth < 0 ? 0 : endless(depth + 1) + eaten[0];
+    return depth == g_deepest ? 0 : endless(depth + 1) + eaten[0];
 }
 
 void write_nowhere() { *reinterpret_cast<volatile int*>(0x10) = 1; }
@@ -47,6 +49,34 @@ void break_heap()
     void* volatile twice = std::malloc(64);
     std::free(twice);
     std::free(twice);
+}
+
+// The system ends the program, and no code of it is told.
+void end_past_every_handler()
+{
+#ifdef _WIN32
+    __fastfail(7); // FAST_FAIL_FATAL_APP_EXIT
+#else
+    std::signal(SIGSEGV, SIG_DFL);
+    write_nowhere();
+#endif
+}
+
+// Two threads fail at the same moment: one of them is told of, and the other does not cut that short.
+void fail_together()
+{
+    std::atomic<int> ready{0};
+    const auto fail = [&]
+    {
+        xrDebug::OnThreadSpawn();
+        ++ready;
+        while (ready.load() != 2)
+            ;
+        write_nowhere();
+    };
+    std::thread one(fail), two(fail);
+    one.join();
+    two.join();
 }
 
 // The main thread waits for a lock that another holds.
@@ -96,7 +126,8 @@ struct Way
 constexpr Way ways[]{
     {"access", &write_nowhere},
     {"overflow", [] { endless(0); }},
-    {"fast_fail", [] { __fastfail(7); } /* FAST_FAIL_FATAL_APP_EXIT */},
+    {"together", &fail_together},
+    {"past_handlers", &end_past_every_handler},
     {"heap", &break_heap},
     {"abort", [] { std::abort(); }},
     {"thread", [] {
@@ -240,7 +271,16 @@ TEST(crash, a_write_to_nowhere_is_reported) { check_crash("access", "access_viol
 TEST(crash, a_spent_stack_is_reported) { check_crash("overflow", "stack_overflow"); }
 TEST(crash, a_spent_stack_of_a_worker_is_reported) { check_crash("thread", "stack_overflow"); }
 TEST(crash, an_abort_is_reported) { check_crash("abort", nullptr); }
-TEST(crash, a_fast_fail_is_reported_from_outside) { check_crash("fast_fail", "fast_fail", true); }
+TEST(crash, two_failures_at_once_are_one_report) { check_crash("together", "access_violation"); }
+
+TEST(crash, an_end_past_every_handler_is_reported_from_outside)
+{
+#ifdef _WIN32
+    check_crash("past_handlers", "fast_fail", true);
+#else
+    check_crash("past_handlers", "access_violation", true);
+#endif
+}
 
 TEST(crash, a_broken_heap_is_reported)
 {
@@ -248,7 +288,11 @@ TEST(crash, a_broken_heap_is_reported)
         return tests::skip("the sanitizer reports the faults itself");
     const End end = die_by("heap", true);
     Report report = report_of(end, "heap", "dar-report-crash-", "crash");
+#ifdef _WIN32
     CHECK(says(report["report.json"], "\"exception_name\":\"heap_corruption\""));
+#else
+    CHECK(says(report["session.log"], "application is aborting"));
+#endif
 }
 
 TEST(crash, an_end_that_is_no_failure_is_not_reported)

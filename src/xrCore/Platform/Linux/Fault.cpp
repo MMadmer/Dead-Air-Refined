@@ -30,12 +30,33 @@ thread_local sigjmp_buf* s_way_out;
 constexpr size_t kReportStack = 256 * 1024;
 thread_local std::unique_ptr<u8[]> s_report_stack;
 
-// (SA_RESETHAND: when the handler returns, the instruction fails again and the system ends the program as it would have. A trap
-// is the one that has been executed: its signal is sent once more.)
+void listen(const int signal, void (*const handler)(int, siginfo_t*, void*), void (*const simple)(int), const int flags)
+{
+    struct sigaction action{};
+    if (handler)
+        action.sa_sigaction = handler;
+    else
+        action.sa_handler = simple;
+    action.sa_flags = flags | (handler ? SA_SIGINFO : 0);
+    sigaction(signal, &action, nullptr);
+}
+
+// The thread whose failure is told of. There is one: another that fails meanwhile waits for the end of the program.
+std::atomic<u32> s_failed;
+
+// When the handler returns, the instruction fails again and the system ends the program as it would have. A trap is the one that
+// has been executed: its signal is sent once more.
 void faulted(const int signal, siginfo_t* const info, void* const registers)
 {
     if (s_way_out)
         siglongjmp(*s_way_out, signal);
+    u32 failed = 0;
+    const bool first = s_failed.compare_exchange_strong(failed, thread_id());
+    while (!first && failed != thread_id())
+        pause();
+    listen(signal, nullptr, SIG_DFL, 0);
+    if (!first) // the telling of its failure has failed
+        return;
     static Fault fault;
     fault.info = *info;
     describe_thread(fault.thread, registers);
@@ -56,17 +77,6 @@ void out_of_memory()
     if (!s_handlers.out_of_memory)
         throw std::bad_alloc();
     s_handlers.out_of_memory(0);
-}
-
-void listen(const int signal, void (*const handler)(int, siginfo_t*, void*), void (*const simple)(int), const int flags)
-{
-    struct sigaction action{};
-    if (handler)
-        action.sa_sigaction = handler;
-    else
-        action.sa_handler = simple;
-    action.sa_flags = flags | (handler ? SA_SIGINFO : 0);
-    sigaction(signal, &action, nullptr);
 }
 
 // The thread that is looked at describes itself in the handler of a signal of its own.
@@ -105,7 +115,7 @@ void set_fault_handlers(const FaultHandlers* handlers)
     void* frame;
     backtrace(&frame, 1);
     for (const int signal : kFaults)
-        listen(signal, handlers ? faulted : nullptr, SIG_DFL, SA_ONSTACK | SA_RESETHAND);
+        listen(signal, handlers ? faulted : nullptr, SIG_DFL, SA_ONSTACK);
     listen(SIGABRT, nullptr, handlers ? aborted : SIG_DFL, SA_ONSTACK | SA_RESETHAND);
     std::set_new_handler(handlers ? out_of_memory : nullptr);
 }
@@ -127,7 +137,7 @@ void leave_thread()
 u32 run_guarded(void (*const work)(void*), void* const context)
 {
     for (const int signal : kFaults)
-        listen(signal, faulted, nullptr, SA_ONSTACK | SA_RESETHAND);
+        listen(signal, faulted, nullptr, SA_ONSTACK);
     sigjmp_buf here;
     sigjmp_buf* const outer = s_way_out;
     const int fault = sigsetjmp(here, true);
@@ -136,8 +146,6 @@ u32 run_guarded(void (*const work)(void*), void* const context)
         s_way_out = &here;
         work(context);
     }
-    else
-        listen(fault, faulted, nullptr, SA_ONSTACK | SA_RESETHAND);
     s_way_out = outer;
     return static_cast<u32>(fault);
 }

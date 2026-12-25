@@ -3,6 +3,8 @@
 
 #include "UpdateJournal.h"
 
+#include "Platform/Files.h"
+
 #include <algorithm>
 #include <fstream>
 #include <string>
@@ -19,10 +21,11 @@ namespace UpdateJournal
 {
 std::filesystem::path Backups(const std::filesystem::path& root) { return root / L".dead-air-x64" / L"backups"; }
 
-bool Begin(const std::filesystem::path& root, const std::filesystem::path& backup, const Write write)
+bool Begin(const std::filesystem::path& root, const std::filesystem::path& backup)
 {
     const std::u8string name = backup.filename().u8string();
-    return write(journal_path(root), std::string(name.begin(), name.end()));
+    ContentFiles::File journal(journal_path(root), ContentFiles::File::Open::Create);
+    return journal && journal.Write(name.data(), name.size()) && journal.Flush();
 }
 
 void End(const std::filesystem::path& root)

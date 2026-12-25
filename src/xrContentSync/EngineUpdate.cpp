@@ -4,43 +4,24 @@
 #include "EngineUpdate.h"
 
 #include "Inflater.h"
+#include "LittleEndian.h"
+#include "UpdateArchive.h"
 #include "xrNet/Hash.h"
-#include "xrNet/Text.h"
 
 #include <algorithm>
-#include <charconv>
 #include <unordered_map>
 #include <unordered_set>
 
 namespace
 {
+using LittleEndian::ReadU16;
+using LittleEndian::ReadU32;
 using Net::Outcome;
+using namespace UpdateArchive;
 
-constexpr std::uint32_t SignatureLocal = 0x04034b50;
-constexpr std::uint32_t SignatureCentral = 0x02014b50;
-constexpr std::uint32_t SignatureEnd = 0x06054b50;
-constexpr std::uint32_t SignatureEnd64 = 0x06064b50;
-constexpr std::uint32_t SignatureLocator64 = 0x07064b50;
 constexpr std::uint64_t Mask32 = 0xffffffffull;
 constexpr std::uint16_t NamesAreUtf8 = 0x0800;
-constexpr std::uint32_t LocalHeaderBytes = 30;
-
-// The end of an archive that carries no comment, with the directory of a few hundred files.
-constexpr std::uint64_t TailBytes = 16 * 1024;
-// An archive of a thousand files has a directory of about a hundred kilobytes; anything far past
-// that is not an update archive.
-constexpr std::uint64_t MaximumDirectoryBytes = 8 * 1024 * 1024;
-constexpr std::uint64_t MaximumEntries = 4096;
 constexpr std::uint64_t MaximumManifestBytes = 1024 * 1024;
-// The applier refuses more than this many files, so a release with more is not one it can take.
-constexpr std::size_t MaximumFiles = 1024;
-
-constexpr char ManifestName[] = "update-manifest.txt";
-constexpr std::string_view SchemaFull = "schema=dead-air-refined.update/1";
-
-std::uint16_t le16(const std::uint8_t* data) { return static_cast<std::uint16_t>(data[0] | data[1] << 8); }
-std::uint32_t le32(const std::uint8_t* data) { return le16(data) | static_cast<std::uint32_t>(le16(data + 2)) << 16; }
-std::uint64_t le64(const std::uint8_t* data) { return le32(data) | static_cast<std::uint64_t>(le32(data + 4)) << 32; }
 
 void put16(std::string& out, std::uint32_t value)
 {
@@ -54,106 +35,13 @@ void put32(std::string& out, std::uint32_t value)
     put16(out, value >> 16);
 }
 
-std::filesystem::path path_of(std::string_view utf8)
-{
-    return std::filesystem::path(std::u8string(utf8.begin(), utf8.end()));
-}
-
-// The applier's own rule (DeadAirUpdater.cpp, safe_relative_path), so a manifest it would refuse
-// is refused here before anything is downloaded for it.
-bool safe_path(std::string_view path)
-{
-    if (path.empty() || path.front() == '/' || path.find_first_of(":\\") != std::string_view::npos)
-        return false;
-    while (!path.empty())
-    {
-        const std::size_t slash = path.find('/');
-        const std::string_view part = path.substr(0, slash);
-        if (part.empty() || part == "." || part == "..")
-            return false;
-        path = slash == std::string_view::npos ? std::string_view{} : path.substr(slash + 1);
-    }
-    return true;
-}
-
 std::uint32_t crc_of(const void* data, std::size_t size)
 {
     return static_cast<std::uint32_t>(crc32_z(0, static_cast<const Bytef*>(data), size));
 }
-
-struct Row
-{
-    std::string sha256;
-    std::uint64_t size{};
-    std::string path;
-};
-
-bool parse_manifest(std::string_view text, const std::string& version, std::vector<Row>& rows, std::string& body,
-    std::string& error)
-{
-    const auto next_line = [&](std::string_view& line)
-    {
-        if (text.empty())
-            return false;
-        const std::size_t end = text.find('\n');
-        line = text.substr(0, end);
-        text = end == std::string_view::npos ? std::string_view{} : text.substr(end + 1);
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
-        return true;
-    };
-
-    std::string_view line;
-    if (!next_line(line) || line != SchemaFull || !next_line(line) || line != "version=" + version)
-    {
-        error = "the archive's manifest is not the full manifest of " + version;
-        return false;
-    }
-    body = text;
-    while (next_line(line))
-    {
-        if (line.empty())
-            continue;
-        const std::size_t first = line.find('\t');
-        const std::size_t second = first == std::string_view::npos ? first : line.find('\t', first + 1);
-        Row row;
-        const char* const size = line.data() + 65;
-        const char* const sizeEnd = second == std::string_view::npos ? nullptr : line.data() + second;
-        if (first != 64 || !sizeEnd || std::from_chars(size, sizeEnd, row.size).ptr != sizeEnd || size == sizeEnd ||
-            !safe_path(line.substr(second + 1)))
-        {
-            error = "the archive's manifest is malformed";
-            return false;
-        }
-        row.sha256 = Net::Lowered(line.substr(0, 64));
-        row.path = line.substr(second + 1);
-        rows.push_back(std::move(row));
-    }
-    if (rows.empty() || rows.size() > MaximumFiles)
-    {
-        error = "the archive's manifest declares an impossible file count";
-        return false;
-    }
-    return true;
-}
 } // namespace
 
-// A record of the release's archive, as its directory says it.
-struct EngineUpdate::Entry
-{
-    std::string name;
-    std::uint64_t header{}; // where its local record starts
-    std::uint64_t end{};    // where the record after it starts
-    std::uint64_t packed{};
-    std::uint64_t size{};
-    std::uint32_t crc{};
-    std::uint16_t method{};
-    std::uint16_t flags{};
-    std::uint16_t time{};
-    std::uint16_t date{};
-};
-
-// Writes the patch archive: a plain ZIP the applier's minizip reads.
+// Writes the patch archive: a plain ZIP.
 class EngineUpdate::Archive
 {
 public:
@@ -278,115 +166,15 @@ bool EngineUpdate::Take(ByteRange range, std::vector<std::uint8_t>& bytes, const
 bool EngineUpdate::ReadArchive(const std::stop_token& cancel, std::string& error)
 {
     const std::uint64_t size = m_release.archive.size;
-    const std::uint64_t tailStart = size > TailBytes ? size - TailBytes : 0;
-    std::vector<std::uint8_t> tail;
-    if (size < 22 || !Take({tailStart, size}, tail, cancel, error))
-        return false;
-
-    std::size_t end = tail.size() - 22;
-    while (le32(tail.data() + end) != SignatureEnd || end + 22 + le16(tail.data() + end + 20) != tail.size())
-    {
-        if (!end--)
-        {
-            error = "the archive has no directory";
-            return false;
-        }
-    }
-    std::uint64_t count = le16(tail.data() + end + 10);
-    std::uint64_t directorySize = le32(tail.data() + end + 12);
-    std::uint64_t directoryOffset = le32(tail.data() + end + 16);
-    if (count == 0xffff || directorySize == Mask32 || directoryOffset == Mask32)
-    {
-        std::vector<std::uint8_t> record;
-        const std::uint64_t place = end >= 20 && le32(tail.data() + end - 20) == SignatureLocator64 ?
-            le64(tail.data() + end - 12) :
-            size;
-        if (size < 56 || place > size - 56 || !Take({place, place + 56}, record, cancel, error) ||
-            le32(record.data()) != SignatureEnd64)
-        {
-            if (error.empty())
-                error = "the archive's ZIP64 directory is damaged";
-            return false;
-        }
-        count = le64(record.data() + 32);
-        directorySize = le64(record.data() + 40);
-        directoryOffset = le64(record.data() + 48);
-    }
-    if (count > MaximumEntries || directorySize > MaximumDirectoryBytes || directoryOffset > size ||
-        directorySize > size - directoryOffset)
-    {
-        error = "the archive directory is out of bounds";
-        return false;
-    }
-    std::vector<std::uint8_t> directory;
-    if (!Take({directoryOffset, directoryOffset + directorySize}, directory, cancel, error))
-        return false;
-
-    error = "the archive directory is damaged";
     std::vector<Entry> entries;
-    std::size_t offset = 0;
-    for (std::uint64_t index = 0; index != count; ++index)
+    if (!UpdateArchive::ReadDirectory(size, [&](ByteRange range, std::vector<std::uint8_t>& bytes, std::string& reason)
+            { return Take(range, bytes, cancel, reason); }, entries, error))
+        return false;
+    std::unordered_map<std::string_view, const Entry*> byName;
+    for (const Entry& entry : entries)
     {
-        if (directory.size() - offset < 46 || le32(directory.data() + offset) != SignatureCentral)
-            return false;
-        const std::uint8_t* const record = directory.data() + offset;
-        const std::size_t nameLength = le16(record + 28);
-        const std::size_t extraEnd = 46 + nameLength + le16(record + 30);
-        const std::size_t length = extraEnd + le16(record + 32);
-        if (directory.size() - offset < length)
-            return false;
-        Entry entry;
-        entry.flags = le16(record + 8);
-        entry.method = le16(record + 10);
-        entry.time = le16(record + 12);
-        entry.date = le16(record + 14);
-        entry.crc = le32(record + 16);
-        entry.packed = le32(record + 20);
-        entry.size = le32(record + 24);
-        entry.header = le32(record + 42);
-        entry.name.assign(reinterpret_cast<const char*>(record + 46), nameLength);
-
-        // ZIP64 values replace exactly the fields saturated at 32 bits, in this order.
-        for (std::size_t extra = 46 + nameLength; extra + 4 <= extraEnd;)
-        {
-            const std::size_t fieldsEnd = extra + 4 + le16(record + extra + 2);
-            if (fieldsEnd > extraEnd)
-                break;
-            if (le16(record + extra) == 0x0001)
-            {
-                std::size_t field = extra + 4;
-                for (std::uint64_t* const value : {&entry.size, &entry.packed, &entry.header})
-                {
-                    if (*value != Mask32 || field + 8 > fieldsEnd)
-                        continue;
-                    *value = le64(record + field);
-                    field += 8;
-                }
-            }
-            extra = fieldsEnd;
-        }
-
-        // Encrypted, or packed some way the applier cannot read either.
-        if (entry.flags & 1 || (entry.method && entry.method != Z_DEFLATED))
-        {
-            error = "the archive holds an entry this client cannot read: " + entry.name;
-            return false;
-        }
-        entries.push_back(std::move(entry));
-        offset += length;
-    }
-
-    // Where each record ends: where the next one starts, or the directory for the last.
-    std::ranges::sort(entries, {}, &Entry::header);
-    std::unordered_map<std::string, const Entry*> byName;
-    for (std::size_t index = 0; index != entries.size(); ++index)
-    {
-        Entry& entry = entries[index];
-        entry.end = index + 1 != entries.size() ? entries[index + 1].header : directoryOffset;
-        if (entry.header >= directoryOffset || entry.end - entry.header < LocalHeaderBytes ||
-            entry.packed > entry.end - entry.header - LocalHeaderBytes || !byName.emplace(entry.name, &entry).second)
-            return false;
-        if (entry.name.ends_with('/') && safe_path(std::string_view(entry.name).substr(0, entry.name.size() - 1)))
+        byName.emplace(entry.name, &entry);
+        if (entry.Folder() && UpdateArchive::SafePath(std::string_view(entry.name).substr(0, entry.name.size() - 1)))
             m_directories.push_back(entry.name);
     }
 
@@ -401,7 +189,7 @@ bool EngineUpdate::ReadArchive(const std::stop_token& cancel, std::string& error
     std::vector<std::uint8_t> record;
     if (!Take({manifestEntry.header, manifestEntry.end}, record, cancel, error))
         return false;
-    const std::size_t begin = LocalHeaderBytes + le16(record.data() + 26) + le16(record.data() + 28);
+    const std::uint64_t begin = UpdateArchive::DataStart(record.data());
     std::string manifest;
     const auto take = [&](const std::uint8_t* data, std::size_t length)
     {
@@ -409,7 +197,7 @@ bool EngineUpdate::ReadArchive(const std::stop_token& cancel, std::string& error
         return manifest.size() <= manifestEntry.size;
     };
     // Nothing else describes the manifest, so its archive CRC is what it is checked by.
-    const bool unpacked = le32(record.data()) == SignatureLocal && begin + manifestEntry.packed <= record.size() &&
+    const bool unpacked = ReadU32(record.data()) == SignatureLocal && begin + manifestEntry.packed <= record.size() &&
         (manifestEntry.method ? Inflater().Feed(record.data() + begin, static_cast<std::size_t>(manifestEntry.packed), take) :
                                 take(record.data() + begin, static_cast<std::size_t>(manifestEntry.packed)));
     if (!unpacked || manifest.size() != manifestEntry.size || crc_of(manifest.data(), manifest.size()) != manifestEntry.crc)
@@ -419,9 +207,16 @@ bool EngineUpdate::ReadArchive(const std::stop_token& cancel, std::string& error
         return false;
     }
 
-    std::vector<Row> rows;
-    if (!parse_manifest(manifest, m_release.version, rows, m_rows, error))
+    Manifest declared;
+    if (!UpdateArchive::ParseManifest(manifest, declared, error))
         return false;
+    if (declared.Patch() || declared.version != m_release.version)
+    {
+        error = "the archive's manifest is not the full manifest of " + m_release.version;
+        return false;
+    }
+    m_rows = std::move(declared.rows);
+    const std::vector<Row>& rows = declared.files;
     m_declared = rows.size();
 
     // A file of a size the release does not name can only be what a patch starts from.
@@ -445,7 +240,7 @@ bool EngineUpdate::ReadArchive(const std::stop_token& cancel, std::string& error
             error = "the archive holds a file too large for a patch: " + row.path;
             return false;
         }
-        const std::filesystem::path local = m_root / path_of(row.path);
+        const std::filesystem::path local = m_root / PathOf(row.path);
         std::error_code missing;
         const std::uint64_t held = std::filesystem::is_regular_file(local, missing) ? std::filesystem::file_size(local, missing) : 0;
         const bool useful = !missing && (sizes.contains(held) || (held && patches && held <= UpdatePack::MaximumFile));
@@ -463,7 +258,7 @@ bool EngineUpdate::ReadArchive(const std::stop_token& cancel, std::string& error
     std::ranges::sort(differing, {}, [](const auto& file) { return file.first->header; });
     for (const auto& [entry, row] : differing)
     {
-        m_files.Add({.name = row->path, .sha256 = row->sha256, .size = row->size, .local = m_root / path_of(row->path),
+        m_files.Add({.name = row->path, .sha256 = row->sha256, .size = row->size, .local = m_root / PathOf(row->path),
             .archive = m_archive.get(), .record = {entry->header, entry->end}});
         m_entries.push_back(*entry);
     }
@@ -497,12 +292,12 @@ bool EngineUpdate::WriteRecord(const Entry& entry, const std::string& sha256, Ar
 {
     error = entry.name + " is damaged in the archive";
     std::vector<std::uint8_t> header;
-    if (!m_archive->Read({entry.header, entry.header + LocalHeaderBytes}, header) || le32(header.data()) != SignatureLocal)
+    if (!m_archive->Read({entry.header, entry.header + LocalHeaderBytes}, header) || ReadU32(header.data()) != SignatureLocal)
         return false;
     const std::uint64_t names = entry.header + LocalHeaderBytes;
-    const std::uint64_t begin = names + le16(header.data() + 26) + le16(header.data() + 28);
+    const std::uint64_t begin = entry.header + UpdateArchive::DataStart(header.data());
     std::vector<std::uint8_t> name;
-    if (begin + entry.packed > entry.end || !m_archive->Read({names, names + le16(header.data() + 26)}, name) ||
+    if (begin + entry.packed > entry.end || !m_archive->Read({names, names + ReadU16(header.data() + 26)}, name) ||
         !std::ranges::equal(name, entry.name, [](std::uint8_t a, char b) { return a == static_cast<std::uint8_t>(b); }))
         return false;
 

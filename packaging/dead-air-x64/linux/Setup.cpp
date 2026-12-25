@@ -4,7 +4,8 @@
 // The setup of Dead Air: Refined for Linux (docs/dead-air/LINUX.md). It lies in its package beside `files`, which holds the
 // installation as it is laid down, and in an installation, which it repairs and removes. The content, and the game itself where
 // none stands, come by the code the Windows setup and the game use (docs/dead-air/CONTENT_BUNDLES.md), in the same order: all is
-// downloaded and checked before anything of the installation changes.
+// downloaded and checked before anything of the installation changes. A copy of it puts in place what the game has fetched itself
+// (docs/dead-air/AUTO_UPDATE.md).
 
 #include "xrContentSync/ContentCommit.h"
 #include "xrContentSync/ContentDownload.h"
@@ -13,12 +14,19 @@
 #include "xrContentSync/ContentResolver.h"
 #include "xrContentSync/ContentState.h"
 #include "xrContentSync/Platform/Files.h"
+#include "xrContentSync/UpdateApply.h"
+#include "xrNet/Text.h"
+
+#include <SDL3/SDL_messagebox.h>
 
 #include <fcntl.h>
+#include <poll.h>
 #include <pthread.h>
 #include <signal.h>
+#include <spawn.h>
 #include <sys/file.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -129,29 +137,38 @@ void write(const fs::path& path, std::string_view text)
         refuse("A file could not be written: ", "Не удалось записать файл: ", path.native());
 }
 
-// Every running game shares a lock on the file of its program (xr_3da/Platform/Linux/Main.cpp): the whole of it is held here
-// for as long as the installation changes.
+// Every running game shares a lock on the file of its program (xr_3da/Platform/Linux/Main.cpp): the whole of it is held here for
+// as long as the installation changes, and the folder of its records with it, which stays when the program is replaced.
 class Quiet
 {
 public:
-    explicit Quiet(const Installation& where) : m_file(open((where / Program).c_str(), O_RDONLY | O_CLOEXEC))
+    explicit Quiet(const Installation& where, const std::chrono::steady_clock::time_point until = {})
+        : m_held{open((where / Program).c_str(), O_RDONLY | O_CLOEXEC), open(where.paths.Meta().c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC)}
     {
-        if (m_file >= 0 && flock(m_file, LOCK_EX | LOCK_NB) != 0)
-        {
-            close(m_file);
-            refuse("The game is running. Quit it and start the setup again.", "Игра запущена. Закройте её и запустите установщик снова.");
-        }
+        for (const int held : m_held)
+            while (held >= 0 && flock(held, LOCK_EX | LOCK_NB) != 0)
+            {
+                if (std::chrono::steady_clock::now() >= until)
+                {
+                    let_go();
+                    refuse("The game is running. Quit it and start the setup again.", "Игра запущена. Закройте её и запустите установщик снова.");
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            }
     }
-    ~Quiet()
-    {
-        if (m_file >= 0)
-            close(m_file);
-    }
+    ~Quiet() { let_go(); }
     Quiet(const Quiet&) = delete;
     Quiet& operator=(const Quiet&) = delete;
 
 private:
-    int m_file;
+    void let_go() const
+    {
+        for (const int held : m_held)
+            if (held >= 0)
+                close(held);
+    }
+
+    int m_held[2];
 };
 
 // ---- the terminal ------------------------------------------------------------------------------------------------------------
@@ -418,10 +435,7 @@ void install(const fs::path& package, const Installation& where, const std::stop
     if (whole)
         fs::copy_file(package / "game-files.txt", where.paths.Game(), fs::copy_options::overwrite_existing);
 
-    std::set<std::string> fresh{std::string(Setup)};
-    for (const fs::directory_entry& entry : fs::recursive_directory_iterator(files))
-        if (entry.is_regular_file())
-            fresh.insert(entry.path().lexically_relative(files).generic_string());
+    const std::set<std::string> fresh = lines(from.Files());
     for (const std::string& old : lines(where.Files()))
         if (!fresh.contains(old))
             take(where, where / old);
@@ -441,10 +455,7 @@ void install(const fs::path& package, const Installation& where, const std::stop
         lay(itself, std::string(Setup));
     lay(files / Program, std::string(Program));
 
-    std::string list;
-    for (const std::string& name : fresh)
-        list += name + '\n';
-    write(where.Files(), list);
+    UpdateApply::Forget(where.paths.root);
     fs::create_directories(where / "appdata/savedgames");
     commit(wanted, where);
     write_menu_entry(where);
@@ -514,16 +525,153 @@ void remove(const Installation& where)
         for (const fs::path& record : {where.paths.State(), where.paths.Latch(), where.paths.Game(), where.paths.Meta() / "setup.log"})
             take(where, record);
     }
+    UpdateApply::Forget(where.paths.root);
+    fs::remove_all(where.paths.Meta() / "update-cache", none);
+    take(where, where.paths.Meta() / "patch-rejected.txt");
     for (const std::string& name : laid)
         // The programs of Windows run by the rest.
         if (!shared || !name.contains('/') || name.starts_with(".dead-air-x64/dead-air-refined"))
             take(where, where / name);
-    take(where, where.Files());
     // (Where nothing was ever saved.)
     take(where, where / "appdata/savedgames/none");
     fs::remove(menu_entry(), none);
     fs::remove(where.paths.root, none);
     std::cout << say("Removed.", "Удалено.") << std::endl;
+}
+
+// ---- an update the game has fetched ------------------------------------------------------------------------------------------
+// The game starts a copy of this program out of its cache and ends (xrServices/UpdaterProgram.cpp). The copy puts the update in
+// place, or the files as they were before one that was cut off, and starts the game again.
+
+struct Order
+{
+    fs::path archive, root, restart;
+    std::string version, digest;
+    int game = 0;
+    bool recover = false;
+};
+
+std::optional<Order> order_of(const std::span<char* const> arguments)
+{
+    Order order;
+    const auto value_of = [&](const std::string_view name) -> std::string_view
+    {
+        const auto named = std::ranges::find(arguments, name, [](const char* word) { return std::string_view(word); });
+        return arguments.end() - named > 1 ? std::string_view(named[1]) : std::string_view();
+    };
+    order.recover = std::ranges::contains(arguments, std::string_view("--recover"), [](const char* word) { return std::string_view(word); });
+    order.archive = value_of("--archive");
+    order.root = value_of("--game-dir");
+    order.restart = value_of("--restart-command");
+    order.version = value_of("--version");
+    order.digest = value_of("--digest");
+    const bool whole = Net::ReadNumber(value_of("--wait-pid"), order.game) && order.game > 0 && !order.root.empty() && !order.restart.empty() &&
+        (order.recover || (!order.archive.empty() && !order.version.empty() && !order.digest.empty()));
+    return whole ? std::optional(std::move(order)) : std::nullopt;
+}
+
+bool ended(const int game, const std::chrono::steady_clock::time_point until)
+{
+    const int process = static_cast<int>(syscall(SYS_pidfd_open, game, 0));
+    if (process < 0)
+        return errno == ESRCH;
+    pollfd waited{process, POLLIN, 0};
+    int answer;
+    do
+        answer = poll(&waited, 1, static_cast<int>(std::max<std::int64_t>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(until - std::chrono::steady_clock::now()).count(), 0)));
+    while (answer < 0 && errno == EINTR);
+    close(process);
+    return answer > 0;
+}
+
+// By the words it was started with, in a session of its own.
+bool start_game(const Installation& where, const std::string& line)
+{
+    std::vector<char*> words;
+    for (std::size_t at = 0; at < line.size(); at += strlen(line.c_str() + at) + 1)
+        words.push_back(const_cast<char*>(line.c_str() + at));
+    // (The word that would stand for the zero at the end of the last one.)
+    if (words.size() > 1 && !*words.back())
+        words.pop_back();
+    words.push_back(nullptr);
+
+    posix_spawn_file_actions_t actions;
+    posix_spawn_file_actions_init(&actions);
+    posix_spawn_file_actions_addchdir_np(&actions, where.paths.root.c_str());
+    posix_spawnattr_t attributes;
+    posix_spawnattr_init(&attributes);
+    posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSID);
+    pid_t game;
+    const bool started = words.front() && !posix_spawn(&game, (where / Program).c_str(), &actions, &attributes, words.data(), environ);
+    posix_spawnattr_destroy(&attributes);
+    posix_spawn_file_actions_destroy(&actions);
+    return started;
+}
+
+int bring_up(const Order& order)
+{
+    // The name the game gave along (Platform::SharedName) is held until this program ends, and not by the game it starts.
+    close_range(3, ~0u, CLOSE_RANGE_CLOEXEC);
+    const Installation where(order.root);
+    std::string missing;
+    const auto work = [&]
+    {
+        const auto until = std::chrono::steady_clock::now() + std::chrono::minutes(5);
+        if (!ended(order.game, until))
+            return int(UpdateApply::GameRuns);
+        const Quiet quiet(where, until);
+        if (order.recover)
+            return int(UpdateApply::Recover(where.paths.root) ? UpdateApply::Done : UpdateApply::NotRecovered);
+        // A version that asks for a library this system lacks would not start: it is taken back.
+        const int code = UpdateApply::Run({where.paths.root, order.archive, order.version, order.digest, UpdateApply::ReadNames(where.Files()), {}},
+            [&](const fs::path&) {
+                missing = missing_libraries(where / Program);
+                return int(missing.empty() ? UpdateApply::Done : UpdateApply::NotStartable);
+            });
+        // (The game says what is left of the content, and brings it.)
+        if (code == UpdateApply::Done)
+            try
+            {
+                commit(manifest_of(where.paths.Manifest(), where.paths.Game()), where);
+            }
+            catch (const Refusal&)
+            {
+            }
+        return code;
+    };
+
+    int code;
+    std::string reason;
+    try
+    {
+        code = work();
+    }
+    catch (const Refusal& refusal)
+    {
+        code = UpdateApply::GameRuns;
+        reason = refusal.reason;
+    }
+    if (code == UpdateApply::Done)
+    {
+        std::ifstream file(order.restart, std::ios::binary);
+        const std::string line{std::istreambuf_iterator<char>(file), {}};
+        std::error_code kept;
+        fs::remove_all(order.restart.parent_path(), kept);
+        fs::remove(order.restart.parent_path().parent_path(), kept);
+        if (start_game(where, line))
+            return code;
+        code = UpdateApply::NoRestart;
+    }
+    if (reason.empty())
+        reason = UpdateApply::FailureText(where.paths.root, code, g_russian);
+    if (!missing.empty())
+        reason += std::format("\n\n{}\n{}", say("The system has no libraries the new version asks for. Install them:",
+            "В системе нет библиотек, нужных новой версии. Установите их:"), missing);
+    std::cerr << reason << std::endl;
+    if (ContentFiles::Variable("GRIZZLY_UNATTENDED").empty())
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Dead Air: Refined", reason.c_str(), nullptr);
+    return code;
 }
 
 fs::path chosen_folder(const fs::path& usual)
@@ -550,6 +698,9 @@ int run(const std::span<char* const> arguments)
             g_russian = language.starts_with("ru");
             break;
         }
+
+    if (const std::optional<Order> order = order_of(arguments))
+        return bring_up(*order);
 
     enum class Work
     {

@@ -6,10 +6,10 @@
 #include "xrCore/Debug/CrashReport.h"
 #include "xrCore/Threading/Lock.hpp"
 
-#include <windows.h>
-
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <cstddef>
 #include <cstring>
 #include <string_view>
 
@@ -67,7 +67,7 @@ struct RuntimeContext
     CrashRuntimeTelemetry telemetry;
 };
 
-// The files a report is made of. Each is said once, as soon as it is known.
+// The files a report is made of, named the engine's way. Each is said once, as soon as it is known.
 struct Places
 {
     string_path reports;
@@ -105,8 +105,14 @@ struct Question
     bool tell_stack; // the log has not told it yet
     u64 silent_ms;
     const LockWait* lock_waits;
-    EXCEPTION_RECORD exception;
-    CONTEXT registers;
+    // What failed and the registers of its thread, in the system's own form (Report/Game.h of its platform).
+    alignas(16) std::byte failure[4096];
+};
+
+// What a frozen game tells of its threads where no other process can walk their stacks, in the system's own form.
+struct Threads
+{
+    alignas(16) std::byte told[256 * 1024];
 };
 
 struct Answer
@@ -124,13 +130,14 @@ struct Block
     Places places;
     Content content;
     LogEnd log; // the file lacks what the game had no time to write
-    u64 session_start; // GetTickCount64
+    u64 session_start; // now_ms
 
     // One question at a time. The answer is there when it has the number of the question.
     std::atomic<u32> asked;
     std::atomic<u32> answered;
     std::atomic<bool> leave;
     Question question;
+    Threads threads;
     Answer answer;
 };
 
@@ -144,17 +151,21 @@ inline void copy_text(pstr to, const size_t size, pcstr from)
 template <size_t Size>
 void copy_text(char (&to)[Size], pcstr from) { copy_text(to, Size, from); }
 
-// The first word of a reporter's command line; the rest are the handles it inherits: the block, the event of a question, the
-// event of an answer, the game.
-constexpr pcstr REPORTER_KEY = "-report_for";
+// The steady clock, which both processes read alike.
+inline u64 now_ms()
+{
+    return static_cast<u64>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+}
 
-// The program as a reporter. Returns when the game has ended or let it go.
-int serve(HANDLE block, HANDLE question, HANDLE answer, HANDLE game);
+// The first word of a reporter's command line; the rest is what it inherits, as Link.h of the system has it.
+constexpr pcstr REPORTER_KEY = "-report_for";
 
 // The names of the reports in their folder.
 constexpr pcstr REPORT_PREFIX = "dar-report-";
 constexpr pcstr CRASH_PREFIX = "dar-report-crash-";
 constexpr pcstr HANG_PREFIX = "dar-report-hang-";
 constexpr pcstr SESSION_PREFIX = "dar-report-session-";
+// The engine's name of a file in a folder it names, and the disk's for what opens a file by itself.
 xr_string in_folder(pcstr folder, std::string_view name);
 } // namespace Report

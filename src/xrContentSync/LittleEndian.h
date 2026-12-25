@@ -8,6 +8,8 @@
 // The numbers of a packed file: the low byte first, on no particular boundary.
 namespace LittleEndian
 {
+inline std::uint16_t ReadU16(const std::uint8_t* data) { return static_cast<std::uint16_t>(data[0] | data[1] << 8); }
+
 inline std::uint32_t ReadU32(const std::uint8_t* data)
 {
     return static_cast<std::uint32_t>(data[0]) | static_cast<std::uint32_t>(data[1]) << 8 |

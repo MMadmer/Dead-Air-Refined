@@ -52,13 +52,6 @@ namespace
 constexpr std::string_view ReleasesUrl =
     "https://api.github.com/repos/MMadmer/Dead-Air-Refined/releases?per_page=30";
 constexpr pcstr UpdateAssetPrefix = "Dead-Air-Refined-";
-// The complete payload, for a manual install and for every update: a client reads the files it
-// lacks out of it by range (EngineUpdate.h). The name is the one every client since 1.0 has looked
-// for; it is what keeps an installation on any earlier 1.x build able to find the next release
-// at all, so it is not renamed.
-// The ways from other files to the ones of the full archive (UpdatePack.h), for the clients that
-// know them. An update without it fetches whole files.
-constexpr pcstr PackAssetSuffix = "-Update.pack";
 // What the client writes the delta into, next to where a downloaded archive would land.
 constexpr pcstr DeltaArchiveSuffix = "-Update_Delta.zip";
 // A delta that would fetch most of the archive anyway is not worth its extra requests.
@@ -355,6 +348,15 @@ const ReleaseAsset* find_asset(const Release& release, pcstr suffix)
     return asset == release.assets.end() ? nullptr : &*asset;
 }
 
+// The version of the files the programs of both systems share.
+std::string installed_version(const std::filesystem::path& root)
+{
+    std::ifstream input(root / L".dead-air-x64" / L"port-version.txt", std::ios::binary);
+    std::string line;
+    std::getline(input, line);
+    return std::string(Net::Trim(line));
+}
+
 // The version whose patch the applier refused: what it did not receive was not what the
 // installation held. The full archive is the answer then.
 std::string patch_rejected_version()
@@ -398,7 +400,7 @@ std::optional<UpdateChoice> select_update(const std::vector<Release>& releases, 
 
         // The full archive is what makes a release offerable at all: every installation can
         // take it.
-        const ReleaseAsset* full = find_asset(release, Platform::kUpdateAsset);
+        const ReleaseAsset* full = find_asset(release, Platform::kUpdateArchive);
         if (!full)
             continue;
 
@@ -413,7 +415,7 @@ std::optional<UpdateChoice> select_update(const std::vector<Release>& releases, 
     UpdateChoice choice{*selectedRelease, *selectedAsset};
     if (const ReleaseAsset* manifest = find_asset(*selectedRelease, ContentManifestAssetSuffix))
         choice.contentManifest = *manifest;
-    if (const ReleaseAsset* pack = find_asset(*selectedRelease, PackAssetSuffix))
+    if (const ReleaseAsset* pack = find_asset(*selectedRelease, Platform::kUpdatePack))
         choice.pack = *pack;
     return choice;
 }
@@ -581,17 +583,16 @@ void check_worker(const std::stop_token& stop)
         texts.changesEn = extract_release_changes(body, "## EN", "## Changes", "## Theme");
         texts.changesRu = Utf8ToPage(extract_release_changes(body, "## RU", "## Изменения", "## Тема"));
         texts.message.clear();
-        if (!Platform::kUpdatesItself)
-            texts.page = choice.release.url;
     });
-    if (!Platform::kUpdatesItself)
-    {
-        Msg("* Update available: %s -> %s, installed by its package", DeadAirRefined::Version, choice.release.tag.c_str());
-        set_state(UpdateService::State::Available);
-        return;
-    }
 
     const std::filesystem::path root = Platform::program_folder();
+    if (std::error_code none; Platform::kOtherUpdater && std::filesystem::exists(root / Platform::kOtherUpdater, none) &&
+        installed_version(root) != choice.release.tag)
+    {
+        Msg("* Update %s waits: the game for the other system in this folder is updated first", choice.release.tag.c_str());
+        set_state(UpdateService::State::Current);
+        return;
+    }
     auto payload = UpdateService::Payload::Full;
     sweep_update_cache(root, choice.release.tag);
     instance.engine = std::make_unique<EngineUpdate>(engine_release(choice), root, update_cache(root) / choice.release.tag);
@@ -999,12 +1000,6 @@ bool UpdateService::StartDownload()
     const State current = instance.state.load(std::memory_order_acquire);
     if (current != State::Available && current != State::DownloadFailed)
         return false;
-    if (const std::shared_ptr<const Texts> texts = current_texts(); !texts->page.empty())
-    {
-        open_release_page(texts->page);
-        Dismiss();
-        return true;
-    }
     instance.downloadedBytes.store(0, std::memory_order_release);
     instance.spaceRequired.store(0, std::memory_order_relaxed);
     set_state(State::Downloading);

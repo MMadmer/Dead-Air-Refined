@@ -12,7 +12,6 @@
 // (--recover) and leaves; the updater starts the game again.
 
 #include <filesystem>
-#include <string_view>
 
 namespace UpdateJournal
 {
@@ -25,10 +24,8 @@ inline constexpr char SetupPage[] = "https://github.com/MMadmer/Dead-Air-Refined
 
 std::filesystem::path Backups(const std::filesystem::path& root);
 
-// `write` puts a text into a file, through to the disk. `backup` is a folder of Backups() that is on
-// the disk already.
-using Write = bool (*)(const std::filesystem::path& path, std::string_view text);
-bool Begin(const std::filesystem::path& root, const std::filesystem::path& backup, Write write);
+// `backup` is a folder of Backups() that is on the disk already.
+bool Begin(const std::filesystem::path& root, const std::filesystem::path& backup);
 void End(const std::filesystem::path& root);
 
 bool Unfinished(const std::filesystem::path& root);

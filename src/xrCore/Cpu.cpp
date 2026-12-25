@@ -7,7 +7,9 @@
 #include "Platform/Thread.h"
 
 #include <chrono>
+#include <cstring>
 #include <immintrin.h>
+#include <string_view>
 
 #ifdef _MSC_VER
 #include <intrin.h>
@@ -91,6 +93,23 @@ u64 QPC() noexcept
 static const u64 started = QPC();
 
 u32 GetTicks() noexcept { return static_cast<u32>((QPC() - started) * 1000 / qpc_freq); }
+
+std::string Name()
+{
+    int part[4];
+    ask(part, 0x80000000);
+    if (static_cast<u32>(part[0]) < 0x80000004)
+        return {};
+    char brand[3 * sizeof(part) + 1]{};
+    for (int i = 0; i < 3; ++i)
+    {
+        ask(part, 0x80000002 + i);
+        std::memcpy(brand + i * sizeof(part), part, sizeof(part));
+    }
+    const std::string_view name = brand;
+    const size_t first = name.find_first_not_of(' ');
+    return first == name.npos ? "" : std::string(name.substr(first, name.find_last_not_of(' ') - first + 1));
+}
 
 void LogFeatures()
 {

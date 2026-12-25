@@ -1,14 +1,16 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-#include "xrCore/Platform/Memory.h"
+#include "ProcessMemory.h"
 
 #include <malloc.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
 #include <algorithm>
+#include <climits>
 #include <cstdio>
+#include <cstring>
 
 namespace Platform
 {
@@ -54,12 +56,34 @@ void release_pages(void* pages, const size_t bytes)
         munmap(pages, bytes);
 }
 
-AddressSpace address_space()
+void visit_ranges(const pcstr process, void (*const visit)(const MappedRange&, void*), void* const context)
+{
+    char path[64];
+    std::snprintf(path, sizeof(path), "%s/maps", process);
+    std::FILE* const map = std::fopen(path, "r");
+    if (!map)
+        return;
+    char line[PATH_MAX + 128];
+    while (std::fgets(line, sizeof(line), map))
+    {
+        MappedRange range;
+        char rights[5];
+        int name = 0;
+        if (std::sscanf(line, "%zx-%zx %4s %zx %*x:%*x %lu %n", &range.from, &range.to, rights, &range.offset, &range.node, &name) != 5)
+            continue;
+        range.readable = rights[0] == 'r';
+        range.writable = rights[1] == 'w';
+        range.executable = rights[2] == 'x';
+        line[std::strcspn(line, "\n")] = 0;
+        range.name = line + name;
+        visit(range, context);
+    }
+    std::fclose(map);
+}
+
+AddressSpace address_space_of(const pcstr process)
 {
     AddressSpace result;
-    std::FILE* const map = std::fopen("/proc/self/maps", "r");
-    if (!map)
-        return result;
     constexpr size_t end_of_space = size_t{1} << 47;
     size_t last = 0;
     const auto unused = [&](const size_t until) {
@@ -67,29 +91,27 @@ AddressSpace address_space()
         result.free += hole;
         result.largest_free = std::max(result.largest_free, hole);
     };
-    char line[1024];
-    while (std::fgets(line, sizeof(line), map))
-    {
-        size_t from, to;
-        char rights[5];
-        unsigned long node;
-        if (std::sscanf(line, "%zx-%zx %4s %*x %*x:%*x %lu", &from, &to, rights, &node) != 4 || from >= end_of_space)
-            continue;
-        unused(from);
-        last = to;
-        (rights[0] == '-' && rights[1] == '-' && rights[2] == '-' ? result.reserved : result.committed) += to - from;
-        if (node)
-            result.mapped += to - from;
-    }
-    unused(end_of_space);
-    std::fclose(map);
+    visit_ranges(process, [&](const MappedRange& range) {
+        if (range.from >= end_of_space)
+            return;
+        unused(range.from);
+        last = range.to;
+        const size_t size = range.to - range.from;
+        (range.readable || range.writable || range.executable ? result.committed : result.reserved) += size;
+        if (range.node)
+            result.mapped += size;
+    });
+    if (last)
+        unused(end_of_space);
     return result;
 }
 
-MemoryUse memory_use()
+MemoryUse memory_use_of(const pcstr process)
 {
     MemoryUse result;
-    if (std::FILE* const file = std::fopen("/proc/self/statm", "r"))
+    char path[64];
+    std::snprintf(path, sizeof(path), "%s/statm", process);
+    if (std::FILE* const file = std::fopen(path, "r"))
     {
         size_t resident, shared;
         if (std::fscanf(file, "%*u %zu %zu", &resident, &shared) == 2)
@@ -101,6 +123,9 @@ MemoryUse memory_use()
     }
     return result;
 }
+
+AddressSpace address_space() { return address_space_of("/proc/self"); }
+MemoryUse memory_use() { return memory_use_of("/proc/self"); }
 
 size_t available_memory()
 {

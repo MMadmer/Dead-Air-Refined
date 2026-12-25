@@ -5,6 +5,8 @@
 
 #include "xr_types.h"
 
+#include <string>
+
 // The processor the game runs on. The program is compiled for any x64 one: what needs more is chosen by the flags below.
 namespace CPU
 {
@@ -23,6 +25,8 @@ inline u64 Microseconds() noexcept { return QPC() / (qpc_freq / 1'000'000); }
 // Milliseconds since the start of the program.
 u32 GetTicks() noexcept;
 
+// Of its maker, empty when it does not say.
+std::string Name();
 void LogFeatures();
 
 // Denormal floats are zero in every thread of the engine; a thread it did not start itself says so with this.

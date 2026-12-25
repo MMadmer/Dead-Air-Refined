@@ -4,15 +4,13 @@
 #include "stdafx.h"
 
 #include "Report.h"
-#include "../ProcessMemory.h"
 
 #include "xrCore/Cpu.h"
-#include "xrCore/Platform/System.h"
+#include "xrCore/Platform/File.h"
+#include "xrCore/Platform/Thread.h"
+#include "xrCore/Platform/WideText.h"
 #include "xrCore/ProductVersion.h"
 #include "xrNet/Hash.h"
-
-#include <intrin.h>
-#include <tlhelp32.h>
 
 #include <algorithm>
 #include <array>
@@ -29,7 +27,7 @@ namespace Report
 namespace
 {
 constexpr u64 MOST_HASHED_BYTES = 16 * 1024 * 1024; // of a loose file that is no program and no text
-constexpr ULONGLONG HASHING_MILLISECONDS = 1500;
+constexpr u64 HASHING_MILLISECONDS = 1500;
 
 // JSON as it is told, from the first word to the last.
 class Json
@@ -151,93 +149,6 @@ private:
 // A text the game says of itself, in its narrow page; "unknown" until it has.
 xr_string said(const pcstr text) { return *text ? utf8_of_ansi(text) : xr_string("unknown"); }
 
-u32 link_time(const std::wstring& path)
-{
-    std::ifstream file(std::filesystem::path(path), std::ios::binary);
-    IMAGE_DOS_HEADER dos{};
-    file.read(reinterpret_cast<char*>(&dos), sizeof(dos));
-    if (!file || dos.e_magic != IMAGE_DOS_SIGNATURE)
-        return 0;
-    struct
-    {
-        DWORD signature;
-        IMAGE_FILE_HEADER header;
-    } image{};
-    file.seekg(dos.e_lfanew);
-    file.read(reinterpret_cast<char*>(&image), sizeof(image));
-    return file && image.signature == IMAGE_NT_SIGNATURE ? image.header.TimeDateStamp : 0;
-}
-
-u32 physical_core_count()
-{
-    DWORD bytes = 0;
-    GetLogicalProcessorInformationEx(RelationProcessorCore, nullptr, &bytes);
-    std::vector<std::byte> buffer(bytes);
-    if (!bytes ||
-        !GetLogicalProcessorInformationEx(
-            RelationProcessorCore, reinterpret_cast<PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>(buffer.data()), &bytes))
-        return 0;
-
-    u32 cores = 0;
-    for (size_t offset = 0; offset < bytes; ++cores)
-        offset += reinterpret_cast<PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>(buffer.data() + offset)->Size;
-    return cores;
-}
-
-xr_string cpu_name()
-{
-    std::array<int, 4> registers{};
-    __cpuid(registers.data(), 0x80000000);
-    if (static_cast<u32>(registers[0]) < 0x80000004)
-        return "unknown";
-
-    std::array<char, 49> brand{};
-    for (int part = 0; part != 3; ++part)
-    {
-        __cpuid(registers.data(), 0x80000002 + part);
-        memcpy(brand.data() + part * 16, registers.data(), 16);
-    }
-
-    const std::string_view name = brand.data();
-    const size_t first = name.find_first_not_of(' ');
-    return first == name.npos ? "unknown" : xr_string(name.substr(first, name.find_last_not_of(' ') - first + 1));
-}
-
-struct SystemVersion
-{
-    ULONG size;
-    ULONG major;
-    ULONG minor;
-    ULONG build;
-    ULONG platform;
-    WCHAR service_pack[128];
-};
-
-// The version as it is: GetVersionEx tells a program what it was made for.
-SystemVersion system_version()
-{
-    SystemVersion version{sizeof(version)};
-    const HMODULE system = GetModuleHandleW(L"ntdll.dll");
-    using Get = LONG(WINAPI*)(SystemVersion*);
-    if (const auto get = system ? reinterpret_cast<Get>(GetProcAddress(system, "RtlGetVersion")) : nullptr)
-        get(&version);
-    return version;
-}
-
-u32 thread_count(const HANDLE game)
-{
-    u32 count = 0;
-    const DWORD process = GetProcessId(game);
-    const HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
-    if (all == INVALID_HANDLE_VALUE)
-        return 0;
-    THREADENTRY32 entry{sizeof(entry)};
-    for (BOOL found = Thread32First(all, &entry); found; found = Thread32Next(all, &entry))
-        count += entry.th32OwnerProcessID == process;
-    CloseHandle(all);
-    return count;
-}
-
 struct LooseFile
 {
     xr_string path;
@@ -259,7 +170,7 @@ struct DiskContent
 // Scripts, configs, shaders and programs: what a loose file is suspected for first.
 bool telling_loose_file(const std::filesystem::path& path)
 {
-    xr_string extension = utf8_of(path.extension().native());
+    xr_string extension = utf8_of(path.extension());
     for (char& letter : extension)
         letter = static_cast<char>(std::tolower(static_cast<unsigned char>(letter)));
     constexpr std::string_view telling[]{".script", ".ltx", ".xml", ".ini", ".cfg", ".json", ".lua", ".hlsl", ".ps", ".vs",
@@ -302,22 +213,22 @@ void read_loose_files(const std::filesystem::path& root, const Sanitizer& saniti
         if (const auto size = at->file_size(unread); !unread)
             file.size = size;
         if (const auto time = at->last_write_time(unread); !unread)
-            file.modified = static_cast<u64>(time.time_since_epoch().count());
+            file.modified = ticks_of(time);
         content.loose_bytes += file.size;
 
         // By the names alone: std::filesystem::relative opens both on the disk. By way of the wide name: a narrow one
         // throws on what the page cannot hold, a Cyrillic folder on a Western system.
         const std::filesystem::path relative = path.lexically_relative(root);
-        file.path = sanitizer.apply(ansi_of((relative.empty() ? path.filename() : relative).generic_wstring()), false);
+        file.path = sanitizer.apply(Platform::NarrowAnsi((relative.empty() ? path.filename() : relative).generic_wstring()), false);
 
         content.loose.push_back(std::move(file));
         paths.push_back(path);
     }
 
     // The player waits for the report. Past the time a file goes with its size and its date alone.
-    const ULONGLONG until = GetTickCount64() + HASHING_MILLISECONDS;
+    const u64 until = now_ms() + HASHING_MILLISECONDS;
     for (const bool telling : {true, false})
-        for (size_t i = 0; i != paths.size() && GetTickCount64() < until; ++i)
+        for (size_t i = 0; i != paths.size() && now_ms() < until; ++i)
             if (telling_loose_file(paths[i]) == telling && (telling || content.loose[i].size <= MOST_HASHED_BYTES))
                 content.loose[i].sha256 = Net::HashFile(paths[i]);
 }
@@ -329,9 +240,9 @@ DiskContent content_of(const Places& places, const Sanitizer& sanitizer)
     try
     {
         if (*places.content_state)
-            read_state(places.content_state, content);
+            read_state(Platform::native_path(places.content_state), content);
         if (*places.game_data)
-            read_loose_files(places.game_data, sanitizer, content);
+            read_loose_files(Platform::native_path(places.game_data), sanitizer, content);
     }
     catch (const std::exception&)
     {
@@ -390,24 +301,27 @@ void tell_session(Json& json, const RuntimeContext& context)
 void tell_machine(Json& json, const Facts& facts)
 {
     const RuntimeContext& context = facts.context;
-    const HANDLE game = facts.game;
-    const u64 now = GetTickCount64();
+    const SystemFacts system = system_facts();
+    const ProcessFacts process = process_facts(*facts.game);
     json.object("system", [&]
     {
         json.object("os", [&]
         {
-            const SystemVersion version = system_version();
-            json.put("name", "Windows");
-            json.put("major", version.major);
-            json.put("minor", version.minor);
-            json.put("build", version.build);
+            json.put("name", system.name);
+            json.put("major", system.major);
+            json.put("minor", system.minor);
+            json.put("build", system.build);
+            if (!system.distribution.empty())
+                json.put("distribution", system.distribution);
             json.put("architecture", "x64");
         });
         json.object("cpu", [&]
         {
-            json.put("name", utf8_of_ansi(cpu_name()));
-            json.put("physical_cores", physical_core_count());
-            json.put("logical_processors", GetActiveProcessorCount(ALL_PROCESSOR_GROUPS));
+            const std::string name = CPU::Name();
+            const Platform::Processors processors = Platform::processors();
+            json.put("name", name.empty() ? "unknown" : name);
+            json.put("physical_cores", processors.cores);
+            json.put("logical_processors", processors.threads);
             json.object("features", [&]
             {
                 json.put("sse", true);
@@ -420,24 +334,22 @@ void tell_machine(Json& json, const Facts& facts)
         });
         json.object("ram", [&]
         {
-            MEMORYSTATUSEX memory{sizeof(memory)};
-            GlobalMemoryStatusEx(&memory);
-            json.put("physical_total_bytes", memory.ullTotalPhys);
-            json.put("physical_available_bytes", memory.ullAvailPhys);
-            json.put("commit_limit_bytes", memory.ullTotalPageFile);
-            json.put("commit_available_bytes", memory.ullAvailPageFile);
+            json.put("physical_total_bytes", system.memory);
+            json.put("physical_available_bytes", system.memory_available);
+            json.put("commit_limit_bytes", system.commit_limit);
+            json.put("commit_available_bytes", system.commit_available);
         });
         json.object("disk", [&]
         {
-            ULARGE_INTEGER available{}, total{};
-            GetDiskFreeSpaceExA(facts.folder, &available, &total, nullptr);
-            json.put("total_bytes", total.QuadPart);
-            json.put("available_bytes", available.QuadPart);
+            std::error_code error;
+            const std::filesystem::space_info space = std::filesystem::space(Platform::native_path(facts.folder), error);
+            json.put("total_bytes", error ? 0 : space.capacity);
+            json.put("available_bytes", error ? 0 : space.available);
         });
         json.object("uptime", [&]
         {
-            json.put("system_ms", now);
-            json.put("session_ms", now - facts.block->session_start);
+            json.put("system_ms", system.uptime_ms);
+            json.put("session_ms", now_ms() - facts.block->session_start);
         });
     });
 
@@ -459,21 +371,17 @@ void tell_machine(Json& json, const Facts& facts)
 
     json.object("process", [&]
     {
-        IO_COUNTERS io{};
-        GetProcessIoCounters(game, &io);
-        DWORD handles = 0;
-        GetProcessHandleCount(game, &handles);
-        json.put("read_bytes", io.ReadTransferCount);
-        json.put("write_bytes", io.WriteTransferCount);
-        json.put("other_io_bytes", io.OtherTransferCount);
-        json.put("handles", handles);
-        json.put("threads", thread_count(game));
+        json.put("read_bytes", process.read_bytes);
+        json.put("write_bytes", process.written_bytes);
+        json.put("other_io_bytes", process.other_bytes);
+        json.put("handles", process.handles);
+        json.put("threads", process.threads);
     });
 
     json.object("memory", [&]
     {
-        const Platform::AddressSpace space = Platform::address_space_of(game);
-        const Platform::MemoryUse use = Platform::memory_use_of(game);
+        const Platform::AddressSpace& space = process.space;
+        const Platform::MemoryUse& use = process.memory;
         const CrashRuntimeTelemetry& telemetry = context.telemetry;
         json.put("virtual_free_bytes", space.free);
         json.put("largest_free_block_bytes", space.largest_free);
@@ -535,65 +443,12 @@ void tell_content(Json& json, const Facts& facts, const Sanitizer& sanitizer)
 }
 } // namespace
 
-Modules modules_of(const HANDLE game)
-{
-    Modules modules;
-    HANDLE all;
-    do // (The list may change while the system copies it.)
-        all = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetProcessId(game));
-    while (all == INVALID_HANDLE_VALUE && GetLastError() == ERROR_BAD_LENGTH);
-    if (all != INVALID_HANDLE_VALUE)
-    {
-        MODULEENTRY32W entry{sizeof(entry)};
-        for (BOOL found = Module32FirstW(all, &entry); found; found = Module32NextW(all, &entry))
-            modules.push_back({utf8_of(entry.szModule), entry.szExePath, reinterpret_cast<u64>(entry.modBaseAddr), entry.modBaseSize});
-        CloseHandle(all);
-    }
-    if (modules.empty())
-    {
-        // The reporter is the same program.
-        std::wstring path(32768, L'\0');
-        path.resize(GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size())));
-        const size_t name = path.find_last_of(L'\\') + 1;
-        modules.push_back({utf8_of(std::wstring_view(path).substr(name)), path, 0, Platform::program_image().size()});
-    }
-    for (Module& module : modules)
-        module.timestamp = link_time(module.path);
-    return modules;
-}
-
 const Module* module_at(const Modules& modules, const u64 address)
 {
     for (const Module& module : modules)
         if (module.base && address >= module.base && address - module.base < module.size)
             return &module;
     return nullptr;
-}
-
-pcstr exception_name(const u32 code)
-{
-    switch (code)
-    {
-    case EXCEPTION_ACCESS_VIOLATION: return "access_violation";
-    case EXCEPTION_ARRAY_BOUNDS_EXCEEDED: return "array_bounds_exceeded";
-    case EXCEPTION_BREAKPOINT: return "breakpoint";
-    case EXCEPTION_DATATYPE_MISALIGNMENT: return "datatype_misalignment";
-    case EXCEPTION_FLT_DIVIDE_BY_ZERO: return "float_divide_by_zero";
-    case EXCEPTION_FLT_INVALID_OPERATION: return "float_invalid_operation";
-    case EXCEPTION_ILLEGAL_INSTRUCTION: return "illegal_instruction";
-    case EXCEPTION_IN_PAGE_ERROR: return "in_page_error";
-    case EXCEPTION_INT_DIVIDE_BY_ZERO: return "integer_divide_by_zero";
-    case EXCEPTION_INT_OVERFLOW: return "integer_overflow";
-    case EXCEPTION_NONCONTINUABLE_EXCEPTION: return "noncontinuable_exception";
-    case EXCEPTION_PRIV_INSTRUCTION: return "privileged_instruction";
-    case EXCEPTION_STACK_OVERFLOW: return "stack_overflow";
-    // The ones no handler of the process is told of, from ntstatus.h.
-    case 0xC0000374: return "heap_corruption";
-    case 0xC0000409: return "fast_fail";
-    case 0xC0000420: return "assertion_failure";
-    case 0xC0000602: return "fail_fast_exception";
-    default: return "unknown";
-    }
 }
 
 xr_string manifest_of(const Facts& facts, const Sanitizer& sanitizer)
@@ -609,11 +464,7 @@ xr_string manifest_of(const Facts& facts, const Sanitizer& sanitizer)
         json.put("report_id", facts.id);
         json.put("type", facts.kind == Kind::Crash ? "crash" : facts.kind == Kind::Hang ? "hang" : "manual");
 
-        SYSTEMTIME utc{};
-        GetSystemTime(&utc);
-        string64 created;
-        xr_sprintf(created, "%04u-%02u-%02uT%02u:%02u:%02uZ", utc.wYear, utc.wMonth, utc.wDay, utc.wHour, utc.wMinute, utc.wSecond);
-        json.put("created_utc", created);
+        json.put("created_utc", utc_now(true));
 
         json.object("privacy", [&]
         {
@@ -644,7 +495,7 @@ xr_string manifest_of(const Facts& facts, const Sanitizer& sanitizer)
             json.object("crash", [&]
             {
                 json.put_hex("exception_code", facts.code);
-                json.put("exception_name", exception_name(facts.code));
+                json.put("exception_name", facts.code_name);
                 if (failed)
                 {
                     json.put("module", failed->name);
@@ -715,6 +566,8 @@ xr_string manifest_of(const Facts& facts, const Sanitizer& sanitizer)
                 json.put("name", module.name);
                 json.put("image_size", module.size);
                 json.put("timestamp", module.timestamp);
+                if (!module.build_id.empty())
+                    json.put("build_id", module.build_id);
                 const std::string hash = &module == program ? program_hash : &module == failed ? Net::HashFile(module.path) : std::string{};
                 if (!hash.empty())
                     json.put("sha256", hash);

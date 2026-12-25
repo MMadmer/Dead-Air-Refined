@@ -152,6 +152,7 @@ bool name_exists(pcstr path)
 }
 
 std::filesystem::path native_path(pcstr path) { return name_on_disk(path); }
+std::string engine_name(const std::filesystem::path& path) { return name_of_engine(path.native()).value_or(""); }
 
 std::vector<FolderEntry> folder_entries(pcstr folder)
 {

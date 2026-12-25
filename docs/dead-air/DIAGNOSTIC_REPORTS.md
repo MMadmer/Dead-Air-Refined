@@ -55,8 +55,9 @@ not sent: <reason>`.
 ## The reporter
 
 What has failed cannot be trusted to tell of it: its heap may be broken, its locks held, its stack spent. The reports are
-made by a process of their own, the reporter (`src/xrCore/Platform/Windows/Report/`): the game's own program started a
-second time with `-report_for` and four handles it inherits. It starts beside the game's other services
+made by a process of their own, the reporter (`src/xrCore/Debug/Report/`, and what its system does for it in
+`src/xrCore/Platform/<system>/Report/`): the game's own program started a second time with `-report_for` and the handles it
+inherits. It starts beside the game's other services
 (`EngineServices.cpp`, "crash reporter"), has no window, sleeps with its memory given back, and ends with the game.
 A failure that finds none running starts one.
 
@@ -80,7 +81,23 @@ A failure that finds none running starts one.
   that one code and lets the rest pass.
 
 A program that does not call `CrashReporter::Serve` first (the tools) has no reporter: its log gets the stack and no report
-is made. On Linux there is none.
+is made.
+
+### On Linux
+
+The reporter, the block, the questions and the files of a report are the same. What differs is what the system gives:
+
+- The two processes share memory without a name and wait for each other by descriptors that only they have.
+- The kernel lets no program look into the memory of the one that started it, so the game tells of its threads itself, in the
+  block: of the one that failed the registers and the addresses of its stack; of a game that hangs the same of every
+  thread, each of which answers a signal without allocating or taking a lock. One that does not answer is told of by the
+  call of the kernel it is held in, and by the thread whose lock it waits for.
+- `session.dmp` is a minidump the reporter writes itself, of the same streams: the system, the modules, the threads with their
+  registers, the failure. Debuggers for Windows and Breakpad's tools read it.
+- A module has no `timestamp` but a `build_id`, and `os.distribution` names the distribution.
+- The end past every handler is told of by the kernel from 6.15 on. An older one does not say how a process ended that is no
+  child, and such an end makes no report there.
+- A stack is named by the `.debug` files of the build, which the release keeps in `artifacts/symbols/.build-id`.
 
 ## Container
 
@@ -330,7 +347,7 @@ small enough for Discord transport.
 
 ## Validation
 
-`src/tests/windows/crash_tests.cpp` starts its own program to die in every way named above (a write to nowhere, a spent stack of the
+`src/tests/crash_tests.cpp` starts its own program to die in every way named above (a write to nowhere, a spent stack of the
 first thread and of a worker, an abort, a fast fail, a broken heap), to freeze over a lock and to report on itself while it
 runs, and reads the reports the reporter made: the kind, the exception's name, the stack, the dump, the end of the log.
 

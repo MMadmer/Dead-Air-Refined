@@ -4,6 +4,7 @@
 #include "stdafx.h"
 #include "UpdaterProgram.h"
 
+#include "Platform/Update.h"
 #include "xrContentSync/UpdateJournal.h"
 #include "xrCore/Platform/File.h"
 #include "xrCore/Platform/Program.h"
@@ -35,11 +36,11 @@ UpdaterProgram::Start UpdaterProgram::Launch(
     if (!working.held())
         return Start::Taken;
 
-    const std::filesystem::path updater = folder / "ApplyUpdate.exe", restart = folder / "restart-command.bin";
+    const std::filesystem::path updater = folder / Platform::kUpdaterCopy, restart = folder / "restart-command.bin";
     const std::filesystem::path::string_type line = Platform::command_line();
     std::error_code error;
     std::filesystem::create_directories(folder, error);
-    std::filesystem::copy_file(root / "DeadAirUpdater.exe", updater, std::filesystem::copy_options::overwrite_existing, error);
+    std::filesystem::copy_file(root / Platform::kUpdater, updater, std::filesystem::copy_options::overwrite_existing, error);
     // (With the zero at its end.)
     if (error || Platform::replace_file(restart, Platform::bytes_of(line.c_str(), (line.size() + 1) * sizeof(line.front())), true))
         return Start::Failed;
