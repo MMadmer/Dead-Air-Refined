@@ -5,6 +5,7 @@
 -- save's view again with the timers off, which shows what the timers themselves cost; then the sampling profiler over
 -- all threads and over the game thread alone, and the census of the video memory. "[qa] cost <part> ..." marks each.
 --   qa_cost_callers = { "name", ... }   symbols whose callers are printed after the game thread's profile
+--   qa_cost_weather = "<cycle>"         the weather held for the run: two programs are compared under one sky
 --
 --   tools\qa\Run-WaterQa.ps1 -Name cost -Scenario frame_cost -Save <save> -KeepShaderCache -Seconds 260 -ExtraArgs "-always_active"
 local stage, since, frames, frames0 = "wait", 0, 0, 0
@@ -36,6 +37,10 @@ local function on_update()
 	if stage == "wait" then
 		local c = get_console()
 		cmd("g_god on")
+		if qa_cost_weather then
+			level.set_weather(qa_cost_weather, true)
+			cmd("qa_climate_force clear_steady 0 20")
+		end
 		say("[qa] cost level %s hour %d:%02d weather %s renderer %s mode %s dlss %s rt %s", level.name(), level.get_time_hours(),
 			level.get_time_minutes(), tostring(level.get_weather()), tostring(c:get_string("renderer")), tostring(c:get_string("vid_mode")),
 			tostring(c:get_string("r__dlss")), tostring(c:get_string("r__rt_quality")))
