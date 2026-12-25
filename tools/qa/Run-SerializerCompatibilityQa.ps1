@@ -38,13 +38,10 @@ $qaDataRoot = Join-Path $PSScriptRoot 'serializer-compat'
 $fsConfigTemplate = Join-Path $qaDataRoot 'qa_serializer_compat.template.ltx'
 $userAppDataRoot = Join-Path $gameRoot 'appdata'
 $userSavedGamesRoot = Join-Path $userAppDataRoot 'savedgames'
-$requestedResultRoot = [IO.Path]::GetFullPath($ResultRoot)
+# Every run has a folder of its own, so one that failed keeps what it left.
+$requestedResultRoot = [IO.Path]::GetFullPath((Join-Path $ResultRoot (Get-Date -Format 'yyyyMMdd-HHmmss')))
 if (Test-PathWithin -Candidate $requestedResultRoot -Container $userAppDataRoot) {
     throw 'ResultRoot must not be inside the user appdata directory.'
-}
-if ((Test-Path -LiteralPath $requestedResultRoot) -and
-    @(Get-ChildItem -LiteralPath $requestedResultRoot -Force).Count) {
-    throw 'The serializer compatibility result directory must be new or empty.'
 }
 New-Item -ItemType Directory -Path $requestedResultRoot -Force | Out-Null
 $ResultRoot = (Resolve-Path -LiteralPath $requestedResultRoot).Path

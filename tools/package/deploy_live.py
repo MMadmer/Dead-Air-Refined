@@ -47,11 +47,12 @@ def dropped_runtime_files(current):
     return sorted(n for n in ever if n and not n.startswith('#') and n not in current)
 
 
-def remove_runtime_file(name):
-    # A file that replaced an original x86 one gets the original back, as the installer does; its symbols go either way.
+def remove_runtime_file(name, current):
+    # A file that replaced an original x86 one gets the original back, as the installer does; its symbols go either way,
+    # unless a program of today has them by that name.
     dst = os.path.join(DST, name)
     symbols = os.path.splitext(dst)[0] + '.pdb'
-    gone = os.path.isfile(symbols)
+    gone = os.path.isfile(symbols) and os.path.splitext(name)[0] not in {os.path.splitext(n)[0] for n in current}
     if gone:
         os.remove(symbols)
     control = os.path.join(DST, '.dead-air-x64')
@@ -81,7 +82,7 @@ def main():
     rel_bin = os.path.join(REPO, 'bin', 'x64', 'Release')
     names = [l.strip() for l in open(os.path.join(REPO, RUNTIME_LIST), encoding='utf-8')
              if l.strip() and not l.startswith('#')]
-    retired = [name for name in dropped_runtime_files(set(names)) if remove_runtime_file(name)]
+    retired = [name for name in dropped_runtime_files(set(names)) if remove_runtime_file(name, names)]
     n, missing = 0, []
     for name in names:
         src = os.path.join(rel_bin, name)
