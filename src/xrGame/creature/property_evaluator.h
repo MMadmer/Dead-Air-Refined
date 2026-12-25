@@ -9,6 +9,8 @@
 #pragma once
 
 #include "base/property_storage.h"
+// (What a list of the scripts' evaluators is, is known wherever such an evaluator is.)
+#include "creature/script_evaluator_list.h"
 
 class CScriptGameObject;
 namespace luabind

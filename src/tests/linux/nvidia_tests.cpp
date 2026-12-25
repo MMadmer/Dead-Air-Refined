@@ -3,7 +3,7 @@
 //
 // NVIDIA's features on a card that is not NVIDIA's: asked for as the program asks, they are refused, and the device is
 // made all the same.
-#include "Layers/Vulkan/Module/stdafx.h"
+#include "Layers/Vulkan/Render/stdafx.h"
 
 #include "Layers/Vulkan/Deferred/da_streamline.h"
 

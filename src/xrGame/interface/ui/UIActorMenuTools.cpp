@@ -59,7 +59,7 @@ constexpr pcstr sort_section = "inventory_sort";
 
 using section_set = xr_flat_hash_map<shared_str, bool>;
 
-bool g_loaded = false;
+bool g_tools_loaded = false;
 section_set g_stackable; // bases of numbered-section stacks
 section_set g_addons; // sections some weapon names as its scope, silencer or launcher
 xr_flat_hash_map<shared_str, u16> g_family_max;
@@ -73,9 +73,9 @@ void add_keys_of(const CInifile& ini, pcstr section, section_set& out)
         out.emplace(item.first, true);
 }
 
-void load()
+void load_tools()
 {
-    g_loaded = true;
+    g_tools_loaded = true;
 
     // An addon is whatever a weapon section says it is. Scopes kept in another class, as the
     // scopes a script attaches, are found the same way.
@@ -119,8 +119,8 @@ void load()
 
 void ensure_loaded()
 {
-    if (!g_loaded)
-        load();
+    if (!g_tools_loaded)
+        load_tools();
 }
 
 bool has(const section_set& set, const shared_str& section) { return set.find(section) != set.end(); }

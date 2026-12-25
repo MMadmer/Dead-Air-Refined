@@ -48,6 +48,23 @@ struct Kitchen
             found.push_back(entry.path());
         return found;
     }
+
+    // Whether the folder's list says of so many pieces that they are older than a day. (Windows writes a file's time into the
+    // list when its last handle is closed, and that may be a scanner's.)
+    bool lists_old(const size_t count) const
+    {
+        for (u32 tries = 0; tries < 200; ++tries)
+        {
+            const auto yesterday = fs::file_time_type::clock::now() - std::chrono::hours(24);
+            size_t old = 0;
+            for (const fs::directory_entry& entry : fs::directory_iterator(path))
+                old += entry.last_write_time() < yesterday;
+            if (old == count)
+                return true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return false;
+    }
 };
 
 Recipe recipe_of(u32 source, u32 version = 1)
@@ -173,7 +190,9 @@ TEST(cooked, the_longest_unused_give_way)
     const auto now = fs::file_time_type::clock::now();
     for (const fs::path& path : kitchen.pieces())
         fs::last_write_time(path, now - std::chrono::hours(24 * 30));
+    CHECK(kitchen.lists_old(8));
     CHECK(old.find(recipe_of(0)));
+    CHECK(kitchen.lists_old(7));
 
     CookedStore store(kitchen.folder, ROOM);
     CHECK(store.find(recipe_of(3)));

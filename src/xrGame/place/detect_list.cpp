@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 #include "StdAfx.h"
-#include "item/detect_list.h"
+#include "place/zones_in_reach.h"
 #include "xrSound/SoundTypes.h"
 #include "item/Artefact.h"
-#include "place/CustomZone.h"
 
 DetectListBase::~DetectListBase()
 {

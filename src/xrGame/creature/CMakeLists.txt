@@ -236,6 +236,7 @@ xray_game_module(xrGameCreature
     script_action_planner_action_wrapper_inline.h
     script_action_planner_wrapper.cpp
     script_action_planner_wrapper.h
+    script_evaluator_list.h
     script_animation_action.h
     script_animation_action_inline.h
     script_entity.cpp

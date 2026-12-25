@@ -1,6 +1,6 @@
 #pragma once
 #include "item/CustomDetector.h"
-#include "item/detect_list.h"
+#include "place/zones_in_reach.h"
 
 class CArtefact;
 

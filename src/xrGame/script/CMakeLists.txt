@@ -45,7 +45,6 @@ xray_game_module(xrGameScript
     script_effector_wrapper.h
     script_effector_wrapper_inline.h
     script_evaluator_list.cpp
-    script_evaluator_list.h
     script_fcolor_script.cpp
     script_flags_script.cpp
     script_fmatrix_script.cpp

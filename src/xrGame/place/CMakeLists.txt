@@ -68,6 +68,7 @@ xray_game_module(xrGamePlace
     WeaponStatMgunIR.cpp
     ZoneCampfire.cpp
     ZoneCampfire.h
+    zones_in_reach.h
     anomaly/Archetype.cpp
     anomaly/Archetype.h
     anomaly/Cycle.h

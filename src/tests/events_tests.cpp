@@ -6,6 +6,7 @@
 #include "xrCore/xrCore.h"
 
 #include "xrGame/base/message_queue.h"
+#include "xrGame/base/xrMessages.h"
 
 #include "check.h"
 

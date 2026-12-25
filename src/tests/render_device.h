@@ -5,6 +5,7 @@
 // when none does.
 #pragma once
 
+#include "Layers/Vulkan/Core/gvk_commands.h"
 #include "Layers/Vulkan/Core/gvk_system.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 

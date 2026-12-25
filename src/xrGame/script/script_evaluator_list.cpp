@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 #include "pch_script.h"
-#include "script/script_evaluator_list.h"
+#include "creature/script_evaluator_list.h"
 
 #include "script/script_property_evaluator_wrapper.h"
 #include "xrAICore/Components/evaluator_list.h"

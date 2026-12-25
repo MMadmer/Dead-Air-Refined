@@ -10,7 +10,7 @@
 #include "item/Inventory.h"
 #include "item/PDA.h"
 #include "creature/ai/monsters/basemonster/base_monster.h"
-#include "item/detect_list.h"
+#include "place/zones_in_reach.h"
 #include "object/condition/Vitals.h"
 #include "place/CustomZone.h"
 #include "item/detector_signal.h"

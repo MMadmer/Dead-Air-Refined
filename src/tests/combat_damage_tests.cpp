@@ -5,6 +5,7 @@
 // number that content or a script reads may not change in its last bit.
 #include "xrCore/xrCore.h"
 
+#include "xrGame/base/alife_space.h"
 #include "xrGame/base/combat/Damage.h"
 
 #include "check.h"

@@ -9,9 +9,8 @@
 #include "alife/GameTaskDefs.h"
 #include "alife/map_location_list.h"
 #include "alife/actor_statistic_defs.h"
+#include "alife/game_news.h"
 #include "base/alife_abstract_registry.h"
-
-class NewsLog;
 
 // What the simulation remembers by the id of whom it is about.
 using CInfoPortionRegistry = CALifeAbstractRegistry<u16, KnownInfos>; // the infos everybody knows

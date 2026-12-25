@@ -3,7 +3,7 @@
 //
 // The upscalers under test on a device of this machine without a window: a still picture known to the last pixel is
 // rendered small and jittered, and what comes out is compared with the picture at the size of the display.
-#include "Layers/Vulkan/Module/stdafx.h"
+#include "Layers/Vulkan/Render/stdafx.h"
 
 #include "Layers/Vulkan/Core/gvk_simd.h"
 #include "Layers/Vulkan/Deferred/da_upscaler.h"

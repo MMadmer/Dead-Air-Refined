@@ -10,8 +10,6 @@
 #include "item/detector_signal.h"
 #include "xrEngine/Feel_Touch.h"
 
-class CCustomZone;
-
 class DetectListBase : public Feel::Touch
 {
 public:
@@ -82,10 +80,4 @@ protected:
 
 private:
     const u8 m_rank;
-};
-
-class ZonesInReach final : public DetectList<CCustomZone>
-{
-protected:
-    bool feel_touch_contact(IGameObject* object) override;
 };

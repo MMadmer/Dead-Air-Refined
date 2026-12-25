@@ -8,6 +8,7 @@
 
 #pragma once
 #include "xrCore/intrusive_ptr.h"
+#include "xrEngine/device.h"
 
 namespace RestrictionSpace
 {
