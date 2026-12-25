@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "r__sync_point.h"
 
-#include "Layers/Vulkan/Core/vk_api.h"
+#include "Layers/Vulkan/Core/gvk_commands.h"
 #include "xrCore/Platform/Thread.h"
 
 #include <chrono>

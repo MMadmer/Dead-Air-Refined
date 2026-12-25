@@ -401,7 +401,7 @@ bool draw(const Key& key, Picture& p, const xr_vector<dxRender_Visual*>& parts)
     const Camera camera = fit(key, points);
 
     CBackend& cmd = RCache;
-    CRenderTarget& target = *RImplementation.Target;
+    SceneTargets& target = *RImplementation.Target;
     gvk::DepthStencilView* depth = g.depth->pZRT[cmd.context_id];
     target.u_setrt(cmd, g.width, g.height, g.position->pRT, g.colour->pRT, nullptr, depth);
     cmd.ClearRT(g.position, {});
@@ -457,7 +457,7 @@ struct Restore
     {
         if (!used)
             return;
-        CRenderTarget& target = *RImplementation.Target;
+        SceneTargets& target = *RImplementation.Target;
         target.u_setrt(cmd, Device.dwWidth, Device.dwHeight, target.get_base_rt(), nullptr, nullptr, target.get_base_zb());
         RImplementation.rmNormal(cmd);
         cmd.set_Stencil(FALSE);

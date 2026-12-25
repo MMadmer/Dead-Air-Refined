@@ -40,7 +40,7 @@
 #include "xrAssets/Lane.h"
 #include "xrCommon/xr_hash_map.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
-#include "Layers/Vulkan/Core/vk_api.h"
+#include "Layers/Vulkan/Core/gvk_memory.h"
 
 // The wind field's maths, shared with the vertex shaders (one file, two compilers).
 #include "../../../../packaging/dead-air-x64/compatibility/gamedata/shaders/r3/da_wind_core.h"

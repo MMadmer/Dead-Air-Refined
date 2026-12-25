@@ -50,21 +50,6 @@ void CRenderTarget::phase_scene_begin()
     RCache.set_ColorWriteEnable();
 }
 
-void CRenderTarget::phase_scene_begin_parallel(CBackend& cmd_list, bool velocity)
-{
-    // Velocity: what phase_scene_begin decided; it clears them before this list runs.
-    if (velocity)
-        u_setrt(cmd_list, rt_Position, rt_Color, rt_Velocity, rt_Render_Depth);
-    else
-        u_setrt(cmd_list, rt_Position, rt_Color, rt_Render_Depth);
-    cmd_list.xforms.m_motion_pass = velocity;
-    RImplementation.rmNormal(cmd_list);
-    cmd_list.set_Stencil(
-        TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-    cmd_list.set_CullMode(CULL_CCW);
-    cmd_list.set_ColorWriteEnable();
-}
-
 // end
 void CRenderTarget::phase_scene_end()
 {

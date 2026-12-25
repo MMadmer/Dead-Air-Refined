@@ -43,7 +43,7 @@ void render_rain::forget()
 
 void render_rain::hold_maps(bool wanted)
 {
-    CRenderTarget& T = *RImplementation.Target;
+    CRenderTarget& T = *frame_target();
     if (wanted)
     {
         wanted_at = Device.dwTimeContinual;
@@ -136,7 +136,7 @@ void render_rain::render()
 
     auto& dsgraph = RImplementation.get_context(context_id);
     auto& cmd = dsgraph.cmd_list;
-    CRenderTarget& T = *RImplementation.Target;
+    CRenderTarget& T = *frame_target();
     PIX_EVENT_CTX(cmd, RAIN);
     da_voxel_cut_rain(cmd, RainLight.X.D[0].combine);
 
@@ -180,7 +180,7 @@ void render_rain::flush()
         if (wet && da_veg_casts_rain())
         {
             auto& cmd = RImplementation.get_imm_context().cmd_list;
-            RImplementation.Target->phase_smap_ortho(cmd, RImplementation.Target->rt_smap_rain, RainLight.X.D[0].combine);
+            frame_target()->phase_smap_ortho(cmd, frame_target()->rt_smap_rain, RainLight.X.D[0].combine);
             da_veg_render_rain(cmd);
         }
     }
@@ -201,12 +201,12 @@ void render_rain::flush()
     PIX_EVENT_CTX(cmd_list_imm, RainApply);
 
     cmd_list_imm.set_pass_targets(
-        RImplementation.Target->rt_Color,
+        frame_target()->rt_Color,
         nullptr,
         nullptr,
-        RImplementation.Target->rt_Render_Depth
+        frame_target()->rt_Render_Depth
     );
-    RImplementation.Target->draw_rain(cmd_list_imm, RainLight);
+    frame_target()->draw_rain(cmd_list_imm, RainLight);
     RainLight.frame_render = Device.dwFrame;
 }
 } // namespace xray::render

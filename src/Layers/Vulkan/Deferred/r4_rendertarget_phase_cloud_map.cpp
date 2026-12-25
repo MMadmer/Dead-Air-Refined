@@ -236,7 +236,7 @@ void CRenderTarget::dump_cloud_map()
 
 void da_dump_cloud_map()
 {
-    if (RImplementation.Target)
-        RImplementation.Target->dump_cloud_map();
+    if (frame_target())
+        frame_target()->dump_cloud_map();
 }
 } // namespace xray::render

@@ -60,7 +60,7 @@ UI_FILES = ('ui_mm_opt.xml', 'ui_mm_opt_16.xml')
 WEATHER_UI_FILES = ('ui_mm_atmosfear_options.xml', 'ui_mm_atmosfear_options_16.xml')
 
 # The video page's lists and the engine's token arrays behind them: (source, array).
-VIDEO_CONSOLE = 'src/Layers/Vulkan/Render/xrRender_console.cpp'
+VIDEO_CONSOLE = 'src/Layers/Vulkan/Deferred/xrRender_console.cpp'
 VIDEO_TOKENS = {
     'vid_window_mode': ('src/xrEngine/xr_ioc_cmd.cpp', 'vid_window_mode_token'),
     'vid_fps_limit': ('src/xrEngine/xr_ioc_cmd.cpp', 'fpsLimitTokens'),

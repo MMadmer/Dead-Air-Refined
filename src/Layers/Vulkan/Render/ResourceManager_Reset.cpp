@@ -4,7 +4,7 @@
 #include "xrCore/Memory/Scratch.h"
 
 #include "ResourceManager.h"
-#include "Layers/Vulkan/Deferred/da_texload.h"
+#include "da_texload.h"
 
 namespace xray::render
 {

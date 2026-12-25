@@ -25,14 +25,14 @@
 #include "Layers/Vulkan/Render/FTreeVisual.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/env/WindVegSound.h"
-#include "Layers/Vulkan/Deferred/da_smap_cache.h"
+#include "Layers/Vulkan/Render/da_smap_cache.h"
 #include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
 #include "Layers/Vulkan/Render/r__sector.h"
 #include "Layers/Vulkan/Render/VisualCheck.h"
 
-#include "Layers/Vulkan/Backend/3DFluid/FluidVolume.h"
-#include "Layers/Vulkan/Backend/3DFluid/FluidManager.h"
+#include "Layers/Vulkan/Render/3DFluid/FluidVolume.h"
+#include "Layers/Vulkan/Render/3DFluid/FluidManager.h"
 #include "xrEngine/da_season.h"
 #include "Layers/Vulkan/Render/da_decals.h"
 #include "Layers/Vulkan/Render/da_ground.h"
@@ -47,8 +47,8 @@
 #include "Layers/Vulkan/Render/da_reeds.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
-#include "Layers/Vulkan/Deferred/da_dxc.h"
-#include "Layers/Vulkan/Deferred/da_texload.h"
+#include "Layers/Vulkan/Backend/da_dxc.h"
+#include "Layers/Vulkan/Render/da_texload.h"
 
 namespace xray::render
 {
@@ -271,7 +271,7 @@ void CRender::FinishLevel()
     FluidManager.RebindResources();
     FluidManager.SetScreenSize(Device.dwRenderWidth, Device.dwRenderHeight);
 
-    // Headlamp projector warmup - see m_torch_projector_warm in r2.h. The texture name is the
+    // Headlamp projector warmup - see m_torch_projector_warm in Renderer.h. The texture name is the
     // TorchType 2 branch of xr_actor.script, i.e. exactly what the beam really uses.
     // If the texture is absent, create() just yields a stub - no warmup, no harm either.
     if (Target)

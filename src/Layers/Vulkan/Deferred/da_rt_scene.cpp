@@ -37,6 +37,7 @@
 #include "xrCore/Memory/Scratch.h"
 #include "xrEngine/CustomHUD.h"
 #include "xrVoxel/xrVoxel.h"
+#include "Layers/Vulkan/Core/gvk_memory.h"
 
 namespace xray::render
 {

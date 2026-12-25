@@ -1683,7 +1683,7 @@ void da_snow_apply_layer(CBackend& cmd_list)
 {
     if (!g.layer_on || !g.shaders_ok || !g.frame)
         return;
-    CRenderTarget* T = RImplementation.Target;
+    SceneTargets* T = RImplementation.Target;
     if (!T)
         return;
     const SSnowFrame& fr = *g.frame;

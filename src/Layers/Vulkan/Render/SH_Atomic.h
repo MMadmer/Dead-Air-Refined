@@ -3,7 +3,7 @@
 #include "xrCore/xr_resource.h"
 #include "tss_def.h"
 
-#include "Layers/Vulkan/Backend/StateManager/State.h"
+#include "State.h"
 
 namespace xray::render
 {

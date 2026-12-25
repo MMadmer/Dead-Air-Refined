@@ -14,6 +14,8 @@ set(XRAY_PROGRAM_MODULES
     xrPhysics
     xrAICore
     xrUICore
+    xrRenderBackend
+    xrRenderScene
     xrRender
     xrGame
     xrContentSync

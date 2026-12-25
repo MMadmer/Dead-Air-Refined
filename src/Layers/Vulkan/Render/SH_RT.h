@@ -1,13 +1,6 @@
 #pragma once
 
-namespace gvk
-{
-namespace impl
-{
-class TransientHeap;
-}
-using impl::TransientHeap;
-} // namespace gvk
+#include "Layers/Vulkan/Core/gvk_memory.h"
 
 namespace xray::render
 {

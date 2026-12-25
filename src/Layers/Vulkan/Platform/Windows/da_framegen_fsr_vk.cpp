@@ -13,6 +13,8 @@
 
 #include "da_framegen.h"
 #include "da_ffx_vk.h"
+#include "Layers/Vulkan/Core/gvk_commands.h"
+#include "Layers/Vulkan/Core/gvk_interop.h"
 
 #include <ffx_framegeneration.h>
 #include <vk/ffx_api_vk.h>

@@ -7,7 +7,7 @@
 #include "da_decals.h"
 #include "da_decal_marks.h"
 #include "da_temporal.h"
-#include "BufferUtils.h"
+#include "Layers/Vulkan/Backend/BufferUtils.h"
 #include "SkeletonCustom.h"
 #include "blenders/uber_deffer.h"
 #include "xrEngine/IGame_Level.h"
@@ -450,7 +450,7 @@ void da_decals_draw(CBackend& cmd_list)
     cmd_list.set_xform_view(Device.mView);
     cmd_list.set_xform_project(da_jitter_project(Device.mProject));
 
-    CRenderTarget& target = *RImplementation.Target;
+    SceneTargets& target = *RImplementation.Target;
     for (u32 pass = 0; pass < (ps_r__wmark_gbuf ? kDecalPasses : 1); ++pass)
     {
         target.phase_decals(cmd_list, pass == kSurface);

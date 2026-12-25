@@ -43,7 +43,7 @@ class cl_da_particle_sun : public R_draw_setup
     void setup(CBackend& cmd_list, R_constant* C) override
     {
         const light* sun = (light*)RImplementation.Lights.sun._get();
-        const float clouds = RImplementation.Target->cloud_sun_visibility;
+        const float clouds = frame_target()->cloud_sun_visibility;
         Fvector color = Fvector().mul(env::frame().lightning.sun, ps_r2_sun_lumscale);
         if (sun)
             color.add({sun->color.r, sun->color.g, sun->color.b});

@@ -19,7 +19,7 @@
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 
-#include "Layers/Vulkan/Backend/3DFluid/FluidManager.h"
+#include "Layers/Vulkan/Render/3DFluid/FluidManager.h"
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
@@ -33,7 +33,7 @@
 #include "Layers/Vulkan/Render/da_menu_frame.h"
 #include "Layers/Vulkan/Render/da_ui_picture.h"
 #include "Layers/Vulkan/Render/SceneOutput.h"
-#include "Layers/Vulkan/Deferred/da_dxc.h"
+#include "Layers/Vulkan/Backend/da_dxc.h"
 #include "Layers/Vulkan/Deferred/da_upscaler.h"
 #include "Layers/Vulkan/Deferred/da_framegen.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
@@ -144,7 +144,7 @@ static class cl_sun_shafts_intensity : public R_draw_setup
         // Rays come from the sun that reaches the ground: the cloud cover that dims the world
         // dims them too, so a sun behind a thick deck no longer shafts into the eyes.
         const float fValue = (weather.sun_shafts + ps_r2_sun_shafts_value) *
-            RImplementation.Target->cloud_sun_visibility;
+            frame_target()->cloud_sun_visibility;
         cmd_list.set_c(C, fValue, fValue, fValue, 0.f);
     }
 } binder_sun_shafts_intensity;
@@ -504,7 +504,7 @@ static class cl_da_ssr : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, RImplementation.Target && RImplementation.Target->ssr_ran() ? 1.f : 0.f, 0.f, 0.f, 0.f);
+        cmd_list.set_c(C, frame_target() && frame_target()->ssr_ran() ? 1.f : 0.f, 0.f, 0.f, 0.f);
     }
 } binder_da_ssr;
 
@@ -1048,41 +1048,41 @@ void CRender::add_SkeletonWallmark(
 void CRender::rmNear(CBackend& cmd_list)
 {
     const RenderViewport viewport = {
-        0, 0, Target->get_width(cmd_list), Target->get_height(cmd_list), 0.f, r2_hud_depth_limit };
+        0, 0, frame_target()->get_width(cmd_list), frame_target()->get_height(cmd_list), 0.f, r2_hud_depth_limit };
     cmd_list.SetViewport(viewport);
 }
 
 void CRender::rmFar(CBackend& cmd_list)
 {
-    const RenderViewport viewport = { 0, 0, Target->get_width(cmd_list), Target->get_height(cmd_list), 0.99999f, 1.f };
+    const RenderViewport viewport = { 0, 0, frame_target()->get_width(cmd_list), frame_target()->get_height(cmd_list), 0.99999f, 1.f };
     cmd_list.SetViewport(viewport);
 }
 
 void CRender::rmNormal(CBackend& cmd_list)
 {
-    const RenderViewport viewport = { 0, 0, Target->get_width(cmd_list), Target->get_height(cmd_list), 0.f, 1.f };
+    const RenderViewport viewport = { 0, 0, frame_target()->get_width(cmd_list), frame_target()->get_height(cmd_list), 0.f, 1.f };
     cmd_list.SetViewport(viewport);
 }
 
 void CRender::SetPostProcessParams(const SPPInfo& ppi)
 {
-    Target->set_blur(ppi.blur);
-    Target->set_gray(ppi.gray);
+    frame_target()->set_blur(ppi.blur);
+    frame_target()->set_gray(ppi.gray);
 
-    Target->set_duality_h(ppi.duality.h);
-    Target->set_duality_v(ppi.duality.v);
+    frame_target()->set_duality_h(ppi.duality.h);
+    frame_target()->set_duality_v(ppi.duality.v);
 
-    Target->set_noise(ppi.noise.intensity);
-    Target->set_noise_scale(ppi.noise.grain);
-    Target->set_noise_fps(ppi.noise.fps);
+    frame_target()->set_noise(ppi.noise.intensity);
+    frame_target()->set_noise_scale(ppi.noise.grain);
+    frame_target()->set_noise_fps(ppi.noise.fps);
 
-    Target->set_color_base(ppi.color_base);
-    Target->set_color_gray(ppi.color_gray);
-    Target->set_color_add(ppi.color_add);
+    frame_target()->set_color_base(ppi.color_base);
+    frame_target()->set_color_gray(ppi.color_gray);
+    frame_target()->set_color_add(ppi.color_add);
 
-    Target->set_cm_imfluence(ppi.cm_influence);
-    Target->set_cm_interpolate(ppi.cm_interpolate);
-    Target->set_cm_textures(ppi.cm_tex1, ppi.cm_tex2);
+    frame_target()->set_cm_imfluence(ppi.cm_influence);
+    frame_target()->set_cm_interpolate(ppi.cm_interpolate);
+    frame_target()->set_cm_textures(ppi.cm_tex1, ppi.cm_tex2);
 }
 
 //////////////////////////////////////////////////////////////////////

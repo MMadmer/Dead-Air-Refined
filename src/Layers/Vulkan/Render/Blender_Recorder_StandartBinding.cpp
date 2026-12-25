@@ -16,7 +16,7 @@
 #include "Layers/Vulkan/Render/da_sky.h"
 #include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
-#include "Layers/Vulkan/Deferred/da_rt.h"
+#include "Layers/Vulkan/Render/FrameAPI.h"
 
 // Declared BEFORE the render namespace opens on purpose: an extern inside it would introduce
 // its own xray::render::*::psVisDistance that nothing defines, and the build dies at link.

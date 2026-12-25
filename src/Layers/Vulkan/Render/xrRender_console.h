@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Layers/Vulkan/Backend/Settings.h" // those the backend goes by
+
 namespace xray::render
 {
 // Common
@@ -131,7 +133,6 @@ extern float ps_r__ssaDISCARD;
 // Separate discard threshold for vegetation billboards (FLOD); see xrRender_console.cpp.
 extern float ps_r__vegDISCARD;
 extern float ps_r__grass_fade_start;
-extern int ps_r__gpu_log;
 extern int ps_r__screenshot_every;
 extern int ps_r__clouds_quality;
 extern int ps_r__clouds_debug;
@@ -144,22 +145,14 @@ extern int ps_r__aref_quality;
 extern int ps_r__smaa;
 extern int ps_r__taa;
 extern int ps_r__motion_vectors; // QA view of the motion vectors (phase_velocity_debug)
-// Anti-aliasing (r__aa), the upscalers (r__fsr / r__dlss / r__xess, token value = quality, 0 = off), frame
-// generation (r__framegen) and the upscaler's sharpening.
+// Anti-aliasing (r__aa), the upscalers (r__fsr / r__dlss, token value = quality, 0 = off) and their sharpening.
 extern u32 ps_r__aa;
 extern u32 ps_r__fsr;
 extern u32 ps_r__dlss;
 extern u32 ps_r__dlss_model; // r__dlss_model: 0 auto, 1 K, 2 L, 3 M
-extern u32 ps_r__xess;
-extern u32 ps_r__framegen;
-// The display's output (Backend/DisplayOutput.h); the levels in nits, 0 the display's own.
-extern u32 ps_r__hdr_output;
-extern float ps_r__hdr_paper_white;
-extern float ps_r__hdr_peak;
 extern u32 ps_r__low_latency; // r__low_latency: 0 off, 1 on, 2 on with boost (da_low_latency.h)
 extern float ps_r__upscale_sharpness;
 
-extern int ps_r__submit_thread; // r__submit_thread: queue submissions and presents off the game thread
 // Variable rate shading
 extern int ps_r__vrs; // the preset's mode: 0 off, 1 conservative, 2 aggressive
 extern int ps_r__vrs_override; // r__vrs: -1 the preset, else the mode for the session

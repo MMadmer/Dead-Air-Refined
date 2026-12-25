@@ -5,7 +5,7 @@
 #include "stdafx.h"
 #include "ModelRest.h"
 
-#include "BufferUtils.h"
+#include "Layers/Vulkan/Backend/BufferUtils.h"
 #include "da_autolod.h"
 
 namespace xray::render

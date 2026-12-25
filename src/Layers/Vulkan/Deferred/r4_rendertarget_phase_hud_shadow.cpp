@@ -12,7 +12,7 @@ void CRender::render_hud_shadow()
 {
     if (!ps_r__hud_shadow)
         return;
-    if (!Target || !Target->hud_shadow_available())
+    if (!Target || !frame_target()->hud_shadow_available())
         return;
     if (!g_pWorld || !g_pWorld->pHUD)
         return;
@@ -80,7 +80,7 @@ void CRender::render_hud_shadow()
     const float hud_fov = psHUD_FOV * Device.fFOV;
     const Fvector4 hud_pos_decompress = da_pos_decompress(hud_fov);
 
-    Target->set_hud_shadow_params(hud_shadow_xform, hud_pos_decompress);
+    frame_target()->set_hud_shadow_params(hud_shadow_xform, hud_pos_decompress);
 
     // Collect the casters. The HUD never enters a shadow graph on its own: it is submitted
     // by the main pass only, so it has to be handed to this context explicitly.
@@ -100,7 +100,7 @@ void CRender::render_hud_shadow()
     const bool has_casters = !dsgraph.mapNormalPasses[0][0].empty() || !dsgraph.mapMatrixPasses[0][0].empty();
     if (has_casters)
     {
-        Target->phase_smap_hud(dsgraph.cmd_list);
+        frame_target()->phase_smap_hud(dsgraph.cmd_list);
         dsgraph.cmd_list.set_xform_world(Fidentity);
         dsgraph.cmd_list.set_xform_view(Fidentity);
         dsgraph.cmd_list.set_xform_project(combine);
@@ -118,13 +118,8 @@ void CRender::render_hud_shadow()
         return;
 
     // Back to the accumulator the sun left bound, then modulate.
-    Target->phase_accumulator(RCache);
-    Target->phase_hud_shadow(RCache);
-}
-
-void CRenderTarget::copy_depth(CBackend& cmd_list)
-{
-    HW.get_context(cmd_list.context_id)->CopyResource(rt_depth_copy->pSurface, rt_Render_Depth->pSurface);
+    frame_target()->phase_accumulator(RCache);
+    frame_target()->phase_hud_shadow(RCache);
 }
 
 void CRenderTarget::phase_smap_hud(CBackend& cmd_list)

@@ -14,7 +14,7 @@
 #include "da_rt.h"
 #include "da_air_lamps.h"
 #include "da_rt_device.h"
-#include "da_dxc.h"
+#include "Layers/Vulkan/Backend/da_dxc.h"
 #include "da_light_grid.h"
 
 #include "Layers/Vulkan/Render/light.h"
@@ -268,7 +268,7 @@ DaRtView da_rt_view(u32 flags)
         to_sun.invert(sun->direction).normalize_safe();
     v.sun.set(to_sun.x, to_sun.y, to_sun.z, kSunDiscTan);
     const DaRtSceneBinding& scene = da_rt_scene_binding();
-    const CRenderTarget& t = *RImplementation.Target;
+    const CRenderTarget& t = *frame_target();
     v.scene[0] = scene.static_instances;
     v.scene[1] = scene.static_texture_base;
     v.scene[2] = flags | (t.velocity_ready() ? kViewVelocity : 0u);
@@ -395,8 +395,8 @@ void da_rt_debug_trace(CRenderTarget& t, DaRtTargets& rt)
 void da_rt_debug_pass()
 {
     DaRtTargets* rt = da_rt_targets();
-    if (rt && RImplementation.Target && ps_r__rt_debug != kDebugReflections)
-        da_rt_debug_trace(*RImplementation.Target, *rt);
+    if (rt && frame_target() && ps_r__rt_debug != kDebugReflections)
+        da_rt_debug_trace(*frame_target(), *rt);
 }
 
 const DaRtTier& da_rt_tier_of(u32 quality) { return kTiers[std::min(quality, 3u)]; }
@@ -428,7 +428,7 @@ gvk::ShaderResourceView* da_rt_guide(DaRtSection& section, DaRtTargets& rt)
         return da_rt_srv(rt.guide);
     if (!rt.guide || !rt.guide->pUAView || !g_rt_passes.guide)
         return nullptr;
-    CRenderTarget& t = *RImplementation.Target;
+    CRenderTarget& t = *frame_target();
     DaRtGuideConstants c{};
     c.view = da_rt_view(0);
     gvk::ShaderResourceView* inputs[2] = {da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_Position)};
@@ -503,7 +503,7 @@ bool da_rt_pass_ready(RtEffect effect) { return effect < RtEffect::Count && g_rt
 static bool da_rt_trace_sun()
 {
     DaRtTargets* rt = da_rt_targets();
-    CRenderTarget& t = *RImplementation.Target;
+    CRenderTarget& t = *frame_target();
     const DaRtTier& tier = da_rt_tier();
     const DaRtSceneBinding& scene = da_rt_scene_binding();
     const u32 frame = Device.dwFrame;
@@ -603,7 +603,7 @@ bool da_rt_ao_pass(CBackend& cmd_list)
     if (!da_rt_live(RtEffect::AO))
         return false;
     DaRtTargets* rt = da_rt_targets();
-    CRenderTarget& t = *RImplementation.Target;
+    CRenderTarget& t = *frame_target();
     const DaRtTier& tier = da_rt_tier();
     const DaRtSceneBinding& scene = da_rt_scene_binding();
     const u32 frame = Device.dwFrame;
@@ -739,7 +739,7 @@ void da_rt_gloss_pass(CBackend& cmd_list)
     // The previous frame's linear colour is what the screen answers with: without it the frame keeps the cube.
     if (!da_rt_gloss_wanted(rt) || rt->gloss_scene_frame + 1 != frame)
         return;
-    CRenderTarget& t = *RImplementation.Target;
+    CRenderTarget& t = *frame_target();
     const DaRtTier& tier = da_rt_tier();
     const DaRtSceneBinding& scene = da_rt_scene_binding();
     const bool history = rt->gloss_frame + 1 == frame && !da_history_reset();
@@ -829,7 +829,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
     const u32 frame = Device.dwFrame;
     if (!da_rt_gi_wanted(rt))
         return;
-    CRenderTarget& t = *RImplementation.Target;
+    CRenderTarget& t = *frame_target();
     const DaRtTier& tier = da_rt_tier();
     const DaRtSceneBinding& scene = da_rt_scene_binding();
     const bool history = rt->gi_frame + 1 == frame && !da_history_reset();
@@ -1093,7 +1093,7 @@ void da_rt_lamps_pass(CBackend& cmd_list)
     DaRtTargets* rt = da_rt_targets();
     if (!rt || !rt->lamps || !g_rt_lamps.count || g_rt_lamps.frame != Device.dwFrame)
         return;
-    CRenderTarget& t = *RImplementation.Target;
+    CRenderTarget& t = *frame_target();
     const DaRtTier& tier = da_rt_tier();
     const DaRtSceneBinding& scene = da_rt_scene_binding();
     gvk::ShaderResourceView* depth = da_rt_srv(da_rt_depth(t));
@@ -1191,9 +1191,9 @@ void da_rt_air_lamps_pass(const Fvector4& grid, const Fvector4& range, const Fve
 void da_rt_reflections_pass(CBackend& cmd_list)
 {
     DaRtTargets* rt = da_rt_targets();
-    if (!rt || !RImplementation.Target)
+    if (!rt || !frame_target())
         return;
-    CRenderTarget& t = *RImplementation.Target;
+    CRenderTarget& t = *frame_target();
     if (da_rt_live(RtEffect::Reflections))
     {
         // The water surfaces the forward pass will draw, collected now.

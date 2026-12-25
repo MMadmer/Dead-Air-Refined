@@ -161,7 +161,7 @@ void CRender::RenderMenu()
     PIX_EVENT(render_menu);
     UIRenderImpl.Flush();
     enter_frame_pass(FramePass::Menu);
-    Target->restore_scene();
+    frame_target()->restore_scene();
 
     //	Globals
     RCache.set_CullMode(CULL_CCW);
@@ -171,30 +171,30 @@ void CRender::RenderMenu()
     // While an upscaler runs the generic targets are render-sized: the menu takes the two
     // display-size targets of the upscale slot instead, so it stays sharp and pairs with the
     // base depth.
-    const bool display_targets = da_upscaler_active() && Target->s_menu_display && Target->rt_PostDisplay &&
-        Target->rt_Upscaled;
-    ref_rt& menu_image = display_targets ? Target->rt_PostDisplay : Target->rt_Generic_0;
-    ref_rt& menu_distort = display_targets ? Target->rt_Upscaled : Target->rt_Generic_1;
+    const bool display_targets = da_upscaler_active() && frame_target()->s_menu_display && frame_target()->rt_PostDisplay &&
+        frame_target()->rt_Upscaled;
+    ref_rt& menu_image = display_targets ? frame_target()->rt_PostDisplay : frame_target()->rt_Generic_0;
+    ref_rt& menu_distort = display_targets ? frame_target()->rt_Upscaled : frame_target()->rt_Generic_1;
 
     // Main Render
     {
-        Target->u_setrt(RCache, menu_image, nullptr, nullptr, Target->rt_Base_Depth); // LDR RT
+        frame_target()->u_setrt(RCache, menu_image, nullptr, nullptr, frame_target()->rt_Base_Depth); // LDR RT
         RCache.ClearRT(menu_image, {});
         g_pGamePersistent->OnRenderPPUI_main(); // PP-UI
         UIRenderImpl.Flush();
     }
     // Distort
     {
-        Target->u_setrt(RCache, menu_distort, nullptr, nullptr, Target->rt_Base_Depth); // Now RT is a distortion mask
+        frame_target()->u_setrt(RCache, menu_distort, nullptr, nullptr, frame_target()->rt_Base_Depth); // Now RT is a distortion mask
         RCache.ClearRT(menu_distort, color_rgba(127, 127, 0, 127));
         g_pGamePersistent->OnRenderPPUI_PP(); // PP-UI
         UIRenderImpl.Flush();
     }
 
     // Actual Display
-    Target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), nullptr, nullptr, Target->get_base_zb());
-    RCache.set_Shader(display_targets ? Target->s_menu_display : Target->s_menu);
-    RCache.set_Geometry(Target->g_menu);
+    frame_target()->u_setrt(RCache, Device.dwWidth, Device.dwHeight, frame_target()->get_base_rt(), nullptr, nullptr, frame_target()->get_base_zb());
+    RCache.set_Shader(display_targets ? frame_target()->s_menu_display : frame_target()->s_menu);
+    RCache.set_Geometry(frame_target()->g_menu);
 
     Fvector2 p0, p1;
     u32 Offset;
@@ -206,7 +206,7 @@ void CRender::RenderMenu()
     p0.set(.5f / _w, .5f / _h);
     p1.set((_w + .5f) / _w, (_h + .5f) / _h);
 
-    FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, Target->g_menu->vb_stride, Offset);
+    FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, frame_target()->g_menu->vb_stride, Offset);
     pv->set(EPS, float(_h + EPS), d_Z, d_W, C, p0.x, p1.y);
     pv++;
     pv->set(EPS, EPS, d_Z, d_W, C, p0.x, p0.y);
@@ -215,7 +215,7 @@ void CRender::RenderMenu()
     pv++;
     pv->set(float(_w + EPS), EPS, d_Z, d_W, C, p1.x, p0.y);
     pv++;
-    RImplementation.Vertex.Unlock(4, Target->g_menu->vb_stride);
+    RImplementation.Vertex.Unlock(4, frame_target()->g_menu->vb_stride);
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     enter_frame_pass(FramePass::Count);
 }
@@ -232,7 +232,7 @@ static void render_level_wallmarks(R_dsgraph_structure& dsgraph)
     Fmatrix view;
     view.build_camera_dir(eye, Device.vCameraDirection, Device.vCameraTop);
 
-    RImplementation.Target->phase_wallmarks();
+    frame_target()->phase_wallmarks();
     cmd_list.set_xform_world(Fidentity);
     cmd_list.set_xform_view(view);
     cmd_list.set_xform_project(project);
@@ -254,7 +254,7 @@ void CRender::Render()
     // if (!(g_pWorld && g_hud) || bMenu)
     if (!g_pWorld || bMenu)
     {
-        Target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), nullptr, nullptr, Target->get_base_zb());
+        frame_target()->u_setrt(RCache, Device.dwWidth, Device.dwHeight, frame_target()->get_base_rt(), nullptr, nullptr, frame_target()->get_base_zb());
         return;
     }
 
@@ -340,7 +340,7 @@ void CRender::Render()
         // The cluster hierarchy's frame: a finished build to the GPU, the frame's pools empty (before any view culls).
         da_clusters_frame_begin(RCache);
         da_ui_picture_frame();
-        Target->phase_scene_prepare();
+        frame_target()->phase_scene_prepare();
     }
 
     // The first-person body goes in only after scene building has finished.
@@ -376,7 +376,7 @@ void CRender::Render()
             // The executed lists left the immediate context without the G-buffer, and the blades and
             // the snow grid draw on that context: the targets come back only when one of them draws.
             if (details_job.cleared && (da_grass_active() || da_snow_active()))
-                Target->phase_scene_begin_parallel(dsgraph.cmd_list, dsgraph.cmd_list.xforms.m_motion_pass);
+                frame_target()->phase_scene_begin_parallel(dsgraph.cmd_list, dsgraph.cmd_list.xforms.m_motion_pass);
             da_grass_render_gbuffer(dsgraph.cmd_list);
         }
         CGpuTimerScope gpu_snow(CGpuTimers::SnowGrid);
@@ -391,7 +391,7 @@ void CRender::Render()
         }
         {
             CGpuTimerScope gpu_targets(CGpuTimers::SceneTargets);
-            Target->phase_scene_begin();
+            frame_target()->phase_scene_begin();
         }
         details_job.start();
         dsgraph.render_graph(0);
@@ -405,7 +405,7 @@ void CRender::Render()
         }
         render_details();
         CGpuTimerScope gpu_targets(CGpuTimers::SceneTargets);
-        Target->phase_scene_end();
+        frame_target()->phase_scene_end();
     }
 
     GpuTimers.End(CGpuTimers::Scene);
@@ -494,14 +494,14 @@ void CRender::Render()
     if (g_pWorld->pHUD && g_pWorld->pHUD->RenderActiveItemUIQuery())
     {
         CGpuTimerScope gpu_wallmarks(CGpuTimers::Wallmarks);
-        Target->phase_wallmarks();
+        frame_target()->phase_wallmarks();
         dsgraph.render_hud_ui();
     }
 
     // The marks project onto it, and every pass from here on tells the first-person pixels by it (da_first_person.h).
     {
         CGpuTimerScope gpu_depth(CGpuTimers::DepthCopy);
-        Target->copy_depth(RCache);
+        frame_target()->copy_depth(RCache);
     }
 
     {
@@ -510,7 +510,7 @@ void CRender::Render()
         BasicStats.Wallmarks.Begin();
         render_level_wallmarks(dsgraph);
         da_decals_draw(RCache);
-        Target->phase_wallmarks();
+        frame_target()->phase_wallmarks();
         BasicStats.Wallmarks.End();
     }
 
@@ -537,24 +537,24 @@ void CRender::Render()
     da_water_field_update();
     {
         CGpuTimerScope gpu_ripple(CGpuTimers::Ripple);
-        Target->phase_water_ripple();
+        frame_target()->phase_water_ripple();
     }
     // The visor is read at the very end of the frame, in the combine, but its field is stepped
     // here with the other fixed-step simulations: one place in the frame owns the clock.
     {
         CGpuTimerScope gpu_visor(CGpuTimers::Visor);
-        Target->phase_visor_drops();
+        frame_target()->phase_visor_drops();
     }
 
     // The cloud deck field for this frame: the sun passes below shade the ground with it, the
     // shafts march through it, and the deck itself is drawn from it in combine.
     {
         CGpuTimerScope gpu_cloud_map(CGpuTimers::CloudMap);
-        Target->phase_cloud_map();
+        frame_target()->phase_cloud_map();
     }
     {
         CGpuTimerScope gpu_march(CGpuTimers::CloudsMarch);
-        Target->phase_clouds_march();
+        frame_target()->phase_clouds_march();
     }
 
     // Before the sun accumulation: the traced sun shadow it reads, then the frame's shading rates.
@@ -580,23 +580,23 @@ void CRender::Render()
             CGpuTimerScope gpu_hud_shadow(CGpuTimers::SunHudShadow);
             render_hud_shadow();
         }
-        Target->phase_flash(dsgraph.cmd_list);
+        frame_target()->phase_flash(dsgraph.cmd_list);
         {
             CGpuTimerScope gpu_blend(CGpuTimers::SunBlend);
-            Target->accum_direct_blend(dsgraph.cmd_list);
+            frame_target()->accum_direct_blend(dsgraph.cmd_list);
         }
         // A frame without the sun's pass (a moonless night): the froxel volume still carries the player's torch.
-        if (!Target->froxels_ran())
+        if (!frame_target()->froxels_ran())
         {
             CGpuTimerScope gpu_froxels(CGpuTimers::SunFroxels);
-            Target->phase_froxel_air(dsgraph.cmd_list, false);
+            frame_target()->phase_froxel_air(dsgraph.cmd_list, false);
         }
     }
 
     {
         PIX_EVENT(DEFER_SELF_ILLUM);
         CGpuTimerScope gpu_emissive(CGpuTimers::Emissive);
-        Target->phase_accumulator(dsgraph.cmd_list);
+        frame_target()->phase_accumulator(dsgraph.cmd_list);
         // Render emissive geometry, stencil - write 0x0 at pixel pos
         dsgraph.cmd_list.set_xform_project(da_jitter_project(Device.mProject));
         dsgraph.cmd_list.set_xform_view(Device.mView);
@@ -618,7 +618,7 @@ void CRender::Render()
     // The light in the air, every light in its volume.
     {
         CGpuTimerScope gpu_fog(CGpuTimers::LightFog);
-        Target->phase_froxel_apply(dsgraph.cmd_list);
+        frame_target()->phase_froxel_apply(dsgraph.cmd_list);
     }
     GpuTimers.End(CGpuTimers::Lights);
 
@@ -626,7 +626,7 @@ void CRender::Render()
     {
         PIX_EVENT(DEFER_LIGHT_COMBINE);
         GpuTimers.Begin(CGpuTimers::Combine);
-        Target->phase_combine();
+        frame_target()->phase_combine();
         GpuTimers.End(CGpuTimers::Combine);
     }
 
@@ -703,24 +703,24 @@ void CRender::BeforeWorldRender()
     // Lazy target: allocated on the first frame anything actually wants it, so installs
     // without the 3D PDA data never pay the VRAM. Survives until device reset like every
     // other member target; recreated here afterwards the same way.
-    if (!Target->rt_ui)
+    if (!frame_target()->rt_ui)
     {
-        Target->rt_ui.create(r2_RT_ui, Device.dwWidth, Device.dwHeight, gvk::FMT_A8R8G8B8, 1);
-        if (!Target->rt_ui)
+        frame_target()->rt_ui.create(r2_RT_ui, Device.dwWidth, Device.dwHeight, gvk::FMT_A8R8G8B8, 1);
+        if (!frame_target()->rt_ui)
             return;
     }
 
     PIX_EVENT(render_pda_screen_ui);
-    Target->u_setrt(RCache, Target->rt_ui, nullptr, nullptr, (gvk::DepthStencilView*)nullptr);
+    frame_target()->u_setrt(RCache, frame_target()->rt_ui, nullptr, nullptr, (gvk::DepthStencilView*)nullptr);
     // u_setrt does NOT reset the viewport state helpers - rmNormal reads the size the last
     // u_setrt wrote (the same two lines IX-Ray had to add to their pass after the fact).
     rmNormal(RCache);
-    RCache.ClearRT(Target->rt_ui, color_rgba(0, 0, 0, 255));
+    RCache.ClearRT(frame_target()->rt_ui, color_rgba(0, 0, 0, 255));
     g_pWorld->pHUD->RenderPdaScreenUI();
     UIRenderImpl.Flush();
     // Hand the backbuffer back so whatever runs before the scene phases sees the same state
     // RenderMenu leaves behind.
-    Target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), nullptr, nullptr, Target->get_base_zb());
+    frame_target()->u_setrt(RCache, Device.dwWidth, Device.dwHeight, frame_target()->get_base_rt(), nullptr, nullptr, frame_target()->get_base_zb());
     rmNormal(RCache);
 }
 

@@ -8,6 +8,7 @@
 
 #include "FrameTargets.h"
 #include "SH_RT.h"
+#include "Layers/Vulkan/Core/gvk_memory.h"
 
 namespace xray::render
 {

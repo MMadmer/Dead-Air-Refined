@@ -4,7 +4,7 @@
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
-#include "Layers/Vulkan/Deferred/da_smap_cache.h"
+#include "Layers/Vulkan/Render/da_smap_cache.h"
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
@@ -148,7 +148,7 @@ void CRender::render_lights(light_Package& LP)
 
     auto& cmd_list = get_imm_context().cmd_list;
 
-    Target->rt_smap_depth->set_slice_read(0);
+    frame_target()->rt_smap_depth->set_slice_read(0);
 
     const bool shadowed_batches = !LP.v_shadowed.empty();
 
@@ -221,7 +221,7 @@ void CRender::render_lights(light_Package& LP)
             dsgraph.o.smap_draw = 0;
             cmd.StateManager.OverrideDepthBias(false);
         }
-        Target->phase_smap_spot(cmd, L);
+        frame_target()->phase_smap_spot(cmd, L);
         if (cache != DaSmapCache::off)
             da_smap_cache_copy(cmd, L);
         cmd.StateManager.OverrideDepthBias(true, ps_r__smap_depth_bias, ps_r__smap_slope_bias, kLampSlopeBiasClamp);
@@ -334,7 +334,7 @@ void CRender::render_lights(light_Package& LP)
         {
             Stats.s_used++;
             GpuTimers.Begin(CGpuTimers::LightSmap);
-            Target->phase_smap_spot_clear(cmd_list);
+            frame_target()->phase_smap_spot_clear(cmd_list);
             for (; next_unit < units.size() && units[next_unit].batch == b; ++next_unit)
                 CBackend::execute(units[next_unit].list);
             // ExecuteCommandList clears the immediate context's state: its backend cache must not survive it.
@@ -352,7 +352,7 @@ void CRender::render_lights(light_Package& LP)
             GpuTimers.End(CGpuTimers::LightSmap);
 
             PIX_EVENT(UNSHADOWED_LIGHTS);
-            Target->phase_accumulator(cmd_list);
+            frame_target()->phase_accumulator(cmd_list);
 
             PIX_EVENT(LIGHT_VOLUMES);
             const DaLvAir air = da_lv_draw(cmd_list, L_spot_s, b + 1 == batches ? &lit_unshadowed : nullptr);
@@ -360,7 +360,7 @@ void CRender::render_lights(light_Package& LP)
                 render_indirect(p_light);
             {
                 CGpuTimerScope gpu_fog(CGpuTimers::LightFog);
-                Target->phase_froxel_lamps(cmd_list, air);
+                frame_target()->phase_froxel_lamps(cmd_list, air);
             }
             L_spot_s.clear();
         }
@@ -369,14 +369,14 @@ void CRender::render_lights(light_Package& LP)
     // The ray traced lamps after the batches, and with them the unshadowed lamps when no atlas batch took them.
     if (!shadowed_batches || !rt_faces.empty())
     {
-        Target->phase_accumulator(cmd_list);
+        frame_target()->phase_accumulator(cmd_list);
         PIX_EVENT(LIGHT_VOLUMES);
         const DaLvAir air = da_lv_draw(cmd_list, rt_faces, shadowed_batches ? nullptr : &lit_unshadowed);
         for (light* p_light : rt_faces)
             render_indirect(p_light);
         rt_faces.clear();
         CGpuTimerScope gpu_fog(CGpuTimers::LightFog);
-        Target->phase_froxel_lamps(cmd_list, air);
+        frame_target()->phase_froxel_lamps(cmd_list, air);
     }
     for (light* p_light : lit_unshadowed)
         render_indirect(p_light);
@@ -430,7 +430,7 @@ void CRender::render_indirect(light* L) const
             continue;
         LIGEN.set_range(x);
 
-        Target->accum_reflected(cmd_list, &LIGEN);
+        frame_target()->accum_reflected(cmd_list, &LIGEN);
     }
 }
 } // namespace xray::render

@@ -6,7 +6,7 @@
 #include "LateStart.h"
 
 #include "Layers/Vulkan/Backend/GpuTimers.h"
-#include "Layers/Vulkan/Core/vk_api.h"
+#include "Layers/Vulkan/Core/gvk_present.h"
 #include "xrCore/Cpu.h"
 #include "xrCore/Hitches.h"
 #include "xrEngine/IGame_Persistent.h"

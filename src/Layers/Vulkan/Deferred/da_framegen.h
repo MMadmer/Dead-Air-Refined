@@ -5,7 +5,7 @@
 // r__framegen. See docs/dead-air/VULKAN_RENDERER.md.
 #pragma once
 
-#include "Layers/Vulkan/Core/vk_api.h"
+#include "Layers/Vulkan/Core/gvk_present.h"
 
 namespace xray::render
 {

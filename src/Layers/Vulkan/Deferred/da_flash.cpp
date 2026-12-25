@@ -34,7 +34,7 @@ const Fmatrix* render_flash::map() const
 
 void render_flash::hold_map(bool wanted)
 {
-    ref_rt& target = RImplementation.Target->rt_smap_flash;
+    ref_rt& target = frame_target()->rt_smap_flash;
     if (wanted)
     {
         wanted_at = Device.dwTimeContinual;
@@ -98,7 +98,7 @@ void render_flash::render()
 
     auto& dsgraph = RImplementation.get_context(context_id);
     auto& cmd = dsgraph.cmd_list;
-    CRenderTarget& T = *RImplementation.Target;
+    CRenderTarget& T = *frame_target();
     PIX_EVENT_CTX(cmd, FLASH);
     da_clusters_cull(dsgraph, da_clusters_shadow_view(Fidentity, combine, float(T.rt_smap_flash->dwWidth), 2));
     T.phase_smap_ortho(cmd, T.rt_smap_flash, combine);
@@ -119,14 +119,14 @@ void render_flash::flush()
     // (Submitting clears the immediate context: its backend's cache of states starts anew.)
     RCache.Invalidate();
     // The plants and the voxel terrain cast as they do into a lamp's map, one that shines from the middle of the square.
-    const ref_rt& target = RImplementation.Target->rt_smap_flash;
+    const ref_rt& target = frame_target()->rt_smap_flash;
     const float reach = 1.5f * half;
     const DaVegLight caster{this, middle, direction, reach, 2.f * std::atan(half / reach), target->dwWidth, combine};
     da_veg_lights_prepare(RCache, &caster, 1);
     da_voxel_lights_prepare(RCache, &caster, 1);
     if (da_veg_light_casts(this) || da_voxel_light_casts(this))
     {
-        RImplementation.Target->phase_smap_ortho(RCache, target, combine);
+        frame_target()->phase_smap_ortho(RCache, target, combine);
         RCache.StateManager.OverrideDepthBias(true, ps_r__smap_depth_bias, ps_r__smap_slope_bias);
         if (da_veg_light_casts(this))
             da_veg_render_light(RCache, this);

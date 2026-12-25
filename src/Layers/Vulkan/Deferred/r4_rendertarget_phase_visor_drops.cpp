@@ -304,13 +304,13 @@ static float da_half_to_float(u16 h)
 // this feature has already been drawn twice by people who could not tell the two apart.
 void da_visor_drops_stats()
 {
-    if (!RImplementation.Target || !RImplementation.Target->rt_VisorDrops ||
-        !RImplementation.Target->rt_VisorDrops->pSurface)
+    if (!frame_target() || !frame_target()->rt_VisorDrops ||
+        !frame_target()->rt_VisorDrops->pSurface)
     {
         Msg("* [visor] no field");
         return;
     }
-    const ref_rt& rt = RImplementation.Target->rt_VisorDrops;
+    const ref_rt& rt = frame_target()->rt_VisorDrops;
     gvk::Texture2DDesc desc;
     rt->pSurface->GetDesc(&desc);
     desc.Usage = gvk::USAGE_STAGING;

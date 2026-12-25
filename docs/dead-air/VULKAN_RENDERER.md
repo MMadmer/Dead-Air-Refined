@@ -8,7 +8,7 @@ renderers are removed. The documents of its features are in `render-features/`.
 
 ## 1. Requirement and decisions
 
-- **Vulkan 1.3.** The engine installs the renderer at the start (`Module/xrRender.cpp`), and its hardware test,
+- **Vulkan 1.3.** The engine installs the renderer at the start (`Deferred/xrRender.cpp`), and its hardware test,
   `gvk::ProbeAdapter` (`Core/vk_device.cpp`), looks for an adapter that can run it: a Vulkan 1.3 loader (`vulkan-1.dll`,
   loaded at run time) and a device with dynamic rendering, synchronization2, timeline semaphores, host query reset,
   scalar block layout, BC textures, format-less storage images, buffer device addresses and 64-bit integers in
@@ -205,9 +205,11 @@ renderers are removed. The documents of its features are in `render-features/`.
   the last work on those bytes. What is bound of a texture that lost its bytes reads as zeros, and the log names once a
   texture that is read out of its turn, or used in a pass of the frame (`SetFramePass`) that its place was not planned
   for. A texture gives its share back when the card is done with it, the memory goes with the last of them.
-- **Native API (`vk_api.h`).** Indirect draws with a GPU count, variable rate shading,
-  persistent staging pointers, video memory budget, and the image/command buffer
-  handoff an SDK records on (`PrepareNativeImage`, `BeginNative`, `EndNative`, `GetNativeDevice`).
+- **Native API.** What Direct3D 11 had no word for, in a header for each subject: indirect draws with a GPU count,
+  push constants and compute sections (`gvk_commands.h`), persistent staging pointers, the video memory budget, textures
+  that share memory (`gvk_memory.h`), bindless arrays (`gvk_bindless.h`), acceleration structures (`gvk_raytracing.h`),
+  the presents (`gvk_present.h`), and the image/command buffer handoff an SDK records on (`gvk_interop.h`:
+  `PrepareNativeImage`, `BeginNative`, `EndNative`, `GetNativeDevice`). The device is made by `vk_api.h`.
   `RunNative` runs a piece of work where the immediate context's commands are recorded, in their order: on the
   recording thread when the engine writes ahead (the call returns at once, and what the work refers to must live
   until it ran), else on the calling thread; the work gets the context the native calls take there without waiting
@@ -221,7 +223,7 @@ renderers are removed. The documents of its features are in `render-features/`.
   loads it. What the render code needs of a shader (resources, constant buffers, inputs and outputs, the group size) is
   read from the SPIR-V by the project's own reflection and stored in container v2 (`vulkan-native/SHADERS.md`).
 - **Defines.** `GRIZZLY_SPIRV` (every compile), `GRIZZLY_VULKAN` and `GRIZZLY_DXC` (every engine shader,
-  `Deferred/da_dxc.cpp`). Where the device has them, engine shaders take the wave path (`GRIZZLY_WAVE_LANES`, the
+  `Backend/da_dxc.cpp`). Where the device has them, engine shaders take the wave path (`GRIZZLY_WAVE_LANES`, the
   subgroup size); `-dxc_plain` compiles them without it, into a cache folder of its own, and `-dxc_debug` embeds debug information.
 - **What DXC's SPIR-V path does worse, and how the shaders avoid it** (measured on the pinned scene of
   section 10):
@@ -359,7 +361,7 @@ restore the plain bias.
 
 ### 6.1 Console
 
-All of them are registered by `Render/xrRender_console.cpp`. Token **names** are what user.ltx stores.
+All of them are registered by `Deferred/xrRender_console.cpp`. Token **names** are what user.ltx stores.
 
 | Command | Type | Values | Saved | Notes |
 | --- | --- | --- | --- | --- |
@@ -811,7 +813,7 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
 
 ## 14. Texture loading numbers (`[texload]`)
 
-`Deferred/da_texload.cpp` times every texture load (wall time; read = archive open and LZO inflate; create = the
+`Render/da_texload.cpp` times every texture load (wall time; read = archive open and LZO inflate; create = the
 resource's creation; codec; bytes), whatever path took it, and keeps three groups apart:
 - **A level's batches** (`da_texture_stream_batch`): one line per batch, written when it is joined
   - `* [texload] batch <label>: N textures queued, M loads, MB, wall ms, wait ms, create ms, read ms, codec ms cpu`; `* [texload] final upload call <ms>` when the level's final upload returns.
@@ -1036,7 +1038,7 @@ the copy of its depth, before the wet and the snow passes.
 
 ## 21. The GPU scene (1.7.0)
 
-- **Geometry that stands still lives in shared pages** (`Render/GeometryPool.h`). A visual's vertices and indices have a
+- **Geometry that stands still lives in shared pages** (`Backend/GeometryPool.h`). A visual's vertices and indices have a
   place in a page of their vertex size, or of 16-bit indices; the visual's `vBase` and `iBase` are places in the page.
   Two pools (`CRenderBase`): `LevelGeometry` for `level.geom`, `level.geomX`, the pieces of a level and what cuts left of
   the visuals, `ModelGeometry` for everything a model brings. A page is made to the measure of what is announced before it

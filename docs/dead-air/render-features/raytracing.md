@@ -432,7 +432,7 @@ to it that stops short of the fixture as the surfaces' does (`da_rt_lamp_fixture
 | `Deferred/r4_rendertarget_phase_combine.cpp` | `da_rt_ao_pass`, `da_rt_gi_pass`, `da_rt_gloss_pass` before combine_1; the grab condition; `da_rt_reflections_pass` |
 | `Render/da_veg.cpp`, `Render/da_reeds.cpp` | the scene let go and gathered again when the plants or reeds detach or return models |
 | `Render/Blender_Recorder_StandartBinding.cpp` | binder `da_rt` = (reflections, shadows, AO, quality) live this frame; the GI constants |
-| `Render/xrRender_console.cpp` | commands (4.1), `r__caps` `rt`, `rt_tier` |
+| `Deferred/xrRender_console.cpp` | commands (4.1), `r__caps` `rt`, `rt_tier` |
 | `Backend/GpuTimers.cpp` | `RtScene`, `RtSun`, `RtAO`, `RtRefl`, `RtGloss`, `RtGI`, `RtLamps`; `[gpu]` fields `rt_scene=` ... `rt_lamps=`, the `[gpu.rt]` line per dispatch (`VULKAN_RENDERER.md` 8) |
 | shaders `accum_sun_near.ps`, `accum_sun_far.ps`, `combine_1.ps`, `water.ps`, `da_puddle_refl.ps`, `da_puddle_refl.s`, `da_light_volume.ps` | 3.5-3.7, 3.12, 3.15 |
 | `configs/dead_air_x64_video_options.ltx`, `ui/ui_mm_opt.xml`, `ui/ui_mm_opt_16.xml`, `scripts/ui_mm_opt_video.script`, `text/{rus,eng}/dead_air_x64_video.xml` | section 7 |

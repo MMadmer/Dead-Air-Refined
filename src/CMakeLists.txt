@@ -8,7 +8,7 @@ set(_modules xrAICore xrAssets xrCDB xrCore xrEngine xrGame xrMaterialSystem xrN
 foreach (_folder IN LISTS _modules ITEMS xrContentSync xrNet xrVoxel utils Layers xr_3da tests)
     add_subdirectory(${_folder})
 endforeach()
-list(APPEND _modules xrRender)
+list(APPEND _modules xrRenderBackend xrRenderScene xrRender)
 
 include(XRay.Batches)
 foreach (_module IN LISTS _modules)

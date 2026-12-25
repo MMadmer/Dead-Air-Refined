@@ -8,8 +8,8 @@
 #include "stdafx.h"
 
 #include "da_rt_device.h"
-#include "da_dxc.h"
-#include "da_native_caps.h"
+#include "Layers/Vulkan/Backend/da_dxc.h"
+#include "Layers/Vulkan/Core/gvk_commands.h"
 
 namespace xray::render
 {

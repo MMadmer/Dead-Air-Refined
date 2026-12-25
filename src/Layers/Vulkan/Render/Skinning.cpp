@@ -9,8 +9,9 @@
 #include "da_temporal.h"
 
 #include "Layers/Vulkan/Backend/GpuTimers.h"
-#include "Layers/Vulkan/Core/vk_api.h"
-#include "Layers/Vulkan/Deferred/da_dxc.h"
+#include "Layers/Vulkan/Core/gvk_commands.h"
+#include "Layers/Vulkan/Core/gvk_memory.h"
+#include "Layers/Vulkan/Backend/da_dxc.h"
 #include "xrCore/Threading/ScopeLock.hpp"
 
 namespace xray::render

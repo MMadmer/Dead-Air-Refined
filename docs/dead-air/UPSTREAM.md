@@ -77,7 +77,7 @@ rewritten, comments and diagnostics replaced; nothing was merged wholesale):
   `tools/compat/lua_call_audit.py` on top of Refined's lua_help inventory;
 - shader-script exception containment — from `c6ac5075`
   (`ResourceManager_Scripting.cpp` family, new `ResourceManager_ScriptGuard.h`);
-- 3D fluid volume level ownership — from `c6ac5075` (`r2_loader.cpp`, `r2.h`);
+- 3D fluid volume level ownership — from `c6ac5075` (`r2_loader.cpp`, `Renderer.h`);
 - lazy thread-safe space-restriction borders — from `e5f89e48`
   (`space_restriction_*`), composition-initialize and inside() fixes added;
 - exact indexed nearest level-graph vertex — from `e5f89e48`

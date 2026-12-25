@@ -12,7 +12,7 @@
 
 #include "stdafx.h"
 #include "da_veg.h"
-#include "Layers/Vulkan/Deferred/da_texload.h"
+#include "da_texload.h"
 #include "da_hzb.h"
 #include "da_veg_internal.h"
 #include "da_wind_local.h"
@@ -22,7 +22,7 @@
 #include "FTreeVisual.h"
 #include "FHierrarhyVisual.h"
 #include "FLOD.h"
-#include "BufferUtils.h"
+#include "Layers/Vulkan/Backend/BufferUtils.h"
 #include "ResourceManager.h"
 #include "xrRender_console.h"
 #include "r__sector.h"
@@ -34,7 +34,7 @@
 #include "Common/LevelStructure.hpp"
 #include "xrCommon/xr_hash_map.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
-#include "Layers/Vulkan/Deferred/da_rt.h"
+#include "Layers/Vulkan/Render/FrameAPI.h"
 
 // The wind field's maths, shared with the vertex shaders (one file, two compilers).
 #include "../../../../packaging/dead-air-x64/compatibility/gamedata/shaders/r3/da_wind_core.h"

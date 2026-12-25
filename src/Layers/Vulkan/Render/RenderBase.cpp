@@ -9,12 +9,7 @@
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "da_temporal.h"
 #include "da_texture_stream.h"
-#include "Layers/Vulkan/Deferred/da_frame_pace.h"
-#include "Layers/Vulkan/Deferred/da_low_latency.h"
-#include "Layers/Vulkan/Deferred/da_streamline.h"
-#include "Layers/Vulkan/Deferred/da_framegen.h"
 #include "da_item_pictures.h"
-#include "da_menu_frame.h"
 #include "xrCore/Platform/Library.h"
 
 #include <renderdoc/renderdoc_app.h>
@@ -265,50 +260,6 @@ void CRenderBase::Clear()
         RCache.ClearRT(RCache.get_RT(), {}); // black
     }
 }
-
-void CRenderBase::End()
-{
-    UIRenderImpl.Flush();
-    {
-        CGpuTimerScope gpu_present_prep(CGpuTimers::PresentPrep);
-        gvk::Texture2D* preview = HW.BackgroundPreviewDue() ? RImplementation.Target->sdr_picture()->pSurface : nullptr;
-        RImplementation.Target->phase_output();
-        get_imm_context().cmd_list.OnFrameEnd();
-
-        // we're done with rendering
-        cleanup_contexts();
-
-        // the game's frame under the pause menu ($user$game_frame), as it is about to be shown
-        da_menu_frame_capture();
-        if (preview)
-            HW.TakeBackgroundPreview(preview);
-        // A frame nothing prepared (menu, loading screen) is shown without a generated one.
-        da_framegen_present();
-    }
-    // The GPU timers' frame ends here when it logs its anatomy: the UI drawn after the render is in it.
-    GpuTimers.FramePresent();
-    OnFrameMarker(FrameMarker::PresentStart);
-    HW.Present();
-    OnFrameMarker(FrameMarker::PresentEnd);
-}
-
-void CRenderBase::OnFrameMarker(FrameMarker marker)
-{
-    da_frame_pace_marker(marker);
-    da_low_latency_frame_marker(marker);
-    da_streamline_frame_marker(marker);
-    if (marker == FrameMarker::FrameStart)
-        da_frame_pace_start();
-}
-
-// Once per frame, after the frame's work and before the engine's limiter.
-bool CRenderBase::OwnFrameLimit(u32 /*fpsLimit*/)
-{
-    da_frame_pace_done();
-    return false;
-}
-
-u32 CRenderBase::VsyncFrameLimit() const { return da_streamline_vsync_limit(); }
 
 void CRenderBase::OnDisplayChanged() { HW.OnDisplayChanged(); }
 

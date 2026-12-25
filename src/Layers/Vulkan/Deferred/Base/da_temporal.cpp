@@ -122,7 +122,7 @@ void da_temporal_frame_begin()
     // Exactly one temporal filter: an upscaler replaces TAA; the identity stretch reconstructs nothing.
     const IUpscaler* upscaler = da_upscaler_current();
     const bool upscale = upscaler && upscaler->Temporal();
-    const bool taa = RImplementation.Target && RImplementation.Target->taa_follow(!upscaler && ps_r__taa && g_pWorld);
+    const bool taa = frame_target() && frame_target()->taa_follow(!upscaler && ps_r__taa && g_pWorld);
 
     g_da_frame.reset = g_da_reset_pending;
     g_da_reset_pending = false;
