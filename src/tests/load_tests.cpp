@@ -10,6 +10,7 @@
 
 #include "check.h"
 
+#include <atomic>
 #include <chrono>
 #include <thread>
 
@@ -187,12 +188,22 @@ TEST(load, a_table_that_is_dropped_leaves_nothing_under_way)
 {
     Diary diary;
     Graph graph;
+    std::atomic_bool dropping{};
     graph.begin(diary.screen());
-    graph.add({.name = "under way", .lane = Lane::Beside, .work = diary.noting("under way", 5)});
+    // Ends while the table is being dropped, however busy the machine is; the bound is for a machine with nobody beside.
+    graph.add({.name = "under way", .lane = Lane::Beside, .work = [&]
+    {
+        for (int waited = 0; !dropping && waited < 1000; ++waited)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        diary.note("under way");
+    }});
     graph.add({.name = "after it", .needs = {"under way"}, .lane = Lane::Beside, .work = diary.noting("after it")});
     graph.add({.name = "a", .work = [&]
     {
+        // The step beside it has begun, or there is nobody to do it.
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        dropping = true;
         graph.drop();
         diary.note("dropped");
     }});
