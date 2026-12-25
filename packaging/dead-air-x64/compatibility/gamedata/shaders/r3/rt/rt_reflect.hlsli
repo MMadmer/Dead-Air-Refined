@@ -94,24 +94,20 @@ float3 rf_hit_lamps( float3 p, float3 n, float cone, float u, float lit_luma )
 	{
 		const float3 c = rf_lamp_light( s_da_lights[ i ], p, n );
 		const float w = dot( c, DA_LUMINANCE );
-		[branch] if ( w <= 0.0f )
+		[branch] if ( w <= 1e-9f )
 			continue;
 		total += w;
-		const float share = w / total;
-		[flatten] if ( u < share )
+		[branch] if ( da_reservoir_take( w, total, u ) )
 		{
 			chosen = i;
 			chosen_c = c;
 			chosen_w = w;
-			u /= share;
 		}
-		else
-			u = ( u - share ) / ( 1.0f - share );
 	}
 	[branch] if ( total <= 1e-5f )
 		return 0.0f;
 	const float visible = total < 0.03f * lit_luma ? 1.0f : rf_lamp_visible( p, n, s_da_lights[ chosen ], cone );
-	return visible * chosen_c * ( total / max( chosen_w, 1e-6f ) );
+	return visible * chosen_c * ( total / chosen_w );
 }
 
 // The lamps' light at an off-screen hit for a pass with no temporal accumulation (the water's mirror): the first

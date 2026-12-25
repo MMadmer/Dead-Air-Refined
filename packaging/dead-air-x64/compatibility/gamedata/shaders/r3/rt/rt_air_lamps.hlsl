@@ -107,20 +107,16 @@ void main( uint3 id : SV_DispatchThreadID )
 		const float3 p = v * lerp( t.x, t.y, u );
 		const float3 c = L.color.rgb * ( gain * al_light( L, lamp - p ) * ( t.y - t.x ) / ( slice.y - slice.x ) );
 		const float w = dot( c, DA_LUMINANCE );
-		[branch] if ( w <= 0.0f )
+		[branch] if ( w <= 1e-9f )
 			continue;
 		total += w;
-		const float share = w / total;
-		[flatten] if ( pick < share )
+		[branch] if ( da_reservoir_take( w, total, pick ) )
 		{
 			chosen = i;
 			chosen_c = c;
 			chosen_w = w;
 			chosen_p = eye + p;
-			pick /= share;
 		}
-		else
-			pick = ( pick - share ) / ( 1.0f - share );
 	}
 	[branch] if ( total <= 1e-7f || !al_visible( chosen_p, s_da_lights[ chosen ], rt_pixel_size( slice.y, view ) ) )
 		return;

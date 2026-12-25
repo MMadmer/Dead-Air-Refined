@@ -53,4 +53,15 @@ float da_sample1(uint2 pixel, uint visit, uint ray, uint rays, uint stream)
 	return frac(da_ign(float2(p)) + da_unorm((visit * rays + ray) * DA_GOLDEN));
 }
 
+// A reservoir of one: whether the entry of weight `w` takes the place, `total` being the sum of the weights with it. u in
+// [0, 1) is rescaled and serves the next entry. A division on the card may round: the first entry is taken whatever its
+// share comes to, or a u at the top of its range would leave the reservoir empty.
+bool da_reservoir_take(float w, float total, inout float u)
+{
+	const float share = w / total;
+	const bool take = w == total || u < share;
+	u = min(take ? u / share : (u - share) / (1.0f - share), 0.99999994f);
+	return take;
+}
+
 #endif // DA_SAMPLING_H
