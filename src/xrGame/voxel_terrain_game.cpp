@@ -14,6 +14,7 @@
 #include "level_air.h"
 #include "level_surfaces.h"
 #include "save_extension_chunk_ids.h"
+#include "xrEngine/VoxelTerrain.h"
 #include "xrEngine/VoxelTerrainEdits.h"
 #include "xrPhysics/IPHWorld.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -39,7 +40,7 @@ bool s_loading{};
 // The terrain the game may read and change now.
 CVoxelTerrain* terrain_of_level()
 {
-    return g_pGameLevel && g_pGameLevel->Terrain.Exists() ? &g_pGameLevel->Terrain : nullptr;
+    return g_pGameLevel && voxel_terrain(*g_pGameLevel).Exists() ? &voxel_terrain(*g_pGameLevel) : nullptr;
 }
 
 // A script's plain table as the data of a module's text is read.
@@ -104,7 +105,7 @@ void OnFrame() { Nav::Process(kNavBudget); }
 
 void OnChanged(const Fbox& box)
 {
-    const CVoxelTerrain& terrain = g_pGameLevel->Terrain;
+    const CVoxelTerrain& terrain = voxel_terrain(*g_pGameLevel);
     Nav::Queue(box, s_loading);
     LevelAir::changed(box);
     LevelSurfaces::changed(box);

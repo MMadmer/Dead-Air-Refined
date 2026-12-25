@@ -5,12 +5,12 @@
 #include "IPhysicsShellHolder.h"
 #include "PHElement.h"
 #include "PHShell.h"
+#include "PHWorld.h"
 #include "PhysicsCommon.h"
 
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrCore/Animation/Bone.hpp"
-#include "xrEngine/device.h"
 
 CPhysicsShellAnimator::CPhysicsShellAnimator(CPHShell* _pPhysicsShell, CInifile const* ini, LPCSTR section)
     : m_pPhysicsShell(_pPhysicsShell)
@@ -142,7 +142,7 @@ void CPhysicsShellAnimator::OnFrame()
         return;
 
     // The steps of a frame may leave a part of the last one over.
-    m_ahead = std::min(m_ahead, fixed_step) + Device.fTimeDelta;
+    m_ahead = std::min(m_ahead, fixed_step) + ph_world->Times().fTimeDelta;
     m_pPhysicsShell->Enable();
     Activate();
 }

@@ -5,7 +5,6 @@
 #include "PHCharacter.h"
 #include "MathUtils.h"
 #include "PHWorld.h"
-#include "xrEngine/device.h"
 #ifdef DEBUG
 #include "debug_output.h"
 #endif
@@ -139,7 +138,7 @@ void CElevatorState::SwitchState(Estate new_state)
         (m_state == clbClimbingUp || m_state == clbClimbingDown))
         m_character->SetApplyGravity(true);
 
-    m_start_time = Device.dwTimeGlobal;
+    m_start_time = ph_world->Times().dwTimeGlobal;
     m_character->GetFootCenter(m_start_position);
     m_state = new_state;
 }
@@ -391,7 +390,7 @@ bool CElevatorState::StateSwitchInertion(Estate new_state)
     m_character->GetFootCenter(p);
     p.sub(m_start_position);
     if (m_etable[m_state][new_state].dist < p.magnitude() ||
-        m_etable[m_state][new_state].time < Device.dwTimeGlobal - m_start_time)
+        m_etable[m_state][new_state].time < ph_world->Times().dwTimeGlobal - m_start_time)
         return true;
     else
         return false;

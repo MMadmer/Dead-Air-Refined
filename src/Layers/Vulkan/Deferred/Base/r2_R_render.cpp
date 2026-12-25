@@ -2,6 +2,7 @@
 
 #include "xrCore/Threading/TaskManager.hpp"
 
+#include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/CustomHUD.h"
 #include "xrEngine/xr_object.h"
@@ -677,7 +678,7 @@ void CRender::render_forward()
         }
         CGpuTimerScope gpu_rain(CGpuTimers::FwdRain);
         da_rain_sheet_draw(RCache);
-        g_pGamePersistent->Environment().RenderLast(); // thunder-bolts
+        env::services().RenderLast(); // thunder-bolts
     }
 }
 

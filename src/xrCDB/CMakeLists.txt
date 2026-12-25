@@ -5,7 +5,9 @@ target_sources_grouped(
     NAME "engine"
     FILES
     ISpatial.cpp
+    ICollisionForm.h
     ISpatial.h
+    SoundMesh.cpp
     SpatialIndex.cpp
     SpatialIndex.h
     xr_area.cpp

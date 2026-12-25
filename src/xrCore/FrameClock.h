@@ -7,6 +7,15 @@
 #include <cmath>
 #include <numbers>
 
+// The times of a frame as a simulation takes them: a pause holds them, the time factor scales them.
+struct FrameTimes
+{
+    float fTimeDelta{};
+    float fTimeGlobal{};
+    u32 dwTimeDelta{};
+    u32 dwTimeGlobal{};
+};
+
 // The time of a frame, read once at its beginning, so that all of a frame sees one moment.
 struct FrameClock
 {

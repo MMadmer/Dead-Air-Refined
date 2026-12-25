@@ -142,6 +142,7 @@ public:
     virtual void spatial_move() override;
     virtual void spatial_update(float eps_P, float eps_R) override;
     virtual IGameObject* dcast_GameObject() override { return this; }
+    ICollisionForm* spatial_collision() override { return getDestroy() ? nullptr : GetCForm(); }
     virtual IRenderable* dcast_Renderable() override { return this; }
     virtual Fvector& Direction() override { return renderable.xform.k; }
     virtual const Fvector& Direction() const override { return renderable.xform.k; }

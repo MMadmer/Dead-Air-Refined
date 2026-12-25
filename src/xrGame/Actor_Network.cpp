@@ -38,7 +38,7 @@
 #include "ui/UIMainIngameWnd.h"
 #include "ui/UIArtefactPanel.h"
 #include "GamePersistent.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "GametaskManager.h"
 #include "game_base_kill_type.h"
 #include "seats/Seat.h"

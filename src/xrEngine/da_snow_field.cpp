@@ -748,7 +748,7 @@ void da_snow_frame_update()
 
     // Trails refill from fresh snow in game time, and from what a blizzard carries (4 cm an hour at full drift);
     // the renderer integrates over real seconds.
-    const float time_factor = g_pGamePersistent ? std::max(g_pGamePersistent->Environment().weather.Factor(), 0.f) : 1.f;
+    const float time_factor = g_pGamePersistent ? std::max(env::services().weather.Factor(), 0.f) : 1.f;
     const float fill_mh = s_rt.fresh_mh + (dynamic ? 0.04f * pack.drift : 0.f);
     f.fall.set(s_rt.fresh_mh, fill_mh * time_factor * (1.f / 3600.f), s_precip.air_temp, 0.f);
 

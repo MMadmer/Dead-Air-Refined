@@ -4,8 +4,6 @@
 #include "xrCore/_flags.h"
 #include "xrCommon/xr_vector.h"
 
-#include "xrSound/Sound.h"
-#include "xrCore/AnyButLast.h"
 #include "Include/xrRender/WallMarkArray.h"
 #include "Include/xrRender/RenderFactory.h"
 
@@ -161,18 +159,16 @@ private:
 protected:
     int ID{ -1 }; // auto number
     int ID_parent{ - 1 };
+    u32 place{};
 
 public:
     Flags32 OwnProps;
 
 public:
-    xr_vector<ref_sound> BreakingSounds;
-    xr_vector<ref_sound> StepSounds;
-    xr_vector<ref_sound> CollideSounds;
-    AnyButLast CollideTakes;
     xr_vector<shared_str> CollideParticles;
     FactoryPtr<IWallMarkArray> CollideMarks;
-    // The lists as the library spelled them (Load): a material made at runtime copies another's pairs from these.
+    // The lists as the library spelled them (Load): a material made at runtime copies another's pairs from these, and the
+    // sound makes the sounds of the first three (xrSound/MaterialSounds.h).
     shared_str src_breaking, src_step, src_collide, src_particles, src_marks;
 
 public:
@@ -182,14 +178,8 @@ public:
         OwnProps.one();
     }
 
-    ~SGameMtlPair();
-
-    // Of the sounds of a collision, when there are any.
-    [[nodiscard]] ref_sound& next_collide_sound()
-    {
-        return CollideSounds[CollideTakes.next(u32(CollideSounds.size()))];
-    }
-
+    // Its place among the pairs of the library, once that is loaded.
+    [[nodiscard]] u32 GetPlace() const { return place; }
     [[nodiscard]] int GetMtl0() const { return mtl0; }
     [[nodiscard]] int GetMtl1() const { return mtl1; }
     [[nodiscard]] int GetID() const { return ID; }
@@ -388,6 +378,7 @@ public:
         return material_pairs_rt[i1 * mtlCount + i0];
     }
 
+    [[nodiscard]] const auto& MaterialPairs() const { return material_pairs; }
     [[nodiscard]] GameMtlPairIt FirstMaterialPair() { return material_pairs.begin(); }
     [[nodiscard]] GameMtlPairIt LastMaterialPair() { return material_pairs.end(); }
 

@@ -11,9 +11,7 @@
 #include "ICollidable.h"
 #include "EngineAPI.h"
 
-#include "xrGame/game_object_space.h"
-#include "xrServerEntities/alife_space.h"
-#include "xrServerEntities/xrServer_Space.h"
+#include "game_object_space.h"
 
 // fwd. decl.
 class IRender_Sector;
@@ -249,7 +247,7 @@ public:
     virtual CAI_ObjectLocation& ai_location() const = 0;
     virtual bool is_spawned() const = 0;
     virtual u32 spawn_time() const = 0;
-    virtual const ALife::_STORY_ID& story_id() const = 0;
+    virtual const u32& story_id() const = 0; // ALife::_STORY_ID
     virtual u32 ef_creature_type() const = 0;
     virtual u32 ef_equipment_type() const = 0;
     virtual u32 ef_main_weapon_type() const = 0;

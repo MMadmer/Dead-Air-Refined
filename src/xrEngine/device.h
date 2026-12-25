@@ -33,7 +33,8 @@ class Task;
 constexpr float VIEWPORT_NEAR = 0.05f;
 constexpr float HUD_VIEWPORT_NEAR = 0.005f;
 
-class CRenderDevice : public IWindowHandler
+class CRenderDevice : public IWindowHandler,
+                      public FrameTimes
 {
 public:
     // Main objects used for creating and rendering the 3D scene
@@ -138,16 +139,12 @@ private:
 
 public:
     // Engine flow-control
-    float fTimeDelta{};
     float fTimeDeltaReal{};
     // Wall-clock frame delta. fTimeDeltaReal comes off the game timer and follows time_factor;
     // input repeat and UI animation must not.
     float fTimeDeltaUnscaled{};
-    FrameClock clock; // the four below follow from it
+    FrameClock clock; // the frame's times follow from it
     xray::frame::SpareTime spare_time; // for the systems of the End phase
-    float fTimeGlobal{};
-    u32 dwTimeDelta{};
-    u32 dwTimeGlobal{};
     u32 dwTimeContinual{};
     float ContinualSeconds() const { return dwTimeContinual * 0.001f; }
 

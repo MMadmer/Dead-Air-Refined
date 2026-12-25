@@ -5,7 +5,7 @@
 #include "Level.h"
 #include "xrPhysics/PHDefs.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "PHSynchronize.h"
+#include "xrPhysics/PHSynchronize.h"
 #include "xrPhysics/MathUtils.h"
 #include "Include/xrRender/Kinematics.h"
 

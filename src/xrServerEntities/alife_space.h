@@ -9,6 +9,7 @@
 #pragma once
 #include "xrCommon/xr_vector.h"
 #include "xrCommon/xr_map.h"
+#include "Common/world/HitType.h"
 
 // ALife objects, events and tasks
 #define ALIFE_VERSION 0x0006
@@ -61,23 +62,6 @@ enum ERelationType : u32
     eRelationTypeWorstEnemy,
     eRelationTypeLast,
     eRelationTypeDummy = u32(-1),
-};
-
-enum EHitType : u32
-{
-    eHitTypeBurn = u32(0),
-    eHitTypeShock,
-    eHitTypeChemicalBurn,
-    eHitTypeRadiation,
-    eHitTypeTelepatic,
-    eHitTypeWound,
-    eHitTypeFireWound,
-    eHitTypeStrike,
-    eHitTypeExplosion,
-    eHitTypeWound_2, // knife's alternative fire
-    eHitTypeLightBurn,
-    eHitTypePhysicStrike,
-    eHitTypeMax,
 };
 
 enum EInfluenceType

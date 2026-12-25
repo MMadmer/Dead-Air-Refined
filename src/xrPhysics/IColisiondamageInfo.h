@@ -1,6 +1,7 @@
 #pragma once
-#include "xrServerEntities/alife_space.h"
+#include "Common/world/HitType.h"
 
+class IGameObject;
 class ICollisionHitCallback;
 
 class XR_NOVTABLE ICollisionDamageInfo

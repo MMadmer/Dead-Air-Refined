@@ -269,7 +269,7 @@ void CDemoRecord::MakeLevelMapProcess()
 
             if (!m_CurrentWeatherCycle.empty())
             {
-                g_pGamePersistent->Environment().weather.SetCycle(m_CurrentWeatherCycle, true);
+                g_pGamePersistent->pEnvironment->SwitchCycle(m_CurrentWeatherCycle);
                 m_CurrentWeatherCycle = nullptr;
             }
 
@@ -834,9 +834,7 @@ void CDemoRecord::MakeScreenshot()
 
 void CDemoRecord::MakeLevelMapScreenshot(bool bHQ)
 {
-    env::Weather& weather = g_pGamePersistent->Environment().weather;
-    m_CurrentWeatherCycle = weather.CycleName();
-    weather.SetCycle("map", true);
+    m_CurrentWeatherCycle = g_pGamePersistent->pEnvironment->SwitchCycle("map");
 
     if (!bHQ)
         m_iLMScreenshotFragment = -1;

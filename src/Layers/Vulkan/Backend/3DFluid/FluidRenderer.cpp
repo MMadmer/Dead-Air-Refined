@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "xrEngine/env/EnvironmentFrame.h"
 #include "FluidRenderer.h"
 #include "FluidBlenders.h"
 #include "Layers/Vulkan/Render/BufferUtils.h"

@@ -3213,7 +3213,7 @@ public:
         float delay = 0.f, len = 0.55f;
         if (args && xr_strlen(args))
             scan(args, delay, len);
-        GamePersistent().Environment().visor.Wipe(Device.fTimeGlobal, delay, len);
+        env::services().visor.Wipe(Device.fTimeGlobal, delay, len);
     }
 };
 
@@ -3231,7 +3231,7 @@ public:
         float v = -1.f;
         if (args && xr_strlen(args))
             scan(args, v);
-        GamePersistent().Environment().visor.rate = (v < 0.f) ? -1.f : clampr(v, 0.f, 1.f);
+        env::services().visor.rate = (v < 0.f) ? -1.f : clampr(v, 0.f, 1.f);
     }
 };
 
@@ -3250,7 +3250,7 @@ public:
         int v = -1;
         if (args && xr_strlen(args))
             scan(args, v);
-        GamePersistent().Environment().visor.worn = (v < 0) ? -1 : (v ? 1 : 0);
+        env::services().visor.worn = (v < 0) ? -1 : (v ? 1 : 0);
     }
 };
 
@@ -3267,7 +3267,7 @@ public:
         float r = 0.f;
         if (args && xr_strlen(args))
             scan(args, r);
-        GamePersistent().Environment().visor.held_drop = clampr(r, 0.f, 40.f);
+        env::services().visor.held_drop = clampr(r, 0.f, 40.f);
     }
 };
 
@@ -3285,7 +3285,7 @@ public:
         float v = -1.f;
         if (args && xr_strlen(args))
             scan(args, v);
-        GamePersistent().Environment().visor.held_rate = (v < 0.f) ? -1.f : clampr(v, 0.f, 1.f);
+        env::services().visor.held_rate = (v < 0.f) ? -1.f : clampr(v, 0.f, 1.f);
         Msg("* [qa] visor wetting rate %s", (v < 0.f) ? "back to the drivers" : "pinned");
     }
 };
@@ -3580,7 +3580,7 @@ public:
     {
         if (!g_pGamePersistent)
             return;
-        const CEnvironment& env = GamePersistent().Environment();
+        const CEnvironment& env = env::services();
         Msg("* [qa] visor: worn %d (negative = not driven yet), glass %s, wipe phase %.2f, direction %d, "
             "sweep %.2f s",
             env.visor.worn, env.visor.Glass() ? "yes" : "no", env.visor.WipePhase(Device.fTimeGlobal),
@@ -3776,7 +3776,7 @@ public:
             return;
         }
         p.y = surface;
-        GamePersistent().Environment().water.Ring(p, radius);
+        env::services().water.Ring(p, radius);
         Msg("* [qa] ring r=%.2f at (%.1f, %.1f, %.1f)", radius, p.x, p.y, p.z);
     }
 };

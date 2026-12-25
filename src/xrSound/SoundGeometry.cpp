@@ -96,11 +96,11 @@ void SoundGeometry::set_walls(const CDB::MODEL* walls)
 bool SoundGeometry::find_sky() const
 {
     // A voxel terrain is laid under the open sky, whatever is built on it or dug in it.
-    if (m_walls->get_terrain())
+    if (sound_mesh::has_terrain(*m_walls))
         return true;
 
-    const std::span faces(m_walls->get_tris(), m_walls->get_tris_count());
-    const Fvector* corners = m_walls->get_verts();
+    const std::span<const CDB::TRI> faces = sound_mesh::faces(*m_walls);
+    const Fvector* corners = sound_mesh::corners(*m_walls);
     const size_t step = std::max(faces.size() / PLACES_ASKED, size_t(1));
     float all = 0.f, open = 0.f;
     for (size_t i = 0; i < faces.size(); i += step)
@@ -139,18 +139,17 @@ void SoundGeometry::set_veils(IReader* file)
         u32 two_sided;
         float share; // of the volume it lets through
     };
-    CDB::Collector faces;
+    xr_vector<sound_mesh::Sheet> faces;
     const auto* sheets = static_cast<const Sheet*>(geometry->pointer());
     for (const Sheet& s : std::span(sheets, geometry->length() / sizeof(Sheet)))
     {
         const u32 share = std::bit_cast<u32>(s.share);
-        faces.add_face_packed_D(s.v1, s.v2, s.v3, share, .01f);
+        faces.push_back({ { s.v1, s.v2, s.v3 }, share });
         if (s.two_sided)
-            faces.add_face_packed_D(s.v3, s.v2, s.v1, share, .01f);
+            faces.push_back({ { s.v3, s.v2, s.v1 }, share });
     }
     geometry->close();
-    m_veils = xr_make_unique<CDB::MODEL>();
-    m_veils->build(faces.getV(), u32(faces.getVS()), faces.getT(), u32(faces.getTS()));
+    m_veils = sound_mesh::build(faces);
 }
 
 void SoundGeometry::set_obstacles(std::span<const SoundObstacle> obstacles, const Fvector& around, float reach)
@@ -207,7 +206,7 @@ void SoundGeometry::set_obstacles(std::span<const SoundObstacle> obstacles, cons
         ++m_moved;
 }
 
-u32 SoundGeometry::state() const { return m_moved + (m_walls ? m_walls->terrain_serial() : 0); }
+u32 SoundGeometry::state() const { return m_moved + (m_walls ? sound_mesh::terrain_serial(*m_walls) : 0); }
 
 bool SoundGeometry::Obstacle::stands(
     const Fvector& from, const Fvector& way, float length, float& in, float& out) const
@@ -245,8 +244,8 @@ float SoundGeometry::veiled(const Fvector& from, const Fvector& way, float lengt
     {
         const CDB::TRI* sheets;
         float share;
-    } query{ m_veils->get_tris(), 1.f };
-    CDB::ray_visit(CDB::OPT_CULL, *m_veils, from, way, length, [](void* context, const CDB::RAY_HIT& hit) {
+    } query{ sound_mesh::faces(*m_veils).data(), 1.f };
+    sound_mesh::visit(*m_veils, true, from, way, length, [](void* context, const CDB::RAY_HIT& hit) {
         auto& [sheets, share] = *static_cast<Query*>(context);
         share *= std::bit_cast<float>(sheets[hit.id].dummy);
         return true;
@@ -294,7 +293,7 @@ SoundGeometry::Crossing SoundGeometry::cross(const Fvector& from, const Fvector&
         const Fvector& way;
         FacesMet met;
     } query{ *this, way, {} };
-    CDB::ray_visit(0, *m_walls, from, way, length, [](void* context, const CDB::RAY_HIT& hit) {
+    sound_mesh::visit(*m_walls, false, from, way, length, [](void* context, const CDB::RAY_HIT& hit) {
         auto& [geometry, along, met] = *static_cast<Query*>(context);
         if (geometry.surface(hit.material).passes)
             return true;
@@ -352,7 +351,7 @@ bool SoundGeometry::clear(const Fvector& from, const Fvector& to) const
         const SoundGeometry& geometry;
         bool clear;
     } query{ *this, true };
-    CDB::ray_visit(0, *m_walls, from, way, length, [](void* context, const CDB::RAY_HIT& hit) {
+    sound_mesh::visit(*m_walls, false, from, way, length, [](void* context, const CDB::RAY_HIT& hit) {
         auto& [geometry, free] = *static_cast<Query*>(context);
         return free = geometry.surface(hit.material).passes;
     }, &query);
@@ -383,7 +382,7 @@ bool SoundGeometry::nearest(const Fvector& from, const Fvector& direction, float
     const auto stops = [](const void* geometry, u32 material) {
         return !static_cast<const SoundGeometry*>(geometry)->surface(material).passes;
     };
-    if (CDB::RAY_HIT met; m_walls && CDB::ray_nearest(0, *m_walls, from, direction, hit.range, stops, this, met))
+    if (CDB::RAY_HIT met; m_walls && sound_mesh::nearest(*m_walls, from, direction, hit.range, stops, this, met))
     {
         hit.range = met.range;
         hit.surface = &surface(met.material);

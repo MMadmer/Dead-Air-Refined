@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "env/Wind.h"
+#include "Wind.h"
 #include "xrSound/Sound.h"
 
 // Wind-driven vegetation rustle (the Ghost of Yotei scheme: point-source one-shots spawned

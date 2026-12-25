@@ -1,12 +1,15 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-#include "StdAfx.h"
-#include "ph_ice.h"
-#include "xrEngine/da_ice.h"
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Environment.h"
+#include "stdafx.h"
+
+#include "env/EnvironmentFrame.h"
+#include "IGame_Level.h"
+#include "IGame_Persistent.h"
+#include "da_ice.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "xrPhysics/ph_ice.h"
+#include "xrPhysics/ph_wind.h"
 
 namespace
 {
@@ -14,6 +17,16 @@ namespace
 // is a body standing in the water through it.
 constexpr float ice_contact_depth = 0.25f;
 } // namespace
+
+bool ph_wind_blows() { return g_pGamePersistent && g_pGameLevel; }
+
+bool ph_wind_stirs(const Fvector& pos) { return env::frame().wind.sources.Reaches(pos); }
+
+Fvector ph_wind_at(const Fvector& pos)
+{
+    constexpr float lying = 0.5f; // metres over the ground
+    return env::frame().AirAt(pos, lying);
+}
 
 bool ph_water_bears() { return da_ice_material() != u16(GAMEMTL_NONE_IDX) && da_ice_season(); }
 

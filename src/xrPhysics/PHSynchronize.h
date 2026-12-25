@@ -1,6 +1,6 @@
 #pragma once
 
-#include "xrServerEntities/PHNetState.h"
+#include "PHNetState.h"
 
 class NET_Packet;
 

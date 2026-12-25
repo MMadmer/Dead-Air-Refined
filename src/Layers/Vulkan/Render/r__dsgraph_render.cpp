@@ -4,6 +4,7 @@
 
 #include "xrEngine/IRenderable.h"
 #include "xrEngine/CustomHUD.h"
+#include "xrEngine/env/EnvironmentFrame.h"
 
 #include "FBasicVisual.h"
 #include "FTreeVisual.h"

@@ -55,7 +55,7 @@ IGame_Level::~IGame_Level()
     Msg("* [ D3D ]: textures[%d K]", (m_base + m_lmaps) / 1024);
     if (g_pWorld == this)
         g_pWorld = nullptr;
-    g_pGamePersistent->Environment().ForgetWorld();
+    g_pGamePersistent->pEnvironment->ForgetWorld();
 }
 
 void IGame_Level::net_Stop()
@@ -109,7 +109,7 @@ void IGame_Level::OpenFiles()
 void IGame_Level::LoadCollision()
 {
     ObjectSpace.Load(build_callback, remapping_materials_callback);
-    Terrain.Load(g_pGamePersistent->Level_Name().c_str(), ObjectSpace);
+    Terrain->Load(g_pGamePersistent->Level_Name().c_str(), ObjectSpace);
 }
 
 void IGame_Level::HearThroughWalls()
@@ -127,7 +127,7 @@ void IGame_Level::HearThroughWalls()
 
 void IGame_Level::CloseFiles()
 {
-    g_pGamePersistent->Environment().LoadLevel(name());
+    g_pGamePersistent->pEnvironment->LoadLevel(name());
     FS.r_close(m_file);
 }
 
@@ -146,7 +146,7 @@ void IGame_Level::OnFrame()
 
     VERIFY(bReady);
     Objects.Update(CurrentViewEntity());
-    Terrain.OnFrame();
+    Terrain->OnFrame();
 }
 
 void IGame_Level::OnViewed()

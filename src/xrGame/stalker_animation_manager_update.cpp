@@ -10,7 +10,7 @@
 #include "stalker_animation_manager.h"
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
 #include "ai/stalker/ai_stalker.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "stalker_movement_manager_smart_cover.h"
 

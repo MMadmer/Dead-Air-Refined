@@ -9,7 +9,7 @@
 #include "InventoryOwner.h"
 #include "Level.h"
 #include "alife_registry_wrappers.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "relation_registry.h"
 #include "xrServer.h"
 

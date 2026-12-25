@@ -8,6 +8,7 @@
 #include "IGame_Persistent.h"
 #include "IGame_Level.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "xrSound/MaterialSounds.h"
 
 namespace
 {
@@ -75,7 +76,7 @@ void CEffect_WindVeg::lazy_init()
     {
         if (SGameMtlPair* pair = GMLib.GetMaterialPairByIndices(u16(idx_actor), u16(idx_veg)))
         {
-            for (const ref_sound& s : pair->CollideSounds)
+            for (const ref_sound& s : material_sounds.of(*pair).collisions)
             {
                 if (s._handle())
                     mtl_files.push_back(s._handle()->file_name());
@@ -190,7 +191,7 @@ void CEffect_WindVeg::OnFrame()
     // ---- Trees: the loudest and the most located layer. -----------------------------------
     // Nearest-trees subset refreshes on a slow timer; per-tree cooldowns keep one oak from
     // machine-gunning its rustle while a long tongue sits on it.
-    const auto& trees = g_pGamePersistent->Environment().level_trees;
+    const auto& trees = env::services().level_trees;
     if (!trees.empty())
     {
         if (Device.fTimeGlobal >= m_next_tree_sort || m_near_trees.empty())

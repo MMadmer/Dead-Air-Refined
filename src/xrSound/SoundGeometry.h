@@ -4,6 +4,7 @@
 #pragma once
 
 #include "SoundAcoustics.h"
+#include "SoundMesh.h"
 
 #include "Common/Noncopyable.hpp"
 #include "xrCommon/xr_smart_pointers.h"
@@ -11,10 +12,6 @@
 
 #include <span>
 
-namespace CDB
-{
-class MODEL;
-}
 class IReader;
 struct SoundObstacle;
 
@@ -97,7 +94,7 @@ private:
     xr_vector<Obstacle> m_obstacles; // by the things' numbers
     xr_vector<Obstacle> m_told;      // while they are taken in
     u32 m_moved{};
-    xr_unique_ptr<CDB::MODEL> m_veils;
+    sound_mesh::Owned m_veils;
     xr_vector<Surface> m_surfaces; // by the material's number, one more for a number out of the list
 
     [[nodiscard]] bool find_sky() const;

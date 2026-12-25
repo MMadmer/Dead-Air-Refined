@@ -9,6 +9,7 @@
 // run.
 
 #include "stdafx.h"
+#include "xrEngine/env/EnvironmentFrame.h"
 
 #include "da_rt.h"
 #include "da_air_lamps.h"

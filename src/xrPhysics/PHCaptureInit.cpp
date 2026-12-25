@@ -11,7 +11,6 @@
 
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
-#include "xrEngine/device.h"
 
 bool can_capture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object)
 {
@@ -119,7 +118,7 @@ void CPHCapture::Init()
     m_capture_distance = ini->r_float("capture", "distance"); // distance
     m_capture_force = ini->r_float("capture", "capture_force"); // capture force
     m_capture_time = ini->r_u32("capture", "time_limit") * 1000; // time;
-    m_time_start = Device.dwTimeGlobal;
+    m_time_start = ph_world->Times().dwTimeGlobal;
     float max_pull_force = ini->r_float("capture", "pull_force"); // pull force
     m_pull_force = pool_force_factor * ph_world->Gravity() * m_taget_element->PhysicsShell()->getMass();
     if (m_pull_force > max_pull_force)

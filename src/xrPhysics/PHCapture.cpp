@@ -11,7 +11,6 @@
 
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
-#include "xrEngine/device.h"
 
 namespace
 {
@@ -109,7 +108,7 @@ void CPHCapture::Hold(const Fvector& at, const Fvector& way)
 
 void CPHCapture::PullingUpdate()
 {
-    if (!m_taget_element->isActive() || Device.dwTimeGlobal - m_time_start > m_capture_time)
+    if (!m_taget_element->isActive() || ph_world->Times().dwTimeGlobal - m_time_start > m_capture_time)
     {
         Release();
         return;

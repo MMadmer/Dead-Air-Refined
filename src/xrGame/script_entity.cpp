@@ -25,7 +25,7 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "movement_manager.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 
 void ActionCallback(IKinematics* tpKinematics);
 

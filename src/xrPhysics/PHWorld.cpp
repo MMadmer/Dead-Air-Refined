@@ -16,21 +16,20 @@
 #include "debug_output.h"
 #endif
 
+#include "Include/xrAPI/IGameFont.hpp"
+#include "Include/xrAPI/IPerformanceAlert.hpp"
 #include "xrCDB/xr_area.h"
 #include "xrCore/Prof.h"
-#include "xrEngine/GameFont.h"
-#include "xrEngine/PerformanceAlert.hpp"
-#include "xrEngine/device.h"
 
 CPHWorld* ph_world = nullptr;
 
 IPHWorld* physics_world() { return ph_world; }
 
-void create_physics_world(CObjectSpace* os, IPhysicsObjects* objects)
+void create_physics_world(CObjectSpace* os, IPhysicsObjects* objects, const FrameTimes& times)
 {
     ph_world = xr_new<CPHWorld>();
     VERIFY(os);
-    ph_world->Create(os, objects);
+    ph_world->Create(os, objects, times);
 }
 
 void destroy_physics_world()
@@ -44,13 +43,14 @@ void destroy_object_space(CObjectSpace*& os) { xr_delete(os); }
 CPHWorld::CPHWorld() = default;
 CPHWorld::~CPHWorld() = default;
 
-void CPHWorld::Create(CObjectSpace* os, IPhysicsObjects* objects)
+void CPHWorld::Create(CObjectSpace* os, IPhysicsObjects* objects, const FrameTimes& times)
 {
     constexpr float fall_depth = 30.f; // under the level, before a thing is taken to be lost
 
     LoadParams();
     m_object_space = os;
     m_objects = objects;
+    m_times = &times;
     m_commander = std::make_unique<CPHCommander>();
     m_bodies = std::make_unique<Solver::World>(*os->GetStaticModel());
     m_bodies->set_gravity(Gravity());
@@ -74,10 +74,8 @@ void CPHWorld::Destroy()
 void CPHWorld::SetStep(float s)
 {
     fixed_step = s;
-    m_frame_time = Device.fTimeDelta - iFloor(Device.fTimeDelta / fixed_step) * fixed_step;
+    m_frame_time = FrameSeconds() - iFloor(FrameSeconds() / fixed_step) * fixed_step;
 }
-
-float CPHWorld::FrameSeconds() const { return Device.fTimeDelta; }
 
 void CPHWorld::SetGravity(float g)
 {
@@ -119,7 +117,7 @@ void CPHWorld::OnFrame()
 {
     stats.FrameStart();
     stats.Whole.Begin();
-    FrameStep(Device.fTimeDelta);
+    FrameStep(FrameSeconds());
     stats.Whole.End();
     stats.FrameEnd();
 }
@@ -263,12 +261,11 @@ void CPHWorld::NetRelcase(CPhysicsShell* s)
 
 void CPHWorld::AddCall(CPHCondition* c, CPHAction* a) { m_commander->add_call_threadsafety(c, a); }
 
-void CPHWorld::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
+void CPHWorld::DumpStatistics(IGameFont& font, IPerformanceAlert* alert, float frame_ms)
 {
     stats.FrameEnd();
-    const float engine = Device.GetStats().EngineTotal.result;
     const float whole = stats.Whole.result;
-    font.OutNext("Physics:      %2.2fms, %2.1f%%", whole, 100.0f * whole / engine);
+    font.OutNext("Physics:      %2.2fms, %2.1f%%", whole, 100.0f * whole / frame_ms);
     font.OutNext("- characters: %2.2fms, %u", stats.Characters.result, u32(m_characters.size()));
     font.OutNext("- solver:     %2.2fms, %u bodies", stats.Core.result, m_bodies->awake_count());
     if (alert && whole > 5.0f)

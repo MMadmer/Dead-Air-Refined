@@ -32,7 +32,7 @@
 #include "xrEngine/xr_collide_form.h"
 #include "script_game_object.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "attachment_owner.h"
 #include "attachable_item.h"
 #include "inventory_item.h"

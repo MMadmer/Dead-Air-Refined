@@ -236,7 +236,7 @@ void CLevel::OnFrame()
     // Inherited update
     inherited::OnFrame();
     VoxelGame::OnFrame();
-    g_pGamePersistent->Environment().weather.SetClock(GetEnvironmentGameDayTimeSec(), game->GetGameTimeFactor());
+    env::services().weather.SetClock(GetEnvironmentGameDayTimeSec(), game->GetGameTimeFactor());
 }
 
 void CLevel::OnViewed()

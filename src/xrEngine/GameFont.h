@@ -1,6 +1,6 @@
 #pragma once
 
-#include "xrEngine/IGameFont.hpp"
+#include "Include/xrAPI/IGameFont.hpp"
 #include "xrEngine/TextSigns.h"
 #include "xrEngine/Text/FontFaces.h"
 #include "xrCore/Text/CodePage.h"

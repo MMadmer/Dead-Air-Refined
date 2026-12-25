@@ -2,6 +2,8 @@
 
 #include "PHSoundPlayer.h"
 #include "PhysicsShellHolder.h"
+#include "xrSound/MaterialSounds.h"
+
 CPHSoundPlayer::CPHSoundPlayer(CPhysicsShellHolder* obj) { m_object = obj; }
 CPHSoundPlayer::~CPHSoundPlayer()
 {
@@ -17,8 +19,9 @@ void CPHSoundPlayer::Play(SGameMtlPair& pair, const Fvector& pos, const float vo
     m_object->PHGetLinearVell(vel);
     if (vel.square_magnitude() <= 0.01f)
         return;
-    VERIFY2(!pair.CollideSounds.empty(), pair.dbg_Name());
-    m_sound.clone(pair.next_collide_sound(), st_Effect, sg_SourceType);
+    PairSounds& sounds = material_sounds.of(pair);
+    VERIFY2(!sounds.collisions.empty(), pair.dbg_Name());
+    m_sound.clone(sounds.next_collision(), st_Effect, sg_SourceType);
     m_sound.play_at_pos(m_object, pos);
     m_sound.set_volume(volume);
 }

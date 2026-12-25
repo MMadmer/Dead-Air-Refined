@@ -36,6 +36,7 @@
 #include "xrCore/FMesh.hpp"
 #include "xrCore/Memory/Scratch.h"
 #include "xrEngine/CustomHUD.h"
+#include "xrVoxel/xrVoxel.h"
 
 namespace xray::render
 {

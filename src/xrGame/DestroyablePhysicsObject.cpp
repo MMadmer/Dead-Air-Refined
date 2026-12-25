@@ -9,7 +9,7 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrServer_Objects_ALife.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "script_game_object.h"
 #include "xrPhysics/PhysicsShell.h"

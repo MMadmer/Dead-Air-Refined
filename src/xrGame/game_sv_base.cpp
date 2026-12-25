@@ -228,7 +228,7 @@ void game_sv_GameState::SetGameTimeFactor(ALife::_TIME_ID game_time, float time_
 void game_sv_GameState::StartClock()
 {
     SetGameTimeFactor(GetGameTime(), m_time_factor);
-    GamePersistent().Environment().weather.Reset();
+    env::services().weather.Reset();
 }
 
 void game_sv_GameState::sls_default() { alife().update_switch(); }

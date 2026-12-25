@@ -2,6 +2,7 @@
 
 #include "xrCore/PostProcess/PPInfo.hpp"
 
+#include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/GameFont.h"
 #include "xrEngine/PerformanceAlert.hpp"

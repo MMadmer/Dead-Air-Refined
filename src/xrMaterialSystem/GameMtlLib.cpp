@@ -169,8 +169,10 @@ void CGameMtlLibrary::IndexPairs()
 {
     const size_t count = materials.size();
     material_pairs_rt.assign(count * count, nullptr);
+    u32 place = 0;
     for (SGameMtlPair* pair : material_pairs)
     {
+        pair->place = place++;
         const u16 first = GetMaterialIdx(pair->mtl0), second = GetMaterialIdx(pair->mtl1);
         if (first >= count || second >= count)
             continue;

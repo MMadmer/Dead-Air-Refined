@@ -1,8 +1,7 @@
 #include "stdafx.h"
 #include "xr_area.h"
 #include "ISpatial.h"
-#include "xrEngine/xr_collide_form.h"
-#include "xrEngine/xr_object.h"
+#include "ICollisionForm.h"
 #include "Intersect.hpp"
 
 #ifdef DEBUG
@@ -25,11 +24,8 @@ u32 spatial_type(rq_target tgt)
 // that window used to touch the freed form and crash, so they skip it instead.
 ICollisionForm* asked_form(ISpatial& thing, rq_target tgt, const IGameObject* ignore_object)
 {
-    IGameObject* object = thing.dcast_GameObject();
-    if (!object || object == ignore_object || object->getDestroy())
-        return nullptr;
-    ICollisionForm* form = object->GetCForm();
-    if (!form)
+    ICollisionForm* form = thing.spatial_collision();
+    if (!form || form->Owner() == ignore_object)
         return nullptr;
     const u32 kind = form->Type() == cftObject ? rqtObject | rqtObstacle : rqtShape;
     return tgt & kind ? form : nullptr;

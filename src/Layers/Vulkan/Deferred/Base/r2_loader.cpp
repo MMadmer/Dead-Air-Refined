@@ -24,7 +24,7 @@
 #include "Layers/Vulkan/Render/FProgressive.h"
 #include "Layers/Vulkan/Render/FTreeVisual.h"
 #include "xrEngine/Environment.h"
-#include "xrEngine/WindVegSound.h"
+#include "xrEngine/env/WindVegSound.h"
 #include "Layers/Vulkan/Deferred/da_smap_cache.h"
 #include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
@@ -209,7 +209,7 @@ void CRender::LoadGeometry()
 // The level's trees by their roots, for whoever has no visuals to look at (the plants' sound, the bake of the snow).
 void CRender::PublishTrees()
 {
-    auto& tree_out = g_pGamePersistent->Environment().level_trees;
+    auto& tree_out = env::services().level_trees;
     tree_out.clear();
     u32 rigid = 0, lying = 0;
     // -wvdbg: what the tree shader is bending, per level shader entry ("blender/texture"):
@@ -294,10 +294,10 @@ void CRender::level_Unload()
     // the published tree list points into this level's visuals - gone with them
     if (g_pGamePersistent)
     {
-        g_pGamePersistent->Environment().level_trees.clear();
+        env::services().level_trees.clear();
         env::feedback().green = 0.f;
-        if (g_pGamePersistent->Environment().eff_WindVeg)
-            g_pGamePersistent->Environment().eff_WindVeg->OnLevelUnload();
+        if (env::services().eff_WindVeg)
+            env::services().eff_WindVeg->OnLevelUnload();
     }
 
     if (!g_pWorld)

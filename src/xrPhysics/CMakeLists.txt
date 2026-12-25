@@ -152,8 +152,9 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\PHNet"
     FILES
-    ../xrServerEntities/PHNetState.cpp
-    ../xrServerEntities/PHNetState.h
+    PHNetState.cpp
+    PHNetState.h
+    PHSynchronize.h
 )
 
 target_sources_grouped(
@@ -247,8 +248,8 @@ target_sources_grouped(
     PHItemList.h
     PHWorld.cpp
     PHWorld.h
-    ph_ice.cpp
     ph_ice.h
+    ph_wind.h
     PHWorldScript.cpp
 )
 

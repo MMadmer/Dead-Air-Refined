@@ -8,7 +8,6 @@
 #include "xrEngine/CameraBase.h"
 #include "xrEngine/Effector.h"
 #include "xrEngine/EffectorPP.h"
-#include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Render.h"
 
@@ -419,7 +418,7 @@ void CameraRig::run_picture()
 void CameraRig::update(const CCameraBase& camera, ViewOf whose)
 {
     CameraPose pose = camera.pose;
-    pose.far_plane = env::frame().weather.far_plane;
+    pose.far_plane = xray::weather::FarPlane();
     const bool turns_at_once = camera.m_Flags.test(CCameraBase::flDirectionRigid);
     const bool stands_at_once = camera.m_Flags.test(CCameraBase::flPositionRigid);
     update(pose, &camera, whose,

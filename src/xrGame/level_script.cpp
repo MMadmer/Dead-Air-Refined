@@ -95,17 +95,17 @@ CScriptGameObject* get_object_by_name(LPCSTR caObjectName)
 
 CScriptGameObject* get_object_by_id(u16 id) { return found_by_scripts(Level().Objects.net_Find(id)); }
 
-LPCSTR get_weather() { return g_pGamePersistent->Environment().weather.Name().c_str(); }
+LPCSTR get_weather() { return env::services().weather.Name().c_str(); }
 void set_weather(pcstr const weather_name, const bool forced)
 {
     if (!Device.editor_mode())
-        g_pGamePersistent->Environment().weather.SetCycle(weather_name, forced);
+        env::services().weather.SetCycle(weather_name, forced);
 }
 
 bool set_weather_fx(pcstr const weather_name)
 {
     if (!Device.editor_mode())
-        return g_pGamePersistent->Environment().weather.PlayEffect(weather_name);
+        return env::services().weather.PlayEffect(weather_name);
 
     return false;
 }
@@ -113,19 +113,19 @@ bool set_weather_fx(pcstr const weather_name)
 bool start_weather_fx_from_time(pcstr const weather_name, const float time)
 {
     if (!Device.editor_mode())
-        return g_pGamePersistent->Environment().weather.PlayEffectFrom(weather_name, time);
+        return env::services().weather.PlayEffectFrom(weather_name, time);
 
     return false;
 }
 
-bool is_wfx_playing() { return g_pGamePersistent->Environment().weather.EffectPlays(); }
-float get_wfx_time() { return g_pGamePersistent->Environment().weather.EffectTimeLeft(); }
-void stop_weather_fx() { g_pGamePersistent->Environment().weather.StopEffect(); }
+bool is_wfx_playing() { return env::services().weather.EffectPlays(); }
+float get_wfx_time() { return env::services().weather.EffectTimeLeft(); }
+void stop_weather_fx() { env::services().weather.StopEffect(); }
 // The timeline of the weather effect that plays (docs/dead-air/WEATHER.md, "Timelines") at a place of the level, or where the
 // eye is.
 pcstr timeline_phase_at(Fvector place)
 {
-    const env::Weather& weather = g_pGamePersistent->Environment().weather;
+    const env::Weather& weather = env::services().weather;
     const env::Timeline* storm = weather.Storm();
     const env::Timeline::Phase* phase = storm ? storm->At(weather.StormTime(place)) : nullptr;
     return phase ? phase->name.c_str() : "";
@@ -134,7 +134,7 @@ pcstr timeline_phase() { return timeline_phase_at(Device.vCameraPosition); }
 // The seconds until a phase begins there, negative since it has; math.huge while nothing that has the phase plays.
 float timeline_time_to_at(pcstr phase, Fvector place)
 {
-    const env::Weather& weather = g_pGamePersistent->Environment().weather;
+    const env::Weather& weather = env::services().weather;
     const env::Timeline* storm = weather.Storm();
     const env::Timeline::Phase* wanted = storm ? storm->Find(phase) : nullptr;
     return wanted ? (wanted->begin - weather.StormTime(place)) / std::max(weather.Factor(), EPS_L) : std::numeric_limits<float>::infinity();
@@ -142,7 +142,7 @@ float timeline_time_to_at(pcstr phase, Fvector place)
 float timeline_time_to(pcstr phase) { return timeline_time_to_at(phase, Device.vCameraPosition); }
 float timeline_value_at(pcstr track, Fvector place)
 {
-    const env::Weather& weather = g_pGamePersistent->Environment().weather;
+    const env::Weather& weather = env::services().weather;
     const env::Timeline* storm = weather.Storm();
     return storm ? storm->Value(track, weather.StormTime(place)) : 0.f;
 }
@@ -199,7 +199,7 @@ void change_game_time(u32 days, u32 hours, u32 mins)
         u32 value = days * 86400 + hours * 3600 + mins * 60;
         float fValue = static_cast<float>(value);
         value *= 1000; // msec
-        g_pGamePersistent->Environment().weather.Skip(fValue);
+        env::services().weather.Skip(fValue);
         Level().Server->GetGameState()->alife().time_manager().change_game_time(value);
     }
 }
@@ -219,14 +219,14 @@ float low_cover_in_direction(u32 level_vertex_id, const Fvector& direction)
 }
 
 float rain_factor() { return env::frame().weather.rain_density; }
-float get_rain_volume() { return g_pGamePersistent->Environment().GetRainVolume(); }
+float get_rain_volume() { return env::services().GetRainVolume(); }
 // The rain arriving at the head - density times sky cover - with none of the daylight term
 // get_rain_volume carries. That one is a sound level tuned for scripts that turn it into
 // radiation and campfire dousing, and it dies at night on purpose; a thing the rain physically
 // wets wants this one.
-float get_rain_exposure() { return g_pGamePersistent->Environment().GetRainExposure(); }
-float get_season_k() { return g_pGamePersistent->Environment().season; }
-void set_season_k(float value) { g_pGamePersistent->Environment().SetSeason(value); }
+float get_rain_exposure() { return env::services().GetRainExposure(); }
+float get_season_k() { return env::services().season; }
+void set_season_k(float value) { env::services().SetSeason(value); }
 // The time of year the world shows (r__season, docs/dead-air/SEASONS.md): the day of a 365-day year,
 // 0 = 1 January 00:00, continuous; and the choice, 0 = the computer's calendar, 1..12 = a month, 13 = the game's.
 float season_day() { return da_season_day(); }
@@ -409,7 +409,7 @@ void remove_calls_for_object(const luabind::object& lua_object)
     Level().ph_commander_scripts().remove_calls(&c);
 }
 
-CEnvironment* environment() { return (g_pGamePersistent->pEnvironment); }
+CEnvironment* environment() { return &env::services(); }
 CEnvDescriptor* current_environment(CEnvironment* self) { return &self->weather.now; }
 
 // ---- The wind service, for scripts. ---------------------------------------------------------

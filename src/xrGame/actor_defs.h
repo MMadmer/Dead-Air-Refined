@@ -1,5 +1,5 @@
 #pragma once
-#include "PHSynchronize.h"
+#include "xrPhysics/PHSynchronize.h"
 #include "xrServer_Space.h"
 #include "xrCommon/misc_math_types.h"
 

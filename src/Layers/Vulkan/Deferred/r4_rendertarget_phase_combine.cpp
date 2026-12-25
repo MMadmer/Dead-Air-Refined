@@ -194,7 +194,7 @@ void CRenderTarget::pass_combine(FrameEnd& end)
     // draw skybox
     {
         CGpuTimerScope gpu_clouds(CGpuTimers::Clouds);
-        g_pGamePersistent->Environment().RenderSky();
+        env::services().RenderSky();
 
         // The deck: a full-screen pass over the sky pixels, in place of the stock cloud dome
         // (whose cap never reached the zenith). See r4_rendertarget_phase_clouds.cpp.
@@ -553,7 +553,7 @@ void CRenderTarget::pass_display(FrameEnd& end)
     {
         // XMS: the modules' glows, under the lens flares
         xms_glows_render();
-        g_pGamePersistent->Environment().RenderFlares(); // lens-flares
+        env::services().RenderFlares(); // lens-flares
     }
 }
 
