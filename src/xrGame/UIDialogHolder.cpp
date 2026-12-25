@@ -436,16 +436,16 @@ void CDialogHolder::OnFrame()
     {
         wnd->Update();
     }
-    // else
+    // What a window's Update opens waits in the other list, what it closes is only disabled: the walk goes on over both.
+    for (const dlgItem& item : m_dialogsToRender)
     {
-        xr_vector<dlgItem>::iterator it = m_dialogsToRender.begin();
-        for (; it != m_dialogsToRender.end(); ++it)
-            if ((*it).enabled && (*it).wnd->IsEnabled())
-                (*it).wnd->Update();
+        if (item.enabled && item.wnd->IsEnabled())
+            item.wnd->Update();
     }
 
+    // Asked again: an Update may have closed the window that was on top, or ended it.
     if (m_is_foremost)
-        UI().Focus().Update(wnd);
+        UI().Focus().Update(TopInputReceiver());
 
     m_b_in_update = false;
     if (!m_dialogsToRender_new.empty())
@@ -461,10 +461,19 @@ void CDialogHolder::OnFrame()
 
 void CDialogHolder::CleanInternals()
 {
-    while (!m_input_receivers.empty())
-        m_input_receivers.pop_back();
-
-    m_dialogsToRender.clear();
+    m_input_receivers.clear();
+    m_dialogsToRender_new.clear();
+    // A script starts or loads a game from a window's Update, and the menu goes while OnFrame walks the list.
+    if (m_b_in_update)
+    {
+        for (dlgItem& item : m_dialogsToRender)
+        {
+            item.wnd = nullptr;
+            item.enabled = false;
+        }
+    }
+    else
+        m_dialogsToRender.clear();
     GetUICursor().Hide();
 }
 
