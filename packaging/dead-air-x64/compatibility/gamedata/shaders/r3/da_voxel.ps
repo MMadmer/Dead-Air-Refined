@@ -307,7 +307,7 @@ f_deffer	main	(p_voxel I)
 	}
 
 	// ---- Under the grass: the season's colour, the litter, the tufts' shade ----
-	float sky_open = 1.0f;
+	float sky_open = 1.0f, litter_dry = 1.0f;
 	[branch] if (da_gtint.y > 0.001f && below < 0.5f)
 	{
 		const float2 cover_uv = I.pw.xz * da_gcover_xf.xy + da_gcover_xf.zw;
@@ -346,6 +346,7 @@ f_deffer	main	(p_voxel I)
 		D.rgb = lerp(D.rgb, litter, lerp(0.65f, 0.85f, under) * g_near * da_gcanopy[gp].w);
 		D.rgb *= 1.0f - max(lerp(0.25f, 0.1f, under) * g_near * da_gcanopy_ref[gp].w * spread, foot);
 		G *= lerp(1.0f, saturate(1.0f - dist / max(da_gtint2.z, 1.0f)), cover);
+		litter_dry = da_wet_litter(cover, grain);
 	}
 
 	// ---- Rain: damp ground and puddles (deffer_impl_flat.ps) ----
@@ -367,6 +368,7 @@ f_deffer	main	(p_voxel I)
 			G = lerp(G, max(G, saturate(da_puddle_look.x)), PDL.mask);
 		}
 	}
+	G *= litter_dry;
 	da_gbuf_ground = PDL.mask > 0.001f ? 1u : 0u;
 
 	const float4 Ne = float4(normalize(Nv), hemi * H_TERR);

@@ -6007,7 +6007,9 @@ on; all of it off with `r3_dynamic_wet_surfaces`):
   ground meets them - under a roof's edge too - and the ground under a roof's edge is wetter and carries more rings.
 - **2: the glint** (`da_wet_glint.h`): a film of water adds a second, narrow highlight of the sun, the moon and the
   lamps to what lies under the open sky. It is part of `da_spec_ggx` (`lmodel.h`), so every light that uses the light
-  model has it. The film is gone about a minute after the rain.
+  model has it. The film is gone about a minute after the rain. The ground under a stand of grass holds no
+  film (`da_wet_litter`, `da_wetness.h`): its passes write no gloss there while it is wet, and a surface without gloss
+  takes neither the layer's shine nor the glint.
 - `r__puddles_force 1` shows all three at once, without a rain.
 
 ## Local exposure

@@ -27,6 +27,17 @@
 //   w - rain falling right now, 0..1
 static const float4 da_wetness = da_frame.da_wetness;
 
+// Under the grass lies the stand's litter, matted leaves and straw: it drinks the water and holds no film. The ground's
+// passes write no gloss there while it is wet (da_wet_litter: what is left of the ground's own), and a surface without
+// any takes none from the film (da_film_holds: the wet pass, the glint of the lights). Otherwise the bare earth's shine
+// came through the blades, which neither the sheen nor the glint knows of. cover: the stand's; grain: the light and dark
+// of the soil, whose hollows the litter fills first.
+float da_wet_litter(float cover, float grain)
+{
+	return cover > lerp(0.05f, 0.3f, grain) ? saturate(1.0f - 20.0f * da_wetness.x) : 1.0f;
+}
+float da_film_holds(float gloss) { return gloss * 255.0f > 0.5f ? 1.0f : 0.0f; }
+
 // x - fill-map placement on/off (r__puddle_fill), y - rain ring layers (r__rain_quality),
 // z - ripple amplitude (r__puddles_ripple), w - the ring clock IN RING CYCLES, wrapped on the
 // CPU at 2048 (cl_da_wet_params in r2.cpp).

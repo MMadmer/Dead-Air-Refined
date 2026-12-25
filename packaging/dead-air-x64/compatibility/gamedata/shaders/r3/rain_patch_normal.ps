@@ -434,7 +434,9 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, float4 Color : COLOR,
     // mirrors those with water's fresnel, and their gloss was the specular model's f0 of 0.16 on top (lmodel.h), a
     // sixth of a bright overcast in every puddle seen from above - a wet meadow read as snow.
     const float not_viewmodel = viewmodel ? 0.0 : 1.0;
-    const float gloss_add = max(da_wetness.x * wetness * streaks * (0.20 + 0.08 * drip), puddle_shine * 0.50) * cont * not_viewmodel;
+    // Neither shows on the litter under the grass (da_wetness.h): the hollows of the rain map lie there as well.
+    const float film = da_wetness.x * wetness * streaks * (0.20 + 0.08 * drip);
+    const float gloss_add = max(film, puddle_shine * 0.50) * da_film_holds(gbd.gloss) * cont * not_viewmodel;
 
     // The normal's length carries the finished gloss (0.5 none, 1 full); alpha carries the
     // finished albedo multiplier. Two independent numbers, neither recovered by inverting the
