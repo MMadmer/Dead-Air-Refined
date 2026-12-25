@@ -5598,7 +5598,9 @@ on the loading screen, anywhere.
 - **The game's list** is `configs\dead_air_x64_sound_rights.ltx`, `[copyrighted]`: one line per sound name or
   mask (`*` is any run of characters), a bare line for none, `= <sound name>` for a replacement. It is read once,
   when the sound engine starts, through the config reader: a module's `#file dead_air_x64_sound_rights.ltx` patch
-  adds to it. No file is an empty list. The log says what there is:
+  adds to it. No file is an empty list. It holds the original game's
+  music whose owners gave no permission for it, by author and title; the levels' tracks in it have replacements out of
+  the music of the S.T.A.L.K.E.R. games. The log says what there is:
   `* [streamer] copyrighted: <n> line(s) of the game's list, <m> sound(s) of modules by their descriptions`.
 - **The switch** is the console variable `snd_streamer_mode` (0 or 1, 0 by default), saved with the player's sound
   options; Options > Sound shows it as a check (the row `streamer_mode` of `dead_air_x64_sound_options.ltx`).
@@ -5612,7 +5614,8 @@ on the loading screen, anywhere.
   `~ [streamer] <name>: copyrighted - not played` or `... - <replacement> plays in its place`.
 - **The music of the loading screen and the menus** passes a copyrighted track over, or plays its replacement, and
   takes the next; with none left it is silent. The radios' scripts do the same with their tracks and playlists
-  (`docs\dead-air\RADIO.md`).
+  (`docs\dead-air\RADIO.md`). A level's own music (`music_tracks` of its section) is chosen among the tracks that
+  may play or have a replacement: a refused one costs no pause.
 - **Scripts:** `xms.streamer_mode()` -> boolean; `xms.sound_copyrighted(name)` -> boolean;
   `xms.sound_replacement(name)` -> the replacement's sound name, or nil (also when the replacement is copyrighted
   itself). They exist where the `xms` table does - with at least one module enabled; feature-test with

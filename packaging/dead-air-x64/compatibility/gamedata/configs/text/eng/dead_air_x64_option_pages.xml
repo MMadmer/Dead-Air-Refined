@@ -133,7 +133,7 @@
 		<text>Radio station</text>
 	</string>
 	<string id="st_da_x64_sound_hint_streamer_mode">
-		<text>Copyrighted music does not play: radios skip such tracks or play a replacement. For streams and videos.</text>
+		<text>Copyrighted music does not play on locations or on radios: a replacement plays, or the track is skipped. For streams and videos.</text>
 	</string>
 	<string id="st_da_x64_sound_hint_radio_station">
 		<text>What the radios of the world play: all music, the game's own, or one playlist of a module.</text>

@@ -10,18 +10,125 @@
 ;                          a bare line has none, and the sound is simply not played
 ; Case and the direction of the slashes do not matter. A module's #file patch of this file adds to it.
 ;
-; What is here, and why:
-;   music\radio\*          the radio's music (play_radio_dar2), commercial recordings by the game
-;                          author's word
-;   radio\01\*             the level radios' music (common_radio): the same 45 recordings as
-;                          music\radio\music_<n>, byte for byte
-;   radio\<artist_title>   named after their performers and titles: Eduard Artemyev's "Meditation",
-;                          FireLake's "Dirge for the Planet", "Razom nas bahato", Vulgargrad's "Alkogolik"
+; What is here, and why: the music of the original game that its owners sell and gave no permission for,
+; its author and title above its line. A recording is identified by its sound; day\amb02, 05, 06 and
+; undergrnd_01 by the mod's published track lists and the lengths. Not here, for it may play:
+;   the music of the S.T.A.L.K.E.R. games themselves, which their owner lets fan works use;
+;   FugaSatanae's "Shadows", "Cellardoor" and "Behind the Mirror" (night_amb01, 05, 06), CC BY-ND 3.0
+;   (docs/dead-air/ASSET_CREDITS.md).
+; The music of the levels, the camp guitar and the credits have replacements out of the first group, of a
+; like loudness: a level is not left silent. The radios have none: they pass over what may not play.
 
 [copyrighted]
+; The radios. radio\01 is the level radios' music (common_radio), the same 45 recordings as music\radio\music_<n>
 music\radio\*
 radio\01\*
+; Eduard Artemyev - Meditation
 radio\edward_artemiev_meditation
+; FireLake - Dirge for the Planet
 radio\firelake_dirge_the_planet
+; Greenjolly - Razom nas bahato
 radio\razom_nas_bahato
+; VulgarGrad - Alkogolik
 radio\vulgargrad_alkoholik
+
+; The music of the levels by day
+; Desiderii Marginis - Passing Bell
+music\day\amb01 = music\amb21
+; Kammarheit - Citadel
+music\day\amb02 = music\amb02
+; Desiderii Marginis - The Scattering
+music\day\amb03 = music\amb13
+; Phragments - The Iron Well
+music\day\amb04 = music\amb01
+; Adonai Atrophia - Ain Soph Aur
+music\day\amb05 = music\amb05
+; Altarmang - Saiph
+music\day\amb06 = music\amb03
+; Phragments - Defiance
+music\day\amb07 = music\amb06
+; Atrium Carceri & Cities Last Broadcast - Prepare the Stage of Night
+music\day\amb08 = music\amb04
+music\night\night_amb_07 = music\amb04
+; IWICD - The Silent Song
+music\day\amb09 = music\amb17
+; Thomas Koner - Nuuk (Air)
+music\day\amb11 = music\amb21
+; Northumbria - Low Sun II
+music\day\amb12 = music\amb02
+; Northumbria - Ostara's Return
+music\day\amb13 = music\amb01
+; Atrium Carceri & Cities Last Broadcast - End of the Century
+music\day\amb14 = music\amb04
+; Northumbria - Sunstone
+music\day\amb15 = music\amb05
+; Northumbria - Low Sun II
+music\day\amb17 = music\amb06
+; Poemme - The Park at Night
+music\day\amb18 = music\amb16
+; Kammarheit - Spatium
+music\day\amb19 = music\amb03
+; Atrium Carceri & Cities Last Broadcast - House of Tinctures
+music\day\amb20 = music\amb17
+
+; The music of the levels at night and underground
+; Phragments - Into Nothing
+music\night\night_amb02 = music\amb07
+; Phragments - Into Nothing
+music\night\night_amb_02 = music\amb07
+; Phragments - Defiance
+music\night\night_amb03 = music\amb08
+music\night\night_amb_03 = music\amb08
+; Markus Guentner - Cavus
+music\night\night_amb04 = music\amb15
+; Lustmord - Heresy, Part I
+music\night\night_amb_04 = music\amb12
+; Desiderii Marginis - Vertigo
+music\night\night_amb07 = music\amb20
+; IWICD - Everything Dissolves in Time
+music\night\night_amb_08 = music\amb09
+; Hezaliel - Chtulhu
+music\night\night_amb09 = music\amb09
+; Archean Nights - Essence of Archean Darkness
+music\night\night_amb10 = music\amb10
+; Archean Nights - Essence of Archean Darkness
+music\night\night_amb11 = music\amb11
+; Iurta - Organic Units
+music\night\night_amb12 = music\amb12
+; Hymnambulae - Totemdjur
+music\underground\undergrnd_01 = music\amb12
+; Archean Nights - Essence of Archean Darkness
+music\underground\undergrnd_05 = music\amb10
+
+; The songs of the mercenaries' camp guitar: Alexander Rosenbaum
+characters_voice\human_02_custom\killer\music\guitar_1 = characters_voice\human_02_custom\killer\music\guitar_11
+characters_voice\human_03_custom\killer\music\guitar_1 = characters_voice\human_02_custom\killer\music\guitar_11
+characters_voice\human_02_custom\killer\music\guitar_3 = characters_voice\human_02_custom\killer\music\guitar_13
+characters_voice\human_03_custom\killer\music\guitar_3 = characters_voice\human_02_custom\killer\music\guitar_13
+characters_voice\human_02_custom\killer\music\guitar_4 = characters_voice\human_02_custom\killer\music\guitar_12
+characters_voice\human_03_custom\killer\music\guitar_4 = characters_voice\human_02_custom\killer\music\guitar_12
+
+; The credits: Trentemoller - Blood in the Streets
+music\credits = music\limansk
+
+; The songs of the bases' radios and of the megaphones
+; Pyotr Kirichek - Fizkulturnaya boyevaya
+ambient\special\duty_base_radio_1
+; Samotsvety - Uvezu tebya ya v tundru
+ambient\special\duty_base_radio_2
+; Aida Vedishcheva - Pomogi mne
+ambient\special\freedom_base_radio_1
+; Anna German - Kogda tsveli sady
+ambient\special\garbage_bandits_radio_1
+; FireLake - Dirge for the Planet
+ambient\megaphones\megafon_music_1
+; FireLake - Dirge for the Planet
+ambient\megaphones\megafon_music_2
+; Addaraya - Gurza Dreaming
+radio_music_1
+; Tito & Tarantula - Angry Cockroaches
+radio_music_2
+
+; The radio's cuts of the songs of radio\01, and Infected Mushroom
+characters_voice\scenario\music_objects\*_radiomix
+characters_voice\scenario\music_objects\*_radio_im_*

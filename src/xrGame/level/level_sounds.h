@@ -42,6 +42,8 @@ struct SMusicTrack
 public:
     void Load(LPCSTR fn, LPCSTR params);
     BOOL in(u32 game_time);
+    // Not a track the streamer mode would refuse.
+    bool admitted() const;
     bool IsPlaying() const;
     void Play();
     void Stop();

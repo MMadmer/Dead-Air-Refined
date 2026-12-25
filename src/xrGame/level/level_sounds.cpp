@@ -133,6 +133,17 @@ BOOL SMusicTrack::in(u32 game_time)
     return res;
 }
 
+bool SMusicTrack::admitted() const
+{
+    if (!psSoundStreamerMode)
+        return true;
+    const auto plays = [](const ref_sound& sound) {
+        const CSound_source* source = sound._handle();
+        return source && (!snd_copyrighted(source->file_name()) || !snd_replacement(source->file_name()).empty());
+    };
+    return plays(m_SourceStereo) || (plays(m_SourceLeft) && plays(m_SourceRight));
+}
+
 void SMusicTrack::Play()
 {
     m_SourceStereo.play_at_pos(nullptr, Fvector().set(0.0f, 0.0f, 0.0f), sm_2D | sm_IgnoreTimeFactor);
@@ -272,7 +283,7 @@ void CLevelSoundManager::Update()
                 if (T.IsPlaying())
                     T.Stop();
 
-                if (T.in(game_time))
+                if (T.in(game_time) && T.admitted())
                     indices.push_back(k);
             }
             // Any but the one that has just been heard.
