@@ -25,8 +25,11 @@ void da_wet_film_pixel(gbuffer_data gbd)
 		da_px_film = da_wet_film.x * saturate((gbd.hemi - 0.30f) * 2.2f) * saturate((dot(gbd.N, da_wet_film.yzw) - 0.5f) * 2.5f);
 }
 
-// GGX over water's reflectance of 2 %, alpha^2 0.008 with the pixel's own spread (spread: da_spec_aa_a2), and a knee
-// in place of the peak: a wet road glistens, it does not flare.
+// GGX over water's reflectance of 2 %, alpha^2 0.008 with the pixel's own spread (spread: da_spec_aa_a2). The answer is a
+// share of the light's specular strength, which is several times its colour (u_diffuse2s), so the peak is held at about
+// the colour itself: the scene keeps far more light than a display shows, and what is brighter comes white through the
+// haze and the antialiasing. The curve bends late, or the grazing view and the spread of a far slope reach the peak all
+// over it: a wet road glistens, it does not flare.
 float da_wet_glint(float spread, float nh, float nv, float nl, float lh)
 {
 	[branch] if (da_px_film <= 0.0f)
@@ -37,7 +40,7 @@ float da_wet_glint(float spread, float nh, float nv, float nl, float lh)
 	const float fc = 1.0f - lh;
 	const float fc2 = fc * fc;
 	const float x = a2 / (d * d) * vis * (0.02f + 0.98f * fc2 * fc2 * fc) * nl;
-	return da_px_film * 0.4f * x / (1.0f + 0.5f * x);
+	return da_px_film * 0.12f * x / (8.0f + x);
 }
 
 #endif // DA_WET_GLINT_H
