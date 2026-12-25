@@ -13,15 +13,9 @@ public:
     u32 t_min{20}; // the shortest time between two turns, ms
     u32 t_max{1000}; // half of it and half a second are the longest one
     u32 slot{no_slot}; // the scheduler's own
-#ifdef DEBUG
-    u32 dbg_update_shedule{};
-#endif
 
     // The time to the next turn: the scale leads from the shortest one, 0, to the longest one, 1.
     [[nodiscard]] u32 Period(float scale) const;
-#ifdef DEBUG
-    void check_turn(const ISheduled& owner);
-#endif
 };
 
 class XR_NOVTABLE ISheduled
@@ -54,9 +48,6 @@ public:
     SchedulerData& GetSchedulerData() override { return shedule; }
     void shedule_Update(u32) override
     {
-#ifdef DEBUG
-        shedule.check_turn(*this);
-#endif
     }
 
 protected:

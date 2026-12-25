@@ -59,32 +59,6 @@ void SPHNetState::net_Export(NET_Packet& P)
     P.w_vec4(*((Fvector4*)&quaternion));
     P.w_u8((u8)enabled);
 }
-template <typename src>
-void SPHNetState::read(src& P)
-{
-    linear_vel = P.r_vec3();
-    angular_vel.set(0.f, 0.f, 0.f); // P.r_vec3(angular_vel);
-    force.set(0.f, 0.f, 0.f); // P.r_vec3(force);
-    torque.set(0.f, 0.f, 0.f); // P.r_vec3(torque);
-    position = P.r_vec3();
-    *((Fvector4*)&quaternion) = P.r_vec4();
-    previous_quaternion.set(quaternion); // P.r_vec4(*((Fvector4*)&previous_quaternion));
-    enabled = !!P.r_u8();
-}
-
-void SPHNetState::net_Import(NET_Packet& P) { read(P); }
-void SPHNetState::net_Import(IReader& P) { read(P); }
-void SPHNetState::net_Save(NET_Packet& P) { net_Export(P); }
-void SPHNetState::net_Load(NET_Packet& P)
-{
-    net_Import(P);
-    previous_position.set(position);
-}
-void SPHNetState::net_Load(IReader& P)
-{
-    net_Import(P);
-    previous_position.set(position);
-}
 void SPHNetState::net_Save(NET_Packet& P, const Fvector& min, const Fvector& max)
 {
     w_vec_q8(P, position, min, max);

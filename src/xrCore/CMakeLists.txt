@@ -144,7 +144,6 @@ target_sources_grouped(
     NAME "FMesh"
     FILES
     BoneSet.h
-    FMesh.cpp
     FMesh.hpp
     MotionFlags.h
 )
@@ -319,7 +318,6 @@ target_sources_grouped(
     FTimer.cpp
     FrameClock.h
     FTimer.h
-    xr_shortcut.h
     xrCore.cpp
     xrCore.h
 )
@@ -363,8 +361,6 @@ target_sources_grouped(
     _vector3d.h
     _vector3d_ext.h
     _vector4.h
-    dump_string.cpp
-    dump_string.h
     math_constants.h
     vector.h
     xr_types.h
@@ -430,7 +426,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "PCH"
     FILES
-    stdafx.cpp
     stdafx.h
 )
 
@@ -488,6 +483,15 @@ target_sources_grouped(
     NAME "Threading\\Util"
     FILES
     Threading/ThreadUtil.h
+)
+
+target_sources_grouped(
+    TARGET xrCore
+    NAME "Simd"
+    FILES
+    Simd/Kernels.cpp
+    Simd/Kernels.h
+    Simd/Lanes.h
 )
 
 target_sources_grouped(

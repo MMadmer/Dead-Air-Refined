@@ -13,9 +13,6 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "object/CharacterPhysicsSupport.h"
-#ifdef DEBUG
-#include "level/level_debug.h"
-#endif
 
 #include "level/trajectories.h"
 #include "xrPhysics/PHCharacter.h"
@@ -586,12 +583,6 @@ bool CControlJump::jump_intersect_geometry(Fvector const& target, IGameObject* c
     collide::rq_results temp_rq_results;
     xr_vector<trajectory_pick>* pass_jump_picks = nullptr;
     xr_vector<Fvector>* pass_collide_tris = nullptr;
-#ifdef DEBUG
-    xr_vector<trajectory_pick> jump_picks;
-    pass_jump_picks = &jump_picks;
-    xr_vector<Fvector> collide_tris;
-    pass_collide_tris = &collide_tris;
-#endif // #ifdef DEBUG
 
     Fvector const sizes = {0.8f, 1.4f, 0.8f};
 
@@ -606,18 +597,8 @@ bool CControlJump::jump_intersect_geometry(Fvector const& target, IGameObject* c
     if (trajectory_intersects_geometry(leap->duration(), traj_start, traj_target, leap->velocity(0.f), collide_position,
             m_object, ignored_object, temp_rq_results, pass_jump_picks, pass_collide_tris, sizes))
     {
-#ifdef DEBUG
-        m_object->m_jump_picks = std::move(jump_picks);
-        m_object->m_jump_collide_tris = std::move(collide_tris);
-#endif // #ifdef DEBUG
-
         return true;
     }
-
-#ifdef DEBUG
-    m_object->m_jump_picks = std::move(jump_picks);
-    m_object->m_jump_collide_tris = std::move(collide_tris);
-#endif // #ifdef DEBUG
 
     return false;
 }

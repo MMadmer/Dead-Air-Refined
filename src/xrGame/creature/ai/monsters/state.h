@@ -9,10 +9,6 @@
 #include "creature/ai/monsters/control_com_defs.h"
 #include "creature/ai/monsters/ai_monster_defs.h"
 
-#ifdef DEBUG
-#include "base/debug_text_tree.h"
-#endif
-
 class CBaseMonster;
 
 inline TTime xr_current_time() { return Device.dwTimeGlobal; }
@@ -58,10 +54,6 @@ public:
     EMonsterState get_state_type() const;
 
     TTime time_started() const { return time_state_started; }
-
-#ifdef DEBUG
-    void add_debug_info(debug::text_tree& root_s) const;
-#endif
 
 protected:
     void select_state(u32 new_state_id);

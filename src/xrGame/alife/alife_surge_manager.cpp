@@ -17,12 +17,6 @@
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_ALife.h"
 
-#ifdef DEBUG
-#include "base/ai_debug.h"
-#include "base/ai_space.h"
-#include "alife/alife_graph_registry.h"
-#endif
-
 using namespace ALife;
 
 CALifeSurgeManager::~CALifeSurgeManager() {}
@@ -40,17 +34,7 @@ void CALifeSurgeManager::spawn_new_spawns()
         VERIFY3(spawn, spawns().spawns().vertex(*I)->data()->object().name(),
             spawns().spawns().vertex(*I)->data()->object().name_replace());
 
-#ifdef DEBUG
-        CTimer timer;
-        timer.Start();
-#endif
         create(object, spawn, *I);
-#ifdef DEBUG
-        if (psAI_Flags.test(aiALife))
-            Msg("LSS : SURGE : SPAWN : [%s],[%s], level %s, time %f ms", spawn->s_name.c_str(), spawn->name_replace(),
-                ai().game_graph().header().level(ai().game_graph().vertex(spawn->m_tGraphID)->level_id()).name().c_str(),
-                timer.GetElapsed_sec() * 1000.f);
-#endif
     }
 }
 

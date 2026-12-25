@@ -7,23 +7,8 @@
 CUIProgressShape::CUIProgressShape() : CUIStatic("CUIProgressShape") {}
 
 void CUIProgressShape::SetPos(float pos) { m_stage = pos; }
-void CUIProgressShape::SetPos(int pos, int max)
-{
-    m_stage = float(pos) / float(max);
-    if (m_bText)
-    {
-        CUIStatic* origin = m_pTexture ? m_pTexture : this;
-        string256 buff;
-        origin->SetText(xr_itoa(pos, buff, 10));
-    }
-}
 
 void CUIProgressShape::SetTextVisible(bool b) { m_bText = b; }
-void make_rot_pos(Fvector2& pt, float sin_a, float cos_a, float R1, float R2)
-{
-    pt.x = -R1 * sin_a;
-    pt.y = -R2 * cos_a;
-}
 
 void make_rot_tex(Fvector2& pt, float src, float sin_a, float cos_a)
 {

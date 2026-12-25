@@ -19,10 +19,6 @@
 #include "alife/xrServer_Objects.h"
 #include "alife/xrServer_Objects_Abstract.h"
 
-#ifdef DEBUG
-#include "base/PHDebug.h"
-#include "xrEngine/ObjectDump.h"
-#endif
 BOOL dbg_draw_doors = false;
 CPhysicObject::CPhysicObject()
     : m_type(epotBox), m_mass(10.f), m_collision_hit_callback(nullptr),
@@ -124,10 +120,6 @@ void CPhysicObject::RunStartupAnim(CSE_Abstract* D)
             R_ASSERT(visual);
             R_ASSERT2(visual->startup_animation.c_str(), "no startup animation");
 
-            VERIFY2((!!PKinematicsAnimated->LL_MotionID(visual->startup_animation.c_str()).valid()),
-                (make_string(" animation %s not faund ", visual->startup_animation.c_str()) +
-                    dbg_object_base_dump_string(this))
-                    .c_str());
             m_anim_blend = m_anim_script_callback.play_cycle(PKinematicsAnimated, visual->startup_animation);
         }
         smart_cast<IKinematics*>(Visual())->CalculateBones_Invalidate();
@@ -136,10 +128,6 @@ void CPhysicObject::RunStartupAnim(CSE_Abstract* D)
 }
 IC bool check_blend(const BlendRef& b, LPCSTR name, LPCSTR sect, LPCSTR visual)
 {
-#ifdef DEBUG
-    if (!b)
-        Msg(" ! can not control anim - model is not animated name[%s] sect[%s] visual[%s]", name, sect, visual);
-#endif
     return !!b;
 }
 void CPhysicObject::run_anim_forward()
@@ -179,13 +167,6 @@ void CPhysicObject::anim_time_set(float time)
         return;
     if (time < 0.f || time > m_anim_blend->timeTotal)
     {
-#ifdef DEBUG
-        Msg(" ! can not set blend time %f - it must be in range 0 - %f(timeTotal) obj: %s, model: %s, anim: %s", time,
-            m_anim_blend->timeTotal, cName().c_str(), cNameVisual().c_str(),
-            smart_cast<IKinematicsAnimated*>(PPhysicsShell()->PKinematics())
-                ->LL_MotionDefName_dbg(m_anim_blend->motionID)
-                .first);
-#endif
         return;
     }
     m_anim_blend->timeCurrent = time;
@@ -256,24 +237,6 @@ void CPhysicObject::UpdateCL()
 
     // What the object carries goes by where it is in this frame.
     inherited::UpdateCL();
-
-#ifdef DEBUG
-    if (dbg_draw_doors && m_mover)
-    {
-        const Mover& mover = m_mover->mover();
-        for (size_t leaf = 0; leaf < mover.leaves.size(); ++leaf)
-        {
-            for (const float phase : {0.f, mover.phase, 1.f})
-            {
-                const Fobb box = mover.box(leaf, phase);
-                Fmatrix form;
-                box.xform_get(form);
-                DBG_DrawOBB(form, box.m_halfsize,
-                    phase == mover.phase ? color_xrgb(255, 255, 0) : phase == 0.f ? color_xrgb(255, 0, 0) : color_xrgb(0, 255, 0));
-            }
-        }
-    }
-#endif
 
     if (!is_active(bones_snd_player))
         return;
@@ -404,50 +367,6 @@ void CPhysicObject::net_Export(NET_Packet& P)
 {
     P.w_u8(0);
 };
-
-void CPhysicObject::net_Export_PH_Params(NET_Packet& P, SPHNetState& State, mask_num_items& num_items)
-{
-    P.w_vec3(State.force);
-    P.w_vec3(State.torque);
-    P.w_vec3(State.position);
-
-    float magnitude = _sqrt(State.quaternion.magnitude());
-    if (fis_zero(magnitude))
-    {
-        magnitude = 1;
-        State.quaternion.x = 0.f;
-        State.quaternion.y = 0.f;
-        State.quaternion.z = 1.f;
-        State.quaternion.w = 0.f;
-    }
-    else
-    {
-    }
-
-    P.w_float(State.quaternion.x);
-    P.w_float(State.quaternion.y);
-    P.w_float(State.quaternion.z);
-    P.w_float(State.quaternion.w);
-
-    if (!(num_items.mask & CSE_ALifeObjectPhysic::inventory_item_angular_null))
-    {
-
-        P.w_float(State.angular_vel.x);
-        P.w_float(State.angular_vel.y);
-        P.w_float(State.angular_vel.z);
-    }
-
-    if (!(num_items.mask & CSE_ALifeObjectPhysic::inventory_item_linear_null))
-    {
-
-        P.w_float(State.linear_vel.x);
-        P.w_float(State.linear_vel.y);
-        P.w_float(State.linear_vel.z);
-    }
-    else
-    {
-    }
-}
 
 //-----------
 

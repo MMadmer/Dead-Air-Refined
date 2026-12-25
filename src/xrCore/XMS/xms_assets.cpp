@@ -416,7 +416,6 @@ bool ReadSoundEvent(pcstr path, SoundEvent& event)
     return true;
 }
 
-const Texture* FindTexture(pcstr name) { return find(registry().textures, name); }
 const Sound* FindSound(pcstr name) { return find(registry().sounds, name); }
 const SoundEvent* FindSoundEvent(pcstr name) { return find(registry().sound_events, name); }
 const Model* FindModel(pcstr name) { return find(registry().models, name); }

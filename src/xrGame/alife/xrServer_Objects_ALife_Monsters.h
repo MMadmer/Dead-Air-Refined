@@ -111,13 +111,9 @@ public:
     virtual const CSE_Abstract* base() const;
     virtual bool natural_weapon() const { return false; }
     virtual bool natural_detector() const { return false; }
-    u32 dwfGetItemCost(CSE_ALifeInventoryItem* tpALifeInventoryItem);
     virtual void spawn_supplies();
     virtual void add_online(const bool& update_registries);
     virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
-#ifdef DEBUG
-    virtual bool match_configuration() const /* noexcept */;
-#endif
     virtual CSE_Abstract* cast_abstract() { return this; };
     virtual CSE_ALifeTraderAbstract* cast_trader_abstract() { return this; };
     virtual CSE_ALifeTrader* cast_trader() { return this; };
@@ -275,9 +271,6 @@ public:
     virtual CSE_ALifeCreatureAbstract* cast_creature_abstract() { return this; };
     virtual void on_death(CSE_Abstract* killer);
     virtual void on_spawn();
-#ifdef DEBUG
-    virtual bool match_configuration() const /* noexcept */;
-#endif
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
@@ -405,9 +398,6 @@ public:
     virtual void spawn_supplies();
     virtual void add_online(const bool& update_registries);
     virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
-#ifdef DEBUG
-    virtual bool match_configuration() const /* noexcept */;
-#endif
     virtual CSE_Abstract* cast_abstract() { return this; };
     virtual CSE_ALifeTraderAbstract* cast_trader_abstract() { return this; };
 public:
@@ -683,7 +673,6 @@ public:
     void register_member(ALife::_OBJECT_ID member_id);
     void unregister_member(ALife::_OBJECT_ID member_id);
     void notify_on_member_death(MEMBER* member);
-    MEMBER* member(ALife::_OBJECT_ID member_id, bool no_assert = false);
     virtual void on_before_register() override;
     void on_after_game_load();
     virtual bool synchronize_location() override;

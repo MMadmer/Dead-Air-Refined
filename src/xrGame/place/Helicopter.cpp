@@ -26,10 +26,6 @@
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_Abstract.h"
 
-#ifdef DEBUG
-#include "xrEngine/GameFont.h"
-#endif
-
 CHelicopter::CHelicopter()
 {
     m_pParticle = nullptr;
@@ -209,9 +205,6 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
     TurnEngineSound(false);
     if (pUserData->section_exist("destroyed"))
         CPHDestroyable::Load(pUserData, "destroyed");
-#ifdef DEBUG
-    Device.overlays.Add(this, CRenderDevice::OverlayMarks);
-#endif
 
     return TRUE;
 }
@@ -231,9 +224,6 @@ void CHelicopter::net_Destroy()
     CParticlesObject::Destroy(m_pParticle);
     m_searchlight.destroy();
     m_flight.end();
-#ifdef DEBUG
-    Device.overlays.Remove(this);
-#endif
 }
 
 void CHelicopter::PlayExplosionSound()
@@ -291,18 +281,6 @@ void CHelicopter::UpdateCL()
         XFORM().setHPB(hpb.x, hpb.y, hpb.z);
         XFORM().translate_over(position);
     }
-
-#ifdef DEBUG
-    if (bDebug)
-    {
-        CGameFont* F = UI().Font().pFontDI;
-        F->SetAligment(CGameFont::alCenter);
-        F->OutSetI(0.f, -0.8f);
-        F->SetColor(0xffffffff);
-        F->OutNext("Heli: speed=%4.4f acc=%4.4f dist=%4.4f", m_flight.speed(), m_flight.body.now().acceleration,
-            m_movement.GetDistanceToDestPosition());
-    }
-#endif
 
     m_engine_numbers.tell(m_engineSound, m_flight);
 

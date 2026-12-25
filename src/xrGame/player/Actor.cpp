@@ -1,10 +1,6 @@
 #include "pch_script.h"
 #include "level/Actor_Flags.h"
 
-#ifdef DEBUG
-#include "base/PHDebug.h"
-#endif // DEBUG
-
 #include "base/Hit.h"
 #include "object/PHDestroyable.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -164,10 +160,6 @@ CActor::CActor() : CEntityAlive()
     m_fFeelGrenadeRadius = 10.0f;
     m_fFeelGrenadeTime = 1.0f;
 
-#ifdef DEBUG
-    Device.overlays.Add(this, CRenderDevice::OverlayMarks);
-#endif
-
     //разрешить использование пояса в inventory
     inventory().SetBeltUseful(true);
 
@@ -204,9 +196,6 @@ CActor::~CActor()
 
     xr_delete(encyclopedia_registry);
     xr_delete(game_news_registry);
-#ifdef DEBUG
-    Device.overlays.Remove(this);
-#endif
     for (auto& camera : cameras)
         xr_delete(camera);
 
@@ -228,7 +217,6 @@ void CActor::reinit()
     CEntityAlive::reinit();
     CInventoryOwner::reinit();
 
-    character_physics_support()->in_Init();
     material().reinit();
 
     m_focus.Clear();
@@ -414,16 +402,6 @@ void CActor::Hit(SHit* pHDS)
         xr_sprintf(err, "Unknown/unregistered hit type [%d]", HDS.hit_type);
         R_ASSERT2(0, err);
     }
-#ifdef DEBUG
-    if (ph_dbg_draw_mask.test(phDbgCharacterControl))
-    {
-        DBG_OpenCashedDraw();
-        Fvector to;
-        to.add(Position(), Fvector().mul(HDS.dir, HDS.phys_impulse()));
-        DBG_DrawLine(Position(), to, color_xrgb(124, 124, 0));
-        DBG_ClosedCashedDraw(500);
-    }
-#endif // DEBUG
 
     float sound_seconds = 0.f;
     bool bPlaySound = true;
@@ -630,9 +608,6 @@ void CActor::HitSignal(float perc, Fvector& vLocalDir, IGameObject* who, s16 ele
 void start_tutorial(LPCSTR name);
 void CActor::Die(IGameObject* who)
 {
-#ifdef DEBUG
-    Msg("--- Actor [%s] dies !", this->Name());
-#endif // #ifdef DEBUG
     inherited::Die(who);
 
     u16 I = inventory().FirstSlot();
@@ -935,9 +910,6 @@ void CActor::UpdateCL()
 
             screen::spread_crosshair(fire_disp_full);
             screen::show_crosshair(pWeapon->use_crosshair());
-#ifdef DEBUG
-            screen::spread_first_bullet(pWeapon->GetFirstBulletDisp());
-#endif
 
             BOOL B = true;
 
@@ -1325,15 +1297,6 @@ void CActor::OnHUDDraw(SceneParts& hands)
     g_player_hud->scene_parts(*H_Root(), hands);
 }
 
-void CActor::SetPhPosition(const Fmatrix& transform)
-{
-    if (!m_pPhysicsShell)
-    {
-        character_physics_support()->movement()->SetPosition(transform.c);
-    }
-    // else m_phSkeleton->S
-}
-
 void CActor::ForceTransform(const Fmatrix& m)
 {
     // The place is settled by a physics step of a box at the target; the body still stands at the old place and, being
@@ -1570,11 +1533,6 @@ void CActor::SetShotRndSeed(s32 Seed)
 Fvector CActor::GetMissileOffset() const
 {
     return m_vMissileOffset;
-}
-
-void CActor::SetMissileOffset(const Fvector& vNewOffset)
-{
-    m_vMissileOffset.set(vNewOffset);
 }
 
 void CActor::spawn_supplies()

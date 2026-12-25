@@ -83,30 +83,18 @@ void CInventory::Take(CGameObject* pObj, bool bNotActivate, bool strict_placemen
         result = Belt(pIItem, strict_placement);
         if (!result)
             pIItem->m_ItemCurrPlace.type = eItemPlaceUndefined;
-#ifdef DEBUG
-        if (!result)
-            Msg("cant put in belt item %s", pIItem->object().cName().c_str());
-#endif
 
         break;
     case eItemPlaceRuck:
         result = Ruck(pIItem, strict_placement);
         if (!result)
             pIItem->m_ItemCurrPlace.type = eItemPlaceUndefined;
-#ifdef DEBUG
-        if (!result)
-            Msg("cant put in ruck item %s", pIItem->object().cName().c_str());
-#endif
 
         break;
     case eItemPlaceSlot:
         result = Slot(pIItem->m_ItemCurrPlace.slot_id, pIItem, bNotActivate, strict_placement);
         if (!result)
             pIItem->m_ItemCurrPlace.type = eItemPlaceUndefined;
-#ifdef DEBUG
-        if (!result)
-            Msg("cant slot in slot item %s", pIItem->object().cName().c_str());
-#endif
         break;
     }
 
@@ -185,16 +173,10 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
             {
                 if (just_before_destroy)
                 {
-#ifdef DEBUG
-                    Msg("---DropItem activating slot [-1], forced, Frame[%d]", Device.dwFrame);
-#endif // #ifdef DEBUG
                     Activate(NO_ACTIVE_SLOT, true);
                 }
                 else
                 {
-#ifdef DEBUG
-                    Msg("---DropItem activating slot [-1], Frame[%d]", Device.dwFrame);
-#endif // #ifdef DEBUG
                     Activate(NO_ACTIVE_SLOT);
                 }
             }
@@ -275,9 +257,6 @@ bool CInventory::Slot(u16 slot_id, PIItem pIItem, bool bNotActivate, bool strict
 
     if ((m_iActiveSlot == slot_id) || ((m_iActiveSlot == NO_ACTIVE_SLOT) && (m_iNextActiveSlot == NO_ACTIVE_SLOT) && (!bNotActivate)))
     {
-#ifdef DEBUG
-        Msg("---To Slot: activating slot [%d], Frame[%d]", slot_id, Device.dwFrame);
-#endif // #ifdef DEBUG
         Activate(slot_id);
     }
     SInvItemPlace p = pIItem->m_ItemCurrPlace;
@@ -418,8 +397,6 @@ void CInventory::Activate(u16 slot, bool bForce)
     if (GetActiveSlot() == slot || (GetNextActiveSlot() == slot && !bForce))
     {
         m_iNextActiveSlot = slot;
-#ifdef DEBUG
-#endif
         return;
     }
 
@@ -427,9 +404,6 @@ void CInventory::Activate(u16 slot, bool bForce)
 
     if (slot != NO_ACTIVE_SLOT && !m_slots[slot].CanBeActivated())
         return;
-
-#ifdef DEBUG
-#endif // #ifdef DEBUG
 
     //активный слот не выбран
     if (GetActiveSlot() == NO_ACTIVE_SLOT)
@@ -461,9 +435,6 @@ void CInventory::Activate(u16 slot, bool bForce)
                 Msg("! Can't cast [%s] to CHudItem", active_item->object().cNameSect().c_str());
                 active_item->DeactivateItem();
             }
-
-#ifdef DEBUG
-#endif // #ifdef DEBUG
         }
         else // in case where weapon is going to destroy
         {
@@ -483,16 +454,6 @@ PIItem CInventory::ItemFromSlot(u16 slot) const
         return m_slots[slot].m_pIItem;
     return nullptr;
 }
-
-void CInventory::SendActionEvent(u16 cmd, u32 flags)
-{
-    IPlayer* const player = OwnerActor();
-    if (!player)
-        return;
-
-    Level().Post({ GE_INV_ACTION, player->body().ID(),
-        GameEvent::Action{ cmd, flags, player->GetZoomRndSeed(), player->GetShotRndSeed() } });
-};
 
 bool CInventory::Action(u16 cmd, u32 flags)
 {

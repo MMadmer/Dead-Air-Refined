@@ -81,7 +81,6 @@ public:
 
     [[nodiscard]]
     CUIDebuggable* GetSelected() const { return m_state.selected; }
-    void SetSelected(CUIDebuggable* debuggable);
 
     [[nodiscard]]
     bool ShouldDrawRects() const { return m_state.settings.drawWndRects; }

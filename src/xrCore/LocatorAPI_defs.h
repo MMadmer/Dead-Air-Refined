@@ -36,8 +36,6 @@ public:
     pcstr _update(string_path& dest, pcstr src) const;
     void _set(pcstr add);
     void _set_root(pcstr root);
-
-    void rescan_path_cb();
 };
 
 struct FS_File

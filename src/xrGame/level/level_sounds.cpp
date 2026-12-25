@@ -85,9 +85,6 @@ void SStaticSound::Update(u32 game_time, u32 global_time)
 //-----------------------------------------------------------------------------
 void SMusicTrack::Load(LPCSTR fn, LPCSTR params)
 {
-#ifdef DEBUG
-    m_DbgName = fn;
-#endif
     // create source
     if (!m_SourceStereo.create(fn, st_Music, sg_Undefined))
     {
@@ -235,9 +232,6 @@ void CLevelSoundManager::Load()
             LPCSTR music_sect = gameLtx.r_string(Level().name(), "music_tracks");
             if (music_sect && music_sect[0])
             {
-#ifdef DEBUG
-                Msg("- Loading music tracks from '%s'...", music_sect);
-#endif // #ifdef DEBUG
                 CInifile::Sect& S = gameLtx.r_section(music_sect);
                 auto it = S.Data.cbegin(), end = S.Data.cend();
                 m_MusicTracks.reserve(S.Data.size());
@@ -296,9 +290,6 @@ void CLevelSoundManager::Update()
                 SMusicTrack& T = m_MusicTracks[m_CurrentTrack];
                 T.Play();
                 T.SetVolume(m_CurrentVolume);
-#ifdef DEBUG
-                Log("- Play music track:", T.m_DbgName.c_str());
-#endif
             }
             else
             {

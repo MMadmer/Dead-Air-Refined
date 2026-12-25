@@ -11,20 +11,11 @@
 #include "alife/xrServer_Objects_ALife.h"
 #include "xrAICore/Navigation/game_graph.h"
 
-#ifdef DEBUG
-#include "base/ai_space.h"
-#endif
-
 CALifeStoryRegistry::~CALifeStoryRegistry() {}
 void CALifeStoryRegistry::add(ALife::_STORY_ID id, CSE_ALifeDynamicObject* object, bool no_assert)
 {
     if (id == INVALID_STORY_ID)
         return;
-
-#ifdef DEBUG
-    Msg("Adding Story item ID [%u], Object [%s] at level [%s]", id, object->name_replace(),
-        ai().game_graph().header().level(ai().game_graph().vertex(object->m_tGraphID)->level_id()).name().c_str());
-#endif
 
     auto I = m_objects.find(id);
     if (I != m_objects.end())

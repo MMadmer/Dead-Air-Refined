@@ -201,8 +201,6 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "Engine\\Game API\\Debug"
     FILES
-    ObjectDump.cpp
-    ObjectDump.h
 )
 
 target_sources_grouped(
@@ -350,7 +348,6 @@ target_sources_grouped(
     defines.cpp
     defines.h
     Platform/Window.h
-    stdafx.cpp
     stdafx.h
     x_ray.cpp
     x_ray.h

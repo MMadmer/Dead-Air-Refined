@@ -269,8 +269,6 @@ void CGpuTimers::LogLine() const
     }
 }
 
-pcstr CGpuTimers::name(Slot slot) { return slot < Count ? g_slots[slot].name : "?"; }
-
 void CGpuTimers::LogAnatomy() const
 {
     if (!m_det_frames)

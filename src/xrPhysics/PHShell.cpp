@@ -426,7 +426,6 @@ static BONE_P_MAP* spGetingMap = nullptr;
 void CPHShell::build_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map)
 {
     VERIFY(K);
-    phys_shell_verify_model(*K);
     m_pKinematics = K;
     spGetingMap = p_geting_map;
     if (!m_spliter_holder)
@@ -440,7 +439,6 @@ void CPHShell::build_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map)
 void CPHShell::preBuild_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map)
 {
     VERIFY(K);
-    phys_shell_verify_model(*K);
     m_pKinematics = K;
     spGetingMap = p_geting_map;
     if (!m_spliter_holder)
@@ -468,7 +466,6 @@ ICF bool no_physics_shape(const SBoneShape& shape)
     return shape.type == SBoneShape::stNone || shape.flags.test(SBoneShape::sfNoPhysics);
 }
 
-bool shape_is_physic(const SBoneShape& shape) { return !no_physics_shape(shape); }
 void CPHShell::AddElementRecursive(
     CPhysicsElement* root_e, u16 id, Fmatrix global_parent, u16 element_number, bool* vis_check)
 {
@@ -645,27 +642,6 @@ void CPHShell::AddElementRecursive(
 
     if (element_added && E->isBreakable())
         setElementSplitter(element_number, splitter_position);
-#ifdef DEBUG
-    bool bbb = lvis_check || (!breakable && root_e);
-    if (!bbb)
-    {
-        IKinematics* K = m_pKinematics;
-
-        Msg("all bones transform:--------");
-
-        for (u16 ii = 0; ii < K->LL_BoneCount(); ++ii)
-        {
-            Fmatrix tr;
-
-            tr = K->LL_GetTransform(ii);
-            Log("bone ", K->LL_BoneName_dbg(ii));
-            Log("bone_matrix", tr);
-        }
-        Log("end-------");
-    }
-
-    VERIFY3(bbb, dbg_obj->ObjectNameVisual(), "has breaking parts with no vertexes or size less than 1mm"); //
-#endif
 }
 
 void CPHShell::ResetCallbacks(u16 id) { ResetCallbacksRecursive(id, u16(-1)); }
@@ -933,13 +909,6 @@ void CPHShell::PassEndJoints(u16 from, u16 to, CPHShell* dest)
     joints.erase(i_from, e);
 }
 
-void CPHShell::DeleteElement(u16 element)
-{
-    leaves_vehicle(element, u16(element + 1));
-    elements[element]->Deactivate();
-    xr_delete(elements[element]);
-    elements.erase(elements.begin() + element);
-}
 void CPHShell::DeleteJoint(u16 joint)
 {
     joints[joint]->Deactivate();
@@ -1144,14 +1113,6 @@ void CPHShell::CreateShellAnimator(CInifile const* ini, LPCSTR section)
     PhysicsRefObject()->ObjectProcessingActivate();
 }
 
-void CPHShell::CutVelocity(float l_limit, float a_limit)
-{
-    auto i = elements.begin();
-    auto e = elements.end();
-    for (; i != e; ++i)
-        (*i)->CutVelocity(l_limit, a_limit);
-}
-
 void CPHShell::get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const
 {
     join_extensions(elements, axis, center_prg, lo_ext, hi_ext);
@@ -1190,22 +1151,3 @@ void CPHShell::AnimatorOnFrame()
     VERIFY(PPhysicsShellAnimator());
     PPhysicsShellAnimator()->OnFrame();
 }
-
-#ifdef DEBUG
-
-void CPHShell::dbg_draw_velocity(float scale, u32 color)
-{
-    auto i = elements.begin();
-    auto e = elements.end();
-    for (; i != e; ++i)
-        (*i)->dbg_draw_velocity(scale, color);
-}
-void CPHShell::dbg_draw_geometry(float scale, u32 color, Flags32 flags /*= Flags32().assign( 0 )*/) const
-{
-    auto i = elements.begin();
-    auto e = elements.end();
-    for (; i != e; ++i)
-        (*i)->dbg_draw_geometry(scale, color, flags);
-}
-
-#endif

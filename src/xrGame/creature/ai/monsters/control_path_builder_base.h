@@ -3,7 +3,6 @@
 #include "base/movement_manager_space.h"
 #include "creature/ai/monsters/control_com_defs.h"
 
-class CMotionStats;
 class CCoverEvaluatorCloseToEnemy;
 
 class CControlPathBuilderBase : public CControl_ComBase

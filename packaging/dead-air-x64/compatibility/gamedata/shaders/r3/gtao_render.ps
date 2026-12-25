@@ -13,8 +13,8 @@
 //   * the donor's sky test is "hw depth == 1"; ours is "view-z < 0.01" - the
 //     position target is cleared to zero whenever AO is on (phase_scene_prepare),
 //     the same convention ssao.ps uses;
-//   * blue noise comes from our engine-built $user$blue_noise (R8G8, 128x128,
-//     slice 0 of the donor's volume - see gtao_noise.h), not from a texture file.
+//   * blue noise comes from $user$blue_noise (R8G8, 128x128, slice 0 of the
+//     donor's volume: textures\shaders\blue_noise.dds).
 //
 // Drawn with da_fullscreen.vs over g_combine (see r4_rendertarget_phase_gtao.cpp).
 // Runs at FULL resolution, like the donor. The body is gtao_render_pixel (gtao.h).

@@ -56,12 +56,6 @@
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_ALife.h"
 
-#ifdef DEBUG
-#include "object/debug_renderer.h"
-#include "object/animation_movement_controller.h"
-#include "level/level_debug.h"
-#endif // DEBUG
-
 void SetActorVisibility(u16 who, float value);
 extern int g_AI_inactive_time;
 
@@ -98,10 +92,6 @@ CCustomMonster::~CCustomMonster()
     xr_delete(m_movement_manager);
     xr_delete(m_sound_player);
 
-#ifdef DEBUG
-    Msg("dumping client spawn manager stuff for object with id %d", ID());
-    Level().client_spawn_manager().dump(ID());
-#endif // DEBUG
     Level().client_spawn_manager().clear(ID());
 }
 
@@ -358,11 +348,6 @@ void CCustomMonster::UpdateCL()
         }
     }
 
-#ifdef DEBUG
-    if (IsMyCamera())
-        UpdateCamera();
-#endif // DEBUG
-
     update_animation_movement_controller();
 }
 
@@ -548,10 +533,6 @@ void CCustomMonster::net_Destroy()
 
     GameFrame::creatures.cancel<&CCustomMonster::update_sound_player>(this);
     m_eye.clear();
-
-#ifdef DEBUG
-    DBG().on_destroy_object(this);
-#endif
 
     xr_delete(m_moving_object);
 
@@ -745,210 +726,6 @@ bool CCustomMonster::update_critical_wounded(const u16& bone_id, const float& po
 
     return false;
 }
-
-#ifdef DEBUG
-
-extern void dbg_draw_frustum(float FOV, float _FAR, float A, Fvector& P, Fvector& D, Fvector& U);
-void draw_visiblity_rays(CCustomMonster* self, const IGameObject* object, collide::rq_results& rq_storage);
-
-void CCustomMonster::OnRender()
-{
-    GEnv.DRender->OnFrameEnd();
-    // RCache.OnFrameEnd				();
-
-    {
-        float const radius = .075f;
-        xr_vector<u32> const& path = movement().level_path().path();
-        xr_vector<u32>::const_iterator i = path.begin();
-        xr_vector<u32>::const_iterator const e = path.end();
-        for (; i != e; ++i)
-            Level().debug_renderer().draw_aabb(
-                ai().level_graph().vertex_position(*i), radius, radius, radius, color_xrgb(255, 22, 255));
-    }
-
-    for (int i = 0; i < 1; ++i)
-    {
-        const xr_vector<CDetailPathManager::STravelPoint>& keys =
-            !i ? movement().detail().m_key_points : movement().detail().m_key_points;
-        const xr_vector<DetailPathManager::STravelPathPoint>& path =
-            !i ? movement().detail().path() : movement().detail().path();
-        u32 color0 = !i ? color_xrgb(0, 255, 0) : color_xrgb(0, 0, 255);
-        u32 color1 = !i ? color_xrgb(255, 0, 0) : color_xrgb(255, 255, 0);
-        u32 color2 = !i ? color_xrgb(0, 0, 255) : color_xrgb(0, 255, 255);
-        u32 color3 = !i ? color_xrgb(255, 255, 255) : color_xrgb(255, 0, 255);
-        float radius0 = !i ? .1f : .15f;
-        float radius1 = !i ? .2f : .3f;
-        {
-            for (u32 I = 1; I < path.size(); ++I)
-            {
-                const DetailPathManager::STravelPathPoint& N1 = path[I - 1];
-                Fvector P1;
-                P1.set(N1.position);
-                P1.y += 0.1f;
-                const DetailPathManager::STravelPathPoint& N2 = path[I];
-                Fvector P2;
-                P2.set(N2.position);
-                P2.y += 0.1f;
-                if (!fis_zero(P1.distance_to_sqr(P2), EPS_L))
-                    Level().debug_renderer().draw_line(Fidentity, P1, P2, color0);
-                if ((path.size() - 1) == I) // песледний box?
-                    Level().debug_renderer().draw_aabb(P1, radius0, radius0, radius0, color1);
-                else
-                    Level().debug_renderer().draw_aabb(P1, radius0, radius0, radius0, color2);
-            }
-
-            for (u32 I = 1; I < keys.size(); ++I)
-            {
-                CDetailPathManager::STravelPoint temp;
-                temp = keys[I - 1];
-                Fvector P1;
-                P1.set(temp.position.x, ai().level_graph().vertex_plane_y(temp.vertex_id), temp.position.y);
-                P1.y += 0.1f;
-
-                temp = keys[I];
-                Fvector P2;
-                P2.set(temp.position.x, ai().level_graph().vertex_plane_y(temp.vertex_id), temp.position.y);
-                P2.y += 0.1f;
-
-                if (!fis_zero(P1.distance_to_sqr(P2), EPS_L))
-                    Level().debug_renderer().draw_line(Fidentity, P1, P2, color1);
-                Level().debug_renderer().draw_aabb(P1, radius1, radius1, radius1, color3);
-            }
-        }
-    }
-    {
-        u32 node = movement().level_dest_vertex_id();
-        if (node == u32(-1))
-            node = 0;
-
-        Fvector P1 = ai().level_graph().vertex_position(node);
-        P1.y += 1.f;
-        Level().debug_renderer().draw_aabb(P1, .5f, 1.f, .5f, color_xrgb(255, 0, 0));
-    }
-    if (g_Alive())
-    {
-        if (memory().enemy().selected())
-        {
-            Fvector P1 = memory().memory(memory().enemy().selected()).m_object_params.m_position;
-            P1.y += 1.f;
-            Level().debug_renderer().draw_aabb(P1, 1.f, 1.f, 1.f, color_xrgb(0, 0, 0));
-        }
-
-        if (memory().danger().selected())
-        {
-            Fvector P1 = memory().danger().selected()->position();
-            P1.y += 1.f;
-            Level().debug_renderer().draw_aabb(P1, 1.f, 1.f, 1.f, color_xrgb(0, 0, 0));
-        }
-    }
-
-    if (psAI_Flags.test(aiFrustum))
-    {
-        float new_range = eye_range, new_fov = eye_fov;
-
-        if (g_Alive())
-            update_range_fov(
-                new_range, new_fov, memory().visual().current_state().m_max_view_distance * eye_range, eye_fov);
-
-        dbg_draw_frustum(new_fov, new_range, 1, eye_matrix.c, eye_matrix.k, eye_matrix.j);
-    }
-
-    if (psAI_Flags.test(aiMotion))
-        if (character_physics_support())
-            character_physics_support()->movement()->dbg_Draw();
-
-    if (bDebug)
-        smart_cast<IKinematics*>(Visual())->DebugRender(XFORM());
-
-    if (m_jump_picks.size() < 1)
-        return;
-
-    xr_vector<trajectory_pick>::const_iterator I = m_jump_picks.begin();
-    xr_vector<trajectory_pick>::const_iterator E = m_jump_picks.end();
-    for (; I != E; ++I)
-    {
-        trajectory_pick pick = *I;
-
-        float const inv_nx = (pick.invert_x & 1) ? -1.f : 1.f;
-        float const inv_ny = (pick.invert_y & 1) ? -1.f : 1.f;
-        float const inv_nz = (pick.invert_z & 1) ? -1.f : 1.f;
-
-        float const inv_x = (pick.invert_x & 2) ? -1.f : 1.f;
-        float const inv_y = (pick.invert_y & 2) ? -1.f : 1.f;
-        float const inv_z = (pick.invert_z & 2) ? -1.f : 1.f;
-
-        Fvector const traj_start = pick.center - pick.z_axis * pick.sizes.z * 0.5f * inv_z;
-        Fvector const traj_end = pick.center + pick.z_axis * pick.sizes.z * 0.5f * inv_z;
-
-        Fvector const z_offs[] = {
-            (pick.x_axis * pick.sizes.x * 0.5f) + (pick.y_axis * pick.sizes.y * 0.5f),
-            (-pick.x_axis * pick.sizes.x * 0.5f) + (pick.y_axis * pick.sizes.y * 0.5f),
-            (pick.x_axis * pick.sizes.x * 0.5f) - (pick.y_axis * pick.sizes.y * 0.5f),
-            (-pick.x_axis * pick.sizes.x * 0.5f) - (pick.y_axis * pick.sizes.y * 0.5f),
-        };
-
-        Fvector const z_normal = -pick.z_axis * 0.1 * inv_nz;
-        Level().debug_renderer().draw_line(Fidentity, traj_start, traj_start + z_normal, color_xrgb(128, 255, 128));
-        Level().debug_renderer().draw_line(Fidentity, traj_end, traj_end - z_normal, color_xrgb(128, 255, 128));
-
-        for (u32 i = 0; i < sizeof(z_offs) / sizeof(z_offs[0]); ++i)
-            Level().debug_renderer().draw_line(
-                Fidentity, traj_start + z_offs[i], traj_end + z_offs[i], color_xrgb(255, 255, 128));
-
-        Fvector const hor_start = pick.center - pick.x_axis * pick.sizes.x * 0.5f * inv_x;
-        Fvector const hor_end = pick.center + pick.x_axis * pick.sizes.x * 0.5f * inv_x;
-
-        Fvector const x_offs[] = {
-            (pick.y_axis * pick.sizes.y * 0.5f) + (pick.z_axis * pick.sizes.z * 0.5f),
-            (-pick.y_axis * pick.sizes.y * 0.5f) + (pick.z_axis * pick.sizes.z * 0.5f),
-            (pick.y_axis * pick.sizes.y * 0.5f) - (pick.z_axis * pick.sizes.z * 0.5f),
-            (-pick.y_axis * pick.sizes.y * 0.5f) - (pick.z_axis * pick.sizes.z * 0.5f),
-        };
-
-        Fvector const x_normal = -pick.x_axis * 0.1 * inv_nx;
-        Level().debug_renderer().draw_line(Fidentity, hor_start, hor_start + x_normal, color_xrgb(128, 255, 128));
-        Level().debug_renderer().draw_line(Fidentity, hor_end, hor_end - x_normal, color_xrgb(128, 255, 128));
-
-        for (u32 i = 0; i < sizeof(x_offs) / sizeof(x_offs[0]); ++i)
-            Level().debug_renderer().draw_line(
-                Fidentity, hor_start + x_offs[i], hor_end + x_offs[i], color_xrgb(255, 255, 128));
-
-        Fvector const ver_start = pick.center - pick.y_axis * pick.sizes.y * 0.5f * inv_y;
-        Fvector const ver_end = pick.center + pick.y_axis * pick.sizes.y * 0.5f * inv_y;
-
-        Fvector const y_offs[] = {
-            (pick.x_axis * pick.sizes.x * 0.5f) + (pick.z_axis * pick.sizes.z * 0.5f),
-            (-pick.x_axis * pick.sizes.x * 0.5f) + (pick.z_axis * pick.sizes.z * 0.5f),
-            (pick.x_axis * pick.sizes.x * 0.5f) - (pick.z_axis * pick.sizes.z * 0.5f),
-            (-pick.x_axis * pick.sizes.x * 0.5f) - (pick.z_axis * pick.sizes.z * 0.5f),
-        };
-
-        Fvector const y_normal = -pick.y_axis * 0.1 * inv_ny;
-        Level().debug_renderer().draw_line(Fidentity, ver_start, ver_start + y_normal, color_xrgb(128, 255, 128));
-        Level().debug_renderer().draw_line(Fidentity, ver_end, ver_end - y_normal, color_xrgb(128, 255, 128));
-
-        for (u32 i = 0; i < sizeof(y_offs) / sizeof(y_offs[0]); ++i)
-            Level().debug_renderer().draw_line(
-                Fidentity, ver_start + y_offs[i], ver_end + y_offs[i], color_xrgb(255, 255, 128));
-
-        Level().debug_renderer().draw_line(Fidentity, traj_start, traj_end, color_xrgb(255, 0, 0));
-    }
-
-    for (u32 i = 0; i < m_jump_collide_tris.size(); i += 3)
-    {
-        Fvector const v1 = m_jump_collide_tris[i];
-        Fvector const v2 = m_jump_collide_tris[i + 1];
-        Fvector const v3 = m_jump_collide_tris[i + 2];
-
-        Fmatrix unit;
-        unit.identity();
-
-        Level().debug_renderer().draw_line(unit, v1, v2, color_xrgb(255, 255, 255));
-        Level().debug_renderer().draw_line(unit, v1, v3, color_xrgb(255, 255, 255));
-        Level().debug_renderer().draw_line(unit, v2, v3, color_xrgb(255, 255, 255));
-    }
-}
-#endif // DEBUG
 
 void CCustomMonster::spatial_move()
 {

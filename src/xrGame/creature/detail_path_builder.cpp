@@ -13,11 +13,6 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrNav/Path.h"
 
-#ifdef DEBUG
-#include "creature/CustomMonster.h"
-extern bool show_restrictions(CRestrictedObject* object);
-#endif
-
 using namespace DetailPathManager;
 
 template <typename T>
@@ -262,13 +257,6 @@ bool CDetailPathBuilder::build_circle_trajectory(
     {
         int m = _min(iFloor(_abs(angle) / position.angular_velocity * 10.f + 1.5f),
             iFloor(position.radius * _abs(angle) / min_dist + 1.5f));
-#ifdef DEBUG
-        if (m >= 10000)
-        {
-            Msg("! [position.radius=%f],[angle=%f],[m=%d]", position.radius, angle, m);
-            VERIFY(m < 10000);
-        }
-#endif
         n = !m ? 1 : m;
     }
     int k = vertex_id ? 0 : -1;
@@ -848,24 +836,6 @@ void CDetailPathBuilder::build_smooth_path(const std::span<const u32> level_path
 
     if (m_restricted_object)
     {
-#ifdef DEBUG
-        Fvector start_pos = ai().level_graph().v3d(start.position);
-        start_pos.y = ai().level_graph().vertex_plane_y(start.vertex_id, start_pos.x, start_pos.z);
-
-        u32 const vertex_id = ai().level_graph().vertex_id(start_pos);
-        VERIFY(vertex_id == start.vertex_id);
-
-        bool alvi = m_restricted_object->accessible(start.vertex_id);
-        bool asp = m_restricted_object->accessible(start_pos);
-        VERIFY(ai().level_graph().inside(start.vertex_id, start_pos));
-        if (!((alvi && asp) || (!asp && !alvi)))
-        {
-            Msg("! vertex [%d], position [%f][%f][%f], alvi[%c], asp[%c]", start.vertex_id, VPUSH(start_pos),
-                alvi ? '+' : '-', asp ? '+' : '-');
-        }
-        VERIFY3((alvi && asp) || (!asp && !alvi) || show_restrictions(m_restricted_object),
-            "Invalid restrictions (see log for details) for object ", m_restricted_object->object().cName().c_str());
-#endif
         m_restricted_object->add_border(start.vertex_id, dest.vertex_id);
     }
 
@@ -904,12 +874,6 @@ void CDetailPathBuilder::build(CRestrictedObject* restricted_object, const std::
 
     Msg("! DetailPathManager has failed : from [%f,%f,%f] to [%f,%f,%f]",
         VPUSH(ai().level_graph().vertex_position(corridor.front())), VPUSH(ai().level_graph().vertex_position(corridor.back())));
-#ifdef DEBUG
-    Msg("! of object %s, by the velocities :",
-        m_restricted_object ? m_restricted_object->object().cName().c_str() : "unknown");
-    for (const STravelParamsIndex& params : m_start_params)
-        Msg("[%d] : [%f][%f]", params.index, params.linear_velocity, params.angular_velocity);
-#endif
 }
 
 void CDetailPathBuilder::build_straight(const u32 from, const u32 to)

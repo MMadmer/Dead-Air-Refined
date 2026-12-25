@@ -203,11 +203,9 @@ public:
     void SetTransform(const Fmatrix& m0) override;
 
     void SetThrown() override;
-    void CutVelocity(float l_limit, float a_limit);
     ///////////	//////////////////////////////////////////////////////////////////////////////////////////
     void PassEndElements(u16 from, u16 to, CPHShell* dest);
     void PassEndJoints(u16 from, u16 to, CPHShell* dest);
-    void DeleteElement(u16 element);
     void DeleteJoint(u16 joint);
     // The vehicle goes on without what leaves the shell, and no further without its chassis.
     void leaves_vehicle(u16 from, u16 to);
@@ -244,10 +242,6 @@ private:
     }
 
 public:
-#ifdef DEBUG
-    void dbg_draw_velocity(float scale, u32 color) override;
-    void dbg_draw_geometry(float scale, u32 color, Flags32 flags = Flags32().assign(0)) const override;
-#endif
 };
 
 IC void CPHShell::SetObjVsShellTransform(const Fmatrix& root_transform)

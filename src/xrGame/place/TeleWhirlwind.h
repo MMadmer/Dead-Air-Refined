@@ -61,7 +61,6 @@ public:
         m_destroying_particles = destroying_particles;
     }
     const shared_str& destroing_particles() { return m_destroying_particles; }
-    void play_destroy(CTeleWhirlwindObject* obj);
     CTelekineticObject* activate(
         CPhysicsShellHolder* obj, float strength, float height, u32 max_time_keep, bool rot = true) override;
     void clear() override;

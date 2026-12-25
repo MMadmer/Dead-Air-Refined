@@ -87,7 +87,6 @@ public:
 
     void video_Sync(u32 _time) { m_play_time = _time; }
     void video_Play(BOOL looped, u32 _time = 0xFFFFFFFF);
-    void video_Pause(BOOL state) const;
     void video_Stop() const;
     [[nodiscard]] BOOL video_IsPlaying() const;
 
@@ -159,7 +158,6 @@ private:
 
     void desc_update();
     void Apply(CBackend& cmd_list, u32 dwStage) const;
-    gvk::Usage GetUsage();
 
     //	Class data
 public: //	Public class members (must be encapsulated further)

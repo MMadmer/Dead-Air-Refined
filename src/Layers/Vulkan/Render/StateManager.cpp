@@ -141,11 +141,6 @@ void CStateManager::SetCullMode(u32 Mode)
     m_raster.put(m_raster.desc().CullMode, StateUtils::ConvertCullMode((gvk::LegacyCull)Mode));
 }
 
-void CStateManager::SetFillMode(u32 Mode)
-{
-    m_raster.put(m_raster.desc().FillMode, StateUtils::ConvertFillMode((gvk::LegacyFillMode)Mode));
-}
-
 void CStateManager::EnableScissoring(BOOL bEnable)
 {
     m_raster.put(m_raster.desc().ScissorEnable, bEnable);

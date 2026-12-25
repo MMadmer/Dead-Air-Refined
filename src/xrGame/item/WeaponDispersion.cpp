@@ -14,12 +14,6 @@
 
 #include "item/inventory_item_impl.h"
 
-//возвращает 1, если оружие в отличном состоянии и >1 если повреждено
-float CWeapon::GetConditionDispersionFactor() const
-{
-    return (1.f + m_stats.worn_dispersion * (1.f - GetCondition()));
-}
-
 float CWeapon::GetFireDispersion(bool with_cartridge, bool for_crosshair)
 {
     if (!with_cartridge)

@@ -25,10 +25,6 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
 
-#ifdef DEBUG
-#include "item/Inventory.h"
-#endif
-
 using namespace ObjectHandlerSpace;
 
 IC ObjectHandlerSpace::EWorldProperties CObjectHandlerPlanner::object_property(
@@ -80,15 +76,6 @@ void CObjectHandlerPlanner::set_goal(MonsterSpace::EObjectAction object_action, 
     else
         condition_id = u32(eWorldPropertyNoItemsIdle);
 
-#ifdef DEBUG
-    if (m_use_log)
-    {
-        Msg("%6d : Active item %s", Device.dwTimeGlobal, object().inventory().ActiveItem() ?
-                object().inventory().ActiveItem()->object().cName().c_str() :
-                "no active items");
-        Msg("%6d : Goal %s", Device.dwTimeGlobal, property2string(condition_id));
-    }
-#endif
     CState condition;
     condition.add_condition(CWorldProperty(condition_id, true));
     set_target_state(condition);

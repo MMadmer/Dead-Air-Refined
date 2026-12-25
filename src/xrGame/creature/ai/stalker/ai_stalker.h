@@ -23,10 +23,6 @@
 #include "base/alife_space.h"
 #include "base/inventory_space.h"
 
-#ifdef DEBUG
-#include "level/trajectories.h"
-#endif
-
 class CAttachmentOwner;
 class CEnemyManager;
 class CEntity;
@@ -249,13 +245,6 @@ public:
     const Perception::Belief* belief(u16 id) const override;
     void learn(const CEntityAlive& creature, const Perception::Estimate& word) override;
     virtual float Radius() const override;
-#ifdef DEBUG
-    void renderable_Drawn() override;
-    void OnHUDDraw(SceneParts& hands) override;
-    virtual void OnRender();
-    void debug_text();
-    bool m_dbg_hud_draw;
-#endif
 
     virtual bool useful(const CItemManager* manager, const CGameObject* object) const override;
     virtual float evaluate(const CItemManager* manager, const CGameObject* object) const override;
@@ -284,7 +273,6 @@ public:
     virtual CPHSynchronize* PHGetSyncItem(u16 item) override { return inherited::PHGetSyncItem(item); }
     // miscellanious functions
     void DropItemSendMessage(IGameObject* O);
-    bool bfCheckForNodeVisibility(u32 dwNodeID, bool bIfRyPick = false);
     virtual ALife::ERelationType tfGetRelationType(const CEntityAlive* tpEntityAlive) const override;
     virtual const SRotation Orientation() const override;
     virtual const MonsterSpace::SBoneRotation& head_orientation() const override;
@@ -385,7 +373,6 @@ protected:
     void choose_equipment();
 
     void select_items();
-    void transfer_item(CInventoryItem* item, CGameObject* old_owner, CGameObject* new_owner);
 
     void update_sell_info();
     bool tradable_item(CInventoryItem* inventory_item, const u16& current_owner_id);
@@ -717,11 +704,6 @@ private:
     u32 m_last_throw_time;
     u32 m_throw_time_interval;
 
-#ifdef DEBUG
-    xr_vector<trajectory_pick> m_throw_picks;
-    xr_vector<Fvector> m_throw_collide_tris;
-#endif // DEBUG
-
 public:
     IC const bool& throw_enabled();
 
@@ -733,8 +715,6 @@ public:
     IC void can_throw_grenades(const bool& value);
 
 private:
-    bool throw_check_error(
-        float low, float high, const Fvector& start, const Fvector& velocity, const Fvector& gravity);
     void check_throw_trajectory(const float& throw_time);
     void throw_target_impl(const Fvector& position, IGameObject* throw_ignore_object);
     void compute_throw_miss(u32 const vertex_id);
@@ -749,12 +729,6 @@ public:
     void update_throw_params();
     void on_throw_completed();
     IC const u32& last_throw_time() const;
-
-#ifdef DEBUG
-public:
-    void dbg_draw_vision();
-    void dbg_draw_visibility_rays();
-#endif
 
     //////////////////////////////////////////////////////////////////////////
     // Critical Wounds
@@ -800,7 +774,6 @@ private:
 
 public:
     IC const u32& throw_time_interval() const;
-    IC void throw_time_interval(const u32& value);
 
 public:
     bool too_far_to_kill_enemy(const Fvector& position);

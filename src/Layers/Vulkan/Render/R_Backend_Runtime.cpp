@@ -246,9 +246,6 @@ void CBackend::OnDeviceCreate()
     pAnnotation = HW.get_context(context_id)->Annotation();
     m_annotationContext = context_id;
 
-    // Debug Draw
-    InitializeDebugDraw();
-
     // invalidate caching
     Invalidate();
 }
@@ -264,9 +261,6 @@ void CBackend::rebind_annotation()
 
 void CBackend::OnDeviceDestroy()
 {
-    // Debug Draw
-    DestroyDebugDraw();
-
     StateManager.OnDeviceDestroy();
 
     pAnnotation = nullptr;
@@ -284,10 +278,6 @@ void CBackend::apply_lmaterial()
     CTexture* T = get_ActiveTexture(u32(C->samp.index));
     VERIFY(T);
     float mtl = T->m_material;
-#ifdef DEBUG
-    if (ps_r2_ls_flags.test(R2FLAG_GLOBALMATERIAL))
-        mtl = ps_r2_gmaterial;
-#endif
     pass_material = (mtl + .5f) / 4.f;
     hemi.set_pass_material(pass_material);
     hemi.set_material(o_hemi, o_sun, o_wet, pass_material);

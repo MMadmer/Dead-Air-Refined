@@ -13,9 +13,6 @@
 
 class CSound_UserDataVisitor;
 
-#ifdef DEBUG
-#endif
-
 namespace MemorySpace
 {
 struct CSoundObject;

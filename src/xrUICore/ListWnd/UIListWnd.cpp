@@ -425,28 +425,6 @@ void CUIListWnd::Reset()
 //находит первый элемент с заданной pData, иначе -1
 //////////////////////////////////////////////////////////////////////////
 
-int CUIListWnd::FindItem(void* pData)
-{
-    int i = 0;
-    for (LIST_ITEM_LIST_it it = m_ItemList.begin(); m_ItemList.end() != it; ++it, ++i)
-    {
-        if ((*it)->GetData() == pData)
-            return i;
-    }
-    return -1;
-}
-
-int CUIListWnd::FindItemWithValue(int iValue)
-{
-    int i = 0;
-    for (LIST_ITEM_LIST_it it = m_ItemList.begin(); m_ItemList.end() != it; ++it, ++i)
-    {
-        if ((*it)->GetValue() == iValue)
-            return i;
-    }
-    return -1;
-}
-
 bool CUIListWnd::OnMouseAction(float x, float y, EUIMessages mouse_action)
 {
     switch (mouse_action)

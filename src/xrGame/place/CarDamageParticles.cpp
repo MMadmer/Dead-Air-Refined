@@ -1,9 +1,5 @@
 #include "StdAfx.h"
 #include "place/CarDamageParticles.h"
-#ifdef DEBUG
-
-#include "base/PHDebug.h"
-#endif
 #include "place/Car.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrPhysics/IPHWorld.h"

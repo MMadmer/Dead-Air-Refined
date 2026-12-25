@@ -1,7 +1,6 @@
 #include "stdafx.h"
 
 #include "RenderBase.h"
-#include "DrawUtilities.h"
 #include "dxUIRender.h"
 #include "xrEngine/GameFont.h"
 #include "xrEngine/PerformanceAlert.hpp"
@@ -70,10 +69,8 @@ bool da_renderdoc_capture()
 void CRenderBase::OnDeviceDestroy(bool bKeepTextures)
 {
     UIRenderImpl.DestroyUIGeom();
-    DUImpl.OnDeviceDestroy();
     m_PortalFadeGeom.destroy();
     m_PortalFadeShader.destroy();
-    m_SelectionShader.destroy();
     m_WireShader.destroy();
     destroy();
 
@@ -99,10 +96,6 @@ void CRenderBase::Destroy()
 
 void CRenderBase::Reset(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2)
 {
-#if defined(DEBUG)
-    _SHOW_REF("*ref -CRenderDevice::ResetTotal: DeviceREF:", HW.pDevice);
-#endif // DEBUG
-
     reset_begin();
     Memory.mem_compact();
 
@@ -118,10 +111,6 @@ void CRenderBase::Reset(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fW
     reset_end();
 
     Resources->Dump(true);
-
-#if defined(DEBUG)
-    _SHOW_REF("*ref +CRenderDevice::ResetTotal: DeviceREF:", HW.pDevice);
-#endif
 }
 
 void CRenderBase::SetupStates()
@@ -151,7 +140,6 @@ void CRenderBase::OnDeviceCreate(const char* shName)
     Resources->CompatibilityCheck();
     create();
     m_WireShader.create("editor" DELIMITER "wire");
-    m_SelectionShader.create("editor" DELIMITER "selection");
     m_PortalFadeShader.create("portal");
     m_PortalFadeGeom.create(FVF::F_L, RImplementation.Vertex.Buffer(), nullptr);
     UIRenderImpl.CreateUIGeom();

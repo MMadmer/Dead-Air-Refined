@@ -134,15 +134,6 @@ public:
         HelperContext
     };
 
-    class ScopedContext
-    {
-        RenderContext previousContext;
-
-    public:
-        ScopedContext(RenderContext context);
-        ~ScopedContext();
-    };
-
     struct RenderStatistics
     {
         CStatTimer Culling; // portal traversal, frustum culling, the objects telling what they show

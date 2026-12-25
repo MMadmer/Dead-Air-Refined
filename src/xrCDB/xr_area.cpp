@@ -25,18 +25,11 @@ using namespace collide;
 CObjectSpace::CObjectSpace(SpatialIndex* spatialSpace)
     : SpatialSpace(spatialSpace)
 {
-#ifdef DEBUG
-    if (GEnv.RenderFactory)
-        m_pRender = xr_new<FactoryPtr<IObjectSpaceRender>>();
-#endif
     m_BoundingVolume.invalidate();
 }
 //----------------------------------------------------------------------
 CObjectSpace::~CObjectSpace()
 {
-#ifdef DEBUG
-    xr_delete(m_pRender);
-#endif
 }
 //----------------------------------------------------------------------
 
@@ -423,8 +416,3 @@ void CObjectSpace::Edit(
 }
 
 //----------------------------------------------------------------------
-#ifdef DEBUG
-void CObjectSpace::dbgRender() { (*m_pRender)->dbgRender(); }
-#endif
-// XXX stats: add to statistics
-void CObjectSpace::DumpStatistics(IGameFont& font, IPerformanceAlert* alert) { xrc.DumpStatistics(font, alert); }

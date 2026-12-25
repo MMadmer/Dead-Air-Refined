@@ -14,10 +14,6 @@
 #include "level/restricted_object.h"
 #include "xrNav/Path.h"
 
-#ifdef DEBUG
-#include "creature/CustomMonster.h"
-#endif
-
 CDetailPathManager::CDetailPathManager(CRestrictedObject* object)
 {
     m_restricted_object = object;

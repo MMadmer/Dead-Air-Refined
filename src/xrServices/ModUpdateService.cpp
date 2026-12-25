@@ -1981,12 +1981,6 @@ bool ModUpdateService::RestartGame()
     return false;
 }
 
-bool ModUpdateService::OpenWebsite(pcstr moduleId)
-{
-    const XMS::Module* module = XMS::FindModule(moduleId);
-    return module && XMS::ValidWebsite(module->website.c_str()) && Platform::open_address(module->website);
-}
-
 ModUpdateService::Failure ModUpdateService::StartInstall(pcstr moduleId)
 {
     ModService& service = mod_service();
@@ -2028,8 +2022,6 @@ void ModUpdateService::CancelRemoval(pcstr moduleId)
     if (XMS::StagedAction(moduleId) == "remove")
         XMS::DiscardStaged(moduleId);
 }
-
-void ModUpdateService::LogDisclaimer() { mod_log_disclaimer(); }
 
 ModUpdateService::Snapshot ModUpdateService::GetSnapshot()
 {

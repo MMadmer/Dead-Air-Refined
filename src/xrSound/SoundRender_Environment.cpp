@@ -51,26 +51,6 @@ void CSoundRender_Environment::set_default()
     AirAbsorptionHF = AIR_ABSORPTION_HF.normal;
 }
 
-void CSoundRender_Environment::lerp(CSoundRender_Environment& A, CSoundRender_Environment& B, float f)
-{
-    float fi = 1.f - f;
-
-    Room = fi * A.Room + f * B.Room;
-    RoomHF = fi * A.RoomHF + f * B.RoomHF;
-    RoomRolloffFactor = fi * A.RoomRolloffFactor + f * B.RoomRolloffFactor;
-    DecayTime = fi * A.DecayTime + f * B.DecayTime;
-    DecayHFRatio = fi * A.DecayHFRatio + f * B.DecayHFRatio;
-    Reflections = fi * A.Reflections + f * B.Reflections;
-    ReflectionsDelay = fi * A.ReflectionsDelay + f * B.ReflectionsDelay;
-    Reverb = fi * A.Reverb + f * B.Reverb;
-    ReverbDelay = fi * A.ReverbDelay + f * B.ReverbDelay;
-    EnvironmentSize = fi * A.EnvironmentSize + f * B.EnvironmentSize;
-    EnvironmentDiffusion = fi * A.EnvironmentDiffusion + f * B.EnvironmentDiffusion;
-    AirAbsorptionHF = fi * A.AirAbsorptionHF + f * B.AirAbsorptionHF;
-
-    clamp();
-}
-
 void CSoundRender_Environment::clamp()
 {
     limit(Room, ROOM);
@@ -155,22 +135,6 @@ void SoundEnvironment_LIB::Load(pcstr name)
     }
     FS.r_close(F);
 }
-bool SoundEnvironment_LIB::Save(pcstr name)
-{
-    IWriter* F = FS.w_open(name);
-    if (F)
-    {
-        for (u32 chunk = 0; chunk < library.size(); chunk++)
-        {
-            F->open_chunk(chunk);
-            library[chunk]->save(F);
-            F->close_chunk();
-        }
-        FS.w_close(F);
-        return true;
-    }
-    return false;
-}
 void SoundEnvironment_LIB::Unload()
 {
     for (auto& lib : library)
@@ -184,32 +148,5 @@ int SoundEnvironment_LIB::GetID(pcstr name)
             return int(it - library.begin());
     return -1;
 }
-CSoundRender_Environment* SoundEnvironment_LIB::Get(pcstr name)
-{
-    for (const auto& it : library)
-        if (0 == xr_stricmp(name, it->name.c_str()))
-            return it;
-    return nullptr;
-}
 CSoundRender_Environment* SoundEnvironment_LIB::Get(int id) { return library[id]; }
-CSoundRender_Environment* SoundEnvironment_LIB::Append(CSoundRender_Environment* parent)
-{
-    library.push_back(parent ? xr_new<CSoundRender_Environment>(*parent) : xr_new<CSoundRender_Environment>());
-    return library.back();
-}
-void SoundEnvironment_LIB::Remove(pcstr name)
-{
-    for (auto it = library.begin(); it != library.end(); ++it)
-        if (0 == xr_stricmp(name, (*it)->name.c_str()))
-        {
-            xr_delete(*it);
-            library.erase(it);
-            break;
-        }
-}
-void SoundEnvironment_LIB::Remove(int id)
-{
-    xr_delete(library[id]);
-    library.erase(library.begin() + id);
-}
 SoundEnvironment_LIB::SE_VEC& SoundEnvironment_LIB::Library() { return library; }

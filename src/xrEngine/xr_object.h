@@ -91,15 +91,8 @@ public:
     using CScriptCallbackExVoid = CScriptCallbackEx<void>;
 
     ~IGameObject() override = 0;
-#ifdef DEBUG
-    virtual u32 GetDbgUpdateFrame() const = 0;
-    virtual void SetDbgUpdateFrame(u32 value) = 0;
-#endif
     virtual u32 GetUpdateFrame() const = 0;
     virtual void SetUpdateFrame(u32 value) = 0;
-#ifdef DEBUG
-    virtual void DBGGetProps(GameObjectProperties& p) const = 0;
-#endif
     // From any thread: the object is near, looked at or drawn, its next frame update is due.
     virtual void MakeMeCrow() = 0;
     virtual bool AlwaysTheCrow() = 0;
@@ -225,16 +218,10 @@ public:
     virtual bool UsedAI_Locations() = 0;
     virtual bool TestServerFlag(u32 flag) const = 0;
     virtual bool can_validate_position_on_spawn() = 0;
-#ifdef DEBUG
-    virtual void OnRender() = 0;
-#endif
     virtual void reinit() = 0;
     virtual void reload(pcstr section) = 0;
     // network
     virtual bool object_removed() const = 0;
-#ifdef DEBUG
-    virtual void dbg_DrawSkeleton() = 0;
-#endif
     // ~network
     virtual const SRotation Orientation() const = 0;
     virtual bool use_parent_ai_locations() const = 0;

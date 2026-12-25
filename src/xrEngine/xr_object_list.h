@@ -8,10 +8,6 @@
 #include <shared_mutex>
 #include <span>
 
-#ifdef DEBUG
-extern BOOL debug_destroy;
-#endif
-
 class IGameObject;
 
 class CObjectList
@@ -77,7 +73,6 @@ public:
     // Passes by those told to go: a name may belong to the next one already.
     IGameObject* FindObjectByName(shared_str name);
     IGameObject* FindObjectByName(pcstr name);
-    IGameObject* FindObjectByCLS_ID(CLASS_ID cls);
 
     void Load();
     void Unload();
@@ -150,16 +145,11 @@ public:
 
         return nullptr;
     }
-    bool dump_all_objects();
 
 public:
     void register_object_to_destroy(IGameObject* object_to_destroy);
-#ifdef DEBUG
-    bool registered_object_to_destroy(const IGameObject* object_to_destroy) const;
-#endif // #ifdef DEBUG
 
 private:
-    static void dump_list(Objects& v, pcstr reason);
 };
 
 #endif //__XR_OBJECT_LIST_H__

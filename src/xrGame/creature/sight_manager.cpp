@@ -74,10 +74,6 @@ void CSightManager::vfValidateAngleDependency(float x1, float& x2, float x3)
     x2 = x3;
 }
 
-#ifdef DEBUG
-BOOL g_ai_dbg_sight = 0;
-#endif // #ifdef DEBUG
-
 float g_ai_aim_min_speed = 0.24f; // PI_DIV_8 / 2.f; //Alundaio
 float g_ai_aim_min_angle = PI_DIV_8 / 2.f;
 float g_ai_aim_max_angle = PI_DIV_4;
@@ -87,11 +83,6 @@ static inline float select_speed(
     float const distance, float const speed, float const min_speed, float const min_distance, float const max_distance)
 {
     VERIFY(max_distance > min_distance);
-
-#ifdef DEBUG
-    if (!g_ai_aim_use_smooth_aim)
-        return speed;
-#endif // #ifdef DEBUG
 
     if (speed <= min_speed)
         return speed;
@@ -134,17 +125,7 @@ void CSightManager::Exec_Look(float time_delta)
     if (current_action().change_head_speed())
         head_speed = current_action().head_speed();
 
-#ifdef DEBUG
-    if (g_ai_dbg_sight)
-        Msg("%6d [%s] before body[%f]->[%f], head[%f]->[%f]", Device.dwTimeGlobal, object().cName().c_str(),
-            body.current.yaw, body.target.yaw, head.current.yaw, head.target.yaw);
-#endif // #ifdef DEBUG
     vfValidateAngleDependency(body.current.yaw, body.target.yaw, head.current.yaw);
-#ifdef DEBUG
-    if (g_ai_dbg_sight)
-        Msg("%6d [%s] after  body[%f]->[%f], head[%f]->[%f]", Device.dwTimeGlobal, object().cName().c_str(),
-            body.current.yaw, body.target.yaw, head.current.yaw, head.target.yaw);
-#endif // #ifdef DEBUG
 
     m_object->angle_lerp_bounds(body.current.yaw, body.target.yaw,
         select_speed(angle_difference(body.current.yaw, body.target.yaw), body_speed, g_ai_aim_min_speed,
@@ -164,23 +145,11 @@ void CSightManager::Exec_Look(float time_delta)
             g_ai_aim_min_angle, g_ai_aim_max_angle),
         time_delta);
 
-#ifdef DEBUG
-    if (g_ai_dbg_sight)
-        Msg("%6d [%s] after2 body[%f]->[%f], head[%f]->[%f]", Device.dwTimeGlobal, object().cName().c_str(),
-            body.current.yaw, body.target.yaw, head.current.yaw, head.target.yaw);
-#endif // #ifdef DEBUG
-
     if (enabled())
     {
         compute_aiming(time_delta, head_speed);
         current_action().on_frame();
     }
-
-#ifdef DEBUG
-    if (g_ai_dbg_sight)
-        Msg("%6d [%s] after3 body[%f]->[%f], head[%f]->[%f]", Device.dwTimeGlobal, object().cName().c_str(),
-            body.current.yaw, body.target.yaw, head.current.yaw, head.target.yaw);
-#endif // #ifdef DEBUG
 
     if (object().body_carried())
         return;
@@ -284,10 +253,6 @@ Fvector CSightManager::object_position() const
 Fvector CSightManager::aiming_position() const
 {
     Fvector result;
-
-#ifdef DEBUG
-    result.set(flt_max, flt_max, flt_max);
-#endif // #ifdef DEBUG
 
     float const fake_distance = 10000.f;
 
@@ -588,9 +553,6 @@ void CSightManager::compute_aiming(float const time_delta, float const angular_s
         {
             if (!fis_zero(time_delta))
             {
-#ifdef DEBUG
-                Log("! Animation movement controller wasn't created"); // XXX: this log is telling about a bug
-#endif
                 if (m_object->animation_movement())
                     slerp_rotations(time_delta, m_object->animation_movement()->IsBlending() ? .1f : angular_speed);
             }

@@ -41,8 +41,6 @@ animation_planner::~animation_planner() {}
 void animation_planner::setup(CAI_Stalker* object, CPropertyStorage* storage)
 {
     inherited::setup(object);
-#ifdef DEBUG
-#endif // DEBUG
 
     add_evaluators();
     add_actions();

@@ -43,7 +43,6 @@ public:
     void OnAfterChild(CUIDragDropListEx* parent_list) override;
     void SetTextureColor(u32 color) override;
 
-    void RemoveLayer(const SIconLayer* layer);
     void CreateLayer(pcstr name, Fvector2 offset, float scale);
     CUIStatic* InitLayer(CUIStatic* s, pcstr section, Fvector2 addon_offset, bool b_rotate, float scale);
     //-Alundaio
@@ -109,14 +108,4 @@ public:
     CUIStatic* get_addon_static(u32 idx) { return m_addons[idx]; }
 
     pcstr GetDebugType() override { return "CUIWeaponCellItem"; }
-};
-
-class CBuyItemCustomDrawCell final : public ICustomDrawCellItem
-{
-    CGameFont* m_pFont;
-    string16 m_string;
-
-public:
-    CBuyItemCustomDrawCell(LPCSTR str, CGameFont* pFont);
-    void OnDraw(CUICellItem* cell) override;
 };

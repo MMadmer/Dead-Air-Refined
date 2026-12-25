@@ -7,8 +7,6 @@
 
 #include "IPhysicsShellHolder.h"
 
-#include "phvalide.h"
-
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
 
@@ -42,9 +40,6 @@ CPhysicsShell* P_build_Shell(
     IKinematics* pKinematics = obj->ObjectKinematics();
 
     CPhysicsShell* pPhysicsShell = P_create_Shell();
-#ifdef DEBUG
-    pPhysicsShell->dbg_obj = obj;
-#endif
     pPhysicsShell->build_FromKinematics(pKinematics, bone_map);
 
     pPhysicsShell->set_PhysicsRefObject(obj);
@@ -142,9 +137,6 @@ CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, xr
 CPhysicsShell* P_build_SimpleShell(IPhysicsShellHolder* obj, float mass, bool not_active_state)
 {
     CPhysicsShell* pPhysicsShell = P_create_Shell();
-#ifdef DEBUG
-    pPhysicsShell->dbg_obj = (obj);
-#endif
     VERIFY(obj);
     VERIFY(obj->ObjectKinematics());
 
@@ -223,84 +215,12 @@ void destroy_physics_shell(CPhysicsShell*& p)
     xr_delete(p);
 }
 
-bool bone_has_pysics(const IKinematics& K, u16 bone_id)
-{
-
-    return K.LL_GetBoneVisible(bone_id) && shape_is_physic(K.GetBoneData(bone_id).get_shape());
-}
-
-bool has_physics_collision_shapes(const IKinematics& K)
-{
-    u16 nbb = K.LL_BoneCount();
-    for (u16 i = 0; i < nbb; ++i)
-        if (bone_has_pysics(K, i))
-            return true;
-    return false;
-}
-
-void phys_shell_verify_model([[maybe_unused]] IKinematics& K)
-{
-    VERIFY2(has_physics_collision_shapes(K),
-        make_string("Can not create physics shell for model %s because it has no physics collision shapes set",
-            K.getDebugName().c_str()));
-}
-
 void phys_shell_verify_object_model(IPhysicsShellHolder& O)
 {
-
-    // VERIFY2( V, make_string( "Can not create physics shell for object %s it has no model", O.ObjectName() )/*+
-    // make_string("\n object dump: \n") + dbg_object_full_dump_string( &O )*/ );
-
     [[maybe_unused]] IKinematics* K = O.ObjectKinematics();
 
     VERIFY2(K, make_string("Can not create physics shell for object %s, model %s is not skeleton", O.ObjectName(),
                    O.ObjectNameVisual()));
 
-    VERIFY2(has_physics_collision_shapes(*K),
-        make_string("Can not create physics shell for object %s, model %s has no physics collision shapes set",
-            O.ObjectName(),
-            O.ObjectNameVisual()) /*+ make_string("\n object dump: \n") + dbg_object_full_dump_string( &O )*/);
-
-    VERIFY2(_valid(O.ObjectXFORM()),
-        make_string(
-            "create physics shell: object matrix is not valid") /*+ make_string("\n object dump: \n") + dbg_object_full_dump_string( &O )*/);
-
-    VERIFY2(valid_pos(O.ObjectXFORM().c), dbg_valide_pos_string(O.ObjectXFORM().c, &O, "create physics shell"));
-}
-
-bool can_create_phys_shell(string1024& reason, IPhysicsShellHolder& O)
-{
-    xr_strcpy(reason, "ok");
-    bool result = true;
-    IKinematics* K = O.ObjectKinematics();
-    if (!K)
-    {
-        xr_strcpy(reason, make_string("Can not create physics shell for object %s, model %s is not skeleton",
-                              O.ObjectName(), O.ObjectNameVisual())
-                              .c_str());
-        return false;
-    }
-    if (!has_physics_collision_shapes(*K))
-    {
-        xr_strcpy(reason,
-            make_string("Can not create physics shell for object %s, model %s has no physics collision shapes set",
-                O.ObjectName(), O.ObjectNameVisual())
-                .c_str());
-        return false;
-    }
-    if (!_valid(O.ObjectXFORM()))
-    {
-        xr_strcpy(reason, make_string("create physics shell: object matrix is not valid").c_str());
-        return false;
-    }
-    if (!valid_pos(O.ObjectXFORM().c))
-    {
-#ifdef DEBUG
-        xr_strcpy(reason, dbg_valide_pos_string(O.ObjectXFORM().c, &O, "create physics shell").c_str());
-#else
-        xr_strcpy(reason, make_string("create physics shell: object position is not valid").c_str());
-#endif
-        return false;
-    }
-    return result;
+    VERIFY2(_valid(O.ObjectXFORM()), O.ObjectName());
 }

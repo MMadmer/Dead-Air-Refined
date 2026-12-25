@@ -36,7 +36,6 @@ private:
     void RecursiveBonesCheck(u16 id);
 
 protected:
-    void LoadNetState(NET_Packet& P);
     void UnsplitSingle(CPHSkeleton* SO);
 
 protected:

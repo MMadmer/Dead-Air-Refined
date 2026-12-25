@@ -55,14 +55,6 @@
 
 class CScriptBinderObject;
 
-#ifdef DEBUG
-void CScriptGameObject::check_alive() const
-{
-    if (!m_game_object || m_game_object->lua_game_object() != this)
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "you are trying to use a destroyed object [%p]", m_game_object);
-}
-#endif
-
 void CScriptGameObject::refuse() { throw std::runtime_error("the game object of this handle went offline or was destroyed"); }
 
 //////////////////////////////////////////////////////////////////////////
@@ -79,8 +71,6 @@ BIND_FUNCTION10(&object(), CScriptGameObject::Position, CGameObject, Position, F
 BIND_FUNCTION10(&object(), CScriptGameObject::Direction, CGameObject, Direction, Fvector, Fvector());
 BIND_FUNCTION10(&object(), CScriptGameObject::Mass, CPhysicsShellHolder, GetMass, float, float(-1));
 BIND_FUNCTION10(&object(), CScriptGameObject::ID, CGameObject, ID, u16, u16(-1));
-BIND_FUNCTION10(&object(), CScriptGameObject::getVisible, CGameObject, getVisible, BOOL, FALSE);
-BIND_FUNCTION10(&object(), CScriptGameObject::getEnabled, CGameObject, getEnabled, BOOL, FALSE);
 BIND_FUNCTION10(&object(), CScriptGameObject::story_id, CGameObject, story_id, ALife::_STORY_ID, ALife::_STORY_ID(-1));
 BIND_FUNCTION10(&object(), CScriptGameObject::DeathTime, CEntity, GetLevelDeathTime, u32, 0);
 BIND_FUNCTION10(&object(), CScriptGameObject::MaxHealth, CEntity, GetMaxHealth, float, -1);
@@ -103,8 +93,6 @@ BIND_FUNCTION01(&object(), CScriptGameObject::SetPower, CEntityAlive, conditions
 BIND_FUNCTION01(&object(), CScriptGameObject::ChangeSatiety, CEntityAlive, conditions().ChangeSatiety, float, float);
 BIND_FUNCTION01(&object(), CScriptGameObject::SetRadiation, CEntityAlive, conditions().ChangeRadiation, float, float);
 BIND_FUNCTION01(&object(), CScriptGameObject::SetBleeding, CEntityAlive, conditions().ChangeBleeding, float, float);
-BIND_FUNCTION01(
-    &object(), CScriptGameObject::SetCircumspection, CEntityAlive, conditions().ChangeCircumspection, float, float);
 BIND_FUNCTION01(&object(), CScriptGameObject::SetMorale, CEntityAlive, conditions().ChangeEntityMorale, float, float);
 BIND_FUNCTION02(
     &object(), CScriptGameObject::SetScriptControl, CScriptEntity, SetScriptControl, bool, LPCSTR, bool, shared_str);

@@ -59,22 +59,6 @@ void trivial_encryptor::initialize(key_flag what)
         m_alphabet_back[m_alphabet[i]] = (type)i;
 }
 
-void trivial_encryptor::encode(pcvoid source, const u32& source_size, pvoid destination, key_flag what /*= key_flag::worldwide*/)
-{
-    if (what != m_current_key)
-    {
-        initialize(what);
-    }
-
-    random32 temp(m_key.m_encrypt_seed);
-
-    const u8* I = (const u8*)source;
-    const u8* E = (const u8*)source + source_size;
-    u8* J = (u8*)destination;
-    for (; I != E; ++I, ++J)
-        *J = m_alphabet[*I] ^ type(temp.random(alphabet_size) & 0xff);
-}
-
 void trivial_encryptor::decode(pcvoid source, const u32& source_size, pvoid destination, key_flag what /*= key_flag::worldwide*/)
 {
     if (what != m_current_key)

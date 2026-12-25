@@ -19,11 +19,6 @@
 #include "xrEngine/IGame_Level.h"
 #include "alife/xrServer_Object_Base.h"
 
-#ifdef DEBUG
-#include "base/PHDebug.h"
-#include "base/game_base_space.h"
-#endif
-
 #define CHOOSE_MAX(x, inst_x, y, inst_y, z, inst_z) \
     if (x > y)                                      \
         if (x > z)                                  \
@@ -97,10 +92,6 @@ void CCustomRocket::SetLaunchParams(const Fmatrix& xform, const Fvector& vel, co
     m_vLaunchVelocity = vel;
     m_vLaunchAngularVelocity = angular_vel;
     m_time_to_explode = Device.fTimeGlobal + pSettings->r_float(cNameSect(), "force_explode_time") / 1000.0f;
-#ifdef DEBUG
-    gbg_rocket_speed1 = 0;
-    gbg_rocket_speed2 = 0;
-#endif
 }
 
 void CCustomRocket::activate_physic_shell()
@@ -183,11 +174,6 @@ void CCustomRocket::on_contact(const SPHContactEvent& contact)
     const CGameObject* struck = smart_cast<CGameObject*>(contact.other.holder);
     if (struck && rocket->m_pOwner == struck)
         return;
-
-#ifdef DEBUG
-    if (ph_dbg_draw_mask.test(phDbgDrawExplosionPos))
-        DBG_DrawPoint(contact.own_middle, 0.05f, color_xrgb(255, 255, 0));
-#endif
 
     rocket->Contact(contact.own_middle, contact.normal);
 
@@ -572,11 +558,3 @@ void CCustomRocket::StopFlying()
     StopFlyParticles();
     StopLights();
 }
-
-#ifdef DEBUG
-void CCustomRocket::deactivate_physics_shell()
-{
-    R_ASSERT(!CPHUpdateObject::IsActive());
-    inherited::deactivate_physics_shell();
-}
-#endif

@@ -358,20 +358,11 @@ void CSE_Abstract::load(NET_Packet& tNetPacket)
     u16 client_data_size = (m_wVersion > 93) ? tNetPacket.r_u16() : tNetPacket.r_u8(); //не может быть больше 256 байт
     if (client_data_size > 0)
     {
-#ifdef DEBUG
-//		Msg						("SERVER:loading:load:%d bytes:%d:%s",client_data_size,ID,s_name_replace ? s_name_replace
-//:
-//"");
-#endif // DEBUG
         client_data.resize(client_data_size);
         tNetPacket.r(&*client_data.begin(), client_data_size);
     }
     else
     {
-#ifdef DEBUG
-        if (!client_data.empty())
-            Msg("CSE_Abstract::load: client_data is cleared for [%d][%s]", ID, name_replace());
-#endif // DEBUG
         client_data.clear();
     }
 }

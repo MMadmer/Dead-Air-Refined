@@ -22,10 +22,6 @@
 #include "alife/xrServer_Objects_ALife.h"
 #include "alife/xrServer_Objects_ALife_Items.h"
 
-#ifdef DEBUG
-extern Flags32 psAI_Flags;
-#endif
-
 void CSE_ALifeTraderAbstract::spawn_supplies()
 {
     CSE_ALifeDynamicObject* dynamic_object = smart_cast<CSE_ALifeDynamicObject*>(this);
@@ -131,12 +127,6 @@ void add_online_impl(CSE_ALifeDynamicObject* object, const bool& update_registri
         if (!l_tpALifeInventoryItem)
             continue;
 
-#ifdef DEBUG
-        Msg("[LSS][%d] Going online [%d][%s][%d] with parent [%d][%s] on '%s'", Device.dwFrame, Device.dwTimeGlobal,
-            l_tpALifeInventoryItem->base()->name_replace(), l_tpALifeInventoryItem->base()->ID, object->ID,
-            object->name_replace(), "*SERVER*");
-#endif
-
         //		R_ASSERT3
         //(ai().level_graph().valid_vertex_id(l_tpALifeDynamicObject->m_tNodeID),"Invalid
         // vertex for object ",l_tpALifeInventoryItem->name_replace());
@@ -185,11 +175,6 @@ void add_offline_impl(
                 child->name_replace());
             continue;
         }
-#ifdef DEBUG
-        Msg("[LSS][%d] Going offline [%d][%s][%d] with parent [%d][%s] on '%s'", Device.dwFrame, Device.dwTimeGlobal,
-            inventory_item->base()->name_replace(), inventory_item->base()->ID, object->ID, object->name_replace(),
-            "*SERVER*");
-#endif
 
         ALife::_OBJECT_ID item_id = inventory_item->base()->ID;
         inventory_item->base()->ID = object->alife().server().PerformIDgen(item_id);

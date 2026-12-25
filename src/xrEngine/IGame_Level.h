@@ -121,7 +121,6 @@ public:
     IGameObject* CurrentEntity() const { return pCurrentEntity; }
     IGameObject* CurrentViewEntity() const { return pCurrentViewEntity; }
     void SetEntity(IGameObject* O); // { pCurrentEntity=pCurrentViewEntity=O; }
-    void SetViewEntity(IGameObject* O); // { pCurrentViewEntity=O; }
 
     void SoundEvent_Register(const ref_sound& S, float range);
     void SoundEvent_Dispatch();

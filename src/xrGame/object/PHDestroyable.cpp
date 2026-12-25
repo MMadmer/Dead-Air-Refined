@@ -11,9 +11,6 @@
 #include "xrAICore/Navigation/game_graph.h"
 
 #include "xrPhysics/MathUtils.h"
-#ifdef DEBUG
-#include "xrPhysics/IPHWorld.h"
-#endif
 
 #include "Include/xrRender/Kinematics.h"
 #include "object/debris_body.h"
@@ -351,7 +348,6 @@ void CPHDestroyable::NotificatePart(CPHDestroyableNotificate* dn)
 void CPHDestroyable::NotificateDestroy(CPHDestroyableNotificate* dn)
 {
     VERIFY(m_depended_objects);
-    VERIFY(!physics_world()->Processing());
     m_depended_objects--;
     PhysicallyRemovePart(dn);
     m_notificate_objects.push_back(dn);

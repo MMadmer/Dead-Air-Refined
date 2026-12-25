@@ -19,11 +19,9 @@ class CUIGameLog final : public CUIScrollView
 {
 public:
     CUIGameLog();
-    CUIStatic* AddLogMessage(LPCSTR msg);
     CUIPdaMsgListItem* AddPdaMessage();
     void Update() override;
 
-    void SetTextAtrib(CGameFont* pFont, u32 color);
     u32 GetTextColor() { return txt_color; }
 
     pcstr GetDebugType() override { return "CUIGameLog"; }

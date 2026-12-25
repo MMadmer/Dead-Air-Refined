@@ -370,13 +370,6 @@ Fmatrix& Fmatrix::rotation(const Fvector& axis, float Angle)
 	return *this;
 }
 
-Fmatrix& Fmatrix::mapXYZ() { i.set(1, 0, 0); _14_ = 0; j.set(0, 1, 0); _24_ = 0; k.set(0, 0, 1); _34_ = 0; c.set(0, 0, 0); _44_ = 1; return *this; }
-Fmatrix& Fmatrix::mapXZY() { i.set(1, 0, 0); _14_ = 0; j.set(0, 0, 1); _24_ = 0; k.set(0, 1, 0); _34_ = 0; c.set(0, 0, 0); _44_ = 1; return *this; }
-Fmatrix& Fmatrix::mapYXZ() { i.set(0, 1, 0); _14_ = 0; j.set(1, 0, 0); _24_ = 0; k.set(0, 0, 1); _34_ = 0; c.set(0, 0, 0); _44_ = 1; return *this; }
-Fmatrix& Fmatrix::mapYZX() { i.set(0, 1, 0); _14_ = 0; j.set(0, 0, 1); _24_ = 0; k.set(1, 0, 0); _34_ = 0; c.set(0, 0, 0); _44_ = 1; return *this; }
-Fmatrix& Fmatrix::mapZXY() { i.set(0, 0, 1); _14_ = 0; j.set(1, 0, 0); _24_ = 0; k.set(0, 1, 0); _34_ = 0; c.set(0, 0, 0); _44_ = 1; return *this; }
-Fmatrix& Fmatrix::mapZYX() { i.set(0, 0, 1); _14_ = 0; j.set(0, 1, 0); _24_ = 0; k.set(1, 0, 0); _34_ = 0; c.set(0, 0, 0); _44_ = 1; return *this; }
-
 Fmatrix& Fmatrix::mul(const Fmatrix& A, float v)
 {
 	i.x = A.i.x * v;

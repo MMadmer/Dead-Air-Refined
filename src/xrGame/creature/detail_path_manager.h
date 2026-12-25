@@ -44,10 +44,6 @@ private:
 
     friend class CScriptEntity;
     friend class CMovementManager;
-#ifdef DEBUG
-    friend class CLevelGraph;
-    friend class CCustomMonster;
-#endif
 
 public:
     CDetailPathManager(CRestrictedObject* object);

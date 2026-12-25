@@ -13,9 +13,6 @@ class IGameObject;
 
 extern Fvector get_valid_position(const CEntity* entity, const Fvector& actual_position);
 
-// возвращает true, если объект entity находится на ноде
-extern bool object_position_valid(const CEntity* entity);
-
 IC Fvector random_position(const Fvector& center, float R)
 {
     Fvector v;

@@ -87,14 +87,6 @@ float CItemManager::evaluate(const CGameObject* object) const
 
 void CItemManager::update()
 {
-#ifdef DEBUG
-    OBJECTS::const_iterator I = m_objects.begin();
-    OBJECTS::const_iterator E = m_objects.end();
-    for (; I != E; ++I)
-        VERIFY3(m_object->movement().restrictions().accessible((*I)->ai_location().level_vertex_id()),
-            m_object->cName().c_str(), (*I)->cName().c_str());
-#endif // DEBUG
-
     inherited::update();
 
     VERIFY3(!selected() || m_object->movement().restrictions().accessible(selected()->ai_location().level_vertex_id()),

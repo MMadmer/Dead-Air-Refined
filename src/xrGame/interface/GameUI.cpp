@@ -362,7 +362,6 @@ void CGameUI::OnConnected()
     UIMainIngameWnd->OnConnected();
 }
 
-void CGameUI::CommonMessageOut(LPCSTR text) { m_pMessagesWnd->AddLogMessage(text); }
 void CGameUI::UpdatePda() { GetPdaMenu().UpdatePda(); }
 void CGameUI::update_fake_indicators(u8 type, float power)
 {
@@ -429,16 +428,6 @@ bool StaticDrawableWrapper::IsActual() const
     if (m_endTime < 0)
         return true;
     return Device.fTimeGlobal < m_endTime;
-}
-
-void StaticDrawableWrapper::SetText(const char* text)
-{
-    m_static->Show(text != nullptr);
-    if (text)
-    {
-        m_static->TextItemControl()->SetTextST(text);
-        m_static->ResetColorAnimation();
-    }
 }
 
 void StaticDrawableWrapper::Draw()

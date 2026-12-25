@@ -145,10 +145,6 @@ protected:
 
     Fvector m_vPrevVel;
     float m_time_to_explode;
-#ifdef DEBUG
-    float gbg_rocket_speed1;
-    float gbg_rocket_speed2;
-#endif
 protected:
     virtual void StartEngineParticles();
     virtual void StopEngineParticles();
@@ -158,7 +154,4 @@ protected:
     void TellFlyingSound();
 
     virtual void UpdateParticles();
-#ifdef DEBUG
-    void deactivate_physics_shell() override;
-#endif
 };

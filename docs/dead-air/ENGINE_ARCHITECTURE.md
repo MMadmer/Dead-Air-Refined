@@ -1130,3 +1130,21 @@ where a library comes from on a system in the file of that system (`XRay.Depende
 - **Order**: two arguments of one call that both change something - two draws of one random sequence - are written as two
   statements. The compilers evaluate arguments in different orders.
 - **What crosses to the disk** - saves, caches, archives - is little-endian with fixed sizes and no `wchar_t`.
+
+### Instructions a processor may lack
+
+The program is compiled for every x64 processor: no option of the compiler lets it use more than SSE2. A loop over an
+array that gains from wider registers is a kernel (`src/xrCore/Simd/Kernels.h`): a file `*.kernels.cpp` compiled three
+times, for SSE2, for AVX2 with F16C, FMA and BMI, and for AVX-512 of Ice Lake and Zen 4 onwards, whose functions stand in
+a table. The table is chosen once at the start by what the processor and the system have (`src/xrCore/Cpu.h`); the log
+names the level, and `GRIZZLY_SIMD=base`, `avx2` or `avx512` in the environment lowers it.
+
+- Every level gives the same answer to the last bit, and a suite `simd*` of `GrizzlyTests` holds each level the processor
+  has to a plain reading of the same task. A table that is only near says so and by how much.
+- A kernel takes a batch. The call through the table costs about two nanoseconds, so nothing is asked of it one by one:
+  the boxes of `CFrustum::see` come sixteen at a time.
+- A kernel includes `xrCore/Simd/Lanes.h` and headers that define no function. An inline function compiled there with
+  AVX could be the one copy the linker keeps for the whole program, and an older processor would stop at it;
+  `tools/check/layers.py` refuses such an include.
+- A wider version is written where it is measured to gain. A better order of the data comes first: it serves every
+  processor.

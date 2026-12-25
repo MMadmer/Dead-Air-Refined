@@ -1,6 +1,4 @@
 xray_game_module(xrGameObject
-    ActivatingCharCollisionDelay.cpp
-    ActivatingCharCollisionDelay.h
     ai_obstacle.h
     ai_obstacle_inline.h
     animation_movement_controller.cpp
@@ -40,9 +38,6 @@ xray_game_module(xrGameObject
     debris.h
     debris_body.cpp
     debris_body.h
-    debug_renderer.cpp
-    debug_renderer.h
-    debug_renderer_inline.h
     dialog_definitions.h
     Entity.cpp
     Entity.h

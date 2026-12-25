@@ -27,7 +27,7 @@ struct nvidia_state
     bool card{};
     // DLSS
     bool asked{};        // NGX said what it needs of the instance and the device
-    bool rtx_20_or_30{}; // means something once `parameters` is there
+    bool rtx_20_or_30{};
     NVSDK_NGX_Parameter* parameters{};
     VkDevice device{};
     std::vector<std::string> names; // of extensions, for as long as the device is made
@@ -97,18 +97,6 @@ void keep_names(const VkExtensionProperties* extensions, const u32 count, std::v
         out.push_back(g_nvidia.names[i].c_str());
 }
 
-// The cards that reorder the rays of a shader begin with the GeForce RTX 40; DLSS runs from the RTX 20 on.
-bool reorders_rays(const PFN_vkGetInstanceProcAddr instance_proc, const gvk::NativeDeviceInfo& device)
-{
-    const auto get_properties = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2>(
-        instance_proc(static_cast<VkInstance>(device.instance), "vkGetPhysicalDeviceProperties2"));
-    VkPhysicalDeviceRayTracingInvocationReorderPropertiesNV reorder{
-        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_INVOCATION_REORDER_PROPERTIES_NV };
-    VkPhysicalDeviceProperties2 properties{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &reorder };
-    get_properties(static_cast<VkPhysicalDevice>(device.physicalDevice), &properties);
-    return reorder.rayTracingInvocationReorderReorderingHint == VK_RAY_TRACING_INVOCATION_REORDER_MODE_REORDER_NV;
-}
-
 void present_marker(void* token, const bool end)
 {
     gvk::MarkLatency(HW.m_pSwapChain, end ? gvk::LatencyMarker::PresentEnd : gvk::LatencyMarker::PresentStart,
@@ -156,6 +144,7 @@ void da_ngx_report(pcstr what, const NVSDK_NGX_Result result)
 void da_streamline_init(const gvk::AdapterDesc& desc)
 {
     g_nvidia.card = desc.VendorId == nvidia_vendor && !strstr(Core.Params, "-no_streamline");
+    g_nvidia.rtx_20_or_30 = desc.Flags & gvk::ADAPTER_FLAG_RTX_20_30;
 }
 
 void da_streamline_vk_requirements(gvk::ExternalRequirements& out)
@@ -229,7 +218,6 @@ void da_streamline_vk_device_created(const gvk::NativeDeviceInfo& device)
         NVSDK_NGX_VULKAN_DestroyParameters(parameters);
         return da_ngx_report("it is not offered, its library did not start", NVSDK_NGX_Result(reason));
     }
-    g_nvidia.rtx_20_or_30 = !reorders_rays(instance_proc, device);
     g_nvidia.parameters = parameters;
     Msg("* [DLSS] ready through NGX");
 }

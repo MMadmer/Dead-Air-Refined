@@ -335,10 +335,6 @@ void CBaseMonster::reinit()
 
     m_prev_sound_type = MonsterSound::eMonsterSoundIdle;
 
-#ifdef DEBUG
-    m_show_debug_info = 0;
-#endif
-
     m_offset_from_leader_chosen_tick = 0;
     m_offset_from_leader = Fvector().set(0.f, 0.f, 0.f);
 
@@ -401,10 +397,6 @@ void CBaseMonster::net_Destroy()
     m_pPhysics_support->in_NetDestroy();
 
     monster_squad().remove_member(this);
-
-#ifdef DEBUG
-    m_show_debug_info = 0;
-#endif
 }
 
 #define READ_SETTINGS(var, name, method, ltx, section) \

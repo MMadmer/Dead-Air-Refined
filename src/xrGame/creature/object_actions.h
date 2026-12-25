@@ -72,20 +72,6 @@ public:
 // CObjectActionCommand
 //////////////////////////////////////////////////////////////////////////
 
-class CObjectActionCommand : public CObjectActionBase<CInventoryItem>
-{
-protected:
-    using inherited = CObjectActionBase<CInventoryItem>;
-
-protected:
-    u32 m_command;
-
-public:
-    CObjectActionCommand(
-        CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, u32 command, LPCSTR action_name = "");
-    void initialize() override;
-};
-
 //////////////////////////////////////////////////////////////////////////
 // CObjectActionShow
 //////////////////////////////////////////////////////////////////////////
@@ -352,16 +338,6 @@ public:
 //////////////////////////////////////////////////////////////////////////
 // CObjectActionIdle
 //////////////////////////////////////////////////////////////////////////
-
-class CObjectActionIdle : public CObjectActionBase<CInventoryItem>
-{
-protected:
-    using inherited = CObjectActionBase<CInventoryItem>;
-
-public:
-    CObjectActionIdle(CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, LPCSTR action_name = "");
-    void initialize() override;
-};
 
 //////////////////////////////////////////////////////////////////////////
 // CObjectActionIdleMissile

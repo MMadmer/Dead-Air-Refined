@@ -266,7 +266,6 @@ private:
     void BoxGone(IGameObject*);
 
     bool m_distanceExempt{};
-    void PropertiesBoxForSlots(PIItem item, bool& b_show);
     void PropertiesBoxForWeapon(CUICellItem* cell_item, PIItem item, bool& b_show);
     void PropertiesBoxForAddon(PIItem item, bool& b_show);
     void PropertiesBoxForUsing(PIItem item, bool& b_show);
@@ -294,9 +293,6 @@ protected:
     void InitializeUniversal(CUIXml& uiXml);
 
     // Old style UI
-    void InitializeInventoryMode(CUIXml& uiXml);
-    void InitializeTradeMode(CUIXml& uiXml);
-    void InitializeSearchLootMode(CUIXml& uiXml);
     // Old style UI
 
     void InitSounds(CUIXml& uiXml);
@@ -433,7 +429,6 @@ protected:
     bool TryUseItem(CUICellItem* cell_itm);
     bool ToQuickSlot(CUICellItem* itm);
 
-    void UpdateActorMP();
     void UpdateOutfit();
     void MoveArtefactsToBag();
     bool TryActiveSlot(CUICellItem* itm);
@@ -497,7 +492,6 @@ public:
     bool SetInfoCurUpgrade(Upgrade_type* upgrade_type, CInventoryItem* inv_item);
     void SeparateUpgradeItem();
     PIItem get_upgrade_item();
-    bool DropAllItemsFromRuck(bool quest_force = false); // debug func
 
     void UpdateActor();
     void UpdatePartnerBag();

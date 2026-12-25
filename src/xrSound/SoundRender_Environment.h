@@ -25,7 +25,6 @@ public:
     ~CSoundRender_Environment();
     void set_default();
     void clamp();
-    void lerp(CSoundRender_Environment& A, CSoundRender_Environment& B, float f);
     bool load(IReader* fs);
     void save(IWriter* fs);
 };
@@ -40,13 +39,8 @@ private:
 
 public:
     void Load(pcstr name);
-    bool Save(pcstr name);
     void Unload();
     int GetID(pcstr name);
-    CSoundRender_Environment* Get(pcstr name);
     CSoundRender_Environment* Get(int id);
-    CSoundRender_Environment* Append(CSoundRender_Environment* parent = nullptr);
-    void Remove(pcstr name);
-    void Remove(int id);
     SE_VEC& Library();
 };

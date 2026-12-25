@@ -17,8 +17,6 @@ struct DaDxcDefine;
 
 // The device can run RT passes (tier, DXC, root signature, the probe pipeline and its dispatch).
 bool da_rt_device_ready();
-// Why it cannot; "" when it can.
-pcstr da_rt_device_reason();
 // The scene holds acceleration structures the passes may trace (da_rt_scene.cpp).
 bool da_rt_scene_ready();
 // The pass pipelines (da_rt_passes.cpp), built once per device by the first target creation with an

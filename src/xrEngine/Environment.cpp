@@ -223,12 +223,6 @@ void CEnvironment::RenderSky()
         sky.Render(env::frame().weather, *eff_LensFlare);
 }
 
-void CEnvironment::RenderClouds()
-{
-    if (g_pWorld)
-        sky.RenderClouds(env::frame().weather);
-}
-
 void CEnvironment::RenderFlares()
 {
     if (g_pWorld)

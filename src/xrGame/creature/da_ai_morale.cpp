@@ -1707,12 +1707,6 @@ float fear(const CAI_Stalker& npc)
     return s ? s->fear : 0.f;
 }
 
-float ratio(const CAI_Stalker& npc)
-{
-    const MoraleState* s = active_state(npc);
-    return s ? s->ratio : 1.f;
-}
-
 float aggression(const CAI_Stalker& npc)
 {
     const Profile& p = profile(npc);
@@ -1762,12 +1756,6 @@ bool panicking(const CAI_Stalker& npc)
 {
     const MoraleState* s = active_state(npc);
     return s && s->broken;
-}
-
-Style style(const CAI_Stalker& npc)
-{
-    const MoraleState* s = active_state(npc);
-    return s && s->broken ? s->style : Style::none;
 }
 
 float accuracy_mult(const CAI_Stalker& npc)

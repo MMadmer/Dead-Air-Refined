@@ -55,13 +55,11 @@ public:
     void update_morale();
     void load_animations();
     void fire(bool const& value);
-    void movement_type(float const& velocity);
     void update_home_position();
     void select_next_home_position();
     // for state manager
     SRotation sub_rotation();
 
-    bool switch_to_attack_melee();
     bool switch_if_enemy();
     bool switch_to_free_recoil();
     bool switch_to_eat();
@@ -388,17 +386,12 @@ public:
     u16 PHGetSyncItemsNumber() override { return inherited::PHGetSyncItemsNumber(); }
     CPHSynchronize* PHGetSyncItem(u16 item) override { return inherited::PHGetSyncItem(item); }
 ///////////////////////////////////////////////////////////////////////
-#ifdef DEBUG
-    void OnRender() override;
-#endif
     bool useful(const CItemManager* manager, const CGameObject* object) const override;
     float evaluate(const CItemManager* manager, const CGameObject* object) const override;
     void reinit() override;
     void reload(LPCSTR section) override;
     const SRotation Orientation() const override { return (inherited::Orientation()); };
 public:
-#ifdef DEBUG
-#endif
     void OnH_A_Chield() override;
     void create_physic_shell() override;
     void setup_physic_shell() override;
@@ -415,9 +408,6 @@ public:
     bool can_stand_here();
     bool can_stand_in_position();
     Fvector get_next_target_point();
-#ifdef _DEBUG
-    void draw_way();
-#endif
 
 protected:
     bool use_parent_ai_locations() const override { return CAttachableItem::use_parent_ai_locations(); }

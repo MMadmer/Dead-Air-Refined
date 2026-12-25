@@ -23,12 +23,6 @@
 #include "item/InventoryOwner.h"
 #include "creature/stalker_movement_manager_base.h"
 
-#ifdef DEBUG
-#include "base/ai_debug.h"
-#include "creature/stalker_animation_manager.h"
-extern Flags32 psAI_Flags;
-#endif // DEBUG
-
 Perception::Notice CAI_Stalker::eye_notices(IGameObject& object)
 {
     return object.cast_entity_alive() || object.cast_inventory_item() ? Perception::Notice::Look : Perception::Notice::Nothing;
@@ -47,20 +41,7 @@ void CAI_Stalker::renderable_Parts(SceneParts& parts)
     CInventoryOwner::renderable_Parts(parts);
 }
 
-#ifdef DEBUG
-void CAI_Stalker::renderable_Drawn()
-{
-    inherited::renderable_Drawn();
-    if (g_Alive() && psAI_Flags.test(aiAnimationStats))
-        animation().add_animation_stats();
-}
-#endif
-
 void CAI_Stalker::Exec_Look(float dt) { sight().Exec_Look(dt); }
-bool CAI_Stalker::bfCheckForNodeVisibility(u32 dwNodeID, bool bIfRayPick)
-{
-    return (memory().visual().visible(dwNodeID, movement().m_head.current.yaw, ffGetFov()));
-}
 
 bool CAI_Stalker::feel_touch_contact(IGameObject* O)
 {

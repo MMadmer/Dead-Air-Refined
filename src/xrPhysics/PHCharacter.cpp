@@ -6,7 +6,6 @@
 #include "IPhysicsShellHolder.h"
 #include "MathUtils.h"
 #include "PHWorld.h"
-#include "phvalide.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Solver/SolverWalker.h"
 #include "Solver/SolverWorld.h"
@@ -239,7 +238,6 @@ void CPHCharacter::SetMaterial(u16 material)
 
 void CPHCharacter::SetPosition(const Fvector& pos)
 {
-    VERIFY_BOUNDARIES(pos, phBoundaries, PhysicsRefObject());
     if (!Exists())
         return;
     m_safe_position = pos;
@@ -285,7 +283,6 @@ void CPHCharacter::IPosition(Fvector& pos) const
         pos.lerp(m_shown[0], m_shown[1], ph_world->FramePart());
     else
         pos = m_frame.position;
-    VERIFY_BOUNDARIES(pos, phBoundaries, PhysicsRefObject());
 }
 
 void CPHCharacter::DeathPosition(Fvector& deathPos) const

@@ -15,10 +15,6 @@
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_ALife.h"
 
-#ifdef DEBUG
-#include "base/ai_debug.h"
-#endif
-
 IC CALifeLevelRegistry::CALifeLevelRegistry(const GameGraph::_LEVEL_ID& level_id) { m_level_id = level_id; }
 IC GameGraph::_LEVEL_ID CALifeLevelRegistry::level_id() const { return (m_level_id); }
 IC void CALifeLevelRegistry::add(CSE_ALifeDynamicObject* object)
@@ -45,24 +41,12 @@ IC void CALifeLevelRegistry::add(CSE_ALifeDynamicObject* object)
         return;
     }
 
-#ifdef DEBUG
-    if (psAI_Flags.test(aiALife))
-    {
-        Msg("[LSS] adding object [%s][%d] to current level", object->name_replace(), object->ID);
-    }
-#endif
     inherited::add(object->ID, object);
     m_order.add(object->ID, object, object->o_Position, object->m_bOnline);
 }
 
 IC void CALifeLevelRegistry::remove(CSE_ALifeDynamicObject* object, bool no_assert)
 {
-#ifdef DEBUG
-    if (psAI_Flags.test(aiALife))
-    {
-        Msg("[LSS] removing object [%s][%d] from current level", object->name_replace(), object->ID);
-    }
-#endif
     inherited::remove(object->ID, no_assert);
     m_order.remove(object->ID);
 }

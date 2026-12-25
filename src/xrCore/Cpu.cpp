@@ -5,7 +5,9 @@
 #include "Cpu.h"
 
 #include "Platform/Thread.h"
+#include "Simd/Kernels.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstring>
 #include <immintrin.h>
@@ -38,49 +40,48 @@ u64 saved_registers()
 #endif
 }
 
-struct Features
+CPU::Features read_features()
 {
-    bool sse42{};
-    bool clmul{};
-    bool avx{};
-    bool avx2{};
-    bool avx512f{};
+    enum { EAX, EBX, ECX, EDX };
+    const auto bit = [](const int value, const int index) { return (value >> index & 1) != 0; };
 
-    Features()
-    {
-        enum { EAX, EBX, ECX, EDX };
-        const auto bit = [](const int value, const int index) { return (value >> index & 1) != 0; };
+    CPU::Features has;
+    int leaf[4]{};
+    ask(leaf, 0);
+    const int last = leaf[EAX];
 
-        int leaf[4]{};
-        ask(leaf, 0);
-        const int last = leaf[EAX];
+    ask(leaf, 1);
+    const int ecx1 = leaf[ECX];
+    has.sse42 = bit(ecx1, 20) && bit(ecx1, 23);
+    has.clmul = bit(ecx1, 1);
+    const u64 saved = bit(ecx1, 27) ? saved_registers() : 0;
+    has.avx = bit(ecx1, 28) && (saved & 0x06) == 0x06;
+    if (last < 7)
+        return has;
 
-        ask(leaf, 1);
-        const int ecx1 = leaf[ECX];
-        sse42 = bit(ecx1, 20) && bit(ecx1, 23);
-        clmul = bit(ecx1, 1);
-        const u64 saved = bit(ecx1, 27) ? saved_registers() : 0;
-        avx = bit(ecx1, 28) && (saved & 0x06) == 0x06;
-        if (!avx || last < 7)
-            return;
+    ask(leaf, 7);
+    const int ebx7 = leaf[EBX], ecx7 = leaf[ECX];
+    has.sha = bit(ebx7, 29) && bit(ecx1, 9) && bit(ecx1, 19);
+    if (!has.avx)
+        return has;
+    const bool fma = bit(ecx1, 12), f16c = bit(ecx1, 29);
+    has.avx2 = bit(ebx7, 5) && bit(ebx7, 3) && bit(ebx7, 8) && fma && f16c;
 
-        ask(leaf, 7);
-        const bool fma = bit(ecx1, 12), f16c = bit(ecx1, 29);
-        avx2 = bit(leaf[EBX], 5) && bit(leaf[EBX], 3) && bit(leaf[EBX], 8) && fma && f16c;
-        avx512f = bit(leaf[EBX], 16) && (saved & 0xe6) == 0xe6;
-    }
-};
-
-const Features features;
+    const auto all = [&](const int value, std::initializer_list<int> bits) { return std::ranges::all_of(bits, [&](int i) { return bit(value, i); }); };
+    has.avx512 = has.avx2 && (saved & 0xe6) == 0xe6 &&
+        all(ebx7, { 16 /* F */, 17 /* DQ */, 28 /* CD */, 30 /* BW */, 31 /* VL */ }) &&
+        all(ecx7, { 1 /* VBMI */, 6 /* VBMI2 */, 8 /* GFNI */, 10 /* VPCLMULQDQ */, 11 /* VNNI */, 12 /* BITALG */, 14 /* VPOPCNTDQ */ });
+    return has;
+}
 } // namespace
 
 namespace CPU
 {
-const bool HasSSE42 = features.sse42;
-const bool HasClmul = features.clmul;
-const bool HasAVX = features.avx;
-const bool HasAVX2 = features.avx2;
-const bool HasAVX512F = features.avx512f;
+const Features& Has() noexcept
+{
+    static const Features has = read_features();
+    return has;
+}
 
 u64 QPC() noexcept
 {
@@ -111,7 +112,9 @@ std::string Name()
 
 void LogFeatures()
 {
-    Msg("* CPU features: SSE2%s%s%s%s", HasSSE42 ? ", SSE4.2" : "", HasAVX ? ", AVX" : "", HasAVX2 ? ", AVX2" : "", HasAVX512F ? ", AVX512F" : "");
+    const Features& has = Has();
+    Msg("* CPU features: SSE2%s%s%s%s; the kernels run on %s", has.sse42 ? ", SSE4.2" : "", has.avx ? ", AVX" : "", has.avx2 ? ", AVX2" : "",
+        has.avx512 ? ", AVX-512" : "", simd::name(simd::level()));
     const Platform::Processors processors = Platform::processors();
     Msg("* CPU threads: %u, cores: %u, fast ones: %u", processors.threads, processors.cores, processors.fast_cores);
 }

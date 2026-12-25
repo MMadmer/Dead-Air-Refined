@@ -23,8 +23,6 @@ public:
     virtual ~CLocationManager();
     virtual void Load(LPCSTR section);
     virtual void reload(LPCSTR section);
-    void clear_location_types();
-    void add_location_type(LPCSTR mask);
     IC const GameGraph::TERRAIN_VECTOR& vertex_types() const;
 };
 

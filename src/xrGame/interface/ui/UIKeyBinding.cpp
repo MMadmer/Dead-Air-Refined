@@ -66,14 +66,6 @@ void CUIKeyBinding::FillUpList(CUIXml& xml_doc_ui, LPCSTR path_ui)
         if (StringTable().has_translation(hint))
             m_rowHints.emplace_back(item, hint);
 
-#ifdef DEBUG
-        if (kNOTBINDED == ActionNameToId(command))
-        {
-            Msg("action [%s] not exist. update data", command);
-            return;
-        }
-#endif
-
         float itemWidth = m_header[1].GetWidth() - 3.0f;
         float itemPos = m_header[1].GetWndPos().x;
         CUIEditKeyBind* editKB = m_isGamepadBinds ? xr_new<CUIEditKeyBind>(false, true) : xr_new<CUIEditKeyBind>(true);
@@ -121,9 +113,6 @@ void CUIKeyBinding::FillUpList(CUIXml& xml_doc_ui, LPCSTR path_ui)
         if (addMapBinding && grp_name == "kb_grp_inventory")
             addCommand("kb_map", "map");
     }
-#ifdef DEBUG
-    CheckStructure(xml_doc);
-#endif
 }
 
 void CUIKeyBinding::Update()
@@ -269,43 +258,6 @@ void CUIKeyBinding::script_register(lua_State* luaState)
         def("key_binding_actions", &key_binding_actions)
     ];
 }
-
-#ifdef DEBUG
-void CUIKeyBinding::CheckStructure(CUIXml& xml_doc)
-{
-    bool first = true;
-
-    for (int i = 0; true; ++i)
-    {
-        if (cpcstr action_name = actions[i].action_name)
-        {
-            if (!IsActionExist(action_name, xml_doc))
-            {
-                CUIStatic* item = nullptr;
-                if (first)
-                {
-                    item = xr_new<CUIStatic>("First action");
-                    item->SetWndPos(Fvector2().set(0, 0));
-                    item->SetWndSize(Fvector2().set(m_scroll_wnd->GetWndSize().x, 20.0f));
-                    item->SetText("NEXT ITEMS NOT DESCRIBED IN COMMAND DESC LIST");
-                    first = false;
-                    item->SetAutoDelete(true);
-                    m_scroll_wnd->AddWindow(item, true);
-                }
-
-                item = xr_new<CUIStatic>(action_name);
-                item->SetWndPos(Fvector2().set(0, 0));
-                item->SetWndSize(Fvector2().set(m_scroll_wnd->GetWndSize().x, 20.0f));
-                item->SetText(action_name);
-                item->SetAutoDelete(true);
-                m_scroll_wnd->AddWindow(item, true);
-            }
-        }
-        else
-            break;
-    }
-}
-#endif
 
 bool CUIKeyBinding::IsActionExist(LPCSTR action, CUIXml& xml_doc)
 {

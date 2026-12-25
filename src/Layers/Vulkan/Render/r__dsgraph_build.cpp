@@ -500,17 +500,6 @@ void R_dsgraph_structure::load(const xr_vector<CSector::level_sector_data_t>& se
     }
 }
 
-void R_dsgraph_structure::unload()
-{
-    for (auto* sector : Sectors)
-        xr_delete(sector);
-    Sectors.clear();
-
-    for (auto* portal : Portals)
-        xr_delete(portal);
-    Portals.clear();
-}
-
 // sub-space rendering - main procedure
 bool R_dsgraph_structure::build_subspace_static()
 {

@@ -13,9 +13,6 @@
 
 CScriptEffector::~CScriptEffector()
 {
-#ifdef DEBUG
-    Log("CScriptEffector::~CScriptEffector() called");
-#endif
 }
 
 bool CScriptEffector::Process(SPPInfo& pp) { return (!!process(&pp)); }

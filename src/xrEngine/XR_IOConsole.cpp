@@ -58,29 +58,6 @@ Fcolor CConsole::get_mark_color(Console_mark type)
     return color;
 }
 
-bool CConsole::is_mark(Console_mark type)
-{
-    switch (type)
-    {
-    case no_mark: break;
-    case mark0:
-    case mark1:
-    case mark2:
-    case mark3:
-    case mark4:
-    case mark5:
-    case mark6:
-    case mark7:
-    case mark8:
-    case mark9:
-    case mark10:
-    case mark11:
-    case mark12:
-        return true;
-    }
-    return false;
-}
-
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 CConsole::CConsole()

@@ -2,9 +2,6 @@
 #include "xrUICore/ui_defs.h"
 #include "xrCore/_flags.h"
 #include "xrCore/_vector2.h"
-#ifdef DEBUG
-#include "xrCore/xrstring.h"
-#endif
 
 class UIQuads;
 
@@ -44,7 +41,6 @@ public:
     const shared_str& TextureName() const { return m_texture; }
     const shared_str& ShaderName() const { return m_shader; }
     void SetShader(const ui_shader& sh) { hShader = sh; };
-    void Init(LPCSTR tex, LPCSTR sh, float left, float top);
     void Render();
     void Render(float angle);
 

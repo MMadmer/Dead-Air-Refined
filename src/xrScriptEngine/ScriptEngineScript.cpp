@@ -27,9 +27,6 @@ void ErrorLog(pcstr caMessage)
 
 void FlushLogs()
 {
-#ifdef DEBUG
-    FlushLog();
-#endif
 }
 
 void CScriptEngine::script_register(lua_State* luaState)

@@ -26,7 +26,6 @@ xray_game_module(xrGamePlace
     da_snow_deformers.cpp
     DamagableItem.cpp
     DamagableItem.h
-    DBG_Car.cpp
     DestroyablePhysicsObject.cpp
     DestroyablePhysicsObject.h
     detect_list.cpp

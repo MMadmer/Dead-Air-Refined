@@ -12,10 +12,6 @@
 #include "alife/ef_storage.h"
 #include "xrCore/Text/PathParts.h"
 
-#ifdef DEBUG
-#include "base/ai_debug.h"
-#endif
-
 CPatternFunction::CPatternFunction(LPCSTR caFileName, CEF_Storage* storage) : CBaseFunction(storage)
 {
     m_dwPatternCount = 0;
@@ -130,23 +126,6 @@ float CPatternFunction::ffGetValue()
     for (u32 i = 0; i < m_dwVariableCount; ++i)
         m_dwaVariableValues[i] =
             ef_storage().m_fpaBaseFunctions[m_dwaVariableTypes[i]]->dwfGetDiscreteValue(m_dwaAtomicFeatureRange[i]);
-
-#ifdef DEBUG
-    if (psAI_Flags.test(aiFuncs))
-    {
-        float value = ffEvaluate();
-        string256 caString;
-
-        int j = xr_sprintf(caString, sizeof(caString), "%32s (", m_caName);
-
-        for (u32 i = 0; i < m_dwVariableCount; ++i)
-            j += xr_sprintf(caString + j, sizeof(caString) - j, " %3d", m_dwaVariableValues[i] + 1);
-
-        xr_sprintf(caString + j, sizeof(caString) - j, ") = %7.2f", value);
-        Msg("- %s", caString);
-        return (value);
-    }
-#endif
 
     return (ffEvaluate());
 }

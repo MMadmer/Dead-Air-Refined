@@ -46,20 +46,3 @@ void SHit::invalidate()
 }
 
 bool SHit::is_valide() const { return hit_type != ALife::eHitTypeMax; }
-
-#ifdef DEBUG
-void SHit::_dump()
-{
-    Msg("SHit::_dump()---begin");
-    Log("power=", power);
-    Log("impulse=", impulse);
-    Log("dir=", dir);
-    Log("whoID=", whoID);
-    Log("weaponID=", weaponID);
-    Log("element=", boneID);
-    Log("p_in_bone_space=", p_in_bone_space);
-    Log("hit_type=", (int)hit_type);
-    Log("armor_piercing=", armor_piercing);
-    Msg("SHit::_dump()---end");
-}
-#endif

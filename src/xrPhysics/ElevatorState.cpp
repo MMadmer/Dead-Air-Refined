@@ -5,9 +5,6 @@
 #include "PHCharacter.h"
 #include "MathUtils.h"
 #include "PHWorld.h"
-#ifdef DEBUG
-#include "debug_output.h"
-#endif
 static const float getting_on_dist = 0.3f;
 static const float stop_climbing_dist = 0.1f;
 static const float out_dist = 1.5f;
@@ -117,18 +114,10 @@ void CElevatorState::SetCharacter(CPHCharacter* character)
     m_character = character;
     SwitchState(clbNoLadder);
 }
-#ifdef DEBUG
-const char* dbg_state[] = {
-    "clbNone", "clbNearUp", "clbNearDown", "clbClimbingUp", "clbClimbingDown", "clbDepart", "clbNoLadder"};
-#endif
 void CElevatorState::SwitchState(Estate new_state)
 {
     if (!StateSwitchInertion(new_state))
         return;
-#ifdef DEBUG
-    if (debug_output().ph_dbg_draw_mask().test(phDbgLadder))
-        Msg("%s", dbg_state[new_state]);
-#endif
     VERIFY(m_character);
     if ((m_state != clbClimbingUp && m_state != clbClimbingDown) &&
         (new_state == clbClimbingUp || new_state == clbClimbingDown))
@@ -297,12 +286,6 @@ bool CElevatorState::GetControlDir(Fvector& dir)
         }
         else
         {
-#ifdef DEBUG
-            if (debug_output().ph_dbg_draw_mask().test(phDbgLadder))
-            {
-                Msg("no c dir");
-            }
-#endif
             ret = false;
         }
         break;

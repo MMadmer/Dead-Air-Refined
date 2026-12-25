@@ -17,10 +17,6 @@
 #include "alife/xrServer_Objects_ALife_Items.h"
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 
-#ifdef DEBUG
-#include "base/ai_debug.h"
-#endif
-
 using namespace ALife;
 
 int g_start_game_vertex_id = 0;
@@ -116,13 +112,6 @@ void CALifeGraphRegistry::setup_current_level()
 void CALifeGraphRegistry::attach(CSE_Abstract& object, CSE_ALifeInventoryItem* item,
     GameGraph::_GRAPH_ID game_vertex_id, bool alife_query, bool add_children)
 {
-#ifdef DEBUG
-    if (psAI_Flags.test(aiALife))
-    {
-        Msg("[LSS] Attaching item [%s][%d] to [%s][%d]", item->base()->name_replace(), item->base()->ID,
-            object.name_replace(), object.ID);
-    }
-#endif
     if (alife_query)
         remove(smart_cast<CSE_ALifeDynamicObject*>(item), game_vertex_id);
     else
@@ -137,13 +126,6 @@ void CALifeGraphRegistry::attach(CSE_Abstract& object, CSE_ALifeInventoryItem* i
 void CALifeGraphRegistry::detach(CSE_Abstract& object, CSE_ALifeInventoryItem* item,
     GameGraph::_GRAPH_ID game_vertex_id, bool alife_query, bool remove_children)
 {
-#ifdef DEBUG
-    if (psAI_Flags.test(aiALife))
-    {
-        Msg("[LSS] Detaching item [%s][%d] from [%s][%d]", item->base()->name_replace(), item->base()->ID,
-            object.name_replace(), object.ID);
-    }
-#endif
     if (alife_query)
         add(smart_cast<CSE_ALifeDynamicObject*>(item), game_vertex_id);
     else
@@ -165,28 +147,12 @@ void CALifeGraphRegistry::detach(CSE_Abstract& object, CSE_ALifeInventoryItem* i
         dynamic_object->detach(item, nullptr, alife_query, remove_children);
     else
     {
-#ifdef DEBUG
-        bool value =
-            std::find(object.children.begin(), object.children.end(), item->base()->ID) != object.children.end();
-        if (!value)
-        {
-            Msg("! ERROR: can't detach independant object. entity[%s:%d], parent[%s:%d], section[%s]",
-                item->base()->name_replace(), item->base()->ID, object.name_replace(), object.ID,
-                item->base()->s_name.c_str());
-        }
-#endif // DEBUG
         //		R_ASSERT2				(value,"Can't detach an item which is not on my own");
     }
 }
 
 void CALifeGraphRegistry::add(CSE_ALifeDynamicObject* object, GameGraph::_GRAPH_ID game_vertex_id, bool update)
 {
-#ifdef DEBUG
-    if (psAI_Flags.test(aiALife))
-    {
-        Msg("[LSS] adding object [%s][%d] to graph point %d", object->name_replace(), object->ID, game_vertex_id);
-    }
-#endif
     if (!object->m_bOnline && object->used_ai_locations() /**&& object->interactive()**/)
     {
         VERIFY(ai().game_graph().valid_vertex_id(game_vertex_id));
@@ -207,13 +173,6 @@ void CALifeGraphRegistry::remove(CSE_ALifeDynamicObject* object, GameGraph::_GRA
 {
     if (object->used_ai_locations() /**&& object->interactive()**/)
     {
-#ifdef DEBUG
-        if (psAI_Flags.test(aiALife))
-        {
-            Msg("[LSS] removing object [%s][%d] from graph point %d", object->name_replace(), object->ID,
-                game_vertex_id);
-        }
-#endif
         m_objects[game_vertex_id].objects().remove(object->ID);
     }
     if (update && m_level)

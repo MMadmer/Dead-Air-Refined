@@ -560,37 +560,6 @@ void CVisualMemoryManager::add_visible_object(const CVisibleObject visible_objec
         m_objects->push_back(visible_object);
 }
 
-#ifdef DEBUG
-void CVisualMemoryManager::check_visibles() const
-{
-    squad_mask_type mask = this->mask();
-    xr_vector<CVisibleObject>::iterator I = m_objects->begin();
-    xr_vector<CVisibleObject>::iterator E = m_objects->end();
-    for (; I != E; ++I)
-    {
-        if (!(*I).visible(mask))
-            continue;
-
-        [[maybe_unused]] const Perception::Eye::Target* target = m_object->eye().target((*I).m_object);
-        VERIFY(!target || target->seen);
-    }
-}
-#endif
-
-bool CVisualMemoryManager::visible(u32 _level_vertex_id, float yaw, float eye_fov) const
-{
-    Fvector direction;
-    direction.sub(ai().level_graph().vertex_position(_level_vertex_id), m_object->Position());
-    direction.normalize_safe();
-    float y, p;
-    direction.getHP(y, p);
-    if (angle_difference(yaw, y) <= eye_fov * PI / 180.f / 2.f)
-        return (ai().level_graph().check_vertex_in_direction(
-            m_object->ai_location().level_vertex_id(), m_object->Position(), _level_vertex_id));
-    else
-        return (false);
-}
-
 void CVisualMemoryManager::remove(const MemorySpace::CVisibleObject* visible_object)
 {
     VISIBLES::iterator I = std::find_if(m_objects->begin(), m_objects->end(), [&](const MemorySpace::CVisibleObject& object)
@@ -805,15 +774,6 @@ void CVisualMemoryManager::load(IReader& packet)
             Level().client_spawn_manager().callback(delayed_object.m_object_id, m_object->ID());
         if (!spawn_callback || !spawn_callback->m_object_callback)
             Level().client_spawn_manager().add(delayed_object.m_object_id, m_object->ID(), callback);
-#ifdef DEBUG
-            else
-            {
-                if (spawn_callback && spawn_callback->m_object_callback)
-                {
-                    VERIFY(spawn_callback->m_object_callback == callback);
-                }
-            }
-#endif // DEBUG
     }
 }
 

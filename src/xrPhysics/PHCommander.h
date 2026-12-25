@@ -26,20 +26,6 @@ public:
     virtual void run() = 0;
 };
 
-class CPHOnesCondition : public CPHCondition
-{
-    bool b_called;
-
-public:
-    CPHOnesCondition() { b_called = false; }
-    bool is_true() override
-    {
-        b_called = true;
-        return true;
-    }
-    bool obsolete() const override { return b_called; }
-};
-
 class CPHDummiAction : public CPHAction
 {
 public:
@@ -59,10 +45,6 @@ public:
     bool obsolete();
     bool equal(CPHReqComparerV* cmp_condition, CPHReqComparerV* cmp_action);
     bool is_any(CPHReqComparerV* v);
-#ifdef DEBUG
-    const CPHAction* action() const { return m_action; }
-    const CPHCondition* condition() const { return m_condition; }
-#endif
 };
 
 using PHCALL_STORAGE = xr_vector<CPHCall*>;

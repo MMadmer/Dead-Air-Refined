@@ -37,18 +37,6 @@
 // CObjectActionCommand
 //////////////////////////////////////////////////////////////////////////
 
-CObjectActionCommand::CObjectActionCommand(
-    CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, u32 command, LPCSTR action_name)
-    : inherited(item, owner, storage, action_name), m_command(command)
-{
-}
-
-void CObjectActionCommand::initialize()
-{
-    inherited::initialize();
-    object().inventory().Action((u16)m_command, CMD_START);
-}
-
 //////////////////////////////////////////////////////////////////////////
 // CObjectActionShow
 //////////////////////////////////////////////////////////////////////////
@@ -802,25 +790,6 @@ void CObjectActionAim::execute()
 //////////////////////////////////////////////////////////////////////////
 // CObjectActionIdle
 //////////////////////////////////////////////////////////////////////////
-
-CObjectActionIdle::CObjectActionIdle(
-    CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, LPCSTR action_name)
-    : inherited(item, owner, storage, action_name)
-{
-}
-
-void CObjectActionIdle::initialize()
-{
-    inherited::initialize();
-
-    VERIFY(m_item);
-    VERIFY(object().inventory().ActiveItem());
-    VERIFY(object().inventory().ActiveItem()->object().ID() == m_item->object().ID());
-
-    if (m_storage->property(ObjectHandlerSpace::eWorldPropertyUseEnough))
-        object().CObjectHandler::set_goal(MonsterSpace::eObjectActionActivate, object().inventory().ActiveItem());
-    m_storage->set_property(ObjectHandlerSpace::eWorldPropertyUseEnough, false);
-}
 
 //////////////////////////////////////////////////////////////////////////
 // CObjectActionIdleMissile

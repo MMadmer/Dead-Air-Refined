@@ -19,15 +19,6 @@
 #include "alife/xrServer_Object_Base.h"
 #include "xrCDB/ICollisionForm.h"
 
-#ifdef DEBUG
-#include "object/Level.h"
-#include "object/debug_renderer.h"
-#endif
-
-#ifdef DEBUG
-void dbg_draw_frustum(float FOV, float _FAR, float A, Fvector& P, Fvector& D, Fvector& U);
-#endif
-
 namespace smart_cover
 {
 bool object::net_Spawn(CSE_Abstract* server_entity)
@@ -66,29 +57,5 @@ bool object::net_Spawn(CSE_Abstract* server_entity)
 void object::Center(Fvector& result) const { XFORM().transform_tiny(result, GetCForm()->getSphere().P); }
 
 float object::Radius() const { return (GetCForm()->getRadius()); }
-
-#ifdef DEBUG
-void object::OnRender()
-{
-    GEnv.DRender->OnFrameEnd();
-    Level().debug_renderer().draw_volume(XFORM(),
-        static_cast<const CCF_Shape*>(GetCForm())->volume(), color_xrgb(0, 255, 0));
-
-    if (!m_cover)
-        return;
-
-    using const_iterator = smart_cover::description::Loopholes::const_iterator;
-    const_iterator I = m_cover->loopholes().begin();
-    const_iterator E = m_cover->loopholes().end();
-    for (; I != E; ++I)
-    {
-        smart_cover::loophole* loophole = *I;
-        Fvector position = m_cover->fov_position(*loophole);
-        Fvector direction = m_cover->fov_direction(*loophole);
-        Fvector up = XFORM().j;
-        dbg_draw_frustum(loophole->fov() * 180.f / PI, loophole->range(), 1.f, position, direction, up);
-    }
-}
-#endif // DEBUG
 
 } // namespace smart_cover

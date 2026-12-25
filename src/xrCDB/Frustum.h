@@ -6,10 +6,21 @@
 #include <emmintrin.h>
 #include <utility>
 
+#include "Cull.h"
 #include "xrCDB.h"
 
 #include "xrCore/FixedVector.h"
+#include "xrCore/_fbox.h"
 #include "xrCore/_plane.h"
+
+inline void set_box(CullBoxes& boxes, u32 index, const Fbox& box)
+{
+    for (u32 axis = 0; axis < 3; ++axis)
+    {
+        boxes.low[axis][index] = box.vMin[axis];
+        boxes.high[axis][index] = box.vMax[axis];
+    }
+}
 
 #pragma pack(push, 4)
 
@@ -122,9 +133,6 @@ public:
 
     void SimplifyPoly_AABB(sPoly* P, Fplane& plane);
 
-    void CreateOccluder(Fvector* p, size_t count, Fvector& vBase, CFrustum& clip);
-    bool CreateFromClipPoly(
-        Fvector* p, size_t count, Fvector& vBase, CFrustum& clip); // returns 'false' if creation failed
     void CreateFromPoints(const Fvector* p, size_t count, const Fvector& vBase);
     void CreateFromMatrix(Fmatrix& M, u32 mask);
     void CreateFromPortal(sPoly* poly, const Fvector& vBase, const Fmatrix& view);
@@ -164,12 +172,14 @@ public:
         });
     }
 
+    // Which of sixteen boxes are seen, a bit for each.
+    u32 see(const CullBoxes& boxes) const { return simd::cull->boxes(&planes[0].n.x, u32(p_count), boxes); }
+
     ICF bool testSphere_dirty(const Fvector& c, float r) const
     {
         u32 mask = getMask();
         return testSphere(c, r, mask) != fcvNone;
     }
-    bool testPolyInside_dirty(Fvector* p, size_t count) const;
 
     IC bool testPolyInside(sPoly& src) const
     {

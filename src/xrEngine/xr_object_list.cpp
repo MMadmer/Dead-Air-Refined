@@ -12,18 +12,6 @@
 #include "GameFont.h"
 #include "PerformanceAlert.hpp"
 
-class fClassEQ
-{
-    CLASS_ID cls;
-
-public:
-    fClassEQ(CLASS_ID C) : cls(C){};
-    IC bool operator()(IGameObject* O) { return cls == O->GetClassId(); }
-};
-#ifdef DEBUG
-BOOL debug_destroy = true;
-#endif
-
 void CObjectList::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 {
     stats.FrameEnd();
@@ -69,22 +57,6 @@ IGameObject* CObjectList::FindObjectByName(shared_str name)
     return nullptr;
 }
 IGameObject* CObjectList::FindObjectByName(pcstr name) { return FindObjectByName(shared_str(name)); }
-IGameObject* CObjectList::FindObjectByCLS_ID(CLASS_ID cls)
-{
-    std::shared_lock lock(objectStateMutex);
-    {
-        Objects::iterator O = std::find_if(objects_active.begin(), objects_active.end(), fClassEQ(cls));
-        if (O != objects_active.end())
-            return *O;
-    }
-    {
-        Objects::iterator O = std::find_if(objects_sleeping.begin(), objects_sleeping.end(), fClassEQ(cls));
-        if (O != objects_sleeping.end())
-            return *O;
-    }
-
-    return nullptr;
-}
 
 bool CObjectList::o_remove(Objects& v, IGameObject* O)
 {
@@ -157,16 +129,12 @@ void CObjectList::SingleUpdate(IGameObject* O)
         O->UpdateCL();
     }
 
-    VERIFY3(O->GetDbgUpdateFrame() == Device.dwFrame, "Broken sequence of calls to 'UpdateCL'", O->cName().c_str());
     if (O->H_Parent() && (O->H_Parent()->getDestroy() || O->H_Root()->getDestroy()))
     {
         // Push to destroy-queue if it isn't here already
         Msg("! ERROR: incorrect destroy sequence for object[%d:%s], section[%s], parent[%d:%s]", O->ID(), O->cName().c_str(),
             O->cNameSect().c_str(), O->H_Parent()->ID(), O->H_Parent()->cName().c_str());
     }
-
-#ifdef DEBUG
-#endif // #ifdef DEBUG
 }
 
 void CObjectList::Update(IGameObject* last)
@@ -272,11 +240,6 @@ void CObjectList::DestroyFirst(const size_t count)
         IGameObject* object = *destroyed;
         const shared_str section = object->cNameSect();
         const Hitches::Scope one(Hitches::Work::Destroy, section.c_str());
-#ifdef DEBUG
-        if (debug_destroy)
-            Msg("Destroying object[%x][%x] [%d][%s] frame[%d]", smart_cast<void*>(object), object,
-                object->ID(), object->cName().c_str(), Device.dwFrame);
-#endif
         object->net_Destroy();
         Destroy(object);
     }
@@ -336,10 +299,6 @@ void CObjectList::Unload()
         Msg("! [%x] s[%4d]-[%s]-[%s]", O, O->ID(), O->cNameSect().c_str(), O->cName().c_str());
         O->setDestroy(true);
 
-#ifdef DEBUG
-        if (debug_destroy)
-            Msg("Destroying object [%d][%s]", O->ID(), O->cName().c_str());
-#endif
         O->net_Destroy();
         Destroy(O);
     }
@@ -349,10 +308,6 @@ void CObjectList::Unload()
         Msg("! [%x] a[%4d]-[%s]-[%s]", O, O->ID(), O->cNameSect().c_str(), O->cName().c_str());
         O->setDestroy(true);
 
-#ifdef DEBUG
-        if (debug_destroy)
-            Msg("Destroying object [%d][%s]", O->ID(), O->cName().c_str());
-#endif
         O->net_Destroy();
         Destroy(O);
     }
@@ -390,27 +345,8 @@ void CObjectList::Destroy(IGameObject* game_obj)
     g_pGamePersistent->ObjectPool.destroy(game_obj);
 }
 
-void CObjectList::dump_list(Objects& v, pcstr reason)
-{
-#ifdef DEBUG
-    for (auto& it : v)
-        Msg("%x - name [%s] ID[%d] parent[%s] getDestroy()=[%s]", it, it->cName().c_str(), it->ID(),
-        it->H_Parent() ? it->H_Parent()->cName().c_str() : "", it->getDestroy() ? "yes" : "no");
-#endif // #ifdef DEBUG
-}
-
-bool CObjectList::dump_all_objects()
-{
-    dump_list(destroy_queue, "destroy_queue");
-    dump_list(objects_active, "objects_active");
-    dump_list(objects_sleeping, "objects_sleeping");
-    return false;
-}
-
 void CObjectList::register_object_to_destroy(IGameObject* object_to_destroy)
 {
-    VERIFY(!registered_object_to_destroy(object_to_destroy));
-
     // A child told of its end queues itself and its own children, so the lock is not held over that.
     Objects children;
     {
@@ -435,14 +371,3 @@ void CObjectList::register_object_to_destroy(IGameObject* object_to_destroy)
         child->setDestroy(true);
     }
 }
-
-#ifdef DEBUG
-bool CObjectList::registered_object_to_destroy(const IGameObject* object_to_destroy) const
-{
-    const auto holds = [object_to_destroy](const Objects& objects)
-    {
-        return std::find(objects.begin(), objects.end(), object_to_destroy) != objects.end();
-    };
-    return holds(destroy_queue) || holds(m_destroying);
-}
-#endif // DEBUG

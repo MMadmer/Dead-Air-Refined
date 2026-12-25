@@ -5,7 +5,6 @@ target_sources_grouped(
     NAME "Kernel"
     FILES
     "stdafx.h"
-    "stdafx.cpp"
 )
 
 target_sources_grouped(

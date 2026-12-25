@@ -387,13 +387,6 @@ void CAI_Rat::shedule_Update(u32 dt)
 void CAI_Rat::UpdateCL()
 {
 ///////////////////////////////////////////////////////////////////////////////////////
-#ifdef _DEBUG
-    if (const CMonsterSquad* squad = monster_squad().get_squad(this); squad && squad->GetLeader() == this)
-    {
-        if (m_walk_on_way && m_path)
-            draw_way();
-    }
-#endif
     ///////////////////////////////////////////////////////////////////////////////////////
 
     if (!m_pPhysicsShell && !g_Alive())
@@ -500,16 +493,7 @@ bool CAI_Rat::Useful() const
     return false;
 }
 
-#ifdef DEBUG
-void CAI_Rat::OnRender()
-{
-}
-#endif
-
 bool CAI_Rat::UsedAI_Locations() { return (TRUE); }
-
-#ifdef DEBUG
-#endif
 
 void CAI_Rat::create_physic_shell()
 {

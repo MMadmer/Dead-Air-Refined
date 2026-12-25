@@ -45,9 +45,6 @@ void show_hands(bool shown);
 void show_crosshair(bool shown);
 void spread_crosshair(float dispersion);
 void close_crosshair();
-#ifdef DEBUG
-void spread_first_bullet(float dispersion);
-#endif
 // Where the harm came from is shown by the damage indicator, and not by the stock mark of a hit.
 [[nodiscard]] bool shows_damage();
 void mark_damage(const Fvector& from, float lost);

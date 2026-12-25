@@ -37,31 +37,6 @@ bool SBoneShape::Valid() const
     }
 }
 
-void SJointIKData::Export(IWriter& F)
-{
-    F.w_u32(type);
-    for (SJointLimit& joint_limit : limits)
-    {
-        // Exported limits turn the other way than those of the engine.
-        VERIFY(std::min(-joint_limit.limit.x, -joint_limit.limit.y) == -joint_limit.limit.y);
-        VERIFY(std::max(-joint_limit.limit.x, -joint_limit.limit.y) == -joint_limit.limit.x);
-
-        F.w_float(-joint_limit.limit.y); // min
-        F.w_float(-joint_limit.limit.x); // max
-
-        F.w_float(joint_limit.spring_factor);
-        F.w_float(joint_limit.damping_factor);
-    }
-    F.w_float(spring_factor);
-    F.w_float(damping_factor);
-
-    F.w_u32(ik_flags.get());
-    F.w_float(break_force);
-    F.w_float(break_torque);
-
-    F.w_float(friction);
-}
-
 bool SJointIKData::Import(IReader& F, u16 vers)
 {
     type = (EJointType)F.r_u32();
@@ -117,20 +92,6 @@ void CBone::Save(IWriter& F)
     F.close_chunk();
 
     SaveData(F);
-}
-
-[[maybe_unused]] void CBone::Load_0(IReader& F)
-{
-    F.r_stringZ(name);
-    xr_strlwr(name);
-    F.r_stringZ(parent_name);
-    xr_strlwr(parent_name);
-    F.r_stringZ(wmap);
-    F.r_fvector3(rest_offset);
-    F.r_fvector3(rest_rotate);
-    rest_length = F.r_float();
-    std::swap(rest_rotate.x, rest_rotate.y);
-    Reset();
 }
 
 [[maybe_unused]] void CBone::Load_1(IReader& F)
@@ -237,27 +198,6 @@ void CBone::LoadData(IReader& F)
         F.r_fvector3(center_of_mass);
     }
 }
-
-void CBone::CopyData(CBone* bone)
-{
-    game_mtl = bone->game_mtl;
-    shape = bone->shape;
-    IK_data = bone->IK_data;
-    mass = bone->mass;
-    center_of_mass = bone->center_of_mass;
-}
-
-#ifdef DEBUG
-void CBoneData::DebugQuery(BoneDebug& L)
-{
-    for (CBoneData* c : children)
-    {
-        L.push_back(SelfID);
-        L.push_back(c->SelfID);
-        c->DebugQuery(L);
-    }
-}
-#endif
 
 void CBoneData::CalculateM2B(const Fmatrix& parent)
 {

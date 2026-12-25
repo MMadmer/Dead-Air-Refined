@@ -194,23 +194,6 @@ public:
     float ffGetValue() override;
 };
 
-class CEnemyMoraleFunction : public CBaseFunction
-{
-public:
-    using inherited = CBaseFunction;
-
-    CEnemyMoraleFunction(CEF_Storage* storage) : CBaseFunction(storage)
-    {
-        m_fMinResultValue = 0.0;
-        m_fMaxResultValue = 100.0;
-        xr_strcat(m_caName, "EnemyMorale");
-        OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
-    };
-
-    ~CEnemyMoraleFunction() override {}
-    float ffGetValue() override;
-};
-
 class CEnemyEquipmentCostFunction : public CBaseFunction
 {
 public:

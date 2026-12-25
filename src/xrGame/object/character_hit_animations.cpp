@@ -9,10 +9,6 @@
 #include "object/animation_utils.h"
 #include "object/GameObject.h"
 
-#ifdef DEBUG
-#include "base/PHDebug.h"
-#endif
-
 hit_animation_global_params ghit_anims_params;
 
 int tune_hit_anims = 0;
@@ -89,15 +85,6 @@ void character_hit_animation_controller::PlayHitMotion(
     Fvector dr = dir;
     Fmatrix m;
     GetBaseMatrix(m, ea);
-
-#ifdef DEBUG
-    if (ph_dbg_draw_mask1.test(phDbgHitAnims))
-    {
-        DBG_OpenCashedDraw();
-        DBG_DrawLine(m.c, Fvector().sub(m.c, Fvector().mul(dir, 1.5)), color_xrgb(255, 0, 255));
-        DBG_ClosedCashedDraw(1000);
-    }
-#endif
 
     m.invert();
     m.transform_dir(dr);

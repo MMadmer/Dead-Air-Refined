@@ -36,10 +36,6 @@
 #include "alife/xrServer_Objects_ALife.h"
 #include "base/xrServer_Space.h"
 
-#ifdef DEBUG
-#include "object/debug_renderer.h"
-#endif
-
 #define ITEM_REMOVE_TIME 30000
 
 CInventoryItem::CInventoryItem()
@@ -54,9 +50,6 @@ CInventoryItem::CInventoryItem()
 
 CInventoryItem::~CInventoryItem()
 {
-#ifdef DEBUG
-    Device.overlays.Remove(this);
-#endif
     const bool B_GOOD = !m_pInventory || !m_pInventory->m_all.contains(this);
     if (!B_GOOD)
     {
@@ -138,22 +131,9 @@ void CInventoryItem::OnH_A_Independent()
 
 void CInventoryItem::OnH_B_Chield() {}
 void CInventoryItem::OnH_A_Chield() { inherited::OnH_A_Chield(); }
-#ifdef DEBUG
-extern Flags32 dbg_net_Draw_Flags;
-#endif
 
 void CInventoryItem::UpdateCL()
 {
-#ifdef DEBUG
-    if (bDebug)
-    {
-        if (!dbg_net_Draw_Flags.test(dbg_draw_invitem))
-            Device.overlays.Remove(this);
-        else if (!Device.overlays.Holds(this))
-            Device.overlays.Add(this, CRenderDevice::OverlayMarks);
-    }
-
-#endif
 }
 
 void CInventoryItem::OnEvent(const GameEvent& event)
@@ -269,50 +249,6 @@ void CInventoryItem::save(NET_Packet& packet)
     object().PHSaveState(packet);
 }
 
-void CInventoryItem::net_Export_PH_Params(NET_Packet& P, SPHNetState& State, mask_inv_num_items& num_items)
-{
-    P.w_vec3(State.force);
-    P.w_vec3(State.torque);
-    P.w_vec3(State.position);
-
-    float magnitude = _sqrt(State.quaternion.magnitude());
-    if (fis_zero(magnitude))
-    {
-        magnitude = 1;
-        State.quaternion.x = 0.f;
-        State.quaternion.y = 0.f;
-        State.quaternion.z = 1.f;
-        State.quaternion.w = 0.f;
-    }
-    else
-    {
-    }
-
-    P.w_float(State.quaternion.x);
-    P.w_float(State.quaternion.y);
-    P.w_float(State.quaternion.z);
-    P.w_float(State.quaternion.w);
-
-    if (!(num_items.mask & CSE_ALifeInventoryItem::inventory_item_angular_null))
-    {
-
-        P.w_float(State.angular_vel.x);
-        P.w_float(State.angular_vel.y);
-        P.w_float(State.angular_vel.z);
-    }
-
-    if (!(num_items.mask & CSE_ALifeInventoryItem::inventory_item_linear_null))
-    {
-
-        P.w_float(State.linear_vel.x);
-        P.w_float(State.linear_vel.y);
-        P.w_float(State.linear_vel.z);
-    }
-    else
-    {
-    }
-}
-
 void CInventoryItem::net_Export(NET_Packet& P)
 {
     // copy from CPhysicObject
@@ -339,9 +275,6 @@ void CInventoryItem::load(IReader& packet)
 }
 
 ///////////////////////////////////////////////
-
-#ifdef DEBUG
-#endif
 
 void CInventoryItem::reinit()
 {
@@ -426,24 +359,6 @@ void CInventoryItem::UpdateXForm()
     //	UpdatePosition	(mRes);
     object().Position().set(mRes.c);
 }
-
-#ifdef DEBUG
-
-void CInventoryItem::OnRender()
-{
-    if (bDebug && object().Visual())
-    {
-        if (!(dbg_net_Draw_Flags.is_any(dbg_draw_invitem)))
-            return;
-
-        Fvector bc, bd;
-        object().Visual()->getVisData().box.get_CD(bc, bd);
-        Fmatrix M = object().XFORM();
-        M.c.add(bc);
-        Level().debug_renderer().draw_obb(M, bd, color_rgba(0, 0, 255, 255));
-    };
-}
-#endif
 
 IFactoryObject* CInventoryItem::_construct()
 {

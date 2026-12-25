@@ -26,8 +26,7 @@ reset resize restore resume retrieve run save schedule seek send set setup shrin
 switch take terminate toggle try unload unlock unmap unregister update wait write""".split())
 ASKS = set("already can cast check dbg debug find get had has is need should valid was".split())
 # Names of what only asks, though a word of theirs is one of CHANGES.
-LOOKS = set("""client_spawn_manager registered_object_to_destroy RenderActiveItemUIQuery setup_data setup_pred spawn_ini
-StopAtEnd""".split())
+LOOKS = set("""RenderActiveItemUIQuery setup_data setup_pred spawn_ini""".split())
 
 # What another lane's branch mends: the file and what is told of it. A row goes when that work is merged.
 OWED: set[tuple[str, str]] = set()

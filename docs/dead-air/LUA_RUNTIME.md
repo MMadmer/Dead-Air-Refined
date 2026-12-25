@@ -211,8 +211,7 @@ Instance members without the call, Escape from a save, R6, 20 s profiles of the 
 with the new lookups run without a script error.
 
 Calls into C++, the same save in clear weather held by the profile (`Run-Profile.ps1 -Weather`; a save loads in a
-random weather, and the sun alone moves the frame rate more than any of this), `glue-base`, `glue-after` and
-`glue-after2` in `tools/qa/optimization/profiles`:
+random weather, and the sun alone moves the frame rate more than any of this):
 
 | | Before | After (two runs) |
 | --- | --- | --- |

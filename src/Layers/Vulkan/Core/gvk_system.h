@@ -17,6 +17,7 @@ enum AdapterFlag : u32
 {
     ADAPTER_FLAG_NONE = 0,
     ADAPTER_FLAG_SOFTWARE = 2, // a device that runs on the processor
+    ADAPTER_FLAG_RTX_20_30 = 4, // NVIDIA's RTX of the first two generations: the GeForce RTX 20 and 30 and their kin
 };
 
 // Which adapter: the number the system gave it at this boot, where it gives one, and the one its driver keeps for good.

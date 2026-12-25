@@ -40,10 +40,6 @@ void for_each_bone(const shared_str& section, IKinematics& kinematics, Line&& li
         const u16 bone = rest ? BI_NONE : kinematics.LL_BoneID(name);
         if (rest || bone != BI_NONE)
             line(bone, value);
-#ifdef DEBUG
-        else
-            Msg("! [%s] protects the bone [%s], which the model lacks", section.c_str(), name.c_str());
-#endif
     }
 }
 

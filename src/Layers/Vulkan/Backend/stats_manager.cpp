@@ -9,43 +9,12 @@
 
 namespace xray::render
 {
-void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, gvk::Pool location)
-{
-    R_ASSERT(type >= 0 && type < enum_stats_buffer_type_COUNT);
-    R_ASSERT(location >= 0 && location <= gvk::POOL_SCRATCH);
-    memory_usage_summary[type][location] += size;
-}
-
 void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, gvk::Pool location, void* buff_ptr)
 {
     R_ASSERT(buff_ptr);
     R_ASSERT(type >= 0 && type < enum_stats_buffer_type_COUNT);
     R_ASSERT(location >= 0 && location <= gvk::POOL_SCRATCH);
     memory_usage_summary[type][location] += size;
-
-#ifdef DEBUG
-    stats_item new_item;
-    new_item.buff_ptr = buff_ptr;
-    new_item.location = location;
-    new_item.type = type;
-    new_item.size = size;
-
-    const std::lock_guard guard(m_buffers_lock);
-    m_buffers_list.push_back(new_item);
-#endif
-}
-
-void stats_manager::increment_stats_rtarget(gvk::Texture2D* buff)
-{
-    if (!buff)
-        return;
-
-    gvk::Pool pool = gvk::POOL_DEFAULT;
-    gvk::Texture2DDesc desc;
-    buff->GetDesc(&desc);
-
-    u32 size = desc.Height * desc.Width * get_format_pixel_size(desc.Format);
-    increment_stats(size, enum_stats_buffer_type_rtarget, pool, buff);
 }
 
 void stats_manager::increment_stats_vb(gvk::Buffer* buff)
@@ -116,85 +85,16 @@ void stats_manager::decrement_stats_ib(gvk::Buffer* buff)
     decrement_stats(desc.ByteWidth, enum_stats_buffer_type_index, gvk::POOL_MANAGED, buff);
 }
 
-void stats_manager::decrement_stats(u32 size, enum_stats_buffer_type type, gvk::Pool location)
-{
-    R_ASSERT(type >= 0 && type < enum_stats_buffer_type_COUNT);
-    R_ASSERT(location >= 0 && location <= gvk::POOL_SCRATCH);
-    memory_usage_summary[type][location] -= size;
-}
-
 void stats_manager::decrement_stats(u32 size, enum_stats_buffer_type type, gvk::Pool location, void* buff_ptr)
 {
     if (!buff_ptr)
         return;
-
-#ifdef DEBUG
-    const std::lock_guard guard(m_buffers_lock);
-    xr_vector<stats_item>::iterator it = m_buffers_list.begin();
-    xr_vector<stats_item>::const_iterator en = m_buffers_list.end();
-    bool find = false;
-    for (; it != en; ++it)
-    {
-        if (it->buff_ptr == buff_ptr)
-        {
-            // The pointers may coincide so this assertion may some times fail normally.
-            // R_ASSERT ( it->type == type && it->location == location && it->size == size );
-            m_buffers_list.erase(it);
-            find = true;
-            break;
-        }
-    }
-    R_ASSERT(find); //  "Specified buffer not fount in the buffers list.
-//	The buffer may not incremented to stats or it already was removed"
-#endif // DEBUG
 
     memory_usage_summary[type][location] -= size;
 }
 
 stats_manager::~stats_manager()
 {
-#ifdef DEBUG
-    Msg("m_buffers_list.size() = %d", m_buffers_list.size());
-#endif
-}
-
-u32 get_format_pixel_size(gvk::LegacyFormat format)
-{
-    switch (format)
-    {
-    case gvk::FMT_A32B32G32R32F: { return 16;
-    }
-
-    case gvk::FMT_A16B16G16R16:
-    case gvk::FMT_A16B16G16R16F:
-    case gvk::FMT_G32R32F: { return 8;
-    }
-    case gvk::FMT_A8R8G8B8:
-    case gvk::FMT_X8R8G8B8:
-    case gvk::FMT_A2B10G10R10:
-    case gvk::FMT_A8B8G8R8:
-    case gvk::FMT_X8B8G8R8:
-    case gvk::FMT_G16R16:
-    case gvk::FMT_A2R10G10B10:
-    case gvk::FMT_D32:
-    case gvk::FMT_D24S8:
-    case gvk::FMT_D24X8:
-    case gvk::FMT_D24X4S4:
-    case gvk::FMT_G16R16F:
-    case gvk::FMT_R32F: { return 4;
-    }
-
-    case gvk::FMT_R5G6B5:
-    case gvk::FMT_X1R5G5B5:
-    case gvk::FMT_A1R5G5B5:
-    case gvk::FMT_D16_LOCKABLE:
-    case gvk::FMT_D15S1:
-    case gvk::FMT_D16:
-    case gvk::FMT_R16F: { return 2;
-    }
-
-    default: return 0;
-    }
 }
 
 u32 get_format_pixel_size(gvk::Format format)

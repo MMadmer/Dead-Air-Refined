@@ -32,7 +32,6 @@
 
 // Every map window alive: the task window's and, with a module PDA layout, the layout's.
 static xr_vector<CUIMapWnd*> g_map_wnds;
-CUIMapWnd* GetMapWnd() { return g_map_wnds.empty() ? nullptr : g_map_wnds.back(); }
 
 CUIMapWnd::CUIMapWnd(UIHint* hint)
     : CUIWindow("CUIMapWnd"), m_ActionPlanner(nullptr)
@@ -193,32 +192,6 @@ bool CUIMapWnd::InitFromXml(CUIXml& uiXml, cpcstr start_from, bool critical /*= 
         }
     }
 
-#ifdef DEBUG
-    GAME_MAPS::iterator it = m_GameMaps.begin();
-    GAME_MAPS::iterator it2;
-    for (; it != m_GameMaps.end(); ++it)
-    {
-        CUILevelMap* l = smart_cast<CUILevelMap*>(it->second);
-        VERIFY(l);
-        for (it2 = it; it2 != m_GameMaps.end(); ++it2)
-        {
-            if (it == it2)
-                continue;
-            CUILevelMap* l2 = smart_cast<CUILevelMap*>(it2->second);
-            VERIFY(l2);
-            if (l->GlobalRect().intersected(l2->GlobalRect()))
-            {
-                Msg(" --error-incorrect map definition global rect of map [%s] intersects with [%s]", l->MapName().c_str(),
-                    l2->MapName().c_str());
-            }
-        }
-        if (FALSE == l->GlobalRect().intersected(GlobalMap()->BoundRect()))
-        {
-            Msg(" --error-incorrect map definition map [%s] places outside global map", l->MapName().c_str());
-        }
-    }
-#endif
-
     Register(m_GlobalMap);
     m_ActionPlanner = xr_new<CMapActionPlanner>();
     m_ActionPlanner->setup(this);
@@ -284,20 +257,6 @@ void CUIMapWnd::Activated()
     }
 }
 
-void CUIMapWnd::AddMapToRender(CUICustomMap* m)
-{
-    Register(m);
-    m_UILevelFrame->AttachChild(m);
-    m->Show(true);
-    m->WorkingArea().set(ActiveMapRect());
-}
-
-void CUIMapWnd::RemoveMapToRender(CUICustomMap* m)
-{
-    if (m != GlobalMap())
-        m_UILevelFrame->DetachChild(smart_cast<CUIWindow*>(m));
-}
-
 void CUIMapWnd::SetTargetMap(const shared_str& name, const Fvector2& pos, bool bZoomIn)
 {
     u16 idx = GetIdxByName(name);
@@ -305,16 +264,6 @@ void CUIMapWnd::SetTargetMap(const shared_str& name, const Fvector2& pos, bool b
     {
         CUICustomMap* lm = GetMapByIdx(idx);
         SetTargetMap(lm, pos, bZoomIn);
-    }
-}
-
-void CUIMapWnd::SetTargetMap(const shared_str& name, bool bZoomIn)
-{
-    u16 idx = GetIdxByName(name);
-    if (idx != u16(-1))
-    {
-        CUICustomMap* lm = GetMapByIdx(idx);
-        SetTargetMap(lm, bZoomIn);
     }
 }
 

@@ -261,25 +261,4 @@ void CFluidGrid::DrawSlices()
     RCache.set_Geometry(m_GeomSlices);
     RCache.Render(gvk::PT_TRIANGLELIST, 0, m_iNumVerticesSlices / 3);
 }
-
-void CFluidGrid::DrawSlicesToScreen()
-{
-
-    RCache.set_Geometry(m_GeomRenderQuad);
-    RCache.Render(gvk::PT_TRIANGLELIST, 0, m_iNumVerticesRenderQuad / 3);
-}
-
-void CFluidGrid::DrawBoundaryQuads()
-{
-
-    RCache.set_Geometry(m_GeomBoundarySlices);
-    RCache.Render(gvk::PT_TRIANGLELIST, 0, m_iNumVerticesBoundarySlices / 3);
-}
-
-void CFluidGrid::DrawBoundaryLines()
-{
-
-    RCache.set_Geometry(m_GeomBoundaryLines);
-    RCache.Render(gvk::PT_TRIANGLELIST, 0, m_iNumVerticesBoundaryLines / 3);
-}
 } // namespace xray::render

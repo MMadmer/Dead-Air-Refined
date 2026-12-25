@@ -225,9 +225,7 @@ void CSightAction::execute_cover_look_over()
     {
     case 0:
     case 2: {
-#ifndef DEBUG
     fall_back:
-#endif // #ifndef DEBUG
         if ((m_start_state_time + m_stop_state_time < Device.dwTimeGlobal) && target_reached())
         {
             m_start_state_time = Device.dwTimeGlobal;
@@ -248,12 +246,8 @@ void CSightAction::execute_cover_look_over()
         break;
     }
     default: {
-#ifdef DEBUG
-        FATAL(make_string("m_internal_state = %d, object[0x%08x]", m_internal_state, this).c_str());
-#else // #ifdef DEBUG
         m_internal_state = 0;
         goto fall_back;
-#endif // #ifdef DEBUG
     }
     }
 }

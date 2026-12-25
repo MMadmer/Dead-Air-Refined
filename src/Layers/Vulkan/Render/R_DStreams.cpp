@@ -14,7 +14,6 @@ int rsDIB_Size = 512;
 
 void _VertexStream::Create()
 {
-
     mSize = rsDVB_Size * 1024;
     pVB.Create(mSize);
 
@@ -32,12 +31,6 @@ void _VertexStream::Destroy()
 
 void* _VertexStream::Lock(u32 vl_Count, u32 Stride, u32& vOffset)
 {
-#ifdef DEBUG
-    PGO(Msg("PGO:VB_LOCK:%d", vl_Count));
-    VERIFY(0 == dbg_lock);
-    dbg_lock++;
-#endif
-
     // Ensure there is enough space in the VB for this data
     const u32 bytes_need = vl_Count * Stride;
     R_ASSERT2((bytes_need <= mSize) && vl_Count,
@@ -70,11 +63,6 @@ void* _VertexStream::Lock(u32 vl_Count, u32 Stride, u32& vOffset)
 
 void _VertexStream::Unlock(u32 Count, u32 Stride)
 {
-#ifdef DEBUG
-    PGO(Msg("PGO:VB_UNLOCK:%d", Count));
-    VERIFY(1 == dbg_lock);
-    dbg_lock--;
-#endif
     mPosition += Count * Stride;
 
     pVB.Unmap();
@@ -93,7 +81,6 @@ void _VertexStream::reset_end()
 //////////////////////////////////////////////////////////////////////////
 void _IndexStream::Create()
 {
-
     mSize = rsDIB_Size * 1024;
     pIB.Create(mSize);
 

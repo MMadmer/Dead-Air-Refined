@@ -14,7 +14,6 @@ public:
     void InitListItem(Fvector2 pos, Fvector2 size);
     virtual void InitTexture(pcstr tex_name);
 
-    void* GetData() { return m_pData; }
     void SetData(void* pData) { m_pData = pData; }
 
     int GetIndex() { return m_iIndex; }
@@ -25,7 +24,6 @@ public:
         m_iGroupID = index;
     }
 
-    int GetValue() { return m_iValue; }
     void SetValue(int value) { m_iValue = value; }
 
     int GetGroupID() { return m_iGroupID; }

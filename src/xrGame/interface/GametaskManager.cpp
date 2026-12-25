@@ -55,9 +55,6 @@ vGameTasks& CGameTaskManager::Tasks()
     if (!m_gametasks)
     {
         m_gametasks = &m_gametasks_wrapper->registry().objects();
-#ifdef DEBUG
-        Msg("m_gametasks size=%d", m_gametasks->size());
-#endif // #ifdef DEBUG
     }
 
     return *m_gametasks;
@@ -465,16 +462,3 @@ void CGameTaskManager::DumpCounts()
 
 constexpr pcstr sTaskStates[] = { "TaskStateFail", "TaskStateInProgress", "TaskStateCompleted", "TaskStateDummy" };
 constexpr pcstr sTaskTypes[] = { "TaskTypeStoryline", "TaskTypeAdditional", "TaskTypeInsignificant", };
-void CGameTaskManager::DumpTasks()
-{
-    for (const SGameTaskKey& it : GetGameTasks())
-    {
-        const CGameTask* gt = it.game_task;
-        Msg("ID=[%s] type=[%s] state=[%s] prio=[%d] ",
-            gt->m_ID.c_str(),
-            sTaskTypes[gt->GetTaskType()],
-            sTaskStates[gt->GetTaskState()],
-            gt->m_priority);
-    }
-    DumpCounts();
-}

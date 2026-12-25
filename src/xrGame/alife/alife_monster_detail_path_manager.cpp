@@ -116,34 +116,6 @@ void CALifeMonsterDetailPathManager::actualize()
     bool failed = !ai().graph_engine().search(
         ai().game_graph(), object().get_object().m_tGraphID, m_destination.m_game_vertex_id, &m_path, temp);
 
-#ifdef DEBUG
-    if (failed)
-    {
-        Msg("! %s couldn't build game path from", object().get_object().name_replace());
-        {
-            const CGameGraph::CGameVertex* vertex = ai().game_graph().vertex(object().get_object().m_tGraphID);
-            Msg("! [%d][%s][%f][%f][%f]", object().get_object().m_tGraphID,
-                ai().game_graph().header().level(vertex->level_id()).name().c_str(), VPUSH(vertex->level_point()));
-            Msg("! game_graph_mask -> [ %d, %d, %d, %d]", vertex->vertex_type()[0], vertex->vertex_type()[1],
-                vertex->vertex_type()[2], vertex->vertex_type()[3]);
-        }
-
-        {
-            const CGameGraph::CGameVertex* vertex = ai().game_graph().vertex(m_destination.m_game_vertex_id);
-            Msg("! [%d][%s][%f][%f][%f]", m_destination.m_game_vertex_id,
-                ai().game_graph().header().level(vertex->level_id()).name().c_str(), VPUSH(vertex->level_point()));
-            Msg("! game_graph_mask -> [ %d, %d, %d, %d]", vertex->vertex_type()[0], vertex->vertex_type()[1],
-                vertex->vertex_type()[2], vertex->vertex_type()[3]);
-        }
-        Msg("! List of available game_graph masks:");
-        xr_vector<GameGraph::STerrainPlace>::iterator I = object().m_tpaTerrain.begin();
-        xr_vector<GameGraph::STerrainPlace>::iterator E = object().m_tpaTerrain.end();
-        for (; I != E; ++I)
-        {
-            Msg("! [%d , %d , %d , %d]", (*I).tMask[0], (*I).tMask[1], (*I).tMask[2], (*I).tMask[3]);
-        };
-    }
-#endif
     if (failed)
         return;
 
@@ -205,11 +177,6 @@ void CALifeMonsterDetailPathManager::follow_path(const ALife::_TIME_ID& time_del
         m_walked_distance = 0.f;
         object().get_object().m_tNodeID = m_destination.m_level_vertex_id;
         object().get_object().o_Position = m_destination.m_position;
-#ifdef DEBUG
-        object().m_fDistanceFromPoint = 0.f;
-        object().m_fDistanceToPoint = 0.f;
-        object().m_tNextGraphID = object().get_object().m_tGraphID;
-#endif
         return;
     }
 
@@ -224,11 +191,6 @@ void CALifeMonsterDetailPathManager::follow_path(const ALife::_TIME_ID& time_del
         if (distance_between > (update_distance + m_walked_distance))
         {
             m_walked_distance += update_distance;
-#ifdef DEBUG
-            object().m_fDistanceFromPoint = m_walked_distance;
-            object().m_fDistanceToPoint = distance_between;
-            object().m_tNextGraphID = (GameGraph::_GRAPH_ID)m_path[m_path.size() - 2];
-#endif
             return;
         }
 

@@ -118,35 +118,6 @@ public:
     }
 };
 
-class CEntityWrapper : public CEntity, public luabind::wrap_base
-{
-public:
-    CEntityWrapper() = default;
-    ~CEntityWrapper() override = default;
-
-    void HitSignal(float P, Fvector& local_dir, IGameObject* who, s16 element) override
-    {
-        call_script_method<"HitSignal">(*this, P, local_dir, who, element);
-    }
-
-    static void HitSignal_static(CEntity* self, float P, Fvector& local_dir, IGameObject* who, s16 element)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "You are trying to call a pure virtual function CEntity::HitSignal!");
-    }
-
-    void HitImpulse(float P, Fvector& vWorldDir, Fvector& vLocalDir) override
-    {
-        call_script_method<"HitImpulse">(*this, P, vWorldDir, vLocalDir);
-    }
-
-    static void HitImpulse_static(float P, Fvector& vWorldDir, Fvector& vLocalDir)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "You are trying to call a pure virtual function CEntity::HitImpulse!");
-    }
-};
-
 class CScriptFlags
 {
     DECLARE_SCRIPT_REGISTER_FUNCTION();

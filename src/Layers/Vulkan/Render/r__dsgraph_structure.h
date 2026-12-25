@@ -233,7 +233,6 @@ struct R_dsgraph_structure
     }
 
     void load(const xr_vector<CSector::level_sector_data_t> &sectors, const xr_vector<CPortal::level_portal_data_t> &portals);
-    void unload();
 
     ICF IRender_Portal* get_portal(size_t id) const
     {

@@ -1403,15 +1403,11 @@ bool da_ground_cdb(DaGroundCdb& out)
     return true;
 }
 
-gvk::ShaderResourceView* da_ground_top_srv() { return g.top.srv(); }
-
 Fvector4 da_ground_top_xf()
 {
     const float w = g.n ? 1.f / (float(g.n) * g.texel) : 0.f;
     return {w, w, 0.f, 0.f};
 }
-
-gvk::ShaderResourceView* da_ground_base_srv() { return g.base.srv(); }
 
 bool da_ground_window(Fvector4& win, Fvector4& win2)
 {

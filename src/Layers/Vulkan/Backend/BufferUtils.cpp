@@ -214,11 +214,6 @@ void VertexStagingBuffer::Unmap(bool doFlush /*= false*/)
     }
 }
 
-VertexBufferHandle VertexStagingBuffer::GetBufferHandle() const
-{
-    return m_DeviceBuffer;
-}
-
 void VertexStagingBuffer::Destroy()
 {
     DiscardHostBuffer();
@@ -329,11 +324,6 @@ void IndexStagingBuffer::Unmap(bool doFlush /*= false*/)
     }
 }
 
-IndexBufferHandle IndexStagingBuffer::GetBufferHandle() const
-{
-    return m_DeviceBuffer;
-}
-
 void IndexStagingBuffer::Destroy()
 {
     DiscardHostBuffer();
@@ -418,11 +408,6 @@ void VertexStreamBuffer::Unmap() // TODO: this should be moved into backend
     HW.get_context(CHW::IMM_CTX_ID)->Unmap(m_DeviceBuffer, 0); // TODO: proper context id
 }
 
-bool VertexStreamBuffer::IsValid() const
-{
-    return !!m_DeviceBuffer;
-}
-
 //-----------------------------------------------------------------------------
 IndexStreamBuffer::~IndexStreamBuffer()
 {
@@ -465,10 +450,5 @@ void IndexStreamBuffer::Unmap()
 {
     VERIFY(m_DeviceBuffer);
     HW.get_context(CHW::IMM_CTX_ID)->Unmap(m_DeviceBuffer, 0); // TODO: see above comms for vertex
-}
-
-bool IndexStreamBuffer::IsValid() const
-{
-    return !!m_DeviceBuffer;
 }
 } // namespace xray::render

@@ -168,9 +168,6 @@ public:
 
     CGameObject& object() const
     {
-#ifdef DEBUG
-        check_alive();
-#endif
         if (!m_game_object) [[unlikely]]
             refuse();
         return *m_game_object;
@@ -225,7 +222,6 @@ public:
     _DECLARE_FUNCTION11(ChangeSatiety, void, float);
     _DECLARE_FUNCTION11(SetRadiation, void, float);
     _DECLARE_FUNCTION11(SetBleeding, void, float);
-    _DECLARE_FUNCTION11(SetCircumspection, void, float);
     _DECLARE_FUNCTION11(SetMorale, void, float);
 
     void set_fov(float new_fov);
@@ -273,9 +269,6 @@ public:
     void SetVisualMemoryEnabled(bool enabled);
 
     // CAI_Stalker
-    CScriptGameObject* GetCurrentWeapon() const;
-    CScriptGameObject* GetFood() const;
-    CScriptGameObject* GetMedikit() const;
     void SetPlayShHdRldSounds(bool val);
 
     void set_force_anti_aim(bool force);
@@ -761,9 +754,6 @@ public:
 
     bool can_throw_grenades() const;
     void can_throw_grenades(bool can_throw_grenades);
-
-    u32 throw_time_interval() const;
-    void throw_time_interval(u32 throw_time_interval);
 
     u32 group_throw_time_interval() const;
     void group_throw_time_interval(u32 throw_time_interval);

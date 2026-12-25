@@ -127,9 +127,6 @@ void stalker_movement_manager_smart_cover::enter_smart_cover()
     if (!m_current.cover() && (m_enter_cover_id != "") &&
         ((m_target.cover_id() != m_enter_cover_id) || (m_target.cover_loophole_id() != m_enter_loophole_id)))
     {
-#ifdef DEBUG
-        Msg("setting up cover: %s (%s)", m_enter_cover_id.c_str(), m_enter_cover_id.c_str());
-#endif // #ifdef DEBUG
         m_current.cover_id(m_enter_cover_id);
         m_current.cover_loophole_id(m_enter_loophole_id);
     }
@@ -182,16 +179,6 @@ void stalker_movement_manager_smart_cover::on_animation_end()
 }
 
 extern float g_smart_cover_animation_speed_factor;
-
-void stalker_movement_manager_smart_cover::modify_animation(CBlend* blend)
-{
-    if (!blend)
-        return;
-
-    CMotionDef* motion_def = smart_cast<IKinematicsAnimated*>(object().Visual())->LL_GetMotionDef(blend->motionID);
-    VERIFY(motion_def);
-    blend->speed = motion_def->Speed() * g_smart_cover_animation_speed_factor;
-}
 
 bool show_restrictions(CRestrictedObject* object);
 
@@ -316,10 +303,6 @@ void stalker_movement_manager_smart_cover::reach_enter_location(u32 const& time_
         MakeDelegate<&stalker_movement_manager_smart_cover::select_animation>(this));
     animation.global_callback(
         MakeDelegate<&stalker_movement_manager_smart_cover::on_animation_end>(this));
-#ifdef DEBUG
-    animation.global_modifier(
-        MakeDelegate<&stalker_movement_manager_smart_cover::modify_animation>(this));
-#endif // #ifdef DEBUG
 }
 
 void stalker_movement_manager_smart_cover::enter_smart_cover(u32 const& time_delta)
@@ -350,9 +333,6 @@ void stalker_movement_manager_smart_cover::on_smart_cover_exit()
     m_non_animated_loophole_change = false;
     m_animation_selector->finalize();
     unbind_global_selector();
-#ifdef DEBUG
-    Msg("exiting from cover: %s", m_current.cover_id().c_str());
-#endif // #ifdef DEBUG
     m_current.cover_id("");
     inherited::update(m_current);
 }
@@ -410,9 +390,6 @@ void stalker_movement_manager_smart_cover::bind_global_selector()
 
     animation.global_selector(MakeDelegate<&smart_cover::animation_selector::select_animation>(&animation_selector()));
     animation.global_callback(MakeDelegate<&smart_cover::animation_selector::on_animation_end>(&animation_selector()));
-#ifdef DEBUG
-    animation.global_modifier(MakeDelegate<&smart_cover::animation_selector::modify_animation>(&animation_selector()));
-#endif // #ifdef DEBUG
 
     if (!m_current.cover())
         return;
@@ -428,9 +405,6 @@ void stalker_movement_manager_smart_cover::unbind_global_selector()
 
     animation.global_selector(CStalkerAnimationManager::AnimationSelector());
     animation.global_callback(CStalkerAnimationManager::AnimationCallback());
-#ifdef DEBUG
-    animation.global_modifier(CStalkerAnimationManager::AnimationModifier());
-#endif // #ifdef DEBUG
 
     object().animation().global().target_matrix();
 }
@@ -438,14 +412,6 @@ void stalker_movement_manager_smart_cover::unbind_global_selector()
 stalker_movement_manager_smart_cover::transition_action const*
 stalker_movement_manager_smart_cover::current_transition()
 {
-#ifdef DEBUG
-    Msg("m_current_transition guard: [%s][%s] -> [%s][%s], [%d]",
-        m_current.cover() ? m_current.cover()->id().c_str() : "<world>",
-        m_current.cover() ? m_current.cover_loophole()->id().c_str() : "<no loophole>",
-        m_target.cover() ? m_target.cover()->id().c_str() : "<world>",
-        m_target.cover() ? m_target.cover_loophole()->id().c_str() : "<no loophole>", m_path.size());
-#endif // #ifdef DEBUG
-
     VERIFY((m_current.cover() != m_target.cover()) || !m_current.cover() ||
         (m_current.cover_loophole() != m_target.cover_loophole()));
 
@@ -486,31 +452,26 @@ void stalker_movement_manager_smart_cover::target_selector(CScriptCallbackEx<voi
 
 void stalker_movement_manager_smart_cover::target_idle()
 {
-
     m_target_selector->object().target(StalkerDecisionSpace::eWorldPropertyLoopholeIdle);
 }
 
 void stalker_movement_manager_smart_cover::target_lookout()
 {
-
     m_target_selector->object().target(StalkerDecisionSpace::eWorldPropertyLookedOut);
 }
 
 void stalker_movement_manager_smart_cover::target_fire()
 {
-
     m_target_selector->object().target(StalkerDecisionSpace::eWorldPropertyLoopholeFire);
 }
 
 void stalker_movement_manager_smart_cover::target_fire_no_lookout()
 {
-
     m_target_selector->object().target(StalkerDecisionSpace::eWorldPropertyLoopholeFireNoLookout);
 }
 
 void stalker_movement_manager_smart_cover::target_default(bool const& value)
 {
-
     m_default_behaviour = value;
 }
 

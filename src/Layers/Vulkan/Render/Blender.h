@@ -27,8 +27,6 @@ public:
         cTime = 0;
         version = 0;
     }
-
-    void Setup(LPCSTR N);
 };
 
 class IBlender : public CPropertyBase

@@ -46,17 +46,7 @@
 #define DEFINE_LUABIND_VIRTUAL_FUNCTION_EXPLICIT_1(a, b, c, d, e, f) \
     .def(#c, (d(a::*)(e))(&a::c), (d(*)(b*, f))(&b::c##_static))
 
-#ifdef DEBUG
-#define CAST_FAILED(v_func_name, ret_type)                                                                \
-    catch (const luabind::cast_failed& exception)                                                                \
-    {                                                                                                     \
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,                                         \
-            "SCRIPT RUNTIME ERROR : luabind::cast_failed in function %s (%s)!", #v_func_name, #ret_type); \
-        return ((ret_type)(0));                                                                           \
-    }
-#else
 #define CAST_FAILED(v_func_name, ret_type)
-#endif
 
 #define DEFINE_LUA_WRAPPER_CONST_METHOD_0(v_func_name, ret_type) \
     ret_type v_func_name() const noexcept override               \
@@ -70,23 +60,6 @@
         catch (...) { return ((ret_type)(0)); }                  \
     }                                                            \
     static ret_type v_func_name##_static(const inherited* ptr) { return ptr->self_type::inherited::v_func_name(); }
-#ifdef DEBUG
-#define DEFINE_LUA_WRAPPER_CONST_METHOD_1(v_func_name, ret_type, t1)  \
-    ret_type v_func_name(t1 p1) const override                        \
-    {                                                                 \
-        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 1, true, p1)            \
-        try                                                           \
-        {                                                             \
-            return call_script_method<#v_func_name, ret_type>(*this, p1); \
-        }                                                             \
-        CAST_FAILED(v_func_name, ret_type)                            \
-        catch (...) { return ((ret_type)(0)); }                       \
-    }                                                                 \
-    static ret_type v_func_name##_static(const inherited* ptr, t1 p1) \
-    {                                                                 \
-        return ptr->self_type::inherited::v_func_name(p1);            \
-    }
-#else // DEBUG
 #define DEFINE_LUA_WRAPPER_CONST_METHOD_1(v_func_name, ret_type, t1)  \
     ret_type v_func_name(t1 p1) const override                        \
     {                                                                 \
@@ -97,7 +70,6 @@
     {                                                                 \
         return ptr->self_type::inherited::v_func_name(p1);            \
     }
-#endif // DEBUG
 
 #define DEFINE_LUA_WRAPPER_METHOD_V0(v_func_name)  \
     void v_func_name() override                    \

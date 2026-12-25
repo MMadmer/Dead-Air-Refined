@@ -48,9 +48,6 @@ public:
     void DestroyUIShader(IUIShader* shader) override { xr_delete(shader); }
     NOTHING_OF(UISequenceVideoItem)
     NOTHING_OF(StatGraphRender)
-#ifdef DEBUG
-    NOTHING_OF(ObjectSpaceRender)
-#endif
     NOTHING_OF(WallMarkArray)
     NOTHING_OF(EnvironmentRender)
     NOTHING_OF(LensFlareRender)

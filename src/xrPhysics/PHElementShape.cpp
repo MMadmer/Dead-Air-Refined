@@ -7,10 +7,6 @@
 #include "PHElement.h"
 #include "PhysicsExternalCommon.h"
 
-#ifdef DEBUG
-#include "debug_output.h"
-#endif
-
 namespace
 {
 constexpr float least_half_size = 0.005f; // of a box: the thinnest a model may have
@@ -117,22 +113,3 @@ std::optional<Solver::Part> shape_part(const SBoneShape& shape, const Fmatrix& o
     std::visit([&offset](auto& form) { move_form(form, offset); }, part.form);
     return part;
 }
-
-#ifdef DEBUG
-void CPHElementShape::dbg_draw(u32 color) const
-{
-    Fmatrix form;
-    get_xform(form);
-    debug_output().DBG_DrawMatrix(form, 0.02f);
-    debug_output().DBG_DrawPoint(form.c, 0.001f, color_xrgb(0, 255, 255));
-    if (const Fobb* box = std::get_if<Fobb>(&m_part.form))
-        debug_output().DBG_DrawOBB(form, box->m_halfsize, color);
-    else if (const Fsphere* ball = std::get_if<Fsphere>(&m_part.form))
-        debug_output().DBG_DrawPoint(form.c, ball->R, color);
-    else
-    {
-        const Fcylinder& cylinder = std::get<Fcylinder>(m_part.form);
-        debug_output().DBG_DrawOBB(form, {cylinder.m_radius, cylinder.m_height * 0.5f, cylinder.m_radius}, color);
-    }
-}
-#endif

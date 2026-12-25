@@ -26,11 +26,6 @@
 #include "object/GameObject.h"
 #include "object/PhysicsShellHolder.h"
 
-#ifdef _DEBUG
-#include "object/Level.h"
-#include "level/level_debug.h"
-#endif
-
 std::span<const StateNode> CStateMonsterEat::tree()
 {
     static constexpr StateNode nodes[] = {
@@ -159,14 +154,6 @@ void CStateMonsterEat::setup_substates()
         else
             nearest_bone_pos = object->character_physics_support()->movement()->PHCaptureGetNearestElemPos(corpse);
 
-#ifdef _DEBUG // XXX: Not sure, but maybe this should be under DEBUG, not _DEBUG
-        DBG().level_info(this).clear();
-        Fvector pos1;
-        pos1.set(nearest_bone_pos);
-        pos1.y += 20.f;
-
-        DBG().level_info(this).add_item(nearest_bone_pos, pos1, COLOR_GREEN);
-#endif
         SStateDataMoveToPoint data;
         data.point = nearest_bone_pos;
         data.vertex = u32(-1);

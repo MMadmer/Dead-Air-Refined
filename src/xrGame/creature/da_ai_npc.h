@@ -75,7 +75,6 @@ SquadState* squad_of(const CAI_Stalker& npc);
 int community_of(const CAI_Stalker& npc);
 int community_of(const IGameObject* object);
 // AI leader of a squad (C22): the alive member with the highest band; ties by rank value, then engine order.
-u16 leader(const SquadState& squad);
 bool is_leader(const CAI_Stalker& npc);
 // Per-squad step, at most every [ai_config] squad_tick_ms; called from da_ai_post_memory.
 void squad_tick(CAI_Stalker& npc);

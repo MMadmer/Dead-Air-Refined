@@ -16,74 +16,12 @@ namespace xray::render
 //////////////////////////////////////////////////////////////////////
 CPortal::CPortal()
 {
-#ifdef DEBUG
-    Device.overlays.Add(this, CRenderDevice::OverlayStatistics);
-#endif
 }
 
 CPortal::~CPortal()
 {
-#ifdef DEBUG
-    Device.overlays.Remove(this);
-#endif
 }
 
-#ifdef DEBUG
-void CPortal::OnRender()
-{
-    if (psDeviceFlags.is(rsOcclusionDraw))
-    {
-        VERIFY(poly.size());
-        // draw rect
-        static xr_vector<FVF::L> V;
-        V.resize(poly.size()*3);
-        Fvector vCenter = { 0.0f, 0.0f, 0.0f };
-        static u32 portalColor = 0x800000FF;
-        for (u32 k = 0; k < poly.size(); ++k)
-        {
-            vCenter.add(poly[k]);
-            V[k * 3 + 1].set(poly[k], portalColor);
-
-            if (k + 1 == poly.size())
-                V[k * 3 + 2].set(poly[0], portalColor);
-            else
-                V[k * 3 + 2].set(poly[k + 1], portalColor);
-        }
-
-        vCenter.div((float)poly.size());
-
-        for (u32 k = 0; k < poly.size(); ++k)
-            V[k * 3].set(vCenter, portalColor);
-
-        RCache.set_xform_world(Fidentity);
-        // draw solid
-        RCache.set_Shader(RImplementation.m_SelectionShader);
-        RCache.set_c("tfactor", float(color_get_R(portalColor)) / 255.f, float(color_get_G(portalColor)) / 255.f, \
-            float(color_get_B(portalColor)) / 255.f, float(color_get_A(portalColor)) / 255.f);
-        RCache.dbg_Draw(gvk::PT_TRIANGLELIST, &*V.begin(), V.size() / 3);
-
-        // draw wire
-        V.resize(poly.size()+1); // SkyLoader: change vertex array for wire
-        for (u32 k = 0; k < poly.size(); ++k)
-            V[k].set(poly[k], portalColor);
-        V.back().set(poly[0], portalColor);
-
-        if (bDebug)
-            RImplementation.rmNear(RCache);
-        else
-            Device.SetNearer(TRUE);
-
-        RCache.set_Shader(RImplementation.m_WireShader);
-        RCache.set_c("tfactor", float(color_get_R(portalColor)) / 255.f, float(color_get_G(portalColor)) / 255.f, \
-            float(color_get_B(portalColor)) / 255.f, float(color_get_A(portalColor)) / 255.f);
-        RCache.dbg_Draw(gvk::PT_LINESTRIP, &*V.begin(), V.size() - 1);
-        if (bDebug)
-            RImplementation.rmNormal(RCache);
-        else
-            Device.SetNearer(FALSE);
-    }
-}
-#endif
 //
 void CPortal::setup(const level_portal_data_t& data, const xr_vector<CSector*>& sectors)
 {

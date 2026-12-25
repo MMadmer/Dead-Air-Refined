@@ -32,9 +32,6 @@ public:
     void Render();
     void Update();
 
-    bool ZoomIn();
-    bool ZoomOut();
-
     CUIStatic& Background() { return m_background; }
     CUIWindow& MapFrame() { return m_clipFrame; }
     void SetupCurrentMap();

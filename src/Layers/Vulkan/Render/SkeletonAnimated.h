@@ -106,10 +106,6 @@ private:
         CBlend& B, MotionID motion_ID, float blendAccrue, float blendFalloff, float Power, float Speed, u16 bone);
     void check_described_motions(pcstr model_name) const;
 public:
-#if defined(DEBUG)
-    std::pair<LPCSTR, LPCSTR> LL_MotionDefName_dbg(MotionID ID) override;
-    void LL_DumpBlends_dbg() override;
-#endif
     u32 LL_PartBlendsCount(u32 bone_part_id) override;
     BlendRef LL_PartBlend(u32 bone_part_id, u32 n) override;
 

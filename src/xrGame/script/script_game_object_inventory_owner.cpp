@@ -923,20 +923,6 @@ void CScriptGameObject::ActorLookAtPoint(Fvector point)
 
 //////////////////////////////////////////////////////////////////////////
 
-void construct_restriction_vector(shared_str restrictions, xr_vector<ALife::_OBJECT_ID>& result)
-{
-    result.clear();
-    string64 temp;
-    u32 n = _GetItemCount(restrictions.c_str());
-    for (u32 i = 0; i < n; ++i)
-    {
-        IGameObject* object = Level().Objects.FindObjectByName(_GetItem(restrictions.c_str(), i, temp));
-        if (!object)
-            continue;
-        result.push_back(object->ID());
-    }
-}
-
 void CScriptGameObject::add_restrictions(LPCSTR out, LPCSTR in)
 {
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
@@ -1593,32 +1579,6 @@ void CScriptGameObject::can_throw_grenades(bool can_throw_grenades)
     }
 
     stalker->can_throw_grenades(can_throw_grenades);
-}
-
-u32 CScriptGameObject::throw_time_interval() const
-{
-    CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
-    if (!stalker)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CAI_Stalker : cannot access class member throw_time_interval!");
-        return (0);
-    }
-
-    return (stalker->throw_time_interval());
-}
-
-void CScriptGameObject::throw_time_interval(u32 throw_time_interval)
-{
-    CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
-    if (!stalker)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CAI_Stalker : cannot access class member throw_time_interval!");
-        return;
-    }
-
-    stalker->throw_time_interval(throw_time_interval);
 }
 
 u32 CScriptGameObject::group_throw_time_interval() const

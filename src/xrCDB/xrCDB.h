@@ -72,9 +72,6 @@ public:
     vox_collider* get_terrain() const { return terrain; }
     // What the terrain's triangles kept from an earlier query are good for: 0 without a terrain, else its serial.
     u32 terrain_serial() const;
-
-    [[nodiscard]]
-    size_t memory() const;
 };
 
 // Collider result

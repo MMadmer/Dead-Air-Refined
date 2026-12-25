@@ -47,12 +47,6 @@ private:
 public:
     bool m_just_started;
 
-#ifdef DEBUG
-private:
-    LPCSTR m_object_name;
-    LPCSTR m_animation_type_name;
-#endif // DEBUG
-
 private:
     void select_animation(const ANIM_VECTOR& array, const ANIMATION_WEIGHTS* weights);
     void play_global_animation(IKinematicsAnimated* skeleton_animated, PlayCallback callback, const u32& bone_part,
@@ -77,12 +71,6 @@ public:
     void play(IKinematicsAnimated* skeleton_animated, PlayCallback callback, const bool& use_animation_movement_control,
         const bool& local_animation, bool continue_interrupted_animation = true, const u32& bone_part = all_bone_parts,
         bool mix_animations = true);
-
-#ifdef DEBUG
-public:
-    IC void set_dbg_info(LPCSTR object_name, LPCSTR animation_type_name);
-    BLEND_ID* blend_id(IKinematicsAnimated* skeleton_animated, BLEND_ID& result) const;
-#endif // DEBUG
 
 public:
     IC const CALLBACK_ID* callback(const CALLBACK_ID& callback) const;

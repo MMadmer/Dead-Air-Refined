@@ -35,13 +35,6 @@
 #include "alife/xrServer_Objects_Abstract.h"
 #include "base/xrServer_Space.h"
 
-#ifdef DEBUG
-#include "object/debug_renderer.h"
-#include "base/PHDebug.h"
-#include "xrCore/Memory/Scratch.h"
-#include "base/ai_debug.h"
-#endif
-
 static const float base_spu_epsP = 0.05f;
 static const float base_spu_epsR = 0.05f;
 
@@ -51,10 +44,6 @@ CGameObject::CGameObject() : GameObjectSides(g_pGamePersistent->SpatialSpace), s
     NameObject = nullptr;
     NameSection = nullptr;
     NameVisual = nullptr;
-#ifdef DEBUG
-    shedule.dbg_update_shedule = u32(-1) / 2;
-    dbg_update_cl = u32(-1) / 2;
-#endif
     // ~IGameObject ctor
     // CUsableScriptObject init
     m_bNonscriptUsable = true;
@@ -280,11 +269,6 @@ void CGameObject::reload(LPCSTR section)
 
 void CGameObject::net_Destroy()
 {
-#ifdef DEBUG
-    if (psAI_Flags.test(aiDestroy))
-        Msg("Destroying client object [%d][%s][%x]", ID(), cName().c_str(), this);
-#endif
-
     VERIFY(m_spawned);
     if (m_parts)
         m_parts->leaving();
@@ -437,13 +421,6 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
 
     XFORM().setXYZ(E->o_Angle);
     Position().set(E->o_Position);
-#ifdef DEBUG
-    if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) && xr_stricmp(PH_DBG_ObjectTrackName(), cName().c_str()) == 0)
-    {
-        Msg("CGameObject::net_Spawn obj %s Position set from CSE_Abstract %f,%f,%f", PH_DBG_ObjectTrackName(),
-            Position().x, Position().y, Position().z);
-    }
-#endif
     VERIFY(_valid(renderable.xform));
     VERIFY(!fis_zero(DET(renderable.xform)));
     CSE_ALifeObject* O = smart_cast<CSE_ALifeObject*>(E);
@@ -477,13 +454,6 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
 
     reinit();
     scriptBinder.reinit();
-#ifdef DEBUG
-    if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) && xr_stricmp(PH_DBG_ObjectTrackName(), cName().c_str()) == 0)
-    {
-        Msg("CGameObject::net_Spawn obj %s After Script Binder reinit %f,%f,%f", PH_DBG_ObjectTrackName(), Position().x,
-            Position().y, Position().z);
-    }
-#endif
     // load custom user data from server
     if (!E->client_data.empty())
     {
@@ -553,25 +523,7 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
     // ~
     m_bObjectRemoved = false;
     spawn_supplies();
-#ifdef DEBUG
-    if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) && xr_stricmp(PH_DBG_ObjectTrackName(), cName().c_str()) == 0)
-    {
-        Msg("CGameObject::net_Spawn obj %s Before CScriptBinder::net_Spawn %f,%f,%f", PH_DBG_ObjectTrackName(),
-            Position().x, Position().y, Position().z);
-    }
-    BOOL ret = scriptBinder.net_Spawn(DC);
-#else
     return (scriptBinder.net_Spawn(DC));
-#endif
-
-#ifdef DEBUG
-    if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) && xr_stricmp(PH_DBG_ObjectTrackName(), cName().c_str()) == 0)
-    {
-        Msg("CGameObject::net_Spawn obj %s Before CScriptBinder::net_Spawn %f,%f,%f", PH_DBG_ObjectTrackName(),
-            Position().x, Position().y, Position().z);
-    }
-    return ret;
-#endif
 }
 
 void CGameObject::net_Save(NET_Packet& net_packet)
@@ -581,24 +533,8 @@ void CGameObject::net_Save(NET_Packet& net_packet)
     save(net_packet);
 
 // Script Binder Save ---------------------------------------
-#ifdef DEBUG
-    if (psAI_Flags.test(aiSerialize))
-    {
-        Msg(">> **** Save script object [%s] *****", cName().c_str());
-        Msg(">> Before save :: packet position = [%u]", net_packet.w_tell());
-    }
-
-#endif
 
     scriptBinder.save(net_packet);
-
-#ifdef DEBUG
-
-    if (psAI_Flags.test(aiSerialize))
-    {
-        Msg(">> After save :: packet position = [%u]", net_packet.w_tell());
-    }
-#endif
 
     // ----------------------------------------------------------
 
@@ -610,33 +546,10 @@ void CGameObject::net_Load(IReader& ireader)
     load(ireader);
 
 // Script Binder Load ---------------------------------------
-#ifdef DEBUG
-    if (psAI_Flags.test(aiSerialize))
-    {
-        Msg(">> **** Load script object [%s] *****", cName().c_str());
-        Msg(">> Before load :: reader position = [%i]", ireader.tell());
-    }
-
-#endif
 
     scriptBinder.load(ireader);
 
-#ifdef DEBUG
-
-    if (psAI_Flags.test(aiSerialize))
-    {
-        Msg(">> After load :: reader position = [%i]", ireader.tell());
-    }
-#endif
 // ----------------------------------------------------------
-#ifdef DEBUG
-    if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) && xr_stricmp(PH_DBG_ObjectTrackName(), cName().c_str()) == 0)
-    {
-        Msg("CGameObject::net_Load obj %s (loaded) %f,%f,%f", PH_DBG_ObjectTrackName(), Position().x, Position().y,
-            Position().z);
-    }
-
-#endif
 }
 
 void CGameObject::save(NET_Packet& output_packet) {}
@@ -913,47 +826,6 @@ void CGameObject::spatial_update(float eps_P, float eps_R)
     }
 }
 
-#ifdef DEBUG
-void CGameObject::dbg_DrawSkeleton()
-{
-    CCF_Skeleton* Skeleton = smart_cast<CCF_Skeleton*>(CForm);
-    if (!Skeleton)
-        return;
-    for (const SkeletonCollider::Shape& shape : Skeleton->shapes())
-    {
-        if (!shape.valid())
-            continue;
-        switch (shape.type)
-        {
-        case SBoneShape::stBox:
-        {
-            Level().debug_renderer().draw_obb(shape.box.frame, shape.box.half, color_rgba(0, 255, 0, 255));
-        }
-        break;
-        case SBoneShape::stCylinder:
-        {
-            Fmatrix M;
-            M.c.set(shape.c_cylinder.m_center);
-            M.k.set(shape.c_cylinder.m_direction);
-            Fvector h_size;
-            h_size.set(shape.c_cylinder.m_radius, shape.c_cylinder.m_radius, shape.c_cylinder.m_height * 0.5f);
-            Fvector::generate_orthonormal_basis(M.k, M.j, M.i);
-            Level().debug_renderer().draw_obb(M, h_size, color_rgba(0, 127, 255, 255));
-        }
-        break;
-        case SBoneShape::stSphere:
-        {
-            Fmatrix l_ball;
-            l_ball.scale(shape.s_sphere.R, shape.s_sphere.R, shape.s_sphere.R);
-            l_ball.translate_add(shape.s_sphere.P);
-            Level().debug_renderer().draw_ellipse(l_ball, color_rgba(0, 255, 0, 255));
-        }
-        break;
-        };
-    };
-}
-#endif
-
 IGameObject* CGameObject::H_SetParent(IGameObject* new_parent, bool just_before_destroy)
 {
     if (new_parent == Parent)
@@ -1005,13 +877,7 @@ void CGameObject::setDestroy(bool _destroy)
     {
         spatial_unregister();
         g_pGameLevel->Objects.register_object_to_destroy(this);
-#ifdef DEBUG
-        if (debug_destroy)
-            Msg("cl setDestroy [%d][%d]", ID(), Device.dwFrame);
-#endif
     }
-    else
-        VERIFY(!g_pGameLevel->Objects.registered_object_to_destroy(this));
 }
 
 void CGameObject::renderable_Parts(SceneParts& parts)
@@ -1235,10 +1101,6 @@ void CGameObject::create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, b
         if (m_anim_mov_ctrl)
             destroy_anim_mov_ctrl();
 
-        VERIFY2(!animation_movement(),
-            make_string("start pose hasn't been specified for animation [%s][%s]",
-                smart_cast<IKinematicsAnimated&>(*Visual()).LL_MotionDefName_dbg(b->motionID).first,
-                smart_cast<IKinematicsAnimated&>(*Visual()).LL_MotionDefName_dbg(b->motionID).second));
 
         VERIFY(Visual());
         IKinematics* K = Visual()->dcast_PKinematics();
@@ -1271,16 +1133,6 @@ void CGameObject::UpdateCL()
 {
 // IGameObject::UpdateCL();
 // consistency check
-#ifdef DEBUG
-    VERIFY2(_valid(renderable.xform), cName().c_str());
-    if (Device.dwFrame == dbg_update_cl)
-        xrDebug::Fatal(DEBUG_INFO, "'UpdateCL' called twice per frame for %s", cName().c_str());
-    dbg_update_cl = Device.dwFrame;
-    if (Parent && spatial_registered())
-        xrDebug::Fatal(DEBUG_INFO, "Object %s has parent but is still registered inside spatial DB", cName().c_str());
-    if (!CForm && (spatial.type & STYPE_COLLIDEABLE))
-        xrDebug::Fatal(DEBUG_INFO, "Object %s registered as 'collidable' but has no collidable model", cName().c_str());
-#endif
     spatial_update(base_spu_epsP * 5, base_spu_epsR * 5);
     // crow
     if (Parent == g_pGameLevel->CurrentViewEntity() || AlwaysTheCrow())
@@ -1308,116 +1160,6 @@ void CGameObject::UpdateCL()
 }
 
 void CGameObject::on_matrix_change(const Fmatrix& previous) { obstacle().on_move(); }
-#ifdef DEBUG
-
-void render_box(
-    IRenderVisual* visual, const Fmatrix& xform, const Fvector& additional, bool draw_child_boxes, const u32& color)
-{
-    CDebugRenderer& renderer = Level().debug_renderer();
-    IKinematics* kinematics = smart_cast<IKinematics*>(visual);
-    VERIFY(kinematics);
-    u16 bone_count = kinematics->LL_BoneCount();
-    VERIFY(bone_count);
-    u16 visible_bone_count = kinematics->LL_VisibleBoneCount();
-    if (!visible_bone_count)
-        return;
-
-    Fmatrix matrix;
-    const ScratchScope scratch;
-    ScratchVector<Fvector> points(scratch, size_t(visible_bone_count) * 8);
-    for (u16 i = 0; i < bone_count; ++i)
-    {
-        if (!kinematics->LL_GetBoneVisible(i))
-            continue;
-
-        const Fobb& obb = kinematics->LL_GetData(i).obb;
-        if (fis_zero(obb.m_halfsize.square_magnitude()))
-        {
-            --visible_bone_count;
-            continue;
-        }
-
-        Fmatrix Mbox;
-        obb.xform_get(Mbox);
-
-        const Fmatrix& Mbone = kinematics->LL_GetBoneInstance(i).mTransform;
-        Fmatrix X;
-        matrix.mul_43(xform, X.mul_43(Mbone, Mbox));
-
-        Fvector half_size = Fvector().add(obb.m_halfsize, additional);
-        matrix.mulB_43(Fmatrix().scale(half_size));
-
-        if (draw_child_boxes)
-            renderer.draw_obb(matrix, color);
-
-        static const Fvector local_points[8] = {Fvector().set(-1.f, -1.f, -1.f), Fvector().set(-1.f, -1.f, +1.f),
-            Fvector().set(-1.f, +1.f, +1.f), Fvector().set(-1.f, +1.f, -1.f), Fvector().set(+1.f, +1.f, +1.f),
-            Fvector().set(+1.f, +1.f, -1.f), Fvector().set(+1.f, -1.f, +1.f), Fvector().set(+1.f, -1.f, -1.f)};
-
-        for (const Fvector& point : local_points)
-            matrix.transform_tiny(points.emplace_back(), point);
-    }
-
-    if (!visible_bone_count)
-        return;
-    if (visible_bone_count == 1)
-    {
-        renderer.draw_obb(matrix, color);
-        return;
-    }
-
-    VERIFY(points.size() == size_t(visible_bone_count) * 8);
-    MagicBox3 box = MagicMinBox(int(points.size()), points.data());
-    Fvector corners[8];
-    box.ComputeVertices(corners);
-
-    Fmatrix result;
-    result.identity();
-
-    result.c = box.Center();
-
-    result.i.sub(corners[3], corners[2]).normalize();
-    result.j.sub(corners[2], corners[1]).normalize();
-    result.k.sub(corners[2], corners[6]).normalize();
-
-    Fvector scale;
-    scale.x = corners[3].distance_to(corners[2]) * .5f;
-    scale.y = corners[2].distance_to(corners[1]) * .5f;
-    scale.z = corners[2].distance_to(corners[6]) * .5f;
-    result.mulB_43(Fmatrix().scale(scale));
-
-    renderer.draw_obb(result, color);
-}
-
-void CGameObject::OnRender()
-{
-    if (!ai().get_level_graph())
-        return;
-
-    CDebugRenderer& renderer = Level().debug_renderer();
-    if (/**bDebug && **/ Visual())
-    {
-        float half_cell_size = 1.f * ai().level_graph().header().cell_size() * .5f;
-        Fvector additional = Fvector().set(half_cell_size, half_cell_size, half_cell_size);
-
-        render_box(Visual(), XFORM(), Fvector().set(0.f, 0.f, 0.f), true, color_rgba(0, 0, 255, 255));
-        render_box(Visual(), XFORM(), additional, false, color_rgba(0, 255, 0, 255));
-    }
-
-    if (false)
-    {
-        Fvector bc, bd;
-        Visual()->getVisData().box.get_CD(bc, bd);
-        Fmatrix M = Fidentity;
-        float half_cell_size = ai().level_graph().header().cell_size() * .5f;
-        bd.add(Fvector().set(half_cell_size, half_cell_size, half_cell_size));
-        M.scale(bd);
-        Fmatrix T = XFORM();
-        T.c.add(bc);
-        renderer.draw_obb(T, bd, color_rgba(255, 255, 255, 255));
-    }
-}
-#endif // DEBUG
 
 bool CGameObject::use(IGameObject* obj)
 {
@@ -1432,4 +1174,3 @@ void CGameObject::set_tip_text(LPCSTR new_text) { m_sTipText = new_text; }
 void CGameObject::set_tip_text_default() { m_sTipText = nullptr; }
 bool CGameObject::nonscript_usable() { return m_bNonscriptUsable; }
 void CGameObject::set_nonscript_usable(bool usable) { m_bNonscriptUsable = usable; }
-

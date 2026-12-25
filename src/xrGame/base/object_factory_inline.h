@@ -47,22 +47,6 @@ IC bool CObjectFactory::CObjectItemPredicate::operator()(const CObjectItemAbstra
     return (item->clsid() < clsid);
 }
 
-IC CObjectFactory::CObjectItemPredicateCLSID::CObjectItemPredicateCLSID(const CLASS_ID& clsid) : m_clsid(clsid) {}
-IC bool CObjectFactory::CObjectItemPredicateCLSID::operator()(const CObjectItemAbstract* item) const
-{
-    return (m_clsid == item->clsid());
-}
-
-IC CObjectFactory::CObjectItemPredicateScript::CObjectItemPredicateScript(const shared_str& script_clsid_name)
-    : m_script_clsid_name(script_clsid_name)
-{
-}
-
-IC bool CObjectFactory::CObjectItemPredicateScript::operator()(const CObjectItemAbstract* item) const
-{
-    return (m_script_clsid_name == item->script_clsid());
-}
-
 IC const CObjectFactory::OBJECT_ITEM_STORAGE& CObjectFactory::clsids() const { return (m_clsids); }
 
 IC const CObjectItemAbstract* CObjectFactory::item(const CLASS_ID& clsid) const
@@ -74,19 +58,6 @@ IC const CObjectItemAbstract* CObjectFactory::item(const CLASS_ID& clsid) const
 
 IC void CObjectFactory::add(CObjectItemAbstract* item)
 {
-#ifdef DEBUG
-    const_iterator I = std::find_if(clsids().begin(), clsids().end(), CObjectItemPredicateCLSID(item->clsid()));
-    if (I != clsids().end())
-    {
-        string16 temp;
-        CLSID2TEXT(item->clsid(), temp);
-        VERIFY2(0, make_string("clsid is duplicated : %s", temp));
-    }
-
-    I = std::find_if(clsids().begin(), clsids().end(), CObjectItemPredicateScript(item->script_clsid()));
-    VERIFY(I == clsids().end());
-#endif
-
     m_actual = false;
     m_clsids.push_back(item);
 }

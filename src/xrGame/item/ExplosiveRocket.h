@@ -59,9 +59,6 @@ public:
     bool net_SaveRelevant() override { return inherited::net_SaveRelevant(); }
     void OnH_A_Chield() override { inherited::OnH_A_Chield(); }
     void OnH_B_Chield() override { inherited::OnH_B_Chield(); }
-#ifdef DEBUG
-    void OnRender() override;
-#endif
     void reinit() override;
     void reload(LPCSTR section) override;
     void activate_physic_shell() override;

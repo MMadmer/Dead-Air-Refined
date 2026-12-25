@@ -2,9 +2,6 @@
 #include "player/Actor.h"
 #include "player/ActorCondition.h"
 #include "xrEngine/CameraBase.h"
-#ifdef DEBUG
-#include "base/PHDebug.h"
-#endif
 #include "object/seats/Seat.h"
 
 #include "item/Weapon.h"
@@ -418,26 +415,3 @@ void CActor::update_camera(CCameraShotEffector* effector)
         Cameras().RemoveCamEffector(eCEShot);
     }
 }
-
-#ifdef DEBUG
-void dbg_draw_frustum(float FOV, float _FAR, float A, Fvector& P, Fvector& D, Fvector& U);
-extern Flags32 dbg_net_Draw_Flags;
-extern BOOL g_bDrawBulletHit;
-
-void CActor::OnRender()
-{
-#ifdef DEBUG
-    if (inventory().ActiveItem())
-        inventory().ActiveItem()->OnRender();
-#endif
-    if (!bDebug)
-        return;
-
-    if ((dbg_net_Draw_Flags.is_any(dbg_draw_actor_phys)))
-        character_physics_support()->movement()->dbg_Draw();
-
-    OnRender_Network();
-
-    inherited::OnRender();
-}
-#endif

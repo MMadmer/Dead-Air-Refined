@@ -248,14 +248,6 @@ public:
     UpdateCallback GetUpdateCallback() override { return Update_Callback; }
     void* GetUpdateCallbackParam() override { return Update_Callback_Param; }
 // debug
-#ifdef DEBUG
-    void DebugRender(Fmatrix& XFORM) override;
-
-protected:
-    shared_str getDebugName() override { return dbg_name; }
-
-public:
-#endif
 
     // General "Visual" stuff
     void Copy(dxRender_Visual* pFrom) override;

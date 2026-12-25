@@ -200,7 +200,6 @@ public:
     void FixView();
     void DoRender();
     bool RenderBegin();
-    void Clear();
     void RenderEnd();
 
     // Mode control

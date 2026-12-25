@@ -34,12 +34,7 @@ monster_aura::monster_aura(CBaseMonster* const object, pcstr const name)
 monster_aura::~monster_aura() { remove_pp_effector(); }
 float monster_aura::override_if_debug([[maybe_unused]] pcstr var_name, float const value) const
 {
-#ifdef DEBUG
-    string256 full_var_name;
-    return m_object->override_if_debug(strconcat(full_var_name, m_name, var_name), value);
-#else // DEBUG
     return value;
-#endif // DEBUG
 }
 
 float monster_aura::calculate() const

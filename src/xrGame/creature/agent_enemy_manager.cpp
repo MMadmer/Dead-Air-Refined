@@ -474,18 +474,6 @@ void CAgentEnemyManager::assign_wounded()
     m_previous_wounded.swap(m_wounded);
     m_wounded.clear();
 
-#ifdef DEBUG
-    {
-        ENEMIES::iterator I = m_enemies.begin();
-        ENEMIES::iterator E = m_enemies.end();
-        for (; I != E; ++I)
-        {
-            VERIFY(!(*I).m_distribute_mask.get());
-            VERIFY((*I).m_mask.get());
-        }
-    }
-#endif // DEBUG
-
     squad_mask_type assigned = 0;
     {
         for (const auto& [wounded, processing] : m_previous_wounded)
@@ -557,33 +545,6 @@ void CAgentEnemyManager::assign_wounded()
 
             ++population_level;
         }
-
-#ifdef DEBUG
-        if (!enemy)
-        {
-            Msg(" ");
-            Msg(" ");
-            Msg("error will occur now, dumping valuable info");
-            Msg("wounded enemies(%d):", m_enemies.size());
-            {
-                using iterator = ENEMIES::iterator;
-                iterator I = m_enemies.begin();
-                iterator E = m_enemies.end();
-                for (; I != E; ++I)
-                    Msg("  [%s][0x%08x][0x%08x][%.2f]", (*I).m_object->cName().c_str(), (*I).m_mask.get(),
-                        (*I).m_distribute_mask.get(), (*I).m_probability);
-            }
-            Msg("combat members(%d):", object().member().combat_members().size());
-            {
-                using const_iterator = CAgentMemberManager::MEMBER_STORAGE::const_iterator;
-                const_iterator I = object().member().combat_members().begin();
-                const_iterator E = object().member().combat_members().end();
-                for (; I != E; ++I)
-                    Msg("  [%s][0x%08x][0x%08x]", (*I)->object().cName().c_str(), object().member().mask(&(*I)->object()),
-                        (*I)->selected_enemy());
-            }
-        }
-#endif
 
         // this situation is possible
         // for example

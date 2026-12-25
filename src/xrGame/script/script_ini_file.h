@@ -61,7 +61,6 @@ public:
     // Lua's set_readonly: an ini made writable drops what modules patch of its files first, so
     // a save never carries a patch into the player's file.
     void set_writable(bool writable);
-    static void forget_cached_parses();
     // A file the game WRITES leaves the cache describing what it used to hold, so the
     // write drops its entry and the next open parses the file again.
     static void forget_cached_parse(pcstr resolvedPath);

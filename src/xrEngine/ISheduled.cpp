@@ -9,15 +9,3 @@ u32 SchedulerData::Period(const float scale) const
     const float place = scale > 0.f ? _min(scale, 1.f) : 0.f;
     return shortest + u32(float(longest - shortest) * place);
 }
-
-#ifdef DEBUG
-void SchedulerData::check_turn(const ISheduled& owner)
-{
-    if (dbg_update_shedule == Device.dwFrame)
-    {
-        const auto object = smart_cast<const IGameObject*>(&owner);
-        xrDebug::Fatal(DEBUG_INFO, "'shedule_Update' called twice per frame for %s", object ? object->cName().c_str() : "unknown");
-    }
-    dbg_update_shedule = Device.dwFrame;
-}
-#endif

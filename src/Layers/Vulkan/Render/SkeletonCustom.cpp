@@ -55,53 +55,6 @@ LPCSTR CKinematics::LL_BoneName_dbg(u16 ID)
     return nullptr;
 }
 
-#ifdef DEBUG
-void CKinematics::DebugRender(Fmatrix& XFORM)
-{
-    RCache.set_Shader(RImplementation.m_WireShader);
-
-    CalculateBones();
-
-    CBoneData::BoneDebug dbgLines;
-    (*bones)[iRoot]->DebugQuery(dbgLines);
-
-    Fvector Z;
-    Z.set(0, 0, 0);
-    Fvector H1;
-    H1.set(0.01f, 0.01f, 0.01f);
-    Fvector H2;
-    H2.mul(H1, 2);
-    for (u32 i = 0; i < dbgLines.size(); i += 2)
-    {
-        Fmatrix& M1 = bone_instances[dbgLines[i]].mTransform;
-        Fmatrix& M2 = bone_instances[dbgLines[i + 1]].mTransform;
-
-        Fvector P1, P2;
-        M1.transform_tiny(P1, Z);
-        M2.transform_tiny(P2, Z);
-        RCache.dbg_DrawLINE(XFORM, P1, P2, color_xrgb(0, 255, 0));
-
-        Fmatrix M;
-        M.mul_43(XFORM, M2);
-        RCache.dbg_DrawOBB(M, H1, color_xrgb(255, 255, 255));
-        RCache.dbg_DrawOBB(M, H2, color_xrgb(255, 255, 255));
-    }
-
-    for (u32 b = 0; b < bones->size(); b++)
-    {
-        Fobb& obb = (*bones)[b]->obb;
-        Fmatrix& Mbone = bone_instances[b].mTransform;
-        Fmatrix Mbox;
-        obb.xform_get(Mbox);
-        Fmatrix X;
-        X.mul(Mbone, Mbox);
-        Fmatrix W;
-        W.mul(XFORM, X);
-        RCache.dbg_DrawOBB(W, obb.m_halfsize, color_xrgb(0, 0, 255));
-    }
-}
-#endif
-
 CKinematics::CKinematics()
 {
     m_is_original_lod = false;
@@ -465,9 +418,6 @@ void CKinematics::LL_Validate()
                 if (BD.IK_data.ik_flags.is(SJointIKData::flBreakable))
                     BD.IK_data.ik_flags.set(SJointIKData::flBreakable, FALSE);
             }
-#ifdef DEBUG
-            Msg("! ERROR: Invalid breakable object: '%s'", dbg_name.c_str());
-#endif
         }
     }
 }
@@ -654,21 +604,6 @@ void CKinematics::LL_GetBindTransform(xr_vector<Fmatrix>& matrices)
     RecursiveBindTransform(this, matrices, iRoot, Fidentity);
 }
 
-void BuildMatrix(Fmatrix& mView, float invsz, const Fvector norm, const Fvector& from)
-{
-    // build projection
-    Fmatrix mScale;
-    Fvector at, up, right, y;
-    at.sub(from, norm);
-    y.set(0, 1, 0);
-    if (_abs(norm.y) > .99f)
-        y.set(1, 0, 0);
-    right.crossproduct(y, norm);
-    up.crossproduct(norm, right);
-    mView.build_camera(from, at, up);
-    mScale.scale(invsz, invsz, invsz);
-    mView.mulA_43(mScale);
-}
 void CKinematics::EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id)
 {
     for (u32 i = 0; i < children.size(); i++)

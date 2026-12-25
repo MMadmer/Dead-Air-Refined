@@ -7,17 +7,6 @@
 #include "xrEngine/game_object_space.h"
 #include "object/GameObject.h"
 
-#ifdef DEBUG
-#include "base/PHDebug.h"
-#endif
-
-#ifdef DEBUG
-BOOL dbg_imotion_draw_skeleton = FALSE;
-BOOL dbg_imotion_draw_velocity = FALSE;
-BOOL dbg_imotion_collide_debug = FALSE;
-float dbg_imotion_draw_velocity_scale = 0.01f;
-#endif
-
 namespace detail::imotion_position
 {
 static constexpr float max_collide_timedelta = 0.02f; // 0.005f;
@@ -35,30 +24,10 @@ imotion_position::imotion_position() : interactive_motion(), time_to_end(0.f)
 [[maybe_unused]]
 static void interactive_motion_diag(LPCSTR message, const CBlend& b, CPhysicsShell* s, float time_left)
 {
-#ifdef DEBUG
-    if (!death_anim_debug)
-        return;
-    const MotionID& m = b.motionID;
-    VERIFY(m.valid());
-    VERIFY(s);
-    IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(s->PKinematics());
-    VERIFY(KA);
-    CPhysicsShellHolder* O = smart_cast<CPhysicsShellHolder*>(s->get_ElementByStoreOrder(0)->PhysicsRefObject());
-    VERIFY(O);
-    LPCSTR motion_name = KA->LL_MotionDefName_dbg(m).first;
-    Msg("death anims - interactive_motion:- %s, motion: %s, blend time %f , total blend time %f , time left: %f , obj: "
-        "%s, "
-        "model:  %s ",
-        message, motion_name, b.timeCurrent, b.timeTotal, time_left, O->cName().c_str(), O->cNameVisual().c_str());
-#endif
 }
 
 void imotion_position::interactive_motion_diagnostic(LPCSTR message)
 {
-#ifdef DEBUG
-    VERIFY(blend);
-    interactive_motion_diag(message, *blend, shell, time_to_end);
-#endif
 }
 void imotion_position::state_start()
 {
@@ -79,19 +48,9 @@ void imotion_position::state_start()
         if (const BlendRef played = KA->LL_PartBlend(0, i); played->Callback == anim_callback)
             blend = played;
     }
-#ifdef DEBUG
-    if (!blend)
-    {
-        Msg("bad animation params : %p", anim_callback);
-        KA->LL_DumpBlends_dbg();
-        NODEFAULT;
-    }
-#endif
     VERIFY(blend);
     const CBlend& B = *blend;
 
-    VERIFY2(B.stop_at_end,
-        make_string("can not use cyclic anim in death animth motion: %s", KA->LL_MotionDefName_dbg(B.motionID).first));
     time_to_end = B.timeTotal - (SAMPLE_SPF + EPS) - B.timeCurrent;
     time_to_end /= B.speed;
 
@@ -123,27 +82,6 @@ void imotion_position::state_start()
         switch_to_free();
 }
 
-#ifdef DEBUG
-static void dbg_draw_state_end(CPhysicsShell* shell)
-{
-    VERIFY(shell);
-    if (dbg_imotion_draw_velocity)
-    {
-        DBG_OpenCashedDraw();
-        shell->dbg_draw_velocity(dbg_imotion_draw_velocity_scale, color_argb(100, 255, 0, 0));
-        DBG_ClosedCashedDraw(50000);
-    }
-    if (dbg_imotion_collide_debug)
-    {
-#ifdef DEBUG
-        DBG_OpenCashedDraw();
-        shell->dbg_draw_geometry(0.02, color_argb(255, 255, 255, 255));
-        DBG_ClosedCashedDraw(50000);
-#endif
-    }
-}
-#endif
-
 void imotion_position::state_end()
 {
     VERIFY(shell);
@@ -158,9 +96,6 @@ void imotion_position::state_end()
 
     shell->AnimToVelocityState(::detail::imotion_position::end_delta,
         default_l_limit * 10, default_w_limit * 10);
-#ifdef DEBUG
-    dbg_draw_state_end(shell);
-#endif
     IKinematics* K = shell->PKinematics();
     K->HoldPose(false);
     K->RemoveLayer(m_root_turn);
@@ -185,7 +120,6 @@ void imotion_position::state_end()
 
     K->CalculateBones_Invalidate();
     K->CalculateBones(true);
-
 }
 
 void imotion_position::move_update()
@@ -233,44 +167,13 @@ float imotion_position::advance_animation(float dt, IKinematicsAnimated& KA)
     return dt;
 }
 
-#ifdef DEBUG
-void DBG_DrawBones(IGameObject& O);
-void DBG_PhysBones(IGameObject& O);
-void collide_anim_dbg_draw(CPhysicsShell* shell, float dt)
-{
-    VERIFY(shell);
-    if (dbg_imotion_draw_velocity)
-    {
-        shell->AnimToVelocityState(dt, default_l_limit * 10, default_w_limit * 10);
-        DBG_OpenCashedDraw();
-        shell->dbg_draw_velocity(dbg_imotion_draw_velocity_scale, color_xrgb(0, 255, 0));
-        DBG_ClosedCashedDraw(50000);
-    }
-    if (dbg_imotion_draw_skeleton)
-    {
-        DBG_OpenCashedDraw();
-        CPhysicsShellHolder* sh =
-            static_cast<CPhysicsShellHolder*>(shell->get_ElementByStoreOrder(0)->PhysicsRefObject());
-        DBG_PhysBones(*sh);
-        DBG_ClosedCashedDraw(50000);
-    }
-}
-#endif
-
 float imotion_position::collide_animation(float dt, IKinematicsAnimated& k)
 {
     using namespace ::detail::imotion_position;
 
     advance_animation(dt, k);
-#ifdef DEBUG
-    collide_anim_dbg_draw(shell, dt);
-#endif
     shell->ToAnimBonesPositions();
     depth = shell->sunk();
-#ifdef DEBUG
-    if (dbg_imotion_collide_debug)
-        interactive_motion_diagnostic(make_string(" collide_animation: deppth= %f", depth).c_str());
-#endif
     return dt;
 }
 
@@ -312,16 +215,6 @@ void imotion_position::move(float dt, IKinematicsAnimated& KA)
             force_calculate_bones(KA);
             shell->ToAnimBonesPositions();
 
-#ifdef DEBUG
-            if (dbg_imotion_collide_debug)
-            {
-                depth = shell->sunk();
-                interactive_motion_diagnostic(make_string(" move (to ragdoll): deppth= %f", depth).c_str());
-                DBG_OpenCashedDraw();
-                shell->dbg_draw_geometry(0.02, color_argb(255, 255, 0, 255));
-                DBG_ClosedCashedDraw(50000);
-            }
-#endif
             advance_animation(end_delta, KA);
             break;
         }
@@ -345,28 +238,9 @@ float imotion_position::motion_collide(float dt, IKinematicsAnimated& KA)
     }
     if (depth > depth_resolve)
     {
-#ifdef DEBUG
-        if (dbg_imotion_collide_debug)
-        {
-            interactive_motion_diagnostic(make_string("motion_collide 1: stoped: colide, depth %f", depth).c_str());
-            DBG_OpenCashedDraw();
-            shell->dbg_draw_geometry(0.02, color_argb(255, 0, 255, 0));
-            DBG_ClosedCashedDraw(50000);
-        }
-#endif
         const float stands = m_ahead;
         float depth0 = depth;
         advance_time += collide_animation(collide_adwance_delta, KA);
-
-#ifdef DEBUG
-        if (dbg_imotion_collide_debug)
-        {
-            interactive_motion_diagnostic(make_string(" motion_collide collided1: deppth= %f", depth).c_str());
-            DBG_OpenCashedDraw();
-            shell->dbg_draw_geometry(0.02, color_argb(255, 0, 255, 255));
-            DBG_ClosedCashedDraw(50000);
-        }
-#endif
 
         if (depth > depth0)
         {
@@ -378,15 +252,6 @@ float imotion_position::motion_collide(float dt, IKinematicsAnimated& KA)
             depth0 = depth;
             advance_time += collide_animation(collide_adwance_delta, KA);
 
-#ifdef DEBUG
-            if (dbg_imotion_collide_debug)
-            {
-                interactive_motion_diagnostic(make_string(" motion_collide collided2: deppth= %f", depth).c_str());
-                DBG_OpenCashedDraw();
-                shell->dbg_draw_geometry(0.02, color_argb(255, 0, 255, 0));
-                DBG_ClosedCashedDraw(50000);
-            }
-#endif
             if (depth > depth_resolve)
             {
                 interactive_motion_diagnostic(make_string("motion_collide 2: stoped: colide, depth %f", depth).c_str());
@@ -398,17 +263,6 @@ float imotion_position::motion_collide(float dt, IKinematicsAnimated& KA)
         advance_time += (dt - advance_time);
         force_calculate_bones(KA);
         shell->ToAnimBonesPositions();
-
-#ifdef DEBUG
-        if (dbg_imotion_collide_debug)
-        {
-            depth = shell->sunk();
-            interactive_motion_diagnostic(make_string(" motion_collide restore: %f ", depth).c_str());
-            DBG_OpenCashedDraw();
-            shell->dbg_draw_geometry(0.02, color_argb(255, 255, 0, 0));
-            DBG_ClosedCashedDraw(50000);
-        }
-#endif
     }
     return advance_time;
 }

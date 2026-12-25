@@ -193,13 +193,6 @@ struct Fmatrix
 
     SelfRef rotation(const Fvector& vdir, const Fvector& vnorm);
 
-    SelfRef mapXYZ();
-    SelfRef mapXZY();
-    SelfRef mapYXZ();
-    SelfRef mapYZX();
-    SelfRef mapZXY();
-    SelfRef mapZYX();
-
     SelfRef rotation(const Fvector& axis, float Angle);
 
     // mirror X

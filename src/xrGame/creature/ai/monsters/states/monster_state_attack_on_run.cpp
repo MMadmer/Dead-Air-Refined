@@ -24,11 +24,6 @@
 #include "creature/movement_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 
-#ifdef DEBUG
-#include "object/Level.h"
-#include "level/level_debug.h"
-#endif
-
 namespace detail
 {
 namespace monsters
@@ -227,12 +222,6 @@ inline bool is_valid_point_to_move(Fvector const& point, u32* out_vertex)
 
 void CStateMonsterAttackOnRun::update_movement_target()
 {
-#ifdef DEBUG
-    DBG().get_text_tree().clear();
-    debug::text_tree& text_tree = DBG().get_text_tree().find_or_add("ActorView");
-    text_tree.add_line("attacking", m_attacking);
-#endif
-
     TTime const max_go_close_time = (TTime)(1000 * object->get_attack_on_move_max_go_close_time());
     float const far_radius = object->get_attack_on_move_far_radius();
     float const attack_radius = object->get_attack_on_move_attack_radius();
@@ -291,11 +280,6 @@ void CStateMonsterAttackOnRun::update_movement_target()
         }
     }
 
-#ifdef DEBUG
-    text_tree.add_line("phaze", m_phaze == go_prepare ? "preparation" : "close");
-    text_tree.add_line("reach_old_target", m_reach_old_target);
-#endif
-
     if (m_reach_old_target)
     {
         self2target = m_target - self_pos;
@@ -342,9 +326,6 @@ void CStateMonsterAttackOnRun::update_movement_target()
     else
     {
         Fvector dir2target = Fvector().crossproduct(self2predicted, cr_fvector3(0, 1, 0)).normalize();
-#ifdef DEBUG
-        text_tree.add_line("type", 1);
-#endif
         if (self_dir.dotproduct(dir2target) < 0)
         {
             dir2target.invert();
@@ -446,10 +427,6 @@ void CStateMonsterAttackOnRun::update_attack()
             Fvector const enemy_pos =
                 enemy == main_enemy ? m_predicted_enemy_pos : object->EnemyMemory.place(*enemy);
 
-#ifdef DEBUG
-            debug::text_tree& text_tree = DBG().get_text_tree().find_or_add("ActorView");
-#endif
-
             float velocity = object->movement().speed();
             const BodyFrame frame = object->drive().frame();
             const Fvector self_to_enemy_xz = frame.flat(enemy_pos - object->Position());
@@ -475,12 +452,6 @@ void CStateMonsterAttackOnRun::update_attack()
             {
                 set_movement_phaze(go_prepare);
             }
-
-#ifdef DEBUG
-            text_tree.add_line("good_attack_angle", good_attack_angle);
-            // text_tree.add_line					("see_enemy_now", see_enemy_now);
-            text_tree.add_line("good_attack_dist", good_attack_dist);
-#endif
 
             if (good_attack_angle && good_attack_dist)
             {

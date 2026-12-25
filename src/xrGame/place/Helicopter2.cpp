@@ -183,10 +183,6 @@ void CHelicopter::Hit(SHit* pHDS)
         float curHealth = GetfHealth();
         curHealth -= pHDS->damage() * It->second * 1000.0f;
         SetfHealth(curHealth);
-#ifdef DEBUG
-        if (bDebug)
-            Log("----Helicopter::PilotHit(). health=", curHealth);
-#endif
     }
     else
     {
@@ -194,10 +190,6 @@ void CHelicopter::Hit(SHit* pHDS)
         hit_power = AffectHit(hit_power, pHDS->hit_type);
 
         SetfHealth(GetfHealth() - hit_power);
-#ifdef DEBUG
-        if (bDebug)
-            Log("----Helicopter::Hit(). health=", GetfHealth());
-#endif
     };
     if (pHDS->who &&
         (smart_cast<CActor*>(pHDS->who) || smart_cast<CAI_Stalker*>(pHDS->who) || smart_cast<CCustomZone*>(pHDS->who)))

@@ -39,10 +39,6 @@ public:
     void get_Box(Fmatrix& form, Fvector& size) const override;
     bool collide_fluids() const override { return !m_flags.test(SBoneShape::sfNoFogCollider); }
 
-#ifdef DEBUG
-    void dbg_draw(u32 color) const;
-#endif
-
 private:
     Solver::Part m_part;
     Flags16 m_flags{};

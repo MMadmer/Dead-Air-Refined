@@ -44,7 +44,6 @@ public:
     void Update();
     CUIStatic* wnd() { return m_static; }
     bool IsActual() const;
-    void SetText(const char* text);
 };
 
 class CGameUI final : public FactoryObjectBase, public CDialogHolder, public CUIResetNotifier
@@ -107,7 +106,6 @@ public:
     StaticDrawableWrapper* AddCustomStatic(const char* id, bool singleInstance, float ttlDefault = -1.0f);
     StaticDrawableWrapper* GetCustomStatic(const char* id);
     void RemoveCustomStatic(const char* id);
-    void CommonMessageOut(const char* text);
     void UnLoad();
     void Load();
     void OnConnected();

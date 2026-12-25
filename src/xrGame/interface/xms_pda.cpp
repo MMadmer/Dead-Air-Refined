@@ -232,12 +232,6 @@ bool GetVar(pcstr name, xr_string& value)
     return true;
 }
 
-void Vars(xr_vector<std::pair<xr_string, xr_string>>& out)
-{
-    sync_vars();
-    out.assign(store().values.begin(), store().values.end());
-}
-
 void ScriptRegister(lua_State* L)
 {
     using namespace luabind;

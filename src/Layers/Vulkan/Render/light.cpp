@@ -106,14 +106,6 @@ void light::set_active(bool a)
         flags.bActive = true;
         spatial_register();
         spatial_move();
-
-#ifdef DEBUG
-        const Fvector zero = {0, -1000, 0};
-        if (position.similar(zero))
-        {
-            Msg("- Uninitialized light position.");
-        }
-#endif // DEBUG
     }
     else
     {

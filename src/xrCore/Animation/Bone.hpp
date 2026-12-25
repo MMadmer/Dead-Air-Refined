@@ -87,14 +87,6 @@ struct vertBoned1W // (3+3+3+3+2+1)*4 = 15*4 = 60 bytes
     float u, v;
     u32 matrix;
     void get_pos(Fvector& p) const { p.set(P); }
-#ifdef DEBUG
-    static const u8 bones_count = 1;
-    [[nodiscard]] u16 get_bone_id(u8 bone) const
-    {
-        VERIFY(bone < bones_count);
-        return u16(matrix);
-    }
-#endif
 };
 struct vertBoned2W // (1+3+3 + 1+3+3 + 2)*4 = 16*4 = 64 bytes
 {
@@ -107,14 +99,6 @@ struct vertBoned2W // (1+3+3 + 1+3+3 + 2)*4 = 16*4 = 64 bytes
     float w;
     float u, v;
     void get_pos(Fvector& p) const { p.set(P); }
-#ifdef DEBUG
-    static const u8 bones_count = 2;
-    [[nodiscard]] u16 get_bone_id(u8 bone) const
-    {
-        VERIFY(bone < bones_count);
-        return bone == 0 ? matrix0 : matrix1;
-    }
-#endif
 };
 struct vertBoned3W // 70 bytes
 {
@@ -126,14 +110,6 @@ struct vertBoned3W // 70 bytes
     float w[2];
     float u, v;
     void get_pos(Fvector& p) const { p.set(P); }
-#ifdef DEBUG
-    static const u8 bones_count = 3;
-    [[nodiscard]] u16 get_bone_id(u8 bone) const
-    {
-        VERIFY(bone < bones_count);
-        return m[bone];
-    }
-#endif
 };
 struct vertBoned4W // 76 bytes
 {
@@ -145,14 +121,6 @@ struct vertBoned4W // 76 bytes
     float w[3];
     float u, v;
     void get_pos(Fvector& p) const { p.set(P); }
-#ifdef DEBUG
-    static const u8 bones_count = 4;
-    [[nodiscard]] u16 get_bone_id(u8 bone) const
-    {
-        VERIFY(bone < bones_count);
-        return m[bone];
-    }
-#endif
 };
 #pragma pack(pop)
 
@@ -250,7 +218,6 @@ struct SJointIKData
         break_torque = 0.f;
         friction = 0.f;
     }
-    void Export(IWriter& F);
     bool Import(IReader& F, u16 vers);
 };
 #pragma pack(pop)
@@ -334,7 +301,6 @@ public:
         rest_length = length;
     };
 
-    shared_str Name() { return name; }
     shared_str ParentName() { return parent_name; }
     shared_str WMap() { return wmap; }
     [[nodiscard]] IC CBone* Parent() const { return parent; }
@@ -358,16 +324,9 @@ public:
         mot_rotate.set(R);
         mot_length = rest_length;
     }
-    void Reset()
-    {
-        mot_offset.set(rest_offset);
-        mot_rotate.set(rest_rotate);
-        mot_length = rest_length;
-    }
 
     // IO
     void Save(IWriter& F);
-    [[maybe_unused]] void Load_0(IReader& F);
     [[maybe_unused]] void Load_1(IReader& F);
     [[nodiscard]] IC float engine_lo_limit(u8 k) const { return -IK_data.limits[k].limit.y; }
     [[nodiscard]] IC float engine_hi_limit(u8 k) const { return -IK_data.limits[k].limit.x; }
@@ -376,7 +335,6 @@ public:
     void SaveData(IWriter& F);
     void LoadData(IReader& F);
     void ResetData();
-    void CopyData(CBone* bone);
 
 private:
     [[nodiscard]] IBoneData& GetChild(u16 id) override { return *children[id]; }
@@ -434,10 +392,6 @@ public:
         VERIFY(SelfID != BI_NONE);
     }
     virtual ~CBoneData() = default;
-#ifdef DEBUG
-    using BoneDebug = svector<int, 128>;
-    void DebugQuery(BoneDebug& L);
-#endif
     IC void SetParentID(u16 id) { ParentID = id; }
     [[nodiscard]] IC u16 GetSelfID() const override { return SelfID; }
     [[nodiscard]] IC u16 GetParentID() const override { return ParentID; }

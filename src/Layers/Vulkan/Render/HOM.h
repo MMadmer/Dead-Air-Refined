@@ -11,9 +11,6 @@
 namespace xray::render
 {
 class CHOM
-#ifdef DEBUG
-    : public pureRender
-#endif
 {
 private:
     OcclusionMesh m_occluders;
@@ -21,18 +18,6 @@ private:
     Fmatrix m_xform_01{};
     CStatTimer m_time;
     bool m_enabled{};
-
-#ifdef DEBUG
-    struct Plate
-    {
-        Fmatrix place;
-        Fvector half;
-        float depth;
-    };
-    xr_vector<Plate> m_plates;
-
-    void draw_tiles();
-#endif
 
     void Render();
     BOOL visible_box(const Fbox& B) const;
@@ -53,8 +38,5 @@ public:
     ~CHOM();
 
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert);
-#ifdef DEBUG
-    virtual void OnRender();
-#endif
 };
 } // namespace xray::render

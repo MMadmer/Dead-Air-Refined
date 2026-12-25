@@ -17,9 +17,6 @@ namespace GroupHierarchyHolder
 using MEMBER_REGISTRY = xr_vector<CEntity*>;
 };
 
-#ifndef DEBUG
-#endif
-
 #define WRITE_TO_LOG(S)                                                                                    \
     {                                                                                                      \
         Msg("%s, %s, %d, p[%.2f,%.2f,%.2f], %.2f, h[%.2f,%.2f], t[%.2f,%.2f]", *cName(), S, Device.dwTimeGlobal, \

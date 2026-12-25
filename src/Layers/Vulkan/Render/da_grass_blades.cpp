@@ -337,7 +337,6 @@ void parse_community(const CInifile::Sect& s, DaGrassCommunity& c)
 }
 } // namespace
 
-bool da_parse_colour(pcstr s, Fvector3& linear) { return parse_colour(s, linear); }
 void da_parse_curve(pcstr list, DaSeasonCurve& curve) { parse_curve(list, curve); }
 void da_parse_colour_curve(pcstr list, DaColourCurve& curve) { parse_colour_curve(list, curve); }
 pcstr da_ini_value(const CInifile::Sect& sect, pcstr key) { return find_value(sect, key); }
@@ -573,9 +572,10 @@ constexpr float kReach = 1.5f;
 constexpr float kCoverAtRadius = 0.85f;
 // Compute groups of a frame (64 lanes each): 3 M lanes, far beyond what the presets ask.
 constexpr u32 kMaxGroups = 49152;
+// The communities in whole registers.
+constexpr u32 kCommunityLanes = (da_grass_communities + 3) / 4 * 4;
 // A group's record (da_grass_gen.cs): its tile, level, flags and lanes; the level and flags the tile keeps hidden from the
 // view (its shadow's, Tile::level_alt), the tile's height range for the depth test of its box.
-constexpr u32 kGroupBytes = 32;
 // The counters after the bins' written and drawn records: the groups this frame's depth hid.
 constexpr u32 kCountHidden = 2 * kBins;
 // Then the lanes the select kernel listed for the evaluate kernel (da_grass_select.cs).
@@ -793,7 +793,7 @@ struct Latch
     bool snow{};
     float grass_visible{1.f};
     // Render density of each community's densest species now (1/m2): the tiles' density bound.
-    float dens_now[da_grass_communities]{};
+    float dens_now[kCommunityLanes]{};
     Fvector4 wave[4]{}, wave_prev[4]{};
     float bin_far[12]{};
     u32 base[kBins]{}, cap[kBins]{};
@@ -822,7 +822,7 @@ float copy_reach_max(const Latch& L)
 // reach were some 70 000 slots of the calc task's work a frame (four milliseconds of a core).
 struct TileSummary
 {
-    float pc[da_grass_communities]{};
+    float pc[kCommunityLanes]{};
     float ymin{flt_max}, ymax{-flt_max};
     bool any{};
     // The walk that last asked for it (State::tile_epoch).
@@ -838,6 +838,17 @@ struct Tile
     // The tile behind an occluder (expand_tiles): only what its shadow wants, at the shadow's coarser level.
     u32 level_alt, flags_alt, lanes_alt;
     Fbox box;
+};
+
+// Of a tile, 64 lanes at most: what da_grass_gen.cs reads as eight numbers.
+struct TileGroup
+{
+    int x, z;
+    u32 level; // level, k << 8, flags << 16
+    u32 lanes; // the first of its lanes, the tile's lanes << 16
+    u32 alt; // level_alt, flags_alt << 8
+    u32 bottom, top; // floats
+    u32 unused;
 };
 
 struct State
@@ -915,7 +926,7 @@ struct State
     float tile_s0{};
     u32 tile_epoch{};
     size_t tile_kept{};
-    xr_vector<u32> groups; // the tiles as compute groups, 4 uints per group (expand_tiles)
+    xr_vector<TileGroup> groups; // the tiles as compute groups (expand_tiles)
     u32 group_count{}, lane_count{};
     u32 hidden{}; // the tiles in view the main view's occlusion hid this frame
     std::atomic<float> green{0.f};
@@ -1748,12 +1759,18 @@ void fill_tint(float day, float R, float grass_visible, float height)
 // ---- Tiles of the frame (detail calc task) -----------------------------------------------------------
 // The lattice level that still holds every lane the view keeps at d: the stand's share, or the typical 6 mm leaf's by the
 // pixel rule, over the blades a record stands for there.
+// How many times a share of one halves down to this one.
+u32 halvings(const float share)
+{
+    return share >= 1.f ? 0u : (std::bit_cast<u32>(1.f / share) >> 23) - 127u;
+}
+
 u32 ring_level(const Latch& L, float d)
 {
     const float x = std::max(d - L.d1, 0.f) * L.stand_inv;
     const float share =
         std::max(1.f / (1.f + x * x), kLeafWidth / std::max(L.wmin_per_m * d, 1e-6f)) * (1.f + kBand) / copies_at(L.copy, d);
-    return share >= 1.f ? 0u : u32(std::floor(std::log2(1.f / share)));
+    return halvings(share);
 }
 // The levels the middle cascade's keep loses at d to the blades its records stand for.
 u32 copy_levels(const Latch& L, float d) { return u32(std::floor(std::log2(copies_at(L.copy_sh, d)))); }
@@ -1872,8 +1889,7 @@ void build_tiles()
     const float tall = L.copy.z > 0.f || L.copy_sh.z > 0.f ? kCopyTall : 1.f;
     // Shadow-only tiles start at the level their (coarser) shadow keep needs.
     const auto shadow_level = [](float texel) {
-        const float keep = std::min(1.f, g.max_area_width / std::max(texel, 1e-4f)) * (1.f + kBand);
-        return keep >= 1.f ? 0u : u32(std::floor(std::log2(1.f / keep)));
+        return halvings(std::min(1.f, g.max_area_width / std::max(texel, 1e-4f)) * (1.f + kBand));
     };
     // The casters' widths of da_grass_gen.cs: 2 texels of the near cascade, 3 of the middle one.
     const u32 level_near = shadow_level(2.f * L.near_texel), level_mid = shadow_level(3.f * L.mid_texel);
@@ -1919,8 +1935,11 @@ void build_tiles()
             const TileSummary& S = tile_summary(x, z, k, x0, z0, x1, z1);
             if (!S.any)
                 continue;
-            for (u32 c = 0; c < da_grass_communities; ++c)
-                dmax = std::max(dmax, S.pc[c] * L.dens_now[c]);
+            __m128 densest = _mm_setzero_ps();
+            for (u32 c = 0; c < kCommunityLanes; c += 4)
+                densest = _mm_max_ps(densest, _mm_mul_ps(_mm_loadu_ps(S.pc + c), _mm_loadu_ps(L.dens_now + c)));
+            densest = _mm_max_ps(densest, _mm_movehl_ps(densest, densest));
+            dmax = _mm_cvtss_f32(_mm_max_ss(densest, _mm_shuffle_ps(densest, densest, _MM_SHUFFLE(1, 1, 1, 1))));
             ymin = S.ymin;
             ymax = S.ymax;
         }
@@ -1956,10 +1975,10 @@ void build_tiles()
         }
         if (dmax <= 0.f)
             continue;
-        const u32 j = dmax >= L.dlat ? 0u : u32(std::floor(std::log2(L.dlat / dmax)));
+        const u32 j = halvings(dmax / L.dlat);
         // The view's cover thins past d2 (the tile's nearest point bounds it); the casters keep the full stand.
         const float dmax_view = dmax * taper_cover(dn, L.d2, L.taper_inv);
-        const u32 jv = dmax_view >= L.dlat ? 0u : u32(std::floor(std::log2(L.dlat / dmax_view)));
+        const u32 jv = halvings(dmax_view / L.dlat);
         // Lanes leave their lattice cell by the jitter and the clump pull, and a laid culm reaches out of it by most
         // of its length: the box takes them in.
         const float reach_out = tile_margin(hmax) + copy_reach_max(L);
@@ -2055,8 +2074,9 @@ void expand_tiles()
         const u32 groups = (lanes + 63) / 64;
         if (g.group_count + groups > kMaxGroups)
             break;
-        for (u32 off = 0; off < lanes; off += 64)
-            g.groups.insert(g.groups.end(), {u32(t.x), u32(t.z), level | (t.k << 8) | (flags << 16), off | (lanes << 16), alt, y0, y1, 0u});
+        TileGroup* const added = &*g.groups.insert(g.groups.end(), groups, TileGroup{t.x, t.z, level | (t.k << 8) | (flags << 16), lanes << 16, alt, y0, y1, 0u});
+        for (u32 i = 0; i < groups; ++i)
+            added[i].lanes |= i * 64;
         g.group_count += groups;
         g.lane_count += lanes;
     }
@@ -2717,7 +2737,7 @@ void da_grass_level_load()
     const u32 zero_split[4]{};
     if (!make_buffer(g.slots_b, u32(g.slot_info.size() * sizeof(DetailSlot)), srv, 0, g.slots) ||
         !make_buffer(g.tables_b, kTabTotal * 16, srv, 0, nullptr) || !reset_tables() ||
-        !make_buffer(g.groups_b, kMaxGroups * kGroupBytes, srv, 0, nullptr) ||
+        !make_buffer(g.groups_b, kMaxGroups * sizeof(TileGroup), srv, 0, nullptr) ||
         !make_buffer(g.stamps_b, kMaxStamps * kStampBytes, srv, 0, nullptr) ||
         !make_buffer(g.counts_b, sizeof(zero_counts), srv | uav, 0, zero_counts) ||
         !make_buffer(g.args_b, sizeof(zero_args), uav, gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS, zero_args) ||
@@ -3033,7 +3053,7 @@ void da_grass_frame_prepare(CBackend& cmd)
     update_tufts(cmd);
     if (g.group_count)
     {
-        const gvk::Box box{0, 0, 0, g.group_count * kGroupBytes, 1, 1};
+        const gvk::Box box{0, 0, 0, u32(g.group_count * sizeof(TileGroup)), 1, 1};
         ctx->UpdateSubresource(g.groups_b.buf, 0, &box, g.groups.data(), 0, 0);
     }
     update_ground(cmd);

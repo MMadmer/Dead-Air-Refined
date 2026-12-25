@@ -338,9 +338,6 @@ float CUILines::GetIndentByAlign() const
     break;
     default: NODEFAULT;
     }
-#ifdef DEBUG
-    return 0;
-#endif
 }
 
 float CUILines::GetVIndentByAlign()
@@ -352,9 +349,6 @@ float CUILines::GetVIndentByAlign()
     case valBottom: return m_wndSize.y - GetVisibleHeight();
     default: NODEFAULT;
     }
-#ifdef DEBUG
-    return 0;
-#endif
 }
 
 // %c[255,255,255,255]

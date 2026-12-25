@@ -24,13 +24,3 @@ void CALifeSimulatorHeader::load(IReader& file_stream)
     m_version = file_stream.r_u32();
     R_ASSERT2(m_version >= ALIFE_VERSION, "ALife version mismatch! (Delete saved game and try again)");
 };
-
-bool CALifeSimulatorHeader::valid(IReader& file_stream) const
-{
-    if (!file_stream.find_chunk(ALIFE_CHUNK_DATA))
-        return (false);
-
-    u32 version;
-    file_stream.r(&version, sizeof(version));
-    return (version >= ALIFE_VERSION);
-}

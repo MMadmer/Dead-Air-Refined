@@ -158,22 +158,6 @@ void CLight_DB::Update()
         light* _sun = (light*)sun._get();
         const env::WeatherFrame& weather = env::frame().weather;
         VERIFY(_valid(weather.sun_dir));
-#ifdef DEBUG
-        if (weather.sun_dir.y >= 0)
-        {
-            Log("weather.sun_dir", weather.sun_dir);
-            Log("weather.wind_velocity", weather.wind_velocity);
-            Log("weather.sun_color", weather.sun_color);
-            Log("weather.rain_color", weather.rain_color);
-            Log("weather.rain_density", weather.rain_density);
-            Log("weather.fog_distance", weather.fog_distance);
-            Log("weather.fog_density", weather.fog_density);
-            Log("weather.fog_color", weather.fog_color);
-            Log("weather.far_plane", weather.far_plane);
-            Log("weather.sky_rotation", weather.sky_rotation);
-            Log("weather.sky_color", weather.sky_color);
-        }
-#endif
 
         VERIFY2(weather.sun_dir.y < 0, "Invalid sun direction settings in evironment-config");
         Fvector dir, pos;

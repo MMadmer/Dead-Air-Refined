@@ -56,21 +56,6 @@
 #include "xrEngine/xr_object_list.h"
 #include "base/xrMessages.h"
 
-#ifdef DEBUG
-#include "level/level_debug.h"
-#include "creature/ai/stalker/ai_stalker.h"
-#include "object/debug_renderer.h"
-#include "object/PhysicObject.h"
-#include "base/PHDebug.h"
-#include "base/debug_text_tree.h"
-#include "creature/LevelGraphDebugRender.hpp"
-#include "object/space_restrictor.h"
-#include "base/ai_debug.h"
-#include "place/ClimableObject.h"
-#include "base/memory_space.h"
-#include "xrUICore/ui_base.h"
-#endif
-
 extern CUISequencer* g_tutorial;
 extern CUISequencer* g_tutorial2;
 
@@ -88,11 +73,6 @@ CLevel::CLevel()
     m_space_restriction_manager = xr_new<CSpaceRestrictionManager>();
     m_client_spawn_manager = xr_new<CClientSpawnManager>();
     m_spawner = xr_new<Spawner>(*this);
-#ifdef DEBUG
-    m_debug_renderer = xr_new<CDebugRenderer>();
-    levelGraphDebugRender = xr_new<LevelGraphDebugRender>();
-    m_level_debug = xr_new<CLevelDebug>();
-#endif
     m_ph_commander = xr_new<CPHCommander>();
     m_ph_commander_scripts = xr_new<CPHCommander>();
     pHUD = xr_new<CHUDManager>();
@@ -137,19 +117,12 @@ CLevel::~CLevel()
     xr_delete(m_seniority_hierarchy_holder);
     xr_delete(m_client_spawn_manager);
     xr_delete(m_spawner);
-#ifdef DEBUG
-    xr_delete(levelGraphDebugRender);
-    xr_delete(m_debug_renderer);
-#endif
     GEnv.ScriptEngine->remove_script_process(ScriptProcessor::Level);
     xr_delete(game);
     xr_delete(m_pBulletManager);
     xr_delete(m_ph_commander);
     xr_delete(m_ph_commander_scripts);
     ai().unload();
-#ifdef DEBUG
-    xr_delete(m_level_debug);
-#endif
     xr_delete(m_map_spots);
     xr_delete(m_map_manager);
     delete_data(m_game_task_manager);
@@ -189,9 +162,6 @@ void CLevel::cl_Process_Event(const GameEvent& event)
     IGameObject* O = Objects.net_Find(event.dest);
     if (!O)
     {
-#ifdef DEBUG
-        Msg("* WARNING: c_EVENT[%d] to [%d]: unknown dest", event.type, event.dest);
-#endif
         return;
     }
     CGameObject* GO = smart_cast<CGameObject*>(O);
@@ -210,9 +180,6 @@ void CLevel::OnFrame()
     CScriptGameObject::ReleaseRetired(false);
     AiTrace::on_frame();
 
-#ifdef DEBUG
-    DBG_RenderUpdate();
-#endif
     Fvector temp_vector;
     m_feel_deny.feel_touch_update(temp_vector, 0.f);
     psDeviceFlags.set(rsDisableObjectsAsCrows, false);
@@ -312,17 +279,9 @@ void CLevel::script_gc()
     AIStats.LuaGC.End();
 }
 
-#ifdef DEBUG
-extern Flags32 dbg_net_Draw_Flags;
-#endif
-
 void CLevel::OnRender()
 {
     GEnv.Render->BeforeWorldRender();	//--#SM+#-- +SecondVP+
-
-#ifdef DEBUG
-    CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(Level().CurrentEntity());
-#endif
 
     inherited::OnRender();
     if (!game)
@@ -330,93 +289,6 @@ void CLevel::OnRender()
     BulletManager().Render();
 
     HUD().RenderUI();
-
-#ifdef DEBUG
-    physics_world()->OnRender();
-#endif
-#ifdef DEBUG
-    if (ai().get_level_graph())
-        levelGraphDebugRender->Render(ai().game_graph(), ai().level_graph());
-    if (stalker)
-    {
-        stalker->OnRender();
-    }
-    if (bDebug)
-    {
-        for (u32 I = 0; I < Level().Objects.o_count(); I++)
-        {
-            IGameObject* _O = Level().Objects.o_get_by_iterator(I);
-            CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(_O);
-            if (stalker)
-                stalker->OnRender();
-            CCustomMonster* monster = smart_cast<CCustomMonster*>(_O);
-            if (monster)
-                monster->OnRender();
-            CPhysicObject* physic_object = smart_cast<CPhysicObject*>(_O);
-            if (physic_object)
-                physic_object->OnRender();
-            CSpaceRestrictor* space_restrictor = smart_cast<CSpaceRestrictor*>(_O);
-            if (space_restrictor)
-                space_restrictor->OnRender();
-            CClimableObject* climable = smart_cast<CClimableObject*>(_O);
-            if (climable)
-                climable->OnRender();
-            if (dbg_net_Draw_Flags.test(dbg_draw_skeleton)) // draw skeleton
-            {
-                CGameObject* pGO = smart_cast<CGameObject*>(_O);
-                if (pGO && pGO != Level().CurrentViewEntity() && !pGO->H_Parent())
-                {
-                    if (pGO->Position().distance_to_sqr(Device.vCameraPosition) < 400.0f)
-                    {
-                        pGO->dbg_DrawSkeleton();
-                    }
-                }
-            }
-        }
-        ObjectSpace.dbgRender();
-        UI().Font().pFontStat->OutSet(170, 630);
-        UI().Font().pFontStat->SetHeight(16.0f);
-        UI().Font().pFontStat->SetColor(0xffff0000);
-        if (Server)
-            UI().Font().pFontStat->OutNext("Server Objects:      [%d]", Server->GetEntitiesNum());
-        UI().Font().pFontStat->OutNext("Client Objects:      [%d]", Objects.o_count());
-        UI().Font().pFontStat->SetHeight(8.0f);
-    }
-#endif
-
-#ifdef DEBUG
-    if (bDebug)
-    {
-        DBG().draw_object_info();
-        DBG().draw_text();
-        DBG().draw_level_info();
-    }
-    debug_renderer().render();
-    DBG().draw_debug_text();
-    if (psAI_Flags.is(aiVision))
-    {
-        for (u32 I = 0; I < Level().Objects.o_count(); I++)
-        {
-            IGameObject* object = Objects.o_get_by_iterator(I);
-            CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(object);
-            if (!stalker)
-                continue;
-            stalker->dbg_draw_vision();
-        }
-    }
-
-    if (psAI_Flags.test(aiDrawVisibilityRays))
-    {
-        for (u32 I = 0; I < Level().Objects.o_count(); I++)
-        {
-            IGameObject* object = Objects.o_get_by_iterator(I);
-            CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(object);
-            if (!stalker)
-                continue;
-            stalker->dbg_draw_visibility_rays();
-        }
-    }
-#endif
 }
 
 void CLevel::OnEvent(EVENT E, u64 P1, u64 /**P2**/)
@@ -473,26 +345,11 @@ ALife::_TIME_ID CLevel::GetEnvironmentGameTime() const
     return ai().get_alife() && ai().alife().initialized() ? ai().alife().time_manager().game_time() : 0;
 }
 
-u8 CLevel::GetDayTime()
-{
-    u32 dummy32, hours;
-    GetGameDateTime(dummy32, dummy32, dummy32, hours, dummy32, dummy32, dummy32);
-    VERIFY(hours < 256);
-    return u8(hours);
-}
-
-float CLevel::GetGameDayTimeSec() { return (float(s64(GetGameTime() % (24 * 60 * 60 * 1000))) / 1000.f); }
-
 u32 CLevel::GetGameDayTimeMS() { return (u32(s64(GetGameTime() % (24 * 60 * 60 * 1000)))); }
 
 float CLevel::GetEnvironmentGameDayTimeSec() const
 {
     return (float(s64(GetEnvironmentGameTime() % (24 * 60 * 60 * 1000))) / 1000.f);
-}
-
-void CLevel::GetGameDateTime(u32& year, u32& month, u32& day, u32& hours, u32& mins, u32& secs, u32& milisecs)
-{
-    split_time(GetGameTime(), year, month, day, hours, mins, secs, milisecs);
 }
 
 float CLevel::GetGameTimeFactor()
@@ -538,13 +395,6 @@ void CLevel::Hear(const SpawnNotice& spawn) { m_messages.Push(spawn); }
 void CLevel::Hear(const LevelRestart& restart) { m_messages.Push(restart); }
 
 void CLevel::ForgetMarksOf(const u16 object_id) { MapManager().RemoveMapLocationByObjectID(object_id); }
-#ifdef DEBUG
-bool CLevel::ShowsUnexpected(const u16 object_id)
-{
-    IGameObject* const object = Objects.net_Find(object_id);
-    return object && !object->getDestroy() && !Objects.dump_all_objects();
-}
-#endif
 
 void CLevel::OnAlifeSimulatorUnLoaded()
 {
@@ -557,4 +407,3 @@ void CLevel::OnAlifeSimulatorLoaded()
     MapManager().ResetStorage();
     GameTaskManager().ResetStorage();
 }
-

@@ -182,17 +182,6 @@ void IGame_Level::SetEntity(IGameObject* O)
     pCurrentEntity = pCurrentViewEntity = O;
 }
 
-void IGame_Level::SetViewEntity(IGameObject* O)
-{
-    if (pCurrentViewEntity)
-        pCurrentViewEntity->On_LostEntity();
-
-    if (O)
-        O->On_SetEntity();
-
-    pCurrentViewEntity = O;
-}
-
 void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
 {
     if (!g_bLoaded)

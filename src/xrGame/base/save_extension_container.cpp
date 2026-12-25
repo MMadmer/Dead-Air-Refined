@@ -442,14 +442,4 @@ ChunkSnapshot snapshot_loaded_chunks()
     std::lock_guard lock(loadedChunksMutex);
     return loadedChunks;
 }
-
-bool copy_loaded_chunk(u32 type, Chunk& result)
-{
-    std::lock_guard lock(loadedChunksMutex);
-    const Chunk* found = find_chunk(*loadedChunks, type);
-    if (!found)
-        return false;
-    result = *found;
-    return true;
-}
 }

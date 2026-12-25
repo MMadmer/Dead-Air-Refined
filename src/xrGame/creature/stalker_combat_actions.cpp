@@ -78,9 +78,6 @@ using namespace StalkerDecisionSpace;
 
 using _edge_value_type = CStalkerActionBase::edge_value_type;
 
-#ifdef _DEBUG
-#endif
-
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionGetItemToKill
 //////////////////////////////////////////////////////////////////////////
@@ -117,10 +114,6 @@ void CStalkerActionGetItemToKill::finalize()
 
 void CStalkerActionGetItemToKill::execute()
 {
-#ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
-#endif // TEST_MENTAL_STATE
-
     inherited::execute();
 
     if (!object().m_best_found_item_to_kill)
@@ -179,10 +172,6 @@ void CStalkerActionMakeItemKilling::finalize()
 
 void CStalkerActionMakeItemKilling::execute()
 {
-#ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
-#endif // TEST_MENTAL_STATE
-
     inherited::execute();
 
     if (!object().m_best_found_ammo)
@@ -346,10 +335,6 @@ void CStalkerActionGetReadyToKill::finalize()
 
 void CStalkerActionGetReadyToKill::execute()
 {
-#ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
-#endif // TEST_MENTAL_STATE
-
     inherited::execute();
 
     if (!object().m_best_item_to_kill)
@@ -447,10 +432,6 @@ void CStalkerActionKillEnemy::initialize()
 void CStalkerActionKillEnemy::finalize() { inherited::finalize(); }
 void CStalkerActionKillEnemy::execute()
 {
-#ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
-#endif // TEST_MENTAL_STATE
-
     inherited::execute();
 
     //Alundaio: Prevent Stalkers from shooting at walls for prolonged periods due to kill if not visible
@@ -519,10 +500,6 @@ void CStalkerActionTakeCover::initialize()
 void CStalkerActionTakeCover::finalize() { inherited::finalize(); }
 void CStalkerActionTakeCover::execute()
 {
-#ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
-#endif // TEST_MENTAL_STATE
-
     inherited::execute();
 
     //Alundaio: verify enemy
@@ -651,10 +628,6 @@ float current_cover(CAI_Stalker* object)
 void CStalkerActionLookOut::finalize() { inherited::finalize(); }
 void CStalkerActionLookOut::execute()
 {
-#ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
-#endif // TEST_MENTAL_STATE
-
     inherited::execute();
 
     const CEntityAlive* enemy = object().memory().enemy().selected();
@@ -749,10 +722,6 @@ void CStalkerActionHoldPosition::initialize()
 void CStalkerActionHoldPosition::finalize() { inherited::finalize(); }
 void CStalkerActionHoldPosition::execute()
 {
-#ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
-#endif // TEST_MENTAL_STATE
-
     inherited::execute();
 
     //Alundaio: Cleaned up
@@ -867,10 +836,6 @@ void CStalkerActionDetourEnemy::finalize()
 
 void CStalkerActionDetourEnemy::execute()
 {
-#ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
-#endif // TEST_MENTAL_STATE
-
     inherited::execute();
 
     const CEntityAlive* enemy = object().memory().enemy().selected();
@@ -1009,10 +974,6 @@ void CStalkerActionHideFromGrenade::initialize()
 
 void CStalkerActionHideFromGrenade::execute()
 {
-#ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
-#endif // TEST_MENTAL_STATE
-
     inherited::execute();
 
     if (!object().memory().danger().selected())
@@ -1094,10 +1055,6 @@ void CStalkerActionSuddenAttack::initialize()
 void CStalkerActionSuddenAttack::finalize() { inherited::finalize(); }
 void CStalkerActionSuddenAttack::execute()
 {
-#ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
-#endif // TEST_MENTAL_STATE
-
     inherited::execute();
 
     const CEntityAlive* enemy = object().memory().enemy().selected();
@@ -1264,10 +1221,6 @@ void CStalkerActionKillEnemyIfPlayerOnThePath::finalize()
 
 void CStalkerActionKillEnemyIfPlayerOnThePath::execute()
 {
-#ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
-#endif // TEST_MENTAL_STATE
-
     inherited::execute();
 
     //Alundaio: Sanity

@@ -19,11 +19,6 @@
 #include "base/xrMessages.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
-#ifdef DEBUG
-#include "xrEngine/StatGraph.h"
-#include "base/PHDebug.h"
-#endif
-
 #include "xrPhysics/MathUtils.h"
 
 #include "xrPhysics/IActivationShape.h"
@@ -172,13 +167,6 @@ void CExplosive::Explode()
     Fvector& pos = m_vExplodePos;
     Fvector& dir = m_vExplodeDir;
     GamepadFeel::Explosion(pos, m_fBlastRadius);
-#ifdef DEBUG
-    if (ph_dbg_draw_mask.test(phDbgDrawExplosions))
-    {
-        DBG_OpenCashedDraw();
-        DBG_DrawPoint(pos, 0.3f, color_xrgb(255, 0, 0));
-    }
-#endif
     OnBeforeExplosion();
 
     //играем звук взрыва
@@ -331,12 +319,6 @@ void CExplosive::Explode()
     ActivateExplosionBox(m_vExplodeSize, m_vExplodePos);
     m_wave.Start(*cast_game_object(), ExplosionSource(), m_fBlastRadius);
 //---------------------------------------------------------------------
-#ifdef DEBUG
-    if (ph_dbg_draw_mask.test(phDbgDrawExplosions))
-    {
-        DBG_ClosedCashedDraw(100000);
-    }
-#endif
     //////////////////////////////////////////////////////////////////////////
     // Explode Effector	//////////////
     if (IPlayer* const player = player_of(Level().CurrentEntity()))
@@ -532,16 +514,6 @@ void CExplosive::StrikeByWave(CPhysicsShellHolder& object, const CBlastWave::Vic
 {
     if (object.getDestroy() || !object.Visual())
         return;
-#ifdef DEBUG
-    if (ph_dbg_draw_mask.test(phDbgDrawExplosions))
-    {
-        DBG_OpenCashedDraw();
-        for (const Fvector& point : victim.body.points())
-            DBG_DrawLine(m_vExplodePos, point, color_xrgb(0, 0, 255));
-        DBG_ClosedCashedDraw(100000);
-        Msg("damage effect of [%s] on [%s]: %f", cast_game_object()->cName().c_str(), object.cName().c_str(), victim.share);
-    }
-#endif
     const float power = m_fBlastHit * victim.share;
     const float impulse = m_fBlastHitImpulse * victim.share;
     if (impulse <= .001f && power <= .001f)

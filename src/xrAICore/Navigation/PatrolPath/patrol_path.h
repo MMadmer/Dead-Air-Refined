@@ -39,9 +39,6 @@ protected:
     using inherited = CGraphAbstractSerialize<CPatrolPoint, float, u32>;
 
 public:
-#ifdef DEBUG
-    shared_str m_name;
-#endif
 
 public:
     CPatrolPath(shared_str name = "");
@@ -52,12 +49,6 @@ public:
     template <typename T>
     IC const CVertex* point(const Fvector& position, const T& evaluator) const;
     IC const CVertex* point(const Fvector& position) const;
-
-#ifdef DEBUG
-public:
-    void load(IReader& stream) override;
-    IC void name(const shared_str& name);
-#endif
 };
 
 #include "xrAICore/Navigation/PatrolPath/patrol_path_inline.h"

@@ -16,12 +16,6 @@
 constexpr u32 weaponSidecarConditionSaveMask = (1u << 25) | (1u << 26);
 static_assert((weaponSidecarConditionSaveMask & 0x78000000u) == 0);
 
-#ifdef DEBUG
-#define PHPH_DEBUG
-#endif
-#ifdef PHPH_DEBUG
-#include "base/PHDebug.h"
-#endif
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeInventoryItem
 ////////////////////////////////////////////////////////////////////////////
@@ -548,9 +542,6 @@ void CSE_ALifeItemWeapon::STATE_Write(NET_Packet& tNetPacket)
     tNetPacket.w_u32(m_condition_type & ~weaponSidecarConditionSaveMask);
 }
 
-u8 CSE_ALifeItemWeapon::get_slot() { return ((u8)pSettings->r_u8(s_name, "slot")); }
-u16 CSE_ALifeItemWeapon::get_ammo_limit() { return (u16)pSettings->r_u16(s_name, "ammo_limit"); }
-u16 CSE_ALifeItemWeapon::get_ammo_total() { return ((u16)a_current); }
 u16 CSE_ALifeItemWeapon::get_ammo_elapsed() { return ((u16)a_elapsed); }
 void CSE_ALifeItemWeapon::set_ammo_elapsed(u16 count) { a_elapsed = count; }
 u16 CSE_ALifeItemWeapon::get_ammo_magsize()

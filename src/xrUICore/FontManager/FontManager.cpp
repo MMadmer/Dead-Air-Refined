@@ -74,10 +74,6 @@ void CFontManager::InitializeFont(CGameFont*& F, LPCSTR section, u32 flags)
     else
         F->Initialize(sh_name, font_tex_name);
 
-#ifdef DEBUG
-    F->m_font_name = section;
-#endif
-
     // The size is an em in units of the interface.
     if (pSettings->line_exist(section, "face"))
     {

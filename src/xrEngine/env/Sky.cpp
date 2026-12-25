@@ -46,10 +46,4 @@ void Sky::Clear()
     m_sun = {};
     m_render->Clear();
 }
-
-void Sky::RenderClouds(const WeatherFrame& weather)
-{
-    if (!fis_zero(weather.clouds_color.w, EPS_L))
-        m_render->RenderClouds(weather);
-}
 } // namespace env

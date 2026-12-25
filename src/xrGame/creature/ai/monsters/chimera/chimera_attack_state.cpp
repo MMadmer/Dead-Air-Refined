@@ -17,11 +17,6 @@
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
 
-#ifdef DEBUG
-#include "object/Level.h"
-#include "level/level_debug.h"
-#endif
-
 float const num_scan_points = 10;
 float const scan_angle = deg2rad(360.f) / num_scan_points;
 
@@ -299,11 +294,6 @@ void ChimeraAttackState::set_turn_animation()
 
 void ChimeraAttackState::execute()
 {
-#ifdef DEBUG
-    DBG().get_text_tree().clear();
-    debug::text_tree& text_tree = DBG().get_text_tree().find_or_add("ActorView");
-#endif
-
     CEntityAlive* enemy = const_cast<CEntityAlive*>(object->EnemyMan.get_enemy());
     Fvector const enemy_pos = object->EnemyMan.known_position();
     Fvector const self_pos = object->Position();
@@ -485,11 +475,6 @@ void ChimeraAttackState::execute()
             m_target = ai().level_graph().vertex_position(m_target_vertex);
         }
     }
-
-#ifdef DEBUG
-    text_tree.add_line("num_prepare_jumps", m_num_prepare_jumps);
-    text_tree.add_line("num_attack_jumps", m_num_attack_jumps);
-#endif // #ifdef DEBUG
 
     object->set_action(ACT_RUN);
     object->path().set_use_dest_orient(false);

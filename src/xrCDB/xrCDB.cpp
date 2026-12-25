@@ -64,11 +64,6 @@ void MODEL::adopt(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt)
     tree.build(verts, tris, tris_count);
 }
 
-size_t MODEL::memory() const
-{
-    return sizeof(*this) + tree.memory() + size_t(verts_count) * sizeof(Fvector) + size_t(tris_count) * sizeof(TRI);
-}
-
 COLLIDER::~COLLIDER() { r_free(); }
 RESULT& COLLIDER::r_add() { return rd.emplace_back(RESULT()); }
 void COLLIDER::r_free() { rd.clear(); }

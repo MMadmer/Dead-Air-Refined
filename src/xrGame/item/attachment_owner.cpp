@@ -34,12 +34,6 @@ void CAttachmentOwner::reload(LPCSTR section)
 void CAttachmentOwner::reinit() { VERIFY(m_attached_objects.empty()); }
 void CAttachmentOwner::net_Destroy()
 {
-#ifdef DEBUG
-    if (!attached_objects().empty())
-    {
-        Msg("Object %s has attached items :", smart_cast<CGameObject*>(this)->cName().c_str());
-    }
-#endif
     R_ASSERT(attached_objects().empty());
 }
 

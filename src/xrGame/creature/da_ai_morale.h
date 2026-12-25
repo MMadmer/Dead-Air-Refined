@@ -166,8 +166,6 @@ float stamina(const CAI_Stalker& npc);
 bool tired(const CAI_Stalker& npc);
 bool winded(const CAI_Stalker& npc);
 
-// Known friendly strength / known enemy strength (Days Gone confidence ratio), 1 without state.
-float ratio(const CAI_Stalker& npc);
 // Effective aggression: the profile's aggr (aggr_winning while the ratio holds winning_ratio) with the armour,
 // wound, ammo, fear and confidence modifiers of [ai_modifiers]; a heroic fanatic pushes (fanatic_push_aggr).
 float aggression(const CAI_Stalker& npc);
@@ -180,7 +178,6 @@ bool sworn_enemy(const CAI_Stalker& npc, const CEntityAlive& enemy);
 u16 believed_leader(const CAI_Stalker& npc);
 // true while the NPC is broken and its style takes it out of the fight (the Panic property).
 bool panicking(const CAI_Stalker& npc);
-Style style(const CAI_Stalker& npc);
 
 // Body of the retreat action (the [ai:morale] block of stalker_combat_actions.cpp).
 struct RetreatStep

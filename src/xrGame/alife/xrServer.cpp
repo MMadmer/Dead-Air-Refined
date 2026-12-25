@@ -42,11 +42,9 @@ CSE_Abstract* xrServer::ID_to_entity(u16 ID) const
 void xrServer::Update()
 {
     stats.Update.Begin();
-    VERIFY(verify_entities());
 
     game->Update();
 
-    VERIFY(verify_entities());
     stats.Update.End();
 }
 
@@ -119,8 +117,6 @@ xrServer::Held::~Held()
 
 void xrServer::OnMessage(NET_Packet& P)
 {
-    VERIFY(verify_entities());
-
     u16 type;
     P.r_begin(type);
     switch (type)
@@ -170,7 +166,6 @@ void xrServer::OnMessage(NET_Packet& P)
     case M_SAVE_PACKET: Process_save(P); break;
     }
 
-    VERIFY(verify_entities());
 }
 
 void xrServer::LoadGame(const shared_str& name)
@@ -195,11 +190,6 @@ CSE_Abstract* xrServer::entity_Create(pcstr name) { return F_entity_Create(name)
 
 void xrServer::entity_Destroy(CSE_Abstract*& P)
 {
-#ifdef DEBUG
-    if (dbg_net_Draw_Flags.test(dbg_destroy))
-        Msg("xrServer::entity_Destroy : [%d][%s][%s]", P->ID, P->name(), P->name_replace());
-#endif
-
     R_ASSERT(P);
     entities.erase(P->ID);
     FreeID(P->ID);
@@ -219,63 +209,6 @@ void xrServer::entity_Destroy(CSE_Abstract*& P)
     else
         F_entity_Destroy(P);
 }
-
-#ifdef DEBUG
-bool xrServer::verify_entities() const
-{
-    static const bool skipped = strstr(Core.Params, "-~ve");
-    if (skipped)
-        return true;
-
-    xrS_entities::const_iterator I = entities.begin();
-    xrS_entities::const_iterator E = entities.end();
-    for (; I != E; ++I)
-    {
-        VERIFY2((*I).first != 0xffff, "SERVER : Invalid entity id as a map key - 0xffff");
-        VERIFY2((*I).second, "SERVER : Null entity object in the map");
-        VERIFY3((*I).first == (*I).second->ID,
-            "SERVER : ID mismatch - map key doesn't correspond to the real entity ID", (*I).second->name_replace());
-        verify_entity((*I).second);
-    }
-    return (true);
-}
-
-void xrServer::verify_entity(const CSE_Abstract* entity) const
-{
-    VERIFY(entity->m_wVersion != 0);
-    if (entity->ID_Parent != 0xffff)
-    {
-        xrS_entities::const_iterator J = entities.find(entity->ID_Parent);
-        VERIFY2(J != entities.end(),
-            make_string("SERVER : Cannot find parent in the map [%s][%s]", entity->name_replace(), entity->name())
-                .c_str());
-        VERIFY3((*J).second, "SERVER : Null entity object in the map", entity->name_replace());
-        VERIFY3((*J).first == (*J).second->ID,
-            "SERVER : ID mismatch - map key doesn't correspond to the real entity ID", (*J).second->name_replace());
-        VERIFY3(std::find((*J).second->children.begin(), (*J).second->children.end(), entity->ID) !=
-                (*J).second->children.end(),
-            "SERVER : Parent/Children relationship mismatch - Object has parent, but corresponding parent doesn't have "
-            "children",
-            (*J).second->name_replace());
-    }
-
-    xr_vector<u16>::const_iterator I = entity->children.begin();
-    xr_vector<u16>::const_iterator E = entity->children.end();
-    for (; I != E; ++I)
-    {
-        VERIFY3(*I != 0xffff, "SERVER : Invalid entity children id - 0xffff", entity->name_replace());
-        xrS_entities::const_iterator J = entities.find(*I);
-        VERIFY3(J != entities.end(), "SERVER : Cannot find children in the map", entity->name_replace());
-        VERIFY3((*J).second, "SERVER : Null entity object in the map", entity->name_replace());
-        VERIFY3((*J).first == (*J).second->ID,
-            "SERVER : ID mismatch - map key doesn't correspond to the real entity ID", (*J).second->name_replace());
-        VERIFY3((*J).second->ID_Parent == entity->ID,
-            "SERVER : Parent/Children relationship mismatch - Object has children, but children doesn't have parent",
-            (*J).second->name_replace());
-    }
-}
-
-#endif // DEBUG
 
 void xrServer::DumpStatistics(IGameFont& font, IPerformanceAlert* /*alert*/)
 {

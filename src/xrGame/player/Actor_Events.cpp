@@ -23,9 +23,6 @@
 #include "base/xrMessages.h"
 
 //.#include "ui/uiinventoryWnd.h"
-#ifdef DEBUG
-#include "base/PHDebug.h"
-#endif
 
 void CActor::OnEvent(const GameEvent& event)
 {

@@ -26,8 +26,6 @@ CUIMessagesWindow::CUIMessagesWindow() : CUIWindow("CUIMessagesWindow")
     Init(0, 0, UI_BASE_WIDTH, UI_BASE_HEIGHT);
 }
 
-void CUIMessagesWindow::AddLogMessage(const shared_str& msg) const { m_pGameLog->AddLogMessage(msg.c_str()); }
-
 void CUIMessagesWindow::Init(float x, float y, float width, float height)
 {
     CUIXml xml;

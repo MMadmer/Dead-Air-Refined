@@ -206,11 +206,6 @@ public:
     void Save(IWriter& fs);
     void Load(IReader& fs);
 
-#ifdef DEBUG
-    [[nodiscard]]
-    const char* dbg_Name() const;
-#endif
-
 };
 
 using GameMtlPairVec = xr_vector<SGameMtlPair*>;

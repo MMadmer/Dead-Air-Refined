@@ -1,7 +1,6 @@
 add_library(xrUICore OBJECT)
 
 target_sources(xrUICore PRIVATE
-    pch.cpp
     pch.hpp
     ui_base.cpp
     ui_base.h

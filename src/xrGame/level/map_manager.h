@@ -29,8 +29,6 @@ public:
     bool HasMapLocation(const shared_str& type, u16 object_id) { return GetMapLocation(type, object_id) != nullptr; }
 
     MapLocationId AddMapLocation(const shared_str& type, u16 object_id);
-    // Marks somebody by what he is to the player; the mark there is lives on.
-    MapLocationId AddRelationLocation(CInventoryOwner* person);
 
     void RemoveMapLocation(MapLocationId id);
     void RemoveMapLocation(const shared_str& type, u16 object_id);

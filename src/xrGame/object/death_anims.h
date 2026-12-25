@@ -71,7 +71,3 @@ private:
     xr_vector<type_motion*> anims;
     rnd_motion rnd_anims;
 };
-
-#ifdef DEBUG
-extern BOOL death_anim_debug;
-#endif

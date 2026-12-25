@@ -26,13 +26,6 @@
 #include "xrNav/Path.h"
 #include "creature/ai/stalker/ai_stalker.h"
 
-#ifdef DEBUG
-#include "base/stalker_decision_space.h"
-#include "creature/stalker_planner.h"
-#include "object/script_game_object.h"
-#include "creature/stalker_combat_planner.h"
-#endif // DEBUG
-
 using namespace StalkerMovement;
 
 extern bool show_restrictions(CRestrictedObject* object);
@@ -170,23 +163,6 @@ IC float stalker_movement_manager_base::path_direction_angle()
         return (angle_difference(-y, m_body.current.yaw));
     }
     return (0.f);
-}
-
-void stalker_movement_manager_base::initialize()
-{
-    set_path_type(MovementManager::ePathTypeLevelPath);
-    set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
-    set_body_state(eBodyStateStand);
-    set_movement_type(eMovementTypeStand);
-    set_mental_state(eMentalStateDanger);
-    set_desired_direction(nullptr);
-
-#ifdef DEBUG
-    restrictions().initialize();
-#endif
-
-    restrictions().remove_all_restrictions();
-    set_nearest_accessible_position();
 }
 
 void stalker_movement_manager_base::set_desired_position(const Fvector* position)
@@ -481,15 +457,6 @@ void stalker_movement_manager_base::parse_velocity_mask(stalker_movement_params&
     switch (point.velocity & eVelocityMentalState)
     {
     case eVelocityFree: {
-#ifdef DEBUG
-        if (m_object->brain().current_action_id() == StalkerDecisionSpace::eWorldOperatorCombatPlanner)
-        {
-            CStalkerCombatPlanner& planner = smart_cast<CStalkerCombatPlanner&>(m_object->brain().current_action());
-            if (planner.current_action_id() != StalkerDecisionSpace::eWorldOperatorKillWoundedEnemy)
-                Msg("~ stalker %s is doing bad thing (action %s)", m_object->cName().c_str(),
-                    planner.current_action().m_action_name);
-        }
-#endif // DEBUG
         movement_params.m_mental_state = eMentalStateFree;
         break;
     }
@@ -744,9 +711,6 @@ void stalker_movement_manager_base::check_for_bad_path(stalker_movement_params& 
         float angle = acosf(cos_angle);
         if (angle > BAD_PATH_ANGLE)
         {
-#ifdef DEBUG
-            Msg("bad path check changed movement type from RUN to WALK");
-#endif // DEBUG
             movement_params.m_movement_type = eMovementTypeWalk;
             return;
         }

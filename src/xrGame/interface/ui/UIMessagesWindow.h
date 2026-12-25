@@ -20,7 +20,6 @@ public:
 
     void AddIconedPdaMessage(const GAME_NEWS_DATA* news);
 
-    void AddLogMessage(const shared_str& msg) const;
     void Show(bool show) override;
 
     pcstr GetDebugType() override { return "CUIMessagesWindow"; }

@@ -13,11 +13,6 @@
 #include "object/script_game_object.h" //Alundaio
 #include "object/GameObject.h"
 
-#ifdef DEBUG
-#include "object/debug_renderer.h"
-#include "object/Level.h"
-#endif
-
 using doors::actor;
 using doors::door;
 using doors::doors_type;
@@ -56,7 +51,6 @@ void actor::on_door_destroy(door& door)
     ::on_door_destroy(m_closed_doors, door);
 }
 
-pcstr actor::get_name() const { return m_object.cName().c_str(); }
 void actor::revert_states(doors_type& doors, door_state const state)
 {
     doors_type::const_iterator i = doors.begin();
@@ -64,9 +58,6 @@ void actor::revert_states(doors_type& doors, door_state const state)
     for (; i != e; ++i)
     {
         (*i)->change_state(this, state);
-#ifdef DEBUG
-        VERIFY(!(*i)->check_initiator(this));
-#endif // #ifdef DEBUG
     }
 
     doors.clear();
@@ -112,19 +103,11 @@ void actor::process_doors(float const average_speed, doors_type& processed_doors
     processed_doors.insert(processed_doors.end(), new_doors.begin(), new_doors.end());
 }
 
-#ifdef DEBUG
-BOOL g_debug_doors = 1;
-#endif // #ifdef DEBUG
-
 bool actor::add_new_door(float const average_speed, door* const door, doors_type const& processed_doors,
     doors_type& locked_doors, temp_doors_type& new_doors, door_state const state)
 {
     if (door->is_locked(state))
     {
-#ifdef DEBUG
-        if (g_debug_doors)
-            Msg("actor[%s] is waiting for the locked door[%s]", get_name(), door->get_name());
-#endif // #ifdef DEBUG
         return false;
     }
 
@@ -133,11 +116,6 @@ bool actor::add_new_door(float const average_speed, door* const door, doors_type
         doors_type::iterator const i = std::find(locked_doors.begin(), locked_doors.end(), door);
         if (i == locked_doors.end())
         {
-#ifdef DEBUG
-            if (g_debug_doors)
-                Msg("actor[%s] is waiting for the door[%s] blocked by %s", get_name(), door->get_name(),
-                    door->get_initiators_ids().c_str());
-#endif // #ifdef DEBUG
             return false;
         }
 
@@ -146,11 +124,6 @@ bool actor::add_new_door(float const average_speed, door* const door, doors_type
         door->change_state(this, state);
         if (door->is_blocked(state))
         {
-#ifdef DEBUG
-            if (g_debug_doors)
-                Msg("actor[%s] is waiting for the door[%s] blocked by %s", get_name(), door->get_name(),
-                    door->get_initiators_ids().c_str());
-#endif // #ifdef DEBUG
             return false;
         }
     }
@@ -171,10 +144,6 @@ bool actor::add_new_door(float const average_speed, door* const door, doors_type
 
 bool actor::update_doors(doors_type const& detected_doors, float const average_speed)
 {
-
-#ifdef DEBUG
-    m_detected_doors = detected_doors;
-#endif // #ifdef DEBUG
 
     ScratchScope const scratch;
     temp_doors_type new_doors_to_open(scratch);
@@ -200,25 +169,3 @@ bool actor::update_doors(doors_type const& detected_doors, float const average_s
 
     return true;
 }
-
-#ifdef DEBUG
-void actor::render() const
-{
-    CDebugRenderer& renderer = Level().debug_renderer();
-    for (door const* const door : m_detected_doors)
-    {
-        Mover const* const mover = door->mover();
-        for (size_t leaf = 0; mover && leaf < mover->leaves.size(); ++leaf)
-        {
-            for (door_state const state : {door_state_open, door_state_closed})
-            {
-                Fobb const box = mover->box(leaf, door::phase(state));
-                Fmatrix form;
-                box.xform_get(form);
-                renderer.draw_obb(
-                    form, box.m_halfsize, state == door_state_open ? color_xrgb(0, 255, 0) : color_xrgb(255, 0, 0));
-            }
-        }
-    }
-}
-#endif // #ifdef DEBUG

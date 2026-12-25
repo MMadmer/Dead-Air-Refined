@@ -262,12 +262,10 @@ public:
     bool iAnyKeyButtonDown() const { return keyboardState.any(); }
     bool iAnyControllerButtonDown() const { return controllerState.buttons.any(); }
 
-    void iGetAsyncScrollPos(Ivector2& p) const;
     void iGetAsyncMousePos(Ivector2& p, bool global = false) const;
     void iSetMousePos(const Ivector2& p, bool global = false) const;
 
     void GrabInput(const bool grab);
-    bool InputIsGrabbed() const;
 
     void ShowCursor(const bool show);
     // A grabbed mouse moves a cursor by the speed and the acceleration of the system's own pointer, a view by its counts.
@@ -276,7 +274,6 @@ public:
 
     void EnableTextInput();
     void DisableTextInput();
-    bool IsTextInputEnabled() const;
 
     void RegisterKeyMapChangeWatcher(pureKeyMapChanged* watcher);
     void RemoveKeyMapChangeWatcher(pureKeyMapChanged* watcher);
@@ -319,7 +316,6 @@ public:
 
     // Of the gamepad in use; the one that was plugged in first while none is.
     GamepadFamily GetGamepadFamily() const;
-    bool GamepadHasGyro() const;
 
     // What holds until it is set again; a gamepad without such triggers or a light has nothing to do.
     void SetTriggerEffects(GamepadTriggerEffect left, GamepadTriggerEffect right);

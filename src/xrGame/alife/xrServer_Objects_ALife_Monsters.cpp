@@ -407,9 +407,6 @@ CSE_ALifeTrader::CSE_ALifeTrader(LPCSTR caSection)
 }
 
 CSE_ALifeTrader::~CSE_ALifeTrader() {}
-#ifdef DEBUG
-bool CSE_ALifeTrader::match_configuration() const /* noexcept */ { return (!strstr(Core.Params, "-designer")); }
-#endif
 
 CSE_Abstract* CSE_ALifeTrader::init()
 {
@@ -697,9 +694,6 @@ CSE_ALifeCreatureAbstract::CSE_ALifeCreatureAbstract(LPCSTR caSection) : CSE_ALi
 }
 
 CSE_ALifeCreatureAbstract::~CSE_ALifeCreatureAbstract() {}
-#ifdef DEBUG
-bool CSE_ALifeCreatureAbstract::match_configuration() const /* noexcept */ { return !strstr(Core.Params, "-designer"); }
-#endif
 
 u32 CSE_ALifeCreatureAbstract::ef_creature_type() const { return (m_ef_creature_type); }
 u32 CSE_ALifeCreatureAbstract::ef_weapon_type() const
@@ -991,9 +985,6 @@ CSE_ALifeCreatureActor::CSE_ALifeCreatureActor(LPCSTR caSection)
 }
 
 CSE_ALifeCreatureActor::~CSE_ALifeCreatureActor() {}
-#ifdef DEBUG
-bool CSE_ALifeCreatureActor::match_configuration() const /* noexcept */ { return true; }
-#endif
 
 CSE_Abstract* CSE_ALifeCreatureActor::init()
 {

@@ -522,12 +522,3 @@ public:
     static bool Loading(); // a config file is being read
     void Execute(pcstr args) override;
 };
-
-class CCC_LoadCFG_custom : public CCC_LoadCFG
-{
-    string64 m_cmd;
-
-public:
-    CCC_LoadCFG_custom(pcstr cmd);
-    bool allow(pcstr cmd) override;
-};

@@ -387,12 +387,6 @@ void CUICellItem::UpdateItemText()
 }
 
 void CUICellItem::Mark(bool status) { m_cur_mark = status; }
-void CUICellItem::SetCustomDraw(ICustomDrawCellItem* c)
-{
-    if (m_custom_draw)
-        xr_delete(m_custom_draw);
-    m_custom_draw = c;
-}
 
 // -------------------------------------------------------------------------------------------------
 

@@ -78,33 +78,6 @@ void CUIPropertiesBox::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
     inherited::SendMessage(pWnd, msg, pData);
 }
 
-void CUIPropertiesBox::ShowSubMenu()
-{
-    R_ASSERT(m_sub_property_box);
-    R_ASSERT(!m_sub_property_box->IsShown());
-    m_item_sub_menu_initiator = GetClickedItem();
-
-    Frect tmp_pbox_rect = m_last_show_rect;
-
-    Fvector2 tmp_pbox_pos = GetWndPos();
-    tmp_pbox_pos.y += m_item_sub_menu_initiator->GetWndPos().y + (m_item_sub_menu_initiator->GetHeight() / 2);
-
-    float right_limit = tmp_pbox_pos.x + GetWidth() + m_sub_property_box->GetWidth();
-    // show sub menu on left or right site
-    if (right_limit < tmp_pbox_rect.rb.x)
-    {
-        // on right
-        tmp_pbox_rect.lt.x = tmp_pbox_pos.x;
-        tmp_pbox_pos.x += GetWidth();
-    }
-    else
-    {
-        // on left
-        tmp_pbox_rect.rb.x = tmp_pbox_pos.x;
-    }
-    m_sub_property_box->Show(tmp_pbox_rect, tmp_pbox_pos);
-}
-
 void CUIPropertiesBox::OnItemReceivedFocus(CUIWindow* w, void* d)
 {
     VERIFY(m_sub_property_box);

@@ -37,15 +37,6 @@ void CUIMMMagnifer::SetPPMode()
     Show(false);
 };
 
-void CUIMMMagnifer::ResetPPMode()
-{
-    if (GetPPMode())
-    {
-        MainMenu()->UnregisterPPDraw(this);
-        m_bPP = false;
-    }
-}
-
 ////////////////////////////////////////////
 
 CUIMMShniaga::CUIMMShniaga() : CUIWindow(CUIMMShniaga::GetDebugType())

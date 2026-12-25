@@ -28,22 +28,6 @@ void CFlare::net_Destroy()
     inherited::net_Destroy();
 }
 void CFlare::UpdateXForm() {}
-void CFlare::ActivateFlare()
-{
-    VERIFY(!IsFlareActive());
-    SwitchState(eFlareShowing);
-    SwitchOn();
-}
-
-bool CFlare::IsFlareActive()
-{
-    if (!HudItemData())
-        return false;
-
-    VERIFY(g_player_hud->attached_item(HudItemData()->m_attach_place_idx) == HudItemData());
-
-    return (GetState() == eFlareIdle);
-}
 
 void CFlare::OnStateSwitch(u32 S, u32 oldState)
 {
@@ -104,16 +88,6 @@ void CFlare::OnAnimationEnd(u32 state)
     };
 }
 
-void CFlare::SwitchOn()
-{
-    m_light.create(IRender_Light::POINT).set_shadow(true);
-    m_light.follow(LightFixture::Stand::Of<&CFlare::LightPlace>(this));
-    m_light.set(true);
-
-    m_pFlareParticles = CParticlesObject::Create(pSettings->r_string(cNameSect(), "working_particles"), FALSE);
-    m_pFlareParticles->Play(true);
-}
-
 void CFlare::SwitchOff()
 {
     SetCondition(0.0f);
@@ -152,13 +126,6 @@ void CFlare::UpdateCL()
 
         m_pFlareParticles->UpdateParent(pm, Fvector().set(0.f, 0.f, 0.f));
     }
-}
-
-Fmatrix CFlare::LightPlace()
-{
-    Fmatrix place = Fidentity;
-    FirePoint(place.c);
-    return place;
 }
 
 void CFlare::FirePoint(Fvector& _fp)

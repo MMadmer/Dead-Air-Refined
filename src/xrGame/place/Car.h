@@ -47,11 +47,6 @@ class CInventory;
 class CSE_PHSkeleton;
 // defs
 
-#ifdef DEBUG
-#include "xrEngine/StatGraph.h"
-#include "base/PHDebug.h"
-#endif
-
 class CScriptEntityAction;
 class car_memory;
 
@@ -71,19 +66,6 @@ class CCar : public WithParts<CEntity, Parts::Seats, Parts::Chassis, Parts::Turr
 private:
     collide::rq_results RQR;
 
-#ifdef DEBUG
-    CFunctionGraph m_dbg_power_rpm;
-    CFunctionGraph m_dbg_torque_rpm;
-    CStatGraph* m_dbg_dynamic_plot;
-    bool b_plots;
-    float DbgTorque(float turns) { return chassis().train()->torque_at(turns); }
-    float DbgPower(float turns) { return chassis().train()->power_at(turns); }
-    void InitDebug();
-    void DbgSheduleUpdate();
-    void DbgUbdateCl();
-    void DbgCreatePlots();
-    void DBgClearPlots();
-#endif
     bool CanRemoveObject() override;
     ////////////////////////////////////////////////////////////////////////
     static BONE_P_MAP bone_map; // interface for PhysicsShell
@@ -165,8 +147,6 @@ public:
             SDoor* door;
             SDoorway();
             void SPass();
-            void Init(SDoor* adoor);
-            void Trace(const Fvector& point, const Fvector& dir);
         };
         Fvector2 door_plane_ext;
         _vector2<int> door_plane_axes;
@@ -329,7 +309,6 @@ public:
     bool is_Door(u16 id);
     bool DoorOpen(u16 id);
     bool DoorClose(u16 id);
-    bool DoorUse(u16 id);
     bool DoorSwitch(u16 id);
     // Core events
     IFactoryObject* _construct() override;

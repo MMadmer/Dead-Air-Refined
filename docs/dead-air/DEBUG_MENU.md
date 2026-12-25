@@ -9,13 +9,12 @@ Esc or the key closes the window.
 The same switch gates the other developer keys (1.6.2, `g_dar_debug_menu` of `XR_IOConsole.h`): the console's key (in
 the game, the main menu and before either), the editor's (F10), the keys bound to console commands (`bind_console`)
 and the `alife_command` action. Commands from user.ltx and scripts run regardless; turning the mode off closes an open
-console. The engine's raw developer keys (F7 reload, NumPad 5 demo record) exist in debug builds only, and Dead Air's
-scripted `debug_*` keys (`axr_keybind`) ship commented out. QA: `tools/qa/water/dev_mode.lua` (the runner presses the
+console. Dead Air's scripted `debug_*` keys (`axr_keybind`) ship commented out. QA: `tools/qa/water/dev_mode.lua` (the runner presses the
 console's key on the hidden desktop and captures the window).
 
 Sources: `src/xrGame/interface/ui/UIDebugMenuWnd.{h,cpp}` (the window), `gamedata/scripts/dead_air_x64_debug_menu.script`
 (what the tabs list and do), `configs/ui/ui_debug_menu.xml` and `_16` (written by `tools/ui/debug_menu_layout.py`),
-`configs/text/<lang>/dead_air_x64_debug_menu.xml`. The window belongs to the game UI (`CUIGameSP::DebugMenu`), made
+`configs/text/<lang>/dead_air_x64_debug_menu.xml`. The window belongs to the game UI (`CGameUI::DebugMenu`), made
 on its first opening and dropped with the level or a UI rebuild.
 
 ## The window

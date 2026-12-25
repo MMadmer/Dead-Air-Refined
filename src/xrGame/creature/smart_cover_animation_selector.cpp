@@ -164,18 +164,5 @@ void animation_selector::on_animation_end()
     m_callback_called = true;
 }
 
-void animation_selector::modify_animation(CBlend* blend)
-{
-    if (!blend)
-        return;
-
-    CMotionDef* motion_def = m_skeleton_animated->LL_GetMotionDef(blend->motionID);
-    if (!motion_def)
-        return;
-    blend->speed = motion_def->Speed() * g_smart_cover_animation_speed_factor;
-}
-
-void animation_selector::save(NET_Packet& packet) { m_planner->save(packet); }
-void animation_selector::load(IReader& packet) { m_planner->load(packet); }
 void animation_selector::setup(CAI_Stalker* object, CPropertyStorage* storage) { m_planner->setup(object, storage); }
 } // namespace smart_cover

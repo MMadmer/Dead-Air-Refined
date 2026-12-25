@@ -100,10 +100,12 @@ class Rule:
         return any(sign in text for sign in self.signs)
 
 
+LANES = "src/xrCore/Simd/Lanes.h"
+
 # The shader compiler's interface is COM, the films are read by the system's own decoder and the pages of modules drawn by its
-# painter, and DLSS frame generation asks NVIDIA which card it has.
-NOT_DIRECTX = [VULKAN + name for name in ("Shader/gvk_shader_compile.cpp", "Platform/Windows/da_streamline.cpp")] + [
-    "src/xrCore/Platform/Windows/VideoFile.cpp", "src/xrGame/interface/Platform/Windows/HtmlPainter.cpp"]
+# painter.
+NOT_DIRECTX = [
+    VULKAN + "Shader/gvk_shader_compile.cpp", "src/xrCore/Platform/Windows/VideoFile.cpp", "src/xrGame/interface/Platform/Windows/HtmlPainter.cpp"]
 
 # Headers of the system, in small letters.
 HEADERS = [
@@ -124,7 +126,7 @@ WORDS = [
          "work is given to TaskScheduler; a thread of one's own waits on a device or the system"),
     Rule("system-type", "DWORD HANDLE TCHAR LPTSTR LPCTSTR HMODULE HINSTANCE LARGE_INTEGER", ["src/*"], PLATFORM + OWN_PROGRAMS,
          "sizes are spelled u32 and s64, and a handle of the system stays in src/xrCore/Platform"),
-    Rule("compiler", "__try __except __forceinline", ["src/*"], PLATFORM + OWN_PROGRAMS,
+    Rule("compiler", "__try __except __forceinline", ["src/*"], PLATFORM + OWN_PROGRAMS + [LANES],
          "the compiler's own words stand behind the names of src/Common/Compiler.inl"),
     Rule("result", "HRESULT S_OK S_FALSE E_FAIL E_INVALIDARG E_OUTOFMEMORY E_NOTIMPL E_POINTER", ["src/*"],
          PLATFORM + OWN_PROGRAMS + NOT_DIRECTX, "a call of the device answers gvk::Result, one of the platform layer a word of the engine"),
@@ -177,6 +179,13 @@ def joined(folder, name):
     return "/".join(parts)
 
 
+# A kernel is compiled with instructions the processor may lack (src/xrCore/Simd/Kernels.h). Of an inline function's copies
+# the linker keeps one for the whole program, so a kernel includes nothing that has a function to copy.
+KERNEL = ".kernels.cpp"
+KERNEL_SYSTEM = {"cstddef", "cstdint", "immintrin.h"}
+FUNCTION_BODY = re.compile(r"\)\s*(?:const\b\s*)?(?:noexcept\b\s*)?(?:->\s*[\w:<>*& ]+)?\{")
+
+
 class Engine:
     def __init__(self):
         listed = git("ls-files", "--cached", "--others", "--exclude-standard", "--", "src", "tools", "cmake", ".github").splitlines()
@@ -207,6 +216,10 @@ class Engine:
                 name = name.replace("\\", "/")
             found = next((real for d in [folder, *SEARCH.get(module, ()), f"src/{path.split('/')[1]}", "src"]
                           if (real := self.real.get(joined(d, name).lower()))), None)
+            if path.endswith(KERNEL) and found != LANES and name not in KERNEL_SYSTEM and (
+                    not found or FUNCTION_BODY.search(code_of(text_of(found))) or [
+                        n for _, n in INCLUDE.findall(text_of(found)) if n != "xrCore/Simd/Kernels.h" and n not in KERNEL_SYSTEM]):
+                self.wrong.append(f"{path}:{line}: \"{name}\" may bring a function into a file of AVX-512 code (src/xrCore/Simd/Kernels.h)")
             if not found:
                 for rule in HEADERS:
                     if rule.pattern.match(name.rsplit("/", 1)[-1].lower()) and rule.holds(path):

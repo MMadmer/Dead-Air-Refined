@@ -97,7 +97,6 @@ public:
     void SetCaption(pcstr text);
     void Show_SecondTaskWnd(bool status);
     void Show_MapWnd(bool status);
-    void Show_ContactsWnd(bool status);
 
     void SetActiveDialog(CUIWindow* wnd) { m_pActiveDialog = wnd; }
     CUIWindow* GetActiveDialog() const { return m_pActiveDialog; }
@@ -122,7 +121,6 @@ public:
     // a frame without the RT pass falls back to the plain 2D dialog by construction.
     void MarkRasterizedToRT();
     void SetInRTPass(bool b) { m_in_rt_pass = b; }
-    bool RasterizedToRT() const;
     // The device face sub-rect inside the UI canvas, in 0..1 UV of $user$ui - the screen
     // shader maps its mesh UVs through this, so layout stays data (pda.xml vs pda_16.xml,
     // modded layouts) instead of being baked into the model.

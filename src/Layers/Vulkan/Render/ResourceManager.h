@@ -186,8 +186,6 @@ public:
     // Debug
     void DBG_VerifyTextures();
 
-    // Editor cooperation
-    void ED_UpdateBlender(LPCSTR Name, IBlender* data);
     // Low level resource creation
     // `load`: a new one is loaded at once, unless the uploads are deferred.
     CTexture* _CreateTexture(LPCSTR Name, bool load = true);

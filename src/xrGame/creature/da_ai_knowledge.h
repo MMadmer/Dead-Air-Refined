@@ -118,7 +118,6 @@ void forget(CAI_Stalker& npc, u16 id);
 // anchor: where a spot off the graph is snapped back toward (resolve_vertex), the observer when null; resolve false
 // leaves the vertex invalid for a caller that moves the spot again before it resolves it.
 float source_error(Source source, float distance);
-float effective_error(const Estimate& estimate);
 float report_grid(Source channel);
 Estimate realise(const CAI_Stalker& observer, const CGameObject* target, const Fvector& truth, Source source,
     float err, float clarity = 1.f, const Fvector* anchor = nullptr, bool resolve = true);

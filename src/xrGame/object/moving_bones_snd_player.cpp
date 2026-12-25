@@ -9,9 +9,6 @@
 #include "object/GameObject.h"
 #include "xrPhysics/matrix_utils.h"
 
-#ifdef DEBUG
-#include "base/PHDebug.h"
-#endif
 moving_bones_snd_player::moving_bones_snd_player(IKinematics* K, CInifile* ini, LPCSTR section, const Fmatrix& object)
     : bone_id(BI_NONE), min_factor(-FLT_MAX), max_factor(-FLT_MAX), base_velocity(-FLT_MAX), smothed_velocity(-FLT_MAX),
       previous_position(Fidentity), kinematics(K)
@@ -27,9 +24,6 @@ Fmatrix& moving_bones_snd_player::bone_matrix()
     VERIFY(bone_id != BI_NONE);
     return (kinematics->LL_GetTransform(bone_id));
 }
-#ifdef DEBUG
-BOOL dbg_moving_bones_snd_player = FALSE;
-#endif
 static const float sm_factor = 0.99f;
 static const float play_threthhold = 0.2f;
 void moving_bones_snd_player::update(float time_delta, CGameObject& object)
@@ -68,17 +62,6 @@ void moving_bones_snd_player::update(float time_delta, CGameObject& object)
         frequency_factor = max_factor;
     if (factor < min_factor)
         frequency_factor = min_factor;
-
-#ifdef DEBUG
-    if (dbg_moving_bones_snd_player)
-    {
-        DBG_OutText("smoothed angular speed							 : %f", smothed_velocity);
-        DBG_OutText("velocity factor = base_speed/smoothed speed=       : %f", factor);
-        DBG_OutText("min_factor=										 : %f", min_factor);
-        DBG_OutText("max_factor=										 : %f", max_factor);
-        DBG_OutText("frequency_factor=									 : %f", frequency_factor);
-    }
-#endif
 
     sound.set_frequency(frequency_factor);
 

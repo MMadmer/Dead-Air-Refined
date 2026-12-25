@@ -90,7 +90,6 @@ void CBlender_Compile::i_BorderColor(u32 s, u32 color) { RS.SetSAMP(s, gvk::SAMP
 void CBlender_Compile::i_Filter_Min(u32 s, u32 f) { RS.SetSAMP(s, gvk::SAMP_MINFILTER, f); }
 void CBlender_Compile::i_Filter_Mip(u32 s, u32 f) { RS.SetSAMP(s, gvk::SAMP_MIPFILTER, f); }
 void CBlender_Compile::i_Filter_Mag(u32 s, u32 f) { RS.SetSAMP(s, gvk::SAMP_MAGFILTER, f); }
-void CBlender_Compile::i_Filter_Aniso(u32 s, u32 f) { RS.SetSAMP(s, gvk::SAMP_MAXANISOTROPY, f); }
 void CBlender_Compile::i_Filter(u32 s, u32 _min, u32 _mip, u32 _mag)
 {
     i_Filter_Min(s, _min);
@@ -131,22 +130,6 @@ u32 CBlender_Compile::r_Sampler(
         i_Filter(stage, fmin, fmip, fmag);
     }
     return stage;
-}
-
-void CBlender_Compile::r_Sampler_rtf(LPCSTR name, LPCSTR texture)
-{
-    r_Sampler(name, texture, gvk::TADDRESS_CLAMP, gvk::TEXF_POINT, gvk::TEXF_NONE, gvk::TEXF_POINT);
-}
-void CBlender_Compile::r_Sampler_clf(LPCSTR name, LPCSTR texture)
-{
-    r_Sampler(name, texture, gvk::TADDRESS_CLAMP, gvk::TEXF_LINEAR, gvk::TEXF_NONE, gvk::TEXF_LINEAR);
-}
-void CBlender_Compile::r_Sampler_clw(LPCSTR name, LPCSTR texture)
-{
-    u32 s = r_Sampler(
-        name, texture, gvk::TADDRESS_CLAMP, gvk::TEXF_LINEAR, gvk::TEXF_NONE, gvk::TEXF_LINEAR);
-    if (u32(-1) != s)
-        RS.SetSAMP(s, gvk::SAMP_ADDRESSW, gvk::TADDRESS_WRAP);
 }
 
 void CBlender_Compile::r_End() { add_pass(); }

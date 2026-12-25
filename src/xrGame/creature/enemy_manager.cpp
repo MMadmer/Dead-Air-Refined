@@ -36,10 +36,6 @@ static const u32 ENEMY_INERTIA_TIME_TO_SOMEBODY = 3000;
 static const u32 ENEMY_INERTIA_TIME_TO_ACTOR = 0;
 static const u32 ENEMY_INERTIA_TIME_FROM_ACTOR = 6000;
 
-#ifdef _DEBUG
-bool g_enemy_manager_second_update = false;
-#endif // _DEBUG
-
 namespace
 {
 // Distance to a candidate as the observer knows it: a stalker measures to its belief, not to the object (W3); an

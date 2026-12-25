@@ -170,7 +170,6 @@ public:
     // clock was disjoint (power state change, overclock).
     bool valid() const { return m_valid; }
     float ms(Slot slot) const { return m_ms[slot]; }
-    static pcstr name(Slot slot);
 
     bool enabled() const { return m_enabled; }
     // This frame writes its anatomy: the slots from FirstDetail on.

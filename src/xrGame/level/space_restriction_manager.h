@@ -81,16 +81,6 @@ public:
 
     static bool restriction_presented(const shared_str& restrictions, const shared_str& restriction);
 
-#ifdef DEBUG
-    template <typename F>
-    void for_each_border(const F& draw) const
-    {
-        for (const auto& [lists, combination] : m_combinations)
-            if (const CRestrictionSnapshot* snapshot = combination.clients ? combination.snapshot() : nullptr)
-                draw(snapshot->border().nodes());
-    }
-#endif
-
 private:
     using RestrictorNames = xr_vector<shared_str>;
 

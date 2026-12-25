@@ -66,7 +66,6 @@ public:
     void on_frame();
 
     void assign_callback(int const dik, key_state state, Callback const& callback);
-    void remove_callback(int dik);
 
     void insert_character(char c);
 

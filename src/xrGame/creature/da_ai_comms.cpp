@@ -1671,32 +1671,9 @@ bool hold_noninfo_phrase(const CAgentMemberManager& members)
     return false;
 }
 
-bool has_net(const CAI_Stalker& npc)
-{
-    const NpcState* self = DaAi::npc(npc);
-    return self && !self->dead && self->has_radio && has_other_carrier(npc);
-}
-
 bool has_radio(const CAI_Stalker& npc)
 {
     const NpcState* state = DaAi::npc(npc);
     return state && state->has_radio;
-}
-
-u32 last_heard(const CAI_Stalker& npc, Kind kind, u16 from)
-{
-    const CommsState* state = state_of(npc);
-    if (!state)
-        return u32(-1);
-    u32 newest = 0;
-    bool found = false;
-    for (const HeardRecord& record : state->heard)
-    {
-        if (record.kind != kind || (from != u16(-1) && record.sender != from && record.origin != from))
-            continue;
-        newest = found ? std::max(newest, record.time) : record.time;
-        found = true;
-    }
-    return found ? Device.dwTimeGlobal - newest : u32(-1);
 }
 } // namespace DaAi::Comms

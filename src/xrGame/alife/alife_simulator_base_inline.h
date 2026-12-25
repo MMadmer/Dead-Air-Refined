@@ -21,11 +21,7 @@
 class CALifeGraphRegistry;
 class CALifeRegistryContainer;
 
-#ifdef DEBUG // for debug builds, the functions are instantiated by alife_simulator_base.cpp
-#define ASB_INL
-#else
 #define ASB_INL inline
-#endif
 
 ASB_INL const CALifeSimulatorHeader& CALifeSimulatorBase::header() const
 {

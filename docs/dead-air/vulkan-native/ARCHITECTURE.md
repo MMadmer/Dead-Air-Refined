@@ -283,9 +283,7 @@ check tool went with DirectXTex in 1.7.0.
 
 DirectXMath (287 sites in 11 files) became the engine's own vectors and matrices plus
 `Core/gvk_simd.h` where the code needs four-wide arithmetic (`MATH.md`). NVAPI's 12 sites became Vulkan
-device and driver properties; one use came back with DLSS frame generation, which loads `nvapi64.dll` at
-run time to tell the GeForce RTX 20 and 30 it unlocks and to read the driver's version (`da_streamline.cpp`,
-the one unit the gates let name NvAPI). AGS, DirectStorage, `d3dcompiler`, `dxguid`, `dxgi`,
+device and driver properties, the GeForce RTX 20 and 30 that DLSS frame generation is unlocked for among them. AGS, DirectStorage, `d3dcompiler`, `dxguid`, `dxgi`,
 DirectXTex and DirectXMath left the link line of the module, and in 1.7.0 the repository. Streamline,
 FidelityFX and XeSS stay: each is used through its Vulkan interface.
 
@@ -340,20 +338,19 @@ its gates pass.
 1. **Names.** No DirectX identifier in the code of `src`, comments apart: `ID3D*`, `IDXGI*`, `D3D11_*`, `D3D10_*`,
    `D3D12_*`, `D3D_*`, `DXGI_*`, `D3DX*`, `D3DFMT_*`, `D3DDECL*`, `DirectX*`, `NvAPI_*`, `IWIC*`, `ComPtr`, `__uuidof`,
    `IID_*`, `USE_DX11`, `XR_VULKAN`, `XR_NATIVE`. `NOT_DIRECTX` of the check names the files that may: the shader compiler's
-   COM interface (`dxcapi.h`), the first picture and the films, which the system decodes, and `da_streamline.cpp`, which asks
-   NvAPI which card DLSS frame generation has.
+   COM interface (`dxcapi.h`), the first picture and the films, which the system decodes.
 2. **Headers.** No translation unit of `xrVulkanCore`, `xrVulkanShader`, `xrVulkanImage` or
    `xrRender` depends on a DirectX header (the dependency list ninja keeps): `d3d*.h`,
-   `dxgi*.h`, `D3DX*`, `DirectX*`, `wincodec.h`, `nvapi*.h` (but in `da_streamline.cpp`),
+   `dxgi*.h`, `D3DX*`, `DirectX*`, `wincodec.h`, `nvapi*.h`,
    `amd_ags.h`, `dstorage*.h`.
 3. **Imports.** `xrEngine.exe` imports none of `d3d11.dll`, `dxgi.dll`, `d3d12.dll`,
    `d3dcompiler_47.dll`, `dxcompiler.dll`, `dxil.dll`, `nvapi64.dll`, `amd_ags_x64.dll`
-   (`dxcompiler.dll` and `nvapi64.dll` are loaded at run time, where they are needed).
+   (`dxcompiler.dll` is loaded at run time, where it is needed).
 4. **Modules at run time** (`tools/qa/vulkan/Check-Modules.ps1`, which runs
    `tools/vulkan_native/modules_gate.py` on the stand's process once the reference save draws).
    For every DirectX module the process holds it names the loaded modules that import it and
    the engine's own modules whose bytes hold its file name; the gate fails when a module of the
-   engine does either. NVIDIA's `nvapi64.dll` is no DirectX module and may be in the process.
+   engine does either. NVIDIA's `nvapi64.dll`, which Streamline loads, is no DirectX module and may be in the process.
 5. **Parity.** `tools/qa/Compare-Frames.py` over lossless frames of the pinned scene: the new
    build against the references of the build before the wave, inside the spread the references
    have among themselves.

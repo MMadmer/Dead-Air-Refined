@@ -377,12 +377,6 @@ bool dont_has_info(const CALifeSimulator* self, const ALife::_OBJECT_ID& id, LPC
     return (!has_info(self, id, info_id));
 }
 
-//Alundaio: teleport object
-void teleport_object(CALifeSimulator* alife, ALife::_OBJECT_ID id, GameGraph::_GRAPH_ID game_vertex_id, u32 level_vertex_id, const Fvector& position)
-{
-    alife->teleport_object(id, game_vertex_id, level_vertex_id, position);
-}
-
 void IterateInfo(const CALifeSimulator* alife, const ALife::_OBJECT_ID& id, const luabind::functor<void>& functor)
 {
     const KnownInfos* known_info = registry(alife, id);
@@ -451,11 +445,6 @@ CSE_Abstract* try_to_clone_object(CALifeSimulator* self, CSE_Abstract* object, p
 void set_objects_per_update(CALifeSimulator* self, u32 count)
 {
     self->objects_per_update(count);
-}
-
-void set_process_time(CALifeSimulator* self, int micro)
-{
-    self->set_process_time(micro);
 }
 
 xr_vector<u16>& get_children(const CALifeSimulator* self, CSE_Abstract* object)

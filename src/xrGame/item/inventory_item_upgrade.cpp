@@ -199,11 +199,6 @@ bool CInventoryItem::install_upgrade_impl(LPCSTR section, bool test)
     return result;
 }
 
-void CInventoryItem::pre_install_upgrade()
-{
-    pre_install_upgrade(nullptr);
-}
-
 void CInventoryItem::pre_install_upgrade(LPCSTR section)
 {
     CWeaponMagazined* wm = smart_cast<CWeaponMagazined*>(this);

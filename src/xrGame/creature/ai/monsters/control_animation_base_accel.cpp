@@ -11,10 +11,6 @@
 #include "creature/movement_manager.h"
 #include "xrNav/Path.h"
 
-#ifdef DEBUG
-#include "creature/ai/monsters/basemonster/base_monster.h"
-#endif
-
 void CControlAnimationBase::accel_init() { m_accel.active = false; }
 void CControlAnimationBase::accel_load(pcstr section)
 {
@@ -80,24 +76,6 @@ bool CControlAnimationBase::accel_chain_get(
     }
     return false;
 }
-
-#ifdef DEBUG
-void CControlAnimationBase::accel_chain_test() const
-{
-    for (const MotionSet::SpeedUp& pair : m_set->speed_ups())
-    {
-        if (!has(pair.from) || !has(pair.to))
-            continue;
-
-        const SAnimItem& slow = *m_anim_storage[pair.from];
-        const SAnimItem& fast = *m_anim_storage[pair.to];
-        VERIFY2(fast.velocity.velocity.linear * fast.velocity.min_factor <
-                slow.velocity.velocity.linear * slow.velocity.max_factor,
-            make_string("Incompatible speed ranges. Monster[%s] From animation [%s] To animation [%s]",
-                m_object->cName().c_str(), slow.target_name.c_str(), fast.target_name.c_str()));
-    }
-}
-#endif
 
 bool CControlAnimationBase::accel_check_braking(float before_interval, float nominal_speed)
 {

@@ -120,7 +120,6 @@ public:
 public:
     CResourceManager* Resources{};
     ref_shader m_WireShader;
-    ref_shader m_SelectionShader;
     ref_shader m_PortalFadeShader;
     ref_geom   m_PortalFadeGeom;
 

@@ -27,7 +27,6 @@ public:
     Lock& operator=(Lock&&) noexcept { return *this; }
 
     void Enter() noexcept;
-    bool TryEnter() noexcept;
     void Leave() noexcept;
 
     bool IsLocked() const noexcept { return m_owner.load(std::memory_order_relaxed) != 0; }

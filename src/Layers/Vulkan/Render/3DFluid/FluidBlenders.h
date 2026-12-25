@@ -47,15 +47,6 @@ public:
     void Compile(CBlender_Compile& C) override;
 };
 
-class CBlender_fluid_obstdraw : public IBlender
-{
-public:
-    LPCSTR getComment() override { return "INTERNAL: 3dfluid maths 2"; }
-    BOOL canBeDetailed() override { return FALSE; }
-    BOOL canBeLMAPped() override { return FALSE; }
-    void Compile(CBlender_Compile& C) override;
-};
-
 class CBlender_fluid_raydata : public IBlender
 {
 public:

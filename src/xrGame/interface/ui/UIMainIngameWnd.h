@@ -111,7 +111,6 @@ public:
 
     // Задаем цвет соответствующей иконке
     void SetWarningIconColor(EWarningIcons icon, const u32 cl);
-    void TurnOffWarningIcon(EWarningIcons icon);
 
     // Пороги изменения цвета индикаторов, загружаемые из system.ltx
     using Thresholds = xr_map<EWarningIcons, xr_vector<float>>;
@@ -140,7 +139,6 @@ protected:
     void SetWarningIconColorUI(CUIStatic* s, const u32 cl);
     void InitFlashingIcons(CUIXml* node);
     void DestroyFlashingIcons();
-    void UpdateFlashingIcons();
 
     // first - иконка, second - анимация
     using FlashingIcons = xr_map<EFlashingIcons, CUIStatic*>;
@@ -169,7 +167,4 @@ protected:
     void UpdatePickUpItem(const CInventoryItem* item);
 
 public:
-#ifdef DEBUG
-    void draw_adjust_mode();
-#endif
 };

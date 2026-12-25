@@ -70,7 +70,6 @@ public:
     static bool InitAlignment(const CUIXml& xml_doc, const char* path, int index, float& x, float& y, CUIWindow* pWnd);
 
     static void InitAutoStaticGroup(CUIXml& xml_doc, pcstr path, int index, CUIWindow* pParentWnd);
-    static void InitAutoFrameLineGroup(CUIXml& xml_doc, pcstr path, int index, CUIWindow* pParentWnd);
 
     static float ApplyAlignX(float coord, u32 align);
     static float ApplyAlignY(float coord, u32 align);

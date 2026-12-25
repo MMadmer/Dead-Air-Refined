@@ -600,10 +600,6 @@ void CInifile::Load(IReader* F, pcstr path)
             comm = comm_1;
         }
 
-#ifdef DEBUG
-        pstr comment = nullptr;
-        (void)comment;
-#endif
         if (comm)
         {
             //."bla-bla-bla;nah-nah-nah"
@@ -621,9 +617,6 @@ void CInifile::Load(IReader* F, pcstr path)
             if (!in_quot)
             {
                 *comm = 0;
-#ifdef DEBUG
-                comment = comm + 1;
-#endif
             }
         }
 
@@ -1399,26 +1392,6 @@ void CInifile::w_color(pcstr S, pcstr L, u32 V, pcstr comment)
     w_string(S, L, temp, comment);
 }
 
-void CInifile::w_ivector2(pcstr S, pcstr L, const Ivector2& V, pcstr comment)
-{
-    string128 temp;
-    xr_sprintf(temp, sizeof temp, "%d,%d", V.x, V.y);
-    w_string(S, L, temp, comment);
-}
-
-void CInifile::w_ivector3(pcstr S, pcstr L, const Ivector3& V, pcstr comment)
-{
-    string128 temp;
-    xr_sprintf(temp, sizeof temp, "%d,%d,%d", V.x, V.y, V.z);
-    w_string(S, L, temp, comment);
-}
-
-void CInifile::w_ivector4(pcstr S, pcstr L, const Ivector4& V, pcstr comment)
-{
-    string128 temp;
-    xr_sprintf(temp, sizeof temp, "%d,%d,%d,%d", V.x, V.y, V.z, V.w);
-    w_string(S, L, temp, comment);
-}
 void CInifile::w_fvector2(pcstr S, pcstr L, const Fvector2& V, pcstr comment)
 {
     string128 temp;
@@ -1453,16 +1426,6 @@ void CInifile::remove_line(pcstr S, pcstr L)
         data.Data.erase(data.Data.begin() + data.find_line(L));
         data.rebuild_index();
     }
-}
-
-void CInifile::remove_include(cpcstr include)
-{
-    const auto it = std::find_if(m_includes.begin(), m_includes.end(), [&](const xr_string& incl)
-    {
-        return xr_strcmp(incl.c_str(), include) == 0;
-    });
-    if (it != m_includes.end())
-        m_includes.erase(it);
 }
 
 template<>

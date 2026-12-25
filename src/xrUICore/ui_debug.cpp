@@ -39,12 +39,6 @@ void CUIDebugger::Unregister(CUIDebuggable* debuggable)
         m_state.examined = nullptr;
 }
 
-void CUIDebugger::SetSelected(CUIDebuggable* debuggable)
-{
-    m_state.selected = debuggable;
-    m_state.newSelected = debuggable;
-}
-
 CUIDebugger::CUIDebugger()
 {
     ImGui::SetAllocatorFunctions(

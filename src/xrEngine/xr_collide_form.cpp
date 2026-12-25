@@ -12,15 +12,6 @@
 #include "xrCore/Animation/PosePhase.h"
 #include "xrCore/Threading/ScopeLock.hpp"
 
-#ifdef DEBUG
-IC float DET(const Fmatrix& a)
-{
-    return ((a._11 * (a._22 * a._33 - a._23 * a._32) - a._12 * (a._21 * a._33 - a._23 * a._31) +
-        a._13 * (a._21 * a._32 - a._22 * a._31)));
-}
-#include "ObjectDump.h"
-#endif
-
 using namespace collide;
 
 bool CCF_Skeleton::_ElementNormal(u16 elem_id, const Fvector& point, Fvector& normal)
@@ -107,9 +98,6 @@ void CCF_Skeleton::BuildState(IKinematics& K)
         const u16 bone = shape.elem_id;
         const Fmatrix& Mbone = K.LL_GetTransform(bone);
 
-        VERIFY2(DET(Mbone) > EPS,
-            (make_string("0 scale bone matrix, %d \n", bone) + dbg_object_full_dump_string(owner)).c_str());
-
         const bool was_collapsed = shape.collapsed;
         if (!m_shapes.place(i, K.LL_GetData(bone).shape, Mbone, L2W) && !was_collapsed)
         {
@@ -117,9 +105,6 @@ void CCF_Skeleton::BuildState(IKinematics& K)
             Msg("! ERROR: bone_id=[%d], world_pos[%f,%f,%f]", bone, VPUSH(shape.center()));
             Msg("visual name %s", owner->cNameVisual().c_str());
             Msg("object name %s", owner->cName().c_str());
-#ifdef DEBUG
-            Msg(dbg_object_full_dump_string(owner).c_str());
-#endif //#ifdef DEBUG
         }
     }
     m_shapes.settle();
@@ -231,57 +216,6 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
     return m_shapes.ray(Q, owner, R);
 }
 
-//----------------------------------------------------------------------------------
-CCF_EventBox::CCF_EventBox(IGameObject* O) : ICollisionForm(O, cftShape)
-{
-    Fvector A[8], B[8];
-    A[0].set(-1, -1, -1);
-    A[1].set(-1, -1, +1);
-    A[2].set(-1, +1, +1);
-    A[3].set(-1, +1, -1);
-    A[4].set(+1, +1, +1);
-    A[5].set(+1, +1, -1);
-    A[6].set(+1, -1, +1);
-    A[7].set(+1, -1, -1);
-
-    const Fmatrix& T = O->XFORM();
-    for (int i = 0; i < 8; i++)
-    {
-        A[i].mul(.5f);
-        T.transform_tiny(B[i], A[i]);
-    }
-    bv_box.set(-.5f, -.5f, -.5f, +.5f, +.5f, +.5f);
-    Fvector R;
-    R.set(bv_box.vMin);
-    T.transform_dir(R);
-    bv_sphere.R = R.magnitude();
-
-    Planes[0].build(B[0], B[3], B[5]);
-    Planes[1].build(B[1], B[2], B[3]);
-    Planes[2].build(B[6], B[5], B[4]);
-    Planes[3].build(B[4], B[2], B[1]);
-    Planes[4].build(B[3], B[2], B[4]);
-    Planes[5].build(B[1], B[0], B[6]);
-}
-
-bool CCF_EventBox::Contact(IGameObject* O)
-{
-    IRenderVisual* V = O->Visual();
-    vis_data& vis = V->getVisData();
-    Fvector& P = vis.sphere.P;
-    float R = vis.sphere.R;
-
-    Fvector PT;
-    O->XFORM().transform_tiny(PT, P);
-
-    for (int i = 0; i < 6; i++)
-    {
-        if (Planes[i].classify(PT) > R)
-            return false;
-    }
-    return true;
-}
-bool CCF_EventBox::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R) { return false; }
 /*
 void CCF_EventBox::_BoxQuery(const Fbox& B, const Fmatrix& M, u32 flags)
 { return; }

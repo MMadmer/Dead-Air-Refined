@@ -24,10 +24,3 @@ IC CCustomMonster& CRestrictedObject::object() const
 }
 
 IC bool CRestrictedObject::actual() const { return (m_actual); }
-#ifdef DEBUG
-IC void CRestrictedObject::initialize()
-{
-    if (applied())
-        remove_border();
-}
-#endif // DEBUG

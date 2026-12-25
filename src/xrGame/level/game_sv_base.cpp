@@ -21,10 +21,6 @@
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_ALife.h"
 
-#ifdef DEBUG
-#include "base/ai_debug.h"
-#endif
-
 u64 g_qwStartGameTime = 12 * 60 * 60 * 1000;
 float g_fTimeFactor = 10;
 
@@ -131,13 +127,6 @@ void game_sv_GameState::OnTouch(u16 eid_who, u16 eid_what)
     if (item && holder && ai().alife().graph().level().object(item->base()->ID, true) &&
         ai().alife().objects().object(e_who->ID, true) && ai().alife().objects().object(e_what->ID, true))
         alife().graph().attach(*e_who, item, holder->m_tGraphID, false, false);
-#ifdef DEBUG
-    else if (psAI_Flags.test(aiALife))
-    {
-        Msg("Cannot attach object [%s][%s][%d] to object [%s][%s][%d]", e_what->name_replace(), e_what->s_name.c_str(),
-            e_what->ID, e_who->name_replace(), e_who->s_name.c_str(), e_who->ID);
-    }
-#endif
 }
 
 void game_sv_GameState::OnDetach(u16 eid_who, u16 eid_what)
@@ -177,14 +166,6 @@ void game_sv_GameState::OnDetach(u16 eid_who, u16 eid_what)
         alife().create(object);
         item->base()->ID_Parent = id_parent;
     }
-#ifdef DEBUG
-    else if (psAI_Flags.test(aiALife))
-    {
-        Msg("Cannot detach object [%s][%s][%d] from object [%s][%s][%d]", item->base()->name_replace(),
-            item->base()->s_name.c_str(), item->base()->ID, holder->base()->name_replace(),
-            holder->base()->s_name.c_str(), holder->ID);
-    }
-#endif
 }
 
 void game_sv_GameState::on_death(CSE_Abstract* e_dest, CSE_Abstract* e_src)

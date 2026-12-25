@@ -17,8 +17,6 @@ namespace xray::render
 class CBackend;
 class dxRender_Visual;
 
-// The shaders ship with the content: the plants can run.
-bool da_veg_available();
 // The plants stand on this level (its data names stock models, their switch is on).
 bool da_veg_active();
 // xrRender_sync_preset_derived: the columns of preset 0..4 (minimum..extreme), from the next frame.

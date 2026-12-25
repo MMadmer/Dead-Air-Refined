@@ -30,7 +30,6 @@ CSE_ALifeGraphPoint::CSE_ALifeGraphPoint(LPCSTR caSection) : CSE_Abstract(caSect
     m_tLocations[1] = 0;
     m_tLocations[2] = 0;
     m_tLocations[3] = 0;
-
 }
 
 CSE_ALifeGraphPoint::~CSE_ALifeGraphPoint()
@@ -479,9 +478,6 @@ CSE_ALifeObjectPhysic::CSE_ALifeObjectPhysic(LPCSTR caSection)
     m_flags.set(flUsedAI_Locations, false);
 
     m_freeze_time = Device.dwTimeGlobal;
-#ifdef DEBUG
-    m_last_update_time = Device.dwTimeGlobal;
-#endif
 }
 
 CSE_ALifeObjectPhysic::~CSE_ALifeObjectPhysic() {}
@@ -538,19 +534,11 @@ void CSE_ALifeObjectPhysic::STATE_Write(NET_Packet& tNetPacket)
 const u32 CSE_ALifeObjectPhysic::m_freeze_delta_time = 5000;
 const u32 CSE_ALifeObjectPhysic::random_limit = 40;
 
-#ifdef DEBUG
-const u32 CSE_ALifeObjectPhysic::m_update_delta_time = 0;
-#endif // #ifdef DEBUG
-
 // if TRUE, then object sends update packet
 BOOL CSE_ALifeObjectPhysic::Net_Relevant()
 {
     if (!freezed)
     {
-#ifdef DEBUG // this block of code is only for test
-        if (Device.dwTimeGlobal < (m_last_update_time + m_update_delta_time))
-            return FALSE;
-#endif
         return TRUE;
     }
 
@@ -618,7 +606,6 @@ void CSE_ALifeObjectPhysic::UPDATE_Read(NET_Packet& tNetPacket)
         }
         else
             State.linear_vel.set(0.f, 0.f, 0.f);
-
     }
     prev_freezed = freezed;
     if (tNetPacket.r_eof()) // in case spawn + update
@@ -691,10 +678,6 @@ void CSE_ALifeObjectPhysic::UPDATE_Write(NET_Packet& tNetPacket)
         }
     }
     tNetPacket.w_u8(1); // not freezed - doesn't mean anything..
-
-#ifdef DEBUG
-    m_last_update_time = Device.dwTimeGlobal;
-#endif
 }
 
 void CSE_ALifeObjectPhysic::load(NET_Packet& tNetPacket)
@@ -976,7 +959,6 @@ void CSE_ALifeHelicopter::STATE_Read(NET_Packet& tNetPacket, u16 size)
         inherited3::STATE_Read(tNetPacket, size);
     tNetPacket.r_stringZ(startup_animation);
     tNetPacket.r_stringZ(engine_sound);
-
 }
 
 void CSE_ALifeHelicopter::STATE_Write(NET_Packet& tNetPacket)

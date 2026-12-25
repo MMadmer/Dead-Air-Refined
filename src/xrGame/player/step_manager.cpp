@@ -10,11 +10,6 @@
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
 
-#ifdef DEBUG
-BOOL debug_step_info = FALSE;
-BOOL debug_step_info_load = FALSE;
-#endif
-
 namespace
 {
 // How far above and under the bone of a foot its surface is looked for: water stands over the sole.
@@ -37,9 +32,6 @@ void CStepManager::reload(LPCSTR section)
 
     if (!pSettings->section_exist(anim_section))
     {
-#ifdef DEBUG
-        Msg("! no step_params section for :%s section :s", m_object->cName().c_str(), section);
-#endif
         return;
     }
     VERIFY((m_legs_count >= MIN_LEGS_COUNT) && (m_legs_count <= MAX_LEGS_COUNT));
@@ -53,11 +45,6 @@ void CStepManager::reload(LPCSTR section)
     IKinematicsAnimated* skeleton_animated = smart_cast<IKinematicsAnimated*>(m_object->Visual());
 
     VERIFY3(skeleton_animated, "object is not animated", m_object->cNameVisual().c_str());
-#ifdef DEBUG
-    if (debug_step_info_load)
-        Msg("loading step_params for object :%s, visual: %s, section: %s, step_params section: %s  ",
-            m_object->cName().c_str(), m_object->cNameVisual().c_str(), section, anim_section);
-#endif
 
     for (u32 i = 0; pSettings->r_line(anim_section, i, &anim_name, &val); ++i)
     {
@@ -78,35 +65,11 @@ void CStepManager::reload(LPCSTR section)
         MotionID motion_id = skeleton_animated->ID_Cycle_Safe(anim_name);
         if (!motion_id)
         {
-#ifdef DEBUG
-
-            IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(m_object->Visual());
-            VERIFY(KA);
-
-            Msg("! (CStepManager::reload) no anim :%s object:%s, visual: %s, step_params section: %s ", anim_name,
-                m_object->cName().c_str(), m_object->cNameVisual().c_str(), anim_section);
-
-#endif
             continue;
         }
-#ifdef DEBUG
-        if (debug_step_info_load)
-        {
-            IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(m_object->Visual());
-            VERIFY(KA);
-            std::pair<LPCSTR, LPCSTR> anim_name = KA->LL_MotionDefName_dbg(motion_id);
-            Msg("step_params loaded for object :%s, visual: %s, motion: %s, anim set: %s  ", m_object->cName().c_str(),
-                m_object->cNameVisual().c_str(), anim_name.first, anim_name.second);
-        }
-#endif
         m_steps_map.insert_or_assign(motion_id, param);
     }
 
-#ifdef DEBUG
-    if (m_steps_map.empty())
-        Msg("! no steps info loaded for :%s, section :s, step_params section: %s ", m_object->cName().c_str(), section,
-            anim_section);
-#endif
     // reload foot bones
     for (u32 i = 0; i < MAX_LEGS_COUNT; i++)
         m_foot_bones[i] = BI_NONE;
@@ -131,16 +94,6 @@ void CStepManager::on_animation_start(MotionID motion_id, const BlendRef& blend)
     STEPS_MAP_IT it = m_steps_map.find(motion_id);
     if (it == m_steps_map.end())
     {
-#ifdef DEBUG
-        if (debug_step_info)
-        {
-            IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(m_object->Visual());
-            VERIFY(KA);
-            std::pair<LPCSTR, LPCSTR> anim_name = KA->LL_MotionDefName_dbg(motion_id);
-            Msg("! no step_params found for object :%s, visual: %s, motion: %s, anim set: %s  ",
-                m_object->cName().c_str(), m_object->cNameVisual().c_str(), anim_name.first, anim_name.second);
-        }
-#endif
         m_step_info.disable = true;
         return;
     }

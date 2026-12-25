@@ -12,9 +12,6 @@
 #include "console_vars.h"
 #include "params.h"
 #include "phvalide.h"
-#ifdef DEBUG
-#include "debug_output.h"
-#endif
 
 #include "Include/xrAPI/IGameFont.hpp"
 #include "Include/xrAPI/IPerformanceAlert.hpp"
@@ -37,8 +34,6 @@ void destroy_physics_world()
     ph_world->Destroy();
     xr_delete(ph_world);
 }
-
-void destroy_object_space(CObjectSpace*& os) { xr_delete(os); }
 
 CPHWorld::CPHWorld() = default;
 CPHWorld::~CPHWorld() = default;
@@ -65,9 +60,6 @@ void CPHWorld::Destroy()
     VERIFY(m_characters.empty() && m_ladders.empty());
     m_contact_events.clear();
     m_commander.reset();
-#ifdef DEBUG
-    debug_output().PH_DBG_Clear();
-#endif
     m_bodies.reset();
 }
 
@@ -126,25 +118,11 @@ void CPHWorld::FrameStep(float seconds)
 {
     VERIFY(_valid(seconds));
     seconds *= phTimefactor;
-#ifdef DEBUG
-    if (debug_output().ph_dbg_draw_mask().test(phDbgDrawObjectStatistics))
-    {
-        static float dbg_iterations = 0.f;
-        dbg_iterations = dbg_iterations * 0.9f + seconds / fixed_step * 0.1f;
-        b_processing = true;
-        debug_output().DBG_OutText("phys steps per frame %2.1f", dbg_iterations);
-        b_processing = false;
-    }
-#endif
     m_frame_time += seconds;
     if (m_frame_time < fixed_step)
         return;
     const u32 steps = iFloor(m_frame_time / fixed_step);
     m_frame_time -= steps * fixed_step;
-#ifdef DEBUG
-    debug_output().DBG_DrawFrameStart();
-    debug_output().DBG_DrawStatBeforeFrameStep();
-#endif
     if (ph_console::g_bDebugDumpPhysicsStep && steps > 20)
         Msg("!!! TOO MANY PHYSICS STEPS PER FRAME = %d !!!", steps);
 
@@ -152,9 +130,6 @@ void CPHWorld::FrameStep(float seconds)
     for (u32 i = 0; i < steps; ++i)
         Step();
     b_processing = false;
-#ifdef DEBUG
-    debug_output().DBG_DrawStatAfterFrameStep();
-#endif
 }
 
 template <typename Take>
@@ -201,16 +176,6 @@ void CPHWorld::Step()
     EachCharacter([](CPHCharacter& character) { character.Arrive(); });
     stats.Characters.End();
     UpdateObjects([](CPHUpdateObject& object) { object.PhDataUpdate(fixed_step); });
-#ifdef DEBUG
-    debug_output().dbg_bodies_num() = m_bodies->awake_count();
-    debug_output().dbg_contacts_num() = u32(m_bodies->touches().size());
-    if (debug_output().ph_dbg_draw_mask().test(phDbgDrawEnabledAABBS))
-        EachCharacter([](CPHCharacter& character) {
-            Fvector middle, half;
-            character.Bounds().get_CD(middle, half);
-            debug_output().DBG_DrawAABB(middle, half, color_xrgb(255, 0, 0));
-        });
-#endif
     tell_contacts();
 }
 
@@ -223,10 +188,6 @@ void CPHWorld::StepBodies()
     };
     for (const Solver::Touch& touch : m_bodies->touches())
     {
-#ifdef DEBUG
-        if (debug_output().ph_dbg_draw_mask().test(phDbgDrawContacts))
-            debug_output().DBG_DrawContact(touch.point, touch.normal, touch.depth);
-#endif
         for (const Solver::BodyId id : {touch.first.body, touch.second.body})
             if (const SPHContactOwner* const owner = owner_of(id); owner && owner->character)
                 owner->character->Meet(touch);
@@ -271,9 +232,3 @@ void CPHWorld::DumpStatistics(IGameFont& font, IPerformanceAlert* alert, float f
     if (alert && whole > 5.0f)
         alert->Print(font, "Physics   > 5ms:  %3.1f", whole);
 }
-
-#ifdef DEBUG
-u16 CPHWorld::ObjectsNumber() { return u16(std::ranges::count_if(m_characters, &CPHCharacter::IsEnabled)); }
-
-void CPHWorld::OnRender() { debug_output().PH_DBG_Render(); }
-#endif

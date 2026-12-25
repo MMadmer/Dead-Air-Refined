@@ -14,7 +14,6 @@ public:
     CUIMMMagnifer();
     ~CUIMMMagnifer() override;
     void SetPPMode();
-    void ResetPPMode();
     bool GetPPMode() const { return m_bPP; };
 
     pcstr GetDebugType() override { return "CUIMMMagnifer"; }

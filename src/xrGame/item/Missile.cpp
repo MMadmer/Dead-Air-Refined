@@ -12,9 +12,6 @@
 #include "object/CharacterPhysicsSupport.h"
 #include "item/Inventory.h"
 #include "xrEngine/IGame_Persistent.h"
-#ifdef DEBUG
-#include "base/PHDebug.h"
-#endif
 
 #define PLAYING_ANIM_TIME 10000
 

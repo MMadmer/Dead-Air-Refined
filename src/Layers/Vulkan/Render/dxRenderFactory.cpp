@@ -7,7 +7,6 @@
 #include "dxThunderboltRender.h"
 #include "dxLensFlareRender.h"
 #include "dxEnvironmentRender.h"
-#include "dxObjectSpaceRender.h"
 
 #include "dxWallMarkArray.h"
 #include "dxUISequenceVideoItem.h"
@@ -26,9 +25,6 @@ dxRenderFactory RenderFactoryImpl;
 RENDER_FACTORY_IMPLEMENT(UISequenceVideoItem)
 RENDER_FACTORY_IMPLEMENT(UIShader)
 RENDER_FACTORY_IMPLEMENT(StatGraphRender)
-#ifdef DEBUG
-RENDER_FACTORY_IMPLEMENT(ObjectSpaceRender)
-#endif // DEBUG
 RENDER_FACTORY_IMPLEMENT(WallMarkArray)
 
 RENDER_FACTORY_IMPLEMENT(ThunderboltRender)

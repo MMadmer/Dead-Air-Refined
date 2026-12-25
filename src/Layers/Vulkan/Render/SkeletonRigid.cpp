@@ -11,10 +11,6 @@
 
 namespace xray::render
 {
-#ifdef DEBUG
-void check_kinematics(CKinematics* _k, LPCSTR s);
-#endif
-
 namespace
 {
 constexpr u64 pose_state(const u32 epoch, const u32 time) { return u64(epoch) << 32 | time; }
@@ -149,9 +145,6 @@ bool CKinematics::renew_pose()
         Visibility_Update();
 
     place_from(iRoot);
-#ifdef DEBUG
-    check_kinematics(this, dbg_name.c_str());
-#endif
     VERIFY(!m_visible_bones.empty());
     if (Update_Callback && !m_pose_held)
         Update_Callback(this);
@@ -199,19 +192,6 @@ void CKinematics::build_bounds()
         return;
     m_pose_box = bounds;
     m_pose_box.getsphere(m_pose_sphere.P, m_pose_sphere.R);
-#ifdef DEBUG
-    VERIFY3(_valid(m_pose_box.vMin) && _valid(m_pose_box.vMax), "Invalid bones-xform in model", dbg_name.c_str());
-    if (m_pose_sphere.R > 1000.f)
-    {
-        for (u16 bone = 0; bone < LL_BoneCount(); ++bone)
-        {
-            Log("bone ", LL_BoneName_dbg(bone));
-            Log("bone_matrix", LL_GetTransform(bone));
-        }
-        Log("end-------");
-    }
-    VERIFY3(m_pose_sphere.R < 1000.f, "Invalid bones-xform in model", dbg_name.c_str());
-#endif
 }
 
 // What culls the skeleton: changed only while nobody culls.
@@ -220,29 +200,6 @@ void CKinematics::take_bounds()
     vis.box = m_pose_box;
     vis.sphere = m_pose_sphere;
 }
-
-#ifdef DEBUG
-void check_kinematics(CKinematics* _k, LPCSTR s)
-{
-    CKinematics* K = _k;
-    Fmatrix& MrootBone = K->LL_GetBoneInstance(K->LL_GetBoneRoot()).mTransform;
-    if (MrootBone.c.y > 10000)
-    {
-        Msg("all bones transform:--------[%s]", s);
-
-        for (u16 ii = 0; ii < K->LL_BoneCount(); ++ii)
-        {
-            Fmatrix tr;
-
-            tr = K->LL_GetTransform(ii);
-            Log("bone ", K->LL_BoneName_dbg(ii));
-            Log("bone_matrix", tr);
-        }
-        Log("end-------");
-        VERIFY3(0, "check_kinematics failed for ", s);
-    }
-}
-#endif
 
 void CKinematics::FollowPose(IKinematics* source)
 {

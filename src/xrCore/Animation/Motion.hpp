@@ -114,14 +114,7 @@ public:
     void SaveMotion(const char* buf) override;
     bool LoadMotion(const char* buf) override;
 
-    void FindNearestKey(float t, float& min_k, float& max_k, float eps = EPS_L) const;
-    void CreateKey(float t, const Fvector& P, const Fvector& R) const;
-    void DeleteKey(float t) const;
     void NormalizeKeys();
-    int KeyCount() const;
-    CEnvelope* Envelope(EChannelType et = ctPositionX) { return envs[et]; }
-    BOOL ScaleKeys(float from_time, float to_time, float scale_factor) const;
-    BOOL NormalizeKeys(float from_time, float to_time, float speed);
     float GetLength(float* mn = nullptr, float* mx = nullptr) const;
 };
 
@@ -151,25 +144,14 @@ public:
     CSMotion(CSMotion* src);
     ~CSMotion() override;
 
-    void _Evaluate(int bone_idx, float t, Fvector& T, Fvector& R);
-
-    void CopyMotion(CSMotion* src);
-
-    st_BoneMotion* FindBoneMotion(shared_str name);
     BoneMotionVec& BoneMotions() { return bone_mots; }
     Flags8 GetMotionFlags(int bone_idx) { return bone_mots[bone_idx].m_Flags; }
-    void add_empty_motion(shared_str const& bone_id);
 
     void Save(IWriter& F) override;
     bool Load(IReader& F) override;
 
     void SaveMotion(const char* buf) override;
     bool LoadMotion(const char* buf) override;
-
-    void SortBonesBySkeleton(BoneVec& bones);
-    void WorldRotate(int boneId, float h, float p, float b);
-
-    void Optimize();
 };
 
 struct SAnimParams
@@ -225,7 +207,6 @@ public:
         }
         void clear() { set("", u16(-1)); }
         bool valid() { return !!(name.size() && (slot != u16(-1))); }
-        bool equal(const AnimItem& d) const { return name.equal(d.name) && (slot == d.slot); }
     };
     shared_str name;
     AnimItem cycles[4];
@@ -237,6 +218,5 @@ public:
 public:
     virtual void Save(IWriter& F);
     virtual bool Load(IReader& F);
-    bool Equal(CClip* c) const;
 };
 #endif

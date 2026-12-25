@@ -13,10 +13,6 @@
 #include "xrEngine/IGame_Level.h"
 #include "object/space_restrictor.h"
 
-#ifdef DEBUG
-extern BOOL death_anim_debug;
-#endif // DEBUG
-
 void character_shell_control::Load(LPCSTR section)
 {
     hinge_force_factor1 = pSettings->r_float(section, "ph_skeleton_hinger_factor1");
@@ -80,12 +76,6 @@ void character_shell_control::TestForWounded(const Fmatrix& xform, IKinematics* 
     {
         m_was_wounded = true;
     }
-#ifdef DEBUG
-    if (death_anim_debug)
-    {
-        Msg("death anim: test for wounded %s ", m_was_wounded ? "true" : "false");
-    }
-#endif
 };
 
 void character_shell_control::BodyFalls()

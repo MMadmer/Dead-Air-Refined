@@ -27,9 +27,6 @@ class NET_Packet;
 
 class CVisualMemoryManager
 {
-#ifdef DEBUG
-    friend class CAI_Stalker;
-#endif
 public:
     using CVisibleObject = MemorySpace::CVisibleObject;
     using CNotYetVisibleObject = MemorySpace::CNotYetVisibleObject;
@@ -111,7 +108,6 @@ public:
 
 public:
     bool visible(const CGameObject* game_object, float time_delta);
-    bool visible(u32 level_vertex_id, float yaw, float eye_fov) const;
 
 public:
     IC void set_squad_objects(xr_vector<CVisibleObject>* squad_objects);
@@ -149,9 +145,6 @@ public:
     squad_mask_type mask() const;
 
 public:
-#ifdef DEBUG
-    void check_visibles() const;
-#endif
 
 public:
     void save(NET_Packet& packet) const;

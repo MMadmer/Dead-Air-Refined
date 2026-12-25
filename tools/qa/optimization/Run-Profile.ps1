@@ -79,7 +79,7 @@ finally {
 }
 
 $log = Join-Path $Rig 'appdata\logs' (& "$PSScriptRoot\..\..\place.ps1" log_name)
-$resultRoot = Join-Path $PSScriptRoot "profiles"
+$resultRoot = Join-Path $PSScriptRoot "results"
 New-Item -ItemType Directory -Force -Path $resultRoot | Out-Null
 $dest = Join-Path $resultRoot "$Label.txt"
 

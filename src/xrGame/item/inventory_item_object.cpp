@@ -155,13 +155,5 @@ bool ItemObject<Item>::Useful() const
     return Item::Useful();
 }
 
-#ifdef DEBUG
-template <typename Item>
-void ItemObject<Item>::OnRender()
-{
-    Item::OnRender();
-}
-#endif
-
 template class ItemObject<CInventoryItem>;
 template class ItemObject<CEatableItem>;

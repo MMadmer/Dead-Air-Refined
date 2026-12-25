@@ -41,15 +41,9 @@ void CRenderDevice::InitializeImGui()
     io.BackendPlatformName = "Grizzly";
 
     io.ConfigDebugIsDebuggerPresent = xrDebug::DebuggerIsPresent();
-#ifdef DEBUG
-    io.ConfigErrorRecoveryEnableAssert  = true;
-    io.ConfigErrorRecoveryEnableTooltip = true;
-    io.ConfigDebugHighlightIdConflicts  = true;
-#else
     io.ConfigErrorRecoveryEnableAssert  = false;
     io.ConfigErrorRecoveryEnableTooltip = false;
     io.ConfigDebugHighlightIdConflicts  = false;
-#endif
 
     // Register platform interface (will be coupled with a renderer interface)
     ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();

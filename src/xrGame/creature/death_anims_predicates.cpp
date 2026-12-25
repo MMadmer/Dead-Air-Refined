@@ -19,10 +19,6 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
 
-#ifdef DEBUG
-extern const xr_token motion_dirs[];
-#endif
-
 Fvector& global_hit_position(Fvector& gp, CEntityAlive& ea, const SHit& H)
 {
     VERIFY(ea.Visual());
@@ -82,28 +78,6 @@ bool is_bone_head(IKinematics& K, u16 bone)
 void type_motion_diagnostic(
     LPCSTR message, type_motion::edirection dr, const CEntityAlive& ea, const SHit& H, const MotionID& m)
 {
-#ifdef DEBUG
-
-    if (!death_anim_debug)
-        return;
-
-    IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(ea.Visual());
-    VERIFY(KA);
-    IKinematics* K = smart_cast<IKinematics*>(ea.Visual());
-    LPCSTR bone_name = "not_definite";
-    if (H.bone() != BI_NONE)
-    {
-        CBoneData& bd = K->LL_GetData(H.bone());
-        bone_name = bd.name.c_str();
-    }
-    LPCSTR motion_name = "not_set";
-    if (m.valid())
-        motion_name = KA->LL_MotionDefName_dbg(m).first;
-
-    Msg("death anims: %s, dir: %s, motion: %s,  obj: %s, model: %s, bone: %s ", message, motion_dirs[dr].name,
-        motion_name, ea.cName().c_str(), ea.cNameVisual().c_str(), bone_name);
-
-#endif
 }
 
 // 1.	Инерционное движение вперед от попадания в голову

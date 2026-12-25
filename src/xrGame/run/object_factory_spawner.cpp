@@ -23,10 +23,6 @@
 #include "alife/xrServer_Objects_ALife.h"
 #include "base/xrServer_Space.h"
 
-#ifdef DEBUG
-#include "alife/xrServer_Objects_ALife_Monsters.h"
-#endif
-
 extern CSE_Abstract* CALifeSimulator__spawn_item2(CALifeSimulator* self,
     pcstr section, const Fvector& position, u32 level_vertex_id,
     GameGraph::_GRAPH_ID game_vertex_id, ALife::_OBJECT_ID id_parent);

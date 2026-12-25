@@ -45,9 +45,6 @@ CALifeMonsterBrain::~CALifeMonsterBrain()
     xr_delete(m_movement_manager);
 }
 
-void CALifeMonsterBrain::on_state_write(NET_Packet& /*packet*/) {}
-void CALifeMonsterBrain::on_state_read(NET_Packet& /*packet*/) {}
-
 void CALifeMonsterBrain::on_register() {}
 void CALifeMonsterBrain::on_unregister() {}
 void CALifeMonsterBrain::on_location_change() {}

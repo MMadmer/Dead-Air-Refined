@@ -95,7 +95,7 @@ u32 crc32(const void* P, u32 len) { return crc32(P, len, 0); }
 u32 crc32(const void* P, u32 len, u32 starting_crc)
 {
     const u8* const data = static_cast<const u8*>(P);
-    return ~(CPU::HasClmul && len >= kFoldFrom ? by_folding(data, len, ~starting_crc) : by_tables(data, len, ~starting_crc));
+    return ~(CPU::Has().clmul && len >= kFoldFrom ? by_folding(data, len, ~starting_crc) : by_tables(data, len, ~starting_crc));
 }
 
 u32 path_crc32(const char* path, u32 len)

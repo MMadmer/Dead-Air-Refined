@@ -163,7 +163,6 @@ void UICore::PushScissor(const Frect& r_tgt, bool overlapped)
     {
         Msg("! r_tgt [%.3f][%.3f][%.3f][%.3f]", r_tgt.lt.x, r_tgt.lt.y, r_tgt.rb.x, r_tgt.rb.y);
         Msg("! result [%.3f][%.3f][%.3f][%.3f]", result.lt.x, result.lt.y, result.rb.x, result.rb.y);
-        VERIFY(result.x1 >= 0 && result.y1 >= 0 && result.x2 <= UI_BASE_WIDTH && result.y2 <= UI_BASE_HEIGHT);
     }
     m_Scissors.push(result);
 

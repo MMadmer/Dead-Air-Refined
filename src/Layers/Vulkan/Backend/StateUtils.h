@@ -4,7 +4,6 @@ namespace xray::render
 {
 namespace StateUtils
 {
-gvk::FillMode ConvertFillMode(gvk::LegacyFillMode Mode);
 gvk::CullMode ConvertCullMode(gvk::LegacyCull Mode);
 gvk::ComparisonFunc ConvertCmpFunction(gvk::CmpFunc Func);
 gvk::StencilOp ConvertStencilOp(gvk::LegacyStencilOp Op);

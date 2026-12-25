@@ -16,7 +16,6 @@
 #include "xrEngine/xr_object.h"
 #include "alife/saved_game_wrapper.h"
 
-#include "Include/xrRender/DebugRender.h"
 #include "level/Actor_Flags.h"
 #include "object/Entity.h"
 #include "object/GameObject.h"
@@ -24,20 +23,6 @@
 #include "interface/UIDialogHolder.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrUICore/Windows/UIWindow.h"
-
-#ifdef DEBUG
-#include "creature/ai/monsters/basemonster/base_monster.h"
-
-// Lain: add
-#include "level/level_debug.h"
-#include "item/HudItem.h"
-#include "item/Inventory.h"
-#endif
-
-#ifdef DEBUG
-extern void try_change_current_entity();
-extern void restore_actor();
-#endif
 
 // A script scene keeps only movement and the always-available keys (game.only_allow_movekeys).
 extern bool g_da_block_all_except_movement;
@@ -385,11 +370,6 @@ void CLevel::IR_OnKeyboardPress(int key)
     }
     if (_curr == kQUICK_LOAD)
     {
-#ifdef DEBUG
-        FS.get_path("$game_config$")->m_Flags.set(FS_Path::flNeedRescan, TRUE);
-        FS.get_path("$game_scripts$")->m_Flags.set(FS_Path::flNeedRescan, TRUE);
-        FS.rescan_pathes();
-#endif // DEBUG
         string_path saved_game, command;
         strconcat(sizeof(saved_game), saved_game, Core.UserName, " - ", "quicksave");
         if (!CSavedGameWrapper::valid_saved_game(saved_game))
@@ -402,130 +382,6 @@ void CLevel::IR_OnKeyboardPress(int key)
 
     // Raw developer keys (F7 reloads the level, NumPad 5 records a demo) bypass the bindings, so players got
     // them too: only debug builds keep them.
-#ifdef DEBUG
-    switch (key)
-    {
-    case SDL_SCANCODE_F7:
-    {
-        FS.get_path("$game_config$")->m_Flags.set(FS_Path::flNeedRescan, TRUE);
-        FS.get_path("$game_scripts$")->m_Flags.set(FS_Path::flNeedRescan, TRUE);
-        FS.rescan_pathes();
-        Hear(LevelRestart{});
-        return;
-    }
-    case SDL_SCANCODE_KP_5:
-    {
-;
-        if (!pInput->iGetAsyncKeyState(SDL_SCANCODE_LSHIFT))
-        {
-            Console->Hide();
-            Console->Execute("demo_record 1");
-        }
-    }
-    break;
-
-    case SDL_SCANCODE_RETURN:
-    {
-        bDebug = !bDebug;
-        return;
-    }
-    case SDL_SCANCODE_F4:
-    {
-        if (pInput->iGetAsyncKeyState(SDL_SCANCODE_LALT))
-            break;
-
-        if (pInput->iGetAsyncKeyState(SDL_SCANCODE_RALT))
-            break;
-
-        bool bOk = false;
-        u32 i = 0, j, n = Objects.o_count();
-        if (pCurrentEntity)
-            for (; i < n; ++i)
-                if (Objects.o_get_by_iterator(i) == pCurrentEntity)
-                    break;
-        if (i < n)
-        {
-            j = i;
-            bOk = false;
-            for (++i; i < n; ++i)
-            {
-                CEntityAlive* tpEntityAlive = smart_cast<CEntityAlive*>(Objects.o_get_by_iterator(i));
-                if (tpEntityAlive)
-                {
-                    bOk = true;
-                    break;
-                }
-            }
-            if (!bOk)
-                for (i = 0; i < j; ++i)
-                {
-                    CEntityAlive* tpEntityAlive = smart_cast<CEntityAlive*>(Objects.o_get_by_iterator(i));
-                    if (tpEntityAlive)
-                    {
-                        bOk = true;
-                        break;
-                    }
-                }
-            if (bOk)
-            {
-                IGameObject* tpObject = CurrentEntity();
-                IGameObject* __I = Objects.o_get_by_iterator(i);
-                IGameObject** I = &__I;
-
-                SetEntity(*I);
-                if (tpObject != *I)
-                {
-                    CActor* pActor = smart_cast<CActor*>(tpObject);
-                    if (pActor)
-                        pActor->inventory().Items_SetCurrentEntityHud(false);
-                }
-                if (tpObject)
-                {
-                    Engine.Sheduler.Unregister(tpObject);
-                    Engine.Sheduler.Register(tpObject, TRUE);
-                };
-                Engine.Sheduler.Unregister(*I);
-                Engine.Sheduler.Register(*I, TRUE);
-
-                CActor* pActor = smart_cast<CActor*>(*I);
-                if (pActor)
-                {
-                    pActor->inventory().Items_SetCurrentEntityHud(true);
-
-                    CHudItem* pHudItem = smart_cast<CHudItem*>(pActor->inventory().ActiveItem());
-                    if (pHudItem)
-                    {
-                        pHudItem->OnStateSwitch(pHudItem->GetState(), pHudItem->GetState());
-                    }
-                }
-            }
-        }
-        return;
-    }
-    // Lain: added
-    case SDL_SCANCODE_F5:
-    {
-        if (smart_cast<CBaseMonster*>(CurrentEntity()))
-        {
-            DBG().log_debug_info();
-        }
-        break;
-    }
-
-    case MOUSE_1:
-    {
-        if (pInput->iGetAsyncKeyState(SDL_SCANCODE_LALT))
-        {
-            if (smart_cast<CActor*>(CurrentEntity()))
-                try_change_current_entity();
-            else
-                restore_actor();
-            return;
-        }
-        break;
-    }
-    } // switch (key)
-#endif // DEBUG
 
     if (g_dar_debug_menu && g_consoleBindCmds.execute(key))
         return;
@@ -535,16 +391,6 @@ void CLevel::IR_OnKeyboardPress(int key)
         s_keys[key].given = true;
         entity->IR_OnKeyboardPress(_curr);
     }
-
-#ifdef _DEBUG
-    IGameObject* obj = Level().Objects.FindObjectByName("monster");
-    if (obj)
-    {
-        CBaseMonster* monster = smart_cast<CBaseMonster*>(obj);
-        if (monster)
-            monster->debug_on_key(key);
-    }
-#endif
 }
 
 void CLevel::IR_OnKeyboardRelease(int key)
@@ -584,35 +430,6 @@ void CLevel::IR_OnKeyboardHold(int key)
     {
         g_actor->callback(GameObject::eKeyHold)(told_key);
     }
-
-#ifdef DEBUG
-    // Lain: added
-    if (key == SDL_SCANCODE_UP)
-    {
-        static u32 time = Device.dwTimeGlobal;
-        if (Device.dwTimeGlobal - time > 20)
-        {
-            if (smart_cast<CBaseMonster*>(CurrentEntity()))
-            {
-                DBG().debug_info_up();
-                time = Device.dwTimeGlobal;
-            }
-        }
-    }
-    else if (key == SDL_SCANCODE_DOWN)
-    {
-        static u32 time = Device.dwTimeGlobal;
-        if (Device.dwTimeGlobal - time > 20)
-        {
-            if (smart_cast<CBaseMonster*>(CurrentEntity()))
-            {
-                DBG().debug_info_down();
-                time = Device.dwTimeGlobal;
-            }
-        }
-    }
-
-#endif // DEBUG
 
     if (CurrentGameUI() && !use.own && CurrentGameUI()->IR_UIOnKeyboardHold(key))
         return;

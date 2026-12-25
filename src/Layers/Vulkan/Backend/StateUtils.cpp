@@ -5,16 +5,6 @@ namespace xray::render
 {
 namespace StateUtils
 {
-gvk::FillMode ConvertFillMode(gvk::LegacyFillMode Mode)
-{
-    switch (Mode)
-    {
-    case gvk::LEGACY_FILL_WIREFRAME: return gvk::FILL_WIREFRAME;
-    case gvk::LEGACY_FILL_SOLID: return gvk::FILL_SOLID;
-    default: VERIFY(!"Unexpected fill mode!"); return gvk::FILL_SOLID;
-    }
-}
-
 gvk::CullMode ConvertCullMode(gvk::LegacyCull Mode)
 {
     switch (Mode)

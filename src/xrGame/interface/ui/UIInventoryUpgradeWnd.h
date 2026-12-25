@@ -86,7 +86,6 @@ private:
     void LoadCellStates(LPCSTR state_str, LPCSTR texture_name, LPCSTR texture_name2, u32 color);
     UIUpgrade::ViewState SelectCellState(LPCSTR state_str);
     void SetCellState(UIUpgrade::ViewState state, LPCSTR texture_name, LPCSTR texture_name2, u32 color);
-    bool VerirfyCells();
 
     void LoadSchemes(CUIXml& uiXml);
     void SetCurScheme(const shared_str& id);

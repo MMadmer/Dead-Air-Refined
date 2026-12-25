@@ -44,7 +44,6 @@ public:
     // Код акселератора берётся из файла SDL3/SDL_scancode.h.
     // Например: кнопка A - код 4 (SDL_SCANCODE_A)
     void SetAccelerator(int iAccel, bool isKey, size_t idx);
-    int GetAccelerator(size_t idx) const;
     bool IsAccelerator(int iAccel) const;
 
     shared_str m_hint_text;

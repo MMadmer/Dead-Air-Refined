@@ -8,7 +8,6 @@
 #include "xrPhysics/IPhysicsShellHolder.h"
 #include "xrPhysics/IElevatorState.h"
 #include "xrPhysics/IColisiondamageInfo.h"
-#include "xrPhysics/phvalide.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/IPHWorld.h"
 
@@ -19,9 +18,6 @@
 #include "object/PhysicsShellHolder.h"
 #include "object/da_water_actor.h"
 #include "xrCore/xr_token.h"
-#ifdef DEBUG
-#include "base/PHDebug.h"
-#endif
 
 #include "Include/xrRender/Kinematics.h"
 #include "object/GameObject.h"
@@ -43,17 +39,6 @@
 CPHMovementControl::CPHMovementControl(IGameObject* parent)
 {
     pObject = parent;
-
-#ifdef DEBUG
-    if (debug_output().ph_dbg_draw_mask1().test(ph_m1_DbgTrackObject) && (!!pObject->cName()) &&
-        xr_stricmp(debug_output().PH_DBG_ObjectTrackName(), pObject->cName().c_str()) == 0)
-    {
-        Msg("CPHMovementControl::CPHMovementControl %s (constructor) %f,%f,%pObjectf",
-            debug_output().PH_DBG_ObjectTrackName(), pObject->Position().x, pObject->Position().y,
-            pObject->Position().z);
-    }
-
-#endif
 
     m_material = 0;
     m_capture = nullptr;
@@ -142,12 +127,6 @@ void CPHMovementControl::SetVelocityLimit(float val)
 {
     if (m_character)
         m_character->SetMaximumVelocity(val);
-}
-float CPHMovementControl::VelocityLimit()
-{
-    if (!m_character || !m_character->Exists())
-        return 0.f;
-    return m_character->GetMaximumVelocity();
 }
 
 void CPHMovementControl::in_shedule_Update(u32 DT)
@@ -294,17 +273,6 @@ void CPHMovementControl::UpdateCollisionDamage()
 void CPHMovementControl::Calculate(
     const xr_vector<DetailPathManager::STravelPathPoint>& in_path, float speed, u32& travel_point, float& precision)
 {
-#ifdef DEBUG
-    if (debug_output().ph_dbg_draw_mask1().test(ph_m1_DbgTrackObject) && (!!pObject->cName()) &&
-        xr_stricmp(debug_output().PH_DBG_ObjectTrackName(), pObject->cName().c_str()) == 0)
-    {
-        Msg("CPHMovementControl::Calculate in %s (Object Position) %f,%f,%f", debug_output().PH_DBG_ObjectTrackName(),
-            pObject->Position().x, pObject->Position().y, pObject->Position().z);
-        Msg("CPHMovementControl::Calculate in %s (CPHMovementControl::vPosition) %f,%f,%f",
-            debug_output().PH_DBG_ObjectTrackName(), vPosition.x, vPosition.y, vPosition.z);
-    }
-#endif
-
     xr_vector<DetailPathManager::STravelPathPoint> replacing_path;
     Fvector deviation = {0, 0, 0};
     bool const add_deviation = MakeJumpPath(replacing_path, travel_point, deviation);
@@ -527,16 +495,6 @@ void CPHMovementControl::PathNearestPoint(const xr_vector<DetailPathManager::STr
         index = i;
         near_line = false;
     }
-#ifdef DEBUG
-    if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) && (!!pObject->cName()) &&
-        xr_stricmp(PH_DBG_ObjectTrackName(), pObject->cName().c_str()) == 0)
-    {
-        Msg("CPHMovementControl::Calculate out %s (Object Position) %f,%f,%f", PH_DBG_ObjectTrackName(),
-            pObject->Position().x, pObject->Position().y, pObject->Position().z);
-        Msg("CPHMovementControl::Calculate out %s (CPHMovementControl::vPosition) %f,%f,%f", PH_DBG_ObjectTrackName(),
-            vPosition.x, vPosition.y, vPosition.z);
-    }
-#endif
     return;
 }
 
@@ -885,52 +843,14 @@ void CPHMovementControl::GroundNormal(Fvector& norm)
         norm.set(0.f, 1.f, 0.f);
 }
 
-void CPHMovementControl::SetEnvironment(int enviroment, int old_enviroment)
-{
-    switch (enviroment)
-    {
-    case 0: eEnvironment = peOnGround; break;
-    case 1: eEnvironment = peAtWall; break;
-    case 2: eEnvironment = peInAir;
-    }
-    switch (old_enviroment)
-    {
-    case 0: eOldEnvironment = peOnGround; break;
-    case 1: eOldEnvironment = peAtWall; break;
-    case 2: eOldEnvironment = peInAir;
-    }
-}
 void CPHMovementControl::SetPosition(const Fvector& P)
 {
-#ifdef DEBUG
-    if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) && (!!pObject->cName()) &&
-        xr_stricmp(PH_DBG_ObjectTrackName(), pObject->cName().c_str()) == 0)
-    {
-        Msg("CPHMovementControl::SetPosition %s (Object Position) %f,%f,%f", PH_DBG_ObjectTrackName(),
-            pObject->Position().x, pObject->Position().y, pObject->Position().z);
-        Msg("CPHMovementControl::SetPosition %s (CPHMovementControl::vPosition) %f,%f,%f", PH_DBG_ObjectTrackName(),
-            vPosition.x, vPosition.y, vPosition.z);
-    }
-#endif
     vPosition.set(P);
     VERIFY(m_character);
     m_character->SetPosition(vPosition);
 }
 bool CPHMovementControl::TryPosition(Fvector& pos)
 {
-    VERIFY_BOUNDARIES2(
-        pos, ph_boundaries(), m_character->PhysicsRefObject(), "CPHMovementControl::TryPosition	arqument pos");
-
-#ifdef DEBUG
-    if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) && (!!pObject->cName()) &&
-        xr_stricmp(PH_DBG_ObjectTrackName(), pObject->cName().c_str()) == 0)
-    {
-        Msg("CPHMovementControl::TryPosition %s (Object Position) %f,%f,%f", PH_DBG_ObjectTrackName(),
-            pObject->Position().x, pObject->Position().y, pObject->Position().z);
-        Msg("CPHMovementControl::TryPosition %s (CPHMovementControl::vPosition) %f,%f,%f", PH_DBG_ObjectTrackName(),
-            vPosition.x, vPosition.y, vPosition.z);
-    }
-#endif
     if (m_character->Exists())
     {
         const bool ret = m_character->TryPosition(pos) && !bExernalImpulse;
@@ -944,22 +864,7 @@ bool CPHMovementControl::TryPosition(Fvector& pos)
 
 void CPHMovementControl::GetPosition(Fvector& P)
 {
-    VERIFY_BOUNDARIES2(
-        P, ph_boundaries(), m_character->PhysicsRefObject(), "CPHMovementControl::GetPosition	arqument pos");
-
-#ifdef DEBUG
-    if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) && (!!pObject->cName()) &&
-        xr_stricmp(PH_DBG_ObjectTrackName(), pObject->cName().c_str()) == 0)
-    {
-        Msg("CPHMovementControl::GetPosition %s (Object Position) %f,%f,%f", PH_DBG_ObjectTrackName(),
-            pObject->Position().x, pObject->Position().y, pObject->Position().z);
-        Msg("CPHMovementControl::GetPosition %s (CPHMovementControl::vPosition) %f,%f,%f", PH_DBG_ObjectTrackName(),
-            vPosition.x, vPosition.y, vPosition.z);
-    }
-#endif
     P.set(vPosition);
-    VERIFY_BOUNDARIES2(
-        vPosition, ph_boundaries(), m_character->PhysicsRefObject(), "CPHMovementControl::GetPosition	out pos");
 }
 
 void CPHMovementControl::AllocateCharacterObject(CharacterType type)
@@ -968,16 +873,6 @@ void CPHMovementControl::AllocateCharacterObject(CharacterType type)
     eCharacterType = type;
     m_character->SetMas(fMass);
     m_character->SetPosition(vPosition);
-#ifdef DEBUG
-    if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) && (!!pObject->cName()) &&
-        xr_stricmp(PH_DBG_ObjectTrackName(), pObject->cName().c_str()) == 0)
-    {
-        Msg("CPHMovementControl::AllocateCharacterObject %s (Object Position) %f,%f,%f", PH_DBG_ObjectTrackName(),
-            pObject->Position().x, pObject->Position().y, pObject->Position().z);
-        Msg("CPHMovementControl::AllocateCharacterObject %s (CPHMovementControl::vPosition) %f,%f,%f",
-            PH_DBG_ObjectTrackName(), vPosition.x, vPosition.y, vPosition.z);
-    }
-#endif
 }
 
 void CPHMovementControl::PHCaptureObject(CPhysicsShellHolder* object, CPHCaptureBoneCallback* cb /*=0*/)
@@ -1024,16 +919,6 @@ Fvector CPHMovementControl::PHCaptureGetNearestElemPos(const CPhysicsShellHolder
     return v;
 }
 
-Fmatrix CPHMovementControl::PHCaptureGetNearestElemTransform(CPhysicsShellHolder* object)
-{
-    CPhysicsElement* ph_elem = object->m_pPhysicsShell->NearestToPoint(vPosition);
-
-    Fmatrix m;
-    ph_elem->GetGlobalTransformDynamic(&m);
-
-    return m;
-}
-
 void CPHMovementControl::PHReleaseObject()
 {
     if (m_capture)
@@ -1072,50 +957,6 @@ void CPHMovementControl::Jump(const Fvector& start_point, const Fvector& end_poi
     TransferenceToThrowVel(velosity, time, physics_world()->Gravity());
     JumpV(velosity);
 }
-float CPHMovementControl::Jump(const Fvector& end_point)
-{
-    float time = JumpMinVelTime(end_point);
-    Jump(smart_cast<CGameObject*>(m_character->PhysicsRefObject())->Position(), end_point, time);
-    return time;
-}
-void CPHMovementControl::GetJumpMinVelParam(Fvector& min_vel, float& time, JumpType& type, const Fvector& end_point)
-{
-    time = JumpMinVelTime(end_point);
-    GetJumpParam(min_vel, type, end_point, time);
-}
-
-float CPHMovementControl::JumpMinVelTime(const Fvector& end_point)
-{
-    return ThrowMinVelTime(
-        Fvector().sub(end_point, smart_cast<CGameObject*>(m_character->PhysicsRefObject())->Position()),
-        physics_world()->Gravity());
-}
-
-void CPHMovementControl::GetJumpParam(Fvector& velocity, JumpType& type, const Fvector& end_point, float time)
-{
-    Fvector velosity;
-    velosity.sub(smart_cast<CGameObject*>(m_character->PhysicsRefObject())->Position(), end_point);
-    TransferenceToThrowVel(velosity, time, physics_world()->Gravity());
-    if (velocity.y < 0.f)
-    {
-        type = jtStrait;
-        return;
-    }
-    float rise_time = velosity.y / physics_world()->Gravity();
-    if (_abs(rise_time - time) < EPS_L)
-    {
-        type = jtHigh;
-    }
-    else if (rise_time > time)
-    {
-        type = jtStrait;
-    }
-    else
-    {
-        type = jtCurved;
-    }
-}
-
 void CPHMovementControl::SetMaterial(u16 material)
 {
     m_material = material;
@@ -1132,16 +973,6 @@ void CPHMovementControl::CreateCharacter()
     m_character->Create(box_size(aabb));
     m_character->SetMaterial(m_material);
     m_character->SetAirControlFactor(fAirControlParam);
-#ifdef DEBUG
-    if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) && (!!pObject->cName()) &&
-        xr_stricmp(PH_DBG_ObjectTrackName(), pObject->cName().c_str()) == 0)
-    {
-        Msg("CPHMovementControl::CreateCharacter %s (Object Position) %f,%f,%f", PH_DBG_ObjectTrackName(),
-            pObject->Position().x, pObject->Position().y, pObject->Position().z);
-        Msg("CPHMovementControl::CreateCharacter %s (CPHMovementControl::vPosition) %f,%f,%f", PH_DBG_ObjectTrackName(),
-            vPosition.x, vPosition.y, vPosition.z);
-    }
-#endif
     m_character->SetPosition(vPosition);
     m_character->SetCollisionDamageFactor(fCollisionDamageFactor * fCollisionDamageFactor);
     trying_times[0] = trying_times[1] = trying_times[2] = trying_times[3] = u32(-1);
@@ -1409,11 +1240,6 @@ void CPHMovementControl::DisableCharacter()
     m_character->Disable();
 }
 
-void CPHMovementControl::GetCharacterPosition(Fvector& P)
-{
-    VERIFY(m_character);
-    m_character->GetPosition(P);
-}
 void CPHMovementControl::InterpolatePosition(Fvector& P)
 {
     VERIFY(m_character && m_character->Exists());
@@ -1464,14 +1290,6 @@ void CPHMovementControl::SetPhysicsRefObject(CPhysicsShellHolder* ref_object)
     m_character->SetPhysicsRefObject(ref_object);
 }
 
-void CPHMovementControl::GetSmoothedVelocity(Fvector& v)
-{
-    if (m_character)
-        m_character->GetSmothedVelocity(v);
-    else
-        v.set(0, 0, 0);
-}
-
 float CPHMovementControl::SupportTurn() const { return m_character ? m_character->SupportTurn() : 0.f; }
 
 void CPHMovementControl::SetPLastMaterialIDX(u16* p)
@@ -1480,16 +1298,6 @@ void CPHMovementControl::SetPLastMaterialIDX(u16* p)
     m_character->SetPLastMaterialIDX(p);
 }
 
-#ifdef DEBUG
-void CPHMovementControl::dbg_Draw()
-{
-};
-#endif
-
-bool CPHMovementControl::JumpState()
-{
-    return (m_character && m_character->Exists() && m_character->IsEnabled() && m_character->JumpState());
-}
 ///
 bool CPHMovementControl::PhysicsOnlyMode()
 {
@@ -1512,19 +1320,7 @@ void CPHMovementControl::SetForcedPhysicsControl(bool v)
     if (m_character)
         m_character->SetForcedPhysicsControl(v);
 }
-bool CPHMovementControl::ForcedPhysicsControl() { return m_character && m_character->ForcedPhysicsControl(); }
 IPHCapture* CPHMovementControl::PHCapture() { return m_capture; }
-IPhysicsShellHolder* CPHMovementControl::PhysicsRefObject()
-{
-    VERIFY(m_character);
-    return m_character->PhysicsRefObject();
-}
-
-void CPHMovementControl::BlockDamageSet(u64 steps_num)
-{
-    block_damage_step_end = physics_world()->StepsNum() + steps_num;
-    UpdateCollisionDamage(); // reset all saved values
-}
 
 void CPHMovementControl::CapturedGone(IGameObject* object)
 {

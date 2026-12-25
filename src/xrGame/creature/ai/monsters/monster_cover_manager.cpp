@@ -23,10 +23,6 @@
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/IGame_Level.h"
 
-#ifdef DEBUG
-#include "level/level_debug.h"
-#endif
-
 //////////////////////////////////////////////////////////////////////////
 // CControllerCoverEvaluator
 class CCoverEvaluator : public CCoverEvaluatorBase
@@ -58,18 +54,6 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
-// CControllerCoverPredicate
-class CCoverPredicate
-{
-public:
-    // setup internals here
-    CCoverPredicate();
-    // called from cover_manager for every cover (for suitable cover)
-    bool operator()(const CCoverPoint* cover) const { return true; }
-    // must return a value that is transfered to cover evaluator
-    float weight(const CCoverPoint* cover) const { return 1.f; }
-    void finalize(const CCoverPoint* cover) const {}
-};
 
 //////////////////////////////////////////////////////////////////////////
 // CCoverEvaluator Implementation
@@ -108,15 +92,10 @@ void CCoverEvaluator::initialize(const Fvector& start_position)
 {
     inherited::initialize(start_position);
     m_current_distance = m_start_position.distance_to(m_dest_position);
-#ifdef DEBUG
-    DBG().level_info(this).clear();
-#endif
 }
 
 void CCoverEvaluator::evaluate_cover(const CCoverPoint* cover_point, float weight)
 {
-#ifdef DEBUG
-#endif
     CMonsterSquad* squad = monster_squad().get_squad(m_object);
     if (squad->is_cover_held(cover_point->level_vertex_id()))
         return;

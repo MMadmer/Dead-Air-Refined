@@ -3,10 +3,6 @@
 #include "PHCommander.h"
 #include "PHSimpleCalls.h"
 
-#ifdef DEBUG
-//#include "PHWorld.h"
-#endif
-
 CPHCall::CPHCall(CPHCondition* condition, CPHAction* action)
 {
     m_action = action;
@@ -142,17 +138,6 @@ void CPHCommander::AddCallDeferred(CPHCondition* condition, CPHAction* action)
 
 void CPHCommander::remove_call(PHCALL_I i)
 {
-#ifdef DEBUG
-    const CPHCallOnStepCondition* esc = smart_cast<const CPHCallOnStepCondition*>((*i)->condition());
-    const CPHConstForceAction* cfa = smart_cast<const CPHConstForceAction*>((*i)->action());
-    if (esc && cfa)
-    {
-        Fvector f = cfa->force();
-        float m = f.magnitude();
-        if (m > EPS_S)
-            f.mul(1.f / m);
-    }
-#endif
     delete_call(*i);
     m_calls.erase(i);
 }

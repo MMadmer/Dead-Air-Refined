@@ -24,14 +24,9 @@
 #include "creature/stalker_animation_manager.h"
 #include "item/InventoryOwner.h"
 #include "item/Inventory.h"
-#include "object/ActivatingCharCollisionDelay.h"
 #include "creature/stalker_movement_manager_smart_cover.h"
 
 // const float default_hinge_friction = 5.f;//gray_wolf comment
-#ifdef DEBUG
-#include "base/PHDebug.h"
-extern BOOL death_anim_debug;
-#endif // DEBUG
 
 #include "xrEngine/device.h"
 #include "Common/world/BodyFrame.h"
@@ -64,9 +59,7 @@ CCharacterPhysicsSupport::~CCharacterPhysicsSupport()
         xr_delete(m_physics_skeleton); //! b_skeleton_in_shell
     }
     xr_delete(m_PhysicMovementControl);
-    xr_delete(m_collision_activating_delay);
     VERIFY(!m_interactive_motion);
-    xr_delete(m_collision_activating_delay);
     bone_fix_clear();
 }
 
@@ -228,15 +221,6 @@ void CCharacterPhysicsSupport::SpawnInitPhysics(CSE_Abstract* /*e*/)
 {
     if (m_EntityAlife.g_Alive())
     {
-#ifdef DEBUG
-        if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) &&
-            xr_stricmp(PH_DBG_ObjectTrackName(), m_EntityAlife.cName().c_str()) == 0)
-        {
-            Msg("CCharacterPhysicsSupport::SpawnInitPhysics obj %s before collision correction %f,%f,%f",
-                PH_DBG_ObjectTrackName(), m_EntityAlife.Position().x, m_EntityAlife.Position().y,
-                m_EntityAlife.Position().z);
-        }
-#endif
         if (etStalker == m_eType || etActor == m_eType ||
             (m_EntityAlife.Visual()->dcast_PKinematics()->LL_UserData() &&
                 m_EntityAlife.Visual()->dcast_PKinematics()->LL_UserData()->section_exist("ik")))
@@ -244,16 +228,6 @@ void CCharacterPhysicsSupport::SpawnInitPhysics(CSE_Abstract* /*e*/)
         VERIFY(pSettings);
 
         SpawnCharacterCreate();
-
-#ifdef DEBUG
-        if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) &&
-            xr_stricmp(PH_DBG_ObjectTrackName(), m_EntityAlife.cName().c_str()) == 0)
-        {
-            Msg("CCharacterPhysicsSupport::SpawnInitPhysics obj %s after collision correction %f,%f,%f",
-                PH_DBG_ObjectTrackName(), m_EntityAlife.Position().x, m_EntityAlife.Position().y,
-                m_EntityAlife.Position().z);
-        }
-#endif
     }
     else
     {
@@ -304,35 +278,17 @@ void CCharacterPhysicsSupport::in_NetDestroy()
     xr_delete(m_interactive_animation);
     destroy_animation_collision();
     DestroyIKController();
-    xr_delete(m_collision_activating_delay);
 }
 
 void CCharacterPhysicsSupport::in_NetSave(NET_Packet& P) { CPHSkeleton::SaveNetState(P); }
-void CCharacterPhysicsSupport::in_Init() {}
-void CCharacterPhysicsSupport::UpdateCollisionActivatingDellay()
-{
-    VERIFY(m_collision_activating_delay);
-    VERIFY(movement());
-    m_collision_activating_delay->update();
-    if (!m_collision_activating_delay->active())
-        xr_delete(m_collision_activating_delay);
-}
-
 void CCharacterPhysicsSupport::in_shedule_Update(u32 DT)
 {
     /// VERIFY( 0 );
-
-    if (m_collision_activating_delay)
-        UpdateCollisionActivatingDellay();
 
     CPHDestroyable::SheduleUpdate(DT);
     movement()->in_shedule_Update(DT);
 }
 
-#ifdef DEBUG
-string64 sdbg_stalker_death_anim = "none";
-pstr dbg_stalker_death_anim = sdbg_stalker_death_anim;
-#endif
 BOOL b_death_anim_velocity = TRUE;
 const float cmp_angle = M_PI / 10.f;
 const float cmp_ldisp = 0.1f;
@@ -352,26 +308,8 @@ IC bool cmp(const Fmatrix& f0, const Fmatrix& f1)
     return ang < cmp_angle && cm.c.square_magnitude() < cmp_ldisp * cmp_ldisp;
 }
 
-bool is_similar(const Fmatrix& m0, const Fmatrix& m1, float param)
-{
-    Fmatrix tmp1;
-    tmp1.invert(m0);
-    Fmatrix tmp2;
-    tmp2.mul(tmp1, m1);
-    Fvector ax;
-    float ang;
-    Fquaternion q;
-    q.set(tmp2);
-    q.get_axis_angle(ax, ang);
-    return _abs(ang) < M_PI / 2.f;
-}
-
 void CCharacterPhysicsSupport::KillHit(SHit& H)
 {
-#ifdef DEBUG
-    if (death_anim_debug)
-        Msg("death anim: kill hit  ");
-#endif
     VERIFY(m_EntityAlife.Visual());
     VERIFY(m_EntityAlife.Visual()->dcast_PKinematics());
 
@@ -413,14 +351,6 @@ void CCharacterPhysicsSupport::KillHit(SHit& H)
 
     if (!is_imotion(m_interactive_motion))
     {
-#ifdef DEBUG
-        if (death_anim_debug)
-        {
-            Msg("death anim: kill hit use free ragdoll ");
-            Msg("death anim: fatal impulse: %f, ", H.impulse);
-        }
-#endif
-
         EndActivateFreeShell(H.who, start, death_position, velocity);
         m_flags.set(fl_block_hit, TRUE);
     }
@@ -465,13 +395,6 @@ void CCharacterPhysicsSupport::in_Hit(SHit& H, bool is_killing)
     }
     else
     {
-#ifdef DEBUG
-        if (is_killing && death_anim_debug && !is_imotion(m_interactive_motion))
-        {
-            Msg("death anim: applied fatal impulse dir: (%f,%f,%f), value: (%f) ", H.dir.x, H.dir.y, H.dir.z,
-                H.impulse);
-        }
-#endif
         m_pPhysicsShell->applyHit(H.bone_space_position(), H.direction(), H.phys_impulse(), H.bone(), H.type());
     }
 }
@@ -489,26 +412,6 @@ IC void CCharacterPhysicsSupport::UpdateDeathAnims()
         m_flags.set(fl_death_anim_on, TRUE);
     }
 }
-#ifdef DEBUG
-void DBG_PhysBones(IGameObject& O);
-void DBG_DrawBones(IGameObject& O);
-void DBG_DrawBind(IGameObject& O);
-BOOL dbg_draw_character_bones = false;
-BOOL dbg_draw_character_physics = false;
-BOOL dbg_draw_character_binds = false;
-BOOL dbg_draw_character_physics_pones = false;
-
-static void dbg_draw_geoms(const xr_vector<IPhysicsGeometry*>& geometry)
-{
-    for (const IPhysicsGeometry* g : geometry)
-    {
-        Fmatrix form;
-        Fvector size;
-        g->get_Box(form, size);
-        DBG_DrawOBB(form, size.mul(0.5f), color_xrgb(0, 255, 100));
-    }
-}
-#endif
 
 void CCharacterPhysicsSupport::in_UpdateCL()
 {
@@ -516,22 +419,6 @@ void CCharacterPhysicsSupport::in_UpdateCL()
     {
         return;
     }
-#ifdef DEBUG
-    if (dbg_draw_character_bones)
-        dbg_draw_geoms(m_weapon_geometry);
-
-    if (dbg_draw_character_bones)
-        DBG_DrawBones(m_EntityAlife);
-
-    if (dbg_draw_character_binds)
-        DBG_DrawBind(m_EntityAlife);
-
-    if (dbg_draw_character_physics_pones)
-        DBG_PhysBones(m_EntityAlife);
-
-    if (dbg_draw_character_physics && m_pPhysicsShell)
-        m_pPhysicsShell->dbg_draw_geometry(0.2f, color_argb(100, 255, 0, 0));
-#endif
     update_animation_collision();
     if (m_pPhysicsShell)
     {
@@ -558,15 +445,6 @@ void CCharacterPhysicsSupport::in_UpdateCL()
             Device.vCameraPosition.distance_to_sqr(m_EntityAlife.Position()) <= g_ph_ik_dist * g_ph_ik_dist;
         ik_controller()->Update(near_enough && !m_EntityAlife.sitting());
     }
-
-#ifdef DEBUG
-    if (Type() == etStalker && ph_dbg_draw_mask1.test(phDbgHitAnims))
-    {
-        Fmatrix m;
-        m_hit_animations.GetBaseMatrix(m, m_EntityAlife);
-        DBG_DrawMatrix(m, 1.5f);
-    }
-#endif
 }
 
 void CCharacterPhysicsSupport::CreateSkeleton(CPhysicsShell*& pShell)
@@ -574,10 +452,6 @@ void CCharacterPhysicsSupport::CreateSkeleton(CPhysicsShell*& pShell)
     R_ASSERT2(!pShell, "pShell already initialized!!");
     if (!m_EntityAlife.Visual())
         return;
-#ifdef DEBUG
-    CTimer t;
-    t.Start();
-#endif
     pShell = P_create_Shell();
 
     IKinematics* k = smart_cast<IKinematics*>(m_EntityAlife.Visual());
@@ -594,10 +468,6 @@ void CCharacterPhysicsSupport::CreateSkeleton(CPhysicsShell*& pShell)
     pShell->set_DisableParams(disable_params);
 
     pShell->Build();
-
-#ifdef DEBUG
-    Msg("shell for %s[%d] created in %f ms", m_EntityAlife.cName().c_str(), m_EntityAlife.ID(), t.GetElapsed_sec() * 1000.f);
-#endif
 }
 
 bool CCharacterPhysicsSupport::DoCharacterShellCollide()
@@ -689,9 +559,6 @@ void CCharacterPhysicsSupport::update_animation_collision()
             destroy_animation_collision();
     }
 }
-#ifdef DEBUG
-BOOL dbg_draw_ragdoll_spawn = FALSE;
-#endif
 void CCharacterPhysicsSupport::ActivateShell(IGameObject* who)
 {
     R_ASSERT(_valid(m_EntityAlife.Position()));
@@ -717,7 +584,6 @@ void CCharacterPhysicsSupport::on_child_shell_activate(CPhysicsShellHolder* obj)
     VERIFY(obj->PPhysicsShell());
 
     RemoveActiveWeaponCollision();
-
 }
 
 void CCharacterPhysicsSupport::RemoveActiveWeaponCollision()
@@ -828,12 +694,10 @@ void CCharacterPhysicsSupport::AddActiveWeaponCollision()
     m_active_item_obj = &(active_weapon_item->object());
 
     destroy_physics_shell(weapon_shell);
-
 }
 
 void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvector& velocity)
 {
-    xr_delete(m_collision_activating_delay);
     xr_delete(m_interactive_animation);
     destroy_animation_collision();
     IKinematics* K = smart_cast<IKinematics*>(m_EntityAlife.Visual());
@@ -934,50 +798,16 @@ void CCharacterPhysicsSupport::EndActivateFreeShell(
 {
     VERIFY(m_pPhysicsShell);
     VERIFY(m_eState == esDead);
-#ifdef DEBUG
-    if (dbg_draw_ragdoll_spawn)
-    {
-        DBG_OpenCashedDraw();
-        m_pPhysicsShell->dbg_draw_geometry(0.2f, color_xrgb(255, 100, 0));
-        DBG_ClosedCashedDraw(50000);
-    }
-#endif
 
     if (!off_ground())
         CollisionCorrectObjPos(dp);
     m_pPhysicsShell->SetGlTransformDynamic(mXFORM);
 
-#ifdef DEBUG
-    if (dbg_draw_ragdoll_spawn)
-    {
-        DBG_OpenCashedDraw();
-        m_pPhysicsShell->dbg_draw_geometry(0.2f, color_xrgb(255, 0, 100));
-        DBG_ClosedCashedDraw(50000);
-    }
-#endif
     // fly back after correction
     FlyTo(Fvector().sub(inital_entity_position, m_EntityAlife.Position()));
 
-#ifdef DEBUG
-    if (dbg_draw_ragdoll_spawn)
-    {
-        DBG_OpenCashedDraw();
-        m_pPhysicsShell->dbg_draw_geometry(0.2f, color_xrgb(100, 255, 100));
-        DBG_ClosedCashedDraw(50000);
-    }
-#endif
     Fvector v = velocity;
     m_character_shell_control.apply_start_velocity_factor(who, v);
-
-#ifdef DEBUG
-    if (death_anim_debug)
-    {
-        Msg("death anim: ragdoll velocity picked from char controller =(%f,%f,%f), velocity applied to ragdoll "
-            "=(%f,%f,%f) "
-            " ",
-            velocity.x, velocity.y, velocity.z, v.x, v.y, v.z);
-    }
-#endif
 
     m_pPhysicsShell->set_LinearVel(v);
     // actualize

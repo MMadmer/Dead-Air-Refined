@@ -203,8 +203,6 @@ bool da_rt_probe()
 
 bool da_rt_device_ready() { return g_rt_device.ready; }
 
-pcstr da_rt_device_reason() { return g_rt_device.ready ? "" : g_rt_device.reason; }
-
 
 DaRtPipeline da_rt_pipeline(pcstr file, pcstr entry, const DaDxcDefine* defines, u32 define_count)
 {

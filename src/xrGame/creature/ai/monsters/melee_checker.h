@@ -41,11 +41,6 @@ public:
 
     bool can_start_melee(const CEntityAlive* enemy);
     bool should_stop_melee(const CEntityAlive* enemy);
-
-#ifdef DEBUG
-    IC float dbg_as_min_dist() { return m_as_min_dist; }
-    IC float dbg_as_step() { return m_as_step; }
-#endif
 };
 
 #include "creature/ai/monsters/melee_checker_inline.h"

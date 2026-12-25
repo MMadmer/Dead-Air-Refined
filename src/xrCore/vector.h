@@ -38,9 +38,6 @@ struct Fquaternion;
 #include "_plane2.h"
 #include "_flags.h"
 #include "xrCommon/math_funcs.h"
-#ifdef DEBUG
-#include "dump_string.h"
-#endif
 #pragma pack(pop)
 
 #endif // include guard

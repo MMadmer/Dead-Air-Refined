@@ -30,17 +30,6 @@ public:
     bool m_bAct         = true;
 };
 
-class priority_group
-{
-public:
-    priority_group();
-    void init_group(shared_str const& game_section, shared_str const& line);
-    bool is_item_in_group(shared_str const& section_name) const;
-
-private:
-    xr_set<shared_str> m_sections;
-}; // class priority_group
-
 using TISlotArr = xr_vector<CInventorySlot>;
 
 class CInventory
@@ -93,11 +82,6 @@ public:
     PIItem GetNextGrenade();
     bool ActivateNextGrenade();
     void ActivateNextGrenadeDeffered();
-
-    static u32 const qs_priorities_count = 5;
-    PIItem GetNextItemInActiveSlot(u8 const priority_value, bool ignore_ammo);
-    bool ActivateNextItemInActiveSlot();
-    static const priority_group& GetPriorityGroup(u8 const priority_value, u16 slot);
 
     PIItem ActiveItem() const { return (m_iActiveSlot == NO_ACTIVE_SLOT) ? nullptr : ItemFromSlot(m_iActiveSlot); }
     PIItem ItemFromSlot(u16 slot) const;
@@ -223,8 +207,6 @@ protected:
     xr_vector<ALife::_OBJECT_ID> m_drop_queue;
     bool m_drop_last_frame{};
 
-    void SendActionEvent(u16 cmd, u32 flags);
-
 private:
     // What the settings say of every inventory, read with the first.
     struct Rules
@@ -235,13 +217,8 @@ private:
         u32 max_belt{};
         bool ammo_belt{};
         TISlotArr slots;
-        priority_group groups[qs_priorities_count];
     };
     static Rules& rules();
-
-    using except_next_items_t = xr_set<PIItem>;
-    except_next_items_t m_next_items_exceptions;
-    u32 m_next_item_iteration_time{};
 
     // Whose hands this inventory fills: the player's; null for everybody else.
     const hands::Director* Hands() const;

@@ -232,9 +232,6 @@ IC u32 GetIndexCount(gvk::PrimitiveType T, u32 iPrimitiveCount)
     case gvk::PT_TRIANGLELIST: return iPrimitiveCount * 3;
     case gvk::PT_TRIANGLESTRIP: return iPrimitiveCount + 2;
     default: NODEFAULT;
-#ifdef DEBUG
-        return 0;
-#endif // #ifdef DEBUG
     }
 }
 
@@ -476,12 +473,6 @@ ICF void CBackend::set_WindingFlip(bool flip)
         return;
     draws.flush();
     StateManager.OverrideFrontCCW(flip);
-}
-
-ICF void CBackend::set_FillMode(u32 _mode)
-{
-    draws.flush();
-    StateManager.SetFillMode(_mode);
 }
 
 IC bool CBackend::ApplyVertexLayout()

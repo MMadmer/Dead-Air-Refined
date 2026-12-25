@@ -12,12 +12,6 @@
 #include "object/triggers/LevelTriggers.h"
 #include "xrScriptEngine/script_callback_ex.h"
 
-#ifdef DEBUG
-#include "object/Level.h"
-#include "object/debug_renderer.h"
-#include "xrEngine/xr_collide_form.h"
-#endif
-
 // The scripts of the zone have their turn first: they are ready for who is inside from the beginning.
 void CScriptZone::shedule_Update(u32 dt)
 {
@@ -34,17 +28,6 @@ void CScriptZone::tell(GameObject::ECallbackType event, IGameObject* thing)
     if (const auto& listener = callback(event); listener && object)
         listener(lua_game_object(), object->lua_game_object());
 }
-
-#ifdef DEBUG
-void CScriptZone::OnRender()
-{
-    if (!bDebug)
-        return;
-    GEnv.DRender->OnFrameEnd();
-    Level().debug_renderer().draw_volume(XFORM(),
-        static_cast<const CCF_Shape*>(GetCForm())->volume(), color_xrgb(0, 255, 255));
-}
-#endif
 
 bool CScriptZone::active_contact(u16 id) const
 {

@@ -91,7 +91,6 @@ public:
     void ChangeBleeding(const float percent);
 
     // Nobody is circumspect: the name stays for the scripts.
-    void ChangeCircumspection(const float /*value*/) {}
     void ChangeEntityMorale(const float value);
 
     virtual CWound* ConditionHit(SHit* pHDS);

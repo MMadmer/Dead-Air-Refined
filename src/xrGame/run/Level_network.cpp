@@ -101,19 +101,10 @@ void CLevel::remove_objects()
 
     GEnv.Render->clear_static_wallmarks();
 
-#ifdef DEBUG
-    if (!client_spawn_manager().registry().empty())
-        client_spawn_manager().dump();
-#endif
-    VERIFY(client_spawn_manager().registry().empty());
     client_spawn_manager().clear();
 
     g_pGamePersistent->destroy_particles(false);
 }
-
-#ifdef DEBUG
-extern void show_animation_stats();
-#endif
 
 void CLevel::net_Stop()
 {
@@ -148,10 +139,6 @@ void CLevel::net_Stop()
     }
 
     GEnv.ScriptEngine->collect_all_garbage();
-
-#ifdef DEBUG
-    show_animation_stats();
-#endif
 }
 
 void CLevel::Post(const GameEvent& event)
@@ -279,14 +266,6 @@ u32 CLevel::Objects_net_Save(NET_Packet* _Packet, u32 start, u32 max_object_size
             Packet.w_u16(u16(P->ID()));
             Packet.w_chunk_open16(position);
             P->net_Save(Packet);
-#ifdef DEBUG
-            u32 size = u32(Packet.w_tell() - position) - sizeof(u16);
-            if (size >= 65536)
-            {
-                xrDebug::Fatal(DEBUG_INFO, "Object [%s][%d] exceed network-data limit\n size=%d, Pend=%d, Pstart=%d",
-                    P->cName().c_str(), P->ID(), size, Packet.w_tell(), position);
-            }
-#endif
             Packet.w_chunk_close16(position);
         }
     }

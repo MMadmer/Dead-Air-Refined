@@ -29,7 +29,6 @@ public:
 
     // The dome with the sun on it, and the clouds.
     void Render(const WeatherFrame& weather, CLensFlare& sun) { m_render->RenderSky(weather, sun); }
-    void RenderClouds(const WeatherFrame& weather);
 
 private:
     FactoryPtr<IEnvironmentRender> m_render;

@@ -123,6 +123,4 @@ public:
     void on_death(CSE_Abstract* killed, CSE_Abstract* killer);
 };
 
-#ifndef DEBUG // for debug builds, the functions are instantiated by alife_simulator_base.cpp
 #include "alife/alife_simulator_base_inline.h"
-#endif

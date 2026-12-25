@@ -47,13 +47,6 @@ using _TERRAIN_ID = u16; // Terrain ID
 using _STORY_ID = u32; // Story ID
 using _SPAWN_STORY_ID = u32; // Spawn Story ID
 
-struct SSumStackCell
-{
-    int i1;
-    int i2;
-    int iCurrentSum;
-};
-
 enum ERelationType : u32
 {
     eRelationTypeFriend = u32(0),

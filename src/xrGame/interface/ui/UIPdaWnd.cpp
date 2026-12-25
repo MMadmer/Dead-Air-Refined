@@ -49,7 +49,6 @@
 
 u32 g_pda_info_state = 0;
 
-void RearrangeTabButtons(CUITabControl* pTab);
 CDialogHolder* CurrentDialogHolder();
 
 CUIPdaWnd::CUIPdaWnd() : CUIDialogWnd(CUIPdaWnd::GetDebugType())
@@ -555,23 +554,7 @@ void CUIPdaWnd::Show_MapWnd(bool status)
     }
 }
 
-void CUIPdaWnd::Show_ContactsWnd(bool status)
-{
-    if (m_layout)
-    {
-        if (status)
-            m_layout->OpenKey("contacts");
-        return;
-    }
-    if (true) // XXX: replace with contacts wnd pointer
-    {
-        if (status)
-            SetActiveSubdialog("eptContacts");
-    }
-}
-
 void CUIPdaWnd::MarkRasterizedToRT() { m_rt_frame = Device.dwFrame; }
-bool CUIPdaWnd::RasterizedToRT() const { return m_rt_frame == Device.dwFrame; }
 
 bool CUIPdaWnd::GetScreenRectUV(Fvector4& uv) const
 {
@@ -662,28 +645,6 @@ void CUIPdaWnd::SetCaption(pcstr text)
 {
     if (m_caption)
         m_caption->SetText(text);
-}
-
-void RearrangeTabButtons(CUITabControl* pTab)
-{
-    const auto& buttons = *pTab->GetButtonsVector();
-
-    Fvector2 pos;
-    pos.set(buttons.front()->GetWndPos());
-
-    for (const auto& btn : buttons)
-    {
-        btn->SetWndPos(pos);
-        btn->AdjustWidthToText();
-        const float size_x = btn->GetWidth() + 30.0f;
-        btn->SetWidth(size_x);
-        pos.x += size_x - 6.0f;
-    }
-
-    pTab->SetWidth(pos.x + 5.0f);
-    pos.x = pTab->GetWndPos().x - pos.x;
-    pos.y = pTab->GetWndPos().y;
-    pTab->SetWndPos(pos);
 }
 
 bool CUIPdaWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)

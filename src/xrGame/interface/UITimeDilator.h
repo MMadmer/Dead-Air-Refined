@@ -12,7 +12,6 @@ public:
     };
 
     void SetUiTimeFactor(float timeFactor);
-    float GetUiTimeFactor() const;
 
     void SetModeEnability(UIMode mode, bool status);
     bool GetModeEnability(UIMode mode) const;

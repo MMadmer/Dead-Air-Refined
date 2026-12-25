@@ -98,8 +98,6 @@ public:
     }
     IC void w_angle16(float a) { w_float_q16(angle_normalize(a), 0, PI_MUL_2); }
     IC void w_angle8(float a) { w_float_q8(angle_normalize(a), 0, PI_MUL_2); }
-    IC void w_dir(const Fvector& D) { w_u16(pvCompress(D)); }
-    void w_sdir(const Fvector& D);
     void w_printf(const char* format, ...);
     void VPrintf(const char* format, va_list args);
 
@@ -107,7 +105,6 @@ public:
     u32 align();
     void open_chunk(u32 type);
     void close_chunk();
-    size_t chunk_size(); // returns size of currently opened chunk, 0 otherwise
     void w_compressed(void* ptr, size_t count);
     void w_chunk(u32 type, void* data, size_t size);
     virtual bool valid() { return true; }
@@ -320,8 +317,6 @@ public:
     // A line of text. One longer than the buffer is cut to it and told in the log.
     void r_string(char* dest, size_t tgt_sz);
     void r_string(xr_string& dest);
-    // As r_string, but a line that does not fit leaves `dest` as it is and is `false`.
-    [[nodiscard]] bool try_r_string(char* dest, size_t tgt_sz);
 
     // A string up to its zero, or up to the end of the stream when it has none.
     void r_stringZ(char* dest, size_t tgt_sz);

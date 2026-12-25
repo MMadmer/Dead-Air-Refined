@@ -46,7 +46,6 @@ extern int g_trace;
 
 inline bool feature(Feature which) { return (g_features >> u32(which)) & 1u; }
 inline bool tracing() { return g_trace != 0; }
-pcstr feature_name(Feature which);
 bool feature_by_name(pcstr name, Feature& result);
 
 // How a counter is printed: Count and Sum add up, Avg divides by the number of samples, Min and Max keep the
@@ -167,8 +166,6 @@ namespace RayBudget
 {
 bool take(u32 count = 1);
 u32 left();
-// Rays granted since the start of the session (wraps): what a caller's own step has cast is the difference.
-u32 granted();
 } // namespace RayBudget
 
 // [ai_config] of dead_air_x64_ai.ltx, read at the first spawn of a level.

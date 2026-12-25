@@ -29,20 +29,6 @@ void CFrustum::_add(const Fvector& P1, const Fvector& P2, const Fvector& P3)
 }
 
 //////////////////////////////////////////////////////////////////////
-bool CFrustum::testPolyInside_dirty(Fvector* p, size_t count) const
-{
-    Fvector* e = p + count;
-    for (u32 i = 0; i < p_count; i++)
-    {
-        const Fplane& P = planes[i];
-        for (Fvector* I = p; I != e; I++)
-            if (P.classify(*I) > 0)
-                return false;
-    }
-    return true;
-}
-
-//////////////////////////////////////////////////////////////////////
 void CFrustum::CreateFromPoints(const Fvector* p, size_t count, const Fvector& COP)
 {
     VERIFY(count < FRUSTUM_MAXPLANES);
@@ -146,53 +132,6 @@ void CFrustum::SimplifyPoly_AABB(sPoly* poly, Fplane& plane)
     poly->inc();
 }
 
-void CFrustum::CreateOccluder(Fvector* p, size_t count, Fvector& vBase, CFrustum& clip)
-{
-    VERIFY(count < FRUSTUM_SAFE);
-    VERIFY(count >= 3);
-
-    bool edge[FRUSTUM_SAFE];
-    float cls[FRUSTUM_SAFE];
-    std::memset(edge, 0, sizeof(edge));
-    for (size_t i = 0; i < clip.p_count; i++)
-    {
-        // classify all points relative to plane #i
-        const Fplane& P = clip.planes[i];
-        for (size_t j = 0; j < count; j++)
-            cls[j] = _abs(P.classify(p[j]));
-
-        // test edges to see which lies directly on plane
-        for (size_t j = 0; j < count; j++)
-        {
-            if (cls[j] < EPS_L)
-            {
-                size_t next = j + 1;
-                if (next >= count)
-                    next = 0;
-                if (cls[next] < EPS_L)
-                {
-                    // both points lies on plane - mark as 'open'
-                    edge[j] = true;
-                }
-            }
-        }
-    }
-
-    // here we have all edges marked accordenly to 'open' / 'closed' classification
-    _clear();
-    _add(p[0], p[1], p[2]); // main plane
-    for (size_t i = 0; i < count; i++)
-    {
-        if (!edge[i])
-        {
-            size_t next = i + 1;
-            if (next >= count)
-                next = 0;
-            _add(vBase, p[i], p[next]);
-        }
-    }
-}
-
 sPoly* CFrustum::ClipPoly(sPoly& S, sPoly& D) const
 {
     sPoly* src = &D;
@@ -259,23 +198,6 @@ sPoly* CFrustum::ClipPoly(sPoly& S, sPoly& D) const
             return nullptr;
     }
     return dest;
-}
-
-bool CFrustum::CreateFromClipPoly(Fvector* p, size_t count, Fvector& vBase, CFrustum& clip)
-{
-    VERIFY(count < FRUSTUM_MAXPLANES);
-    VERIFY(count >= 3);
-
-    sPoly poly1(p, count);
-    sPoly poly2;
-    sPoly* dest = clip.ClipPoly(poly1, poly2);
-
-    // here we end up with complete frustum-polygon in 'dest'
-    if (!dest)
-        return false;
-
-    CreateFromPoints(dest->begin(), dest->size(), vBase);
-    return true;
 }
 
 void CFrustum::CreateFromMatrix(Fmatrix& M, u32 mask)

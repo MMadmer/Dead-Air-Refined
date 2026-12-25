@@ -27,10 +27,6 @@
 #include "xrCDB/xr_area.h"
 #include "xrEngine/IGame_Level.h"
 
-#ifdef DEBUG
-#include "object/debug_renderer.h"
-#endif
-
 IC bool CAI_Rat::bfCheckIfOutsideAIMap(Fvector& tTemp1)
 {
     u32 dwNewNode = ai_location().level_vertex_id();
@@ -60,12 +56,6 @@ void CAI_Rat::fire(bool const& bFire)
         m_bFiring = false;
         m_tAction = eRatActionAttackEnd;
     }
-}
-
-void CAI_Rat::movement_type(float const& fSpeed)
-{
-    m_bMoving = _abs(fSpeed) > EPS_L;
-    m_fSpeed = m_fCurSpeed = fSpeed;
 }
 
 void CAI_Rat::select_speed()
@@ -548,39 +538,3 @@ Fvector CAI_Rat::get_next_target_point()
 
     return (ai().level_graph().vertex_position(vertex->data().level_vertex_id()));
 }
-
-#ifdef _DEBUG
-void CAI_Rat::draw_way()
-{
-    if (!m_path)
-        return;
-    const CPatrolPath::CVertex* vertex;
-    Fvector P1, P2;
-    Fmatrix m_sphere;
-
-    for (u32 i = 1; i < m_path->vertex_count(); i++)
-    {
-        vertex = m_path->vertex(i - 1);
-        P1 = ai().level_graph().vertex_position(vertex->data().level_vertex_id());
-        vertex = m_path->vertex(i);
-        P2 = ai().level_graph().vertex_position(vertex->data().level_vertex_id());
-        if (!fis_zero(P1.distance_to_sqr(P2), EPS_L))
-            Level().debug_renderer().draw_line(Fidentity, P1, P2, color_xrgb(0, 0, 255));
-        m_sphere.identity();
-        m_sphere.scale(0.25, 0.25, 0.25);
-        m_sphere.translate_add(P2);
-        Level().debug_renderer().draw_ellipse(m_sphere, color_xrgb(0, 255, 255));
-    }
-
-    vertex = m_path->vertex(0);
-    P1 = ai().level_graph().vertex_position(vertex->data().level_vertex_id());
-    vertex = m_path->vertex(m_path->vertex_count() - 1);
-    P2 = ai().level_graph().vertex_position(vertex->data().level_vertex_id());
-    if (!fis_zero(P1.distance_to_sqr(P2), EPS_L))
-        Level().debug_renderer().draw_line(Fidentity, P1, P2, color_xrgb(0, 0, 255));
-    m_sphere.identity();
-    m_sphere.scale(0.25, 0.25, 0.25);
-    m_sphere.translate_add(P2);
-    Level().debug_renderer().draw_ellipse(m_sphere, color_xrgb(0, 255, 255));
-}
-#endif

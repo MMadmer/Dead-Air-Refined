@@ -26,18 +26,10 @@ protected:
     GameGraph::_GRAPH_ID m_game_vertex_id;
 
 protected:
-#ifdef DEBUG
-    bool m_initialized;
-    const CPatrolPath* m_path;
-#endif
 
 private:
     IC void correct_position(
         const CLevelGraph* level_graph, const CGameLevelCrossTable* cross, const CGameGraph* game_graph);
-#ifdef DEBUG
-    void verify_vertex_id(
-        const CLevelGraph* level_graph, const CGameLevelCrossTable* cross, const CGameGraph* game_graph) const;
-#endif
 
 public:
     CPatrolPoint(const CLevelGraph* level_graph, const CGameLevelCrossTable* cross, const CGameGraph* game_graph,
@@ -59,11 +51,6 @@ public:
     const u32& level_vertex_id() const;
     // for xrGame
     const GameGraph::_GRAPH_ID& game_vertex_id() const;
-
-#ifdef DEBUG
-public:
-    IC void path(const CPatrolPath* path);
-#endif
 };
 
 #include "xrAICore/Navigation/PatrolPath/patrol_point_inline.h"

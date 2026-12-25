@@ -28,7 +28,6 @@ xray_add_imported_static_library(Ogg::Ogg libogg_static.lib libogg_static.lib)
 xray_add_imported_static_library(Theora::Theora libtheora_static.lib libtheora_static.lib)
 xray_add_imported_static_library(Vorbis::Vorbis libvorbis_static.lib libvorbis_static.lib)
 xray_add_imported_static_library(Vorbis::VorbisFile libvorbisfile.lib libvorbisfile.lib)
-xray_add_imported_static_library(NVIDIA::NvAPI nvapi64.lib nvapi64.lib)
 
 # NVIDIA Streamline 2.14.16: DLSS, DLSS Frame Generation, Reflex (Externals/streamline/README.md).
 # NVIDIA::StreamlineHeaders suits a module that loads sl.interposer.dll itself and resolves the

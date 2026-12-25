@@ -120,9 +120,6 @@ void CStalkerCombatPlanner::initialize()
 {
     inherited::initialize();
 
-#ifdef DEBUG
-#endif // DEBUG
-
     if (!m_loaded)
     {
         CScriptActionPlanner::m_storage.set_property(eWorldPropertyInCover, false);

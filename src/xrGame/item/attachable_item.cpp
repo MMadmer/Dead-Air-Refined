@@ -19,10 +19,6 @@
 #include "item/inventory_item.h"
 #include "base/inventory_space.h"
 
-#ifdef DEBUG
-CAttachableItem* CAttachableItem::m_dbgItem = nullptr;
-#endif
-
 CPhysicsShellHolder& CAttachableItem::object() const { return (item().object()); }
 IFactoryObject* CAttachableItem::_construct()
 {
@@ -35,10 +31,6 @@ IFactoryObject* CAttachableItem::_construct()
 CAttachableItem::~CAttachableItem() {}
 void CAttachableItem::reload(LPCSTR section)
 {
-#ifdef DEBUG
-    m_valid = true;
-#endif
-
     if (load_attach_position(section))
         enable(false);
 }
@@ -113,13 +105,11 @@ bool CAttachableItem::can_be_attached() const
 
 void CAttachableItem::afterAttach()
 {
-    VERIFY(m_valid);
     object().processing_activate();
 }
 
 void CAttachableItem::afterDetach()
 {
-    VERIFY(m_valid);
     object().processing_deactivate();
 }
 

@@ -154,7 +154,6 @@ protected:
         mark12 = '/'
     };
 
-    bool is_mark(Console_mark type);
     static Fcolor get_mark_color(Console_mark type);
 
 protected:

@@ -18,7 +18,6 @@
 #include "Layers/Vulkan/Core/gvk_interop.h"
 #include "Layers/Vulkan/Core/gvk_present.h"
 
-#include <nvapi.h>
 #include <sl_matrix_helpers.h>
 #include <vulkan/vulkan.h>
 #include <sl_helpers_vk.h>
@@ -46,8 +45,10 @@ struct streamline_state
     bool device{};      // slSetVulkanInfo succeeded
     LUID luid{};
     bool hags{};
-    bool rtx20or30{}; // the GPU is a GeForce RTX 20 or 30
-    u32 driver{};     // the version of NVIDIA's driver, 100 times, where it is one of them
+    // The GPU is a GeForce RTX 20 or 30: NVIDIA's runtime refuses them DLSS frame generation whatever the driver, which
+    // every later card runs natively, and the newer DLSS models cost them twice the time.
+    bool rtx20or30{};
+    u32 driver{}; // the version of NVIDIA's driver, 100 times
 
     bool dlss{}, dlssg{}, reflex{}, pcl{};
     u32 dlssgMax{};
@@ -290,47 +291,6 @@ bool sl_load()
     }
     g_sl.loaded = true;
     return true;
-}
-
-// The GeForce RTX 20 and 30: NVIDIA's runtime refuses them DLSS frame generation whatever the driver, which every later
-// card runs natively, and the newer DLSS models cost them twice the time. `driver`: the version of NVIDIA's driver,
-// 100 times.
-bool query_rtx_20_or_30(const LUID& luid, u32& driver)
-{
-    driver = 0;
-    if (NvAPI_Initialize() != NVAPI_OK)
-        return false;
-    NvPhysicalGpuHandle gpus[NVAPI_MAX_PHYSICAL_GPUS]{};
-    NvU32 count = 0;
-    bool found = false;
-    if (NvAPI_EnumPhysicalGPUs(gpus, &count) == NVAPI_OK)
-    {
-        for (NvU32 i = 0; i < count && !found; ++i)
-        {
-            LUID id{};
-            NvLogicalGpuHandle logical{};
-            NV_LOGICAL_GPU_DATA gpu{};
-            gpu.version = NV_LOGICAL_GPU_DATA_VER;
-            gpu.pOSAdapterId = &id;
-            NV_GPU_ARCH_INFO arch{};
-            arch.version = NV_GPU_ARCH_INFO_VER;
-            if (NvAPI_GetLogicalGPUFromPhysicalGPU(gpus[i], &logical) != NVAPI_OK ||
-                NvAPI_GPU_GetLogicalGpuInfo(logical, &gpu) != NVAPI_OK || memcmp(&id, &luid, sizeof(id)) ||
-                NvAPI_GPU_GetArchInfo(gpus[i], &arch) != NVAPI_OK)
-                continue;
-            // The GTX 16 are of the Turing architecture too, without the units DLSS runs on.
-            const bool gtx16 = arch.implementation_id == NV_GPU_ARCH_IMPLEMENTATION_TU116 ||
-                arch.implementation_id == NV_GPU_ARCH_IMPLEMENTATION_TU117;
-            found = arch.architecture_id == NV_GPU_ARCHITECTURE_GA100 ||
-                (arch.architecture_id == NV_GPU_ARCHITECTURE_TU100 && !gtx16);
-        }
-    }
-    NvU32 version = 0;
-    NvAPI_ShortString branch{};
-    if (found && NvAPI_SYS_GetDriverAndBranchVersion(&version, branch) == NVAPI_OK)
-        driver = version;
-    NvAPI_Unload();
-    return found;
 }
 
 // The settings file of MFGUnlocker.dll, in the module's own folder beside the executable; the section [Grizzly] is the
@@ -673,7 +633,6 @@ void sl_start()
 {
     if (!sl_load())
         return;
-    g_sl.rtx20or30 = query_rtx_20_or_30(g_sl.luid, g_sl.driver);
     sl_unlock_dlssg();
 
     static const sl::Feature features[] =
@@ -808,6 +767,9 @@ void da_streamline_init(const gvk::AdapterDesc& desc)
 {
     g_sl.luid = std::bit_cast<LUID>(desc.Id.luid);
     g_sl.hags = query_hags(g_sl.luid);
+    g_sl.rtx20or30 = desc.Flags & gvk::ADAPTER_FLAG_RTX_20_30;
+    // 32.0.16.2147 is NVIDIA's 621.47.
+    g_sl.driver = u32(desc.DriverVersion >> 16 & 0xFFFF) % 10 * 10000 + u32(desc.DriverVersion & 0xFFFF);
     if (g_sl.initialised || g_sl.start.joinable())
         return;
     // Everything Streamline offers here needs an NVIDIA adapter.

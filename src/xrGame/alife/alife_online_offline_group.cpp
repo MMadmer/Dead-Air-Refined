@@ -157,19 +157,6 @@ CSE_ALifeOnlineOfflineGroup::MEMBER* CSE_ALifeOnlineOfflineGroup::live_member() 
     return nullptr;
 }
 
-CSE_ALifeOnlineOfflineGroup::MEMBER* CSE_ALifeOnlineOfflineGroup::member(ALife::_OBJECT_ID member_id, bool no_assert)
-{
-    MEMBERS::iterator I = m_members.find(member_id);
-    if (I == m_members.end())
-    {
-        if (!no_assert)
-            Msg("! There is no member with id %d in the OnlineOfflineGroup id %d", member_id, ID);
-        VERIFY(no_assert);
-        return (nullptr);
-    }
-    return ((*I).second);
-}
-
 bool CSE_ALifeOnlineOfflineGroup::synchronize_location()
 {
     if (m_bOnline)

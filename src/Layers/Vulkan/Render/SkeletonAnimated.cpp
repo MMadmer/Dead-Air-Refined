@@ -12,9 +12,6 @@
 #include "xrCore/Threading/ScopeLock.hpp"
 #include "xrCore/XMS/xms_assets.h"
 #include "xrCore/xr_token.h"
-#ifdef DEBUG
-#include "xrCore/dump_string.h"
-#endif
 
 #include <algorithm>
 #include <utility>
@@ -81,62 +78,6 @@ void CKinematicsAnimated::join_areas()
         }
     }
 }
-
-#if defined(DEBUG)
-
-std::pair<LPCSTR, LPCSTR> CKinematicsAnimated::LL_MotionDefName_dbg(MotionID ID)
-{
-    shared_motions& s_mots = m_rig->slots[ID.slot].motions;
-    for (auto &it : *s_mots.motion_map())
-        if (it.second == ID.idx)
-            return std::make_pair(it.first.c_str(), s_mots.id().c_str());
-    return std::make_pair((LPCSTR)nullptr, (LPCSTR)nullptr);
-}
-
-static LPCSTR name_bool(BOOL v)
-{
-    static const xr_token token_bool[] = {{"false", 0}, {"true", 1}};
-    return get_token_name(token_bool, v);
-}
-
-static LPCSTR name_blend_type(CBlend::ECurvature blend)
-{
-    return blend == CBlend::eAccrue ? "eAccrue" : "eFalloff";
-}
-
-static void dump_blend(CKinematicsAnimated* K, const CBlend& B, u32 index)
-{
-    VERIFY(K);
-    Msg("----------------------------------------------------------");
-    Msg("blend index: %d, poiter: %p ", index, &B);
-    Msg("time total: %f, speed: %f , power: %f ", B.timeTotal, B.speed, B.blendPower);
-    Msg("ammount: %f, time current: %f ", B.blendAmount, B.timeCurrent);
-    Msg("accrue: %f, fallof: %f ", B.blendAccrue, B.blendFalloff);
-
-    Msg("bonepart: %d, channel: %d, stop_at_end: %s, fall_at_end: %s ", B.bone_or_part, B.channel,
-        name_bool(B.stop_at_end), name_bool(B.fall_at_end));
-    Msg("state: %s, playing: %s, stop_at_end_callback: %s ", name_blend_type(B.blend_state()), name_bool(B.playing),
-        name_bool(B.stop_at_end_callback));
-    Msg("callback: %p callback param: %p", B.Callback, B.CallbackParam);
-
-    Msg("motion : name %s, set: %s ", K->LL_MotionDefName_dbg(B.motionID).first,
-        K->LL_MotionDefName_dbg(B.motionID).second);
-    Msg("----------------------------------------------------------");
-}
-
-void CKinematicsAnimated::LL_DumpBlends_dbg()
-{
-    Msg("==================dump blends=================================================");
-    ScopeLock lock(&m_pose_lock);
-    u32 index = 0;
-    for (const xr_vector<BlendRef>& cycles : m_cycles)
-        for (const BlendRef& motion : cycles)
-            dump_blend(this, *motion, index++);
-    for (const BlendRef& motion : m_effects)
-        dump_blend(this, *motion, index++);
-}
-
-#endif
 
 u32 CKinematicsAnimated::LL_PartBlendsCount(u32 bone_part_id)
 {

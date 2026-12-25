@@ -109,12 +109,6 @@ u32 CAI_Stalker::fill_items(CInventory& inventory, CGameObject* old_owner, ALife
     return result;
 }
 
-void CAI_Stalker::transfer_item(CInventoryItem* item, CGameObject* old_owner, CGameObject* new_owner)
-{
-    Level().Post({ GE_TRADE_SELL, old_owner->ID(), GameEvent::Release{ item->object().ID() } });
-    Level().Post({ GE_TRADE_BUY, new_owner->ID(), GameEvent::Object{ item->object().ID() } });
-}
-
 IC void CAI_Stalker::buy_item_virtual(CTradeItem& item)
 {
     item.m_new_owner_id = ID();

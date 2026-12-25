@@ -272,7 +272,3 @@ void CActor::UpdateDefferedMessages()
             break;
     }
 }
-
-#ifdef DEBUG
-void CActor::DumpTasks() { Level().GameTaskManager().DumpTasks(); }
-#endif // DEBUG

@@ -7,9 +7,6 @@
 #include "xrCommon/xr_vector.h"
 #include "xrCore/_vector3d.h"
 #include "Include/xrRender/FactoryPtr.h"
-#ifdef DEBUG
-#include "xrCore/xrstring.h"
-#endif
 
 #include <span>
 
@@ -145,7 +142,4 @@ public:
     }
     // How many bytes from the start of the text fit into the width.
     u32 CutToWidth(float width, std::string_view text) const;
-#ifdef DEBUG
-    shared_str m_font_name;
-#endif
 };

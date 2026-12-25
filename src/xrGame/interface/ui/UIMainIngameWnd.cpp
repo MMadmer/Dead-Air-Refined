@@ -15,11 +15,6 @@
 #include "interface/ui/UIMotionIcon.h"
 #include "interface/ui/UIXmlInit.h"
 #include "interface/ui/UIPdaWnd.h"
-#ifdef DEBUG
-#include "item/attachable_item.h"
-#include "xrEngine/StringTable/StringTable.h"
-#include "xrEngine/xr_input.h"
-#endif
 #include "xrUICore/ScrollView/UIScrollView.h"
 #include "alife/game_news.h"
 #include "interface/ui/UIHudStatesWnd.h"
@@ -363,7 +358,6 @@ void CUIMainIngameWnd::SetWarningIconColor(EWarningIcons icon, const u32 cl)
     }
 }
 
-void CUIMainIngameWnd::TurnOffWarningIcon(EWarningIcons icon) { SetWarningIconColor(icon, 0x00ffffff); }
 void CUIMainIngameWnd::SetFlashIconState_(EFlashingIcons type, bool enable)
 {
     // Включаем анимацию требуемой иконки
@@ -414,12 +408,6 @@ void CUIMainIngameWnd::DestroyFlashingIcons()
     }
 
     m_FlashingIcons.clear();
-}
-
-void CUIMainIngameWnd::UpdateFlashingIcons()
-{
-    for (auto  it = m_FlashingIcons.begin(); it != m_FlashingIcons.end(); ++it)
-        it->second->Update();
 }
 
 void CUIMainIngameWnd::AnimateContacts(bool b_snd)

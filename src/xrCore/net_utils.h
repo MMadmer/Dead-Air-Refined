@@ -130,11 +130,9 @@ public:
     void r_vec4(Fvector4& A);
     void r_float(float& A) { r(&A, sizeof(A)); }
     void r_u64(u64& A) { r(&A, sizeof(A)); }
-    void r_s64(s64& A) { r(&A, sizeof(A)); }
     void r_u32(u32& A) { r(&A, sizeof(A)); }
     void r_s32(s32& A) { r(&A, sizeof(A)); }
     void r_u16(u16& A) { r(&A, sizeof(A)); }
-    void r_s16(s16& A) { r(&A, sizeof(A)); }
     void r_u8(u8& A) { r(&A, sizeof(A)); }
     void r_s8(s8& A) { r(&A, sizeof(A)); }
 
@@ -145,11 +143,9 @@ public:
     float r_float_q16(float min, float max);
     float r_float();
     u64 r_u64();
-    s64 r_s64();
     u32 r_u32();
     s32 r_s32();
     u16 r_u16();
-    s16 r_s16();
     u8 r_u8();
     s8 r_s8();
 
@@ -171,7 +167,6 @@ public:
     void skip_stringZ();
 
     void r_matrix(Fmatrix& M);
-    void r_clientID(ClientID& C);
 
 };
 

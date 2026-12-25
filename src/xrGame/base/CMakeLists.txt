@@ -32,9 +32,6 @@ xray_game_module(xrGameBase
     date_text.h
     date_time.cpp
     date_time.h
-    debug_text_tree.cpp
-    debug_text_tree.h
-    debug_text_tree_inline.h
     definitions.cpp
     definitions.h
     detail_path_manager_space.h
@@ -42,7 +39,6 @@ xray_game_module(xrGameBase
     detector_def.h
     factions.cpp
     factions.h
-    game_base_kill_type.h
     game_base_space.h
     game_event.cpp
     game_event.h
@@ -90,9 +86,7 @@ xray_game_module(xrGameBase
     object_manager.h
     object_manager_inline.h
     particle_params.h
-    pch_script.cpp
     pda_space.h
-    PHDebug.h
     property_storage.h
     property_storage_inline.h
     quadtree.h
@@ -118,7 +112,6 @@ xray_game_module(xrGameBase
     sight_manager_space.h
     stalker_decision_space.h
     stalker_movement_manager_space.h
-    static_cast_checked.hpp
     story_ids.h
     task_definitions.cpp
     task_definitions.h

@@ -65,8 +65,6 @@ public:
 
     [[nodiscard]] bool see_enemy_now() const;
     [[nodiscard]] bool see_enemy_now(const CEntityAlive* enemy) const;
-    [[nodiscard]] bool see_enemy_recently() const;
-    [[nodiscard]] bool see_enemy_recently(const CEntityAlive* enemy) const;
     [[nodiscard]] bool enemy_see_me_now() const;
 
     // вернуть количество врагов

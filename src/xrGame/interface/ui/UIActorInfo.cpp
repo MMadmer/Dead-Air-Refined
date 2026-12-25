@@ -144,38 +144,6 @@ void CUIActorInfoWnd::FillPointsInfo()
     UIMasterList->SetSelected(UIMasterList->GetItem(1));
 }
 
-void CUIActorInfoWnd::FillMasterPart(CUIXml* xml, const shared_str& key_name)
-{
-    CUIActorStaticticHeader* itm = xr_new<CUIActorStaticticHeader>(this);
-    string128 buff;
-    strconcat(sizeof(buff), buff, "actor_stats_wnd:master_part_", key_name.c_str());
-    itm->Init(xml, buff, 0);
-
-    if (key_name != "foo")
-    {
-        if (key_name == "reputation")
-        {
-            itm->m_text2->SetTextST(InventoryUtilities::GetReputationAsText(Actor()->Reputation()));
-            itm->m_text2->TextItemControl()->SetTextColor(InventoryUtilities::GetReputationColor(Actor()->Reputation()));
-        }
-        else
-        {
-            const s32 _totl = Actor()->StatisticMgr().GetSectionPoints(key_name);
-
-            if (_totl == -1)
-            {
-                itm->m_text2->SetTextST("");
-            }
-            else
-            {
-                xr_sprintf(buff, "%d", _totl);
-                itm->m_text2->SetTextST(buff);
-            }
-        }
-    }
-    UIMasterList->AddWindow(itm, true);
-}
-
 void CUIActorInfoWnd::FillPointsDetail(const shared_str& id)
 {
     UIDetailList->Clear();

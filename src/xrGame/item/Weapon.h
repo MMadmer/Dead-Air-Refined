@@ -537,7 +537,6 @@ public:
     virtual int ShotsFired() { return 0; }
     virtual int GetCurrentFireMode() { return 1; }
     //параметы оружия в зависимоти от его состояния исправности
-    float GetConditionDispersionFactor() const;
     float GetConditionMisfireProbability() const;
     virtual float GetConditionToShow() const override;
 

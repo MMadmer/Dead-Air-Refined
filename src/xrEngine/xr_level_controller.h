@@ -267,7 +267,6 @@ extern keyboard_key keyboards[];
 
 bool CanShareKey(const game_action& a, const game_action& b);
 
-pcstr IdToActionName(EGameActions id);
 EGameActions ActionNameToId(pcstr name, bool silent = false);
 game_action* ActionNameToPtr(pcstr name, bool silent = false);
 

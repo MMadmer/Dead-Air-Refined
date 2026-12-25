@@ -56,7 +56,6 @@ public:
     bool IsValid() const;
     void* Map(size_t offset = 0, size_t size = 0, bool read = false);
     void Unmap(bool doFlush = false);
-    VertexBufferHandle GetBufferHandle() const;
     void DiscardHostBuffer();
 
     void AddRef()
@@ -115,7 +114,6 @@ public:
     bool IsValid() const;
     void* Map(size_t offset = 0, size_t size = 0, bool read = false);
     void Unmap(bool doFlush = false);
-    IndexBufferHandle GetBufferHandle() const;
     void DiscardHostBuffer();
 
     void AddRef()
@@ -179,7 +177,6 @@ public:
 
     void* Map(size_t offset, size_t size, bool flush = false);
     void Unmap();
-    bool IsValid() const;
 
     void AddRef()
     {
@@ -218,7 +215,6 @@ public:
 
     void* Map(size_t offset, size_t size, bool flush = false);
     void Unmap();
-    bool IsValid() const;
 
     void AddRef()
     {

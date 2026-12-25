@@ -44,15 +44,9 @@ public:
     virtual void AddCall(CPHCondition* c, CPHAction* a) = 0;
     // `frame_ms`: how long the engine's part of the frame took.
     virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert, float frame_ms) = 0;
-#ifdef DEBUG
-    virtual u16 ObjectsNumber() = 0;
-    virtual u16 UpdateObjectsNumber() = 0;
-    virtual void OnRender() = 0;
-#endif
 };
 
 IPHWorld* physics_world();
 // `times`: of the game's frame, read as long as the world lives.
 void create_physics_world(CObjectSpace* os, IPhysicsObjects* objects, const FrameTimes& times);
 void destroy_physics_world();
-void destroy_object_space(CObjectSpace*& os);

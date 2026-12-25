@@ -66,9 +66,6 @@ CScriptThread::CScriptThread(CScriptEngine* scriptEngine, LPCSTR caNamespaceName
 
 CScriptThread::~CScriptThread()
 {
-#ifdef DEBUG
-    Msg("* Destroying script thread %s", script_name().c_str());
-#endif
 }
 bool CScriptThread::update()
 {
@@ -89,9 +86,6 @@ bool CScriptThread::update()
             if (l_iErrorCode != LUA_YIELD)
             {
                 m_active = false;
-#ifdef DEBUG
-                scriptEngine->script_log(LuaMessageType::Info, "Script %s is finished!", m_script_name.c_str());
-#endif
             }
             else
                 VERIFY2(!lua_gettop(lua()), "Do not pass any value to coroutine.yield()!");

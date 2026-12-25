@@ -110,24 +110,26 @@ public:
         bool empty{ true };
         SlotType type{ stReady };
 
-        // Which visibility pass last asked about this slot, and what it answered: every part of the slot shares the
-        // answer. One per render context, as the sun cascades and the lamps walk the slots side by side, each with
-        // a frustum of its own.
-        u32 vis_stamp[R__NUM_CONTEXTS]{};
-        u8 vis_result[R__NUM_CONTEXTS]{};
+        u8 place{}; // within its group
+        u16 group{};
         SlotPart G[dm_obj_in_slot];
 
         Slot() { vis.clear(); }
     };
-    static_assert(offsetof(Slot, vis_stamp) <= 64);
+    static_assert(offsetof(Slot, G) <= 64);
 
     // dm_cache1_count x dm_cache1_count slots together.
     struct SlotGroup
     {
-        Bounds vis;
-        bool empty{ true };
-        SlotGroup() { vis.clear(); }
+        CullBoxes boxes; // of the slots
+        u16 filled{}; // a bit per slot that is not empty
+
+        // Which visibility pass last asked about the slots, and which of them it sees. One per render context, as the
+        // sun cascades and the lamps walk the slots side by side, each with a frustum of its own.
+        u16 seen[R__NUM_CONTEXTS]{};
+        u32 stamp[R__NUM_CONTEXTS]{};
     };
+    static_assert(dm_cache1_count * dm_cache1_count == CullBoxes::COUNT);
 
     using VisiblePartVec = xr_vector<VisiblePart>;
     using vis_list = xr_vector<VisiblePartVec>;
@@ -183,6 +185,7 @@ public:
     xrXRC xrc;
     //AVO: detail draw radius
     xr_vector<SlotGroup> m_groups; // dm_cache1_line x dm_cache1_line
+    xr_vector<CullBoxes> m_group_boxes; // of the groups, sixteen to each
     xr_vector<Slot*> m_grid; // dm_cache_line x dm_cache_line, moving with the camera
     Slot*& cell(int x, int z) { return m_grid[size_t(z) * dm_cache_line + x]; }
     xr_vector<Slot*> cache_task; // non-unpacked slots
@@ -257,7 +260,6 @@ public:
     void cache_Task(int gx, int gz, Slot* D);
     Slot* cache_Query(int sx, int sz);
     void cache_Decompress(Slot* D);
-    BOOL cache_Validate();
     // cache grid to world
     int cg2w_X(int x) { return cache_cx - dm_size + x; }
     int cg2w_Z(int z) { return cache_cz - dm_size + (dm_cache_line - 1 - z); }

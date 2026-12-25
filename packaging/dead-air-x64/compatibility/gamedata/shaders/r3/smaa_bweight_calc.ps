@@ -3,8 +3,8 @@
 ------------------------------------------------------------------
 SMAA 1x, pass 2/3: blending weight calculation
 Ported from IX-Ray 1.6 stcop (d3d11/smaa_bweight_calc.ps.hlsl).
-Reads the edge mask ($user$smaa_edges) and the two baked lookup
-tables (area 160x560 R8G8, search 64x16 R8 - see smaa_luts.h),
+Reads the edge mask ($user$smaa_edges) and the two lookup tables
+(area 160x560 R8G8, search 64x16 R8: textures\shaders\smaa_*.dds),
 writes per-pixel blend weights into $user$smaa_blend. The target
 must be cleared to zero before the pass (phase_smaa does).
 ------------------------------------------------------------------

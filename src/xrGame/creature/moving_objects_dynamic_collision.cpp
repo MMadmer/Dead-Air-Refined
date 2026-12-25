@@ -222,16 +222,6 @@ bool moving_objects::collided_dynamic(
 bool moving_objects::collided_dynamic(moving_object* object0, const Fvector& position0, moving_object* object1,
     const Fvector& position1, possible_actions& action) const
 {
-#ifdef DEBUG
-    COLLISIONS::const_iterator I = m_collisions.begin();
-    COLLISIONS::const_iterator E = m_collisions.end();
-    for (; I != E; ++I)
-    {
-        VERIFY(!already_wait(object0));
-        VERIFY(!already_wait(object1));
-    }
-#endif // DEBUG
-
     boxes current;
     if (!collided_dynamic(object0, position0, object1, position1, current))
         return (false);

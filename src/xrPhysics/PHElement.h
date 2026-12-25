@@ -132,9 +132,6 @@ public:
     void set_BoxMass(const Fobb& box, float mass) override;
     void setMass(float M) override;
     float getMass() override { return m_mass.amount; }
-    void ResetMass(float density);
-    void CutVelocity(float l_limit, float a_limit);
-
     // Rest
     void Disable();
     void Enable() override;
@@ -220,9 +217,6 @@ public:
     CPhysicsShell* PhysicsShell() override;
     CPHShell* PHShell() { return m_shell; }
     void set_ParentElement(CPhysicsElement* p) override { m_parent_element = static_cast<CPHElement*>(p); }
-#ifdef DEBUG
-    CPhysicsElement* parent_element() override { return m_parent_element; }
-#endif
     void SetShell(CPHShell* p);
     // `none` while the solver does not hold it.
     Solver::BodyId body() const { return m_body; }
@@ -253,11 +247,6 @@ public:
     void RunSimulation();
     void RunSimulation(const Fmatrix& start_from);
     void GetAnimBonePos(Fmatrix& bp);
-
-#ifdef DEBUG
-    void dbg_draw_velocity(float scale, u32 color) override;
-    void dbg_draw_geometry(float scale, u32 color, Flags32 flags = Flags32().assign(0)) const override;
-#endif
 
 private:
     bool simulated() const { return m_body != Solver::BodyId::none; }

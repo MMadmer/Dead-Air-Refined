@@ -107,7 +107,6 @@ public:
     void PlaySound(pcstr alias, const Fvector& position, const IGameObject* parent,
         bool hud_mode, bool looped = false, u8 index = u8(-1));
 
-    void StopSound(pcstr alias);
     void StopAllSounds();
 
     void LoadSound(pcstr section, pcstr line, pcstr alias, bool exclusive = false, HudSoundUse use = {});

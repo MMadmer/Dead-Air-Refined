@@ -309,16 +309,6 @@ CUITabButton* CUITabControl::GetButtonByIndex(u32 index) const
     return m_TabsArr[index];
 }
 
-void CUITabControl::ResetTab()
-{
-    for (u32 i = 0; i < m_TabsArr.size(); ++i)
-    {
-        m_TabsArr[i]->SetButtonState(CUIButton::BUTTON_NORMAL);
-    }
-    m_sPushedId = "";
-    m_sPrevPushedId = "";
-}
-
 void CUITabControl::Enable(bool status)
 {
     for (u32 i = 0; i < m_TabsArr.size(); ++i)

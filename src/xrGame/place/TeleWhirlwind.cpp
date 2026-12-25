@@ -72,7 +72,6 @@ void CTeleWhirlwind::draw_out_impact(Fvector& dir, float& val)
 
 bool CTeleWhirlwind::is_relevant(CPhysicsShellHolder& obj) const { return !obj.getDestroy(); }
 
-void CTeleWhirlwind::play_destroy(CTeleWhirlwindObject* obj) {}
 CTeleWhirlwindObject::CTeleWhirlwindObject()
 {
     m_telekinesis = nullptr;

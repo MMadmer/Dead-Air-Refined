@@ -89,7 +89,6 @@ void CTexture::release_surface_views()
 
 void CTexture::surface_set(gvk::Resource* surf)
 {
-
     // A surface set from outside is no streamed chain any more: the tail kept beside it goes, and so does a file
     // on its way (it would take the surface's place).
     if (m_stream.load(std::memory_order_relaxed) || m_tail || m_filePending.load(std::memory_order_relaxed))
@@ -758,12 +757,6 @@ void CTexture::Load()
 
 void CTexture::Unload()
 {
-#ifdef DEBUG
-    string_path msg_buff;
-    xr_sprintf(msg_buff, sizeof(msg_buff), "* Unloading texture [%s] pSurface RefCount =", cName.c_str());
-    _SHOW_REF(msg_buff, pSurface);
-#endif // DEBUG
-
     flags.bLoaded = FALSE;
     da_texture_stream_unloaded();
     m_askedTop.store(0, std::memory_order_relaxed);
@@ -825,60 +818,10 @@ void CTexture::desc_update()
     }
 }
 
-gvk::Usage CTexture::GetUsage()
-{
-    gvk::Usage res = gvk::USAGE_DEFAULT;
-
-    if (pSurface)
-    {
-        gvk::ResourceDimension type;
-        pSurface->GetType(&type);
-        switch (type)
-        {
-        case gvk::RESOURCE_DIMENSION_TEXTURE1D:
-        {
-            gvk::Texture1D* T = (gvk::Texture1D*)pSurface;
-            gvk::Texture1DDesc descr;
-            T->GetDesc(&descr);
-            res = descr.Usage;
-        }
-        break;
-
-        case gvk::RESOURCE_DIMENSION_TEXTURE2D:
-        {
-            gvk::Texture2D* T = (gvk::Texture2D*)pSurface;
-            gvk::Texture2DDesc descr;
-            T->GetDesc(&descr);
-            res = descr.Usage;
-        }
-        break;
-
-        case gvk::RESOURCE_DIMENSION_TEXTURE3D:
-        {
-            gvk::Texture3D* T = (gvk::Texture3D*)pSurface;
-            gvk::Texture3DDesc descr;
-            T->GetDesc(&descr);
-            res = descr.Usage;
-        }
-        break;
-
-        default: VERIFY(!"Unknown texture format???");
-        }
-    }
-
-    return res;
-}
-
 void CTexture::video_Play(BOOL looped, u32 _time)
 {
     if (pTheora)
         pTheora->Play(looped, (_time != 0xFFFFFFFF) ? (m_play_time = _time) : da_media_time());
-}
-
-void CTexture::video_Pause(BOOL state) const
-{
-    if (pTheora)
-        pTheora->Pause(state);
 }
 
 void CTexture::video_Stop() const

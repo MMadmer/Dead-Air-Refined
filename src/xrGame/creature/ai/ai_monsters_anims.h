@@ -10,10 +10,6 @@
 
 #include "Include/xrRender/KinematicsAnimated.h"
 
-#ifdef DEBUG
-#include "base/ai_debug.h"
-#endif
-
 using ANIM_VECTOR = xr_vector<MotionID>;
 
 class CAniVector
@@ -42,10 +38,6 @@ public:
         {
             strconcat(sizeof(S), S, caBaseName, caBaseNames[i]);
             A[i] = tpKinematics->ID_Cycle_Safe(S);
-#ifdef DEBUG
-            if (A[i] && psAI_Flags.test(aiAnimation))
-                Msg("* Loaded animation %s", S);
-#endif
         }
     }
 };

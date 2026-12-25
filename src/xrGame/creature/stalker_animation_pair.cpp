@@ -20,10 +20,6 @@
 #include "player/step_manager.h"
 #include "xrCore/MotionFlags.h"
 
-#ifdef DEBUG
-#include "base/PHDebug.h"
-#endif
-
 void CStalkerAnimationPair::synchronize(
     IKinematicsAnimated* skeleton_animated, const CStalkerAnimationPair& stalker_animation) const
 {
@@ -87,9 +83,6 @@ void CStalkerAnimationPair::play(IKinematicsAnimated* skeleton_animated, PlayCal
     if (actual())
     {
 
-#ifdef DEBUG
-        m_just_started = false;
-#endif // DEBUG
         return;
     }
 
@@ -98,10 +91,6 @@ void CStalkerAnimationPair::play(IKinematicsAnimated* skeleton_animated, PlayCal
         m_array_animation.invalidate();
         m_array = nullptr;
     }
-
-#ifdef DEBUG
-    m_just_started = true;
-#endif // DEBUG
 
     if (!global_animation())
     {
@@ -137,41 +126,7 @@ void CStalkerAnimationPair::play(IKinematicsAnimated* skeleton_animated, PlayCal
 
     if (m_step_dependence)
         m_object->CStepManager::on_animation_start(animation(), blend());
-
-#ifdef DEBUG
-    if (psAI_Flags.is(aiAnimation))
-    {
-        CMotionDef* motion = skeleton_animated->LL_GetMotionDef(animation());
-        VERIFY(motion);
-        LPCSTR name = skeleton_animated->LL_MotionDefName_dbg(animation()).first;
-        Msg("%6d [%s][%s][%s][%d][%c][%c][%c][%f][%f][%f]", Device.dwTimeGlobal, m_object_name, m_animation_type_name,
-            name, motion->bone_or_part, (!(motion->flags & esmStopAtEnd)) ? '+' : '-',
-            use_animation_movement_control ? '+' : '-', local_animation ? '+' : '-',
-            VPUSH((m_target_matrix ? m_target_matrix->c : m_object->XFORM().c)));
-    }
-#endif
 }
-
-#ifdef DEBUG
-std::pair<LPCSTR, LPCSTR>* CStalkerAnimationPair::blend_id(
-    IKinematicsAnimated* skeleton_animated, std::pair<LPCSTR, LPCSTR>& result) const
-{
-    if (!blend())
-        return (nullptr);
-
-    u32 bone_part_id = 0;
-    if (!global_animation())
-        bone_part_id = blend()->bone_or_part;
-
-    const u32 part_blends_num = skeleton_animated->LL_PartBlendsCount(bone_part_id);
-    if (part_blends_num < 2)
-        return (nullptr);
-    const u32 part_blend = part_blends_num - 2;
-    const BlendRef b = skeleton_animated->LL_PartBlend(bone_part_id, part_blend);
-    result = skeleton_animated->LL_MotionDefName_dbg(b->motionID);
-    return (&result);
-}
-#endif // DEBUG
 
 void CStalkerAnimationPair::select_animation(const ANIM_VECTOR& array, const ANIMATION_WEIGHTS* weights)
 {

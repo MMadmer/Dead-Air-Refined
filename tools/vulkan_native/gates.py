@@ -16,7 +16,7 @@ REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 BUILD = os.path.join(REPO, "build", "ninja-x64")
 PROGRAM = os.path.join(REPO, "bin", "x64", "Release", "xrEngine.exe")
 # The DirectX modules of gate 4 (modules_gate.py): the engine's modules name none. NVIDIA's driver interface
-# (nvapi64.dll) is no DirectX: DLSS frame generation loads it to tell the GeForce RTX it unlocks.
+# (nvapi64.dll) is no DirectX: Streamline loads it.
 ENGINE_FORBIDDEN = ("d3d9.dll", "d3d10.dll", "d3d11.dll", "d3d12.dll", "dxgi.dll", "d3dcompiler_47.dll", "dxil.dll",
                     "dxcore.dll", "amd_ags_x64.dll", "dstorage.dll")
 
@@ -28,8 +28,8 @@ FORBIDDEN_IMPORTS = ("d3d9.dll", "d3d10.dll", "d3d11.dll", "d3d12.dll", "dxgi.dl
 # The translation units of the renderer and of the three libraries of its own.
 UNIT_TARGETS = re.compile(r"(?i)/(?:xrRender(?:Backend|Scene)?|xrVulkanCore|xrVulkanShader|xrVulkanImage)\.dir/")
 INCLUDE_LINE = re.compile(r'\s*#\s*include\s*[<"]([^>"]+)[>"]')
-# The shader compiler's interface is COM, and DLSS frame generation asks NVIDIA which card it has.
-MAY_REACH = {"src/Layers/Vulkan/Shader/gvk_shader_compile.cpp", "src/Layers/Vulkan/Platform/Windows/da_streamline.cpp"}
+# The shader compiler's interface is COM.
+MAY_REACH = {"src/Layers/Vulkan/Shader/gvk_shader_compile.cpp"}
 
 
 def ninja_path():

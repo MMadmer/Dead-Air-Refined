@@ -106,8 +106,6 @@ private:
     void SetChoice(int choice);
     void SetStatus(const xr_string& text);
 
-    void OnTab(CUIWindow*, void*);
-    void OnCategory(CUIWindow*, void*);
     void OnClose(CUIWindow*, void*);
     void OnChoiceA(CUIWindow*, void*);
     void OnChoiceB(CUIWindow*, void*);

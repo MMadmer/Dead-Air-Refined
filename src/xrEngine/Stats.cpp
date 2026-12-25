@@ -8,18 +8,12 @@
 #include "Render.h"
 #include "xr_object.h"
 
-#include "Include/xrRender/DrawUtils.h" // for CStats::OnRender
 #include "xr_input.h"
 #include "PerformanceAlert.hpp"
 #include "xrCore/Threading/TaskManager.hpp"
 
 int g_ErrorLineCount = 15;
 Flags32 g_stats_flags = {};
-
-CStatTimer gTestTimer0;
-CStatTimer gTestTimer1;
-CStatTimer gTestTimer2;
-CStatTimer gTestTimer3;
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -83,11 +77,6 @@ static void DumpSoundStatistics(IGameFont& font)
 
 void CStats::Show()
 {
-    gTestTimer0.FrameEnd();
-    gTestTimer1.FrameEnd();
-    gTestTimer2.FrameEnd();
-    gTestTimer3.FrameEnd();
-
     auto& font = *statsFont;
     PerformanceAlert alertInstance(font.GetHeight(), {300, 300});
     auto alertPtr = g_bDisableRedText ? nullptr : &alertInstance;
@@ -114,10 +103,6 @@ void CStats::Show()
         font.OutSkip();
         pInput->DumpStatistics(font, alertPtr);
         font.OutSkip();
-        font.OutNext("TEST 0:      %2.2fms, %d", gTestTimer0.result, gTestTimer0.count);
-        font.OutNext("TEST 1:      %2.2fms, %d", gTestTimer1.result, gTestTimer1.count);
-        font.OutNext("TEST 2:      %2.2fms, %d", gTestTimer2.result, gTestTimer2.count);
-        font.OutNext("TEST 3:      %2.2fms, %d", gTestTimer3.result, gTestTimer3.count);
     }
     if (psDeviceFlags.test(rsCameraPos))
     {
@@ -127,16 +112,6 @@ void CStats::Show()
         font.Out(10, 600, "CAMERA POSITION:  [%3.2f,%3.2f,%3.2f]", VPUSH(Device.vCameraPosition));
         font.SetHeight(refHeight);
     }
-#ifdef DEBUG
-    if (!g_bDisableRedText && errors.size() && g_bShowRedText)
-    {
-        font.SetColor(color_rgba(255, 16, 16, 191));
-        font.OutSet(400, 0);
-
-        for (u32 it = (u32)_max(int(0), (int)errors.size() - g_ErrorLineCount); it < errors.size(); it++)
-            font.OutNext("%s", errors[it].c_str());
-    }
-#endif
     font.OnRender();
 
     if (psDeviceFlags.test(rsShowFPS))
@@ -156,10 +131,6 @@ void CStats::Show()
             0));
         fpsGraph->OnRender();
     }
-    gTestTimer0.FrameStart();
-    gTestTimer1.FrameStart();
-    gTestTimer2.FrameStart();
-    gTestTimer3.FrameStart();
 }
 
 void CStats::OnDeviceCreate()
@@ -177,17 +148,6 @@ void CStats::OnDeviceCreate()
     fpsGraph->AddMarker(CStatGraph::EStyle::stHor, 60, color_xrgb(128, 128, 128)); // Max
     fpsGraph->AddMarker(CStatGraph::EStyle::stHor, 30, color_xrgb(70, 70, 70)); // Mid
     fpsGraph->SetMinMax(0.0f, 100.0f, 500);
-
-#ifdef DEBUG
-    if (!g_bDisableRedText)
-    {
-        auto cb = [](void* ctx, const char* s) {
-            auto& stats = *static_cast<CStats*>(ctx);
-            stats.FilteredLog(s);
-        };
-        SetLogCB(LogCallback(+cb, this));
-    }
-#endif
 }
 
 void CStats::OnDeviceDestroy()
@@ -200,54 +160,7 @@ void CStats::OnDeviceDestroy()
     fpsGraph = nullptr;
 }
 
-void CStats::FilteredLog(const char* s)
-{
-    if (s && s[0] == '!' && s[1] == ' ')
-        errors.push_back(shared_str(s));
-}
-
 void CStats::OnRender()
 {
 // XXX: move to xrSound
-#ifdef DEBUG
-    if (g_stats_flags.is(st_sound))
-    {
-        GEnv.DU->EnsureDeviceResources();
-        CSound_stats_ext snd_stat_ext;
-        GEnv.Sound->statistic(nullptr, &snd_stat_ext);
-        auto _I = snd_stat_ext.items.begin();
-        auto _E = snd_stat_ext.items.end();
-        for (; _I != _E; ++_I)
-        {
-            const CSound_stats_ext::SItem& item = *_I;
-            if (item._3D)
-            {
-                GEnv.DU->DrawCross(item.params.position, 0.5f, 0xFF0000FF, true);
-                if (g_stats_flags.is(st_sound_min_dist))
-                    GEnv.DU->DrawSphere(
-                        Fidentity, item.params.position, item.params.min_distance, 0x400000FF, 0xFF0000FF, true, true);
-                if (g_stats_flags.is(st_sound_max_dist))
-                    GEnv.DU->DrawSphere(
-                        Fidentity, item.params.position, item.params.max_distance, 0x4000FF00, 0xFF008000, true, true);
-
-                xr_string out_txt = (out_txt.size() && g_stats_flags.is(st_sound_info_name)) ? item.name.c_str() : "";
-
-                if (IGameObject* owner = g_objects.find(item.game_object))
-                {
-                    if (g_stats_flags.is(st_sound_ai_dist))
-                        GEnv.DU->DrawSphere(Fidentity, item.params.position, item.params.max_ai_distance,
-                            0x80FF0000, 0xFF800000, true, true);
-                    if (g_stats_flags.is(st_sound_info_object))
-                    {
-                        out_txt += " (";
-                        out_txt += owner->cNameSect().c_str();
-                        out_txt += ")";
-                    }
-                }
-                if (g_stats_flags.is_any(st_sound_info_name | st_sound_info_object) && item.name.size())
-                    GEnv.DU->OutText(item.params.position, out_txt.c_str(), 0xFFFFFFFF, 0xFF000000);
-            }
-        }
-    }
-#endif
 }

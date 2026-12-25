@@ -274,9 +274,3 @@ Fvector CHelicopter::GetCurrVelocityVec()
 {
     return m_flight.body.now().course().normalize_safe();
 }
-
-#ifdef DEBUG
-void CHelicopter::OnRender()
-{
-}
-#endif

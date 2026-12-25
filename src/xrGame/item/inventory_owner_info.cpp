@@ -17,10 +17,6 @@
 #include "base/known_infos.h"
 #include "alife/PhraseScript.h"
 
-#ifdef DEBUG
-#include "base/ai_debug.h"
-#endif
-
 void CInventoryOwner::OnEvent(const GameEvent& event)
 {
     switch (event.type)
@@ -44,11 +40,6 @@ bool CInventoryOwner::OnReceiveInfo(shared_str info_id) const
     if (!m_known_info_registry->registry().objects().Add(info_id))
         return false;
 
-#ifdef DEBUG
-    if (psAI_Flags.test(aiInfoPortion))
-        Msg("[%s] Received Info [%s]", Name(), info_id.c_str());
-#endif
-
     //Запустить скриптовый callback
     const CGameObject* pThisGameObject = smart_cast<const CGameObject*>(this);
     VERIFY(pThisGameObject);
@@ -62,28 +53,11 @@ bool CInventoryOwner::OnReceiveInfo(shared_str info_id) const
 
     return true;
 }
-#ifdef DEBUG
-void CInventoryOwner::DumpInfo() const
-{
-    const KnownInfos& known_info = m_known_info_registry->registry().objects();
-
-    Msg("------------------------------------------");
-    Msg("Start KnownInfo dump for [%s]", Name());
-    for (size_t i = 0; i < known_info.Size(); ++i)
-        Msg("known info[%zu]:%s", i, known_info[i].c_str());
-    Msg("------------------------------------------");
-}
-#endif
 
 void CInventoryOwner::OnDisableInfo(shared_str info_id) const
 {
     VERIFY(info_id.size());
 //удалить запись из реестра
-
-#ifdef DEBUG
-    if (psAI_Flags.test(aiInfoPortion))
-        Msg("[%s] Disabled Info [%s]", Name(), info_id.c_str());
-#endif
 
     m_known_info_registry->registry().objects().Remove(info_id);
 }

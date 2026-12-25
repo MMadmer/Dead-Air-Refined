@@ -254,10 +254,6 @@ public:
     IC bool check_vertex_in_direction(u32 start_vertex_id, const Fvector& start_position, u32 finish_vertex_id) const;
     IC u32 check_position_in_direction(
         u32 start_vertex_id, const Fvector& start_position, const Fvector& finish_position) const;
-    float check_position_in_direction(u32 start_vertex_id, const Fvector& start_position,
-        const Fvector& finish_position, const float max_distance) const;
-    float mark_nodes_in_direction(u32 start_vertex_id, const Fvector& start_position, const Fvector& direction,
-        float distance, xr_vector<u32>& vertex_stack, xr_vector<bool>* vertex_marks) const;
     float mark_nodes_in_direction(u32 start_vertex_id, const Fvector& start_position, u32 finish_node,
         xr_vector<u32>& vertex_stack, xr_vector<bool>* vertex_marks) const;
     float mark_nodes_in_direction(u32 start_vertex_id, const Fvector& start_position, const Fvector& finish_point,
@@ -290,12 +286,6 @@ public:
     IC bool valid_vertex_position(const Fvector& position) const;
     bool neighbour_in_direction(const Fvector& direction, u32 start_vertex_id) const;
 };
-
-#if defined(DEBUG)
-extern BOOL g_bDebugNode;
-extern u32 g_dwDebugNodeSource;
-extern u32 g_dwDebugNodeDest;
-#endif
 
 #include "xrAICore/Navigation/level_graph_inline.h"
 #include "xrAICore/Navigation/level_graph_vertex_inline.h"

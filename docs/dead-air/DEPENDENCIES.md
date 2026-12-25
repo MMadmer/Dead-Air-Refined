@@ -94,11 +94,10 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 
 | Component | Version or revision | Notes |
 | --- | --- | --- |
-| parallel-hashmap | 2.1.0 | Swiss-table containers used by engine lookup structures. |
+| parallel-hashmap | 2.1.0 | Swiss-table containers used by engine lookup structures: `phmap.h` and what it includes, without the B-trees and the dump. |
 | DirectXMesh | may2026 `8c6fdb1c` | The vertex-declaration helpers of `FlexibleVertexFormat.h` (MIT), ported into `src/Layers/Vulkan/Core/gvk_vertex.h`; nothing of the library itself is vendored. |
 | Zstandard, the decoder alone | 1.5.7 | Plain files under `Externals/zstd` (BSD): unpacks the records of an update pack and of a bundle's pack. The packing side is Python's `zstandard` package on the release machine. |
 | Jolt Physics | 5.7.0 (`cf16769b`) | Plain files under `Externals/jolt` (MIT; its README: what was taken, how it is built): the solver of `src/xrPhysics/Solver`. Unmodified, compiled for the x64 baseline, one sequence of roundings under every compiler. |
-| NVAPI | `51e5aae4b` | Pinned public SDK headers and x64 import library. |
 | Khronos Vulkan-Headers | `v1.4.372` (`VK_HEADER_VERSION 372`, tag archive from https://github.com/KhronosGroup/Vulkan-Headers) | Plain files under `Externals/Vulkan-Headers` (`include/vulkan`, `include/vk_video`, `LICENSE.md`: Apache-2.0 / MIT): the C headers, unmodified, without the C++ bindings (`*.hpp`, `*.cppm`); the include directory of `xrVulkanCore`, published to every target that links it. SDL keeps its bundled copy for its own sources. |
 
 ## Built and packaged x64 libraries

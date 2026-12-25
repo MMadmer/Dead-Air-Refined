@@ -108,55 +108,6 @@ void CLevelGraph::choose_point(const Fvector& start_point, const Fvector& finish
     }
 }
 
-float CLevelGraph::check_position_in_direction(
-    u32 start_vertex_id, const Fvector& start_position, const Fvector& finish_position, const float max_distance) const
-{
-    SContour _contour;
-    const_iterator I, E;
-    int saved_index, iPrevIndex = -1, iNextNode;
-    Fvector start_point = start_position, temp_point = start_position, finish_point = finish_position;
-    float fCurDistance = 0.f, fDistance = start_position.distance_to_xz(finish_position);
-    u32 dwCurNode = start_vertex_id;
-
-    while (!inside(vertex(dwCurNode), finish_position) && (fCurDistance < (fDistance + EPS_L)))
-    {
-        begin(dwCurNode, I, E);
-        saved_index = -1;
-        contour(_contour, dwCurNode);
-        for (; I != E; ++I)
-        {
-            iNextNode = value(dwCurNode, I);
-            if (valid_vertex_id(iNextNode) && (iPrevIndex != iNextNode))
-                choose_point(start_point, finish_point, _contour, iNextNode, temp_point, saved_index);
-        }
-
-        if (saved_index > -1)
-        {
-            fCurDistance = start_point.distance_to_xz(temp_point);
-            iPrevIndex = dwCurNode;
-            dwCurNode = saved_index;
-        }
-        else
-            return (max_distance);
-    }
-
-    if (inside(vertex(dwCurNode), finish_position) &&
-        (_abs(vertex_plane_y(*vertex(dwCurNode), finish_position.x, finish_position.z) - finish_position.y) < .5f))
-        return (start_point.distance_to_xz(finish_position));
-    else
-        return (max_distance);
-}
-
-float CLevelGraph::mark_nodes_in_direction(u32 start_vertex_id, const Fvector& start_position,
-    const Fvector& tDirection, float fDistance, xr_vector<u32>& tpaStack, xr_vector<bool>* tpaMarks) const
-{
-    Fvector finish_point, direction = tDirection;
-    direction.normalize();
-    finish_point.mul(direction, fDistance);
-    finish_point.add(start_position);
-    return (mark_nodes_in_direction(start_vertex_id, start_position, finish_point, tpaStack, tpaMarks));
-}
-
 float CLevelGraph::mark_nodes_in_direction(u32 start_vertex_id, const Fvector& start_position, u32 finish_vertex_id,
     xr_vector<u32>& tpaStack, xr_vector<bool>* tpaMarks) const
 {
@@ -432,9 +383,6 @@ bool CLevelGraph::create_straight_path(u32 start_vertex_id, const Fvector2& star
                     continue;
 
                 Fvector2 next1, next2;
-#ifdef DEBUG
-                next1 = next2 = Fvector2().set(0.f, 0.f);
-#endif
                 Fvector tIntersectPoint;
 
                 switch (I)

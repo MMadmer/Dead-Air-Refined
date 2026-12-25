@@ -167,18 +167,6 @@ public:
 // CStalkerActionGetDistance
 //////////////////////////////////////////////////////////////////////////
 
-class CStalkerActionGetDistance : public CStalkerActionCombatBase
-{
-protected:
-    using inherited = CStalkerActionCombatBase;
-
-public:
-    CStalkerActionGetDistance(CAI_Stalker* object, LPCSTR action_name = "");
-    void initialize() override;
-    void execute() override;
-    void finalize() override;
-};
-
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionDetourEnemy
 //////////////////////////////////////////////////////////////////////////
@@ -198,22 +186,6 @@ public:
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionSearchEnemy
 //////////////////////////////////////////////////////////////////////////
-
-class CStalkerActionSearchEnemy : public CStalkerActionCombatBase
-{
-private:
-    const CCoverPoint* m_enemy_cover;
-    u32 m_last_hit_time;
-
-protected:
-    using inherited = CStalkerActionCombatBase;
-
-public:
-    CStalkerActionSearchEnemy(CAI_Stalker* object, LPCSTR action_name = "");
-    void initialize() override;
-    void execute() override;
-    void finalize() override;
-};
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionPostCombatWait

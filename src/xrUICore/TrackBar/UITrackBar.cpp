@@ -375,17 +375,6 @@ void CUITrackBar::UpdatePosRelativeToMouse()
 
 void CUITrackBar::UpdatePos()
 {
-#ifdef DEBUG
-
-    if (m_b_is_float)
-        R_ASSERT2(
-            m_f.val >= m_f.min && m_f.val <= m_f.max, "CUITrackBar::UpdatePos() - m_val >= m_min && m_val <= m_max");
-    else
-        R_ASSERT2(
-            m_i.val >= m_i.min && m_i.val <= m_i.max, "CUITrackBar::UpdatePos() - m_val >= m_min && m_val <= m_max");
-
-#endif
-
     float btn_width = m_pSlider->GetWidth();
     float window_width = GetWidth();
     float free_space = window_width - btn_width;

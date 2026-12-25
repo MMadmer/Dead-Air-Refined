@@ -267,16 +267,6 @@ bool CMonsterEnemyManager::see_enemy_now(const CEntityAlive* enemy) const
     return monster->memory().visual().visible_right_now(enemy);
 }
 
-bool CMonsterEnemyManager::see_enemy_recently() const
-{
-    return see_enemy_recently(enemy);
-}
-
-bool CMonsterEnemyManager::see_enemy_recently(const CEntityAlive* enemy) const
-{
-    return monster->memory().visual().visible_now(enemy);
-}
-
 bool CMonsterEnemyManager::enemy_see_me_now() const
 {
     if (Actor() == enemy)

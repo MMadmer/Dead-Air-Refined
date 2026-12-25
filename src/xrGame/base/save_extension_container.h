@@ -85,5 +85,4 @@ enum class UpdateResult
 void set_loaded_chunks(ChunkList chunks);
 void clear_loaded_chunks();
 [[nodiscard]] ChunkSnapshot snapshot_loaded_chunks();
-[[nodiscard]] bool copy_loaded_chunk(u32 type, Chunk& result);
 }

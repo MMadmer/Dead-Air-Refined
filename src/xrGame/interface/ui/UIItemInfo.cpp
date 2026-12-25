@@ -215,13 +215,6 @@ void CUIItemInfo::Update()
     inherited::Update();
 }
 
-void CUIItemInfo::InitItemInfo(Fvector2 pos, Fvector2 size, LPCSTR xml_name)
-{
-    inherited::SetWndPos(pos);
-    inherited::SetWndSize(size);
-    InitItemInfo(xml_name);
-}
-
 void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem, u32 item_price, LPCSTR trade_tip)
 {
     if (!pCellItem)

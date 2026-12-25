@@ -36,10 +36,6 @@ void dxRender_Visual::Release() {}
 
 void dxRender_Visual::Load(const char* N, IReader* data, u32)
 {
-#ifdef DEBUG
-    dbg_name = N;
-#endif
-
     // header
     VERIFY(data);
     ogf_header hdr;
@@ -85,8 +81,5 @@ void dxRender_Visual::Copy(dxRender_Visual* pFrom)
     PCOPY(shader);
     PCOPY(vis);
     PCOPY(level_shader);
-#ifdef DEBUG
-    PCOPY(dbg_name);
-#endif
 }
 } // namespace xray::render

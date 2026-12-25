@@ -10,29 +10,6 @@ void forget(const CTexture* texture);
 
 void fix_texture_name(pstr fn);
 
-void simplify_texture(string_path& fn)
-{
-    static const bool iamGameDesigner = strstr(Core.Params, "-game_designer");
-    if (iamGameDesigner)
-    {
-        if (strstr(fn, "$user"))
-            return;
-        if (strstr(fn, "ui" DELIMITER))
-            return;
-        if (strstr(fn, "lmap#"))
-            return;
-        if (strstr(fn, "act" DELIMITER))
-            return;
-        if (strstr(fn, "fx" DELIMITER))
-            return;
-        if (strstr(fn, "glow" DELIMITER))
-            return;
-        if (strstr(fn, "map" DELIMITER))
-            return;
-        xr_strcpy(fn, "ed" DELIMITER "ed_not_existing_texture");
-    }
-}
-
 SState* CResourceManager::_CreateState(SimulatorStates& state_code)
 {
     // Search equal state-code
@@ -231,10 +208,6 @@ CTexture* CResourceManager::_CreateTexture(LPCSTR _Name, bool load)
     xr_strcpy(Name, _Name); //. andy if (strext(Name)) *strext(Name)=0;
     fix_texture_name(Name);
 
-#ifdef DEBUG
-    simplify_texture(Name);
-#endif //	DEBUG
-
     // ***** first pass - search already loaded texture
     pstr N = pstr(Name);
     const bool wanted = load && Device.b_is_Ready && !bDeferredLoad;
@@ -285,21 +258,6 @@ void CResourceManager::_DeleteTexture(const CTexture* T)
     }
     Msg("! ERROR: Failed to find texture surface '%s'", T->cName.c_str());
 }
-
-#ifdef DEBUG
-void CResourceManager::DBG_VerifyTextures()
-{
-    map_Texture::iterator I = m_textures.begin();
-    map_Texture::iterator E = m_textures.end();
-    for (; I != E; ++I)
-    {
-        R_ASSERT(I->first);
-        R_ASSERT(I->second);
-        R_ASSERT(I->second->cName);
-        R_ASSERT(0 == xr_strcmp(I->first, I->second->cName.c_str()));
-    }
-}
-#endif
 
 bool cmp_tl(const std::pair<u32, ref_texture>& _1, const std::pair<u32, ref_texture>& _2)
 {

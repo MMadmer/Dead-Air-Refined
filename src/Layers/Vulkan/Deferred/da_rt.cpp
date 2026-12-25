@@ -60,10 +60,6 @@ void da_rt_frame_begin()
 
 bool da_rt_live(RtEffect effect) { return effect < RtEffect::Count && g_rt_latch.live[u32(effect)]; }
 
-bool da_rt_ao_live() { return da_rt_live(RtEffect::AO); }
-
-u32 da_rt_quality() { return g_rt_latch.quality; }
-
 const DaRtTier& da_rt_tier() { return da_rt_tier_of(g_rt_latch.quality); }
 
 Fvector4 da_rt_constants()

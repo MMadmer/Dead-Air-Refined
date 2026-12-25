@@ -20,7 +20,6 @@ class CUIProgressShape final : public CUIStatic
 public:
     CUIProgressShape();
 
-    void SetPos(int pos, int max);
     void SetPos(float pos);
     void SetTextVisible(bool b);
 

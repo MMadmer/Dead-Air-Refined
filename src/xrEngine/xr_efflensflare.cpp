@@ -604,10 +604,6 @@ void CLensFlare::OnDeviceDestroy()
     m_pRender->OnDeviceDestroy();
 }
 
-void CLensFlareDescriptor::save(CInifile* config) const
-{
-}
-
 void CLensFlare::save(bool soc_style) const
 {
     string_path path;

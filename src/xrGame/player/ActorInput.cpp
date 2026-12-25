@@ -4,10 +4,6 @@
 #include "item/Torch.h"
 #include "xrEngine/CameraBase.h"
 
-#ifdef DEBUG
-#include "base/PHDebug.h"
-#endif
-
 #include "object/Interaction.h"
 #include "object/seats/Seat.h"
 #include "xrPhysics/PhysicsShell.h"

@@ -8,10 +8,6 @@
 #include "xrEngine/GameFont.h"
 #include "xrCore/_fbox2.h"
 
-#ifdef DEBUG
-#include "xrRender_console.h"
-#endif
-
 #include <xmmintrin.h>
 
 namespace xray::render
@@ -22,16 +18,10 @@ namespace xray::render
 
 CHOM::CHOM()
 {
-#ifdef DEBUG
-    Device.overlays.Add(this, CRenderDevice::OverlayStatistics);
-#endif
 }
 
 CHOM::~CHOM()
 {
-#ifdef DEBUG
-    Device.overlays.Remove(this);
-#endif
 }
 
 #pragma pack(push, 4)
@@ -238,101 +228,4 @@ void CHOM::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("- total:      %zu", m_occluders.triangles().size());
     m_time.FrameStart();
 }
-
-#ifdef DEBUG
-// The farthest depth of every tile as a plate before the camera. They are taken while the debug key is held and stay in the
-// world once it is let go of.
-void CHOM::draw_tiles()
-{
-    if (!ps_r2_ls_flags_ext.is(R_FLAGEXT_HOM_DEPTH_DRAW))
-    {
-        m_plates.clear();
-        return;
-    }
-
-    if (bDebug)
-    {
-        m_plates.clear();
-        const Fmatrix& project = Device.mProject;
-        for (int row = 0; row != OcclusionBuffer::ROWS; ++row)
-        {
-            for (int column = 0; column != OcclusionBuffer::COLUMNS; ++column)
-            {
-                Plate& plate = m_plates.emplace_back();
-                plate.depth = m_buffer.farthest(column, row);
-                const float z = -project._43 / (project._33 - plate.depth);
-                plate.half.set(z / project._11 / OcclusionBuffer::COLUMNS, z / project._22 / OcclusionBuffer::ROWS, 0.f);
-                plate.place = Device.mInvView;
-                Device.mInvView.transform_tiny(plate.place.c,
-                    {plate.half.x * float(2 * column + 1 - OcclusionBuffer::COLUMNS),
-                        plate.half.y * float(OcclusionBuffer::ROWS - 1 - 2 * row), z});
-            }
-        }
-    }
-
-    Device.SetNearer(TRUE);
-    RCache.set_Shader(RImplementation.m_SelectionShader);
-    for (Plate& plate : m_plates)
-    {
-        const float far_away = pow(plate.depth, 20.f);
-        RCache.dbg_DrawOBB(plate.place, plate.half, color_xrgb(u32(255 * far_away), u32(255 * (1 - far_away)), 0));
-    }
-    Device.SetNearer(FALSE);
-}
-
-void CHOM::OnRender()
-{
-    draw_tiles();
-
-    if (psDeviceFlags.is(rsOcclusionDraw))
-    {
-        if (m_enabled)
-        {
-            DEFINE_VECTOR(FVF::L, LVec, LVecIt);
-            static LVec poly;
-            static LVec line;
-            poly.clear();
-            line.clear();
-            for (const OcclusionMesh::Triangle& triangle : m_occluders.triangles())
-            {
-                for (u32 i = 0; i != 3; ++i)
-                {
-                    const Fvector& from = m_occluders.points()[triangle.corner[i]];
-                    poly.emplace_back().set(from, 0x80FFFFFF);
-                    line.emplace_back().set(from, 0xFFFFFFFF);
-                    line.emplace_back().set(m_occluders.points()[triangle.corner[(i + 1) % 3]], 0xFFFFFFFF);
-                }
-            }
-            RCache.set_xform_world(Fidentity);
-            // draw solid
-            Device.SetNearer(TRUE);
-            RCache.set_Shader(RImplementation.m_SelectionShader);
-            RCache.set_c("tfactor", float(color_get_R(0x80FFFFFF)) / 255.f, float(color_get_G(0x80FFFFFF)) / 255.f, \
-                float(color_get_B(0x80FFFFFF)) / 255.f, float(color_get_A(0x80FFFFFF)) / 255.f);
-            RCache.dbg_Draw(gvk::PT_TRIANGLELIST, &*poly.begin(), poly.size() / 3);
-            Device.SetNearer(FALSE);
-            // draw wire
-            if (bDebug)
-            {
-                RImplementation.rmNear(RCache);
-            }
-            else
-            {
-                Device.SetNearer(TRUE);
-            }
-            RCache.set_Shader(RImplementation.m_SelectionShader);
-            RCache.set_c("tfactor", 1.f, 1.f, 1.f, 1.f);
-            RCache.dbg_Draw(gvk::PT_LINELIST, &*line.begin(), line.size() / 2);
-            if (bDebug)
-            {
-                RImplementation.rmNormal(RCache);
-            }
-            else
-            {
-                Device.SetNearer(FALSE);
-            }
-        }
-    }
-}
-#endif
 } // namespace xray::render

@@ -6,10 +6,6 @@
 #include "da_grass_data.h"
 #include "xrEngine/VoxelTerrain.h"
 
-#ifdef DEBUG
-#include "dxDebugRender.h"
-#endif
-
 namespace xray::render
 {
 //--------------------------------------------------- Decompression
@@ -43,28 +39,6 @@ IC bool InterpolateAndDither(float* alpha255, u32 x, u32 y, u32 sx, u32 sy, u32 
     u32 col = (x + sx) % 16;
     return c > dither[col][row];
 }
-
-#ifdef DEBUG
-static void draw_obb(const Fmatrix& matrix, const u32& color)
-{
-    Fvector aabb[8];
-    matrix.transform_tiny(aabb[0], Fvector().set(-1, -1, -1)); // 0
-    matrix.transform_tiny(aabb[1], Fvector().set(-1, +1, -1)); // 1
-    matrix.transform_tiny(aabb[2], Fvector().set(+1, +1, -1)); // 2
-    matrix.transform_tiny(aabb[3], Fvector().set(+1, -1, -1)); // 3
-    matrix.transform_tiny(aabb[4], Fvector().set(-1, -1, +1)); // 4
-    matrix.transform_tiny(aabb[5], Fvector().set(-1, +1, +1)); // 5
-    matrix.transform_tiny(aabb[6], Fvector().set(+1, +1, +1)); // 6
-    matrix.transform_tiny(aabb[7], Fvector().set(+1, -1, +1)); // 7
-
-    u16 aabb_id[12 * 2] = {0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 1, 5, 2, 6, 3, 7, 0, 4};
-
-    rdebug_render->add_lines(
-        aabb, sizeof(aabb) / sizeof(Fvector), &aabb_id[0], sizeof(aabb_id) / (2 * sizeof(u16)), color);
-}
-
-bool det_render_debug = false;
-#endif
 
 void CDetailManager::cache_Decompress(Slot* S)
 {
@@ -268,11 +242,6 @@ void CDetailManager::cache_Decompress(Slot* S)
             mXform.mul_43(place, mScale);
             ItemBB.xform(Dobj->bv_bb, mXform);
             Bounds.merge(ItemBB);
-
-#ifdef DEBUG
-            if (det_render_debug)
-                draw_obb(mXform, color_rgba(255, 0, 0, 255)); // Fmatrix().mul_43( mXform, Fmatrix().scale(5,5,5) )
-#endif
 
 // Color
             Item.hemi = DS.r_qclr(DS.c_hemi, 15);

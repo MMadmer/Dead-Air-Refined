@@ -53,7 +53,6 @@ public:
 public:
     CPGDef();
     ~CPGDef();
-    void SetName(LPCSTR name);
 
     BOOL Load(IReader& F);
     BOOL Load2(CInifile& ini);

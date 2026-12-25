@@ -21,10 +21,6 @@
 class CInventory;
 struct GameEvent;
 
-#ifdef DEBUG
-#include "xrEngine/pure.h"
-#endif
-
 enum EHandDependence : u8
 {
     hdNone = 0,
@@ -52,10 +48,6 @@ using mask_inv_num_items = typename CSE_ALifeInventoryItem::mask_num_items;
 
 class CInventoryItem : public CAttachableItem,
                        public CHitImmunity
-#ifdef DEBUG
-                       ,
-                       public pureRender
-#endif
 {
 private:
     using inherited = CAttachableItem;
@@ -227,9 +219,6 @@ public:
     virtual CInventoryItem* can_make_killing(const CInventory* inventory) const;
     virtual bool ready_to_kill() const;
     IC bool useful_for_NPC() const;
-#ifdef DEBUG
-    virtual void OnRender();
-#endif
 
 public:
     virtual IFactoryObject* _construct();
@@ -281,7 +270,6 @@ public:
     // Whether the section has something for the item; changes nothing.
     bool verify_upgrade(LPCSTR section);
     bool install_upgrade(LPCSTR section);
-    void pre_install_upgrade();
     void pre_install_upgrade(LPCSTR section);
 
     IC Upgrades_type const& upgardes() const;
@@ -297,8 +285,6 @@ protected:
     template <typename T>
     IC static bool process_if_exists_set(
         pcstr section, pcstr name, T (CInifile::*method)(pcstr, pcstr) const, T& value, bool test);
-
-    void net_Export_PH_Params(NET_Packet& P, SPHNetState& State, mask_inv_num_items& num_items);
 
 
 public:

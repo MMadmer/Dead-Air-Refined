@@ -84,8 +84,8 @@ static constexpr float r2_hud_depth_limit = 0.02f;
 
 #define     r2_jitter           "$user$jitter_"     // --- dither
 #define     r2_jitter_mipped    "$user$jitter_mipped" // --- dither
-#define     r2_smaa_area        "$user$smaa_area"    // --- baked LUT, 160x560 R8G8
-#define     r2_smaa_search      "$user$smaa_search"  // --- baked LUT, 64x16 R8
+#define     r2_smaa_area        "$user$smaa_area"    // --- lookup table, 160x560 R8G8
+#define     r2_smaa_search      "$user$smaa_search"  // --- lookup table, 64x16 R8
 #define     r2_blue_noise       "$user$blue_noise"  // --- 128x128 R8G8 blue-noise tile (GTAO jitter)
 #define     r2_sunmask          "sunmask"
 // The cloud deck field rendered once per frame (phase_cloud_map); the sun passes read it

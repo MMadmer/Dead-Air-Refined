@@ -258,11 +258,6 @@ void CUIRankingWnd::add_faction(CUIXml& xml, shared_str const& faction_id)
     Register(faction);
 }
 
-void CUIRankingWnd::clear_all_factions()
-{
-    m_factions_list->Clear();
-}
-
 void CUIRankingWnd::add_achievement(CUIXml& xml, shared_str const& achiev_id)
 {
     if (!pSettings->section_exist(achiev_id))

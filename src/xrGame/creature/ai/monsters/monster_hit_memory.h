@@ -15,7 +15,6 @@ public:
     void update();
 
     [[nodiscard]] bool is_hit() const { return !m_hits.empty(); }
-    [[nodiscard]] bool is_hit(const IGameObject* pO);
 
     // Lain: added
     auto get_num_hits() const { return m_hits.size(); }

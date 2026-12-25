@@ -1460,51 +1460,6 @@ void CLocatorAPI::check_pathes()
     }
 }
 
-bool CLocatorAPI::can_write_to_folder(pcstr path)
-{
-    if (path && path[0])
-    {
-        string_path temp;
-        pcstr fn = "$!#%TEMP%#!$.$$$";
-        strconcat(sizeof temp, temp, path, path[xr_strlen(path) - 1] != _DELIMITER ? DELIMITER : "", fn);
-        std::FILE* const hf = Platform::open_file(DiskName(temp), "wb");
-        if (!hf)
-            return false;
-        fclose(hf);
-        Platform::remove_file(DiskName(temp));
-        return true;
-    }
-    return false;
-}
-
-bool CLocatorAPI::can_write_to_alias(pcstr path)
-{
-    string_path temp;
-    update_path(temp, path, "");
-    return can_write_to_folder(temp);
-}
-
-bool CLocatorAPI::can_modify_file(pcstr fname)
-{
-    std::FILE* const hf = Platform::open_file(DiskName(fname), "r+b");
-    if (hf)
-    {
-        fclose(hf);
-        return true;
-    }
-    else
-    {
-        return false;
-    }
-}
-
-bool CLocatorAPI::can_modify_file(pcstr path, pcstr name)
-{
-    string_path temp;
-    update_path(temp, path, name);
-    return can_modify_file(temp);
-}
-
 CLocatorAPI::archive_file_header::archive_file_header(IReader& reader)
 {
     size = reader.r_u16();

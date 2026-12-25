@@ -44,8 +44,7 @@ set_source_files_properties(${XRAY_RENDER_VK_PLATFORM_SOURCES} PROPERTIES SKIP_U
 # AMD's FSR: the DLL on Windows, a library built from its sources elsewhere.
 target_link_libraries(xrRender PRIVATE AMD::FidelityFXAPI)
 if (WIN32)
-    target_include_directories(xrRender PRIVATE "${CMAKE_SOURCE_DIR}/sdk/include/nvapi")
-    target_link_libraries(xrRender PRIVATE Intel::XeSS NVIDIA::Streamline NVIDIA::NvAPI)
+    target_link_libraries(xrRender PRIVATE Intel::XeSS NVIDIA::Streamline)
 else()
     target_link_libraries(xrRender PRIVATE NVIDIA::NGX)
 endif()

@@ -9,16 +9,6 @@
 #include "base/ShapeData.h"
 #include "alife/xrServer_Object_Base.h"
 
-#ifdef DEBUG
-#include "object/debug_renderer.h"
-#include "object/Level.h"
-#include "base/PHDebug.h"
-#endif
-
-#ifdef DEBUG
-#include "object/debug_renderer.h"
-#endif
-
 static const float down_leader_extension_tolerance = 0.2f;
 static const float up_leader_extension_tolerance = 0.0f;
 
@@ -143,7 +133,6 @@ float CClimableObject::DDUpperP(CPHCharacter* actor, Fvector& out_dir) const
     return to_mag_and_dir(out_dir);
 }
 
-void CClimableObject::DefineClimbState(CPHCharacter* actor) const {}
 float CClimableObject::DDAxis(Fvector& dir) const
 {
     dir.set(m_axis);
@@ -192,16 +181,6 @@ void CClimableObject::DToAxis(CPHCharacter* actor, Fvector& dir) const
     Fvector pos;
     actor->GetFootCenter(pos);
     dir.sub(pos);
-}
-void CClimableObject::DSideToAxis(CPHCharacter* actor, Fvector& dir) const
-{
-    VERIFY(actor);
-    DToAxis(actor, dir);
-    Fvector side;
-    side.set(m_side);
-    to_mag_and_dir(side);
-    side.mul(side.dotproduct(dir));
-    dir.set(side);
 }
 
 float CClimableObject::DDSideToAxis(CPHCharacter* actor, Fvector& dir) const
@@ -297,31 +276,3 @@ bool CClimableObject::BeforeLadder(CPHCharacter* actor, float tolerance /*=0.f*/
 }
 
 bool CClimableObject::UsedAI_Locations() { return FALSE; }
-#ifdef DEBUG
-extern Flags32 dbg_net_Draw_Flags;
-void CClimableObject::OnRender()
-{
-    if (!dbg_net_Draw_Flags.test(dbg_draw_climbable) && !ph_dbg_draw_mask.test(phDbgLadder))
-        return;
-
-    Fmatrix form;
-    m_box.xform_get(form);
-    Level().debug_renderer().draw_obb(XFORM(), m_box.m_halfsize, color_xrgb(0, 0, 255));
-    Fvector p1, p2, d;
-    d.set(m_axis);
-    p1.add(XFORM().c, d);
-    p2.sub(XFORM().c, d);
-    Level().debug_renderer().draw_line(Fidentity, p1, p2, color_xrgb(255, 0, 0));
-
-    d.set(m_side);
-    p1.add(XFORM().c, d);
-    p2.sub(XFORM().c, d);
-    Level().debug_renderer().draw_line(Fidentity, p1, p2, color_xrgb(255, 0, 0));
-
-    d.set(m_norm);
-    d.mul(10.f);
-    p1.add(XFORM().c, d);
-    p2.set(XFORM().c);
-    Level().debug_renderer().draw_line(Fidentity, p1, p2, color_xrgb(0, 255, 0));
-}
-#endif

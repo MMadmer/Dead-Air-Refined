@@ -195,7 +195,6 @@ struct DaSeasonData
 
 // The key syntax of the season files, shared with the shrubs (da_shrubs.cpp): "#RRGGBB" (sRGB) as linear rgb, a
 // "day:value, ..." curve, a "day:#RRGGBB, ..." colour curve, a key's value in a section (case-insensitive) or null.
-bool da_parse_colour(pcstr s, Fvector3& linear);
 void da_parse_curve(pcstr list, DaSeasonCurve& curve);
 void da_parse_colour_curve(pcstr list, DaColourCurve& curve);
 pcstr da_ini_value(const CInifile::Sect& sect, pcstr key);

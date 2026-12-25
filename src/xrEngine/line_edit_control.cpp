@@ -248,13 +248,6 @@ void line_edit_control::assign_callback(int const dik, key_state state, Callback
     m_actions[dik]->on_assign(prev_action);
 }
 
-void line_edit_control::remove_callback(int dik)
-{
-    VERIFY(dik < CInput::COUNT_KB_BUTTONS);
-    if (dik < CInput::COUNT_KB_BUTTONS)
-        xr_delete(m_actions[dik]);
-}
-
 void line_edit_control::insert_character(char c)
 {
     VERIFY(m_inserted_pos < (m_buffer_size - 1 /*trailing zero*/));

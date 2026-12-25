@@ -13,9 +13,6 @@
 #include "Navigation/level_graph.h"
 #include "Navigation/game_level_cross_table.h"
 #include "Navigation/game_graph.h"
-#ifdef DEBUG
-#include "Navigation/PatrolPath/patrol_path.h"
-#endif
 
 #include "AISpaceBase.hpp"
 #include "Include/xrAPI/xrAPI.h"
@@ -23,30 +20,8 @@
 
 CPatrolPoint::CPatrolPoint([[maybe_unused]] const CPatrolPath* path)
     : m_flags(0), m_level_vertex_id(u32(-1)), m_game_vertex_id(GameGraph::_GRAPH_ID(-1))
-#ifdef DEBUG
-    , m_initialized(false), m_path(path)
-#endif
 {
 }
-
-#ifdef DEBUG
-void CPatrolPoint::verify_vertex_id(
-    const CLevelGraph* level_graph, const CGameLevelCrossTable* cross, const CGameGraph* game_graph) const
-{
-    if (!level_graph)
-        return;
-
-    if (level_graph->valid_vertex_id(m_level_vertex_id))
-    {
-        return;
-    }
-
-    VERIFY(m_path);
-    string1024 temp;
-    xr_sprintf(temp, "\n! Patrol point %s in path %s is not on the level graph vertex!", m_name.c_str(), m_path->m_name.c_str());
-    THROW2(level_graph->valid_vertex_id(m_level_vertex_id), temp);
-}
-#endif
 
 IC void CPatrolPoint::correct_position(
     const CLevelGraph* level_graph, const CGameLevelCrossTable* cross, const CGameGraph* game_graph)
@@ -66,16 +41,9 @@ CPatrolPoint::CPatrolPoint(const CLevelGraph* level_graph, const CGameLevelCross
     shared_str name)
     : m_name(name)
 {
-#ifdef DEBUG
-    VERIFY(path);
-    m_path = path;
-#endif
     m_position = position;
     m_level_vertex_id = level_vertex_id;
     m_flags = flags;
-#ifdef DEBUG
-    m_initialized = true;
-#endif
     correct_position(level_graph, cross, game_graph);
 }
 
@@ -93,9 +61,6 @@ CPatrolPoint& CPatrolPoint::load_raw(
     }
     else
         m_level_vertex_id = u32(-1);
-#ifdef DEBUG
-    m_initialized = true;
-#endif
     correct_position(level_graph, cross, game_graph);
     return (*this);
 }
@@ -107,10 +72,6 @@ void CPatrolPoint::load(IReader& stream)
     load_data(m_flags, stream);
     load_data(m_level_vertex_id, stream);
     load_data(m_game_vertex_id, stream);
-
-#ifdef DEBUG
-    m_initialized = true;
-#endif
 }
 
 void CPatrolPoint::save(IWriter& stream)
@@ -138,8 +99,8 @@ const GameGraph::_GRAPH_ID& CPatrolPoint::game_vertex_id() const
     const CGameGraph::CGameVertex* vertex = gameGraph.vertex(m_game_vertex_id);
     VERIFY2(vertex,
         make_string(
-            "invalid game vertex id[%d] (level_vertex_id[%d]) for patrol point[%s] in path[%s] in position[%f][%f][%f]",
-            m_game_vertex_id, m_level_vertex_id, m_name.c_str(), m_path->m_name.c_str(), VPUSH(m_position)));
+            "invalid game vertex id[%d] (level_vertex_id[%d]) for patrol point[%s] in position[%f][%f][%f]",
+            m_game_vertex_id, m_level_vertex_id, m_name.c_str(), VPUSH(m_position)));
     if (vertex->level_id() == levelGraph.level_id())
         return game_vertex_id(&levelGraph, &gameGraph.cross_table(), &gameGraph);
     return m_game_vertex_id;

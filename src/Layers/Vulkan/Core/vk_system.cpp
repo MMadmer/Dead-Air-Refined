@@ -73,7 +73,11 @@ void AdapterList::Read()
     std::vector<bool> taken(drivers.size());
     for (VkPhysicalDevice physical : devices)
     {
-        VkPhysicalDeviceIDProperties id{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES};
+        // A driver that does not know the reordering leaves the value it was given.
+        VkPhysicalDeviceRayTracingInvocationReorderPropertiesNV reorder{
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_INVOCATION_REORDER_PROPERTIES_NV};
+        reorder.rayTracingInvocationReorderReorderingHint = VK_RAY_TRACING_INVOCATION_REORDER_MODE_MAX_ENUM_EXT;
+        VkPhysicalDeviceIDProperties id{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES, &reorder};
         VkPhysicalDeviceProperties2 props{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &id};
         api.vkGetPhysicalDeviceProperties2(physical, &props);
         const VkPhysicalDeviceProperties& p = props.properties;
@@ -89,6 +93,10 @@ void AdapterList::Read()
             continue;
         if (p.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU)
             desc.Flags = ADAPTER_FLAG_SOFTWARE;
+        // The cards that reorder the rays of a shader begin with the RTX 40; the GTX have no units for DLSS.
+        if (p.vendorID == 0x10DE && std::strstr(p.deviceName, "RTX") &&
+            reorder.rayTracingInvocationReorderReorderingHint == VK_RAY_TRACING_INVOCATION_REORDER_MODE_NONE_NV)
+            desc.Flags |= ADAPTER_FLAG_RTX_20_30;
 
         VkPhysicalDeviceMemoryProperties memory{};
         api.vkGetPhysicalDeviceMemoryProperties(physical, &memory);

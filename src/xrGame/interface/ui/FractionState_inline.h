@@ -24,10 +24,6 @@ void   FractionState::set_fraction_id( LPCSTR id )
 {
 	m_id._set( id );
 }
-void   FractionState::set_fraction_id2( shared_str const& id )
-{
-	m_id._set( id );
-}
 LPCSTR FractionState::get_name() const
 {
 	return m_name.c_str();

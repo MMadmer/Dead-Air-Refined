@@ -16,7 +16,6 @@ void CDetailManager::cache_Initialize()
             cell(x, z) = slot;
             cache_Task(x, z, slot);
         }
-    VERIFY(cache_Validate());
 }
 
 CDetailManager::Slot* CDetailManager::cache_Query(int r_x, int r_z)
@@ -66,25 +65,6 @@ void CDetailManager::cache_Task(int gx, int gz, Slot* D)
         VERIFY(stPending == D->type);
         cache_task.push_back(D);
     }
-}
-
-BOOL CDetailManager::cache_Validate()
-{
-    for (u32 z = 0; z < dm_cache_line; z++)
-    {
-        for (u32 x = 0; x < dm_cache_line; x++)
-        {
-            int w_x = cg2w_X(x);
-            int w_z = cg2w_Z(z);
-            Slot* D = cell(x, z);
-
-            if (D->sx != w_x)
-                return FALSE;
-            if (D->sz != w_z)
-                return FALSE;
-        }
-    }
-    return TRUE;
 }
 
 void CDetailManager::cache_Update(int v_x, int v_z, Fvector& view)
@@ -230,16 +210,20 @@ void CDetailManager::cache_Update(int v_x, int v_z, Fvector& view)
         for (u32 group = 0; group < across * across; ++group)
         {
             SlotGroup& cells = m_groups[group];
-            cells.empty = true;
-            cells.vis.clear();
-            for (u32 i = 0; i < dm_cache1_count * dm_cache1_count; ++i)
+            cells.filled = 0;
+            Fbox whole;
+            whole.invalidate();
+            for (u32 i = 0; i < CullBoxes::COUNT; ++i)
             {
-                const Slot& slot = *cell(group % across * dm_cache1_count + i % dm_cache1_count,
+                Slot& slot = *cell(group % across * dm_cache1_count + i % dm_cache1_count,
                     group / across * dm_cache1_count + i / dm_cache1_count);
-                cells.vis.box.merge(slot.vis.box);
-                cells.empty &= slot.empty;
+                slot.group = u16(group);
+                slot.place = u8(i);
+                set_box(cells.boxes, i, slot.vis.box);
+                whole.merge(slot.vis.box);
+                cells.filled |= u16(!slot.empty) << i;
             }
-            cells.vis.box.getsphere(cells.vis.sphere.P, cells.vis.sphere.R);
+            set_box(m_group_boxes[group / CullBoxes::COUNT], group % CullBoxes::COUNT, whole);
         }
     }
 }

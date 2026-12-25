@@ -161,7 +161,6 @@ struct STextureParams
         }
     }
     void Load(IReader& F);
-    void Save(IWriter& F);
 };
 #pragma pack(pop)
 

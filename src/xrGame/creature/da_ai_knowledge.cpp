@@ -794,8 +794,6 @@ float source_error(Source source, float distance)
     return linear.e0 + linear.k * distance;
 }
 
-float effective_error(const Estimate& estimate) { return Perception::error_at(estimate, now(), belief_rules()); }
-
 float report_grid(Source channel)
 {
     if (channel < Source::report_voice || channel > Source::report_hq)

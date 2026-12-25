@@ -9,10 +9,6 @@
 #include "xrEngine/EnnumerateVertices.h"
 #include "object/GameObject.h"
 
-#ifdef DEBUG
-#include "base/PHDebug.h"
-#endif
-
 namespace
 {
 // The feet of a creature that was not drawn for longer begin anew.
@@ -231,16 +227,6 @@ void CIKLimbsController::Destroy(CGameObject* O)
 void CIKLimbsController::PlayLegs(const BlendRef& b)
 {
     m_legs_blend = b;
-#ifdef DEBUG
-    IKinematicsAnimated* skeleton_animated = m_object->Visual()->dcast_PKinematicsAnimated();
-    VERIFY(skeleton_animated);
-    const CMotionDef& MD = *skeleton_animated->LL_GetMotionDef(b->motionID);
-    if (MD.marks.empty() && (MD.flags & esmUseFootSteps))
-    {
-        const auto name = skeleton_animated->LL_MotionDefName_dbg(b->motionID);
-        Msg("! No foot stseps for animation: animation name: %s, animation set: %s ", name.first, name.second);
-    }
-#endif
 }
 
 void CIKLimbsController::Hold(const LimbHolds& holds)
@@ -404,18 +390,6 @@ void CIKLimbsController::Update(const bool near_enough)
     IKinematicsAnimated* KA = m_object->Visual()->dcast_PKinematicsAnimated();
     VERIFY(KA);
     KA->UpdateTracks();
-#ifdef DEBUG
-    if (ph_dbg_draw_mask1.test(phDbgIKOff))
-        return;
-    for (size_t i = 0; i < m_limbs.size(); ++i)
-    {
-        if (ph_dbg_draw_mask.test(phDbgDrawIKGoal))
-            DBG_DrawMatrix(in_world(*m_object, m_goals[i]), 0.2f);
-        const limbs::Contact& contact = m_limbs[i].contact;
-        if (ph_dbg_draw_mask1.test(phDbgDrawIKCollision) && contact.touched)
-            DBG_DrawLine(contact.point, Fvector().mad(contact.point, contact.normal, 0.2f), color_xrgb(255, 0, 0));
-    }
-#endif
 }
 
 void CIKLimbsController::Calculate(IKinematics& K)
@@ -513,10 +487,6 @@ void CIKLimbsController::Calculate(IKinematics& K)
 
 void CIKLimbsController::IKVisualCallback(IKinematics* K)
 {
-#ifdef DEBUG
-    if (ph_dbg_draw_mask1.test(phDbgIKOff))
-        return;
-#endif
     CGameObject* object = static_cast<CGameObject*>(K->GetUpdateCallbackParam());
     CPhysicsShellHolder* holder = smart_cast<CPhysicsShellHolder*>(object);
     VERIFY(holder && holder->character_ik_controller());

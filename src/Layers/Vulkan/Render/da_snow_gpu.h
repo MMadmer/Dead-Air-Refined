@@ -44,7 +44,6 @@ struct Texture
     gvk::Format format = gvk::FORMAT_UNKNOWN;
 
     bool live() const { return surface && width > 1; }
-    gvk::ShaderResourceView* srv() const { return named ? named->get_SRView() : nullptr; }
 
     bool create(pcstr name, u32 w, u32 h, gvk::Format fmt, bool with_uav, const void* data = nullptr, u32 pitch = 0)
     {

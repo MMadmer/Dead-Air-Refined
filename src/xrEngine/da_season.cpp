@@ -740,9 +740,7 @@ public:
 };
 } // namespace
 
-pcstr da_season_folder_for(pcstr name) { return da_season_latch_folder(da_season_latch(), name); }
 pcstr da_season_folder() { return da_season_latch()->folder[0]; }
-u32 da_season_folders_stamp() { return da_season_latch()->id; }
 float da_season_day() { return s_day.load(std::memory_order_relaxed); }
 float da_season_day_prev() { return s_day_prev.load(std::memory_order_relaxed); }
 u32 da_season_choice() { return ps_r__season; }

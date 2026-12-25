@@ -230,15 +230,10 @@ void CScriptEntity::vfFinishAction(CScriptEntityAction* tpEntityAction)
 void CScriptEntity::ProcessScripts()
 {
     CScriptEntityAction* l_tpEntityAction = nullptr;
-#ifdef DEBUG
-    bool empty_queue = m_tpActionQueue.empty();
-#endif
     while (!m_tpActionQueue.empty())
     {
         l_tpEntityAction = m_tpActionQueue.front();
         VERIFY(l_tpEntityAction);
-#ifdef _DEBUG
-#endif
 
         if (m_tpCurrentEntityAction != l_tpEntityAction)
             l_tpEntityAction->initialize();
@@ -248,15 +243,8 @@ void CScriptEntity::ProcessScripts()
         if (!l_tpEntityAction->CheckIfActionCompleted())
             break;
 
-#ifdef _DEBUG
-#endif
-
         vfFinishAction(l_tpEntityAction);
 
-#ifdef DEBUG
-        if (g_LuaDebug.test(1))
-            Msg("Entity Action removed!!!");
-#endif
         if (true /*g_LuaDebug.test(1)*/)
         {
             if (const auto& listener = object().callback(GameObject::eActionTypeRemoved))
@@ -269,11 +257,6 @@ void CScriptEntity::ProcessScripts()
 
     if (m_tpActionQueue.empty())
     {
-#ifdef DEBUG
-        if (empty_queue)
-            GEnv.ScriptEngine->script_log(
-                LuaMessageType::Info, "Object %s has an empty script queue!", object().cName().c_str());
-#endif
         return;
     }
 
@@ -385,10 +368,6 @@ bool CScriptEntity::bfAssignSound(CScriptEntityAction* tpEntityAction)
         {
             if (!l_tSoundAction.m_bStartedToPlay)
             {
-#ifdef _DEBUG
-//				Msg									("%6d Starting sound
-//%s",Device.dwTimeGlobal,*l_tSoundAction.m_caSoundToPlay);
-#endif
                 const Fmatrix& l_tMatrix = GetUpdatedMatrix(
                     l_tSoundAction.m_caBoneName, l_tSoundAction.m_tSoundPosition, l_tSoundAction.m_tSoundAngles);
                 m_current_sound->play_at_pos(m_object, l_tMatrix.c, l_tSoundAction.m_bLooped ? sm_Looped : 0);
@@ -473,11 +452,7 @@ bool CScriptEntity::bfAssignMovement(CScriptEntityAction* tpEntityAction)
     case CScriptMovementAction::eGoalTypeObject:
     {
         CGameObject* l_tpGameObject = smart_cast<CGameObject*>(l_tMovementAction.m_tpObjectToGo.get());
-#ifdef DEBUG
-        THROW2(l_tpGameObject, "eGoalTypeObject specified, but no object passed!");
-#else
         R_ASSERT(l_tpGameObject);
-#endif
         m_monster->movement().set_path_type(MovementManager::ePathTypeLevelPath);
         //			Msg			("%6d Object %s, position
         //[%f][%f][%f]",Device.dwTimeGlobal,*l_tpGameObject->cName(),VPUSH(l_tpGameObject->Position()));
@@ -511,16 +486,6 @@ bool CScriptEntity::bfAssignMovement(CScriptEntityAction* tpEntityAction)
             vertex_id = ai().level_graph().check_position_in_direction(object().ai_location().level_vertex_id(),
                 object().Position(), l_tMovementAction.m_tDestinationPosition);
 
-#ifdef DEBUG
-        if (!ai().level_graph().valid_vertex_id(vertex_id))
-        {
-            string256 S;
-            xr_sprintf(S,
-                "Cannot find corresponding level vertex for the specified position [%f][%f][%f] for monster %s",
-                VPUSH(l_tMovementAction.m_tDestinationPosition), m_monster->cName().c_str());
-            THROW2(ai().level_graph().valid_vertex_id(vertex_id), S);
-        }
-#endif
         m_monster->movement().level_path().set_dest_vertex(vertex_id);
         break;
     }
@@ -568,14 +533,6 @@ bool CScriptEntity::bfAssignMovement(CScriptEntityAction* tpEntityAction)
 void CScriptEntity::net_Destroy() { m_initialized = false; }
 LPCSTR CScriptEntity::GetPatrolPathName()
 {
-#ifdef DEBUG
-    if (!GetScriptControl())
-    {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-            "Object %s is not under script control while you are trying to get patrol path name!", m_object->cName().c_str());
-        return "";
-    }
-#endif
     if (m_tpActionQueue.empty())
         return ("");
     return (m_tpActionQueue.back()->m_tMovementAction.m_path_name.c_str());
@@ -624,8 +581,6 @@ bool CScriptEntity::bfScriptAnimation()
         if (m_tpScriptAnimation == m_tpNextAnimation)
             return (true);
 
-#ifdef DEBUG
-#endif
         m_tpScriptAnimation = m_tpNextAnimation;
         IKinematicsAnimated* skeleton_animated = smart_cast<IKinematicsAnimated*>(object().Visual());
         LPCSTR animation_id = GetCurrentAction()->m_tAnimationAction.m_caAnimationToPlay.c_str();

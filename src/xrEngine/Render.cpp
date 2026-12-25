@@ -8,13 +8,3 @@ IRender_Light::~IRender_Light()
         GEnv.Render->light_destroy(this);
 }
 
-IRender::ScopedContext::ScopedContext(RenderContext context)
-{
-    previousContext = GEnv.Render->GetCurrentContext();
-    GEnv.Render->MakeContextCurrent(context);
-}
-
-IRender::ScopedContext::~ScopedContext()
-{
-    GEnv.Render->MakeContextCurrent(previousContext);
-}

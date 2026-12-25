@@ -107,10 +107,6 @@ class CActor : public CEntityAlive,
                public CStepManager,
                public Feel::Sound,
                public IPlayer
-#ifdef DEBUG
-               ,
-               public pureRender
-#endif
 {
     friend class CActorCondition;
 
@@ -161,10 +157,6 @@ public:
         const Fvector& position, float power) override;
     virtual Feel::Sound* dcast_FeelSound() override { return this; }
     float m_snd_noise;
-#ifdef DEBUG
-    virtual void OnRender();
-
-#endif
 
 public:
     virtual bool OnReceiveInfo(shared_str info_id) const override;
@@ -172,10 +164,6 @@ public:
 
     virtual void NewPdaContact(CInventoryOwner*) override;
     virtual void LostPdaContact(CInventoryOwner*) override;
-
-#ifdef DEBUG
-    void DumpTasks();
-#endif
 
 protected:
     void LearnArticles(const InfoDefinition& info) const;
@@ -612,7 +600,6 @@ protected:
 public:
     // Получение, и запись смещения для гранат
     Fvector GetMissileOffset() const;
-    void SetMissileOffset(const Fvector& vNewOffset);
 
 protected:
     //косточки используемые при стрельбе
@@ -630,11 +617,6 @@ protected:
     int m_spine;
     int m_neck;
 
-    //////////////////////////////////////////////////////////////////////////
-    // Network
-    //////////////////////////////////////////////////////////////////////////
-    void ConvState(u32 mstate_rl, string128* buf);
-
 public:
     virtual bool net_Spawn(CSE_Abstract* DC) override;
     virtual void net_Export(NET_Packet& P) override; // export to server
@@ -650,12 +632,6 @@ protected:
 
     virtual bool can_validate_position_on_spawn() override { return false; }
 
-#ifdef DEBUG
-    //---------------------------------------------
-    virtual void OnRender_Network();
-//---------------------------------------------
-#endif
-
     //////////////////////////////////////////////////////////////////////////
     // Actor physics
     //////////////////////////////////////////////////////////////////////////
@@ -665,7 +641,6 @@ public:
     void FollowBody();
     virtual void ForceTransform(const Fmatrix& m) override;
     void ForceTransformAndDirection(const Fmatrix& m) override;
-    void SetPhPosition(const Fmatrix& pos);
     void MoveActor(Fvector NewPos, Fvector NewDir) override;
 
     virtual void SpawnAmmoForWeapon(CInventoryItem* pIItem);
@@ -704,9 +679,6 @@ protected:
     shared_str shadow_caster_visual() const;
     void bind_shadow_caster(IKinematics* body);
 
-#ifdef DEBUG
-    friend class CLevelGraph;
-#endif
 private: // IPhysicsShellHolder
     void HideAllWeapons(bool hide) override;
 

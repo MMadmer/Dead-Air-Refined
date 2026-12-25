@@ -28,8 +28,6 @@
 
 void CSE_ALifeDynamicObject::on_spawn()
 {
-#ifdef DEBUG
-#endif
 }
 
 void CSE_ALifeDynamicObject::on_register()
@@ -204,11 +202,6 @@ void CSE_ALifeInventoryBox::add_online(const bool& update_registries)
         CSE_ALifeDynamicObject* l_tpALifeDynamicObject = ai().alife().objects().object(*I);
         CSE_ALifeInventoryItem* l_tpALifeInventoryItem = smart_cast<CSE_ALifeInventoryItem*>(l_tpALifeDynamicObject);
         R_ASSERT2(l_tpALifeInventoryItem, "Non inventory item object has parent?!");
-#ifdef DEBUG
-        Msg("[LSS][%d] Going online [%d][%s][%d] with parent [%d][%s] on '%s'", Device.dwFrame, Device.dwTimeGlobal,
-            l_tpALifeInventoryItem->base()->name_replace(), l_tpALifeInventoryItem->base()->ID, ID, name_replace(),
-            "*SERVER*");
-#endif
 
         l_tpALifeDynamicObject->o_Position = object->o_Position;
         l_tpALifeDynamicObject->m_tNodeID = object->m_tNodeID;
@@ -245,10 +238,6 @@ void CSE_ALifeInventoryBox::add_offline(
                 child->name_replace());
             continue;
         }
-#ifdef DEBUG
-        Msg("[LSS][%d] Going offline [%d][%s][%d] with parent [%d][%s] on '%s'", Device.dwFrame, Device.dwTimeGlobal,
-            inventory_item->base()->name_replace(), inventory_item->base()->ID, ID, name_replace(), "*SERVER*");
-#endif
 
         ALife::_OBJECT_ID item_id = inventory_item->base()->ID;
         inventory_item->base()->ID = object->alife().server().PerformIDgen(item_id);
@@ -272,10 +261,6 @@ void CSE_ALifeInventoryBox::add_offline(
 
 void CSE_ALifeDynamicObject::clear_client_data()
 {
-#ifdef DEBUG
-    if (!client_data.empty())
-        Msg("CSE_ALifeDynamicObject::switch_offline: client_data is cleared for [%d][%s]", ID, name_replace());
-#endif // DEBUG
     if (!keep_saved_data_anyway())
         client_data.clear();
 }

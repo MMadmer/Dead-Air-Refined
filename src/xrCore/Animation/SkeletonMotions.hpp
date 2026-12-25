@@ -107,7 +107,6 @@ class CPartition
 public:
     IC CPartDef& operator[](u16 id) { return P[id]; }
     IC const CPartDef& part(u16 id) const { return P[id]; }
-    [[nodiscard]] u16 part_id(const shared_str& name) const;
     [[nodiscard]] u32 mem_usage() const { return P[0].mem_usage() * MAX_PARTS; }
     // The parts of the model's motions, or what the model's own <model>.ltx has in their place.
     void load(IKinematics* V, pcstr model_name, const xr_vector<motion_part>& parts);

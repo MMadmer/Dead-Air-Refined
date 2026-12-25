@@ -110,10 +110,6 @@ void CPatrolPathStorage::load(IReader& stream)
             displaced = I->second;
         }
 
-#ifdef DEBUG
-        pair.second->name(pair.first);
-#endif
-
         m_registry.insert_or_assign(pair.first, pair.second);
 
         if (displaced && displaced != pair.second)

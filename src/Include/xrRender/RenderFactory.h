@@ -4,10 +4,6 @@
 
 class IWallMarkArray;
 
-#ifdef DEBUG
-class IObjectSpaceRender;
-#endif // DEBUG
-
 class IApplicationRender;
 class IFlareRender;
 class ILensFlareRender;
@@ -34,9 +30,6 @@ public:
     RENDER_FACTORY_INTERFACE(UISequenceVideoItem)
     RENDER_FACTORY_INTERFACE(UIShader)
     RENDER_FACTORY_INTERFACE(StatGraphRender)
-#ifdef DEBUG
-    RENDER_FACTORY_INTERFACE(ObjectSpaceRender)
-#endif // DEBUG
     RENDER_FACTORY_INTERFACE(WallMarkArray)
 
     RENDER_FACTORY_INTERFACE(EnvironmentRender)

@@ -502,20 +502,3 @@ void CEnvironment::on_tool_frame()
     }
     ImGui::End();
 }
-
-void ShowLevelWeathers()
-{
-    ImGui::Begin("level weathers");
-
-    if (ImGui::TreeNode("single"))
-    {
-        ImGui::TreePop();
-    }
-
-    if (ImGui::TreeNode("multiplayer"))
-    {
-        ImGui::TreePop();
-    }
-
-    ImGui::End();
-}

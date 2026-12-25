@@ -49,9 +49,6 @@ public:
     void finalize();
     MotionID select_animation(bool& animation_movement_controller);
     void on_animation_end();
-    void modify_animation(CBlend* blend);
-    void save(NET_Packet& packet);
-    void load(IReader& packet);
     void setup(CAI_Stalker* object, CPropertyStorage* storage);
     IC CPropertyStorage* property_storage();
     IC animation_planner& planner();

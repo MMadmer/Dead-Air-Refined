@@ -25,10 +25,6 @@
 #include "xrEngine/xr_object_list.h"
 #include "base/character_definitions.h"
 
-#ifdef DEBUG
-#include "object/debug_renderer.h"
-#endif
-
 float g_bullet_time_factor = 1.f;
 
 namespace
@@ -43,9 +39,6 @@ constexpr size_t bullets_of_block = 16;
 } // namespace
 
 CBulletManager::CBulletManager()
-#ifdef DEBUG
-    : m_thread_id(std::this_thread::get_id())
-#endif // #ifdef DEBUG
 {
     m_Bullets.reserve(128);
     m_Impacts.reserve(128);
@@ -116,7 +109,6 @@ void CBulletManager::Clear()
 CBulletManager::SLaunch CBulletManager::Prepare(const SVolley& volley)
 {
     // Always called in Primary thread
-    VERIFY(m_thread_id == std::this_thread::get_id());
     VERIFY(u16(-1) != volley.cartridge.bullet_material_idx);
     VERIFY(volley.speed > 0.f);
 
@@ -281,17 +273,11 @@ void CBulletManager::UpdateWorkload()
         from.clear();
     };
     m_next_tracer_pieces.clear();
-#ifdef DEBUG
-    m_next_bullet_points.clear();
-#endif
     for (size_t index = 0; index < lanes; ++index)
     {
         SLane& lane = m_lanes[index];
         take(m_Impacts, lane.impacts);
         take(m_next_tracer_pieces, lane.tracers);
-#ifdef DEBUG
-        take(m_next_bullet_points, lane.points);
-#endif
         for (const SMiss& miss : lane.misses)
         {
             if (miss.whines)
@@ -303,10 +289,6 @@ void CBulletManager::UpdateWorkload()
     std::erase_if(m_Bullets, [](const SBullet& bullet) { return bullet.ended; });
     m_tracers_ready = true;
 }
-
-#ifdef DEBUG
-BOOL g_bDrawBulletHit = FALSE;
-#endif
 
 static float SqrDistancePointToSegment(const Fvector& pt, const Fvector& orig, const Fvector& dir)
 {
@@ -338,49 +320,6 @@ static float SqrDistancePointToSegment(const Fvector& pt, const Fvector& orig, c
 
 void CBulletManager::Render()
 {
-#ifdef DEBUG
-    if (g_bDrawBulletHit && !m_bullet_points.empty())
-    {
-        VERIFY(!(m_bullet_points.size() % 2));
-        CDebugRenderer& renderer = Level().debug_renderer();
-        Fmatrix sphere = Fmatrix().scale(.05f, .05f, .05f);
-        BulletPoints::const_iterator i = m_bullet_points.begin();
-        BulletPoints::const_iterator e = m_bullet_points.end();
-        for (; i != e; i += 2)
-        {
-            sphere.c = *i;
-            renderer.draw_ellipse(sphere, color_xrgb(255, 0, 0));
-
-            renderer.draw_line(Fidentity, *i, *(i + 1), color_xrgb(0, 255, 0));
-
-            sphere.c = *(i + 1);
-            renderer.draw_ellipse(sphere, color_xrgb(255, 0, 0));
-        }
-
-        if (m_bullet_points.size() > 32768)
-            m_bullet_points.clear();
-    }
-    else
-        m_bullet_points.clear();
-
-    // 0-рикошет
-    // 1-застрявание пули в материале
-    // 2-пробивание материала
-    if (g_bDrawBulletHit)
-    {
-        extern xr_vector<Fvector> g_hit[];
-        u32 C[3] = {0xffff0000, 0xff00ff00, 0xff0000ff};
-        GEnv.DRender->CacheSetXformWorld(Fidentity);
-        for (int i = 0; i < 3; ++i)
-        {
-            for (auto it = g_hit[i].begin(); it != g_hit[i].end(); ++it)
-            {
-                Level().debug_renderer().draw_aabb(*it, 0.01f, 0.01f, 0.01f, C[i]);
-            }
-        }
-    }
-#endif
-
     if (m_tracer_pieces.empty() || !psActorFlags.test(AF_USE_TRACERS))
         return;
 
@@ -432,9 +371,6 @@ void CBulletManager::CommitRenderSet() // @ the end of frame
     {
         m_tracers_ready = false;
         m_tracer_pieces.swap(m_next_tracer_pieces);
-#ifdef DEBUG
-        m_bullet_points.insert(m_bullet_points.end(), m_next_bullet_points.begin(), m_next_bullet_points.end());
-#endif
     }
 
     GameFrame::bullets.add<&CBulletManager::UpdateWorkload>(this);
@@ -480,12 +416,6 @@ void CBulletManager::CommitEvents() // @ the start of frame
         else if (IGameObject* object = Level().Objects.net_Find(impact.object_id))
             ObjectHit(impact, *object, *show);
         ++show;
-
-#ifdef DEBUG
-        extern xr_vector<Fvector> g_hit[];
-        if (g_bDrawBulletHit)
-            g_hit[u32(impact.outcome)].push_back(impact.point);
-#endif
     }
     m_Impacts.clear();
 }

@@ -245,12 +245,6 @@ void CUIButton::SetAccelerator(int iAccel, bool isKey, size_t idx)
     m_accelerators[idx] = { (s16)iAccel, isKey };
 }
 
-int CUIButton::GetAccelerator(size_t idx) const
-{
-    R_ASSERT1_CURE(idx < std::size(m_accelerators), return -1);
-    return m_accelerators[idx].accel;
-}
-
 bool CUIButton::IsAccelerator(int iAccel) const
 {
     for (const auto [accelerator, isKey] : m_accelerators)

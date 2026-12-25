@@ -19,17 +19,6 @@ class CRenderTarget final : public SceneTargets
 public:
     u32 dwLightMarkerID;
 
-#ifdef DEBUG
-    struct dbg_line_t
-    {
-        Fvector P0, P1;
-        u32 color;
-    };
-    xr_vector<std::pair<Fsphere, Fcolor>> dbg_spheres;
-    xr_vector<dbg_line_t> dbg_lines;
-    xr_vector<Fplane> dbg_planes;
-#endif
-
     // What the targets of a part of the frame lie in (Render/FrameTargets.h names them).
     xr_unique_ptr<FrameMemory> frame_memory;
 
@@ -135,10 +124,9 @@ public:
     ref_texture t_material;
     ref_texture t_noise[TEX_jitter_count];
     ref_texture t_noise_mipped;
-    // SMAA lookup tables baked into the binary (smaa_luts.h)
+    // The lookup tables of SMAA (textures\shaders)
     ref_texture t_smaa_area;
     ref_texture t_smaa_search;
-    // GTAO blue-noise tile (gtao_noise.h)
     ref_texture t_blue_noise;
 
 private:
@@ -494,54 +482,8 @@ public:
     void reset_light_marker(CBackend& cmd_list, bool bResetStencil = false);
     void increment_light_marker(CBackend& cmd_list);
 
-#ifdef DEBUG
-    void dbg_addline(const Fvector& P0, const Fvector& P1, u32 c)
-    {
-        dbg_lines.emplace_back(dbg_line_t{ P0, P1, c });
-    }
-
-    void dbg_addbox(const Fbox& box, const u32& color)
-    {
-        Fvector c, r;
-        box.getcenter(c);
-        box.getradius(r);
-        dbg_addbox(c, r.x, r.y, r.z, color);
-    }
-
-    void dbg_addbox(const Fvector& c, float rx, float ry, float rz, u32 color)
-    {
-        Fvector p1, p2, p3, p4, p5, p6, p7, p8;
-
-        p1.set(c.x + rx, c.y + ry, c.z + rz);
-        p2.set(c.x + rx, c.y - ry, c.z + rz);
-        p3.set(c.x - rx, c.y - ry, c.z + rz);
-        p4.set(c.x - rx, c.y + ry, c.z + rz);
-
-        p5.set(c.x + rx, c.y + ry, c.z - rz);
-        p6.set(c.x + rx, c.y - ry, c.z - rz);
-        p7.set(c.x - rx, c.y - ry, c.z - rz);
-        p8.set(c.x - rx, c.y + ry, c.z - rz);
-
-        dbg_addline(p1, p2, color);
-        dbg_addline(p2, p3, color);
-        dbg_addline(p3, p4, color);
-        dbg_addline(p4, p1, color);
-
-        dbg_addline(p5, p6, color);
-        dbg_addline(p6, p7, color);
-        dbg_addline(p7, p8, color);
-        dbg_addline(p8, p5, color);
-
-        dbg_addline(p1, p5, color);
-        dbg_addline(p2, p6, color);
-        dbg_addline(p3, p7, color);
-        dbg_addline(p4, p8, color);
-    }
-    void dbg_addplane(Fplane& P0, u32 /*c*/) { dbg_planes.emplace_back(P0); }
-#else
     void dbg_addline(Fvector& /*P0*/, Fvector& /*P1*/, u32 /*c*/) {}
     void dbg_addplane(Fplane& /*P0*/, u32 /*c*/) {}
-#endif
 };
 
 // The targets the renderer has: the scene knows them as SceneTargets.

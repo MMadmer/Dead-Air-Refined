@@ -35,11 +35,6 @@ public:
     void deactivate(CPhysicsShellHolder* obj);
     void remove_object(TELE_OBJECTS_IT it);
     void remove_object(CPhysicsShellHolder* obj);
-    // бросить все объекты в позицию 'target'
-    void fire_all(const Fvector& target);
-
-    // бросить объект 'obj' в позицию 'target' с учетом коэф силы
-    void fire(CPhysicsShellHolder* obj, const Fvector& target, float power);
 
     // бросить объект 'obj' в позицию 'target' с учетом коэф силы
     void fire_t(CPhysicsShellHolder* obj, const Fvector& target, float time);

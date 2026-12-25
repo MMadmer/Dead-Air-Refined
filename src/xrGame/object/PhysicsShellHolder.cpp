@@ -26,12 +26,6 @@
 #include "xrPhysics/PHSynchronize.h"
 #include "alife/xrServer_Object_Base.h"
 
-#ifdef DEBUG
-#include "xrEngine/ObjectDump.h"
-
-#include <algorithm>
-#endif
-
 CPhysicsShellHolder::CPhysicsShellHolder()
 {
     init();
@@ -569,19 +563,3 @@ bool CPhysicsShellHolder::CanBeCarried() const
     }
     return true;
 }
-
-#ifdef DEBUG
-std::string CPhysicsShellHolder::dump(EDumpType type) const
-{
-    switch (type)
-    {
-    case EDumpType::Base: return dbg_object_base_dump_string(this); break;
-    case EDumpType::Poses: return dbg_object_poses_dump_string(this); break;
-    case EDumpType::Geometry: return dbg_object_visual_geom_dump_string(this); break;
-    case EDumpType::Properties: return dbg_object_props_dump_string(this); break;
-    case EDumpType::Full: return dbg_object_full_dump_string(this); break;
-    case EDumpType::FullCapped: return dbg_object_full_capped_dump_string(this); break;
-    default: NODEFAULT; return std::string("fail!");
-    }
-}
-#endif

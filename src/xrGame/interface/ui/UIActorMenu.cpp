@@ -979,12 +979,6 @@ void CUIActorMenu::ResetMode()
     SetCurrentItem(nullptr);
 }
 
-void CUIActorMenu::UpdateActorMP()
-{
-    GetModeSpecificActorInfo()->ClearInfo();
-    m_ActorMoney->SetText("");
-}
-
 bool CUIActorMenu::CanSetItemToList(PIItem item, CUIDragDropListEx* l, u16& ret_slot)
 {
     u16 item_slot = item->BaseSlot();

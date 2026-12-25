@@ -42,7 +42,6 @@ protected:
 
     void FillPointsInfo();
     void FillReputationDetails(CUIXml* xml, LPCSTR path);
-    void FillMasterPart(CUIXml* xml, const shared_str& key_name);
 };
 
 class CUIActorStaticticHeader final : public CUIWindow, public CUISelectable

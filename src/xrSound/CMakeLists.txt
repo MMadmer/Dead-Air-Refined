@@ -7,7 +7,6 @@ target_sources_grouped(
     Sound.cpp
     Sound.h
     SoundRender.h
-    stdafx.cpp
     stdafx.h
 )
 

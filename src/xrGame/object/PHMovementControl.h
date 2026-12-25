@@ -51,21 +51,18 @@ public:
     const IPhysicsElement* IElement() const;
     void PHReleaseObject();
     Fvector PHCaptureGetNearestElemPos(const CPhysicsShellHolder* object);
-    Fmatrix PHCaptureGetNearestElemTransform(CPhysicsShellHolder* object);
     void SetMaterial(u16 material);
     void SetAirControlParam(float param) { fAirControlParam = param; }
     void SetActorRestrictorRadius(ERestrictionType rt, float r);
     void SetRestrictionType(ERestrictionType rt);
     void SetActorMovable(bool v);
     void SetForcedPhysicsControl(bool v);
-    bool ForcedPhysicsControl();
     // Where the character is, which way is up for it, what bears it. Upright without a character.
     const BodyFrame& Frame() const;
     // By which means it goes and which way its path says is up there: over a surface it holds on to that.
     void SetLocomotion(Locomotion mode, const Fvector& up);
     void UpdateObjectBox(CPHCharacter* ach);
     void VirtualMoveTo(const Fvector& in_pos, Fvector& out_pos);
-    void BlockDamageSet(u64 steps_num);
     enum JumpType
     {
         jtStrait, // end point before uppermost point
@@ -75,16 +72,9 @@ public:
     void JumpV(const Fvector& jump_velocity);
     void Jump(const Fvector& start_point, const Fvector& end_point, float time);
     void Jump(const Fvector& end_point, float time);
-    float Jump(const Fvector& end_point);
-    bool JumpState();
     ///
     bool PhysicsOnlyMode();
-    void GetJumpMinVelParam(Fvector& min_vel, float& time, JumpType& type,
-        const Fvector& end_point); // returns vector of velocity of jump with minimal start speed
-    // in min_vel and correspondent jump time in time
-    float JumpMinVelTime(const Fvector& end_point); // return time of jump with min start speed
     // input: end_point and time; return velocity and type of jump
-    void GetJumpParam(Fvector& velocity, JumpType& type, const Fvector& end_point, float time);
     bool b_exect_position;
     int in_dead_area_count;
 
@@ -175,9 +165,6 @@ public:
     void CreateCharacter();
     void DestroyCharacter();
     void Load(LPCSTR section);
-#ifdef DEBUG
-    void dbg_Draw();
-#endif
 
     void SetPLastMaterialIDX(u16* p);
     // Of what the character does by itself: against the lift, the platform or the vehicle that bears it.
@@ -201,7 +188,6 @@ public:
         const float r = Frame().flat(vVelocity).dotproduct(GetPathDir());
         return r > EPS_L ? r : 0.f;
     }
-    void GetSmoothedVelocity(Fvector& v);
     float GetContactSpeed() { return fContactSpeed; }
     float GetMinCrashSpeed() const { return fMinCrashSpeed; }
     float GetMaxCrashSpeed() const { return fMaxCrashSpeed; }
@@ -215,7 +201,6 @@ public:
     }
     void SetCharacterVelocity(const Fvector& v);
     void SetPhysicsRefObject(CPhysicsShellHolder* ref_object);
-    IPhysicsShellHolder* PhysicsRefObject();
     void SetNonInteractive(bool v);
     void ActivateBox(u32 id, BOOL Check = false);
     // Where there is room for it, a small way aside included; it stays as it is when there is none.
@@ -250,7 +235,6 @@ public:
 
     void SetPosition(const Fvector& P);
     void GetPosition(Fvector& P);
-    void GetCharacterPosition(Fvector& P);
     void InterpolatePosition(Fvector& P);
     bool TryPosition(Fvector& pos);
     bool IsCharacterEnabled();
@@ -264,7 +248,6 @@ public:
     // A pull held over several frames is steered by its full value each of them and pushes by the frame's share.
     void AddControlVel(const Fvector& vel, float force_share = 1.f);
     void SetVelocityLimit(float val);
-    float VelocityLimit();
     void PathNearestPoint(const xr_vector<DetailPathManager::STravelPathPoint>& path, // in path
         const Fvector& new_position, // in position
         int& index, // out nearest
@@ -300,7 +283,6 @@ public:
 
     void SetApplyGravity(BOOL flag);
     void GetDeathPosition(Fvector& pos);
-    void SetEnvironment(int enviroment, int old_enviroment);
     void ApplyImpulse(const Fvector& dir, const float P);
     // Continuous environmental force in NEWTONS (wind on the body), safe to call every frame:
     // scaled by frame-time/physics-step so the average force stays right at any FPS, and it

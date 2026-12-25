@@ -72,7 +72,6 @@ public:
 
     //-------------------------------------------------------------------------------
     // Jump
-    void jump(IGameObject* obj, const SControlJumpData& ta);
     bool jump(const SControlJumpData& ta);
     void jump(const Fvector& position);
     void load_jump_data(

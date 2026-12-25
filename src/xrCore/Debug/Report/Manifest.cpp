@@ -326,10 +326,10 @@ void tell_machine(Json& json, const Facts& facts)
             {
                 json.put("sse", true);
                 json.put("sse2", true);
-                json.put("sse4_2", CPU::HasSSE42);
-                json.put("avx", CPU::HasAVX);
-                json.put("avx2", CPU::HasAVX2);
-                json.put("avx512f", CPU::HasAVX512F);
+                json.put("sse4_2", CPU::Has().sse42);
+                json.put("avx", CPU::Has().avx);
+                json.put("avx2", CPU::Has().avx2);
+                json.put("avx512", CPU::Has().avx512);
             });
         });
         json.object("ram", [&]

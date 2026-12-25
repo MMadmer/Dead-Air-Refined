@@ -97,11 +97,6 @@ void CSheduler::Release(const u32 slot)
 void CSheduler::Destroy()
 {
     ScopeLock lock{&m_lock};
-#ifdef DEBUG
-    for (const Entry& entry : m_entries)
-        if (entry.object)
-            Msg("! Still in the scheduler at the end: %s", typeid(*entry.object).name());
-#endif
     m_entries.clear();
     m_due.clear();
     m_free.clear();

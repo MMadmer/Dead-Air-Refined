@@ -56,10 +56,6 @@ void CBaseMonster::update_fsm()
 
     // информировать squad о своих целях
     squad_notify();
-
-#ifdef DEBUG
-    debug_fsm();
-#endif
 }
 
 void CBaseMonster::post_fsm_update()

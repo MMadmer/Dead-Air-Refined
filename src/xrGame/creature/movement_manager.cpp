@@ -242,9 +242,6 @@ bool CMovementManager::actual_all() const
     case ePathTypeNoPath: return (detail().actual());
     default: NODEFAULT;
     }
-#ifdef DEBUG
-    return (true);
-#endif
 }
 
 void CMovementManager::teleport(u32 game_vertex_id)

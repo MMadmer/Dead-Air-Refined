@@ -55,7 +55,6 @@ void CMMSound::whell_Click()
         m_whell_click.play(nullptr, sm_2D);
 }
 
-void CMMSound::whell_UpdateMoving(float frequency) { m_whell.set_frequency(frequency); }
 void CMMSound::music_Play() { GEnv.Sound->play_music(MainMenu(), m_music); }
 
 void CMMSound::all_Stop()

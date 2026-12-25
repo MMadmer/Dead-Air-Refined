@@ -26,15 +26,6 @@
 #include "xrEngine/xr_collide_form.h"
 #include "base/inventory_space.h"
 
-#ifdef DEBUG
-#include <iterator>
-#endif
-
-#ifdef DEBUG
-#include "object/debug_renderer.h"
-extern BOOL g_bDrawBulletHit;
-#endif //#ifdef DEBUG
-
 CWeaponKnife::CWeaponKnife()
 {
     SetState(eHidden);
@@ -55,10 +46,6 @@ void CWeaponKnife::Load(LPCSTR section)
     m_knife = &def_of<KnifeDef>(section);
     m_blow = &m_knife->light;
     knife_material_idx = GMLib.GetMaterialIdx(m_knife->material.c_str());
-
-#ifdef DEBUG
-    m_dbg_data.m_pick_vectors.reserve(std::max(m_knife->light.hits, m_knife->heavy.hits));
-#endif
 }
 
 void CWeaponKnife::OnStateSwitch(u32 S, u32 oldState)
@@ -103,11 +90,6 @@ void CWeaponKnife::KnifeStrike(const Fvector& pos, const Fvector& dir)
 
     if (SelectHitsToShot(dest_hits, pos))
     {
-#ifdef DEBUG
-        m_dbg_data.m_targets_vectors.clear();
-        std::copy(dest_hits.begin(), dest_hits.end(),
-            std::back_insert_iterator<dbg_draw_data::targets_t>(m_dbg_data.m_targets_vectors));
-#endif
         float tmp_k_hit = 1.0f;
         for (shot_targets_t::const_iterator i = dest_hits.begin(), ie = dest_hits.end(); i != ie; ++i)
         {
@@ -211,7 +193,6 @@ void CWeaponKnife::OnAnimationEnd(u32 state)
     }
 }
 
-void CWeaponKnife::state_Attacking(float) {}
 void CWeaponKnife::switch2_Attacking(u32 state)
 {
     if (IsPending())
@@ -288,44 +269,6 @@ ItemBrief CWeaponKnife::Brief() const
     return brief;
 }
 
-#ifdef DEBUG
-void CWeaponKnife::OnRender()
-{
-    CDebugRenderer& renderer = Level().debug_renderer();
-    if (g_bDrawBulletHit)
-    {
-        for (dbg_draw_data::spheres_t::const_iterator i = m_dbg_data.m_spheres.begin(), ie = m_dbg_data.m_spheres.end();
-             i != ie; ++i)
-        {
-            float sc_r = i->second;
-            Fmatrix sphere = Fmatrix().scale(sc_r, sc_r, sc_r);
-            sphere.c = i->first;
-            renderer.draw_ellipse(sphere, color_xrgb(100, 255, 0));
-        }
-    }
-    float hit_power = 1.f;
-    for (dbg_draw_data::targets_t::const_iterator i = m_dbg_data.m_targets_vectors.begin(),
-                                                  ie = m_dbg_data.m_targets_vectors.end();
-         i != ie; ++i)
-    {
-        Fmatrix sphere = Fmatrix().scale(0.05f, 0.05f, 0.05f);
-        sphere.c = *i;
-        u8 hit_color = u8(255 * hit_power);
-        hit_power *= m_knife->next_hit_factor;
-        renderer.draw_ellipse(sphere, color_xrgb(hit_color, 50, 0));
-    }
-
-    for (dbg_draw_data::obbes_t::const_iterator i = m_dbg_data.m_target_boxes.begin(),
-                                                ie = m_dbg_data.m_target_boxes.end();
-         i != ie; ++i)
-    {
-        Fmatrix tmp_matrix;
-        tmp_matrix.set(i->m_rotate.i, i->m_rotate.j, i->m_rotate.k, i->m_translate);
-        renderer.draw_obb(tmp_matrix, i->m_halfsize, color_xrgb(0, 255, 0));
-    }
-}
-#endif
-
 static bool intersect(Fsphere const& bone, Fsphere const& query)
 {
     return bone.P.distance_to_sqr(query.P) < _sqr(bone.R + query.R);
@@ -376,10 +319,6 @@ static bool intersect(Fcylinder const& bone, Fsphere const& query)
     return distance2center_sqr <= _sqr(bone.m_radius + circle_radius);
 }
 
-void CWeaponKnife::GetVictimPos(CEntityAlive* victim, Fvector& pos_dest)
-{
-}
-
 void CWeaponKnife::fill_shapes_list(
     CEntityAlive const* entity, Fvector const& camera_endpos, victims_shapes_list_t& dest_shapes)
 {
@@ -420,9 +359,6 @@ void CWeaponKnife::fill_shots_list(
 
         bool intersect_res = false;
         Fvector target_pos;
-#ifdef DEBUG
-        m_dbg_data.m_target_boxes.clear();
-#endif
         SkeletonCollider::Shape const& shape = *victim.m_shape;
         switch (shape.type)
         {
@@ -431,9 +367,6 @@ void CWeaponKnife::fill_shots_list(
             Fobb tmp_obb;
             tmp_obb.xform_set(shape.box.frame);
             tmp_obb.m_halfsize = shape.box.half;
-#ifdef DEBUG
-            m_dbg_data.m_target_boxes.push_back(tmp_obb);
-#endif
             intersect_res = intersect(tmp_obb, query);
             break;
         };
@@ -548,10 +481,6 @@ bool CWeaponKnife::SelectBestHitVictim(
     parent_xform.transform_dir(direction, m_blow->direction);
     fendpos_dest.set(f_pos).mad(direction, m_blow->distance);
     query_sphere.set(fendpos_dest, m_blow->radius);
-
-#ifdef DEBUG
-    m_dbg_data.m_spheres.push_back(std::make_pair(fendpos_dest, m_blow->radius));
-#endif
 
     m_spartial_query_res.clear();
     g_pGamePersistent->SpatialSpace.q_sphere(m_spartial_query_res, STYPE_COLLIDEABLE, fendpos_dest, m_blow->radius);

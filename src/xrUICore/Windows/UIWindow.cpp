@@ -508,33 +508,6 @@ void CUIWindow::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
     }
 }
 
-CUIWindow* CUIWindow::GetCurrentMouseHandler() { return GetTop()->GetChildMouseHandler(); }
-CUIWindow* CUIWindow::GetChildMouseHandler()
-{
-    CUIWindow* pWndResult;
-    WINDOW_LIST::reverse_iterator it = m_ChildWndList.rbegin();
-
-    for (; it != m_ChildWndList.rend(); ++it)
-    {
-        Frect wndRect = (*it)->GetWndRect();
-        // very strange code.... i can't understand difference between
-        // first and second condition. I Got It from OnMouseAction() method;
-        if (wndRect.in(cursor_pos))
-        {
-            if ((*it)->IsEnabled())
-            {
-                return pWndResult = (*it)->GetChildMouseHandler();
-            }
-        }
-        else if ((*it)->IsEnabled() && (*it)->CursorOverWindow())
-        {
-            return pWndResult = (*it)->GetChildMouseHandler();
-        }
-    }
-
-    return this;
-}
-
 //для перевода окна и потомков в исходное состояние
 void CUIWindow::Reset()
 {

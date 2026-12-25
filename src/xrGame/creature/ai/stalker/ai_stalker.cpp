@@ -86,14 +86,6 @@
 #include "alife/xrServer_Objects_ALife.h"
 #include "object/script_game_object.h"
 
-#ifdef DEBUG
-#include "alife/alife_simulator.h"
-#include "alife/alife_object_registry.h"
-#include "object/Level.h"
-#include "alife/map_location.h"
-#include "level/map_manager.h"
-#endif // DEBUG
-
 using namespace StalkerSpace;
 
 extern int g_AI_inactive_time;
@@ -107,9 +99,6 @@ CAI_Stalker::CAI_Stalker()
     m_boneHitProtection = nullptr;
     m_wounded = false;
     m_debug_planner = nullptr;
-#ifdef DEBUG
-    m_dbg_hud_draw = false;
-#endif // DEBUG
     m_registered_in_combat_on_migration = false;
 }
 
@@ -137,8 +126,6 @@ void CAI_Stalker::reinit()
     sound().sound_prefix(Character().voice.c_str());
 
     LoadSounds(cNameSect().c_str());
-
-    m_pPhysics_support->in_Init();
 
     m_best_item_to_kill = nullptr;
     m_best_item_value = 0.f;
@@ -610,15 +597,6 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 
     sight().setup(CSightAction(SightManager::eSightTypeCurrentDirection));
 
-#ifdef _DEBUG
-    if (ai().get_alife() && !Level().MapManager().HasMapLocation("debug_stalker", ID()))
-    {
-        CMapManager& maps = Level().MapManager();
-        if (CMapLocation* map_location = maps.Find(maps.AddMapLocation("debug_stalker", ID())))
-            map_location->SetHint(cName());
-    }
-#endif // _DEBUG
-
     if (Character().terrain.size())
         movement().locations().Load(Character().terrain.c_str());
 
@@ -678,13 +656,6 @@ void CAI_Stalker::update_object_handler()
         {
             CObjectHandler::update();
         }
-#if defined(DEBUG)
-        catch (const luabind::cast_failed& message)
-        {
-            Msg("! Expression \"%s\" from luabind::object to %s", message.what(), message.info().name());
-            throw;
-        }
-#endif
         catch (const std::exception& message)
         {
             Msg("! Expression \"%s\"", message.what());
@@ -793,9 +764,6 @@ void CAI_Stalker::UpdateCL()
 
         animation().renew_bone_turns();
     }
-#ifdef DEBUG
-    debug_text();
-#endif
 }
 
 void CAI_Stalker::PHHit(SHit& H) { m_pPhysics_support->in_Hit(H, false); }
@@ -844,9 +812,6 @@ void CAI_Stalker::shedule_Update(u32 DT)
         else if (GetScriptControl())
             ProcessScripts();
         else
-#ifdef DEBUG
-            if (Device.dwFrame > (spawn_time() + g_AI_inactive_time))
-#endif
             Think();
         m_dwLastUpdateTime = Device.dwTimeGlobal;
         Level().AIStats.Think.End();
@@ -896,10 +861,6 @@ void CAI_Stalker::Think()
     //		try {
     brain().update(update_delta);
 //		}
-#ifdef DEBUG
-#endif
-#ifdef DEBUG
-#endif
 
     if (!g_Alive())
         return;

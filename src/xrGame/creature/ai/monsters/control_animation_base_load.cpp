@@ -75,10 +75,6 @@ void CControlAnimationBase::take(const MotionSet& set, pcstr section, bool effec
                 break;
         }
     }
-
-#ifdef DEBUG
-    accel_chain_test();
-#endif
 }
 
 pcstr CControlAnimationBase::prefix(EMotionAnim motion) const

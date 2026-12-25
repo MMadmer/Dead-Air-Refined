@@ -33,7 +33,6 @@ class interactive_animation;
 class physics_shell_animated;
 class IPhysicsGeometry;
 class CPhysicsElement;
-class activating_character_delay;
 
 class CCharacterPhysicsSupport : public CPHSkeleton, public CPHDestroyable
 {
@@ -92,7 +91,6 @@ private:
     character_shell_control m_character_shell_control;
     interactive_animation* m_interactive_animation{};
     physics_shell_animated* m_physics_shell_animated{};
-    activating_character_delay* m_collision_activating_delay{};
     xr_vector<IPhysicsGeometry*> m_weapon_geometry;
     // The bones between the weapon and the body that carries it do not move.
     struct weapon_bone_fix
@@ -144,7 +142,6 @@ public:
     void in_NetSpawn(CSE_Abstract* e);
     void in_NetDestroy();
     void destroy_imotion();
-    void in_Init();
     void in_Load(LPCSTR section);
     void in_Hit(SHit& H, bool is_killing = false);
     void in_NetSave(NET_Packet& P);
@@ -199,7 +196,6 @@ private:
     void FlyTo(const Fvector& disp);
     IC void UpdateDeathAnims();
     IC bool DoCharacterShellCollide();
-    void UpdateCollisionActivatingDellay();
     void SpawnCharacterCreate();
 };
 #endif // CHARACTER_PHYSICS_SUPPORT

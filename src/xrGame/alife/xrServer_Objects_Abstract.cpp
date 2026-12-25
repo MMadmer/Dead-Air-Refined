@@ -63,6 +63,5 @@ CSE_Motion::CSE_Motion(LPCSTR name)
         motion_name = name;
 }
 CSE_Motion::~CSE_Motion() {}
-void CSE_Motion::set_motion(LPCSTR name) { motion_name = name; }
 void CSE_Motion::motion_read(NET_Packet& tNetPacket) { tNetPacket.r_stringZ(motion_name); }
 void CSE_Motion::motion_write(NET_Packet& tNetPacket) { tNetPacket.w_stringZ(motion_name); }

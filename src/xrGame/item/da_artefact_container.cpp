@@ -98,30 +98,6 @@ bool da_af_container::is_container(pcstr section)
     return false;
 }
 
-pcstr da_af_container::held_artefact(pcstr section, string256& buffer)
-{
-    if (!section || !quest_visible())
-        return nullptr;
-
-    const size_t whole = xr_strlen(section);
-    for (const shared_str& container : containers())
-    {
-        // "<artefact>_<container>", and the artefact half has to be a section in its own right:
-        // the tail alone would also match a container whose own name happens to end that way.
-        const size_t tail = xr_strlen(container.c_str()) + 1;
-        if (whole <= tail || whole - tail >= sizeof(buffer))
-            continue;
-        if (section[whole - tail] != '_' || 0 != xr_strcmp(section + whole - tail + 1, container.c_str()))
-            continue;
-
-        xr_strcpy(buffer, sizeof(buffer), section);
-        buffer[whole - tail] = 0;
-        if (pSettings->section_exist(buffer))
-            return buffer;
-    }
-    return nullptr;
-}
-
 CInventoryItem* da_af_container::find_in_ruck(const CInventory& inventory, pcstr wanted)
 {
     if (!wanted || !wanted[0] || !quest_visible())

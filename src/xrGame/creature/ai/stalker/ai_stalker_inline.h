@@ -78,7 +78,6 @@ IC const u32& CAI_Stalker::last_throw_time() const { return (m_last_throw_time);
 IC const bool& CAI_Stalker::can_throw_grenades() const { return (m_can_throw_grenades); }
 IC void CAI_Stalker::can_throw_grenades(const bool& value) { m_can_throw_grenades = value; }
 IC const u32& CAI_Stalker::throw_time_interval() const { return (m_throw_time_interval); }
-IC void CAI_Stalker::throw_time_interval(const u32& value) { m_throw_time_interval = value; }
 IC const Fvector& CAI_Stalker::throw_target() const { return (m_throw_target_position); }
 IC void CAI_Stalker::sniper_update_rate(bool value) { m_sniper_update_rate = value; }
 IC bool CAI_Stalker::sniper_update_rate() const { return (m_sniper_update_rate); }

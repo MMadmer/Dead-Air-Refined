@@ -39,10 +39,6 @@
 #include "alife/xrServer_Objects_ALife.h"
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 
-#ifdef DEBUG
-#include "base/ai_debug.h"
-#endif
-
 using namespace ALife;
 
 extern string_path g_last_saved_game;
@@ -345,21 +341,12 @@ void CALifeUpdateManager::new_game(LPCSTR save_name)
     for (; I != E; ++I)
         (*I).second->on_register();
 
-#ifdef DEBUG
-    save(save_name);
-#endif // #ifdef DEBUG
-
     Msg("* New game is successfully created!");
 }
 
 void CALifeUpdateManager::load(LPCSTR game_name, bool no_assert, bool new_only)
 {
     g_pGamePersistent->LoadTitle("st_loading_alife_simulator");
-
-#ifdef DEBUG
-    Memory.mem_compact();
-    u32 memory_usage = Memory.mem_usage();
-#endif
 
     xr_strcpy(g_last_saved_game, game_name);
 
@@ -376,10 +363,6 @@ void CALifeUpdateManager::load(LPCSTR game_name, bool no_assert, bool new_only)
     if (g_pGameLevel)
         Level().OnAlifeSimulatorLoaded();
 
-#ifdef DEBUG
-    Msg("* Loading alife simulator is successfully completed (%7.3f Mb)",
-        float(Memory.mem_usage() - memory_usage) / 1048576.0);
-#endif
     g_pGamePersistent->LoadTitle("st_server_connecting", true, g_pGameLevel->name());
 }
 
@@ -508,19 +491,6 @@ void CALifeUpdateManager::teleport_object(
             object = group;
     }
 
-#ifdef DEBUG
-    if (psAI_Flags.test(aiALife))
-    {
-        Msg("[LSS] teleporting object [%s][%s][%d] from level [%s], position [%f][%f][%f] to level [%s], position "
-            "[%f][%f][%f]",
-            object->name_replace(), object->s_name.c_str(), object->ID,
-            ai().game_graph().header().level(ai().game_graph().vertex(object->m_tGraphID)->level_id()).name().c_str(),
-            VPUSH(ai().game_graph().vertex(object->m_tGraphID)->level_point()),
-            ai().game_graph().header().level(ai().game_graph().vertex(game_vertex_id)->level_id()).name().c_str(),
-            VPUSH(ai().game_graph().vertex(game_vertex_id)->level_point()));
-    }
-#endif
-
     if (object->m_bOnline)
         switch_offline(object);
     graph().change(object, object->m_tGraphID, game_vertex_id);
@@ -593,37 +563,11 @@ void CALifeUpdateManager::add_restriction(
     switch (restriction_type)
     {
     case RestrictionSpace::eRestrictorTypeOut: {
-#ifdef DEBUG
-        if (std::find(creature->m_dynamic_out_restrictions.begin(), creature->m_dynamic_out_restrictions.end(),
-                restriction_id) != creature->m_dynamic_out_restrictions.end())
-        {
-            Msg("! cannot add out-restriction with id %d, name %s to the entity with id %d, name %s, because it is "
-                "already "
-                "added",
-                restriction_id, restrictor->name_replace(), id, creature->name_replace());
-            return;
-        }
-#endif
-
         creature->m_dynamic_out_restrictions.push_back(restriction_id);
 
         break;
     }
     case RestrictionSpace::eRestrictorTypeIn: {
-#ifdef DEBUG
-        if (std::find(creature->m_dynamic_in_restrictions.begin(), creature->m_dynamic_in_restrictions.end(),
-                restriction_id) != creature->m_dynamic_in_restrictions.end())
-        {
-            xrDebug::LogStackTrace("cannot add in-restriction stack trace");
-            Msg("! cannot add in-restriction with id %d, name %s to the entity with id %d, name %s, because it is "
-                "already "
-                "added",
-                restriction_id, restrictor->name_replace(), id, creature->name_replace());
-            Msg("! Please report this log file to Lain");
-            return;
-        }
-#endif
-
         creature->m_dynamic_in_restrictions.push_back(restriction_id);
 
         break;

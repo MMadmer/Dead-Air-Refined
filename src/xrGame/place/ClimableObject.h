@@ -9,10 +9,6 @@ class CPHCharacter;
 
 class CClimableObject : public CPhysicsShellHolder,
                         public IClimableObject
-#ifdef DEBUG
-                        ,
-                        public pureRender
-#endif
 {
     using inherited = CPhysicsShellHolder;
     IPHStaticGeomShell* m_pStaticShell;
@@ -34,9 +30,6 @@ public:
     void Center(Fvector& C) const override;
     float Radius() const override;
     ////////////////////////////////////////////////////////////////////
-#ifdef DEBUG
-    void OnRender() override;
-#endif
 protected:
     bool UsedAI_Locations() override;
 
@@ -60,7 +53,6 @@ public:
     float AxDistToUpperP(CPHCharacter* actor) const override;
     float AxDistToLowerP(CPHCharacter* actor) const override;
 
-    void DSideToAxis(CPHCharacter* actor, Fvector& dir) const;
     float DDSideToAxis(CPHCharacter* actor, Fvector& dir) const;
 
     void DToPlain(CPHCharacter* actor, Fvector& dist) const override;
@@ -70,7 +62,6 @@ public:
     u16 Material() const override { return m_material; }
     void LowerPoint(Fvector& P) const;
     void UpperPoint(Fvector& P) const;
-    void DefineClimbState(CPHCharacter* actor) const;
 
 public:
     bool register_schedule() const override { return false; }

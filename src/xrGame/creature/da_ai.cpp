@@ -150,8 +150,6 @@ void add_to(Accum& accum, float value)
 }
 } // namespace
 
-pcstr feature_name(Feature which) { return which < Feature::count ? feature_names[size_t(which)] : ""; }
-
 bool feature_by_name(pcstr name, Feature& result)
 {
     if (!name)
@@ -239,8 +237,6 @@ u32 left()
         return g_config.rays_per_frame;
     return g_rays_used < g_config.rays_per_frame ? g_config.rays_per_frame - g_rays_used : 0;
 }
-
-u32 granted() { return g_rays_granted; }
 } // namespace RayBudget
 
 void load_config()

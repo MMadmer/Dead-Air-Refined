@@ -17,10 +17,6 @@
 #include "object/GameObject.h"
 #include "object/seats/SeatOccupant.h"
 
-#ifdef DEBUG
-#include "level/trajectories.h"
-#endif
-
 class CEntity;
 class CPHSynchronize;
 class CParticlesPlayer;
@@ -190,9 +186,6 @@ public:
 
     virtual bool is_base_monster_with_enemy() const { return false; }
 // debug
-#ifdef DEBUG
-    virtual void OnRender();
-#endif
 
     virtual bool bfExecMovement() { return (false); };
     IC bool angle_lerp_bounds(float& a, float b, float c, float d);
@@ -379,11 +372,6 @@ public:
 
 public:
     virtual Fvector spatial_sector_point() override;
-
-#ifdef DEBUG
-    xr_vector<trajectory_pick> m_jump_picks;
-    xr_vector<Fvector> m_jump_collide_tris;
-#endif // #ifdef DEBUG
 };
 
 #include "creature/CustomMonster_inline.h"

@@ -64,7 +64,6 @@ public:
     void SetOurName(pcstr name);
     void SetOthersName(pcstr name);
     void SetOsoznanieMode(bool b);
-    void SetTradeMode();
     void UpdateButtonsLayout(bool b_disable_break, bool trade_enabled);
 
     void TryScrollAnswersList(bool down);
@@ -87,7 +86,6 @@ private:
     u32 m_uOurReplicsColor;
 
     void OnTradeClicked(CUIWindow* w, void*);
-    void OnUpgradeClicked(CUIWindow* w, void*);
     void OnQuestionClicked(CUIWindow* w, void*);
     void OnExitClicked(CUIWindow* w, void*);
 };

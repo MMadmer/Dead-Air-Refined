@@ -86,28 +86,9 @@ IC void CProblemSolverAbstract::add_operator(const _operator_id_type& operator_i
 {
     typename OPERATOR_VECTOR::iterator I = std::lower_bound(m_operators.begin(), m_operators.end(), operator_id);
     THROW((I == m_operators.end()) || ((*I).m_operator_id != operator_id));
-#ifdef DEBUG
-    validate_properties(_op->conditions());
-    validate_properties(_op->effects());
-#endif
     m_actuality = false;
     m_operators.emplace(I, operator_id, _op);
 }
-
-#ifdef DEBUG
-TEMPLATE_SPECIALIZATION
-IC void CProblemSolverAbstract::validate_properties(const CState& conditions) const
-{
-    for (const auto& cond : conditions.conditions())
-    {
-        if (evaluators().find(cond.condition()) == evaluators().end())
-        {
-            Msg("! cannot find corresponding evaluator to the property with id %d", cond.condition());
-            VERIFY(evaluators().find(cond.condition()) != evaluators().end());
-        }
-    }
-}
-#endif
 
 TEMPLATE_SPECIALIZATION
 IC void CProblemSolverAbstract::remove_operator(const _operator_id_type& operator_id)

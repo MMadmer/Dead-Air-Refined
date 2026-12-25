@@ -59,7 +59,6 @@ public:
     shared_str SwitchCycle(const shared_str& cycle) override;
 
     void RenderSky();
-    void RenderClouds();
     void RenderFlares();
     void RenderLast();
 

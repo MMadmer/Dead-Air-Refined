@@ -253,21 +253,6 @@ void CEntity::KillEntity(u16 whoID, bool bypass_actor_check)
     }
     if (whoID != ID())
     {
-#ifdef DEBUG
-        if (m_killer_id != ALife::_OBJECT_ID(-1))
-        {
-            Msg("! Entity [%s][%s] already has killer with id %d, but new killer id arrived - %d", cNameSect().c_str(),
-                cName().c_str(), m_killer_id, whoID);
-
-            IGameObject* old_killer = Level().Objects.net_Find(m_killer_id);
-            Msg("! Old killer is %s", old_killer ? old_killer->cName().c_str() : "unknown");
-
-            IGameObject* new_killer = Level().Objects.net_Find(whoID);
-            Msg("! New killer is %s", new_killer ? new_killer->cName().c_str() : "unknown");
-
-            VERIFY(m_killer_id == ALife::_OBJECT_ID(-1));
-        }
-#endif
     }
     else
     {
@@ -299,7 +284,6 @@ void CEntity::set_death_time()
 }
 
 bool CEntity::IsFocused() const { return (smart_cast<const CEntity*>(g_pGameLevel->CurrentEntity()) == this); }
-bool CEntity::IsMyCamera() const { return (smart_cast<const CEntity*>(g_pGameLevel->CurrentViewEntity()) == this); }
 IFactoryObject* CEntity::_construct()
 {
     inherited::_construct();

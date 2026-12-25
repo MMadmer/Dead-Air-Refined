@@ -103,11 +103,6 @@ public:
     [[nodiscard]] shared_str level_name(const shared_str& server_options) const;
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert);
 
-#ifdef DEBUG
-    bool verify_entities() const;
-    void verify_entity(const CSE_Abstract* entity) const;
-#endif
-
 private:
     // To the level, once the player has joined.
     void Tell(const GameEvent& event);
@@ -127,21 +122,3 @@ private:
     bool Die(u16 id, u16 id_killer);
     bool MayActivate(u16 id_parent, u16 id_entity) const;
 };
-
-#ifdef DEBUG
-enum e_dbg_net_Draw_Flags
-{
-    dbg_draw_actor_alive = (1 << 0),
-    dbg_draw_actor_dead = (1 << 1),
-    dbg_draw_customzone = (1 << 2),
-    dbg_draw_teamzone = (1 << 3),
-    dbg_draw_invitem = (1 << 4),
-    dbg_draw_actor_phys = (1 << 5),
-    dbg_draw_customdetector = (1 << 6),
-    dbg_destroy = (1 << 7),
-    dbg_draw_rp = (1 << 9),
-    dbg_draw_climbable = (1 << 10),
-    dbg_draw_skeleton = (1 << 11)
-};
-extern Flags32 dbg_net_Draw_Flags;
-#endif

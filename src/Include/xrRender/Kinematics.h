@@ -116,10 +116,6 @@ public:
     virtual IKinematicsAnimated* dcast_PKinematicsAnimated() = 0;
 
 // debug
-#ifdef DEBUG
-    virtual void DebugRender(Fmatrix& XFORM) = 0;
-    virtual shared_str getDebugName() = 0;
-#endif
 };
 
 IC IKinematics* PKinematics(IRenderVisual* V) { return V ? V->dcast_PKinematics() : nullptr; }

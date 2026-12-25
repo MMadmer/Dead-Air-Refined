@@ -87,17 +87,6 @@ void CMonsterSoundMemory::HearSound(const IGameObject* who, int eType, const Fve
     HearSound(s);
 }
 
-// Lain: added
-void CMonsterSoundMemory::GetFirstSound(SoundElem& s, bool& bDangerous)
-{
-    VERIFY(!Sounds.empty());
-    s = *Sounds.begin();
-    if (s.type > WEAPON_EMPTY_CLICKING)
-        bDangerous = false;
-    else
-        bDangerous = true;
-}
-
 void CMonsterSoundMemory::GetSound(SoundElem& s, bool& bDangerous)
 {
     VERIFY(!Sounds.empty());
@@ -156,15 +145,6 @@ void CMonsterSoundMemory::UpdateHearing()
     // пересчитать value
     for (xr_vector<SoundElem>::iterator I = Sounds.begin(); I != Sounds.end(); ++I)
         I->CalcValue(Device.dwTimeGlobal, monster->Position());
-}
-
-bool CMonsterSoundMemory::is_loud_sound(float val)
-{
-    for (u32 i = 0; i < Sounds.size(); i++)
-        if (Sounds[i].power > val)
-            return true;
-
-    return false;
 }
 
 bool CMonsterSoundMemory::get_sound_from_object(const IGameObject* obj, SoundElem& value)

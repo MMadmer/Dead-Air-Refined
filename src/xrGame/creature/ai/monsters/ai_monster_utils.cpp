@@ -21,14 +21,6 @@ Fvector get_valid_position(const CEntity* entity, const Fvector& actual_position
         return (ai().level_graph().vertex_position(entity->ai_location().level_vertex()));
 }
 
-// возвращает true, если объект entity находится на ноде
-bool object_position_valid(const CEntity* entity)
-{
-    return (ai().level_graph().valid_vertex_id(entity->ai_location().level_vertex_id()) &&
-        ai().level_graph().valid_vertex_position(entity->Position()) &&
-        ai().level_graph().inside(entity->ai_location().level_vertex_id(), entity->Position()));
-}
-
 Fvector get_bone_position(IGameObject* object, LPCSTR bone_name)
 {
     IKinematics* kinematics = smart_cast<IKinematics*>(object->Visual());

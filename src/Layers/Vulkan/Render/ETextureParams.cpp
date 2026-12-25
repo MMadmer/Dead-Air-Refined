@@ -78,46 +78,4 @@ void STextureParams::Load(IReader& F)
         fade_delay = F.r_u8();
 }
 
-void STextureParams::Save(IWriter& F)
-{
-    F.open_chunk(THM_CHUNK_TEXTUREPARAM);
-    F.w(&fmt, sizeof(ETFormat));
-    F.w_u32(flags.get());
-    F.w_u32(border_color);
-    F.w_u32(fade_color);
-    F.w_u32(fade_amount);
-    F.w_u32(mip_filter);
-    F.w_u32(width);
-    F.w_u32(height);
-    F.close_chunk();
-
-    F.open_chunk(THM_CHUNK_TEXTURE_TYPE);
-    F.w_u32(type);
-    F.close_chunk();
-
-    F.open_chunk(THM_CHUNK_DETAIL_EXT);
-    F.w_stringZ(detail_name);
-    F.w_float(detail_scale);
-    F.close_chunk();
-
-    F.open_chunk(THM_CHUNK_MATERIAL);
-    F.w_u32(material);
-    F.w_float(material_weight);
-    F.close_chunk();
-
-    F.open_chunk(THM_CHUNK_BUMP);
-    F.w_float(bump_virtual_height);
-    F.w_u32(bump_mode);
-    F.w_stringZ(bump_name);
-    F.close_chunk();
-
-    F.open_chunk(THM_CHUNK_EXT_NORMALMAP);
-    F.w_stringZ(ext_normal_map_name);
-    F.close_chunk();
-
-    F.open_chunk(THM_CHUNK_FADE_DELAY);
-    F.w_u8(fade_delay);
-    F.close_chunk();
-}
-
 } // namespace xray::render

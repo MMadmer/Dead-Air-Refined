@@ -96,7 +96,6 @@ public:
     void SetAcceleration(Fvector accel);
     const Fvector& ControlAccel() const { return m_acceleration; }
     void SetMaximumVelocity(float vel) { m_max_velocity = vel; }
-    float GetMaximumVelocity() const { return m_max_velocity; }
     void SetJupmUpVelocity(float velocity) { m_jump_up_velocity = velocity; }
     void SetAirControlFactor(float factor) { m_air_control = factor; }
     void SetCamDir(const Fvector& cam_dir);

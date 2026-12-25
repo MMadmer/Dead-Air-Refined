@@ -860,28 +860,6 @@ public:
 };
 //-AVO
 
-#if defined(USE_RENDERDOC)
-#include <renderdoc/renderdoc_app.h>
-// One-shot in-app RenderDoc capture of the NEXT frame - catching a specific broken frame
-// (stale constants, blacked-out lamps) without alt-tabbing to the RenderDoc UI.
-class CCC_RdocCapture final : public IConsole_Command
-{
-public:
-    CCC_RdocCapture(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
-    void Execute(pcstr /*args*/) override
-    {
-        extern RENDERDOC_API_1_0_0* g_renderdoc_api;
-        if (g_renderdoc_api)
-        {
-            g_renderdoc_api->TriggerCapture();
-            Msg("* [rdoc] capture of the next frame triggered");
-        }
-        else
-            Msg("! [rdoc] renderdoc.dll is not loaded (launch through RenderDoc or drop the dll nearby)");
-    }
-};
-#endif
-
 // Runtime-only experiment control: never persisted, so the parity default survives restarts.
 class CCC_RuntimeInteger final : public CCC_Integer
 {
@@ -1141,20 +1119,6 @@ public:
         LPCSTR image = xr_strlen(name) ? name : nullptr;
         RImplementation.Screenshot(IRender::SM_NORMAL, image);
     }
-};
-
-class CCC_ModelPoolStat : public IConsole_Command
-{
-public:
-    CCC_ModelPoolStat(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
-    void Execute(LPCSTR /*args*/) override { RImplementation.Models->dump(); }
-};
-
-class CCC_Models final : public IConsole_Command
-{
-public:
-    CCC_Models(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
-    void Execute(pcstr /*args*/) override { RImplementation.Models->report(); }
 };
 
 // Frame-sequence video capture: "r__capture <seconds> [fps]" starts recording JPEG frames to
@@ -1891,14 +1855,6 @@ void xrRender_initconsole()
     CMD1(CCC_Screenshot, "screenshot");
     CMD1(CCC_VideoCapture, "r__capture");
 
-#ifdef DEBUG
-    CMD4(CCC_Float, "r__ssa_glod_start", &ps_r__GLOD_ssa_start, 128, 512);
-    CMD4(CCC_Float, "r__ssa_glod_end", &ps_r__GLOD_ssa_end, 16, 96);
-    CMD4(CCC_Float, "r__wallmark_shift_pp", &ps_r__WallmarkSHIFT, 0.0f, 1.f);
-    CMD4(CCC_Float, "r__wallmark_shift_v", &ps_r__WallmarkSHIFT_V, 0.0f, 1.f);
-    CMD1(CCC_ModelPoolStat, "stat_models");
-    CMD1(CCC_Models, "dar_models");
-#endif // DEBUG
     CMD4(CCC_Float, "r__wallmark_ttl", &ps_r__WallmarkTTL, 1.0f, 10.f * 60.f);
 
     CMD4(CCC_Float, "r__geometry_lod", &ps_r__LOD, 0.1f, 2.f);
@@ -1910,11 +1866,6 @@ void xrRender_initconsole()
     CMD4(CCC_Float, "r__detail_density", &ps_current_detail_density/*&ps_r__Detail_density*/, 0.1f, 1.f);
     CMD4(CCC_detail_radius, "r__detail_radius", &ps_r__detail_radius, 49, 300);
     CMD4(CCC_Float, "r__detail_height", &ps_r__Detail_height, 0.1f, 2.f);
-
-#ifdef DEBUG
-    CMD4(CCC_Float, "r__detail_l_ambient", &ps_r__Detail_l_ambient, .5f, .95f);
-    CMD4(CCC_Float, "r__detail_l_aniso", &ps_r__Detail_l_aniso, .1f, .5f);
-#endif // DEBUG
 
     CMD2(CCC_tf_Aniso, "r__tf_aniso", &ps_r__tf_Anisotropic); // {1..16}
     CMD2(CCC_tf_MipBias, "r1_tf_mipbias", &ps_r__tf_Mipbias); // {-3 +3}
@@ -2242,9 +2193,6 @@ void xrRender_initconsole()
     CMD4(CCC_Integer, "r__rt_gi", &ps_r__rt_gi, 0, 1);
     CMD3(CCC_Token, "r__rt_quality", &ps_r__rt_quality, qrt_quality_token);
     CMD4(CCC_RuntimeInteger, "r__rt_debug", &ps_r__rt_debug, 0, 9);
-#if defined(USE_RENDERDOC)
-    CMD1(CCC_RdocCapture, "rdoc_capture");
-#endif
     CMD4(CCC_Integer, "r__grass_shadow_fade", &ps_r__grass_shadow_fade, 0, 50);
     CMD4(CCC_Integer, "r__fire_fluid_grids", &ps_r__fire_fluid_grids, 1, 6);
     CMD4(CCC_Integer, "r__fire_fluid_rate", &ps_r__fire_fluid_rate, 20, 60);

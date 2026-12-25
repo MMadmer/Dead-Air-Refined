@@ -429,13 +429,9 @@ void CHudItem::on_a_hud_attach()
     if (m_current_motion_def)
     {
         PlayHUDMotion_noCB(m_current_motion, FALSE);
-#ifdef DEBUG
-#endif // #ifdef DEBUG
     }
     else
     {
-#ifdef DEBUG
-#endif // #ifdef DEBUG
     }
 }
 
@@ -637,10 +633,6 @@ bool CHudItem::isHUDAnimationExist(pcstr anim_name, bool silent) const
     }
     else
         return false; // No hud section, no warning
-#ifdef DEBUG
-    if (!silent)
-        Msg("~ [WARNING] ------ Animation [%s] does not exist in [%s]", anim_name, HudSection().c_str());
-#endif
     return false;
 }
 

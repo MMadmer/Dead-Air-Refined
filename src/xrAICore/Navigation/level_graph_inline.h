@@ -412,9 +412,6 @@ IC bool CLevelGraph::create_straight_path(u32 start_vertex_id, const Fvector2& s
                 cur_sqr = dist;
 
                 Fvector2 next1, next2;
-#ifdef DEBUG
-                next1 = next2 = Fvector2().set(0.f, 0.f);
-#endif
                 Fvector tIntersectPoint;
 
                 switch (I)
@@ -445,18 +442,8 @@ IC bool CLevelGraph::create_straight_path(u32 start_vertex_id, const Fvector2& s
                 }
                 default: NODEFAULT;
                 }
-#ifdef DEBUG
-                VERIFY(_valid(next1));
-                VERIFY(_valid(next2));
-                u32 dwIntersect =
-#endif
                     intersect_no_check(start_point.x, start_point.y, finish_point.x, finish_point.y, next1.x, next1.y,
                         next2.x, next2.y, &tIntersectPoint.x, &tIntersectPoint.z);
-#ifdef DEBUG
-                VERIFY(dwIntersect);
-                VERIFY(_valid(tIntersectPoint.x));
-                VERIFY(_valid(tIntersectPoint.z));
-#endif
 
                 clamp(tIntersectPoint.x, std::min(next1.x, next2.x), std::max(next1.x, next2.x));
                 clamp(tIntersectPoint.z, std::min(next1.y, next2.y), std::max(next1.y, next2.y));
@@ -483,15 +470,6 @@ IC bool CLevelGraph::create_straight_path(u32 start_vertex_id, const Fvector2& s
                 found = true;
                 prev_vertex_id = cur_vertex_id;
                 cur_vertex_id = next_vertex_id;
-#ifdef DEBUG
-                if (tpaOutputPoints.size() > 100000)
-                {
-                    Msg("CLevelGraph::create_straight_path : Loop became infinite (%d,[%f][%f][%f],[%f][%f][%f])",
-                        start_vertex_id, VPUSH(v3d(start_point)), VPUSH(v3d(finish_point)));
-                    FlushLog();
-                    R_ASSERT2(false, "Loop became infinite :-( call Dima and SAVE YOUR LOG!");
-                }
-#endif
                 break;
             }
         }

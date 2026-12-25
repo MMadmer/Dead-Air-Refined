@@ -13,9 +13,6 @@ class dxRenderFactory : public IRenderFactory
     RENDER_FACTORY_DECLARE(UISequenceVideoItem)
     RENDER_FACTORY_DECLARE(UIShader)
     RENDER_FACTORY_DECLARE(StatGraphRender)
-#ifdef DEBUG
-    RENDER_FACTORY_DECLARE(ObjectSpaceRender)
-#endif // DEBUG
     RENDER_FACTORY_DECLARE(WallMarkArray)
 
     RENDER_FACTORY_DECLARE(FlareRender)

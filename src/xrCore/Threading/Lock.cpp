@@ -40,19 +40,6 @@ void Lock::Enter() noexcept
     ++m_depth;
 }
 
-bool Lock::TryEnter() noexcept
-{
-    const u32 self = Platform::thread_id();
-    if (m_owner.load(std::memory_order_relaxed) != self)
-    {
-        if (!m_lock.try_lock())
-            return false;
-        m_owner.store(self, std::memory_order_relaxed);
-    }
-    ++m_depth;
-    return true;
-}
-
 void Lock::Leave() noexcept
 {
     VERIFY(m_owner.load(std::memory_order_relaxed) == Platform::thread_id());

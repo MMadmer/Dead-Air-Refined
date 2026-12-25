@@ -153,20 +153,6 @@ void CUIInventoryCellItem::SetIsHelper(bool is_helper)
         item->set_is_helper(is_helper);
 }
 
-//Alundaio
-void CUIInventoryCellItem::RemoveLayer(const SIconLayer* layer)
-{
-    for (auto it = m_layers.begin(); m_layers.end() != it; ++it)
-    {
-        if ((*it) == layer)
-        {
-            DetachChild((*it)->m_icon);
-            m_layers.erase(it);
-            break;
-        }
-    }
-}
-
 void CUIInventoryCellItem::CreateLayer(pcstr section, Fvector2 offset, float scale)
 {
     SIconLayer* layer = xr_new<SIconLayer>();
@@ -617,20 +603,4 @@ bool CUIWeaponCellItem::EqualTo(CUICellItem* itm)
     }
 
     return true;
-}
-
-CBuyItemCustomDrawCell::CBuyItemCustomDrawCell(LPCSTR str, CGameFont* pFont)
-{
-    m_pFont = pFont;
-    VERIFY(xr_strlen(str) < 16);
-    xr_strcpy(m_string, str);
-}
-
-void CBuyItemCustomDrawCell::OnDraw(CUICellItem* cell)
-{
-    Fvector2 pos;
-    cell->GetAbsolutePos(pos);
-    UI().ClientToScreenScaled(pos, pos.x, pos.y);
-    m_pFont->Out(pos.x, pos.y, m_string);
-    m_pFont->OnRender();
 }

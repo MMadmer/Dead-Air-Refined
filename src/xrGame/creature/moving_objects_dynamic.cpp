@@ -153,17 +153,6 @@ void moving_objects::generate_emitters()
 
 // it should be alredy sorted here
 //	std::sort					(m_nearest_moving.begin(),m_nearest_moving.end());
-#ifdef DEBUG
-    if (!m_nearest_moving.empty())
-    {
-        NEAREST_MOVING::const_iterator I = m_nearest_moving.begin(), J = I + 1;
-        NEAREST_MOVING::const_iterator E = m_nearest_moving.end();
-        for (; J != E; ++I, ++J)
-        {
-            VERIFY(*I < *J);
-        }
-    }
-#endif // DEBUG
 
     const size_t size = m_collision_emitters.size();
     m_collision_emitters.resize(size + m_nearest_moving.size());

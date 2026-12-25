@@ -8,11 +8,3 @@ pcstr get_token_name(const xr_token* tokens, int key)
             return tokens[k].name;
     return "";
 }
-
-int get_token_id(const xr_token* tokens, pcstr key)
-{
-    for (size_t k = 0; tokens[k].name; ++k)
-        if (xr_stricmp(tokens[k].name, key) == 0)
-            return tokens[k].id;
-    return -1;
-}

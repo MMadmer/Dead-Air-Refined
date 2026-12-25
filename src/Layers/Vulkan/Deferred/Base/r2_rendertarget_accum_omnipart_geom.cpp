@@ -30,10 +30,6 @@ void CRenderTarget::accum_omnip_geom_create()
 
 void CRenderTarget::accum_omnip_geom_destroy()
 {
-#ifdef DEBUG
-    _SHOW_REF("g_accum_omnip_ib", &g_accum_omnip_ib);
-    _SHOW_REF("g_accum_omnip_vb", &g_accum_omnip_vb);
-#endif
     g_accum_omnip_ib.Release();
     g_accum_omnip_vb.Release();
 }

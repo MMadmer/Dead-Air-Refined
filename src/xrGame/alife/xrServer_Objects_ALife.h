@@ -422,10 +422,6 @@ public:
 private:
     u32 m_freeze_time{};
     static const u32 m_freeze_delta_time;
-#ifdef DEBUG // only for testing interpolation
-    u32 m_last_update_time;
-    static const u32 m_update_delta_time;
-#endif
     static const u32 random_limit;
 
 private:

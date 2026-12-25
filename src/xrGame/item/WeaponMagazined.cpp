@@ -236,17 +236,6 @@ bool CWeaponMagazined::TryReload()
     return false;
 }
 
-bool CWeaponMagazined::IsAmmoAvailable()
-{
-    if (GetAmmoForReload(m_ammoTypes[m_ammoType]))
-        return true;
-    else
-        for (u32 i = 0; i < m_ammoTypes.size(); ++i)
-            if (GetAmmoForReload(m_ammoTypes[i]))
-                return true;
-    return false;
-}
-
 void CWeaponMagazined::OnMagazineEmpty()
 {
     if (ParentIsActor())

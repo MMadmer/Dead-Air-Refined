@@ -2,12 +2,6 @@
 #include "place/Car.h"
 //#if 0
 
-#ifdef DEBUG
-#include "xrEngine/StatGraph.h"
-#include "base/PHDebug.h"
-#include "xrUICore/ui_base.h"
-#endif // DEBUG
-
 #include <cmath>
 #include "item/Inventory.h"
 #include "Include/xrRender/Kinematics.h"
@@ -46,9 +40,6 @@ CCar::CCar() : SeatHost(*part<Parts::Seats>())
     inventory->SetSlotsUseful(false);
     m_doors_torque_factor = 2.f;
     b_exploded = false;
-#ifdef DEBUG
-    InitDebug();
-#endif
 }
 
 CCar::~CCar()
@@ -90,9 +81,6 @@ float CCar::MaxCarryWeight() const { return inventory->GetMaxWeight(); }
 
 bool CCar::net_Spawn(CSE_Abstract* DC)
 {
-#ifdef DEBUG
-    InitDebug();
-#endif
     CSE_Abstract* e = (CSE_Abstract*)(DC);
     CSE_ALifeCar* co = smart_cast<CSE_ALifeCar*>(e);
     BOOL R = inherited::net_Spawn(DC);
@@ -142,9 +130,6 @@ void CCar::SpawnInitPhysics(CSE_Abstract* D)
 
 void CCar::net_Destroy()
 {
-#ifdef DEBUG
-    DBgClearPlots();
-#endif
     CScriptEntity::net_Destroy();
     inherited::net_Destroy();
     CExplosive::net_Destroy();
@@ -247,16 +232,10 @@ void CCar::shedule_Update(u32 dt)
     }
     if (b_exploded && !m_explosion_flags.test(flExploding) && !getEnabled()) //! m_bExploding
         setEnabled(TRUE);
-#ifdef DEBUG
-    DbgSheduleUpdate();
-#endif
 }
 
 void CCar::UpdateCL()
 {
-#ifdef DEBUG
-    DbgUbdateCl();
-#endif
     VisualUpdate();
     inherited::UpdateCL();
     CExplosive::UpdateCL();
@@ -279,14 +258,6 @@ void CCar::net_Export(NET_Packet& P)
 
 void CCar::OnHUDDraw(SceneParts& /*hands*/)
 {
-#ifdef DEBUG
-    Fvector velocity;
-    m_pPhysicsShell->get_LinearVel(velocity);
-    UI().Font().pFontStat->SetColor(0xffffffff);
-    UI().Font().pFontStat->OutSet(120, 530);
-    UI().Font().pFontStat->OutNext("Position:      [%3.2f, %3.2f, %3.2f]", VPUSH(Position()));
-    UI().Font().pFontStat->OutNext("Velocity:      [%3.2f]", velocity.magnitude());
-#endif
 }
 
 void CCar::Hit(SHit* pHDS)
@@ -570,20 +541,6 @@ void CCar::ClearExhausts()
     e = m_exhausts.end();
     for (; i != e; ++i)
         i->Clear();
-}
-
-bool CCar::DoorUse(u16 id)
-{
-    xr_map<u16, SDoor>::iterator i;
-    if (is_Door(id, i))
-    {
-        i->second.Use();
-        return true;
-    }
-    else
-    {
-        return false;
-    }
 }
 
 bool CCar::DoorSwitch(u16 id)

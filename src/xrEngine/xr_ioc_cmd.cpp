@@ -119,34 +119,6 @@ public:
     void Execute(pcstr) override { Engine.Sheduler.Report(); }
 };
 
-class CCC_DbgStrCheck : public IConsole_Command
-{
-public:
-    CCC_DbgStrCheck(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    void Execute(pcstr args) override { g_pStringContainer->verify(); }
-};
-
-//-----------------------------------------------------------------------
-class CCC_E_Dump : public IConsole_Command
-{
-public:
-    CCC_E_Dump(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    void Execute(pcstr args) override { Engine.Event.Dump(); }
-};
-class CCC_E_Signal : public IConsole_Command
-{
-public:
-    CCC_E_Signal(pcstr N) : IConsole_Command(N){};
-    void Execute(pcstr args) override
-    {
-        char Event[128], Param[128];
-        Event[0] = 0;
-        Param[0] = 0;
-        scan(args, until(",", Event), ',', Param);
-        Engine.Event.Signal(Event, (u64)Param);
-    }
-};
-
 //-----------------------------------------------------------------------
 class CCC_Help : public IConsole_Command
 {
@@ -263,8 +235,6 @@ void CCC_LoadCFG::Execute(pcstr args)
     }
 }
 
-CCC_LoadCFG_custom::CCC_LoadCFG_custom(pcstr cmd) : CCC_LoadCFG(cmd) { xr_strcpy(m_cmd, cmd); };
-bool CCC_LoadCFG_custom::allow(pcstr cmd) { return (cmd == strstr(cmd, m_cmd)); };
 //-----------------------------------------------------------------------
 class CCC_Start : public IConsole_Command
 {
@@ -848,17 +818,6 @@ void CCC_Register()
     CMD1(CCC_Scheduler, "dar_scheduler");
     CMD3(CCC_Token, "animation_blend_curve", &AnimationBlend::g_curve, animation_blend_curve_token);
 
-#ifdef DEBUG
-    CMD1(CCC_DbgStrCheck, "dbg_str_check");
-
-    // Events
-    CMD1(CCC_E_Dump, "e_list");
-    CMD1(CCC_E_Signal, "e_signal");
-
-    CMD3(CCC_Mask, "rs_clear_bb", &psDeviceFlags, rsClearBB);
-
-#endif // DEBUG
-
     CMD3(CCC_Mask, "rs_detail", &psDeviceFlags, rsDrawDetails);
     CMD3(CCC_Mask, "rs_render_statics", &psDeviceFlags, rsDrawStatic);
     CMD3(CCC_Mask, "rs_render_dynamics", &psDeviceFlags, rsDrawDynamic);
@@ -893,9 +852,6 @@ void CCC_Register()
     CMD3(CCC_Mask, "rs_fps_graph", &psDeviceFlags, rsShowFPSGraph);
 
     CMD3(CCC_Mask, "rs_cam_pos", &psDeviceFlags, rsCameraPos);
-#ifdef DEBUG
-    CMD3(CCC_Mask, "rs_occ_draw", &psDeviceFlags, rsOcclusionDraw);
-#endif // DEBUG
 
     CMD4(CCC_Float, "rs_c_gamma", &ps_gamma, 0.5f, 1.5f);
     CMD4(CCC_Float, "rs_c_brightness", &ps_brightness, 0.5f, 1.5f);
@@ -925,10 +881,6 @@ void CCC_Register()
     CMD1(CCC_VidMode, "vid_mode");
     CMD1(CCC_VidWindowMode, "vid_window_mode");
 
-#ifdef DEBUG
-    CMD3(CCC_Token, "vid_bpp", &psDeviceMode.BitsPerPixel, vid_bpp_token);
-#endif // DEBUG
-
     CMD1(CCC_VID_Reset, "vid_restart");
 
     // Sound
@@ -951,17 +903,6 @@ void CCC_Register()
     CMD1(CCC_Retired, "snd_precache_all");
     // the streamer mode: nothing copyrighted plays (xrSound's SoundRender_Rights.cpp)
     CMD4(CCC_Integer, "snd_streamer_mode", &psSoundStreamerMode, 0, 1);
-
-#ifdef DEBUG
-    CMD3(CCC_Mask, "snd_stats", &g_stats_flags, st_sound);
-    CMD3(CCC_Mask, "snd_stats_min_dist", &g_stats_flags, st_sound_min_dist);
-    CMD3(CCC_Mask, "snd_stats_max_dist", &g_stats_flags, st_sound_max_dist);
-    CMD3(CCC_Mask, "snd_stats_ai_dist", &g_stats_flags, st_sound_ai_dist);
-    CMD3(CCC_Mask, "snd_stats_info_name", &g_stats_flags, st_sound_info_name);
-    CMD3(CCC_Mask, "snd_stats_info_object", &g_stats_flags, st_sound_info_object);
-
-    CMD4(CCC_Integer, "error_line_count", &g_ErrorLineCount, 6, 1024);
-#endif // DEBUG
 
     // Mouse
     CMD3(CCC_Mask, "mouse_invert", &psMouseInvert, 1);
@@ -1000,21 +941,10 @@ void CCC_Register()
     CMD1(CCC_Retired, "net_dbg_dump_export_obj");
     CMD1(CCC_Retired, "net_dbg_dump_import_obj");
 
-#ifdef DEBUG
-#endif
-
     CMD1(CCC_ExclusiveMode, "input_exclusive_mode");
     CMD4(CCC_RetiredInteger, "sv_dedicated_server_update_rate", 100, 1, 1000);
 
     CMD1(CCC_HideConsole, "hide");
-
-#ifdef DEBUG
-    extern BOOL debug_destroy;
-    CMD4(CCC_Integer, "debug_destroy", &debug_destroy, 0, 1);
-
-    extern int g_bShowRedText;
-    CMD4(CCC_Integer, "debug_show_red_text", &g_bShowRedText, 0, 1);
-#endif
 
     extern int ps_disable_lens_flare;
     CMD4(CCC_Integer, "disable_lens_flare", &ps_disable_lens_flare, 0, 1);

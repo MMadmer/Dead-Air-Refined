@@ -107,9 +107,6 @@ private:
     void collect_premises() const;
 
 protected:
-#ifdef DEBUG
-    IC void validate_properties(const CState& conditions) const;
-#endif
 
 public:
     // common interface

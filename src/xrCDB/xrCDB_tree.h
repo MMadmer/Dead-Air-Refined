@@ -69,8 +69,6 @@ public:
     // Null: there are no triangles.
     [[nodiscard]]
     const Node* root() const { return m_nodes.empty() ? nullptr : m_nodes.data(); }
-    [[nodiscard]]
-    size_t memory() const { return m_nodes.capacity() * sizeof(Node); }
 };
 
 // Everything whose box the query meets, in the order of the tree: `query.meets(node)` answers for the branches by bits,

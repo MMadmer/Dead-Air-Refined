@@ -91,8 +91,6 @@ void player_hud_motion_container::load(IKinematicsAnimated* model, const shared_
                 if (motion_ID.valid())
                 {
                     pm.m_animations.emplace_back(motion_descr{ std::move(motion_ID), buff });
-#ifdef DEBUG
-#endif // #ifdef DEBUG
                 }
             }
             if (pm.m_animations.empty())

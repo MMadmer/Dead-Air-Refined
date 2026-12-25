@@ -84,9 +84,6 @@ public:
     void actual(bool value);
 
 public:
-#ifdef DEBUG
-    IC void initialize();
-#endif
 };
 
 #include "level/restricted_object_inline.h"

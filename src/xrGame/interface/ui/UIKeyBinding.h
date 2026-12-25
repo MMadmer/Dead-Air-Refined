@@ -21,10 +21,6 @@ protected:
     void FillUpList(CUIXml& xml_doc, LPCSTR path);
     bool IsActionExist(LPCSTR action, CUIXml& xml_doc);
 
-#ifdef DEBUG
-    void CheckStructure(CUIXml& xml_doc);
-#endif
-
 protected:
     bool m_isGamepadBinds{};
 

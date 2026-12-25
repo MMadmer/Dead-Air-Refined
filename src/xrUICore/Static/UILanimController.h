@@ -19,11 +19,6 @@ struct color_animation
     Flags8 m_lanimFlags{};
 };
 
-struct xform_animation : public color_animation
-{
-    Fvector2 m_origSize{};
-};
-
 class CUILightAnimColorConroller
 {
 public:

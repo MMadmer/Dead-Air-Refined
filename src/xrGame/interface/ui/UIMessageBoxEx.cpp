@@ -68,7 +68,6 @@ bool CUIMessageBoxEx::NeedCursor() const
 }
 
 void CUIMessageBoxEx::SetText(LPCSTR text) { m_pMessageBox->SetText(text); }
-LPCSTR CUIMessageBoxEx::GetText() { return m_pMessageBox->GetText(); }
 void CUIMessageBoxEx::SendMessage(CUIWindow* pWnd, s16 msg, void* pData /* = NULL */)
 {
     CUIWndCallback::OnEvent(pWnd, msg, pData);
@@ -91,6 +90,3 @@ void CUIMessageBoxEx::SendMessage(CUIWindow* pWnd, s16 msg, void* pData /* = NUL
 
 LPCSTR CUIMessageBoxEx::GetHost() { return m_pMessageBox->GetHost(); }
 LPCSTR CUIMessageBoxEx::GetPassword() { return m_pMessageBox->GetPassword(); }
-
-void CUIMessageBoxEx::SetTextEditURL(LPCSTR text) { m_pMessageBox->SetTextEditURL(text); }
-LPCSTR CUIMessageBoxEx::GetTextEditURL() { return m_pMessageBox->GetTextEditURL(); }

@@ -56,14 +56,6 @@ private:
 
     bool paused{};
 
-#ifdef DEBUG
-    bool draw_fp{};
-    bool draw_fp2{};
-    bool draw_fd{};
-    bool draw_fd2{};
-    bool draw_sp{};
-    float debug_point_size{ 0.005f };
-#endif
     float _delta_pos{ 0.0005f };
     float _delta_rot{ 0.05f };
 

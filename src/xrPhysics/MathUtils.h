@@ -4,9 +4,6 @@
 #include "xrCore/_fbox.h"
 #include "xrCore/_obb.h"
 #include "xrCore/_std_extensions.h"
-#ifdef DEBUG
-#include "xrCore/dump_string.h"
-#endif
 constexpr float phInfinity = std::numeric_limits<float>::infinity();
 
 struct Fquaternion;
@@ -224,30 +221,5 @@ IC float DET(const Fmatrix& a)
     return ((a.i.x * (a.j.y * a.k.z - a.j.z * a.k.y) - a.i.y * (a.j.x * a.k.z - a.j.z * a.k.x) +
         a.i.z * (a.j.x * a.k.y - a.j.y * a.k.x)));
 }
-
-IC bool valid_pos(const Fvector& P, const Fbox& B)
-{
-    Fbox BB = B;
-    BB.grow(100000);
-    return !!BB.contains(P);
-}
-
-#ifdef DEBUG
-const float DET_CHECK_EPS = 0.15f; // scale -35%  !? ;)
-const float DET_CHECK_FATAL_EPS = 0.8f; // scale -35%  !? ;)
-#define VERIFY_RMATRIX(M)                                  \
-    {                                                      \
-        float d = DET(M);                                  \
-        if (!fsimilar(d, 1.f, DET_CHECK_EPS))              \
-        {                                                  \
-            Msg("! matrix: %s ", get_string(M).c_str());   \
-            Msg("! determinant: %f ", d);                  \
-            Msg("! Is not valid rotational matrix");       \
-            VERIFY(fsimilar(d, 1.f, DET_CHECK_FATAL_EPS)); \
-        }                                                  \
-    };
-#else
-#define VERIFY_RMATRIX(M)
-#endif
 
 #endif // include guard

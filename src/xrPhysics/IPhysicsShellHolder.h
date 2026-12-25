@@ -18,18 +18,6 @@ public:
     virtual ~ICollisionHitCallback() = default;
 };
 
-#ifdef DEBUG
-enum class EDumpType
-{
-    Base,
-    Poses,
-    Geometry,
-    Properties,
-    Full,
-    FullCapped,
-};
-#endif
-
 class XR_NOVTABLE IPhysicsShellHolder
 {
 public:
@@ -62,9 +50,6 @@ public:
     virtual CPHSoundPlayer* ObjectPhSoundPlayer() = 0;
     virtual ICollisionDamageReceiver* ObjectPhCollisionDamageReceiver() = 0;
     virtual void BonceDamagerCallback(float& damage_factor) = 0;
-#ifdef DEBUG
-    virtual std::string dump(EDumpType type) const = 0;
-#endif
 };
 
 inline IPhysicsShellHolder::~IPhysicsShellHolder() = default;

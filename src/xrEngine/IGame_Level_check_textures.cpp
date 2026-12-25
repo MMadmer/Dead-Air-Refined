@@ -13,12 +13,5 @@ void IGame_Level::LL_CheckTextures()
     }
     if (m_lmaps > 32 * 1024 * 1024 || c_lmaps > 8)
     {
-#ifdef DEBUG
-        pcstr msg =
-            "Too many lmap-textures (limit: 8 textures or 32M).\n        Reduce pixel density (worse) or use more "
-            "vertex "
-            "lighting (better).";
-        Log("***FATAL***:", msg);
-#endif // #ifdef DEBUG
     }
 }

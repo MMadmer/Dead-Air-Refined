@@ -76,12 +76,6 @@ GamepadFamily CInput::GetGamepadFamily() const
     }
 }
 
-bool CInput::GamepadHasGyro() const
-{
-    const auto pad = ActiveGamepad();
-    return pad && SDL_GamepadHasSensor(pad, SDL_SENSOR_GYRO);
-}
-
 void CInput::Feedback(FeedbackType type, float s1, float s2, float duration)
 {
     const auto pad = ActiveGamepad();

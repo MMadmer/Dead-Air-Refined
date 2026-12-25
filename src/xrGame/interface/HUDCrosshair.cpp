@@ -50,46 +50,6 @@ void CHUDCrosshair::SetDispersion(float disp)
     target_radius = radius_pixels;
 }
 
-#ifdef DEBUG
-void CHUDCrosshair::SetFirstBulletDispertion(float fbdisp)
-{
-    Fvector4 r;
-    Fvector R = {VIEWPORT_NEAR * _sin(fbdisp), 0.f, VIEWPORT_NEAR};
-    Device.mProject.transform(r, R);
-
-    Fvector2 scr_size{ float(Device.dwWidth), float(Device.dwHeight) };
-    fb_radius = _abs(r.x) * scr_size.x / 2.0f;
-}
-
-BOOL g_bDrawFirstBulletCrosshair = FALSE;
-
-void CHUDCrosshair::OnRenderFirstBulletDispertion()
-{
-    VERIFY(g_bRendering);
-
-    Fvector2 scr_size{ float(Device.dwWidth), float(Device.dwHeight) };
-    Fvector2 center{ scr_size.x / 2.0f, scr_size.y / 2.0f };
-
-    u32 fb_cross_color = color_rgba(255, 0, 0, 255); // red
-
-    float cross_length = /*cross_length_perc*/ 0.008f * scr_size.x;
-    float min_radius = min_radius_perc * scr_size.x;
-    float max_radius = max_radius_perc * scr_size.x;
-
-    clamp(target_radius, min_radius, max_radius);
-
-    float x_min = min_radius + fb_radius;
-    float x_max = x_min + cross_length;
-
-    UIVertex strokes[8];
-    cross_strokes(strokes, center, x_min, x_max, fb_cross_color);
-    GEnv.UIRender->DrawLines(*hShader, strokes, UI().m_currentPointType);
-
-    const UIVertex point[] = {{center.x - 0.5f, center.y, 0, fb_cross_color, 0, 0}, {center.x + 0.5f, center.y, 0, fb_cross_color, 0, 0}};
-    GEnv.UIRender->DrawLines(*hShader, point, UI().m_currentPointType);
-}
-#endif
-
 extern std::atomic<bool> g_bRendering;
 void CHUDCrosshair::OnRender()
 {
@@ -200,8 +160,4 @@ void CHUDCrosshair::OnRender()
         // here was crosshair innertion emulation
         radius = target_radius;
     };
-#ifdef DEBUG
-    if (g_bDrawFirstBulletCrosshair)
-        OnRenderFirstBulletDispertion();
-#endif
 }

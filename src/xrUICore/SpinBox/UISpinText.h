@@ -25,7 +25,6 @@ public:
     void OnBtnDownClick() override;
 
     void AddItem_(const char* item, int id);
-    LPCSTR GetTokenText();
 
     pcstr GetDebugType() override { return "CUISpinText"; }
 

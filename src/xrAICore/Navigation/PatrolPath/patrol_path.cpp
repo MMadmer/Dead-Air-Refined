@@ -13,9 +13,6 @@
 LPCSTR TEST_PATROL_PATH_NAME = "val_dogs_nest4_centre";
 
 CPatrolPath::CPatrolPath([[maybe_unused]] shared_str name)
-#ifdef DEBUG
-    : m_name(name)
-#endif
 {}
 
 CPatrolPath& CPatrolPath::load_raw(
@@ -43,13 +40,3 @@ CPatrolPath& CPatrolPath::load_raw(
 }
 
 CPatrolPath::~CPatrolPath() {}
-#ifdef DEBUG
-void CPatrolPath::load(IReader& stream)
-{
-    inherited::load(stream);
-    vertex_iterator I = vertices().begin();
-    vertex_iterator E = vertices().end();
-    for (; I != E; ++I)
-        (*I).second->data().path(this);
-}
-#endif

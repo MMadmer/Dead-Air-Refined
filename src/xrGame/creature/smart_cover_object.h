@@ -47,9 +47,6 @@ public:
     virtual bool register_schedule() const { return false; }
     virtual void Center(Fvector& result) const;
     virtual float Radius() const;
-#ifdef DEBUG
-    virtual void OnRender();
-#endif // DEBUG
 
     IC float const& enter_min_enemy_distance() const;
     IC float const& exit_min_enemy_distance() const;

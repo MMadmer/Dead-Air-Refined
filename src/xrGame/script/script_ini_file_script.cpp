@@ -37,22 +37,6 @@ bool r_line(const CScriptIniFile* self, pcstr S, int L, luabind::string& N, luab
     return true;
 }
 
-bool r_line2(CScriptIniFile* self, pcstr S, pcstr L, luabind::string& N, luabind::string& V)
-{
-    THROW3(self->section_exist(S), "Cannot find section", S);
-
-    N = "";
-    V = "";
-
-    cpcstr v = READ_IF_EXISTS(self, r_string, S, L, nullptr);
-    if (!v)
-        return false;
-
-    N = S;
-    V = v;
-    return true;
-}
-
 CScriptIniFile* create_ini_file(pcstr ini_string)
 {
     IReader reader((void*)ini_string, xr_strlen(ini_string));

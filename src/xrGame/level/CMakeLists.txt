@@ -9,7 +9,6 @@ xray_game_module(xrGameLevel
     da_snow_bake.h
     da_snow_profile.h
     da_water_impact.h
-    dbg_draw_frustum.cpp
     encyclopedia_article.cpp
     encyclopedia_article.h
     game_sv_base.cpp
@@ -19,7 +18,6 @@ xray_game_module(xrGameLevel
     level_air.cpp
     level_air.h
     Level_Bullet_Manager.h
-    level_debug.h
     level_faces.cpp
     level_faces.h
     level_floor.h
@@ -35,7 +33,6 @@ xray_game_module(xrGameLevel
     map_manager.cpp
     map_manager.h
     map_spot_style.h
-    PHDebug.cpp
     physics_game.cpp
     physics_game.h
     raypick.cpp

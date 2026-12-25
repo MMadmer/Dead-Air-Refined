@@ -20,7 +20,7 @@
 // x = 1/gamma, y = brightness/2, z = contrast/2, w = 1 when no hardware ramp applies them (windowed, borderless).
 static const float4 da_gamma = da_frame.da_gamma;
 
-// 128x128, two independent tiles of blue noise (gtao_noise.h).
+// 128x128, two independent tiles of blue noise.
 Texture2D<float2> s_blue_noise;
 
 // What an HDR output shows of a toned colour past the film curve's end. The night vision's screen has its own white.

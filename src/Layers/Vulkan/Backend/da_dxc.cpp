@@ -321,9 +321,6 @@ void da_dxc_init(gvk::Device* device)
     gs::Session& session = g_dxc.session;
     session.model = g_dxc.native_model;
     session.waveLanes = native.waveOps ? native.waveLanesMin : 0;
-#ifdef DEBUG
-    session.flags = gs::CompileSkipOptimization | gs::CompileDebugInfo;
-#endif
     // Source-level debugging in RenderDoc / Nsight.
     if (strstr(Core.Params, "-dxc_debug"))
         session.flags |= gs::CompileDebugInfo;
@@ -350,8 +347,6 @@ void da_dxc_init(gvk::Device* device)
 }
 
 bool da_dxc_active() { return g_dxc.engine; }
-
-u32 da_dxc_shader_model() { return g_dxc.engine ? g_dxc.session.model : 0; }
 
 u32 da_dxc_native_model() { return g_dxc.native_model; }
 

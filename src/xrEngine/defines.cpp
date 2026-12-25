@@ -1,10 +1,5 @@
 #include "stdafx.h"
 
-#ifdef DEBUG
-bool bDebug = false;
-
-#endif
-
 // Video
 DeviceMode psDeviceMode =
 {

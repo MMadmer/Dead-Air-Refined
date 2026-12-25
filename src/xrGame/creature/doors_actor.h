@@ -30,11 +30,7 @@ public:
     bool need_update() const;
     bool update_doors(doors_type const& doors, float average_speed);
     void on_door_destroy(door& door);
-    pcstr get_name() const;
     CScriptGameObject* lua_game_object() const; //Alundaio
-#ifdef DEBUG
-    void render() const;
-#endif // #ifdef DEBUG
 
 private:
     using temp_doors_type = ScratchVector<door*>;
@@ -51,9 +47,6 @@ private:
 private:
     doors_type m_open_doors;
     doors_type m_closed_doors;
-#ifdef DEBUG
-    doors_type m_detected_doors;
-#endif // #ifdef DEBUG
     CCustomMonster const& m_object;
 
 public:

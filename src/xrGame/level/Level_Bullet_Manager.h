@@ -193,9 +193,6 @@ class CBulletManager
         xr_vector<SImpact> impacts;
         xr_vector<SMiss> misses;
         xr_vector<STracerPiece> tracers;
-#ifdef DEBUG
-        xr_vector<Fvector> points;
-#endif
     };
 
 protected:
@@ -222,14 +219,6 @@ protected:
 
     u32 m_next_id{};
     u32 m_seed{};
-
-#ifdef DEBUG
-    std::thread::id m_thread_id;
-
-    using BulletPoints = xr_vector<Fvector>;
-    BulletPoints m_bullet_points;
-    BulletPoints m_next_bullet_points;
-#endif // #ifdef DEBUG
 
     //отрисовка трассеров от пуль
     CTracer tracers;

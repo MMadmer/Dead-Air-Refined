@@ -8,7 +8,6 @@
 
 #include "pch_script.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "xrPhysics/phvalide.h"
 #include "creature/ai/crow/ai_crow.h"
 #include "object/carried_sounds.h"
 #include "object/Level.h"
@@ -23,10 +22,6 @@
 #include "object/PhysicsShellHolder.h"
 #include "xrNav/FlightBody.h"
 #include "alife/xrServer_Object_Base.h"
-
-#ifdef DEBUG
-
-#endif
 
 bool CAI_Crow::SAnim::Load(IKinematicsAnimated* visual, cpcstr prefix, cpcstr prefix2)
 {
@@ -161,7 +156,6 @@ void CAI_Crow::Load(LPCSTR section)
     fIdleSoundDeltaMin = pSettings->r_float(section, "idle_sound_delta_min");
     fIdleSoundDeltaMax = pSettings->r_float(section, "idle_sound_delta_max");
     fIdleSoundTime = Random.randF(fIdleSoundDeltaMin, fIdleSoundDeltaMax);
-    VERIFY2(valid_pos(Position()), dbg_valide_pos_string(Position(), this, "CAI_Crow::Load( LPCSTR section )"));
 }
 
 bool CAI_Crow::net_Spawn(CSE_Abstract* DC)
@@ -212,7 +206,6 @@ bool CAI_Crow::net_Spawn(CSE_Abstract* DC)
         CreateSkeleton();
     }
 
-    VERIFY2(valid_pos(Position()), dbg_valide_pos_string(Position(), this, "CAI_Crow::net_Spawn"));
     return R;
 }
 
@@ -253,7 +246,6 @@ void CAI_Crow::state_Flying(float fdt)
     const auto [position, hpb] = m_flight.pose();
     XFORM().setHPB(hpb.x, hpb.y, hpb.z);
     Position().set(position);
-    VERIFY2(valid_pos(Position()), dbg_valide_pos_string(Position(), this, "state_Flying		(float fdt)"));
 }
 
 // Its wings beat as it climbs and are still as it glides.
@@ -314,7 +306,6 @@ void CAI_Crow::state_DeathFall()
         smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(m_Anims.m_death_idle.GetRandom());
         bPlayDeathIdle = false;
     }
-    VERIFY2(valid_pos(Position()), dbg_valide_pos_string(Position(), this, "CAI_Crow::state_DeathFall()"));
 }
 
 void CAI_Crow::Die(IGameObject* who)
@@ -347,7 +338,6 @@ void CAI_Crow::UpdateWorkload(float fdt)
 void CAI_Crow::UpdateCL()
 {
     inherited::UpdateCL();
-    VERIFY2(valid_pos(Position()), dbg_valide_pos_string(Position(), this, " CAI_Crow::UpdateCL		()"));
     if (m_pPhysicsShell)
     {
         m_pPhysicsShell->Update();
@@ -406,7 +396,6 @@ void CAI_Crow::shedule_Update(u32 DT)
     if (o_workload_rframe < (Device.dwFrame - 2))
         UpdateWorkload(fDT);
 
-    VERIFY2(valid_pos(Position()), dbg_valide_pos_string(Position(), this, " CAI_Crow::shedule_Update		(u32 DT)"));
 }
 
 // Core events

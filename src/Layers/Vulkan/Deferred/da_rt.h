@@ -35,12 +35,6 @@ void da_rt_device_destroy();
 void da_rt_frame_begin();
 // An effect runs this frame (latched).
 bool da_rt_live(RtEffect effect);
-// This frame's AO slot runs RTAO (latched in da_rt_frame_begin, before async fork A): the async
-// path records no GTAO job then.
-bool da_rt_ao_live();
-// r__rt_quality of this frame: 0 low, 1 medium, 2 high.
-u32 da_rt_quality();
-
 // The frame (r2_R_render.cpp, phase_combine).
 void da_rt_frame_collect();                 // Calculate, once the main view's walk has posed the models: a worker's job
 void da_rt_frame_scene(CBackend& cmd_list); // before async fork A: acceleration structures

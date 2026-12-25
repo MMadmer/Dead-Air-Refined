@@ -151,10 +151,6 @@ public:
     void* GetUpdateCallbackParam() override { return nullptr; }
     IRenderVisual* dcast_RenderVisual() override { return nullptr; }
     IKinematicsAnimated* dcast_PKinematicsAnimated() override { return nullptr; }
-#ifdef DEBUG
-    void DebugRender(Fmatrix&) override {}
-    shared_str getDebugName() override { return "stage"; }
-#endif
 };
 
 // What owns a shell or a character: the object of the game, without the game.
@@ -208,9 +204,6 @@ public:
     CPHSoundPlayer* ObjectPhSoundPlayer() override { return nullptr; }
     ICollisionDamageReceiver* ObjectPhCollisionDamageReceiver() override { return nullptr; }
     void BonceDamagerCallback(float&) override {}
-#ifdef DEBUG
-    std::string dump(EDumpType) const override { return {}; }
-#endif
 
 private:
     u16 m_id;

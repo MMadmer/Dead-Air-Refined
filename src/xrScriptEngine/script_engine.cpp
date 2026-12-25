@@ -628,14 +628,6 @@ int CScriptEngine::lua_panic(lua_State* L)
     return 0;
 }
 
-void CScriptEngine::lua_error(lua_State* L)
-{
-    print_output(L, "", LUA_ERRRUN);
-    on_error(L);
-
-    throw lua_tostring(L, -1);
-}
-
 int CScriptEngine::lua_pcall_failed(lua_State* L)
 {
     print_output(L, "", LUA_ERRRUN);

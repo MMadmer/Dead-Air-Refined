@@ -56,7 +56,6 @@
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 
 #include "xrPhysics/DamageSource.h"
-#include "xrPhysics/debug_output.h"
 #include "xrPhysics/IPhysicsShellHolder.h"
 #include "xrPhysics/MathUtils.h"
 #include "xrPhysics/PHItemList.h"
@@ -77,7 +76,3 @@
 #include "xrEngine/StringTable/StringTable.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/xr_object.h"
-
-#ifdef DEBUG
-#include "Include/xrRender/DebugRender.h"
-#endif

@@ -33,13 +33,7 @@ public:
     LPCSTR GetText() const override;
     LPCSTR GetHost();
     LPCSTR GetPassword();
-    LPCSTR GetUserPassword();
-    void SetUserPasswordMode(bool);
-    void SetPasswordMode(bool);
     E_MESSAGEBOX_STYLE GetBoxStyle() { return m_eMessageBoxStyle; };
-    void SetTextEditURL(LPCSTR text);
-    LPCSTR GetTextEditURL();
-
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
 

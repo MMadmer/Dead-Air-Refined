@@ -251,13 +251,6 @@ void CHUDManager::SetCrosshairDisp(float dispf, float disps)
     m_pHUDTarget->GetHUDCrosshair().SetDispersion(psHUD_Flags.test(HUD_CROSSHAIR_DYNAMIC) ? dispf : disps);
 }
 
-#ifdef DEBUG
-void CHUDManager::SetFirstBulletCrosshairDisp(float fbdispf)
-{
-    m_pHUDTarget->GetHUDCrosshair().SetFirstBulletDispertion(fbdispf);
-}
-#endif
-
 void CHUDManager::ShowCrosshair(bool show) { m_pHUDTarget->ShowCrosshair(show); }
 void CHUDManager::HitMarked(const Fvector& dir)
 {
@@ -266,8 +259,6 @@ void CHUDManager::HitMarked(const Fvector& dir)
 
 bool CHUDManager::AddGrenade_ForMark(CGrenade* grn) { return HitMarker.AddGrenade_ForMark(grn); }
 void CHUDManager::Update_GrenadeView(Fvector& pos_actor) { HitMarker.Update_GrenadeView(pos_actor); }
-void CHUDManager::SetHitmarkType(LPCSTR tex_name) { HitMarker.InitShader(tex_name); }
-void CHUDManager::SetGrenadeMarkType(LPCSTR tex_name) { HitMarker.InitShader_Grenade(tex_name); }
 // ------------------------------------------------------------------------------------
 
 void CHUDManager::Load()

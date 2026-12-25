@@ -52,10 +52,6 @@ MotionID CStalkerAnimationManager::aim_animation(
     case 3: return (animation[6].A[6]);
     default: NODEFAULT;
     }
-
-#ifdef DEBUG
-    return (MotionID());
-#endif // DEBUG
 }
 
 void CStalkerAnimationManager::torso_play_callback(CBlend* blend)
@@ -230,78 +226,30 @@ MotionID CStalkerAnimationManager::missile_animation(CMissile& missile, const EB
     switch (missile.GetState())
     {
     case CMissile::eShowing: {
-#ifdef DEBUG
-        if (animation[0].A.empty())
-        {
-            Msg("! visual %s", object().cNameVisual().c_str());
-        }
-#endif // #ifdef DEBUG
         return (torso().select(animation[0].A));
     }
     case CMissile::eHiding: {
-#ifdef DEBUG
-        if (animation[3].A.empty())
-        {
-            Msg("! visual %s", object().cNameVisual().c_str());
-        }
-#endif // #ifdef DEBUG
         return (torso().select(animation[3].A));
     }
     case CMissile::eThrowStart:
     {
-#ifdef DEBUG
-        if (animation[1].A.empty())
-        {
-            Msg("! visual %s", object().cNameVisual().c_str());
-        }
-#endif // #ifdef DEBUG
         return (animation[1].A[0]);
     }
     case CMissile::eReady:
     {
-#ifdef DEBUG
-        if (animation[1].A.size() < 2)
-        {
-            Msg("! visual %s", object().cNameVisual().c_str());
-        }
-#endif // #ifdef DEBUG
         return (animation[1].A[1]);
     }
     case CMissile::eThrow:
     {
-#ifdef DEBUG
-        if (animation[1].A.size() < 3)
-        {
-            Msg("! visual %s", object().cNameVisual().c_str());
-        }
-#endif // #ifdef DEBUG
         return (animation[1].A[2]);
     }
     case CMissile::eThrowEnd: {
-#ifdef DEBUG
-        if (animation[6].A.empty())
-        {
-            Msg("! visual %s", object().cNameVisual().c_str());
-        }
-#endif // #ifdef DEBUG
         return (animation[6].A[0]);
     }
     case CMissile::eBore: {
-#ifdef DEBUG
-        if (animation[1].A.size() < 2)
-        {
-            Msg("! visual %s", object().cNameVisual().c_str());
-        }
-#endif // #ifdef DEBUG
         return (animation[1].A[1]);
     }
     case CMissile::eHidden: {
-#ifdef DEBUG
-        if (animation[6].A.empty())
-        {
-            Msg("! visual %s", object().cNameVisual().c_str());
-        }
-#endif // #ifdef DEBUG
         return (animation[6].A[0]);
     }
     case CMissile::eIdle:
@@ -311,32 +259,14 @@ MotionID CStalkerAnimationManager::missile_animation(CMissile& missile, const EB
         stalker_movement_manager_smart_cover& movement = stalker.movement();
         if (standing())
         {
-#ifdef DEBUG
-            if (animation[6].A.empty())
-            {
-                Msg("! visual %s", object().cNameVisual().c_str());
-            }
-#endif // #ifdef DEBUG
             return (animation[6].A[0]);
         }
 
         if (eMovementTypeWalk == movement.movement_type())
         {
-#ifdef DEBUG
-            if (animation[6].A.size() < 3)
-            {
-                Msg("! visual %s", object().cNameVisual().c_str());
-            }
-#endif // #ifdef DEBUG
             return (animation[6].A[2]);
         }
 
-#ifdef DEBUG
-        if (animation[6].A.size() < 4)
-        {
-            Msg("! visual %s", object().cNameVisual().c_str());
-        }
-#endif // #ifdef DEBUG
         return (animation[6].A[3]);
     }
     }

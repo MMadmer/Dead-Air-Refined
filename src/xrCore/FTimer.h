@@ -251,23 +251,3 @@ public:
     }
 };
 
-class ScopeStatTimer : Noncopyable
-{
-    CStatTimer& timer;
-    Lock& lock;
-    const bool measured;
-    CTimerBase::Clock::time_point start;
-
-public:
-    ScopeStatTimer(CStatTimer& timer, Lock& lock) : timer(timer), lock(lock), measured(g_bEnableStatGather)
-    {
-        if (measured) [[unlikely]]
-            start = CTimerBase::Clock::now();
-    }
-
-    ~ScopeStatTimer()
-    {
-        if (measured) [[unlikely]]
-            timer.Append(lock, CTimerBase::Clock::now() - start);
-    }
-};

@@ -107,10 +107,6 @@ public:
     virtual void SetMaterial(LPCSTR m) = 0;
     virtual void set_DisableParams(const SAllDDOParams& params) = 0;
     virtual void SetTransform(const Fmatrix& m0) = 0;
-#ifdef DEBUG
-    virtual void dbg_draw_velocity(float scale, u32 color) = 0;
-    virtual void dbg_draw_geometry(float scale, u32 color, Flags32 flags = Flags32().assign(0)) const = 0;
-#endif
     virtual ~CPhysicsBase(){};
 };
 
@@ -132,9 +128,6 @@ public:
     virtual void take_geometry(CPhysicsElement& from, xr_vector<IPhysicsGeometry*>& taken) = 0;
     // Destroys the shapes that were taken.
     virtual void drop_geometry(xr_vector<IPhysicsGeometry*>& taken) = 0;
-#ifdef DEBUG
-    virtual CPhysicsElement* parent_element() = 0;
-#endif
     virtual bool has_geoms() = 0;
     virtual void add_Mass(const SBoneShape& shape, const Fmatrix& offset, const Fvector& mass_center, float mass,
         CPHFracture* fracture = nullptr) = 0;
@@ -270,9 +263,6 @@ protected:
     IKinematics* m_pKinematics;
 
 public:
-#ifdef DEBUG
-    IPhysicsShellHolder* dbg_obj;
-#endif
 public:
     IC IKinematics* PKinematics() { return m_pKinematics; }
     ////////////////////////////////////////////////////IPhysicsShell///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -408,14 +398,9 @@ void fix_bones(LPCSTR fixed_bones, CPhysicsShell* shell);
 
 extern "C" void destroy_physics_shell(CPhysicsShell*& p);
 
-extern "C" bool can_create_phys_shell(string1024& reason, IPhysicsShellHolder& O);
-
 struct NearestToPointCallback
 {
     virtual bool operator()(CPhysicsElement* e) = 0;
 };
-bool shape_is_physic(const SBoneShape& shape);
-bool has_physics_collision_shapes(const IKinematics& K);
 void phys_shell_verify_object_model(IPhysicsShellHolder& O);
 
-void phys_shell_verify_model(IKinematics& K);

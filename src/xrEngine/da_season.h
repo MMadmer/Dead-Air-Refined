@@ -12,14 +12,8 @@
 // texture overlay folders (textures\seasons\<folder>\...) are latched per texture category at safe
 // points (startup, level load, main menu) and reloaded by the renderer between frames.
 
-// The overlay folder for the texture `name` (a path relative to textures\, either slash), chosen by
-// the category the name belongs to ([season_categories] of dead_air_x64_seasons.ltx), or null when the
-// base texture is worn. Latched: changes only at da_season_relatch().
-pcstr da_season_folder_for(pcstr name);
 // The latched folder of the default category (terrain); null = base.
 pcstr da_season_folder();
-// Changes whenever any category's latched folder changes (the renderer's reload test).
-u32 da_season_folders_stamp();
 // D this frame and the previous frame (motion vectors of growing blades).
 float da_season_day();
 float da_season_day_prev();

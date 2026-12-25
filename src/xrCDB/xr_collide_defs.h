@@ -23,12 +23,6 @@ struct tri
     float d;
 };
 
-struct elipsoid
-{
-    Fmatrix mL2W; // convertion from sphere(000,1) to real space
-    Fmatrix mW2L; // convertion from real space to sphere(000,1)
-};
-
 struct ray_cache
 {
     // previous state

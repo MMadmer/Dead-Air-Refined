@@ -253,16 +253,6 @@ pcstr XMLDocument::Read(CONST_XML_NODE node, pcstr default_str_val) const
     return node && node->GetKind() == XmlNode::Kind::Text ? node->Value() : default_str_val;
 }
 
-int XMLDocument::ReadInt(CONST_XML_NODE node, const int default_int_val) const
-{
-    pcstr result_str = Read(node, nullptr);
-
-    if (result_str == nullptr)
-        return default_int_val;
-
-    return atoi(result_str);
-}
-
 int XMLDocument::ReadInt(pcstr path, const size_t index, const int default_int_val) const
 {
     pcstr result_str = Read(path, index, nullptr);
@@ -293,16 +283,6 @@ float XMLDocument::ReadFlt(pcstr path, const size_t index, float default_flt_val
 float XMLDocument::ReadFlt(CONST_XML_NODE start_node, pcstr path, const size_t index, float default_flt_val) const
 {
     pcstr result_str = Read(start_node, path, index, nullptr);
-    if (result_str == nullptr)
-        return default_flt_val;
-
-    return static_cast<float>(atof(result_str));
-}
-
-float XMLDocument::ReadFlt(CONST_XML_NODE node, float default_flt_val) const
-{
-    pcstr result_str = Read(node, nullptr);
-
     if (result_str == nullptr)
         return default_flt_val;
 
@@ -347,28 +327,9 @@ int XMLDocument::ReadAttribInt(pcstr path, const size_t index, pcstr attrib, int
     return atoi(result_str);
 }
 
-int XMLDocument::ReadAttribInt(CONST_XML_NODE start_node, pcstr path, const size_t index, pcstr attrib, const int default_int_val) const
-{
-    pcstr result_str = ReadAttrib(start_node, path, index, attrib, nullptr);
-
-    if (result_str == nullptr)
-        return default_int_val;
-    return atoi(result_str);
-}
-
 float XMLDocument::ReadAttribFlt(pcstr path, const size_t index, pcstr attrib, const float default_flt_val) const
 {
     pcstr result_str = ReadAttrib(path, index, attrib, nullptr);
-
-    if (result_str == nullptr)
-        return default_flt_val;
-
-    return static_cast<float>(atof(result_str));
-}
-
-float XMLDocument::ReadAttribFlt(CONST_XML_NODE start_node, pcstr path, const size_t index, pcstr attrib, const float default_flt_val) const
-{
-    pcstr result_str = ReadAttrib(start_node, path, index, attrib, nullptr);
 
     if (result_str == nullptr)
         return default_flt_val;
@@ -432,32 +393,4 @@ int XMLDocument::GetNodesNum(CONST_XML_NODE node, pcstr tag_name, bool including
     }
 
     return result;
-}
-
-//нахождение элемента по его атрибуту
-XML_NODE XMLDocument::SearchForAttribute(
-    pcstr path, const size_t index, pcstr tag_name, pcstr attrib, pcstr attrib_value_pattern) const
-{
-    CONST_XML_NODE start_node = NavigateToNode(path, index);
-    return SearchForAttribute(start_node, tag_name, attrib, attrib_value_pattern);;
-}
-
-XML_NODE XMLDocument::SearchForAttribute(
-    CONST_XML_NODE start_node, pcstr tag_name, pcstr attrib, pcstr attrib_value_pattern) const
-{
-    while (start_node)
-    {
-        const pcstr value = start_node->Attribute(attrib);
-        if (value && 0 == xr_strcmp(value, attrib_value_pattern) && 0 == xr_strcmp(start_node->Value(), tag_name))
-            return const_cast<XML_NODE>(start_node);
-
-        CONST_XML_NODE newEl = start_node->FirstChild(tag_name);
-        newEl = SearchForAttribute(newEl, tag_name, attrib, attrib_value_pattern);
-        if (newEl)
-            return const_cast<XML_NODE>(newEl);
-
-        start_node = start_node->NextSibling(tag_name);
-    }
-
-    return nullptr;
 }

@@ -80,18 +80,6 @@ void LoadSettings(const CInifile* settings)
 }
 }
 
-u16 CPartition::part_id(const shared_str& name) const
-{
-    for (u16 i = 0; i < MAX_PARTS; ++i)
-    {
-        const CPartDef& pd = part(i);
-        if (pd.Name == name)
-            return i;
-    }
-    Msg("! there is no part named [%s]", name.c_str());
-    return u16(-1);
-}
-
 void CPartition::load(IKinematics* V, pcstr model_name, const xr_vector<motion_part>& parts)
 {
     if (parts.size() > MAX_PARTS)

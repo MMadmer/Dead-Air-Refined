@@ -67,18 +67,11 @@
 #include "base/xrMessages.h"
 #include "item/item_manager.h"
 
-#ifdef DEBUG
-#include "base/debug_text_tree.h"
-#include "level/level_debug.h"
-#endif
-
 CBaseMonster::CBaseMonster(pcstr species)
     : m_species(species), m_psy_aura(this, "psy"), m_radiation_aura(this, "radiation"), m_fire_aura(this, "fire"),
       m_base_aura(this, "base")
 {
     m_pPhysics_support = xr_new<CCharacterPhysicsSupport>(CCharacterPhysicsSupport::etBitting, this);
-
-    m_pPhysics_support->in_Init();
 
     // Components external init
 
@@ -331,18 +324,6 @@ void CBaseMonster::update_enemy_accessible_and_at_home_info()
 
 void CBaseMonster::UpdateCL()
 {
-#ifdef DEBUG
-    if (Level().CurrentEntity() == this)
-    {
-        DBG().get_text_tree().clear();
-        add_debug_info(DBG().get_text_tree());
-    }
-    if (is_paused())
-    {
-        return;
-    }
-#endif
-
     const AiTrace::Update update(ID(), AiTrace::Work::Frame);
     for (const auto& part : m_parts)
         part->begin_frame();
@@ -372,14 +353,6 @@ void CBaseMonster::UpdateCL()
 
 void CBaseMonster::shedule_Update(u32 dt)
 {
-#ifdef DEBUG
-    if (is_paused())
-    {
-        dbg_update_cl = Device.dwFrame;
-        return;
-    }
-#endif
-
     const AiTrace::Update update(ID(), AiTrace::Work::Schedule);
     inherited::shedule_Update(dt);
 
@@ -406,10 +379,6 @@ void CBaseMonster::shedule_Update(u32 dt)
 
     for (const auto& part : m_parts)
         part->update();
-
-#ifdef DEBUG
-    show_debug_info();
-#endif
 }
 
 void CBaseMonster::got_up(Seat& seat, const Fvector& feet, const Fvector& velocity)
@@ -542,14 +511,6 @@ void CBaseMonster::ChangeTeam(int team, int squad, int group)
 {
     if ((team == g_Team()) && (squad == g_Squad()) && (group == g_Group()))
         return;
-
-#ifdef DEBUG
-    if (!g_Alive())
-    {
-        GEnv.ScriptEngine->print_stack();
-        VERIFY2(g_Alive(), "you are trying to change team of a dead entity");
-    }
-#endif // DEBUG
 
     // remove from current team
     monster_squad().remove_member(this);
@@ -930,11 +891,6 @@ float CBaseMonster::get_attack_on_move_prediction_factor()
     return override_if_debug("aom_prediction_factor", m_attack_on_move_params.prediction_factor);
 }
 
-float CBaseMonster::get_attack_on_move_prepare_radius()
-{
-    return override_if_debug("aom_prepare_radius", m_attack_on_move_params.prepare_radius);
-}
-
 float CBaseMonster::get_attack_on_move_prepare_time()
 {
     return override_if_debug("aom_prepare_time", m_attack_on_move_params.prepare_time);
@@ -1027,21 +983,3 @@ float CBaseMonster::get_screen_space_coverage_diagonal()
     float const average_diagonal = _sqrt(width * height);
     return average_diagonal;
 }
-
-#ifdef DEBUG
-
-bool CBaseMonster::is_paused() const
-{
-    bool monsters_result = false;
-    ai_dbg::get_var("monsters_paused", monsters_result);
-
-    u32 const id = ID();
-    char id_paused_var_name[128];
-    xr_sprintf(id_paused_var_name, sizeof(id_paused_var_name), "%d_paused", id);
-
-    bool monster_result = false;
-
-    return ai_dbg::get_var(id_paused_var_name, monster_result) ? monster_result : monsters_result;
-}
-
-#endif // DEBUG

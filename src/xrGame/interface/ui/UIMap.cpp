@@ -382,18 +382,6 @@ void CUILevelMap::Init_internal(const shared_str& name, const CInifile& pLtx, co
     tmp.x *= UI().get_current_kx();
     tmp.z *= UI().get_current_kx();
     m_GlobalRect.set(tmp.x, tmp.y, tmp.z, tmp.w);
-
-#ifdef DEBUG
-    float kw = m_GlobalRect.width() / BoundRect().width();
-    float kh = m_GlobalRect.height() / BoundRect().height();
-
-    if (FALSE == fsimilar(kw, kh, EPS_L))
-    {
-        Msg(" --incorrect global rect definition for map [%s]  kw=%f kh=%f", MapName().c_str(), kw, kh);
-        Msg(" --try x2=%f or  y2=%f", m_GlobalRect.lt.x + kh * BoundRect().width(),
-            m_GlobalRect.lt.y + kw * BoundRect().height());
-    }
-#endif
 }
 
 void CUILevelMap::UpdateSpots()

@@ -426,62 +426,7 @@ enum EST_Result
     stInside = 2,
 };
 
-IC EST_Result TestSphereTri(
-    const Fvector& sphereOrigin, float sphereRadius, const Fvector& orig, const Fvector& e0, const Fvector& e1)
-{
-    float fRSqr = sphereRadius * sphereRadius;
-    Fvector kV0mC;
-    kV0mC.sub(orig, sphereOrigin);
-
-    // count the number of triangle vertices inside the sphere
-    int iInside = 0;
-
-    // test if v0 is inside the sphere
-    if (kV0mC.square_magnitude() <= fRSqr)
-        iInside++;
-
-    // test if v1 is inside the sphere
-    Fvector kDiff;
-    kDiff.add(kV0mC, e0);
-    if (kDiff.square_magnitude() <= fRSqr)
-        iInside++;
-
-    // test if v2 is inside the sphere
-    kDiff.add(kV0mC, e1);
-    if (kDiff.square_magnitude() <= fRSqr)
-        iInside++;
-
-    // triangle does not traversely intersect sphere
-    if (iInside == 3)
-        return stInside;
-
-    // triangle transversely intersects sphere
-    if (iInside > 0)
-        return stIntersect;
-
-    // All vertices are outside the sphere, but the triangle might still
-    // intersect the sphere. This is the case when the distance from the
-    // sphere center to the triangle is smaller than the radius.
-    float fSqrDist = MgcSqrDistance(sphereOrigin, orig, e0, e1);
-    return (fSqrDist < fRSqr) ? stIntersect : stNone;
-}
 //---------------------------------------------------------------------------
-IC EST_Result TestSphereTri(const Fvector& sphereOrigin, float sphereRadius, Fvector* p)
-{
-    Fvector e0, e1;
-    // find vectors for two edges sharing vert0
-    e0.sub(p[1], p[0]);
-    e1.sub(p[2], p[0]);
-    return TestSphereTri(sphereOrigin, sphereRadius, p[0], e0, e1);
-}
-IC EST_Result TestSphereTri(const Fvector& sphereOrigin, float sphereRadius, Fvector** p)
-{
-    Fvector e0, e1;
-    // find vectors for two edges sharing vert0
-    e0.sub(*p[1], *p[0]);
-    e1.sub(*p[2], *p[0]);
-    return TestSphereTri(sphereOrigin, sphereRadius, *p[0], e0, e1);
-}
 IC bool TestSphereOBB(const Fsphere& rkSphere, const Fobb& rkBox)
 {
     // Test for intersection in the coordinate system of the box by

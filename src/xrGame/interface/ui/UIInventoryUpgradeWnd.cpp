@@ -235,9 +235,6 @@ bool CUIInventoryUpgradeWnd::install_item(CInventoryItem& inv_item, bool can_upg
 
     if (!can_upgrade)
     {
-#ifdef DEBUG
-        Msg("Inventory item <%s> cannot upgrade - Mechanic say.", inv_item.m_section_id.c_str());
-#endif // DEBUG
         m_current_scheme = nullptr;
         return false;
     }
@@ -246,9 +243,6 @@ bool CUIInventoryUpgradeWnd::install_item(CInventoryItem& inv_item, bool can_upg
     const UpgradeGraph::Item* item = m_graph->find_item(inv_item.m_section_id);
     if (!item)
     {
-#ifdef DEBUG
-        Msg("Inventory item <%s> does not contain upgrade scheme.", inv_item.m_section_id.c_str());
-#endif // DEBUG
         m_current_scheme = nullptr;
         return false;
     }

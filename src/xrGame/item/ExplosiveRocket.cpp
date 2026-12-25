@@ -83,10 +83,6 @@ void CExplosiveRocket::OnEvent(const GameEvent& event)
     inherited::OnEvent(event);
 }
 
-#ifdef DEBUG
-void CExplosiveRocket::OnRender() { inherited::OnRender(); }
-#endif
-
 void CExplosiveRocket::reinit()
 {
     inherited::reinit();

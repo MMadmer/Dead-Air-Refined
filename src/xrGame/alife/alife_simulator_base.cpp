@@ -38,11 +38,6 @@
 #include "base/xrServer_Space.h"
 #include "alife/game_news.h"
 
-#ifdef DEBUG
-#include "alife/alife_simulator_base_inline.h"
-#include "base/ai_debug.h"
-#endif
-
 using namespace ALife;
 
 CALifeSimulatorBase::CALifeSimulatorBase(xrServer* server, LPCSTR section)
@@ -272,11 +267,6 @@ void CALifeSimulatorBase::create(CSE_ALifeObject* object)
     }
     VERIFY(dynamic_object->m_bOnline);
 
-#ifdef DEBUG
-//  Msg                         ("Creating object from client spawn
-//[%d][%d][%s][%s]",dynamic_object->ID,dynamic_object->ID_Parent,dynamic_object->name(),dynamic_object->name_replace());
-#endif
-
     if (0xffff != dynamic_object->ID_Parent)
     {
         u16 id = dynamic_object->ID_Parent;
@@ -295,13 +285,6 @@ void CALifeSimulatorBase::create(CSE_ALifeObject* object)
 
 void CALifeSimulatorBase::release(CSE_Abstract* abstract, bool alife_query)
 {
-#ifdef DEBUG
-    if (psAI_Flags.test(aiALife))
-    {
-        Msg("[LSS] Releasing object [%s][%s][%d][%x]", abstract->name_replace(), abstract->s_name.c_str(), abstract->ID,
-            smart_cast<void*>(abstract));
-    }
-#endif
     AiTrace::put(AiTrace::Event::ALifeRelease, abstract->ID);
     CSE_ALifeDynamicObject* object = objects().object(abstract->ID);
     VERIFY(object);
@@ -352,14 +335,6 @@ void CALifeSimulatorBase::assign_death_position(CSE_ALifeCreatureAbstract* tpALi
     VERIFY(e == i + ai().game_graph().vertex(tGraphID)->death_point_count());
     i += Random.randI(s32(e - i));
     tpALifeCreatureAbstract->m_tGraphID = tGraphID;
-#ifdef DEBUG
-    if (psAI_Flags.test(aiALife))
-    {
-        Msg("[LSS] Generated death position %s[%f][%f][%f] -> [%f][%f][%f] : [%d]",
-            tpALifeCreatureAbstract->name_replace(), VPUSH(tpALifeCreatureAbstract->o_Position),
-            VPUSH((*i).level_point()), (*i).level_vertex_id());
-    }
-#endif
     tpALifeCreatureAbstract->o_Position = (*i).level_point();
     tpALifeCreatureAbstract->m_tNodeID = (*i).level_vertex_id();
     R_ASSERT2((ai().game_graph().vertex(tGraphID)->level_id() != graph().level().level_id()) ||

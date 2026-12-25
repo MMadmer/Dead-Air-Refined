@@ -14,22 +14,11 @@
 #include <array>
 #include <atomic>
 
-#ifdef DEBUG
-#define A_CHK(expr)                                             \
-    do                                                          \
-    {                                                           \
-        alGetError();                                           \
-        expr;                                                   \
-        const ALenum err_ = alGetError();                       \
-        VERIFY2(err_ == AL_NO_ERROR, (pcstr)alGetString(err_)); \
-    } while (false)
-#else
 #define A_CHK(expr) \
     do              \
     {               \
         expr;       \
     } while (false)
-#endif
 
 // The output of the sound engine: a device of the system and the context the sources live in. It survives what
 // happens to the device - unplugged, back again, another one made the system's - and takes a change of its settings

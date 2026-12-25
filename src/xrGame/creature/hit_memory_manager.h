@@ -12,9 +12,6 @@
 #include "xrEngine/ObjectRef.h"
 #include "base/alife_space.h"
 
-#ifdef DEBUG
-#endif
-
 namespace MemorySpace
 {
 struct CHitObject;

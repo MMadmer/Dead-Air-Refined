@@ -72,10 +72,6 @@ IC bool CSightAction::operator==(const CSightAction& sight_action) const
     case SightManager::eSightTypeAnimationDirection: return (true);
     default: NODEFAULT;
     }
-
-#ifdef DEBUG
-    return (true);
-#endif
 }
 
 IC void CSightAction::set_vector3d(const Fvector& vector3d) { m_vector3d = vector3d; }

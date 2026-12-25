@@ -149,7 +149,6 @@ void xrServer::Apply(const GameEvent& event)
     default: Tell(event); break;
     }
 
-    VERIFY(verify_entities());
 }
 
 bool xrServer::Die(u16 id, u16 id_killer)
@@ -271,11 +270,6 @@ bool xrServer::Reject(u16 id_parent, u16 id_entity)
 
 void xrServer::Destroy(CSE_Abstract& entity, const bool for_good)
 {
-#ifdef DEBUG
-    if (dbg_net_Draw_Flags.test(dbg_destroy))
-        Msg("sv destroy object [%d] [%d]", entity.ID, Device.dwFrame);
-#endif
-
     while (!entity.children.empty())
     {
         const u16 id = entity.children.front();

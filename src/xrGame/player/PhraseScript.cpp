@@ -13,10 +13,6 @@
 #include <optional>
 #include "item/InventoryOwner.h"
 
-#ifdef DEBUG
-#include "base/ai_debug.h"
-#endif
-
 namespace
 {
 CScriptGameObject* lua_object_of(const CGameObject* object) { return object ? object->lua_game_object() : nullptr; }
@@ -106,10 +102,6 @@ bool CDialogScriptHelper::Precondition(
                  .value_or(false))
             reason = name.c_str();
     }
-#ifdef DEBUG
-    if (reason && psAI_Flags.test(aiDialogs))
-        Msg("dialog [%s] phrase [%s] next [%s] rejected by %s", dialog, phrase, next, reason);
-#endif
     return !reason;
 }
 

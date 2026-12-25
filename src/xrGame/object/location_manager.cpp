@@ -29,6 +29,3 @@ void CLocationManager::reload(LPCSTR section)
         return;
     setup_location_types(m_vertex_types, m_object->spawn_ini(), m_object->spawn_ini()->r_string("alife", "terrain"));
 }
-
-void CLocationManager::clear_location_types() { m_vertex_types.clear(); }
-void CLocationManager::add_location_type(LPCSTR mask) { setup_location_types_line(m_vertex_types, mask); }

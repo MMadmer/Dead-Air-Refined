@@ -13,10 +13,6 @@ public:
     void Initialize(int gridWidth, int gridHeight, int gridDepth);
 
     void DrawSlices();
-    void DrawSlicesToScreen();
-    void DrawBoundaryQuads();
-    void DrawBoundaryLines();
-
 private:
     void CreateVertexBuffers();
     void DestroyVertexBuffers();

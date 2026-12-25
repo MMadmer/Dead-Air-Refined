@@ -93,32 +93,4 @@ void CStalkerAnimationManager::reload()
     m_script_bone_part_mask = CStalkerAnimationPair::all_bone_parts ^ (1 << bone_part);
 
     declare_bone_turns();
-
-#ifdef DEBUG
-    global().set_dbg_info(object().cName().c_str(), "Global");
-    head().set_dbg_info(object().cName().c_str(), "Head  ");
-    torso().set_dbg_info(object().cName().c_str(), "Torso ");
-    legs().set_dbg_info(object().cName().c_str(), "Legs  ");
-    script().set_dbg_info(object().cName().c_str(), "Script");
-#endif
 };
-
-void CStalkerAnimationManager::play_fx(float power_factor, int fx_index)
-{
-    VERIFY(fx_index >= 0);
-    VERIFY(
-        fx_index < (int)m_data_storage->m_part_animations.A[object().movement().body_state()].m_global.A[0].A.size());
-#ifdef DEBUG
-    if (psAI_Flags.is(aiAnimation))
-    {
-        LPCSTR name =
-            m_skeleton_animated
-                ->LL_MotionDefName_dbg(
-                    m_data_storage->m_part_animations.A[object().movement().body_state()].m_global.A[0].A[fx_index])
-                .first;
-        Msg("%6d [%s][%s][%s][%f]", Device.dwTimeGlobal, object().cName().c_str(), "FX", name, power_factor);
-    }
-#endif
-    m_skeleton_animated->PlayFX(
-        m_data_storage->m_part_animations.A[object().movement().body_state()].m_global.A[0].A[fx_index], power_factor);
-}

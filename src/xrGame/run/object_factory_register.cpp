@@ -28,11 +28,6 @@
 
 #include "creature/ai/crow/ai_crow.h"
 
-#ifdef DEBUG
-#include "xrEngine/StatGraph.h"
-#include "base/PHDebug.h"
-#endif // DEBUG
-
 #include "place/Car.h"
 
 #include "place/helicopter.h"

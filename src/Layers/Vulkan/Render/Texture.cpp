@@ -470,9 +470,6 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize, DaTextureTai
 
     size_t img_size = S->length();
     probe.sample.bytes = img_size;
-#ifdef DEBUG
-    Msg("* Loaded: %s[%zu]", fn, img_size);
-#endif // DEBUG
 
     xr_strlwr(fn);
     const int img_loaded_lod = get_texture_load_lod(fn);

@@ -37,8 +37,6 @@ CUIPdaLayout* Live();
 // {placeholder} values set at run time (cp1251). Every change is staged for the next save.
 void SetVar(pcstr name, pcstr value);
 bool GetVar(pcstr name, xr_string& value);
-// The values the save (or this session) holds, for a PDA that is being built.
-void Vars(xr_vector<std::pair<xr_string, xr_string>>& out);
 
 void ScriptRegister(lua_State* L);
 }

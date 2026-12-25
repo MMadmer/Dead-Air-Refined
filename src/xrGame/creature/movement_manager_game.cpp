@@ -24,11 +24,6 @@
 #include "alife/location_manager.h"
 #include "level/restricted_object.h"
 
-#ifdef DEBUG
-#include "alife/alife_simulator.h"
-#include "alife/alife_graph_registry.h"
-#endif
-
 void CMovementManager::show_game_path_info()
 {
     const auto& game_graph = ai().game_graph();
@@ -123,8 +118,6 @@ void CMovementManager::process_game_path()
         {
             m_path_state = ePathStateTeleport;
             VERIFY(ai().get_alife());
-            VERIFY(ai().alife().graph().level().level_id() ==
-                ai().game_graph().vertex(object().ai_location().game_vertex_id())->level_id());
             teleport(game_path().intermediate_vertex_id());
             break;
         }

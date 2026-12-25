@@ -155,11 +155,6 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         SanitizeString(UserName);
         SanitizeString(CompName);
 
-#ifdef DEBUG
-        Msg("UserName: %s", UserName);
-        Msg("ComputerName: %s", CompName);
-#endif
-
         Memory._initialize();
 
         SDL_SetLogOutputFunction(SDLLogOutput, nullptr);

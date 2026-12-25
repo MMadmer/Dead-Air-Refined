@@ -7,10 +7,6 @@
 #include "Include/xrRender/RenderVisual.h"
 #include "Include/xrRender/Kinematics.h"
 
-#ifdef DEBUG
-#include "IPHdebug.h"
-#endif
-
 bool CCF_DynamicMesh::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
 {
     int s_count = R.r_count();

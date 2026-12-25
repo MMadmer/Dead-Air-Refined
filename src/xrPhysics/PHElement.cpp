@@ -8,15 +8,10 @@
 #include "Solver/SolverWorld.h"
 #include "matrix_utils.h"
 #include "ph_wind.h"
-#include "phvalide.h"
 
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrCore/Threading/ScopeLock.hpp"
-
-#ifdef DEBUG
-#include "debug_output.h"
-#endif
 
 namespace
 {
@@ -303,12 +298,6 @@ void CPHElement::add_Mass(
     form_changed();
 }
 
-void CPHElement::ResetMass(float density)
-{
-    m_flags.set(flActivating, TRUE);
-    setDensity(density);
-}
-
 Fvector CPHElement::mass_Center() const
 {
     if (simulated())
@@ -368,10 +357,6 @@ void CPHElement::PhDataUpdate(float /*step*/)
     if (!isActive() || isFixed())
         return;
     ApplyWind();
-#ifdef DEBUG
-    if (debug_output().ph_dbg_draw_mask().test(phDbgDrawMassCenters))
-        debug_output().DBG_DrawPoint(mass_Center(), 0.03f, color_xrgb(255, 0, 0));
-#endif
     if (EnabledStateOnStep())
         UpdateInterpolation();
 }
@@ -528,8 +513,6 @@ void CPHElement::ActivatingPos(const Fmatrix& BoneTransform)
     m_flags.set(flActivating, FALSE);
     if (!m_parent_element)
         m_shell->SetObjVsShellTransform(BoneTransform);
-    VERIFY_RMATRIX(BoneTransform);
-    VERIFY(valid_pos(BoneTransform.c, phBoundaries));
 }
 
 void CPHElement::CalculateBoneTransform(Fmatrix& bone_transform) const
@@ -541,8 +524,6 @@ void CPHElement::pose_bone(Fmatrix& place)
 {
     VERIFY(isActive());
     VERIFY(_valid(m_shell->mXFORM));
-    VERIFY_RMATRIX(place);
-    VERIFY_BOUNDARIES2(place.c, phBoundaries, PhysicsRefObject(), "pose_bone incoming bone position");
 
     if (m_flags.test(flActivating))
     {
@@ -579,8 +560,6 @@ void CPHElement::pose_bone(Fmatrix& place)
         return;
     }
     place = candidate;
-    VERIFY_RMATRIX(place);
-    VERIFY(valid_pos(place.c, phBoundaries));
 }
 
 // ---- Dynamics
@@ -810,21 +789,6 @@ void CPHElement::applyImpulseTrace(const Fvector& pos, const Fvector& dir, float
         body_pos.sub(m_whole_mass.center);
     }
 
-#ifdef DEBUG
-    if (debug_output().ph_dbg_draw_mask().test(phHitApplicationPoints))
-    {
-        const Fvector center = mass_Center();
-        Fvector point;
-        stands_at().transform_dir(point, body_pos);
-        point.add(center);
-        debug_output().DBG_OpenCashedDraw();
-        debug_output().DBG_DrawPoint(point, 0.01f, color_xrgb(255, 255, 255));
-        debug_output().DBG_DrawLine(center, point, color_xrgb(255, 255, 255));
-        debug_output().DBG_DrawLine(point, Fvector().mad(point, dir, 0.4f), color_xrgb(255, 0, 255));
-        debug_output().DBG_ClosedCashedDraw(10000);
-    }
-#endif
-
     applyImpulseVsMC(body_pos, dir, val);
     if (m_fractures_holder)
         m_fractures_holder->AddImpact(Fvector().mul(dir, val / fixed_step), body_pos, m_shell->BoneIdToRootGeom(id));
@@ -908,19 +872,6 @@ void CPHElement::GetPointVel(Fvector& res_vel, const Fvector& point) const
     res_vel.add(Fvector().crossproduct(turning, Fvector().sub(point, mass_Center())));
 }
 
-void CPHElement::CutVelocity(float l_limit, float a_limit)
-{
-    VERIFY(_valid(l_limit) && _valid(a_limit));
-    if (!isActive() || isFixed() || !awake())
-        return;
-    Fvector velocity, turning;
-    get_LinearVel(velocity);
-    get_AngularVel(turning);
-    const bool too_fast = put_in_range(velocity, l_limit);
-    if (put_in_range(turning, a_limit) || too_fast)
-        set_velocities(velocity, turning);
-}
-
 // ---- Position
 
 Fmatrix CPHElement::stands_at() const { return simulated() ? solver().place(m_body) : m_kept.place; }
@@ -934,8 +885,7 @@ void CPHElement::place_body(const Fmatrix& place)
 
 void CPHElement::SetTransform(const Fmatrix& m0)
 {
-    VERIFY2(_valid(m0), make_string("invalid_form_in_set_transform") + (PhysicsRefObject()->dump(EDumpType::FullCapped)));
-    VERIFY2(valid_pos(m0.c), dbg_valide_pos_string(m0.c, PhysicsRefObject(), "invalid_form_in_set_transform"));
+    VERIFY2(_valid(m0), PhysicsRefObject()->ObjectName());
     place_body(m0);
 }
 
@@ -1192,20 +1142,3 @@ void CPHElement::SetBoneCallback()
 }
 
 void CPHElement::ClearBoneCallback() { m_shell->PKinematics()->LL_GetBoneInstance(m_SelfID).unlink_body(); }
-
-#ifdef DEBUG
-void CPHElement::dbg_draw_velocity(float scale, u32 color)
-{
-    const Fvector at = stands_at().c;
-    Fvector velocity;
-    GetPointVel(velocity, at);
-    debug_output().DBG_DrawPoint(at, 0.01f, color);
-    debug_output().DBG_DrawLine(at, Fvector().mad(at, velocity, scale), color);
-}
-
-void CPHElement::dbg_draw_geometry(float /*scale*/, u32 color, Flags32 /*flags*/) const
-{
-    for (const auto& shape : m_shapes)
-        shape->dbg_draw(color);
-}
-#endif

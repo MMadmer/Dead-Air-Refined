@@ -10,9 +10,6 @@ class _VertexStream
     u32 mSize{}; // size in bytes
     u32 mPosition{}; // position in bytes
     u32 mDiscardID{}; // ID of discard - usually for caching
-#ifdef DEBUG
-    u32 dbg_lock{};
-#endif
 
 public:
     VertexBufferHandle old_pVB{};
@@ -39,9 +36,6 @@ private:
         mSize = 0;
         mPosition = 0;
         mDiscardID = 0;
-#ifdef DEBUG
-        dbg_lock = 0;
-#endif
     }
 };
 

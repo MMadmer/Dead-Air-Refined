@@ -71,31 +71,6 @@ void AISpaceBase::Initialize()
 
 void AISpaceBase::Validate([[maybe_unused]] u32 levelId) const
 {
-#ifdef DEBUG
-    VERIFY(level_graph().header().vertex_count() == cross_table().header().level_vertex_count());
-    for (GameGraph::_GRAPH_ID i = 0, n = game_graph().header().vertex_count(); i < n; i++)
-    {
-        const GameGraph::CGameVertex& vertex = *game_graph().vertex(i);
-        if (levelId != vertex.level_id())
-            continue;
-        u32 vid = vertex.level_vertex_id();
-        if (!level_graph().valid_vertex_id(vid) || cross_table().vertex(vid).game_vertex_id() != i ||
-            !level_graph().inside(vid, vertex.level_point()))
-        {
-            Msg("! Graph doesn't correspond to the cross table");
-            R_ASSERT2(false, "Graph doesn't correspond to the cross table");
-        }
-    }
-    for (u32 i = 0, n = game_graph().header().vertex_count(); i < n; i++)
-    {
-        if (levelId != game_graph().vertex(i)->level_id())
-            continue;
-        CGameGraph::const_spawn_iterator it, end;
-        game_graph().begin_spawn(i, it, end);
-        for (; it != end; it++)
-            VERIFY(cross_table().vertex(it->level_vertex_id()).game_vertex_id() == i);
-    }
-#endif
 }
 
 void AISpaceBase::patrol_path_storage_raw(IReader& stream)

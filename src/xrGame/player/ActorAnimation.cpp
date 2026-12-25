@@ -5,13 +5,6 @@
 #include "item/Inventory.h"
 #include "item/Missile.h"
 #include "object/Level.h"
-#ifdef DEBUG
-#include "base/PHDebug.h"
-#include "xrUICore/ui_base.h"
-#include "xrEngine/GameFont.h"
-#include "object/CharacterPhysicsSupport.h"
-#include "object/PHMovementControl.h"
-#endif
 #include "Include/xrRender/Kinematics.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrCore/Animation/Motion.hpp"
@@ -255,13 +248,6 @@ void CActor::g_SetSprintAnimation(u32 mstate_rl, MotionID& head, MotionID& torso
     else if (mstate_rl & mcRStrafe)
         legs = (jump && sprint.legs_jump_rs.valid()) ? sprint.legs_jump_rs : sprint.legs_rs;
 }
-
-#ifdef DEBUG
-BOOL g_ShowAnimationInfo = FALSE;
-constexpr pcstr mov_state[] = {
-    "idle", "walk", "run", "sprint",
-};
-#endif // DEBUG
 
 void CActor::g_SetAnimation(u32 mstate_rl)
 {
@@ -602,58 +588,6 @@ void CActor::g_SetAnimation(u32 mstate_rl)
 
         CStepManager::on_animation_start(M_legs, m_current_legs_blend);
     }
-
-#ifdef DEBUG
-    if (bDebug && g_ShowAnimationInfo)
-    {
-        UI().Font().pFontStat->OutSetI(0, 0);
-        UI().Font().pFontStat->OutNext("[%s]", mov_state[moving_idx]);
-        IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(Visual());
-        if (M_torso)
-            UI().Font().pFontStat->OutNext("torso [%s]", KA->LL_MotionDefName_dbg(M_torso).first);
-        if (M_head)
-            UI().Font().pFontStat->OutNext("head [%s]", KA->LL_MotionDefName_dbg(M_head).first);
-        if (M_legs)
-            UI().Font().pFontStat->OutNext("legs [%s]", KA->LL_MotionDefName_dbg(M_legs).first);
-    }
-#endif
-
-#ifdef DEBUG
-    if (g_ShowAnimationInfo && Level().CurrentEntity() == this)
-    {
-        auto movement = character_physics_support()->movement();
-        auto pFontStat = UI().Font().pFontStat;
-        u32 color = pFontStat->GetColor();
-        pFontStat->SetColor(0xffffffff);
-        pFontStat->OutSet(170, 530);
-
-        string128 buf;
-        ConvState(mstate_rl, &buf);
-        pFontStat->OutNext("Movement state:       [%s]", buf);
-        switch (movement->Environment())
-        {
-        case CPHMovementControl::peOnGround:
-            pFontStat->OutNext("Movement environment: [OnGround]");
-            break;
-        case CPHMovementControl::peInAir:
-            pFontStat->OutNext("Movement environment: [InAir]");
-            break;
-        case CPHMovementControl::peAtWall:
-            pFontStat->OutNext("Movement environment: [AtWall]");
-            break;
-        }
-
-        pFontStat->OutNext("Vertex ID:            [%d]", ai_location().level_vertex_id());
-        pFontStat->OutNext("Position:             [%3.2f, %3.2f, %3.2f]", VPUSH(Position()));
-        pFontStat->OutNext("Accel:                [%3.2f, %3.2f, %3.2f]", VPUSH(NET_SavedAccel));
-        pFontStat->OutNext("Velocity:             [%3.2f, %3.2f, %3.2f]", VPUSH(movement->GetVelocity()));
-        pFontStat->OutNext("Vel Magnitude:        [%3.2f]", movement->GetVelocityMagnitude());
-        pFontStat->OutNext("Vel Actual:           [%3.2f]", movement->GetVelocityActual());
-
-        pFontStat->SetColor(color);
-
-    };
-#endif
 
     if (!m_current_torso_blend)
         return;

@@ -27,10 +27,6 @@ class CLevelSoundManager;
 class CGameTaskManager;
 class Spawner;
 
-#ifdef DEBUG
-class CDebugRenderer;
-#endif
-
 extern float g_fov;
 
 class CBulletManager;
@@ -84,10 +80,6 @@ protected:
     CSpaceRestrictionManager* m_space_restriction_manager = nullptr;
     CSeniorityHierarchyHolder* m_seniority_hierarchy_holder = nullptr;
     CClientSpawnManager* m_client_spawn_manager = nullptr;
-#ifdef DEBUG
-    LevelGraphDebugRender* levelGraphDebugRender = nullptr;
-    CDebugRenderer* m_debug_renderer = nullptr;
-#endif
     CPHCommander* m_ph_commander = nullptr;
     CPHCommander* m_ph_commander_scripts = nullptr;
 
@@ -133,9 +125,6 @@ private:
     bool m_configured{}; // the player has the world
 
 public:
-#ifdef DEBUG
-    CLevelDebug* m_level_debug = nullptr;
-#endif
     // Static particles
     using POVec = xr_vector<CParticlesObject*>;
     POVec m_StaticParticles;
@@ -252,9 +241,6 @@ public:
     IC CSpaceRestrictionManager& space_restriction_manager();
     IC CSeniorityHierarchyHolder& seniority_holder();
     IC CClientSpawnManager& client_spawn_manager();
-#ifdef DEBUG
-    IC CDebugRenderer& debug_renderer();
-#endif
     // At the end of a frame: the memory of the scripts, as lua_gc_method says.
     void script_gc();
     IC CPHCommander& ph_commander();
@@ -273,9 +259,6 @@ public:
     static_assert(std::is_same_v<ALife::_TIME_ID, u64>,
         "Please, change return type of GetEnvironmentGameTime in IGame_Level and CGameLevel accordingly");
 
-    // игровое время в отформатированном виде
-    void GetGameDateTime(u32& year, u32& month, u32& day, u32& hours, u32& mins, u32& secs, u32& milisecs);
-
     float GetGameTimeFactor();
     void SetGameTimeFactor(const float fTimeFactor);
     void SetGameTimeFactor(ALife::_TIME_ID GameTime, const float fTimeFactor);
@@ -285,9 +268,7 @@ public:
     void SetEnvironmentGameTimeFactor(u64 const& GameTime, float const& fTimeFactor) override;
 
     // gets current daytime [0..23]
-    u8 GetDayTime();
     u32 GetGameDayTimeMS();
-    float GetGameDayTimeSec();
     float GetEnvironmentGameDayTimeSec() const override;
 
 protected:
@@ -303,9 +284,6 @@ public:
     void OnAlifeSimulatorLoaded();
     void OnAlifeSimulatorUnLoaded() override;
     void ForgetMarksOf(u16 object_id) override;
-#ifdef DEBUG
-    [[nodiscard]] bool ShowsUnexpected(u16 object_id) override;
-#endif
 
 protected:
     CBulletManager* m_pBulletManager;
@@ -316,9 +294,6 @@ public:
         LPCSTR section, const Fvector& position, u32 level_vertex_id, u16 parent_id, bool return_item = false);
 
     void remove_objects();
-#ifdef DEBUG
-    LevelGraphDebugRender* GetLevelGraphDebugRender() const { return levelGraphDebugRender; }
-#endif
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
@@ -327,10 +302,6 @@ private:
 // XXX nitrocaster: should not cast to inherited
 IC CLevel& Level() { return *(CLevel*)g_pGameLevel; }
 IC game_cl_GameState& Game() { return *Level().game; }
-
-#ifdef DEBUG
-IC CLevelDebug& DBG() { return *(CLevelDebug*)Level().m_level_debug; }
-#endif
 
 IC CSpaceRestrictionManager& CLevel::space_restriction_manager()
 {
@@ -349,14 +320,6 @@ IC CClientSpawnManager& CLevel::client_spawn_manager()
     VERIFY(m_client_spawn_manager);
     return *m_client_spawn_manager;
 }
-
-#ifdef DEBUG
-IC CDebugRenderer& CLevel::debug_renderer()
-{
-    VERIFY(m_debug_renderer);
-    return *m_debug_renderer;
-}
-#endif
 
 IC CPHCommander& CLevel::ph_commander()
 {

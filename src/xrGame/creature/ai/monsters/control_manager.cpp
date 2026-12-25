@@ -11,9 +11,6 @@
 #include "object/GameObject.h"
 
 // Lain: added
-#ifdef DEBUG
-#include "base/debug_text_tree.h"
-#endif
 
 constexpr pcstr make_xrstr(ControlCom::EControlType e)
 {
@@ -226,26 +223,6 @@ void CControl_Manager::capture(CControl_Com* com, ControlCom::EControlType type)
     // 1. Check if can capture
     CControl_Com* capturer = target->ced()->capturer();
 
-#ifdef DEBUG
-    if (capturer && !is_base(capturer))
-    {
-        if (CBaseMonster* p_monster = m_object)
-        {
-            debug::text_tree root_s;
-            p_monster->add_debug_info(root_s);
-            debug::log_text_tree(root_s);
-
-            debug::text_tree& args_s = root_s.add_line("func_args");
-            args_s.add_line("com", make_xrstr(com_type(com)));
-            args_s.add_line("type", make_xrstr(type));
-            args_s.add_line("target", make_xrstr(com_type(target)));
-            args_s.add_line("capturer", make_xrstr(com_type(capturer)));
-        }
-    }
-
-    VERIFY(!capturer || is_base(capturer));
-#endif
-
     if (AiTrace::tracing())
         AiTrace::put(AiTrace::Event::Capture, m_object->ID(), type, com_type(com));
     if (target->is_active())
@@ -287,10 +264,6 @@ CControl_Com* CControl_Manager::get_capturer(ControlCom::EControlType type)
 void CControl_Manager::release(CControl_Com* com, ControlCom::EControlType type) // who, type
 {
     CControl_Com* target = m_control_elems[type];
-#ifdef DEBUG
-    CControl_Com* capturer = target->ced()->capturer();
-    VERIFY(capturer == com);
-#endif
 
     if (AiTrace::tracing())
         AiTrace::put(AiTrace::Event::Release, m_object->ID(), type, com_type(com));
@@ -412,10 +385,6 @@ bool CControl_Manager::check_start_conditions(ControlCom::EControlType type)
 
 bool CControl_Manager::build_path_line(CControl_Com* com, const Fvector& target, u32 node, u32 vel_mask)
 {
-#ifdef DEBUG
-    CControl_Com* path = m_control_elems[ControlCom::eControlPath];
-    VERIFY(com == path->ced()->capturer());
-#endif
     return path_builder().build_special(target, node, vel_mask);
 }
 
@@ -441,27 +410,3 @@ void CControl_Manager::remove_active(ControlCom::EControlType type)
 }
 
 // Lain: made secure
-#ifdef DEBUG
-
-void CControl_Manager::add_debug_info(debug::text_tree& root_s)
-{
-    for (u32 type = 0; type < ControlCom::eControllersCount; ++type)
-    {
-        CControl_Com* com = m_control_elems[type];
-        if (!com || !com->is_inited())
-            continue;
-
-        debug::text_tree& con_s = root_s.add_line(make_xrstr(ControlCom::EControlType(type)), com->is_active());
-
-        if (CControl_ComControlled* controlled = com->ced())
-        {
-            con_s.add_line("Capturer", controlled->capturer() ? make_xrstr(com_type(controlled->capturer())) : "-");
-            con_s.add_line("Locked", controlled->is_locked());
-        }
-        else
-        {
-            con_s.add_line("IsBase", "-");
-        }
-    }
-}
-#endif // DEBUG

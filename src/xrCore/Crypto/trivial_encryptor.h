@@ -40,7 +40,6 @@ private:
 public:
     trivial_encryptor();
 
-    void encode(pcvoid source, const u32& source_size, pvoid destination, key_flag what = key_flag::worldwide);
     void decode(pcvoid source, const u32& source_size, pvoid destination, key_flag what = key_flag::worldwide);
 };
 

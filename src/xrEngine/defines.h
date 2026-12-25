@@ -1,10 +1,6 @@
 #pragma once
 
-#ifdef DEBUG
-extern bool bDebug;
-#else
 #define bDebug 0
-#endif
 
 
 // textures

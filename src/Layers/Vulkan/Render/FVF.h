@@ -177,44 +177,6 @@ struct TL2uv
 };
 const u32 F_TL2uv = gvk::FVF_XYZRHW | gvk::FVF_DIFFUSE | gvk::FVF_TEX2;
 
-struct TL4uv
-{
-    Fvector4 p;
-    u32 color;
-    Fvector2 uv[4];
-    void set(const TL4uv& src) { *this = src; };
-
-    void set(float x, float y, u32 c, Fvector2& t0, Fvector2& t1)
-    {
-        set(x, y, .0001f, .9999f, c, t0.x, t0.y, t1.x, t1.y);
-    };
-
-    void set(float x, float y, float z, float w, u32 c, Fvector2& t0, Fvector2& t1)
-    {
-        set(x, y, z, w, c, t0.x, t0.y, t1.x, t1.y);
-    };
-
-    void set(float x, float y, u32 c, float u, float v, float u2, float v2)
-    {
-        set(x, y, .0001f, .9999f, c, u, v, u2, v2);
-    };
-
-    void set(int x, int y, u32 c, float u, float v, float u2, float v2)
-    {
-        set(float(x), float(y), .0001f, .9999f, c, u, v, u2, v2);
-    };
-
-    void set(float x, float y, float z, float w, u32 c, float u, float v, float u2, float v2)
-    {
-        p.set(x, y, z, w);
-        color = c;
-        uv[0].x = u;
-        uv[0].y = v;
-        uv[1].x = u2;
-        uv[1].y = v2;
-    };
-};
-const u32 F_TL4uv = gvk::FVF_XYZRHW | gvk::FVF_DIFFUSE | gvk::FVF_TEX4;
 #pragma pack(pop)
 } // namespace FVF
 } // namespace xray::render

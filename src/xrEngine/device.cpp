@@ -84,8 +84,6 @@ bool CRenderDevice::RenderBegin()
     return true;
 }
 
-void CRenderDevice::Clear() { GEnv.Render->Clear(); }
-
 void CRenderDevice::RenderEnd()
 {
     bool precacheOver = false;
@@ -678,10 +676,6 @@ void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, [[maybe_unused]] p
         if (bTimer)
         {
             g_pauseMngr().Pause(true);
-#ifdef DEBUG
-            if (xr_strcmp(reason, "li_pause_key_no_clip") == 0)
-                TimerGlobal.Pause(false);
-#endif
         }
         if (bSound && GEnv.Sound)
             snd_emitters_ = GEnv.Sound->pause_emitters(true);
@@ -699,9 +693,6 @@ void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, [[maybe_unused]] p
                 snd_emitters_ = GEnv.Sound->pause_emitters(false);
             else
             {
-#ifdef DEBUG
-                Log("GEnv.Sound->pause_emitters underflow");
-#endif
             }
         }
     }

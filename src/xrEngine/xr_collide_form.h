@@ -26,61 +26,6 @@ const u32 clQUERY_STATIC = (1 << 5); // static
 const u32 clQUERY_DYNAMIC = (1 << 6); // dynamic
 const u32 clCOARSE = (1 << 7); // coarse test (triangles vs obb)
 
-struct clQueryTri
-{
-    Fvector p[3];
-    const CDB::TRI* T;
-};
-
-struct clQueryCollision
-{
-    xr_vector<IGameObject*> objects; // affected objects
-    xr_vector<clQueryTri> tris; // triangles (if queried)
-    xr_vector<Fobb> boxes; // boxes/ellipsoids (if queried)
-    xr_vector<Fvector4> spheres; // spheres (if queried)
-
-    IC void Clear()
-    {
-        objects.clear();
-        tris.clear();
-        boxes.clear();
-        spheres.clear();
-    }
-    IC void AddTri(const Fmatrix& m, const CDB::TRI* one, const Fvector* verts)
-    {
-        clQueryTri T;
-        m.transform_tiny(T.p[0], verts[one->verts[0]]);
-        m.transform_tiny(T.p[1], verts[one->verts[1]]);
-        m.transform_tiny(T.p[2], verts[one->verts[2]]);
-        T.T = one;
-        tris.push_back(T);
-    }
-    IC void AddTri(const CDB::TRI* one, const Fvector* verts)
-    {
-        clQueryTri T;
-        T.p[0] = verts[one->verts[0]];
-        T.p[1] = verts[one->verts[1]];
-        T.p[2] = verts[one->verts[2]];
-        T.T = one;
-        tris.push_back(T);
-    }
-    IC void AddBox(const Fmatrix& M, const Fbox& B)
-    {
-        Fobb box;
-        Fvector c;
-        B.getcenter(c);
-        B.getradius(box.m_halfsize);
-
-        Fmatrix T, R;
-        T.translate(c);
-        R.mul_43(M, T);
-
-        box.xform_set(R);
-        boxes.push_back(box);
-    }
-    IC void AddBox(const Fobb& B) { boxes.push_back(B); }
-};
-
 // The shapes of the owner's bones. While the poses are only read (xrCore/Animation/PosePhase.h) they are made once, by
 // whoever asks first, and every question after that reads them without a lock.
 class CCF_Skeleton : public ICollisionForm
@@ -115,18 +60,6 @@ public:
 // The outward normal of the object's shape a ray has met at a point: the way back along the ray where the form has no
 // shapes of bones.
 Fvector shape_normal(const IGameObject& object, u16 element, const Fvector& point, const Fvector& way);
-
-class CCF_EventBox : public ICollisionForm
-{
-    Fplane Planes[6];
-
-public:
-    CCF_EventBox(IGameObject* _owner);
-
-    bool _RayQuery(const collide::ray_defs& Q, collide::rq_results& R) override;
-
-    bool Contact(IGameObject* O);
-};
 
 class CCF_Shape : public ICollisionForm
 {

@@ -122,11 +122,6 @@ public:
     }
 
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert, float frame_ms) override;
-#ifdef DEBUG
-    u16 ObjectsNumber() override;
-    u16 UpdateObjectsNumber() override { return m_update_objects.count(); }
-    void OnRender() override;
-#endif
 
 private:
     void Step();

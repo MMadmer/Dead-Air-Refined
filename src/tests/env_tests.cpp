@@ -51,9 +51,6 @@ struct NoRenderFactory final : IRenderFactory
     NO_CLASS(UISequenceVideoItem)
     NO_CLASS(UIShader)
     NO_CLASS(StatGraphRender)
-#ifdef DEBUG
-    NO_CLASS(ObjectSpaceRender)
-#endif
     NO_CLASS(WallMarkArray)
     IEnvironmentRender* CreateEnvironmentRender() override { return xr_new<NoEnvironmentRender>(); }
     void DestroyEnvironmentRender(IEnvironmentRender* object) override { xr_delete(object); }

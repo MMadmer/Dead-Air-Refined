@@ -278,10 +278,7 @@ bool pooling_allowed(const CAgentManager& agent_manager);
 // say a comms callout.
 bool hold_noninfo_phrase(const CAgentMemberManager& members);
 // The NPC carries a radio and another carrier of its squad is alive.
-bool has_net(const CAI_Stalker& npc);
 bool has_radio(const CAI_Stalker& npc);
-// Age in ms of the last delivered message of a kind from a sender (u16(-1) = anyone); u32(-1) = never.
-u32 last_heard(const CAI_Stalker& npc, Kind kind, u16 from);
 
 // Shared by the comms files only.
 namespace Internal

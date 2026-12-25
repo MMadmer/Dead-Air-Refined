@@ -116,17 +116,6 @@ float angle_lerp(float A, float B, float f)
 	return A + diff*f;
 }
 
-float angle_inertion(float src, float tgt, float speed, float clmp, float dt)
-{
-	float a = angle_normalize_signed(tgt);
-	angle_lerp(src, a, speed, dt);
-	src = angle_normalize_signed(src);
-	float dH = angle_difference_signed(src, a);
-	float dCH = clampr(dH, -clmp, clmp);
-	src -= dH - dCH;
-	return src;
-}
-
 float angle_inertion_var(float src, float tgt, float min_speed, float max_speed, float clmp, float dt)
 {
 	tgt = angle_normalize_signed(tgt);

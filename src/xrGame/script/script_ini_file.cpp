@@ -102,11 +102,6 @@ void CScriptIniFile::forget_cached_parse(pcstr resolvedPath)
     }
 }
 
-void CScriptIniFile::forget_cached_parses()
-{
-    parse_cache().clear();
-}
-
 namespace
 {
 // Protected mode (MOD_CATALOG 9.3): the name is a script's and may climb out of the folder it

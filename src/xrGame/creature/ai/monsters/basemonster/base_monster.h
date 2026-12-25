@@ -24,10 +24,6 @@
 #include "xrEngine/ObjectRef.h"
 #include "object/entity_alive.h"
 
-#ifdef DEBUG
-#include "creature/ai_debug_variables.h"
-#endif
-
 class CControlPathBuilder;
 class CEntity;
 class CEntityAlive;
@@ -72,13 +68,6 @@ class CMonsterHome;
 // Lain: added
 class CMonsterSquad;
 class squad_grouping_behaviour;
-
-#ifdef DEBUG
-namespace debug
-{
-class text_tree;
-}
-#endif
 
 class anti_aim_ability;
 struct CreatureKind;
@@ -259,9 +248,6 @@ public:
     void UpdateMemory();
 
     // Cover
-    bool GetCoverFromEnemy(const Fvector& enemy_pos, Fvector& position, u32& vertex_id);
-    bool GetCoverFromPoint(
-        const Fvector& pos, Fvector& position, u32& vertex_id, float min_dist, float max_dist, float radius);
     bool GetCoverCloseToPoint(const Fvector& dest_pos, float min_dist, float max_dist, float deviation, float radius,
         Fvector& position, u32& vertex_id);
 
@@ -381,7 +367,6 @@ public:
 
     void on_kill_enemy(const CEntity* obj);
     void Hit_Psy(IGameObject* object, float value);
-    void Hit_Wound(IGameObject* object, float value, const Fvector& dir, float impulse);
     CParticlesObject* PlayParticles(const shared_str& name, const Fvector& position, const Fvector& dir,
         BOOL auto_remove = TRUE, BOOL xformed = TRUE);
     void load_effector(LPCSTR section, LPCSTR line, SAttackEffector& effector);
@@ -474,39 +459,7 @@ public:
 
 //////////////////////////////////////////////////////////////////////////
 // DEBUG stuff
-#ifdef DEBUG
 
-    template <class Type>
-    bool get_debug_var(pcstr var_name, Type& result);
-
-public:
-    struct SDebugInfo
-    {
-        bool active;
-        float x;
-        float y;
-        float delta_y;
-        u32 color;
-        u32 delimiter_color;
-
-        SDebugInfo() : active(false) {}
-        SDebugInfo(float px, float py, float dy, u32 c, u32 dc)
-            : active(true), x(px), y(py), delta_y(dy), color(c), delimiter_color(dc)
-        {
-        }
-    };
-
-    u8 m_show_debug_info; // 0 - none, 1 - first column, 2 - second column
-    void set_show_debug_info(u8 show = 1) { m_show_debug_info = show; }
-    SDebugInfo show_debug_info();
-    virtual void add_debug_info(debug::text_tree& root_s);
-
-    void debug_fsm();
-#endif
-
-#ifdef _DEBUG
-    virtual void debug_on_key(int key) {}
-#endif
     //////////////////////////////////////////////////////////////////////////
 
 public:
@@ -514,9 +467,6 @@ public:
     bool can_be_seen() const;
     // Whether it has an enemy and comes at him.
     bool engages_enemy() const;
-#ifdef DEBUG
-    bool is_paused() const;
-#endif
 
     //-------------------------------------------------------------------
     // CBaseMonster's      Steering Behaviour
@@ -577,7 +527,6 @@ public:
     float get_attack_on_move_attack_radius();
     float get_attack_on_move_update_side_period();
     float get_attack_on_move_prediction_factor();
-    float get_attack_on_move_prepare_radius();
     float get_attack_on_move_prepare_time();
 
     bool enemy_accessible();
@@ -653,24 +602,10 @@ public:
 //-------------------------------------------------------------------
 
 
-#ifdef DEBUG
-template <class Type>
-bool CBaseMonster::get_debug_var(pcstr var_name, Type& result)
-{
-    string256 full_var_name;
-    return ai_dbg::get_var(strconcat(full_var_name, get_monster_class_name(), "_", var_name), result);
-}
-#endif // DEBUG
-
 template <class Type>
 Type CBaseMonster::override_if_debug(pcstr var_name, Type value)
 {
-#ifdef DEBUG
-    Type debug_value;
-    return get_debug_var(var_name, debug_value) ? debug_value : value;
-#else // DEBUG
     return value;
-#endif // DEBUG
 }
 
 #include "creature/ai/monsters/basemonster/base_monster_inline.h"

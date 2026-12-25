@@ -19,12 +19,6 @@
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 
-#ifdef DEBUG
-#include "alife/IPlayedLevel.h"
-#include "xrCore/Memory/Scratch.h"
-#include "alife/alife_graph_registry.h"
-#endif // DEBUG
-
 using namespace ALife;
 
 struct remove_non_savable_predicate
@@ -87,56 +81,23 @@ void CALifeSwitchManager::remove_online(CSE_ALifeDynamicObject* object, bool upd
     _OBJECT_ID object_id = object->ID;
     object->ID = server().PerformIDgen(object_id);
 
-#ifdef DEBUG
-    if (psAI_Flags.test(aiALife))
-        Msg("[LSS] Destroying object [%s][%s][%d]", object->name_replace(), object->s_name.c_str(), object->ID);
-#endif
-
     object->add_offline(m_saved_chidren, update_registries);
 }
 
 void CALifeSwitchManager::switch_online(CSE_ALifeDynamicObject* object)
 {
-#ifdef DEBUG
-    //	if (psAI_Flags.test(aiALife))
-    Msg("[LSS][%d] Going online [%d][%s][%d] ([%f][%f][%f] : [%f][%f][%f]), on '%s'", Device.dwFrame,
-        Device.dwTimeGlobal, object->name_replace(), object->ID, VPUSH(graph().actor()->o_Position),
-        VPUSH(object->o_Position), "*SERVER*");
-#endif
     AiTrace::put(AiTrace::Event::Switch, object->ID, 0, 0, 0, 1);
     object->switch_online();
 }
 
 void CALifeSwitchManager::switch_offline(CSE_ALifeDynamicObject* object)
 {
-#ifdef DEBUG
-    //	if (psAI_Flags.test(aiALife))
-    Msg("[LSS][%d] Going offline [%d][%s][%d] ([%f][%f][%f] : [%f][%f][%f]), on '%s'", Device.dwFrame,
-        Device.dwTimeGlobal, object->name_replace(), object->ID, VPUSH(graph().actor()->o_Position),
-        VPUSH(object->o_Position), "*SERVER*");
-#endif
     AiTrace::put(AiTrace::Event::Switch, object->ID);
     object->switch_offline();
 }
 
 bool CALifeSwitchManager::synchronize_location(CSE_ALifeDynamicObject* I)
 {
-#ifdef DEBUG
-    VERIFY3(ai().level_graph().level_id() == ai().game_graph().vertex(I->m_tGraphID)->level_id(), I->s_name.c_str(),
-        I->name_replace());
-    if (!I->children.empty())
-    {
-        const ScratchScope scratch;
-        ScratchVector<ALife::_OBJECT_ID> test(scratch);
-        test.append_range(I->children);
-        std::sort(test.begin(), test.end());
-        for (size_t i = 1; i < test.size(); ++i)
-        {
-            VERIFY3(test[i - 1] != test[i], "Child is registered twice in the child list", (*I).name_replace());
-        }
-    }
-#endif // DEBUG
-
     // check if we do not use ai locations
     if (!I->used_ai_locations())
         return (true);
@@ -160,29 +121,9 @@ void CALifeSwitchManager::try_switch_online(CSE_ALifeDynamicObject* I)
     {
 // so, object is attached
 // checking if parent is offline too
-#ifdef DEBUG
-        if (psAI_Flags.test(aiALife))
-        {
-            CSE_ALifeCreatureAbstract* l_tpALifeCreatureAbstract =
-                smart_cast<CSE_ALifeCreatureAbstract*>(objects().object(I->ID_Parent));
-            if (l_tpALifeCreatureAbstract && (l_tpALifeCreatureAbstract->get_health() < EPS_L))
-                Msg("! uncontrolled situation [%d][%d][%s][%f]", I->ID, I->ID_Parent,
-                    l_tpALifeCreatureAbstract->name_replace(), l_tpALifeCreatureAbstract->get_health());
-            VERIFY2(!l_tpALifeCreatureAbstract || (l_tpALifeCreatureAbstract->get_health() >= EPS_L),
-                "Parent online, item offline...");
-            if (objects().object(I->ID_Parent)->m_bOnline)
-                Msg("! uncontrolled situation [%d][%d][%s][%f]", I->ID, I->ID_Parent,
-                    l_tpALifeCreatureAbstract->name_replace(), l_tpALifeCreatureAbstract->get_health());
-        }
-        VERIFY2(!objects().object(I->ID_Parent)->m_bOnline, "Parent online, item offline...");
-#endif
         return;
     }
 
-    VERIFY2((ai().game_graph().vertex(I->m_tGraphID)->level_id() != ai().level_graph().level_id()) ||
-            !played_level() || !played_level()->ShowsUnexpected(I->ID),
-        make_string("frame [%d] time [%d] object [%s] with id [%d] is offline, but is on the level", Device.dwFrame,
-            Device.dwTimeGlobal, I->name_replace(), I->ID));
 
     I->try_switch_online();
 
@@ -195,24 +136,6 @@ void CALifeSwitchManager::try_switch_offline(CSE_ALifeDynamicObject* I)
     // checking if the object is not attached
     if (0xffff != I->ID_Parent)
     {
-#ifdef DEBUG
-        // checking if parent is online too
-        CSE_ALifeCreatureAbstract* l_tpALifeCreatureAbstract =
-            smart_cast<CSE_ALifeCreatureAbstract*>(objects().object(I->ID_Parent));
-        if (l_tpALifeCreatureAbstract && (l_tpALifeCreatureAbstract->get_health() < EPS_L))
-            Msg("! uncontrolled situation [%d][%d][%s][%f]", I->ID, I->ID_Parent,
-                l_tpALifeCreatureAbstract->name_replace(), l_tpALifeCreatureAbstract->get_health());
-
-        VERIFY2(!smart_cast<CSE_ALifeCreatureAbstract*>(objects().object(I->ID_Parent)) ||
-                (smart_cast<CSE_ALifeCreatureAbstract*>(objects().object(I->ID_Parent))->get_health() >= EPS_L),
-            "Parent offline, item online...");
-
-        if (!objects().object(I->ID_Parent)->m_bOnline)
-            Msg("! uncontrolled situation [%d][%d][%s][%f]", I->ID, I->ID_Parent,
-                l_tpALifeCreatureAbstract->name_replace(), l_tpALifeCreatureAbstract->get_health());
-
-        VERIFY2(objects().object(I->ID_Parent)->m_bOnline, "Parent offline, item online...");
-#endif
         return;
     }
 

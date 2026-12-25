@@ -133,10 +133,6 @@ public:
     bool HasInfo(const shared_str& info_id) const;
     bool HasInfo(pcstr info_id) const;
 
-#ifdef DEBUG
-    void DumpInfo() const;
-#endif
-
     // Null until the first one comes.
     const KnownInfos* GetKnownInfos() const;
 
@@ -250,4 +246,3 @@ public:
     void deadbody_closed(bool status);
     IC bool deadbody_closed_status() const { return m_deadbody_closed; }
 };
-

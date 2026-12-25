@@ -23,27 +23,6 @@ void CEnvelope::Clear()
         xr_delete(*k_it);
 }
 
-void CEnvelope::FindNearestKey(float t, KeyIt& min_k, KeyIt& max_k, float eps)
-{
-    for (KeyIt k_it = keys.begin(); k_it != keys.end(); ++k_it)
-    {
-        if (fsimilar((*k_it)->time, t, eps))
-        {
-            max_k = k_it + 1;
-            min_k = (k_it == keys.begin()) ? k_it : k_it - 1;
-            return;
-        }
-        if ((*k_it)->time > t)
-        {
-            max_k = k_it;
-            min_k = (k_it == keys.begin()) ? k_it : k_it - 1;
-            return;
-        }
-    }
-    min_k = keys.empty() ? keys.end() : keys.end() - 1;
-    max_k = keys.end();
-}
-
 KeyIt CEnvelope::FindKey(float t, float eps)
 {
     for (KeyIt k_it = keys.begin(); k_it != keys.end(); ++k_it)
@@ -93,45 +72,6 @@ void CEnvelope::DeleteKey(float t)
     }
 }
 
-BOOL CEnvelope::ScaleKeys(float from_time, float to_time, float scale_factor, float eps)
-{
-    KeyIt min_k = FindKey(from_time, eps);
-    if (min_k == keys.end())
-    {
-        KeyIt k0;
-        FindNearestKey(from_time, k0, min_k, eps);
-    }
-    KeyIt max_k = FindKey(to_time, eps);
-    if (max_k == keys.end())
-    {
-        KeyIt k1;
-        FindNearestKey(to_time, max_k, k1, eps);
-    }
-    if (min_k != keys.end() && min_k != max_k)
-    {
-        if (max_k != keys.end())
-            ++max_k;
-        float t0 = (*min_k)->time;
-        float offset = 0;
-        KeyIt it;
-        for (it = min_k + 1; it != max_k; ++it)
-        {
-            float new_time = offset + t0 + ((*it)->time - t0) * scale_factor;
-            offset += ((new_time - (*(it - 1))->time) - ((*it)->time - t0));
-            t0 = (*it)->time;
-            (*it)->time = new_time;
-        }
-        for (; it != keys.end(); ++it)
-        {
-            float new_time = offset + (*it)->time;
-            offset += ((new_time - (*(it - 1))->time) - ((*it)->time - t0));
-            (*it)->time = new_time;
-        }
-        return true;
-    }
-    return false;
-}
-
 float CEnvelope::GetLength(float* mn, float* mx)
 {
     if (!keys.empty())
@@ -147,12 +87,6 @@ float CEnvelope::GetLength(float* mn, float* mx)
     if (mx)
         *mx = 0.f;
     return 0.f;
-}
-
-void CEnvelope::RotateKeys(float angle)
-{
-    for (u32 i = 0; i < keys.size(); i++)
-        keys[i]->value += angle;
 }
 
 extern float evalEnvelope(CEnvelope* env, float time);
@@ -191,7 +125,6 @@ void CEnvelope::Load_2(IReader& F)
     }
 }
 
-void CEnvelope::SaveA(IWriter&) {}
 void CEnvelope::LoadA(IReader& F)
 {
     Clear();
@@ -235,34 +168,5 @@ void CEnvelope::LoadA(IReader& F)
         F.r_string(buf, sizeof(buf));
         int cnt = scan(buf, "Behaviors", behavior[0], behavior[1]);
         R_ASSERT(cnt == 2);
-    }
-}
-
-void CEnvelope::Optimize()
-{
-    if (keys.empty())
-        return;
-
-    KeyIt it = keys.begin();
-    st_Key K = **it;
-    ++it;
-    bool equal = true;
-    for (; it != keys.end(); ++it)
-    {
-        if (!(*it)->equal(K))
-        {
-            equal = false;
-            break;
-        }
-    }
-    if (equal && (keys.size() > 2))
-    {
-        KeyVec new_keys;
-        new_keys.push_back(xr_new<st_Key>(*keys.front()));
-        new_keys.push_back(xr_new<st_Key>(*keys.back()));
-        for (KeyIt k_it = keys.begin(); k_it != keys.end(); ++k_it)
-            xr_delete(*k_it);
-        keys.clear();
-        keys = std::move(new_keys);
     }
 }

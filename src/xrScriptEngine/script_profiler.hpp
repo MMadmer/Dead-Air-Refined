@@ -49,7 +49,6 @@ public:
     bool IsActive() const { return m_active; }
     CScriptProfilerType GetType() const { return m_profiler_type; }
     shared_str GetTypeString() const;
-    size_t GetRecordsCount() const;
 
     void Start(CScriptProfilerType profiler_type = PROFILE_TYPE_DEFAULT);
     void StartHookMode();

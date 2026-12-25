@@ -136,13 +136,6 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num 
 
     if (pSurface)
         pSurface->SetDebugName(cName.c_str());
-#ifdef DEBUG
-    if (pSurface)
-    {
-        HW.stats_manager.increment_stats_rtarget(pSurface);
-        Msg("* created RT(%s), %dx%d, format = %d", Name, w, h, desc.Format);
-    }
-#endif
 
     // OK
     if (useAsDepth)
@@ -176,13 +169,6 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num 
         }
 
         CHK_DX(HW.pDevice->CreateDepthStencilView(pSurface, &ViewDesc, &dsv_all));
-#if defined(DEBUG)
-        {
-            char name[128];
-            xr_sprintf(name, "%s:all", Name);
-            dsv_all->SetDebugName(name);
-        }
-#endif
 
         dsv_per_slice.resize(n_slices);
         for (u32 idx = 0; idx < n_slices; ++idx)
@@ -190,13 +176,6 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num 
             ViewDesc.Texture2DArray.ArraySize = 1;
             ViewDesc.Texture2DArray.FirstArraySlice = idx;
             CHK_DX(HW.pDevice->CreateDepthStencilView(pSurface, &ViewDesc, &dsv_per_slice[idx]));
-#ifdef DEBUG
-            {
-                char name[128];
-                xr_sprintf(name, "%s:s%u", Name, idx);
-                dsv_per_slice[idx]->SetDebugName(name);
-            }
-#endif
         }
         for (int id = 0; id < R__NUM_CONTEXTS; ++id)
         {

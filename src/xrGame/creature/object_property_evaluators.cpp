@@ -22,18 +22,6 @@
 // CObjectPropertyEvaluatorState
 //////////////////////////////////////////////////////////////////////////
 
-CObjectPropertyEvaluatorState::CObjectPropertyEvaluatorState(
-    CWeapon* item, CAI_Stalker* owner, u32 state, bool equality)
-    : inherited(item, owner), m_state(state), m_equality(equality)
-{
-}
-
-CObjectPropertyEvaluatorState::_value_type CObjectPropertyEvaluatorState::evaluate()
-{
-    VERIFY(m_item);
-    return (_value_type((m_item->GetState() == m_state) == m_equality));
-}
-
 CObjectPropertyEvaluatorWeaponHidden::CObjectPropertyEvaluatorWeaponHidden(CWeapon* item, CAI_Stalker* owner)
     : inherited(item, owner)
 {

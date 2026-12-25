@@ -11,10 +11,6 @@ class CSector;
 
 // Connector
 class CPortal : public IRender_Portal
-#ifdef DEBUG
-                ,
-                public pureRender
-#endif
 {
 public:
     using Poly = svector<Fvector, 6>;
@@ -67,10 +63,6 @@ public:
     float distance(const Fvector& V) { return _abs(P.classify(V)); }
     CPortal();
     virtual ~CPortal();
-
-#ifdef DEBUG
-    virtual void OnRender();
-#endif
 };
 
 class dxRender_Visual;

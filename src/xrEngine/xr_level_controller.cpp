@@ -566,30 +566,6 @@ keyboard_key keyboards[] =
 
 void initialize_bindings()
 {
-#ifdef DEBUG
-    int i1 = 0;
-    while (true)
-    {
-        keyboard_key& k1 = keyboards[i1];
-        if (!k1.key_name)
-            break;
-
-        int i2 = i1;
-        while (true)
-        {
-            keyboard_key& k2 = keyboards[i2];
-            if (!k2.key_name)
-                break;
-            if (k1.dik == k2.dik && i1 != i2)
-            {
-                Msg("%s == %s", k1.key_name, k2.key_name);
-            }
-            ++i2;
-        }
-        ++i1;
-    }
-#endif
-
     for (size_t idx = 0; idx < bindings_count; ++idx)
     {
         R_ASSERT3(actions[idx].id == (EGameActions)idx,
@@ -670,20 +646,6 @@ static void RemapKeys()
     {
         TranslateBinding(g_key_bindings[i], g_action_bindings[i]);
     }
-}
-
-pcstr IdToActionName(EGameActions id)
-{
-    int idx = 0;
-    while (actions[idx].action_name)
-    {
-        if (id == actions[idx].id)
-            return actions[idx].action_name;
-
-        ++idx;
-    }
-    Msg("! [IdToActionName] cant find corresponding 'action_name' for id '%u'", id);
-    return nullptr;
 }
 
 EGameActions ActionNameToId(pcstr name, bool silent /*= false*/)

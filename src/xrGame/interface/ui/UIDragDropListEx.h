@@ -229,7 +229,6 @@ public:
     virtual void SetItem(CUICellItem* itm); // auto
     virtual void SetItem(CUICellItem* itm, Fvector2 abs_pos); // start at cursor pos
     virtual void SetItem(CUICellItem* itm, Ivector2 cell_pos); // start at cell
-    bool CanSetItem(CUICellItem* itm);
 
     u32 ItemsCount();
     CUICellItem* GetItemIdx(u32 idx);
@@ -343,7 +342,6 @@ protected:
     CUICellItem* RemoveItem(CUICellItem* itm, bool force_root);
 
     void Grow();
-    void Shrink();
     void ClearAll(bool bDestroy);
     void clear_select_armament();
 };

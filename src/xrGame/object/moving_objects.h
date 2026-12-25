@@ -65,22 +65,12 @@ private:
     COLLISIONS m_collisions;
     COLLISIONS m_previous_collisions;
 
-#ifdef DEBUG
-private:
-    using OBJECTS = xr_set<moving_object*>;
-
-private:
-    OBJECTS m_objects;
-#endif // DEBUG
-
 private:
     static StaticQueryScratch& static_query_scratch();
     IC bool collided(const IGameObject* object, const Fvector& position, const float& radius) const;
     bool collided_static(const Fvector& position, const float& radius);
     bool collided_static(moving_object* object, const Fvector& dest_position);
-    void fill_static(obstacles_query& query, const Fvector& position, const float& radius);
     void fill_static(obstacles_query& query);
-    void fill_all_static(moving_object* object, const Fvector& dest_position);
     void fill_nearest_list(const Fvector& position, const float& radius, moving_object* object);
 
 private:
@@ -124,7 +114,6 @@ public:
     void query_action_static(moving_object* object, const Fvector& start_position, const Fvector& dest_position);
     void query_action_static(moving_object* object);
     IC const COLLISIONS& collisions() const;
-    void clear();
 };
 
 #include "object/moving_objects_inline.h"

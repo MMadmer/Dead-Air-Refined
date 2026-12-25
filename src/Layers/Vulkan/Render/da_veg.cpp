@@ -1510,15 +1510,6 @@ void upload_jobs(gvk::Context* ctx, u32 first)
 }
 } // namespace
 
-// ======================================================================================================
-// Interface
-// ======================================================================================================
-bool da_veg_available()
-{
-    static const bool present = shaders_present();
-    return present && !g.failed;
-}
-
 bool da_veg_active() { return plants_on(); }
 
 void da_veg_apply_preset(u32 preset)

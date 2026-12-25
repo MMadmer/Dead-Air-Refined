@@ -204,7 +204,6 @@ public:
     static void (*g_xms_on_init)(lua_State* L);
     virtual void unload();
     static int lua_panic(lua_State* L);
-    static void lua_error(lua_State* L);
     static int lua_pcall_failed(lua_State* L);
     static void lua_hook_call(lua_State* L, lua_Debug* dbg);
     void setup_callbacks();

@@ -106,12 +106,6 @@ void IWriter::close_chunk()
     seek(pos);
     chunk_pos.pop();
 }
-size_t IWriter::chunk_size()
-{
-    if (chunk_pos.empty())
-        return 0;
-    return tell() - chunk_pos.top() - 4;
-}
 
 void IWriter::w_compressed(void* ptr, size_t count)
 {
@@ -132,22 +126,6 @@ void IWriter::w_chunk(u32 type, void* data, size_t size)
     else
         w(data, size);
     close_chunk();
-}
-void IWriter::w_sdir(const Fvector& D)
-{
-    Fvector C;
-    float mag = D.magnitude();
-    if (mag > EPS_S)
-    {
-        C.div(D, mag);
-    }
-    else
-    {
-        C.set(0, 0, 1);
-        mag = 0;
-    }
-    w_dir(C);
-    w_float(mag);
 }
 void IWriter::w_printf(const char* format, ...)
 {
@@ -351,15 +329,6 @@ static void copy_cut(std::string_view text, char* dest, size_t size)
 
 void IReader::r_string(char* dest, size_t tgt_sz) { copy_cut(line(), dest, tgt_sz); }
 void IReader::r_string(xr_string& dest) { dest = line(); }
-
-bool IReader::try_r_string(char* dest, size_t tgt_sz)
-{
-    const std::string_view text = line();
-    if (text.size() >= tgt_sz)
-        return false;
-    copy_cut(text, dest, tgt_sz);
-    return true;
-}
 
 void IReader::r_stringZ(char* dest, size_t tgt_sz) { copy_cut(zero_terminated(), dest, tgt_sz); }
 void IReader::r_stringZ(shared_str& dest) { dest._set(zero_terminated()); }

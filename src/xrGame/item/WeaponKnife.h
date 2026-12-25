@@ -31,8 +31,6 @@ protected:
     void OnKnifeStrike(u32 state);
     void OnStateSwitch(u32 S, u32 oldState) override;
 
-    void state_Attacking(float dt);
-
     virtual void KnifeStrike(const Fvector& pos, const Fvector& dir);
 
     const KnifeDef* m_knife{};
@@ -65,29 +63,9 @@ public:
 
     ItemBrief Brief() const override;
 
-#ifdef DEBUG
-    void OnRender() override;
-#endif
-
 private:
     using shot_targets_t = ScratchVector<Fvector>;
-#ifdef DEBUG
-    struct dbg_draw_data
-    {
-        using spheres_t = xr_vector<std::pair<Fvector, float>>;
-        using obbes_t = xr_vector<Fobb>;
-        using lines_t = xr_vector<std::pair<Fvector, Fvector>>;
-        using targets_t = xr_vector<Fvector>;
-
-        spheres_t m_spheres;
-        lines_t m_pick_vectors;
-        targets_t m_targets_vectors;
-        obbes_t m_target_boxes;
-    };
-    dbg_draw_data m_dbg_data;
-#endif
     void MakeShot(Fvector const& pos, Fvector const& dir, float const k_hit = 1.0f);
-    void GetVictimPos(CEntityAlive* victim, Fvector& pos_dest);
     u32 SelectHitsToShot(shot_targets_t& dst_dirs, Fvector const& f_pos);
     bool SelectBestHitVictim(
         Fvector const& f_pos, Fmatrix& parent_xform_dest, Fvector& fendpos_dest, Fsphere& query_sphere);

@@ -82,8 +82,6 @@ void CControlAnimation::play_part(SAnimationPart& part, PlayCallback callback)
     float pos = -1.f;
     if (part.blend && !part.blend->stop_at_end)
         pos = fmod(part.blend->timeCurrent, part.blend->timeTotal) / part.blend->timeTotal;
-#ifdef DEBUG
-#endif
 
     part.blend = m_skeleton_animated->LL_PlayCycle(bone_or_part, part.get_motion(), TRUE, callback, this);
 

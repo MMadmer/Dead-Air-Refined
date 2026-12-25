@@ -132,7 +132,6 @@ void Build();
 
 // By the game's name: the path under textures / sounds / meshes without the extension (any
 // case, either slash). Null when no module describes it. An event has its name among the sounds.
-const Texture* FindTexture(pcstr name);
 const Sound* FindSound(pcstr name);
 const SoundEvent* FindSoundEvent(pcstr name);
 const Model* FindModel(pcstr name);

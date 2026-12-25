@@ -531,24 +531,15 @@ void disable_input()
         return;
 
     g_bDisableAllInput = true;
-#ifdef DEBUG
-    Msg("input disabled");
-#endif // #ifdef DEBUG
 }
 void disable_actions()
 {
     g_bDisableAllActions = true;
-#ifdef DEBUG
-    Msg("actions disabled");
-#endif // #ifdef DEBUG
 }
 void enable_input()
 {
     g_bDisableAllInput = false;
     g_bDisableAllActions = false;
-#ifdef DEBUG
-    Msg("input enabled");
-#endif // #ifdef DEBUG
 }
 
 void spawn_phantom(const Fvector& position) { Level().spawn_item("m_phantom", position, u32(-1), u16(-1), false); }

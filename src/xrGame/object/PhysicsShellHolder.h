@@ -175,7 +175,4 @@ private: // IPhysicsShellHolder
     virtual CPHSoundPlayer* ObjectPhSoundPlayer() { return ph_sound_player(); }
     virtual ICollisionDamageReceiver* ObjectPhCollisionDamageReceiver();
     virtual void BonceDamagerCallback(float& damage_factor);
-#ifdef DEBUG
-    virtual std::string dump(EDumpType type) const;
-#endif
 };

@@ -37,10 +37,6 @@
 
 extern int ps_r__WallmarksOnSkeleton;
 
-#ifdef DEBUG
-xr_vector<Fvector> g_hit[3];
-#endif
-
 namespace
 {
 // A bullet leaves its shooter alone until it has flown this far or has bounced.
@@ -161,14 +157,6 @@ bool CBulletManager::FirstContact(SLane& lane, SBullet& bullet, const combat::Ch
     FlownPast(lane, bullet, start, chord.direction, passed, met ? &contact : nullptr);
     contact.distance += skin;
 
-#ifdef DEBUG
-    extern BOOL g_bDrawBulletHit;
-    if (g_bDrawBulletHit)
-    {
-        lane.points.push_back(chord.from);
-        lane.points.push_back(along(chord.from, chord.direction, met ? contact.distance : chord.length));
-    }
-#endif
     return met;
 }
 

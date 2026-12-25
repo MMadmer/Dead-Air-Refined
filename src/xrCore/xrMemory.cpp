@@ -83,14 +83,6 @@ xrMemoryStatistics xrMemory::statistics() const
     return result;
 }
 
-void vminfo(size_t* free, size_t* reserved, size_t* committed)
-{
-    const auto stats = Memory.statistics();
-    *free = stats.virtualFree;
-    *reserved = stats.virtualReserved;
-    *committed = stats.virtualCommitted;
-}
-
 void log_vminfo()
 {
     const auto stats = Memory.statistics();
@@ -197,19 +189,6 @@ void* xrMemory::mem_realloc(void* ptr, size_t size)
     {
         recover_allocation_failure();
         result = xr_internal_realloc(ptr, size);
-        if (!result)
-            out_of_memory_handler(size);
-    }
-    return result;
-}
-
-void* xrMemory::mem_realloc(void* ptr, size_t size, size_t alignment)
-{
-    auto result = xr_internal_realloc_aligned(ptr, size, alignment);
-    if (!result && size)
-    {
-        recover_allocation_failure();
-        result = xr_internal_realloc_aligned(ptr, size, alignment);
         if (!result)
             out_of_memory_handler(size);
     }

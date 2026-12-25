@@ -170,11 +170,7 @@ void render_sun::calculate()
         // COP - 100 km away
         cull_COP[cascade_ind].mad(Device.vCameraPosition, sun->direction, -tweak_COP_initial_offs);
 
-#ifdef _DEBUG
-        using t_cuboid = FixedConvexVolume<true>;
-#else
         using t_cuboid = FixedConvexVolume<false>;
-#endif
 
         t_cuboid light_cuboid;
         {
@@ -242,13 +238,6 @@ void render_sun::calculate()
         // Initialize rays for the next cascade
         if (cascade_ind < R__NUM_SUN_CASCADES - 1)
             m_sun_cascades[cascade_ind + 1].rays = light_cuboid.view_frustum_rays;
-
-#ifdef DEBUG
-        static bool draw_debug = false;
-        if (draw_debug && cascade_ind == 0)
-            for (u32 it = 0; it < cull_planes.size(); it++)
-                frame_target()->dbg_addplane(cull_planes[it], it * 0xFFF);
-#endif
 
         Fvector cam_shifted = L_pos;
         cam_shifted.add(lightXZshift);

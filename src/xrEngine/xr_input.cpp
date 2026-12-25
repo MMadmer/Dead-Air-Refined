@@ -737,11 +737,6 @@ bool CInput::iGetAsyncKeyState(const int key)
     return false;
 }
 
-void CInput::iGetAsyncScrollPos(Ivector2& p) const
-{
-    p = { mouseAxisState[2], mouseAxisState[3] };
-}
-
 void CInput::iGetAsyncMousePos(Ivector2& p, bool global /*= false*/) const
 {
     float x, y;
@@ -776,11 +771,6 @@ void CInput::GrabInput(const bool grab)
 
     // We're done here.
     inputGrabbed = grab;
-}
-
-bool CInput::InputIsGrabbed() const
-{
-    return inputGrabbed;
 }
 
 void CInput::ShowCursor(const bool show)
@@ -831,11 +821,6 @@ void CInput::DisableTextInput()
 
     SDL_PumpEvents();
     SDL_FlushEvents(SDL_EVENT_TEXT_EDITING, SDL_EVENT_TEXT_INPUT);
-}
-
-bool CInput::IsTextInputEnabled() const
-{
-    return textInputCounter > 0;
 }
 
 void CInput::RegisterKeyMapChangeWatcher(pureKeyMapChanged* watcher)

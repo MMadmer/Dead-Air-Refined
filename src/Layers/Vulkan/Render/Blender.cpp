@@ -12,18 +12,6 @@
 
 namespace xray::render
 {
-void CBlender_DESC::Setup(LPCSTR N)
-{
-    // Name
-    VERIFY(xr_strlen(N) < 128);
-    VERIFY(nullptr == strchr(N, '.'));
-    xr_strcpy(cName, N);
-    xr_strlwr(cName);
-
-    xr_strcpy(cComputer, Core.CompName); // Computer
-    cTime = static_cast<decltype(cTime)>(std::time(nullptr)); // Time
-};
-
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////

@@ -139,10 +139,6 @@ class CHelicopter : public CEntity,
                     public CPHDestroyable,
                     public CHitImmunity,
                     public CExplosive
-#ifdef DEBUG
-                    ,
-                    public pureRender
-#endif
 
 {
     using inherited = CEntity;
@@ -341,10 +337,6 @@ public:
     float GetSafeAltitude() { return m_movement.GetSafeAltitude(); };
     float GetHeliHealth() const { return inherited::GetfHealth(); }
     float SetHeliHealth(float value) { return inherited::SetfHealth(value); }
-#ifdef DEBUG
-public:
-    void OnRender() override;
-#endif
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);

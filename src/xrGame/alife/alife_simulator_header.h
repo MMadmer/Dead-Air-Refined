@@ -21,7 +21,6 @@ public:
     virtual void save(IWriter& tMemoryStream);
     virtual void load(IReader& tFileStream);
     IC u32 version() const;
-    bool valid(IReader& file_stream) const;
 };
 
 #include "alife/alife_simulator_header_inline.h"

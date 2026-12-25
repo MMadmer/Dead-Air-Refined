@@ -32,9 +32,6 @@ bool dynamic_obstacles_avoider::movement_enabled() const
     }
     default: NODEFAULT;
     }
-#ifdef DEBUG
-    return (false);
-#endif // DEBUG
 }
 
 bool dynamic_obstacles_avoider::process_query(const bool& change_path_state)

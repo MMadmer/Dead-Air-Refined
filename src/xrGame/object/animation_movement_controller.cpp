@@ -4,15 +4,8 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/game_object_space.h"
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
-#ifdef DEBUG
-#include "base/PHDebug.h"
-#endif
 #include "Common/Noncopyable.hpp"
 void DBG_DrawBones(const Fmatrix& xform, IKinematics* K);
-#ifdef DEBUG
-BOOL dbg_draw_animation_movement_controller = FALSE;
-u16 dbg_frame_count = 0;
-#endif
 
 animation_movement_controller::animation_movement_controller(
     Fmatrix* _pObjXForm, const Fmatrix& inital_pose, IKinematics* _pKinematicsC, const BlendRef& b)
@@ -24,16 +17,6 @@ animation_movement_controller::animation_movement_controller(
     VERIFY(_pObjXForm);
     VERIFY(b);
 
-#ifdef DEBUG
-    if (dbg_draw_animation_movement_controller)
-    {
-        m_pKinematicsC->CalculateBones_Invalidate();
-        m_pKinematicsC->CalculateBones(TRUE);
-        DBG_OpenCashedDraw();
-        DBG_DrawBones(*_pObjXForm, _pKinematicsC);
-        DBG_ClosedCashedDraw(50000);
-    }
-#endif
     const u16 root = m_pKinematicsC->LL_GetBoneRoot();
     m_still_root = m_pKinematicsC->AddLayer({.bone = root, .kind = poses::LayerKind::ModelPlace});
     m_pKinematicsC->LL_GetBoneInstance(root).mTransform = Fidentity;
@@ -41,15 +24,6 @@ animation_movement_controller::animation_movement_controller(
     m_pKinematicsC->CalculateBones_Invalidate();
     m_pKinematicsC->CalculateBones(TRUE);
     SetPosesBlending();
-#ifdef DEBUG
-    if (dbg_draw_animation_movement_controller)
-    {
-        DBG_OpenCashedDraw();
-        DBG_DrawMatrix(*_pObjXForm, 3, 100);
-        DBG_DrawBones(*_pObjXForm, _pKinematicsC);
-        DBG_ClosedCashedDraw(50000);
-    }
-#endif
 }
 
 animation_movement_controller::~animation_movement_controller()
@@ -60,29 +34,9 @@ animation_movement_controller::~animation_movement_controller()
 
 void animation_movement_controller::deinitialize()
 {
-#ifdef DEBUG
-    if (dbg_draw_animation_movement_controller)
-    {
-        DBG_OpenCashedDraw();
-        DBG_DrawMatrix(m_pObjXForm, 3, 100);
-        DBG_DrawBones(m_pObjXForm, m_pKinematicsC);
-        DBG_ClosedCashedDraw(50000);
-    }
-#endif
-
     m_pKinematicsC->RemoveLayer(m_still_root);
     m_pKinematicsA->SetBlendDestroyCallback(nullptr);
     m_control_blend = {};
-
-#ifdef DEBUG
-    if (dbg_draw_animation_movement_controller)
-    {
-        DBG_OpenCashedDraw();
-        DBG_DrawMatrix(m_pObjXForm, 3, 100);
-        DBG_DrawBones(m_pObjXForm, m_pKinematicsC);
-        DBG_ClosedCashedDraw(50000);
-    }
-#endif
 }
 
 bool animation_movement_controller::IsBlending() const
@@ -102,25 +56,8 @@ void animation_movement_controller::OnFrame()
 {
     VERIFY(IsActive());
 
-#ifdef DEBUG
-    if (dbg_draw_animation_movement_controller && dbg_frame_count < 3)
-    {
-        DBG_OpenCashedDraw();
-        DBG_DrawBones(m_pObjXForm, m_pKinematicsC);
-        DBG_ClosedCashedDraw(50000);
-    }
-#endif
-
     const float now = m_control_blend->timeCurrent;
     const Fmatrix led = Fmatrix().mul_43(m_startObjXForm, root_at(now));
-#ifdef DEBUG
-    if (dbg_draw_animation_movement_controller)
-    {
-        DBG_DrawMatrix(m_pObjXForm, 1);
-        DBG_DrawMatrix(led, 2);
-    }
-    ++dbg_frame_count;
-#endif
     if (m_poses_blending.target_reached(now))
         m_pObjXForm.set(led);
     else
@@ -143,14 +80,6 @@ void animation_movement_controller::NewBlend(const BlendRef& B, const Fmatrix& n
     {
         // The next motion goes on from where the last frame of this one brings the object.
         m_startObjXForm.mulB_43(root_at(m_control_blend->timeTotal - SAMPLE_SPF));
-#ifdef DEBUG
-        if (dbg_draw_animation_movement_controller)
-        {
-            DBG_OpenCashedDraw();
-            DBG_DrawMatrix(m_startObjXForm, 1);
-            DBG_ClosedCashedDraw(5000);
-        }
-#endif
     }
 
     m_control_blend = B;

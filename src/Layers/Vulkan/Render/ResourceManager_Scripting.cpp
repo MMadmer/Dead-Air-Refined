@@ -10,11 +10,7 @@
 #include "xrScriptEngine/script_space.hpp"
 #include "xrCore/Threading/ScopeLock.hpp"
 
-#ifdef DEBUG
-#define MDB Memory.dbg_check()
-#else
 #define MDB
-#endif
 
 namespace xray::render
 {

@@ -12,15 +12,11 @@ public:
     CUIMessageBoxEx();
     ~CUIMessageBoxEx() override;
     void SetText(LPCSTR text);
-    LPCSTR GetText();
     virtual bool InitMessageBox(LPCSTR xml_template);
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;
 
     LPCSTR GetHost();
     LPCSTR GetPassword();
-
-    void SetTextEditURL(LPCSTR text);
-    LPCSTR GetTextEditURL();
 
     CUIWndCallback::void_function func_on_ok;
     CUIWndCallback::void_function func_on_no;

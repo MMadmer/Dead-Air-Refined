@@ -14,16 +14,12 @@ public:
     void AddExistingItem(CUIListBoxItem*);
 
     CUIListBoxItem* GetItemByTAG(u32 tag_value);
-    int GetIdxByTAG(u32 tag_value);
     CUIListBoxItem* GetItemByIDX(int idx);
     CUIListBoxItem* GetItemByText(LPCSTR text);
     CUIListBoxItem* GetSelectedItem();
 
     LPCSTR GetSelectedText();
     LPCSTR GetText(int idx);
-    void MoveSelectedUp();
-    void MoveSelectedDown();
-    void SetSelectionTexture(LPCSTR texture);
     void SetItemHeight(float h);
     float GetItemHeight();
     float GetLongestLength();
@@ -32,7 +28,6 @@ public:
     // -1 while nothing is chosen.
     int GetSelectedIDX();
     void SetSelectedIDX(int idx);
-    void SetSelectedTAG(u32 tag_val);
     void SetSelectedText(LPCSTR txt);
     void SetImmediateSelection(bool f);
 
@@ -40,7 +35,6 @@ public:
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;
 
     void SetTextColor(u32 color);
-    u32 GetTextColor();
     void SetFont(CGameFont* pFont) override;
     CGameFont* GetFont() override;
 

@@ -125,7 +125,7 @@ Not all of it is a target. Most of it is not.
 - **vendored** - LZO; NvTriStrip, NVMeshMender and MxQ (deleted since 1.7.0). Third
   party by definition; changing it makes it ours to maintain, and the licences
   say what they say.
-- **debug-only** - compiled out or gated behind `DEBUG`.
+- **debug-only** (deleted since 1.7.0) - compiled out or gated behind `DEBUG`.
 
 **The honest target surface is 286k lines**, and within it the ranking below.
 

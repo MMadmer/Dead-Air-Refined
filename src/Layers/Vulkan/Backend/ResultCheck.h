@@ -15,8 +15,4 @@
     } while (false)
 
 // The same in a debug build; the call alone in a release.
-#ifdef DEBUG
-#define CHK_DX(expr) R_CHK(expr)
-#else
 #define CHK_DX(expr) expr
-#endif

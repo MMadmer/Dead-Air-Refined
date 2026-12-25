@@ -1251,12 +1251,6 @@ ModCatalog::KeyKept ModCatalog::SetVirusTotalKey(pcstr key)
     return KeyKept::Yes;
 }
 
-void ModCatalog::ForgetVirusTotalKey()
-{
-    if (!XMS::Catalog::QaMode())
-        KeyStore::Forget(VtCredential);
-}
-
 void ModCatalog::CheckVirusTotal(pcstr id)
 {
     CatalogService& s = service();
@@ -1280,12 +1274,6 @@ bool ModCatalog::VirusTotalBusy(pcstr id)
     CatalogService& s = service();
     std::lock_guard lock(s.mutex);
     return std::ranges::find(s.vtBusy, xr_string(id)) != s.vtBusy.end();
-}
-
-Verdict ModCatalog::Judge(u32 trustedMalicious, u32 trustedSuspicious, u32 othersMalicious)
-{
-    const std::shared_ptr<const XMS::Catalog::Index> index = XMS::Catalog::Current();
-    return judge(index ? index->vt : XMS::Catalog::VtPolicy{}, trustedMalicious, trustedSuspicious, othersMalicious);
 }
 
 size_t ModCatalog::TextLength(std::string_view utf8)
@@ -1384,16 +1372,6 @@ bool ModCatalog::OpenVirusTotalReport(pcstr id)
         return false;
     // built from the hash alone: nothing a card says reaches the command line
     return Platform::open_address("https://www.virustotal.com/gui/file/" + sha);
-}
-
-bool ModCatalog::OpenWebsite(pcstr id)
-{
-    const std::shared_ptr<const Snapshot> snapshot = Current();
-    const Entry* entry = snapshot->Find(id);
-    // the allow-list of the manifest holds for a card too (MOD_CATALOG 7)
-    if (!entry || !entry->hasCard || !XMS::ValidWebsite(entry->release.card.website.c_str()))
-        return false;
-    return Platform::open_address(entry->release.card.website);
 }
 
 std::optional<ModCatalog::Deferred> ModCatalog::Tick()

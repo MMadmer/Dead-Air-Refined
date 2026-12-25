@@ -74,10 +74,6 @@
 #include "base/character_info_defs.h"
 #include "base/restriction_space.h"
 
-#ifdef DEBUG
-#include "level/level_debug.h"
-#endif
-
 //-Alundaio
 
 namespace MemorySpace
@@ -263,19 +259,6 @@ bool CScriptGameObject::CheckTypeVisibility(const char* section_name)
     }
 }
 
-CScriptGameObject* CScriptGameObject::GetCurrentWeapon() const
-{
-    CAI_Stalker* l_tpStalker = smart_cast<CAI_Stalker*>(&object());
-    if (!l_tpStalker)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CAI_Stalker : cannot access class member GetCurrentWeapon!");
-        return (nullptr);
-    }
-    CGameObject* current_weapon = l_tpStalker->GetCurrentWeapon();
-    return (current_weapon ? current_weapon->lua_game_object() : nullptr);
-}
-
 void CScriptGameObject::deadbody_closed(bool status)
 {
     CInventoryOwner* inventoryOwner = smart_cast<CInventoryOwner*>(&object());
@@ -378,31 +361,6 @@ float CScriptGameObject::GetCurrentOutfitProtection(int hit_type)
 
     return script_hit_type_known("CInventoryOwner : GetCurrentOutfitProtection", hit_type) ?
         o->GetDefHitTypeProtection(ALife::EHitType(hit_type)) : 0.f;
-}
-
-CScriptGameObject* CScriptGameObject::GetFood() const
-{
-    CAI_Stalker* l_tpStalker = smart_cast<CAI_Stalker*>(&object());
-    if (!l_tpStalker)
-    {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CAI_Stalker : cannot access class member GetFood!");
-        return (nullptr);
-    }
-    CGameObject* food = l_tpStalker->GetFood() ? &l_tpStalker->GetFood()->object() : nullptr;
-    return (food ? food->lua_game_object() : nullptr);
-}
-
-CScriptGameObject* CScriptGameObject::GetMedikit() const
-{
-    CAI_Stalker* l_tpStalker = smart_cast<CAI_Stalker*>(&object());
-    if (!l_tpStalker)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CAI_Stalker : cannot access class member GetCurrentWeapon!");
-        return (nullptr);
-    }
-    CGameObject* medikit = l_tpStalker->GetMedikit() ? &l_tpStalker->GetMedikit()->object() : nullptr;
-    return (medikit ? medikit->lua_game_object() : nullptr);
 }
 
 LPCSTR CScriptGameObject::GetPatrolPathName()
@@ -573,11 +531,6 @@ void CScriptGameObject::set_dest_level_vertex_id(u32 level_vertex_id)
     {
         if (!ai().level_graph().valid_vertex_id(level_vertex_id))
         {
-#ifdef DEBUG
-            GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-                "CAI_Stalker : invalid vertex id being setup by action %s!",
-                stalker->brain().CStalkerPlanner::current_action().m_action_name);
-#endif
             return;
         }
         if (!stalker->movement().restrictions().accessible(level_vertex_id))
@@ -603,11 +556,6 @@ void CScriptGameObject::set_dest_game_vertex_id(GameGraph::_GRAPH_ID game_vertex
     {
         if (!ai().game_graph().valid_vertex_id(game_vertex_id))
         {
-#ifdef DEBUG
-            GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-                "CAI_Stalker : invalid vertex id being setup by action %s!",
-                stalker->brain().CStalkerPlanner::current_action().m_action_name);
-#endif
             return;
         }
         stalker->movement().set_game_dest_vertex(game_vertex_id);
@@ -1131,16 +1079,10 @@ Fvector CScriptGameObject::head_orientation() const
 
 void CScriptGameObject::info_add(LPCSTR text)
 {
-#ifdef DEBUG
-    DBG().object_info(&object(), this).add_item(text, color_xrgb(255, 0, 0), 0);
-#endif
 }
 
 void CScriptGameObject::info_clear()
 {
-#ifdef DEBUG
-    DBG().object_info(&object(), this).clear();
-#endif
 }
 
 void CScriptGameObject::jump(const Fvector& position, float factor)

@@ -50,9 +50,6 @@ private:
     CUIMapLocationHint* m_map_location_hint;
     MapLocationId m_cur_location;
 
-#ifdef DEBUG
-#endif // DEBUG
-
     enum EBtnPos
     {
         btn_legend = 0,
@@ -154,7 +151,6 @@ public:
     void SetTargetMap(CUICustomMap* m, bool bZoomIn = false);
     void SetTargetMap(CUICustomMap* m, const Fvector2& pos, bool bZoomIn = false);
     void SetTargetMap(const shared_str& name, const Fvector2& pos, bool bZoomIn = false);
-    void SetTargetMap(const shared_str& name, bool bZoomIn = false);
 
     Frect ActiveMapRect()
     {
@@ -162,8 +158,6 @@ public:
         m_UILevelFrame->GetAbsoluteRect(r);
         return r;
     };
-    void AddMapToRender(CUICustomMap*);
-    void RemoveMapToRender(CUICustomMap*);
     CUIGlobalMap* GlobalMap() { return m_GlobalMap; }
     const GAME_MAPS& GameMaps() { return m_GameMaps; }
     CUICustomMap* GetMapByIdx(u16 idx);

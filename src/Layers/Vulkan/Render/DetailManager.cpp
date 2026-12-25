@@ -267,6 +267,7 @@ CDetailManager::CDetailManager() : xrc("detail manager")
     ps_current_detail_height = ps_r__Detail_height;
     cache_task.reserve(dm_cache_size);
     m_groups.resize(size_t(dm_cache1_line) * dm_cache1_line);
+    m_group_boxes.resize((m_groups.size() + CullBoxes::COUNT - 1) / CullBoxes::COUNT);
     m_grid.resize(size_t(dm_cache_line) * dm_cache_line);
     m_slots = std::make_unique<Slot[]>(dm_cache_size);
 }
@@ -523,31 +524,20 @@ void CDetailManager::UpdateVisibleM()
     RImplementation.BasicStats.DetailVisibility.Begin();
     const u32 frame = Device.dwFrame;
     const int across = dm_cache1_line;
-    for (int group = 0; group < across * across; ++group)
+    u32 groups_seen = 0;
+    for (int group = 0; group < across * across; ++group, groups_seen >>= 1)
     {
-        SlotGroup& cells = m_groups[group];
-        if (cells.empty)
-            continue;
-        u32 mask = View.getMask();
-        const EFC_Visible group_visible = View.testSAABB(cells.vis.sphere.P, cells.vis.sphere.R, cells.vis.box.data(), mask);
-        if (group_visible == fcvNone)
+        if (group % CullBoxes::COUNT == 0)
+            groups_seen = View.see(m_group_boxes[group / CullBoxes::COUNT]);
+        const SlotGroup& cells = m_groups[group];
+        if (!cells.filled || !(groups_seen & 1))
             continue;
 
-        Slot* const* row = &cell(group % across * dm_cache1_count, group / across * dm_cache1_count);
-        for (u32 i = 0; i < dm_cache1_count * dm_cache1_count; ++i)
+        Slot* const* const first = &cell(group % across * dm_cache1_count, group / across * dm_cache1_count);
+        for (u32 slots = View.see(cells.boxes) & cells.filled; slots; slots &= slots - 1)
         {
-            if (i && i % dm_cache1_count == 0)
-                row += dm_cache_line;
-            Slot& S = *row[i % dm_cache1_count];
-            if (S.empty)
-                continue;
-            if (group_visible == fcvPartial)
-            {
-                u32 slot_mask = mask;
-                if (View.testSAABB(S.vis.sphere.P, S.vis.sphere.R, S.vis.box.data(), slot_mask) == fcvNone)
-                    continue;
-            }
-
+            const u32 place = std::countr_zero(slots);
+            Slot& S = *first[place / dm_cache1_count * dm_cache_line + place % dm_cache1_count];
             if (frame > S.frame)
             {
                 const float dist_sq = EYE.distance_to_sqr(S.vis.sphere.P);
@@ -585,17 +575,13 @@ bool CDetailManager::IsPartVisible(const VisiblePart& part, const CFrustum* frus
     if (!frustum)
         return true;
 
-    Slot& slot = *part.slot;
-    if (slot.vis_stamp[context_id] == m_vis_stamp[context_id])
-        return slot.vis_result[context_id] != 0;
-
-    u32 mask = frustum->getMask();
-    const bool visible =
-        frustum->testSAABB(slot.vis.sphere.P, slot.vis.sphere.R, slot.vis.box.data(), mask) != fcvNone;
-
-    slot.vis_stamp[context_id] = m_vis_stamp[context_id];
-    slot.vis_result[context_id] = visible ? 1u : 0u;
-    return visible;
+    SlotGroup& cells = m_groups[part.slot->group];
+    if (cells.stamp[context_id] != m_vis_stamp[context_id])
+    {
+        cells.stamp[context_id] = m_vis_stamp[context_id];
+        cells.seen[context_id] = u16(frustum->see(cells.boxes));
+    }
+    return cells.seen[context_id] >> part.slot->place & 1;
 }
 
 void CDetailManager::UpdateRenderState()

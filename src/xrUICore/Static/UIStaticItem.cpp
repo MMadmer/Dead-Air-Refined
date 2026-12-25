@@ -197,10 +197,3 @@ void CUIStaticItem::CreateShader(LPCSTR tex, LPCSTR sh)
     uFlags.set(flValidSize, FALSE);
     uFlags.set(flValidTextureRect, FALSE);
 }
-
-void CUIStaticItem::Init(LPCSTR tex, LPCSTR sh, float left, float top)
-{
-    uFlags.set(flValidSize, FALSE);
-    CreateShader(tex, sh);
-    SetPos(left, top);
-}

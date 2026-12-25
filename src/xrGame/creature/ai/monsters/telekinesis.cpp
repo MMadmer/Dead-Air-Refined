@@ -116,29 +116,6 @@ void CTelekinesis::remove_object(TELE_OBJECTS_IT it)
         active = false;
     }
 }
-void CTelekinesis::fire_all(const Fvector& target)
-{
-    if (!active)
-        return;
-
-    for (u32 i = 0; i < objects.size(); i++)
-        objects[i]->fire(target, 1.f);
-
-    deactivate();
-}
-
-// бросить объект 'obj' в позицию 'target' с учетом коэф силы
-void CTelekinesis::fire(CPhysicsShellHolder* obj, const Fvector& target, float power)
-{
-    // найти объект
-
-    auto it = std::find_if(objects.begin(), objects.end(), SFindPred(obj));
-    if (it == objects.end())
-        return;
-
-    // бросить объект
-    (*it)->fire(target, power);
-}
 
 void CTelekinesis::fire_t(CPhysicsShellHolder* obj, const Fvector& target, float time)
 {

@@ -21,13 +21,7 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrNav/Path.h"
 
-#ifdef DEBUG
-#include "base/PHDebug.h"
-
-#define DBG_PH_MOVE_CONDITIONS(c) c
-#else // DEBUG
 #define DBG_PH_MOVE_CONDITIONS(c)
-#endif // DEBUG
 
 void CGroundMover::take_collision_hit()
 {
@@ -57,12 +51,6 @@ bool CGroundMover::alone(const Fvector& place)
     // What walks by the physics goes on so a little farther out.
     m_near.clear();
     Level().ObjectSpace.GetNearest(m_near, place, 2.f + (m_control.IsCharacterEnabled() ? 0.5f : 0.f), &m_object);
-#ifdef DEBUG
-    if (ph_dbg_draw_mask.test(phDbgNeverUseAiPhMove))
-        return false;
-    if (ph_dbg_draw_mask.test(phDbgAlwaysUseAiPhMove))
-        return true;
-#endif
     return m_near.empty();
 }
 

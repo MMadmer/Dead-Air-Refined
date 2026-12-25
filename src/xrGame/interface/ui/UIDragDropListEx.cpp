@@ -723,14 +723,6 @@ void CUIDragDropListEx::SetItem(CUICellItem* itm, Ivector2 cell_pos) // start at
     Register(itm);
     itm->SetOwnerList(this);
 }
-bool CUIDragDropListEx::CanSetItem(CUICellItem* itm)
-{
-    if (m_container->HasFreeSpace(itm->GetGridSize()))
-        return true;
-    Compact();
-
-    return m_container->HasFreeSpace(itm->GetGridSize());
-}
 
 CUICellItem* CUIDragDropListEx::RemoveItem(CUICellItem* itm, bool force_root)
 {
@@ -831,11 +823,7 @@ CUICellItem* CUICellContainer::FindSimilar(CUICellItem* itm)
 {
     for (auto& it : m_ChildWndList)
     {
-#ifdef DEBUG
-        auto i = smart_cast<CUICellItem*>(it);
-#else
         auto i = (CUICellItem*)it;
-#endif
         //Alundaio: Don't stack equipped items
         PIItem iitem = i->item();
         if (i->outlived_its_item() || (iitem && !iitem->CanStack()))
@@ -1108,7 +1096,6 @@ void CUICellContainer::ReinitSize()
 }
 
 void CUICellContainer::Grow() { SetCellsCapacity(Ivector2().set(m_cellsCapacity.x, m_cellsCapacity.y + 1)); }
-void CUICellContainer::Shrink() {}
 bool CUICellContainer::ValidCell(const Ivector2& pos) const
 {
     return !(pos.x < 0 || pos.y < 0 || pos.x >= m_cellsCapacity.x || pos.y >= m_cellsCapacity.y);

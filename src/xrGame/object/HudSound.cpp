@@ -203,13 +203,6 @@ void HUD_SOUND_COLLECTION_LAYERED::StopAllSounds()
         sound_item.StopAllSounds();
 }
 
-void HUD_SOUND_COLLECTION_LAYERED::StopSound(pcstr alias)
-{
-    for (auto& sound_item : m_sound_layered_items)
-        if (sound_item.m_alias == alias)
-            sound_item.StopSound(alias);
-}
-
 void HUD_SOUND_COLLECTION_LAYERED::PlaySound(pcstr alias, const Fvector& position, const IGameObject* parent, bool hud_mode, bool looped, u8 index)
 {
     const bool around = m_around.layers && m_around.alias == alias;

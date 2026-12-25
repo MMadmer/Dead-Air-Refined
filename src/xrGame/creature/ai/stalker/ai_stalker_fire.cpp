@@ -964,23 +964,12 @@ void CAI_Stalker::throw_target(const Fvector& position, u32 const vertex_id, IGa
     compute_throw_miss(vertex_id);
 }
 
-// delete this function!!!!
-bool CAI_Stalker::throw_check_error(
-    float low, float high, const Fvector& position, const Fvector& velocity, const Fvector& gravity)
-{
-    return true;
-}
-
 void CAI_Stalker::check_throw_trajectory(const float& throw_time)
 {
     m_throw_enabled = false;
 
     xr_vector<trajectory_pick>* trajectory_picks = nullptr;
     xr_vector<Fvector>* collide_tris = nullptr;
-#ifdef DEBUG
-    trajectory_picks = &m_throw_picks;
-    collide_tris = &m_throw_collide_tris;
-#endif // #ifdef DEBUG
 
     Fvector box_size = {0.f, 0.f, 0.f};
 
@@ -1045,9 +1034,6 @@ void CAI_Stalker::update_throw_params()
     {
         m_throw_enabled = false;
 
-#ifdef DEBUG
-        m_throw_picks.clear();
-#endif // DEBUG
         return;
     }
 

@@ -201,12 +201,6 @@ public:
         return m_pParentWnd->GetTop();
     }
 
-    [[nodiscard]]
-    CUIWindow* GetCurrentMouseHandler();
-
-    [[nodiscard]]
-    CUIWindow* GetChildMouseHandler();
-
     virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
     virtual bool OnTextInput(pcstr text);
 

@@ -23,11 +23,11 @@ target_sources_grouped(
     TARGET xrCDB
     NAME "Kernel"
     FILES
+    Cull.h
     Frustum.cpp
     Frustum.h
     Intersect.hpp
     stdafx.h
-    StdAfx.cpp
     xrCDB.cpp
     xrCDB.h
     xrCDB_box.cpp
@@ -37,6 +37,8 @@ target_sources_grouped(
     xrCDB_tree.cpp
     xrCDB_tree.h
 )
+
+xray_kernels(xrCDB Cull.kernels.cpp)
 
 target_include_directories(xrCDB
     PRIVATE

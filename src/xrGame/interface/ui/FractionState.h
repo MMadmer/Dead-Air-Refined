@@ -13,7 +13,6 @@ class FractionState
 {
 public:
 				FractionState		();
-				FractionState		( shared_str const& id );
 				~FractionState		();
 
 	IC int		get_actor_goodwill	()const;
@@ -21,7 +20,6 @@ public:
 
 	IC LPCSTR	get_fraction_id		() const;
 	IC void		set_fraction_id		( LPCSTR id );
-	IC void		set_fraction_id2	( shared_str const& id );
 
 	IC LPCSTR	get_name			() const;
 	IC void		set_name			( LPCSTR name );
@@ -40,8 +38,6 @@ public:
 
 	IC LPCSTR	get_location		() const;
 	IC void		set_location		( LPCSTR location );
-
-		void	update_info			();
 
 public:
 	int				member_count;

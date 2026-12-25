@@ -16,19 +16,16 @@ inline bool CPatrolPoint::operator==(const CPatrolPoint&) const
 
 IC const Fvector& CPatrolPoint::position() const
 {
-    VERIFY(m_initialized);
     return (m_position);
 }
 
 IC const u32& CPatrolPoint::flags() const
 {
-    VERIFY(m_initialized);
     return (m_flags);
 }
 
 IC const shared_str& CPatrolPoint::name() const
 {
-    VERIFY(m_initialized);
     return (m_name);
 }
 
@@ -36,10 +33,6 @@ IC const u32& CPatrolPoint::level_vertex_id(
     [[maybe_unused]] const CLevelGraph* level_graph, [[maybe_unused]] const CGameLevelCrossTable* cross,
     [[maybe_unused]] const CGameGraph* game_graph) const
 {
-    VERIFY(m_initialized);
-#ifdef DEBUG
-    verify_vertex_id(level_graph, cross, game_graph);
-#endif
     return (m_level_vertex_id);
 }
 
@@ -47,18 +40,5 @@ IC const GameGraph::_GRAPH_ID& CPatrolPoint::game_vertex_id(
     [[maybe_unused]] const CLevelGraph* level_graph, [[maybe_unused]] const CGameLevelCrossTable* cross,
     [[maybe_unused]] const CGameGraph* game_graph) const
 {
-    VERIFY(m_initialized);
-#ifdef DEBUG
-    verify_vertex_id(level_graph, cross, game_graph);
-#endif
     return (m_game_vertex_id);
 }
-
-#ifdef DEBUG
-IC void CPatrolPoint::path(const CPatrolPath* path)
-{
-    VERIFY(path);
-    VERIFY(!m_path);
-    m_path = path;
-}
-#endif

@@ -38,9 +38,6 @@ public:
     [[nodiscard]] virtual bool HarmsCreatures() const { return false; }
 
 public:
-#ifdef DEBUG
-    virtual void OnRender();
-#endif
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);

@@ -15,7 +15,6 @@ xray_game_module(xrGamePlayer
     actor_statistic_mgr.h
     Actor_Weapon.cpp
     ActorAnimation.cpp
-    ActorAnimation.h
     ActorBackpack.cpp
     ActorCameras.cpp
     ActorClimb.cpp
@@ -44,7 +43,6 @@ xray_game_module(xrGamePlayer
     EffectorFall.cpp
     EffectorShot.cpp
     EffectorShot.h
-    EffectorShotX.h
     EffectorZoomInertion.cpp
     EffectorZoomInertion.h
     FocusScore.h

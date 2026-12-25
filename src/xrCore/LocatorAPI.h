@@ -193,11 +193,6 @@ public:
     FileStatus exist_newest(string_path& fn, pcstr path, pcstr name, std::initializer_list<pcstr> extensions,
         FSType fsType = FSType::Virtual);
 
-    bool can_write_to_folder(pcstr path);
-    bool can_write_to_alias(pcstr path);
-    bool can_modify_file(pcstr fname);
-    bool can_modify_file(pcstr path, pcstr name);
-
     bool dir_delete(pcstr path, pcstr nm, bool remove_files);
     bool dir_delete(pcstr full_path, bool remove_files) { return dir_delete(nullptr, full_path, remove_files); }
     void file_delete(pcstr path, pcstr nm);

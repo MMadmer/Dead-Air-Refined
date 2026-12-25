@@ -148,40 +148,6 @@ void CUIActorMenu::DropAllCurrentItem()
     SetCurrentItem(nullptr);
 }
 
-bool CUIActorMenu::DropAllItemsFromRuck(bool quest_force)
-{
-    if (!IsShown() || !m_pLists[eInventoryBagList] || m_currMenuMode != mmInventory)
-    {
-        return false;
-    }
-
-    u32 const ci_count = m_pLists[eInventoryBagList]->ItemsCount();
-    for (u32 i = 0; i < ci_count; ++i)
-    {
-        CUICellItem* ci = m_pLists[eInventoryBagList]->GetItemIdx(i);
-        VERIFY(ci);
-        PIItem item = ci->item();
-        VERIFY(item);
-
-        if (!quest_force && item->IsQuestItem())
-        {
-            continue;
-        }
-
-        u32 const cnt = ci->ChildsCount();
-        for (u32 j = 0; j < cnt; ++j)
-        {
-            CUICellItem* child_ci = ci->PopChild(nullptr);
-            PIItem child_item = child_ci->item();
-            SendEvent_Item_Drop(child_item, m_pActorInvOwner->object_id());
-        }
-        SendEvent_Item_Drop(item, m_pActorInvOwner->object_id());
-    }
-
-    SetCurrentItem(nullptr);
-    return true;
-}
-
 bool FindItemInList(CUIDragDropListEx* lst, PIItem pItem, CUICellItem*& ci_res)
 {
     u32 count = lst->ItemsCount();
@@ -355,9 +321,6 @@ void CUIActorMenu::OnInventoryAction(PIItem pItem, u16 action_type)
 
             if (RemoveItemFromList(curr, pItem))
             {
-#ifdef DEBUG
-                Msg("all ok. item [%d] removed from list", pItem->object_id());
-#endif
                 break;
             }
         }
@@ -971,64 +934,6 @@ void CUIActorMenu::ActivatePropertiesBox()
         m_UIPropertiesBox->Show(vis_rect, cursor_pos);
         PlaySnd(eProperties);
     }
-}
-
-void CUIActorMenu::PropertiesBoxForSlots(PIItem item, bool& b_show)
-{
-    CCustomOutfit* pOutfit = smart_cast<CCustomOutfit*>(item);
-    CHelmet* pHelmet = smart_cast<CHelmet*>(item);
-    CInventory& inv = m_pActorInvOwner->inventory();
-
-    // Флаг-признак для невлючения пункта контекстного меню: Dreess Outfit, если костюм уже надет
-    bool bAlreadyDressed = false;
-    u16 cur_slot = item->BaseSlot();
-
-    if (!pOutfit && !pHelmet && cur_slot != NO_ACTIVE_SLOT && !inv.SlotIsPersistent(cur_slot) &&
-        inv.ItemFromSlot(cur_slot) != item /*&& inv.CanPutInSlot(item, cur_slot)*/)
-    {
-        m_UIPropertiesBox->AddItem("st_move_to_slot", nullptr, INVENTORY_TO_SLOT_ACTION);
-        b_show = true;
-    }
-    if (item->Belt() && inv.CanPutInBelt(item))
-    {
-        m_UIPropertiesBox->AddItem("st_move_on_belt", nullptr, INVENTORY_TO_BELT_ACTION);
-        b_show = true;
-    }
-
-    if (inv.CanPutInRuck(item) && (cur_slot == NO_ACTIVE_SLOT || !inv.SlotIsPersistent(cur_slot)))
-    {
-        if (!pOutfit)
-        {
-            if (!pHelmet)
-            {
-                const bool has_translation = StringTable().has_translation("st_unequip");
-                if (m_currMenuMode == mmDeadBodySearch || !has_translation)
-                    m_UIPropertiesBox->AddItem("st_move_to_bag", nullptr, INVENTORY_TO_BAG_ACTION);
-                else
-                    m_UIPropertiesBox->AddItem("st_unequip", nullptr, INVENTORY_TO_BAG_ACTION);
-            }
-            else
-                m_UIPropertiesBox->AddItem("st_undress_helmet", nullptr, INVENTORY_TO_BAG_ACTION);
-        }
-        else
-            m_UIPropertiesBox->AddItem("st_undress_outfit", nullptr, INVENTORY_TO_BAG_ACTION);
-
-        bAlreadyDressed = true;
-        b_show = true;
-    }
-    if (pOutfit && !bAlreadyDressed)
-    {
-        m_UIPropertiesBox->AddItem("st_dress_outfit", nullptr, INVENTORY_TO_SLOT_ACTION);
-        b_show = true;
-    }
-
-    CCustomOutfit* outfit_in_slot = m_pActorInvOwner->GetOutfit();
-    if (pHelmet && !bAlreadyDressed && (!outfit_in_slot || outfit_in_slot->bIsHelmetAvaliable))
-    {
-        m_UIPropertiesBox->AddItem("st_dress_helmet", nullptr, INVENTORY_TO_SLOT_ACTION);
-        b_show = true;
-    }
-
 }
 
 void CUIActorMenu::PropertiesBoxForWeapon(CUICellItem* cell_item, PIItem item, bool& b_show)

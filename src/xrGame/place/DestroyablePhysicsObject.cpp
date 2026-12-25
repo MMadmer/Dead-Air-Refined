@@ -16,10 +16,6 @@
 #include "alife/xrServer_Objects.h"
 #include "base/xrServer_Space.h"
 
-#ifdef DEBUG
-#include "xrPhysics/IPHWorld.h"
-
-#endif
 CDestroyablePhysicsObject::CDestroyablePhysicsObject() { m_fHealth = 1.f; }
 CDestroyablePhysicsObject::~CDestroyablePhysicsObject() {}
 void CDestroyablePhysicsObject::OnChangeVisual()
@@ -104,7 +100,6 @@ void CDestroyablePhysicsObject::Hit(SHit* pHDS)
 }
 void CDestroyablePhysicsObject::Destroy(const IGameObject* by)
 {
-    VERIFY(!physics_world()->Processing());
     const CGameObject* who_object = smart_cast<const CGameObject*>(by);
     if (const auto& listener = callback(GameObject::eDeath))
         listener(lua_game_object(), who_object ? who_object->lua_game_object() : nullptr);

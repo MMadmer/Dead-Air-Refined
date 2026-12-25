@@ -45,20 +45,6 @@ shared_str CScriptProfiler::GetTypeString() const
 /*
  * @returns count of recorded profiling entries (based on currently active hook type)
  */
-size_t CScriptProfiler::GetRecordsCount() const
-{
-    switch (m_profiler_type)
-    {
-    case CScriptProfilerType::None:
-        return 0;
-    case CScriptProfilerType::Hook:
-        return m_hook_profiling_portions.size();
-    case CScriptProfilerType::Sampling:
-        return m_sampling_profiling_log.size();
-    default:
-        NODEFAULT;
-    }
-};
 
 /*
  * Start profiler with provided type.

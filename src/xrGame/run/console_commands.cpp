@@ -68,7 +68,6 @@
 #include "player/CameraLook.h"
 #include "item/upgrade_rules.h"
 
-#include "creature/ai_debug_variables.h"
 #include "xrPhysics/console_vars.h"
 #include "level/GametaskManager.h"
 #include "base/actor_defs.h"
@@ -104,20 +103,6 @@
 #include "base/inventory_space.h"
 #include "xrServices/ModRelease.h"
 
-#ifdef DEBUG
-#include "base/PHDebug.h"
-#include "interface/ui/UIDebugFonts.h"
-#include "xrAICore/Navigation/game_graph.h"
-#include "creature/LevelGraphDebugRender.hpp"
-#include "object/CharacterPhysicsSupport.h"
-#include "object/PHMovementControl.h"
-#include "Include/xrRender/Kinematics.h"
-#include "creature/CustomMonster.h"
-#include "xrAICore/Navigation/ai_object_location.h"
-#include "creature/ai/monsters/basemonster/base_monster.h"
-#include "object/character_hit_animations_params.h"
-#endif // DEBUG
-
 string_path g_last_saved_game;
 
 // xrServices/UpdateService.cpp - the major-release notice switch.
@@ -147,9 +132,6 @@ extern int g_auto_ammo_unload;
 
 extern int x_m_x;
 extern int x_m_z;
-#ifdef DEBUG
-extern BOOL g_ShowAnimationInfo;
-#endif // DEBUG
 extern BOOL g_bShowHitSectors;
 extern ESingleGameDifficulty g_SingleGameDifficulty;
 //-----------------------------------------------------------
@@ -185,28 +167,7 @@ void register_ui_console_commands();
 
 Flags32 g_mt_config = {mtLevelPath | mtDetailPath | mtObjectHandler | mtSoundPlayer | mtAiVision | mtBullets |
     mtLevelSounds};
-#ifdef DEBUG
-Flags32 dbg_net_Draw_Flags{};
-#endif
 
-#ifdef DEBUG
-BOOL g_bDebugNode = FALSE;
-u32 g_dwDebugNodeSource = 0;
-u32 g_dwDebugNodeDest = 0;
-extern BOOL g_bDrawBulletHit;
-extern BOOL g_bDrawFirstBulletCrosshair;
-
-float debug_on_frame_gather_stats_frequency = 0.f;
-#endif
-#ifdef DEBUG
-extern pstr dbg_stalker_death_anim;
-extern BOOL b_death_anim_velocity;
-extern BOOL death_anim_debug;
-extern BOOL dbg_imotion_draw_skeleton;
-extern BOOL dbg_imotion_draw_velocity;
-extern BOOL dbg_imotion_collide_debug;
-extern float dbg_imotion_draw_velocity_scale;
-#endif
 int g_AI_inactive_time = 0;
 Flags32 g_uCommonFlags;
 enum E_COMMON_FLAGS
@@ -404,34 +365,6 @@ public:
         return CCC_Token::GetToken();
     }
 };
-
-#ifdef DEBUG
-class CCC_ALifePath : public IConsole_Command
-{
-public:
-    CCC_ALifePath(LPCSTR N) : IConsole_Command(N){};
-    void Execute(LPCSTR args) override
-    {
-        if (!ai().get_level_graph())
-            Msg("! there is no graph!");
-        else
-        {
-            int id1 = -1, id2 = -1;
-            scan(args, id1, id2);
-            if ((-1 != id1) && (-1 != id2))
-                if (_max(id1, id2) > (int)ai().game_graph().header().vertex_count() - 1)
-                    Msg("! there are only %d vertexes!", ai().game_graph().header().vertex_count());
-                else if (_min(id1, id2) < 0)
-                    Msg("! invalid vertex number (%d)!", _min(id1, id2));
-                else
-                {
-                }
-            else
-                Msg("! not enough parameters!");
-        }
-    }
-};
-#endif // DEBUG
 
 class CCC_ALifeTimeFactor : public IConsole_Command
 {
@@ -790,10 +723,6 @@ public:
         S[0] = 0;
         xr_strncpy(S, sizeof(S), args, sizeof(S));
 
-#ifdef DEBUG
-        CTimer timer;
-        timer.Start();
-#endif
         bool updateName = false;
         if (!xr_strlen(S))
         {
@@ -811,22 +740,13 @@ public:
 
         if (ai().get_alife())
             Level().Server->GetGameState()->alife().request_save(S, updateName, m_showStatus);
-#ifdef DEBUG
-        Msg("Game save overhead  : %f milliseconds", timer.GetElapsed_sec() * 1000.f);
-#endif
         if (m_showStatus)
             MainMenu()->SaveIndicator().Request();
 
         xr_strcat(S, ".dds");
         FS.update_path(S1, "$game_saves$", S);
 
-#ifdef DEBUG
-        timer.Start();
-#endif
         MainMenu()->Screenshot(IRender::SM_FOR_GAMESAVE, S1);
-#ifdef DEBUG
-        Msg("Screenshot overhead : %f milliseconds", timer.GetElapsed_sec() * 1000.f);
-#endif
     } // virtual void Execute
 
     void fill_tips(vecTips& tips, u32 mode) override
@@ -1722,261 +1642,10 @@ public:
     void Info(TInfo& I) override { xr_strcpy(I, "NQ quest-graph runtime console; `nq help` lists subcommands"); }
 };
 
-#ifdef DEBUG
-
-class CCC_DrawGameGraphAll : public IConsole_Command
-{
-public:
-    CCC_DrawGameGraphAll(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
-    void Execute(LPCSTR args) override
-    {
-        if (!ai().get_level_graph())
-            return;
-
-        Level().GetLevelGraphDebugRender()->SetupCurrentLevel(-1);
-    }
-};
-
-class CCC_DrawGameGraphCurrent : public IConsole_Command
-{
-public:
-    CCC_DrawGameGraphCurrent(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
-    void Execute(LPCSTR args) override
-    {
-        if (!ai().get_level_graph())
-            return;
-
-        Level().GetLevelGraphDebugRender()->SetupCurrentLevel(ai().level_graph().level_id());
-    }
-};
-
-class CCC_DrawGameGraphLevel : public IConsole_Command
-{
-public:
-    CCC_DrawGameGraphLevel(LPCSTR N) : IConsole_Command(N) {}
-    void Execute(LPCSTR args) override
-    {
-        if (!ai().get_level_graph())
-            return;
-
-        if (!*args)
-        {
-            Level().GetLevelGraphDebugRender()->SetupCurrentLevel(-1);
-            return;
-        }
-
-        const GameGraph::SLevel* level = ai().game_graph().header().level(args, true);
-        if (!level)
-        {
-            Msg("! There is no level %s in the game graph", args);
-            return;
-        }
-
-        Level().GetLevelGraphDebugRender()->SetupCurrentLevel(level->id());
-    }
-};
-
-class CCC_DumpInfos : public IConsole_Command
-{
-public:
-    CCC_DumpInfos(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    void Execute(LPCSTR args) override
-    {
-        CActor* A = smart_cast<CActor*>(Level().CurrentEntity());
-        if (A)
-            A->DumpInfo();
-    }
-    void Info(TInfo& I) override { xr_strcpy(I, "dumps all infoportions that actor have"); }
-};
-class CCC_DumpTasks : public IConsole_Command
-{
-public:
-    CCC_DumpTasks(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    void Execute(LPCSTR args) override
-    {
-        CActor* A = smart_cast<CActor*>(Level().CurrentEntity());
-        if (A)
-            A->DumpTasks();
-    }
-    void Info(TInfo& I) override { xr_strcpy(I, "dumps all tasks that actor have"); }
-};
-#include "level/map_manager.h"
-class CCC_DumpMap : public IConsole_Command
-{
-public:
-    CCC_DumpMap(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    void Execute(LPCSTR args) override
-    {
-        if (!g_pGameLevel)
-            return;
-        CMapManager& maps = Level().MapManager();
-        Msg("begin of map_locations dump");
-        for (CMapLocation& location : maps.Locations())
-        {
-            Msg("spot_type=[%s] shown as [%s] object_id=[%u] level=[%s] flags=[%x]", location.Type().c_str(),
-                maps.Styles()[location.Style()].type.c_str(), u32(location.ObjectID()), location.GetLevelName().c_str(),
-                location.Flags());
-        }
-        Msg("end of map_locations dump");
-    }
-    void Info(TInfo& I) override { xr_strcpy(I, "dumps all currentmap locations"); }
-};
-
-#include "alife/alife_graph_registry.h"
-class CCC_DumpCreatures : public IConsole_Command
-{
-public:
-    CCC_DumpCreatures(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    void Execute(LPCSTR args) override
-    {
-        using const_iterator = CSafeMapIterator<ALife::_OBJECT_ID, CSE_ALifeDynamicObject>::_REGISTRY::const_iterator;
-
-        const_iterator I = ai().alife().graph().level().objects().begin();
-        const_iterator E = ai().alife().graph().level().objects().end();
-        for (; I != E; ++I)
-        {
-            CSE_ALifeCreatureAbstract* obj = smart_cast<CSE_ALifeCreatureAbstract*>(I->second);
-            if (obj)
-            {
-                Msg("\"%s\",", obj->name_replace());
-            }
-        }
-    }
-    void Info(TInfo& I) override { xr_strcpy(I, "dumps all creature names"); }
-};
-
-class CCC_DebugFonts : public IConsole_Command
-{
-public:
-    CCC_DebugFonts(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
-
-    ~CCC_DebugFonts() override
-    {
-        xr_free(m_ui);
-    }
-
-    void Execute(LPCSTR args) override
-    {
-        if (!m_ui)
-            m_ui = xr_new<CUIDebugFonts>();
-
-        m_ui->ShowDialog(true);
-    }
-
-private:
-    CUIDebugFonts* m_ui;
-};
-
-class CCC_DebugNode : public IConsole_Command
-{
-public:
-    CCC_DebugNode(LPCSTR N) : IConsole_Command(N){};
-
-    void Execute(LPCSTR args) override
-    {
-        string128 param1, param2;
-        VERIFY(xr_strlen(args) < sizeof(string128));
-
-        _GetItem(args, 0, param1, ' ');
-        _GetItem(args, 1, param2, ' ');
-
-        u32 value1;
-        u32 value2;
-
-        scan(param1, value1);
-        scan(param2, value2);
-
-        if ((value1 > 0) && (value2 > 0))
-        {
-            g_bDebugNode = TRUE;
-            g_dwDebugNodeSource = value1;
-            g_dwDebugNodeDest = value2;
-        }
-        else
-        {
-            g_bDebugNode = FALSE;
-        }
-    }
-};
-
-class CCC_ShowMonsterInfo : public IConsole_Command
-{
-public:
-    CCC_ShowMonsterInfo(LPCSTR N) : IConsole_Command(N){};
-
-    void Execute(LPCSTR args) override
-    {
-        string128 param1, param2;
-        VERIFY(xr_strlen(args) < sizeof(string128));
-
-        _GetItem(args, 0, param1, ' ');
-        _GetItem(args, 1, param2, ' ');
-
-        IGameObject* obj = Level().Objects.FindObjectByName(param1);
-        CBaseMonster* monster = smart_cast<CBaseMonster*>(obj);
-        if (!monster)
-            return;
-
-        u32 value2;
-
-        scan(param2, value2);
-        monster->set_show_debug_info(u8(value2));
-    }
-};
-
-void PH_DBG_SetTrackObject();
-extern string64 s_dbg_trace_obj_name;
-class CCC_DbgPhTrackObj : public CCC_String
-{
-public:
-    CCC_DbgPhTrackObj(LPCSTR N) : CCC_String(N, s_dbg_trace_obj_name, sizeof(s_dbg_trace_obj_name)){};
-    void Execute(LPCSTR args) override
-    {
-        CCC_String::Execute(args);
-        if (!xr_strcmp(args, "none"))
-        {
-            ph_dbg_draw_mask1.set(ph_m1_DbgTrackObject, FALSE);
-            return;
-        }
-        ph_dbg_draw_mask1.set(ph_m1_DbgTrackObject, TRUE);
-        PH_DBG_SetTrackObject();
-    }
-
-};
-#endif
-
-#ifdef DEBUG
-class CCC_PHGravity : public IConsole_Command
-{
-public:
-    CCC_PHGravity(LPCSTR N) : IConsole_Command(N){};
-    void Execute(LPCSTR args) override
-    {
-        if (!physics_world())
-            return;
-        physics_world()->SetGravity(float(atof(args)));
-    }
-    void GetStatus(TStatus& S) override
-    {
-        if (physics_world())
-            xr_sprintf(S, "%3.5f", physics_world()->Gravity());
-        else
-            xr_sprintf(S, "%3.5f", default_world_gravity);
-        while (xr_strlen(S) && ('0' == S[xr_strlen(S) - 1]))
-            S[xr_strlen(S) - 1] = 0;
-    }
-};
-#endif // DEBUG
-
 class CCC_PHFps : public CCC_Float
 {
-#ifndef DEBUG
     static constexpr float MIN_FPS = 50;
     static constexpr float MAX_FPS = 200;
-#else
-    static constexpr float MIN_FPS = 1;
-    static constexpr float MAX_FPS = 1000;
-#endif
 
     float m_dummy = 1.f / ph_console::ph_step_time;
 
@@ -2268,209 +1937,6 @@ struct CCC_TimeFactorSingle : public CCC_Float
     }
 };
 
-#ifdef DEBUG
-class CCC_RadioGroupMask2;
-class CCC_RadioMask : public CCC_Mask
-{
-    CCC_RadioGroupMask2* group;
-
-public:
-    CCC_RadioMask(LPCSTR N, Flags32* V, u32 M) : CCC_Mask(N, V, M) { group = nullptr; }
-    void SetGroup(CCC_RadioGroupMask2* G) { group = G; }
-    void Execute(LPCSTR args) override;
-
-    IC void Set(BOOL V) { value->set(mask, V); }
-};
-
-class CCC_RadioGroupMask2
-{
-    CCC_RadioMask* mask0;
-    CCC_RadioMask* mask1;
-
-public:
-    CCC_RadioGroupMask2(CCC_RadioMask* m0, CCC_RadioMask* m1)
-    {
-        mask0 = m0;
-        mask1 = m1;
-        mask0->SetGroup(this);
-        mask1->SetGroup(this);
-    }
-    void Execute(CCC_RadioMask& m, LPCSTR args)
-    {
-        BOOL value = m.GetValue();
-        if (value)
-        {
-            mask0->Set(!value);
-            mask1->Set(!value);
-        }
-        m.Set(value);
-    }
-};
-
-void CCC_RadioMask::Execute(LPCSTR args)
-{
-    CCC_Mask::Execute(args);
-    VERIFY2(group, "CCC_RadioMask: group not set");
-    group->Execute(*this, args);
-}
-
-#define CMD_RADIOGROUPMASK2(p1, p2, p3, p4, p5, p6)                                        \
-    \
-{                                                                                   \
-        \
-static CCC_RadioMask x##CCC_RadioMask1(p1, p2, p3);                                        \
-        Console->AddCommand(&x##CCC_RadioMask1);                                           \
-        \
-static CCC_RadioMask x##CCC_RadioMask2(p4, p5, p6);                                        \
-        Console->AddCommand(&x##CCC_RadioMask2);                                           \
-        \
-static CCC_RadioGroupMask2 x##CCC_RadioGroupMask2(&x##CCC_RadioMask1, &x##CCC_RadioMask2); \
-    \
-}
-
-struct CCC_DbgBullets : public CCC_Integer
-{
-    CCC_DbgBullets(LPCSTR N, int* V, int _min = 0, int _max = 999) : CCC_Integer(N, V, _min, _max){};
-
-    void Execute(LPCSTR args) override
-    {
-        extern xr_vector<Fvector> g_hit[];
-        g_hit[0].clear();
-        g_hit[1].clear();
-        g_hit[2].clear();
-        CCC_Integer::Execute(args);
-    }
-};
-
-#include "item/attachable_item.h"
-#include "item/attachment_owner.h"
-#include "item/InventoryOwner.h"
-#include "item/Inventory.h"
-class CCC_TuneAttachableItem : public IConsole_Command
-{
-public:
-    CCC_TuneAttachableItem(LPCSTR N) : IConsole_Command(N){};
-    void Execute(LPCSTR args) override
-    {
-        if (CAttachableItem::m_dbgItem)
-        {
-            CAttachableItem::m_dbgItem = nullptr;
-            Msg("CCC_TuneAttachableItem switched to off");
-            return;
-        };
-
-        IGameObject* obj = Level().CurrentViewEntity();
-        VERIFY(obj);
-        shared_str ssss = args;
-
-        CAttachmentOwner* owner = smart_cast<CAttachmentOwner*>(obj);
-        CAttachableItem* itm = owner->attachedItem(ssss);
-        if (itm)
-        {
-            CAttachableItem::m_dbgItem = itm;
-        }
-        else
-        {
-            CInventoryOwner* iowner = smart_cast<CInventoryOwner*>(obj);
-            PIItem active_item = iowner->m_inventory->ActiveItem();
-            if (active_item && active_item->object().cNameSect() == ssss)
-                CAttachableItem::m_dbgItem = active_item->cast_attachable_item();
-        }
-
-        if (CAttachableItem::m_dbgItem)
-            Msg("CCC_TuneAttachableItem switched to ON for [%s]", args);
-        else
-            Msg("CCC_TuneAttachableItem cannot find attached item [%s]", args);
-    }
-
-    void Info(TInfo& I) override
-    {
-        xr_sprintf(I,
-            "allows to change bind rotation and position offsets for attached item, <section_name> given as arguments");
-    }
-};
-
-class CCC_DumpModelBones : public IConsole_Command
-{
-public:
-    CCC_DumpModelBones(LPCSTR N) : IConsole_Command(N) {}
-    void Execute(LPCSTR arguments) override
-    {
-        if (!arguments || !*arguments)
-        {
-            Msg("! no arguments passed");
-            return;
-        }
-
-        xr_string name = arguments;
-        if (!strext(arguments))
-            name += ".ogf";
-
-        string_path fn;
-
-        if (!FS.exist(arguments) && !FS.exist(fn, "$level$", name.c_str()) &&
-            !FS.exist(fn, "$game_meshes$", name.c_str()))
-        {
-            Msg("! Cannot find visual \"%s\"", arguments);
-            return;
-        }
-
-        IRenderVisual* visual = GEnv.Render->model_Create(arguments);
-        IKinematics* kinematics = smart_cast<IKinematics*>(visual);
-        if (!kinematics)
-        {
-            GEnv.Render->model_Delete(visual);
-            Msg("! Invalid visual type \"%s\" (not a IKinematics)", arguments);
-            return;
-        }
-
-        Msg("bones for model \"%s\"", arguments);
-        for (u16 i = 0, n = kinematics->LL_BoneCount(); i < n; ++i)
-            Msg("%s", kinematics->LL_GetData(i).name.c_str());
-
-        GEnv.Render->model_Delete(visual);
-    }
-};
-
-extern void show_animation_stats();
-
-class CCC_ShowAnimationStats : public IConsole_Command
-{
-public:
-    CCC_ShowAnimationStats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    void Execute(LPCSTR) override { show_animation_stats(); }
-};
-
-class CCC_InvDropAllItems : public IConsole_Command
-{
-public:
-    CCC_InvDropAllItems(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
-    void Execute(LPCSTR args) override
-    {
-        if (!g_pGameLevel)
-        {
-            return;
-        }
-        CGameUI* gameUi = CurrentGameUI();
-        if (!gameUi)
-        {
-            return;
-        }
-        int d = 0;
-        scan(args, d);
-        if (gameUi->GetActorMenu().DropAllItemsFromRuck(d == 1))
-        {
-            Msg("- All items from ruck of Actor is dropping now.");
-        }
-        else
-        {
-            Msg("! ActorMenu is not in state `Inventory`");
-        }
-    }
-}; // CCC_InvDropAllItems
-
-#endif // DEBUG
-
 // Where the player's camera over the shoulder (-psp) stands. While he has none, what is set moves nothing.
 class CCC_ShoulderCameraOffset final : public CCC_Vector3
 {
@@ -2512,50 +1978,6 @@ public:
             upgrades::log(*item);
         else
             Msg("- No item is open in the window of upgrades");
-    }
-};
-
-class CCC_DumpObjects : public IConsole_Command
-{
-public:
-    CCC_DumpObjects(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    void Execute(LPCSTR) override { Level().Objects.dump_all_objects(); }
-};
-
-#ifdef DEBUG
-void DBG_CashedClear();
-class CCC_DBGDrawCashedClear : public IConsole_Command
-{
-public:
-    CCC_DBGDrawCashedClear(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
-private:
-    void Execute(LPCSTR args) override { DBG_CashedClear(); }
-};
-
-#endif
-
-class CCC_DbgVar : public IConsole_Command
-{
-public:
-    CCC_DbgVar(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    void Execute(LPCSTR arguments) override
-    {
-        if (!arguments || !*arguments)
-        {
-            return;
-        }
-
-        if (_GetItemCount(arguments, ' ') == 1)
-        {
-            ai_dbg::show_var(arguments);
-        }
-        else
-        {
-            char name[1024];
-            float f;
-            scan(arguments, name, f);
-            ai_dbg::set_var(name, f);
-        }
     }
 };
 
@@ -3903,10 +3325,6 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "dar_dialog_position", &g_dar_dialog_position, 0, 2);
 
     // alife
-#ifdef DEBUG
-    CMD1(CCC_ALifePath, "al_path"); // build path
-
-#endif // DEBUG
 
     CMD2(CCC_ALifeSave, "save", true); // save game
     CMD2(CCC_ALifeSave, "save_silent", false); // save game without UI messages
@@ -4060,65 +3478,6 @@ void CCC_RegisterCommands()
     CMD4(CCC_RetiredInteger, "lua_gcstep", 100, 1, 1000);
     CMD4(CCC_Integer, "lua_gc_timeout", &psLUA_GCTIMEOUT, 1000, 16000);
 
-#ifdef DEBUG
-    CMD3(CCC_Mask, "ai_debug", &psAI_Flags, aiDebug);
-    CMD3(CCC_Mask, "ai_dbg_motion", &psAI_Flags, aiMotion);
-    CMD3(CCC_Mask, "ai_dbg_frustum", &psAI_Flags, aiFrustum);
-    CMD3(CCC_Mask, "ai_dbg_funcs", &psAI_Flags, aiFuncs);
-    CMD3(CCC_Mask, "ai_dbg_alife", &psAI_Flags, aiALife);
-    CMD3(CCC_Mask, "ai_dbg_goap", &psAI_Flags, aiGOAP);
-    CMD3(CCC_Mask, "ai_dbg_goap_script", &psAI_Flags, aiGOAPScript);
-    CMD3(CCC_Mask, "ai_dbg_goap_object", &psAI_Flags, aiGOAPObject);
-    CMD3(CCC_Mask, "ai_dbg_cover", &psAI_Flags, aiCover);
-    CMD3(CCC_Mask, "ai_dbg_anim", &psAI_Flags, aiAnimation);
-    CMD3(CCC_Mask, "ai_dbg_vision", &psAI_Flags, aiVision);
-    CMD3(CCC_Mask, "ai_dbg_monster", &psAI_Flags, aiMonsterDebug);
-    CMD3(CCC_Mask, "ai_dbg_stalker", &psAI_Flags, aiStalker);
-    CMD3(CCC_Mask, "ai_dbg_destroy", &psAI_Flags, aiDestroy);
-    CMD3(CCC_Mask, "ai_dbg_serialize", &psAI_Flags, aiSerialize);
-    CMD3(CCC_Mask, "ai_dbg_dialogs", &psAI_Flags, aiDialogs);
-    CMD3(CCC_Mask, "ai_dbg_infoportion", &psAI_Flags, aiInfoPortion);
-
-    CMD3(CCC_Mask, "ai_draw_game_graph", &psAI_Flags, aiDrawGameGraph);
-    CMD3(CCC_Mask, "ai_draw_game_graph_stalkers", &psAI_Flags, aiDrawGameGraphStalkers);
-    CMD3(CCC_Mask, "ai_draw_game_graph_objects", &psAI_Flags, aiDrawGameGraphObjects);
-    CMD3(CCC_Mask, "ai_draw_game_graph_real_pos", &psAI_Flags, aiDrawGameGraphRealPos);
-
-    // XXX: register from script engine
-    // CMD3(CCC_Mask,				"lua_nil_object_access",	&psAI_Flags,	aiNilObjectAccess);
-
-    CMD3(CCC_Mask, "ai_draw_visibility_rays", &psAI_Flags, aiDrawVisibilityRays);
-    CMD3(CCC_Mask, "ai_animation_stats", &psAI_Flags, aiAnimationStats);
-
-    /////////////////////////////////////////////HIT ANIMATION////////////////////////////////////////////////////
-
-    CMD4(CCC_Float, "hit_anims_power", &ghit_anims_params.power_factor, 0.0f, 100.0f);
-    CMD4(CCC_Float, "hit_anims_rotational_power", &ghit_anims_params.rotational_power_factor, 0.0f, 100.0f);
-    CMD4(CCC_Float, "hit_anims_side_sensitivity_threshold", &ghit_anims_params.side_sensitivity_threshold, 0.0f, 10.0f);
-    CMD4(CCC_Float, "hit_anims_channel_factor", &ghit_anims_params.anim_channel_factor, 0.0f, 100.0f);
-    CMD4(CCC_Float, "hit_anims_block_blend", &ghit_anims_params.block_blend, 0.f, 1.f);
-    CMD4(CCC_Float, "hit_anims_reduce_blend", &ghit_anims_params.reduce_blend, 0.f, 1.f);
-    CMD4(CCC_Float, "hit_anims_reduce_blend_factor", &ghit_anims_params.reduce_power_factor, 0.0f, 1.0f);
-    CMD4(CCC_Integer, "hit_anims_tune", &tune_hit_anims, 0, 1);
-/////////////////////////////////////////////HIT ANIMATION END////////////////////////////////////////////////////
-
-    CMD1(CCC_DumpModelBones, "debug_dump_model_bones");
-
-    CMD1(CCC_DrawGameGraphAll, "ai_draw_game_graph_all");
-    CMD1(CCC_DrawGameGraphCurrent, "ai_draw_game_graph_current_level");
-    CMD1(CCC_DrawGameGraphLevel, "ai_draw_game_graph_level");
-
-    CMD4(CCC_Integer, "ai_dbg_inactive_time", &g_AI_inactive_time, 0, 1000000);
-
-    CMD1(CCC_DebugNode, "ai_dbg_node");
-
-    CMD1(CCC_ShowMonsterInfo, "ai_monster_info");
-    CMD1(CCC_DebugFonts, "debug_fonts");
-    CMD1(CCC_TuneAttachableItem, "dbg_adjust_attachable_item");
-
-    CMD1(CCC_ShowAnimationStats, "ai_show_animation_stats");
-#endif // DEBUG
-
     CMD3(CCC_Mask, "ai_ignore_actor", &psAI_Flags, aiIgnoreActor);
 
     CMD4(CCC_Integer, "ai_dead_vision_ms", &g_ai_dead_vision_ms, 0, 10000);
@@ -4127,13 +3486,6 @@ void CCC_RegisterCommands()
     CMD4(CCC_Float, "ph_ik_dist", &g_ph_ik_dist, 0.f, 300.f);
     CMD1(CCC_PHFps, "ph_frequency");
     CMD1(CCC_Retired, "ph_iterations");
-
-#ifdef DEBUG
-    CMD1(CCC_PHGravity, "ph_gravity");
-    CMD4(CCC_Float, "ph_timefactor", &phTimefactor, 0.000001f, 1000.f);
-    CMD4(CCC_Float, "ph_break_common_factor", &ph_console::phBreakCommonFactor, 0.f, 1000000000.f);
-    CMD4(CCC_Float, "ph_rigid_break_weapon_factor", &ph_console::phRigidBreakWeaponFactor, 0.f, 1000000000.f);
-#endif // DEBUG
 
     CMD1(CCC_JumpToLevel, "jump_to_level");
     CMD3(CCC_Mask, "g_god", &psActorFlags, AF_GODMODE);
@@ -4171,113 +3523,6 @@ void CCC_RegisterCommands()
 
     CMD1(CCC_CleanupTasks, "dbg_cleanup_tasks");
 
-#ifdef DEBUG
-
-    CMD3(CCC_Mask, "dbg_draw_actor_alive", &dbg_net_Draw_Flags, dbg_draw_actor_alive);
-    CMD3(CCC_Mask, "dbg_draw_actor_dead", &dbg_net_Draw_Flags, dbg_draw_actor_dead);
-    CMD3(CCC_Mask, "dbg_draw_customzone", &dbg_net_Draw_Flags, dbg_draw_customzone);
-    CMD3(CCC_Mask, "dbg_draw_teamzone", &dbg_net_Draw_Flags, dbg_draw_teamzone);
-    CMD3(CCC_Mask, "dbg_draw_invitem", &dbg_net_Draw_Flags, dbg_draw_invitem);
-    CMD3(CCC_Mask, "dbg_draw_actor_phys", &dbg_net_Draw_Flags, dbg_draw_actor_phys);
-    CMD3(CCC_Mask, "dbg_draw_customdetector", &dbg_net_Draw_Flags, dbg_draw_customdetector);
-    CMD3(CCC_Mask, "dbg_destroy", &dbg_net_Draw_Flags, dbg_destroy);
-    CMD3(CCC_Mask, "dbg_draw_rp", &dbg_net_Draw_Flags, dbg_draw_rp);
-    CMD3(CCC_Mask, "dbg_draw_climbable", &dbg_net_Draw_Flags, dbg_draw_climbable);
-    CMD3(CCC_Mask, "dbg_draw_skeleton", &dbg_net_Draw_Flags, dbg_draw_skeleton);
-
-    CMD3(CCC_Mask, "dbg_draw_ph_contacts", &ph_dbg_draw_mask, phDbgDrawContacts);
-    CMD3(CCC_Mask, "dbg_draw_ph_enabled_aabbs", &ph_dbg_draw_mask, phDbgDrawEnabledAABBS);
-    CMD3(CCC_Mask, "dbg_draw_ph_explosion_position", &ph_dbg_draw_mask, phDbgDrawExplosionPos);
-    CMD3(CCC_Mask, "dbg_draw_ph_statistics", &ph_dbg_draw_mask, phDbgDrawObjectStatistics);
-    CMD3(CCC_Mask, "dbg_draw_ph_mass_centres", &ph_dbg_draw_mask, phDbgDrawMassCenters);
-    CMD3(CCC_Mask, "dbg_draw_ph_death_boxes", &ph_dbg_draw_mask, phDbgDrawDeathActivationBox);
-    CMD3(CCC_Mask, "dbg_draw_ph_hit_app_pos", &ph_dbg_draw_mask, phHitApplicationPoints);
-    CMD3(CCC_Mask, "dbg_draw_ph_car_dynamics", &ph_dbg_draw_mask, phDbgDrawCarDynamics);
-    CMD3(CCC_Mask, "dbg_draw_ph_car_plots", &ph_dbg_draw_mask, phDbgDrawCarPlots);
-    CMD3(CCC_Mask, "dbg_ph_ladder", &ph_dbg_draw_mask, phDbgLadder);
-    CMD3(CCC_Mask, "dbg_draw_ph_explosions", &ph_dbg_draw_mask, phDbgDrawExplosions);
-    CMD3(CCC_Mask, "dbg_draw_car_plots_all_trans", &ph_dbg_draw_mask, phDbgDrawCarAllTrnsm);
-    CMD3(CCC_Mask, "dbg_draw_ph_zbuffer_disable", &ph_dbg_draw_mask, phDbgDrawZDisable);
-    CMD_RADIOGROUPMASK2("dbg_ph_ai_always_phmove", &ph_dbg_draw_mask, phDbgAlwaysUseAiPhMove, "dbg_ph_ai_never_phmove",
-        &ph_dbg_draw_mask, phDbgNeverUseAiPhMove);
-    CMD3(CCC_Mask, "dbg_ph_ik_off", &ph_dbg_draw_mask1, phDbgIKOff);
-    CMD3(CCC_Mask, "dbg_draw_ph_ik_goal", &ph_dbg_draw_mask, phDbgDrawIKGoal);
-    CMD3(CCC_Mask, "dbg_ph_character_control", &ph_dbg_draw_mask, phDbgCharacterControl);
-    CMD4(CCC_DbgBullets, "dbg_draw_bullet_hit", &g_bDrawBulletHit, 0, 1);
-    CMD4(CCC_Integer, "dbg_draw_fb_crosshair", &g_bDrawFirstBulletCrosshair, 0, 1);
-    CMD1(CCC_DbgPhTrackObj, "dbg_track_obj");
-    CMD3(CCC_Mask, "dbg_draw_ph_hit_anims", &ph_dbg_draw_mask1, phDbgHitAnims);
-    CMD3(CCC_Mask, "dbg_draw_ph_ik_collision", &ph_dbg_draw_mask1, phDbgDrawIKCollision);
-    CMD1(CCC_DBGDrawCashedClear, "dbg_ph_cashed_clear");
-    extern BOOL dbg_draw_character_bones;
-    extern BOOL dbg_draw_character_physics;
-    extern BOOL dbg_draw_character_binds;
-    extern BOOL dbg_draw_character_physics_pones;
-    CMD4(CCC_Integer, "dbg_draw_character_bones", &dbg_draw_character_bones, FALSE, TRUE);
-    CMD4(CCC_Integer, "dbg_draw_character_physics", &dbg_draw_character_physics, FALSE, TRUE);
-    CMD4(CCC_Integer, "dbg_draw_character_binds", &dbg_draw_character_binds, FALSE, TRUE);
-    CMD4(CCC_Integer, "dbg_draw_character_physics_pones", &dbg_draw_character_physics_pones, FALSE, TRUE);
-
-    extern float ik_cam_shift_interpolation;
-    CMD4(CCC_Float, "ik_cam_shift_interpolation", &ik_cam_shift_interpolation, 1.f, 10.f);
-    extern BOOL dbg_draw_doors;
-    CMD4(CCC_Integer, "dbg_draw_doors", &dbg_draw_doors, FALSE, TRUE);
-
-    extern BOOL dbg_draw_ragdoll_spawn;
-    CMD4(CCC_Integer, "dbg_draw_ragdoll_spawn", &dbg_draw_ragdoll_spawn, FALSE, TRUE);
-    extern BOOL debug_step_info;
-    extern BOOL debug_step_info_load;
-    CMD4(CCC_Integer, "debug_step_info", &debug_step_info, FALSE, TRUE);
-    CMD4(CCC_Integer, "debug_step_info_load", &debug_step_info_load, FALSE, TRUE);
-    extern BOOL debug_character_material_load;
-    CMD4(CCC_Integer, "debug_character_material_load", &debug_character_material_load, FALSE, TRUE);
-    extern BOOL dbg_draw_animation_movement_controller;
-    CMD4(CCC_Integer, "dbg_draw_animation_movement_controller", &dbg_draw_animation_movement_controller, FALSE, TRUE);
-
-    /*
-    enum
-    {
-        dbg_track_obj_blends_bp_0			= 1<< 0,
-        dbg_track_obj_blends_bp_1			= 1<< 1,
-        dbg_track_obj_blends_bp_2			= 1<< 2,
-        dbg_track_obj_blends_bp_3			= 1<< 3,
-        dbg_track_obj_blends_motion_name	= 1<< 4,
-        dbg_track_obj_blends_time			= 1<< 5,
-        dbg_track_obj_blends_ammount		= 1<< 6,
-        dbg_track_obj_blends_mix_params		= 1<< 7,
-        dbg_track_obj_blends_flags			= 1<< 8,
-        dbg_track_obj_blends_state			= 1<< 9,
-        dbg_track_obj_blends_dump			= 1<< 10
-    };
-    */
-    extern Flags32 dbg_track_obj_flags;
-    CMD3(CCC_Mask, "dbg_track_obj_blends_bp_0", &dbg_track_obj_flags, dbg_track_obj_blends_bp_0);
-    CMD3(CCC_Mask, "dbg_track_obj_blends_bp_1", &dbg_track_obj_flags, dbg_track_obj_blends_bp_1);
-    CMD3(CCC_Mask, "dbg_track_obj_blends_bp_2", &dbg_track_obj_flags, dbg_track_obj_blends_bp_2);
-    CMD3(CCC_Mask, "dbg_track_obj_blends_bp_3", &dbg_track_obj_flags, dbg_track_obj_blends_bp_3);
-    CMD3(CCC_Mask, "dbg_track_obj_blends_motion_name", &dbg_track_obj_flags, dbg_track_obj_blends_motion_name);
-    CMD3(CCC_Mask, "dbg_track_obj_blends_time", &dbg_track_obj_flags, dbg_track_obj_blends_time);
-
-    CMD3(CCC_Mask, "dbg_track_obj_blends_ammount", &dbg_track_obj_flags, dbg_track_obj_blends_ammount);
-    CMD3(CCC_Mask, "dbg_track_obj_blends_mix_params", &dbg_track_obj_flags, dbg_track_obj_blends_mix_params);
-    CMD3(CCC_Mask, "dbg_track_obj_blends_flags", &dbg_track_obj_flags, dbg_track_obj_blends_flags);
-    CMD3(CCC_Mask, "dbg_track_obj_blends_state", &dbg_track_obj_flags, dbg_track_obj_blends_state);
-    CMD3(CCC_Mask, "dbg_track_obj_blends_dump", &dbg_track_obj_flags, dbg_track_obj_blends_dump);
-
-    CMD1(CCC_DbgVar, "dbg_var");
-
-    extern float dbg_text_height_scale;
-    CMD4(CCC_Float, "dbg_text_height_scale", &dbg_text_height_scale, 0.2f, 5.f);
-#endif
-
-#ifdef DEBUG
-    CMD1(CCC_DumpInfos, "dump_infos");
-    CMD1(CCC_DumpTasks, "dump_tasks");
-    CMD1(CCC_DumpMap, "dump_map");
-    CMD1(CCC_DumpCreatures, "dump_creatures");
-
-#endif
-
     CMD3(CCC_Mask, "cl_dynamiccrosshair", &psHUD_Flags, HUD_CROSSHAIR_DYNAMIC);
     CMD1(CCC_MainMenu, "main_menu");
 
@@ -4301,33 +3546,11 @@ void CCC_RegisterCommands()
     CMD1(CCC_InvUpgradesCheck, "inv_upgrades_check");
     CMD4(CCC_Integer, "inv_upgrades_log", &g_upgrades_log, 0, 1);
 
-#ifdef DEBUG
-    CMD1(CCC_DumpObjects, "dump_all_objects");
-    CMD3(CCC_String, "stalker_death_anim", dbg_stalker_death_anim, 32);
-    CMD4(CCC_Integer, "death_anim_debug", &death_anim_debug, FALSE, TRUE);
-    CMD4(CCC_Integer, "death_anim_velocity", &b_death_anim_velocity, FALSE, TRUE);
-    CMD4(CCC_Integer, "dbg_imotion_draw_velocity", &dbg_imotion_draw_velocity, FALSE, TRUE);
-    CMD4(CCC_Integer, "dbg_imotion_collide_debug", &dbg_imotion_collide_debug, FALSE, TRUE);
-
-    CMD4(CCC_Integer, "dbg_imotion_draw_skeleton", &dbg_imotion_draw_skeleton, FALSE, TRUE);
-    CMD4(CCC_Float, "dbg_imotion_draw_velocity_scale", &dbg_imotion_draw_velocity_scale, 0.0001f, 100.0f);
-
-    CMD4(CCC_Integer, "dbg_show_ani_info", &g_ShowAnimationInfo, 0, 1);
-    CMD4(CCC_Integer, "dbg_dump_physics_step", &ph_console::g_bDebugDumpPhysicsStep, 0, 1);
-    CMD1(CCC_InvDropAllItems, "inv_drop_all_items");
-
-    extern BOOL dbg_moving_bones_snd_player;
-    CMD4(CCC_Integer, "dbg_bones_snd_player", &dbg_moving_bones_snd_player, FALSE, TRUE);
-#endif
     CMD4(CCC_Float, "con_sensitive", &g_console_sensitive, 0.01f, 1.0f);
     CMD4(CCC_Integer, "wpn_aim_toggle", &b_toggle_weapon_aim, 0, 1);
 
     CMD1(CCC_UIStyle, "ui_style");
     CMD1(CCC_UIRestart, "ui_restart");
-
-#ifdef DEBUG
-    CMD4(CCC_Float, "ai_smart_cover_animation_speed_factor", &g_smart_cover_animation_speed_factor, .1f, 10.f);
-#endif // #ifdef DEBUG
 
     CMD4(CCC_Integer, "g_sleep_time", &psActorSleepTime, 1, 24);
 
@@ -4336,16 +3559,6 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "ai_die_in_anomaly", &g_ai_die_in_anomaly, 0, 1); //Alundaio
 
     CMD4(CCC_Float, "ai_aim_predict_time", &g_aim_predict_time, 0.f, 10.f);
-
-#ifdef DEBUG
-    extern float g_bullet_time_factor;
-    CMD4(CCC_Float, "g_bullet_time_factor", &g_bullet_time_factor, 0.f, 10.f);
-#endif
-
-#ifdef DEBUG
-    extern BOOL g_ai_dbg_sight;
-    CMD4(CCC_Integer, "ai_dbg_sight", &g_ai_dbg_sight, 0, 1);
-#endif // #ifdef DEBUG
 
     //Alundaio: Scoped outside DEBUG
     extern BOOL g_ai_aim_use_smooth_aim;
@@ -4359,11 +3572,6 @@ void CCC_RegisterCommands()
 
     extern float g_ai_aim_max_angle;
     CMD4(CCC_Float, "ai_aim_max_angle", &g_ai_aim_max_angle, 0.f, 10.f * PI);
-
-#ifdef DEBUG
-    extern BOOL g_debug_doors;
-    CMD4(CCC_Integer, "ai_debug_doors", &g_debug_doors, 0, 1);
-#endif // #ifdef DEBUG
 
     *g_last_saved_game = 0;
 

@@ -305,36 +305,6 @@ void CControlManagerCustom::seq_run(MotionID motion)
     m_man->activate(ControlCom::eControlSequencer);
 }
 
-///////////////////////////////////////////////////////////////////////////////////////////////////
-// Jumping
-///////////////////////////////////////////////////////////////////////////////////////////////////
-void CControlManagerCustom::jump(IGameObject* obj, const SControlJumpData& ta)
-{
-    if (!m_man->check_start_conditions(ControlCom::eControlJump))
-        return;
-
-    if (m_object->GetScriptControl())
-        return;
-
-    m_man->capture(this, ControlCom::eControlJump);
-
-    SControlJumpData* ctrl_data = (SControlJumpData*)m_man->data(this, ControlCom::eControlJump);
-    VERIFY(ctrl_data);
-
-    ctrl_data->target_object = obj;
-    ctrl_data->target_position = obj->Position();
-    ctrl_data->flags = ta.flags;
-    ctrl_data->state_prepare.motion = ta.state_prepare.motion;
-    ctrl_data->state_prepare_in_move.motion = ta.state_prepare_in_move.motion;
-    ctrl_data->state_prepare_in_move.velocity_mask = ta.state_prepare_in_move.velocity_mask;
-    ctrl_data->state_glide.motion = ta.state_glide.motion;
-    ctrl_data->state_ground.motion = ta.state_ground.motion;
-    ctrl_data->state_ground.velocity_mask = ta.state_ground.velocity_mask;
-    ctrl_data->force_factor = -1.f;
-
-    m_man->activate(ControlCom::eControlJump);
-}
-
 void CControlManagerCustom::load_jump_data(
     LPCSTR s1, LPCSTR s2, LPCSTR s3, LPCSTR s4, u32 vel_mask_prepare, u32 vel_mask_ground, u32 flags)
 {

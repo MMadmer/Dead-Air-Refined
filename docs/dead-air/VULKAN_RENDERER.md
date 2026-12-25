@@ -497,8 +497,9 @@ that leaves it room, the rendered rate stays.
   none: a stand there shows rendered frames alone.
 - **GeForce RTX 20 and 30.** NVIDIA's runtime refuses them. Universal MFG Unlocker
   (`Externals/mfg-unlocker`, `MFGUnlocker.dll`) changes that in the game's own process: it is loaded before
-  `slInit`, on these cards alone (`rtx20or30`: the GPU's architecture from NVIDIA's own interface,
-  `nvapi64.dll`, which `da_streamline.cpp` loads at run time), and only when a DLSS multiplier is chosen, because it
+  `slInit`, on these cards alone (`ADAPTER_FLAG_RTX_20_30` of the adapter's description: an RTX whose driver says, by
+  `VK_NV_ray_tracing_invocation_reorder`, that it reorders no rays, which every RTX from the 40 on does), and only when a
+  DLSS multiplier is chosen, because it
   adds about 7 s to the start. Until then `r__caps` says `dlssg_next=1`: the options offer the multipliers and ask for
   a restart. The unlocker's own window and log are turned off in `MFG-Unlocker\RTX40MFG-UI.ini` beside the
   executable, which the engine writes; where it cannot be written the module is not offered. The engine counts

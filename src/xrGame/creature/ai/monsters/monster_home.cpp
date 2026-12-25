@@ -14,29 +14,7 @@
 #include "object/GameObject.h"
 #include "creature/movement_manager.h"
 
-#ifdef _DEBUG
-
-void check_path(const CBaseMonster* monster, const CPatrolPath* path)
-{
-    VERIFY2(ai().game_graph().vertex(path->vertices().begin()->second->data().game_vertex_id())->level_id() ==
-            ai().level_graph().level_id(),
-        make_string("invalid patrol path [%s] as home specified for monster [%s]\nmonster is on level %s\npatrol path "
-                    "is on level %s",
-            path->m_name.c_str(), monster->cName().c_str(),
-            ai().game_graph()
-                 .header()
-                 .level(ai().game_graph().vertex(monster->ai_location().game_vertex_id())->level_id())
-                 .name()
-                 .c_str(),
-            ai().game_graph()
-                 .header()
-                 .level(ai().game_graph().vertex(path->vertices().begin()->second->data().game_vertex_id())->level_id())
-                 .name()
-                 .c_str()));
-}
-#else // DEBUG
 #define check_path(a, b)
-#endif // DEBUG
 
 void CMonsterHome::load(LPCSTR line)
 {

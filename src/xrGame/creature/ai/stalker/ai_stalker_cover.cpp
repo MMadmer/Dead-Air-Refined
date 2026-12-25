@@ -35,12 +35,6 @@
 
 extern const float MIN_SUITABLE_ENEMY_DISTANCE = 3.f;
 
-#ifdef _DEBUG
-static int g_advance_search_count = 0;
-static int g_near_cover_search_count = 0;
-static int g_far_cover_search_count = 0;
-#endif // _DEBUG
-
 void CAI_Stalker::subscribe_on_best_cover_changed(const on_best_cover_changed_delegate& delegate)
 {
     VERIFY(m_cover_delegates.end() == std::find(m_cover_delegates.begin(), m_cover_delegates.end(), delegate));
@@ -101,11 +95,6 @@ void CAI_Stalker::compute_enemy_distances(float& minimum_enemy_distance, float& 
 
 const CCoverPoint* CAI_Stalker::find_best_cover(const Fvector& position_to_cover_from)
 {
-#ifdef _DEBUG
-#endif
-#ifdef _DEBUG
-    ++g_near_cover_search_count;
-#endif
     float minimum_enemy_distance, maximum_enemy_distance;
     compute_enemy_distances(minimum_enemy_distance, maximum_enemy_distance);
 
@@ -134,9 +123,6 @@ const CCoverPoint* CAI_Stalker::find_best_cover(const Fvector& position_to_cover
         return (point);
     }
 
-#ifdef _DEBUG
-    ++g_far_cover_search_count;
-#endif
     m_ce_best->setup(position_to_cover_from, minimum_enemy_distance, maximum_enemy_distance, minimum_enemy_distance);
     point = ai().cover_manager().best_cover(Position(), 30.f, *m_ce_best, CStalkerMovementRestrictor(this, true));
     DaAi::Tactics::on_cover_search(*this, !!point);
@@ -212,11 +198,6 @@ void CAI_Stalker::update_best_cover_actuality(const Fvector& position_to_cover_f
     m_best_cover_advance_cover = m_best_cover;
     m_best_cover_can_try_advance = false;
 
-#ifdef _DEBUG
-#endif
-#ifdef _DEBUG
-    ++g_advance_search_count;
-#endif
     m_ce_best->setup(position_to_cover_from, MIN_SUITABLE_ENEMY_DISTANCE, 170.f, MIN_SUITABLE_ENEMY_DISTANCE);
     m_best_cover =
         ai().cover_manager().best_cover(Position(), 10.f, *m_ce_best, CStalkerMovementRestrictor(this, true));
@@ -255,9 +236,6 @@ void CAI_Stalker::on_restrictions_change()
 {
     inherited::on_restrictions_change();
     m_best_cover_actual = false;
-#ifdef _DEBUG
-    Msg("* [%6d][%s] on_restrictions_change", Device.dwTimeGlobal, cName().c_str());
-#endif
 }
 
 void CAI_Stalker::on_enemy_change(const CEntityAlive* enemy)
@@ -266,8 +244,6 @@ void CAI_Stalker::on_enemy_change(const CEntityAlive* enemy)
     m_item_actuality = false;
     m_best_item_frame = u32(-1);
     m_best_cover_actual = false;
-#ifdef _DEBUG
-#endif
 }
 
 void CAI_Stalker::on_danger_location_add(const CDangerLocation& location)
@@ -277,8 +253,6 @@ void CAI_Stalker::on_danger_location_add(const CDangerLocation& location)
 
     if (m_best_cover->position().distance_to_sqr(location.position()) <= _sqr(location.m_radius))
     {
-#ifdef _DEBUG
-#endif
         m_best_cover_actual = false;
     }
 }
@@ -289,8 +263,6 @@ void CAI_Stalker::on_danger_location_remove(const CDangerLocation& location)
     {
         if (Position().distance_to_sqr(location.position()) <= _sqr(location.m_radius))
         {
-#ifdef _DEBUG
-#endif
             m_best_cover_actual = false;
         }
 
@@ -299,16 +271,12 @@ void CAI_Stalker::on_danger_location_remove(const CDangerLocation& location)
 
     if (m_best_cover->position().distance_to_sqr(location.position()) <= _sqr(location.m_radius))
     {
-#ifdef _DEBUG
-#endif
         m_best_cover_actual = false;
     }
 }
 
 void CAI_Stalker::on_cover_blocked(const CCoverPoint* cover)
 {
-#ifdef _DEBUG
-#endif
     m_best_cover_actual = false;
 }
 

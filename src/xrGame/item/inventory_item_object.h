@@ -64,9 +64,6 @@ public:
     u32 ef_weapon_type() const override { return 0; }
 
 protected:
-#ifdef DEBUG
-    void OnRender() override;
-#endif
     bool use_parent_ai_locations() const override { return Item::use_parent_ai_locations(); }
 };
 

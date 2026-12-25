@@ -223,11 +223,6 @@ void CGamePersistent::WeathersUpdate()
                     pos.y += 10.f;
                     snd.play_at_pos(nullptr, pos, sm_OpenAir);
 
-#ifdef DEBUG
-                    if (!snd._handle() && !Engine.Sound.IsSoundEnabled())
-                        continue;
-#endif // DEBUG
-
                     VERIFY(snd._handle());
                     const u32 _length_ms = iFloor(snd.get_length_sec() * 1000.0f);
                     ambient_sound_next_time[idx] = Device.dwTimeGlobal + _length_ms + ch.get_rnd_sound_time();
@@ -458,19 +453,11 @@ void CGamePersistent::OnFrame()
 
                     if (psActorFlags.test(AF_NO_CLIP))
                     {
-#ifdef DEBUG
-                        Actor()->SetDbgUpdateFrame(0);
-                        Actor()->GetSchedulerData().dbg_update_shedule = 0;
-#endif
                         // The flight has a time of its own; for all else the frame stays a paused one.
                         const u32 frame_ms = std::exchange(Device.dwTimeDelta, 0u);
                         const float frame_seconds = std::exchange(Device.fTimeDelta, 0.01f);
                         Actor()->shedule_Update(0);
                         Actor()->UpdateCL();
-#ifdef DEBUG
-                        Actor()->SetDbgUpdateFrame(0);
-                        Actor()->GetSchedulerData().dbg_update_shedule = 0;
-#endif
 
                         CSE_Abstract* e = Level().Server->ID_to_entity(Actor()->ID());
                         VERIFY(e);
@@ -482,16 +469,8 @@ void CGamePersistent::OnFrame()
                             IGameObject* obj = Level().Objects.net_Find(*it);
                             if (obj && Engine.Sheduler.Registered(obj))
                             {
-#ifdef DEBUG
-                                obj->GetSchedulerData().dbg_update_shedule = 0;
-                                obj->SetDbgUpdateFrame(0);
-#endif
                                 obj->shedule_Update(0);
                                 obj->UpdateCL();
-#ifdef DEBUG
-                                obj->GetSchedulerData().dbg_update_shedule = 0;
-                                obj->SetDbgUpdateFrame(0);
-#endif
                             }
                         }
                         Device.dwTimeDelta = frame_ms;

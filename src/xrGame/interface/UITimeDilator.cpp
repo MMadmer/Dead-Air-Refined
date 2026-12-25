@@ -28,11 +28,6 @@ void UITimeDilator::SetUiTimeFactor(float timeFactor)
     startTimeDilation();
 }
 
-float UITimeDilator::GetUiTimeFactor() const
-{
-    return uiTimeFactor;
-}
-
 void UITimeDilator::SetModeEnability(UIMode mode, bool status)
 {
     enabledModes.set(mode, status);

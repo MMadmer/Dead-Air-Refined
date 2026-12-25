@@ -682,28 +682,6 @@ void CUIXmlInitBase::InitAutoStaticGroup(CUIXml& xml_doc, pcstr path, int index,
     xml_doc.SetLocalRoot(_stored_root);
 }
 
-void CUIXmlInitBase::InitAutoFrameLineGroup(CUIXml& xml_doc, pcstr path, int index, CUIWindow* pParentWnd)
-{
-    const int items_num = xml_doc.GetNodesNum(path, index, "auto_frameline");
-    if (items_num == 0)
-        return;
-
-    const XML_NODE _stored_root = xml_doc.GetLocalRoot();
-    xml_doc.SetLocalRoot(xml_doc.NavigateToNode(path, index));
-
-    string64 sname;
-    for (int i = 0; i < items_num; ++i)
-    {
-        xr_sprintf(sname, "auto_frameline_%d", i);
-        auto* pUIFL = xr_new<CUIFrameLineWnd>(sname);
-        InitFrameLine(xml_doc, "auto_frameline", i, pUIFL);
-        pUIFL->SetAutoDelete(true);
-        pParentWnd->AttachChild(pUIFL);
-    }
-
-    xml_doc.SetLocalRoot(_stored_root);
-}
-
 bool CUIXmlInitBase::InitFont(const CUIXml& xml_doc, pcstr path, int index, u32& color, CGameFont*& pFnt)
 {
     color = GetColor(xml_doc, path, index, 0xFFFFFFFF);

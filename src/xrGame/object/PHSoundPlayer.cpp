@@ -21,7 +21,6 @@ void CPHSoundPlayer::Play(SGameMtlPair& pair, const Fvector& pos, const float vo
     if (vel.square_magnitude() <= 0.01f)
         return;
     PairSounds& sounds = material_sounds.of(pair);
-    VERIFY2(!sounds.collisions.empty(), pair.dbg_Name());
     m_sound.clone(sounds.next_collision(), st_Effect, sg_SourceType);
     m_sound.play_at_pos(m_object, pos);
     m_sound.set_volume(volume);

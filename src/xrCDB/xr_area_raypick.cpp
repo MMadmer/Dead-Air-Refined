@@ -4,11 +4,6 @@
 #include "ICollisionForm.h"
 #include "Intersect.hpp"
 
-#ifdef DEBUG
-static bool _cdb_bDebug = false;
-extern bool* cdb_bDebug = &_cdb_bDebug;
-bool bDebug() { return *cdb_bDebug; }
-#endif
 using namespace collide;
 
 namespace
@@ -191,10 +186,6 @@ void CObjectSpace::PickObject(const collide::ray_defs& ray, rq_result& nearest, 
 {
     collide::ray_defs Q = ray;
     SpatialSpace->q_ray(RayLists::t_met, spatial_type(Q.tgt), Q.start, Q.dir, nearest.range);
-#ifdef DEBUG
-    if (bDebug())
-        (*m_pRender)->dbgReserveSphere(RayLists::t_met.size());
-#endif
     for (const SpatialIndex::Met& met : RayLists::t_met)
     {
         ICollisionForm* form = asked_form(*met.thing, Q.tgt, ignore_object);
@@ -205,10 +196,6 @@ void CObjectSpace::PickObject(const collide::ray_defs& ray, rq_result& nearest, 
         const bool hit = form->_RayQuery(Q, r_temp);
         if (hit)
             nearest.set_if_less(r_temp.r_begin());
-#ifdef DEBUG
-        if (bDebug())
-            (*m_pRender)->dbgAddSphere(met.thing->GetSpatialData().sphere, hit ? color_xrgb(128, 128, 196) : color_xrgb(64, 64, 64));
-#endif
     }
 }
 

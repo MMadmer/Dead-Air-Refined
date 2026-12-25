@@ -88,7 +88,6 @@ xray_game_module(xrGameItem
     player_hud.cpp
     player_hud.h
     player_hud_tune.h
-    relation_mark.cpp
     RocketLauncher.cpp
     RocketLauncher.h
     ShootingObject.cpp

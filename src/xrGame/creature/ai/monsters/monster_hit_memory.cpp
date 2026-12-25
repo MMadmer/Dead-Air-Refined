@@ -20,11 +20,6 @@ void CMonsterHitMemory::update()
     remove_non_actual();
 }
 
-bool CMonsterHitMemory::is_hit(const IGameObject* pO)
-{
-    return std::find(m_hits.begin(), m_hits.end(), pO) != m_hits.end();
-}
-
 void CMonsterHitMemory::add_hit(IGameObject* who, EHitSide side)
 {
     forget_lost();

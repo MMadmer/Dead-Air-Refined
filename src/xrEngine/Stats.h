@@ -28,7 +28,6 @@ public:
     void OnDeviceDestroy();
 
 private:
-    void FilteredLog(const char* s);
 };
 
 enum
@@ -40,10 +39,5 @@ enum
     st_sound_info_name = (1 << 4),
     st_sound_info_object = (1 << 5),
 };
-
-extern CStatTimer gTestTimer0; // debug counter
-extern CStatTimer gTestTimer1; // debug counter
-extern CStatTimer gTestTimer2; // debug counter
-extern CStatTimer gTestTimer3; // debug counter
 
 extern Flags32 g_stats_flags;

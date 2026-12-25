@@ -168,7 +168,6 @@ public:
     virtual void reinit();
     virtual void reload();
     virtual void update();
-    void play_fx(float power_factor, int fx_index);
     void play_delayed_callbacks();
 
 public:
@@ -189,14 +188,6 @@ public:
     IC CAI_Stalker& object() const;
     IC const float& target_speed() const;
     IC const bool& special_danger_move() const;
-
-#ifdef DEBUG
-private:
-    void add_animation_stats(const ANIMATION_ID& animation_id, const BLEND_ID* blend_id, bool just_started);
-
-public:
-    void add_animation_stats();
-#endif // DEBUG
 
 public:
     IC AnimationSelector const& global_selector() const;

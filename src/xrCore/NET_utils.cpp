@@ -203,13 +203,6 @@ u64 NET_Packet::r_u64()
     return (A);
 } // qword (8b)
 
-s64 NET_Packet::r_s64()
-{
-    s64 A = 0;
-    r_s64(A);
-    return (A);
-} // qword (8b)
-
 u32 NET_Packet::r_u32()
 {
     u32 A = 0;
@@ -228,13 +221,6 @@ u16 NET_Packet::r_u16()
 {
     u16 A = 0;
     r_u16(A);
-    return (A);
-} // word (2b)
-
-s16 NET_Packet::r_s16()
-{
-    s16 A = 0;
-    r_s16(A);
     return (A);
 } // word (2b)
 
@@ -301,11 +287,4 @@ void NET_Packet::r_matrix(Fmatrix& M)
     M._34_ = 0;
     r_vec3(M.c);
     M._44_ = 1;
-}
-
-void NET_Packet::r_clientID(ClientID& C)
-{
-    u32 tmp;
-    r_u32(tmp);
-    C.set(tmp);
 }

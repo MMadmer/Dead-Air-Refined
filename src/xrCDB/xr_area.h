@@ -2,7 +2,6 @@
 #include "xr_collide_defs.h"
 #include "Common/Noncopyable.hpp"
 #include "Include/xrRender/FactoryPtr.h"
-#include "Include/xrRender/ObjectSpaceRender.h"
 #include "xrXRC.h"
 #include "xrCDB.h"
 #include "xrCore/_fbox.h"
@@ -31,9 +30,6 @@ class CObjectSpace : protected CObjectSpaceData, public Noncopyable
     Fbox m_BoundingVolume;
 
 public:
-#ifdef DEBUG
-    FactoryPtr<IObjectSpaceRender>* m_pRender{};
-#endif
 
 private:
     bool _RayTest(const Fvector& start, const Fvector& dir, float range, collide::rq_target tgt,
@@ -89,9 +85,4 @@ public:
     CDB::MODEL* GetStaticModel() { return &Static; }
     const Fbox& GetBoundingVolume() const { return m_BoundingVolume; }
 // Debugging
-#ifdef DEBUG
-    void dbgRender();
-// ref_shader							dbgGetShader		()	{ return sh_debug;	}
-#endif
-    void DumpStatistics(IGameFont& font, IPerformanceAlert* alert);
 };

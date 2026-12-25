@@ -65,8 +65,6 @@ public:
     CUITabButton* GetButtonById_script(cpcstr s) { return GetButtonById(s); }
     CUITabButton* GetButtonByIndex(u32 index) const;
 
-    void ResetTab();
-
     pcstr GetDebugType() override { return "CUITabControl"; }
 
 protected:

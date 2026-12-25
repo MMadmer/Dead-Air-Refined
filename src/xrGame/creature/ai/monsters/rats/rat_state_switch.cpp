@@ -21,15 +21,6 @@
 #include "base/object_manager.h"
 #include "xrEngine/ObjectRef.h"
 
-bool CAI_Rat::switch_to_attack_melee()
-{
-    if (!switch_if_porsuit() || !switch_if_home())
-    {
-        return true;
-    }
-    return false;
-}
-
 const CEntityAlive* CAI_Rat::get_enemy() { return memory().enemy().selected(); }
 bool CAI_Rat::switch_if_home()
 {

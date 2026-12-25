@@ -1,9 +1,5 @@
 #include "StdAfx.h"
 #pragma hdrstop
-#ifdef DEBUG
-
-#include "base/PHDebug.h"
-#endif
 #include "place/Car.h"
 #include "creature/script_entity_action.h"
 #include "Common/world/ControlIntent.h"

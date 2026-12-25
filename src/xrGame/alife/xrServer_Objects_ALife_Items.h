@@ -231,9 +231,6 @@ public:
     virtual ~CSE_ALifeItemWeapon();
     virtual u32 ef_main_weapon_type() const;
     virtual u32 ef_weapon_type() const;
-    u8 get_slot();
-    u16 get_ammo_limit();
-    u16 get_ammo_total();
     u16 get_ammo_elapsed();
     void set_ammo_elapsed(u16 count);
     u16 get_ammo_magsize();

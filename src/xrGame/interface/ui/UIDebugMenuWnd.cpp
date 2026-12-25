@@ -1043,8 +1043,6 @@ bool CUIDebugMenuWnd::OnKeyboardAction(int dik, EUIMessages keyboardAction)
     return keyboardAction != WINDOW_KEY_RELEASED;
 }
 
-void CUIDebugMenuWnd::OnTab(CUIWindow*, void*) {}
-void CUIDebugMenuWnd::OnCategory(CUIWindow*, void*) {}
 void CUIDebugMenuWnd::OnClose(CUIWindow*, void*) { HideDialog(); }
 void CUIDebugMenuWnd::OnChoiceA(CUIWindow*, void*) { SetChoice(0); }
 void CUIDebugMenuWnd::OnChoiceB(CUIWindow*, void*) { SetChoice(1); }

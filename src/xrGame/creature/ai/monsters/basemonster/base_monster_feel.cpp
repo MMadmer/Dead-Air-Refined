@@ -317,20 +317,6 @@ void CBaseMonster::Hit_Psy(IGameObject* object, float value)
     Level().Post(GameEvent::Hit(object->ID(), HS));
 }
 
-void CBaseMonster::Hit_Wound(IGameObject* object, float value, const Fvector& dir, float impulse)
-{
-    SHit HS;
-    HS.whoID = ID();
-    HS.weaponID = ID();
-    HS.dir = dir;
-    HS.power = value;
-    HS.boneID = smart_cast<IKinematics*>(object->Visual())->LL_GetBoneRoot();
-    HS.p_in_bone_space = Fvector().set(0.f, 0.f, 0.f);
-    HS.impulse = impulse;
-    HS.hit_type = ALife::eHitTypeWound;
-    Level().Post(GameEvent::Hit(object->ID(), HS));
-}
-
 bool CBaseMonster::critical_wound_external_conditions_suitable()
 {
     if (!control().check_start_conditions(ControlCom::eControlSequencer))

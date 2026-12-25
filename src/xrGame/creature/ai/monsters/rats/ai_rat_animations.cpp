@@ -15,10 +15,6 @@
 #include "object/Entity.h"
 #include "object/GameObject.h"
 
-#ifdef DEBUG
-#include "base/ai_debug.h"
-#endif
-
 #define MIN_TURN_ANGLE PI_DIV_6 * .5f
 
 // animations
@@ -100,14 +96,4 @@ void CAI_Rat::SelectAnimation(const Fvector& /**_view**/, const Fvector& /**_mov
 
     if (tpGlobalAnimation != m_tpCurrentGlobalAnimation)
         tpVisualObject->PlayCycle(m_tpCurrentGlobalAnimation = tpGlobalAnimation);
-
-#ifdef DEBUG
-    if (psAI_Flags.is(aiAnimation))
-    {
-        IKinematicsAnimated* skeleton_animated = smart_cast<IKinematicsAnimated*>(Visual());
-        const pcstr anim_name = skeleton_animated->LL_MotionDefName_dbg(m_tpCurrentGlobalAnimation).first;
-        Msg("%6d %s animation : %s (%f,%f)", Device.dwTimeGlobal, "Global",
-            anim_name, movement().m_body.current.yaw, movement().m_body.target.yaw);
-    }
-#endif
 }

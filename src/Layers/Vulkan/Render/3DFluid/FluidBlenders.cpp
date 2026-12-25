@@ -295,27 +295,6 @@ void CBlender_fluid_emitter::Compile(CBlender_Compile& C)
     C.r_End();
 }
 
-void CBlender_fluid_obstdraw::Compile(CBlender_Compile& C)
-{
-    IBlender::Compile(C);
-
-    switch (C.iElement)
-    {
-    case 0: // DrawTexture
-        C.r_Pass("fluid_grid", "null", "fluid_draw_texture", false, FALSE, FALSE, FALSE);
-        break;
-    }
-
-    C.r_CullMode(gvk::LEGACY_CULL_NONE);
-
-    BindConstants(C);
-    SetupSamplers(C);
-    SetupTextures(C);
-
-    //	Constants must be bound before r_End()
-    C.r_End();
-}
-
 void CBlender_fluid_raydata::Compile(CBlender_Compile& C)
 {
     IBlender::Compile(C);

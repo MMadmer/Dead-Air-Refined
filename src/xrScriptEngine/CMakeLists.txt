@@ -46,7 +46,6 @@ target_sources_grouped(
     TARGET xrScriptEngine
     NAME "Kernel"
     FILES
-    pch.cpp
     pch.hpp
     xrScriptEngine.hpp
 )

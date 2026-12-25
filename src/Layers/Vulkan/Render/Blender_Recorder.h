@@ -103,7 +103,6 @@ public:
     void i_Filter_Min(u32 s, u32 f);
     void i_Filter_Mip(u32 s, u32 f);
     void i_Filter_Mag(u32 s, u32 f);
-    void i_Filter_Aniso(u32 s, u32 f);
     void i_dx11FilterAnizo(u32 s, BOOL value);
     void i_Filter(u32 s, u32 _min, u32 _mip, u32 _mag);
     void i_BorderColor(u32 s, u32 color);
@@ -139,10 +138,6 @@ public:
     {
         return r_Sampler(name, texture.c_str(), address, fmin, fmip, fmag);
     }
-    void r_Sampler_rtf(LPCSTR name, LPCSTR texture);
-    void r_Sampler_clf(LPCSTR name, LPCSTR texture);
-    void r_Sampler_clw(LPCSTR name, LPCSTR texture);
-
 
     void r_ColorWriteEnable(bool cR = true, bool cG = true, bool cB = true, bool cA = true);
     void r_End();

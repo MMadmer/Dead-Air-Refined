@@ -183,16 +183,6 @@ void CState::execute()
     if (current_substate == u32(-1))
     {
         reselect_state();
-
-#ifdef DEBUG
-        if (current_substate == u32(-1))
-        {
-            debug::text_tree tree;
-            object->add_debug_info(tree);
-            debug::log_text_tree(tree);
-            VERIFY(current_substate != u32(-1));
-        }
-#endif
     }
 
     CState* const state = get_state_current();
@@ -283,20 +273,3 @@ bool CState::check_control_start_conditions(ControlCom::EControlType type)
     CState* const state = get_state_current();
     return !state || state->check_control_start_conditions(type);
 }
-
-#ifdef DEBUG
-void CState::add_debug_info(debug::text_tree& root_s) const
-{
-    if (m_children.empty())
-    {
-        root_s.add_line("Current");
-        return;
-    }
-    for (const StateChild& child : m_children)
-    {
-        debug::text_tree& state_s = root_s.add_line(EMonsterState(child.id));
-        if (current_substate == child.id)
-            child.state->add_debug_info(state_s);
-    }
-}
-#endif

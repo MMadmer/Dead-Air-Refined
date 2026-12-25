@@ -19,7 +19,6 @@ CUIListBox::CUIListBox()
     InitScrollView();
 }
 
-void CUIListBox::SetSelectionTexture(LPCSTR texture) { m_selection_texture = texture; }
 bool CUIListBox::OnMouseAction(float x, float y, EUIMessages mouse_action)
 {
     if (CUIWindow::OnMouseAction(x, y, mouse_action))
@@ -160,79 +159,8 @@ LPCSTR CUIListBox::GetText(int idx)
     return item->GetText();
 }
 
-void CUIListBox::MoveSelectedUp()
-{
-    CUIWindow* w = GetSelected();
-    if (!w)
-        return;
-
-    WINDOW_LIST::reverse_iterator it = m_pad->GetChildWndList().rbegin();
-    WINDOW_LIST::reverse_iterator it_e = m_pad->GetChildWndList().rend();
-    WINDOW_LIST::reverse_iterator it_prev = it;
-
-    for (; it != it_e; ++it)
-    {
-        if (*it == w)
-        {
-            it_prev = it;
-            ++it_prev;
-            if (it_prev == it_e)
-                break;
-
-            std::swap(*it, *it_prev);
-            ForceUpdate();
-            break;
-        }
-    }
-}
-
-void CUIListBox::MoveSelectedDown()
-{
-    CUIWindow* w = GetSelected();
-    if (!w)
-        return;
-    auto it = m_pad->GetChildWndList().begin();
-    auto it_e = m_pad->GetChildWndList().end();
-
-    for (; it != it_e; ++it)
-    {
-        if (*it == w)
-        {
-            auto it_next = it;
-            ++it_next;
-            if (it_next == it_e)
-                break;
-
-            std::swap(*it, *it_next);
-            ForceUpdate();
-            break;
-        }
-    }
-}
-
 void CUIListBox::SetSelectedIDX(int idx) { SetSelected(GetItemByIDX(idx)); }
-void CUIListBox::SetSelectedTAG(u32 tag_val) { SetSelected(GetItemByTAG(tag_val)); }
 void CUIListBox::SetSelectedText(LPCSTR txt) { SetSelected(GetItemByText(txt)); }
-int CUIListBox::GetIdxByTAG(u32 tag_val)
-{
-    int result = -1;
-
-    for (auto it = m_pad->GetChildWndList().begin(); m_pad->GetChildWndList().end() != it; ++it)
-    {
-        CUIListBoxItem* item = smart_cast<CUIListBoxItem*>(*it);
-        if (item)
-        {
-            if (result == -1)
-                result = 0;
-            else
-                ++result;
-
-            if (item->GetTAG() == tag_val)
-                break;
-        }
-    }
-    return result;
-}
 
 CUIListBoxItem* CUIListBox::GetItemByTAG(u32 tag_val)
 {
@@ -281,7 +209,6 @@ CUIListBoxItem* CUIListBox::GetItemByText(LPCSTR txt)
 void CUIListBox::SetItemHeight(float h) { m_def_item_height = h; }
 float CUIListBox::GetItemHeight() { return m_def_item_height; }
 void CUIListBox::SetTextColor(u32 color) { m_text_color = color; }
-u32 CUIListBox::GetTextColor() { return m_text_color; }
 void CUIListBox::SetFont(CGameFont* pFont) { m_pFont = pFont; }
 CGameFont* CUIListBox::GetFont() { return m_pFont; }
 float CUIListBox::GetLongestLength()

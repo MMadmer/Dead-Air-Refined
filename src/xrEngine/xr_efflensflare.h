@@ -67,7 +67,6 @@ public:
     void OnDeviceDestroy();
 
     void ed_show_params(); // ImGui editor
-    void save(CInifile* config) const;
 };
 
 class CLensFlare

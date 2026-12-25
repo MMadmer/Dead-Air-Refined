@@ -138,35 +138,6 @@ bool COMotion::Load(IReader& F)
     return true;
 }
 
-void COMotion::CreateKey(float t, const Fvector& P, const Fvector& R) const
-{
-    envs[ctPositionX]->InsertKey(t, P.x);
-    envs[ctPositionY]->InsertKey(t, P.y);
-    envs[ctPositionZ]->InsertKey(t, P.z);
-    envs[ctRotationH]->InsertKey(t, R.y);
-    envs[ctRotationP]->InsertKey(t, R.x);
-    envs[ctRotationB]->InsertKey(t, R.z);
-}
-void COMotion::DeleteKey(float t) const
-{
-    envs[ctPositionX]->DeleteKey(t);
-    envs[ctPositionY]->DeleteKey(t);
-    envs[ctPositionZ]->DeleteKey(t);
-    envs[ctRotationH]->DeleteKey(t);
-    envs[ctRotationP]->DeleteKey(t);
-    envs[ctRotationB]->DeleteKey(t);
-}
-
-int COMotion::KeyCount() const { return int(envs[ctPositionX]->keys.size()); }
-
-void COMotion::FindNearestKey(float t, float& mn, float& mx, float eps) const
-{
-    KeyIt min_k;
-    KeyIt max_k;
-    envs[ctPositionX]->FindNearestKey(t, min_k, max_k, eps);
-    mn = (min_k != envs[ctPositionX]->keys.end()) ? (*min_k)->time : t;
-    mx = (max_k != envs[ctPositionX]->keys.end()) ? (*max_k)->time : t;
-}
 float COMotion::GetLength(float* mn, float* mx) const
 {
     float ln, len = 0.f;
@@ -175,63 +146,6 @@ float COMotion::GetLength(float* mn, float* mx) const
             len = ln;
     return len;
 }
-BOOL COMotion::ScaleKeys(float from_time, float to_time, float scale_factor) const
-{
-    BOOL bRes = true;
-    for (size_t ch = 0; ch < ctMaxChannel; ch++)
-        if (false == (bRes = envs[ch]->ScaleKeys(from_time, to_time, scale_factor, 1.f / fFPS)))
-            break;
-    return bRes;
-}
-BOOL COMotion::NormalizeKeys(float from_time, float to_time, float speed)
-{
-    if (to_time < from_time)
-        return false;
-    CEnvelope* E = Envelope(ctPositionX);
-    float new_tm = 0;
-    float t0 = E->keys.front()->time;
-    xr_vector<float> tms;
-    tms.push_back(t0);
-    for (KeyIt it = E->keys.begin() + 1; it != E->keys.end(); ++it)
-    {
-        if ((*it)->time > from_time)
-        {
-            if ((*it)->time < to_time + EPS)
-            {
-                float dist = 0;
-                Fvector PT, T, R;
-                _Evaluate(t0, PT, R);
-                for (float tm = t0 + 1.f / fFPS; tm <= (*it)->time; tm += EPS_L)
-                {
-                    _Evaluate(tm, T, R);
-                    dist += PT.distance_to(T);
-                    PT.set(T);
-                }
-                new_tm += dist / speed;
-                t0 = (*it)->time;
-                tms.push_back(new_tm);
-            }
-            else
-            {
-                float dt = (*it)->time - t0;
-                t0 = (*it)->time;
-                new_tm += dt;
-                tms.push_back(new_tm);
-            }
-        }
-    }
-    for (size_t ch = 0; ch < ctMaxChannel; ch++)
-    {
-        E = Envelope(EChannelType(ch));
-        auto f_it = tms.begin();
-        VERIFY(tms.size() == E->keys.size());
-        for (KeyIt k_it = E->keys.begin(); k_it != E->keys.end(); ++k_it, ++f_it)
-            (*k_it)->time = *f_it;
-    }
-
-    return true;
-}
-
 CSMotion::CSMotion() : CCustomMotion()
 {
     mtype = mtSkeleton;
@@ -266,75 +180,6 @@ void CSMotion::Clear()
             xr_delete(bm_it->envs[ch]);
     }
     bone_mots.clear();
-}
-
-st_BoneMotion* CSMotion::FindBoneMotion(shared_str name)
-{
-    for (auto bm_it = bone_mots.begin(); bm_it != bone_mots.end(); ++bm_it)
-        if (bm_it->name.equal(name))
-            return &*bm_it;
-    return nullptr;
-}
-
-void CSMotion::add_empty_motion(shared_str const& bone_id)
-{
-    VERIFY(!FindBoneMotion(bone_id));
-
-    st_BoneMotion motion;
-
-    motion.SetName(bone_id.c_str());
-    // flRKeyAbsent = (1<<1),
-    motion.m_Flags.assign(1 << 1);
-
-    for (size_t ch = 0; ch < ctMaxChannel; ch++)
-    {
-        motion.envs[ch] = xr_new<CEnvelope>();
-        // motion.envs[ch];
-    }
-
-    bone_mots.push_back(motion);
-}
-
-void CSMotion::CopyMotion(CSMotion* source)
-{
-    Clear();
-
-    iFrameStart = source->iFrameStart;
-    iFrameEnd = source->iFrameEnd;
-    fFPS = source->fFPS;
-    st_BoneMotion* src;
-    st_BoneMotion* dest;
-    bone_mots.resize(source->bone_mots.size());
-    for (size_t i = 0; i < bone_mots.size(); i++)
-    {
-        dest = &bone_mots[i];
-        src = &source->bone_mots[i];
-        for (size_t ch = 0; ch < ctMaxChannel; ch++)
-            dest->envs[ch] = xr_new<CEnvelope>(src->envs[ch]);
-    }
-}
-
-void CSMotion::_Evaluate(int bone_idx, float t, Fvector& T, Fvector& R)
-{
-    VERIFY(bone_idx < (int)bone_mots.size());
-    CEnvelope** envs = bone_mots[bone_idx].envs;
-    T.x = envs[ctPositionX]->Evaluate(t);
-    T.y = envs[ctPositionY]->Evaluate(t);
-    T.z = envs[ctPositionZ]->Evaluate(t);
-
-    R.y = envs[ctRotationH]->Evaluate(t);
-    R.x = envs[ctRotationP]->Evaluate(t);
-    R.z = envs[ctRotationB]->Evaluate(t);
-}
-
-void CSMotion::WorldRotate(int boneId, float h, float p, float b)
-{
-    R_ASSERT((boneId >= 0) && (boneId < (int)bone_mots.size()));
-    st_BoneMotion& BM = bone_mots[boneId];
-
-    BM.envs[ctRotationH]->RotateKeys(h);
-    BM.envs[ctRotationP]->RotateKeys(p);
-    BM.envs[ctRotationB]->RotateKeys(b);
 }
 
 void CSMotion::SaveMotion(const char* buf)
@@ -471,49 +316,6 @@ bool CSMotion::Load(IReader& F)
     return true;
 }
 
-void CSMotion::Optimize()
-{
-    for (auto bm_it = bone_mots.begin(); bm_it != bone_mots.end(); ++bm_it)
-    {
-        for (size_t ch = 0; ch < ctMaxChannel; ch++)
-            bm_it->envs[ch]->Optimize();
-    }
-}
-
-void CSMotion::SortBonesBySkeleton(BoneVec& bones)
-{
-    BoneMotionVec new_bone_mots;
-    for (auto b_it = bones.begin(); b_it != bones.end(); ++b_it)
-    {
-        st_BoneMotion* BM = FindBoneMotion((*b_it)->Name());
-        // previously there was R_ASSERT(BM) (for use with plugins only)
-        if (!BM)
-        {
-            CBone* B = *(b_it);
-            bone_mots.push_back(st_BoneMotion());
-            st_BoneMotion& bm0 = bone_mots[0];
-            st_BoneMotion& bm = bone_mots.back();
-            bm.SetName(B->Name().c_str());
-            bm.m_Flags.assign(bm0.m_Flags);
-
-            for (size_t ch = 0; ch < ctMaxChannel; ++ch)
-            {
-                bm.envs[ch] = xr_new<CEnvelope>();
-            }
-            bm.envs[ctPositionX]->InsertKey(0.0f, B->Offset().x);
-            bm.envs[ctPositionY]->InsertKey(0.0f, B->Offset().y);
-            bm.envs[ctPositionZ]->InsertKey(0.0f, B->Offset().z);
-            bm.envs[ctRotationH]->InsertKey(0.0f, B->Rotate().x);
-            bm.envs[ctRotationP]->InsertKey(0.0f, B->Rotate().y);
-            bm.envs[ctRotationB]->InsertKey(0.0f, B->Rotate().z);
-            BM = &bm;
-        };
-        new_bone_mots.push_back(*BM);
-    }
-    bone_mots.clear();
-    bone_mots = std::move(new_bone_mots);
-}
-
 void SAnimParams::Set(float start_frame, float end_frame, float fps)
 {
     min_t = start_frame / fps;
@@ -600,22 +402,4 @@ bool CClip::Load(IReader& F)
 }
 //------------------------------------------------------------------------------
 
-bool CClip::Equal(CClip* c) const
-{
-    if (!name.equal(c->name))
-        return false;
-    if (!cycles[0].equal(c->cycles[0]))
-        return false;
-    if (!cycles[1].equal(c->cycles[1]))
-        return false;
-    if (!cycles[2].equal(c->cycles[2]))
-        return false;
-    if (!cycles[3].equal(c->cycles[3]))
-        return false;
-    if (!fx.equal(c->fx))
-        return false;
-    if (length != c->length)
-        return false;
-    return true;
-}
 //------------------------------------------------------------------------------

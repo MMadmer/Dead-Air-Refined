@@ -30,10 +30,6 @@ void CRenderTarget::accum_point_geom_create()
 
 void CRenderTarget::accum_point_geom_destroy()
 {
-#ifdef DEBUG
-    _SHOW_REF("g_accum_point_ib", &g_accum_point_ib);
-    _SHOW_REF("g_accum_point_vb", &g_accum_point_vb);
-#endif
     g_accum_point_ib.Release();
     g_accum_point_vb.Release();
 }

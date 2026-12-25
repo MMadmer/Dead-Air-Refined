@@ -182,8 +182,6 @@ int community_of(const IGameObject* object)
     return stalker ? community_of(*stalker) : -1;
 }
 
-u16 leader(const SquadState& squad) { return squad.leader; }
-
 bool is_leader(const CAI_Stalker& npc)
 {
     const SquadState* squad = squad_of(npc);

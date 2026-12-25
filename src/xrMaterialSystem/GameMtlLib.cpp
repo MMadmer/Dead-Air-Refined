@@ -4,17 +4,6 @@
 
 CGameMtlLibrary GMLib;
 
-#ifdef DEBUG
-const char* SGameMtlPair::dbg_Name() const
-{
-    static string256 nm;
-    const SGameMtl* M0 = GMLib.GetMaterialByID(GetMtl0());
-    const SGameMtl* M1 = GMLib.GetMaterialByID(GetMtl1());
-    xr_sprintf(nm, sizeof(nm), "Pair: %s - %s", M0->m_Name.c_str(), M1->m_Name.c_str());
-    return nm;
-}
-#endif
-
 bool assign_default_acoustics(const shared_str& material, SGameMtl::MtlAcoustics& acoustics)
 {
     using entry_type = std::tuple<shared_str, SGameMtl::MtlAcoustics>;

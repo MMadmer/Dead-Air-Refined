@@ -79,9 +79,6 @@ protected:
     IGameObject* Parent;
     // Geometric (transformation)
     svector<GameObjectSavedPosition, 4> PositionStack;
-#ifdef DEBUG
-    u32 dbg_update_cl;
-#endif
     u32 dwFrame_UpdateCL;
     std::atomic<u32> m_drawn_frame{ u32(-3) }; // a view of this frame drew it
 
@@ -112,15 +109,8 @@ public:
     CGameObject();
     virtual ~CGameObject();
 // XXX: review
-#ifdef DEBUG
-    virtual u32 GetDbgUpdateFrame() const override { return dbg_update_cl; }
-    virtual void SetDbgUpdateFrame(u32 value) override { dbg_update_cl = value; }
-#endif
     virtual u32 GetUpdateFrame() const override { return dwFrame_UpdateCL; }
     virtual void SetUpdateFrame(u32 value) override { dwFrame_UpdateCL = value; }
-#ifdef DEBUG
-    virtual void DBGGetProps(GameObjectProperties& p) const override { p = Props; }
-#endif
     virtual void MakeMeCrow() override;
     virtual bool AlwaysTheCrow() override { return FALSE; }
     // Network
@@ -274,16 +264,10 @@ public:
     virtual bool UsedAI_Locations() override;
     virtual bool TestServerFlag(u32 Flag) const override;
     virtual bool can_validate_position_on_spawn() override { return true; }
-#ifdef DEBUG
-    virtual void OnRender() override;
-#endif
     virtual void reinit() override;
     virtual void reload(LPCSTR section) override;
     ///////////////////// network /////////////////////////////////////////
     virtual bool object_removed() const override { return m_bObjectRemoved; }
-#ifdef DEBUG
-    virtual void dbg_DrawSkeleton() override;
-#endif
     ///////////////////////////////////////////////////////////////////////
     virtual const SRotation Orientation() const override
     {

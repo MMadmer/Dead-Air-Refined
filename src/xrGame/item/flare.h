@@ -23,10 +23,8 @@ private:
     LightFixture m_light;
     CParticlesObject* m_pFlareParticles;
     float m_work_time_sec;
-    void SwitchOn();
     void SwitchOff();
     void FirePoint(Fvector&);
-    Fmatrix LightPlace();
     void ParticlesMatrix(Fmatrix&);
 
 public:
@@ -40,7 +38,5 @@ public:
 
     void UpdateXForm() override;
 
-    void ActivateFlare();
     void DropFlare();
-    bool IsFlareActive();
 };

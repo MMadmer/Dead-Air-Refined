@@ -376,16 +376,12 @@ public:
     void w_float(pcstr S, pcstr L, float V, pcstr comment = nullptr);
     void w_fcolor(pcstr S, pcstr L, const Fcolor& V, pcstr comment = nullptr);
     void w_color(pcstr S, pcstr L, u32 V, pcstr comment = nullptr);
-    void w_ivector2(pcstr S, pcstr L, const Ivector2& V, pcstr comment = nullptr);
-    void w_ivector3(pcstr S, pcstr L, const Ivector3& V, pcstr comment = nullptr);
-    void w_ivector4(pcstr S, pcstr L, const Ivector4& V, pcstr comment = nullptr);
     void w_fvector2(pcstr S, pcstr L, const Fvector2& V, pcstr comment = nullptr);
     void w_fvector3(pcstr S, pcstr L, const Fvector3& V, pcstr comment = nullptr);
     void w_fvector4(pcstr S, pcstr L, const Fvector4& V, pcstr comment = nullptr);
     void w_bool(pcstr S, pcstr L, bool V, pcstr comment = nullptr);
 
     void remove_line(pcstr S, pcstr L);
-    void remove_include(pcstr include);
 };
 
 #define READ_IF_EXISTS(ltx, method, section, name, default_value) \

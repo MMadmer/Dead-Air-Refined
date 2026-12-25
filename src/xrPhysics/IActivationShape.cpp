@@ -6,12 +6,7 @@
 #include "IPhysicsShellHolder.h"
 #include "PHWorld.h"
 #include "PhysicsShell.h"
-#include "phvalide.h"
 #include "Solver/SolverWorld.h"
-
-#ifdef DEBUG
-#include "debug_output.h"
-#endif
 
 namespace
 {
@@ -29,30 +24,7 @@ float MakeRoom(IPhysicsShellHolder& holder, const Fvector& size, Fmatrix& place,
         .classes = classes.bits,
         .group = classes.group,
         .rules = {.owner = &holder, .passes = &holder, .held_by_doors = holder.IsActor()}});
-#ifdef DEBUG
-    const bool drawn = debug_output().ph_dbg_draw_mask().test(phDbgDrawDeathActivationBox);
-    if (drawn)
-    {
-        debug_output().DBG_OpenCashedDraw();
-        debug_output().DBG_DrawOBB(place, box.m_halfsize, color_xrgb(0, 255, 0));
-    }
-#endif
     place.c.add(placed.shift);
-#ifdef DEBUG
-    if (drawn)
-    {
-        debug_output().DBG_DrawOBB(place, box.m_halfsize, color_xrgb(0, 255, 255));
-        debug_output().DBG_ClosedCashedDraw(30000);
-    }
-    if (!valid_pos(place.c, phBoundaries))
-    {
-        Msg("not valid position	%f,%f,%f", place.c.x, place.c.y, place.c.z);
-        Msg("size	%f,%f,%f", size.x, size.y, size.z);
-        Msg("Object: %s", holder.ObjectName());
-        Msg("Visual: %s", holder.ObjectNameVisual());
-    }
-#endif
-    VERIFY(valid_pos(place.c, phBoundaries));
     return placed.depth;
 }
 

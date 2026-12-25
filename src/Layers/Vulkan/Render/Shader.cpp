@@ -149,16 +149,4 @@ u32 STextureList::find_texture_stage(const shared_str& TexName) const
     VERIFY3(false, "Couldn't find texture stage", TexName.c_str());
     return 0;
 }
-
-void STextureList::create_texture(u32 stage, pcstr textureName, bool overrideIfExists)
-{
-    for (auto& loader : *this)
-    {
-        if (loader.first == stage && (!loader.second || overrideIfExists))
-        {
-            //  Assign correct texture
-            loader.second.create(textureName);
-        }
-    }
-}
 } // namespace xray::render

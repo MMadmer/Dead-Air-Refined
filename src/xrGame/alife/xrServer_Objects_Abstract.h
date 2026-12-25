@@ -66,7 +66,6 @@ public:
     void motion_read(NET_Packet& P);
     void motion_write(NET_Packet& P);
 
-    void set_motion(LPCSTR name);
     LPCSTR get_motion() const { return motion_name.c_str(); }
 
     virtual CSE_Motion* motion() = 0;

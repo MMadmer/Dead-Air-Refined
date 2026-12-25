@@ -32,14 +32,7 @@ public:
     virtual ~CALifeOnlineOfflineGroupBrain();
 
 public:
-    void on_state_write(NET_Packet& packet);
-    void on_state_read(NET_Packet& packet);
-    void on_register();
-    void on_unregister();
     void on_location_change();
-    void on_switch_online();
-    void on_switch_offline();
-
 public:
     void update();
 

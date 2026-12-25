@@ -293,7 +293,6 @@ target_sources_grouped(
     TARGET xrAICore
     NAME "Kernel"
     FILES
-    pch.cpp
     pch.hpp
 )
 

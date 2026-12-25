@@ -237,8 +237,7 @@ console command's name or range, or an exported Lua name.
 | 5 - monsters | partly - the duplicated-work sites; the rest needs a profiler |
 | 6 - foot IK | not done - see "What is left" |
 
-Measured results are recorded per stage in the sections above as they land, and
-the raw benchmark output under `tools/qa/optimization/results/`.
+Measured results are recorded per stage in the sections above as they land.
 
 ### Measured
 
@@ -482,7 +481,7 @@ is here so the next person does not spend the afternoon finding it out again.
 
 **Where the frame stands after this pass:** 66.83 -> ~70 FPS on `l01_escape`, **+4.6%**, from four
 changes in two files and two shaders. The screenshot next to each profile
-(`tools/qa/optimization/profiles/<label>.jpg`) is how the claim is checked, not how it is made.
+(`<label>.jpg` beside the profile's text) is how the claim is checked, not how it is made.
 
 ### Stage 7, fifth pass - the constant-table switch
 
@@ -729,9 +728,6 @@ prints what a way costs in all, its longest slice, its slices, and its length ag
 figures are not taken yet.
 
 **Not done, on purpose.**
-- *AVX2 paths.* The build stays SSE2 (`PROJECT_RULES.md`: no processor that ran the game is dropped), and run-time
-  dispatch costs a file and a flag, but no engine function holds more than 0.7 % of the processor's time: the
-  driver and command recording do. There is nothing for a second code path to win.
 - *Compressing the game's textures.* 6.35 GB of the content are ours and lie uncompressed in the archives; zstd would
   take about 1.9 GB off the disk, cost every load the unpacking and every player the download again.
 - *The driver's mirror of video memory.* The process's commit counts every device-local allocation of an NVIDIA card a

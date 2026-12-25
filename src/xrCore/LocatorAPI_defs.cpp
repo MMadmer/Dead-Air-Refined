@@ -91,11 +91,6 @@ pcstr FS_Path::_update(string_path& dest, pcstr src) const
     strconcat(sizeof(dest), dest, m_Path, temp);
     return xr_strlwr(dest);
 }
-void FS_Path::rescan_path_cb()
-{
-    m_Flags.set(flNeedRescan, true);
-    FS.m_Flags.set(CLocatorAPI::flNeedRescan, true);
-}
 
 bool PatternMatch(pcstr s, pcstr mask)
 {

@@ -20,10 +20,6 @@
 #include "alife/xrServer_Object_Base.h"
 #include "xrCDB/ICollisionForm.h"
 
-#ifdef DEBUG
-#include "object/debug_renderer.h"
-#endif
-
 //Alundaio
 BOOL g_ai_die_in_anomaly = 0;
 //-Alundaio
@@ -81,63 +77,3 @@ bool CSpaceRestrictor::inside(const Fsphere& sphere) const
 }
 
 bool CSpaceRestrictor::UsedAI_Locations() { return (FALSE); }
-#ifdef DEBUG
-
-#include "place/CustomZone.h"
-#include "xrUICore/ui_base.h"
-
-extern Flags32 dbg_net_Draw_Flags;
-
-void CSpaceRestrictor::OnRender()
-{
-    if (!bDebug)
-        return;
-    if (!(dbg_net_Draw_Flags.is_any(dbg_draw_customzone)))
-        return;
-    GEnv.DRender->OnFrameEnd();
-    u32 Color = 0;
-    CCustomZone* custom_zone = smart_cast<CCustomZone*>(this);
-    if (custom_zone && custom_zone->IsEnabled())
-        Color = color_xrgb(0, 255, 255);
-    else
-        Color = color_xrgb(255, 0, 0);
-
-    Level().debug_renderer().draw_volume(XFORM(), static_cast<const CCF_Shape*>(GetCForm())->volume(), Color);
-
-    if (Level().CurrentViewEntity()->Position().distance_to(XFORM().c) < 100.0f)
-    {
-        // DRAW name
-
-        Fmatrix res;
-        res.mul(Device.mFullTransform, XFORM());
-
-        Fvector4 v_res;
-
-        float delta_height = 0.f;
-
-        // get up on 2 meters
-        Fvector shift;
-        static float gx = 0.0f;
-        static float gy = 2.0f;
-        static float gz = 0.0f;
-        shift.set(gx, gy, gz);
-        res.transform(v_res, shift);
-
-        // check if the object in sight
-        if (v_res.z < 0 || v_res.w < 0)
-            return;
-        if (v_res.x < -1.f || v_res.x > 1.f || v_res.y < -1.f || v_res.y > 1.f)
-            return;
-
-        // get real (x,y)
-        float x = (1.f + v_res.x) / 2.f * (Device.dwWidth);
-        float y = (1.f - v_res.y) / 2.f * (Device.dwHeight) - delta_height;
-
-        UI().Font().pFontMedium->SetColor(0xffff0000);
-        UI().Font().pFontMedium->OutSet(x, y -= delta_height);
-        UI().Font().pFontMedium->OutNext(Name());
-        if (const CCustomZone* zone = cast_custom_zone())
-            UI().Font().pFontMedium->OutNext(name_of(zone->Life().phase()));
-    }
-}
-#endif

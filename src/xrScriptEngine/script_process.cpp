@@ -17,9 +17,6 @@ string4096 g_ca_stdout; // XXX: allocate dynamically for each CScriptEngine inst
 CScriptProcess::CScriptProcess(CScriptEngine* scriptEngine, shared_str name, shared_str scripts) : m_name(name)
 {
     this->scriptEngine = scriptEngine;
-#ifdef DEBUG
-    Msg("* Initializing %s script process", m_name.c_str());
-#endif
     string256 I;
     for (u32 i = 0, n = _GetItemCount(scripts.c_str()); i < n; i++)
         add_script(_GetItem(scripts.c_str(), i, I), false, false);
@@ -70,15 +67,6 @@ void CScriptProcess::update()
         scriptEngine->script_log(LuaMessageType::Info, "%s", g_ca_stdout);
         fflush(stderr);
     }
-#if defined(DEBUG)
-    try
-    {
-        lua_gc(scriptEngine->lua(), LUA_GCSTEP, 0);
-    }
-    catch (...)
-    {
-    }
-#endif
 }
 
 void CScriptProcess::add_script(LPCSTR script_name, bool do_string, bool reload)

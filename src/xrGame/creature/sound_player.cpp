@@ -16,10 +16,6 @@
 #include "creature/sound_collection_storage.h"
 #include "Common/object_broker.h"
 
-#ifdef DEBUG
-#include "base/ai/stalker/ai_stalker_space.h"
-#endif
-
 CSoundPlayer::CSoundPlayer(IGameObject* object)
 {
     VERIFY(object);
@@ -90,11 +86,6 @@ bool CSoundPlayer::check_sound_legacy(u32 internal_type) const
     SOUND_COLLECTIONS::const_iterator J = m_sounds.find(internal_type);
     if (m_sounds.end() == J)
     {
-#ifdef DEBUG
-        GEnv.ScriptEngine->script_log(LuaMessageType::Message,
-            "Can't find sound with internal type %d (sound_script = %d)", internal_type,
-            StalkerSpace::eStalkerSoundScript);
-#endif
         return (false);
     }
 
@@ -138,20 +129,6 @@ void CSoundPlayer::update_playing_sounds()
     }
 }
 
-bool CSoundPlayer::need_bone_data() const
-{
-    xr_vector<CSoundSingle>::const_iterator I = m_playing_sounds.begin();
-    xr_vector<CSoundSingle>::const_iterator E = m_playing_sounds.end();
-    for (; I != E; ++I)
-    {
-        if ((*I).m_sound->_feedback())
-            return (true);
-        else if (!(*I).started() && (Device.dwTimeGlobal >= (*I).m_start_time))
-            return (true);
-    }
-    return (false);
-}
-
 void CSoundPlayer::play(
     u32 internal_type, u32 max_start_time, u32 min_start_time, u32 max_stop_time, u32 min_stop_time, u32 id)
 {
@@ -163,10 +140,6 @@ void CSoundPlayer::play(
     CSoundCollectionParamsFull& sound = (*I).second.first;
     if ((*I).second.second->m_sounds.empty())
     {
-#ifdef DEBUG
-        Msg("- There are no sounds in sound collection \"%s\" with internal type %d (sound_script = %d)",
-            sound.m_sound_prefix.c_str(), internal_type, StalkerSpace::eStalkerSoundScript);
-#endif
         return;
     }
 
@@ -243,23 +216,10 @@ CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& p
             if (ref_sound* sound = add(params.m_type, name.c_str()))
                 m_sounds.push_back(sound);
     }
-#ifdef DEBUG
-    if (m_sounds.empty())
-        Msg("- There are no sounds with prefix %s", params.m_sound_prefix.c_str());
-#endif
 }
 
 CSoundPlayer::CSoundCollection::~CSoundCollection()
 {
-#ifdef DEBUG
-    xr_vector<ref_sound*>::iterator I = m_sounds.begin();
-    xr_vector<ref_sound*>::iterator E = m_sounds.end();
-    for (; I != E; ++I)
-    {
-        VERIFY(*I);
-        VERIFY(!(*I)->_feedback());
-    }
-#endif
     delete_data(m_sounds);
 }
 

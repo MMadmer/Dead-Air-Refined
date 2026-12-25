@@ -107,15 +107,6 @@ class CALifeSmartTerrainTask;
     DEFINE_LUA_WRAPPER_METHOD_0(bfUseful, bool)
 
 template <typename T>
-struct CWrapperPure : public T, public luabind::wrap_base
-{
-    using inherited = T;
-    using self_type = CWrapperPure<T>;
-    CWrapperPure(LPCSTR section) : inherited(section) {}
-    INHERIT_PURE;
-};
-
-template <typename T>
 struct CWrapperAbstract : public T, public luabind::wrap_base
 {
     using inherited = T;

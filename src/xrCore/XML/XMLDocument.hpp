@@ -45,26 +45,19 @@ public:
 
     int ReadInt(pcstr path, const size_t index, const int default_int_val) const;
     int ReadInt(CONST_XML_NODE start_node, pcstr path, const size_t index, const int default_int_val) const;
-    int ReadInt(CONST_XML_NODE node, const int default_int_val) const;
 
     float ReadFlt(pcstr path, const size_t index, float default_flt_val) const;
     float ReadFlt(CONST_XML_NODE start_node, pcstr path, const size_t index, float default_flt_val) const;
-    float ReadFlt(CONST_XML_NODE node, float default_flt_val) const;
 
     pcstr ReadAttrib(pcstr path, const size_t index, pcstr attrib, pcstr default_str_val = "") const;
     pcstr ReadAttrib(CONST_XML_NODE start_node, pcstr path, const size_t index, pcstr attrib, pcstr default_str_val = "") const;
     pcstr ReadAttrib(CONST_XML_NODE node, pcstr attrib, pcstr default_str_val) const;
 
     int ReadAttribInt(pcstr path, const size_t index, pcstr attrib, int default_int_val = 0) const;
-    int ReadAttribInt(CONST_XML_NODE start_node, pcstr path, const size_t index, pcstr attrib, const int default_int_val = 0) const;
     int ReadAttribInt(CONST_XML_NODE node, pcstr attrib, const int default_int_val) const;
 
     float ReadAttribFlt(pcstr path, const size_t index, pcstr attrib, const float default_flt_val = 0.0f) const;
-    float ReadAttribFlt(CONST_XML_NODE start_node, pcstr path, const size_t index, pcstr attrib, const float default_flt_val = 0.0f) const;
     float ReadAttribFlt(CONST_XML_NODE node, pcstr attrib, const float default_flt_val = 0.0f) const;
-
-    XML_NODE SearchForAttribute(pcstr path, const size_t index, pcstr tag_name, pcstr attrib, pcstr attrib_value_pattern) const;
-    XML_NODE SearchForAttribute(CONST_XML_NODE start_node, pcstr tag_name, pcstr attrib, pcstr attrib_value_pattern) const;
 
     //возвращает количество узлов с заданым именем
     int GetNodesNum(pcstr path, const size_t index, pcstr tag_name) const;

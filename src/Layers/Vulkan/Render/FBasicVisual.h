@@ -64,10 +64,6 @@ struct VisualDraw
 class dxRender_Visual : public IRenderVisual
 {
 public:
-#ifdef DEBUG
-    shared_str dbg_name;
-    shared_str getDebugName() override { return dbg_name; }
-#endif
 public:
     // Common data for rendering
     u32 Type; // visual's type

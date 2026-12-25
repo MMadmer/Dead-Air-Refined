@@ -61,7 +61,4 @@ struct SHit
     float armor_piercing;
     bool add_wound;
     bool aim_bullet;
-#ifdef DEBUG
-    void _dump();
-#endif
 };

@@ -133,9 +133,6 @@ void CAI_Space::RestartScriptEngine()
     }
 
     SetupScriptEngine();
-#ifdef DEBUG
-    get_moving_objects().clear();
-#endif // DEBUG
 
     if (GEnv.ScriptEngine != nullptr)
     {
@@ -149,12 +146,6 @@ void CAI_Space::load(LPCSTR level_name)
 
     unload(true);
 
-#ifdef DEBUG
-    Memory.mem_compact();
-    u32 mem_usage = Memory.mem_usage();
-    CTimer timer;
-    timer.Start();
-#endif
     AISpaceBase::Load(level_name);
     // waypoint paths modules drew for this level join the shipped ones, now that there
     // is a navmesh to snap their points to (XMS world, [path:*] in the spawn layers)
@@ -163,11 +154,6 @@ void CAI_Space::load(LPCSTR level_name)
     m_moving_objects->on_level_load();
 
     m_doors_manager.reset(xr_new<::doors::manager>(level_graph().header().box()));
-
-#ifdef DEBUG
-    Msg("* Loading ai space is successfully completed (%.3fs, %7.3f Mb)", timer.GetElapsed_sec(),
-        float(Memory.mem_usage() - mem_usage) / 1048576.0);
-#endif
 }
 
 void CAI_Space::unload(bool reload)

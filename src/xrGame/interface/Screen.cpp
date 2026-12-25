@@ -62,9 +62,6 @@ collide::rq_result looked_at() { return HUD().GetCurrentRayQuery(); }
 void show_crosshair(const bool shown) { HUD().ShowCrosshair(shown); }
 
 void spread_crosshair(const float dispersion) { HUD().SetCrosshairDisp(dispersion, 0.02f); }
-#ifdef DEBUG
-void spread_first_bullet(const float dispersion) { HUD().SetFirstBulletCrosshairDisp(dispersion); }
-#endif
 void close_crosshair() { HUD().SetCrosshairDisp(0.f); }
 bool shows_damage() { return g_dar_damage_indicator; }
 void mark_damage(const Fvector& from, const float lost) { HUD().DamageMarked(from, lost); }

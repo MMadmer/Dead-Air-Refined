@@ -94,8 +94,6 @@ xray_game_module(xrGameInterface
     ui/UIContentWnd.h
     ui/UIDamageIndicator.cpp
     ui/UIDamageIndicator.h
-    ui/UIDebugFonts.cpp
-    ui/UIDebugFonts.h
     ui/UIDebugMenuWnd.cpp
     ui/UIDebugMenuWnd.h
     ui/UIDialogWnd.cpp
@@ -178,8 +176,6 @@ xray_game_module(xrGameInterface
     ui/UINewsItemWnd.h
     ui/UIOutfitInfo.cpp
     ui/UIOutfitInfo.h
-    ui/UIOutfitSlot.cpp
-    ui/UIOutfitSlot.h
     ui/UIPadKeyboard.cpp
     ui/UIPadKeyboard.h
     ui/UIPdaLayout.cpp

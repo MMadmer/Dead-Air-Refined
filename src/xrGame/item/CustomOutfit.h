@@ -73,7 +73,6 @@ public:
 
     u32 ef_equipment_type() const override;
     bool BonePassBullet(int boneID) override;
-    const shared_str& GetFullIconName() const { return m_full_icon_name; }
     u32 get_artefact_count() const { return m_artefact_count; }
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Export(NET_Packet& P) override;

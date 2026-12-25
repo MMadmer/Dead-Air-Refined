@@ -49,11 +49,6 @@
 #include "xrEngine/xr_object_list.h"
 #include "base/alife_space.h"
 
-#ifdef DEBUG
-#include "base/ai_debug.h"
-#include "level/level_debug.h"
-#endif
-
 using namespace MonsterSpace;
 using namespace MonsterSound;
 
@@ -506,20 +501,6 @@ void CBaseMonster::ProcessScripts()
 
     m_force_real_speed = false;
     m_script_processing_active = false;
-
-#ifdef DEBUG
-    if (psAI_Flags.test(aiMonsterDebug))
-    {
-        DBG().object_info(this, this).remove_item(u32(0));
-        DBG().object_info(this, this).remove_item(u32(1));
-        DBG().object_info(this, this).add_item(cName().c_str(), color_xrgb(255, 0, 0), 0);
-        DBG().object_info(this, this).add_item("Under script", color_xrgb(255, 0, 0), 1);
-    }
-    else
-    {
-        DBG().object_info(this, this).clear();
-    }
-#endif
 }
 
 CEntity* CBaseMonster::GetCurrentEnemy()

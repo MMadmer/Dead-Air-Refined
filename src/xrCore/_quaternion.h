@@ -360,11 +360,6 @@ public:
     {
         float Scale0, Scale1, sign;
 
-#ifdef DEBUG
-        if (!(0.0f <= tm && tm <= 1.0f))
-            xrDebug::Fatal(DEBUG_INFO, "Quaternion::slerp - invalid 'tm' arrived: %f", tm);
-#endif
-
         float cosom = (Q0.w * Q1.w) + (Q0.x * Q1.x) + (Q0.y * Q1.y) + (Q0.z * Q1.z);
 
         if (cosom < 0)

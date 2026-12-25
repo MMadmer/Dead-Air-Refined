@@ -13,10 +13,6 @@ class CAI_Stalker;
 IC CStalkerAnimationPair::CStalkerAnimationPair(CAI_Stalker* object)
     : m_step_dependence(false), m_global_animation(false), m_target_matrix(nullptr), m_callback_on_collision(false),
       m_object(object)
-#ifdef DEBUG
-      ,
-      m_object_name("unassigned"), m_animation_type_name("unassigned")
-#endif
 {
     reset();
 }
@@ -35,13 +31,6 @@ IC const MotionID& CStalkerAnimationPair::animation() const { return (m_animatio
 IC const BlendRef& CStalkerAnimationPair::blend() const { return (m_blend); }
 IC void CStalkerAnimationPair::step_dependence(bool value) { m_step_dependence = value; }
 IC bool CStalkerAnimationPair::step_dependence() const { return (m_step_dependence); }
-#ifdef DEBUG
-IC void CStalkerAnimationPair::set_dbg_info(LPCSTR object_name, LPCSTR animation_type_name)
-{
-    m_object_name = object_name;
-    m_animation_type_name = animation_type_name;
-}
-#endif
 
 IC void CStalkerAnimationPair::global_animation(bool global_animation) { m_global_animation = global_animation; }
 IC bool CStalkerAnimationPair::global_animation() const { return (m_global_animation); }

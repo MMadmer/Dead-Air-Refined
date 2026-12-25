@@ -359,6 +359,5 @@ bool CPHCharacter::EndStep()
         m_walker->stand(m_from, m_frame.up);
     }
     m_last_move.sub(m_frame.position, m_from).mul(1.f / fixed_step).sub(m_support.velocity);
-    VERIFY_BOUNDARIES(m_frame.position, phBoundaries, PhysicsRefObject());
     return goes_on && !PhOutOfBoundaries(m_frame.position);
 }

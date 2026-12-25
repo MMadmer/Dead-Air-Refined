@@ -32,12 +32,6 @@ storage::DescriptionPtr storage::description(shared_str const& table_id)
 
 storage::~storage()
 {
-#ifdef DEBUG
-    Descriptions::const_iterator I = m_descriptions.begin();
-    Descriptions::const_iterator E = m_descriptions.end();
-    for (; I != E; ++I)
-        VERIFY((*I)->released());
-#endif // DEBUG
     delete_data(m_descriptions);
 }
 

@@ -4,7 +4,6 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Kernel"
     FILES
-    stdafx.cpp
     StdAfx.h
 )
 
@@ -42,8 +41,6 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Debug"
     FILES
-    debug_output.cpp
-    debug_output.h
 )
 
 target_sources_grouped(

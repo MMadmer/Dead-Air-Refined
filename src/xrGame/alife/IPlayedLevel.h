@@ -22,10 +22,6 @@ public:
     virtual void OnAlifeSimulatorUnLoaded() = 0;
     // The object is gone from the world: nothing on the map shows it.
     virtual void ForgetMarksOf(u16 object_id) = 0;
-#ifdef DEBUG
-    // The object is on the level, though the simulation holds it for one that is not; all of the objects go to the log.
-    [[nodiscard]] virtual bool ShowsUnexpected(u16 object_id) = 0;
-#endif
 
 protected:
     ~IPlayedLevel() = default;

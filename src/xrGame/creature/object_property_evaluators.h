@@ -43,18 +43,6 @@ using CObjectPropertyEvaluatorConst = CPropertyEvaluatorConst<CAI_Stalker>;
 // CObjectPropertyEvaluatorState
 //////////////////////////////////////////////////////////////////////////
 
-class CObjectPropertyEvaluatorState : public CObjectPropertyEvaluatorBase<CWeapon>
-{
-protected:
-    using inherited = CObjectPropertyEvaluatorBase<CWeapon>;
-    u32 m_state;
-    bool m_equality;
-
-public:
-    CObjectPropertyEvaluatorState(CWeapon* item, CAI_Stalker* owner, u32 state, bool equality = true);
-    _value_type evaluate() override;
-};
-
 class CObjectPropertyEvaluatorWeaponHidden : public CObjectPropertyEvaluatorBase<CWeapon>
 {
 protected:

@@ -105,7 +105,6 @@ public:
     virtual void InitAddons() override;
 
     virtual bool Action(u16 cmd, u32 flags) override;
-    bool IsAmmoAvailable();
     [[nodiscard]] bool HaveAmmoInMagazine() const;
     virtual void UnloadMagazine(bool spawn_ammo = true);
 

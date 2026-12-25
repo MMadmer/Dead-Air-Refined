@@ -433,17 +433,6 @@ float CControlAnimationBase::GetAnimSpeed(EMotionAnim anim)
     return (def->Dequantize(def->speed));
 }
 
-bool CControlAnimationBase::IsTurningCurAnim()
-{
-    SAnimItem* item_it = m_anim_storage[cur_anim_info().get_motion()];
-    VERIFY2(item_it, make_string("animation not found in m_anim_storage!"));
-    ;
-
-    if (!fis_zero(item_it->velocity.velocity.angular_real))
-        return true;
-    return false;
-}
-
 bool CControlAnimationBase::IsStandCurAnim()
 {
     SAnimItem* item_it = m_anim_storage[cur_anim_info().get_motion()];
@@ -496,40 +485,6 @@ EAction CControlAnimationBase::GetActionFromPath()
     }
 
     return action;
-}
-
-void CControlAnimationBase::ValidateAnimation()
-{
-    SAnimItem* item_it = m_anim_storage[cur_anim_info().get_motion()];
-
-    bool is_moving_anim = !fis_zero(item_it->velocity.velocity.linear);
-    bool is_moving_on_path = m_object->control().path_builder().is_moving_on_path();
-
-    if (is_moving_on_path && is_moving_anim)
-    {
-        m_object->dir().use_path_direction(cur_anim_info().get_motion() == eAnimDragCorpse);
-        return;
-    }
-
-    if (!is_moving_on_path && is_moving_anim)
-    {
-        cur_anim_info().set_motion(eAnimStandIdle);
-        m_object->move().stop();
-        return;
-    }
-
-    if (is_moving_on_path && !is_moving_anim)
-    {
-        m_object->move().stop();
-        return;
-    }
-
-    if (!m_object->control().direction().is_turning() &&
-        ((cur_anim_info().get_motion() == eAnimStandTurnLeft) || (cur_anim_info().get_motion() == eAnimStandTurnRight)))
-    {
-        cur_anim_info().set_motion(eAnimStandIdle);
-        return;
-    }
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////

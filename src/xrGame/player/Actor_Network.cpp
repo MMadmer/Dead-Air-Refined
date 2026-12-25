@@ -51,11 +51,6 @@
 #include "base/xrMessages.h"
 #include "alife/xrServer_Object_Base.h"
 
-#ifdef DEBUG
-#include "object/debug_renderer.h"
-#include "xrPhysics/phvalide.h"
-#endif
-
 CActor* g_actor = nullptr;
 
 CActor* Actor()
@@ -64,37 +59,6 @@ CActor* Actor()
     return (g_actor);
 };
 
-//--------------------------------------------------------------------
-void CActor::ConvState(u32 mstate_rl, string128* buf)
-{
-    xr_strcpy(*buf, "");
-    if (isActorAccelerated(mstate_rl, IsZoomAimingMode()))
-        xr_strcat(*buf, "Accel ");
-    if (mstate_rl & mcCrouch)
-        xr_strcat(*buf, "Crouch ");
-    if (mstate_rl & mcFwd)
-        xr_strcat(*buf, "Fwd ");
-    if (mstate_rl & mcBack)
-        xr_strcat(*buf, "Back ");
-    if (mstate_rl & mcLStrafe)
-        xr_strcat(*buf, "LStrafe ");
-    if (mstate_rl & mcRStrafe)
-        xr_strcat(*buf, "RStrafe ");
-    if (mstate_rl & mcJump)
-        xr_strcat(*buf, "Jump ");
-    if (mstate_rl & mcFall)
-        xr_strcat(*buf, "Fall ");
-    if (mstate_rl & mcTurn)
-        xr_strcat(*buf, "Turn ");
-    if (mstate_rl & mcLanding)
-        xr_strcat(*buf, "Landing ");
-    if (mstate_rl & mcLLookout)
-        xr_strcat(*buf, "LLookout ");
-    if (mstate_rl & mcRLookout)
-        xr_strcat(*buf, "RLookout ");
-    if (m_movement.JumpKeySpent())
-        xr_strcat(*buf, "+Jumping ");
-};
 //--------------------------------------------------------------------
 void CActor::net_Export(NET_Packet& P) // export to server
 {
@@ -416,176 +380,11 @@ void CActor::load(IReader& input_packet)
     input_packet.r_stringZ(g_quick_use_slots[3], sizeof(g_quick_use_slots[3]));
 }
 
-#ifdef DEBUG
-
-extern Flags32 dbg_net_Draw_Flags;
-void dbg_draw_piramid(Fvector pos, Fvector dir, float size, float xdir, u32 color)
-{
-    Fvector p0, p1, p2, p3, p4;
-    p0.set(size, size, 0.0f);
-    p1.set(-size, size, 0.0f);
-    p2.set(-size, -size, 0.0f);
-    p3.set(size, -size, 0.0f);
-    p4.set(0, 0, size * 4);
-
-    bool Double = false;
-    Fmatrix t;
-    t.identity();
-    if (_valid(dir) && dir.square_magnitude() > 0.01f)
-    {
-        t.k.normalize(dir);
-        Fvector::generate_orthonormal_basis(t.k, t.j, t.i);
-    }
-    else
-    {
-        t.rotateY(xdir);
-        Double = true;
-    }
-    t.c.set(pos);
-
-    if (!Double)
-    {
-        GEnv.DRender->dbg_DrawTRI(t, p0, p1, p4, color);
-        GEnv.DRender->dbg_DrawTRI(t, p1, p2, p4, color);
-        GEnv.DRender->dbg_DrawTRI(t, p2, p3, p4, color);
-        GEnv.DRender->dbg_DrawTRI(t, p3, p0, p4, color);
-    }
-    else
-    {
-
-        Level().debug_renderer().draw_line(t, p0, p1, color);
-        Level().debug_renderer().draw_line(t, p1, p2, color);
-        Level().debug_renderer().draw_line(t, p2, p3, color);
-        Level().debug_renderer().draw_line(t, p3, p0, color);
-
-        Level().debug_renderer().draw_line(t, p0, p4, color);
-        Level().debug_renderer().draw_line(t, p1, p4, color);
-        Level().debug_renderer().draw_line(t, p2, p4, color);
-        Level().debug_renderer().draw_line(t, p3, p4, color);
-    };
-};
-
-void CActor::OnRender_Network()
-{
-    GEnv.DRender->OnFrameEnd();
-
-    //-----------------------------------------------------------------------------------------------------
-    float size = 0.2f;
-
-    //	dbg_draw_piramid(Position(), m_PhysicMovementControl->GetVelocity(), size/2, -r_model_yaw, color_rgba(255, 255,
-    // 255, 255));
-    //-----------------------------------------------------------------------------------------------------
-    if (g_Alive())
-    {
-        IKinematics* V = smart_cast<IKinematics*>(Visual());
-        if (dbg_net_Draw_Flags.test(dbg_draw_actor_alive) && V)
-        {
-            if (this != Level().CurrentViewEntity() || cam_active != eacFirstEye)
-            {
-                CCF_Skeleton* Skeleton = smart_cast<CCF_Skeleton*>(CForm);
-                if (Skeleton)
-                {
-                    for (const SkeletonCollider::Shape& shape : Skeleton->shapes())
-                    {
-                        if (!shape.valid())
-                            continue;
-                        switch (shape.type)
-                        {
-                        case SBoneShape::stBox:
-                        {
-                            Level().debug_renderer().draw_obb(shape.box.frame, shape.box.half, color_rgba(0, 255, 0, 255));
-                        }
-                        break;
-                        case SBoneShape::stCylinder:
-                        {
-                            Fmatrix M;
-                            M.c.set(shape.c_cylinder.m_center);
-                            M.k.set(shape.c_cylinder.m_direction);
-                            Fvector h_size;
-                            h_size.set(shape.c_cylinder.m_radius, shape.c_cylinder.m_radius, shape.c_cylinder.m_height * 0.5f);
-                            Fvector::generate_orthonormal_basis(M.k, M.j, M.i);
-                            Level().debug_renderer().draw_obb(M, h_size, color_rgba(0, 127, 255, 255));
-                        }
-                        break;
-                        case SBoneShape::stSphere:
-                        {
-                            Fmatrix l_ball;
-                            l_ball.scale(shape.s_sphere.R, shape.s_sphere.R, shape.s_sphere.R);
-                            l_ball.translate_add(shape.s_sphere.P);
-                            Level().debug_renderer().draw_ellipse(l_ball, color_rgba(0, 255, 0, 255));
-                        }
-                        break;
-                        };
-                    };
-                }
-            };
-        };
-
-        if (!(dbg_net_Draw_Flags.is_any(dbg_draw_actor_dead)))
-            return;
-
-        dbg_draw_piramid(Position(), character_physics_support()->movement()->GetVelocity(), size, -r_model_yaw,
-            color_rgba(128, 255, 128, 255));
-    }
-    else
-    {
-        if (!(dbg_net_Draw_Flags.is_any(dbg_draw_actor_dead)))
-            return;
-
-        IKinematics* V = smart_cast<IKinematics*>(Visual());
-        if (dbg_net_Draw_Flags.test(dbg_draw_actor_alive) && V)
-        {
-            u16 BoneCount = V->LL_BoneCount();
-            for (u16 i = 0; i < BoneCount; i++)
-            {
-                Fobb BoneOBB = V->LL_GetBox(i);
-                Fmatrix BoneMatrix;
-                BoneOBB.xform_get(BoneMatrix);
-                Fmatrix BoneMatrixRes;
-                BoneMatrixRes.mul(V->LL_GetTransform(i), BoneMatrix);
-                BoneMatrix.mul(XFORM(), BoneMatrixRes);
-                Level().debug_renderer().draw_obb(BoneMatrix, BoneOBB.m_halfsize, color_rgba(0, 255, 0, 255));
-            };
-        };
-
-        if (PHGetSyncItemsNumber() > 2)
-        {
-            const u16 NumBones = PHGetSyncItemsNumber();
-            for (u16 i = 0; i < NumBones; i++)
-            {
-                SPHNetState state;
-                PHGetSyncItem(i)->get_State(state);
-
-                Fmatrix M = Fidentity;
-                M.rotation(state.quaternion);
-                M.translate_add(state.position);
-                Level().debug_renderer().draw_obb(M, Fvector{ 0.2f, 0.1f, 0.1f }, color_rgba(0, 255, 0, 255));
-            }
-        }
-    }
-};
-
-#endif
-
 void CActor::net_Save(NET_Packet& P)
 {
-#ifdef DEBUG
-    u32 pos;
-    Msg("Actor net_Save");
-
-    pos = P.w_tell();
-    inherited::net_Save(P);
-    Msg("inherited::net_Save() : %d", P.w_tell() - pos);
-
-    pos = P.w_tell();
-    m_pPhysics_support->in_NetSave(P);
-    P.w_u16(SavedVehicle());
-    Msg("m_pPhysics_support->in_NetSave() : %d", P.w_tell() - pos);
-#else
     inherited::net_Save(P);
     m_pPhysics_support->in_NetSave(P);
     P.w_u16(SavedVehicle());
-#endif
 }
 
 bool CActor::net_SaveRelevant() { return true; }

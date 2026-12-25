@@ -25,9 +25,6 @@ public:
     bool IsVisibleForZones() override { return false; }
     bool register_schedule() const override { return true; }
     TriggerVolume* cast_trigger_volume() override { return this; }
-#ifdef DEBUG
-    void OnRender() override;
-#endif
 
 protected:
     bool takes(IGameObject*) override { return true; }

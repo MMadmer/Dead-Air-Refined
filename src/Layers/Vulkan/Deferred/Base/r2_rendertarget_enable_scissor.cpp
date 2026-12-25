@@ -5,12 +5,6 @@
 namespace xray::render
 {
 
-bool tri_vs_sphere_intersect(Fvector& SC, float R, Fvector& v0, Fvector& v1, Fvector& v2)
-{
-    Fvector e0, e1;
-    return CDB::TestSphereTri(SC, R, v0, e0.sub(v1, v0), e1.sub(v2, v0));
-}
-
 bool CRenderTarget::enable_scissor(light* L) // true if intersects near plane
 {
 
@@ -31,14 +25,6 @@ bool CRenderTarget::enable_scissor(light* L) // true if intersects near plane
         float p_dist = P.classify(L->spatial.sphere.P) - L->spatial.sphere.R;
         near_intersect = (p_dist <= 0);
     }
-#ifdef DEBUG
-    if (true)
-    {
-        Fsphere S;
-        S.set(L->spatial.sphere.P, L->spatial.sphere.R);
-        dbg_spheres.emplace_back(S, L->color);
-    }
-#endif
 
     return near_intersect;
 }

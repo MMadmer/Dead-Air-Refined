@@ -16,8 +16,6 @@ inline constexpr pcstr da_dxc_shader_folder = "r3\\";
 void da_dxc_init(gvk::Device* device);
 // Engine shaders compile this session (the compiler is loaded and the device is Vulkan).
 bool da_dxc_active();
-// Shader model of the engine shaders (0x60..0x66), 0 without the compiler.
-u32 da_dxc_shader_model();
 // Highest shader model a native pass may target (min(device, DXC)), 0 without the compiler.
 u32 da_dxc_native_model();
 // The highest shader model the loaded DXC targets (0 when dxcompiler.dll does not load); loads it on first use.

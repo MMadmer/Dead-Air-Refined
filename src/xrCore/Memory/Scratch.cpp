@@ -9,10 +9,6 @@ namespace
 constexpr size_t SCRATCH_BLOCK = 256 * 1024;
 // A thread that has closed its scopes holds one block of no more than this.
 constexpr size_t SCRATCH_KEPT = 1024 * 1024;
-
-#ifdef DEBUG
-constexpr int SCRATCH_GIVEN_BACK = 0xDD;
-#endif
 } // namespace
 
 struct alignas(ScratchScope::ALIGNMENT) ScratchScope::Block
@@ -75,9 +71,6 @@ struct ScratchScope::Arena
         while (block != to_block)
         {
             Block* const emptied = std::exchange(block, block->below);
-#ifdef DEBUG
-            std::memset(emptied->begin(), SCRATCH_GIVEN_BACK, emptied->top - emptied->begin());
-#endif
             if (spare && (spare->size > most || (emptied->size <= most && spare->size < emptied->size)))
                 give_up(std::exchange(spare, nullptr));
             if (spare || emptied->size > most)
@@ -85,10 +78,6 @@ struct ScratchScope::Arena
             else
                 spare = emptied;
         }
-#ifdef DEBUG
-        if (block)
-            std::memset(to_top, SCRATCH_GIVEN_BACK, block->top - to_top);
-#endif
         top = to_top;
         end = block ? block->end() : nullptr;
     }

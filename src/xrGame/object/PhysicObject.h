@@ -94,8 +94,6 @@ protected:
     void InitServerObject(CSE_Abstract* po) override;
     virtual void PHObjectPositionUpdate();
 
-    void net_Export_PH_Params(NET_Packet& P, SPHNetState& State, mask_num_items& num_items);
-
     enum EIIFlags
     {
         Fdrop = (1 << 0),

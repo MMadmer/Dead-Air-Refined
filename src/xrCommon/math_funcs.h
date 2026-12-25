@@ -25,6 +25,4 @@ bool angle_lerp(float& c, float t, float s, float dt);
 // Just lerp :) expects normalized angles in range [0..2PI)
 float angle_lerp(float A, float B, float f);
 
-float angle_inertion(float src, float tgt, float speed, float clmp, float dt);
-
 float angle_inertion_var(float src, float tgt, float min_speed, float max_speed, float clmp, float dt);

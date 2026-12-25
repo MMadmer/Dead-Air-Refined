@@ -7,8 +7,6 @@
 
 #include "Layers/Vulkan/Render/dxRenderFactory.h"
 #include "Layers/Vulkan/Render/dxUIRender.h"
-#include "Layers/Vulkan/Render/dxDebugRender.h"
-#include "Layers/Vulkan/Render/DrawUtilities.h"
 
 #include "Include/xrAPI/xrAPI.h"
 #include "Include/xrRender/xrRender.h"
@@ -48,12 +46,7 @@ void Install()
 
     GEnv.Render = &RImplementation;
     GEnv.RenderFactory = &RenderFactoryImpl;
-    GEnv.DU = &DUImpl;
     GEnv.UIRender = &UIRenderImpl;
-#ifdef DEBUG
-    GEnv.DRender = &DebugRenderImpl;
-    rdebug_render->Register();
-#endif
     xrRender_initconsole();
     CrashReporter::SetGpuMemoryProvider(&vulkan_gpu_memory);
     // the loading screen on a thread and a window of its own, drawn with the renderer's device

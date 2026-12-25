@@ -331,13 +331,6 @@ void dxImGuiRender::Copy(IImGuiRender& _in)
     *this = *smart_cast<dxImGuiRender*>(&_in);
 }
 
-void dxImGuiRender::SetState(ImDrawData* data)
-{
-    RCache.SetViewport({ 0.f, 0.f, data->DisplaySize.x, data->DisplaySize.y, 0.f, 1.f });
-
-    // Setup shader and vertex buffers
-}
-
 void dxImGuiRender::Frame()
 {
     if (!g_imgui.program)

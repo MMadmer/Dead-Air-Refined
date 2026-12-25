@@ -20,17 +20,6 @@ CUIGameLog::CUIGameLog()
     m_pFont = nullptr;
 }
 
-CUIStatic* CUIGameLog::AddLogMessage(LPCSTR msg)
-{
-    CUIStatic* pItem{};
-    ADD_TEXT_TO_VIEW3(msg, pItem, this);
-    pItem->SetFont(m_pFont);
-    pItem->SetTextColor(txt_color);
-    pItem->SetColorAnimation("ui_main_msgs_short", LA_ONLYALPHA | LA_TEXTCOLOR, 5000.0f);
-    ForceUpdate();
-    return pItem;
-}
-
 CUIPdaMsgListItem* CUIGameLog::AddPdaMessage()
 {
     CUIPdaMsgListItem* pItem = xr_new<CUIPdaMsgListItem>();
@@ -39,12 +28,6 @@ CUIPdaMsgListItem* CUIGameLog::AddPdaMessage()
     AddWindow(pItem, true);
 
     return pItem;
-}
-
-void CUIGameLog::SetTextAtrib(CGameFont* pFont, u32 color)
-{
-    m_pFont = pFont;
-    txt_color = color;
 }
 
 void CUIGameLog::Update()

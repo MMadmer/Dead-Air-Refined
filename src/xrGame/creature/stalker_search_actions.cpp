@@ -79,10 +79,6 @@ void CStalkerActionReachEnemyLocation::finalize()
 
 void CStalkerActionReachEnemyLocation::execute()
 {
-#ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
-#endif // TEST_MENTAL_STATE
-
     inherited::execute();
 
     MemorySpace::CMemoryInfo mem_object = object().memory().memory(object().memory().enemy().selected());

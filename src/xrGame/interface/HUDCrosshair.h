@@ -18,9 +18,6 @@ private:
     //текущий радиус прицела
     float radius;
     float target_radius;
-#ifdef DEBUG
-    float fb_radius;
-#endif
     ui_shader hShader;
 
 public:
@@ -31,10 +28,6 @@ public:
 
     void OnRender();
     void SetDispersion(float disp);
-#ifdef DEBUG
-    void SetFirstBulletDispertion(float fbdisp);
-    void OnRenderFirstBulletDispertion();
-#endif
 
     void Load();
 };

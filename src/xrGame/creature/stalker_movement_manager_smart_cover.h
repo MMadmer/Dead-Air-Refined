@@ -186,7 +186,6 @@ private:
 private:
     MotionID select_animation(bool& animation_movement_controller);
     void on_animation_end();
-    void modify_animation(CBlend* blend);
     bool test_pick(Fvector source, Fvector destination) const;
 
 private:

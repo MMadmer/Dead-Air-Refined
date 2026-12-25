@@ -66,13 +66,6 @@ enum EnemyFlags : u16
 #define STANDART_ATTACK -PI_DIV_6, PI_DIV_6, -PI_DIV_6, PI_DIV_6, 3.5f
 #define SIMPLE_ENEMY_HIT_TEST
 
-// StepSounds
-struct SStepSound
-{
-    float vol;
-    float freq;
-};
-
 struct SAttackEffector
 {
     SPPInfo ppi;
@@ -288,32 +281,6 @@ struct SAnimItem
     } fxs;
 };
 
-// Определение времени аттаки по анимации
-struct SAttackAnimation
-{
-    EMotionAnim anim; // параметры конкретной анимации
-    u32 anim_i3;
-
-    TTime time_from; // диапазон времени когда можно наносить hit (от)
-    TTime time_to; // диапазон времени когда можно наносить hit (до)
-
-    Fvector trace_from; // направление трассировки (относительно центра)
-    Fvector trace_to;
-
-    u32 flags; // специальные флаги
-
-    float damage; // урон при данной атаке
-    Fvector hit_dir; // угол направления приложения силы к объекту
-
-    //-----------------------------------------
-    // temp
-    float yaw_from;
-    float yaw_to;
-    float pitch_from;
-    float pitch_to;
-    float dist;
-};
-
 struct SAAParam
 {
     MotionID motion;
@@ -379,18 +346,6 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
-
-struct SVelocity
-{
-    float current;
-    float target;
-
-    void set(float c, float t)
-    {
-        current = c;
-        target = t;
-    }
-};
 
 struct SMotionVel
 {
