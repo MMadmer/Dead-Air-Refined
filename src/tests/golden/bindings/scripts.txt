@@ -269,7 +269,9 @@ CEnvironment.wind_direction	number()
 CEnvironment.wind_exposure	number(vector)
 CEnvironment.wind_freeze	(bool)
 CEnvironment.wind_gust	number()
+CEnvironment.wind_hold	(number, string, vector, vector, number, number, number)
 CEnvironment.wind_press	(vector, number, number)
+CEnvironment.wind_source	(string, vector, vector, number, number, number, number)
 CEnvironment.wind_speed	number()
 CExplosiveItem	class : CGameObject, explosive
 CExplosiveItem.__init	()
@@ -3578,6 +3580,13 @@ game_object.disable_show_hide_sounds	(bool)
 game_object.disable_talk	()
 game_object.disable_trade	()
 game_object.dont_has_info	bool(string)
+game_object.drive_after	bool(game_object, number, number)
+game_object.drive_along	bool(string, number)
+game_object.drive_point	number()
+game_object.drive_state	number()
+game_object.drive_stop	()
+game_object.drive_to	bool(vector, number) | bool(vector, number, vector)
+game_object.drive_to_point	bool(string, number)
 game_object.drop_item	(game_object)
 game_object.drop_item_and_teleport	(game_object, vector)
 game_object.dummy	= -1
@@ -3792,6 +3801,7 @@ game_object.iterate_inventory_box	(function, any)
 game_object.jump	(vector, number)
 game_object.kick_enable	(bool)
 game_object.kill	(game_object) | (game_object, bool)
+game_object.leave_seat	bool(bool)
 game_object.level_path	= 1
 game_object.level_vertex_id	number()
 game_object.location_on_path	number(number, vector)
@@ -3831,6 +3841,8 @@ game_object.object	game_object(number) | game_object(string)
 game_object.object_count	number()
 game_object.on_door_is_closed	()
 game_object.on_door_is_open	()
+game_object.open_seat	bool(number)
+game_object.order_seat	(seat_order)
 game_object.out_restrictions	string()
 game_object.parent	game_object()
 game_object.particle	= 4
@@ -3882,6 +3894,11 @@ game_object.run_talk_dialog	(game_object) | (game_object, bool)
 game_object.safe_cover	cover_point(vector, number, number)
 game_object.satiety	number
 game_object.script	(bool, string)
+game_object.seat_count	number()
+game_object.seat_index	number()
+game_object.seat_occupant	game_object(number)
+game_object.seat_place	bool(game_object, number, vector)
+game_object.seat_role	string(number)
 game_object.section	string()
 game_object.see	bool(game_object) | bool(string)
 game_object.sell_condition	(ini_file, string) | (number, number)
@@ -4025,6 +4042,7 @@ game_object.switch_to_trade	()
 game_object.switch_to_upgrade	()
 game_object.sympathy	number()
 game_object.take_items_enabled	(bool) | bool()
+game_object.take_seat	bool(game_object, number, bool)
 game_object.target_body_state	number()
 game_object.target_mental_state	number()
 game_object.target_movement_type	number()
@@ -4397,6 +4415,13 @@ key_bindings.kUP	= 2
 key_bindings.kUSE	= 41
 key_bindings.kUSE_BANDAGE	= 107
 key_bindings.kUSE_MEDKIT	= 108
+key_bindings.kVEHICLE_BRAKE	= 162
+key_bindings.kVEHICLE_CAMERA	= 166
+key_bindings.kVEHICLE_ENGINE	= 165
+key_bindings.kVEHICLE_GEAR_DOWN	= 164
+key_bindings.kVEHICLE_GEAR_UP	= 163
+key_bindings.kVEHICLE_NEXT_SEAT	= 167
+key_bindings.kVEHICLE_THROTTLE	= 161
 key_bindings.kVOTE	= 55
 key_bindings.kVOTENO	= 57
 key_bindings.kVOTEYES	= 56
@@ -4425,6 +4450,7 @@ key_bindings_context.pda	= 2
 key_bindings_context.talk	= 3
 key_bindings_context.ui	= 1
 key_bindings_context.undefined	= 0
+key_bindings_context.vehicle	= 5
 ledge_search	class
 ledge_search.__init	()
 ledge_search.by_gaze	bool
@@ -5117,6 +5143,27 @@ rtoken_list.count	number()
 rtoken_list.get	string(number)
 rtoken_list.remove	(number)
 script_server_object_version	number()
+seat_driver	class
+seat_driver.cannot_drive	= 4
+seat_driver.drives	= 1
+seat_driver.is_there	= 2
+seat_driver.no_way	= 3
+seat_driver.rests	= 0
+seat_order	class
+seat_order.__init	()
+seat_order.brake	number
+seat_order.engine	= 16
+seat_order.fire	= 1
+seat_order.gear_down	= 256
+seat_order.gear_up	= 128
+seat_order.handbrake	= 8
+seat_order.hold	(number)
+seat_order.let_go	(number)
+seat_order.lights	= 32
+seat_order.next_seat	= 4096
+seat_order.press	(number)
+seat_order.steer	number
+seat_order.throttle	number
 select	function
 sell_condition	(ini_file, string) | (number, number)
 set_start_game_vertex_id	(number)
@@ -5569,6 +5616,7 @@ xms_native_save_data	bool(string, any)
 xms_native_section_owner	any(string, string)
 xms_native_set_modes	(string)
 xms_native_sound_copyrighted	bool(string)
+xms_native_sound_event_exists	bool(string)
 xms_native_sound_replacement	any(string)
 xms_native_story_id	number(string, number)
 xms_native_streamer_mode	bool()
@@ -5589,5 +5637,15 @@ xms_native_world_set_rule	(string, number)
 xms_native_world_settle	()
 xms_native_world_transition_lock	(string, bool)
 xms_native_world_transition_open	bool(string)
+xms_sound_event	class
+xms_sound_event.__init	(string, game_object)
+xms_sound_event.hang	(vector, string)
+xms_sound_event.moment	number(string)
+xms_sound_event.playing	bool()
+xms_sound_event.set	(string, number)
+xms_sound_event.set_size	(number)
+xms_sound_event.set_volume	(number)
+xms_sound_event.start	bool()
+xms_sound_event.stop	()
 xpcall	function
 xrRender_test_r2_hw	bool()

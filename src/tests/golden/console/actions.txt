@@ -159,3 +159,10 @@ aim_zoom_out	157
 aim_firemode	158
 aim_wpn_func	159
 aim_wpn_next	160
+vehicle_throttle	161
+vehicle_brake	162
+vehicle_gear_up	163
+vehicle_gear_down	164
+vehicle_engine	165
+vehicle_camera	166
+vehicle_next_seat	167
